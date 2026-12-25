@@ -7,9 +7,17 @@ import {
   deliveryLines,
   reversed,
 } from "@dahab/shared";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { agreements, courierSetups, merchantDues, users } from "../../db/schema/index.ts";
+import {
+  accounts,
+  agreements,
+  courierSetups,
+  ledgerEntries,
+  ledgerLines,
+  merchantDues,
+  users,
+} from "../../db/schema/index.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { balance, postEntry } from "../../lib/ledger.ts";
@@ -116,8 +124,7 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     return postEntry(tx, { ...about(happening), kind: "delivery_undone", lines });
   }
   // عمولة أخذها من نقده لا تُسترد إلا بقرار. وما لم يأخذه يتوقف
-  const unpaid = await balance(tx, "courier_commission", { userId: due.courierId });
-  const commission = unpaid >= due.commission ? due.commission : 0;
+  const commission = await unpaidCommission(tx, after.id, due.courierId, due.commission);
   await postEntry(tx, {
     ...about(happening),
     kind: "delivery_cancelled",
@@ -132,6 +139,42 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     actor: happening.actor,
     note: happening.note ?? "",
   });
+}
+
+/**
+ * ما بقي له من عمولة هذه الشحنة. الأقدم يُدفع أولاً، فالمتبقي له الآن يخص أحدث تسليماته،
+ * وما زاد عن عمولات ما بعدها هو لها.
+ */
+async function unpaidCommission(
+  tx: Tx,
+  shipmentId: number,
+  courierId: string,
+  commission: number,
+): Promise<number> {
+  const owed = await balance(tx, "courier_commission", { userId: courierId });
+  if (owed === 0) return 0;
+  const { later } = await elevated(tx, async () =>
+    onlyRow(
+      await tx
+        .select({ later: sql<number>`coalesce(-sum(${ledgerLines.amount}), 0)`.mapWith(Number) })
+        .from(accounts)
+        .innerJoin(ledgerLines, eq(ledgerLines.accountId, accounts.id))
+        .innerJoin(
+          ledgerEntries,
+          and(eq(ledgerEntries.id, ledgerLines.entryId), eq(ledgerEntries.at, ledgerLines.at)),
+        )
+        .where(
+          and(
+            eq(accounts.kind, "courier_commission"),
+            eq(accounts.userId, courierId),
+            ne(ledgerEntries.kind, "courier_closing"),
+            sql`${ledgerLines.entryId} > (select max(e.id) from ledger_entries e
+              where e.shipment_id = ${shipmentId} and e.kind = 'delivery')`,
+          ),
+        ),
+    ),
+  );
+  return Math.min(commission, Math.max(0, owed - later));
 }
 
 /** المندوب الذي قبض نقدها */

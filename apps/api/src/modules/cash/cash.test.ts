@@ -139,6 +139,92 @@ describe("قيد التسليم", () => {
   });
 });
 
+describe("عمولة تسليم أُلغي", () => {
+  const cancel = (number: string) =>
+    w.mustAct(w.cookies.manager, number, "cancel_delivery", { note: "الزبون لم يستلم" });
+
+  test("عمولة أخذها لا تُسترد من عمولة شحنة أخرى بعدها", async () => {
+    const paid = await delivered();
+    await confirmDay();
+    await counted(THE_48);
+    await w.owner.query("delete from courier_days");
+    await delivered();
+    await cancel(paid);
+    expect(await balances(w)).toMatchObject({ courier_commission: 2000, commission_expense: 4000 });
+  });
+
+  test("ما أخذ بعضه من نقده يتوقف باقيه وحده", async () => {
+    const number = await delivered({ codAmount: 1000 });
+    await confirmDay();
+    await counted({});
+    expect(await balances(w)).toMatchObject({ courier_commission: 1000 });
+    await cancel(number);
+    const after = await balances(w);
+    expect(after).not.toHaveProperty("courier_commission");
+    expect(after).toMatchObject({ commission_expense: 1000 });
+  });
+});
+
+describe("من بعهدته نقد يبقى في فرعه ودوره", () => {
+  const move = (person: Person, placement: object) =>
+    w.call(w.cookies.admin, "PATCH", `/api/users/${person.id}`, { placement });
+
+  test("لا يُنقل المندوب ولا يتغير دوره قبل أن يُعدّ نقده", async () => {
+    await delivered();
+    await confirmDay();
+    const elsewhere = {
+      role: "courier",
+      scope: "branch",
+      branchId: w.mosul.id,
+      regionId: null,
+      stationId: null,
+    };
+    expect((await move(courier, elsewhere)).json().code).toBe("holds_cash");
+    const office = { ...elsewhere, role: "operations", branchId: w.basra.id };
+    expect((await move(courier, office)).json().code).toBe("holds_cash");
+  });
+
+  test("ولا المحاسب قبل أن يخلو صندوقه، ولا من بدأ عدّاً ولم ينهه", async () => {
+    const person = await w.addPerson("accountant", "branch", { branchId: w.basra.id });
+    const cookie = await w.signIn(person);
+    const office = {
+      role: "operations",
+      scope: "branch",
+      branchId: w.basra.id,
+      regionId: null,
+      stationId: null,
+    };
+    await delivered();
+    await confirmDay();
+    await count(cookie, THE_38);
+    expect((await move(person, office)).json().code).toBe("counting_open");
+    await count(cookie, THE_48);
+    expect((await move(person, office)).json().code).toBe("holds_cash");
+  });
+
+  test("ودور يحمل أصحابه نقداً لا يُنزع منه حمل الشحنات", async () => {
+    const role = {
+      label: "مندوب مساء",
+      hint: "يوصل بعد العصر",
+      scopes: ["branch"],
+      permissions: ["shipments.read", "shipments.carry"],
+      grants: [],
+      requiresMfa: false,
+    };
+    const { key } = await w.must<{ key: string }>(w.cookies.admin, "POST", "/api/roles", role);
+    await delivered();
+    await w.owner.query("update users set role = $1 where id = $2", [key, courier.id]);
+    const change = () =>
+      w.call(w.cookies.admin, "PUT", `/api/roles/${key}`, {
+        ...role,
+        permissions: ["shipments.read"],
+      });
+    expect((await change()).statusCode).toBe(422);
+    await w.owner.query("update users set role = 'courier' where id = $1", [courier.id]);
+    expect((await change()).statusCode).toBe(200);
+  });
+});
+
 describe("عدّ نقد المندوب", () => {
   test("لا يُعدّ قبل أن يؤكد المشرف شحناته، ولا يظهر أي مبلغ قبل العدّ", async () => {
     await delivered();
