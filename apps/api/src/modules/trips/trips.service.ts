@@ -1,6 +1,6 @@
 /** الرحلات بين الفروع: من فتحها إلى مطابقتها في فرع الوصول */
 import type { Trip, TripDetail, tripCreateBody, tripListQuery } from "@dahab/shared";
-import { and, asc, desc, eq, inArray, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, bags, branches, shipments, tripShipments, trips } from "../../db/schema/index.ts";
@@ -203,6 +203,8 @@ export class TripsService {
   /** مطابقة الوصول: ما لم يُمسح يبقى على ذمة السائق، وتُفتح له قضية فقدان */
   close(actor: Actor, id: number, note: string | null, meta: RequestMeta) {
     return this.#db.asActor(actor, async (tx) => {
+      // الشحنات قبل الرحلة، كما تفعل مسحة الوصول، فلا ينتظر أحدهما الآخر
+      await lockAboard(tx, id);
       const trip = await lockTrip(tx, id);
       const [here] = await tx
         .select({ id: branches.id })
@@ -213,22 +215,15 @@ export class TripsService {
         throw new AppError(409, "trip_closed", "أُغلقت الرحلة سابقاً");
       }
       if (trip.leftAt === null) throw new AppError(409, "trip_not_left", "لم تنطلق الرحلة بعد");
-      const missing = await tx
-        .select({ row: shipments })
-        .from(shipments)
-        .innerJoin(
-          tripShipments,
-          and(eq(tripShipments.shipmentId, shipments.id), eq(tripShipments.tripId, id)),
-        )
-        .where(and(eq(shipments.tripId, id), isNull(tripShipments.arrivedAt)))
-        .for("update", { of: shipments });
+      // قُرئت من جديد بعد القفل: ما وصل قبله لم يعد فيها
+      const missing = await lockAboard(tx, id);
       const now = new Date();
       if (missing.length > 0) {
         if (!note) throw invalidField("note", "اكتب ما تعرفه عن الناقص");
-        for (const { row } of missing) {
+        for (const row of missing) {
           await this.#operations.apply(tx, actor, row, { operation: "report_missing", note });
         }
-        const ids = missing.map(({ row }) => row.id);
+        const ids = missing.map((row) => row.id);
         await tx
           .update(tripShipments)
           .set({ missedAt: now })
@@ -259,6 +254,15 @@ export class TripsService {
     return trip;
   }
 }
+
+/** ما زال فيها: تخرج منها الشحنة لحظة وصولها */
+const lockAboard = (tx: Tx, tripId: number) =>
+  tx
+    .select()
+    .from(shipments)
+    .where(eq(shipments.tripId, tripId))
+    .orderBy(asc(shipments.id))
+    .for("update");
 
 /** المنفيست يتبع الشحنة: يُكتب مع كل تحميل ووصول وإنزال */
 export async function followTrips(tx: Tx, { type, at, before, after }: ShipmentHappening) {
