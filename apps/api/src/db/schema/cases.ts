@@ -47,6 +47,8 @@ export const cases = pgTable(
     heldById: uuid("held_by_id").references(() => users.id),
     heldByName: text("held_by_name"),
     value: amount("value").notNull(),
+    /** ما وصل من نقدها بعد أن حُسمت */
+    lateCash: amount("late_cash").notNull().default(0),
     note: text("note").notNull(),
     /** null إذا فتحها النظام */
     openedBy: uuid("opened_by").references(() => users.id),

@@ -414,7 +414,7 @@ describe("قرار الفرق", () => {
     expect((await decide(w.cookies.manager, id, "company_bears")).json().code).toBe("case_closed");
   });
 
-  test("فوق حد المدير يقرر من فوقه، وتحميل الموظف لا يقرره مديره", async () => {
+  test("فوق حد المدير يقرر من فوقه", async () => {
     await w.must(w.cookies.admin, "PUT", "/api/work-rules", {
       branchId: w.basra.id,
       rules: { waiveLimit: 5000 },
@@ -422,10 +422,9 @@ describe("قرار الفرق", () => {
     });
     const id = await short();
     expect((await decide(w.cookies.manager, id, "company_bears")).statusCode).toBe(403);
-    expect((await decide(w.cookies.manager, id, "employee_bears")).statusCode).toBe(403);
     expect((await decide(w.cookies.mosulManager, id, "company_bears")).statusCode).toBe(404);
-    expect((await decide(regionManager, id, "employee_bears")).statusCode).toBe(200);
-    expect(await balances(w)).toMatchObject({ employee_debt: 10_000 });
+    expect((await decide(regionManager, id, "company_bears")).statusCode).toBe(200);
+    expect(await balances(w)).toMatchObject({ difference_expense: 10_000 });
   });
 
   test("وُجد النقد: يدخل صندوق من استلمه", async () => {

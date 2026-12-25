@@ -10,6 +10,7 @@ import {
   caseReportBody,
   caseStepBody,
   idParam,
+  lateCashBody,
 } from "@dahab/shared";
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
@@ -21,6 +22,7 @@ import { CaseStepsService } from "./case-steps.service.ts";
 import { CaseViewService } from "./case-view.service.ts";
 import { caseExports } from "./cases.exports.ts";
 import { CashDecisionsService } from "./cash-decisions.ts";
+import { receiveLateCash } from "./late-cash.ts";
 import { followCases } from "./shipment-cases.ts";
 
 const MINUTE = 60_000;
@@ -113,6 +115,18 @@ export const casesModule: Module = {
       async (request) => {
         const { params, body } = request;
         await decisions.decide(actorOf(request), params.id, body, metaOf(request));
+        return done;
+      },
+    );
+    app.post(
+      "/api/cases/:id/late-cash",
+      {
+        onRequest: allow("cash.receive"),
+        schema: { params: idParam, body: lateCashBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        await receiveLateCash(db, actorOf(request), params.id, body, metaOf(request));
         return done;
       },
     );

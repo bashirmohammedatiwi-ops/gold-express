@@ -33,6 +33,7 @@ import {
   type Who,
 } from "../cases/case-file.ts";
 import { postFor } from "../cases/case-owner.ts";
+import { relieve } from "../charges/charge-debt.ts";
 import { recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import type { CompensationRow, File } from "./compensation-rules.ts";
@@ -194,8 +195,15 @@ export async function takeBack(tx: Tx, row: CompensationRow, actor: Who): Promis
     return;
   }
   await move(tx, row, -row.paidAmount, actor);
+  await relieveCharged(tx, row, actor);
   await recountOpenPayout(tx, row.merchantId);
   await saveCompensation(tx, row.id, { status: "taken_back", endedAt });
+}
+
+/** عادت البضاعة، فيسقط ما تحمّله موظف عنها. أجرة أُعيدت في القضية نفسها لا تغيّره */
+async function relieveCharged(tx: Tx, row: CompensationRow, actor: Who): Promise<void> {
+  if (isFeeReason(row.reason)) return;
+  await relieve(tx, row.caseId, row.paidAmount, actor, "وُجدت الشحنة وعادت إلى تاجرها");
 }
 
 async function move(tx: Tx, row: CompensationRow, amount: number, actor: Who): Promise<void> {

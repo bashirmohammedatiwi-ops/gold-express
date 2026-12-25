@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.ts";
 import { exportFiles } from "../db/schema/index.ts";
-import { actorOf, allow, metaOf } from "../http/guards.ts";
+import { actorOf, allow, metaOf, ready } from "../http/guards.ts";
 import type { App } from "../http/module.ts";
 import type { Actor, RequestMeta } from "../lib/actor.ts";
 import { AppError, forbidden, invalidField } from "../lib/errors.ts";
@@ -45,7 +45,7 @@ export class Exporter {
     app.get(
       `/api/exports/${definition.name}`,
       {
-        onRequest: allow(...definition.permissions),
+        onRequest: definition.permissions === "own" ? ready : allow(...definition.permissions),
         schema: { querystring: z.intersection(optionsQuery, definition.query) },
       },
       async (request, reply) => {

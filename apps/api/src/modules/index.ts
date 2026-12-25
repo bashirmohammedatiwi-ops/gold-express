@@ -12,6 +12,7 @@ import { branchCashModule } from "./branch-cash/branch-cash.routes.ts";
 import { casesModule } from "./cases/cases.routes.ts";
 import { cashModule } from "./cash/cash.routes.ts";
 import { changesModule } from "./changes/changes.routes.ts";
+import { chargesModule } from "./charges/charges.routes.ts";
 import { compensationsModule } from "./compensations/compensations.routes.ts";
 import { courierDaysModule } from "./courier-days/courier-days.routes.ts";
 import { customersModule } from "./customers/customers.routes.ts";
@@ -57,6 +58,7 @@ export const MODULES: readonly Module[] = [
   followUpsModule,
   ticketsModule,
   changesModule,
+  chargesModule,
   cashModule,
   payoutsModule,
   earlyPayModule,

@@ -31,7 +31,8 @@ export interface Content {
 export interface Definition<Query extends z.ZodType> {
   /** آخر المسار: ‎/api/exports/<name> */
   name: string;
-  permissions: [Permission, ...Permission[]];
+  /** own لما يخص صاحب الطلب نفسه: يفتحه كل من دخل، والقراءة تحصره في ما له */
+  permissions: [Permission, ...Permission[]] | "own";
   query: Query;
   /**
    * - customers: قائمة فيها بيانات زبائن، فتدخل في حد اليوم.

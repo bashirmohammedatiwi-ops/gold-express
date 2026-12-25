@@ -4,6 +4,7 @@ export * from "./branch-cash.ts";
 export * from "./cases.ts";
 export * from "./cash.ts";
 export * from "./changes.ts";
+export * from "./charges.ts";
 export * from "./compensations.ts";
 export * from "./couriers.ts";
 export * from "./customers.ts";

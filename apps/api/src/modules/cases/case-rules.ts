@@ -42,6 +42,18 @@ export const mayPropose = (actor: Actor, row: CaseRow, claims: Claims): boolean 
   row.heldById !== actor.id &&
   !claims.pending;
 
+/** بدأ إجراء تحميل صاحب النقص، فتنتظره قضيته حتى ينتهي */
+export const isChargingFor = ({ kind, stage }: Pick<CaseRow, "kind" | "stage">): boolean =>
+  kind === "cash_shortage" && stage === "decided";
+
+/** نقص حُسم على الشركة أو الموظف: كم بقي منه لم يصل. null لمن لا يستلمه */
+export function lateCashLeft(actor: Actor, row: CaseRow): number | null {
+  const wasSettled = row.outcome === "company_bears" || row.outcome === "employee_bears";
+  const receives = can(actor, "cash.receive") && actor.id !== row.heldById;
+  const left = row.value - row.lateCash;
+  return wasSettled && receives && left > 0 ? left : null;
+}
+
 export function stepsFor(actor: Actor, row: CaseRow, claims: Claims): CaseStep[] {
   if (!can(actor, "cases.work")) return [];
   const isSubject = actor.id === row.heldById;
@@ -51,7 +63,7 @@ export function stepsFor(actor: Actor, row: CaseRow, claims: Claims): CaseStep[]
     const isRecent = Date.now() - row.closedAt.getTime() < REOPEN_DAYS * 86_400_000;
     return isRecent && !automatic && !claims.paid && !isSubject ? ["reopen"] : [];
   }
-  if (isSubject) return ["note"];
+  if (isSubject || isChargingFor(row)) return ["note"];
   const isMine = actor.id === row.ownerId;
   const works = isMine || decides;
   const mayClose = needsDecider(row) ? decides && actor.id !== row.openedBy : works;

@@ -8,6 +8,7 @@ import {
   WAITING_FOR_CODES,
 } from "../problems.ts";
 import { DIRECTIONS, STATUSES } from "../shipment.ts";
+import { chargeSchema } from "./charges.ts";
 import { compensationSchema } from "./compensations.ts";
 import { amount, id, idText, optionalText, text } from "./fields.ts";
 import { numberParam } from "./shipments.ts";
@@ -35,7 +36,6 @@ export const CLOSING_OUTCOMES = ["solved", "not_proven", "merchant_fault", "prov
 /** قرارات النقد. approve_return موافقة المدير، ثم يصرفها غيره من صندوقه */
 export const CASE_DECISIONS = [
   "company_bears",
-  "employee_bears",
   "cash_found",
   "approve_return",
   "cash_returned",
@@ -44,7 +44,6 @@ export const CASE_DECISIONS = [
 export type CaseDecision = (typeof CASE_DECISIONS)[number];
 export const CASE_DECISION_LABELS: Record<CaseDecision, string> = {
   company_bears: "تتحمله الشركة",
-  employee_bears: "يتحمله الموظف",
   cash_found: "وصل النقد إلى صندوقي",
   approve_return: "وافق على إعادته لصاحبه",
   cash_returned: "أعدته لصاحبه من صندوقي",
@@ -101,6 +100,8 @@ export const CASE_EVENTS = {
   waited_long: "طال الانتظار، فتُحسم بما فيها",
   decided: "صدر قرار",
   compensation: "تعويض",
+  charge: "تحميل موظف",
+  late_cash: "وصل نقدها بعد حسمها",
   closed: "أُغلقت",
   ...CASE_STEPS,
 } as const;
@@ -172,6 +173,12 @@ export const caseDetailSchema = caseSchema.extend({
   /** ما يستطيع هذا المستخدم أن يفعله الآن */
   steps: z.array(z.enum(CASE_STEP_CODES)),
   canPropose: z.boolean(),
+  /** إجراء تحميل موظف بسببها. null إذا لم يبدأ، أو لا يحق لهذا المستخدم أن يراه */
+  charge: chargeSchema.nullable(),
+  /** من يمكن أن يبدأ تحميله الآن. null إذا لا يمكن */
+  chargeable: z.object({ userId: z.uuid().nullable(), value: z.number().int() }).nullable(),
+  /** نقص حُسم: كم بقي منه لم يصل. null لمن لا يستلمه */
+  lateCash: z.number().int().nullable(),
 });
 export type CaseDetail = z.infer<typeof caseDetailSchema>;
 

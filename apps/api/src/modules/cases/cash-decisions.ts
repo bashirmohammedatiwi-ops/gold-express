@@ -1,5 +1,6 @@
 /**
- * قرار النقص والزيادة والمندوب الذي انقطع. النقص يبقى باسم صاحبه حتى يُقرر: تتحمله الشركة، أو الموظف، أو يصل النقد.
+ * قرار النقص والزيادة والمندوب الذي انقطع. النقص يبقى باسم صاحبه حتى يُقرر: تتحمله الشركة، أو يصل النقد،
+ * أو يبدأ إجراء تحميله.
  * والزيادة أمانة: يوافق المدير على إعادتها، ويصرفها غيره من صندوقه.
  */
 import {
@@ -21,6 +22,7 @@ import { balance, boxOf, boxTooSmall, postEntry } from "../../lib/ledger.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { settleAbsent } from "../cash/absence.ts";
+import { relieve } from "../charges/charge-debt.ts";
 import { holdCourier } from "../courier-days/duty.ts";
 import {
   addEvent,
@@ -31,6 +33,7 @@ import {
   NOT_WAITING,
   saveCase,
 } from "./case-file.ts";
+import { isChargingFor } from "./case-rules.ts";
 
 type CashDecision = Exclude<CaseDecision, "approve_return" | "settle_absent">;
 
@@ -42,13 +45,14 @@ export function decisionsFor(actor: Actor, row: CaseRow, rules: WorkRules): Case
     const mayAt = row.openedAt.getTime() + rules.absenceHours * 3_600_000;
     return decides && Date.now() >= mayAt ? ["settle_absent"] : [];
   }
-  // تحميل الموظف يقرره غير مديره المباشر
   const isAbove = actor.scope !== "branch";
   const holdsBox = can(actor, "cash.receive");
   if (row.kind === "cash_shortage") {
     const options: [CaseDecision, boolean][] = [
-      ["company_bears", decides && (isAbove || row.value <= rules.waiveLimit)],
-      ["employee_bears", decides && isAbove],
+      [
+        "company_bears",
+        decides && !isChargingFor(row) && (isAbove || row.value <= rules.waiveLimit),
+      ],
       ["cash_found", holdsBox],
     ];
     return options.filter(([, allowed]) => allowed).map(([decision]) => decision);
@@ -99,6 +103,8 @@ export class CashDecisionsService {
         });
         await addEvent(tx, id, "decided", actor, note);
       } else {
+        // وصل النقد قبل أن يُحسم تحميله
+        await relieve(tx, id, row.value, actor, note);
         const { outcome, ...entry } = await effectOf(tx, actor, row, decision);
         await postEntry(tx, {
           ...entry,
@@ -165,12 +171,6 @@ async function effectOf(
         outcome: "company_bears",
         kind: "shortage_by_company",
         lines: [{ account: "difference_expense", branchId, change: value }, settled],
-      };
-    case "employee_bears":
-      return {
-        outcome: "employee_bears",
-        kind: "shortage_by_employee",
-        lines: [{ account: "employee_debt", userId, change: value }, settled],
       };
     case "cash_found":
       return {

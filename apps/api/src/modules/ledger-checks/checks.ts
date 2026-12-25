@@ -85,6 +85,12 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
     sql`select held_by_id as owner, sum(value) as amount from cases
       where kind = 'cash_shortage' and closed_at is null group by held_by_id`,
   ),
+  employee_debts: explained(
+    "employee_debt",
+    sql`a.user_id`,
+    sql`select user_id as owner, sum(amount - relieved - paid) as amount from charges
+      where owed_at is not null group by user_id`,
+  ),
   deposits: explained(
     "customer_deposit",
     sql`a.branch_id`,

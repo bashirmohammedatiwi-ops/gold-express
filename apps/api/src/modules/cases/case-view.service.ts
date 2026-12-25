@@ -12,17 +12,26 @@ import {
 import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
-import { caseEvents, cases, compensations, merchants, shipments } from "../../db/schema/index.ts";
+import {
+  caseEvents,
+  cases,
+  charges,
+  compensations,
+  merchants,
+  shipments,
+} from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { CASH_NOT_COUNTED, countsCash, visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { chargesWhere } from "../charges/charge-view.ts";
+import { chargeableOf } from "../charges/chargeable.ts";
 import { claimsOf } from "../compensations/claims.ts";
 import { compensationsWhere, seesCompensations } from "../compensations/compensation-view.ts";
 import type { CaseRow } from "./case-file.ts";
-import { casesInScope, mayPropose, stepsFor } from "./case-rules.ts";
+import { casesInScope, lateCashLeft, mayPropose, stepsFor } from "./case-rules.ts";
 import { decisionsFor } from "./cash-decisions.ts";
 
 type Query = z.output<typeof caseListQuery>;
@@ -104,6 +113,9 @@ export class CaseViewService {
           : [],
         steps: stepsFor(actor, row, claims),
         canPropose: mayPropose(actor, row, claims),
+        charge: (await chargesWhere(tx, actor, eq(charges.caseId, id), 1))[0] ?? null,
+        chargeable: await chargeable(tx, actor, row),
+        lateCash: lateCashLeft(actor, row),
       };
     });
   }
@@ -152,6 +164,11 @@ export class CaseViewService {
       };
     });
   }
+}
+
+async function chargeable(tx: Tx, actor: Actor, row: CaseRow): Promise<CaseDetail["chargeable"]> {
+  const possible = await chargeableOf(tx, actor, row);
+  return possible && { userId: row.heldById, value: possible.value };
 }
 
 const filtersOf = (actor: Actor, query: Query): SQL | undefined =>

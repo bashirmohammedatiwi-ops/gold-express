@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { AuditEntry, Merchant, Shipment } from "@dahab/shared";
 import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { cashClosings, cashTransfers, payouts } from "../src/db/schema/index.ts";
+import { cashClosings, cashTransfers, charges, payouts } from "../src/db/schema/index.ts";
 import { type Cell, sheet, UNTIL_COUNTED } from "../src/exports/document.ts";
 import { toXlsx } from "../src/exports/xlsx.ts";
 import { createWorld, type Person, type World } from "./world.ts";
@@ -43,6 +43,9 @@ const FILES: Record<string, string> = {
   "/api/follow-ups": "follow-ups",
   "/api/follow-up-board": "follow-up-board",
   "/api/changes": "changes",
+  "/api/charges": "charges",
+  "/api/charges/{id}": "charge",
+  "/api/my-charges": "charge",
   "/api/shipments/{number}/changes": "shipment",
   "/api/tickets": "tickets",
   "/api/tickets/{id}": "ticket",
@@ -174,6 +177,27 @@ const openTransfer = () =>
     return row?.id;
   });
 
+const openCharge = (caseId: number) =>
+  w.db.asSystem(async (tx) => {
+    const [row] = await tx
+      .insert(charges)
+      .values({
+        caseId,
+        userId: courierPerson.id,
+        userName: "مندوب",
+        branchId: w.najaf.id,
+        isPrivate: false,
+        ground: "gross_negligence",
+        reason: "ترك الحقيبة مفتوحة",
+        value: 10_000,
+        decideBy: new Date(),
+        openedBy: najafManager.id,
+        openedByName: "مدير",
+      })
+      .returning();
+    return row?.id;
+  });
+
 const openCase = async () =>
   (
     await ok(najaf, "POST", "/api/cases", {
@@ -258,8 +282,9 @@ describe("لكل مكان ملفاه", () => {
 
   // تبني ملفين لكل مكان في النظام، فمدتها تزيد معها
   test("كلها تخرج Excel وPDF", async () => {
+    const caseId = await openCase();
     const queries: Record<string, string> = {
-      case: `&id=${await openCase()}`,
+      case: `&id=${caseId}`,
       compensations: "&view=waiting",
       shipment: `&number=${shipment.number}`,
       merchant: `&id=${merchant.id}`,
@@ -275,6 +300,8 @@ describe("لكل مكان ملفاه", () => {
       rates: [{ originBranchId: null, areaId: null, governorate: null, isCenter: null, fee: 4000 }],
     });
     queries.agreement = `&id=${agreement.id}`;
+    queries.charges = "&view=deciding";
+    queries.charge = `&id=${await openCharge(caseId)}`;
     queries["early-pays"] = "&view=active";
     const branchId = w.najaf.id;
     const trip = await ok(najaf, "POST", "/api/trips", {
