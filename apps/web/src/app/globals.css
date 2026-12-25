@@ -8,14 +8,14 @@
   --color-page: #ffffff;
   --color-sand: #f6f3ec;
   --color-panel: #ffffff;
-  --color-line: #e3ded2;
+  --color-line: #e9e5db;
   --color-ink: #12163a;
-  --color-muted: #5a5e78;
+  --color-muted: #4e5270;
   --color-brand: #1f2e9e;
   --color-brand-deep: #151d66;
   --color-side: #1f2e9e;
   --color-hero: #1f2e9e;
-  --color-on-brand-muted: #c9d0f7;
+  --color-on-brand-muted: #dce1fb;
   --color-brand-tint: #e8ebfc;
   --color-link: #1f2e9e;
   --color-gold: #f2b01e;
@@ -32,9 +32,17 @@
   /* لا نص أصغر من 13 */
   --text-xs: 0.8125rem;
   --text-sm: 0.9375rem;
-  --radius-control: 8px;
-  --radius-panel: 12px;
-  --radius-pill: 6px;
+  --radius-control: 11px;
+  --radius-panel: 16px;
+  --radius-pill: 7px;
+  /* حقل الكتابة، وحلقة طلبات الزبون: استلم ورفض ولم يرد */
+  --color-field: #f6f4ee;
+  --color-ring-got: #0f6b45;
+  --color-ring-refused: #c0342a;
+  --color-ring-silent: #8a5a00;
+  --shadow-card: 0 1px 2px #12163a14, 0 12px 24px -16px #12163a4d;
+  /* مقدار دخول أول بطاقة تحت الرأس الأزرق على الهاتف */
+  --spacing-lap: 34px;
 }
 
 :root[data-theme="dark"] {
@@ -43,12 +51,12 @@
   --color-panel: #161c4c;
   --color-line: #2b3370;
   --color-ink: #f0f2fd;
-  --color-muted: #aab1db;
+  --color-muted: #b6bce2;
   --color-brand: #4557d6;
   --color-brand-deep: #0a0d29;
   --color-side: #131950;
   --color-hero: #1a2580;
-  --color-on-brand-muted: #c9d0f7;
+  --color-on-brand-muted: #dce1fb;
   --color-brand-tint: #252e75;
   --color-link: #b4beff;
   --color-gold: #f2b01e;
@@ -62,6 +70,11 @@
   --color-return-wash: #432c3c;
   --color-step-line: #4a5296;
   --color-control-line: #7780c4;
+  --color-field: #10163f;
+  --color-ring-got: #2e9e6c;
+  --color-ring-refused: #e2574b;
+  --color-ring-silent: #c98a12;
+  --shadow-card: 0 1px 2px #00000040, 0 12px 24px -16px #000000b3;
   color-scheme: dark;
 }
 
