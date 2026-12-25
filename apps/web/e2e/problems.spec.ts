@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  ADMIN,
   createShipment,
   enterPassword,
   MANAGER,
@@ -52,6 +53,15 @@ test("تعويض: يوافق المدير، ويقبل التاجر، فيدخل
   await manager.goto("/compensations");
   await manager.getByRole("link", { name: /تنتظر موافقتك/ }).click();
   await shot(manager, "compensation");
+  await manager.getByText("أفعال أخرى").first().click();
+  await manager.getByRole("button", { name: "أعدّه بمبلغ آخر" }).click();
+  await expect(dialog(manager).getByLabel("كيف حُسب المبلغ؟")).toHaveValue("agreed");
+  await dialog(manager).getByLabel("المبلغ، د.ع").fill("25000");
+  await dialog(manager).getByLabel("السبب").fill("راجعته");
+  await dialog(manager).getByRole("button", { name: "أؤكد" }).click();
+  await expect(dialog(manager).getByText(/لم يتغير شيء/)).toBeVisible();
+  await shot(manager, "compensation-revise");
+  await dialog(manager).getByRole("button", { name: "رجوع" }).click();
   await manager.getByRole("button", { name: "وافق على 25,000" }).click();
   await dialog(manager).getByLabel("السبب").fill("الكسر عندنا");
   await dialog(manager).getByRole("button", { name: "أؤكد" }).click();
@@ -87,17 +97,26 @@ test.describe("بلاغ جديد", () => {
 test.describe("مدير الفرع", () => {
   test.use({ storageState: MANAGER.session });
 
-  test("أمانة تسليم أُلغي: يقرر المدير أن من دفع احتفظ بالبضاعة", async ({ page }) => {
+  test("أمانة تسليم أُلغي: يقرر المدير أن من دفع احتفظ بالبضاعة", async ({ page, browser }) => {
     await page.goto("/cases?view=working&kind=cash_surplus");
     await page.getByRole("link", { name: /زيادة في النقد/ }).click();
     await page.getByRole("button", { name: "قرّر" }).click();
-    await dialog(page)
-      .getByLabel("ماذا تقرر؟")
-      .selectOption({ label: "دفعها المندوب، فتسدد ما عليه" });
-    await expect(dialog(page).getByLabel("كم منها، د.ع")).not.toHaveValue("");
+    const choices = dialog(page).getByLabel("ماذا تقرر؟");
+    // هو من ألغى التسليم، فسداد دين المندوب ليس له
+    await expect(choices).not.toContainText("فتسدد ما عليه");
     await shot(page, "deposit-decide");
-    await dialog(page).getByLabel("ماذا تقرر؟").selectOption({ label: "من دفع احتفظ بالبضاعة" });
+    await choices.selectOption({ label: "من دفع احتفظ بالبضاعة" });
     await expect(dialog(page).getByLabel("كم منها، د.ع")).toHaveCount(0);
+    const context = await browser.newContext({ storageState: ADMIN.session });
+    const admin = await context.newPage();
+    await admin.goto(page.url());
+    await admin.getByRole("button", { name: "قرّر" }).click();
+    await dialog(admin).getByLabel("ماذا تقرر؟").selectOption("covers_debt");
+    await expect(dialog(admin).getByLabel("كم منها، د.ع")).not.toHaveValue("");
+    await expect(dialog(admin).getByLabel("رقم الورقة التي وقّعها المندوب")).toBeVisible();
+    await shot(admin, "deposit-covers-debt");
+    await context.close();
+
     await dialog(page).getByLabel("السبب").fill("الطرد عند جاره، ودفع ثمنه ورضي به");
     await dialog(page).getByRole("button", { name: "أؤكد" }).click();
     await expect(page.getByText(/^احتفظ بها من دفع/)).toBeVisible();
