@@ -16,6 +16,7 @@ import {
 import type { TileTone } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { agreementCountsQuery, useMe } from "@/lib/queries";
+import { useMoneyDecisions } from "./money-decisions";
 
 export interface Decision {
   key: string;
@@ -29,7 +30,11 @@ export interface Decision {
 
 /** ما ينتظر فعلاً من صاحب الشاشة، الأثقل أولاً. كل سطر يفتح مكان الحل */
 export function useDecisions(data: Overview, branchId: string | number): Decision[] {
-  return [...aboutShipments(data, branchId), ...usePeopleDecisions(data, branchId)];
+  return [
+    ...useMoneyDecisions(branchId),
+    ...aboutShipments(data, branchId),
+    ...usePeopleDecisions(data, branchId),
+  ];
 }
 
 /** الأسعار والفريق، وهي نفسها في الرئيسية وفي يوم الفرع */

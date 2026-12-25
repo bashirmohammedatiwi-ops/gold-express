@@ -1,0 +1,137 @@
+import { can } from "@dahab/shared";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { HandCoins, Receipt, Scale, ShieldAlert, Timer, Wallet } from "lucide-react";
+import { waitsFor } from "@/features/transfers/transfer-list";
+import { formatNumber } from "@/lib/format";
+import {
+  earlyPaysQuery,
+  expensesQuery,
+  ledgerChecksQuery,
+  payoutsQuery,
+  transfersQuery,
+} from "@/lib/money-queries";
+import { useMe } from "@/lib/queries";
+import { casesQuery, type Filters, type listQuery } from "@/lib/work-queries";
+import type { Decision } from "./decisions";
+
+/** الأثقل أولاً. at فلتر الفرع إن اختير */
+const LOOKS = {
+  ledger: {
+    icon: ShieldAlert,
+    tone: "bad",
+    title: "الفحص الليلي وجد خللاً في الحسابات",
+    detail: "راجع أرقامه قبل دفع أي مبلغ جديد",
+    action: "افتحه",
+    href: () => "/ledger-checks",
+  },
+  payouts: {
+    icon: HandCoins,
+    tone: "warn",
+    title: "دفعات تجار تنتظر الموافقة",
+    detail: "راجعها المحاسب. لا يوافق من أعدّها",
+    action: "راجعها",
+    href: (at) => `/payouts?view=approve${at}`,
+  },
+  cases: {
+    icon: Scale,
+    tone: "bad",
+    title: "قضايا نقد تنتظر قرارك",
+    detail: "النقص باسم صاحبه حتى يُقرر",
+    action: "قرّر فيها",
+    href: (at) => `/cases?show=open${at}`,
+  },
+  transfers: {
+    icon: Wallet,
+    tone: "warn",
+    title: "نقد ينتظر شهادتك",
+    detail: "لا يخرج الكيس ولا يُقفل الفرق قبلها",
+    action: "افتحه",
+    href: (at) => `/remit?show=open${at}`,
+  },
+  expenses: {
+    icon: Receipt,
+    tone: "warn",
+    title: "مصروفات تنتظر موافقتك",
+    detail: "لا تُدفع من الصندوق قبلها",
+    action: "راجعها",
+    href: (at) => `/expenses?status=requested${at}`,
+  },
+  earlyPaused: {
+    icon: Timer,
+    tone: "bad",
+    title: "تجار أوقف النظام دفعهم عند التسليم",
+    detail: "أعد التشغيل بعد زوال السبب، أو أنهِه",
+    action: "قرّر فيها",
+    href: () => "/early-pay?view=paused",
+  },
+  earlyRequested: {
+    icon: Timer,
+    tone: "warn",
+    title: "طلبات دفع عند التسليم",
+    detail: "معها رأي النظام وسببه",
+    action: "راجعها",
+    href: () => "/early-pay?view=requested",
+  },
+} as const satisfies Record<
+  string,
+  Omit<Decision, "key" | "href"> & { href: (at: string) => string }
+>;
+type Subject = keyof typeof LOOKS;
+
+/** ما ينتظر قرار هذا المستخدم في المال */
+export function useMoneyDecisions(branchId: string | number): Decision[] {
+  const at = branchId === "" ? "" : `&branchId=${branchId}`;
+  const counts = useCounts(branchId);
+  return (Object.keys(LOOKS) as Subject[]).flatMap((key) => {
+    const { href, title, ...look } = LOOKS[key];
+    const count = counts[key];
+    return count === null ? [] : [{ key, ...look, title: `${title}: ${count}`, href: href(at) }];
+  });
+}
+
+const hasActions = ({ actions }: { actions: readonly string[] }) => actions.length > 0;
+const textOf = (count: number | undefined): string | null => (count ? formatNumber(count) : null);
+
+function useCounts(branchId: string | number): Record<Subject, string | null> {
+  const me = useMe();
+  const inBranch: Filters = branchId === "" ? {} : { branchId };
+  const isWhole = branchId === "" && me.scope === "company";
+  const decidesEarly = isWhole && can(me, "early_pay.decide");
+  const nights = useQuery({ ...ledgerChecksQuery, enabled: isWhole && can(me, "money.read") });
+  return {
+    ledger: textOf(nights.data?.[0]?.failures),
+    payouts: useWaiting(
+      payoutsQuery({ ...inBranch, view: "approve" }),
+      can(me, "payouts.approve") || can(me, "payouts.approve_large"),
+      ({ actions }) => actions.includes("approve"),
+    ),
+    cases: useWaiting(
+      casesQuery({ ...inBranch, open: "true" }),
+      can(me, "differences.decide"),
+      ({ decisions }) => decisions.length > 0,
+    ),
+    transfers: useWaiting(
+      transfersQuery({ ...inBranch, open: "true" }),
+      can(me, "cash.approve") || can(me, "couriers.witness"),
+      (transfer) => waitsFor(transfer) !== undefined,
+    ),
+    expenses: useWaiting(
+      expensesQuery({ ...inBranch, status: "requested" }),
+      can(me, "cash.approve"),
+      hasActions,
+    ),
+    earlyPaused: useWaiting(earlyPaysQuery({ view: "paused" }), decidesEarly, hasActions),
+    earlyRequested: useWaiting(earlyPaysQuery({ view: "requested" }), decidesEarly, hasActions),
+  };
+}
+
+/** كم في أول صفحة ينتظر هذا المستخدم. «+» تعني أن بعدها غيرها */
+function useWaiting<T>(
+  query: ReturnType<typeof listQuery<T>>,
+  enabled: boolean,
+  isMine: (item: T) => boolean,
+): string | null {
+  const [page] = useInfiniteQuery({ ...query, enabled }).data?.pages ?? [];
+  const count = page?.items.filter(isMine).length ?? 0;
+  return count === 0 ? null : `${formatNumber(count)}${page?.nextCursor ? "+" : ""}`;
+}

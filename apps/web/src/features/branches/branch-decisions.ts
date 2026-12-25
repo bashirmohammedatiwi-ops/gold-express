@@ -7,12 +7,15 @@ import {
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Banknote,
   CalendarX,
   Clock,
+  Flag,
   type LucideIcon,
   MapPinOff,
   PackageSearch,
   Route,
+  Scale,
   Truck,
   UserRoundX,
   Warehouse,
@@ -20,6 +23,7 @@ import {
 import type { TileTone } from "@/components/ui";
 import { dayName, defaultDay } from "@/features/dispatch/dispatch-day";
 import { type Decision, usePeopleDecisions } from "@/features/home/decisions";
+import { useMoneyDecisions } from "@/features/home/money-decisions";
 import { formatNumber, isoDate } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { branchAlertsQuery, dispatchQuery, workRulesQuery } from "@/lib/work-queries";
@@ -79,6 +83,37 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     href: (branchId) => `/shipments?needsArea=true&atBranchId=${branchId}`,
     one: shipment,
   },
+  branch_day_open: {
+    icon: CalendarX,
+    tone: "bad",
+    action: "أقفله",
+    href: (branchId) => `/branch-days?branchId=${branchId}`,
+  },
+  cash_over_limit: {
+    icon: Banknote,
+    tone: "warn",
+    action: "اعتمد التوريد",
+    href: (branchId) => `/remit?branchId=${branchId}`,
+  },
+  late_transfers: {
+    icon: Truck,
+    tone: "bad",
+    action: "تتبّعه",
+    href: (branchId) => `/remit?branchId=${branchId}`,
+    one: (id) => `/remit/${id}`,
+  },
+  cash_cases: {
+    icon: Scale,
+    tone: "bad",
+    action: "قرّر فيها",
+    href: (branchId) => `/cases?branchId=${branchId}`,
+  },
+  box_flags: {
+    icon: Flag,
+    tone: "warn",
+    action: "راجعها",
+    href: (branchId) => `/box?branchId=${branchId}`,
+  },
 };
 
 const NAMED = 3;
@@ -107,6 +142,7 @@ export function useBranchDecisions(data: Overview, branchId: number): Decision[]
     ...dispatchQuery(branchId, day),
     enabled: calendar !== undefined && can(me, "couriers.supervise"),
   }).data;
+  const money = useMoneyDecisions(branchId);
   const people = usePeopleDecisions(data, branchId);
   const unplanned: Decision[] =
     plan && plan.unplanned > 0
@@ -126,5 +162,13 @@ export function useBranchDecisions(data: Overview, branchId: number): Decision[]
           },
         ]
       : [];
-  return [...alerts.map((alert) => toDecision(alert, branchId)), ...unplanned, ...people];
+  return [
+    ...alerts
+      // للمدير سطر واحد بما يستطيع أن يقرره منها
+      .filter(({ kind }) => kind !== "cash_cases" || !money.some(({ key }) => key === "cases"))
+      .map((alert) => toDecision(alert, branchId)),
+    ...money,
+    ...unplanned,
+    ...people,
+  ];
 }
