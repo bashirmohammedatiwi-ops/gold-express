@@ -1,0 +1,41 @@
+import { expect, type Page } from "@playwright/test";
+import { authenticatorCode } from "./totp.ts";
+
+/** حسابات بيانات التجربة، راجع apps/api/src/cli/seed.ts */
+export const ADMIN = { phone: "07700000001", session: "e2e/.auth/admin.json" };
+export const MANAGER = { phone: "07700000003", session: "e2e/.auth/manager.json" };
+export const COURIER_PHONE = "07700000006";
+const PASSWORD = "dahab-demo-2026";
+
+/** صورة للمراجعة، عند تشغيل الاختبار مع SHOTS=مجلد */
+export async function shot(page: Page, name: string, fullPage = false): Promise<void> {
+  if (!process.env.SHOTS) return;
+  await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage });
+}
+
+export async function enterPassword(page: Page, phone: string, password = PASSWORD) {
+  await page.goto("/login");
+  await page.getByLabel("رقم الموبايل").fill(phone);
+  await page.getByLabel("كلمة السر").fill(password);
+  await page.getByRole("button", { name: "دخول" }).click();
+}
+
+/** يعيد الرموز الاحتياطية */
+export async function setUpMfa(page: Page): Promise<string[]> {
+  await page.getByRole("button", { name: "ابدأ الإعداد" }).click();
+  await expect(page.getByAltText("رمز QR لإعداد التحقق بخطوتين")).toBeVisible();
+  await shot(page, "sign-in-mfa");
+  await page.getByText("اكتب المفتاح يدوياً").click();
+  const secret = (await page.locator("details code").textContent()) ?? "";
+  await page.getByLabel("الرمز", { exact: true }).fill(authenticatorCode(secret.trim()));
+  await page.getByRole("button", { name: "تفعيل" }).click();
+  await expect(page.getByText("احفظ هذه الرموز الاحتياطية")).toBeVisible();
+  const codes = await page.locator("main li").allTextContents();
+  await page.getByRole("button", { name: "حفظتها، افتح النظام" }).click();
+  await expect(page.getByRole("navigation", { name: "الأقسام" })).toBeVisible();
+  return codes;
+}
+
+export const openSection = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "الأقسام" }).getByRole("link", { name }).click();

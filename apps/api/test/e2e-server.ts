@@ -23,6 +23,7 @@ await migrateDatabase(at(username, password, "/dahab_e2e"), appUrl);
 Object.assign(process.env, {
   NODE_ENV: "development",
   DATABASE_URL: appUrl,
+  MIGRATION_DATABASE_URL: at(username, password, "/dahab_e2e"),
   SECRETS_KEY: randomBytes(32).toString("base64"),
   WEB_ORIGIN: "http://localhost:3100",
   PORT: "4100",

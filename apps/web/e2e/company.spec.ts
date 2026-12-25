@@ -1,0 +1,83 @@
+import { expect, test } from "@playwright/test";
+import { ADMIN, enterPassword, MANAGER, openSection, shot } from "./helpers.ts";
+
+test.describe("الإدارة العامة", () => {
+  test.use({ storageState: ADMIN.session });
+
+  test("ترى كل الفروع وتفتح فرعاً جديداً", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText("فرع ميسان بلا مدير")).toBeVisible();
+    await shot(page, "home-company", true);
+
+    await openSection(page, "الفروع");
+    await expect(page.locator("tbody tr")).toHaveCount(18);
+    await shot(page, "branches");
+    await page.getByRole("button", { name: "فرع جديد" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("اسم الفرع").fill("فرع الكوفة");
+    await dialog.getByLabel("الرمز").fill("njf");
+    await dialog.getByLabel("المحافظة").selectOption("najaf");
+    await dialog.getByLabel("الإقليم").selectOption({ label: "إقليم الفرات الأوسط" });
+    await dialog.getByRole("button", { name: "فتح الفرع" }).click();
+    await expect(dialog.getByText("رمز الفرع مستعمل")).toBeVisible();
+    await dialog.getByLabel("الرمز").fill("kfa");
+    await shot(page, "branch-new");
+    await dialog.getByRole("button", { name: "فتح الفرع" }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.goto("/settings/audit");
+    await expect(page.locator("ol").getByText("فرع الكوفة").first()).toBeVisible();
+    await shot(page, "settings-audit");
+  });
+});
+
+test.describe("مدير الفرع", () => {
+  test.use({ storageState: MANAGER.session });
+
+  test("يرى فرعه فقط، ويضيف موظفة ثم يوقفها فتخرج فوراً", async ({ page, browser }) => {
+    await page.goto("/");
+    await expect(page.locator("header")).toContainText("فرع النجف");
+    await expect(page.getByRole("link", { name: "الفروع", exact: true })).toHaveCount(0);
+    await shot(page, "home-branch", true);
+
+    await openSection(page, "الفريق");
+    await expect(page.locator("tbody tr").first()).toBeVisible();
+    for (const row of await page.locator("tbody tr").all()) {
+      await expect(row).toContainText("فرع النجف");
+    }
+    await shot(page, "users");
+    await page.getByRole("button", { name: "مستخدم جديد" }).click();
+    const form = page.getByRole("dialog");
+    const roles = await form.getByLabel("الدور").locator("option").allTextContents();
+    expect(roles).not.toContain("مدير فرع");
+    expect(roles).not.toContain("مدير عام");
+    await form.getByLabel("الاسم الكامل").fill("هدى سالم الموسوي");
+    await form.getByLabel("رقم الموبايل").fill("٠٧٨٠ ٥٥٥ ٠٠١١");
+    await form.getByLabel("الدور").selectOption({ label: "عمليات ومخزن" });
+    await shot(page, "user-new");
+    await form.getByRole("button", { name: "إضافة المستخدم" }).click();
+    const temporary = (await form.locator("code").textContent()) ?? "";
+    expect(temporary).toMatch(/^\w{4}-\w{4}-\w{4}$/);
+    await page.getByRole("button", { name: "سلّمتها، إغلاق" }).click();
+
+    // الموظفة من جهازها: كلمة مؤقتة ثم كلمة خاصة، ولا ترى الفريق
+    const device = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const staff = await device.newPage();
+    await enterPassword(staff, "07805550011", temporary);
+    await staff.getByLabel("كلمة السر الحالية").fill(temporary);
+    await staff.getByLabel("كلمة السر الجديدة").fill("huda-najaf-2026");
+    await staff.getByRole("button", { name: "حفظ كلمة السر" }).click();
+    await expect(staff.getByRole("navigation", { name: "الأقسام" })).toBeVisible();
+    await expect(staff.getByRole("link", { name: "الفريق" })).toHaveCount(0);
+
+    await page.getByLabel("الاسم أو رقم الموبايل").fill("هدى سالم");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await page.getByRole("button", { name: "تعديل هدى سالم الموسوي" }).click();
+    await form.getByLabel("الحالة").selectOption("false");
+    await form.getByRole("button", { name: "حفظ التعديل" }).click();
+    await expect(page.locator("tbody tr")).toContainText("متوقف");
+    await staff.reload();
+    await expect(staff).toHaveURL(/\/login$/);
+    await device.close();
+  });
+});

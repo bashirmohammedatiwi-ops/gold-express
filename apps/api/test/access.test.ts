@@ -1,7 +1,9 @@
 import type { AuditEntry, Branch, Overview, Region, User } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { Db } from "../src/db/client.ts";
 import { branches, users } from "../src/db/schema/index.ts";
 import type { Actor } from "../src/lib/actor.ts";
+import { APP_URL } from "./env.ts";
 import { actorOf, createWorld, type Person, type World } from "./world.ts";
 
 let w: World;
@@ -127,9 +129,26 @@ describe("القاعدة تعزل وحدها، حتى لو نسي الكود ا�
     ).rejects.toThrow();
   });
 
+  test("اتصال واحد يخدم فرعين بالتتابع، ولا يبقى فيه شيء من الأول", async () => {
+    // هكذا يعمل PgBouncer: الاتصال نفسه ينتقل بين الطلبات بعد كل معاملة
+    const single = new Db(APP_URL, 1);
+    const branchesSeen = (over: Partial<Actor>) =>
+      single.asActor(actor(over), async (tx) =>
+        (await tx.select().from(branches)).map((branch) => branch.code),
+      );
+    expect(await branchesSeen({})).toEqual(["NJF"]);
+    expect(await branchesSeen({ branchId: w.mosul.id, branchRegionId: w.north.id })).toEqual([
+      "MSL",
+    ]);
+    await expect(
+      single.asActor(actor({}), () => Promise.reject(new Error("failed"))),
+    ).rejects.toThrow("failed");
+    expect(await branchesSeen({ branchId: w.basra.id })).toEqual(["BSR"]);
+    await single.close();
+  });
+
   test("اتصال بلا نطاق لا يرى شيئاً", async () => {
     const { Client } = await import("pg");
-    const { APP_URL } = await import("./env.ts");
     const raw = new Client({ connectionString: APP_URL });
     await raw.connect();
     for (const table of ["users", "branches", "regions", "sessions", "audit_log"]) {

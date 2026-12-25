@@ -5,6 +5,7 @@ export default defineConfig({
   workers: 1,
   timeout: 60_000,
   use: {
+    actionTimeout: 10_000,
     ...devices["Desktop Chrome"],
     baseURL: "http://localhost:3100",
     locale: "ar-IQ",
@@ -14,6 +15,11 @@ export default defineConfig({
       ? { launchOptions: { executablePath: process.env.CHROMIUM_PATH } }
       : {}),
   },
+  // الدخول أولاً، ثم تستعمل بقية الاختبارات جلستي المدير العام ومدير الفرع
+  projects: [
+    { name: "sign-in", testMatch: "sign-in.spec.ts" },
+    { name: "screens", testIgnore: "sign-in.spec.ts", dependencies: ["sign-in"] },
+  ],
   webServer: [
     {
       command: "node test/e2e-server.ts",
