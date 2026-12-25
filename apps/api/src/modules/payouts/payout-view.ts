@@ -1,0 +1,117 @@
+/** الدفعة وأسطرها كما يراها المستخدم */
+import type { Due, DuePlace, Payout, PayoutDetail } from "@dahab/shared";
+import { and, asc, desc, eq, lt, type SQL, sql } from "drizzle-orm";
+import type { Tx } from "../../db/client.ts";
+import { merchantDues, payouts, shipments } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { notFound } from "../../lib/errors.ts";
+import { countsCash } from "../../lib/hidden-cash.ts";
+import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { workplaceOf } from "../../lib/workplace.ts";
+import { actionsFor, isAboveLimit, type PayoutRow } from "./payout-rules.ts";
+
+const iso = (moment: Date | null) => moment?.toISOString() ?? null;
+
+/** حد الموافقة الواحدة لكل فرع في الصفحة */
+export async function limitsOf(tx: Tx, branchIds: number[]): Promise<Map<number, number>> {
+  const limits = new Map<number, number>();
+  for (const id of new Set(branchIds)) {
+    limits.set(id, (await workplaceOf(tx, id)).rules.payoutLimit);
+  }
+  return limits;
+}
+
+export const toPayout = (
+  actor: Actor,
+  { row, branchName }: { row: PayoutRow; branchName: string },
+  limit: number,
+): Payout => ({
+  id: row.id,
+  merchantId: row.merchantId,
+  merchantName: row.merchantName,
+  branchId: row.branchId,
+  branchName,
+  status: row.status,
+  method: row.method,
+  amount: row.amount,
+  lineCount: row.lineCount,
+  dueAt: row.dueAt.toISOString(),
+  createdAt: row.createdAt.toISOString(),
+  preparedByName: row.preparedByName,
+  reviewedByName: row.reviewedByName,
+  firstApprovedByName: row.firstApprovedByName,
+  approvedByName: row.approvedByName,
+  paidByName: row.paidByName,
+  carrierName: row.carrierName,
+  receiverName: row.receiverName,
+  outAt: iso(row.outAt),
+  paidAt: iso(row.paidAt),
+  refusal: row.refusal,
+  note: row.note,
+  needsSecond: isAboveLimit(row, limit),
+  actions: actionsFor(actor, row, limit),
+});
+
+export async function viewPayout(tx: Tx, actor: Actor, id: number): Promise<PayoutDetail> {
+  const [found] = await tx
+    .select({ row: payouts, branchName: branchNameOf(payouts.branchId) })
+    .from(payouts)
+    .where(and(eq(payouts.id, id), inBranches(actor, payouts.branchId)));
+  if (!found) throw notFound("الدفعة");
+  const { rules } = await workplaceOf(tx, found.row.branchId);
+  return {
+    ...toPayout(actor, found, rules.payoutLimit),
+    lines: await duesWhere(tx, actor, eq(merchantDues.payoutId, id), { oldestFirst: true }),
+  };
+}
+
+export async function duesWhere(
+  tx: Tx,
+  actor: Actor,
+  where: SQL | undefined,
+  {
+    oldestFirst = false,
+    limit = 10_000,
+    before,
+  }: {
+    oldestFirst?: boolean;
+    limit?: number;
+    before?: number | undefined;
+  } = {},
+): Promise<Due[]> {
+  const rows = await tx
+    .select({
+      due: merchantDues,
+      // الشحنة قد تكون من متجر في فرع آخر، فلا يُحذف سطرها من حساب التاجر
+      number: sql<
+        string | null
+      >`(select number from ${shipments} where id = ${merchantDues.shipmentId})`,
+      recipientName: sql<string | null>`(select recipient_name from ${shipments}
+        where id = ${merchantDues.shipmentId})`,
+    })
+    .from(merchantDues)
+    .where(and(where, before ? lt(merchantDues.id, before) : undefined))
+    .orderBy(oldestFirst ? asc(merchantDues.id) : desc(merchantDues.id))
+    .limit(limit);
+  return rows.map(({ due, number, recipientName }) => {
+    const hidden = due.cashAt === null && countsCash(actor);
+    return {
+      id: due.id,
+      at: due.at.toISOString(),
+      kind: due.kind,
+      number: number ?? "",
+      recipientName,
+      cash: hidden ? null : due.cash,
+      fee: due.fee,
+      amount: hidden ? null : due.amount,
+      place: placeOf(due),
+      payoutId: due.payoutId,
+    };
+  });
+}
+
+function placeOf(due: typeof merchantDues.$inferSelect): DuePlace {
+  if (due.paidAt) return "paid";
+  if (due.payoutId) return "reserved";
+  return due.cashAt ? "available" : "waiting";
+}

@@ -34,6 +34,14 @@ export const AUDIT_ACTIONS = {
   "courier.day_reopened": "أعاد فتح يوم مندوب",
   "cash.courier_closed": "أقفل نقد مندوب",
   "cash.difference_decided": "قرر في فرق نقد",
+  "payout.requested": "طلب دفعة لتاجر",
+  "payout.reviewed": "راجع دفعة تاجر",
+  "payout.approved": "وافق على دفعة تاجر",
+  "payout.rejected": "رفض دفعة تاجر",
+  "payout.cancelled": "ألغى دفعة تاجر",
+  "payout.sent": "أخرج دفعة تاجر مع من يسلّمها",
+  "payout.paid": "سلّم دفعة لتاجر",
+  "payout.returned": "أعاد دفعة تاجر إلى الصندوق",
   "station.created": "أضاف محطة",
   "station.updated": "عدّل محطة",
   "merchant.created": "أضاف تاجراً",
@@ -134,6 +142,9 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   difference: "الفرق",
   cashier: "المحاسب",
   decision: "القرار",
+  amount: "المبلغ (د.ع)",
+  carrier: "من يحمله",
+  receiver: "من استلم",
 };
 
 /** أول كلمة في رمز الحركة، وبها يُفلتر السجل */
@@ -150,6 +161,7 @@ export const AUDIT_GROUP_LABELS = {
   trip: "الرحلات",
   courier: "المندوبون",
   cash: "النقد",
+  payout: "دفعات التجار",
   merchant: "التجار",
   store: "المتاجر",
   agreement: "الأسعار المتفق عليها",

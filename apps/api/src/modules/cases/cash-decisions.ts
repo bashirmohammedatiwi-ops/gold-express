@@ -9,7 +9,7 @@ import { cases } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
-import { balance, postEntry } from "../../lib/ledger.ts";
+import { balance, boxTooSmall, postEntry } from "../../lib/ledger.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 
@@ -151,5 +151,3 @@ async function effectOf(
       };
   }
 }
-
-export const boxTooSmall = () => new AppError(409, "box_too_small", "النقد في صندوقك لا يكفي");

@@ -48,7 +48,8 @@ export const PERMISSION_LABELS = {
   "cash.receive": "عدّ نقد المندوبين والتوريد واستلامه",
   "cash.approve": "اعتماد التوريد والمصروفات",
   "payouts.prepare": "مراجعة دفعات التجار وتسليمها",
-  "payouts.approve": "الموافقة على دفعات التجار",
+  "payouts.approve": "الموافقة على دفعات التجار ضمن حد الفرع",
+  "payouts.approve_large": "الموافقة على دفعات فوق الحد",
   "differences.decide": "قرار النقص والزيادة في النقد",
   "system.manage": "إدارة الأدوار وتشغيل الأقسام الاختيارية",
 } as const;
@@ -75,6 +76,7 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   "cash.approve",
   "payouts.prepare",
   "payouts.approve",
+  "payouts.approve_large",
   "differences.decide",
 ];
 

@@ -34,6 +34,7 @@ const REGION_MANAGER: readonly Permission[] = [
   "money.read",
   "cash.approve",
   "payouts.approve",
+  "payouts.approve_large",
   "differences.decide",
 ];
 const BRANCH_TEAM = ["supervisor", "operations", "accountant", "support", "courier", "merchant"];

@@ -71,6 +71,13 @@
       "when": 1798219233196,
       "tag": "0009_cash_closings",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798220143467,
+      "tag": "0010_payouts",
+      "breakpoints": true
     }
   ]
 }

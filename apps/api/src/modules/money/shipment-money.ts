@@ -12,6 +12,7 @@ import { agreements, courierSetups, merchantDues } from "../../db/schema/index.t
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { balance, postEntry } from "../../lib/ledger.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { hasLeftBox, lockMerchantMoney, recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
 export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise<void> {
@@ -71,6 +72,7 @@ async function commissionOf(tx: Tx, courierId: string, branchId: number): Promis
  */
 async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { after, at } = happening;
+  await lockMerchantMoney(tx, after.merchantId);
   const due = await elevated(tx, async () => {
     const [row] = await tx
       .select()
@@ -84,10 +86,10 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
       )
       .orderBy(desc(merchantDues.id))
       .limit(1);
-    if (row) await tx.update(merchantDues).set({ voidAt: at }).where(eq(merchantDues.id, row.id));
     return row;
   });
   if (!due?.courierId) throw new Error(`${after.number} has no delivery to undo`);
+  await takeBackDue(tx, after, due, at);
   const delivery: Delivery = {
     merchantId: due.merchantId,
     branchId: due.branchId,
@@ -110,11 +112,32 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
   });
 }
 
+/** حق لم يخرج من الصندوق يُلغى وتنقص دفعته. وما استلمه التاجر يصير خصماً عليه */
+async function takeBackDue(
+  tx: Tx,
+  shipment: ShipmentRow,
+  due: typeof merchantDues.$inferSelect,
+  at: Date,
+): Promise<void> {
+  if (await hasLeftBox(tx, due)) {
+    await addDue(tx, shipment, "delivery_cancelled", { at, amount: -due.amount, cashAt: at });
+  } else {
+    await elevated(tx, () =>
+      tx
+        .update(merchantDues)
+        .set({ voidAt: at, payoutId: null })
+        .where(eq(merchantDues.id, due.id)),
+    );
+  }
+  await recountOpenPayout(tx, due.merchantId);
+}
+
 /** أجرة الراجع من اتفاق التاجر، ثم من أرقام الفرع. الأصل أنها صفر */
 async function chargeReturn(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { after, at } = happening;
   const fee = await returnFeeOf(tx, after);
   if (fee === 0) return;
+  await lockMerchantMoney(tx, after.merchantId);
   await postEntry(tx, {
     ...about(happening),
     kind: "return_fee",
@@ -124,6 +147,7 @@ async function chargeReturn(tx: Tx, happening: ShipmentHappening): Promise<void>
     ],
   });
   await addDue(tx, after, "return_fee", { at, amount: -fee, fee, cashAt: at });
+  await recountOpenPayout(tx, after.merchantId);
 }
 
 async function returnFeeOf(tx: Tx, row: ShipmentRow): Promise<number> {

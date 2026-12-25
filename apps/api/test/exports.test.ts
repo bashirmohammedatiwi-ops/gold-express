@@ -1,6 +1,7 @@
 import type { AuditEntry, Merchant, Shipment } from "@dahab/shared";
 import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { cashClosings, payouts } from "../src/db/schema/index.ts";
 import { sheet } from "../src/exports/document.ts";
 import { toXlsx } from "../src/exports/xlsx.ts";
 import { createWorld, type Person, type World } from "./world.ts";
@@ -39,6 +40,11 @@ const FILES: Record<string, string> = {
   "/api/cash-desk": "cash-desk",
   "/api/cash-closings": "cash-closings",
   "/api/cash-closings/{id}": "cash-closing",
+  "/api/merchants/{id}/balance": "merchant-money",
+  "/api/merchants/{id}/dues": "merchant-money",
+  "/api/payable-merchants": "payable-merchants",
+  "/api/payouts": "payouts",
+  "/api/payouts/{id}": "payout",
   "/api/couriers": "couriers",
   "/api/courier-leaves": "couriers",
   "/api/couriers/{courierId}/day": "courier-day",
@@ -58,6 +64,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/modules": "مفاتيح تشغيل",
   "/api/branch-names": "أسماء للاختيار",
   "/api/labels": "ملصقات للطباعة",
+  "/api/payout-counts": "أرقام على أزرار القائمة",
 };
 
 let w: World;
@@ -81,6 +88,44 @@ const rowsOf = async (cookie: string, name: string, query = "") => {
   if (res.statusCode !== 200) throw new Error(`${name}: ${res.statusCode} ${res.body}`);
   return (await readXlsx(res.rawPayload)).map(({ data }) => data);
 };
+
+/** إقفال ودفعة جاهزان، بلا إعادة رحلة المال التي تختبرها وحداتها */
+const openClosing = () =>
+  w.db.asSystem(async (tx) => {
+    const [row] = await tx
+      .insert(cashClosings)
+      .values({
+        courierId: courierPerson.id,
+        courierName: "مندوب",
+        branchId: w.najaf.id,
+        cashierId: najafManager.id,
+        cashierName: "محاسب",
+        owed: 50_000,
+        shipments: 1,
+        commission: 2000,
+      })
+      .returning();
+    return row?.id;
+  });
+const openPayout = () =>
+  w.db.asSystem(async (tx) => {
+    const [row] = await tx
+      .insert(payouts)
+      .values({
+        merchantId: merchant.id,
+        merchantName: merchant.name,
+        branchId: w.najaf.id,
+        status: "reviewed",
+        method: "at_branch",
+        amount: 45_000,
+        lineCount: 1,
+        dueAt: new Date(),
+        preparedBy: najafManager.id,
+        preparedByName: "محاسب",
+      })
+      .returning();
+    return row?.id;
+  });
 
 const newShipment = (over: object = {}) => ({
   requestId: crypto.randomUUID(),
@@ -188,6 +233,17 @@ describe("لكل مكان ملفاه", () => {
     queries["branch-alerts"] = `&branchId=${branchId}`;
     queries["store-work"] = `&branchId=${branchId}`;
     queries.dispatch = `&branchId=${branchId}&day=2099-01-01`;
+    queries["cash-desk"] = `&branchId=${branchId}`;
+    queries["payable-merchants"] = `&branchId=${branchId}`;
+    queries["merchant-money"] = `&id=${merchant.id}`;
+    const closingId = await openClosing();
+    await w.owner.query(
+      `insert into cash_counts (closing_id, position, notes, total, counted_by, counted_by_name)
+       values ($1, 1, '{"1000": 40}', 40000, $2, 'محاسب')`,
+      [closingId, najafManager.id],
+    );
+    queries["cash-closing"] = `&id=${closingId}`;
+    queries.payout = `&id=${await openPayout()}`;
     for (const name of [...new Set(Object.values(FILES)), "merchant-prices"]) {
       const pdf = await download(admin, name, queries[name], "pdf");
       expect([name, pdf.statusCode]).toEqual([name, 200]);

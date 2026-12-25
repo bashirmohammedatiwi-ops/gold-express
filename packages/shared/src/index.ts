@@ -17,6 +17,7 @@ export * from "./contracts/fields.ts";
 export * from "./contracts/merchants.ts";
 export * from "./contracts/modules.ts";
 export * from "./contracts/organization.ts";
+export * from "./contracts/payouts.ts";
 export * from "./contracts/prices.ts";
 export * from "./contracts/roles.ts";
 export * from "./contracts/scans.ts";

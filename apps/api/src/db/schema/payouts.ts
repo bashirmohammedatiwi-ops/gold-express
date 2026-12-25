@@ -1,0 +1,70 @@
+/** دفعات التجار: كشف بشحنات وصل نقدها، يراجعه شخص ويوافق عليه غيره ثم يخرج من الصندوق */
+import { PAYOUT_METHODS, PAYOUT_REFUSAL_CODES, PAYOUT_STATUSES } from "@dahab/shared";
+import { sql } from "drizzle-orm";
+import { check, index, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { amount, createdAt, instant } from "./columns.ts";
+import { merchants } from "./merchants.ts";
+import { branches } from "./organization.ts";
+import { users } from "./users.ts";
+
+export const payouts = pgTable(
+  "payouts",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    merchantId: integer("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    merchantName: text("merchant_name").notNull(),
+    /** فرع محاسبة التاجر، ومن صندوقه تُدفع */
+    branchId: integer("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    status: text("status", { enum: PAYOUT_STATUSES }).notNull(),
+    method: text("method", { enum: PAYOUT_METHODS }).notNull(),
+    /** مجموع أسطرها. ينقص إذا خرج سطر أو ظهر عليه خصم قبل الدفع */
+    amount: amount("amount").notNull(),
+    lineCount: integer("line_count").notNull(),
+    /** آخر موعد للرد على الطلب */
+    dueAt: instant("due_at").notNull(),
+    createdAt: createdAt(),
+    preparedBy: uuid("prepared_by")
+      .notNull()
+      .references(() => users.id),
+    preparedByName: text("prepared_by_name").notNull(),
+    reviewedBy: uuid("reviewed_by").references(() => users.id),
+    reviewedByName: text("reviewed_by_name"),
+    /** فوق حد الفرع تلزم موافقتان من شخصين */
+    firstApprovedBy: uuid("first_approved_by").references(() => users.id),
+    firstApprovedByName: text("first_approved_by_name"),
+    approvedBy: uuid("approved_by").references(() => users.id),
+    approvedByName: text("approved_by_name"),
+    approvedAt: instant("approved_at"),
+    /** من أخرج النقد من صندوقه، ومن يحمله إلى التاجر */
+    paidBy: uuid("paid_by").references(() => users.id),
+    paidByName: text("paid_by_name"),
+    carrierId: uuid("carrier_id").references(() => users.id),
+    carrierName: text("carrier_name"),
+    outAt: instant("out_at"),
+    /** اسم من استلم من طرف التاجر */
+    receiverName: text("receiver_name"),
+    paidAt: instant("paid_at"),
+    refusal: text("refusal", { enum: PAYOUT_REFUSAL_CODES }),
+    note: text("note"),
+    endedAt: instant("ended_at"),
+  },
+  (t) => [
+    index("payouts_branch_idx").on(t.branchId, t.status, t.id),
+    index("payouts_merchant_idx").on(t.merchantId, t.id),
+    uniqueIndex("payouts_one_open")
+      .on(t.merchantId)
+      .where(sql`${t.status} in ('requested', 'reviewed', 'approved', 'out')`),
+    check("payouts_positive", sql`${t.amount} > 0 or ${t.status} in ('cancelled', 'rejected')`),
+    // من أعدّها أو راجعها لا يوافق عليها
+    check(
+      "payouts_other_people",
+      sql`${t.approvedBy} <> ${t.preparedBy} and ${t.approvedBy} <> ${t.reviewedBy}
+        and ${t.approvedBy} <> ${t.firstApprovedBy} and ${t.firstApprovedBy} <> ${t.preparedBy}
+        and ${t.firstApprovedBy} <> ${t.reviewedBy}`,
+    ),
+  ],
+);

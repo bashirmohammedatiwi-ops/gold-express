@@ -8,6 +8,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { elevated, type Tx } from "../db/client.ts";
 import { accounts } from "../db/schema/index.ts";
 import type { Actor } from "./actor.ts";
+import { AppError } from "./errors.ts";
 
 interface Entry {
   kind: EntryKind;
@@ -61,3 +62,5 @@ export function balance(
     return balanceOf(account, row?.balance ?? 0);
   });
 }
+
+export const boxTooSmall = () => new AppError(409, "box_too_small", "النقد في صندوقك لا يكفي");

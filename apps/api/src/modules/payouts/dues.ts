@@ -1,0 +1,125 @@
+/** أسطر حساب التاجر: ما وصل نقده يُحجز في دفعة، وما ظهر عليه يُخصم منها قبل أن يخرج النقد */
+import { and, asc, eq, inArray, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { merchantDues, payouts } from "../../db/schema/index.ts";
+
+export const UNPAID = and(isNull(merchantDues.paidAt), isNull(merchantDues.voidAt));
+/** وصل نقدها، ولم تدخل دفعة */
+export const IS_READY = and(UNPAID, isNotNull(merchantDues.cashAt), isNull(merchantDues.payoutId));
+
+/** كل ما يمس مال التاجر يمر من هذا القفل أولاً، فلا يُحجز سطر مرتين ولا ينتظر أحد أحداً */
+export const lockMerchantMoney = (tx: Tx, merchantId: number) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtext('merchant_money'), ${merchantId}::int)`);
+
+export interface Picked {
+  ids: number[];
+  total: number;
+  /** أقل مبلغ يمكن طلبه، إذا لم يناسب المطلوب أي شحنة */
+  smallest: number;
+}
+
+/**
+ * يختار ما يدخل الدفعة. الخصومات كلها أولاً، ثم الشحنات من الأقدم.
+ * الشحنة الأكبر مما بقي تُتخطى إلى التالية، لأن حق الشحنة لا يُقسم.
+ */
+export function pick(
+  ready: readonly { id: number; amount: number }[],
+  wanted: number | null,
+): Picked {
+  const debts = ready.filter(({ amount }) => amount < 0);
+  const owed = debts.reduce((sum, { amount }) => sum - amount, 0);
+  const picked = { ids: debts.map(({ id }) => id), total: -owed };
+  let smallest = Number.POSITIVE_INFINITY;
+  for (const { id, amount } of ready) {
+    if (amount < 0) continue;
+    if (amount > owed) smallest = Math.min(smallest, amount - owed);
+    if (wanted !== null && picked.total + amount > wanted) continue;
+    picked.ids.push(id);
+    picked.total += amount;
+  }
+  return { ...picked, smallest: Number.isFinite(smallest) ? smallest : 0 };
+}
+
+export const readyOf = (tx: Tx, merchantId: number) =>
+  elevated(tx, () =>
+    tx
+      .select({ id: merchantDues.id, amount: merchantDues.amount })
+      .from(merchantDues)
+      .where(and(eq(merchantDues.merchantId, merchantId), IS_READY))
+      .orderBy(asc(merchantDues.at), asc(merchantDues.id)),
+  );
+
+export const reserve = (tx: Tx, payoutId: number, ids: number[]) =>
+  elevated(tx, () =>
+    tx.update(merchantDues).set({ payoutId }).where(inArray(merchantDues.id, ids)),
+  );
+export const release = (tx: Tx, payoutId: number) =>
+  elevated(tx, () =>
+    tx.update(merchantDues).set({ payoutId: null }).where(eq(merchantDues.payoutId, payoutId)),
+  );
+
+/** كما في فهرس payouts_one_open */
+export const PAYOUT_IS_OPEN = sql`${payouts.status} in
+  ('requested', 'reviewed', 'approved', 'out')`;
+const STILL_IN_BOX = sql`${payouts.status} in ('requested', 'reviewed', 'approved')`;
+
+/** دُفع، أو خرج نقده مع من يحمله */
+export async function hasLeftBox(
+  tx: Tx,
+  { payoutId }: { payoutId: number | null },
+): Promise<boolean> {
+  if (payoutId === null) return false;
+  const [row] = await elevated(tx, () =>
+    tx.select({ status: payouts.status }).from(payouts).where(eq(payouts.id, payoutId)),
+  );
+  return row?.status === "out" || row?.status === "paid";
+}
+
+/**
+ * بعد أن خرج سطر من دفعة أو ظهر خصم على التاجر: يُحسب المبلغ من جديد بلا موافقة جديدة.
+ * لا يزيد أبداً، لأن الذي يدخل هنا خصم. وإذا لم يبقَ شيء أُلغيت الدفعة.
+ */
+export async function recountOpenPayout(tx: Tx, merchantId: number): Promise<void> {
+  await elevated(tx, async () => {
+    const [open] = await tx
+      .select({ id: payouts.id, note: payouts.note })
+      .from(payouts)
+      .where(and(eq(payouts.merchantId, merchantId), STILL_IN_BOX));
+    if (!open) return;
+    await tx
+      .update(merchantDues)
+      .set({ payoutId: open.id })
+      .where(and(eq(merchantDues.merchantId, merchantId), IS_READY, lt(merchantDues.amount, 0)));
+    const { total, count } = await sumOf(tx, eq(merchantDues.payoutId, open.id));
+    if (total > 0) {
+      await tx
+        .update(payouts)
+        .set({ amount: total, lineCount: count })
+        .where(eq(payouts.id, open.id));
+      return;
+    }
+    await release(tx, open.id);
+    await tx
+      .update(payouts)
+      .set({
+        status: "cancelled",
+        amount: 0,
+        lineCount: 0,
+        endedAt: new Date(),
+        note: "لم يبقَ فيها مبلغ بعد خصم ما على التاجر",
+      })
+      .where(eq(payouts.id, open.id));
+  });
+}
+
+async function sumOf(tx: Tx, where: SQL): Promise<{ total: number; count: number }> {
+  return onlyRow(
+    await tx
+      .select({
+        total: sql<number>`coalesce(sum(${merchantDues.amount}), 0)`.mapWith(Number),
+        count: sql<number>`count(*)::int`,
+      })
+      .from(merchantDues)
+      .where(where),
+  );
+}

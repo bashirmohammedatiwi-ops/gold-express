@@ -16,6 +16,7 @@ import { cashClosings } from "./cash.ts";
 import { amount, instant } from "./columns.ts";
 import { merchants } from "./merchants.ts";
 import { branches } from "./organization.ts";
+import { payouts } from "./payouts.ts";
 import { shipments } from "./shipments.ts";
 import { users } from "./users.ts";
 
@@ -116,6 +117,9 @@ export const merchantDues = pgTable(
     closingId: integer("closing_id").references(() => cashClosings.id),
     /** متى دخل نقدها الصندوق. null ما دام بذمة المندوب */
     cashAt: instant("cash_at"),
+    /** الدفعة التي حُجزت فيها. سطر واحد في دفعة واحدة، فلا تُدفع شحنة مرتين */
+    payoutId: integer("payout_id").references(() => payouts.id),
+    paidAt: instant("paid_at"),
     /** أُلغي تسليمها قبل أن تُدفع، فلا تدخل في أي مجموع */
     voidAt: instant("void_at"),
   },
@@ -125,6 +129,10 @@ export const merchantDues = pgTable(
       .on(t.courierId)
       .where(sql`${t.cashAt} is null and ${t.voidAt} is null`),
     index("merchant_dues_closing_idx").on(t.closingId),
+    index("merchant_dues_payout_idx").on(t.payoutId),
+    index("merchant_dues_unpaid_idx")
+      .on(t.merchantId, t.id)
+      .where(sql`${t.paidAt} is null and ${t.voidAt} is null`),
     index("merchant_dues_merchant_idx").on(t.merchantId, t.id).where(sql`${t.voidAt} is null`),
   ],
 );

@@ -59,6 +59,20 @@ export const WORK_RULES = {
     min: 0,
     max: 100_000_000,
   },
+  payoutLimit: {
+    label: "دفعة تاجر تكفيها موافقة واحدة",
+    unit: "د.ع",
+    initial: 2_000_000,
+    min: 0,
+    max: 1_000_000_000,
+  },
+  payoutMinimum: {
+    label: "أقل دفعة لتاجر",
+    unit: "د.ع",
+    initial: 25_000,
+    min: 0,
+    max: 1_000_000,
+  },
   returnFee: { label: "أجرة الراجع على التاجر", unit: "د.ع", initial: 0, min: 0, max: 100_000 },
   openTripHours: { label: "رحلة وصلت ولم تُطابق", unit: "ساعات", initial: 3, min: 1, max: 72 },
 } as const satisfies Record<string, NumberRule>;

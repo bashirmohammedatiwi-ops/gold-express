@@ -1,4 +1,4 @@
-/** مهمة كل ساعة تحذف ما انتهى نفعه، حتى لا تكبر هذه الجداول بلا حد */
+/** مهمة كل ساعة تغلق ما انتهى وقته، وتحذف ما انتهى نفعه حتى لا تكبر هذه الجداول بلا حد */
 import { lt, sql } from "drizzle-orm";
 import { type Db, onlyRow } from "./db/client.ts";
 import {
@@ -11,15 +11,17 @@ import {
   sessions,
 } from "./db/schema/index.ts";
 import { DEVICE_DAYS } from "./modules/auth/devices.ts";
+import { expireUnclaimed } from "./modules/payouts/expiry.ts";
 
 /** المسحات للتحقيق في فرق جرد أو رحلة. ما جرى للشحنة نفسها يبقى في خطها الزمني */
 const SCAN_DAYS = 90;
 /** يكفي للتحقيق في شكوى زبون، وأطول من نافذة حدود الكشف */
 const LOOKUP_DAYS = 90;
 
-export function cleanUp(db: Db): Promise<void> {
+export async function cleanUp(db: Db): Promise<void> {
   const before = (days: number) => new Date(Date.now() - days * 86_400_000);
-  return db.asSystem(async (tx) => {
+  await expireUnclaimed(db);
+  await db.asSystem(async (tx) => {
     // كل سيرفر يحاول، والقفل يجعل واحداً فقط ينفذها
     const { rows } = await tx.execute<{ mine: boolean }>(
       sql`select pg_try_advisory_xact_lock(hashtext('clean_up')) as mine`,
