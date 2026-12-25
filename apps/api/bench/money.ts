@@ -1,4 +1,6 @@
 /** شاشات المال وعملياته، من جهة المحاسب والمدير والإدارة */
+import type { Line } from "@dahab/shared";
+import { postEntry } from "../src/lib/ledger.ts";
 import { checkLedger } from "../src/modules/ledger-checks/nightly.ts";
 import { call, db, measure, OPEN, owner, PAGE, record, signIn, timed } from "./harness.ts";
 
@@ -43,8 +45,30 @@ export async function measureMoney() {
   await measure("حركات الصندوق", PAGE, manager, [`/api/box-moves?${here}`]);
   await measure("جرد الصناديق", PAGE, company, ["/api/box-checks"]);
   await measure("المصروفات، كل الشركة", PAGE, company, ["/api/expenses"]);
+  await measurePosting(merchants);
   await measurePreparing();
   await measureNight();
+}
+
+/** قيد واحد بحساب التطبيق المحدود، كما يكتبه كل تسليم ودفعة. ثم عكسه، فلا يتغير رصيد */
+async function measurePosting(merchants: { id: number }[]) {
+  const times: number[] = [];
+  for (const { id } of merchants) {
+    for (const change of [250, -250]) {
+      const lines: Line[] = [
+        { account: "merchant_due", merchantId: id, change },
+        { account: "bank", change },
+      ];
+      const entry = {
+        kind: "payout" as const,
+        at: new Date(),
+        branchId: BRANCH,
+        actor: null,
+      };
+      times.push(await timed(() => db.asSystem((tx) => postEntry(tx, { ...entry, lines }))));
+    }
+  }
+  record("كتابة قيد مالي", 50, times);
 }
 
 /** محاسب في كل فرع يجهز دفعة في اللحظة نفسها */

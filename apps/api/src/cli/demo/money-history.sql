@@ -213,7 +213,7 @@ select distinct kind, branch_id, user_id, merchant_id from demo_lines;
 analyze accounts;
 insert into ledger_lines (entry_id, at, position, account_id, amount)
 select l.entry_id, l.at, l.position, a.id, l.amount
-from demo_lines l join accounts a on account_key(a.kind, a.branch_id, a.user_id, a.merchant_id)
+from demo_lines l join accounts a on a.owner_key
   = account_key(l.kind, l.branch_id, l.user_id, l.merchant_id)
 order by l.entry_id, l.position;
 update accounts a set balance = s.amount

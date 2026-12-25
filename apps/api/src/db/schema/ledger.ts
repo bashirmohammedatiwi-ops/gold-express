@@ -11,6 +11,7 @@ import {
   primaryKey,
   smallint,
   text,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { cashClosings } from "./cash.ts";
@@ -35,9 +36,13 @@ export const accounts = pgTable(
       .notNull()
       .default("IQD"),
     balance: amount("balance").notNull().default(0),
+    /** صاحب الحساب في نص واحد ولو كان بعضه فارغاً. عمود لا دالة في الفهرس: سياسة العزل لا تستعمل فهرس دالة */
+    ownerKey: text("owner_key")
+      .notNull()
+      .generatedAlwaysAs(sql`account_key(kind, branch_id, user_id, merchant_id)`),
   },
   (t) => [
-    // ولا يتكرر حساب لصاحبه: فهرس accounts_owner في الترحيل، لأنه على دالة
+    uniqueIndex("accounts_owner_key").on(t.ownerKey, t.currency),
     index("accounts_user_idx").on(t.userId).where(sql`${t.userId} is not null`),
     index("accounts_merchant_idx").on(t.merchantId).where(sql`${t.merchantId} is not null`),
     index("accounts_branch_idx").on(t.branchId, t.kind),
