@@ -9,7 +9,11 @@ import { FilterSelect, SelectField } from "./ui";
 
 export const GOVERNORATE_LIST = Object.entries(GOVERNORATES) as [Governorate, string][];
 
-export function NamedOptions({ items }: { items: readonly { id: number; name: string }[] }) {
+export function NamedOptions({
+  items,
+}: {
+  items: readonly { id: number | string; name: string }[];
+}) {
   return items.map(({ id, name }) => (
     <option key={id} value={id}>
       {name}

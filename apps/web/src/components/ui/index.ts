@@ -8,3 +8,4 @@ export * from "./headline";
 export * from "./panel";
 export * from "./rows";
 export * from "./table";
+export * from "./work";

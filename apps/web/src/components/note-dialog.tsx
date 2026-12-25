@@ -15,6 +15,7 @@ export function NoteDialog({
   onDone,
   onClose,
   body,
+  field = "note",
 }: {
   path: string;
   title: string;
@@ -25,11 +26,13 @@ export function NoteDialog({
   action: string;
   /** ما يُرسل مع السبب */
   body?: object;
+  /** اسم النص عند السيرفر */
+  field?: string;
   onDone?: () => void;
   onClose: () => void;
 }) {
   const save = useSave((note: string | undefined) =>
-    api(path, { method: "POST", body: { ...body, note } }),
+    api(path, { method: "POST", body: { ...body, [field]: note } }),
   );
   return (
     <Dialog title={title} {...(description ? { description } : {})} onClose={onClose}>
@@ -37,7 +40,7 @@ export function NoteDialog({
         onSubmit={(event) => save.mutate(formObject(event).note, { onSuccess: onDone ?? onClose })}
         className="grid gap-4"
       >
-        <TextArea label={label} name="note" required error={fieldErrors(save.error).note} />
+        <TextArea label={label} name="note" required error={fieldErrors(save.error)[field]} />
         <FormActions save={save} label={action} onCancel={onClose} />
       </form>
     </Dialog>

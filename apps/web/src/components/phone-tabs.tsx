@@ -71,7 +71,7 @@ const ON =
 const OFF = "text-muted";
 
 function PhoneTab({
-  section: { href, label, icon: Icon },
+  section: { href, label, short = label, icon: Icon },
   active,
   onOpen,
 }: {
@@ -87,7 +87,7 @@ function PhoneTab({
       className={clsx(TAB, active ? ON : OFF)}
     >
       <Icon aria-hidden className="size-5" />
-      {label}
+      {short}
     </Link>
   );
 }

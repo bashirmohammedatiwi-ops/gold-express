@@ -11,6 +11,9 @@ export interface Figure {
   isAlert?: boolean;
 }
 
+/** ما يتسع في سطر على الهاتف. الأكثر منه يصير سطرين أو ثلاثة */
+const IN_ONE_ROW = 3;
+
 /** الرقم الذي يقود الشاشة، وبجانبه ما يساعد على فهمه */
 export function Headline({
   value,
@@ -28,7 +31,12 @@ export function Headline({
         <span className="text-lg font-semibold">{label}</span>
       </p>
       {figures.length > 0 && (
-        <ul className="flex max-sm:w-full">
+        <ul
+          className={clsx(
+            "flex max-sm:w-full",
+            figures.length > IN_ONE_ROW && "max-sm:grid max-sm:grid-cols-2 max-sm:gap-y-3",
+          )}
+        >
           {figures.map((figure) => (
             <li
               key={figure.label}

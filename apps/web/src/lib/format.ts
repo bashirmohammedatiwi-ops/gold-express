@@ -43,6 +43,18 @@ export function formatMoment(iso: string): string {
   return formatDateTime(iso);
 }
 
+const duration = (hours: number): string =>
+  hours < 48 ? formatUnit(hours, "hour") : formatUnit(Math.round(hours / 24), "day");
+const formatUnit = (value: number, unit: "hour" | "day"): string =>
+  new Intl.NumberFormat(LOCALE, { style: "unit", unit, unitDisplay: "long" }).format(value);
+
+/** «باقي 19 ساعة» أو «متأخر 3 ساعات» */
+export function formatDeadline(iso: string): string {
+  const hours = (new Date(iso).getTime() - Date.now()) / 3_600_000;
+  if (Math.abs(hours) < 1) return hours > 0 ? "باقي أقل من ساعة" : "حان وقتها";
+  return `${hours > 0 ? "باقي" : "متأخر"} ${duration(Math.floor(Math.abs(hours)))}`;
+}
+
 export function describeDevice(userAgent: string | null): string {
   if (!userAgent) return "جهاز غير معروف";
   const system =

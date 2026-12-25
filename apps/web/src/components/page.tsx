@@ -8,12 +8,12 @@ import { ShipmentSearch } from "@/features/shipments/shipment-search";
 /** أول بطاقة تدخل تحت الرأس: دائماً على الهاتف، وعلى الحاسوب في شاشات العمل */
 const LAP = {
   phone: {
-    head: "max-lg:has-[+div>.card:first-child]:pb-[calc(var(--spacing-lap)+1rem)]",
-    body: "max-lg:has-[>.card:first-child]:-mt-lap max-lg:has-[>.card:first-child]:pt-0",
+    head: "max-lg:has-[+div>:is(.card,.lap):first-child]:pb-[calc(var(--spacing-lap)+1rem)]",
+    body: "max-lg:has-[>:is(.card,.lap):first-child]:-mt-lap max-lg:has-[>:is(.card,.lap):first-child]:pt-0",
   },
   always: {
-    head: "has-[+div>.card:first-child]:pb-[calc(var(--spacing-lap)+1.25rem)]",
-    body: "has-[>.card:first-child]:-mt-lap has-[>.card:first-child]:pt-0",
+    head: "has-[+div>:is(.card,.lap):first-child]:pb-[calc(var(--spacing-lap)+1.25rem)]",
+    body: "has-[>:is(.card,.lap):first-child]:-mt-lap has-[>:is(.card,.lap):first-child]:pt-0",
   },
 };
 
@@ -27,6 +27,7 @@ export function Page({
   download,
   search = true,
   narrow = false,
+  work = false,
   children,
 }: {
   title: ReactNode;
@@ -40,11 +41,14 @@ export function Page({
   search?: boolean;
   /** شاشة عمل واحد: عمود واحد فوق الرمل */
   narrow?: boolean;
+  /** قائمة وبجانبها العمل المفتوح منها، فوق الرمل */
+  work?: boolean;
   children: ReactNode;
 }) {
-  const lap = narrow ? LAP.always : LAP.phone;
+  const isWork = narrow || work;
+  const lap = isWork ? LAP.always : LAP.phone;
   return (
-    <div className={clsx("min-h-full", narrow ? "bg-sand" : "max-lg:bg-sand")}>
+    <div className={clsx("min-h-full", isWork ? "bg-sand" : "max-lg:bg-sand")}>
       <header className={clsx("flex flex-col gap-5 bg-hero on-blue px-4 py-4.5 lg:px-7", lap.head)}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <div className="flex min-w-0 flex-1 items-center gap-2">
