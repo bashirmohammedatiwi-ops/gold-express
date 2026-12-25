@@ -1,38 +1,41 @@
 /** القضايا. الفقدان يُفتح من عملية report_missing على الشحنة، وفرق النقد من إقفال المندوب */
 import {
-  CASE_KIND_LABELS,
-  CASE_OUTCOMES,
-  type Case,
+  caseColleagueSchema,
+  caseCountsSchema,
   caseDecisionBody,
+  caseDetailSchema,
   caseListQuery,
   caseListSchema,
+  caseReportBody,
+  caseStepBody,
   idParam,
 } from "@dahab/shared";
-import { type Column, sheet, UNTIL_COUNTED } from "../../exports/document.ts";
-import { named } from "../../exports/filters.ts";
+import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
-import { done, type Module, ok } from "../../http/module.ts";
-import { CasesService, followCases } from "./cases.service.ts";
+import { created, done, type Module, ok } from "../../http/module.ts";
+import { CompensationsService } from "../compensations/compensations.service.ts";
+import { OperationsService } from "../shipments/operations.service.ts";
+import { CaseClock } from "./case-clock.ts";
+import { CaseStepsService } from "./case-steps.service.ts";
+import { CaseViewService } from "./case-view.service.ts";
+import { caseExports } from "./cases.exports.ts";
 import { CashDecisionsService } from "./cash-decisions.ts";
+import { followCases } from "./shipment-cases.ts";
 
-const CASES: Column<Case>[] = [
-  { label: "النوع", value: (c) => CASE_KIND_LABELS[c.kind] },
-  { label: "رقم الشحنة", kind: "code", value: (c) => c.number },
-  { label: "الفرع", value: (c) => c.branchName },
-  { label: "كانت بعهدة", value: (c) => c.heldByName },
-  { label: "القيمة (د.ع)", kind: "number", value: (c) => c.value ?? UNTIL_COUNTED, total: true },
-  { label: "ما كُتب", width: 30, value: (c) => c.note },
-  { label: "فتحها", value: (c) => c.openedByName, excelOnly: true },
-  { label: "متى", kind: "moment", value: (c) => c.openedAt },
-  { label: "النتيجة", value: (c) => (c.outcome ? CASE_OUTCOMES[c.outcome] : "تنتظر") },
-];
+const MINUTE = 60_000;
 
 export const casesModule: Module = {
   name: "cases",
-  register(app, { db, events, exporter }) {
-    const cases = new CasesService(db);
+  register(app, { db, events, exporter, background }) {
+    const cases = new CaseViewService(db);
+    const steps = new CaseStepsService(db);
     const decisions = new CashDecisionsService(db);
+    const operations = new OperationsService(db, events);
+    const clock = new CaseClock(db, operations, new CompensationsService(db, operations));
     events.onShipment(followCases);
+    caseExports(app, exporter, cases);
+    background.add({ name: "case_deadlines", everyMs: MINUTE, run: () => clock.tick() });
+    background.add({ name: "case_days", everyMs: 60 * MINUTE, run: () => clock.hourly() });
 
     app.get(
       "/api/cases",
@@ -41,6 +44,56 @@ export const casesModule: Module = {
         schema: { querystring: caseListQuery, response: { 200: caseListSchema } },
       },
       async (request) => cases.list(actorOf(request), request.query),
+    );
+    app.post(
+      "/api/cases",
+      {
+        onRequest: allow("cases.work"),
+        schema: { body: caseReportBody, response: { 201: created } },
+      },
+      async (request, reply) => {
+        const id = await steps.report(actorOf(request), request.body, metaOf(request));
+        return reply.status(201).send({ id });
+      },
+    );
+    app.get(
+      "/api/case-counts",
+      {
+        onRequest: allow("shipments.read"),
+        schema: {
+          querystring: caseListQuery.pick({ branchId: true }),
+          response: { 200: caseCountsSchema },
+        },
+      },
+      async (request) => cases.counts(actorOf(request), request.query.branchId),
+    );
+    app.get(
+      "/api/cases/:id",
+      {
+        onRequest: allow("shipments.read"),
+        schema: { params: idParam, response: { 200: caseDetailSchema } },
+      },
+      async (request) => cases.get(actorOf(request), request.params.id),
+    );
+    app.get(
+      "/api/cases/:id/colleagues",
+      {
+        onRequest: allow("cases.work"),
+        schema: { params: idParam, response: { 200: z.array(caseColleagueSchema) } },
+      },
+      async (request) => steps.colleagues(actorOf(request), request.params.id),
+    );
+    app.post(
+      "/api/cases/:id/steps",
+      {
+        onRequest: allow("cases.work"),
+        schema: { params: idParam, body: caseStepBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        await steps.step(actorOf(request), params.id, body, metaOf(request));
+        return done;
+      },
     );
     app.post(
       "/api/cases/:id/decision",
@@ -54,23 +107,5 @@ export const casesModule: Module = {
         return done;
       },
     );
-    exporter.route(app, {
-      name: "cases",
-      permissions: ["shipments.read"],
-      query: caseListQuery.omit({ cursor: true }),
-      filters: (query) => [
-        ["النوع", query.kind && CASE_KIND_LABELS[query.kind]],
-        ["الفرع", named("branch", query.branchId)],
-        ["الحالة", query.open === undefined ? undefined : query.open ? "مفتوحة" : "مغلقة"],
-      ],
-      read: async (actor, query, maxRows) => {
-        const { items, nextCursor } = await cases.list(actor, query, maxRows);
-        return {
-          title: "القضايا",
-          sheets: [sheet("القضايا", CASES, items)],
-          complete: nextCursor === null,
-        };
-      },
-    });
   },
 };

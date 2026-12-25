@@ -139,7 +139,7 @@ export class CustomerCardService {
 
   /** البحث الذي تبعته شحنة لا يُحسب بلا فائدة */
   async linkShipment(tx: Tx, { type, actor, after }: ShipmentHappening): Promise<void> {
-    if (type !== "create") return;
+    if (type !== "create" || !actor) return;
     await tx
       .update(customerLookups)
       .set({ shipmentId: after.id })

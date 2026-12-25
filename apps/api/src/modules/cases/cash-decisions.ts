@@ -11,23 +11,32 @@ import {
   type Line,
   type WorkRules,
 } from "@dahab/shared";
-import { and, eq, isNull } from "drizzle-orm";
-import { type Db, elevated, type Tx } from "../../db/client.ts";
+import { and, eq } from "drizzle-orm";
+import type { Db, Tx } from "../../db/client.ts";
 import { cases } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { balance, boxOf, boxTooSmall, postEntry } from "../../lib/ledger.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { settleAbsent } from "../cash/absence.ts";
 import { holdCourier } from "../courier-days/duty.ts";
+import {
+  addEvent,
+  type CaseRow,
+  caseClosed,
+  closeCase,
+  lockCase,
+  NOT_WAITING,
+  saveCase,
+} from "./case-file.ts";
 
-export type CaseRow = typeof cases.$inferSelect;
+type CashDecision = Exclude<CaseDecision, "approve_return" | "settle_absent">;
 
 /** ما يستطيع هذا المستخدم أن يقرره الآن في هذه القضية */
 export function decisionsFor(actor: Actor, row: CaseRow, rules: WorkRules): CaseDecision[] {
-  if (row.closedAt || row.kind === "missing" || actor.id === row.heldById) return [];
+  if (row.closedAt || actor.id === row.heldById) return [];
   const decides = can(actor, "differences.decide");
   if (row.kind === "courier_absent") {
     const mayAt = row.openedAt.getTime() + rules.absenceHours * 3_600_000;
@@ -44,6 +53,7 @@ export function decisionsFor(actor: Actor, row: CaseRow, rules: WorkRules): Case
     ];
     return options.filter(([, allowed]) => allowed).map(([decision]) => decision);
   }
+  if (row.kind !== "cash_surplus") return [];
   if (row.returnApprovedBy === null) return decides ? ["approve_return"] : [];
   // من سجّل الزيادة لا يصرفها
   return holdsBox && actor.id !== row.returnApprovedBy && actor.id !== row.openedBy
@@ -71,7 +81,7 @@ export class CashDecisionsService {
     meta: RequestMeta,
   ): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
-      const row = await lockCase(tx, actor, id);
+      const row = await lockForDecision(tx, actor, id);
       const { rules } = await workplaceOf(tx, row.branchId);
       if (!decisionsFor(actor, row, rules).includes(decision)) {
         throw forbidden("هذا القرار ليس لك في هذه القضية");
@@ -81,7 +91,13 @@ export class CashDecisionsService {
       if (decision === "settle_absent") {
         await settleAbsent(tx, actor, holderOf(row), note, meta);
       } else if (decision === "approve_return") {
-        await save(tx, id, { returnApprovedBy: actor.id, decisionNote: note });
+        await saveCase(tx, id, {
+          returnApprovedBy: actor.id,
+          decisionNote: note,
+          stage: "decided",
+          ...NOT_WAITING,
+        });
+        await addEvent(tx, id, "decided", actor, note);
       } else {
         const { outcome, ...entry } = await effectOf(tx, actor, row, decision);
         await postEntry(tx, {
@@ -92,12 +108,12 @@ export class CashDecisionsService {
           documentId: id,
           note,
         });
-        await save(tx, id, { outcome, closedAt: now, closedBy: actor.id, decisionNote: note });
+        await closeCase(tx, row, { outcome, actor, note });
       }
       await writeAudit(tx, meta, {
         actor,
         action: "cash.difference_decided",
-        entity: { id, label: row.heldByName },
+        entity: { id, label: row.heldByName ?? "" },
         branchId: row.branchId,
         after: { decision, value: row.value, note },
       });
@@ -106,7 +122,7 @@ export class CashDecisionsService {
 }
 
 /** تُقرأ في نطاق المستخدم، ثم تُقفل بصلاحية النظام: من يقرر لا يعدّل بقية القضايا */
-async function lockCase(tx: Tx, actor: Actor, id: number): Promise<CaseRow> {
+async function lockForDecision(tx: Tx, actor: Actor, id: number): Promise<CaseRow> {
   const here = and(eq(cases.id, id), inBranches(actor, cases.branchId));
   const [seen] = await tx
     .select({ kind: cases.kind, heldById: cases.heldById })
@@ -115,19 +131,10 @@ async function lockCase(tx: Tx, actor: Actor, id: number): Promise<CaseRow> {
   if (!seen) throw notFound("القضية");
   // إقفال نقد المندوب يقفله ثم يغلق قضيته، فالترتيب نفسه هنا
   if (seen.kind === "courier_absent" && seen.heldById) await holdCourier(tx, seen.heldById);
-  const [row] = await elevated(tx, () =>
-    tx
-      .select()
-      .from(cases)
-      .where(and(eq(cases.id, id), isNull(cases.closedAt)))
-      .for("update"),
-  );
-  if (!row) throw new AppError(409, "case_closed", "أُغلقت هذه القضية");
+  const row = await lockCase(tx, id);
+  if (row.closedAt) throw caseClosed();
   return row;
 }
-
-const save = (tx: Tx, id: number, values: Partial<typeof cases.$inferInsert>) =>
-  elevated(tx, () => tx.update(cases).set(values).where(eq(cases.id, id)));
 
 function holderOf({ id, heldById }: CaseRow): string {
   if (heldById === null) throw new Error(`case ${id} is on no one`);
@@ -138,7 +145,7 @@ async function effectOf(
   tx: Tx,
   actor: Actor,
   row: CaseRow,
-  decision: Exclude<CaseDecision, "approve_return" | "settle_absent">,
+  decision: CashDecision,
 ): Promise<Effect> {
   const { branchId, value } = row;
   const box = boxOf(actor);

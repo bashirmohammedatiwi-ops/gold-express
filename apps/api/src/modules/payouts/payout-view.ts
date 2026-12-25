@@ -129,6 +129,7 @@ async function numbersOf(tx: Tx, ids: number[]): Promise<Map<number, string>> {
 
 function placeOf(due: typeof merchantDues.$inferSelect, canPayEarly: boolean): DuePlace {
   if (due.paidAt) return "paid";
+  if (due.heldByCaseId) return "held";
   if (due.payoutId) return "reserved";
   return due.cashAt || canPayEarly ? "available" : "waiting";
 }

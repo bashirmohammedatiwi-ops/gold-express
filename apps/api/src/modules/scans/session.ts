@@ -23,7 +23,7 @@ import {
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { branchesInScope, inBranches } from "../../lib/scope.ts";
-import { IS_MISSING } from "../cases/cases.service.ts";
+import { IS_MISSING } from "../cases/shipment-cases.ts";
 import { type HeldRow, heldBy, lockCourier, viewHeld } from "../courier-days/held.ts";
 import { HEADED_TO, SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
 

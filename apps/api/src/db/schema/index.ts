@@ -3,6 +3,7 @@ export * from "./audit.ts";
 export * from "./branch-cash.ts";
 export * from "./cases.ts";
 export * from "./cash.ts";
+export * from "./compensations.ts";
 export * from "./couriers.ts";
 export * from "./customers.ts";
 export * from "./early-pay.ts";

@@ -15,7 +15,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await w.owner.query(
-    "truncate courier_days, courier_leaves, courier_setups, courier_areas, cases",
+    "truncate courier_days, courier_leaves, courier_setups, courier_areas, cases cascade",
   );
   await w.owner.query(
     `update shipments set status = 'cancelled', holder_user_id = null, planned_courier_id = null`,

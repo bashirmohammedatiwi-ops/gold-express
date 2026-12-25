@@ -14,13 +14,14 @@ import { tripFor } from "../trips/trip-rules.ts";
 import {
   assertInput,
   detailsOf,
+  LOST,
   type OperationInput,
   patchFor,
   type Step,
 } from "./operation-effects.ts";
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
-import { lockShipment, recordEvent, type ShipmentRow } from "./shipment-row.ts";
+import { lockShipment, recordEvent, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";
 
 const resultOf = ({ number, status, direction, holderName }: ShipmentRow) => ({
   number,
@@ -100,7 +101,7 @@ export class OperationsService {
       isOffHours: operation === "deliver" && !(await isAtWork(tx, actor.id)),
     };
     assertInput(row, step);
-    const after = await this.#save(tx, row, step);
+    const after = await this.#save(tx, row, patchFor(row, step), step.now);
     await recordEvent(tx, after, {
       at: step.now,
       type: operation,
@@ -125,6 +126,28 @@ export class OperationsService {
     return after;
   }
 
+  /** انتهت مدة البحث، فيعلنها النظام ولا ينتظر أحداً. من يناديها أقفل الشحنة وفحص حالتها */
+  async declareLost(tx: Tx, row: ShipmentRow, note: string): Promise<void> {
+    const at = new Date();
+    const after = await this.#save(tx, row, { ...LOST }, at);
+    await recordEvent(tx, after, {
+      at,
+      type: "declare_lost",
+      actorId: null,
+      actorName: null,
+      branchId: after.currentBranchId,
+      note,
+    });
+    await this.#events.shipment(tx, {
+      type: "declare_lost",
+      at,
+      actor: null,
+      note,
+      before: row,
+      after,
+    });
+  }
+
   async #courierFor(
     tx: Tx,
     actor: Actor,
@@ -140,10 +163,9 @@ export class OperationsService {
     return courierAt(tx, courierId, row.currentBranchId);
   }
 
-  async #save(tx: Tx, row: ShipmentRow, step: Step): Promise<ShipmentRow> {
-    const patch = patchFor(row, step);
+  async #save(tx: Tx, row: ShipmentRow, patch: ShipmentPatch, now: Date): Promise<ShipmentRow> {
     if (Object.keys(patch).length === 0) return row;
-    if (patch.status && patch.status !== row.status) patch.statusChangedAt = step.now;
+    if (patch.status && patch.status !== row.status) patch.statusChangedAt = now;
     const [after] = await tx
       .update(shipments)
       .set(patch)

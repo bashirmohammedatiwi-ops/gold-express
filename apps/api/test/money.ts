@@ -8,13 +8,16 @@ export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void>
   const locked = [
     ["cash_counts", "cash_counts_no_change"],
     ["branch_closings", "branch_closings_no_change"],
+    ["case_events", "case_events_no_change"],
+    ["compensation_steps", "compensation_steps_no_change"],
   ];
   const each = (action: "enable" | "disable") =>
     owner.query(
       locked.map(([table, name]) => `alter table ${table} ${action} trigger ${name}`).join(";"),
     );
   await each("disable");
-  await owner.query(`delete from cases; delete from cash_counts; delete from merchant_dues;
+  await owner.query(`delete from compensation_steps; delete from compensations;
+    delete from case_events; delete from cases; delete from cash_counts; delete from merchant_dues;
     delete from payouts; delete from early_pays; delete from early_pay_limits;
     delete from merchant_debts; delete from cash_closings; delete from cash_transfer_witnesses;
     delete from cash_transfers; delete from box_checks; delete from box_flags;

@@ -91,6 +91,18 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
     sql`select branch_id as owner, -sum(value) as amount from cases
       where kind = 'cash_surplus' and closed_at is null group by branch_id`,
   ),
+  // فرع عُوّض عن شحنته ولم يتحرك حسابه لا صف له في الحسابات، فيُبدأ من التعويضات
+  compensations: sql`
+    select b.name as label, coalesce(c.amount, 0) as expected, coalesce(a.balance, 0) as actual
+    from (
+      select branch_id, sum(paid_amount) as amount from compensations
+      where status <> 'taken_back' and reason not in ('delay', 'fee') group by branch_id
+    ) c
+    full join (
+      select branch_id, balance from accounts where kind = 'compensation_expense'
+    ) a on a.branch_id = c.branch_id
+    join branches b on b.id = coalesce(a.branch_id, c.branch_id)
+    where coalesce(c.amount, 0) <> coalesce(a.balance, 0)`,
   in_transit: explained(
     "cash_in_transit",
     sql`a.user_id`,

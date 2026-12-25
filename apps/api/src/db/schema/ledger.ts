@@ -126,6 +126,8 @@ export const merchantDues = pgTable(
     /** الدفعة التي حُجزت فيها. سطر واحد في دفعة واحدة، فلا تُدفع شحنة مرتين */
     payoutId: integer("payout_id").references(() => payouts.id),
     paidAt: instant("paid_at"),
+    /** أوقفته قضية مفتوحة، فلا يدخل دفعة حتى تُحسم. رقم القضية */
+    heldByCaseId: integer("held_by_case_id"),
     /** أُلغي تسليمها قبل أن يصل نقدها أو تُدفع، فلا تدخل في أي مجموع */
     voidAt: instant("void_at"),
   },
@@ -146,6 +148,7 @@ export const merchantDues = pgTable(
     index("merchant_dues_debts_idx")
       .on(t.merchantId)
       .where(sql`${t.amount} < 0 and ${t.paidAt} is null and ${t.voidAt} is null`),
+    index("merchant_dues_held_idx").on(t.heldByCaseId).where(sql`${t.heldByCaseId} is not null`),
     index("merchant_dues_merchant_idx").on(t.merchantId, t.id),
   ],
 );

@@ -1,0 +1,250 @@
+import type { Case, CaseCounts, CaseDetail, MerchantBalance } from "@dahab/shared";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { resetMoney } from "../../../test/money.ts";
+import type { Person } from "../../../test/world.ts";
+
+let w: BranchWork;
+let supportPerson: Person;
+let support: string;
+let regionPerson: Person;
+let region: string;
+let managerPerson: Person;
+let manager: string;
+
+beforeAll(async () => {
+  w = await createBranchWork();
+  supportPerson = await w.addPerson("support", "branch", { branchId: w.basra.id });
+  support = await w.signIn(supportPerson);
+  regionPerson = await w.addPerson("region_manager", "region", { regionId: w.south.id });
+  region = await w.signIn(regionPerson);
+  managerPerson = await w.addPerson("branch_manager", "branch", { branchId: w.basra.id });
+  manager = await w.signIn(managerPerson);
+});
+beforeEach(() => resetMoney(w));
+afterAll(() => w.close());
+
+const report = (cookie: string, kind: string, over: object = {}) =>
+  w.call(cookie, "POST", "/api/cases", {
+    kind,
+    number: null,
+    courierId: null,
+    merchantId: null,
+    branchId: null,
+    value: 0,
+    note: "ما حدث",
+    ...over,
+  });
+const open = async (cookie: string, kind: string, over: object = {}): Promise<number> => {
+  const res = await report(cookie, kind, over);
+  if (res.statusCode !== 201) throw new Error(`${kind}: ${res.body}`);
+  return res.json().id;
+};
+const get = (id: number, cookie = w.cookies.admin) =>
+  w.must<CaseDetail>(cookie, "GET", `/api/cases/${id}`);
+const step = (cookie: string, id: number, name: string, over: object = {}) =>
+  w.call(cookie, "POST", `/api/cases/${id}/steps`, { step: name, note: "سبب مكتوب", ...over });
+const mustStep = async (cookie: string, id: number, name: string, over: object = {}) => {
+  const res = await step(cookie, id, name, over);
+  if (res.statusCode !== 200) throw new Error(`${name}: ${res.body}`);
+};
+const tick = () => w.app.background.runNow("case_deadlines");
+const pass = (id: number) =>
+  w.owner.query("update cases set due_at = now() - interval '1 minute' where id = $1", [id]);
+const ownerOf = async (id: number) =>
+  (await w.owner.query("select owner_id, level from cases where id = $1", [id])).rows[0];
+
+describe("صاحبها ومهلتها", () => {
+  test("كل قضية تصل من يملك صلاحيتها في فرعها، ومعها موعد", async () => {
+    const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+    expect(await ownerOf(id)).toEqual({ owner_id: supportPerson.id, level: 0 });
+    const file = await get(id, support);
+    expect(file).toMatchObject({ stage: "open", isMine: true });
+    expect(new Date(file.dueAt ?? 0).getTime()).toBeGreaterThan(Date.now());
+    expect(file.events).toMatchObject([{ kind: "opened", note: "ما حدث" }]);
+  });
+
+  test("تجاوزت مهلتها فتصعد درجة درجة، ولا تتجاوز الإدارة", async () => {
+    const id = await open(support, "duplicate_order", { number: await w.stored() });
+    for (const level of [1, 2, 3, 3]) {
+      await pass(id);
+      await tick();
+      expect(await ownerOf(id)).toMatchObject({ level });
+    }
+    const { events } = await get(id);
+    expect(events.filter(({ kind }) => kind === "escalated")).toHaveLength(3);
+  });
+
+  test("التي تنتظر غيرنا لا تصعد، وبعد 48 ساعة تعود لصاحبها", async () => {
+    const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+    await mustStep(support, id, "wait", { waitingFor: "merchant" });
+    await pass(id);
+    await tick();
+    expect(await ownerOf(id)).toMatchObject({ level: 0 });
+    await w.owner.query("update cases set waiting_since = now() - interval '49 hours'");
+    await tick();
+    const file = await get(id);
+    expect(file).toMatchObject({ stage: "investigating", waitingFor: null, level: 0 });
+    // مدة الانتظار لا تُحسب من مهلته
+    expect(new Date(file.dueAt ?? 0).getTime()).toBeGreaterThan(Date.now() + 47 * 3_600_000);
+  });
+
+  test("أُوقف صاحبها فتنتقل إلى غيره", async () => {
+    const leaving = await w.addPerson("support", "branch", { branchId: w.najaf.id });
+    const id = await open(w.cookies.najafStore, "incomplete_data", { number: await w.create() });
+    expect(await ownerOf(id)).toMatchObject({ owner_id: leaving.id });
+    await w.owner.query("update users set is_active = false where id = $1", [leaving.id]);
+    await tick();
+    expect((await ownerOf(id)).owner_id).toBe(regionPerson.id);
+  });
+});
+
+describe("من يفعل ماذا", () => {
+  test("البسيطة يغلقها صاحبها، وما قد يُعوّض يغلقه من يقرر وليس من فتحها", async () => {
+    const simple = await open(w.cookies.store, "duplicate_order", { number: await w.stored() });
+    expect((await step(w.cookies.store, simple, "close", { outcome: "solved" })).statusCode).toBe(
+      403,
+    );
+    await mustStep(support, simple, "close", { outcome: "solved" });
+    expect(await get(simple)).toMatchObject({ outcome: "solved", steps: ["reopen"] });
+    expect((await step(support, simple, "note")).statusCode).toBe(409);
+
+    const damaged = await open(manager, "damaged", { number: await w.stored() });
+    const close = (cookie: string) => step(cookie, damaged, "close", { outcome: "not_proven" });
+    expect((await close(support)).statusCode).toBe(403);
+    expect((await close(manager)).statusCode).toBe(403);
+    expect((await close(region)).statusCode).toBe(200);
+  });
+
+  test("طلب القرار يصل من فوقه، والتحويل لمن يعمل في الفرع وحده", async () => {
+    const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+    const colleagues = await w.must<{ id: string }[]>(
+      support,
+      "GET",
+      `/api/cases/${id}/colleagues`,
+    );
+    expect(colleagues.map((one) => one.id)).not.toContain(w.people.courier.id);
+    expect((await step(support, id, "assign", { ownerId: w.people.courier.id })).statusCode).toBe(
+      422,
+    );
+    await mustStep(support, id, "ask_decision");
+    expect(await get(id)).toMatchObject({ stage: "deciding", level: 1 });
+    expect((await step(support, id, "close", { outcome: "solved" })).statusCode).toBe(403);
+  });
+
+  test("المندوب والمدقق لا يعملان عليها، وفرع آخر لا يراها", async () => {
+    const number = await w.stored();
+    const id = await open(support, "incomplete_data", { number });
+    const auditor = await w.signIn(await w.addPerson("auditor", "company"));
+    expect((await step(auditor, id, "note")).statusCode).toBe(403);
+    expect((await get(id, auditor)).steps).toEqual([]);
+    expect((await report(w.cookies.courier, "other")).statusCode).toBe(403);
+    expect((await w.call(w.cookies.mosulManager, "GET", `/api/cases/${id}`)).statusCode).toBe(404);
+    expect((await step(w.cookies.mosulManager, id, "note")).statusCode).toBe(404);
+    // فرع المصدر طرف فيها
+    expect((await w.call(w.cookies.najafStore, "GET", `/api/cases/${id}`)).statusCode).toBe(200);
+  });
+
+  test("إعادة الفتح خلال سبعة أيام، ولا تُفتح مرتين على شحنة", async () => {
+    const number = await w.stored();
+    const id = await open(support, "duplicate_order", { number });
+    expect((await report(support, "duplicate_order", { number })).statusCode).toBe(409);
+    await mustStep(support, id, "close", { outcome: "solved" });
+    const again = await open(support, "duplicate_order", { number });
+    expect((await step(support, id, "reopen")).statusCode).toBe(409);
+    await mustStep(support, again, "close", { outcome: "solved" });
+    await mustStep(support, id, "reopen");
+    expect(await get(id)).toMatchObject({ stage: "investigating", outcome: null });
+    await mustStep(manager, id, "close", { outcome: "solved" });
+    await w.owner.query("update cases set closed_at = now() - interval '8 days'");
+    expect((await step(support, id, "reopen")).statusCode).toBe(409);
+  });
+});
+
+describe("الشكوى والبلاغ السري", () => {
+  test("لا يراها من هي عليه، ولا يقرر فيها", async () => {
+    const id = await open(manager, "complaint", { courierId: supportPerson.id });
+    expect((await w.call(support, "GET", `/api/cases/${id}`)).statusCode).toBe(404);
+    const { items } = await w.must<{ items: Case[] }>(support, "GET", "/api/cases");
+    expect(items).toEqual([]);
+    expect(await get(id, region)).toMatchObject({ heldByName: expect.any(String) });
+  });
+
+  test("على المدير: للإدارة وحدها، ولا يراها فرعه", async () => {
+    const id = await open(support, "complaint", { courierId: managerPerson.id });
+    for (const cookie of [support, manager, region]) {
+      expect((await w.call(cookie, "GET", `/api/cases/${id}`)).statusCode).toBe(404);
+    }
+    expect(await get(id)).toMatchObject({ level: 3 });
+    // والقاعدة نفسها تمنعها، لا الخدمة وحدها
+    const { rows } = await w.db.asActor(
+      {
+        id: managerPerson.id,
+        fullName: "x",
+        role: "branch_manager",
+        permissions: [],
+        grants: [],
+        scope: "branch",
+        regionId: null,
+        branchId: w.basra.id,
+        branchRegionId: w.south.id,
+        stationId: null,
+      },
+      (tx) => tx.execute(`select id from cases where id = ${id}`),
+    );
+    expect(rows).toEqual([]);
+  });
+});
+
+describe("ما يفتحه العمل نفسه", () => {
+  test("48 ساعة بلا مسح تفتح قضية فقدان، وأول مسح يغلقها", async () => {
+    const [silent = "", scanned = ""] = [await w.stored(), await w.stored()];
+    await w.owner.query("update shipments set status_changed_at = now() - interval '49 hours'");
+    await w.scanAll(w.cookies.store, "stocktake", [scanned]);
+    await w.app.background.runNow("case_days");
+    const list = (number: string) =>
+      w.must<{ items: Case[] }>(support, "GET", `/api/cases?number=${number}`);
+    expect((await list(scanned)).items).toEqual([]);
+    const { items } = await list(silent);
+    expect(items).toMatchObject([{ kind: "missing", openedByName: null }]);
+    await w.scanAll(w.cookies.store, "stocktake", [silent]);
+    expect((await list(silent)).items).toMatchObject([{ outcome: "found", stage: "closed" }]);
+  });
+
+  test("تالفة عند الباب تفتح قضيتها من تسجيل المندوب", async () => {
+    const number = await w.stored();
+    await w.goOut(w.people.courier, number);
+    await w.mustAct(w.cookies.courier, number, "fail_attempt", { reason: "damaged_or_missing" });
+    const { items } = await w.must<{ items: Case[] }>(
+      support,
+      "GET",
+      `/api/cases?number=${number}`,
+    );
+    expect(items).toMatchObject([{ kind: "damaged_at_door", isMine: true }]);
+  });
+
+  test("الزبون ينكر التسليم: مبلغها موقوف حتى تُحسم", async () => {
+    const number = await w.stored({ codAmount: 0, declaredValue: 50_000 });
+    await w.goOut(w.people.courier, number);
+    await w.mustAct(w.cookies.courier, number, "deliver");
+    await w.owner.query("update merchant_dues set amount = 45000");
+    const balance = () =>
+      w.must<MerchantBalance>(w.cookies.admin, "GET", `/api/merchants/${w.shop}/balance`);
+    expect(await balance()).toMatchObject({ available: 45_000, held: 0 });
+    const id = await open(support, "denied_delivery", { number });
+    expect(await balance()).toMatchObject({ available: 0, held: 45_000 });
+    await mustStep(manager, id, "close", { outcome: "not_proven" });
+    expect(await balance()).toMatchObject({ available: 45_000, held: 0 });
+  });
+
+  test("الأعداد على الأزرار كما في القوائم", async () => {
+    const number = await w.stored();
+    const id = await open(w.cookies.store, "incomplete_data", { number });
+    await open(w.cookies.store, "weak_packing", { number });
+    await pass(id);
+    const counts = await w.must<CaseCounts>(support, "GET", "/api/case-counts");
+    expect(counts).toMatchObject({ views: { mine: 1, working: 2, waiting: 0 }, late: 1 });
+    const late = await w.must<{ items: Case[] }>(support, "GET", "/api/cases?late=true");
+    expect(late.items.map((item) => item.id)).toEqual([id]);
+  });
+});

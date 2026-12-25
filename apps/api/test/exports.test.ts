@@ -37,6 +37,8 @@ const FILES: Record<string, string> = {
   "/api/trips/{id}": "trip",
   "/api/bags": "bags",
   "/api/cases": "cases",
+  "/api/cases/{id}": "case",
+  "/api/compensations": "compensations",
   "/api/cash-desk": "cash-desk",
   "/api/cash-closings": "cash-closings",
   "/api/cash-closings/{id}": "cash-closing",
@@ -71,6 +73,8 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/cash-handovers/receivers": "أسماء للاختيار",
   "/api/merchants/{id}/early-pay": "إعداد تاجر واحد واقتراح لحظته، والقائمة في ملف early-pays",
   "/api/early-pay-limit": "رقم واحد للشركة، وتغييراته في سجل التغييرات",
+  "/api/case-counts": "أرقام على أزرار القائمة",
+  "/api/cases/{id}/colleagues": "أسماء للاختيار",
   "/api/health": "فحص للسيرفر",
   "/api/auth/me": "حساب المستخدم نفسه",
   "/api/auth/sessions": "أجهزة المستخدم نفسه",
@@ -157,6 +161,19 @@ const openTransfer = () =>
     return row?.id;
   });
 
+const openCase = async () =>
+  (
+    await ok(najaf, "POST", "/api/cases", {
+      kind: "incomplete_data",
+      number: shipment.number,
+      courierId: null,
+      merchantId: null,
+      branchId: null,
+      value: 0,
+      note: "ما حدث",
+    })
+  ).id;
+
 const newShipment = (over: object = {}) => ({
   requestId: crypto.randomUUID(),
   merchantId: merchant.id,
@@ -229,6 +246,8 @@ describe("لكل مكان ملفاه", () => {
   // تبني ملفين لكل مكان في النظام، فمدتها تزيد معها
   test("كلها تخرج Excel وPDF", async () => {
     const queries: Record<string, string> = {
+      case: `&id=${await openCase()}`,
+      compensations: "&view=waiting",
       shipment: `&number=${shipment.number}`,
       merchant: `&id=${merchant.id}`,
       "merchant-prices": `&id=${merchant.id}`,

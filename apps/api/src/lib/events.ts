@@ -13,7 +13,8 @@ type ShipmentRow = typeof shipments.$inferSelect;
 export interface ShipmentHappening {
   type: ShipmentEvent["type"];
   at: Date;
-  actor: Actor;
+  /** null للنظام نفسه، ولا يفعل غير إعلان الفقدان بعد انتهاء البحث */
+  actor: Actor | null;
   /** ما كتبه المنفذ، إن كتب */
   note?: string | null;
   /** null عند الإنشاء */

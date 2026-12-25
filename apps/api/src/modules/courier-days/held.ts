@@ -18,7 +18,7 @@ import { areas, courierDays, courierLeaves, shipments, users } from "../../db/sc
 import { notFound } from "../../lib/errors.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
-import { IS_MISSING } from "../cases/cases.service.ts";
+import { IS_MISSING } from "../cases/shipment-cases.ts";
 import { hasResult, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { holdCourier } from "./duty.ts";
 

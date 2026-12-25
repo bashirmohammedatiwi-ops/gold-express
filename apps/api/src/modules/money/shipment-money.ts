@@ -198,7 +198,7 @@ async function takeBackDue(
 ): Promise<void> {
   if (await hasLeftBox(tx, due)) {
     // دُفع قبل أن يصل نقده، فتصحيحه يجعل التاجر مديناً
-    if (due.cashAt === null && !can(actor, "payouts.approve")) {
+    if (due.cashAt === null && !(actor && can(actor, "payouts.approve"))) {
       throw forbidden("دُفع حق التاجر عنها، فيصحح تسليمها مدير الفرع");
     }
     const kind = type === "correct_delivery" ? "delivery_undone" : "delivery_cancelled";

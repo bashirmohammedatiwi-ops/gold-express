@@ -49,6 +49,16 @@ const NOTHING_KEPT = {
 } as const;
 const NO_ONE = { holderUserId: null, holderName: null, stationId: null, bagId: null } as const;
 
+export const LOST = {
+  ...NO_ONE,
+  ...NOTHING_KEPT,
+  status: "lost",
+  holderType: "none",
+  nextBranchId: null,
+  tripId: null,
+  plannedCourierId: null,
+} as const satisfies ShipmentPatch;
+
 /** ما يتغير في الشحنة مع كل عملية. الشروط فُحصت قبله في refusal */
 export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
   const { actor, courier, input, now, trip } = step;
@@ -172,15 +182,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     case "return_to_merchant":
       return { ...NO_ONE, status: "returned", holderType: "merchant" };
     case "declare_lost":
-      return {
-        ...NO_ONE,
-        ...NOTHING_KEPT,
-        status: "lost",
-        holderType: "none",
-        nextBranchId: null,
-        tripId: null,
-        plannedCourierId: null,
-      };
+      return LOST;
     case "correct_delivery":
       return {
         status: "out_for_delivery",
@@ -194,6 +196,8 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
       return { ...stored, wasForced: false, offHoursAt: null };
     case "explain_off_hours":
       return { offHoursAt: null };
+    case "recover":
+      return stored;
   }
 }
 

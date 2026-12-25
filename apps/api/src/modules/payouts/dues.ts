@@ -1,11 +1,18 @@
 /** أسطر حساب التاجر: ما وصل نقده يُحجز في دفعة، وما ظهر عليه يُخصم منها قبل أن يخرج النقد */
-import { and, asc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, not, or, type SQL, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { earlyDues, merchantDues, payouts } from "../../db/schema/index.ts";
 
 export const UNPAID = and(isNull(merchantDues.paidAt), isNull(merchantDues.voidAt));
-/** وصل نقدها، ولم تدخل دفعة */
-export const IS_READY = and(UNPAID, isNotNull(merchantDues.cashAt), isNull(merchantDues.payoutId));
+/** أوقفتها قضية مفتوحة حتى تُحسم */
+export const IS_HELD = isNotNull(merchantDues.heldByCaseId);
+/** وصل نقدها، ولم تدخل دفعة ولم توقفها قضية */
+export const IS_READY = and(
+  UNPAID,
+  isNotNull(merchantDues.cashAt),
+  isNull(merchantDues.payoutId),
+  not(IS_HELD),
+);
 
 /** لم يصل نقدها ويمكن دفعها، لأن تاجرها «عند التسليم» وتسعها بقية سقفه */
 export const IS_EARLY = isNotNull(earlyDues.id);

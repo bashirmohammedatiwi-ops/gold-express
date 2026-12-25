@@ -6,7 +6,8 @@ import { areas, bags, scans, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
-import { closeMissing } from "../cases/cases.service.ts";
+import { closeMissing } from "../cases/shipment-cases.ts";
+import { receiveLost } from "../compensations/follow-loss.ts";
 import type { CourierDaysService } from "../courier-days/courier-days.service.ts";
 import type { OperationInput } from "../shipments/operation-effects.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
@@ -52,7 +53,10 @@ export async function effectOf(
     shipmentId: row.id,
     bagId: null,
     count: 1,
-    message: after.recipientName ?? after.merchantName,
+    message:
+      after.status === "lost"
+        ? "وُجدت بعد تعويض تاجرها. ضعها جانباً، والمدير يسأله"
+        : (after.recipientName ?? after.merchantName),
     place: after.status === "at_warehouse" ? await placeOf(tx, after) : null,
   };
 }
@@ -105,6 +109,10 @@ async function shipmentEffect(scanning: Scanning, row: ShipmentRow): Promise<Shi
     if (moved && (await wasScanned(tx, session, row.id))) throw refuse("already_scanned");
   };
 
+  // أُعلن فقدانها ثم ظهرت في استلام أو جرد
+  if (row.status === "lost" && (session.kind === "receive" || session.kind === "stocktake")) {
+    return receiveLost(tx, actor, row, operations);
+  }
   switch (session.kind) {
     case "receive":
       await again(row.status === "at_warehouse");
@@ -145,7 +153,7 @@ async function shipmentEffect(scanning: Scanning, row: ShipmentRow): Promise<Shi
       if (row.status !== "at_warehouse" || row.currentBranchId !== session.branchId) {
         throw refuse("elsewhere");
       }
-      await closeMissing(tx, row.id, "found");
+      await closeMissing(tx, row.id);
       return row;
   }
 }

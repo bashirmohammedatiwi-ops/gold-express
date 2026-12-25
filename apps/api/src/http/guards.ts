@@ -2,6 +2,7 @@
 import { can, type Permission, type Stage } from "@dahab/shared";
 import type { FastifyRequest } from "fastify";
 import type { RequestMeta } from "../lib/actor.ts";
+import type { Background } from "../lib/background.ts";
 import { AppError, forbidden, unauthenticated } from "../lib/errors.ts";
 import type { Auth, SessionsService } from "../modules/auth/sessions.service.ts";
 
@@ -11,6 +12,7 @@ declare module "fastify" {
   }
   interface FastifyInstance {
     sessions: SessionsService;
+    background: Background;
   }
 }
 

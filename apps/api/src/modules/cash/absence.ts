@@ -8,6 +8,7 @@ import { cases, merchantDues } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError } from "../../lib/errors.ts";
+import { openCase } from "../cases/case-file.ts";
 import { closeAbsence, isAbsenceOf } from "../cases/cash-cases.ts";
 import { lockCourier } from "../courier-days/held.ts";
 import { endClosing, openClosing, startAbsentClosing } from "./closing-steps.ts";
@@ -30,18 +31,14 @@ export const reportAbsent = (
     }
     const [open] = await tx.select({ id: cases.id }).from(cases).where(isAbsenceOf(courierId));
     if (open) throw new AppError(409, "already_reported", "سُجل انقطاعه");
-    await elevated(tx, () =>
-      tx.insert(cases).values({
-        kind: "courier_absent",
-        branchId,
-        heldById: courierId,
-        heldByName: fullName,
-        value: cash,
-        note,
-        openedBy: actor.id,
-        openedByName: actor.fullName,
-      }),
-    );
+    await openCase(tx, {
+      kind: "courier_absent",
+      branchId,
+      holder: { id: courierId, name: fullName },
+      value: cash,
+      note,
+      actor,
+    });
     await writeAudit(tx, meta, {
       actor,
       action: "cash.courier_absent",

@@ -10,11 +10,16 @@ import { countsCash } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { escapeLike, IS_OPEN, inBranches } from "../../lib/scope.ts";
 import { branchName } from "../organization/branches.service.ts";
-import { IS_EARLY, IS_PAYABLE, PAYOUT_IS_OPEN, UNPAID, WITH_EARLY } from "./dues.ts";
+import { IS_EARLY, IS_HELD, IS_PAYABLE, PAYOUT_IS_OPEN, UNPAID, WITH_EARLY } from "./dues.ts";
 import { duesWhere } from "./payout-view.ts";
 
 /** سُلّمت ولم يصل نقدها، ولا تُدفع قبله */
-const IS_WAITING = and(isNull(merchantDues.cashAt), isNull(merchantDues.payoutId), not(IS_EARLY));
+const IS_WAITING = and(
+  isNull(merchantDues.cashAt),
+  isNull(merchantDues.payoutId),
+  not(IS_EARLY),
+  not(IS_HELD),
+);
 
 const sumWhere = (condition: SQL | undefined) =>
   sql<number>`coalesce(sum(${merchantDues.amount}) filter (where ${condition}), 0)`.mapWith(Number);
@@ -42,6 +47,7 @@ export class BalancesService {
         await tx
           .select({
             waiting: sumWhere(IS_WAITING),
+            held: sumWhere(IS_HELD),
             reserved: sumWhere(isNotNull(merchantDues.payoutId)),
             ready: sumWhere(IS_PAYABLE),
           })
@@ -64,10 +70,11 @@ export class BalancesService {
       );
       // المنتظر مجموع نقد لم يُعدّ، فلا يراه من يعدّ
       const hidden = countsCash(actor);
-      const { waiting, reserved, ready } = sums;
+      const { waiting, held, reserved, ready } = sums;
       return {
-        due: hidden ? null : waiting + reserved + ready,
+        due: hidden ? null : waiting + held + reserved + ready,
         waiting: hidden ? null : waiting,
+        held: hidden ? null : held,
         reserved,
         available: Math.max(0, ready),
         owes: Math.max(0, -ready),
@@ -87,6 +94,7 @@ export class BalancesService {
       await assertAccountsHere(tx, actor, merchantId);
       const places = {
         waiting: and(UNPAID, IS_WAITING),
+        held: and(UNPAID, IS_HELD),
         available: and(UNPAID, IS_PAYABLE),
         reserved: and(UNPAID, isNotNull(merchantDues.payoutId)),
         paid: isNotNull(merchantDues.paidAt),

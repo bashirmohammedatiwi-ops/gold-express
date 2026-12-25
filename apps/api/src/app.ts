@@ -15,6 +15,7 @@ import { Preparer } from "./exports/preparer.ts";
 import { Renderer } from "./exports/renderer.ts";
 import { handleError } from "./http/error-handler.ts";
 import { type App, createServer, type Module, registerModules } from "./http/module.ts";
+import { Background } from "./lib/background.ts";
 import { forbidden } from "./lib/errors.ts";
 import { SessionsService } from "./modules/auth/sessions.service.ts";
 import { MODULES } from "./modules/index.ts";
@@ -54,17 +55,18 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   const renderer = new Renderer();
   const exporter = new Exporter(db, renderer);
   const preparer = new Preparer(db, exporter, renderer, files);
-  let cleaning: NodeJS.Timeout | undefined;
-  if (config.BACKGROUND) {
-    preparer.start((error) => app.log.error(error, "preparing files failed"));
-    cleaning = setInterval(() => {
-      cleanUp(db)
-        .then(() => expireFiles(db, files))
-        .catch((error) => app.log.error(error, "clean up failed"));
-    }, CLEAN_UP_EVERY).unref();
-  }
+  const background = new Background();
+  app.decorate("background", background);
+  background.add({
+    name: "clean_up",
+    everyMs: CLEAN_UP_EVERY,
+    run: async () => {
+      await cleanUp(db);
+      await expireFiles(db, files);
+    },
+  });
   app.addHook("onClose", async () => {
-    clearInterval(cleaning);
+    await background.stop();
     await preparer.stop();
     await db.close();
   });
@@ -87,7 +89,11 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
     return { ok: true as const, warnings: months < MONTHS_AHEAD ? ["log_partitions_ending"] : [] };
   });
 
-  await registerModules(app, modules, { db, config, sessions, exporter, files });
+  await registerModules(app, modules, { db, config, sessions, exporter, files, background });
+  if (config.BACKGROUND) {
+    preparer.start((error) => app.log.error(error, "preparing files failed"));
+    background.start((error, name) => app.log.error(error, `background task ${name} failed`));
+  }
 
   if (config.NODE_ENV !== "production") {
     app.get("/api/openapi.json", { schema: { hide: true } }, async () => app.swagger());

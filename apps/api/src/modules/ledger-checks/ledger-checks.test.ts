@@ -101,9 +101,18 @@ describe("كل بند يكشف خلله وحده أو مع ما يتبعه", () 
     ],
     [
       ["differences"],
-      "update cases set closed_at = now(), outcome = 'company_bears' where kind = 'cash_shortage'",
+      "update cases set closed_at = now(), stage = 'closed', outcome = 'company_bears' where kind = 'cash_shortage'",
     ],
     [["deposits"], "update cases set value = value - 1 where kind = 'cash_surplus'"],
+    [
+      ["compensations"],
+      `insert into compensations (case_id, shipment_id, merchant_id, merchant_name, branch_id,
+         status, reason, basis, amount, paid_amount, paid_at, note, needed_scope, needed_people)
+       select c.id, s.id, s.merchant_id, 'x', b.id, 'paid', 'lost', 'collected', 5, 5, now(), 'x',
+         'branch', 1
+       from (select id from cases limit 1) c, (select id, merchant_id from shipments limit 1) s,
+         (select id from branches limit 1) b`,
+    ],
     [["payout_lines", "in_transit"], "update payouts set amount = amount + 1 where status = 'out'"],
     [["boxes"], "update box_checks set counted = counted + 1"],
   ])("%s", async (codes, query) => {

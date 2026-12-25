@@ -1,0 +1,61 @@
+/** ما يحق لكل مستخدم في القضية الآن، غير قرار النقد والتعويض */
+import { type CaseStep, can, DESKS, problemOf, REOPEN_DAYS } from "@dahab/shared";
+import { and, eq, or, type SQL, sql } from "drizzle-orm";
+import { cases } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { inBranches } from "../../lib/scope.ts";
+import type { CaseRow } from "./case-file.ts";
+
+/** الفرعان يريانها، والخاصة للإدارة والمدقق وحدهما، والشكوى لا يراها من هي عليه */
+export const casesInScope = (actor: Actor): SQL | undefined =>
+  and(
+    actor.scope === "company"
+      ? undefined
+      : and(
+          or(inBranches(actor, cases.branchId), inBranches(actor, cases.otherBranchId)),
+          eq(cases.isPrivate, false),
+        ),
+    sql`(${cases.kind} <> 'complaint' or ${cases.heldById} is distinct from ${actor.id})`,
+  );
+
+/** ما فيها من تعويض */
+export interface Claims {
+  /** ينتظر موافقة أو جواب التاجر */
+  pending: boolean;
+  paid: boolean;
+}
+
+/** قد تدفع الشركة بسببها، أو تخص شخصاً: يغلقها من يقرر، وليس من فتحها ولا من تخصه */
+const needsDecider = ({ kind, isPrivate }: CaseRow): boolean => {
+  const { compensates, about, desk } = problemOf(kind);
+  return Boolean(
+    isPrivate || compensates || about === "courier" || desk === "manager" || desk === "company",
+  );
+};
+
+export function stepsFor(actor: Actor, row: CaseRow, claims: Claims): CaseStep[] {
+  if (!can(actor, "cases.work")) return [];
+  const isSubject = actor.id === row.heldById;
+  const decides = can(actor, "cases.decide") && !isSubject;
+  const { automatic, desk } = problemOf(row.kind);
+  if (row.closedAt) {
+    const isRecent = Date.now() - row.closedAt.getTime() < REOPEN_DAYS * 86_400_000;
+    return isRecent && !automatic && !claims.paid && !isSubject ? ["reopen"] : [];
+  }
+  if (isSubject) return ["note"];
+  const isMine = actor.id === row.ownerId;
+  const works = isMine || decides;
+  const mayClose = needsDecider(row) ? decides && actor.id !== row.openedBy : works;
+  // المفقودة وحدها تُغلق بعد رفض تعويضها. بقية الآلية يغلقها ما فتحها
+  const isClosable = !automatic || (row.kind === "missing" && row.stage === "decided");
+  const steps: [CaseStep, boolean][] = [
+    ["note", true],
+    ["take", !isMine && (decides || can(actor, DESKS[desk].permission))],
+    ["wait", works && row.stage !== "waiting"],
+    ["resume", works && row.stage === "waiting"],
+    ["ask_decision", isMine && row.stage !== "deciding"],
+    ["assign", works],
+    ["close", mayClose && isClosable && !claims.pending],
+  ];
+  return steps.filter(([, allowed]) => allowed).map(([step]) => step);
+}

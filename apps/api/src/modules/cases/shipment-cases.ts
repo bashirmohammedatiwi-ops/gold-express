@@ -1,0 +1,117 @@
+/** قضايا تفتحها الشحنة نفسها وتغلقها: بلاغ فقدان، أو تلف عند الباب، أو ظهورها بعد البحث */
+import { type CaseKind, shipmentValue } from "@dahab/shared";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { elevated, type Tx } from "../../db/client.ts";
+import { cases, shipments } from "../../db/schema/index.ts";
+import { AppError } from "../../lib/errors.ts";
+import type { ShipmentHappening } from "../../lib/events.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { openCase, type Who } from "./case-file.ts";
+
+/** مفقودة الآن والبحث عنها جارٍ */
+export const IS_MISSING = sql<boolean>`exists (select 1 from ${cases}
+  where ${cases.shipmentId} = ${shipments.id} and ${cases.kind} = 'missing'
+    and ${cases.closedAt} is null)`;
+
+/** تُقرأ بصلاحية النظام: قد يفتحها فرع ويراها غيره */
+export const openCasesOf = (tx: Tx, shipmentId: number, kinds: readonly CaseKind[]) =>
+  elevated(tx, () =>
+    tx
+      .select()
+      .from(cases)
+      .where(
+        and(
+          eq(cases.shipmentId, shipmentId),
+          inArray(cases.kind, [...kinds]),
+          isNull(cases.closedAt),
+        ),
+      )
+      .orderBy(cases.id),
+  );
+
+interface AboutShipment {
+  kind: CaseKind;
+  actor: Who;
+  note: string;
+  /** null إذا كان موظف إدارة أو إقليم، فتُفتح في الفرع الذي هي فيه */
+  branchId?: number | null;
+}
+
+export async function openShipmentCase(
+  tx: Tx,
+  row: ShipmentRow,
+  { kind, actor, note, branchId }: AboutShipment,
+): Promise<number> {
+  const [open] = await openCasesOf(tx, row.id, [kind]);
+  if (open) throw new AppError(409, "already_reported", `لها قضية مفتوحة رقمها ${open.id}`);
+  const here = branchId ?? row.nextBranchId ?? row.currentBranchId;
+  const other = [row.currentBranchId, row.originBranchId, row.destinationBranchId].find(
+    (id) => id !== null && id !== here,
+  );
+  // من نفّذ العملية قد يكون المندوب الذي بعهدته، ومن سلّمها يبقى طرفاً فيها
+  const holder = row.holderUserId
+    ? { id: row.holderUserId, name: row.holderName ?? "" }
+    : row.status === "delivered" && row.courierId
+      ? { id: row.courierId, name: row.courierName ?? "" }
+      : { id: null, name: "مخزن الفرع" };
+  return openCase(tx, {
+    kind,
+    shipmentId: row.id,
+    merchantId: row.merchantId,
+    branchId: here,
+    otherBranchId: other ?? null,
+    holder,
+    value: shipmentValue(row),
+    note,
+    actor,
+  });
+}
+
+/** ظهرت أمام الماسح. لا أثر له إذا لم تكن لها قضية */
+export const closeMissing = (tx: Tx, shipmentId: number) => closeFound(tx, shipmentId, "missing");
+const closeFound = (tx: Tx, shipmentId: number, kind: CaseKind) =>
+  tx.execute(sql`select close_found_case(${shipmentId}::bigint, ${kind})`);
+
+/** ما يقوله المندوب عند الباب ويحتاج من يعمل عليه */
+const AT_THE_DOOR: Partial<Record<string, CaseKind>> = {
+  damaged_or_missing: "damaged_at_door",
+  wrong_content: "wrong_content",
+};
+
+export async function followCases(tx: Tx, happening: ShipmentHappening): Promise<void> {
+  const { type, actor, after, before, note } = happening;
+  switch (type) {
+    case "report_missing":
+      await openShipmentCase(tx, after, {
+        kind: "missing",
+        actor,
+        note: note ?? "",
+        branchId: actor?.branchId ?? null,
+      });
+      return;
+    case "fail_attempt": {
+      const kind = AT_THE_DOOR[after.failureReason ?? ""];
+      if (!kind || (await openCasesOf(tx, after.id, [kind])).length > 0) return;
+      await openShipmentCase(tx, before ?? after, { kind, actor, note: note ?? "سجلها المندوب" });
+      return;
+    }
+    // أمسكها أحد بيده أمام الماسح، أو استلمها صاحبها
+    case "warehouse_in":
+    case "back_to_warehouse":
+    case "load_transfer":
+    case "arrive":
+    case "go_out":
+    case "hand_over":
+    case "keep":
+    case "deliver":
+    case "force_deliver":
+      await closeMissing(tx, after.id);
+      return;
+    case "return_to_merchant":
+      await closeMissing(tx, after.id);
+      await closeFound(tx, after.id, "late_return");
+      return;
+    default:
+      return;
+  }
+}
