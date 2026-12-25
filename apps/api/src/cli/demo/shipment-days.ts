@@ -41,4 +41,5 @@ export async function addShipmentDays(client: Client, days: number, perDay: numb
     await client.query("commit");
   }
   await client.query("analyze shipments, shipment_events, branch_days");
+  await client.query(await readFile(new URL("./branch-work.sql", import.meta.url), "utf8"));
 }

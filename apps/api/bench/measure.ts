@@ -127,6 +127,22 @@ await measure("الرئيسية، كل الشركة", PAGE, company, ["/api/over
 await measure("الرئيسية، فرع واحد", PAGE, manager, ["/api/overview?branchId=100"]);
 await measure("جدول الفروع", PAGE, company, ["/api/overview/branches"]);
 await measure("مندوبو الفرع", PAGE, manager, ["/api/branches/100/couriers"]);
+const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" });
+const { rows: busiest } = await owner.query<{ id: string }>(
+  `select holder_user_id as id from shipments where current_branch_id = 100
+     and status = 'out_for_delivery' group by 1 order by count(*) desc limit 5`,
+);
+await measure("جدول مندوبي الفرع", PAGE, manager, ["/api/couriers?branchId=100"]);
+await measure(
+  "يوم مندوب",
+  OPEN,
+  manager,
+  busiest.map(({ id }) => `/api/couriers/${id}/day`),
+);
+await measure("توزيع مخزن الفرع", PAGE, manager, [`/api/dispatch?branchId=100&day=${today}`]);
+await measure("تنبيهات الفرع", PAGE, manager, ["/api/branch-alerts?branchId=100"]);
+await measure("عمل المخزن", PAGE, manager, ["/api/store-work?branchId=100"]);
+await measure("رحلات الفرع", PAGE, manager, ["/api/trips?branchId=100"]);
 await measure("آخر الشحنات، كل الشركة", PAGE, company, ["/api/shipments"]);
 await measure("آخر الشحنات، فرع واحد", PAGE, manager, ["/api/shipments"]);
 await measure("المتأخرة، كل الشركة", PAGE, company, ["/api/shipments?late=true"]);
@@ -214,7 +230,7 @@ await measure(
 // موظف في كل فرع، وكل منهم يمسح شحنة في الثانية. كل شحنة تُمسح مرة، لأن العملية تنقلها
 const scans: number[] = [];
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const scanners: { cookie: string; numbers: string[] }[] = [];
+const scanners: { cookie: string; url: string; numbers: string[] }[] = [];
 for (let branchId = 1; branchId <= SCANNERS; branchId++) {
   const { rows } = await owner.query<{ number: string }>(
     `select number from shipments where current_branch_id = $1 and status in ('new', 'picked_up')
@@ -222,15 +238,19 @@ for (let branchId = 1; branchId <= SCANNERS; branchId++) {
     [branchId, SCANS_EACH],
   );
   const cookie = await signIn(`role = 'operations' and branch_id = ${branchId}`);
-  scanners.push({ cookie, numbers: rows.map(({ number }) => number) });
+  const session = await call(cookie, "POST", "/api/scan-sessions", { kind: "receive", branchId });
+  const url = `/api/scan-sessions/${session.json().id}/scans`;
+  scanners.push({ cookie, url, numbers: rows.map(({ number }) => number) });
 }
 await Promise.all(
-  scanners.map(async ({ cookie, numbers }) => {
+  scanners.map(async ({ cookie, url, numbers }) => {
     await pause(Math.random() * 1000);
     for (const number of numbers) {
-      const body = { requestId: crypto.randomUUID(), operation: "warehouse_in" };
-      const url = `/api/shipments/${number}/operations`;
-      const took = await timed(() => call(cookie, "POST", url, body));
+      const body = { requestId: crypto.randomUUID(), code: number };
+      const took = await timed(async () => {
+        const { scan } = (await call(cookie, "POST", url, body)).json();
+        if (!scan.ok) throw new Error(`${number}: ${scan.message}`);
+      });
       scans.push(took);
       await pause(1000 - took);
     }

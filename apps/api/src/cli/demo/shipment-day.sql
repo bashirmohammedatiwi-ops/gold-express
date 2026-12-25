@@ -94,9 +94,9 @@ cross join lateral (values
     p.out_at + p.size * interval '7 hours',
     p.fate = 'returned' or (p.fate = 'delivered' and p.needs_second)),
   (10, 'back_to_warehouse', 'at_warehouse', 'forward', p.destination, 'operations',
-    p.out_at + interval '10 hours',
-    p.fate = 'returned' or (p.fate = 'delivered' and p.needs_second)),
-  (11, 'go_out', 'out_for_delivery', 'forward', p.destination, 'courier',
+    p.out_at + interval '10 hours', p.fate = 'returned'),
+  -- ما لم يُسلَّم يبيت مع المندوب ويدخل قائمته في اليوم التالي
+  (11, 'start_visit', 'out_for_delivery', 'forward', p.destination, 'courier',
     p.out_at + interval '1 day', p.fate = 'delivered' and p.needs_second),
   (12, 'deliver', 'delivered', 'forward', p.destination, 'courier',
     p.out_at + p.size * interval '7 hours'
@@ -121,7 +121,8 @@ insert into shipments (id, number, tracking_token, merchant_id, merchant_name, s
   recipient_name, recipient_phone, governorate, area_id, address, cod_amount, declared_value,
   pieces, allow_open, fee, fee_source, agreement_id, price_list_id, destination_share,
   status, direction, origin_branch_id, destination_branch_id, current_branch_id, next_branch_id,
-  holder_type, holder_user_id, holder_name, courier_id, courier_name, attempts, went_out_at, listed_at,
+  holder_type, holder_user_id, holder_name, courier_id, courier_name, attempts, went_out_at,
+  listed_at, kept_at,
   attempt_failed_at, address_failed_at, failure_reason, created_at, status_changed_at)
 overriding system value
 select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
@@ -139,7 +140,9 @@ select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
     when 'lost' then 'none' else 'courier' end,
   case when last.status in ('picked_up', 'in_transit', 'out_for_delivery') then last.actor_id end,
   case when last.status in ('picked_up', 'in_transit', 'out_for_delivery') then last.actor_name end,
-  outing.actor_id, outing.actor_name, coalesce(outing.attempts, 0), outing.at, outing.at,
+  outing.actor_id, outing.actor_name, coalesce(outing.attempts, 0), outing.went_out_at,
+  outing.at, case when last.status = 'out_for_delivery' and p.needs_second and p.out_at + interval '10 hours' <= now()
+    then p.out_at + interval '10 hours' end,
   case when last.status = 'delivered' then null else failure.at end,
   case when 1 + p.any_reason % 5 = 4 then failure.at end,
   case when failure.at > outing.at and last.status <> 'delivered' then
@@ -151,8 +154,9 @@ cross join lateral (
   select e.* from demo_events e where e.shipment_id = p.id order by e.step desc limit 1
 ) last
 left join lateral (
-  select e.actor_id, e.actor_name, e.at, count(*) over () as attempts
-  from demo_events e where e.shipment_id = p.id and e.type = 'go_out' order by e.step desc limit 1
+  select e.actor_id, e.actor_name, e.at, count(*) over () as attempts,
+    min(e.at) over () as went_out_at
+  from demo_events e where e.shipment_id = p.id and e.type in ('go_out', 'start_visit') order by e.step desc limit 1
 ) outing on true
 left join lateral (
   select e.at from demo_events e where e.shipment_id = p.id and e.type = 'fail_attempt'
@@ -174,9 +178,9 @@ analyze shipments;
 insert into branch_days as d (day, branch_id, created, out_for_delivery, delivered,
   delivered_of_out, failed, returned, collected)
 select (e.at at time zone 'Asia/Baghdad')::date, e.branch_id,
-  count(*) filter (where e.type = 'create'), count(*) filter (where e.type = 'go_out'),
+  count(*) filter (where e.type = 'create'), count(*) filter (where e.type in ('go_out', 'start_visit')),
   count(*) filter (where e.type = 'deliver'),
-  count(*) filter (where e.type = 'go_out' and s.status = 'delivered' and e.at = s.listed_at),
+  count(*) filter (where e.type in ('go_out', 'start_visit') and s.status = 'delivered' and e.at = s.listed_at),
   count(*) filter (where e.type = 'fail_attempt'),
   count(*) filter (where e.type = 'return_to_merchant'),
   coalesce(sum(s.cod_amount) filter (where e.type = 'deliver'), 0)
