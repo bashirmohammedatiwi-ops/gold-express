@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { Actor } from "../lib/actor.ts";
-import * as schema from "./schema.ts";
+import * as schema from "./schema/index.ts";
 
 type Database = NodePgDatabase<typeof schema>;
 export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -11,8 +11,8 @@ export class Db {
   readonly #pool: Pool;
   readonly #db: Database;
 
-  constructor(url: string) {
-    this.#pool = new Pool({ connectionString: url, max: 20 });
+  constructor(url: string, poolSize = 5) {
+    this.#pool = new Pool({ connectionString: url, max: poolSize });
     // اتصال خامل ينقطع لا يجب أن يوقف السيرفر، فالمجمّع يفتح غيره
     this.#pool.on("error", (error) => console.error("idle database connection failed", error));
     this.#db = drizzle(this.#pool, { schema });
@@ -43,7 +43,7 @@ export class Db {
         where c.relnamespace = 'public'::regnamespace and pg_has_role(r.oid, c.relowner, 'member')
       ) as unsafe
       from pg_roles r where r.rolname = current_user`);
-    if (rows[0]?.unsafe !== false) {
+    if (onlyRow(rows).unsafe) {
       throw new Error("DATABASE_URL must use the limited dahab_app account, not the owner");
     }
   }
@@ -76,6 +76,13 @@ export class Db {
   }
 }
 
+/** الصف الوحيد من إضافة أو عدّ. غيابه خطأ في الكود، فلا نكمل بقيمة ناقصة */
+export function onlyRow<T>(rows: T[]): T {
+  const [row] = rows;
+  if (row === undefined) throw new Error("expected a row, got none");
+  return row;
+}
+
 /**
  * ينفذ جزءاً من المعاملة بصلاحية النظام ثم يعيد نطاق المستخدم.
  * لأسرار الدخول فقط، وبعد أن يفحص الكود حق المستخدم. الخطأ يلغي المعاملة كلها.
@@ -88,6 +95,6 @@ export async function elevated<T>(tx: Tx, run: () => Promise<T>): Promise<T> {
     tx.execute(sql`select set_config('app.scope', ${scope}, true)`);
   await setScope("system");
   const result = await run();
-  await setScope(rows[0]?.scope ?? "");
+  await setScope(onlyRow(rows).scope);
   return result;
 }

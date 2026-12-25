@@ -1,0 +1,179 @@
+/** الشحنات وأحداثها */
+import {
+  DIRECTIONS,
+  EVENT_TYPES,
+  FAILURE_REASON_CODES,
+  GOVERNORATE_CODES,
+  HOLDER_TYPES,
+  STATUSES,
+} from "@dahab/shared";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { amount, createdAt, instant } from "./columns.ts";
+import { areas, merchants } from "./merchants.ts";
+import { branches, stations } from "./organization.ts";
+import { users } from "./users.ts";
+
+export const shipments = pgTable(
+  "shipments",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    number: text("number").notNull().unique(),
+    /** عشوائي وطويل، لأن رقم الشحنة متسلسل ويمكن تخمينه */
+    trackingToken: text("tracking_token").notNull(),
+    merchantId: integer("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    /** نسخة من الاسم، لأن فرع الوجهة لا يرى ملف تاجر فرع آخر */
+    merchantName: text("merchant_name").notNull(),
+    reference: text("reference"),
+
+    recipientName: text("recipient_name"),
+    recipientPhone: text("recipient_phone").notNull(),
+    recipientPhone2: text("recipient_phone2"),
+    governorate: text("governorate", { enum: GOVERNORATE_CODES }).notNull(),
+    areaId: integer("area_id").references(() => areas.id),
+    address: text("address").notNull(),
+
+    codAmount: amount("cod_amount").notNull(),
+    declaredValue: amount("declared_value"),
+    pieces: integer("pieces").notNull(),
+    description: text("description"),
+    notes: text("notes"),
+    allowOpen: boolean("allow_open").notNull(),
+
+    /** تُثبَّت عند الإنشاء. فارغة فقط إذا لم تُحدد المنطقة بعد */
+    fee: amount("fee"),
+    /** ما يُحسب منها لأداء فرع التوصيل، والباقي لأداء فرع المصدر */
+    destinationShare: amount("destination_share"),
+
+    status: text("status", { enum: STATUSES }).notNull().default("new"),
+    direction: text("direction", { enum: DIRECTIONS }).notNull().default("forward"),
+    originBranchId: integer("origin_branch_id")
+      .notNull()
+      .references(() => branches.id),
+    destinationBranchId: integer("destination_branch_id").references(() => branches.id),
+    currentBranchId: integer("current_branch_id")
+      .notNull()
+      .references(() => branches.id),
+    nextBranchId: integer("next_branch_id").references(() => branches.id),
+    /** المحطة الموجودة فيها داخل الفرع، إن عُرفت */
+    stationId: integer("station_id").references(() => stations.id),
+
+    holderType: text("holder_type", { enum: HOLDER_TYPES }).notNull().default("merchant"),
+    holderUserId: uuid("holder_user_id").references(() => users.id),
+    holderName: text("holder_name"),
+    /** آخر مندوب خرج بها، ليعود إليه المبلغ إذا صُحح التسليم */
+    courierId: uuid("courier_id").references(() => users.id),
+    courierName: text("courier_name"),
+
+    attempts: integer("attempts").notNull().default(0),
+    failureReason: text("failure_reason", { enum: FAILURE_REASON_CODES }),
+    postponedTo: date("postponed_to"),
+
+    createdAt: createdAt(),
+    statusChangedAt: instant("status_changed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("shipments_merchant_reference").on(t.merchantId, t.reference),
+    index("shipments_reference_idx").on(t.reference),
+    index("shipments_phone_idx").on(t.recipientPhone),
+    index("shipments_phone2_idx")
+      .on(t.recipientPhone2)
+      .where(sql`${t.recipientPhone2} is not null`),
+    index("shipments_merchant_idx").on(t.merchantId, t.id),
+    index("shipments_status_idx").on(t.status, t.id),
+    index("shipments_origin_idx").on(t.originBranchId, t.id),
+    index("shipments_destination_idx").on(t.destinationBranchId, t.id),
+    index("shipments_holder_idx").on(t.holderUserId).where(sql`${t.holderUserId} is not null`),
+    index("shipments_station_idx").on(t.stationId).where(sql`${t.stationId} is not null`),
+    // الشحنات المفتوحة وحدها، فتبقى أرقام الرئيسية سريعة مهما كبر الأرشيف
+    index("shipments_open_idx")
+      .on(t.currentBranchId, t.status, t.statusChangedAt)
+      .where(
+        sql`${t.status} in ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery')`,
+      ),
+    // مسلّمات اليوم لكل فرع ومندوب
+    index("shipments_delivered_idx")
+      .on(t.currentBranchId, t.statusChangedAt)
+      .where(sql`${t.status} = 'delivered'`),
+    index("shipments_needs_area_idx").on(t.id).where(sql`${t.areaId} is null`),
+    check("shipments_cod_positive", sql`${t.codAmount} >= 0 and ${t.declaredValue} >= 0`),
+    check(
+      "shipments_fee_with_area",
+      sql`(${t.fee} is null) = (${t.areaId} is null)
+        and (${t.fee} is null) = (${t.destinationShare} is null)
+        and (${t.fee} is null or ${t.destinationShare} between 0 and ${t.fee})`,
+    ),
+  ],
+);
+
+/** تُضاف فقط، ومقسمة حسب الشهر لأنها أسرع جدول يكبر */
+export const shipmentEvents = pgTable(
+  "shipment_events",
+  {
+    id: bigint("id", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
+    at: instant("at").notNull().defaultNow(),
+    shipmentId: bigint("shipment_id", { mode: "number" })
+      .notNull()
+      .references(() => shipments.id),
+    type: text("type", { enum: EVENT_TYPES }).notNull(),
+    status: text("status", { enum: STATUSES }).notNull(),
+    actorId: uuid("actor_id").references(() => users.id),
+    actorName: text("actor_name"),
+    branchId: integer("branch_id").references(() => branches.id),
+    stationId: integer("station_id").references(() => stations.id),
+    reason: text("reason", { enum: FAILURE_REASON_CODES }),
+    note: text("note"),
+    lat: doublePrecision("lat"),
+    lng: doublePrecision("lng"),
+    details: jsonb("details").$type<Record<string, unknown>>(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id, t.at] }),
+    index("shipment_events_shipment_idx").on(t.shipmentId, t.id),
+  ],
+);
+
+/** أرقام العمليات المنفذة، فلا تتكرر عند إعادة الإرسال */
+export const processedRequests = pgTable("processed_requests", {
+  id: uuid("id").primaryKey(),
+  actorId: uuid("actor_id")
+    .notNull()
+    .references(() => users.id),
+  shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
+  at: instant("at").notNull().defaultNow(),
+});
+
+/** أرقام كل فرع في كل يوم، تتحدث مع كل حدث بدل جمعها عند فتح الصفحة */
+export const branchDays = pgTable(
+  "branch_days",
+  {
+    /** اليوم بتوقيت بغداد */
+    day: date("day").notNull(),
+    branchId: integer("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    created: integer("created").notNull().default(0),
+    outForDelivery: integer("out_for_delivery").notNull().default(0),
+    delivered: integer("delivered").notNull().default(0),
+    failed: integer("failed").notNull().default(0),
+    returned: integer("returned").notNull().default(0),
+    collected: amount("collected").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.branchId] })],
+);

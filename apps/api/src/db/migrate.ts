@@ -21,7 +21,7 @@ export async function migrateDatabase(ownerUrl: string, appUrl: string): Promise
       await client.query(`create role ${escapeIdentifier(role)} login password ${password}`);
     }
     await migrate(drizzle(client), { migrationsFolder: MIGRATIONS });
-    await client.query("select ensure_event_partitions(current_date, 24)");
+    await client.query("select ensure_partitions(current_date, 24)");
   } finally {
     await client.end();
   }
