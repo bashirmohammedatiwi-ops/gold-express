@@ -1,0 +1,1 @@
+CREATE INDEX "merchant_dues_courier_idx" ON "merchant_dues" USING btree ("courier_id","id");

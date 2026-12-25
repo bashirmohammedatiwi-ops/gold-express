@@ -150,5 +150,7 @@ export const merchantDues = pgTable(
       .where(sql`${t.amount} < 0 and ${t.paidAt} is null and ${t.voidAt} is null`),
     index("merchant_dues_held_idx").on(t.heldByCaseId).where(sql`${t.heldByCaseId} is not null`),
     index("merchant_dues_merchant_idx").on(t.merchantId, t.id),
+    // تصحيح التسليم يقرأ تسليمات المندوب التي بعده
+    index("merchant_dues_courier_idx").on(t.courierId, t.id),
   ],
 );

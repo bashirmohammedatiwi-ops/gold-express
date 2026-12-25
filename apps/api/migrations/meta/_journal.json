@@ -127,6 +127,13 @@
       "when": 1798230816374,
       "tag": "0017_follow_ups",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798231670614,
+      "tag": "0018_dues_by_courier",
+      "breakpoints": true
     }
   ]
 }
