@@ -17,7 +17,7 @@ import {
 } from "@/components/ui";
 import { CaseDecisions } from "@/features/cases/case-decisions";
 import { useFilters } from "@/lib/filters";
-import { formatMoment, formatNumber } from "@/lib/format";
+import { amountText, formatMoment } from "@/lib/format";
 import { casesQuery } from "@/lib/work-queries";
 
 /** المفتوحة هي الأصل، والمغلقة عند الطلب. من يستطيع القرار يجده في السطر نفسه */
@@ -88,7 +88,7 @@ function CaseRow({ item }: { item: Case }) {
       </td>
       <td className="whitespace-nowrap">{item.branchName ?? "الإدارة العامة"}</td>
       <td>{item.heldByName}</td>
-      <td className="tabular-nums">{formatNumber(item.value)}</td>
+      <td className="tabular-nums">{amountText(item.value)}</td>
       <td className="min-w-48">{item.note}</td>
       <td className="whitespace-nowrap">
         {formatMoment(item.openedAt)}

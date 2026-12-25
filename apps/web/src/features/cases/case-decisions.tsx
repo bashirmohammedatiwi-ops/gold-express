@@ -49,7 +49,7 @@ function DecideDialog({
   return (
     <Dialog
       title={CASE_DECISION_LABELS[decision]}
-      description={`${heldByName}، ${formatNumber(value)} د.ع`}
+      description={value === null ? heldByName : `${heldByName}، ${formatNumber(value)} د.ع`}
       onClose={onClose}
     >
       <form

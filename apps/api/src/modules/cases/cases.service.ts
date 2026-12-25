@@ -13,6 +13,7 @@ import { cases, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
+import { countsCash } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
@@ -68,7 +69,7 @@ export class CasesService {
             boxCheckId: row.boxCheckId,
             branchName,
             heldByName: row.heldByName,
-            value: row.value,
+            value: hidesValue(actor, row) ? null : row.value,
             note: row.note,
             openedByName: row.openedByName,
             openedAt: row.openedAt.toISOString(),
@@ -82,6 +83,10 @@ export class CasesService {
     });
   }
 }
+
+/** نقد المنقطع قد يُعدّ إذا رجع، فلا يعرفه قبلها من يعدّه أو يشهد عليه */
+const hidesValue = (actor: Actor, { kind, closedAt }: typeof cases.$inferSelect): boolean =>
+  kind === "courier_absent" && closedAt === null && countsCash(actor);
 
 async function rulesOf(
   tx: Tx,

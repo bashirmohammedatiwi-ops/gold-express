@@ -60,7 +60,8 @@ export const caseSchema = z.object({
   branchName: z.string().nullable(),
   /** آخر من كانت بعهدته عند فتح القضية */
   heldByName: z.string(),
-  value: z.number().int(),
+  /** null مخفي عمّن يعدّ نقد المنقطع حتى يُعدّ */
+  value: z.number().int().nullable(),
   note: z.string(),
   openedByName: z.string(),
   openedAt: z.string(),

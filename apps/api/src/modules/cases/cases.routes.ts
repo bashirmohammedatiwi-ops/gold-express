@@ -8,7 +8,7 @@ import {
   caseListSchema,
   idParam,
 } from "@dahab/shared";
-import { type Column, sheet } from "../../exports/document.ts";
+import { type Column, sheet, UNTIL_COUNTED } from "../../exports/document.ts";
 import { named } from "../../exports/filters.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
@@ -20,7 +20,7 @@ const CASES: Column<Case>[] = [
   { label: "رقم الشحنة", kind: "code", value: (c) => c.number },
   { label: "الفرع", value: (c) => c.branchName },
   { label: "كانت بعهدة", value: (c) => c.heldByName },
-  { label: "القيمة (د.ع)", kind: "number", value: (c) => c.value, total: true },
+  { label: "القيمة (د.ع)", kind: "number", value: (c) => c.value ?? UNTIL_COUNTED, total: true },
   { label: "ما كُتب", width: 30, value: (c) => c.note },
   { label: "فتحها", value: (c) => c.openedByName, excelOnly: true },
   { label: "متى", kind: "moment", value: (c) => c.openedAt },

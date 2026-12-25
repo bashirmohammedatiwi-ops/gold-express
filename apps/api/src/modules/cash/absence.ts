@@ -47,7 +47,8 @@ export const reportAbsent = (
       action: "cash.courier_absent",
       entity: { id: courierId, label: fullName },
       branchId,
-      after: { value: cash, note },
+      // المبلغ في القضية، ويظهر بعد أن يُعدّ نقده
+      after: { note },
     });
   });
 
