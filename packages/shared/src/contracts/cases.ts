@@ -20,6 +20,10 @@ export const CASE_OUTCOMES = {
   employee_bears: "تحمله الموظف",
   cash_found: "وُجد النقد",
   cash_returned: "عاد لصاحبه",
+  never_collected: "لم يُقبض أصلاً",
+  kept_goods: "احتفظ بها من دفع",
+  unclaimed: "لم يُعرف من دفعها",
+  covers_debt: "سُدد منها دين المندوب",
   came_back: "عاد وأقفل نقده",
   settled: "أُقفل حسابه إدارياً",
   solved: "حُلّت",
@@ -33,6 +37,22 @@ export const CASE_OUTCOME_CODES = Object.keys(CASE_OUTCOMES) as [CaseOutcome, ..
 /** ما يكتبه من يغلقها بيده. البقية يكتبها ما حدث: مسح أو قيد أو تعويض */
 export const CLOSING_OUTCOMES = ["solved", "not_proven", "merchant_fault", "proven"] as const;
 
+/** أمانة شحنة أُلغي تسليمها، إذا لم تعد إلى من دفعها */
+export const DEPOSIT_DECISIONS = [
+  "never_collected",
+  "kept_goods",
+  "covers_debt",
+  "unclaimed",
+] as const;
+export type DepositDecision = (typeof DEPOSIT_DECISIONS)[number];
+export const isDepositDecision = (decision: string): decision is DepositDecision =>
+  (DEPOSIT_DECISIONS as readonly string[]).includes(decision);
+/** ما قد يكون عن جزء من الأمانة */
+export const mayBePartial = (decision: string) =>
+  decision === "never_collected" || decision === "covers_debt";
+/** بعدها تصير الأمانة التي لم يُعرف صاحبها للشركة */
+export const UNCLAIMED_DAYS = 90;
+
 /** قرارات النقد. approve_return موافقة المدير، ثم يصرفها غيره من صندوقه */
 export const CASE_DECISIONS = [
   "company_bears",
@@ -40,6 +60,8 @@ export const CASE_DECISIONS = [
   "approve_return",
   "cash_returned",
   "settle_absent",
+  ...DEPOSIT_DECISIONS,
+  "payer_found",
 ] as const;
 export type CaseDecision = (typeof CASE_DECISIONS)[number];
 export const CASE_DECISION_LABELS: Record<CaseDecision, string> = {
@@ -48,11 +70,23 @@ export const CASE_DECISION_LABELS: Record<CaseDecision, string> = {
   approve_return: "وافق على إعادته لصاحبه",
   cash_returned: "أعدته لصاحبه من صندوقي",
   settle_absent: "أقفل حسابه إدارياً",
+  never_collected: "النقد لم يُقبض أصلاً",
+  kept_goods: "من دفع احتفظ بالبضاعة",
+  covers_debt: "دفعها المندوب، فتسدد ما عليه",
+  unclaimed: "لم يُعرف من دفعها",
+  payer_found: "ظهر من دفعها",
 };
-export const caseDecisionBody = z.object({
-  decision: z.enum(CASE_DECISIONS),
-  note: optionalText(400),
-});
+export const caseDecisionBody = z
+  .object({
+    decision: z.enum(CASE_DECISIONS),
+    /** لما قد يكون جزءاً من الأمانة. غيابه يعني كلها */
+    amount: amount.min(250, "أقل مبلغ 250 د.ع").optional(),
+    note: optionalText(400),
+  })
+  .refine(({ decision, amount: part }) => part === undefined || mayBePartial(decision), {
+    path: ["amount"],
+    message: "هذا القرار للمبلغ كله",
+  });
 
 /** ما يُفعل بالقضية غير قرار النقد والتعويض */
 export const CASE_STEPS = {

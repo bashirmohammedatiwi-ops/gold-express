@@ -278,7 +278,7 @@ async function assign(tx: Tx, actor: Actor, row: CaseRow, { ownerId, note }: Ste
   await addEvent(tx, row.id, "assign", actor, `${owner.fullName}: ${note}`);
 }
 
-async function reopen(tx: Tx, actor: Actor, row: CaseRow, note: string): Promise<void> {
+export async function reopen(tx: Tx, actor: Actor, row: CaseRow, note: string): Promise<void> {
   if (row.shipmentId !== null) {
     const [open] = await openCasesOf(tx, row.shipmentId, [row.kind]);
     if (open) throw new AppError(409, "already_reported", `لها قضية مفتوحة رقمها ${open.id}`);

@@ -1,12 +1,14 @@
 /** قضايا في كل حال: متأخرة، وتنتظر غيرنا، وتعويض ينتظر الموافقة، وآخر ينتظر جواب التاجر */
+import { randomUUID } from "node:crypto";
 import type { CaseKind } from "@dahab/shared";
-import { and, desc, eq, notExists } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, notExists } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
-import { cases, shipments } from "../../db/schema/index.ts";
+import { cases, merchantDues, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { Events } from "../../lib/events.ts";
 import { CaseStepsService } from "../../modules/cases/case-steps.service.ts";
 import { CompensationsService } from "../../modules/compensations/compensations.service.ts";
+import { followMoney } from "../../modules/money/shipment-money.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
@@ -20,6 +22,7 @@ export async function addProblemScenes(db: Db, { people, najaf }: DemoCompany): 
   const manager = actorFrom(people.najafManager);
   const steps = new CaseStepsService(db);
   const compensations = new CompensationsService(db, new OperationsService(db, new Events()));
+  await cancelCounted(db, najaf.id, manager);
   const delivered = await deliveredIn(db, najaf.id, 6);
   let next = 0;
   /** بلاغ عن آخر شحنة سُلّمت وبلا قضية */
@@ -121,4 +124,34 @@ export async function deliveredIn(db: Db, branchId: number, count: number): Prom
       .limit(count),
   );
   return rows.map(({ number }) => number);
+}
+
+/** تسليم أُلغي بعد أن عُدّ نقده، فصار أمانة تنتظر من يقرر لمن هي */
+async function cancelCounted(db: Db, branchId: number, manager: Actor): Promise<void> {
+  const events = new Events();
+  events.onShipment(followMoney);
+  const [counted] = await db.asSystem((tx) =>
+    tx
+      .select({ number: shipments.number })
+      .from(merchantDues)
+      .innerJoin(shipments, eq(shipments.id, merchantDues.shipmentId))
+      .where(
+        and(
+          eq(merchantDues.kind, "delivery"),
+          eq(merchantDues.branchId, branchId),
+          eq(shipments.status, "delivered"),
+          isNotNull(merchantDues.closingId),
+          isNotNull(merchantDues.cashAt),
+          gt(merchantDues.cash, 0),
+        ),
+      )
+      .orderBy(desc(merchantDues.id))
+      .limit(1),
+  );
+  if (!counted) throw new Error("no counted delivery for a demo deposit");
+  await new OperationsService(db, events).perform(manager, counted.number, {
+    requestId: randomUUID(),
+    operation: "cancel_delivery",
+    note: "رقم الزبون مغلق، والجيران يقولون إنه مسافر منذ أسبوع",
+  });
 }

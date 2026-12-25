@@ -44,6 +44,7 @@ export const CHARGE_EVENTS = {
   no_reply: "انتهت مهلة الرد ولم يرد",
   accepted: "انتهت مهلة الاعتراض",
   relieved: "سقط عنه ما وُجد",
+  from_deposit: "سُدد من نقد دفعه من ماله",
   ...CHARGE_STEPS,
   reply: "رد الموظف",
 } as const;

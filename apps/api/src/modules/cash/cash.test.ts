@@ -103,7 +103,12 @@ describe("قيد التسليم", () => {
       "/api/cases?open=true",
     );
     expect(items).toMatchObject([
-      { kind: "cash_surplus", number, value: 50_000, decisions: ["approve_return"] },
+      {
+        kind: "cash_surplus",
+        number,
+        value: 50_000,
+        decisions: ["approve_return", "never_collected", "kept_goods", "covers_debt"],
+      },
     ]);
   });
 

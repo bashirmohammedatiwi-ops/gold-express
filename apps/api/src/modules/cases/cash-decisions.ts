@@ -8,11 +8,15 @@ import {
   type CaseDecision,
   type CaseOutcome,
   can,
+  type caseDecisionBody,
   type EntryKind,
+  isDepositDecision,
   type Line,
+  UNCLAIMED_DAYS,
   type WorkRules,
 } from "@dahab/shared";
 import { and, eq } from "drizzle-orm";
+import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
 import { cases } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
@@ -34,13 +38,18 @@ import {
   saveCase,
 } from "./case-file.ts";
 import { isChargingFor } from "./case-rules.ts";
+import { decideDeposit, returnUnclaimed } from "./deposit-decisions.ts";
 
-type CashDecision = Exclude<CaseDecision, "approve_return" | "settle_absent">;
+type CashDecision = "company_bears" | "cash_found" | "cash_returned";
 
 /** ما يستطيع هذا المستخدم أن يقرره الآن في هذه القضية */
 export function decisionsFor(actor: Actor, row: CaseRow, rules: WorkRules): CaseDecision[] {
-  if (row.closedAt || actor.id === row.heldById) return [];
+  if (actor.id === row.heldById) return [];
   const decides = can(actor, "differences.decide");
+  if (row.closedAt) {
+    const wasKept = row.outcome === "unclaimed" && actor.scope === "company";
+    return decides && wasKept ? ["payer_found"] : [];
+  }
   if (row.kind === "courier_absent") {
     const mayAt = row.openedAt.getTime() + rules.absenceHours * 3_600_000;
     return decides && Date.now() >= mayAt ? ["settle_absent"] : [];
@@ -58,11 +67,29 @@ export function decisionsFor(actor: Actor, row: CaseRow, rules: WorkRules): Case
     return options.filter(([, allowed]) => allowed).map(([decision]) => decision);
   }
   if (row.kind !== "cash_surplus") return [];
-  if (row.returnApprovedBy === null) return decides ? ["approve_return"] : [];
+  if (row.returnApprovedBy === null) {
+    return decides ? ["approve_return", ...depositDecisionsFor(actor, row, rules)] : [];
+  }
   // من سجّل الزيادة لا يصرفها
   return holdsBox && actor.id !== row.returnApprovedBy && actor.id !== row.openedBy
     ? ["cash_returned"]
     : [];
+}
+
+/** غير إعادتها. ما لم يُقبض يمحو نقصاً على المندوب، فحده حد الإعفاء */
+function depositDecisionsFor(
+  { scope }: Actor,
+  { shipmentId, value, openedAt }: CaseRow,
+  { waiveLimit }: WorkRules,
+): CaseDecision[] {
+  const isOld = Date.now() - openedAt.getTime() >= UNCLAIMED_DAYS * 86_400_000;
+  const options: [CaseDecision, boolean][] = [
+    ["never_collected", shipmentId !== null && (scope !== "branch" || value <= waiveLimit)],
+    ["kept_goods", shipmentId !== null],
+    ["covers_debt", shipmentId !== null],
+    ["unclaimed", isOld && scope === "company"],
+  ];
+  return options.filter(([, allowed]) => allowed).map(([decision]) => decision);
 }
 
 interface Effect {
@@ -81,7 +108,7 @@ export class CashDecisionsService {
   decide(
     actor: Actor,
     id: number,
-    { decision, note }: { decision: CaseDecision; note: string | null },
+    { decision, amount, note }: z.output<typeof caseDecisionBody>,
     meta: RequestMeta,
   ): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
@@ -102,6 +129,10 @@ export class CashDecisionsService {
           ...NOT_WAITING,
         });
         await addEvent(tx, id, "decided", actor, note);
+      } else if (decision === "payer_found") {
+        await returnUnclaimed(tx, actor, row, note);
+      } else if (isDepositDecision(decision)) {
+        await decideDeposit(tx, actor, row, { decision, amount: amount ?? null, note });
       } else {
         // وصل النقد قبل أن يُحسم تحميله
         await relieve(tx, id, row.value, actor, note);
@@ -121,7 +152,7 @@ export class CashDecisionsService {
         action: "cash.difference_decided",
         entity: { id, label: row.heldByName ?? "" },
         branchId: row.branchId,
-        after: { decision, value: row.value, note },
+        after: { decision, value: amount ?? row.value, note },
       });
     });
   }
@@ -138,7 +169,7 @@ async function lockForDecision(tx: Tx, actor: Actor, id: number): Promise<CaseRo
   // إقفال نقد المندوب يقفله ثم يغلق قضيته، فالترتيب نفسه هنا
   if (seen.kind === "courier_absent" && seen.heldById) await holdCourier(tx, seen.heldById);
   const row = await lockCase(tx, id);
-  if (row.closedAt) throw caseClosed();
+  if (row.closedAt && row.outcome !== "unclaimed") throw caseClosed();
   return row;
 }
 

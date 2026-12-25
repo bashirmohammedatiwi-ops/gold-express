@@ -10,7 +10,7 @@ import {
   shortageChargedLines,
   stageOfDebt,
 } from "@dahab/shared";
-import { and, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { chargeEvents, charges } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -135,6 +135,41 @@ export async function takeInstalment(
     ],
   });
   await addChargeEvent(tx, row.id, step, actor, { amount });
+  await settle(tx, row, { paid: row.paid + amount });
+}
+
+/** ت12 و: نقد وضعه المندوب من ماله وبقي أمانة، ووافق كتابةً أن يسدد ما عليه */
+export async function repayFromDeposit(
+  tx: Tx,
+  actor: Actor,
+  about: CaseRow,
+  amount: number,
+  note: string,
+): Promise<void> {
+  const row =
+    about.heldById === null
+      ? undefined
+      : await lockCharge(
+          tx,
+          and(eq(charges.userId, about.heldById), eq(charges.stage, "instalments")) as SQL,
+        );
+  if (!row) throw new AppError(409, "no_debt", "ليس على هذا المندوب ما يسدده");
+  if (amount > remainingOf(row)) {
+    throw invalidField("amount", `بقي عليه ${remainingOf(row).toLocaleString("en")} د.ع فقط`);
+  }
+  await postEntry(tx, {
+    kind: "charge_paid",
+    at: new Date(),
+    branchId: about.branchId,
+    actor,
+    documentId: row.id,
+    lines: [
+      { account: "customer_deposit", branchId: about.branchId, change: -amount },
+      { account: "employee_debt", userId: row.userId, change: -amount },
+    ],
+    note,
+  });
+  await addChargeEvent(tx, row.id, "from_deposit", actor, { amount, note });
   await settle(tx, row, { paid: row.paid + amount });
 }
 

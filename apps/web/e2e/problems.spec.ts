@@ -83,3 +83,23 @@ test.describe("بلاغ جديد", () => {
     await expect(page.getByRole("link", { name: /هاتف أو عنوان ناقص/ })).toBeVisible();
   });
 });
+
+test.describe("مدير الفرع", () => {
+  test.use({ storageState: MANAGER.session });
+
+  test("أمانة تسليم أُلغي: يقرر المدير أن من دفع احتفظ بالبضاعة", async ({ page }) => {
+    await page.goto("/cases?view=working&kind=cash_surplus");
+    await page.getByRole("link", { name: /زيادة في النقد/ }).click();
+    await page.getByRole("button", { name: "قرّر" }).click();
+    await dialog(page)
+      .getByLabel("ماذا تقرر؟")
+      .selectOption({ label: "دفعها المندوب، فتسدد ما عليه" });
+    await expect(dialog(page).getByLabel("كم منها، د.ع")).not.toHaveValue("");
+    await shot(page, "deposit-decide");
+    await dialog(page).getByLabel("ماذا تقرر؟").selectOption({ label: "من دفع احتفظ بالبضاعة" });
+    await expect(dialog(page).getByLabel("كم منها، د.ع")).toHaveCount(0);
+    await dialog(page).getByLabel("السبب").fill("الطرد عند جاره، ودفع ثمنه ورضي به");
+    await dialog(page).getByRole("button", { name: "أؤكد" }).click();
+    await expect(page.getByText(/^احتفظ بها من دفع/)).toBeVisible();
+  });
+});

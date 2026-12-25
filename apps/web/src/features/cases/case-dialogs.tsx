@@ -9,13 +9,22 @@ import {
   type CaseDetail,
   type CaseStep,
   CLOSING_OUTCOMES,
+  mayBePartial,
   WAITING_FOR,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { type ComponentProps, useState } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import { ChoiceNoteDialog, NoteDialog } from "@/components/note-dialog";
-import { Dialog, FormActions, fieldErrors, Notice, SelectField, TextArea } from "@/components/ui";
+import {
+  Dialog,
+  FormActions,
+  fieldErrors,
+  Notice,
+  SelectField,
+  TextArea,
+  TextField,
+} from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
@@ -151,15 +160,25 @@ const EFFECTS: Record<CaseDecision, string> = {
   approve_return: "بعد موافقتك يصرفه موظف نقد آخر من صندوقه.",
   cash_returned: "يخرج من صندوقك، وتُغلق القضية.",
   settle_absent: "كل ما عليه يصير نقصاً باسمه، ويُدفع للتجار حقهم.",
+  never_collected: "يسقط من نقص المندوب، وما زاد عنه يُستعاد من عمولة هذه الشحنة.",
+  kept_goods: "يصير المبلغ للشركة، مقابل البضاعة التي بقيت عنده. وتُغلق القضية.",
+  covers_debt: "وافق المندوب كتابةً. اكتب رقم الورقة مع السبب.",
+  unclaimed: "يصير المبلغ للشركة. وإذا ظهر من دفعه يُعاد إليه.",
+  payer_found: "يعود المبلغ أمانة، وتُفتح القضية ليوافق المدير على إعادته.",
 };
 
 export function DecideDialog({ item, onClose }: Props) {
   const { id, decisions, value, heldByName } = item;
   const [only, ...more] = decisions;
   const [decision, setDecision] = useState(more.length === 0 ? only : undefined);
-  const save = useSave((note: string | undefined) =>
-    api(`/cases/${id}/decision`, { method: "POST", body: { decision, note } }),
+  const isPartial = decision !== undefined && mayBePartial(decision);
+  const save = useSave(({ note, amount }: Record<string, string>) =>
+    api(`/cases/${id}/decision`, {
+      method: "POST",
+      body: { decision, note, ...(isPartial && { amount: Number(amount) }) },
+    }),
   );
+  const errors = fieldErrors(save.error);
   return (
     <Dialog
       title={more.length === 0 && only ? CASE_DECISION_LABELS[only] : "القرار"}
@@ -169,7 +188,7 @@ export function DecideDialog({ item, onClose }: Props) {
       onClose={onClose}
     >
       <form
-        onSubmit={(event) => save.mutate(formObject(event).note, { onSuccess: onClose })}
+        onSubmit={(event) => save.mutate(formObject(event), { onSuccess: onClose })}
         className="grid gap-4"
       >
         {more.length > 0 && (
@@ -188,7 +207,21 @@ export function DecideDialog({ item, onClose }: Props) {
           </SelectField>
         )}
         {decision && <Notice tone="neutral">{EFFECTS[decision]}</Notice>}
-        <TextArea label="السبب" name="note" error={fieldErrors(save.error).note} />
+        {isPartial && (
+          <TextField
+            label="كم منها، د.ع"
+            name="amount"
+            type="number"
+            inputMode="numeric"
+            min={250}
+            max={value ?? undefined}
+            defaultValue={value ?? ""}
+            required
+            dir="ltr"
+            error={errors.amount}
+          />
+        )}
+        <TextArea label="السبب" name="note" error={errors.note} />
         <FormActions save={save} label="أؤكد" onCancel={onClose} />
       </form>
     </Dialog>
