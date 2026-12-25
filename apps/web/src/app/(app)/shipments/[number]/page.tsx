@@ -4,7 +4,8 @@ import { GOVERNORATES, type Phones } from "@dahab/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { ListState, Notice, Page, Panel } from "@/components/ui";
+import { Page } from "@/components/page";
+import { ListState, Notice, Panel } from "@/components/ui";
 import { DetailsPanel } from "@/features/shipments/details-panel";
 import { EditDialog } from "@/features/shipments/edit-dialog";
 import { Headlines } from "@/features/shipments/headlines";
@@ -43,7 +44,6 @@ export default function ShipmentPage() {
 
   return (
     <Page
-      hero
       title={
         <bdi dir="ltr" className="tabular-nums">
           {shipment.number}
@@ -51,6 +51,7 @@ export default function ShipmentPage() {
       }
       back={back}
       description={`من ${shipment.merchantName} في ${shipment.originBranchName} إلى زبون في ${GOVERNORATES[shipment.governorate]}`}
+      download={{ name: "shipment", filters: { number } }}
       actions={
         <LabelsLink numbers={[shipment.number]} variant="gold">
           طباعة الملصق

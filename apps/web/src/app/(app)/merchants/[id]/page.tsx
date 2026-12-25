@@ -7,12 +7,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Facts } from "@/components/facts";
+import { Page } from "@/components/page";
 import {
   Button,
   ButtonLink,
+  Headline,
   ListState,
   Notice,
-  Page,
   Panel,
   PanelTitle,
   textLink,
@@ -43,10 +44,10 @@ export default function MerchantPage() {
   const { activity } = merchant;
   return (
     <Page
-      hero
       title={merchant.name}
       back={back}
       description={`تاجر في ${merchant.branchName}`}
+      download={{ name: "merchant", filters: { id } }}
       actions={
         <>
           {can(me, "merchants.write") && (
@@ -64,21 +65,15 @@ export default function MerchantPage() {
         </>
       }
       header={
-        <ul className="grid grid-cols-2 gap-y-5 sm:grid-cols-4">
-          {(
-            [
-              ["مفتوحة الآن", activity.open],
-              ["أرسلها في 30 يوماً", activity.sent],
-              ["منها سُلّمت", activity.delivered],
-              ["ومنها رجعت له", activity.returned],
-            ] as const
-          ).map(([label, value]) => (
-            <li key={label} className="border-white/25 px-4 first:ps-0 not-first:border-s">
-              <span className="text-on-brand-muted">{label}</span>
-              <span className="figure block text-3xl">{formatNumber(value)}</span>
-            </li>
-          ))}
-        </ul>
+        <Headline
+          value={formatNumber(activity.open)}
+          label="شحنة مفتوحة الآن"
+          figures={[
+            { label: "أرسلها في 30 يوماً", value: formatNumber(activity.sent) },
+            { label: "منها سُلّمت", value: formatNumber(activity.delivered) },
+            { label: "ورجعت له", value: formatNumber(activity.returned) },
+          ]}
+        />
       }
     >
       {!merchant.isActive && (

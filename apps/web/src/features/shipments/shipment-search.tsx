@@ -1,20 +1,16 @@
 "use client";
 
 import { isShipmentNumber, toLatinDigits } from "@dahab/shared";
-import clsx from "clsx";
 import { Search } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-/** حقل البحث الواحد. رقم الشحنة الكامل يفتحها مباشرة، وغيره يفتح القائمة. يُفتح بمفتاح / */
-export function ShipmentSearch({
-  onBrand = false,
-  value = "",
-}: {
-  onBrand?: boolean;
-  value?: string;
-}) {
+/** حقل البحث الواحد في رأس كل شاشة. رقم الشحنة الكامل يفتحها، وغيره يفتح القائمة. يُفتح بمفتاح / */
+export function ShipmentSearch() {
   const router = useRouter();
+  const isInList = usePathname() === "/shipments";
+  const searched = useSearchParams().get("q") ?? "";
+  const value = isInList ? searched : "";
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -30,7 +26,7 @@ export function ShipmentSearch({
   }, []);
 
   return (
-    <search className="max-sm:w-full">
+    <search className="max-lg:order-last max-lg:w-full lg:w-96 lg:shrink">
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -39,12 +35,7 @@ export function ShipmentSearch({
           if (isShipmentNumber(number)) router.push(`/shipments/${number}`);
           else router.push(text ? `/shipments?q=${encodeURIComponent(text)}` : "/shipments");
         }}
-        className={clsx(
-          "flex h-11 w-full items-center gap-2.5 rounded-control border px-3.5 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring,var(--color-link))] sm:w-96",
-          onBrand
-            ? "border-white/30 bg-brand-deep text-on-brand-muted"
-            : "border-control-line bg-panel text-muted",
-        )}
+        className="flex h-11 w-full items-center gap-2.5 rounded-control border border-white/30 bg-brand-deep px-3.5 text-on-brand-muted focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-gold"
       >
         <Search aria-hidden className="size-4.5 shrink-0" />
         <input
@@ -55,12 +46,9 @@ export function ShipmentSearch({
           defaultValue={value}
           aria-label="البحث عن شحنة"
           placeholder="رقم شحنة، وصل، هاتف، أو اسم تاجر"
-          className={clsx(
-            "h-full min-w-0 flex-1 bg-transparent placeholder:text-current focus-visible:outline-none",
-            onBrand ? "text-white" : "text-ink",
-          )}
+          className="h-full min-w-0 flex-1 bg-transparent text-white placeholder:text-on-brand-muted focus-visible:outline-none"
         />
-        <kbd aria-hidden className="rounded-sm border border-current px-1.5 font-sans text-xs">
+        <kbd aria-hidden className="rounded-sm border px-1.5 font-sans text-xs max-lg:hidden">
           /
         </kbd>
       </form>

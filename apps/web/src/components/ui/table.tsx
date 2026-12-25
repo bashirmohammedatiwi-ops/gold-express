@@ -1,13 +1,27 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { formatNumber } from "@/lib/format";
 import { Button } from "./button";
 
+/** اسم كل عمود متغير في CSS، يظهر فوق قيمته حين يصير الصف بطاقة على الهاتف */
+const columnNames = (head: ReactNode[]): CSSProperties =>
+  Object.fromEntries(
+    head.map((title, column) => [
+      `--column-${column + 1}`,
+      typeof title === "string" && title !== "" ? JSON.stringify(title) : "none",
+    ]),
+  );
+
+/** جدول، وعلى الهاتف كل صف بطاقة: العمود الأول عنوانها والباقي تحته بأسمائه */
 export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
   return (
     <div className="relative overflow-x-auto">
-      <table className="w-full">
+      <table
+        className="table-or-cards w-full"
+        style={columnNames(head)}
+        data-actions={head.at(-1) === "" || undefined}
+      >
         <thead>
           <tr className="border-b border-line text-start text-xs text-muted">
             {head.map((title, column) => (
@@ -22,7 +36,7 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line [&_td]:px-4 [&_td]:py-3.5">{children}</tbody>
+        <tbody className="divide-y divide-line">{children}</tbody>
       </table>
     </div>
   );

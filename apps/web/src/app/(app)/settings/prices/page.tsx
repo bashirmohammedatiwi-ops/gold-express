@@ -17,8 +17,8 @@ import { branchesQuery, priceListsQuery, pricesQuery, useMe } from "@/lib/querie
 
 export default function PricesPage() {
   const canWrite = can(useMe(), "prices.write");
-  const [{ listId }, setFilters] = useFilters("listId");
-  const priceListId = numberOrNull(listId);
+  const [{ priceListId: chosen }, setFilters] = useFilters("priceListId");
+  const priceListId = numberOrNull(chosen);
   const query = useQuery(pricesQuery(priceListId));
   const lists = useQuery(priceListsQuery).data ?? [];
   const branches = useQuery(branchesQuery).data ?? [];
@@ -43,8 +43,8 @@ export default function PricesPage() {
             <div className="flex flex-wrap gap-2.5">
               <FilterSelect
                 label="قائمة الأسعار"
-                value={listId}
-                onChange={(event) => setFilters({ listId: event.target.value })}
+                value={chosen}
+                onChange={(event) => setFilters({ priceListId: event.target.value })}
                 className="sm:w-56!"
               >
                 <option value="">السعر العام</option>
@@ -122,7 +122,7 @@ export default function PricesPage() {
           onClose={() => setAdding(false)}
           onCreated={(id) => {
             setAdding(false);
-            setFilters({ listId: String(id) });
+            setFilters({ priceListId: String(id) });
           }}
         />
       )}

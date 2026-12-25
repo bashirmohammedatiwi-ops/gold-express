@@ -5,18 +5,17 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { BranchFilter, LabelOptions } from "@/components/choices";
+import { Page } from "@/components/page";
 import {
   Button,
   ButtonLink,
   FilterSelect,
   ListState,
   LoadMore,
-  Page,
   Panel,
   Toggle,
 } from "@/components/ui";
 import { LabelsLink } from "@/features/shipments/labels-link";
-import { ShipmentSearch } from "@/features/shipments/shipment-search";
 import { ShipmentTable } from "@/features/shipments/shipment-table";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
@@ -66,17 +65,15 @@ export default function ShipmentsPage() {
   return (
     <Page
       title="الشحنات"
-      description="الأحدث أولاً. البحث برقم الشحنة أو الوصل أو الهاتف أو التاجر"
+      description="الأحدث أولاً"
+      download={{ name: "shipments", filters }}
       actions={
-        <>
-          <ShipmentSearch value={filters.q} />
-          {can(me, "shipments.write") && (
-            <ButtonLink variant="primary" href="/shipments/new">
-              <Plus aria-hidden className="size-4" />
-              شحنة جديدة
-            </ButtonLink>
-          )}
-        </>
+        can(me, "shipments.write") && (
+          <ButtonLink variant="primary" href="/shipments/new">
+            <Plus aria-hidden className="size-4" />
+            شحنة جديدة
+          </ButtonLink>
+        )
       }
     >
       <div className="flex flex-wrap items-center gap-2.5">

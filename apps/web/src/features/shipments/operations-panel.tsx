@@ -31,7 +31,7 @@ export function OperationsPanel({ shipment }: { shipment: Shipment }) {
       </div>
       {operation && (
         <OperationDialog
-          shipment={shipment}
+          number={shipment.number}
           operation={operation}
           onClose={() => setOperation(undefined)}
         />

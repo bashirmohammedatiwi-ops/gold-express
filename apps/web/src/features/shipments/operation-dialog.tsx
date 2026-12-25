@@ -1,6 +1,6 @@
 "use client";
 
-import { FAILURE_REASONS, OPERATIONS, type Operation, type Shipment } from "@dahab/shared";
+import { FAILURE_REASONS, OPERATIONS, type Operation } from "@dahab/shared";
 import { useState } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import {
@@ -18,23 +18,26 @@ import { useSave } from "@/lib/queries";
 
 /** تنفيذ عملية واحدة على شحنة. ما يُطلب كتابته يأتي من قواعد العملية نفسها */
 export function OperationDialog({
-  shipment,
+  number,
   operation,
+  postponeUntil,
   onClose,
 }: {
-  shipment: Shipment;
+  number: string;
   operation: Operation;
+  /** أبعد موعد يقبله الفرع، حيث يُعرف قبل الإرسال */
+  postponeUntil?: string;
   onClose: () => void;
 }) {
   const { label, needs } = OPERATIONS[operation];
   // رقم واحد للنافذة كلها، فإعادة الضغط بعد انقطاع لا تنفذ العملية مرتين
   const [requestId] = useState(() => crypto.randomUUID());
   const save = useSave((body: object) =>
-    api(`/shipments/${shipment.number}/operations`, { method: "POST", body }),
+    api(`/shipments/${number}/operations`, { method: "POST", body }),
   );
   const errors = fieldErrors(save.error);
   return (
-    <Dialog title={label} description={`الشحنة ${shipment.number}`} onClose={onClose}>
+    <Dialog title={label} description={`الشحنة ${number}`} onClose={onClose}>
       <form
         onSubmit={(event) => {
           const { note, ...fields } = formObject(event);
@@ -63,6 +66,7 @@ export function OperationDialog({
             name="postponedTo"
             type="date"
             min={isoDate(1)}
+            max={postponeUntil}
             required
             error={errors.postponedTo}
           />

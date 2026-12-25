@@ -5,12 +5,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { NamedOptions } from "@/components/choices";
+import { Page } from "@/components/page";
 import {
   Button,
   FormError,
   fieldErrors,
   Notice,
-  Page,
   Panel,
   PanelTitle,
   SelectField,
@@ -44,6 +44,7 @@ export default function NewAgreementPage() {
       title="سعر متفق عليه"
       back={{ href: "/agreements", label: "رجوع إلى الأسعار المتفق عليها" }}
       description="يسري بعد موافقة شخص آخر. وإذا رفع سعراً على التاجر ينتظر قبوله أيضاً"
+      search={false}
     >
       <form
         onSubmit={(event) => {

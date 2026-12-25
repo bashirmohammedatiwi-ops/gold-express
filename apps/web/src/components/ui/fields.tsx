@@ -11,11 +11,7 @@ import {
 } from "react";
 
 const CONTROL =
-  "h-11 w-full rounded-control border bg-panel px-3 text-ink placeholder:text-muted disabled:bg-sand";
-
-/** لفلاتر الرأس اللازوردي */
-export const CONTROL_ON_BRAND =
-  "h-11 w-full rounded-control border border-white/30 bg-brand-deep px-3 text-white scheme-dark";
+  "h-11 w-full rounded-control border bg-panel px-3 text-ink placeholder:text-muted disabled:bg-sand over-blue:border-white/30 over-blue:bg-brand-deep over-blue:text-white over-blue:scheme-dark";
 
 function Field({
   id,
@@ -124,23 +120,40 @@ export function SelectField({
 
 export function FilterSelect({
   label,
-  onBrand = false,
   className,
   children,
   ...props
-}: { label: string; onBrand?: boolean } & SelectHTMLAttributes<HTMLSelectElement>) {
+}: { label: string } & SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
       {...props}
       aria-label={label}
       className={clsx(
-        onBrand ? CONTROL_ON_BRAND : [CONTROL, "border-control-line"],
-        "sm:w-44",
+        CONTROL,
+        "border-control-line max-sm:w-auto max-sm:min-w-36 max-sm:flex-1 sm:w-44",
         className,
       )}
     >
       {children}
     </select>
+  );
+}
+
+/** يوم يُختار في رأس الشاشة أو بين الفلاتر */
+export function FilterDate({
+  label,
+  ...props
+}: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <input
+      {...props}
+      type="date"
+      aria-label={label}
+      className={clsx(
+        CONTROL,
+        "border-control-line max-sm:w-auto max-sm:min-w-36 max-sm:flex-1 sm:w-44",
+      )}
+    />
   );
 }
 

@@ -4,5 +4,7 @@ export * from "./check-group";
 export * from "./dialog";
 export * from "./feedback";
 export * from "./fields";
-export * from "./page";
+export * from "./headline";
+export * from "./panel";
+export * from "./rows";
 export * from "./table";

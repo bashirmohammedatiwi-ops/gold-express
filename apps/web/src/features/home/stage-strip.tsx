@@ -1,7 +1,6 @@
 import {
   ATTEMPT_SUCCESS_LABEL,
   attemptSuccess,
-  type DayFlow,
   type Overview,
   type Status,
   TODAY_PROGRESS_LABEL,
@@ -10,6 +9,7 @@ import {
 import clsx from "clsx";
 import { Bike, HandHelping, type LucideIcon, PackagePlus, Truck, Warehouse } from "lucide-react";
 import Link from "next/link";
+import { Headline } from "@/components/ui";
 import { formatNumber, formatShare } from "@/lib/format";
 
 export type HomeFilters = Record<"regionId" | "branchId" | "day", string>;
@@ -34,32 +34,35 @@ export function StageStrip({
   isToday: boolean;
   filters: HomeFilters;
 }) {
-  const { now, flow } = data;
+  const { now, flow, previous } = data;
+  const before = isToday ? "أمس" : "قبله";
   const inPlace = `${filters.branchId ? `&atBranchId=${filters.branchId}` : ""}${
     filters.regionId ? `&regionId=${filters.regionId}` : ""
   }`;
   const open = STAGES.reduce((sum, stage) => sum + now[stage.key], 0);
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <p>
-          <span className="figure text-5xl">{formatNumber(open)}</span>{" "}
-          <span className="text-lg font-medium">شحنة مفتوحة في {place} الآن</span>
-        </p>
-        <p className="flex flex-wrap gap-x-6 gap-y-1">
-          <span>
-            {isToday ? "سُلّمت اليوم" : "سُلّمت يومها"}{" "}
-            <b className="figure">{formatNumber(flow.delivered)}</b>
-          </span>
-          <Compared label={TODAY_PROGRESS_LABEL} of={todayProgress} data={data} isToday={isToday} />
-          <Compared
-            label={ATTEMPT_SUCCESS_LABEL}
-            of={attemptSuccess}
-            data={data}
-            isToday={isToday}
-          />
-        </p>
-      </div>
+      <Headline
+        value={formatNumber(open)}
+        label={`شحنة مفتوحة في ${place} الآن`}
+        figures={[
+          {
+            label: isToday ? "سُلّمت اليوم" : "سُلّمت يومها",
+            value: formatNumber(flow.delivered),
+            note: `${before} ${formatNumber(previous.delivered)}`,
+          },
+          {
+            label: TODAY_PROGRESS_LABEL,
+            value: formatShare(todayProgress(flow)),
+            note: `${before} ${formatShare(todayProgress(previous))}`,
+          },
+          {
+            label: ATTEMPT_SUCCESS_LABEL,
+            value: formatShare(attemptSuccess(flow)),
+            note: `${before} ${formatShare(attemptSuccess(previous))}`,
+          },
+        ]}
+      />
       <ul className="flex gap-1.5 max-lg:flex-col">
         {STAGES.map(({ key, status, label, icon: Icon }, index) => {
           const waiting = status === "out_for_delivery";
@@ -73,7 +76,7 @@ export function StageStrip({
               <Link
                 href={`/shipments?status=${status}${inPlace}`}
                 className={clsx(
-                  "flex h-full flex-col gap-1 px-7 py-4 lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,1.25rem_100%)]",
+                  "flex h-full gap-1 px-7 py-4 max-lg:items-center max-lg:justify-between max-lg:rounded-control max-lg:px-4 max-lg:py-2 lg:flex-col lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,1.25rem_100%)]",
                   index === 0 && "lg:[clip-path:polygon(0_0,100%_0,100%_100%,1.25rem_100%)]!",
                   index === 4 &&
                     "lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,0_100%)]!",
@@ -84,34 +87,12 @@ export function StageStrip({
                   <Icon aria-hidden className="size-4.5 shrink-0" />
                   {label}
                 </span>
-                <span className="figure text-3xl">{formatNumber(now[key])}</span>
+                <span className="figure text-xl lg:text-3xl">{formatNumber(now[key])}</span>
               </Link>
             </li>
           );
         })}
       </ul>
     </>
-  );
-}
-
-/** نسبة اليوم وبجانبها نسبة اليوم الذي قبله */
-function Compared({
-  label,
-  of,
-  data,
-  isToday,
-}: {
-  label: string;
-  of: (day: DayFlow) => number | null;
-  data: Overview;
-  isToday: boolean;
-}) {
-  return (
-    <span>
-      {label} <b className="figure">{formatShare(of(data.flow))}</b>{" "}
-      <span className="text-on-brand-muted">
-        {isToday ? "أمس" : "قبله"} {formatShare(of(data.previous))}
-      </span>
-    </span>
   );
 }

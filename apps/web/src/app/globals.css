@@ -2,6 +2,9 @@
    عند وصول شعار الشركة تتغير brand وbrand-deep وside وhero وgold فقط */
 @import "tailwindcss";
 
+/* لما يقع على سطح أزرق، بلا خاصية تُمرر بين المكونات */
+@custom-variant over-blue (.on-blue &);
+
 @theme {
   --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-display: "Alexandria Variable", "IBM Plex Sans Arabic", sans-serif;
@@ -103,9 +106,104 @@
   color: white;
 }
 
+/* البطاقة. الرأس الأزرق يعرفها، فتدخل تحته إذا كانت أول المحتوى */
+@utility card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+  box-shadow: var(--shadow-card);
+}
+
+/* حافتا الزر: ضوء أعلى وظل أسفل، ويختفيان عند الضغط */
+@utility raised {
+  box-shadow:
+    inset 0 1px 0 #ffffff2e,
+    inset 0 -2px 0 #12163a33;
+  &:active {
+    box-shadow: none;
+  }
+}
+
+/* معيّن بزوايا ناعمة، شكل الشعار نفسه */
+@utility diamond {
+  mask: url("/diamond.svg") center / contain no-repeat;
+}
+
 /* كل رقم كبير في اللوحات بالخط نفسه وبعرض ثابت */
 @utility figure {
   font-family: var(--font-display);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* جدول على الحاسوب، وبطاقات على الهاتف */
+@utility table-or-cards {
+  td {
+    padding: 0.875rem 1rem;
+  }
+  @media (width < 48rem) {
+    &,
+    tbody {
+      display: block;
+    }
+    thead {
+      display: none;
+    }
+    tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.625rem 1rem;
+      padding: 0.875rem 1rem;
+    }
+    td,
+    tbody th {
+      padding: 0;
+      white-space: normal;
+    }
+    td::before {
+      display: block;
+      font-size: var(--text-xs);
+      color: var(--color-muted);
+    }
+    td:nth-child(1)::before {
+      content: var(--column-1);
+    }
+    td:nth-child(2)::before {
+      content: var(--column-2);
+    }
+    td:nth-child(3)::before {
+      content: var(--column-3);
+    }
+    td:nth-child(4)::before {
+      content: var(--column-4);
+    }
+    td:nth-child(5)::before {
+      content: var(--column-5);
+    }
+    td:nth-child(6)::before {
+      content: var(--column-6);
+    }
+    td:nth-child(7)::before {
+      content: var(--column-7);
+    }
+    td:nth-child(8)::before {
+      content: var(--column-8);
+    }
+    td:nth-child(9)::before {
+      content: var(--column-9);
+    }
+    td:empty,
+    td:has(> input[type="checkbox"]) {
+      display: none;
+    }
+    /* عنوان البطاقة وأفعالها بعرضها كله وبلا اسم. والتحديد المتعدد للحاسوب */
+    :first-child:is(td, th),
+    td:has(> input[type="checkbox"]) + td,
+    &[data-actions] td:last-child {
+      grid-column: 1 / -1;
+      &::before {
+        content: none;
+      }
+    }
+  }
 }

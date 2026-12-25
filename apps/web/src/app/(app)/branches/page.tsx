@@ -11,12 +11,12 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Map as MapIcon, Plus } from "lucide-react";
 import { useState } from "react";
+import { Page } from "@/components/page";
 import {
   Badge,
   Button,
   ListState,
   OpenLink,
-  Page,
   Pages,
   Panel,
   SearchInput,
@@ -62,6 +62,10 @@ export default function BranchesPage() {
     <Page
       title="الفروع"
       description={data && `${formatNumber(data.counts.all)} فرعاً، مرتبة حسب الحاجة للتدخل`}
+      download={{
+        name: "branches",
+        filters: { regionId: filters.regionId, show: filters.show, q: search.settled },
+      }}
       actions={
         can(me, "branches.write") && (
           <>

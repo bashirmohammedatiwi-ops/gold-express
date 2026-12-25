@@ -5,13 +5,14 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
+import { Page } from "@/components/page";
+import { SectionTabs } from "@/components/section-tabs";
 import {
   Badge,
   Button,
   ListState,
   LoadMore,
   OpenLink,
-  Page,
   Panel,
   SearchInput,
   Table,
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui";
 import { MerchantDialog } from "@/features/merchants/merchant-dialog";
 import { useFilters, useSearchText } from "@/lib/filters";
+import { MERCHANT_TABS } from "@/lib/nav";
 import { merchantsQuery, useMe } from "@/lib/queries";
 
 const STATUS = { "": "الكل", active: "الفعالون", inactive: "المتوقفون" };
@@ -37,6 +39,8 @@ export default function MerchantsPage() {
     <Page
       title="التجار"
       description="كل تاجر يتبع الفرع الذي سجله، يستلم منه ويدفع له"
+      download={{ name: "merchants", filters: { ...filters, q: search.settled } }}
+      header={<SectionTabs label="شاشات التجار" tabs={MERCHANT_TABS} />}
       actions={
         can(me, "merchants.write") && (
           <Button onClick={() => setAdding(true)}>

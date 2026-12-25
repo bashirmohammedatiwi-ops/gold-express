@@ -7,16 +7,8 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { DecisionDialog } from "@/components/decision-dialog";
 import { Facts } from "@/components/facts";
-import {
-  Button,
-  ListState,
-  Notice,
-  Page,
-  Panel,
-  PanelTitle,
-  Table,
-  textLink,
-} from "@/components/ui";
+import { Page } from "@/components/page";
+import { Button, ListState, Notice, Panel, PanelTitle, Table, textLink } from "@/components/ui";
 import { AgreementBadge } from "@/features/agreements/agreement-badge";
 import { EndDialog } from "@/features/agreements/end-dialog";
 import { ImpactPanel } from "@/features/agreements/impact-panel";
@@ -45,6 +37,7 @@ export default function AgreementPage() {
       title={`سعر ${agreement.storeName ?? agreement.merchantName}`}
       back={back}
       description={agreementPeriod(agreement)}
+      download={{ name: "agreement", filters: { id: agreement.id } }}
       actions={
         <>
           <AgreementBadge state={agreement.state} />

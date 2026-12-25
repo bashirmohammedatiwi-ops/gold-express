@@ -1,0 +1,109 @@
+/** قراءات عمل الفرع: المخزن والرحلات والمندوبون. تتجدد وحدها لأن أكثر من شخص يعمل معاً */
+import type {
+  Bag,
+  BranchAlert,
+  BranchName,
+  Case,
+  CourierDay,
+  CourierLeave,
+  CourierRow,
+  Dispatch,
+  MissingItem,
+  ScanSession,
+  ScanSessionRow,
+  StoreWorkItem,
+  Trip,
+  TripDetail,
+  WorkRulesView,
+} from "@dahab/shared";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { api, queryString } from "./api";
+
+const LIVE = { refetchInterval: 30_000 };
+type Filters = Record<string, string | number>;
+interface Listed<T> {
+  items: T[];
+  nextCursor: number | null;
+}
+
+const listQuery = <T>(name: string, filters: Filters) =>
+  infiniteQueryOptions({
+    queryKey: [name, filters],
+    queryFn: ({ pageParam }) =>
+      api<Listed<T>>(`/${name}${queryString({ ...filters, cursor: pageParam })}`),
+    initialPageParam: null as number | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
+export const tripsQuery = (filters: Filters) => listQuery<Trip>("trips", filters);
+export const scanSessionsQuery = (filters: Filters) =>
+  listQuery<ScanSessionRow>("scan-sessions", filters);
+export const casesQuery = (filters: Filters) => listQuery<Case>("cases", filters);
+
+/** وجهة الرحلة والكيس: كل الفروع، لا فروع المستخدم وحدها */
+export const branchNamesQuery = queryOptions({
+  queryKey: ["branch-names"],
+  queryFn: () => api<BranchName[]>("/branch-names"),
+  staleTime: 300_000,
+});
+export const storeWorkQuery = (branchId: number) =>
+  queryOptions({
+    queryKey: ["store-work", branchId],
+    queryFn: () => api<StoreWorkItem[]>(`/store-work${queryString({ branchId })}`),
+    ...LIVE,
+  });
+export const tripQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["trip", id],
+    queryFn: () => api<TripDetail>(`/trips/${id}`),
+    ...LIVE,
+  });
+export const bagsQuery = (branchId: string | number) =>
+  queryOptions({
+    queryKey: ["bags", branchId],
+    queryFn: () => api<Bag[]>(`/bags${queryString({ branchId })}`),
+  });
+export const scanSessionQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["scan-session", id],
+    queryFn: () => api<ScanSession>(`/scan-sessions/${id}`),
+  });
+export const waitingQuery = (sessionId: number) =>
+  queryOptions({
+    queryKey: ["scan-session", sessionId, "waiting"],
+    queryFn: () => api<MissingItem[]>(`/scan-sessions/${sessionId}/waiting`),
+  });
+export const courierRowsQuery = (branchId: number) =>
+  queryOptions({
+    queryKey: ["courier-rows", branchId],
+    queryFn: () => api<CourierRow[]>(`/couriers${queryString({ branchId })}`),
+    ...LIVE,
+  });
+export const courierDayQuery = (courierId: string) =>
+  queryOptions({
+    queryKey: ["courier-day", courierId],
+    queryFn: () => api<CourierDay>(`/couriers/${courierId}/day`),
+    ...LIVE,
+  });
+export const leavesQuery = (branchId: number) =>
+  queryOptions({
+    queryKey: ["courier-leaves", branchId],
+    queryFn: () => api<CourierLeave[]>(`/courier-leaves${queryString({ branchId })}`),
+  });
+export const dispatchQuery = (branchId: number, day: string) =>
+  queryOptions({
+    queryKey: ["dispatch", branchId, day],
+    queryFn: () => api<Dispatch>(`/dispatch${queryString({ branchId, day })}`),
+    ...LIVE,
+  });
+export const branchAlertsQuery = (branchId: number) =>
+  queryOptions({
+    queryKey: ["branch-alerts", branchId],
+    queryFn: () => api<BranchAlert[]>(`/branch-alerts${queryString({ branchId })}`),
+    ...LIVE,
+  });
+/** null: أرقام الشركة كلها */
+export const workRulesQuery = (branchId: number | null) =>
+  queryOptions({
+    queryKey: ["work-rules", branchId],
+    queryFn: () => api<WorkRulesView>(`/work-rules${queryString({ branchId })}`),
+  });

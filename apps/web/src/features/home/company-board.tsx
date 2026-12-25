@@ -4,16 +4,8 @@ import type { Overview } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { NamedOptions } from "@/components/choices";
-import {
-  Badge,
-  CONTROL_ON_BRAND,
-  FilterSelect,
-  ListState,
-  Page,
-  Panel,
-  PanelTitle,
-} from "@/components/ui";
-import { ShipmentSearch } from "@/features/shipments/shipment-search";
+import { Page } from "@/components/page";
+import { Badge, FilterDate, FilterSelect, ListState, Panel, PanelTitle } from "@/components/ui";
 import { useFilters } from "@/lib/filters";
 import { formatDay, formatNumber, isoDate } from "@/lib/format";
 import { branchesQuery, overviewQuery, regionsQuery, useMe } from "@/lib/queries";
@@ -43,16 +35,14 @@ export function CompanyBoard() {
     "الشركة";
   return (
     <Page
-      hero
       title={`أهلاً ${me.fullName.split(" ")[0]}`}
       description={formatDay(new Date())}
-      actions={<ShipmentSearch onBrand />}
+      download={{ name: "overview", filters }}
       header={
         <>
           <div className="flex flex-wrap items-center gap-2.5">
             {me.scope === "company" && (
               <FilterSelect
-                onBrand
                 label="الإقليم"
                 value={filters.regionId}
                 onChange={(event) => setFilters({ regionId: event.target.value, branchId: "" })}
@@ -62,7 +52,6 @@ export function CompanyBoard() {
               </FilterSelect>
             )}
             <FilterSelect
-              onBrand
               label="الفرع"
               value={filters.branchId}
               onChange={(event) => setFilters({ branchId: event.target.value })}
@@ -70,15 +59,13 @@ export function CompanyBoard() {
               <option value="">كل الفروع</option>
               <NamedOptions items={branches} />
             </FilterSelect>
-            <input
-              type="date"
-              aria-label="اليوم"
+            <FilterDate
+              label="اليوم"
               max={isoDate()}
               value={filters.day || isoDate()}
               onChange={(event) =>
                 setFilters({ day: event.target.value === isoDate() ? "" : event.target.value })
               }
-              className={clsx(CONTROL_ON_BRAND, "sm:w-44")}
             />
             <p className="text-xs text-on-brand-muted">الفلتر يغيّر كل أرقام الصفحة</p>
           </div>

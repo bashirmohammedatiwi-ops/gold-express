@@ -6,12 +6,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ChooseOption, NamedOptions } from "@/components/choices";
+import { Page } from "@/components/page";
 import {
   Button,
   FormError,
   fieldErrors,
   Notice,
-  Page,
   Panel,
   PanelTitle,
   SelectField,
@@ -54,6 +54,7 @@ export default function NewShipmentPage() {
       title="شحنة جديدة"
       back={{ href: "/shipments", label: "رجوع إلى الشحنات" }}
       description="الرقم والملصق يُصدران بعد الحفظ"
+      search={false}
     >
       {last && (
         <div className="flex flex-wrap items-center gap-3">

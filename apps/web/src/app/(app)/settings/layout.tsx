@@ -1,39 +1,22 @@
 "use client";
 
-import { can } from "@dahab/shared";
-import clsx from "clsx";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
+import { SectionTabs } from "@/components/section-tabs";
 import { SETTINGS_TABS } from "@/lib/nav";
-import { useMe } from "@/lib/queries";
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
-  const me = useMe();
   const pathname = usePathname();
+  const filters = Object.fromEntries(useSearchParams());
+  const file = SETTINGS_TABS.find(({ href }) => href === pathname)?.file;
   return (
-    <Page title="الإعدادات" description="ما يسري على الشركة كلها، وسجل كل تغيير">
-      <nav aria-label="أقسام الإعدادات" className="flex flex-wrap gap-2.5">
-        {SETTINGS_TABS.filter((tab) => can(me, tab.needs)).map(({ href, label }) => {
-          const active = pathname === href;
-          return (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active ? "page" : undefined}
-              className={clsx(
-                "flex h-11 items-center rounded-control border px-3.5 font-semibold",
-                active
-                  ? "border-brand bg-brand-tint text-link"
-                  : "border-control-line hover:bg-sand",
-              )}
-            >
-              {label}
-            </Link>
-          );
-        })}
-      </nav>
+    <Page
+      title="الإعدادات"
+      description="ما يسري على الشركة كلها، وسجل كل تغيير"
+      header={<SectionTabs label="أقسام الإعدادات" tabs={SETTINGS_TABS} />}
+      {...(file ? { download: { name: file, filters } } : {})}
+    >
       {children}
     </Page>
   );

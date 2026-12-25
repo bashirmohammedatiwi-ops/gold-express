@@ -4,6 +4,7 @@ import { GOVERNORATES, type Governorate } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { branchesQuery } from "@/lib/queries";
+import { branchNamesQuery } from "@/lib/work-queries";
 import { FilterSelect, SelectField } from "./ui";
 
 export const GOVERNORATE_LIST = Object.entries(GOVERNORATES) as [Governorate, string][];
@@ -64,6 +65,32 @@ export function BranchField({
     >
       {every === undefined ? <ChooseOption /> : <option value="">{every}</option>}
       <NamedOptions items={branches} />
+    </SelectField>
+  );
+}
+
+/** وجهة رحلة أو كيس: أي فرع في الشركة غير هذا */
+export function DestinationField({
+  from,
+  defaultValue,
+  error,
+}: {
+  from: number;
+  defaultValue?: number | undefined;
+  error?: string | undefined;
+}) {
+  const branches = useQuery(branchNamesQuery).data ?? [];
+  return (
+    <SelectField
+      key={branches.length}
+      label="إلى فرع"
+      name="toBranchId"
+      defaultValue={defaultValue ?? ""}
+      required
+      error={error}
+    >
+      <ChooseOption />
+      <NamedOptions items={branches.filter(({ id }) => id !== from)} />
     </SelectField>
   );
 }

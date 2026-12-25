@@ -13,13 +13,14 @@ import {
   UserRoundX,
   UserX,
 } from "lucide-react";
+import type { TileTone } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { agreementCountsQuery, useMe } from "@/lib/queries";
 
 export interface Decision {
   key: string;
   icon: LucideIcon;
-  tone: "bad" | "warn" | "brand";
+  tone: TileTone;
   title: string;
   detail: string;
   action: string;
@@ -28,10 +29,14 @@ export interface Decision {
 
 /** ما ينتظر فعلاً من صاحب الشاشة، الأثقل أولاً. كل سطر يفتح مكان الحل */
 export function useDecisions(data: Overview, branchId: string | number): Decision[] {
+  return [...aboutShipments(data, branchId), ...usePeopleDecisions(data, branchId)];
+}
+
+/** الأسعار والفريق، وهي نفسها في الرئيسية وفي يوم الفرع */
+export function usePeopleDecisions(data: Overview, branchId: string | number): Decision[] {
   const me = useMe();
   const agreements = useQuery({ ...agreementCountsQuery, enabled: can(me, "prices.read") }).data;
   return [
-    ...aboutShipments(data, branchId),
     // أعداد الاتفاقات على كل نطاق المستخدم، فلا تظهر عند اختيار فرع واحد من فروعه
     ...(agreements && (!branchId || me.branchId !== null) ? aboutAgreements(agreements) : []),
     ...aboutTeam(data, branchId),

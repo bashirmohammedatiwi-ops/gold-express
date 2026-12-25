@@ -3,10 +3,13 @@
 import { type AgreementCounts, can, PRICE_NOTICE_DAYS } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { ButtonLink, ListState, LoadMore, Page, Panel, Toggle } from "@/components/ui";
+import { Page } from "@/components/page";
+import { SectionTabs } from "@/components/section-tabs";
+import { ButtonLink, ListState, LoadMore, Panel, Toggle } from "@/components/ui";
 import { AgreementTable } from "@/features/agreements/agreement-table";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
+import { MERCHANT_TABS } from "@/lib/nav";
 import { agreementCountsQuery, agreementsQuery, useMe } from "@/lib/queries";
 
 const SHOW: { key: string; label: string; count?: keyof AgreementCounts }[] = [
@@ -29,6 +32,8 @@ export default function AgreementsPage() {
     <Page
       title="الأسعار المتفق عليها"
       description="سعر خاص لتاجر أو لمتجر واحد من متاجره، بمدة وموافقة"
+      download={{ name: "agreements", filters }}
+      header={<SectionTabs label="شاشات التجار" tabs={MERCHANT_TABS} />}
       actions={
         can(me, "agreements.propose") && (
           <ButtonLink variant="primary" href="/agreements/new">

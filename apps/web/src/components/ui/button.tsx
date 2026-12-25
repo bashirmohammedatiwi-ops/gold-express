@@ -6,30 +6,42 @@ import Link from "next/link";
 import { type ButtonHTMLAttributes, type ComponentProps, type ReactNode, useState } from "react";
 
 const BUTTONS = {
-  primary: "bg-brand text-white hover:bg-brand-deep",
-  secondary: "border border-control-line bg-panel text-ink hover:bg-sand",
-  danger: "border border-bad bg-panel text-bad hover:bg-bad-wash",
-  quiet: "text-link hover:bg-sand",
+  primary:
+    "bg-brand text-white raised hover:bg-brand-deep over-blue:bg-white over-blue:text-[#1f2e9e] over-blue:hover:bg-on-brand-muted",
+  secondary:
+    "border border-control-line bg-panel text-link hover:bg-sand over-blue:border-white/50 over-blue:bg-transparent over-blue:text-white over-blue:hover:bg-white/10",
+  danger:
+    "border border-bad bg-panel text-bad hover:bg-bad-wash over-blue:border-white/50 over-blue:bg-transparent over-blue:text-white over-blue:hover:bg-white/10",
+  quiet: "text-link hover:bg-sand over-blue:text-white over-blue:hover:bg-white/10",
   /** واحد في الشاشة كحد أقصى: الإجراء الذي ينتظر فعلاً */
-  gold: "bg-gold text-[#12163a] hover:brightness-95",
+  gold: "bg-gold text-[#12163a] raised hover:brightness-95",
 };
+type Variant = keyof typeof BUTTONS;
+
+const SIZES = {
+  normal: "h-11 px-4",
+  /** الزر الرئيسي في شاشات العمل، يُضغط بالإبهام */
+  main: "min-h-14.5 px-6 py-2 text-lg",
+};
+type Size = keyof typeof SIZES;
 
 const BUTTON =
-  "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-control px-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-55";
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-55";
 
 export function Button({
   variant = "primary",
+  size = "normal",
   busy = false,
   className,
   children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof BUTTONS; busy?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; busy?: boolean }) {
   return (
     <button
       type="button"
       {...props}
       disabled={props.disabled || busy}
-      className={clsx(BUTTON, BUTTONS[variant], className)}
+      className={clsx(BUTTON, SIZES[size], BUTTONS[variant], className)}
     >
       {busy ? "لحظة…" : children}
     </button>
@@ -39,10 +51,11 @@ export function Button({
 /** رابط بشكل زر، لما ينقل إلى شاشة أخرى */
 export function ButtonLink({
   variant = "secondary",
+  size = "normal",
   className,
   ...props
-}: ComponentProps<typeof Link> & { variant?: keyof typeof BUTTONS }) {
-  return <Link {...props} className={clsx(BUTTON, BUTTONS[variant], className)} />;
+}: ComponentProps<typeof Link> & { variant?: Variant; size?: Size }) {
+  return <Link {...props} className={clsx(BUTTON, SIZES[size], BUTTONS[variant], className)} />;
 }
 
 export function CopyButton({ text }: { text: string }) {

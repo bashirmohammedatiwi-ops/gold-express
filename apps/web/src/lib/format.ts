@@ -29,12 +29,13 @@ export const formatWeekday = (on: string): string => weekday.format(new Date(on)
 export const isoDate = (daysFromNow = 0): string =>
   isoDayOf(new Date(Date.now() + daysFromNow * 86_400_000));
 
-/** «اليوم 9:15» أو «أمس 6:05»، وما قبلهما بالتاريخ */
+/** «اليوم 9:15» أو «أمس 6:05» أو «غداً 1:40»، وغيرها بالتاريخ */
 export function formatMoment(iso: string): string {
   const moment = new Date(iso);
   const on = isoDayOf(moment);
   if (on === isoDate()) return `اليوم ${time.format(moment)}`;
   if (on === isoDate(-1)) return `أمس ${time.format(moment)}`;
+  if (on === isoDate(1)) return `غداً ${time.format(moment)}`;
   return formatDateTime(iso);
 }
 

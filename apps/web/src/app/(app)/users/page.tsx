@@ -5,13 +5,13 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
+import { Page } from "@/components/page";
 import {
   Badge,
   Button,
   FilterSelect,
   ListState,
   LoadMore,
-  Page,
   Panel,
   SearchInput,
   Table,
@@ -43,6 +43,7 @@ export default function UsersPage() {
     <Page
       title="الفريق"
       description="الدور يحدد ما يفعله الشخص، والنطاق يحدد ما يراه."
+      download={{ name: "users", filters: { ...filters, q: search.settled } }}
       actions={
         canWrite && (
           <Button onClick={() => setOpen("new")}>

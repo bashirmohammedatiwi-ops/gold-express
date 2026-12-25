@@ -4,6 +4,7 @@ import { AUDIT_ACTIONS } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { useState } from "react";
+import { Page } from "@/components/page";
 import {
   Badge,
   Button,
@@ -11,7 +12,6 @@ import {
   FormError,
   ListState,
   Notice,
-  Page,
   Panel,
   PanelTitle,
 } from "@/components/ui";
@@ -33,6 +33,8 @@ export default function AccountPage() {
 
   return (
     <Page
+      narrow
+      search={false}
       title="حسابي"
       description={`${me.fullName}، ${me.roleLabel}، ${me.branchName ?? me.regionName ?? "الشركة كلها"}`}
       actions={

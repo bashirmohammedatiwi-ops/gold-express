@@ -6,22 +6,16 @@ import { Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
-import {
-  Badge,
-  Button,
-  ListState,
-  Page,
-  Panel,
-  SearchInput,
-  Table,
-  textLink,
-} from "@/components/ui";
+import { Page } from "@/components/page";
+import { SectionTabs } from "@/components/section-tabs";
+import { Badge, Button, ListState, Panel, SearchInput, Table, textLink } from "@/components/ui";
 import { StationDialog } from "@/features/branches/station-dialog";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
+import { STORE_TABS } from "@/lib/nav";
 import { stationsQuery, useMe } from "@/lib/queries";
 
-export default function OperationsPage() {
+export default function StationsPage() {
   const me = useMe();
   const canWrite = can(me, "stations.write");
   const query = useQuery(stationsQuery);
@@ -34,8 +28,10 @@ export default function OperationsPage() {
   );
   return (
     <Page
-      title="العمليات"
-      description="المحطات: نقاط الاستلام ومراكز الفرز داخل الفروع"
+      title="المحطات"
+      description="نقاط الاستلام ومراكز الفرز داخل الفروع"
+      download={{ name: "stations", filters: { branchId } }}
+      header={<SectionTabs label="شاشات العمليات" tabs={STORE_TABS} />}
       actions={
         canWrite && (
           <Button onClick={() => setOpen("new")}>

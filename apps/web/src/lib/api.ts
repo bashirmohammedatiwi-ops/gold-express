@@ -18,13 +18,17 @@ const OFFLINE: ApiError = {
   message: "تعذر الاتصال بالسيرفر. تأكد من الإنترنت وحاول مرة ثانية",
 };
 
-export async function api<T>(
+interface Options {
+  method?: string;
+  body?: unknown;
+}
+
+export async function request(
   path: string,
-  { method = "GET", body }: { method?: string; body?: unknown } = {},
-): Promise<T> {
-  let response: Response;
+  { method = "GET", body }: Options = {},
+): Promise<Response> {
   try {
-    response = await fetch(`/api${path}`, {
+    return await fetch(`/api${path}`, {
       method,
       ...(body === undefined
         ? {}
@@ -33,11 +37,19 @@ export async function api<T>(
   } catch {
     throw new RequestError(0, OFFLINE);
   }
-  // الوكيل قد يرد بصفحة خطأ ليست JSON عندما يكون السيرفر متوقفاً
-  const data: unknown = await response.json().catch(() => null);
-  if (!response.ok || data === null) {
-    throw new RequestError(response.status, (data as ApiError | null) ?? OFFLINE);
-  }
+}
+
+// الوكيل قد يرد بصفحة خطأ ليست JSON عندما يكون السيرفر متوقفاً
+const readJson = (response: Response): Promise<unknown> => response.json().catch(() => null);
+
+export const failure = async (response: Response): Promise<RequestError> =>
+  new RequestError(response.status, ((await readJson(response)) as ApiError | null) ?? OFFLINE);
+
+export async function api<T>(path: string, options?: Options): Promise<T> {
+  const response = await request(path, options);
+  if (!response.ok) throw await failure(response);
+  const data = await readJson(response);
+  if (data === null) throw new RequestError(response.status, OFFLINE);
   return data as T;
 }
 
