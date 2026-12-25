@@ -114,7 +114,9 @@ type Sample = { number: string; phone: string; name: string; merchantId: number 
 const { rows: samples } = await owner.query<Sample>(
   `select number, recipient_phone as phone, merchant_name as name,
      merchant_id as "merchantId" from shipments
-   where id in (select (random() * (select max(id) from shipments))::bigint from generate_series(1, 60))`,
+   where id in (select (random() * (select max(id) from shipments))::bigint from generate_series(1, 80))
+     -- أرقام التاجر الكبير مصطنعة، وملفه يُقاس وحده
+     and number not like 'BIG%'`,
 );
 const of = (url: (sample: Sample) => string) => samples.map(url);
 const search = (text: string) => `/api/shipments?q=${encodeURIComponent(text)}`;

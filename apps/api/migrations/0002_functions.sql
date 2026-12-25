@@ -236,8 +236,9 @@ alter table branch_ownerships add constraint branch_ownerships_no_overlap exclud
 );
 --> statement-breakpoint
 -- يرجع أرقاماً فقط، فيستطيع فرع الوجهة البحث باسم تاجر لا يرى ملفه
+-- rows تقدير للمخطط: الاسم يطابق قليلاً من التجار. بلا هذا يظنهم ألفاً ويقرأ الشحنات كلها
 create function merchant_ids_named(p_text text) returns setof integer
-  language sql stable security definer set search_path = public
+  language sql stable security definer rows 5 set search_path = public
   as $$ select id from merchants where name ilike p_text order by id desc limit 100 $$;
 --> statement-breakpoint
 revoke all on function merchant_ids_named(text) from public;

@@ -26,11 +26,24 @@ import {
 } from "../../lib/scope.ts";
 import { SUMMARY, toSummary, viewShipment } from "./shipment-view.ts";
 
+/** مع فلتر آخر قد تسقط أحدث الشحنات، فنأخذ من كل طريق أكثر مما يُعرض */
+const FILTERED_DEPTH = 500;
+
+/** كم نأخذ من كل طريق بحث، وقبل أي شحنة */
+interface Slice {
+  depth: number;
+  before: number | undefined;
+}
+const latestFirst = ({ depth, before }: Slice, id: SQL) => ({
+  where: before === undefined ? sql`true` : sql`${id} < ${before}`,
+  end: sql`order by ${id} desc limit ${depth}`,
+});
+
 /**
  * كل طريق بحث له فهرسه، ونجمعها بـ union بدل or،
  * لأن or يدفع القاعدة أحياناً إلى المرور على ملايين الشحنات.
  */
-function matching(actor: Actor, q: string): SQL {
+function matching(actor: Actor, q: string, slice: Slice): SQL {
   const text = toLatinDigits(q);
   const compact = text.replace(/[\s-]/g, "");
   const phone = normalizeIraqiMobile(q);
@@ -39,13 +52,13 @@ function matching(actor: Actor, q: string): SQL {
     paths.push(sql`select id from shipments where number = ${compact}`);
   }
   if (phone) {
-    paths.push(sql`(select id from shipments where recipient_phone = ${phone}
-      order by id desc limit 500)`);
-    paths.push(sql`(select id from shipments where recipient_phone2 = ${phone}
-      order by id desc limit 500)`);
+    const { where, end } = latestFirst(slice, sql`id`);
+    for (const column of [sql`recipient_phone`, sql`recipient_phone2`]) {
+      paths.push(sql`(select id from shipments where ${column} = ${phone} and ${where} ${end})`);
+    }
   }
   if (!/^\d+$/.test(compact) && text.length >= 2) {
-    paths.push(...ofMerchantNamed(actor, `%${escapeLike(text)}%`));
+    paths.push(...ofMerchantNamed(actor, `%${escapeLike(text)}%`, slice));
   }
   return sql`(${sql.join(paths, sql` union `)})`;
 }
@@ -54,11 +67,12 @@ function matching(actor: Actor, q: string): SQL {
  * آخر شحنات كل تاجر يطابق اسمه. لمن نطاقه أضيق من الشركة نبدأ من فروعه،
  * وإلا مررنا على كل شحنات التاجر في الفروع الأخرى بحثاً عن القليل الذي يراه.
  */
-function ofMerchantNamed(actor: Actor, name: string): SQL[] {
+function ofMerchantNamed(actor: Actor, name: string, slice: Slice): SQL[] {
+  const { where: inSlice, end } = latestFirst(slice, sql`s.id`);
   const latest = (merchantIds: SQL, where: SQL) => sql`select recent.id
     from (${merchantIds}) as m(id)
     cross join lateral (select s.id from shipments s
-      where s.merchant_id = m.id and ${where} order by s.id desc limit 500) recent`;
+      where s.merchant_id = m.id and ${where} and ${inSlice} ${end}) recent`;
   const named = sql`select * from merchant_ids_named(${name})`;
   if (actor.scope === "company") return [latest(named, sql`true`)];
   const mine = sql`select id from merchants where name ilike ${name} order by id desc limit 100`;
@@ -86,8 +100,13 @@ export class ShipmentReader {
     size = PAGE,
   ): Promise<ShipmentList> {
     return this.#db.asActor(actor, async (tx) => {
+      const { q, cursor, ...filters } = query;
       const conditions: (SQL | undefined)[] = [shipmentsInScope(actor)];
-      if (query.q) conditions.push(inArray(shipments.id, matching(actor, query.q)));
+      if (q) {
+        const isFiltered = Object.values(filters).some((value) => value !== undefined);
+        const depth = isFiltered ? Math.max(FILTERED_DEPTH, size + 1) : size + 1;
+        conditions.push(inArray(shipments.id, matching(actor, q, { depth, before: cursor })));
+      }
       if (query.status) conditions.push(eq(shipments.status, query.status));
       if (query.direction) conditions.push(eq(shipments.direction, query.direction));
       if (query.merchantId) conditions.push(eq(shipments.merchantId, query.merchantId));
@@ -107,7 +126,7 @@ export class ShipmentReader {
       if (query.stationId) conditions.push(eq(shipments.stationId, query.stationId));
       if (query.courierId) conditions.push(eq(shipments.holderUserId, query.courierId));
       if (query.late) conditions.push(IS_LATE);
-      if (query.cursor) conditions.push(lt(shipments.id, query.cursor));
+      if (cursor) conditions.push(lt(shipments.id, cursor));
 
       const rows = await tx
         .select({ id: shipments.id, ...SUMMARY })
