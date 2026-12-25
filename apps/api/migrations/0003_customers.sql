@@ -46,8 +46,7 @@ create function customer_addresses(p_phone text, p_merchant integer) returns tab
     select s.recipient_name, s.recipient_phone2, s.governorate, s.area_id, s.address, s.created_at,
       case when s.status in ('delivered', 'partially_delivered') then s.status_changed_at end
         as delivered_at,
-      case when s.failure_reason = 'address_problem'
-        then coalesce(s.attempt_failed_at, s.status_changed_at) end as failed_at
+      s.address_failed_at as failed_at
     from shipments s
     where s.recipient_phone = p_phone and s.status <> 'cancelled'
       and s.created_at > now() - interval '24 months'

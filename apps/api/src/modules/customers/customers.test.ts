@@ -49,13 +49,13 @@ async function ship(phone: string, fields: object = {}, cookie = admin): Promise
   return number;
 }
 /** نتيجة الشحنة مباشرة، بلا المرور بكل محطاتها */
-const settle = (number: string, status: string, daysAgo = 0, reason: string | null = null) =>
+const settle = (number: string, status: string, daysAgo = 0) =>
   w.owner.query(
-    `update shipments set status = $2, failure_reason = $3,
-       status_changed_at = now() - make_interval(days => $4),
-       created_at = least(created_at, now() - make_interval(days => $4)) where number = $1`,
-    [number, status, reason, daysAgo],
+    `update shipments set status = $2, status_changed_at = now() - make_interval(days => $3),
+       created_at = least(created_at, now() - make_interval(days => $3)) where number = $1`,
+    [number, status, daysAgo],
   );
+const tomorrow = () => new Date(Date.now() + 27 * 3_600_000).toISOString().slice(0, 10);
 const delivered = async (phone: string, fields: object = {}, daysAgo = 0) =>
   settle(await ship(phone, fields), "delivered", daysAgo);
 
@@ -213,12 +213,22 @@ describe("أي عنوان يُقترح", () => {
     expect((await look(najaf, phone)).outcome).toBe("none");
   });
 
-  test("عنوان فشل بسببه التوصيل: يُقترح آخر عنوان ناجح غيره", async () => {
+  test("عنوان فشل بسببه التوصيل: يُقترح آخر عنوان ناجح غيره، ولو أُجلت الشحنة بعدها", async () => {
     const phone = newPhone();
     await delivered(phone, { address: "بيت قديم" }, 20);
     await delivered(phone, { address: "بيت جديد" }, 10);
     const failed = await ship(phone, { address: "بيت جديد", recipientName: "أبو علي" });
-    await settle(failed, "returned", 2, "address_problem");
+    for (const [operation, over] of [
+      ["pick_up"],
+      ["warehouse_in"],
+      ["go_out"],
+      ["fail_attempt", { reason: "address_problem" }],
+      ["postpone", { postponedTo: tomorrow() }],
+    ] as const) {
+      const who = operation === "warehouse_in" ? najaf : courier;
+      const body = { requestId: randomUUID(), operation, ...over };
+      await ok(who, "POST", `/api/shipments/${failed}/operations`, body);
+    }
     expect((await addressesOf(phone)).map(({ address }) => address)).toEqual(["بيت قديم"]);
     // نجاح أحدث من الفشل يعيده
     await delivered(phone, { address: "بيت جديد" });

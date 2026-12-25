@@ -72,6 +72,11 @@ function feeAfterMove(
   return charged;
 }
 
+const movesTo = (row: ShipmentRow, to: ShipmentPatch): boolean =>
+  (["governorate", "areaId", "address"] as const).some(
+    (key) => to[key] !== undefined && to[key] !== row[key],
+  );
+
 interface Sender {
   merchantId: number;
   merchantName: string;
@@ -102,7 +107,7 @@ export class ShipmentWriter {
   create(actor: Actor, input: z.output<typeof shipmentCreateBody>): Promise<Shipment> {
     return this.#db.asActor(actor, async (tx) => {
       const { requestId, ...fields } = input;
-      const existing = await claimRequest(tx, actor, requestId);
+      const existing = await claimRequest(tx, actor, { id: requestId, operation: "create" });
       if (existing) return viewShipment(tx, actor, existing);
 
       const sender = await this.#sender(tx, actor, fields.merchantId, fields.storeId);
@@ -163,6 +168,7 @@ export class ShipmentWriter {
         );
       }
       const patch: ShipmentPatch = { ...fields };
+      if (movesTo(row, fields)) patch.addressFailedAt = null;
       const areaId = input.areaId === undefined ? row.areaId : input.areaId;
       const governorate = input.governorate ?? row.governorate;
       if (areaId === null) {

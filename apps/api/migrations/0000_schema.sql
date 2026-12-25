@@ -275,6 +275,7 @@ CREATE TABLE "branch_days" (
 CREATE TABLE "processed_requests" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"actor_id" uuid NOT NULL,
+	"operation" text NOT NULL,
 	"shipment_id" bigint,
 	"at" timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -339,6 +340,7 @@ CREATE TABLE "shipments" (
 	"went_out_at" timestamp with time zone,
 	"attempt_failed_at" timestamp with time zone,
 	"was_forced" boolean DEFAULT false NOT NULL,
+	"address_failed_at" timestamp with time zone,
 	"failure_reason" text,
 	"postponed_to" date,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

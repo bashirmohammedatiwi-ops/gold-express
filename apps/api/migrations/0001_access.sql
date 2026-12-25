@@ -23,6 +23,12 @@ create function app_can(p_permission text) returns boolean language sql stable
   as $$ select coalesce(
     (select p_permission = any (permissions) from roles where key = app_role()), false) $$;
 --> statement-breakpoint
+-- موظف يملك واحدة منها على الأقل. عمليات النظام الداخلية لا دور لها
+create function app_may(p_permissions text[]) returns boolean language sql stable
+  as $$ select coalesce(app_scope() = 'system'
+    or (select is_staff and p_permissions && permissions from roles where key = app_role()),
+    false) $$;
+--> statement-breakpoint
 -- system: عمليات الدخول والمهام الداخلية. company: موظف نطاقه الشركة كلها.
 -- الشريك نطاقه الشركة، لكنه طرف خارجي ولا يرى بياناتها الداخلية
 create function app_sees_all() returns boolean language sql stable
@@ -192,11 +198,11 @@ create policy processed_requests_own on processed_requests for all
 alter table audit_log enable row level security;
 --> statement-breakpoint
 create policy audit_read on audit_log for select using (
-  (select app_sees_all())
-  or ((select app_is_staff()) and (
-    branch_id = any ((select app_branch_ids())::integer[])
+  (select app_may(array['audit.read'])) and (
+    (select app_sees_all())
+    or branch_id = any ((select app_branch_ids())::integer[])
     or ((select app_scope()) = 'region' and region_id = (select app_region_id()))
-  ))
+  )
 );
 --> statement-breakpoint
 -- لا يكتب أحد في السجل باسم غيره أو في سجل فرع آخر
@@ -354,20 +360,58 @@ create policy fee_shares_insert on fee_shares for insert with check ((select app
 -- الشحنة يراها فرع المصدر، وفرع الوجهة، والفرع الموجودة فيه، والفرع القادمة إليه
 alter table shipments enable row level security;
 --> statement-breakpoint
-create policy shipments_in_scope on shipments for all using (
-  (select app_sees_all())
-  or ((select app_is_staff()) and (
-    origin_branch_id = any ((select app_branch_ids())::integer[])
+create policy shipments_read on shipments for select using (
+  (select app_may(array['shipments.read', 'shipments.carry', 'shipments.store'])) and (
+    (select app_sees_all())
+    or origin_branch_id = any ((select app_branch_ids())::integer[])
     or destination_branch_id = any ((select app_branch_ids())::integer[])
     or current_branch_id = any ((select app_branch_ids())::integer[])
     or next_branch_id = any ((select app_branch_ids())::integer[])
-  ))
+  )
 );
+--> statement-breakpoint
+create policy shipments_insert on shipments for insert with check (
+  (select app_may(array['shipments.write'])) and (
+    (select app_sees_all()) or origin_branch_id = any ((select app_branch_ids())::integer[])
+  )
+);
+--> statement-breakpoint
+create policy shipments_update on shipments for update using (
+  (select app_may(array['shipments.write', 'shipments.cancel', 'shipments.carry', 'shipments.store',
+    'shipments.follow_up', 'shipments.resolve', 'shipments.force_deliver'])) and (
+    (select app_sees_all())
+    or origin_branch_id = any ((select app_branch_ids())::integer[])
+    or destination_branch_id = any ((select app_branch_ids())::integer[])
+    or current_branch_id = any ((select app_branch_ids())::integer[])
+    or next_branch_id = any ((select app_branch_ids())::integer[])
+  )
+);
+--> statement-breakpoint
+-- من ينقل الشحنة أو يسلّمها يغيّر حالتها، ولا يغيّر مبلغها. وتصحيح المنطقة يغيّر أجرتها.
+-- مالك القاعدة بلا نطاق، وهو من ينفذ الترحيلات والبيانات التجريبية
+create function guard_shipment_amounts() returns trigger language plpgsql as $$
+begin
+  if app_scope() is null then return new; end if;
+  if (old.cod_amount, old.declared_value) is distinct from (new.cod_amount, new.declared_value)
+    and not app_may(array['shipments.write']) then
+    raise exception 'not allowed to change the amount of shipment %', old.number;
+  end if;
+  if (old.fee, old.destination_share) is distinct from (new.fee, new.destination_share)
+    and not app_may(array['shipments.write', 'shipments.follow_up']) then
+    raise exception 'not allowed to change the fee of shipment %', old.number;
+  end if;
+  return new;
+end $$;
+--> statement-breakpoint
+create trigger shipments_guard_amounts
+  before update of cod_amount, declared_value, fee, destination_share on shipments
+  for each row execute function guard_shipment_amounts();
 --> statement-breakpoint
 alter table shipment_events enable row level security;
 --> statement-breakpoint
 create policy shipment_events_read on shipment_events for select using (
-  (select app_sees_all()) or exists (select 1 from shipments s where s.id = shipment_id)
+  ((select app_sees_all()) and (select app_may(array['shipments.read'])))
+  or exists (select 1 from shipments s where s.id = shipment_id)
 );
 --> statement-breakpoint
 create policy shipment_events_append on shipment_events for insert with check (

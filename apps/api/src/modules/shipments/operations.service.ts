@@ -30,7 +30,7 @@ export class OperationsService {
   perform(actor: Actor, number: string, input: OperationInput) {
     return this.#db.asActor(actor, async (tx) => {
       const { operation } = input;
-      if (await claimRequest(tx, actor, input.requestId, number)) {
+      if (await claimRequest(tx, actor, { id: input.requestId, operation, number })) {
         return resultOf(await lockShipment(tx, actor, number));
       }
       assertInput(input);

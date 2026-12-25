@@ -6,6 +6,7 @@ import {
   FEE_SOURCES,
   GOVERNORATE_CODES,
   HOLDER_TYPES,
+  OPERATION_CODES,
   STATUSES,
 } from "@dahab/shared";
 import { sql } from "drizzle-orm";
@@ -97,6 +98,8 @@ export const shipments = pgTable(
     attemptFailedAt: instant("attempt_failed_at"),
     /** سُلّمت بقرار مدير الفرع لا بتأكيد المندوب */
     wasForced: boolean("was_forced").notNull().default(false),
+    /** آخر مرة فشلت بسبب هذا العنوان. يبقى بعد التأجيل والخروج من جديد، حتى يُصحح العنوان */
+    addressFailedAt: instant("address_failed_at"),
     failureReason: text("failure_reason", { enum: FAILURE_REASON_CODES }),
     postponedTo: date("postponed_to"),
 
@@ -178,6 +181,8 @@ export const processedRequests = pgTable("processed_requests", {
   actorId: uuid("actor_id")
     .notNull()
     .references(() => users.id),
+  /** إعادة الإرسال هي العملية نفسها. رقم مستعمل لعملية أخرى خطأ في التطبيق، ويُرفض */
+  operation: text("operation", { enum: ["create", ...OPERATION_CODES] }).notNull(),
   shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
   at: instant("at").notNull().defaultNow(),
 });

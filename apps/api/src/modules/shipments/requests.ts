@@ -1,4 +1,5 @@
 /** كل عملية لها رقم يولده التطبيق، فإذا أُرسلت مرتين لا تُنفذ مرتين */
+import type { Operation } from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { processedRequests, shipments } from "../../db/schema/index.ts";
@@ -12,21 +13,28 @@ import { AppError } from "../../lib/errors.ts";
 export async function claimRequest(
   tx: Tx,
   actor: Actor,
-  id: string,
-  number?: string,
+  { id, operation, number }: { id: string; operation: Operation | "create"; number?: string },
 ): Promise<string | null> {
   const claimed = await tx
     .insert(processedRequests)
-    .values({ id, actorId: actor.id })
+    .values({ id, actorId: actor.id, operation })
     .onConflictDoNothing()
     .returning({ id: processedRequests.id });
   if (claimed.length > 0) return null;
   const [previous] = await tx
-    .select({ actorId: processedRequests.actorId, number: shipments.number })
+    .select({
+      actorId: processedRequests.actorId,
+      operation: processedRequests.operation,
+      number: shipments.number,
+    })
     .from(processedRequests)
     .innerJoin(shipments, eq(shipments.id, processedRequests.shipmentId))
     .where(eq(processedRequests.id, id));
-  if (previous?.actorId !== actor.id || (number && previous.number !== number)) {
+  if (
+    previous?.actorId !== actor.id ||
+    previous.operation !== operation ||
+    (number && previous.number !== number)
+  ) {
     throw new AppError(409, "request_reused", "رقم العملية مستعمل لعملية أخرى");
   }
   return previous.number;

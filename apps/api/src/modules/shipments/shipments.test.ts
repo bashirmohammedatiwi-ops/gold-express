@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Overview, Shipment, ShipmentList } from "@dahab/shared";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { actorOf, createWorld, type Person, type World } from "../../../test/world.ts";
 import { shipmentEvents, shipments } from "../../db/schema/index.ts";
@@ -218,6 +219,17 @@ describe("الأسعار", () => {
 });
 
 describe("رحلة الشحنة", () => {
+  test("رقم عملية استُعمل لا يصلح لعملية أخرى، وإعادة إرسالها لا تكررها", async () => {
+    const { number } = await create();
+    const requestId = randomUUID();
+    expect((await act(najafCourier, number, "pick_up", { requestId })).statusCode).toBe(200);
+    expect((await act(najafCourier, number, "pick_up", { requestId })).statusCode).toBe(200);
+    const other = await act(najafCourier, number, "load_transfer", { requestId });
+    expect(other.json().code).toBe("request_reused");
+    const events = (await get(najafOps, number)).events.map(({ type }) => type);
+    expect(events).toEqual(["create", "pick_up"]);
+  });
+
   test("مدير إقليم المصدر يرى شحنته في إقليم آخر ولا يغيّر حالتها ولا يعلن فقدانها", async () => {
     const north = await w.signIn(
       await w.addPerson("region_manager", "region", { regionId: w.north.id }),
@@ -449,6 +461,26 @@ describe("كل فرع يرى شحناته", () => {
     expect(await seen(actor({ branchId: w.najaf.id }, "merchant"))).toEqual(nothing);
     expect(await seen(actor({ scope: "company", branchId: null }, "partner"))).toEqual(nothing);
     await expect(w.owner.query("delete from shipment_events")).rejects.toThrow(/append-only/);
+  });
+
+  test("القاعدة تعرف الصلاحية لا الفرع وحده: من ينقل لا يغيّر المبلغ، والمحاسب لا يغيّر شيئاً", async () => {
+    const { number } = await create();
+    const as = (role: string) =>
+      actorOf(role, najafCourierPerson.id, { branchId: w.najaf.id, branchRegionId: w.south.id });
+    const set = (role: string, values: Partial<typeof shipments.$inferInsert>) =>
+      w.db.asActor(as(role), (tx) =>
+        tx
+          .update(shipments)
+          .set(values)
+          .where(eq(shipments.number, number))
+          .returning({ id: shipments.id }),
+      );
+    await expect(set("courier", { codAmount: 1 })).rejects.toThrow();
+    await expect(set("support", { codAmount: 1 })).rejects.toThrow();
+    await expect(set("courier", { fee: 1 })).rejects.toThrow();
+    expect(await set("courier", { notes: "عند الباب" })).toHaveLength(1);
+    expect(await set("operations", { codAmount: 1000 })).toHaveLength(1);
+    expect(await set("accountant", { notes: "x" })).toHaveLength(0);
   });
 
   test("فلتر الإقليم والحالة والفرع الحالي", async () => {

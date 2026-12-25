@@ -78,6 +78,7 @@ export function patchFor(
     case "fail_attempt":
       return {
         failureReason: input.reason,
+        ...(input.reason === "address_problem" ? { addressFailedAt: now } : {}),
         postponedTo: null,
         attemptFailedAt: row.attemptFailedAt ?? now,
       };

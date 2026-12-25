@@ -2648,6 +2648,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "shipment_id": {
           "name": "shipment_id",
           "type": "bigint",
@@ -3154,6 +3160,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "address_failed_at": {
+          "name": "address_failed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "failure_reason": {
           "name": "failure_reason",

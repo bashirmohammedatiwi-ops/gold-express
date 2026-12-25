@@ -122,7 +122,7 @@ insert into shipments (id, number, tracking_token, merchant_id, merchant_name, s
   pieces, allow_open, fee, fee_source, agreement_id, price_list_id, destination_share,
   status, direction, origin_branch_id, destination_branch_id, current_branch_id, next_branch_id,
   holder_type, holder_user_id, holder_name, courier_id, courier_name, attempts, went_out_at,
-  attempt_failed_at, failure_reason, created_at, status_changed_at)
+  attempt_failed_at, address_failed_at, failure_reason, created_at, status_changed_at)
 overriding system value
 select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
   p.merchant_id, p.merchant_name, p.store_id, p.store_name,
@@ -141,6 +141,7 @@ select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
   case when last.status in ('picked_up', 'in_transit', 'out_for_delivery') then last.actor_name end,
   outing.actor_id, outing.actor_name, coalesce(outing.attempts, 0), outing.at,
   case when last.status = 'delivered' then null else failure.at end,
+  case when 1 + p.any_reason % 5 = 4 then failure.at end,
   case when failure.at > outing.at and last.status <> 'delivered' then
     (array['no_answer', 'phone_off', 'refused', 'address_problem', 'not_available'])
       [1 + p.any_reason % 5] end,

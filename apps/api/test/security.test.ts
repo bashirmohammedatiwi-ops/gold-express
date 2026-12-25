@@ -281,6 +281,12 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
     await expect(write({ branchId: w.najaf.id })).resolves.toBeTruthy();
   });
 
+  test("السجل لمن يملك صلاحيته، ولو كان في فرعه", async () => {
+    const readAudit = (as: Actor) => w.db.asActor(as, (tx) => tx.select().from(auditLog));
+    expect(await readAudit(actor(courier, "courier"))).toHaveLength(0);
+    expect(await readAudit(actor(manager))).not.toHaveLength(0);
+  });
+
   test("المدقق نطاقه الشركة ولا يكتب شيئاً فيها", async () => {
     const auditor = await w.addPerson("auditor", "company");
     const as = actor(auditor, "auditor", { scope: "company", branchId: null });
