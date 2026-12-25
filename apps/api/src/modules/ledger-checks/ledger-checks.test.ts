@@ -1,4 +1,5 @@
 import {
+  type BoxCheck,
   type LedgerCheck,
   type LedgerCheckCode,
   type LedgerCheckResult,
@@ -14,7 +15,7 @@ import { checkLedger, checkLedgerNightly } from "./nightly.ts";
 let w: BranchWork;
 const DAY = "2026-01-31";
 
-/** يوم فيه من كل شيء: نقد عند المندوب، ونقص، وأمانة، ودفعة خرجت، وصندوق جُرد ثم تحرك */
+/** يوم فيه من كل شيء: نقد عند المندوب، ونقص، وأمانة، ودفعة خرجت، وصندوق جُرد بفرق ثم تحرك */
 beforeAll(async () => {
   w = await createBranchWork();
   const { manager, supervisor, courier: courierCookie } = w.cookies;
@@ -35,7 +36,10 @@ beforeAll(async () => {
     { notes: notesOf(134_000) },
   );
   await w.must(supervisor, "POST", `/api/cash-closings/${closing.id}/witness`, { note: "مستعجل" });
-  await w.must(cookie, "POST", "/api/box-checks", { notes: notesOf(134_000) });
+  const check = await w.must<BoxCheck>(cookie, "POST", "/api/box-checks", {
+    notes: notesOf(133_000),
+  });
+  await w.must(cookie, "POST", `/api/box-checks/${check.id}/accept`, { note: "عددته مرتين" });
   await w.mustAct(manager, numbers[0] ?? "", "cancel_delivery", { note: "أعادها الزبون" });
   await w.owner.query("update merchants set branch_id = $1 where id = $2", [w.basra.id, w.shop]);
   const payout = await w.must<PayoutDetail>(cookie, "POST", "/api/payouts", {
@@ -101,7 +105,7 @@ describe("كل بند يكشف خلله وحده أو مع ما يتبعه", () 
     ],
     [["deposits"], "update cases set value = value - 1 where kind = 'cash_surplus'"],
     [["payout_lines", "in_transit"], "update payouts set amount = amount + 1 where status = 'out'"],
-    [["boxes"], "update box_checks set expected = expected + 1"],
+    [["boxes"], "update box_checks set counted = counted + 1"],
   ])("%s", async (codes, query) => {
     const results = await afterBreaking(run(query));
     expect(wrong(results)).toEqual(codes);

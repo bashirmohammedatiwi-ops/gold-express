@@ -100,11 +100,12 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
         select carrier_id, amount from payouts where status = 'out'
       ) moving group by owner`,
   ),
+  // بعد الجرد يساوي الصندوق ما عُدّ، وقيد الفرق داخل في آخر قيده
   boxes: sql`
-    select ${OWNER} as label, c.expected + coalesce(m.amount, 0) as expected, a.balance as actual
+    select ${OWNER} as label, c.counted + coalesce(m.amount, 0) as expected, a.balance as actual
     from accounts a
     join lateral (
-      select expected, last_entry_id from box_checks
+      select counted, last_entry_id from box_checks
       where owner_id = a.user_id and branch_id is not distinct from a.branch_id
         and closed_at is not null
       order by id desc limit 1
@@ -113,7 +114,7 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
       select sum(amount) as amount from ledger_lines
       where account_id = a.id and entry_id > c.last_entry_id
     ) m on true
-    where a.kind = 'cash_box' and a.balance <> c.expected + coalesce(m.amount, 0)`,
+    where a.kind = 'cash_box' and a.balance <> c.counted + coalesce(m.amount, 0)`,
 });
 
 /** الحسابات السليمة يبدأ فحصها التالي من هنا. ما فيه خلل يبقى خللاً حتى يُعرف سببه */
