@@ -126,7 +126,7 @@ test("يوم المندوب يُقفل بعد مسح ما يبقى معه", asyn
   await expect(page.getByRole("status")).toContainText("اكتملت");
   await page.getByRole("button", { name: "إنهاء" }).click();
   await page.getByRole("button", { name: /^أؤكد: \d+ أمامي$/ }).click();
-  await expect(page.getByText("أُقفل يومه، وبقي معه ما أمام الشاهد")).toBeVisible();
+  await expect(page.getByText(/^أُقفل يوم/)).toBeVisible();
   await shot(page, "courier-closed");
 });
 

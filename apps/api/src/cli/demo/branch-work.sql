@@ -30,7 +30,8 @@ from trips t join shipments s on s.status = 'in_transit'
 update shipments s set holder_user_id = t.driver_id, holder_name = t.driver_name, trip_id = t.id
 from trip_shipments l join trips t on t.id = l.trip_id where l.shipment_id = s.id;
 
--- يوم أمس أُقفل بحضور المحاسب، واليوم بدأه أكثر المندوبين
+-- يوم أمس أُقفل بحضور المحاسب، واليوم بدأه أكثر المندوبين.
+-- وقبل أن يخرج أحد اليوم يبقى أمس مفتوحاً لمن معه شحنات، فلا تفرغ شاشة الإقفال ليلاً
 with days as (
   select day, day = today - 1 as is_past,
     (day::timestamp + interval '8 hours') at time zone 'Asia/Baghdad' as opened,
@@ -48,6 +49,9 @@ with days as (
   from shipments s join days d on d.is_past and s.kept_at < d.closed
   where s.holder_user_id is not null
   group by 1
+), pending as (
+  select k.courier_id from kept k
+  where not exists (select 1 from lists l join days d on d.day = l.day and not d.is_past)
 ), witnesses as (
   select distinct on (branch_id) branch_id, id, full_name
   from users where role = 'accountant' order by branch_id, id
@@ -55,13 +59,21 @@ with days as (
 insert into courier_days (courier_id, branch_id, day, started_at, accepted_at, accepted_count,
   accepted_amount, closed_at, witness_id, witness_name, kept_count, kept_value)
 select u.id, u.branch_id, d.day, d.opened, l.at, l.n, l.amount,
-  case when d.is_past then d.closed end,
-  case when d.is_past then w.id end, case when d.is_past then w.full_name end,
-  case when d.is_past then coalesce(k.n, 0) end, case when d.is_past then coalesce(k.value, 0) end
+  case when e.ended then d.closed end,
+  case when e.ended then w.id end, case when e.ended then w.full_name end,
+  case when e.ended then coalesce(k.n, 0) end, case when e.ended then coalesce(k.value, 0) end
 from days d
 join lists l on l.day = d.day
 join users u on u.id = l.courier_id and u.role = 'courier'
 left join witnesses w on w.branch_id = u.branch_id
 left join kept k on k.courier_id = u.id
+cross join lateral (
+  select d.is_past and u.id not in (select courier_id from pending) as ended
+) e
 where case when d.is_past then w.id is not null else l.n % 5 > 0 end;
+-- ما مع هؤلاء لم يُمسح بعد
+update shipments s set kept_at = null
+from courier_days d
+where d.courier_id = s.holder_user_id and d.closed_at is null and s.kept_at is not null
+  and d.day < (now() at time zone 'Asia/Baghdad')::date;
 analyze trips, trip_shipments, courier_days, courier_areas;

@@ -8,7 +8,7 @@ import { NoteDialog } from "@/components/note-dialog";
 import { Button, FormError, Notice, Panel, textLink } from "@/components/ui";
 import { useStartScan } from "@/features/scan/use-start-scan";
 import { api } from "@/lib/api";
-import { formatMoment, formatMoney, formatNumber } from "@/lib/format";
+import { formatDay, formatMoment, formatMoney, formatNumber } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 
@@ -89,6 +89,7 @@ function Closing({ day }: { day: CourierDay }) {
   const me = useMe();
   const { courierId, branchId, blockers, held } = day;
   const scan = useStartScan(`/couriers/${courierId}`);
+  const [closedDay, setClosedDay] = useState<string>();
   const close = useSave(() =>
     api(`/couriers/${courierId}/day/close`, { method: "POST", body: { note: null } }),
   );
@@ -99,6 +100,10 @@ function Closing({ day }: { day: CourierDay }) {
   const next = blockers.return > 0 ? "back" : blockers.scan > 0 ? "keep" : null;
   return (
     <Panel className="flex flex-col gap-5 p-5">
+      {/* من أُقفل يومه السابق بعد منتصف الليل يظهر يومه الجديد مكانه */}
+      {closedDay && closedDay !== day.day && (
+        <Notice tone="good">أُقفل يوم {formatDay(new Date(closedDay))}، وهذا يومه الجديد.</Notice>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Count value={blockers.return} label="تعود إلى المخزن" note="يمسحها المخزن" />
         <Count
@@ -135,7 +140,9 @@ function Closing({ day }: { day: CourierDay }) {
             size="main"
             variant="gold"
             busy={close.isPending}
-            onClick={() => close.mutate(undefined)}
+            onClick={() =>
+              close.mutate(undefined, { onSuccess: () => setClosedDay(day.day ?? undefined) })
+            }
             className="max-sm:w-full"
           >
             {kept > 0 ? `أؤكد: ${formatNumber(kept)} أمامي` : "أؤكد: لا يبقى معه شيء"}
