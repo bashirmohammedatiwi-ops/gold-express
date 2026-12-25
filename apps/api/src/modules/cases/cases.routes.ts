@@ -1,11 +1,12 @@
 /** القضايا. الفقدان يُفتح من عملية report_missing على الشحنة، وفرق النقد من إقفال المندوب */
 import {
-  caseColleagueSchema,
   caseCountsSchema,
   caseDecisionBody,
   caseDetailSchema,
   caseListQuery,
   caseListSchema,
+  casePeopleQuery,
+  casePersonSchema,
   caseReportBody,
   caseStepBody,
   idParam,
@@ -68,6 +69,14 @@ export const casesModule: Module = {
       async (request) => cases.counts(actorOf(request), request.query.branchId),
     );
     app.get(
+      "/api/case-people",
+      {
+        onRequest: allow("cases.work"),
+        schema: { querystring: casePeopleQuery, response: { 200: z.array(casePersonSchema) } },
+      },
+      async (request) => steps.people(actorOf(request), request.query.q),
+    );
+    app.get(
       "/api/cases/:id",
       {
         onRequest: allow("shipments.read"),
@@ -79,7 +88,7 @@ export const casesModule: Module = {
       "/api/cases/:id/colleagues",
       {
         onRequest: allow("cases.work"),
-        schema: { params: idParam, response: { 200: z.array(caseColleagueSchema) } },
+        schema: { params: idParam, response: { 200: z.array(casePersonSchema) } },
       },
       async (request) => steps.colleagues(actorOf(request), request.params.id),
     );

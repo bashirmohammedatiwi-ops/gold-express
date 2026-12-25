@@ -33,6 +33,15 @@ const needsDecider = ({ kind, isPrivate }: CaseRow): boolean => {
   );
 };
 
+/** تعويض واحد في الوقت نفسه، ولا يقترحه من تخصه القضية */
+export const mayPropose = (actor: Actor, row: CaseRow, claims: Claims): boolean =>
+  can(actor, "compensations.propose") &&
+  problemOf(row.kind).compensates === true &&
+  row.closedAt === null &&
+  row.shipmentId !== null &&
+  row.heldById !== actor.id &&
+  !claims.pending;
+
 export function stepsFor(actor: Actor, row: CaseRow, claims: Claims): CaseStep[] {
   if (!can(actor, "cases.work")) return [];
   const isSubject = actor.id === row.heldById;

@@ -21,6 +21,7 @@ const TONES: Record<Due["place"], Tone> = {
   waiting: "warn",
   available: "brand",
   reserved: "neutral",
+  held: "bad",
   paid: "good",
 };
 

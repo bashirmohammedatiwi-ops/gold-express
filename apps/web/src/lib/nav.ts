@@ -3,6 +3,7 @@ import {
   Banknote,
   Building2,
   HandCoins,
+  Headset,
   House,
   type LucideIcon,
   Package,
@@ -10,7 +11,6 @@ import {
   ScanBarcode,
   SlidersHorizontal,
   Store,
-  TriangleAlert,
   Truck,
   UserCheck,
   Users,
@@ -107,11 +107,12 @@ const settings: Section = {
   needsAny: ["prices.read", "users.read", "audit.read"],
 };
 
-const cases: Section = {
+const problems: Section = {
   href: "/cases",
-  label: "القضايا",
-  icon: TriangleAlert,
+  label: "المشاكل",
+  icon: Headset,
   needsAny: ["shipments.read"],
+  covers: ["/compensations"],
 };
 const money: Section = {
   href: "/money",
@@ -142,7 +143,7 @@ const COMPANY: readonly Section[] = [
     needsAny: ["shipments.read"],
     covers: IN_STORE,
   },
-  cases,
+  problems,
   money,
   merchants,
   team,
@@ -167,7 +168,7 @@ const BRANCH: readonly Section[] = [
   },
   closing,
   money,
-  { ...cases, label: "المشاكل" },
+  problems,
   merchants,
   team,
   settings,
@@ -207,7 +208,7 @@ const CASHIER: readonly Section[] = [
     covers: paths(BOX_TABS),
   },
   shipments,
-  cases,
+  problems,
 ];
 
 /** موظف المخزن: يمسح ويشهد، ولا يدير الفرع. أول شاشته قائمة عمله */
@@ -255,6 +256,14 @@ export const STORE_TABS: readonly Tab[] = [
   { href: "/bags", label: "الأكياس", needsAny: ["shipments.read"] },
   { href: "/scans", label: "سجل المسح", needsAny: ["branches.read"] },
   { href: "/stations", label: "المحطات", needsAny: ["branches.read"] },
+];
+export const PROBLEM_TABS: readonly Tab[] = [
+  { href: "/cases", label: "القضايا", needsAny: ["shipments.read"] },
+  {
+    href: "/compensations",
+    label: "التعويضات",
+    needsAny: ["compensations.propose", "compensations.approve", "money.read"],
+  },
 ];
 export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants", label: "التجار", needsAny: ["merchants.read"] },

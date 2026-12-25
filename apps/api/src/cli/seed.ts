@@ -7,6 +7,7 @@ import { addCompany } from "./demo/company.ts";
 import { addDownloadScenes } from "./demo/download-scenes.ts";
 import { addMoneyHistory } from "./demo/money-history.ts";
 import { addMoneyScenes } from "./demo/money-scenes.ts";
+import { addProblemScenes } from "./demo/problem-scenes.ts";
 import { addShipmentDays } from "./demo/shipment-days.ts";
 import { requireEnv } from "./env.ts";
 
@@ -41,7 +42,8 @@ await addMoneyScenes(
   najafMerchants.map(({ id }) => id),
 );
 await addDownloadScenes(db, company);
+await addProblemScenes(db, company);
 
 await owner.end();
 await db.close();
-console.log(`demo accounts 07700000001 to 07700000009, password: ${PASSWORD}`);
+console.log(`demo accounts 07700000001 to 07700000010, password: ${PASSWORD}`);

@@ -6,6 +6,7 @@ import {
   type CompensationStep,
   compensationLines,
   DECISION_ALLOWANCE,
+  isFeeReason,
   reversed,
   type Scope,
 } from "@dahab/shared";
@@ -37,8 +38,6 @@ import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import type { CompensationRow, File } from "./compensation-rules.ts";
 
 const LEVEL_OF: Record<Scope, number> = { branch: 1, region: 2, company: 3 };
-export const isFee = (reason: CompensationReason): boolean =>
-  reason === "fee" || reason === "delay";
 
 export interface Proposal {
   reason: CompensationReason;
@@ -201,7 +200,7 @@ export async function takeBack(tx: Tx, row: CompensationRow, actor: Who): Promis
 
 async function move(tx: Tx, row: CompensationRow, amount: number, actor: Who): Promise<void> {
   const at = new Date();
-  const forFee = isFee(row.reason);
+  const forFee = isFeeReason(row.reason);
   const branchId = forFee ? await feeBranchOf(tx, row) : row.branchId;
   const lines = compensationLines(branchId, row.merchantId, Math.abs(amount), forFee);
   const kind = amount < 0 ? "compensation_returned" : forFee ? "fee_refund" : "compensation";

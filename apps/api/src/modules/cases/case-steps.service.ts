@@ -1,13 +1,13 @@
 /** العمل على القضية: بلاغ جديد، وملاحظة، وانتظار، وتحويل، وطلب قرار، وإغلاق */
 import {
   type AuditAction,
+  type CasePerson,
   type CaseStepBody,
-  type caseColleagueSchema,
   type caseReportBody,
   problemOf,
   TOP_LEVEL,
 } from "@dahab/shared";
-import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, ne, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { branches, cases, merchants, roles, users } from "../../db/schema/index.ts";
@@ -15,7 +15,7 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { holdersOf } from "../../lib/roles.ts";
-import { merchantsInScope, usersInScope } from "../../lib/scope.ts";
+import { escapeLike, merchantsInScope, usersInScope } from "../../lib/scope.ts";
 import { claimsOf } from "../compensations/claims.ts";
 import { branchName } from "../organization/branches.service.ts";
 import { lockShipment } from "../shipments/shipment-row.ts";
@@ -35,7 +35,6 @@ import { casesInScope, stepsFor } from "./case-rules.ts";
 import { openCasesOf, openShipmentCase } from "./shipment-cases.ts";
 
 type Report = z.output<typeof caseReportBody>;
-type Colleague = z.infer<typeof caseColleagueSchema>;
 type Step<S extends CaseStepBody["step"]> = Extract<CaseStepBody, { step: S }>;
 
 export class CaseStepsService {
@@ -81,25 +80,41 @@ export class CaseStepsService {
   }
 
   /** من يصلح أن تُحوّل إليه: من يعمل على القضايا في مكانها */
-  colleagues(actor: Actor, id: number): Promise<Colleague[]> {
+  colleagues(actor: Actor, id: number): Promise<CasePerson[]> {
     return this.#db.asActor(actor, async (tx) => {
       const [row] = await tx
         .select()
         .from(cases)
         .where(and(eq(cases.id, id), casesInScope(actor)));
       if (!row) throw notFound("القضية");
-      return tx
-        .select({ id: users.id, name: users.fullName, role: roles.label })
-        .from(users)
-        .innerJoin(roles, eq(roles.key, users.role))
-        .where(and(usersInScope(actor), canOwn(row)))
-        .orderBy(asc(users.fullName))
-        .limit(MOST_COLLEAGUES);
+      return peopleWhere(tx, actor, canOwn(row), MOST_COLLEAGUES);
     });
+  }
+
+  /** من تخصه الشكوى أو الحادث، بالاسم */
+  people(actor: Actor, q: string): Promise<CasePerson[]> {
+    return this.#db.asActor(actor, (tx) =>
+      peopleWhere(
+        tx,
+        actor,
+        and(users.isActive, eq(roles.isStaff, true), ilike(users.fullName, `%${escapeLike(q)}%`)),
+        MOST_FOUND,
+      ),
+    );
   }
 }
 
 const MOST_COLLEAGUES = 200;
+const MOST_FOUND = 8;
+const peopleWhere = (tx: Tx, actor: Actor, where: SQL | undefined, limit: number) =>
+  tx
+    .select({ id: users.id, name: users.fullName, role: roles.label })
+    .from(users)
+    .innerJoin(roles, eq(roles.key, users.role))
+    .where(and(usersInScope(actor), where))
+    .orderBy(asc(users.fullName))
+    .limit(limit);
+
 /** ما يدخل سجل التغييرات. البقية في سجل القضية وحده */
 const AUDITED: Partial<Record<CaseStepBody["step"], AuditAction>> = {
   assign: "case.assigned",

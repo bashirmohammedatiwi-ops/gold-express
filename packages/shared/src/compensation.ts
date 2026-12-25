@@ -86,10 +86,12 @@ export const OBJECTION_ROUNDS = 2;
 export const OBJECTION_DAYS = 30;
 /** أيام اختيار التاجر إذا وُجدت شحنته بعد أن عُوّض عنها. إذا لم يرد احتفظ بالمبلغ */
 export const FOUND_ANSWER_DAYS = 3;
-/** تعويض عن البضاعة نفسها. لا يجتمع اثنان منها على شحنة، ومعها قد تُعاد أجرة */
-export const GOODS_REASONS = ["lost", "lost_return", "partial"] as const;
 export const isTotalLoss = (reason: CompensationReason): boolean =>
   reason === "lost" || reason === "lost_return";
+
+/** الأجرة تُعاد وحدها، فأساسها هي */
+export const isFeeReason = (reason: CompensationReason): boolean =>
+  reason === "delay" || reason === "fee";
 
 const RANK: Record<Scope, number> = { branch: 0, region: 1, company: 2 };
 export const reaches = (scope: Scope, needed: Scope): boolean => RANK[scope] >= RANK[needed];

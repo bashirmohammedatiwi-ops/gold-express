@@ -1,4 +1,4 @@
-import type { Case, CaseCounts, CaseDetail, MerchantBalance } from "@dahab/shared";
+import type { Case, CaseCounts, CaseDetail, CasePerson, MerchantBalance } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { resetMoney } from "../../../test/money.ts";
@@ -168,6 +168,18 @@ describe("الشكوى والبلاغ السري", () => {
     const { items } = await w.must<{ items: Case[] }>(support, "GET", "/api/cases");
     expect(items).toEqual([]);
     expect(await get(id, region)).toMatchObject({ heldByName: expect.any(String) });
+  });
+
+  test("يختار من تخصه باسمه، من فرعه وحده", async () => {
+    const find = (cookie: string, q: string) =>
+      w.must<CasePerson[]>(cookie, "GET", `/api/case-people?q=${encodeURIComponent(q)}`);
+    const { phone, id } = managerPerson;
+    expect(await find(support, phone)).toContainEqual(expect.objectContaining({ id }));
+    expect(await find(w.cookies.najafStore, phone)).not.toContainEqual(
+      expect.objectContaining({ id }),
+    );
+    // علامات البحث تُقرأ حرفاً
+    expect(await find(support, "%%")).toEqual([]);
   });
 
   test("على المدير: للإدارة وحدها، ولا يراها فرعه", async () => {

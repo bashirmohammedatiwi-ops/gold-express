@@ -4,6 +4,10 @@ import type {
   BranchAlert,
   BranchName,
   Case,
+  CaseCounts,
+  CaseDetail,
+  CasePerson,
+  Compensation,
   CourierDay,
   CourierLeave,
   CourierRow,
@@ -21,23 +25,53 @@ import { api, queryString } from "./api";
 
 export const LIVE = { refetchInterval: 30_000 };
 export type Filters = Record<string, string | number>;
-interface Listed<T> {
+interface Listed<T, Cursor> {
   items: T[];
-  nextCursor: number | null;
+  nextCursor: Cursor | null;
 }
 
-export const listQuery = <T>(name: string, filters: Filters) =>
+export const listQuery = <T, Cursor extends number | string = number>(
+  name: string,
+  filters: Filters,
+) =>
   infiniteQueryOptions({
     queryKey: [name, filters],
     queryFn: ({ pageParam }) =>
-      api<Listed<T>>(`/${name}${queryString({ ...filters, cursor: pageParam })}`),
-    initialPageParam: null as number | null,
+      api<Listed<T, Cursor>>(
+        `/${name}${queryString({ ...filters, cursor: pageParam as Cursor | null })}`,
+      ),
+    initialPageParam: null as Cursor | null,
     getNextPageParam: (page) => page.nextCursor,
   });
 export const tripsQuery = (filters: Filters) => listQuery<Trip>("trips", filters);
 export const scanSessionsQuery = (filters: Filters) =>
   listQuery<ScanSessionRow>("scan-sessions", filters);
-export const casesQuery = (filters: Filters) => listQuery<Case>("cases", filters);
+export const casesQuery = (filters: Filters) => listQuery<Case, string>("cases", filters);
+export const caseCountsQuery = (branchId: string | number) =>
+  queryOptions({
+    queryKey: ["cases", "counts", branchId],
+    queryFn: () => api<CaseCounts>(`/case-counts${queryString({ branchId })}`),
+    ...LIVE,
+  });
+export const caseQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["case", id],
+    queryFn: () => api<CaseDetail>(`/cases/${id}`),
+    ...LIVE,
+  });
+export const caseColleaguesQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["case", id, "colleagues"],
+    queryFn: () => api<CasePerson[]>(`/cases/${id}/colleagues`),
+  });
+export const casePeopleQuery = (q: string) =>
+  queryOptions({
+    queryKey: ["case-people", q],
+    queryFn: () => api<CasePerson[]>(`/case-people${queryString({ q })}`),
+    enabled: q.length > 1,
+  });
+export const compensationsQuery = (filters: Filters) =>
+  listQuery<Compensation>("compensations", filters);
 
 /** وجهة الرحلة والكيس: كل الفروع، لا فروع المستخدم وحدها */
 export const branchNamesQuery = queryOptions({

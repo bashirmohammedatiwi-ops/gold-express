@@ -107,6 +107,7 @@ export async function addCompany(tx: Tx, password: string) {
   const najafSupervisor = await addUser("supervisor", "branch", najaf, "07700000009");
   await addUser("partner", "company");
   await addUser("support", "company");
+  let najafSupport: DemoUser | undefined;
   for (const branch of branchRows) {
     const place = { branchId: branch.id };
     if (branch.id !== najaf.branchId && branch.code !== WITHOUT_MANAGER) {
@@ -114,9 +115,16 @@ export async function addCompany(tx: Tx, password: string) {
     }
     await addUser("accountant", "branch", place);
     await addUser("operations", "branch", place);
-    await addUser("support", "branch", place);
+    const support = await addUser(
+      "support",
+      "branch",
+      place,
+      branch.id === najaf.branchId ? "07700000010" : undefined,
+    );
+    if (branch.id === najaf.branchId) najafSupport = support;
     for (let i = 0; i < COURIERS_PER_BRANCH; i++) await addUser("courier", "branch", place);
   }
+  if (!najafSupport) throw new Error("no support in Najaf");
   const people = {
     admin,
     treasurer,
@@ -124,6 +132,7 @@ export async function addCompany(tx: Tx, password: string) {
     najafSupervisor,
     najafCashier,
     najafCourier,
+    najafSupport,
   };
   return { branches: branchRows, najaf: branchOf("NJF"), people };
 }

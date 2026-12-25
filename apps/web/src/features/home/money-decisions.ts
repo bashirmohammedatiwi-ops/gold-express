@@ -1,6 +1,6 @@
 import { can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { HandCoins, Receipt, Scale, ShieldAlert, Timer, Wallet } from "lucide-react";
+import { HandCoins, HandHeart, Receipt, Scale, ShieldAlert, Timer, Wallet } from "lucide-react";
 import { waitsFor } from "@/features/transfers/transfer-list";
 import { formatNumber } from "@/lib/format";
 import {
@@ -11,7 +11,7 @@ import {
   transfersQuery,
 } from "@/lib/money-queries";
 import { useMe } from "@/lib/queries";
-import { casesQuery, type Filters } from "@/lib/work-queries";
+import { caseCountsQuery, compensationsQuery, type Filters } from "@/lib/work-queries";
 import type { Decision } from "./decisions";
 import { useWaiting } from "./use-waiting";
 
@@ -36,10 +36,26 @@ const LOOKS = {
   cases: {
     icon: Scale,
     tone: "bad",
-    title: "قضايا نقد تنتظر قرارك",
-    detail: "النقص باسم صاحبه حتى يُقرر",
-    action: "قرّر فيها",
-    href: (at) => `/cases?show=open${at}`,
+    title: "قضايا دورك فيها",
+    detail: "بعد موعدها تنتقل إلى من فوقك",
+    action: "افتحها",
+    href: (at) => `/cases?view=mine${at}`,
+  },
+  compensations: {
+    icon: HandHeart,
+    tone: "warn",
+    title: "تعويضات تجار تنتظر موافقتك",
+    detail: "التاجر ينتظر حقه. لا يوافق من اقترحها",
+    action: "راجعها",
+    href: (at) => `/compensations?view=waiting${at}`,
+  },
+  answers: {
+    icon: HandHeart,
+    tone: "warn",
+    title: "تجار لم يجيبوا عن تعويضهم",
+    detail: "اسألهم: يقبلونه أو يعترضون",
+    action: "افتحها",
+    href: (at) => `/compensations?view=answer${at}`,
   },
   transfers: {
     icon: Wallet,
@@ -99,6 +115,7 @@ function useCounts(branchId: string | number): Record<Subject, string | null> {
   const isWhole = branchId === "" && me.scope === "company";
   const decidesEarly = isWhole && can(me, "early_pay.decide");
   const nights = useQuery({ ...ledgerChecksQuery, enabled: isWhole && can(me, "money.read") });
+  const cases = useQuery({ ...caseCountsQuery(branchId), enabled: can(me, "cases.work") });
   return {
     ledger: textOf(nights.data?.[0]?.failures),
     payouts: useWaiting(
@@ -106,10 +123,17 @@ function useCounts(branchId: string | number): Record<Subject, string | null> {
       can(me, "payouts.approve") || can(me, "payouts.approve_large"),
       ({ actions }) => actions.includes("approve"),
     ),
-    cases: useWaiting(
-      casesQuery({ ...inBranch, open: "true" }),
-      can(me, "differences.decide"),
-      ({ decisions }) => decisions.length > 0,
+    cases: textOf(cases.data?.views.mine),
+    compensations: useWaiting(
+      compensationsQuery({ ...inBranch, view: "waiting" }),
+      can(me, "compensations.approve"),
+      ({ steps }) => steps.includes("approve"),
+    ),
+    // المدير يراها في التعويضات، ومن اقترحها يتصل بالتاجر
+    answers: useWaiting(
+      compensationsQuery({ ...inBranch, view: "answer" }),
+      can(me, "compensations.propose") && !can(me, "compensations.approve"),
+      ({ steps }) => steps.includes("accept"),
     ),
     transfers: useWaiting(
       transfersQuery({ ...inBranch, open: "true" }),

@@ -74,6 +74,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchants/{id}/early-pay": "إعداد تاجر واحد واقتراح لحظته، والقائمة في ملف early-pays",
   "/api/early-pay-limit": "رقم واحد للشركة، وتغييراته في سجل التغييرات",
   "/api/case-counts": "أرقام على أزرار القائمة",
+  "/api/case-people": "أسماء للاختيار",
   "/api/cases/{id}/colleagues": "أسماء للاختيار",
   "/api/health": "فحص للسيرفر",
   "/api/auth/me": "حساب المستخدم نفسه",

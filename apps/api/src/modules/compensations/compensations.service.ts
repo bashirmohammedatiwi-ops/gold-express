@@ -4,6 +4,7 @@ import {
   type CompensationStep,
   type compensationBody,
   type compensationStepBody,
+  isFeeReason,
   isTotalLoss,
   problemOf,
 } from "@dahab/shared";
@@ -22,7 +23,6 @@ import type { OperationsService } from "../shipments/operations.service.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import {
   addStep,
-  isFee,
   isFoundCase,
   neededFor,
   payOut,
@@ -211,7 +211,7 @@ function assertFair({ status, codAmount, fee, declaredValue }: ShipmentRow, body
   if (isTotalLoss(reason) && status !== "lost") {
     throw new AppError(409, "not_lost", "أعلن فقدانها أو تلفها من صفحة الشحنة أولاً");
   }
-  if (isFee(reason) !== (basis === "fee")) {
+  if (isFeeReason(reason) !== (basis === "fee")) {
     throw invalidField("basis", "الأجرة وحدها تُعاد عند التأخير أو الخطأ فيها");
   }
   const most = { collected: codAmount - (fee ?? 0), declared: declaredValue ?? 0, fee: fee ?? 0 };
@@ -226,7 +226,7 @@ async function assertFirst(
   shipmentId: number,
   { reason }: Pick<Body, "reason">,
 ): Promise<void> {
-  const fee = isFee(reason);
+  const fee = isFeeReason(reason);
   const rows = await elevated(tx, () =>
     tx
       .select({ caseId: compensations.caseId, reason: compensations.reason })
@@ -238,7 +238,7 @@ async function assertFirst(
         ),
       ),
   );
-  const same = rows.find((row) => isFee(row.reason) === fee);
+  const same = rows.find((row) => isFeeReason(row.reason) === fee);
   if (same) {
     throw new AppError(409, "already_compensated", `لها تعويض في القضية ${same.caseId}`);
   }

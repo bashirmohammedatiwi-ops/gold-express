@@ -5,10 +5,8 @@ import {
   type CaseCounts,
   type CaseDetail,
   type CaseView,
-  can,
   type caseListQuery,
   INITIAL_WORK_RULES,
-  problemOf,
   type WorkRules,
 } from "@dahab/shared";
 import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
@@ -24,7 +22,7 @@ import { workplaceOf } from "../../lib/workplace.ts";
 import { claimsOf } from "../compensations/claims.ts";
 import { compensationsWhere, seesCompensations } from "../compensations/compensation-view.ts";
 import type { CaseRow } from "./case-file.ts";
-import { casesInScope, stepsFor } from "./case-rules.ts";
+import { casesInScope, mayPropose, stepsFor } from "./case-rules.ts";
 import { decisionsFor } from "./cash-decisions.ts";
 
 type Query = z.output<typeof caseListQuery>;
@@ -39,7 +37,14 @@ const IS_LATE = and(
 const viewOf = (actor: Actor, view: CaseView): SQL | undefined => {
   switch (view) {
     case "mine":
-      return and(isNull(cases.closedAt), eq(cases.ownerId, actor.id));
+      return and(
+        isNull(cases.closedAt),
+        eq(cases.ownerId, actor.id),
+        sql`${cases.stage} <> 'waiting'`,
+        // وافق على تعويضها، والدور الآن للتاجر
+        sql`not exists (select 1 from ${compensations}
+          where ${compensations.caseId} = ${cases.id} and ${compensations.status} = 'approved')`,
+      );
     case "working":
       return sql`${cases.stage} in ('open', 'investigating')`;
     case "waiting":
@@ -88,7 +93,6 @@ export class CaseViewService {
       if (!found) throw notFound("القضية");
       const { row } = found;
       const claims = await claimsOf(tx, id);
-      const steps = stepsFor(actor, row, claims);
       return {
         ...caseOf(actor, found, await rulesOf(tx, [found])),
         shipment: await shipmentOf(tx, actor, row.shipmentId),
@@ -96,14 +100,8 @@ export class CaseViewService {
         compensations: seesCompensations(actor)
           ? await compensationsWhere(tx, actor, eq(compensations.caseId, id))
           : [],
-        steps,
-        canPropose:
-          can(actor, "compensations.propose") &&
-          problemOf(row.kind).compensates === true &&
-          row.closedAt === null &&
-          row.shipmentId !== null &&
-          row.heldById !== actor.id &&
-          !claims.pending,
+        steps: stepsFor(actor, row, claims),
+        canPropose: mayPropose(actor, row, claims),
       };
     });
   }
@@ -250,10 +248,12 @@ async function shipmentOf(
     .select({
       number: shipments.number,
       status: shipments.status,
+      direction: shipments.direction,
       merchantName: shipments.merchantName,
       recipientName: shipments.recipientName,
       codAmount: visibleAmount(actor),
       declaredValue: shipments.declaredValue,
+      fee: shipments.fee,
       currentBranchName: branchNameOf(shipments.currentBranchId),
       holderName: shipments.holderName,
     })

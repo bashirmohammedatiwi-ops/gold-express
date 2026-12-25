@@ -2,6 +2,7 @@
 
 import type { Merchant } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { Picked } from "@/components/picked";
 import { Button, TextField } from "@/components/ui";
 import { useSearchText } from "@/lib/filters";
 import { merchantsQuery } from "@/lib/queries";
@@ -23,15 +24,11 @@ export function MerchantPicker({
   });
   if (value) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-control bg-brand-tint px-4 py-2.5">
-        <p>
-          <span className="font-semibold">{value.name}</span>
-          <span className="block text-xs text-muted">يُستلم منه في {value.branchName}</span>
-        </p>
-        <Button variant="quiet" onClick={() => onChange(undefined)}>
-          تغيير
-        </Button>
-      </div>
+      <Picked
+        name={value.name}
+        detail={`يُستلم منه في ${value.branchName}`}
+        onChange={() => onChange(undefined)}
+      />
     );
   }
   const found = query.data?.pages[0]?.items.slice(0, 6) ?? [];

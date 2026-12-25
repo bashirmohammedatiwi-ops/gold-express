@@ -45,14 +45,17 @@ export function formatMoment(iso: string): string {
 
 const duration = (hours: number): string =>
   hours < 48 ? formatUnit(hours, "hour") : formatUnit(Math.round(hours / 24), "day");
-const formatUnit = (value: number, unit: "hour" | "day"): string =>
+const formatUnit = (value: number, unit: "minute" | "hour" | "day"): string =>
   new Intl.NumberFormat(LOCALE, { style: "unit", unit, unitDisplay: "long" }).format(value);
 
-/** «باقي 19 ساعة» أو «متأخر 3 ساعات» */
-export function formatDeadline(iso: string): string {
+/** «باقي 19 ساعة» أو «متأخر 3 ساعات». past كلمة ما فات موعده */
+export function formatDeadline(iso: string, past = "متأخر"): string {
   const hours = (new Date(iso).getTime() - Date.now()) / 3_600_000;
-  if (Math.abs(hours) < 1) return hours > 0 ? "باقي أقل من ساعة" : "حان وقتها";
-  return `${hours > 0 ? "باقي" : "متأخر"} ${duration(Math.floor(Math.abs(hours)))}`;
+  const word = hours > 0 ? "باقي" : past;
+  const whole = Math.floor(Math.abs(hours));
+  if (whole > 0) return `${word} ${duration(whole)}`;
+  const minutes = Math.floor(Math.abs(hours) * 60);
+  return minutes > 0 ? `${word} ${formatUnit(minutes, "minute")}` : "حان وقتها";
 }
 
 export function describeDevice(userAgent: string | null): string {

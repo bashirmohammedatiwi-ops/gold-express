@@ -1,0 +1,98 @@
+"use client";
+
+import {
+  CASE_DECISION_LABELS,
+  CASE_STEPS,
+  type CaseDetail,
+  type CaseStep,
+  problemOf,
+} from "@dahab/shared";
+import { useState } from "react";
+import { Button, FormError } from "@/components/ui";
+import { ProposeDialog } from "@/features/compensations/propose-dialog";
+import { api } from "@/lib/api";
+import { useSave } from "@/lib/queries";
+import { AssignDialog, CloseDialog, DecideDialog, StepDialog, WaitDialog } from "./case-dialogs";
+
+type Asked = Exclude<CaseStep, "take"> | "decide" | "propose";
+type Action = Asked | "take";
+
+/** الأقرب إلى الحل أولاً: أول المتاح زر ذهبي، والثاني بجانبه، والبقية عند الطلب */
+function actionsOf({ steps, decisions, canPropose, isMine, ownerName, kind }: CaseDetail) {
+  const has = (step: CaseStep) => steps.includes(step);
+  const ordered: [Action, boolean][] = [
+    ["decide", decisions.length > 0],
+    ["take", has("take") && ownerName === null],
+    ["resume", has("resume")],
+    ["propose", canPropose && isMine],
+    ["close", has("close")],
+    ["ask_decision", has("ask_decision")],
+    ["propose", canPropose && !isMine],
+    ["reopen", has("reopen")],
+    ["take", has("take") && ownerName !== null],
+    ["wait", has("wait")],
+    ["assign", has("assign")],
+    ["note", has("note")],
+  ];
+  const actions = ordered.filter(([, allowed]) => allowed).map(([action]) => action);
+  const isWaitingForMe = isMine || decisions.length > 0 || ownerName === null;
+  // إغلاق ما قد يُعوّض تاجره ليس الجواب الأول
+  const isPlain = actions[0] !== "close" || !problemOf(kind).compensates;
+  return { actions, isGold: isWaitingForMe && isPlain };
+}
+
+/** أزرار القضية: زران لأسفل البطاقة، والبقية عند الطلب، والنافذة المفتوحة منها */
+export function useCaseActions(item: CaseDetail, withGold: boolean) {
+  const [asked, setAsked] = useState<Asked>();
+  const take = useSave(() =>
+    api(`/cases/${item.id}/steps`, { method: "POST", body: { step: "take" } }),
+  );
+  const { actions, isGold } = actionsOf(item);
+  const [first, second, ...others] = actions;
+  const button = (action: Action, size: "main" | "normal", isMain = false) => (
+    <Button
+      key={action}
+      size={size}
+      variant={isMain ? "gold" : "secondary"}
+      busy={take.isPending}
+      onClick={() => (action === "take" ? take.mutate(undefined) : setAsked(action))}
+    >
+      {labelOf(action, item)}
+    </Button>
+  );
+  return {
+    main: first && (
+      <>
+        <FormError error={take.error} />
+        {button(first, "main", withGold && isGold)}
+        {second && button(second, "main")}
+      </>
+    ),
+    more: others.length > 0 && others.map((action) => button(action, "normal")),
+    dialog: asked && <Asking action={asked} item={item} onClose={() => setAsked(undefined)} />,
+  };
+}
+
+function labelOf(action: Action, { decisions }: CaseDetail): string {
+  if (action === "propose") return "اقترح تعويضاً";
+  if (action !== "decide") return CASE_STEPS[action];
+  const [only, ...more] = decisions;
+  return only && more.length === 0 ? CASE_DECISION_LABELS[only] : "قرّر";
+}
+
+function Asking({ action, ...props }: { action: Asked; item: CaseDetail; onClose: () => void }) {
+  switch (action) {
+    case "decide":
+      return <DecideDialog {...props} />;
+    case "propose":
+      return <ProposeDialog {...props} />;
+    case "assign":
+      return <AssignDialog {...props} />;
+    case "wait":
+      return <WaitDialog {...props} />;
+    case "close":
+      return <CloseDialog {...props} />;
+    default:
+      return <StepDialog {...props} step={action} />;
+  }
+}

@@ -6,6 +6,7 @@ export const ADMIN = { phone: "07700000001", session: "e2e/.auth/admin.json" };
 export const MANAGER = { phone: "07700000003", session: "e2e/.auth/manager.json" };
 export const CASHIER = { phone: "07700000007", session: "e2e/.auth/cashier.json" };
 export const COURIER_PHONE = "07700000006";
+export const SUPPORT_PHONE = "07700000010";
 const PASSWORD = "dahab-demo-2026";
 
 /** صورة للمراجعة، عند تشغيل الاختبار مع SHOTS=مجلد */

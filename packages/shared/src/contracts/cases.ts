@@ -7,7 +7,7 @@ import {
   REPORTABLE_KINDS,
   WAITING_FOR_CODES,
 } from "../problems.ts";
-import { STATUSES } from "../shipment.ts";
+import { DIRECTIONS, STATUSES } from "../shipment.ts";
 import { compensationSchema } from "./compensations.ts";
 import { amount, id, idText, optionalText, text } from "./fields.ts";
 import { numberParam } from "./shipments.ts";
@@ -156,10 +156,12 @@ export const caseDetailSchema = caseSchema.extend({
     .object({
       number: z.string(),
       status: z.enum(STATUSES),
+      direction: z.enum(DIRECTIONS),
       merchantName: z.string(),
       recipientName: z.string().nullable(),
       codAmount: z.number().int().nullable(),
       declaredValue: z.number().int().nullable(),
+      fee: z.number().int().nullable(),
       currentBranchName: z.string(),
       holderName: z.string().nullable(),
     })
@@ -211,4 +213,7 @@ export const caseCountsSchema = z.object({
   ),
 });
 export type CaseCounts = z.infer<typeof caseCountsSchema>;
-export const caseColleagueSchema = z.object({ id: z.uuid(), name: z.string(), role: z.string() });
+/** موظف يُحوّل إليه، أو تخصه المشكلة */
+export const casePersonSchema = z.object({ id: z.uuid(), name: z.string(), role: z.string() });
+export type CasePerson = z.infer<typeof casePersonSchema>;
+export const casePeopleQuery = z.object({ q: text(100, 2) });
