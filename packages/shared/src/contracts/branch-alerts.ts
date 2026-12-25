@@ -1,0 +1,29 @@
+/** ما يحتاج انتباه الفرع الآن. يُحسب عند الفتح، ويختفي وحده عندما يُحل */
+import { z } from "zod";
+import { idText } from "./fields.ts";
+
+export const BRANCH_ALERTS = {
+  day_not_closed: "مندوبون لم يُقفل يومهم السابق",
+  late_trips: "رحلات تأخرت عن موعدها",
+  unmatched_trips: "رحلات وصلت ولم تُطابق",
+  missing: "شحنات يجري البحث عنها",
+  not_accepted: "مندوبون لم يوافقوا على قائمتهم",
+  kept_long: "شحنات تقترب مدتها مع المندوب من نهايتها",
+  not_reached: "شحنات لم يصل إليها المندوب يومين",
+  idle: "شحنات واقفة في المخزن",
+  no_area: "شحنات في المخزن بلا منطقة",
+} as const;
+export type BranchAlertKind = keyof typeof BRANCH_ALERTS;
+export const BRANCH_ALERT_KINDS = Object.keys(BRANCH_ALERTS) as [
+  BranchAlertKind,
+  ...BranchAlertKind[],
+];
+
+export const branchAlertSchema = z.object({
+  kind: z.enum(BRANCH_ALERT_KINDS),
+  count: z.number().int(),
+  /** أقدمها، وتُفتح بالضغط: رقم شحنة أو رحلة أو معرف مندوب */
+  first: z.array(z.object({ id: z.string(), label: z.string() })),
+});
+export type BranchAlert = z.infer<typeof branchAlertSchema>;
+export const branchAlertsQuery = z.object({ branchId: idText });

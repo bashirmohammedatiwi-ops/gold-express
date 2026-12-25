@@ -67,18 +67,22 @@ export const FAILURE_REASON_CODES = Object.keys(FAILURE_REASONS) as [
   ...FailureReason[],
 ];
 
-export const MAX_POSTPONE_DAYS = 3;
-
 export const OPERATION_CODES = [
   "cancel",
   "pick_up",
   "warehouse_in",
   "load_transfer",
+  "unload",
   "arrive",
   "go_out",
+  "start_visit",
   "deliver",
   "fail_attempt",
   "postpone",
+  "not_reached",
+  "keep",
+  "extend_keep",
+  "report_missing",
   "back_to_warehouse",
   "hand_over",
   "confirm_return",
@@ -102,6 +106,10 @@ export interface OperationRule {
   position?: Position;
   /** ينفذها المندوب الذي بعهدته الشحنة فقط */
   holderOnly?: boolean;
+  /** يسجلها موظف الفرع أيضاً باسم مندوب واقف أمامه، بإحدى هذه الصلاحيات */
+  onBehalf?: readonly Permission[];
+  /** لا تُطلب وحدها على شحنة، بل ينفذها قسمها بعد فحوصه: يوم المندوب، أو مسح رحلة */
+  within?: "courier_day" | "trip";
   /** ما يجب أن يرسله المنفذ */
   needs?: "note" | "reason" | "date";
 }
@@ -129,7 +137,15 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
   load_transfer: {
     label: "تحميل للنقل",
     permissions: ["shipments.carry"],
+    onBehalf: ["shipments.store"],
     from: ["at_warehouse"],
+    position: "current",
+    within: "trip",
+  },
+  unload: {
+    label: "إنزال قبل انطلاق الرحلة",
+    permissions: ["shipments.store"],
+    from: ["in_transit"],
     position: "current",
   },
   arrive: {
@@ -141,9 +157,18 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
   go_out: {
     label: "خروج للتوصيل",
     permissions: ["shipments.carry"],
+    onBehalf: ["shipments.store"],
     from: ["at_warehouse"],
     direction: "forward",
     position: "current",
+  },
+  start_visit: {
+    label: "دخلت قائمة المندوب",
+    permissions: ["shipments.carry"],
+    onBehalf: ["couriers.witness"],
+    from: ["out_for_delivery"],
+    holderOnly: true,
+    within: "courier_day",
   },
   deliver: {
     label: "تسليم",
@@ -156,6 +181,7 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
     permissions: ["shipments.carry"],
     from: ["out_for_delivery"],
     holderOnly: true,
+    onBehalf: ["couriers.witness"],
     needs: "reason",
   },
   postpone: {
@@ -163,7 +189,35 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
     permissions: ["shipments.carry"],
     from: ["out_for_delivery"],
     holderOnly: true,
+    onBehalf: ["couriers.witness"],
     needs: "date",
+  },
+  not_reached: {
+    label: "لم يصل إليها",
+    permissions: ["shipments.carry"],
+    onBehalf: ["couriers.witness"],
+    from: ["out_for_delivery"],
+    holderOnly: true,
+  },
+  keep: {
+    label: "بقيت مع المندوب",
+    permissions: ["couriers.witness"],
+    from: ["out_for_delivery"],
+    position: "current",
+    within: "courier_day",
+  },
+  extend_keep: {
+    label: "تمديد بقائها مع المندوب يوماً",
+    permissions: ["couriers.supervise"],
+    from: ["out_for_delivery"],
+    position: "current",
+    needs: "note",
+  },
+  report_missing: {
+    label: "لم تُعثر عليها",
+    permissions: ["shipments.store", "couriers.witness"],
+    from: ["at_warehouse", "in_transit", "out_for_delivery"],
+    needs: "note",
   },
   back_to_warehouse: {
     label: "رجوع للمخزن",
@@ -174,13 +228,14 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
   hand_over: {
     label: "نقل لمندوب آخر",
     permissions: ["shipments.carry"],
+    onBehalf: ["shipments.store"],
     from: ["out_for_delivery"],
     position: "current",
   },
   confirm_return: {
     label: "تأكيد الراجع",
     permissions: ["shipments.follow_up"],
-    from: ["at_warehouse"],
+    from: ["at_warehouse", "out_for_delivery"],
     direction: "forward",
     needs: "note",
   },
@@ -221,9 +276,17 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
   },
 };
 
+/** ما يُطلب وحده على شحنة. غيرها ينفذه قسمه بعد فحوصه */
+export const DIRECT_OPERATIONS = OPERATION_CODES.filter((op) => !OPERATIONS[op].within);
+
 /** من يملك واحدة منها ينفذ عملية ما */
 export const OPERATION_PERMISSIONS = [
-  ...new Set(Object.values(OPERATIONS).flatMap((rule) => rule.permissions)),
+  ...new Set(
+    Object.values(OPERATIONS).flatMap(({ permissions, onBehalf = [] }: OperationRule) => [
+      ...permissions,
+      ...onBehalf,
+    ]),
+  ),
 ];
 
 export interface ShipmentState {
@@ -235,6 +298,9 @@ export interface ShipmentState {
   nextBranchId: number | null;
   holderType: HolderType;
   holderUserId: string | null;
+  /** تأكد راجعها وهي مع المندوب. يتغير اتجاهها عندما تدخل المخزن */
+  returnDecidedAt: Date | null;
+  keepExtendedAt: Date | null;
 }
 
 export type Refusal =
@@ -246,7 +312,9 @@ export type Refusal =
   | "already_holder"
   | "needs_area"
   | "already_there"
-  | "not_there_yet";
+  | "not_there_yet"
+  | "already_decided"
+  | "already_extended";
 
 /** أسباب واضحة لمن يمسح، بدل «خطأ» عام */
 export const REFUSAL_LABELS: Record<Refusal, string> = {
@@ -259,6 +327,8 @@ export const REFUSAL_LABELS: Record<Refusal, string> = {
   needs_area: "حدد منطقة الشحنة أولاً",
   already_there: "الشحنة في فرع وجهتها، ولا تحتاج نقلاً",
   not_there_yet: "الشحنة لم تصل فرع الوجهة بعد",
+  already_decided: "راجعها مؤكد، وينتظر دخولها المخزن",
+  already_extended: "مُددت مرة في هذا الخروج، ولا تُمدد مرتين",
 };
 
 /** الفرع الذي يجب أن تصله الشحنة في اتجاهها الحالي */
@@ -275,10 +345,20 @@ export interface Operator extends PermissionHolder {
 export const worksIn = ({ branchIds }: Operator, branchId: number | null): boolean =>
   branchIds === null || (branchId !== null && branchIds.includes(branchId));
 
-/** يرجع سبب الرفض، أو null إذا كانت العملية مسموحة */
-export function refusal(operation: Operation, actor: Operator, s: ShipmentState): Refusal | null {
+/**
+ * يرجع سبب الرفض، أو null إذا كانت العملية مسموحة.
+ * courierId المندوب الذي تُسجل العملية باسمه، إذا نفذها موظف الفرع عنه.
+ */
+export function refusal(
+  operation: Operation,
+  actor: Operator,
+  s: ShipmentState,
+  courierId = actor.id,
+): Refusal | null {
   const rule = OPERATIONS[operation];
-  if (!rule.permissions.some((permission) => can(actor, permission))) return "not_your_role";
+  const forAnother = courierId !== actor.id;
+  const permissions = forAnother ? (rule.onBehalf ?? []) : rule.permissions;
+  if (!permissions.some((permission) => can(actor, permission))) return "not_your_role";
   if (!rule.from.includes(s.status)) return "wrong_status";
   if (rule.direction && rule.direction !== s.direction) return "wrong_direction";
   // رؤية الشحنة لا تكفي: فرع المصدر يراها وهي في فرع آخر
@@ -290,12 +370,24 @@ export function refusal(operation: Operation, actor: Operator, s: ShipmentState)
     }[rule.position];
     if (!worksIn(actor, branchId)) return "other_branch";
   }
-  if (rule.holderOnly && s.holderUserId !== actor.id) return "not_holder";
+  if (forAnother && !worksIn(actor, s.currentBranchId)) return "other_branch";
+  if (rule.holderOnly && s.holderUserId !== courierId) return "not_holder";
 
   const target = targetBranch(s);
   switch (operation) {
     case "hand_over":
-      return s.holderUserId === actor.id ? "already_holder" : null;
+      return s.holderUserId === courierId ? "already_holder" : null;
+    case "report_missing":
+      // الشاهد يبلّغ عما مع المندوب أمامه، وما في المخزن والرحلات يبلّغ عنه موظف المخزن
+      if (s.status !== "out_for_delivery" && !can(actor, "shipments.store")) return "not_your_role";
+      // الناقص من رحلة يبلّغ عنه فرع الوصول، وهي ما زالت على ذمة الطريق
+      return worksIn(actor, s.currentBranchId) || worksIn(actor, s.nextBranchId)
+        ? null
+        : "other_branch";
+    case "confirm_return":
+      return s.returnDecidedAt ? "already_decided" : null;
+    case "extend_keep":
+      return s.keepExtendedAt ? "already_extended" : null;
     case "load_transfer":
       if (target === null) return "needs_area";
       return target === s.currentBranchId ? "already_there" : null;
@@ -309,5 +401,6 @@ export function refusal(operation: Operation, actor: Operator, s: ShipmentState)
   }
 }
 
+/** ما ينفذه المستخدم بنفسه من صفحة الشحنة الآن */
 export const availableOperations = (actor: Operator, s: ShipmentState): Operation[] =>
-  OPERATION_CODES.filter((op) => refusal(op, actor, s) === null);
+  DIRECT_OPERATIONS.filter((op) => refusal(op, actor, s) === null);

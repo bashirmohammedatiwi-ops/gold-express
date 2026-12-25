@@ -1,6 +1,7 @@
 /** الشحنات */
 import { z } from "zod";
 import {
+  DIRECT_OPERATIONS,
   DIRECTIONS,
   FAILURE_REASON_CODES,
   HOLDER_TYPES,
@@ -69,7 +70,9 @@ export const numberParam = z.object({
 
 export const operationBody = z.object({
   requestId,
-  operation: z.enum(OPERATION_CODES),
+  operation: z.enum(DIRECT_OPERATIONS),
+  /** المندوب الذي تُسجل باسمه، إذا نفذها موظف الفرع عنه */
+  courierId: z.uuid().optional(),
   note: optionalText(400).optional(),
   reason: z.enum(FAILURE_REASON_CODES).optional(),
   postponedTo: z.iso.date().optional(),

@@ -1,0 +1,171 @@
+/** يوم المندوب: قائمته في الصباح، وما بقي معه في الإقفال. وتوزيع الشحنات عليه */
+import { z } from "zod";
+import { RETURN_REASON_CODES } from "../custody.ts";
+import { FAILURE_REASON_CODES } from "../shipment.ts";
+import { amount, id, idText, optionalText } from "./fields.ts";
+
+export const courierParam = z.object({ courierId: z.uuid() });
+
+export const DAY_STATES = ["not_started", "working", "closed"] as const;
+export type DayState = (typeof DAY_STATES)[number];
+export const DAY_STATE_LABELS: Record<DayState, string> = {
+  not_started: "لم يوافق على قائمته",
+  working: "يعمل الآن",
+  closed: "أقفل يومه",
+};
+
+/** ما ينقص الشحنة حتى يُقفل يوم المندوب */
+export const CLOSING_NEEDS = {
+  result: "بلا نتيجة اليوم",
+  return: "تعود إلى المخزن",
+  scan: "تُمسح أمام الشاهد",
+} as const;
+export type ClosingNeed = keyof typeof CLOSING_NEEDS;
+
+export const heldShipmentSchema = z.object({
+  number: z.string(),
+  recipientName: z.string().nullable(),
+  areaName: z.string().nullable(),
+  address: z.string(),
+  codAmount: z.number().int(),
+  /** ما نعوضه إذا ضاعت */
+  value: z.number().int(),
+  failureReason: z.enum(FAILURE_REASON_CODES).nullable(),
+  postponedTo: z.string().nullable(),
+  attempts: z.number().int(),
+  /** ترتيب اليوم من أيام بقائها معه */
+  dayNumber: z.number().int(),
+  isExtended: z.boolean(),
+  onTodayList: z.boolean(),
+  /** سبب عودتها في إقفال اليوم، أو null إذا جاز بقاؤها */
+  mustReturn: z.enum(RETURN_REASON_CODES).nullable(),
+  /** مُسحت في إقفال اليوم أمام شاهد */
+  isKept: z.boolean(),
+  /** بُلّغ عن فقدانها وما زال البحث جارياً */
+  isMissing: z.boolean(),
+  needs: z.enum(["result", "return", "scan"]).nullable(),
+});
+export type HeldShipmentRow = z.infer<typeof heldShipmentSchema>;
+
+export const courierDaySchema = z.object({
+  courierId: z.uuid(),
+  courierName: z.string(),
+  branchId: id,
+  branchName: z.string(),
+  /** اليوم الذي يُقفل: اليوم، أو يوم سابق بقي مفتوحاً */
+  day: z.string(),
+  /** آخر موعد يُقبل للتأجيل */
+  postponeUntil: z.string(),
+  state: z.enum(DAY_STATES),
+  /** ما ينتظر موافقته الآن: الجديد الذي مُسح له، والباقي معه وحل موعده */
+  offer: z.object({ fresh: z.number().int(), kept: z.number().int(), amount: z.number().int() }),
+  acceptedAt: z.string().nullable(),
+  acceptedCount: z.number().int().nullable(),
+  acceptedAmount: z.number().int().nullable(),
+  closedAt: z.string().nullable(),
+  witnessName: z.string().nullable(),
+  /** يُقفل اليوم الآن؟ أو ما الذي ينقصه */
+  blockers: z.object({
+    result: z.number().int(),
+    return: z.number().int(),
+    scan: z.number().int(),
+  }),
+  held: z.array(heldShipmentSchema),
+});
+export type CourierDay = z.infer<typeof courierDaySchema>;
+
+export const acceptDayBody = z.object({
+  /** العدد والمبلغ كما رآهما المندوب. إذا تغيرا بعدها تُعرض القائمة من جديد */
+  count: z.number().int().min(0),
+  amount,
+});
+export const dayNoteBody = z.object({ note: optionalText(400) });
+
+export const courierRowSchema = z.object({
+  courierId: z.uuid(),
+  courierName: z.string(),
+  branchName: z.string(),
+  /** المتوقف يبقى في الجدول ما دام معه شيء */
+  isActive: z.boolean(),
+  state: z.enum(DAY_STATES),
+  /** يومه المفتوح أو الذي أقفله اليوم. أقدم من اليوم يعني أنه لم يُقفل أمس */
+  day: z.string().nullable(),
+  onLeave: z.boolean(),
+  /** المجاز في أول يوم عمل قادم تعود كل شحناته اليوم */
+  leavesNext: z.boolean(),
+  held: z.number().int(),
+  heldValue: z.number().int(),
+  kept: z.number().int(),
+  mustReturn: z.number().int(),
+  /** أعمار ما معه: عدد الشحنات في اليوم الأول والثاني وهكذا، وآخرها ما بعد التمديد */
+  ages: z.array(z.number().int()),
+  planned: z.number().int(),
+  load: z.number().int(),
+  areas: z.array(z.object({ id, name: z.string() })),
+});
+export type CourierRow = z.infer<typeof courierRowSchema>;
+export const courierRowsQuery = z.object({ branchId: idText });
+
+export const courierSetupBody = z.object({
+  /** null يتبع حمولة الفرع */
+  load: z.number().int().min(1).max(500).nullable(),
+  areaIds: z.array(id).max(200),
+});
+export const leaveBody = z
+  .object({ from: z.iso.date("اختر اليوم"), to: z.iso.date("اختر اليوم"), note: optionalText(200) })
+  .refine(({ from, to }) => from <= to, { path: ["to"], message: "نهاية الإجازة قبل بدايتها" });
+export const leaveSchema = z.object({
+  id,
+  courierId: z.uuid(),
+  courierName: z.string(),
+  from: z.string(),
+  to: z.string(),
+  note: z.string().nullable(),
+});
+export type CourierLeave = z.infer<typeof leaveSchema>;
+
+/** توزيع ما في مخزن الفرع على مندوبيه. اليوم الذي نوزع له، اليوم أو يوم عمل قادم. المجاز فيه لا يأخذ شيئاً */
+export const dispatchQuery = z.object({ branchId: idText, day: z.iso.date() });
+export const dispatchAreaSchema = z.object({
+  areaId: id,
+  areaName: z.string(),
+  count: z.number().int(),
+  amount: z.number().int(),
+  unplanned: z.number().int(),
+  /** من وُزعت عليهم، وكم لكل منهم */
+  planned: z.array(
+    z.object({ courierId: z.uuid(), courierName: z.string(), count: z.number().int() }),
+  ),
+  /** من يستطيع أخذ الباقي، والأنسب أولاً */
+  candidates: z.array(
+    z.object({
+      courierId: z.uuid(),
+      courierName: z.string(),
+      room: z.number().int(),
+      knowsArea: z.boolean(),
+    }),
+  ),
+});
+export type DispatchArea = z.infer<typeof dispatchAreaSchema>;
+export const dispatchSchema = z.object({
+  total: z.number().int(),
+  unplanned: z.number().int(),
+  areas: z.array(dispatchAreaSchema),
+});
+export type Dispatch = z.infer<typeof dispatchSchema>;
+export const suggestBody = z.object({ branchId: id, day: z.iso.date() });
+export const suggestResultSchema = z.object({
+  planned: z.number().int(),
+  unplanned: z.number().int(),
+});
+export const assignBody = z.object({
+  branchId: id,
+  day: z.iso.date(),
+  areaId: id,
+  /** null يلغي توزيعها */
+  courierId: z.uuid().nullable(),
+  /** من أي مندوب تُؤخذ. null تعني غير الموزعة */
+  fromCourierId: z.uuid().nullable(),
+  /** كم منها. بلا رقم تعني كلها */
+  count: z.number().int().min(1).optional(),
+});

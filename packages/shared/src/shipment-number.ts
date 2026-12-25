@@ -26,3 +26,12 @@ export function shipmentNumber(sequence: number): string {
 
 export const isShipmentNumber = (text: string): boolean =>
   /^\d{10,}$/.test(text) && dammDigit(text) === "0";
+
+/** رمز الكيس. يبدأ بحرف، فلا يختلط برقم شحنة عند المسح */
+export function bagCode(sequence: number): string {
+  const body = String(100_000 + sequence);
+  return `K${body}${dammDigit(body)}`;
+}
+
+export const isBagCode = (text: string): boolean =>
+  /^K\d{7,}$/.test(text) && dammDigit(text.slice(1)) === "0";

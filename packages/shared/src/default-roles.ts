@@ -1,4 +1,4 @@
-/** الأدوار العشرة التي تبدأ بها الشركة. تدخل القاعدة أول مرة فقط، ثم تُعدّل من شاشة الأدوار */
+/** الأدوار الأحد عشر التي تبدأ بها الشركة. تدخل القاعدة أول مرة فقط، ثم تُعدّل من شاشة الأدوار */
 import { type Permission, type Scope, SYSTEM_PERMISSION } from "./access.ts";
 
 export interface RoleDefinition {
@@ -32,7 +32,7 @@ const REGION_MANAGER: readonly Permission[] = [
   "shipments.follow_up",
   "shipments.resolve",
 ];
-const BRANCH_TEAM = ["operations", "accountant", "support", "courier", "merchant"];
+const BRANCH_TEAM = ["supervisor", "operations", "accountant", "support", "courier", "merchant"];
 
 export const DEFAULT_ROLES: readonly RoleDefinition[] = [
   {
@@ -45,6 +45,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
       "agreements.propose",
       "agreements.approve",
       "branches.write",
+      "work_rules.write",
       "prices.write",
       SYSTEM_PERMISSION,
     ],
@@ -73,9 +74,29 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
       "agreements.approve",
       "shipments.store",
       "shipments.force_deliver",
+      "couriers.witness",
+      "couriers.supervise",
     ],
     grants: BRANCH_TEAM,
     requiresMfa: true,
+    isStaff: true,
+  },
+  {
+    key: "supervisor",
+    label: "مشرف عمليات",
+    hint: "يوزع الشحنات على المندوبين، ويشهد على إقفالهم، ويدير المخزن.",
+    scopes: ["branch"],
+    permissions: [
+      ...EVERY_STAFF,
+      "users.read",
+      "shipments.write",
+      "shipments.cancel",
+      "shipments.store",
+      "couriers.witness",
+      "couriers.supervise",
+    ],
+    grants: [],
+    requiresMfa: false,
     isStaff: true,
   },
   {
@@ -83,7 +104,13 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     label: "عمليات ومخزن",
     hint: "ينفذ عمل المخزن والتوزيع، ولا يعدل المبالغ.",
     scopes: ["branch"],
-    permissions: [...EVERY_STAFF, "shipments.write", "shipments.cancel", "shipments.store"],
+    permissions: [
+      ...EVERY_STAFF,
+      "shipments.write",
+      "shipments.cancel",
+      "shipments.store",
+      "couriers.witness",
+    ],
     grants: [],
     requiresMfa: false,
     isStaff: true,
@@ -93,7 +120,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     label: "محاسب",
     hint: "يستلم النقد ويعد الدفعات، ولا يغير حالة شحنة.",
     scopes: ["branch", "region", "company"],
-    permissions: [...EVERY_STAFF, "prices.read"],
+    permissions: [...EVERY_STAFF, "prices.read", "couriers.witness"],
     grants: [],
     requiresMfa: true,
     isStaff: true,

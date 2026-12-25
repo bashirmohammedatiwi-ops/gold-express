@@ -1,0 +1,50 @@
+/** أرقام عمل الفروع. قيم أولية تغيّرها الإدارة للشركة كلها أو لفرع واحد، بلا تعديل في الكود */
+
+interface NumberRule {
+  label: string;
+  unit: string;
+  initial: number;
+  min: number;
+  max: number;
+}
+
+export const WORK_RULES = {
+  postponeDays: { label: "أبعد موعد للتأجيل", unit: "أيام", initial: 3, min: 1, max: 30 },
+  maxVisits: { label: "زيارات الشحنة قبل أن تعود", unit: "زيارات", initial: 3, min: 1, max: 10 },
+  keepDays: { label: "بقاء الشحنة مع المندوب", unit: "أيام عمل", initial: 4, min: 1, max: 30 },
+  keepWarnDay: { label: "تنبيه المتابعة قبل نهايتها", unit: "اليوم", initial: 3, min: 1, max: 30 },
+  keepCount: { label: "الباقي مع كل مندوب", unit: "شحنة", initial: 15, min: 0, max: 500 },
+  keepTotal: {
+    label: "قيمة الباقي مع كل مندوب",
+    unit: "د.ع",
+    initial: 3_000_000,
+    min: 0,
+    max: 1_000_000_000,
+  },
+  keepValue: {
+    label: "أعلى قيمة لشحنة تبيت معه",
+    unit: "د.ع",
+    initial: 1_000_000,
+    min: 0,
+    max: 1_000_000_000,
+  },
+  courierLoad: { label: "حمولة المندوب في اليوم", unit: "شحنة", initial: 40, min: 1, max: 500 },
+  idleHours: { label: "شحنة في المخزن بلا حركة", unit: "ساعة", initial: 24, min: 1, max: 720 },
+  acceptHours: {
+    label: "مندوب لم يوافق على قائمته",
+    unit: "ساعات",
+    initial: 2,
+    min: 1,
+    max: 12,
+  },
+  lateTripHours: { label: "رحلة تأخرت عن موعدها", unit: "ساعات", initial: 6, min: 1, max: 240 },
+  openTripHours: { label: "رحلة وصلت ولم تُطابق", unit: "ساعات", initial: 3, min: 1, max: 72 },
+} as const satisfies Record<string, NumberRule>;
+
+export type WorkRule = keyof typeof WORK_RULES;
+export const WORK_RULE_CODES = Object.keys(WORK_RULES) as WorkRule[];
+export type WorkRules = Record<WorkRule, number>;
+
+export const INITIAL_WORK_RULES = Object.fromEntries(
+  WORK_RULE_CODES.map((code) => [code, WORK_RULES[code].initial]),
+) as WorkRules;

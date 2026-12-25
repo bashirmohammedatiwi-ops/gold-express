@@ -41,6 +41,9 @@ export const PERMISSION_LABELS = {
   "shipments.follow_up": "متابعة المتعثر وتأكيد الراجع",
   "shipments.resolve": "إعلان الفقدان وتصحيح التسليم",
   "shipments.force_deliver": "التسليم الإجباري",
+  "couriers.witness": "الشهادة على إقفال المندوب وتسجيل نتائجه",
+  "couriers.supervise": "توزيع المندوبين وتمديد الباقي معهم وإجازاتهم",
+  "work_rules.write": "أرقام عمل الفروع وعطلها",
   "system.manage": "إدارة الأدوار وتشغيل الأقسام الاختيارية",
 } as const;
 export type Permission = keyof typeof PERMISSION_LABELS;
@@ -53,6 +56,7 @@ export const SYSTEM_PERMISSION = "system.manage" satisfies Permission;
 export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   SYSTEM_PERMISSION,
   "branches.write",
+  "work_rules.write",
   "stations.write",
   "users.write",
   "audit.read",
