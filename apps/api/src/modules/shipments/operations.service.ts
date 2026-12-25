@@ -1,12 +1,22 @@
-/** تنفيذ العمليات على الشحنة، من أي تطبيق جاءت */
-import { REFUSAL_LABELS, refusal } from "@dahab/shared";
-import { eq } from "drizzle-orm";
-import type { Db } from "../../db/client.ts";
-import { shipments } from "../../db/schema/index.ts";
+/** تنفيذ العمليات على الشحنة، من أي تطبيق أو قسم جاءت */
+import { OPERATIONS, type operationBody, REFUSAL_LABELS, refusal } from "@dahab/shared";
+import { and, eq } from "drizzle-orm";
+import type { z } from "zod";
+import type { Db, Tx } from "../../db/client.ts";
+import { shipments, users } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { AppError, notFound } from "../../lib/errors.ts";
+import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
-import { assertInput, detailsOf, type OperationInput, patchFor } from "./operation-effects.ts";
+import { holdersOf } from "../../lib/roles.ts";
+import { workplaceOf } from "../../lib/workplace.ts";
+import { tripFor } from "../trips/trip-rules.ts";
+import {
+  assertInput,
+  detailsOf,
+  type OperationInput,
+  patchFor,
+  type Step,
+} from "./operation-effects.ts";
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import { lockShipment, recordEvent, type ShipmentRow } from "./shipment-row.ts";
@@ -18,6 +28,23 @@ const resultOf = ({ number, status, direction, holderName }: ShipmentRow) => ({
   holderName,
 });
 
+/** مندوب يعمل في هذا الفرع الآن */
+export async function courierAt(tx: Tx, id: string, branchId: number) {
+  const [courier] = await tx
+    .select({ id: users.id, fullName: users.fullName })
+    .from(users)
+    .where(
+      and(
+        eq(users.id, id),
+        eq(users.branchId, branchId),
+        users.isActive,
+        holdersOf("shipments.carry"),
+      ),
+    );
+  if (!courier) throw invalidField("courierId", "اختر مندوباً يعمل في هذا الفرع");
+  return courier;
+}
+
 export class OperationsService {
   readonly #db: Db;
   readonly #events: Pick<Events, "shipment">;
@@ -27,49 +54,98 @@ export class OperationsService {
     this.#events = events;
   }
 
-  perform(actor: Actor, number: string, input: OperationInput) {
+  /** عملية واحدة طُلبت على شحنة. رقم الطلب يمنع تكرارها */
+  perform(
+    actor: Actor,
+    number: string,
+    { requestId, courierId, ...input }: z.output<typeof operationBody>,
+  ) {
     return this.#db.asActor(actor, async (tx) => {
       const { operation } = input;
-      if (await claimRequest(tx, actor, { id: input.requestId, operation, number })) {
+      if (await claimRequest(tx, actor, { id: requestId, operation, number })) {
         return resultOf(await lockShipment(tx, actor, number));
       }
-      assertInput(input);
       const row = await lockShipment(tx, actor, number);
-      const refused = refusal(operation, await operatorOf(tx, actor), row);
-      if (refused) {
-        throw new AppError(
-          refused === "not_your_role" ? 403 : 409,
-          refused,
-          REFUSAL_LABELS[refused],
-        );
-      }
-
-      const now = new Date();
-      const patch = patchFor(operation, row, actor, input, now);
-      if (patch.status && patch.status !== row.status) patch.statusChangedAt = now;
-      const [after] = await tx
-        .update(shipments)
-        .set(patch)
-        .where(eq(shipments.id, row.id))
-        .returning();
-      if (!after) throw notFound("الشحنة");
-
-      await recordEvent(tx, after, {
-        at: now,
-        type: operation,
-        actorId: actor.id,
-        actorName: actor.fullName,
-        branchId: actor.branchId ?? after.currentBranchId,
-        stationId: actor.stationId,
-        reason: input.reason ?? null,
-        note: input.note ?? null,
-        lat: input.lat ?? null,
-        lng: input.lng ?? null,
-        details: detailsOf(operation, row, after),
-      });
-      await this.#events.shipment(tx, { type: operation, at: now, actor, before: row, after });
-      await completeRequest(tx, input.requestId, row.id);
+      const after = await this.apply(tx, actor, row, input, courierId);
+      await completeRequest(tx, requestId, row.id);
       return resultOf(after);
     });
+  }
+
+  /** داخل معاملة قسم آخر، والشحنة مقفلة. الرفض خطأ AppError قبل أي تغيير */
+  async apply(
+    tx: Tx,
+    actor: Actor,
+    row: ShipmentRow,
+    input: OperationInput,
+    courierId?: string,
+  ): Promise<ShipmentRow> {
+    const { operation } = input;
+    const trip = await tripFor(tx, row, input);
+    const carrierId = operation === "load_transfer" ? trip?.driverId : courierId;
+    const refused = refusal(operation, await operatorOf(tx, actor), row, carrierId);
+    if (refused) {
+      throw new AppError(refused === "not_your_role" ? 403 : 409, refused, REFUSAL_LABELS[refused]);
+    }
+    const step: Step = {
+      actor,
+      courier: await this.#courierFor(tx, actor, row, input, carrierId),
+      input,
+      now: new Date(),
+      trip,
+      place: operation === "postpone" ? await workplaceOf(tx, row.currentBranchId) : null,
+    };
+    assertInput(row, step);
+    const after = await this.#save(tx, row, step);
+    await recordEvent(tx, after, {
+      at: step.now,
+      type: operation,
+      actorId: actor.id,
+      actorName: actor.fullName,
+      branchId: actor.branchId ?? after.currentBranchId,
+      stationId: actor.stationId,
+      reason: input.reason ?? null,
+      note: input.note ?? null,
+      lat: input.lat ?? null,
+      lng: input.lng ?? null,
+      details: detailsOf(row, after, step),
+    });
+    await this.#events.shipment(tx, {
+      type: operation,
+      at: step.now,
+      actor,
+      note: input.note ?? null,
+      before: row,
+      after,
+    });
+    return after;
+  }
+
+  async #courierFor(
+    tx: Tx,
+    actor: Actor,
+    row: ShipmentRow,
+    { operation }: OperationInput,
+    courierId = actor.id,
+  ): Promise<Step["courier"]> {
+    if (courierId === actor.id) return actor;
+    // من هي بعهدته الآن معروف، ولو أُوقف حسابه أو نُقل
+    if (OPERATIONS[operation].holderOnly) {
+      return { id: courierId, fullName: row.holderName ?? "" };
+    }
+    return courierAt(tx, courierId, row.currentBranchId);
+  }
+
+  async #save(tx: Tx, row: ShipmentRow, step: Step): Promise<ShipmentRow> {
+    const patch = patchFor(row, step);
+    if (Object.keys(patch).length === 0) return row;
+    if (patch.status && patch.status !== row.status) patch.statusChangedAt = step.now;
+    const [after] = await tx
+      .update(shipments)
+      .set(patch)
+      .where(eq(shipments.id, row.id))
+      .returning();
+    if (!after) throw notFound("الشحنة");
+    return after;
   }
 }

@@ -121,7 +121,7 @@ insert into shipments (id, number, tracking_token, merchant_id, merchant_name, s
   recipient_name, recipient_phone, governorate, area_id, address, cod_amount, declared_value,
   pieces, allow_open, fee, fee_source, agreement_id, price_list_id, destination_share,
   status, direction, origin_branch_id, destination_branch_id, current_branch_id, next_branch_id,
-  holder_type, holder_user_id, holder_name, courier_id, courier_name, attempts, went_out_at,
+  holder_type, holder_user_id, holder_name, courier_id, courier_name, attempts, went_out_at, listed_at,
   attempt_failed_at, address_failed_at, failure_reason, created_at, status_changed_at)
 overriding system value
 select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
@@ -139,7 +139,7 @@ select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
     when 'lost' then 'none' else 'courier' end,
   case when last.status in ('picked_up', 'in_transit', 'out_for_delivery') then last.actor_id end,
   case when last.status in ('picked_up', 'in_transit', 'out_for_delivery') then last.actor_name end,
-  outing.actor_id, outing.actor_name, coalesce(outing.attempts, 0), outing.at,
+  outing.actor_id, outing.actor_name, coalesce(outing.attempts, 0), outing.at, outing.at,
   case when last.status = 'delivered' then null else failure.at end,
   case when 1 + p.any_reason % 5 = 4 then failure.at end,
   case when failure.at > outing.at and last.status <> 'delivered' then
@@ -176,7 +176,7 @@ insert into branch_days as d (day, branch_id, created, out_for_delivery, deliver
 select (e.at at time zone 'Asia/Baghdad')::date, e.branch_id,
   count(*) filter (where e.type = 'create'), count(*) filter (where e.type = 'go_out'),
   count(*) filter (where e.type = 'deliver'),
-  count(*) filter (where e.type = 'go_out' and s.status = 'delivered' and e.at = s.went_out_at),
+  count(*) filter (where e.type = 'go_out' and s.status = 'delivered' and e.at = s.listed_at),
   count(*) filter (where e.type = 'fail_attempt'),
   count(*) filter (where e.type = 'return_to_merchant'),
   coalesce(sum(s.cod_amount) filter (where e.type = 'deliver'), 0)

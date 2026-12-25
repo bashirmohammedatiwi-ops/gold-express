@@ -7,15 +7,22 @@ import { agreementsModule } from "./agreements/agreements.routes.ts";
 import { areasModule } from "./areas/areas.routes.ts";
 import { auditModule } from "./audit/audit.routes.ts";
 import { authModule } from "./auth/auth.routes.ts";
+import { branchAlertsModule } from "./branch-alerts/branch-alerts.routes.ts";
+import { casesModule } from "./cases/cases.routes.ts";
+import { courierDaysModule } from "./courier-days/courier-days.routes.ts";
 import { customersModule } from "./customers/customers.routes.ts";
 import { dashboardModule } from "./dashboard/dashboard.routes.ts";
+import { dispatchModule } from "./dispatch/dispatch.routes.ts";
 import { merchantsModule } from "./merchants/merchants.routes.ts";
 import { moduleSwitchesModule } from "./module-switches/module-switches.routes.ts";
 import { organizationModule } from "./organization/organization.routes.ts";
 import { pricesModule } from "./prices/prices.routes.ts";
 import { rolesModule } from "./roles/roles.routes.ts";
+import { scansModule } from "./scans/scans.routes.ts";
 import { shipmentsModule } from "./shipments/shipments.routes.ts";
+import { tripsModule } from "./trips/trips.routes.ts";
 import { usersModule } from "./users/users.routes.ts";
+import { workRulesModule } from "./work-rules/work-rules.routes.ts";
 
 export const MODULES: readonly Module[] = [
   authModule,
@@ -28,6 +35,13 @@ export const MODULES: readonly Module[] = [
   pricesModule,
   agreementsModule,
   shipmentsModule,
+  workRulesModule,
+  tripsModule,
+  casesModule,
+  courierDaysModule,
+  dispatchModule,
+  scansModule,
+  branchAlertsModule,
   customersModule,
   auditModule,
   moduleSwitchesModule,

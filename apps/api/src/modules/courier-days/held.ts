@@ -1,0 +1,174 @@
+/** ما بعهدة المندوبين الآن، مقروءاً بقاعدة البقاء */
+import {
+  type ClosingNeed,
+  daysKept,
+  type HeldShipment,
+  type HeldShipmentRow,
+  isDueToday,
+  isoDayOf,
+  type KeptSoFar,
+  mustReturn,
+  shipmentValue,
+  type Workplace,
+} from "@dahab/shared";
+import { and, asc, eq, isNull, or, type SQL, sql } from "drizzle-orm";
+import type { Tx } from "../../db/client.ts";
+import { areas, courierDays, courierLeaves, shipments, users } from "../../db/schema/index.ts";
+import { notFound } from "../../lib/errors.ts";
+import { holdersOf } from "../../lib/roles.ts";
+import { workplaceOf } from "../../lib/workplace.ts";
+import { IS_MISSING } from "../cases/cases.service.ts";
+import { hasResult, type ShipmentRow } from "../shipments/shipment-row.ts";
+
+type DayRow = typeof courierDays.$inferSelect;
+
+export interface CourierAtWork {
+  id: string;
+  fullName: string;
+  branchId: number;
+  isActive: boolean;
+  leaves: { from: string; to: string }[];
+  /** يومه المفتوح ولو كان من يوم سابق، أو يوم اليوم إذا أقفله. null قبل أن يبدأ */
+  day: DayRow | null;
+  /** أرقام الفرع كما تسري في يومه هذا */
+  place: Workplace;
+}
+
+/** المندوب ويومه. القفل على سطره يمنع إقفالين أو موافقتين معاً */
+export async function lockCourier(tx: Tx, courierId: string): Promise<CourierAtWork> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${courierId}, 0))`);
+  const [courier] = await couriersWhere(tx, eq(users.id, courierId));
+  if (!courier) throw notFound("المندوب");
+  return courier;
+}
+
+export const couriersOfBranch = (tx: Tx, branchId: number) =>
+  couriersWhere(tx, eq(users.branchId, branchId));
+
+async function couriersWhere(tx: Tx, where: SQL): Promise<CourierAtWork[]> {
+  const rows = await tx
+    .select({
+      id: users.id,
+      fullName: users.fullName,
+      branchId: users.branchId,
+      isActive: users.isActive,
+    })
+    .from(users)
+    .where(and(where, holdersOf("shipments.carry")))
+    .orderBy(asc(users.fullName));
+  const [first] = rows;
+  if (!first || first.branchId === null) return [];
+  const place = await workplaceOf(tx, first.branchId);
+  const mine = (column: typeof courierDays.courierId | typeof courierLeaves.courierId) =>
+    sql`${column} in (select ${users.id} from ${users} where ${where})`;
+  const days = await tx
+    .select()
+    .from(courierDays)
+    .where(
+      and(
+        mine(courierDays.courierId),
+        or(isNull(courierDays.closedAt), eq(courierDays.day, place.today)),
+      ),
+    )
+    .orderBy(asc(courierDays.day));
+  const leaves = await tx
+    .select()
+    .from(courierLeaves)
+    .where(and(mine(courierLeaves.courierId), sql`${courierLeaves.to} >= ${place.today}`));
+  return rows.map(({ branchId, ...user }) => {
+    const mineOf = days.filter((day) => day.courierId === user.id);
+    const day = mineOf.find((row) => row.closedAt === null) ?? mineOf.at(-1) ?? null;
+    return {
+      ...user,
+      branchId: branchId ?? 0,
+      leaves: leaves.filter((leave) => leave.courierId === user.id),
+      day,
+      place: { ...place, today: day?.day ?? place.today },
+    };
+  });
+}
+
+export const heldOf = (row: ShipmentRow): HeldShipment => ({
+  codAmount: row.codAmount,
+  declaredValue: row.declaredValue,
+  direction: row.direction,
+  returnDecided: row.returnDecidedAt !== null,
+  failureReason: row.failureReason,
+  attempts: row.attempts,
+  hasFailed: row.attemptFailedAt !== null,
+  postponedTo: row.postponedTo,
+  outOn: isoDayOf(row.wentOutAt ?? row.statusChangedAt),
+  extended: row.keepExtendedAt !== null,
+});
+
+/** حدث بعد بداية يومه هذا. اليوم قد يُقفل بعد منتصف الليل، فالمقارنة باللحظة لا بالتاريخ */
+const sinceStart = (moment: Date | null, { day }: CourierAtWork): boolean =>
+  moment !== null && day !== null && moment >= day.startedAt;
+
+/** دخلت قائمة هذا اليوم */
+export const isListed = (row: ShipmentRow, courier: CourierAtWork): boolean =>
+  sinceStart(row.listedAt, courier);
+/** ثُبّت بقاؤها في إقفال هذا اليوم، لا في إقفال سابق */
+export const isKept = (row: ShipmentRow, courier: CourierAtWork): boolean =>
+  sinceStart(row.keptAt, courier);
+
+export interface HeldRow {
+  row: ShipmentRow;
+  areaName: string | null;
+  isMissing: boolean;
+}
+export const heldBy = (tx: Tx, where: SQL): Promise<HeldRow[]> =>
+  tx
+    .select({ row: shipments, areaName: areas.name, isMissing: IS_MISSING })
+    .from(shipments)
+    .leftJoin(areas, eq(areas.id, shipments.areaId))
+    .where(and(where, eq(shipments.status, "out_for_delivery")))
+    .orderBy(asc(areas.name), asc(shipments.id));
+
+/** ينتظر موافقته: ما مُسح له بعد آخر موافقة، وما بقي معه وحل موعده */
+export const isOffered = (row: ShipmentRow, courier: CourierAtWork): boolean => {
+  if (isListed(row, courier)) {
+    const accepted = courier.day?.acceptedAt;
+    return !hasResult(row) && (!accepted || (row.listedAt ?? accepted) > accepted);
+  }
+  return isDueToday(heldOf(row), courier.place);
+};
+
+function needOf(row: ShipmentRow, courier: CourierAtWork, isMissing: boolean): ClosingNeed | null {
+  if (isMissing || isKept(row, courier)) return null;
+  if (isListed(row, courier) && !hasResult(row)) return "result";
+  return mustReturn(heldOf(row), courier, courier.place) ? "return" : "scan";
+}
+
+export function viewHeld(
+  { row, areaName, isMissing }: HeldRow,
+  courier: CourierAtWork,
+): HeldShipmentRow {
+  const held = heldOf(row);
+  return {
+    number: row.number,
+    recipientName: row.recipientName,
+    areaName,
+    address: row.address,
+    codAmount: row.codAmount,
+    value: shipmentValue(row),
+    failureReason: row.failureReason,
+    postponedTo: row.postponedTo,
+    attempts: row.attempts,
+    dayNumber: daysKept(held, courier.place),
+    isExtended: held.extended,
+    onTodayList: isListed(row, courier),
+    mustReturn: mustReturn(held, courier, courier.place),
+    isKept: isKept(row, courier),
+    isMissing,
+    needs: needOf(row, courier, isMissing),
+  };
+}
+
+export function keptSoFar(rows: readonly HeldRow[], courier: CourierAtWork): KeptSoFar {
+  const kept = rows.filter(({ row }) => isKept(row, courier));
+  return {
+    count: kept.length,
+    total: kept.reduce((sum, { row }) => sum + shipmentValue(row), 0),
+  };
+}

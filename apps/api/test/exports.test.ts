@@ -21,6 +21,7 @@ const FILES: Record<string, string> = {
   "/api/overview": "overview",
   "/api/overview/branches": "branches",
   "/api/price-floors": "price-floors",
+  "/api/floor-requests": "floor-requests",
   "/api/prices": "prices",
   "/api/price-requests": "price-requests",
   "/api/regions": "regions",
@@ -29,6 +30,19 @@ const FILES: Record<string, string> = {
   "/api/shipments/{number}": "shipment",
   "/api/stations": "stations",
   "/api/users": "users",
+  "/api/work-rules": "work-rules",
+  "/api/trips": "trips",
+  "/api/trips/{id}": "trip",
+  "/api/bags": "bags",
+  "/api/cases": "cases",
+  "/api/couriers": "couriers",
+  "/api/courier-leaves": "couriers",
+  "/api/couriers/{courierId}/day": "courier-day",
+  "/api/dispatch": "dispatch",
+  "/api/scan-sessions": "scan-sessions",
+  "/api/scan-sessions/{id}": "scan-session",
+  "/api/scan-sessions/{id}/waiting": "scan-session",
+  "/api/branch-alerts": "branch-alerts",
 };
 const WITHOUT_FILE: Record<string, string> = {
   "/api/health": "فحص للسيرفر",
@@ -46,6 +60,7 @@ let admin: string;
 let najaf: string;
 let najafManager: Person;
 let courier: string;
+let courierPerson: Person;
 let merchant: Merchant;
 let shipment: Shipment;
 
@@ -87,7 +102,8 @@ beforeAll(async () => {
   admin = await w.signIn(await w.addPerson("hq_admin", "company"));
   najafManager = await w.addPerson("branch_manager", "branch", { branchId: w.najaf.id });
   najaf = await w.signIn(najafManager);
-  courier = await w.signIn(await w.addPerson("courier", "branch", { branchId: w.najaf.id }));
+  courierPerson = await w.addPerson("courier", "branch", { branchId: w.najaf.id });
+  courier = await w.signIn(courierPerson);
   const add = (name: string, phone: string, branchId: number) =>
     ok(admin, "POST", "/api/merchants", {
       name,
@@ -146,6 +162,26 @@ describe("لكل مكان ملفاه", () => {
       rates: [{ originBranchId: null, areaId: null, governorate: null, isCenter: null, fee: 4000 }],
     });
     queries.agreement = `&id=${agreement.id}`;
+    const branchId = w.najaf.id;
+    const trip = await ok(najaf, "POST", "/api/trips", {
+      fromBranchId: branchId,
+      toBranchId: w.basra.id,
+      driverId: courierPerson.id,
+      vehicle: null,
+      expectedAt: new Date(Date.now() + 3_600_000).toISOString(),
+      isRelay: false,
+    });
+    const session = await ok(najaf, "POST", "/api/scan-sessions", {
+      kind: "load",
+      branchId,
+      tripId: trip.id,
+    });
+    queries.trip = `&id=${trip.id}`;
+    queries["scan-session"] = `&id=${session.id}`;
+    queries["courier-day"] = `&courierId=${courierPerson.id}`;
+    queries.couriers = `&branchId=${branchId}`;
+    queries["branch-alerts"] = `&branchId=${branchId}`;
+    queries.dispatch = `&branchId=${branchId}&day=2099-01-01`;
     for (const name of [...new Set(Object.values(FILES)), "merchant-prices"]) {
       const pdf = await download(admin, name, queries[name], "pdf");
       expect([name, pdf.statusCode]).toEqual([name, 200]);

@@ -3,12 +3,18 @@ import { and, eq } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { notFound } from "../../lib/errors.ts";
+import { AppError, notFound } from "../../lib/errors.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
 
 export type ShipmentRow = typeof shipments.$inferSelect;
 export type ShipmentPatch = Partial<typeof shipments.$inferInsert>;
 type EventInput = Omit<typeof shipmentEvents.$inferInsert, "shipmentId" | "status">;
+
+/** سُجلت نتيجة زيارتها الحالية، أو أُوقفت قبلها */
+export const hasResult = (row: ShipmentRow): boolean =>
+  row.attemptFailedAt !== null || row.notReachedAt !== null || row.returnDecidedAt !== null;
+export const needsResult = () =>
+  new AppError(409, "needs_result", "سجّل نتيجة زيارتها أولاً، أو «لم يصل إليها»");
 
 export async function lockShipment(tx: Tx, actor: Actor, number: string): Promise<ShipmentRow> {
   const [row] = await tx

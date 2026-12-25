@@ -135,11 +135,14 @@ const run = async (number: string, steps: [string, string, object?][]) => {
     if (res.statusCode !== 200) throw new Error(`${operation}: ${res.body}`);
   }
 };
-const toBasra = (): [string, string][] => [
-  [najafOps, "warehouse_in"],
-  [najafCourier, "load_transfer"],
-  [basraOps, "arrive"],
-];
+const toNajafWarehouse = (number: string) => run(number, [[najafOps, "warehouse_in"]]);
+const loadForBasra = (number: string) =>
+  w.loadOnTrip(najafOps, number, { from: w.najaf, to: w.basra, driver: najafCourierPerson });
+const toBasra = async (number: string) => {
+  await toNajafWarehouse(number);
+  await loadForBasra(number);
+  await run(number, [[basraOps, "arrive"]]);
+};
 const get = (cookie: string, number: string): Promise<Shipment> =>
   ok(cookie, "GET", `/api/shipments/${number}`);
 const find = async (cookie: string, query: string) =>
@@ -231,7 +234,7 @@ describe("رحلة الشحنة", () => {
     const requestId = randomUUID();
     expect((await act(najafCourier, number, "pick_up", { requestId })).statusCode).toBe(200);
     expect((await act(najafCourier, number, "pick_up", { requestId })).statusCode).toBe(200);
-    const other = await act(najafCourier, number, "load_transfer", { requestId });
+    const other = await act(najafOps, number, "warehouse_in", { requestId });
     expect(other.json().code).toBe("request_reused");
     const events = (await get(najafOps, number)).events.map(({ type }) => type);
     expect(events).toEqual(["create", "pick_up"]);
@@ -260,7 +263,7 @@ describe("رحلة الشحنة", () => {
   test("من النجف إلى زبون في البصرة، ثم تصحيح التسليم", async () => {
     const before = (await ok(admin, "GET", "/api/overview")) as Overview;
     const { number } = await create();
-    await run(number, toBasra());
+    await toBasra(number);
     expect((await act(basraCourier2, number, "deliver")).json().code).toBe("wrong_status");
     await run(number, [[basraCourier, "go_out"]]);
     expect((await act(basraCourier2, number, "deliver")).json().code).toBe("not_holder");
@@ -315,8 +318,8 @@ describe("رحلة الشحنة", () => {
   test("محاولة تعذرت ثم سُلّمت في الخروج نفسه تُحسب مرة، تسليماً لا تعذراً", async () => {
     const before = (await ok(admin, "GET", "/api/overview")) as Overview;
     const { number } = await create();
+    await toBasra(number);
     await run(number, [
-      ...toBasra(),
       [basraCourier, "go_out"],
       [basraCourier, "fail_attempt", { reason: "no_answer" }],
       [basraManager, "force_deliver", { note: "الزبون أكد الاستلام بالهاتف" }],
@@ -333,13 +336,19 @@ describe("رحلة الشحنة", () => {
 
   test("الراجع يعود إلى فرعه ثم إلى التاجر", async () => {
     const { number } = await create();
+    await toBasra(number);
     await run(number, [
-      ...toBasra(),
       [basraCourier, "go_out"],
       [basraCourier, "fail_attempt", { reason: "refused" }],
       [basraOps, "back_to_warehouse"],
       [basraManager, "confirm_return", { note: "الزبون رفض الطلب" }],
-      [basraCourier, "load_transfer"],
+    ]);
+    await w.loadOnTrip(basraOps, number, {
+      from: w.basra,
+      to: w.najaf,
+      driver: basraCourierPerson,
+    });
+    await run(number, [
       [najafOps, "arrive"],
       [najafCourier, "return_to_merchant"],
     ]);
@@ -350,7 +359,8 @@ describe("رحلة الشحنة", () => {
 
   test("التأجيل ضمن ثلاثة أيام فقط", async () => {
     const { number } = await create();
-    await run(number, [...toBasra(), [basraCourier, "go_out"]]);
+    await toBasra(number);
+    await run(number, [[basraCourier, "go_out"]]);
     const day = (n: number) =>
       new Date(Date.now() + n * 86_400_000).toLocaleDateString("en-CA", {
         timeZone: "Asia/Baghdad",
@@ -368,11 +378,11 @@ describe("رحلة الشحنة", () => {
     const { number, fee } = await create({ areaId: null });
     expect(fee).toBeNull();
     await run(number, [[najafOps, "warehouse_in"]]);
-    expect((await act(najafCourier, number, "load_transfer")).json().code).toBe("needs_area");
+    expect((await loadForBasra(number)).reason).toBe("needs_area");
     expect(await find(najafOps, "needsArea=true")).toContain(number);
     await ok(najafOps, "PATCH", `/api/shipments/${number}`, { areaId: basraArea });
     expect(await get(najafOps, number)).toMatchObject({ fee: 5000, areaName: "العشار" });
-    await run(number, [[najafCourier, "load_transfer"]]);
+    expect((await loadForBasra(number)).ok).toBe(true);
     const late = await w.call(najafOps, "PATCH", `/api/shipments/${number}`, { codAmount: 1 });
     expect(late.statusCode).toBe(409);
   });
@@ -425,7 +435,7 @@ describe("إعادة الإرسال لا تكرر العملية", () => {
 
   test("مندوبان يمسحان الشحنة نفسها: واحد فقط يأخذها", async () => {
     const { number } = await create();
-    await run(number, toBasra());
+    await toBasra(number);
     const both = await Promise.all([
       act(basraCourier, number, "go_out"),
       act(basraCourier2, number, "go_out"),
@@ -487,7 +497,11 @@ describe("كل فرع يرى شحناته", () => {
     await expect(set("courier", { fee: 1 })).rejects.toThrow();
     expect(await set("courier", { notes: "عند الباب" })).toHaveLength(1);
     expect(await set("operations", { codAmount: 1000 })).toHaveLength(1);
-    expect(await set("accountant", { notes: "x" })).toHaveLength(0);
+    // المحاسب شاهد على ما يبقى مع المندوب، ولا يغيّر غيره
+    await expect(set("accountant", { notes: "x" })).rejects.toThrow();
+    await expect(set("accountant", { status: "delivered" })).rejects.toThrow();
+    expect(await set("accountant", { keptAt: new Date() })).toHaveLength(1);
+    expect(await set("auditor", { keptAt: new Date() })).toHaveLength(0);
   });
 
   test("فلتر الإقليم والحالة والفرع الحالي", async () => {

@@ -1,0 +1,232 @@
+import { randomUUID } from "node:crypto";
+import type { MissingItem, ScanSession, TripDetail } from "@dahab/shared";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+
+let w: BranchWork;
+let store: string;
+let najafStore: string;
+
+beforeAll(async () => {
+  w = await createBranchWork();
+  ({ store, najafStore } = w.cookies);
+});
+afterAll(() => w.close());
+
+const session = (id: number, cookie = store) =>
+  w.must<ScanSession>(cookie, "GET", `/api/scan-sessions/${id}`);
+const waiting = async (id: number, cookie = store) =>
+  (await w.must<MissingItem[]>(cookie, "GET", `/api/scan-sessions/${id}/waiting`)).map(
+    ({ number }) => number,
+  );
+const close = (id: number, body: object = {}, cookie = store) =>
+  w.call(cookie, "POST", `/api/scan-sessions/${id}/close`, {
+    reportMissing: false,
+    note: null,
+    ...body,
+  });
+const openTrip = async (over: object = {}) =>
+  (
+    await w.must<{ id: number }>(najafStore, "POST", "/api/trips", {
+      fromBranchId: w.najaf.id,
+      toBranchId: w.basra.id,
+      driverId: w.people.najafDriver.id,
+      vehicle: "كيا 12345",
+      expectedAt: new Date(Date.now() + 3_600_000).toISOString(),
+      isRelay: false,
+      ...over,
+    })
+  ).id;
+const trip = (id: number, cookie = najafStore) =>
+  w.must<TripDetail>(cookie, "GET", `/api/trips/${id}`);
+
+describe("المسحة", () => {
+  test("تُسجل مرة واحدة ولو أُرسلت مراراً، والمكررة تُرفض بلا أن تُعد زائدة", async () => {
+    const number = await w.create();
+    const id = await w.openSession(najafStore, "receive", {}, w.najaf);
+    const requestId = randomUUID();
+    const same = await Promise.all(
+      [1, 2, 3].map(() => w.scan(najafStore, id, number, { requestId })),
+    );
+    expect(new Set(same.map(({ scan }) => scan.id)).size).toBe(1);
+    expect(same[0]?.scan).toMatchObject({ ok: true, place: { kind: "transfer", name: "البصرة" } });
+    const again = await w.scan(najafStore, id, number);
+    expect(again.scan.reason).toBe("already_scanned");
+    expect(again.counters).toMatchObject({ scanned: 1, extra: 0 });
+  });
+
+  test("تقبل أرقاماً عربية ورقم وصل التاجر، وترفض ما لا تعرفه وتقول أين هو", async () => {
+    const id = await w.openSession(najafStore, "receive", {}, w.najaf);
+    const arabic = (await w.create()).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)] ?? d);
+    expect((await w.scan(najafStore, id, ` ${arabic} `)).scan.ok).toBe(true);
+    await w.create({ reference: "INV-7" });
+    expect((await w.scan(najafStore, id, "inv-7")).scan.ok).toBe(true);
+    await w.create({ reference: "INV-8" });
+    await w.create({ reference: "INV-8", merchantId: w.shop2 });
+    expect((await w.scan(najafStore, id, "INV-8")).scan.reason).toBe("many_matches");
+    expect((await w.scan(najafStore, id, "999")).scan.reason).toBe("unknown_code");
+
+    const mosul = await w.signIn(
+      await w.addPerson("operations", "branch", { branchId: w.mosul.id }),
+    );
+    const there = await w.openSession(mosul, "receive", {}, w.mosul);
+    const foreign = await w.scan(mosul, there, await w.stored());
+    expect(foreign.scan).toMatchObject({
+      reason: "other_branch",
+      message: expect.stringContaining("البصرة"),
+    });
+    expect(foreign.counters.extra).toBe(1);
+  });
+
+  test("العمل المفتوح يكمله زميله، ولا يصل إليه فرع آخر ولا من لا يعمل في المخزن", async () => {
+    const first = await w.openSession(store, "receive");
+    expect(await w.openSession(w.cookies.manager, "receive")).toBe(first);
+    const url = `/api/scan-sessions/${first}`;
+    expect((await w.call(najafStore, "GET", url)).statusCode).toBe(404);
+    const body = { kind: "receive", branchId: w.basra.id };
+    const by = (cookie: string) => w.call(cookie, "POST", "/api/scan-sessions", body);
+    expect((await by(w.cookies.witness)).statusCode).toBe(403);
+    expect((await by(w.cookies.courier)).statusCode).toBe(403);
+    expect((await by(najafStore)).statusCode).toBe(422);
+    expect((await close(first)).statusCode).toBe(200);
+    const after = await w.call(store, "POST", `${url}/scans`, {
+      requestId: randomUUID(),
+      code: "1",
+    });
+    expect(after.json().code).toBe("session_closed");
+  });
+
+  test("عمل أمس لا يختلط بعمل اليوم", async () => {
+    const yesterday = await w.openSession(store, "receive");
+    await w.passDays(1);
+    const today = await w.openSession(store, "receive");
+    expect(today).not.toBe(yesterday);
+    expect((await session(yesterday)).closedAt).not.toBeNull();
+  });
+});
+
+describe("الرحلة والكيس", () => {
+  test("كيس يُملأ ويُغلق ويُحمَّل بمسحة، ويُفتح ويُمسح ما فيه عند الوصول", async () => {
+    const inBag = [await w.stored({}, w.najaf), await w.stored({}, w.najaf)];
+    const loose = await w.stored({}, w.najaf);
+    const mosul = await w.stored({ governorate: "nineveh", areaId: w.areas.mosul }, w.najaf);
+    const { id: bagId, code } = await w.must<{ id: number; code: string }>(
+      najafStore,
+      "POST",
+      "/api/bags",
+      { fromBranchId: w.najaf.id, toBranchId: w.basra.id },
+    );
+    const filling = await w.openSession(najafStore, "bag", { bagId }, w.najaf);
+    expect((await close(filling, {}, najafStore)).json().code).toBe("bag_empty");
+    for (const number of inBag) await w.scan(najafStore, filling, number);
+    expect((await w.scan(najafStore, filling, mosul)).scan.reason).toBe("other_destination");
+
+    const tripId = await openTrip();
+    const loading = await w.openSession(najafStore, "load", { tripId }, w.najaf);
+    expect((await w.scan(najafStore, loading, code)).scan.reason).toBe("bag_open");
+    expect((await close(filling, {}, najafStore)).statusCode).toBe(200);
+    expect((await w.scan(najafStore, loading, inBag[0] ?? "")).scan.reason).toBe("in_bag");
+    expect((await w.scan(najafStore, loading, code)).scan).toMatchObject({ ok: true, count: 2 });
+    expect((await w.scan(najafStore, loading, code)).scan.reason).toBe("already_scanned");
+    expect((await w.scan(najafStore, loading, mosul)).scan.reason).toBe("other_destination");
+    expect((await w.scan(najafStore, loading, loose)).counters.scanned).toBe(3);
+    expect(await w.get(loose)).toMatchObject({ status: "in_transit", holderType: "courier" });
+
+    await w.must(najafStore, "POST", `/api/trips/${tripId}/leave`);
+    const late = await w.scan(najafStore, loading, await w.stored({}, w.najaf));
+    expect(late.scan.reason).toBe("trip_left");
+
+    const arriving = await w.openSession(store, "arrive", { tripId });
+    expect((await session(arriving)).counters).toMatchObject({ expected: 3, missing: 3 });
+    expect((await w.scan(store, arriving, code)).scan).toMatchObject({ ok: true, count: 0 });
+    for (const number of inBag) expect((await w.scan(store, arriving, number)).scan.ok).toBe(true);
+    expect(await waiting(arriving)).toEqual([loose]);
+    expect((await w.scan(store, arriving, await w.stored())).scan.reason).toBe("not_on_trip");
+    expect((await trip(tripId)).status).toBe("arrived");
+
+    const finish = (note: string | null) =>
+      w.call(store, "POST", `/api/trips/${tripId}/close`, { note });
+    expect((await finish(null)).statusCode).toBe(422);
+    expect((await finish("السائق يقول إنها لم تُحمَّل")).json()).toEqual({ missing: 1 });
+    expect(await trip(tripId)).toMatchObject({
+      status: "closed",
+      loaded: 3,
+      arrived: 2,
+      missing: 1,
+    });
+    expect((await w.scan(store, arriving, loose)).scan.ok).toBe(true);
+    expect(await trip(tripId)).toMatchObject({ arrived: 3, missing: 0 });
+  });
+
+  test("ما يُنزل قبل الانطلاق يخرج من المنفيست، والرحلة لا تُلغى وفيها شحنات", async () => {
+    const number = await w.stored({}, w.najaf);
+    const tripId = await openTrip();
+    await w.scanAll(najafStore, "load", [number], { tripId }, w.najaf);
+    const cancel = () => w.call(najafStore, "POST", `/api/trips/${tripId}/cancel`, { note: "عطل" });
+    expect((await cancel()).json().code).toBe("trip_loaded");
+    await w.mustAct(najafStore, number, "unload");
+    expect((await trip(tripId)).loaded).toBe(0);
+    expect((await w.get(number)).status).toBe("at_warehouse");
+    expect((await cancel()).statusCode).toBe(200);
+  });
+
+  test("الرحلة المارة تأخذ شحنات ما بعدها، ويراها فرعاها وحدهما", async () => {
+    const mosul = await w.stored({ governorate: "nineveh", areaId: w.areas.mosul }, w.najaf);
+    const tripId = await openTrip({ isRelay: true });
+    expect((await w.scanAll(najafStore, "load", [mosul], { tripId }, w.najaf)).ok).toBe(true);
+    const url = `/api/trips/${tripId}`;
+    expect((await w.call(store, "GET", url)).statusCode).toBe(200);
+    expect((await w.call(w.cookies.mosulManager, "GET", url)).statusCode).toBe(404);
+    const arrived = await w.scanAll(store, "arrive", [mosul], { tripId });
+    expect(arrived.place).toEqual({ kind: "transfer", name: "الموصل" });
+  });
+});
+
+describe("الجرد", () => {
+  test("لا ينتهي وفيه ما لم يُمسح إلا ببلاغ عن فقدانه، والظاهر بعدها تُغلق قضيته", async () => {
+    await w.owner.query("update shipments set status = 'cancelled' where status = 'at_warehouse'");
+    const [here, gone] = [await w.stored(), await w.stored()];
+    const elsewhere = await w.stored({}, w.najaf);
+    const id = await w.openSession(store, "stocktake");
+    await w.owner.query("update shipments set status_changed_at = now() - interval '1 hour'");
+    const seen = await w.scan(store, id, here);
+    expect(seen.counters).toEqual({ expected: 2, scanned: 1, missing: 1, extra: 0 });
+    expect((await w.scan(store, id, elsewhere)).scan.reason).toBe("elsewhere");
+    const newcomer = await w.stored();
+    await w.owner.query("update shipments set status_changed_at = now() where number = $1", [
+      newcomer,
+    ]);
+    expect(await waiting(id)).toEqual([gone]);
+
+    expect((await close(id)).json().code).toBe("stocktake_incomplete");
+    expect((await close(id, { reportMissing: true, note: "بحثنا في الرفوف" })).json()).toEqual({
+      missing: 1,
+    });
+    const next = await w.openSession(store, "stocktake");
+    expect(await waiting(next)).not.toContain(gone);
+    expect((await w.scan(store, next, gone)).scan.ok).toBe(true);
+    const open = await w.must<{ items: object[] }>(
+      w.cookies.manager,
+      "GET",
+      "/api/cases?open=true",
+    );
+    expect(open.items).toEqual([]);
+  });
+});
+
+describe("تسليم الراجع", () => {
+  test("يُسلَّم لصاحبه وحده", async () => {
+    const [mine, other] = [
+      await w.stored({}, w.najaf),
+      await w.stored({ merchantId: w.shop2 }, w.najaf),
+    ];
+    await w.owner.query("update shipments set direction = 'return' where number = any($1)", [
+      [mine, other],
+    ]);
+    const id = await w.openSession(najafStore, "to_merchant", { merchantId: w.shop }, w.najaf);
+    expect(await waiting(id, najafStore)).toEqual([mine]);
+    expect((await w.scan(najafStore, id, other)).scan.reason).toBe("other_merchant");
+    expect((await w.scan(najafStore, id, mine)).scan.ok).toBe(true);
+    expect((await w.get(mine)).status).toBe("returned");
+  });
+});

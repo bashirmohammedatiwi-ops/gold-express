@@ -22,17 +22,18 @@ async function bump(tx: Tx, at: Date, branchId: number, n: DayChange): Promise<v
 }
 
 const known = (at: Date | null): Date => {
-  if (at === null) throw new Error("shipment is out for delivery without a departure time");
+  if (at === null) throw new Error("shipment is out for delivery but was never on a list");
   return at;
 };
 
-/** كل خروج محاولة واحدة لها نتيجة واحدة. آخر نتيجة تغلب ما سبقها، ولو سُجلت في يوم آخر */
+/** كل دخول إلى قائمة المندوب محاولة واحدة لها نتيجة واحدة. آخر نتيجة تغلب ما سبقها، ولو سُجلت في يوم آخر */
 export async function countShipment(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { type, at, before, after } = happening;
   if (before === null) return bump(tx, at, after.originBranchId, { created: 1 });
   const branch = before.currentBranchId;
   switch (type) {
     case "go_out":
+    case "start_visit":
       return bump(tx, at, branch, { out: 1 });
     case "fail_attempt":
     case "postpone":
@@ -41,7 +42,7 @@ export async function countShipment(tx: Tx, happening: ShipmentHappening): Promi
     case "deliver":
     case "force_deliver":
       if (before.attemptFailedAt) await bump(tx, before.attemptFailedAt, branch, { failed: -1 });
-      await bump(tx, known(before.wentOutAt), branch, { deliveredOfOut: 1 });
+      await bump(tx, known(before.listedAt), branch, { deliveredOfOut: 1 });
       return bump(tx, at, branch, {
         delivered: 1,
         forced: type === "force_deliver" ? 1 : 0,
@@ -49,7 +50,7 @@ export async function countShipment(tx: Tx, happening: ShipmentHappening): Promi
       });
     case "correct_delivery":
       // يُطرح من يوم التسليم نفسه، فلا يظهر رقم سالب في يوم التصحيح
-      await bump(tx, known(before.wentOutAt), branch, { deliveredOfOut: -1 });
+      await bump(tx, known(before.listedAt), branch, { deliveredOfOut: -1 });
       return bump(tx, before.statusChangedAt, branch, {
         delivered: -1,
         forced: before.wasForced ? -1 : 0,

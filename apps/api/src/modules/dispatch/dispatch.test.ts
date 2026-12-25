@@ -1,0 +1,88 @@
+import type { Dispatch } from "@dahab/shared";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
+
+let w: BranchWork;
+let supervisor: string;
+
+beforeAll(async () => {
+  w = await createBranchWork();
+  supervisor = w.cookies.supervisor;
+});
+afterAll(() => w.close());
+
+const day = inDays(0);
+const plan = () =>
+  w.must<Dispatch>(supervisor, "GET", `/api/dispatch?branchId=${w.basra.id}&day=${day}`);
+const assign = (over: object) =>
+  w.call(supervisor, "POST", "/api/dispatch/assign", {
+    branchId: w.basra.id,
+    day,
+    areaId: w.areas.zubair,
+    courierId: w.people.courier2.id,
+    fromCourierId: null,
+    ...over,
+  });
+const setUp = (courierId: string, load: number | null, areaIds: number[]) =>
+  w.must(supervisor, "PUT", `/api/couriers/${courierId}/setup`, { load, areaIds });
+
+test("الاقتراح لمن يعرف المنطقة ويتسع له، والباقي يقرره المشرف", async () => {
+  const { courier, courier2 } = w.people;
+  await setUp(courier.id, 2, [w.areas.ashar]);
+  const ashar = [await w.stored(), await w.stored(), await w.stored()];
+  await w.stored({ areaId: w.areas.zubair });
+  await w.stored({ areaId: w.areas.zubair });
+
+  const suggest = { branchId: w.basra.id, day };
+  expect(await w.must(supervisor, "POST", "/api/dispatch/suggest", suggest)).toEqual({
+    planned: 2,
+    unplanned: 3,
+  });
+  const area = (await plan()).areas.find(({ areaId }) => areaId === w.areas.ashar);
+  expect(area).toMatchObject({
+    count: 3,
+    unplanned: 1,
+    planned: [{ courierId: courier.id, count: 2 }],
+  });
+  expect(area?.candidates[0]).toMatchObject({ courierId: courier.id, room: 0, knowsArea: true });
+
+  expect((await assign({ count: 5 })).json().code).toBe("plan_changed");
+  expect((await assign({})).json()).toEqual({ moved: 2 });
+  const back = {
+    areaId: w.areas.ashar,
+    fromCourierId: courier.id,
+    courierId: courier2.id,
+    count: 1,
+  };
+  expect((await assign(back)).json()).toEqual({ moved: 1 });
+
+  const going = await w.openSession(w.cookies.store, "go_out", { courierId: courier.id });
+  const before = await w.must<object>(w.cookies.store, "GET", `/api/scan-sessions/${going}`);
+  expect(before).toMatchObject({ counters: { missing: 1 } });
+  for (const number of ashar) await w.scan(w.cookies.store, going, number);
+  expect((await plan()).total).toBe(2);
+});
+
+test("لا يوزع على مجاز أو من فرع آخر، ولا ليوم مضى، ولا يوزع إلا المشرف", async () => {
+  await w.stored({ areaId: w.areas.zubair });
+  const url = `/api/couriers/${w.people.courier2.id}/leaves`;
+  await w.must(supervisor, "POST", url, { from: day, to: day, note: null });
+  expect((await assign({})).json().fields).toHaveProperty("courierId");
+  expect((await assign({ courierId: w.people.najafDriver.id })).statusCode).toBe(422);
+  expect((await assign({ courierId: null, day: inDays(-1) })).statusCode).toBe(422);
+  const query = `/api/dispatch?branchId=${w.basra.id}&day=${day}`;
+  const suggest = { branchId: w.basra.id, day };
+  for (const cookie of [w.cookies.store, w.cookies.admin]) {
+    const res = await w.call(cookie, "POST", "/api/dispatch/suggest", suggest);
+    expect(res.statusCode).toBe(403);
+  }
+  expect((await w.call(w.cookies.mosulManager, "GET", query)).statusCode).toBe(404);
+});
+
+test("المندوب لا تُسند إليه منطقة فرع آخر", async () => {
+  const res = await w.call(supervisor, "PUT", `/api/couriers/${w.people.courier.id}/setup`, {
+    load: null,
+    areaIds: [w.areas.mosul],
+  });
+  expect(res.statusCode).toBe(422);
+});

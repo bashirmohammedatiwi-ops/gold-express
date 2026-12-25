@@ -1,4 +1,5 @@
-import { DEFAULT_ROLES, type Scope } from "@dahab/shared";
+import { randomUUID } from "node:crypto";
+import { DEFAULT_ROLES, type Scan, type ScanResult, type Scope } from "@dahab/shared";
 import type { InjectOptions } from "fastify";
 import { Client } from "pg";
 import { buildApp } from "../src/app.ts";
@@ -69,7 +70,7 @@ export async function createWorld(modules?: readonly Module[]) {
   await protect("disable");
   await owner.query(
     `truncate regions, branches, users, sessions, recovery_codes, login_throttle, audit_log,
-       price_lists, module_switches
+       price_lists, module_switches, work_rules, holidays
      restart identity cascade`,
   );
   await protect("enable");
@@ -160,7 +161,43 @@ export async function createWorld(modules?: readonly Module[]) {
     return cookie;
   };
 
+  const must = async <T>(cookie: string, method: string, url: string, body?: object) => {
+    const res = await call(cookie, method, url, body);
+    if (res.statusCode >= 300) throw new Error(`${method} ${url}: ${res.statusCode} ${res.body}`);
+    return res.json() as T;
+  };
+  const scan = async (cookie: string, session: number, code: string, over: object = {}) =>
+    must<ScanResult>(cookie, "POST", `/api/scan-sessions/${session}/scans`, {
+      requestId: randomUUID(),
+      code,
+      ...over,
+    });
+  /** رحلة جديدة فيها شحنة واحدة، كما يحمّلها موظف المخزن */
+  const loadOnTrip = async (
+    cookie: string,
+    number: string,
+    { from, to, driver }: { from: { id: number }; to: { id: number }; driver: Person },
+  ): Promise<Scan> => {
+    const trip = await must<{ id: number }>(cookie, "POST", "/api/trips", {
+      fromBranchId: from.id,
+      toBranchId: to.id,
+      driverId: driver.id,
+      vehicle: null,
+      expectedAt: new Date(Date.now() + 5 * 3_600_000).toISOString(),
+      isRelay: false,
+    });
+    const session = await must<{ id: number }>(cookie, "POST", "/api/scan-sessions", {
+      kind: "load",
+      branchId: from.id,
+      tripId: trip.id,
+    });
+    return (await scan(cookie, session.id, number)).scan;
+  };
+
   return {
+    must,
+    scan,
+    loadOnTrip,
     app,
     db,
     owner,

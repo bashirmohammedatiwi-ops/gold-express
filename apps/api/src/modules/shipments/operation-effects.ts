@@ -1,101 +1,179 @@
 /** أثر كل عملية: على الشحنة، وعلى خطها الزمني */
 import {
+  addDays,
   FAILURE_REASONS,
-  MAX_POSTPONE_DAYS,
+  formatDate,
   OPERATIONS,
   type Operation,
   type operationBody,
   targetBranch,
+  type Workplace,
 } from "@dahab/shared";
 import type { z } from "zod";
+import type { trips } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { invalidField } from "../../lib/errors.ts";
-import type { ShipmentPatch, ShipmentRow } from "./shipment-row.ts";
+import { AppError, invalidField } from "../../lib/errors.ts";
+import { hasResult, needsResult, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";
 
-export type OperationInput = z.output<typeof operationBody>;
+/** الطلب الذي يصل من صفحة الشحنة أو من قسم آخر، مثل محطة المسح */
+export type OperationInput = Omit<
+  z.output<typeof operationBody>,
+  "requestId" | "operation" | "courierId"
+> & { operation: Operation; tripId?: number | undefined };
+
+/** كل ما تحتاجه العملية غير الشحنة نفسها */
+export interface Step {
+  actor: Actor;
+  /** من تصير الشحنة بعهدته. هو المنفذ نفسه، أو مندوب يسجل له موظف الفرع */
+  courier: Pick<Actor, "id" | "fullName">;
+  input: OperationInput;
+  now: Date;
+  /** للتحميل والوصول والإنزال */
+  trip: typeof trips.$inferSelect | null;
+  /** للتأجيل فقط، لأن حده إعداد لكل فرع */
+  place: Workplace | null;
+}
+
+/** ما يُنسى عندما تخرج الشحنة من عهدة المندوب أو تبدأ خروجاً جديداً */
+const NOTHING_KEPT = {
+  notReachedAt: null,
+  notReachedDays: 0,
+  keptAt: null,
+  keepExtendedAt: null,
+  returnDecidedAt: null,
+} as const;
+const NO_ONE = { holderUserId: null, holderName: null, stationId: null, bagId: null } as const;
 
 /** ما يتغير في الشحنة مع كل عملية. الشروط فُحصت قبله في refusal */
-export function patchFor(
-  operation: Operation,
-  row: ShipmentRow,
-  actor: Actor,
-  input: OperationInput,
-  now: Date,
-): ShipmentPatch {
-  const mine = {
+export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
+  const { actor, courier, input, now, trip } = step;
+  const held = {
     holderType: "courier",
-    holderUserId: actor.id,
-    holderName: actor.fullName,
+    holderUserId: courier.id,
+    holderName: courier.fullName,
+    stationId: null,
   } as const;
-  const noOne = { holderUserId: null, holderName: null, stationId: null } as const;
   const stored = {
+    ...NO_ONE,
     status: "at_warehouse",
     holderType: "branch",
-    holderUserId: null,
-    holderName: null,
     stationId: actor.stationId,
   } as const;
+  /** زيارة قيل إنه لم يصل إليها ثم جاءت نتيجتها، فتُحسب من جديد */
+  const visited = {
+    attempts: row.attempts + (row.notReachedAt ? 1 : 0),
+    notReachedAt: null,
+    notReachedDays: 0,
+  };
+  const freshVisit = {
+    attempts: row.attempts + 1,
+    listedAt: now,
+    notReachedAt: null,
+    attemptFailedAt: null,
+    failureReason: null,
+    postponedTo: null,
+  } as const;
 
-  switch (operation) {
+  switch (input.operation) {
     case "cancel":
       return { status: "cancelled" };
     case "pick_up":
-      return { status: "picked_up", ...mine };
+      return { ...held, status: "picked_up" };
     case "warehouse_in":
+    case "unload":
+      return { ...stored, tripId: null, nextBranchId: null };
     case "back_to_warehouse":
-      return stored;
+      return {
+        ...stored,
+        ...NOTHING_KEPT,
+        direction: row.returnDecidedAt ? "return" : row.direction,
+      };
     case "load_transfer":
-      return { status: "in_transit", nextBranchId: targetBranch(row), stationId: null, ...mine };
+      return {
+        ...held,
+        status: "in_transit",
+        nextBranchId: trip?.toBranchId ?? targetBranch(row),
+        tripId: trip?.id ?? null,
+        plannedCourierId: null,
+      };
     case "arrive":
       if (row.nextBranchId === null) throw new Error(`${row.number} is in transit to nowhere`);
-      return { ...stored, currentBranchId: row.nextBranchId, nextBranchId: null };
+      return { ...stored, currentBranchId: row.nextBranchId, nextBranchId: null, tripId: null };
     case "go_out":
       return {
+        ...held,
+        ...NOTHING_KEPT,
+        ...freshVisit,
         status: "out_for_delivery",
-        ...mine,
-        stationId: null,
-        courierId: actor.id,
-        courierName: actor.fullName,
-        attempts: row.attempts + 1,
+        bagId: null,
+        courierId: courier.id,
+        courierName: courier.fullName,
+        plannedCourierId: null,
         wentOutAt: now,
-        attemptFailedAt: null,
-        failureReason: null,
-        postponedTo: null,
       };
+    case "start_visit":
+      return freshVisit;
     case "hand_over":
-      return { ...mine, courierId: actor.id, courierName: actor.fullName };
+      return { ...held, courierId: courier.id, courierName: courier.fullName, keptAt: null };
     case "deliver":
     case "force_deliver":
       return {
+        ...visited,
+        ...NO_ONE,
+        ...NOTHING_KEPT,
         status: "delivered",
         holderType: "customer",
-        ...noOne,
         failureReason: null,
         postponedTo: null,
         attemptFailedAt: null,
-        wasForced: operation === "force_deliver",
+        wasForced: input.operation === "force_deliver",
       };
     case "fail_attempt":
       return {
+        ...visited,
         failureReason: input.reason,
         ...(input.reason === "address_problem" ? { addressFailedAt: now } : {}),
+        ...(input.reason === "stopped_by_merchant" ? { returnDecidedAt: now } : {}),
         postponedTo: null,
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
     case "postpone":
       return {
+        ...visited,
         postponedTo: input.postponedTo,
         failureReason: null,
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
+    case "not_reached":
+      return {
+        attempts: Math.max(0, row.attempts - 1),
+        notReachedAt: now,
+        notReachedDays: row.notReachedDays + 1,
+      };
+    case "keep":
+      return { keptAt: now };
+    case "extend_keep":
+      return { keepExtendedAt: now };
+    case "report_missing":
+      return {};
     case "confirm_return":
-      return { direction: "return", postponedTo: null };
+      return row.status === "out_for_delivery"
+        ? { returnDecidedAt: now }
+        : { direction: "return", postponedTo: null, plannedCourierId: null };
     case "resend":
       return { direction: "forward", failureReason: null };
     case "return_to_merchant":
-      return { status: "returned", holderType: "merchant", ...noOne };
+      return { ...NO_ONE, status: "returned", holderType: "merchant" };
     case "declare_lost":
-      return { status: "lost", holderType: "none", ...noOne, nextBranchId: null };
+      return {
+        ...NO_ONE,
+        ...NOTHING_KEPT,
+        status: "lost",
+        holderType: "none",
+        nextBranchId: null,
+        tripId: null,
+        plannedCourierId: null,
+      };
     case "correct_delivery":
       return {
         status: "out_for_delivery",
@@ -107,44 +185,55 @@ export function patchFor(
   }
 }
 
-const baghdadDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad" });
-
-export function assertInput(input: OperationInput): void {
+/** ما كتبه المنفذ، وما سبق تسجيله للزيارة نفسها */
+export function assertInput(row: ShipmentRow, { input, place }: Step): void {
   const { needs } = OPERATIONS[input.operation];
   if (needs === "note" && !input.note) throw invalidField("note", "اكتب السبب");
   if (needs === "reason" && !input.reason) throw invalidField("reason", "اختر سبب عدم التسليم");
-  if (needs === "date") {
-    const day = 86_400_000;
-    const first = baghdadDay.format(Date.now() + day);
-    const last = baghdadDay.format(Date.now() + MAX_POSTPONE_DAYS * day);
+  if (needs === "date" && place) {
+    const first = addDays(place.today, 1);
+    const last = addDays(place.today, place.rules.postponeDays);
     if (!input.postponedTo || input.postponedTo < first || input.postponedTo > last) {
-      throw invalidField("postponedTo", `اختر موعداً خلال ${MAX_POSTPONE_DAYS} أيام`);
+      throw invalidField("postponedTo", `اختر موعداً قبل نهاية ${formatDate(last)}`);
     }
+  }
+  if (input.operation === "back_to_warehouse" && !hasResult(row)) throw needsResult();
+  if (input.operation === "not_reached" && (row.attemptFailedAt || row.notReachedAt)) {
+    throw new AppError(409, "already_recorded", "سُجلت لهذه الزيارة نتيجة");
   }
 }
 
 /** تفاصيل الحدث في الخط الزمني */
 export function detailsOf(
-  operation: Operation,
   before: ShipmentRow,
   after: ShipmentRow,
+  { actor, courier, input, trip }: Step,
 ): Record<string, unknown> | null {
-  switch (operation) {
+  switch (input.operation) {
     case "deliver":
     case "force_deliver":
       return { collected: after.codAmount, courier: before.holderName };
     case "correct_delivery":
       return { reversed: after.codAmount, courier: before.courierName };
     case "hand_over":
-      return { from: before.holderName };
+      return { from: before.holderName, courier: after.holderName };
     case "back_to_warehouse":
       return {
         from: before.holderName,
         reason: before.failureReason && FAILURE_REASONS[before.failureReason],
       };
     case "postpone":
-      return { postponedTo: after.postponedTo };
+      return { postponedTo: after.postponedTo, courier: before.holderName };
+    case "load_transfer":
+    case "unload":
+    case "arrive":
+      return trip && { trip: trip.id, courier: trip.driverName };
+    case "keep":
+    case "start_visit":
+    case "extend_keep":
+    case "report_missing":
+      return { courier: before.holderName };
     default:
-      return null;
+      return courier.id === actor.id ? null : { courier: courier.fullName };
   }
 }
