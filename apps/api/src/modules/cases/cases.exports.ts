@@ -3,7 +3,6 @@ import {
   CASE_EVENTS,
   CASE_KIND_LABELS,
   CASE_OUTCOMES,
-  CASE_STAGES,
   CASE_VIEWS,
   type Case,
   type CaseEvent,
@@ -14,6 +13,7 @@ import {
   caseListQuery,
   formatDateTime,
   idParam,
+  stageLabel,
 } from "@dahab/shared";
 import { type Column, facts, sheet, UNTIL_COUNTED } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
@@ -33,7 +33,7 @@ const CASES: Column<Case>[] = [
   { label: "ما كُتب", width: 30, value: (c) => c.note },
   { label: "فتحها", value: (c) => c.openedByName, excelOnly: true },
   { label: "متى", kind: "moment", value: (c) => c.openedAt },
-  { label: "النتيجة", value: (c) => (c.outcome ? CASE_OUTCOMES[c.outcome] : CASE_STAGES[c.stage]) },
+  { label: "النتيجة", value: (c) => (c.outcome ? CASE_OUTCOMES[c.outcome] : stageLabel(c)) },
 ];
 
 const EVENTS: Column<CaseEvent>[] = [
@@ -86,7 +86,7 @@ export function caseExports(app: App, exporter: Exporter, cases: CaseViewService
         sheets: [
           facts("القضية", [
             ["النوع", CASE_KIND_LABELS[file.kind]],
-            ["الحالة", file.outcome ? CASE_OUTCOMES[file.outcome] : CASE_STAGES[file.stage]],
+            ["الحالة", file.outcome ? CASE_OUTCOMES[file.outcome] : stageLabel(file)],
             ["الشحنة", file.number],
             ["التاجر", file.merchantName],
             ["الفرع", file.branchName],

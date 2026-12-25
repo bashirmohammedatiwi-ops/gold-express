@@ -1,5 +1,5 @@
 /** ما يحق لكل مستخدم في القضية الآن، غير قرار النقد والتعويض */
-import { type CaseStep, can, DESKS, problemOf, REOPEN_DAYS } from "@dahab/shared";
+import { type CaseStep, can, DESKS, isBeingCharged, problemOf, REOPEN_DAYS } from "@dahab/shared";
 import { and, eq, or, type SQL, sql } from "drizzle-orm";
 import { cases } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -42,10 +42,6 @@ export const mayPropose = (actor: Actor, row: CaseRow, claims: Claims): boolean 
   row.heldById !== actor.id &&
   !claims.pending;
 
-/** بدأ إجراء تحميل صاحب النقص، فتنتظره قضيته حتى ينتهي */
-export const isChargingFor = ({ kind, stage }: Pick<CaseRow, "kind" | "stage">): boolean =>
-  kind === "cash_shortage" && stage === "decided";
-
 /** نقص حُسم على الشركة أو الموظف: كم بقي منه لم يصل. null لمن لا يستلمه */
 export function lateCashLeft(actor: Actor, row: CaseRow): number | null {
   const wasSettled = row.outcome === "company_bears" || row.outcome === "employee_bears";
@@ -63,7 +59,7 @@ export function stepsFor(actor: Actor, row: CaseRow, claims: Claims): CaseStep[]
     const isRecent = Date.now() - row.closedAt.getTime() < REOPEN_DAYS * 86_400_000;
     return isRecent && !automatic && !claims.paid && !isSubject ? ["reopen"] : [];
   }
-  if (isSubject || isChargingFor(row)) return ["note"];
+  if (isSubject || isBeingCharged(row)) return ["note"];
   const isMine = actor.id === row.ownerId;
   const works = isMine || decides;
   const mayClose = needsDecider(row) ? decides && actor.id !== row.openedBy : works;

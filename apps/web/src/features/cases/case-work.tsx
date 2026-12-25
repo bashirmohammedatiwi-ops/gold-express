@@ -2,10 +2,10 @@
 
 import {
   CASE_KIND_LABELS,
-  CASE_STAGES,
   type CaseDetail,
   type CompensationStep,
   problemOf,
+  stageLabel,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -62,10 +62,10 @@ export function CaseWork({ id }: { id: number }) {
 }
 
 function CasePanel({ item, withGold }: { item: CaseDetail; withGold: boolean }) {
-  const { ownerName, isMine, stage, closedAt } = item;
+  const { ownerName, isMine, closedAt } = item;
   const { main, more, dialog } = useCaseActions(item, withGold);
   const owner = isMine ? "عندك" : ownerName && `عند ${ownerName}`;
-  const state = item.charge ? "تنتظر نهاية إجراء التحميل" : CASE_STAGES[stage];
+  const state = stageLabel(item);
   const where = [owner, state].filter(Boolean).join("، ");
   return (
     <WorkPanel actions={main} more={more}>

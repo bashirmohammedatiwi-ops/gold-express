@@ -3,7 +3,13 @@
  * لم يُقبض النقد أصلاً (ت12 ج ود، وت13 ج)، أو احتفظ من دفع بالبضاعة (ت12 ب)،
  * أو لم يُعرف بعد 90 يوماً (ت12 هـ)، أو دفعه المندوب من ماله (ت12 و).
  */
-import type { CaseOutcome, DepositDecision, EntryKind, Line } from "@dahab/shared";
+import {
+  type CaseOutcome,
+  type DepositDecision,
+  type EntryKind,
+  isBeingCharged,
+  type Line,
+} from "@dahab/shared";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cases, merchantDues } from "../../db/schema/index.ts";
@@ -12,7 +18,6 @@ import { AppError, invalidField } from "../../lib/errors.ts";
 import { postEntry } from "../../lib/ledger.ts";
 import { relieve, repayFromDeposit } from "../charges/charge-debt.ts";
 import { addEvent, type CaseRow, closeCase, lockCase, saveCase } from "./case-file.ts";
-import { isChargingFor } from "./case-rules.ts";
 import { reopen } from "./case-steps.service.ts";
 import { reopenShortage } from "./late-cash.ts";
 
@@ -94,7 +99,7 @@ async function neverCollected(tx: Tx, actor: Actor, row: CaseRow, part: number, 
 /** قضية نقص ما زالت مفتوحة تصغر، وتُغلق إذا لم يبق منها شيء */
 async function cutShortage(tx: Tx, actor: Actor, row: CaseRow, part: number, note: string) {
   if (part < row.value) {
-    if (isChargingFor(row)) {
+    if (isBeingCharged(row)) {
       throw new AppError(409, "being_charged", "بدأ إجراء تحميل بهذا النقص. احسمه أولاً");
     }
     await saveCase(tx, row.id, { value: row.value - part });

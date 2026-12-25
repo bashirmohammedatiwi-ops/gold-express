@@ -10,6 +10,7 @@ import {
   can,
   type caseDecisionBody,
   type EntryKind,
+  isBeingCharged,
   isDepositDecision,
   type Line,
   UNCLAIMED_DAYS,
@@ -37,7 +38,6 @@ import {
   NOT_WAITING,
   saveCase,
 } from "./case-file.ts";
-import { isChargingFor } from "./case-rules.ts";
 import { decideDeposit, returnUnclaimed } from "./deposit-decisions.ts";
 
 type CashDecision = "company_bears" | "cash_found" | "cash_returned";
@@ -60,7 +60,7 @@ export function decisionsFor(actor: Actor, row: CaseRow, rules: WorkRules): Case
     const options: [CaseDecision, boolean][] = [
       [
         "company_bears",
-        decides && !isChargingFor(row) && (isAbove || row.value <= rules.waiveLimit),
+        decides && !isBeingCharged(row) && (isAbove || row.value <= rules.waiveLimit),
       ],
       ["cash_found", holdsBox],
     ];
