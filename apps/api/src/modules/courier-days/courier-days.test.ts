@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { BranchAlert } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
@@ -317,8 +318,31 @@ describe("خارج يوم المندوب المفتوح", () => {
 });
 
 describe("نقل المندوب", () => {
-  const change = (placement: object) =>
-    w.call(w.cookies.admin, "PATCH", `/api/users/${courier.id}`, {
+  test("نقله وإخراج شحنة إليه معاً: ينجح أحدهما ويُرفض الآخر برسالة", async () => {
+    for (let round = 0; round < 6; round++) {
+      const number = await w.stored();
+      const courierId = w.people.courier2.id;
+      const session = await w.openSession(w.cookies.store, "go_out", { courierId });
+      const [moved, scanned] = await Promise.all([
+        change({ role: "operations" }, courierId),
+        w.call(w.cookies.store, "POST", `/api/scan-sessions/${session}/scans`, {
+          requestId: randomUUID(),
+          code: number,
+        }),
+      ]);
+      expect([200, 409]).toContain(moved.statusCode);
+      expect(scanned.statusCode).toBe(200);
+      if (moved.statusCode === 200) {
+        expect((await change({}, courierId)).statusCode).toBe(200);
+      } else {
+        await w.owner.query(`update shipments set status = 'cancelled', holder_user_id = null;
+          delete from courier_days`);
+      }
+    }
+  });
+
+  const change = (placement: object, id = courier.id) =>
+    w.call(w.cookies.admin, "PATCH", `/api/users/${id}`, {
       placement: {
         role: "courier",
         scope: "branch",

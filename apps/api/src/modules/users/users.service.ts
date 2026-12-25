@@ -33,7 +33,7 @@ import {
   updateSecrets,
 } from "../auth/secrets.ts";
 import { clearLoginAttempts, clearMfaAttempts } from "../auth/throttle.ts";
-import { assertHoldsNothing } from "../courier-days/duty.ts";
+import { assertHoldsNothing, holdCourier } from "../courier-days/duty.ts";
 import { canManage, describeUser, selectUsers, toView, type UserRecord } from "./user-record.ts";
 
 const secondPerson = () =>
@@ -118,8 +118,10 @@ export class UsersService {
     meta: RequestMeta,
   ): Promise<User> {
     return this.#db.asActor(actor, async (tx) => {
-      const before = await this.#lockManageable(tx, actor, id);
       const { placement, ...fields } = input;
+      // قفل المندوب قبل سطره، كما في كل عملية تعطيه شحنة
+      if (placement) await holdCourier(tx, id);
+      const before = await this.#lockManageable(tx, actor, id);
       if (placement) {
         await this.#assertCanGrant(tx, actor, placement);
         await this.#assertNoTakeover(tx, actor, before, placement.role);
