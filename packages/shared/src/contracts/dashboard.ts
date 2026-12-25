@@ -1,0 +1,113 @@
+/** أرقام الرئيسية والفروع */
+import { z } from "zod";
+import { id, idText, searchText } from "./fields.ts";
+
+const dayFlow = z.object({
+  created: z.number().int(),
+  outForDelivery: z.number().int(),
+  delivered: z.number().int(),
+  failed: z.number().int(),
+  returned: z.number().int(),
+  /** المبلغ المقبوض من الزبائن */
+  collected: z.number().int(),
+});
+export type DayFlow = z.infer<typeof dayFlow>;
+
+/** «الآن»: أين تقف الشحنات المفتوحة */
+const standing = z.object({
+  fresh: z.number().int(),
+  pickedUp: z.number().int(),
+  atWarehouse: z.number().int(),
+  inTransit: z.number().int(),
+  outForDelivery: z.number().int(),
+  /** مفتوحة وبلا حركة أكثر من LATE_HOURS */
+  late: z.number().int(),
+  needsArea: z.number().int(),
+});
+export type Standing = z.infer<typeof standing>;
+
+export const LATE_HOURS = 24;
+export const WEEK_DAYS = 7;
+
+const dayFilters = { regionId: idText.optional(), day: z.iso.date().optional() };
+export const overviewQuery = z.object({ ...dayFilters, branchId: idText.optional() });
+const named = z.object({ id, name: z.string() });
+
+export const overviewSchema = z.object({
+  /** اليوم المطلوب بتوقيت بغداد */
+  day: z.string(),
+  flow: dayFlow,
+  previous: dayFlow,
+  /** سبعة أيام آخرها اليوم المطلوب */
+  week: z.array(
+    z.object({ day: z.string(), delivered: z.number().int(), failed: z.number().int() }),
+  ),
+  now: standing,
+  regions: z.array(
+    named.extend({
+      branchCount: z.number().int(),
+      delivered: z.number().int(),
+      failed: z.number().int(),
+    }),
+  ),
+  mostLate: named.extend({ late: z.number().int() }).nullable(),
+  withoutManager: z.object({ count: z.number().int(), first: named.nullable() }),
+  /** لمن يحق له رؤية المستخدمين فقط */
+  people: z
+    .object({
+      active: z.number().int(),
+      couriers: z.number().int(),
+      withoutMfa: z.number().int(),
+      neverSignedIn: z.number().int(),
+      /** أُعيد ضبط خطوتيهم خلال آخر 24 ساعة */
+      mfaResets: z.number().int(),
+    })
+    .nullable(),
+});
+export type Overview = z.infer<typeof overviewSchema>;
+
+export const BRANCH_FILTERS = ["all", "late", "headless", "stopped"] as const;
+export type BranchFilter = (typeof BRANCH_FILTERS)[number];
+export const branchBoardQuery = z.object({
+  ...dayFilters,
+  branchId: idText.optional(),
+  q: searchText,
+  show: z.enum(BRANCH_FILTERS).default("all"),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  size: z.coerce.number().int().min(1).max(50).default(20),
+});
+export const branchBoardSchema = z.object({
+  /** الأكثر تأخراً أولاً */
+  items: z.array(
+    z.object({
+      id,
+      code: z.string(),
+      name: z.string(),
+      regionName: z.string().nullable(),
+      managerName: z.string().nullable(),
+      staffCount: z.number().int(),
+      isActive: z.boolean(),
+      late: z.number().int(),
+      atWarehouse: z.number().int(),
+      outForDelivery: z.number().int(),
+      delivered: z.number().int(),
+      failed: z.number().int(),
+      collected: z.number().int(),
+    }),
+  ),
+  total: z.number().int(),
+  counts: z.record(z.enum(BRANCH_FILTERS), z.number().int()),
+});
+export type BranchBoard = z.infer<typeof branchBoardSchema>;
+
+/** مندوبو فرع واحد اليوم */
+export const branchCourierSchema = z.object({
+  id: z.uuid(),
+  fullName: z.string(),
+  phone: z.string(),
+  /** بعهدته الآن */
+  holding: z.number().int(),
+  deliveredToday: z.number().int(),
+  collectedToday: z.number().int(),
+});
+export type BranchCourier = z.infer<typeof branchCourierSchema>;

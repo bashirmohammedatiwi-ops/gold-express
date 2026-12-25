@@ -1,150 +1,25 @@
+/** الشحنات */
 import { z } from "zod";
-import { id, idText, optionalText, phoneSchema, searchText, text } from "./contracts.ts";
-import { GOVERNORATE_CODES } from "./governorates.ts";
 import {
   DIRECTIONS,
   FAILURE_REASON_CODES,
   HOLDER_TYPES,
-  isShipmentNumber,
   OPERATION_CODES,
   STATUSES,
-} from "./shipment.ts";
-
-/** المبالغ أعداد صحيحة بالدينار */
-export const MAX_AMOUNT = 1_000_000_000;
-const amount = z
-  .number("اكتب المبلغ")
-  .int("المبلغ بالدينار بلا كسور")
-  .min(0, "المبلغ لا يكون سالباً")
-  .max(MAX_AMOUNT, "المبلغ كبير جداً");
-const governorate = z.enum(GOVERNORATE_CODES, "اختر المحافظة");
-
-// ─── المناطق ───
-export const areaCreateBody = z.object({
+} from "../shipment.ts";
+import { isShipmentNumber } from "../shipment-number.ts";
+import {
+  amount,
   governorate,
-  name: text(120, 2),
-  /** مركز المحافظة أو أطرافها، والسعر يختلف بينهما */
-  isCenter: z.boolean(),
-  branchId: id,
-});
-export const areaUpdateBody = areaCreateBody.extend({ isActive: z.boolean() }).partial();
-export const areaSchema = z.object({
   id,
-  governorate,
-  name: z.string(),
-  isCenter: z.boolean(),
-  branchId: id,
-  branchName: z.string(),
-  isActive: z.boolean(),
-});
-export type Area = z.infer<typeof areaSchema>;
+  idText,
+  optionalText,
+  phoneSchema,
+  searchText,
+  text,
+} from "./fields.ts";
+import { performanceSchema } from "./prices.ts";
 
-// ─── التجار ───
-export const merchantCreateBody = z.object({
-  name: text(160, 2),
-  phone: phoneSchema,
-  branchId: id,
-  priceListId: id.nullable(),
-  address: optionalText(300),
-  goodsType: optionalText(160),
-  /** جوابه المسبق: هل يفتح الزبون الطرد قبل الدفع؟ يُملأ به كل طلب جديد */
-  allowOpen: z.boolean(),
-});
-export const merchantUpdateBody = merchantCreateBody
-  .extend({
-    isActive: z.boolean(),
-    /** إلزامي عند الإيقاف */
-    stopReason: optionalText(300),
-  })
-  .partial();
-export const merchantSchema = z.object({
-  id,
-  name: z.string(),
-  phone: z.string(),
-  branchId: id,
-  branchName: z.string(),
-  priceListId: id.nullable(),
-  priceListName: z.string().nullable(),
-  address: z.string().nullable(),
-  goodsType: z.string().nullable(),
-  allowOpen: z.boolean(),
-  isActive: z.boolean(),
-  stopReason: z.string().nullable(),
-});
-export type Merchant = z.infer<typeof merchantSchema>;
-export const merchantListQuery = z.object({
-  q: searchText,
-  branchId: idText.optional(),
-  cursor: idText.optional(),
-});
-export const merchantListSchema = z.object({
-  items: z.array(merchantSchema),
-  nextCursor: z.number().int().nullable(),
-});
-export type MerchantList = z.infer<typeof merchantListSchema>;
-
-// ─── الأسعار ───
-export const priceListBody = z.object({ name: text(80, 2) });
-export const priceListSchema = z.object({ id, name: z.string(), merchantCount: z.number().int() });
-export type PriceList = z.infer<typeof priceListSchema>;
-
-const instant = z.iso.datetime({ offset: true, message: "التاريخ غير صحيح" });
-/**
- * السعر الأقرب للتاجر يفوز: سعره الخاص، ثم قائمته، ثم السعر العام.
- * fee = null ينهي السعر، فيرجع النظام إلى المستوى التالي.
- */
-const priceFields = z.object({
-  merchantId: id.nullable(),
-  priceListId: id.nullable(),
-  /** null يعني من أي فرع */
-  originBranchId: id.nullable(),
-  governorate,
-  isCenter: z.boolean(),
-  fee: amount.nullable(),
-});
-const oneOwner = (v: { merchantId: number | null; priceListId: number | null }) =>
-  v.merchantId === null || v.priceListId === null;
-const ONE_OWNER = { path: ["priceListId"], message: "السعر لتاجر أو لقائمة، وليس للاثنين" };
-
-export const pricePreviewBody = priceFields.refine(oneOwner, ONE_OWNER);
-export const priceSetBody = priceFields
-  .extend({ effectiveFrom: instant.nullable() })
-  .refine(oneOwner, ONE_OWNER);
-export const priceSchema = priceFields.extend({ id, effectiveFrom: z.string() });
-export type Price = z.infer<typeof priceSchema>;
-export const priceListQuery = z.object({
-  merchantId: idText.optional(),
-  priceListId: idText.optional(),
-});
-/** أثر السعر المقترح على شحنات آخر 30 يوماً */
-export const pricePreviewSchema = z.object({
-  shipments: z.number().int(),
-  before: z.number().int(),
-  after: z.number().int(),
-});
-
-/**
- * الأجرة كلها إيراد الشركة، والفروع لا تطلب بعضها شيئاً.
- * هذا رقم داخلي فقط: كم يُحسب من الأجرة لأداء الفرع الذي يوصل، والباقي لأداء فرع المصدر.
- */
-export const sharesSetBody = z.object({
-  /** null هو الافتراضي لكل الفروع */
-  branchId: id.nullable(),
-  isCenter: z.boolean(),
-  destinationShare: amount,
-  effectiveFrom: instant.nullable(),
-});
-export const sharesSchema = sharesSetBody.extend({ id, effectiveFrom: z.string() });
-export type Shares = z.infer<typeof sharesSchema>;
-
-export const quoteBody = z.object({ merchantId: id, areaId: id });
-const performanceSchema = z.object({ origin: z.number().int(), destination: z.number().int() });
-export const quoteSchema = z.object({
-  fee: z.number().int(),
-  performance: performanceSchema.nullable(),
-});
-
-// ─── الشحنات ───
 const shipmentFields = {
   recipientName: optionalText(160),
   recipientPhone: phoneSchema,
@@ -266,6 +141,7 @@ export const shipmentListQuery = z.object({
   branchId: idText.optional(),
   /** الموجودة في هذا الفرع الآن، وليس كل ما مر به */
   atBranchId: idText.optional(),
+  regionId: idText.optional(),
   stationId: idText.optional(),
   /** الشحنات التي بعهدة هذا المندوب الآن */
   courierId: z.uuid().optional(),

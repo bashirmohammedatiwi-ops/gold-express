@@ -26,7 +26,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   support: "متابعة ودعم",
   courier: "مندوب أو سائق",
   merchant: "تاجر",
-  partner: "وكيل أو شريك",
+  partner: "شريك",
   auditor: "مدقق",
 };
 
@@ -100,6 +100,23 @@ export const PERMISSIONS = [
   "shipments.operate",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
+
+export const PERMISSION_LABELS: Record<Permission, string> = {
+  "dashboard.use": "دخول لوحة التحكم",
+  "branches.read": "رؤية الفروع والمحطات",
+  "branches.write": "فتح الفروع والأقاليم وإيقافها",
+  "stations.write": "إضافة المحطات وتعديلها",
+  "users.read": "رؤية الفريق",
+  "users.write": "إضافة الموظفين وتعديلهم",
+  "audit.read": "سجل التغييرات",
+  "merchants.read": "رؤية التجار",
+  "merchants.write": "إضافة التجار وتعديلهم",
+  "prices.read": "رؤية الأسعار",
+  "prices.write": "تحديد الأسعار والمناطق",
+  "shipments.read": "رؤية الشحنات",
+  "shipments.write": "إضافة الشحنات وتعديلها",
+  "shipments.operate": "تنفيذ عمليات الشحنة",
+};
 
 const EVERY_STAFF: readonly Permission[] = [
   "dashboard.use",

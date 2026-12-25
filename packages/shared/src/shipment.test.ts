@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vitest";
-import type { Role } from "./access.ts";
 import {
   availableOperations,
   FINAL_STATUSES,
   isShipmentNumber,
   maskPhone,
   OPERATION_CODES,
+  type Role,
   refusal,
   type ShipmentState,
   shipmentNumber,
-} from "./shipment.ts";
+} from "./index.ts";
 
 const NAJAF = 1;
 const BASRA = 2;

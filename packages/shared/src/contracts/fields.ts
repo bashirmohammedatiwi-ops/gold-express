@@ -1,0 +1,59 @@
+/** حقول تتكرر في أكثر من طلب: النصوص والهواتف والأرقام والمبالغ */
+import { z } from "zod";
+import { GOVERNORATE_CODES } from "../governorates.ts";
+import { normalizeIraqiMobile, toLatinDigits } from "../phone.ts";
+
+/** محارف التحكم لا تقبلها القاعدة، والمحارف المخفية تنتج أسماء تبدو فارغة أو مكررة */
+const HIDDEN = /[\p{Cc}\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/gu;
+const clean = (value: string) =>
+  value.replace(HIDDEN, (char) => (/[\n\t]/.test(char) ? char : "")).trim();
+const cleanString = () => z.string().overwrite(clean);
+
+export const text = (max: number, min = 1) =>
+  cleanString()
+    .min(min, min === 1 ? "هذا الحقل مطلوب" : `أقل طول ${min} أحرف`)
+    .max(max, `أقصى طول ${max} حرفاً`);
+
+export const phoneSchema = z.string().transform((value, ctx) => {
+  const phone = normalizeIraqiMobile(value);
+  if (phone) return phone;
+  ctx.addIssue({ code: "custom", message: "رقم الموبايل غير صحيح، مثال: 07701234567" });
+  return z.NEVER;
+});
+
+/** هاتف اختياري يقبل الأرضي أيضاً */
+export const contactPhone = z
+  .string()
+  .trim()
+  .transform((v) => toLatinDigits(v).replace(/[\s\-()]/g, ""))
+  .refine((v) => v === "" || /^\+?\d{6,15}$/.test(v), "رقم الهاتف غير صحيح")
+  .transform((v) => (v === "" ? null : v))
+  .nullable();
+
+export const optionalText = (max: number) =>
+  cleanString()
+    .max(max, `أقصى طول ${max} حرفاً`)
+    .transform((v) => (v === "" ? null : v))
+    .nullable();
+
+/** نص بحث حر */
+export const searchText = cleanString().max(80).optional();
+
+/** أكبر رقم يقبله عمود integer في القاعدة */
+const MAX_ID = 2_147_483_647;
+export const id = z.number().int().positive().max(MAX_ID);
+/** الرقم نفسه عندما يصل نصاً في العنوان */
+export const idText = z.coerce.number().int().positive().max(MAX_ID);
+export const idParam = z.object({ id: idText });
+export const uuidParam = z.object({ id: z.uuid() });
+
+/** المبالغ أعداد صحيحة بالدينار */
+export const MAX_AMOUNT = 1_000_000_000;
+export const amount = z
+  .number("اكتب المبلغ")
+  .int("المبلغ بالدينار بلا كسور")
+  .min(0, "المبلغ لا يكون سالباً")
+  .max(MAX_AMOUNT, "المبلغ كبير جداً");
+export const governorate = z.enum(GOVERNORATE_CODES, "اختر المحافظة");
+
+export const instant = z.iso.datetime({ offset: true, message: "التاريخ غير صحيح" });

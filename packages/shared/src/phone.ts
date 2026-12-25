@@ -13,3 +13,7 @@ export function normalizeIraqiMobile(value: string): string | null {
     .replace(/^0/, "");
   return /^7\d{9}$/.test(digits) ? `0${digits}` : null;
 }
+
+/** 0770•••4567 */
+export const maskPhone = (phone: string): string =>
+  phone.length < 8 ? "•".repeat(phone.length) : `${phone.slice(0, 4)}•••${phone.slice(-4)}`;

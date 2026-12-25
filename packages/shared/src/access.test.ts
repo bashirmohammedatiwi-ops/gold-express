@@ -7,7 +7,7 @@ import {
   ROLE_SCOPES,
   ROLES,
   type TargetPlacement,
-} from "../src/index.ts";
+} from "./index.ts";
 
 const inBranch = (role: Placement["role"], branchId: number, region: number): TargetPlacement => ({
   role,
