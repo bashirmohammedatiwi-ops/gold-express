@@ -15,6 +15,7 @@ export * from "./contracts/prices.ts";
 export * from "./contracts/roles.ts";
 export * from "./contracts/shipments.ts";
 export * from "./contracts/users.ts";
+export * from "./customer-message.ts";
 export * from "./default-roles.ts";
 export * from "./delivery-figures.ts";
 export * from "./governorates.ts";
