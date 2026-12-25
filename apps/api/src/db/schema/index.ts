@@ -1,5 +1,6 @@
 export * from "./agreements.ts";
 export * from "./audit.ts";
+export * from "./customers.ts";
 export * from "./merchants.ts";
 export * from "./modules.ts";
 export * from "./organization.ts";

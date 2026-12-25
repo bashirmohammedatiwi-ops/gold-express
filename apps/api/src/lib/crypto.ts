@@ -34,6 +34,10 @@ export function temporaryPassword(): string {
 export const newToken = (): string => randomBytes(32).toString("base64url");
 export const sha256 = (value: string): string => createHash("sha256").update(value).digest("hex");
 
+/** بصمة يمكن مطابقتها ولا يمكن رجوعها إلى الأصل بلا المفتاح */
+export const fingerprint = (value: string, key: Buffer): string =>
+  createHmac("sha256", key).update(value).digest("base64url");
+
 // ─── تشفير الأسرار المحفوظة ───
 export function encryptSecret(plain: string, key: Buffer): string {
   const iv = randomBytes(12);

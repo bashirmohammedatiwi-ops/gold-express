@@ -4,6 +4,7 @@ export * from "./contracts/agreements.ts";
 export * from "./contracts/areas.ts";
 export * from "./contracts/audit.ts";
 export * from "./contracts/auth.ts";
+export * from "./contracts/customers.ts";
 export * from "./contracts/dashboard.ts";
 export * from "./contracts/error.ts";
 export * from "./contracts/fields.ts";

@@ -2,6 +2,7 @@
 import { lt, sql } from "drizzle-orm";
 import { type Db, onlyRow } from "./db/client.ts";
 import {
+  customerLookups,
   knownDevices,
   loginThrottle,
   processedRequests,
@@ -9,6 +10,9 @@ import {
   sessions,
 } from "./db/schema/index.ts";
 import { DEVICE_DAYS } from "./modules/auth/devices.ts";
+
+/** يكفي للتحقيق في شكوى زبون، وأطول من نافذة حدود الكشف */
+const LOOKUP_DAYS = 90;
 
 export function cleanUp(db: Db): Promise<void> {
   const before = (days: number) => new Date(Date.now() - days * 86_400_000);
@@ -22,6 +26,7 @@ export function cleanUp(db: Db): Promise<void> {
     await tx.delete(loginThrottle).where(lt(loginThrottle.lastAt, before(1)));
     await tx.delete(sessions).where(lt(sessions.expiresAt, before(30)));
     await tx.delete(knownDevices).where(lt(knownDevices.lastUsedAt, before(DEVICE_DAYS)));
+    await tx.delete(customerLookups).where(lt(customerLookups.at, before(LOOKUP_DAYS)));
     await tx.delete(processedRequests).where(lt(processedRequests.at, before(30)));
   });
 }

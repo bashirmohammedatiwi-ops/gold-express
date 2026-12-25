@@ -1,0 +1,61 @@
+/** هل بقي للموظف والتاجر بحث، وهل بقي لهما كشف عناوين زبائن غيرهما؟ */
+import { sql } from "drizzle-orm";
+import { onlyRow, type Tx } from "../../db/client.ts";
+import { customerCardSettings } from "../../db/schema/index.ts";
+
+/** التاجر الكبير يأخذ أكثر: هذا الضعف من معدل ما نستلمه منه يومياً */
+const PICKUPS_FACTOR = 3;
+
+type Usage = {
+  user_minute: number;
+  user_day: number;
+  merchant_strangers: number;
+  merchant_unused: number;
+  unsaved: number;
+  awaiting_pickup: number;
+  never_picked_up: number;
+};
+
+export interface Limits {
+  canSearch: boolean;
+  /** البحث عن رقم ليس في سجل التاجر */
+  canSearchStrangers: boolean;
+  canShare: boolean;
+  sharesAddresses: boolean;
+  /** البحث القادم هو الذي يستحق تنبيه الإدارة */
+  nextAlerts: boolean;
+}
+
+/** يقفل عدّ الموظف والتاجر حتى نهاية المعاملة، فلا يتجاوز الحدَّ طلبان معاً */
+export async function readLimits(tx: Tx, actorId: string, merchantId: number): Promise<Limits> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${actorId}, 0))`);
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext('customer_lookups'), ${merchantId}::int)`,
+  );
+  const most = onlyRow(await tx.select().from(customerCardSettings));
+  const usage = await tx.execute<Usage>(
+    sql`select * from customer_lookup_usage(${actorId}::uuid, ${merchantId}::int)`,
+  );
+  const used = onlyRow(usage.rows);
+
+  /** الحد الثابت يكفي أغلب التجار، فلا نحسب المعدل إلا عند تجاوزه */
+  const fitsMerchant = async (count: number, base: number) => {
+    if (count < base) return true;
+    const { rows } = await tx.execute<{ daily: string }>(
+      sql`select merchant_daily_pickups(${merchantId}::int) as daily`,
+    );
+    return count < Number(onlyRow(rows).daily) * PICKUPS_FACTOR;
+  };
+
+  return {
+    canSearch:
+      used.user_minute < most.userSearchesPerMinute && used.user_day < most.userSearchesPerDay,
+    canSearchStrangers: await fitsMerchant(used.merchant_strangers, most.merchantSearchesPerDay),
+    canShare:
+      used.unsaved < most.unsavedPerDay &&
+      used.never_picked_up < most.neverPickedUp &&
+      (await fitsMerchant(used.awaiting_pickup, most.awaitingPickup)),
+    sharesAddresses: most.sharesAddresses,
+    nextAlerts: used.merchant_unused + 1 === most.unusedSearchesAlert,
+  };
+}

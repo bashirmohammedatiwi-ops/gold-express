@@ -17,3 +17,10 @@ export function normalizeIraqiMobile(value: string): string | null {
 /** 0770•••4567 */
 export const maskPhone = (phone: string): string =>
   phone.length < 8 ? "•".repeat(phone.length) : `${phone.slice(0, 4)}•••${phone.slice(-4)}`;
+
+/** عشرة أرقام فأكثر متتالية، ولو بينها مسافات أو شرطات */
+const WRITTEN_PHONE = /[+(]*(?:[\d٠-٩۰-۹][\s\-().]*){9,}[\d٠-٩۰-۹]/g;
+
+/** يحذف أي هاتف كُتب داخل نص */
+export const withoutPhones = (text: string): string =>
+  text.replace(WRITTEN_PHONE, "").replace(/\s+/g, " ").trim();

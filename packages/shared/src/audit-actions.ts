@@ -37,6 +37,8 @@ export const AUDIT_ACTIONS = {
   "price.list_created": "أضاف قائمة أسعار",
   "price.set": "حدد سعراً",
   "price.shares_set": "حدد قياس أداء الفروع",
+  "customer.many_unused_lookups": "بحث كثيراً عن زبائن بلا شحنات",
+  "customer.address_refused": "طلب عنوان زبون بلا بحث سابق",
   "shipment.phone_revealed": "كشف رقم الزبون",
 } as const;
 
@@ -108,6 +110,7 @@ export const AUDIT_GROUP_LABELS = {
   price: "الأسعار",
   area: "المناطق",
   shipment: "أرقام الزبائن",
+  customer: "البحث عن الزبائن",
 } as const;
 type AuditGroup = keyof typeof AUDIT_GROUP_LABELS;
 export const AUDIT_GROUPS = Object.keys(AUDIT_GROUP_LABELS) as [AuditGroup, ...AuditGroup[]];

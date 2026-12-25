@@ -7,6 +7,7 @@ import { agreementsModule } from "./agreements/agreements.routes.ts";
 import { areasModule } from "./areas/areas.routes.ts";
 import { auditModule } from "./audit/audit.routes.ts";
 import { authModule } from "./auth/auth.routes.ts";
+import { customersModule } from "./customers/customers.routes.ts";
 import { dashboardModule } from "./dashboard/dashboard.routes.ts";
 import { merchantsModule } from "./merchants/merchants.routes.ts";
 import { moduleSwitchesModule } from "./module-switches/module-switches.routes.ts";
@@ -27,6 +28,7 @@ export const MODULES: readonly Module[] = [
   pricesModule,
   agreementsModule,
   shipmentsModule,
+  customersModule,
   auditModule,
   moduleSwitchesModule,
 ];

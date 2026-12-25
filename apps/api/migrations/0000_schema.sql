@@ -53,6 +53,31 @@ CREATE TABLE "audit_log" (
 	CONSTRAINT "audit_log_id_at_pk" PRIMARY KEY("id","at")
 ) PARTITION BY RANGE ("at");
 --> statement-breakpoint
+CREATE TABLE "customer_card_settings" (
+	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
+	"shares_addresses" boolean DEFAULT true NOT NULL,
+	"user_searches_per_minute" integer DEFAULT 30 NOT NULL,
+	"user_searches_per_day" integer DEFAULT 1000 NOT NULL,
+	"merchant_searches_per_day" integer DEFAULT 50 NOT NULL,
+	"unused_searches_alert" integer DEFAULT 30 NOT NULL,
+	"unsaved_per_day" integer DEFAULT 10 NOT NULL,
+	"awaiting_pickup" integer DEFAULT 20 NOT NULL,
+	"never_picked_up" integer DEFAULT 60 NOT NULL,
+	CONSTRAINT "customer_card_settings_one_row" CHECK ("customer_card_settings"."id" = 1)
+);
+--> statement-breakpoint
+CREATE TABLE "customer_lookups" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"at" timestamp with time zone DEFAULT now() NOT NULL,
+	"actor_id" uuid NOT NULL,
+	"merchant_id" integer NOT NULL,
+	"masked_phone" text NOT NULL,
+	"phone_fingerprint" text NOT NULL,
+	"source" text NOT NULL,
+	"accepted_at" timestamp with time zone,
+	"shipment_id" bigint
+);
+--> statement-breakpoint
 CREATE TABLE "areas" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "areas_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"governorate" text NOT NULL,
@@ -395,6 +420,9 @@ ALTER TABLE "agreements" ADD CONSTRAINT "agreements_store_of_merchant" FOREIGN K
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_actor_id_users_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_region_id_regions_id_fk" FOREIGN KEY ("region_id") REFERENCES "public"."regions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "customer_lookups" ADD CONSTRAINT "customer_lookups_actor_id_users_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "customer_lookups" ADD CONSTRAINT "customer_lookups_merchant_id_merchants_id_fk" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "customer_lookups" ADD CONSTRAINT "customer_lookups_shipment_id_shipments_id_fk" FOREIGN KEY ("shipment_id") REFERENCES "public"."shipments"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "areas" ADD CONSTRAINT "areas_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "merchants" ADD CONSTRAINT "merchants_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "merchants" ADD CONSTRAINT "merchants_price_list_id_price_lists_id_fk" FOREIGN KEY ("price_list_id") REFERENCES "public"."price_lists"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -448,6 +476,10 @@ CREATE INDEX "audit_log_actor_idx" ON "audit_log" USING btree ("actor_id","id" D
 CREATE INDEX "audit_log_region_idx" ON "audit_log" USING btree ("region_id","id" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "audit_log_entity_idx" ON "audit_log" USING btree ("entity_id","id" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "audit_log_mfa_resets_idx" ON "audit_log" USING btree ("at") WHERE "audit_log"."action" = 'user.mfa_reset';--> statement-breakpoint
+CREATE INDEX "customer_lookups_actor_idx" ON "customer_lookups" USING btree ("actor_id","at");--> statement-breakpoint
+CREATE INDEX "customer_lookups_merchant_idx" ON "customer_lookups" USING btree ("merchant_id","at");--> statement-breakpoint
+CREATE INDEX "customer_lookups_phone_idx" ON "customer_lookups" USING btree ("phone_fingerprint");--> statement-breakpoint
+CREATE INDEX "customer_lookups_at_idx" ON "customer_lookups" USING btree ("at");--> statement-breakpoint
 CREATE UNIQUE INDEX "areas_governorate_name" ON "areas" USING btree ("governorate","name");--> statement-breakpoint
 CREATE INDEX "merchants_branch_idx" ON "merchants" USING btree ("branch_id");--> statement-breakpoint
 CREATE INDEX "stores_branch_idx" ON "stores" USING btree ("branch_id");--> statement-breakpoint
@@ -466,6 +498,7 @@ CREATE INDEX "shipments_merchant_idx" ON "shipments" USING btree ("merchant_id",
 CREATE INDEX "shipments_status_idx" ON "shipments" USING btree ("status","id");--> statement-breakpoint
 CREATE INDEX "shipments_origin_idx" ON "shipments" USING btree ("origin_branch_id","id");--> statement-breakpoint
 CREATE INDEX "shipments_destination_idx" ON "shipments" USING btree ("destination_branch_id","id");--> statement-breakpoint
+CREATE INDEX "shipments_destination_merchant_idx" ON "shipments" USING btree ("destination_branch_id","merchant_id","id");--> statement-breakpoint
 CREATE INDEX "shipments_holder_idx" ON "shipments" USING btree ("holder_user_id") WHERE "shipments"."holder_user_id" is not null;--> statement-breakpoint
 CREATE INDEX "shipments_station_idx" ON "shipments" USING btree ("station_id") WHERE "shipments"."station_id" is not null;--> statement-breakpoint
 CREATE INDEX "shipments_open_idx" ON "shipments" USING btree ("current_branch_id","status","status_changed_at") WHERE "shipments"."status" in ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery');--> statement-breakpoint
