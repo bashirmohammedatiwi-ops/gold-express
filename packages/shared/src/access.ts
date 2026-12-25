@@ -52,6 +52,13 @@ export const SCOPE_LABELS: Record<Scope, string> = {
   branch: "فرع",
 };
 
+export const STATION_KINDS = ["pickup_point", "hub"] as const;
+export type StationKind = (typeof STATION_KINDS)[number];
+export const STATION_KIND_LABELS: Record<StationKind, string> = {
+  pickup_point: "نقطة استلام",
+  hub: "مركز فرز",
+};
+
 /** النطاقات المسموحة لكل دور */
 export const ROLE_SCOPES: Record<Role, readonly Scope[]> = {
   hq_admin: ["company"],
@@ -80,23 +87,50 @@ export const PERMISSIONS = [
   "dashboard.use",
   "branches.read",
   "branches.write",
+  "stations.write",
   "users.read",
   "users.write",
   "audit.read",
+  "merchants.read",
+  "merchants.write",
+  "prices.read",
+  "prices.write",
+  "shipments.read",
+  "shipments.write",
+  "shipments.operate",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
+const EVERY_STAFF: readonly Permission[] = [
+  "dashboard.use",
+  "branches.read",
+  "merchants.read",
+  "shipments.read",
+];
+const MANAGER: readonly Permission[] = [
+  ...EVERY_STAFF,
+  "users.read",
+  "users.write",
+  "audit.read",
+  "merchants.write",
+  "stations.write",
+  "prices.read",
+  "shipments.write",
+  "shipments.operate",
+];
+
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   hq_admin: PERMISSIONS,
-  region_manager: ["dashboard.use", "branches.read", "users.read", "users.write", "audit.read"],
-  branch_manager: ["dashboard.use", "branches.read", "users.read", "users.write", "audit.read"],
-  operations: ["dashboard.use", "branches.read"],
-  accountant: ["dashboard.use", "branches.read"],
-  support: ["dashboard.use", "branches.read"],
-  courier: [],
+  region_manager: MANAGER,
+  branch_manager: MANAGER,
+  operations: [...EVERY_STAFF, "shipments.write", "shipments.operate"],
+  accountant: [...EVERY_STAFF, "prices.read"],
+  support: [...EVERY_STAFF, "shipments.operate"],
+  // المندوب ينفذ عملياته بالمسح. قراءة مهامه تأتي مع تطبيقه
+  courier: ["shipments.operate"],
   merchant: [],
   partner: [],
-  auditor: ["dashboard.use", "branches.read", "users.read", "audit.read"],
+  auditor: [...EVERY_STAFF, "users.read", "audit.read", "prices.read"],
 };
 
 export function can(role: Role, permission: Permission): boolean {

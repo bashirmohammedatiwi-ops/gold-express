@@ -157,7 +157,7 @@ export class AuthService {
       else if (user.mustChangePassword) stage = "change_password";
       else if (!mfaEnabled && requiresMfa(user.role)) stage = "setup_mfa";
 
-      const { id, fullName, phone, role, scope, regionId, branchId } = user;
+      const { id, fullName, phone, role, scope, regionId, branchId, stationId } = user;
       return {
         sessionId: session.id,
         stage,
@@ -169,6 +169,7 @@ export class AuthService {
           regionId,
           branchId,
           branchRegionId: branch?.regionId ?? null,
+          stationId,
         },
         me: {
           stage,

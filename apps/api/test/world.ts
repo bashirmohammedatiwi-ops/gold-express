@@ -37,12 +37,17 @@ export async function createWorld() {
   const db = new Db(APP_URL);
   const owner = new Client({ connectionString: OWNER_URL });
   await owner.connect();
-  await owner.query("alter table audit_log disable trigger audit_log_no_change");
+  const protect = async (state: "enable" | "disable") => {
+    await owner.query(`alter table audit_log ${state} trigger audit_log_no_change`);
+    await owner.query(`alter table shipment_events ${state} trigger shipment_events_no_change`);
+  };
+  await protect("disable");
   await owner.query(
-    `truncate regions, branches, users, sessions, recovery_codes, login_throttle, audit_log
+    `truncate regions, branches, users, sessions, recovery_codes, login_throttle, audit_log,
+       price_lists
      restart identity cascade`,
   );
-  await owner.query("alter table audit_log enable trigger audit_log_no_change");
+  await protect("enable");
 
   const passwordHash = await hashPassword(PASSWORD);
   let next = 0;

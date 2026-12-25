@@ -22,6 +22,7 @@ export class Db {
   asActor<T>(actor: Actor, run: (tx: Tx) => Promise<T>): Promise<T> {
     return this.#scoped(
       actor.scope,
+      actor.role,
       actor.id,
       actor.scope === "branch" ? actor.branchRegionId : actor.regionId,
       actor.branchId,
@@ -31,7 +32,7 @@ export class Db {
 
   /** للدخول والمهام الداخلية فقط، حيث لا يوجد مستخدم معروف بعد */
   asSystem<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.#scoped("system", null, null, null, run);
+    return this.#scoped("system", "", null, null, null, run);
   }
 
   async ping(): Promise<void> {
@@ -44,6 +45,7 @@ export class Db {
 
   #scoped<T>(
     scope: string,
+    role: string,
     userId: string | null,
     regionId: number | null,
     branchId: number | null,
@@ -52,6 +54,7 @@ export class Db {
     return this.#db.transaction(async (tx) => {
       await tx.execute(sql`select
         set_config('app.scope', ${scope}, true),
+        set_config('app.role', ${role}, true),
         set_config('app.user_id', ${userId ?? ""}, true),
         set_config('app.region_id', ${regionId?.toString() ?? ""}, true),
         set_config('app.branch_id', ${branchId?.toString() ?? ""}, true)`);

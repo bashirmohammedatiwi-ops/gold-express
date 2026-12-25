@@ -1,11 +1,11 @@
 /** شكل الطلبات والردود، مشترك بين السيرفر والواجهة */
 import { z } from "zod";
-import { ROLE_SCOPES, ROLES, SCOPES } from "./access.ts";
+import { ROLE_SCOPES, ROLES, SCOPES, STATION_KINDS } from "./access.ts";
 import { AUDIT_ACTION_CODES } from "./audit.ts";
 import { GOVERNORATE_CODES } from "./governorates.ts";
 import { normalizeIraqiMobile, toLatinDigits } from "./phone.ts";
 
-const text = (max: number, min = 1) =>
+export const text = (max: number, min = 1) =>
   z
     .string()
     .trim()
@@ -28,7 +28,7 @@ const contactPhone = z
   .transform((v) => (v === "" ? null : v))
   .nullable();
 
-const optionalText = (max: number) =>
+export const optionalText = (max: number) =>
   z
     .string()
     .trim()
@@ -36,7 +36,7 @@ const optionalText = (max: number) =>
     .transform((v) => (v === "" ? null : v))
     .nullable();
 
-const id = z.number().int().positive();
+export const id = z.number().int().positive();
 export const idParam = z.object({ id: z.coerce.number().int().positive() });
 export const uuidParam = z.object({ id: z.uuid() });
 
@@ -137,12 +137,40 @@ export const branchSchema = z.object({
 });
 export type Branch = z.infer<typeof branchSchema>;
 
+// ─── المحطات ───
+export const stationCreateBody = z.object({
+  branchId: id,
+  name: text(120, 2),
+  kind: z.enum(STATION_KINDS, "اختر النوع"),
+  address: optionalText(300),
+});
+/** المحطة لا تنتقل بين الفروع، لأن موظفيها وشحناتها مرتبطون بفرعها */
+export const stationUpdateBody = stationCreateBody
+  .omit({ branchId: true })
+  .extend({ isActive: z.boolean() })
+  .partial();
+export const stationSchema = z.object({
+  id,
+  branchId: id,
+  branchName: z.string(),
+  name: z.string(),
+  kind: z.enum(STATION_KINDS),
+  address: z.string().nullable(),
+  isActive: z.boolean(),
+  staffCount: z.number().int(),
+  /** الشحنات الموجودة فيها الآن */
+  shipmentCount: z.number().int(),
+});
+export type Station = z.infer<typeof stationSchema>;
+
 // ─── المستخدمون ───
 const placementFields = {
   role: z.enum(ROLES, "اختر الدور"),
   scope: z.enum(SCOPES, "اختر النطاق"),
   regionId: id.nullable(),
   branchId: id.nullable(),
+  /** اختياري: يربط موظف المخزن بمحطة داخل فرعه */
+  stationId: id.nullable().default(null),
 };
 
 function checkPlacement(
@@ -157,6 +185,9 @@ function checkPlacement(
   }
   if ((value.scope === "branch") !== (value.branchId !== null)) {
     ctx.addIssue({ code: "custom", path: ["branchId"], message: "اختر الفرع" });
+  }
+  if (value.stationId !== null && value.branchId === null) {
+    ctx.addIssue({ code: "custom", path: ["stationId"], message: "المحطة لموظفي الفروع فقط" });
   }
 }
 
@@ -187,6 +218,8 @@ export const userSchema = z.object({
   regionName: z.string().nullable(),
   branchId: id.nullable(),
   branchName: z.string().nullable(),
+  stationId: id.nullable(),
+  stationName: z.string().nullable(),
   isActive: z.boolean(),
   mfaEnabled: z.boolean(),
   mustChangePassword: z.boolean(),
@@ -217,9 +250,15 @@ export const userWithPasswordSchema = z.object({
 });
 export type UserWithPassword = z.infer<typeof userWithPasswordSchema>;
 
+export const overviewQuery = z.object({
+  branchId: z.coerce.number().int().positive().optional(),
+});
+
 // ─── سجل التغييرات ───
 export const auditListQuery = z.object({
-  group: z.enum(["auth", "branch", "region", "user"]).optional(),
+  group: z
+    .enum(["auth", "branch", "region", "user", "merchant", "area", "price", "shipment", "station"])
+    .optional(),
   branchId: z.coerce.number().int().positive().optional(),
   userId: z.uuid().optional(),
   cursor: z.coerce.number().int().positive().optional(),
@@ -243,15 +282,70 @@ export const auditListSchema = z.object({
 export type AuditList = z.infer<typeof auditListSchema>;
 
 // ─── الرئيسية ───
+const dayFlow = z.object({
+  created: z.number().int(),
+  outForDelivery: z.number().int(),
+  delivered: z.number().int(),
+  failed: z.number().int(),
+  returned: z.number().int(),
+  /** المبلغ المقبوض من الزبائن */
+  collected: z.number().int(),
+});
+export type DayFlow = z.infer<typeof dayFlow>;
+
+/** «الآن»: أين تقف الشحنات المفتوحة */
+const standing = z.object({
+  fresh: z.number().int(),
+  pickedUp: z.number().int(),
+  atWarehouse: z.number().int(),
+  inTransit: z.number().int(),
+  outForDelivery: z.number().int(),
+  /** مفتوحة وبلا حركة أكثر من LATE_HOURS */
+  late: z.number().int(),
+  needsArea: z.number().int(),
+});
+export type Standing = z.infer<typeof standing>;
+
+export const LATE_HOURS = 24;
+
 export const overviewSchema = z.object({
-  activeBranches: z.number().int(),
-  activeUsers: z.number().int(),
-  activeCouriers: z.number().int(),
-  branchesWithoutManager: z.array(z.object({ id, name: z.string() })),
-  usersWithoutMfa: z.number().int(),
-  usersNeverSignedIn: z.number().int(),
+  today: dayFlow,
+  yesterday: dayFlow,
+  now: standing,
+  /** مرتبة حسب المشكلة: الأكثر تأخراً أولاً */
+  branches: z.array(
+    z.object({
+      id,
+      code: z.string(),
+      name: z.string(),
+      regionId: id.nullable(),
+      managerName: z.string().nullable(),
+      now: standing,
+      deliveredToday: z.number().int(),
+      failedToday: z.number().int(),
+      collectedToday: z.number().int(),
+    }),
+  ),
+  people: z.object({
+    active: z.number().int(),
+    couriers: z.number().int(),
+    withoutMfa: z.number().int(),
+    neverSignedIn: z.number().int(),
+  }),
 });
 export type Overview = z.infer<typeof overviewSchema>;
+
+/** مندوبو فرع واحد اليوم */
+export const branchCourierSchema = z.object({
+  id: z.uuid(),
+  fullName: z.string(),
+  phone: z.string(),
+  /** بعهدته الآن */
+  holding: z.number().int(),
+  deliveredToday: z.number().int(),
+  collectedToday: z.number().int(),
+});
+export type BranchCourier = z.infer<typeof branchCourierSchema>;
 
 export const errorSchema = z.object({
   code: z.string(),

@@ -18,12 +18,20 @@ import {
 import { and, desc, eq, ilike, isNull, lt, or, type SQL } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../db/client.ts";
-import { branches, loginThrottle, recoveryCodes, regions, sessions, users } from "../db/schema.ts";
+import {
+  branches,
+  loginThrottle,
+  recoveryCodes,
+  regions,
+  sessions,
+  stations,
+  users,
+} from "../db/schema.ts";
 import type { Actor, RequestMeta } from "../lib/actor.ts";
 import { changes, writeAudit } from "../lib/audit.ts";
 import { hashPassword, temporaryPassword } from "../lib/crypto.ts";
 import { forbidden, invalidField, notFound } from "../lib/errors.ts";
-import { usersInScope } from "./scope.ts";
+import { escapeLike, usersInScope } from "./scope.ts";
 
 const PAGE = 50;
 
@@ -33,6 +41,7 @@ interface Joined {
   branchName: string | null;
   branchRegionId: number | null;
   regionName: string | null;
+  stationName: string | null;
 }
 
 const placementOf = (row: Joined): TargetPlacement => ({
@@ -57,6 +66,8 @@ const toView = (actor: Actor, row: Joined): User => ({
   regionName: row.regionName,
   branchId: row.user.branchId,
   branchName: row.branchName,
+  stationId: row.user.stationId,
+  stationName: row.stationName,
   isActive: row.user.isActive,
   mfaEnabled: row.user.mfaEnabledAt !== null,
   mustChangePassword: row.user.mustChangePassword,
@@ -72,10 +83,9 @@ const describe = (row: Joined) => ({
   scope: SCOPE_LABELS[row.user.scope],
   region: row.regionName,
   branch: row.branchName,
+  station: row.stationName,
   isActive: row.user.isActive,
 });
-
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
 function selectUsers(tx: Tx, where: SQL | undefined) {
   return tx
@@ -84,10 +94,12 @@ function selectUsers(tx: Tx, where: SQL | undefined) {
       branchName: branches.name,
       branchRegionId: branches.regionId,
       regionName: regions.name,
+      stationName: stations.name,
     })
     .from(users)
     .leftJoin(branches, eq(branches.id, users.branchId))
     .leftJoin(regions, eq(regions.id, users.regionId))
+    .leftJoin(stations, eq(stations.id, users.stationId))
     .where(where);
 }
 
@@ -213,13 +225,23 @@ export class UsersService {
     });
   }
 
-  async #assertCanGrant(tx: Tx, actor: Actor, target: Placement): Promise<void> {
+  async #assertCanGrant(
+    tx: Tx,
+    actor: Actor,
+    target: Placement & { stationId: number | null },
+  ): Promise<void> {
     let branchRegionId: number | null = null;
     if (target.branchId !== null) {
       // الفرع خارج النطاق لا يظهر في هذه القراءة أصلاً
       const [branch] = await tx.select().from(branches).where(eq(branches.id, target.branchId));
       if (!branch) throw invalidField("branchId", "الفرع غير موجود");
       branchRegionId = branch.regionId;
+    }
+    if (target.stationId !== null) {
+      const [station] = await tx.select().from(stations).where(eq(stations.id, target.stationId));
+      if (station?.branchId !== target.branchId) {
+        throw invalidField("stationId", "المحطة ليست من هذا الفرع");
+      }
     }
     if (target.regionId !== null) {
       const [region] = await tx.select().from(regions).where(eq(regions.id, target.regionId));

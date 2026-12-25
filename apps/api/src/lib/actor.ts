@@ -5,6 +5,7 @@ export interface Actor extends Placement {
   id: string;
   fullName: string;
   branchRegionId: number | null;
+  stationId: number | null;
 }
 
 export interface RequestMeta {

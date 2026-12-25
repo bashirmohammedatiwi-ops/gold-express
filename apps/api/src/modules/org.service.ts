@@ -1,13 +1,27 @@
-import type { Branch, branchCreateBody, branchUpdateBody, Overview, Region } from "@dahab/shared";
-import { GOVERNORATES, MFA_REQUIRED_ROLES } from "@dahab/shared";
-import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import type {
+  Branch,
+  BranchCourier,
+  branchCreateBody,
+  branchUpdateBody,
+  DayFlow,
+  Overview,
+  Region,
+  Standing,
+  Station,
+  Status,
+  stationCreateBody,
+  stationUpdateBody,
+} from "@dahab/shared";
+import { GOVERNORATES, MFA_REQUIRED_ROLES, STATION_KIND_LABELS } from "@dahab/shared";
+import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import type { z } from "zod";
 import type { Db, Tx } from "../db/client.ts";
-import { branches, regions, users } from "../db/schema.ts";
+import { branchDays, branches, regions, shipments, stations, users } from "../db/schema.ts";
 import type { Actor, RequestMeta } from "../lib/actor.ts";
 import { changes, writeAudit } from "../lib/audit.ts";
 import { invalidField, notFound } from "../lib/errors.ts";
-import { branchesInScope, usersInScope } from "./scope.ts";
+import { branchesInScope, IS_LATE, IS_OPEN, inBranches, usersInScope } from "./scope.ts";
 
 type BranchRow = typeof branches.$inferSelect;
 
@@ -167,33 +181,252 @@ export class OrgService {
     });
   }
 
-  // ─── الرئيسية ───
-  overview(actor: Actor): Promise<Overview> {
+  // ─── المحطات ───
+  listStations(actor: Actor): Promise<Station[]> {
+    return this.#db.asActor(actor, (tx) =>
+      tx
+        .select({
+          id: stations.id,
+          branchId: stations.branchId,
+          branchName: branches.name,
+          name: stations.name,
+          kind: stations.kind,
+          address: stations.address,
+          isActive: stations.isActive,
+          staffCount: sql<number>`(select count(*)::int from ${users}
+            where ${users.stationId} = ${stations.id} and ${users.isActive})`,
+          shipmentCount: sql<number>`(select count(*)::int from ${shipments}
+            where ${shipments.stationId} = ${stations.id})`,
+        })
+        .from(stations)
+        .innerJoin(branches, eq(branches.id, stations.branchId))
+        .where(inBranches(actor, stations.branchId))
+        .orderBy(asc(branches.name), asc(stations.name)),
+    );
+  }
+
+  createStation(actor: Actor, input: z.output<typeof stationCreateBody>, meta: RequestMeta) {
     return this.#db.asActor(actor, async (tx) => {
+      const [branch] = await tx
+        .select()
+        .from(branches)
+        .where(and(eq(branches.id, input.branchId), branchesInScope(actor)));
+      if (!branch) throw invalidField("branchId", "الفرع غير موجود");
+      const [row] = await tx.insert(stations).values(input).returning();
+      if (!row) throw new Error("insert returned no row");
+      await writeAudit(tx, meta, {
+        actor,
+        action: "station.created",
+        entity: { id: row.id, label: row.name },
+        branchId: row.branchId,
+        after: { ...describeStation(row), branch: branch.name },
+      });
+      return { id: row.id };
+    });
+  }
+
+  updateStation(
+    actor: Actor,
+    id: number,
+    input: z.output<typeof stationUpdateBody>,
+    meta: RequestMeta,
+  ): Promise<void> {
+    return this.#db.asActor(actor, async (tx) => {
+      const [before] = await tx
+        .select()
+        .from(stations)
+        .where(and(eq(stations.id, id), inBranches(actor, stations.branchId)))
+        .for("update");
+      if (!before) throw notFound("المحطة");
+      const diff = changes(describeStation(before), describeStation({ ...before, ...input }));
+      if (!diff) return;
+      await tx.update(stations).set(input).where(eq(stations.id, id));
+      await writeAudit(tx, meta, {
+        actor,
+        action: "station.updated",
+        entity: { id, label: input.name ?? before.name },
+        branchId: before.branchId,
+        ...diff,
+      });
+    });
+  }
+
+  /** عمل مندوبي الفرع اليوم */
+  branchCouriers(actor: Actor, branchId: number): Promise<BranchCourier[]> {
+    return this.#db.asActor(actor, async (tx) => {
+      const [branch] = await tx
+        .select({ id: branches.id })
+        .from(branches)
+        .where(and(eq(branches.id, branchId), branchesInScope(actor)));
+      if (!branch) throw notFound("الفرع");
+      const midnight = sql`date_trunc('day', now(), 'Asia/Baghdad')`;
+      const today = tx
+        .select({
+          courierId: shipments.courierId,
+          delivered: sql<number>`count(*)::int`.as("delivered"),
+          collected: sql<number>`sum(${shipments.codAmount})`.mapWith(Number).as("collected"),
+        })
+        .from(shipments)
+        .where(
+          and(
+            eq(shipments.currentBranchId, branchId),
+            eq(shipments.status, "delivered"),
+            sql`${shipments.statusChangedAt} >= ${midnight}`,
+          ),
+        )
+        .groupBy(shipments.courierId)
+        .as("today");
+      const holding = tx
+        .select({
+          holderId: shipments.holderUserId,
+          held: sql<number>`count(*)::int`.as("held"),
+        })
+        .from(shipments)
+        .where(sql`${shipments.holderUserId} is not null`)
+        .groupBy(shipments.holderUserId)
+        .as("holding");
+      return tx
+        .select({
+          id: users.id,
+          fullName: users.fullName,
+          phone: users.phone,
+          holding: sql<number>`coalesce(${holding.held}, 0)`,
+          deliveredToday: sql<number>`coalesce(${today.delivered}, 0)`,
+          collectedToday: sql<number>`coalesce(${today.collected}, 0)`.mapWith(Number),
+        })
+        .from(users)
+        .leftJoin(today, eq(today.courierId, users.id))
+        .leftJoin(holding, eq(holding.holderId, users.id))
+        .where(and(eq(users.branchId, branchId), eq(users.role, "courier"), users.isActive))
+        .orderBy(desc(holding.held), asc(users.fullName));
+    });
+  }
+
+  // ─── الرئيسية ───
+  /** branchId ينزل من لوحة الشركة إلى لوحة فرع واحد */
+  overview(actor: Actor, branchId?: number): Promise<Overview> {
+    return this.#db.asActor(actor, async (tx) => {
+      const own = and(branchesInScope(actor), branchId ? eq(branches.id, branchId) : undefined);
+      const open = await this.#selectBranches(tx, own);
+      if (branchId && open.length === 0) throw notFound("الفرع");
+      const ids = open.map((b) => b.id);
+      const inIds = (column: PgColumn) => (ids.length ? inArray(column, ids) : sql`false`);
+
+      const today = sql`(now() at time zone 'Asia/Baghdad')::date`;
+      const days = await tx
+        .select({ isToday: sql<boolean>`${branchDays.day} = ${today}`, row: branchDays })
+        .from(branchDays)
+        .where(and(inIds(branchDays.branchId), sql`${branchDays.day} >= ${today} - 1`));
+
+      const count = (condition: SQL) => sql<number>`count(*) filter (where ${condition})::int`;
+      const is = (status: Status) => count(sql`${shipments.status} = ${status}`);
+      const standings = await tx
+        .select({
+          branchId: shipments.currentBranchId,
+          fresh: is("new"),
+          pickedUp: is("picked_up"),
+          atWarehouse: is("at_warehouse"),
+          inTransit: is("in_transit"),
+          outForDelivery: is("out_for_delivery"),
+          late: count(IS_LATE),
+        })
+        .from(shipments)
+        .where(and(inIds(shipments.currentBranchId), IS_OPEN))
+        .groupBy(shipments.currentBranchId);
+      const unplaced = await tx
+        .select({ branchId: shipments.originBranchId, n: sql<number>`count(*)::int` })
+        .from(shipments)
+        .where(and(isNull(shipments.areaId), IS_OPEN, inIds(shipments.originBranchId)))
+        .groupBy(shipments.originBranchId);
+
+      const standingOf = (id: number): Standing => {
+        const row = standings.find((s) => s.branchId === id);
+        return {
+          fresh: row?.fresh ?? 0,
+          pickedUp: row?.pickedUp ?? 0,
+          atWarehouse: row?.atWarehouse ?? 0,
+          inTransit: row?.inTransit ?? 0,
+          outForDelivery: row?.outForDelivery ?? 0,
+          late: row?.late ?? 0,
+          needsArea: unplaced.find((u) => u.branchId === id)?.n ?? 0,
+        };
+      };
+      const flow = (isToday: boolean): DayFlow => {
+        const rows = days.filter((d) => d.isToday === isToday).map((d) => d.row);
+        return sumFields(rows, DAY_FIELDS);
+      };
+
       const [people] = await tx
         .select({
           active: sql<number>`count(*)::int`,
-          couriers: sql<number>`count(*) filter (where ${users.role} = 'courier')::int`,
-          withoutMfa: sql<number>`count(*) filter (where ${users.mfaEnabledAt} is null
-            and ${inArray(users.role, [...MFA_REQUIRED_ROLES])})::int`,
-          neverSignedIn: sql<number>`count(*) filter (where ${users.lastLoginAt} is null)::int`,
+          couriers: count(sql`${users.role} = 'courier'`),
+          withoutMfa: count(
+            sql`${users.mfaEnabledAt} is null and ${inArray(users.role, [...MFA_REQUIRED_ROLES])}`,
+          ),
+          neverSignedIn: count(sql`${users.lastLoginAt} is null`),
         })
         .from(users)
-        .where(and(usersInScope(actor), eq(users.isActive, true)));
-      const open = await this.#selectBranches(
-        tx,
-        and(branchesInScope(actor), eq(branches.isActive, true)),
-      );
+        .where(
+          and(
+            branchId ? eq(users.branchId, branchId) : usersInScope(actor),
+            eq(users.isActive, true),
+          ),
+        );
+
+      const rows = open
+        .filter((b) => b.isActive)
+        .map((b) => {
+          const day = days.find((d) => d.isToday && d.row.branchId === b.id)?.row;
+          return {
+            id: b.id,
+            code: b.code,
+            name: b.name,
+            regionId: b.regionId,
+            managerName: b.managerName,
+            now: standingOf(b.id),
+            deliveredToday: day?.delivered ?? 0,
+            failedToday: day?.failed ?? 0,
+            collectedToday: day?.collected ?? 0,
+          };
+        })
+        .sort((a, b) => b.now.late - a.now.late || a.name.localeCompare(b.name, "ar"));
       return {
-        activeBranches: open.length,
-        activeUsers: people?.active ?? 0,
-        activeCouriers: people?.couriers ?? 0,
-        branchesWithoutManager: open
-          .filter((b) => b.managerName === null)
-          .map(({ id, name }) => ({ id, name })),
-        usersWithoutMfa: people?.withoutMfa ?? 0,
-        usersNeverSignedIn: people?.neverSignedIn ?? 0,
+        today: flow(true),
+        yesterday: flow(false),
+        now: sumFields(ids.map(standingOf), [
+          "fresh",
+          "pickedUp",
+          "atWarehouse",
+          "inTransit",
+          "outForDelivery",
+          "late",
+          "needsArea",
+        ]),
+        branches: rows,
+        people: people ?? { active: 0, couriers: 0, withoutMfa: 0, neverSignedIn: 0 },
       };
     });
   }
 }
+
+const DAY_FIELDS = [
+  "created",
+  "outForDelivery",
+  "delivered",
+  "failed",
+  "returned",
+  "collected",
+] as const;
+
+function sumFields<K extends string>(rows: Record<K, number>[], keys: readonly K[]) {
+  return Object.fromEntries(
+    keys.map((key) => [key, rows.reduce((sum, row) => sum + row[key], 0)]),
+  ) as Record<K, number>;
+}
+
+const describeStation = (s: typeof stations.$inferSelect) => ({
+  name: s.name,
+  kind: STATION_KIND_LABELS[s.kind],
+  address: s.address,
+  isActive: s.isActive,
+});

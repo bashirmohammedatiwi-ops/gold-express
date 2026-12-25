@@ -1,0 +1,489 @@
+import { randomUUID } from "node:crypto";
+import type { Overview, Shipment, ShipmentList } from "@dahab/shared";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { shipmentEvents, shipments } from "../src/db/schema.ts";
+import type { Actor } from "../src/lib/actor.ts";
+import { createWorld, type Person, type World } from "./world.ts";
+
+let w: World;
+let admin: string;
+let najafManager: string;
+let najafOps: string;
+let najafCourier: string;
+let najafCourierPerson: Person;
+let basraOps: string;
+let basraCourier: string;
+let basraCourier2: string;
+let basraManager: string;
+let basraCourierPerson: Person;
+let mosulManager: string;
+let najafArea: number;
+let basraArea: number;
+let mosulArea: number;
+let shop: number;
+let listed: number;
+let mosulShop: number;
+let list: number;
+
+const ok = async (cookie: string, method: string, url: string, body?: object) => {
+  const res = await w.call(cookie, method, url, body);
+  if (res.statusCode >= 300) throw new Error(`${method} ${url}: ${res.statusCode} ${res.body}`);
+  return res.json();
+};
+
+beforeAll(async () => {
+  w = await createWorld();
+  const at = (branch: { id: number }) => ({ branchId: branch.id });
+  const add = async (role: Parameters<World["addPerson"]>[0], branch: { id: number }) =>
+    w.addPerson(role, "branch", at(branch));
+  admin = await w.signIn(await w.addPerson("hq_admin", "company"));
+  najafManager = await w.signIn(await add("branch_manager", w.najaf));
+  najafOps = await w.signIn(await add("operations", w.najaf));
+  najafCourierPerson = await add("courier", w.najaf);
+  najafCourier = await w.signIn(najafCourierPerson);
+  basraOps = await w.signIn(await add("operations", w.basra));
+  basraCourierPerson = await add("courier", w.basra);
+  basraCourier = await w.signIn(basraCourierPerson);
+  basraCourier2 = await w.signIn(await add("courier", w.basra));
+  basraManager = await w.signIn(await add("branch_manager", w.basra));
+  mosulManager = await w.signIn(await add("branch_manager", w.mosul));
+
+  const area = async (governorate: string, name: string, isCenter: boolean, branchId: number) =>
+    (await ok(admin, "POST", "/api/areas", { governorate, name, isCenter, branchId })).id;
+  najafArea = await area("najaf", "حي السعد", true, w.najaf.id);
+  basraArea = await area("basra", "العشار", true, w.basra.id);
+  mosulArea = await area("nineveh", "تلعفر", false, w.mosul.id);
+
+  list = (await ok(admin, "POST", "/api/price-lists", { name: "متاجر كبيرة" })).id;
+  const merchant = async (
+    name: string,
+    phone: string,
+    branchId: number,
+    priceListId: number | null,
+  ) =>
+    (await ok(admin, "POST", "/api/merchants", { name, phone, branchId, priceListId, address: "" }))
+      .id;
+  shop = await merchant("متجر ليان", "07801111111", w.najaf.id, null);
+  listed = await merchant("دار الأناقة 50%", "07802222222", w.najaf.id, list);
+  mosulShop = await merchant("بيت الهدايا", "07803333333", w.mosul.id, null);
+  for (const [governorate, isCenter] of [
+    ["najaf", true],
+    ["basra", true],
+    ["nineveh", false],
+  ] as const) {
+    await setPrice({ governorate, isCenter, fee: 5000 });
+  }
+  for (const isCenter of [true, false]) {
+    await ok(admin, "POST", "/api/fee-shares", {
+      branchId: null,
+      isCenter,
+      destinationShare: 3000,
+      effectiveFrom: null,
+    });
+  }
+});
+afterAll(() => w.close());
+
+const setPrice = (over: object) =>
+  ok(admin, "POST", "/api/prices", {
+    merchantId: null,
+    priceListId: null,
+    originBranchId: null,
+    governorate: "basra",
+    isCenter: true,
+    fee: 5000,
+    effectiveFrom: null,
+    ...over,
+  });
+const quote = async (merchantId: number, areaId = basraArea) =>
+  (await ok(admin, "POST", "/api/quotes", { merchantId, areaId })).fee;
+
+const body = (over: object = {}) => ({
+  requestId: randomUUID(),
+  merchantId: shop,
+  reference: "",
+  recipientName: "أم حسين",
+  recipientPhone: "07701234567",
+  recipientPhone2: null,
+  governorate: "basra",
+  areaId: basraArea,
+  address: "العشار، قرب الجسر",
+  codAmount: 50_000,
+  pieces: 1,
+  description: "",
+  notes: "",
+  allowOpen: false,
+  ...over,
+});
+const create = (over: object = {}, cookie = najafOps): Promise<Shipment> =>
+  ok(cookie, "POST", "/api/shipments", body(over));
+const act = (cookie: string, number: string, operation: string, over: object = {}) =>
+  w.call(cookie, "POST", `/api/shipments/${number}/operations`, {
+    requestId: randomUUID(),
+    operation,
+    ...over,
+  });
+const run = async (number: string, steps: [string, string, object?][]) => {
+  for (const [cookie, operation, over] of steps) {
+    const res = await act(cookie, number, operation, over);
+    if (res.statusCode !== 200) throw new Error(`${operation}: ${res.body}`);
+  }
+};
+const toBasra = (): [string, string][] => [
+  [najafOps, "warehouse_in"],
+  [najafCourier, "load_transfer"],
+  [basraOps, "arrive"],
+];
+const get = (cookie: string, number: string): Promise<Shipment> =>
+  ok(cookie, "GET", `/api/shipments/${number}`);
+const find = async (cookie: string, query: string) =>
+  ((await ok(cookie, "GET", `/api/shipments?${query}`)) as ShipmentList).items.map((s) => s.number);
+
+describe("الأسعار", () => {
+  test("الأقرب للتاجر يفوز، والسعر الفارغ يرجع للمستوى التالي", async () => {
+    expect(await quote(listed)).toBe(5000);
+    await setPrice({ priceListId: list, fee: 4500 });
+    expect(await quote(listed)).toBe(4500);
+    expect(await quote(shop)).toBe(5000);
+    await setPrice({ merchantId: listed, fee: 4000 });
+    expect(await quote(listed)).toBe(4000);
+    await setPrice({ merchantId: listed, originBranchId: w.najaf.id, fee: 3500 });
+    expect(await quote(listed)).toBe(3500);
+    await setPrice({ merchantId: listed, originBranchId: w.najaf.id, fee: null });
+    await setPrice({ merchantId: listed, fee: null });
+    expect(await quote(listed)).toBe(4500);
+  });
+
+  test("سعر قادم لا يعمل قبل وقته، وسعر بتاريخ قديم مرفوض", async () => {
+    await setPrice({ fee: 9000, effectiveFrom: new Date(Date.now() + 86_400_000).toISOString() });
+    expect(await quote(shop)).toBe(5000);
+    const past = await w.call(admin, "POST", "/api/prices", {
+      merchantId: null,
+      priceListId: null,
+      originBranchId: null,
+      governorate: "basra",
+      isCenter: true,
+      fee: 1,
+      effectiveFrom: "2020-01-01T00:00:00Z",
+    });
+    expect(past.statusCode).toBe(422);
+  });
+
+  test("المعاينة تحسب الأثر ولا تغير السعر", async () => {
+    await create();
+    const preview = await ok(admin, "POST", "/api/prices/preview", {
+      merchantId: null,
+      priceListId: null,
+      originBranchId: null,
+      governorate: "basra",
+      isCenter: true,
+      fee: 6000,
+    });
+    expect(preview.after - preview.before).toBe(preview.shipments * 1000);
+    expect(preview.shipments).toBeGreaterThan(0);
+    expect(await quote(shop)).toBe(5000);
+  });
+
+  test("قياس الأداء لا يتجاوز الأجرة ولا يظهر إلا لمن يرى الأسعار", async () => {
+    await setPrice({ merchantId: shop, governorate: "nineveh", isCenter: false, fee: 2000 });
+    const cheap = await create({ governorate: "nineveh", areaId: mosulArea });
+    expect(cheap.performance).toBeNull();
+    const seen = await get(admin, cheap.number);
+    expect(seen).toMatchObject({ fee: 2000, performance: { origin: 0, destination: 2000 } });
+  });
+
+  test("الأسعار بيد الإدارة العامة", async () => {
+    const price = { governorate: "basra", isCenter: true, fee: 1, effectiveFrom: null };
+    const owner = { merchantId: null, priceListId: null, originBranchId: null };
+    const res = await w.call(najafManager, "POST", "/api/prices", { ...price, ...owner });
+    expect(res.statusCode).toBe(403);
+    const link = await w.call(najafManager, "PATCH", `/api/merchants/${shop}`, {
+      priceListId: list,
+    });
+    expect(link.statusCode).toBe(403);
+  });
+});
+
+describe("رحلة الشحنة", () => {
+  test("من النجف إلى زبون في البصرة، ثم تصحيح التسليم", async () => {
+    const before = (await ok(admin, "GET", "/api/overview")) as Overview;
+    const { number } = await create();
+    await run(number, toBasra());
+    expect((await act(basraCourier2, number, "deliver")).json().code).toBe("wrong_status");
+    await run(number, [[basraCourier, "go_out"]]);
+    expect((await act(basraCourier2, number, "deliver")).json().code).toBe("not_holder");
+    await run(number, [
+      [basraCourier, "fail_attempt", { reason: "no_answer" }],
+      [basraCourier, "fail_attempt", { reason: "phone_off" }],
+      [basraOps, "back_to_warehouse"],
+      [basraCourier2, "go_out"],
+      [basraCourier2, "deliver"],
+    ]);
+    const done = await get(admin, number);
+    expect(done).toMatchObject({ status: "delivered", attempts: 2, holderType: "customer" });
+    expect(done.currentBranchName).toBe("البصرة");
+    expect(done.events.map((e) => e.type)).toEqual([
+      "create",
+      "warehouse_in",
+      "load_transfer",
+      "arrive",
+      "go_out",
+      "fail_attempt",
+      "fail_attempt",
+      "back_to_warehouse",
+      "go_out",
+      "deliver",
+    ]);
+
+    const after = (await ok(admin, "GET", "/api/overview")) as Overview;
+    expect(after.today.created - before.today.created).toBe(1);
+    expect(after.today.outForDelivery - before.today.outForDelivery).toBe(2);
+    expect(after.today.failed - before.today.failed).toBe(1);
+    expect(after.today.delivered - before.today.delivered).toBe(1);
+    expect(after.today.collected - before.today.collected).toBe(50_000);
+
+    const couriers = await ok(basraManager, "GET", `/api/branches/${w.basra.id}/couriers`);
+    expect(couriers.map((c: { deliveredToday: number }) => c.deliveredToday).sort()).toEqual([
+      0, 1,
+    ]);
+
+    expect((await act(basraManager, number, "correct_delivery")).statusCode).toBe(422);
+    await run(number, [[basraManager, "correct_delivery", { note: "ضغط تسليم بالغلط" }]]);
+    expect(await get(admin, number)).toMatchObject({ status: "out_for_delivery" });
+    const corrected = (await ok(admin, "GET", "/api/overview")) as Overview;
+    expect(corrected.today.collected).toBe(before.today.collected);
+  });
+
+  test("الراجع يعود إلى فرعه ثم إلى التاجر", async () => {
+    const { number } = await create();
+    await run(number, [
+      ...toBasra(),
+      [basraCourier, "go_out"],
+      [basraCourier, "fail_attempt", { reason: "refused" }],
+      [basraOps, "back_to_warehouse"],
+      [basraManager, "confirm_return", { note: "الزبون رفض الطلب" }],
+      [basraCourier, "load_transfer"],
+      [najafOps, "arrive"],
+      [najafCourier, "return_to_merchant"],
+    ]);
+    const done = await get(admin, number);
+    expect(done).toMatchObject({ status: "returned", direction: "return", holderType: "merchant" });
+    expect(done.operations).toEqual([]);
+  });
+
+  test("التأجيل ضمن ثلاثة أيام فقط", async () => {
+    const { number } = await create();
+    await run(number, [...toBasra(), [basraCourier, "go_out"]]);
+    const day = (n: number) =>
+      new Date(Date.now() + n * 86_400_000).toLocaleDateString("en-CA", {
+        timeZone: "Asia/Baghdad",
+      });
+    for (const n of [0, 4]) {
+      const res = await act(basraCourier, number, "postpone", { postponedTo: day(n) });
+      expect(res.statusCode).toBe(422);
+    }
+    expect((await act(basraCourier, number, "postpone", { postponedTo: day(3) })).statusCode).toBe(
+      200,
+    );
+  });
+
+  test("عنوان غير واضح: تُقبل بلا أجرة، ولا تُنقل حتى تُحدد المنطقة", async () => {
+    const { number, fee } = await create({ areaId: null });
+    expect(fee).toBeNull();
+    await run(number, [[najafOps, "warehouse_in"]]);
+    expect((await act(najafCourier, number, "load_transfer")).json().code).toBe("needs_area");
+    expect(await find(najafOps, "needsArea=true")).toContain(number);
+    await ok(najafOps, "PATCH", `/api/shipments/${number}`, { areaId: basraArea });
+    expect(await get(najafOps, number)).toMatchObject({ fee: 5000, areaName: "العشار" });
+    await run(number, [[najafCourier, "load_transfer"]]);
+    const late = await w.call(najafOps, "PATCH", `/api/shipments/${number}`, { codAmount: 1 });
+    expect(late.statusCode).toBe(409);
+  });
+
+  test("المبلغ لا يتغير بعد دخول المخزن", async () => {
+    const { number } = await create();
+    await ok(najafOps, "PATCH", `/api/shipments/${number}`, { codAmount: 40_000 });
+    await run(number, [[najafOps, "warehouse_in"]]);
+    const res = await w.call(najafOps, "PATCH", `/api/shipments/${number}`, { codAmount: 1 });
+    expect(res.json().code).toBe("not_editable");
+    expect((await get(najafOps, number)).codAmount).toBe(40_000);
+  });
+
+  test("المنطقة يجب أن تكون من المحافظة نفسها، والوصل لا يتكرر للتاجر", async () => {
+    const wrong = await w.call(najafOps, "POST", "/api/shipments", body({ areaId: najafArea }));
+    expect(wrong.json().fields.areaId).toBeTruthy();
+    await create({ reference: "R-1" });
+    const again = await w.call(najafOps, "POST", "/api/shipments", body({ reference: "R-1" }));
+    expect(again.statusCode).toBe(409);
+    await create({ reference: "R-1", merchantId: listed });
+  });
+});
+
+describe("إعادة الإرسال لا تكرر العملية", () => {
+  test("إنشاء متزامن بالرقم نفسه ينتج شحنة واحدة", async () => {
+    const same = body();
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => w.call(najafOps, "POST", "/api/shipments", same)),
+    );
+    expect(results.map((r) => r.statusCode)).toEqual([201, 201, 201, 201, 201]);
+    expect(new Set(results.map((r) => r.json().number)).size).toBe(1);
+  });
+
+  test("عملية مكررة تُحسب مرة، ورقمها لا يعمل لغيرها", async () => {
+    const [a, b] = [await create(), await create()];
+    const requestId = randomUUID();
+    const twice = await Promise.all(
+      [1, 2, 3].map(() => act(najafOps, a.number, "warehouse_in", { requestId })),
+    );
+    expect(twice.every((r) => r.statusCode === 200)).toBe(true);
+    expect((await get(najafOps, a.number)).events).toHaveLength(2);
+    for (const [cookie, number] of [
+      [najafOps, b.number],
+      [najafManager, a.number],
+    ] as const) {
+      const res = await act(cookie, number, "warehouse_in", { requestId });
+      expect(res.json().code).toBe("request_reused");
+    }
+  });
+
+  test("مندوبان يمسحان الشحنة نفسها: واحد فقط يأخذها", async () => {
+    const { number } = await create();
+    await run(number, toBasra());
+    const both = await Promise.all([
+      act(basraCourier, number, "go_out"),
+      act(basraCourier2, number, "go_out"),
+    ]);
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+  });
+});
+
+describe("كل فرع يرى شحناته", () => {
+  test("المصدر والوجهة يريانها، وغيرهما لا", async () => {
+    const { number } = await create();
+    expect((await get(najafManager, number)).number).toBe(number);
+    expect((await get(basraManager, number)).number).toBe(number);
+    expect((await w.call(mosulManager, "GET", `/api/shipments/${number}`)).statusCode).toBe(404);
+    expect((await act(mosulManager, number, "declare_lost", { note: "تجربة" })).statusCode).toBe(
+      404,
+    );
+    expect(await find(mosulManager, `q=${number}`)).toEqual([]);
+    expect((await w.call(mosulManager, "GET", `/api/labels?numbers=${number}`)).statusCode).toBe(
+      404,
+    );
+  });
+
+  test("القاعدة تعزل وحدها: فرع آخر، وتاجر، وشريك، واتصال بلا نطاق", async () => {
+    const { number } = await create();
+    const actor = (over: Partial<Actor>): Actor => ({
+      id: basraCourierPerson.id,
+      fullName: "x",
+      role: "branch_manager",
+      scope: "branch",
+      regionId: null,
+      branchId: w.mosul.id,
+      branchRegionId: w.north.id,
+      stationId: null,
+      ...over,
+    });
+    const seen = (a: Actor) =>
+      w.db.asActor(a, async (tx) => ({
+        numbers: (await tx.select({ n: shipments.number }).from(shipments)).map((s) => s.n),
+        events: (await tx.select().from(shipmentEvents)).length,
+      }));
+    expect((await seen(actor({ branchId: w.basra.id }))).numbers).toContain(number);
+    expect((await seen(actor({}))).numbers).not.toContain(number);
+    const nothing = { numbers: [], events: 0 };
+    expect(await seen(actor({ role: "merchant", branchId: w.najaf.id }))).toEqual(nothing);
+    expect(await seen(actor({ role: "partner", scope: "company", branchId: null }))).toEqual(
+      nothing,
+    );
+    await expect(w.owner.query("delete from shipment_events")).rejects.toThrow(/append-only/);
+  });
+
+  test("التجار حسب الفرع", async () => {
+    const names = async (cookie: string) =>
+      (await ok(cookie, "GET", "/api/merchants")).items.map((m: { id: number }) => m.id);
+    expect(await names(najafManager)).toEqual([listed, shop]);
+    expect(await names(mosulManager)).toEqual([mosulShop]);
+    const other = await w.call(najafOps, "POST", "/api/shipments", body({ merchantId: mosulShop }));
+    expect(other.json().fields.merchantId).toBeTruthy();
+  });
+});
+
+describe("البحث والهاتف والملصق", () => {
+  test("بالرقم والوصل والهاتف واسم التاجر، بأي كتابة", async () => {
+    const { number } = await create({
+      reference: "ABC-77",
+      recipientPhone: "07709998877",
+      merchantId: listed,
+    });
+    const arabic = number.replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)] ?? d);
+    for (const q of [number, arabic, "ABC-77", "+964 770 999 8877", "دار الأناقة", "50%"]) {
+      expect(await find(basraManager, `q=${encodeURIComponent(q)}`)).toContain(number);
+    }
+    expect(await find(basraManager, `q=${encodeURIComponent("%%")}`)).toEqual([]);
+  });
+
+  test("الهاتف مخفي، وكشفه يُسجل باسم صاحبه", async () => {
+    const { number } = await create();
+    const page = await w.call(najafOps, "GET", `/api/shipments/${number}`);
+    expect(page.body).not.toContain("07701234567");
+    expect(page.json().recipientPhone).toBe("0770•••4567");
+    const shown = await ok(najafOps, "POST", `/api/shipments/${number}/phones`);
+    expect(shown.phone).toBe("07701234567");
+    const log = (await ok(najafManager, "GET", "/api/audit?group=shipment")).items;
+    expect(log[0]).toMatchObject({ action: "shipment.phone_revealed", entityLabel: number });
+  });
+
+  test("الملصق لا ينفذ نصاً كتبه التاجر، ولا يكشف الهاتف", async () => {
+    const { number } = await create({ address: "<script>alert(1)</script> شارع" });
+    const res = await w.call(najafOps, "GET", `/api/labels?numbers=${number}`);
+    expect(res.headers["content-type"]).toContain("text/html");
+    expect(res.body).toContain("&lt;script&gt;");
+    expect(res.body).not.toContain("<script>");
+    expect(res.body).not.toContain("07701234567");
+    expect(res.body.match(/<svg/g)).toHaveLength(2);
+  });
+
+  test("القائمة على دفعات بلا تكرار", async () => {
+    await Promise.all(
+      Array.from({ length: 55 }, () =>
+        create({ merchantId: mosulShop, areaId: mosulArea, governorate: "nineveh" }, mosulManager),
+      ),
+    );
+    const seen: string[] = [];
+    let cursor: number | null = null;
+    do {
+      const url: string = `/api/shipments?merchantId=${mosulShop}${cursor ? `&cursor=${cursor}` : ""}`;
+      const page: ShipmentList = await ok(mosulManager, "GET", url);
+      seen.push(...page.items.map((s) => s.number));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(new Set(seen).size).toBe(55);
+    expect(seen).toHaveLength(55);
+  });
+});
+
+describe("المحطات", () => {
+  test("مدير الفرع يضيف محطة لفرعه فقط، والموظف يُربط بمحطة من فرعه", async () => {
+    const station = (branchId: number) => ({
+      branchId,
+      name: "نقطة السوق",
+      kind: "hub",
+      address: "",
+    });
+    const { id } = await ok(najafManager, "POST", "/api/stations", station(w.najaf.id));
+    const other = await w.call(najafManager, "POST", "/api/stations", station(w.mosul.id));
+    expect(other.statusCode).toBe(422);
+    const place = (branchId: number) => ({
+      placement: { role: "courier", scope: "branch", regionId: null, branchId, stationId: id },
+    });
+    const url = `/api/users/${najafCourierPerson.id}`;
+    expect((await ok(admin, "PATCH", url, place(w.najaf.id))).stationName).toBe("نقطة السوق");
+    const wrong = await w.call(admin, "PATCH", url, place(w.basra.id));
+    expect(wrong.statusCode).toBe(422);
+    const [seen] = await ok(najafManager, "GET", "/api/stations");
+    expect(seen).toMatchObject({ name: "نقطة السوق", staffCount: 1, shipmentCount: 0 });
+    expect(await ok(mosulManager, "GET", "/api/stations")).toEqual([]);
+  });
+});

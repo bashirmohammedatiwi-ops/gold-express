@@ -1,0 +1,193 @@
+CREATE TABLE "areas" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "areas_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"governorate" text NOT NULL,
+	"name" text NOT NULL,
+	"is_center" boolean NOT NULL,
+	"branch_id" integer NOT NULL,
+	"is_active" boolean DEFAULT true NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "branch_days" (
+	"day" date NOT NULL,
+	"branch_id" integer NOT NULL,
+	"created" integer DEFAULT 0 NOT NULL,
+	"out_for_delivery" integer DEFAULT 0 NOT NULL,
+	"delivered" integer DEFAULT 0 NOT NULL,
+	"failed" integer DEFAULT 0 NOT NULL,
+	"returned" integer DEFAULT 0 NOT NULL,
+	"collected" bigint DEFAULT 0 NOT NULL,
+	CONSTRAINT "branch_days_day_branch_id_pk" PRIMARY KEY("day","branch_id")
+);
+--> statement-breakpoint
+CREATE TABLE "fee_shares" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "fee_shares_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"branch_id" integer,
+	"is_center" boolean NOT NULL,
+	"destination_share" bigint NOT NULL,
+	"effective_from" timestamp with time zone NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "fee_shares_positive" CHECK ("fee_shares"."destination_share" >= 0)
+);
+--> statement-breakpoint
+CREATE TABLE "merchants" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "merchants_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"name" text NOT NULL,
+	"phone" text NOT NULL,
+	"branch_id" integer NOT NULL,
+	"price_list_id" integer,
+	"address" text,
+	"is_active" boolean DEFAULT true NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "merchants_phone_unique" UNIQUE("phone")
+);
+--> statement-breakpoint
+CREATE TABLE "price_lists" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "price_lists_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"name" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "price_lists_name_unique" UNIQUE("name")
+);
+--> statement-breakpoint
+CREATE TABLE "prices" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "prices_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"merchant_id" integer,
+	"price_list_id" integer,
+	"origin_branch_id" integer,
+	"governorate" text NOT NULL,
+	"is_center" boolean NOT NULL,
+	"fee" bigint,
+	"effective_from" timestamp with time zone NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "prices_one_owner" CHECK ("prices"."merchant_id" is null or "prices"."price_list_id" is null),
+	CONSTRAINT "prices_fee_positive" CHECK ("prices"."fee" >= 0)
+);
+--> statement-breakpoint
+CREATE TABLE "processed_requests" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"actor_id" uuid NOT NULL,
+	"shipment_id" bigint,
+	"at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "shipment_events" (
+	"id" bigint GENERATED ALWAYS AS IDENTITY (sequence name "shipment_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"at" timestamp with time zone DEFAULT now() NOT NULL,
+	"shipment_id" bigint NOT NULL,
+	"type" text NOT NULL,
+	"status" text NOT NULL,
+	"actor_id" uuid,
+	"actor_name" text,
+	"branch_id" integer,
+	"station_id" integer,
+	"reason" text,
+	"note" text,
+	"lat" double precision,
+	"lng" double precision,
+	"details" jsonb,
+	CONSTRAINT "shipment_events_id_at_pk" PRIMARY KEY("id","at")
+) PARTITION BY RANGE ("at");
+--> statement-breakpoint
+CREATE TABLE "shipments" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "shipments_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"number" text NOT NULL,
+	"tracking_token" text NOT NULL,
+	"merchant_id" integer NOT NULL,
+	"merchant_name" text NOT NULL,
+	"reference" text,
+	"recipient_name" text,
+	"recipient_phone" text NOT NULL,
+	"recipient_phone2" text,
+	"governorate" text NOT NULL,
+	"area_id" integer,
+	"address" text NOT NULL,
+	"cod_amount" bigint NOT NULL,
+	"pieces" integer NOT NULL,
+	"description" text,
+	"notes" text,
+	"allow_open" boolean NOT NULL,
+	"fee" bigint,
+	"destination_share" bigint,
+	"status" text DEFAULT 'new' NOT NULL,
+	"direction" text DEFAULT 'forward' NOT NULL,
+	"origin_branch_id" integer NOT NULL,
+	"destination_branch_id" integer,
+	"current_branch_id" integer NOT NULL,
+	"next_branch_id" integer,
+	"station_id" integer,
+	"holder_type" text DEFAULT 'merchant' NOT NULL,
+	"holder_user_id" uuid,
+	"holder_name" text,
+	"courier_id" uuid,
+	"courier_name" text,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"failure_reason" text,
+	"postponed_to" date,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"status_changed_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "shipments_number_unique" UNIQUE("number"),
+	CONSTRAINT "shipments_cod_positive" CHECK ("shipments"."cod_amount" >= 0),
+	CONSTRAINT "shipments_fee_with_area" CHECK (("shipments"."fee" is null) = ("shipments"."area_id" is null)
+        and ("shipments"."fee" is null) = ("shipments"."destination_share" is null)
+        and ("shipments"."fee" is null or "shipments"."destination_share" between 0 and "shipments"."fee"))
+);
+--> statement-breakpoint
+CREATE TABLE "stations" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "stations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"branch_id" integer NOT NULL,
+	"name" text NOT NULL,
+	"kind" text NOT NULL,
+	"address" text,
+	"is_active" boolean DEFAULT true NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "stations_id_branch" UNIQUE("id","branch_id")
+);
+--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN "station_id" integer;--> statement-breakpoint
+ALTER TABLE "areas" ADD CONSTRAINT "areas_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "branch_days" ADD CONSTRAINT "branch_days_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "fee_shares" ADD CONSTRAINT "fee_shares_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "merchants" ADD CONSTRAINT "merchants_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "merchants" ADD CONSTRAINT "merchants_price_list_id_price_lists_id_fk" FOREIGN KEY ("price_list_id") REFERENCES "public"."price_lists"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "prices" ADD CONSTRAINT "prices_merchant_id_merchants_id_fk" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "prices" ADD CONSTRAINT "prices_price_list_id_price_lists_id_fk" FOREIGN KEY ("price_list_id") REFERENCES "public"."price_lists"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "prices" ADD CONSTRAINT "prices_origin_branch_id_branches_id_fk" FOREIGN KEY ("origin_branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "processed_requests" ADD CONSTRAINT "processed_requests_actor_id_users_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "processed_requests" ADD CONSTRAINT "processed_requests_shipment_id_shipments_id_fk" FOREIGN KEY ("shipment_id") REFERENCES "public"."shipments"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipment_events" ADD CONSTRAINT "shipment_events_shipment_id_shipments_id_fk" FOREIGN KEY ("shipment_id") REFERENCES "public"."shipments"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipment_events" ADD CONSTRAINT "shipment_events_actor_id_users_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipment_events" ADD CONSTRAINT "shipment_events_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipment_events" ADD CONSTRAINT "shipment_events_station_id_stations_id_fk" FOREIGN KEY ("station_id") REFERENCES "public"."stations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipments" ADD CONSTRAINT "shipments_merchant_id_merchants_id_fk" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipments" ADD CONSTRAINT "shipments_area_id_areas_id_fk" FOREIGN KEY ("area_id") REFERENCES "public"."areas"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipments" ADD CONSTRAINT "shipments_origin_branch_id_branches_id_fk" FOREIGN KEY ("origin_branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipments" ADD CONSTRAINT "shipments_destination_branch_id_branches_id_fk" FOREIGN KEY ("destination_branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipments" ADD CONSTRAINT "shipments_current_branch_id_branches_id_fk" FOREIGN KEY ("current_branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipments" ADD CONSTRAINT "shipments_next_branch_id_branches_id_fk" FOREIGN KEY ("next_branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipments" ADD CONSTRAINT "shipments_station_id_stations_id_fk" FOREIGN KEY ("station_id") REFERENCES "public"."stations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipments" ADD CONSTRAINT "shipments_holder_user_id_users_id_fk" FOREIGN KEY ("holder_user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shipments" ADD CONSTRAINT "shipments_courier_id_users_id_fk" FOREIGN KEY ("courier_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "stations" ADD CONSTRAINT "stations_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "areas_governorate_name" ON "areas" USING btree ("governorate","name");--> statement-breakpoint
+CREATE INDEX "fee_shares_lookup_idx" ON "fee_shares" USING btree ("is_center","branch_id");--> statement-breakpoint
+CREATE INDEX "merchants_branch_idx" ON "merchants" USING btree ("branch_id");--> statement-breakpoint
+CREATE INDEX "prices_lookup_idx" ON "prices" USING btree ("governorate","is_center","merchant_id","price_list_id");--> statement-breakpoint
+CREATE INDEX "shipment_events_shipment_idx" ON "shipment_events" USING btree ("shipment_id","id");--> statement-breakpoint
+CREATE UNIQUE INDEX "shipments_merchant_reference" ON "shipments" USING btree ("merchant_id","reference");--> statement-breakpoint
+CREATE INDEX "shipments_reference_idx" ON "shipments" USING btree ("reference");--> statement-breakpoint
+CREATE INDEX "shipments_phone_idx" ON "shipments" USING btree ("recipient_phone");--> statement-breakpoint
+CREATE INDEX "shipments_phone2_idx" ON "shipments" USING btree ("recipient_phone2") WHERE "shipments"."recipient_phone2" is not null;--> statement-breakpoint
+CREATE INDEX "shipments_merchant_idx" ON "shipments" USING btree ("merchant_id","id");--> statement-breakpoint
+CREATE INDEX "shipments_status_idx" ON "shipments" USING btree ("status","id");--> statement-breakpoint
+CREATE INDEX "shipments_origin_idx" ON "shipments" USING btree ("origin_branch_id","id");--> statement-breakpoint
+CREATE INDEX "shipments_destination_idx" ON "shipments" USING btree ("destination_branch_id","id");--> statement-breakpoint
+CREATE INDEX "shipments_holder_idx" ON "shipments" USING btree ("holder_user_id") WHERE "shipments"."holder_user_id" is not null;--> statement-breakpoint
+CREATE INDEX "shipments_station_idx" ON "shipments" USING btree ("station_id") WHERE "shipments"."station_id" is not null;--> statement-breakpoint
+CREATE INDEX "shipments_open_idx" ON "shipments" USING btree ("current_branch_id","status","status_changed_at") WHERE "shipments"."status" in ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery');--> statement-breakpoint
+CREATE INDEX "shipments_delivered_idx" ON "shipments" USING btree ("current_branch_id","status_changed_at") WHERE "shipments"."status" = 'delivered';--> statement-breakpoint
+CREATE INDEX "shipments_needs_area_idx" ON "shipments" USING btree ("id") WHERE "shipments"."area_id" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "stations_branch_name" ON "stations" USING btree ("branch_id","name");--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_station_in_branch" FOREIGN KEY ("station_id","branch_id") REFERENCES "public"."stations"("id","branch_id") ON DELETE no action ON UPDATE no action;

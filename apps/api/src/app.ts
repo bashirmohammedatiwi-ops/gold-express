@@ -19,7 +19,10 @@ import type { RequestMeta } from "./lib/actor.ts";
 import { AppError, forbidden, fromUniqueViolation, unauthenticated } from "./lib/errors.ts";
 import { AuditService } from "./modules/audit.service.ts";
 import { type Auth, AuthService, SESSION_HOURS } from "./modules/auth.service.ts";
+import { CatalogService } from "./modules/catalog.service.ts";
+import { labelsPage } from "./modules/label.ts";
 import { OrgService } from "./modules/org.service.ts";
+import { ShipmentsService } from "./modules/shipments.service.ts";
 import { UsersService } from "./modules/users.service.ts";
 
 declare module "fastify" {
@@ -49,6 +52,8 @@ export async function buildApp(config: Config) {
   const org = new OrgService(db);
   const people = new UsersService(db);
   const audit = new AuditService(db);
+  const catalog = new CatalogService(db);
+  const parcels = new ShipmentsService(db, config.WEB_ORIGIN);
 
   const app = Fastify({
     trustProxy: config.TRUST_PROXY,
@@ -225,8 +230,11 @@ export async function buildApp(config: Config) {
   const created = z.object({ id: z.number().int() });
   app.get(
     "/api/overview",
-    { onRequest: allow("dashboard.use"), schema: { response: { 200: c.overviewSchema } } },
-    async (request) => org.overview(actorOf(request)),
+    {
+      onRequest: allow("dashboard.use"),
+      schema: { querystring: c.overviewQuery, response: { 200: c.overviewSchema } },
+    },
+    async (request) => org.overview(actorOf(request), request.query.branchId),
   );
   app.get(
     "/api/regions",
@@ -325,6 +333,251 @@ export async function buildApp(config: Config) {
       schema: { params: c.uuidParam, response: { 200: c.userSchema } },
     },
     async (request) => people.resetMfa(actorOf(request), request.params.id, metaOf(request)),
+  );
+
+  app.get(
+    "/api/branches/:id/couriers",
+    {
+      onRequest: allow("branches.read"),
+      schema: { params: c.idParam, response: { 200: z.array(c.branchCourierSchema) } },
+    },
+    async (request) => org.branchCouriers(actorOf(request), request.params.id),
+  );
+
+  // ─── المحطات ───
+  app.get(
+    "/api/stations",
+    { onRequest: allow("branches.read"), schema: { response: { 200: z.array(c.stationSchema) } } },
+    async (request) => org.listStations(actorOf(request)),
+  );
+  app.post(
+    "/api/stations",
+    {
+      onRequest: allow("stations.write"),
+      schema: { body: c.stationCreateBody, response: { 201: created } },
+    },
+    async (request, reply) =>
+      reply
+        .status(201)
+        .send(await org.createStation(actorOf(request), request.body, metaOf(request))),
+  );
+  app.patch(
+    "/api/stations/:id",
+    {
+      onRequest: allow("stations.write"),
+      schema: { params: c.idParam, body: c.stationUpdateBody, response: { 200: ok } },
+    },
+    async (request) => {
+      await org.updateStation(actorOf(request), request.params.id, request.body, metaOf(request));
+      return done;
+    },
+  );
+
+  // ─── المناطق والتجار والأسعار ───
+  app.get(
+    "/api/areas",
+    { onRequest: allow("branches.read"), schema: { response: { 200: z.array(c.areaSchema) } } },
+    async (request) => catalog.listAreas(actorOf(request)),
+  );
+  app.post(
+    "/api/areas",
+    {
+      onRequest: allow("prices.write"),
+      schema: { body: c.areaCreateBody, response: { 201: created } },
+    },
+    async (request, reply) =>
+      reply
+        .status(201)
+        .send(await catalog.createArea(actorOf(request), request.body, metaOf(request))),
+  );
+  app.patch(
+    "/api/areas/:id",
+    {
+      onRequest: allow("prices.write"),
+      schema: { params: c.idParam, body: c.areaUpdateBody, response: { 200: ok } },
+    },
+    async (request) => {
+      await catalog.updateArea(actorOf(request), request.params.id, request.body, metaOf(request));
+      return done;
+    },
+  );
+  app.get(
+    "/api/merchants",
+    {
+      onRequest: allow("merchants.read"),
+      schema: { querystring: c.merchantListQuery, response: { 200: c.merchantListSchema } },
+    },
+    async (request) => catalog.listMerchants(actorOf(request), request.query),
+  );
+  app.post(
+    "/api/merchants",
+    {
+      onRequest: allow("merchants.write"),
+      schema: { body: c.merchantCreateBody, response: { 201: created } },
+    },
+    async (request, reply) =>
+      reply
+        .status(201)
+        .send(await catalog.createMerchant(actorOf(request), request.body, metaOf(request))),
+  );
+  app.patch(
+    "/api/merchants/:id",
+    {
+      onRequest: allow("merchants.write"),
+      schema: { params: c.idParam, body: c.merchantUpdateBody, response: { 200: ok } },
+    },
+    async (request) => {
+      await catalog.updateMerchant(
+        actorOf(request),
+        request.params.id,
+        request.body,
+        metaOf(request),
+      );
+      return done;
+    },
+  );
+  app.get(
+    "/api/price-lists",
+    { onRequest: allow("prices.read"), schema: { response: { 200: z.array(c.priceListSchema) } } },
+    async (request) => catalog.listPriceLists(actorOf(request)),
+  );
+  app.post(
+    "/api/price-lists",
+    {
+      onRequest: allow("prices.write"),
+      schema: { body: c.priceListBody, response: { 201: created } },
+    },
+    async (request, reply) =>
+      reply
+        .status(201)
+        .send(await catalog.createPriceList(actorOf(request), request.body.name, metaOf(request))),
+  );
+  app.get(
+    "/api/prices",
+    {
+      onRequest: allow("prices.read"),
+      schema: { querystring: c.priceListQuery, response: { 200: z.array(c.priceSchema) } },
+    },
+    async (request) => catalog.listPrices(actorOf(request), request.query),
+  );
+  app.post(
+    "/api/prices",
+    {
+      onRequest: allow("prices.write"),
+      schema: { body: c.priceSetBody, response: { 201: created } },
+    },
+    async (request, reply) =>
+      reply
+        .status(201)
+        .send(await catalog.setPrice(actorOf(request), request.body, metaOf(request))),
+  );
+  app.post(
+    "/api/prices/preview",
+    {
+      onRequest: allow("prices.write"),
+      schema: { body: c.pricePreviewBody, response: { 200: c.pricePreviewSchema } },
+    },
+    async (request) => catalog.previewPrice(actorOf(request), request.body),
+  );
+  app.get(
+    "/api/fee-shares",
+    { onRequest: allow("prices.read"), schema: { response: { 200: z.array(c.sharesSchema) } } },
+    async (request) => catalog.listShares(actorOf(request)),
+  );
+  app.post(
+    "/api/fee-shares",
+    {
+      onRequest: allow("prices.write"),
+      schema: { body: c.sharesSetBody, response: { 201: created } },
+    },
+    async (request, reply) =>
+      reply
+        .status(201)
+        .send(await catalog.setShares(actorOf(request), request.body, metaOf(request))),
+  );
+
+  // ─── الشحنات ───
+  app.get(
+    "/api/shipments",
+    {
+      onRequest: allow("shipments.read"),
+      schema: { querystring: c.shipmentListQuery, response: { 200: c.shipmentListSchema } },
+    },
+    async (request) => parcels.list(actorOf(request), request.query),
+  );
+  app.post(
+    "/api/shipments",
+    {
+      onRequest: allow("shipments.write"),
+      schema: { body: c.shipmentCreateBody, response: { 201: c.shipmentSchema } },
+    },
+    async (request, reply) =>
+      reply.status(201).send(await parcels.create(actorOf(request), request.body)),
+  );
+  app.get(
+    "/api/shipments/:number",
+    {
+      onRequest: allow("shipments.read"),
+      schema: { params: c.numberParam, response: { 200: c.shipmentSchema } },
+    },
+    async (request) => parcels.get(actorOf(request), request.params.number),
+  );
+  app.patch(
+    "/api/shipments/:number",
+    {
+      onRequest: allow("shipments.read"),
+      schema: {
+        params: c.numberParam,
+        body: c.shipmentUpdateBody,
+        response: { 200: c.shipmentSchema },
+      },
+    },
+    async (request) => parcels.update(actorOf(request), request.params.number, request.body),
+  );
+  app.post(
+    "/api/shipments/:number/operations",
+    {
+      onRequest: allow("shipments.operate"),
+      schema: {
+        params: c.numberParam,
+        body: c.operationBody,
+        response: { 200: c.operationResultSchema },
+      },
+    },
+    async (request) => parcels.perform(actorOf(request), request.params.number, request.body),
+  );
+  app.post(
+    "/api/shipments/:number/phones",
+    {
+      onRequest: allow("shipments.read"),
+      schema: { params: c.numberParam, response: { 200: c.phonesSchema } },
+    },
+    async (request) =>
+      parcels.revealPhones(actorOf(request), request.params.number, metaOf(request)),
+  );
+  app.post(
+    "/api/quotes",
+    {
+      onRequest: allow("shipments.write"),
+      schema: { body: c.quoteBody, response: { 200: c.quoteSchema } },
+    },
+    async (request) =>
+      parcels.quote(actorOf(request), request.body.merchantId, request.body.areaId),
+  );
+  app.get(
+    "/api/labels",
+    { onRequest: allow("shipments.read"), schema: { querystring: c.labelsQuery } },
+    async (request, reply) => {
+      const labels = await parcels.labels(actorOf(request), request.query.numbers);
+      return reply
+        .type("text/html; charset=utf-8")
+        .header(
+          "content-security-policy",
+          "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'",
+        )
+        .header("x-frame-options", "SAMEORIGIN")
+        .send(labelsPage(labels));
+    },
   );
 
   // ─── السجل ───

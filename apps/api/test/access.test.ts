@@ -1,4 +1,4 @@
-import type { AuditEntry, Branch, Region, User } from "@dahab/shared";
+import type { AuditEntry, Branch, Overview, Region, User } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { branches, users } from "../src/db/schema.ts";
 import type { Actor } from "../src/lib/actor.ts";
@@ -64,10 +64,16 @@ describe("كل مستوى يرى نطاقه فقط", () => {
 
   test("أرقام الرئيسية", async () => {
     const mine = (await w.call(najaf, "GET", "/api/overview")).json();
-    expect(mine).toMatchObject({ activeBranches: 1, activeCouriers: 1 });
-    const all = (await w.call(admin, "GET", "/api/overview")).json();
-    expect(all).toMatchObject({ activeBranches: 3, activeCouriers: 3 });
-    expect(all.branchesWithoutManager).toHaveLength(2);
+    expect(mine.people.couriers).toBe(1);
+    expect(mine.branches).toHaveLength(1);
+    const all = (await w.call(admin, "GET", "/api/overview")).json() as Overview;
+    expect(all.people.couriers).toBe(3);
+    expect(all.branches.filter((b) => b.managerName === null)).toHaveLength(2);
+    const down = (await w.call(admin, "GET", `/api/overview?branchId=${w.mosul.id}`)).json();
+    expect(down.people.couriers).toBe(1);
+    expect((await w.call(najaf, "GET", `/api/overview?branchId=${w.mosul.id}`)).statusCode).toBe(
+      404,
+    );
   });
 
   test("سجل التغييرات", async () => {
@@ -95,6 +101,7 @@ describe("القاعدة تعزل وحدها، حتى لو نسي الكود ا�
     regionId: null,
     branchId: w.najaf.id,
     branchRegionId: w.south.id,
+    stationId: null,
     ...over,
   });
 

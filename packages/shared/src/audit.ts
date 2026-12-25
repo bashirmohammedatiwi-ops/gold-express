@@ -16,6 +16,16 @@ export const AUDIT_ACTIONS = {
   "user.moved_out": "نقل مستخدماً من هذا الفرع",
   "user.password_reset": "أصدر كلمة سر مؤقتة",
   "user.mfa_reset": "أعاد ضبط التحقق بخطوتين",
+  "station.created": "أضاف محطة",
+  "station.updated": "عدّل محطة",
+  "merchant.created": "أضاف تاجراً",
+  "merchant.updated": "عدّل تاجراً",
+  "area.created": "أضاف منطقة",
+  "area.updated": "عدّل منطقة",
+  "price.list_created": "أضاف قائمة أسعار",
+  "price.set": "حدد سعراً",
+  "price.shares_set": "حدد قياس أداء الفروع",
+  "shipment.phone_revealed": "كشف رقم الزبون",
 } as const;
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
 export const AUDIT_ACTION_CODES = Object.keys(AUDIT_ACTIONS) as [AuditAction, ...AuditAction[]];
@@ -32,4 +42,12 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   fullName: "الاسم",
   role: "الدور",
   scope: "النطاق",
+  station: "المحطة",
+  kind: "النوع",
+  center: "الموقع",
+  priceList: "قائمة الأسعار",
+  origin: "من فرع",
+  fee: "الأجرة",
+  effectiveFrom: "يبدأ من",
+  destinationShare: "نصيب فرع التوصيل",
 };

@@ -15,6 +15,20 @@
       "when": 1798203197814,
       "tag": "0001_isolation",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798205000061,
+      "tag": "0002_shipments",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798205000707,
+      "tag": "0003_shipment_rules",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,11 @@ const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   users_phone_unique: ["phone", "رقم الموبايل مستعمل في حساب آخر"],
   branches_code_unique: ["code", "رمز الفرع مستعمل"],
   branches_name_unique: ["name", "يوجد فرع بهذا الاسم"],
+  stations_branch_name: ["name", "توجد محطة بهذا الاسم في الفرع"],
+  areas_governorate_name: ["name", "توجد منطقة بهذا الاسم في المحافظة"],
+  merchants_phone_unique: ["phone", "رقم الموبايل مستعمل لتاجر آخر"],
+  price_lists_name_unique: ["name", "توجد قائمة بهذا الاسم"],
+  shipments_merchant_reference: ["reference", "رقم الوصل مستعمل لشحنة أخرى لهذا التاجر"],
   regions_name_unique: ["name", "يوجد إقليم بهذا الاسم"],
 };
 
