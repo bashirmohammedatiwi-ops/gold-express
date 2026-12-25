@@ -5,6 +5,7 @@ import {
   type CaseCounts,
   type CaseDetail,
   type CaseView,
+  can,
   type caseListQuery,
   INITIAL_WORK_RULES,
   type WorkRules,
@@ -51,7 +52,10 @@ const viewOf = (actor: Actor, view: CaseView): SQL | undefined => {
     case "mine":
       return and(
         STILL_OPEN,
-        eq(cases.ownerId, actor.id),
+        // لم يبق من يحق له القرار: تظهر للإدارة كلها لتحوّلها أو تضيف من يقرر
+        actor.scope === "company" && can(actor, "cases.decide")
+          ? or(eq(cases.ownerId, actor.id), isNull(cases.ownerId))
+          : eq(cases.ownerId, actor.id),
         sql`${cases.stage} <> 'waiting'`,
         // وافق على تعويضها، والدور الآن للتاجر
         sql`not exists (select 1 from ${compensations}
