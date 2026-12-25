@@ -93,6 +93,7 @@ export const OPERATION_CODES = [
   "correct_delivery",
   "cancel_delivery",
   "explain_off_hours",
+  "recover",
 ] as const;
 export type Operation = (typeof OPERATION_CODES)[number];
 
@@ -110,8 +111,8 @@ export interface OperationRule {
   holderOnly?: boolean;
   /** يسجلها موظف الفرع أيضاً باسم مندوب واقف أمامه، بإحدى هذه الصلاحيات */
   onBehalf?: readonly Permission[];
-  /** لا تُطلب وحدها على شحنة، بل ينفذها قسمها بعد فحوصه: يوم المندوب، أو مسح رحلة */
-  within?: "courier_day" | "trip";
+  /** لا تُطلب وحدها على شحنة، بل ينفذها قسمها بعد فحوصه: يوم المندوب، أو الرحلة، أو تعويضها */
+  within?: "courier_day" | "trip" | "compensation";
   /** ما يجب أن يرسله المنفذ */
   needs?: "note" | "reason" | "date";
 }
@@ -289,6 +290,13 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
     from: ["delivered"],
     position: "current",
     needs: "note",
+  },
+  recover: {
+    label: "وُجدت بعد إعلان فقدانها",
+    permissions: ["shipments.store", "compensations.approve"],
+    from: ["lost"],
+    position: "current",
+    within: "compensation",
   },
 };
 

@@ -12,6 +12,8 @@ export const merchantBalanceSchema = z.object({
   due: z.number().int().nullable(),
   /** سُلّمت، ونقدها ما زال بذمة المندوب */
   waiting: z.number().int().nullable(),
+  /** أوقفته قضية مفتوحة حتى تُحسم */
+  held: z.number().int().nullable(),
   reserved: z.number().int(),
   available: z.number().int(),
   owes: z.number().int(),
@@ -21,10 +23,11 @@ export const merchantBalanceSchema = z.object({
 });
 export type MerchantBalance = z.infer<typeof merchantBalanceSchema>;
 
-export const DUE_PLACES = ["waiting", "available", "reserved", "paid"] as const;
+export const DUE_PLACES = ["waiting", "held", "available", "reserved", "paid"] as const;
 export type DuePlace = (typeof DUE_PLACES)[number];
 export const DUE_PLACE_LABELS: Record<DuePlace, string> = {
   waiting: "ينتظر وصول المال",
+  held: "قيد التحقق",
   available: "جاهز للدفع",
   reserved: "محجوز في دفعة",
   paid: "مدفوع",
@@ -34,6 +37,9 @@ export const DUE_KIND_LABELS: Record<(typeof DUE_KINDS)[number], string> = {
   delivery_undone: "تصحيح تسليم مدفوع",
   delivery_cancelled: "إلغاء تسليم مدفوع",
   return_fee: "أجرة راجع",
+  compensation: "تعويض",
+  fee_refund: "إعادة أجرة",
+  compensation_returned: "تعويض أعاده التاجر",
 };
 export const dueSchema = z.object({
   id: z.number().int(),

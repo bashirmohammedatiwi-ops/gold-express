@@ -1,15 +1,16 @@
-/** القضايا: شحنة مفقودة، ونقد ناقص أو زائد، ومندوب انقطع. بقية الأنواع والتعويض في مرحلة المشاكل */
+/** القضايا: ملف واحد لكل مشكلة، فيه صاحبها ومهلتها وما حدث فيها وقرارها */
 import { z } from "zod";
-import { id, idText, optionalText } from "./fields.ts";
-
-export const CASE_KIND_LABELS = {
-  missing: "شحنة مفقودة",
-  cash_shortage: "نقص في النقد",
-  cash_surplus: "زيادة في النقد",
-  courier_absent: "مندوب انقطع",
-} as const;
-export type CaseKind = keyof typeof CASE_KIND_LABELS;
-export const CASE_KINDS = Object.keys(CASE_KIND_LABELS) as [CaseKind, ...CaseKind[]];
+import {
+  CASE_KINDS,
+  CASE_STAGE_CODES,
+  type CaseKind,
+  REPORTABLE_KINDS,
+  WAITING_FOR_CODES,
+} from "../problems.ts";
+import { STATUSES } from "../shipment.ts";
+import { compensationSchema } from "./compensations.ts";
+import { amount, id, idText, optionalText, text } from "./fields.ts";
+import { numberParam } from "./shipments.ts";
 
 export const CASE_OUTCOMES = {
   found: "عُثر عليها",
@@ -20,9 +21,16 @@ export const CASE_OUTCOMES = {
   cash_returned: "عاد لصاحبه",
   came_back: "عاد وأقفل نقده",
   settled: "أُقفل حسابه إدارياً",
+  solved: "حُلّت",
+  not_proven: "لم تثبت",
+  merchant_fault: "السبب من التاجر",
+  proven: "ثبتت",
+  compensated: "عُوّض التاجر",
 } as const;
 export type CaseOutcome = keyof typeof CASE_OUTCOMES;
 export const CASE_OUTCOME_CODES = Object.keys(CASE_OUTCOMES) as [CaseOutcome, ...CaseOutcome[]];
+/** ما يكتبه من يغلقها بيده. البقية يكتبها ما حدث: مسح أو قيد أو تعويض */
+export const CLOSING_OUTCOMES = ["solved", "not_proven", "merchant_fault", "proven"] as const;
 
 /** قرارات النقد. approve_return موافقة المدير، ثم يصرفها غيره من صندوقه */
 export const CASE_DECISIONS = [
@@ -47,38 +55,160 @@ export const caseDecisionBody = z.object({
   note: optionalText(400),
 });
 
+/** ما يُفعل بالقضية غير قرار النقد والتعويض */
+export const CASE_STEPS = {
+  note: "ملاحظة",
+  wait: "ننتظر غيرنا",
+  resume: "وصل الجواب",
+  ask_decision: "اطلب قراراً",
+  take: "أنا أعمل عليها",
+  assign: "حوّلها",
+  close: "أغلقها",
+  reopen: "افتحها من جديد",
+} as const;
+export type CaseStep = keyof typeof CASE_STEPS;
+export const CASE_STEP_CODES = Object.keys(CASE_STEPS) as [CaseStep, ...CaseStep[]];
+
+const why = text(1000, 3);
+export const caseStepBody = z.discriminatedUnion("step", [
+  z.object({ step: z.literal("note"), note: why }),
+  z.object({ step: z.literal("wait"), waitingFor: z.enum(WAITING_FOR_CODES), note: why }),
+  z.object({ step: z.literal("resume"), note: why }),
+  z.object({ step: z.literal("ask_decision"), note: why }),
+  z.object({ step: z.literal("take") }),
+  z.object({ step: z.literal("assign"), ownerId: z.uuid("اختر موظفاً"), note: why }),
+  z.object({ step: z.literal("close"), outcome: z.enum(CLOSING_OUTCOMES), note: why }),
+  z.object({ step: z.literal("reopen"), note: why }),
+]);
+export type CaseStepBody = z.infer<typeof caseStepBody>;
+
+export const caseReportBody = z.object({
+  kind: z.enum(REPORTABLE_KINDS as [CaseKind, ...CaseKind[]], "اختر نوع المشكلة"),
+  /** يحدد نوع المشكلة أيها لازم */
+  number: numberParam.shape.number.nullable(),
+  courierId: z.uuid().nullable(),
+  merchantId: id.nullable(),
+  /** لمن نطاقه أكثر من فرع، إذا لم تكن عن شحنة */
+  branchId: id.nullable(),
+  value: amount,
+  note: why,
+});
+
+export const CASE_EVENTS = {
+  opened: "فُتحت",
+  escalated: "تجاوزت مهلتها فانتقلت",
+  assigned: "صاحبها الآن",
+  waited_long: "طال الانتظار، فتُحسم بما فيها",
+  decided: "صدر قرار",
+  compensation: "تعويض",
+  closed: "أُغلقت",
+  ...CASE_STEPS,
+} as const;
+export type CaseEventKind = keyof typeof CASE_EVENTS;
+export const CASE_EVENT_CODES = Object.keys(CASE_EVENTS) as [CaseEventKind, ...CaseEventKind[]];
+
+export const caseEventSchema = z.object({
+  id,
+  at: z.string(),
+  kind: z.enum(CASE_EVENT_CODES),
+  /** null للنظام نفسه */
+  actorName: z.string().nullable(),
+  note: z.string().nullable(),
+});
+export type CaseEvent = z.infer<typeof caseEventSchema>;
+
 export const caseSchema = z.object({
   id,
   kind: z.enum(CASE_KINDS),
-  /** الشحنة المفقودة، أو التي أُلغي تسليمها وبقي نقدها أمانة */
+  stage: z.enum(CASE_STAGE_CODES),
+  /** درجة التصعيد، كما في ESCALATION_LEVELS */
+  level: z.number().int(),
+  ownerName: z.string().nullable(),
+  isMine: z.boolean(),
+  /** null بعد أن تُحسم */
+  dueAt: z.string().nullable(),
+  waitingFor: z.enum(WAITING_FOR_CODES).nullable(),
   number: z.string().nullable(),
+  merchantName: z.string().nullable(),
   /** ما ظهر فيه فرق النقد: إقفال مندوب، أو نقل نقد، أو جرد صندوق */
   closingId: id.nullable(),
   transferId: id.nullable(),
   boxCheckId: id.nullable(),
   /** null للإدارة العامة */
   branchName: z.string().nullable(),
-  /** آخر من كانت بعهدته عند فتح القضية */
-  heldByName: z.string(),
-  /** null مخفي عمّن يعدّ نقد المنقطع حتى يُعدّ */
-  value: z.number().int().nullable(),
+  /** من كانت بعهدته، أو من تخصه الشكوى أو النقص */
+  heldByName: z.string().nullable(),
+  value: z.number().int(),
   note: z.string(),
-  openedByName: z.string(),
+  /** null إذا فتحها النظام */
+  openedByName: z.string().nullable(),
   openedAt: z.string(),
   closedAt: z.string().nullable(),
   outcome: z.enum(CASE_OUTCOME_CODES).nullable(),
   decisionNote: z.string().nullable(),
-  /** ما يستطيع هذا المستخدم أن يقرره الآن */
+  /** ما يستطيع هذا المستخدم أن يقرره الآن في نقدها */
   decisions: z.array(z.enum(CASE_DECISIONS)),
 });
 export type Case = z.infer<typeof caseSchema>;
+
+export const caseDetailSchema = caseSchema.extend({
+  shipment: z
+    .object({
+      number: z.string(),
+      status: z.enum(STATUSES),
+      merchantName: z.string(),
+      recipientName: z.string().nullable(),
+      codAmount: z.number().int().nullable(),
+      declaredValue: z.number().int().nullable(),
+      currentBranchName: z.string(),
+      holderName: z.string().nullable(),
+    })
+    .nullable(),
+  events: z.array(caseEventSchema),
+  compensations: z.array(compensationSchema),
+  /** ما يستطيع هذا المستخدم أن يفعله الآن */
+  steps: z.array(z.enum(CASE_STEP_CODES)),
+  canPropose: z.boolean(),
+});
+export type CaseDetail = z.infer<typeof caseDetailSchema>;
+
+/** كما في أزرار شاشة القضايا */
+export const CASE_VIEWS = {
+  mine: "دورك",
+  working: "عند الموظفين",
+  waiting: "ننتظر غيرنا",
+  deciding: "تنتظر قراراً",
+  closed: "أُغلقت",
+} as const;
+export type CaseView = keyof typeof CASE_VIEWS;
+export const CASE_VIEW_CODES = Object.keys(CASE_VIEWS) as [CaseView, ...CaseView[]];
+
 export const caseListQuery = z.object({
+  view: z.enum(CASE_VIEW_CODES).optional(),
   branchId: idText.optional(),
   open: z.stringbool().optional(),
+  late: z.stringbool().optional(),
   kind: z.enum(CASE_KINDS).optional(),
-  cursor: idText.optional(),
+  number: numberParam.shape.number.optional(),
+  /** من آخر صف في الصفحة السابقة */
+  cursor: z.string().max(60).optional(),
 });
 export const caseListSchema = z.object({
   items: z.array(caseSchema),
-  nextCursor: z.number().int().nullable(),
+  nextCursor: z.string().nullable(),
 });
+export const caseCountsSchema = z.object({
+  views: z.record(z.enum(CASE_VIEW_CODES), z.number().int()),
+  late: z.number().int(),
+  /** أين تكررت في آخر 30 يوماً، الأكثر أولاً */
+  repeated: z.array(
+    z.object({
+      branchId: id,
+      branchName: z.string(),
+      kind: z.enum(CASE_KINDS),
+      count: z.number().int(),
+    }),
+  ),
+});
+export type CaseCounts = z.infer<typeof caseCountsSchema>;
+export const caseColleagueSchema = z.object({ id: z.uuid(), name: z.string(), role: z.string() });

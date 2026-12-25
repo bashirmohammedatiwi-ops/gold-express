@@ -4,6 +4,7 @@ export const RULE_GROUPS = {
   work: "الشحنات والمندوبون",
   cash: "النقد والصناديق",
   merchants: "دفع التجار",
+  compensation: "التعويض",
 } as const;
 export type RuleGroup = keyof typeof RULE_GROUPS;
 
@@ -17,6 +18,22 @@ interface NumberRule {
 }
 
 export const WORK_RULES = {
+  opensAt: {
+    group: "work",
+    label: "يبدأ دوام الفرع",
+    unit: "بتوقيت 24 ساعة",
+    initial: 9,
+    min: 0,
+    max: 12,
+  },
+  closesAt: {
+    group: "work",
+    label: "ينتهي دوام الفرع",
+    unit: "بتوقيت 24 ساعة",
+    initial: 21,
+    min: 13,
+    max: 24,
+  },
   postponeDays: {
     group: "work",
     label: "أيام التأجيل كلها للشحنة",
@@ -248,6 +265,62 @@ export const WORK_RULES = {
     initial: 3,
     min: 0,
     max: 30,
+  },
+  compensationBranch: {
+    group: "compensation",
+    label: "تعويض يوافق عليه مدير الفرع",
+    unit: "د.ع",
+    initial: 100_000,
+    min: 0,
+    max: 100_000_000,
+  },
+  compensationRegion: {
+    group: "compensation",
+    label: "تعويض يوافق عليه مدير الإقليم",
+    unit: "د.ع",
+    initial: 500_000,
+    min: 0,
+    max: 100_000_000,
+  },
+  compensationMonth: {
+    group: "compensation",
+    label: "تعويضات الفرع في الشهر قبل أن تقررها الإدارة",
+    unit: "د.ع",
+    initial: 1_000_000,
+    min: 0,
+    max: 1_000_000_000,
+  },
+  compensationDays: {
+    group: "compensation",
+    label: "انتظار جواب التاجر قبل أن يدخل مستحقه",
+    unit: "أيام",
+    initial: 7,
+    min: 0,
+    max: 30,
+  },
+  lossHours: {
+    group: "compensation",
+    label: "البحث عن مفقودة قبل إعلان ضياعها",
+    unit: "ساعة",
+    initial: 120,
+    min: 24,
+    max: 1440,
+  },
+  silentHours: {
+    group: "compensation",
+    label: "شحنة بلا أي مسح تُعد مفقودة",
+    unit: "ساعة",
+    initial: 48,
+    min: 24,
+    max: 240,
+  },
+  lateReturnDays: {
+    group: "compensation",
+    label: "راجع مؤكد لم يصل تاجره",
+    unit: "أيام",
+    initial: 7,
+    min: 1,
+    max: 60,
   },
   openTripHours: {
     group: "work",

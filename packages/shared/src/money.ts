@@ -74,6 +74,9 @@ export const ENTRY_KINDS = {
   transfer_sent: "إرسال نقد",
   transfer_received: "استلام نقد",
   expense: "مصروف",
+  compensation: "تعويض تاجر",
+  fee_refund: "إعادة أجرة لتاجر",
+  compensation_returned: "تاجر أعاد تعويضه",
 } as const;
 export type EntryKind = keyof typeof ENTRY_KINDS;
 export const ENTRY_KIND_CODES = Object.keys(ENTRY_KINDS) as [EntryKind, ...EntryKind[]];
@@ -84,6 +87,9 @@ export const DUE_KINDS = [
   "delivery_undone",
   "delivery_cancelled",
   "return_fee",
+  "compensation",
+  "fee_refund",
+  "compensation_returned",
 ] as const;
 export type DueKind = (typeof DUE_KINDS)[number];
 
@@ -126,6 +132,19 @@ export const cancelledDeliveryLines = (d: Delivery): Line[] =>
     { account: "commission_expense", branchId: d.branchId, change: -d.commission },
     { account: "courier_commission", userId: d.courierId, change: -d.commission },
   ]);
+
+/** ت1 مصروف على الفرع، وت5 أجرة تعود من الإيراد. السالب ت6: وُجدت واسترجعها التاجر */
+export const compensationLines = (
+  branchId: number,
+  merchantId: number,
+  amount: number,
+  isFee: boolean,
+): Line[] => [
+  { account: "merchant_due", merchantId, change: amount },
+  isFee
+    ? { account: "fee_revenue", branchId, change: -amount }
+    : { account: "compensation_expense", branchId, change: amount },
+];
 
 /** صندوق موظف. الفرع null لصندوق الإدارة العامة */
 export interface Box {
