@@ -134,9 +134,13 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     difference: due.cash,
     holder: await holderOf(tx, due.courierId),
     actor: happening.actor,
-    note: happening.note ?? "",
+    note: [happening.note, takenCommission(due.commission - commission)].filter(Boolean).join(". "),
   });
 }
+
+/** لا تُسترد وحدها، فتُكتب في القضية حتى يقررها من يحسمها (ت13 ب) */
+const takenCommission = (taken: number): string | null =>
+  taken > 0 ? `أخذ المندوب عمولة هذا التسليم: ${taken.toLocaleString("en")} د.ع` : null;
 
 /**
  * ما بقي له من عمولة هذا التسليم. الأقدم يُدفع أولاً، فالمتبقي له الآن يخص أحدث تسليماته،
