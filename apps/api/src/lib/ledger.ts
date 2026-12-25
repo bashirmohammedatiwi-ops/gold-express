@@ -2,8 +2,15 @@
  * الكتابة في الدفتر. القيد يُكتب باسم من نفذه، لكن بصلاحية النظام:
  * المندوب يسلّم شحنة فتتغير حسابات لا يحق له أن يراها. القاعدة ترفض قيداً مجموعه غير الصفر.
  */
-import { type AccountKind, balanceOf, type EntryKind, type Line, signed } from "@dahab/shared";
-import { and, eq, isNull, type SQL, sql } from "drizzle-orm";
+import {
+  type AccountKind,
+  type Box,
+  balanceOf,
+  type EntryKind,
+  type Line,
+  signed,
+} from "@dahab/shared";
+import { and, asc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { elevated, type Tx } from "../db/client.ts";
 import { accounts } from "../db/schema/index.ts";
@@ -61,6 +68,32 @@ export function balance(
       );
     return balanceOf(account, row?.balance ?? 0);
   });
+}
+
+/** صندوق من ينفذ: في فرعه، أو في الإدارة العامة */
+export const boxOf = ({ id, branchId }: Pick<Actor, "id" | "branchId">): Box => ({
+  branchId,
+  userId: id,
+});
+
+/** ينتظر كل من يحرّك هذه الصناديق حتى تنتهي هذه المعاملة، فلا يتغير رصيد ونحن نعدّ */
+export const lockBoxes = (tx: Tx, where: SQL | undefined) =>
+  elevated(tx, () =>
+    tx
+      .select({ id: accounts.id, ownerId: accounts.userId, balance: accounts.balance })
+      .from(accounts)
+      .where(and(eq(accounts.kind, "cash_box"), where))
+      .orderBy(asc(accounts.id))
+      .for("update"),
+  );
+
+/** رصيد صندوق واحد وهو مقفل. صفر لمن لم يستلم نقداً بعد */
+export async function lockBox(tx: Tx, box: Box): Promise<number> {
+  const [row] = await lockBoxes(
+    tx,
+    and(same(accounts.branchId, box.branchId), same(accounts.userId, box.userId)),
+  );
+  return row?.balance ?? 0;
 }
 
 export const boxTooSmall = () => new AppError(409, "box_too_small", "النقد في صندوقك لا يكفي");

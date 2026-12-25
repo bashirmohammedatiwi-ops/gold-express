@@ -1,5 +1,6 @@
 /** دفعة التاجر من الطلب إلى الاستلام. كل خطوة يفحصها actionsFor، والمال لا يخرج إلا من صندوق فيه ما يكفي */
 import {
+  type AuditAction,
   boxLine,
   can,
   type Line,
@@ -355,7 +356,7 @@ const log = (
   tx: Tx,
   actor: Actor,
   meta: RequestMeta,
-  action: Parameters<typeof writeAudit>[2]["action"],
+  action: AuditAction,
   row: PayoutRow,
   after: Record<string, unknown>,
 ) =>

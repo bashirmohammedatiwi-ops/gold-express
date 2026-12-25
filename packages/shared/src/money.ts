@@ -94,6 +94,12 @@ export interface Delivery {
   commission: number;
 }
 
+/** قيد جاهز للكتابة */
+export interface PostedLines {
+  kind: EntryKind;
+  lines: Line[];
+}
+
 const present = (lines: Line[]): Line[] => lines.filter(({ change }) => change !== 0);
 
 /** الأجرة كلها إيراد للشركة، والباقي للتاجر. الأجرة المدفوعة مسبقاً تنقص مستحقه */
@@ -121,12 +127,8 @@ export interface Box {
   branchId: number | null;
   userId: string;
 }
-export const boxLine = ({ branchId, userId }: Box, change: number): Line => ({
-  account: "cash_box",
-  branchId,
-  userId,
-  change,
-});
+const boxAccount = (box: Box) => ({ account: "cash_box", ...box }) as const;
+export const boxLine = (box: Box, change: number): Line => ({ ...boxAccount(box), change });
 
 export interface CourierClosing {
   courierId: string;
@@ -144,10 +146,10 @@ export const commissionNow = (owed: number, commission: number): number =>
   Math.max(0, Math.min(owed, commission));
 
 /** قيد الإقفال، ومعه النقص ت9 أو الزيادة ت8. بعده تصير ذمة المندوب صفراً دائماً */
-export function closingEntries(c: CourierClosing): { kind: EntryKind; lines: Line[] }[] {
+export function closingEntries(c: CourierClosing): PostedLines[] {
   const difference = c.counted - (c.owed - c.commission);
   const courier = { account: "courier_cash", userId: c.courierId } as const;
-  const entries: { kind: EntryKind; lines: Line[] }[] = [
+  const entries: PostedLines[] = [
     {
       kind: "courier_closing",
       lines: present([
@@ -167,7 +169,7 @@ export const shortageOf = (
   userId: string,
   from: Omit<Line, "change">,
   amount: number,
-): { kind: EntryKind; lines: Line[] } => ({
+): PostedLines => ({
   kind: "shortage",
   lines: [
     { account: "difference", userId, change: amount },
@@ -175,14 +177,69 @@ export const shortageOf = (
   ],
 });
 /** ت8: زيادة وصلت الصندوق، محفوظة حتى يُعرف صاحبها */
-export const surplusOf = (
-  branchId: number,
-  box: Box,
-  amount: number,
-): { kind: EntryKind; lines: Line[] } => ({
+export const surplusOf = (branchId: number | null, box: Box, amount: number): PostedLines => ({
   kind: "surplus",
   lines: [boxLine(box, amount), { account: "customer_deposit", branchId, change: amount }],
 });
+
+/** ما يخرج من الصندوق إلى الطريق باسم المرسل، ومعه ما نقص عن المطلوب أو زاد على الصندوق */
+export interface Sending {
+  branchId: number;
+  senderId: string;
+  box: Box;
+  /** رصيد صندوقه حسب القيود */
+  inBox: number;
+  required: number;
+  counted: number;
+}
+export function sendingEntries(s: Sending): PostedLines[] {
+  const entries: PostedLines[] = [];
+  const surplus = s.counted - s.inBox;
+  if (surplus > 0) entries.push(surplusOf(s.branchId, s.box, surplus));
+  if (s.counted < s.required) {
+    entries.push(shortageOf(s.senderId, boxAccount(s.box), s.required - s.counted));
+  }
+  if (s.counted > 0) {
+    entries.push({
+      kind: "transfer_sent",
+      lines: [
+        { account: "cash_in_transit", userId: s.senderId, change: s.counted },
+        boxLine(s.box, -s.counted),
+      ],
+    });
+  }
+  return entries;
+}
+
+/** بعد العدّ عند المستلم لا يبقى شيء في الطريق: ما نقص على المرسل، وما زاد أمانة */
+export interface Receiving {
+  branchId: number;
+  senderId: string;
+  box: Box;
+  sent: number;
+  counted: number;
+}
+export function receivingEntries(r: Receiving): PostedLines[] {
+  const onTheWay = { account: "cash_in_transit", userId: r.senderId } as const;
+  const arrived = Math.min(r.sent, r.counted);
+  const entries: PostedLines[] = [];
+  if (arrived > 0) {
+    entries.push({
+      kind: "transfer_received",
+      lines: [boxLine(r.box, arrived), { ...onTheWay, change: -arrived }],
+    });
+  }
+  if (r.counted < r.sent) entries.push(shortageOf(r.senderId, onTheWay, r.sent - r.counted));
+  if (r.counted > r.sent) entries.push(surplusOf(r.branchId, r.box, r.counted - r.sent));
+  return entries;
+}
+
+/** جرد الصندوق: يصير رصيده ما عُدّ فعلاً، والفرق باسم صاحبه أو أمانة */
+export function boxCheckEntries(box: Box, expected: number, counted: number): PostedLines[] {
+  if (counted > expected) return [surplusOf(box.branchId, box, counted - expected)];
+  if (counted === expected) return [];
+  return [shortageOf(box.userId, boxAccount(box), expected - counted)];
+}
 
 /** فئات الدينار العراقي المتداولة، الأكبر أولاً */
 export const NOTES = [50_000, 25_000, 10_000, 5_000, 1_000, 500, 250] as const;

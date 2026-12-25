@@ -1,4 +1,4 @@
-/** القضايا: شحنة مفقودة، ونقد ناقص أو زائد. بقية الأنواع والتعويض في مرحلة المشاكل */
+/** القضايا: شحنة مفقودة، ونقد ناقص أو زائد، ومندوب انقطع. بقية الأنواع والتعويض في مرحلة المشاكل */
 import { z } from "zod";
 import { id, idText, optionalText } from "./fields.ts";
 
@@ -6,6 +6,7 @@ export const CASE_KIND_LABELS = {
   missing: "شحنة مفقودة",
   cash_shortage: "نقص في النقد",
   cash_surplus: "زيادة في النقد",
+  courier_absent: "مندوب انقطع",
 } as const;
 export type CaseKind = keyof typeof CASE_KIND_LABELS;
 export const CASE_KINDS = Object.keys(CASE_KIND_LABELS) as [CaseKind, ...CaseKind[]];
@@ -17,6 +18,8 @@ export const CASE_OUTCOMES = {
   employee_bears: "تحمله الموظف",
   cash_found: "وُجد النقد",
   cash_returned: "عاد لصاحبه",
+  came_back: "عاد وأقفل نقده",
+  settled: "أُقفل حسابه إدارياً",
 } as const;
 export type CaseOutcome = keyof typeof CASE_OUTCOMES;
 export const CASE_OUTCOME_CODES = Object.keys(CASE_OUTCOMES) as [CaseOutcome, ...CaseOutcome[]];
@@ -28,6 +31,7 @@ export const CASE_DECISIONS = [
   "cash_found",
   "approve_return",
   "cash_returned",
+  "settle_absent",
 ] as const;
 export type CaseDecision = (typeof CASE_DECISIONS)[number];
 export const CASE_DECISION_LABELS: Record<CaseDecision, string> = {
@@ -36,6 +40,7 @@ export const CASE_DECISION_LABELS: Record<CaseDecision, string> = {
   cash_found: "وصل النقد إلى صندوقي",
   approve_return: "وافق على إعادته لصاحبه",
   cash_returned: "أعدته لصاحبه من صندوقي",
+  settle_absent: "أقفل حسابه إدارياً",
 };
 export const caseDecisionBody = z.object({
   decision: z.enum(CASE_DECISIONS),
@@ -45,10 +50,14 @@ export const caseDecisionBody = z.object({
 export const caseSchema = z.object({
   id,
   kind: z.enum(CASE_KINDS),
-  /** رقم الشحنة المفقودة، أو رقم إقفال النقد */
+  /** رقم الشحنة المفقودة */
   number: z.string().nullable(),
+  /** ما ظهر فيه فرق النقد: إقفال مندوب، أو نقل نقد، أو جرد صندوق */
   closingId: id.nullable(),
-  branchName: z.string(),
+  transferId: id.nullable(),
+  boxCheckId: id.nullable(),
+  /** null للإدارة العامة */
+  branchName: z.string().nullable(),
   /** آخر من كانت بعهدته عند فتح القضية */
   heldByName: z.string(),
   value: z.number().int(),

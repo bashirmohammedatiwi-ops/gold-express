@@ -1,4 +1,4 @@
-/** القضايا: شحنة مفقودة تُغلق وحدها إذا ظهرت، ونقد ناقص أو زائد ينتظر قراراً */
+/** القضايا: شحنة مفقودة تُغلق وحدها إذا ظهرت، ونقد ناقص أو زائد ينتظر قراراً، ومندوب انقطع */
 import { CASE_KINDS, CASE_OUTCOME_CODES } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
@@ -11,10 +11,12 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { boxChecks } from "./branch-cash.ts";
 import { cashClosings } from "./cash.ts";
 import { amount, createdAt, instant } from "./columns.ts";
 import { branches } from "./organization.ts";
 import { shipments } from "./shipments.ts";
+import { cashTransfers } from "./transfers.ts";
 import { users } from "./users.ts";
 
 export const cases = pgTable(
@@ -22,13 +24,13 @@ export const cases = pgTable(
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
     kind: text("kind", { enum: CASE_KINDS }).notNull(),
-    /** ما فُتحت بسببه: شحنة، أو إقفال نقد */
+    /** ما فُتحت بسببه: شحنة، أو عدّ نقد في إقفال أو نقل أو جرد */
     shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
     closingId: integer("closing_id").references(() => cashClosings.id),
-    /** الفرع الذي فُتحت فيه */
-    branchId: integer("branch_id")
-      .notNull()
-      .references(() => branches.id),
+    transferId: integer("transfer_id").references(() => cashTransfers.id),
+    boxCheckId: integer("box_check_id").references(() => boxChecks.id),
+    /** الفرع الذي فُتحت فيه. null في الإدارة العامة */
+    branchId: integer("branch_id").references(() => branches.id),
     /** آخر من استلمها. null إذا كانت على الفرع نفسه */
     heldById: uuid("held_by_id").references(() => users.id),
     heldByName: text("held_by_name").notNull(),
@@ -49,10 +51,17 @@ export const cases = pgTable(
   (t) => [
     index("cases_branch_idx").on(t.branchId, t.id),
     uniqueIndex("cases_one_open").on(t.shipmentId, t.kind).where(sql`${t.closedAt} is null`),
+    uniqueIndex("cases_one_absence")
+      .on(t.heldById)
+      .where(sql`${t.kind} = 'courier_absent' and ${t.closedAt} is null`),
+    index("cases_closing_idx").on(t.closingId).where(sql`${t.closingId} is not null`),
+    index("cases_transfer_idx").on(t.transferId).where(sql`${t.transferId} is not null`),
+    index("cases_box_check_idx").on(t.boxCheckId).where(sql`${t.boxCheckId} is not null`),
     check(
       "cases_subject",
       sql`(${t.kind} = 'missing') = (${t.shipmentId} is not null)
-        and (${t.kind} = 'missing') = (${t.closingId} is null)`,
+        and num_nonnulls(${t.closingId}, ${t.transferId}, ${t.boxCheckId})
+          = (case when ${t.kind} in ('cash_shortage', 'cash_surplus') then 1 else 0 end)`,
     ),
     check("cases_closed", sql`(${t.closedAt} is null) = (${t.outcome} is null)`),
   ],

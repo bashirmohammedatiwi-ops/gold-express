@@ -1,6 +1,5 @@
 /** ملفات إقفال النقد: السجل، ومحضر إقفال واحد بكل عدّ فيه */
 import {
-  type CashClosing,
   CLOSING_ANSWER_LABELS,
   type ClosingRow,
   closingListQuery,
@@ -8,7 +7,6 @@ import {
   type DeskRow,
   deskQuery,
   idParam,
-  NOTES,
 } from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
 import { type Column, facts, sheet } from "../../exports/document.ts";
@@ -16,6 +14,7 @@ import type { Exporter } from "../../exports/exporter.ts";
 import { named } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
 import type { ClosingsService } from "./closings.service.ts";
+import { countsSheet } from "./counts-sheet.ts";
 import { cashDesk } from "./desk.ts";
 
 const CLOSINGS: Column<ClosingRow>[] = [
@@ -36,24 +35,6 @@ const DESK: Column<DeskRow>[] = [
   { label: "المعدود (د.ع)", kind: "number", value: (c) => c.counted, total: true },
   { label: "الفرق (د.ع)", kind: "number", value: (c) => c.difference, total: true },
 ];
-
-type NoteRow = { note: number; counts: number[] };
-const notesSheet = ({ counts }: CashClosing) =>
-  sheet<NoteRow>(
-    "العدّ",
-    [
-      { label: "الفئة", kind: "number", value: ({ note }) => note },
-      ...counts.map(
-        ({ countedByName }, index): Column<NoteRow> => ({
-          label: `العدّ ${index + 1}، ${countedByName}`,
-          kind: "number",
-          width: 26,
-          value: ({ counts: of }) => of[index] ?? 0,
-        }),
-      ),
-    ],
-    NOTES.map((note) => ({ note, counts: counts.map(({ notes }) => notes[`${note}`] ?? 0) })),
-  );
 
 export function cashExports(app: App, exporter: Exporter, db: Db, closings: ClosingsService): void {
   exporter.route(app, {
@@ -108,7 +89,7 @@ export function cashExports(app: App, exporter: Exporter, db: Db, closings: Clos
             ["حضر الإقفال", c.witnessName],
             ["ملاحظة", c.note],
           ]),
-          notesSheet(c),
+          countsSheet("العدّ", c.counts),
         ],
         complete: true,
       };

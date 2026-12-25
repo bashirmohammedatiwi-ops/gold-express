@@ -1,0 +1,243 @@
+/** المصروفات من الطلب إلى الدفع. ثلاثة أشخاص على الأقل يرونها: من أعدّها، ومن وافق، والدفتر */
+import {
+  type AuditAction,
+  boxLine,
+  can,
+  type Expense,
+  type ExpenseAction,
+  type expenseBody,
+  type expenseListQuery,
+} from "@dahab/shared";
+import { and, desc, eq, lt } from "drizzle-orm";
+import type { z } from "zod";
+import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { expenses } from "../../db/schema/index.ts";
+import type { Actor, RequestMeta } from "../../lib/actor.ts";
+import { writeAudit } from "../../lib/audit.ts";
+import { forbidden, notFound } from "../../lib/errors.ts";
+import { boxOf, boxTooSmall, lockBox, postEntry } from "../../lib/ledger.ts";
+import { PAGE, pageOf } from "../../lib/page.ts";
+import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { workplaceOf } from "../../lib/workplace.ts";
+import { branchName } from "../organization/branches.service.ts";
+
+type ExpenseRow = typeof expenses.$inferSelect;
+
+const NOT_NOW: Record<ExpenseAction, string> = {
+  approve: "لا يوافق من أعدّه، وفوق حد المدير توافق جهة أعلى من الفرع",
+  reject: "لا يُرفض الآن",
+  pay: "يدفعه موظف النقد بعد الموافقة، وغير من وافق",
+  cancel: "لا يُلغى الآن",
+};
+
+function actionsFor(actor: Actor, row: ExpenseRow, isAboveLimit: boolean): ExpenseAction[] {
+  const isMine = actor.id === row.preparedBy;
+  const approves = can(actor, "cash.approve");
+  const allowed: Partial<Record<ExpenseRow["status"], [ExpenseAction, boolean][]>> = {
+    requested: [
+      ["approve", approves && !isMine && (!isAboveLimit || actor.scope !== "branch")],
+      ["reject", approves && !isMine],
+      ["cancel", isMine],
+    ],
+    approved: [
+      ["pay", can(actor, "cash.receive") && actor.id !== row.decidedBy],
+      ["cancel", isMine || approves],
+    ],
+  };
+  return (allowed[row.status] ?? []).filter(([, isAllowed]) => isAllowed).map(([action]) => action);
+}
+
+export class ExpensesService {
+  readonly #db: Db;
+
+  constructor(db: Db) {
+    this.#db = db;
+  }
+
+  list(actor: Actor, query: z.output<typeof expenseListQuery>, size = PAGE) {
+    return this.#db.asActor(actor, async (tx) => {
+      const found = await tx
+        .select({ row: expenses, branchName: branchNameOf(expenses.branchId) })
+        .from(expenses)
+        .where(
+          and(
+            inBranches(actor, expenses.branchId),
+            query.branchId ? eq(expenses.branchId, query.branchId) : undefined,
+            query.status ? eq(expenses.status, query.status) : undefined,
+            query.category ? eq(expenses.category, query.category) : undefined,
+            query.cursor ? lt(expenses.id, query.cursor) : undefined,
+          ),
+        )
+        .orderBy(desc(expenses.id))
+        .limit(size + 1);
+      const page = pageOf(found, ({ row }) => row.id, size);
+      const limits = new Map<number | null, number>();
+      for (const id of new Set(page.items.map(({ row }) => row.branchId))) {
+        limits.set(id, await limitOf(tx, id));
+      }
+      return {
+        ...page,
+        items: page.items.map((item) => toExpense(actor, item, limits.get(item.row.branchId) ?? 0)),
+      };
+    });
+  }
+
+  create(actor: Actor, input: z.output<typeof expenseBody>, meta: RequestMeta): Promise<Expense> {
+    return this.#db.asActor(actor, async (tx) => {
+      const branchId = actor.branchId ?? input.branchId;
+      if (branchId === null && actor.scope !== "company") throw forbidden("اختر الفرع");
+      if (branchId !== null) await branchName(tx, branchId);
+      const row = await elevated(tx, async () =>
+        onlyRow(
+          await tx
+            .insert(expenses)
+            .values({
+              ...input,
+              branchId,
+              preparedBy: actor.id,
+              preparedByName: actor.fullName,
+            })
+            .returning(),
+        ),
+      );
+      await log(tx, actor, meta, "expense.requested", row, {
+        amount: row.amount,
+        category: row.category,
+      });
+      return view(tx, actor, row.id);
+    });
+  }
+
+  approve(actor: Actor, id: number, meta: RequestMeta): Promise<Expense> {
+    return this.#step(actor, id, "approve", async (tx, row) => {
+      await save(tx, id, { status: "approved", ...decidedBy(actor) });
+      await log(tx, actor, meta, "expense.approved", row, { amount: row.amount });
+    });
+  }
+
+  reject(actor: Actor, id: number, note: string, meta: RequestMeta): Promise<Expense> {
+    return this.#step(actor, id, "reject", async (tx, row) => {
+      await save(tx, id, { status: "rejected", note, ...decidedBy(actor) });
+      await log(tx, actor, meta, "expense.rejected", row, { note });
+    });
+  }
+
+  cancel(actor: Actor, id: number, note: string, meta: RequestMeta): Promise<Expense> {
+    return this.#step(actor, id, "cancel", async (tx, row) => {
+      await save(tx, id, { status: "cancelled", note });
+      await log(tx, actor, meta, "expense.cancelled", row, { note });
+    });
+  }
+
+  /** يخرج من صندوق من يدفعه، ويُحسب على الفرع الذي صُرف له */
+  pay(actor: Actor, id: number, meta: RequestMeta): Promise<Expense> {
+    return this.#step(actor, id, "pay", async (tx, row) => {
+      const box = boxOf(actor);
+      if ((await lockBox(tx, box)) < row.amount) throw boxTooSmall();
+      const now = new Date();
+      await postEntry(tx, {
+        kind: "expense",
+        at: now,
+        branchId: row.branchId,
+        actor,
+        documentId: id,
+        note: row.description,
+        lines: [
+          { account: "operating_expense", branchId: row.branchId, change: row.amount },
+          boxLine(box, -row.amount),
+        ],
+      });
+      await save(tx, id, {
+        status: "paid",
+        paidAt: now,
+        paidBy: actor.id,
+        paidByName: actor.fullName,
+      });
+      await log(tx, actor, meta, "expense.paid", row, { amount: row.amount });
+    });
+  }
+
+  #step(
+    actor: Actor,
+    id: number,
+    action: ExpenseAction,
+    run: (tx: Tx, row: ExpenseRow) => Promise<void>,
+  ): Promise<Expense> {
+    return this.#db.asActor(actor, async (tx) => {
+      const here = and(eq(expenses.id, id), inBranches(actor, expenses.branchId));
+      const [seen] = await tx.select({ id: expenses.id }).from(expenses).where(here);
+      if (!seen) throw notFound("المصروف");
+      const row = await elevated(tx, async () =>
+        onlyRow(await tx.select().from(expenses).where(eq(expenses.id, id)).for("update")),
+      );
+      const isAboveLimit = row.amount > (await limitOf(tx, row.branchId));
+      if (!actionsFor(actor, row, isAboveLimit).includes(action)) throw forbidden(NOT_NOW[action]);
+      await run(tx, row);
+      return view(tx, actor, id);
+    });
+  }
+}
+
+const limitOf = async (tx: Tx, branchId: number | null) =>
+  (await workplaceOf(tx, branchId)).rules.expenseLimit;
+
+const decidedBy = (actor: Actor) => ({
+  decidedBy: actor.id,
+  decidedByName: actor.fullName,
+  decidedAt: new Date(),
+});
+
+async function view(tx: Tx, actor: Actor, id: number): Promise<Expense> {
+  const found = onlyRow(
+    await tx
+      .select({ row: expenses, branchName: branchNameOf(expenses.branchId) })
+      .from(expenses)
+      .where(eq(expenses.id, id)),
+  );
+  return toExpense(actor, found, await limitOf(tx, found.row.branchId));
+}
+
+function toExpense(
+  actor: Actor,
+  { row, branchName: name }: { row: ExpenseRow; branchName: string | null },
+  limit: number,
+): Expense {
+  const isAboveLimit = row.amount > limit;
+  return {
+    id: row.id,
+    branchId: row.branchId,
+    branchName: name,
+    category: row.category,
+    amount: row.amount,
+    description: row.description,
+    receipt: row.receipt,
+    status: row.status,
+    preparedByName: row.preparedByName,
+    createdAt: row.createdAt.toISOString(),
+    decidedByName: row.decidedByName,
+    paidByName: row.paidByName,
+    paidAt: row.paidAt?.toISOString() ?? null,
+    note: row.note,
+    isAboveLimit,
+    actions: actionsFor(actor, row, isAboveLimit),
+  };
+}
+
+const save = (tx: Tx, id: number, values: Partial<typeof expenses.$inferInsert>) =>
+  elevated(tx, () => tx.update(expenses).set(values).where(eq(expenses.id, id)));
+
+const log = (
+  tx: Tx,
+  actor: Actor,
+  meta: RequestMeta,
+  action: AuditAction,
+  row: ExpenseRow,
+  after: Record<string, unknown>,
+) =>
+  writeAudit(tx, meta, {
+    actor,
+    action,
+    entity: { id: row.id, label: row.description.slice(0, 80) },
+    branchId: row.branchId,
+    after,
+  });

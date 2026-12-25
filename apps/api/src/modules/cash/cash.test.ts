@@ -1,5 +1,4 @@
 import type {
-  AccountKind,
   CashClosing,
   DeskRow,
   NoteCounts,
@@ -7,9 +6,9 @@ import type {
   Shipment,
   ShipmentList,
 } from "@dahab/shared";
-import { ACCOUNTS } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { balances, resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
 
 let w: BranchWork;
@@ -27,15 +26,7 @@ beforeAll(async () => {
   );
   cashier2 = await w.signIn(await w.addPerson("accountant", "branch", { branchId: w.basra.id }));
 });
-beforeEach(async () => {
-  await w.owner.query(`alter table cash_counts disable trigger cash_counts_no_change`);
-  await w.owner.query(`delete from cases; delete from cash_counts; delete from merchant_dues;
-    delete from cash_closings; delete from courier_days; delete from courier_setups;
-    update accounts set balance = 0;
-    update shipments set status = 'cancelled', holder_user_id = null;
-    delete from work_rules`);
-  await w.owner.query(`alter table cash_counts enable trigger cash_counts_no_change`);
-});
+beforeEach(() => resetMoney(w));
 afterAll(() => w.close());
 
 /** يخرج المندوب بشحنة ويسلّمها، والمشرف يؤكد شحناته */
@@ -56,24 +47,13 @@ const desk = async () =>
   (await w.must<DeskRow[]>(cashier, "GET", `/api/cash-desk?branchId=${w.basra.id}`)).find(
     ({ courierId }) => courierId === courier.id,
   );
-/** مجموع أرصدة كل نوع كما يقرؤه الناس، بلا الأصفار. ومجموع الدفتر كله صفر دائماً */
-async function balances(): Promise<Partial<Record<AccountKind, number>>> {
-  const { rows } = await w.owner.query<{ kind: AccountKind; sum: string }>(
-    "select kind, sum(balance) from accounts group by kind having sum(balance) <> 0",
-  );
-  const sums = rows.map(({ kind, sum }) => [kind, Number(sum)] as const);
-  expect(sums.reduce((total, [, sum]) => total + sum, 0)).toBe(0);
-  return Object.fromEntries(
-    sums.map(([kind, sum]) => [kind, ACCOUNTS[kind].side === "debit" ? sum : -sum]),
-  );
-}
 const THE_48: NoteCounts = { "25000": 1, "10000": 2, "1000": 3 };
 const THE_38: NoteCounts = { "25000": 1, "10000": 1, "1000": 3 };
 
 describe("قيد التسليم", () => {
   test("شحنة 50,000 وأجرتها 5,000: على المندوب 50,000، وللتاجر 45,000، والأجرة إيراد", async () => {
     await delivered();
-    expect(await balances()).toEqual({
+    expect(await balances(w)).toEqual({
       courier_cash: 50_000,
       merchant_due: 45_000,
       fee_revenue: 5000,
@@ -85,9 +65,9 @@ describe("قيد التسليم", () => {
   test("إلغاء التسليم قبل الإقفال يمحو أثره، وتسليمها من جديد لا يكرره", async () => {
     const number = await delivered();
     await w.mustAct(w.cookies.manager, number, "correct_delivery", { note: "شحنة أخرى" });
-    expect(await balances()).toEqual({});
+    expect(await balances(w)).toEqual({});
     await w.mustAct(w.cookies.courier, number, "deliver");
-    expect(await balances()).toMatchObject({ courier_cash: 50_000, merchant_due: 45_000 });
+    expect(await balances(w)).toMatchObject({ courier_cash: 50_000, merchant_due: 45_000 });
   });
 
   test("بعد إقفال اليوم يُلغى ولا يُصحح، وينتظر عدّ النقد", async () => {
@@ -110,7 +90,7 @@ describe("قيد التسليم", () => {
     await confirmDay();
     await counted(THE_48);
     await w.mustAct(w.cookies.manager, number, "cancel_delivery", { note: "الزبون لم يستلم" });
-    expect(await balances()).toEqual({
+    expect(await balances(w)).toEqual({
       cash_box: 48_000,
       customer_deposit: 50_000,
       commission_expense: 2000,
@@ -122,7 +102,7 @@ describe("قيد التسليم", () => {
       courier.id,
     ]);
     await delivered();
-    expect(await balances()).not.toHaveProperty("courier_commission");
+    expect(await balances(w)).not.toHaveProperty("courier_commission");
   });
 
   test("أجرة الراجع من أرقام الفرع تُخصم من التاجر عند تسليمه الراجع", async () => {
@@ -134,7 +114,7 @@ describe("قيد التسليم", () => {
     const number = await w.stored({}, w.najaf);
     await w.owner.query(`update shipments set direction = 'return' where number = $1`, [number]);
     await w.mustAct(w.cookies.najafStore, number, "return_to_merchant");
-    expect(await balances()).toEqual({ merchant_due: -1000, fee_revenue: 1000 });
+    expect(await balances(w)).toEqual({ merchant_due: -1000, fee_revenue: 1000 });
   });
 });
 
@@ -158,7 +138,7 @@ describe("عدّ نقد المندوب", () => {
       shipments: 1,
       closedAt: expect.any(String),
     });
-    expect(await balances()).toEqual({
+    expect(await balances(w)).toEqual({
       cash_box: 48_000,
       merchant_due: 45_000,
       fee_revenue: 5000,
@@ -176,7 +156,7 @@ describe("عدّ نقد المندوب", () => {
     await delivered();
     await confirmDay();
     expect(await counted({ "50000": 1 })).toMatchObject({ expected: 50_000, difference: 0 });
-    expect(await balances()).toMatchObject({ courier_commission: 2000 });
+    expect(await balances(w)).toMatchObject({ courier_commission: 2000 });
   });
 
   test("نقص 10,000 وأكد المندوب العدّ: يُقفل، وتُفتح قضية، وحق التاجر جاهز", async () => {
@@ -187,7 +167,7 @@ describe("عدّ نقد المندوب", () => {
     expect(await desk()).toMatchObject({ state: "counted", counted: null });
     const ended = await post(w.cookies.courier, closing, "answer", { answer: "agreed" });
     expect(ended.json()).toMatchObject({ counted: 38_000, caseId: expect.any(Number) });
-    expect(await balances()).toMatchObject({
+    expect(await balances(w)).toMatchObject({
       cash_box: 38_000,
       difference: 10_000,
       merchant_due: 45_000,
@@ -232,7 +212,7 @@ describe("عدّ نقد المندوب", () => {
     await confirmDay();
     const closing = await counted({ "50000": 1 });
     await post(w.cookies.courier, closing, "answer", { answer: "agreed" });
-    expect(await balances()).toMatchObject({
+    expect(await balances(w)).toMatchObject({
       cash_box: 50_000,
       customer_deposit: 2000,
       fee_revenue: 5000,
@@ -244,7 +224,7 @@ describe("عدّ نقد المندوب", () => {
     await confirmDay();
     const both = await Promise.all([count(cashier, THE_48), count(cashier2, THE_48)]);
     expect(both.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
-    expect(await balances()).toMatchObject({ cash_box: 48_000 });
+    expect(await balances(w)).toMatchObject({ cash_box: 48_000 });
   });
 
   test("من لا يحق له: المندوب لنفسه، والمشرف وحده، وفرع آخر", async () => {
@@ -275,8 +255,8 @@ describe("قرار الفرق", () => {
     const id = await short();
     expect((await decide(w.cookies.manager, id, "company_bears", null)).statusCode).toBe(422);
     expect((await decide(w.cookies.manager, id, "company_bears")).statusCode).toBe(200);
-    expect(await balances()).toMatchObject({ difference_expense: 10_000 });
-    expect(await balances()).not.toHaveProperty("difference");
+    expect(await balances(w)).toMatchObject({ difference_expense: 10_000 });
+    expect(await balances(w)).not.toHaveProperty("difference");
     expect((await decide(w.cookies.manager, id, "company_bears")).json().code).toBe("case_closed");
   });
 
@@ -291,13 +271,13 @@ describe("قرار الفرق", () => {
     expect((await decide(w.cookies.manager, id, "employee_bears")).statusCode).toBe(403);
     expect((await decide(w.cookies.mosulManager, id, "company_bears")).statusCode).toBe(404);
     expect((await decide(regionManager, id, "employee_bears")).statusCode).toBe(200);
-    expect(await balances()).toMatchObject({ employee_debt: 10_000 });
+    expect(await balances(w)).toMatchObject({ employee_debt: 10_000 });
   });
 
   test("وُجد النقد: يدخل صندوق من استلمه", async () => {
     const id = await short();
     expect((await decide(cashier2, id, "cash_found")).statusCode).toBe(200);
-    expect(await balances()).toMatchObject({ cash_box: 48_000 });
+    expect(await balances(w)).toMatchObject({ cash_box: 48_000 });
   });
 
   test("الزيادة يوافق المدير على إعادتها، ويصرفها محاسب من صندوق فيه ما يكفي", async () => {
@@ -310,8 +290,8 @@ describe("قرار الفرق", () => {
     expect((await decide(w.cookies.manager, id, "approve_return")).statusCode).toBe(200);
     expect((await decide(cashier2, id, "cash_returned")).json().code).toBe("box_too_small");
     expect((await decide(cashier, id, "cash_returned")).statusCode).toBe(200);
-    expect(await balances()).toMatchObject({ cash_box: 48_000 });
-    expect(await balances()).not.toHaveProperty("customer_deposit");
+    expect(await balances(w)).toMatchObject({ cash_box: 48_000 });
+    expect(await balances(w)).not.toHaveProperty("customer_deposit");
   });
 });
 

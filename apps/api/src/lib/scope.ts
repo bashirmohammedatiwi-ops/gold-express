@@ -67,9 +67,11 @@ export const shipmentsInScope = (actor: Actor): SQL | undefined =>
         inBranches(actor, shipments.nextBranchId),
       );
 
-/** اسم أي فرع، حتى خارج النطاق. لا يكشف غير الاسم */
-export const branchNameOf = (column: PgColumn) =>
-  sql<string>`(select d.name from branch_directory d where d.id = ${qualified(column)})`;
+/** اسم أي فرع، حتى خارج النطاق. لا يكشف غير الاسم. null إذا كان العمود فارغاً */
+export const branchNameOf = <C extends PgColumn>(column: C) =>
+  sql<
+    C["_"]["notNull"] extends true ? string : string | null
+  >`(select d.name from branch_directory d where d.id = ${qualified(column)})`;
 
 /** فرع يختاره المستخدم وجهة، ولو كان خارج نطاقه. null إذا لم يوجد أو توقف */
 export async function openBranchName(tx: Tx, id: number): Promise<string | null> {
@@ -80,7 +82,7 @@ export async function openBranchName(tx: Tx, id: number): Promise<string | null>
 }
 
 /** اسم العمود مع جدوله دائماً، لأن الاستعلام الفرعي قد يحمل عموداً بالاسم نفسه */
-const qualified = (column: PgColumn) =>
+export const qualified = (column: PgColumn) =>
   sql`${sql.identifier(getTableName(column.table))}.${sql.identifier(column.name)}`;
 
 export const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");

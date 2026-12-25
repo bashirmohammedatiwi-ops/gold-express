@@ -1,6 +1,7 @@
 import type { MerchantBalance, Payable, Payout, PayoutDetail } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
 import { cleanUp } from "../../cleanup.ts";
 
@@ -27,13 +28,8 @@ beforeAll(async () => {
   );
 });
 beforeEach(async () => {
-  await w.owner.query(`alter table cash_counts disable trigger cash_counts_no_change`);
-  await w.owner.query(`delete from cases; delete from cash_counts; delete from merchant_dues;
-    delete from payouts; delete from cash_closings; delete from courier_days;
-    update accounts set balance = 0; update branches set is_active = true;
-    update shipments set status = 'cancelled', holder_user_id = null;
-    delete from work_rules`);
-  await w.owner.query(`alter table cash_counts enable trigger cash_counts_no_change`);
+  await resetMoney(w);
+  await w.owner.query("update branches set is_active = true");
   await openShop();
 });
 afterAll(() => w.close());

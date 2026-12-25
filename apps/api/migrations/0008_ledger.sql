@@ -177,6 +177,13 @@ begin
   order by l.kind, l.branch_id, l.user_id, l.merchant_id
   on conflict do nothing;
 
+  -- القفل قبل أخذ الرقم، فأرقام قيود كل حساب بترتيب دخولها فيه ولا يتأخر رقم عن إقفال اليوم
+  perform a.id from accounts a
+  where account_key(a.kind, a.branch_id, a.user_id, a.merchant_id) = any (array(
+    select account_key(l.kind, l.branch_id, l.user_id, l.merchant_id) from jsonb_to_recordset(p_lines)
+      as l(kind text, branch_id integer, user_id uuid, merchant_id integer)))
+  order by a.id for update;
+
   insert into ledger_entries (kind, at, branch_id, shipment_id, document_id, actor_id, actor_name, note)
   values (p_kind, p_at, p_branch, p_shipment, p_document, p_actor, p_actor_name, p_note)
   returning id into entry;
@@ -186,14 +193,9 @@ begin
       row_number() over () as position
     from jsonb_to_recordset(p_lines)
       as l(kind text, branch_id integer, user_id uuid, merchant_id integer, amount bigint)
-  ), locked as materialized (
-    select a.id, account_key(a.kind, a.branch_id, a.user_id, a.merchant_id) as key
-    from accounts a
-    where account_key(a.kind, a.branch_id, a.user_id, a.merchant_id)
-      = any (array(select key from lines))
-    order by a.id for update
   ), placed as materialized (
-    select locked.id as account_id, lines.position, lines.amount from lines join locked using (key)
+    select a.id as account_id, lines.position, lines.amount
+    from lines join accounts a on account_key(a.kind, a.branch_id, a.user_id, a.merchant_id) = lines.key
   ), written as (
     insert into ledger_lines (entry_id, at, position, account_id, amount)
     select entry, p_at, position, account_id, amount from placed

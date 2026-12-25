@@ -1,4 +1,4 @@
-/** نقد المندوبين: إقفال كل منهم، وكل عدّ فيه كما كُتب */
+/** نقد المندوبين: إقفال كل منهم. وكل عدّ كما كُتب، في الإقفال ونقل النقد وجرد الصندوق */
 import { CLOSING_ANSWERS, type NoteCounts } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
@@ -13,8 +13,10 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { boxChecks } from "./branch-cash.ts";
 import { amount, instant } from "./columns.ts";
 import { branches } from "./organization.ts";
+import { cashTransfers } from "./transfers.ts";
 import { users } from "./users.ts";
 
 export const cashClosings = pgTable(
@@ -67,9 +69,12 @@ export const cashCounts = pgTable(
   "cash_counts",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    closingId: integer("closing_id")
-      .notNull()
-      .references(() => cashClosings.id),
+    /** ما عُدّ من أجله. واحد منها فقط */
+    closingId: integer("closing_id").references(() => cashClosings.id),
+    transferId: integer("transfer_id").references(() => cashTransfers.id),
+    boxCheckId: integer("box_check_id").references(() => boxChecks.id),
+    /** المرسل أو المستلم في نقل النقد */
+    side: text("side", { enum: ["send", "receive"] }),
     position: smallint("position").notNull(),
     notes: jsonb("notes").$type<NoteCounts>().notNull(),
     total: amount("total").notNull(),
@@ -79,5 +84,14 @@ export const cashCounts = pgTable(
     countedByName: text("counted_by_name").notNull(),
     at: instant("at").notNull().defaultNow(),
   },
-  (t) => [unique("cash_counts_position").on(t.closingId, t.position)],
+  (t) => [
+    unique("cash_counts_position").on(t.closingId, t.position),
+    unique("cash_counts_transfer_position").on(t.transferId, t.side, t.position),
+    unique("cash_counts_box_position").on(t.boxCheckId, t.position),
+    check(
+      "cash_counts_subject",
+      sql`num_nonnulls(${t.closingId}, ${t.transferId}, ${t.boxCheckId}) = 1
+        and (${t.transferId} is null) = (${t.side} is null)`,
+    ),
+  ],
 );

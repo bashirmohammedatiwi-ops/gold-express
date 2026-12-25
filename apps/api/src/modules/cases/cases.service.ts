@@ -1,5 +1,11 @@
 /** القضايا كلها في قائمة واحدة. الفقدان يُفتح ببلاغ، ويُغلق وحده إذا ظهرت الشحنة أو أُعلن فقدانها */
-import { type Case, type caseListQuery, shipmentValue } from "@dahab/shared";
+import {
+  type Case,
+  type caseListQuery,
+  INITIAL_WORK_RULES,
+  shipmentValue,
+  type WorkRules,
+} from "@dahab/shared";
 import { and, desc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
@@ -46,7 +52,7 @@ export class CasesService {
         .orderBy(desc(cases.id))
         .limit(size + 1);
       const page = pageOf(rows, ({ row }) => row.id, size);
-      const waiveLimits = await waiveLimitsOf(
+      const rules = await rulesOf(
         tx,
         page.items.map(({ row }) => row.branchId),
       );
@@ -58,6 +64,8 @@ export class CasesService {
             kind: row.kind,
             number,
             closingId: row.closingId,
+            transferId: row.transferId,
+            boxCheckId: row.boxCheckId,
             branchName,
             heldByName: row.heldByName,
             value: row.value,
@@ -67,7 +75,7 @@ export class CasesService {
             closedAt: row.closedAt?.toISOString() ?? null,
             outcome: row.outcome,
             decisionNote: row.decisionNote,
-            decisions: decisionsFor(actor, row, waiveLimits.get(row.branchId) ?? 0),
+            decisions: decisionsFor(actor, row, rules.get(row.branchId) ?? INITIAL_WORK_RULES),
           }),
         ),
       };
@@ -75,12 +83,13 @@ export class CasesService {
   }
 }
 
-async function waiveLimitsOf(tx: Tx, branchIds: number[]): Promise<Map<number, number>> {
-  const limits = new Map<number, number>();
-  for (const id of new Set(branchIds)) {
-    limits.set(id, (await workplaceOf(tx, id)).rules.waiveLimit);
-  }
-  return limits;
+async function rulesOf(
+  tx: Tx,
+  branchIds: (number | null)[],
+): Promise<Map<number | null, WorkRules>> {
+  const rules = new Map<number | null, WorkRules>();
+  for (const id of new Set(branchIds)) rules.set(id, (await workplaceOf(tx, id)).rules);
+  return rules;
 }
 
 /** ظهرت الشحنة أو أُعلن فقدانها. لا أثر له إذا لم تكن لها قضية */

@@ -1,0 +1,232 @@
+import type { BoxCheck, BoxFlag, BoxMove, BranchDay, BranchDayNow, Case } from "@dahab/shared";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { balances, notesOf, putInBox, resetMoney } from "../../../test/money.ts";
+import type { Person } from "../../../test/world.ts";
+
+let w: BranchWork;
+let cashier: Person;
+let cashierCookie: string;
+let treasurer: Person;
+let treasurerCookie: string;
+let manager: string;
+let courier: Person;
+
+beforeAll(async () => {
+  w = await createBranchWork();
+  cashier = await w.addPerson("accountant", "branch", { branchId: w.basra.id });
+  cashierCookie = await w.signIn(cashier);
+  treasurer = await w.addPerson("accountant", "company");
+  treasurerCookie = await w.signIn(treasurer);
+  manager = w.cookies.manager;
+  courier = w.people.courier;
+});
+beforeEach(() => resetMoney(w));
+afterAll(() => w.close());
+
+const post = (cookie: string, path: string, body?: object) =>
+  w.call(cookie, "POST", `/api/${path}`, body);
+const check = async (amount: number, cookie = cashierCookie): Promise<BoxCheck> =>
+  (await post(cookie, "box-checks", { notes: notesOf(amount) })).json();
+const now = () => w.must<BranchDayNow>(manager, "GET", `/api/branch-day?branchId=${w.basra.id}`);
+const closeDay = (cookie = manager) =>
+  post(cookie, "branch-days", { branchId: w.basra.id, note: null });
+const openCases = async () =>
+  (await w.must<{ items: Case[] }>(w.cookies.admin, "GET", "/api/cases?open=true")).items;
+/** شحنة سُلّمت، ومعها 50,000 بذمة المندوب، ويومه ما زال مفتوحاً */
+async function deliver(): Promise<string> {
+  const number = await w.stored();
+  await w.goOut(courier, number);
+  await w.mustAct(w.cookies.courier, number, "deliver");
+  return number;
+}
+
+describe("جرد الصندوق", () => {
+  test("المطابق يُقفل في خطوة، والفرق ينتظر إعادة العدّ أو تثبيته", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 300_000);
+    expect(await check(300_000)).toMatchObject({ difference: 0, closedAt: expect.any(String) });
+    const short = await check(290_000);
+    expect(short).toMatchObject({ expected: 300_000, difference: -10_000, closedAt: null });
+    const again = await check(295_000);
+    expect(again.id).toBe(short.id);
+    expect(again.counts.map(({ total }) => total)).toEqual([290_000, 295_000]);
+    const accepted = (
+      await post(cashierCookie, `box-checks/${again.id}/accept`, { note: "عددته مرتين" })
+    ).json();
+    expect(accepted).toMatchObject({ closedAt: expect.any(String), caseId: expect.any(Number) });
+    expect(await balances(w)).toMatchObject({ cash_box: 295_000, difference: 5000 });
+    expect(await openCases()).toMatchObject([{ value: 5000, boxCheckId: again.id }]);
+  });
+
+  test("الزيادة أمانة، وصندوق الإدارة يُجرد مثل غيره", async () => {
+    await putInBox(w, treasurer.id, null, 100_000);
+    const { id } = await check(101_000, treasurerCookie);
+    await post(treasurerCookie, `box-checks/${id}/accept`, { note: "زيادة" });
+    expect(await balances(w)).toMatchObject({ cash_box: 101_000, customer_deposit: 1000 });
+    expect(await openCases()).toMatchObject([{ kind: "cash_surplus", branchName: null }]);
+    expect((await w.call(manager, "GET", "/api/cases?open=true")).json().items).toEqual([]);
+  });
+
+  test("ما تحرك بعد الجرد لا يُثبّت فرقه", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 300_000);
+    const { id } = await check(290_000);
+    await putInBox(w, cashier.id, w.basra.id, 25_000);
+    const res = await post(cashierCookie, `box-checks/${id}/accept`, { note: "نقص" });
+    expect(res.json().code).toBe("box_moved");
+  });
+});
+
+describe("ملاحظات المدير على الحركات", () => {
+  const moves = async () =>
+    (await w.must<{ items: BoxMove[] }>(manager, "GET", `/api/box-moves?branchId=${w.basra.id}`))
+      .items;
+  const flags = async (cookie = manager) =>
+    (await w.must<{ items: BoxFlag[] }>(cookie, "GET", "/api/box-flags?open=true")).items;
+
+  test("المؤشر عليها يبقى مالها في الفرع حتى يوضّحها المحاسب ويغلقها المدير", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 1_000_000);
+    await putInBox(w, cashier.id, w.basra.id, 200_000);
+    const [last] = await moves();
+    expect(last).toMatchObject({ amount: 200_000, flagId: null });
+    const flag = { entryId: last?.entryId, reason: "من أين؟" };
+    expect((await post(cashierCookie, "box-flags", flag)).statusCode).toBe(403);
+    expect((await post(w.cookies.mosulManager, "box-flags", flag)).statusCode).toBe(404);
+    expect((await post(manager, "box-flags", flag)).statusCode).toBe(200);
+    expect((await post(manager, "box-flags", flag)).json().code).toBe("already_flagged");
+    const plan = () =>
+      w.must<{ required: number }>(manager, "GET", `/api/remit-plan?branchId=${w.basra.id}`);
+    expect((await plan()).required).toBe(500_000);
+
+    const [open] = await flags(cashierCookie);
+    expect(open).toMatchObject({ canExplain: true, canClear: false });
+    expect((await post(manager, `box-flags/${open?.id}/clear`)).statusCode).toBe(403);
+    await post(cashierCookie, `box-flags/${open?.id}/explain`, { explanation: "تمويل الصباح" });
+    expect((await post(manager, `box-flags/${open?.id}/clear`)).statusCode).toBe(200);
+    expect(await flags()).toEqual([]);
+    expect((await plan()).required).toBe(700_000);
+  });
+});
+
+describe("إقفال يوم الفرع", () => {
+  test("ينتظر المندوبين والجرد، ثم يعتمده غير من جرد، ولا يُقفل مرتين", async () => {
+    await deliver();
+    expect(await now()).toMatchObject({
+      canClose: false,
+      couriers: [{ courierId: courier.id, state: "out", absentCaseId: null }],
+    });
+    expect((await closeDay()).json().code).toBe("not_ready");
+    await w.closeDay(courier);
+    await post(cashierCookie, `couriers/${courier.id}/cash-counts`, { notes: notesOf(48_000) });
+    expect(await now()).toMatchObject({ couriers: [], boxes: [{ state: "waiting" }] });
+    expect((await closeDay()).json().code).toBe("not_ready");
+    await check(48_000);
+    expect(await now()).toMatchObject({
+      canClose: true,
+      boxes: [{ ownerId: cashier.id, state: "checked", counted: 48_000 }],
+    });
+    expect((await closeDay(cashierCookie)).statusCode).toBe(403);
+    const day = (await closeDay()).json<BranchDay>();
+    expect(day.sums).toEqual({
+      opening: 0,
+      couriers: 48_000,
+      funded: 0,
+      payouts: 0,
+      expenses: 0,
+      sent: 0,
+      other: 0,
+      closing: 48_000,
+    });
+    expect((await closeDay()).json().code).toBe("day_closed");
+    expect((await now()).closedAt).not.toBeNull();
+  });
+
+  test("أي حركة بعد الجرد تطلب جرداً جديداً", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 100_000);
+    await check(100_000);
+    expect((await now()).canClose).toBe(true);
+    await putInBox(w, cashier.id, w.basra.id, 5000);
+    expect((await now()).boxes).toMatchObject([{ state: "waiting" }]);
+  });
+
+  test("ما يحدث بعد الإقفال يدخل في اليوم التالي، والمجموع يتسلسل", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 100_000);
+    await check(100_000);
+    await closeDay();
+    await putInBox(w, cashier.id, w.basra.id, 30_000);
+    await check(130_000);
+    await w.owner.query(`alter table branch_closings disable trigger branch_closings_no_change;
+      update branch_closings set day = day - 1;
+      alter table branch_closings enable trigger branch_closings_no_change`);
+    const day = (await closeDay()).json<BranchDay>();
+    expect(day.sums).toMatchObject({ opening: 100_000, other: 30_000, closing: 130_000 });
+  });
+
+  test("المندوب المنقطع لا يوقف الإقفال: قضية باسمه، ونقده بذمته", async () => {
+    await deliver();
+    const report = (cookie: string) =>
+      post(cookie, `couriers/${courier.id}/absence`, { note: "هاتفه مغلق" });
+    expect((await report(cashierCookie)).statusCode).toBe(403);
+    expect((await report(manager)).statusCode).toBe(200);
+    expect((await report(manager)).json().code).toBe("already_reported");
+    await check(0);
+    expect(await now()).toMatchObject({ canClose: true, couriers: [{ state: "out" }] });
+    expect((await closeDay()).json<BranchDay>().absent).toBe(1);
+    expect(await balances(w)).toMatchObject({ courier_cash: 50_000 });
+    expect(await openCases()).toMatchObject([
+      { kind: "courier_absent", value: 50_000, decisions: [] },
+    ]);
+  });
+
+  test("بعد المدة يُقفل حسابه إدارياً: النقص باسمه، وحق التاجر جاهز", async () => {
+    await deliver();
+    await post(manager, `couriers/${courier.id}/absence`, { note: "هاتفه مغلق" });
+    const [absence] = await openCases();
+    const settle = () =>
+      post(manager, `cases/${absence?.id}/decision`, { decision: "settle_absent", note: "انقطع" });
+    expect((await settle()).statusCode).toBe(403);
+    await w.owner.query("update cases set created_at = created_at - interval '25 hours'");
+    expect((await settle()).statusCode).toBe(200);
+    expect(await balances(w)).toEqual({
+      difference: 50_000,
+      merchant_due: 45_000,
+      fee_revenue: 5000,
+      commission_expense: 2000,
+      courier_commission: 2000,
+    });
+    const { rows } = await w.owner.query("select cash_at from merchant_dues");
+    expect(rows[0].cash_at).not.toBeNull();
+    expect(await openCases()).toMatchObject([
+      { kind: "cash_shortage", value: 50_000, closingId: expect.any(Number) },
+    ]);
+  });
+
+  test("عاد وأقفل نقده، فتُغلق قضية انقطاعه وحدها", async () => {
+    await deliver();
+    await post(manager, `couriers/${courier.id}/absence`, { note: "هاتفه مغلق" });
+    await w.closeDay(courier);
+    await post(cashierCookie, `couriers/${courier.id}/cash-counts`, { notes: notesOf(48_000) });
+    expect(await openCases()).toEqual([]);
+    const { rows } = await w.owner.query("select outcome from cases");
+    expect(rows).toEqual([{ outcome: "came_back" }]);
+  });
+
+  test("حركة تصل أثناء الإقفال تقع في يوم واحد لا بين يومين", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 100_000);
+    await check(100_000);
+    const deposits = async () => {
+      for (let i = 0; i < 5; i++) await putInBox(w, cashier.id, w.basra.id, 1000);
+    };
+    const [closed] = await Promise.all([closeDay(), deposits()]);
+    const { rows } = await w.owner.query(
+      `select coalesce(max(c.last_entry_id), 0) as last, (select count(*)::int from ledger_lines l
+         join accounts a on a.id = l.account_id where a.kind = 'cash_box' and a.user_id = $1
+           and l.entry_id > max(c.last_entry_id)) as later from branch_closings c`,
+      [cashier.id],
+    );
+    if (closed.statusCode === 200) {
+      expect(closed.json<BranchDay>().sums.closing + rows[0].later * 1000).toBe(105_000);
+    } else {
+      expect(closed.json().code).toBe("not_ready");
+    }
+  });
+});

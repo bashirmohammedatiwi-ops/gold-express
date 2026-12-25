@@ -48,6 +48,8 @@ export const cashCountSchema = z.object({
   at: z.string(),
 });
 
+export type CashCount = z.infer<typeof cashCountSchema>;
+
 export const cashClosingSchema = z.object({
   id,
   courierId: z.uuid(),

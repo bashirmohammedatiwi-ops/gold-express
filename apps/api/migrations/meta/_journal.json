@@ -78,6 +78,13 @@
       "when": 1798220143467,
       "tag": "0010_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798221832928,
+      "tag": "0011_branch_cash",
+      "breakpoints": true
     }
   ]
 }

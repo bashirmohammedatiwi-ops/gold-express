@@ -1,7 +1,7 @@
 import type { AuditEntry, Merchant, Shipment } from "@dahab/shared";
 import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { cashClosings, payouts } from "../src/db/schema/index.ts";
+import { cashClosings, cashTransfers, payouts } from "../src/db/schema/index.ts";
 import { sheet } from "../src/exports/document.ts";
 import { toXlsx } from "../src/exports/xlsx.ts";
 import { createWorld, type Person, type World } from "./world.ts";
@@ -45,6 +45,13 @@ const FILES: Record<string, string> = {
   "/api/payable-merchants": "payable-merchants",
   "/api/payouts": "payouts",
   "/api/payouts/{id}": "payout",
+  "/api/cash-transfers": "cash-transfers",
+  "/api/cash-transfers/{id}": "cash-transfer",
+  "/api/box-checks": "box-checks",
+  "/api/box-moves": "box-moves",
+  "/api/box-flags": "box-flags",
+  "/api/branch-days": "branch-days",
+  "/api/expenses": "expenses",
   "/api/couriers": "couriers",
   "/api/courier-leaves": "couriers",
   "/api/couriers/{courierId}/day": "courier-day",
@@ -65,6 +72,8 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/branch-names": "أسماء للاختيار",
   "/api/labels": "ملصقات للطباعة",
   "/api/payout-counts": "أرقام على أزرار القائمة",
+  "/api/remit-plan": "رقم قبل التوريد، وكيف حُسب يُكتب في وصل النقل cash-transfer",
+  "/api/branch-day": "حال اللحظة قبل الإقفال، وما أُقفل في ملف branch-days",
 };
 
 let w: World;
@@ -123,6 +132,14 @@ const openPayout = () =>
         preparedBy: najafManager.id,
         preparedByName: "محاسب",
       })
+      .returning();
+    return row?.id;
+  });
+const openTransfer = () =>
+  w.db.asSystem(async (tx) => {
+    const [row] = await tx
+      .insert(cashTransfers)
+      .values({ kind: "remit", branchId: w.najaf.id, status: "approved" })
       .returning();
     return row?.id;
   });
@@ -244,6 +261,8 @@ describe("لكل مكان ملفاه", () => {
     );
     queries["cash-closing"] = `&id=${closingId}`;
     queries.payout = `&id=${await openPayout()}`;
+    queries["cash-transfer"] = `&id=${await openTransfer()}`;
+    queries["box-moves"] = `&branchId=${branchId}`;
     for (const name of [...new Set(Object.values(FILES)), "merchant-prices"]) {
       const pdf = await download(admin, name, queries[name], "pdf");
       expect([name, pdf.statusCode]).toEqual([name, 200]);

@@ -12,16 +12,20 @@ import { type ClosingRecord, expectedOf } from "./closing-view.ts";
 export const cashDesk = (db: Db, actor: Actor, branchId: number): Promise<DeskRow[]> =>
   db.asActor(actor, async (tx) => {
     await branchName(tx, branchId);
-    const couriers = await couriersOfBranch(tx, branchId);
-    const closings = await latestClosings(tx, branchId);
-    const waiting = await withCash(tx, branchId);
-    const rows = couriers.flatMap((courier) => {
-      const closing = closings.find(({ courierId }) => courierId === courier.id);
-      const row = rowOf(courier, closing, waiting.has(courier.id));
-      return row ? [row] : [];
-    });
-    return rows.toSorted((a, b) => DESK_STATES.indexOf(a.state) - DESK_STATES.indexOf(b.state));
+    return deskOf(tx, branchId);
   });
+
+export async function deskOf(tx: Tx, branchId: number): Promise<DeskRow[]> {
+  const couriers = await couriersOfBranch(tx, branchId);
+  const closings = await latestClosings(tx, branchId);
+  const waiting = await withCash(tx, branchId);
+  const rows = couriers.flatMap((courier) => {
+    const closing = closings.find(({ courierId }) => courierId === courier.id);
+    const row = rowOf(courier, closing, waiting.has(courier.id));
+    return row ? [row] : [];
+  });
+  return rows.toSorted((a, b) => DESK_STATES.indexOf(a.state) - DESK_STATES.indexOf(b.state));
+}
 
 function rowOf(
   courier: CourierAtWork,
