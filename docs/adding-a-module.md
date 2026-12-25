@@ -24,7 +24,7 @@
 
 - `ratings.service.ts`: العمل نفسه، وكل دالة تبدأ بـ `this.#db.asActor(actor, ...)`. كل تعديل يكتب `writeAudit` باسم فعل جديد في `audit-actions.ts`.
 - `ratings.routes.ts`: يصدّر `ratingsModule`، وكل مسار فيه `allow(...)` وشكل الجسم والجواب.
-- `ratings.exports.ts`: ملفا Excel وPDF لكل قائمة وصفحة فيه، بـ `exporter.route(...)`. يصف الأعمدة مرة واحدة ويقرأ بخدمة الشاشة نفسها. الاختبار `test/exports.test.ts` يفشل إذا بقي مسار قراءة بلا ملف.
+- `ratings.exports.ts`: ملفا Excel وPDF لكل قائمة وصفحة فيه، بـ `exporter.route(...)`. يصف الأعمدة مرة واحدة ويقرأ بخدمة الشاشة نفسها. الاختبار `test/exports.test.ts` يفشل إذا بقي مسار قراءة بلا ملف. قائمة فيها بيانات زبائن تأخذ `kind: "customers"` فتدخل حد اليوم، والمستند الرسمي `kind: "document"` مع `stamp`.
 - `ratings.test.ts`: يمر من HTTP، ويجرب من لا يحق له.
 
 ثم سطر في `modules/index.ts`. مع `optionalLabel` يبدأ مطفأً، وتشغّله الإدارة لفرع واحد للتجربة.
