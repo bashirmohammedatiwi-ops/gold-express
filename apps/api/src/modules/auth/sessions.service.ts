@@ -3,6 +3,7 @@ import type { Me, SessionInfo, Stage } from "@dahab/shared";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { branches, regions, roles, sessions, users } from "../../db/schema/index.ts";
+import { isActive, toActor } from "../../lib/accounts.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { aboutSelf, writeAudit } from "../../lib/audit.ts";
 import { sha256 } from "../../lib/crypto.ts";
@@ -60,10 +61,7 @@ export class SessionsService {
             gt(sessions.expiresAt, sql`now()`),
           ),
         );
-      const placeStopped =
-        (row?.user.branchId != null && !row.branch?.isActive) ||
-        (row?.user.regionId != null && !row.region?.isActive);
-      if (!row?.user.isActive || placeStopped) return null;
+      if (!row || !isActive(row)) return null;
       const { session, user, role, branch, region } = row;
       await countRequest(tx, user.id);
 
@@ -76,22 +74,11 @@ export class SessionsService {
       }
 
       const stage = stageOf(user, role, session);
-      const { id, fullName, phone, scope, regionId, branchId, stationId } = user;
+      const { id, fullName, phone, scope, regionId, branchId } = user;
       return {
         sessionId: session.id,
         stage,
-        actor: {
-          id,
-          fullName,
-          role: role.key,
-          permissions: role.permissions,
-          grants: role.grants,
-          scope,
-          regionId,
-          branchId,
-          branchRegionId: branch?.regionId ?? null,
-          stationId,
-        },
+        actor: toActor(row),
         me: {
           stage,
           user: {
