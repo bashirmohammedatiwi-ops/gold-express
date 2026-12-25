@@ -1,7 +1,8 @@
 /** الشحنة وتاريخها مكتوبين للقارئ */
 import type { Change } from "./audit-text.ts";
 import type { ShipmentEvent, ShipmentSummary } from "./contracts/shipments.ts";
-import { formatNumber } from "./format.ts";
+import { CALL_RESULTS, type CallParty, type CallResult } from "./follow-ups.ts";
+import { formatDate, formatNumber } from "./format.ts";
 import { GOVERNORATES, type Governorate } from "./governorates.ts";
 import { OPERATIONS } from "./shipment.ts";
 
@@ -29,8 +30,20 @@ export function shipmentEventLabel({
 }: Pick<ShipmentEvent, "type" | "details">): string {
   if (type === "create") return "أُنشئت الشحنة";
   if (type === "edit") return "عُدّلت بياناتها";
+  if (type === "call") return callLabel(details);
   const { label } = OPERATIONS[type];
   return details?.offHours ? `${label} خارج الدوام` : label;
+}
+
+/** «اتصال بالزبون: لم يرد»، ومعه الموعد إذا ثُبّت */
+function callLabel(details: ShipmentEvent["details"]): string {
+  const { party, result, date } = details as {
+    party: CallParty;
+    result: CallResult;
+    date?: string;
+  };
+  const said = `${party === "customer" ? "اتصال بالزبون" : "اتصال بالتاجر"}: ${CALL_RESULTS[result].label}`;
+  return date ? `${said} ${formatDate(date)}` : said;
 }
 
 type Values = Record<string, unknown>;

@@ -8,6 +8,7 @@ export * from "./couriers.ts";
 export * from "./customers.ts";
 export * from "./early-pay.ts";
 export * from "./export-files.ts";
+export * from "./follow-ups.ts";
 export * from "./ledger.ts";
 export * from "./ledger-checks.ts";
 export * from "./merchants.ts";

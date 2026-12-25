@@ -13,7 +13,11 @@ import { AppError } from "../../lib/errors.ts";
 export async function claimRequest(
   tx: Tx,
   actor: Actor,
-  { id, operation, number }: { id: string; operation: Operation | "create"; number?: string },
+  {
+    id,
+    operation,
+    number,
+  }: { id: string; operation: Operation | "create" | "call"; number?: string },
 ): Promise<string | null> {
   const claimed = await tx
     .insert(processedRequests)

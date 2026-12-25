@@ -102,6 +102,16 @@ export async function createBranchWork() {
     const res = await act(cookie, number, operation, over);
     if (res.statusCode !== 200) throw new Error(`${operation}: ${res.body}`);
   };
+  /** التاجر طلبها راجعة في اتصال مسجل */
+  const confirmReturn = (cookie: string, number: string) =>
+    w.must(cookie, "POST", `/api/shipments/${number}/calls`, {
+      requestId: randomUUID(),
+      party: "merchant",
+      result: "merchant_return",
+      postponedTo: null,
+      phone: null,
+      note: null,
+    });
   const get = (number: string) => w.must<Shipment>(admin, "GET", `/api/shipments/${number}`);
 
   const openSession = async (
@@ -186,6 +196,7 @@ export async function createBranchWork() {
     stored,
     act,
     mustAct,
+    confirmReturn,
     get,
     openSession,
     scanAll,

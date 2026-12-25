@@ -1,5 +1,11 @@
 /** تنفيذ العمليات على الشحنة، من أي تطبيق أو قسم جاءت */
-import { OPERATIONS, type operationBody, REFUSAL_LABELS, refusal } from "@dahab/shared";
+import {
+  OPERATIONS,
+  type Operation,
+  type operationBody,
+  REFUSAL_LABELS,
+  refusal,
+} from "@dahab/shared";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
@@ -22,6 +28,8 @@ import {
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import { lockShipment, recordEvent, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";
+
+const NEEDS_PLACE: readonly Operation[] = ["postpone", "set_date", "confirm_return"];
 
 const resultOf = ({ number, status, direction, holderName }: ShipmentRow) => ({
   number,
@@ -97,7 +105,7 @@ export class OperationsService {
       input,
       now: new Date(),
       trip,
-      place: operation === "postpone" ? await workplaceOf(tx, row.currentBranchId) : null,
+      place: NEEDS_PLACE.includes(operation) ? await workplaceOf(tx, row.currentBranchId) : null,
       isOffHours: operation === "deliver" && !(await isAtWork(tx, actor.id)),
     };
     assertInput(row, step);

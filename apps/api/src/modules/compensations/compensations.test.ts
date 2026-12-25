@@ -79,7 +79,7 @@ describe("إعلان الضياع", () => {
     const declared = await w.stored({ declaredValue: 70_000 });
     const unknown = await w.stored();
     for (const number of [declared, unknown]) {
-      await w.mustAct(support, number, "confirm_return", { note: "رفضها" });
+      await w.confirmReturn(support, number);
       await w.mustAct(w.cookies.manager, number, "declare_lost", { note: "محضر" });
     }
     expect(await claimOf(declared)).toMatchObject({ reason: "lost_return", amount: 70_000 });

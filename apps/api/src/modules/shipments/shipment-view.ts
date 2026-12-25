@@ -9,6 +9,7 @@ import {
   type Shipment,
   type ShipmentEvent,
   type ShipmentSummary,
+  visitsProven,
   worksIn,
 } from "@dahab/shared";
 import { and, asc, eq, gte } from "drizzle-orm";
@@ -18,6 +19,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { branchNameOf, shipmentsInScope } from "../../lib/scope.ts";
+import { workplaceOf } from "../../lib/workplace.ts";
 import { isDaySettled } from "../courier-days/duty.ts";
 import { operatorOf } from "./operator.ts";
 import type { ShipmentRow } from "./shipment-row.ts";
@@ -92,9 +94,18 @@ function withoutAmount(details: ShipmentEvent["details"]): ShipmentEvent["detail
   return rest;
 }
 
-/** تسليم يومه مفتوح يُصحح ويعود إلى المندوب. وبعد إقفاله يُلغى وتدخل الشحنة المخزن */
+/**
+ * تسليم يومه مفتوح يُصحح ويعود إلى المندوب. وبعد إقفاله يُلغى وتدخل الشحنة المخزن.
+ * والراجع يُؤكد من هنا بعد أن تنتهي زياراتها، وقبلها من نتيجة اتصال.
+ */
 async function operationsOn(tx: Tx, operator: Operator, row: ShipmentRow): Promise<Operation[]> {
   const available = availableOperations(operator, row);
+  if (available.includes("confirm_return")) {
+    const { rules } = await workplaceOf(tx, row.currentBranchId);
+    return visitsProven(row, rules)
+      ? available
+      : available.filter((operation) => operation !== "confirm_return");
+  }
   if (!available.includes("cancel_delivery") || row.courierId === null) return available;
   const isSettled = await isDaySettled(tx, row.courierId, row.statusChangedAt);
   const notNow: Operation = isSettled ? "correct_delivery" : "cancel_delivery";

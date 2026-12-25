@@ -229,7 +229,7 @@ describe("حدود ما يبقى مع المندوب", () => {
   test("تأكيد الراجع والشحنة مع المندوب يعيدها في الإقفال، ويتغير اتجاهها عند دخول المخزن", async () => {
     const number = await w.stored();
     await w.goOut(courier, number);
-    await w.mustAct(w.cookies.manager, number, "confirm_return", { note: "التاجر طلبها" });
+    await w.confirmReturn(w.cookies.manager, number);
     expect((await w.get(number)).direction).toBe("forward");
     expect((await w.day(courier)).held[0]?.mustReturn).toBe("return_decided");
     const back = await w.scanAll(w.cookies.store, "back", [number], { courierId: courier.id });

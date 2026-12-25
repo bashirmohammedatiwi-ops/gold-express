@@ -7,7 +7,7 @@ import {
   isoDayOf,
   type suggestBody,
 } from "@dahab/shared";
-import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
 import { areas, branches, shipments } from "../../db/schema/index.ts";
@@ -24,14 +24,15 @@ const isWorking = ({ isActive, onLeave }: CourierRow): boolean => isActive && !o
 const knows = ({ areas }: CourierRow, areaId: number): boolean =>
   areas.some(({ id }) => id === areaId);
 
-/** في المخزن، وتُسلَّم من هذا الفرع، وليست في كيس */
-const readyIn = (branchId: number): SQL | undefined =>
+/** في المخزن، وتُسلَّم من هذا الفرع في هذا اليوم أو قبله، وليست في كيس */
+const readyIn = (branchId: number, day: string): SQL | undefined =>
   and(
     eq(shipments.currentBranchId, branchId),
     eq(shipments.status, "at_warehouse"),
     eq(shipments.direction, "forward"),
     eq(shipments.destinationBranchId, branchId),
     isNull(shipments.bagId),
+    or(isNull(shipments.postponedTo), lte(shipments.postponedTo, day)),
   );
 
 const inPlan = (courierId: string | null) =>
@@ -72,7 +73,7 @@ export class DispatchService {
         for (const { courierId } of able) {
           const count = Math.min(left, room.get(courierId) ?? 0);
           if (count === 0) continue;
-          await move(tx, { branchId, areaId, from: null, to: courierId, count });
+          await move(tx, { branchId, day, areaId, from: null, to: courierId, count });
           room.set(courierId, (room.get(courierId) ?? 0) - count);
           left -= count;
           planned += count;
@@ -97,7 +98,14 @@ export class DispatchService {
           throw invalidField("courierId", "اختر مندوباً يعمل في هذا اليوم");
         }
       }
-      const moved = await move(tx, { branchId, areaId, from: fromCourierId, to: courierId, count });
+      const moved = await move(tx, {
+        branchId,
+        day,
+        areaId,
+        from: fromCourierId,
+        to: courierId,
+        count,
+      });
       if (count !== undefined && moved < count) {
         throw new AppError(409, "plan_changed", "تغير التوزيع. راجعه من جديد");
       }
@@ -123,17 +131,18 @@ async function assertBranch(tx: Tx, actor: Actor, id: number): Promise<void> {
 
 interface Move {
   branchId: number;
+  day: string;
   areaId: number;
   from: string | null;
   to: string | null;
   count?: number | undefined;
 }
 /** الأقدم أولاً */
-async function move(tx: Tx, { branchId, areaId, from, to, count }: Move): Promise<number> {
+async function move(tx: Tx, { branchId, day, areaId, from, to, count }: Move): Promise<number> {
   const oldest = tx
     .select({ id: shipments.id })
     .from(shipments)
-    .where(and(readyIn(branchId), eq(shipments.areaId, areaId), inPlan(from)))
+    .where(and(readyIn(branchId, day), eq(shipments.areaId, areaId), inPlan(from)))
     .orderBy(asc(shipments.id))
     .for(SHIPMENT_LOCK);
   const ids = (await (count === undefined ? oldest : oldest.limit(count))).map(({ id }) => id);
@@ -153,7 +162,7 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Dispatch> {
     })
     .from(shipments)
     .innerJoin(areas, eq(areas.id, shipments.areaId))
-    .where(readyIn(branchId))
+    .where(readyIn(branchId, day))
     .groupBy(areas.id, areas.name, shipments.plannedCourierId)
     .orderBy(asc(areas.name));
   const couriers = await courierRows(tx, branchId, day);

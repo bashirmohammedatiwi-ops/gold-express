@@ -1,0 +1,341 @@
+import { randomUUID } from "node:crypto";
+import {
+  addDays,
+  type FollowUp,
+  type FollowUpBoard,
+  isoDayOf,
+  type NextFollowUp,
+  type Shipment,
+} from "@dahab/shared";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+
+let w: BranchWork;
+let support: string;
+let support2: string;
+let najafSupport: string;
+const today = isoDayOf(new Date());
+
+beforeAll(async () => {
+  w = await createBranchWork();
+  const add = async (branchId: number) =>
+    w.signIn(await w.addPerson("support", "branch", { branchId }));
+  support = await add(w.basra.id);
+  support2 = await add(w.basra.id);
+  najafSupport = await add(w.najaf.id);
+  // الدوام طول اليوم، فلا يغيّر وقت تشغيل الاختبار نتيجته
+  await w.owner.query(
+    `insert into work_rules (branch_id, rules) values (null, '{"opensAt": 0, "closesAt": 24}')`,
+  );
+});
+afterAll(() => w.close());
+beforeEach(() =>
+  w.owner.query(
+    "update follow_ups set closed_at = now(), outcome = 'stopped', holder_id = null, holder_name = null, held_until = null where closed_at is null",
+  ),
+);
+
+const list = async (cookie = support, query = "") =>
+  (await w.must<{ items: FollowUp[] }>(cookie, "GET", `/api/follow-ups${query}`)).items;
+const mine = (cookie = support) => w.must<NextFollowUp>(cookie, "GET", "/api/follow-ups/mine");
+const next = (cookie = support) => w.must<NextFollowUp>(cookie, "POST", "/api/follow-ups/next");
+const taskOf = async (number: string) => {
+  const task = (await list()).find((one) => one.number === number);
+  if (!task) throw new Error(`no follow-up for ${number}`);
+  return task;
+};
+const call = (number: string, party: string, result: string, over: object = {}, cookie = support) =>
+  w.call(cookie, "POST", `/api/shipments/${number}/calls`, {
+    requestId: randomUUID(),
+    party,
+    result,
+    postponedTo: null,
+    phone: null,
+    note: null,
+    ...over,
+  });
+const mustCall = async (...args: Parameters<typeof call>) => {
+  const res = await call(...args);
+  if (res.statusCode !== 200) throw new Error(res.body);
+};
+/** خرجت مع المندوب ولم تُسلَّم */
+const failed = async (reason = "no_answer", over: object = {}) => {
+  const number = await w.stored(over);
+  await w.goOut(w.people.courier, number);
+  await w.mustAct(w.cookies.courier, number, "fail_attempt", { reason });
+  return number;
+};
+/** مضى وقت الانتظار بعد آخر اتصال */
+const later = () =>
+  w.owner.query(`update follow_ups set next_at = now() - interval '1 minute',
+    unanswered_at = unanswered_at - interval '3 hours' where closed_at is null`);
+const visits = (number: string, attempts: number) =>
+  w.owner.query("update shipments set attempts = $1 where number = $2", [attempts, number]);
+
+describe("ما يفتح المتابعة", () => {
+  test("زيارة فشلت تفتح مهمة واحدة، والتي بعدها تجددها", async () => {
+    const number = await failed("no_answer");
+    expect(await taskOf(number)).toMatchObject({ kind: "no_answer", party: "customer" });
+    await w.mustAct(w.cookies.courier, number, "fail_attempt", { reason: "address_problem" });
+    expect(await list()).toMatchObject([{ kind: "address", attempts: 1 }]);
+  });
+
+  test("ما له قضية أو أوقفه التاجر لا يُتصل به", async () => {
+    await failed("wrong_content");
+    await failed("stopped_by_merchant");
+    expect(await list()).toEqual([]);
+  });
+
+  test("العالية القيمة يُتصل بزبونها عند وصولها فرع الوجهة، قبل خروجها", async () => {
+    const number = await w.create({ codAmount: 2_000_000 });
+    await w.owner.query(
+      "update shipments set status = 'in_transit', next_branch_id = $1 where number = $2",
+      [w.basra.id, number],
+    );
+    expect(await list(w.cookies.admin)).toEqual([]);
+    await w.mustAct(w.cookies.store, number, "arrive");
+    expect(await taskOf(number)).toMatchObject({ kind: "high_value", status: "at_warehouse" });
+  });
+
+  test("الباقية مع المندوب ثلاثة أيام تدخل مرة واحدة في كل خروج", async () => {
+    const number = await w.stored();
+    await w.goOut(w.people.courier, number);
+    const tick = () => w.app.background.runNow("kept_long");
+    await tick();
+    expect(await list()).toEqual([]);
+    await w.owner.query(
+      "update shipments set went_out_at = now() - interval '4 days' where number = $1",
+      [number],
+    );
+    await tick();
+    expect(await list()).toMatchObject([{ number, kind: "kept_long" }]);
+    await mustCall(number, "customer", "address_given", { note: "خلف الجامع" });
+    await tick();
+    expect(await list()).toEqual([]);
+  });
+
+  test("التسليم يغلقها", async () => {
+    const number = await failed();
+    await w.mustAct(w.cookies.courier, number, "deliver");
+    expect(await list()).toEqual([]);
+  });
+});
+
+describe("المهمة التالية", () => {
+  test("الأهم أولاً، وموظفان لا يأخذان المهمة نفسها", async () => {
+    const usual = await failed("refused");
+    const big = await failed("no_answer", { codAmount: 3_000_000 });
+    const urgent = await w.stored();
+    await w.goOut(w.people.courier, urgent);
+    await w.must(w.cookies.courier, "POST", `/api/shipments/${urgent}/call-requests`, {
+      note: "يريد تقليل المبلغ",
+    });
+    expect((await list()).map(({ number }) => number)).toEqual([urgent, big, usual]);
+
+    const [one, two] = await Promise.all([next(support), next(support2)]);
+    expect([one.task?.number, two.task?.number].sort()).toEqual([urgent, big].sort());
+    // من بيده مهمة لا يأخذ ثانية قبلها
+    expect((await next(support)).task?.number).toBe(one.task?.number);
+    expect(await mine(support)).toMatchObject({ waiting: 1 });
+  });
+
+  test("العاجلة تُحجز خمس دقائق، ثم تعود لغيره", async () => {
+    const number = await w.stored();
+    await w.goOut(w.people.courier, number);
+    await w.must(w.cookies.supervisor, "POST", `/api/shipments/${number}/call-requests`, {
+      note: "الباب مقفل",
+    });
+    const { task } = await next(support);
+    const left = new Date(task?.heldUntil ?? 0).getTime() - Date.now();
+    expect(left).toBeLessThanOrEqual(5 * 60_000);
+    expect((await next(support2)).task).toBeNull();
+    expect((await call(number, "customer", "no_answer", {}, support2)).json()).toMatchObject({
+      code: "taken",
+    });
+    await w.owner.query("update follow_ups set held_until = now() where holder_id is not null");
+    expect((await next(support2)).task).toMatchObject({ number, note: "الباب مقفل" });
+    expect((await mine(support)).task).toBeNull();
+  });
+
+  test("أخذها كشف لرقم الزبون ويُسجل، والقائمة لا تعرضه", async () => {
+    const number = await failed();
+    expect(JSON.stringify(await list())).not.toContain("07701234567");
+    const { task } = await next();
+    expect(task).toMatchObject({ number, phones: ["07701234567"], canConfirmReturn: false });
+    const { rows } = await w.owner.query(
+      "select 1 from audit_log where action = 'shipment.phone_revealed' and entity_id = $1",
+      [number],
+    );
+    expect(rows).toHaveLength(1);
+    await w.must(support, "POST", "/api/follow-ups/release");
+    expect((await mine()).task).toBeNull();
+  });
+
+  test("كل فرع يرى مهامه، والمندوب لا يراها", async () => {
+    await failed();
+    expect(await list(w.cookies.mosulManager)).toEqual([]);
+    expect((await next(najafSupport)).task).toBeNull();
+    expect((await w.call(w.cookies.courier, "GET", "/api/follow-ups")).statusCode).toBe(403);
+  });
+
+  test("المهمة لا يغيرها مباشرة من يستطيع حجزها", async () => {
+    await failed();
+    const actor = await w.addPerson("support", "branch", { branchId: w.basra.id });
+    const change = w.owner.query(`
+      begin; set local role dahab_app;
+      select set_config('app.scope', 'branch', true), set_config('app.role', 'support', true),
+        set_config('app.user_id', '${actor.id}', true),
+        set_config('app.branch_id', '${w.basra.id}', true);
+      update follow_ups set next_at = now() + interval '1 year'; commit`);
+    await expect(change).rejects.toThrow("only be taken or released");
+    await w.owner.query("rollback");
+  });
+});
+
+describe("نتيجة الاتصال", () => {
+  test("موعد من الزبون: تنتهي المهمة، وتبقى مع المندوب إلى يومه، ولا يُحسب اتصال مرتين", async () => {
+    const number = await failed();
+    const requestId = randomUUID();
+    const date = { requestId, postponedTo: addDays(today, 2) };
+    await mustCall(number, "customer", "date_set", date);
+    await mustCall(number, "customer", "date_set", date);
+    expect(await list()).toEqual([]);
+    const { rows } = await w.owner.query(
+      "select postponed_to::text, postponed_days, attempts from shipments where number = $1",
+      [number],
+    );
+    expect(rows).toEqual([{ postponed_to: addDays(today, 2), postponed_days: 2, attempts: 1 }]);
+    const { events } = await w.get(number);
+    expect(events.filter(({ type }) => type === "call")).toMatchObject([
+      { details: { party: "customer", result: "date_set", date: addDays(today, 2) } },
+    ]);
+  });
+
+  test("الموعد ضمن أيام التأجيل، واليوم نفسه مقبول", async () => {
+    const number = await failed();
+    const far = await call(number, "customer", "date_set", { postponedTo: addDays(today, 9) });
+    expect(far.json()).toMatchObject({ fields: { postponedTo: expect.any(String) } });
+    expect((await call(number, "customer", "date_set")).statusCode).toBe(422);
+    await mustCall(number, "customer", "date_set", { postponedTo: today });
+  });
+
+  test("موعد قبل أن يصلها المندوب لا يُحسب زيارة", async () => {
+    const number = await w.stored();
+    await w.goOut(w.people.courier, number);
+    await mustCall(number, "customer", "date_set", { postponedTo: addDays(today, 1) });
+    const { rows } = await w.owner.query("select attempts from shipments where number = $1", [
+      number,
+    ]);
+    expect(rows).toEqual([{ attempts: 0 }]);
+  });
+
+  test("شحنة لها موعد قادم لا تدخل توزيع اليوم", async () => {
+    const number = await w.stored();
+    const ready = async (day: string) =>
+      (
+        await w.must<{ total: number; areas: { count: number }[] }>(
+          w.cookies.manager,
+          "GET",
+          `/api/dispatch?branchId=${w.basra.id}&day=${day}`,
+        )
+      ).areas.reduce((sum, { count }) => sum + count, 0);
+    const before = await ready(today);
+    await mustCall(number, "customer", "date_set", { postponedTo: addDays(today, 1) });
+    expect(await ready(today)).toBe(before - 1);
+    expect(await ready(addDays(today, 1))).toBe(before);
+  });
+
+  test("ثلاث محاولات متباعدة، وبعد الثانية نسأل التاجر", async () => {
+    const number = await failed();
+    await mustCall(number, "customer", "no_answer");
+    expect(await taskOf(number)).toMatchObject({ unanswered: 1, party: "customer" });
+    expect((await next()).task).toBeNull();
+    // قبل ساعتين لا تُعد محاولة ثانية
+    await mustCall(number, "customer", "phone_off");
+    expect(await taskOf(number)).toMatchObject({ unanswered: 1 });
+    await later();
+    await mustCall(number, "customer", "no_answer");
+    expect(await taskOf(number)).toMatchObject({ unanswered: 2, party: "merchant" });
+    expect((await next()).task).toMatchObject({ phones: ["07801111111"] });
+    await mustCall(number, "merchant", "new_phone", { phone: "07709999999" });
+    expect((await mine()).task).toMatchObject({
+      party: "customer",
+      phones: ["07701234567", "07709999999"],
+    });
+    await later();
+    await mustCall(number, "customer", "no_answer");
+    expect(await list()).toEqual([]);
+  });
+
+  test("ما قاله الزبون وقراره للتاجر يبقى عند التاجر حتى يرد", async () => {
+    const number = await failed("price_difference");
+    await mustCall(number, "customer", "our_fault", { note: "المبلغ غير المتفق عليه" });
+    expect(await taskOf(number)).toMatchObject({ party: "merchant" });
+    await mustCall(number, "merchant", "no_answer");
+    expect(await taskOf(number)).toMatchObject({ party: "merchant", unanswered: 0 });
+    await mustCall(number, "merchant", "merchant_return");
+    expect(await list()).toEqual([]);
+    expect((await w.get(number)).events.at(-1)).toMatchObject({ type: "confirm_return" });
+  });
+
+  test("نتيجة ليست لهذا الطرف مرفوضة", async () => {
+    const number = await failed();
+    expect((await call(number, "customer", "merchant_return")).statusCode).toBe(422);
+  });
+});
+
+describe("تأكيد الراجع", () => {
+  const operationsOf = async (number: string) =>
+    (await w.must<Shipment>(support, "GET", `/api/shipments/${number}`)).operations;
+
+  test("كلمة المندوب وحدها لا تكفي", async () => {
+    const number = await failed("refused");
+    expect(await operationsOf(number)).not.toContain("confirm_return");
+    const res = await w.act(support, number, "confirm_return", { note: "المندوب قال رفضها" });
+    expect(res.json()).toMatchObject({ code: "needs_answer" });
+    await mustCall(number, "customer", "refused_on_arrival");
+    expect((await call(number, "customer", "no_answer")).json()).toMatchObject({
+      code: "nothing_to_follow",
+    });
+  });
+
+  test("ثلاث زيارات فاشلة تكفي بلا جواب", async () => {
+    const number = await failed();
+    await visits(number, 3);
+    await w.mustAct(w.cookies.courier, number, "fail_attempt", { reason: "no_answer" });
+    expect(await taskOf(number)).toMatchObject({ kind: "confirm_return" });
+    expect(await operationsOf(number)).toContain("confirm_return");
+    await w.mustAct(support, number, "confirm_return", { note: "انتهت زياراتها" });
+    expect(await list()).toEqual([]);
+  });
+});
+
+test("لوحة المسؤول: من يعمل، وما أنقذه، ومواعيدنا", async () => {
+  const board = () => w.must<FollowUpBoard>(w.cookies.manager, "GET", "/api/follow-up-board");
+  const before = await board();
+  const kept = await failed();
+  await mustCall(kept, "customer", "date_set", { postponedTo: today });
+  await failed();
+  await next(support2);
+  const after = await board();
+  expect(after.doneToday).toBe(before.doneToday + 1);
+  expect(after.kinds).toEqual([{ kind: "no_answer", count: 1 }]);
+  expect(after.team.filter(({ isBusy }) => isBusy)).toHaveLength(1);
+  expect(after.waiting).toBe(0);
+  // مضى يوم موعدها وقد سُلّمت فيه
+  await w.mustAct(w.cookies.courier, kept, "deliver");
+  await w.owner.query("alter table follow_up_calls disable trigger user");
+  await w.owner.query("update follow_up_calls set date = null");
+  await w.owner.query(
+    `update follow_up_calls set date = current_date - 1 where id =
+      (select max(c.id) from follow_up_calls c join shipments s on s.id = c.shipment_id
+        where s.number = $1)`,
+    [kept],
+  );
+  await w.owner.query(
+    "update shipments set status_changed_at = now() - interval '1 day' where number = $1",
+    [kept],
+  );
+  await w.owner.query("alter table follow_up_calls enable trigger user");
+  expect((await board()).promises).toEqual({ total: 1, kept: 1 });
+});

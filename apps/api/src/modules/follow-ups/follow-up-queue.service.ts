@@ -1,0 +1,235 @@
+/** المهمة التالية لمن يعمل في المتابعة، والقائمة كلها */
+import {
+  type FollowUp,
+  type FollowUpTask,
+  type followUpListQuery,
+  holdMinutes,
+  type NextFollowUp,
+  postponeUntil,
+  visitsProven,
+} from "@dahab/shared";
+import { and, asc, eq, gte, isNull, lt, lte, min, or, type SQL, sql } from "drizzle-orm";
+import type { z } from "zod";
+import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { areas, followUpCalls, followUps, merchants, shipments } from "../../db/schema/index.ts";
+import type { Actor, RequestMeta } from "../../lib/actor.ts";
+import { writeAudit } from "../../lib/audit.ts";
+import { PAGE, pageOf } from "../../lib/page.ts";
+import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { workplaceOf } from "../../lib/workplace.ts";
+import { NOT_HELD } from "./follow-up-file.ts";
+
+const IS_FREE = or(isNull(followUps.heldUntil), lt(followUps.heldUntil, sql`now()`));
+export const IS_WAITING = and(
+  isNull(followUps.closedAt),
+  lte(followUps.nextAt, sql`now()`),
+  IS_FREE,
+);
+/** بداية اليوم في بغداد */
+export const TODAY = sql`date_trunc('day', now(), 'Asia/Baghdad')`;
+
+const heldBy = (actor: Actor): SQL | undefined =>
+  and(
+    isNull(followUps.closedAt),
+    eq(followUps.holderId, actor.id),
+    gte(followUps.heldUntil, sql`now()`),
+  );
+
+export class FollowUpQueue {
+  readonly #db: Db;
+
+  constructor(db: Db) {
+    this.#db = db;
+  }
+
+  /** ما بيده الآن، بلا أن يأخذ غيره */
+  mine(actor: Actor): Promise<NextFollowUp> {
+    return this.#db.asActor(actor, (tx) => view(tx, actor));
+  }
+
+  /** يأخذ الأهم ثم الأقدم. موظفان يطلبان معاً يأخذ كل منهما مهمة غير الآخر */
+  next(actor: Actor, meta: RequestMeta): Promise<NextFollowUp> {
+    return this.#db.asActor(actor, async (tx) => {
+      const [held] = await tx.select({ id: followUps.id }).from(followUps).where(heldBy(actor));
+      if (!held) await take(tx, actor, meta);
+      return view(tx, actor);
+    });
+  }
+
+  /** يعيدها إلى القائمة بلا نتيجة */
+  release(actor: Actor): Promise<void> {
+    return this.#db.asActor(actor, async (tx) => {
+      await tx.update(followUps).set(NOT_HELD).where(heldBy(actor));
+    });
+  }
+
+  list(actor: Actor, query: z.output<typeof followUpListQuery>, size = PAGE) {
+    return this.#db.asActor(actor, async (tx) => {
+      const rows = await tx
+        .select({ ...COLUMNS, rank: followUps.rank, isHeld: sql<boolean>`not ${IS_FREE}` })
+        .from(followUps)
+        .innerJoin(shipments, eq(shipments.id, followUps.shipmentId))
+        .leftJoin(areas, eq(areas.id, shipments.areaId))
+        .where(
+          and(
+            isNull(followUps.closedAt),
+            inBranches(actor, followUps.branchId),
+            query.branchId ? eq(followUps.branchId, query.branchId) : undefined,
+            query.kind ? eq(followUps.kind, query.kind) : undefined,
+            query.cursor ? afterCursor(query.cursor) : undefined,
+          ),
+        )
+        .orderBy(asc(followUps.rank), asc(followUps.nextAt), asc(followUps.id))
+        .limit(size + 1);
+      const page = pageOf(rows, (row) => `${row.rank}_${row.nextAt.toISOString()}_${row.id}`, size);
+      return {
+        ...page,
+        items: page.items.map(
+          ({ rank: _, isHeld, ...row }): FollowUp => ({
+            ...toTask(row),
+            holderName: isHeld ? row.holderName : null,
+          }),
+        ),
+      };
+    });
+  }
+}
+
+/** أعمدة المهمة وشحنتها. رقم الزبون ليس منها */
+const COLUMNS = {
+  id: followUps.id,
+  kind: followUps.kind,
+  number: shipments.number,
+  branchName: branchNameOf(followUps.branchId),
+  merchantName: shipments.merchantName,
+  recipientName: shipments.recipientName,
+  areaName: areas.name,
+  party: followUps.party,
+  unanswered: followUps.unanswered,
+  nextAt: followUps.nextAt,
+  openedAt: followUps.openedAt,
+  note: followUps.note,
+  holderName: followUps.holderName,
+  status: shipments.status,
+  courierName: shipments.courierName,
+  attempts: shipments.attempts,
+  failureReason: shipments.failureReason,
+  failedAt: shipments.attemptFailedAt,
+};
+type TaskColumns = { [K in keyof typeof COLUMNS]: unknown } & {
+  nextAt: Date;
+  openedAt: Date;
+  failedAt: Date | null;
+};
+const toTask = <Row extends TaskColumns>({ nextAt, openedAt, failedAt, ...row }: Row) => ({
+  ...row,
+  nextAt: nextAt.toISOString(),
+  openedAt: openedAt.toISOString(),
+  failedAt: failedAt?.toISOString() ?? null,
+});
+
+function afterCursor(cursor: string): SQL | undefined {
+  const [rank, at, id] = cursor.split("_");
+  if (!Number(rank) || !Number(id) || Number.isNaN(Date.parse(at ?? ""))) return undefined;
+  return sql`(${followUps.rank}, date_trunc('milliseconds', ${followUps.nextAt}), ${followUps.id})
+    > (${Number(rank)}, ${at}::timestamptz, ${Number(id)})`;
+}
+
+async function take(tx: Tx, actor: Actor, meta: RequestMeta): Promise<void> {
+  const [found] = await tx
+    .select({ id: followUps.id, kind: followUps.kind, shipmentId: followUps.shipmentId })
+    .from(followUps)
+    .where(and(IS_WAITING, inBranches(actor, followUps.branchId)))
+    .orderBy(asc(followUps.rank), asc(followUps.nextAt), asc(followUps.id))
+    .limit(1)
+    .for("update", { skipLocked: true });
+  if (!found) return;
+  await tx
+    .update(followUps)
+    .set({
+      holderId: actor.id,
+      holderName: actor.fullName,
+      heldUntil: new Date(Date.now() + holdMinutes(found.kind) * 60_000),
+    })
+    .where(eq(followUps.id, found.id));
+  const { number, branchId } = onlyRow(
+    await tx
+      .select({ number: shipments.number, branchId: shipments.currentBranchId })
+      .from(shipments)
+      .where(eq(shipments.id, found.shipmentId)),
+  );
+  await writeAudit(tx, meta, {
+    actor,
+    action: "shipment.phone_revealed",
+    entity: { id: number, label: number },
+    branchId: actor.branchId ?? branchId,
+  });
+}
+
+async function view(tx: Tx, actor: Actor): Promise<NextFollowUp> {
+  const here = inBranches(actor, followUps.branchId);
+  const later = and(isNull(followUps.closedAt), sql`${followUps.nextAt} > now()`, here);
+  const { count, nextAt } = onlyRow(
+    await tx
+      .select({ count: sql<number>`count(*)::int`, nextAt: min(followUps.nextAt) })
+      .from(followUps)
+      .where(later),
+  );
+  const isMineToday = and(eq(followUps.closedBy, actor.id), gte(followUps.closedAt, TODAY));
+  return {
+    task: await heldTask(tx, actor),
+    doneToday: await tx.$count(followUps, and(isMineToday, here)),
+    waiting: await tx.$count(followUps, and(IS_WAITING, here)),
+    later: count,
+    nextAt: nextAt?.toISOString() ?? null,
+  };
+}
+
+async function heldTask(tx: Tx, actor: Actor): Promise<FollowUpTask | null> {
+  const [found] = await tx
+    .select({ task: COLUMNS, row: shipments, heldUntil: followUps.heldUntil })
+    .from(followUps)
+    .innerJoin(shipments, eq(shipments.id, followUps.shipmentId))
+    .leftJoin(areas, eq(areas.id, shipments.areaId))
+    .where(heldBy(actor))
+    .limit(1);
+  if (!found?.heldUntil) return null;
+  const { task, row, heldUntil } = found;
+  const place = await workplaceOf(tx, row.currentBranchId);
+  const calls = await tx
+    .select()
+    .from(followUpCalls)
+    .where(eq(followUpCalls.shipmentId, row.id))
+    .orderBy(asc(followUpCalls.id));
+  const { holderName: _, ...rest } = toTask(task);
+  return {
+    ...rest,
+    heldUntil: heldUntil.toISOString(),
+    phones: task.party === "customer" ? customerPhones(row) : [await merchantPhone(tx, row)],
+    codAmount: row.codAmount,
+    address: row.address,
+    calls: calls.map(({ at, party, result, date, note, actorName }) => ({
+      at: at.toISOString(),
+      party,
+      result,
+      date,
+      note,
+      actorName,
+    })),
+    dateFrom: place.today,
+    dateUntil: postponeUntil(row, place),
+    canConfirmReturn: visitsProven(row, place.rules),
+  };
+}
+
+type Phones = Pick<typeof shipments.$inferSelect, "recipientPhone" | "recipientPhone2">;
+const customerPhones = ({ recipientPhone, recipientPhone2 }: Phones): string[] =>
+  recipientPhone2 ? [recipientPhone, recipientPhone2] : [recipientPhone];
+
+/** التاجر قد يكون في فرع آخر لا يراه الموظف. يرى رقمه وحده، ما دامت المهمة معه */
+async function merchantPhone(tx: Tx, { merchantId }: { merchantId: number }): Promise<string> {
+  const rows = await elevated(tx, () =>
+    tx.select({ phone: merchants.phone }).from(merchants).where(eq(merchants.id, merchantId)),
+  );
+  return onlyRow(rows).phone;
+}

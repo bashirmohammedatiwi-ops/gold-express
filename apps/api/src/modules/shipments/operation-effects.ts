@@ -10,6 +10,7 @@ import {
   postponedSoFar,
   postponeUntil,
   targetBranch,
+  visitsProven,
   type Workplace,
 } from "@dahab/shared";
 import type { z } from "zod";
@@ -22,7 +23,12 @@ import { hasResult, needsResult, type ShipmentPatch, type ShipmentRow } from "./
 export type OperationInput = Omit<
   z.output<typeof operationBody>,
   "requestId" | "operation" | "courierId"
-> & { operation: Operation; tripId?: number | undefined };
+> & {
+  operation: Operation;
+  tripId?: number | undefined;
+  /** قالها الزبون أو التاجر في اتصال مسجل، فيُؤكد الراجع بلا انتظار بقية الزيارات */
+  isAnswered?: boolean | undefined;
+};
 
 /** كل ما تحتاجه العملية غير الشحنة نفسها */
 export interface Step {
@@ -33,7 +39,7 @@ export interface Step {
   now: Date;
   /** للتحميل والوصول والإنزال */
   trip: typeof trips.$inferSelect | null;
-  /** للتأجيل فقط، لأن حده إعداد لكل فرع */
+  /** لما حدوده إعداد لكل فرع: المواعيد، وتأكيد الراجع */
   place: Workplace | null;
   /** للتسليم فقط: يوم المندوب لم يبدأ أو أُقفل. يُقبل ويصل المشرف */
   isOffHours: boolean;
@@ -161,6 +167,10 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         failureReason: null,
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
+    case "set_date":
+      return row.status === "at_warehouse"
+        ? { ...dateOf(row, step), plannedCourierId: null }
+        : { ...dateOf(row, step), ...withoutVisit(row, step) };
     case "not_reached":
       return {
         attempts: Math.max(0, row.attempts - 1),
@@ -206,13 +216,25 @@ function postponedDaysWith(row: ShipmentRow, { input: { postponedTo }, place }: 
   return postponedSoFar(row, place.today) + daysBetween(place.today, postponedTo);
 }
 
+/** المتابعة تقبل اليوم نفسه أيضاً، لمن قال إنه ينتظر المندوب الآن */
+const dateOf = (row: ShipmentRow, step: Step): ShipmentPatch => ({
+  postponedTo: step.input.postponedTo,
+  postponedDays: postponedDaysWith(row, step),
+  failureReason: null,
+});
+/** موعد بعد اليوم قبل أن يصل إليها المندوب: لا زيارة له اليوم، ولا تُحسب عليها */
+const withoutVisit = (row: ShipmentRow, { input, now, place }: Step): ShipmentPatch =>
+  hasResult(row) || input.postponedTo === place?.today
+    ? {}
+    : { attempts: Math.max(0, row.attempts - 1), attemptFailedAt: now };
+
 /** ما كتبه المنفذ، وما سبق تسجيله للزيارة نفسها */
 export function assertInput(row: ShipmentRow, { input, place }: Step): void {
   const { needs } = OPERATIONS[input.operation];
   if (needs === "note" && !input.note) throw invalidField("note", "اكتب السبب");
   if (needs === "reason" && !input.reason) throw invalidField("reason", "اختر سبب عدم التسليم");
-  if (needs === "date" && place) {
-    const first = addDays(place.today, 1);
+  if ((needs === "date" || input.operation === "set_date") && place) {
+    const first = addDays(place.today, needs === "date" ? 1 : 0);
     const last = postponeUntil(row, place);
     if (last === null) {
       throw new AppError(
@@ -225,11 +247,24 @@ export function assertInput(row: ShipmentRow, { input, place }: Step): void {
       throw invalidField("postponedTo", `اختر موعداً قبل نهاية ${formatDate(last)}`);
     }
   }
+  if (input.operation === "confirm_return" && place && !isReturnProven(row, input, place)) {
+    throw new AppError(
+      409,
+      "needs_answer",
+      `يُؤكد الراجع بجواب من الزبون أو التاجر، أو بعد ${place.rules.maxVisits} زيارات فاشلة`,
+    );
+  }
   if (input.operation === "back_to_warehouse" && !hasResult(row)) throw needsResult();
   if (input.operation === "not_reached" && (row.attemptFailedAt || row.notReachedAt)) {
     throw new AppError(409, "already_recorded", "سُجلت لهذه الزيارة نتيجة");
   }
 }
+
+/** كلمة المندوب وحدها لا تكفي. وما أوقفه التاجر في زيارته قراره معه */
+const isReturnProven = (row: ShipmentRow, input: OperationInput, { rules }: Workplace): boolean =>
+  input.isAnswered === true ||
+  row.failureReason === "stopped_by_merchant" ||
+  visitsProven(row, rules);
 
 /** تفاصيل الحدث في الخط الزمني */
 export function detailsOf(
@@ -256,6 +291,7 @@ export function detailsOf(
         reason: before.failureReason && FAILURE_REASONS[before.failureReason],
       };
     case "postpone":
+    case "set_date":
       return { postponedTo: after.postponedTo, courier: before.holderName };
     case "load_transfer":
     case "unload":

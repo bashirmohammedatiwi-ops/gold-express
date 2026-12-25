@@ -337,8 +337,15 @@ describe("رحلة الشحنة", () => {
       [basraCourier, "go_out"],
       [basraCourier, "fail_attempt", { reason: "refused" }],
       [basraOps, "back_to_warehouse"],
-      [basraManager, "confirm_return", { note: "الزبون رفض الطلب" }],
     ]);
+    await ok(basraManager, "POST", `/api/shipments/${number}/calls`, {
+      requestId: randomUUID(),
+      party: "customer",
+      result: "refused_on_arrival",
+      postponedTo: null,
+      phone: null,
+      note: null,
+    });
     await w.loadOnTrip(basraOps, number, {
       from: w.basra,
       to: w.najaf,

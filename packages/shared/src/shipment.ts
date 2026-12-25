@@ -86,6 +86,7 @@ export const OPERATION_CODES = [
   "back_to_warehouse",
   "hand_over",
   "confirm_return",
+  "set_date",
   "resend",
   "return_to_merchant",
   "declare_lost",
@@ -112,7 +113,7 @@ export interface OperationRule {
   /** يسجلها موظف الفرع أيضاً باسم مندوب واقف أمامه، بإحدى هذه الصلاحيات */
   onBehalf?: readonly Permission[];
   /** لا تُطلب وحدها على شحنة، بل ينفذها قسمها بعد فحوصه: يوم المندوب، أو الرحلة، أو تعويضها */
-  within?: "courier_day" | "trip" | "compensation";
+  within?: "courier_day" | "trip" | "compensation" | "follow_up";
   /** ما يجب أن يرسله المنفذ */
   needs?: "note" | "reason" | "date";
 }
@@ -241,6 +242,13 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
     from: ["at_warehouse", "out_for_delivery"],
     direction: "forward",
     needs: "note",
+  },
+  set_date: {
+    label: "موعد من المتابعة",
+    permissions: ["shipments.follow_up"],
+    from: ["at_warehouse", "out_for_delivery"],
+    direction: "forward",
+    within: "follow_up",
   },
   resend: {
     label: "إعادة إرسال",
@@ -413,6 +421,7 @@ export function refusal(
         ? null
         : "other_branch";
     case "confirm_return":
+    case "set_date":
       return s.returnDecidedAt ? "already_decided" : null;
     case "extend_keep":
       return s.keepExtendedAt ? "already_extended" : null;

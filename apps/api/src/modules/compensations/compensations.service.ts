@@ -145,7 +145,11 @@ export class CompensationsService {
     const lost = await lockById(tx, row.shipmentId);
     const found = await this.#operations.apply(tx, actor, lost, { operation: "recover" });
     if (found.direction === "forward") {
-      await this.#operations.apply(tx, actor, found, { operation: "confirm_return", note });
+      await this.#operations.apply(tx, actor, found, {
+        operation: "confirm_return",
+        note,
+        isAnswered: true,
+      });
     }
     await closeFound(tx, actor, row, note);
     await settleCase(tx, row, actor, note);

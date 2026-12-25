@@ -228,7 +228,7 @@ export const processedRequests = pgTable("processed_requests", {
     .notNull()
     .references(() => users.id),
   /** إعادة الإرسال هي العملية نفسها. رقم مستعمل لعملية أخرى خطأ في التطبيق، ويُرفض */
-  operation: text("operation", { enum: ["create", ...OPERATION_CODES] }).notNull(),
+  operation: text("operation", { enum: ["create", "call", ...OPERATION_CODES] }).notNull(),
   shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
   at: instant("at").notNull().defaultNow(),
 });
