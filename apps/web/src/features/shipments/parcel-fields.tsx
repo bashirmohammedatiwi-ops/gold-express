@@ -1,15 +1,15 @@
 "use client";
 
-import type { Shipment } from "@dahab/shared";
 import { SelectField, TextArea, TextField } from "@/components/ui";
+import type { ParcelValues } from "./shipment-input";
 
 /** الطرد والمبلغ */
 export function ParcelFields({
-  shipment,
+  values = {},
   allowOpen,
   errors,
 }: {
-  shipment?: Shipment;
+  values?: ParcelValues;
   allowOpen: boolean;
   errors: Record<string, string>;
 }) {
@@ -22,7 +22,7 @@ export function ParcelFields({
         min={0}
         step={250}
         dir="ltr"
-        defaultValue={shipment?.codAmount}
+        defaultValue={values.codAmount ?? ""}
         required
         hint="اكتب 0 إذا كانت مدفوعة"
         error={errors.codAmount}
@@ -34,7 +34,7 @@ export function ParcelFields({
         min={0}
         step={250}
         dir="ltr"
-        defaultValue={shipment?.declaredValue ?? ""}
+        defaultValue={values.declaredValue ?? ""}
         hint="كما يعلنها التاجر، للرجوع إليها عند الضياع أو التلف"
         error={errors.declaredValue}
       />
@@ -45,7 +45,7 @@ export function ParcelFields({
         min={1}
         max={999}
         dir="ltr"
-        defaultValue={shipment?.pieces ?? 1}
+        defaultValue={values.pieces ?? 1}
         required
         error={errors.pieces}
       />
@@ -54,7 +54,7 @@ export function ParcelFields({
         key={String(allowOpen)}
         label="فتح الطرد قبل الدفع"
         name="allowOpen"
-        defaultValue={String(shipment?.allowOpen ?? allowOpen)}
+        defaultValue={String(values.allowOpen ?? allowOpen)}
       >
         <option value="false">لا يُسمح</option>
         <option value="true">يُسمح</option>
@@ -62,13 +62,13 @@ export function ParcelFields({
       <TextField
         label="وصف البضاعة (اختياري)"
         name="description"
-        defaultValue={shipment?.description ?? ""}
+        defaultValue={values.description ?? ""}
         error={errors.description}
       />
       <TextArea
         label="ملاحظة للمندوب (اختياري)"
         name="notes"
-        defaultValue={shipment?.notes ?? ""}
+        defaultValue={values.notes ?? ""}
         error={errors.notes}
       />
     </>

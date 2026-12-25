@@ -1,7 +1,8 @@
 "use client";
 
-import type { Merchant, Shipment } from "@dahab/shared";
+import type { CustomerMessage, Merchant, Shipment } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -20,10 +21,11 @@ import {
 } from "@/components/ui";
 import { MerchantPicker } from "@/features/merchants/merchant-picker";
 import { LabelsLink } from "@/features/shipments/labels-link";
+import { MessageReader } from "@/features/shipments/message-reader";
 import { PaidLessNotice } from "@/features/shipments/paid-less-notice";
 import { ParcelFields } from "@/features/shipments/parcel-fields";
 import { RecipientFields } from "@/features/shipments/recipient-fields";
-import { parcelOf, recipientOf } from "@/features/shipments/shipment-input";
+import { parcelOf, recipientOf, valuesOf } from "@/features/shipments/shipment-input";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
 import { merchantQuery, useSave } from "@/lib/queries";
@@ -46,6 +48,13 @@ export default function NewShipmentPage() {
   // يتغير بعد كل حفظ، فإعادة الإرسال عند انقطاع الإنترنت لا تكرر الشحنة
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [last, setLast] = useState<Shipment>();
+  // كل قراءة تعيد رسم الحقول بما فُهم من الرسالة، والباقي يبقى فارغاً ومعلّماً
+  const [read, setRead] = useState<{ message: CustomerMessage; at: number }>();
+  const known = read && valuesOf(read.message);
+  const fieldsClass = clsx(
+    "grid items-start gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3",
+    read && "[&_:invalid]:border-gold",
+  );
   const save = useSave((body: object) => api<Shipment>("/shipments", { method: "POST", body }));
   const errors = fieldErrors(save.error);
 
@@ -88,6 +97,7 @@ export default function NewShipmentPage() {
                 if (!another) return router.push(`/shipments/${shipment.number}`);
                 setLast(shipment);
                 setRequestId(crypto.randomUUID());
+                setRead(undefined);
                 window.scrollTo({ top: 0 });
               },
             },
@@ -125,8 +135,13 @@ export default function NewShipmentPage() {
         </Panel>
         <Panel>
           <PanelTitle>إلى الزبون</PanelTitle>
-          <div className="grid items-start gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="px-5 pt-5">
+            <MessageReader onRead={(message) => setRead({ message, at: Date.now() })} />
+          </div>
+          <div className={fieldsClass}>
             <RecipientFields
+              key={read?.at}
+              {...(known && { values: known.recipient })}
               errors={errors}
               sender={
                 merchantId === null || (stores.length > 0 && !storeId)
@@ -138,8 +153,13 @@ export default function NewShipmentPage() {
         </Panel>
         <Panel>
           <PanelTitle>الطرد والمبلغ</PanelTitle>
-          <div className="grid items-start gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
-            <ParcelFields errors={errors} allowOpen={merchant?.allowOpen ?? false} />
+          <div className={fieldsClass}>
+            <ParcelFields
+              key={read?.at}
+              {...(known && { values: known.parcel })}
+              errors={errors}
+              allowOpen={merchant?.allowOpen ?? false}
+            />
           </div>
         </Panel>
         <FormError error={save.error} />

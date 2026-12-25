@@ -1,7 +1,26 @@
-/** من حقول النموذج إلى ما يطلبه السيرفر */
+/** ما يدخل نموذج الشحنة وما يخرج منه إلى السيرفر */
+import type { CustomerMessage, Phones, Shipment } from "@dahab/shared";
 import { numberOrNull } from "@/lib/form";
 
 type Fields = Record<string, string>;
+type Known<T> = { [Key in keyof T]?: T[Key] | null };
+
+export type RecipientValues = Known<
+  Pick<Shipment, "recipientName" | "governorate" | "areaId" | "address"> & Phones
+>;
+export type ParcelValues = Known<
+  Pick<Shipment, "codAmount" | "declaredValue" | "pieces" | "allowOpen" | "description" | "notes">
+>;
+
+export const valuesOf = ({
+  name,
+  landmark,
+  codAmount,
+  ...rest
+}: CustomerMessage): { recipient: RecipientValues; parcel: ParcelValues } => ({
+  recipient: { ...rest, recipientName: name, address: landmark },
+  parcel: { codAmount },
+});
 
 export const recipientOf = (fields: Fields) => ({
   recipientPhone: fields.recipientPhone,

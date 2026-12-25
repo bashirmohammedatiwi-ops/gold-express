@@ -49,15 +49,14 @@ export function EditDialog({
         className="grid gap-4 sm:grid-cols-2"
       >
         <RecipientFields
-          shipment={shipment}
-          phones={phones}
+          values={{ ...shipment, ...phones }}
           errors={errors}
           sender={{ merchantId: shipment.merchantId, storeId: shipment.storeId }}
           onAreaChange={setAreaId}
         />
         {movesArea && <AreaChangeFields errors={errors} />}
         {everything && (
-          <ParcelFields shipment={shipment} allowOpen={shipment.allowOpen} errors={errors} />
+          <ParcelFields values={shipment} allowOpen={shipment.allowOpen} errors={errors} />
         )}
         <FormActions save={save} label="حفظ التعديل" onCancel={onClose} />
       </form>
