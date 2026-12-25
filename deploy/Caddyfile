@@ -1,0 +1,15 @@
+# عنوان واحد للواجهة والسيرفر. الشهادة يصدرها Caddy ويجددها وحده
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+
+	handle /api/* {
+		# يكتب Caddy عنوان الزائر من جديد ولا يصدق ما أرسله، فلا يتجاوز أحد حد المحاولات بعنوان مزيف
+		reverse_proxy api:4000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
