@@ -131,5 +131,19 @@ export const remitPlanSchema = z.object({
   lastSentAt: z.string().nullable(),
 });
 export type RemitPlan = z.infer<typeof remitPlanSchema>;
+/** الفروع كلها أمام من يتابع توريدها. ما فوق الحد أولاً، ثم الأكبر */
+export const remitBranchSchema = z.object({
+  branchId: id,
+  branchName: z.string(),
+  boxes: z.number().int().nullable(),
+  /** ما يبقى في الفرع: رصيد التشغيل، ودفعات قادمة، وحركات تنتظر توضيحاً */
+  kept: z.number().int(),
+  required: z.number().int().nullable(),
+  isOverLimit: z.boolean(),
+  open: z.object({ id, status: z.enum(TRANSFER_STATUSES) }).nullable(),
+  lastSentAt: z.string().nullable(),
+});
+export type RemitBranch = z.infer<typeof remitBranchSchema>;
+
 /** ما يكتبه من يقبل استلاماً فيه فرق */
 export const transferAcceptBody = z.object({ note: optionalText(400) });

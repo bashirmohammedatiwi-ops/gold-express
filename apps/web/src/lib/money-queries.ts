@@ -19,6 +19,7 @@ import type {
   Payable,
   Payout,
   PayoutDetail,
+  RemitBranch,
   RemitPlan,
   Transfer,
   TransferDetail,
@@ -100,6 +101,12 @@ export const remitPlanQuery = (branchId: number) =>
     ...LIVE,
   });
 
+export const remitBranchesQuery = queryOptions({
+  queryKey: ["remit-branches"],
+  queryFn: () => api<RemitBranch[]>("/remit-branches"),
+  ...LIVE,
+});
+
 export const cashColleaguesQuery = queryOptions({
   queryKey: ["cash-handovers", "receivers"],
   queryFn: () => api<{ id: string; name: string }[]>("/cash-handovers/receivers"),
@@ -112,6 +119,11 @@ export const cashLineQuery = (branchId: string | number) =>
   });
 
 export const boxChecksQuery = (filters: Filters) => listQuery<BoxCheck>("box-checks", filters);
+export const boxWitnessQuery = queryOptions({
+  queryKey: ["box-checks", "witness"],
+  queryFn: () => api<BoxCheck[]>("/box-witness"),
+  ...LIVE,
+});
 export const boxFlagsQuery = (filters: Filters) => listQuery<BoxFlag>("box-flags", filters);
 export const boxMovesQuery = (filters: Filters) => listQuery<BoxMove>("box-moves", filters);
 export const branchDayQuery = (branchId: number) =>

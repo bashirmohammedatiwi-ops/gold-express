@@ -2,16 +2,20 @@
 import {
   idParam,
   type Permission,
+  type RemitBranch,
   TRANSFER_KIND_LABELS,
   TRANSFER_STATUS_LABELS,
   type Transfer,
   transferListQuery,
 } from "@dahab/shared";
-import { type Column, facts, sheet } from "../../exports/document.ts";
+import { z } from "zod";
+import type { Db } from "../../db/client.ts";
+import { type Column, facts, sheet, UNTIL_COUNTED } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
 import { countsSheet } from "../cash/counts-sheet.ts";
+import { remitBranches } from "./remit-branches.ts";
 import type { TransfersService } from "./transfers.service.ts";
 
 const TRANSFERS: Column<Transfer>[] = [
@@ -29,6 +33,44 @@ const TRANSFERS: Column<Transfer>[] = [
   { label: "خرج", kind: "moment", value: (t) => t.sentAt },
   { label: "وصل في", kind: "moment", value: (t) => t.receivedAt },
 ];
+
+const BRANCHES: Column<RemitBranch>[] = [
+  { label: "الفرع", value: (b) => b.branchName },
+  {
+    label: "في صناديقه (د.ع)",
+    kind: "number",
+    value: (b) => b.boxes ?? UNTIL_COUNTED,
+    total: true,
+  },
+  { label: "يبقى فيه (د.ع)", kind: "number", value: (b) => b.kept, total: true },
+  {
+    label: "المطلوب توريده (د.ع)",
+    kind: "number",
+    value: (b) => b.required ?? UNTIL_COUNTED,
+    total: true,
+  },
+  { label: "حد النقد", value: (b) => (b.isOverLimit ? "تجاوزه" : null) },
+  { label: "التوريد المفتوح", value: (b) => b.open && TRANSFER_STATUS_LABELS[b.open.status] },
+  { label: "آخر توريد", kind: "moment", value: (b) => b.lastSentAt },
+];
+
+export const remitBranchesExport = (
+  app: App,
+  exporter: Exporter,
+  db: Db,
+  sees: [Permission, ...Permission[]],
+): void =>
+  exporter.route(app, {
+    name: "remit-branches",
+    permissions: sees,
+    query: z.object({}),
+    filters: () => [],
+    read: async (actor) => ({
+      title: "المطلوب توريده من الفروع",
+      sheets: [sheet("الفروع", BRANCHES, await remitBranches(db, actor))],
+      complete: true,
+    }),
+  });
 
 export function transferExports(
   app: App,

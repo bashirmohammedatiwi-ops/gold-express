@@ -9,6 +9,7 @@ import { Button } from "@/components/ui";
 import { FlagsPanel } from "@/features/cash/flags-panel";
 import { MoneyTabs } from "@/features/cash/money-tabs";
 import { FundDialog } from "@/features/transfers/fund-dialog";
+import { RemitBranches } from "@/features/transfers/remit-branches";
 import { RemitWork } from "@/features/transfers/remit-work";
 import { TransferList } from "@/features/transfers/transfer-list";
 import { useFilters } from "@/lib/filters";
@@ -27,7 +28,7 @@ export default function RemitPage() {
   const inBranch: Record<string, number> = branchId === null ? {} : { branchId };
   return (
     <Page
-      narrow
+      narrow={branchId !== null}
       title="توريد اليوم"
       header={<MoneyTabs />}
       download={{ name: "cash-transfers", filters: inBranch }}
@@ -45,6 +46,7 @@ export default function RemitPage() {
         </>
       }
     >
+      {branchId === null && <RemitBranches />}
       {branchId !== null && (
         <>
           <RemitWork branchId={branchId} />

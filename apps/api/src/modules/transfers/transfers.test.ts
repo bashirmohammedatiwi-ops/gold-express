@@ -1,4 +1,10 @@
-import { type Case, notesOf, type RemitPlan, type TransferDetail } from "@dahab/shared";
+import {
+  type Case,
+  notesOf,
+  type RemitBranch,
+  type RemitPlan,
+  type TransferDetail,
+} from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { balances, putInBox, resetMoney } from "../../../test/money.ts";
@@ -58,6 +64,36 @@ async function dispatch(id: number): Promise<TransferDetail> {
 }
 const openCases = async () =>
   (await w.must<{ items: Case[] }>(w.cookies.admin, "GET", "/api/cases?open=true")).items;
+
+describe("المطلوب من كل الفروع", () => {
+  const all = (cookie: string) => w.must<RemitBranch[]>(cookie, "GET", "/api/remit-branches");
+
+  test("ما فوق الحد أولاً، بأرقام كل فرع، ومخفي عمّن سيعدّ", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 16_000_000);
+    await w.must(w.cookies.admin, "PUT", "/api/work-rules", {
+      branchId: w.basra.id,
+      rules: { operatingFloat: 1_000_000 },
+      daysOff: null,
+    });
+    const remit = await approveRemit();
+    const [first, ...others] = await all(w.cookies.admin);
+    expect(first).toMatchObject({
+      branchId: w.basra.id,
+      boxes: 16_000_000,
+      required: 15_000_000,
+      isOverLimit: true,
+      open: { id: remit.id, status: "approved" },
+      lastSentAt: null,
+    });
+    expect(others.length).toBeGreaterThan(1);
+    expect(others.every(({ required }) => required === 0)).toBe(true);
+    expect(await all(as.treasurer)).toContainEqual(
+      expect.objectContaining({ branchId: w.basra.id, boxes: null, required: null }),
+    );
+    expect(await all(as.manager)).toHaveLength(1);
+    expect((await w.call(as.stock, "GET", "/api/remit-branches")).statusCode).toBe(403);
+  });
+});
 
 describe("توريد الفرع", () => {
   test("يعدّ المحاسب قبل أن يرى المطلوب، ويبقى في الفرع رصيد التشغيل", async () => {

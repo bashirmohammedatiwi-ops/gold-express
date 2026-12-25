@@ -5,6 +5,7 @@ import {
   idParam,
   type Permission,
   personSchema,
+  remitBranchSchema,
   remitPlanQuery,
   remitPlanSchema,
   transferAcceptBody,
@@ -18,8 +19,9 @@ import {
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
+import { remitBranches } from "./remit-branches.ts";
 import { remitPlan } from "./remit-sums.ts";
-import { transferExports } from "./transfers.exports.ts";
+import { remitBranchesExport, transferExports } from "./transfers.exports.ts";
 import { TransfersService } from "./transfers.service.ts";
 
 const SEES: [Permission, ...Permission[]] = ["cash.receive", "cash.approve", "money.read"];
@@ -31,6 +33,7 @@ export const transfersModule: Module = {
   register(app, { db, exporter }) {
     const transfers = new TransfersService(db);
     transferExports(app, exporter, transfers, SEES);
+    remitBranchesExport(app, exporter, db, SEES);
     const transfer = { 200: transferDetailSchema };
 
     app.get(
@@ -40,6 +43,14 @@ export const transfersModule: Module = {
         schema: { querystring: remitPlanQuery, response: { 200: remitPlanSchema } },
       },
       async (request) => remitPlan(db, actorOf(request), request.query.branchId),
+    );
+    app.get(
+      "/api/remit-branches",
+      {
+        onRequest: allow(...SEES),
+        schema: { response: { 200: z.array(remitBranchSchema) } },
+      },
+      async (request) => remitBranches(db, actorOf(request)),
     );
     app.get(
       "/api/cash-transfers",

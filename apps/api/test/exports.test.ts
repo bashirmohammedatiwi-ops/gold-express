@@ -2,7 +2,7 @@ import type { AuditEntry, Merchant, Shipment } from "@dahab/shared";
 import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { cashClosings, cashTransfers, payouts } from "../src/db/schema/index.ts";
-import { sheet } from "../src/exports/document.ts";
+import { type Cell, sheet, UNTIL_COUNTED } from "../src/exports/document.ts";
 import { toXlsx } from "../src/exports/xlsx.ts";
 import { createWorld, type Person, type World } from "./world.ts";
 
@@ -49,6 +49,7 @@ const FILES: Record<string, string> = {
   "/api/cash-line": "cash-line",
   "/api/early-pays": "early-pays",
   "/api/cash-transfers": "cash-transfers",
+  "/api/remit-branches": "remit-branches",
   "/api/cash-transfers/{id}": "cash-transfer",
   "/api/box-checks": "box-checks",
   "/api/box-moves": "box-moves",
@@ -84,6 +85,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/export-files": "ملفات المستخدم نفسه، وكلها في سجل التنزيلات",
   "/api/export-files/{id}/content": "هو الملف نفسه",
   "/api/export-requests": "طلبات تنتظر قراراً، وتبقى في سجل التنزيلات",
+  "/api/box-witness": "ما ينتظر شهادة المستخدم الآن، وكل جرد في ملف box-checks",
   "/api/branch-day": "حال اللحظة قبل الإقفال، وما أُقفل في ملف branch-days",
 };
 
@@ -298,6 +300,12 @@ describe("الملف هو ما في الشاشة", () => {
     expect(about).toContainEqual(["النطاق", "النجف"]);
     expect(about).toContainEqual(["الحالة", "جديدة"]);
     expect(about).toContainEqual(["مجموع المبلغ (د.ع)", 60 * 45_000]);
+  });
+
+  test("مجموع فيه مبلغ مخفي يُكتب أنه مخفي، لا صفراً", () => {
+    const columns = [{ label: "المبلغ", value: (n: Cell) => n, total: true }];
+    expect(sheet("الشحنات", columns, [5, UNTIL_COUNTED]).totals).toEqual([UNTIL_COUNTED]);
+    expect(sheet("الشحنات", columns, [5, null]).totals).toEqual([5]);
   });
 
   test("هاتف الزبون مخفي في القائمة وفي ملف الشحنة", async () => {
