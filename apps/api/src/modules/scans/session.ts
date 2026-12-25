@@ -25,6 +25,7 @@ import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts
 import { branchesInScope, inBranches } from "../../lib/scope.ts";
 import { IS_MISSING } from "../cases/cases.service.ts";
 import { type HeldRow, heldBy, lockCourier, viewHeld } from "../courier-days/held.ts";
+import { HEADED_TO } from "../shipments/shipment-row.ts";
 
 export type SessionRow = typeof scanSessions.$inferSelect;
 type Subject = Pick<SessionRow, "courierId" | "tripId" | "bagId" | "merchantId" | "subject">;
@@ -130,10 +131,6 @@ async function merchantSubject(tx: Tx, id?: number) {
   return { ...NO_SUBJECT, merchantId: id, subject: merchant.name };
 }
 
-/** الفرع الذي تقصده الشحنة في اتجاهها الحالي */
-const TARGET = sql`case ${shipments.direction} when 'return' then ${shipments.originBranchId}
-  else ${shipments.destinationBranchId} end`;
-
 /** ما ينتظر المسح ولم يُمسح. يتغير مع كل مسحة، من هذا الجهاز أو غيره. null لما لا ينتظر شيئاً */
 function waitingIn(tx: Tx, session: SessionRow): SQL | undefined | null {
   const { kind, branchId } = session;
@@ -144,7 +141,7 @@ function waitingIn(tx: Tx, session: SessionRow): SQL | undefined | null {
     case "load":
       return and(
         stored,
-        sql`${TARGET} = (select ${trips.toBranchId} from ${trips} where ${trips.id} = ${session.tripId})`,
+        sql`${HEADED_TO} = (select ${trips.toBranchId} from ${trips} where ${trips.id} = ${session.tripId})`,
       );
     case "arrive":
       return sql`${shipments.tripId} = ${session.tripId}`;
@@ -154,7 +151,7 @@ function waitingIn(tx: Tx, session: SessionRow): SQL | undefined | null {
       return and(
         stored,
         isNull(shipments.bagId),
-        sql`${TARGET} = (select ${bags.toBranchId} from ${bags} where ${bags.id} = ${session.bagId})`,
+        sql`${HEADED_TO} = (select ${bags.toBranchId} from ${bags} where ${bags.id} = ${session.bagId})`,
       );
     case "to_merchant":
       return and(

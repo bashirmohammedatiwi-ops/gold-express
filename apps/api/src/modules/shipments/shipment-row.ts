@@ -1,5 +1,5 @@
 /** صف الشحنة وأحداثها: القفل والتسجيل */
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -29,3 +29,7 @@ export async function lockShipment(tx: Tx, actor: Actor, number: string): Promis
 export async function recordEvent(tx: Tx, row: ShipmentRow, event: EventInput): Promise<void> {
   await tx.insert(shipmentEvents).values({ ...event, shipmentId: row.id, status: row.status });
 }
+
+/** الفرع الذي تقصده الشحنة في اتجاهها الحالي */
+export const HEADED_TO = sql`case ${shipments.direction} when 'return' then ${shipments.originBranchId}
+  else ${shipments.destinationBranchId} end`;

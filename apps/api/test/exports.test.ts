@@ -22,6 +22,7 @@ const FILES: Record<string, string> = {
   "/api/overview/branches": "branches",
   "/api/price-floors": "price-floors",
   "/api/floor-requests": "floor-requests",
+  "/api/store-work": "store-work",
   "/api/prices": "prices",
   "/api/price-requests": "price-requests",
   "/api/regions": "regions",
@@ -181,6 +182,7 @@ describe("لكل مكان ملفاه", () => {
     queries["courier-day"] = `&courierId=${courierPerson.id}`;
     queries.couriers = `&branchId=${branchId}`;
     queries["branch-alerts"] = `&branchId=${branchId}`;
+    queries["store-work"] = `&branchId=${branchId}`;
     queries.dispatch = `&branchId=${branchId}&day=2099-01-01`;
     for (const name of [...new Set(Object.values(FILES)), "merchant-prices"]) {
       const pdf = await download(admin, name, queries[name], "pdf");

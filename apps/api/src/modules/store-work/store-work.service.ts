@@ -1,0 +1,188 @@
+/** قائمة عمل المخزن: تُقرأ من الرحلات والتوزيع والشحنات نفسها، فلا يكتبها أحد ولا تُنسى */
+import type { StoreWorkItem } from "@dahab/shared";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import type { Db, Tx } from "../../db/client.ts";
+import { branches, shipments, tripShipments, trips, users } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { notFound } from "../../lib/errors.ts";
+import { branchesInScope, branchNameOf } from "../../lib/scope.ts";
+import { HEADED_TO } from "../shipments/shipment-row.ts";
+
+const COUNT = sql<number>`count(*)::int`;
+const inStore = (branchId: number) =>
+  and(eq(shipments.currentBranchId, branchId), eq(shipments.status, "at_warehouse"));
+
+const EMPTY: Omit<StoreWorkItem, "kind"> = {
+  subject: null,
+  subjectId: null,
+  toBranchId: null,
+  waiting: 0,
+  done: 0,
+  at: null,
+  isLate: false,
+};
+
+export class StoreWorkService {
+  readonly #db: Db;
+
+  constructor(db: Db) {
+    this.#db = db;
+  }
+
+  list(actor: Actor, branchId: number): Promise<StoreWorkItem[]> {
+    return this.#db.asActor(actor, async (tx) => {
+      const [branch] = await tx
+        .select({ id: branches.id })
+        .from(branches)
+        .where(and(eq(branches.id, branchId), branchesInScope(actor)));
+      if (!branch) throw notFound("الفرع");
+      return [
+        ...(await arrivals(tx, branchId)),
+        ...(await pickedUp(tx, branchId)),
+        ...(await departures(tx, branchId)),
+        ...(await outings(tx, branchId)),
+        ...(await returns(tx, branchId)),
+        ...(await stocktake(tx, branchId)),
+      ];
+    });
+  }
+}
+
+/** رحلات في الطريق أو وصلت ولم تُطابق. الأقدم موعداً أولاً، فالمتأخرة في الأعلى */
+async function arrivals(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
+  const rows = await tx
+    .select({
+      id: trips.id,
+      from: branchNameOf(trips.fromBranchId),
+      expectedAt: trips.expectedAt,
+      arrivedAt: trips.arrivedAt,
+      loaded: COUNT,
+      arrived: sql<number>`count(${tripShipments.arrivedAt})::int`,
+    })
+    .from(trips)
+    .innerJoin(tripShipments, eq(tripShipments.tripId, trips.id))
+    .where(and(eq(trips.toBranchId, branchId), inArray(trips.status, ["on_road", "arrived"])))
+    .groupBy(trips.id)
+    .orderBy(asc(trips.expectedAt));
+  return rows.map(({ id, from, expectedAt, arrivedAt, loaded, arrived }) => ({
+    ...EMPTY,
+    kind: "arrive",
+    subject: from,
+    subjectId: String(id),
+    waiting: loaded - arrived,
+    done: arrived,
+    at: expectedAt.toISOString(),
+    isLate: arrivedAt === null && expectedAt < new Date(),
+  }));
+}
+
+async function pickedUp(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
+  const waiting = await tx.$count(
+    shipments,
+    and(eq(shipments.currentBranchId, branchId), eq(shipments.status, "picked_up")),
+  );
+  return waiting > 0 ? [{ ...EMPTY, kind: "receive", waiting }] : [];
+}
+
+/** الرحلات المفتوحة للتحميل، ثم كل وجهة تنتظر شحناتها رحلة لم تُفتح */
+async function departures(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
+  const stored = tx
+    .select({ toBranchId: sql<number>`${HEADED_TO}`.as("to_branch_id") })
+    .from(shipments)
+    .where(and(inStore(branchId), sql`${HEADED_TO} <> ${branchId}`))
+    .as("stored");
+  const waiting = await tx
+    .select({
+      toBranchId: stored.toBranchId,
+      name: sql<string>`(select d.name from branch_directory d where d.id = ${stored.toBranchId})`,
+      count: COUNT,
+    })
+    .from(stored)
+    .groupBy(stored.toBranchId)
+    .orderBy(sql`count(*) desc`);
+  const open = await tx
+    .select({
+      id: trips.id,
+      toBranchId: trips.toBranchId,
+      name: branchNameOf(trips.toBranchId),
+      expectedAt: trips.expectedAt,
+      loaded: sql<number>`count(${tripShipments.shipmentId})::int`,
+    })
+    .from(trips)
+    .leftJoin(tripShipments, eq(tripShipments.tripId, trips.id))
+    .where(and(eq(trips.fromBranchId, branchId), eq(trips.status, "loading")))
+    .groupBy(trips.id)
+    .orderBy(asc(trips.expectedAt));
+  const served = new Set(open.map(({ toBranchId }) => toBranchId));
+  return [
+    ...open.map(
+      ({ id, toBranchId, name, expectedAt, loaded }): StoreWorkItem => ({
+        ...EMPTY,
+        kind: "load",
+        subject: name,
+        subjectId: String(id),
+        toBranchId,
+        waiting: waiting.find((row) => row.toBranchId === toBranchId)?.count ?? 0,
+        done: loaded,
+        at: expectedAt.toISOString(),
+      }),
+    ),
+    ...waiting
+      .filter(({ toBranchId }) => !served.has(toBranchId))
+      .map(
+        ({ toBranchId, name, count }): StoreWorkItem => ({
+          ...EMPTY,
+          kind: "load",
+          subject: name,
+          toBranchId,
+          waiting: count,
+        }),
+      ),
+  ];
+}
+
+/** ما وُزع على المندوبين ولم يخرج بعد */
+async function outings(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
+  const rows = await tx
+    .select({ id: users.id, name: users.fullName, count: COUNT })
+    .from(shipments)
+    .innerJoin(users, eq(users.id, shipments.plannedCourierId))
+    .where(and(inStore(branchId), isNotNull(shipments.plannedCourierId)))
+    .groupBy(users.id)
+    .orderBy(asc(users.fullName));
+  return rows.map(({ id, name, count }) => ({
+    ...EMPTY,
+    kind: "go_out",
+    subject: name,
+    subjectId: id,
+    waiting: count,
+  }));
+}
+
+/** راجع وصل فرع تاجره وينتظر تسليمه له */
+async function returns(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
+  const rows = await tx
+    .select({ id: shipments.merchantId, name: shipments.merchantName, count: COUNT })
+    .from(shipments)
+    .where(
+      and(
+        inStore(branchId),
+        eq(shipments.direction, "return"),
+        eq(shipments.originBranchId, branchId),
+      ),
+    )
+    .groupBy(shipments.merchantId, shipments.merchantName)
+    .orderBy(sql`count(*) desc`);
+  return rows.map(({ id, name, count }) => ({
+    ...EMPTY,
+    kind: "to_merchant",
+    subject: name,
+    subjectId: String(id),
+    waiting: count,
+  }));
+}
+
+async function stocktake(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
+  const waiting = await tx.$count(shipments, inStore(branchId));
+  return waiting > 0 ? [{ ...EMPTY, kind: "stocktake", waiting }] : [];
+}

@@ -20,6 +20,7 @@ export * from "./contracts/prices.ts";
 export * from "./contracts/roles.ts";
 export * from "./contracts/scans.ts";
 export * from "./contracts/shipments.ts";
+export * from "./contracts/store-work.ts";
 export * from "./contracts/trips.ts";
 export * from "./contracts/users.ts";
 export * from "./contracts/work-rules.ts";

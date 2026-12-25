@@ -20,6 +20,7 @@ import { pricesModule } from "./prices/prices.routes.ts";
 import { rolesModule } from "./roles/roles.routes.ts";
 import { scansModule } from "./scans/scans.routes.ts";
 import { shipmentsModule } from "./shipments/shipments.routes.ts";
+import { storeWorkModule } from "./store-work/store-work.routes.ts";
 import { tripsModule } from "./trips/trips.routes.ts";
 import { usersModule } from "./users/users.routes.ts";
 import { workRulesModule } from "./work-rules/work-rules.routes.ts";
@@ -41,6 +42,7 @@ export const MODULES: readonly Module[] = [
   courierDaysModule,
   dispatchModule,
   scansModule,
+  storeWorkModule,
   branchAlertsModule,
   customersModule,
   auditModule,
