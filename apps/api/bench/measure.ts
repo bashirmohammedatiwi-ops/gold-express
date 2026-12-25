@@ -232,9 +232,12 @@ const scans: number[] = [];
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const scanners: { cookie: string; url: string; numbers: string[] }[] = [];
 for (let branchId = 1; branchId <= SCANNERS; branchId++) {
+  // في آخر النهار لا يبقى جديد ينتظر الإدخال، فنعيد إلى أصحابها بعض ما في المخزن
   const { rows } = await owner.query<{ number: string }>(
-    `select number from shipments where current_branch_id = $1 and status in ('new', 'picked_up')
-     limit $2`,
+    `update shipments set status = 'new', holder_type = 'merchant', holder_user_id = null
+     where id in (select id from shipments
+       where current_branch_id = $1 and origin_branch_id = $1 and status = 'at_warehouse' limit $2)
+     returning number`,
     [branchId, SCANS_EACH],
   );
   const cookie = await signIn(`role = 'operations' and branch_id = ${branchId}`);
