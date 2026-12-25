@@ -191,6 +191,7 @@ async function viewAll(
     .where(inArray(cases.boxCheckId, ids));
   return found.map(({ row, branchName }) => ({
     id: row.id,
+    ownerId: row.ownerId,
     ownerName: row.ownerName,
     branchName,
     counts: counts

@@ -130,7 +130,7 @@ export async function courierRows(
   });
 }
 
-const courierInScope = async (tx: Tx, actor: Actor, id: string) => {
+export const courierInScope = async (tx: Tx, actor: Actor, id: string) => {
   const [user] = await tx
     .select({ branchId: users.branchId })
     .from(users)

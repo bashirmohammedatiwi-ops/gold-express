@@ -65,6 +65,7 @@ const FILES: Record<string, string> = {
   "/api/branch-alerts": "branch-alerts",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/couriers/{courierId}/pay": "إعداد مندوب واحد، وتغييراته في سجل التغييرات",
   "/api/cash-handovers/receivers": "أسماء للاختيار",
   "/api/merchants/{id}/early-pay": "إعداد تاجر واحد واقتراح لحظته، والقائمة في ملف early-pays",
   "/api/early-pay-limit": "رقم واحد للشركة، وتغييراته في سجل التغييرات",

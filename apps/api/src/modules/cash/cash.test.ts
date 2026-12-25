@@ -108,11 +108,22 @@ describe("قيد التسليم", () => {
   });
 
   test("مندوب بعمولته الخاصة، وآخر براتب وحده", async () => {
-    await w.owner.query(`insert into courier_setups (courier_id, commission) values ($1, 0)`, [
-      courier.id,
-    ]);
+    const pay = `/api/couriers/${courier.id}/pay`;
+    const change = (cookie: string, commission: number | null) =>
+      w.call(cookie, "PUT", pay, { commission, takesAtClosing: true });
+    expect((await change(w.cookies.supervisor, 9000)).statusCode).toBe(403);
+    expect((await change(w.cookies.mosulManager, 9000)).statusCode).toBe(404);
+    expect((await change(w.cookies.manager, 3000)).statusCode).toBe(200);
     await delivered();
-    expect(await balances(w)).not.toHaveProperty("courier_commission");
+    expect(await balances(w)).toMatchObject({ courier_commission: 3000 });
+    await change(w.cookies.manager, 0);
+    await delivered();
+    expect(await balances(w)).toMatchObject({ courier_commission: 3000 });
+    expect(await w.must(w.cookies.manager, "GET", pay)).toEqual({
+      commission: 0,
+      takesAtClosing: true,
+      branchCommission: 2000,
+    });
   });
 
   test("أجرة الراجع من أرقام الفرع تُخصم من التاجر عند تسليمه الراجع", async () => {

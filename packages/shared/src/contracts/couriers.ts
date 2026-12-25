@@ -113,6 +113,18 @@ export const courierSetupBody = z.object({
   load: z.number().int().min(1).max(500).nullable(),
   areaIds: z.array(id).max(200),
 });
+/** commission فارغة تتبع أرقام الفرع، وصفر لمن يعمل براتب */
+export const courierPayBody = z.object({
+  commission: amount.max(100_000, "المبلغ كبير جداً").nullable(),
+  /** يأخذ عمولته من نقده عند الإقفال، أو تبقى مستحقة له */
+  takesAtClosing: z.boolean(),
+});
+export const courierPaySchema = z.object({
+  commission: z.number().int().nullable(),
+  takesAtClosing: z.boolean(),
+  branchCommission: z.number().int(),
+});
+export type CourierPay = z.infer<typeof courierPaySchema>;
 export const leaveBody = z
   .object({ from: z.iso.date("اختر اليوم"), to: z.iso.date("اختر اليوم"), note: optionalText(200) })
   .refine(({ from, to }) => from <= to, { path: ["to"], message: "نهاية الإجازة قبل بدايتها" });

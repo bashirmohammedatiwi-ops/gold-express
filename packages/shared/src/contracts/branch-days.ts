@@ -5,6 +5,7 @@ import { id, idText, optionalText, text } from "./fields.ts";
 
 export const boxCheckSchema = z.object({
   id,
+  ownerId: z.uuid(),
   ownerName: z.string(),
   branchName: z.string().nullable(),
   counts: z.array(cashCountSchema),

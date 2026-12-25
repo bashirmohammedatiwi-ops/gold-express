@@ -3,6 +3,8 @@ import {
   acceptDayBody,
   courierDaySchema,
   courierParam,
+  courierPayBody,
+  courierPaySchema,
   courierRowSchema,
   courierRowsQuery,
   courierSetupBody,
@@ -17,6 +19,7 @@ import { created, done, type Module, ok } from "../../http/module.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { courierDayExports } from "./courier-days.exports.ts";
 import { CourierDaysService, followDays } from "./courier-days.service.ts";
+import { courierPay, setCourierPay } from "./courier-pay.ts";
 import { CouriersService } from "./couriers.service.ts";
 
 export const courierDaysModule: Module = {
@@ -46,6 +49,26 @@ export const courierDaysModule: Module = {
       async (request) => {
         const { params, body } = request;
         await couriers.setUp(actorOf(request), params.courierId, body, metaOf(request));
+        return done;
+      },
+    );
+    app.get(
+      "/api/couriers/:courierId/pay",
+      {
+        onRequest: allow("cash.approve"),
+        schema: { params: courierParam, response: { 200: courierPaySchema } },
+      },
+      async (request) => courierPay(db, actorOf(request), request.params.courierId),
+    );
+    app.put(
+      "/api/couriers/:courierId/pay",
+      {
+        onRequest: allow("cash.approve"),
+        schema: { params: courierParam, body: courierPayBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        await setCourierPay(db, actorOf(request), params.courierId, body, metaOf(request));
         return done;
       },
     );
