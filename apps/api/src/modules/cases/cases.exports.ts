@@ -15,7 +15,7 @@ import {
   formatDateTime,
   idParam,
 } from "@dahab/shared";
-import { type Column, facts, sheet } from "../../exports/document.ts";
+import { type Column, facts, sheet, UNTIL_COUNTED } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
@@ -29,7 +29,7 @@ const CASES: Column<Case>[] = [
   { label: "التاجر", value: (c) => c.merchantName },
   { label: "صاحبها الآن", value: (c) => c.ownerName },
   { label: "موعدها", kind: "moment", value: (c) => c.dueAt },
-  { label: "القيمة (د.ع)", kind: "number", value: (c) => c.value, total: true },
+  { label: "القيمة (د.ع)", kind: "number", value: (c) => c.value ?? UNTIL_COUNTED, total: true },
   { label: "ما كُتب", width: 30, value: (c) => c.note },
   { label: "فتحها", value: (c) => c.openedByName, excelOnly: true },
   { label: "متى", kind: "moment", value: (c) => c.openedAt },
@@ -91,7 +91,7 @@ export function caseExports(app: App, exporter: Exporter, cases: CaseViewService
             ["التاجر", file.merchantName],
             ["الفرع", file.branchName],
             ["تخص", file.heldByName],
-            ["القيمة (د.ع)", file.value],
+            ["القيمة (د.ع)", file.value ?? UNTIL_COUNTED],
             ["صاحبها", file.ownerName],
             ["فُتحت", formatDateTime(file.openedAt)],
             ["فتحها", file.openedByName ?? "النظام"],

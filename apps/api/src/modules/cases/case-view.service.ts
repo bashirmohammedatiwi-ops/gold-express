@@ -15,7 +15,7 @@ import type { Db, Tx } from "../../db/client.ts";
 import { caseEvents, cases, compensations, merchants, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
-import { visibleAmount } from "../../lib/hidden-cash.ts";
+import { CASH_NOT_COUNTED, countsCash, visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
@@ -71,7 +71,7 @@ export class CaseViewService {
   list(actor: Actor, query: Query, size = PAGE) {
     return this.#db.asActor(actor, async (tx) => {
       const isClosed = query.view === "closed" || query.open === false;
-      const rows = await rowsWhere(tx, and(casesInScope(actor), filtersOf(actor, query)), {
+      const rows = await rowsWhere(tx, actor, and(casesInScope(actor), filtersOf(actor, query)), {
         // المفتوحة أقربها موعداً أولاً، والمغلقة أحدثها
         order: isClosed ? [desc(cases.id)] : [asc(cases.dueAt), asc(cases.id)],
         after: query.cursor ? afterCursor(query.cursor, isClosed) : undefined,
@@ -89,7 +89,9 @@ export class CaseViewService {
 
   get(actor: Actor, id: number): Promise<CaseDetail> {
     return this.#db.asActor(actor, async (tx) => {
-      const [found] = await rowsWhere(tx, and(casesInScope(actor), eq(cases.id, id)), { limit: 1 });
+      const [found] = await rowsWhere(tx, actor, and(casesInScope(actor), eq(cases.id, id)), {
+        limit: 1,
+      });
       if (!found) throw notFound("القضية");
       const { row } = found;
       const claims = await claimsOf(tx, id);
@@ -180,14 +182,24 @@ function afterCursor(cursor: string, isClosed: boolean): SQL | undefined {
   );
 }
 
+/** نقد المنقطع قد يُعدّ إذا رجع، ونقد الشحنة قد لا يكون عُدّ بعد. من يعدّه لا يعرفه قبلها */
+const visibleValue = (actor: Actor): SQL<number | null> =>
+  countsCash(actor)
+    ? sql`case when ${CASH_NOT_COUNTED}
+        or (${cases.kind} = 'courier_absent' and ${cases.closedAt} is null)
+        then null else ${cases.value} end`.mapWith(cases.value)
+    : sql`${cases.value}`.mapWith(cases.value);
+
 const rowsWhere = (
   tx: Tx,
+  actor: Actor,
   where: SQL | undefined,
   { order = [], after, limit }: { order?: SQL[]; after?: SQL | undefined; limit: number },
 ) =>
   tx
     .select({
       row: cases,
+      value: visibleValue(actor),
       number: shipments.number,
       merchantName: merchants.name,
       branchName: branchNameOf(cases.branchId),
@@ -210,7 +222,7 @@ async function rulesOf(tx: Tx, found: { row: CaseRow }[]): Promise<Rules> {
 
 const caseOf = (
   actor: Actor,
-  { row, number, merchantName, branchName }: Found,
+  { row, value, number, merchantName, branchName }: Found,
   rules: Rules,
 ): Case => ({
   id: row.id,
@@ -228,7 +240,7 @@ const caseOf = (
   boxCheckId: row.boxCheckId,
   branchName,
   heldByName: row.heldByName,
-  value: row.value,
+  value,
   note: row.note,
   openedByName: row.openedByName,
   openedAt: row.openedAt.toISOString(),

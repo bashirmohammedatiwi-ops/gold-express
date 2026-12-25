@@ -8,7 +8,7 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Lines, textLink } from "@/components/ui";
-import { formatMoment, formatNumber } from "@/lib/format";
+import { amountText, formatMoment, formatNumber } from "@/lib/format";
 
 type Line = readonly [string, ReactNode];
 const line = (label: string, value: ReactNode): Line[] => (value ? [[label, value]] : []);
@@ -39,7 +39,7 @@ export function CaseFacts({ item }: { item: CaseDetail }) {
                 shipment.declaredValue && formatNumber(shipment.declaredValue),
               ),
             ]
-          : line("القيمة", item.value > 0 && formatNumber(item.value))),
+          : line("القيمة", item.value !== 0 && amountText(item.value))),
         ...line("التاجر", item.merchantName),
         ...line(shipment ? "كانت بعهدة" : "تخص", item.heldByName),
         ...line("نقل النقد", item.transferId && link(`/remit/${item.transferId}`, item.transferId)),

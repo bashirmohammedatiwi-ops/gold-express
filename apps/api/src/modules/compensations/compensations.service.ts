@@ -20,7 +20,7 @@ import { addEvent, caseClosed, closeCase, lockCase, saveCase } from "../cases/ca
 import { casesInScope } from "../cases/case-rules.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
-import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 import {
   addStep,
   isFoundCase,
@@ -175,7 +175,7 @@ const notForThis = () => new AppError(409, "not_compensated", "هذه القضي
 
 async function lockById(tx: Tx, id: number): Promise<ShipmentRow> {
   const [row] = await elevated(tx, () =>
-    tx.select().from(shipments).where(eq(shipments.id, id)).for("update"),
+    tx.select().from(shipments).where(eq(shipments.id, id)).for(SHIPMENT_LOCK),
   );
   if (!row) throw notFound("الشحنة");
   return row;

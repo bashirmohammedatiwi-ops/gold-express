@@ -185,7 +185,9 @@ export function DecideDialog({ item, onClose }: Props) {
   return (
     <Dialog
       title={more.length === 0 && only ? CASE_DECISION_LABELS[only] : "القرار"}
-      description={[heldByName, `${formatNumber(value)} د.ع`].filter(Boolean).join("، ")}
+      description={[heldByName, value !== null && `${formatNumber(value)} د.ع`]
+        .filter(Boolean)
+        .join("، ")}
       onClose={onClose}
     >
       <form

@@ -138,7 +138,8 @@ export const caseSchema = z.object({
   branchName: z.string().nullable(),
   /** من كانت بعهدته، أو من تخصه الشكوى أو النقص */
   heldByName: z.string().nullable(),
-  value: z.number().int(),
+  /** null مخفي عمّن يعدّ نقدها حتى يُعدّ */
+  value: z.number().int().nullable(),
   note: z.string(),
   /** null إذا فتحها النظام */
   openedByName: z.string().nullable(),

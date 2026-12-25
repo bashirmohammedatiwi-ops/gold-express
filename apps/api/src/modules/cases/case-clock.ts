@@ -15,7 +15,7 @@ import type { Db, Tx } from "../../db/client.ts";
 import { cases, compensations, scans, shipments } from "../../db/schema/index.ts";
 import type { CompensationsService } from "../compensations/compensations.service.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
-import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { addEvent, handOver, lockCase, saveCase } from "./case-file.ts";
 import { OWNER_LEFT, postFor } from "./case-owner.ts";
 import { resumed } from "./case-steps.service.ts";
@@ -107,7 +107,7 @@ export class CaseClock {
         .select()
         .from(shipments)
         .where(and(eq(shipments.id, id), IS_WITH_US))
-        .for("update", { skipLocked: true });
+        .for(SHIPMENT_LOCK, { skipLocked: true });
       if (row) await act(tx, row);
     });
   }
