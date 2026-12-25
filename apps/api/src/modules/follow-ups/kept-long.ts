@@ -1,11 +1,12 @@
 /** ما بقي مع مندوب حتى يوم التنبيه ولم يُتابع في هذا الخروج، يدخل القائمة وحده */
 import { daysKept } from "@dahab/shared";
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
-import type { Db } from "../../db/client.ts";
+import type { Db, Tx } from "../../db/client.ts";
 import { followUps, shipments } from "../../db/schema/index.ts";
+import { inTurn } from "../../lib/in-turn.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { heldOf } from "../courier-days/held.ts";
-import { SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
+import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { needFollowUp } from "./follow-up-file.ts";
 
 const STILL_OUT = and(
@@ -26,19 +27,27 @@ export async function followKeptLong(db: Db): Promise<void> {
   const places = await db.asSystem((tx) =>
     tx.selectDistinct({ branchId: shipments.currentBranchId }).from(shipments).where(STILL_OUT),
   );
-  for (const { branchId } of places) {
-    await db.asSystem(async (tx) => {
-      const place = await workplaceOf(tx, branchId);
-      const rows = await tx
-        .select()
-        .from(shipments)
-        .where(and(eq(shipments.currentBranchId, branchId), STILL_OUT))
-        .orderBy(shipments.id)
-        .for(SHIPMENT_LOCK, { skipLocked: true });
-      for (const row of rows) {
-        if (daysKept(heldOf(row), place) < place.rules.keepWarnDay) continue;
-        await needFollowUp(tx, row, "kept_long");
-      }
-    });
-  }
+  await inTurn(places, async ({ branchId }) => {
+    const kept = await db.asSystem((tx) => keptLongIn(tx, branchId));
+    await inTurn(kept, ({ id }) => db.asSystem((tx) => follow(tx, id)));
+  });
+}
+
+async function keptLongIn(tx: Tx, branchId: number): Promise<ShipmentRow[]> {
+  const place = await workplaceOf(tx, branchId);
+  const out = await tx
+    .select()
+    .from(shipments)
+    .where(and(eq(shipments.currentBranchId, branchId), STILL_OUT))
+    .orderBy(shipments.id);
+  return out.filter((row) => daysKept(heldOf(row), place) >= place.rules.keepWarnDay);
+}
+
+async function follow(tx: Tx, id: number): Promise<void> {
+  const [row] = await tx
+    .select()
+    .from(shipments)
+    .where(and(eq(shipments.id, id), STILL_OUT))
+    .for(SHIPMENT_LOCK, { skipLocked: true });
+  if (row) await needFollowUp(tx, row, "kept_long");
 }

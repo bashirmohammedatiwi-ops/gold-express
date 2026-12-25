@@ -82,6 +82,8 @@ export const caseDecisionBody = z
     decision: z.enum(CASE_DECISIONS),
     /** لما قد يكون جزءاً من الأمانة. غيابه يعني كلها */
     amount: amount.min(250, "أقل مبلغ 250 د.ع").optional(),
+    /** رقم الورقة التي وقّعها المندوب، مع covers_debt */
+    paper: optionalText(100).default(null),
     note: optionalText(400),
   })
   .refine(({ decision, amount: part }) => part === undefined || mayBePartial(decision), {

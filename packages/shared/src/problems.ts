@@ -448,6 +448,13 @@ export const CASE_STAGES = {
   closed: "مغلقة",
 } as const;
 export type CaseStage = keyof typeof CASE_STAGES;
+/** نقص بدأ إجراء تحميله ينتظره حتى ينتهي */
+export const isBeingCharged = ({ kind, stage }: { kind: CaseKind; stage: CaseStage }): boolean =>
+  kind === "cash_shortage" && stage === "decided";
+
+/** ما يُكتب عن حال قضية مفتوحة */
+export const stageLabel = (about: { kind: CaseKind; stage: CaseStage }): string =>
+  isBeingCharged(about) ? "تنتظر نهاية إجراء التحميل" : CASE_STAGES[about.stage];
 export const CASE_STAGE_CODES = Object.keys(CASE_STAGES) as [CaseStage, ...CaseStage[]];
 
 export const WAITING_FOR = {

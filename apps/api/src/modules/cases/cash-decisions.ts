@@ -10,6 +10,7 @@ import {
   can,
   type caseDecisionBody,
   type EntryKind,
+  isBeingCharged,
   isDepositDecision,
   type Line,
   UNCLAIMED_DAYS,
@@ -22,7 +23,7 @@ import { cases } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
-import { balance, boxOf, boxTooSmall, postEntry } from "../../lib/ledger.ts";
+import { boxOf, boxTooSmall, lockBox, postEntry } from "../../lib/ledger.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { settleAbsent } from "../cash/absence.ts";
@@ -37,7 +38,6 @@ import {
   NOT_WAITING,
   saveCase,
 } from "./case-file.ts";
-import { isChargingFor } from "./case-rules.ts";
 import { decideDeposit, returnUnclaimed } from "./deposit-decisions.ts";
 
 type CashDecision = "company_bears" | "cash_found" | "cash_returned";
@@ -60,7 +60,7 @@ export function decisionsFor(actor: Actor, row: CaseRow, rules: WorkRules): Case
     const options: [CaseDecision, boolean][] = [
       [
         "company_bears",
-        decides && !isChargingFor(row) && (isAbove || row.value <= rules.waiveLimit),
+        decides && !isBeingCharged(row) && (isAbove || row.value <= rules.waiveLimit),
       ],
       ["cash_found", holdsBox],
     ];
@@ -76,17 +76,18 @@ export function decisionsFor(actor: Actor, row: CaseRow, rules: WorkRules): Case
     : [];
 }
 
-/** غير إعادتها. ما لم يُقبض يمحو نقصاً على المندوب، فحده حد الإعفاء */
+/** غير إعادتها. ما يمحو نقصاً أو ديناً على المندوب حده حد الإعفاء، وسداد دينه ليس لمن ألغى التسليم */
 function depositDecisionsFor(
-  { scope }: Actor,
-  { shipmentId, value, openedAt }: CaseRow,
+  { id, scope }: Actor,
+  { shipmentId, value, openedAt, openedBy }: CaseRow,
   { waiveLimit }: WorkRules,
 ): CaseDecision[] {
   const isOld = Date.now() - openedAt.getTime() >= UNCLAIMED_DAYS * 86_400_000;
+  const mayRelieve = shipmentId !== null && (scope !== "branch" || value <= waiveLimit);
   const options: [CaseDecision, boolean][] = [
-    ["never_collected", shipmentId !== null && (scope !== "branch" || value <= waiveLimit)],
+    ["never_collected", mayRelieve],
     ["kept_goods", shipmentId !== null],
-    ["covers_debt", shipmentId !== null],
+    ["covers_debt", mayRelieve && id !== openedBy],
     ["unclaimed", isOld && scope === "company"],
   ];
   return options.filter(([, allowed]) => allowed).map(([decision]) => decision);
@@ -108,7 +109,7 @@ export class CashDecisionsService {
   decide(
     actor: Actor,
     id: number,
-    { decision, amount, note }: z.output<typeof caseDecisionBody>,
+    { decision, amount, paper, note }: z.output<typeof caseDecisionBody>,
     meta: RequestMeta,
   ): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
@@ -132,7 +133,7 @@ export class CashDecisionsService {
       } else if (decision === "payer_found") {
         await returnUnclaimed(tx, actor, row, note);
       } else if (isDepositDecision(decision)) {
-        await decideDeposit(tx, actor, row, { decision, amount: amount ?? null, note });
+        await decideDeposit(tx, actor, row, { decision, amount: amount ?? null, paper, note });
       } else {
         // وصل النقد قبل أن يُحسم تحميله
         await relieve(tx, id, row.value, actor, note);
@@ -152,7 +153,7 @@ export class CashDecisionsService {
         action: "cash.difference_decided",
         entity: { id, label: row.heldByName ?? "" },
         branchId: row.branchId,
-        after: { decision, value: amount ?? row.value, note },
+        after: { decision, value: amount ?? row.value, paper, note },
       });
     });
   }
@@ -187,7 +188,7 @@ async function effectOf(
   const { branchId, value } = row;
   const box = boxOf(actor);
   if (decision === "cash_returned") {
-    if ((await balance(tx, "cash_box", box)) < value) throw boxTooSmall();
+    if ((await lockBox(tx, box)) < value) throw boxTooSmall();
     return {
       outcome: "cash_returned",
       kind: "surplus_returned",

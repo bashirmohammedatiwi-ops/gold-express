@@ -1,7 +1,7 @@
 /** ما تفعله كل مسحة حسب العمل المفتوح. الرفض خطأ AppError، وتحفظه الخدمة مع المسحة */
 import { isBagCode, SCAN_REFUSALS, type Scan, targetBranch } from "@dahab/shared";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import type { Tx } from "../../db/client.ts";
+import { elevated, type Tx } from "../../db/client.ts";
 import { areas, bags, scans, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
@@ -83,9 +83,20 @@ async function findShipment(tx: Tx, actor: Actor, code: string): Promise<Shipmen
     sql`select parcel_branch(${code}) as branch`,
   );
   const branch = rows[0]?.branch;
-  throw branch
-    ? new AppError(409, "other_branch", `شحنة ${branch}، ولا تخص هذا الفرع`)
-    : refuse("unknown_code");
+  if (!branch) throw refuse("unknown_code");
+  const [lost] = await elevated(tx, () =>
+    tx
+      .select({ id: shipments.id })
+      .from(shipments)
+      .where(and(eq(shipments.number, code), eq(shipments.status, "lost"))),
+  );
+  throw new AppError(
+    409,
+    "other_branch",
+    lost
+      ? `شحنة ${branch}، ومسجلة مفقودة ويبحثون عنها. احتفظ بها وأخبر مديرك`
+      : `شحنة ${branch}، ولا تخص هذا الفرع`,
+  );
 }
 
 /** قُبلت قبل قليل في العمل نفسه */

@@ -107,7 +107,8 @@ describe("قيد التسليم", () => {
         kind: "cash_surplus",
         number,
         value: 50_000,
-        decisions: ["approve_return", "never_collected", "kept_goods", "covers_debt"],
+        // هو من ألغى التسليم، فلا يسدد به دين المندوب
+        decisions: ["approve_return", "never_collected", "kept_goods"],
       },
     ]);
   });

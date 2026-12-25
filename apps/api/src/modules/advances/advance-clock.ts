@@ -3,10 +3,11 @@
  * وكل يوم يُقارن الباقي بالسقف، وبعد المدة تُفتح قضية دين. كل سلفة في معاملتها.
  */
 import { advanceTooBig } from "@dahab/shared";
-import { and, asc, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
 import { onlyRow } from "../../db/client.ts";
 import { advances, merchantDues, merchants } from "../../db/schema/index.ts";
+import { allOf, BATCH, drain } from "../../lib/in-turn.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { openCase } from "../cases/case-file.ts";
 import { IS_READY, lockMerchantMoney } from "../payouts/dues.ts";
@@ -14,7 +15,6 @@ import { type AdvanceRow, logAdvance, remainingOf, saveAdvance } from "./advance
 import { standingOf } from "./quote.ts";
 import { isFull, repayFromShipments, takeEverything } from "./repay.ts";
 
-const BATCH = 200;
 const DAY = 86_400_000;
 
 const HAS_NEW_MONEY = and(
@@ -32,30 +32,35 @@ const notCheckedToday = () => {
 };
 
 export async function advanceClock(db: Db): Promise<void> {
-  await each(db, HAS_NEW_MONEY, (tx, { merchantId }) => repayFromShipments(tx, merchantId));
-  await each(db, isLate(), async (tx, row) => {
-    await saveAdvance(tx, row.id, { status: "lapsed", endedAt: new Date() });
-    await logAdvance(tx, row, null, { event: "lapsed", action: "advance.lapsed" });
-  });
+  await allOf(
+    () => each(db, HAS_NEW_MONEY, (tx, { merchantId }) => repayFromShipments(tx, merchantId)),
+    () => each(db, isLate(), lapse),
+  );
+}
+
+async function lapse(tx: Tx, row: AdvanceRow): Promise<void> {
+  await saveAdvance(tx, row.id, { status: "lapsed", endedAt: new Date() });
+  await logAdvance(tx, row, null, { event: "lapsed", action: "advance.lapsed" });
 }
 
 export const checkAdvances = (db: Db): Promise<void> => each(db, notCheckedToday(), checkOne);
 
-async function each(
+function each(
   db: Db,
   where: SQL | undefined,
   act: (tx: Tx, row: AdvanceRow) => Promise<void>,
 ): Promise<void> {
-  const found = await db.asSystem((tx) =>
-    tx
-      .select({ id: advances.id, merchantId: advances.merchantId })
-      .from(advances)
-      .where(where)
-      .orderBy(asc(advances.checkedAt), asc(advances.id))
-      .limit(BATCH),
-  );
-  for (const { id, merchantId } of found) {
-    await db.asSystem(async (tx) => {
+  const page = (after: number) =>
+    db.asSystem((tx) =>
+      tx
+        .select({ id: advances.id, merchantId: advances.merchantId })
+        .from(advances)
+        .where(and(where, gt(advances.id, after)))
+        .orderBy(asc(advances.id))
+        .limit(BATCH),
+    );
+  return drain(page, ({ id, merchantId }) =>
+    db.asSystem(async (tx) => {
       await lockMerchantMoney(tx, merchantId);
       // قد تغيّرت بعد أن قُرئت، أو سبق إليها سيرفر آخر
       const [row] = await tx
@@ -63,8 +68,8 @@ async function each(
         .from(advances)
         .where(and(eq(advances.id, id), where));
       if (row) await act(tx, row);
-    });
-  }
+    }),
+  );
 }
 
 async function checkOne(tx: Tx, row: AdvanceRow): Promise<void> {

@@ -223,6 +223,19 @@ describe("ما يفتحه العمل نفسه", () => {
     expect((await list(silent)).items).toMatchObject([{ outcome: "found", stage: "closed" }]);
   });
 
+  test("سيرفران في اللحظة نفسها: قضية واحدة لكل شحنة، ولا يفشل أحدهما", async () => {
+    const numbers = await Promise.all(Array.from({ length: 5 }, () => w.stored()));
+    await w.owner.query("update shipments set status_changed_at = now() - interval '49 hours'");
+    const run = () => w.app.background.runNow("case_days");
+    await Promise.all([run(), run(), run()]);
+    const { rows } = await w.owner.query(
+      `select s.number, count(c.id)::int as cases from shipments s
+       left join cases c on c.shipment_id = s.id where s.number = any($1) group by 1`,
+      [numbers],
+    );
+    expect(rows.map(({ cases }) => cases)).toEqual([1, 1, 1, 1, 1]);
+  });
+
   test("تالفة عند الباب تفتح قضيتها من تسجيل المندوب", async () => {
     const number = await w.stored();
     await w.goOut(w.people.courier, number);

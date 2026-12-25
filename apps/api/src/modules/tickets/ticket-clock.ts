@@ -3,10 +3,11 @@
  * وقضية أُغلقت فيُخبر صاحبها، وصاحب لم يرد فتُغلق. كل صف في معاملته ويُفحص بعد قفله.
  */
 import { CASE_OUTCOMES, ESCALATION_LEVELS, TICKET_QUIET_HOURS, TOP_LEVEL } from "@dahab/shared";
-import { and, asc, eq, isNotNull, isNull, lt, not, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, lt, not, type SQL, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
 import { onlyRow } from "../../db/client.ts";
 import { cases, tickets } from "../../db/schema/index.ts";
+import { allOf, BATCH, drain } from "../../lib/in-turn.ts";
 import { worksAt } from "../../lib/owners.ts";
 import {
   addEvent,
@@ -17,9 +18,6 @@ import {
   saveTicket,
   type TicketRow,
 } from "./ticket-file.ts";
-
-/** ما يُعالج في كل دورة. الباقي في التي بعدها */
-const BATCH = 200;
 
 const OWNER_LEFT = and(
   isNull(tickets.closedAt),
@@ -42,35 +40,38 @@ const QUIET = and(
 );
 
 export async function ticketClock(db: Db): Promise<void> {
-  await each(db, OWNER_LEFT, passToAnother);
-  await each(db, CASE_CLOSED, tellResult);
-  await each(db, QUIET, closeSilent);
-  await each(db, LATE, escalate);
+  await allOf(
+    () => each(db, OWNER_LEFT, passToAnother),
+    () => each(db, CASE_CLOSED, tellResult),
+    () => each(db, QUIET, closeSilent),
+    () => each(db, LATE, escalate),
+  );
 }
 
-async function each(
+function each(
   db: Db,
   where: SQL | undefined,
   act: (tx: Tx, row: TicketRow) => Promise<void>,
 ): Promise<void> {
-  const found = await db.asSystem((tx) =>
-    tx
-      .select({ id: tickets.id })
-      .from(tickets)
-      .where(where)
-      .orderBy(asc(tickets.dueAt))
-      .limit(BATCH),
-  );
-  for (const { id } of found) {
-    await db.asSystem(async (tx) => {
+  const page = (after: number) =>
+    db.asSystem((tx) =>
+      tx
+        .select({ id: tickets.id })
+        .from(tickets)
+        .where(and(where, gt(tickets.id, after)))
+        .orderBy(asc(tickets.id))
+        .limit(BATCH),
+    );
+  return drain(page, ({ id }) =>
+    db.asSystem(async (tx) => {
       const [still] = await tx
         .select({ id: tickets.id })
         .from(tickets)
         .where(and(eq(tickets.id, id), where))
         .for("update", { skipLocked: true });
       if (still) await act(tx, await lockTicket(tx, id));
-    });
-  }
+    }),
+  );
 }
 
 async function escalate(tx: Tx, row: TicketRow): Promise<void> {

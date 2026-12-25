@@ -1,27 +1,18 @@
-/** صف التعويض وخطواته، ودخول مبلغه مستحق التاجر أو خروجه منه */
+/** صف التعويض وخطواته، ومن يقرره الآن، وما يحدث لقضيته */
 import {
   approvalFor,
   type CompensationBasis,
   type CompensationReason,
   type CompensationStep,
-  compensationLines,
   DECISION_ALLOWANCE,
   isFeeReason,
-  reversed,
   type Scope,
 } from "@dahab/shared";
-import { and, asc, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import {
-  cases,
-  compensationSteps,
-  compensations,
-  merchantDues,
-  shipments,
-} from "../../db/schema/index.ts";
+import { cases, compensationSteps, compensations } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
-import { postEntry } from "../../lib/ledger.ts";
 import { dueAt, workplaceOf } from "../../lib/workplace.ts";
 import {
   addEvent,
@@ -34,10 +25,8 @@ import {
   type Who,
 } from "../cases/case-file.ts";
 import { postFor } from "../cases/case-owner.ts";
-import { relieve } from "../charges/charge-debt.ts";
-import { recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
-import type { CompensationRow, File } from "./compensation-rules.ts";
+import { barredFrom, type CompensationRow, type File, neededScope } from "./compensation-rules.ts";
 
 const LEVEL_OF: Record<Scope, number> = { branch: 1, region: 2, company: 3 };
 
@@ -101,19 +90,15 @@ export async function neededFor(
 }
 
 /** إلى من يوافق، أو إلى من يكتب مبلغها إذا لم يعرفه النظام */
-export async function sendToJudge(
-  tx: Tx,
-  about: CaseRow,
-  row: CompensationRow,
-  needed: Scope = row.neededScope,
-): Promise<void> {
+export async function sendToJudge(tx: Tx, about: CaseRow, row: CompensationRow): Promise<void> {
   const isKnown = row.amount !== null;
+  const file = { row, about, history: await historyOf(tx, row.id) };
   const { post, due } = await elevated(tx, async () => ({
     post: await postFor(tx, {
       kind: about.kind,
       branchId: about.branchId,
-      level: isKnown ? LEVEL_OF[needed] : Math.min(about.level, 1),
-      except: isKnown ? [row.proposedBy, about.openedBy, about.heldById] : [about.heldById],
+      level: isKnown ? LEVEL_OF[neededScope(file)] : Math.min(about.level, 1),
+      except: isKnown ? barredFrom(file) : [about.heldById],
       permission: isKnown ? "compensations.approve" : "compensations.propose",
     }),
     due: await dueAt(tx, about.branchId, DECISION_ALLOWANCE),
@@ -125,14 +110,20 @@ export async function sendToJudge(
   });
 }
 
-export async function readFile(tx: Tx, row: CompensationRow): Promise<File & { about: CaseRow }> {
-  return elevated(tx, async () => {
-    const about = onlyRow(await tx.select().from(cases).where(eq(cases.id, row.caseId)));
-    const history = await tx
+/** من الأقدم */
+const historyOf = (tx: Tx, id: number) =>
+  elevated(tx, () =>
+    tx
       .select()
       .from(compensationSteps)
-      .where(eq(compensationSteps.compensationId, row.id))
-      .orderBy(asc(compensationSteps.id));
+      .where(eq(compensationSteps.compensationId, id))
+      .orderBy(asc(compensationSteps.id)),
+  );
+
+export async function readFile(tx: Tx, row: CompensationRow): Promise<File> {
+  return elevated(tx, async () => {
+    const about = onlyRow(await tx.select().from(cases).where(eq(cases.id, row.caseId)));
+    const history = await historyOf(tx, row.id);
     const [found] = await tx.select({ id: cases.id }).from(cases).where(isFoundCase(row));
     return { row, about, history, isFound: found !== undefined };
   });
@@ -174,83 +165,36 @@ export const addStep = (
   );
 
 /**
- * يدخل المبلغ مستحق التاجر جاهزاً لدفعته القادمة (ت1، أو ت5 للأجرة).
- * إذا دُفع بعضه قبل اعتراضه يدخل الفرق وحده. من يناديها أقفل مال التاجر.
+ * في القضية الواحدة قد يُطلب ردّ الأجرة وتعويض البضاعة معاً. تتبع القضية ما ينتظر قراراً منهما،
+ * ثم ما ينتظر جواب التاجر. false إذا لم يبق شيء ينتظر.
  */
-export async function payOut(tx: Tx, row: CompensationRow, actor: Who): Promise<CompensationRow> {
-  if (row.amount === null) throw new Error(`compensation ${row.id} has no amount to pay`);
-  const rest = row.amount - row.paidAmount;
-  if (rest > 0) await move(tx, row, rest, actor);
-  return saveCompensation(tx, row.id, {
-    status: "paid",
-    paidAmount: row.amount,
-    paidAt: row.paidAt ?? new Date(),
-  });
-}
-
-/** وُجدت واسترجعها التاجر، فيُخصم ما دُفع له (ت6). وما لم يُدفع بعد يُلغى */
-export async function takeBack(tx: Tx, row: CompensationRow, actor: Who): Promise<void> {
-  const endedAt = new Date();
-  if (row.paidAmount === 0) {
-    await saveCompensation(tx, row.id, { status: "rejected", endedAt });
-    return;
-  }
-  await move(tx, row, -row.paidAmount, actor);
-  await relieveCharged(tx, row, actor);
-  await recountOpenPayout(tx, row.merchantId);
-  await saveCompensation(tx, row.id, { status: "taken_back", endedAt });
-}
-
-/** عادت البضاعة، فيسقط ما تحمّله موظف عنها. أجرة أُعيدت في القضية نفسها لا تغيّره */
-async function relieveCharged(tx: Tx, row: CompensationRow, actor: Who): Promise<void> {
-  if (isFeeReason(row.reason)) return;
-  await relieve(tx, row.caseId, row.paidAmount, actor, "وُجدت الشحنة وعادت إلى تاجرها");
-}
-
-async function move(tx: Tx, row: CompensationRow, amount: number, actor: Who): Promise<void> {
-  const at = new Date();
-  const forFee = isFeeReason(row.reason);
-  const branchId = forFee ? await feeBranchOf(tx, row) : row.branchId;
-  const lines = compensationLines(branchId, row.merchantId, Math.abs(amount), forFee);
-  const kind = amount < 0 ? "compensation_returned" : forFee ? "fee_refund" : "compensation";
-  await postEntry(tx, {
-    kind,
-    at,
-    branchId,
-    actor,
-    lines: amount < 0 ? reversed(lines) : lines,
-    shipmentId: row.shipmentId,
-    documentId: row.id,
-    note: row.note,
-  });
-  await elevated(tx, () =>
-    tx.insert(merchantDues).values({
-      kind,
-      at,
-      cashAt: at,
-      amount,
-      merchantId: row.merchantId,
-      shipmentId: row.shipmentId,
-      branchId,
-    }),
+export async function followClaims(tx: Tx, caseId: number): Promise<boolean> {
+  const [next] = await elevated(tx, () =>
+    tx
+      .select()
+      .from(compensations)
+      .where(
+        and(
+          eq(compensations.caseId, caseId),
+          inArray(compensations.status, ["proposed", "objected", "approved"]),
+        ),
+      )
+      .orderBy(sql`${compensations.status} = 'approved'`, asc(compensations.id))
+      .limit(1),
   );
+  if (!next) return false;
+  if (next.status === "approved" && next.payBy) {
+    await saveCase(tx, caseId, { stage: "decided", dueAt: next.payBy });
+  } else {
+    await sendToJudge(tx, await lockCase(tx, caseId), next);
+  }
+  return true;
 }
 
-/** الأجرة إيراد الفرع الذي سلّمها، فيُنقص منه */
-const feeBranchOf = async (tx: Tx, { shipmentId }: CompensationRow): Promise<number> =>
-  onlyRow(
-    await elevated(tx, () =>
-      tx
-        .select({ branchId: shipments.currentBranchId })
-        .from(shipments)
-        .where(eq(shipments.id, shipmentId)),
-    ),
-  ).branchId;
-
-/** انتهى دورها: القضية تُغلق معه، إلا إذا أُغلقت من قبل */
+/** انتهى دوره: تُغلق معه القضية، إلا إذا أُغلقت من قبل أو بقي فيها تعويض آخر */
 export async function settleCase(tx: Tx, row: CompensationRow, actor: Who, note: string) {
   const about = await lockCase(tx, row.caseId);
-  if (about.closedAt) return;
+  if (about.closedAt || (await followClaims(tx, about.id))) return;
   await closeCase(tx, about, { outcome: "compensated", actor, note });
 }
 

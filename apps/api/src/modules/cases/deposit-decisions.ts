@@ -3,7 +3,13 @@
  * لم يُقبض النقد أصلاً (ت12 ج ود، وت13 ج)، أو احتفظ من دفع بالبضاعة (ت12 ب)،
  * أو لم يُعرف بعد 90 يوماً (ت12 هـ)، أو دفعه المندوب من ماله (ت12 و).
  */
-import type { CaseOutcome, DepositDecision, EntryKind, Line } from "@dahab/shared";
+import {
+  type CaseOutcome,
+  type DepositDecision,
+  type EntryKind,
+  isBeingCharged,
+  type Line,
+} from "@dahab/shared";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cases, merchantDues } from "../../db/schema/index.ts";
@@ -12,7 +18,6 @@ import { AppError, invalidField } from "../../lib/errors.ts";
 import { postEntry } from "../../lib/ledger.ts";
 import { relieve, repayFromDeposit } from "../charges/charge-debt.ts";
 import { addEvent, type CaseRow, closeCase, lockCase, saveCase } from "./case-file.ts";
-import { isChargingFor } from "./case-rules.ts";
 import { reopen } from "./case-steps.service.ts";
 import { reopenShortage } from "./late-cash.ts";
 
@@ -20,6 +25,8 @@ export interface DepositChoice {
   decision: DepositDecision;
   /** null لكل ما بقي من الأمانة */
   amount: number | null;
+  /** رقم الورقة التي وقّعها المندوب، مع covers_debt */
+  paper: string | null;
   note: string;
 }
 
@@ -27,7 +34,7 @@ export async function decideDeposit(
   tx: Tx,
   actor: Actor,
   row: CaseRow,
-  { decision, amount, note }: DepositChoice,
+  { decision, amount, paper, note }: DepositChoice,
 ): Promise<void> {
   const part = amount ?? row.value;
   if (part > row.value) throw invalidField("amount", "أكبر من الأمانة نفسها");
@@ -44,7 +51,8 @@ export async function decideDeposit(
       await neverCollected(tx, actor, row, part, note);
       return shrink(tx, actor, row, part, note, "never_collected");
     case "covers_debt":
-      await repayFromDeposit(tx, actor, row, part, note);
+      if (!paper) throw invalidField("paper", "اكتب رقم الورقة التي وقّعها المندوب");
+      await repayFromDeposit(tx, actor, row, part, { paper, note });
       return shrink(tx, actor, row, part, note, "covers_debt");
   }
 }
@@ -94,7 +102,7 @@ async function neverCollected(tx: Tx, actor: Actor, row: CaseRow, part: number, 
 /** قضية نقص ما زالت مفتوحة تصغر، وتُغلق إذا لم يبق منها شيء */
 async function cutShortage(tx: Tx, actor: Actor, row: CaseRow, part: number, note: string) {
   if (part < row.value) {
-    if (isChargingFor(row)) {
+    if (isBeingCharged(row)) {
       throw new AppError(409, "being_charged", "بدأ إجراء تحميل بهذا النقص. احسمه أولاً");
     }
     await saveCase(tx, row.id, { value: row.value - part });

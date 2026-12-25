@@ -299,3 +299,14 @@ describe("تسليم الراجع", () => {
     expect((await w.get(mine)).status).toBe("returned");
   });
 });
+
+test("مفقودة ظهرت في فرع آخر: يعرف من مسحها أنهم يبحثون عنها", async () => {
+  const mosul = await w.signIn(await w.addPerson("operations", "branch", { branchId: w.mosul.id }));
+  const lost = await w.stored();
+  await w.mustAct(w.cookies.manager, lost, "declare_lost", { note: "محضر" });
+  const id = await w.openSession(mosul, "stocktake", {}, w.mosul);
+  expect((await w.scan(mosul, id, lost)).scan).toMatchObject({
+    reason: "other_branch",
+    message: expect.stringContaining("مفقودة"),
+  });
+});

@@ -8,42 +8,56 @@ import type { Actor } from "../../lib/actor.ts";
 import { forbidden, invalidField } from "../../lib/errors.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { addEvent, closeCase, lockCase, saveCase } from "../cases/case-file.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import {
   addStep,
   assertFirst,
+  followClaims,
   isFoundCase,
   neededFor,
-  payOut,
   saveCompensation,
   sendToJudge,
   settleCase,
 } from "./compensation-file.ts";
+import { payOut } from "./compensation-money.ts";
 import {
   approvalsOf,
+  assertBasis,
   type CompensationRow,
   compensationStepsFor,
   type File,
-  neededScope,
 } from "./compensation-rules.ts";
 
 type StepBody = z.output<typeof compensationStepBody>;
 
-export async function revise(tx: Tx, actor: Actor, file: File, { amount, note }: StepBody) {
+export async function revise(
+  tx: Tx,
+  actor: Actor,
+  file: File,
+  shipment: ShipmentRow,
+  { amount, basis = file.row.basis, note }: StepBody,
+) {
   if (amount === undefined) throw invalidField("amount", "اكتب المبلغ");
   if (amount < file.row.paidAmount) {
     throw invalidField("amount", "دخل مستحق التاجر أكثر من هذا");
   }
+  if (amount === file.row.amount && basis === file.row.basis) {
+    throw invalidField("amount", "لم يتغير شيء. اكتب مبلغاً آخر");
+  }
+  assertBasis(shipment, { reason: file.row.reason, basis, amount });
   const needed = await neededFor(tx, { ...file.row, amount });
   const row = await saveCompensation(tx, file.row.id, {
     ...needed,
     amount,
+    basis,
     status: file.row.round > 0 ? "objected" : "proposed",
-    proposedBy: actor.id,
-    proposedByName: actor.fullName,
+    // من اقترحه أولاً يبقى. وما طلبه النظام باسم أول من كتب مبلغه
+    proposedBy: file.row.proposedBy ?? actor.id,
+    proposedByName: file.row.proposedByName ?? actor.fullName,
   });
   await addStep(tx, row, "revise", actor, note);
   await addEvent(tx, row.caseId, "compensation", actor, note);
-  await sendToJudge(tx, await lockCase(tx, row.caseId), row, neededScope({ ...file, row }));
+  await sendToJudge(tx, await lockCase(tx, row.caseId), row);
   return row;
 }
 
@@ -73,8 +87,10 @@ export async function approve(tx: Tx, actor: Actor, file: File, note: string) {
     payBy: new Date(now + rules.compensationDays * 86_400_000),
     endedAt: null,
   });
-  await saveCase(tx, row.caseId, { stage: "decided", dueAt: saved.payBy ?? new Date(now) });
-  if (saved.amount !== saved.paidAmount) return saved;
+  if (saved.amount !== saved.paidAmount) {
+    await followClaims(tx, row.caseId);
+    return saved;
+  }
   // رُد اعتراضه وبقي المبلغ الذي دُفع
   const paid = await payOut(tx, saved, actor);
   await settleCase(tx, paid, actor, note);
@@ -92,8 +108,9 @@ export async function reject(tx: Tx, actor: Actor, before: CompensationRow, note
     await settleCase(tx, row, actor, note);
     return row;
   }
-  await saveCase(tx, before.caseId, { stage: "decided" });
-  return saveCompensation(tx, before.id, { status: "rejected", endedAt: new Date() });
+  const row = await saveCompensation(tx, before.id, { status: "rejected", endedAt: new Date() });
+  if (!(await followClaims(tx, row.caseId))) await saveCase(tx, row.caseId, { stage: "decided" });
+  return row;
 }
 
 /** ما اتفقنا عليه يُدفع فوراً، والخلاف على الزيادة وحدها. ينظر فيه غير من قرر */
@@ -119,7 +136,7 @@ export async function object(tx: Tx, actor: Actor, file: File, note: string) {
       closedBy: null,
     });
   }
-  await sendToJudge(tx, about, saved, neededScope({ ...file, row: saved }));
+  await sendToJudge(tx, about, saved);
   return saved;
 }
 

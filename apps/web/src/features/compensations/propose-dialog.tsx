@@ -2,7 +2,6 @@
 
 import {
   type CaseDetail,
-  COMPENSATION_BASES,
   COMPENSATION_REASON_CODES,
   COMPENSATION_REASONS,
   type CompensationBasis,
@@ -26,8 +25,7 @@ import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
-
-const { fee: _, ...GOODS_BASES } = COMPENSATION_BASES;
+import { GOODS_BASES } from "./bases";
 
 /** اقتراح تعويض. المبلغ يبدأ بما تقوله القاعدة، ويوافق عليه غير من اقترحه */
 export function ProposeDialog({ item, onClose }: { item: CaseDetail; onClose: () => void }) {

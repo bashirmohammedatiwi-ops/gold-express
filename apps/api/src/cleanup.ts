@@ -11,6 +11,7 @@ import {
   scans,
   sessions,
 } from "./db/schema/index.ts";
+import { allOf } from "./lib/in-turn.ts";
 import { DEVICE_DAYS } from "./modules/auth/devices.ts";
 import { followDebts } from "./modules/early-pay/debts.ts";
 import { checkLedgerNightly } from "./modules/ledger-checks/nightly.ts";
@@ -25,11 +26,17 @@ const LOOKUP_DAYS = 90;
 const DOWNLOAD_DAYS = 365;
 
 export async function cleanUp(db: Db): Promise<void> {
+  await allOf(
+    () => expireUnclaimed(db),
+    () => followDebts(db),
+    () => checkLedgerNightly(db),
+    () => deleteOld(db),
+  );
+}
+
+function deleteOld(db: Db): Promise<void> {
   const before = (days: number) => new Date(Date.now() - days * 86_400_000);
-  await expireUnclaimed(db);
-  await followDebts(db);
-  await checkLedgerNightly(db);
-  await db.asSystem(async (tx) => {
+  return db.asSystem(async (tx) => {
     // كل سيرفر يحاول، والقفل يجعل واحداً فقط ينفذها
     const { rows } = await tx.execute<{ mine: boolean }>(
       sql`select pg_try_advisory_xact_lock(hashtext('clean_up')) as mine`,

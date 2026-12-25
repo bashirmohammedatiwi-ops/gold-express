@@ -17,6 +17,8 @@ import type { Actor } from "../../lib/actor.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { balance, boxOf, boxTooSmall, lockBox, postEntry } from "../../lib/ledger.ts";
 import { type CaseRow, closeCase, type Who } from "../cases/case-file.ts";
+import { openClosing } from "../cash/closing-steps.ts";
+import { holdCourier } from "../courier-days/duty.ts";
 import { addChargeEvent, type ChargeRow, lockCharge, saveCharge } from "./charge-file.ts";
 
 export interface Plan {
@@ -144,7 +146,7 @@ export async function repayFromDeposit(
   actor: Actor,
   about: CaseRow,
   amount: number,
-  note: string,
+  { paper, note }: { paper: string; note: string },
 ): Promise<void> {
   const row =
     about.heldById === null
@@ -169,8 +171,16 @@ export async function repayFromDeposit(
     ],
     note,
   });
-  await addChargeEvent(tx, row.id, "from_deposit", actor, { amount, note });
+  await addChargeEvent(tx, row.id, "from_deposit", actor, { amount, paper, note });
   await settle(tx, row, { paid: row.paid + amount });
+}
+
+/** إقفاله ثبّت عمولته واحتسبها له من النقد، فلا يُخصم منها حتى ينتهي. يُنادى قبل قفل القضية */
+export async function assertNotCounting(tx: Tx, userId: string): Promise<void> {
+  await holdCourier(tx, userId);
+  if (await openClosing(tx, userId)) {
+    throw new AppError(409, "counting_open", "نقده يُعدّ الآن وعمولته محسوبة فيه. انتظر حتى يُقفل");
+  }
 }
 
 /** الخصم من الأجر وحده يحكمه الخُمس. ومن يدفع من جيبه يدفع ما يشاء */
