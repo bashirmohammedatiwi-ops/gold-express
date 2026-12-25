@@ -11,7 +11,9 @@
     "db:seed": "node --env-file-if-exists=.env src/cli/seed.ts",
     "admin:create": "node --env-file-if-exists=.env src/cli/create-admin.ts",
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bench:fill": "node bench/fill.ts",
+    "bench": "node bench/measure.ts"
   },
   "dependencies": {
     "@dahab/shared": "workspace:*",
