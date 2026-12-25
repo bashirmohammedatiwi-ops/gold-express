@@ -15,6 +15,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import { branchesInScope } from "../../lib/scope.ts";
 import { courierRows } from "../courier-days/couriers.service.ts";
+import { SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
 
 /** كم يتسع له المندوب بعد ما يبقى معه وما وُزع عليه */
 const roomOf = ({ load, held, mustReturn, planned }: CourierRow): number =>
@@ -134,7 +135,7 @@ async function move(tx: Tx, { branchId, areaId, from, to, count }: Move): Promis
     .from(shipments)
     .where(and(readyIn(branchId), eq(shipments.areaId, areaId), inPlan(from)))
     .orderBy(asc(shipments.id))
-    .for("update");
+    .for(SHIPMENT_LOCK);
   const ids = (await (count === undefined ? oldest : oldest.limit(count))).map(({ id }) => id);
   if (ids.length === 0) return 0;
   await tx.update(shipments).set({ plannedCourierId: to }).where(inArray(shipments.id, ids));

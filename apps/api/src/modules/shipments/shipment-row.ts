@@ -16,12 +16,18 @@ export const hasResult = (row: ShipmentRow): boolean =>
 export const needsResult = () =>
   new AppError(409, "needs_result", "سجّل نتيجة زيارتها أولاً، أو «لم يصل إليها»");
 
+/**
+ * يمنع تغييرها ولا يمنع الإشارة إليها. القفل الأقوى يوقف من يكتب مستحقها وهو ينتظر المندوب،
+ * فينتظر كل منهما الآخر.
+ */
+export const SHIPMENT_LOCK = "no key update";
+
 export async function lockShipment(tx: Tx, actor: Actor, number: string): Promise<ShipmentRow> {
   const [row] = await tx
     .select()
     .from(shipments)
     .where(and(eq(shipments.number, number), shipmentsInScope(actor)))
-    .for("update");
+    .for(SHIPMENT_LOCK);
   if (!row) throw notFound("الشحنة");
   return row;
 }

@@ -55,6 +55,18 @@ describe("المسحة", () => {
     expect(again.counters).toMatchObject({ scanned: 1, extra: 0 });
   });
 
+  test("لا تنتظر من يكتب مالاً يشير إلى الشحنة، فلا يتوقف الاثنان", async () => {
+    const number = await w.create();
+    const id = await w.openSession(najafStore, "receive", {}, w.najaf);
+    await w.owner.query("begin");
+    await w.owner.query("select 1 from shipments where number = $1 for key share", [number]);
+    const scanned = w.scan(najafStore, id, number).then(({ scan }) => scan.ok);
+    const waited = new Promise((done) => setTimeout(() => done("waited"), 3000));
+    const first = await Promise.race([scanned, waited]);
+    await w.owner.query("commit");
+    expect(first).toBe(true);
+  });
+
   test("تقبل أرقاماً عربية ورقم وصل التاجر، وترفض ما لا تعرفه وتقول أين هو", async () => {
     const id = await w.openSession(najafStore, "receive", {}, w.najaf);
     const arabic = (await w.create()).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)] ?? d);

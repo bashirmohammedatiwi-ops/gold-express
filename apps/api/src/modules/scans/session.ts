@@ -25,7 +25,7 @@ import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts
 import { branchesInScope, inBranches } from "../../lib/scope.ts";
 import { IS_MISSING } from "../cases/cases.service.ts";
 import { type HeldRow, heldBy, lockCourier, viewHeld } from "../courier-days/held.ts";
-import { HEADED_TO } from "../shipments/shipment-row.ts";
+import { HEADED_TO, SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
 
 export type SessionRow = typeof scanSessions.$inferSelect;
 type Subject = Pick<SessionRow, "courierId" | "tripId" | "bagId" | "merchantId" | "subject">;
@@ -238,7 +238,7 @@ export async function waitingItems(
 export const lockWaiting = (tx: Tx, session: SessionRow) => {
   const waiting = waitingIn(tx, session);
   if (waiting === null) throw new Error(`${session.kind} does not wait for shipments`);
-  return tx.select().from(shipments).where(waiting).orderBy(asc(shipments.id)).for("update");
+  return tx.select().from(shipments).where(waiting).orderBy(asc(shipments.id)).for(SHIPMENT_LOCK);
 };
 
 export async function countersOf(tx: Tx, session: SessionRow): Promise<ScanCounters> {

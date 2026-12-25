@@ -10,7 +10,7 @@ import { closeMissing } from "../cases/cases.service.ts";
 import type { CourierDaysService } from "../courier-days/courier-days.service.ts";
 import type { OperationInput } from "../shipments/operation-effects.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
-import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 import type { SessionRow } from "./session.ts";
 
 export interface Accepted {
@@ -63,7 +63,7 @@ async function findShipment(tx: Tx, actor: Actor, code: string): Promise<Shipmen
     .select()
     .from(shipments)
     .where(and(eq(shipments.number, code), inScope))
-    .for("update");
+    .for(SHIPMENT_LOCK);
   if (row) return row;
   // ملصق التاجر عليه رقم وصله هو، وقد يتكرر بين تاجرين
   const [found, another] = await tx
@@ -72,7 +72,7 @@ async function findShipment(tx: Tx, actor: Actor, code: string): Promise<Shipmen
     .where(and(eq(shipments.reference, code), inScope))
     .orderBy(asc(shipments.id))
     .limit(2)
-    .for("update");
+    .for(SHIPMENT_LOCK);
   if (another) throw refuse("many_matches");
   if (found) return found;
   const { rows } = await tx.execute<{ branch: string | null }>(
@@ -210,7 +210,7 @@ async function loadBag({ tx, actor, session, operations }: Scanning, bag: BagRow
     .from(shipments)
     .where(eq(shipments.bagId, bag.id))
     .orderBy(asc(shipments.id))
-    .for("update");
+    .for(SHIPMENT_LOCK);
   const stuck: string[] = [];
   for (const row of rows) {
     try {
