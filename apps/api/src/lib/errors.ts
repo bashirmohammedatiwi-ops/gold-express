@@ -1,0 +1,37 @@
+export class AppError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly fields: Record<string, string> | undefined;
+
+  constructor(status: number, code: string, message: string, fields?: Record<string, string>) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.fields = fields;
+  }
+}
+
+export const unauthenticated = () =>
+  new AppError(401, "unauthenticated", "انتهت الجلسة، سجّل الدخول مرة ثانية");
+export const forbidden = (message = "لا تملك صلاحية لهذا الإجراء") =>
+  new AppError(403, "forbidden", message);
+/** خارج النطاق يظهر كأنه غير موجود، فلا نكشف وجوده */
+export const notFound = (what = "السجل") => new AppError(404, "not_found", `${what} غير موجود`);
+export const invalidField = (field: string, message: string) =>
+  new AppError(422, "invalid", message, { [field]: message });
+
+const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
+  users_phone_unique: ["phone", "رقم الموبايل مستعمل في حساب آخر"],
+  branches_code_unique: ["code", "رمز الفرع مستعمل"],
+  branches_name_unique: ["name", "يوجد فرع بهذا الاسم"],
+  regions_name_unique: ["name", "يوجد إقليم بهذا الاسم"],
+};
+
+/** يحوّل تعارض القيم الفريدة إلى رسالة على الحقل الصحيح */
+export function fromUniqueViolation(error: unknown): AppError | null {
+  const cause = error instanceof Error && error.cause ? error.cause : error;
+  if (typeof cause !== "object" || cause === null) return null;
+  const { code, constraint } = cause as { code?: string; constraint?: string };
+  const known = code === "23505" && constraint ? UNIQUE_MESSAGES[constraint] : undefined;
+  return known ? new AppError(409, "conflict", known[1], { [known[0]]: known[1] }) : null;
+}

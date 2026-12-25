@@ -1,0 +1,143 @@
+import type { Role, Scope } from "@dahab/shared";
+import type { InjectOptions } from "fastify";
+import { Client } from "pg";
+import { buildApp } from "../src/app.ts";
+import { Db } from "../src/db/client.ts";
+import { branches, regions, users } from "../src/db/schema.ts";
+import {
+  encryptSecret,
+  hashPassword,
+  newTotpSecret,
+  totpCode,
+  totpStep,
+} from "../src/lib/crypto.ts";
+import { APP_URL, OWNER_URL } from "./env.ts";
+
+export const PASSWORD = "correct-horse-battery";
+const KEY = Buffer.alloc(32, 7);
+export const ORIGIN = "http://localhost:3000";
+
+export interface Person {
+  id: string;
+  phone: string;
+  secret: string;
+}
+
+/** شركة صغيرة: إقليمان وثلاثة فروع، ومستخدم لكل دور نحتاجه */
+export async function createWorld() {
+  const app = await buildApp({
+    NODE_ENV: "test",
+    DATABASE_URL: APP_URL,
+    SECRETS_KEY: KEY,
+    WEB_ORIGIN: ORIGIN,
+    PORT: 0,
+    HOST: "127.0.0.1",
+    TRUST_PROXY: "loopback",
+  });
+  const db = new Db(APP_URL);
+  const owner = new Client({ connectionString: OWNER_URL });
+  await owner.connect();
+  await owner.query("alter table audit_log disable trigger audit_log_no_change");
+  await owner.query(
+    `truncate regions, branches, users, sessions, recovery_codes, login_throttle, audit_log
+     restart identity cascade`,
+  );
+  await owner.query("alter table audit_log enable trigger audit_log_no_change");
+
+  const passwordHash = await hashPassword(PASSWORD);
+  let next = 0;
+  const addPerson = async (
+    role: Role,
+    scope: Scope,
+    place: { regionId?: number; branchId?: number } = {},
+    extra: Partial<typeof users.$inferInsert> = {},
+  ): Promise<Person> => {
+    const secret = newTotpSecret();
+    const phone = `0770${String(1_000_000 + next++)}`;
+    const [row] = await db.asSystem((tx) =>
+      tx
+        .insert(users)
+        .values({
+          fullName: `${role} ${phone}`,
+          phone,
+          passwordHash,
+          mustChangePassword: false,
+          role,
+          scope,
+          totpSecret: encryptSecret(secret, KEY),
+          mfaEnabledAt: new Date(),
+          ...place,
+          ...extra,
+        })
+        .returning({ id: users.id }),
+    );
+    if (!row) throw new Error("no row");
+    return { id: row.id, phone, secret };
+  };
+
+  const [south, north] = await db.asSystem((tx) =>
+    tx
+      .insert(regions)
+      .values([{ name: "الجنوب" }, { name: "الشمال" }])
+      .returning(),
+  );
+  if (!south || !north) throw new Error("no regions");
+  const [najaf, basra, mosul] = await db.asSystem((tx) =>
+    tx
+      .insert(branches)
+      .values([
+        { code: "NJF", name: "النجف", governorate: "najaf", regionId: south.id },
+        { code: "BSR", name: "البصرة", governorate: "basra", regionId: south.id },
+        { code: "MSL", name: "الموصل", governorate: "nineveh", regionId: north.id },
+      ])
+      .returning(),
+  );
+  if (!najaf || !basra || !mosul) throw new Error("no branches");
+
+  const call = (cookie: string | null, method: string, url: string, payload?: object) =>
+    app.inject({
+      method: method as NonNullable<InjectOptions["method"]>,
+      url,
+      headers: { origin: ORIGIN },
+      ...(cookie ? { cookies: { dahab_session: cookie } } : {}),
+      ...(payload ? { payload } : {}),
+    });
+
+  const passwordOnly = async (phone: string, password = PASSWORD): Promise<string> => {
+    const res = await call(null, "POST", "/api/auth/login", { phone, password });
+    const cookie = res.cookies.find((c) => c.name === "dahab_session");
+    if (!cookie) throw new Error(`login failed: ${res.body}`);
+    return cookie.value;
+  };
+  const signIn = async (person: Person): Promise<string> => {
+    const cookie = await passwordOnly(person.phone);
+    // نصفّر آخر خطوة حتى يستطيع الاختبار الدخول أكثر من مرة خلال 30 ثانية
+    await owner.query("update users set totp_last_step = null where id = $1", [person.id]);
+    const res = await call(cookie, "POST", "/api/auth/mfa", {
+      code: totpCode(person.secret, totpStep()),
+    });
+    if (res.statusCode !== 200) throw new Error(`mfa failed: ${res.body}`);
+    return cookie;
+  };
+
+  return {
+    app,
+    db,
+    owner,
+    call,
+    signIn,
+    passwordOnly,
+    addPerson,
+    south,
+    north,
+    najaf,
+    basra,
+    mosul,
+    close: async () => {
+      await app.close();
+      await db.close();
+      await owner.end();
+    },
+  };
+}
+export type World = Awaited<ReturnType<typeof createWorld>>;

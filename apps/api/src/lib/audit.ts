@@ -1,0 +1,43 @@
+import type { AuditAction } from "@dahab/shared";
+import type { Tx } from "../db/client.ts";
+import { auditLog } from "../db/schema.ts";
+import type { RequestMeta } from "./actor.ts";
+
+interface AuditEvent {
+  actor: { id: string; fullName: string } | null;
+  action: AuditAction;
+  entity?: { id: string | number; label: string };
+  regionId?: number | null;
+  branchId?: number | null;
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+}
+
+/** يُستدعى داخل المعاملة نفسها، فلا يُحفظ تغيير بلا سجل ولا سجل بلا تغيير */
+export async function writeAudit(tx: Tx, meta: RequestMeta, event: AuditEvent): Promise<void> {
+  await tx.insert(auditLog).values({
+    actorId: event.actor?.id ?? null,
+    actorName: event.actor?.fullName ?? null,
+    action: event.action,
+    entityId: event.entity ? String(event.entity.id) : null,
+    entityLabel: event.entity?.label ?? null,
+    regionId: event.regionId ?? null,
+    branchId: event.branchId ?? null,
+    before: event.before ?? null,
+    after: event.after ?? null,
+    ip: meta.ip,
+    userAgent: meta.userAgent,
+  });
+}
+
+/** يبقي الحقول المتغيرة فقط. يرجع null إذا لم يتغير شيء */
+export function changes(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): { before: Record<string, unknown>; after: Record<string, unknown> } | null {
+  const keys = Object.keys(after).filter((key) => before[key] !== after[key]);
+  if (keys.length === 0) return null;
+  const pick = (from: Record<string, unknown>) =>
+    Object.fromEntries(keys.map((key) => [key, from[key] ?? null]));
+  return { before: pick(before), after: pick(after) };
+}

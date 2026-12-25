@@ -1,0 +1,23 @@
+{
+  "name": "dahab-express",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @dahab/api --filter @dahab/web dev",
+    "build": "pnpm --filter @dahab/web build",
+    "db:migrate": "pnpm --filter @dahab/api db:migrate",
+    "db:seed": "pnpm --filter @dahab/api db:seed",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @dahab/web test:e2e"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12"
+  }
+}
