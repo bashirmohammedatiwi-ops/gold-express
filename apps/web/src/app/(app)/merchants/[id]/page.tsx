@@ -2,7 +2,7 @@
 
 import { can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { PackagePlus, Pencil } from "lucide-react";
+import { PackagePlus, Pencil, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -23,6 +23,7 @@ import { MerchantDialog } from "@/features/merchants/merchant-dialog";
 import { PriceListPanel } from "@/features/merchants/price-list-panel";
 import { StoresPanel } from "@/features/merchants/stores-panel";
 import { formatMoment, formatNumber } from "@/lib/format";
+import { seesMerchantMoney } from "@/lib/nav";
 import { merchantQuery, useMe } from "@/lib/queries";
 
 export default function MerchantPage() {
@@ -50,6 +51,12 @@ export default function MerchantPage() {
       download={{ name: "merchant", filters: { id } }}
       actions={
         <>
+          {seesMerchantMoney(me) && (
+            <ButtonLink href={`/merchants/${merchant.id}/money`}>
+              <Wallet aria-hidden className="size-4" />
+              حسابه
+            </ButtonLink>
+          )}
           {can(me, "merchants.write") && (
             <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil aria-hidden className="size-4" />

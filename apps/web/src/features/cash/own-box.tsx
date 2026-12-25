@@ -1,0 +1,96 @@
+"use client";
+
+import type { BoxCheck, NoteCounts } from "@dahab/shared";
+import { type ReactNode, useState } from "react";
+import { NoteDialog } from "@/components/note-dialog";
+import { Button, Lines, WorkPanel } from "@/components/ui";
+import { api } from "@/lib/api";
+import { formatMoment, formatNumber } from "@/lib/format";
+import { useSave } from "@/lib/queries";
+import { CountLines, Difference } from "./difference";
+import { HandoverDialog } from "./handover-dialog";
+import { CountPanel } from "./note-counter";
+
+type Work = "count" | "accept" | "handover";
+
+/** صندوق المستخدم نفسه: يجرده آخر اليوم، أو يسلّمه لزميل */
+export function OwnBox({ open, last }: { open: BoxCheck | undefined; last: BoxCheck | undefined }) {
+  const [work, setWork] = useState<Work>();
+  const stop = () => setWork(undefined);
+  const count = useSave((notes: NoteCounts) =>
+    api<BoxCheck>("/box-checks", { method: "POST", body: { notes } }),
+  );
+  if (work === "count") {
+    return (
+      <CountPanel
+        save={{ ...count, mutate: (notes) => count.mutate(notes, { onSuccess: stop }) }}
+        onCancel={stop}
+      >
+        <Said title="عدّ كل ما في صندوقك">ما في الدفتر يظهر بعد عدّك.</Said>
+      </CountPanel>
+    );
+  }
+  const shown = open ?? last;
+  return (
+    <WorkPanel
+      actions={
+        <>
+          <Button
+            size="main"
+            variant={open ? "secondary" : "gold"}
+            onClick={() => setWork("count")}
+          >
+            {open ? "عدّ مرة ثانية" : "اجرد صندوقي"}
+          </Button>
+          {open ? (
+            <Button size="main" variant="gold" onClick={() => setWork("accept")}>
+              ثبّت الفرق
+            </Button>
+          ) : (
+            <Button size="main" variant="secondary" onClick={() => setWork("handover")}>
+              سلّمه لزميل
+            </Button>
+          )}
+        </>
+      }
+    >
+      {shown ? (
+        <Result check={shown} />
+      ) : (
+        <Said title="لم تجرد صندوقك بعد">اجرده آخر اليوم، قبل أن يُقفل المدير يوم الفرع.</Said>
+      )}
+      {work === "accept" && open && (
+        <NoteDialog
+          path={`/box-checks/${open.id}/accept`}
+          title="تثبيت الفرق"
+          description="تُفتح به قضية باسمك، ويقررها المدير"
+          label="ماذا تعرف عنه؟"
+          action="ثبّته"
+          onClose={stop}
+        />
+      )}
+      {work === "handover" && <HandoverDialog onClose={stop} />}
+    </WorkPanel>
+  );
+}
+
+const Said = ({ title, children }: { title: string; children: ReactNode }) => (
+  <p>
+    <b className="block text-lg">{title}</b>
+    <span className="text-muted">{children}</span>
+  </p>
+);
+
+function Result({ check }: { check: BoxCheck }) {
+  return (
+    <>
+      <b className="text-lg">آخر جرد، {formatMoment(check.checkedAt)}</b>
+      <CountLines counts={check.counts} />
+      <Lines items={[["في الدفتر وقتها", formatNumber(check.expected)]]} />
+      <Difference
+        amount={check.difference}
+        note={check.caseId === null ? undefined : `فُتحت به القضية ${check.caseId}`}
+      />
+    </>
+  );
+}

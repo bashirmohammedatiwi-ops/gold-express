@@ -1,0 +1,71 @@
+"use client";
+
+import { type BoxMove, can, ENTRY_KINDS } from "@dahab/shared";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { NoteDialog } from "@/components/note-dialog";
+import { Badge, Button, ListState, LoadMore, Panel, PanelTitle, Table } from "@/components/ui";
+import { DownloadButton } from "@/features/downloads/download-button";
+import { formatMoment, formatNumber } from "@/lib/format";
+import { boxMovesQuery } from "@/lib/money-queries";
+import { useMe } from "@/lib/queries";
+
+/** ما دخل صناديق الفرع وما خرج. المدير يؤشر على ما لا يفهمه، فينتظر توضيح المحاسب */
+export function BoxMoves({ branchId }: { branchId: number }) {
+  const me = useMe();
+  const query = useInfiniteQuery(boxMovesQuery({ branchId }));
+  const [flagging, setFlagging] = useState<BoxMove>();
+  const moves = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const mayFlag = can(me, "cash.approve");
+  return (
+    <Panel>
+      <PanelTitle aside={<DownloadButton name="box-moves" filters={{ branchId }} />}>
+        حركات الصناديق
+      </PanelTitle>
+      {moves.length > 0 && (
+        <Table head={["الحركة", "الصندوق", "المبلغ (د.ع)", "نفذها", "متى", ""]}>
+          {moves.map((move) => (
+            <tr key={move.entryId}>
+              <td>
+                <span className="font-semibold">{ENTRY_KINDS[move.kind]}</span>
+                {move.note && <span className="block text-xs text-muted">{move.note}</span>}
+              </td>
+              <td>{move.boxOwnerName}</td>
+              <td className="tabular-nums" dir="ltr">
+                {formatNumber(move.amount)}
+              </td>
+              <td>{move.actorName}</td>
+              <td className="whitespace-nowrap">{formatMoment(move.at)}</td>
+              <td>
+                {move.flagId !== null ? (
+                  <Badge tone="warn">مؤشر عليها</Badge>
+                ) : (
+                  mayFlag &&
+                  move.amount > 0 && (
+                    <Button variant="quiet" onClick={() => setFlagging(move)}>
+                      أشّر عليها
+                    </Button>
+                  )
+                )}
+              </td>
+            </tr>
+          ))}
+        </Table>
+      )}
+      <ListState query={query} empty={moves.length === 0} emptyText="لا حركات بعد." />
+      <LoadMore query={query} />
+      {flagging && (
+        <NoteDialog
+          path="/box-flags"
+          body={{ entryId: flagging.entryId }}
+          field="reason"
+          title={`تأشير على ${formatNumber(flagging.amount)}`}
+          description="يبقى مالها في الفرع حتى تُوضَّح، ويُورَّد الباقي"
+          label="ما الذي لا يتضح فيها؟"
+          action="أشّر عليها"
+          onClose={() => setFlagging(undefined)}
+        />
+      )}
+    </Panel>
+  );
+}

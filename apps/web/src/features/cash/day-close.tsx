@@ -1,0 +1,122 @@
+"use client";
+
+import {
+  BOX_STATE_LABELS,
+  type BoxState,
+  type BranchDayNow,
+  can,
+  DESK_STATE_LABELS,
+} from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { NoteDialog } from "@/components/note-dialog";
+import {
+  Button,
+  Dot,
+  type DotTone,
+  FormError,
+  ListState,
+  Panel,
+  Row,
+  Rows,
+  WorkPanel,
+} from "@/components/ui";
+import { api } from "@/lib/api";
+import { formatDate, formatMoment } from "@/lib/format";
+import { branchDayQuery } from "@/lib/money-queries";
+import { useMe, useSave } from "@/lib/queries";
+
+const BOX_DOTS: Record<BoxState, DotTone> = { waiting: "warn", difference: "bad", checked: "good" };
+type Courier = BranchDayNow["couriers"][number];
+
+/** ما يلزم قبل إقفال اليوم: نقد كل مندوب، ثم جرد كل صندوق، ثم اعتماد المدير */
+export function DayClose({ branchId }: { branchId: number }) {
+  const me = useMe();
+  const query = useQuery(branchDayQuery(branchId));
+  const [absent, setAbsent] = useState<Courier>();
+  const close = useSave(() =>
+    api("/branch-days", { method: "POST", body: { branchId, note: null } }),
+  );
+  const { data: day } = query;
+  if (!day) {
+    return (
+      <Panel>
+        <ListState query={query} empty={false} emptyText="" />
+      </Panel>
+    );
+  }
+  if (day.closedAt) {
+    return (
+      <WorkPanel>
+        <b className="text-lg">أُقفل يوم {formatDate(day.day)}</b>
+        <p className="text-muted">{formatMoment(day.closedAt)}. ما يتحرك بعده يدخل في الغد.</p>
+      </WorkPanel>
+    );
+  }
+  const mayClose = can(me, "cash.approve");
+  const isReady =
+    day.couriers.every(({ absentCaseId }) => absentCaseId !== null) &&
+    day.boxes.every(({ state }) => state === "checked");
+  return (
+    <WorkPanel
+      actions={
+        mayClose && (
+          <Button
+            size="main"
+            variant="gold"
+            disabled={!day.canClose}
+            busy={close.isPending}
+            onClick={() => close.mutate(undefined)}
+          >
+            أقفل يوم {formatDate(day.day)}
+          </Button>
+        )
+      }
+    >
+      <b className="text-lg">{isReady ? "كل شيء جاهز للإقفال" : "ينتظر الإقفال ما يلي"}</b>
+      <div className="-mx-5">
+        <Rows>
+          {day.couriers.map((courier) => (
+            <Row
+              key={courier.courierId}
+              mark={<Dot tone={courier.absentCaseId === null ? "warn" : "bad"} />}
+              title={courier.courierName}
+              detail={
+                courier.absentCaseId === null
+                  ? `نقد مندوب: ${DESK_STATE_LABELS[courier.state]}`
+                  : `انقطع، القضية ${courier.absentCaseId}. لا يوقف الإقفال`
+              }
+              aside={
+                courier.absentCaseId === null &&
+                mayClose && (
+                  <Button variant="quiet" onClick={() => setAbsent(courier)}>
+                    لم يرجع
+                  </Button>
+                )
+              }
+            />
+          ))}
+          {day.boxes.map(({ ownerId, ownerName, state }) => (
+            <Row
+              key={ownerId}
+              mark={<Dot tone={BOX_DOTS[state]} />}
+              title={`صندوق ${ownerName}`}
+              detail={BOX_STATE_LABELS[state]}
+            />
+          ))}
+        </Rows>
+      </div>
+      <FormError error={close.error} />
+      {absent && (
+        <NoteDialog
+          path={`/couriers/${absent.courierId}/absence`}
+          title={`${absent.courierName} لم يرجع`}
+          description="تُفتح قضية باسمه، ويبقى نقده بذمته وشحناته بعهدته"
+          label="ماذا فعلتم للوصول إليه؟"
+          action="سجّل انقطاعه"
+          onClose={() => setAbsent(undefined)}
+        />
+      )}
+    </WorkPanel>
+  );
+}

@@ -11,15 +11,19 @@ import { couriersQuery, useMe } from "@/lib/queries";
 import { courierRowsQuery } from "@/lib/work-queries";
 import { CourierBadge } from "./courier-state";
 import { LeavesPanel } from "./leaves-panel";
+import { PayDialog } from "./pay-dialog";
 import { SetupDialog } from "./setup-dialog";
 
 /** مندوبو الفرع: ما مع كل واحد الآن وعمره، وحمولته ومناطقه، وإجازاتهم */
 export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBranch }) {
-  const mayManage = can(useMe(), "couriers.supervise");
+  const me = useMe();
+  const mayManage = can(me, "couriers.supervise");
+  const setsPay = can(me, "cash.approve");
   const query = useQuery(courierRowsQuery(id));
   const today = new Map(useQuery(couriersQuery(id)).data?.map((row) => [row.id, row]));
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<CourierRow>();
+  const [paying, setPaying] = useState<CourierRow>();
   const couriers = query.data ?? [];
   const shown = couriers.filter(({ courierName }) => courierName.includes(search.trim()));
   const total = (pick: (row: CourierRow) => number) =>
@@ -82,6 +86,11 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
                       حمولته ومناطقه
                     </Button>
                   )}
+                  {setsPay && (
+                    <Button variant="quiet" onClick={() => setPaying(row)}>
+                      أجره
+                    </Button>
+                  )}
                   <OpenLink href={`/couriers/${row.courierId}`} label={`يوم ${row.courierName}`} />
                 </td>
               </tr>
@@ -98,6 +107,7 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
       {editing && (
         <SetupDialog courier={editing} branchId={id} onClose={() => setEditing(undefined)} />
       )}
+      {paying && <PayDialog courier={paying} onClose={() => setPaying(undefined)} />}
     </Page>
   );
 }

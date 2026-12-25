@@ -4,6 +4,7 @@ import { Page } from "@/components/page";
 import { SectionTabs } from "@/components/section-tabs";
 import { WithBranch } from "@/components/with-branch";
 import { StoreWorkList } from "@/features/store/store-work-list";
+import { WaitingTransfers } from "@/features/transfers/waiting-transfers";
 import { STORE_TABS } from "@/lib/nav";
 
 const TABS = <SectionTabs label="شاشات العمليات" tabs={STORE_TABS} />;
@@ -20,6 +21,7 @@ export default function StorePage() {
           header={TABS}
           download={{ name: "store-work", filters: { branchId: id } }}
         >
+          <WaitingTransfers branchId={id} />
           <StoreWorkList branchId={id} />
         </Page>
       )}

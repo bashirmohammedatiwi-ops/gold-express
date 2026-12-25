@@ -19,14 +19,14 @@ import type {
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, queryString } from "./api";
 
-const LIVE = { refetchInterval: 30_000 };
-type Filters = Record<string, string | number>;
+export const LIVE = { refetchInterval: 30_000 };
+export type Filters = Record<string, string | number>;
 interface Listed<T> {
   items: T[];
   nextCursor: number | null;
 }
 
-const listQuery = <T>(name: string, filters: Filters) =>
+export const listQuery = <T>(name: string, filters: Filters) =>
   infiniteQueryOptions({
     queryKey: [name, filters],
     queryFn: ({ pageParam }) =>

@@ -1,6 +1,8 @@
 import { can, type Me, type Permission } from "@dahab/shared";
 import {
+  Banknote,
   Building2,
+  HandCoins,
   House,
   type LucideIcon,
   Package,
@@ -9,19 +11,72 @@ import {
   SlidersHorizontal,
   Store,
   TriangleAlert,
+  Truck,
   UserCheck,
   Users,
+  Wallet,
 } from "lucide-react";
 
 export interface Section {
   href: string;
   label: string;
+  /** تحت الإبهام في الهاتف، حيث لا يتسع الاسم كاملاً */
+  short?: string;
   icon: LucideIcon;
   /** تكفي واحدة منها ليظهر القسم */
   needsAny: readonly Permission[];
   /** شاشات أخرى داخل القسم نفسه */
   covers?: readonly string[];
 }
+
+/** شاشات القسم الواحد. file اسم ملف التنزيل حيث تضعه شاشة القسم لا الشاشة نفسها */
+export interface Tab {
+  href: string;
+  label: string;
+  needsAny: readonly Permission[];
+  file?: string;
+  /** على الشركة كلها، فلا يراها من نطاقه أضيق */
+  isCompanyWide?: true;
+}
+
+const SEES_CASH: readonly Permission[] = ["cash.receive", "cash.approve", "money.read"];
+const SEES_PAYOUTS: readonly Permission[] = [
+  "payouts.prepare",
+  "payouts.approve",
+  "payouts.approve_large",
+  "money.read",
+];
+export const seesMerchantMoney = (me: Me["user"]): boolean =>
+  SEES_PAYOUTS.some((permission) => can(me, permission));
+/** ما يفعله المحاسب بصندوقه غير المندوبين والتجار */
+const BOX_TABS: readonly Tab[] = [
+  { href: "/remit", label: "التوريد", needsAny: SEES_CASH },
+  { href: "/box", label: "جرد الصندوق", needsAny: SEES_CASH },
+  { href: "/expenses", label: "المصروفات", needsAny: SEES_CASH },
+  { href: "/branch-days", label: "إقفال اليوم", needsAny: SEES_CASH },
+];
+const MONEY_TABS: readonly Tab[] = [
+  { href: "/money", label: "أين النقد", needsAny: ["money.read"] },
+  {
+    href: "/cash",
+    label: "المندوبون",
+    needsAny: ["cash.receive", "couriers.supervise", "money.read"],
+  },
+  {
+    href: "/payouts",
+    label: "دفع التجار",
+    needsAny: SEES_PAYOUTS,
+  },
+  ...BOX_TABS,
+  { href: "/early-pay", label: "الدفع عند التسليم", needsAny: ["early_pay.decide"] },
+  {
+    href: "/ledger-checks",
+    label: "الفحص الليلي",
+    needsAny: ["money.read"],
+    isCompanyWide: true,
+  },
+];
+const paths = (tabs: readonly Tab[]) => tabs.map(({ href }) => href);
 
 const IN_STORE = ["/store", "/trips", "/bags", "/scans", "/stations"];
 
@@ -52,8 +107,22 @@ const settings: Section = {
   needsAny: ["prices.read", "users.read", "audit.read"],
 };
 
+const cases: Section = {
+  href: "/cases",
+  label: "القضايا",
+  icon: TriangleAlert,
+  needsAny: ["shipments.read"],
+};
+const money: Section = {
+  href: "/money",
+  label: "المال",
+  icon: Wallet,
+  needsAny: [...SEES_CASH, "couriers.supervise"],
+  covers: paths(MONEY_TABS),
+};
+
 /**
- * ثلاث قوائم بترتيب التصميم، وفيها الأقسام المبنية فقط. قسم جديد يعني سطراً هنا.
+ * أربع قوائم بترتيب التصميم، وفيها الأقسام المبنية فقط. قسم جديد يعني سطراً هنا.
  * هذا للترتيب لا للحماية: المنع الحقيقي في السيرفر.
  */
 const COMPANY: readonly Section[] = [
@@ -73,7 +142,8 @@ const COMPANY: readonly Section[] = [
     needsAny: ["shipments.read"],
     covers: IN_STORE,
   },
-  { href: "/cases", label: "القضايا", icon: TriangleAlert, needsAny: ["shipments.read"] },
+  cases,
+  money,
   merchants,
   team,
   settings,
@@ -96,7 +166,8 @@ const BRANCH: readonly Section[] = [
     covers: IN_STORE,
   },
   closing,
-  { href: "/cases", label: "المشاكل", icon: TriangleAlert, needsAny: ["shipments.read"] },
+  money,
+  { ...cases, label: "المشاكل" },
   merchants,
   team,
   settings,
@@ -113,31 +184,70 @@ const STORE: readonly Section[] = [
   shipments,
 ];
 
+const CASHIER: readonly Section[] = [
+  {
+    href: "/cash",
+    label: "إقفال المندوبين",
+    short: "المندوبون",
+    icon: Banknote,
+    needsAny: ["cash.receive"],
+  },
+  {
+    href: "/payouts",
+    label: "دفع التجار",
+    icon: HandCoins,
+    needsAny: ["payouts.prepare"],
+    covers: ["/merchants"],
+  },
+  {
+    href: "/remit",
+    label: "توريد اليوم",
+    icon: Truck,
+    needsAny: ["cash.receive"],
+    covers: paths(BOX_TABS),
+  },
+  shipments,
+  cases,
+];
+
 /** موظف المخزن: يمسح ويشهد، ولا يدير الفرع. أول شاشته قائمة عمله */
 export const worksInStore = (me: Me["user"]): boolean =>
   me.scope === "branch" && can(me, "shipments.store") && !can(me, "couriers.supervise");
+
+/** محاسب الفرع: يعدّ ويدفع ويورّد، ولا يدير المندوبين */
+export const worksAtCashDesk = (me: Me["user"]): boolean =>
+  me.scope === "branch" && can(me, "cash.receive") && !can(me, "couriers.supervise");
 
 const permitted = <T extends { needsAny: readonly Permission[] }>(
   me: Me["user"],
   all: readonly T[],
 ) => all.filter(({ needsAny }) => needsAny.some((permission) => can(me, permission)));
 
+function menuOf(me: Me["user"]): readonly Section[] {
+  if (me.scope !== "branch") return COMPANY;
+  if (worksAtCashDesk(me)) return CASHIER;
+  return worksInStore(me) ? STORE : BRANCH;
+}
+
+/** قسم المال يُفتح على أول شاشة يراها صاحبه: من يعدّ لا يرى «أين النقد» */
 export const sectionsOf = (me: Me["user"]): Section[] =>
-  permitted(me, worksInStore(me) ? STORE : me.scope === "branch" ? BRANCH : COMPANY);
+  permitted(me, menuOf(me)).map((section) =>
+    section === money ? { ...money, href: tabsOf(me, MONEY_TABS)[0]?.href ?? money.href } : section,
+  );
 
 const isUnder = (pathname: string, href: string): boolean =>
   pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 export const isInSection = (pathname: string, { href, covers = [] }: Section): boolean =>
   [href, ...covers].some((path) => isUnder(pathname, path));
 
-/** شاشات القسم الواحد. file اسم ملف التنزيل حيث تضعه شاشة القسم لا الشاشة نفسها */
-export interface Tab {
-  href: string;
-  label: string;
-  needsAny: readonly Permission[];
-  file?: string;
+export const tabsOf = (me: Me["user"], tabs: readonly Tab[]): Tab[] =>
+  permitted(me, tabs).filter(({ isCompanyWide }) => !isCompanyWide || me.scope === "company");
+
+/** قائمة المحاسب فيها المندوبون والتجار، فلا يتكرران فوق الشاشة */
+export function moneyTabsAt(me: Me["user"], pathname: string): readonly Tab[] {
+  if (!worksAtCashDesk(me)) return MONEY_TABS;
+  return paths(BOX_TABS).includes(pathname) ? BOX_TABS : [];
 }
-export const tabsOf = (me: Me["user"], tabs: readonly Tab[]): Tab[] => permitted(me, tabs);
 
 export const STORE_TABS: readonly Tab[] = [
   { href: "/store", label: "عمل المخزن", needsAny: ["branches.read"] },
