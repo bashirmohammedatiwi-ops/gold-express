@@ -47,15 +47,27 @@ test("الإدارة ترى المحطات الأربع، ومن بيده الن
 });
 
 test("الفرع يرى نقده وحده، ولا يرى صندوق الإدارة ولا فرعاً آخر", async () => {
-  const mine = [
-    ["couriers", 50_000],
+  const boxes = [
     ["branches", 300_000],
     ["on_the_way", 0],
   ];
-  expect(amounts(await line(w.cookies.manager))).toEqual(mine);
-  expect(amounts(await line(w.cookies.admin, `?branchId=${w.basra.id}`))).toEqual(mine);
+  expect(amounts(await line(w.cookies.manager)).slice(1)).toEqual(boxes);
+  expect(amounts(await line(w.cookies.admin, `?branchId=${w.basra.id}`))).toEqual([
+    ["couriers", 50_000],
+    ...boxes,
+  ]);
   const other = await line(w.cookies.manager, `?branchId=${w.najaf.id}`);
   expect(other.every(({ amount, holders }) => amount === 0 && holders.length === 0)).toBe(true);
+});
+
+test("من يشهد على الإقفال يعرف من يحمل نقداً، لا كم يحمل", async () => {
+  const [couriers] = await line(w.cookies.manager);
+  expect(couriers).toMatchObject({
+    code: "couriers",
+    amount: null,
+    count: 1,
+    holders: [{ userId: w.people.courier.id, amount: null }],
+  });
 });
 
 test("من يعدّ النقد لا يراه", async () => {

@@ -17,6 +17,7 @@ import { named } from "../../exports/filters.ts";
 import { actorOf, allow } from "../../http/guards.ts";
 import type { App } from "../../http/module.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { countsCash } from "../../lib/hidden-cash.ts";
 import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
 
 /** ما يظهر من أصحاب كل محطة */
@@ -62,9 +63,19 @@ const cashLine = (
       );
       const stops: CashStop[] = [];
       for (const code of seen) stops.push(await stopOf(tx, code, place, size));
-      return stops;
+      // مدير الفرع يشهد على إقفال المندوب، فلا يعرف ما عليه قبل العدّ. الإدارة لا تقف أمامه
+      const hidesCouriers = actor.scope === "branch" && countsCash(actor);
+      return stops.map((stop) =>
+        hidesCouriers && stop.code === "couriers" && stop.count > 0 ? withoutAmounts(stop) : stop,
+      );
     }),
   );
+
+const withoutAmounts = (stop: CashStop): CashStop => ({
+  ...stop,
+  amount: null,
+  holders: stop.holders.map((holder) => ({ ...holder, amount: null })),
+});
 
 async function stopOf(
   tx: Tx,

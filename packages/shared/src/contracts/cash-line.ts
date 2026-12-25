@@ -13,7 +13,8 @@ export const CASH_STOP_CODES = Object.keys(CASH_STOPS) as [CashStopCode, ...Cash
 
 export const cashStopSchema = z.object({
   code: z.enum(CASH_STOP_CODES),
-  amount: z.number().int(),
+  /** null مخفي عمن يعدّ نقد المندوبين أو يشهد عليه، حتى يُعدّ */
+  amount: z.number().int().nullable(),
   count: z.number().int(),
   /** الأقدم أولاً. الصندوق بلا وقت، فأصحابه من الأكبر مبلغاً */
   holders: z.array(
@@ -21,7 +22,7 @@ export const cashStopSchema = z.object({
       userId: z.uuid(),
       name: z.string(),
       branchName: z.string().nullable(),
-      amount: z.number().int(),
+      amount: z.number().int().nullable(),
       since: z.string().nullable(),
     }),
   ),
