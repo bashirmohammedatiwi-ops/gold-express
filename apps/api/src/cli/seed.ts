@@ -10,6 +10,7 @@ import { addMoneyHistory } from "./demo/money-history.ts";
 import { addMoneyScenes } from "./demo/money-scenes.ts";
 import { addProblemScenes } from "./demo/problem-scenes.ts";
 import { addShipmentDays } from "./demo/shipment-days.ts";
+import { addTicketScenes } from "./demo/ticket-scenes.ts";
 import { requireEnv } from "./env.ts";
 
 if (process.env.NODE_ENV === "production") throw new Error("seed is for development only");
@@ -45,6 +46,7 @@ await addMoneyScenes(
 await addDownloadScenes(db, company);
 await addProblemScenes(db, company);
 await addFollowUpScenes(db, company);
+await addTicketScenes(db, company);
 
 await owner.end();
 await db.close();
