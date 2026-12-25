@@ -158,6 +158,63 @@ describe("الرحلة والكيس", () => {
     expect(await trip(tripId)).toMatchObject({ arrived: 3, missing: 0 });
   });
 
+  test("شحنة لا تذهب مع الكيس تُذكر برقمها، وتُخرج منه بالمسح فيُحمَّل الباقي", async () => {
+    const [good, returned, moved] = [
+      await w.stored({}, w.najaf),
+      await w.stored({}, w.najaf),
+      await w.stored({}, w.najaf),
+    ];
+    const { id: bagId, code } = await w.must<{ id: number; code: string }>(
+      najafStore,
+      "POST",
+      "/api/bags",
+      { fromBranchId: w.najaf.id, toBranchId: w.basra.id },
+    );
+    const filling = await w.openSession(najafStore, "bag", { bagId }, w.najaf);
+    for (const number of [good, returned, moved]) await w.scan(najafStore, filling, number);
+    expect((await close(filling, {}, najafStore)).statusCode).toBe(200);
+    await w.owner.query(`update shipments set direction = 'return' where number = $1`, [returned]);
+    await w.owner.query(`update shipments set destination_branch_id = $1 where number = $2`, [
+      w.mosul.id,
+      moved,
+    ]);
+    const tripId = await openTrip();
+    const loading = await w.openSession(najafStore, "load", { tripId }, w.najaf);
+    const { scan } = await w.scan(najafStore, loading, code);
+    expect(scan.reason).toBe("bag_stuck");
+    for (const number of [returned, moved]) expect(scan.message).toContain(number);
+    expect(scan.message).not.toContain(good);
+
+    const removing = { kind: "unbag", branchId: w.najaf.id, bagId };
+    expect((await w.call(najafStore, "POST", "/api/scan-sessions", removing)).statusCode).toBe(409);
+    await w.must(najafStore, "POST", `/api/bags/${bagId}/unseal`);
+    const out = await w.openSession(najafStore, "unbag", { bagId }, w.najaf);
+    for (const number of [returned, moved]) {
+      expect((await w.scan(najafStore, out, number)).scan.ok).toBe(true);
+    }
+    expect((await w.scan(najafStore, out, moved)).scan.reason).toBe("not_in_bag");
+    const again = await w.openSession(najafStore, "bag", { bagId }, w.najaf);
+    expect((await close(again, {}, najafStore)).statusCode).toBe(200);
+    expect((await w.scan(najafStore, loading, code)).scan).toMatchObject({ ok: true, count: 1 });
+  });
+
+  test("مسحة وصول وإغلاق الرحلة في اللحظة نفسها لا يتعارضان", async () => {
+    for (let round = 0; round < 8; round++) {
+      const number = await w.stored({}, w.najaf);
+      const tripId = await openTrip();
+      const loading = await w.openSession(najafStore, "load", { tripId }, w.najaf);
+      await w.scan(najafStore, loading, number);
+      await w.must(najafStore, "POST", `/api/trips/${tripId}/leave`);
+      const arriving = await w.openSession(store, "arrive", { tripId });
+      const [arrived, closed] = await Promise.all([
+        w.scan(store, arriving, number),
+        w.call(store, "POST", `/api/trips/${tripId}/close`, { note: "لم تصل" }),
+      ]);
+      expect(arrived.scan.ok).toBe(true);
+      expect(closed.statusCode).toBe(200);
+    }
+  });
+
   test("ما يُنزل قبل الانطلاق يخرج من المنفيست، والرحلة لا تُلغى وفيها شحنات", async () => {
     const number = await w.stored({}, w.najaf);
     const tripId = await openTrip();

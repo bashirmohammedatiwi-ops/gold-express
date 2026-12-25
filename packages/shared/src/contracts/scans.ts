@@ -11,6 +11,7 @@ export const SCAN_KINDS = [
   "hand_over",
   "keep",
   "bag",
+  "unbag",
   "to_merchant",
   "stocktake",
 ] as const;
@@ -24,6 +25,7 @@ export const SCAN_KIND_LABELS: Record<ScanKind, string> = {
   hand_over: "نقل إلى مندوب آخر",
   keep: "الباقي مع المندوب",
   bag: "تعبئة كيس",
+  unbag: "إخراج من كيس",
   to_merchant: "تسليم الراجع للتاجر",
   stocktake: "جرد المخزن",
 };
@@ -42,6 +44,8 @@ export const SCAN_REFUSALS = {
   other_destination: "وجهتها فرع آخر",
   bag_closed: "الكيس مغلق",
   bag_open: "لم تنته تعبئة الكيس",
+  bag_stuck: "في الكيس شحنة لا تذهب مع هذه الرحلة",
+  not_in_bag: "ليست في هذا الكيس",
   in_bag: "داخل كيس. امسح الكيس نفسه",
   wrong_trip: "الرحلة لا تأخذ هذه الشحنة",
   trip_left: "انطلقت الرحلة",

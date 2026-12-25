@@ -43,6 +43,8 @@ export async function effectOf(
   const { tx, actor, session } = scanning;
   if (session.kind === "keep" && isTyped) throw refuse("typed_not_allowed");
   if (isBagCode(code)) return bagEffect(scanning, await lockBag(tx, code));
+  // الكيس قبل ما فيه، كما عند تحميله، فلا ينتظر أحدهما الآخر
+  if (session.kind === "unbag") await assertBagOpen(tx, session);
   const row = await findShipment(tx, actor, code);
   const after = await shipmentEffect(scanning, row);
   return {
@@ -130,6 +132,10 @@ async function shipmentEffect(scanning: Scanning, row: ShipmentRow): Promise<Shi
       return apply({ operation: "arrive" });
     case "bag":
       return putInBag(scanning, row);
+    case "unbag":
+      if (row.bagId !== session.bagId) throw refuse("not_in_bag");
+      await tx.update(shipments).set({ bagId: null }).where(eq(shipments.id, row.id));
+      return { ...row, bagId: null };
     case "to_merchant":
       await again(row.status === "returned");
       if (row.merchantId !== session.merchantId) throw refuse("other_merchant");
@@ -152,17 +158,22 @@ function assertHeldBy(row: ShipmentRow, { courierId }: SessionRow): void {
 
 async function putInBag({ tx, session }: Scanning, row: ShipmentRow): Promise<ShipmentRow> {
   const { bagId } = session;
-  if (bagId === null) throw new Error(`session ${session.id} fills no bag`);
   if (row.bagId === bagId) throw refuse("already_scanned");
   if (row.status !== "at_warehouse" || row.currentBranchId !== session.branchId) {
     throw refuse("elsewhere");
   }
   if (row.bagId !== null) throw refuse("in_bag");
-  const [bag] = await tx.select().from(bags).where(eq(bags.id, bagId)).for("share");
-  if (bag?.status !== "open") throw refuse("bag_closed");
+  const bag = await assertBagOpen(tx, session);
   if (targetBranch(row) !== bag.toBranchId) throw refuse("other_destination");
   await tx.update(shipments).set({ bagId }).where(eq(shipments.id, row.id));
   return { ...row, bagId };
+}
+
+async function assertBagOpen(tx: Tx, { id, bagId }: SessionRow): Promise<BagRow> {
+  if (bagId === null) throw new Error(`session ${id} has no bag`);
+  const [bag] = await tx.select().from(bags).where(eq(bags.id, bagId)).for("share");
+  if (bag?.status !== "open") throw refuse("bag_closed");
+  return bag;
 }
 
 async function lockBag(tx: Tx, code: string): Promise<BagRow> {
@@ -186,7 +197,7 @@ async function bagEffect(scanning: Scanning, bag: BagRow): Promise<Accepted> {
   return { ...accepted, count: 0, message: "افتح الكيس وامسح ما فيه" };
 }
 
-/** الكيس كله أو لا شيء منه */
+/** الكيس كله أو لا شيء منه. وإذا رُفض تُذكر كل شحنة تمنعه، لتخرج منه */
 async function loadBag({ tx, actor, session, operations }: Scanning, bag: BagRow) {
   const { tripId } = session;
   if (tripId === null) throw new Error(`session ${session.id} loads no trip`);
@@ -200,9 +211,18 @@ async function loadBag({ tx, actor, session, operations }: Scanning, bag: BagRow
     .where(eq(shipments.bagId, bag.id))
     .orderBy(asc(shipments.id))
     .for("update");
+  const stuck: string[] = [];
   for (const row of rows) {
-    await operations.apply(tx, actor, row, { operation: "load_transfer", tripId });
+    try {
+      await operations.apply(tx, actor, row, { operation: "load_transfer", tripId });
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      // خطأ الرحلة نفسها لا يخص شحنة دون غيرها
+      if (error.code === "trip_left" || error.code === "wrong_trip") throw error;
+      stuck.push(`${row.number}: ${error.message}`);
+    }
   }
+  if (stuck.length > 0) throw refuse("bag_stuck", `افتح الكيس وأخرج منه ${stuck.join("، و")}`);
   return rows.length;
 }
 

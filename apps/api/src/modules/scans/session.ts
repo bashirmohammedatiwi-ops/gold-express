@@ -84,6 +84,7 @@ export async function subjectOf(
     case "arrive":
       return tripSubject(tx, kind, branchId, chosen.tripId);
     case "bag":
+    case "unbag":
       return bagSubject(tx, branchId, chosen.bagId);
     case "to_merchant":
       return merchantSubject(tx, chosen.merchantId);

@@ -92,6 +92,17 @@ export default function BagsPage() {
                       أكمل تعبئته
                     </Button>
                   )}
+                  {myBranch !== null && bag.status === "open" && bag.count > 0 && (
+                    <Button
+                      variant="quiet"
+                      disabled={scan.isPending}
+                      onClick={() =>
+                        scan.start({ kind: "unbag", branchId: myBranch, bagId: bag.id })
+                      }
+                    >
+                      أخرج منه شحنة
+                    </Button>
+                  )}
                   {myBranch !== null && bag.status === "sealed" && (
                     <Button
                       variant="quiet"

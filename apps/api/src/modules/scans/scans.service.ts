@@ -302,7 +302,7 @@ async function runningLike(tx: Tx, like: Opening): Promise<SessionRow> {
 
 /** عمل أمس لا يختلط بعمل اليوم. الرحلة والكيس والجرد قد تمتد إلى يوم آخر */
 const isStale = ({ kind, openedAt }: SessionRow): boolean =>
-  !["load", "arrive", "bag", "stocktake"].includes(kind) &&
+  !["load", "arrive", "bag", "unbag", "stocktake"].includes(kind) &&
   isoDayOf(openedAt) !== isoDayOf(new Date());
 
 async function sealBag(tx: Tx, bagId: number): Promise<void> {
