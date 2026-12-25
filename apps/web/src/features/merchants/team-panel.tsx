@@ -1,0 +1,99 @@
+"use client";
+
+import { can, JOBS, type MerchantFile, type TeamMember } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { NoteDialog } from "@/components/note-dialog";
+import { Badge, Button, ListState, Panel, PanelTitle, Table, type Tone } from "@/components/ui";
+import { DownloadButton } from "@/features/downloads/download-button";
+import { formatMoment } from "@/lib/format";
+import { merchantTeamQuery, useMe } from "@/lib/queries";
+
+const STATES: Record<TeamMember["state"], [Tone, string]> = {
+  active: ["good", "يعمل"],
+  invited: ["warn", "لم يدخل بعد"],
+  invite_ended: ["neutral", "انتهت دعوته"],
+  stopped: ["bad", "موقوف"],
+};
+const STOPPED_BY: Record<NonNullable<TeamMember["stopReason"]>, string> = {
+  team: "أوقفه التاجر",
+  support: "أوقفناه بطلب التاجر",
+  idle: "لم يدخل 60 يوماً",
+};
+
+/** من يعمل بحساب التاجر. يديرهم هو من تطبيقه، ونحن نطّلع ونوقف إذا طلب */
+export function TeamPanel({ merchant }: { merchant: MerchantFile }) {
+  const mayStop = can(useMe(), "tickets.work");
+  const query = useQuery(merchantTeamQuery(merchant.id));
+  const [stopping, setStopping] = useState<TeamMember>();
+  const members = query.data ?? [];
+  return (
+    <Panel>
+      <PanelTitle aside={<DownloadButton name="merchant-team" filters={{ id: merchant.id }} />}>
+        من يعمل بحسابه
+      </PanelTitle>
+      {members.length > 0 && (
+        <Table head={["الاسم", "العمل", "المتاجر", "آخر دخول", "الحالة", ""]}>
+          {members.map((member) => (
+            <MemberRow
+              key={member.id}
+              member={member}
+              onStop={
+                mayStop && member.job !== "owner" && member.state !== "stopped"
+                  ? () => setStopping(member)
+                  : undefined
+              }
+            />
+          ))}
+        </Table>
+      )}
+      <ListState query={query} empty={members.length === 0} emptyText="لا حساب لهذا التاجر." />
+      {stopping && (
+        <NoteDialog
+          path={`/merchants/${merchant.id}/team/${stopping.id}/stop`}
+          title={`إيقاف ${stopping.fullName}`}
+          description="يخرج من كل أجهزته الآن، ويعيده صاحب الحساب وحده من تطبيقه."
+          label="كيف تأكدت أن الطالب صاحب الحساب؟"
+          action="أوقفه الآن"
+          onClose={() => setStopping(undefined)}
+        />
+      )}
+    </Panel>
+  );
+}
+
+function MemberRow({ member, onStop }: { member: TeamMember; onStop: (() => void) | undefined }) {
+  const [tone, state] = STATES[member.state];
+  return (
+    <tr>
+      <td>
+        <span className="block font-semibold">{member.fullName}</span>
+        <bdi dir="ltr" className="text-xs text-muted tabular-nums">
+          {member.phone}
+        </bdi>
+      </td>
+      <td>{JOBS[member.job].label}</td>
+      <td>
+        {member.allStores
+          ? "كل المتاجر"
+          : member.stores.map(({ name }) => name).join("، ") || "بلا متجر"}
+      </td>
+      <td className="text-xs text-muted">
+        {member.lastSeenAt ? formatMoment(member.lastSeenAt) : "لم يدخل بعد"}
+      </td>
+      <td>
+        <Badge tone={tone}>{state}</Badge>
+        {member.stopReason && (
+          <span className="block text-xs text-muted">{STOPPED_BY[member.stopReason]}</span>
+        )}
+      </td>
+      <td className="text-end">
+        {onStop && (
+          <Button variant="quiet" aria-label={`إيقاف ${member.fullName}`} onClick={onStop}>
+            إيقاف
+          </Button>
+        )}
+      </td>
+    </tr>
+  );
+}

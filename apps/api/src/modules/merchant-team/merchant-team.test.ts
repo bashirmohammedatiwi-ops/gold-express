@@ -327,11 +327,14 @@ describe("الإيقاف والعودة", () => {
   test("الدعم يوقف بطلب صاحب الحساب، ولا يوقف صاحب الحساب ولا يعيد أحداً", async () => {
     const { id } = await hire(owner);
     const url = `/api/merchants/${shop}/team`;
-    await w.must(support, "POST", `${url}/${id}/stop`);
+    const note = "اتصل من رقمه المثبت وأكد اسمه";
+    await w.must(support, "POST", `${url}/${id}/stop`, { note });
     expect(await inTeam(id)).toMatchObject({ state: "stopped", stopReason: "support" });
     const team = await w.must<Team["members"]>(support, "GET", url);
     const boss = team.find(({ job }) => job === "owner");
-    expect((await w.call(support, "POST", `${url}/${boss?.id}/stop`)).statusCode).toBe(403);
+    expect((await w.call(support, "POST", `${url}/${boss?.id}/stop`, { note })).statusCode).toBe(
+      403,
+    );
     expect((await manager.call("POST", `team/${id}/resume`)).statusCode).toBe(403);
     await owner.must("POST", `team/${id}/resume`);
   });
@@ -424,8 +427,10 @@ describe("رقم عندنا وعند تاجر", () => {
     const mine = (await clashes()).filter((one) => one.phone === courier.phone);
     expect(mine).toMatchObject([{ side: "merchant", merchantName: "متجر ليان", isAllowed: null }]);
     const url = `/api/phone-clashes/${mine[0]?.id}/decision`;
-    expect((await w.call(support, "POST", url, { allow: true, note: null })).statusCode).toBe(403);
-    await w.must(admin, "POST", url, { allow: true, note: null });
+    expect((await w.call(support, "POST", url, { approve: true, note: null })).statusCode).toBe(
+      403,
+    );
+    await w.must(admin, "POST", url, { approve: true, note: null });
     await owner.must("POST", "team", { ...body, ...LIMITS });
   });
 
@@ -440,7 +445,7 @@ describe("رقم عندنا وعند تاجر", () => {
     const [asked] = await clashes();
     expect(asked).toMatchObject({ phone: his, side: "staff", branchName: "النجف" });
     await w.must(admin, "POST", `/api/phone-clashes/${asked?.id}/decision`, {
-      ...{ allow: false, note: "يعمل عند تاجر" },
+      ...{ approve: false, note: "يعمل عند تاجر" },
     });
     expect((await w.call(admin, "POST", "/api/users", body)).statusCode).toBe(409);
   });

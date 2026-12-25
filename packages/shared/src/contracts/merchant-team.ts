@@ -4,7 +4,7 @@ import { AUDIT_ACTION_CODES } from "../audit-actions.ts";
 import { HIRED_JOBS, MEMBER_JOBS, OPTIONAL_POWERS } from "../merchant-team.ts";
 import { toLatinDigits } from "../phone.ts";
 import { passwordSchema } from "./auth.ts";
-import { amount, id, idText, optionalText, phoneSchema, text } from "./fields.ts";
+import { amount, id, idText, phoneSchema, text } from "./fields.ts";
 
 export const phoneCode = z
   .string()
@@ -131,4 +131,5 @@ export const phoneClashSchema = z.object({
   decidedByName: z.string().nullable(),
 });
 export type PhoneClash = z.infer<typeof phoneClashSchema>;
-export const phoneClashBody = z.object({ allow: z.boolean(), note: optionalText(300) });
+/** من طلب الإيقاف وكيف تأكدنا منه */
+export const supportStopBody = z.object({ note: text(300, 3) });

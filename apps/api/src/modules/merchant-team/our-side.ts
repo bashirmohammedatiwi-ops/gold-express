@@ -33,8 +33,7 @@ export const teamOfMerchant = (
 export const stopForOwner = (
   db: Db,
   actor: Actor,
-  merchantId: number,
-  memberId: number,
+  { id: merchantId, memberId, note }: { id: number; memberId: number; note: string },
   meta: RequestMeta,
 ): Promise<void> =>
   db.asActor(actor, async (tx) => {
@@ -59,6 +58,6 @@ export const stopForOwner = (
       branchId,
       action: "team.stopped",
       entity: { id: memberId, label: member.fullName },
-      after: { reason: "بطلب صاحب الحساب" },
+      after: { reason: `بطلب صاحب الحساب: ${note}` },
     });
   });

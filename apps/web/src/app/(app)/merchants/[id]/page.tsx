@@ -22,6 +22,7 @@ import { MerchantAgreements } from "@/features/agreements/merchant-agreements";
 import { MerchantDialog } from "@/features/merchants/merchant-dialog";
 import { PriceListPanel } from "@/features/merchants/price-list-panel";
 import { StoresPanel } from "@/features/merchants/stores-panel";
+import { TeamPanel } from "@/features/merchants/team-panel";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { seesMerchantMoney } from "@/lib/nav";
 import { merchantQuery, useMe } from "@/lib/queries";
@@ -115,6 +116,7 @@ export default function MerchantPage() {
         />
       </Panel>
       <StoresPanel merchant={merchant} />
+      <TeamPanel merchant={merchant} />
       <PriceListPanel merchant={merchant} />
       {can(me, "prices.read") && <MerchantAgreements merchant={merchant} />}
       {editing && <MerchantDialog merchant={merchant} onClose={() => setEditing(false)} />}

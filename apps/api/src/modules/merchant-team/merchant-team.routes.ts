@@ -1,9 +1,10 @@
 /** إدارة فريق التاجر من تطبيقه، والاطلاع عليه وعلى الأرقام المكررة من عندنا */
 import {
+  decisionBody,
   idParam,
   idText,
-  phoneClashBody,
   phoneClashSchema,
+  supportStopBody,
   teamAddBody,
   teamChangeBody,
   teamLogQuery,
@@ -45,10 +46,13 @@ export const merchantTeamModule: Module = {
     );
     app.post(
       "/api/merchants/:id/team/:memberId/stop",
-      { onRequest: allow("tickets.work"), schema: { params: one, response: { 200: ok } } },
+      {
+        onRequest: allow("tickets.work"),
+        schema: { params: one, body: supportStopBody, response: { 200: ok } },
+      },
       async (request) => {
-        const { id, memberId } = request.params;
-        await stopForOwner(db, actorOf(request), id, memberId, metaOf(request));
+        const { params, body } = request;
+        await stopForOwner(db, actorOf(request), { ...params, ...body }, metaOf(request));
         return done;
       },
     );
@@ -64,7 +68,7 @@ export const merchantTeamModule: Module = {
       "/api/phone-clashes/:id/decision",
       {
         onRequest: allow("system.manage"),
-        schema: { params: idParam, body: phoneClashBody, response: { 200: ok } },
+        schema: { params: idParam, body: decisionBody, response: { 200: ok } },
       },
       async (request) => {
         const { params, body } = request;

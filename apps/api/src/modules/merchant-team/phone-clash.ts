@@ -8,7 +8,7 @@ import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { merchantMembers, merchants, phoneClashes, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { NO_REQUEST, writeAudit } from "../../lib/audit.ts";
-import { AppError, notFound } from "../../lib/errors.ts";
+import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import { branchNameOf } from "../../lib/scope.ts";
 
 type Side = PhoneClash["side"];
@@ -114,14 +114,15 @@ export const decideClash = (
   db: Db,
   actor: Actor,
   id: number,
-  { allow, note }: { allow: boolean; note: string | null },
+  { approve, note }: { approve: boolean; note: string | null },
   meta: RequestMeta,
 ): Promise<void> =>
   db.asActor(actor, async (tx) => {
+    if (!approve && note === null) throw invalidField("note", "اكتب سبب الرفض");
     const [decided] = await tx
       .update(phoneClashes)
       .set({
-        isAllowed: allow,
+        isAllowed: approve,
         note,
         decidedBy: actor.id,
         decidedByName: actor.fullName,
@@ -134,6 +135,6 @@ export const decideClash = (
       actor,
       action: "phone_clash.decided",
       entity: { id, label: decided.fullName },
-      after: { phone: decided.phone, decision: allow ? "مسموح" : "مرفوض", note },
+      after: { phone: decided.phone, decision: approve ? "مسموح" : "مرفوض", note },
     });
   });

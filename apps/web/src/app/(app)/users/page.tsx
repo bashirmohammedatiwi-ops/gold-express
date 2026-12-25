@@ -6,6 +6,7 @@ import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
+import { SectionTabs } from "@/components/section-tabs";
 import {
   Badge,
   Button,
@@ -21,6 +22,7 @@ import { PasswordDialog } from "@/features/users/password-dialog";
 import { UserDialog } from "@/features/users/user-dialog";
 import { useFilters, useSearchText } from "@/lib/filters";
 import { formatDateTime } from "@/lib/format";
+import { TEAM_TABS } from "@/lib/nav";
 import { rolesQuery, useMe, usersQuery } from "@/lib/queries";
 
 const PENDING = { mfa: "بلا تحقق بخطوتين", first_login: "لم يدخلوا بعد" };
@@ -43,6 +45,7 @@ export default function UsersPage() {
     <Page
       title="الفريق"
       description="الدور يحدد ما يفعله الشخص، والنطاق يحدد ما يراه."
+      header={<SectionTabs label="الفريق" tabs={TEAM_TABS} />}
       download={{ name: "users", filters: { ...filters, q: search.settled } }}
       actions={
         canWrite && (

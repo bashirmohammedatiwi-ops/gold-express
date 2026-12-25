@@ -8,6 +8,7 @@ import { addChargeScenes } from "./demo/charge-scenes.ts";
 import { addCompany } from "./demo/company.ts";
 import { addDownloadScenes } from "./demo/download-scenes.ts";
 import { addFollowUpScenes } from "./demo/follow-up-scenes.ts";
+import { addMerchantTeams } from "./demo/merchant-teams.ts";
 import { addMoneyHistory } from "./demo/money-history.ts";
 import { addMoneyScenes } from "./demo/money-scenes.ts";
 import { addProblemScenes } from "./demo/problem-scenes.ts";
@@ -32,7 +33,8 @@ const { company, najafMerchants } = await db.asSystem(async (tx) => {
   const [first] = najafMerchants;
   const karbala = company.branches.find(({ code }) => code === "KRB");
   if (!first || !karbala) throw new Error("demo data is incomplete");
-  await addStores(tx, first.id, company.najaf, karbala);
+  const stores = await addStores(tx, first.id, company.najaf, karbala);
+  await addMerchantTeams(tx, merchants, first, stores, company, PASSWORD);
   return { company, najafMerchants };
 });
 await addShipmentDays(owner, DAYS, PER_DAY);

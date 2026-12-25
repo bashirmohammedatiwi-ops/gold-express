@@ -103,6 +103,10 @@ const merchants: Section = {
   covers: ["/agreements"],
 };
 const team: Section = { href: "/users", label: "الفريق", icon: Users, needsAny: ["users.read"] };
+export const TEAM_TABS: readonly Tab[] = [
+  { href: "/users", label: "الموظفون", needsAny: ["users.read"] },
+  { href: "/users/shared-phones", label: "أرقام عند التجار", needsAny: ["system.manage"] },
+];
 const settings: Section = {
   href: "/settings",
   label: "الإعدادات",
