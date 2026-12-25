@@ -1,6 +1,7 @@
 /** المندوبون: مناطقهم وحمولتهم وإجازاتهم، ويوم كل منهم */
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
   index,
@@ -22,6 +23,10 @@ export const courierSetups = pgTable("courier_setups", {
     .references(() => users.id),
   /** كم شحنة في اليوم. null يتبع courierLoad في أرقام الفرع */
   load: integer("load"),
+  /** أجره عن كل تسليم. صفر لمن يعمل براتب، وnull يتبع courierCommission في أرقام الفرع */
+  commission: amount("commission"),
+  /** يأخذ عمولته من نقده عند الإقفال، أو تُدفع له وحدها لاحقاً */
+  takesCommissionAtClosing: boolean("takes_commission_at_closing").notNull().default(true),
 });
 
 export const courierAreas = pgTable(

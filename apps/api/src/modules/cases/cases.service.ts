@@ -1,4 +1,4 @@
-/** قضايا الفقدان: تُفتح ببلاغ، وتُغلق وحدها إذا ظهرت الشحنة أو أُعلن فقدانها */
+/** القضايا كلها في قائمة واحدة. الفقدان يُفتح ببلاغ، ويُغلق وحده إذا ظهرت الشحنة أو أُعلن فقدانها */
 import { type Case, type caseListQuery, shipmentValue } from "@dahab/shared";
 import { and, desc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -9,10 +9,13 @@ import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { workplaceOf } from "../../lib/workplace.ts";
+import { decisionsFor } from "./cash-decisions.ts";
 
 /** مفقودة الآن والبحث عنها جارٍ */
 export const IS_MISSING = sql<boolean>`exists (select 1 from ${cases}
-  where ${cases.shipmentId} = ${shipments.id} and ${cases.closedAt} is null)`;
+  where ${cases.shipmentId} = ${shipments.id} and ${cases.kind} = 'missing'
+    and ${cases.closedAt} is null)`;
 
 export class CasesService {
   readonly #db: Db;
@@ -26,10 +29,11 @@ export class CasesService {
       const rows = await tx
         .select({ row: cases, number: shipments.number, branchName: branchNameOf(cases.branchId) })
         .from(cases)
-        .innerJoin(shipments, eq(shipments.id, cases.shipmentId))
+        .leftJoin(shipments, eq(shipments.id, cases.shipmentId))
         .where(
           and(
             inBranches(actor, cases.branchId),
+            query.kind ? eq(cases.kind, query.kind) : undefined,
             query.branchId ? eq(cases.branchId, query.branchId) : undefined,
             query.open === undefined
               ? undefined
@@ -42,6 +46,10 @@ export class CasesService {
         .orderBy(desc(cases.id))
         .limit(size + 1);
       const page = pageOf(rows, ({ row }) => row.id, size);
+      const waiveLimits = await waiveLimitsOf(
+        tx,
+        page.items.map(({ row }) => row.branchId),
+      );
       return {
         ...page,
         items: page.items.map(
@@ -49,6 +57,7 @@ export class CasesService {
             id: row.id,
             kind: row.kind,
             number,
+            closingId: row.closingId,
             branchName,
             heldByName: row.heldByName,
             value: row.value,
@@ -57,11 +66,21 @@ export class CasesService {
             openedAt: row.openedAt.toISOString(),
             closedAt: row.closedAt?.toISOString() ?? null,
             outcome: row.outcome,
+            decisionNote: row.decisionNote,
+            decisions: decisionsFor(actor, row, waiveLimits.get(row.branchId) ?? 0),
           }),
         ),
       };
     });
   }
+}
+
+async function waiveLimitsOf(tx: Tx, branchIds: number[]): Promise<Map<number, number>> {
+  const limits = new Map<number, number>();
+  for (const id of new Set(branchIds)) {
+    limits.set(id, (await workplaceOf(tx, id)).rules.waiveLimit);
+  }
+  return limits;
 }
 
 /** ظهرت الشحنة أو أُعلن فقدانها. لا أثر له إذا لم تكن لها قضية */

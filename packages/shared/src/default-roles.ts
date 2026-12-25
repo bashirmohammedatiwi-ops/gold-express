@@ -31,6 +31,10 @@ const REGION_MANAGER: readonly Permission[] = [
   "shipments.cancel",
   "shipments.follow_up",
   "shipments.resolve",
+  "money.read",
+  "cash.approve",
+  "payouts.approve",
+  "differences.decide",
 ];
 const BRANCH_TEAM = ["supervisor", "operations", "accountant", "support", "courier", "merchant"];
 
@@ -120,7 +124,14 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     label: "محاسب",
     hint: "يستلم النقد ويعد الدفعات، ولا يغير حالة شحنة.",
     scopes: ["branch", "region", "company"],
-    permissions: [...EVERY_STAFF, "prices.read", "couriers.witness"],
+    permissions: [
+      ...EVERY_STAFF,
+      "prices.read",
+      "couriers.witness",
+      "cash.receive",
+      "payouts.prepare",
+      "payouts.approve",
+    ],
     grants: [],
     requiresMfa: true,
     isStaff: true,
@@ -171,7 +182,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     label: "مدقق",
     hint: "يطّلع على العمل والسجل، ولا يمس بيانات العمل.",
     scopes: ["company", "region", "branch"],
-    permissions: [...EVERY_STAFF, "users.read", "audit.read", "prices.read"],
+    permissions: [...EVERY_STAFF, "users.read", "audit.read", "prices.read", "money.read"],
     grants: [],
     requiresMfa: true,
     isStaff: true,

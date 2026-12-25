@@ -1,0 +1,193 @@
+/**
+ * الدفتر: كل حركة مال قيد مجموعه صفر. رصيد أي حساب مجموع أسطره، ولا يُكتب رقم باليد.
+ * هنا الحسابات وما يكتبه كل حدث فيها، بلا قاعدة ولا سيرفر، فتُختبر الأمثلة كما في وثيقة المال.
+ */
+
+/** من يخص كل حساب. الفرع والشخص معاً للصندوق: نقد الفرع بعهدة موظف بعينه */
+type Owner = "user" | "merchant" | "branch" | "box" | "company";
+
+interface AccountRule {
+  label: string;
+  /** debit: الزيادة مدين. مال عندنا أو لنا أو كلفة. credit: مال علينا أو إيراد */
+  side: "debit" | "credit";
+  owner: Owner;
+}
+
+export const ACCOUNTS = {
+  courier_cash: { label: "ذمة المندوب", side: "debit", owner: "user" },
+  courier_commission: { label: "عمولة مستحقة", side: "credit", owner: "user" },
+  cash_box: { label: "صندوق", side: "debit", owner: "box" },
+  bank: { label: "مصرف أو محفظة", side: "debit", owner: "company" },
+  cash_in_transit: { label: "نقد في الطريق", side: "debit", owner: "user" },
+  merchant_due: { label: "مستحق التاجر", side: "credit", owner: "merchant" },
+  difference: { label: "فروقات قيد التحقيق", side: "debit", owner: "user" },
+  employee_debt: { label: "ذمة الموظف", side: "debit", owner: "user" },
+  customer_deposit: { label: "أمانات الزبائن", side: "credit", owner: "branch" },
+  fee_revenue: { label: "إيراد الأجور", side: "credit", owner: "branch" },
+  commission_expense: { label: "عمولات المندوبين", side: "debit", owner: "branch" },
+  difference_expense: { label: "فروقات تحملتها الشركة", side: "debit", owner: "branch" },
+  operating_expense: { label: "مصروفات", side: "debit", owner: "branch" },
+  compensation_expense: { label: "تعويضات", side: "debit", owner: "branch" },
+  compensation_recovery: { label: "استرداد التعويضات", side: "credit", owner: "branch" },
+} as const satisfies Record<string, AccountRule>;
+export type AccountKind = keyof typeof ACCOUNTS;
+export const ACCOUNT_KINDS = Object.keys(ACCOUNTS) as [AccountKind, ...AccountKind[]];
+
+/** سطر في قيد. change زيادة الحساب بمعناه عند القارئ، والسالب نقصان */
+export interface Line {
+  account: AccountKind;
+  change: number;
+  userId?: string;
+  merchantId?: number;
+  branchId?: number | null;
+}
+
+/** كما يُحفظ: المدين موجب والدائن سالب، فمجموع كل قيد صفر */
+export const signed = ({ account, change }: Pick<Line, "account" | "change">): number =>
+  ACCOUNTS[account].side === "debit" ? change : -change;
+/** الرصيد كما يقرؤه الناس */
+export const balanceOf = (account: AccountKind, sum: number): number =>
+  sum === 0 ? 0 : signed({ account, change: sum });
+
+export const isBalanced = (lines: readonly Line[]): boolean =>
+  lines.reduce((sum, line) => sum + signed(line), 0) === 0;
+
+/** القيد المعاكس تماماً */
+export const reversed = (lines: readonly Line[]): Line[] =>
+  lines.map((line) => ({ ...line, change: -line.change }));
+
+export const ENTRY_KINDS = {
+  delivery: "تسليم",
+  delivery_undone: "إلغاء تسليم قبل إقفال النقد",
+  delivery_cancelled: "إلغاء تسليم بعد إقفال النقد",
+  return_fee: "أجرة راجع",
+  courier_closing: "إقفال نقد مندوب",
+  shortage: "نقص قيد التحقيق",
+  surplus: "زيادة محفوظة لصاحبها",
+  shortage_by_company: "نقص تحملته الشركة",
+  shortage_by_employee: "نقص تحمله الموظف",
+  shortage_found: "نقص وُجد نقده",
+  surplus_returned: "زيادة عادت لصاحبها",
+  payout: "دفع لتاجر",
+  payout_out: "خرج مال تاجر للتسليم",
+  payout_back: "عاد مال تاجر إلى الصندوق",
+  transfer_sent: "إرسال نقد",
+  transfer_received: "استلام نقد",
+  expense: "مصروف",
+} as const;
+export type EntryKind = keyof typeof ENTRY_KINDS;
+export const ENTRY_KIND_CODES = Object.keys(ENTRY_KINDS) as [EntryKind, ...EntryKind[]];
+
+/** أسطر حساب التاجر */
+export const DUE_KINDS = ["delivery", "delivery_cancelled", "return_fee"] as const;
+export type DueKind = (typeof DUE_KINDS)[number];
+
+export interface Delivery {
+  merchantId: number;
+  /** الفرع الذي سلّمها */
+  branchId: number;
+  courierId: string;
+  /** ما قبضه المندوب من الزبون */
+  cash: number;
+  fee: number;
+  /** ما يستحقه المندوب عنها. صفر لمن يعمل براتب */
+  commission: number;
+}
+
+const present = (lines: Line[]): Line[] => lines.filter(({ change }) => change !== 0);
+
+/** الأجرة كلها إيراد للشركة، والباقي للتاجر. الأجرة المدفوعة مسبقاً تنقص مستحقه */
+export const deliveryLines = (d: Delivery): Line[] =>
+  present([
+    { account: "courier_cash", userId: d.courierId, change: d.cash },
+    { account: "merchant_due", merchantId: d.merchantId, change: d.cash - d.fee },
+    { account: "fee_revenue", branchId: d.branchId, change: d.fee },
+    { account: "commission_expense", branchId: d.branchId, change: d.commission },
+    { account: "courier_commission", userId: d.courierId, change: d.commission },
+  ]);
+
+/** ت12: النقد الذي سُجل يصير أمانة حتى يُعرف من دفعه. commission عمولة لم تُدفع بعد، ت13 */
+export const cancelledDeliveryLines = (d: Delivery): Line[] =>
+  present([
+    { account: "merchant_due", merchantId: d.merchantId, change: d.fee - d.cash },
+    { account: "fee_revenue", branchId: d.branchId, change: -d.fee },
+    { account: "customer_deposit", branchId: d.branchId, change: d.cash },
+    { account: "commission_expense", branchId: d.branchId, change: -d.commission },
+    { account: "courier_commission", userId: d.courierId, change: -d.commission },
+  ]);
+
+/** صندوق موظف. الفرع null لصندوق الإدارة العامة */
+export interface Box {
+  branchId: number | null;
+  userId: string;
+}
+export const boxLine = ({ branchId, userId }: Box, change: number): Line => ({
+  account: "cash_box",
+  branchId,
+  userId,
+  change,
+});
+
+export interface CourierClosing {
+  courierId: string;
+  branchId: number;
+  box: Box;
+  /** ما بذمته حسب القيود */
+  owed: number;
+  /** ما يُخصم له من نقده الآن */
+  commission: number;
+  counted: number;
+}
+
+/** ما يجب أن يسلّمه نقداً. العمولة لا تزيد على ما بذمته، والباقي منها يبقى مستحقاً له */
+export const commissionNow = (owed: number, commission: number): number =>
+  Math.max(0, Math.min(owed, commission));
+
+/** قيد الإقفال، ومعه النقص ت9 أو الزيادة ت8. بعده تصير ذمة المندوب صفراً دائماً */
+export function closingEntries(c: CourierClosing): { kind: EntryKind; lines: Line[] }[] {
+  const difference = c.counted - (c.owed - c.commission);
+  const courier = { account: "courier_cash", userId: c.courierId } as const;
+  const entries: { kind: EntryKind; lines: Line[] }[] = [
+    {
+      kind: "courier_closing",
+      lines: present([
+        boxLine(c.box, Math.min(c.counted, c.owed - c.commission)),
+        { account: "courier_commission", userId: c.courierId, change: -c.commission },
+        { ...courier, change: -(Math.min(c.counted, c.owed - c.commission) + c.commission) },
+      ]),
+    },
+  ];
+  if (difference < 0) entries.push(shortageOf(c.courierId, courier, -difference));
+  if (difference > 0) entries.push(surplusOf(c.branchId, c.box, difference));
+  return entries.filter(({ lines }) => lines.length > 0);
+}
+
+/** ت9: ينقص مما كان بعهدته، ويبقى باسمه حتى القرار */
+export const shortageOf = (
+  userId: string,
+  from: Omit<Line, "change">,
+  amount: number,
+): { kind: EntryKind; lines: Line[] } => ({
+  kind: "shortage",
+  lines: [
+    { account: "difference", userId, change: amount },
+    { ...from, change: -amount },
+  ],
+});
+/** ت8: زيادة وصلت الصندوق، محفوظة حتى يُعرف صاحبها */
+export const surplusOf = (
+  branchId: number,
+  box: Box,
+  amount: number,
+): { kind: EntryKind; lines: Line[] } => ({
+  kind: "surplus",
+  lines: [boxLine(box, amount), { account: "customer_deposit", branchId, change: amount }],
+});
+
+/** فئات الدينار العراقي المتداولة، الأكبر أولاً */
+export const NOTES = [50_000, 25_000, 10_000, 5_000, 1_000, 500, 250] as const;
+export type Note = (typeof NOTES)[number];
+/** كم ورقة من كل فئة */
+export type NoteCounts = Partial<Record<`${Note}`, number>>;
+export const totalOf = (notes: NoteCounts): number =>
+  NOTES.reduce((sum, note) => sum + note * (notes[`${note}`] ?? 0), 0);

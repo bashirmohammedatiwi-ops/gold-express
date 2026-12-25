@@ -57,6 +57,20 @@
       "when": 1798220735560,
       "tag": "0007_off_hours_and_postponing",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798219007101,
+      "tag": "0008_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798219233196,
+      "tag": "0009_cash_closings",
+      "breakpoints": true
     }
   ]
 }

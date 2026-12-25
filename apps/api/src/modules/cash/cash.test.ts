@@ -1,0 +1,324 @@
+import type { AccountKind, CashClosing, DeskRow, NoteCounts } from "@dahab/shared";
+import { ACCOUNTS } from "@dahab/shared";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import type { Person } from "../../../test/world.ts";
+
+let w: BranchWork;
+let courier: Person;
+let cashier: string;
+let regionManager: string;
+let cashier2: string;
+
+beforeAll(async () => {
+  w = await createBranchWork();
+  courier = w.people.courier;
+  cashier = w.cookies.witness;
+  regionManager = await w.signIn(
+    await w.addPerson("region_manager", "region", { regionId: w.south.id }),
+  );
+  cashier2 = await w.signIn(await w.addPerson("accountant", "branch", { branchId: w.basra.id }));
+});
+beforeEach(async () => {
+  await w.owner.query(`alter table cash_counts disable trigger cash_counts_no_change`);
+  await w.owner.query(`delete from cases; delete from cash_counts; delete from merchant_dues;
+    delete from cash_closings; delete from courier_days; delete from courier_setups;
+    update accounts set balance = 0;
+    update shipments set status = 'cancelled', holder_user_id = null;
+    delete from work_rules`);
+  await w.owner.query(`alter table cash_counts enable trigger cash_counts_no_change`);
+});
+afterAll(() => w.close());
+
+/** يخرج المندوب بشحنة ويسلّمها، والمشرف يؤكد شحناته */
+async function delivered(over: object = {}): Promise<string> {
+  const number = await w.stored(over);
+  await w.goOut(courier, number);
+  await w.mustAct(w.cookies.courier, number, "deliver");
+  return number;
+}
+const confirmDay = async () => expect((await w.closeDay(courier)).statusCode).toBe(200);
+const count = (cookie: string, notes: NoteCounts) =>
+  w.call(cookie, "POST", `/api/couriers/${courier.id}/cash-counts`, { notes });
+const counted = async (notes: NoteCounts): Promise<CashClosing> =>
+  (await count(cashier, notes)).json();
+const post = (cookie: string, closing: CashClosing, action: string, body: object) =>
+  w.call(cookie, "POST", `/api/cash-closings/${closing.id}/${action}`, body);
+const desk = async () =>
+  (await w.must<DeskRow[]>(cashier, "GET", `/api/cash-desk?branchId=${w.basra.id}`)).find(
+    ({ courierId }) => courierId === courier.id,
+  );
+/** مجموع أرصدة كل نوع كما يقرؤه الناس، بلا الأصفار. ومجموع الدفتر كله صفر دائماً */
+async function balances(): Promise<Partial<Record<AccountKind, number>>> {
+  const { rows } = await w.owner.query<{ kind: AccountKind; sum: string }>(
+    "select kind, sum(balance) from accounts group by kind having sum(balance) <> 0",
+  );
+  const sums = rows.map(({ kind, sum }) => [kind, Number(sum)] as const);
+  expect(sums.reduce((total, [, sum]) => total + sum, 0)).toBe(0);
+  return Object.fromEntries(
+    sums.map(([kind, sum]) => [kind, ACCOUNTS[kind].side === "debit" ? sum : -sum]),
+  );
+}
+const THE_48: NoteCounts = { "25000": 1, "10000": 2, "1000": 3 };
+const THE_38: NoteCounts = { "25000": 1, "10000": 1, "1000": 3 };
+
+describe("قيد التسليم", () => {
+  test("شحنة 50,000 وأجرتها 5,000: على المندوب 50,000، وللتاجر 45,000، والأجرة إيراد", async () => {
+    await delivered();
+    expect(await balances()).toEqual({
+      courier_cash: 50_000,
+      merchant_due: 45_000,
+      fee_revenue: 5000,
+      commission_expense: 2000,
+      courier_commission: 2000,
+    });
+  });
+
+  test("إلغاء التسليم قبل الإقفال يمحو أثره، وتسليمها من جديد لا يكرره", async () => {
+    const number = await delivered();
+    await w.mustAct(w.cookies.manager, number, "correct_delivery", { note: "شحنة أخرى" });
+    expect(await balances()).toEqual({});
+    await w.mustAct(w.cookies.courier, number, "deliver");
+    expect(await balances()).toMatchObject({ courier_cash: 50_000, merchant_due: 45_000 });
+  });
+
+  test("إلغاؤه بعد الإقفال يحفظ نقده أمانة، وينقص مستحق التاجر", async () => {
+    const number = await delivered();
+    await confirmDay();
+    await counted(THE_48);
+    await w.mustAct(w.cookies.manager, number, "correct_delivery", { note: "الزبون لم يستلم" });
+    expect(await balances()).toEqual({
+      cash_box: 48_000,
+      customer_deposit: 50_000,
+      commission_expense: 2000,
+    });
+  });
+
+  test("مندوب بعمولته الخاصة، وآخر براتب وحده", async () => {
+    await w.owner.query(`insert into courier_setups (courier_id, commission) values ($1, 0)`, [
+      courier.id,
+    ]);
+    await delivered();
+    expect(await balances()).not.toHaveProperty("courier_commission");
+  });
+
+  test("أجرة الراجع من أرقام الفرع تُخصم من التاجر عند تسليمه الراجع", async () => {
+    await w.must(w.cookies.admin, "PUT", "/api/work-rules", {
+      branchId: null,
+      rules: { returnFee: 1000 },
+      daysOff: null,
+    });
+    const number = await w.stored({}, w.najaf);
+    await w.owner.query(`update shipments set direction = 'return' where number = $1`, [number]);
+    await w.mustAct(w.cookies.najafStore, number, "return_to_merchant");
+    expect(await balances()).toEqual({ merchant_due: -1000, fee_revenue: 1000 });
+  });
+});
+
+describe("عدّ نقد المندوب", () => {
+  test("لا يُعدّ قبل أن يؤكد المشرف شحناته، ولا يظهر أي مبلغ قبل العدّ", async () => {
+    await delivered();
+    expect((await count(cashier, THE_48)).json().code).toBe("day_open");
+    expect(await desk()).toMatchObject({ state: "out" });
+    await confirmDay();
+    expect(await desk()).toMatchObject({ state: "waiting", counted: null, difference: null });
+  });
+
+  test("عدّ يطابق المطلوب يُقفل في اللحظة نفسها، والعمولة خُصمت من نقده", async () => {
+    await delivered();
+    await confirmDay();
+    expect(await counted(THE_48)).toMatchObject({
+      owed: 50_000,
+      commission: 2000,
+      expected: 48_000,
+      difference: 0,
+      shipments: 1,
+      closedAt: expect.any(String),
+    });
+    expect(await balances()).toEqual({
+      cash_box: 48_000,
+      merchant_due: 45_000,
+      fee_revenue: 5000,
+      commission_expense: 2000,
+    });
+    expect(await desk()).toMatchObject({ state: "closed", counted: 48_000, difference: 0 });
+    expect((await count(cashier, THE_48)).json().code).toBe("no_cash");
+  });
+
+  test("من يأخذ عمولته آخر الشهر يسلّم كل ما قبضه", async () => {
+    await w.owner.query(
+      `insert into courier_setups (courier_id, takes_commission_at_closing) values ($1, false)`,
+      [courier.id],
+    );
+    await delivered();
+    await confirmDay();
+    expect(await counted({ "50000": 1 })).toMatchObject({ expected: 50_000, difference: 0 });
+    expect(await balances()).toMatchObject({ courier_commission: 2000 });
+  });
+
+  test("نقص 10,000 وأكد المندوب العدّ: يُقفل، وتُفتح قضية، وحق التاجر جاهز", async () => {
+    await delivered();
+    await confirmDay();
+    const closing = await counted(THE_38);
+    expect(closing).toMatchObject({ difference: -10_000, closedAt: null, canRecount: true });
+    expect(await desk()).toMatchObject({ state: "counted", counted: null });
+    const ended = await post(w.cookies.courier, closing, "answer", { answer: "agreed" });
+    expect(ended.json()).toMatchObject({ counted: 38_000, caseId: expect.any(Number) });
+    expect(await balances()).toMatchObject({
+      cash_box: 38_000,
+      difference: 10_000,
+      merchant_due: 45_000,
+    });
+    const { rows } = await w.owner.query("select cash_at from merchant_dues");
+    expect(rows).toEqual([{ cash_at: expect.any(Date) }]);
+  });
+
+  test("عدّ أول ناقص ثم إعادته صحيحة: يُعتمد الثاني، ويبقى العدّان", async () => {
+    await delivered();
+    await confirmDay();
+    const closing = await counted(THE_38);
+    await post(w.cookies.courier, closing, "answer", { answer: "recount" });
+    expect(await counted(THE_48)).toMatchObject({ counted: 48_000, difference: 0, caseId: null });
+    const view = await w.must<CashClosing>(cashier, "GET", `/api/cash-closings/${closing.id}`);
+    expect(view.counts.map(({ total }) => total)).toEqual([38_000, 48_000]);
+  });
+
+  test("لا يُعاد العدّ مرتين. المشرف يعدّ ويُعتمد عدّه", async () => {
+    await delivered();
+    await confirmDay();
+    const closing = await counted(THE_38);
+    await counted(THE_38);
+    expect((await count(cashier, THE_48)).json().code).toBe("no_more_counts");
+    const ended = await post(w.cookies.supervisor, closing, "counts", { notes: THE_38 });
+    expect(ended.json()).toMatchObject({ counted: 38_000, witnessName: expect.any(String) });
+  });
+
+  test("لم يجب المندوب: يُقفل بحضور المشرف، وقبل المهلة بسبب مكتوب", async () => {
+    await delivered();
+    await confirmDay();
+    const closing = await counted(THE_38);
+    expect((await post(cashier, closing, "witness", { note: "أنا" })).statusCode).toBe(403);
+    const early = await post(w.cookies.supervisor, closing, "witness", { note: null });
+    expect(early.statusCode).toBe(422);
+    const ended = await post(w.cookies.supervisor, closing, "witness", { note: "هاتفه معطل" });
+    expect(ended.json()).toMatchObject({ counted: 38_000, note: "هاتفه معطل" });
+  });
+
+  test("زيادة 2,000 تُحفظ أمانة لصاحبها، ولا تصير إيراداً", async () => {
+    await delivered();
+    await confirmDay();
+    const closing = await counted({ "50000": 1 });
+    await post(w.cookies.courier, closing, "answer", { answer: "agreed" });
+    expect(await balances()).toMatchObject({
+      cash_box: 50_000,
+      customer_deposit: 2000,
+      fee_revenue: 5000,
+    });
+  });
+
+  test("محاسبان يعدّان معاً: إقفال واحد", async () => {
+    await delivered();
+    await confirmDay();
+    const both = await Promise.all([count(cashier, THE_48), count(cashier2, THE_48)]);
+    expect(both.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
+    expect(await balances()).toMatchObject({ cash_box: 48_000 });
+  });
+
+  test("من لا يحق له: المندوب لنفسه، والمشرف وحده، وفرع آخر", async () => {
+    await delivered();
+    await confirmDay();
+    expect((await count(w.cookies.courier, THE_48)).statusCode).toBe(403);
+    expect((await count(w.cookies.supervisor, THE_48)).statusCode).toBe(403);
+    const closing = await counted(THE_38);
+    const url = `/api/cash-closings/${closing.id}`;
+    expect((await w.call(w.cookies.courier2, "GET", url)).statusCode).toBe(404);
+    expect((await w.call(w.cookies.mosulManager, "GET", url)).statusCode).toBe(404);
+    expect((await w.call(w.cookies.courier, "GET", url)).statusCode).toBe(200);
+  });
+});
+
+describe("قرار الفرق", () => {
+  const short = async (): Promise<number> => {
+    await delivered();
+    await confirmDay();
+    const closing = await counted(THE_38);
+    const ended = await post(w.cookies.courier, closing, "answer", { answer: "agreed" });
+    return ended.json().caseId;
+  };
+  const decide = (cookie: string, id: number, decision: string, note: string | null = "السبب") =>
+    w.call(cookie, "POST", `/api/cases/${id}/decision`, { decision, note });
+
+  test("مدير الفرع يعفي ضمن حده، والسبب إلزامي، والقرار مرة واحدة", async () => {
+    const id = await short();
+    expect((await decide(w.cookies.manager, id, "company_bears", null)).statusCode).toBe(422);
+    expect((await decide(w.cookies.manager, id, "company_bears")).statusCode).toBe(200);
+    expect(await balances()).toMatchObject({ difference_expense: 10_000 });
+    expect(await balances()).not.toHaveProperty("difference");
+    expect((await decide(w.cookies.manager, id, "company_bears")).json().code).toBe("case_closed");
+  });
+
+  test("فوق حد المدير يقرر من فوقه، وتحميل الموظف لا يقرره مديره", async () => {
+    await w.must(w.cookies.admin, "PUT", "/api/work-rules", {
+      branchId: w.basra.id,
+      rules: { waiveLimit: 5000 },
+      daysOff: null,
+    });
+    const id = await short();
+    expect((await decide(w.cookies.manager, id, "company_bears")).statusCode).toBe(403);
+    expect((await decide(w.cookies.manager, id, "employee_bears")).statusCode).toBe(403);
+    expect((await decide(w.cookies.mosulManager, id, "company_bears")).statusCode).toBe(404);
+    expect((await decide(regionManager, id, "employee_bears")).statusCode).toBe(200);
+    expect(await balances()).toMatchObject({ employee_debt: 10_000 });
+  });
+
+  test("وُجد النقد: يدخل صندوق من استلمه", async () => {
+    const id = await short();
+    expect((await decide(cashier2, id, "cash_found")).statusCode).toBe(200);
+    expect(await balances()).toMatchObject({ cash_box: 48_000 });
+  });
+
+  test("الزيادة يوافق المدير على إعادتها، ويصرفها محاسب من صندوق فيه ما يكفي", async () => {
+    await delivered();
+    await confirmDay();
+    const closing = await counted({ "50000": 1 });
+    const ended = await post(w.cookies.courier, closing, "answer", { answer: "agreed" });
+    const id = ended.json().caseId;
+    expect((await decide(cashier, id, "cash_returned")).statusCode).toBe(403);
+    expect((await decide(w.cookies.manager, id, "approve_return")).statusCode).toBe(200);
+    expect((await decide(cashier2, id, "cash_returned")).json().code).toBe("box_too_small");
+    expect((await decide(cashier, id, "cash_returned")).statusCode).toBe(200);
+    expect(await balances()).toMatchObject({ cash_box: 48_000 });
+    expect(await balances()).not.toHaveProperty("customer_deposit");
+  });
+});
+
+describe("الدفتر نفسه", () => {
+  test("القاعدة ترفض قيداً لا يتوازن، ومن يكتب فيه بغير النظام", async () => {
+    const line = (kind: string, amount: number) => ({ kind, branch_id: w.basra.id, amount });
+    const write = (lines: object[]) =>
+      w.owner.query(
+        `select post_entry('expense', now(), null, null, null, null, null, null, $1::jsonb)`,
+        [JSON.stringify(lines)],
+      );
+    await expect(write([line("operating_expense", 5), line("fee_revenue", -4)])).rejects.toThrow(
+      /does not balance/,
+    );
+    await expect(w.owner.query("update ledger_lines set amount = 1 where false")).rejects.toThrow(
+      /append-only/,
+    );
+  });
+
+  test("الصندوق لا ينزل تحت الصفر", async () => {
+    await expect(
+      w.owner.query(
+        `select post_entry('expense', now(), null, null, null, null, null, null, $1::jsonb)`,
+        [
+          JSON.stringify([
+            { kind: "cash_box", branch_id: w.basra.id, amount: -5 },
+            { kind: "operating_expense", branch_id: w.basra.id, amount: 5 },
+          ]),
+        ],
+      ),
+    ).rejects.toThrow(/box_not_negative/);
+  });
+});

@@ -1,0 +1,130 @@
+/** الدفتر: الحسابات وأرصدتها، والقيود وأسطرها، وما يستحقه كل تاجر سطراً سطراً */
+import { ACCOUNT_KINDS, DUE_KINDS, ENTRY_KIND_CODES } from "@dahab/shared";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  check,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { cashClosings } from "./cash.ts";
+import { amount, instant } from "./columns.ts";
+import { merchants } from "./merchants.ts";
+import { branches } from "./organization.ts";
+import { shipments } from "./shipments.ts";
+import { users } from "./users.ts";
+
+/** الرصيد مجموع أسطر الحساب، وتحدّثه post_entry وحدها. المدين موجب والدائن سالب */
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    kind: text("kind", { enum: ACCOUNT_KINDS }).notNull(),
+    branchId: integer("branch_id").references(() => branches.id),
+    userId: uuid("user_id").references(() => users.id),
+    merchantId: integer("merchant_id").references(() => merchants.id),
+    /** لكل عملة رصيدها. اليوم الدينار وحده */
+    currency: text("currency", { enum: ["IQD"] })
+      .notNull()
+      .default("IQD"),
+    balance: amount("balance").notNull().default(0),
+  },
+  (t) => [
+    // ولا يتكرر حساب لصاحبه: فهرس accounts_owner في الترحيل، لأنه على دالة
+    index("accounts_user_idx").on(t.userId).where(sql`${t.userId} is not null`),
+    index("accounts_merchant_idx").on(t.merchantId).where(sql`${t.merchantId} is not null`),
+    index("accounts_branch_idx").on(t.branchId, t.kind),
+    // لا يخرج من صندوق ما ليس فيه
+    check("accounts_box_not_negative", sql`${t.kind} <> 'cash_box' or ${t.balance} >= 0`),
+  ],
+);
+
+/** تُضاف فقط، ومقسمة حسب الشهر. التصحيح قيد جديد */
+export const ledgerEntries = pgTable(
+  "ledger_entries",
+  {
+    id: bigint("id", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
+    at: instant("at").notNull().defaultNow(),
+    kind: text("kind", { enum: ENTRY_KIND_CODES }).notNull(),
+    /** الفرع الذي حدثت فيه. null للإدارة العامة */
+    branchId: integer("branch_id").references(() => branches.id),
+    shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
+    /** رقم الإقفال أو الدفعة أو التوريد الذي كتبه */
+    documentId: integer("document_id"),
+    actorId: uuid("actor_id").references(() => users.id),
+    actorName: text("actor_name"),
+    note: text("note"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id, t.at] }),
+    index("ledger_entries_branch_idx").on(t.branchId, t.id),
+    index("ledger_entries_shipment_idx").on(t.shipmentId).where(sql`${t.shipmentId} is not null`),
+  ],
+);
+
+export const ledgerLines = pgTable(
+  "ledger_lines",
+  {
+    entryId: bigint("entry_id", { mode: "number" }).notNull(),
+    at: instant("at").notNull(),
+    position: smallint("position").notNull(),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    amount: amount("amount").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.entryId, t.at, t.position] }),
+    index("ledger_lines_account_idx").on(t.accountId, t.entryId),
+    check("ledger_lines_not_zero", sql`${t.amount} <> 0`),
+  ],
+);
+
+/**
+ * حق التاجر عن كل شحنة، أو ما يُخصم منه. مجموع ما لم يُدفع منها هو رصيد حسابه في الدفتر.
+ * بها يُعرف ما وصل نقده وما دخل دفعة، ولا تُدفع شحنة مرتين.
+ */
+export const merchantDues = pgTable(
+  "merchant_dues",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    at: instant("at").notNull().defaultNow(),
+    kind: text("kind", { enum: DUE_KINDS }).notNull(),
+    merchantId: integer("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    shipmentId: bigint("shipment_id", { mode: "number" })
+      .notNull()
+      .references(() => shipments.id),
+    /** الفرع الذي سلّمها */
+    branchId: integer("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    /** ما يزيد به مستحقه. السالب خصم */
+    amount: amount("amount").notNull(),
+    /** ما قبضه المندوب، وأجرتنا منه، وعمولته كما سُجلت وقتها */
+    cash: amount("cash").notNull().default(0),
+    fee: amount("fee").notNull().default(0),
+    commission: amount("commission").notNull().default(0),
+    courierId: uuid("courier_id").references(() => users.id),
+    /** الإقفال الذي عُدّ فيه نقدها */
+    closingId: integer("closing_id").references(() => cashClosings.id),
+    /** متى دخل نقدها الصندوق. null ما دام بذمة المندوب */
+    cashAt: instant("cash_at"),
+    /** أُلغي تسليمها قبل أن تُدفع، فلا تدخل في أي مجموع */
+    voidAt: instant("void_at"),
+  },
+  (t) => [
+    index("merchant_dues_shipment_idx").on(t.shipmentId),
+    index("merchant_dues_courier_cash_idx")
+      .on(t.courierId)
+      .where(sql`${t.cashAt} is null and ${t.voidAt} is null`),
+    index("merchant_dues_closing_idx").on(t.closingId),
+    index("merchant_dues_merchant_idx").on(t.merchantId, t.id).where(sql`${t.voidAt} is null`),
+  ],
+);

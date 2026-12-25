@@ -1,0 +1,89 @@
+/** قائمة مندوبي اليوم أمام المحاسب. لا يظهر فيها مبلغ قبل عدّه */
+import { DESK_STATES, type DeskRow, isoDayOf } from "@dahab/shared";
+import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
+import { cashClosings, merchantDues, users } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { type CourierAtWork, couriersOfBranch } from "../courier-days/held.ts";
+import { branchName } from "../organization/branches.service.ts";
+import { type ClosingRecord, expectedOf } from "./closing-view.ts";
+
+/** يوم المندوب مفتوح، أو عليه نقد لم يُعدّ، أو عُدّ اليوم. غيرهم لا يهمون المحاسب */
+export const cashDesk = (db: Db, actor: Actor, branchId: number): Promise<DeskRow[]> =>
+  db.asActor(actor, async (tx) => {
+    await branchName(tx, branchId);
+    const couriers = await couriersOfBranch(tx, branchId);
+    const closings = await latestClosings(tx, branchId);
+    const waiting = await withCash(tx, branchId);
+    const rows = couriers.flatMap((courier) => {
+      const closing = closings.find(({ courierId }) => courierId === courier.id);
+      const row = rowOf(courier, closing, waiting.has(courier.id));
+      return row ? [row] : [];
+    });
+    return rows.toSorted((a, b) => DESK_STATES.indexOf(a.state) - DESK_STATES.indexOf(b.state));
+  });
+
+function rowOf(
+  courier: CourierAtWork,
+  closing: ClosingRecord | undefined,
+  hasCash: boolean,
+): DeskRow | null {
+  const row = {
+    courierId: courier.id,
+    courierName: courier.fullName,
+    closingId: null,
+    closedAt: null,
+    counted: null,
+    difference: null,
+  };
+  if (closing && !closing.closedAt) return { ...row, state: "counted", closingId: closing.id };
+  if (courier.day && !courier.day.closedAt) return { ...row, state: "out" };
+  if (hasCash) return { ...row, state: "waiting" };
+  if (!closing?.closedAt || closing.counted === null) return null;
+  return {
+    ...row,
+    state: "closed",
+    closingId: closing.id,
+    closedAt: closing.closedAt.toISOString(),
+    counted: closing.counted,
+    difference: closing.counted - expectedOf(closing),
+  };
+}
+
+const latestClosings = (tx: Tx, branchId: number): Promise<ClosingRecord[]> =>
+  tx
+    .select()
+    .from(cashClosings)
+    .where(
+      and(
+        eq(cashClosings.branchId, branchId),
+        or(
+          isNull(cashClosings.closedAt),
+          gte(
+            sql`(${cashClosings.closedAt} at time zone 'Asia/Baghdad')::date`,
+            isoDayOf(new Date()),
+          ),
+        ),
+      ),
+    )
+    .orderBy(desc(cashClosings.id));
+
+/** من عليه نقد شحنات لم يُعدّ بعد */
+async function withCash(tx: Tx, branchId: number): Promise<Set<string | null>> {
+  const rows = await elevated(tx, () =>
+    tx
+      .selectDistinct({ courierId: merchantDues.courierId })
+      .from(merchantDues)
+      .where(
+        and(
+          isNull(merchantDues.cashAt),
+          isNull(merchantDues.voidAt),
+          inArray(
+            merchantDues.courierId,
+            tx.select({ id: users.id }).from(users).where(eq(users.branchId, branchId)),
+          ),
+        ),
+      ),
+  );
+  return new Set(rows.map(({ courierId }) => courierId));
+}

@@ -1,0 +1,159 @@
+/** ما تكتبه كل شحنة في الدفتر: تسليمها، وإلغاء تسليمها، وأجرة راجعها */
+import {
+  cancelledDeliveryLines,
+  type Delivery,
+  type DueKind,
+  deliveryLines,
+  reversed,
+} from "@dahab/shared";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { elevated, type Tx } from "../../db/client.ts";
+import { agreements, courierSetups, merchantDues } from "../../db/schema/index.ts";
+import type { ShipmentHappening } from "../../lib/events.ts";
+import { balance, postEntry } from "../../lib/ledger.ts";
+import { workplaceOf } from "../../lib/workplace.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
+
+export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise<void> {
+  switch (happening.type) {
+    case "deliver":
+    case "force_deliver":
+      return recordDelivery(tx, happening);
+    case "correct_delivery":
+      return undoDelivery(tx, happening);
+    case "return_to_merchant":
+      return chargeReturn(tx, happening);
+    default:
+      return;
+  }
+}
+
+/** المبلغ يصير بذمة من كانت بعهدته لحظة التسليم */
+async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<void> {
+  const { before, after } = happening;
+  const courierId = before?.holderUserId;
+  if (!courierId || after.fee === null) {
+    throw new Error(`${after.number} was delivered with no courier or no fee`);
+  }
+  const branchId = after.currentBranchId;
+  const delivery: Delivery = {
+    merchantId: after.merchantId,
+    branchId,
+    courierId,
+    cash: after.codAmount,
+    fee: after.fee,
+    commission: await commissionOf(tx, courierId, branchId),
+  };
+  await postEntry(tx, { ...about(happening), kind: "delivery", lines: deliveryLines(delivery) });
+  await addDue(tx, after, "delivery", {
+    at: happening.at,
+    amount: delivery.cash - delivery.fee,
+    cash: delivery.cash,
+    fee: delivery.fee,
+    commission: delivery.commission,
+    courierId,
+    // بلا نقد لا شيء ينتظر وصوله
+    cashAt: delivery.cash === 0 ? happening.at : null,
+  });
+}
+
+async function commissionOf(tx: Tx, courierId: string, branchId: number): Promise<number> {
+  const [own] = await tx
+    .select({ commission: courierSetups.commission })
+    .from(courierSetups)
+    .where(eq(courierSetups.courierId, courierId));
+  return own?.commission ?? (await workplaceOf(tx, branchId)).rules.courierCommission;
+}
+
+/**
+ * قبل إقفال نقد المندوب يُمحى أثر التسليم كله.
+ * وبعده يُسجل عكسه، ويصير النقد أمانة حتى يُعرف من دفعه (ت12).
+ */
+async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void> {
+  const { after, at } = happening;
+  const due = await elevated(tx, async () => {
+    const [row] = await tx
+      .select()
+      .from(merchantDues)
+      .where(
+        and(
+          eq(merchantDues.shipmentId, after.id),
+          eq(merchantDues.kind, "delivery"),
+          isNull(merchantDues.voidAt),
+        ),
+      )
+      .orderBy(desc(merchantDues.id))
+      .limit(1);
+    if (row) await tx.update(merchantDues).set({ voidAt: at }).where(eq(merchantDues.id, row.id));
+    return row;
+  });
+  if (!due?.courierId) throw new Error(`${after.number} has no delivery to undo`);
+  const delivery: Delivery = {
+    merchantId: due.merchantId,
+    branchId: due.branchId,
+    courierId: due.courierId,
+    cash: due.cash,
+    fee: due.fee,
+    commission: due.commission,
+  };
+  if (due.cashAt === null || due.cash === 0) {
+    const lines = reversed(deliveryLines(delivery));
+    return postEntry(tx, { ...about(happening), kind: "delivery_undone", lines });
+  }
+  // عمولة أخذها من نقده لا تُسترد إلا بقرار. وما لم يأخذه يتوقف
+  const unpaid = await balance(tx, "courier_commission", { userId: due.courierId });
+  const commission = unpaid >= due.commission ? due.commission : 0;
+  await postEntry(tx, {
+    ...about(happening),
+    kind: "delivery_cancelled",
+    lines: cancelledDeliveryLines({ ...delivery, commission }),
+  });
+}
+
+/** أجرة الراجع من اتفاق التاجر، ثم من أرقام الفرع. الأصل أنها صفر */
+async function chargeReturn(tx: Tx, happening: ShipmentHappening): Promise<void> {
+  const { after, at } = happening;
+  const fee = await returnFeeOf(tx, after);
+  if (fee === 0) return;
+  await postEntry(tx, {
+    ...about(happening),
+    kind: "return_fee",
+    lines: [
+      { account: "merchant_due", merchantId: after.merchantId, change: -fee },
+      { account: "fee_revenue", branchId: after.currentBranchId, change: fee },
+    ],
+  });
+  await addDue(tx, after, "return_fee", { at, amount: -fee, fee, cashAt: at });
+}
+
+async function returnFeeOf(tx: Tx, row: ShipmentRow): Promise<number> {
+  if (row.agreementId !== null) {
+    const id = row.agreementId;
+    // من يسلّم الراجع لا يرى الأسعار، والقيد يحتاجها
+    const [agreed] = await elevated(tx, () =>
+      tx.select({ returnFee: agreements.returnFee }).from(agreements).where(eq(agreements.id, id)),
+    );
+    if (agreed && agreed.returnFee !== null) return agreed.returnFee;
+  }
+  return (await workplaceOf(tx, row.originBranchId)).rules.returnFee;
+}
+
+const about = ({ at, actor, after, note }: ShipmentHappening) => ({
+  at,
+  actor,
+  branchId: after.currentBranchId,
+  shipmentId: after.id,
+  note: note ?? null,
+});
+
+const addDue = (
+  tx: Tx,
+  { id, merchantId, currentBranchId }: ShipmentRow,
+  kind: DueKind,
+  values: Omit<typeof merchantDues.$inferInsert, "kind" | "merchantId" | "shipmentId" | "branchId">,
+) =>
+  elevated(tx, () =>
+    tx
+      .insert(merchantDues)
+      .values({ ...values, kind, merchantId, shipmentId: id, branchId: currentBranchId }),
+  );

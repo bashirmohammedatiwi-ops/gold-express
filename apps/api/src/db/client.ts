@@ -89,7 +89,7 @@ export function onlyRow<T>(rows: T[]): T {
 
 /**
  * ينفذ جزءاً من المعاملة بصلاحية النظام ثم يعيد نطاق المستخدم.
- * لأسرار الدخول فقط، وبعد أن يفحص الكود حق المستخدم. الخطأ يلغي المعاملة كلها.
+ * لأسرار الدخول والدفتر فقط، وبعد أن يفحص الكود حق المستخدم. الخطأ يلغي المعاملة كلها.
  */
 export async function elevated<T>(tx: Tx, run: () => Promise<T>): Promise<T> {
   const { rows } = await tx.execute<{ scope: string }>(

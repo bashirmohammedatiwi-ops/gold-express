@@ -64,8 +64,9 @@ export async function createWorld(modules?: readonly Module[]) {
   const owner = new Client({ connectionString: OWNER_URL });
   await owner.connect();
   const protect = async (state: "enable" | "disable") => {
-    await owner.query(`alter table audit_log ${state} trigger audit_log_no_change`);
-    await owner.query(`alter table shipment_events ${state} trigger shipment_events_no_change`);
+    for (const table of ["audit_log", "shipment_events", "ledger_entries", "ledger_lines"]) {
+      await owner.query(`alter table ${table} ${state} trigger ${table}_no_change`);
+    }
   };
   await protect("disable");
   await owner.query(

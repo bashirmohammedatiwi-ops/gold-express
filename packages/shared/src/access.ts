@@ -44,6 +44,12 @@ export const PERMISSION_LABELS = {
   "couriers.witness": "الشهادة على إقفال المندوب وتسجيل نتائجه",
   "couriers.supervise": "توزيع المندوبين وتمديد الباقي معهم وإجازاتهم",
   "work_rules.write": "أرقام عمل الفروع وعطلها",
+  "money.read": "رؤية الحسابات والقيود",
+  "cash.receive": "عدّ نقد المندوبين والتوريد واستلامه",
+  "cash.approve": "اعتماد التوريد والمصروفات",
+  "payouts.prepare": "مراجعة دفعات التجار وتسليمها",
+  "payouts.approve": "الموافقة على دفعات التجار",
+  "differences.decide": "قرار النقص والزيادة في النقد",
   "system.manage": "إدارة الأدوار وتشغيل الأقسام الاختيارية",
 } as const;
 export type Permission = keyof typeof PERMISSION_LABELS;
@@ -65,6 +71,11 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   "agreements.approve",
   "shipments.resolve",
   "shipments.force_deliver",
+  "cash.receive",
+  "cash.approve",
+  "payouts.prepare",
+  "payouts.approve",
+  "differences.decide",
 ];
 
 export interface PermissionHolder {

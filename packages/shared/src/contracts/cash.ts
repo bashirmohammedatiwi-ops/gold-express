@@ -1,0 +1,107 @@
+/** إقفال نقد المندوب: العدّ أولاً، ثم يظهر المطلوب والفرق */
+import { z } from "zod";
+import { NOTES } from "../money.ts";
+import { id, idText, optionalText } from "./fields.ts";
+
+/** المال المطلوب لا يظهر قبل تثبيت العدّ، فلا يكتب أحد الرقم الذي يتوقعه النظام */
+export const CLOSING_ANSWERS = ["agreed", "recount"] as const;
+export type ClosingAnswer = (typeof CLOSING_ANSWERS)[number];
+export const CLOSING_ANSWER_LABELS: Record<ClosingAnswer, string> = {
+  agreed: "أكد المندوب العدّ",
+  recount: "طلب المندوب إعادة العدّ",
+};
+
+export const noteCounts = z
+  .object(
+    Object.fromEntries(
+      NOTES.map((note) => [`${note}`, z.number().int().min(0).max(100_000)]),
+    ) as Record<`${(typeof NOTES)[number]}`, z.ZodNumber>,
+  )
+  .partial();
+
+export const DESK_STATES = ["counted", "waiting", "out", "closed"] as const;
+export type DeskState = (typeof DESK_STATES)[number];
+export const DESK_STATE_LABELS: Record<DeskState, string> = {
+  counted: "عليه فرق",
+  waiting: "ينتظر العدّ",
+  out: "لم يُقفل يومه",
+  closed: "أُقفل",
+};
+
+/** سطر في قائمة اليوم. لا مبلغ فيه قبل الإقفال */
+export const deskRowSchema = z.object({
+  courierId: z.uuid(),
+  courierName: z.string(),
+  state: z.enum(DESK_STATES),
+  closingId: id.nullable(),
+  closedAt: z.string().nullable(),
+  counted: z.number().int().nullable(),
+  difference: z.number().int().nullable(),
+});
+export type DeskRow = z.infer<typeof deskRowSchema>;
+export const deskQuery = z.object({ branchId: idText });
+
+export const cashCountSchema = z.object({
+  notes: noteCounts,
+  total: z.number().int(),
+  countedByName: z.string(),
+  at: z.string(),
+});
+
+export const cashClosingSchema = z.object({
+  id,
+  courierId: z.uuid(),
+  courierName: z.string(),
+  branchName: z.string(),
+  cashierName: z.string(),
+  startedAt: z.string(),
+  counts: z.array(cashCountSchema),
+  shipments: z.number().int(),
+  /** ما قبضه، وما يأخذه منه عن عمولته، وما يبقى ليسلّمه */
+  owed: z.number().int(),
+  commission: z.number().int(),
+  expected: z.number().int(),
+  /** المعتمد، أو آخر عدّ قبل الإقفال */
+  counted: z.number().int(),
+  /** المعدود ناقص المطلوب. السالب نقص */
+  difference: z.number().int(),
+  answer: z.enum(CLOSING_ANSWERS).nullable(),
+  closedAt: z.string().nullable(),
+  witnessName: z.string().nullable(),
+  note: z.string().nullable(),
+  /** متى يحق للمشرف أن يُقفل بلا جواب المندوب */
+  answerUntil: z.string().nullable(),
+  /** ما يستطيع هذا المستخدم فعله الآن */
+  canRecount: z.boolean(),
+  canAnswer: z.boolean(),
+  canWitness: z.boolean(),
+  caseId: id.nullable(),
+});
+export type CashClosing = z.infer<typeof cashClosingSchema>;
+
+export const cashCountBody = z.object({ notes: noteCounts });
+export const closingAnswerBody = z.object({ answer: z.enum(CLOSING_ANSWERS) });
+export const closingWitnessBody = z.object({ note: optionalText(400) });
+
+export const closingListQuery = z.object({
+  branchId: idText.optional(),
+  courierId: z.uuid().optional(),
+  cursor: idText.optional(),
+});
+export const closingRowSchema = z.object({
+  id,
+  courierName: z.string(),
+  branchName: z.string(),
+  cashierName: z.string(),
+  closedAt: z.string(),
+  shipments: z.number().int(),
+  owed: z.number().int(),
+  commission: z.number().int(),
+  counted: z.number().int(),
+  difference: z.number().int(),
+});
+export type ClosingRow = z.infer<typeof closingRowSchema>;
+export const closingListSchema = z.object({
+  items: z.array(closingRowSchema),
+  nextCursor: z.number().int().nullable(),
+});

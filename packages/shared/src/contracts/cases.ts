@@ -1,16 +1,53 @@
-/** القضايا. الآن الفقدان وحده، وبقية الأنواع والتعويض في مرحلة المشاكل */
+/** القضايا: شحنة مفقودة، ونقد ناقص أو زائد. بقية الأنواع والتعويض في مرحلة المشاكل */
 import { z } from "zod";
-import { id, idText } from "./fields.ts";
+import { id, idText, optionalText } from "./fields.ts";
 
-export const CASE_KINDS = ["missing"] as const;
-export const CASE_OUTCOMES = { found: "عُثر عليها", lost: "أُعلن فقدانها" } as const;
+export const CASE_KIND_LABELS = {
+  missing: "شحنة مفقودة",
+  cash_shortage: "نقص في النقد",
+  cash_surplus: "زيادة في النقد",
+} as const;
+export type CaseKind = keyof typeof CASE_KIND_LABELS;
+export const CASE_KINDS = Object.keys(CASE_KIND_LABELS) as [CaseKind, ...CaseKind[]];
+
+export const CASE_OUTCOMES = {
+  found: "عُثر عليها",
+  lost: "أُعلن فقدانها",
+  company_bears: "تحملته الشركة",
+  employee_bears: "تحمله الموظف",
+  cash_found: "وُجد النقد",
+  cash_returned: "عاد لصاحبه",
+} as const;
 export type CaseOutcome = keyof typeof CASE_OUTCOMES;
 export const CASE_OUTCOME_CODES = Object.keys(CASE_OUTCOMES) as [CaseOutcome, ...CaseOutcome[]];
+
+/** قرارات النقد. approve_return موافقة المدير، ثم يصرفها غيره من صندوقه */
+export const CASE_DECISIONS = [
+  "company_bears",
+  "employee_bears",
+  "cash_found",
+  "approve_return",
+  "cash_returned",
+] as const;
+export type CaseDecision = (typeof CASE_DECISIONS)[number];
+export const CASE_DECISION_LABELS: Record<CaseDecision, string> = {
+  company_bears: "تتحمله الشركة",
+  employee_bears: "يتحمله الموظف",
+  cash_found: "وصل النقد إلى صندوقي",
+  approve_return: "وافق على إعادته لصاحبه",
+  cash_returned: "أعدته لصاحبه من صندوقي",
+};
+export const caseDecisionBody = z.object({
+  decision: z.enum(CASE_DECISIONS),
+  note: optionalText(400),
+});
 
 export const caseSchema = z.object({
   id,
   kind: z.enum(CASE_KINDS),
-  number: z.string(),
+  /** رقم الشحنة المفقودة، أو رقم إقفال النقد */
+  number: z.string().nullable(),
+  closingId: id.nullable(),
   branchName: z.string(),
   /** آخر من كانت بعهدته عند فتح القضية */
   heldByName: z.string(),
@@ -20,11 +57,15 @@ export const caseSchema = z.object({
   openedAt: z.string(),
   closedAt: z.string().nullable(),
   outcome: z.enum(CASE_OUTCOME_CODES).nullable(),
+  decisionNote: z.string().nullable(),
+  /** ما يستطيع هذا المستخدم أن يقرره الآن */
+  decisions: z.array(z.enum(CASE_DECISIONS)),
 });
 export type Case = z.infer<typeof caseSchema>;
 export const caseListQuery = z.object({
   branchId: idText.optional(),
   open: z.stringbool().optional(),
+  kind: z.enum(CASE_KINDS).optional(),
   cursor: idText.optional(),
 });
 export const caseListSchema = z.object({

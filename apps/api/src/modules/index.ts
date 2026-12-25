@@ -9,12 +9,14 @@ import { auditModule } from "./audit/audit.routes.ts";
 import { authModule } from "./auth/auth.routes.ts";
 import { branchAlertsModule } from "./branch-alerts/branch-alerts.routes.ts";
 import { casesModule } from "./cases/cases.routes.ts";
+import { cashModule } from "./cash/cash.routes.ts";
 import { courierDaysModule } from "./courier-days/courier-days.routes.ts";
 import { customersModule } from "./customers/customers.routes.ts";
 import { dashboardModule } from "./dashboard/dashboard.routes.ts";
 import { dispatchModule } from "./dispatch/dispatch.routes.ts";
 import { merchantsModule } from "./merchants/merchants.routes.ts";
 import { moduleSwitchesModule } from "./module-switches/module-switches.routes.ts";
+import { moneyModule } from "./money/money.routes.ts";
 import { organizationModule } from "./organization/organization.routes.ts";
 import { pricesModule } from "./prices/prices.routes.ts";
 import { rolesModule } from "./roles/roles.routes.ts";
@@ -38,7 +40,9 @@ export const MODULES: readonly Module[] = [
   shipmentsModule,
   workRulesModule,
   tripsModule,
+  moneyModule,
   casesModule,
+  cashModule,
   courierDaysModule,
   dispatchModule,
   scansModule,

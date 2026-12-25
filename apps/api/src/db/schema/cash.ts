@@ -1,0 +1,83 @@
+/** نقد المندوبين: إقفال كل منهم، وكل عدّ فيه كما كُتب */
+import { CLOSING_ANSWERS, type NoteCounts } from "@dahab/shared";
+import { sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  smallint,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { amount, instant } from "./columns.ts";
+import { branches } from "./organization.ts";
+import { users } from "./users.ts";
+
+export const cashClosings = pgTable(
+  "cash_closings",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    courierId: uuid("courier_id")
+      .notNull()
+      .references(() => users.id),
+    courierName: text("courier_name").notNull(),
+    branchId: integer("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    /** من استلم النقد، ويدخل في صندوقه */
+    cashierId: uuid("cashier_id")
+      .notNull()
+      .references(() => users.id),
+    cashierName: text("cashier_name").notNull(),
+    startedAt: instant("started_at").notNull().defaultNow(),
+    /** ما بذمته عند أول عدّ، وعدد شحناته، وما يُخصم له من عمولته */
+    owed: amount("owed").notNull(),
+    shipments: integer("shipments").notNull(),
+    commission: amount("commission").notNull(),
+    /** المعتمد. null حتى يُقفل */
+    counted: amount("counted"),
+    answer: text("answer", { enum: CLOSING_ANSWERS }),
+    answeredAt: instant("answered_at"),
+    closedAt: instant("closed_at"),
+    /** من حضر الإقفال أو أعاد العدّ، إذا بقي فرق */
+    witnessId: uuid("witness_id").references(() => users.id),
+    witnessName: text("witness_name"),
+    note: text("note"),
+  },
+  (t) => [
+    index("cash_closings_branch_idx").on(t.branchId, t.id),
+    index("cash_closings_courier_idx").on(t.courierId, t.id),
+    uniqueIndex("cash_closings_one_open").on(t.courierId).where(sql`${t.closedAt} is null`),
+    check("cash_closings_closed", sql`(${t.closedAt} is null) = (${t.counted} is null)`),
+    // لا يستلم المندوب نقد نفسه، ولا يشهد المحاسب لنفسه
+    check(
+      "cash_closings_other_people",
+      sql`${t.cashierId} <> ${t.courierId} and ${t.witnessId} <> ${t.cashierId}
+        and ${t.witnessId} <> ${t.courierId}`,
+    ),
+  ],
+);
+
+/** كل عدّ بالفئات. لا يُعدّل ولا يُمسح */
+export const cashCounts = pgTable(
+  "cash_counts",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    closingId: integer("closing_id")
+      .notNull()
+      .references(() => cashClosings.id),
+    position: smallint("position").notNull(),
+    notes: jsonb("notes").$type<NoteCounts>().notNull(),
+    total: amount("total").notNull(),
+    countedBy: uuid("counted_by")
+      .notNull()
+      .references(() => users.id),
+    countedByName: text("counted_by_name").notNull(),
+    at: instant("at").notNull().defaultNow(),
+  },
+  (t) => [unique("cash_counts_position").on(t.closingId, t.position)],
+);

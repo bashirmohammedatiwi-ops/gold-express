@@ -32,6 +32,8 @@ export const AUDIT_ACTIONS = {
   "courier.leave_removed": "ألغى إجازة مندوب",
   "courier.day_closed": "شهد على إقفال يوم مندوب",
   "courier.day_reopened": "أعاد فتح يوم مندوب",
+  "cash.courier_closed": "أقفل نقد مندوب",
+  "cash.difference_decided": "قرر في فرق نقد",
   "station.created": "أضاف محطة",
   "station.updated": "عدّل محطة",
   "merchant.created": "أضاف تاجراً",
@@ -127,7 +129,11 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   load: "أكثر حمولة",
   areas: "المناطق",
   kept: "بقي معه",
-  value: "قيمة ما بقي",
+  value: "القيمة (د.ع)",
+  counted: "المعدود",
+  difference: "الفرق",
+  cashier: "المحاسب",
+  decision: "القرار",
 };
 
 /** أول كلمة في رمز الحركة، وبها يُفلتر السجل */
@@ -143,6 +149,7 @@ export const AUDIT_GROUP_LABELS = {
   holiday: "العطل",
   trip: "الرحلات",
   courier: "المندوبون",
+  cash: "النقد",
   merchant: "التجار",
   store: "المتاجر",
   agreement: "الأسعار المتفق عليها",

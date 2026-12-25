@@ -38,6 +38,28 @@ export const WORK_RULES = {
     max: 12,
   },
   lateTripHours: { label: "رحلة تأخرت عن موعدها", unit: "ساعات", initial: 6, min: 1, max: 240 },
+  courierCommission: {
+    label: "عمولة المندوب عن كل تسليم",
+    unit: "د.ع",
+    initial: 2000,
+    min: 0,
+    max: 100_000,
+  },
+  cashAnswerMinutes: {
+    label: "انتظار جواب المندوب عن فرق نقده",
+    unit: "دقائق",
+    initial: 10,
+    min: 0,
+    max: 120,
+  },
+  waiveLimit: {
+    label: "أكبر نقص يعفيه مدير الفرع",
+    unit: "د.ع",
+    initial: 50_000,
+    min: 0,
+    max: 100_000_000,
+  },
+  returnFee: { label: "أجرة الراجع على التاجر", unit: "د.ع", initial: 0, min: 0, max: 100_000 },
   openTripHours: { label: "رحلة وصلت ولم تُطابق", unit: "ساعات", initial: 3, min: 1, max: 72 },
 } as const satisfies Record<string, NumberRule>;
 
