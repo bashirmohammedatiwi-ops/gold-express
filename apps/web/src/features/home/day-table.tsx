@@ -1,0 +1,52 @@
+import type { DayFlow } from "@dahab/shared";
+import { Panel, PanelTitle } from "@/components/ui";
+import { formatNumber } from "@/lib/format";
+
+const ROWS: [keyof DayFlow, string][] = [
+  ["created", "شحنات جديدة"],
+  ["outForDelivery", "خرجت للتوصيل"],
+  ["delivered", "سُلّمت"],
+  ["forced", "منها بقرار مدير الفرع"],
+  ["failed", "محاولات لم تنجح"],
+  ["returned", "راجعة للتجار"],
+  ["collected", "المقبوض من الزبائن (د.ع)"],
+];
+
+/** اليوم لم ينتهِ وما قبله كامل، فنعرض الرقمين بلا نسبة تغيير تخدع */
+export function DayTable({
+  data: { flow, previous },
+  isToday = true,
+}: {
+  data: { flow: DayFlow; previous: DayFlow };
+  isToday?: boolean;
+}) {
+  return (
+    <Panel>
+      <PanelTitle>{isToday ? "أرقام اليوم" : "أرقام اليوم المختار"}</PanelTitle>
+      <table className="w-full">
+        <thead className="text-xs text-muted">
+          <tr>
+            <td className="px-5 pt-3" />
+            <th scope="col" className="px-2 pt-3 text-start font-medium">
+              {isToday ? "حتى الآن" : "اليوم المختار"}
+            </th>
+            <th scope="col" className="px-5 pt-3 text-start font-medium">
+              {isToday ? "أمس كاملاً" : "اليوم الذي قبله"}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {ROWS.map(([key, label]) => (
+            <tr key={key} className="border-b border-line last:border-0">
+              <th scope="row" className="px-5 py-2.5 text-start font-normal">
+                {label}
+              </th>
+              <td className="figure px-2 text-base">{formatNumber(flow[key])}</td>
+              <td className="px-5 text-muted tabular-nums">{formatNumber(previous[key])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Panel>
+  );
+}

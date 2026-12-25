@@ -33,7 +33,6 @@ export const placementSchema = z.object(placementFields).superRefine(checkPlacem
 export const userCreateBody = z
   .object({ fullName: text(120, 3), phone: phoneSchema, ...placementFields })
   .superRefine(checkPlacement);
-export type UserInput = z.input<typeof userCreateBody>;
 
 /** الدور والنطاق يتغيران معاً دائماً، فلا يبقى مستخدم بنطاق لا يناسب دوره */
 export const userUpdateBody = z

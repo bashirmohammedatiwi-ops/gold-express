@@ -25,7 +25,7 @@ export const shipmentsModule: Module = {
   name: "shipments",
   register(app, { db, config, events }) {
     const reader = new ShipmentReader(db, config.WEB_ORIGIN);
-    const writer = new ShipmentWriter(db, events, config.WEB_ORIGIN);
+    const writer = new ShipmentWriter(db, events);
     const operations = new OperationsService(db, events);
 
     app.get(

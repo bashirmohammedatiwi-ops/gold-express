@@ -252,7 +252,9 @@ describe("من يوافق", () => {
     await floor(true, 3000);
     const rates = [to(4000, { areaId: center })];
     const id = await propose({ rates, returnFee: 0 });
-    expect((await file(id)).impact.needsCompany).toBe(true);
+    const opened = await file(id);
+    expect(opened.impact.needsCompany).toBe(true);
+    expect(opened.rates[0]).toMatchObject({ areaId: center, governorate: "basra" });
     await ok(admin, "PUT", "/api/price-floors", { kind: "return", minFee: 1000 });
     expect((await file(id)).impact.needsCompany).toBe(true);
     const fair = await propose({ rates, returnFee: 1000 });

@@ -49,7 +49,6 @@ export const shipmentCreateBody = z.object({
   reference: optionalText(60),
   ...shipmentFields,
 });
-export type ShipmentInput = z.input<typeof shipmentCreateBody>;
 export const shipmentUpdateBody = z
   .object({
     ...shipmentFields,
@@ -120,6 +119,7 @@ export const shipmentEventSchema = z.object({
 export type ShipmentEvent = z.infer<typeof shipmentEventSchema>;
 
 export const shipmentSchema = shipmentSummarySchema.extend({
+  storeId: id.nullable(),
   areaId: id.nullable(),
   address: z.string(),
   hasSecondPhone: z.boolean(),
@@ -131,7 +131,6 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   fee: z.number().int().nullable(),
   /** لمن يحق له رؤية الأسعار فقط */
   pricing: pricingSchema.nullable(),
-  trackingUrl: z.string(),
   events: z.array(shipmentEventSchema),
   /** ما يستطيع هذا المستخدم فعله الآن */
   operations: z.array(z.enum(OPERATION_CODES)),
@@ -146,6 +145,7 @@ export const operationResultSchema = z.object({
   holderName: z.string().nullable(),
 });
 export const phonesSchema = z.object({ phone: z.string(), phone2: z.string().nullable() });
+export type Phones = z.infer<typeof phonesSchema>;
 
 export const shipmentListQuery = z.object({
   /** رقم الشحنة أو الوصل أو الهاتف أو اسم التاجر */

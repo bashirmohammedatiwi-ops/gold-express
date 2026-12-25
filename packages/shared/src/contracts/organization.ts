@@ -27,7 +27,6 @@ export const branchCreateBody = z.object({
   address: optionalText(300),
 });
 export const branchUpdateBody = branchCreateBody.extend({ isActive: z.boolean() }).partial();
-export type BranchInput = z.input<typeof branchCreateBody>;
 
 export const branchSchema = z.object({
   id,

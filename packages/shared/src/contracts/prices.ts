@@ -67,6 +67,7 @@ export const pricePreviewSchema = z.object({
   before: z.number().int(),
   after: z.number().int(),
 });
+export type PricePreview = z.infer<typeof pricePreviewSchema>;
 
 /**
  * الأجرة كلها إيراد الشركة، والفروع لا تطلب بعضها شيئاً.
@@ -96,3 +97,4 @@ export const quoteSchema = z.object({
   /** لمن يحق له رؤية الأسعار فقط */
   pricing: pricingSchema.nullable(),
 });
+export type Quote = z.infer<typeof quoteSchema>;

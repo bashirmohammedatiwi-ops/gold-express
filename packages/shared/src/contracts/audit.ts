@@ -1,12 +1,10 @@
 /** سجل التغييرات */
 import { z } from "zod";
-import { AUDIT_ACTION_CODES } from "../audit-actions.ts";
+import { AUDIT_ACTION_CODES, AUDIT_GROUPS } from "../audit-actions.ts";
 import { idText } from "./fields.ts";
 
 export const auditListQuery = z.object({
-  group: z
-    .enum(["auth", "branch", "region", "user", "merchant", "area", "price", "shipment", "station"])
-    .optional(),
+  group: z.enum(AUDIT_GROUPS).optional(),
   branchId: idText.optional(),
   userId: z.uuid().optional(),
   cursor: z.coerce.number().int().positive().optional(),

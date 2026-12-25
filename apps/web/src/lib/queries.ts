@@ -1,4 +1,29 @@
-import type { AuditList, Branch, Me, Overview, Region, SessionInfo, UserList } from "@dahab/shared";
+import type {
+  AgreementCounts,
+  AgreementFile,
+  AgreementList,
+  Area,
+  AuditList,
+  Branch,
+  BranchBoard,
+  BranchCourier,
+  Me,
+  MerchantFile,
+  MerchantList,
+  Overview,
+  Price,
+  PriceFloor,
+  PriceList,
+  Region,
+  Role,
+  SecurityEvent,
+  SessionInfo,
+  Shares,
+  Shipment,
+  ShipmentList,
+  Station,
+  UserList,
+} from "@dahab/shared";
 import {
   infiniteQueryOptions,
   queryOptions,
@@ -13,10 +38,74 @@ export const meQuery = queryOptions({
   queryFn: () => api<Me>("/auth/me"),
   staleTime: 60_000,
 });
-export const overviewQuery = queryOptions({
-  queryKey: ["overview"],
-  queryFn: () => api<Overview>("/overview"),
+type DayFilters = { regionId?: string; branchId?: string | number; day?: string };
+/** بلا فلتر: كل ما في نطاق المستخدم اليوم. تتجدد وحدها لأن اللوحة تبقى مفتوحة طول اليوم */
+export const overviewQuery = (filters: DayFilters = {}) =>
+  queryOptions({
+    queryKey: ["overview", filters],
+    queryFn: () => api<Overview>(`/overview${queryString(filters)}`),
+    refetchInterval: 60_000,
+  });
+export const branchBoardQuery = (
+  filters: DayFilters & { q?: string; show?: string; page: string | number; size: number },
+) =>
+  queryOptions({
+    queryKey: ["overview", "branches", filters],
+    queryFn: () => api<BranchBoard>(`/overview/branches${queryString(filters)}`),
+    refetchInterval: 60_000,
+  });
+export const couriersQuery = (branchId: number) =>
+  queryOptions({
+    queryKey: ["couriers", branchId],
+    queryFn: () => api<BranchCourier[]>(`/branches/${branchId}/couriers`),
+    refetchInterval: 60_000,
+  });
+export const stationsQuery = queryOptions({
+  queryKey: ["stations"],
+  queryFn: () => api<Station[]>("/stations"),
 });
+export const areasQuery = queryOptions({
+  queryKey: ["areas"],
+  queryFn: () => api<Area[]>("/areas"),
+  staleTime: 300_000,
+});
+export const priceListsQuery = queryOptions({
+  queryKey: ["price-lists"],
+  queryFn: () => api<PriceList[]>("/price-lists"),
+});
+/** null: السعر العام */
+export const pricesQuery = (priceListId: number | null) =>
+  queryOptions({
+    queryKey: ["prices", priceListId],
+    queryFn: () => api<Price[]>(`/prices${queryString({ priceListId })}`),
+  });
+export const priceFloorsQuery = queryOptions({
+  queryKey: ["price-floors"],
+  queryFn: () => api<PriceFloor[]>("/price-floors"),
+});
+export const agreementCountsQuery = queryOptions({
+  queryKey: ["agreements", "counts"],
+  queryFn: () => api<AgreementCounts>("/agreements/counts"),
+});
+export const agreementQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["agreement", id],
+    queryFn: () => api<AgreementFile>(`/agreements/${id}`),
+  });
+export const rolesQuery = queryOptions({
+  queryKey: ["roles"],
+  queryFn: () => api<Role[]>("/roles"),
+  staleTime: 300_000,
+});
+export const sharesQuery = queryOptions({
+  queryKey: ["fee-shares"],
+  queryFn: () => api<Shares[]>("/fee-shares"),
+});
+export const shipmentQuery = (number: string) =>
+  queryOptions({
+    queryKey: ["shipment", number],
+    queryFn: () => api<Shipment>(`/shipments/${number}`),
+  });
 export const branchesQuery = queryOptions({
   queryKey: ["branches"],
   queryFn: () => api<Branch[]>("/branches"),
@@ -30,6 +119,16 @@ export const sessionsQuery = queryOptions({
   queryFn: () => api<SessionInfo[]>("/auth/sessions"),
 });
 
+export const securityQuery = queryOptions({
+  queryKey: ["security"],
+  queryFn: () => api<SecurityEvent[]>("/auth/security"),
+});
+export const merchantQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["merchant", id],
+    queryFn: () => api<MerchantFile>(`/merchants/${id}`),
+  });
+
 type Filters = Record<string, string>;
 export const usersQuery = (filters: Filters) =>
   infiniteQueryOptions({
@@ -37,6 +136,30 @@ export const usersQuery = (filters: Filters) =>
     queryFn: ({ pageParam }) =>
       api<UserList>(`/users${queryString({ ...filters, cursor: pageParam })}`),
     initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
+export const shipmentsQuery = (filters: Filters) =>
+  infiniteQueryOptions({
+    queryKey: ["shipments", filters],
+    queryFn: ({ pageParam }) =>
+      api<ShipmentList>(`/shipments${queryString({ ...filters, cursor: pageParam })}`),
+    initialPageParam: null as number | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
+export const merchantsQuery = (filters: Filters) =>
+  infiniteQueryOptions({
+    queryKey: ["merchants", filters],
+    queryFn: ({ pageParam }) =>
+      api<MerchantList>(`/merchants${queryString({ ...filters, cursor: pageParam })}`),
+    initialPageParam: null as number | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
+export const agreementsQuery = (filters: Filters) =>
+  infiniteQueryOptions({
+    queryKey: ["agreements", filters],
+    queryFn: ({ pageParam }) =>
+      api<AgreementList>(`/agreements${queryString({ ...filters, cursor: pageParam })}`),
+    initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextCursor,
   });
 export const auditQuery = (filters: Filters) =>

@@ -1,0 +1,91 @@
+"use client";
+
+import { GOVERNORATES, type Governorate } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import type { ComponentProps } from "react";
+import { branchesQuery } from "@/lib/queries";
+import { FilterSelect, SelectField } from "./ui";
+
+export const GOVERNORATE_LIST = Object.entries(GOVERNORATES) as [Governorate, string][];
+
+export function NamedOptions({ items }: { items: readonly { id: number; name: string }[] }) {
+  return items.map(({ id, name }) => (
+    <option key={id} value={id}>
+      {name}
+    </option>
+  ));
+}
+
+export function LabelOptions({ labels }: { labels: Record<string, string> }) {
+  return Object.entries(labels).map(([value, label]) => (
+    <option key={value} value={value}>
+      {label}
+    </option>
+  ));
+}
+
+/** يبدأ فارغاً ولا يقبل الفراغ جواباً */
+export const ChooseOption = () => (
+  <option value="" disabled>
+    اختر
+  </option>
+);
+
+type FieldProps = Omit<ComponentProps<typeof SelectField>, "children" | "label"> & {
+  label?: string;
+};
+
+export const GovernorateField = (props: FieldProps) => (
+  <SelectField label="المحافظة" name="governorate" required {...props}>
+    <ChooseOption />
+    <LabelOptions labels={GOVERNORATES} />
+  </SelectField>
+);
+
+/** every: نص خيار «كل الفروع» حيث يصح، وبدونه الفرع إلزامي ويُختار وحده إذا كان واحداً */
+export function BranchField({
+  every,
+  defaultValue,
+  ...props
+}: FieldProps & { every?: string; defaultValue?: number | string | undefined }) {
+  const branches = useQuery(branchesQuery).data ?? [];
+  const only = branches.length === 1 ? branches[0]?.id : undefined;
+  return (
+    <SelectField
+      // القائمة تصل بعد رسم النموذج، فنعيد الرسم حتى يثبت الاختيار
+      key={branches.length}
+      label="الفرع"
+      name="branchId"
+      required={every === undefined}
+      {...props}
+      {...(props.value === undefined
+        ? { defaultValue: defaultValue || (every === undefined ? only : undefined) || "" }
+        : {})}
+    >
+      {every === undefined ? <ChooseOption /> : <option value="">{every}</option>}
+      <NamedOptions items={branches} />
+    </SelectField>
+  );
+}
+
+/** لا يظهر لمن يرى فرعاً واحداً */
+export function BranchFilter({
+  value,
+  onChange,
+  label = "الفرع",
+  every = "كل الفروع",
+}: {
+  value: string;
+  onChange: (branchId: string) => void;
+  label?: string;
+  every?: string;
+}) {
+  const branches = useQuery(branchesQuery).data ?? [];
+  if (branches.length < 2) return null;
+  return (
+    <FilterSelect label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">{every}</option>
+      <NamedOptions items={branches} />
+    </FilterSelect>
+  );
+}

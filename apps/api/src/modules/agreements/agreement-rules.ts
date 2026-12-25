@@ -12,9 +12,10 @@ import type { AgreementRow } from "./agreement-view.ts";
 
 function describeRate(rate: Agreement["rates"][number]): string {
   const from = rate.originBranchName ?? "كل الفروع";
-  const zone = rate.isCenter === null ? "" : `، ${zoneName(rate.isCenter)}`;
-  const to =
-    rate.areaName ?? (rate.governorate ? `${GOVERNORATES[rate.governorate]}${zone}` : "كل المناطق");
+  const part = rate.areaName ?? (rate.isCenter === null ? null : zoneName(rate.isCenter));
+  const to = rate.governorate
+    ? [GOVERNORATES[rate.governorate], part].filter(Boolean).join("، ")
+    : "كل المناطق";
   return `من ${from} إلى ${to}: ${rate.fee}`;
 }
 

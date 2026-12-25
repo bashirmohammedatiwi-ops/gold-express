@@ -1,0 +1,41 @@
+"use client";
+
+import { OPERATIONS, type Operation, type Shipment } from "@dahab/shared";
+import { useState } from "react";
+import { Button, Panel, PanelTitle } from "@/components/ui";
+import { OperationDialog } from "./operation-dialog";
+
+const DANGEROUS: readonly Operation[] = ["cancel", "declare_lost"];
+
+/** ما يسمح به السيرفر لهذا المستخدم على هذه الشحنة الآن */
+export function OperationsPanel({ shipment }: { shipment: Shipment }) {
+  const [operation, setOperation] = useState<Operation>();
+  return (
+    <Panel>
+      <PanelTitle>المسموح لك الآن</PanelTitle>
+      <div className="flex flex-col gap-3 p-5">
+        {shipment.operations.map((code) => (
+          <Button
+            key={code}
+            variant={DANGEROUS.includes(code) ? "danger" : "secondary"}
+            onClick={() => setOperation(code)}
+          >
+            {OPERATIONS[code].label}
+          </Button>
+        ))}
+        {shipment.operations.length === 0 && (
+          <p className="text-muted">
+            لا توجد عملية لدورك في هذه الحالة. المخزن والمندوب يحركانها بالمسح.
+          </p>
+        )}
+      </div>
+      {operation && (
+        <OperationDialog
+          shipment={shipment}
+          operation={operation}
+          onClose={() => setOperation(undefined)}
+        />
+      )}
+    </Panel>
+  );
+}

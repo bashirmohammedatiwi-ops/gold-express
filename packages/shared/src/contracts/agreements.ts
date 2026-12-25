@@ -3,21 +3,21 @@ import { z } from "zod";
 import { amount, governorate, id, idText, instant, optionalText, text } from "./fields.ts";
 
 /** سطر واحد: من فرع أو من كل الفروع، إلى منطقة أو محافظة أو كل الوجهات. الأدق يفوز */
-export const agreementRateBody = z
-  .object({
-    /** null من كل الفروع */
-    originBranchId: id.nullable(),
-    areaId: id.nullable(),
-    governorate: governorate.nullable(),
-    /** مركز المحافظة أو أطرافها، وnull يشمل الاثنين */
-    isCenter: z.boolean().nullable(),
-    fee: amount.min(1, "الأجرة أكبر من صفر"),
-  })
-  .refine((rate) => rate.areaId === null || rate.governorate === null, {
+const rate = z.object({
+  /** null من كل الفروع */
+  originBranchId: id.nullable(),
+  areaId: id.nullable(),
+  governorate: governorate.nullable(),
+  /** مركز المحافظة أو أطرافها، وnull يشمل الاثنين */
+  isCenter: z.boolean().nullable(),
+  fee: amount.min(1, "الأجرة أكبر من صفر"),
+});
+const agreementRateBody = rate
+  .refine((row) => row.areaId === null || row.governorate === null, {
     path: ["areaId"],
     message: "اختر منطقة أو محافظة، وليس الاثنين",
   })
-  .refine((rate) => rate.isCenter === null || rate.governorate !== null, {
+  .refine((row) => row.isCenter === null || row.governorate !== null, {
     path: ["governorate"],
     message: "اختر المحافظة",
   });
@@ -49,7 +49,6 @@ export const agreementDecisionBody = z.object({
 export const agreementEndBody = z.object({ endsAt: instant, reason: text(400, 3) });
 
 export const AGREEMENT_STATUSES = ["pending", "awaiting_merchant", "agreed", "rejected"] as const;
-export type AgreementStatus = (typeof AGREEMENT_STATUSES)[number];
 
 /** ما يظهر للمستخدم: الحالة مع موقعها من اليوم */
 export const AGREEMENT_STATE_LABELS = {
@@ -95,9 +94,8 @@ export const agreementSchema = z.object({
   returnFee: z.number().int().nullable(),
   reason: z.string(),
   rates: z.array(
-    agreementRateBody.and(
-      z.object({ areaName: z.string().nullable(), originBranchName: z.string().nullable() }),
-    ),
+    // سطر المنطقة يُعرض مع محافظتها، لأن أسماء المناطق تتكرر
+    rate.extend({ areaName: z.string().nullable(), originBranchName: z.string().nullable() }),
   ),
   preparedByName: z.string(),
   preparedAt: z.string(),

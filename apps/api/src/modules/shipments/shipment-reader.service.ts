@@ -18,7 +18,7 @@ import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchIdsOfRegion, escapeLike, IS_LATE, shipmentsInScope } from "../../lib/scope.ts";
-import { SUMMARY, toSummary, trackingUrl, viewShipment } from "./shipment-view.ts";
+import { SUMMARY, toSummary, viewShipment } from "./shipment-view.ts";
 
 /**
  * كل طريق بحث له فهرسه، ونجمعها بـ union بدل or،
@@ -95,7 +95,7 @@ export class ShipmentReader {
   }
 
   get(actor: Actor, number: string): Promise<Shipment> {
-    return this.#db.asActor(actor, (tx) => viewShipment(tx, actor, number, this.#webOrigin));
+    return this.#db.asActor(actor, (tx) => viewShipment(tx, actor, number));
   }
 
   /** كل كشف لرقم الزبون يُسجل باسم صاحبه */
@@ -144,7 +144,7 @@ export class ShipmentReader {
         pieces: row.pieces,
         allowOpen: row.allowOpen,
         notes: row.notes,
-        trackingUrl: trackingUrl(this.#webOrigin, row),
+        trackingUrl: `${this.#webOrigin}/t/${row.trackingToken}`,
       }));
     });
   }

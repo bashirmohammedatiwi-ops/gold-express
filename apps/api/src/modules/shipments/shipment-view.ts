@@ -78,16 +78,7 @@ export function pricingOf(
   };
 }
 
-/** رابط الزبون. الرمز عشوائي، فلا يُخمَّن من رقم الشحنة */
-export const trackingUrl = (webOrigin: string, row: { trackingToken: string }) =>
-  `${webOrigin}/t/${row.trackingToken}`;
-
-export async function viewShipment(
-  tx: Tx,
-  actor: Actor,
-  number: string,
-  webOrigin: string,
-): Promise<Shipment> {
+export async function viewShipment(tx: Tx, actor: Actor, number: string): Promise<Shipment> {
   const [found] = await tx
     .select({ summary: SUMMARY, row: shipments })
     .from(shipments)
@@ -109,6 +100,7 @@ export async function viewShipment(
 
   return {
     ...toSummary(summary),
+    storeId: row.storeId,
     areaId: row.areaId,
     address: row.address,
     declaredValue: row.declaredValue,
@@ -119,7 +111,6 @@ export async function viewShipment(
     allowOpen: row.allowOpen,
     fee: row.fee,
     pricing: pricingOf(actor, row),
-    trackingUrl: trackingUrl(webOrigin, row),
     events: events.map(
       ({ event, branchName }): ShipmentEvent => ({
         id: event.id,

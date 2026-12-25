@@ -1,0 +1,172 @@
+"use client";
+
+import clsx from "clsx";
+import { Search } from "lucide-react";
+import {
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+  useId,
+} from "react";
+
+const CONTROL =
+  "h-11 w-full rounded-control border bg-panel px-3 text-ink placeholder:text-muted disabled:bg-sand";
+
+/** لفلاتر الرأس اللازوردي */
+export const CONTROL_ON_BRAND =
+  "h-11 w-full rounded-control border border-white/30 bg-brand-deep px-3 text-white scheme-dark";
+
+function Field({
+  id,
+  label,
+  hint,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint?: ReactNode;
+  error?: string | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="font-semibold">
+        {label}
+      </label>
+      {children}
+      {(error || hint) && (
+        <p id={`${id}-note`} className={clsx("text-xs", error ? "text-bad" : "text-muted")}>
+          {error ?? hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface FieldProps {
+  label: string;
+  hint?: ReactNode;
+  error?: string | undefined;
+}
+
+const fieldAria = (id: string, error: string | undefined, hint: ReactNode) => ({
+  id,
+  "aria-invalid": error ? true : undefined,
+  "aria-describedby": error || hint ? `${id}-note` : undefined,
+});
+
+export function TextField({
+  label,
+  hint,
+  error,
+  className,
+  ...props
+}: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId();
+  return (
+    <Field id={id} label={label} hint={hint} error={error}>
+      <input
+        {...props}
+        {...fieldAria(id, error, hint)}
+        className={clsx(
+          CONTROL,
+          error ? "border-bad" : "border-control-line",
+          // الأرقام والرموز تُكتب من اليسار، لكنها تبقى محاذية لليمين مع بقية النموذج
+          props.dir === "ltr" && "text-right",
+          className,
+        )}
+      />
+    </Field>
+  );
+}
+
+export function TextArea({
+  label,
+  hint,
+  error,
+  ...props
+}: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId();
+  return (
+    <Field id={id} label={label} hint={hint} error={error}>
+      <textarea
+        rows={3}
+        {...props}
+        {...fieldAria(id, error, hint)}
+        className={clsx(CONTROL, "h-auto! py-2", error ? "border-bad" : "border-control-line")}
+      />
+    </Field>
+  );
+}
+
+export function SelectField({
+  label,
+  hint,
+  error,
+  children,
+  ...props
+}: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
+  const id = useId();
+  return (
+    <Field id={id} label={label} hint={hint} error={error}>
+      <select
+        {...props}
+        {...fieldAria(id, error, hint)}
+        className={clsx(CONTROL, error ? "border-bad" : "border-control-line")}
+      >
+        {children}
+      </select>
+    </Field>
+  );
+}
+
+export function FilterSelect({
+  label,
+  onBrand = false,
+  className,
+  children,
+  ...props
+}: { label: string; onBrand?: boolean } & SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select
+      {...props}
+      aria-label={label}
+      className={clsx(
+        onBrand ? CONTROL_ON_BRAND : [CONTROL, "border-control-line"],
+        "sm:w-44",
+        className,
+      )}
+    >
+      {children}
+    </select>
+  );
+}
+
+export function SearchInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="relative w-full sm:w-80">
+      <Search
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted"
+      />
+      <input
+        type="search"
+        aria-label={label}
+        placeholder={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={clsx(CONTROL, "border-control-line ps-9")}
+      />
+    </div>
+  );
+}

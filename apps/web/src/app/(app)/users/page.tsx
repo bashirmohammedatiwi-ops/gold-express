@@ -1,135 +1,99 @@
 "use client";
 
-import {
-  type Branch,
-  can,
-  GRANTABLE_ROLES,
-  type Region,
-  ROLE_HINTS,
-  ROLE_LABELS,
-  ROLE_SCOPES,
-  ROLES,
-  type Role,
-  requiresMfa,
-  SCOPE_LABELS,
-  type Scope,
-  type User,
-  type UserWithPassword,
-} from "@dahab/shared";
+import { can, SCOPE_LABELS, type User, type UserWithPassword } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { type FormEvent, Suspense, useEffect, useState } from "react";
+import { useState } from "react";
+import { BranchFilter } from "@/components/choices";
 import {
   Badge,
   Button,
-  CopyButton,
-  Dialog,
   FilterSelect,
-  FormError,
-  fieldErrors,
   ListState,
   LoadMore,
-  Notice,
-  PageHeader,
+  Page,
   Panel,
   SearchInput,
-  SelectField,
   Table,
-  TextField,
+  Toggle,
 } from "@/components/ui";
-import { api, queryString } from "@/lib/api";
+import { PasswordDialog } from "@/features/users/password-dialog";
+import { UserDialog } from "@/features/users/user-dialog";
+import { useFilters, useSearchText } from "@/lib/filters";
 import { formatDateTime } from "@/lib/format";
-import { branchesQuery, regionsQuery, useMe, usersQuery, useSave } from "@/lib/queries";
+import { rolesQuery, useMe, usersQuery } from "@/lib/queries";
+
+const PENDING = { mfa: "بلا تحقق بخطوتين", first_login: "لم يدخلوا بعد" };
 
 export default function UsersPage() {
-  return (
-    <Suspense>
-      <Users />
-    </Suspense>
-  );
-}
-
-function Users() {
   const me = useMe();
-  const canWrite = can(me.role, "users.write");
-  const router = useRouter();
-  const params = useSearchParams();
-  const [search, setSearch] = useState("");
-  const [debounced, setDebounced] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(search.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  // الفلاتر في العنوان، فيمكن فتحها من شاشة أخرى أو إرسال الرابط لزميل
-  const filters = {
-    role: params.get("role") ?? "",
-    branchId: params.get("branchId") ?? "",
-    status: params.get("status") ?? "",
-  };
-  const setFilter = (change: Partial<typeof filters>) =>
-    router.replace(`/users${queryString({ ...filters, ...change })}`, { scroll: false });
-
+  const canWrite = can(me, "users.write");
+  const search = useSearchText();
+  const [filters, setFilters] = useFilters("role", "branchId", "status", "pending");
   const query = useInfiniteQuery({
-    ...usersQuery({ ...filters, q: debounced }),
+    ...usersQuery({ ...filters, q: search.settled }),
     placeholderData: keepPreviousData,
   });
-  const branches = useQuery(branchesQuery);
-  const regions = useQuery(regionsQuery);
+  const roles = useQuery(rolesQuery).data ?? [];
   const users = query.data?.pages.flatMap((page) => page.items) ?? [];
   const [open, setOpen] = useState<"new" | User>();
   const [issued, setIssued] = useState<UserWithPassword>();
 
   return (
-    <>
-      <PageHeader title="المستخدمون" description="الدور يحدد ما يفعله الشخص، والنطاق يحدد ما يراه.">
-        {canWrite && (
+    <Page
+      title="الفريق"
+      description="الدور يحدد ما يفعله الشخص، والنطاق يحدد ما يراه."
+      actions={
+        canWrite && (
           <Button onClick={() => setOpen("new")}>
             <Plus aria-hidden className="size-4" />
             مستخدم جديد
           </Button>
-        )}
-      </PageHeader>
+        )
+      }
+    >
       <Panel>
-        <div className="flex flex-wrap gap-2 border-b border-line p-3">
-          <SearchInput label="الاسم أو رقم الموبايل" value={search} onChange={setSearch} />
+        <div className="flex flex-wrap gap-2.5 border-b border-line p-4">
+          <SearchInput
+            label="الاسم أو رقم الموبايل"
+            value={search.text}
+            onChange={search.setText}
+          />
           <FilterSelect
             label="الدور"
             value={filters.role}
-            onChange={(event) => setFilter({ role: event.target.value })}
+            onChange={(event) => setFilters({ role: event.target.value })}
           >
             <option value="">كل الأدوار</option>
-            {ROLES.map((role) => (
-              <option key={role} value={role}>
-                {ROLE_LABELS[role]}
+            {roles.map((role) => (
+              <option key={role.key} value={role.key}>
+                {role.label}
               </option>
             ))}
           </FilterSelect>
-          {(branches.data?.length ?? 0) > 1 && (
-            <FilterSelect
-              label="الفرع"
-              value={filters.branchId}
-              onChange={(event) => setFilter({ branchId: event.target.value })}
-            >
-              <option value="">كل الفروع</option>
-              {branches.data?.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                </option>
-              ))}
-            </FilterSelect>
-          )}
+          <BranchFilter
+            value={filters.branchId}
+            onChange={(branchId) => setFilters({ branchId })}
+          />
           <FilterSelect
             label="الحالة"
             value={filters.status}
-            onChange={(event) => setFilter({ status: event.target.value })}
+            onChange={(event) => setFilters({ status: event.target.value })}
             className="sm:w-36!"
           >
             <option value="">كل الحالات</option>
             <option value="active">فعال</option>
             <option value="inactive">متوقف</option>
           </FilterSelect>
+          {Object.entries(PENDING).map(([key, label]) => (
+            <Toggle
+              key={key}
+              pressed={filters.pending === key}
+              onChange={(pressed) => setFilters({ pending: pressed ? key : "" })}
+            >
+              {label}
+            </Toggle>
+          ))}
         </div>
         {users.length > 0 && (
           <Table head={["الاسم", "الدور", "النطاق", "التحقق بخطوتين", "آخر دخول", "الحالة", ""]}>
@@ -141,12 +105,17 @@ function Users() {
                     {user.phone}
                   </span>
                 </td>
-                <td className="whitespace-nowrap">{ROLE_LABELS[user.role]}</td>
-                <td>{user.branchName ?? user.regionName ?? SCOPE_LABELS.company}</td>
+                <td className="whitespace-nowrap">{user.roleLabel}</td>
+                <td>
+                  {user.branchName ?? user.regionName ?? SCOPE_LABELS.company}
+                  {user.stationName && (
+                    <span className="block text-xs text-muted">{user.stationName}</span>
+                  )}
+                </td>
                 <td>
                   {user.mfaEnabled ? (
                     <Badge tone="good">مفعّل</Badge>
-                  ) : requiresMfa(user.role) ? (
+                  ) : user.requiresMfa ? (
                     <Badge tone="warn">بانتظار الإعداد</Badge>
                   ) : (
                     <span className="text-xs text-muted">غير مطلوب</span>
@@ -166,7 +135,7 @@ function Users() {
                   {user.manageable && (
                     <Button
                       variant="quiet"
-                      className="h-8! px-2!"
+                      className="px-2.5!"
                       aria-label={`تعديل ${user.fullName}`}
                       onClick={() => setOpen(user)}
                     >
@@ -189,8 +158,6 @@ function Users() {
         <UserDialog
           user={open === "new" ? null : open}
           defaultBranchId={filters.branchId}
-          branches={branches.data ?? []}
-          regions={regions.data ?? []}
           onClose={() => setOpen(undefined)}
           onIssued={(result) => {
             setOpen(undefined);
@@ -199,246 +166,6 @@ function Users() {
         />
       )}
       {issued && <PasswordDialog issued={issued} onClose={() => setIssued(undefined)} />}
-    </>
-  );
-}
-
-function UserDialog({
-  user,
-  defaultBranchId,
-  branches,
-  regions,
-  onClose,
-  onIssued,
-}: {
-  user: User | null;
-  defaultBranchId: string;
-  branches: Branch[];
-  regions: Region[];
-  onClose: () => void;
-  onIssued: (result: UserWithPassword) => void;
-}) {
-  const me = useMe();
-  const roles = GRANTABLE_ROLES[me.role];
-  // مدير الفرع لا يرى خيار الإقليم أو الشركة أصلاً، والسيرفر يرفضهما على كل حال
-  const allowedScopes = (role: Role) =>
-    ROLE_SCOPES[role].filter(
-      (scope) =>
-        me.scope === "company" ||
-        scope === "branch" ||
-        (me.scope === "region" && scope === "region"),
-    );
-  const firstRole = user?.role ?? (roles.includes("courier") ? "courier" : (roles[0] ?? "courier"));
-  const [role, setRole] = useState<Role>(firstRole);
-  const [scope, setScope] = useState<Scope>(user?.scope ?? allowedScopes(firstRole)[0] ?? "branch");
-  const scopes = allowedScopes(role);
-
-  const save = useSave(
-    async (form: { fullName: string; phone: string; isActive: boolean; placement: object }) => {
-      const { placement, isActive, ...fields } = form;
-      if (user) {
-        await api<User>(`/users/${user.id}`, { method: "PATCH", body: form });
-        return null;
-      }
-      return api<UserWithPassword>("/users", { method: "POST", body: { ...fields, ...placement } });
-    },
-  );
-  const reset = useSave((what: "reset-password" | "reset-mfa") =>
-    api<User | UserWithPassword>(`/users/${user?.id}/${what}`, { method: "POST" }),
-  );
-  const raw = fieldErrors(save.error);
-  // عند التعديل تصل أخطاء الدور والنطاق تحت placement
-  const errorOf = (name: string) => raw[name] ?? raw[`placement.${name}`];
-
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const numberOrNull = (name: string) => (data.get(name) ? Number(data.get(name)) : null);
-    save.mutate(
-      {
-        fullName: String(data.get("fullName")),
-        phone: String(data.get("phone")),
-        isActive: data.get("isActive") !== "false",
-        placement: {
-          role,
-          scope,
-          regionId: scope === "region" ? numberOrNull("regionId") : null,
-          branchId: scope === "branch" ? numberOrNull("branchId") : null,
-        },
-      },
-      { onSuccess: (result) => (result ? onIssued(result) : onClose()) },
-    );
-  };
-
-  return (
-    <Dialog title={user ? user.fullName : "مستخدم جديد"} onClose={onClose}>
-      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label="الاسم الكامل"
-          name="fullName"
-          defaultValue={user?.fullName}
-          required
-          error={errorOf("fullName")}
-        />
-        <TextField
-          label="رقم الموبايل"
-          name="phone"
-          type="tel"
-          dir="ltr"
-          defaultValue={user?.phone}
-          placeholder="0770 123 4567"
-          required
-          error={errorOf("phone")}
-          hint="يدخل به إلى النظام"
-        />
-        <div className="sm:col-span-2">
-          <SelectField
-            label="الدور"
-            value={role}
-            onChange={(event) => {
-              const next = event.target.value as Role;
-              setRole(next);
-              if (!allowedScopes(next).includes(scope)) {
-                setScope(allowedScopes(next)[0] ?? "branch");
-              }
-            }}
-            error={errorOf("role")}
-            hint={ROLE_HINTS[role]}
-          >
-            {roles.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABELS[r]}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-        {scopes.length > 1 && (
-          <SelectField
-            label="النطاق"
-            value={scope}
-            onChange={(event) => setScope(event.target.value as Scope)}
-            error={errorOf("scope")}
-          >
-            {scopes.map((s) => (
-              <option key={s} value={s}>
-                {SCOPE_LABELS[s]}
-              </option>
-            ))}
-          </SelectField>
-        )}
-        {scope === "region" && (
-          <SelectField
-            label="الإقليم"
-            name="regionId"
-            defaultValue={user?.regionId ?? ""}
-            required
-            error={errorOf("regionId")}
-          >
-            <option value="" disabled>
-              اختر
-            </option>
-            {regions.map((region) => (
-              <option key={region.id} value={region.id}>
-                {region.name}
-              </option>
-            ))}
-          </SelectField>
-        )}
-        {scope === "branch" && (
-          <SelectField
-            label="الفرع"
-            name="branchId"
-            defaultValue={
-              user?.branchId ?? (branches.length === 1 ? branches[0]?.id : defaultBranchId)
-            }
-            required
-            error={errorOf("branchId")}
-          >
-            <option value="" disabled>
-              اختر
-            </option>
-            {branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </SelectField>
-        )}
-        {user && (
-          <SelectField
-            label="الحالة"
-            name="isActive"
-            defaultValue={String(user.isActive)}
-            hint="الإيقاف يخرجه من كل أجهزته فوراً."
-          >
-            <option value="true">فعال</option>
-            <option value="false">متوقف</option>
-          </SelectField>
-        )}
-        <div className="flex flex-col gap-4 sm:col-span-2">
-          <FormError error={save.error ?? reset.error} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={onClose}>
-              إلغاء
-            </Button>
-            <Button type="submit" busy={save.isPending}>
-              {user ? "حفظ التعديل" : "إضافة المستخدم"}
-            </Button>
-          </div>
-        </div>
-      </form>
-      {user && (
-        <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-5">
-          <Button
-            variant="secondary"
-            busy={reset.isPending}
-            onClick={() =>
-              reset.mutate("reset-password", {
-                onSuccess: (result) => onIssued(result as UserWithPassword),
-              })
-            }
-          >
-            إصدار كلمة سر مؤقتة
-          </Button>
-          {user.mfaEnabled && (
-            <Button
-              variant="danger"
-              busy={reset.isPending}
-              onClick={() => reset.mutate("reset-mfa", { onSuccess: onClose })}
-            >
-              ضاع هاتفه: أعد ضبط الخطوتين
-            </Button>
-          )}
-          <p className="w-full text-xs text-muted">كلاهما يخرجه من كل أجهزته، ويُسجل باسمك.</p>
-        </div>
-      )}
-    </Dialog>
-  );
-}
-
-function PasswordDialog({ issued, onClose }: { issued: UserWithPassword; onClose: () => void }) {
-  const { user, temporaryPassword } = issued;
-  return (
-    <Dialog
-      title="كلمة السر المؤقتة"
-      description={`سلّمها إلى ${user.fullName} بنفسك.`}
-      dismissable={false}
-      onClose={onClose}
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-page p-4">
-          <code dir="ltr" className="text-xl font-semibold tracking-wide">
-            {temporaryPassword}
-          </code>
-          <CopyButton text={temporaryPassword} />
-        </div>
-        <Notice tone="warn">
-          لا تظهر مرة ثانية. عند أول دخول برقم <bdi dir="ltr">{user.phone}</bdi> يختار كلمة سر خاصة
-          به
-          {requiresMfa(user.role) ? "، ثم يفعّل التحقق بخطوتين" : ""}.
-        </Notice>
-        <Button onClick={onClose}>سلّمتها، إغلاق</Button>
-      </div>
-    </Dialog>
+    </Page>
   );
 }

@@ -1,0 +1,109 @@
+"use client";
+
+import clsx from "clsx";
+import { Check, ChevronLeft, Copy } from "lucide-react";
+import Link from "next/link";
+import { type ButtonHTMLAttributes, type ComponentProps, type ReactNode, useState } from "react";
+
+const BUTTONS = {
+  primary: "bg-brand text-white hover:bg-brand-deep",
+  secondary: "border border-control-line bg-panel text-ink hover:bg-sand",
+  danger: "border border-bad bg-panel text-bad hover:bg-bad-wash",
+  quiet: "text-link hover:bg-sand",
+  /** واحد في الشاشة كحد أقصى: الإجراء الذي ينتظر فعلاً */
+  gold: "bg-gold text-[#12163a] hover:brightness-95",
+};
+
+const BUTTON =
+  "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-control px-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-55";
+
+export function Button({
+  variant = "primary",
+  busy = false,
+  className,
+  children,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof BUTTONS; busy?: boolean }) {
+  return (
+    <button
+      type="button"
+      {...props}
+      disabled={props.disabled || busy}
+      className={clsx(BUTTON, BUTTONS[variant], className)}
+    >
+      {busy ? "لحظة…" : children}
+    </button>
+  );
+}
+
+/** رابط بشكل زر، لما ينقل إلى شاشة أخرى */
+export function ButtonLink({
+  variant = "secondary",
+  className,
+  ...props
+}: ComponentProps<typeof Link> & { variant?: keyof typeof BUTTONS }) {
+  return <Link {...props} className={clsx(BUTTON, BUTTONS[variant], className)} />;
+}
+
+export function CopyButton({ text }: { text: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = () =>
+    navigator.clipboard.writeText(text).then(
+      () => setState("copied"),
+      () => setState("failed"),
+    );
+  return (
+    <Button variant="secondary" onClick={copy}>
+      {state === "copied" ? (
+        <Check aria-hidden className="size-4" />
+      ) : (
+        <Copy aria-hidden className="size-4" />
+      )}
+      {{ idle: "نسخ", copied: "تم النسخ", failed: "انسخه يدوياً" }[state]}
+    </Button>
+  );
+}
+
+/** زر اختيار ضمن فلتر، يبقى مضغوطاً عند تفعيله */
+export function Toggle({
+  pressed,
+  onChange,
+  children,
+}: {
+  pressed: boolean;
+  onChange: (pressed: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={() => onChange(!pressed)}
+      className={clsx(
+        "h-11 rounded-control border px-3.5 font-semibold whitespace-nowrap",
+        pressed
+          ? "border-brand bg-brand-tint text-link"
+          : "border-control-line bg-panel hover:bg-sand",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+export const textLink =
+  "font-semibold text-link underline decoration-transparent underline-offset-4 hover:decoration-current";
+
+/** رابط آخر عمود في القوائم */
+export function OpenLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      className="inline-flex min-h-11 items-center gap-1 font-semibold text-link"
+    >
+      فتح
+      <ChevronLeft aria-hidden className="size-4" />
+    </Link>
+  );
+}

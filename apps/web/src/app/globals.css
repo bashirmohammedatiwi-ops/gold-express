@@ -1,31 +1,98 @@
+/* ألوان وقياسات ذهب اكسبرس. الشاشات تستعمل هذه الأسماء فقط، بلا ألوان مكتوبة فيها.
+   عند وصول شعار الشركة تتغير brand وbrand-deep وside وhero وgold فقط */
 @import "tailwindcss";
 
 @theme {
   --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
-  --color-ink: #16211d;
-  --color-ink-soft: #24332d;
-  --color-muted: #5b6963;
-  --color-line: #dde2dd;
-  --color-page: #f3f5f2;
-  --color-gold: #d9a334;
-  --color-gold-deep: #7d5a0c;
-  --color-gold-wash: #fbf3dd;
-  --color-good: #1f6b45;
-  --color-good-wash: #e4f2e9;
-  --color-bad: #a8321f;
-  --color-bad-wash: #fbe9e5;
+  --font-display: "Alexandria Variable", "IBM Plex Sans Arabic", sans-serif;
+  --color-page: #ffffff;
+  --color-sand: #f6f3ec;
+  --color-panel: #ffffff;
+  --color-line: #e3ded2;
+  --color-ink: #12163a;
+  --color-muted: #5a5e78;
+  --color-brand: #1f2e9e;
+  --color-brand-deep: #151d66;
+  --color-side: #1f2e9e;
+  --color-hero: #1f2e9e;
+  --color-on-brand-muted: #c9d0f7;
+  --color-brand-tint: #e8ebfc;
+  --color-link: #1f2e9e;
+  --color-gold: #f2b01e;
+  --color-gold-text: #7a4e00;
+  --color-gold-wash: #fdf0cc;
+  --color-good: #0f6b45;
+  --color-good-wash: #dff2e8;
+  --color-bad: #b0271d;
+  --color-bad-wash: #fbe6e3;
+  --color-return: #9c4308;
+  --color-return-wash: #fce9da;
+  --color-step-line: #cfc9ba;
+  --color-control-line: #857f72;
+  /* لا نص أصغر من 13 */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-pill: 6px;
+}
+
+:root[data-theme="dark"] {
+  --color-page: #0c1030;
+  --color-sand: #101540;
+  --color-panel: #161c4c;
+  --color-line: #2b3370;
+  --color-ink: #f0f2fd;
+  --color-muted: #aab1db;
+  --color-brand: #4557d6;
+  --color-brand-deep: #0a0d29;
+  --color-side: #131950;
+  --color-hero: #1a2580;
+  --color-on-brand-muted: #c9d0f7;
+  --color-brand-tint: #252e75;
+  --color-link: #b4beff;
+  --color-gold: #f2b01e;
+  --color-gold-text: #ffd070;
+  --color-gold-wash: #3b3322;
+  --color-good: #7adbad;
+  --color-good-wash: #143a3b;
+  --color-bad: #ffa79e;
+  --color-bad-wash: #472343;
+  --color-return: #ffb680;
+  --color-return-wash: #432c3c;
+  --color-step-line: #4a5296;
+  --color-control-line: #7780c4;
+  color-scheme: dark;
 }
 
 @layer base {
   body {
-    @apply bg-page text-ink antialiased;
+    @apply bg-page text-ink text-sm antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-display font-bold;
   }
   button:not(:disabled),
-  [role="button"] {
+  [role="button"],
+  summary {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid var(--color-gold-deep);
+    outline: 3px solid var(--focus-ring, var(--color-link));
     outline-offset: 2px;
   }
+}
+
+/* سطح أزرق: إطار التركيز عليه ذهبي، لأن الأزرق لا يظهر */
+@utility on-blue {
+  --focus-ring: var(--color-gold);
+  color: white;
+}
+
+/* كل رقم كبير في اللوحات بالخط نفسه وبعرض ثابت */
+@utility figure {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }

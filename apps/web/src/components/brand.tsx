@@ -1,24 +1,16 @@
-/** شعار مؤقت من تصميمنا، يُستبدل بشعار الشركة عند استلامه */
-export function BrandMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
-      <rect width="40" height="40" rx="10" fill="var(--color-gold)" />
-      <path
-        d="M30 12 20 7 10 12v13l10 7 10-7V12Zm-10 5L10 12m10 5 10-5m-10 5v15"
-        fill="none"
-        stroke="var(--color-ink)"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
+import clsx from "clsx";
 
-export function Brand() {
+/**
+ * اسم الشركة نصاً، مؤقتاً. عند وصول الشعار يُستبدل الملفان في public ولا يتغير شيء آخر.
+ * onBrand للخلفية اللازوردية.
+ */
+export function Brand({ onBrand = false, className }: { onBrand?: boolean; className?: string }) {
   return (
-    <span className="flex items-center gap-3">
-      <BrandMark className="size-9" />
-      <span className="text-lg font-bold">ذهب اكسبرس</span>
-    </span>
+    // biome-ignore lint/performance/noImgElement: ملف SVG صغير لا يحتاج تحسين الصور
+    <img
+      src={onBrand ? "/wordmark-white.svg" : "/wordmark.svg"}
+      alt="ذهب اكسبرس"
+      className={clsx("h-8 w-auto self-start", className)}
+    />
   );
 }

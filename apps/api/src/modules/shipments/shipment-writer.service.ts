@@ -84,12 +84,10 @@ interface Sender {
 export class ShipmentWriter {
   readonly #db: Db;
   readonly #events: Pick<Events, "shipment">;
-  readonly #webOrigin: string;
 
-  constructor(db: Db, events: Pick<Events, "shipment">, webOrigin: string) {
+  constructor(db: Db, events: Pick<Events, "shipment">) {
     this.#db = db;
     this.#events = events;
-    this.#webOrigin = webOrigin;
   }
 
   quote(actor: Actor, { merchantId, storeId, areaId }: z.output<typeof quoteBody>) {
@@ -104,7 +102,7 @@ export class ShipmentWriter {
     return this.#db.asActor(actor, async (tx) => {
       const { requestId, ...fields } = input;
       const existing = await claimRequest(tx, actor, requestId);
-      if (existing) return viewShipment(tx, actor, existing, this.#webOrigin);
+      if (existing) return viewShipment(tx, actor, existing);
 
       const sender = await this.#sender(tx, actor, fields.merchantId, fields.storeId);
       const createdAt = new Date();
@@ -145,7 +143,7 @@ export class ShipmentWriter {
         after: row,
       });
       await completeRequest(tx, requestId, row.id);
-      return viewShipment(tx, actor, row.number, this.#webOrigin);
+      return viewShipment(tx, actor, row.number);
     });
   }
 
@@ -187,7 +185,7 @@ export class ShipmentWriter {
         Object.assign(patch, priced, { fee });
       }
       const diff = changes(row, patch);
-      if (!diff) return viewShipment(tx, actor, number, this.#webOrigin);
+      if (!diff) return viewShipment(tx, actor, number);
       const after = onlyRow(
         await tx.update(shipments).set(patch).where(eq(shipments.id, row.id)).returning(),
       );
@@ -202,7 +200,7 @@ export class ShipmentWriter {
         details: { before: hideInternal(diff.before), after: hideInternal(diff.after) },
       });
       await this.#events.shipment(tx, { type: "edit", at, actor, before: row, after });
-      return viewShipment(tx, actor, number, this.#webOrigin);
+      return viewShipment(tx, actor, number);
     });
   }
 

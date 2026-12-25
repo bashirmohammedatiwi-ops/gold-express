@@ -108,7 +108,7 @@ export interface OperationRule {
 
 export const OPERATIONS: Record<Operation, OperationRule> = {
   cancel: {
-    label: "إلغاء",
+    label: "إلغاء الشحنة",
     permissions: ["shipments.cancel"],
     from: ["new"],
     position: "origin",

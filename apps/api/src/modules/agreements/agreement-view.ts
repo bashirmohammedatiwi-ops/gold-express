@@ -1,6 +1,6 @@
 /** الاتفاق كما يراه المستخدم */
-import type { Agreement, AgreementState } from "@dahab/shared";
-import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
+import type { Agreement, AgreementState, Governorate } from "@dahab/shared";
+import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { agreementRates, agreements, areas, merchants, stores } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -46,7 +46,7 @@ export async function selectAgreements(
       originBranchName: branchNameOf(agreementRates.originBranchId),
       areaId: agreementRates.areaId,
       areaName: areas.name,
-      governorate: agreementRates.governorate,
+      governorate: sql<Governorate | null>`coalesce(${agreementRates.governorate}, ${areas.governorate})`,
       isCenter: agreementRates.isCenter,
       fee: agreementRates.fee,
     })

@@ -92,3 +92,22 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   requiresMfa: "التحقق بخطوتين إلزامي",
   enabled: "يعمل",
 };
+
+/** أول كلمة في رمز الحركة، وبها يُفلتر السجل */
+export const AUDIT_GROUP_LABELS = {
+  auth: "الدخول",
+  user: "الفريق",
+  role: "الأدوار",
+  module: "الأقسام الاختيارية",
+  branch: "الفروع",
+  region: "الأقاليم",
+  station: "المحطات",
+  merchant: "التجار",
+  store: "المتاجر",
+  agreement: "الأسعار المتفق عليها",
+  price: "الأسعار",
+  area: "المناطق",
+  shipment: "أرقام الزبائن",
+} as const;
+type AuditGroup = keyof typeof AUDIT_GROUP_LABELS;
+export const AUDIT_GROUPS = Object.keys(AUDIT_GROUP_LABELS) as [AuditGroup, ...AuditGroup[]];
