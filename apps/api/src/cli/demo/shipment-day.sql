@@ -141,7 +141,9 @@ select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
   case when last.status in ('picked_up', 'in_transit', 'out_for_delivery') then last.actor_id end,
   case when last.status in ('picked_up', 'in_transit', 'out_for_delivery') then last.actor_name end,
   outing.actor_id, outing.actor_name, coalesce(outing.attempts, 0), outing.went_out_at,
-  outing.at, case when last.status = 'out_for_delivery' and p.needs_second and p.out_at + interval '10 hours' <= now()
+  outing.at, case when last.status = 'out_for_delivery' and p.needs_second
+      -- بات معه منذ أمس أو قبله. ما خرج اليوم ينتظر إقفال يومه، في أي ساعة بُنيت البيانات
+      and (p.out_at at time zone 'Asia/Baghdad')::date < (now() at time zone 'Asia/Baghdad')::date
     then p.out_at + interval '10 hours' end,
   case when last.status = 'delivered' then null else failure.at end,
   case when 1 + p.any_reason % 5 = 4 then failure.at end,
