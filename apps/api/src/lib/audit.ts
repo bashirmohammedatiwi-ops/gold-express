@@ -1,7 +1,7 @@
 import type { AuditAction } from "@dahab/shared";
 import type { Tx } from "../db/client.ts";
-import { auditLog } from "../db/schema.ts";
-import type { RequestMeta } from "./actor.ts";
+import { auditLog } from "../db/schema/index.ts";
+import type { Actor, RequestMeta } from "./actor.ts";
 
 interface AuditEvent {
   actor: { id: string; fullName: string } | null;
@@ -41,3 +41,11 @@ export function changes(
     Object.fromEntries(keys.map((key) => [key, from[key] ?? null]));
   return { before: pick(before), after: pick(after) };
 }
+
+/** حدث يخص صاحب الحساب نفسه */
+export const aboutSelf = (actor: Actor) => ({
+  actor,
+  entity: { id: actor.id, label: actor.fullName },
+  regionId: actor.regionId,
+  branchId: actor.branchId,
+});

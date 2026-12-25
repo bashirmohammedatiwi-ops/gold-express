@@ -3,7 +3,7 @@ import { GRANTABLE_ROLES, ROLES } from "@dahab/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { buildApp } from "../src/app.ts";
-import { auditLog, userSecrets, users } from "../src/db/schema.ts";
+import { auditLog, userSecrets, users } from "../src/db/schema/index.ts";
 import type { Actor } from "../src/lib/actor.ts";
 import { totpCode, totpStep } from "../src/lib/crypto.ts";
 import { OWNER_URL } from "./env.ts";
@@ -283,9 +283,10 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
       buildApp({
         NODE_ENV: "test",
         DATABASE_URL: OWNER_URL,
-        SECRETS_KEY: Buffer.alloc(32),
+        SECRETS_KEYS: [Buffer.alloc(32)],
         WEB_ORIGIN: ORIGIN,
         PORT: 0,
+        DB_POOL_SIZE: 2,
         HOST: "127.0.0.1",
         TRUST_PROXY: "",
       }),

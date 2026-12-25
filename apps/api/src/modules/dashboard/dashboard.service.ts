@@ -1,0 +1,258 @@
+/** لوحة الإدارة: أرقام الشركة والفروع ومندوبي كل فرع */
+import {
+  type Branch,
+  type BranchBoard,
+  type BranchCourier,
+  type BranchFilter,
+  type branchBoardQuery,
+  can,
+  MFA_REQUIRED_ROLES,
+  type Overview,
+  type overviewQuery,
+  WEEK_DAYS,
+} from "@dahab/shared";
+import { and, asc, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
+import type { z } from "zod";
+import { type Db, onlyRow, type Tx } from "../../db/client.ts";
+import { auditLog, branches, shipments, users } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { notFound } from "../../lib/errors.ts";
+import { auditInScope, branchesInScope, escapeLike, usersInScope } from "../../lib/scope.ts";
+import { selectBranches } from "../organization/branches.service.ts";
+import {
+  DAY_FIELDS,
+  dayBefore,
+  daysOf,
+  onDay,
+  STANDING_FIELDS,
+  standingsOf,
+  sumFields,
+  todayInBaghdad,
+} from "./figures.ts";
+
+/** نطاق المستخدم، ثم ما اختاره داخله */
+const placed = (
+  actor: Actor,
+  { regionId, branchId }: { regionId?: number | undefined; branchId?: number | undefined },
+) =>
+  and(
+    branchesInScope(actor),
+    regionId ? eq(branches.regionId, regionId) : undefined,
+    branchId ? eq(branches.id, branchId) : undefined,
+  );
+
+/** أداء كل إقليم في يوم واحد */
+function regionRates(active: Branch[], days: Awaited<ReturnType<typeof daysOf>>) {
+  const rates = new Map<number, Overview["regions"][number]>();
+  for (const { id, regionId, regionName } of active) {
+    if (regionId === null || regionName === null) continue;
+    const rate = rates.get(regionId) ?? {
+      id: regionId,
+      name: regionName,
+      branchCount: 0,
+      delivered: 0,
+      failed: 0,
+    };
+    const { delivered, failed } = sumFields(
+      days.filter((day) => day.branchId === id),
+      DAY_FIELDS,
+    );
+    rate.branchCount += 1;
+    rate.delivered += delivered;
+    rate.failed += failed;
+    rates.set(regionId, rate);
+  }
+  return [...rates.values()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
+}
+
+export class DashboardService {
+  readonly #db: Db;
+
+  constructor(db: Db) {
+    this.#db = db;
+  }
+
+  /** أرقام الشركة أو إقليم أو فرع واحد. المستوى نفسه لكل الصفحة */
+  overview(actor: Actor, query: z.output<typeof overviewQuery>): Promise<Overview> {
+    return this.#db.asActor(actor, async (tx) => {
+      const { regionId, branchId } = query;
+      const rows = await selectBranches(tx, placed(actor, query));
+      if (branchId && rows.length === 0) throw notFound("الفرع");
+      const ids = rows.map((b) => b.id);
+      const day = query.day ?? (await todayInBaghdad(tx));
+      const days = await daysOf(tx, ids, day, WEEK_DAYS);
+      const standings = await standingsOf(tx, ids);
+
+      const week = [...new Set(days.map((d) => d.day))].sort().map((date) => {
+        const { delivered, failed } = sumFields(onDay(days, date), DAY_FIELDS);
+        return { day: date, delivered, failed };
+      });
+      const active = rows.filter((b) => b.isActive);
+      const worst = active
+        .map((b) => ({ id: b.id, name: b.name, late: standings.get(b.id)?.late ?? 0 }))
+        .reduce((a, b) => (b.late > a.late ? b : a), { id: 0, name: "", late: 0 });
+      const headless = active.filter((b) => b.managerName === null);
+      const level: Actor = branchId
+        ? { ...actor, scope: "branch", branchId }
+        : regionId
+          ? { ...actor, scope: "region", regionId }
+          : actor;
+
+      return {
+        day,
+        flow: sumFields(onDay(days, day), DAY_FIELDS),
+        previous: sumFields(onDay(days, dayBefore(day)), DAY_FIELDS),
+        week,
+        now: sumFields([...standings.values()], STANDING_FIELDS),
+        regions: regionRates(active, onDay(days, day)),
+        mostLate: worst.late > 0 ? worst : null,
+        withoutManager: {
+          count: headless.length,
+          first: headless[0] ? { id: headless[0].id, name: headless[0].name } : null,
+        },
+        people: can(actor.role, "users.read") ? await this.#people(tx, actor, level) : null,
+      };
+    });
+  }
+
+  /** الفروع مع أرقام يوم واحد. الفروع مئات لا آلاف، فترتيبها هنا أوضح من ترتيبها في القاعدة */
+  branchBoard(actor: Actor, query: z.output<typeof branchBoardQuery>): Promise<BranchBoard> {
+    return this.#db.asActor(actor, async (tx) => {
+      const search = query.q
+        ? or(
+            ilike(branches.name, `%${escapeLike(query.q)}%`),
+            ilike(branches.code, `${escapeLike(query.q)}%`),
+          )
+        : undefined;
+      const rows = await selectBranches(tx, and(placed(actor, query), search));
+      const ids = rows.map((b) => b.id);
+      const day = query.day ?? (await todayInBaghdad(tx));
+      const days = onDay(await daysOf(tx, ids, day, 1), day);
+      const standings = await standingsOf(tx, ids);
+
+      const items = rows
+        .map((b) => {
+          const standing = standings.get(b.id);
+          const flow = days.find((d) => d.branchId === b.id);
+          return {
+            id: b.id,
+            code: b.code,
+            name: b.name,
+            regionName: b.regionName,
+            managerName: b.managerName,
+            staffCount: b.staffCount,
+            isActive: b.isActive,
+            late: standing?.late ?? 0,
+            atWarehouse: standing?.atWarehouse ?? 0,
+            outForDelivery: standing?.outForDelivery ?? 0,
+            delivered: flow?.delivered ?? 0,
+            failed: flow?.failed ?? 0,
+            collected: flow?.collected ?? 0,
+          };
+        })
+        .sort((a, b) => b.late - a.late || a.name.localeCompare(b.name, "ar"));
+      type Item = (typeof items)[number];
+      const belongs: Record<BranchFilter, (item: Item) => boolean> = {
+        all: () => true,
+        late: (item) => item.late > 0,
+        headless: (item) => item.isActive && item.managerName === null,
+        stopped: (item) => !item.isActive,
+      };
+      const count = (filter: BranchFilter) => items.filter(belongs[filter]).length;
+      const shown = items.filter(belongs[query.show]);
+      const start = (query.page - 1) * query.size;
+      return {
+        items: shown.slice(start, start + query.size),
+        total: shown.length,
+        counts: {
+          all: count("all"),
+          late: count("late"),
+          headless: count("headless"),
+          stopped: count("stopped"),
+        },
+      };
+    });
+  }
+
+  /** عمل مندوبي الفرع اليوم */
+  couriers(actor: Actor, branchId: number): Promise<BranchCourier[]> {
+    return this.#db.asActor(actor, async (tx) => {
+      const [branch] = await tx
+        .select({ id: branches.id })
+        .from(branches)
+        .where(and(eq(branches.id, branchId), branchesInScope(actor)));
+      if (!branch) throw notFound("الفرع");
+      const midnight = sql`date_trunc('day', now(), 'Asia/Baghdad')`;
+      const today = tx
+        .select({
+          courierId: shipments.courierId,
+          delivered: sql<number>`count(*)::int`.as("delivered"),
+          collected: sql<number>`sum(${shipments.codAmount})`.mapWith(Number).as("collected"),
+        })
+        .from(shipments)
+        .where(
+          and(
+            eq(shipments.currentBranchId, branchId),
+            eq(shipments.status, "delivered"),
+            sql`${shipments.statusChangedAt} >= ${midnight}`,
+          ),
+        )
+        .groupBy(shipments.courierId)
+        .as("today");
+      const holding = tx
+        .select({
+          holderId: shipments.holderUserId,
+          held: sql<number>`count(*)::int`.as("held"),
+        })
+        .from(shipments)
+        .where(sql`${shipments.holderUserId} is not null`)
+        .groupBy(shipments.holderUserId)
+        .as("holding");
+      return tx
+        .select({
+          id: users.id,
+          fullName: users.fullName,
+          phone: users.phone,
+          holding: sql<number>`coalesce(${holding.held}, 0)`,
+          deliveredToday: sql<number>`coalesce(${today.delivered}, 0)`,
+          collectedToday: sql<number>`coalesce(${today.collected}, 0)`.mapWith(Number),
+        })
+        .from(users)
+        .leftJoin(today, eq(today.courierId, users.id))
+        .leftJoin(holding, eq(holding.holderId, users.id))
+        .where(and(eq(users.branchId, branchId), eq(users.role, "courier"), users.isActive))
+        .orderBy(desc(holding.held), asc(users.fullName));
+    });
+  }
+
+  async #people(tx: Tx, actor: Actor, level: Actor): Promise<NonNullable<Overview["people"]>> {
+    const count = (condition: SQL) => sql<number>`count(*) filter (where ${condition})::int`;
+    const people = onlyRow(
+      await tx
+        .select({
+          active: sql<number>`count(*)::int`,
+          couriers: count(sql`${users.role} = 'courier'`),
+          withoutMfa: count(
+            sql`${users.mfaEnabledAt} is null and ${inArray(users.role, [...MFA_REQUIRED_ROLES])}`,
+          ),
+          neverSignedIn: count(sql`${users.lastLoginAt} is null`),
+        })
+        .from(users)
+        .where(and(usersInScope(actor), usersInScope(level), users.isActive)),
+    );
+    const resets = onlyRow(
+      await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(auditLog)
+        .where(
+          and(
+            sql`${auditLog.action} = 'user.mfa_reset'`,
+            sql`${auditLog.at} > now() - interval '24 hours'`,
+            auditInScope(actor),
+            auditInScope(level),
+          ),
+        ),
+    );
+    return { ...people, mfaResets: resets.n };
+  }
+}

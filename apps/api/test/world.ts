@@ -3,7 +3,7 @@ import type { InjectOptions } from "fastify";
 import { Client } from "pg";
 import { buildApp } from "../src/app.ts";
 import { Db } from "../src/db/client.ts";
-import { branches, regions, users } from "../src/db/schema.ts";
+import { branches, regions, users } from "../src/db/schema/index.ts";
 import {
   encryptSecret,
   hashPassword,
@@ -11,7 +11,7 @@ import {
   totpCode,
   totpStep,
 } from "../src/lib/crypto.ts";
-import { createSecrets } from "../src/modules/secrets.ts";
+import { createSecrets } from "../src/modules/auth/secrets.ts";
 import { APP_URL, OWNER_URL } from "./env.ts";
 
 export const PASSWORD = "correct-horse-battery";
@@ -29,9 +29,10 @@ export async function createWorld() {
   const app = await buildApp({
     NODE_ENV: "test",
     DATABASE_URL: APP_URL,
-    SECRETS_KEY: KEY,
+    SECRETS_KEYS: [KEY],
     WEB_ORIGIN: ORIGIN,
     PORT: 0,
+    DB_POOL_SIZE: 20,
     HOST: "127.0.0.1",
     TRUST_PROXY: "",
   });

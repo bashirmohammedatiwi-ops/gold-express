@@ -1,0 +1,27 @@
+/** مهمة كل ساعة تحذف ما انتهى نفعه، حتى لا تكبر هذه الجداول بلا حد */
+import { lt, sql } from "drizzle-orm";
+import { type Db, onlyRow } from "./db/client.ts";
+import {
+  knownDevices,
+  loginThrottle,
+  processedRequests,
+  rateCounters,
+  sessions,
+} from "./db/schema/index.ts";
+import { DEVICE_DAYS } from "./modules/auth/devices.ts";
+
+export function cleanUp(db: Db): Promise<void> {
+  const before = (days: number) => new Date(Date.now() - days * 86_400_000);
+  return db.asSystem(async (tx) => {
+    // كل سيرفر يحاول، والقفل يجعل واحداً فقط ينفذها
+    const { rows } = await tx.execute<{ mine: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtext('clean_up')) as mine`,
+    );
+    if (!onlyRow(rows).mine) return;
+    await tx.delete(rateCounters).where(lt(rateCounters.since, before(1)));
+    await tx.delete(loginThrottle).where(lt(loginThrottle.lastAt, before(1)));
+    await tx.delete(sessions).where(lt(sessions.expiresAt, before(30)));
+    await tx.delete(knownDevices).where(lt(knownDevices.lastUsedAt, before(DEVICE_DAYS)));
+    await tx.delete(processedRequests).where(lt(processedRequests.at, before(30)));
+  });
+}

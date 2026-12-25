@@ -1,7 +1,7 @@
 /** بيانات وهمية للتجربة فقط. الأسماء والأرقام مخترعة */
 import type { Governorate, Role, Scope } from "@dahab/shared";
 import { Db } from "../db/client.ts";
-import { branches, regions, users } from "../db/schema.ts";
+import { branches, regions, users } from "../db/schema/index.ts";
 import { hashPassword } from "../lib/crypto.ts";
 import { requireEnv } from "./env.ts";
 

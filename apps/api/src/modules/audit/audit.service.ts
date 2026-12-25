@@ -1,12 +1,12 @@
+/** قراءة سجل التغييرات */
 import type { AuditList, auditListQuery } from "@dahab/shared";
 import { and, desc, eq, like, lt, or, type SQL } from "drizzle-orm";
 import type { z } from "zod";
-import type { Db } from "../db/client.ts";
-import { auditLog, branches } from "../db/schema.ts";
-import type { Actor } from "../lib/actor.ts";
-import { auditInScope } from "./scope.ts";
-
-const PAGE = 50;
+import type { Db } from "../../db/client.ts";
+import { auditLog, branches } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { PAGE, pageOf } from "../../lib/page.ts";
+import { auditInScope } from "../../lib/scope.ts";
 
 export class AuditService {
   readonly #db: Db;
@@ -34,9 +34,10 @@ export class AuditService {
         .where(and(...conditions))
         .orderBy(desc(auditLog.id))
         .limit(PAGE + 1);
-      const page = rows.slice(0, PAGE);
+      const page = pageOf(rows, (row) => row.entry.id);
       return {
-        items: page.map(({ entry, branchName }) => ({
+        ...page,
+        items: page.items.map(({ entry, branchName }) => ({
           id: entry.id,
           at: entry.at.toISOString(),
           action: entry.action,
@@ -48,7 +49,6 @@ export class AuditService {
           after: entry.after,
           ip: entry.ip,
         })),
-        nextCursor: rows.length > PAGE ? (page.at(-1)?.entry.id ?? null) : null,
       };
     });
   }

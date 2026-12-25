@@ -21,6 +21,7 @@ const appUrl = at("dahab_app", "devapp", "/dahab_e2e");
 await migrateDatabase(at(username, password, "/dahab_e2e"), appUrl);
 
 Object.assign(process.env, {
+  NODE_ENV: "development",
   DATABASE_URL: appUrl,
   SECRETS_KEY: randomBytes(32).toString("base64"),
   WEB_ORIGIN: "http://localhost:3100",

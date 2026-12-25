@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { Overview, Shipment, ShipmentList } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { shipmentEvents, shipments } from "../src/db/schema.ts";
-import type { Actor } from "../src/lib/actor.ts";
-import { createWorld, type Person, type World } from "./world.ts";
+import { createWorld, type Person, type World } from "../../../test/world.ts";
+import { shipmentEvents, shipments } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
 
 let w: World;
 let admin: string;

@@ -1,109 +1,37 @@
-import type {
-  Placement,
-  TargetPlacement,
-  User,
-  UserList,
-  UserWithPassword,
-  userCreateBody,
-  userListQuery,
-  userUpdateBody,
-} from "@dahab/shared";
+/** إدارة الفريق: من يضيف من، ومن يعدل من */
 import {
   canGrant,
   MFA_REQUIRED_ROLES,
   normalizeIraqiMobile,
-  ROLE_LABELS,
+  type Placement,
   requiresMfa,
-  SCOPE_LABELS,
   toLatinDigits,
+  type User,
+  type UserList,
+  type UserWithPassword,
+  type userCreateBody,
+  type userListQuery,
+  type userUpdateBody,
 } from "@dahab/shared";
 import { and, desc, eq, ilike, inArray, isNull, lt, ne, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
-import type { Db, Tx } from "../db/client.ts";
-import { branches, regions, stations, users } from "../db/schema.ts";
-import type { Actor, RequestMeta } from "../lib/actor.ts";
-import { changes, writeAudit } from "../lib/audit.ts";
-import { hashPassword, temporaryPassword } from "../lib/crypto.ts";
-import { AppError, forbidden, invalidField, notFound } from "../lib/errors.ts";
-import { escapeLike, usersInScope } from "./scope.ts";
+import { type Db, onlyRow, type Tx } from "../../db/client.ts";
+import { branches, regions, stations, users } from "../../db/schema/index.ts";
+import type { Actor, RequestMeta } from "../../lib/actor.ts";
+import { changes, writeAudit } from "../../lib/audit.ts";
+import { hashPassword, temporaryPassword } from "../../lib/crypto.ts";
+import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { PAGE, pageOf } from "../../lib/page.ts";
+import { escapeLike, usersInScope } from "../../lib/scope.ts";
 import {
   createSecrets,
   deleteRecoveryCodes,
   endSessions,
   readSecrets,
   updateSecrets,
-} from "./secrets.ts";
-import { clearLoginAttempts, clearMfaAttempts } from "./throttle.ts";
-
-const PAGE = 50;
-
-type UserRow = typeof users.$inferSelect;
-interface Joined {
-  user: UserRow;
-  branchName: string | null;
-  branchRegionId: number | null;
-  regionName: string | null;
-  stationName: string | null;
-}
-
-const placementOf = (row: Joined): TargetPlacement => ({
-  role: row.user.role,
-  scope: row.user.scope,
-  regionId: row.user.regionId,
-  branchId: row.user.branchId,
-  branchRegionId: row.branchRegionId,
-});
-
-/** لا أحد يدير حسابه من هنا: يمنع رفع صلاحيته أو إقفال النظام على الإدارة بالخطأ */
-const canManage = (actor: Actor, row: Joined) =>
-  row.user.id !== actor.id && canGrant(actor, placementOf(row));
-
-const toView = (actor: Actor, row: Joined): User => ({
-  id: row.user.id,
-  fullName: row.user.fullName,
-  phone: row.user.phone,
-  role: row.user.role,
-  scope: row.user.scope,
-  regionId: row.user.regionId,
-  regionName: row.regionName,
-  branchId: row.user.branchId,
-  branchName: row.branchName,
-  stationId: row.user.stationId,
-  stationName: row.stationName,
-  isActive: row.user.isActive,
-  mfaEnabled: row.user.mfaEnabledAt !== null,
-  mustChangePassword: row.user.mustChangePassword,
-  lastLoginAt: row.user.lastLoginAt?.toISOString() ?? null,
-  createdAt: row.user.createdAt.toISOString(),
-  manageable: canManage(actor, row),
-});
-
-const describe = (row: Joined) => ({
-  fullName: row.user.fullName,
-  phone: row.user.phone,
-  role: ROLE_LABELS[row.user.role],
-  scope: SCOPE_LABELS[row.user.scope],
-  region: row.regionName,
-  branch: row.branchName,
-  station: row.stationName,
-  isActive: row.user.isActive,
-});
-
-function selectUsers(tx: Tx, where: SQL | undefined) {
-  return tx
-    .select({
-      user: users,
-      branchName: branches.name,
-      branchRegionId: branches.regionId,
-      regionName: regions.name,
-      stationName: stations.name,
-    })
-    .from(users)
-    .leftJoin(branches, eq(branches.id, users.branchId))
-    .leftJoin(regions, eq(regions.id, users.regionId))
-    .leftJoin(stations, eq(stations.id, users.stationId))
-    .where(where);
-}
+} from "../auth/secrets.ts";
+import { clearLoginAttempts, clearMfaAttempts } from "../auth/throttle.ts";
+import { canManage, describeUser, selectUsers, toView, type UserRecord } from "./user-record.ts";
 
 const secondPerson = () =>
   new AppError(
@@ -144,11 +72,8 @@ export class UsersService {
       const rows = await selectUsers(tx, and(...conditions))
         .orderBy(desc(users.id))
         .limit(PAGE + 1);
-      const page = rows.slice(0, PAGE);
-      return {
-        items: page.map((row) => toView(actor, row)),
-        nextCursor: rows.length > PAGE ? (page.at(-1)?.user.id ?? null) : null,
-      };
+      const page = pageOf(rows, (row) => row.user.id);
+      return { ...page, items: page.items.map((row) => toView(actor, row)) };
     });
   }
 
@@ -160,8 +85,7 @@ export class UsersService {
     return this.#db.asActor(actor, async (tx) => {
       await this.#assertCanGrant(tx, actor, input);
       const password = temporaryPassword();
-      const [created] = await tx.insert(users).values(input).returning({ id: users.id });
-      if (!created) throw new Error("insert returned no row");
+      const created = onlyRow(await tx.insert(users).values(input).returning({ id: users.id }));
       await createSecrets(tx, {
         userId: created.id,
         passwordHash: await hashPassword(password),
@@ -171,7 +95,7 @@ export class UsersService {
       await writeAudit(tx, meta, {
         ...this.#event(actor, row),
         action: "user.created",
-        after: describe(row),
+        after: describeUser(row),
       });
       return { user: toView(actor, row), temporaryPassword: password };
     });
@@ -196,7 +120,7 @@ export class UsersService {
 
       await tx.update(users).set(values).where(eq(users.id, id));
       const after = await this.#load(tx, actor, id);
-      const diff = changes(describe(before), describe(after));
+      const diff = changes(describeUser(before), describeUser(after));
       if (!diff) return toView(actor, after);
 
       if (placement || input.isActive === false) await endSessions(tx, id);
@@ -297,7 +221,7 @@ export class UsersService {
     }
   }
 
-  async #lockManageable(tx: Tx, actor: Actor, id: string): Promise<Joined> {
+  async #lockManageable(tx: Tx, actor: Actor, id: string): Promise<UserRecord> {
     await tx.select({ id: users.id }).from(users).where(eq(users.id, id)).for("update");
     const row = await this.#load(tx, actor, id);
     if (row.user.id === actor.id) throw forbidden("لا تستطيع تعديل حسابك من هنا");
@@ -305,13 +229,13 @@ export class UsersService {
     return row;
   }
 
-  async #load(tx: Tx, actor: Actor, id: string): Promise<Joined> {
+  async #load(tx: Tx, actor: Actor, id: string): Promise<UserRecord> {
     const [row] = await selectUsers(tx, and(eq(users.id, id), usersInScope(actor)));
     if (!row) throw notFound("المستخدم");
     return row;
   }
 
-  #event(actor: Actor, row: Joined) {
+  #event(actor: Actor, row: UserRecord) {
     return {
       actor,
       entity: { id: row.user.id, label: row.user.fullName },

@@ -1,13 +1,11 @@
-/**
- * حدود المحاولات. القاعدة: من يخمّن يُبطَّأ، ولا يستطيع أن يقفل الحساب على صاحبه.
+/** حدود المحاولات. القاعدة: من يخمّن يُبطَّأ، ولا يستطيع أن يقفل الحساب على صاحبه.
  * - خمس محاولات لكل رقم من كل عنوان، ثم انتظار 15 دقيقة لذلك العنوان وحده.
  * - مجموع محاولات الرقم من كل العناوين يُبطَّأ تدريجياً، وأقصاه محاولة كل دقيقة.
- * - جهاز سبق أن أكمل صاحبه الدخول منه له عدّاد مستقل، فلا يؤثر عليه تخمين غيره.
- */
+ * - جهاز سبق أن أكمل صاحبه الدخول منه له عدّاد مستقل، فلا يؤثر عليه تخمين غيره. */
 import { eq, like, or, sql } from "drizzle-orm";
-import { elevated, type Tx } from "../db/client.ts";
-import { loginThrottle } from "../db/schema.ts";
-import { AppError } from "../lib/errors.ts";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { loginThrottle } from "../../db/schema/index.ts";
+import { AppError } from "../../lib/errors.ts";
 
 export const MAX_FAILURES = 5;
 const WINDOW_MINUTES = 15;
@@ -27,19 +25,21 @@ const expired = sql`${loginThrottle.since} < now() - make_interval(mins => ${WIN
  */
 export const reserveAttempt = (tx: Tx, key: string): Promise<number> =>
   elevated(tx, async () => {
-    const [row] = await tx
-      .insert(loginThrottle)
-      .values({ key, failures: 1 })
-      .onConflictDoUpdate({
-        target: loginThrottle.key,
-        set: {
-          failures: sql`case when ${expired} then 1 else ${loginThrottle.failures} + 1 end`,
-          since: sql`case when ${expired} then now() else ${loginThrottle.since} end`,
-          lastAt: sql`now()`,
-        },
-      })
-      .returning({ failures: loginThrottle.failures });
-    return row?.failures ?? 1;
+    const row = onlyRow(
+      await tx
+        .insert(loginThrottle)
+        .values({ key, failures: 1 })
+        .onConflictDoUpdate({
+          target: loginThrottle.key,
+          set: {
+            failures: sql`case when ${expired} then 1 else ${loginThrottle.failures} + 1 end`,
+            since: sql`case when ${expired} then now() else ${loginThrottle.since} end`,
+            lastAt: sql`now()`,
+          },
+        })
+        .returning({ failures: loginThrottle.failures }),
+    );
+    return row.failures;
   });
 
 /** المحاولة المرفوضة لا تُحسب، فلا يمدد المهاجم الانتظار بتكرارها */

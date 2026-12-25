@@ -1,6 +1,6 @@
 import type { AuditEntry, Branch, Overview, Region, User } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { branches, users } from "../src/db/schema.ts";
+import { branches, users } from "../src/db/schema/index.ts";
 import type { Actor } from "../src/lib/actor.ts";
 import { createWorld, type Person, type World } from "./world.ts";
 

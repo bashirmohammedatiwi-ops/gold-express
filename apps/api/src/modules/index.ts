@@ -1,0 +1,26 @@
+/**
+ * وحدات النظام. القسم الجديد مجلد فيه مساراته وخدمته واختباراته، وسطر هنا، بلا تعديل على بقية الوحدات.
+ * الخطوات كاملة في docs/adding-a-module.md
+ */
+import type { Module } from "../http/module.ts";
+import { areasModule } from "./areas/areas.routes.ts";
+import { auditModule } from "./audit/audit.routes.ts";
+import { authModule } from "./auth/auth.routes.ts";
+import { dashboardModule } from "./dashboard/dashboard.routes.ts";
+import { merchantsModule } from "./merchants/merchants.routes.ts";
+import { organizationModule } from "./organization/organization.routes.ts";
+import { pricesModule } from "./prices/prices.routes.ts";
+import { shipmentsModule } from "./shipments/shipments.routes.ts";
+import { usersModule } from "./users/users.routes.ts";
+
+export const MODULES: readonly Module[] = [
+  authModule,
+  dashboardModule,
+  organizationModule,
+  usersModule,
+  areasModule,
+  merchantsModule,
+  pricesModule,
+  shipmentsModule,
+  auditModule,
+];

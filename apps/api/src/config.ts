@@ -11,6 +11,8 @@ const schema = z.object({
   SECRETS_KEY: secretKey,
   /** المفتاح السابق أثناء التبديل فقط: يفتح الأسرار القديمة، ولا يشفر به شيء جديد */
   SECRETS_KEY_OLD: secretKey.optional(),
+  /** اتصالات القاعدة لكل سيرفر. مجموعها مع عدد السيرفرات يبقى تحت حد القاعدة */
+  DB_POOL_SIZE: z.coerce.number().int().min(1).max(200).default(20),
   WEB_ORIGIN: z.url().transform((v) => new URL(v).origin),
   PORT: z.coerce.number().int().default(4000),
   HOST: z.string().default("127.0.0.1"),
@@ -18,12 +20,19 @@ const schema = z.object({
   TRUST_PROXY: z.string().default(""),
 });
 
-export type Config = z.infer<typeof schema>;
+export type Config = Omit<z.infer<typeof schema>, "SECRETS_KEY" | "SECRETS_KEY_OLD"> & {
+  /** الأول للتشفير، وكلها لفك التشفير أثناء تبديل المفتاح */
+  SECRETS_KEYS: [Buffer, ...Buffer[]];
+};
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
     throw new Error(`Invalid configuration:\n${z.prettifyError(parsed.error)}`);
   }
-  return parsed.data;
+  const { SECRETS_KEY, SECRETS_KEY_OLD, ...config } = parsed.data;
+  return {
+    ...config,
+    SECRETS_KEYS: SECRETS_KEY_OLD ? [SECRETS_KEY, SECRETS_KEY_OLD] : [SECRETS_KEY],
+  };
 }

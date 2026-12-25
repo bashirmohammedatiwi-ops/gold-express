@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { totpCode, totpStep } from "../src/lib/crypto.ts";
-import { createWorld, PASSWORD, type World } from "./world.ts";
+import { createWorld, PASSWORD, type World } from "../../../test/world.ts";
+import { totpCode, totpStep } from "../../lib/crypto.ts";
 
 let w: World;
 beforeAll(async () => {

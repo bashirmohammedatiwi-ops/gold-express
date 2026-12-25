@@ -1,0 +1,138 @@
+/** الفروع */
+import {
+  type Branch,
+  type branchCreateBody,
+  type branchUpdateBody,
+  GOVERNORATES,
+} from "@dahab/shared";
+import { asc, eq, type SQL, sql } from "drizzle-orm";
+import type { z } from "zod";
+import { type Db, onlyRow, type Tx } from "../../db/client.ts";
+import { branches, regions, users } from "../../db/schema/index.ts";
+import type { Actor, RequestMeta } from "../../lib/actor.ts";
+import { changes, writeAudit } from "../../lib/audit.ts";
+import { invalidField, notFound } from "../../lib/errors.ts";
+import { branchesInScope } from "../../lib/scope.ts";
+
+type BranchRow = typeof branches.$inferSelect;
+
+/** القفل يمنع إيقاف الإقليم بينما يُضاف إليه فرع */
+async function assertRegionOpen(tx: Tx, id: number | null): Promise<void> {
+  if (id === null) return;
+  const [row] = await tx.select().from(regions).where(eq(regions.id, id)).for("share");
+  if (!row?.isActive) throw invalidField("regionId", "الإقليم غير موجود أو متوقف");
+}
+
+async function regionName(tx: Tx, id: number | null): Promise<string | null> {
+  if (id === null) return null;
+  const [row] = await tx.select({ name: regions.name }).from(regions).where(eq(regions.id, id));
+  if (!row) throw invalidField("regionId", "الإقليم غير موجود");
+  return row.name;
+}
+
+const describeBranch = (b: BranchRow, region: string | null) => ({
+  code: b.code,
+  name: b.name,
+  governorate: GOVERNORATES[b.governorate],
+  region,
+  phone: b.phone,
+  address: b.address,
+  isActive: b.isActive,
+});
+
+/** الفروع مع مديرها وعدد موظفيها */
+export function selectBranches(tx: Tx, where: SQL | undefined): Promise<Branch[]> {
+  return tx
+    .select({
+      id: branches.id,
+      code: branches.code,
+      name: branches.name,
+      governorate: branches.governorate,
+      regionId: branches.regionId,
+      regionName: regions.name,
+      phone: branches.phone,
+      address: branches.address,
+      isActive: branches.isActive,
+      managerName: sql<string | null>`(select ${users.fullName} from ${users}
+        where ${users.branchId} = ${branches.id} and ${users.role} = 'branch_manager'
+          and ${users.isActive} order by ${users.createdAt} limit 1)`,
+      staffCount: sql<number>`(select count(*)::int from ${users}
+        where ${users.branchId} = ${branches.id} and ${users.isActive}
+          and ${users.role} <> 'merchant')`,
+    })
+    .from(branches)
+    .leftJoin(regions, eq(regions.id, branches.regionId))
+    .where(where)
+    .orderBy(asc(branches.name));
+}
+
+/** اسم فرع يختاره المستخدم في نموذج */
+export async function branchName(tx: Tx, id: number, field = "branchId"): Promise<string> {
+  const [row] = await tx.select().from(branches).where(eq(branches.id, id));
+  if (!row) throw invalidField(field, "الفرع غير موجود");
+  return row.name;
+}
+
+export class BranchesService {
+  readonly #db: Db;
+
+  constructor(db: Db) {
+    this.#db = db;
+  }
+
+  list(actor: Actor): Promise<Branch[]> {
+    return this.#db.asActor(actor, (tx) => selectBranches(tx, branchesInScope(actor)));
+  }
+
+  create(
+    actor: Actor,
+    input: z.output<typeof branchCreateBody>,
+    meta: RequestMeta,
+  ): Promise<{ id: number }> {
+    return this.#db.asActor(actor, async (tx) => {
+      await assertRegionOpen(tx, input.regionId);
+      const region = await regionName(tx, input.regionId);
+      const row = onlyRow(await tx.insert(branches).values(input).returning());
+      await writeAudit(tx, meta, {
+        actor,
+        action: "branch.created",
+        entity: { id: row.id, label: row.name },
+        branchId: row.id,
+        after: describeBranch(row, region),
+      });
+      return { id: row.id };
+    });
+  }
+
+  update(
+    actor: Actor,
+    id: number,
+    input: z.output<typeof branchUpdateBody>,
+    meta: RequestMeta,
+  ): Promise<void> {
+    return this.#db.asActor(actor, async (tx) => {
+      const [before] = await tx.select().from(branches).where(eq(branches.id, id)).for("update");
+      if (!before) throw notFound("الفرع");
+      if (Object.keys(input).length === 0) return;
+      const reopened = input.isActive === true && !before.isActive;
+      const moved = input.regionId !== undefined && input.regionId !== before.regionId;
+      if (reopened || moved) {
+        await assertRegionOpen(tx, input.regionId === undefined ? before.regionId : input.regionId);
+      }
+      const [after] = await tx.update(branches).set(input).where(eq(branches.id, id)).returning();
+      if (!after) throw notFound("الفرع");
+      const diff = changes(
+        describeBranch(before, await regionName(tx, before.regionId)),
+        describeBranch(after, await regionName(tx, after.regionId)),
+      );
+      if (!diff) return;
+      await writeAudit(tx, meta, {
+        actor,
+        action: "branch.updated",
+        entity: { id, label: after.name },
+        branchId: id,
+        ...diff,
+      });
+    });
+  }
+}

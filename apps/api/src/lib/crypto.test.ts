@@ -6,7 +6,7 @@ import {
   temporaryPassword,
   totpCode,
   totpStep,
-} from "../src/lib/crypto.ts";
+} from "./crypto.ts";
 
 // السر والقيم من ملحق RFC 6238 (آخر 6 أرقام)
 const SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";

@@ -1,8 +1,8 @@
 import { LATE_HOURS } from "@dahab/shared";
 import { eq, getTableName, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { auditLog, branches, shipments, users } from "../db/schema.ts";
-import type { Actor } from "../lib/actor.ts";
+import { auditLog, branches, shipments, users } from "../db/schema/index.ts";
+import type { Actor } from "./actor.ts";
 
 /**
  * شروط النطاق في السيرفر. القاعدة تفرض الشروط نفسها بشكل مستقل (انظر سياسات RLS في الترحيلات)،
@@ -10,7 +10,7 @@ import type { Actor } from "../lib/actor.ts";
  */
 const nothing = sql`false`;
 
-const branchIdsOfRegion = (regionId: number) =>
+export const branchIdsOfRegion = (regionId: number) =>
   sql`(select b.id from branches b where b.region_id = ${regionId})`;
 
 export function branchesInScope(actor: Actor): SQL | undefined {
@@ -21,29 +21,20 @@ export function branchesInScope(actor: Actor): SQL | undefined {
   return actor.branchId === null ? nothing : eq(branches.id, actor.branchId);
 }
 
-export function usersInScope(actor: Actor): SQL | undefined {
+/** لجدول قد يخص صفُّه إقليماً أو فرعاً */
+function inPlace(actor: Actor, table: { regionId: PgColumn; branchId: PgColumn }) {
   if (actor.scope === "company") return undefined;
   if (actor.scope === "region") {
     if (actor.regionId === null) return nothing;
     return or(
-      eq(users.regionId, actor.regionId),
-      inArray(users.branchId, branchIdsOfRegion(actor.regionId)),
+      eq(table.regionId, actor.regionId),
+      inArray(table.branchId, branchIdsOfRegion(actor.regionId)),
     );
   }
-  return actor.branchId === null ? nothing : eq(users.branchId, actor.branchId);
+  return actor.branchId === null ? nothing : eq(table.branchId, actor.branchId);
 }
-
-export function auditInScope(actor: Actor): SQL | undefined {
-  if (actor.scope === "company") return undefined;
-  if (actor.scope === "region") {
-    if (actor.regionId === null) return nothing;
-    return or(
-      eq(auditLog.regionId, actor.regionId),
-      inArray(auditLog.branchId, branchIdsOfRegion(actor.regionId)),
-    );
-  }
-  return actor.branchId === null ? nothing : eq(auditLog.branchId, actor.branchId);
-}
+export const usersInScope = (actor: Actor): SQL | undefined => inPlace(actor, users);
+export const auditInScope = (actor: Actor): SQL | undefined => inPlace(actor, auditLog);
 
 /** شرط نطاق لأي جدول فيه عمود فرع واحد */
 export function inBranches(actor: Actor, column: PgColumn): SQL | undefined {
