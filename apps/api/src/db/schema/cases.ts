@@ -83,6 +83,7 @@ export const cases = pgTable(
     index("cases_due_idx").on(t.dueAt, t.id).where(sql`${t.closedAt} is null`),
     index("cases_owner_idx").on(t.ownerId).where(sql`${t.closedAt} is null`),
     index("cases_opened_idx").on(t.openedAt),
+    index("cases_closed_idx").on(t.closedAt).where(sql`${t.closedAt} is not null`),
     uniqueIndex("cases_one_open").on(t.shipmentId, t.kind).where(sql`${t.closedAt} is null`),
     uniqueIndex("cases_one_absence")
       .on(t.heldById)

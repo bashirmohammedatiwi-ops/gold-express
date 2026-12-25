@@ -1,6 +1,6 @@
 /**
  * قاعدة بحجم الهدف لقياس السرعة: pnpm --filter @dahab/api bench:fill [أيام] [شحنات في اليوم]
- * ومعها تاجر كبير له ثلاث سنوات من الشحنات.
+ * ومعها تاجر كبير له ثلاث سنوات من الشحنات، وسنة من القضايا والتذاكر والمتابعة.
  * تُحذف قاعدة القياس السابقة وتُبنى من جديد. الأسماء والأرقام مخترعة.
  */
 import { readFile } from "node:fs/promises";
@@ -30,6 +30,7 @@ const started = Date.now();
 await addShipmentDays(owner, days, perDay);
 await owner.query(await readFile(new URL("./big-merchant.sql", import.meta.url), "utf8"));
 await addMoneyHistory(owner);
+await owner.query(await readFile(new URL("./problems.sql", import.meta.url), "utf8"));
 console.log(`${days * perDay} shipments in ${Math.round((Date.now() - started) / 1000)} s`);
 await owner.query("vacuum analyze");
 await owner.end();

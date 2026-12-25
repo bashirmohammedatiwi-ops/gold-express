@@ -43,11 +43,14 @@ const IS_LATE = and(
   sql`${cases.dueAt} < now()`,
 );
 
+/** مع كل عرض للمفتوح، حتى يُقرأ من فهرسه ولا تُمسح قضايا السنين كلها */
+const STILL_OPEN = isNull(cases.closedAt);
+
 const viewOf = (actor: Actor, view: CaseView): SQL | undefined => {
   switch (view) {
     case "mine":
       return and(
-        isNull(cases.closedAt),
+        STILL_OPEN,
         eq(cases.ownerId, actor.id),
         sql`${cases.stage} <> 'waiting'`,
         // وافق على تعويضها، والدور الآن للتاجر
@@ -55,11 +58,11 @@ const viewOf = (actor: Actor, view: CaseView): SQL | undefined => {
           where ${compensations.caseId} = ${cases.id} and ${compensations.status} = 'approved')`,
       );
     case "working":
-      return sql`${cases.stage} in ('open', 'investigating')`;
+      return and(STILL_OPEN, sql`${cases.stage} in ('open', 'investigating')`);
     case "waiting":
-      return eq(cases.stage, "waiting");
+      return and(STILL_OPEN, eq(cases.stage, "waiting"));
     case "deciding":
-      return sql`${cases.stage} in ('deciding', 'decided')`;
+      return and(STILL_OPEN, sql`${cases.stage} in ('deciding', 'decided')`);
     case "closed":
       return isNotNull(cases.closedAt);
   }
