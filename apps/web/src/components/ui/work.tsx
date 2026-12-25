@@ -60,16 +60,30 @@ export function Pick({
   );
 }
 
-/** بطاقة العمل: محتواها، ثم أزرارها ثابتة أسفلها فوق شريط الهاتف */
-export function WorkPanel({ actions, children }: { actions?: ReactNode; children: ReactNode }) {
+/**
+ * بطاقة العمل: رأسها، ثم محتواها، ثم أزرارها ثابتة أسفلها فوق شريط الهاتف.
+ * الأزرار لا تصعد فوق الرأس أبداً، ففيه ما يُقرأ قبل الضغط.
+ */
+export function WorkPanel({
+  head,
+  actions,
+  children,
+}: {
+  head?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="card min-w-0">
-      <div className="flex flex-col gap-4 p-5 sm:px-6">{children}</div>
-      {actions && (
-        <div className="sticky bottom-0 flex flex-wrap gap-2.5 rounded-b-panel border-t border-line bg-panel p-4 max-lg:bottom-15 *:min-w-40 *:flex-1 *:whitespace-normal! [&>[role=alert]]:basis-full">
-          {actions}
-        </div>
-      )}
+      {head && <div className="px-5 pt-5 sm:px-6">{head}</div>}
+      <div>
+        <div className="flex flex-col gap-4 p-5 sm:px-6">{children}</div>
+        {actions && (
+          <div className="sticky bottom-0 flex flex-wrap gap-2.5 rounded-b-panel border-t border-line bg-panel p-4 max-lg:bottom-15 *:min-w-40 *:flex-1 *:whitespace-normal! [&>[role=alert]]:basis-full">
+            {actions}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

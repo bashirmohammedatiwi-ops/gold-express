@@ -38,23 +38,25 @@ export function PayoutWork({ id, onDone }: { id: number; onDone: () => void }) {
   }
   return (
     <WorkPanel
+      head={
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <BigAmount
+            label={
+              <Link href={`/merchants/${payout.merchantId}/money`} className={textLink}>
+                {payout.merchantName}، {payout.branchName}
+              </Link>
+            }
+          >
+            {formatNumber(payout.amount)}
+          </BigAmount>
+          <div className="flex items-center gap-2.5">
+            <Badge>{PAYOUT_STATUS_LABELS[payout.status]}</Badge>
+            <DownloadButton name="payout" filters={{ id }} />
+          </div>
+        </div>
+      }
       actions={payout.actions.length > 0 && <PayoutActions payout={payout} onDone={onDone} />}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <BigAmount
-          label={
-            <Link href={`/merchants/${payout.merchantId}/money`} className={textLink}>
-              {payout.merchantName}، {payout.branchName}
-            </Link>
-          }
-        >
-          {formatNumber(payout.amount)}
-        </BigAmount>
-        <div className="flex items-center gap-2.5">
-          <Badge>{PAYOUT_STATUS_LABELS[payout.status]}</Badge>
-          <DownloadButton name="payout" filters={{ id }} />
-        </div>
-      </div>
       <Lines items={steps(payout)} />
       {payout.needsSecond && payout.status === "reviewed" && (
         <Notice tone="warn">
