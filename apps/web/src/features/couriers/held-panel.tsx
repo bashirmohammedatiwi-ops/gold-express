@@ -1,0 +1,113 @@
+"use client";
+
+import {
+  CLOSING_NEEDS,
+  type CourierDay,
+  can,
+  FAILURE_REASONS,
+  type HeldShipmentRow,
+  OPERATIONS,
+  type Operation,
+  RETURN_REASONS,
+} from "@dahab/shared";
+import Link from "next/link";
+import { useState } from "react";
+import { Badge, Button, Panel, PanelTitle, Row, Rows, textLink } from "@/components/ui";
+import { OperationDialog } from "@/features/shipments/operation-dialog";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { useMe } from "@/lib/queries";
+import { worksAt } from "@/lib/work";
+
+/** نتائج يسجلها الشاهد عن المندوب. التسليم وحده يسجله المندوب بنفسه لأن فيه نقداً */
+const RESULTS: readonly Operation[] = ["fail_attempt", "postpone", "not_reached"];
+
+/** ما يستطيع الشاهد فعله على شحنة واحدة أمامه */
+function actionsFor(
+  { needs, mustReturn, isExtended, isMissing, isKept }: HeldShipmentRow,
+  maySupervise: boolean,
+): Operation[] {
+  if (isMissing) return [];
+  if (needs === "result") return [...RESULTS];
+  if (needs === "return") {
+    // المدة وحدها تُمدد. بقية الأسباب تعيد الشحنة مهما كان
+    return mustReturn === "time_over" && !isExtended && maySupervise ? ["extend_keep"] : [];
+  }
+  return needs === "scan" || isKept ? ["report_missing"] : [];
+}
+
+export function HeldPanel({ day }: { day: CourierDay }) {
+  const me = useMe();
+  const mayWitness =
+    day.state !== "closed" &&
+    day.courierId !== me.id &&
+    worksAt(me, day.branchId, "couriers.witness");
+  const [open, setOpen] = useState<{ number: string; operation: Operation }>();
+  const held = day.held.toSorted((a, b) => rank(a) - rank(b));
+  return (
+    <Panel>
+      <PanelTitle>ما معه الآن</PanelTitle>
+      {held.length === 0 && <p className="px-5 py-10 text-center text-muted">لا شيء بعهدته.</p>}
+      <Rows>
+        {held.map((shipment) => (
+          <Row
+            key={shipment.number}
+            title={
+              <Link href={`/shipments/${shipment.number}`} className={textLink}>
+                <bdi dir="ltr">{shipment.number}</bdi>
+              </Link>
+            }
+            detail={detailOf(shipment)}
+            aside={
+              <span className="flex flex-wrap items-center justify-end gap-2">
+                <HeldBadge shipment={shipment} />
+                {mayWitness &&
+                  actionsFor(shipment, can(me, "couriers.supervise")).map((operation) => (
+                    <Button
+                      key={operation}
+                      variant={operation === "report_missing" ? "quiet" : "secondary"}
+                      onClick={() => setOpen({ number: shipment.number, operation })}
+                    >
+                      {operation === "report_missing" ? "ليست أمامي" : OPERATIONS[operation].label}
+                    </Button>
+                  ))}
+              </span>
+            }
+          />
+        ))}
+      </Rows>
+      {open && (
+        <OperationDialog
+          {...open}
+          postponeUntil={day.postponeUntil}
+          onClose={() => setOpen(undefined)}
+        />
+      )}
+    </Panel>
+  );
+}
+
+/** ما ينتظر فعلاً أولاً */
+const ORDER = ["result", "return", "scan"];
+const rank = ({ needs }: HeldShipmentRow): number =>
+  needs === null ? ORDER.length : ORDER.indexOf(needs);
+
+const detailOf = (s: HeldShipmentRow): string =>
+  [
+    s.areaName ?? "بلا منطقة",
+    formatMoney(s.codAmount),
+    `اليوم ${formatNumber(s.dayNumber)} معه`,
+    s.isExtended && "مُددت",
+    s.postponedTo && `مؤجلة إلى ${formatDate(s.postponedTo)}`,
+    s.failureReason && FAILURE_REASONS[s.failureReason],
+    s.mustReturn && RETURN_REASONS[s.mustReturn],
+  ]
+    .filter(Boolean)
+    .join("، ");
+
+function HeldBadge({ shipment: { isMissing, isKept, needs } }: { shipment: HeldShipmentRow }) {
+  if (isMissing) return <Badge tone="bad">يُبحث عنها</Badge>;
+  if (isKept) return <Badge tone="good">مُسحت، تبقى معه</Badge>;
+  return (
+    needs && <Badge tone={needs === "return" ? "return" : "warn"}>{CLOSING_NEEDS[needs]}</Badge>
+  );
+}

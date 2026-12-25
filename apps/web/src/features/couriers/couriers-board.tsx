@@ -1,0 +1,118 @@
+"use client";
+
+import { type CourierRow, can } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Page } from "@/components/page";
+import { Button, Headline, ListState, OpenLink, Panel, SearchInput, Table } from "@/components/ui";
+import type { WorkBranch } from "@/components/with-branch";
+import { formatMoney, formatNumber } from "@/lib/format";
+import { couriersQuery, useMe } from "@/lib/queries";
+import { courierRowsQuery } from "@/lib/work-queries";
+import { CourierBadge } from "./courier-state";
+import { LeavesPanel } from "./leaves-panel";
+import { SetupDialog } from "./setup-dialog";
+
+/** مندوبو الفرع: ما مع كل واحد الآن وعمره، وحمولته ومناطقه، وإجازاتهم */
+export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBranch }) {
+  const mayManage = can(useMe(), "couriers.supervise");
+  const query = useQuery(courierRowsQuery(id));
+  const today = new Map(useQuery(couriersQuery(id)).data?.map((row) => [row.id, row]));
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<CourierRow>();
+  const couriers = query.data ?? [];
+  const shown = couriers.filter(({ courierName }) => courierName.includes(search.trim()));
+  const total = (pick: (row: CourierRow) => number) =>
+    couriers.reduce((sum, row) => sum + pick(row), 0);
+  return (
+    <Page
+      title="المندوبون"
+      description={name}
+      {...(back && { back })}
+      download={{ name: "couriers", filters: { branchId: id } }}
+      header={
+        query.data && (
+          <Headline
+            value={formatNumber(total(({ held }) => held))}
+            label="شحنة مع المندوبين الآن"
+            figures={[
+              { label: "قيمتها (د.ع)", value: formatNumber(total(({ heldValue }) => heldValue)) },
+              { label: "تعود اليوم", value: formatNumber(total(({ mustReturn }) => mustReturn)) },
+            ]}
+          />
+        )
+      }
+    >
+      <Panel>
+        <div className="p-4">
+          <SearchInput label="اسم المندوب" value={search} onChange={setSearch} />
+        </div>
+        {shown.length > 0 && (
+          <Table
+            head={["المندوب", "الحالة", "معه", "سلّم اليوم", "أعمار ما معه", "الحمولة ومناطقه", ""]}
+          >
+            {shown.map((row) => (
+              <tr key={row.courierId}>
+                <td className="font-semibold whitespace-nowrap">{row.courierName}</td>
+                <td>
+                  <CourierBadge courier={row} />
+                  {row.leavesNext && (
+                    <span className="block text-xs text-muted">مجاز في اليوم القادم</span>
+                  )}
+                </td>
+                <td className="whitespace-nowrap tabular-nums">
+                  <b>{formatNumber(row.held)}</b>
+                  <span className="block text-xs text-muted">{formatMoney(row.heldValue)}</span>
+                </td>
+                <td className="tabular-nums">
+                  {formatNumber(today.get(row.courierId)?.deliveredToday ?? 0)}
+                </td>
+                <td>
+                  <Ages ages={row.ages} />
+                </td>
+                <td>
+                  <span className="tabular-nums">{formatNumber(row.load)} في اليوم</span>
+                  <span className="block max-w-64 truncate text-xs text-muted">
+                    {row.areas.map((area) => area.name).join("، ") || "بلا مناطق محددة"}
+                  </span>
+                </td>
+                <td className="text-end whitespace-nowrap">
+                  {mayManage && (
+                    <Button variant="quiet" onClick={() => setEditing(row)}>
+                      حمولته ومناطقه
+                    </Button>
+                  )}
+                  <OpenLink href={`/couriers/${row.courierId}`} label={`يوم ${row.courierName}`} />
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+        <ListState
+          query={query}
+          empty={shown.length === 0}
+          emptyText={search ? "لا يوجد مندوب بهذا الاسم." : "لا يوجد مندوب في هذا الفرع بعد."}
+        />
+      </Panel>
+      <LeavesPanel branchId={id} couriers={couriers} mayManage={mayManage} />
+      {editing && (
+        <SetupDialog courier={editing} branchId={id} onClose={() => setEditing(undefined)} />
+      )}
+    </Page>
+  );
+}
+
+/** كم شحنة في يومها الأول والثاني وهكذا. آخرها ما تجاوز المدة */
+function Ages({ ages }: { ages: number[] }) {
+  const shown = ages.flatMap((count, index) => (count > 0 ? [{ count, day: index + 1 }] : []));
+  if (shown.length === 0) return <span className="text-xs text-muted">لا شيء</span>;
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs whitespace-nowrap">
+      {shown.map(({ count, day }) => (
+        <span key={day} className={day === ages.length ? "font-semibold text-bad" : ""}>
+          يوم {formatNumber(day)}: <b className="tabular-nums">{formatNumber(count)}</b>
+        </span>
+      ))}
+    </span>
+  );
+}

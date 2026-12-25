@@ -2,21 +2,22 @@
 
 import { type Branch, can, type Overview } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Pencil } from "lucide-react";
+import { Pencil, Route } from "lucide-react";
 import { useState } from "react";
-import { Button, ListState, Page, Panel, PanelTitle } from "@/components/ui";
+import { Page } from "@/components/page";
+import { Badge, Button, ButtonLink, ListState, Panel, PanelTitle } from "@/components/ui";
 import { DayTable } from "@/features/home/day-table";
 import { DecisionList } from "@/features/home/decision-list";
-import { useDecisions } from "@/features/home/decisions";
-import { ShipmentSearch } from "@/features/shipments/shipment-search";
-import { formatNumber } from "@/lib/format";
+import { formatDay, formatNumber } from "@/lib/format";
 import { branchesQuery, overviewQuery, useMe } from "@/lib/queries";
+import { useBranchDecisions } from "./branch-decisions";
 import { BranchDialog } from "./branch-dialog";
-import { BranchFigures } from "./branch-figures";
-import { CourierTable } from "./courier-table";
+import { BranchHeadline } from "./branch-headline";
+import { CouriersPanel } from "./couriers-panel";
+import { DaySteps } from "./day-steps";
 import { StationList } from "./station-list";
 
-/** لوحة فرع واحد. المدير يراها رئيسيته، والإدارة تفتحها من قائمة الفروع */
+/** يوم الفرع. المدير يراه رئيسيته، والإدارة تفتح الصفحة نفسها من قائمة الفروع */
 export function BranchBoard({ branchId, home = false }: { branchId: number; home?: boolean }) {
   const me = useMe();
   const query = useQuery(overviewQuery({ branchId }));
@@ -26,27 +27,30 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
 
   return (
     <Page
-      hero
-      title={home ? `أهلاً ${me.fullName.split(" ")[0]}` : (branch?.name ?? "الفرع")}
+      title={branch ? `يوم ${branch.name}` : "يوم الفرع"}
       {...(home ? {} : { back: { href: "/branches", label: "رجوع إلى الفروع" } })}
-      description={branch && describe(branch, home)}
+      description={home ? formatDay(new Date()) : branch && describe(branch)}
+      download={{ name: "overview", filters: { branchId } }}
       actions={
-        home ? (
-          <ShipmentSearch onBrand />
-        ) : (
-          can(me, "branches.write") &&
-          branch && (
-            <Button variant="gold" onClick={() => setEditing(true)}>
-              <Pencil aria-hidden className="size-4" />
-              تعديل الفرع
-            </Button>
-          )
+        !home && (
+          <>
+            {can(me, "branches.write") && branch && (
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                <Pencil aria-hidden className="size-4" />
+                تعديل الفرع
+              </Button>
+            )}
+            <ButtonLink href={`/dispatch?branchId=${branchId}`}>
+              <Route aria-hidden className="size-4" />
+              التوزيع
+            </ButtonLink>
+          </>
         )
       }
-      header={data && <BranchFigures data={data} branchId={branchId} />}
+      header={data && <BranchHeadline data={data} branchId={branchId} />}
     >
       {data ? (
-        <BranchWork data={data} branchId={branchId} home={home} />
+        <BranchDay data={data} branchId={branchId} home={home} />
       ) : (
         <Panel>
           <ListState query={query} empty={false} emptyText="" />
@@ -57,28 +61,36 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
   );
 }
 
-const describe = (b: Branch, home: boolean) =>
+const describe = (b: Branch) =>
   [
-    home ? b.name : b.regionName,
-    home ? null : b.managerName ? `المدير ${b.managerName}` : "بلا مدير",
+    b.regionName,
+    b.managerName ? `المدير ${b.managerName}` : "بلا مدير",
     `${formatNumber(b.staffCount)} في الفريق`,
     b.isActive ? null : "متوقف",
   ]
     .filter(Boolean)
     .join("، ");
 
-function BranchWork({ data, branchId, home }: { data: Overview; branchId: number; home: boolean }) {
+function BranchDay({ data, branchId, home }: { data: Overview; branchId: number; home: boolean }) {
+  const decisions = useBranchDecisions(data, branchId);
   return (
     <>
-      <div className="grid items-start gap-6 xl:grid-cols-[1.7fr_1fr]">
+      <DaySteps branchId={branchId} />
+      <div className="grid items-start gap-5 xl:grid-cols-[1.7fr_1fr]">
         <Panel>
-          <PanelTitle>{home ? "تحتاج قرارك" : "ما يحتاج قراراً في الفرع"}</PanelTitle>
-          <DecisionList items={useDecisions(data, branchId)} />
+          <PanelTitle
+            aside={
+              decisions.length > 0 && <Badge tone="warn">{formatNumber(decisions.length)}</Badge>
+            }
+          >
+            {home ? "تحتاج قرارك" : "ما ينتظر قراراً في الفرع"}
+          </PanelTitle>
+          <DecisionList items={decisions} />
         </Panel>
-        <DayTable data={data} />
+        <CouriersPanel branchId={branchId} />
       </div>
-      <div className="grid items-start gap-6 xl:grid-cols-[1.7fr_1fr]">
-        <CourierTable branchId={branchId} />
+      <div className="grid items-start gap-5 xl:grid-cols-[1.7fr_1fr]">
+        <DayTable data={data} />
         <StationList branchId={branchId} />
       </div>
     </>
