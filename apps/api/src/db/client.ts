@@ -48,8 +48,12 @@ export class Db {
     }
   }
 
-  async ping(): Promise<void> {
-    await this.#pool.query("select 1");
+  /** يفحص الاتصال أيضاً، فيفشل إذا كانت القاعدة لا ترد */
+  async partitionMonthsLeft(): Promise<number> {
+    const { rows } = await this.#pool.query<{ months: number }>(
+      "select partition_months_left() as months",
+    );
+    return onlyRow(rows).months;
   }
 
   close(): Promise<void> {

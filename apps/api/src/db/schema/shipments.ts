@@ -11,6 +11,7 @@ import {
 } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -32,6 +33,9 @@ import { areas, merchants, stores } from "./merchants.ts";
 import { branches, stations } from "./organization.ts";
 import { priceLists } from "./prices.ts";
 import { users } from "./users.ts";
+
+const isOpen = (status: AnyPgColumn) =>
+  sql`${status} in ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery')`;
 
 export const shipments = pgTable(
   "shipments",
@@ -119,6 +123,17 @@ export const shipments = pgTable(
       .on(t.recipientPhone2)
       .where(sql`${t.recipientPhone2} is not null`),
     index("shipments_merchant_idx").on(t.merchantId, t.id),
+    // ملف التاجر: آخر 30 يوماً وحدها، والمفتوح وحده
+    index("shipments_merchant_created_idx").on(t.merchantId, t.createdAt),
+    index("shipments_merchant_open_idx").on(t.merchantId).where(isOpen(t.status)),
+    // أثر سعر جديد على شحنات مناطقه في آخر 30 يوماً. فيه كل ما تحتاجه fees_to_zone
+    index("shipments_area_created_idx").on(
+      t.areaId,
+      t.createdAt,
+      t.merchantId,
+      t.storeId,
+      t.originBranchId,
+    ),
     index("shipments_status_idx").on(t.status, t.id),
     index("shipments_origin_idx").on(t.originBranchId, t.id),
     index("shipments_destination_idx").on(t.destinationBranchId, t.id),
@@ -129,9 +144,7 @@ export const shipments = pgTable(
     // الشحنات المفتوحة وحدها، فتبقى أرقام الرئيسية سريعة مهما كبر الأرشيف
     index("shipments_open_idx")
       .on(t.currentBranchId, t.status, t.statusChangedAt)
-      .where(
-        sql`${t.status} in ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery')`,
-      ),
+      .where(isOpen(t.status)),
     // مسلّمات اليوم لكل فرع ومندوب
     index("shipments_delivered_idx")
       .on(t.currentBranchId, t.statusChangedAt)

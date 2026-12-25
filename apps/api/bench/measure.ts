@@ -161,6 +161,25 @@ await measure(
 );
 await measure("التجار", PAGE, company, ["/api/merchants"]);
 await measure("ملف تاجر", PAGE, company, ["/api/merchants/1000", "/api/merchants/2000"]);
+const { rows: big } = await owner.query<{ id: number }>(
+  "select id from merchants where phone = '07999999999'",
+);
+const bigFile = `/api/merchants/${big[0]?.id}`;
+await measure("ملف تاجر له 876 ألف شحنة", PAGE, company, [bigFile]);
+await measure("ملفه من فرعه", PAGE, manager, [bigFile]);
+await measure(
+  "أثر سعر جديد لمحافظة",
+  PAGE,
+  company,
+  ["/api/prices/preview"],
+  ["baghdad", "basra", "najaf"].map((governorate) => ({
+    priceListId: null,
+    originBranchId: null,
+    governorate,
+    isCenter: true,
+    fee: 6000,
+  })),
+);
 await measure("الاتفاقات تحت الحد", PAGE, company, ["/api/agreements?show=below_floor"]);
 await measure("أثر اتفاق", PAGE, company, ["/api/agreements/1", "/api/agreements/2"]);
 await measure("سجل التغييرات", PAGE, company, ["/api/audit"]);

@@ -43,6 +43,16 @@ begin
   end loop;
 end $$;
 --> statement-breakpoint
+-- كم شهراً بعد هذا الشهر قسمه جاهز في كل السجلات. بعد نفادها تُكتب السجلات في القسم الاحتياطي ويصعب فصلها
+create function partition_months_left() returns integer
+  language sql stable as $$
+  select coalesce(min(i) - 1, 36)::integer from generate_series(1, 36) i
+  where exists (
+    select 1 from unnest(array['audit_log', 'shipment_events']) parent
+    where to_regclass(parent || to_char(date_trunc('month', now()) + make_interval(months => i), '_YYYY_MM')) is null
+  )
+$$;
+--> statement-breakpoint
 
 -- ─── الأسعار ───
 -- أربعة مستويات بترتيبها: اتفاق المتجر، ثم اتفاق التاجر، ثم قائمته، ثم السعر العام.
@@ -149,6 +159,53 @@ returns setof integer language sql stable as $$
   select c.id from chosen c where c.return_fee < coalesce(
     (select f.min_fee from price_floors f where f.kind = 'return'), c.return_fee + 1)
 $$;
+--> statement-breakpoint
+-- أجور شحنات آخر 30 يوماً إلى وجهة، لو حُسبت بالأسعار السارية الآن. يُستدعى قبل السعر المقترح وبعده.
+-- من لا اتفاق له يدفع كغيره على قائمته ومن فرعه، فيُحسب السعر مرة لكل قائمة وفرع، لا لكل شحنة.
+-- تعمل بصلاحية المالك لتقرأ من الفهرس وحده، ولا ترجع غير المجموع
+create function fees_to_zone(
+  p_governorate text, p_is_center boolean, p_list integer, p_origin integer
+) returns table (shipments bigint, total bigint)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not app_can_for_company('prices.write') then raise exception 'not allowed'; end if;
+  return query
+  with sent as (
+    select s.merchant_id, s.store_id, s.origin_branch_id, s.area_id, count(*) as n
+    from shipments s
+    where s.area_id in (select a.id from areas a
+        where a.governorate = p_governorate and a.is_center = p_is_center)
+      and s.created_at > now() - interval '30 days'
+      and (p_origin is null or s.origin_branch_id = p_origin)
+    group by 1, 2, 3, 4
+  ),
+  deals as (
+    select distinct a.merchant_id from agreements a
+    where a.status = 'agreed' and (a.ends_at is null or a.ends_at > now())
+  ),
+  senders as (
+    select case when d.merchant_id is not null then s.merchant_id end as merchant,
+      case when d.merchant_id is not null then s.store_id end as store,
+      m.price_list_id as list, s.origin_branch_id as origin,
+      case when d.merchant_id is not null then s.area_id else min(s.area_id) over () end as area,
+      s.n
+    from sent s
+    join merchants m on m.id = s.merchant_id
+    left join deals d on d.merchant_id = s.merchant_id
+    where p_list is null or m.price_list_id = p_list
+  ),
+  volume as (
+    select merchant, store, list, origin, area, sum(n) as n from senders group by 1, 2, 3, 4, 5
+  )
+  select coalesce(sum(v.n), 0)::bigint, coalesce(sum(v.n * p.fee), 0)::bigint
+  from volume v
+  left join lateral
+    price_for(v.merchant, v.store, v.list, v.origin, v.area, clock_timestamp()) p on true;
+end $$;
+--> statement-breakpoint
+revoke all on function fees_to_zone(text, boolean, integer, integer) from public;
+--> statement-breakpoint
+grant execute on function fees_to_zone(text, boolean, integer, integer) to dahab_app;
 --> statement-breakpoint
 -- هل في القائمة سعر أقل من المسموح أو وجهة بلا حد، من فروع التاجر؟ ما لا سعر له فيها يبقى على العام
 create function price_list_below_floor(p_list integer, p_origins integer[]) returns boolean

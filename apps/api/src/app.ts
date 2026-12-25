@@ -4,17 +4,22 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import { jsonSchemaTransform } from "fastify-type-provider-zod";
+import { z } from "zod";
 import { cleanUp } from "./cleanup.ts";
 import type { Config } from "./config.ts";
 import { Db } from "./db/client.ts";
 import { Exporter } from "./exports/exporter.ts";
 import { handleError } from "./http/error-handler.ts";
-import { type App, createServer, done, type Module, ok, registerModules } from "./http/module.ts";
+import { type App, createServer, type Module, registerModules } from "./http/module.ts";
 import { forbidden } from "./lib/errors.ts";
 import { SessionsService } from "./modules/auth/sessions.service.ts";
 import { MODULES } from "./modules/index.ts";
 
 const CLEAN_UP_EVERY = 3_600_000;
+/** وقت كافٍ لتشغيل الترحيل قبل أن تنتهي أقسام السجلات */
+const MONTHS_AHEAD = 3;
+
+const health = z.object({ ok: z.literal(true), warnings: z.array(z.string()) });
 
 async function registerPlugins(app: App) {
   await app.register(helmet);
@@ -62,9 +67,9 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
     if (origin !== undefined && origin !== config.WEB_ORIGIN) throw forbidden("مصدر الطلب مرفوض");
   });
 
-  app.get("/api/health", { schema: { response: { 200: ok } } }, async () => {
-    await db.ping();
-    return done;
+  app.get("/api/health", { schema: { response: { 200: health } } }, async () => {
+    const months = await db.partitionMonthsLeft();
+    return { ok: true as const, warnings: months < MONTHS_AHEAD ? ["log_partitions_ending"] : [] };
   });
 
   await registerModules(app, modules, { db, config, sessions, exporter: new Exporter(db) });

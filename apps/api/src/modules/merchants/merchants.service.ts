@@ -92,6 +92,30 @@ async function assertBranch(
   if (!scopeContains(actor, target)) throw forbidden();
 }
 
+/** كل رقم من فهرسه، فلا يبطئ الملفَّ تاجرٌ له مئات آلاف الشحنات القديمة */
+async function activityOf(tx: Tx, merchantId: number): Promise<MerchantFile["activity"]> {
+  const isHis = eq(shipments.merchantId, merchantId);
+  const count = (condition: SQL) => sql<number>`count(*) filter (where ${condition})::int`;
+  const recent = onlyRow(
+    await tx
+      .select({
+        sent: sql<number>`count(*)::int`,
+        delivered: count(sql`${shipments.status} in ('delivered', 'partially_delivered')`),
+        returned: count(sql`${shipments.status} = 'returned'`),
+      })
+      .from(shipments)
+      .where(and(isHis, sql`${shipments.createdAt} > now() - interval '30 days'`)),
+  );
+  const open = await tx.$count(shipments, and(isHis, IS_OPEN));
+  const [last] = await tx
+    .select({ at: shipments.createdAt })
+    .from(shipments)
+    .where(isHis)
+    .orderBy(desc(shipments.createdAt))
+    .limit(1);
+  return { ...recent, open, lastShipmentAt: last?.at.toISOString() ?? null };
+}
+
 export class MerchantsService {
   readonly #db: Db;
 
@@ -127,31 +151,11 @@ export class MerchantsService {
         and(eq(merchants.id, id), merchantsInScope(actor)),
       );
       if (!merchant) throw notFound("التاجر");
-      const recent = sql`${shipments.createdAt} > now() - interval '30 days'`;
-      const count = (condition: SQL) => sql<number>`count(*) filter (where ${condition})::int`;
-      const activity = onlyRow(
-        await tx
-          .select({
-            open: count(IS_OPEN),
-            sent: count(recent),
-            delivered: count(sql`${recent}
-            and ${shipments.status} in ('delivered', 'partially_delivered')`),
-            returned: count(sql`${recent} and ${shipments.status} = 'returned'`),
-            lastShipmentAt: sql<Date | null>`max(${shipments.createdAt})`.mapWith(
-              shipments.createdAt,
-            ),
-          })
-          .from(shipments)
-          .where(eq(shipments.merchantId, id)),
-      );
       return {
         ...merchant,
         stores: await storesOf(tx, id),
         pendingPriceList: await pendingPriceList(tx, actor, merchant),
-        activity: {
-          ...activity,
-          lastShipmentAt: activity.lastShipmentAt?.toISOString() ?? null,
-        },
+        activity: await activityOf(tx, id),
       };
     });
   }

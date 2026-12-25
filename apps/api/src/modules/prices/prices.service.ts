@@ -11,7 +11,7 @@ import {
 import { asc, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { feeShares, merchants, priceLists, prices, shipments } from "../../db/schema/index.ts";
+import { feeShares, merchants, priceLists, prices } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { invalidField } from "../../lib/errors.ts";
@@ -166,26 +166,11 @@ export class PricesService {
     const rollback = new Error("preview");
     let answer = { shipments: 0, before: 0, after: 0 };
     const total = async (tx: Tx) => {
-      const result = await tx.execute<{ shipments: string; total: string }>(sql`
-        with volume as (
-          select s.merchant_id, s.store_id, m.price_list_id, s.origin_branch_id, s.area_id,
-            count(*) as n
-          from ${shipments} s
-          join merchants m on m.id = s.merchant_id
-          join areas a on a.id = s.area_id
-          where s.created_at > now() - interval '30 days'
-            and s.governorate = ${input.governorate} and a.is_center = ${input.isCenter}
-            and (${input.priceListId}::int is null or m.price_list_id = ${input.priceListId})
-            and (${input.originBranchId}::int is null
-              or s.origin_branch_id = ${input.originBranchId})
-          group by 1, 2, 3, 4, 5
-        )
-        select coalesce(sum(n), 0) as shipments, coalesce(sum(n * p.fee), 0) as total
-        from volume v
-        left join lateral price_for(v.merchant_id, v.store_id, v.price_list_id,
-          v.origin_branch_id, v.area_id, clock_timestamp()) p on true`);
-      const volume = onlyRow(result.rows);
-      return { count: Number(volume.shipments), total: Number(volume.total) };
+      const { rows } = await tx.execute<{ shipments: string; total: string }>(sql`
+        select * from fees_to_zone(${input.governorate}, ${input.isCenter},
+          ${input.priceListId}::int, ${input.originBranchId}::int)`);
+      const fees = onlyRow(rows);
+      return { count: Number(fees.shipments), total: Number(fees.total) };
     };
     try {
       await this.#db.asActor(actor, async (tx) => {

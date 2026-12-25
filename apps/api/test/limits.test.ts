@@ -38,3 +38,15 @@ test("كل مسار موثق، وشكل الخطأ واحد فيها كلها", 
   expect(shapes.size).toBe(1);
   expect([...shapes][0]).toContain("message");
 });
+
+test("فحص السيرفر يحذر قبل أن تنتهي أقسام السجلات", async () => {
+  const warnings = async () => (await w.call(null, "GET", "/api/health")).json().warnings;
+  expect(await warnings()).toEqual([]);
+  const { rows } = await w.owner.query<{ name: string }>(
+    "select to_char(now() + interval '2 months', '\"shipment_events_\"YYYY_MM') as name",
+  );
+  const part = rows[0]?.name;
+  await w.owner.query(`alter table ${part} rename to not_ready`);
+  expect(await warnings()).toEqual(["log_partitions_ending"]);
+  await w.owner.query(`alter table not_ready rename to ${part}`);
+});

@@ -518,6 +518,9 @@ CREATE INDEX "shipments_reference_idx" ON "shipments" USING btree ("reference");
 CREATE INDEX "shipments_phone_idx" ON "shipments" USING btree ("recipient_phone");--> statement-breakpoint
 CREATE INDEX "shipments_phone2_idx" ON "shipments" USING btree ("recipient_phone2") WHERE "shipments"."recipient_phone2" is not null;--> statement-breakpoint
 CREATE INDEX "shipments_merchant_idx" ON "shipments" USING btree ("merchant_id","id");--> statement-breakpoint
+CREATE INDEX "shipments_merchant_created_idx" ON "shipments" USING btree ("merchant_id","created_at");--> statement-breakpoint
+CREATE INDEX "shipments_merchant_open_idx" ON "shipments" USING btree ("merchant_id") WHERE "shipments"."status" in ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery');--> statement-breakpoint
+CREATE INDEX "shipments_area_created_idx" ON "shipments" USING btree ("area_id","created_at","merchant_id","store_id","origin_branch_id");--> statement-breakpoint
 CREATE INDEX "shipments_status_idx" ON "shipments" USING btree ("status","id");--> statement-breakpoint
 CREATE INDEX "shipments_origin_idx" ON "shipments" USING btree ("origin_branch_id","id");--> statement-breakpoint
 CREATE INDEX "shipments_destination_idx" ON "shipments" USING btree ("destination_branch_id","id");--> statement-breakpoint
