@@ -87,7 +87,14 @@ test("نقد الفرع: فوق الحد، ويوم لم يُقفل، ونقل �
      values ('remit', $1, 'sent', $2, 'محاسب', $3, 'سائق', 1000, now() - interval '25 hours')`,
     [w.basra.id, cashier.id, w.people.courier.id],
   );
-  const money = ["branch_day_open", "cash_over_limit", "late_transfers"];
+  await w.owner.query(
+    `insert into payouts (merchant_id, merchant_name, branch_id, amount, line_count, due_at, method,
+       status, prepared_by, prepared_by_name, carrier_id, carrier_name, out_at)
+     values ($1, 'متجر ليان', $2, 45000, 1, now(), 'sent', 'out', $3, 'محاسب', $4, 'سائق',
+       now() - interval '25 hours')`,
+    [w.shop, w.basra.id, cashier.id, w.people.courier.id],
+  );
+  const money = ["branch_day_open", "cash_over_limit", "late_transfers", "late_payouts"];
   expect(await kinds(w.cookies.manager)).toEqual(money);
   expect(await kinds(await w.signIn(cashier))).toEqual(money);
   expect(await kinds(w.cookies.store)).toEqual([]);

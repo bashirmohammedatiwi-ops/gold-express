@@ -7,6 +7,7 @@ export const BRANCH_ALERTS = {
   branch_day_open: "يوم سابق لم يُقفل نقده",
   cash_over_limit: "نقد الفرع فوق الحد، ورّده",
   late_transfers: "نقد في الطريق لم يُستلم",
+  late_payouts: "دفعات خرجت ولم تُؤكد",
   late_trips: "رحلات تأخرت عن موعدها",
   unmatched_trips: "رحلات وصلت ولم تُطابق",
   off_hours: "تسليم خارج الدوام ينتظر توضيحك",

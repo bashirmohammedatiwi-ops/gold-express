@@ -8,7 +8,7 @@ import {
 } from "@dahab/shared";
 import { and, asc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { accounts, boxFlags, cases, cashTransfers } from "../../db/schema/index.ts";
+import { accounts, boxFlags, cases, cashTransfers, payouts } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { dayStart } from "../branch-cash/working-day.ts";
 import { counted, type Finding, hoursAgo, SHOWN, TOTAL } from "./finding.ts";
@@ -17,7 +17,12 @@ const SEES_CASH: readonly Permission[] = ["cash.receive", "cash.approve", "money
 
 export type CashAlertKind = Extract<
   BranchAlertKind,
-  "branch_day_open" | "cash_over_limit" | "late_transfers" | "cash_cases" | "box_flags"
+  | "branch_day_open"
+  | "cash_over_limit"
+  | "late_transfers"
+  | "late_payouts"
+  | "cash_cases"
+  | "box_flags"
 >;
 
 export function cashAlerts(
@@ -47,6 +52,24 @@ export function cashAlerts(
           ),
         )
         .orderBy(asc(cashTransfers.sentAt))
+        .limit(SHOWN),
+    ),
+    late_payouts: counted(
+      await tx
+        .select({
+          id: sql<string>`${payouts.id}::text`,
+          label: sql<string>`'الدفعة ' || ${payouts.id} || ' مع ' || ${payouts.carrierName}`,
+          total: TOTAL,
+        })
+        .from(payouts)
+        .where(
+          and(
+            eq(payouts.branchId, branchId),
+            eq(payouts.status, "out"),
+            lt(payouts.outAt, hoursAgo(rules.transferHours)),
+          ),
+        )
+        .orderBy(asc(payouts.outAt))
         .limit(SHOWN),
     ),
     cash_cases: counted(

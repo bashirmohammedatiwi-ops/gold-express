@@ -11,6 +11,7 @@ import {
   CalendarX,
   Clock,
   Flag,
+  HandCoins,
   type LucideIcon,
   MapPinOff,
   PackageSearch,
@@ -101,6 +102,12 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     action: "تتبّعه",
     href: (branchId) => `/remit?branchId=${branchId}`,
     one: (id) => `/remit/${id}`,
+  },
+  late_payouts: {
+    icon: HandCoins,
+    tone: "bad",
+    action: "تتبّعها",
+    href: (branchId) => `/payouts?branchId=${branchId}`,
   },
   cash_cases: {
     icon: Scale,
