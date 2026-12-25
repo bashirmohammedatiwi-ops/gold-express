@@ -32,7 +32,7 @@ import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { deskOf } from "../cash/desk.ts";
 import { branchName } from "../organization/branches.service.ts";
-import { LAST_ENTRY } from "./box-checks.service.ts";
+import { counterOf, LAST_ENTRY } from "./box-checks.service.ts";
 import { workingDay } from "./working-day.ts";
 
 type ClosingRow = typeof branchClosings.$inferSelect;
@@ -208,9 +208,16 @@ const boxesOf = (tx: Tx, branchId: number, since: number): Promise<State["boxes"
         ),
       )
       .orderBy(boxChecks.ownerId, desc(boxChecks.id));
+    const counters = new Map<number, string>();
+    for (const { id, closedAt } of checks) {
+      if (closedAt === null) counters.set(id, await counterOf(tx, id));
+    }
     return used.map(({ balance: _, ...box }) => {
       const check = checks.find(({ ownerId }) => ownerId === box.ownerId);
-      if (check && check.closedAt === null) return { ...box, state: "difference", counted: null };
+      if (check && check.closedAt === null) {
+        const isOwn = counters.get(check.id) === box.ownerId;
+        return { ...box, state: isOwn ? "difference" : "witness", counted: null };
+      }
       const isFresh = check?.lastEntryId === box.lastEntryId;
       return isFresh
         ? { ...box, state: "checked", counted: check.counted }

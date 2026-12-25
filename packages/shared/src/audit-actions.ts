@@ -40,6 +40,7 @@ export const AUDIT_ACTIONS = {
   "cash.transfer_received": "استلم نقداً",
   "cash.transfer_cancelled": "ألغى نقل نقد",
   "cash.box_checked": "جرد صندوقه",
+  "cash.absent_box_checked": "شهد على جرد صندوق غائب",
   "cash.flagged": "أشّر على حركة نقد",
   "cash.flag_explained": "وضّح حركة نقد",
   "cash.flag_cleared": "أغلق ملاحظة على حركة نقد",

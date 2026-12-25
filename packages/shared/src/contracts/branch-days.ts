@@ -5,6 +5,7 @@ import { id, idText, optionalText, text } from "./fields.ts";
 
 export const boxCheckSchema = z.object({
   id,
+  branchId: id.nullable(),
   ownerId: z.uuid(),
   ownerName: z.string(),
   branchName: z.string().nullable(),
@@ -13,7 +14,8 @@ export const boxCheckSchema = z.object({
   counted: z.number().int(),
   difference: z.number().int(),
   checkedAt: z.string(),
-  /** null ينتظر أن يعيد العدّ أو يثبّت الفرق */
+  /** من ينتظره الجرد: صاحبه يثبّت الفرق، أو شاهد على جرد صندوق غائب. null بعد أن يُقفل */
+  waitsFor: z.enum(["owner", "witness"]).nullable(),
   closedAt: z.string().nullable(),
   note: z.string().nullable(),
   caseId: id.nullable(),
@@ -21,6 +23,13 @@ export const boxCheckSchema = z.object({
 export type BoxCheck = z.infer<typeof boxCheckSchema>;
 export const boxCheckBody = z.object({ notes: noteCounts });
 export const boxCheckAcceptBody = z.object({ note: text(400, 3) });
+/** صاحبه غائب، فيعدّه المدير، ثم يشهد غيره من حسابه */
+export const absentBoxBody = z.object({ ownerId: z.uuid(), branchId: id, notes: noteCounts });
+export const boxWitnessBody = z.object({
+  /** يستلم النقد إلى صندوقه، أو يشهد فقط ويبقى النقد في مكانه */
+  takesCash: z.boolean(),
+  note: text(400, 3),
+});
 export const boxCheckListQuery = z.object({
   branchId: idText.optional(),
   cursor: idText.optional(),
@@ -33,6 +42,7 @@ export const boxCheckListSchema = z.object({
 export const BOX_STATE_LABELS = {
   waiting: "ينتظر الجرد",
   difference: "فيه فرق لم يُثبّت",
+  witness: "عُدّ وينتظر شاهداً",
   checked: "جُرد",
 } as const;
 export type BoxState = keyof typeof BOX_STATE_LABELS;

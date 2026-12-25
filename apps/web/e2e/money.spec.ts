@@ -1,14 +1,14 @@
 import { type CashClosing, type DeskRow, notesOf } from "@dahab/shared";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { CASHIER, MANAGER, shot } from "./helpers.ts";
+import { ADMIN, CASHIER, MANAGER, shot } from "./helpers.ts";
 
 test.use({ storageState: CASHIER.session });
 
 const NAJAF = 7;
 
-/** شاشة مدير الفرع بجانب شاشة المحاسب */
-async function openAsManager(browser: Browser, path: string): Promise<Page> {
-  const context = await browser.newContext({ storageState: MANAGER.session });
+/** شاشة زميل بجانب شاشة المحاسب */
+async function openAs(browser: Browser, storageState: string, path: string): Promise<Page> {
+  const context = await browser.newContext({ storageState });
   const page = await context.newPage();
   await page.goto(path);
   return page;
@@ -40,7 +40,7 @@ async function waitingCourier(cashier: Page, manager: Page): Promise<DeskRow> {
 }
 
 test("المحاسب يعدّ قبل أن يرى المطلوب، والفرق يُقفل بحضور المدير", async ({ page, browser }) => {
-  const manager = await openAsManager(browser, "/");
+  const manager = await openAs(browser, MANAGER.session, "/");
   const { courierId, courierName } = await waitingCourier(page, manager);
   await page.goto(`/cash?courierId=${courierId}`);
   await expect(page.getByRole("heading", { level: 1, name: courierName })).toBeVisible();
@@ -81,7 +81,7 @@ test("دفعة التاجر: يوافق المدير، ثم يسلّمها ال�
   await page.waitForURL(/id=\d+/);
   const id = new URL(page.url()).searchParams.get("id");
 
-  const manager = await openAsManager(browser, `/payouts?view=approve&id=${id}`);
+  const manager = await openAs(browser, MANAGER.session, `/payouts?view=approve&id=${id}`);
   await manager.getByRole("button", { name: /^وافق على دفع/ }).click();
   await expect(manager.getByRole("button", { name: /^وافق على دفع/ })).toHaveCount(0);
 
@@ -99,7 +99,7 @@ test("التوريد لا يخرج قبل أن يشهد الشاهدان على 
   await expect(page.getByText("ننتظر تأكيده")).toBeVisible();
   await expect(page.getByRole("button", { name: /^أرسل/ })).toHaveCount(0);
 
-  const manager = await openAsManager(browser, "/remit");
+  const manager = await openAs(browser, MANAGER.session, "/remit");
   await manager.getByRole("button", { name: /^أشهد/ }).click();
   await expect(manager.getByText("ننتظر تأكيده")).toHaveCount(0);
 
@@ -107,6 +107,24 @@ test("التوريد لا يخرج قبل أن يشهد الشاهدان على 
   await page.getByRole("button", { name: /^أرسل/ }).click();
   await expect(page.getByText("في الطريق").first()).toBeVisible();
   await shot(page, "remit-sent");
+});
+
+test("صندوق الغائب يعدّه المدير، ويشهد عليه غيره من حسابه", async ({ browser }) => {
+  const manager = await openAs(browser, MANAGER.session, "/branch-days");
+  await manager.getByRole("button", { name: "صاحبه غائب" }).first().click();
+  await writeNotes(manager, 260_000);
+  await shot(manager, "absent-box-count");
+  await manager.getByRole("dialog").getByRole("button", { name: "ثبّت العدّ" }).click();
+  await expect(manager.getByText("عُدّ وينتظر شاهداً")).toBeVisible();
+
+  const witness = await openAs(browser, ADMIN.session, "/box");
+  await expect(witness.getByText(/عُدّ في غيابه وينتظر شهادتك/)).toBeVisible();
+  await shot(witness, "absent-box-witness");
+  await witness.getByRole("button", { name: "أشهد على العدّ" }).click();
+  const dialog = witness.getByRole("dialog");
+  await dialog.getByLabel("ماذا رأيت، ولماذا غاب صاحبه؟").fill("في المستشفى، وعُدّ أمامي");
+  await dialog.getByRole("button", { name: "أشهد" }).click();
+  await expect(witness.getByText(/وينتظر شهادتك/)).toHaveCount(0);
 });
 
 test("المحاسب يجرد صندوقه، والنقص يُثبّت باسمه", async ({ page }) => {

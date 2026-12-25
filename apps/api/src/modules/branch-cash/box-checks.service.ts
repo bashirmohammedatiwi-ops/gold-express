@@ -1,12 +1,13 @@
 /** جرد الصندوق: صاحبه يعدّه ثم يظهر ما في الدفتر. بعده يساوي رصيده ما عُدّ فعلاً */
 import {
+  type Box,
   type BoxCheck,
   boxCheckEntries,
   type boxCheckListQuery,
   type NoteCounts,
   totalOf,
 } from "@dahab/shared";
-import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { accounts, boxChecks, cases, cashCounts, ledgerLines } from "../../db/schema/index.ts";
@@ -18,7 +19,13 @@ import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
 import { openCashCase } from "../cases/cash-cases.ts";
 
-type CheckRow = typeof boxChecks.$inferSelect;
+export type CheckRow = typeof boxChecks.$inferSelect;
+export interface BoxOwner {
+  id: string;
+  fullName: string;
+  /** null صندوق في الإدارة العامة */
+  branchId: number | null;
+}
 
 /** آخر قيد دخل حساباً. لاستعلام فيه جدول الحسابات */
 export const LAST_ENTRY = sql<number>`coalesce((select max(${ledgerLines.entryId})
@@ -55,40 +62,12 @@ export class BoxChecksService {
   /** العدّ الجديد يحل محل السابق، ويبقى السابق محفوظاً */
   count(actor: Actor, notes: NoteCounts, meta: RequestMeta): Promise<BoxCheck> {
     return this.#db.asActor(actor, async (tx) => {
-      const expected = await lockBox(tx, boxOf(actor));
-      const counted = totalOf(notes);
-      const open = await openCheck(tx, actor);
-      const now = {
-        expected,
-        counted,
-        lastEntryId: await lastEntryOf(tx, actor),
-        checkedAt: new Date(),
-      };
-      const row = await elevated(tx, async () =>
-        onlyRow(
-          open
-            ? await tx.update(boxChecks).set(now).where(eq(boxChecks.id, open.id)).returning()
-            : await tx
-                .insert(boxChecks)
-                .values({
-                  ...now,
-                  branchId: actor.branchId,
-                  ownerId: actor.id,
-                  ownerName: actor.fullName,
-                })
-                .returning(),
-        ),
-      );
-      await tx.insert(cashCounts).values({
-        boxCheckId: row.id,
-        position: (await tx.$count(cashCounts, eq(cashCounts.boxCheckId, row.id))) + 1,
-        notes,
-        total: counted,
-        countedBy: actor.id,
-        countedByName: actor.fullName,
-      });
-      if (counted === expected) await close(tx, actor, row, null, meta);
-      return viewOne(tx, row.id);
+      const row = await countBox(tx, actor, actor, notes);
+      if (row.counted === row.expected) {
+        await closeCheck(tx, row, null);
+        await log(tx, actor, row, null, meta);
+      }
+      return viewCheck(tx, row.id);
     });
   }
 
@@ -96,40 +75,108 @@ export class BoxChecksService {
   accept(actor: Actor, id: number, note: string, meta: RequestMeta): Promise<BoxCheck> {
     return this.#db.asActor(actor, async (tx) => {
       await lockBox(tx, boxOf(actor));
-      const row = await openCheck(tx, actor);
+      const row = await openCheck(tx, actor.id);
       if (row?.id !== id) throw notFound("الجرد");
-      if ((await lastEntryOf(tx, actor)) !== row.lastEntryId) {
-        throw new AppError(409, "box_moved", "تحرك صندوقك بعد الجرد. عدّه مرة ثانية");
+      if ((await counterOf(tx, id)) !== actor.id) {
+        throw new AppError(409, "counted_by_other", "عدّه المدير في غيابك. عدّه أنت أولاً");
       }
-      const about = { at: new Date(), branchId: row.branchId, actor, documentId: id, note };
-      for (const entry of boxCheckEntries(boxOf(actor), row.expected, row.counted)) {
-        await postEntry(tx, { ...entry, ...about });
-      }
-      await openCashCase(tx, {
-        subject: { boxCheckId: id },
-        branchId: row.branchId,
-        difference: row.counted - row.expected,
-        holder: { id: actor.id, name: actor.fullName },
-        actor,
-        note,
-      });
-      await close(tx, actor, row, note, meta);
-      return viewOne(tx, id);
+      await settleCheck(tx, actor, row, note);
+      await log(tx, actor, row, note, meta);
+      return viewCheck(tx, id);
     });
   }
 }
 
-async function openCheck(tx: Tx, actor: Actor): Promise<CheckRow | undefined> {
-  const [row] = await tx
-    .select()
-    .from(boxChecks)
-    .where(and(eq(boxChecks.ownerId, actor.id), isNull(boxChecks.closedAt)));
-  return row;
+/** يقفل الصندوق ويكتب العدّ. العدّ الجديد يبدأ الجرد من جديد، أياً كان من عدّ قبله */
+export async function countBox(
+  tx: Tx,
+  owner: BoxOwner,
+  counter: Actor,
+  notes: NoteCounts,
+): Promise<CheckRow> {
+  const box = boxOf(owner);
+  const expected = await lockBox(tx, box);
+  const counted = totalOf(notes);
+  const open = await openCheck(tx, owner.id);
+  const now = {
+    expected,
+    counted,
+    lastEntryId: await lastEntryOf(tx, box),
+    checkedAt: new Date(),
+    branchId: owner.branchId,
+  };
+  return elevated(tx, async () => {
+    const row = onlyRow(
+      open
+        ? await tx.update(boxChecks).set(now).where(eq(boxChecks.id, open.id)).returning()
+        : await tx
+            .insert(boxChecks)
+            .values({ ...now, ownerId: owner.id, ownerName: owner.fullName })
+            .returning(),
+    );
+    await tx.insert(cashCounts).values({
+      boxCheckId: row.id,
+      position: (await tx.$count(cashCounts, eq(cashCounts.boxCheckId, row.id))) + 1,
+      notes,
+      total: counted,
+      countedBy: counter.id,
+      countedByName: counter.fullName,
+    });
+    return row;
+  });
 }
 
-const lastEntryOf = (tx: Tx, actor: Actor): Promise<number> =>
+/** يصير الرصيد ما عُدّ، والفرق قضية باسم صاحب الصندوق. الصندوق مقفل قبلها */
+export async function settleCheck(
+  tx: Tx,
+  actor: Actor,
+  row: CheckRow,
+  note: string,
+): Promise<void> {
+  const { id, branchId, ownerId, ownerName, expected, counted } = row;
+  const box = { branchId, userId: ownerId };
+  if ((await lastEntryOf(tx, box)) !== row.lastEntryId) {
+    throw new AppError(409, "box_moved", "تحرك الصندوق بعد الجرد. يُعدّ مرة ثانية");
+  }
+  const about = { at: new Date(), branchId, actor, documentId: id, note };
+  for (const entry of boxCheckEntries(box, expected, counted)) {
+    await postEntry(tx, { ...entry, ...about });
+  }
+  await openCashCase(tx, {
+    subject: { boxCheckId: id },
+    branchId,
+    difference: counted - expected,
+    holder: { id: ownerId, name: ownerName },
+    actor,
+    note,
+  });
+  await closeCheck(tx, row, note);
+}
+
+/** من عدّه آخر مرة */
+export const counterOf = (tx: Tx, checkId: number): Promise<string> =>
   elevated(tx, async () => {
-    const { branchId, userId } = boxOf(actor);
+    const [last] = await tx
+      .select({ countedBy: cashCounts.countedBy })
+      .from(cashCounts)
+      .where(eq(cashCounts.boxCheckId, checkId))
+      .orderBy(desc(cashCounts.position))
+      .limit(1);
+    if (!last) throw new Error(`box check ${checkId} was counted by no one`);
+    return last.countedBy;
+  });
+
+const openCheck = (tx: Tx, ownerId: string): Promise<CheckRow | undefined> =>
+  elevated(tx, async () => {
+    const [row] = await tx
+      .select()
+      .from(boxChecks)
+      .where(and(eq(boxChecks.ownerId, ownerId), isNull(boxChecks.closedAt)));
+    return row;
+  });
+
+const lastEntryOf = (tx: Tx, { branchId, userId }: Box): Promise<number> =>
+  elevated(tx, async () => {
     const [row] = await tx
       .select({ last: LAST_ENTRY })
       .from(accounts)
@@ -143,35 +190,36 @@ const lastEntryOf = (tx: Tx, actor: Actor): Promise<number> =>
     return row?.last ?? 0;
   });
 
-async function close(
-  tx: Tx,
-  actor: Actor,
-  { id, branchId, counted, expected }: CheckRow,
-  note: string | null,
-  meta: RequestMeta,
-): Promise<void> {
-  const lastEntryId = await lastEntryOf(tx, actor);
+async function closeCheck(tx: Tx, row: CheckRow, note: string | null): Promise<void> {
+  const lastEntryId = await lastEntryOf(tx, { branchId: row.branchId, userId: row.ownerId });
   await elevated(tx, () =>
     tx
       .update(boxChecks)
       .set({ closedAt: new Date(), lastEntryId, note })
-      .where(eq(boxChecks.id, id)),
+      .where(eq(boxChecks.id, row.id)),
   );
-  await writeAudit(tx, meta, {
-    actor,
-    action: "cash.box_checked",
-    entity: { id, label: actor.fullName },
-    branchId,
-    after: { counted, difference: counted - expected, note },
-  });
 }
 
-async function viewOne(tx: Tx, id: number): Promise<BoxCheck> {
+const log = (tx: Tx, actor: Actor, row: CheckRow, note: string | null, meta: RequestMeta) =>
+  writeAudit(tx, meta, {
+    actor,
+    action: "cash.box_checked",
+    entity: { id: row.id, label: row.ownerName },
+    branchId: row.branchId,
+    after: { counted: row.counted, difference: row.counted - row.expected, note },
+  });
+
+/** من يناديها فحص حق المستخدم في الجرد نفسه */
+export const viewCheck = (tx: Tx, id: number): Promise<BoxCheck> =>
+  elevated(tx, async () => onlyRow(await checksWhere(tx, eq(boxChecks.id, id))));
+
+export async function checksWhere(tx: Tx, where: SQL | undefined): Promise<BoxCheck[]> {
   const found = await tx
     .select({ row: boxChecks, branchName: branchNameOf(boxChecks.branchId) })
     .from(boxChecks)
-    .where(eq(boxChecks.id, id));
-  return onlyRow(await viewAll(tx, found));
+    .where(where)
+    .orderBy(asc(boxChecks.id));
+  return viewAll(tx, found);
 }
 
 async function viewAll(
@@ -189,8 +237,15 @@ async function viewAll(
     .select({ id: cases.id, boxCheckId: cases.boxCheckId })
     .from(cases)
     .where(inArray(cases.boxCheckId, ids));
+  const waitsFor = ({ id, ownerId, closedAt }: CheckRow): BoxCheck["waitsFor"] => {
+    if (closedAt) return null;
+    const last = counts.findLast(({ boxCheckId }) => boxCheckId === id);
+    return last?.countedBy === ownerId ? "owner" : "witness";
+  };
   return found.map(({ row, branchName }) => ({
     id: row.id,
+    branchId: row.branchId,
+    waitsFor: waitsFor(row),
     ownerId: row.ownerId,
     ownerName: row.ownerName,
     branchName,

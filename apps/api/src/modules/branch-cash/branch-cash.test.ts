@@ -189,6 +189,15 @@ describe("إقفال يوم الفرع", () => {
     await deliver();
     await post(manager, `couriers/${courier.id}/absence`, { note: "هاتفه مغلق" });
     const [absence] = await openCases();
+    // من قد يعدّ نقده إذا رجع لا يعرف كم هو
+    for (const cookie of [cashierCookie, manager]) {
+      const { items } = await w.must<{ items: Case[] }>(cookie, "GET", "/api/cases?open=true");
+      expect(items).toMatchObject([{ kind: "courier_absent", value: null }]);
+    }
+    const { rows: logged } = await w.owner.query(
+      "select after from audit_log where action = 'cash.courier_absent' order by id desc limit 1",
+    );
+    expect(JSON.stringify(logged)).not.toContain("50000");
     const settle = () =>
       post(manager, `cases/${absence?.id}/decision`, { decision: "settle_absent", note: "انقطع" });
     expect((await settle()).statusCode).toBe(403);
@@ -236,5 +245,68 @@ describe("إقفال يوم الفرع", () => {
     } else {
       expect(closed.json().code).toBe("not_ready");
     }
+  });
+});
+
+describe("صندوق صاحبه غائب", () => {
+  const countFor = (cookie: string, amount: number, ownerId = cashier.id) =>
+    post(cookie, "absent-boxes", { ownerId, branchId: w.basra.id, notes: notesOf(amount) });
+  const witness = (cookie: string, id: number, takesCash: boolean) =>
+    post(cookie, `box-checks/${id}/witness`, { takesCash, note: "صاحبه في المستشفى" });
+  const boxOf = async ({ id }: Person) => (await now()).boxes.find(({ ownerId }) => ownerId === id);
+  const waiting = (cookie: string) => w.must<BoxCheck[]>(cookie, "GET", "/api/box-witness");
+
+  test("يعدّه المدير ويشهد غيره، فيُقفل الفرع والفرق باسم صاحبه", async () => {
+    await check(0);
+    const gone = await w.addPerson("accountant", "branch", { branchId: w.basra.id });
+    await putInBox(w, gone.id, w.basra.id, 300_000);
+    await w.owner.query("update users set is_active = false where id = $1", [gone.id]);
+    expect((await countFor(w.cookies.witness, 290_000, gone.id)).statusCode).toBe(403);
+    expect((await countFor(w.cookies.mosulManager, 290_000, gone.id)).statusCode).toBe(404);
+    expect((await countFor(manager, 0, courier.id)).statusCode).toBe(404);
+    const counted = (await countFor(manager, 290_000, gone.id)).json<BoxCheck>();
+    expect(counted).toMatchObject({ waitsFor: "witness", difference: -10_000 });
+    expect((await now()).canClose).toBe(false);
+    expect((await boxOf(gone))?.state).toBe("witness");
+
+    expect(await waiting(manager)).toEqual([]);
+    expect(await waiting(w.cookies.mosulManager)).toEqual([]);
+    expect(await waiting(w.cookies.supervisor)).toMatchObject([{ id: counted.id }]);
+    expect((await witness(manager, counted.id, false)).statusCode).toBe(403);
+    expect((await witness(w.cookies.mosulManager, counted.id, false)).statusCode).toBe(404);
+    expect((await witness(w.cookies.supervisor, counted.id, true)).statusCode).toBe(403);
+    expect((await witness(w.cookies.supervisor, counted.id, false)).statusCode).toBe(200);
+    expect(await balances(w)).toMatchObject({ cash_box: 290_000, difference: 10_000 });
+    expect(await openCases()).toMatchObject([{ value: 10_000, boxCheckId: counted.id }]);
+    const { rows } = await w.owner.query("select held_by_id from cases");
+    expect(rows).toEqual([{ held_by_id: gone.id }]);
+    expect((await closeDay()).statusCode).toBe(200);
+  });
+
+  test("الشاهد من موظفي النقد يستلمه، ويبقى صندوق الغائب مجروداً فارغاً", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 300_000);
+    const { id } = (await countFor(manager, 300_000)).json<BoxCheck>();
+    const taken = await witness(w.cookies.witness, id, true);
+    expect(taken.statusCode, taken.body).toBe(200);
+    expect(await boxOf(cashier)).toMatchObject({ state: "checked", counted: 0 });
+    expect(await balances(w)).toMatchObject({ cash_box: 300_000 });
+    const { rows } = await w.owner.query("select kind, status, received from cash_transfers");
+    expect(rows).toEqual([{ kind: "handover", status: "received", received: "300000" }]);
+  });
+
+  test("رجع صاحبه قبل الشهادة: لا يثبّت عدّ غيره، ويعدّه هو", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 300_000);
+    const { id } = (await countFor(manager, 290_000)).json<BoxCheck>();
+    const accept = await post(cashierCookie, `box-checks/${id}/accept`, { note: "أعرفه" });
+    expect(accept.json().code).toBe("counted_by_other");
+    expect(await check(300_000)).toMatchObject({ id, closedAt: expect.any(String) });
+    expect((await witness(w.cookies.supervisor, id, false)).statusCode).toBe(404);
+  });
+
+  test("ما تحرك بعد العدّ يُعدّ من جديد", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 300_000);
+    const { id } = (await countFor(manager, 300_000)).json<BoxCheck>();
+    await putInBox(w, cashier.id, w.basra.id, 1000);
+    expect((await witness(w.cookies.supervisor, id, false)).json().code).toBe("box_moved");
   });
 });

@@ -1,6 +1,7 @@
 /** نقد الفرع في يومه: جرد الصناديق، وملاحظات المدير، وإقفال اليوم */
 import {
   absenceBody,
+  absentBoxBody,
   boxCheckAcceptBody,
   boxCheckBody,
   boxCheckListQuery,
@@ -12,6 +13,7 @@ import {
   boxFlagListSchema,
   boxMoveListQuery,
   boxMoveListSchema,
+  boxWitnessBody,
   branchDayBody,
   branchDayListQuery,
   branchDayListSchema,
@@ -22,9 +24,11 @@ import {
   idParam,
   type Permission,
 } from "@dahab/shared";
+import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { reportAbsent } from "../cash/absence.ts";
+import { AbsentBoxService } from "./absent-box.service.ts";
 import { BoxChecksService } from "./box-checks.service.ts";
 import { BoxFlagsService } from "./box-flags.service.ts";
 import { branchCashExports } from "./branch-cash.exports.ts";
@@ -32,10 +36,17 @@ import { BranchDaysService } from "./branch-days.service.ts";
 
 const SEES: [Permission, ...Permission[]] = ["cash.receive", "cash.approve", "money.read"];
 
+const WITNESSES: [Permission, ...Permission[]] = [
+  "cash.receive",
+  "cash.approve",
+  "couriers.witness",
+];
+
 export const branchCashModule: Module = {
   name: "branch-cash",
   register(app, { db, exporter }) {
     const checks = new BoxChecksService(db);
+    const absent = new AbsentBoxService(db);
     const flags = new BoxFlagsService(db);
     const days = new BranchDaysService(db);
     branchCashExports(app, exporter, { checks, flags, days });
@@ -65,6 +76,31 @@ export const branchCashModule: Module = {
       async (request) => {
         const { params, body } = request;
         return checks.accept(actorOf(request), params.id, body.note, metaOf(request));
+      },
+    );
+
+    app.post(
+      "/api/absent-boxes",
+      {
+        onRequest: allow("cash.approve"),
+        schema: { body: absentBoxBody, response: { 200: boxCheckSchema } },
+      },
+      async (request) => absent.count(actorOf(request), request.body),
+    );
+    app.get(
+      "/api/box-witness",
+      { onRequest: allow(...WITNESSES), schema: { response: { 200: z.array(boxCheckSchema) } } },
+      async (request) => absent.toWitness(actorOf(request)),
+    );
+    app.post(
+      "/api/box-checks/:id/witness",
+      {
+        onRequest: allow(...WITNESSES),
+        schema: { params: idParam, body: boxWitnessBody, response: { 200: boxCheckSchema } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        return absent.witness(actorOf(request), params.id, body, metaOf(request));
       },
     );
 

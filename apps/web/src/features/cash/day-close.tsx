@@ -25,8 +25,15 @@ import { api } from "@/lib/api";
 import { formatDate, formatMoment } from "@/lib/format";
 import { branchDayQuery } from "@/lib/money-queries";
 import { useMe, useSave } from "@/lib/queries";
+import { AbsentBoxDialog } from "./absent-box";
 
-const BOX_DOTS: Record<BoxState, DotTone> = { waiting: "warn", difference: "bad", checked: "good" };
+const BOX_DOTS: Record<BoxState, DotTone> = {
+  waiting: "warn",
+  difference: "bad",
+  witness: "warn",
+  checked: "good",
+};
+type Box = BranchDayNow["boxes"][number];
 type Courier = BranchDayNow["couriers"][number];
 
 /** ما يلزم قبل إقفال اليوم: نقد كل مندوب، ثم جرد كل صندوق، ثم اعتماد المدير */
@@ -34,6 +41,7 @@ export function DayClose({ branchId }: { branchId: number }) {
   const me = useMe();
   const query = useQuery(branchDayQuery(branchId));
   const [absent, setAbsent] = useState<Courier>();
+  const [counting, setCounting] = useState<Box>();
   const close = useSave(() =>
     api("/branch-days", { method: "POST", body: { branchId, note: null } }),
   );
@@ -96,17 +104,33 @@ export function DayClose({ branchId }: { branchId: number }) {
               }
             />
           ))}
-          {day.boxes.map(({ ownerId, ownerName, state }) => (
+          {day.boxes.map((box) => (
             <Row
-              key={ownerId}
-              mark={<Dot tone={BOX_DOTS[state]} />}
-              title={`صندوق ${ownerName}`}
-              detail={BOX_STATE_LABELS[state]}
+              key={box.ownerId}
+              mark={<Dot tone={BOX_DOTS[box.state]} />}
+              title={`صندوق ${box.ownerName}`}
+              detail={BOX_STATE_LABELS[box.state]}
+              aside={
+                box.state !== "checked" &&
+                mayClose &&
+                box.ownerId !== me.id && (
+                  <Button variant="quiet" onClick={() => setCounting(box)}>
+                    {box.state === "witness" ? "عدّه مرة ثانية" : "صاحبه غائب"}
+                  </Button>
+                )
+              }
             />
           ))}
         </Rows>
       </div>
       <FormError error={close.error} />
+      {counting && (
+        <AbsentBoxDialog
+          branchId={branchId}
+          owner={{ id: counting.ownerId, name: counting.ownerName }}
+          onClose={() => setCounting(undefined)}
+        />
+      )}
       {absent && (
         <NoteDialog
           path={`/couriers/${absent.courierId}/absence`}

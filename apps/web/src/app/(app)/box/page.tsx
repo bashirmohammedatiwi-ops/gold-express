@@ -5,6 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import { Dot, ListState, LoadMore, Panel, PanelTitle, Row, Rows } from "@/components/ui";
+import { BoxesToWitness } from "@/features/cash/absent-box";
 import { BoxMoves } from "@/features/cash/box-moves";
 import { FlagsPanel } from "@/features/cash/flags-panel";
 import { MoneyTabs } from "@/features/cash/money-tabs";
@@ -39,6 +40,7 @@ export default function BoxPage() {
       {can(me, "cash.receive") && query.data && (
         <OwnBox open={mine.find(({ closedAt }) => closedAt === null)} last={mine[0]} />
       )}
+      <BoxesToWitness />
       {branchId !== null && <FlagsPanel branchId={branchId} />}
       <Panel>
         <PanelTitle>الجرد السابق</PanelTitle>

@@ -42,11 +42,12 @@ export function OwnBox({ open, last }: { open: BoxCheck | undefined; last: BoxCh
           >
             {open ? "عدّ مرة ثانية" : "اجرد صندوقي"}
           </Button>
-          {open ? (
+          {open?.waitsFor === "owner" && (
             <Button size="main" variant="gold" onClick={() => setWork("accept")}>
               ثبّت الفرق
             </Button>
-          ) : (
+          )}
+          {!open && (
             <Button size="main" variant="secondary" onClick={() => setWork("handover")}>
               سلّمه لزميل
             </Button>

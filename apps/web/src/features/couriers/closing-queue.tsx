@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Page } from "@/components/page";
 import { Headline, ListState, Panel, PanelTitle, Row, Rows, SearchInput } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
+import { BoxesToWitness } from "@/features/cash/absent-box";
 import { formatNumber } from "@/lib/format";
 import { courierRowsQuery } from "@/lib/work-queries";
 import { awaitsClosing, CourierBadge, isOverdue } from "./courier-state";
@@ -50,6 +51,7 @@ export function ClosingQueue({ branch: { id, name, back } }: { branch: WorkBranc
         )
       }
     >
+      <BoxesToWitness />
       <Panel>
         <PanelTitle aside={<SearchInput label="اسم المندوب" value={search} onChange={setSearch} />}>
           من وصل الآن؟
