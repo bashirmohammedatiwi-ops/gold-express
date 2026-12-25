@@ -14,7 +14,7 @@ import {
   shipmentHolder,
   shipmentListQuery,
 } from "@dahab/shared";
-import { type Column, facts, sheet } from "../../exports/document.ts";
+import { type Column, facts, sheet, UNTIL_COUNTED } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named, searched } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
@@ -32,7 +32,12 @@ const LIST: Column<ShipmentSummary>[] = [
   { label: "من فرع", value: (s) => s.originBranchName, excelOnly: true },
   { label: "إلى فرع", value: (s) => s.destinationBranchName, excelOnly: true },
   { label: "موجودة في", value: (s) => s.currentBranchName, excelOnly: true },
-  { label: "المبلغ (د.ع)", kind: "number", value: (s) => s.codAmount, total: true },
+  {
+    label: "المبلغ (د.ع)",
+    kind: "number",
+    value: (s) => s.codAmount ?? UNTIL_COUNTED,
+    total: true,
+  },
   { label: "الحالة", width: 17, value: (s) => STATUS_LABELS[s.status] },
   {
     label: "الاتجاه",
@@ -87,7 +92,7 @@ const details = (s: Shipment) =>
     ["الزبون", s.recipientName],
     ["الهاتف", s.recipientPhone],
     ["العنوان", `${GOVERNORATES[s.governorate]}، ${s.areaName ?? "بلا منطقة"}، ${s.address}`],
-    ["المبلغ المطلوب من الزبون (د.ع)", s.codAmount],
+    ["المبلغ المطلوب من الزبون (د.ع)", s.codAmount ?? UNTIL_COUNTED],
     ["أجرة التوصيل (د.ع)", s.fee],
     ["مصدر الأجرة", s.pricing && FEE_SOURCE_LABELS[s.pricing.source]],
     ["قيمة البضاعة المعلنة (د.ع)", s.declaredValue],

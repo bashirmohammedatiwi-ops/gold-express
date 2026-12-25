@@ -10,6 +10,9 @@ export type Cell = string | number | null;
  * - number: عدد أو مبلغ يُجمع.
  * - moment: لحظة بصيغة ISO، وتُكتب بتوقيت بغداد.
  */
+/** مبلغ مخفي عمّن يعدّه، مكان الرقم ومكان مجموعه */
+export const UNTIL_COUNTED = "بعد تثبيت العدّ";
+
 type Kind = "text" | "code" | "number" | "moment";
 
 interface ColumnShape {
@@ -51,7 +54,13 @@ const WIDTHS: Record<Kind, number> = { text: 20, code: 15, number: 11, moment: 1
 
 export function sheet<Row>(title: string, columns: readonly Column<Row>[], rows: Row[]): Sheet {
   const sumOf = ({ value }: Column<Row>) =>
-    rows.reduce((sum, row) => sum + Number(value(row) ?? 0), 0);
+    rows.reduce((sum, row) => {
+      const cell = value(row);
+      return sum + (typeof cell === "number" ? cell : 0);
+    }, 0);
+  // مجموع ما ظهر يكشف ما أُخفي، أو يُقرأ كأنه لا نقد
+  const totalOf = (column: Column<Row>): Cell =>
+    rows.some((row) => column.value(row) === UNTIL_COUNTED) ? UNTIL_COUNTED : sumOf(column);
   return {
     title,
     columns: columns.map(({ label, kind = "text", width = WIDTHS[kind], excelOnly = false }) => ({
@@ -62,7 +71,7 @@ export function sheet<Row>(title: string, columns: readonly Column<Row>[], rows:
     })),
     rows: rows.map((row) => columns.map(({ value }) => value(row))),
     totals: columns.some(({ total }) => total)
-      ? columns.map((column) => (column.total ? sumOf(column) : null))
+      ? columns.map((column) => (column.total ? totalOf(column) : null))
       : null,
   };
 }
