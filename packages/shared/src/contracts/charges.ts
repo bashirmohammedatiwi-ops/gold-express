@@ -45,6 +45,7 @@ export const CHARGE_EVENTS = {
   accepted: "انتهت مهلة الاعتراض",
   relieved: "سقط عنه ما وُجد",
   ...CHARGE_STEPS,
+  reply: "رد الموظف",
 } as const;
 export type ChargeEventKind = keyof typeof CHARGE_EVENTS;
 export const CHARGE_EVENT_CODES = Object.keys(CHARGE_EVENTS) as [

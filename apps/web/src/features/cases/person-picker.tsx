@@ -9,10 +9,12 @@ import { casePeopleQuery } from "@/lib/work-queries";
 
 /** مندوب أو موظف، بالاسم */
 export function PersonPicker({
+  label = "من تخصه؟",
   value,
   onChange,
   error,
 }: {
+  label?: string;
   value: CasePerson | undefined;
   onChange: (person: CasePerson | undefined) => void;
   error?: string | undefined;
@@ -25,7 +27,7 @@ export function PersonPicker({
   return (
     <div className="flex flex-col gap-2">
       <TextField
-        label="من تخصه؟"
+        label={label}
         type="search"
         placeholder="اسم المندوب أو الموظف"
         value={search.text}

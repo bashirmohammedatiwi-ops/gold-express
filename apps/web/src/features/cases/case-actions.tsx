@@ -9,19 +9,23 @@ import {
 } from "@dahab/shared";
 import { useState } from "react";
 import { Button, FormError } from "@/components/ui";
+import { OpenChargeDialog } from "@/features/charges/open-charge-dialog";
 import { ProposeDialog } from "@/features/compensations/propose-dialog";
 import { api } from "@/lib/api";
 import { useSave } from "@/lib/queries";
 import { AssignDialog, CloseDialog, DecideDialog, StepDialog, WaitDialog } from "./case-dialogs";
+import { LateCashDialog } from "./late-cash-dialog";
 
-type Asked = Exclude<CaseStep, "take"> | "decide" | "propose";
+type Asked = Exclude<CaseStep, "take"> | "decide" | "propose" | "charge" | "late_cash";
 type Action = Asked | "take";
 
 /** الأقرب إلى الحل أولاً: أول المتاح زر ذهبي، والثاني بجانبه، والبقية عند الطلب */
-function actionsOf({ steps, decisions, canPropose, isMine, ownerName, kind }: CaseDetail) {
+function actionsOf(item: CaseDetail) {
+  const { steps, decisions, canPropose, isMine, ownerName, kind } = item;
   const has = (step: CaseStep) => steps.includes(step);
   const ordered: [Action, boolean][] = [
     ["decide", decisions.length > 0],
+    ["charge", item.chargeable !== null && item.closedAt === null],
     ["take", has("take") && ownerName === null],
     ["resume", has("resume")],
     ["propose", canPropose && isMine],
@@ -33,9 +37,13 @@ function actionsOf({ steps, decisions, canPropose, isMine, ownerName, kind }: Ca
     ["wait", has("wait")],
     ["assign", has("assign")],
     ["note", has("note")],
+    // بعد إغلاقها ممكنان، لا منتظران
+    ["charge", item.chargeable !== null && item.closedAt !== null],
+    ["late_cash", item.lateCash !== null],
   ];
   const actions = ordered.filter(([, allowed]) => allowed).map(([action]) => action);
-  const isWaitingForMe = isMine || decisions.length > 0 || ownerName === null;
+  const isOpen = item.closedAt === null;
+  const isWaitingForMe = isOpen && (isMine || decisions.length > 0 || ownerName === null);
   // إغلاق ما قد يُعوّض تاجره ليس الجواب الأول
   const isPlain = actions[0] !== "close" || !problemOf(kind).compensates;
   return { actions, isGold: isWaitingForMe && isPlain };
@@ -75,6 +83,8 @@ export function useCaseActions(item: CaseDetail, withGold: boolean) {
 
 function labelOf(action: Action, { decisions }: CaseDetail): string {
   if (action === "propose") return "اقترح تعويضاً";
+  if (action === "charge") return "ابدأ تحميل موظف";
+  if (action === "late_cash") return "وصل نقدها";
   if (action !== "decide") return CASE_STEPS[action];
   const [only, ...more] = decisions;
   return only && more.length === 0 ? CASE_DECISION_LABELS[only] : "قرّر";
@@ -86,6 +96,10 @@ function Asking({ action, ...props }: { action: Asked; item: CaseDetail; onClose
       return <DecideDialog {...props} />;
     case "propose":
       return <ProposeDialog {...props} />;
+    case "charge":
+      return <OpenChargeDialog {...props} />;
+    case "late_cash":
+      return <LateCashDialog {...props} />;
     case "assign":
       return <AssignDialog {...props} />;
     case "wait":

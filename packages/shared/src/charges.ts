@@ -32,7 +32,7 @@ export const isBeforeDebt = (stage: ChargeStage): boolean =>
   (BEFORE_DEBT as readonly ChargeStage[]).includes(stage);
 
 export const CHARGE_STEPS = {
-  reply: "رد الموظف",
+  reply: "سجل رد الموظف",
   decide: "قرّر المبلغ والأقساط",
   drop: "لا يتحمل شيئاً",
   object: "اعترض",

@@ -147,7 +147,6 @@ export const CloseDialog = (props: Props) => (
 /** ماذا يحدث للمال بعد كل قرار */
 const EFFECTS: Record<CaseDecision, string> = {
   company_bears: "يُسجل خسارة على الفرع، وتُغلق القضية.",
-  employee_bears: "يصير ديناً على الموظف، وتُغلق القضية.",
   cash_found: "عُدّه أولاً. يدخل صندوقك، وتُغلق القضية.",
   approve_return: "بعد موافقتك يصرفه موظف نقد آخر من صندوقه.",
   cash_returned: "يخرج من صندوقك، وتُغلق القضية.",

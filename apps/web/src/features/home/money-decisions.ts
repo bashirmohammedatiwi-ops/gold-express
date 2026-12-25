@@ -1,6 +1,15 @@
 import { can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { HandCoins, HandHeart, Receipt, Scale, ShieldAlert, Timer, Wallet } from "lucide-react";
+import {
+  HandCoins,
+  HandHeart,
+  Receipt,
+  Scale,
+  ShieldAlert,
+  Timer,
+  UserX,
+  Wallet,
+} from "lucide-react";
 import { waitsFor } from "@/features/transfers/transfer-list";
 import { formatNumber } from "@/lib/format";
 import {
@@ -11,7 +20,12 @@ import {
   transfersQuery,
 } from "@/lib/money-queries";
 import { useMe } from "@/lib/queries";
-import { caseCountsQuery, compensationsQuery, type Filters } from "@/lib/work-queries";
+import {
+  caseCountsQuery,
+  chargesQuery,
+  compensationsQuery,
+  type Filters,
+} from "@/lib/work-queries";
 import type { Decision } from "./decisions";
 import { useWaiting } from "./use-waiting";
 
@@ -48,6 +62,14 @@ const LOOKS = {
     detail: "التاجر ينتظر حقه. لا يوافق من اقترحها",
     action: "راجعها",
     href: (at) => `/compensations?view=waiting${at}`,
+  },
+  charges: {
+    icon: UserX,
+    tone: "warn",
+    title: "إجراءات تحميل موظف تنتظر قرارك",
+    detail: "لا يقرر من بدأها، ولا يُخصم شيء قبل موافقته",
+    action: "افتحها",
+    href: (at) => `/charges?view=deciding${at}`,
   },
   answers: {
     icon: HandHeart,
@@ -128,6 +150,11 @@ function useCounts(branchId: string | number): Record<Subject, string | null> {
       compensationsQuery({ ...inBranch, view: "waiting" }),
       can(me, "compensations.approve"),
       ({ steps }) => steps.includes("approve"),
+    ),
+    charges: useWaiting(
+      chargesQuery({ ...inBranch, view: "deciding" }),
+      can(me, "differences.decide") && me.scope !== "branch",
+      ({ steps }) => steps.includes("decide") || steps.includes("review"),
     ),
     // المدير يراها في التعويضات، ومن اقترحها يتصل بالتاجر
     answers: useWaiting(

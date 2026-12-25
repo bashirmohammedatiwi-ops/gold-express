@@ -65,7 +65,7 @@ export class ExportFilesService {
     const row = await this.#db.asActor(actor, (tx) => mineById(tx, actor, id));
     const { permissions } = this.#exporter.definitionOf(row.name);
     const maySee =
-      permissions.some((permission) => can(actor, permission)) &&
+      (permissions === "own" || permissions.some((permission) => can(actor, permission))) &&
       (!row.hasPhones || can(actor, "exports.phones"));
     if (!maySee || !isStillHis(row, actor)) {
       throw forbidden("تغيّرت صلاحيتك بعد تجهيز الملف. اطلبه من جديد");

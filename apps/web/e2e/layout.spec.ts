@@ -18,6 +18,8 @@ const COMPANY_PAGES = {
   ticket: "/tickets/1",
   support: "/support",
   changes: "/changes",
+  charges: "/charges",
+  "charges-paying": "/charges?view=paying",
   merchants: "/merchants",
   merchant: "/merchants/31",
   agreements: "/agreements",

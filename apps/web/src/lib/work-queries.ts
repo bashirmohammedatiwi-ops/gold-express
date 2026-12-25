@@ -7,6 +7,8 @@ import type {
   CaseCounts,
   CaseDetail,
   CasePerson,
+  Charge,
+  ChargeDetail,
   Compensation,
   CourierDay,
   CourierLeave,
@@ -134,6 +136,18 @@ export const casePeopleQuery = (q: string) =>
     queryFn: () => api<CasePerson[]>(`/case-people${queryString({ q })}`),
     enabled: q.length > 1,
   });
+export const chargesQuery = (filters: Filters) => listQuery<Charge>("charges", filters);
+export const chargeQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["charge", id],
+    queryFn: () => api<ChargeDetail>(`/charges/${id}`),
+    ...LIVE,
+  });
+export const myChargesQuery = queryOptions({
+  queryKey: ["my-charges"],
+  queryFn: () => api<Charge[]>("/my-charges"),
+  staleTime: 300_000,
+});
 export const compensationsQuery = (filters: Filters) =>
   listQuery<Compensation>("compensations", filters);
 

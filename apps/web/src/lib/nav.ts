@@ -114,7 +114,7 @@ const problems: Section = {
   label: "المشاكل",
   icon: Headset,
   needsAny: ["shipments.read"],
-  covers: ["/compensations", "/follow-ups", "/tickets", "/support", "/changes"],
+  covers: ["/compensations", "/follow-ups", "/tickets", "/support", "/changes", "/charges"],
 };
 const money: Section = {
   href: "/money",
@@ -299,6 +299,11 @@ export const PROBLEM_TABS: readonly Tab[] = [
     href: "/compensations",
     label: "التعويضات",
     needsAny: ["compensations.propose", "compensations.approve", "money.read"],
+  },
+  {
+    href: "/charges",
+    label: "تحميل الموظفين",
+    needsAny: ["differences.decide", "cash.receive", "money.read"],
   },
 ];
 export const MERCHANT_TABS: readonly Tab[] = [

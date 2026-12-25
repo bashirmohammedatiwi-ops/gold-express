@@ -12,7 +12,9 @@ import clsx from "clsx";
 import { Clock } from "lucide-react";
 import { Page } from "@/components/page";
 import { ListState, More, Panel, WorkPanel } from "@/components/ui";
+import { ChargePanel } from "@/features/charges/charge-panel";
 import { CompensationWork } from "@/features/compensations/compensation-work";
+import { useMe } from "@/lib/queries";
 import { caseQuery } from "@/lib/work-queries";
 import { useCaseActions } from "./case-actions";
 import { CaseEvents, CaseFacts } from "./case-facts";
@@ -24,6 +26,7 @@ const PRESSING: readonly CompensationStep[] = ["approve", "accept", "take_back",
 
 /** قضية واحدة: ما المشكلة وموعدها وما يُفعل الآن. والتفاصيل عند الطلب */
 export function CaseWork({ id }: { id: number }) {
+  const me = useMe();
   const query = useQuery(caseQuery(id));
   const { data: item } = query;
   if (!item) {
@@ -53,6 +56,7 @@ export function CaseWork({ id }: { id: number }) {
       {claimFirst && claims}
       <CasePanel item={item} withGold={!claimFirst} />
       {!claimFirst && claims}
+      {item.charge && <ChargePanel charge={item.charge} isMine={item.charge.userId === me.id} />}
     </Page>
   );
 }
@@ -61,7 +65,8 @@ function CasePanel({ item, withGold }: { item: CaseDetail; withGold: boolean }) 
   const { ownerName, isMine, stage, closedAt } = item;
   const { main, more, dialog } = useCaseActions(item, withGold);
   const owner = isMine ? "عندك" : ownerName && `عند ${ownerName}`;
-  const where = [owner, CASE_STAGES[stage]].filter(Boolean).join("، ");
+  const state = item.charge ? "تنتظر نهاية إجراء التحميل" : CASE_STAGES[stage];
+  const where = [owner, state].filter(Boolean).join("، ");
   return (
     <WorkPanel actions={main} more={more}>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
