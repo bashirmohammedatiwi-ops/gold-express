@@ -215,6 +215,26 @@ describe("ما يُدفع قبل وصول نقده", () => {
     expect(await balance()).toMatchObject({ available: 0, waiting: 90_000 });
   });
 
+  test("ما حجزته قضية لا يُدفع قبل نقده، ويعود جاهزاً إذا أُغلقت", async () => {
+    await grant();
+    const [number = ""] = await deliver();
+    expect(await balance()).toMatchObject({ available: 45_000, held: 0 });
+    const { id } = await w.must<{ id: number }>(admin, "POST", "/api/cases", {
+      ...{ kind: "denied_delivery", number, branchId: w.basra.id, value: 0 },
+      ...{ courierId: null, merchantId: null, heldById: null, note: "يقول الزبون لم تصل" },
+    });
+    expect(await balance()).toMatchObject({ available: 0, held: 45_000 });
+    await fillBox();
+    const res = await post(cashier, "payouts", {
+      ...{ merchantId: shop, amount: null, method: "at_branch" },
+    });
+    expect(res.json()).toMatchObject({ code: "nothing_ready" });
+    await posted(manager, `cases/${id}/steps`, {
+      ...{ step: "close", outcome: "not_proven", note: "اتصلنا بالزبون فأكد وصولها" },
+    });
+    expect((await hand(await approve(await ask()))).amount).toBe(45_000);
+  });
+
   test("يظهر بين التجار الجاهزين للدفع بما يسعه سقفه", async () => {
     await grant(50_000);
     await deliver(2);

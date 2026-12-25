@@ -109,7 +109,8 @@ CREATE UNIQUE INDEX "phone_clashes_phone_side" ON "phone_clashes" USING btree ("
 CREATE INDEX "phone_clashes_waiting_idx" ON "phone_clashes" USING btree ("id") WHERE "phone_clashes"."is_allowed" is null;--> statement-breakpoint
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_merchant_id_merchants_id_fk" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_member_id_merchant_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."merchant_members"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "audit_log_merchant_idx" ON "audit_log" USING btree ("merchant_id","id" DESC NULLS LAST) WHERE "audit_log"."merchant_id" is not null;--> statement-breakpoint
+CREATE INDEX "audit_log_merchant_idx" ON "audit_log" USING btree ("merchant_id","id" DESC NULLS LAST) WHERE "audit_log"."merchant_id" is not null;
+--> statement-breakpoint
 
 -- ─── من يصل إلى فريق التاجر ───
 -- طلب التاجر نطاقه merchant بلا دور، فكل سياسة تسأل عن موظف في الشركة ترفضه
