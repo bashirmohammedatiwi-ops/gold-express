@@ -1,5 +1,7 @@
 export * from "./agreements.ts";
 export * from "./audit.ts";
+export * from "./cases.ts";
+export * from "./couriers.ts";
 export * from "./customers.ts";
 export * from "./merchants.ts";
 export * from "./modules.ts";
@@ -7,5 +9,8 @@ export * from "./organization.ts";
 export * from "./parties.ts";
 export * from "./prices.ts";
 export * from "./roles.ts";
+export * from "./scans.ts";
 export * from "./shipments.ts";
+export * from "./trips.ts";
 export * from "./users.ts";
+export * from "./work-rules.ts";

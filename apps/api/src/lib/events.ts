@@ -14,6 +14,8 @@ export interface ShipmentHappening {
   type: ShipmentEvent["type"];
   at: Date;
   actor: Actor;
+  /** ما كتبه المنفذ، إن كتب */
+  note?: string | null;
   /** null عند الإنشاء */
   before: ShipmentRow | null;
   after: ShipmentRow;

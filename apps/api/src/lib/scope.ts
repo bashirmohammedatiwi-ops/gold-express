@@ -1,6 +1,7 @@
 import { LATE_HOURS } from "@dahab/shared";
 import { eq, getTableName, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
+import type { Tx } from "../db/client.ts";
 import { auditLog, branches, merchants, shipments, stores, users } from "../db/schema/index.ts";
 import type { Actor } from "./actor.ts";
 
@@ -69,6 +70,14 @@ export const shipmentsInScope = (actor: Actor): SQL | undefined =>
 /** اسم أي فرع، حتى خارج النطاق. لا يكشف غير الاسم */
 export const branchNameOf = (column: PgColumn) =>
   sql<string>`(select d.name from branch_directory d where d.id = ${qualified(column)})`;
+
+/** فرع يختاره المستخدم وجهة، ولو كان خارج نطاقه. null إذا لم يوجد أو توقف */
+export async function openBranchName(tx: Tx, id: number): Promise<string | null> {
+  const { rows } = await tx.execute<{ name: string }>(
+    sql`select name from branch_directory where id = ${id} and is_active`,
+  );
+  return rows[0]?.name ?? null;
+}
 
 /** اسم العمود مع جدوله دائماً، لأن الاستعلام الفرعي قد يحمل عموداً بالاسم نفسه */
 const qualified = (column: PgColumn) =>

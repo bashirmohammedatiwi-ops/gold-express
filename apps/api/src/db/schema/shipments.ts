@@ -32,6 +32,7 @@ import { amount, createdAt, instant } from "./columns.ts";
 import { areas, merchants, stores } from "./merchants.ts";
 import { branches, stations } from "./organization.ts";
 import { priceLists } from "./prices.ts";
+import { bags, trips } from "./trips.ts";
 import { users } from "./users.ts";
 
 const isOpen = (status: AnyPgColumn) =>
@@ -96,9 +97,27 @@ export const shipments = pgTable(
     courierId: uuid("courier_id").references(() => users.id),
     courierName: text("courier_name"),
 
+    /** الرحلة التي هي فيها الآن، والكيس الذي وُضعت فيه */
+    tripId: integer("trip_id").references((): AnyPgColumn => trips.id),
+    bagId: integer("bag_id").references((): AnyPgColumn => bags.id),
+    /** المندوب الذي وُزعت عليه وهي في المخزن. يُمسح عند خروجها */
+    plannedCourierId: uuid("planned_courier_id").references(() => users.id),
+
+    /** زياراتها، والحالية منها. تبدأ الزيارة بدخول قائمة اليوم، و«لم يصل إليها» لا تُحسب */
     attempts: integer("attempts").notNull().default(0),
-    /** متى خرجت في محاولتها الأخيرة، ومتى سُجلت لها نتيجة غير التسليم */
+    /** متى خرجت من المخزن آخر مرة. منه تُحسب أيام بقائها مع المندوب، ولا يغيره النقل لغيره */
     wentOutAt: instant("went_out_at"),
+    /** متى دخلت قائمة المندوب آخر مرة: عند خروجها، ثم كل صباح يوافق فيه عليها */
+    listedAt: instant("listed_at"),
+    notReachedAt: instant("not_reached_at"),
+    /** كم يوماً متتالياً لم يصل إليها */
+    notReachedDays: integer("not_reached_days").notNull().default(0),
+    /** آخر إقفال ثُبّت فيه بقاؤها معه أمام شاهد */
+    keptAt: instant("kept_at"),
+    keepExtendedAt: instant("keep_extended_at"),
+    /** تأكد راجعها وهي مع المندوب. يصير الاتجاه رجوعاً عندما تدخل المخزن */
+    returnDecidedAt: instant("return_decided_at"),
+    /** متى سُجلت للزيارة الحالية نتيجة غير التسليم */
     attemptFailedAt: instant("attempt_failed_at"),
     /** سُلّمت بقرار مدير الفرع لا بتأكيد المندوب */
     wasForced: boolean("was_forced").notNull().default(false),
@@ -140,6 +159,11 @@ export const shipments = pgTable(
     // البحث باسم التاجر في فرع الوجهة
     index("shipments_destination_merchant_idx").on(t.destinationBranchId, t.merchantId, t.id),
     index("shipments_holder_idx").on(t.holderUserId).where(sql`${t.holderUserId} is not null`),
+    index("shipments_trip_idx").on(t.tripId).where(sql`${t.tripId} is not null`),
+    index("shipments_bag_idx").on(t.bagId).where(sql`${t.bagId} is not null`),
+    index("shipments_planned_idx")
+      .on(t.plannedCourierId)
+      .where(sql`${t.plannedCourierId} is not null`),
     index("shipments_station_idx").on(t.stationId).where(sql`${t.stationId} is not null`),
     // الشحنات المفتوحة وحدها، فتبقى أرقام الرئيسية سريعة مهما كبر الأرشيف
     index("shipments_open_idx")

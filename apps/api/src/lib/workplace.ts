@@ -1,0 +1,32 @@
+/** أرقام عمل الفرع وتقويمه كما تسري الآن: الفرع أولاً، ثم الشركة، ثم القيم الأولية */
+import { INITIAL_WORK_RULES, isoDayOf, type Workplace } from "@dahab/shared";
+import { and, eq, gte, isNull, or } from "drizzle-orm";
+import type { Tx } from "../db/client.ts";
+import { holidays, workRules } from "../db/schema/index.ts";
+
+/** عطل أقدم من هذا لا تدخل في حساب شحنة ما زالت مع مندوب */
+const LOOK_BACK_DAYS = 60;
+
+export async function workplaceOf(tx: Tx, branchId: number): Promise<Workplace> {
+  const rows = await tx
+    .select()
+    .from(workRules)
+    .where(or(isNull(workRules.branchId), eq(workRules.branchId, branchId)));
+  const company = rows.find((row) => row.branchId === null);
+  const own = rows.find((row) => row.branchId === branchId);
+  const from = isoDayOf(new Date(Date.now() - LOOK_BACK_DAYS * 86_400_000));
+  const days = await tx
+    .select({ day: holidays.day })
+    .from(holidays)
+    .where(
+      and(or(isNull(holidays.branchId), eq(holidays.branchId, branchId)), gte(holidays.day, from)),
+    );
+  return {
+    rules: { ...INITIAL_WORK_RULES, ...company?.rules, ...own?.rules },
+    calendar: {
+      daysOff: own?.daysOff ?? company?.daysOff ?? [],
+      holidays: days.map(({ day }) => day),
+    },
+    today: isoDayOf(new Date()),
+  };
+}

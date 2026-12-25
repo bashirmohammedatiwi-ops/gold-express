@@ -29,6 +29,27 @@
       "when": 1798211356712,
       "tag": "0003_customers",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798216254149,
+      "tag": "0004_branch_work",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798216254880,
+      "tag": "0005_branch_work_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798216559296,
+      "tag": "0006_floor_requests",
+      "breakpoints": true
     }
   ]
 }

@@ -7,10 +7,13 @@ import {
   loginThrottle,
   processedRequests,
   rateCounters,
+  scans,
   sessions,
 } from "./db/schema/index.ts";
 import { DEVICE_DAYS } from "./modules/auth/devices.ts";
 
+/** المسحات للتحقيق في فرق جرد أو رحلة. ما جرى للشحنة نفسها يبقى في خطها الزمني */
+const SCAN_DAYS = 90;
 /** يكفي للتحقيق في شكوى زبون، وأطول من نافذة حدود الكشف */
 const LOOKUP_DAYS = 90;
 
@@ -27,6 +30,7 @@ export function cleanUp(db: Db): Promise<void> {
     await tx.delete(sessions).where(lt(sessions.expiresAt, before(30)));
     await tx.delete(knownDevices).where(lt(knownDevices.lastUsedAt, before(DEVICE_DAYS)));
     await tx.delete(customerLookups).where(lt(customerLookups.at, before(LOOKUP_DAYS)));
+    await tx.delete(scans).where(lt(scans.at, before(SCAN_DAYS)));
     await tx.delete(processedRequests).where(lt(processedRequests.at, before(30)));
   });
 }

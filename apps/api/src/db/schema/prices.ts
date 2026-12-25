@@ -42,6 +42,21 @@ export const prices = pgTable(
   ],
 );
 
+/** طلب يعدّه شخص ويبتّ فيه شخص غيره */
+const approval = () => ({
+  status: text("status", { enum: ["pending", "approved", "rejected"] })
+    .notNull()
+    .default("pending"),
+  preparedBy: uuid("prepared_by")
+    .notNull()
+    .references(() => users.id),
+  preparedByName: text("prepared_by_name").notNull(),
+  preparedAt: createdAt(),
+  decidedBy: uuid("decided_by").references(() => users.id),
+  decidedAt: instant("decided_at"),
+  decisionNote: text("decision_note"),
+});
+
 /** سعر تحت الحد في قائمة عليها تجار. لا يدخل prices إلا بعد موافقة شخص ثانٍ */
 export const priceRequests = pgTable(
   "price_requests",
@@ -56,17 +71,7 @@ export const priceRequests = pgTable(
     fee: amount("fee").notNull(),
     /** إذا جاءت الموافقة بعده يسري من وقتها */
     effectiveFrom: instant("effective_from").notNull(),
-    status: text("status", { enum: ["pending", "approved", "rejected"] })
-      .notNull()
-      .default("pending"),
-    preparedBy: uuid("prepared_by")
-      .notNull()
-      .references(() => users.id),
-    preparedByName: text("prepared_by_name").notNull(),
-    preparedAt: createdAt(),
-    decidedBy: uuid("decided_by").references(() => users.id),
-    decidedAt: instant("decided_at"),
-    decisionNote: text("decision_note"),
+    ...approval(),
   },
   (t) => [
     uniqueIndex("price_requests_one_pending")
@@ -80,17 +85,21 @@ export const priceRequests = pgTable(
   ],
 );
 
+const floorTarget = () => ({
+  kind: text("kind", { enum: ["delivery", "return"] }).notNull(),
+  /** null لكل الفروع */
+  originBranchId: integer("origin_branch_id").references(() => branches.id),
+  governorate: text("governorate", { enum: GOVERNORATE_CODES }),
+  isCenter: boolean("is_center"),
+  minFee: amount("min_fee").notNull(),
+});
+
 /** أقل سعر يوافق عليه مدير الفرع في اتفاق مع تاجر */
 export const priceFloors = pgTable(
   "price_floors",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    kind: text("kind", { enum: ["delivery", "return"] }).notNull(),
-    /** null لكل الفروع */
-    originBranchId: integer("origin_branch_id").references(() => branches.id),
-    governorate: text("governorate", { enum: GOVERNORATE_CODES }),
-    isCenter: boolean("is_center"),
-    minFee: amount("min_fee").notNull(),
+    ...floorTarget(),
     updatedAt: updatedAt(),
   },
   (t) => [
@@ -104,6 +113,31 @@ export const priceFloors = pgTable(
         when 'delivery' then ${t.governorate} is not null and ${t.isCenter} is not null
         else num_nonnulls(${t.originBranchId}, ${t.governorate}, ${t.isCenter}) = 0 end`,
     ),
+  ],
+);
+
+/** إنزال أقل سعر. لا يدخل price_floors إلا بعد موافقة شخص ثانٍ */
+export const floorRequests = pgTable(
+  "floor_requests",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    ...floorTarget(),
+    ...approval(),
+  },
+  (t) => [
+    uniqueIndex("floor_requests_one_pending")
+      .on(
+        t.kind,
+        sql`coalesce(${t.originBranchId}, 0)`,
+        sql`coalesce(${t.governorate}, '')`,
+        sql`coalesce(${t.isCenter}, false)`,
+      )
+      .where(sql`${t.status} = 'pending'`),
+    check(
+      "floor_requests_other_decides",
+      sql`${t.status} = 'rejected' or ${t.decidedBy} <> ${t.preparedBy}`,
+    ),
+    check("floor_requests_decided", sql`(${t.status} = 'pending') = (${t.decidedAt} is null)`),
   ],
 );
 
