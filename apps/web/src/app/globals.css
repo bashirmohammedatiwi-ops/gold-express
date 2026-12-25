@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --color-ink: #16211d;
+  --color-ink-soft: #24332d;
+  --color-muted: #5b6963;
+  --color-line: #dde2dd;
+  --color-page: #f3f5f2;
+  --color-gold: #d9a334;
+  --color-gold-deep: #7d5a0c;
+  --color-gold-wash: #fbf3dd;
+  --color-good: #1f6b45;
+  --color-good-wash: #e4f2e9;
+  --color-bad: #a8321f;
+  --color-bad-wash: #fbe9e5;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink antialiased;
+  }
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold-deep);
+    outline-offset: 2px;
+  }
+}

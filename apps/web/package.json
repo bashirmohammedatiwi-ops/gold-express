@@ -1,0 +1,35 @@
+{
+  "name": "@dahab/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "next typegen && tsc -p .",
+    "test:e2e": "API_URL=http://127.0.0.1:4100 next build && playwright test"
+  },
+  "dependencies": {
+    "@dahab/shared": "workspace:*",
+    "@fontsource/ibm-plex-sans-arabic": "5.3.1",
+    "@tanstack/react-query": "5.108.9",
+    "clsx": "2.1.1",
+    "lucide-react": "1.96.0",
+    "next": "16.5.3",
+    "qrcode": "1.5.4",
+    "radix-ui": "1.9.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "catalog:",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "catalog:"
+  }
+}

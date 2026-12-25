@@ -1,0 +1,30 @@
+/** سيرفر لاختبارات المتصفح: قاعدة جديدة ببيانات وهمية في كل تشغيل */
+import { randomBytes } from "node:crypto";
+import { Client } from "pg";
+import { migrateDatabase } from "../src/db/migrate.ts";
+
+const base = process.env.TEST_OWNER_URL ?? "postgres://postgres:devpass@localhost:5432/postgres";
+const at = (user: string, password: string, path: string) => {
+  const url = new URL(base);
+  Object.assign(url, { username: user, password, pathname: path });
+  return url.href;
+};
+const { username, password } = new URL(base);
+
+const client = new Client({ connectionString: at(username, password, "/postgres") });
+await client.connect();
+await client.query("drop database if exists dahab_e2e with (force)");
+await client.query("create database dahab_e2e");
+await client.end();
+
+const appUrl = at("dahab_app", "devapp", "/dahab_e2e");
+await migrateDatabase(at(username, password, "/dahab_e2e"), appUrl);
+
+Object.assign(process.env, {
+  DATABASE_URL: appUrl,
+  SECRETS_KEY: randomBytes(32).toString("base64"),
+  WEB_ORIGIN: "http://localhost:3100",
+  PORT: "4100",
+});
+await import("../src/cli/seed.ts");
+await import("../src/main.ts");
