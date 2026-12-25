@@ -1,0 +1,1 @@
+CREATE INDEX "shipments_stored_idx" ON "shipments" USING btree ("current_branch_id") WHERE "shipments"."status" = 'at_warehouse';

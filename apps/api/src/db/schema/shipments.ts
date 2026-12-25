@@ -173,6 +173,8 @@ export const shipments = pgTable(
     index("shipments_open_idx")
       .on(t.currentBranchId, t.status, t.statusChangedAt)
       .where(isOpen(t.status)),
+    // عمل المخزن يقرأ فرعاً واحداً، والشركة فيها مئات
+    index("shipments_stored_idx").on(t.currentBranchId).where(sql`${t.status} = 'at_warehouse'`),
     index("shipments_off_hours_idx")
       .on(t.currentBranchId, t.offHoursAt)
       .where(sql`${t.offHoursAt} is not null`),

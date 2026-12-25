@@ -85,6 +85,13 @@
       "when": 1798221832928,
       "tag": "0011_branch_cash",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798222470400,
+      "tag": "0012_stored_index",
+      "breakpoints": true
     }
   ]
 }
