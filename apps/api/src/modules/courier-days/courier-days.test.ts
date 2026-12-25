@@ -51,7 +51,8 @@ describe("بداية اليوم", () => {
 
     await w.goOut(courier, await w.stored());
     expect((await w.day(courier)).offer).toMatchObject({ fresh: 1, amount: 50_000 });
-    expect(await w.accept(courier)).toMatchObject({ acceptedCount: 4, acceptedAmount: 200_000 });
+    // الشاهد لا يرى المبلغ، فناقصه ما بقي معه هو ما قبضه
+    expect(await w.accept(courier)).toMatchObject({ acceptedCount: 4, acceptedAmount: null });
   });
 
   test("مندوب لا يفتح يوم زميله، وفرع آخر لا يرى مندوبيه", async () => {

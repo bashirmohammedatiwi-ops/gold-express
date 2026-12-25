@@ -8,6 +8,7 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
+import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchesInScope, branchNameOf, inBranches, openBranchName } from "../../lib/scope.ts";
 import { courierAt, type OperationsService } from "../shipments/operations.service.ts";
@@ -107,7 +108,7 @@ export class TripsService {
         .select({
           number: shipments.number,
           areaName: areas.name,
-          codAmount: shipments.codAmount,
+          codAmount: visibleAmount(actor),
           bagCode: bags.code,
           arrivedAt: tripShipments.arrivedAt,
           missedAt: tripShipments.missedAt,

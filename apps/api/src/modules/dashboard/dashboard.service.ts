@@ -16,6 +16,7 @@ import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { auditLog, branches, shipments, users } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
+import { countsCash, hidesTodayTotal } from "../../lib/hidden-cash.ts";
 import { holdersOf, mustUseMfa } from "../../lib/roles.ts";
 import { auditInScope, branchesInScope, escapeLike, usersInScope } from "../../lib/scope.ts";
 import { selectBranches } from "../organization/branches.service.ts";
@@ -101,9 +102,12 @@ export class DashboardService {
           ? { ...actor, scope: "region", regionId }
           : actor;
 
+      const flow = sumFields(onDay(days, day), DAY_FIELDS);
+      const hidden = day === (await todayInBaghdad(tx)) && (await hidesTodayTotal(tx, actor));
+
       return {
         day,
-        flow: sumFields(onDay(days, day), DAY_FIELDS),
+        flow: { ...flow, collected: hidden ? null : flow.collected },
         previous: sumFields(onDay(days, dayBefore(day)), DAY_FIELDS),
         week,
         now: sumFields([...standings.values()], STANDING_FIELDS),
@@ -133,6 +137,7 @@ export class DashboardService {
       const days = onDay(await daysOf(tx, ids, day, 1), day);
       const standings = await standingsOf(tx, ids);
 
+      const hidden = day === (await todayInBaghdad(tx)) && (await hidesTodayTotal(tx, actor));
       const items = rows
         .map((b) => {
           const standing = standings.get(b.id);
@@ -152,7 +157,7 @@ export class DashboardService {
             deliveredOfOut: flow?.deliveredOfOut ?? 0,
             delivered: flow?.delivered ?? 0,
             failed: flow?.failed ?? 0,
-            collected: flow?.collected ?? 0,
+            collected: hidden ? null : (flow?.collected ?? 0),
           };
         })
         .sort((a, b) => b.late - a.late || a.name.localeCompare(b.name, "ar"));
@@ -220,7 +225,9 @@ export class DashboardService {
           phone: users.phone,
           holding: sql<number>`coalesce(${holding.held}, 0)`,
           deliveredToday: sql<number>`coalesce(${today.delivered}, 0)`,
-          collectedToday: sql<number>`coalesce(${today.collected}, 0)`.mapWith(Number),
+          collectedToday: countsCash(actor)
+            ? sql<null>`null`
+            : sql<number>`coalesce(${today.collected}, 0)`.mapWith(Number),
         })
         .from(users)
         .leftJoin(today, eq(today.courierId, users.id))

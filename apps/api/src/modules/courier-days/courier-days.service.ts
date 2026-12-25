@@ -17,6 +17,7 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
+import { countsCash } from "../../lib/hidden-cash.ts";
 import { branchName } from "../organization/branches.service.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { hasResult, needsResult, type ShipmentRow } from "../shipments/shipment-row.ts";
@@ -63,7 +64,7 @@ export class CourierDaysService {
   get(actor: Actor, courierId: string): Promise<CourierDay> {
     return this.#db.asActor(actor, async (tx) => {
       assertMayRead(actor, courierId);
-      return view(tx, await lockCourier(tx, courierId));
+      return view(tx, actor, await lockCourier(tx, courierId));
     });
   }
 
@@ -103,7 +104,7 @@ export class CourierDaysService {
             acceptedAmount: (courier.day?.acceptedAmount ?? 0) + input.amount,
           },
         });
-      return view(tx, await lockCourier(tx, courierId));
+      return view(tx, actor, await lockCourier(tx, courierId));
     });
   }
 
@@ -202,8 +203,10 @@ function assertMayRead(actor: Actor, courierId: string): void {
   }
 }
 
-async function view(tx: Tx, courier: CourierAtWork): Promise<CourierDay> {
+async function view(tx: Tx, actor: Actor, courier: CourierAtWork): Promise<CourierDay> {
   const { day, place } = courier;
+  // المبلغ الذي وافق عليه ناقص ما بقي معه يكشف ما قبضه
+  const hidden = actor.id !== courier.id && countsCash(actor);
   const rows = await allHeld(tx, courier);
   const held = rows.map((row) => viewHeld(row, courier));
   const offered = day?.closedAt ? [] : rows.filter(({ row }) => isOffered(row, courier));
@@ -223,7 +226,7 @@ async function view(tx: Tx, courier: CourierAtWork): Promise<CourierDay> {
     },
     acceptedAt: day?.acceptedAt?.toISOString() ?? null,
     acceptedCount: day?.acceptedAt ? day.acceptedCount : null,
-    acceptedAmount: day?.acceptedAt ? day.acceptedAmount : null,
+    acceptedAmount: day?.acceptedAt && !hidden ? day.acceptedAmount : null,
     closedAt: day?.closedAt?.toISOString() ?? null,
     witnessName: day?.witnessName ?? null,
     blockers: { result: needing("result"), return: needing("return"), scan: needing("scan") },

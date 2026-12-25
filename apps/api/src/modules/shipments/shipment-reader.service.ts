@@ -1,5 +1,6 @@
 /** قراءة الشحنات: البحث والملف والهاتف والملصقات */
 import {
+  FINAL_STATUSES,
   GOVERNORATES,
   isShipmentNumber,
   maskPhone,
@@ -15,7 +16,7 @@ import type { Db } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { notFound } from "../../lib/errors.ts";
+import { AppError, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import {
   branchIdsOfRegion,
@@ -24,7 +25,7 @@ import {
   IS_OPEN,
   shipmentsInScope,
 } from "../../lib/scope.ts";
-import { SUMMARY, toSummary, viewShipment } from "./shipment-view.ts";
+import { summaryFor, toSummary, viewShipment } from "./shipment-view.ts";
 
 /** مع فلتر آخر قد تسقط أحدث الشحنات، فنأخذ من كل طريق أكثر مما يُعرض */
 const FILTERED_DEPTH = 500;
@@ -130,7 +131,7 @@ export class ShipmentReader {
       if (cursor) conditions.push(lt(shipments.id, cursor));
 
       const rows = await tx
-        .select({ id: shipments.id, ...SUMMARY })
+        .select({ id: shipments.id, ...summaryFor(actor) })
         .from(shipments)
         .leftJoin(areas, eq(areas.id, shipments.areaId))
         .where(and(...conditions))
@@ -177,6 +178,10 @@ export class ShipmentReader {
         .where(and(inArray(shipments.number, numbers), shipmentsInScope(actor)))
         .orderBy(asc(shipments.id));
       if (rows.length !== numbers.length) throw notFound("بعض الشحنات");
+      // الملصق عليه المبلغ، ولا حاجة له بعد التسليم
+      if (rows.some(({ row }) => FINAL_STATUSES.includes(row.status))) {
+        throw new AppError(409, "already_final", "انتهت بعض هذه الشحنات، ولا تحتاج ملصقاً");
+      }
       return rows.map(({ row, areaName, destinationCode }) => ({
         number: row.number,
         merchantName: row.merchantName,

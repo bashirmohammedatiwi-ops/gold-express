@@ -94,7 +94,8 @@ export const shipmentSummarySchema = z.object({
   originBranchName: z.string(),
   destinationBranchName: z.string().nullable(),
   currentBranchName: z.string(),
-  codAmount: z.number().int(),
+  /** null مخفي عمّن يعدّ نقد المندوب حتى يُعدّ */
+  codAmount: z.number().int().nullable(),
   status: z.enum(STATUSES),
   direction: z.enum(DIRECTIONS),
   holderType: z.enum(HOLDER_TYPES),

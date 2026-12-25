@@ -4,7 +4,7 @@ import type { TripShipment } from "@dahab/shared";
 import Link from "next/link";
 import { useState } from "react";
 import { Badge, Pages, Panel, PanelTitle, Table, textLink } from "@/components/ui";
-import { formatMoment, formatNumber } from "@/lib/format";
+import { amountText, formatMoment } from "@/lib/format";
 
 const PAGE_SIZE = 50;
 
@@ -30,7 +30,7 @@ export function ManifestPanel({ shipments }: { shipments: TripShipment[] }) {
                 </td>
                 <td>{shipment.bagCode && <bdi dir="ltr">{shipment.bagCode}</bdi>}</td>
                 <td>{shipment.areaName}</td>
-                <td className="tabular-nums">{formatNumber(shipment.codAmount)}</td>
+                <td className="tabular-nums">{amountText(shipment.codAmount)}</td>
                 <td>
                   {shipment.isMissing ? (
                     <Badge tone="bad">ناقصة</Badge>

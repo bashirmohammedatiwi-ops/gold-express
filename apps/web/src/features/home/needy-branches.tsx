@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useState } from "react";
 import { ButtonLink, ListState, OpenLink, Pages, Panel, PanelTitle, Table } from "@/components/ui";
-import { formatNumber } from "@/lib/format";
+import { amountText, formatNumber } from "@/lib/format";
 import { branchBoardQuery } from "@/lib/queries";
 import { AttemptSuccess } from "./delivery-figures";
 import type { HomeFilters } from "./stage-strip";
@@ -52,7 +52,7 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
                 </td>
                 <td className="tabular-nums">{formatNumber(branch.atWarehouse)}</td>
                 <td className="tabular-nums">{formatNumber(branch.outNow)}</td>
-                <td className="tabular-nums">{formatNumber(branch.collected)}</td>
+                <td className="tabular-nums">{amountText(branch.collected)}</td>
                 <td className="text-end">
                   <OpenLink href={`/branches/${branch.id}`} label={`فتح ${branch.name}`} />
                 </td>

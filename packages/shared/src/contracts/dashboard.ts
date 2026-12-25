@@ -13,8 +13,8 @@ const dayFlow = z.object({
   /** محاولات سُجلت لها نتيجة غير التسليم */
   failed: z.number().int(),
   returned: z.number().int(),
-  /** المبلغ المقبوض من الزبائن */
-  collected: z.number().int(),
+  /** المبلغ المقبوض من الزبائن. null مخفي عمّن يعدّ نقد المندوبين حتى يُعدّ */
+  collected: z.number().int().nullable(),
 });
 export type DayFlow = z.infer<typeof dayFlow>;
 
@@ -103,7 +103,7 @@ export const branchBoardSchema = z.object({
       deliveredOfOut: z.number().int(),
       delivered: z.number().int(),
       failed: z.number().int(),
-      collected: z.number().int(),
+      collected: z.number().int().nullable(),
     }),
   ),
   total: z.number().int(),
@@ -119,6 +119,6 @@ export const branchCourierSchema = z.object({
   /** بعهدته الآن */
   holding: z.number().int(),
   deliveredToday: z.number().int(),
-  collectedToday: z.number().int(),
+  collectedToday: z.number().int().nullable(),
 });
 export type BranchCourier = z.infer<typeof branchCourierSchema>;

@@ -292,7 +292,7 @@ describe("رحلة الشحنة", () => {
     expect(after.flow.failed - before.flow.failed).toBe(1);
     expect(after.flow.delivered - before.flow.delivered).toBe(1);
     expect(after.flow.deliveredOfOut - before.flow.deliveredOfOut).toBe(1);
-    expect(after.flow.collected - before.flow.collected).toBe(50_000);
+    expect(Number(after.flow.collected) - Number(before.flow.collected)).toBe(50_000);
 
     const couriers = await ok(basraManager, "GET", `/api/branches/${w.basra.id}/couriers`);
     expect(couriers.map((c: { deliveredToday: number }) => c.deliveredToday).sort()).toEqual([

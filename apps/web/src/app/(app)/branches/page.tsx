@@ -27,7 +27,7 @@ import { BranchDialog } from "@/features/branches/branch-dialog";
 import { RegionsDialog } from "@/features/branches/regions-dialog";
 import { AttemptSuccess } from "@/features/home/delivery-figures";
 import { useFilters, useSearchText } from "@/lib/filters";
-import { formatNumber } from "@/lib/format";
+import { amountText, formatNumber } from "@/lib/format";
 import { branchBoardQuery, overviewQuery, useMe } from "@/lib/queries";
 
 const SHOW: Record<BranchFilter, string> = {
@@ -143,7 +143,7 @@ export default function BranchesPage() {
                   <td className={clsx("font-semibold tabular-nums", b.late > 0 && "text-bad")}>
                     {formatNumber(b.late)}
                   </td>
-                  <td className="tabular-nums">{formatNumber(b.collected)}</td>
+                  <td className="tabular-nums">{amountText(b.collected)}</td>
                   <td className="text-end">
                     <OpenLink href={`/branches/${b.id}`} label={`فتح ${b.name}`} />
                   </td>

@@ -11,6 +11,14 @@ export function MoneyPanel({
 }: {
   shipment: Shipment;
 }) {
+  if (codAmount === null) {
+    return (
+      <Panel>
+        <PanelTitle>أين يذهب المبلغ (د.ع)</PanelTitle>
+        <p className="p-5 text-muted">يظهر بعد عدّ نقد المندوب، لأنك من يعدّه أو يشهد عليه.</p>
+      </Panel>
+    );
+  }
   const due = fee === null ? null : codAmount - fee;
   return (
     <Panel>

@@ -1,4 +1,12 @@
-import type { AccountKind, CashClosing, DeskRow, NoteCounts } from "@dahab/shared";
+import type {
+  AccountKind,
+  CashClosing,
+  DeskRow,
+  NoteCounts,
+  Overview,
+  Shipment,
+  ShipmentList,
+} from "@dahab/shared";
 import { ACCOUNTS } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
@@ -320,5 +328,36 @@ describe("الدفتر نفسه", () => {
         ],
       ),
     ).rejects.toThrow(/box_not_negative/);
+  });
+});
+
+describe("المبلغ مخفي عمّن يعدّ حتى يعدّ", () => {
+  test("في ملف الشحنة وخطها الزمني والقائمة ويوم المندوب وأرقام الفرع", async () => {
+    const number = await delivered();
+    const shipment = (cookie: string) =>
+      w.must<Shipment>(cookie, "GET", `/api/shipments/${number}`);
+    const deliveryOf = ({ events }: Shipment) => events.find(({ type }) => type === "deliver");
+    const collected = async (cookie: string) =>
+      (await w.must<Overview>(cookie, "GET", `/api/overview?branchId=${w.basra.id}`)).flow
+        .collected;
+
+    for (const cookie of [cashier, w.cookies.supervisor, w.cookies.manager]) {
+      const seen = await shipment(cookie);
+      expect(seen.codAmount).toBeNull();
+      expect(deliveryOf(seen)?.details).not.toHaveProperty("collected");
+      expect(await collected(cookie)).toBeNull();
+    }
+    const list = await w.must<ShipmentList>(cashier, "GET", `/api/shipments?q=${number}`);
+    expect(list.items).toMatchObject([{ number, codAmount: null }]);
+    expect((await w.day(courier)).acceptedAmount).toBeNull();
+    // الإدارة لا تعدّ نقد الفروع، فترى كل شيء
+    expect((await shipment(w.cookies.admin)).codAmount).toBe(50_000);
+
+    await confirmDay();
+    await counted(THE_48);
+    const after = await shipment(cashier);
+    expect(after.codAmount).toBe(50_000);
+    expect(deliveryOf(after)?.details).toMatchObject({ collected: 50_000 });
+    expect(await collected(cashier)).toEqual(expect.any(Number));
   });
 });

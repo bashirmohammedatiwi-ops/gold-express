@@ -2,7 +2,7 @@ import { FAILURE_REASONS, type Shipment, STATUS_LABELS, shipmentHolder } from "@
 import { Banknote, type LucideIcon, Package, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { Panel } from "@/components/ui";
-import { formatDate, formatMoment, formatMoney, formatNumber } from "@/lib/format";
+import { amountText, formatDate, formatMoment, formatMoney, formatNumber } from "@/lib/format";
 
 /** أجوبة الأسئلة الثلاثة الأولى: أين هي، وعند من، وكم مبلغها */
 export function Headlines({ shipment }: { shipment: Shipment }) {
@@ -29,7 +29,7 @@ export function Headlines({ shipment }: { shipment: Shipment }) {
               : "لم يُقبض بعد"
         }
       >
-        {formatMoney(shipment.codAmount)}
+        {shipment.codAmount === null ? amountText(null) : formatMoney(shipment.codAmount)}
       </Headline>
     </div>
   );

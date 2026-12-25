@@ -15,11 +15,13 @@ import type { Tx } from "../../db/client.ts";
 import { areas, shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
+import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { branchNameOf, shipmentsInScope } from "../../lib/scope.ts";
 import { operatorOf } from "./operator.ts";
 import type { ShipmentRow } from "./shipment-row.ts";
 
-export const SUMMARY = {
+/** أعمدة القائمة. المبلغ يُضاف منها حسب من يقرأ */
+const SUMMARY = {
   number: shipments.number,
   reference: shipments.reference,
   merchantId: shipments.merchantId,
@@ -32,7 +34,6 @@ export const SUMMARY = {
   originBranchName: branchNameOf(shipments.originBranchId),
   destinationBranchName: branchNameOf(shipments.destinationBranchId),
   currentBranchName: branchNameOf(shipments.currentBranchId),
-  codAmount: shipments.codAmount,
   status: shipments.status,
   direction: shipments.direction,
   holderType: shipments.holderType,
@@ -43,6 +44,8 @@ export const SUMMARY = {
   createdAt: shipments.createdAt,
   statusChangedAt: shipments.statusChangedAt,
 };
+
+export const summaryFor = (actor: Actor) => ({ ...SUMMARY, codAmount: visibleAmount(actor) });
 
 type SummaryRow = Omit<ShipmentSummary, "createdAt" | "statusChangedAt"> & {
   createdAt: Date;
@@ -80,9 +83,16 @@ export function pricingOf(
   };
 }
 
+/** ما قبضه المندوب مكتوب في حدث التسليم أيضاً */
+function withoutAmount(details: ShipmentEvent["details"]): ShipmentEvent["details"] {
+  if (!details) return null;
+  const { collected: _, ...rest } = details;
+  return rest;
+}
+
 export async function viewShipment(tx: Tx, actor: Actor, number: string): Promise<Shipment> {
   const [found] = await tx
-    .select({ summary: SUMMARY, row: shipments })
+    .select({ summary: summaryFor(actor), row: shipments })
     .from(shipments)
     .leftJoin(areas, eq(areas.id, shipments.areaId))
     .where(and(eq(shipments.number, number), shipmentsInScope(actor)));
@@ -124,7 +134,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
         branchName,
         reason: event.reason,
         note: event.note,
-        details: event.details,
+        details: summary.codAmount === null ? withoutAmount(event.details) : event.details,
       }),
     ),
     operations: availableOperations(operator, row),

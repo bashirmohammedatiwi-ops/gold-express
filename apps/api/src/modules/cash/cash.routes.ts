@@ -28,7 +28,7 @@ export const cashModule: Module = {
     app.get(
       "/api/cash-desk",
       {
-        onRequest: allow("cash.receive", "couriers.supervise"),
+        onRequest: allow("cash.receive", "couriers.supervise", "money.read"),
         schema: { querystring: deskQuery, response: { 200: z.array(deskRowSchema) } },
       },
       async (request) => cashDesk(db, actorOf(request), request.query.branchId),

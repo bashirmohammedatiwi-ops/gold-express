@@ -1,6 +1,6 @@
 import type { DayFlow } from "@dahab/shared";
 import { Panel, PanelTitle } from "@/components/ui";
-import { formatNumber } from "@/lib/format";
+import { amountText } from "@/lib/format";
 
 const ROWS: [keyof DayFlow, string][] = [
   ["created", "شحنات جديدة"],
@@ -41,8 +41,8 @@ export function DayTable({
               <th scope="row" className="px-5 py-2.5 text-start font-normal">
                 {label}
               </th>
-              <td className="figure px-2 text-base">{formatNumber(flow[key])}</td>
-              <td className="px-5 text-muted tabular-nums">{formatNumber(previous[key])}</td>
+              <td className="figure px-2 text-base">{amountText(flow[key])}</td>
+              <td className="px-5 text-muted tabular-nums">{amountText(previous[key])}</td>
             </tr>
           ))}
         </tbody>

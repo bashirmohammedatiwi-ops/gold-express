@@ -8,7 +8,7 @@ import {
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Table, textLink } from "@/components/ui";
-import { formatDate, formatMoment, formatNumber } from "@/lib/format";
+import { amountText, formatDate, formatMoment, formatNumber } from "@/lib/format";
 import { JourneyMini, StatusBadge } from "./journey";
 
 /** قائمة الشحنات، مع تحديد أكثر من واحدة لطباعة ملصقاتها */
@@ -69,7 +69,7 @@ export function ShipmentTable({
             </span>
           </td>
           <td>{shipmentHolder(s)}</td>
-          <td className="font-semibold tabular-nums">{formatNumber(s.codAmount)}</td>
+          <td className="font-semibold tabular-nums">{amountText(s.codAmount)}</td>
           <td className="text-muted">
             <Remark shipment={s} />
           </td>

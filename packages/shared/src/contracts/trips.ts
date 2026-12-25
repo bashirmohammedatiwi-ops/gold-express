@@ -51,7 +51,7 @@ export type Trip = z.infer<typeof tripSchema>;
 export const tripShipmentSchema = z.object({
   number: z.string(),
   areaName: z.string().nullable(),
-  codAmount: z.number().int(),
+  codAmount: z.number().int().nullable(),
   bagCode: z.string().nullable(),
   arrivedAt: z.string().nullable(),
   isMissing: z.boolean(),

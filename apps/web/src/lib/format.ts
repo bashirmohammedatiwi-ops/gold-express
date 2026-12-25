@@ -1,4 +1,4 @@
-import { formatDateTime, isoDayOf, LOCALE, TIME_ZONE } from "@dahab/shared";
+import { formatDateTime, formatNumber, isoDayOf, LOCALE, TIME_ZONE } from "@dahab/shared";
 
 export {
   formatDate,
@@ -24,6 +24,10 @@ const weekday = new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", weekday: "lon
 export const formatDay = (date: Date): string => day.format(date);
 /** لأيام بصيغة 2026-01-31 */
 export const formatWeekday = (on: string): string => weekday.format(new Date(on));
+
+/** المبلغ المخفي عمّن يعدّ النقد يظهر بعد عدّه */
+export const amountText = (amount: number | null): string =>
+  amount === null ? "بعد العدّ" : formatNumber(amount);
 
 /** اليوم بتوقيت بغداد بعد عدد من الأيام، بصيغة حقول التاريخ */
 export const isoDate = (daysFromNow = 0): string =>

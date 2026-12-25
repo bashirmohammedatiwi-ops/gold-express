@@ -58,7 +58,7 @@ const notesSheet = ({ counts }: CashClosing) =>
 export function cashExports(app: App, exporter: Exporter, db: Db, closings: ClosingsService): void {
   exporter.route(app, {
     name: "cash-desk",
-    permissions: ["cash.receive", "couriers.supervise"],
+    permissions: ["cash.receive", "couriers.supervise", "money.read"],
     query: deskQuery,
     filters: ({ branchId }) => [["الفرع", named("branch", branchId)]],
     read: async (actor, { branchId }) => ({
