@@ -1,5 +1,6 @@
 "use client";
 
+import type { CourierRow } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Page } from "@/components/page";
@@ -8,6 +9,12 @@ import type { WorkBranch } from "@/components/with-branch";
 import { formatNumber } from "@/lib/format";
 import { courierRowsQuery } from "@/lib/work-queries";
 import { awaitsClosing, CourierBadge, isOverdue } from "./courier-state";
+
+function heldText({ held, mustReturn }: CourierRow): string {
+  if (held === 0) return "لا شيء معه";
+  const all = `معه ${formatNumber(held)}`;
+  return mustReturn === 0 ? all : `${all}، منها ${formatNumber(mustReturn)} تعود إلى المخزن`;
+}
 
 /** من لم يُقفل يومه بعد. المتأخر من أمس أولاً، والواصل يُفتح باسمه */
 export function ClosingQueue({ branch: { id, name, back } }: { branch: WorkBranch }) {
@@ -53,7 +60,7 @@ export function ClosingQueue({ branch: { id, name, back } }: { branch: WorkBranc
               key={courier.courierId}
               href={`/couriers/${courier.courierId}`}
               title={courier.courierName}
-              detail={`معه ${formatNumber(courier.held)}، منها ${formatNumber(courier.mustReturn)} تعود إلى المخزن`}
+              detail={heldText(courier)}
               aside={<CourierBadge courier={courier} />}
             />
           ))}
