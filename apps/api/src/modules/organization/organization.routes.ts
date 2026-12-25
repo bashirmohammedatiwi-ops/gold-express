@@ -1,6 +1,7 @@
 /** الأقاليم والفروع والمحطات */
 import {
   branchCreateBody,
+  branchNameSchema,
   branchSchema,
   branchUpdateBody,
   idParam,
@@ -58,6 +59,14 @@ export const organizationModule: Module = {
       "/api/branches",
       { onRequest: allow("branches.read"), schema: { response: { 200: z.array(branchSchema) } } },
       async (request) => branches.list(actorOf(request)),
+    );
+    app.get(
+      "/api/branch-names",
+      {
+        onRequest: allow("shipments.store"),
+        schema: { response: { 200: z.array(branchNameSchema) } },
+      },
+      async (request) => branches.names(actorOf(request)),
     );
     app.post(
       "/api/branches",

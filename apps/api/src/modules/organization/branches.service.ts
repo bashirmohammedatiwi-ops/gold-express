@@ -1,6 +1,7 @@
 /** الفروع */
 import {
   type Branch,
+  type BranchName,
   type branchCreateBody,
   type branchUpdateBody,
   GOVERNORATES,
@@ -80,6 +81,15 @@ export class BranchesService {
 
   constructor(db: Db) {
     this.#db = db;
+  }
+
+  names(actor: Actor): Promise<BranchName[]> {
+    return this.#db.asActor(actor, async (tx) => {
+      const { rows } = await tx.execute<{ id: number; name: string }>(
+        sql`select id, name from branch_directory where is_active order by name`,
+      );
+      return rows;
+    });
   }
 
   list(actor: Actor): Promise<Branch[]> {

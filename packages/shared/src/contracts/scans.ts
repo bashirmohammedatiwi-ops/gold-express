@@ -1,6 +1,5 @@
 /** محطة المسح: عمل واحد يُفتح مرة، ثم تُمسح فيه الشحنات والأكياس */
 import { z } from "zod";
-import { REFUSAL_LABELS, type Refusal } from "../shipment.ts";
 import { id, idText, optionalText, text } from "./fields.ts";
 
 export const SCAN_KINDS = [
@@ -28,20 +27,6 @@ export const SCAN_KIND_LABELS: Record<ScanKind, string> = {
   to_merchant: "تسليم الراجع للتاجر",
   stocktake: "جرد المخزن",
 };
-/** ما يجب أن يُختار قبل بدء المسح */
-export const SCAN_SUBJECTS: Record<ScanKind, "courier" | "trip" | "bag" | "merchant" | null> = {
-  receive: null,
-  back: "courier",
-  load: "trip",
-  arrive: "trip",
-  go_out: "courier",
-  hand_over: "courier",
-  keep: "courier",
-  bag: "bag",
-  to_merchant: "merchant",
-  stocktake: null,
-};
-
 /** أسباب رفض المسحة، غير ما ترفضه قواعد الشحنة نفسها */
 export const SCAN_REFUSALS = {
   unknown_code: "لا توجد شحنة بهذا الرقم",
@@ -64,9 +49,6 @@ export const SCAN_REFUSALS = {
   previous_day_open: "لم يُقفل يوم المندوب السابق",
   elsewhere: "ليست في هذا المخزن حسب السجل",
 } as const;
-export type ScanRefusal = keyof typeof SCAN_REFUSALS | Refusal;
-const refusalLabels: Record<string, string> = { ...REFUSAL_LABELS, ...SCAN_REFUSALS };
-export const scanRefusalLabel = (code: string): string => refusalLabels[code] ?? "لم تُقبل";
 
 export const scanSessionBody = z.object({
   kind: z.enum(SCAN_KINDS),

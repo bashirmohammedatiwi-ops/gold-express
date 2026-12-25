@@ -23,10 +23,16 @@ test("كل عمل يظهر عند من ينفذه، وينتقل مع الشحن
   const { najafStore, store, mosulManager, supervisor } = w.cookies;
   const number = await w.stored({}, w.najaf);
   const toBasra = { kind: "load", subject: "البصرة", waiting: 1, done: 0 };
+  // باب المخزن مفتوح دائماً لمن يجلب شحنته بنفسه
+  const intake = { kind: "receive", subject: null, waiting: 0, done: 0, opened: false };
   const stock = (waiting: number) => ({
     ...{ kind: "stocktake", subject: null, waiting, done: 0, opened: false },
   });
-  expect(await work(najafStore, w.najaf)).toEqual([{ ...toBasra, opened: false }, stock(1)]);
+  expect(await work(najafStore, w.najaf)).toEqual([
+    intake,
+    { ...toBasra, opened: false },
+    stock(1),
+  ]);
 
   const trip = await w.must<{ id: number }>(najafStore, "POST", "/api/trips", {
     fromBranchId: w.najaf.id,
@@ -36,15 +42,16 @@ test("كل عمل يظهر عند من ينفذه، وينتقل مع الشحن
     expectedAt: `${inDays(1)}T10:00:00+03:00`,
     isRelay: false,
   });
-  expect(await work(najafStore, w.najaf)).toEqual([{ ...toBasra, opened: true }, stock(1)]);
+  expect(await work(najafStore, w.najaf)).toEqual([intake, { ...toBasra, opened: true }, stock(1)]);
   await w.scanAll(najafStore, "load", [number], { tripId: trip.id }, w.najaf);
   expect(await work(najafStore, w.najaf)).toEqual([
+    intake,
     { ...toBasra, waiting: 0, done: 1, opened: true },
   ]);
 
   await w.must(najafStore, "POST", `/api/trips/${trip.id}/leave`);
   const arrival = { kind: "arrive", subject: "النجف", opened: true };
-  expect(await work(store, w.basra)).toEqual([{ ...arrival, waiting: 1, done: 0 }]);
+  expect(await work(store, w.basra)).toEqual([{ ...arrival, waiting: 1, done: 0 }, intake]);
   await w.scanAll(store, "arrive", [number], { tripId: trip.id });
   await w.must(supervisor, "POST", "/api/dispatch/assign", {
     branchId: w.basra.id,
@@ -55,6 +62,7 @@ test("كل عمل يظهر عند من ينفذه، وينتقل مع الشحن
   });
   expect((await work(store, w.basra)).map(({ kind }) => kind)).toEqual([
     "arrive",
+    "receive",
     "go_out",
     "stocktake",
   ]);

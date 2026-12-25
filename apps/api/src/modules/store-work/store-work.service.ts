@@ -38,7 +38,7 @@ export class StoreWorkService {
       if (!branch) throw notFound("الفرع");
       return [
         ...(await arrivals(tx, branchId)),
-        ...(await pickedUp(tx, branchId)),
+        ...(await intake(tx, branchId)),
         ...(await departures(tx, branchId)),
         ...(await outings(tx, branchId)),
         ...(await returns(tx, branchId)),
@@ -76,12 +76,13 @@ async function arrivals(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
   }));
 }
 
-async function pickedUp(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
+/** يظهر دائماً، فالتاجر قد يجلب شحناته إلى المخزن بنفسه بلا موعد */
+async function intake(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
   const waiting = await tx.$count(
     shipments,
     and(eq(shipments.currentBranchId, branchId), eq(shipments.status, "picked_up")),
   );
-  return waiting > 0 ? [{ ...EMPTY, kind: "receive", waiting }] : [];
+  return [{ ...EMPTY, kind: "receive", waiting }];
 }
 
 /** الرحلات المفتوحة للتحميل، ثم كل وجهة تنتظر شحناتها رحلة لم تُفتح */

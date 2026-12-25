@@ -43,6 +43,10 @@ export const branchSchema = z.object({
 });
 export type Branch = z.infer<typeof branchSchema>;
 
+/** أسماء كل الفروع العاملة، لاختيار الوجهة. لا تكشف غير الاسم لمن هو خارج نطاقها */
+export const branchNameSchema = z.object({ id, name: z.string() });
+export type BranchName = z.infer<typeof branchNameSchema>;
+
 export const stationCreateBody = z.object({
   branchId: id,
   name: text(120, 2),

@@ -101,6 +101,8 @@ export const courierRowSchema = z.object({
   ages: z.array(z.number().int()),
   planned: z.number().int(),
   load: z.number().int(),
+  /** حُددت له وحده. null يتبع حمولة الفرع */
+  ownLoad: z.number().int().nullable(),
   areas: z.array(z.object({ id, name: z.string() })),
 });
 export type CourierRow = z.infer<typeof courierRowSchema>;

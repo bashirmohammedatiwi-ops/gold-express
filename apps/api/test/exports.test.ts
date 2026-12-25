@@ -53,6 +53,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/agreements/counts": "أرقام على أزرار القائمة",
   "/api/price-lists": "أسماء للاختيار، وأسعار كل قائمة في ملف prices",
   "/api/modules": "مفاتيح تشغيل",
+  "/api/branch-names": "أسماء للاختيار",
   "/api/labels": "ملصقات للطباعة",
 };
 

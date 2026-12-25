@@ -96,6 +96,7 @@ function rowOf(
     ages,
     planned: setup.planned,
     load: setup.load ?? place.rules.courierLoad,
+    ownLoad: setup.load,
     areas: setup.areas,
   };
 }
