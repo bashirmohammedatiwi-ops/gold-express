@@ -31,29 +31,37 @@ update shipments s set holder_user_id = t.driver_id, holder_name = t.driver_name
 from trip_shipments l join trips t on t.id = l.trip_id where l.shipment_id = s.id;
 
 -- يوم أمس أُقفل بحضور المحاسب، واليوم بدأه أكثر المندوبين
+with days as (
+  select day, day = today - 1 as is_past,
+    (day::timestamp + interval '8 hours') at time zone 'Asia/Baghdad' as opened,
+    (day::timestamp + interval '21 hours') at time zone 'Asia/Baghdad' as closed
+  from (values ((now() at time zone 'Asia/Baghdad')::date)) now (today),
+    lateral (values (today - 1), (today)) d (day)
+), lists as (
+  select courier_id, (listed_at at time zone 'Asia/Baghdad')::date as day,
+    count(*)::int as n, sum(cod_amount) as amount, max(listed_at) as at
+  from shipments
+  where listed_at is not null and courier_id is not null
+  group by 1, 2
+), kept as (
+  select s.holder_user_id as courier_id, count(*)::int as n, sum(s.cod_amount) as value
+  from shipments s join days d on d.is_past and s.kept_at < d.closed
+  where s.holder_user_id is not null
+  group by 1
+), witnesses as (
+  select distinct on (branch_id) branch_id, id, full_name
+  from users where role = 'accountant' order by branch_id, id
+)
 insert into courier_days (courier_id, branch_id, day, started_at, accepted_at, accepted_count,
   accepted_amount, closed_at, witness_id, witness_name, kept_count, kept_value)
-select u.id, u.branch_id, d.day, d.day::timestamp at time zone 'Asia/Baghdad' + interval '8 hours',
-  list.at, list.n, list.amount, closing.at, w.id, w.full_name, kept.n, kept.value
-from users u
-cross join (values ((now() at time zone 'Asia/Baghdad')::date - 1, true),
-  ((now() at time zone 'Asia/Baghdad')::date, false)) d (day, is_past)
-cross join lateral (
-  select count(*)::int as n, coalesce(sum(s.cod_amount), 0) as amount, max(s.listed_at) as at
-  from shipments s where s.courier_id = u.id and s.listed_at is not null
-    and (s.listed_at at time zone 'Asia/Baghdad')::date = d.day
-) list
-left join lateral (
-  select (d.day::timestamp + interval '21 hours') at time zone 'Asia/Baghdad' as at where d.is_past
-) closing on true
-left join lateral (
-  select id, full_name from users where d.is_past and branch_id = u.branch_id
-    and role = 'accountant' limit 1
-) w on true
-left join lateral (
-  select count(*)::int as n, coalesce(sum(s.cod_amount), 0) as value from shipments s
-  where d.is_past and s.holder_user_id = u.id and s.kept_at < closing.at
-) kept on d.is_past
-where u.role = 'courier' and list.n > 0 and (d.is_past or list.n % 5 > 0)
-  and (not d.is_past or w.id is not null);
+select u.id, u.branch_id, d.day, d.opened, l.at, l.n, l.amount,
+  case when d.is_past then d.closed end,
+  case when d.is_past then w.id end, case when d.is_past then w.full_name end,
+  case when d.is_past then coalesce(k.n, 0) end, case when d.is_past then coalesce(k.value, 0) end
+from days d
+join lists l on l.day = d.day
+join users u on u.id = l.courier_id and u.role = 'courier'
+left join witnesses w on w.branch_id = u.branch_id
+left join kept k on k.courier_id = u.id
+where case when d.is_past then w.id is not null else l.n % 5 > 0 end;
 analyze trips, trip_shipments, courier_days, courier_areas;
