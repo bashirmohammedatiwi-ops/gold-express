@@ -6,6 +6,7 @@ import {
   exportFiles,
   knownDevices,
   loginThrottle,
+  phoneCodes,
   processedRequests,
   rateCounters,
   scans,
@@ -15,6 +16,8 @@ import { allOf } from "./lib/in-turn.ts";
 import { DEVICE_DAYS } from "./modules/auth/devices.ts";
 import { followDebts } from "./modules/early-pay/debts.ts";
 import { checkLedgerNightly } from "./modules/ledger-checks/nightly.ts";
+import { stopIdleMembers } from "./modules/merchant-team/idle.ts";
+import { deleteOldMemberSessions } from "./modules/merchant-team/member-sessions.ts";
 import { expireUnclaimed } from "./modules/payouts/expiry.ts";
 
 /** المسحات للتحقيق في فرق جرد أو رحلة. ما جرى للشحنة نفسها يبقى في خطها الزمني */
@@ -30,6 +33,7 @@ export async function cleanUp(db: Db): Promise<void> {
     () => expireUnclaimed(db),
     () => followDebts(db),
     () => checkLedgerNightly(db),
+    () => stopIdleMembers(db),
     () => deleteOld(db),
   );
 }
@@ -49,6 +53,8 @@ function deleteOld(db: Db): Promise<void> {
     await tx.delete(customerLookups).where(lt(customerLookups.at, before(LOOKUP_DAYS)));
     await tx.delete(exportFiles).where(lt(exportFiles.createdAt, before(DOWNLOAD_DAYS)));
     await tx.delete(scans).where(lt(scans.at, before(SCAN_DAYS)));
+    await deleteOldMemberSessions(tx);
+    await tx.delete(phoneCodes).where(lt(phoneCodes.expiresAt, before(1)));
     await tx.delete(processedRequests).where(lt(processedRequests.at, before(30)));
   });
 }

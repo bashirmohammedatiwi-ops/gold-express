@@ -2,12 +2,17 @@ import type { AuditAction } from "@dahab/shared";
 import { elevated, type Tx } from "../db/client.ts";
 import { auditLog } from "../db/schema/index.ts";
 import type { Actor, RequestMeta } from "./actor.ts";
+import type { Member } from "./member.ts";
 
 /** لما يفعله النظام وحده، بلا طلب من أحد */
 export const NO_REQUEST: RequestMeta = { ip: "", userAgent: null };
 
 interface AuditEvent {
   actor: { id: string; fullName: string } | null;
+  /** موظف تاجر فعل هذا، بدل actor */
+  member?: Pick<Member, "id" | "fullName">;
+  /** يظهر في سجل فريق هذا التاجر */
+  merchantId?: number;
   action: AuditAction;
   entity?: { id: string | number; label: string };
   regionId?: number | null;
@@ -22,7 +27,9 @@ interface AuditEvent {
 export async function writeAudit(tx: Tx, meta: RequestMeta, event: AuditEvent): Promise<void> {
   const values = {
     actorId: event.actor?.id ?? null,
-    actorName: event.actor?.fullName ?? null,
+    actorName: (event.actor ?? event.member)?.fullName ?? null,
+    memberId: event.member?.id ?? null,
+    merchantId: event.merchantId ?? null,
     action: event.action,
     entityId: event.entity ? String(event.entity.id) : null,
     entityLabel: event.entity?.label ?? null,

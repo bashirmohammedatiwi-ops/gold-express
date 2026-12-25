@@ -133,11 +133,9 @@ export const loginThrottle = pgTable("login_throttle", {
   lastAt: instant("last_at").notNull().defaultNow(),
 });
 
-/** عدد طلبات كل مستخدم في الدقيقة الحالية */
+/** عدد طلبات كل مستخدم في الدقيقة الحالية، من موظفينا أو من فريق تاجر */
 export const rateCounters = pgTable("rate_counters", {
-  userId: uuid("user_id")
-    .primaryKey()
-    .references(() => users.id),
+  userId: uuid("user_id").primaryKey(),
   hits: integer("hits").notNull().default(1),
   since: instant("since").notNull().defaultNow(),
 });

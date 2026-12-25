@@ -62,6 +62,7 @@ export async function createWorld(modules?: readonly Module[]) {
     HOST: "127.0.0.1",
     TRUST_PROXY: "",
     FILES_DIR: filesDir,
+    MESSAGES: "print" as const,
     BACKGROUND: true,
   };
   const app = await buildApp(config, modules);
@@ -76,7 +77,8 @@ export async function createWorld(modules?: readonly Module[]) {
   await protect("disable");
   await owner.query(
     `truncate regions, branches, users, sessions, recovery_codes, login_throttle, audit_log,
-       export_files, issued_documents, price_lists, module_switches, work_rules, holidays
+       export_files, issued_documents, price_lists, module_switches, work_rules, holidays,
+       merchant_people, phone_codes
      restart identity cascade`,
   );
   await protect("enable");

@@ -20,6 +20,8 @@ import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, escapeLike, IS_OPEN, merchantsInScope } from "../../lib/scope.ts";
 import { repayAll } from "../advances/repay.ts";
 import { pauseEarlyPay } from "../early-pay/pause.ts";
+import { moveOwnerPhone, openOwnerAccount } from "../merchant-team/owner-account.ts";
+import { askOnClash, assertPhoneFree } from "../merchant-team/phone-clash.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import { raisesOn } from "./no-raise.ts";
 import { hasPendingPriceList, pendingPriceList } from "./price-list-links.service.ts";
@@ -119,6 +121,17 @@ async function activityOf(tx: Tx, merchantId: number): Promise<MerchantFile["act
   return { ...recent, open, lastShipmentAt: last?.at.toISOString() ?? null };
 }
 
+/** رقم التاجر هو رقم صاحب حسابه، فيُفحص كما تُفحص أرقام فريقه */
+const ownerOf = (
+  { fullName }: Actor,
+  {
+    id,
+    name,
+    phone,
+    branchId,
+  }: { id: number | null; name: string; phone: string; branchId: number },
+) => ({ phone, fullName: name, merchantId: id, branchId, askedByName: fullName });
+
 export class MerchantsService {
   readonly #db: Db;
 
@@ -183,9 +196,11 @@ export class MerchantsService {
   }
 
   create(actor: Actor, input: z.output<typeof merchantCreateBody>, meta: RequestMeta) {
-    return this.#db.asActor(actor, async (tx) => {
+    const run = async (tx: Tx) => {
       await assertBranch(tx, actor, input.branchId);
+      await assertPhoneFree(tx, "merchant", ownerOf(actor, { id: null, ...input }));
       const row = onlyRow(await tx.insert(merchants).values(input).returning({ id: merchants.id }));
+      await openOwnerAccount(tx, { id: row.id, ...input });
       const merchant = await getMerchant(tx, row.id);
       await writeAudit(tx, meta, {
         actor,
@@ -195,11 +210,12 @@ export class MerchantsService {
         after: describeMerchant(merchant),
       });
       return { id: row.id };
-    });
+    };
+    return askOnClash(this.#db, () => this.#db.asActor(actor, run));
   }
 
   update(actor: Actor, id: number, input: z.output<typeof merchantUpdateBody>, meta: RequestMeta) {
-    return this.#db.asActor(actor, async (tx) => {
+    const run = async (tx: Tx) => {
       if (input.isActive === false) await lockMerchantMoney(tx, id);
       const [locked] = await tx.select().from(merchants).where(eq(merchants.id, id)).for("update");
       if (!locked) throw notFound("التاجر");
@@ -208,6 +224,10 @@ export class MerchantsService {
       const isActive = input.isActive ?? locked.isActive;
       const stopReason = isActive ? null : (input.stopReason ?? locked.stopReason);
       if (!isActive && !stopReason) throw invalidField("stopReason", "اكتب سبب الإيقاف");
+      if (input.phone !== undefined && input.phone !== before.phone) {
+        await assertPhoneFree(tx, "merchant", ownerOf(actor, { ...before, phone: input.phone }));
+        await moveOwnerPhone(tx, { id, phone: input.phone });
+      }
       await tx
         .update(merchants)
         .set({ ...input, stopReason })
@@ -232,6 +252,7 @@ export class MerchantsService {
         branchId: after.branchId,
         ...diff,
       });
-    });
+    };
+    return askOnClash(this.#db, () => this.#db.asActor(actor, run));
   }
 }

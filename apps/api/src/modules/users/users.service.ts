@@ -34,6 +34,7 @@ import {
 } from "../auth/secrets.ts";
 import { clearLoginAttempts, clearMfaAttempts } from "../auth/throttle.ts";
 import { assertHoldsNothing, holdCourier } from "../courier-days/duty.ts";
+import { askOnClash, assertPhoneFree } from "../merchant-team/phone-clash.ts";
 import { canManage, describeUser, selectUsers, toView, type UserRecord } from "./user-record.ts";
 
 const secondPerson = () =>
@@ -42,6 +43,11 @@ const secondPerson = () =>
     "second_person",
     "أنت من نفذ الإجراء الآخر على هذا الحساب، فيجب أن ينفذ هذا شخص غيرك",
   );
+
+const asked = (
+  actor: Actor,
+  { phone, fullName, branchId }: { phone: string; fullName: string; branchId: number | null },
+) => ({ phone, fullName, branchId, merchantId: null, askedByName: actor.fullName });
 
 export class UsersService {
   readonly #db: Db;
@@ -85,8 +91,9 @@ export class UsersService {
     input: z.output<typeof userCreateBody>,
     meta: RequestMeta,
   ): Promise<UserWithPassword> {
-    return this.#db.asActor(actor, async (tx) => {
+    const run = async (tx: Tx) => {
       await this.#assertCanGrant(tx, actor, input);
+      await assertPhoneFree(tx, "staff", asked(actor, input));
       const password = temporaryPassword();
       const { isStaff } = await roleOf(tx, input);
       const employerId = isStaff ? await employerAt(tx, input.branchId) : null;
@@ -108,7 +115,8 @@ export class UsersService {
         after: describeUser(row),
       });
       return { user: toView(actor, row), temporaryPassword: password };
-    });
+    };
+    return askOnClash(this.#db, () => this.#db.asActor(actor, run));
   }
 
   update(
@@ -117,7 +125,7 @@ export class UsersService {
     input: z.output<typeof userUpdateBody>,
     meta: RequestMeta,
   ): Promise<User> {
-    return this.#db.asActor(actor, async (tx) => {
+    const run = async (tx: Tx) => {
       const { placement, ...fields } = input;
       // قفل المندوب قبل سطره، كما في كل عملية تعطيه شحنة
       if (placement) await holdCourier(tx, id);
@@ -129,6 +137,9 @@ export class UsersService {
         if (placement.role !== role.key || placement.branchId !== user.branchId) {
           await assertHoldsNothing(tx, id);
         }
+      }
+      if (input.phone !== undefined && input.phone !== before.user.phone) {
+        await assertPhoneFree(tx, "staff", asked(actor, { ...before.user, phone: input.phone }));
       }
       const values = { ...fields, ...placement };
       if (Object.keys(values).length === 0) return toView(actor, before);
@@ -153,7 +164,8 @@ export class UsersService {
         });
       }
       return toView(actor, after);
-    });
+    };
+    return askOnClash(this.#db, () => this.#db.asActor(actor, run));
   }
 
   resetPassword(actor: Actor, id: string, meta: RequestMeta): Promise<UserWithPassword> {

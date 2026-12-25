@@ -1,0 +1,95 @@
+/** دخول تطبيق التاجر واختيار مكان العمل */
+import {
+  memberChoiceBody,
+  memberCodeBody,
+  memberLoginBody,
+  memberLoginSchema,
+  memberMeSchema,
+  memberPasswordBody,
+} from "@dahab/shared";
+import type { FastifyReply } from "fastify";
+import type { Config } from "../../config.ts";
+import { metaOf } from "../../http/guards.ts";
+import { MEMBER_COOKIE, memberAuthOf, memberSignedIn } from "../../http/member-guard.ts";
+import { type App, done, ok } from "../../http/module.ts";
+import { DEVICE_DAYS } from "../auth/devices.ts";
+import type { MemberLogin } from "./member-login.ts";
+import { MEMBER_SESSION_DAYS } from "./member-sessions.ts";
+
+const DEVICE_COOKIE = "dahab_merchant_device";
+const limited = { rateLimit: { max: 300, timeWindow: "1 minute" } };
+
+export function memberLoginRoutes(app: App, login: MemberLogin, config: Config): void {
+  const { memberSessions } = app;
+  const options = {
+    path: "/",
+    httpOnly: true,
+    sameSite: "strict",
+    secure: config.NODE_ENV === "production",
+  } as const;
+  const signIn = (
+    reply: FastifyReply,
+    { token, device }: { token: string; device: string | null },
+  ) => {
+    reply.setCookie(MEMBER_COOKIE, token, { ...options, maxAge: MEMBER_SESSION_DAYS * 86_400 });
+    if (device)
+      reply.setCookie(DEVICE_COOKIE, device, { ...options, maxAge: DEVICE_DAYS * 86_400 });
+  };
+
+  app.post(
+    "/api/merchant-app/auth/code",
+    { config: limited, schema: { body: memberCodeBody, response: { 200: ok } } },
+    async (request) => {
+      await login.askForPassword(request.body.phone, metaOf(request));
+      return done;
+    },
+  );
+  app.post(
+    "/api/merchant-app/auth/password",
+    { config: limited, schema: { body: memberPasswordBody, response: { 200: ok } } },
+    async (request, reply) => {
+      signIn(reply, await login.setPassword(request.body, metaOf(request)));
+      return done;
+    },
+  );
+  app.post(
+    "/api/merchant-app/auth/login",
+    { config: limited, schema: { body: memberLoginBody, response: { 200: memberLoginSchema } } },
+    async (request, reply) => {
+      const known = request.cookies[DEVICE_COOKIE];
+      const signedIn = await login.login(request.body, known, metaOf(request));
+      if (signedIn) signIn(reply, signedIn);
+      return { needsCode: signedIn === null };
+    },
+  );
+  app.get(
+    "/api/merchant-app/me",
+    { onRequest: memberSignedIn, schema: { response: { 200: memberMeSchema } } },
+    async (request) => memberSessions.me(memberAuthOf(request)),
+  );
+  app.post(
+    "/api/merchant-app/place",
+    { onRequest: memberSignedIn, schema: { body: memberChoiceBody, response: { 200: ok } } },
+    async (request) => {
+      await memberSessions.choose(memberAuthOf(request), request.body.memberId);
+      return done;
+    },
+  );
+  app.post(
+    "/api/merchant-app/invites/accept",
+    { onRequest: memberSignedIn, schema: { body: memberChoiceBody, response: { 200: ok } } },
+    async (request) => {
+      await login.accept(memberAuthOf(request), request.body.memberId, metaOf(request));
+      return done;
+    },
+  );
+  app.post(
+    "/api/merchant-app/auth/logout",
+    { onRequest: memberSignedIn, schema: { response: { 200: ok } } },
+    async (request, reply) => {
+      await memberSessions.logout(memberAuthOf(request));
+      reply.clearCookie(MEMBER_COOKIE, options);
+      return done;
+    },
+  );
+}

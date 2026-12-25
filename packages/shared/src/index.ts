@@ -31,6 +31,7 @@ export * from "./contracts/export-files.ts";
 export * from "./contracts/fields.ts";
 export * from "./contracts/follow-ups.ts";
 export * from "./contracts/ledger-checks.ts";
+export * from "./contracts/merchant-team.ts";
 export * from "./contracts/merchants.ts";
 export * from "./contracts/modules.ts";
 export * from "./contracts/organization.ts";

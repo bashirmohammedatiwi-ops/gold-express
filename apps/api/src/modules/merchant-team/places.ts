@@ -1,0 +1,81 @@
+/** أين يعمل الشخص، ومن هو عند تاجره الآن */
+import { INVITE_HOURS } from "@dahab/shared";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import type { Tx } from "../../db/client.ts";
+import { merchantMemberStores, merchantMembers, merchants, stores } from "../../db/schema/index.ts";
+import type { Member } from "../../lib/member.ts";
+
+export type MemberRow = typeof merchantMembers.$inferSelect;
+
+export const inviteEnd = () => new Date(Date.now() + INVITE_HOURS * 3_600_000);
+
+/** يعمل الآن: قبل الدعوة ولم يُوقف */
+export const IS_WORKING = and(
+  isNotNull(merchantMembers.joinedAt),
+  isNull(merchantMembers.stoppedAt),
+);
+/** دعوة تنتظر جوابه. حساب الصاحب يُفعَّل بلا مهلة، فقد سجلناه نحن */
+export const IS_INVITED = and(
+  isNull(merchantMembers.joinedAt),
+  isNull(merchantMembers.stoppedAt),
+  sql`(${merchantMembers.job} = 'owner' or ${gt(merchantMembers.inviteEndsAt, sql`now()`)})`,
+);
+
+export const placesOf = (tx: Tx, where: SQL | undefined) =>
+  tx
+    .select({
+      memberId: merchantMembers.id,
+      merchantName: merchants.name,
+      job: merchantMembers.job,
+      endsAt: merchantMembers.inviteEndsAt,
+    })
+    .from(merchantMembers)
+    .innerJoin(merchants, eq(merchants.id, merchantMembers.merchantId))
+    .where(where)
+    .orderBy(asc(merchants.name));
+
+export async function storesOfMembers(
+  tx: Tx,
+  memberIds: readonly number[],
+): Promise<Map<number, { id: number; name: string }[]>> {
+  const found = new Map<number, { id: number; name: string }[]>();
+  if (memberIds.length === 0) return found;
+  const rows = await tx
+    .select({ memberId: merchantMemberStores.memberId, id: stores.id, name: stores.name })
+    .from(merchantMemberStores)
+    .innerJoin(stores, eq(stores.id, merchantMemberStores.storeId))
+    .where(inArray(merchantMemberStores.memberId, [...memberIds]))
+    .orderBy(asc(stores.name));
+  for (const { memberId, ...store } of rows) {
+    found.set(memberId, [...(found.get(memberId) ?? []), store]);
+  }
+  return found;
+}
+
+/** null إذا لم يعد يعمل هناك */
+export async function loadMember(tx: Tx, id: number): Promise<Member | null> {
+  const [row] = await tx
+    .select({ member: merchantMembers, merchant: merchants })
+    .from(merchantMembers)
+    .innerJoin(merchants, eq(merchants.id, merchantMembers.merchantId))
+    .where(and(eq(merchantMembers.id, id), IS_WORKING));
+  if (!row || row.member.personId === null) return null;
+  const { member, merchant } = row;
+  return {
+    id: member.id,
+    personId: row.member.personId,
+    fullName: member.fullName,
+    phone: member.phone,
+    merchantId: merchant.id,
+    merchantName: merchant.name,
+    branchId: merchant.branchId,
+    isMerchantActive: merchant.isActive,
+    job: member.job,
+    powers: member.powers,
+    allStores: member.allStores,
+    storeIds: ((await storesOfMembers(tx, [id])).get(id) ?? []).map((store) => store.id),
+    onlyOwn: member.onlyOwn,
+    discountPerShipment: member.discountPerShipment,
+    discountPerDay: member.discountPerDay,
+  };
+}

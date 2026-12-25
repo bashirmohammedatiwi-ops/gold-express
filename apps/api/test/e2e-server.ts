@@ -27,6 +27,7 @@ Object.assign(process.env, {
   SECRETS_KEY: randomBytes(32).toString("base64"),
   WEB_ORIGIN: "http://localhost:3100",
   PORT: "4100",
+  MESSAGES: "print",
 });
 await import("../src/cli/seed.ts");
 await import("../src/main.ts");

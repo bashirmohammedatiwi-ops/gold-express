@@ -1,0 +1,42 @@
+/** من صاحب الطلب في تطبيق التاجر. كوكي وجلسة غير ما للموظفين، فلا يفتح أحدهما باب الآخر */
+import { type MemberPower, memberCan } from "@dahab/shared";
+import type { FastifyRequest } from "fastify";
+import { AppError, forbidden, unauthenticated } from "../lib/errors.ts";
+import type { Member } from "../lib/member.ts";
+import type { MemberAuth, MemberSessions } from "../modules/merchant-team/member-sessions.ts";
+
+declare module "fastify" {
+  interface FastifyRequest {
+    memberAuth: MemberAuth | null;
+  }
+  interface FastifyInstance {
+    memberSessions: MemberSessions;
+  }
+}
+
+export const MEMBER_COOKIE = "dahab_merchant";
+
+export function memberAuthOf({ memberAuth }: FastifyRequest): MemberAuth {
+  if (!memberAuth) throw unauthenticated();
+  return memberAuth;
+}
+export function memberOf(request: FastifyRequest): Member {
+  const { member } = memberAuthOf(request);
+  if (!member) throw new AppError(403, "choose_place", "اختر أين تعمل أولاً");
+  return member;
+}
+
+/** دخل، ولو لم يختر التاجر بعد */
+export const memberSignedIn = async (request: FastifyRequest) => {
+  const token = request.cookies[MEMBER_COOKIE];
+  request.memberAuth = token ? await request.server.memberSessions.resolve(token) : null;
+  memberAuthOf(request);
+};
+
+/** يعمل عند تاجر، وله هذه الصلاحية */
+export const allowMember = (power: MemberPower) => [
+  memberSignedIn,
+  async (request: FastifyRequest) => {
+    if (!memberCan(memberOf(request), power)) throw forbidden("ليست لديك صلاحية");
+  },
+];

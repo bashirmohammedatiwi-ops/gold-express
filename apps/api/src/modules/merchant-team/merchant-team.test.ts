@@ -1,0 +1,458 @@
+import type { MemberMe, PhoneClash, Team } from "@dahab/shared";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
+import { createWorld, type World } from "../../../test/world.ts";
+import type { Member } from "../../lib/member.ts";
+
+let w: World;
+let app: ReturnType<typeof createMerchantApp>;
+let admin: string;
+let support: string;
+let shop: number;
+let karrada: number;
+let mansour: number;
+let owner: Device;
+let manager: Device;
+const OWNER = "07811110000";
+const LIMITS = { onlyOwn: false };
+let next = 0;
+const phone = () => `0782${String(2_000_000 + next++)}`;
+
+const merchant = async (name: string, number: string) =>
+  (
+    await w.must<{ id: number }>(admin, "POST", "/api/merchants", {
+      ...{ name, phone: number, branchId: w.najaf.id },
+      ...{ address: null, goodsType: null, allowOpen: false },
+    })
+  ).id;
+const store = async (merchantId: number, name: string) =>
+  (
+    await w.must<{ id: number }>(admin, "POST", `/api/merchants/${merchantId}/stores`, {
+      ...{ name, branchId: w.najaf.id, address: null },
+    })
+  ).id;
+
+/** يطلب رمزاً جديداً على هاتف صاحب الحساب */
+const freshCode = async () => {
+  await owner.must("POST", "owner-code");
+  await w.owner.query("delete from login_throttle where key like 'code:%'");
+  return app.codeOf(OWNER);
+};
+const hire = async (by: Device, over: object = {}) => {
+  const number = phone();
+  const body = { fullName: "زيد حسن", phone: number, job: "packing", storeIds: [karrada] };
+  const { id } = await by.must<{ id: number }>("POST", "team", { ...body, ...LIMITS, ...over });
+  return { id, phone: number };
+};
+const inTeam = async (id: number) =>
+  (await owner.must<Team>("GET", "team")).members.find((one) => one.id === id);
+
+beforeAll(async () => {
+  w = await createWorld();
+  app = createMerchantApp(w);
+  admin = await w.signIn(await w.addPerson("hq_admin", "company"));
+  support = await w.signIn(await w.addPerson("support", "branch", { branchId: w.najaf.id }));
+  shop = await merchant("متجر ليان", OWNER);
+  karrada = await store(shop, "الكرادة");
+  mansour = await store(shop, "المنصور");
+  owner = await app.join(OWNER);
+  const hired = await hire(owner, { job: "store_manager", code: await freshCode() });
+  manager = await app.join(hired.phone);
+});
+afterAll(async () => {
+  vi.restoreAllMocks();
+  await w.close();
+});
+
+describe("الدخول", () => {
+  test("صاحب الحساب يفعّل حسابه برمز على رقمه، ويدخل إلى تاجره مباشرة", async () => {
+    const me = await owner.must<MemberMe>("GET", "me");
+    expect(me.current).toMatchObject({ merchantId: shop, job: "owner", allStores: true });
+  });
+
+  test("رقم لا نعرفه يأخذ الجواب نفسه ولا تصله رسالة", async () => {
+    const res = await app.device().call("POST", "auth/code", { phone: "07899999999" });
+    expect(res.statusCode).toBe(200);
+    expect(app.received.has("07899999999")).toBe(false);
+  });
+
+  test("الجهاز الجديد يحتاج رمزاً، والمعروف تكفيه الكلمة", async () => {
+    const tablet = app.device();
+    const login = { phone: OWNER, password: app.PASSWORD };
+    expect(await tablet.must("POST", "auth/login", login)).toEqual({ needsCode: true });
+    expect((await tablet.call("GET", "me")).statusCode).toBe(401);
+    const code = app.codeOf(OWNER);
+    const wrong = code === "000000" ? "000001" : "000000";
+    expect((await tablet.call("POST", "auth/login", { ...login, code: wrong })).statusCode).toBe(
+      422,
+    );
+    expect(await tablet.must("POST", "auth/login", { ...login, code })).toEqual({
+      needsCode: false,
+    });
+    await tablet.must("POST", "auth/logout");
+    expect(await tablet.must("POST", "auth/login", login)).toEqual({ needsCode: false });
+  });
+
+  test("الرمز يُستعمل مرة، ولا يصلح لغير غرضه، ويموت بعد خمس محاولات", async () => {
+    const { phone: his } = await hire(owner);
+    const phone1 = app.device();
+    const set = (code: string) =>
+      phone1.call("POST", "auth/password", { phone: his, code, password: app.PASSWORD });
+    await phone1.must("POST", "auth/code", { phone: his });
+    const code = app.codeOf(his);
+    expect((await set(await freshCode())).statusCode).toBe(422);
+    expect((await set(code)).statusCode).toBe(200);
+    expect((await set(code)).statusCode).toBe(422);
+
+    await phone1.must("POST", "auth/code", { phone: his });
+    const second = app.codeOf(his);
+    const wrong = second === "123456" ? "654321" : "123456";
+    for (let i = 0; i < 5; i++) expect((await set(wrong)).statusCode).toBe(422);
+    expect((await set(second)).statusCode).toBe(422);
+  });
+
+  test("كلمة جديدة تُخرجه من كل أجهزته", async () => {
+    const { phone: his } = await hire(owner);
+    const old = await app.join(his);
+    await app.join(his);
+    expect((await old.call("GET", "me")).statusCode).toBe(401);
+  });
+
+  test("كثرة طلب الرموز لرقم واحد تتوقف", async () => {
+    const { phone: his } = await hire(owner);
+    const asked = [];
+    for (let i = 0; i < 6; i++) {
+      asked.push((await app.device().call("POST", "auth/code", { phone: his })).statusCode);
+    }
+    expect(asked).toEqual([200, 200, 200, 200, 200, 429]);
+    await w.owner.query("delete from login_throttle where key like 'code:%'");
+  });
+
+  test("جهازان لكل موظف: الثالث ينهي أقدمها", async () => {
+    const { phone: his } = await hire(owner);
+    const first = await app.join(his);
+    const more = [];
+    for (let i = 0; i < 2; i++) {
+      const one = app.device();
+      const login = { phone: his, password: app.PASSWORD };
+      await one.must("POST", "auth/login", login);
+      await one.must("POST", "auth/login", { ...login, code: app.codeOf(his) });
+      more.push(one);
+    }
+    expect((await first.call("GET", "me")).statusCode).toBe(401);
+    for (const one of more) expect((await one.call("GET", "me")).statusCode).toBe(200);
+    await w.owner.query("delete from login_throttle where key like 'code:%'");
+  });
+
+  test("جلسة التاجر لا تفتح شيئاً عندنا، وجلستنا لا تفتح تطبيقه", async () => {
+    const { dahab_merchant: token = "" } = owner.cookies;
+    expect((await w.call(token, "GET", "/api/merchants")).statusCode).toBe(401);
+    const ours = await w.app.inject({
+      url: "/api/merchant-app/team",
+      cookies: { dahab_merchant: admin, dahab_session: admin },
+    });
+    expect(ours.statusCode).toBe(401);
+  });
+});
+
+describe("من يضيف من", () => {
+  test("مدير المتجر يضيف لمتجره أربعة أعمال، ولا يظهر له المحاسب ويرفضه السيرفر", async () => {
+    const team = await manager.must<Team>("GET", "team");
+    expect(team.jobs).toEqual(["order_entry", "packing", "customer_service", "viewer"]);
+    expect(team.stores).toEqual([{ id: karrada, name: "الكرادة" }]);
+    await hire(manager);
+    const body = { fullName: "محاسب", phone: phone(), storeIds: [], ...LIMITS };
+    for (const job of ["accountant", "store_manager"]) {
+      const res = await manager.call("POST", "team", { ...body, job });
+      expect(res.statusCode).toBe(403);
+    }
+  });
+
+  test("ولا يعطي متجراً ليس له، ولا صلاحية، ولا حداً أعلى", async () => {
+    const body = { fullName: "سجاد", job: "packing", storeIds: [karrada], ...LIMITS };
+    for (const over of [
+      { storeIds: [mansour] },
+      { powers: ["fee.read"] },
+      { discountPerShipment: 20_000 },
+    ]) {
+      const res = await manager.call("POST", "team", { ...body, phone: phone(), ...over });
+      expect(res.statusCode).toBeGreaterThanOrEqual(400);
+      expect(res.statusCode).toBeLessThan(500);
+    }
+  });
+
+  test("لا يوقف من يعمل في الكرادة والمنصور، ولا من فُتحت له صلاحية. صاحب الحساب يوقفهما", async () => {
+    const both = await hire(owner, { storeIds: [karrada, mansour] });
+    const trusted = await hire(owner, { powers: ["fee.read"] });
+    for (const { id } of [both, trusted]) {
+      expect((await manager.call("POST", `team/${id}/stop`)).statusCode).toBe(403);
+      await owner.must("POST", `team/${id}/stop`);
+    }
+  });
+
+  test("لا يغيّر أحد عمل نفسه، ولا صاحب الحساب", async () => {
+    const { members } = await manager.must<Team>("GET", "team");
+    const self = members.find(({ job }) => job === "store_manager");
+    const body = { fullName: "أنا", job: "viewer", storeIds: [karrada], ...LIMITS };
+    expect((await manager.call("PUT", `team/${self?.id}`, body)).statusCode).toBe(403);
+    const ownerId = (await owner.must<MemberMe>("GET", "me")).current?.memberId;
+    expect((await owner.call("PUT", `team/${ownerId}`, body)).statusCode).toBe(403);
+  });
+
+  test("من لا يدير الفريق لا يراه", async () => {
+    const packer = await app.join((await hire(owner)).phone);
+    expect((await packer.call("GET", "team")).statusCode).toBe(403);
+    expect((await packer.call("GET", "team-log")).statusCode).toBe(403);
+  });
+
+  test("المال وإدارة الفريق ورفع الحد لا تمر بلا رمز، والرمز لمرة واحدة", async () => {
+    const { id } = await hire(owner);
+    const body = { fullName: "زيد حسن", job: "packing", storeIds: [karrada], ...LIMITS };
+    for (const over of [
+      { powers: ["money.use"] },
+      { powers: ["team.manage"] },
+      { discountPerShipment: 15_000 },
+    ]) {
+      const res = await owner.call("PUT", `team/${id}`, { ...body, ...over });
+      expect(res.json()).toMatchObject({ code: "code_needed" });
+    }
+    const code = await freshCode();
+    await owner.must("PUT", `team/${id}`, { ...body, discountPerShipment: 15_000, code });
+    expect(await inTeam(id)).toMatchObject({ discountPerShipment: 15_000 });
+    const again = await owner.call("PUT", `team/${id}`, { ...body, powers: ["money.use"], code });
+    expect(again.statusCode).toBe(422);
+  });
+
+  test("من له المال يرى الحساب كله. وتبديل عمله يعيد الصلاحيات والحدين إلى الأصل", async () => {
+    const { id } = await hire(owner, {
+      ...{ powers: ["money.use"], discountPerDay: 300_000, code: await freshCode() },
+    });
+    expect(await inTeam(id)).toMatchObject({ allStores: true, stores: [] });
+    await owner.must("PUT", `team/${id}`, {
+      ...{ fullName: "زيد حسن", job: "viewer", storeIds: [mansour], ...LIMITS },
+    });
+    expect(await inTeam(id)).toMatchObject({
+      ...{ powers: [], allStores: false, stores: [{ id: mansour }], discountPerDay: 100_000 },
+    });
+  });
+
+  test("موظف تاجر لا يرى فريق تاجر آخر ولا يمسه", async () => {
+    const other = "07833330000";
+    await merchant("دار الأناقة", other);
+    const stranger = await app.join(other);
+    const { id } = await hire(owner);
+    expect((await stranger.must<Team>("GET", "team")).members).toHaveLength(1);
+    expect((await stranger.call("POST", `team/${id}/stop`)).statusCode).toBe(404);
+  });
+
+  test("عشرون موظفاً، ثم يتوقف العدد", async () => {
+    const number = "07844440000";
+    const id = await merchant("متجر كبير", number);
+    await w.owner.query(
+      `insert into merchant_members (merchant_id, full_name, phone, job, powers, all_stores,
+         discount_per_shipment, discount_per_day)
+       select $1, 'موظف', '0785000' || lpad(i::text, 4, '0'), 'viewer', '{}', false, 0, 0
+       from generate_series(1, 20) i`,
+      [id],
+    );
+    const his = await app.join(number);
+    const res = await his.call("POST", "team", {
+      ...{ fullName: "الحادي والعشرون", phone: phone(), job: "viewer", storeIds: [], ...LIMITS },
+    });
+    expect(res.json()).toMatchObject({ code: "team_full" });
+  });
+});
+
+describe("الإيقاف والعودة", () => {
+  test("أُوقف وتطبيقه مفتوح: يُرفض أول طلب يرسله", async () => {
+    const { id, phone: his } = await hire(owner);
+    const open = await app.join(his);
+    expect((await open.call("GET", "me")).statusCode).toBe(200);
+    await owner.must("POST", `team/${id}/stop`);
+    expect((await open.call("GET", "me")).statusCode).toBe(401);
+    await owner.must("POST", `team/${id}/resume`);
+    expect(await inTeam(id)).toMatchObject({ state: "active" });
+  });
+
+  test("يعمل عند تاجرين وأوقفه أحدهما: يبقى عمله عند الثاني", async () => {
+    const other = "07866660000";
+    await merchant("عطور دجلة", other);
+    const second = await app.join(other);
+    const { id, phone: his } = await hire(owner);
+    const body = { fullName: "زيد", phone: his, job: "viewer", storeIds: [], ...LIMITS };
+    await second.must("POST", "team", body);
+    const person = await app.join(his);
+    const { invites } = await person.must<MemberMe>("GET", "me");
+    await person.must("POST", "invites/accept", { memberId: invites[0]?.memberId ?? 0 });
+    const { places } = await person.must<MemberMe>("GET", "me");
+    expect(places.map((place) => place.merchantName)).toEqual(["عطور دجلة", "متجر ليان"]);
+    const stays = places.find((place) => place.memberId !== id);
+    await person.must("POST", "place", { memberId: stays?.memberId ?? 0 });
+
+    await owner.must("POST", `team/${id}/stop`);
+    const me = await person.must<MemberMe>("GET", "me");
+    expect(me.places.map((place) => place.merchantName)).toEqual(["عطور دجلة"]);
+    expect(me.current?.merchantName).toBe("عطور دجلة");
+    expect((await person.call("POST", "place", { memberId: id })).statusCode).toBe(404);
+  });
+
+  test("الدعوة 48 ساعة، وتُعاد بضغطة", async () => {
+    const { id, phone: his } = await hire(owner);
+    await w.owner.query("update merchant_members set invite_ends_at = now() where id = $1", [id]);
+    expect(await inTeam(id)).toMatchObject({ state: "invite_ended" });
+    await app.device().must("POST", "auth/code", { phone: his });
+    expect(app.received.has(his)).toBe(false);
+    await owner.must("POST", `team/${id}/invite`);
+    await app.join(his);
+    expect(await inTeam(id)).toMatchObject({ state: "active" });
+  });
+
+  test("من لم يدخل 60 يوماً يتوقف، ويعيده صاحب الحساب لا مدير المتجر", async () => {
+    const { id, phone: his } = await hire(owner);
+    const open = await app.join(his);
+    await w.owner.query(
+      "update merchant_members set last_seen_at = now() - interval '61 days' where id = $1",
+      [id],
+    );
+    await w.app.background.runNow("clean_up");
+    expect(await inTeam(id)).toMatchObject({ state: "stopped", stopReason: "idle" });
+    expect((await open.call("GET", "me")).statusCode).toBe(401);
+    expect((await manager.call("POST", `team/${id}/resume`)).statusCode).toBe(403);
+    await owner.must("POST", `team/${id}/resume`);
+    await w.app.background.runNow("clean_up");
+    expect(await inTeam(id)).toMatchObject({ state: "active" });
+  });
+
+  test("الدعم يوقف بطلب صاحب الحساب، ولا يوقف صاحب الحساب ولا يعيد أحداً", async () => {
+    const { id } = await hire(owner);
+    const url = `/api/merchants/${shop}/team`;
+    await w.must(support, "POST", `${url}/${id}/stop`);
+    expect(await inTeam(id)).toMatchObject({ state: "stopped", stopReason: "support" });
+    const team = await w.must<Team["members"]>(support, "GET", url);
+    const boss = team.find(({ job }) => job === "owner");
+    expect((await w.call(support, "POST", `${url}/${boss?.id}/stop`)).statusCode).toBe(403);
+    expect((await manager.call("POST", `team/${id}/resume`)).statusCode).toBe(403);
+    await owner.must("POST", `team/${id}/resume`);
+  });
+
+  test("كل فعل باسم صاحبه في سجل الفريق", async () => {
+    const { id } = await hire(manager);
+    await owner.must("POST", `team/${id}/stop`);
+    const { items } = await owner.must<{ items: { action: string; actorName: string }[] }>(
+      "GET",
+      "team-log",
+    );
+    expect(items.slice(0, 2)).toMatchObject([
+      { action: "team.stopped", actorName: "متجر ليان" },
+      { action: "team.added", actorName: "زيد حسن" },
+    ]);
+  });
+});
+
+describe("القاعدة نفسها", () => {
+  /** كأن خطأ في الكود نسي شرط التاجر */
+  const asManager = async <T extends object>(query: string): Promise<T[]> => {
+    const { id } = (await owner.must<Team>("GET", "team")).members.find(
+      ({ job }) => job === "store_manager",
+    ) as { id: number };
+    const member = { id, merchantId: shop } as Member;
+    return w.db.asMember(member, async (tx) => (await tx.execute(sql.raw(query))).rows as T[]);
+  };
+
+  test("موظف التاجر لا يقرأ إلا تاجره وفريقه وسجله", async () => {
+    await merchant("تاجر آخر", phone());
+    expect(await asManager("select id from merchants")).toEqual([{ id: shop }]);
+    expect(await asManager("select distinct merchant_id from merchant_members")).toEqual([
+      { merchant_id: shop },
+    ]);
+    expect(await asManager("select distinct merchant_id from audit_log")).toEqual([
+      { merchant_id: shop },
+    ]);
+  });
+
+  test("ولا يقرأ شيئاً من بيانات الشركة", async () => {
+    const { rows } = await w.owner.query<{ name: string }>(
+      `select c.relname as name from pg_class c
+       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+         and has_table_privilege('dahab_app', c.oid, 'select')`,
+    );
+    /** تاجره وفريقه. وما بعدها اسم الشركة وأسماء الأدوار، ولا سر فيها */
+    const open = ["merchants", "stores", "merchant_members", "merchant_member_stores", "audit_log"];
+    const readable = [];
+    for (const { name } of rows) {
+      const [first] = await asManager(`select 1 from ${name} limit 1`);
+      if (first && !open.includes(name)) readable.push(name);
+    }
+    expect(readable.sort()).toEqual(["parties", "role_scopes", "roles"]);
+  });
+
+  test("ولا يرفع نفسه ولا يكتب باسم غيره", async () => {
+    const own = "id = nullif(current_setting('app.member_id'), '')::int";
+    const raise = `update merchant_members set discount_per_day = 9 where ${own} returning id`;
+    expect(await asManager(raise)).toEqual([]);
+    const forge = `insert into audit_log (action, merchant_id) values ('team.stopped', ${shop})`;
+    await expect(asManager(forge)).rejects.toThrow();
+  });
+});
+
+describe("تنزيل الفريق", () => {
+  const download = (by: Device, name: string, format: string) =>
+    w.app.inject({ url: `/api/exports/${name}?format=${format}`, cookies: by.cookies });
+
+  test("لصاحب الحساب، ويُكتب في سجله. ومغلق لمدير المتجر حتى يُفتح له", async () => {
+    for (const name of ["my-team", "my-team-log"]) {
+      for (const format of ["xlsx", "pdf"]) {
+        expect((await download(owner, name, format)).statusCode).toBe(200);
+      }
+      expect((await download(manager, name, "xlsx")).statusCode).toBe(403);
+    }
+    const { items } = await owner.must<{ items: object[] }>("GET", "team-log");
+    expect(items[0]).toMatchObject({ action: "export.downloaded", entityLabel: "سجل الفريق" });
+  });
+});
+
+describe("رقم عندنا وعند تاجر", () => {
+  const clashes = () => w.must<PhoneClash[]>(admin, "GET", "/api/phone-clashes");
+
+  test("رقم مندوبنا لا يدخل فريق تاجر حتى تسمح الإدارة، ولا نخبر التاجر بالسبب", async () => {
+    const courier = await w.addPerson("courier", "branch", { branchId: w.najaf.id });
+    const body = { fullName: "حيدر", phone: courier.phone, job: "viewer", storeIds: [karrada] };
+    const res = await owner.call("POST", "team", { ...body, ...LIMITS });
+    expect(res.json()).toMatchObject({ message: "لا يمكن إضافة هذا الرقم، تواصل معنا" });
+    await owner.call("POST", "team", { ...body, ...LIMITS });
+    const mine = (await clashes()).filter((one) => one.phone === courier.phone);
+    expect(mine).toMatchObject([{ side: "merchant", merchantName: "متجر ليان", isAllowed: null }]);
+    const url = `/api/phone-clashes/${mine[0]?.id}/decision`;
+    expect((await w.call(support, "POST", url, { allow: true, note: null })).statusCode).toBe(403);
+    await w.must(admin, "POST", url, { allow: true, note: null });
+    await owner.must("POST", "team", { ...body, ...LIMITS });
+  });
+
+  test("ومن الجهة الثانية: مندوب جديد رقمه في فريق تاجر", async () => {
+    const { phone: his } = await hire(owner);
+    const body = {
+      ...{ fullName: "كرار", phone: his, role: "courier", scope: "branch" },
+      ...{ regionId: null, branchId: w.najaf.id, stationId: null },
+    };
+    const res = await w.call(admin, "POST", "/api/users", body);
+    expect(res.json()).toMatchObject({ code: "phone_clash" });
+    const [asked] = await clashes();
+    expect(asked).toMatchObject({ phone: his, side: "staff", branchName: "النجف" });
+    await w.must(admin, "POST", `/api/phone-clashes/${asked?.id}/decision`, {
+      ...{ allow: false, note: "يعمل عند تاجر" },
+    });
+    expect((await w.call(admin, "POST", "/api/users", body)).statusCode).toBe(409);
+  });
+
+  test("رقم صاحب حساب مفعّل لا يغيّره موظف عندنا", async () => {
+    const url = `/api/merchants/${shop}`;
+    const res = await w.call(admin, "PATCH", url, { phone: phone() });
+    expect(res.json()).toMatchObject({ code: "owner_phone" });
+    const fresh = phone();
+    const quiet = await merchant("متجر لم يفعّل", phone());
+    await w.must(admin, "PATCH", `/api/merchants/${quiet}`, { phone: fresh });
+    const his = await app.join(fresh);
+    expect((await his.must<MemberMe>("GET", "me")).current?.merchantId).toBe(quiet);
+  });
+});

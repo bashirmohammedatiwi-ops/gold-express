@@ -15,6 +15,7 @@ export * from "./export-files.ts";
 export * from "./follow-ups.ts";
 export * from "./ledger.ts";
 export * from "./ledger-checks.ts";
+export * from "./merchant-team.ts";
 export * from "./merchants.ts";
 export * from "./modules.ts";
 export * from "./organization.ts";

@@ -20,6 +20,8 @@ const schema = z.object({
   FILES_DIR: z.string().min(1).default("data/files"),
   /** ينفذ مهام الخلفية. سيرفر واحد يكفي، ومن يخدم الشاشات يعطيه false عند الضغط */
   BACKGROUND: z.stringbool().default(true),
+  /** رموز الدخول إلى تطبيق التاجر. print للتجربة فقط: تُطبع في سجل السيرفر */
+  MESSAGES: z.enum(["off", "print"]).default("off"),
   /** عنوان الوكيل العكسي وحده. فارغ يعني أن ترويسة X-Forwarded-For تُهمل */
   TRUST_PROXY: z.string().default(""),
 });
@@ -33,6 +35,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
     throw new Error(`Invalid configuration:\n${z.prettifyError(parsed.error)}`);
+  }
+  if (parsed.data.NODE_ENV === "production" && parsed.data.MESSAGES === "print") {
+    throw new Error("MESSAGES=print writes sign-in codes to the log. Never use it in production");
   }
   const { SECRETS_KEY, SECRETS_KEY_OLD, ...config } = parsed.data;
   return {

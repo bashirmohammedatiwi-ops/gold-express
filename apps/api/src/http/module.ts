@@ -10,6 +10,7 @@ import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import type { Exporter } from "../exports/exporter.ts";
 import type { FileStore } from "../exports/file-store.ts";
+import type { MemberExporter } from "../exports/member-exporter.ts";
 import type { Background } from "../lib/background.ts";
 import { notFound } from "../lib/errors.ts";
 import { Events } from "../lib/events.ts";
@@ -38,6 +39,8 @@ interface Services {
   sessions: SessionsService;
   /** تنزيل Excel وPDF. كل قسم يعرض بيانات يعرّف ملفاته به */
   exporter: Exporter;
+  /** مثله لتطبيق التاجر */
+  memberExporter: MemberExporter;
   files: FileStore;
   /** ما يعمل وحده كل مدة */
   background: Pick<Background, "add">;

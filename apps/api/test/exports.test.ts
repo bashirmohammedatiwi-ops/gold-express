@@ -11,6 +11,8 @@ import { createWorld, type Person, type World } from "./world.ts";
  * كل ما يُعرض له ملف. المسار الجديد لا يمر من هنا حتى يُكتب ملفه، أو سبب خلوه منه.
  */
 const FILES: Record<string, string> = {
+  "/api/merchants/{id}/team": "merchant-team",
+  "/api/phone-clashes": "phone-clashes",
   "/api/agreements": "agreements",
   "/api/agreements/{id}": "agreement",
   "/api/areas": "areas",
@@ -80,7 +82,13 @@ const FILES: Record<string, string> = {
   "/api/branch-alerts": "branch-alerts",
   "/api/downloads": "downloads",
 };
+/** ملفات تطبيق التاجر بجلسة أخرى، فيجربها اختبار قسمها */
+const MEMBER_FILES: Record<string, string> = {
+  "/api/merchant-app/team": "my-team",
+  "/api/merchant-app/team-log": "my-team-log",
+};
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/merchant-app/me": "حساب المستخدم نفسه",
   "/api/couriers/{courierId}/pay": "إعداد مندوب واحد، وتغييراته في سجل التغييرات",
   "/api/cash-handovers/receivers": "أسماء للاختيار",
   "/api/merchants/{id}/early-pay": "إعداد تاجر واحد واقتراح لحظته، والقائمة في ملف early-pays",
@@ -297,8 +305,9 @@ describe("لكل مكان ملفاه", () => {
     const read = Object.keys(paths).filter((path) => "get" in (paths[path] ?? {}));
     const exported = read.filter((path) => path.startsWith("/api/exports/"));
     const shown = read.filter((path) => !exported.includes(path));
-    expect(shown.filter((path) => !(path in FILES) && !(path in WITHOUT_FILE))).toEqual([]);
-    for (const name of Object.values(FILES)) expect(exported).toContain(`/api/exports/${name}`);
+    const files = { ...FILES, ...MEMBER_FILES };
+    expect(shown.filter((path) => !(path in files) && !(path in WITHOUT_FILE))).toEqual([]);
+    for (const name of Object.values(files)) expect(exported).toContain(`/api/exports/${name}`);
   });
 
   // تبني ملفين لكل مكان في النظام، فمدتها تزيد معها
@@ -310,6 +319,7 @@ describe("لكل مكان ملفاه", () => {
       shipment: `&number=${shipment.number}`,
       merchant: `&id=${merchant.id}`,
       "merchant-prices": `&id=${merchant.id}`,
+      "merchant-team": `&id=${merchant.id}`,
     };
     const agreement = await ok(najaf, "POST", "/api/agreements", {
       merchantId: merchant.id,

@@ -1,0 +1,134 @@
+/** دخول التاجر وموظفيه، وإدارة فريقه */
+import { z } from "zod";
+import { AUDIT_ACTION_CODES } from "../audit-actions.ts";
+import { HIRED_JOBS, MEMBER_JOBS, OPTIONAL_POWERS } from "../merchant-team.ts";
+import { toLatinDigits } from "../phone.ts";
+import { passwordSchema } from "./auth.ts";
+import { amount, id, idText, optionalText, phoneSchema, text } from "./fields.ts";
+
+export const phoneCode = z
+  .string()
+  .transform((value) => toLatinDigits(value).replace(/[\s-]/g, ""))
+  .refine((value) => /^\d{6}$/.test(value), "الرمز 6 أرقام");
+
+export const memberCodeBody = z.object({ phone: phoneSchema });
+/** أول دخول، ونسيان كلمة السر: من يثبت هاتفه يختار كلمة جديدة */
+export const memberPasswordBody = z.object({
+  phone: phoneSchema,
+  code: phoneCode,
+  password: passwordSchema,
+});
+export const memberLoginBody = z.object({
+  phone: phoneSchema,
+  password: z.string().min(1, "اكتب كلمة السر").max(128),
+  /** على الجهاز الجديد فقط */
+  code: phoneCode.optional(),
+});
+/** needsCode: الكلمة صحيحة والجهاز جديد، فأُرسل رمز إلى الهاتف */
+export const memberLoginSchema = z.object({ needsCode: z.boolean() });
+export const memberChoiceBody = z.object({ memberId: id });
+
+const placeSchema = z.object({
+  memberId: id,
+  merchantName: z.string(),
+  job: z.enum(MEMBER_JOBS),
+});
+export const memberMeSchema = z.object({
+  phone: z.string(),
+  /** أين يعمل، ليختار أو يبدّل */
+  places: z.array(placeSchema),
+  invites: z.array(placeSchema.extend({ endsAt: z.string() })),
+  /** عند من يعمل الآن */
+  current: placeSchema
+    .extend({
+      fullName: z.string(),
+      merchantId: id,
+      isMerchantActive: z.boolean(),
+      powers: z.array(z.enum(OPTIONAL_POWERS)),
+      allStores: z.boolean(),
+      stores: z.array(z.object({ id, name: z.string() })),
+      onlyOwn: z.boolean(),
+      discountPerShipment: z.number(),
+      discountPerDay: z.number(),
+    })
+    .nullable(),
+});
+export type MemberMe = z.infer<typeof memberMeSchema>;
+
+const work = {
+  job: z.enum(HIRED_JOBS, "اختر العمل"),
+  /** غائب يعني صلاحيات العمل كما هي */
+  powers: z.array(z.enum(OPTIONAL_POWERS)).optional(),
+  storeIds: z.array(id).max(200),
+  onlyOwn: z.boolean().default(false),
+  /** غائب عند الإضافة أو تبديل العمل يعني الحد الأصلي */
+  discountPerShipment: amount.optional(),
+  discountPerDay: amount.optional(),
+};
+/** رمز جديد على هاتف صاحب الحساب، لما لا يكفي له هاتف مفتوح */
+const ownerCode = phoneCode.optional();
+export const teamAddBody = z.object({
+  ...work,
+  fullName: text(120, 2),
+  phone: phoneSchema,
+  code: ownerCode,
+});
+export const teamChangeBody = z.object({ ...work, fullName: text(120, 2), code: ownerCode });
+
+export const teamMemberSchema = z.object({
+  id,
+  fullName: z.string(),
+  phone: z.string(),
+  job: z.enum(MEMBER_JOBS),
+  powers: z.array(z.enum(OPTIONAL_POWERS)),
+  allStores: z.boolean(),
+  stores: z.array(z.object({ id, name: z.string() })),
+  onlyOwn: z.boolean(),
+  discountPerShipment: z.number(),
+  discountPerDay: z.number(),
+  state: z.enum(["active", "invited", "invite_ended", "stopped"]),
+  stopReason: z.enum(["team", "support", "idle"]).nullable(),
+  lastSeenAt: z.string().nullable(),
+  /** هل يديره من يقرأ القائمة؟ */
+  canManage: z.boolean(),
+});
+export type TeamMember = z.infer<typeof teamMemberSchema>;
+export const teamSchema = z.object({
+  members: z.array(teamMemberSchema),
+  /** ما يستطيع القارئ أن يعطيه، ومن أي متاجر */
+  jobs: z.array(z.enum(HIRED_JOBS)),
+  stores: z.array(z.object({ id, name: z.string() })),
+});
+export type Team = z.infer<typeof teamSchema>;
+
+export const teamLogQuery = z.object({ cursor: idText.optional() });
+const teamLogEntry = z.object({
+  id: z.number(),
+  at: z.string(),
+  actorName: z.string().nullable(),
+  action: z.enum(AUDIT_ACTION_CODES),
+  entityLabel: z.string().nullable(),
+  before: z.record(z.string(), z.unknown()).nullable(),
+  after: z.record(z.string(), z.unknown()).nullable(),
+});
+export type TeamLog = z.infer<typeof teamLogEntry>;
+export const teamLogSchema = z.object({
+  items: z.array(teamLogEntry),
+  nextCursor: z.number().nullable(),
+});
+
+export const phoneClashSchema = z.object({
+  id,
+  phone: z.string(),
+  side: z.enum(["staff", "merchant"]),
+  fullName: z.string(),
+  merchantName: z.string().nullable(),
+  branchName: z.string().nullable(),
+  askedByName: z.string(),
+  askedAt: z.string(),
+  isAllowed: z.boolean().nullable(),
+  note: z.string().nullable(),
+  decidedByName: z.string().nullable(),
+});
+export type PhoneClash = z.infer<typeof phoneClashSchema>;
+export const phoneClashBody = z.object({ allow: z.boolean(), note: optionalText(300) });

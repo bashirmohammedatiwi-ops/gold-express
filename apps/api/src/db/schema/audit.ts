@@ -12,6 +12,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { instant } from "./columns.ts";
+import { merchantMembers } from "./merchant-team.ts";
+import { merchants } from "./merchants.ts";
 import { branches, regions } from "./organization.ts";
 import { users } from "./users.ts";
 
@@ -24,6 +26,9 @@ export const auditLog = pgTable(
     actorId: uuid("actor_id").references(() => users.id),
     actorName: text("actor_name"),
     action: text("action", { enum: AUDIT_ACTION_CODES }).notNull(),
+    /** ما فعله موظف التاجر، أو فعلناه نحن في فريقه. منه يقرأ صاحب الحساب سجل فريقه */
+    merchantId: integer("merchant_id").references(() => merchants.id),
+    memberId: integer("member_id").references(() => merchantMembers.id),
     entityId: text("entity_id"),
     entityLabel: text("entity_label"),
     regionId: integer("region_id").references(() => regions.id),
@@ -38,6 +43,9 @@ export const auditLog = pgTable(
     primaryKey({ columns: [t.id, t.at] }),
     index("audit_log_branch_idx").on(t.branchId, t.id.desc()),
     index("audit_log_actor_idx").on(t.actorId, t.id.desc()),
+    index("audit_log_merchant_idx")
+      .on(t.merchantId, t.id.desc())
+      .where(sql`${t.merchantId} is not null`),
     index("audit_log_region_idx").on(t.regionId, t.id.desc()),
     index("audit_log_entity_idx").on(t.entityId, t.id.desc()),
     index("audit_log_mfa_resets_idx").on(t.at).where(sql`${t.action} = 'user.mfa_reset'`),

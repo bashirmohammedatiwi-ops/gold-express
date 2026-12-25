@@ -11,6 +11,7 @@ import { Db } from "./db/client.ts";
 import { expireFiles } from "./exports/expiry.ts";
 import { Exporter } from "./exports/exporter.ts";
 import { FileStore } from "./exports/file-store.ts";
+import { MemberExporter } from "./exports/member-exporter.ts";
 import { Preparer } from "./exports/preparer.ts";
 import { Renderer } from "./exports/renderer.ts";
 import { handleError } from "./http/error-handler.ts";
@@ -20,6 +21,7 @@ import { forbidden } from "./lib/errors.ts";
 import { allOf } from "./lib/in-turn.ts";
 import { SessionsService } from "./modules/auth/sessions.service.ts";
 import { MODULES } from "./modules/index.ts";
+import { MemberSessions } from "./modules/merchant-team/member-sessions.ts";
 
 const CLEAN_UP_EVERY = 3_600_000;
 /** وقت كافٍ لتشغيل الترحيل قبل أن تنتهي أقسام السجلات */
@@ -50,7 +52,9 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   const sessions = new SessionsService(db);
   const app = createServer(config);
   app.decorate("sessions", sessions);
+  app.decorate("memberSessions", new MemberSessions(db));
   app.decorateRequest("auth", null);
+  app.decorateRequest("memberAuth", null);
 
   const files = new FileStore(config.FILES_DIR);
   const renderer = new Renderer();
@@ -91,7 +95,9 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
     return { ok: true as const, warnings: months < MONTHS_AHEAD ? ["log_partitions_ending"] : [] };
   });
 
-  await registerModules(app, modules, { db, config, sessions, exporter, files, background });
+  const memberExporter = new MemberExporter(db, renderer);
+  const services = { db, config, sessions, exporter, memberExporter, files, background };
+  await registerModules(app, modules, services);
   if (config.BACKGROUND) {
     preparer.start((error) => app.log.error(error, "preparing files failed"));
     background.start((error, name) => app.log.error(error, `background task ${name} failed`));

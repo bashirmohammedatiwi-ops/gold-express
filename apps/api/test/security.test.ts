@@ -310,6 +310,7 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
         HOST: "127.0.0.1",
         TRUST_PROXY: "",
         FILES_DIR: "",
+        MESSAGES: "off",
         BACKGROUND: false,
       }),
     ).rejects.toThrow(/limited dahab_app account/);

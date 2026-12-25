@@ -2,10 +2,22 @@ import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { Actor } from "../lib/actor.ts";
+import type { Member } from "../lib/member.ts";
 import * as schema from "./schema/index.ts";
 
 type Database = NodePgDatabase<typeof schema>;
 export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** من يخاطب القاعدة. منها تقرأ سياسات العزل، وما غاب يصلها فارغاً */
+interface Identity {
+  scope: string;
+  role?: string;
+  userId?: string;
+  regionId?: number | null;
+  branchId?: number | null;
+  merchantId?: number;
+  memberId?: number;
+}
 
 export class Db {
   readonly #pool: Pool;
@@ -20,19 +32,19 @@ export class Db {
 
   /** كل قراءة أو كتابة باسم مستخدم تمر من هنا، فتطبق القاعدة نطاقه عليها */
   asActor<T>(actor: Actor, run: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.#scoped(
-      actor.scope,
-      actor.role,
-      actor.id,
-      actor.scope === "branch" ? actor.branchRegionId : actor.regionId,
-      actor.branchId,
-      run,
-    );
+    const { scope, role, id: userId, branchId } = actor;
+    const regionId = scope === "branch" ? actor.branchRegionId : actor.regionId;
+    return this.#scoped({ scope, role, userId, regionId, branchId }, run);
+  }
+
+  /** موظف عند تاجر. بلا دور في الشركة، فلا تفتح له القاعدة إلا ما يخص تاجره */
+  asMember<T>({ id, merchantId }: Member, run: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.#scoped({ scope: "merchant", memberId: id, merchantId }, run);
   }
 
   /** للدخول والمهام الداخلية فقط، حيث لا يوجد مستخدم معروف بعد */
   asSystem<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.#scoped("system", "", null, null, null, run);
+    return this.#scoped({ scope: "system" }, run);
   }
 
   /** حساب المالك يتجاوز سياسات العزل كلها بصمت، لذلك لا يعمل السيرفر به */
@@ -61,20 +73,18 @@ export class Db {
   }
 
   #scoped<T>(
-    scope: string,
-    role: string,
-    userId: string | null,
-    regionId: number | null,
-    branchId: number | null,
+    { scope, role, userId, regionId, branchId, merchantId, memberId }: Identity,
     run: (tx: Tx) => Promise<T>,
   ): Promise<T> {
     return this.#db.transaction(async (tx) => {
       await tx.execute(sql`select
         set_config('app.scope', ${scope}, true),
-        set_config('app.role', ${role}, true),
+        set_config('app.role', ${role ?? ""}, true),
         set_config('app.user_id', ${userId ?? ""}, true),
         set_config('app.region_id', ${regionId?.toString() ?? ""}, true),
-        set_config('app.branch_id', ${branchId?.toString() ?? ""}, true)`);
+        set_config('app.branch_id', ${branchId?.toString() ?? ""}, true),
+        set_config('app.merchant_id', ${merchantId?.toString() ?? ""}, true),
+        set_config('app.member_id', ${memberId?.toString() ?? ""}, true)`);
       return run(tx);
     });
   }
