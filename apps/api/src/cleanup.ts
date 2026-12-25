@@ -3,6 +3,7 @@ import { lt, sql } from "drizzle-orm";
 import { type Db, onlyRow } from "./db/client.ts";
 import {
   customerLookups,
+  exportFiles,
   knownDevices,
   loginThrottle,
   processedRequests,
@@ -20,6 +21,9 @@ const SCAN_DAYS = 90;
 /** يكفي للتحقيق في شكوى زبون، وأطول من نافذة حدود الكشف */
 const LOOKUP_DAYS = 90;
 
+/** بعدها يبقى كل تنزيل في سجل التغييرات */
+const DOWNLOAD_DAYS = 365;
+
 export async function cleanUp(db: Db): Promise<void> {
   const before = (days: number) => new Date(Date.now() - days * 86_400_000);
   await expireUnclaimed(db);
@@ -36,6 +40,7 @@ export async function cleanUp(db: Db): Promise<void> {
     await tx.delete(sessions).where(lt(sessions.expiresAt, before(30)));
     await tx.delete(knownDevices).where(lt(knownDevices.lastUsedAt, before(DEVICE_DAYS)));
     await tx.delete(customerLookups).where(lt(customerLookups.at, before(LOOKUP_DAYS)));
+    await tx.delete(exportFiles).where(lt(exportFiles.createdAt, before(DOWNLOAD_DAYS)));
     await tx.delete(scans).where(lt(scans.at, before(SCAN_DAYS)));
     await tx.delete(processedRequests).where(lt(processedRequests.at, before(30)));
   });

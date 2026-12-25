@@ -11,6 +11,7 @@ import {
   PAYOUT_VIEW_LABELS,
   type Payable,
   type Payout,
+  type PayoutStatus,
   type Permission,
   payableQuery,
   payoutListQuery,
@@ -49,6 +50,13 @@ const PAYABLE: Column<Payable>[] = [
   { label: "الشحنات", kind: "number", value: (p) => p.shipments, total: true },
   { label: "جاهز للدفع (د.ع)", kind: "number", value: (p) => p.available, total: true },
 ];
+
+const VOID: readonly PayoutStatus[] = ["cancelled", "rejected"];
+const DRAFT: readonly PayoutStatus[] = ["requested", "reviewed"];
+const stampOf = (status: PayoutStatus) => {
+  if (VOID.includes(status)) return "ملغى";
+  return DRAFT.includes(status) ? "مسودة" : null;
+};
 
 export function payoutExports(
   app: App,
@@ -91,6 +99,7 @@ export function payoutExports(
   });
   exporter.route(app, {
     name: "payout",
+    kind: "document",
     permissions: sees,
     query: idParam,
     filters: () => [],
@@ -98,6 +107,7 @@ export function payoutExports(
       const p = await payouts.get(actor, id);
       return {
         title: `دفعة ${p.merchantName} رقم ${p.id}`,
+        stamp: stampOf(p.status),
         sheets: [
           facts("الدفعة", [
             ["التاجر", p.merchantName],

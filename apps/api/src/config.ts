@@ -16,6 +16,10 @@ const schema = z.object({
   WEB_ORIGIN: z.url().transform((v) => new URL(v).origin),
   PORT: z.coerce.number().int().default(4000),
   HOST: z.string().default("127.0.0.1"),
+  /** ملفات تنتظر أصحابها. مجلد واحد تشترك به السيرفرات */
+  FILES_DIR: z.string().min(1).default("data/files"),
+  /** ينفذ مهام الخلفية. سيرفر واحد يكفي، ومن يخدم الشاشات يعطيه false عند الضغط */
+  BACKGROUND: z.stringbool().default(true),
   /** عنوان الوكيل العكسي وحده. فارغ يعني أن ترويسة X-Forwarded-For تُهمل */
   TRUST_PROXY: z.string().default(""),
 });

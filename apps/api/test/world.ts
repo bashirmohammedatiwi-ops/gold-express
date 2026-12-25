@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DEFAULT_ROLES, type Scan, type ScanResult, type Scope } from "@dahab/shared";
 import type { InjectOptions } from "fastify";
 import { Client } from "pg";
@@ -49,6 +51,7 @@ export function actorOf(role: string, id: string, place: Partial<Actor>): Actor 
 
 /** شركة صغيرة: إقليمان وثلاثة فروع، ومستخدم لكل دور نحتاجه */
 export async function createWorld(modules?: readonly Module[]) {
+  const filesDir = join(tmpdir(), "dahab-test-files");
   const config = {
     NODE_ENV: "test" as const,
     DATABASE_URL: APP_URL,
@@ -58,6 +61,8 @@ export async function createWorld(modules?: readonly Module[]) {
     DB_POOL_SIZE: 20,
     HOST: "127.0.0.1",
     TRUST_PROXY: "",
+    FILES_DIR: filesDir,
+    BACKGROUND: true,
   };
   const app = await buildApp(config, modules);
   const db = new Db(APP_URL);
@@ -71,7 +76,7 @@ export async function createWorld(modules?: readonly Module[]) {
   await protect("disable");
   await owner.query(
     `truncate regions, branches, users, sessions, recovery_codes, login_throttle, audit_log,
-       price_lists, module_switches, work_rules, holidays
+       export_files, issued_documents, price_lists, module_switches, work_rules, holidays
      restart identity cascade`,
   );
   await protect("enable");
@@ -200,6 +205,7 @@ export async function createWorld(modules?: readonly Module[]) {
     scan,
     loadOnTrip,
     app,
+    filesDir,
     db,
     owner,
     call,

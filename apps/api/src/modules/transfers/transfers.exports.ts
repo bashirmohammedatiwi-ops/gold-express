@@ -56,6 +56,7 @@ export function transferExports(
   });
   exporter.route(app, {
     name: "cash-transfer",
+    kind: "document",
     permissions: sees,
     query: idParam,
     filters: () => [],
@@ -63,6 +64,7 @@ export function transferExports(
       const t = await transfers.get(actor, id);
       return {
         title: `${TRANSFER_KIND_LABELS[t.kind]} رقم ${t.id}`,
+        stamp: t.sentAt === null ? "مسودة" : null,
         sheets: [
           facts("النقل", [
             ["الفرع", t.branchName],

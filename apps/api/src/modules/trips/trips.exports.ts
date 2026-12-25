@@ -8,6 +8,7 @@ import {
   TRIP_STATUS_LABELS,
   type Trip,
   type TripShipment,
+  type TripStatus,
   tripListQuery,
 } from "@dahab/shared";
 import { type Column, facts, sheet } from "../../exports/document.ts";
@@ -51,6 +52,11 @@ const BAGS: Column<Bag>[] = [
   { label: "فُتح في", kind: "moment", value: (b) => b.createdAt },
 ];
 
+const stampOf = (status: TripStatus) => {
+  if (status === "cancelled") return "ملغى";
+  return status === "loading" ? "مسودة" : null;
+};
+
 export function tripExports(
   app: App,
   exporter: Exporter,
@@ -77,12 +83,14 @@ export function tripExports(
   });
   exporter.route(app, {
     name: "trip",
+    kind: "document",
     permissions: ["shipments.read"],
     query: idParam,
     read: async (actor, { id }) => {
       const trip = await trips.get(actor, id);
       return {
         title: `منفيست الرحلة ${id}`,
+        stamp: stampOf(trip.status),
         sheets: [
           facts("الرحلة", [
             ["من", trip.fromBranchName],

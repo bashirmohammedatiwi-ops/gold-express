@@ -7,6 +7,8 @@ export interface Actor extends Place, RoleGiver {
   role: string;
   branchRegionId: number | null;
   stationId: number | null;
+  /** يقرأ لملف طلب فيه الهواتف كاملة. الشاشات لا تظهرها كاملة لأحد */
+  seesPhones?: true;
 }
 
 export interface RequestMeta {

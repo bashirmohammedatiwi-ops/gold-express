@@ -60,13 +60,15 @@ export function scanExports(app: App, exporter: Exporter, scans: ScansService): 
   });
   exporter.route(app, {
     name: "scan-session",
+    kind: "document",
     permissions: ["branches.read", "shipments.store", "couriers.witness"],
     query: idParam,
     read: async (actor, { id }, maxRows) => {
       const session = await scans.get(actor, id, maxRows);
       const { counters } = session;
       return {
-        title: SCAN_KIND_LABELS[session.kind],
+        title: `${SCAN_KIND_LABELS[session.kind]} رقم ${id}`,
+        stamp: session.closedAt === null ? "مسودة" : null,
         sheets: [
           facts("الملخص", [
             ["الفرع", session.branchName],

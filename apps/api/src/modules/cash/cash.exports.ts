@@ -67,13 +67,15 @@ export function cashExports(app: App, exporter: Exporter, db: Db, closings: Clos
   });
   exporter.route(app, {
     name: "cash-closing",
+    kind: "document",
     permissions: ["cash.receive", "couriers.supervise", "money.read"],
     query: idParam,
     filters: () => [],
     read: async (actor, { id }) => {
       const c = await closings.get(actor, id);
       return {
-        title: `إقفال نقد ${c.courierName}`,
+        title: `إقفال نقد ${c.courierName} رقم ${id}`,
+        stamp: c.closedAt === null ? "مسودة" : null,
         sheets: [
           facts("الإقفال", [
             ["المندوب", c.courierName],

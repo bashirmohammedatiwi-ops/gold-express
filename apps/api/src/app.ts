@@ -8,7 +8,11 @@ import { z } from "zod";
 import { cleanUp } from "./cleanup.ts";
 import type { Config } from "./config.ts";
 import { Db } from "./db/client.ts";
+import { expireFiles } from "./exports/expiry.ts";
 import { Exporter } from "./exports/exporter.ts";
+import { FileStore } from "./exports/file-store.ts";
+import { Preparer } from "./exports/preparer.ts";
+import { Renderer } from "./exports/renderer.ts";
 import { handleError } from "./http/error-handler.ts";
 import { type App, createServer, type Module, registerModules } from "./http/module.ts";
 import { forbidden } from "./lib/errors.ts";
@@ -46,12 +50,23 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   app.decorate("sessions", sessions);
   app.decorateRequest("auth", null);
 
-  const cleaning = setInterval(() => {
-    cleanUp(db).catch((error) => app.log.error(error, "clean up failed"));
-  }, CLEAN_UP_EVERY).unref();
-  app.addHook("onClose", () => {
+  const files = new FileStore(config.FILES_DIR);
+  const renderer = new Renderer();
+  const exporter = new Exporter(db, renderer);
+  const preparer = new Preparer(db, exporter, renderer, files);
+  let cleaning: NodeJS.Timeout | undefined;
+  if (config.BACKGROUND) {
+    preparer.start((error) => app.log.error(error, "preparing files failed"));
+    cleaning = setInterval(() => {
+      cleanUp(db)
+        .then(() => expireFiles(db, files))
+        .catch((error) => app.log.error(error, "clean up failed"));
+    }, CLEAN_UP_EVERY).unref();
+  }
+  app.addHook("onClose", async () => {
     clearInterval(cleaning);
-    return db.close();
+    await preparer.stop();
+    await db.close();
   });
 
   await registerPlugins(app);
@@ -72,7 +87,7 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
     return { ok: true as const, warnings: months < MONTHS_AHEAD ? ["log_partitions_ending"] : [] };
   });
 
-  await registerModules(app, modules, { db, config, sessions, exporter: new Exporter(db) });
+  await registerModules(app, modules, { db, config, sessions, exporter, files });
 
   if (config.NODE_ENV !== "production") {
     app.get("/api/openapi.json", { schema: { hide: true } }, async () => app.swagger());

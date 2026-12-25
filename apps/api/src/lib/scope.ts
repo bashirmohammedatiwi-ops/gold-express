@@ -2,7 +2,15 @@ import { LATE_HOURS } from "@dahab/shared";
 import { eq, getTableName, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../db/client.ts";
-import { auditLog, branches, merchants, shipments, stores, users } from "../db/schema/index.ts";
+import {
+  auditLog,
+  branches,
+  exportFiles,
+  merchants,
+  shipments,
+  stores,
+  users,
+} from "../db/schema/index.ts";
 import type { Actor } from "./actor.ts";
 
 /**
@@ -36,6 +44,7 @@ function inPlace(actor: Actor, table: { regionId: PgColumn; branchId: PgColumn }
 }
 export const usersInScope = (actor: Actor): SQL | undefined => inPlace(actor, users);
 export const auditInScope = (actor: Actor): SQL | undefined => inPlace(actor, auditLog);
+export const exportFilesInScope = (actor: Actor): SQL | undefined => inPlace(actor, exportFiles);
 
 /** شرط نطاق لأي جدول فيه عمود فرع واحد */
 export function inBranches(actor: Actor, column: PgColumn): SQL | undefined {

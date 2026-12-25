@@ -138,7 +138,7 @@ export class ShipmentReader {
         .orderBy(desc(shipments.id))
         .limit(size + 1);
       const page = pageOf(rows, (row) => row.id, size);
-      return { ...page, items: page.items.map(({ id: _, ...row }) => toSummary(row)) };
+      return { ...page, items: page.items.map(({ id: _, ...row }) => toSummary(actor, row)) };
     });
   }
 

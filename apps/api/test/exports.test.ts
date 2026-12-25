@@ -63,6 +63,7 @@ const FILES: Record<string, string> = {
   "/api/scan-sessions/{id}": "scan-session",
   "/api/scan-sessions/{id}/waiting": "scan-session",
   "/api/branch-alerts": "branch-alerts",
+  "/api/downloads": "downloads",
 };
 const WITHOUT_FILE: Record<string, string> = {
   "/api/couriers/{courierId}/pay": "إعداد مندوب واحد، وتغييراته في سجل التغييرات",
@@ -80,6 +81,9 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/labels": "ملصقات للطباعة",
   "/api/payout-counts": "أرقام على أزرار القائمة",
   "/api/remit-plan": "رقم قبل التوريد، وكيف حُسب يُكتب في وصل النقل cash-transfer",
+  "/api/export-files": "ملفات المستخدم نفسه، وكلها في سجل التنزيلات",
+  "/api/export-files/{id}/content": "هو الملف نفسه",
+  "/api/export-requests": "طلبات تنتظر قراراً، وتبقى في سجل التنزيلات",
   "/api/branch-day": "حال اللحظة قبل الإقفال، وما أُقفل في ملف branch-days",
 };
 

@@ -309,6 +309,8 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
         DB_POOL_SIZE: 2,
         HOST: "127.0.0.1",
         TRUST_PROXY: "",
+        FILES_DIR: "",
+        BACKGROUND: false,
       }),
     ).rejects.toThrow(/limited dahab_app account/);
   });

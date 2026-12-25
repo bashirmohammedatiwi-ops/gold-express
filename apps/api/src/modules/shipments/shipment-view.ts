@@ -53,9 +53,9 @@ type SummaryRow = Omit<ShipmentSummary, "createdAt" | "statusChangedAt"> & {
   createdAt: Date;
   statusChangedAt: Date;
 };
-export const toSummary = (row: SummaryRow): ShipmentSummary => ({
+export const toSummary = (actor: Actor, row: SummaryRow): ShipmentSummary => ({
   ...row,
-  recipientPhone: maskPhone(row.recipientPhone),
+  recipientPhone: actor.seesPhones ? row.recipientPhone : maskPhone(row.recipientPhone),
   createdAt: row.createdAt.toISOString(),
   statusChangedAt: row.statusChangedAt.toISOString(),
 });
@@ -123,7 +123,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
     .orderBy(asc(shipmentEvents.id));
 
   return {
-    ...toSummary(summary),
+    ...toSummary(actor, summary),
     storeId: row.storeId,
     areaId: row.areaId,
     address: row.address,

@@ -18,6 +18,7 @@ export * from "./contracts/dashboard.ts";
 export * from "./contracts/early-pay.ts";
 export * from "./contracts/error.ts";
 export * from "./contracts/expenses.ts";
+export * from "./contracts/export-files.ts";
 export * from "./contracts/fields.ts";
 export * from "./contracts/ledger-checks.ts";
 export * from "./contracts/merchants.ts";

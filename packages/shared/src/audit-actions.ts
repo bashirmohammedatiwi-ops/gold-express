@@ -94,6 +94,9 @@ export const AUDIT_ACTIONS = {
   "customer.address_refused": "طلب عنوان زبون بلا بحث سابق",
   "shipment.phone_revealed": "كشف رقم الزبون",
   "export.downloaded": "نزّل ملفاً",
+  "export.asked": "طلب تنزيلاً فوق حد اليوم",
+  "export.approved": "وافق على تنزيل فوق الحد",
+  "export.refused": "رفض تنزيلاً فوق الحد",
 } as const;
 
 /** ما يهم صاحب الحساب أن يراه في صفحة حسابه */
@@ -173,6 +176,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   seal: "رقم الختم",
   required: "المطلوب",
   category: "البند",
+  phonesFor: "سبب الهواتف الكاملة",
 };
 
 /** أول كلمة في رمز الحركة، وبها يُفلتر السجل */

@@ -1,164 +1,137 @@
 /**
  * تنزيل Excel وPDF من أي مكان في النظام.
  * القسم يعطي استعلام شاشته نفسه وأعمدتها، والباقي هنا: الصلاحية والحد والسجل ورسم الملف.
+ * القصير يخرج في الجواب نفسه، والطويل يُجهَّز في الخلفية ويظهر في «ملفاتي».
  */
-import { Worker } from "node:worker_threads";
-import { formatDateTime, formatNumber, isoDayOf, type Permission } from "@dahab/shared";
+import { can, EXPORT_FORMATS, exportQueuedSchema, formatNumber, optionalText } from "@dahab/shared";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.ts";
+import { exportFiles } from "../db/schema/index.ts";
 import { actorOf, allow, metaOf } from "../http/guards.ts";
 import type { App } from "../http/module.ts";
 import type { Actor, RequestMeta } from "../lib/actor.ts";
-import { writeAudit } from "../lib/audit.ts";
-import { AppError } from "../lib/errors.ts";
-import type { ExportDocument, Sheet } from "./document.ts";
-import { describeFilters, type Filter } from "./filters.ts";
+import { AppError, forbidden, invalidField } from "../lib/errors.ts";
+import { type Definition, type ExportFormat, FORMATS, fits } from "./definition.ts";
+import { recordDirect, recordLong } from "./records.ts";
+import type { Renderer } from "./renderer.ts";
 
-const FORMATS = {
-  xlsx: {
-    label: "Excel",
-    mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    maxRows: 20_000,
-    advice: "ضيّق الفلاتر ثم نزّلها",
-  },
-  pdf: {
-    label: "PDF",
-    mime: "application/pdf",
-    maxRows: 2000,
-    advice: "نزّلها Excel أو ضيّق الفلاتر",
-  },
-} as const;
-export type ExportFormat = keyof typeof FORMATS;
-const formatQuery = z.object({ format: z.enum(["xlsx", "pdf"], "اختر Excel أو PDF") });
+const optionsQuery = z.object({
+  format: z.enum(EXPORT_FORMATS, "اختر Excel أو PDF"),
+  /** لماذا يحتاج الهواتف كاملة. وجوده هو الطلب */
+  phonesFor: optionalText(200).optional(),
+});
 
-/** ملفات تنتظر دورها في السيرفر الواحد. بعدها نطلب من المستخدم أن يعيد المحاولة */
-const MAX_WAITING = 20;
-
-interface Definition<Query extends z.ZodType> {
-  /** آخر المسار: ‎/api/exports/<name> */
-  name: string;
-  permissions: [Permission, ...Permission[]];
-  query: Query;
-  filters?: (query: z.output<Query>) => Filter[];
-  /** يقرأ بخدمة الشاشة نفسها، فلا يصل الملف إلى ما لا تصل إليه. maxRows حجم الدفعة المطلوبة */
-  read: (
-    actor: Actor,
-    query: z.output<Query>,
-    maxRows: number,
-  ) => Promise<{ title: string; sheets: Sheet[]; complete?: boolean }>;
+export interface ExportRequest<Query extends z.ZodType = z.ZodType> {
+  definition: Definition<Query>;
+  query: z.output<Query>;
+  format: ExportFormat;
+  /** سبب طلب الهواتف كاملة. null إذا كانت مخفية */
+  phonesFor: string | null;
 }
 
 export class Exporter {
   readonly #db: Db;
-  #waiting = 0;
-  #last: Promise<unknown> = Promise.resolve();
+  readonly #renderer: Renderer;
+  readonly #definitions = new Map<string, Definition<z.ZodType>>();
 
-  constructor(db: Db) {
+  constructor(db: Db, renderer: Renderer) {
     this.#db = db;
+    this.#renderer = renderer;
   }
 
   route<Query extends z.ZodType>(app: App, definition: Definition<Query>): void {
+    this.#definitions.set(definition.name, definition as unknown as Definition<z.ZodType>);
     app.get(
       `/api/exports/${definition.name}`,
       {
         onRequest: allow(...definition.permissions),
-        schema: { querystring: z.intersection(formatQuery, definition.query) },
+        schema: { querystring: z.intersection(optionsQuery, definition.query) },
       },
       async (request, reply) => {
-        const { format, ...query } = request.query as z.output<typeof formatQuery>;
-        const { name, file } = await this.#build(
+        const { format, phonesFor, ...query } = request.query as z.output<typeof optionsQuery>;
+        const actor = actorOf(request);
+        const wanted: ExportRequest<Query> = {
           definition,
-          actorOf(request),
-          query as z.output<Query>,
+          query: query as z.output<Query>,
           format,
-          metaOf(request),
-        );
-        return reply
-          .header("Content-Type", FORMATS[format].mime)
-          .header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(name)}`)
-          .header("Cache-Control", "no-store")
-          .send(file);
+          phonesFor: phonesFor ?? null,
+        };
+        if (phonesFor !== undefined) assertPhones(actor, wanted);
+        const result = await this.#download(actor, wanted, metaOf(request));
+        if (!("bytes" in result)) return reply.status(202).send(exportQueuedSchema.parse(result));
+        return sendFile(reply, result);
       },
     );
   }
 
-  async #build<Query extends z.ZodType>(
-    { name, filters, read }: Definition<Query>,
+  /** لمن يعيد تجهيز ملف محفوظ أو يفتحه */
+  definitionOf(name: string): Definition<z.ZodType> {
+    const definition = this.#definitions.get(name);
+    if (!definition) throw new Error(`no export named ${name}`);
+    return definition;
+  }
+
+  async #download<Query extends z.ZodType>(
     actor: Actor,
-    query: z.output<Query>,
-    format: ExportFormat,
+    wanted: ExportRequest<Query>,
     meta: RequestMeta,
   ) {
-    const { label, maxRows, advice } = FORMATS[format];
+    const { definition, query, format, phonesFor } = wanted;
+    const { directRows, maxRows, label } = FORMATS[format];
     const at = new Date();
-    const { title, sheets, complete = true } = await read(actor, query, maxRows);
-    const rows = sheets.reduce((sum, { rows }) => sum + rows.length, 0);
-    if (!complete || rows > maxRows) {
-      throw new AppError(
-        422,
-        "too_many_rows",
-        `ملف ${label} يتسع لـ ${formatNumber(maxRows)} سطر، وهذه القائمة أطول. ${advice}`,
-      );
+    const reader = phonesFor === null ? actor : { ...actor, seesPhones: true as const };
+    const content = await definition.read(reader, query, directRows);
+    if (!fits(content, directRows)) {
+      if (maxRows === directRows) throw tooLong(label, maxRows);
+      return recordLong(this.#db, actor, wanted, content.title);
     }
-    const { about, place } = await this.#db.asActor(actor, async (tx) => {
-      const chosen = await describeFilters(tx, filters?.(query) ?? []);
-      const [scope] = await describeFilters(tx, [
-        ["النطاق", actor.branchId === null ? undefined : { of: "branch", id: actor.branchId }],
-        ["النطاق", actor.regionId === null ? undefined : { of: "region", id: actor.regionId }],
-      ]);
-      await writeAudit(tx, meta, {
-        actor,
-        action: "export.downloaded",
-        entity: { id: name, label: title },
-        regionId: actor.regionId,
-        branchId: actor.branchId,
-        after: {
-          format: label,
-          rows,
-          filters: chosen.map(([label, value]) => `${label}: ${value}`).join("، ") || "بلا فلاتر",
-        },
-      });
-      return { about: scope ? [scope, ...chosen] : chosen, place: scope?.[1] };
-    });
-    const document: ExportDocument = {
-      title,
-      about: [
-        ...about,
-        ["نزّله", actor.fullName],
-        ["وقت البيانات", formatDateTime(at.toISOString())],
-      ],
-      sheets,
-    };
-    const parts = [title, place, isoDayOf(at)].filter((part) => part !== undefined);
-    return {
-      name: `${parts.join("-").replace(/[\s/\\]+/g, "-")}.${format}`,
-      file: await this.#inTurn(() => render(document, format)),
-    };
-  }
-
-  /** ملف واحد في كل مرة، فلا تأخذ التنزيلات معالجات السيرفر من العمل اليومي */
-  async #inTurn<T>(run: () => Promise<T>): Promise<T> {
-    if (this.#waiting >= MAX_WAITING) {
-      throw new AppError(503, "exports_busy", "تنزيلات كثيرة الآن. حاول بعد دقيقة");
-    }
-    this.#waiting += 1;
-    const turn = this.#last.then(run);
-    this.#last = turn.catch(() => undefined);
+    const recorded = await recordDirect(this.#db, actor, wanted, content, at, meta);
+    if (!("document" in recorded)) return recorded;
     try {
-      return await turn;
-    } finally {
-      this.#waiting -= 1;
+      const { bytes, extension } = await this.#renderer.render(recorded.document, format);
+      return { bytes, fileName: `${recorded.fileName}.${extension}` };
+    } catch (error) {
+      // الملف لم يصل صاحبه، فلا يُحسب عليه
+      await this.#db.asSystem((tx) =>
+        tx.update(exportFiles).set({ state: "failed" }).where(eq(exportFiles.id, recorded.id)),
+      );
+      throw error;
     }
   }
 }
 
-function render(document: ExportDocument, format: ExportFormat): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./render.worker.ts", import.meta.url), {
-      workerData: { document, format },
-    });
-    worker.once("message", (file: Uint8Array) => resolve(Buffer.from(file)));
-    worker.once("error", reject);
-    worker.once("exit", (code) => reject(new Error(`export worker stopped with code ${code}`)));
-  });
+function assertPhones(actor: Actor, { definition, phonesFor }: ExportRequest): void {
+  if (!definition.hasPhones || !can(actor, "exports.phones")) {
+    throw forbidden("الهواتف الكاملة بصلاحية تعطيها الإدارة العامة");
+  }
+  if (phonesFor === null) throw invalidField("phonesFor", "اكتب لماذا تحتاجها كاملة");
 }
+
+export const tooLong = (label: string, maxRows: number) =>
+  new AppError(
+    422,
+    "too_many_rows",
+    `ملف ${label} يتسع لـ ${formatNumber(maxRows)} سطر، وهذه القائمة أطول. ${
+      label === "PDF" ? "نزّلها Excel أو ضيّق الفلاتر" : "ضيّق الفلاتر ثم نزّلها"
+    }`,
+  );
+
+const MIMES: Record<string, string> = {
+  xlsx: FORMATS.xlsx.mime,
+  pdf: FORMATS.pdf.mime,
+  zip: "application/zip",
+};
+interface Reply {
+  header(name: string, value: string): Reply;
+  send(body: Buffer): unknown;
+}
+export const sendFile = <R extends Reply>(
+  reply: R,
+  { bytes, fileName }: { bytes: Buffer; fileName: string },
+) =>
+  reply
+    .header("Content-Type", MIMES[fileName.split(".").at(-1) ?? ""] ?? "application/octet-stream")
+    .header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`)
+    .header("Cache-Control", "no-store")
+    .send(bytes);

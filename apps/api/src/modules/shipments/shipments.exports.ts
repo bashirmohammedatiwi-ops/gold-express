@@ -100,6 +100,8 @@ const details = (s: Shipment) =>
 export function shipmentExports(app: App, exporter: Exporter, reader: ShipmentReader): void {
   exporter.route(app, {
     name: "shipments",
+    kind: "customers",
+    hasPhones: true,
     permissions: ["shipments.read"],
     query: shipmentListQuery.omit({ cursor: true }),
     filters: (query) => [

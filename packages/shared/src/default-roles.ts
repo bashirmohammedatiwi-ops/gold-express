@@ -37,6 +37,7 @@ const REGION_MANAGER: readonly Permission[] = [
   "payouts.approve_large",
   "early_pay.request",
   "differences.decide",
+  "exports.approve",
 ];
 const BRANCH_TEAM = ["supervisor", "operations", "accountant", "support", "courier", "merchant"];
 
@@ -54,6 +55,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
       "work_rules.write",
       "prices.write",
       "early_pay.decide",
+      "exports.phones",
       SYSTEM_PERMISSION,
     ],
     grants: [],

@@ -53,6 +53,8 @@ export const PERMISSION_LABELS = {
   "early_pay.request": "طلب الدفع لتاجر عند التسليم والرجوع عنه",
   "early_pay.decide": "قرار الدفع عند التسليم وسقفه للشركة كلها",
   "differences.decide": "قرار النقص والزيادة في النقد",
+  "exports.approve": "الموافقة على تنزيل فوق حد اليوم",
+  "exports.phones": "تنزيل هواتف الزبائن كاملة، بسبب مكتوب",
   "system.manage": "إدارة الأدوار وتشغيل الأقسام الاختيارية",
 } as const;
 export type Permission = keyof typeof PERMISSION_LABELS;
@@ -82,6 +84,8 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   "early_pay.request",
   "early_pay.decide",
   "differences.decide",
+  "exports.approve",
+  "exports.phones",
 ];
 
 export interface PermissionHolder {
