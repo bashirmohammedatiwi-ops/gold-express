@@ -1,8 +1,18 @@
 import type { Me, SessionInfo, Stage } from "@dahab/shared";
-import { requiresMfa } from "@dahab/shared";
-import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
+import { requiresMfa, SECURITY_ACTIONS, type SecurityEvent } from "@dahab/shared";
+import { and, desc, eq, gt, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/client.ts";
-import { branches, loginThrottle, recoveryCodes, regions, sessions, users } from "../db/schema.ts";
+import {
+  auditLog,
+  branches,
+  knownDevices,
+  loginThrottle,
+  processedRequests,
+  recoveryCodes,
+  regions,
+  sessions,
+  users,
+} from "../db/schema.ts";
 import type { Actor, RequestMeta } from "../lib/actor.ts";
 import { writeAudit } from "../lib/audit.ts";
 import {
@@ -17,10 +27,21 @@ import {
   verifyPassword,
 } from "../lib/crypto.ts";
 import { AppError, invalidField, notFound } from "../lib/errors.ts";
+import { readSecrets, updateSecrets } from "./secrets.ts";
+import {
+  clearAttempts,
+  forgiveAttempt,
+  loginKeys,
+  MAX_FAILURES,
+  mfaKey,
+  reserveAcrossAddresses,
+  reserveAttempt,
+  tooMany,
+} from "./throttle.ts";
 
 export const SESSION_HOURS = 12;
-const MAX_FAILURES = 5;
-const LOCK_MINUTES = 15;
+/** يعرف الجهاز سنة كاملة بعد آخر دخول منه */
+export const DEVICE_DAYS = 365;
 
 export interface Auth {
   sessionId: string;
@@ -29,47 +50,37 @@ export interface Auth {
   me: Me;
 }
 
-const tooMany = () =>
-  new AppError(429, "locked", `محاولات كثيرة. انتظر ${LOCK_MINUTES} دقيقة ثم حاول مرة ثانية`);
-
-/**
- * يحجز محاولة قبل فحصها، فلا تنفع المحاولات المتوازية في تجاوز الحد.
- * يرجع عدد المحاولات الفاشلة ضمن المدة الحالية.
- */
-async function reserveAttempt(tx: Tx, key: string): Promise<number> {
-  const expired = sql`${loginThrottle.since} < now() - make_interval(mins => ${LOCK_MINUTES})`;
-  const [row] = await tx
-    .insert(loginThrottle)
-    .values({ key, failures: 1 })
-    .onConflictDoUpdate({
-      target: loginThrottle.key,
-      set: {
-        failures: sql`case when ${expired} then 1 else ${loginThrottle.failures} + 1 end`,
-        since: sql`case when ${expired} then now() else ${loginThrottle.since} end`,
-      },
-    })
-    .returning({ failures: loginThrottle.failures });
-  return row?.failures ?? 1;
-}
-
-const clearAttempts = (tx: Tx, key: string) =>
-  tx.delete(loginThrottle).where(eq(loginThrottle.key, key));
-
 export class AuthService {
   readonly #db: Db;
-  readonly #secretsKey: Buffer;
+  /** الأول للتشفير، وكلها لفك التشفير أثناء تبديل المفتاح */
+  readonly #keys: [Buffer, ...Buffer[]];
 
-  constructor(db: Db, secretsKey: Buffer) {
+  constructor(db: Db, keys: [Buffer, ...Buffer[]]) {
     this.#db = db;
-    this.#secretsKey = secretsKey;
+    this.#keys = keys;
   }
 
-  async login(phone: string, password: string, meta: RequestMeta): Promise<string> {
-    const key = `login:${phone}`;
-    const { failures, user } = await this.#db.asSystem(async (tx) => ({
-      failures: await reserveAttempt(tx, key),
-      user: (await tx.select().from(users).where(eq(users.phone, phone)))[0],
-    }));
+  /** يرجع رمز الجلسة، ورمز الجهاز إذا اكتمل الدخول بلا خطوة ثانية */
+  async login(
+    phone: string,
+    password: string,
+    deviceToken: string | undefined,
+    meta: RequestMeta,
+  ): Promise<{ token: string; device: string | null }> {
+    const keys = loginKeys(phone, meta.ip);
+    const { user, secrets, failures, key, known } = await this.#db.asSystem(async (tx) => {
+      const [user] = await tx.select().from(users).where(eq(users.phone, phone));
+      const known = user && deviceToken ? await this.#findDevice(tx, user.id, deviceToken) : null;
+      const key = known ? `login:device:${known}` : keys.address;
+      if (!known) await reserveAcrossAddresses(tx, keys.phone);
+      return {
+        user,
+        secrets: user && (await readSecrets(tx, user.id)),
+        failures: await reserveAttempt(tx, key),
+        key,
+        known,
+      };
+    });
     const audit = (tx: Tx, action: "auth.login" | "auth.login_failed" | "auth.locked") =>
       user
         ? writeAudit(tx, meta, {
@@ -87,16 +98,17 @@ export class AuthService {
       }
       throw tooMany();
     }
-    const valid = await verifyPassword(user?.passwordHash ?? null, password);
+    const valid = await verifyPassword(secrets?.passwordHash ?? null, password);
     if (!user || !valid) {
       await this.#db.asSystem((tx) => audit(tx, "auth.login_failed"));
       throw new AppError(401, "bad_credentials", "رقم الموبايل أو كلمة السر غير صحيحة");
     }
 
     const token = newToken();
-    await this.#db.asSystem(async (tx) => {
+    const device = await this.#db.asSystem(async (tx) => {
       await this.#assertUsable(tx, user);
       await clearAttempts(tx, key);
+      if (!known) await forgiveAttempt(tx, keys.phone);
       await tx.insert(sessions).values({
         userId: user.id,
         tokenHash: sha256(token),
@@ -106,13 +118,34 @@ export class AuthService {
       });
       await tx.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
       await audit(tx, "auth.login");
+      const complete = !user.mfaEnabledAt && !user.mustChangePassword && !requiresMfa(user.role);
+      return complete ? this.#rememberDevice(tx, user.id) : null;
     });
+    return { token, device };
+  }
+
+  async #findDevice(tx: Tx, userId: string, token: string): Promise<string | null> {
+    const [row] = await tx
+      .update(knownDevices)
+      .set({ lastUsedAt: new Date() })
+      .where(and(eq(knownDevices.userId, userId), eq(knownDevices.tokenHash, sha256(token))))
+      .returning({ id: knownDevices.id });
+    return row?.id ?? null;
+  }
+
+  async #rememberDevice(tx: Tx, userId: string): Promise<string> {
+    const token = newToken();
+    await tx.insert(knownDevices).values({ userId, tokenHash: sha256(token) });
     return token;
   }
 
   async #assertUsable(tx: Tx, user: typeof users.$inferSelect): Promise<void> {
     if (!user.isActive) {
       throw new AppError(403, "inactive", "حسابك متوقف. راجع مديرك");
+    }
+    if (user.regionId !== null) {
+      const [region] = await tx.select().from(regions).where(eq(regions.id, user.regionId));
+      if (!region?.isActive) throw new AppError(403, "inactive", "إقليمك متوقف. راجع الإدارة");
     }
     if (user.branchId === null) return;
     const [branch] = await tx.select().from(branches).where(eq(branches.id, user.branchId));
@@ -140,7 +173,10 @@ export class AuthService {
             gt(sessions.expiresAt, sql`now()`),
           ),
         );
-      if (!row?.user.isActive || (row.user.branchId !== null && !row.branch?.isActive)) return null;
+      const placeStopped =
+        (row?.user.branchId != null && !row.branch?.isActive) ||
+        (row?.user.regionId != null && !row.region?.isActive);
+      if (!row?.user.isActive || placeStopped) return null;
       const { session, user, branch, region } = row;
 
       // نحدّث وقت آخر نشاط مرة في الدقيقة على الأكثر، لا مع كل طلب
@@ -190,41 +226,47 @@ export class AuthService {
     });
   }
 
-  async verifyMfa(auth: Auth, code: string, meta: RequestMeta): Promise<void> {
-    if (auth.stage !== "mfa") return;
+  /** يرجع رمز الجهاز الذي اكتمل الدخول منه */
+  async verifyMfa(auth: Auth, code: string, meta: RequestMeta): Promise<string | null> {
+    if (auth.stage !== "mfa") return null;
     const { actor } = auth;
-    const key = `mfa:${actor.id}`;
+    const key = mfaKey(actor.id);
     const failures = await this.#db.asSystem((tx) => reserveAttempt(tx, key));
+    const audit = (action: "auth.locked" | "auth.mfa_failed") =>
+      this.#db.asSystem((tx) => writeAudit(tx, meta, { ...ownEvent(actor), action }));
     if (failures > MAX_FAILURES) {
-      if (failures === MAX_FAILURES + 1) {
-        await this.#db.asActor(actor, (tx) =>
-          writeAudit(tx, meta, { ...ownEvent(actor), action: "auth.locked" }),
-        );
-      }
+      if (failures === MAX_FAILURES + 1) await audit("auth.locked");
       throw tooMany();
     }
 
-    const ok = await this.#db.asActor(actor, async (tx) => {
-      if (!(await this.#consumeCode(tx, actor, code, meta))) return false;
+    const device = await this.#db.asSystem(async (tx) => {
+      if (!(await this.#consumeCode(tx, actor, code, meta))) return null;
       await clearAttempts(tx, key);
       await tx
         .update(sessions)
         .set({ mfaPassedAt: new Date() })
         .where(eq(sessions.id, auth.sessionId));
-      return true;
+      return this.#rememberDevice(tx, actor.id);
     });
-    if (!ok) throw invalidField("code", "الرمز غير صحيح أو انتهى وقته");
+    if (!device) {
+      // كلمة السر كانت صحيحة، فهذه أقوى علامة على أنها مسروقة
+      await audit("auth.mfa_failed");
+      throw invalidField("code", "الرمز غير صحيح أو انتهى وقته");
+    }
+    return device;
   }
 
-  /** كل رمز يُقبل مرة واحدة. قفل الصف يمنع استعماله من طلبين معاً */
+  /** كل رمز يُقبل مرة واحدة. قفل صف الأسرار يمنع استعماله من طلبين معاً */
   async #consumeCode(tx: Tx, actor: Actor, code: string, meta: RequestMeta): Promise<boolean> {
-    const [user] = await tx.select().from(users).where(eq(users.id, actor.id)).for("update");
-    if (!user?.totpSecret) return false;
+    const secrets = await readSecrets(tx, actor.id);
+    if (!secrets?.totpSecret) return false;
 
-    const secret = decryptSecret(user.totpSecret, this.#secretsKey);
-    const step = matchTotp(secret, code, user.totpLastStep);
+    const secret = decryptSecret(secrets.totpSecret, this.#keys);
+    const step = matchTotp(secret, code, secrets.totpLastStep);
     if (step !== null) {
-      await tx.update(users).set({ totpLastStep: step }).where(eq(users.id, user.id));
+      // إعادة التشفير مع كل دخول تنقل الأسرار إلى المفتاح الجديد وحدها
+      const totpSecret = encryptSecret(secret, this.#keys[0]);
+      await updateSecrets(tx, actor.id, { totpLastStep: step, totpSecret });
       return true;
     }
     const used = await tx
@@ -232,7 +274,7 @@ export class AuthService {
       .set({ usedAt: new Date() })
       .where(
         and(
-          eq(recoveryCodes.userId, user.id),
+          eq(recoveryCodes.userId, actor.id),
           eq(recoveryCodes.codeHash, sha256(code)),
           isNull(recoveryCodes.usedAt),
         ),
@@ -244,38 +286,47 @@ export class AuthService {
   }
 
   /** يولّد سراً جديداً غير مفعّل، ولا يعمل قبل تأكيده برمز صحيح */
-  async startMfaSetup(auth: Auth): Promise<{ secret: string; uri: string }> {
+  async startMfaSetup(
+    auth: Auth,
+    password: string | undefined,
+    meta: RequestMeta,
+  ): Promise<{ secret: string; uri: string }> {
+    // في الدخول الأول كُتبت كلمة السر قبل لحظات. بعده قد يكون الجهاز بيد شخص آخر
+    if (auth.stage === "ready")
+      await this.#checkPassword(auth.actor, password ?? "", "password", meta);
+    if (auth.me.user.mfaEnabled) {
+      throw new AppError(409, "mfa_enabled", "التحقق بخطوتين مفعّل أصلاً");
+    }
     const secret = newTotpSecret();
-    await this.#db.asActor(auth.actor, async (tx) => {
-      const updated = await tx
-        .update(users)
-        .set({ totpSecret: encryptSecret(secret, this.#secretsKey), totpLastStep: null })
-        .where(and(eq(users.id, auth.actor.id), isNull(users.mfaEnabledAt)))
-        .returning({ id: users.id });
-      if (updated.length === 0) {
-        throw new AppError(409, "mfa_enabled", "التحقق بخطوتين مفعّل أصلاً");
-      }
-    });
+    await this.#db.asSystem((tx) =>
+      updateSecrets(tx, auth.actor.id, {
+        totpSecret: encryptSecret(secret, this.#keys[0]),
+        totpLastStep: null,
+      }),
+    );
     const issuer = encodeURIComponent("ذهب اكسبرس");
     const uri = `otpauth://totp/${issuer}:${auth.me.user.phone}?secret=${secret}&issuer=${issuer}`;
     return { secret, uri };
   }
 
-  enableMfa(auth: Auth, code: string, meta: RequestMeta): Promise<string[]> {
+  enableMfa(
+    auth: Auth,
+    code: string,
+    meta: RequestMeta,
+  ): Promise<{ recoveryCodes: string[]; device: string }> {
     const { actor } = auth;
-    return this.#db.asActor(actor, async (tx) => {
-      const [user] = await tx.select().from(users).where(eq(users.id, actor.id)).for("update");
-      if (!user?.totpSecret || user.mfaEnabledAt) {
+    return this.#db.asSystem(async (tx) => {
+      const secrets = await readSecrets(tx, actor.id);
+      const [user] = await tx.select().from(users).where(eq(users.id, actor.id));
+      if (!secrets?.totpSecret || user?.mfaEnabledAt) {
         throw new AppError(409, "mfa_not_started", "ابدأ إعداد التحقق بخطوتين من جديد");
       }
-      const step = matchTotp(decryptSecret(user.totpSecret, this.#secretsKey), code, null);
+      const step = matchTotp(decryptSecret(secrets.totpSecret, this.#keys), code, null);
       if (step === null) throw invalidField("code", "الرمز غير صحيح. تأكد أن وقت الهاتف مضبوط");
 
       const now = new Date();
-      await tx
-        .update(users)
-        .set({ mfaEnabledAt: now, totpLastStep: step })
-        .where(eq(users.id, actor.id));
+      await tx.update(users).set({ mfaEnabledAt: now }).where(eq(users.id, actor.id));
+      await updateSecrets(tx, actor.id, { totpLastStep: step, mfaResetBy: null });
       await tx.update(sessions).set({ mfaPassedAt: now }).where(eq(sessions.id, auth.sessionId));
       await this.#revokeOthers(tx, auth);
       const codes = newRecoveryCodes();
@@ -284,7 +335,7 @@ export class AuthService {
         .insert(recoveryCodes)
         .values(codes.map((c) => ({ userId: actor.id, codeHash: sha256(c) })));
       await writeAudit(tx, meta, { ...ownEvent(actor), action: "auth.mfa_enabled" });
-      return codes;
+      return { recoveryCodes: codes, device: await this.#rememberDevice(tx, actor.id) };
     });
   }
 
@@ -295,28 +346,68 @@ export class AuthService {
     meta: RequestMeta,
   ): Promise<void> {
     const { actor } = auth;
-    const key = `password:${actor.id}`;
-    const { failures, stored } = await this.#db.asSystem(async (tx) => ({
-      failures: await reserveAttempt(tx, key),
-      stored: (
-        await tx.select({ hash: users.passwordHash }).from(users).where(eq(users.id, actor.id))
-      )[0],
-    }));
-    if (failures > MAX_FAILURES) throw tooMany();
-    if (!(await verifyPassword(stored?.hash ?? null, current))) {
-      throw invalidField("currentPassword", "كلمة السر الحالية غير صحيحة");
-    }
+    await this.#checkPassword(actor, current, "currentPassword", meta);
     if (next === current) throw invalidField("newPassword", "اختر كلمة سر مختلفة عن الحالية");
 
     const passwordHash = await hashPassword(next);
-    await this.#db.asActor(actor, async (tx) => {
-      await clearAttempts(tx, key);
-      await tx
-        .update(users)
-        .set({ passwordHash, mustChangePassword: false })
-        .where(eq(users.id, actor.id));
+    await this.#db.asSystem(async (tx) => {
+      await updateSecrets(tx, actor.id, { passwordHash, passwordIssuedBy: null });
+      await tx.update(users).set({ mustChangePassword: false }).where(eq(users.id, actor.id));
       await this.#revokeOthers(tx, auth);
       await writeAudit(tx, meta, { ...ownEvent(actor), action: "auth.password_changed" });
+    });
+  }
+
+  /** يتأكد أن من أمام الجهاز هو صاحب الحساب، قبل أي تغيير على أمانه */
+  async #checkPassword(actor: Actor, password: string, field: string, meta: RequestMeta) {
+    const key = `password:${actor.id}`;
+    const { failures, secrets } = await this.#db.asSystem(async (tx) => ({
+      failures: await reserveAttempt(tx, key),
+      secrets: await readSecrets(tx, actor.id),
+    }));
+    if (failures > MAX_FAILURES) throw tooMany();
+    if (!(await verifyPassword(secrets?.passwordHash ?? null, password))) {
+      await this.#db.asSystem((tx) =>
+        writeAudit(tx, meta, { ...ownEvent(actor), action: "auth.password_failed" }),
+      );
+      throw invalidField(field, "كلمة السر الحالية غير صحيحة");
+    }
+    await this.#db.asSystem((tx) => clearAttempts(tx, key));
+  }
+
+  /** ما جرى على أمان الحساب في آخر 30 يوماً، ليلاحظ صاحبه ما لم يفعله */
+  securityEvents(auth: Auth): Promise<SecurityEvent[]> {
+    return this.#db.asSystem(async (tx) => {
+      const rows = await tx
+        .select()
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.entityId, auth.actor.id),
+            inArray(auditLog.action, [...SECURITY_ACTIONS]),
+            gt(auditLog.at, sql`now() - interval '30 days'`),
+          ),
+        )
+        .orderBy(desc(auditLog.id))
+        .limit(20);
+      return rows.map(({ id, at, action, actorName, ip }) => ({
+        id,
+        at: at.toISOString(),
+        action,
+        actorName,
+        ip,
+      }));
+    });
+  }
+
+  /** يحذف ما انتهى نفعه، حتى لا تكبر هذه الجداول بلا حد */
+  cleanUp(): Promise<void> {
+    const before = (days: number) => new Date(Date.now() - days * 86_400_000);
+    return this.#db.asSystem(async (tx) => {
+      await tx.delete(loginThrottle).where(lt(loginThrottle.lastAt, before(1)));
+      await tx.delete(sessions).where(lt(sessions.expiresAt, before(30)));
+      await tx.delete(knownDevices).where(lt(knownDevices.lastUsedAt, before(DEVICE_DAYS)));
+      await tx.delete(processedRequests).where(lt(processedRequests.at, before(30)));
     });
   }
 
@@ -334,7 +425,7 @@ export class AuthService {
   }
 
   logout(auth: Auth, meta: RequestMeta): Promise<void> {
-    return this.#db.asActor(auth.actor, async (tx) => {
+    return this.#db.asSystem(async (tx) => {
       await tx
         .update(sessions)
         .set({ revokedAt: new Date() })
@@ -344,7 +435,7 @@ export class AuthService {
   }
 
   listSessions(auth: Auth): Promise<SessionInfo[]> {
-    return this.#db.asActor(auth.actor, async (tx) => {
+    return this.#db.asSystem(async (tx) => {
       const rows = await tx
         .select()
         .from(sessions)
@@ -368,7 +459,7 @@ export class AuthService {
   }
 
   revokeSession(auth: Auth, id: string, meta: RequestMeta): Promise<void> {
-    return this.#db.asActor(auth.actor, async (tx) => {
+    return this.#db.asSystem(async (tx) => {
       const revoked = await tx
         .update(sessions)
         .set({ revokedAt: new Date() })

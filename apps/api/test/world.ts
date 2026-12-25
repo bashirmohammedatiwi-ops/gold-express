@@ -11,6 +11,7 @@ import {
   totpCode,
   totpStep,
 } from "../src/lib/crypto.ts";
+import { createSecrets } from "../src/modules/secrets.ts";
 import { APP_URL, OWNER_URL } from "./env.ts";
 
 export const PASSWORD = "correct-horse-battery";
@@ -32,7 +33,7 @@ export async function createWorld() {
     WEB_ORIGIN: ORIGIN,
     PORT: 0,
     HOST: "127.0.0.1",
-    TRUST_PROXY: "loopback",
+    TRUST_PROXY: "",
   });
   const db = new Db(APP_URL);
   const owner = new Client({ connectionString: OWNER_URL });
@@ -59,24 +60,25 @@ export async function createWorld() {
   ): Promise<Person> => {
     const secret = newTotpSecret();
     const phone = `0770${String(1_000_000 + next++)}`;
-    const [row] = await db.asSystem((tx) =>
-      tx
+    const row = await db.asSystem(async (tx) => {
+      const [created] = await tx
         .insert(users)
         .values({
           fullName: `${role} ${phone}`,
           phone,
-          passwordHash,
           mustChangePassword: false,
           role,
           scope,
-          totpSecret: encryptSecret(secret, KEY),
           mfaEnabledAt: new Date(),
           ...place,
           ...extra,
         })
-        .returning({ id: users.id }),
-    );
-    if (!row) throw new Error("no row");
+        .returning();
+      if (!created) throw new Error("no row");
+      const totpSecret = created.mfaEnabledAt ? encryptSecret(secret, KEY) : null;
+      await createSecrets(tx, { userId: created.id, passwordHash, totpSecret });
+      return created;
+    });
     return { id: row.id, phone, secret };
   };
 
@@ -117,7 +119,9 @@ export async function createWorld() {
   const signIn = async (person: Person): Promise<string> => {
     const cookie = await passwordOnly(person.phone);
     // نصفّر آخر خطوة حتى يستطيع الاختبار الدخول أكثر من مرة خلال 30 ثانية
-    await owner.query("update users set totp_last_step = null where id = $1", [person.id]);
+    await owner.query("update user_secrets set totp_last_step = null where user_id = $1", [
+      person.id,
+    ]);
     const res = await call(cookie, "POST", "/api/auth/mfa", {
       code: totpCode(person.secret, totpStep()),
     });

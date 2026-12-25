@@ -42,7 +42,19 @@ export function encryptSecret(plain: string, key: Buffer): string {
   return Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64");
 }
 
-export function decryptSecret(stored: string, key: Buffer): string {
+/** يجرب المفاتيح بالترتيب. توقيع GCM يكشف المفتاح الخطأ، فلا ينتج نصاً مشوهاً */
+export function decryptSecret(stored: string, keys: readonly Buffer[]): string {
+  for (const key of keys) {
+    try {
+      return decryptWith(stored, key);
+    } catch {
+      // ليس هذا المفتاح
+    }
+  }
+  throw new Error("secret cannot be decrypted with the configured keys");
+}
+
+function decryptWith(stored: string, key: Buffer): string {
   const raw = Buffer.from(stored, "base64");
   const decipher = createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12), { authTagLength: 16 });
   decipher.setAuthTag(raw.subarray(12, 28));

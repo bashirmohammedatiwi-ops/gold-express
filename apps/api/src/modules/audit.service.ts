@@ -41,6 +41,7 @@ export class AuditService {
           at: entry.at.toISOString(),
           action: entry.action,
           actorName: entry.actorName,
+          onSelf: entry.actorId !== null && entry.actorId === entry.entityId,
           entityLabel: entry.entityLabel,
           branchName,
           before: entry.before,

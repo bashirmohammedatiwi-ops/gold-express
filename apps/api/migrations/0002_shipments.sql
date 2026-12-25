@@ -31,6 +31,14 @@ CREATE TABLE "fee_shares" (
 	CONSTRAINT "fee_shares_positive" CHECK ("fee_shares"."destination_share" >= 0)
 );
 --> statement-breakpoint
+CREATE TABLE "known_devices" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"token_hash" text NOT NULL,
+	"last_used_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "known_devices_token_hash_unique" UNIQUE("token_hash")
+);
+--> statement-breakpoint
 CREATE TABLE "merchants" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "merchants_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" text NOT NULL,
@@ -38,7 +46,10 @@ CREATE TABLE "merchants" (
 	"branch_id" integer NOT NULL,
 	"price_list_id" integer,
 	"address" text,
+	"goods_type" text,
+	"allow_open" boolean DEFAULT false NOT NULL,
 	"is_active" boolean DEFAULT true NOT NULL,
+	"stop_reason" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "merchants_phone_unique" UNIQUE("phone")
@@ -104,6 +115,7 @@ CREATE TABLE "shipments" (
 	"area_id" integer,
 	"address" text NOT NULL,
 	"cod_amount" bigint NOT NULL,
+	"declared_value" bigint,
 	"pieces" integer NOT NULL,
 	"description" text,
 	"notes" text,
@@ -128,7 +140,7 @@ CREATE TABLE "shipments" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"status_changed_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "shipments_number_unique" UNIQUE("number"),
-	CONSTRAINT "shipments_cod_positive" CHECK ("shipments"."cod_amount" >= 0),
+	CONSTRAINT "shipments_cod_positive" CHECK ("shipments"."cod_amount" >= 0 and "shipments"."declared_value" >= 0),
 	CONSTRAINT "shipments_fee_with_area" CHECK (("shipments"."fee" is null) = ("shipments"."area_id" is null)
         and ("shipments"."fee" is null) = ("shipments"."destination_share" is null)
         and ("shipments"."fee" is null or "shipments"."destination_share" between 0 and "shipments"."fee"))
@@ -146,10 +158,21 @@ CREATE TABLE "stations" (
 	CONSTRAINT "stations_id_branch" UNIQUE("id","branch_id")
 );
 --> statement-breakpoint
+CREATE TABLE "user_secrets" (
+	"user_id" uuid PRIMARY KEY NOT NULL,
+	"password_hash" text NOT NULL,
+	"password_issued_by" uuid,
+	"totp_secret" text,
+	"totp_last_step" bigint,
+	"mfa_reset_by" uuid
+);
+--> statement-breakpoint
+ALTER TABLE "login_throttle" ADD COLUMN "last_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
 ALTER TABLE "users" ADD COLUMN "station_id" integer;--> statement-breakpoint
 ALTER TABLE "areas" ADD CONSTRAINT "areas_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "branch_days" ADD CONSTRAINT "branch_days_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "fee_shares" ADD CONSTRAINT "fee_shares_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "known_devices" ADD CONSTRAINT "known_devices_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "merchants" ADD CONSTRAINT "merchants_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "merchants" ADD CONSTRAINT "merchants_price_list_id_price_lists_id_fk" FOREIGN KEY ("price_list_id") REFERENCES "public"."price_lists"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "prices" ADD CONSTRAINT "prices_merchant_id_merchants_id_fk" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -171,8 +194,12 @@ ALTER TABLE "shipments" ADD CONSTRAINT "shipments_station_id_stations_id_fk" FOR
 ALTER TABLE "shipments" ADD CONSTRAINT "shipments_holder_user_id_users_id_fk" FOREIGN KEY ("holder_user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "shipments" ADD CONSTRAINT "shipments_courier_id_users_id_fk" FOREIGN KEY ("courier_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "stations" ADD CONSTRAINT "stations_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_secrets" ADD CONSTRAINT "user_secrets_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_secrets" ADD CONSTRAINT "user_secrets_password_issued_by_users_id_fk" FOREIGN KEY ("password_issued_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_secrets" ADD CONSTRAINT "user_secrets_mfa_reset_by_users_id_fk" FOREIGN KEY ("mfa_reset_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "areas_governorate_name" ON "areas" USING btree ("governorate","name");--> statement-breakpoint
 CREATE INDEX "fee_shares_lookup_idx" ON "fee_shares" USING btree ("is_center","branch_id");--> statement-breakpoint
+CREATE INDEX "known_devices_user_idx" ON "known_devices" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "merchants_branch_idx" ON "merchants" USING btree ("branch_id");--> statement-breakpoint
 CREATE INDEX "prices_lookup_idx" ON "prices" USING btree ("governorate","is_center","merchant_id","price_list_id");--> statement-breakpoint
 CREATE INDEX "shipment_events_shipment_idx" ON "shipment_events" USING btree ("shipment_id","id");--> statement-breakpoint
@@ -190,4 +217,13 @@ CREATE INDEX "shipments_open_idx" ON "shipments" USING btree ("current_branch_id
 CREATE INDEX "shipments_delivered_idx" ON "shipments" USING btree ("current_branch_id","status_changed_at") WHERE "shipments"."status" = 'delivered';--> statement-breakpoint
 CREATE INDEX "shipments_needs_area_idx" ON "shipments" USING btree ("id") WHERE "shipments"."area_id" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "stations_branch_name" ON "stations" USING btree ("branch_id","name");--> statement-breakpoint
-ALTER TABLE "users" ADD CONSTRAINT "users_station_in_branch" FOREIGN KEY ("station_id","branch_id") REFERENCES "public"."stations"("id","branch_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "users" ADD CONSTRAINT "users_station_in_branch" FOREIGN KEY ("station_id","branch_id") REFERENCES "public"."stations"("id","branch_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "audit_log_region_idx" ON "audit_log" USING btree ("region_id","id" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "audit_log_entity_idx" ON "audit_log" USING btree ("entity_id","id" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "audit_log_mfa_resets_idx" ON "audit_log" USING btree ("at") WHERE "audit_log"."action" = 'user.mfa_reset';--> statement-breakpoint
+-- الأسرار تنتقل إلى جدولها قبل حذف أعمدتها
+INSERT INTO "user_secrets" ("user_id", "password_hash", "totp_secret", "totp_last_step") SELECT "id", "password_hash", "totp_secret", "totp_last_step" FROM "users";--> statement-breakpoint
+ALTER TABLE "users" DROP COLUMN "password_hash";--> statement-breakpoint
+ALTER TABLE "users" DROP COLUMN "totp_secret";--> statement-breakpoint
+ALTER TABLE "users" DROP COLUMN "totp_last_step";--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_role_matches_scope" CHECK ("users"."scope" = any (case "users"."role" when 'hq_admin' then '{company}'::text[] when 'region_manager' then '{region}'::text[] when 'branch_manager' then '{branch}'::text[] when 'operations' then '{branch}'::text[] when 'accountant' then '{branch,region,company}'::text[] when 'support' then '{branch,region,company}'::text[] when 'courier' then '{branch}'::text[] when 'merchant' then '{branch}'::text[] when 'partner' then '{company}'::text[] when 'auditor' then '{company,region,branch}'::text[] else '{}'::text[] end));

@@ -65,10 +65,18 @@ describe("كل مستوى يرى نطاقه فقط", () => {
   test("أرقام الرئيسية", async () => {
     const mine = (await w.call(najaf, "GET", "/api/overview")).json();
     expect(mine.people.couriers).toBe(1);
-    expect(mine.branches).toHaveLength(1);
+    expect(mine.week).toHaveLength(7);
     const all = (await w.call(admin, "GET", "/api/overview")).json() as Overview;
-    expect(all.people.couriers).toBe(3);
-    expect(all.branches.filter((b) => b.managerName === null)).toHaveLength(2);
+    expect(all.people?.couriers).toBe(3);
+    expect(all.withoutManager.count).toBe(2);
+    expect(all.regions.map((r) => r.branchCount).sort()).toEqual([1, 2]);
+    const region = (await w.call(admin, "GET", `/api/overview?regionId=${w.south.id}`)).json();
+    expect(region.people.couriers).toBe(2);
+    const board = (await w.call(admin, "GET", "/api/overview/branches?show=headless")).json();
+    expect(board).toMatchObject({ total: 2, counts: { all: 3, headless: 2, stopped: 0 } });
+    expect((await w.call(najaf, "GET", "/api/overview/branches")).json().total).toBe(1);
+    const second = await w.call(admin, "GET", "/api/overview/branches?size=2&page=2");
+    expect(second.json().items).toHaveLength(1);
     const down = (await w.call(admin, "GET", `/api/overview?branchId=${w.mosul.id}`)).json();
     expect(down.people.couriers).toBe(1);
     expect((await w.call(najaf, "GET", `/api/overview?branchId=${w.mosul.id}`)).statusCode).toBe(
@@ -238,7 +246,8 @@ describe("إدارة المستخدمين", () => {
 
   test("إعادة ضبط التحقق بخطوتين تطلب إعداده من جديد", async () => {
     const p = await w.addPerson("accountant", "branch", { branchId: w.najaf.id });
-    await w.call(najaf, "POST", `/api/users/${p.id}/reset-mfa`);
+    const reset = await w.call(admin, "POST", `/api/users/${p.id}/reset-mfa`);
+    expect(reset.statusCode).toBe(200);
     const cookie = await w.passwordOnly(p.phone);
     expect((await w.call(cookie, "GET", "/api/auth/me")).json().stage).toBe("setup_mfa");
   });

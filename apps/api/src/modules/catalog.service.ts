@@ -191,7 +191,10 @@ export class CatalogService {
         priceListId: merchants.priceListId,
         priceListName: priceLists.name,
         address: merchants.address,
+        goodsType: merchants.goodsType,
+        allowOpen: merchants.allowOpen,
         isActive: merchants.isActive,
+        stopReason: merchants.stopReason,
       })
       .from(merchants)
       .leftJoin(priceLists, eq(priceLists.id, merchants.priceListId))
@@ -228,8 +231,13 @@ export class CatalogService {
       if (!locked) throw notFound("التاجر");
       await this.#assertMerchantInput(tx, actor, input, locked);
       const before = await this.#merchant(tx, id);
-      if (Object.keys(input).length === 0) return;
-      await tx.update(merchants).set(input).where(eq(merchants.id, id));
+      const isActive = input.isActive ?? locked.isActive;
+      const stopReason = isActive ? null : (input.stopReason ?? locked.stopReason);
+      if (!isActive && !stopReason) throw invalidField("stopReason", "اكتب سبب الإيقاف");
+      await tx
+        .update(merchants)
+        .set({ ...input, stopReason })
+        .where(eq(merchants.id, id));
       const after = await this.#merchant(tx, id);
       const diff = changes(this.#describeMerchant(before), this.#describeMerchant(after));
       if (!diff) return;
@@ -289,7 +297,10 @@ export class CatalogService {
       branch: m.branchName,
       priceList: m.priceListName,
       address: m.address,
+      goodsType: m.goodsType,
+      allowOpen: m.allowOpen ? "مسموح" : "غير مسموح",
       isActive: m.isActive,
+      stopReason: m.stopReason,
     };
   }
 

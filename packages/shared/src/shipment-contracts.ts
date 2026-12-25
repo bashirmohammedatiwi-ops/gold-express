@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { id, optionalText, phoneSchema, text } from "./contracts.ts";
+import { id, idText, optionalText, phoneSchema, searchText, text } from "./contracts.ts";
 import { GOVERNORATE_CODES } from "./governorates.ts";
 import {
   DIRECTIONS,
@@ -46,8 +46,17 @@ export const merchantCreateBody = z.object({
   branchId: id,
   priceListId: id.nullable(),
   address: optionalText(300),
+  goodsType: optionalText(160),
+  /** جوابه المسبق: هل يفتح الزبون الطرد قبل الدفع؟ يُملأ به كل طلب جديد */
+  allowOpen: z.boolean(),
 });
-export const merchantUpdateBody = merchantCreateBody.extend({ isActive: z.boolean() }).partial();
+export const merchantUpdateBody = merchantCreateBody
+  .extend({
+    isActive: z.boolean(),
+    /** إلزامي عند الإيقاف */
+    stopReason: optionalText(300),
+  })
+  .partial();
 export const merchantSchema = z.object({
   id,
   name: z.string(),
@@ -57,22 +66,27 @@ export const merchantSchema = z.object({
   priceListId: id.nullable(),
   priceListName: z.string().nullable(),
   address: z.string().nullable(),
+  goodsType: z.string().nullable(),
+  allowOpen: z.boolean(),
   isActive: z.boolean(),
+  stopReason: z.string().nullable(),
 });
 export type Merchant = z.infer<typeof merchantSchema>;
 export const merchantListQuery = z.object({
-  q: z.string().trim().max(80).optional(),
-  branchId: z.coerce.number().int().positive().optional(),
-  cursor: z.coerce.number().int().positive().optional(),
+  q: searchText,
+  branchId: idText.optional(),
+  cursor: idText.optional(),
 });
 export const merchantListSchema = z.object({
   items: z.array(merchantSchema),
   nextCursor: z.number().int().nullable(),
 });
+export type MerchantList = z.infer<typeof merchantListSchema>;
 
 // ─── الأسعار ───
 export const priceListBody = z.object({ name: text(80, 2) });
 export const priceListSchema = z.object({ id, name: z.string(), merchantCount: z.number().int() });
+export type PriceList = z.infer<typeof priceListSchema>;
 
 const instant = z.iso.datetime({ offset: true, message: "التاريخ غير صحيح" });
 /**
@@ -99,8 +113,8 @@ export const priceSetBody = priceFields
 export const priceSchema = priceFields.extend({ id, effectiveFrom: z.string() });
 export type Price = z.infer<typeof priceSchema>;
 export const priceListQuery = z.object({
-  merchantId: z.coerce.number().int().positive().optional(),
-  priceListId: z.coerce.number().int().positive().optional(),
+  merchantId: idText.optional(),
+  priceListId: idText.optional(),
 });
 /** أثر السعر المقترح على شحنات آخر 30 يوماً */
 export const pricePreviewSchema = z.object({
@@ -121,6 +135,7 @@ export const sharesSetBody = z.object({
   effectiveFrom: instant.nullable(),
 });
 export const sharesSchema = sharesSetBody.extend({ id, effectiveFrom: z.string() });
+export type Shares = z.infer<typeof sharesSchema>;
 
 export const quoteBody = z.object({ merchantId: id, areaId: id });
 const performanceSchema = z.object({ origin: z.number().int(), destination: z.number().int() });
@@ -140,6 +155,8 @@ const shipmentFields = {
   address: text(400, 3),
   /** المبلغ الذي يدفعه الزبون، وفيه الأجرة */
   codAmount: amount,
+  /** قيمة البضاعة كما يعلنها التاجر، وعليها يُحسب التعويض إذا ضاعت أو تلفت */
+  declaredValue: amount.nullable(),
   pieces: z.number().int().min(1, "قطعة واحدة على الأقل").max(999),
   description: optionalText(300),
   notes: optionalText(400),
@@ -216,6 +233,7 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   areaId: id.nullable(),
   address: z.string(),
   hasSecondPhone: z.boolean(),
+  declaredValue: z.number().int().nullable(),
   pieces: z.number().int(),
   description: z.string().nullable(),
   notes: z.string().nullable(),
@@ -241,11 +259,14 @@ export const phonesSchema = z.object({ phone: z.string(), phone2: z.string().nul
 
 export const shipmentListQuery = z.object({
   /** رقم الشحنة أو الوصل أو الهاتف أو اسم التاجر */
-  q: z.string().trim().max(80).optional(),
+  q: searchText,
   status: z.enum(STATUSES).optional(),
   direction: z.enum(DIRECTIONS).optional(),
-  merchantId: z.coerce.number().int().positive().optional(),
-  branchId: z.coerce.number().int().positive().optional(),
+  merchantId: idText.optional(),
+  branchId: idText.optional(),
+  /** الموجودة في هذا الفرع الآن، وليس كل ما مر به */
+  atBranchId: idText.optional(),
+  stationId: idText.optional(),
   /** الشحنات التي بعهدة هذا المندوب الآن */
   courierId: z.uuid().optional(),
   needsArea: z.stringbool().optional(),

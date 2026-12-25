@@ -5,6 +5,7 @@ import {
   FAILURE_REASON_CODES,
   GOVERNORATE_CODES,
   HOLDER_TYPES,
+  ROLE_SCOPES,
   ROLES,
   SCOPES,
   STATION_KINDS,
@@ -12,6 +13,7 @@ import {
 } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -37,6 +39,14 @@ const updatedAt = () =>
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date());
+
+/** القاعدة ترفض دوراً بنطاق لا يناسبه، ومصدر القائمة access.ts */
+const roleScopeRule = (role: AnyPgColumn, scope: AnyPgColumn) => {
+  const allowed = ROLES.map(
+    (name) => `when '${name}' then '{${ROLE_SCOPES[name].join(",")}}'::text[]`,
+  );
+  return sql`${scope} = any (case ${role} ${sql.raw(allowed.join(" "))} else '{}'::text[] end)`;
+};
 
 export const regions = pgTable("regions", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -91,7 +101,6 @@ export const users = pgTable(
     id: uuid("id").primaryKey().default(sql`uuidv7()`),
     fullName: text("full_name").notNull(),
     phone: text("phone").notNull().unique(),
-    passwordHash: text("password_hash").notNull(),
     mustChangePassword: boolean("must_change_password").notNull().default(true),
     role: text("role", { enum: ROLES }).notNull(),
     scope: text("scope", { enum: SCOPES }).notNull(),
@@ -99,10 +108,6 @@ export const users = pgTable(
     branchId: integer("branch_id").references(() => branches.id),
     stationId: integer("station_id"),
     isActive: boolean("is_active").notNull().default(true),
-    /** سر التحقق بخطوتين، مشفر بمفتاح السيرفر */
-    totpSecret: text("totp_secret"),
-    /** آخر خطوة زمنية استُعملت، حتى لا يُقبل الرمز نفسه مرتين */
-    totpLastStep: bigint("totp_last_step", { mode: "number" }),
     mfaEnabledAt: instant("mfa_enabled_at"),
     lastLoginAt: instant("last_login_at"),
     createdAt: createdAt(),
@@ -124,7 +129,38 @@ export const users = pgTable(
         when 'branch' then ${t.branchId} is not null and ${t.regionId} is null
         else false end`,
     ),
+    check("users_role_matches_scope", roleScopeRule(t.role, t.scope)),
   ],
+);
+
+/** أسرار الدخول منفصلة عن المستخدمين، ولا يقرؤها إلا modules/secrets.ts */
+export const userSecrets = pgTable("user_secrets", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id),
+  passwordHash: text("password_hash").notNull(),
+  /** من أصدر الكلمة المؤقتة التي لم يغيرها صاحبها بعد */
+  passwordIssuedBy: uuid("password_issued_by").references(() => users.id),
+  /** سر التحقق بخطوتين، مشفر بمفتاح السيرفر */
+  totpSecret: text("totp_secret"),
+  /** آخر خطوة زمنية استُعملت، حتى لا يُقبل الرمز نفسه مرتين */
+  totpLastStep: bigint("totp_last_step", { mode: "number" }),
+  /** من أعاد ضبط الخطوتين ولم يفعّلها صاحبها بعد */
+  mfaResetBy: uuid("mfa_reset_by").references(() => users.id),
+});
+
+/** أجهزة أكمل صاحب الحساب الدخول منها، فلا يوقفه عنها تخمين غيره لكلمته */
+export const knownDevices = pgTable(
+  "known_devices",
+  {
+    id: uuid("id").primaryKey().default(sql`uuidv7()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    tokenHash: text("token_hash").notNull().unique(),
+    lastUsedAt: instant("last_used_at").notNull().defaultNow(),
+  },
+  (t) => [index("known_devices_user_idx").on(t.userId)],
 );
 
 export const recoveryCodes = pgTable(
@@ -165,6 +201,7 @@ export const loginThrottle = pgTable("login_throttle", {
   key: text("key").primaryKey(),
   failures: integer("failures").notNull(),
   since: instant("since").notNull().defaultNow(),
+  lastAt: instant("last_at").notNull().defaultNow(),
 });
 
 /** يُضاف إليه فقط. منع التعديل والحذف مفروض في قاعدة البيانات */
@@ -188,6 +225,9 @@ export const auditLog = pgTable(
   (t) => [
     index("audit_log_branch_idx").on(t.branchId, t.id.desc()),
     index("audit_log_actor_idx").on(t.actorId, t.id.desc()),
+    index("audit_log_region_idx").on(t.regionId, t.id.desc()),
+    index("audit_log_entity_idx").on(t.entityId, t.id.desc()),
+    index("audit_log_mfa_resets_idx").on(t.at).where(sql`${t.action} = 'user.mfa_reset'`),
   ],
 );
 
@@ -228,7 +268,10 @@ export const merchants = pgTable(
       .references(() => branches.id),
     priceListId: integer("price_list_id").references(() => priceLists.id),
     address: text("address"),
+    goodsType: text("goods_type"),
+    allowOpen: boolean("allow_open").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
+    stopReason: text("stop_reason"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -298,6 +341,7 @@ export const shipments = pgTable(
     address: text("address").notNull(),
 
     codAmount: amount("cod_amount").notNull(),
+    declaredValue: amount("declared_value"),
     pieces: integer("pieces").notNull(),
     description: text("description"),
     notes: text("notes"),
@@ -359,7 +403,7 @@ export const shipments = pgTable(
       .on(t.currentBranchId, t.statusChangedAt)
       .where(sql`${t.status} = 'delivered'`),
     index("shipments_needs_area_idx").on(t.id).where(sql`${t.areaId} is null`),
-    check("shipments_cod_positive", sql`${t.codAmount} >= 0`),
+    check("shipments_cod_positive", sql`${t.codAmount} >= 0 and ${t.declaredValue} >= 0`),
     check(
       "shipments_fee_with_area",
       sql`(${t.fee} is null) = (${t.areaId} is null)

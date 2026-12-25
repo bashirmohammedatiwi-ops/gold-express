@@ -35,7 +35,7 @@ describe("الدخول", () => {
     const cookie = await w.passwordOnly(admin.phone);
     expect(await stage(cookie)).toBe("mfa");
     expect((await w.call(cookie, "GET", "/api/users")).statusCode).toBe(403);
-    expect((await w.call(cookie, "POST", "/api/auth/mfa/setup")).statusCode).toBe(403);
+    expect((await w.call(cookie, "POST", "/api/auth/mfa/setup", {})).statusCode).toBe(403);
 
     const code = totpCode(admin.secret, totpStep());
     expect((await w.call(cookie, "POST", "/api/auth/mfa", { code: "000000" })).statusCode).toBe(
@@ -81,7 +81,7 @@ describe("الدخول", () => {
       "accountant",
       "branch",
       { branchId: w.najaf.id },
-      { mustChangePassword: true, totpSecret: null, mfaEnabledAt: null },
+      { mustChangePassword: true, mfaEnabledAt: null },
     );
     const cookie = await w.passwordOnly(p.phone);
     expect(await stage(cookie)).toBe("change_password");
@@ -94,7 +94,7 @@ describe("الدخول", () => {
 
     expect(await stage(cookie)).toBe("setup_mfa");
     expect((await w.call(cookie, "GET", "/api/branches")).statusCode).toBe(403);
-    const { secret } = (await w.call(cookie, "POST", "/api/auth/mfa/setup")).json();
+    const { secret } = (await w.call(cookie, "POST", "/api/auth/mfa/setup", {})).json();
     const enabled = await w.call(cookie, "POST", "/api/auth/mfa/enable", {
       code: totpCode(secret, totpStep()),
     });

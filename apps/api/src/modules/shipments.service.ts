@@ -217,6 +217,8 @@ export class ShipmentsService {
           ),
         );
       }
+      if (query.atBranchId) conditions.push(eq(shipments.currentBranchId, query.atBranchId));
+      if (query.stationId) conditions.push(eq(shipments.stationId, query.stationId));
       if (query.courierId) conditions.push(eq(shipments.holderUserId, query.courierId));
       if (query.late) conditions.push(IS_LATE);
       if (query.cursor) conditions.push(lt(shipments.id, query.cursor));
@@ -286,6 +288,7 @@ export class ShipmentsService {
       ...toSummary(summary),
       areaId: row.areaId,
       address: row.address,
+      declaredValue: row.declaredValue,
       hasSecondPhone: row.recipientPhone2 !== null,
       pieces: row.pieces,
       description: row.description,

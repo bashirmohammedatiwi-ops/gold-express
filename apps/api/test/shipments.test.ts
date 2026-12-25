@@ -61,8 +61,17 @@ beforeAll(async () => {
     branchId: number,
     priceListId: number | null,
   ) =>
-    (await ok(admin, "POST", "/api/merchants", { name, phone, branchId, priceListId, address: "" }))
-      .id;
+    (
+      await ok(admin, "POST", "/api/merchants", {
+        name,
+        phone,
+        branchId,
+        priceListId,
+        address: "",
+        goodsType: "ملابس",
+        allowOpen: false,
+      })
+    ).id;
   shop = await merchant("متجر ليان", "07801111111", w.najaf.id, null);
   listed = await merchant("دار الأناقة 50%", "07802222222", w.najaf.id, list);
   mosulShop = await merchant("بيت الهدايا", "07803333333", w.mosul.id, null);
@@ -109,6 +118,7 @@ const body = (over: object = {}) => ({
   areaId: basraArea,
   address: "العشار، قرب الجسر",
   codAmount: 50_000,
+  declaredValue: null,
   pieces: 1,
   description: "",
   notes: "",
@@ -236,11 +246,11 @@ describe("رحلة الشحنة", () => {
     ]);
 
     const after = (await ok(admin, "GET", "/api/overview")) as Overview;
-    expect(after.today.created - before.today.created).toBe(1);
-    expect(after.today.outForDelivery - before.today.outForDelivery).toBe(2);
-    expect(after.today.failed - before.today.failed).toBe(1);
-    expect(after.today.delivered - before.today.delivered).toBe(1);
-    expect(after.today.collected - before.today.collected).toBe(50_000);
+    expect(after.flow.created - before.flow.created).toBe(1);
+    expect(after.flow.outForDelivery - before.flow.outForDelivery).toBe(2);
+    expect(after.flow.failed - before.flow.failed).toBe(1);
+    expect(after.flow.delivered - before.flow.delivered).toBe(1);
+    expect(after.flow.collected - before.flow.collected).toBe(50_000);
 
     const couriers = await ok(basraManager, "GET", `/api/branches/${w.basra.id}/couriers`);
     expect(couriers.map((c: { deliveredToday: number }) => c.deliveredToday).sort()).toEqual([
@@ -251,7 +261,7 @@ describe("رحلة الشحنة", () => {
     await run(number, [[basraManager, "correct_delivery", { note: "ضغط تسليم بالغلط" }]]);
     expect(await get(admin, number)).toMatchObject({ status: "out_for_delivery" });
     const corrected = (await ok(admin, "GET", "/api/overview")) as Overview;
-    expect(corrected.today.collected).toBe(before.today.collected);
+    expect(corrected.flow.collected).toBe(before.flow.collected);
   });
 
   test("الراجع يعود إلى فرعه ثم إلى التاجر", async () => {
@@ -405,6 +415,14 @@ describe("كل فرع يرى شحناته", () => {
       (await ok(cookie, "GET", "/api/merchants")).items.map((m: { id: number }) => m.id);
     expect(await names(najafManager)).toEqual([listed, shop]);
     expect(await names(mosulManager)).toEqual([mosulShop]);
+    const url = `/api/merchants/${listed}`;
+    expect((await w.call(najafManager, "PATCH", url, { isActive: false })).statusCode).toBe(422);
+    await ok(najafManager, "PATCH", url, { isActive: false, stopReason: "ديون" });
+    const stopped = await w.call(najafOps, "POST", "/api/shipments", body({ merchantId: listed }));
+    expect(stopped.json().fields.merchantId).toBe("التاجر متوقف");
+    await ok(najafManager, "PATCH", url, { isActive: true });
+    const [again] = (await ok(najafManager, "GET", "/api/merchants")).items;
+    expect(again).toMatchObject({ isActive: true, stopReason: null });
     const other = await w.call(najafOps, "POST", "/api/shipments", body({ merchantId: mosulShop }));
     expect(other.json().fields.merchantId).toBeTruthy();
   });

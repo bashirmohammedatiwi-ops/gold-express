@@ -2,6 +2,8 @@ export const AUDIT_ACTIONS = {
   "auth.login": "دخل إلى النظام",
   "auth.login_failed": "محاولة دخول فاشلة",
   "auth.locked": "أُوقف الدخول مؤقتاً بعد محاولات كثيرة",
+  "auth.mfa_failed": "كتب رمز تحقق خاطئاً بعد كلمة سر صحيحة",
+  "auth.password_failed": "كتب كلمة سره الحالية خطأ",
   "auth.logout": "خرج من النظام",
   "auth.password_changed": "غيّر كلمة السر",
   "auth.mfa_enabled": "فعّل التحقق بخطوتين",
@@ -27,6 +29,17 @@ export const AUDIT_ACTIONS = {
   "price.shares_set": "حدد قياس أداء الفروع",
   "shipment.phone_revealed": "كشف رقم الزبون",
 } as const;
+/** ما يهم صاحب الحساب أن يراه في صفحة حسابه */
+export const SECURITY_ACTIONS = [
+  "auth.login_failed",
+  "auth.locked",
+  "auth.mfa_failed",
+  "auth.password_failed",
+  "auth.recovery_code_used",
+  "user.password_reset",
+  "user.mfa_reset",
+] as const satisfies readonly (keyof typeof AUDIT_ACTIONS)[];
+
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
 export const AUDIT_ACTION_CODES = Object.keys(AUDIT_ACTIONS) as [AuditAction, ...AuditAction[]];
 
@@ -45,6 +58,9 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   station: "المحطة",
   kind: "النوع",
   center: "الموقع",
+  goodsType: "نوع البضاعة",
+  allowOpen: "فتح الطرد قبل الدفع",
+  stopReason: "سبب الإيقاف",
   priceList: "قائمة الأسعار",
   origin: "من فرع",
   fee: "الأجرة",

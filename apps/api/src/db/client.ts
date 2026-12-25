@@ -35,6 +35,19 @@ export class Db {
     return this.#scoped("system", "", null, null, null, run);
   }
 
+  /** حساب المالك يتجاوز سياسات العزل كلها بصمت، لذلك لا يعمل السيرفر به */
+  async assertLimitedAccount(): Promise<void> {
+    const { rows } = await this.#pool.query<{ unsafe: boolean }>(`
+      select r.rolsuper or r.rolbypassrls or exists (
+        select 1 from pg_class c
+        where c.relnamespace = 'public'::regnamespace and pg_has_role(r.oid, c.relowner, 'member')
+      ) as unsafe
+      from pg_roles r where r.rolname = current_user`);
+    if (rows[0]?.unsafe !== false) {
+      throw new Error("DATABASE_URL must use the limited dahab_app account, not the owner");
+    }
+  }
+
   async ping(): Promise<void> {
     await this.#pool.query("select 1");
   }
@@ -61,4 +74,20 @@ export class Db {
       return run(tx);
     });
   }
+}
+
+/**
+ * ينفذ جزءاً من المعاملة بصلاحية النظام ثم يعيد نطاق المستخدم.
+ * لأسرار الدخول فقط، وبعد أن يفحص الكود حق المستخدم. الخطأ يلغي المعاملة كلها.
+ */
+export async function elevated<T>(tx: Tx, run: () => Promise<T>): Promise<T> {
+  const { rows } = await tx.execute<{ scope: string }>(
+    sql`select current_setting('app.scope') as scope`,
+  );
+  const setScope = (scope: string) =>
+    tx.execute(sql`select set_config('app.scope', ${scope}, true)`);
+  await setScope("system");
+  const result = await run();
+  await setScope(rows[0]?.scope ?? "");
+  return result;
 }

@@ -10,6 +10,25 @@ create or replace function app_sees_all() returns boolean language sql stable
 create function app_is_staff() returns boolean language sql stable
   as $$ select coalesce(app_role() not in ('merchant', 'partner'), false) $$;
 --> statement-breakpoint
+-- مديرو المستويات الثلاثة
+create function app_is_manager() returns boolean language sql stable
+  as $$ select coalesce(app_role() in ('hq_admin', 'region_manager', 'branch_manager'), false) $$;
+--> statement-breakpoint
+-- ما يخص الشركة كلها، كالفروع والأسعار، تكتبه الإدارة العامة وحدها
+create function app_is_admin() returns boolean language sql stable
+  as $$ select coalesce(app_scope() = 'system'
+    or (app_scope() = 'company' and app_role() = 'hq_admin'), false) $$;
+--> statement-breakpoint
+-- نسخة من GRANTABLE_ROLES في access.ts، ويقارنهما اختبار
+create function app_can_grant(p_role text) returns boolean language sql stable
+  as $$ select coalesce(case app_role()
+    when 'hq_admin' then true
+    when 'region_manager' then p_role in
+      ('branch_manager', 'operations', 'accountant', 'support', 'courier', 'merchant')
+    when 'branch_manager' then p_role in
+      ('operations', 'accountant', 'support', 'courier', 'merchant')
+  end, false) $$;
+--> statement-breakpoint
 -- فروع نطاق المستخدم. تُحسب مرة واحدة لكل استعلام
 create function app_branch_ids() returns integer[] language sql stable
   as $$ select case app_scope()
@@ -17,36 +36,138 @@ create function app_branch_ids() returns integer[] language sql stable
     when 'region' then array(select b.id from branches b where b.region_id = app_region_id())
     else '{}'::integer[] end $$;
 --> statement-breakpoint
+drop policy regions_insert on regions;
+--> statement-breakpoint
+drop policy regions_update on regions;
+--> statement-breakpoint
+create policy regions_insert on regions for insert with check ((select app_is_admin()));
+--> statement-breakpoint
+create policy regions_update on regions for update using ((select app_is_admin()));
+--> statement-breakpoint
+drop policy branches_insert on branches;
+--> statement-breakpoint
+drop policy branches_update on branches;
+--> statement-breakpoint
+create policy branches_insert on branches for insert with check ((select app_is_admin()));
+--> statement-breakpoint
+create policy branches_update on branches for update using ((select app_is_admin()));
+--> statement-breakpoint
+-- ─── المستخدمون: القراءة أوسع من الكتابة ───
+drop policy users_in_scope on users;
+--> statement-breakpoint
+create policy users_read on users for select using (
+  (select app_sees_all())
+  or id = (select app_user_id())
+  or ((select app_is_staff()) and (
+    branch_id = any ((select app_branch_ids())::integer[])
+    or ((select app_scope()) = 'region' and region_id = (select app_region_id()))
+  ))
+);
+--> statement-breakpoint
+-- الشرط على الصف قبل التعديل وبعده: لا يرفع أحد نفسه، ولا يمس من هو فوقه
+create policy users_insert on users for insert with check (
+  (select app_scope()) = 'system'
+  or (app_can_grant(role) and (
+    (select app_sees_all())
+    or branch_id = any ((select app_branch_ids())::integer[])
+    or ((select app_scope()) = 'region' and region_id = (select app_region_id()))
+  ))
+);
+--> statement-breakpoint
+create policy users_update on users for update using (
+  (select app_scope()) = 'system'
+  or (id <> (select app_user_id()) and app_can_grant(role) and (
+    (select app_sees_all())
+    or branch_id = any ((select app_branch_ids())::integer[])
+    or ((select app_scope()) = 'region' and region_id = (select app_region_id()))
+  ))
+);
+--> statement-breakpoint
+-- ─── أسرار الدخول: للنظام وحده ───
+drop policy sessions_of_visible_users on sessions;
+--> statement-breakpoint
+create policy sessions_system on sessions for all using ((select app_scope()) = 'system');
+--> statement-breakpoint
+drop policy recovery_codes_of_visible_users on recovery_codes;
+--> statement-breakpoint
+create policy recovery_codes_system on recovery_codes for all
+  using ((select app_scope()) = 'system');
+--> statement-breakpoint
+alter table user_secrets enable row level security;
+--> statement-breakpoint
+create policy user_secrets_system on user_secrets for all
+  using ((select app_scope()) = 'system');
+--> statement-breakpoint
+alter table known_devices enable row level security;
+--> statement-breakpoint
+create policy known_devices_system on known_devices for all
+  using ((select app_scope()) = 'system');
+--> statement-breakpoint
+alter table login_throttle enable row level security;
+--> statement-breakpoint
+create policy login_throttle_system on login_throttle for all
+  using ((select app_scope()) = 'system');
+--> statement-breakpoint
+alter table processed_requests enable row level security;
+--> statement-breakpoint
+create policy processed_requests_own on processed_requests for all
+  using ((select app_scope()) = 'system' or actor_id = (select app_user_id()));
+--> statement-breakpoint
+-- لا يكتب أحد في السجل باسم غيره أو في سجل فرع آخر
+drop policy audit_append on audit_log;
+--> statement-breakpoint
+create policy audit_append on audit_log for insert with check (
+  (select app_scope()) = 'system'
+  or (actor_id = (select app_user_id()) and (
+    (select app_sees_all())
+    or ((select app_is_staff()) and (
+      branch_id = any ((select app_branch_ids())::integer[])
+      or ((select app_scope()) = 'region' and region_id = (select app_region_id()))
+    ))
+  ))
+);
+--> statement-breakpoint
 -- أسماء الفروع ليست سراً: الشحنة القادمة من بغداد يظهر اسم فرعها في النجف
 create view branch_directory as select id, code, name from branches;
 --> statement-breakpoint
 alter table stations enable row level security;
 --> statement-breakpoint
-create policy stations_in_scope on stations for all
-  using ((select app_sees_all()) or branch_id = any ((select app_branch_ids())::integer[]));
+create policy stations_read on stations for select using (
+  (select app_sees_all())
+  or ((select app_is_staff()) and branch_id = any ((select app_branch_ids())::integer[]))
+);
+--> statement-breakpoint
+create policy stations_write on stations for all using (
+  (select app_is_admin())
+  or ((select app_is_manager()) and branch_id = any ((select app_branch_ids())::integer[]))
+);
 --> statement-breakpoint
 alter table merchants enable row level security;
 --> statement-breakpoint
-create policy merchants_in_scope on merchants for all using (
+create policy merchants_read on merchants for select using (
   (select app_sees_all())
   or ((select app_is_staff()) and branch_id = any ((select app_branch_ids())::integer[]))
+);
+--> statement-breakpoint
+create policy merchants_write on merchants for all using (
+  (select app_is_admin())
+  or ((select app_is_manager()) and branch_id = any ((select app_branch_ids())::integer[]))
 );
 --> statement-breakpoint
 alter table areas enable row level security;
 --> statement-breakpoint
 create policy areas_read on areas for select using ((select app_scope()) is not null);
 --> statement-breakpoint
-create policy areas_insert on areas for insert with check ((select app_sees_all()));
+create policy areas_insert on areas for insert with check ((select app_is_admin()));
 --> statement-breakpoint
-create policy areas_update on areas for update
-  using ((select app_sees_all())) with check ((select app_sees_all()));
+create policy areas_update on areas for update using ((select app_is_admin()));
 --> statement-breakpoint
 alter table price_lists enable row level security;
 --> statement-breakpoint
 create policy price_lists_read on price_lists for select
   using ((select app_sees_all()) or (select app_is_staff()));
 --> statement-breakpoint
-create policy price_lists_insert on price_lists for insert with check ((select app_sees_all()));
+create policy price_lists_insert on price_lists for insert with check ((select app_is_admin()));
 --> statement-breakpoint
 alter table prices enable row level security;
 --> statement-breakpoint
@@ -56,14 +177,14 @@ create policy prices_read on prices for select using (
     and (merchant_id is null or merchant_id in (select m.id from merchants m)))
 );
 --> statement-breakpoint
-create policy prices_insert on prices for insert with check ((select app_sees_all()));
+create policy prices_insert on prices for insert with check ((select app_is_admin()));
 --> statement-breakpoint
 alter table fee_shares enable row level security;
 --> statement-breakpoint
 create policy fee_shares_read on fee_shares for select
   using ((select app_sees_all()) or (select app_is_staff()));
 --> statement-breakpoint
-create policy fee_shares_insert on fee_shares for insert with check ((select app_sees_all()));
+create policy fee_shares_insert on fee_shares for insert with check ((select app_is_admin()));
 --> statement-breakpoint
 -- الشحنة يراها فرع المصدر، وفرع الوجهة، والفرع الموجودة فيه، والفرع القادمة إليه
 alter table shipments enable row level security;
@@ -84,8 +205,11 @@ create policy shipment_events_read on shipment_events for select using (
   (select app_sees_all()) or exists (select 1 from shipments s where s.id = shipment_id)
 );
 --> statement-breakpoint
-create policy shipment_events_append on shipment_events for insert
-  with check ((select app_scope()) is not null);
+create policy shipment_events_append on shipment_events for insert with check (
+  (select app_scope()) = 'system'
+  or (actor_id = (select app_user_id())
+    and exists (select 1 from shipments s where s.id = shipment_id))
+);
 --> statement-breakpoint
 alter table branch_days enable row level security;
 --> statement-breakpoint
@@ -163,7 +287,11 @@ grant execute on function merchant_ids_named(text) to dahab_app;
 create function bump_branch_day(
   p_at timestamptz, p_branch integer, p_created integer, p_out integer, p_delivered integer,
   p_failed integer, p_returned integer, p_collected bigint
-) returns void language sql security definer set search_path = public as $$
+) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not (app_is_staff() or coalesce(app_scope() = 'system', false)) then
+    raise exception 'not allowed';
+  end if;
   insert into branch_days as d
     (day, branch_id, created, out_for_delivery, delivered, failed, returned, collected)
   values ((p_at at time zone 'Asia/Baghdad')::date, p_branch,
@@ -174,8 +302,8 @@ create function bump_branch_day(
     delivered = d.delivered + excluded.delivered,
     failed = d.failed + excluded.failed,
     returned = d.returned + excluded.returned,
-    collected = d.collected + excluded.collected
-$$;
+    collected = d.collected + excluded.collected;
+end $$;
 --> statement-breakpoint
 revoke all on function
   bump_branch_day(timestamptz, integer, integer, integer, integer, integer, integer, bigint)
@@ -197,3 +325,10 @@ grant select, insert, update on stations, merchants, areas, shipments to dahab_a
 grant select, insert on price_lists, prices, fee_shares, shipment_events to dahab_app;
 --> statement-breakpoint
 grant select, insert, update, delete on processed_requests to dahab_app;
+--> statement-breakpoint
+grant select, insert, update on user_secrets to dahab_app;
+--> statement-breakpoint
+grant select, insert, update, delete on known_devices to dahab_app;
+--> statement-breakpoint
+-- الجلسات المنتهية تُحذف بعد شهر
+grant delete on sessions to dahab_app;

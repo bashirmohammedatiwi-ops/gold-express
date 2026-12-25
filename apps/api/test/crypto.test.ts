@@ -33,8 +33,10 @@ describe("رمز التحقق بخطوتين", () => {
 test("السر المشفر لا يُفتح بمفتاح آخر", () => {
   const stored = encryptSecret(SECRET, Buffer.alloc(32, 1));
   expect(stored).not.toContain(SECRET);
-  expect(decryptSecret(stored, Buffer.alloc(32, 1))).toBe(SECRET);
-  expect(() => decryptSecret(stored, Buffer.alloc(32, 2))).toThrow();
+  expect(decryptSecret(stored, [Buffer.alloc(32, 1)])).toBe(SECRET);
+  expect(() => decryptSecret(stored, [Buffer.alloc(32, 2)])).toThrow();
+  // أثناء تبديل المفتاح: الجديد أولاً ثم القديم
+  expect(decryptSecret(stored, [Buffer.alloc(32, 2), Buffer.alloc(32, 1)])).toBe(SECRET);
 });
 
 test("كلمة السر المؤقتة سهلة القراءة ولا تتكرر", () => {

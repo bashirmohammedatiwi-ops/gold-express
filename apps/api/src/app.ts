@@ -18,7 +18,7 @@ import { Db } from "./db/client.ts";
 import type { RequestMeta } from "./lib/actor.ts";
 import { AppError, forbidden, fromUniqueViolation, unauthenticated } from "./lib/errors.ts";
 import { AuditService } from "./modules/audit.service.ts";
-import { type Auth, AuthService, SESSION_HOURS } from "./modules/auth.service.ts";
+import { type Auth, AuthService, DEVICE_DAYS, SESSION_HOURS } from "./modules/auth.service.ts";
 import { CatalogService } from "./modules/catalog.service.ts";
 import { labelsPage } from "./modules/label.ts";
 import { OrgService } from "./modules/org.service.ts";
@@ -32,6 +32,8 @@ declare module "fastify" {
 }
 
 const COOKIE = "dahab_session";
+const DEVICE_COOKIE = "dahab_device";
+const CLEAN_UP_EVERY = 3_600_000;
 const ok = z.object({ ok: z.literal(true) });
 const done = { ok: true } as const;
 
@@ -48,7 +50,10 @@ const actorOf = (request: FastifyRequest) => authOf(request).actor;
 
 export async function buildApp(config: Config) {
   const db = new Db(config.DATABASE_URL);
-  const auth = new AuthService(db, config.SECRETS_KEY);
+  const auth = new AuthService(db, [
+    config.SECRETS_KEY,
+    ...(config.SECRETS_KEY_OLD ? [config.SECRETS_KEY_OLD] : []),
+  ]);
   const org = new OrgService(db);
   const people = new UsersService(db);
   const audit = new AuditService(db);
@@ -56,7 +61,7 @@ export async function buildApp(config: Config) {
   const parcels = new ShipmentsService(db, config.WEB_ORIGIN);
 
   const app = Fastify({
-    trustProxy: config.TRUST_PROXY,
+    trustProxy: config.TRUST_PROXY || false,
     bodyLimit: 256 * 1024,
     logger:
       config.NODE_ENV === "test"
@@ -65,7 +70,14 @@ export async function buildApp(config: Config) {
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
-  app.addHook("onClose", () => db.close());
+  await db.assertLimitedAccount();
+  const cleaning = setInterval(() => {
+    auth.cleanUp().catch((error) => app.log.error(error, "clean up failed"));
+  }, CLEAN_UP_EVERY).unref();
+  app.addHook("onClose", () => {
+    clearInterval(cleaning);
+    return db.close();
+  });
 
   await app.register(helmet);
   await app.register(cookie);
@@ -142,6 +154,10 @@ export async function buildApp(config: Config) {
     sameSite: "strict",
     secure: config.NODE_ENV === "production",
   } as const;
+  const remember = (reply: FastifyReply, device: string | null) => {
+    if (device === null) return;
+    reply.setCookie(DEVICE_COOKIE, device, { ...cookieOptions, maxAge: DEVICE_DAYS * 86_400 });
+  };
   const signOut = (reply: FastifyReply) => reply.clearCookie(COOKIE, cookieOptions);
 
   app.get("/api/health", { schema: { response: { 200: ok } } }, async () => {
@@ -158,7 +174,9 @@ export async function buildApp(config: Config) {
     },
     async (request, reply) => {
       const { phone, password } = request.body;
-      const token = await auth.login(phone, password, metaOf(request));
+      const known = request.cookies[DEVICE_COOKIE];
+      const { token, device } = await auth.login(phone, password, known, metaOf(request));
+      remember(reply, device);
       reply.setCookie(COOKIE, token, { ...cookieOptions, maxAge: SESSION_HOURS * 3600 });
       return done;
     },
@@ -171,8 +189,8 @@ export async function buildApp(config: Config) {
   app.post(
     "/api/auth/mfa",
     { onRequest: signedIn, schema: { body: c.mfaBody, response: { 200: ok } } },
-    async (request) => {
-      await auth.verifyMfa(authOf(request), request.body.code, metaOf(request));
+    async (request, reply) => {
+      remember(reply, await auth.verifyMfa(authOf(request), request.body.code, metaOf(request)));
       return done;
     },
   );
@@ -190,8 +208,11 @@ export async function buildApp(config: Config) {
   );
   app.post(
     "/api/auth/mfa/setup",
-    { onRequest: atStage("setup_mfa", "ready"), schema: { response: { 200: c.mfaSetupSchema } } },
-    async (request) => auth.startMfaSetup(authOf(request)),
+    {
+      onRequest: atStage("setup_mfa", "ready"),
+      schema: { body: c.mfaSetupBody, response: { 200: c.mfaSetupSchema } },
+    },
+    async (request) => auth.startMfaSetup(authOf(request), request.body.password, metaOf(request)),
   );
   app.post(
     "/api/auth/mfa/enable",
@@ -199,9 +220,11 @@ export async function buildApp(config: Config) {
       onRequest: atStage("setup_mfa", "ready"),
       schema: { body: c.mfaBody, response: { 200: c.recoveryCodesSchema } },
     },
-    async (request) => ({
-      recoveryCodes: await auth.enableMfa(authOf(request), request.body.code, metaOf(request)),
-    }),
+    async (request, reply) => {
+      const result = await auth.enableMfa(authOf(request), request.body.code, metaOf(request));
+      remember(reply, result.device);
+      return { recoveryCodes: result.recoveryCodes };
+    },
   );
   app.post(
     "/api/auth/logout",
@@ -216,6 +239,11 @@ export async function buildApp(config: Config) {
     "/api/auth/sessions",
     { onRequest: ready, schema: { response: { 200: z.array(c.sessionSchema) } } },
     async (request) => auth.listSessions(authOf(request)),
+  );
+  app.get(
+    "/api/auth/security",
+    { onRequest: ready, schema: { response: { 200: z.array(c.securityEventSchema) } } },
+    async (request) => auth.securityEvents(authOf(request)),
   );
   app.delete(
     "/api/auth/sessions/:id",
@@ -234,7 +262,15 @@ export async function buildApp(config: Config) {
       onRequest: allow("dashboard.use"),
       schema: { querystring: c.overviewQuery, response: { 200: c.overviewSchema } },
     },
-    async (request) => org.overview(actorOf(request), request.query.branchId),
+    async (request) => org.overview(actorOf(request), request.query),
+  );
+  app.get(
+    "/api/overview/branches",
+    {
+      onRequest: allow("branches.read"),
+      schema: { querystring: c.branchBoardQuery, response: { 200: c.branchBoardSchema } },
+    },
+    async (request) => org.branchBoard(actorOf(request), request.query),
   );
   app.get(
     "/api/regions",

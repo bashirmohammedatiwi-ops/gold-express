@@ -10,28 +10,30 @@ import type {
 } from "@dahab/shared";
 import {
   canGrant,
+  MFA_REQUIRED_ROLES,
   normalizeIraqiMobile,
   ROLE_LABELS,
+  requiresMfa,
   SCOPE_LABELS,
   toLatinDigits,
 } from "@dahab/shared";
-import { and, desc, eq, ilike, isNull, lt, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, lt, ne, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../db/client.ts";
-import {
-  branches,
-  loginThrottle,
-  recoveryCodes,
-  regions,
-  sessions,
-  stations,
-  users,
-} from "../db/schema.ts";
+import { branches, regions, stations, users } from "../db/schema.ts";
 import type { Actor, RequestMeta } from "../lib/actor.ts";
 import { changes, writeAudit } from "../lib/audit.ts";
 import { hashPassword, temporaryPassword } from "../lib/crypto.ts";
-import { forbidden, invalidField, notFound } from "../lib/errors.ts";
+import { AppError, forbidden, invalidField, notFound } from "../lib/errors.ts";
 import { escapeLike, usersInScope } from "./scope.ts";
+import {
+  createSecrets,
+  deleteRecoveryCodes,
+  endSessions,
+  readSecrets,
+  updateSecrets,
+} from "./secrets.ts";
+import { clearLoginAttempts, clearMfaAttempts } from "./throttle.ts";
 
 const PAGE = 50;
 
@@ -103,6 +105,13 @@ function selectUsers(tx: Tx, where: SQL | undefined) {
     .where(where);
 }
 
+const secondPerson = () =>
+  new AppError(
+    409,
+    "second_person",
+    "أنت من نفذ الإجراء الآخر على هذا الحساب، فيجب أن ينفذ هذا شخص غيرك",
+  );
+
 export class UsersService {
   readonly #db: Db;
 
@@ -126,6 +135,10 @@ export class UsersService {
       if (query.role) conditions.push(eq(users.role, query.role));
       if (query.branchId) conditions.push(eq(users.branchId, query.branchId));
       if (query.status) conditions.push(eq(users.isActive, query.status === "active"));
+      if (query.pending === "mfa") {
+        conditions.push(isNull(users.mfaEnabledAt), inArray(users.role, [...MFA_REQUIRED_ROLES]));
+      }
+      if (query.pending === "first_login") conditions.push(isNull(users.lastLoginAt));
       if (query.cursor) conditions.push(lt(users.id, query.cursor));
 
       const rows = await selectUsers(tx, and(...conditions))
@@ -147,11 +160,14 @@ export class UsersService {
     return this.#db.asActor(actor, async (tx) => {
       await this.#assertCanGrant(tx, actor, input);
       const password = temporaryPassword();
-      const [created] = await tx
-        .insert(users)
-        .values({ ...input, passwordHash: await hashPassword(password) })
-        .returning({ id: users.id });
-      const row = await this.#load(tx, actor, created?.id ?? "");
+      const [created] = await tx.insert(users).values(input).returning({ id: users.id });
+      if (!created) throw new Error("insert returned no row");
+      await createSecrets(tx, {
+        userId: created.id,
+        passwordHash: await hashPassword(password),
+        passwordIssuedBy: actor.id,
+      });
+      const row = await this.#load(tx, actor, created.id);
       await writeAudit(tx, meta, {
         ...this.#event(actor, row),
         action: "user.created",
@@ -173,13 +189,17 @@ export class UsersService {
       if (placement) await this.#assertCanGrant(tx, actor, placement);
       const values = { ...fields, ...placement };
       if (Object.keys(values).length === 0) return toView(actor, before);
+      const leavesAdmin =
+        before.user.role === "hq_admin" &&
+        (input.isActive === false || (placement !== undefined && placement.role !== "hq_admin"));
+      if (leavesAdmin) await this.#assertAnotherAdmin(tx, id);
 
       await tx.update(users).set(values).where(eq(users.id, id));
       const after = await this.#load(tx, actor, id);
       const diff = changes(describe(before), describe(after));
       if (!diff) return toView(actor, after);
 
-      if (placement || input.isActive === false) await this.#endSessions(tx, id);
+      if (placement || input.isActive === false) await endSessions(tx, id);
       await writeAudit(tx, meta, { ...this.#event(actor, after), action: "user.updated", ...diff });
       const left = before.user.branchId;
       if (left !== null && left !== after.user.branchId) {
@@ -195,13 +215,17 @@ export class UsersService {
   resetPassword(actor: Actor, id: string, meta: RequestMeta): Promise<UserWithPassword> {
     return this.#db.asActor(actor, async (tx) => {
       const row = await this.#lockManageable(tx, actor, id);
+      const secrets = await readSecrets(tx, id);
+      const awaitsMfa = row.user.mfaEnabledAt === null && requiresMfa(row.user.role);
+      if (awaitsMfa && secrets?.mfaResetBy === actor.id) throw secondPerson();
       const password = temporaryPassword();
-      await tx
-        .update(users)
-        .set({ passwordHash: await hashPassword(password), mustChangePassword: true })
-        .where(eq(users.id, id));
-      await tx.delete(loginThrottle).where(eq(loginThrottle.key, `login:${row.user.phone}`));
-      await this.#endSessions(tx, id);
+      await updateSecrets(tx, id, {
+        passwordHash: await hashPassword(password),
+        passwordIssuedBy: actor.id,
+      });
+      await tx.update(users).set({ mustChangePassword: true }).where(eq(users.id, id));
+      await clearLoginAttempts(tx, row.user.phone);
+      await endSessions(tx, id, { forget: true });
       await writeAudit(tx, meta, { ...this.#event(actor, row), action: "user.password_reset" });
       return {
         user: toView(actor, await this.#load(tx, actor, id)),
@@ -213,13 +237,21 @@ export class UsersService {
   resetMfa(actor: Actor, id: string, meta: RequestMeta): Promise<User> {
     return this.#db.asActor(actor, async (tx) => {
       const row = await this.#lockManageable(tx, actor, id);
-      await tx
-        .update(users)
-        .set({ totpSecret: null, totpLastStep: null, mfaEnabledAt: null })
-        .where(eq(users.id, id));
-      await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, id));
-      await tx.delete(loginThrottle).where(eq(loginThrottle.key, `mfa:${id}`));
-      await this.#endSessions(tx, id);
+      if (requiresMfa(row.user.role)) {
+        // من يصدر كلمة السر ويلغي الخطوتين معاً يستطيع الدخول باسم المحاسب
+        if (actor.role !== "hq_admin") {
+          throw forbidden("إعادة ضبط الخطوتين لهذا الدور بيد الإدارة العامة");
+        }
+        const secrets = await readSecrets(tx, id);
+        if (row.user.mustChangePassword && secrets?.passwordIssuedBy === actor.id) {
+          throw secondPerson();
+        }
+      }
+      await updateSecrets(tx, id, { totpSecret: null, totpLastStep: null, mfaResetBy: actor.id });
+      await tx.update(users).set({ mfaEnabledAt: null }).where(eq(users.id, id));
+      await deleteRecoveryCodes(tx, id);
+      await clearMfaAttempts(tx, id);
+      await endSessions(tx, id, { forget: true });
       await writeAudit(tx, meta, { ...this.#event(actor, row), action: "user.mfa_reset" });
       return toView(actor, await this.#load(tx, actor, id));
     });
@@ -245,10 +277,23 @@ export class UsersService {
     }
     if (target.regionId !== null) {
       const [region] = await tx.select().from(regions).where(eq(regions.id, target.regionId));
-      if (!region) throw invalidField("regionId", "الإقليم غير موجود");
+      if (!region?.isActive) throw invalidField("regionId", "الإقليم غير موجود أو متوقف");
     }
     if (!canGrant(actor, { ...target, branchRegionId })) {
       throw forbidden("لا تستطيع منح دور أعلى من صلاحيتك أو نطاق أوسع من نطاقك");
+    }
+  }
+
+  /** القفل يجعل إيقاف مديرين عامين في اللحظة نفسها بالدور، فيرى الثاني أثر الأول */
+  async #assertAnotherAdmin(tx: Tx, leavingId: string): Promise<void> {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hq_admins'))`);
+    const [other] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.role, "hq_admin"), users.isActive, ne(users.id, leavingId)))
+      .limit(1);
+    if (!other) {
+      throw new AppError(409, "last_admin", "يجب أن يبقى مدير عام واحد فعال على الأقل");
     }
   }
 
@@ -264,13 +309,6 @@ export class UsersService {
     const [row] = await selectUsers(tx, and(eq(users.id, id), usersInScope(actor)));
     if (!row) throw notFound("المستخدم");
     return row;
-  }
-
-  #endSessions(tx: Tx, userId: string) {
-    return tx
-      .update(sessions)
-      .set({ revokedAt: new Date() })
-      .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
   }
 
   #event(actor: Actor, row: Joined) {
