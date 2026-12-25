@@ -54,6 +54,7 @@ export * from "./early-pay.ts";
 export * from "./follow-ups.ts";
 export * from "./format.ts";
 export * from "./governorates.ts";
+export * from "./merchant-team.ts";
 export * from "./money.ts";
 export * from "./phone.ts";
 export * from "./problems.ts";
