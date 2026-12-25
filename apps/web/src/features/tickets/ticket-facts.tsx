@@ -9,6 +9,7 @@ import {
 } from "@dahab/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { EventList } from "@/components/event-list";
 import { Lines, textLink } from "@/components/ui";
 import { formatMoment } from "@/lib/format";
 
@@ -44,20 +45,9 @@ export function TicketFacts({ ticket }: { ticket: TicketDetail }) {
   );
 }
 
-/** الأحدث أولاً */
 export const TicketEvents = ({ events }: { events: TicketEvent[] }) => (
-  <ol aria-label="ما قيل" className="divide-y divide-line">
-    {events.toReversed().map(({ id, at, kind, actorName, note }) => (
-      <li key={id} className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3">
-        <div className="min-w-0">
-          <p className="font-semibold">{TICKET_EVENTS[kind]}</p>
-          <p className="text-xs text-muted">{actorName ?? "النظام"}</p>
-          {note && <p className="mt-1 wrap-anywhere">{note}</p>}
-        </div>
-        <time dateTime={at} className="text-xs text-muted">
-          {formatMoment(at)}
-        </time>
-      </li>
-    ))}
-  </ol>
+  <EventList
+    label="ما قيل"
+    events={events.map((event) => ({ ...event, title: TICKET_EVENTS[event.kind] }))}
+  />
 );

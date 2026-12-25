@@ -12,6 +12,7 @@ import {
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { EventList } from "@/components/event-list";
 import { Badge, BigAmount, Button, Lines, More, Notice, WorkPanel } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { chargeQuery } from "@/lib/work-queries";
@@ -128,24 +129,13 @@ function linesOf(charge: Charge): [string, string][] {
   return lines;
 }
 
-/** الأحدث أولاً */
 function ChargeEvents({ id }: { id: number }) {
   const events = useQuery(chargeQuery(id)).data?.events ?? [];
   return (
-    <ol aria-label="ما حدث في الإجراء" className="divide-y divide-line">
-      {events.toReversed().map((event) => (
-        <li key={event.id} className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3">
-          <div className="min-w-0">
-            <p className="font-semibold">{titleOf(event)}</p>
-            <p className="text-xs text-muted">{event.actorName ?? "النظام"}</p>
-            {event.note && <p className="mt-1 wrap-anywhere">{event.note}</p>}
-          </div>
-          <time dateTime={event.at} className="text-xs text-muted">
-            {formatMoment(event.at)}
-          </time>
-        </li>
-      ))}
-    </ol>
+    <EventList
+      label="ما حدث في الإجراء"
+      events={events.map((event) => ({ ...event, title: titleOf(event) }))}
+    />
   );
 }
 
