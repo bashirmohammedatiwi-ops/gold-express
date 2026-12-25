@@ -11,11 +11,13 @@ select b.id, p.id, '2024-01-01' from branches b, parties p;
 
 insert into users (full_name, phone, must_change_password, role, scope, branch_id, employer_id)
 select 'موظف ' || b.id || ' ' || i, '077' || lpad((b.id * 100 + i)::text, 8, '0'), false,
-  case when i = 1 then 'branch_manager' when i <= 6 then 'operations' when i <= 10 then 'support'
+  case when i = 1 then 'branch_manager' when i <= 3 then 'accountant' when i <= 6 then 'operations' when i <= 10 then 'support'
     else 'courier' end, 'branch', b.id, p.id
 from branches b, generate_series(1, 50) i, parties p;
 insert into users (full_name, phone, must_change_password, role, scope, employer_id)
-select 'المدير العام', '07700000001', false, 'hq_admin', 'company', id from parties;
+select n.name, n.phone, false, n.role, 'company', p.id
+from parties p, (values ('المدير العام', '07700000001', 'hq_admin'),
+  ('محاسب الإدارة', '07700000008', 'accountant')) n (name, phone, role);
 
 insert into areas (governorate, name, is_center, branch_id)
 select b.governorate, 'منطقة ' || b.id || ' ' || i, i <= 3, b.id

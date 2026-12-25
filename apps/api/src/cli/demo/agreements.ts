@@ -1,30 +1,8 @@
 /** سعران متفق عليهما: واحد سارٍ وواحد ينتظر الموافقة. يمران من الخدمة نفسها، فلهما سجل وموافقة */
-import { DEFAULT_ROLES } from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
-import type { Actor } from "../../lib/actor.ts";
 import { AgreementsService } from "../../modules/agreements/agreements.service.ts";
+import { actorFrom, META } from "./actors.ts";
 import type { DemoUser } from "./company.ts";
-
-const META = { ip: "127.0.0.1", userAgent: null };
-
-function actorFrom(user: DemoUser): Actor {
-  const role = DEFAULT_ROLES.find(({ key }) => key === user.role);
-  if (!role) throw new Error(`no role ${user.role}`);
-  const { id, fullName, scope, regionId, branchId, stationId } = user;
-  const { permissions, grants } = role;
-  return {
-    id,
-    fullName,
-    role: role.key,
-    scope,
-    regionId,
-    branchId,
-    branchRegionId: null,
-    stationId,
-    permissions,
-    grants,
-  };
-}
 
 export async function addAgreements(
   db: Db,

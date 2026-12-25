@@ -1,0 +1,148 @@
+/** ما ينتظر الناس في شاشات المال اليوم. يمر كله من الخدمات نفسها، فله سجله وقيوده */
+import { isoDayOf, notesOf } from "@dahab/shared";
+import type { Db } from "../../db/client.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { balance } from "../../lib/ledger.ts";
+import { BoxFlagsService } from "../../modules/branch-cash/box-flags.service.ts";
+import { ClosingsService } from "../../modules/cash/closings.service.ts";
+import { cashDesk } from "../../modules/cash/desk.ts";
+import { EarlyPayService } from "../../modules/early-pay/early-pay.service.ts";
+import { ExpensesService } from "../../modules/expenses/expenses.service.ts";
+import { checkLedger } from "../../modules/ledger-checks/nightly.ts";
+import { PayoutsService } from "../../modules/payouts/payouts.service.ts";
+import { TransfersService } from "../../modules/transfers/transfers.service.ts";
+import { actorFrom, META } from "./actors.ts";
+import type { DemoCompany } from "./company.ts";
+
+const COMPANY_LIMIT = 50_000_000;
+const CEILING = 500_000;
+
+interface Scene {
+  db: Db;
+  admin: Actor;
+  treasurer: Actor;
+  /** موظفو النجف */
+  manager: Actor;
+  cashier: Actor;
+  supervisor: Actor;
+  courier: Actor;
+  najafId: number;
+  otherBranchId: number;
+}
+
+export async function addMoneyScenes(
+  db: Db,
+  { people, najaf, branches }: DemoCompany,
+  merchantIds: number[],
+): Promise<void> {
+  const basra = branches.find(({ code }) => code === "BSR");
+  if (!basra) throw new Error("no demo branch BSR");
+  const scene: Scene = {
+    db,
+    admin: actorFrom(people.admin),
+    treasurer: actorFrom(people.treasurer),
+    manager: actorFrom(people.najafManager),
+    cashier: actorFrom(people.najafCashier),
+    supervisor: actorFrom(people.najafSupervisor),
+    courier: actorFrom(people.najafCourier),
+    najafId: najaf.id,
+    otherBranchId: basra.id,
+  };
+  await addDifference(scene);
+  await addTransfers(scene);
+  await addPayouts(scene, merchantIds);
+  await addExpenses(scene);
+  await addFlag(scene);
+  await addEarlyPay(scene, merchantIds);
+  // يثبت أن ما كُتب جملة واحدة متوازن، ويظهر في شاشة الفحص
+  const results = await db.asSystem((tx) => checkLedger(tx, isoDayOf(new Date())));
+  const wrong = results.filter(({ failures }) => failures > 0);
+  if (wrong.length > 0) throw new Error(`demo ledger is wrong: ${JSON.stringify(wrong)}`);
+}
+
+/** مندوب نقص نقده 5,000 في عدّين، وأُقفل بحضور المشرف. وقضيته تنتظر قرار المدير */
+async function addDifference({ db, cashier, supervisor, najafId }: Scene): Promise<void> {
+  const closings = new ClosingsService(db);
+  const desk = await cashDesk(db, cashier, najafId);
+  const waiting = desk.find(({ state }) => state === "waiting");
+  if (!waiting) return;
+  const owner = { userId: waiting.courierId };
+  const expected = await db.asSystem(
+    async (tx) =>
+      (await balance(tx, "courier_cash", owner)) - (await balance(tx, "courier_commission", owner)),
+  );
+  const notes = notesOf(expected - 5000);
+  const { id } = await closings.count(cashier, waiting.courierId, notes, META);
+  await closings.count(cashier, waiting.courierId, notes, META);
+  await closings.witness(supervisor, id, "عُدّ مرتين أمامه", META);
+}
+
+/** توريد مختوم ينتظر شاهداً، وتمويل أمرت به الإدارة لفرع آخر */
+async function addTransfers(scene: Scene): Promise<void> {
+  const { db, admin, manager, cashier, supervisor, courier, najafId, otherBranchId } = scene;
+  const transfers = new TransfersService(db);
+  const remit = await transfers.create(manager, { kind: "remit", branchId: najafId }, META);
+  const box = await db.asSystem((tx) =>
+    balance(tx, "cash_box", { branchId: najafId, userId: cashier.id }),
+  );
+  await transfers.count(cashier, remit.id, notesOf(Math.max(1000, box - 500_000)));
+  await transfers.pack(cashier, remit.id, {
+    seal: "S-9001",
+    carrierId: courier.id,
+    witnessIds: [supervisor.id, manager.id],
+  });
+  await transfers.witness(supervisor, remit.id);
+  await transfers.create(admin, { kind: "fund", branchId: otherBranchId, amount: 3_000_000 }, META);
+}
+
+/** دفعة في كل خطوة: تنتظر الموافقة، وجاهزة للتسليم، ومع المندوب */
+async function addPayouts(scene: Scene, merchantIds: number[]): Promise<void> {
+  const { db, manager, cashier, courier } = scene;
+  const payouts = new PayoutsService(db);
+  const [waiting, ready, out] = merchantIds;
+  if (!waiting || !ready || !out) throw new Error("demo needs three merchants");
+  const create = (merchantId: number, method: "at_branch" | "sent") =>
+    payouts.create(cashier, { merchantId, amount: null, method }, META);
+  await create(waiting, "at_branch");
+  await payouts.approve(manager, (await create(ready, "at_branch")).id, META);
+  const { id } = await create(out, "sent");
+  await payouts.approve(manager, id, META);
+  await payouts.send(cashier, id, courier.id, META);
+}
+
+async function addExpenses({ db, manager, cashier, najafId }: Scene): Promise<void> {
+  const expenses = new ExpensesService(db);
+  const spend = (category: "fuel" | "supplies" | "hospitality", amount: number, text: string) =>
+    expenses.create(
+      cashier,
+      { branchId: najafId, category, amount, description: text, receipt: null },
+      META,
+    );
+  const paid = await spend("supplies", 45_000, "أكياس وأشرطة لاصقة");
+  await expenses.approve(manager, paid.id, META);
+  await expenses.pay(cashier, paid.id, META);
+  const refused = await spend("hospitality", 60_000, "ضيافة اجتماع التجار");
+  await expenses.reject(manager, refused.id, "تُدفع من حصة الشهر القادم", META);
+  await spend("fuel", 75_000, "وقود سيارة التوزيع");
+}
+
+async function addFlag({ db, manager, najafId }: Scene): Promise<void> {
+  const flags = new BoxFlagsService(db);
+  const { items } = await flags.moves(manager, { branchId: najafId });
+  const closing = items.find(({ kind }) => kind === "courier_closing");
+  if (!closing) return;
+  await flags.flag(manager, { entryId: closing.entryId, reason: "أقل من عدد شحناته" }, META);
+}
+
+/** تاجر يعمل بسقف، وآخر ينتظر طلبه قرار الإدارة */
+async function addEarlyPay(scene: Scene, merchantIds: number[]): Promise<void> {
+  const { db, admin, manager } = scene;
+  const earlyPays = new EarlyPayService(db);
+  const [active, requested] = merchantIds;
+  if (!active || !requested) throw new Error("demo needs two merchants");
+  await earlyPays.setLimit(admin, COMPANY_LIMIT, META);
+  const terms = { ceiling: CEILING, note: "يرسل كل يوم ونقده يصل كاملاً" };
+  const { id } = await earlyPays.request(manager, active, terms, META);
+  await earlyPays.approve(admin, id, { ceiling: CEILING, note: "تاجر معروف منذ سنوات" }, META);
+  await earlyPays.request(manager, requested, terms, META);
+}

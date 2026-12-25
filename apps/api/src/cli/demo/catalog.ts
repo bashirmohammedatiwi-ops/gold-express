@@ -86,6 +86,7 @@ export async function addCatalog(tx: Tx, branches: DemoBranch[]) {
           priceListId: m === 0 ? list.id : null,
           goodsType: GOODS[m % GOODS.length],
           allowOpen: m % 2 === 0,
+          createdAt: LONG_AGO,
         })),
       ),
     )

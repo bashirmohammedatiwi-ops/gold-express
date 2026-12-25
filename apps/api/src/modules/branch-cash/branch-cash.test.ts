@@ -1,7 +1,15 @@
-import type { BoxCheck, BoxFlag, BoxMove, BranchDay, BranchDayNow, Case } from "@dahab/shared";
+import {
+  type BoxCheck,
+  type BoxFlag,
+  type BoxMove,
+  type BranchDay,
+  type BranchDayNow,
+  type Case,
+  notesOf,
+} from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
-import { balances, notesOf, putInBox, resetMoney } from "../../../test/money.ts";
+import { balances, putInBox, resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
 
 let w: BranchWork;

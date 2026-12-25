@@ -4,6 +4,8 @@ import { Db } from "../db/client.ts";
 import { addAgreements } from "./demo/agreements.ts";
 import { addCatalog, addStores } from "./demo/catalog.ts";
 import { addCompany } from "./demo/company.ts";
+import { addMoneyHistory } from "./demo/money-history.ts";
+import { addMoneyScenes } from "./demo/money-scenes.ts";
 import { addShipmentDays } from "./demo/shipment-days.ts";
 import { requireEnv } from "./env.ts";
 
@@ -17,7 +19,7 @@ const db = new Db(requireEnv("DATABASE_URL"));
 const owner = new Client({ connectionString: requireEnv("MIGRATION_DATABASE_URL") });
 await owner.connect();
 
-const { admin, najafManager, najafMerchants } = await db.asSystem(async (tx) => {
+const { company, najafMerchants } = await db.asSystem(async (tx) => {
   const company = await addCompany(tx, PASSWORD);
   const merchants = await addCatalog(tx, company.branches);
   const najafMerchants = merchants.filter(({ branchId }) => branchId === company.najaf.id);
@@ -25,13 +27,19 @@ const { admin, najafManager, najafMerchants } = await db.asSystem(async (tx) => 
   const karbala = company.branches.find(({ code }) => code === "KRB");
   if (!first || !karbala) throw new Error("demo data is incomplete");
   await addStores(tx, first.id, company.najaf, karbala);
-  return { ...company, najafMerchants };
+  return { company, najafMerchants };
 });
 await addShipmentDays(owner, DAYS, PER_DAY);
 const [, agreed, pending] = najafMerchants;
 if (!agreed || !pending) throw new Error("demo data is incomplete");
-await addAgreements(db, { admin, najafManager }, { agreed: agreed.id, pending: pending.id });
+await addAgreements(db, company.people, { agreed: agreed.id, pending: pending.id });
+await addMoneyHistory(owner);
+await addMoneyScenes(
+  db,
+  company,
+  najafMerchants.map(({ id }) => id),
+);
 
 await owner.end();
 await db.close();
-console.log(`demo accounts 07700000001 to 07700000006, password: ${PASSWORD}`);
+console.log(`demo accounts 07700000001 to 07700000009, password: ${PASSWORD}`);

@@ -1,13 +1,14 @@
-import type {
-  EarlyPay,
-  Merchant,
-  MerchantBalance,
-  MerchantEarlyPay,
-  PayoutDetail,
+import {
+  type EarlyPay,
+  type Merchant,
+  type MerchantBalance,
+  type MerchantEarlyPay,
+  notesOf,
+  type PayoutDetail,
 } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
-import { notesOf, putInBox, resetMoney } from "../../../test/money.ts";
+import { putInBox, resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
 import { cleanUp } from "../../cleanup.ts";
 

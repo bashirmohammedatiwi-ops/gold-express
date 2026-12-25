@@ -1,8 +1,13 @@
-import type { LedgerCheck, LedgerCheckCode, LedgerCheckResult, PayoutDetail } from "@dahab/shared";
+import {
+  type LedgerCheck,
+  type LedgerCheckCode,
+  type LedgerCheckResult,
+  notesOf,
+  type PayoutDetail,
+} from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
-import { notesOf } from "../../../test/money.ts";
 import type { Tx } from "../../db/client.ts";
 import { checkLedger, checkLedgerNightly } from "./nightly.ts";
 

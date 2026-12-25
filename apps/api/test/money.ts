@@ -1,5 +1,5 @@
 /** ما تحتاجه اختبارات المال: دفتر نظيف، ونقد في صندوق، وأرصدة تُقرأ كما يقرؤها الناس */
-import { type AccountKind, balanceOf, NOTES, type NoteCounts } from "@dahab/shared";
+import { type AccountKind, balanceOf } from "@dahab/shared";
 import { expect } from "vitest";
 import type { World } from "./world.ts";
 
@@ -53,17 +53,4 @@ export async function balances({
   const sums = rows.map(({ kind, sum }) => [kind, Number(sum)] as const);
   expect(sums.reduce((total, [, sum]) => total + sum, 0)).toBe(0);
   return Object.fromEntries(sums.map(([kind, sum]) => [kind, balanceOf(kind, sum)]));
-}
-
-/** المبلغ بأقل عدد من الأوراق */
-export function notesOf(amount: number): NoteCounts {
-  const counts: NoteCounts = {};
-  let left = amount;
-  for (const note of NOTES) {
-    const count = Math.floor(left / note);
-    if (count > 0) counts[`${note}`] = count;
-    left -= count * note;
-  }
-  if (left !== 0) throw new Error(`${amount} cannot be counted in notes`);
-  return counts;
 }

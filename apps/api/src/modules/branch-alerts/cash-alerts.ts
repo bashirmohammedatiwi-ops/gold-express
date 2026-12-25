@@ -1,5 +1,11 @@
 /** تنبيهات نقد الفرع، لمن يعمل بالنقد أو يعتمده فقط. لا يظهر فيها مبلغ ما لم يُعدّ */
-import { type BranchAlertKind, can, type Permission, type WorkRules } from "@dahab/shared";
+import {
+  type BranchAlertKind,
+  can,
+  formatDate,
+  type Permission,
+  type WorkRules,
+} from "@dahab/shared";
 import { and, asc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { accounts, boxFlags, cases, cashTransfers } from "../../db/schema/index.ts";
@@ -86,7 +92,7 @@ async function dayLeftOpen(tx: Tx, branchId: number): Promise<Finding> {
       and l.entry_id > coalesce((select max(last_entry_id) from branch_closings
         where branch_id = ${branchId}), 0)`);
   const { day } = onlyRow(rows);
-  return { count: day ? 1 : 0, first: day ? [{ id: day, label: day }] : [] };
+  return { count: day ? 1 : 0, first: day ? [{ id: day, label: `منذ ${formatDate(day)}` }] : [] };
 }
 
 async function overLimit(tx: Tx, branchId: number, limit: number): Promise<Finding> {

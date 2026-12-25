@@ -38,6 +38,8 @@ const LAST = ["الساعدي", "الجبوري", "الخفاجي", "التمي�
 export type DemoBranch = typeof branches.$inferSelect;
 export type DemoUser = typeof users.$inferSelect;
 
+export type DemoCompany = Awaited<ReturnType<typeof addCompany>>;
+
 export async function addCompany(tx: Tx, password: string) {
   const regionRows = await tx
     .insert(regions)
@@ -99,7 +101,10 @@ export async function addCompany(tx: Tx, password: string) {
   const najafManager = await addUser("branch_manager", "branch", najaf, "07700000003");
   await addUser("operations", "branch", najaf, "07700000004");
   await addUser("auditor", "company", {}, "07700000005");
-  await addUser("courier", "branch", najaf, "07700000006");
+  const najafCourier = await addUser("courier", "branch", najaf, "07700000006");
+  const najafCashier = await addUser("accountant", "branch", najaf, "07700000007");
+  const treasurer = await addUser("accountant", "company", {}, "07700000008");
+  const najafSupervisor = await addUser("supervisor", "branch", najaf, "07700000009");
   await addUser("partner", "company");
   await addUser("support", "company");
   for (const branch of branchRows) {
@@ -112,5 +117,13 @@ export async function addCompany(tx: Tx, password: string) {
     await addUser("support", "branch", place);
     for (let i = 0; i < COURIERS_PER_BRANCH; i++) await addUser("courier", "branch", place);
   }
-  return { branches: branchRows, admin, najafManager, najaf: branchOf("NJF") };
+  const people = {
+    admin,
+    treasurer,
+    najafManager,
+    najafSupervisor,
+    najafCashier,
+    najafCourier,
+  };
+  return { branches: branchRows, najaf: branchOf("NJF"), people };
 }

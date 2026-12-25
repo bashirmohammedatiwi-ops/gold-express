@@ -1,7 +1,7 @@
-import type { Case, RemitPlan, TransferDetail } from "@dahab/shared";
+import { type Case, notesOf, type RemitPlan, type TransferDetail } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
-import { balances, notesOf, putInBox, resetMoney } from "../../../test/money.ts";
+import { balances, putInBox, resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
 
 let w: BranchWork;

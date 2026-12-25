@@ -5,6 +5,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { Client } from "pg";
+import { addMoneyHistory } from "../src/cli/demo/money-history.ts";
 import { addShipmentDays } from "../src/cli/demo/shipment-days.ts";
 import { migrateDatabase } from "../src/db/migrate.ts";
 import { APP_URL, OWNER_URL, SERVER_URL } from "./env.ts";
@@ -28,6 +29,7 @@ await owner.query(`set session_replication_role = replica;
 const started = Date.now();
 await addShipmentDays(owner, days, perDay);
 await owner.query(await readFile(new URL("./big-merchant.sql", import.meta.url), "utf8"));
+await addMoneyHistory(owner);
 console.log(`${days * perDay} shipments in ${Math.round((Date.now() - started) / 1000)} s`);
 await owner.query("vacuum analyze");
 await owner.end();
