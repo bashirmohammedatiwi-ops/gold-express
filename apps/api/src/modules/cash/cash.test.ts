@@ -153,6 +153,53 @@ describe("عمولة تسليم أُلغي", () => {
     expect(await balances(w)).toMatchObject({ courier_commission: 2000, commission_expense: 4000 });
   });
 
+  test("تصحيح شحنة قبلها لا يغيّر ما بقي من عمولتها", async () => {
+    const first = await delivered();
+    const second = await delivered();
+    await w.mustAct(w.cookies.manager, first, "correct_delivery", { note: "لم يستلمها" });
+    await w.mustAct(w.cookies.courier, first, "fail_attempt", { reason: "no_answer" });
+    await w.mustAct(w.cookies.store, first, "back_to_warehouse");
+    await confirmDay();
+    await counted(THE_48);
+    await w.owner.query("delete from courier_days");
+    await delivered();
+    await cancel(second);
+    expect(await balances(w)).toMatchObject({ courier_commission: 2000, commission_expense: 4000 });
+  });
+
+  test("ما أُلغي بعدها لا يُحسب من عمولات ما بعدها", async () => {
+    const first = await delivered({ codAmount: 1000 });
+    await confirmDay();
+    await counted({});
+    await w.owner.query("delete from courier_days");
+    const second = await delivered({ codAmount: 0 });
+    await confirmDay();
+    await cancel(second);
+    await cancel(first);
+    expect(await balances(w)).not.toHaveProperty("courier_commission");
+  });
+
+  test("شحنة بلا نقد أُخذت عمولتها من نقد غيرها، فإلغاؤها لا يستردها", async () => {
+    const free = await delivered({ codAmount: 0 });
+    await delivered();
+    await confirmDay();
+    await counted({ "25000": 1, "10000": 2, "1000": 1 });
+    await cancel(free);
+    expect(await balances(w)).toMatchObject({ commission_expense: 4000 });
+  });
+
+  test("ما ثُبّت من عمولته في عدّ مفتوح لا يتغير قبل أن ينتهي", async () => {
+    const number = await delivered();
+    await confirmDay();
+    await counted(THE_48);
+    await w.owner.query("delete from courier_days");
+    await delivered();
+    await confirmDay();
+    await count(cashier, THE_38);
+    const res = await w.act(w.cookies.manager, number, "cancel_delivery", { note: "ينكر" });
+    expect(res.json().code).toBe("cash_waiting");
+  });
+
   test("ما أخذ بعضه من نقده يتوقف باقيه وحده", async () => {
     const number = await delivered({ codAmount: 1000 });
     await confirmDay();

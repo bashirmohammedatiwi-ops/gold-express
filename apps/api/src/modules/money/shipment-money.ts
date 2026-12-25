@@ -7,22 +7,15 @@ import {
   deliveryLines,
   reversed,
 } from "@dahab/shared";
-import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { aliasedTable, and, desc, eq, gt, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import {
-  accounts,
-  agreements,
-  courierSetups,
-  ledgerEntries,
-  ledgerLines,
-  merchantDues,
-  users,
-} from "../../db/schema/index.ts";
+import { agreements, courierSetups, merchantDues, users } from "../../db/schema/index.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { balance, postEntry } from "../../lib/ledger.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { openCashCase } from "../cases/cash-cases.ts";
+import { openClosing } from "../cash/closing-steps.ts";
 import { holdCourier } from "../courier-days/duty.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, recountOpenPayout } from "../payouts/dues.ts";
@@ -105,30 +98,34 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     return row;
   });
   if (!due?.courierId) throw new Error(`${after.number} has no delivery to undo`);
-  const isBeingCounted = due.closingId !== null && due.cashAt === null;
+  // المعدود الآن حُسبت عمولته، فلا تتغير قبل أن يُثبَّت
+  const isBeingCounted = (await openClosing(tx, due.courierId)) !== undefined;
   if (isBeingCounted || (happening.type === "cancel_delivery" && due.cashAt === null)) {
     throw new AppError(409, "cash_waiting", "ينتظر إقفال نقد المندوب، ثم يُلغى التسليم");
   }
   await takeBackDue(tx, happening, due);
   if (happening.type === "cancel_delivery") await pauseAfterCancels(tx, after.merchantId);
+  // عمولة أخذها من نقده لا تُسترد إلا بقرار. وما لم يأخذه يتوقف
+  const commission =
+    due.cashAt === null
+      ? due.commission
+      : await unpaidCommission(tx, { ...due, courierId: due.courierId });
   const delivery: Delivery = {
     merchantId: due.merchantId,
     branchId: due.branchId,
     courierId: due.courierId,
     cash: due.cash,
     fee: due.fee,
-    commission: due.commission,
+    commission,
   };
   if (due.cashAt === null || due.cash === 0) {
     const lines = reversed(deliveryLines(delivery));
     return postEntry(tx, { ...about(happening), kind: "delivery_undone", lines });
   }
-  // عمولة أخذها من نقده لا تُسترد إلا بقرار. وما لم يأخذه يتوقف
-  const commission = await unpaidCommission(tx, after.id, due.courierId, due.commission);
   await postEntry(tx, {
     ...about(happening),
     kind: "delivery_cancelled",
-    lines: cancelledDeliveryLines({ ...delivery, commission }),
+    lines: cancelledDeliveryLines(delivery),
   });
   // الأمانة لا تبقى بلا قضية تنتهي بإعادتها لصاحبها
   await openCashCase(tx, {
@@ -142,34 +139,42 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
 }
 
 /**
- * ما بقي له من عمولة هذه الشحنة. الأقدم يُدفع أولاً، فالمتبقي له الآن يخص أحدث تسليماته،
- * وما زاد عن عمولات ما بعدها هو لها.
+ * ما بقي له من عمولة هذا التسليم. الأقدم يُدفع أولاً، فالمتبقي له الآن يخص أحدث تسليماته،
+ * وما زاد عن عمولات ما بعده هو له. وما أُلغي أو صُحح مما بعده لا عمولة باقية له.
  */
 async function unpaidCommission(
   tx: Tx,
-  shipmentId: number,
-  courierId: string,
-  commission: number,
+  { id, courierId, commission }: { id: number; courierId: string; commission: number },
 ): Promise<number> {
   const owed = await balance(tx, "courier_commission", { userId: courierId });
   if (owed === 0) return 0;
+  const undone = aliasedTable(merchantDues, "undone");
   const { later } = await elevated(tx, async () =>
     onlyRow(
       await tx
-        .select({ later: sql<number>`coalesce(-sum(${ledgerLines.amount}), 0)`.mapWith(Number) })
-        .from(accounts)
-        .innerJoin(ledgerLines, eq(ledgerLines.accountId, accounts.id))
-        .innerJoin(
-          ledgerEntries,
-          and(eq(ledgerEntries.id, ledgerLines.entryId), eq(ledgerEntries.at, ledgerLines.at)),
-        )
+        .select({
+          later: sql<number>`coalesce(sum(${merchantDues.commission}), 0)`.mapWith(Number),
+        })
+        .from(merchantDues)
         .where(
           and(
-            eq(accounts.kind, "courier_commission"),
-            eq(accounts.userId, courierId),
-            ne(ledgerEntries.kind, "courier_closing"),
-            sql`${ledgerLines.entryId} > (select max(e.id) from ledger_entries e
-              where e.shipment_id = ${shipmentId} and e.kind = 'delivery')`,
+            eq(merchantDues.courierId, courierId),
+            eq(merchantDues.kind, "delivery"),
+            isNull(merchantDues.voidAt),
+            gt(merchantDues.id, id),
+            // إذا دُفع حق التاجر يبقى سطره، ويُكتب إلغاؤه في سطر بعده
+            notExists(
+              tx
+                .select({ id: undone.id })
+                .from(undone)
+                .where(
+                  and(
+                    eq(undone.shipmentId, merchantDues.shipmentId),
+                    inArray(undone.kind, ["delivery_undone", "delivery_cancelled"]),
+                    gt(undone.id, merchantDues.id),
+                  ),
+                ),
+            ),
           ),
         ),
     ),
