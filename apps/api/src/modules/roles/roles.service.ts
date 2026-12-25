@@ -13,8 +13,8 @@ import {
 } from "@dahab/shared";
 import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
-import type { Db, Tx } from "../../db/client.ts";
-import { roleScopes, roles, users } from "../../db/schema/index.ts";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
+import { accounts, roleScopes, roles, shipments, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
@@ -63,6 +63,9 @@ export class RolesService {
       const diff = changes(await this.#describe(tx, before), await this.#describe(tx, input));
       if (!diff) return before;
 
+      if (can(before, "shipments.carry") && !input.permissions.includes("shipments.carry")) {
+        await this.#assertNoneCarries(tx, key);
+      }
       const { scopes, ...fields } = input;
       await tx.update(roles).set(fields).where(eq(roles.key, key));
       await this.#setScopes(tx, key, scopes);
@@ -74,6 +77,27 @@ export class RolesService {
       });
       return this.#one(tx, actor, key);
     });
+  }
+
+  /** ما بعهدة المندوب يُقفل وهو مندوب. إذا زال عمله عن دوره لم يستطع أحد إقفاله */
+  async #assertNoneCarries(tx: Tx, key: string): Promise<void> {
+    const [holder] = await elevated(tx, () =>
+      tx
+        .select({ fullName: users.fullName })
+        .from(users)
+        .where(
+          and(
+            eq(users.role, key),
+            sql`(exists (select 1 from ${shipments} where ${shipments.holderUserId} = ${users.id})
+              or exists (select 1 from ${accounts} where ${accounts.userId} = ${users.id}
+                and ${accounts.kind} = 'courier_cash' and ${accounts.balance} <> 0))`,
+          ),
+        )
+        .limit(1),
+    );
+    if (holder) {
+      throw invalidField("permissions", `${holder.fullName} بعهدته شحنات أو نقد. أقفل يومه أولاً`);
+    }
   }
 
   async #setScopes(tx: Tx, key: string, scopes: Scope[]): Promise<void> {

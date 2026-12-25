@@ -1,7 +1,7 @@
 /** هل المندوب في عمله الآن، وما الذي يربطه بفرعه */
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import type { Tx } from "../../db/client.ts";
-import { courierDays, shipments } from "../../db/schema/index.ts";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { elevated, type Tx } from "../../db/client.ts";
+import { accounts, cashClosings, courierDays, shipments } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 
 /** قفل واحد لكل ما يغير يوم المندوب أو ما بعهدته. يُؤخذ بعد قفل الشحنات، لا قبله */
@@ -46,5 +46,37 @@ export async function assertHoldsNothing(tx: Tx, courierId: string): Promise<voi
   }
   if ((await tx.$count(courierDays, isOpenDayOf(courierId))) > 0) {
     throw new AppError(409, "day_open", "يومه مفتوح. أقفله أولاً");
+  }
+  await assertHoldsNoCash(tx, courierId);
+}
+
+const HOLDS_CASH = {
+  courier_cash: "عليه نقد لم يُعدّ. أقفل نقده أولاً",
+  cash_box: "في صندوقه نقد. يسلّمه لزميل، أو يورّده أولاً",
+  cash_in_transit: "باسمه نقد في الطريق. ينتظر وصوله أولاً",
+} as const;
+
+/** نقده يُعدّ في فرعه وبدوره. إذا تغير أحدهما ضاع من يعدّه، أو دخل صندوق فرع آخر */
+async function assertHoldsNoCash(tx: Tx, userId: string): Promise<void> {
+  const { held, counting } = await elevated(tx, async () => {
+    const [account] = await tx
+      .select({ kind: accounts.kind })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.userId, userId),
+          inArray(accounts.kind, Object.keys(HOLDS_CASH) as (keyof typeof HOLDS_CASH)[]),
+          ne(accounts.balance, 0),
+        ),
+      )
+      .limit(1);
+    const started = and(eq(cashClosings.cashierId, userId), isNull(cashClosings.closedAt));
+    return { held: account, counting: await tx.$count(cashClosings, started) };
+  });
+  if (held) {
+    throw new AppError(409, "holds_cash", HOLDS_CASH[held.kind as keyof typeof HOLDS_CASH]);
+  }
+  if (counting > 0) {
+    throw new AppError(409, "counting_open", "بدأ عدّ نقد مندوب ولم ينهه. ينهيه أولاً");
   }
 }
