@@ -13,12 +13,12 @@ import {
 
 const NAJAF = 1;
 const BASRA = 2;
-const at = (role: string, branchId: number | null, id = "me") => ({
-  id,
+const MOSUL = 3;
+/** بلا فروع: نطاقه الشركة كلها */
+const at = (role: string, ...branchIds: number[]) => ({
+  id: "me",
   permissions: DEFAULT_ROLES.find((r) => r.key === role)?.permissions ?? [],
-  scope: branchId ? ("branch" as const) : ("company" as const),
-  regionId: null,
-  branchId,
+  branchIds: branchIds.length > 0 ? branchIds : null,
 });
 const parcel = (over: Partial<ShipmentState> = {}): ShipmentState => ({
   status: "at_warehouse",
@@ -77,7 +77,7 @@ describe("من يفعل ماذا ومتى", () => {
       "not_holder",
     ],
     ["المحاسب لا يغير حالة", ["warehouse_in", at("accountant", NAJAF), parcel()], "not_your_role"],
-    ["المدقق لا يفعل شيئاً", ["cancel", at("auditor", null), parcel()], "not_your_role"],
+    ["المدقق لا يفعل شيئاً", ["cancel", at("auditor"), parcel()], "not_your_role"],
     [
       "الراجع لا يخرج لزبون",
       ["go_out", at("courier", BASRA), parcel({ direction: "return", currentBranchId: BASRA })],
@@ -87,6 +87,21 @@ describe("من يفعل ماذا ومتى", () => {
       "الراجع لا يُسلَّم للتاجر قبل وصوله فرعه",
       ["return_to_merchant", at("operations", BASRA), parcel({ direction: "return" })],
       "other_branch",
+    ],
+    [
+      "مدير إقليم المصدر لا يعلن فقدان شحنة صارت في إقليم آخر",
+      ["declare_lost", at("region_manager", NAJAF, MOSUL), parcel({ currentBranchId: BASRA })],
+      "other_branch",
+    ],
+    [
+      "ومدير الإقليم الذي هي فيه يعلنه",
+      ["declare_lost", at("region_manager", BASRA, MOSUL), parcel({ currentBranchId: BASRA })],
+      null,
+    ],
+    [
+      "والإدارة العامة تعمل في كل الفروع",
+      ["declare_lost", at("hq_admin"), parcel({ currentBranchId: BASRA })],
+      null,
     ],
   ];
   test.each(cases)("%s", (_, args, expected) => {
@@ -101,7 +116,7 @@ describe("من يفعل ماذا ومتى", () => {
       );
     }
     for (const role of ["merchant", "partner", "auditor", "accountant"]) {
-      expect(OPERATION_CODES.filter((op) => !refusal(op, at(role, null), parcel()))).toEqual([]);
+      expect(OPERATION_CODES.filter((op) => !refusal(op, at(role), parcel()))).toEqual([]);
     }
   });
 });

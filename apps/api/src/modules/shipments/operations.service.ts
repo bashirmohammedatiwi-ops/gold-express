@@ -7,6 +7,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { assertInput, detailsOf, type OperationInput, patchFor } from "./operation-effects.ts";
+import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import { lockShipment, recordEvent, type ShipmentRow } from "./shipment-row.ts";
 
@@ -34,7 +35,7 @@ export class OperationsService {
       }
       assertInput(input);
       const row = await lockShipment(tx, actor, number);
-      const refused = refusal(operation, actor, row);
+      const refused = refusal(operation, await operatorOf(tx, actor), row);
       if (refused) {
         throw new AppError(
           refused === "not_your_role" ? 403 : 409,

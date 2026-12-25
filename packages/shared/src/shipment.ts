@@ -2,7 +2,7 @@
  * قواعد الشحنة: عشر حالات، وكل عملية لها صلاحية وشرط.
  * ما ليس في OPERATIONS لا يسمح به النظام، من أي تطبيق جاء.
  */
-import { can, type Permission, type PermissionHolder, type Place } from "./access.ts";
+import { can, type Permission, type PermissionHolder } from "./access.ts";
 
 export const STATUSES = [
   "new",
@@ -266,9 +266,14 @@ export const targetBranch = (s: ShipmentState): number | null =>
   s.direction === "return" ? s.originBranchId : s.destinationBranchId;
 
 /** من يريد تنفيذ العملية */
-export interface Operator extends Place, PermissionHolder {
+export interface Operator extends PermissionHolder {
   id: string;
+  /** الفروع التي يعمل فيها: فرعه، أو فروع إقليمه. null لمن نطاقه الشركة كلها */
+  branchIds: readonly number[] | null;
 }
+
+export const worksIn = ({ branchIds }: Operator, branchId: number | null): boolean =>
+  branchIds === null || (branchId !== null && branchIds.includes(branchId));
 
 /** يرجع سبب الرفض، أو null إذا كانت العملية مسموحة */
 export function refusal(operation: Operation, actor: Operator, s: ShipmentState): Refusal | null {
@@ -276,14 +281,14 @@ export function refusal(operation: Operation, actor: Operator, s: ShipmentState)
   if (!rule.permissions.some((permission) => can(actor, permission))) return "not_your_role";
   if (!rule.from.includes(s.status)) return "wrong_status";
   if (rule.direction && rule.direction !== s.direction) return "wrong_direction";
-  // من نطاقه أوسع من فرع واحد لا يقف في مكان محدد، ورؤيته للشحنة تكفي
-  if (rule.position && actor.branchId !== null) {
+  // رؤية الشحنة لا تكفي: فرع المصدر يراها وهي في فرع آخر
+  if (rule.position) {
     const branchId = {
       origin: s.originBranchId,
       current: s.currentBranchId,
       next: s.nextBranchId,
     }[rule.position];
-    if (branchId !== actor.branchId) return "other_branch";
+    if (!worksIn(actor, branchId)) return "other_branch";
   }
   if (rule.holderOnly && s.holderUserId !== actor.id) return "not_holder";
 

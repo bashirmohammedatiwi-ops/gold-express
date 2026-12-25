@@ -222,6 +222,26 @@ describe("الأسعار", () => {
 });
 
 describe("رحلة الشحنة", () => {
+  test("مدير إقليم المصدر يرى شحنته في إقليم آخر ولا يغيّر حالتها ولا يعلن فقدانها", async () => {
+    const north = await w.signIn(
+      await w.addPerson("region_manager", "region", { regionId: w.north.id }),
+    );
+    const south = await w.signIn(
+      await w.addPerson("region_manager", "region", { regionId: w.south.id }),
+    );
+    const { number } = await create({ merchantId: mosulShop }, mosulManager);
+    const lose = (cookie: string) => act(cookie, number, "declare_lost", { note: "تلفت" });
+    expect((await get(south, number)).editable).toBe("address");
+    expect((await get(north, number)).editable).toBe("all");
+    await w.owner.query(
+      "update shipments set status = 'at_warehouse', current_branch_id = $1 where number = $2",
+      [w.basra.id, number],
+    );
+    expect((await get(north, number)).operations).not.toContain("declare_lost");
+    expect((await lose(north)).json().code).toBe("other_branch");
+    expect((await lose(south)).statusCode).toBe(200);
+  });
+
   test("من النجف إلى زبون في البصرة، ثم تصحيح التسليم", async () => {
     const before = (await ok(admin, "GET", "/api/overview")) as Overview;
     const { number } = await create();
@@ -508,6 +528,7 @@ describe("البحث والهاتف والملصق", () => {
   });
 
   test("القائمة على دفعات بلا تكرار", async () => {
+    const earlier = await find(mosulManager, `merchantId=${mosulShop}`);
     await Promise.all(
       Array.from({ length: 55 }, () =>
         create({ merchantId: mosulShop, areaId: mosulArea, governorate: "nineveh" }, mosulManager),
@@ -521,8 +542,8 @@ describe("البحث والهاتف والملصق", () => {
       seen.push(...page.items.map((s) => s.number));
       cursor = page.nextCursor;
     } while (cursor);
-    expect(new Set(seen).size).toBe(55);
-    expect(seen).toHaveLength(55);
+    expect(new Set(seen).size).toBe(earlier.length + 55);
+    expect(seen).toHaveLength(earlier.length + 55);
   });
 });
 

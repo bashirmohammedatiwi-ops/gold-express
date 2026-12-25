@@ -18,6 +18,7 @@ import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { branchesInScope, merchantsInScope } from "../../lib/scope.ts";
 import { priceShipment } from "../prices/pricing.ts";
+import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import { lockShipment, recordEvent, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";
 import { editable, pricingOf, viewShipment } from "./shipment-view.ts";
@@ -150,7 +151,7 @@ export class ShipmentWriter {
   update(actor: Actor, number: string, input: z.output<typeof shipmentUpdateBody>) {
     return this.#db.asActor(actor, async (tx) => {
       const row = await lockShipment(tx, actor, number);
-      const mode = editable(actor, row);
+      const mode = editable(await operatorOf(tx, actor), row);
       const { areaChange, ...fields } = input;
       const allowed =
         mode === "all" || Object.keys(fields).every((k) => ADDRESS_FIELDS.includes(k));

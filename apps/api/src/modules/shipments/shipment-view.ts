@@ -3,10 +3,12 @@ import {
   availableOperations,
   can,
   maskPhone,
+  type Operator,
   type Pricing,
   type Shipment,
   type ShipmentEvent,
   type ShipmentSummary,
+  worksIn,
 } from "@dahab/shared";
 import { and, asc, eq, gte } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
@@ -14,6 +16,7 @@ import { areas, shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { branchNameOf, shipmentsInScope } from "../../lib/scope.ts";
+import { operatorOf } from "./operator.ts";
 import type { ShipmentRow } from "./shipment-row.ts";
 
 export const SUMMARY = {
@@ -53,12 +56,11 @@ export const toSummary = (row: SummaryRow): ShipmentSummary => ({
 });
 
 /** ما يستطيع هذا المستخدم تعديله في بيانات الشحنة الآن */
-export function editable(actor: Actor, row: ShipmentRow): Shipment["editable"] {
-  const writes = can(actor, "shipments.write");
-  const atOrigin = actor.branchId === null || actor.branchId === row.originBranchId;
-  if (row.status === "new" && writes && atOrigin) return "all";
+export function editable(operator: Operator, row: ShipmentRow): Shipment["editable"] {
+  const writes = can(operator, "shipments.write");
+  if (row.status === "new" && writes && worksIn(operator, row.originBranchId)) return "all";
   const movable = ["new", "picked_up", "at_warehouse"].includes(row.status);
-  const corrects = writes || can(actor, "shipments.follow_up");
+  const corrects = writes || can(operator, "shipments.follow_up");
   return movable && row.direction === "forward" && corrects ? "address" : "none";
 }
 
@@ -86,6 +88,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
     .where(and(eq(shipments.number, number), shipmentsInScope(actor)));
   if (!found) throw notFound("الشحنة");
   const { summary, row } = found;
+  const operator = await operatorOf(tx, actor);
   const events = await tx
     .select({ event: shipmentEvents, branchName: branchNameOf(shipmentEvents.branchId) })
     .from(shipmentEvents)
@@ -124,7 +127,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
         details: event.details,
       }),
     ),
-    operations: availableOperations(actor, row),
-    editable: editable(actor, row),
+    operations: availableOperations(operator, row),
+    editable: editable(operator, row),
   };
 }
