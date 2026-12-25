@@ -31,6 +31,7 @@ await addShipmentDays(owner, days, perDay);
 await owner.query(await readFile(new URL("./big-merchant.sql", import.meta.url), "utf8"));
 await addMoneyHistory(owner);
 await owner.query(await readFile(new URL("./problems.sql", import.meta.url), "utf8"));
+await owner.query(await readFile(new URL("./advances.sql", import.meta.url), "utf8"));
 console.log(`${days * perDay} shipments in ${Math.round((Date.now() - started) / 1000)} s`);
 await owner.query("vacuum analyze");
 await owner.end();

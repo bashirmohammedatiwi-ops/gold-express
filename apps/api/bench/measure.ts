@@ -2,6 +2,7 @@
  * يقيس الشاشات الأساسية والمسح على القاعدة التي ملأها fill.ts: pnpm --filter @dahab/api bench
  * يمر كل طلب من السيرفر كاملاً: الجلسة والصلاحية والعزل ثم القاعدة.
  */
+import { measureAdvances } from "./advances.ts";
 import { closeAll, owner, results } from "./harness.ts";
 import { measureMoney } from "./money.ts";
 import { measureProblems } from "./problems.ts";
@@ -11,6 +12,7 @@ import { measureScreens } from "./screens.ts";
 await measureScreens();
 await measureMoney();
 await measureProblems();
+await measureAdvances();
 await measureScanning();
 
 const { rows: size } = await owner.query<Record<string, string>>(
