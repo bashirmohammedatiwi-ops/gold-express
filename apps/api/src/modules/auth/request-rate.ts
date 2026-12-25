@@ -5,6 +5,8 @@ import { rateCounters } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 
 const REQUESTS_PER_MINUTE = 1200;
+
+/** يعدّ الطلب، ويرفضه إذا تجاوز صاحبه حد الدقيقة */
 export async function countRequest(tx: Tx, userId: string): Promise<void> {
   // ضياع عدّاد دقيقة عند انقطاع الكهرباء لا يضر، فلا ننتظر القرص مع كل طلب
   await tx.execute(sql`set local synchronous_commit = off`);

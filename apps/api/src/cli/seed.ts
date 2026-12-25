@@ -1,5 +1,5 @@
 /** بيانات وهمية للتجربة فقط. الأسماء والأرقام مخترعة */
-import type { Governorate, Role, Scope } from "@dahab/shared";
+import type { Governorate, Scope } from "@dahab/shared";
 import { Db } from "../db/client.ts";
 import { branches, regions, users } from "../db/schema/index.ts";
 import { hashPassword } from "../lib/crypto.ts";
@@ -39,7 +39,7 @@ const passwordHash = await hashPassword(DEMO_PASSWORD);
 
 let counter = 0;
 function person(
-  role: Role,
+  role: string,
   scope: Scope,
   place: { regionId?: number; branchId?: number },
   phone?: string,

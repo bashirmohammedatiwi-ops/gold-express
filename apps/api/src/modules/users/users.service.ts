@@ -1,10 +1,10 @@
 /** إدارة الفريق: من يضيف من، ومن يعدل من */
 import {
+  can,
   canGrant,
-  MFA_REQUIRED_ROLES,
   normalizeIraqiMobile,
-  type Placement,
-  requiresMfa,
+  type placementSchema,
+  SYSTEM_PERMISSION,
   toLatinDigits,
   type User,
   type UserList,
@@ -13,15 +13,16 @@ import {
   type userListQuery,
   type userUpdateBody,
 } from "@dahab/shared";
-import { and, desc, eq, ilike, inArray, isNull, lt, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, lt, ne, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { branches, regions, stations, users } from "../../db/schema/index.ts";
+import { branches, regions, roleScopes, stations, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { hashPassword, temporaryPassword } from "../../lib/crypto.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
+import { holdersOf, mustUseMfa } from "../../lib/roles.ts";
 import { escapeLike, usersInScope } from "../../lib/scope.ts";
 import {
   createSecrets,
@@ -64,7 +65,7 @@ export class UsersService {
       if (query.branchId) conditions.push(eq(users.branchId, query.branchId));
       if (query.status) conditions.push(eq(users.isActive, query.status === "active"));
       if (query.pending === "mfa") {
-        conditions.push(isNull(users.mfaEnabledAt), inArray(users.role, [...MFA_REQUIRED_ROLES]));
+        conditions.push(isNull(users.mfaEnabledAt), mustUseMfa);
       }
       if (query.pending === "first_login") conditions.push(isNull(users.lastLoginAt));
       if (query.cursor) conditions.push(lt(users.id, query.cursor));
@@ -114,8 +115,9 @@ export class UsersService {
       const values = { ...fields, ...placement };
       if (Object.keys(values).length === 0) return toView(actor, before);
       const leavesAdmin =
-        before.user.role === "hq_admin" &&
-        (input.isActive === false || (placement !== undefined && placement.role !== "hq_admin"));
+        can(before.role, SYSTEM_PERMISSION) &&
+        (input.isActive === false ||
+          (placement !== undefined && placement.role !== before.role.key));
       if (leavesAdmin) await this.#assertAnotherAdmin(tx, id);
 
       await tx.update(users).set(values).where(eq(users.id, id));
@@ -140,7 +142,7 @@ export class UsersService {
     return this.#db.asActor(actor, async (tx) => {
       const row = await this.#lockManageable(tx, actor, id);
       const secrets = await readSecrets(tx, id);
-      const awaitsMfa = row.user.mfaEnabledAt === null && requiresMfa(row.user.role);
+      const awaitsMfa = row.user.mfaEnabledAt === null && row.role.requiresMfa;
       if (awaitsMfa && secrets?.mfaResetBy === actor.id) throw secondPerson();
       const password = temporaryPassword();
       await updateSecrets(tx, id, {
@@ -161,9 +163,9 @@ export class UsersService {
   resetMfa(actor: Actor, id: string, meta: RequestMeta): Promise<User> {
     return this.#db.asActor(actor, async (tx) => {
       const row = await this.#lockManageable(tx, actor, id);
-      if (requiresMfa(row.user.role)) {
+      if (row.role.requiresMfa) {
         // من يصدر كلمة السر ويلغي الخطوتين معاً يستطيع الدخول باسم المحاسب
-        if (actor.role !== "hq_admin") {
+        if (!can(actor, SYSTEM_PERMISSION)) {
           throw forbidden("إعادة ضبط الخطوتين لهذا الدور بيد الإدارة العامة");
         }
         const secrets = await readSecrets(tx, id);
@@ -184,8 +186,13 @@ export class UsersService {
   async #assertCanGrant(
     tx: Tx,
     actor: Actor,
-    target: Placement & { stationId: number | null },
+    target: z.output<typeof placementSchema>,
   ): Promise<void> {
+    const [allowed] = await tx
+      .select()
+      .from(roleScopes)
+      .where(and(eq(roleScopes.role, target.role), eq(roleScopes.scope, target.scope)));
+    if (!allowed) throw invalidField("scope", "هذا النطاق لا يناسب الدور");
     let branchRegionId: number | null = null;
     if (target.branchId !== null) {
       // الفرع خارج النطاق لا يظهر في هذه القراءة أصلاً
@@ -214,7 +221,7 @@ export class UsersService {
     const [other] = await tx
       .select({ id: users.id })
       .from(users)
-      .where(and(eq(users.role, "hq_admin"), users.isActive, ne(users.id, leavingId)))
+      .where(and(holdersOf(SYSTEM_PERMISSION), users.isActive, ne(users.id, leavingId)))
       .limit(1);
     if (!other) {
       throw new AppError(409, "last_admin", "يجب أن يبقى مدير عام واحد فعال على الأقل");

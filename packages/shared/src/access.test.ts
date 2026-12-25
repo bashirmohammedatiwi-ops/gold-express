@@ -1,71 +1,91 @@
 import { describe, expect, test } from "vitest";
 import {
+  attemptSuccess,
+  can,
   canGrant,
-  GRANTABLE_ROLES,
+  DEFAULT_ROLES,
   normalizeIraqiMobile,
-  type Placement,
-  ROLE_SCOPES,
-  ROLES,
-  type TargetPlacement,
+  type Place,
+  type RoleGiver,
+  roleBody,
+  SYSTEM_PERMISSION,
+  type TargetPlace,
+  todayProgress,
 } from "./index.ts";
 
-const inBranch = (role: Placement["role"], branchId: number, region: number): TargetPlacement => ({
+const defaultRole = (key: string) => {
+  const role = DEFAULT_ROLES.find((r) => r.key === key);
+  if (!role) throw new Error(`no role ${key}`);
+  return role;
+};
+const holder = (key: string, place: Place): Place & RoleGiver => ({
+  ...defaultRole(key),
+  ...place,
+});
+const inBranch = (role: string, branchId: number, region: number | null) => ({
   role,
-  scope: "branch",
+  scope: "branch" as const,
   regionId: null,
   branchId,
   branchRegionId: region,
 });
-const company = (role: Placement["role"]): TargetPlacement => ({
-  role,
+const COMPANY: TargetPlace = {
   scope: "company",
   regionId: null,
   branchId: null,
   branchRegionId: null,
-});
+};
 
-describe("منح الأدوار", () => {
-  test("كل دور له نطاق مسموح واحد على الأقل", () => {
-    for (const role of ROLES) expect(ROLE_SCOPES[role].length).toBeGreaterThan(0);
+describe("الأدوار", () => {
+  test("الأدوار الأولى تمر بشروط شاشة الأدوار نفسها، عدا دور الإدارة العامة", () => {
+    for (const role of DEFAULT_ROLES) {
+      expect(roleBody.safeParse(role).success).toBe(!can(role, SYSTEM_PERMISSION));
+    }
+    expect(DEFAULT_ROLES.filter((r) => can(r, SYSTEM_PERMISSION)).map((r) => r.key)).toEqual([
+      "hq_admin",
+    ]);
   });
 
-  test("لا أحد غير الإدارة العامة يمنح دوره أو دوراً إدارياً أعلى", () => {
-    for (const role of ROLES.filter((r) => r !== "hq_admin")) {
-      expect(GRANTABLE_ROLES[role]).not.toContain(role);
-      expect(GRANTABLE_ROLES[role]).not.toContain("hq_admin");
-      expect(GRANTABLE_ROLES[role]).not.toContain("region_manager");
+  test("صلاحية حساسة تفرض التحقق بخطوتين", () => {
+    const role = { ...defaultRole("operations"), permissions: ["prices.write"] };
+    expect(roleBody.safeParse(role).success).toBe(false);
+    expect(roleBody.safeParse({ ...role, requiresMfa: true }).success).toBe(true);
+  });
+
+  test("لا دور يمنح نفسه أو دوراً أعلى منه", () => {
+    for (const role of DEFAULT_ROLES) {
+      for (const above of [role.key, "hq_admin", "region_manager"]) {
+        expect(role.grants).not.toContain(above);
+      }
     }
   });
 
   test("مدير الفرع يمنح داخل فرعه فقط", () => {
-    const manager = inBranch("branch_manager", 1, 10);
+    const manager = holder("branch_manager", { scope: "branch", regionId: null, branchId: 1 });
     expect(canGrant(manager, inBranch("courier", 1, 10))).toBe(true);
     expect(canGrant(manager, inBranch("courier", 2, 10))).toBe(false);
     expect(canGrant(manager, inBranch("branch_manager", 1, 10))).toBe(false);
-    expect(canGrant(manager, company("accountant"))).toBe(false);
+    expect(canGrant(manager, { ...COMPANY, role: "accountant" })).toBe(false);
   });
 
   test("مدير الإقليم يمنح داخل فروع إقليمه فقط", () => {
-    const manager: Placement = {
-      role: "region_manager",
-      scope: "region",
-      regionId: 10,
-      branchId: null,
-    };
+    const manager = holder("region_manager", { scope: "region", regionId: 10, branchId: null });
     expect(canGrant(manager, inBranch("branch_manager", 1, 10))).toBe(true);
     expect(canGrant(manager, inBranch("branch_manager", 3, 20))).toBe(false);
-    expect(canGrant(manager, company("support"))).toBe(false);
+    expect(canGrant(manager, { ...COMPANY, role: "support" })).toBe(false);
   });
 
   test("فرع بلا إقليم لا يتبع أي مدير إقليم", () => {
-    const manager: Placement = {
-      role: "region_manager",
-      scope: "region",
-      regionId: null,
-      branchId: null,
-    };
-    expect(canGrant(manager, { ...inBranch("courier", 1, 0), branchRegionId: null })).toBe(false);
+    const manager = holder("region_manager", { scope: "region", regionId: null, branchId: null });
+    expect(canGrant(manager, inBranch("courier", 1, null))).toBe(false);
   });
+});
+
+test("رقما التسليم، وشرطة حين لا يوجد ما يُقاس", () => {
+  expect(todayProgress({ outForDelivery: 20, deliveredOfOut: 15 })).toBe(0.75);
+  expect(todayProgress({ outForDelivery: 0, deliveredOfOut: 0 })).toBeNull();
+  expect(attemptSuccess({ delivered: 3, failed: 1 })).toBe(0.75);
+  expect(attemptSuccess({ delivered: 0, failed: 0 })).toBeNull();
 });
 
 test.each([

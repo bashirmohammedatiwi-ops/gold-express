@@ -1,5 +1,5 @@
 /** كل اختبار هنا يمثل هجوماً أو خطأ وجدته مراجعة الأمان، حتى لا يرجع */
-import { GRANTABLE_ROLES, ROLES } from "@dahab/shared";
+import { canGrantRole, DEFAULT_ROLES } from "@dahab/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { buildApp } from "../src/app.ts";
@@ -7,7 +7,7 @@ import { auditLog, userSecrets, users } from "../src/db/schema/index.ts";
 import type { Actor } from "../src/lib/actor.ts";
 import { totpCode, totpStep } from "../src/lib/crypto.ts";
 import { OWNER_URL } from "./env.ts";
-import { createWorld, ORIGIN, PASSWORD, type Person, type World } from "./world.ts";
+import { actorOf, createWorld, ORIGIN, PASSWORD, type Person, type World } from "./world.ts";
 
 let w: World;
 let admin: Person;
@@ -155,7 +155,7 @@ describe("إعادة ضبط حساب مالي أو إداري", () => {
     expect(await status(managerCookie, "POST", `/api/users/${p.id}/reset-password`)).toBe(200);
     expect(await status(adminCookie, "POST", `/api/users/${p.id}/reset-mfa`)).toBe(200);
     const board = (await w.call(adminCookie, "GET", "/api/overview")).json();
-    expect(board.people.mfaResets).toBeGreaterThanOrEqual(3);
+    expect(board.team.mfaResets).toBeGreaterThanOrEqual(3);
   });
 
   test("آخر مدير عام لا يُوقف، ولو أوقف مديران بعضهما في اللحظة نفسها", async () => {
@@ -176,17 +176,8 @@ describe("إعادة ضبط حساب مالي أو إداري", () => {
 });
 
 describe("القاعدة تمنع وحدها ما ينساه الكود", () => {
-  const actor = (person: Person, over: Partial<Actor> = {}): Actor => ({
-    id: person.id,
-    fullName: "x",
-    role: "branch_manager",
-    scope: "branch",
-    regionId: null,
-    branchId: w.najaf.id,
-    branchRegionId: w.south.id,
-    stationId: null,
-    ...over,
-  });
+  const actor = (person: Person, role = "branch_manager", place: Partial<Actor> = {}): Actor =>
+    actorOf(role, person.id, { branchId: w.najaf.id, branchRegionId: w.south.id, ...place });
   /** عدد الصفوف التي غيرها، أو رفض صريح */
   const setUser = async (as: Actor, id: string, values: Partial<typeof users.$inferInsert>) => {
     try {
@@ -200,7 +191,7 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
   };
 
   test("لا أحد يرفع دوره أو يعدل من فوقه", async () => {
-    const byCourier = actor(courier, { role: "courier" });
+    const byCourier = actor(courier, "courier");
     expect(await setUser(byCourier, courier.id, { fullName: "أنا" })).toBe(0);
     expect(await setUser(byCourier, manager.id, { isActive: false })).toBe(0);
     const byManager = actor(manager);
@@ -212,22 +203,25 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
   test("الدور لا يقبل نطاقاً لا يناسبه", async () => {
     await expect(
       w.owner.query("update users set role = 'hq_admin' where id = $1", [courier.id]),
-    ).rejects.toThrow(/users_role_matches_scope/);
+    ).rejects.toThrow(/users_role_allows_scope/);
   });
 
   test("قائمة الأدوار الممنوحة نفسها في الكود والقاعدة", async () => {
-    for (const role of ROLES) {
+    const roles = DEFAULT_ROLES.map(({ key }) => key);
+    for (const giver of DEFAULT_ROLES) {
       const { rows } = await w.owner.query(
         `select array_agg(r) filter (where app_can_grant(r)) as granted
          from unnest($1::text[]) r, set_config('app.role', $2, false)`,
-        [ROLES, role],
+        [roles, giver.key],
       );
-      expect((rows[0].granted ?? []).sort()).toEqual([...GRANTABLE_ROLES[role]].sort());
+      expect((rows[0].granted ?? []).sort()).toEqual(
+        roles.filter((role) => canGrantRole(giver, role)).sort(),
+      );
     }
   });
 
   test("أسرار الدخول والجلسات لا يقرؤها أي مستخدم، ولا الإدارة العامة", async () => {
-    const boss = actor(admin, { role: "hq_admin", scope: "company", branchId: null });
+    const boss = actor(admin, "hq_admin", { scope: "company", branchId: null });
     for (const table of [
       "user_secrets",
       "sessions",
@@ -247,8 +241,8 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
     const partner = await w.addPerson("partner", "company");
     const merchant = await w.addPerson("merchant", "branch", { branchId: w.najaf.id });
     for (const as of [
-      actor(partner, { role: "partner", scope: "company", branchId: null }),
-      actor(merchant, { role: "merchant" }),
+      actor(partner, "partner", { scope: "company", branchId: null }),
+      actor(merchant, "merchant"),
     ]) {
       const seen = await w.db.asActor(as, (tx) => tx.select({ id: users.id }).from(users));
       expect(seen).toEqual([{ id: as.id }]);
@@ -269,7 +263,7 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
 
   test("المدقق نطاقه الشركة ولا يكتب شيئاً فيها", async () => {
     const auditor = await w.addPerson("auditor", "company");
-    const as = actor(auditor, { role: "auditor", scope: "company", branchId: null });
+    const as = actor(auditor, "auditor", { scope: "company", branchId: null });
     for (const table of ["branches", "regions"]) {
       const { rowCount } = await w.db.asActor(as, (tx) =>
         tx.execute(sql`update ${sql.identifier(table)} set is_active = false`),

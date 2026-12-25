@@ -1,10 +1,11 @@
 /** الموظفون وأدوارهم */
 import { z } from "zod";
-import { ROLE_SCOPES, ROLES, SCOPES } from "../access.ts";
+import { SCOPES } from "../access.ts";
 import { id, idText, phoneSchema, searchText, text } from "./fields.ts";
+import { roleKeySchema } from "./roles.ts";
 
 const placementFields = {
-  role: z.enum(ROLES, "اختر الدور"),
+  role: roleKeySchema,
   scope: z.enum(SCOPES, "اختر النطاق"),
   regionId: id.nullable(),
   branchId: id.nullable(),
@@ -16,9 +17,6 @@ function checkPlacement(
   value: z.output<z.ZodObject<typeof placementFields>>,
   ctx: z.RefinementCtx,
 ): void {
-  if (!ROLE_SCOPES[value.role].includes(value.scope)) {
-    ctx.addIssue({ code: "custom", path: ["scope"], message: "هذا النطاق لا يناسب الدور" });
-  }
   if ((value.scope === "region") !== (value.regionId !== null)) {
     ctx.addIssue({ code: "custom", path: ["regionId"], message: "اختر الإقليم" });
   }
@@ -52,7 +50,10 @@ export const accountSchema = z.object({
   id: z.uuid(),
   fullName: z.string(),
   phone: z.string(),
-  role: z.enum(ROLES),
+  role: z.string(),
+  roleLabel: z.string(),
+  /** التحقق بخطوتين إلزامي لدوره */
+  requiresMfa: z.boolean(),
   scope: z.enum(SCOPES),
   regionId: id.nullable(),
   regionName: z.string().nullable(),
@@ -75,7 +76,7 @@ export type User = z.infer<typeof userSchema>;
 
 export const userListQuery = z.object({
   q: searchText,
-  role: z.enum(ROLES).optional(),
+  role: roleKeySchema.optional(),
   branchId: idText.optional(),
   status: z.enum(["active", "inactive"]).optional(),
   /** حسابات تنتظر خطوة من صاحبها */

@@ -23,107 +23,115 @@ import { SESSION_HOURS } from "./sessions.service.ts";
 const DEVICE_COOKIE = "dahab_device";
 const signedIn = atStage("mfa", "change_password", "setup_mfa", "ready");
 
-export const authModule: Module = (app, { db, sessions, config }) => {
-  const login = new LoginService(db, config.SECRETS_KEYS);
-  const account = new AccountService(db, config.SECRETS_KEYS);
-  const cookieOptions = {
-    path: "/",
-    httpOnly: true,
-    sameSite: "strict",
-    secure: config.NODE_ENV === "production",
-  } as const;
-  const remember = (reply: FastifyReply, device: string | null) => {
-    if (device === null) return;
-    reply.setCookie(DEVICE_COOKIE, device, { ...cookieOptions, maxAge: DEVICE_DAYS * 86_400 });
-  };
-  const signOut = (reply: FastifyReply) => reply.clearCookie(SESSION_COOKIE, cookieOptions);
+export const authModule: Module = {
+  name: "auth",
+  register(app, { db, sessions, config }) {
+    const login = new LoginService(db, config.SECRETS_KEYS);
+    const account = new AccountService(db, config.SECRETS_KEYS);
+    const cookieOptions = {
+      path: "/",
+      httpOnly: true,
+      sameSite: "strict",
+      secure: config.NODE_ENV === "production",
+    } as const;
+    const remember = (reply: FastifyReply, device: string | null) => {
+      if (device === null) return;
+      reply.setCookie(DEVICE_COOKIE, device, { ...cookieOptions, maxAge: DEVICE_DAYS * 86_400 });
+    };
+    const signOut = (reply: FastifyReply) => reply.clearCookie(SESSION_COOKIE, cookieOptions);
 
-  app.post(
-    "/api/auth/login",
-    {
-      config: { rateLimit: { max: 300, timeWindow: "1 minute" } },
-      schema: { body: loginBody, response: { 200: ok } },
-    },
-    async (request, reply) => {
-      const { phone, password } = request.body;
-      const known = request.cookies[DEVICE_COOKIE];
-      const { token, device } = await login.login(phone, password, known, metaOf(request));
-      remember(reply, device);
-      reply.setCookie(SESSION_COOKIE, token, { ...cookieOptions, maxAge: SESSION_HOURS * 3600 });
-      return done;
-    },
-  );
-  app.get(
-    "/api/auth/me",
-    { onRequest: signedIn, schema: { response: { 200: meSchema } } },
-    async (request) => authOf(request).me,
-  );
-  app.post(
-    "/api/auth/mfa",
-    { onRequest: signedIn, schema: { body: mfaBody, response: { 200: ok } } },
-    async (request, reply) => {
-      remember(reply, await login.verifyMfa(authOf(request), request.body.code, metaOf(request)));
-      return done;
-    },
-  );
-  app.post(
-    "/api/auth/password",
-    {
-      onRequest: atStage("change_password", "setup_mfa", "ready"),
-      schema: { body: changePasswordBody, response: { 200: ok } },
-    },
-    async (request) => {
-      const { currentPassword, newPassword } = request.body;
-      await account.changePassword(authOf(request), currentPassword, newPassword, metaOf(request));
-      return done;
-    },
-  );
-  app.post(
-    "/api/auth/mfa/setup",
-    {
-      onRequest: atStage("setup_mfa", "ready"),
-      schema: { body: mfaSetupBody, response: { 200: mfaSetupSchema } },
-    },
-    async (request) =>
-      account.startMfaSetup(authOf(request), request.body.password, metaOf(request)),
-  );
-  app.post(
-    "/api/auth/mfa/enable",
-    {
-      onRequest: atStage("setup_mfa", "ready"),
-      schema: { body: mfaBody, response: { 200: recoveryCodesSchema } },
-    },
-    async (request, reply) => {
-      const result = await account.enableMfa(authOf(request), request.body.code, metaOf(request));
-      remember(reply, result.device);
-      return { recoveryCodes: result.recoveryCodes };
-    },
-  );
-  app.post(
-    "/api/auth/logout",
-    { onRequest: signedIn, schema: { response: { 200: ok } } },
-    async (request, reply) => {
-      await sessions.logout(authOf(request), metaOf(request));
-      signOut(reply);
-      return done;
-    },
-  );
-  app.get(
-    "/api/auth/sessions",
-    { onRequest: ready, schema: { response: { 200: z.array(sessionSchema) } } },
-    async (request) => sessions.list(authOf(request)),
-  );
-  app.get(
-    "/api/auth/security",
-    { onRequest: ready, schema: { response: { 200: z.array(securityEventSchema) } } },
-    async (request) => account.securityEvents(authOf(request)),
-  );
-  app.delete(
-    "/api/auth/sessions/:id",
-    { onRequest: ready, schema: { params: uuidParam, response: { 200: ok } } },
-    async (request) => {
-      await sessions.revoke(authOf(request), request.params.id, metaOf(request));
-      return done;
-    },
-  );
+    app.post(
+      "/api/auth/login",
+      {
+        config: { rateLimit: { max: 300, timeWindow: "1 minute" } },
+        schema: { body: loginBody, response: { 200: ok } },
+      },
+      async (request, reply) => {
+        const { phone, password } = request.body;
+        const known = request.cookies[DEVICE_COOKIE];
+        const { token, device } = await login.login(phone, password, known, metaOf(request));
+        remember(reply, device);
+        reply.setCookie(SESSION_COOKIE, token, { ...cookieOptions, maxAge: SESSION_HOURS * 3600 });
+        return done;
+      },
+    );
+    app.get(
+      "/api/auth/me",
+      { onRequest: signedIn, schema: { response: { 200: meSchema } } },
+      async (request) => authOf(request).me,
+    );
+    app.post(
+      "/api/auth/mfa",
+      { onRequest: signedIn, schema: { body: mfaBody, response: { 200: ok } } },
+      async (request, reply) => {
+        remember(reply, await login.verifyMfa(authOf(request), request.body.code, metaOf(request)));
+        return done;
+      },
+    );
+    app.post(
+      "/api/auth/password",
+      {
+        onRequest: atStage("change_password", "setup_mfa", "ready"),
+        schema: { body: changePasswordBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { currentPassword, newPassword } = request.body;
+        await account.changePassword(
+          authOf(request),
+          currentPassword,
+          newPassword,
+          metaOf(request),
+        );
+        return done;
+      },
+    );
+    app.post(
+      "/api/auth/mfa/setup",
+      {
+        onRequest: atStage("setup_mfa", "ready"),
+        schema: { body: mfaSetupBody, response: { 200: mfaSetupSchema } },
+      },
+      async (request) =>
+        account.startMfaSetup(authOf(request), request.body.password, metaOf(request)),
+    );
+    app.post(
+      "/api/auth/mfa/enable",
+      {
+        onRequest: atStage("setup_mfa", "ready"),
+        schema: { body: mfaBody, response: { 200: recoveryCodesSchema } },
+      },
+      async (request, reply) => {
+        const result = await account.enableMfa(authOf(request), request.body.code, metaOf(request));
+        remember(reply, result.device);
+        return { recoveryCodes: result.recoveryCodes };
+      },
+    );
+    app.post(
+      "/api/auth/logout",
+      { onRequest: signedIn, schema: { response: { 200: ok } } },
+      async (request, reply) => {
+        await sessions.logout(authOf(request), metaOf(request));
+        signOut(reply);
+        return done;
+      },
+    );
+    app.get(
+      "/api/auth/sessions",
+      { onRequest: ready, schema: { response: { 200: z.array(sessionSchema) } } },
+      async (request) => sessions.list(authOf(request)),
+    );
+    app.get(
+      "/api/auth/security",
+      { onRequest: ready, schema: { response: { 200: z.array(securityEventSchema) } } },
+      async (request) => account.securityEvents(authOf(request)),
+    );
+    app.delete(
+      "/api/auth/sessions/:id",
+      { onRequest: ready, schema: { params: uuidParam, response: { 200: ok } } },
+      async (request) => {
+        await sessions.revoke(authOf(request), request.params.id, metaOf(request));
+        return done;
+      },
+    );
+  },
 };

@@ -6,17 +6,17 @@ import {
   type BranchFilter,
   type branchBoardQuery,
   can,
-  MFA_REQUIRED_ROLES,
   type Overview,
   type overviewQuery,
   WEEK_DAYS,
 } from "@dahab/shared";
-import { and, asc, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { auditLog, branches, shipments, users } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
+import { holdersOf, mustUseMfa } from "../../lib/roles.ts";
 import { auditInScope, branchesInScope, escapeLike, usersInScope } from "../../lib/scope.ts";
 import { selectBranches } from "../organization/branches.service.ts";
 import {
@@ -50,16 +50,19 @@ function regionRates(active: Branch[], days: Awaited<ReturnType<typeof daysOf>>)
       id: regionId,
       name: regionName,
       branchCount: 0,
+      outForDelivery: 0,
+      deliveredOfOut: 0,
       delivered: 0,
       failed: 0,
     };
-    const { delivered, failed } = sumFields(
+    const flow = sumFields(
       days.filter((day) => day.branchId === id),
       DAY_FIELDS,
     );
     rate.branchCount += 1;
-    rate.delivered += delivered;
-    rate.failed += failed;
+    for (const field of ["outForDelivery", "deliveredOfOut", "delivered", "failed"] as const) {
+      rate[field] += flow[field];
+    }
     rates.set(regionId, rate);
   }
   return [...rates.values()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
@@ -110,7 +113,7 @@ export class DashboardService {
           count: headless.length,
           first: headless[0] ? { id: headless[0].id, name: headless[0].name } : null,
         },
-        people: can(actor.role, "users.read") ? await this.#people(tx, actor, level) : null,
+        team: can(actor, "users.read") ? await this.#team(tx, actor, level) : null,
       };
     });
   }
@@ -144,7 +147,9 @@ export class DashboardService {
             isActive: b.isActive,
             late: standing?.late ?? 0,
             atWarehouse: standing?.atWarehouse ?? 0,
-            outForDelivery: standing?.outForDelivery ?? 0,
+            outNow: standing?.outForDelivery ?? 0,
+            outForDelivery: flow?.outForDelivery ?? 0,
+            deliveredOfOut: flow?.deliveredOfOut ?? 0,
             delivered: flow?.delivered ?? 0,
             failed: flow?.failed ?? 0,
             collected: flow?.collected ?? 0,
@@ -220,21 +225,19 @@ export class DashboardService {
         .from(users)
         .leftJoin(today, eq(today.courierId, users.id))
         .leftJoin(holding, eq(holding.holderId, users.id))
-        .where(and(eq(users.branchId, branchId), eq(users.role, "courier"), users.isActive))
+        .where(and(eq(users.branchId, branchId), holdersOf("shipments.carry"), users.isActive))
         .orderBy(desc(holding.held), asc(users.fullName));
     });
   }
 
-  async #people(tx: Tx, actor: Actor, level: Actor): Promise<NonNullable<Overview["people"]>> {
+  async #team(tx: Tx, actor: Actor, level: Actor): Promise<NonNullable<Overview["team"]>> {
     const count = (condition: SQL) => sql<number>`count(*) filter (where ${condition})::int`;
-    const people = onlyRow(
+    const team = onlyRow(
       await tx
         .select({
           active: sql<number>`count(*)::int`,
-          couriers: count(sql`${users.role} = 'courier'`),
-          withoutMfa: count(
-            sql`${users.mfaEnabledAt} is null and ${inArray(users.role, [...MFA_REQUIRED_ROLES])}`,
-          ),
+          couriers: count(holdersOf("shipments.carry")),
+          withoutMfa: count(sql`${users.mfaEnabledAt} is null and ${mustUseMfa}`),
           neverSignedIn: count(sql`${users.lastLoginAt} is null`),
         })
         .from(users)
@@ -253,6 +256,6 @@ export class DashboardService {
           ),
         ),
     );
-    return { ...people, mfaResets: resets.n };
+    return { ...team, mfaResets: resets.n };
   }
 }

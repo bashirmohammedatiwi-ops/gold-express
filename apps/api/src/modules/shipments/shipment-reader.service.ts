@@ -1,5 +1,4 @@
 /** قراءة الشحنات: البحث والملف والهاتف والملصقات */
-
 import {
   GOVERNORATES,
   isShipmentNumber,

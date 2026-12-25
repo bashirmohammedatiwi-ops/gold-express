@@ -1,6 +1,4 @@
 /** الدخول: كلمة السر، ثم رمز التحقق لمن يلزمه */
-
-import { requiresMfa } from "@dahab/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
 import { branches, recoveryCodes, regions, sessions, users } from "../../db/schema/index.ts";
@@ -15,6 +13,7 @@ import {
   verifyPassword,
 } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
+import { roleOf } from "../../lib/roles.ts";
 import { findDevice, rememberDevice } from "./devices.ts";
 import { readSecrets, updateSecrets } from "./secrets.ts";
 import { type Auth, SESSION_HOURS } from "./sessions.service.ts";
@@ -89,7 +88,8 @@ export class LoginService {
       if (!known) await forgiveAttempt(tx, keys.phone);
       const token = await this.#openSession(tx, user.id, meta);
       await audit(tx, "auth.login");
-      const complete = !user.mfaEnabledAt && !user.mustChangePassword && !requiresMfa(user.role);
+      const complete =
+        !user.mfaEnabledAt && !user.mustChangePassword && !(await roleOf(tx, user)).requiresMfa;
       return { token, device: complete ? await rememberDevice(tx, user.id) : null };
     });
   }

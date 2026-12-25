@@ -1,4 +1,4 @@
-/** أثر كل عملية: على الشحنة، وعلى خطها الزمني، وعلى أرقام اليوم */
+/** أثر كل عملية: على الشحنة، وعلى خطها الزمني */
 import {
   FAILURE_REASONS,
   MAX_POSTPONE_DAYS,
@@ -8,10 +8,8 @@ import {
   targetBranch,
 } from "@dahab/shared";
 import type { z } from "zod";
-import type { Tx } from "../../db/client.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { invalidField } from "../../lib/errors.ts";
-import { bumpDay } from "./branch-days.ts";
 import type { ShipmentPatch, ShipmentRow } from "./shipment-row.ts";
 
 export type OperationInput = z.output<typeof operationBody>;
@@ -22,6 +20,7 @@ export function patchFor(
   row: ShipmentRow,
   actor: Actor,
   input: OperationInput,
+  now: Date,
 ): ShipmentPatch {
   const mine = {
     holderType: "courier",
@@ -48,11 +47,8 @@ export function patchFor(
     case "load_transfer":
       return { status: "in_transit", nextBranchId: targetBranch(row), stationId: null, ...mine };
     case "arrive":
-      return {
-        ...stored,
-        currentBranchId: row.nextBranchId ?? row.currentBranchId,
-        nextBranchId: null,
-      };
+      if (row.nextBranchId === null) throw new Error(`${row.number} is in transit to nowhere`);
+      return { ...stored, currentBranchId: row.nextBranchId, nextBranchId: null };
     case "go_out":
       return {
         status: "out_for_delivery",
@@ -61,6 +57,8 @@ export function patchFor(
         courierId: actor.id,
         courierName: actor.fullName,
         attempts: row.attempts + 1,
+        wentOutAt: now,
+        attemptFailedAt: null,
         failureReason: null,
         postponedTo: null,
       };
@@ -74,11 +72,21 @@ export function patchFor(
         ...noOne,
         failureReason: null,
         postponedTo: null,
+        attemptFailedAt: null,
+        wasForced: operation === "force_deliver",
       };
     case "fail_attempt":
-      return { failureReason: input.reason ?? null, postponedTo: null };
+      return {
+        failureReason: input.reason,
+        postponedTo: null,
+        attemptFailedAt: row.attemptFailedAt ?? now,
+      };
     case "postpone":
-      return { postponedTo: input.postponedTo ?? null, failureReason: null };
+      return {
+        postponedTo: input.postponedTo,
+        failureReason: null,
+        attemptFailedAt: row.attemptFailedAt ?? now,
+      };
     case "confirm_return":
       return { direction: "return", postponedTo: null };
     case "resend":
@@ -93,6 +101,7 @@ export function patchFor(
         holderType: "courier",
         holderUserId: row.courierId,
         holderName: row.courierName,
+        wasForced: false,
       };
   }
 }
@@ -136,30 +145,5 @@ export function detailsOf(
       return { postponedTo: after.postponedTo };
     default:
       return null;
-  }
-}
-
-/** أثر العملية على أرقام اليوم */
-export function countOperation(tx: Tx, operation: Operation, before: ShipmentRow, now: Date) {
-  const branch = before.currentBranchId;
-  switch (operation) {
-    case "go_out":
-      return bumpDay(tx, now, branch, { out: 1 });
-    case "deliver":
-    case "force_deliver":
-      return bumpDay(tx, now, branch, { delivered: 1, collected: before.codAmount });
-    case "fail_attempt":
-      // تغيير السبب في الخروج نفسه ليس فشلاً ثانياً
-      return before.failureReason === null ? bumpDay(tx, now, branch, { failed: 1 }) : undefined;
-    case "return_to_merchant":
-      return bumpDay(tx, now, branch, { returned: 1 });
-    case "correct_delivery":
-      // يُطرح من يوم التسليم نفسه، فلا يظهر رقم سالب في يوم التصحيح
-      return bumpDay(tx, before.statusChangedAt, branch, {
-        delivered: -1,
-        collected: -before.codAmount,
-      });
-    default:
-      return undefined;
   }
 }

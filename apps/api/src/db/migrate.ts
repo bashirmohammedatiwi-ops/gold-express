@@ -1,8 +1,33 @@
+import { DEFAULT_ROLES } from "@dahab/shared";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, escapeIdentifier, escapeLiteral } from "pg";
+import { roleScopes, roles } from "./schema/index.ts";
 
 const MIGRATIONS = new URL("../../migrations", import.meta.url).pathname;
+
+/** الدور الموجود لا يُمس، فتبقى تعديلات الإدارة عليه */
+async function addDefaultRoles(client: Client): Promise<void> {
+  const db = drizzle(client);
+  await db.transaction(async (tx) => {
+    const added = await tx
+      .insert(roles)
+      .values(
+        DEFAULT_ROLES.map(({ scopes: _, permissions, grants, ...role }) => ({
+          ...role,
+          permissions: [...permissions],
+          grants: [...grants],
+        })),
+      )
+      .onConflictDoNothing()
+      .returning({ key: roles.key });
+    const keys = new Set(added.map((role) => role.key));
+    const scopes = DEFAULT_ROLES.filter((role) => keys.has(role.key)).flatMap((role) =>
+      role.scopes.map((scope) => ({ role: role.key, scope })),
+    );
+    if (scopes.length > 0) await tx.insert(roleScopes).values(scopes);
+  });
+}
 
 /** ينشئ حساب التطبيق المحدود إذا لم يكن موجوداً، ثم يطبق الترحيلات بحساب المالك */
 export async function migrateDatabase(ownerUrl: string, appUrl: string): Promise<void> {
@@ -22,6 +47,7 @@ export async function migrateDatabase(ownerUrl: string, appUrl: string): Promise
     }
     await migrate(drizzle(client), { migrationsFolder: MIGRATIONS });
     await client.query("select ensure_partitions(current_date, 24)");
+    await addDefaultRoles(client);
   } finally {
     await client.end();
   }

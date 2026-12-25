@@ -18,90 +18,93 @@ import { BranchesService } from "./branches.service.ts";
 import { RegionsService } from "./regions.service.ts";
 import { StationsService } from "./stations.service.ts";
 
-export const organizationModule: Module = (app, { db }) => {
-  const regions = new RegionsService(db);
-  const branches = new BranchesService(db);
-  const stations = new StationsService(db);
+export const organizationModule: Module = {
+  name: "organization",
+  register(app, { db }) {
+    const regions = new RegionsService(db);
+    const branches = new BranchesService(db);
+    const stations = new StationsService(db);
 
-  app.get(
-    "/api/regions",
-    { onRequest: allow("branches.read"), schema: { response: { 200: z.array(regionSchema) } } },
-    async (request) => regions.list(actorOf(request)),
-  );
-  app.post(
-    "/api/regions",
-    {
-      onRequest: allow("branches.write"),
-      schema: { body: regionCreateBody, response: { 201: created } },
-    },
-    async (request, reply) =>
-      reply
-        .status(201)
-        .send(await regions.create(actorOf(request), request.body.name, metaOf(request))),
-  );
-  app.patch(
-    "/api/regions/:id",
-    {
-      onRequest: allow("branches.write"),
-      schema: { params: idParam, body: regionUpdateBody, response: { 200: ok } },
-    },
-    async (request) => {
-      await regions.update(actorOf(request), request.params.id, request.body, metaOf(request));
-      return done;
-    },
-  );
-  app.get(
-    "/api/branches",
-    { onRequest: allow("branches.read"), schema: { response: { 200: z.array(branchSchema) } } },
-    async (request) => branches.list(actorOf(request)),
-  );
-  app.post(
-    "/api/branches",
-    {
-      onRequest: allow("branches.write"),
-      schema: { body: branchCreateBody, response: { 201: created } },
-    },
-    async (request, reply) =>
-      reply
-        .status(201)
-        .send(await branches.create(actorOf(request), request.body, metaOf(request))),
-  );
-  app.patch(
-    "/api/branches/:id",
-    {
-      onRequest: allow("branches.write"),
-      schema: { params: idParam, body: branchUpdateBody, response: { 200: ok } },
-    },
-    async (request) => {
-      await branches.update(actorOf(request), request.params.id, request.body, metaOf(request));
-      return done;
-    },
-  );
-  app.get(
-    "/api/stations",
-    { onRequest: allow("branches.read"), schema: { response: { 200: z.array(stationSchema) } } },
-    async (request) => stations.list(actorOf(request)),
-  );
-  app.post(
-    "/api/stations",
-    {
-      onRequest: allow("stations.write"),
-      schema: { body: stationCreateBody, response: { 201: created } },
-    },
-    async (request, reply) =>
-      reply
-        .status(201)
-        .send(await stations.create(actorOf(request), request.body, metaOf(request))),
-  );
-  app.patch(
-    "/api/stations/:id",
-    {
-      onRequest: allow("stations.write"),
-      schema: { params: idParam, body: stationUpdateBody, response: { 200: ok } },
-    },
-    async (request) => {
-      await stations.update(actorOf(request), request.params.id, request.body, metaOf(request));
-      return done;
-    },
-  );
+    app.get(
+      "/api/regions",
+      { onRequest: allow("branches.read"), schema: { response: { 200: z.array(regionSchema) } } },
+      async (request) => regions.list(actorOf(request)),
+    );
+    app.post(
+      "/api/regions",
+      {
+        onRequest: allow("branches.write"),
+        schema: { body: regionCreateBody, response: { 201: created } },
+      },
+      async (request, reply) =>
+        reply
+          .status(201)
+          .send(await regions.create(actorOf(request), request.body.name, metaOf(request))),
+    );
+    app.patch(
+      "/api/regions/:id",
+      {
+        onRequest: allow("branches.write"),
+        schema: { params: idParam, body: regionUpdateBody, response: { 200: ok } },
+      },
+      async (request) => {
+        await regions.update(actorOf(request), request.params.id, request.body, metaOf(request));
+        return done;
+      },
+    );
+    app.get(
+      "/api/branches",
+      { onRequest: allow("branches.read"), schema: { response: { 200: z.array(branchSchema) } } },
+      async (request) => branches.list(actorOf(request)),
+    );
+    app.post(
+      "/api/branches",
+      {
+        onRequest: allow("branches.write"),
+        schema: { body: branchCreateBody, response: { 201: created } },
+      },
+      async (request, reply) =>
+        reply
+          .status(201)
+          .send(await branches.create(actorOf(request), request.body, metaOf(request))),
+    );
+    app.patch(
+      "/api/branches/:id",
+      {
+        onRequest: allow("branches.write"),
+        schema: { params: idParam, body: branchUpdateBody, response: { 200: ok } },
+      },
+      async (request) => {
+        await branches.update(actorOf(request), request.params.id, request.body, metaOf(request));
+        return done;
+      },
+    );
+    app.get(
+      "/api/stations",
+      { onRequest: allow("branches.read"), schema: { response: { 200: z.array(stationSchema) } } },
+      async (request) => stations.list(actorOf(request)),
+    );
+    app.post(
+      "/api/stations",
+      {
+        onRequest: allow("stations.write"),
+        schema: { body: stationCreateBody, response: { 201: created } },
+      },
+      async (request, reply) =>
+        reply
+          .status(201)
+          .send(await stations.create(actorOf(request), request.body, metaOf(request))),
+    );
+    app.patch(
+      "/api/stations/:id",
+      {
+        onRequest: allow("stations.write"),
+        schema: { params: idParam, body: stationUpdateBody, response: { 200: ok } },
+      },
+      async (request) => {
+        await stations.update(actorOf(request), request.params.id, request.body, metaOf(request));
+        return done;
+      },
+    );
+  },
 };

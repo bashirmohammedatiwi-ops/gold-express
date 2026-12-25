@@ -83,32 +83,31 @@ grant execute on function merchant_ids_named(text) to dahab_app;
 -- يضيف إلى أرقام اليوم. فرع يسجل حدثاً قد لا يكون ضمن نطاق القراءة، لذلك تعمل بصلاحية المالك
 create function bump_branch_day(
   p_at timestamptz, p_branch integer, p_created integer, p_out integer, p_delivered integer,
-  p_failed integer, p_returned integer, p_collected bigint
+  p_delivered_of_out integer, p_forced integer, p_failed integer, p_returned integer,
+  p_collected bigint
 ) returns void language plpgsql security definer set search_path = public as $$
 begin
   if not (app_is_staff() or coalesce(app_scope() = 'system', false)) then
     raise exception 'not allowed';
   end if;
-  insert into branch_days as d
-    (day, branch_id, created, out_for_delivery, delivered, failed, returned, collected)
-  values ((p_at at time zone 'Asia/Baghdad')::date, p_branch,
-    p_created, p_out, p_delivered, p_failed, p_returned, p_collected)
+  insert into branch_days as d (day, branch_id, created, out_for_delivery, delivered,
+    delivered_of_out, forced, failed, returned, collected)
+  values ((p_at at time zone 'Asia/Baghdad')::date, p_branch, p_created, p_out, p_delivered,
+    p_delivered_of_out, p_forced, p_failed, p_returned, p_collected)
   on conflict (day, branch_id) do update set
     created = d.created + excluded.created,
     out_for_delivery = d.out_for_delivery + excluded.out_for_delivery,
     delivered = d.delivered + excluded.delivered,
+    delivered_of_out = d.delivered_of_out + excluded.delivered_of_out,
+    forced = d.forced + excluded.forced,
     failed = d.failed + excluded.failed,
     returned = d.returned + excluded.returned,
     collected = d.collected + excluded.collected;
 end $$;
 --> statement-breakpoint
-revoke all on function
-  bump_branch_day(timestamptz, integer, integer, integer, integer, integer, integer, bigint)
-  from public;
+revoke all on function bump_branch_day from public;
 --> statement-breakpoint
-grant execute on function
-  bump_branch_day(timestamptz, integer, integer, integer, integer, integer, integer, bigint)
-  to dahab_app;
+grant execute on function bump_branch_day to dahab_app;
 --> statement-breakpoint
 
 create sequence shipment_number_seq;

@@ -1,5 +1,4 @@
 /** أمان الحساب: كلمة السر والخطوتان وما جرى عليهما */
-
 import type { SecurityEvent } from "@dahab/shared";
 import { SECURITY_ACTIONS } from "@dahab/shared";
 import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";

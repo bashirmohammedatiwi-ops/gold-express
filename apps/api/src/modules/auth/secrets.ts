@@ -1,5 +1,7 @@
-/** المكان الوحيد الذي يقرأ أسرار الدخول أو يكتبها.
- * القاعدة لا تسمح بجدول user_secrets لأي مستخدم، فالوصول إليه يحتاج صلاحية النظام. */
+/**
+ * المكان الوحيد الذي يقرأ أسرار الدخول أو يكتبها.
+ * القاعدة لا تسمح بجدول user_secrets لأي مستخدم، فالوصول إليه يحتاج صلاحية النظام.
+ */
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { knownDevices, recoveryCodes, sessions, userSecrets } from "../../db/schema/index.ts";

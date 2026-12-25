@@ -82,6 +82,11 @@ export const shipments = pgTable(
     courierName: text("courier_name"),
 
     attempts: integer("attempts").notNull().default(0),
+    /** متى خرجت في محاولتها الأخيرة، ومتى سُجلت لها نتيجة غير التسليم */
+    wentOutAt: instant("went_out_at"),
+    attemptFailedAt: instant("attempt_failed_at"),
+    /** سُلّمت بقرار مدير الفرع لا بتأكيد المندوب */
+    wasForced: boolean("was_forced").notNull().default(false),
     failureReason: text("failure_reason", { enum: FAILURE_REASON_CODES }),
     postponedTo: date("postponed_to"),
 
@@ -171,6 +176,11 @@ export const branchDays = pgTable(
     created: integer("created").notNull().default(0),
     outForDelivery: integer("out_for_delivery").notNull().default(0),
     delivered: integer("delivered").notNull().default(0),
+    /** المسلّم مما خرج في هذا اليوم، حتى لو سُلّم بعده */
+    deliveredOfOut: integer("delivered_of_out").notNull().default(0),
+    /** المسلّم إجبارياً، وهو داخل في المسلّم */
+    forced: integer("forced").notNull().default(0),
+    /** محاولات سُجلت لها نتيجة غير التسليم */
     failed: integer("failed").notNull().default(0),
     returned: integer("returned").notNull().default(0),
     collected: amount("collected").notNull().default(0),

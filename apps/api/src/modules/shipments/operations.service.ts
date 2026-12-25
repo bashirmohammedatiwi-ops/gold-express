@@ -5,13 +5,8 @@ import type { Db } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
-import {
-  assertInput,
-  countOperation,
-  detailsOf,
-  type OperationInput,
-  patchFor,
-} from "./operation-effects.ts";
+import type { Events } from "../../lib/events.ts";
+import { assertInput, detailsOf, type OperationInput, patchFor } from "./operation-effects.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import { lockShipment, recordEvent, type ShipmentRow } from "./shipment-row.ts";
 
@@ -24,9 +19,11 @@ const resultOf = ({ number, status, direction, holderName }: ShipmentRow) => ({
 
 export class OperationsService {
   readonly #db: Db;
+  readonly #events: Pick<Events, "shipment">;
 
-  constructor(db: Db) {
+  constructor(db: Db, events: Pick<Events, "shipment">) {
     this.#db = db;
+    this.#events = events;
   }
 
   perform(actor: Actor, number: string, input: OperationInput) {
@@ -47,7 +44,7 @@ export class OperationsService {
       }
 
       const now = new Date();
-      const patch = patchFor(operation, row, actor, input);
+      const patch = patchFor(operation, row, actor, input, now);
       if (patch.status && patch.status !== row.status) patch.statusChangedAt = now;
       const [after] = await tx
         .update(shipments)
@@ -69,7 +66,7 @@ export class OperationsService {
         lng: input.lng ?? null,
         details: detailsOf(operation, row, after),
       });
-      await countOperation(tx, operation, row, now);
+      await this.#events.shipment(tx, { type: operation, at: now, actor, before: row, after });
       await completeRequest(tx, input.requestId, row.id);
       return resultOf(after);
     });

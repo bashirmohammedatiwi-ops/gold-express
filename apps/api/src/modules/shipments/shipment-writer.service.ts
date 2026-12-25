@@ -14,9 +14,9 @@ import type { Actor } from "../../lib/actor.ts";
 import { changes } from "../../lib/audit.ts";
 import { newToken } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
+import type { Events } from "../../lib/events.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { priceShipment } from "../prices/pricing.ts";
-import { bumpDay } from "./branch-days.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import { lockShipment, recordEvent, type ShipmentPatch } from "./shipment-row.ts";
 import { editable, performanceOf, viewShipment } from "./shipment-view.ts";
@@ -50,10 +50,12 @@ function hideInternal(values: Record<string, unknown>): Record<string, unknown> 
 
 export class ShipmentWriter {
   readonly #db: Db;
+  readonly #events: Pick<Events, "shipment">;
   readonly #webOrigin: string;
 
-  constructor(db: Db, webOrigin: string) {
+  constructor(db: Db, events: Pick<Events, "shipment">, webOrigin: string) {
     this.#db = db;
+    this.#events = events;
     this.#webOrigin = webOrigin;
   }
 
@@ -103,7 +105,13 @@ export class ShipmentWriter {
         actorName: actor.fullName,
         branchId: actor.branchId ?? row.originBranchId,
       });
-      await bumpDay(tx, createdAt, row.originBranchId, { created: 1 });
+      await this.#events.shipment(tx, {
+        type: "create",
+        at: createdAt,
+        actor,
+        before: null,
+        after: row,
+      });
       await completeRequest(tx, requestId, row.id);
       return viewShipment(tx, actor, row.number, this.#webOrigin);
     });
@@ -134,14 +142,19 @@ export class ShipmentWriter {
       }
       const diff = changes(row, patch);
       if (!diff) return viewShipment(tx, actor, number, this.#webOrigin);
-      await tx.update(shipments).set(patch).where(eq(shipments.id, row.id));
-      await recordEvent(tx, row, {
+      const after = onlyRow(
+        await tx.update(shipments).set(patch).where(eq(shipments.id, row.id)).returning(),
+      );
+      const at = new Date();
+      await recordEvent(tx, after, {
+        at,
         type: "edit",
         actorId: actor.id,
         actorName: actor.fullName,
         branchId: actor.branchId ?? row.currentBranchId,
         details: { before: hideInternal(diff.before), after: hideInternal(diff.after) },
       });
+      await this.#events.shipment(tx, { type: "edit", at, actor, before: row, after });
       return viewShipment(tx, actor, number, this.#webOrigin);
     });
   }

@@ -1,5 +1,6 @@
 /** الدخول والجلسات وأمان الحساب */
 import { z } from "zod";
+import { PERMISSIONS } from "../access.ts";
 import { AUDIT_ACTION_CODES } from "../audit-actions.ts";
 import { toLatinDigits } from "../phone.ts";
 import { phoneSchema } from "./fields.ts";
@@ -32,7 +33,7 @@ export type Stage = (typeof STAGES)[number];
 
 export const meSchema = z.object({
   stage: z.enum(STAGES),
-  user: accountSchema,
+  user: accountSchema.extend({ permissions: z.array(z.enum(PERMISSIONS)) }),
 });
 export type Me = z.infer<typeof meSchema>;
 

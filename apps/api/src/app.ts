@@ -8,7 +8,7 @@ import { cleanUp } from "./cleanup.ts";
 import type { Config } from "./config.ts";
 import { Db } from "./db/client.ts";
 import { handleError } from "./http/error-handler.ts";
-import { type App, createServer, done, ok } from "./http/module.ts";
+import { type App, createServer, done, type Module, ok, registerModules } from "./http/module.ts";
 import { forbidden } from "./lib/errors.ts";
 import { SessionsService } from "./modules/auth/sessions.service.ts";
 import { MODULES } from "./modules/index.ts";
@@ -32,7 +32,7 @@ async function registerPlugins(app: App) {
   });
 }
 
-export async function buildApp(config: Config) {
+export async function buildApp(config: Config, modules: readonly Module[] = MODULES) {
   const db = new Db(config.DATABASE_URL, config.DB_POOL_SIZE);
   await db.assertLimitedAccount();
   const sessions = new SessionsService(db);
@@ -66,7 +66,7 @@ export async function buildApp(config: Config) {
     return done;
   });
 
-  for (const register of MODULES) register(app, { db, config, sessions });
+  await registerModules(app, modules, { db, config, sessions });
 
   if (config.NODE_ENV !== "production") {
     app.get("/api/openapi.json", { schema: { hide: true } }, async () => app.swagger());

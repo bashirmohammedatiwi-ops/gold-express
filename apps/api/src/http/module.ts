@@ -1,4 +1,4 @@
-/** ما تعرّفه كل وحدة من النظام، وما يُعطى لها */
+/** ما يعرّفه كل قسم من النظام، وما يُعطى له */
 import Fastify from "fastify";
 import {
   serializerCompiler,
@@ -8,7 +8,11 @@ import {
 import { z } from "zod";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
+import { notFound } from "../lib/errors.ts";
+import { Events } from "../lib/events.ts";
+import { isModuleOnAt, isModuleOnFor } from "../lib/switches.ts";
 import type { SessionsService } from "../modules/auth/sessions.service.ts";
+import { actorOf } from "./guards.ts";
 
 export function createServer(config: Config) {
   const app = Fastify({
@@ -25,13 +29,64 @@ export function createServer(config: Config) {
 }
 export type App = ReturnType<typeof createServer>;
 
-interface ModuleContext {
+interface Services {
   db: Db;
   config: Config;
   sessions: SessionsService;
 }
-/** وحدة واحدة من النظام: تنشئ خدماتها وتعرّف مساراتها */
-export type Module = (app: App, context: ModuleContext) => void;
+export interface ModuleContext extends Services {
+  /** لإصدار الأحداث والاستماع إليها */
+  events: Pick<Events, "onShipment" | "shipment">;
+  /** الأقسام الاختيارية المسجلة في هذا السيرفر */
+  optionalModules: readonly { name: string; label: string }[];
+}
+
+/** قسم واحد من النظام: ينشئ خدماته ويعرّف مساراته ويستمع لما يهمه */
+export interface Module {
+  /** ثابت، لأنه يُحفظ في القاعدة مع مفاتيح التشغيل */
+  name: string;
+  /** إذا وُجد فالقسم اختياري: لا يعمل حتى تشغّله الإدارة للشركة أو لفرع. وهو اسمه في الشاشة */
+  optionalLabel?: string;
+  register: (app: App, context: ModuleContext) => void;
+}
+
+/** يسجل الأقسام. القسم الاختياري المطفأ كأنه غير موجود: لا مسار يفتح، ولا حدث يصله */
+export async function registerModules(
+  app: App,
+  modules: readonly Module[],
+  services: Services,
+): Promise<void> {
+  const events = new Events();
+  const optionalModules = modules.flatMap(({ name, optionalLabel }) =>
+    optionalLabel === undefined ? [] : [{ name, label: optionalLabel }],
+  );
+  const context: ModuleContext = { ...services, events, optionalModules };
+
+  for (const { name, optionalLabel, register } of modules) {
+    if (optionalLabel === undefined) {
+      register(app, context);
+      continue;
+    }
+    await app.register(async (scoped: App) => {
+      scoped.addHook("preHandler", async (request) => {
+        const actor = actorOf(request);
+        const isOn = await services.db.asActor(actor, (tx) => isModuleOnFor(tx, name, actor));
+        if (!isOn) throw notFound("القسم");
+      });
+      register(scoped, {
+        ...context,
+        events: {
+          shipment: (tx, happening) => events.shipment(tx, happening),
+          onShipment: (listener) =>
+            events.onShipment(async (tx, happening) => {
+              const isOn = await isModuleOnAt(tx, name, happening.after.currentBranchId);
+              if (isOn) await listener(tx, happening);
+            }),
+        },
+      });
+    });
+  }
+}
 
 export const ok = z.object({ ok: z.literal(true) });
 export const done = { ok: true } as const;

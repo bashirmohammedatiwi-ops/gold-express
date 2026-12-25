@@ -1,9 +1,11 @@
-import type { Role, Scope } from "@dahab/shared";
+import { DEFAULT_ROLES, type Scope } from "@dahab/shared";
 import type { InjectOptions } from "fastify";
 import { Client } from "pg";
 import { buildApp } from "../src/app.ts";
 import { Db } from "../src/db/client.ts";
 import { branches, regions, users } from "../src/db/schema/index.ts";
+import type { Module } from "../src/http/module.ts";
+import type { Actor } from "../src/lib/actor.ts";
 import {
   encryptSecret,
   hashPassword,
@@ -24,18 +26,38 @@ export interface Person {
   secret: string;
 }
 
+/** مستخدم يخاطب القاعدة مباشرة، بصلاحيات دوره كما تبدأ بها الشركة */
+export function actorOf(role: string, id: string, place: Partial<Actor>): Actor {
+  const definition = DEFAULT_ROLES.find(({ key }) => key === role);
+  if (!definition) throw new Error(`unknown role ${role}`);
+  return {
+    id,
+    fullName: "x",
+    role,
+    permissions: definition.permissions,
+    grants: definition.grants,
+    scope: "branch",
+    regionId: null,
+    branchId: null,
+    branchRegionId: null,
+    stationId: null,
+    ...place,
+  };
+}
+
 /** شركة صغيرة: إقليمان وثلاثة فروع، ومستخدم لكل دور نحتاجه */
-export async function createWorld() {
-  const app = await buildApp({
-    NODE_ENV: "test",
+export async function createWorld(modules?: readonly Module[]) {
+  const config = {
+    NODE_ENV: "test" as const,
     DATABASE_URL: APP_URL,
-    SECRETS_KEYS: [KEY],
+    SECRETS_KEYS: [KEY] as [Buffer],
     WEB_ORIGIN: ORIGIN,
     PORT: 0,
     DB_POOL_SIZE: 20,
     HOST: "127.0.0.1",
     TRUST_PROXY: "",
-  });
+  };
+  const app = await buildApp(config, modules);
   const db = new Db(APP_URL);
   const owner = new Client({ connectionString: OWNER_URL });
   await owner.connect();
@@ -46,15 +68,19 @@ export async function createWorld() {
   await protect("disable");
   await owner.query(
     `truncate regions, branches, users, sessions, recovery_codes, login_throttle, audit_log,
-       price_lists
+       price_lists, module_switches
      restart identity cascade`,
   );
   await protect("enable");
+  // الأدوار الأصلية تبقى، ويُحذف ما أضافته الاختبارات
+  const defaults = DEFAULT_ROLES.map(({ key }) => key);
+  await owner.query("delete from role_scopes where role <> all($1)", [defaults]);
+  await owner.query("delete from roles where key <> all($1)", [defaults]);
 
   const passwordHash = await hashPassword(PASSWORD);
   let next = 0;
   const addPerson = async (
-    role: Role,
+    role: string,
     scope: Scope,
     place: { regionId?: number; branchId?: number } = {},
     extra: Partial<typeof users.$inferInsert> = {},

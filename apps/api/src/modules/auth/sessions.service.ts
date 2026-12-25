@@ -1,9 +1,8 @@
 /** الجلسات: من صاحب الطلب، وأي أجهزة دخل منها */
-
-import { type Me, requiresMfa, type SessionInfo, type Stage } from "@dahab/shared";
+import type { Me, SessionInfo, Stage } from "@dahab/shared";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
-import { branches, regions, sessions, users } from "../../db/schema/index.ts";
+import { branches, regions, roles, sessions, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { aboutSelf, writeAudit } from "../../lib/audit.ts";
 import { sha256 } from "../../lib/crypto.ts";
@@ -20,11 +19,15 @@ export interface Auth {
 }
 
 /** أول خطوة لم يكملها صاحب الجلسة بعد */
-function stageOf(user: typeof users.$inferSelect, session: typeof sessions.$inferSelect): Stage {
+function stageOf(
+  user: typeof users.$inferSelect,
+  role: typeof roles.$inferSelect,
+  session: typeof sessions.$inferSelect,
+): Stage {
   const mfaEnabled = user.mfaEnabledAt !== null;
   if (mfaEnabled && !session.mfaPassedAt) return "mfa";
   if (user.mustChangePassword) return "change_password";
-  return !mfaEnabled && requiresMfa(user.role) ? "setup_mfa" : "ready";
+  return !mfaEnabled && role.requiresMfa ? "setup_mfa" : "ready";
 }
 
 export class SessionsService {
@@ -41,11 +44,13 @@ export class SessionsService {
         .select({
           session: sessions,
           user: users,
+          role: roles,
           branch: branches,
           region: regions,
         })
         .from(sessions)
         .innerJoin(users, eq(users.id, sessions.userId))
+        .innerJoin(roles, eq(roles.key, users.role))
         .leftJoin(branches, eq(branches.id, users.branchId))
         .leftJoin(regions, eq(regions.id, users.regionId))
         .where(
@@ -59,7 +64,7 @@ export class SessionsService {
         (row?.user.branchId != null && !row.branch?.isActive) ||
         (row?.user.regionId != null && !row.region?.isActive);
       if (!row?.user.isActive || placeStopped) return null;
-      const { session, user, branch, region } = row;
+      const { session, user, role, branch, region } = row;
       await countRequest(tx, user.id);
 
       // نحدّث وقت آخر نشاط مرة في الدقيقة على الأكثر، لا مع كل طلب
@@ -70,15 +75,17 @@ export class SessionsService {
           .where(eq(sessions.id, session.id));
       }
 
-      const stage = stageOf(user, session);
-      const { id, fullName, phone, role, scope, regionId, branchId, stationId } = user;
+      const stage = stageOf(user, role, session);
+      const { id, fullName, phone, scope, regionId, branchId, stationId } = user;
       return {
         sessionId: session.id,
         stage,
         actor: {
           id,
           fullName,
-          role,
+          role: role.key,
+          permissions: role.permissions,
+          grants: role.grants,
           scope,
           regionId,
           branchId,
@@ -91,7 +98,10 @@ export class SessionsService {
             id,
             fullName,
             phone,
-            role,
+            role: role.key,
+            roleLabel: role.label,
+            requiresMfa: role.requiresMfa,
+            permissions: role.permissions,
             scope,
             regionId,
             regionName: region?.name ?? null,

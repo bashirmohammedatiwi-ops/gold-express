@@ -1,47 +1,7 @@
 /**
- * الأدوار تحدد ما يفعله المستخدم، والنطاق يحدد ما يراه.
- * كل فحص صلاحية في السيرفر والواجهة يمر من هذا الملف.
+ * الدور يحدد ما يفعله المستخدم، والنطاق يحدد ما يراه.
+ * الأدوار بيانات في القاعدة تُضاف وتُعدّل من شاشة الأدوار. الصلاحيات وحدها ثابتة، لأن الكود يفحصها بالاسم.
  */
-
-export const ROLES = [
-  "hq_admin",
-  "region_manager",
-  "branch_manager",
-  "operations",
-  "accountant",
-  "support",
-  "courier",
-  "merchant",
-  "partner",
-  "auditor",
-] as const;
-export type Role = (typeof ROLES)[number];
-
-export const ROLE_LABELS: Record<Role, string> = {
-  hq_admin: "الإدارة العامة",
-  region_manager: "مدير إقليم",
-  branch_manager: "مدير فرع",
-  operations: "عمليات ومخزن",
-  accountant: "محاسب",
-  support: "متابعة ودعم",
-  courier: "مندوب أو سائق",
-  merchant: "تاجر",
-  partner: "شريك",
-  auditor: "مدقق",
-};
-
-export const ROLE_HINTS: Record<Role, string> = {
-  hq_admin: "يدير الشركة كلها: الفروع والأدوار والأسعار.",
-  region_manager: "يدير فروع إقليمه ومستخدميها.",
-  branch_manager: "يدير فرعه وموظفيه فقط.",
-  operations: "ينفذ عمل المخزن والتوزيع، ولا يعدل المبالغ.",
-  accountant: "يستلم النقد ويعد الدفعات، ولا يغير حالة شحنة.",
-  support: "يتابع الشحنات المتعثرة، ولا يقبض ولا يدفع.",
-  courier: "يعمل من تطبيق المندوب.",
-  merchant: "يعمل من تطبيق التاجر وبوابته.",
-  partner: "يرتبط بالمنظومة ويرى حسابه فقط.",
-  auditor: "يطّلع فقط، ولا يعدل أي شيء.",
-};
 
 export const SCOPES = ["company", "region", "branch"] as const;
 export type Scope = (typeof SCOPES)[number];
@@ -59,49 +19,7 @@ export const STATION_KIND_LABELS: Record<StationKind, string> = {
   hub: "مركز فرز",
 };
 
-/** النطاقات المسموحة لكل دور */
-export const ROLE_SCOPES: Record<Role, readonly Scope[]> = {
-  hq_admin: ["company"],
-  region_manager: ["region"],
-  branch_manager: ["branch"],
-  operations: ["branch"],
-  accountant: ["branch", "region", "company"],
-  support: ["branch", "region", "company"],
-  courier: ["branch"],
-  merchant: ["branch"],
-  partner: ["company"],
-  auditor: ["company", "region", "branch"],
-};
-
-/** الأدوار الإدارية والمالية: التحقق بخطوتين إلزامي لها */
-export const MFA_REQUIRED_ROLES: readonly Role[] = [
-  "hq_admin",
-  "region_manager",
-  "branch_manager",
-  "accountant",
-  "auditor",
-];
-export const requiresMfa = (role: Role): boolean => MFA_REQUIRED_ROLES.includes(role);
-
-export const PERMISSIONS = [
-  "dashboard.use",
-  "branches.read",
-  "branches.write",
-  "stations.write",
-  "users.read",
-  "users.write",
-  "audit.read",
-  "merchants.read",
-  "merchants.write",
-  "prices.read",
-  "prices.write",
-  "shipments.read",
-  "shipments.write",
-  "shipments.operate",
-] as const;
-export type Permission = (typeof PERMISSIONS)[number];
-
-export const PERMISSION_LABELS: Record<Permission, string> = {
+export const PERMISSION_LABELS = {
   "dashboard.use": "دخول لوحة التحكم",
   "branches.read": "رؤية الفروع والمحطات",
   "branches.write": "فتح الفروع والأقاليم وإيقافها",
@@ -115,78 +33,53 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "prices.write": "تحديد الأسعار والمناطق",
   "shipments.read": "رؤية الشحنات",
   "shipments.write": "إضافة الشحنات وتعديلها",
-  "shipments.operate": "تنفيذ عمليات الشحنة",
-};
+  "shipments.cancel": "إلغاء الشحنة قبل استلامها",
+  "shipments.carry": "الاستلام والنقل والتوصيل",
+  "shipments.store": "عمل المخزن: الإدخال والوصول والرجوع",
+  "shipments.follow_up": "متابعة المتعثر وتأكيد الراجع",
+  "shipments.resolve": "إعلان الفقدان وتصحيح التسليم",
+  "shipments.force_deliver": "التسليم الإجباري",
+  "system.manage": "إدارة الأدوار وتشغيل الأقسام الاختيارية",
+} as const;
+export type Permission = keyof typeof PERMISSION_LABELS;
+export const PERMISSIONS = Object.keys(PERMISSION_LABELS) as [Permission, ...Permission[]];
 
-const EVERY_STAFF: readonly Permission[] = [
-  "dashboard.use",
-  "branches.read",
-  "merchants.read",
-  "shipments.read",
-];
-const MANAGER: readonly Permission[] = [
-  ...EVERY_STAFF,
-  "users.read",
+/** تُدار من الكود وحده، حتى لا يصنع أحد من الشاشة دوراً يملك النظام كله */
+export const SYSTEM_PERMISSION = "system.manage" satisfies Permission;
+
+/** من يملك إحداها يغير ما يخص غيره أو يطّلع على السجل، فالتحقق بخطوتين إلزامي لدوره */
+export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
+  SYSTEM_PERMISSION,
+  "branches.write",
+  "stations.write",
   "users.write",
   "audit.read",
   "merchants.write",
-  "stations.write",
-  "prices.read",
-  "shipments.write",
-  "shipments.operate",
+  "prices.write",
+  "shipments.resolve",
+  "shipments.force_deliver",
 ];
 
-const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-  hq_admin: PERMISSIONS,
-  region_manager: MANAGER,
-  branch_manager: MANAGER,
-  operations: [...EVERY_STAFF, "shipments.write", "shipments.operate"],
-  accountant: [...EVERY_STAFF, "prices.read"],
-  support: [...EVERY_STAFF, "shipments.operate"],
-  // المندوب ينفذ عملياته بالمسح. قراءة مهامه تأتي مع تطبيقه
-  courier: ["shipments.operate"],
-  merchant: [],
-  partner: [],
-  auditor: [...EVERY_STAFF, "users.read", "audit.read", "prices.read"],
-};
-
-export function can(role: Role, permission: Permission): boolean {
-  return ROLE_PERMISSIONS[role].includes(permission);
+export interface PermissionHolder {
+  permissions: readonly Permission[];
 }
+export const can = (who: PermissionHolder, permission: Permission): boolean =>
+  who.permissions.includes(permission);
 
-const BRANCH_TEAM: readonly Role[] = ["operations", "accountant", "support", "courier", "merchant"];
-
-/** الأدوار التي يستطيع كل دور منحها أو إدارة أصحابها */
-export const GRANTABLE_ROLES: Record<Role, readonly Role[]> = {
-  hq_admin: ROLES,
-  region_manager: ["branch_manager", ...BRANCH_TEAM],
-  branch_manager: BRANCH_TEAM,
-  operations: [],
-  accountant: [],
-  support: [],
-  courier: [],
-  merchant: [],
-  partner: [],
-  auditor: [],
-};
-
-export interface Placement {
-  role: Role;
+/** أين يقف المستخدم */
+export interface Place {
   scope: Scope;
   regionId: number | null;
   branchId: number | null;
 }
 
-export interface TargetPlacement extends Placement {
+export interface TargetPlace extends Place {
   /** إقليم الفرع المستهدف، إذا كان النطاق فرعاً */
   branchRegionId: number | null;
 }
 
 /** هل النطاق المستهدف داخل نطاق المنفذ؟ */
-export function scopeContains(
-  actor: Omit<Placement, "role">,
-  target: Omit<TargetPlacement, "role">,
-): boolean {
+export function scopeContains(actor: Place, target: TargetPlace): boolean {
   if (actor.scope === "company") return true;
   if (actor.scope === "region") {
     if (actor.regionId === null) return false;
@@ -196,7 +89,15 @@ export function scopeContains(
   return actor.branchId !== null && target.scope === "branch" && target.branchId === actor.branchId;
 }
 
-/** لا يمنح أحد دوراً أعلى من صلاحيته أو نطاقاً أوسع من نطاقه */
-export function canGrant(actor: Placement, target: TargetPlacement): boolean {
-  return GRANTABLE_ROLES[actor.role].includes(target.role) && scopeContains(actor, target);
+export interface RoleGiver extends PermissionHolder {
+  /** الأدوار التي يستطيع منحها أو إدارة أصحابها */
+  grants: readonly string[];
 }
+export const canGrantRole = (actor: RoleGiver, role: string): boolean =>
+  can(actor, SYSTEM_PERMISSION) || actor.grants.includes(role);
+
+/** لا يمنح أحد دوراً أعلى من صلاحيته أو نطاقاً أوسع من نطاقه */
+export const canGrant = (
+  actor: Place & RoleGiver,
+  target: TargetPlace & { role: string },
+): boolean => canGrantRole(actor, target.role) && scopeContains(actor, target);

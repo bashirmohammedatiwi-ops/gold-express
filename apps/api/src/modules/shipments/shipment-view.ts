@@ -52,19 +52,20 @@ export const toSummary = (row: SummaryRow): ShipmentSummary => ({
 
 /** ما يستطيع هذا المستخدم تعديله في بيانات الشحنة الآن */
 export function editable(actor: Actor, row: ShipmentRow): Shipment["editable"] {
-  const writes = can(actor.role, "shipments.write");
+  const writes = can(actor, "shipments.write");
   const atOrigin = actor.branchId === null || actor.branchId === row.originBranchId;
   if (row.status === "new" && writes && atOrigin) return "all";
   const movable = ["new", "picked_up", "at_warehouse"].includes(row.status);
-  const corrects = writes || actor.role === "support";
+  const corrects = writes || can(actor, "shipments.follow_up");
   return movable && row.direction === "forward" && corrects ? "address" : "none";
 }
+
 /** نصيب كل فرع من الأجرة في قياس الأداء، لمن يحق له رؤية الأسعار */
 export function performanceOf(
   actor: Actor,
   { fee, destinationShare }: { fee: number | null; destinationShare: number | null },
 ) {
-  if (fee === null || destinationShare === null || !can(actor.role, "prices.read")) return null;
+  if (fee === null || destinationShare === null || !can(actor, "prices.read")) return null;
   return { origin: fee - destinationShare, destination: destinationShare };
 }
 

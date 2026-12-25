@@ -9,6 +9,8 @@ export const DAY_FIELDS = [
   "created",
   "outForDelivery",
   "delivered",
+  "deliveredOfOut",
+  "forced",
   "failed",
   "returned",
   "collected",

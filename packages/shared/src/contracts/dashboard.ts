@@ -6,6 +6,11 @@ const dayFlow = z.object({
   created: z.number().int(),
   outForDelivery: z.number().int(),
   delivered: z.number().int(),
+  /** المسلّم من الشحنات التي خرجت في هذا اليوم، حتى لو سُلّم بعده */
+  deliveredOfOut: z.number().int(),
+  /** المسلّم بقرار مدير الفرع، وهو داخل في «المسلّم» */
+  forced: z.number().int(),
+  /** محاولات سُجلت لها نتيجة غير التسليم */
   failed: z.number().int(),
   returned: z.number().int(),
   /** المبلغ المقبوض من الزبائن */
@@ -46,14 +51,16 @@ export const overviewSchema = z.object({
   regions: z.array(
     named.extend({
       branchCount: z.number().int(),
+      outForDelivery: z.number().int(),
+      deliveredOfOut: z.number().int(),
       delivered: z.number().int(),
       failed: z.number().int(),
     }),
   ),
   mostLate: named.extend({ late: z.number().int() }).nullable(),
   withoutManager: z.object({ count: z.number().int(), first: named.nullable() }),
-  /** لمن يحق له رؤية المستخدمين فقط */
-  people: z
+  /** لمن يحق له رؤية الفريق فقط */
+  team: z
     .object({
       active: z.number().int(),
       couriers: z.number().int(),
@@ -89,7 +96,11 @@ export const branchBoardSchema = z.object({
       isActive: z.boolean(),
       late: z.number().int(),
       atWarehouse: z.number().int(),
+      /** عند المندوبين الآن */
+      outNow: z.number().int(),
+      /** خرج في اليوم المطلوب */
       outForDelivery: z.number().int(),
+      deliveredOfOut: z.number().int(),
       delivered: z.number().int(),
       failed: z.number().int(),
       collected: z.number().int(),

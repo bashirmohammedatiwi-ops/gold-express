@@ -11,45 +11,48 @@ import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
 import { MerchantsService } from "./merchants.service.ts";
 
-export const merchantsModule: Module = (app, { db }) => {
-  const merchants = new MerchantsService(db);
+export const merchantsModule: Module = {
+  name: "merchants",
+  register(app, { db }) {
+    const merchants = new MerchantsService(db);
 
-  app.get(
-    "/api/merchants",
-    {
-      onRequest: allow("merchants.read"),
-      schema: { querystring: merchantListQuery, response: { 200: merchantListSchema } },
-    },
-    async (request) => merchants.list(actorOf(request), request.query),
-  );
-  app.get(
-    "/api/merchants/:id",
-    {
-      onRequest: allow("merchants.read"),
-      schema: { params: idParam, response: { 200: merchantFileSchema } },
-    },
-    async (request) => merchants.file(actorOf(request), request.params.id),
-  );
-  app.post(
-    "/api/merchants",
-    {
-      onRequest: allow("merchants.write"),
-      schema: { body: merchantCreateBody, response: { 201: created } },
-    },
-    async (request, reply) =>
-      reply
-        .status(201)
-        .send(await merchants.create(actorOf(request), request.body, metaOf(request))),
-  );
-  app.patch(
-    "/api/merchants/:id",
-    {
-      onRequest: allow("merchants.write"),
-      schema: { params: idParam, body: merchantUpdateBody, response: { 200: ok } },
-    },
-    async (request) => {
-      await merchants.update(actorOf(request), request.params.id, request.body, metaOf(request));
-      return done;
-    },
-  );
+    app.get(
+      "/api/merchants",
+      {
+        onRequest: allow("merchants.read"),
+        schema: { querystring: merchantListQuery, response: { 200: merchantListSchema } },
+      },
+      async (request) => merchants.list(actorOf(request), request.query),
+    );
+    app.get(
+      "/api/merchants/:id",
+      {
+        onRequest: allow("merchants.read"),
+        schema: { params: idParam, response: { 200: merchantFileSchema } },
+      },
+      async (request) => merchants.file(actorOf(request), request.params.id),
+    );
+    app.post(
+      "/api/merchants",
+      {
+        onRequest: allow("merchants.write"),
+        schema: { body: merchantCreateBody, response: { 201: created } },
+      },
+      async (request, reply) =>
+        reply
+          .status(201)
+          .send(await merchants.create(actorOf(request), request.body, metaOf(request))),
+    );
+    app.patch(
+      "/api/merchants/:id",
+      {
+        onRequest: allow("merchants.write"),
+        schema: { params: idParam, body: merchantUpdateBody, response: { 200: ok } },
+      },
+      async (request) => {
+        await merchants.update(actorOf(request), request.params.id, request.body, metaOf(request));
+        return done;
+      },
+    );
+  },
 };

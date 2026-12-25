@@ -38,10 +38,11 @@ export const atStage =
   };
 export const ready = atStage("ready");
 
-/** يفتح الطلب لمن أكمل الدخول وله هذه الصلاحية */
-export const allow = (permission: Permission) => [
+/** يفتح الطلب لمن أكمل الدخول وله واحدة من هذه الصلاحيات */
+export const allow = (...permissions: Permission[]) => [
   ready,
   async (request: FastifyRequest) => {
-    if (!can(actorOf(request).role, permission)) throw forbidden();
+    const actor = actorOf(request);
+    if (!permissions.some((permission) => can(actor, permission))) throw forbidden();
   },
 ];

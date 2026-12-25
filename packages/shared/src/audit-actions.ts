@@ -18,6 +18,9 @@ export const AUDIT_ACTIONS = {
   "user.moved_out": "نقل مستخدماً من هذا الفرع",
   "user.password_reset": "أصدر كلمة سر مؤقتة",
   "user.mfa_reset": "أعاد ضبط التحقق بخطوتين",
+  "role.created": "أضاف دوراً",
+  "role.updated": "عدّل دوراً",
+  "module.switched": "غيّر تشغيل قسم",
   "station.created": "أضاف محطة",
   "station.updated": "عدّل محطة",
   "merchant.created": "أضاف تاجراً",
@@ -29,6 +32,7 @@ export const AUDIT_ACTIONS = {
   "price.shares_set": "حدد قياس أداء الفروع",
   "shipment.phone_revealed": "كشف رقم الزبون",
 } as const;
+
 /** ما يهم صاحب الحساب أن يراه في صفحة حسابه */
 export const SECURITY_ACTIONS = [
   "auth.login_failed",
@@ -66,4 +70,11 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   fee: "الأجرة",
   effectiveFrom: "يبدأ من",
   destinationShare: "نصيب فرع التوصيل",
+  label: "الاسم",
+  hint: "الوصف",
+  scopes: "النطاقات",
+  permissions: "الصلاحيات",
+  grants: "الأدوار التي يمنحها",
+  requiresMfa: "التحقق بخطوتين إلزامي",
+  enabled: "يعمل",
 };

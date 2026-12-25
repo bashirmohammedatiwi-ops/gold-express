@@ -1,5 +1,6 @@
 /** التجار وملفاتهم */
 import {
+  can,
   type Merchant,
   type MerchantFile,
   type merchantCreateBody,
@@ -83,7 +84,7 @@ async function assertMerchantInput(
   // اختيار قائمة الأسعار هو تحديد لسعر التاجر، والأسعار بيد الإدارة العامة
   const newList =
     input.priceListId !== undefined && input.priceListId !== (current?.priceListId ?? null);
-  if (newList && actor.role !== "hq_admin") {
+  if (newList && !can(actor, "prices.write")) {
     throw new AppError(403, "forbidden", "ربط قائمة الأسعار بيد الإدارة العامة", {
       priceListId: "بيد الإدارة العامة",
     });

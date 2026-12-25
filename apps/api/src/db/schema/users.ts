@@ -1,8 +1,7 @@
 /** الموظفون ودخولهم */
-import { ROLE_SCOPES, ROLES, SCOPES } from "@dahab/shared";
+import { SCOPES } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -16,14 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { createdAt, instant, updatedAt } from "./columns.ts";
 import { branches, regions, stations } from "./organization.ts";
-
-/** القاعدة ترفض دوراً بنطاق لا يناسبه، ومصدر القائمة access.ts */
-const roleScopeRule = (role: AnyPgColumn, scope: AnyPgColumn) => {
-  const allowed = ROLES.map(
-    (name) => `when '${name}' then '{${ROLE_SCOPES[name].join(",")}}'::text[]`,
-  );
-  return sql`${scope} = any (case ${role} ${sql.raw(allowed.join(" "))} else '{}'::text[] end)`;
-};
+import { roleScopes } from "./roles.ts";
 
 export const users = pgTable(
   "users",
@@ -32,7 +24,7 @@ export const users = pgTable(
     fullName: text("full_name").notNull(),
     phone: text("phone").notNull().unique(),
     mustChangePassword: boolean("must_change_password").notNull().default(true),
-    role: text("role", { enum: ROLES }).notNull(),
+    role: text("role").notNull(),
     scope: text("scope", { enum: SCOPES }).notNull(),
     regionId: integer("region_id").references(() => regions.id),
     branchId: integer("branch_id").references(() => branches.id),
@@ -59,7 +51,11 @@ export const users = pgTable(
         when 'branch' then ${t.branchId} is not null and ${t.regionId} is null
         else false end`,
     ),
-    check("users_role_matches_scope", roleScopeRule(t.role, t.scope)),
+    foreignKey({
+      name: "users_role_allows_scope",
+      columns: [t.role, t.scope],
+      foreignColumns: [roleScopes.role, roleScopes.scope],
+    }),
   ],
 );
 

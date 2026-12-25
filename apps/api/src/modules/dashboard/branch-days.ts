@@ -1,0 +1,63 @@
+/** أرقام كل فرع في كل يوم. تُحدَّث مع كل حدث، فلا تُجمع الشحنات عند فتح الصفحة */
+import { sql } from "drizzle-orm";
+import type { Tx } from "../../db/client.ts";
+import type { ShipmentHappening } from "../../lib/events.ts";
+
+interface DayChange {
+  created?: number;
+  out?: number;
+  delivered?: number;
+  deliveredOfOut?: number;
+  forced?: number;
+  failed?: number;
+  returned?: number;
+  collected?: number;
+}
+
+async function bump(tx: Tx, at: Date, branchId: number, n: DayChange): Promise<void> {
+  await tx.execute(sql`select bump_branch_day(${at.toISOString()}::timestamptz, ${branchId}::int,
+    ${n.created ?? 0}::int, ${n.out ?? 0}::int, ${n.delivered ?? 0}::int,
+    ${n.deliveredOfOut ?? 0}::int, ${n.forced ?? 0}::int, ${n.failed ?? 0}::int,
+    ${n.returned ?? 0}::int, ${n.collected ?? 0}::bigint)`);
+}
+
+const known = (at: Date | null): Date => {
+  if (at === null) throw new Error("shipment is out for delivery without a departure time");
+  return at;
+};
+
+/** كل خروج محاولة واحدة لها نتيجة واحدة. آخر نتيجة تغلب ما سبقها، ولو سُجلت في يوم آخر */
+export async function countShipment(tx: Tx, happening: ShipmentHappening): Promise<void> {
+  const { type, at, before, after } = happening;
+  if (before === null) return bump(tx, at, after.originBranchId, { created: 1 });
+  const branch = before.currentBranchId;
+  switch (type) {
+    case "go_out":
+      return bump(tx, at, branch, { out: 1 });
+    case "fail_attempt":
+    case "postpone":
+      if (before.attemptFailedAt === null) await bump(tx, at, branch, { failed: 1 });
+      return;
+    case "deliver":
+    case "force_deliver":
+      if (before.attemptFailedAt) await bump(tx, before.attemptFailedAt, branch, { failed: -1 });
+      await bump(tx, known(before.wentOutAt), branch, { deliveredOfOut: 1 });
+      return bump(tx, at, branch, {
+        delivered: 1,
+        forced: type === "force_deliver" ? 1 : 0,
+        collected: before.codAmount,
+      });
+    case "correct_delivery":
+      // يُطرح من يوم التسليم نفسه، فلا يظهر رقم سالب في يوم التصحيح
+      await bump(tx, known(before.wentOutAt), branch, { deliveredOfOut: -1 });
+      return bump(tx, before.statusChangedAt, branch, {
+        delivered: -1,
+        forced: before.wasForced ? -1 : 0,
+        collected: -before.codAmount,
+      });
+    case "return_to_merchant":
+      return bump(tx, at, branch, { returned: 1 });
+    default:
+      return;
+  }
+}

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
   availableOperations,
+  DEFAULT_ROLES,
   FINAL_STATUSES,
   isShipmentNumber,
   maskPhone,
   OPERATION_CODES,
-  type Role,
   refusal,
   type ShipmentState,
   shipmentNumber,
@@ -13,9 +13,9 @@ import {
 
 const NAJAF = 1;
 const BASRA = 2;
-const at = (role: Role, branchId: number | null, id = "me") => ({
+const at = (role: string, branchId: number | null, id = "me") => ({
   id,
-  role,
+  permissions: DEFAULT_ROLES.find((r) => r.key === role)?.permissions ?? [],
   scope: branchId ? ("branch" as const) : ("company" as const),
   regionId: null,
   branchId,
@@ -100,7 +100,7 @@ describe("من يفعل ماذا ومتى", () => {
         status === "delivered" ? ["correct_delivery"] : [],
       );
     }
-    for (const role of ["merchant", "partner", "auditor", "accountant"] as const) {
+    for (const role of ["merchant", "partner", "auditor", "accountant"]) {
       expect(OPERATION_CODES.filter((op) => !refusal(op, at(role, null), parcel()))).toEqual([]);
     }
   });

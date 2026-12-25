@@ -12,6 +12,7 @@ import { branches, regions, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { invalidField, notFound } from "../../lib/errors.ts";
+import { holdersOf, isStaff } from "../../lib/roles.ts";
 import { branchesInScope } from "../../lib/scope.ts";
 
 type BranchRow = typeof branches.$inferSelect;
@@ -54,11 +55,11 @@ export function selectBranches(tx: Tx, where: SQL | undefined): Promise<Branch[]
       address: branches.address,
       isActive: branches.isActive,
       managerName: sql<string | null>`(select ${users.fullName} from ${users}
-        where ${users.branchId} = ${branches.id} and ${users.role} = 'branch_manager'
+        where ${users.branchId} = ${branches.id} and ${holdersOf("users.write")}
           and ${users.isActive} order by ${users.createdAt} limit 1)`,
       staffCount: sql<number>`(select count(*)::int from ${users}
         where ${users.branchId} = ${branches.id} and ${users.isActive}
-          and ${users.role} <> 'merchant')`,
+          and ${isStaff})`,
     })
     .from(branches)
     .leftJoin(regions, eq(regions.id, branches.regionId))

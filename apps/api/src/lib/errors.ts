@@ -29,6 +29,7 @@ const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   merchants_phone_unique: ["phone", "رقم الموبايل مستعمل لتاجر آخر"],
   price_lists_name_unique: ["name", "توجد قائمة بهذا الاسم"],
   shipments_merchant_reference: ["reference", "رقم الوصل مستعمل لشحنة أخرى لهذا التاجر"],
+  roles_label_unique: ["label", "يوجد دور بهذا الاسم"],
   regions_name_unique: ["name", "يوجد إقليم بهذا الاسم"],
 };
 

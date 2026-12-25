@@ -2,7 +2,7 @@ import type { AuditEntry, Branch, Overview, Region, User } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { branches, users } from "../src/db/schema/index.ts";
 import type { Actor } from "../src/lib/actor.ts";
-import { createWorld, type Person, type World } from "./world.ts";
+import { actorOf, createWorld, type Person, type World } from "./world.ts";
 
 let w: World;
 let admin: string;
@@ -64,21 +64,21 @@ describe("كل مستوى يرى نطاقه فقط", () => {
 
   test("أرقام الرئيسية", async () => {
     const mine = (await w.call(najaf, "GET", "/api/overview")).json();
-    expect(mine.people.couriers).toBe(1);
+    expect(mine.team.couriers).toBe(1);
     expect(mine.week).toHaveLength(7);
     const all = (await w.call(admin, "GET", "/api/overview")).json() as Overview;
-    expect(all.people?.couriers).toBe(3);
+    expect(all.team?.couriers).toBe(3);
     expect(all.withoutManager.count).toBe(2);
     expect(all.regions.map((r) => r.branchCount).sort()).toEqual([1, 2]);
     const region = (await w.call(admin, "GET", `/api/overview?regionId=${w.south.id}`)).json();
-    expect(region.people.couriers).toBe(2);
+    expect(region.team.couriers).toBe(2);
     const board = (await w.call(admin, "GET", "/api/overview/branches?show=headless")).json();
     expect(board).toMatchObject({ total: 2, counts: { all: 3, headless: 2, stopped: 0 } });
     expect((await w.call(najaf, "GET", "/api/overview/branches")).json().total).toBe(1);
     const second = await w.call(admin, "GET", "/api/overview/branches?size=2&page=2");
     expect(second.json().items).toHaveLength(1);
     const down = (await w.call(admin, "GET", `/api/overview?branchId=${w.mosul.id}`)).json();
-    expect(down.people.couriers).toBe(1);
+    expect(down.team.couriers).toBe(1);
     expect((await w.call(najaf, "GET", `/api/overview?branchId=${w.mosul.id}`)).statusCode).toBe(
       404,
     );
@@ -101,17 +101,12 @@ describe("كل مستوى يرى نطاقه فقط", () => {
 });
 
 describe("القاعدة تعزل وحدها، حتى لو نسي الكود الشرط", () => {
-  const actor = (over: Partial<Actor>): Actor => ({
-    id: najafManager.id,
-    fullName: "x",
-    role: "branch_manager",
-    scope: "branch",
-    regionId: null,
-    branchId: w.najaf.id,
-    branchRegionId: w.south.id,
-    stationId: null,
-    ...over,
-  });
+  const actor = (over: Partial<Actor>): Actor =>
+    actorOf("branch_manager", najafManager.id, {
+      branchId: w.najaf.id,
+      branchRegionId: w.south.id,
+      ...over,
+    });
 
   test("استعلام بلا أي شرط", async () => {
     const rows = await w.db.asActor(actor({}), (tx) => tx.select().from(users));

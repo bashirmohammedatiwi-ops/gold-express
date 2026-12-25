@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Overview, Shipment, ShipmentList } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { createWorld, type Person, type World } from "../../../test/world.ts";
+import { actorOf, createWorld, type Person, type World } from "../../../test/world.ts";
 import { shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 
@@ -250,6 +250,7 @@ describe("رحلة الشحنة", () => {
     expect(after.flow.outForDelivery - before.flow.outForDelivery).toBe(2);
     expect(after.flow.failed - before.flow.failed).toBe(1);
     expect(after.flow.delivered - before.flow.delivered).toBe(1);
+    expect(after.flow.deliveredOfOut - before.flow.deliveredOfOut).toBe(1);
     expect(after.flow.collected - before.flow.collected).toBe(50_000);
 
     const couriers = await ok(basraManager, "GET", `/api/branches/${w.basra.id}/couriers`);
@@ -261,7 +262,31 @@ describe("رحلة الشحنة", () => {
     await run(number, [[basraManager, "correct_delivery", { note: "ضغط تسليم بالغلط" }]]);
     expect(await get(admin, number)).toMatchObject({ status: "out_for_delivery" });
     const corrected = (await ok(admin, "GET", "/api/overview")) as Overview;
-    expect(corrected.flow.collected).toBe(before.flow.collected);
+    expect(corrected.flow).toMatchObject({
+      collected: before.flow.collected,
+      delivered: before.flow.delivered,
+      deliveredOfOut: before.flow.deliveredOfOut,
+      failed: after.flow.failed,
+    });
+  });
+
+  test("محاولة تعذرت ثم سُلّمت في الخروج نفسه تُحسب مرة، تسليماً لا تعذراً", async () => {
+    const before = (await ok(admin, "GET", "/api/overview")) as Overview;
+    const { number } = await create();
+    await run(number, [
+      ...toBasra(),
+      [basraCourier, "go_out"],
+      [basraCourier, "fail_attempt", { reason: "no_answer" }],
+      [basraManager, "force_deliver", { note: "الزبون أكد الاستلام بالهاتف" }],
+    ]);
+    const { flow } = (await ok(admin, "GET", "/api/overview")) as Overview;
+    expect(flow.failed).toBe(before.flow.failed);
+    expect(flow.delivered - before.flow.delivered).toBe(1);
+    expect(flow.forced - before.flow.forced).toBe(1);
+    await run(number, [[basraManager, "correct_delivery", { note: "لم يستلمها" }]]);
+    const corrected = (await ok(admin, "GET", "/api/overview")) as Overview;
+    expect(corrected.flow.forced).toBe(before.flow.forced);
+    expect(corrected.flow.delivered).toBe(before.flow.delivered);
   });
 
   test("الراجع يعود إلى فرعه ثم إلى التاجر", async () => {
@@ -384,17 +409,12 @@ describe("كل فرع يرى شحناته", () => {
 
   test("القاعدة تعزل وحدها: فرع آخر، وتاجر، وشريك، واتصال بلا نطاق", async () => {
     const { number } = await create();
-    const actor = (over: Partial<Actor>): Actor => ({
-      id: basraCourierPerson.id,
-      fullName: "x",
-      role: "branch_manager",
-      scope: "branch",
-      regionId: null,
-      branchId: w.mosul.id,
-      branchRegionId: w.north.id,
-      stationId: null,
-      ...over,
-    });
+    const actor = (place: Partial<Actor>, role = "branch_manager"): Actor =>
+      actorOf(role, basraCourierPerson.id, {
+        branchId: w.mosul.id,
+        branchRegionId: w.north.id,
+        ...place,
+      });
     const seen = (a: Actor) =>
       w.db.asActor(a, async (tx) => ({
         numbers: (await tx.select({ n: shipments.number }).from(shipments)).map((s) => s.n),
@@ -403,11 +423,28 @@ describe("كل فرع يرى شحناته", () => {
     expect((await seen(actor({ branchId: w.basra.id }))).numbers).toContain(number);
     expect((await seen(actor({}))).numbers).not.toContain(number);
     const nothing = { numbers: [], events: 0 };
-    expect(await seen(actor({ role: "merchant", branchId: w.najaf.id }))).toEqual(nothing);
-    expect(await seen(actor({ role: "partner", scope: "company", branchId: null }))).toEqual(
-      nothing,
-    );
+    expect(await seen(actor({ branchId: w.najaf.id }, "merchant"))).toEqual(nothing);
+    expect(await seen(actor({ scope: "company", branchId: null }, "partner"))).toEqual(nothing);
     await expect(w.owner.query("delete from shipment_events")).rejects.toThrow(/append-only/);
+  });
+
+  test("فلتر الإقليم والحالة والفرع الحالي", async () => {
+    const { number } = await create();
+    const has = async (query: string) =>
+      (await find(admin, `${query}&q=${number}`)).includes(number);
+    expect(await has(`regionId=${w.south.id}`)).toBe(true);
+    expect(await has(`regionId=${w.north.id}`)).toBe(false);
+    expect(await has("status=new")).toBe(true);
+    expect(await has("status=delivered")).toBe(false);
+    expect(await has(`atBranchId=${w.basra.id}`)).toBe(false);
+  });
+
+  test("ملف التاجر يجمع شحناته، ولا يفتحه فرع آخر", async () => {
+    const before = await ok(najafManager, "GET", `/api/merchants/${shop}`);
+    await create();
+    const after = await ok(najafManager, "GET", `/api/merchants/${shop}`);
+    expect(after.activity.open - before.activity.open).toBe(1);
+    expect((await w.call(mosulManager, "GET", `/api/merchants/${shop}`)).statusCode).toBe(404);
   });
 
   test("التجار حسب الفرع", async () => {

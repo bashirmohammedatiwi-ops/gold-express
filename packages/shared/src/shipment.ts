@@ -1,8 +1,8 @@
 /**
- * قواعد الشحنة: عشر حالات، وكل عملية لها منفذ وشرط.
+ * قواعد الشحنة: عشر حالات، وكل عملية لها صلاحية وشرط.
  * ما ليس في OPERATIONS لا يسمح به النظام، من أي تطبيق جاء.
  */
-import type { Placement, Role } from "./access.ts";
+import { can, type Permission, type PermissionHolder, type Place } from "./access.ts";
 
 export const STATUSES = [
   "new",
@@ -53,6 +53,8 @@ export const FAILURE_REASONS = {
   wrong_number: "رقم خطأ",
   refused: "رفض الطلب",
   unsuitable_product: "المنتج غير مناسب",
+  damaged_or_missing: "تالفة أو ناقصة",
+  wrong_content: "المحتوى غير المطلوب",
   price_difference: "اختلاف السعر",
   address_problem: "مشكلة عنوان",
   not_available: "غير متواجد",
@@ -89,123 +91,140 @@ export const OPERATION_CODES = [
 export type Operation = (typeof OPERATION_CODES)[number];
 
 /** أين يجب أن يكون المنفذ: فرع المصدر، أو الفرع الذي فيه الشحنة، أو الفرع القادمة إليه */
-type Place = "origin" | "current" | "next";
+type Position = "origin" | "current" | "next";
 
 export interface OperationRule {
   label: string;
-  roles: readonly Role[];
+  /** تكفي واحدة منها */
+  permissions: readonly Permission[];
   from: readonly Status[];
   direction?: Direction;
-  place?: Place;
+  position?: Position;
   /** ينفذها المندوب الذي بعهدته الشحنة فقط */
   holderOnly?: boolean;
   /** ما يجب أن يرسله المنفذ */
   needs?: "note" | "reason" | "date";
 }
 
-const MANAGERS: readonly Role[] = ["hq_admin", "region_manager", "branch_manager"];
-const WAREHOUSE: readonly Role[] = ["operations", "branch_manager"];
-const FOLLOW_UP: readonly Role[] = ["support", ...MANAGERS];
-
 export const OPERATIONS: Record<Operation, OperationRule> = {
   cancel: {
     label: "إلغاء",
-    roles: ["operations", ...FOLLOW_UP],
+    permissions: ["shipments.cancel"],
     from: ["new"],
-    place: "origin",
+    position: "origin",
     needs: "note",
   },
-  pick_up: { label: "استلام من التاجر", roles: ["courier"], from: ["new"], place: "origin" },
+  pick_up: {
+    label: "استلام من التاجر",
+    permissions: ["shipments.carry"],
+    from: ["new"],
+    position: "origin",
+  },
   warehouse_in: {
     label: "إدخال المخزن",
-    roles: WAREHOUSE,
+    permissions: ["shipments.store"],
     from: ["new", "picked_up"],
-    place: "origin",
+    position: "origin",
   },
   load_transfer: {
     label: "تحميل للنقل",
-    roles: ["courier"],
+    permissions: ["shipments.carry"],
     from: ["at_warehouse"],
-    place: "current",
+    position: "current",
   },
-  arrive: { label: "وصول الفرع", roles: WAREHOUSE, from: ["in_transit"], place: "next" },
+  arrive: {
+    label: "وصول الفرع",
+    permissions: ["shipments.store"],
+    from: ["in_transit"],
+    position: "next",
+  },
   go_out: {
     label: "خروج للتوصيل",
-    roles: ["courier"],
+    permissions: ["shipments.carry"],
     from: ["at_warehouse"],
     direction: "forward",
-    place: "current",
+    position: "current",
   },
-  deliver: { label: "تسليم", roles: ["courier"], from: ["out_for_delivery"], holderOnly: true },
+  deliver: {
+    label: "تسليم",
+    permissions: ["shipments.carry"],
+    from: ["out_for_delivery"],
+    holderOnly: true,
+  },
   fail_attempt: {
     label: "لم تُسلَّم",
-    roles: ["courier"],
+    permissions: ["shipments.carry"],
     from: ["out_for_delivery"],
     holderOnly: true,
     needs: "reason",
   },
   postpone: {
     label: "تأجيل",
-    roles: ["courier"],
+    permissions: ["shipments.carry"],
     from: ["out_for_delivery"],
     holderOnly: true,
     needs: "date",
   },
   back_to_warehouse: {
     label: "رجوع للمخزن",
-    roles: WAREHOUSE,
+    permissions: ["shipments.store"],
     from: ["out_for_delivery"],
-    place: "current",
+    position: "current",
   },
   hand_over: {
     label: "نقل لمندوب آخر",
-    roles: ["courier"],
+    permissions: ["shipments.carry"],
     from: ["out_for_delivery"],
-    place: "current",
+    position: "current",
   },
   confirm_return: {
     label: "تأكيد الراجع",
-    roles: FOLLOW_UP,
+    permissions: ["shipments.follow_up"],
     from: ["at_warehouse"],
     direction: "forward",
     needs: "note",
   },
   resend: {
     label: "إعادة إرسال",
-    roles: FOLLOW_UP,
+    permissions: ["shipments.follow_up"],
     from: ["at_warehouse"],
     direction: "return",
     needs: "note",
   },
   return_to_merchant: {
     label: "تسليم الراجع للتاجر",
-    roles: ["courier", ...WAREHOUSE],
+    permissions: ["shipments.carry", "shipments.store"],
     from: ["at_warehouse"],
     direction: "return",
-    place: "origin",
+    position: "origin",
   },
   declare_lost: {
     label: "إعلان فقدان أو تلف",
-    roles: MANAGERS,
+    permissions: ["shipments.resolve"],
     from: OPEN_STATUSES,
-    place: "current",
+    position: "current",
     needs: "note",
   },
   force_deliver: {
     label: "تسليم إجباري",
-    roles: ["branch_manager"],
+    permissions: ["shipments.force_deliver"],
     from: ["out_for_delivery"],
-    place: "current",
+    position: "current",
     needs: "note",
   },
   correct_delivery: {
     label: "تصحيح تسليم",
-    roles: MANAGERS,
+    permissions: ["shipments.resolve"],
     from: ["delivered"],
-    place: "current",
+    position: "current",
     needs: "note",
   },
 };
+
+/** من يملك واحدة منها ينفذ عملية ما */
+export const OPERATION_PERMISSIONS = [
+  ...new Set(Object.values(OPERATIONS).flatMap((rule) => rule.permissions)),
+];
 
 export interface ShipmentState {
   status: Status;
@@ -246,24 +265,25 @@ export const REFUSAL_LABELS: Record<Refusal, string> = {
 export const targetBranch = (s: ShipmentState): number | null =>
   s.direction === "return" ? s.originBranchId : s.destinationBranchId;
 
+/** من يريد تنفيذ العملية */
+export interface Operator extends Place, PermissionHolder {
+  id: string;
+}
+
 /** يرجع سبب الرفض، أو null إذا كانت العملية مسموحة */
-export function refusal(
-  operation: Operation,
-  actor: Placement & { id: string },
-  s: ShipmentState,
-): Refusal | null {
+export function refusal(operation: Operation, actor: Operator, s: ShipmentState): Refusal | null {
   const rule = OPERATIONS[operation];
-  if (!rule.roles.includes(actor.role)) return "not_your_role";
+  if (!rule.permissions.some((permission) => can(actor, permission))) return "not_your_role";
   if (!rule.from.includes(s.status)) return "wrong_status";
   if (rule.direction && rule.direction !== s.direction) return "wrong_direction";
   // من نطاقه أوسع من فرع واحد لا يقف في مكان محدد، ورؤيته للشحنة تكفي
-  if (rule.place && actor.branchId !== null) {
-    const place = {
+  if (rule.position && actor.branchId !== null) {
+    const branchId = {
       origin: s.originBranchId,
       current: s.currentBranchId,
       next: s.nextBranchId,
-    }[rule.place];
-    if (place !== actor.branchId) return "other_branch";
+    }[rule.position];
+    if (branchId !== actor.branchId) return "other_branch";
   }
   if (rule.holderOnly && s.holderUserId !== actor.id) return "not_holder";
 
@@ -284,7 +304,5 @@ export function refusal(
   }
 }
 
-export const availableOperations = (
-  actor: Placement & { id: string },
-  s: ShipmentState,
-): Operation[] => OPERATION_CODES.filter((op) => refusal(op, actor, s) === null);
+export const availableOperations = (actor: Operator, s: ShipmentState): Operation[] =>
+  OPERATION_CODES.filter((op) => refusal(op, actor, s) === null);
