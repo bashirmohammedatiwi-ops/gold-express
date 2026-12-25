@@ -1,7 +1,8 @@
 /** هل المندوب في عمله الآن، وما الذي يربطه بفرعه */
 import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { accounts, cashClosings, courierDays, shipments } from "../../db/schema/index.ts";
+import { accounts, cashClosings, courierDays, shipments, users } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 
 /** قفل واحد لكل ما يغير يوم المندوب أو ما بعهدته. يُؤخذ بعد قفل الشحنات، لا قبله */
@@ -48,6 +49,22 @@ export async function assertHoldsNothing(tx: Tx, courierId: string): Promise<voi
     throw new AppError(409, "day_open", "يومه مفتوح. أقفله أولاً");
   }
   await assertHoldsNoCash(tx, courierId);
+}
+
+/** من يدخل نقد في صندوقه الآن. إذا نُقل في هذه اللحظة ينتظر أحدهما الآخر، ثم يُرفض الثاني */
+export async function holdDesk(tx: Tx, { id, role, branchId }: Actor): Promise<void> {
+  await holdCourier(tx, id);
+  const [same] = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        eq(users.id, id),
+        eq(users.role, role),
+        branchId === null ? isNull(users.branchId) : eq(users.branchId, branchId),
+      ),
+    );
+  if (!same) throw new AppError(409, "moved", "تغير عملك. ادخل من جديد");
 }
 
 const HOLDS_CASH = {

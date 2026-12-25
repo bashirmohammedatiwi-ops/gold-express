@@ -8,6 +8,7 @@ import { writeAudit } from "../../lib/audit.ts";
 import { AppError } from "../../lib/errors.ts";
 import { balance, postEntry } from "../../lib/ledger.ts";
 import { closeAbsence, openCashCase } from "../cases/cash-cases.ts";
+import { holdCourier, holdDesk } from "../courier-days/duty.ts";
 import type { CourierAtWork } from "../courier-days/held.ts";
 import { type ClosingRecord, expectedOf } from "./closing-view.ts";
 
@@ -45,12 +46,13 @@ export async function startClosing(
 export const startAbsentClosing = (tx: Tx, actor: Actor, courier: CourierAtWork) =>
   insertClosing(tx, actor, courier, 0);
 
-function insertClosing(
+async function insertClosing(
   tx: Tx,
   actor: Actor,
   courier: CourierAtWork,
   commission: number,
 ): Promise<ClosingRecord> {
+  await holdDesk(tx, actor);
   return elevated(tx, async () => {
     const waiting = await tx
       .select({ id: merchantDues.id, cash: merchantDues.cash })
@@ -114,6 +116,7 @@ export async function endClosing(
   const now = new Date();
   const { id, courierId, branchId, owed, commission } = closing;
   const box = { branchId, userId: closing.cashierId };
+  await holdCourier(tx, closing.cashierId);
   const entries = closingEntries({ courierId, branchId, box, owed, commission, counted });
   for (const entry of entries) {
     await postEntry(tx, { ...entry, at: now, branchId, actor, documentId: id });
