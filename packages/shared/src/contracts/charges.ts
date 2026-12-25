@@ -79,6 +79,8 @@ export const chargeSchema = z.object({
   decidedByName: z.string().nullable(),
   /** عن تعويض دفعناه لتاجر، وليس نقص نقد */
   isForCompensation: z.boolean(),
+  /** أمانات من الإقفال نفسه لم تُحسم، فقد يصغر النقص */
+  deposits: z.number().int(),
   /** ما يستطيع هذا المستخدم أن يفعله الآن */
   steps: z.array(z.enum(CHARGE_STEP_CODES)),
 });

@@ -5,12 +5,25 @@ import {
   type ChargeDetail,
   type ChargeView,
   type chargeListQuery,
+  isBeforeDebt,
   remainingOf,
 } from "@dahab/shared";
-import { and, asc, desc, eq, inArray, lt, ne, type SQL } from "drizzle-orm";
+import {
+  aliasedTable,
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  type SQL,
+  sum,
+} from "drizzle-orm";
 import type { z } from "zod";
-import type { Db, Tx } from "../../db/client.ts";
-import { chargeEvents, charges } from "../../db/schema/index.ts";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
+import { cases, chargeEvents, charges, merchantDues } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
@@ -94,6 +107,10 @@ export async function chargesWhere(
     .where(where)
     .orderBy(desc(charges.id))
     .limit(limit);
+  const uncertain = await depositsBehind(
+    tx,
+    rows.flatMap(({ row }) => (isBeforeDebt(row.stage) ? [row.caseId] : [])),
+  );
   return rows.map(({ row, branchName }) => ({
     id: row.id,
     caseId: row.caseId,
@@ -114,6 +131,36 @@ export async function chargesWhere(
     openedAt: row.openedAt.toISOString(),
     decidedByName: row.decidedByName,
     isForCompensation: row.compensationId !== null,
+    deposits: uncertain.get(row.caseId) ?? 0,
     steps: chargeStepsFor(actor, row),
   }));
+}
+
+/**
+ * أمانات تسليم أُلغي حُسب نقدها في الإقفال نفسه. قد يثبت أن بعضها لم يُقبض فيصغر النقص،
+ * فيراها من يقرر قبل أن يثبّت المبلغ.
+ */
+async function depositsBehind(tx: Tx, caseIds: number[]): Promise<Map<number, number>> {
+  if (caseIds.length === 0) return new Map();
+  const shortage = aliasedTable(cases, "shortage");
+  const rows = await elevated(tx, () =>
+    tx
+      .select({ caseId: shortage.id, sum: sum(cases.value).mapWith(Number) })
+      .from(shortage)
+      .innerJoin(
+        merchantDues,
+        and(eq(merchantDues.closingId, shortage.closingId), eq(merchantDues.kind, "delivery")),
+      )
+      .innerJoin(
+        cases,
+        and(
+          eq(cases.shipmentId, merchantDues.shipmentId),
+          eq(cases.kind, "cash_surplus"),
+          isNull(cases.closedAt),
+        ),
+      )
+      .where(inArray(shortage.id, caseIds))
+      .groupBy(shortage.id),
+  );
+  return new Map(rows.map(({ caseId, sum }) => [caseId, sum]));
 }

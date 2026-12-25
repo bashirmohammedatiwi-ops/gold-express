@@ -12,7 +12,7 @@ import {
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Badge, BigAmount, Button, Lines, More, WorkPanel } from "@/components/ui";
+import { Badge, BigAmount, Button, Lines, More, Notice, WorkPanel } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { chargeQuery } from "@/lib/work-queries";
 import { ChargeStepDialog } from "./charge-dialogs";
@@ -56,6 +56,12 @@ export function ChargePanel({ charge, isMine = false }: { charge: Charge; isMine
       </div>
       <p className="text-base wrap-anywhere">{reason}</p>
       <Lines items={linesOf(charge)} />
+      {charge.deposits > 0 && !isMine && (
+        <Notice tone="warn">
+          في الإقفال نفسه تسليم أُلغي، ونقده {formatNumber(charge.deposits)} د.ع لم يُحسم. إذا ثبت أنه
+          لم يُقبض صغر هذا النقص، فاحسمه أولاً.
+        </Notice>
+      )}
       <More label="ما حدث في الإجراء">
         <ChargeEvents id={charge.id} />
       </More>

@@ -152,6 +152,8 @@ test("ت12و: دفعها المندوب من ماله، فتسدد ما عليه
       ...over,
     });
   await step(w.cookies.courier, "reply");
+  // من يقرر يرى أن في الإقفال نفسه أمانة قد تصغّر النقص
+  expect(await w.must(region, "GET", `/api/charges/${id}`)).toMatchObject({ deposits: 50_000 });
   await step(region, "decide", { amount: 10_000, monthlyWage: 50_000, instalment: 5_000 });
   await step(w.cookies.courier, "agree");
   expect((await decide(manager, deposit, "covers_debt")).json().fields).toHaveProperty("amount");
