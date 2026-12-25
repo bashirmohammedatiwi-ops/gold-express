@@ -73,7 +73,7 @@ export class AccountService {
 
       const now = new Date();
       await tx.update(users).set({ mfaEnabledAt: now }).where(eq(users.id, actor.id));
-      await updateSecrets(tx, actor.id, { totpLastStep: step, mfaResetBy: null });
+      await updateSecrets(tx, actor.id, { totpLastStep: step });
       await tx.update(sessions).set({ mfaPassedAt: now }).where(eq(sessions.id, auth.sessionId));
       await endSessions(tx, actor.id, { except: auth.sessionId });
       const codes = newRecoveryCodes();
@@ -98,7 +98,7 @@ export class AccountService {
 
     const passwordHash = await hashPassword(next);
     await this.#db.asSystem(async (tx) => {
-      await updateSecrets(tx, actor.id, { passwordHash, passwordIssuedBy: null });
+      await updateSecrets(tx, actor.id, { passwordHash });
       await tx.update(users).set({ mustChangePassword: false }).where(eq(users.id, actor.id));
       await endSessions(tx, actor.id, { except: auth.sessionId });
       await writeAudit(tx, meta, { ...aboutSelf(actor), action: "auth.password_changed" });

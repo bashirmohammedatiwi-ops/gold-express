@@ -68,13 +68,13 @@ export const userSecrets = pgTable("user_secrets", {
     .primaryKey()
     .references(() => users.id),
   passwordHash: text("password_hash").notNull(),
-  /** من أصدر الكلمة المؤقتة التي لم يغيرها صاحبها بعد */
+  /** من أصدر آخر كلمة مؤقتة. يبقى بعد تغييرها، لأن من أصدرها قد يكون هو من غيّرها */
   passwordIssuedBy: uuid("password_issued_by").references(() => users.id),
   /** سر التحقق بخطوتين، مشفر بمفتاح السيرفر */
   totpSecret: text("totp_secret"),
   /** آخر خطوة زمنية استُعملت، حتى لا يُقبل الرمز نفسه مرتين */
   totpLastStep: bigint("totp_last_step", { mode: "number" }),
-  /** من أعاد ضبط الخطوتين ولم يفعّلها صاحبها بعد */
+  /** من أعاد ضبط الخطوتين آخر مرة. يبقى بعد تفعيلها للسبب نفسه */
   mfaResetBy: uuid("mfa_reset_by").references(() => users.id),
 });
 

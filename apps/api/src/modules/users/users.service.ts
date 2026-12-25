@@ -119,7 +119,10 @@ export class UsersService {
     return this.#db.asActor(actor, async (tx) => {
       const before = await this.#lockManageable(tx, actor, id);
       const { placement, ...fields } = input;
-      if (placement) await this.#assertCanGrant(tx, actor, placement);
+      if (placement) {
+        await this.#assertCanGrant(tx, actor, placement);
+        await this.#assertNoTakeover(tx, actor, before, placement.role);
+      }
       const values = { ...fields, ...placement };
       if (Object.keys(values).length === 0) return toView(actor, before);
       const leavesAdmin =
@@ -220,6 +223,23 @@ export class UsersService {
     }
     if (!canGrant(actor, { ...target, branchRegionId })) {
       throw forbidden("لا تستطيع منح دور أعلى من صلاحيتك أو نطاق أوسع من نطاقك");
+    }
+  }
+
+  /**
+   * الدور المالي أو الإداري يحميه التحقق بخطوتين، وتغيير الدور لا يكون طريقاً حول ذلك:
+   * لا ينزعه إلا من يدير النظام، ولا يعطيه لحسابٍ من أصدر كلمة سره أو ألغى خطوتيه.
+   */
+  async #assertNoTakeover(tx: Tx, actor: Actor, target: UserRecord, role: string): Promise<void> {
+    const { requiresMfa } = await roleOf(tx, { role });
+    if (target.role.requiresMfa && !requiresMfa && !can(actor, SYSTEM_PERMISSION)) {
+      throw forbidden("نقل صاحب هذا الدور إلى دور آخر بيد الإدارة العامة");
+    }
+    if (requiresMfa && !target.role.requiresMfa) {
+      const secrets = await readSecrets(tx, target.user.id);
+      if (secrets?.passwordIssuedBy === actor.id || secrets?.mfaResetBy === actor.id) {
+        throw secondPerson();
+      }
     }
   }
 

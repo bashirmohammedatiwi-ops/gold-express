@@ -158,6 +158,26 @@ describe("إعادة ضبط حساب مالي أو إداري", () => {
     expect(board.team.mfaResets).toBeGreaterThanOrEqual(3);
   });
 
+  test("تغيير الدور ليس طريقاً إلى حساب المحاسب", async () => {
+    const at = { scope: "branch", regionId: null, branchId: w.najaf.id, stationId: null };
+    const setRole = async (cookie: string, person: Person, role: string) =>
+      w.call(cookie, "PATCH", `/api/users/${person.id}`, { placement: { ...at, role } });
+
+    const p = await accountant();
+    expect((await setRole(managerCookie, p, "courier")).statusCode).toBe(403);
+
+    // المدير العام ينزله، ثم يصدر كلمته ويغيّرها بنفسه: لا يعيده محاسباً، ويعيده غيره
+    expect((await setRole(adminCookie, p, "courier")).statusCode).toBe(200);
+    const reset = await w.call(adminCookie, "POST", `/api/users/${p.id}/reset-password`);
+    expect(await status(adminCookie, "POST", `/api/users/${p.id}/reset-mfa`)).toBe(200);
+    const { temporaryPassword } = reset.json();
+    const cookie = await w.passwordOnly(p.phone, temporaryPassword);
+    const change = { currentPassword: temporaryPassword, newPassword: "another-password" };
+    expect(await status(cookie, "POST", "/api/auth/password", change)).toBe(200);
+    expect((await setRole(adminCookie, p, "accountant")).json().code).toBe("second_person");
+    expect((await setRole(managerCookie, p, "accountant")).statusCode).toBe(200);
+  });
+
   test("آخر مدير عام لا يُوقف، ولو أوقف مديران بعضهما في اللحظة نفسها", async () => {
     const other = await w.addPerson("hq_admin", "company");
     const otherCookie = await w.signIn(other);
