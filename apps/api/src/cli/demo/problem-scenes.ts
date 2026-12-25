@@ -105,7 +105,7 @@ const setDue = (db: Db, id: number, fromNow: number) =>
   );
 
 /** أحدث ما سُلّم وليست له قضية */
-async function deliveredIn(db: Db, branchId: number, count: number): Promise<string[]> {
+export async function deliveredIn(db: Db, branchId: number, count: number): Promise<string[]> {
   const rows = await db.asSystem((tx) =>
     tx
       .select({ number: shipments.number })
