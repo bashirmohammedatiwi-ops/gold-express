@@ -49,6 +49,7 @@ export async function countShipment(tx: Tx, happening: ShipmentHappening): Promi
         collected: before.codAmount,
       });
     case "correct_delivery":
+    case "cancel_delivery":
       // يُطرح من يوم التسليم نفسه، فلا يظهر رقم سالب في يوم التصحيح
       await bump(tx, known(before.listedAt), branch, { deliveredOfOut: -1 });
       return bump(tx, before.statusChangedAt, branch, {

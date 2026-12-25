@@ -9,9 +9,11 @@ import {
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { agreements, courierSetups, merchantDues } from "../../db/schema/index.ts";
+import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { balance, postEntry } from "../../lib/ledger.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { holdCourier } from "../courier-days/duty.ts";
 import { hasLeftBox, lockMerchantMoney, recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
@@ -21,6 +23,7 @@ export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise
     case "force_deliver":
       return recordDelivery(tx, happening);
     case "correct_delivery":
+    case "cancel_delivery":
       return undoDelivery(tx, happening);
     case "return_to_merchant":
       return chargeReturn(tx, happening);
@@ -72,7 +75,9 @@ async function commissionOf(tx: Tx, courierId: string, branchId: number): Promis
  */
 async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { after, at } = happening;
+  // مال التاجر ثم المندوب، فلا يبدأ عدّ نقده ونحن نغيّر ما عليه
   await lockMerchantMoney(tx, after.merchantId);
+  if (after.courierId) await holdCourier(tx, after.courierId);
   const due = await elevated(tx, async () => {
     const [row] = await tx
       .select()
@@ -89,6 +94,10 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     return row;
   });
   if (!due?.courierId) throw new Error(`${after.number} has no delivery to undo`);
+  const isBeingCounted = due.closingId !== null && due.cashAt === null;
+  if (isBeingCounted || (happening.type === "cancel_delivery" && due.cashAt === null)) {
+    throw new AppError(409, "cash_waiting", "ينتظر إقفال نقد المندوب، ثم يُلغى التسليم");
+  }
   await takeBackDue(tx, after, due, at);
   const delivery: Delivery = {
     merchantId: due.merchantId,

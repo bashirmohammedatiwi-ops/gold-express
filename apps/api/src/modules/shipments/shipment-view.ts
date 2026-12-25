@@ -3,6 +3,7 @@ import {
   availableOperations,
   can,
   maskPhone,
+  type Operation,
   type Operator,
   type Pricing,
   type Shipment,
@@ -17,6 +18,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { branchNameOf, shipmentsInScope } from "../../lib/scope.ts";
+import { isDaySettled } from "../courier-days/duty.ts";
 import { operatorOf } from "./operator.ts";
 import type { ShipmentRow } from "./shipment-row.ts";
 
@@ -90,6 +92,15 @@ function withoutAmount(details: ShipmentEvent["details"]): ShipmentEvent["detail
   return rest;
 }
 
+/** تسليم يومه مفتوح يُصحح ويعود إلى المندوب. وبعد إقفاله يُلغى وتدخل الشحنة المخزن */
+async function operationsOn(tx: Tx, operator: Operator, row: ShipmentRow): Promise<Operation[]> {
+  const available = availableOperations(operator, row);
+  if (!available.includes("cancel_delivery") || row.courierId === null) return available;
+  const isSettled = await isDaySettled(tx, row.courierId, row.statusChangedAt);
+  const notNow: Operation = isSettled ? "correct_delivery" : "cancel_delivery";
+  return available.filter((operation) => operation !== notNow);
+}
+
 export async function viewShipment(tx: Tx, actor: Actor, number: string): Promise<Shipment> {
   const [found] = await tx
     .select({ summary: summaryFor(actor), row: shipments })
@@ -137,7 +148,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
         details: summary.codAmount === null ? withoutAmount(event.details) : event.details,
       }),
     ),
-    operations: availableOperations(operator, row),
+    operations: await operationsOn(tx, operator, row),
     editable: editable(operator, row),
   };
 }

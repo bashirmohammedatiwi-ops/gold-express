@@ -90,11 +90,26 @@ describe("قيد التسليم", () => {
     expect(await balances()).toMatchObject({ courier_cash: 50_000, merchant_due: 45_000 });
   });
 
+  test("بعد إقفال اليوم يُلغى ولا يُصحح، وينتظر عدّ النقد", async () => {
+    const number = await delivered();
+    const operations = async () =>
+      (await w.must<Shipment>(w.cookies.manager, "GET", `/api/shipments/${number}`)).operations;
+    expect(await operations()).toContain("correct_delivery");
+    await confirmDay();
+    expect(await operations()).toContain("cancel_delivery");
+    expect(await operations()).not.toContain("correct_delivery");
+    const cancel = async () =>
+      (await w.act(w.cookies.manager, number, "cancel_delivery", { note: "ينكر" })).json();
+    expect((await cancel()).code).toBe("cash_waiting");
+    await count(cashier, THE_38);
+    expect((await cancel()).code).toBe("cash_waiting");
+  });
+
   test("إلغاؤه بعد الإقفال يحفظ نقده أمانة، وينقص مستحق التاجر", async () => {
     const number = await delivered();
     await confirmDay();
     await counted(THE_48);
-    await w.mustAct(w.cookies.manager, number, "correct_delivery", { note: "الزبون لم يستلم" });
+    await w.mustAct(w.cookies.manager, number, "cancel_delivery", { note: "الزبون لم يستلم" });
     expect(await balances()).toEqual({
       cash_box: 48_000,
       customer_deposit: 50_000,

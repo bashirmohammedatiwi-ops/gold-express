@@ -190,6 +190,8 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         wasForced: false,
         offHoursAt: null,
       };
+    case "cancel_delivery":
+      return { ...stored, wasForced: false, offHoursAt: null };
     case "explain_off_hours":
       return { offHoursAt: null };
   }
@@ -240,6 +242,7 @@ export function detailsOf(
         ...(isOffHours && { offHours: true }),
       };
     case "correct_delivery":
+    case "cancel_delivery":
       return { reversed: after.codAmount, courier: before.courierName };
     case "hand_over":
       return { from: before.holderName, courier: after.holderName };

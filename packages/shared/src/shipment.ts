@@ -91,6 +91,7 @@ export const OPERATION_CODES = [
   "declare_lost",
   "force_deliver",
   "correct_delivery",
+  "cancel_delivery",
   "explain_off_hours",
 ] as const;
 export type Operation = (typeof OPERATION_CODES)[number];
@@ -270,6 +271,13 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
   },
   correct_delivery: {
     label: "تصحيح تسليم",
+    permissions: ["shipments.resolve"],
+    from: ["delivered"],
+    position: "current",
+    needs: "note",
+  },
+  cancel_delivery: {
+    label: "إلغاء تسليم بعد الإقفال",
     permissions: ["shipments.resolve"],
     from: ["delivered"],
     position: "current",

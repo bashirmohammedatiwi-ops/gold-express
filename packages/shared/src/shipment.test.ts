@@ -115,7 +115,7 @@ describe("من يفعل ماذا ومتى", () => {
     const manager = at("branch_manager", NAJAF);
     for (const status of FINAL_STATUSES) {
       expect(availableOperations(manager, parcel({ status }))).toEqual(
-        status === "delivered" ? ["correct_delivery"] : [],
+        status === "delivered" ? ["correct_delivery", "cancel_delivery"] : [],
       );
     }
     for (const role of ["merchant", "partner", "auditor", "accountant"]) {

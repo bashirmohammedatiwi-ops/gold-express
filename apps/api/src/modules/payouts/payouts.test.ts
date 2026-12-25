@@ -106,7 +106,7 @@ const setRule = (key: string, value: number) =>
   });
 const HAND = { receiverName: "علي حسن" };
 const undo = (number: string) =>
-  w.mustAct(w.cookies.manager, number, "correct_delivery", { note: "سُجلت خطأ" });
+  w.mustAct(w.cookies.manager, number, "cancel_delivery", { note: "سُجلت خطأ" });
 const ledger = async (kind: string) =>
   Number(
     (await w.owner.query(`select sum(balance) as sum from accounts where kind = $1`, [kind]))

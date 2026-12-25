@@ -20,15 +20,19 @@ export async function isAtWork(tx: Tx, courierId: string): Promise<boolean> {
   return day !== undefined;
 }
 
-/** إقفال المندوب يثبت نتائج يومه. ما سُلّم بعد آخر إقفال يبقى تصحيحه مفتوحاً حتى الإقفال التالي */
-export async function assertDayNotSettled(tx: Tx, courierId: string, deliveredAt: Date) {
+/** أُقفل يومه بعد هذا التسليم، فثبتت نتيجته. ما سُلّم بعد آخر إقفال ينتظر الإقفال التالي */
+export async function isDaySettled(tx: Tx, courierId: string, deliveredAt: Date): Promise<boolean> {
   const [last] = await tx
     .select({ closedAt: courierDays.closedAt })
     .from(courierDays)
     .where(and(eq(courierDays.courierId, courierId), isNotNull(courierDays.closedAt)))
     .orderBy(desc(courierDays.closedAt))
     .limit(1);
-  if (last?.closedAt && last.closedAt >= deliveredAt) {
+  return last?.closedAt ? last.closedAt >= deliveredAt : false;
+}
+
+export async function assertDayNotSettled(tx: Tx, courierId: string, deliveredAt: Date) {
+  if (await isDaySettled(tx, courierId, deliveredAt)) {
     throw new AppError(409, "day_closed", "أُقفل يوم المندوب بعد هذا التسليم، فلا يُصحح من هنا");
   }
 }
