@@ -1,0 +1,207 @@
+/** العمل على التذكرة: تسجيل مكالمة، وجواب، وسؤال، وقضية، ومتابعة، وإغلاق بتأكيد صاحبها */
+import {
+  type AuditAction,
+  type CasePerson,
+  type TicketBody,
+  type TicketOpened,
+  type TicketStep,
+  type TicketStepBody,
+  topicOf,
+} from "@dahab/shared";
+import { and, asc, eq } from "drizzle-orm";
+import type { Db, Tx } from "../../db/client.ts";
+import { roles, tickets, users } from "../../db/schema/index.ts";
+import type { Actor, RequestMeta } from "../../lib/actor.ts";
+import { writeAudit } from "../../lib/audit.ts";
+import { AppError, forbidden, notFound } from "../../lib/errors.ts";
+import { usersInScope } from "../../lib/scope.ts";
+import { noticeRepeated } from "./repeated.ts";
+import {
+  addEvent,
+  backToUs,
+  lockTicket,
+  openTicket,
+  saveTicket,
+  type TicketRow,
+} from "./ticket-file.ts";
+import {
+  answered,
+  assign,
+  raise,
+  reopen,
+  reply,
+  retopic,
+  theirTurn,
+  toCase,
+  toFollowUp,
+} from "./ticket-moves.ts";
+import { canOwn, stepsFor, ticketsInScope } from "./ticket-rules.ts";
+import { subjectOf } from "./ticket-subject.ts";
+
+const MOST_COLLEAGUES = 200;
+
+/** ما يدخل سجل التغييرات. البقية في سجل التذكرة وحده */
+const AUDITED: Partial<Record<TicketStep, AuditAction>> = {
+  assign: "ticket.assigned",
+  reopen: "ticket.reopened",
+};
+
+export class TicketStepsService {
+  readonly #db: Db;
+
+  constructor(db: Db) {
+    this.#db = db;
+  }
+
+  /** مكالمة سجلها موظف */
+  open(actor: Actor, body: TicketBody, meta: RequestMeta): Promise<TicketOpened> {
+    return this.#db.asActor(actor, async (tx) => {
+      const subject = await subjectOf(tx, actor, body);
+      const { requestId, asker, topic, text, priority: chosen } = body;
+      const opened = await openTicket(tx, {
+        ...{ requestId, asker, topic, text, chosen, subject },
+        channel: "phone",
+        openedBy: actor,
+      });
+      if (!opened) return this.#openedBefore(tx, actor, requestId);
+      await noticeRepeated(tx, opened);
+      await writeAudit(tx, meta, {
+        actor,
+        action: "ticket.opened",
+        entity: { id: opened.id, label: topicOf(topic).label },
+        branchId: opened.branchId,
+      });
+      return openedOf(opened);
+    });
+  }
+
+  step(actor: Actor, id: number, body: TicketStepBody, meta: RequestMeta): Promise<void> {
+    return this.#db.asActor(actor, async (tx) => {
+      const row = await lockVisible(tx, actor, id);
+      if (!stepsFor(actor, row).includes(body.step)) {
+        if (row.status === "closed") {
+          throw new AppError(409, "ticket_closed", "أُغلقت هذه التذكرة");
+        }
+        throw forbidden("هذه الخطوة ليست لك في هذه التذكرة الآن");
+      }
+      await take(tx, actor, row, body);
+      const action = AUDITED[body.step];
+      if (!action) return;
+      await writeAudit(tx, meta, {
+        actor,
+        action,
+        entity: { id, label: topicOf(row.topic).label },
+        branchId: row.branchId,
+        after: { ...body },
+      });
+    });
+  }
+
+  /** لمن يتصل. الكشف يُسجل */
+  phone(actor: Actor, id: number, meta: RequestMeta): Promise<{ phone: string }> {
+    return this.#db.asActor(actor, async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(tickets)
+        .where(and(eq(tickets.id, id), ticketsInScope(actor)));
+      if (!row) throw notFound("التذكرة");
+      await writeAudit(tx, meta, {
+        actor,
+        action: "ticket.phone_revealed",
+        entity: { id, label: row.askerName },
+        branchId: row.branchId,
+      });
+      return { phone: row.phone };
+    });
+  }
+
+  /** من يصلح أن تُعطى له */
+  colleagues(actor: Actor, id: number): Promise<CasePerson[]> {
+    return this.#db.asActor(actor, async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(tickets)
+        .where(and(eq(tickets.id, id), ticketsInScope(actor)));
+      if (!row) throw notFound("التذكرة");
+      return tx
+        .select({ id: users.id, name: users.fullName, role: roles.label })
+        .from(users)
+        .innerJoin(roles, eq(roles.key, users.role))
+        .where(and(usersInScope(actor), canOwn(row)))
+        .orderBy(asc(users.fullName))
+        .limit(MOST_COLLEAGUES);
+    });
+  }
+
+  async #openedBefore(tx: Tx, actor: Actor, requestId: string): Promise<TicketOpened> {
+    const [row] = await tx
+      .select()
+      .from(tickets)
+      .where(and(eq(tickets.requestId, requestId), eq(tickets.openedBy, actor.id)));
+    if (!row) throw new AppError(409, "request_reused", "رقم العملية مستعمل لعملية أخرى");
+    return openedOf(row);
+  }
+}
+
+const openedOf = ({ id, priority, dueAt }: TicketRow): TicketOpened => ({
+  id,
+  priority,
+  respondBy: dueAt.toISOString(),
+});
+
+async function lockVisible(tx: Tx, actor: Actor, id: number): Promise<TicketRow> {
+  const [seen] = await tx
+    .select({ id: tickets.id })
+    .from(tickets)
+    .where(and(eq(tickets.id, id), ticketsInScope(actor)));
+  if (!seen) throw notFound("التذكرة");
+  return lockTicket(tx, id);
+}
+
+async function take(tx: Tx, actor: Actor, row: TicketRow, body: TicketStepBody): Promise<void> {
+  const { id } = row;
+  const log = (note: string | null = null) => addEvent(tx, id, body.step, actor, note);
+  const own = row.ownerId ? {} : { ownerId: actor.id, ownerName: actor.fullName };
+  switch (body.step) {
+    case "note":
+      return log(body.note);
+    case "take":
+      await saveTicket(tx, id, { ownerId: actor.id, ownerName: actor.fullName });
+      return log();
+    case "solve":
+      await saveTicket(tx, id, { ...own, ...answered(row), ...theirTurn("solved") });
+      return log(body.note);
+    case "ask":
+      await saveTicket(tx, id, { ...own, ...answered(row), ...theirTurn("waiting") });
+      return log(body.note);
+    case "reply":
+      return reply(tx, actor, row, body.note);
+    case "answer":
+      await backToUs(tx, row);
+      return log(body.note);
+    case "to_follow_up":
+      return toFollowUp(tx, actor, row, body.note);
+    case "to_case":
+      return toCase(tx, actor, row, body);
+    case "assign":
+      return assign(tx, actor, row, body);
+    case "retopic":
+      return retopic(tx, actor, row, body.topic);
+    case "raise":
+      return raise(tx, actor, row, body);
+    case "confirm":
+      await saveTicket(tx, id, {
+        status: "closed",
+        quietSince: null,
+        closedAt: new Date(),
+        outcome: "confirmed",
+        rating: body.rating,
+      });
+      return log(body.note);
+    case "reopen":
+      return reopen(tx, actor, row, body.note);
+    case "review":
+      await saveTicket(tx, id, { reviewedAt: new Date() });
+      return log(body.note);
+  }
+}

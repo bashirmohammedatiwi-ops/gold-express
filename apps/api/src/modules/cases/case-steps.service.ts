@@ -152,7 +152,8 @@ async function lockVisible(tx: Tx, actor: Actor, id: number): Promise<CaseRow> {
   return lockCase(tx, id);
 }
 
-async function openReported(tx: Tx, actor: Actor, body: Report): Promise<number> {
+/** بلاغ موظف، أو تذكرة دعم صارت قضية */
+export async function openReported(tx: Tx, actor: Actor, body: Report): Promise<number> {
   const { kind, number, note, value } = body;
   const { about, label } = problemOf(kind);
   if (number) {

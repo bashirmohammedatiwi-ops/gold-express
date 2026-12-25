@@ -1,0 +1,384 @@
+import { randomUUID } from "node:crypto";
+import type {
+  CaseCounts,
+  CaseDetail,
+  CasePerson,
+  NextTicket,
+  TicketCounts,
+  TicketDetail,
+} from "@dahab/shared";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { resetMoney } from "../../../test/money.ts";
+import type { Person } from "../../../test/world.ts";
+
+let w: BranchWork;
+let supportPerson: Person;
+let support: string;
+let managerPerson: Person;
+let manager: string;
+let admin: string;
+let merchantId: number;
+
+beforeAll(async () => {
+  w = await createBranchWork();
+  admin = w.cookies.admin;
+  supportPerson = await w.addPerson("support", "branch", { branchId: w.basra.id });
+  support = await w.signIn(supportPerson);
+  managerPerson = await w.addPerson("branch_manager", "branch", { branchId: w.basra.id });
+  manager = await w.signIn(managerPerson);
+  await w.addPerson("region_manager", "region", { regionId: w.south.id });
+  // مدير واحد في الفرع، فيُعرف من تصل إليه
+  await w.owner.query(
+    `update users set is_active = false
+     where role = 'branch_manager' and branch_id = $1 and id <> $2`,
+    [w.basra.id, managerPerson.id],
+  );
+  merchantId = (
+    await w.must<{ id: number }>(admin, "POST", "/api/merchants", {
+      name: "متجر البصرة",
+      phone: "07803333333",
+      branchId: w.basra.id,
+      address: null,
+      goodsType: null,
+      allowOpen: false,
+    })
+  ).id;
+});
+beforeEach(async () => {
+  await w.owner.query("alter table ticket_events disable trigger ticket_events_no_change");
+  await w.owner.query("delete from ticket_events");
+  await w.owner.query("alter table ticket_events enable trigger ticket_events_no_change");
+  await w.owner.query("delete from tickets");
+  await resetMoney(w);
+});
+afterAll(() => w.close());
+
+const call = (cookie: string, over: object = {}) =>
+  w.call(cookie, "POST", "/api/tickets", {
+    requestId: randomUUID(),
+    asker: "merchant",
+    topic: "payout",
+    priority: null,
+    number: null,
+    merchantId,
+    name: null,
+    phone: null,
+    text: "متى تصل الدفعة؟",
+    ...over,
+  });
+const open = async (over: object = {}, cookie = support): Promise<number> => {
+  const res = await call(cookie, over);
+  if (res.statusCode !== 201) throw new Error(res.body);
+  return res.json().id;
+};
+const get = (id: number, cookie = admin) =>
+  w.must<TicketDetail>(cookie, "GET", `/api/tickets/${id}`);
+const step = (cookie: string, id: number, name: string, over: object = {}) =>
+  w.call(cookie, "POST", `/api/tickets/${id}/steps`, { step: name, note: "ما قيل", ...over });
+const mustStep = async (cookie: string, id: number, name: string, over: object = {}) => {
+  const res = await step(cookie, id, name, over);
+  if (res.statusCode !== 200) throw new Error(`${name}: ${res.body}`);
+};
+const tick = () => w.app.background.runNow("ticket_deadlines");
+const rowOf = async (id: number) =>
+  (await w.owner.query("select * from tickets where id = $1", [id])).rows[0];
+const ago = (id: number, column: string, time: string) =>
+  w.owner.query(`update tickets set ${column} = now() - interval '${time}' where id = $1`, [id]);
+const casesOf = async (kind: string) =>
+  (await w.owner.query("select * from cases where kind = $1 and closed_at is null", [kind])).rows;
+
+describe("مكالمة تصير تذكرة", () => {
+  test("تصل موظف الدعم في فرع التاجر، ومعها موعد الرد والاسم والهاتف", async () => {
+    const res = await call(w.cookies.store, { topic: "statement" });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ priority: "normal" });
+    expect(new Date(res.json().respondBy).getTime()).toBeGreaterThan(Date.now());
+    const ticket = await get(res.json().id);
+    expect(ticket).toMatchObject({
+      status: "open",
+      channel: "phone",
+      branchName: "البصرة",
+    });
+    expect((await rowOf(ticket.id)).owner_id).toBe(supportPerson.id);
+    expect(ticket.askerName).toBe(ticket.merchantName);
+    expect(ticket.phone).toContain("•");
+  });
+
+  test("سؤال الزبون يصل الفرع الذي يوصل له، ومن سجله يراه", async () => {
+    const number = await w.stored();
+    const id = await open({ asker: "customer", topic: "where_is", number, merchantId: null });
+    expect((await get(id, support)).shipment).toMatchObject({ number, status: "at_warehouse" });
+    const { rows } = await w.owner.query(
+      "select destination_branch_id d from shipments where number = $1",
+      [number],
+    );
+    expect((await rowOf(id)).branch_id).toBe(rows[0].d);
+  });
+
+  test("الإرسال مرتين تذكرة واحدة", async () => {
+    const requestId = randomUUID();
+    expect(await open({ requestId })).toBe(await open({ requestId }));
+    expect((await call(admin, { requestId })).statusCode).toBe(409);
+  });
+
+  test("ما لا يُفهم بلا شحنة أو بلا هاتف يُرفض", async () => {
+    const fields = async (over: object) => {
+      const res = await call(support, over);
+      expect(res.statusCode).toBe(422);
+      return Object.keys(res.json().fields);
+    };
+    expect(await fields({ topic: "damaged" })).toEqual(["number"]);
+    expect(await fields({ merchantId: null })).toEqual(["merchantId"]);
+    expect(await fields({ asker: "customer" })).toEqual(["name"]);
+    expect(await fields({ asker: "customer", name: "علي" })).toEqual(["phone"]);
+  });
+
+  test("المندوب لا يفتح تذكرة، والمدقق يقرأ ولا يعمل", async () => {
+    expect((await call(w.cookies.courier)).statusCode).toBe(403);
+    const id = await open();
+    const auditor = await w.signIn(await w.addPerson("auditor", "company"));
+    expect((await get(id, auditor)).steps).toEqual([]);
+    expect((await step(auditor, id, "note")).statusCode).toBe(403);
+  });
+
+  test("فرع آخر لا يراها، والقاعدة وحدها تمنعه", async () => {
+    const id = await open();
+    const other = await w.signIn(await w.addPerson("support", "branch", { branchId: w.najaf.id }));
+    expect((await w.call(other, "GET", `/api/tickets/${id}`)).statusCode).toBe(404);
+    expect((await step(other, id, "solve")).statusCode).toBe(404);
+    expect((await w.call(other, "POST", `/api/tickets/${id}/phone`)).statusCode).toBe(404);
+  });
+});
+
+describe("الأولوية والمهلة", () => {
+  test("كلمة تهديد تجعلها طارئة وتصل المدير، ومهلتها خمس دقائق ولو خارج الدوام", async () => {
+    const id = await open({ topic: "other", text: "المندوب هددني ومعه سلاح" });
+    const row = await rowOf(id);
+    expect(row).toMatchObject({ priority: "emergency", level: 1, owner_id: managerPerson.id });
+    expect(row.due_at.getTime() - Date.now()).toBeLessThan(5 * 60_000 + 1000);
+  });
+
+  test("أول رد يبدأ مهلة الحل، والرد الثاني لا يمددها", async () => {
+    const id = await open();
+    const { due_at: first } = await rowOf(id);
+    await mustStep(support, id, "reply");
+    const { due_at: second } = await rowOf(id);
+    expect(second.getTime()).toBeGreaterThan(first.getTime());
+    await mustStep(support, id, "reply");
+    expect((await rowOf(id)).due_at).toEqual(second);
+  });
+
+  test("تجاوزت مهلتها فتصعد حتى الإدارة، وما ينتظر صاحبها لا يصعد", async () => {
+    const id = await open();
+    for (const level of [1, 2, 3, 3]) {
+      await ago(id, "due_at", "1 minute");
+      await tick();
+      expect(await rowOf(id)).toMatchObject({ level });
+    }
+    const asked = await open();
+    await mustStep(support, asked, "ask");
+    await ago(asked, "due_at", "1 minute");
+    await tick();
+    expect(await rowOf(asked)).toMatchObject({ level: 0, status: "waiting" });
+  });
+
+  test("تُرفع الأولوية ولا تُخفض، والطارئ ينتقل إلى المدير", async () => {
+    const id = await open({ topic: "approval" });
+    expect((await step(support, id, "raise", { priority: "high" })).statusCode).toBe(422);
+    await mustStep(support, id, "raise", { priority: "emergency" });
+    expect(await rowOf(id)).toMatchObject({ level: 1, owner_id: managerPerson.id });
+  });
+
+  test("الموضوع الصحيح قد يرفع الأولوية", async () => {
+    const id = await open({ topic: "other" });
+    await mustStep(support, id, "retopic", { topic: "money" });
+    expect(await rowOf(id)).toMatchObject({ topic: "money", priority: "high" });
+    expect((await step(support, id, "retopic", { topic: "damaged" })).statusCode).toBe(422);
+  });
+
+  test("كلمات الطوارئ تغيرها الإدارة وحدها", async () => {
+    const put = (cookie: string, words: string[]) =>
+      w.call(cookie, "PUT", "/api/urgent-words", { words });
+    const { words } = await w.must<{ words: string[] }>(admin, "GET", "/api/urgent-words");
+    expect(words).toContain("سلاح");
+    expect((await put(manager, ["كلمة"])).statusCode).toBe(403);
+    expect((await put(admin, [...words, "محامي"])).statusCode).toBe(200);
+    expect((await call(support, { text: "سأكلم المحامي غداً" })).json().priority).toBe("emergency");
+    await put(admin, words);
+  });
+});
+
+describe("الجواب والإغلاق", () => {
+  test("تُجاب فتنتظر تأكيده، ثم تُغلق بتقييمه، والسيئ يصل المدير", async () => {
+    const id = await open();
+    await mustStep(support, id, "solve");
+    expect(await get(id, support)).toMatchObject({ status: "solved", dueAt: null });
+    await mustStep(support, id, "confirm", { rating: "bad", note: "تأخر الرد" });
+    expect(await get(id)).toMatchObject({ status: "closed", outcome: "confirmed", rating: "bad" });
+    expect((await step(support, id, "review")).statusCode).toBe(409);
+    const counts = () => w.must<TicketCounts>(manager, "GET", "/api/ticket-counts");
+    expect(await counts()).toMatchObject({ views: { bad: 1, closed: 1 }, rated: { bad: 1 } });
+    await mustStep(manager, id, "review");
+    expect((await counts()).views.bad).toBe(0);
+  });
+
+  test("48 ساعة بلا رد تغلقها، وتُفتح من جديد خلال سبعة أيام فقط", async () => {
+    const id = await open();
+    await mustStep(support, id, "solve");
+    await ago(id, "quiet_since", "47 hours");
+    await tick();
+    expect(await rowOf(id)).toMatchObject({ status: "solved" });
+    await ago(id, "quiet_since", "49 hours");
+    await tick();
+    expect(await rowOf(id)).toMatchObject({ status: "closed", outcome: "silent" });
+    await ago(id, "closed_at", "6 days");
+    await mustStep(support, id, "reopen");
+    expect(await rowOf(id)).toMatchObject({ status: "open", outcome: null, closed_at: null });
+    await mustStep(support, id, "solve");
+    await mustStep(support, id, "confirm", { rating: null, note: null });
+    await ago(id, "closed_at", "8 days");
+    expect((await step(support, id, "reopen")).statusCode).toBe(409);
+  });
+
+  test("رد صاحبها يعيدها إلينا بمهلة جديدة", async () => {
+    const id = await open();
+    await mustStep(support, id, "ask");
+    await ago(id, "due_at", "3 days");
+    await mustStep(support, id, "answer");
+    const row = await rowOf(id);
+    expect(row).toMatchObject({ status: "open", quiet_since: null });
+    expect(row.due_at.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  test("التالية أقربها موعداً، وعدد ما أُنجز اليوم", async () => {
+    await open();
+    const urgent = await open({ topic: "approval" });
+    const next = () => w.must<NextTicket>(support, "GET", "/api/tickets/next");
+    expect(await next()).toMatchObject({ ticket: { id: urgent }, mine: 2, doneToday: 0 });
+    await mustStep(support, urgent, "solve");
+    expect(await next()).toMatchObject({ mine: 1, doneToday: 1 });
+  });
+
+  test("كشف الهاتف يُسجل باسم من كشفه", async () => {
+    const id = await open();
+    const { phone } = await w.must<{ phone: string }>(support, "POST", `/api/tickets/${id}/phone`);
+    expect(phone).toMatch(/^07\d{9}$/);
+    const { rows } = await w.owner.query(
+      "select actor_id from audit_log where action = 'ticket.phone_revealed' and entity_id = $1",
+      [String(id)],
+    );
+    expect(rows).toEqual([{ actor_id: supportPerson.id }]);
+  });
+});
+
+describe("من يعمل عليها", () => {
+  test("غير صاحبها يأخذها أولاً، ثم يعمل", async () => {
+    const id = await open();
+    const second = await w.addPerson("support", "branch", { branchId: w.basra.id });
+    const other = await w.signIn(second);
+    expect((await step(other, id, "solve")).statusCode).toBe(403);
+    await mustStep(other, id, "take");
+    await mustStep(other, id, "assign", { ownerId: supportPerson.id });
+    const names = await w.must<CasePerson[]>(support, "GET", `/api/tickets/${id}/colleagues`);
+    expect(names.map(({ id: who }) => who)).toContain(second.id);
+    // المندوب لا يعمل على التذاكر
+    const { rows } = await w.owner.query("select id from users where role = 'courier' limit 1");
+    expect((await step(support, id, "assign", { ownerId: rows[0].id })).statusCode).toBe(422);
+    await w.owner.query("update users set is_active = false where id = $1", [second.id]);
+  });
+
+  test("أُوقف صاحبها فتنتقل إلى غيره", async () => {
+    const id = await open();
+    const gone = await w.addPerson("support", "branch", { branchId: w.basra.id });
+    await mustStep(support, id, "assign", { ownerId: gone.id });
+    await w.owner.query("update users set is_active = false where id = $1", [gone.id]);
+    await tick();
+    expect(await rowOf(id)).toMatchObject({ owner_id: supportPerson.id });
+  });
+});
+
+describe("خسارة أو مال", () => {
+  test("لا يُجاب عنها قبل قضيتها، وإغلاق القضية يعيدها لنخبر صاحبها", async () => {
+    const id = await open({ topic: "money" });
+    expect((await step(support, id, "solve")).statusCode).toBe(403);
+    await mustStep(support, id, "to_case", { kind: "statement_dispute", courierId: null });
+    const { caseId, status } = await get(id);
+    expect(status).toBe("in_case");
+    const file = await w.must<CaseDetail>(admin, "GET", `/api/cases/${caseId}`);
+    expect(file).toMatchObject({ kind: "statement_dispute", note: "ما قيل" });
+    await tick();
+    expect((await get(id)).status).toBe("in_case");
+    await w.must(admin, "POST", `/api/cases/${caseId}/steps`, {
+      step: "close",
+      outcome: "solved",
+      note: "صُحح السطر",
+    });
+    await tick();
+    const back = await get(id, support);
+    expect(back).toMatchObject({ status: "open" });
+    expect(back.steps).toContain("solve");
+    expect(back.events.at(-1)).toMatchObject({ kind: "case_closed", note: "حُلّت: صُحح السطر" });
+  });
+
+  test("لشحنتها قضية من النوع نفسه: ترتبط بها ولا تُفتح ثانية", async () => {
+    const number = await w.stored();
+    const about = { asker: "customer", topic: "damaged", number };
+    const [first, second] = [await open(about, admin), await open(about, admin)];
+    for (const id of [first, second]) {
+      await mustStep(admin, id, "to_case", { kind: "damaged", courierId: null });
+    }
+    expect((await rowOf(first)).case_id).toBe((await rowOf(second)).case_id);
+  });
+
+  test("الشكوى تُفتح على صاحبها بالاسم", async () => {
+    const id = await open({ topic: "complaint" });
+    const body = { kind: "complaint", courierId: null };
+    expect((await step(support, id, "to_case", body)).statusCode).toBe(422);
+    const { rows } = await w.owner.query(
+      "select id from users where role = 'courier' and branch_id = $1 limit 1",
+      [w.basra.id],
+    );
+    await mustStep(support, id, "to_case", { ...body, courierId: rows[0].id });
+    expect(await casesOf("complaint")).toMatchObject([{ held_by_id: rows[0].id }]);
+  });
+
+  test("تحويلها للمتابعة يفتح مهمة اتصال", async () => {
+    const number = await w.stored();
+    const id = await open({ asker: "customer", topic: "where_is", number });
+    await mustStep(manager, id, "to_follow_up");
+    const { rows } = await w.owner.query(
+      `select f.kind, f.note from follow_ups f join shipments s on s.id = f.shipment_id
+       where s.number = $1`,
+      [number],
+    );
+    expect(rows).toEqual([{ kind: "asked", note: "ما قيل" }]);
+    expect((await rowOf(id)).status).toBe("solved");
+  });
+});
+
+describe("السبب نفسه يتكرر", () => {
+  test("خمس في أسبوع تفتح قضية واحدة للمدير، وما بعدها يُعد فيها", async () => {
+    for (let i = 0; i < 4; i++) await open({ topic: "app" });
+    expect(await casesOf("repeated_tickets")).toHaveLength(0);
+    await open({ topic: "app" });
+    const [cause] = await casesOf("repeated_tickets");
+    expect(cause).toMatchObject({ branch_id: w.basra.id, owner_id: managerPerson.id });
+    expect((await rowOf(await open({ topic: "app" }))).cause_case_id).toBe(cause.id);
+    expect(await casesOf("repeated_tickets")).toHaveLength(1);
+    const counts = await w.must<CaseCounts>(manager, "GET", "/api/case-counts");
+    expect(counts.views.mine).toBe(1);
+    await w.must(manager, "POST", `/api/cases/${cause.id}/steps`, {
+      step: "close",
+      outcome: "solved",
+      note: "أصلحنا التحديث",
+    });
+    await open({ topic: "app" });
+    expect(await casesOf("repeated_tickets")).toHaveLength(0);
+  });
+
+  test("خمس في اللحظة نفسها قضية واحدة", async () => {
+    await Promise.all(Array.from({ length: 5 }, () => open({ topic: "pickup" })));
+    expect(await casesOf("repeated_tickets")).toHaveLength(1);
+  });
+});

@@ -20,6 +20,7 @@ export * from "./prices.ts";
 export * from "./roles.ts";
 export * from "./scans.ts";
 export * from "./shipments.ts";
+export * from "./tickets.ts";
 export * from "./transfers.ts";
 export * from "./trips.ts";
 export * from "./users.ts";

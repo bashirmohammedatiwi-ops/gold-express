@@ -68,16 +68,19 @@ function afterWork(from: Date, minutes: number, { calendar, hours }: Office): Da
   }
 }
 
-/** كل درجة تصعيد لها نصف مهلة ما قبلها، ولا تقل عن ربع ساعة */
+/** كل درجة تصعيد لها نصف مهلة ما قبلها. لا تقل عن ربع ساعة، إلا ما كان أقصر منها من الأصل */
 export function halved(allowance: Allowance, level: number): Allowance {
   const part = 2 ** level;
   switch (allowance.clock) {
     case "work":
-      return { clock: "work", minutes: Math.max(15, allowance.minutes / part) };
+      return { clock: "work", minutes: shorter(allowance.minutes, part, 15) };
     case "plain":
     case "always":
-      return { clock: allowance.clock, hours: Math.max(0.25, allowance.hours / part) };
+      return { clock: allowance.clock, hours: shorter(allowance.hours, part, 0.25) };
     case "days":
       return { clock: "days", days: Math.floor(allowance.days / part) };
   }
 }
+
+const shorter = (whole: number, part: number, least: number): number =>
+  Math.max(Math.min(whole, least), whole / part);

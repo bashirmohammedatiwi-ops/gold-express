@@ -54,6 +54,7 @@ describe("أيام العمل", () => {
 it("كل درجة لها نصف مهلة ما قبلها، ولا تقل عن ربع ساعة", () => {
   expect(halved({ clock: "work", minutes: 120 }, 2)).toEqual({ clock: "work", minutes: 30 });
   expect(halved({ clock: "work", minutes: 15 }, 3)).toEqual({ clock: "work", minutes: 15 });
+  expect(halved({ clock: "always", hours: 0.1 }, 1)).toEqual({ clock: "always", hours: 0.1 });
   expect(halved({ clock: "plain", hours: 24 }, 1)).toEqual({ clock: "plain", hours: 12 });
   expect(halved({ clock: "days", days: 3 }, 1)).toEqual({ clock: "days", days: 1 });
 });

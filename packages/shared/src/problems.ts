@@ -41,6 +41,8 @@ interface ProblemRule {
   compensates?: true;
   /** مبلغ تاجرها لا يدخل دفعة حتى تُحسم */
   holdsDue?: true;
+  /** يفتحها تكرار التذاكر. لا يختارها أحد، ويغلقها من أصلح السبب */
+  fromTickets?: true;
   /** تُفتح من عملها وحده: إقفال أو جرد أو بلاغ فقدان. لا يختارها أحد من القائمة */
   automatic?: true;
   /** لا يراها إلا الإدارة العامة والمدقق */
@@ -384,6 +386,15 @@ export const PROBLEMS = {
     guide: "سرقة أو ضغط على موظف. لا يراه إلا الإدارة العامة والمدقق.",
     isPrivate: true,
   },
+  repeated_tickets: {
+    label: "سبب يتكرر في تذاكر الدعم",
+    group: "outside",
+    desk: "manager",
+    allowance: { clock: "days", days: 3 },
+    about: "none",
+    guide: "اقرأ التذاكر، وأصلح ما يسببها، ثم اكتب ما غيّرته.",
+    fromTickets: true,
+  },
   other: {
     label: "مشكلة أخرى",
     group: "outside",
@@ -402,7 +413,9 @@ export const CASE_KIND_LABELS = Object.fromEntries(
   CASE_KINDS.map((kind) => [kind, PROBLEMS[kind].label]),
 ) as Record<CaseKind, string>;
 /** ما يفتحه الموظف بيده */
-export const REPORTABLE_KINDS = CASE_KINDS.filter((kind) => !problemOf(kind).automatic);
+export const REPORTABLE_KINDS = CASE_KINDS.filter(
+  (kind) => !problemOf(kind).automatic && !problemOf(kind).fromTickets,
+);
 
 export const CASE_STAGES = {
   open: "مفتوحة",

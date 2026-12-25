@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { AuditEntry, Merchant, Shipment } from "@dahab/shared";
 import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -41,6 +42,8 @@ const FILES: Record<string, string> = {
   "/api/compensations": "compensations",
   "/api/follow-ups": "follow-ups",
   "/api/follow-up-board": "follow-up-board",
+  "/api/tickets": "tickets",
+  "/api/tickets/{id}": "ticket",
   "/api/cash-desk": "cash-desk",
   "/api/cash-closings": "cash-closings",
   "/api/cash-closings/{id}": "cash-closing",
@@ -79,6 +82,10 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/case-counts": "أرقام على أزرار القائمة",
   "/api/case-people": "أسماء للاختيار",
   "/api/cases/{id}/colleagues": "أسماء للاختيار",
+  "/api/tickets/next": "التذكرة التالية للمستخدم نفسه، وكلها في ملف tickets",
+  "/api/ticket-counts": "أرقام على أزرار القائمة",
+  "/api/tickets/{id}/colleagues": "أسماء للاختيار",
+  "/api/urgent-words": "كلمات قليلة، وتغييراتها في سجل التغييرات",
   "/api/health": "فحص للسيرفر",
   "/api/auth/me": "حساب المستخدم نفسه",
   "/api/auth/sessions": "أجهزة المستخدم نفسه",
@@ -281,6 +288,18 @@ describe("لكل مكان ملفاه", () => {
       branchId,
       tripId: trip.id,
     });
+    const ticket = await ok(admin, "POST", "/api/tickets", {
+      requestId: randomUUID(),
+      asker: "customer",
+      topic: "where_is",
+      priority: null,
+      number: shipment.number,
+      merchantId: null,
+      name: null,
+      phone: null,
+      text: "أين طلبي",
+    });
+    queries.ticket = `&id=${ticket.id}`;
     queries.trip = `&id=${trip.id}`;
     queries["scan-session"] = `&id=${session.id}`;
     queries["courier-day"] = `&courierId=${courierPerson.id}`;

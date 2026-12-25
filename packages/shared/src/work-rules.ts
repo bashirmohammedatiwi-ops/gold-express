@@ -4,6 +4,7 @@ export const RULE_GROUPS = {
   work: "الشحنات والمندوبون",
   cash: "النقد والصناديق",
   merchants: "دفع التجار",
+  support: "الدعم",
   compensation: "التعويض",
 } as const;
 export type RuleGroup = keyof typeof RULE_GROUPS;
@@ -265,6 +266,14 @@ export const WORK_RULES = {
     initial: 3,
     min: 0,
     max: 30,
+  },
+  repeatedTickets: {
+    group: "support",
+    label: "تذاكر بالسبب نفسه تفتح قضية",
+    unit: "في أسبوع",
+    initial: 5,
+    min: 2,
+    max: 1000,
   },
   compensationBranch: {
     group: "compensation",

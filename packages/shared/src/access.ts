@@ -53,6 +53,7 @@ export const PERMISSION_LABELS = {
   "early_pay.request": "طلب الدفع لتاجر عند التسليم والرجوع عنه",
   "early_pay.decide": "قرار الدفع عند التسليم وسقفه للشركة كلها",
   "differences.decide": "قرار النقص والزيادة في النقد",
+  "tickets.work": "الرد على تذاكر الدعم",
   "cases.work": "فتح القضايا والعمل عليها",
   "cases.decide": "قرار القضايا وإغلاقها",
   "compensations.propose": "اقتراح تعويض تاجر",

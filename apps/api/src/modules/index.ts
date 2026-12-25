@@ -31,6 +31,7 @@ import { rolesModule } from "./roles/roles.routes.ts";
 import { scansModule } from "./scans/scans.routes.ts";
 import { shipmentsModule } from "./shipments/shipments.routes.ts";
 import { storeWorkModule } from "./store-work/store-work.routes.ts";
+import { ticketsModule } from "./tickets/tickets.routes.ts";
 import { transfersModule } from "./transfers/transfers.routes.ts";
 import { tripsModule } from "./trips/trips.routes.ts";
 import { usersModule } from "./users/users.routes.ts";
@@ -53,6 +54,7 @@ export const MODULES: readonly Module[] = [
   casesModule,
   compensationsModule,
   followUpsModule,
+  ticketsModule,
   cashModule,
   payoutsModule,
   earlyPayModule,

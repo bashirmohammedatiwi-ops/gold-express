@@ -15,6 +15,7 @@ export const FOLLOW_UPS = {
   address: "مشكلة في العنوان",
   refused: "رفض الطلب",
   kept_long: "باقية مع المندوب منذ أيام",
+  asked: "طلبها الدعم",
 } as const;
 export type FollowUpKind = keyof typeof FOLLOW_UPS;
 export const FOLLOW_UP_KINDS = Object.keys(FOLLOW_UPS) as [FollowUpKind, ...FollowUpKind[]];
@@ -81,6 +82,8 @@ export function rankOf(task: { kind: FollowUpKind; attempts: number; unanswered:
       return 1;
     case "high_value":
       return 2;
+    case "asked":
+      return 3;
     case "no_answer":
       return task.attempts > 1 || task.unanswered > 0 ? 3 : 5;
     case "confirm_return":

@@ -103,8 +103,12 @@ export class CallsService {
   }
 }
 
+/** ما زالت في طريقها إلى الزبون */
+export const isFollowable = (row: ShipmentRow): boolean =>
+  !FINAL_STATUSES.includes(row.status) && row.direction === "forward" && !row.returnDecidedAt;
+
 function assertCanCall(actor: Actor, row: ShipmentRow, task: FollowUpRow | null): void {
-  if (FINAL_STATUSES.includes(row.status) || row.direction === "return" || row.returnDecidedAt) {
+  if (!isFollowable(row)) {
     throw new AppError(409, "nothing_to_follow", "انتهت متابعة هذه الشحنة");
   }
   const isTaken = task?.heldUntil && task.heldUntil > new Date() && task.holderId !== actor.id;
