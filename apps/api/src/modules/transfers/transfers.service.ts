@@ -15,7 +15,7 @@ import {
   type transferListQuery,
   type transferParcelBody,
 } from "@dahab/shared";
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cashTransfers, cashTransferWitnesses, users } from "../../db/schema/index.ts";
@@ -91,23 +91,17 @@ export class TransfersService {
     });
   }
 
+  receivers(actor: Actor): Promise<{ id: string; name: string }[]> {
+    return this.#db.asActor(actor, (tx) => cashColleagues(tx, actor));
+  }
+
   /** زميل يستلم الصندوق كله. لا ختم ولا طريق، لكن كل منهما يعدّ */
   handOver(actor: Actor, receiverId: string, notes: NoteCounts): Promise<TransferDetail> {
     return this.#db.asActor(actor, async (tx) => {
       const { branchId } = actor;
       if (branchId === null) throw forbidden("تسليم الصندوق بين موظفي الفرع");
-      const [receiver] = await tx
-        .select({ id: users.id, fullName: users.fullName })
-        .from(users)
-        .where(
-          and(
-            eq(users.id, receiverId),
-            eq(users.branchId, branchId),
-            users.isActive,
-            holdersOf("cash.receive"),
-          ),
-        );
-      if (!receiver || receiver.id === actor.id) {
+      const receiver = (await cashColleagues(tx, actor)).find(({ id }) => id === receiverId);
+      if (!receiver) {
         throw invalidField("receiverId", "اختر زميلاً يعمل بالنقد في فرعك");
       }
       const row = await store.insert(tx, {
@@ -115,7 +109,7 @@ export class TransfersService {
         branchId,
         status: "approved",
         receiverId: receiver.id,
-        receiverName: receiver.fullName,
+        receiverName: receiver.name,
       });
       if (!row) throw new Error("a handover has no limit to break");
       await this.#countToSend(tx, actor, row, notes);
@@ -325,3 +319,18 @@ export class TransfersService {
     });
   }
 }
+
+/** من يستلم الصندوق منه: موظف نقد آخر في فرعه */
+const cashColleagues = (tx: Tx, { id, branchId }: Actor): Promise<{ id: string; name: string }[]> =>
+  tx
+    .select({ id: users.id, name: users.fullName })
+    .from(users)
+    .where(
+      and(
+        branchId === null ? sql`false` : eq(users.branchId, branchId),
+        ne(users.id, id),
+        users.isActive,
+        holdersOf("cash.receive"),
+      ),
+    )
+    .orderBy(asc(users.fullName));

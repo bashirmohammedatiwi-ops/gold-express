@@ -11,6 +11,7 @@ export * from "./contracts/branch-alerts.ts";
 export * from "./contracts/branch-days.ts";
 export * from "./contracts/cases.ts";
 export * from "./contracts/cash.ts";
+export * from "./contracts/cash-line.ts";
 export * from "./contracts/couriers.ts";
 export * from "./contracts/customers.ts";
 export * from "./contracts/dashboard.ts";

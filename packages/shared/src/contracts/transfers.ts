@@ -81,7 +81,7 @@ export const transferSchema = z.object({
 });
 export type Transfer = z.infer<typeof transferSchema>;
 
-const personSchema = z.object({ id: z.uuid(), name: z.string() });
+export const personSchema = z.object({ id: z.uuid(), name: z.string() });
 export const transferDetailSchema = transferSchema.extend({
   sums: remitSumsSchema.nullable(),
   sendCounts: z.array(cashCountSchema),

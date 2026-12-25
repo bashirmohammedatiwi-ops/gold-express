@@ -241,6 +241,15 @@ describe("التمويل وتسليم الصندوق", () => {
     await putInBox(w, cashier.id, w.basra.id, 250_000);
     const hand = async (receiverId: string) =>
       post(as.cashier, "cash-handovers", { receiverId, notes: notesOf(250_000) });
+    const receivers = await w.must<{ id: string }[]>(
+      as.cashier,
+      "GET",
+      "/api/cash-handovers/receivers",
+    );
+    const ids = receivers.map(({ id }) => id);
+    expect(ids).toContain(colleague.id);
+    expect(ids).not.toContain(cashier.id);
+    expect(ids).not.toContain(stock.id);
     expect((await hand(stock.id)).statusCode).toBe(422);
     expect((await hand(cashier.id)).statusCode).toBe(422);
     const { id, actions } = (await hand(colleague.id)).json();

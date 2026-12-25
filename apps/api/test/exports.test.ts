@@ -46,6 +46,7 @@ const FILES: Record<string, string> = {
   "/api/payouts": "payouts",
   "/api/payouts/{id}": "payout",
   "/api/ledger-checks": "ledger-checks",
+  "/api/cash-line": "cash-line",
   "/api/early-pays": "early-pays",
   "/api/cash-transfers": "cash-transfers",
   "/api/cash-transfers/{id}": "cash-transfer",
@@ -64,6 +65,7 @@ const FILES: Record<string, string> = {
   "/api/branch-alerts": "branch-alerts",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/cash-handovers/receivers": "أسماء للاختيار",
   "/api/merchants/{id}/early-pay": "إعداد تاجر واحد واقتراح لحظته، والقائمة في ملف early-pays",
   "/api/early-pay-limit": "رقم واحد للشركة، وتغييراته في سجل التغييرات",
   "/api/health": "فحص للسيرفر",

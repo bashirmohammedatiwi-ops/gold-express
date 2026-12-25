@@ -4,6 +4,7 @@ import {
   handoverBody,
   idParam,
   type Permission,
+  personSchema,
   remitPlanQuery,
   remitPlanSchema,
   transferAcceptBody,
@@ -14,6 +15,7 @@ import {
   transferNoteBody,
   transferParcelBody,
 } from "@dahab/shared";
+import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
 import { remitPlan } from "./remit-sums.ts";
@@ -59,6 +61,11 @@ export const transfersModule: Module = {
         schema: { body: transferCreateBody, response: transfer },
       },
       async (request) => transfers.create(actorOf(request), request.body, metaOf(request)),
+    );
+    app.get(
+      "/api/cash-handovers/receivers",
+      { onRequest: allow("cash.receive"), schema: { response: { 200: z.array(personSchema) } } },
+      async (request) => transfers.receivers(actorOf(request)),
     );
     app.post(
       "/api/cash-handovers",
