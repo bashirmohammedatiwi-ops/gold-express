@@ -30,6 +30,7 @@ const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   stores_merchant_name: ["name", "للتاجر متجر بهذا الاسم"],
   agreement_rates_target: ["rates", "سعران للوجهة نفسها في الاتفاق"],
   price_list_links_one_pending: ["priceListId", "لهذا التاجر طلب ينتظر الموافقة"],
+  price_requests_one_pending: ["fee", "لهذه الوجهة سعر ينتظر الموافقة"],
   price_lists_name_unique: ["name", "توجد قائمة بهذا الاسم"],
   shipments_merchant_reference: ["reference", "رقم الوصل مستعمل لشحنة أخرى لهذا التاجر"],
   roles_label_unique: ["label", "يوجد دور بهذا الاسم"],

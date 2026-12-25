@@ -1,18 +1,22 @@
 /** الأسعار وقياس أداء الفروع */
 import {
+  decisionBody,
+  idParam,
   priceListBody,
   priceListQuery,
   priceListSchema,
   pricePreviewBody,
   pricePreviewSchema,
+  priceRequestSchema,
   priceSchema,
   priceSetBody,
+  priceSetSchema,
   sharesSchema,
   sharesSetBody,
 } from "@dahab/shared";
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
-import { created, type Module } from "../../http/module.ts";
+import { created, done, type Module, ok } from "../../http/module.ts";
 import { priceExports } from "./prices.exports.ts";
 import { PricesService } from "./prices.service.ts";
 
@@ -50,12 +54,32 @@ export const pricesModule: Module = {
       "/api/prices",
       {
         onRequest: allow("prices.write"),
-        schema: { body: priceSetBody, response: { 201: created } },
+        schema: { body: priceSetBody, response: { 201: priceSetSchema } },
       },
       async (request, reply) =>
         reply
           .status(201)
           .send(await prices.setPrice(actorOf(request), request.body, metaOf(request))),
+    );
+    app.get(
+      "/api/price-requests",
+      {
+        onRequest: allow("prices.read"),
+        schema: { response: { 200: z.array(priceRequestSchema) } },
+      },
+      async (request) => prices.listRequests(actorOf(request)),
+    );
+    app.post(
+      "/api/price-requests/:id/decision",
+      {
+        onRequest: allow("prices.write"),
+        schema: { params: idParam, body: decisionBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        await prices.decide(actorOf(request), params.id, body, metaOf(request));
+        return done;
+      },
     );
     app.post(
       "/api/prices/preview",

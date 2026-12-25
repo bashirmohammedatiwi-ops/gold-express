@@ -14,6 +14,7 @@ import type {
   Price,
   PriceFloor,
   PriceList,
+  PriceRequest,
   Region,
   Role,
   SecurityEvent,
@@ -72,6 +73,10 @@ export const areasQuery = queryOptions({
 export const priceListsQuery = queryOptions({
   queryKey: ["price-lists"],
   queryFn: () => api<PriceList[]>("/price-lists"),
+});
+export const priceRequestsQuery = queryOptions({
+  queryKey: ["price-requests"],
+  queryFn: () => api<PriceRequest[]>("/price-requests"),
 });
 /** null: السعر العام */
 export const pricesQuery = (priceListId: number | null) =>

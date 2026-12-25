@@ -432,6 +432,112 @@ describe("ربط التاجر بقائمة أسعار", () => {
   });
 });
 
+describe("ما يُسجل للغد يُفحص اليوم", () => {
+  const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString();
+  const inBasra = (priceListId: number | null, fee: number, over: object = {}) =>
+    w.call(admin, "POST", "/api/prices", {
+      priceListId,
+      originBranchId: null,
+      governorate: "basra",
+      isCenter: true,
+      fee,
+      effectiveFrom: null,
+      ...over,
+    });
+  const newList = async (fee: number): Promise<number> => {
+    const { id } = await ok(admin, "POST", "/api/price-lists", { name: `الغد ${phone}` });
+    expect((await inBasra(id, fee)).statusCode).toBe(201);
+    return id;
+  };
+  const minimum = (minFee: number, originBranchId: number | null = null) =>
+    ok(admin, "PUT", "/api/price-floors", {
+      kind: "delivery",
+      originBranchId,
+      governorate: "basra",
+      isCenter: true,
+      minFee,
+    });
+  const decideLink = (cookie: string) =>
+    w.call(cookie, "POST", `/api/merchants/${merchantId}/price-list/decision`, {
+      approve: true,
+      note: "",
+    });
+  const linked = async (fee: number): Promise<number> => {
+    const id = await newList(fee);
+    await requestList(id);
+    expect((await decideLink(otherAdmin)).statusCode).toBe(200);
+    return id;
+  };
+  const feeNow = async () =>
+    (await ok(admin, "POST", "/api/quotes", { merchantId, storeId, areaId: center })).fee;
+
+  test("قائمة أرخص اليوم وأغلى غداً لا يُنقل إليها تاجر بلا إشعار", async () => {
+    await minimum(4000);
+    const id = await newList(4500);
+    expect((await inBasra(id, 9500, { effectiveFrom: tomorrow() })).statusCode).toBe(201);
+    expect((await requestList(id)).json().fields).toHaveProperty("priceListId");
+  });
+
+  test("ومتجر لا ينتقل إلى فرع سعره أغلى غداً", async () => {
+    // سُجل قبل 13 يوماً من اليوم بإشعار كامل
+    const { id } = await ok(admin, "POST", "/api/prices", {
+      priceListId: null,
+      originBranchId: w.basra.id,
+      governorate: "basra",
+      isCenter: true,
+      fee: 9500,
+      effectiveFrom: new Date(Date.now() + 15 * 86_400_000).toISOString(),
+    });
+    await w.owner.query("update prices set effective_from = $1 where id = $2", [tomorrow(), id]);
+    const move = await w.call(admin, "PATCH", `/api/stores/${storeId}`, { branchId: w.basra.id });
+    expect(move.json().fields).toHaveProperty("branchId");
+    await w.owner.query("delete from prices where id = $1", [id]);
+  });
+
+  test("قائمة تحت الحد غداً توافق عليها الإدارة العامة، لا مدير الفرع", async () => {
+    await minimum(4000);
+    const id = await newList(4500);
+    await inBasra(id, 100, { effectiveFrom: tomorrow() });
+    await requestList(id);
+    expect((await decideLink(manager)).statusCode).toBe(403);
+    expect((await decideLink(otherAdmin)).statusCode).toBe(200);
+  });
+
+  test("سعر تحت الحد في قائمة عليها تجار ينتظر شخصاً ثانياً، حالياً كان أو قادماً", async () => {
+    await minimum(4000);
+    const id = await linked(4500);
+    for (const effectiveFrom of [null, tomorrow()]) {
+      const { id: requestId, waits } = (await inBasra(id, 100, { effectiveFrom })).json();
+      expect(waits).toBe(true);
+      expect(await feeNow()).toBe(4500);
+      expect((await inBasra(id, 200)).statusCode).toBe(409);
+      const answer = (cookie: string, approve: boolean, note = "") =>
+        w.call(cookie, "POST", `/api/price-requests/${requestId}/decision`, { approve, note });
+      expect((await answer(admin, true)).statusCode).toBe(403);
+      expect((await answer(manager, true)).statusCode).toBe(403);
+      expect((await answer(otherAdmin, false)).json().fields).toHaveProperty("note");
+      if (effectiveFrom) {
+        expect((await answer(otherAdmin, true)).statusCode).toBe(200);
+        expect((await answer(otherAdmin, true)).json().code).toBe("already_decided");
+      } else expect((await answer(admin, false, "خطأ في الرقم")).statusCode).toBe(200);
+      expect(await feeNow()).toBe(4500);
+    }
+    const later = await ok(admin, "GET", `/api/prices?priceListId=${id}`);
+    expect(later.map(({ fee }: { fee: number }) => fee).sort()).toEqual([100, 4500]);
+    expect((await inBasra(id, 4200)).json().waits).toBe(false);
+    expect(await feeNow()).toBe(4200);
+  });
+
+  test("حد فرع واحد يكفي ليوقف سعراً لكل الفروع، والسعر العام لا ينتظر أحداً", async () => {
+    await minimum(3000);
+    await minimum(4400, w.mosul.id);
+    const id = await linked(4500);
+    expect((await inBasra(id, 4000)).json().waits).toBe(true);
+    expect((await inBasra(id, 4000, { originBranchId: w.najaf.id })).json().waits).toBe(false);
+    expect((await inBasra(null, 2000)).json().waits).toBe(false);
+  });
+});
+
 describe("تاجر يتبع فرعاً آخر وله متجر في الفرع", () => {
   test("يُعدّ له سعر لمتجره هذا وحده، ويُكتب في سجل فرع المتجر", async () => {
     const add = async (url: string, body: object) => (await ok(admin, "POST", url, body)).id;

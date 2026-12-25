@@ -1,9 +1,20 @@
 /** السعر العام وقوائم الأسعار وقياس أداء الفروع */
 import { GOVERNORATE_CODES } from "@dahab/shared";
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, pgTable, text, unique } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  pgTable,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { amount, createdAt, instant, updatedAt } from "./columns.ts";
 import { branches } from "./organization.ts";
+import { users } from "./users.ts";
 
 export const priceLists = pgTable("price_lists", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -28,6 +39,44 @@ export const prices = pgTable(
   (t) => [
     index("prices_lookup_idx").on(t.governorate, t.isCenter, t.priceListId),
     check("prices_fee_positive", sql`${t.fee} >= 0`),
+  ],
+);
+
+/** سعر تحت الحد في قائمة عليها تجار. لا يدخل prices إلا بعد موافقة شخص ثانٍ */
+export const priceRequests = pgTable(
+  "price_requests",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    priceListId: integer("price_list_id")
+      .notNull()
+      .references(() => priceLists.id),
+    originBranchId: integer("origin_branch_id").references(() => branches.id),
+    governorate: text("governorate", { enum: GOVERNORATE_CODES }).notNull(),
+    isCenter: boolean("is_center").notNull(),
+    fee: amount("fee").notNull(),
+    /** إذا جاءت الموافقة بعده يسري من وقتها */
+    effectiveFrom: instant("effective_from").notNull(),
+    status: text("status", { enum: ["pending", "approved", "rejected"] })
+      .notNull()
+      .default("pending"),
+    preparedBy: uuid("prepared_by")
+      .notNull()
+      .references(() => users.id),
+    preparedByName: text("prepared_by_name").notNull(),
+    preparedAt: createdAt(),
+    decidedBy: uuid("decided_by").references(() => users.id),
+    decidedAt: instant("decided_at"),
+    decisionNote: text("decision_note"),
+  },
+  (t) => [
+    uniqueIndex("price_requests_one_pending")
+      .on(t.priceListId, sql`coalesce(${t.originBranchId}, 0)`, t.governorate, t.isCenter)
+      .where(sql`${t.status} = 'pending'`),
+    check(
+      "price_requests_other_decides",
+      sql`${t.status} = 'rejected' or ${t.decidedBy} <> ${t.preparedBy}`,
+    ),
+    check("price_requests_decided", sql`(${t.status} = 'pending') = (${t.decidedAt} is null)`),
   ],
 );
 

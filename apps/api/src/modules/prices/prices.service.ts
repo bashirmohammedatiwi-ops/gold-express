@@ -1,8 +1,9 @@
 /** الأسعار وقوائمها وقياس أداء الفروع */
 import {
-  GOVERNORATES,
+  type decisionBody,
   PRICE_NOTICE_DAYS,
   type Price,
+  type PriceRequest,
   type priceListQuery,
   type pricePreviewBody,
   type priceSetBody,
@@ -18,7 +19,14 @@ import { invalidField } from "../../lib/errors.ts";
 import { branchNameOf } from "../../lib/scope.ts";
 import { zoneName } from "../areas/areas.service.ts";
 import { branchName } from "../organization/branches.service.ts";
-import { hasNotice, listedFee } from "./price-notice.ts";
+import { hasNotice, listedFee, lockPriceList } from "./price-notice.ts";
+import {
+  decideRequest,
+  describePrice,
+  isBelowFloor,
+  pendingPrices,
+  requestPrice,
+} from "./price-requests.ts";
 
 const startOf = (effectiveFrom: string | null): Date => {
   const now = new Date();
@@ -100,46 +108,81 @@ export class PricesService {
     });
   }
 
+  /** يسري السعر، أو ينتظر شخصاً ثانياً إذا كان تحت الحد وعلى قائمته تجار */
   setPrice(actor: Actor, input: z.output<typeof priceSetBody>, meta: RequestMeta) {
     return this.#db.asActor(actor, async (tx) => {
-      const effectiveFrom = startOf(input.effectiveFrom);
-      const label = await this.#listName(tx, input.priceListId);
-      const origin = input.originBranchId
-        ? await branchName(tx, input.originBranchId, "originBranchId")
-        : "كل الفروع";
-      const before = await listedFee(tx, input, effectiveFrom);
-      const row = onlyRow(
-        await tx
-          .insert(prices)
-          .values({ ...input, effectiveFrom })
-          .returning(),
-      );
-      const after = await listedFee(tx, input, effectiveFrom);
-      const raises = before !== null && after !== null && after > before;
-      if (
-        raises &&
-        !hasNotice(effectiveFrom) &&
-        (await this.#hasMerchants(tx, input.priceListId))
-      ) {
-        throw invalidField(
-          "effectiveFrom",
-          `رفع السعر يحتاج إشعار التجار قبل ${PRICE_NOTICE_DAYS} يوماً`,
-        );
-      }
-      await writeAudit(tx, meta, {
-        actor,
-        action: "price.set",
-        entity: { id: row.id, label },
-        after: {
-          governorate: GOVERNORATES[input.governorate],
-          center: zoneName(input.isCenter),
-          origin,
-          fee: input.fee ?? "أُنهي السعر",
-          effectiveFrom: effectiveFrom.toISOString(),
-        },
-      });
-      return { id: row.id };
+      const { priceListId, fee } = input;
+      const price = { ...input, effectiveFrom: startOf(input.effectiveFrom) };
+      if (priceListId === null || fee === null) return this.#add(tx, actor, price, meta);
+      await lockPriceList(tx, priceListId);
+      const waits =
+        (await this.#hasMerchants(tx, priceListId)) && (await isBelowFloor(tx, { ...input, fee }));
+      return waits
+        ? requestPrice(tx, actor, { ...price, priceListId, fee }, meta)
+        : this.#add(tx, actor, price, meta);
     });
+  }
+
+  listRequests(actor: Actor): Promise<PriceRequest[]> {
+    return this.#db.asActor(actor, (tx) => pendingPrices(tx, actor));
+  }
+
+  decide(
+    actor: Actor,
+    id: number,
+    { approve, note }: z.output<typeof decisionBody>,
+    meta: RequestMeta,
+  ): Promise<void> {
+    return this.#db.asActor(actor, async (tx) => {
+      const request = await decideRequest(tx, actor, id, { approve, note }, meta);
+      if (!approve) return;
+      const now = new Date();
+      await this.#add(
+        tx,
+        actor,
+        {
+          priceListId: request.priceListId,
+          originBranchId: request.originBranchId,
+          governorate: request.governorate,
+          isCenter: request.isCenter,
+          fee: request.fee,
+          effectiveFrom: request.effectiveFrom > now ? request.effectiveFrom : now,
+        },
+        meta,
+      );
+    });
+  }
+
+  async #add(
+    tx: Tx,
+    actor: Actor,
+    price: typeof prices.$inferInsert,
+    meta: RequestMeta,
+  ): Promise<{ id: number; waits: false }> {
+    const target = {
+      ...price,
+      priceListId: price.priceListId ?? null,
+      originBranchId: price.originBranchId ?? null,
+    };
+    const { effectiveFrom } = price;
+    const label = await this.#listName(tx, target.priceListId);
+    const before = await listedFee(tx, target, effectiveFrom);
+    const row = onlyRow(await tx.insert(prices).values(price).returning());
+    const after = await listedFee(tx, target, effectiveFrom);
+    const raises = before !== null && after !== null && after > before;
+    if (raises && !hasNotice(effectiveFrom) && (await this.#hasMerchants(tx, target.priceListId))) {
+      throw invalidField(
+        "effectiveFrom",
+        `رفع السعر يحتاج إشعار التجار قبل ${PRICE_NOTICE_DAYS} يوماً`,
+      );
+    }
+    await writeAudit(tx, meta, {
+      actor,
+      action: "price.set",
+      entity: { id: row.id, label },
+      after: await describePrice(tx, row),
+    });
+    return { id: row.id, waits: false };
   }
 
   async #hasMerchants(tx: Tx, priceListId: number | null): Promise<boolean> {

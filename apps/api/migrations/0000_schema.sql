@@ -227,6 +227,25 @@ CREATE TABLE "price_lists" (
 	CONSTRAINT "price_lists_name_unique" UNIQUE("name")
 );
 --> statement-breakpoint
+CREATE TABLE "price_requests" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "price_requests_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"price_list_id" integer NOT NULL,
+	"origin_branch_id" integer,
+	"governorate" text NOT NULL,
+	"is_center" boolean NOT NULL,
+	"fee" bigint NOT NULL,
+	"effective_from" timestamp with time zone NOT NULL,
+	"status" text DEFAULT 'pending' NOT NULL,
+	"prepared_by" uuid NOT NULL,
+	"prepared_by_name" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"decided_by" uuid,
+	"decided_at" timestamp with time zone,
+	"decision_note" text,
+	CONSTRAINT "price_requests_other_decides" CHECK ("price_requests"."status" = 'rejected' or "price_requests"."decided_by" <> "price_requests"."prepared_by"),
+	CONSTRAINT "price_requests_decided" CHECK (("price_requests"."status" = 'pending') = ("price_requests"."decided_at" is null))
+);
+--> statement-breakpoint
 CREATE TABLE "prices" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "prices_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"price_list_id" integer,
@@ -457,6 +476,10 @@ ALTER TABLE "branch_ownerships" ADD CONSTRAINT "branch_ownerships_branch_id_bran
 ALTER TABLE "branch_ownerships" ADD CONSTRAINT "branch_ownerships_party_id_parties_id_fk" FOREIGN KEY ("party_id") REFERENCES "public"."parties"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "fee_shares" ADD CONSTRAINT "fee_shares_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "price_floors" ADD CONSTRAINT "price_floors_origin_branch_id_branches_id_fk" FOREIGN KEY ("origin_branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "price_requests" ADD CONSTRAINT "price_requests_price_list_id_price_lists_id_fk" FOREIGN KEY ("price_list_id") REFERENCES "public"."price_lists"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "price_requests" ADD CONSTRAINT "price_requests_origin_branch_id_branches_id_fk" FOREIGN KEY ("origin_branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "price_requests" ADD CONSTRAINT "price_requests_prepared_by_users_id_fk" FOREIGN KEY ("prepared_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "price_requests" ADD CONSTRAINT "price_requests_decided_by_users_id_fk" FOREIGN KEY ("decided_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "prices" ADD CONSTRAINT "prices_price_list_id_price_lists_id_fk" FOREIGN KEY ("price_list_id") REFERENCES "public"."price_lists"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "prices" ADD CONSTRAINT "prices_origin_branch_id_branches_id_fk" FOREIGN KEY ("origin_branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "role_scopes" ADD CONSTRAINT "role_scopes_role_roles_key_fk" FOREIGN KEY ("role") REFERENCES "public"."roles"("key") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -511,6 +534,7 @@ CREATE INDEX "branches_region_idx" ON "branches" USING btree ("region_id");--> s
 CREATE UNIQUE INDEX "stations_branch_name" ON "stations" USING btree ("branch_id","name");--> statement-breakpoint
 CREATE INDEX "branch_ownerships_party_idx" ON "branch_ownerships" USING btree ("party_id");--> statement-breakpoint
 CREATE INDEX "fee_shares_lookup_idx" ON "fee_shares" USING btree ("is_center","branch_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "price_requests_one_pending" ON "price_requests" USING btree ("price_list_id",coalesce("origin_branch_id", 0),"governorate","is_center") WHERE "price_requests"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX "prices_lookup_idx" ON "prices" USING btree ("governorate","is_center","price_list_id");--> statement-breakpoint
 CREATE INDEX "shipment_events_shipment_idx" ON "shipment_events" USING btree ("shipment_id","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "shipments_merchant_reference" ON "shipments" USING btree ("merchant_id","reference");--> statement-breakpoint

@@ -340,6 +340,18 @@ create policy prices_read on prices for select using (
 --> statement-breakpoint
 create policy prices_insert on prices for insert with check ((select app_can_for_company('prices.write')));
 --> statement-breakpoint
+alter table price_requests enable row level security;
+--> statement-breakpoint
+create policy price_requests_read on price_requests for select using ((select app_can('prices.read')));
+--> statement-breakpoint
+create policy price_requests_insert on price_requests for insert with check (
+  (select app_can_for_company('prices.write')) and status = 'pending'
+  and prepared_by = (select app_user_id())
+);
+--> statement-breakpoint
+create policy price_requests_decide on price_requests for update
+  using ((select app_can_for_company('prices.write')));
+--> statement-breakpoint
 alter table price_floors enable row level security;
 --> statement-breakpoint
 create policy price_floors_read on price_floors for select using ((select app_can('prices.read')));
@@ -396,6 +408,11 @@ begin
     and not app_may(array['shipments.write']) then
     raise exception 'not allowed to change the amount of shipment %', old.number;
   end if;
+  -- صاحب الشحنة هو صاحب مالها
+  if (old.merchant_id, old.store_id) is distinct from (new.merchant_id, new.store_id)
+    and not app_may(array['shipments.write']) then
+    raise exception 'not allowed to change the owner of shipment %', old.number;
+  end if;
   if (old.fee, old.destination_share) is distinct from (new.fee, new.destination_share)
     and not app_may(array['shipments.write', 'shipments.follow_up']) then
     raise exception 'not allowed to change the fee of shipment %', old.number;
@@ -404,7 +421,8 @@ begin
 end $$;
 --> statement-breakpoint
 create trigger shipments_guard_amounts
-  before update of cod_amount, declared_value, fee, destination_share on shipments
+  before update of merchant_id, store_id, cod_amount, declared_value, fee, destination_share
+  on shipments
   for each row execute function guard_shipment_amounts();
 --> statement-breakpoint
 alter table shipment_events enable row level security;
@@ -432,7 +450,7 @@ create policy branch_days_read on branch_days for select using (
 grant usage on schema public to dahab_app;
 --> statement-breakpoint
 grant select, insert, update on
-  regions, branches, stations, users, user_secrets, merchants, stores, agreements, price_list_links, price_floors, areas, shipments, roles,
+  regions, branches, stations, users, user_secrets, merchants, stores, agreements, price_list_links, price_requests, price_floors, areas, shipments, roles,
   module_switches to dahab_app;
 --> statement-breakpoint
 -- الأسعار والأحداث والسجل لا تُعدَّل بعد إضافتها

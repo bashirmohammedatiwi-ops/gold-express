@@ -3,7 +3,15 @@
 import { GOVERNORATES, PRICE_NOTICE_DAYS } from "@dahab/shared";
 import { useState } from "react";
 import { BranchField } from "@/components/choices";
-import { CheckLine, Dialog, FormActions, fieldErrors, TextField } from "@/components/ui";
+import {
+  Button,
+  CheckLine,
+  Dialog,
+  FormActions,
+  fieldErrors,
+  Notice,
+  TextField,
+} from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull, startOfDay } from "@/lib/form";
 import { isoDate } from "@/lib/format";
@@ -37,9 +45,20 @@ export function PriceDialog({
     fee: ends ? null : Number(fee),
   };
   const save = useSave((effectiveFrom: string | null) =>
-    api("/prices", { method: "POST", body: { ...target, effectiveFrom } }),
+    api<{ waits: boolean }>("/prices", { method: "POST", body: { ...target, effectiveFrom } }),
   );
   const errors = fieldErrors(save.error);
+  if (save.data?.waits) {
+    return (
+      <Dialog title="ينتظر موافقة شخص ثانٍ" onClose={onClose}>
+        <Notice tone="warn">
+          السعر أقل من المسموح، وعلى هذه القائمة تجار. يبقى السعر الحالي حتى يوافق عليه شخص آخر من
+          الإدارة العامة من صفحة الأسعار.
+        </Notice>
+        <Button onClick={onClose}>فهمت</Button>
+      </Dialog>
+    );
+  }
   return (
     <Dialog
       title={`${GOVERNORATES[cell.governorate]}، ${zoneLabel(cell.isCenter)}`}
@@ -48,7 +67,9 @@ export function PriceDialog({
     >
       <form
         onSubmit={(event) =>
-          save.mutate(startOfDay(formObject(event).from), { onSuccess: onClose })
+          save.mutate(startOfDay(formObject(event).from), {
+            onSuccess: ({ waits }) => waits || onClose(),
+          })
         }
         className="grid gap-4 sm:grid-cols-2"
       >

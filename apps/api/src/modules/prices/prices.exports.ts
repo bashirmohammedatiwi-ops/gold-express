@@ -1,5 +1,11 @@
 /** ملفات الأسعار: قائمة واحدة، وقياس أداء الفروع */
-import { GOVERNORATES, type Price, priceListQuery, type Shares } from "@dahab/shared";
+import {
+  GOVERNORATES,
+  type Price,
+  type PriceRequest,
+  priceListQuery,
+  type Shares,
+} from "@dahab/shared";
 import { z } from "zod";
 import { type Column, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
@@ -16,6 +22,12 @@ const PRICES: Column<Price>[] = [
   { label: "من فرع", value: (p) => p.originBranchName ?? EVERY_BRANCH },
   { label: "الأجرة (د.ع)", kind: "number", width: 14, value: (p) => p.fee ?? "ينتهي السعر" },
   { label: "يبدأ من", kind: "moment", value: (p) => p.effectiveFrom },
+];
+
+const REQUESTS: Column<PriceRequest>[] = [
+  { label: "القائمة", value: (r) => r.priceListName },
+  ...PRICES,
+  { label: "طلبه", value: (r) => r.preparedByName },
 ];
 
 const SHARES: Column<Shares>[] = [
@@ -44,6 +56,15 @@ export function priceExports(app: App, exporter: Exporter, prices: PricesService
       if (title === undefined) throw notFound("قائمة الأسعار");
       return { title, sheets: [sheet("الأسعار", PRICES, rows)] };
     },
+  });
+  exporter.route(app, {
+    name: "price-requests",
+    permissions: ["prices.read"],
+    query: z.object({}),
+    read: async (actor) => ({
+      title: "أسعار تنتظر الموافقة",
+      sheets: [sheet("تنتظر الموافقة", REQUESTS, await prices.listRequests(actor))],
+    }),
   });
   exporter.route(app, {
     name: "fee-shares",

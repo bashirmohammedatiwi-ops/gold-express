@@ -43,6 +43,18 @@ export const priceSchema = priceFields.extend({
   effectiveFrom: z.string(),
 });
 export type Price = z.infer<typeof priceSchema>;
+/** waits: تحت الحد، فينتظر موافقة شخص ثانٍ من الإدارة العامة */
+export const priceSetSchema = z.object({ id, waits: z.boolean() });
+export const priceRequestSchema = priceSchema.extend({
+  priceListId: id,
+  priceListName: z.string(),
+  fee: z.number().int(),
+  preparedByName: z.string(),
+  preparedAt: z.string(),
+  /** من طلبه لا يوافق عليه */
+  isMine: z.boolean(),
+});
+export type PriceRequest = z.infer<typeof priceRequestSchema>;
 export const priceListQuery = z.object({ priceListId: idText.optional() });
 /** أقل سعر يوافق عليه مدير الفرع في اتفاق. ما دونه، وما لا حد له، للإدارة العامة */
 export const priceFloorBody = z.discriminatedUnion("kind", [

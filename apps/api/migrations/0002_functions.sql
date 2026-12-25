@@ -207,21 +207,55 @@ revoke all on function fees_to_zone(text, boolean, integer, integer) from public
 --> statement-breakpoint
 grant execute on function fees_to_zone(text, boolean, integer, integer) to dahab_app;
 --> statement-breakpoint
--- هل في القائمة سعر أقل من المسموح أو وجهة بلا حد، من فروع التاجر؟ ما لا سعر له فيها يبقى على العام
-create function price_list_below_floor(p_list integer, p_origins integer[]) returns boolean
+-- الآن، وكل لحظة قادمة يتغير فيها سعر يدفعه مرسل: سعر عام أو في قائمة، أو اتفاق يبدأ أو ينتهي.
+-- ما يُفحص عند الربط والنقل هو هذه اللحظات كلها، فلا يمر سعر مسجل ليوم غد
+create function price_moments(p_until timestamptz, p_lists integer[], p_merchant integer)
+returns setof timestamptz language sql stable as $$
+  select now()
+  union
+  select p.effective_from from prices p
+  where p.effective_from > now() and p.effective_from <= p_until
+    and (p.price_list_id is null or p_lists is null or p.price_list_id = any (p_lists))
+  union
+  select t.at from agreements a cross join lateral (values (a.starts_at), (a.ends_at)) t (at)
+  where a.status = 'agreed' and (p_merchant is null or a.merchant_id = p_merchant)
+    and t.at > now() and t.at <= p_until
+$$;
+--> statement-breakpoint
+-- سعر كل الفروع يُقارن بأعلى حد لأي فرع، لأنه يسري عليها كلها. وسعر الفرع بحده هو، ثم الحد العام.
+-- وجهة بلا حد تُعامل كأنها تحته، كما في الاتفاقات
+create function is_below_floor(p_origin integer, p_governorate text, p_is_center boolean, p_fee bigint)
+returns boolean language sql stable as $$
+  select coalesce(p_fee < case
+      when p_origin is not null then coalesce(own, general)
+      when general is not null then highest
+    end, true)
+  from (
+    select max(min_fee) as highest,
+      max(min_fee) filter (where origin_branch_id is null) as general,
+      max(min_fee) filter (where origin_branch_id = p_origin) as own
+    from price_floors
+    where kind = 'delivery' and governorate = p_governorate and is_center = p_is_center
+  ) f
+$$;
+--> statement-breakpoint
+-- هل في القائمة سعر، حالي أو قادم، تحت الحد؟ ما لا سعر له فيها يبقى على العام
+create function price_list_below_floor(p_list integer) returns boolean
 language sql stable as $$
   select exists (
-    select 1
-    from (select distinct on (governorate, is_center) id, governorate, is_center
-      from areas where is_active) a
-    cross join unnest(p_origins) o (origin)
-    cross join lateral price_for(null, null, p_list, o.origin, a.id, now()) p
-    where p.source = 'price_list' and coalesce(p.fee < (
-      select f.min_fee from price_floors f
-      where f.kind = 'delivery' and f.governorate = a.governorate and f.is_center = a.is_center
-        and (f.origin_branch_id is null or f.origin_branch_id = o.origin)
-      order by f.origin_branch_id is null limit 1
-    ), true)
+    select 1 from (
+      (select distinct on (origin_branch_id, governorate, is_center)
+        origin_branch_id, governorate, is_center, fee
+      from prices where price_list_id = p_list and effective_from <= now()
+      order by origin_branch_id, governorate, is_center, effective_from desc, id desc)
+      union all
+      select origin_branch_id, governorate, is_center, fee
+      from prices where price_list_id = p_list and effective_from > now()
+    ) p
+    where p.fee is not null
+      and exists (select 1 from areas a where a.is_active and a.governorate = p.governorate
+        and a.is_center = p.is_center)
+      and is_below_floor(p.origin_branch_id, p.governorate, p.is_center, p.fee)
   )
 $$;
 --> statement-breakpoint

@@ -15,7 +15,8 @@ import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { merchantsInScope } from "../../lib/scope.ts";
 import { decisionRights } from "../prices/approval.ts";
-import { raisesOn, sendersOf } from "./no-raise.ts";
+import { lockPriceList } from "../prices/price-notice.ts";
+import { raisesOn } from "./no-raise.ts";
 
 type Placed = Pick<Merchant, "id" | "branchId" | "priceListId">;
 
@@ -25,13 +26,20 @@ const isPending = eq(priceListLinks.status, "pending");
 export const hasPendingPriceList: SQL = sql`${merchants.id} in
   (select ${priceListLinks.merchantId} from ${priceListLinks} where ${isPending})`;
 
-async function needsCompany(tx: Tx, merchant: Placed, listId: number | null): Promise<boolean> {
+async function needsCompany(tx: Tx, listId: number | null): Promise<boolean> {
   if (listId === null) return false;
-  const origins = (await sendersOf(tx, merchant)).map((sender) => sender.originBranchId);
   const { rows } = await tx.execute<{ below: boolean }>(
-    sql`select price_list_below_floor(${listId}::int, ${sql.param(origins)}::int[]) as below`,
+    sql`select price_list_below_floor(${listId}::int) as below`,
   );
   return rows[0]?.below ?? true;
+}
+
+async function lockRequestedList(tx: Tx, merchantId: number): Promise<void> {
+  const [link] = await tx
+    .select({ listId: priceListLinks.priceListId })
+    .from(priceListLinks)
+    .where(and(eq(priceListLinks.merchantId, merchantId), isPending));
+  if (link?.listId) await lockPriceList(tx, link.listId);
 }
 
 export async function pendingPriceList(
@@ -47,7 +55,7 @@ export async function pendingPriceList(
     .where(and(eq(priceListLinks.merchantId, merchant.id), isPending));
   if (!row) return null;
   const { link, priceListName } = row;
-  const isBelow = await needsCompany(tx, merchant, link.priceListId);
+  const isBelow = await needsCompany(tx, link.priceListId);
   return {
     id: link.id,
     priceListId: link.priceListId,
@@ -108,6 +116,7 @@ export class PriceListLinksService {
   ): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       const merchant = await this.#lock(tx, actor, merchantId);
+      await lockRequestedList(tx, merchantId);
       const link = await pendingPriceList(tx, actor, merchant);
       if (!link) throw new AppError(409, "already_decided", "لا طلب ينتظر الموافقة لهذا التاجر");
       if (!(approve ? link.can.approve : link.can.reject)) {

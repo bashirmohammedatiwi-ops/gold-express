@@ -147,6 +147,13 @@ const find = async (cookie: string, query: string) =>
 
 describe("الأسعار", () => {
   test("القائمة قبل السعر العام، وفرع المصدر قبل كل الفروع، والسعر الفارغ يرجع للمستوى التالي", async () => {
+    await ok(admin, "PUT", "/api/price-floors", {
+      kind: "delivery",
+      originBranchId: null,
+      governorate: "basra",
+      isCenter: true,
+      minFee: 4000,
+    });
     expect(await quote(listed)).toBe(5000);
     await setPrice({ priceListId: list, fee: 4500 });
     expect(await quote(listed)).toBe(4500);

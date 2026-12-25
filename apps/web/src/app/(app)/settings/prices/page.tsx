@@ -8,6 +8,7 @@ import { Button, FilterSelect, ListState, Notice, Panel, PanelTitle, Table } fro
 import { DestinationGrid, EditableCell, zoneLabel } from "@/features/prices/destination-grid";
 import { PriceDialog } from "@/features/prices/price-dialog";
 import { PriceListDialog } from "@/features/prices/price-list-dialog";
+import { PriceRequestsPanel } from "@/features/prices/price-requests-panel";
 import { currentFee, type PriceCell, PriceValue, pricesOf } from "@/features/prices/price-value";
 import { useFilters } from "@/lib/filters";
 import { numberOrNull } from "@/lib/form";
@@ -35,6 +36,7 @@ export default function PricesPage() {
         النظام يأخذ أول سعر يجده للمنطقة: المتفق عليه مع المتجر، ثم مع التاجر، ثم قائمة التاجر، ثم
         السعر العام. والسعر المحدد لفرع الإرسال يسبق سعر كل الفروع. الشحنة تبقى على سعر يوم إنشائها.
       </Notice>
+      <PriceRequestsPanel />
       <Panel>
         <PanelTitle
           aside={
