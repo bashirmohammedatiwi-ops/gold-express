@@ -12,7 +12,7 @@ import {
   type payoutListQuery,
   type payoutRejectBody,
 } from "@dahab/shared";
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { merchantDues, merchants, payouts } from "../../db/schema/index.ts";
@@ -47,7 +47,9 @@ export class PayoutsService {
     this.#db = db;
   }
 
+  /** ما ينتظر عملاً من الأقدم، فهو الأقرب موعداً. والسجل من الأحدث */
   list(actor: Actor, query: z.output<typeof payoutListQuery>, size = PAGE) {
+    const isWaiting = query.view !== undefined && query.view !== "done";
     return this.#db.asActor(actor, async (tx) => {
       const rows = await tx
         .select({ row: payouts, branchName: branchNameOf(payouts.branchId) })
@@ -58,10 +60,10 @@ export class PayoutsService {
             query.branchId ? eq(payouts.branchId, query.branchId) : undefined,
             query.merchantId ? eq(payouts.merchantId, query.merchantId) : undefined,
             query.view ? inArray(payouts.status, [...PAYOUT_VIEWS[query.view]]) : undefined,
-            query.cursor ? lt(payouts.id, query.cursor) : undefined,
+            query.cursor ? (isWaiting ? gt : lt)(payouts.id, query.cursor) : undefined,
           ),
         )
-        .orderBy(desc(payouts.id))
+        .orderBy(isWaiting ? asc(payouts.id) : desc(payouts.id))
         .limit(size + 1);
       const page = pageOf(rows, ({ row }) => row.id, size);
       const limits = await limitsOf(

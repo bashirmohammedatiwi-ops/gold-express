@@ -79,7 +79,6 @@ export const PAYOUT_STATUS_LABELS: Record<PayoutStatus, string> = {
   rejected: "مرفوضة",
   cancelled: "ملغاة",
 };
-export const OPEN_PAYOUTS: readonly PayoutStatus[] = ["requested", "reviewed", "approved", "out"];
 
 /** التحويل إلى مصرف أو محفظة يأتي مع تسجيل جهات الدفع في تطبيق التاجر */
 export const PAYOUT_METHODS = ["at_branch", "sent"] as const;
@@ -176,6 +175,7 @@ export const payoutCountsSchema = z.record(
   z.enum(PAYOUT_VIEW_CODES).exclude(["done"]),
   z.number().int(),
 );
+export type PayoutCounts = z.infer<typeof payoutCountsSchema>;
 
 export const payoutCreateBody = z.object({
   merchantId: id,

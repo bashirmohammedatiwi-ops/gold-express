@@ -1,7 +1,7 @@
 /** الدفعة وأسطرها كما يراها المستخدم */
 import type { Due, DuePlace, Payout, PayoutDetail } from "@dahab/shared";
-import { and, asc, desc, eq, lt, type SQL, sql } from "drizzle-orm";
-import type { Tx } from "../../db/client.ts";
+import { and, asc, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
+import { elevated, type Tx } from "../../db/client.ts";
 import { earlyDues, merchantDues, payouts, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
@@ -85,10 +85,7 @@ export async function duesWhere(
     .select({
       due: merchantDues,
       canPayEarly: IS_EARLY.mapWith(Boolean),
-      // الشحنة قد تكون من متجر في فرع آخر، فلا يُحذف سطرها من حساب التاجر
-      number: sql<
-        string | null
-      >`(select number from ${shipments} where id = ${merchantDues.shipmentId})`,
+      // الشحنة قد تكون من متجر في فرع آخر، فلا يُعرف زبونها هنا
       recipientName: sql<string | null>`(select recipient_name from ${shipments}
         where id = ${merchantDues.shipmentId})`,
     })
@@ -97,13 +94,17 @@ export async function duesWhere(
     .where(and(where, before ? lt(merchantDues.id, before) : undefined))
     .orderBy(oldestFirst ? asc(merchantDues.id) : desc(merchantDues.id))
     .limit(limit);
-  return rows.map(({ due, canPayEarly, number, recipientName }) => {
+  const numbers = await numbersOf(
+    tx,
+    rows.map(({ due }) => due.shipmentId),
+  );
+  return rows.map(({ due, canPayEarly, recipientName }) => {
     const hidden = due.cashAt === null && countsCash(actor);
     return {
       id: due.id,
       at: due.at.toISOString(),
       kind: due.kind,
-      number: number ?? "",
+      number: numbers.get(due.shipmentId) ?? "",
       recipientName,
       cash: hidden ? null : due.cash,
       fee: due.fee,
@@ -113,6 +114,17 @@ export async function duesWhere(
       payoutId: due.payoutId,
     };
   });
+}
+
+/** رقم الشحنة في كشف التاجر دائماً، ولو كانت من متجره في فرع لا يراه هذا المستخدم */
+async function numbersOf(tx: Tx, ids: number[]): Promise<Map<number, string>> {
+  const rows = await elevated(tx, () =>
+    tx
+      .select({ id: shipments.id, number: shipments.number })
+      .from(shipments)
+      .where(inArray(shipments.id, ids)),
+  );
+  return new Map(rows.map(({ id, number }) => [id, number]));
 }
 
 function placeOf(due: typeof merchantDues.$inferSelect, canPayEarly: boolean): DuePlace {
