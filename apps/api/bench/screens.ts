@@ -1,0 +1,122 @@
+/** الشاشات الأساسية: الرئيسية والشحنات والفرع والتجار والأسعار */
+import { measure, OPEN, owner, PAGE, signIn } from "./harness.ts";
+
+export async function measureScreens() {
+  const company = await signIn("role = 'hq_admin'");
+  const manager = await signIn("role = 'branch_manager' and branch_id = 100");
+
+  type Sample = { number: string; phone: string; name: string; merchantId: number };
+  const { rows: samples } = await owner.query<Sample>(
+    `select number, recipient_phone as phone, merchant_name as name,
+     merchant_id as "merchantId" from shipments
+   where id in (select (random() * (select max(id) from shipments))::bigint from generate_series(1, 80))
+     -- أرقام التاجر الكبير مصطنعة، وملفه يُقاس وحده
+     and number not like 'BIG%'`,
+  );
+  const of = (url: (sample: Sample) => string) => samples.map(url);
+  const search = (text: string) => `/api/shipments?q=${encodeURIComponent(text)}`;
+
+  await measure("الرئيسية، كل الشركة", PAGE, company, ["/api/overview"]);
+  await measure("الرئيسية، فرع واحد", PAGE, manager, ["/api/overview?branchId=100"]);
+  await measure("جدول الفروع", PAGE, company, ["/api/overview/branches"]);
+  await measure("مندوبو الفرع", PAGE, manager, ["/api/branches/100/couriers"]);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" });
+  const { rows: busiest } = await owner.query<{ id: string }>(
+    `select holder_user_id as id from shipments where current_branch_id = 100
+     and status = 'out_for_delivery' group by 1 order by count(*) desc limit 5`,
+  );
+  await measure("جدول مندوبي الفرع", PAGE, manager, ["/api/couriers?branchId=100"]);
+  await measure(
+    "يوم مندوب",
+    OPEN,
+    manager,
+    busiest.map(({ id }) => `/api/couriers/${id}/day`),
+  );
+  await measure("توزيع مخزن الفرع", PAGE, manager, [`/api/dispatch?branchId=100&day=${today}`]);
+  await measure("تنبيهات الفرع", PAGE, manager, ["/api/branch-alerts?branchId=100"]);
+  await measure("عمل المخزن", PAGE, manager, ["/api/store-work?branchId=100"]);
+  await measure("رحلات الفرع", PAGE, manager, ["/api/trips?branchId=100"]);
+  await measure("آخر الشحنات، كل الشركة", PAGE, company, ["/api/shipments"]);
+  await measure("آخر الشحنات، فرع واحد", PAGE, manager, ["/api/shipments"]);
+  await measure("المتأخرة، كل الشركة", PAGE, company, ["/api/shipments?late=true"]);
+  await measure("في المخزن، فرع واحد", PAGE, manager, ["/api/shipments?status=at_warehouse"]);
+  await measure(
+    "بحث برقم الشحنة",
+    OPEN,
+    company,
+    of(({ number }) => search(number)),
+  );
+  await measure(
+    "بحث بالهاتف",
+    OPEN,
+    company,
+    of(({ phone }) => search(phone)),
+  );
+  await measure(
+    "بحث باسم التاجر، كل الشركة",
+    OPEN,
+    company,
+    of(({ name }) => search(name)),
+  );
+  await measure(
+    "بحث باسم التاجر، فرع واحد",
+    OPEN,
+    manager,
+    of(({ name }) => search(name)),
+  );
+  await measure(
+    "فتح شحنة",
+    OPEN,
+    company,
+    of(({ number }) => `/api/shipments/${number}`),
+  );
+  await measure("التجار", PAGE, company, ["/api/merchants"]);
+  await measure("ملف تاجر", PAGE, company, ["/api/merchants/1000", "/api/merchants/2000"]);
+  const { rows: big } = await owner.query<{ id: number }>(
+    "select id from merchants where phone = '07999999999'",
+  );
+  const bigFile = `/api/merchants/${big[0]?.id}`;
+  await measure("ملف تاجر له 876 ألف شحنة", PAGE, company, [bigFile]);
+  await measure("ملفه من فرعه", PAGE, manager, [bigFile]);
+  await measure(
+    "أثر سعر جديد لمحافظة",
+    PAGE,
+    company,
+    ["/api/prices/preview"],
+    ["baghdad", "basra", "najaf"].map((governorate) => ({
+      priceListId: null,
+      originBranchId: null,
+      governorate,
+      isCenter: true,
+      fee: 6000,
+    })),
+  );
+  await measure("الاتفاقات تحت الحد", PAGE, company, ["/api/agreements?show=below_floor"]);
+  await measure("أثر اتفاق", PAGE, company, ["/api/agreements/1", "/api/agreements/2"]);
+  await measure("سجل التغييرات", PAGE, company, ["/api/audit"]);
+  await measure("الفريق", PAGE, company, ["/api/users"]);
+
+  // حدود البحث لكل موظف مرفوعة هنا، حتى نقيس السرعة لا الحد
+  await owner.query(
+    "update customer_card_settings set user_searches_per_minute = 1e6, merchant_searches_per_day = 1e6",
+  );
+  await owner.query(
+    "insert into module_switches (module, enabled) values ('customers', true) on conflict do nothing",
+  );
+  const card = "/api/customer-lookups";
+  const CARD = 150;
+  await measure(
+    "بطاقة زبون التاجر نفسه",
+    CARD,
+    company,
+    [card],
+    samples.map(({ phone, merchantId }) => ({ merchantId, phone })),
+  );
+  await measure(
+    "بطاقة زبون مسجل عند تاجر آخر",
+    CARD,
+    company,
+    [card],
+    samples.map(({ phone, merchantId }) => ({ merchantId: merchantId === 1 ? 2 : 1, phone })),
+  );
+}
