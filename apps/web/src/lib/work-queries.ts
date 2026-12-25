@@ -16,9 +16,13 @@ import type {
   FollowUpBoard,
   MissingItem,
   NextFollowUp,
+  NextTicket,
   ScanSession,
   ScanSessionRow,
   StoreWorkItem,
+  Ticket,
+  TicketCounts,
+  TicketDetail,
   Trip,
   TripDetail,
   WorkRulesView,
@@ -63,6 +67,36 @@ export const myFollowUpQuery = queryOptions({
   queryKey: ["follow-ups", "mine"],
   queryFn: () => api<NextFollowUp>("/follow-ups/mine"),
   ...LIVE,
+});
+export const nextTicketQuery = queryOptions({
+  queryKey: ["tickets", "next"],
+  queryFn: () => api<NextTicket>("/tickets/next"),
+  ...LIVE,
+});
+export const ticketsQuery = (filters: Filters) => ({
+  ...listQuery<Ticket, string>("tickets", filters),
+  ...LIVE,
+});
+export const ticketCountsQuery = (branchId: string | number) =>
+  queryOptions({
+    queryKey: ["tickets", "counts", branchId],
+    queryFn: () => api<TicketCounts>(`/ticket-counts${queryString({ branchId })}`),
+    ...LIVE,
+  });
+export const ticketQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["ticket", id],
+    queryFn: () => api<TicketDetail>(`/tickets/${id}`),
+    ...LIVE,
+  });
+export const ticketColleaguesQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["ticket", id, "colleagues"],
+    queryFn: () => api<CasePerson[]>(`/tickets/${id}/colleagues`),
+  });
+export const urgentWordsQuery = queryOptions({
+  queryKey: ["urgent-words"],
+  queryFn: () => api<{ words: string[] }>("/urgent-words"),
 });
 export const casesQuery = (filters: Filters) => listQuery<Case, string>("cases", filters);
 export const caseCountsQuery = (branchId: string | number) =>

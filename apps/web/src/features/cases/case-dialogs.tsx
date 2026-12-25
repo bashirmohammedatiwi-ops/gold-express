@@ -12,9 +12,9 @@ import {
   WAITING_FOR,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
-import { NoteDialog } from "@/components/note-dialog";
+import { ChoiceNoteDialog, NoteDialog } from "@/components/note-dialog";
 import { Dialog, FormActions, fieldErrors, Notice, SelectField, TextArea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
@@ -48,41 +48,20 @@ export const StepDialog = ({ item, step, onClose }: Props & { step: keyof typeof
   />
 );
 
-/** خطوة فيها اختيار ومعه سببه */
-function ChoiceDialog({
+const ChoiceDialog = ({
   item,
   step,
-  effect,
-  question,
-  action,
-  onClose,
-  children,
-}: Props & {
-  step: CaseStep;
-  /** ماذا يحدث بعدها */
-  effect: string;
-  question: string;
-  action: string;
-  children: (errors: Record<string, string>) => ReactNode;
-}) {
-  const save = useSave((fields: object) =>
-    api(`/cases/${item.id}/steps`, { method: "POST", body: { step, ...fields } }),
-  );
-  const errors = fieldErrors(save.error);
-  return (
-    <Dialog title={CASE_STEPS[step]} description={titleOf(item)} onClose={onClose}>
-      <form
-        onSubmit={(event) => save.mutate(formObject(event), { onSuccess: onClose })}
-        className="grid gap-4"
-      >
-        <Notice tone="neutral">{effect}</Notice>
-        {children(errors)}
-        <TextArea label={question} name="note" required error={errors.note} />
-        <FormActions save={save} label={action} onCancel={onClose} />
-      </form>
-    </Dialog>
-  );
-}
+  ...rest
+}: Props & { step: CaseStep } & Omit<ComponentProps<typeof ChoiceNoteDialog>, Fixed>) => (
+  <ChoiceNoteDialog
+    path={`/cases/${item.id}/steps`}
+    body={{ step }}
+    title={CASE_STEPS[step]}
+    description={titleOf(item)}
+    {...rest}
+  />
+);
+type Fixed = "path" | "body" | "title" | "description";
 
 export const WaitDialog = (props: Props) => (
   <ChoiceDialog

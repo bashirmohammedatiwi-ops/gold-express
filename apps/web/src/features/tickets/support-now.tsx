@@ -1,0 +1,57 @@
+"use client";
+
+import { TICKET_TOPICS } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Page } from "@/components/page";
+import { ButtonLink, ListState, Panel, WorkPanel } from "@/components/ui";
+import { formatNumber } from "@/lib/format";
+import { nextTicketQuery } from "@/lib/work-queries";
+import { OpenTicketButton } from "./open-ticket-dialog";
+import { TicketPanel } from "./ticket-panel";
+
+/** تذكرة واحدة أمام الموظف، أقربها موعداً. إذا أنهاها فُتحت التي بعدها */
+export function SupportNow() {
+  const query = useQuery(nextTicketQuery);
+  const [saved, setSaved] = useState<string>();
+  const { data } = query;
+  const ticket = data?.ticket;
+  const left = data ? data.mine - 1 : 0;
+  return (
+    <Page
+      narrow
+      title={ticket ? TICKET_TOPICS[ticket.topic].label : "الدعم الآن"}
+      description={
+        data &&
+        [
+          `أنجزت ${formatNumber(data.doneToday)} اليوم`,
+          left > 0 && `وباقي ${formatNumber(left)} عندك`,
+        ]
+          .filter(Boolean)
+          .join("، ")
+      }
+      actions={<OpenTicketButton />}
+    >
+      {!data && (
+        <Panel>
+          <ListState query={query} empty={false} emptyText="" />
+        </Panel>
+      )}
+      {ticket && <TicketPanel key={ticket.id} ticket={ticket} onDone={setSaved} />}
+      {data && !ticket && (
+        <WorkPanel
+          actions={
+            <ButtonLink href="/tickets" size="main" variant="secondary">
+              كل التذاكر
+            </ButtonLink>
+          }
+        >
+          <p className="text-lg font-semibold">لا تذكرة تنتظرك الآن.</p>
+        </WorkPanel>
+      )}
+      <p role="status" className="text-sm text-muted">
+        {saved && `حُفظ: ${saved}. ${ticket ? "هذه التذكرة التالية." : ""}`}
+      </p>
+    </Page>
+  );
+}

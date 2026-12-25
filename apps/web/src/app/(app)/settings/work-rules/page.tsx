@@ -6,6 +6,7 @@ import { BranchFilter } from "@/components/choices";
 import { ListState, Panel } from "@/components/ui";
 import { HolidaysPanel } from "@/features/work-rules/holidays-panel";
 import { RulesForm } from "@/features/work-rules/rules-form";
+import { UrgentWordsPanel } from "@/features/work-rules/urgent-words-panel";
 import { useFilters } from "@/lib/filters";
 import { numberOrNull } from "@/lib/form";
 import { useMe } from "@/lib/queries";
@@ -31,7 +32,10 @@ export default function WorkRulesPage() {
       {view ? (
         <div className="grid items-start gap-5 xl:grid-cols-[1.7fr_1fr]">
           <RulesForm key={branchId} branchId={branchId} view={view} canWrite={canWrite} />
-          <HolidaysPanel branchId={branchId} holidays={view.holidays} canWrite={canWrite} />
+          <div className="grid gap-5">
+            <HolidaysPanel branchId={branchId} holidays={view.holidays} canWrite={canWrite} />
+            {canWrite && branchId === null && <UrgentWordsPanel />}
+          </div>
         </div>
       ) : (
         <Panel>

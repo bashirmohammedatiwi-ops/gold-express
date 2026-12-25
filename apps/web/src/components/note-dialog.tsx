@@ -1,6 +1,7 @@
 "use client";
 
-import { Dialog, FormActions, fieldErrors, TextArea } from "@/components/ui";
+import type { ReactNode } from "react";
+import { Dialog, FormActions, fieldErrors, Notice, TextArea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useSave } from "@/lib/queries";
@@ -41,6 +42,52 @@ export function NoteDialog({
         className="grid gap-4"
       >
         <TextArea label={label} name="note" required error={fieldErrors(save.error)[field]} />
+        <FormActions save={save} label={action} onCancel={onClose} />
+      </form>
+    </Dialog>
+  );
+}
+
+/** فعل فيه اختيار ومعه سببه */
+export function ChoiceNoteDialog({
+  path,
+  body,
+  title,
+  description,
+  effect,
+  question,
+  noteIsOptional = false,
+  action,
+  onDone,
+  onClose,
+  children,
+}: {
+  path: string;
+  body: object;
+  title: string;
+  description: string;
+  /** ماذا يحدث بعدها */
+  effect?: string;
+  question: string;
+  noteIsOptional?: boolean;
+  action: string;
+  onDone?: () => void;
+  onClose: () => void;
+  children: (errors: Record<string, string>) => ReactNode;
+}) {
+  const save = useSave((fields: object) =>
+    api(path, { method: "POST", body: { ...fields, ...body } }),
+  );
+  const errors = fieldErrors(save.error);
+  return (
+    <Dialog title={title} description={description} onClose={onClose}>
+      <form
+        onSubmit={(event) => save.mutate(formObject(event), { onSuccess: onDone ?? onClose })}
+        className="grid gap-4"
+      >
+        {effect && <Notice tone="neutral">{effect}</Notice>}
+        {children(errors)}
+        <TextArea label={question} name="note" required={!noteIsOptional} error={errors.note} />
         <FormActions save={save} label={action} onCancel={onClose} />
       </form>
     </Dialog>

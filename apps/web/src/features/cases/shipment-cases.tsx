@@ -5,6 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Panel, PanelTitle } from "@/components/ui";
+import { OpenTicketButton } from "@/features/tickets/open-ticket-dialog";
 import { useMe } from "@/lib/queries";
 import { casesQuery } from "@/lib/work-queries";
 import { CaseRows } from "./case-list";
@@ -23,9 +24,12 @@ export function ShipmentCases({ number }: { number: string }) {
       <PanelTitle
         aside={
           reports && (
-            <Button variant="secondary" onClick={() => setReporting(true)}>
-              بلّغ عن مشكلة
-            </Button>
+            <div className="flex flex-wrap gap-2.5">
+              <OpenTicketButton number={number} />
+              <Button variant="secondary" onClick={() => setReporting(true)}>
+                بلّغ عن مشكلة
+              </Button>
+            </div>
           )
         }
       >

@@ -5,6 +5,7 @@ import {
   HandCoins,
   Headset,
   House,
+  LifeBuoy,
   type LucideIcon,
   Package,
   PhoneCall,
@@ -113,7 +114,7 @@ const problems: Section = {
   label: "المشاكل",
   icon: Headset,
   needsAny: ["shipments.read"],
-  covers: ["/compensations", "/follow-ups"],
+  covers: ["/compensations", "/follow-ups", "/tickets", "/support"],
 };
 const money: Section = {
   href: "/money",
@@ -222,6 +223,14 @@ const FOLLOW: readonly Section[] = [
     covers: ["/follow-ups"],
   },
   shipments,
+  {
+    href: "/support",
+    label: "الدعم الآن",
+    short: "الدعم",
+    icon: LifeBuoy,
+    needsAny: ["tickets.work"],
+    covers: ["/tickets"],
+  },
   { ...problems, covers: ["/compensations"] },
   merchants,
 ];
@@ -279,6 +288,7 @@ export const STORE_TABS: readonly Tab[] = [
 ];
 export const PROBLEM_TABS: readonly Tab[] = [
   { href: "/follow-ups", label: "المتابعة", needsAny: ["shipments.follow_up"] },
+  { href: "/tickets", label: "الدعم", needsAny: ["tickets.work", "audit.read"] },
   { href: "/cases", label: "القضايا", needsAny: ["shipments.read"] },
   {
     href: "/compensations",
