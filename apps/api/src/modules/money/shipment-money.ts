@@ -8,12 +8,13 @@ import {
   reversed,
 } from "@dahab/shared";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { elevated, type Tx } from "../../db/client.ts";
-import { agreements, courierSetups, merchantDues } from "../../db/schema/index.ts";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { agreements, courierSetups, merchantDues, users } from "../../db/schema/index.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { balance, postEntry } from "../../lib/ledger.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { openCashCase } from "../cases/cash-cases.ts";
 import { holdCourier } from "../courier-days/duty.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, recountOpenPayout } from "../payouts/dues.ts";
@@ -122,7 +123,24 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     kind: "delivery_cancelled",
     lines: cancelledDeliveryLines({ ...delivery, commission }),
   });
+  // الأمانة لا تبقى بلا قضية تنتهي بإعادتها لصاحبها
+  await openCashCase(tx, {
+    subject: { shipmentId: after.id },
+    branchId: due.branchId,
+    difference: due.cash,
+    holder: await holderOf(tx, due.courierId),
+    actor: happening.actor,
+    note: happening.note ?? "",
+  });
 }
+
+/** المندوب الذي قبض نقدها */
+const holderOf = async (tx: Tx, id: string) =>
+  onlyRow(
+    await elevated(tx, () =>
+      tx.select({ id: users.id, name: users.fullName }).from(users).where(eq(users.id, id)),
+    ),
+  );
 
 /** حق لم يخرج من الصندوق يُلغى وتنقص دفعته. وما استلمه التاجر يصير خصماً عليه */
 async function takeBackDue(

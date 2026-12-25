@@ -10,7 +10,6 @@ import {
   can,
   type DaySums,
   type DeskRow,
-  isoDayOf,
 } from "@dahab/shared";
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -34,12 +33,9 @@ import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { deskOf } from "../cash/desk.ts";
 import { branchName } from "../organization/branches.service.ts";
 import { LAST_ENTRY } from "./box-checks.service.ts";
+import { workingDay } from "./working-day.ts";
 
 type ClosingRow = typeof branchClosings.$inferSelect;
-
-/** ما يُقفل قبل السادسة صباحاً يخص الليلة السابقة */
-const NIGHT_HOURS = 6;
-const workingDay = () => isoDayOf(new Date(Date.now() - NIGHT_HOURS * 3_600_000));
 
 /** حال الفرع الآن، ومعه ما يلزم لكتابة الإقفال */
 interface State {

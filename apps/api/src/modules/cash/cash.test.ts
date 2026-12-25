@@ -1,4 +1,5 @@
 import type {
+  Case,
   CashClosing,
   DeskRow,
   NoteCounts,
@@ -95,6 +96,15 @@ describe("قيد التسليم", () => {
       customer_deposit: 50_000,
       commission_expense: 2000,
     });
+    // الأمانة لا تبقى بلا صاحب: قضية تنتهي بإعادتها
+    const { items } = await w.must<{ items: Case[] }>(
+      w.cookies.manager,
+      "GET",
+      "/api/cases?open=true",
+    );
+    expect(items).toMatchObject([
+      { kind: "cash_surplus", number, value: 50_000, decisions: ["approve_return"] },
+    ]);
   });
 
   test("مندوب بعمولته الخاصة، وآخر براتب وحده", async () => {

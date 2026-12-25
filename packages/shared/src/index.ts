@@ -18,6 +18,7 @@ export * from "./contracts/early-pay.ts";
 export * from "./contracts/error.ts";
 export * from "./contracts/expenses.ts";
 export * from "./contracts/fields.ts";
+export * from "./contracts/ledger-checks.ts";
 export * from "./contracts/merchants.ts";
 export * from "./contracts/modules.ts";
 export * from "./contracts/organization.ts";

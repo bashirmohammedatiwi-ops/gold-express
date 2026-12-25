@@ -1,0 +1,127 @@
+/**
+ * بنود الفحص المالي. كل بند استعلام يرجع ما فيه خلل فقط: اسمه، وما يجب أن يكون، وما هو فعلاً.
+ * كل استعلام يقرأ لحظة واحدة، فلا تظهر حركة تُكتب الآن كأنها خلل.
+ */
+import type { LedgerCheckCode } from "@dahab/shared";
+import { type SQL, sql } from "drizzle-orm";
+
+/** اسم صاحب الحساب كما يعرفه القارئ. لاستعلام فيه الحسابات باسم a */
+const OWNER = sql`coalesce(
+  (select full_name from users where id = a.user_id),
+  (select name from merchants where id = a.merchant_id),
+  (select name from branches where id = a.branch_id), 'الإدارة العامة')`;
+
+/** أول قيد بعد آخر فحص ناجح لكل حساب. الدفتر مقسم بالشهر، فالتاريخ يحصر ما يُقرأ */
+const movesSince = (since: Date) => sql`
+  select l.account_id, sum(l.amount) as amount, max(l.entry_id) as last_entry_id
+  from ledger_lines l left join account_checkpoints c on c.account_id = l.account_id
+  where l.at >= ${since.toISOString()} and l.entry_id > coalesce(c.last_entry_id, 0)
+  group by l.account_id`;
+
+/** الرصيد في الدفتر أمام مجموع ما يفسره، لكل صاحب حساب من نوع واحد */
+const explained = (kind: string, owner: SQL, sums: SQL) => sql`
+  select ${OWNER} as label, coalesce(s.amount, 0) as expected, a.balance as actual
+  from accounts a left join (${sums}) s on s.owner is not distinct from ${owner}
+  where a.kind = ${kind} and a.balance <> coalesce(s.amount, 0)`;
+
+export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
+  zero_sum: sql`
+    select 'الدفتر' as label, 0 as expected, sum(balance) as actual
+    from accounts having sum(balance) <> 0`,
+  account_moves: sql`
+    select ${OWNER} as label, coalesce(c.balance, 0) + coalesce(m.amount, 0) as expected,
+      a.balance as actual
+    from accounts a left join account_checkpoints c on c.account_id = a.id
+      left join (${movesSince(since)}) m on m.account_id = a.id
+    where a.balance <> coalesce(c.balance, 0) + coalesce(m.amount, 0)`,
+  courier_cash: explained(
+    "courier_cash",
+    sql`a.user_id`,
+    sql`select courier_id as owner, sum(cash) as amount from merchant_dues
+      where cash_at is null and void_at is null group by courier_id`,
+  ),
+  merchant_dues: explained(
+    "merchant_due",
+    sql`a.merchant_id`,
+    sql`select merchant_id as owner, -sum(amount) as amount from merchant_dues
+      where paid_at is null and void_at is null group by merchant_id`,
+  ),
+  one_delivery: sql`
+    select s.number as label, 1 as expected, count(d.id) as actual
+    from shipments s left join merchant_dues d
+      on d.shipment_id = s.id and d.kind = 'delivery' and d.void_at is null
+    where s.status = 'delivered' and s.status_changed_at >= ${since.toISOString()}
+    group by s.id having count(d.id) <> 1
+    union all
+    select s.number, 0, count(*) from merchant_dues d join shipments s on s.id = d.shipment_id
+    where d.kind = 'delivery' and d.void_at is null and d.paid_at is null
+      and s.status <> 'delivered'
+    group by s.id`,
+  payout_lines: sql`
+    select 'دفعة رقم ' || p.id as label, coalesce(d.amount, 0) as expected, p.amount as actual
+    from payouts p left join lateral (
+      select sum(amount) as amount from merchant_dues where payout_id = p.id
+    ) d on true
+    where p.status not in ('cancelled', 'rejected')
+      and (p.ended_at is null or p.ended_at >= ${since.toISOString()})
+      and p.amount <> coalesce(d.amount, 0)`,
+  early_pay: sql`
+    select m.name as label, coalesce(e.ceiling, 0) as expected, d.amount as actual
+    from (
+      select merchant_id, sum(amount) as amount, bool_and(is_proven) as is_proven
+      from merchant_dues
+      where cash_at is null and void_at is null and payout_id is not null group by merchant_id
+    ) d
+    join merchants m on m.id = d.merchant_id
+    -- السقف قد ينزل بعد الدفع، فيُقاس بأعلى ما وافقت عليه الإدارة
+    left join (
+      select merchant_id, max(ceiling) as ceiling from early_pays
+      where status in ('active', 'ended') group by merchant_id
+    ) e on e.merchant_id = d.merchant_id
+    where not d.is_proven or d.amount > coalesce(e.ceiling, 0)`,
+  differences: explained(
+    "difference",
+    sql`a.user_id`,
+    sql`select held_by_id as owner, sum(value) as amount from cases
+      where kind = 'cash_shortage' and closed_at is null group by held_by_id`,
+  ),
+  deposits: explained(
+    "customer_deposit",
+    sql`a.branch_id`,
+    sql`select branch_id as owner, -sum(value) as amount from cases
+      where kind = 'cash_surplus' and closed_at is null group by branch_id`,
+  ),
+  in_transit: explained(
+    "cash_in_transit",
+    sql`a.user_id`,
+    sql`select owner, sum(amount) as amount from (
+        select sender_id as owner, sent as amount from cash_transfers where status = 'sent'
+        union all
+        select carrier_id, amount from payouts where status = 'out'
+      ) moving group by owner`,
+  ),
+  boxes: sql`
+    select ${OWNER} as label, c.expected + coalesce(m.amount, 0) as expected, a.balance as actual
+    from accounts a
+    join lateral (
+      select expected, last_entry_id from box_checks
+      where owner_id = a.user_id and branch_id is not distinct from a.branch_id
+        and closed_at is not null
+      order by id desc limit 1
+    ) c on true
+    left join lateral (
+      select sum(amount) as amount from ledger_lines
+      where account_id = a.id and entry_id > c.last_entry_id
+    ) m on true
+    where a.kind = 'cash_box' and a.balance <> c.expected + coalesce(m.amount, 0)`,
+});
+
+/** الحسابات السليمة يبدأ فحصها التالي من هنا. ما فيه خلل يبقى خللاً حتى يُعرف سببه */
+export const moveCheckpoints = (since: Date) => sql`
+  insert into account_checkpoints (account_id, balance, last_entry_id)
+  select a.id, a.balance, m.last_entry_id
+  from (${movesSince(since)}) m join accounts a on a.id = m.account_id
+    left join account_checkpoints c on c.account_id = a.id
+  where a.balance = coalesce(c.balance, 0) + m.amount
+  on conflict (account_id) do update
+    set balance = excluded.balance, last_entry_id = excluded.last_entry_id`;

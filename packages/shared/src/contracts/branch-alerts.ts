@@ -4,9 +4,14 @@ import { idText } from "./fields.ts";
 
 export const BRANCH_ALERTS = {
   day_not_closed: "مندوبون لم يُقفل يومهم السابق",
+  branch_day_open: "يوم سابق لم يُقفل نقده",
+  cash_over_limit: "نقد الفرع فوق الحد، ورّده",
+  late_transfers: "نقد في الطريق لم يُستلم",
   late_trips: "رحلات تأخرت عن موعدها",
   unmatched_trips: "رحلات وصلت ولم تُطابق",
   off_hours: "تسليم خارج الدوام ينتظر توضيحك",
+  cash_cases: "قضايا نقد تنتظر قراراً",
+  box_flags: "حركات صندوق تنتظر توضيحاً",
   missing: "شحنات يجري البحث عنها",
   not_accepted: "مندوبون لم يوافقوا على قائمتهم",
   kept_long: "شحنات تقترب مدتها مع المندوب من نهايتها",

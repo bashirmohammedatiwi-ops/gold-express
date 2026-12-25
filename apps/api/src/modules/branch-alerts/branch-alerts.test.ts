@@ -1,6 +1,7 @@
 import type { BranchAlert } from "@dahab/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { putInBox, resetMoney } from "../../../test/money.ts";
 
 let w: BranchWork;
 beforeAll(async () => {
@@ -57,4 +58,37 @@ test("كل تنبيه يظهر من حاله، ويختفي عندما يُحل"
   expect(await alerts()).not.toHaveProperty("kept_long");
   const elsewhere = `/api/branch-alerts?branchId=${w.basra.id}`;
   expect((await w.call(w.cookies.mosulManager, "GET", elsewhere)).statusCode).toBe(404);
+});
+
+test("نقد الفرع: فوق الحد، ويوم لم يُقفل، ونقل تأخر. ولا يراه من لا يعمل بالنقد", async () => {
+  await resetMoney(w);
+  await w.owner.query("update trips set arrived_at = now()");
+  const cashier = await w.addPerson("accountant", "branch", { branchId: w.basra.id });
+  const kinds = async (cookie: string) =>
+    (await w.must<BranchAlert[]>(cookie, "GET", `/api/branch-alerts?branchId=${w.basra.id}`)).map(
+      ({ kind }) => kind,
+    );
+  await putInBox(w, cashier.id, w.basra.id, 15_000_000);
+  expect(await kinds(w.cookies.manager)).toEqual([]);
+  await w.owner.query(
+    `select post_entry('transfer_received', now() - interval '2 days', $1, null, null, null,
+       'اختبار', null, $2::jsonb)`,
+    [
+      w.basra.id,
+      JSON.stringify([
+        { kind: "cash_box", branch_id: w.basra.id, user_id: cashier.id, amount: 1000 },
+        { kind: "bank", amount: -1000 },
+      ]),
+    ],
+  );
+  await w.owner.query(
+    `insert into cash_transfers (kind, branch_id, status, sender_id, sender_name, carrier_id,
+       carrier_name, sent, sent_at)
+     values ('remit', $1, 'sent', $2, 'محاسب', $3, 'سائق', 1000, now() - interval '25 hours')`,
+    [w.basra.id, cashier.id, w.people.courier.id],
+  );
+  const money = ["branch_day_open", "cash_over_limit", "late_transfers"];
+  expect(await kinds(w.cookies.manager)).toEqual(money);
+  expect(await kinds(await w.signIn(cashier))).toEqual(money);
+  expect(await kinds(w.cookies.store)).toEqual([]);
 });

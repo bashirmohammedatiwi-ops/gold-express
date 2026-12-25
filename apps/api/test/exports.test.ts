@@ -45,6 +45,7 @@ const FILES: Record<string, string> = {
   "/api/payable-merchants": "payable-merchants",
   "/api/payouts": "payouts",
   "/api/payouts/{id}": "payout",
+  "/api/ledger-checks": "ledger-checks",
   "/api/early-pays": "early-pays",
   "/api/cash-transfers": "cash-transfers",
   "/api/cash-transfers/{id}": "cash-transfer",

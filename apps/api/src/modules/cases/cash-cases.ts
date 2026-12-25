@@ -6,7 +6,12 @@ import type { Actor } from "../../lib/actor.ts";
 
 interface CashDifference {
   /** ما ظهر فيه الفرق */
-  subject: { closingId: number } | { transferId: number } | { boxCheckId: number };
+  subject:
+    | { closingId: number }
+    | { transferId: number }
+    | { boxCheckId: number }
+    /** أُلغي تسليمها بعد أن وصل نقدها، فبقي أمانة لصاحبه */
+    | { shipmentId: number };
   branchId: number | null;
   /** المعدود ناقص المطلوب. لا قضية إذا تطابقا */
   difference: number;

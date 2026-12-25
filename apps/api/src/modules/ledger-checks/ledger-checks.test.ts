@@ -1,0 +1,119 @@
+import type { LedgerCheck, LedgerCheckCode, LedgerCheckResult, PayoutDetail } from "@dahab/shared";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { notesOf } from "../../../test/money.ts";
+import type { Tx } from "../../db/client.ts";
+import { checkLedger, checkLedgerNightly } from "./nightly.ts";
+
+let w: BranchWork;
+const DAY = "2026-01-31";
+
+/** يوم فيه من كل شيء: نقد عند المندوب، ونقص، وأمانة، ودفعة خرجت، وصندوق جُرد ثم تحرك */
+beforeAll(async () => {
+  w = await createBranchWork();
+  const { manager, supervisor, courier: courierCookie } = w.cookies;
+  const cashier = await w.addPerson("accountant", "branch", { branchId: w.basra.id });
+  const cookie = await w.signIn(cashier);
+  const { courier, courier2 } = w.people;
+  const numbers = [await w.stored(), await w.stored(), await w.stored()];
+  const late = await w.stored();
+  // تبقى في المخزن
+  await w.stored();
+  await w.goOut(courier, ...numbers);
+  for (const number of numbers) await w.mustAct(courierCookie, number, "deliver");
+  await w.closeDay(courier);
+  const closing = await w.must<{ id: number }>(
+    cookie,
+    "POST",
+    `/api/couriers/${courier.id}/cash-counts`,
+    { notes: notesOf(134_000) },
+  );
+  await w.must(supervisor, "POST", `/api/cash-closings/${closing.id}/witness`, { note: "مستعجل" });
+  await w.must(cookie, "POST", "/api/box-checks", { notes: notesOf(134_000) });
+  await w.mustAct(manager, numbers[0] ?? "", "cancel_delivery", { note: "أعادها الزبون" });
+  await w.owner.query("update merchants set branch_id = $1 where id = $2", [w.basra.id, w.shop]);
+  const payout = await w.must<PayoutDetail>(cookie, "POST", "/api/payouts", {
+    merchantId: w.shop,
+    amount: 45_000,
+    method: "sent",
+  });
+  await w.must(manager, "POST", `/api/payouts/${payout.id}/approve`);
+  await w.must(cookie, "POST", `/api/payouts/${payout.id}/send`, { carrierId: courier2.id });
+  await w.goOut(courier2, late);
+  await w.mustAct(w.cookies.courier2, late, "deliver");
+});
+afterAll(() => w.close());
+
+const wrong = (results: LedgerCheckResult[]) =>
+  results.filter(({ failures }) => failures > 0).map(({ code }) => code);
+
+/** يفحص بعد أن يُفسد شيئاً، ثم يعيد كل شيء كما كان */
+async function afterBreaking(change: (tx: Tx) => Promise<unknown>): Promise<LedgerCheckResult[]> {
+  let results: LedgerCheckResult[] = [];
+  const undo = new Error("undo");
+  await w.db
+    .asSystem(async (tx) => {
+      await change(tx);
+      results = await checkLedger(tx, DAY);
+      throw undo;
+    })
+    .catch((error) => {
+      if (error !== undo) throw error;
+    });
+  return results;
+}
+const run = (query: string) => (tx: Tx) => tx.execute(sql.raw(query));
+
+test("يوم سليم لا خلل فيه، ويعاد من حيث انتهى", async () => {
+  expect(wrong(await w.db.asSystem((tx) => checkLedger(tx, DAY)))).toEqual([]);
+  expect(wrong(await w.db.asSystem((tx) => checkLedger(tx, "2026-02-01")))).toEqual([]);
+});
+
+describe("كل بند يكشف خلله وحده أو مع ما يتبعه", () => {
+  test.each<[LedgerCheckCode[], string]>([
+    [
+      ["zero_sum", "account_moves"],
+      "update accounts set balance = balance + 1 where kind = 'bank' or id = (select min(id) from accounts where kind = 'fee_revenue')",
+    ],
+    [["courier_cash"], "update merchant_dues set cash = cash + 1 where cash_at is null"],
+    [
+      ["merchant_dues"],
+      "update merchant_dues set amount = amount - 1 where paid_at is null and payout_id is null and void_at is null and cash_at is null",
+    ],
+    [
+      ["one_delivery"],
+      "update shipments set status = 'delivered', status_changed_at = now() where status = 'at_warehouse'",
+    ],
+    [["payout_lines"], "update merchant_dues set payout_id = null where payout_id is not null"],
+    [
+      ["early_pay"],
+      "update merchant_dues set cash_at = null, cash = 0 where payout_id is not null",
+    ],
+    [
+      ["differences"],
+      "update cases set closed_at = now(), outcome = 'company_bears' where kind = 'cash_shortage'",
+    ],
+    [["deposits"], "update cases set value = value - 1 where kind = 'cash_surplus'"],
+    [["payout_lines", "in_transit"], "update payouts set amount = amount + 1 where status = 'out'"],
+    [["boxes"], "update box_checks set expected = expected + 1"],
+  ])("%s", async (codes, query) => {
+    const results = await afterBreaking(run(query));
+    expect(wrong(results)).toEqual(codes);
+    const [first] = results.filter(({ failures }) => failures > 0);
+    expect(first?.first[0]?.label).toBeTruthy();
+  });
+});
+
+test("مرة كل ليلة بعد الثالثة، وتقرؤه الإدارة العامة وحدها", async () => {
+  await w.owner.query("delete from ledger_checks");
+  const read = (cookie: string) => w.must<LedgerCheck[]>(cookie, "GET", "/api/ledger-checks");
+  await checkLedgerNightly(w.db, new Date("2026-03-01T02:59:00+03:00"));
+  expect(await read(w.cookies.admin)).toEqual([]);
+  await Promise.all(
+    [1, 2].map(() => checkLedgerNightly(w.db, new Date("2026-03-01T03:00:00+03:00"))),
+  );
+  await checkLedgerNightly(w.db, new Date("2026-03-01T09:00:00+03:00"));
+  expect(await read(w.cookies.admin)).toMatchObject([{ day: "2026-03-01", failures: 0 }]);
+  expect(await read(w.cookies.manager)).toEqual([]);
+});

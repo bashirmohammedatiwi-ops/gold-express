@@ -50,7 +50,7 @@ export const caseDecisionBody = z.object({
 export const caseSchema = z.object({
   id,
   kind: z.enum(CASE_KINDS),
-  /** رقم الشحنة المفقودة */
+  /** الشحنة المفقودة، أو التي أُلغي تسليمها وبقي نقدها أمانة */
   number: z.string().nullable(),
   /** ما ظهر فيه فرق النقد: إقفال مندوب، أو نقل نقد، أو جرد صندوق */
   closingId: id.nullable(),

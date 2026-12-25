@@ -126,7 +126,7 @@ async function openMissing(tx: Tx, { actor, after, note }: ShipmentHappening): P
   const [open] = await tx
     .select({ id: cases.id })
     .from(cases)
-    .where(and(eq(cases.shipmentId, after.id), isNull(cases.closedAt)));
+    .where(and(eq(cases.shipmentId, after.id), eq(cases.kind, "missing"), isNull(cases.closedAt)));
   if (open) throw new AppError(409, "already_reported", "لها قضية فقدان مفتوحة");
   await tx.insert(cases).values({
     kind: "missing",

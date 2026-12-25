@@ -24,7 +24,7 @@ export const cases = pgTable(
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
     kind: text("kind", { enum: CASE_KINDS }).notNull(),
-    /** ما فُتحت بسببه: شحنة، أو عدّ نقد في إقفال أو نقل أو جرد */
+    /** ما فُتحت بسببه: شحنة ضاعت أو أُلغي تسليمها، أو عدّ نقد في إقفال أو نقل أو جرد */
     shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
     closingId: integer("closing_id").references(() => cashClosings.id),
     transferId: integer("transfer_id").references(() => cashTransfers.id),
@@ -59,9 +59,10 @@ export const cases = pgTable(
     index("cases_box_check_idx").on(t.boxCheckId).where(sql`${t.boxCheckId} is not null`),
     check(
       "cases_subject",
-      sql`(${t.kind} = 'missing') = (${t.shipmentId} is not null)
-        and num_nonnulls(${t.closingId}, ${t.transferId}, ${t.boxCheckId})
-          = (case when ${t.kind} in ('cash_shortage', 'cash_surplus') then 1 else 0 end)`,
+      sql`num_nonnulls(${t.shipmentId}, ${t.closingId}, ${t.transferId}, ${t.boxCheckId})
+          = (case when ${t.kind} = 'courier_absent' then 0 else 1 end)
+        and (${t.kind} <> 'missing' or ${t.shipmentId} is not null)
+        and (${t.kind} <> 'cash_shortage' or ${t.shipmentId} is null)`,
     ),
     check("cases_closed", sql`(${t.closedAt} is null) = (${t.outcome} is null)`),
   ],

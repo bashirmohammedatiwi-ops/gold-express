@@ -1,0 +1,39 @@
+/** الفحص المالي كل ليلة. فشل أي بند يظهر للإدارة ومعه أرقام ما فيه الخلل */
+import { z } from "zod";
+
+export const LEDGER_CHECKS = {
+  zero_sum: "مجموع كل القيود صفر",
+  account_moves: "رصيد كل حساب مجموع حركاته",
+  courier_cash: "ذمة كل مندوب نقد شحناته التي لم تُعدّ",
+  merchant_dues: "مستحق كل تاجر مجموع شحناته التي لم تُدفع",
+  one_delivery: "لكل شحنة مسلّمة قيد قبض واحد",
+  payout_lines: "مبلغ كل دفعة مجموع شحناتها",
+  early_pay: "ما دُفع قبل وصول نقده موافق عليه وضمن سقفه",
+  differences: "كل فرق نقد له قضية مفتوحة باسم شخص",
+  deposits: "كل أمانة زبون لها قضية مفتوحة",
+  in_transit: "كل نقد في الطريق له نقل أو دفعة باسم حاملها",
+  boxes: "كل صندوق يساوي آخر جرد مع حركاته بعده",
+} as const;
+export type LedgerCheckCode = keyof typeof LEDGER_CHECKS;
+export const LEDGER_CHECK_CODES = Object.keys(LEDGER_CHECKS) as [
+  LedgerCheckCode,
+  ...LedgerCheckCode[],
+];
+
+export const ledgerCheckResultSchema = z.object({
+  code: z.enum(LEDGER_CHECK_CODES),
+  failures: z.number().int(),
+  /** أول ما ظهر فيه الخلل */
+  first: z.array(z.object({ label: z.string(), expected: z.number(), actual: z.number() })),
+});
+export type LedgerCheckResult = z.infer<typeof ledgerCheckResultSchema>;
+
+export const ledgerCheckSchema = z.object({
+  day: z.string(),
+  finishedAt: z.string(),
+  failures: z.number().int(),
+  results: z.array(ledgerCheckResultSchema),
+});
+export type LedgerCheck = z.infer<typeof ledgerCheckSchema>;
+/** آخر شهر، والأحدث أولاً */
+export const ledgerCheckListSchema = z.array(ledgerCheckSchema);

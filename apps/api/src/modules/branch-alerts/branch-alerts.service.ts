@@ -1,5 +1,10 @@
 /** تنبيهات الفرع: تُقرأ من حال الشحنات والرحلات الآن، فلا تنبيه قديم ولا تنبيه يُنسى */
-import { type BranchAlert, type BranchAlertKind, daysKept } from "@dahab/shared";
+import {
+  BRANCH_ALERT_KINDS,
+  type BranchAlert,
+  type BranchAlertKind,
+  daysKept,
+} from "@dahab/shared";
 import { and, asc, eq, gte, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db, Tx } from "../../db/client.ts";
@@ -9,30 +14,11 @@ import { notFound } from "../../lib/errors.ts";
 import { branchesInScope } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { couriersOfBranch, heldBy, heldOf } from "../courier-days/held.ts";
+import { type CashAlertKind, cashAlerts } from "./cash-alerts.ts";
+import { counted, type Finding, hoursAgo, listed, SHOWN, TOTAL } from "./finding.ts";
 
-/** ما يُعرض تحت كل تنبيه. البقية في قائمتها */
-const SHOWN = 5;
 /** يومان متتاليان بلا وصول يعنيان خللاً في التوزيع، لا تأخراً عابراً */
 const NOT_REACHED_DAYS = 2;
-
-type Entry = BranchAlert["first"][number];
-interface Finding {
-  count: number;
-  first: Entry[];
-}
-
-const listed = (entries: Entry[]): Finding => ({
-  count: entries.length,
-  first: entries.slice(0, SHOWN),
-});
-const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
-
-/** صف زائد عن المعروض يحمل العدد الكلي، فلا يُقرأ الجدول مرتين */
-const TOTAL = sql<number>`(count(*) over ())::int`;
-const counted = (rows: (Entry & { total: number })[]): Finding => ({
-  count: rows[0]?.total ?? 0,
-  first: rows.map(({ id, label }) => ({ id, label })),
-});
 
 async function shipmentsWhere(tx: Tx, where: SQL | undefined, since: PgColumn): Promise<Finding> {
   return counted(
@@ -70,7 +56,7 @@ async function missingIn(tx: Tx, branchId: number): Promise<Finding> {
       })
       .from(cases)
       .innerJoin(shipments, eq(shipments.id, cases.shipmentId))
-      .where(and(eq(cases.branchId, branchId), isNull(cases.closedAt)))
+      .where(and(eq(cases.branchId, branchId), eq(cases.kind, "missing"), isNull(cases.closedAt)))
       .orderBy(asc(cases.openedAt))
       .limit(SHOWN),
   );
@@ -104,7 +90,7 @@ export class BranchAlertsService {
         eq(shipments.status, "at_warehouse"),
       );
 
-      const found: Record<BranchAlertKind, Finding> = {
+      const work: Record<Exclude<BranchAlertKind, CashAlertKind>, Finding> = {
         day_not_closed: listed(open.filter((row) => (row.day?.day ?? today) < today).map(day)),
         late_trips: await tripsWhere(
           tx,
@@ -156,9 +142,11 @@ export class BranchAlertsService {
           shipments.statusChangedAt,
         ),
       };
-      return (Object.keys(found) as BranchAlertKind[]).flatMap((kind) =>
-        found[kind].count > 0 ? [{ kind, ...found[kind] }] : [],
-      );
+      const found = { ...work, ...(await cashAlerts(tx, actor, branchId, rules)) };
+      return BRANCH_ALERT_KINDS.flatMap((kind) => {
+        const finding = found[kind];
+        return finding?.count ? [{ kind, ...finding }] : [];
+      });
     });
   }
 }
