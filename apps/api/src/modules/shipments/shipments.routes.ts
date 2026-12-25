@@ -20,13 +20,15 @@ import { labelsPage } from "./labels-page.ts";
 import { OperationsService } from "./operations.service.ts";
 import { ShipmentReader } from "./shipment-reader.service.ts";
 import { ShipmentWriter } from "./shipment-writer.service.ts";
+import { shipmentExports } from "./shipments.exports.ts";
 
 export const shipmentsModule: Module = {
   name: "shipments",
-  register(app, { db, config, events }) {
+  register(app, { db, config, events, exporter }) {
     const reader = new ShipmentReader(db, config.WEB_ORIGIN);
     const writer = new ShipmentWriter(db, events);
     const operations = new OperationsService(db, events);
+    shipmentExports(app, exporter, reader);
 
     app.get(
       "/api/shipments",

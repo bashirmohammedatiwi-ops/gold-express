@@ -3,12 +3,14 @@ import { areaCreateBody, areaSchema, areaUpdateBody, idParam } from "@dahab/shar
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { areaExports } from "./areas.exports.ts";
 import { AreasService } from "./areas.service.ts";
 
 export const areasModule: Module = {
   name: "areas",
-  register(app, { db }) {
+  register(app, { db, exporter }) {
     const areas = new AreasService(db);
+    areaExports(app, exporter, areas);
 
     app.get(
       "/api/areas",

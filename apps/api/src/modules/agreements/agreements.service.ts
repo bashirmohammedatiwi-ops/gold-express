@@ -16,7 +16,7 @@ import { agreementRates, agreements, merchants, stores } from "../../db/schema/i
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
-import { pageOf } from "../../lib/page.ts";
+import { PAGE, pageOf } from "../../lib/page.ts";
 import { merchantsInScope } from "../../lib/scope.ts";
 import { hasNotice } from "../prices/price-notice.ts";
 import { endPrevious, impactOf, startOf } from "./agreement-effect.ts";
@@ -41,7 +41,11 @@ export class AgreementsService {
     this.#db = db;
   }
 
-  list(actor: Actor, query: z.output<typeof agreementListQuery>): Promise<AgreementList> {
+  list(
+    actor: Actor,
+    query: z.output<typeof agreementListQuery>,
+    size = PAGE,
+  ): Promise<AgreementList> {
     return this.#db.asActor(actor, async (tx) => {
       const rows = await selectAgreements(
         tx,
@@ -51,8 +55,9 @@ export class AgreementsService {
           query.merchantId ? eq(agreements.merchantId, query.merchantId) : undefined,
           query.cursor ? lt(agreements.id, query.cursor) : undefined,
         ),
+        size,
       );
-      return pageOf(rows, (agreement) => agreement.id);
+      return pageOf(rows, (agreement) => agreement.id, size);
     });
   }
 

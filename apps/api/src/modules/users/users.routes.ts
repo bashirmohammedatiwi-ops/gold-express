@@ -10,12 +10,14 @@ import {
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
+import { userExports } from "./users.exports.ts";
 import { UsersService } from "./users.service.ts";
 
 export const usersModule: Module = {
   name: "users",
-  register(app, { db }) {
+  register(app, { db, exporter }) {
     const users = new UsersService(db);
+    userExports(app, exporter, users);
 
     app.get(
       "/api/users",

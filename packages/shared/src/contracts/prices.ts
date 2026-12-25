@@ -37,7 +37,11 @@ const priceFields = z.object({
 
 export const pricePreviewBody = priceFields;
 export const priceSetBody = priceFields.extend({ effectiveFrom: instant.nullable() });
-export const priceSchema = priceFields.extend({ id, effectiveFrom: z.string() });
+export const priceSchema = priceFields.extend({
+  id,
+  originBranchName: z.string().nullable(),
+  effectiveFrom: z.string(),
+});
 export type Price = z.infer<typeof priceSchema>;
 export const priceListQuery = z.object({ priceListId: idText.optional() });
 /** أقل سعر يوافق عليه مدير الفرع في اتفاق. ما دونه، وما لا حد له، للإدارة العامة */
@@ -55,6 +59,7 @@ export const priceFloorBody = z.discriminatedUnion("kind", [
 export const priceFloorSchema = z.object({
   kind: z.enum(["delivery", "return"]),
   originBranchId: id.nullable(),
+  originBranchName: z.string().nullable(),
   governorate: governorate.nullable(),
   isCenter: z.boolean().nullable(),
   minFee: z.number().int(),
@@ -80,7 +85,11 @@ export const sharesSetBody = z.object({
   destinationShare: amount,
   effectiveFrom: instant.nullable(),
 });
-export const sharesSchema = sharesSetBody.extend({ id, effectiveFrom: z.string() });
+export const sharesSchema = sharesSetBody.extend({
+  id,
+  branchName: z.string().nullable(),
+  effectiveFrom: z.string(),
+});
 export type Shares = z.infer<typeof sharesSchema>;
 
 export const quoteBody = z.object({ merchantId: id, storeId: id.nullable(), areaId: id });

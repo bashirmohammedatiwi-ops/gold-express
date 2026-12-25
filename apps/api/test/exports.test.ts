@@ -1,0 +1,244 @@
+import type { AuditEntry, Merchant, Shipment } from "@dahab/shared";
+import readXlsx from "read-excel-file/node";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { sheet } from "../src/exports/document.ts";
+import { toXlsx } from "../src/exports/xlsx.ts";
+import { createWorld, type Person, type World } from "./world.ts";
+
+/**
+ * كل ما يُعرض له ملف. المسار الجديد لا يمر من هنا حتى يُكتب ملفه، أو سبب خلوه منه.
+ */
+const FILES: Record<string, string> = {
+  "/api/agreements": "agreements",
+  "/api/agreements/{id}": "agreement",
+  "/api/areas": "areas",
+  "/api/audit": "audit",
+  "/api/branches": "branches",
+  "/api/branches/{id}/couriers": "overview",
+  "/api/fee-shares": "fee-shares",
+  "/api/merchants": "merchants",
+  "/api/merchants/{id}": "merchant",
+  "/api/overview": "overview",
+  "/api/overview/branches": "branches",
+  "/api/price-floors": "price-floors",
+  "/api/prices": "prices",
+  "/api/regions": "regions",
+  "/api/roles": "roles",
+  "/api/shipments": "shipments",
+  "/api/shipments/{number}": "shipment",
+  "/api/stations": "stations",
+  "/api/users": "users",
+};
+const WITHOUT_FILE: Record<string, string> = {
+  "/api/health": "فحص للسيرفر",
+  "/api/auth/me": "حساب المستخدم نفسه",
+  "/api/auth/sessions": "أجهزة المستخدم نفسه",
+  "/api/auth/security": "أحداث حساب المستخدم نفسه",
+  "/api/agreements/counts": "أرقام على أزرار القائمة",
+  "/api/price-lists": "أسماء للاختيار، وأسعار كل قائمة في ملف prices",
+  "/api/modules": "مفاتيح تشغيل",
+  "/api/labels": "ملصقات للطباعة",
+};
+
+let w: World;
+let admin: string;
+let najaf: string;
+let najafManager: Person;
+let courier: string;
+let merchant: Merchant;
+let shipment: Shipment;
+
+const ok = async (cookie: string, method: string, url: string, body?: object) => {
+  const res = await w.call(cookie, method, url, body);
+  if (res.statusCode >= 300) throw new Error(`${method} ${url}: ${res.statusCode} ${res.body}`);
+  return res.json();
+};
+const download = (cookie: string, name: string, query = "", format = "xlsx") =>
+  w.call(cookie, "GET", `/api/exports/${name}?format=${format}${query}`);
+const rowsOf = async (cookie: string, name: string, query = "") => {
+  const res = await download(cookie, name, query);
+  if (res.statusCode !== 200) throw new Error(`${name}: ${res.statusCode} ${res.body}`);
+  return (await readXlsx(res.rawPayload)).map(({ data }) => data);
+};
+
+const newShipment = (over: object = {}) => ({
+  requestId: crypto.randomUUID(),
+  merchantId: merchant.id,
+  storeId: null,
+  areaId: null,
+  governorate: "basra",
+  recipientName: "=HYPERLINK(1)",
+  recipientPhone: "07701234567",
+  recipientPhone2: null,
+  address: "قرب الجسر",
+  codAmount: 45_000,
+  declaredValue: null,
+  pieces: 1,
+  description: null,
+  notes: null,
+  reference: null,
+  allowOpen: false,
+  ...over,
+});
+
+beforeAll(async () => {
+  w = await createWorld();
+  admin = await w.signIn(await w.addPerson("hq_admin", "company"));
+  najafManager = await w.addPerson("branch_manager", "branch", { branchId: w.najaf.id });
+  najaf = await w.signIn(najafManager);
+  courier = await w.signIn(await w.addPerson("courier", "branch", { branchId: w.najaf.id }));
+  const add = (name: string, phone: string, branchId: number) =>
+    ok(admin, "POST", "/api/merchants", {
+      name,
+      phone,
+      branchId,
+      priceListId: null,
+      address: null,
+      goodsType: null,
+      allowOpen: false,
+    });
+  const { id } = await add("متجر ليان", "07801110001", w.najaf.id);
+  await add("متجر الحدباء", "07801110002", w.mosul.id);
+  merchant = await ok(admin, "GET", `/api/merchants/${id}`);
+  await ok(admin, "POST", "/api/areas", {
+    governorate: "basra",
+    name: "العشار",
+    isCenter: true,
+    branchId: w.basra.id,
+  });
+  await ok(admin, "POST", "/api/prices", {
+    priceListId: null,
+    originBranchId: null,
+    governorate: "basra",
+    isCenter: true,
+    fee: 5000,
+    effectiveFrom: null,
+  });
+  for (let i = 0; i < 60; i++) shipment = await ok(admin, "POST", "/api/shipments", newShipment());
+});
+afterAll(() => w.close());
+
+describe("لكل مكان ملفاه", () => {
+  test("كل مسار قراءة له ملف، أو سبب مكتوب لخلوه منه", async () => {
+    const { paths } = (await w.call(null, "GET", "/api/openapi.json")).json() as {
+      paths: Record<string, object>;
+    };
+    const read = Object.keys(paths).filter((path) => "get" in (paths[path] ?? {}));
+    const exported = read.filter((path) => path.startsWith("/api/exports/"));
+    const shown = read.filter((path) => !exported.includes(path));
+    expect(shown.filter((path) => !(path in FILES) && !(path in WITHOUT_FILE))).toEqual([]);
+    for (const name of Object.values(FILES)) expect(exported).toContain(`/api/exports/${name}`);
+  });
+
+  test("كلها تخرج Excel وPDF", async () => {
+    const queries: Record<string, string> = {
+      shipment: `&number=${shipment.number}`,
+      merchant: `&id=${merchant.id}`,
+      "merchant-prices": `&id=${merchant.id}`,
+    };
+    const agreement = await ok(najaf, "POST", "/api/agreements", {
+      merchantId: merchant.id,
+      storeId: null,
+      startsAt: null,
+      endsAt: null,
+      returnFee: null,
+      reason: "شحنات كثيرة",
+      rates: [{ originBranchId: null, areaId: null, governorate: null, isCenter: null, fee: 4000 }],
+    });
+    queries.agreement = `&id=${agreement.id}`;
+    for (const name of [...new Set(Object.values(FILES)), "merchant-prices"]) {
+      const pdf = await download(admin, name, queries[name], "pdf");
+      expect([name, pdf.statusCode]).toEqual([name, 200]);
+      expect(pdf.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
+      expect((await rowsOf(admin, name, queries[name])).length).toBeGreaterThan(1);
+    }
+  });
+});
+
+describe("الملف هو ما في الشاشة", () => {
+  test("كل الصفحات لا المعروضة فقط، والمبلغ رقم، والتاريخ تاريخ، والنص الشبيه بمعادلة نص", async () => {
+    const [list, about] = await rowsOf(najaf, "shipments", "&status=new");
+    const [head, first] = list ?? [];
+    expect(list).toHaveLength(61);
+    const value = (label: string) => first?.[head?.indexOf(label) ?? -1];
+    expect(value("رقم الشحنة")).toBe(shipment.number);
+    expect(value("المبلغ (د.ع)")).toBe(45_000);
+    expect(value("أُضيفت")).toBeInstanceOf(Date);
+    expect(value("الزبون")).toBe("=HYPERLINK(1)");
+    expect(about).toContainEqual(["النطاق", "النجف"]);
+    expect(about).toContainEqual(["الحالة", "جديدة"]);
+    expect(about).toContainEqual(["مجموع المبلغ (د.ع)", 60 * 45_000]);
+  });
+
+  test("هاتف الزبون مخفي في القائمة وفي ملف الشحنة", async () => {
+    const files = [
+      await rowsOf(admin, "shipments"),
+      await rowsOf(admin, "shipment", `&number=${shipment.number}`),
+    ];
+    for (const file of files) {
+      expect(JSON.stringify(file)).toContain("0770•••4567");
+      expect(JSON.stringify(file)).not.toContain("07701234567");
+    }
+  });
+
+  test("كل واحد ضمن نطاقه وصلاحيته، ولو طلب غيره في الرابط", async () => {
+    expect((await rowsOf(admin, "merchants"))[0]).toHaveLength(3);
+    expect((await rowsOf(najaf, "merchants"))[0]).toHaveLength(2);
+    expect((await rowsOf(najaf, "branches", `&branchId=${w.mosul.id}`))[0]).toHaveLength(1);
+    expect((await download(najaf, "overview", `&branchId=${w.mosul.id}`)).statusCode).toBe(404);
+    expect((await download(courier, "users")).statusCode).toBe(403);
+    expect((await w.call(null, "GET", "/api/exports/users?format=pdf")).statusCode).toBe(401);
+  });
+
+  test("أسعار التاجر هي ما يدفعه فعلاً", async () => {
+    const [prices] = await rowsOf(najaf, "merchant-prices", `&id=${merchant.id}`);
+    expect(prices?.slice(1)).toEqual([["البصرة", "العشار", "مركز المحافظة", 5000]]);
+  });
+});
+
+test("كل تنزيل يُسجل: من، وماذا، وكم سطراً، وبأي فلاتر. وهاتف البحث لا يبقى كاملاً", async () => {
+  await rowsOf(najaf, "shipments", "&q=07701234567&status=new");
+  const { items } = (await ok(admin, "GET", "/api/audit?group=export")) as { items: AuditEntry[] };
+  expect(items[0]).toMatchObject({
+    action: "export.downloaded",
+    actorName: expect.stringContaining(najafManager.phone),
+    entityLabel: "الشحنات",
+    branchName: "النجف",
+    after: { format: "Excel", rows: 60, filters: "بحث: 0770•••4567، الحالة: جديدة" },
+  });
+});
+
+test("اسم الملف واضح: المحتوى والفرع واليوم", async () => {
+  const { headers } = await download(najaf, "shipments");
+  expect(decodeURIComponent(String(headers["content-disposition"]))).toMatch(
+    /filename\*=UTF-8''الشحنات-النجف-\d{4}-\d\d-\d\d\.xlsx$/,
+  );
+});
+
+test("ما زاد على حد الملف يُرفض برسالة، ولا ينزل ناقصاً", async () => {
+  await w.owner.query(
+    `insert into areas (governorate, name, is_center, branch_id)
+     select 'najaf', 'منطقة ' || n, false, $1 from generate_series(1, 2001) n`,
+    [w.najaf.id],
+  );
+  const res = await download(admin, "areas", "", "pdf");
+  expect(res.statusCode).toBe(422);
+  expect(res.json().message).toContain("نزّلها Excel");
+  expect((await rowsOf(admin, "areas", "&governorate=najaf"))[0]).toHaveLength(2002);
+});
+
+test("لحظة منتصف الليل تُكتب بيوم بغداد وساعتها", async () => {
+  const file = await toXlsx({
+    title: "x",
+    about: [],
+    sheets: [
+      sheet(
+        "x",
+        [{ label: "الوقت", kind: "moment", value: (at: string) => at }],
+        ["2026-12-24T21:30:00.000Z"],
+      ),
+    ],
+  });
+  const [first] = await readXlsx(file);
+  expect(first?.data[1]?.[0]).toEqual(new Date("2026-12-25T00:30:00.000Z"));
+});

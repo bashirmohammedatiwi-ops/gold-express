@@ -14,14 +14,16 @@ import {
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { agreementExports } from "./agreements.exports.ts";
 import { AgreementsService } from "./agreements.service.ts";
 import { PriceFloorsService } from "./price-floors.service.ts";
 
 export const agreementsModule: Module = {
   name: "agreements",
-  register(app, { db }) {
+  register(app, { db, exporter }) {
     const agreements = new AgreementsService(db);
     const floors = new PriceFloorsService(db);
+    agreementExports(app, exporter, agreements, floors);
 
     app.get(
       "/api/agreements",

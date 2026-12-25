@@ -13,12 +13,14 @@ import {
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, type Module } from "../../http/module.ts";
+import { priceExports } from "./prices.exports.ts";
 import { PricesService } from "./prices.service.ts";
 
 export const pricesModule: Module = {
   name: "prices",
-  register(app, { db }) {
+  register(app, { db, exporter }) {
     const prices = new PricesService(db);
+    priceExports(app, exporter, prices);
 
     app.get(
       "/api/price-lists",

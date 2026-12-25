@@ -11,13 +11,15 @@ import { z } from "zod";
 import { actorOf, allow } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
 import { countShipment } from "./branch-days.ts";
+import { dashboardExports } from "./dashboard.exports.ts";
 import { DashboardService } from "./dashboard.service.ts";
 
 export const dashboardModule: Module = {
   name: "dashboard",
-  register(app, { db, events }) {
+  register(app, { db, events, exporter }) {
     const dashboard = new DashboardService(db);
     events.onShipment(countShipment);
+    dashboardExports(app, exporter, dashboard);
 
     app.get(
       "/api/overview",

@@ -7,6 +7,7 @@ import type { Db } from "../../db/client.ts";
 import { priceFloors } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
+import { branchNameOf } from "../../lib/scope.ts";
 import { zoneName } from "../areas/areas.service.ts";
 import { branchName } from "../organization/branches.service.ts";
 
@@ -23,6 +24,7 @@ export class PriceFloorsService {
         .select({
           kind: priceFloors.kind,
           originBranchId: priceFloors.originBranchId,
+          originBranchName: branchNameOf(priceFloors.originBranchId),
           governorate: priceFloors.governorate,
           isCenter: priceFloors.isCenter,
           minFee: priceFloors.minFee,

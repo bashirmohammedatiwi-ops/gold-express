@@ -1,0 +1,108 @@
+/** ملفات التجار: القائمة، وملف تاجر واحد، وقائمة أسعاره التي تُرسل له */
+import {
+  formatDateTime,
+  GOVERNORATES,
+  idText,
+  type Merchant,
+  merchantListQuery,
+  type Store,
+} from "@dahab/shared";
+import { z } from "zod";
+import { type Column, facts, sheet } from "../../exports/document.ts";
+import type { Exporter } from "../../exports/exporter.ts";
+import { named, searched } from "../../exports/filters.ts";
+import type { App } from "../../http/module.ts";
+import { zoneName } from "../areas/areas.service.ts";
+import type { MerchantPrice, MerchantsService } from "./merchants.service.ts";
+
+const stateOf = ({ isActive }: { isActive: boolean }) => (isActive ? "فعال" : "متوقف");
+const GENERAL_LIST = "السعر العام";
+
+const LIST: Column<Merchant>[] = [
+  { label: "التاجر", width: 26, value: (m) => m.name },
+  { label: "الموبايل", kind: "code", value: (m) => m.phone },
+  { label: "الفرع", width: 16, value: (m) => m.branchName },
+  { label: "العنوان", width: 28, value: (m) => m.address },
+  { label: "نوع البضاعة", value: (m) => m.goodsType },
+  { label: "قائمة الأسعار", value: (m) => m.priceListName ?? GENERAL_LIST },
+  {
+    label: "فتح الطرد قبل الدفع",
+    value: (m) => (m.allowOpen ? "يُسمح" : "لا يُسمح"),
+    excelOnly: true,
+  },
+  { label: "الحالة", width: 10, value: stateOf },
+  { label: "سبب الإيقاف", value: (m) => m.stopReason, excelOnly: true },
+];
+
+const STORES: Column<Store>[] = [
+  { label: "المتجر", value: (s) => s.name },
+  { label: "يُستلم من فرع", value: (s) => s.branchName },
+  { label: "العنوان", width: 30, value: (s) => s.address },
+  { label: "الحالة", width: 10, value: stateOf },
+];
+
+const PRICES: Column<MerchantPrice>[] = [
+  { label: "المحافظة", value: (p) => GOVERNORATES[p.governorate] },
+  { label: "المنطقة", width: 30, value: (p) => p.areaName },
+  { label: "الموقع", value: (p) => zoneName(p.isCenter) },
+  { label: "أجرة التوصيل (د.ع)", kind: "number", width: 18, value: (p) => p.fee },
+];
+
+export function merchantExports(app: App, exporter: Exporter, merchants: MerchantsService): void {
+  exporter.route(app, {
+    name: "merchants",
+    permissions: ["merchants.read"],
+    query: merchantListQuery.omit({ cursor: true }),
+    filters: (query) => [
+      ["بحث", searched(query.q)],
+      ["الفرع", named("branch", query.branchId)],
+      ["الحالة", query.status && stateOf({ isActive: query.status === "active" })],
+    ],
+    read: async (actor, query, maxRows) => {
+      const { items, nextCursor } = await merchants.list(actor, query, maxRows);
+      return {
+        title: "التجار",
+        sheets: [sheet("التجار", LIST, items)],
+        complete: nextCursor === null,
+      };
+    },
+  });
+  exporter.route(app, {
+    name: "merchant",
+    permissions: ["merchants.read"],
+    query: z.object({ id: idText }),
+    read: async (actor, { id }) => {
+      const { stores, activity, ...merchant } = await merchants.file(actor, id);
+      return {
+        title: `ملف ${merchant.name}`,
+        sheets: [
+          facts("بيانات التاجر", [
+            ["الموبايل", merchant.phone],
+            ["الفرع", merchant.branchName],
+            ["العنوان", merchant.address],
+            ["نوع البضاعة", merchant.goodsType],
+            ["قائمة الأسعار", merchant.priceListName ?? GENERAL_LIST],
+            ["فتح الطرد قبل الدفع", merchant.allowOpen ? "يُسمح" : "لا يُسمح"],
+            ["الحالة", stateOf(merchant)],
+            ["سبب الإيقاف", merchant.stopReason],
+            ["شحنات مفتوحة الآن", activity.open],
+            ["أرسلها في 30 يوماً", activity.sent],
+            ["منها سُلّمت", activity.delivered],
+            ["ومنها رجعت له", activity.returned],
+            ["آخر شحنة", activity.lastShipmentAt && formatDateTime(activity.lastShipmentAt)],
+          ]),
+          sheet("المتاجر", STORES, stores),
+        ],
+      };
+    },
+  });
+  exporter.route(app, {
+    name: "merchant-prices",
+    permissions: ["prices.read"],
+    query: z.object({ id: idText }),
+    read: async (actor, { id }) => {
+      const { name, prices } = await merchants.prices(actor, id);
+      return { title: `أسعار ${name}`, sheets: [sheet("الأسعار", PRICES, prices)] };
+    },
+  });
+}

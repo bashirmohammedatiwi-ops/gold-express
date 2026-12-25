@@ -22,6 +22,7 @@ export async function selectAgreements(
   tx: Tx,
   actor: Actor,
   where: SQL | undefined,
+  size = PAGE,
 ): Promise<Agreement[]> {
   const rows = await tx
     .select({
@@ -35,7 +36,7 @@ export async function selectAgreements(
     .leftJoin(stores, eq(stores.id, agreements.storeId))
     .where(and(merchantsInScope(actor), where))
     .orderBy(desc(agreements.id))
-    .limit(PAGE + 1);
+    .limit(size + 1);
   if (rows.length === 0) return [];
 
   const ids = rows.map(({ agreement }) => agreement.id);

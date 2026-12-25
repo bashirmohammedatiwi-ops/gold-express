@@ -80,7 +80,11 @@ export class ShipmentReader {
     this.#webOrigin = webOrigin;
   }
 
-  list(actor: Actor, query: z.output<typeof shipmentListQuery>): Promise<ShipmentList> {
+  list(
+    actor: Actor,
+    query: z.output<typeof shipmentListQuery>,
+    size = PAGE,
+  ): Promise<ShipmentList> {
     return this.#db.asActor(actor, async (tx) => {
       const conditions: (SQL | undefined)[] = [shipmentsInScope(actor)];
       if (query.q) conditions.push(inArray(shipments.id, matching(actor, query.q)));
@@ -111,8 +115,8 @@ export class ShipmentReader {
         .leftJoin(areas, eq(areas.id, shipments.areaId))
         .where(and(...conditions))
         .orderBy(desc(shipments.id))
-        .limit(PAGE + 1);
-      const page = pageOf(rows, (row) => row.id);
+        .limit(size + 1);
+      const page = pageOf(rows, (row) => row.id, size);
       return { ...page, items: page.items.map(({ id: _, ...row }) => toSummary(row)) };
     });
   }

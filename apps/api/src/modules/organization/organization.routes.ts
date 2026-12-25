@@ -15,15 +15,17 @@ import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
 import { BranchesService } from "./branches.service.ts";
+import { organizationExports } from "./organization.exports.ts";
 import { RegionsService } from "./regions.service.ts";
 import { StationsService } from "./stations.service.ts";
 
 export const organizationModule: Module = {
   name: "organization",
-  register(app, { db }) {
+  register(app, { db, exporter }) {
     const regions = new RegionsService(db);
     const branches = new BranchesService(db);
     const stations = new StationsService(db);
+    organizationExports(app, exporter, regions, stations);
 
     app.get(
       "/api/regions",

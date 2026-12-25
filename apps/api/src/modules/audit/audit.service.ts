@@ -15,7 +15,7 @@ export class AuditService {
     this.#db = db;
   }
 
-  list(actor: Actor, query: z.output<typeof auditListQuery>): Promise<AuditList> {
+  list(actor: Actor, query: z.output<typeof auditListQuery>, size = PAGE): Promise<AuditList> {
     return this.#db.asActor(actor, async (tx) => {
       const conditions: (SQL | undefined)[] = [auditInScope(actor)];
       if (query.group) conditions.push(like(auditLog.action, `${query.group}.%`));
@@ -33,8 +33,8 @@ export class AuditService {
         .leftJoin(branches, eq(branches.id, auditLog.branchId))
         .where(and(...conditions))
         .orderBy(desc(auditLog.id))
-        .limit(PAGE + 1);
-      const page = pageOf(rows, (row) => row.entry.id);
+        .limit(size + 1);
+      const page = pageOf(rows, (row) => row.entry.id, size);
       return {
         ...page,
         items: page.items.map(({ entry, branchName }) => ({

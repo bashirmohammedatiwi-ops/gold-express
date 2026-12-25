@@ -3,12 +3,14 @@ import { roleBody, roleKeySchema, roleSchema, SYSTEM_PERMISSION } from "@dahab/s
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
+import { roleExports } from "./roles.exports.ts";
 import { RolesService } from "./roles.service.ts";
 
 export const rolesModule: Module = {
   name: "roles",
-  register(app, { db }) {
+  register(app, { db, exporter }) {
     const roles = new RolesService(db);
+    roleExports(app, exporter, roles);
 
     app.get(
       "/api/roles",

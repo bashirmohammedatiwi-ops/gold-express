@@ -40,6 +40,7 @@ export const AUDIT_ACTIONS = {
   "customer.many_unused_lookups": "بحث كثيراً عن زبائن بلا شحنات",
   "customer.address_refused": "طلب عنوان زبون بلا بحث سابق",
   "shipment.phone_revealed": "كشف رقم الزبون",
+  "export.downloaded": "نزّل ملفاً",
 } as const;
 
 /** ما يهم صاحب الحساب أن يراه في صفحة حسابه */
@@ -93,6 +94,9 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   grants: "الأدوار التي يمنحها",
   requiresMfa: "التحقق بخطوتين إلزامي",
   enabled: "يعمل",
+  format: "الشكل",
+  rows: "عدد الأسطر",
+  filters: "الفلاتر",
 };
 
 /** أول كلمة في رمز الحركة، وبها يُفلتر السجل */
@@ -111,6 +115,7 @@ export const AUDIT_GROUP_LABELS = {
   area: "المناطق",
   shipment: "أرقام الزبائن",
   customer: "البحث عن الزبائن",
+  export: "تنزيل الملفات",
 } as const;
 type AuditGroup = keyof typeof AUDIT_GROUP_LABELS;
 export const AUDIT_GROUPS = Object.keys(AUDIT_GROUP_LABELS) as [AuditGroup, ...AuditGroup[]];

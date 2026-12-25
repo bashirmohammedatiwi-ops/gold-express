@@ -11,14 +11,16 @@ import {
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { merchantExports } from "./merchants.exports.ts";
 import { MerchantsService } from "./merchants.service.ts";
 import { StoresService } from "./stores.service.ts";
 
 export const merchantsModule: Module = {
   name: "merchants",
-  register(app, { db }) {
+  register(app, { db, exporter }) {
     const merchants = new MerchantsService(db);
     const stores = new StoresService(db);
+    merchantExports(app, exporter, merchants);
 
     app.get(
       "/api/merchants",

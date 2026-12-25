@@ -1,6 +1,7 @@
 /** التجار وملفاتهم */
 import {
   can,
+  type Governorate,
   type Merchant,
   type MerchantFile,
   type merchantCreateBody,
@@ -22,7 +23,14 @@ import { branchNameOf, escapeLike, IS_OPEN, merchantsInScope } from "../../lib/s
 import { raisesFees } from "../prices/price-notice.ts";
 import { storesOf } from "./stores.service.ts";
 
-function selectMerchants(tx: Tx, where: SQL | undefined): Promise<Merchant[]> {
+export interface MerchantPrice {
+  governorate: Governorate;
+  areaName: string;
+  isCenter: boolean;
+  fee: number;
+}
+
+function selectMerchants(tx: Tx, where: SQL | undefined, size = PAGE): Promise<Merchant[]> {
   return tx
     .select({
       id: merchants.id,
@@ -42,7 +50,7 @@ function selectMerchants(tx: Tx, where: SQL | undefined): Promise<Merchant[]> {
     .leftJoin(priceLists, eq(priceLists.id, merchants.priceListId))
     .where(where)
     .orderBy(desc(merchants.id))
-    .limit(PAGE + 1);
+    .limit(size + 1);
 }
 
 export async function getMerchant(tx: Tx, id: number): Promise<Merchant> {
@@ -124,7 +132,7 @@ export class MerchantsService {
     this.#db = db;
   }
 
-  list(actor: Actor, query: z.output<typeof merchantListQuery>) {
+  list(actor: Actor, query: z.output<typeof merchantListQuery>, size = PAGE) {
     return this.#db.asActor(actor, async (tx) => {
       const conditions: (SQL | undefined)[] = [merchantsInScope(actor)];
       if (query.q) {
@@ -139,8 +147,8 @@ export class MerchantsService {
       if (query.status) conditions.push(eq(merchants.isActive, query.status === "active"));
       if (query.branchId) conditions.push(eq(merchants.branchId, query.branchId));
       if (query.cursor) conditions.push(lt(merchants.id, query.cursor));
-      const rows = await selectMerchants(tx, and(...conditions));
-      return pageOf(rows, (merchant) => merchant.id);
+      const rows = await selectMerchants(tx, and(...conditions), size);
+      return pageOf(rows, (merchant) => merchant.id, size);
     });
   }
 
@@ -176,6 +184,25 @@ export class MerchantsService {
           lastShipmentAt: activity.lastShipmentAt?.toISOString() ?? null,
         },
       };
+    });
+  }
+
+  /** ما يدفعه التاجر اليوم لكل منطقة، من الدالة التي تسعّر شحناته نفسها. ما لا سعر له لا يظهر */
+  prices(actor: Actor, id: number): Promise<{ name: string; prices: MerchantPrice[] }> {
+    return this.#db.asActor(actor, async (tx) => {
+      const [merchant] = await selectMerchants(
+        tx,
+        and(eq(merchants.id, id), merchantsInScope(actor)),
+      );
+      if (!merchant) throw notFound("التاجر");
+      const { rows } = await tx.execute<Omit<MerchantPrice, "fee"> & { fee: string }>(sql`
+        select a.governorate, a.name as "areaName", a.is_center as "isCenter", p.fee
+        from areas a
+        cross join lateral price_for(${id}::int, null, ${merchant.priceListId}::int,
+          ${merchant.branchId}::int, a.id, now()) p
+        where a.is_active
+        order by a.governorate, a.is_center desc, a.name`);
+      return { name: merchant.name, prices: rows.map((row) => ({ ...row, fee: Number(row.fee) })) };
     });
   }
 

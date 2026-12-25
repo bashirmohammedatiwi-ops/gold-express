@@ -8,13 +8,14 @@ import {
   type priceSetBody,
   type sharesSetBody,
 } from "@dahab/shared";
-import { asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { asc, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { feeShares, merchants, priceLists, prices, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { invalidField } from "../../lib/errors.ts";
+import { branchNameOf } from "../../lib/scope.ts";
 import { zoneName } from "../areas/areas.service.ts";
 import { branchName } from "../organization/branches.service.ts";
 import { hasNotice, listedFee } from "./price-notice.ts";
@@ -69,7 +70,10 @@ export class PricesService {
         ? eq(prices.priceListId, query.priceListId)
         : isNull(prices.priceListId);
       const rows = await tx
-        .select()
+        .select({
+          ...getTableColumns(prices),
+          originBranchName: branchNameOf(prices.originBranchId),
+        })
         .from(prices)
         .where(owner)
         .orderBy(
@@ -201,7 +205,7 @@ export class PricesService {
   listShares(actor: Actor) {
     return this.#db.asActor(actor, async (tx) => {
       const rows = await tx
-        .select()
+        .select({ ...getTableColumns(feeShares), branchName: branchNameOf(feeShares.branchId) })
         .from(feeShares)
         .orderBy(
           sql`${feeShares.branchId} nulls first`,

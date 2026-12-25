@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
+import type { Exporter } from "../exports/exporter.ts";
 import { notFound } from "../lib/errors.ts";
 import { Events } from "../lib/events.ts";
 import { isModuleOnAt, isModuleOnFor } from "../lib/switches.ts";
@@ -33,6 +34,8 @@ interface Services {
   db: Db;
   config: Config;
   sessions: SessionsService;
+  /** تنزيل Excel وPDF. كل قسم يعرض بيانات يعرّف ملفاته به */
+  exporter: Exporter;
 }
 export interface ModuleContext extends Services {
   /** لإصدار الأحداث والاستماع إليها */

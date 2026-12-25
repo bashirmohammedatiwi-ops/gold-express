@@ -49,7 +49,7 @@ export class UsersService {
     this.#db = db;
   }
 
-  list(actor: Actor, query: z.output<typeof userListQuery>): Promise<UserList> {
+  list(actor: Actor, query: z.output<typeof userListQuery>, size = PAGE): Promise<UserList> {
     return this.#db.asActor(actor, async (tx) => {
       const conditions: (SQL | undefined)[] = [usersInScope(actor)];
       if (query.q) {
@@ -73,8 +73,8 @@ export class UsersService {
 
       const rows = await selectUsers(tx, and(...conditions))
         .orderBy(desc(users.id))
-        .limit(PAGE + 1);
-      const page = pageOf(rows, (row) => row.user.id);
+        .limit(size + 1);
+      const page = pageOf(rows, (row) => row.user.id, size);
       return { ...page, items: page.items.map((row) => toView(actor, row)) };
     });
   }
