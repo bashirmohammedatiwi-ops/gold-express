@@ -3,25 +3,23 @@ import {
   type closeSessionBody,
   isoDayOf,
   type MissingItem,
-  type Scan,
   type ScanResult,
   type ScanSession,
-  type ScanSessionRow,
   type scanBody,
   type scanSessionBody,
   type scanSessionListQuery,
 } from "@dahab/shared";
-import { and, desc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { bags, scanSessions, scans, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { AppError, invalidField, notFound } from "../../lib/errors.ts";
-import { PAGE, pageOf } from "../../lib/page.ts";
-import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { AppError, invalidField } from "../../lib/errors.ts";
+import { PAGE } from "../../lib/page.ts";
 import { CourierDaysService } from "../courier-days/courier-days.service.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { type Accepted, effectOf } from "./scan-effects.ts";
+import { listSessions, readSession, toScan, viewSession } from "./scan-view.ts";
 import {
   assertMayScan,
   assertWorksAt,
@@ -36,36 +34,6 @@ import {
 /** آخر ما يظهر على شاشة المسح، وما يُعرض من الناقص */
 const LAST_SCANS = 50;
 const WAITING_SHOWN = 200;
-
-type ScanRow = typeof scans.$inferSelect;
-const toScan = (row: ScanRow): Scan => ({
-  id: row.id,
-  code: row.code,
-  count: row.count,
-  ok: row.refusal === null,
-  reason: row.refusal,
-  message: row.message,
-  place: row.place,
-  at: row.at.toISOString(),
-});
-
-const LISTED = {
-  id: scanSessions.id,
-  kind: scanSessions.kind,
-  branchId: scanSessions.branchId,
-  branchName: branchNameOf(scanSessions.branchId),
-  subject: scanSessions.subject,
-  openedByName: scanSessions.openedByName,
-  openedAt: scanSessions.openedAt,
-  closedAt: scanSessions.closedAt,
-  scanned: scanSessions.scanned,
-  refused: scanSessions.refused,
-};
-const withTimes = <T extends { openedAt: Date; closedAt: Date | null }>(row: T) => ({
-  ...row,
-  openedAt: row.openedAt.toISOString(),
-  closedAt: row.closedAt?.toISOString() ?? null,
-});
 
 /** أرقام عربية ومسافات تأتي مع الكتابة باليد أو من بعض الماسحات */
 const normalizeCode = (code: string): string =>
@@ -85,34 +53,8 @@ export class ScansService {
     this.#days = new CourierDaysService(db, operations);
   }
 
-  list(
-    actor: Actor,
-    query: z.output<typeof scanSessionListQuery>,
-    size = PAGE,
-  ): Promise<{ items: ScanSessionRow[]; nextCursor: number | null }> {
-    return this.#db.asActor(actor, async (tx) => {
-      const { branchId, kind, open, cursor } = query;
-      const rows = await tx
-        .select(LISTED)
-        .from(scanSessions)
-        .where(
-          and(
-            inBranches(actor, scanSessions.branchId),
-            branchId ? eq(scanSessions.branchId, branchId) : undefined,
-            kind ? eq(scanSessions.kind, kind) : undefined,
-            open === undefined
-              ? undefined
-              : open
-                ? isNull(scanSessions.closedAt)
-                : isNotNull(scanSessions.closedAt),
-            cursor ? lt(scanSessions.id, cursor) : undefined,
-          ),
-        )
-        .orderBy(desc(scanSessions.id))
-        .limit(size + 1);
-      const page = pageOf(rows, (row) => row.id, size);
-      return { ...page, items: page.items.map(withTimes) };
-    });
+  list(actor: Actor, query: z.output<typeof scanSessionListQuery>, size = PAGE) {
+    return this.#db.asActor(actor, (tx) => listSessions(tx, actor, query, size));
   }
 
   /** يفتح عملاً جديداً، أو يكمل المفتوح نفسه إذا بدأه غيره */
@@ -147,19 +89,7 @@ export class ScansService {
   }
 
   get(actor: Actor, id: number, last = LAST_SCANS): Promise<ScanSession> {
-    return this.#db.asActor(actor, async (tx) => {
-      const session = await readSession(tx, actor, id);
-      const [row] = await tx.select(LISTED).from(scanSessions).where(eq(scanSessions.id, id));
-      if (!row) throw notFound("عمل المسح");
-      const done = await tx
-        .select()
-        .from(scans)
-        .where(eq(scans.sessionId, id))
-        .orderBy(desc(scans.id))
-        .limit(last);
-      const { scanned, refused, ...shown } = withTimes(row);
-      return { ...shown, counters: await countersOf(tx, session), scans: done.map(toScan) };
-    });
+    return this.#db.asActor(actor, (tx) => viewSession(tx, actor, id, last));
   }
 
   waiting(actor: Actor, id: number, limit = WAITING_SHOWN): Promise<MissingItem[]> {
@@ -265,15 +195,6 @@ export class ScansService {
       return { missing: missing.length };
     });
   }
-}
-
-async function readSession(tx: Tx, actor: Actor, id: number): Promise<SessionRow> {
-  const [session] = await tx
-    .select()
-    .from(scanSessions)
-    .where(and(eq(scanSessions.id, id), inBranches(actor, scanSessions.branchId)));
-  if (!session) throw notFound("عمل المسح");
-  return session;
 }
 
 type Opening = Pick<

@@ -1,34 +1,32 @@
 /** دفعة التاجر من الطلب إلى الاستلام. كل خطوة يفحصها actionsFor، والمال لا يخرج إلا من صندوق فيه ما يكفي */
 import {
-  type AuditAction,
   boxLine,
   can,
-  type Line,
   nextWorkDay,
-  PAYOUT_VIEWS,
   type PayoutAction,
   type PayoutDetail,
   type payoutCreateBody,
   type payoutListQuery,
   type payoutRejectBody,
 } from "@dahab/shared";
-import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { merchantDues, merchants, payouts } from "../../db/schema/index.ts";
+import { merchants, payouts } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
-import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, notFound } from "../../lib/errors.ts";
-import { boxTooSmall, lockBox, postEntry } from "../../lib/ledger.ts";
-import { PAGE, pageOf } from "../../lib/page.ts";
-import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { postEntry } from "../../lib/ledger.ts";
+import { PAGE } from "../../lib/page.ts";
+import { inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { repayFromShipments } from "../advances/repay.ts";
 import { courierAt } from "../shipments/operations.service.ts";
 import { lockMerchantMoney, PAYOUT_IS_OPEN, pick, readyOf, release, reserve } from "./dues.ts";
 import { dropEarlyIfPaused, fitToCeiling } from "./early-dues.ts";
+import { countPayouts, listPayouts } from "./payout-list.ts";
 import { actionsFor, isAboveLimit, type PayoutRow } from "./payout-rules.ts";
-import { limitsOf, toPayout, viewPayout } from "./payout-view.ts";
+import { assertInBox, boxOf, carrierOf, log, save, settle } from "./payout-store.ts";
+import { viewPayout } from "./payout-view.ts";
 
 const NOT_NOW: Record<PayoutAction, string> = {
   review: "لا تنتظر مراجعتك",
@@ -48,52 +46,12 @@ export class PayoutsService {
     this.#db = db;
   }
 
-  /** ما ينتظر عملاً من الأقدم، فهو الأقرب موعداً. والسجل من الأحدث */
   list(actor: Actor, query: z.output<typeof payoutListQuery>, size = PAGE) {
-    const isWaiting = query.view !== undefined && query.view !== "done";
-    return this.#db.asActor(actor, async (tx) => {
-      const rows = await tx
-        .select({ row: payouts, branchName: branchNameOf(payouts.branchId) })
-        .from(payouts)
-        .where(
-          and(
-            inBranches(actor, payouts.branchId),
-            query.branchId ? eq(payouts.branchId, query.branchId) : undefined,
-            query.merchantId ? eq(payouts.merchantId, query.merchantId) : undefined,
-            query.view ? inArray(payouts.status, [...PAYOUT_VIEWS[query.view]]) : undefined,
-            query.cursor ? (isWaiting ? gt : lt)(payouts.id, query.cursor) : undefined,
-          ),
-        )
-        .orderBy(isWaiting ? asc(payouts.id) : desc(payouts.id))
-        .limit(size + 1);
-      const page = pageOf(rows, ({ row }) => row.id, size);
-      const limits = await limitsOf(
-        tx,
-        page.items.map(({ row }) => row.branchId),
-      );
-      return {
-        ...page,
-        items: page.items.map((item) => toPayout(actor, item, limits.get(item.row.branchId) ?? 0)),
-      };
-    });
+    return this.#db.asActor(actor, (tx) => listPayouts(tx, actor, query, size));
   }
 
   counts(actor: Actor, branchId: number | undefined) {
-    return this.#db.asActor(actor, async (tx) => {
-      const inView = (view: "review" | "approve" | "hand") =>
-        sql<number>`count(*) filter (where ${inArray(payouts.status, [...PAYOUT_VIEWS[view]])})::int`;
-      return onlyRow(
-        await tx
-          .select({ review: inView("review"), approve: inView("approve"), hand: inView("hand") })
-          .from(payouts)
-          .where(
-            and(
-              inBranches(actor, payouts.branchId),
-              branchId ? eq(payouts.branchId, branchId) : undefined,
-            ),
-          ),
-      );
-    });
+    return this.#db.asActor(actor, (tx) => countPayouts(tx, actor, branchId));
   }
 
   get(actor: Actor, id: number): Promise<PayoutDetail> {
@@ -202,7 +160,7 @@ export class PayoutsService {
   handOver(actor: Actor, id: number, receiverName: string, meta: RequestMeta) {
     return this.#step(actor, id, "hand_over", async (tx, row) => {
       await assertInBox(tx, actor, row);
-      await this.#settle(tx, actor, row, receiverName, boxOf(actor, row), {
+      await settle(tx, actor, row, receiverName, boxOf(actor, row), {
         paidBy: actor.id,
         paidByName: actor.fullName,
       });
@@ -247,7 +205,7 @@ export class PayoutsService {
 
   confirm(actor: Actor, id: number, receiverName: string, meta: RequestMeta) {
     return this.#step(actor, id, "confirm", async (tx, row) => {
-      await this.#settle(tx, actor, row, receiverName, null, {});
+      await settle(tx, actor, row, receiverName, null, {});
       await log(tx, actor, meta, "payout.paid", row, {
         amount: row.amount,
         receiver: receiverName,
@@ -284,33 +242,6 @@ export class PayoutsService {
     });
   }
 
-  /** ينقص مستحق التاجر، من الصندوق أو ممن كان يحمل المبلغ */
-  async #settle(
-    tx: Tx,
-    actor: Actor,
-    row: PayoutRow,
-    receiverName: string,
-    box: ReturnType<typeof boxOf> | null,
-    values: Partial<typeof payouts.$inferInsert>,
-  ): Promise<void> {
-    const now = new Date();
-    const from: Line = box
-      ? boxLine(box, -row.amount)
-      : { account: "cash_in_transit", userId: carrierOf(row), change: -row.amount };
-    await postEntry(tx, {
-      kind: "payout",
-      at: now,
-      branchId: row.branchId,
-      actor,
-      documentId: row.id,
-      lines: [{ account: "merchant_due", merchantId: row.merchantId, change: -row.amount }, from],
-    });
-    await elevated(tx, () =>
-      tx.update(merchantDues).set({ paidAt: now }).where(eq(merchantDues.payoutId, row.id)),
-    );
-    await save(tx, row.id, { ...values, status: "paid", paidAt: now, endedAt: now, receiverName });
-  }
-
   /** القفل على مال التاجر، ثم فحص الحق في الخطوة، ثم تنفيذها */
   #step(
     actor: Actor,
@@ -332,17 +263,6 @@ export class PayoutsService {
   }
 }
 
-const boxOf = (actor: Actor, row: PayoutRow) => ({ branchId: row.branchId, userId: actor.id });
-
-function carrierOf(row: PayoutRow): string {
-  if (row.carrierId === null) throw new Error(`payout ${row.id} is out with no carrier`);
-  return row.carrierId;
-}
-
-async function assertInBox(tx: Tx, actor: Actor, row: PayoutRow): Promise<void> {
-  if ((await lockBox(tx, boxOf(actor, row))) < row.amount) throw boxTooSmall();
-}
-
 async function assertNoneOpen(tx: Tx, merchantId: number): Promise<void> {
   const [open] = await elevated(tx, () =>
     tx
@@ -357,22 +277,3 @@ const nothingToPay = (smallest: number) =>
   smallest > 0
     ? new AppError(409, "amount_too_small", `أقل مبلغ ممكن ${smallest.toLocaleString("en")} د.ع`)
     : new AppError(409, "nothing_ready", "لا مال جاهز لهذا التاجر الآن");
-
-const save = (tx: Tx, id: number, values: Partial<typeof payouts.$inferInsert>) =>
-  elevated(tx, () => tx.update(payouts).set(values).where(eq(payouts.id, id)));
-
-const log = (
-  tx: Tx,
-  actor: Actor,
-  meta: RequestMeta,
-  action: AuditAction,
-  row: PayoutRow,
-  after: Record<string, unknown>,
-) =>
-  writeAudit(tx, meta, {
-    actor,
-    action,
-    entity: { id: row.id, label: row.merchantName },
-    branchId: row.branchId,
-    after,
-  });

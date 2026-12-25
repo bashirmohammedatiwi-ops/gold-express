@@ -17,14 +17,8 @@ import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { holdCourier, isAtWork } from "../courier-days/duty.ts";
 import { tripFor } from "../trips/trip-rules.ts";
-import {
-  assertInput,
-  detailsOf,
-  LOST,
-  type OperationInput,
-  patchFor,
-  type Step,
-} from "./operation-effects.ts";
+import { detailsOf, LOST, type OperationInput, patchFor, type Step } from "./operation-effects.ts";
+import { assertInput } from "./operation-input.ts";
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import { lockShipment, recordEvent, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";

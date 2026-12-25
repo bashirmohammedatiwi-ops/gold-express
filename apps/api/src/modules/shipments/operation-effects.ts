@@ -1,23 +1,17 @@
 /** أثر كل عملية: على الشحنة، وعلى خطها الزمني */
 import {
-  addDays,
   daysBetween,
   FAILURE_REASONS,
-  formatDate,
-  OPERATIONS,
   type Operation,
   type operationBody,
   postponedSoFar,
-  postponeUntil,
   targetBranch,
-  visitsProven,
   type Workplace,
 } from "@dahab/shared";
 import type { z } from "zod";
 import type { trips } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { AppError, invalidField } from "../../lib/errors.ts";
-import { hasResult, needsResult, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";
+import { hasResult, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";
 
 /** الطلب الذي يصل من صفحة الشحنة أو من قسم آخر، مثل محطة المسح */
 export type OperationInput = Omit<
@@ -227,44 +221,6 @@ const withoutVisit = (row: ShipmentRow, { input, now, place }: Step): ShipmentPa
   hasResult(row) || input.postponedTo === place?.today
     ? {}
     : { attempts: Math.max(0, row.attempts - 1), attemptFailedAt: now };
-
-/** ما كتبه المنفذ، وما سبق تسجيله للزيارة نفسها */
-export function assertInput(row: ShipmentRow, { input, place }: Step): void {
-  const { needs } = OPERATIONS[input.operation];
-  if (needs === "note" && !input.note) throw invalidField("note", "اكتب السبب");
-  if (needs === "reason" && !input.reason) throw invalidField("reason", "اختر سبب عدم التسليم");
-  if ((needs === "date" || input.operation === "set_date") && place) {
-    const first = addDays(place.today, needs === "date" ? 1 : 0);
-    const last = postponeUntil(row, place);
-    if (last === null) {
-      throw new AppError(
-        409,
-        "postpone_used",
-        `أُجّلت ${place.rules.postponeDays} أيام، وهو الحد. سجّل سبب عدم التسليم`,
-      );
-    }
-    if (!input.postponedTo || input.postponedTo < first || input.postponedTo > last) {
-      throw invalidField("postponedTo", `اختر موعداً قبل نهاية ${formatDate(last)}`);
-    }
-  }
-  if (input.operation === "confirm_return" && place && !isReturnProven(row, input, place)) {
-    throw new AppError(
-      409,
-      "needs_answer",
-      `يُؤكد الراجع بجواب من الزبون أو التاجر، أو بعد ${place.rules.maxVisits} زيارات فاشلة`,
-    );
-  }
-  if (input.operation === "back_to_warehouse" && !hasResult(row)) throw needsResult();
-  if (input.operation === "not_reached" && (row.attemptFailedAt || row.notReachedAt)) {
-    throw new AppError(409, "already_recorded", "سُجلت لهذه الزيارة نتيجة");
-  }
-}
-
-/** كلمة المندوب وحدها لا تكفي. وما أوقفه التاجر في زيارته قراره معه */
-const isReturnProven = (row: ShipmentRow, input: OperationInput, { rules }: Workplace): boolean =>
-  input.isAnswered === true ||
-  row.failureReason === "stopped_by_merchant" ||
-  visitsProven(row, rules);
 
 /** تفاصيل الحدث في الخط الزمني */
 export function detailsOf(

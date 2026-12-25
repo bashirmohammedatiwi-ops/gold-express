@@ -2,18 +2,13 @@
  * نقل النقد خطوة خطوة: أمر، ثم عدّ المرسل، ثم ختم وشاهدان، ثم الطريق، ثم عدّ المستلم.
  * ما يخرج يبقى باسم المرسل حتى يُعدّ عند المستلم، وكل فرق تُفتح له قضية ولا يوقف النقد.
  */
-import {
-  type NoteCounts,
-  type PostedLines,
-  receivingEntries,
-  requiredOf,
-  sendingEntries,
-  type TransferAction,
-  type TransferDetail,
-  totalOf,
-  type transferCreateBody,
-  type transferListQuery,
-  type transferParcelBody,
+import type {
+  NoteCounts,
+  TransferAction,
+  TransferDetail,
+  transferCreateBody,
+  transferListQuery,
+  transferParcelBody,
 } from "@dahab/shared";
 import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -21,12 +16,11 @@ import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cashTransfers, cashTransferWitnesses, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
-import { boxOf, lockBox, postEntry } from "../../lib/ledger.ts";
 import { PAGE } from "../../lib/page.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { inBranches } from "../../lib/scope.ts";
-import { openCashCase } from "../cases/cash-cases.ts";
 import { branchName } from "../organization/branches.service.ts";
+import { arrive, countToSend, sendOff } from "./transfer-moves.ts";
 import { mayApprove, type TransferRow, transferActions } from "./transfer-rules.ts";
 import * as store from "./transfer-store.ts";
 import {
@@ -112,13 +106,13 @@ export class TransfersService {
         receiverName: receiver.name,
       });
       if (!row) throw new Error("a handover has no limit to break");
-      await this.#countToSend(tx, actor, row, notes);
+      await countToSend(tx, actor, row, notes);
       return viewTransfer(tx, actor, row.id);
     });
   }
 
   count(actor: Actor, id: number, notes: NoteCounts): Promise<TransferDetail> {
-    return this.#step(actor, id, "count", (tx, row) => this.#countToSend(tx, actor, row, notes));
+    return this.#step(actor, id, "count", (tx, row) => countToSend(tx, actor, row, notes));
   }
 
   /** الختم والحامل والشاهدان. تغيير أي منها يعيد التأكيد من جديد */
@@ -166,49 +160,7 @@ export class TransfersService {
   }
 
   send(actor: Actor, id: number, meta: RequestMeta): Promise<TransferDetail> {
-    return this.#step(actor, id, "send", async (tx, row) => {
-      const counted = (await countsOf(tx, id, "send")).at(-1)?.total ?? 0;
-      const { required, sums } = store.countedBefore(row);
-      if (row.kind === "fund" && counted !== required) {
-        throw new AppError(409, "count_differs", "المعدود لا يساوي مبلغ التمويل. أعد العدّ");
-      }
-      const box = boxOf(actor);
-      if ((await lockBox(tx, box)) !== sums.own) {
-        throw new AppError(409, "box_moved", "تحرك صندوقك بعد العدّ. عدّ مرة ثانية");
-      }
-      await this.#post(
-        tx,
-        actor,
-        row,
-        sendingEntries({
-          branchId: row.branchId,
-          senderId: actor.id,
-          box,
-          inBox: sums.own,
-          required,
-          counted,
-        }),
-      );
-      const holder = { id: actor.id, name: actor.fullName };
-      const about = { subject: { transferId: id }, branchId: row.branchId, holder, actor };
-      await openCashCase(tx, {
-        ...about,
-        difference: Math.min(0, counted - required),
-        note: "عدّ المرسل أقل من المطلوب",
-      });
-      await openCashCase(tx, {
-        ...about,
-        difference: Math.max(0, counted - sums.own),
-        note: "عدّ المرسل أكثر مما في صندوقه",
-      });
-      await store.save(tx, id, { status: "sent", sent: counted, sentAt: new Date() });
-      await store.log(tx, actor, meta, "cash.transfer_sent", row, {
-        amount: counted,
-        required,
-        seal: row.seal,
-        carrier: row.carrierName,
-      });
-    });
+    return this.#step(actor, id, "send", (tx, row) => sendOff(tx, actor, row, meta));
   }
 
   /** إذا طابق المعدود ما أُرسل انتهى النقل. وإلا يعيد العدّ أو يشهد غيره على الفرق */
@@ -216,7 +168,7 @@ export class TransfersService {
     return this.#step(actor, id, "receive", async (tx, row) => {
       const total = await store.addCount(tx, actor, id, "receive", notes);
       await store.save(tx, id, { receiverId: actor.id, receiverName: actor.fullName });
-      if (total === row.sent) await this.#arrive(tx, actor, row, actor.id, total, meta);
+      if (total === row.sent) await arrive(tx, actor, row, actor.id, total, meta);
     });
   }
 
@@ -225,7 +177,7 @@ export class TransfersService {
       const counted = (await countsOf(tx, id, "receive")).at(-1)?.total ?? 0;
       if (row.receiverId === null) throw new Error(`transfer ${id} was counted by no one`);
       await store.save(tx, id, { acceptedBy: actor.id, acceptedByName: actor.fullName, note });
-      await this.#arrive(tx, actor, row, row.receiverId, counted, meta);
+      await arrive(tx, actor, row, row.receiverId, counted, meta);
     });
   }
 
@@ -234,61 +186,6 @@ export class TransfersService {
       await store.save(tx, id, { status: "cancelled", note });
       await store.log(tx, actor, meta, "cash.transfer_cancelled", row, { note });
     });
-  }
-
-  /** يُحسب المطلوب والصناديق مقفلة، ويُحفظ كيف حُسب. والعدّ الجديد يبطل الختم والشهود */
-  async #countToSend(tx: Tx, actor: Actor, row: TransferRow, notes: NoteCounts): Promise<void> {
-    if (totalOf(notes) === 0) throw invalidField("notes", "اكتب ما عددته");
-    const sums = await store.sumsOf(tx, actor, row);
-    const required = row.kind === "fund" ? (row.required ?? 0) : requiredOf(sums);
-    if (required === 0) throw new AppError(409, "nothing_to_send", "لا نقد يُرسل الآن");
-    await store.dropWitnesses(tx, row.id);
-    await store.save(tx, row.id, {
-      status: "counted",
-      senderId: actor.id,
-      senderName: actor.fullName,
-      required,
-      sums,
-      seal: null,
-      carrierId: null,
-      carrierName: null,
-    });
-    await store.addCount(tx, actor, row.id, "send", notes);
-  }
-
-  async #arrive(
-    tx: Tx,
-    actor: Actor,
-    row: TransferRow,
-    receiverId: string,
-    counted: number,
-    meta: RequestMeta,
-  ): Promise<void> {
-    if (row.senderId === null || row.senderName === null || row.sent === null) {
-      throw new Error(`transfer ${row.id} was not sent`);
-    }
-    const { branchId, senderId, senderName, sent } = row;
-    const box = { branchId: row.kind === "remit" ? null : branchId, userId: receiverId };
-    const entries = receivingEntries({ branchId, senderId, box, sent, counted });
-    await this.#post(tx, actor, row, entries);
-    await openCashCase(tx, {
-      subject: { transferId: row.id },
-      branchId,
-      difference: counted - sent,
-      holder: { id: senderId, name: senderName },
-      actor,
-      note: "فرق عند استلام النقد",
-    });
-    await store.save(tx, row.id, { status: "received", received: counted, receivedAt: new Date() });
-    await store.log(tx, actor, meta, "cash.transfer_received", row, {
-      counted,
-      difference: counted - sent,
-    });
-  }
-
-  async #post(tx: Tx, actor: Actor, row: TransferRow, entries: readonly PostedLines[]) {
-    const about = { at: new Date(), branchId: row.branchId, actor, documentId: row.id };
-    for (const entry of entries) await postEntry(tx, { ...entry, ...about });
   }
 
   /** قفل النقل، ثم فحص الحق في الخطوة، ثم تنفيذها */
