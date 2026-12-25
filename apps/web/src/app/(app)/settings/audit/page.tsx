@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  AUDIT_ACTIONS,
-  AUDIT_FIELD_LABELS,
-  AUDIT_GROUP_LABELS,
-  type AuditEntry,
-} from "@dahab/shared";
+import { AUDIT_ACTIONS, AUDIT_GROUP_LABELS, type AuditEntry, auditChanges } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { BranchFilter, LabelOptions } from "@/components/choices";
@@ -56,20 +51,8 @@ export default function AuditPage() {
   );
 }
 
-const INSTANT = /^\d{4}-\d{2}-\d{2}T/;
-function show(field: string, value: unknown): string {
-  if (typeof value === "string" && INSTANT.test(value)) return formatDateTime(value);
-  if (typeof value === "boolean") {
-    if (field === "isActive") return value ? "فعال" : "متوقف";
-    return value ? "نعم" : "لا";
-  }
-  return value === null || value === undefined ? "فارغ" : String(value);
-}
-
 function Entry({ entry }: { entry: AuditEntry }) {
-  const fields = Object.entries(entry.after ?? {}).filter(
-    ([, value]) => entry.before !== null || value !== null,
-  );
+  const changes = auditChanges(entry);
   return (
     <li className="grid gap-x-6 gap-y-1 px-5 py-4 text-sm sm:grid-cols-[1fr_auto]">
       <div className="min-w-0">
@@ -82,19 +65,19 @@ function Entry({ entry }: { entry: AuditEntry }) {
             </>
           )}
         </p>
-        {fields.length > 0 && (
+        {changes.length > 0 && (
           <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-            {fields.map(([key, value]) => (
-              <div key={key} className="flex gap-1.5">
-                <dt className="text-muted">{AUDIT_FIELD_LABELS[key] ?? key}:</dt>
+            {changes.map(({ field, label, before, after }) => (
+              <div key={field} className="flex gap-1.5">
+                <dt className="text-muted">{label}:</dt>
                 <dd>
-                  {entry.before && (
+                  {before !== null && (
                     <>
-                      <bdi className="text-muted line-through">{show(key, entry.before[key])}</bdi>{" "}
+                      <bdi className="text-muted line-through">{before}</bdi>{" "}
                       <span className="text-muted">صار</span>{" "}
                     </>
                   )}
-                  <bdi>{show(key, value)}</bdi>
+                  <bdi>{after}</bdi>
                 </dd>
               </div>
             ))}

@@ -1,8 +1,7 @@
-import type { Agreement } from "@dahab/shared";
+import { type Agreement, agreementPeriod, rateDestination } from "@dahab/shared";
 import { OpenLink, Table } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { AgreementBadge } from "./agreement-badge";
-import { destinationOf, periodOf } from "./agreement-text";
 
 /** السطر الأول من الأسعار يكفي للتعرف على الاتفاق، والباقي في صفحته */
 function RatesSummary({ rates }: Pick<Agreement, "rates">) {
@@ -10,7 +9,7 @@ function RatesSummary({ rates }: Pick<Agreement, "rates">) {
   if (!first) return null;
   return (
     <>
-      {destinationOf(first)}{" "}
+      {rateDestination(first)}{" "}
       <span className="font-semibold tabular-nums">{formatNumber(first.fee)}</span>
       {rest.length > 0 && (
         <span className="block text-xs text-muted">وأسعار أخرى: {formatNumber(rest.length)}</span>
@@ -36,7 +35,7 @@ export function AgreementTable({ agreements }: { agreements: Agreement[] }) {
           <td>
             <RatesSummary rates={agreement.rates} />
           </td>
-          <td>{periodOf(agreement)}</td>
+          <td>{agreementPeriod(agreement)}</td>
           <td>{agreement.preparedByName}</td>
           <td>
             <AgreementBadge state={agreement.state} />

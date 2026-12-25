@@ -1,9 +1,8 @@
-import { FAILURE_REASONS, type Shipment, STATUS_LABELS } from "@dahab/shared";
+import { FAILURE_REASONS, type Shipment, STATUS_LABELS, shipmentHolder } from "@dahab/shared";
 import { Banknote, type LucideIcon, Package, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { Panel } from "@/components/ui";
 import { formatDate, formatMoment, formatMoney, formatNumber } from "@/lib/format";
-import { holderOf } from "./journey";
 
 /** أجوبة الأسئلة الثلاثة الأولى: أين هي، وعند من، وكم مبلغها */
 export function Headlines({ shipment }: { shipment: Shipment }) {
@@ -17,7 +16,7 @@ export function Headlines({ shipment }: { shipment: Shipment }) {
         label="بعهدة"
         note={`في ${shipment.currentBranchName}، منذ ${formatMoment(shipment.statusChangedAt)}`}
       >
-        {holderOf(shipment)}
+        {shipmentHolder(shipment)}
       </Headline>
       <Headline
         icon={Banknote}

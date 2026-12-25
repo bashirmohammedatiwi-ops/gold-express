@@ -1,9 +1,15 @@
-import { FAILURE_REASONS, FINAL_STATUSES, LATE_HOURS, type ShipmentSummary } from "@dahab/shared";
+import {
+  FAILURE_REASONS,
+  FINAL_STATUSES,
+  LATE_HOURS,
+  type ShipmentSummary,
+  shipmentHolder,
+} from "@dahab/shared";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Table, textLink } from "@/components/ui";
 import { formatDate, formatMoment, formatNumber } from "@/lib/format";
-import { holderOf, JourneyMini, StatusBadge } from "./journey";
+import { JourneyMini, StatusBadge } from "./journey";
 
 /** قائمة الشحنات، مع تحديد أكثر من واحدة لطباعة ملصقاتها */
 export function ShipmentTable({
@@ -62,7 +68,7 @@ export function ShipmentTable({
               <StatusBadge status={s.status} direction={s.direction} />
             </span>
           </td>
-          <td>{holderOf(s)}</td>
+          <td>{shipmentHolder(s)}</td>
           <td className="font-semibold tabular-nums">{formatNumber(s.codAmount)}</td>
           <td className="text-muted">
             <Remark shipment={s} />

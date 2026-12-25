@@ -62,22 +62,6 @@ export function StatusBadge({ status, direction }: { status: Status; direction: 
   );
 }
 
-/** بعهدة من هي الآن */
-export function holderOf(s: ShipmentSummary): string {
-  switch (s.holderType) {
-    case "merchant":
-      return "عند التاجر";
-    case "branch":
-      return `مخزن ${s.currentBranchName}`;
-    case "customer":
-      return "استلمها الزبون";
-    case "none":
-      return "لا أحد";
-    case "courier":
-      return s.holderName ?? "مندوب لم يعد في النظام";
-  }
-}
-
 type Mark = "done" | "current" | "next" | "delivered" | "returning";
 
 function marksOf(s: Position): Mark[] {

@@ -1,5 +1,6 @@
 "use client";
 
+import { agreementPeriod, rateDestination } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -16,7 +17,6 @@ import {
   textLink,
 } from "@/components/ui";
 import { AgreementBadge } from "@/features/agreements/agreement-badge";
-import { destinationOf, periodOf } from "@/features/agreements/agreement-text";
 import { DecisionDialog } from "@/features/agreements/decision-dialog";
 import { EndDialog } from "@/features/agreements/end-dialog";
 import { ImpactPanel } from "@/features/agreements/impact-panel";
@@ -44,7 +44,7 @@ export default function AgreementPage() {
     <Page
       title={`سعر ${agreement.storeName ?? agreement.merchantName}`}
       back={back}
-      description={periodOf(agreement)}
+      description={agreementPeriod(agreement)}
       actions={
         <>
           <AgreementBadge state={agreement.state} />
@@ -84,7 +84,7 @@ export default function AgreementPage() {
                   key={`${rate.originBranchId}:${rate.areaId}:${rate.governorate}:${rate.isCenter}`}
                 >
                   <td>{rate.originBranchName ?? "كل الفروع"}</td>
-                  <td>{destinationOf(rate)}</td>
+                  <td>{rateDestination(rate)}</td>
                   <td className="font-semibold tabular-nums">{formatNumber(rate.fee)}</td>
                 </tr>
               ))}

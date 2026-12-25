@@ -1,0 +1,74 @@
+/** الشحنة وتاريخها مكتوبين للقارئ */
+import type { Change } from "./audit-text.ts";
+import type { ShipmentEvent, ShipmentSummary } from "./contracts/shipments.ts";
+import { formatNumber } from "./format.ts";
+import { GOVERNORATES, type Governorate } from "./governorates.ts";
+import { OPERATIONS } from "./shipment.ts";
+
+/** بعهدة من هي الآن */
+export function shipmentHolder(
+  s: Pick<ShipmentSummary, "holderType" | "holderName" | "currentBranchName">,
+): string {
+  switch (s.holderType) {
+    case "merchant":
+      return "عند التاجر";
+    case "branch":
+      return `مخزن ${s.currentBranchName}`;
+    case "customer":
+      return "استلمها الزبون";
+    case "none":
+      return "لا أحد";
+    case "courier":
+      return s.holderName ?? "مندوب لم يعد في النظام";
+  }
+}
+
+export function shipmentEventLabel(type: ShipmentEvent["type"]): string {
+  if (type === "create") return "أُنشئت الشحنة";
+  if (type === "edit") return "عُدّلت بياناتها";
+  return OPERATIONS[type].label;
+}
+
+type Values = Record<string, unknown>;
+
+const SHIPMENT_FIELD_LABELS: Record<string, string> = {
+  recipientName: "اسم الزبون",
+  recipientPhone: "الهاتف",
+  recipientPhone2: "الهاتف الثاني",
+  governorate: "المحافظة",
+  address: "العنوان",
+  codAmount: "المبلغ",
+  declaredValue: "قيمة البضاعة",
+  pieces: "القطع",
+  description: "الوصف",
+  notes: "الملاحظة",
+  allowOpen: "فتح الطرد",
+  fee: "الأجرة",
+};
+
+function shipmentValue(field: string, value: unknown): string {
+  if (value === null || value === undefined || value === "") return "فارغ";
+  if (value === true) return "يُسمح";
+  if (value === false) return "لا يُسمح";
+  if (typeof value === "number") return formatNumber(value);
+  if (field === "governorate") return GOVERNORATES[value as Governorate] ?? String(value);
+  return String(value);
+}
+
+export function shipmentChanges(details: ShipmentEvent["details"]): Change[] {
+  const before = details?.before as Values | undefined;
+  const after = details?.after as Values | undefined;
+  if (!before || !after) return [];
+  return Object.keys(after).flatMap((field) => {
+    const label = SHIPMENT_FIELD_LABELS[field];
+    if (label === undefined) return [];
+    return [
+      {
+        field,
+        label,
+        before: shipmentValue(field, before[field]),
+        after: shipmentValue(field, after[field]),
+      },
+    ];
+  });
+}
