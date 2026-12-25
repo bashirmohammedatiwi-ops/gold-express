@@ -10,10 +10,12 @@ export default defineConfig({
     baseURL: "http://localhost:3100",
     locale: "ar-IQ",
     trace: "retain-on-failure",
-    // لاستعمال متصفح مثبت مسبقاً بدل نسخة Playwright
-    ...(process.env.CHROMIUM_PATH
-      ? { launchOptions: { executablePath: process.env.CHROMIUM_PATH } }
-      : {}),
+    launchOptions: {
+      // أسماء الملفات المنزّلة عربية
+      env: { ...process.env, LC_ALL: "C.UTF-8" },
+      // لاستعمال متصفح مثبت مسبقاً بدل نسخة Playwright
+      ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }),
+    },
   },
   // الدخول أولاً، ثم تستعمل بقية الاختبارات جلستي المدير العام ومدير الفرع
   projects: [

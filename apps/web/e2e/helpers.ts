@@ -39,3 +39,20 @@ export async function setUpMfa(page: Page): Promise<string[]> {
 
 export const openSection = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "الأقسام" }).getByRole("link", { name }).click();
+
+/** يسجل شحنة لتاجر في النجف ويفتحها، ويعيد رقمها */
+export async function createShipment(page: Page): Promise<string> {
+  await page.goto("/shipments/new");
+  await page.getByLabel("التاجر", { exact: true }).fill("عطور الشرق");
+  await page.getByRole("button", { name: "عطور الشرق النجف" }).click();
+  await page.getByLabel("هاتف الزبون").fill("0770 555 1234");
+  await page.getByLabel("المحافظة").selectOption("najaf");
+  await page.getByLabel("المنطقة").selectOption({ label: "حي السلام" });
+  await expect(page.getByText(/5,000/).first()).toBeVisible();
+  await page.getByLabel("العنوان وأقرب نقطة دالة").fill("قرب المدرسة");
+  await page.getByLabel("المبلغ من الزبون").fill("45000");
+  await shot(page, "shipment-new", true);
+  await page.getByRole("button", { name: "حفظ وفتح الشحنة" }).click();
+  await page.waitForURL(/\/shipments\/\d{10}$/);
+  return page.url().slice(-10);
+}

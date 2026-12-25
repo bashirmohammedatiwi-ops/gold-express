@@ -36,7 +36,7 @@ test.describe("مدير الفرع", () => {
 
   test("يرى فرعه فقط، ويضيف موظفة ثم يوقفها فتخرج فوراً", async ({ page, browser }) => {
     await page.goto("/");
-    await expect(page.locator("header")).toContainText("فرع النجف");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("فرع النجف");
     await expect(page.getByRole("link", { name: "الفروع", exact: true })).toHaveCount(0);
     await shot(page, "home-branch", true);
 

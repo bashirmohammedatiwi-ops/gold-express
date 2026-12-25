@@ -1,0 +1,122 @@
+import { expect, type Page, test } from "@playwright/test";
+import { createShipment, MANAGER, openSection, shot } from "./helpers.ts";
+
+test.use({ storageState: MANAGER.session });
+
+/** جهاز المسح يكتب الرقم بسرعة ثم Enter، كأنه لوحة مفاتيح */
+async function scan(page: Page, code: string): Promise<void> {
+  await page.keyboard.type(code);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText(code);
+}
+
+/** أرقام ما لم يُمسح بعد في العمل المفتوح */
+async function waitingNumbers(page: Page): Promise<string[]> {
+  await page.getByRole("button", { name: /^الباقي/ }).click();
+  const numbers = page.getByRole("dialog").locator("bdi");
+  await expect(numbers.first()).toBeVisible();
+  const found = await numbers.allTextContents();
+  await page.keyboard.press("Escape");
+  return found;
+}
+
+test("التاجر يجلب شحنته، فيُدخلها المخزن بالمسح، والرقم الغريب يُرفض", async ({ page }) => {
+  const number = await createShipment(page);
+  await openSection(page, "المخزن");
+  await page
+    .getByRole("listitem")
+    .getByRole("button", { name: /أدخل ما وصل من التجار/ })
+    .click();
+  await expect(page.getByText("امسح أول شحنة")).toBeVisible();
+
+  await scan(page, "999999");
+  await expect(page.getByRole("status")).toContainText("لا توجد شحنة بهذا الرقم");
+  await shot(page, "scan-refused");
+  await scan(page, number);
+  await shot(page, "scan-accepted");
+  // إعادة المسح لا تزيد العدد
+  const counter = page.locator("footer .figure");
+  await expect(counter).toHaveText(/^1/);
+  await page.keyboard.type(number);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("مُسحت");
+  await expect(counter).toHaveText(/^1/);
+
+  await page.getByRole("button", { name: "إنهاء" }).click();
+  await expect(page).toHaveURL(/\/store$/);
+  await page.goto(`/shipments/${number}`);
+  await expect(page.getByText("في المخزن").first()).toBeVisible();
+});
+
+test("رحلة جديدة تُحمّل بالمسح ثم تنطلق", async ({ page }) => {
+  await page.goto("/store");
+  await page
+    .getByRole("button", { name: /^حمّل إلى فرع .*لم تُفتح لها رحلة/ })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("السائق").selectOption({ index: 1 });
+  await dialog.getByLabel("متى تصل؟").fill("2030-01-01T10:00");
+  await shot(page, "trip-new");
+  await dialog.getByRole("button", { name: "افتحها وابدأ التحميل" }).click();
+
+  await page.getByRole("button", { name: "ابدأ التحميل" }).click();
+  const [first = ""] = await waitingNumbers(page);
+  await scan(page, first);
+  await page.getByRole("button", { name: "إنهاء" }).click();
+  await expect(page).toHaveURL(/\/trips\/\d+$/);
+  await expect(page.locator("tbody")).toContainText(first);
+  await page.getByRole("button", { name: "انطلقت، ومعها 1" }).click();
+  await expect(page.getByText("وصلت من 1 شحنة")).toBeVisible();
+  await expect(page.getByRole("button", { name: /التحميل/ })).toHaveCount(0);
+  await shot(page, "trip");
+});
+
+test("المشرف يوزع بضغطة، ثم يغيّر المندوب", async ({ page }) => {
+  await page.goto("/");
+  await openSection(page, "التوزيع");
+  await shot(page, "dispatch", true);
+  await page.getByRole("button", { name: "وزّعها على من يعرف مناطقها" }).click();
+  await expect(page.getByRole("heading", { name: /^موزعة: / })).toBeVisible();
+  await expect(page.getByRole("button", { name: "وزّعها على من يعرف مناطقها" })).toHaveCount(0);
+
+  await page
+    .getByRole("button", { name: /^غيّر توزيع/ })
+    .first()
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await shot(page, "dispatch-move");
+});
+
+test("يوم المندوب يُقفل بعد مسح ما يبقى معه", async ({ page }) => {
+  await page.goto("/");
+  await openSection(page, "تأكيد الإقفال");
+  await page
+    .getByRole("link", { name: /معه [1-9]/ })
+    .first()
+    .click();
+  await expect(page.getByText("ما معه الآن")).toBeVisible();
+  await shot(page, "courier-day", true);
+
+  await page.getByRole("button", { name: /^امسح ما يبقى معه/ }).click();
+  for (const number of await waitingNumbers(page)) await scan(page, number);
+  await expect(page.getByRole("status")).toContainText("اكتملت");
+  await page.getByRole("button", { name: "إنهاء" }).click();
+  await page.getByRole("button", { name: /^أؤكد: \d+ أمامي$/ }).click();
+  await expect(page.getByText("أُقفل يومه، وبقي معه ما أمام الشاهد")).toBeVisible();
+  await shot(page, "courier-closed");
+});
+
+test("كل شاشة تُنزَّل Excel وPDF كما هي", async ({ page }) => {
+  await page.goto("/trips");
+  for (const [label, extension] of [
+    ["Excel", "xlsx"],
+    ["PDF", "pdf"],
+  ] as const) {
+    await page.getByRole("button", { name: "تنزيل Excel أو PDF" }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: new RegExp(`^${label}`) }).click();
+    expect((await download).suggestedFilename()).toMatch(new RegExp(`\\.${extension}$`));
+    await expect(page.getByRole("dialog")).toBeHidden();
+  }
+});

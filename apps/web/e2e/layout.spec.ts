@@ -1,13 +1,16 @@
-import { expect, test } from "@playwright/test";
-import { ADMIN, shot } from "./helpers.ts";
+import { expect, type Page, test } from "@playwright/test";
+import { ADMIN, MANAGER, shot } from "./helpers.ts";
 
-const PAGES = {
+const COMPANY_PAGES = {
   home: "/",
   branches: "/branches",
   branch: "/branches/7",
   shipments: "/shipments",
   "shipment-new": "/shipments/new",
-  operations: "/operations",
+  stations: "/stations",
+  trips: "/trips",
+  scans: "/scans",
+  cases: "/cases",
   merchants: "/merchants",
   merchant: "/merchants/31",
   agreements: "/agreements",
@@ -16,6 +19,7 @@ const PAGES = {
   users: "/users",
   "settings-prices": "/settings/prices",
   "settings-price-floors": "/settings/price-floors",
+  "settings-work-rules": "/settings/work-rules",
   "settings-areas": "/settings/areas",
   "settings-performance": "/settings/performance",
   "settings-roles": "/settings/roles",
@@ -23,29 +27,62 @@ const PAGES = {
   account: "/account",
 };
 
-test.use({ storageState: ADMIN.session });
+const BRANCH_PAGES = {
+  "branch-home": "/",
+  store: "/store",
+  bags: "/bags",
+  dispatch: "/dispatch",
+  couriers: "/couriers",
+  closing: "/closing",
+};
 
-for (const { look, width, height, theme } of [
+const LOOKS = [
   { look: "desktop", width: 1440, height: 900, theme: "light" },
   { look: "night", width: 1440, height: 900, theme: "dark" },
   { look: "phone", width: 360, height: 780, theme: "light" },
+];
+
+async function check(page: Page, name: string, errors: string[]): Promise<void> {
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect.soft(overflow, name).toBe(0);
+  expect.soft(errors, name).toEqual([]);
+  await shot(page, name, true);
+}
+
+/** pages تُفتح بعنوانها، وlists يُفتح أول صف فيها */
+for (const { user, session, pages, lists } of [
+  { user: "الإدارة", session: ADMIN.session, pages: COMPANY_PAGES, lists: { "/trips": "trip" } },
+  {
+    user: "الفرع",
+    session: MANAGER.session,
+    pages: BRANCH_PAGES,
+    lists: { "/couriers": "courier" },
+  },
 ]) {
-  test(`كل الصفحات بلا تمرير أفقي ولا خطأ: ${look}`, async ({ page }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
-    await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
-    await page.setViewportSize({ width, height });
-    for (const [name, path] of Object.entries(PAGES)) {
-      await page.goto(path);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await page.waitForLoadState("networkidle");
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect.soft(overflow, path).toBe(0);
-      await shot(page, `${look}-${name}`, true);
+  test.describe(user, () => {
+    test.use({ storageState: session });
+    for (const { look, width, height, theme } of LOOKS) {
+      test(`كل الصفحات بلا تمرير أفقي ولا خطأ: ${look}`, async ({ page }) => {
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+        await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+        await page.setViewportSize({ width, height });
+        for (const [name, path] of Object.entries(pages)) {
+          await page.goto(path);
+          await check(page, `${look}-${name}`, errors);
+        }
+        for (const [list, name] of Object.entries(lists)) {
+          await page.goto(list);
+          await page.locator(`tbody a[href^="${list}/"]`).first().click();
+          await page.waitForURL(`**${list}/*`);
+          await check(page, `${look}-${name}`, errors);
+        }
+      });
     }
-    expect(errors).toEqual([]);
   });
 }
