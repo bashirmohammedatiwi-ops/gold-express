@@ -17,14 +17,20 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { branchIdsOfRegion, escapeLike, IS_LATE, shipmentsInScope } from "../../lib/scope.ts";
+import {
+  branchIdsOfRegion,
+  escapeLike,
+  IS_LATE,
+  IS_OPEN,
+  shipmentsInScope,
+} from "../../lib/scope.ts";
 import { SUMMARY, toSummary, viewShipment } from "./shipment-view.ts";
 
 /**
  * كل طريق بحث له فهرسه، ونجمعها بـ union بدل or،
  * لأن or يدفع القاعدة أحياناً إلى المرور على ملايين الشحنات.
  */
-function matching(q: string): SQL {
+function matching(actor: Actor, q: string): SQL {
   const text = toLatinDigits(q);
   const compact = text.replace(/[\s-]/g, "");
   const phone = normalizeIraqiMobile(q);
@@ -39,13 +45,30 @@ function matching(q: string): SQL {
       order by id desc limit 500)`);
   }
   if (!/^\d+$/.test(compact) && text.length >= 2) {
-    paths.push(sql`select recent.id
-      from merchant_ids_named(${`%${escapeLike(text)}%`}) as m(id)
-      cross join lateral (
-        select s.id from shipments s where s.merchant_id = m.id order by s.id desc limit 500
-      ) recent`);
+    paths.push(...ofMerchantNamed(actor, `%${escapeLike(text)}%`));
   }
   return sql`(${sql.join(paths, sql` union `)})`;
+}
+
+/**
+ * آخر شحنات كل تاجر يطابق اسمه. لمن نطاقه أضيق من الشركة نبدأ من فروعه،
+ * وإلا مررنا على كل شحنات التاجر في الفروع الأخرى بحثاً عن القليل الذي يراه.
+ */
+function ofMerchantNamed(actor: Actor, name: string): SQL[] {
+  const latest = (merchantIds: SQL, where: SQL) => sql`select recent.id
+    from (${merchantIds}) as m(id)
+    cross join lateral (select s.id from shipments s
+      where s.merchant_id = m.id and ${where} order by s.id desc limit 500) recent`;
+  const named = sql`select * from merchant_ids_named(${name})`;
+  if (actor.scope === "company") return [latest(named, sql`true`)];
+  const mine = sql`select id from merchants where name ilike ${name} order by id desc limit 100`;
+  const branchIds = sql`any ((select app_branch_ids())::integer[])`;
+  return [
+    latest(mine, sql`s.origin_branch_id = ${branchIds}`),
+    latest(named, sql`s.destination_branch_id = ${branchIds}`),
+    sql`select id from shipments where current_branch_id = ${branchIds} and ${IS_OPEN}
+      and merchant_id in (${named})`,
+  ];
 }
 
 export class ShipmentReader {
@@ -60,7 +83,7 @@ export class ShipmentReader {
   list(actor: Actor, query: z.output<typeof shipmentListQuery>): Promise<ShipmentList> {
     return this.#db.asActor(actor, async (tx) => {
       const conditions: (SQL | undefined)[] = [shipmentsInScope(actor)];
-      if (query.q) conditions.push(inArray(shipments.id, matching(query.q)));
+      if (query.q) conditions.push(inArray(shipments.id, matching(actor, query.q)));
       if (query.status) conditions.push(eq(shipments.status, query.status));
       if (query.direction) conditions.push(eq(shipments.direction, query.direction));
       if (query.merchantId) conditions.push(eq(shipments.merchantId, query.merchantId));

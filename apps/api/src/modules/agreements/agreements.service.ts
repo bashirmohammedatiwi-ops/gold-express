@@ -31,7 +31,7 @@ const SHOWN: Record<z.output<typeof agreementListQuery>["show"], SQL | undefined
   all: undefined,
   pending: eq(agreements.status, "pending"),
   ending: sql`${IS_ACTIVE} and ${agreements.endsAt} < now() + ${NOTICE}`,
-  below_floor: sql`${IS_ACTIVE} and is_below_floor(${agreements.id})`,
+  below_floor: sql`${IS_ACTIVE} and ${agreements.id} in (select agreements_below_floor())`,
 };
 
 export class AgreementsService {

@@ -102,31 +102,52 @@ revoke all on function
 grant execute on function
   price_for(integer, integer, integer, integer, integer, timestamptz, integer) to dahab_app;
 --> statement-breakpoint
--- هل في الاتفاق سعر أقل من المسموح، أو وجهة بلا حد؟ السعر الموحد يُفحص على كل وجهة ومصدر يشملهما
-create function is_below_floor(p_agreement integer) returns boolean language sql stable as $$
-  with checked as (
-    select r.id, r.fee, (
-      select f.min_fee from price_floors f
-      where f.kind = 'delivery' and f.governorate = z.governorate and f.is_center = z.is_center
-        and (f.origin_branch_id is null or f.origin_branch_id = b.id)
-      order by f.origin_branch_id nulls last limit 1
-    ) as min_fee
-    from agreement_rates r
+-- الاتفاقات التي فيها سعر أقل من المسموح أو وجهة بلا حد: اتفاق واحد، أو كل السارية الآن.
+-- تُحسب كلها دفعة واحدة، لأن الرئيسية تعدّها. السعر الموحد يُفحص على كل وجهة ومصدر يشملهما
+create function agreements_below_floor(p_agreement integer default null)
+returns setof integer language sql stable as $$
+  with chosen as (
+    select a.id, a.return_fee from agreements a
+    where a.id = p_agreement or (p_agreement is null and a.status = 'agreed'
+      and a.starts_at <= now() and (a.ends_at is null or a.ends_at > now()))
+  ),
+  destinations as materialized (
+    select z.governorate, z.is_center, g.min_fee as general, s.highest, s.by_branch,
+      coalesce(s.branches, 0) = (select count(*) from branch_directory) as has_every_branch
+    from (select distinct governorate, is_center from areas where is_active) z
+    left join price_floors g on g.kind = 'delivery' and g.governorate = z.governorate
+      and g.is_center = z.is_center and g.origin_branch_id is null
     left join lateral (
-      select distinct a.governorate, a.is_center from areas a
-      where a.is_active and (r.area_id is null or r.area_id = a.id)
-        and (r.governorate is null or r.governorate = a.governorate)
-        and (r.is_center is null or r.is_center = a.is_center)
-    ) z on true
-    left join branch_directory b on r.origin_branch_id is null or r.origin_branch_id = b.id
-    where r.agreement_id = p_agreement
+      select max(f.min_fee) as highest, count(*) as branches,
+        jsonb_object_agg(f.origin_branch_id, f.min_fee) as by_branch
+      from price_floors f
+      where f.kind = 'delivery' and f.governorate = z.governorate and f.is_center = z.is_center
+        and f.origin_branch_id is not null
+      having count(*) > 0
+    ) s on true
+  ),
+  rates as (
+    select r.agreement_id, r.origin_branch_id, r.fee, r.area_id is not null and not a.is_active
+        as is_closed, coalesce(a.governorate, r.governorate) as governorate,
+      coalesce(a.is_center, r.is_center) as is_center
+    from chosen c
+    join agreement_rates r on r.agreement_id = c.id
+    left join areas a on a.id = r.area_id
   )
-  select exists (select 1 from checked where min_fee is null or fee < min_fee)
-    or exists (
-      select 1 from agreements a where a.id = p_agreement and a.return_fee is not null
-        and a.return_fee < coalesce(
-          (select f.min_fee from price_floors f where f.kind = 'return'), a.return_fee + 1)
-    )
+  select r.agreement_id from rates r
+  left join destinations d on not r.is_closed
+    and (r.governorate is null or r.governorate = d.governorate)
+    and (r.is_center is null or r.is_center = d.is_center)
+  where case
+    when d.governorate is null then true
+    when r.origin_branch_id is not null then coalesce(
+      r.fee < coalesce((d.by_branch ->> r.origin_branch_id::text)::bigint, d.general), true)
+    else coalesce(r.fee < d.highest, false)
+      or (not d.has_every_branch and coalesce(r.fee < d.general, true))
+  end
+  union
+  select c.id from chosen c where c.return_fee < coalesce(
+    (select f.min_fee from price_floors f where f.kind = 'return'), c.return_fee + 1)
 $$;
 --> statement-breakpoint
 create extension if not exists btree_gist;

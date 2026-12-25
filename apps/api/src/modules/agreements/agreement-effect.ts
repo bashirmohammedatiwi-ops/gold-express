@@ -72,7 +72,7 @@ export async function impactOf(tx: Tx, row: AgreementRow): Promise<AgreementImpa
     select
       count(distinct area_id) filter (where agreement_id = ${row.id})::int as covered,
       count(distinct area_id) filter (where after > before)::int as raised,
-      is_below_floor(${row.id}) as needs_company,
+      exists (select agreements_below_floor(${row.id}::int)) as needs_company,
       coalesce(sum(n), 0) as shipments,
       coalesce(sum(n * before), 0) as before,
       coalesce(sum(n * after), 0) as after,
