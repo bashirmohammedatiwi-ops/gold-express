@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  FAILURE_REASONS,
-  MAX_POSTPONE_DAYS,
-  OPERATIONS,
-  type Operation,
-  type Shipment,
-} from "@dahab/shared";
+import { FAILURE_REASONS, OPERATIONS, type Operation, type Shipment } from "@dahab/shared";
 import { useState } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import {
@@ -69,7 +63,6 @@ export function OperationDialog({
             name="postponedTo"
             type="date"
             min={isoDate(1)}
-            max={isoDate(MAX_POSTPONE_DAYS)}
             required
             error={errors.postponedTo}
           />

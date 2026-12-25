@@ -58,7 +58,7 @@ afterAll(() => w.close());
 
 let phone = 7_800_000_000;
 beforeEach(async () => {
-  await w.owner.query("truncate price_floors");
+  await w.owner.query("truncate price_floors, floor_requests");
   phone += 1;
   merchantId = (
     await ok(admin, "POST", "/api/merchants", {
@@ -114,14 +114,19 @@ const agree = async (over: Partial<AgreementInput>): Promise<number> => {
 };
 const quote = async (store: number, areaId = center) =>
   (await ok(admin, "POST", "/api/quotes", { merchantId, storeId: store, areaId })).fee;
+const setFloor = (body: object): Promise<{ waits: boolean }> =>
+  ok(admin, "PUT", "/api/price-floors", body);
+const decideFloor = async (cookie: string, approve = true, note = "") => {
+  const [request] = await ok(cookie, "GET", "/api/floor-requests");
+  return w.call(cookie, "POST", `/api/floor-requests/${request.id}/decision`, { approve, note });
+};
+/** يسري: يوافق شخص ثانٍ إذا احتاج */
+const agreedFloor = async (body: object) => {
+  const { waits } = await setFloor(body);
+  if (waits) expect((await decideFloor(otherAdmin)).statusCode).toBe(200);
+};
 const floor = (isCenter: boolean, minFee: number, governorate = "basra") =>
-  ok(admin, "PUT", "/api/price-floors", {
-    kind: "delivery",
-    originBranchId: null,
-    governorate,
-    isCenter,
-    minFee,
-  });
+  agreedFloor({ kind: "delivery", originBranchId: null, governorate, isCenter, minFee });
 const ship = (areaId: number, over: object = {}): Promise<Shipment> =>
   ok(ops, "POST", "/api/shipments", {
     requestId: randomUUID(),
@@ -254,7 +259,7 @@ describe("من يوافق", () => {
     const opened = await file(id);
     expect(opened.impact.needsCompany).toBe(true);
     expect(opened.rates[0]).toMatchObject({ areaId: center, governorate: "basra" });
-    await ok(admin, "PUT", "/api/price-floors", { kind: "return", minFee: 1000 });
+    await agreedFloor({ kind: "return", minFee: 1000 });
     expect((await file(id)).impact.needsCompany).toBe(true);
     const fair = await propose({ rates, returnFee: 1000 });
     expect((await file(fair)).impact.needsCompany).toBe(false);
@@ -392,10 +397,7 @@ describe("ربط التاجر بقائمة أسعار", () => {
     return id;
   };
   const floors = async () => {
-    for (const isCenter of [true, false]) {
-      const to = { originBranchId: null, governorate: "basra", isCenter };
-      await ok(admin, "PUT", "/api/price-floors", { kind: "delivery", ...to, minFee: 4000 });
-    }
+    for (const isCenter of [true, false]) await floor(isCenter, 4000);
   };
   const merchant = () => ok(admin, "GET", `/api/merchants/${merchantId}`);
   const answer = (cookie: string, approve = true, note = "") =>
@@ -450,7 +452,7 @@ describe("ما يُسجل للغد يُفحص اليوم", () => {
     return id;
   };
   const minimum = (minFee: number, originBranchId: number | null = null) =>
-    ok(admin, "PUT", "/api/price-floors", {
+    agreedFloor({
       kind: "delivery",
       originBranchId,
       governorate: "basra",
@@ -615,5 +617,51 @@ describe("السعر على الشحنة", () => {
     expect((await move(small.number, outskirts, {})).statusCode).toBe(422);
     const agreed = await move(small.number, outskirts, { merchantAgreed: true });
     expect(agreed.json().fee).toBe(5000);
+  });
+});
+
+describe("أقل سعر", () => {
+  const target = { kind: "delivery", originBranchId: null, governorate: "basra", isCenter: true };
+  const now = async () =>
+    (await ok(admin, "GET", "/api/price-floors")).map(({ minFee }: { minFee: number }) => minFee);
+
+  test("إنزاله وتحديده أول مرة ينتظران شخصاً ثانياً، ورفعه يسري فوراً", async () => {
+    expect(await setFloor({ ...target, minFee: 4000 })).toEqual({ waits: true });
+    expect(await now()).toEqual([]);
+    expect((await decideFloor(admin)).statusCode).toBe(403);
+    expect((await decideFloor(manager)).statusCode).toBe(403);
+    expect((await decideFloor(otherAdmin)).statusCode).toBe(200);
+    expect(await setFloor({ ...target, minFee: 4500 })).toEqual({ waits: false });
+
+    expect(await setFloor({ ...target, minFee: 50 })).toEqual({ waits: true });
+    expect(await now()).toEqual([4500]);
+    const again = await w.call(admin, "PUT", "/api/price-floors", { ...target, minFee: 60 });
+    expect(again.json().fields).toHaveProperty("minFee");
+    expect((await ok(otherAdmin, "GET", "/api/floor-requests"))[0]).toMatchObject({
+      minFee: 50,
+      currentFee: 4500,
+      isMine: false,
+    });
+    expect((await decideFloor(otherAdmin, false)).json().fields).toHaveProperty("note");
+    expect((await decideFloor(admin, false, "خطأ في الرقم")).statusCode).toBe(200);
+    expect(await now()).toEqual([4500]);
+  });
+
+  test("حد فرع أقل من حد كل الفروع إنزال أيضاً", async () => {
+    await agreedFloor({ ...target, minFee: 4000 });
+    const ofBranch = { ...target, originBranchId: w.najaf.id };
+    expect(await setFloor({ ...ofBranch, minFee: 100 })).toEqual({ waits: true });
+    expect((await decideFloor(otherAdmin)).statusCode).toBe(200);
+    expect(await setFloor({ ...ofBranch, minFee: 100 })).toEqual({ waits: false });
+    expect((await now()).sort()).toEqual([100, 4000]);
+  });
+
+  test("أثر الاتفاق يقول كم كانت الأجور بأقل سعر", async () => {
+    await floor(true, 4000);
+    await floor(false, 4000);
+    await ship(center);
+    const cheap = (await file(await propose({ rates: [to(3000)] }))).impact;
+    expect([cheap.shipments, cheap.after, cheap.atFloor]).toEqual([1, 3000, 4000]);
+    expect((await file(await propose({ rates: [to(4200)] }))).impact.atFloor).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import { formatNumber } from "@/lib/format";
 
 /** ما يراه صاحب القرار قبل الموافقة: أثر الاتفاق على شحنات التاجر في آخر 30 يوماً */
 export function ImpactPanel({ impact }: { impact: AgreementImpact }) {
-  const { shipments, before, after, general } = impact;
+  const { shipments, before, after, general, atFloor } = impact;
   return (
     <Panel>
       <PanelTitle aside={impact.needsCompany && <Badge tone="warn">تحت الحد</Badge>}>
@@ -25,6 +25,9 @@ export function ImpactPanel({ impact }: { impact: AgreementImpact }) {
             </p>
             <Row label="أجورها بأسعاره الحالية" value={formatNumber(before)} />
             <Row label="بهذا الاتفاق" value={formatNumber(after)} strong />
+            {atFloor !== null && (
+              <Row label="لو كان بأقل سعر مسموح" value={formatNumber(atFloor)} />
+            )}
             <Row label="بالسعر العام" value={formatNumber(general)} />
             <Row
               label={after < before ? "ينقص على الشركة" : "يزيد للشركة"}

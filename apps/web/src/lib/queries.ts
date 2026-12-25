@@ -7,6 +7,7 @@ import type {
   Branch,
   BranchBoard,
   BranchCourier,
+  FloorRequest,
   Me,
   MerchantFile,
   MerchantList,
@@ -87,6 +88,10 @@ export const pricesQuery = (priceListId: number | null) =>
 export const priceFloorsQuery = queryOptions({
   queryKey: ["price-floors"],
   queryFn: () => api<PriceFloor[]>("/price-floors"),
+});
+export const floorRequestsQuery = queryOptions({
+  queryKey: ["floor-requests"],
+  queryFn: () => api<FloorRequest[]>("/floor-requests"),
 });
 export const agreementCountsQuery = queryOptions({
   queryKey: ["agreements", "counts"],

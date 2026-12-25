@@ -2,7 +2,7 @@
 
 import { GOVERNORATES } from "@dahab/shared";
 import { BranchField } from "@/components/choices";
-import { Dialog, FormActions, fieldErrors, TextField } from "@/components/ui";
+import { Button, Dialog, FormActions, fieldErrors, Notice, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
 import { useSave } from "@/lib/queries";
@@ -14,12 +14,25 @@ export type FloorTarget = { minFee: number | undefined } & (
 );
 
 export function FloorDialog({ target, onClose }: { target: FloorTarget; onClose: () => void }) {
-  const save = useSave((body: object) => api("/price-floors", { method: "PUT", body }));
+  const save = useSave((body: object) =>
+    api<{ waits: boolean }>("/price-floors", { method: "PUT", body }),
+  );
   const errors = fieldErrors(save.error);
   const title =
     target.kind === "return"
       ? "أقل أجرة للراجع"
       : `أقل سعر: ${GOVERNORATES[target.governorate]}، ${zoneLabel(target.isCenter)}`;
+  if (save.data?.waits) {
+    return (
+      <Dialog title="ينتظر موافقة شخص ثانٍ" onClose={onClose}>
+        <Notice tone="warn">
+          إنزال الحد يسمح بأسعار كانت تحتاج موافقة، لذلك يبقى الحد الحالي حتى يوافق شخص آخر من
+          الإدارة العامة من هذه الصفحة.
+        </Notice>
+        <Button onClick={onClose}>فهمت</Button>
+      </Dialog>
+    );
+  }
   return (
     <Dialog title={title} onClose={onClose}>
       <form
@@ -35,7 +48,7 @@ export function FloorDialog({ target, onClose }: { target: FloorTarget; onClose:
                   originBranchId: numberOrNull(originBranchId),
                   minFee: Number(minFee),
                 };
-          save.mutate(body, { onSuccess: onClose });
+          save.mutate(body, { onSuccess: ({ waits }) => waits || onClose() });
         }}
         className="grid gap-4 sm:grid-cols-2"
       >

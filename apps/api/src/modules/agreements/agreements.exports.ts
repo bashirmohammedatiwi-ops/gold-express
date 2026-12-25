@@ -7,6 +7,7 @@ import {
   formatDateTime,
   GOVERNORATES,
   idText,
+  type PriceFloor,
   rateDestination,
 } from "@dahab/shared";
 import { z } from "zod";
@@ -31,6 +32,16 @@ const RATE: Column<Rate>[] = [
   { label: "من فرع", value: (r) => r.originBranchName ?? EVERY_BRANCH },
   { label: "إلى", width: 26, value: rateDestination },
   { label: "الأجرة (د.ع)", kind: "number", value: (r) => r.fee },
+];
+
+const FLOOR_TARGET: Column<PriceFloor>[] = [
+  { label: "النوع", value: (f) => (f.kind === "return" ? "أجرة الراجع" : "التوصيل") },
+  { label: "من فرع", value: (f) => f.originBranchName ?? EVERY_BRANCH },
+  {
+    label: "المحافظة",
+    value: (f) => (f.governorate ? GOVERNORATES[f.governorate] : "كل المحافظات"),
+  },
+  { label: "الموقع", value: (f) => (f.isCenter === null ? null : zoneName(f.isCenter)) },
 ];
 
 /** سطر لكل سعر، فيُفلتر الملف بالوجهة وبالتاجر */
@@ -120,17 +131,31 @@ export function agreementExports(
           sheet(
             "أقل سعر",
             [
-              { label: "النوع", value: (f) => (f.kind === "return" ? "أجرة الراجع" : "التوصيل") },
-              { label: "من فرع", value: (f) => f.originBranchName ?? EVERY_BRANCH },
-              {
-                label: "المحافظة",
-                value: (f) => (f.governorate ? GOVERNORATES[f.governorate] : "كل المحافظات"),
-              },
-              {
-                label: "الموقع",
-                value: (f) => (f.isCenter === null ? null : zoneName(f.isCenter)),
-              },
+              ...FLOOR_TARGET,
               { label: "أقل أجرة (د.ع)", kind: "number", width: 16, value: (f) => f.minFee },
+            ],
+            rows,
+          ),
+        ],
+      };
+    },
+  });
+  exporter.route(app, {
+    name: "floor-requests",
+    permissions: ["prices.read"],
+    query: z.object({}),
+    read: async (actor) => {
+      const rows = await floors.listRequests(actor);
+      return {
+        title: "حدود تنتظر الموافقة",
+        sheets: [
+          sheet(
+            "تنتظر الموافقة",
+            [
+              ...FLOOR_TARGET,
+              { label: "الحد الآن (د.ع)", kind: "number", width: 16, value: (f) => f.currentFee },
+              { label: "المطلوب (د.ع)", kind: "number", width: 16, value: (f) => f.minFee },
+              { label: "طلبه", width: 24, value: (f) => f.preparedByName },
             ],
             rows,
           ),

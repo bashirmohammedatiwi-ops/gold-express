@@ -43,6 +43,7 @@ export async function impactOf(tx: Tx, row: AgreementRow): Promise<AgreementImpa
     before: string;
     after: string;
     general: string;
+    at_floor: string | null;
   }>(sql`
     with senders as (
       select m.id as merchant_id, m.price_list_id, s.id as store_id,
@@ -56,7 +57,9 @@ export async function impactOf(tx: Tx, row: AgreementRow): Promise<AgreementImpa
       group by 1, 2
     ), compared as (
       select a.id as area_id, coalesce(v.n, 0) as n, old.fee as before, new.fee as after,
-        new.agreement_id, general.fee as general
+        new.agreement_id, general.fee as general,
+        case when new.agreement_id = ${row.id} then floor_of(s.origin, a.governorate, a.is_center)
+          else new.fee end as floor
       from senders s
       cross join areas a
       cross join (select ${at.toISOString()}::timestamptz as at) t
@@ -76,7 +79,9 @@ export async function impactOf(tx: Tx, row: AgreementRow): Promise<AgreementImpa
       coalesce(sum(n), 0) as shipments,
       coalesce(sum(n * before), 0) as before,
       coalesce(sum(n * after), 0) as after,
-      coalesce(sum(n * general), 0) as general
+      coalesce(sum(n * general), 0) as general,
+      case when bool_or(floor > after) and not bool_or(n > 0 and floor is null)
+        then sum(n * greatest(after, floor)) end as at_floor
     from compared`);
   const found = onlyRow(rows);
   return {
@@ -89,5 +94,6 @@ export async function impactOf(tx: Tx, row: AgreementRow): Promise<AgreementImpa
     before: Number(found.before),
     after: Number(found.after),
     general: Number(found.general),
+    atFloor: found.at_floor === null ? null : Number(found.at_floor),
   };
 }

@@ -77,6 +77,18 @@ export const priceFloorSchema = z.object({
   minFee: z.number().int(),
 });
 export type PriceFloor = z.infer<typeof priceFloorSchema>;
+/** waits: ينزل الحد أو يحدده لأول مرة، فينتظر موافقة شخص ثانٍ. الرفع يسري فوراً */
+export const priceFloorSetSchema = z.object({ waits: z.boolean() });
+export const floorRequestSchema = priceFloorSchema.extend({
+  id,
+  /** الحد الذي يعمل الآن. null إذا لم يُحدد حد */
+  currentFee: z.number().int().nullable(),
+  preparedByName: z.string(),
+  preparedAt: z.string(),
+  /** من طلبه لا يوافق عليه */
+  isMine: z.boolean(),
+});
+export type FloorRequest = z.infer<typeof floorRequestSchema>;
 
 /** أثر السعر المقترح على شحنات آخر 30 يوماً */
 export const pricePreviewSchema = z.object({

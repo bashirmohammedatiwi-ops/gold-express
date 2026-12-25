@@ -11,10 +11,11 @@ import { onlyRow, type Tx } from "../../db/client.ts";
 import { priceLists, priceRequests, type prices } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { invalidField, notFound } from "../../lib/errors.ts";
 import { branchNameOf } from "../../lib/scope.ts";
 import { zoneName } from "../areas/areas.service.ts";
 import { branchName } from "../organization/branches.service.ts";
+import { decisionOn } from "./approval.ts";
 
 type Target = Pick<
   typeof prices.$inferSelect,
@@ -93,12 +94,11 @@ export async function pendingPrices(tx: Tx, actor: Actor): Promise<PriceRequest[
   }));
 }
 
-/** من أعدّه يستطيع سحبه، ولا يوافق عليه */
 export async function decideRequest(
   tx: Tx,
   actor: Actor,
   id: number,
-  { approve, note }: z.output<typeof decisionBody>,
+  decision: z.output<typeof decisionBody>,
   meta: RequestMeta,
 ) {
   const [request] = await tx
@@ -107,18 +107,11 @@ export async function decideRequest(
     .where(eq(priceRequests.id, id))
     .for("update");
   if (!request) throw notFound("الطلب");
-  if (request.status !== "pending") throw new AppError(409, "already_decided", "بُتّ في هذا الطلب");
-  if (approve && request.preparedBy === actor.id) throw forbidden("يوافق عليه شخص غير من طلبه");
-  if (!approve && note === null) throw invalidField("note", "اكتب سبب الرفض");
   await tx
     .update(priceRequests)
-    .set({
-      status: approve ? "approved" : "rejected",
-      decidedBy: actor.id,
-      decidedAt: new Date(),
-      decisionNote: note,
-    })
+    .set(decisionOn(actor, request, decision))
     .where(eq(priceRequests.id, id));
+  const { approve, note } = decision;
   await writeAudit(tx, meta, {
     actor,
     action: approve ? "price.approved" : "price.rejected",

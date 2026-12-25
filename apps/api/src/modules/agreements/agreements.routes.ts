@@ -7,9 +7,11 @@ import {
   agreementListQuery,
   agreementListSchema,
   decisionBody,
+  floorRequestSchema,
   idParam,
   priceFloorBody,
   priceFloorSchema,
+  priceFloorSetSchema,
 } from "@dahab/shared";
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
@@ -88,10 +90,27 @@ export const agreementsModule: Module = {
       "/api/price-floors",
       {
         onRequest: allow("prices.write"),
-        schema: { body: priceFloorBody, response: { 200: ok } },
+        schema: { body: priceFloorBody, response: { 200: priceFloorSetSchema } },
+      },
+      async (request) => floors.set(actorOf(request), request.body, metaOf(request)),
+    );
+    app.get(
+      "/api/floor-requests",
+      {
+        onRequest: allow("prices.read"),
+        schema: { response: { 200: z.array(floorRequestSchema) } },
+      },
+      async (request) => floors.listRequests(actorOf(request)),
+    );
+    app.post(
+      "/api/floor-requests/:id/decision",
+      {
+        onRequest: allow("prices.write"),
+        schema: { params: idParam, body: decisionBody, response: { 200: ok } },
       },
       async (request) => {
-        await floors.set(actorOf(request), request.body, metaOf(request));
+        const { params, body } = request;
+        await floors.decide(actorOf(request), params.id, body, metaOf(request));
         return done;
       },
     );

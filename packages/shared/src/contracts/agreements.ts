@@ -72,6 +72,8 @@ export const agreementImpactSchema = z.object({
   before: z.number().int(),
   after: z.number().int(),
   general: z.number().int(),
+  /** لو رُفع ما نزل عن أقل سعر إليه. null إذا لم ينزل شيء، أو كانت وجهة منه بلا حد */
+  atFloor: z.number().int().nullable(),
 });
 export type AgreementImpact = z.infer<typeof agreementImpactSchema>;
 

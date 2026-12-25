@@ -127,7 +127,7 @@ export class LoginService {
     const key = mfaKey(actor.id);
     const failures = await this.#db.asSystem((tx) => reserveAttempt(tx, key));
     const audit = (action: "auth.locked" | "auth.mfa_failed") =>
-      this.#db.asSystem((tx) => writeAudit(tx, meta, { ...aboutSelf(actor), action }));
+      this.#db.asSystem((tx) => writeAudit(tx, meta, { ...aboutSelf(actor), actor: null, action }));
     if (failures > MAX_FAILURES) {
       if (failures === MAX_FAILURES + 1) await audit("auth.locked");
       throw tooMany();

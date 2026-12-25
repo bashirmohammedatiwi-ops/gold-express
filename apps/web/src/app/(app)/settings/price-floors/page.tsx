@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button, ListState, Notice, Panel, PanelTitle, Table } from "@/components/ui";
 import { DestinationGrid, EditableCell, zoneLabel } from "@/features/prices/destination-grid";
 import { FloorDialog, type FloorTarget } from "@/features/prices/floor-dialog";
+import { FloorRequestsPanel } from "@/features/prices/floor-requests-panel";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { branchesQuery, priceFloorsQuery, useMe } from "@/lib/queries";
 
@@ -39,6 +40,7 @@ export default function PriceFloorsPage() {
         لم تحدد له حداً، يحتاج موافقة الإدارة العامة. رفع الحد لا يغير اتفاقاً سارياً، بل يظهر في قائمة
         «تحت الحد».
       </Notice>
+      <FloorRequestsPanel />
       <Panel>
         <PanelTitle>أقل سعر توصيل، من كل الفروع (د.ع)</PanelTitle>
         <DestinationGrid
