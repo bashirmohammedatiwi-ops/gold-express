@@ -327,7 +327,7 @@ test("لوحة المسؤول: من يعمل، وما أنقذه، ومواعي�
   await w.owner.query("alter table follow_up_calls disable trigger user");
   await w.owner.query("update follow_up_calls set date = null");
   await w.owner.query(
-    `update follow_up_calls set date = current_date - 1 where id =
+    `update follow_up_calls set date = (now() at time zone 'Asia/Baghdad')::date - 1 where id =
       (select max(c.id) from follow_up_calls c join shipments s on s.id = c.shipment_id
         where s.number = $1)`,
     [kept],

@@ -14,7 +14,10 @@ const STILL_OUT = and(
   // خرجت أمس لا تصل يومها الثاني قبل الغد، مهما كان الإعداد
   lt(shipments.wentOutAt, sql`now() - interval '1 day'`),
   // موعد قادم يعني أن أحداً كلّم زبونها
-  or(isNull(shipments.postponedTo), sql`${shipments.postponedTo} < current_date`),
+  or(
+    isNull(shipments.postponedTo),
+    sql`${shipments.postponedTo} < (now() at time zone 'Asia/Baghdad')::date`,
+  ),
   sql`not exists (select 1 from ${followUps} where ${followUps.shipmentId} = ${shipments.id}
     and (${followUps.closedAt} is null or ${followUps.openedAt} > ${shipments.wentOutAt}))`,
 );
