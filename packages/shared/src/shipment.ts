@@ -91,6 +91,7 @@ export const OPERATION_CODES = [
   "declare_lost",
   "force_deliver",
   "correct_delivery",
+  "explain_off_hours",
 ] as const;
 export type Operation = (typeof OPERATION_CODES)[number];
 
@@ -274,6 +275,13 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
     position: "current",
     needs: "note",
   },
+  explain_off_hours: {
+    label: "توضيح تسليم خارج الدوام",
+    permissions: ["couriers.supervise"],
+    from: ["delivered"],
+    position: "current",
+    needs: "note",
+  },
 };
 
 /** ما يُطلب وحده على شحنة. غيرها ينفذه قسمه بعد فحوصه */
@@ -301,6 +309,8 @@ export interface ShipmentState {
   /** تأكد راجعها وهي مع المندوب. يتغير اتجاهها عندما تدخل المخزن */
   returnDecidedAt: Date | null;
   keepExtendedAt: Date | null;
+  /** سُلّمت ويوم المندوب غير مفتوح، وتنتظر توضيح المشرف */
+  offHoursAt: Date | null;
 }
 
 export type Refusal =
@@ -314,7 +324,8 @@ export type Refusal =
   | "already_there"
   | "not_there_yet"
   | "already_decided"
-  | "already_extended";
+  | "already_extended"
+  | "nothing_to_explain";
 
 /** أسباب واضحة لمن يمسح، بدل «خطأ» عام */
 export const REFUSAL_LABELS: Record<Refusal, string> = {
@@ -329,6 +340,7 @@ export const REFUSAL_LABELS: Record<Refusal, string> = {
   not_there_yet: "الشحنة لم تصل فرع الوجهة بعد",
   already_decided: "راجعها مؤكد، وينتظر دخولها المخزن",
   already_extended: "مُددت مرة في هذا الخروج، ولا تُمدد مرتين",
+  nothing_to_explain: "لا تنتظر توضيحاً",
 };
 
 /** الفرع الذي يجب أن تصله الشحنة في اتجاهها الحالي */
@@ -388,6 +400,8 @@ export function refusal(
       return s.returnDecidedAt ? "already_decided" : null;
     case "extend_keep":
       return s.keepExtendedAt ? "already_extended" : null;
+    case "explain_off_hours":
+      return s.offHoursAt ? null : "nothing_to_explain";
     case "load_transfer":
       if (target === null) return "needs_area";
       return target === s.currentBranchId ? "already_there" : null;

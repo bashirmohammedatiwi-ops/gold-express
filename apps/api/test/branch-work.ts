@@ -155,6 +155,7 @@ export async function createBranchWork() {
   const passDays = async (days: number) => {
     const back = `- interval '${days} days'`;
     await w.owner.query(`update shipments set went_out_at = went_out_at ${back},
+      status_changed_at = status_changed_at ${back},
       listed_at = listed_at ${back}, kept_at = kept_at ${back},
       attempt_failed_at = attempt_failed_at ${back}, not_reached_at = not_reached_at ${back},
       postponed_to = postponed_to - ${days}`);

@@ -1,6 +1,6 @@
 /** تنبيهات الفرع: تُقرأ من حال الشحنات والرحلات الآن، فلا تنبيه قديم ولا تنبيه يُنسى */
 import { type BranchAlert, type BranchAlertKind, daysKept } from "@dahab/shared";
-import { and, asc, eq, gte, isNull, lt, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db, Tx } from "../../db/client.ts";
 import { branches, cases, shipments, trips } from "../../db/schema/index.ts";
@@ -117,6 +117,11 @@ export class BranchAlertsService {
         unmatched_trips: await tripsWhere(
           tx,
           and(eq(trips.toBranchId, branchId), lt(trips.arrivedAt, hoursAgo(rules.openTripHours))),
+        ),
+        off_hours: await shipmentsWhere(
+          tx,
+          and(eq(shipments.currentBranchId, branchId), isNotNull(shipments.offHoursAt)),
+          shipments.offHoursAt,
         ),
         missing: await missingIn(tx, branchId),
         not_accepted: listed(

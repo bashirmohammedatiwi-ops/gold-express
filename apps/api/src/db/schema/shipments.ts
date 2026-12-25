@@ -125,6 +125,10 @@ export const shipments = pgTable(
     addressFailedAt: instant("address_failed_at"),
     failureReason: text("failure_reason", { enum: FAILURE_REASON_CODES }),
     postponedTo: date("postponed_to"),
+    /** مجموع أيام تأجيلها منذ إنشائها */
+    postponedDays: integer("postponed_days").notNull().default(0),
+    /** سُلّمت ويوم المندوب غير مفتوح. يُمسح عندما يوضح المشرف السبب، ويبقى في الخط الزمني */
+    offHoursAt: instant("off_hours_at"),
 
     createdAt: createdAt(),
     statusChangedAt: instant("status_changed_at").notNull().defaultNow(),
@@ -169,6 +173,9 @@ export const shipments = pgTable(
     index("shipments_open_idx")
       .on(t.currentBranchId, t.status, t.statusChangedAt)
       .where(isOpen(t.status)),
+    index("shipments_off_hours_idx")
+      .on(t.currentBranchId, t.offHoursAt)
+      .where(sql`${t.offHoursAt} is not null`),
     // مسلّمات اليوم لكل فرع ومندوب
     index("shipments_delivered_idx")
       .on(t.currentBranchId, t.statusChangedAt)

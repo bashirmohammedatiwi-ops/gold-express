@@ -33,6 +33,7 @@ import {
   updateSecrets,
 } from "../auth/secrets.ts";
 import { clearLoginAttempts, clearMfaAttempts } from "../auth/throttle.ts";
+import { assertHoldsNothing } from "../courier-days/duty.ts";
 import { canManage, describeUser, selectUsers, toView, type UserRecord } from "./user-record.ts";
 
 const secondPerson = () =>
@@ -122,6 +123,10 @@ export class UsersService {
       if (placement) {
         await this.#assertCanGrant(tx, actor, placement);
         await this.#assertNoTakeover(tx, actor, before, placement.role);
+        const { role, user } = before;
+        if (placement.role !== role.key || placement.branchId !== user.branchId) {
+          await assertHoldsNothing(tx, id);
+        }
       }
       const values = { ...fields, ...placement };
       if (Object.keys(values).length === 0) return toView(actor, before);

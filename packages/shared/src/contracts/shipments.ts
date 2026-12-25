@@ -164,6 +164,8 @@ export const shipmentListQuery = z.object({
   /** الشحنات التي بعهدة هذا المندوب الآن */
   courierId: z.uuid().optional(),
   needsArea: z.stringbool().optional(),
+  /** سُلّمت خارج دوام المندوب، وتنتظر توضيح المشرف */
+  offHours: z.stringbool().optional(),
   late: z.stringbool().optional(),
   cursor: z.coerce.number().int().positive().optional(),
 });

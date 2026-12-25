@@ -1,11 +1,14 @@
 /** أثر كل عملية: على الشحنة، وعلى خطها الزمني */
 import {
   addDays,
+  daysBetween,
   FAILURE_REASONS,
   formatDate,
   OPERATIONS,
   type Operation,
   type operationBody,
+  postponedSoFar,
+  postponeUntil,
   targetBranch,
   type Workplace,
 } from "@dahab/shared";
@@ -32,6 +35,8 @@ export interface Step {
   trip: typeof trips.$inferSelect | null;
   /** للتأجيل فقط، لأن حده إعداد لكل فرع */
   place: Workplace | null;
+  /** للتسليم فقط: يوم المندوب لم يبدأ أو أُقفل. يُقبل ويصل المشرف */
+  isOffHours: boolean;
 }
 
 /** ما يُنسى عندما تخرج الشحنة من عهدة المندوب أو تبدأ خروجاً جديداً */
@@ -127,6 +132,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         postponedTo: null,
         attemptFailedAt: null,
         wasForced: input.operation === "force_deliver",
+        offHoursAt: step.isOffHours ? now : null,
       };
     case "fail_attempt":
       return {
@@ -141,6 +147,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
       return {
         ...visited,
         postponedTo: input.postponedTo,
+        postponedDays: postponedDaysWith(row, step),
         failureReason: null,
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
@@ -181,8 +188,16 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         holderUserId: row.courierId,
         holderName: row.courierName,
         wasForced: false,
+        offHoursAt: null,
       };
+    case "explain_off_hours":
+      return { offHoursAt: null };
   }
+}
+
+function postponedDaysWith(row: ShipmentRow, { input: { postponedTo }, place }: Step): number {
+  if (!place || !postponedTo) throw new Error(`${row.number} is postponed with no date or branch`);
+  return postponedSoFar(row, place.today) + daysBetween(place.today, postponedTo);
 }
 
 /** ما كتبه المنفذ، وما سبق تسجيله للزيارة نفسها */
@@ -192,7 +207,14 @@ export function assertInput(row: ShipmentRow, { input, place }: Step): void {
   if (needs === "reason" && !input.reason) throw invalidField("reason", "اختر سبب عدم التسليم");
   if (needs === "date" && place) {
     const first = addDays(place.today, 1);
-    const last = addDays(place.today, place.rules.postponeDays);
+    const last = postponeUntil(row, place);
+    if (last === null) {
+      throw new AppError(
+        409,
+        "postpone_used",
+        `أُجّلت ${place.rules.postponeDays} أيام، وهو الحد. سجّل سبب عدم التسليم`,
+      );
+    }
     if (!input.postponedTo || input.postponedTo < first || input.postponedTo > last) {
       throw invalidField("postponedTo", `اختر موعداً قبل نهاية ${formatDate(last)}`);
     }
@@ -207,12 +229,16 @@ export function assertInput(row: ShipmentRow, { input, place }: Step): void {
 export function detailsOf(
   before: ShipmentRow,
   after: ShipmentRow,
-  { actor, courier, input, trip }: Step,
+  { actor, courier, input, trip, isOffHours }: Step,
 ): Record<string, unknown> | null {
   switch (input.operation) {
     case "deliver":
     case "force_deliver":
-      return { collected: after.codAmount, courier: before.holderName };
+      return {
+        collected: after.codAmount,
+        courier: before.holderName,
+        ...(isOffHours && { offHours: true }),
+      };
     case "correct_delivery":
       return { reversed: after.codAmount, courier: before.courierName };
     case "hand_over":

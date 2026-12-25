@@ -1,7 +1,6 @@
 /** يوم المندوب: يوافق على قائمته، ثم يُقفل أمام شاهد بعد أن يُعرف مكان كل شحنة */
 import {
   type acceptDayBody,
-  addDays,
   type CourierDay,
   can,
   isoDayOf,
@@ -21,6 +20,7 @@ import type { ShipmentHappening } from "../../lib/events.ts";
 import { branchName } from "../organization/branches.service.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { hasResult, needsResult, type ShipmentRow } from "../shipments/shipment-row.ts";
+import { assertDayNotSettled, holdCourier } from "./duty.ts";
 import {
   type CourierAtWork,
   heldBy,
@@ -215,7 +215,6 @@ async function view(tx: Tx, courier: CourierAtWork): Promise<CourierDay> {
     branchId: courier.branchId,
     branchName: await branchName(tx, courier.branchId),
     day: place.today,
-    postponeUntil: addDays(today(), place.rules.postponeDays),
     state: stateOf(courier),
     offer: {
       fresh,
@@ -232,8 +231,15 @@ async function view(tx: Tx, courier: CourierAtWork): Promise<CourierDay> {
   };
 }
 
-/** من تصله شحنة يبدأ يومه، حتى لو لم يوافق بعد، فلا يُنسى إقفاله */
-export async function followDays(tx: Tx, { type, after }: ShipmentHappening): Promise<void> {
+/** من تصله شحنة يبدأ يومه، حتى لو لم يوافق بعد، فلا يُنسى إقفاله. والتصحيح قبل الإقفال فقط */
+export async function followDays(
+  tx: Tx,
+  { type, before, after }: ShipmentHappening,
+): Promise<void> {
+  if (type === "correct_delivery" && before && after.holderUserId !== null) {
+    await holdCourier(tx, after.holderUserId);
+    return assertDayNotSettled(tx, after.holderUserId, before.statusChangedAt);
+  }
   if ((type !== "go_out" && type !== "hand_over") || after.holderUserId === null) return;
   const courierId = after.holderUserId;
   const { day, branchId, place } = await lockCourier(tx, courierId);

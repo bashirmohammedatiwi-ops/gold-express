@@ -23,10 +23,14 @@ export function shipmentHolder(
   }
 }
 
-export function shipmentEventLabel(type: ShipmentEvent["type"]): string {
+export function shipmentEventLabel({
+  type,
+  details,
+}: Pick<ShipmentEvent, "type" | "details">): string {
   if (type === "create") return "أُنشئت الشحنة";
   if (type === "edit") return "عُدّلت بياناتها";
-  return OPERATIONS[type].label;
+  const { label } = OPERATIONS[type];
+  return details?.offHours ? `${label} خارج الدوام` : label;
 }
 
 type Values = Record<string, unknown>;

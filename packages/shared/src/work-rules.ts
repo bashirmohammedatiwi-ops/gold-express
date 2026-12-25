@@ -9,7 +9,7 @@ interface NumberRule {
 }
 
 export const WORK_RULES = {
-  postponeDays: { label: "أبعد موعد للتأجيل", unit: "أيام", initial: 3, min: 1, max: 30 },
+  postponeDays: { label: "أيام التأجيل كلها للشحنة", unit: "أيام", initial: 3, min: 1, max: 30 },
   maxVisits: { label: "زيارات الشحنة قبل أن تعود", unit: "زيارات", initial: 3, min: 1, max: 10 },
   keepDays: { label: "بقاء الشحنة مع المندوب", unit: "أيام عمل", initial: 4, min: 1, max: 30 },
   keepWarnDay: { label: "تنبيه المتابعة في اليوم", unit: "من بقائها", initial: 3, min: 1, max: 30 },

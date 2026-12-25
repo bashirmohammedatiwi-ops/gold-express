@@ -32,6 +32,8 @@ export const heldShipmentSchema = z.object({
   value: z.number().int(),
   failureReason: z.enum(FAILURE_REASON_CODES).nullable(),
   postponedTo: z.string().nullable(),
+  /** آخر موعد يُقبل لها، أو null إذا انتهت أيام تأجيلها */
+  postponeUntil: z.string().nullable(),
   attempts: z.number().int(),
   /** ترتيب اليوم من أيام بقائها معه */
   dayNumber: z.number().int(),
@@ -54,8 +56,6 @@ export const courierDaySchema = z.object({
   branchName: z.string(),
   /** اليوم الذي يُقفل: اليوم، أو يوم سابق بقي مفتوحاً */
   day: z.string(),
-  /** آخر موعد يُقبل للتأجيل */
-  postponeUntil: z.string(),
   state: z.enum(DAY_STATES),
   /** ما ينتظر موافقته الآن: الجديد الذي مُسح له، والباقي معه وحل موعده */
   offer: z.object({ fresh: z.number().int(), kept: z.number().int(), amount: z.number().int() }),

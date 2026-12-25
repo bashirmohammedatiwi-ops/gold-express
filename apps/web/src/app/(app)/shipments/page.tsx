@@ -41,6 +41,7 @@ export default function ShipmentsPage() {
     "atBranchId",
     "late",
     "needsArea",
+    "offHours",
     "merchantId",
     "courierId",
     "stationId",
@@ -102,6 +103,12 @@ export default function ShipmentsPage() {
           onChange={(on) => setFilters({ needsArea: on ? "true" : "" })}
         >
           بلا منطقة
+        </Toggle>
+        <Toggle
+          pressed={filters.offHours === "true"}
+          onChange={(on) => setFilters({ offHours: on ? "true" : "" })}
+        >
+          خارج الدوام
         </Toggle>
         <Toggle
           pressed={filters.direction === "return"}

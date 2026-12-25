@@ -8,6 +8,7 @@ import {
   isoDayOf,
   type KeptSoFar,
   mustReturn,
+  postponeUntil,
   shipmentValue,
   type Workplace,
 } from "@dahab/shared";
@@ -19,6 +20,7 @@ import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { IS_MISSING } from "../cases/cases.service.ts";
 import { hasResult, type ShipmentRow } from "../shipments/shipment-row.ts";
+import { holdCourier } from "./duty.ts";
 
 type DayRow = typeof courierDays.$inferSelect;
 
@@ -36,7 +38,7 @@ export interface CourierAtWork {
 
 /** المندوب ويومه. القفل على سطره يمنع إقفالين أو موافقتين معاً */
 export async function lockCourier(tx: Tx, courierId: string): Promise<CourierAtWork> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${courierId}, 0))`);
+  await holdCourier(tx, courierId);
   const [courier] = await couriersWhere(tx, eq(users.id, courierId));
   if (!courier) throw notFound("المندوب");
   return courier;
@@ -154,6 +156,7 @@ export function viewHeld(
     value: shipmentValue(row),
     failureReason: row.failureReason,
     postponedTo: row.postponedTo,
+    postponeUntil: postponeUntil(row, { ...courier.place, today: isoDayOf(new Date()) }),
     attempts: row.attempts,
     dayNumber: daysKept(held, courier.place),
     isExtended: held.extended,

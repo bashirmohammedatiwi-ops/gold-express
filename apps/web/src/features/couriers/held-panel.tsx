@@ -23,11 +23,13 @@ const RESULTS: readonly Operation[] = ["fail_attempt", "postpone", "not_reached"
 
 /** ما يستطيع الشاهد فعله على شحنة واحدة أمامه */
 function actionsFor(
-  { needs, mustReturn, isExtended, isMissing, isKept }: HeldShipmentRow,
+  { needs, mustReturn, isExtended, isMissing, isKept, postponeUntil }: HeldShipmentRow,
   maySupervise: boolean,
 ): Operation[] {
   if (isMissing) return [];
-  if (needs === "result") return [...RESULTS];
+  if (needs === "result") {
+    return RESULTS.filter((operation) => operation !== "postpone" || postponeUntil !== null);
+  }
   if (needs === "return") {
     // المدة وحدها تُمدد. بقية الأسباب تعيد الشحنة مهما كان
     return mustReturn === "time_over" && !isExtended && maySupervise ? ["extend_keep"] : [];
@@ -41,7 +43,7 @@ export function HeldPanel({ day }: { day: CourierDay }) {
     day.state !== "closed" &&
     day.courierId !== me.id &&
     worksAt(me, day.branchId, "couriers.witness");
-  const [open, setOpen] = useState<{ number: string; operation: Operation }>();
+  const [open, setOpen] = useState<{ shipment: HeldShipmentRow; operation: Operation }>();
   const held = day.held.toSorted((a, b) => rank(a) - rank(b));
   return (
     <Panel>
@@ -65,7 +67,7 @@ export function HeldPanel({ day }: { day: CourierDay }) {
                     <Button
                       key={operation}
                       variant={operation === "report_missing" ? "quiet" : "secondary"}
-                      onClick={() => setOpen({ number: shipment.number, operation })}
+                      onClick={() => setOpen({ shipment, operation })}
                     >
                       {operation === "report_missing" ? "ليست أمامي" : OPERATIONS[operation].label}
                     </Button>
@@ -77,8 +79,9 @@ export function HeldPanel({ day }: { day: CourierDay }) {
       </Rows>
       {open && (
         <OperationDialog
-          {...open}
-          postponeUntil={day.postponeUntil}
+          number={open.shipment.number}
+          operation={open.operation}
+          postponeUntil={open.shipment.postponeUntil}
           onClose={() => setOpen(undefined)}
         />
       )}

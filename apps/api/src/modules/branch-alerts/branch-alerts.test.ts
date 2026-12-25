@@ -46,7 +46,7 @@ test("كل تنبيه يظهر من حاله، ويختفي عندما يُحل"
     late_trips: { count: 1, id: String(rows[0]?.id) },
     kept_long: { count: 1, id: held },
     not_reached: { count: 1, id: held },
-    idle: { count: 1, id: idle },
+    idle: { count: 2, id: idle },
     no_area: { count: 1, id: unclear },
   });
   await w.owner.query(

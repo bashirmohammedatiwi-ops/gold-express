@@ -9,6 +9,7 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { holdCourier, isAtWork } from "../courier-days/duty.ts";
 import { tripFor } from "../trips/trip-rules.ts";
 import {
   assertInput,
@@ -30,6 +31,8 @@ const resultOf = ({ number, status, direction, holderName }: ShipmentRow) => ({
 
 /** مندوب يعمل في هذا الفرع الآن */
 export async function courierAt(tx: Tx, id: string, branchId: number) {
+  // نقله إلى فرع آخر ينتظر حتى تصير الشحنة بعهدته، ثم يُرفض
+  await holdCourier(tx, id);
   const [courier] = await tx
     .select({ id: users.id, fullName: users.fullName })
     .from(users)
@@ -94,6 +97,7 @@ export class OperationsService {
       now: new Date(),
       trip,
       place: operation === "postpone" ? await workplaceOf(tx, row.currentBranchId) : null,
+      isOffHours: operation === "deliver" && !(await isAtWork(tx, actor.id)),
     };
     assertInput(row, step);
     const after = await this.#save(tx, row, step);

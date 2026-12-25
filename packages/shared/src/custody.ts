@@ -5,6 +5,7 @@
 import { formatMoney, formatNumber } from "./format.ts";
 import type { Direction, FailureReason } from "./shipment.ts";
 import {
+  addDays,
   daysBetween,
   dueWorkDay,
   nextWorkDay,
@@ -110,6 +111,25 @@ export function mustReturn(
 export const isDueToday = (s: HeldShipment, place: Workplace): boolean =>
   blockedFromVisit(s, place) === null &&
   (s.postponedTo === null || dueWorkDay(s.postponedTo, place.calendar) <= place.today);
+
+/**
+ * أيام تأجيلها كلها حتى اليوم. الموعد الذي لم يحل بعد يُحسب منه ما مضى فقط،
+ * فتقديمه أو تغييره لا يُحسب تأجيلاً ثانياً.
+ */
+export const postponedSoFar = (
+  { postponedDays, postponedTo }: { postponedDays: number; postponedTo: string | null },
+  today: string,
+): number =>
+  postponedDays - (postponedTo === null ? 0 : Math.max(0, daysBetween(today, postponedTo)));
+
+/** آخر موعد يُقبل لها، أو null إذا انتهت أيام تأجيلها */
+export function postponeUntil(
+  s: { postponedDays: number; postponedTo: string | null },
+  { rules, today }: Pick<Workplace, "rules" | "today">,
+): string | null {
+  const left = rules.postponeDays - postponedSoFar(s, today);
+  return left > 0 ? addDays(today, left) : null;
+}
 
 /** ما ثُبّت بقاؤه مع المندوب في هذا الإقفال */
 export interface KeptSoFar {

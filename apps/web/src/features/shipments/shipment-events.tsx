@@ -17,7 +17,7 @@ export function ShipmentEvents({ events }: { events: ShipmentEvent[] }) {
           <li key={event.id} className="flex flex-wrap justify-between gap-x-6 gap-y-1 px-5 py-3.5">
             <div className="min-w-0">
               <p className="font-semibold">
-                {shipmentEventLabel(event.type)}
+                {shipmentEventLabel(event)}
                 {event.reason && `: ${FAILURE_REASONS[event.reason]}`}
               </p>
               <p className="text-xs text-muted">

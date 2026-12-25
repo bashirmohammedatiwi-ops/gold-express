@@ -26,7 +26,7 @@ export function OperationDialog({
   number: string;
   operation: Operation;
   /** أبعد موعد يقبله الفرع، حيث يُعرف قبل الإرسال */
-  postponeUntil?: string;
+  postponeUntil?: string | null;
   onClose: () => void;
 }) {
   const { label, needs } = OPERATIONS[operation];
@@ -66,7 +66,7 @@ export function OperationDialog({
             name="postponedTo"
             type="date"
             min={isoDate(1)}
-            max={postponeUntil}
+            max={postponeUntil ?? undefined}
             required
             error={errors.postponedTo}
           />

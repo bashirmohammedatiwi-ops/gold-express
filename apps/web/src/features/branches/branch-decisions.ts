@@ -55,6 +55,13 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     href: (branchId) => `/cases?branchId=${branchId}`,
     one: shipment,
   },
+  off_hours: {
+    icon: Clock,
+    tone: "bad",
+    action: "وضّحها",
+    href: (branchId) => `/shipments?status=delivered&offHours=true&atBranchId=${branchId}`,
+    one: shipment,
+  },
   not_accepted: { icon: UserRoundX, tone: "warn", action: "راجعهم", href: couriers, one: courier },
   kept_long: { icon: Clock, tone: "warn", action: "راجعها", href: couriers, one: shipment },
   not_reached: { icon: Clock, tone: "warn", action: "راجعها", href: couriers, one: shipment },

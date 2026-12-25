@@ -9,7 +9,7 @@ import {
   type shipmentListQuery,
   toLatinDigits,
 } from "@dahab/shared";
-import { and, asc, desc, eq, inArray, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
@@ -111,6 +111,7 @@ export class ShipmentReader {
       if (query.direction) conditions.push(eq(shipments.direction, query.direction));
       if (query.merchantId) conditions.push(eq(shipments.merchantId, query.merchantId));
       if (query.needsArea) conditions.push(isNull(shipments.areaId));
+      if (query.offHours) conditions.push(isNotNull(shipments.offHoursAt));
       if (query.branchId) {
         conditions.push(
           or(

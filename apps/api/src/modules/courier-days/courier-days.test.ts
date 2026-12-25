@@ -1,3 +1,4 @@
+import type { BranchAlert } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
 import type { Person } from "../../../test/world.ts";
@@ -231,5 +232,113 @@ describe("حدود ما يبقى مع المندوب", () => {
     const back = await w.scanAll(w.cookies.store, "back", [number], { courierId: courier.id });
     expect(back.place).toEqual({ kind: "transfer", name: "النجف" });
     expect((await w.get(number)).direction).toBe("return");
+  });
+});
+
+describe("خارج يوم المندوب المفتوح", () => {
+  const alerts = async () =>
+    (
+      await w.must<BranchAlert[]>(
+        w.cookies.supervisor,
+        "GET",
+        `/api/branch-alerts?branchId=${w.basra.id}`,
+      )
+    ).find(({ kind }) => kind === "off_hours");
+  const lastEvent = async (number: string) => (await w.get(number)).events.at(-1);
+
+  test("تسليم قبل الموافقة أو بعد الإقفال يُقبل بعلامة، ويصل المشرف حتى يوضحه", async () => {
+    await w.owner.query("update shipments set off_hours_at = null");
+    const [early, onTime, late] = [await w.stored(), await w.stored(), await w.stored()];
+    await w.goOut(courier, early, onTime, late);
+    await w.mustAct(w.cookies.courier, early, "deliver");
+    expect((await lastEvent(early))?.details).toMatchObject({ offHours: true });
+    await w.accept(courier);
+    await w.mustAct(w.cookies.courier, onTime, "deliver");
+    expect((await lastEvent(onTime))?.details).not.toHaveProperty("offHours");
+    await w.mustAct(w.cookies.courier, late, "fail_attempt", { reason: "no_answer" });
+    await keep(late);
+    expect((await w.closeDay(courier)).statusCode).toBe(200);
+    await w.mustAct(w.cookies.courier, late, "deliver");
+    expect(await alerts()).toMatchObject({ count: 2, first: [{ id: early }, { id: late }] });
+
+    const explain = (cookie: string, number: string, over = {}) =>
+      w.act(cookie, number, "explain_off_hours", { note: "أذنت له بالهاتف", ...over });
+    expect((await explain(w.cookies.courier, late)).statusCode).toBe(403);
+    expect((await explain(w.cookies.supervisor, late, { note: undefined })).statusCode).toBe(422);
+    expect((await explain(w.cookies.supervisor, onTime)).json().code).toBe("nothing_to_explain");
+    for (const number of [early, late]) {
+      expect((await explain(w.cookies.supervisor, number)).statusCode).toBe(200);
+    }
+    expect(await alerts()).toBeUndefined();
+  });
+
+  test("التسليم يُصحح قبل الإقفال فقط. وما سُلّم بعده يبقى تصحيحه مفتوحاً حتى الإقفال التالي", async () => {
+    const [first, second, late] = [await w.stored(), await w.stored(), await w.stored()];
+    const correct = (number: string) =>
+      w.act(w.cookies.manager, number, "correct_delivery", { note: "لم يستلمها" });
+    await w.goOut(courier, first, second, late);
+    await w.accept(courier);
+    await w.mustAct(w.cookies.courier, first, "deliver");
+    await w.mustAct(w.cookies.courier, second, "deliver");
+    expect((await correct(first)).statusCode).toBe(200);
+    for (const number of [first, late]) {
+      await w.mustAct(w.cookies.courier, number, "fail_attempt", { reason: "no_answer" });
+    }
+    await keep(first, late);
+    expect((await w.closeDay(courier)).statusCode).toBe(200);
+    expect((await correct(second)).json().code).toBe("day_closed");
+    await w.mustAct(w.cookies.courier, late, "deliver");
+    expect((await correct(late)).statusCode).toBe(200);
+    await w.passDays(2);
+    expect((await correct(second)).json().code).toBe("day_closed");
+    expect((await w.get(second)).status).toBe("delivered");
+  });
+
+  test("أيام التأجيل مجموع للشحنة كلها، وتغيير الموعد نفسه لا يُحسب مرتين", async () => {
+    const number = await w.stored();
+    const postpone = (days: number) =>
+      w.act(w.cookies.witness, number, "postpone", {
+        courierId: courier.id,
+        postponedTo: inDays(days),
+      });
+    await w.goOut(courier, number);
+    expect((await postpone(4)).statusCode).toBe(422);
+    expect((await postpone(3)).statusCode).toBe(200);
+    expect((await postpone(2)).statusCode).toBe(200);
+    expect((await w.day(courier)).held[0]?.postponeUntil).toBe(inDays(3));
+    await w.passDays(2);
+    expect((await postpone(2)).statusCode).toBe(422);
+    expect((await postpone(1)).statusCode).toBe(200);
+    await w.passDays(1);
+    expect((await postpone(1)).json().code).toBe("postpone_used");
+    expect((await w.day(courier)).held[0]?.postponeUntil).toBeNull();
+  });
+});
+
+describe("نقل المندوب", () => {
+  const change = (placement: object) =>
+    w.call(w.cookies.admin, "PATCH", `/api/users/${courier.id}`, {
+      placement: {
+        role: "courier",
+        scope: "branch",
+        regionId: null,
+        branchId: w.basra.id,
+        stationId: null,
+        ...placement,
+      },
+    });
+
+  test("لا يُنقل ولا يتغير دوره وبعهدته شحنة أو يومه مفتوح، ويُنقل بعدهما", async () => {
+    const number = await w.stored();
+    await w.goOut(courier, number);
+    const elsewhere = { branchId: w.mosul.id };
+    expect((await change(elsewhere)).json().code).toBe("holds_shipments");
+    expect((await change({ role: "operations" })).json().code).toBe("holds_shipments");
+    await w.mustAct(w.cookies.courier, number, "deliver");
+    expect((await change(elsewhere)).json().code).toBe("day_open");
+    expect((await w.closeDay(courier)).statusCode).toBe(200);
+    expect((await change(elsewhere)).statusCode).toBe(200);
+    expect((await change({})).statusCode).toBe(200);
+    w.cookies.courier = await w.signIn(courier);
   });
 });

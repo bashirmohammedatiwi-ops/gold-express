@@ -58,7 +58,7 @@ const LIST: Column<ShipmentSummary>[] = [
 
 const EVENTS: Column<ShipmentEvent>[] = [
   { label: "الوقت", kind: "moment", value: (e) => e.at },
-  { label: "ما حدث", width: 24, value: (e) => shipmentEventLabel(e.type) },
+  { label: "ما حدث", width: 24, value: shipmentEventLabel },
   { label: "من", value: (e) => e.actorName },
   { label: "الفرع", width: 16, value: (e) => e.branchName },
   {
@@ -114,6 +114,7 @@ export function shipmentExports(app: App, exporter: Exporter, reader: ShipmentRe
       ["بعهدة المندوب", named("user", query.courierId)],
       ["متأخرة", query.late ? "نعم" : undefined],
       ["بلا منطقة", query.needsArea ? "نعم" : undefined],
+      ["خارج الدوام", query.offHours ? "تنتظر توضيحاً" : undefined],
     ],
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await reader.list(actor, query, maxRows);
