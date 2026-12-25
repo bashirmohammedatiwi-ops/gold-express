@@ -85,7 +85,9 @@ cross join lateral (values
   (5, 'load_transfer', 'in_transit', 'forward', p.origin, 'courier',
     p.out_at - interval '1 day', p.fate <> 'cancelled' and p.origin <> p.destination),
   (6, 'arrive', 'at_warehouse', 'forward', p.destination, 'operations',
-    p.out_at - interval '14 hours', p.fate <> 'cancelled' and p.origin <> p.destination),
+    -- بعضها يصل مساءً وبعضها فجراً، ففي كل ساعة رحلة في الطريق
+    p.out_at - interval '1 hour' - p.size * interval '13 hours',
+    p.fate <> 'cancelled' and p.origin <> p.destination),
   (7, 'declare_lost', 'lost', 'forward', p.destination, 'support',
     p.out_at + interval '3 days', p.fate = 'lost'),
   (8, 'go_out', 'out_for_delivery', 'forward', p.destination, 'courier',
