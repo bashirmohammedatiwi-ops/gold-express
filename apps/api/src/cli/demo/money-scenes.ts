@@ -3,6 +3,7 @@ import { isoDayOf, notesOf } from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { balance } from "../../lib/ledger.ts";
+import { AdvancesService } from "../../modules/advances/advances.service.ts";
 import { BoxFlagsService } from "../../modules/branch-cash/box-flags.service.ts";
 import { ClosingsService } from "../../modules/cash/closings.service.ts";
 import { cashDesk } from "../../modules/cash/desk.ts";
@@ -11,6 +12,7 @@ import { ExpensesService } from "../../modules/expenses/expenses.service.ts";
 import { checkLedger } from "../../modules/ledger-checks/nightly.ts";
 import { PayoutsService } from "../../modules/payouts/payouts.service.ts";
 import { TransfersService } from "../../modules/transfers/transfers.service.ts";
+import { WorkRulesService } from "../../modules/work-rules/work-rules.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
 
@@ -54,6 +56,7 @@ export async function addMoneyScenes(
   await addExpenses(scene);
   await addFlag(scene);
   await addEarlyPay(scene, merchantIds);
+  await addAdvances(scene, merchantIds);
   // يثبت أن ما كُتب جملة واحدة متوازن، ويظهر في شاشة الفحص
   const results = await db.asSystem((tx) => checkLedger(tx, isoDayOf(new Date())));
   const wrong = results.filter(({ failures }) => failures > 0);
@@ -145,4 +148,35 @@ async function addEarlyPay(scene: Scene, merchantIds: number[]): Promise<void> {
   const { id } = await earlyPays.request(manager, active, terms, META);
   await earlyPays.approve(admin, id, { ceiling: CEILING, note: "تاجر معروف منذ سنوات" }, META);
   await earlyPays.request(manager, requested, terms, META);
+}
+
+/** مفتوحة هنا للتجربة وحدها: تاجر يسدد سلفته، وآخر ينتظر طلبه الإدارة */
+async function addAdvances(scene: Scene, merchantIds: number[]): Promise<void> {
+  const { db, admin, manager, cashier, najafId } = scene;
+  const advances = new AdvancesService(db);
+  const [, , , open, requested] = merchantIds;
+  if (!open || !requested) throw new Error("demo needs five merchants");
+  // في التجربة عشرة أيام فقط، فلا يبلغ تاجر مئة شحنة
+  await new WorkRulesService(db).set(
+    admin,
+    { branchId: najafId, rules: { advanceHistory: 30 }, daysOff: null },
+    META,
+  );
+  await advances.setLimit(admin, COMPANY_LIMIT, META);
+  const ask = async (merchantId: number) => {
+    await advances.setTerms(admin, merchantId, { ceiling: 3_000_000, note: "تاجر معروف" }, META);
+    const amount = (await advances.ofMerchant(admin, merchantId)).quote?.ceiling ?? 0;
+    const note = "شحناته ثابتة ويريد أن يشتري بضاعة الموسم";
+    return advances.request(manager, merchantId, { amount, note }, META);
+  };
+  const { id, amount } = await ask(open);
+  await advances.step(admin, id, { step: "approve", amount, note: null }, META);
+  await advances.step(
+    cashier,
+    id,
+    { step: "pay", amount, paper: "S-114", receiverName: "سيف كاظم" },
+    META,
+  );
+  await advances.step(cashier, id, { step: "repay", amount: 25_000, remaining: amount }, META);
+  await ask(requested);
 }
