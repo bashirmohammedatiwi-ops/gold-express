@@ -12,7 +12,10 @@ import type {
   CourierLeave,
   CourierRow,
   Dispatch,
+  FollowUp,
+  FollowUpBoard,
   MissingItem,
+  NextFollowUp,
   ScanSession,
   ScanSessionRow,
   StoreWorkItem,
@@ -46,6 +49,21 @@ export const listQuery = <T, Cursor extends number | string = number>(
 export const tripsQuery = (filters: Filters) => listQuery<Trip>("trips", filters);
 export const scanSessionsQuery = (filters: Filters) =>
   listQuery<ScanSessionRow>("scan-sessions", filters);
+export const followUpsQuery = (filters: Filters) => ({
+  ...listQuery<FollowUp, string>("follow-ups", filters),
+  ...LIVE,
+});
+export const followUpBoardQuery = (branchId: string) =>
+  queryOptions({
+    queryKey: ["follow-ups", "board", branchId],
+    queryFn: () => api<FollowUpBoard>(`/follow-up-board${queryString({ branchId })}`),
+    ...LIVE,
+  });
+export const myFollowUpQuery = queryOptions({
+  queryKey: ["follow-ups", "mine"],
+  queryFn: () => api<NextFollowUp>("/follow-ups/mine"),
+  ...LIVE,
+});
 export const casesQuery = (filters: Filters) => listQuery<Case, string>("cases", filters);
 export const caseCountsQuery = (branchId: string | number) =>
   queryOptions({

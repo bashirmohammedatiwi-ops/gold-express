@@ -7,6 +7,7 @@ import {
   House,
   type LucideIcon,
   Package,
+  PhoneCall,
   Route,
   ScanBarcode,
   SlidersHorizontal,
@@ -112,7 +113,7 @@ const problems: Section = {
   label: "المشاكل",
   icon: Headset,
   needsAny: ["shipments.read"],
-  covers: ["/compensations"],
+  covers: ["/compensations", "/follow-ups"],
 };
 const money: Section = {
   href: "/money",
@@ -211,6 +212,24 @@ const CASHIER: readonly Section[] = [
   problems,
 ];
 
+/** متابعة الشحنات المتعثرة: مهمة بعد مهمة */
+const FOLLOW: readonly Section[] = [
+  {
+    href: "/follow-ups/task",
+    label: "المهمة الآن",
+    icon: PhoneCall,
+    needsAny: ["shipments.follow_up"],
+    covers: ["/follow-ups"],
+  },
+  shipments,
+  { ...problems, covers: ["/compensations"] },
+  merchants,
+];
+
+/** يتابع ولا يدير أحداً */
+export const worksInFollowUp = (me: Me["user"]): boolean =>
+  can(me, "shipments.follow_up") && !can(me, "users.read");
+
 /** موظف المخزن: يمسح ويشهد، ولا يدير الفرع. أول شاشته قائمة عمله */
 export const worksInStore = (me: Me["user"]): boolean =>
   me.scope === "branch" && can(me, "shipments.store") && !can(me, "couriers.supervise");
@@ -225,6 +244,7 @@ const permitted = <T extends { needsAny: readonly Permission[] }>(
 ) => all.filter(({ needsAny }) => needsAny.some((permission) => can(me, permission)));
 
 function menuOf(me: Me["user"]): readonly Section[] {
+  if (worksInFollowUp(me)) return FOLLOW;
   if (me.scope !== "branch") return COMPANY;
   if (worksAtCashDesk(me)) return CASHIER;
   return worksInStore(me) ? STORE : BRANCH;
@@ -258,6 +278,7 @@ export const STORE_TABS: readonly Tab[] = [
   { href: "/stations", label: "المحطات", needsAny: ["branches.read"] },
 ];
 export const PROBLEM_TABS: readonly Tab[] = [
+  { href: "/follow-ups", label: "المتابعة", needsAny: ["shipments.follow_up"] },
   { href: "/cases", label: "القضايا", needsAny: ["shipments.read"] },
   {
     href: "/compensations",

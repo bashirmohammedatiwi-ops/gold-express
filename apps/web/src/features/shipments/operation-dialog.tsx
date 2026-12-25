@@ -21,12 +21,14 @@ export function OperationDialog({
   number,
   operation,
   postponeUntil,
+  onDone,
   onClose,
 }: {
   number: string;
   operation: Operation;
   /** أبعد موعد يقبله الفرع، حيث يُعرف قبل الإرسال */
   postponeUntil?: string | null;
+  onDone?: () => void;
   onClose: () => void;
 }) {
   const { label, needs } = OPERATIONS[operation];
@@ -43,7 +45,12 @@ export function OperationDialog({
           const { note, ...fields } = formObject(event);
           save.mutate(
             { requestId, operation, ...fields, ...(note ? { note } : {}) },
-            { onSuccess: onClose },
+            {
+              onSuccess: () => {
+                onDone?.();
+                onClose();
+              },
+            },
           );
         }}
         className="grid gap-4"

@@ -1,17 +1,24 @@
 "use client";
 
+import type { Me } from "@dahab/shared";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BranchBoard } from "@/features/branches/branch-board";
 import { CompanyBoard } from "@/features/home/company-board";
-import { worksAtCashDesk, worksInStore } from "@/lib/nav";
+import { worksAtCashDesk, worksInFollowUp, worksInStore } from "@/lib/nav";
 import { useMe } from "@/lib/queries";
 
-/** لكل عمل رئيسيته: المخزن قائمة المسح، والمحاسب نقد المندوبين، والفرع يومه، وما فوقه لوحة الشركة */
+function workOf(me: Me["user"]): string | null {
+  if (worksInFollowUp(me)) return "/follow-ups/task";
+  if (worksInStore(me)) return "/store";
+  return worksAtCashDesk(me) ? "/cash" : null;
+}
+
+/** لكل عمل رئيسيته: المتابعة مهمتها، والمخزن قائمة المسح، والمحاسب نقد المندوبين، والفرع يومه، وما فوقه لوحة الشركة */
 export default function HomePage() {
   const me = useMe();
   const router = useRouter();
-  const work = worksInStore(me) ? "/store" : worksAtCashDesk(me) ? "/cash" : null;
+  const work = workOf(me);
   useEffect(() => {
     if (work) router.replace(work);
   }, [work, router]);

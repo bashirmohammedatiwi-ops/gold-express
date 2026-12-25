@@ -12,6 +12,8 @@ const COMPANY_PAGES = {
   scans: "/scans",
   cases: "/cases",
   compensations: "/compensations",
+  "follow-ups": "/follow-ups",
+  "follow-task": "/follow-ups/task",
   merchants: "/merchants",
   merchant: "/merchants/31",
   agreements: "/agreements",
@@ -48,6 +50,7 @@ const BRANCH_PAGES = {
   remit: "/remit",
   "branch-days": "/branch-days",
   "branch-cases": "/cases",
+  "branch-follow-ups": "/follow-ups",
   case: "/cases/1",
   "case-claim": "/cases/5",
 };

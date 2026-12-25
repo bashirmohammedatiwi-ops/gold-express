@@ -3,6 +3,7 @@
 import { OPERATIONS, type Operation, type Shipment } from "@dahab/shared";
 import { useState } from "react";
 import { Button, Panel, PanelTitle } from "@/components/ui";
+import { ShipmentCalls } from "@/features/follow-ups/shipment-calls";
 import { OperationDialog } from "./operation-dialog";
 
 const DANGEROUS: readonly Operation[] = ["cancel", "declare_lost"];
@@ -23,6 +24,7 @@ export function OperationsPanel({ shipment }: { shipment: Shipment }) {
             {OPERATIONS[code].label}
           </Button>
         ))}
+        <ShipmentCalls shipment={shipment} />
         {shipment.operations.length === 0 && (
           <p className="text-muted">
             لا توجد عملية لدورك في هذه الحالة. المخزن والمندوب يحركانها بالمسح.
