@@ -15,6 +15,7 @@ import { courierDaysModule } from "./courier-days/courier-days.routes.ts";
 import { customersModule } from "./customers/customers.routes.ts";
 import { dashboardModule } from "./dashboard/dashboard.routes.ts";
 import { dispatchModule } from "./dispatch/dispatch.routes.ts";
+import { earlyPayModule } from "./early-pay/early-pay.routes.ts";
 import { expensesModule } from "./expenses/expenses.routes.ts";
 import { merchantsModule } from "./merchants/merchants.routes.ts";
 import { moduleSwitchesModule } from "./module-switches/module-switches.routes.ts";
@@ -48,6 +49,7 @@ export const MODULES: readonly Module[] = [
   casesModule,
   cashModule,
   payoutsModule,
+  earlyPayModule,
   transfersModule,
   expensesModule,
   branchCashModule,

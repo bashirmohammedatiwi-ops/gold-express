@@ -11,6 +11,7 @@ import {
   sessions,
 } from "./db/schema/index.ts";
 import { DEVICE_DAYS } from "./modules/auth/devices.ts";
+import { followDebts } from "./modules/early-pay/debts.ts";
 import { expireUnclaimed } from "./modules/payouts/expiry.ts";
 
 /** المسحات للتحقيق في فرق جرد أو رحلة. ما جرى للشحنة نفسها يبقى في خطها الزمني */
@@ -21,6 +22,7 @@ const LOOKUP_DAYS = 90;
 export async function cleanUp(db: Db): Promise<void> {
   const before = (days: number) => new Date(Date.now() - days * 86_400_000);
   await expireUnclaimed(db);
+  await followDebts(db);
   await db.asSystem(async (tx) => {
     // كل سيرفر يحاول، والقفل يجعل واحداً فقط ينفذها
     const { rows } = await tx.execute<{ mine: boolean }>(

@@ -3,6 +3,7 @@ import { ACCOUNT_KINDS, DUE_KINDS, ENTRY_KIND_CODES } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -117,10 +118,15 @@ export const merchantDues = pgTable(
     closingId: integer("closing_id").references(() => cashClosings.id),
     /** متى دخل نقدها الصندوق. null ما دام بذمة المندوب */
     cashAt: instant("cash_at"),
+    /**
+     * سجل المندوب تسليمها من هاتفه قرب العنوان، ومعه رمز الزبون أو صورة.
+     * وحدها تُدفع قبل وصول نقدها. يكتبه تطبيق المندوب
+     */
+    isProven: boolean("is_proven").notNull().default(false),
     /** الدفعة التي حُجزت فيها. سطر واحد في دفعة واحدة، فلا تُدفع شحنة مرتين */
     payoutId: integer("payout_id").references(() => payouts.id),
     paidAt: instant("paid_at"),
-    /** أُلغي تسليمها قبل أن تُدفع، فلا تدخل في أي مجموع */
+    /** أُلغي تسليمها قبل أن يصل نقدها أو تُدفع، فلا تدخل في أي مجموع */
     voidAt: instant("void_at"),
   },
   (t) => [
@@ -133,6 +139,13 @@ export const merchantDues = pgTable(
     index("merchant_dues_unpaid_idx")
       .on(t.merchantId, t.id)
       .where(sql`${t.paidAt} is null and ${t.voidAt} is null`),
-    index("merchant_dues_merchant_idx").on(t.merchantId, t.id).where(sql`${t.voidAt} is null`),
+    index("merchant_dues_waiting_idx")
+      .on(t.merchantId, t.at, t.id)
+      .where(sql`${t.cashAt} is null and ${t.voidAt} is null`),
+    // من عليه خصم لم يُستوفَ، وهم قليل
+    index("merchant_dues_debts_idx")
+      .on(t.merchantId)
+      .where(sql`${t.amount} < 0 and ${t.paidAt} is null and ${t.voidAt} is null`),
+    index("merchant_dues_merchant_idx").on(t.merchantId, t.id),
   ],
 );

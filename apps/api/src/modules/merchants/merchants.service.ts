@@ -18,6 +18,8 @@ import { changes, writeAudit } from "../../lib/audit.ts";
 import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, escapeLike, IS_OPEN, merchantsInScope } from "../../lib/scope.ts";
+import { pauseEarlyPay } from "../early-pay/pause.ts";
+import { lockMerchantMoney } from "../payouts/dues.ts";
 import { raisesOn } from "./no-raise.ts";
 import { hasPendingPriceList, pendingPriceList } from "./price-list-links.service.ts";
 import { storesOf } from "./stores.service.ts";
@@ -197,6 +199,7 @@ export class MerchantsService {
 
   update(actor: Actor, id: number, input: z.output<typeof merchantUpdateBody>, meta: RequestMeta) {
     return this.#db.asActor(actor, async (tx) => {
+      if (input.isActive === false) await lockMerchantMoney(tx, id);
       const [locked] = await tx.select().from(merchants).where(eq(merchants.id, id)).for("update");
       if (!locked) throw notFound("التاجر");
       await assertBranch(tx, actor, input.branchId, locked);
@@ -208,6 +211,7 @@ export class MerchantsService {
         .update(merchants)
         .set({ ...input, stopReason })
         .where(eq(merchants.id, id));
+      if (input.isActive === false) await pauseEarlyPay(tx, id, "merchant_stopped");
       const after = await getMerchant(tx, id);
       if (after.branchId !== before.branchId && (await raisesOn(tx, before, after))) {
         throw invalidField(

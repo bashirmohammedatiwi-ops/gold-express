@@ -15,7 +15,8 @@ export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void>
     );
   await each("disable");
   await owner.query(`delete from cases; delete from cash_counts; delete from merchant_dues;
-    delete from payouts; delete from cash_closings; delete from cash_transfer_witnesses;
+    delete from payouts; delete from early_pays; delete from early_pay_limits;
+    delete from merchant_debts; delete from cash_closings; delete from cash_transfer_witnesses;
     delete from cash_transfers; delete from box_checks; delete from box_flags;
     delete from expenses; delete from branch_closings;
     delete from courier_days; delete from courier_setups; delete from work_rules;

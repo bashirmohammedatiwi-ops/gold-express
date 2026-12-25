@@ -1,5 +1,6 @@
 /** ما تكتبه كل شحنة في الدفتر: تسليمها، وإلغاء تسليمها، وأجرة راجعها */
 import {
+  can,
   cancelledDeliveryLines,
   type Delivery,
   type DueKind,
@@ -9,11 +10,12 @@ import {
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { agreements, courierSetups, merchantDues } from "../../db/schema/index.ts";
-import { AppError } from "../../lib/errors.ts";
+import { AppError, forbidden } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { balance, postEntry } from "../../lib/ledger.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { holdCourier } from "../courier-days/duty.ts";
+import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
@@ -74,7 +76,7 @@ async function commissionOf(tx: Tx, courierId: string, branchId: number): Promis
  * وبعده يُسجل عكسه، ويصير النقد أمانة حتى يُعرف من دفعه (ت12).
  */
 async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void> {
-  const { after, at } = happening;
+  const { after } = happening;
   // مال التاجر ثم المندوب، فلا يبدأ عدّ نقده ونحن نغيّر ما عليه
   await lockMerchantMoney(tx, after.merchantId);
   if (after.courierId) await holdCourier(tx, after.courierId);
@@ -98,7 +100,8 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
   if (isBeingCounted || (happening.type === "cancel_delivery" && due.cashAt === null)) {
     throw new AppError(409, "cash_waiting", "ينتظر إقفال نقد المندوب، ثم يُلغى التسليم");
   }
-  await takeBackDue(tx, after, due, at);
+  await takeBackDue(tx, happening, due);
+  if (happening.type === "cancel_delivery") await pauseAfterCancels(tx, after.merchantId);
   const delivery: Delivery = {
     merchantId: due.merchantId,
     branchId: due.branchId,
@@ -124,22 +127,26 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
 /** حق لم يخرج من الصندوق يُلغى وتنقص دفعته. وما استلمه التاجر يصير خصماً عليه */
 async function takeBackDue(
   tx: Tx,
-  shipment: ShipmentRow,
+  { type, actor, after, at }: ShipmentHappening,
   due: typeof merchantDues.$inferSelect,
-  at: Date,
 ): Promise<void> {
   if (await hasLeftBox(tx, due)) {
-    await addDue(tx, shipment, "delivery_cancelled", { at, amount: -due.amount, cashAt: at });
+    // دُفع قبل أن يصل نقده، فتصحيحه يجعل التاجر مديناً
+    if (due.cashAt === null && !can(actor, "payouts.approve")) {
+      throw forbidden("دُفع حق التاجر عنها، فيصحح تسليمها مدير الفرع");
+    }
+    const kind = type === "correct_delivery" ? "delivery_undone" : "delivery_cancelled";
+    await addDue(tx, after, kind, { at, amount: -due.amount, cashAt: at });
+    // نقدها لن يأتي من المندوب، فلا تبقى محسوبة عليه ولا على سقف التاجر
+    if (due.cashAt === null) await voidDue(tx, due.id, { voidAt: at });
   } else {
-    await elevated(tx, () =>
-      tx
-        .update(merchantDues)
-        .set({ voidAt: at, payoutId: null })
-        .where(eq(merchantDues.id, due.id)),
-    );
+    await voidDue(tx, due.id, { voidAt: at, payoutId: null });
   }
   await recountOpenPayout(tx, due.merchantId);
 }
+
+const voidDue = (tx: Tx, id: number, values: { voidAt: Date; payoutId?: null }) =>
+  elevated(tx, () => tx.update(merchantDues).set(values).where(eq(merchantDues.id, id)));
 
 /** أجرة الراجع من اتفاق التاجر، ثم من أرقام الفرع. الأصل أنها صفر */
 async function chargeReturn(tx: Tx, happening: ShipmentHappening): Promise<void> {

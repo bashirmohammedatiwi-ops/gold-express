@@ -1,7 +1,16 @@
 /** دفعات التجار: كشف بشحنات وصل نقدها، يراجعه شخص ويوافق عليه غيره ثم يخرج من الصندوق */
 import { PAYOUT_METHODS, PAYOUT_REFUSAL_CODES, PAYOUT_STATUSES } from "@dahab/shared";
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  type AnyPgColumn,
+  check,
+  index,
+  integer,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { amount, createdAt, instant } from "./columns.ts";
 import { merchants } from "./merchants.ts";
 import { branches } from "./organization.ts";
@@ -48,6 +57,8 @@ export const payouts = pgTable(
     /** اسم من استلم من طرف التاجر */
     receiverName: text("receiver_name"),
     paidAt: instant("paid_at"),
+    /** جاءت بدل دفعة ملغاة خرج منها ما لم يصل نقده */
+    replacesId: integer("replaces_id").references((): AnyPgColumn => payouts.id),
     refusal: text("refusal", { enum: PAYOUT_REFUSAL_CODES }),
     note: text("note"),
     endedAt: instant("ended_at"),

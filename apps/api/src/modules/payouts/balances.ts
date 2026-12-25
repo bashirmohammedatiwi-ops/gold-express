@@ -1,17 +1,20 @@
 /** حساب التاجر الآن: أين كل دينار له، وما يمكن دفعه */
 import type { Due, dueListQuery, MerchantBalance, Payable, payableQuery } from "@dahab/shared";
-import { and, desc, eq, ilike, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNotNull, isNull, not, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { merchantDues, merchants, payouts, shipments } from "../../db/schema/index.ts";
+import { earlyDues, merchantDues, merchants, payouts, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { countsCash } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { escapeLike, IS_OPEN, inBranches } from "../../lib/scope.ts";
 import { branchName } from "../organization/branches.service.ts";
-import { IS_READY, PAYOUT_IS_OPEN, UNPAID } from "./dues.ts";
+import { IS_EARLY, IS_PAYABLE, PAYOUT_IS_OPEN, UNPAID, WITH_EARLY } from "./dues.ts";
 import { duesWhere } from "./payout-view.ts";
+
+/** سُلّمت ولم يصل نقدها، ولا تُدفع قبله */
+const IS_WAITING = and(isNull(merchantDues.cashAt), isNull(merchantDues.payoutId), not(IS_EARLY));
 
 const sumWhere = (condition: SQL | undefined) =>
   sql<number>`coalesce(sum(${merchantDues.amount}) filter (where ${condition}), 0)`.mapWith(Number);
@@ -38,11 +41,12 @@ export class BalancesService {
       const sums = onlyRow(
         await tx
           .select({
-            waiting: sumWhere(isNull(merchantDues.cashAt)),
+            waiting: sumWhere(IS_WAITING),
             reserved: sumWhere(isNotNull(merchantDues.payoutId)),
-            ready: sumWhere(IS_READY),
+            ready: sumWhere(IS_PAYABLE),
           })
           .from(merchantDues)
+          .leftJoin(earlyDues, WITH_EARLY)
           .where(and(eq(merchantDues.merchantId, merchantId), UNPAID)),
       );
       const open = onlyRow(
@@ -82,8 +86,8 @@ export class BalancesService {
     return this.#db.asActor(actor, async (tx) => {
       await assertAccountsHere(tx, actor, merchantId);
       const places = {
-        waiting: and(UNPAID, isNull(merchantDues.cashAt)),
-        available: IS_READY,
+        waiting: and(UNPAID, IS_WAITING),
+        available: and(UNPAID, IS_PAYABLE),
         reserved: and(UNPAID, isNotNull(merchantDues.payoutId)),
         paid: isNotNull(merchantDues.paidAt),
       };
@@ -92,7 +96,8 @@ export class BalancesService {
         actor,
         and(
           eq(merchantDues.merchantId, merchantId),
-          isNull(merchantDues.voidAt),
+          // ما دُفع ثم صُحح يبقى ظاهراً، ومعه خصمه
+          or(isNull(merchantDues.voidAt), isNotNull(merchantDues.paidAt)),
           place && places[place],
         ),
         { limit: size + 1, before: cursor },
@@ -105,19 +110,20 @@ export class BalancesService {
   payable(actor: Actor, { branchId, q }: z.output<typeof payableQuery>): Promise<Payable[]> {
     return this.#db.asActor(actor, async (tx) => {
       await branchName(tx, branchId);
-      const ready = sumWhere(IS_READY);
+      const ready = sumWhere(IS_PAYABLE);
       const rows = await tx
         .select({
           merchantId: merchants.id,
           merchantName: merchants.name,
           available: ready,
-          shipments: sql<number>`count(*) filter (where ${IS_READY})::int`,
+          shipments: sql<number>`count(*) filter (where ${IS_PAYABLE})::int`,
           openPayoutId: sql<number | null>`(select ${payouts.id} from ${payouts}
             where ${payouts.merchantId} = ${merchants.id}
               and ${PAYOUT_IS_OPEN})`,
         })
         .from(merchants)
         .innerJoin(merchantDues, eq(merchantDues.merchantId, merchants.id))
+        .leftJoin(earlyDues, and(WITH_EARLY, eq(earlyDues.branchId, branchId)))
         .where(
           and(
             eq(merchants.branchId, branchId),

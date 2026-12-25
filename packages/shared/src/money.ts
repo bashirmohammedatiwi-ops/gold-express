@@ -79,7 +79,12 @@ export type EntryKind = keyof typeof ENTRY_KINDS;
 export const ENTRY_KIND_CODES = Object.keys(ENTRY_KINDS) as [EntryKind, ...EntryKind[]];
 
 /** أسطر حساب التاجر */
-export const DUE_KINDS = ["delivery", "delivery_cancelled", "return_fee"] as const;
+export const DUE_KINDS = [
+  "delivery",
+  "delivery_undone",
+  "delivery_cancelled",
+  "return_fee",
+] as const;
 export type DueKind = (typeof DUE_KINDS)[number];
 
 export interface Delivery {

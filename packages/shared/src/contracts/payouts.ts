@@ -31,6 +31,7 @@ export const DUE_PLACE_LABELS: Record<DuePlace, string> = {
 };
 export const DUE_KIND_LABELS: Record<(typeof DUE_KINDS)[number], string> = {
   delivery: "تسليم",
+  delivery_undone: "تصحيح تسليم مدفوع",
   delivery_cancelled: "إلغاء تسليم مدفوع",
   return_fee: "أجرة راجع",
 };
@@ -45,6 +46,8 @@ export const dueSchema = z.object({
   fee: z.number().int(),
   amount: z.number().int().nullable(),
   place: z.enum(DUE_PLACES),
+  /** لم يصل نقدها، ويُدفع عنها لأن التاجر «عند التسليم» */
+  isEarly: z.boolean(),
   payoutId: id.nullable(),
 });
 export type Due = z.infer<typeof dueSchema>;
@@ -134,6 +137,8 @@ export const payoutSchema = z.object({
   paidAt: z.string().nullable(),
   refusal: z.enum(PAYOUT_REFUSAL_CODES).nullable(),
   note: z.string().nullable(),
+  /** رقم الدفعة الملغاة التي جاءت هذه بدلها */
+  replacesId: id.nullable(),
   /** فوق حد الفرع، فتلزمها موافقة ثانية من الإقليم أو الإدارة */
   needsSecond: z.boolean(),
   actions: z.array(z.enum(PAYOUT_ACTIONS)),

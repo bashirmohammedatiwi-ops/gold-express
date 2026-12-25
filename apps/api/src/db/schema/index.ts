@@ -5,6 +5,7 @@ export * from "./cases.ts";
 export * from "./cash.ts";
 export * from "./couriers.ts";
 export * from "./customers.ts";
+export * from "./early-pay.ts";
 export * from "./ledger.ts";
 export * from "./merchants.ts";
 export * from "./modules.ts";

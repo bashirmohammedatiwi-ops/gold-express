@@ -50,6 +50,8 @@ export const PERMISSION_LABELS = {
   "payouts.prepare": "مراجعة دفعات التجار وتسليمها",
   "payouts.approve": "الموافقة على دفعات التجار ضمن حد الفرع",
   "payouts.approve_large": "الموافقة على دفعات فوق الحد",
+  "early_pay.request": "طلب الدفع لتاجر عند التسليم والرجوع عنه",
+  "early_pay.decide": "قرار الدفع عند التسليم وسقفه للشركة كلها",
   "differences.decide": "قرار النقص والزيادة في النقد",
   "system.manage": "إدارة الأدوار وتشغيل الأقسام الاختيارية",
 } as const;
@@ -77,6 +79,8 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   "payouts.prepare",
   "payouts.approve",
   "payouts.approve_large",
+  "early_pay.request",
+  "early_pay.decide",
   "differences.decide",
 ];
 

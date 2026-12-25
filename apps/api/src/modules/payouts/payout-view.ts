@@ -2,12 +2,13 @@
 import type { Due, DuePlace, Payout, PayoutDetail } from "@dahab/shared";
 import { and, asc, desc, eq, lt, type SQL, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
-import { merchantDues, payouts, shipments } from "../../db/schema/index.ts";
+import { earlyDues, merchantDues, payouts, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { countsCash } from "../../lib/hidden-cash.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { IS_EARLY, WITH_EARLY } from "./dues.ts";
 import { actionsFor, isAboveLimit, type PayoutRow } from "./payout-rules.ts";
 
 const iso = (moment: Date | null) => moment?.toISOString() ?? null;
@@ -47,6 +48,7 @@ export const toPayout = (
   outAt: iso(row.outAt),
   paidAt: iso(row.paidAt),
   refusal: row.refusal,
+  replacesId: row.replacesId,
   note: row.note,
   needsSecond: isAboveLimit(row, limit),
   actions: actionsFor(actor, row, limit),
@@ -82,6 +84,7 @@ export async function duesWhere(
   const rows = await tx
     .select({
       due: merchantDues,
+      canPayEarly: IS_EARLY.mapWith(Boolean),
       // الشحنة قد تكون من متجر في فرع آخر، فلا يُحذف سطرها من حساب التاجر
       number: sql<
         string | null
@@ -90,10 +93,11 @@ export async function duesWhere(
         where id = ${merchantDues.shipmentId})`,
     })
     .from(merchantDues)
+    .leftJoin(earlyDues, WITH_EARLY)
     .where(and(where, before ? lt(merchantDues.id, before) : undefined))
     .orderBy(oldestFirst ? asc(merchantDues.id) : desc(merchantDues.id))
     .limit(limit);
-  return rows.map(({ due, number, recipientName }) => {
+  return rows.map(({ due, canPayEarly, number, recipientName }) => {
     const hidden = due.cashAt === null && countsCash(actor);
     return {
       id: due.id,
@@ -104,14 +108,15 @@ export async function duesWhere(
       cash: hidden ? null : due.cash,
       fee: due.fee,
       amount: hidden ? null : due.amount,
-      place: placeOf(due),
+      place: placeOf(due, canPayEarly),
+      isEarly: due.cashAt === null && (canPayEarly || due.payoutId !== null),
       payoutId: due.payoutId,
     };
   });
 }
 
-function placeOf(due: typeof merchantDues.$inferSelect): DuePlace {
+function placeOf(due: typeof merchantDues.$inferSelect, canPayEarly: boolean): DuePlace {
   if (due.paidAt) return "paid";
   if (due.payoutId) return "reserved";
-  return due.cashAt ? "available" : "waiting";
+  return due.cashAt || canPayEarly ? "available" : "waiting";
 }

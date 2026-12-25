@@ -25,6 +25,7 @@ import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { courierAt } from "../shipments/operations.service.ts";
 import { lockMerchantMoney, PAYOUT_IS_OPEN, pick, readyOf, release, reserve } from "./dues.ts";
+import { dropEarlyIfPaused, fitToCeiling } from "./early-dues.ts";
 import { actionsFor, isAboveLimit, type PayoutRow } from "./payout-rules.ts";
 import { limitsOf, toPayout, viewPayout } from "./payout-view.ts";
 
@@ -151,7 +152,10 @@ export class PayoutsService {
   }
 
   approve(actor: Actor, id: number, meta: RequestMeta): Promise<PayoutDetail> {
-    return this.#step(actor, id, "approve", async (tx, row, limit) => {
+    return this.#step(actor, id, "approve", async (tx, seen, limit) => {
+      await fitToCeiling(tx, seen);
+      const row = onlyRow(await tx.select().from(payouts).where(eq(payouts.id, id)));
+      if (row.status === "cancelled") return;
       const isFirstOfTwo = isAboveLimit(row, limit) && row.firstApprovedBy === null;
       await save(
         tx,
@@ -271,6 +275,7 @@ export class PayoutsService {
         carrierName: null,
         note,
       });
+      await dropEarlyIfPaused(tx, row.merchantId);
       await log(tx, actor, meta, "payout.returned", row, { amount: row.amount, note });
     });
   }

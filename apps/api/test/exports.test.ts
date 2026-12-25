@@ -45,6 +45,7 @@ const FILES: Record<string, string> = {
   "/api/payable-merchants": "payable-merchants",
   "/api/payouts": "payouts",
   "/api/payouts/{id}": "payout",
+  "/api/early-pays": "early-pays",
   "/api/cash-transfers": "cash-transfers",
   "/api/cash-transfers/{id}": "cash-transfer",
   "/api/box-checks": "box-checks",
@@ -62,6 +63,8 @@ const FILES: Record<string, string> = {
   "/api/branch-alerts": "branch-alerts",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/merchants/{id}/early-pay": "إعداد تاجر واحد واقتراح لحظته، والقائمة في ملف early-pays",
+  "/api/early-pay-limit": "رقم واحد للشركة، وتغييراته في سجل التغييرات",
   "/api/health": "فحص للسيرفر",
   "/api/auth/me": "حساب المستخدم نفسه",
   "/api/auth/sessions": "أجهزة المستخدم نفسه",
@@ -229,6 +232,7 @@ describe("لكل مكان ملفاه", () => {
       rates: [{ originBranchId: null, areaId: null, governorate: null, isCenter: null, fee: 4000 }],
     });
     queries.agreement = `&id=${agreement.id}`;
+    queries["early-pays"] = "&view=active";
     const branchId = w.najaf.id;
     const trip = await ok(najaf, "POST", "/api/trips", {
       fromBranchId: branchId,

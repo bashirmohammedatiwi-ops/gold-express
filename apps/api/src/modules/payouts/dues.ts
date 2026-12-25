@@ -1,11 +1,19 @@
 /** أسطر حساب التاجر: ما وصل نقده يُحجز في دفعة، وما ظهر عليه يُخصم منها قبل أن يخرج النقد */
-import { and, asc, eq, inArray, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { merchantDues, payouts } from "../../db/schema/index.ts";
+import { earlyDues, merchantDues, payouts } from "../../db/schema/index.ts";
 
 export const UNPAID = and(isNull(merchantDues.paidAt), isNull(merchantDues.voidAt));
 /** وصل نقدها، ولم تدخل دفعة */
 export const IS_READY = and(UNPAID, isNotNull(merchantDues.cashAt), isNull(merchantDues.payoutId));
+
+/** لم يصل نقدها ويمكن دفعها، لأن تاجرها «عند التسليم» وتسعها بقية سقفه */
+export const IS_EARLY = isNotNull(earlyDues.id);
+export const WITH_EARLY = and(
+  eq(earlyDues.id, merchantDues.id),
+  eq(earlyDues.merchantId, merchantDues.merchantId),
+);
+export const IS_PAYABLE = or(IS_READY, IS_EARLY);
 
 /** كل ما يمس مال التاجر يمر من هذا القفل أولاً، فلا يُحجز سطر مرتين ولا ينتظر أحد أحداً */
 export const lockMerchantMoney = (tx: Tx, merchantId: number) =>
@@ -45,7 +53,8 @@ export const readyOf = (tx: Tx, merchantId: number) =>
     tx
       .select({ id: merchantDues.id, amount: merchantDues.amount })
       .from(merchantDues)
-      .where(and(eq(merchantDues.merchantId, merchantId), IS_READY))
+      .leftJoin(earlyDues, WITH_EARLY)
+      .where(and(eq(merchantDues.merchantId, merchantId), UNPAID, IS_PAYABLE))
       .orderBy(asc(merchantDues.at), asc(merchantDues.id)),
   );
 
@@ -75,17 +84,24 @@ export async function hasLeftBox(
   return row?.status === "out" || row?.status === "paid";
 }
 
+/** دفعة التاجر المفتوحة ما دام مالها في الصندوق */
+export const openInBox = (tx: Tx, merchantId: number) =>
+  elevated(tx, async () => {
+    const [open] = await tx
+      .select()
+      .from(payouts)
+      .where(and(eq(payouts.merchantId, merchantId), STILL_IN_BOX));
+    return open;
+  });
+
 /**
  * بعد أن خرج سطر من دفعة أو ظهر خصم على التاجر: يُحسب المبلغ من جديد بلا موافقة جديدة.
  * لا يزيد أبداً، لأن الذي يدخل هنا خصم. وإذا لم يبقَ شيء أُلغيت الدفعة.
  */
 export async function recountOpenPayout(tx: Tx, merchantId: number): Promise<void> {
+  const open = await openInBox(tx, merchantId);
+  if (!open) return;
   await elevated(tx, async () => {
-    const [open] = await tx
-      .select({ id: payouts.id, note: payouts.note })
-      .from(payouts)
-      .where(and(eq(payouts.merchantId, merchantId), STILL_IN_BOX));
-    if (!open) return;
     await tx
       .update(merchantDues)
       .set({ payoutId: open.id })
@@ -112,7 +128,7 @@ export async function recountOpenPayout(tx: Tx, merchantId: number): Promise<voi
   });
 }
 
-async function sumOf(tx: Tx, where: SQL): Promise<{ total: number; count: number }> {
+export async function sumOf(tx: Tx, where: SQL): Promise<{ total: number; count: number }> {
   return onlyRow(
     await tx
       .select({
