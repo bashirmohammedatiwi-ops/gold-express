@@ -260,7 +260,11 @@ create policy agreements_read on agreements for select using (
 create policy agreements_insert on agreements for insert with check (
   (select app_can('agreements.propose')) and status = 'pending'
   and prepared_by = (select app_user_id())
-  and exists (select 1 from merchants m where m.id = merchant_id)
+  and ((select app_sees_all())
+    or exists (select 1 from merchants m
+      where m.id = merchant_id and m.branch_id = any ((select app_branch_ids())::integer[]))
+    or exists (select 1 from stores s
+      where s.id = store_id and s.branch_id = any ((select app_branch_ids())::integer[])))
 );
 --> statement-breakpoint
 create policy agreements_decide on agreements for update using (
@@ -271,6 +275,11 @@ create policy agreements_decide on agreements for update using (
   ))
 );
 --> statement-breakpoint
+-- ومن أعدّه يسحبه، ولو كان التاجر يتبع فرعاً آخر
+create policy agreements_withdraw on agreements for update
+  using (status = 'pending' and prepared_by = (select app_user_id()))
+  with check (status = 'rejected' and prepared_by = (select app_user_id()));
+--> statement-breakpoint
 alter table agreement_rates enable row level security;
 --> statement-breakpoint
 create policy agreement_rates_read on agreement_rates for select using (
@@ -280,6 +289,25 @@ create policy agreement_rates_read on agreement_rates for select using (
 create policy agreement_rates_insert on agreement_rates for insert with check (
   exists (select 1 from agreements a
     where a.id = agreement_id and a.status = 'pending' and a.prepared_by = (select app_user_id()))
+);
+--> statement-breakpoint
+alter table price_list_links enable row level security;
+--> statement-breakpoint
+create policy price_list_links_read on price_list_links for select using (
+  (select app_can('prices.read')) and exists (select 1 from merchants m where m.id = merchant_id)
+);
+--> statement-breakpoint
+create policy price_list_links_request on price_list_links for insert with check (
+  (select app_can_for_company('prices.write')) and status = 'pending'
+  and prepared_by = (select app_user_id())
+);
+--> statement-breakpoint
+create policy price_list_links_decide on price_list_links for update using (
+  (select app_can_for_company('prices.write'))
+  or ((select app_can('agreements.approve')) and exists (
+    select 1 from merchants m
+    where m.id = merchant_id and m.branch_id = any ((select app_branch_ids())::integer[])
+  ))
 );
 --> statement-breakpoint
 alter table areas enable row level security;
@@ -360,7 +388,7 @@ create policy branch_days_read on branch_days for select using (
 grant usage on schema public to dahab_app;
 --> statement-breakpoint
 grant select, insert, update on
-  regions, branches, stations, users, user_secrets, merchants, stores, agreements, price_floors, areas, shipments, roles,
+  regions, branches, stations, users, user_secrets, merchants, stores, agreements, price_list_links, price_floors, areas, shipments, roles,
   module_switches to dahab_app;
 --> statement-breakpoint
 -- الأسعار والأحداث والسجل لا تُعدَّل بعد إضافتها

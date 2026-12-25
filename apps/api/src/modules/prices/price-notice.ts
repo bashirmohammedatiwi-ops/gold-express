@@ -50,3 +50,24 @@ export async function raisesFees(tx: Tx, before: Sender, after: Sender): Promise
     ) as raised`);
   return onlyRow(rows).raised;
 }
+
+/** ما يدفعه كل مرسل لمنطقة الآن. من لا اتفاق له يدفع كغيره على قائمته ومن فرعه، فيُحسب مرة واحدة */
+export async function feesTo(tx: Tx, areaId: number): Promise<Map<string, number>> {
+  const { rows } = await tx.execute<{ sender: string; fee: string }>(sql`
+    with senders as (
+      select distinct case when d.has_deal then m.id end as merchant,
+        case when d.has_deal then s.id end as store, m.price_list_id as list,
+        coalesce(s.branch_id, m.branch_id) as origin
+      from merchants m
+      left join stores s on s.merchant_id = m.id and s.is_active
+      cross join lateral (select exists (
+        select 1 from agreements a where a.merchant_id = m.id and a.status = 'agreed'
+          and (a.ends_at is null or a.ends_at > now())
+      ) as has_deal) d
+    )
+    select concat_ws(':', coalesce(merchant, 0), coalesce(store, 0), coalesce(list, 0), origin)
+        as sender, p.fee
+    from senders
+    cross join lateral price_for(merchant, store, list, origin, ${areaId}::int, now()) p`);
+  return new Map(rows.map(({ sender, fee }) => [sender, Number(fee)]));
+}

@@ -36,6 +36,22 @@ CREATE TABLE "agreements" (
 	CONSTRAINT "agreements_period" CHECK ("agreements"."ends_at" >= "agreements"."starts_at")
 );
 --> statement-breakpoint
+CREATE TABLE "price_list_links" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "price_list_links_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"merchant_id" integer NOT NULL,
+	"price_list_id" integer,
+	"status" text DEFAULT 'pending' NOT NULL,
+	"reason" text NOT NULL,
+	"prepared_by" uuid NOT NULL,
+	"prepared_by_name" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"decided_by" uuid,
+	"decided_at" timestamp with time zone,
+	"decision_note" text,
+	CONSTRAINT "price_list_links_other_decides" CHECK ("price_list_links"."status" = 'rejected' or "price_list_links"."decided_by" <> "price_list_links"."prepared_by"),
+	CONSTRAINT "price_list_links_decided" CHECK (("price_list_links"."status" = 'pending') = ("price_list_links"."decided_at" is null))
+);
+--> statement-breakpoint
 CREATE TABLE "audit_log" (
 	"id" bigint GENERATED ALWAYS AS IDENTITY (sequence name "audit_log_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -417,6 +433,10 @@ ALTER TABLE "agreements" ADD CONSTRAINT "agreements_merchant_id_merchants_id_fk"
 ALTER TABLE "agreements" ADD CONSTRAINT "agreements_prepared_by_users_id_fk" FOREIGN KEY ("prepared_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "agreements" ADD CONSTRAINT "agreements_decided_by_users_id_fk" FOREIGN KEY ("decided_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "agreements" ADD CONSTRAINT "agreements_store_of_merchant" FOREIGN KEY ("store_id","merchant_id") REFERENCES "public"."stores"("id","merchant_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "price_list_links" ADD CONSTRAINT "price_list_links_merchant_id_merchants_id_fk" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "price_list_links" ADD CONSTRAINT "price_list_links_price_list_id_price_lists_id_fk" FOREIGN KEY ("price_list_id") REFERENCES "public"."price_lists"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "price_list_links" ADD CONSTRAINT "price_list_links_prepared_by_users_id_fk" FOREIGN KEY ("prepared_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "price_list_links" ADD CONSTRAINT "price_list_links_decided_by_users_id_fk" FOREIGN KEY ("decided_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_actor_id_users_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_region_id_regions_id_fk" FOREIGN KEY ("region_id") REFERENCES "public"."regions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -471,6 +491,7 @@ ALTER TABLE "users" ADD CONSTRAINT "users_station_in_branch" FOREIGN KEY ("stati
 ALTER TABLE "users" ADD CONSTRAINT "users_role_allows_scope" FOREIGN KEY ("role","scope") REFERENCES "public"."role_scopes"("role","scope") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "agreements_merchant_idx" ON "agreements" USING btree ("merchant_id","status");--> statement-breakpoint
 CREATE INDEX "agreements_pending_idx" ON "agreements" USING btree ("id") WHERE "agreements"."status" = 'pending';--> statement-breakpoint
+CREATE UNIQUE INDEX "price_list_links_one_pending" ON "price_list_links" USING btree ("merchant_id") WHERE "price_list_links"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX "audit_log_branch_idx" ON "audit_log" USING btree ("branch_id","id" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "audit_log_actor_idx" ON "audit_log" USING btree ("actor_id","id" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "audit_log_region_idx" ON "audit_log" USING btree ("region_id","id" DESC NULLS LAST);--> statement-breakpoint

@@ -1,6 +1,6 @@
 /** الأسعار المتفق عليها مع تاجر، أو مع متجر واحد من متاجره */
 import { z } from "zod";
-import { amount, governorate, id, idText, instant, optionalText, text } from "./fields.ts";
+import { amount, governorate, id, idText, instant, text } from "./fields.ts";
 
 /** سطر واحد: من فرع أو من كل الفروع، إلى منطقة أو محافظة أو كل الوجهات. الأدق يفوز */
 const rate = z.object({
@@ -38,12 +38,6 @@ export const agreementBody = z.object({
   rates: z.array(agreementRateBody).min(1, "أضف سعراً واحداً على الأقل").max(200),
 });
 export type AgreementInput = z.input<typeof agreementBody>;
-
-export const agreementDecisionBody = z.object({
-  approve: z.boolean(),
-  /** إلزامية عند الرفض */
-  note: optionalText(400),
-});
 
 /** تنهي الشركة الاتفاق الذي بلا نهاية وحده، بإشعار لا يقل عن PRICE_NOTICE_DAYS */
 export const agreementEndBody = z.object({ endsAt: instant, reason: text(400, 3) });
@@ -129,5 +123,7 @@ export const agreementCountsSchema = z.object({
   ending: z.number().int(),
   /** سارية ونزلت عن أقل سعر بعد أن رفعته الإدارة */
   belowFloor: z.number().int(),
+  /** تجار طُلب ربطهم بقائمة أسعار */
+  pendingLists: z.number().int(),
 });
 export type AgreementCounts = z.infer<typeof agreementCountsSchema>;

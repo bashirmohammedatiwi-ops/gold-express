@@ -26,7 +26,7 @@ const STATUS = { "": "الكل", active: "الفعالون", inactive: "المت
 export default function MerchantsPage() {
   const me = useMe();
   const search = useSearchText();
-  const [filters, setFilters] = useFilters("branchId", "status");
+  const [filters, setFilters] = useFilters("branchId", "status", "pending");
   const query = useInfiniteQuery({
     ...merchantsQuery({ ...filters, q: search.settled }),
     placeholderData: keepPreviousData,
@@ -57,6 +57,14 @@ export default function MerchantsPage() {
             {label}
           </Toggle>
         ))}
+        {can(me, "prices.read") && (
+          <Toggle
+            pressed={filters.pending === "price_list"}
+            onChange={(pressed) => setFilters({ pending: pressed ? "price_list" : "" })}
+          >
+            قائمة تنتظر الموافقة
+          </Toggle>
+        )}
         <BranchFilter value={filters.branchId} onChange={(branchId) => setFilters({ branchId })} />
       </div>
       <Panel>

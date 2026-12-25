@@ -1,13 +1,12 @@
 "use client";
 
-import { can, type Merchant } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
+import type { Merchant } from "@dahab/shared";
 import { useState } from "react";
-import { BranchField, NamedOptions } from "@/components/choices";
+import { BranchField } from "@/components/choices";
 import { Dialog, FormActions, fieldErrors, SelectField, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
-import { formObject, numberOrNull } from "@/lib/form";
-import { priceListsQuery, useMe, useSave } from "@/lib/queries";
+import { formObject } from "@/lib/form";
+import { useMe, useSave } from "@/lib/queries";
 
 export function MerchantDialog({
   merchant,
@@ -17,8 +16,6 @@ export function MerchantDialog({
   onClose: () => void;
 }) {
   const me = useMe();
-  const canPrice = can(me, "prices.write");
-  const lists = useQuery(priceListsQuery).data;
   const [isActive, setActive] = useState(merchant?.isActive ?? true);
   const save = useSave((body: object) =>
     api(merchant ? `/merchants/${merchant.id}` : "/merchants", {
@@ -27,20 +24,17 @@ export function MerchantDialog({
     }),
   );
   const errors = fieldErrors(save.error);
-  // نموذج يبدأ بقوائم ناقصة يحفظ اختياراً خاطئاً
-  if (!lists) return null;
   return (
     <Dialog title={merchant ? `تعديل ${merchant.name}` : "تاجر جديد"} onClose={onClose}>
       <form
         onSubmit={(event) => {
-          const { branchId, priceListId, allowOpen, stopReason, ...fields } = formObject(event);
+          const { branchId, allowOpen, stopReason, ...fields } = formObject(event);
           save.mutate(
             {
               ...fields,
               allowOpen: allowOpen === "true",
-              // الحقول التي لا يملك المستخدم تغييرها لا تُرسل
+              // الفرع لا يظهر لمن لا يملك تغييره
               ...(branchId ? { branchId: Number(branchId) } : {}),
-              ...(canPrice || !merchant ? { priceListId: numberOrNull(priceListId) } : {}),
               ...(merchant ? { isActive, stopReason: stopReason ?? "" } : {}),
             },
             { onSuccess: onClose },
@@ -72,18 +66,6 @@ export function MerchantDialog({
             hint="يستلم منه ويدفع له"
             error={errors.branchId}
           />
-        )}
-        {canPrice && (
-          <SelectField
-            label="قائمة الأسعار"
-            name="priceListId"
-            defaultValue={merchant?.priceListId ?? ""}
-            hint="قائمة أغلى لا تُربط مباشرة، بل بسعر متفق عليه"
-            error={errors.priceListId}
-          >
-            <option value="">السعر العام</option>
-            <NamedOptions items={lists} />
-          </SelectField>
         )}
         <TextField
           label="نوع البضاعة (اختياري)"

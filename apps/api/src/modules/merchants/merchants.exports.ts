@@ -57,6 +57,7 @@ export function merchantExports(app: App, exporter: Exporter, merchants: Merchan
       ["بحث", searched(query.q)],
       ["الفرع", named("branch", query.branchId)],
       ["الحالة", query.status && stateOf({ isActive: query.status === "active" })],
+      ["ينتظر الموافقة", query.pending && "ربطه بقائمة أسعار"],
     ],
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await merchants.list(actor, query, maxRows);
@@ -72,7 +73,7 @@ export function merchantExports(app: App, exporter: Exporter, merchants: Merchan
     permissions: ["merchants.read"],
     query: z.object({ id: idText }),
     read: async (actor, { id }) => {
-      const { stores, activity, ...merchant } = await merchants.file(actor, id);
+      const { stores, activity, pendingPriceList, ...merchant } = await merchants.file(actor, id);
       return {
         title: `ملف ${merchant.name}`,
         sheets: [
@@ -82,6 +83,10 @@ export function merchantExports(app: App, exporter: Exporter, merchants: Merchan
             ["العنوان", merchant.address],
             ["نوع البضاعة", merchant.goodsType],
             ["قائمة الأسعار", merchant.priceListName ?? GENERAL_LIST],
+            [
+              "قائمة تنتظر الموافقة",
+              pendingPriceList && (pendingPriceList.priceListName ?? GENERAL_LIST),
+            ],
             ["فتح الطرد قبل الدفع", merchant.allowOpen ? "يُسمح" : "لا يُسمح"],
             ["الحالة", stateOf(merchant)],
             ["سبب الإيقاف", merchant.stopReason],

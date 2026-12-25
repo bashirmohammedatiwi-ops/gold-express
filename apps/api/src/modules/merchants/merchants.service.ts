@@ -1,6 +1,5 @@
 /** التجار وملفاتهم */
 import {
-  can,
   type Governorate,
   type Merchant,
   type MerchantFile,
@@ -8,7 +7,6 @@ import {
   type merchantListQuery,
   type merchantUpdateBody,
   normalizeIraqiMobile,
-  type Store,
   scopeContains,
 } from "@dahab/shared";
 import { and, desc, eq, ilike, lt, or, type SQL, sql } from "drizzle-orm";
@@ -17,10 +15,11 @@ import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { branches, merchants, priceLists, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
-import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, escapeLike, IS_OPEN, merchantsInScope } from "../../lib/scope.ts";
-import { raisesFees } from "../prices/price-notice.ts";
+import { raisesOn } from "./no-raise.ts";
+import { hasPendingPriceList, pendingPriceList } from "./price-list-links.service.ts";
 import { storesOf } from "./stores.service.ts";
 
 export interface MerchantPrice {
@@ -73,56 +72,24 @@ function describeMerchant(m: Merchant) {
   };
 }
 
-async function assertMerchantInput(
+async function assertBranch(
   tx: Tx,
   actor: Actor,
-  input: { branchId?: number | undefined; priceListId?: number | null | undefined },
-  current?: { branchId: number; priceListId: number | null },
-) {
-  if (input.branchId !== undefined && input.branchId !== current?.branchId) {
-    const [branch] = await tx.select().from(branches).where(eq(branches.id, input.branchId));
-    if (!branch) throw invalidField("branchId", "الفرع غير موجود");
-    // نقل التاجر ينقل حسابه المالي، فهو قرار الإدارة العامة
-    if (current && actor.scope !== "company") throw forbidden("نقل التاجر بيد الإدارة العامة");
-    const target = {
-      scope: "branch",
-      regionId: null,
-      branchId: branch.id,
-      branchRegionId: branch.regionId,
-    } as const;
-    if (!scopeContains(actor, target)) throw forbidden();
-  }
-  // اختيار قائمة الأسعار هو تحديد لسعر التاجر، والأسعار بيد الإدارة العامة
-  const newList =
-    input.priceListId !== undefined && input.priceListId !== (current?.priceListId ?? null);
-  if (newList && !can(actor, "prices.write")) {
-    throw new AppError(403, "forbidden", "ربط قائمة الأسعار بيد الإدارة العامة", {
-      priceListId: "بيد الإدارة العامة",
-    });
-  }
-  if (newList && input.priceListId) {
-    const [list] = await tx.select().from(priceLists).where(eq(priceLists.id, input.priceListId));
-    if (!list) throw invalidField("priceListId", "القائمة غير موجودة");
-  }
-}
-
-/** القائمة الأغلى رفع للسعر، ولا يسري رفع بلا إشعار. الاتفاق طريقه، لأن له تاريخ بداية وقبولاً */
-async function assertNoRaise(tx: Tx, before: Merchant, after: Merchant): Promise<void> {
-  const senders = (merchant: Merchant, stores: Store[]) =>
-    [{ id: null, branchId: merchant.branchId }, ...stores].map((store) => ({
-      merchantId: merchant.id,
-      storeId: store.id,
-      priceListId: merchant.priceListId,
-      originBranchId: store.branchId,
-    }));
-  const stores = await storesOf(tx, after.id);
-  const was = senders(before, stores);
-  for (const [index, sender] of senders(after, stores).entries()) {
-    const old = was[index];
-    if (old && (await raisesFees(tx, old, sender))) {
-      throw invalidField("priceListId", "هذه القائمة ترفع سعر التاجر. أعدّ له سعراً متفقاً عليه");
-    }
-  }
+  branchId: number | undefined,
+  current?: { branchId: number },
+): Promise<void> {
+  if (branchId === undefined || branchId === current?.branchId) return;
+  const [branch] = await tx.select().from(branches).where(eq(branches.id, branchId));
+  if (!branch) throw invalidField("branchId", "الفرع غير موجود");
+  // نقل التاجر ينقل حسابه المالي، فهو قرار الإدارة العامة
+  if (current && actor.scope !== "company") throw forbidden("نقل التاجر بيد الإدارة العامة");
+  const target = {
+    scope: "branch",
+    regionId: null,
+    branchId: branch.id,
+    branchRegionId: branch.regionId,
+  } as const;
+  if (!scopeContains(actor, target)) throw forbidden();
 }
 
 export class MerchantsService {
@@ -145,6 +112,7 @@ export class MerchantsService {
         );
       }
       if (query.status) conditions.push(eq(merchants.isActive, query.status === "active"));
+      if (query.pending === "price_list") conditions.push(hasPendingPriceList);
       if (query.branchId) conditions.push(eq(merchants.branchId, query.branchId));
       if (query.cursor) conditions.push(lt(merchants.id, query.cursor));
       const rows = await selectMerchants(tx, and(...conditions), size);
@@ -179,6 +147,7 @@ export class MerchantsService {
       return {
         ...merchant,
         stores: await storesOf(tx, id),
+        pendingPriceList: await pendingPriceList(tx, actor, merchant),
         activity: {
           ...activity,
           lastShipmentAt: activity.lastShipmentAt?.toISOString() ?? null,
@@ -208,7 +177,7 @@ export class MerchantsService {
 
   create(actor: Actor, input: z.output<typeof merchantCreateBody>, meta: RequestMeta) {
     return this.#db.asActor(actor, async (tx) => {
-      await assertMerchantInput(tx, actor, input);
+      await assertBranch(tx, actor, input.branchId);
       const row = onlyRow(await tx.insert(merchants).values(input).returning({ id: merchants.id }));
       const merchant = await getMerchant(tx, row.id);
       await writeAudit(tx, meta, {
@@ -226,7 +195,7 @@ export class MerchantsService {
     return this.#db.asActor(actor, async (tx) => {
       const [locked] = await tx.select().from(merchants).where(eq(merchants.id, id)).for("update");
       if (!locked) throw notFound("التاجر");
-      await assertMerchantInput(tx, actor, input, locked);
+      await assertBranch(tx, actor, input.branchId, locked);
       const before = await getMerchant(tx, id);
       const isActive = input.isActive ?? locked.isActive;
       const stopReason = isActive ? null : (input.stopReason ?? locked.stopReason);
@@ -236,7 +205,12 @@ export class MerchantsService {
         .set({ ...input, stopReason })
         .where(eq(merchants.id, id));
       const after = await getMerchant(tx, id);
-      if (after.priceListId !== before.priceListId) await assertNoRaise(tx, before, after);
+      if (after.branchId !== before.branchId && (await raisesOn(tx, before, after))) {
+        throw invalidField(
+          "branchId",
+          "أسعار هذا الفرع أعلى. أعدّ للتاجر سعراً متفقاً عليه من الفرع الجديد أولاً",
+        );
+      }
       const diff = changes(describeMerchant(before), describeMerchant(after));
       if (!diff) return;
       await writeAudit(tx, meta, {

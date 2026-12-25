@@ -4,20 +4,26 @@ import {
   type AgreementFile,
   type AgreementList,
   type agreementBody,
-  type agreementDecisionBody,
   type agreementEndBody,
   type agreementListQuery,
+  type decisionBody,
   PRICE_NOTICE_DAYS,
 } from "@dahab/shared";
 import { and, eq, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { agreementRates, agreements, merchants, stores } from "../../db/schema/index.ts";
+import {
+  agreementRates,
+  agreements,
+  merchants,
+  priceListLinks,
+  stores,
+} from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { merchantsInScope } from "../../lib/scope.ts";
+import { inBranches, merchantsInScope } from "../../lib/scope.ts";
 import { hasNotice } from "../prices/price-notice.ts";
 import { endPrevious, impactOf, startOf } from "./agreement-effect.ts";
 import { describeAgreement, rightsOn } from "./agreement-rules.ts";
@@ -33,6 +39,10 @@ const SHOWN: Record<z.output<typeof agreementListQuery>["show"], SQL | undefined
   ending: sql`${IS_ACTIVE} and ${agreements.endsAt} < now() + ${NOTICE}`,
   below_floor: sql`${IS_ACTIVE} and ${agreements.id} in (select agreements_below_floor())`,
 };
+
+/** التاجر يتبع فرعاً في نطاق المستخدم، وليس له متجر فيه فقط */
+const isOwnMerchant = (actor: Actor) =>
+  sql<boolean>`${inBranches(actor, merchants.branchId) ?? sql`true`}`;
 
 export class AgreementsService {
   readonly #db: Db;
@@ -65,12 +75,17 @@ export class AgreementsService {
     return this.#db.asActor(actor, async (tx) => {
       const count = (condition: SQL | undefined) =>
         sql<number>`count(*) filter (where ${condition})::int`;
+      const lists = tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(priceListLinks)
+        .where(eq(priceListLinks.status, "pending"));
       return onlyRow(
         await tx
           .select({
             pending: count(SHOWN.pending),
             ending: count(SHOWN.ending),
             belowFloor: count(SHOWN.below_floor),
+            pendingLists: sql<number>`(${lists})`,
           })
           .from(agreements)
           .innerJoin(merchants, eq(merchants.id, agreements.merchantId))
@@ -105,7 +120,7 @@ export class AgreementsService {
       if (period.endsAt !== null && period.endsAt <= (period.startsAt ?? now)) {
         throw invalidField("endsAt", "النهاية بعد البداية");
       }
-      const merchant = await this.#assertTargets(tx, actor, input);
+      const branchId = await this.#assertTargets(tx, actor, input);
       const { id } = onlyRow(
         await tx
           .insert(agreements)
@@ -123,7 +138,7 @@ export class AgreementsService {
         actor,
         action: "agreement.proposed",
         entity: { id, label: agreement.storeName ?? agreement.merchantName },
-        branchId: merchant.branchId,
+        branchId,
         after: describeAgreement(agreement),
       });
       return { id };
@@ -133,11 +148,11 @@ export class AgreementsService {
   decide(
     actor: Actor,
     id: number,
-    { approve, note }: z.output<typeof agreementDecisionBody>,
+    { approve, note }: z.output<typeof decisionBody>,
     meta: RequestMeta,
   ): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
-      const { row, merchant } = await this.#load(tx, actor, id, "update");
+      const { row, merchant, logBranchId } = await this.#load(tx, actor, id, "update");
       if (row.status !== "pending") {
         throw new AppError(409, "already_decided", "سبق البت في هذا الاتفاق");
       }
@@ -179,7 +194,7 @@ export class AgreementsService {
         actor,
         action: approve ? "agreement.approved" : "agreement.rejected",
         entity: { id, label: agreement.storeName ?? agreement.merchantName },
-        branchId: merchant.branchId,
+        branchId: logBranchId,
         after: approve ? { ...describeAgreement(agreement), waitsForMerchant, note } : { note },
       });
     });
@@ -216,27 +231,41 @@ export class AgreementsService {
 
   async #load(tx: Tx, actor: Actor, id: number, lock?: "update") {
     const query = tx
-      .select({ row: agreements, merchant: merchants })
+      .select({
+        row: agreements,
+        merchant: merchants,
+        // من أعدّ سعراً لمتجر تاجر من فرع آخر يكتب في سجل فرع المتجر
+        logBranchId: sql<number>`case when ${isOwnMerchant(actor)} then ${merchants.branchId}
+          else ${stores.branchId} end`,
+      })
       .from(agreements)
       .innerJoin(merchants, eq(merchants.id, agreements.merchantId))
+      .leftJoin(stores, eq(stores.id, agreements.storeId))
       .where(and(eq(agreements.id, id), merchantsInScope(actor)));
     const [found] = await (lock ? query.for(lock, { of: agreements }) : query);
     if (!found) throw notFound("الاتفاق");
     return found;
   }
 
+  /** يرجع الفرع الذي يُكتب الاتفاق في سجله */
   async #assertTargets(tx: Tx, actor: Actor, input: z.output<typeof agreementBody>) {
     const [merchant] = await tx
-      .select()
+      .select({ id: merchants.id, branchId: merchants.branchId, isOwn: isOwnMerchant(actor) })
       .from(merchants)
       .where(and(eq(merchants.id, input.merchantId), merchantsInScope(actor)));
     if (!merchant) throw invalidField("merchantId", "التاجر غير موجود");
+    let { branchId } = merchant;
     if (input.storeId !== null) {
+      const inScope = inBranches(actor, stores.branchId) ?? sql`true`;
       const [store] = await tx
-        .select({ id: stores.id })
+        .select({ branchId: stores.branchId, isOurs: sql<boolean>`${inScope}` })
         .from(stores)
         .where(and(eq(stores.id, input.storeId), eq(stores.merchantId, merchant.id)));
       if (!store) throw invalidField("storeId", "المتجر غير موجود");
+      if (!merchant.isOwn && !store.isOurs) throw invalidField("storeId", "المتجر في فرع آخر");
+      if (!merchant.isOwn) branchId = store.branchId;
+    } else if (!merchant.isOwn) {
+      throw invalidField("storeId", "التاجر يتبع فرعاً آخر. اختر متجره الذي في فرعك");
     }
     const known = async (table: SQL, ids: (number | null)[]): Promise<boolean> => {
       const wanted = [...new Set(ids)].filter((id) => id !== null);
@@ -254,6 +283,6 @@ export class AgreementsService {
     if (!(await known(sql`branch_directory`, originIds))) {
       throw invalidField("rates", "أحد الفروع غير موجود");
     }
-    return merchant;
+    return branchId;
   }
 }

@@ -6,7 +6,6 @@ export const merchantCreateBody = z.object({
   name: text(160, 2),
   phone: phoneSchema,
   branchId: id,
-  priceListId: id.nullable(),
   address: optionalText(300),
   goodsType: optionalText(160),
   /** جوابه المسبق: هل يفتح الزبون الطرد قبل الدفع؟ يُملأ به كل طلب جديد */
@@ -53,9 +52,26 @@ export const storeSchema = z.object({
 });
 export type Store = z.infer<typeof storeSchema>;
 
+/** طلب نقله إلى قائمة أسعار، أو إلى السعر العام. يسري بعد موافقة شخص ثانٍ */
+export const priceListLinkBody = z.object({ priceListId: id.nullable(), reason: text(400, 3) });
+export const priceListLinkSchema = z.object({
+  id,
+  priceListId: id.nullable(),
+  priceListName: z.string().nullable(),
+  reason: z.string(),
+  preparedByName: z.string(),
+  preparedAt: z.string(),
+  /** في القائمة سعر أقل من المسموح، أو وجهة بلا حد. توافق عليها الإدارة العامة وحدها */
+  needsCompany: z.boolean(),
+  can: z.object({ approve: z.boolean(), reject: z.boolean() }),
+});
+export type PriceListLink = z.infer<typeof priceListLinkSchema>;
+
 /** نشاطه: المفتوح الآن، وما أرسله في آخر 30 يوماً */
 export const merchantFileSchema = merchantSchema.extend({
   stores: z.array(storeSchema),
+  /** ينتظر الموافقة، لمن يحق له رؤية الأسعار */
+  pendingPriceList: priceListLinkSchema.nullable(),
   activity: z.object({
     open: z.number().int(),
     sent: z.number().int(),
@@ -68,6 +84,7 @@ export type MerchantFile = z.infer<typeof merchantFileSchema>;
 export const merchantListQuery = z.object({
   q: searchText,
   status: z.enum(["active", "inactive"]).optional(),
+  pending: z.enum(["price_list"]).optional(),
   branchId: idText.optional(),
   cursor: idText.optional(),
 });

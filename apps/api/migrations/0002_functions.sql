@@ -150,6 +150,24 @@ returns setof integer language sql stable as $$
     (select f.min_fee from price_floors f where f.kind = 'return'), c.return_fee + 1)
 $$;
 --> statement-breakpoint
+-- هل في القائمة سعر أقل من المسموح أو وجهة بلا حد، من فروع التاجر؟ ما لا سعر له فيها يبقى على العام
+create function price_list_below_floor(p_list integer, p_origins integer[]) returns boolean
+language sql stable as $$
+  select exists (
+    select 1
+    from (select distinct on (governorate, is_center) id, governorate, is_center
+      from areas where is_active) a
+    cross join unnest(p_origins) o (origin)
+    cross join lateral price_for(null, null, p_list, o.origin, a.id, now()) p
+    where p.source = 'price_list' and coalesce(p.fee < (
+      select f.min_fee from price_floors f
+      where f.kind = 'delivery' and f.governorate = a.governorate and f.is_center = a.is_center
+        and (f.origin_branch_id is null or f.origin_branch_id = o.origin)
+      order by f.origin_branch_id is null limit 1
+    ), true)
+  )
+$$;
+--> statement-breakpoint
 create extension if not exists btree_gist;
 --> statement-breakpoint
 alter table agreements add constraint agreements_no_overlap exclude using gist (

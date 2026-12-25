@@ -106,7 +106,6 @@ beforeAll(async () => {
         name,
         phone,
         branchId,
-        priceListId: null,
         address: "",
         goodsType: "",
         allowOpen: false,

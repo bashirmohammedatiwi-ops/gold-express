@@ -3,11 +3,11 @@ import {
   type Agreement,
   type AgreementFile,
   type AgreementImpact,
-  can,
   GOVERNORATES,
 } from "@dahab/shared";
 import type { Actor } from "../../lib/actor.ts";
 import { zoneName } from "../areas/areas.service.ts";
+import { decisionRights, managesPricesOf } from "../prices/approval.ts";
 import type { AgreementRow } from "./agreement-view.ts";
 
 function describeRate(rate: Agreement["rates"][number]): string {
@@ -35,15 +35,12 @@ export function rightsOn(
   merchantBranchId: number,
   impact: AgreementImpact,
 ): AgreementFile["can"] {
-  const company = can(actor, "prices.write");
-  const manages =
-    company || (can(actor, "agreements.approve") && actor.branchId === merchantBranchId);
-  const pending = row.status === "pending";
+  const isPending = row.status === "pending";
+  const { needsCompany } = impact;
+  const { approve, reject } = decisionRights(actor, { ...row, merchantBranchId, needsCompany });
   return {
-    approve:
-      pending && actor.id !== row.preparedBy && (company || (manages && !impact.needsCompany)),
-    // ومن أعدّه يستطيع سحبه
-    reject: pending && (manages || actor.id === row.preparedBy),
-    end: manages && row.status === "agreed" && row.endsAt === null,
+    approve: isPending && approve,
+    reject: isPending && reject,
+    end: row.status === "agreed" && row.endsAt === null && managesPricesOf(actor, merchantBranchId),
   };
 }

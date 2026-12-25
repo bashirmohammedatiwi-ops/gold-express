@@ -1,11 +1,13 @@
 /** التجار ومتاجرهم */
 import {
+  decisionBody,
   idParam,
   merchantCreateBody,
   merchantFileSchema,
   merchantListQuery,
   merchantListSchema,
   merchantUpdateBody,
+  priceListLinkBody,
   storeBody,
   storeUpdateBody,
 } from "@dahab/shared";
@@ -13,6 +15,7 @@ import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
 import { merchantExports } from "./merchants.exports.ts";
 import { MerchantsService } from "./merchants.service.ts";
+import { PriceListLinksService } from "./price-list-links.service.ts";
 import { StoresService } from "./stores.service.ts";
 
 export const merchantsModule: Module = {
@@ -20,6 +23,7 @@ export const merchantsModule: Module = {
   register(app, { db, exporter }) {
     const merchants = new MerchantsService(db);
     const stores = new StoresService(db);
+    const priceListLinks = new PriceListLinksService(db);
     merchantExports(app, exporter, merchants);
 
     app.get(
@@ -57,6 +61,35 @@ export const merchantsModule: Module = {
       },
       async (request) => {
         await merchants.update(actorOf(request), request.params.id, request.body, metaOf(request));
+        return done;
+      },
+    );
+    app.post(
+      "/api/merchants/:id/price-list",
+      {
+        onRequest: allow("prices.write"),
+        schema: { params: idParam, body: priceListLinkBody, response: { 201: created } },
+      },
+      async (request, reply) => {
+        const { params, body } = request;
+        const link = await priceListLinks.request(
+          actorOf(request),
+          params.id,
+          body,
+          metaOf(request),
+        );
+        return reply.status(201).send(link);
+      },
+    );
+    app.post(
+      "/api/merchants/:id/price-list/decision",
+      {
+        onRequest: allow("agreements.approve", "prices.write"),
+        schema: { params: idParam, body: decisionBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        await priceListLinks.decide(actorOf(request), params.id, body, metaOf(request));
         return done;
       },
     );

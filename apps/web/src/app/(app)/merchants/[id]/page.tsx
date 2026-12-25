@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { MerchantAgreements } from "@/features/agreements/merchant-agreements";
 import { MerchantDialog } from "@/features/merchants/merchant-dialog";
+import { PriceListPanel } from "@/features/merchants/price-list-panel";
 import { StoresPanel } from "@/features/merchants/stores-panel";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { merchantQuery, useMe } from "@/lib/queries";
@@ -103,7 +104,6 @@ export default function MerchantPage() {
             ],
             ["العنوان", merchant.address],
             ["نوع البضاعة", merchant.goodsType],
-            ["قائمة الأسعار", merchant.priceListName ?? "السعر العام"],
             ["فتح الطرد قبل الدفع", merchant.allowOpen ? "يُسمح" : "لا يُسمح"],
             [
               "آخر شحنة",
@@ -113,6 +113,7 @@ export default function MerchantPage() {
         />
       </Panel>
       <StoresPanel merchant={merchant} />
+      <PriceListPanel merchant={merchant} />
       {can(me, "prices.read") && <MerchantAgreements merchant={merchant} />}
       {editing && <MerchantDialog merchant={merchant} onClose={() => setEditing(false)} />}
     </Page>

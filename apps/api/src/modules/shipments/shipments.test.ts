@@ -55,26 +55,21 @@ beforeAll(async () => {
   mosulArea = await area("nineveh", "تلعفر", false, w.mosul.id);
 
   list = (await ok(admin, "POST", "/api/price-lists", { name: "متاجر كبيرة" })).id;
-  const merchant = async (
-    name: string,
-    phone: string,
-    branchId: number,
-    priceListId: number | null,
-  ) =>
+  const merchant = async (name: string, phone: string, branchId: number) =>
     (
       await ok(admin, "POST", "/api/merchants", {
         name,
         phone,
         branchId,
-        priceListId,
         address: "",
         goodsType: "ملابس",
         allowOpen: false,
       })
     ).id;
-  shop = await merchant("متجر ليان", "07801111111", w.najaf.id, null);
-  listed = await merchant("دار الأناقة 50%", "07802222222", w.najaf.id, list);
-  mosulShop = await merchant("بيت الهدايا", "07803333333", w.mosul.id, null);
+  shop = await merchant("متجر ليان", "07801111111", w.najaf.id);
+  listed = await merchant("دار الأناقة 50%", "07802222222", w.najaf.id);
+  await w.owner.query("update merchants set price_list_id = $1 where id = $2", [list, listed]);
+  mosulShop = await merchant("بيت الهدايا", "07803333333", w.mosul.id);
   for (const [governorate, isCenter] of [
     ["najaf", true],
     ["basra", true],
@@ -214,8 +209,9 @@ describe("الأسعار", () => {
     const owner = { priceListId: null, originBranchId: null };
     const res = await w.call(najafManager, "POST", "/api/prices", { ...price, ...owner });
     expect(res.statusCode).toBe(403);
-    const link = await w.call(najafManager, "PATCH", `/api/merchants/${shop}`, {
+    const link = await w.call(najafManager, "POST", `/api/merchants/${shop}/price-list`, {
       priceListId: list,
+      reason: "حجم كبير",
     });
     expect(link.statusCode).toBe(403);
   });

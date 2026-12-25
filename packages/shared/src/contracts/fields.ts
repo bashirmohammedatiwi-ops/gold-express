@@ -56,4 +56,11 @@ export const amount = z
   .max(MAX_AMOUNT, "المبلغ كبير جداً");
 export const governorate = z.enum(GOVERNORATE_CODES, "اختر المحافظة");
 
+/** موافقة على ما أعدّه غيرك أو رفضه */
+export const decisionBody = z.object({
+  approve: z.boolean(),
+  /** إلزامية عند الرفض */
+  note: optionalText(400),
+});
+
 export const instant = z.iso.datetime({ offset: true, message: "التاريخ غير صحيح" });

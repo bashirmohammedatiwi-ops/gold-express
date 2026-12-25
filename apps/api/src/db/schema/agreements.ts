@@ -1,4 +1,4 @@
-/** الأسعار المتفق عليها مع التجار */
+/** ما يخص تاجراً من الأسعار ويحتاج موافقة: الاتفاقات، وربطه بقائمة */
 import { AGREEMENT_STATUSES, type AgreementImpact, GOVERNORATE_CODES } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
@@ -11,11 +11,13 @@ import {
   pgTable,
   text,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { amount, createdAt, instant } from "./columns.ts";
 import { areas, merchants, stores } from "./merchants.ts";
 import { branches } from "./organization.ts";
+import { priceLists } from "./prices.ts";
 import { users } from "./users.ts";
 
 /**
@@ -95,5 +97,40 @@ export const agreementRates = pgTable(
       sql`(${t.areaId} is null or ${t.governorate} is null)
         and (${t.isCenter} is null or ${t.governorate} is not null)`,
     ),
+  ],
+);
+
+/** طلب ربط تاجر بقائمة أسعار. القائمة الرخيصة خصم كأي اتفاق، فلا يقررها شخص واحد */
+export const priceListLinks = pgTable(
+  "price_list_links",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    merchantId: integer("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    /** null رجوع إلى السعر العام */
+    priceListId: integer("price_list_id").references(() => priceLists.id),
+    status: text("status", { enum: ["pending", "approved", "rejected"] })
+      .notNull()
+      .default("pending"),
+    reason: text("reason").notNull(),
+    preparedBy: uuid("prepared_by")
+      .notNull()
+      .references(() => users.id),
+    preparedByName: text("prepared_by_name").notNull(),
+    preparedAt: createdAt(),
+    decidedBy: uuid("decided_by").references(() => users.id),
+    decidedAt: instant("decided_at"),
+    decisionNote: text("decision_note"),
+  },
+  (t) => [
+    uniqueIndex("price_list_links_one_pending")
+      .on(t.merchantId)
+      .where(sql`${t.status} = 'pending'`),
+    check(
+      "price_list_links_other_decides",
+      sql`${t.status} = 'rejected' or ${t.decidedBy} <> ${t.preparedBy}`,
+    ),
+    check("price_list_links_decided", sql`(${t.status} = 'pending') = (${t.decidedAt} is null)`),
   ],
 );

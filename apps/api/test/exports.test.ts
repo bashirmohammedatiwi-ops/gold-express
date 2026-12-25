@@ -92,7 +92,6 @@ beforeAll(async () => {
       name,
       phone,
       branchId,
-      priceListId: null,
       address: null,
       goodsType: null,
       allowOpen: false,

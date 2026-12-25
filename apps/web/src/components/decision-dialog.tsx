@@ -1,28 +1,34 @@
 "use client";
 
-import type { AgreementFile } from "@dahab/shared";
+import type { ReactNode } from "react";
 import { Dialog, FormActions, fieldErrors, Notice, TextArea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useSave } from "@/lib/queries";
 
+/** موافقة على ما أعدّه موظف آخر أو رفضه، والرفض له سبب */
 export function DecisionDialog({
-  agreement,
+  path,
+  subject,
+  description,
+  effect,
   approve,
   onClose,
 }: {
-  agreement: AgreementFile;
+  path: string;
+  /** ما يُقرر فيه، مثل «السعر» */
+  subject: string;
+  description: string;
+  /** ماذا يحدث بعد الموافقة */
+  effect: ReactNode;
   approve: boolean;
   onClose: () => void;
 }) {
-  const save = useSave((body: object) =>
-    api(`/agreements/${agreement.id}/decision`, { method: "POST", body }),
-  );
-  const { raisedAreas, raisesReturnFee } = agreement.impact;
+  const save = useSave((body: object) => api(path, { method: "POST", body }));
   return (
     <Dialog
-      title={approve ? "الموافقة على السعر" : "رفض السعر"}
-      description={`سعر ${agreement.storeName ?? agreement.merchantName}، أعدّه ${agreement.preparedByName}`}
+      title={approve ? `الموافقة على ${subject}` : `رفض ${subject}`}
+      description={description}
       onClose={onClose}
     >
       <form
@@ -31,13 +37,7 @@ export function DecisionDialog({
         }
         className="grid gap-4"
       >
-        {approve && (
-          <Notice tone="neutral">
-            {raisedAreas > 0 || raisesReturnFee
-              ? "فيه رفع على التاجر، فبعد موافقتك ينتظر قبوله."
-              : "يسري على الشحنات الجديدة فقط، وينهي الاتفاق السابق إن وُجد."}
-          </Notice>
-        )}
+        {approve && <Notice tone="neutral">{effect}</Notice>}
         <TextArea
           label={approve ? "ملاحظة (اختياري)" : "سبب الرفض"}
           name="note"

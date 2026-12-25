@@ -2,11 +2,11 @@
 import {
   agreementBody,
   agreementCountsSchema,
-  agreementDecisionBody,
   agreementEndBody,
   agreementFileSchema,
   agreementListQuery,
   agreementListSchema,
+  decisionBody,
   idParam,
   priceFloorBody,
   priceFloorSchema,
@@ -61,7 +61,7 @@ export const agreementsModule: Module = {
       "/api/agreements/:id/decision",
       {
         onRequest: allow("agreements.propose", "agreements.approve", "prices.write"),
-        schema: { params: idParam, body: agreementDecisionBody, response: { 200: ok } },
+        schema: { params: idParam, body: decisionBody, response: { 200: ok } },
       },
       async (request) => {
         await agreements.decide(actorOf(request), request.params.id, request.body, metaOf(request));

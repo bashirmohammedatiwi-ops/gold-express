@@ -1,14 +1,21 @@
 /** المناطق، وأي فرع يوصل إلى كل منها */
-import { type Area, type areaCreateBody, type areaUpdateBody, GOVERNORATES } from "@dahab/shared";
+import {
+  type Area,
+  type areaCreateBody,
+  type areaUpdateBody,
+  GOVERNORATES,
+  PRICE_NOTICE_DAYS,
+} from "@dahab/shared";
 import { asc, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow } from "../../db/client.ts";
 import { areas } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
-import { notFound } from "../../lib/errors.ts";
+import { invalidField, notFound } from "../../lib/errors.ts";
 import { branchNameOf } from "../../lib/scope.ts";
 import { branchName } from "../organization/branches.service.ts";
+import { feesTo } from "../prices/price-notice.ts";
 
 /** اسم الموقع كما يظهر في السجل */
 export const zoneName = (isCenter: boolean) => (isCenter ? "مركز المحافظة" : "أطراف المحافظة");
@@ -21,6 +28,16 @@ function describeArea(area: typeof areas.$inferSelect, branch: string) {
     branch,
     isActive: area.isActive,
   };
+}
+
+/** تغيير موقع المنطقة يغيّر أجرتها فوراً على كل من يرسل إليها */
+function assertNoRaise(before: Map<string, number>, after: Map<string, number>): void {
+  if ([...after].some(([sender, fee]) => fee > (before.get(sender) ?? fee))) {
+    throw invalidField(
+      "isCenter",
+      `هذا التغيير يرفع أجرة المنطقة، والرفع يحتاج إشعار التجار قبل ${PRICE_NOTICE_DAYS} يوماً`,
+    );
+  }
 }
 
 export class AreasService {
@@ -71,7 +88,11 @@ export class AreasService {
         describeArea(next, await branchName(tx, next.branchId)),
       );
       if (!diff) return;
+      const movesZone =
+        next.governorate !== before.governorate || next.isCenter !== before.isCenter;
+      const was = movesZone ? await feesTo(tx, id) : new Map<string, number>();
       await tx.update(areas).set(input).where(eq(areas.id, id));
+      if (movesZone) assertNoRaise(was, await feesTo(tx, id));
       await writeAudit(tx, meta, {
         actor,
         action: "area.updated",

@@ -127,7 +127,6 @@ describe("قسم اختياري لا يعرفه بقية الأقسام", () => 
       name: `متجر ${suffix}`,
       phone: `0781${suffix}`,
       branchId,
-      priceListId: null,
       address: "",
       goodsType: "",
       allowOpen: false,

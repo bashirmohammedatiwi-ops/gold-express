@@ -65,7 +65,6 @@ beforeEach(async () => {
       name: `تاجر ${phone}`,
       phone: `0${phone}`,
       branchId: w.najaf.id,
-      priceListId: null,
       address: "",
       goodsType: "",
       allowOpen: false,
@@ -315,6 +314,9 @@ describe("متى يبدأ ومتى ينتهي", () => {
   });
 });
 
+const requestList = (priceListId: number | null, id = merchantId) =>
+  w.call(admin, "POST", `/api/merchants/${id}/price-list`, { priceListId, reason: "حجم كبير" });
+
 describe("لا يرتفع سعر على تاجر من طريق آخر", () => {
   const price = (over: object) =>
     ok(admin, "POST", "/api/prices", {
@@ -330,9 +332,7 @@ describe("لا يرتفع سعر على تاجر من طريق آخر", () => {
   test("قائمة أغلى أو فرع أغلى للمتجر", async () => {
     const { id: listId } = await ok(admin, "POST", "/api/price-lists", { name: `غالية ${phone}` });
     await price({ priceListId: listId });
-    const link = await w.call(admin, "PATCH", `/api/merchants/${merchantId}`, {
-      priceListId: listId,
-    });
+    const link = await requestList(listId);
     expect(link.json().fields).toHaveProperty("priceListId");
 
     await price({ originBranchId: w.najaf.id, fee: 4800 });
@@ -340,6 +340,127 @@ describe("لا يرتفع سعر على تاجر من طريق آخر", () => {
     expect((await move()).json().fields).toHaveProperty("branchId");
     await agree({ storeId, rates: [to(4000)] });
     expect((await move()).statusCode).toBe(200);
+  });
+
+  test("تاجر بلا متاجر ينتقل إلى فرع أغلى", async () => {
+    const { id } = await ok(admin, "POST", "/api/merchants", {
+      name: "بلا متاجر",
+      phone: `079${String(phone).slice(-8)}`,
+      branchId: w.najaf.id,
+      address: "",
+      goodsType: "",
+      allowOpen: false,
+    });
+    const move = () => w.call(admin, "PATCH", `/api/merchants/${id}`, { branchId: w.basra.id });
+    await price({ originBranchId: w.najaf.id, fee: 4700 });
+    expect((await move()).json().fields).toHaveProperty("branchId");
+    await price({ originBranchId: w.basra.id, fee: 4600 });
+    expect((await move()).statusCode).toBe(200);
+  });
+
+  test("منطقة تنتقل من المركز إلى الأطراف وأجرة الأطراف أعلى", async () => {
+    await price({ governorate: "najaf", isCenter: true, fee: 4000 });
+    await price({ governorate: "najaf", isCenter: false, fee: 8000 });
+    const set = (isCenter: boolean) =>
+      w.call(admin, "PATCH", `/api/areas/${najafCenter}`, { isCenter });
+    expect((await set(false)).json().fields).toHaveProperty("isCenter");
+    // والعكس خفض، فيُقبل. ومن يغطيه اتفاق لا يرتفع عليه شيء
+    const { id } = await ok(admin, "POST", "/api/areas", {
+      governorate: "najaf",
+      name: "الكوفة",
+      isCenter: false,
+      branchId: w.najaf.id,
+    });
+    const lower = await w.call(admin, "PATCH", `/api/areas/${id}`, { isCenter: true });
+    expect(lower.statusCode).toBe(200);
+  });
+});
+
+describe("ربط التاجر بقائمة أسعار", () => {
+  const list = async (fee: number): Promise<number> => {
+    const { id } = await ok(admin, "POST", "/api/price-lists", { name: `قائمة ${phone}` });
+    for (const isCenter of [true, false]) {
+      await ok(admin, "POST", "/api/prices", {
+        priceListId: id,
+        originBranchId: null,
+        governorate: "basra",
+        isCenter,
+        fee,
+        effectiveFrom: null,
+      });
+    }
+    return id;
+  };
+  const floors = async () => {
+    for (const isCenter of [true, false]) {
+      const to = { originBranchId: null, governorate: "basra", isCenter };
+      await ok(admin, "PUT", "/api/price-floors", { kind: "delivery", ...to, minFee: 4000 });
+    }
+  };
+  const merchant = () => ok(admin, "GET", `/api/merchants/${merchantId}`);
+  const answer = (cookie: string, approve = true, note = "") =>
+    w.call(cookie, "POST", `/api/merchants/${merchantId}/price-list/decision`, { approve, note });
+
+  test("لا يسري بشخص واحد، وتحت أقل سعر توافق عليه الإدارة العامة وحدها", async () => {
+    await floors();
+    const id = await list(100);
+    expect((await requestList(id)).statusCode).toBe(201);
+    expect((await requestList(id)).statusCode).toBe(409);
+    expect(await merchant()).toMatchObject({
+      priceListId: null,
+      pendingPriceList: { priceListId: id, needsCompany: true, can: { approve: false } },
+    });
+    expect((await answer(admin)).statusCode).toBe(403);
+    expect((await answer(manager)).statusCode).toBe(403);
+    expect((await ok(manager, "GET", "/api/agreements/counts")).pendingLists).toBe(1);
+    expect((await answer(otherAdmin)).statusCode).toBe(200);
+    expect(await merchant()).toMatchObject({ priceListId: id, pendingPriceList: null });
+    expect((await answer(otherAdmin)).json().code).toBe("already_decided");
+  });
+
+  test("ضمن الحد يوافق مدير الفرع، والرفض له سبب ولا يغير شيئاً", async () => {
+    await floors();
+    const id = await list(4200);
+    await requestList(id);
+    expect((await answer(manager, false)).json().fields).toHaveProperty("note");
+    expect((await answer(manager, false, "حجمه قليل")).statusCode).toBe(200);
+    expect((await merchant()).priceListId).toBeNull();
+    await requestList(id);
+    expect((await answer(ops)).statusCode).toBe(403);
+    expect((await answer(manager)).statusCode).toBe(200);
+    expect((await merchant()).priceListId).toBe(id);
+  });
+});
+
+describe("تاجر يتبع فرعاً آخر وله متجر في الفرع", () => {
+  test("يُعدّ له سعر لمتجره هذا وحده، ويُكتب في سجل فرع المتجر", async () => {
+    const add = async (url: string, body: object) => (await ok(admin, "POST", url, body)).id;
+    const guest = await add("/api/merchants", {
+      name: "تاجر البصرة",
+      phone: "07700000001",
+      branchId: w.basra.id,
+      address: "",
+      goodsType: "",
+      allowOpen: false,
+    });
+    const shop = (name: string, branchId: number) =>
+      add(`/api/merchants/${guest}/stores`, { name, branchId, address: "" });
+    const here = await shop("متجر النجف", w.najaf.id);
+    const there = await shop("متجر البصرة", w.basra.id);
+    const attempt = (storeId: number | null) =>
+      w.call(manager, "POST", "/api/agreements", agreement({ merchantId: guest, storeId }));
+    for (const refused of [null, there]) {
+      expect((await attempt(refused)).json().fields).toHaveProperty("storeId");
+    }
+    const { id } = (await attempt(here)).json();
+    const { rows } = await w.owner.query(
+      "select branch_id from audit_log where action = 'agreement.proposed' order by id desc limit 1",
+    );
+    expect(rows[0].branch_id).toBe(w.najaf.id);
+    // لا يقرر فيه أحد من فرع المتجر، فلا تفتحه لهم القاعدة للتعديل. ويسحبه من أعدّه
+    expect((await decide(colleague, id)).statusCode).toBe(404);
+    expect((await decide(manager, id, false)).statusCode).toBe(200);
+    expect((await file(id)).state).toBe("rejected");
   });
 });
 

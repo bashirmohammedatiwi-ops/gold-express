@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { DecisionDialog } from "@/components/decision-dialog";
 import { Facts } from "@/components/facts";
 import {
   Button,
@@ -17,7 +18,6 @@ import {
   textLink,
 } from "@/components/ui";
 import { AgreementBadge } from "@/features/agreements/agreement-badge";
-import { DecisionDialog } from "@/features/agreements/decision-dialog";
 import { EndDialog } from "@/features/agreements/end-dialog";
 import { ImpactPanel } from "@/features/agreements/impact-panel";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
@@ -127,7 +127,18 @@ export default function AgreementPage() {
         <ImpactPanel impact={impact} />
       </div>
       {(open === "approve" || open === "reject") && (
-        <DecisionDialog agreement={agreement} approve={open === "approve"} onClose={close} />
+        <DecisionDialog
+          path={`/agreements/${agreement.id}/decision`}
+          subject="السعر"
+          description={`سعر ${agreement.storeName ?? agreement.merchantName}، أعدّه ${agreement.preparedByName}`}
+          effect={
+            impact.raisedAreas > 0 || impact.raisesReturnFee
+              ? "فيه رفع على التاجر، فبعد موافقتك ينتظر قبوله."
+              : "يسري على الشحنات الجديدة فقط، وينهي الاتفاق السابق إن وُجد."
+          }
+          approve={open === "approve"}
+          onClose={close}
+        />
       )}
       {open === "end" && <EndDialog agreement={agreement} onClose={close} />}
     </Page>

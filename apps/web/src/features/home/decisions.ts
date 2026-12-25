@@ -5,6 +5,7 @@ import {
   Clock,
   Handshake,
   KeyRound,
+  ListChecks,
   type LucideIcon,
   MapPinOff,
   ShieldAlert,
@@ -69,7 +70,8 @@ function aboutShipments({ now, mostLate }: Overview, branchId: string | number):
   return items;
 }
 
-function aboutAgreements({ pending, ending, belowFloor }: AgreementCounts): Decision[] {
+function aboutAgreements(counts: AgreementCounts): Decision[] {
+  const { pending, ending, belowFloor, pendingLists } = counts;
   const items: Decision[] = [];
   if (pending > 0) {
     items.push({
@@ -80,6 +82,17 @@ function aboutAgreements({ pending, ending, belowFloor }: AgreementCounts): Deci
       detail: "لا يوافق عليه من أعدّه",
       action: "راجعها",
       href: "/agreements?show=pending",
+    });
+  }
+  if (pendingLists > 0) {
+    items.push({
+      key: "lists-pending",
+      icon: ListChecks,
+      tone: "warn",
+      title: `تجار ينتظرون الموافقة على قائمة أسعار: ${formatNumber(pendingLists)}`,
+      detail: "لا يوافق عليه من طلبه",
+      action: "راجعهم",
+      href: "/merchants?pending=price_list",
     });
   }
   if (belowFloor > 0) {
