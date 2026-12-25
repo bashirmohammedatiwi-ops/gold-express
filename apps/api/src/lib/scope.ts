@@ -1,7 +1,7 @@
 import { LATE_HOURS } from "@dahab/shared";
 import { eq, getTableName, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { auditLog, branches, shipments, users } from "../db/schema/index.ts";
+import { auditLog, branches, merchants, shipments, stores, users } from "../db/schema/index.ts";
 import type { Actor } from "./actor.ts";
 
 /**
@@ -44,6 +44,16 @@ export function inBranches(actor: Actor, column: PgColumn): SQL | undefined {
   }
   return actor.branchId === null ? nothing : eq(column, actor.branchId);
 }
+
+/** التاجر يخص فرعه، وكل فرع فيه متجر له */
+export const merchantsInScope = (actor: Actor): SQL | undefined =>
+  actor.scope === "company"
+    ? undefined
+    : or(
+        inBranches(actor, merchants.branchId),
+        sql`${merchants.id} in (select ${stores.merchantId} from ${stores}
+          where ${inBranches(actor, stores.branchId)})`,
+      );
 
 /** الشحنة تخص كل فرع تمر به */
 export const shipmentsInScope = (actor: Actor): SQL | undefined =>

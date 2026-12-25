@@ -4,6 +4,7 @@ import { Db, onlyRow } from "../db/client.ts";
 import { users } from "../db/schema/index.ts";
 import { writeAudit } from "../lib/audit.ts";
 import { hashPassword, temporaryPassword } from "../lib/crypto.ts";
+import { employerAt } from "../lib/parties.ts";
 import { createSecrets } from "../modules/auth/secrets.ts";
 import { requireEnv } from "./env.ts";
 
@@ -18,7 +19,13 @@ await db.asSystem(async (tx) => {
   const row = onlyRow(
     await tx
       .insert(users)
-      .values({ fullName, phone, role: "hq_admin", scope: "company" })
+      .values({
+        fullName,
+        phone,
+        role: "hq_admin",
+        scope: "company",
+        employerId: await employerAt(tx, null),
+      })
       .returning({ id: users.id }),
   );
   await createSecrets(tx, { userId: row.id, passwordHash });

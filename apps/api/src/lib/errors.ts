@@ -27,6 +27,8 @@ const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   stations_branch_name: ["name", "توجد محطة بهذا الاسم في الفرع"],
   areas_governorate_name: ["name", "توجد منطقة بهذا الاسم في المحافظة"],
   merchants_phone_unique: ["phone", "رقم الموبايل مستعمل لتاجر آخر"],
+  stores_merchant_name: ["name", "للتاجر متجر بهذا الاسم"],
+  agreement_rates_target: ["rates", "سعران للوجهة نفسها في الاتفاق"],
   price_lists_name_unique: ["name", "توجد قائمة بهذا الاسم"],
   shipments_merchant_reference: ["reference", "رقم الوصل مستعمل لشحنة أخرى لهذا التاجر"],
   roles_label_unique: ["label", "يوجد دور بهذا الاسم"],

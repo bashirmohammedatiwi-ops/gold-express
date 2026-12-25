@@ -22,7 +22,8 @@ import { changes, writeAudit } from "../../lib/audit.ts";
 import { hashPassword, temporaryPassword } from "../../lib/crypto.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { holdersOf, mustUseMfa } from "../../lib/roles.ts";
+import { employerAt } from "../../lib/parties.ts";
+import { holdersOf, mustUseMfa, roleOf } from "../../lib/roles.ts";
 import { escapeLike, usersInScope } from "../../lib/scope.ts";
 import {
   createSecrets,
@@ -86,7 +87,14 @@ export class UsersService {
     return this.#db.asActor(actor, async (tx) => {
       await this.#assertCanGrant(tx, actor, input);
       const password = temporaryPassword();
-      const created = onlyRow(await tx.insert(users).values(input).returning({ id: users.id }));
+      const { isStaff } = await roleOf(tx, input);
+      const employerId = isStaff ? await employerAt(tx, input.branchId) : null;
+      const created = onlyRow(
+        await tx
+          .insert(users)
+          .values({ ...input, employerId })
+          .returning({ id: users.id }),
+      );
       await createSecrets(tx, {
         userId: created.id,
         passwordHash: await hashPassword(password),

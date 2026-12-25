@@ -1,9 +1,9 @@
-/** المناطق والتجار والأسعار */
+/** المناطق والتجار ومتاجرهم */
 import { GOVERNORATE_CODES } from "@dahab/shared";
-import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
-import { amount, createdAt, instant, updatedAt } from "./columns.ts";
+import { boolean, index, integer, pgTable, text, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import { createdAt, updatedAt } from "./columns.ts";
 import { branches } from "./organization.ts";
+import { priceLists } from "./prices.ts";
 
 export const areas = pgTable(
   "areas",
@@ -22,12 +22,6 @@ export const areas = pgTable(
   },
   (t) => [uniqueIndex("areas_governorate_name").on(t.governorate, t.name)],
 );
-
-export const priceLists = pgTable("price_lists", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  name: text("name").notNull().unique(),
-  createdAt: createdAt(),
-});
 
 export const merchants = pgTable(
   "merchants",
@@ -51,41 +45,27 @@ export const merchants = pgTable(
   (t) => [index("merchants_branch_idx").on(t.branchId)],
 );
 
-/** لا يُعدَّل سعر موجود، بل يُضاف سعر جديد بتاريخ بداية، فتبقى الشحنات القديمة على سعرها */
-export const prices = pgTable(
-  "prices",
+export const stores = pgTable(
+  "stores",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    merchantId: integer("merchant_id").references(() => merchants.id),
-    priceListId: integer("price_list_id").references(() => priceLists.id),
-    originBranchId: integer("origin_branch_id").references(() => branches.id),
-    governorate: text("governorate", { enum: GOVERNORATE_CODES }).notNull(),
-    isCenter: boolean("is_center").notNull(),
-    fee: amount("fee"),
-    effectiveFrom: instant("effective_from").notNull(),
+    merchantId: integer("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    name: text("name").notNull(),
+    /** فرع المصدر لشحناته. محاسبة التاجر كلها تبقى في فرع التاجر */
+    branchId: integer("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    address: text("address"),
+    isActive: boolean("is_active").notNull().default(true),
     createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (t) => [
-    index("prices_lookup_idx").on(t.governorate, t.isCenter, t.merchantId, t.priceListId),
-    check("prices_one_owner", sql`${t.merchantId} is null or ${t.priceListId} is null`),
-    check("prices_fee_positive", sql`${t.fee} >= 0`),
-  ],
-);
-
-/** قياس أداء داخلي، لا يدخل الدفتر ولا يصير ديناً بين الفروع */
-export const feeShares = pgTable(
-  "fee_shares",
-  {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    /** فرع التوصيل. null هو الافتراضي */
-    branchId: integer("branch_id").references(() => branches.id),
-    isCenter: boolean("is_center").notNull(),
-    destinationShare: amount("destination_share").notNull(),
-    effectiveFrom: instant("effective_from").notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index("fee_shares_lookup_idx").on(t.isCenter, t.branchId),
-    check("fee_shares_positive", sql`${t.destinationShare} >= 0`),
+    index("stores_branch_idx").on(t.branchId),
+    uniqueIndex("stores_merchant_name").on(t.merchantId, t.name),
+    // يشير إليه الاتفاق والشحنة، فلا يُنسب متجر إلى تاجر غيره
+    unique("stores_id_merchant").on(t.id, t.merchantId),
   ],
 );

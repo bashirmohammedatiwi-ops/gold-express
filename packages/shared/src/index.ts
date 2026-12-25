@@ -1,5 +1,6 @@
 export * from "./access.ts";
 export * from "./audit-actions.ts";
+export * from "./contracts/agreements.ts";
 export * from "./contracts/areas.ts";
 export * from "./contracts/audit.ts";
 export * from "./contracts/auth.ts";

@@ -6,12 +6,27 @@ export const priceListBody = z.object({ name: text(80, 2) });
 export const priceListSchema = z.object({ id, name: z.string(), merchantCount: z.number().int() });
 export type PriceList = z.infer<typeof priceListSchema>;
 
-/**
- * السعر الأقرب للتاجر يفوز: سعره الخاص، ثم قائمته، ثم السعر العام.
- * fee = null ينهي السعر، فيرجع النظام إلى المستوى التالي.
- */
+/** لا يرتفع سعر على تاجر إلا بعد إشعاره بهذه المدة، ومنها يظهر الاتفاق في «ينتهي قريباً» */
+export const PRICE_NOTICE_DAYS = 14;
+
+/** من أين جاءت أجرة الشحنة، بترتيب البحث. أول مستوى فيه سعر للمنطقة يفوز */
+export const FEE_SOURCES = [
+  "store_agreement",
+  "merchant_agreement",
+  "price_list",
+  "general",
+] as const;
+export type FeeSource = (typeof FEE_SOURCES)[number];
+export const FEE_SOURCE_LABELS: Record<FeeSource, string> = {
+  store_agreement: "سعر متفق عليه مع المتجر",
+  merchant_agreement: "سعر متفق عليه مع التاجر",
+  price_list: "قائمة أسعار",
+  general: "السعر العام",
+};
+
+/** سعر قائمة أو سعر عام. fee = null ينهيه، فيرجع النظام إلى المستوى التالي */
 const priceFields = z.object({
-  merchantId: id.nullable(),
+  /** null هو السعر العام */
   priceListId: id.nullable(),
   /** null يعني من أي فرع */
   originBranchId: id.nullable(),
@@ -19,20 +34,33 @@ const priceFields = z.object({
   isCenter: z.boolean(),
   fee: amount.nullable(),
 });
-const oneOwner = (v: { merchantId: number | null; priceListId: number | null }) =>
-  v.merchantId === null || v.priceListId === null;
-const ONE_OWNER = { path: ["priceListId"], message: "السعر لتاجر أو لقائمة، وليس للاثنين" };
 
-export const pricePreviewBody = priceFields.refine(oneOwner, ONE_OWNER);
-export const priceSetBody = priceFields
-  .extend({ effectiveFrom: instant.nullable() })
-  .refine(oneOwner, ONE_OWNER);
+export const pricePreviewBody = priceFields;
+export const priceSetBody = priceFields.extend({ effectiveFrom: instant.nullable() });
 export const priceSchema = priceFields.extend({ id, effectiveFrom: z.string() });
 export type Price = z.infer<typeof priceSchema>;
-export const priceListQuery = z.object({
-  merchantId: idText.optional(),
-  priceListId: idText.optional(),
+export const priceListQuery = z.object({ priceListId: idText.optional() });
+/** أقل سعر يوافق عليه مدير الفرع في اتفاق. ما دونه، وما لا حد له، للإدارة العامة */
+export const priceFloorBody = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("delivery"),
+    /** null لكل الفروع. حد الفرع يغلبه */
+    originBranchId: id.nullable(),
+    governorate,
+    isCenter: z.boolean(),
+    minFee: amount,
+  }),
+  z.object({ kind: z.literal("return"), minFee: amount }),
+]);
+export const priceFloorSchema = z.object({
+  kind: z.enum(["delivery", "return"]),
+  originBranchId: id.nullable(),
+  governorate: governorate.nullable(),
+  isCenter: z.boolean().nullable(),
+  minFee: z.number().int(),
 });
+export type PriceFloor = z.infer<typeof priceFloorSchema>;
+
 /** أثر السعر المقترح على شحنات آخر 30 يوماً */
 export const pricePreviewSchema = z.object({
   shipments: z.number().int(),
@@ -54,12 +82,17 @@ export const sharesSetBody = z.object({
 export const sharesSchema = sharesSetBody.extend({ id, effectiveFrom: z.string() });
 export type Shares = z.infer<typeof sharesSchema>;
 
-export const quoteBody = z.object({ merchantId: id, areaId: id });
-export const performanceSchema = z.object({
+export const quoteBody = z.object({ merchantId: id, storeId: id.nullable(), areaId: id });
+/** مصدر الأجرة، وتوزيعها في قياس أداء الفرعين */
+export const pricingSchema = z.object({
+  source: z.enum(FEE_SOURCES),
+  agreementId: id.nullable(),
   origin: z.number().int(),
   destination: z.number().int(),
 });
+export type Pricing = z.infer<typeof pricingSchema>;
 export const quoteSchema = z.object({
   fee: z.number().int(),
-  performance: performanceSchema.nullable(),
+  /** لمن يحق له رؤية الأسعار فقط */
+  pricing: pricingSchema.nullable(),
 });

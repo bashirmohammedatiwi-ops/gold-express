@@ -3,6 +3,7 @@ import {
   DIRECTIONS,
   EVENT_TYPES,
   FAILURE_REASON_CODES,
+  FEE_SOURCES,
   GOVERNORATE_CODES,
   HOLDER_TYPES,
   STATUSES,
@@ -14,6 +15,7 @@ import {
   check,
   date,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -23,9 +25,11 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { agreements } from "./agreements.ts";
 import { amount, createdAt, instant } from "./columns.ts";
-import { areas, merchants } from "./merchants.ts";
+import { areas, merchants, stores } from "./merchants.ts";
 import { branches, stations } from "./organization.ts";
+import { priceLists } from "./prices.ts";
 import { users } from "./users.ts";
 
 export const shipments = pgTable(
@@ -40,6 +44,8 @@ export const shipments = pgTable(
       .references(() => merchants.id),
     /** نسخة من الاسم، لأن فرع الوجهة لا يرى ملف تاجر فرع آخر */
     merchantName: text("merchant_name").notNull(),
+    storeId: integer("store_id"),
+    storeName: text("store_name"),
     reference: text("reference"),
 
     recipientName: text("recipient_name"),
@@ -58,6 +64,10 @@ export const shipments = pgTable(
 
     /** تُثبَّت عند الإنشاء. فارغة فقط إذا لم تُحدد المنطقة بعد */
     fee: amount("fee"),
+    feeSource: text("fee_source", { enum: FEE_SOURCES }),
+    agreementId: integer("agreement_id").references(() => agreements.id),
+    /** قائمة التاجر لحظة الإنشاء، ليُحسب بها السعر إذا تغيرت المنطقة بعدها */
+    priceListId: integer("price_list_id").references(() => priceLists.id),
     /** ما يُحسب منها لأداء فرع التوصيل، والباقي لأداء فرع المصدر */
     destinationShare: amount("destination_share"),
 
@@ -94,6 +104,11 @@ export const shipments = pgTable(
     statusChangedAt: instant("status_changed_at").notNull().defaultNow(),
   },
   (t) => [
+    foreignKey({
+      name: "shipments_store_of_merchant",
+      columns: [t.storeId, t.merchantId],
+      foreignColumns: [stores.id, stores.merchantId],
+    }),
     uniqueIndex("shipments_merchant_reference").on(t.merchantId, t.reference),
     index("shipments_reference_idx").on(t.reference),
     index("shipments_phone_idx").on(t.recipientPhone),
@@ -122,7 +137,8 @@ export const shipments = pgTable(
       "shipments_fee_with_area",
       sql`(${t.fee} is null) = (${t.areaId} is null)
         and (${t.fee} is null) = (${t.destinationShare} is null)
-        and (${t.fee} is null or ${t.destinationShare} between 0 and ${t.fee})`,
+        and (${t.fee} is null) = (${t.feeSource} is null)
+        and ${t.destinationShare} >= 0`,
     ),
   ],
 );

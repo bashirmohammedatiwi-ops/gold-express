@@ -18,7 +18,7 @@ import {
   searchText,
   text,
 } from "./fields.ts";
-import { performanceSchema } from "./prices.ts";
+import { pricingSchema } from "./prices.ts";
 
 const shipmentFields = {
   recipientName: optionalText(160),
@@ -44,11 +44,25 @@ const requestId = z.uuid();
 export const shipmentCreateBody = z.object({
   requestId,
   merchantId: id,
+  /** إلزامي إذا كان للتاجر متاجر، لأن السعر قد يختلف بينها */
+  storeId: id.nullable(),
   reference: optionalText(60),
   ...shipmentFields,
 });
 export type ShipmentInput = z.input<typeof shipmentCreateBody>;
-export const shipmentUpdateBody = z.object(shipmentFields).partial();
+export const shipmentUpdateBody = z
+  .object({
+    ...shipmentFields,
+    /** لازم عند تغيير منطقة محددة، لأنه يغير الأجرة */
+    areaChange: z.object({
+      reason: text(400, 3),
+      /** إذا كان الخطأ منا لا يدفع التاجر أكثر من أجرته الأولى */
+      ourMistake: z.boolean(),
+      /** لازمة إذا صارت الأجرة أكبر من مبلغ الشحنة */
+      merchantAgreed: z.boolean(),
+    }),
+  })
+  .partial();
 
 export const numberParam = z.object({
   number: z.string().refine(isShipmentNumber, "رقم الشحنة غير صحيح"),
@@ -69,6 +83,7 @@ export const shipmentSummarySchema = z.object({
   reference: z.string().nullable(),
   merchantId: id,
   merchantName: z.string(),
+  storeName: z.string().nullable(),
   recipientName: z.string().nullable(),
   /** مخفي جزئياً دائماً. كشفه طلب منفصل يُسجل */
   recipientPhone: z.string(),
@@ -115,7 +130,7 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   allowOpen: z.boolean(),
   fee: z.number().int().nullable(),
   /** لمن يحق له رؤية الأسعار فقط */
-  performance: performanceSchema.nullable(),
+  pricing: pricingSchema.nullable(),
   trackingUrl: z.string(),
   events: z.array(shipmentEventSchema),
   /** ما يستطيع هذا المستخدم فعله الآن */

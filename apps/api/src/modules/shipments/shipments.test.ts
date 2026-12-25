@@ -95,7 +95,6 @@ afterAll(() => w.close());
 
 const setPrice = (over: object) =>
   ok(admin, "POST", "/api/prices", {
-    merchantId: null,
     priceListId: null,
     originBranchId: null,
     governorate: "basra",
@@ -105,11 +104,12 @@ const setPrice = (over: object) =>
     ...over,
   });
 const quote = async (merchantId: number, areaId = basraArea) =>
-  (await ok(admin, "POST", "/api/quotes", { merchantId, areaId })).fee;
+  (await ok(admin, "POST", "/api/quotes", { merchantId, storeId: null, areaId })).fee;
 
 const body = (over: object = {}) => ({
   requestId: randomUUID(),
   merchantId: shop,
+  storeId: null,
   reference: "",
   recipientName: "أم حسين",
   recipientPhone: "07701234567",
@@ -150,25 +150,30 @@ const find = async (cookie: string, query: string) =>
   ((await ok(cookie, "GET", `/api/shipments?${query}`)) as ShipmentList).items.map((s) => s.number);
 
 describe("الأسعار", () => {
-  test("الأقرب للتاجر يفوز، والسعر الفارغ يرجع للمستوى التالي", async () => {
+  test("القائمة قبل السعر العام، وفرع المصدر قبل كل الفروع، والسعر الفارغ يرجع للمستوى التالي", async () => {
     expect(await quote(listed)).toBe(5000);
     await setPrice({ priceListId: list, fee: 4500 });
     expect(await quote(listed)).toBe(4500);
     expect(await quote(shop)).toBe(5000);
-    await setPrice({ merchantId: listed, fee: 4000 });
-    expect(await quote(listed)).toBe(4000);
-    await setPrice({ merchantId: listed, originBranchId: w.najaf.id, fee: 3500 });
-    expect(await quote(listed)).toBe(3500);
-    await setPrice({ merchantId: listed, originBranchId: w.najaf.id, fee: null });
-    await setPrice({ merchantId: listed, fee: null });
+    await setPrice({ priceListId: list, originBranchId: w.najaf.id, fee: 4200 });
+    expect(await quote(listed)).toBe(4200);
+    const inNotice = new Date(Date.now() + 15 * 86_400_000).toISOString();
+    const { id } = await setPrice({
+      priceListId: list,
+      originBranchId: w.najaf.id,
+      fee: null,
+      effectiveFrom: inNotice,
+    });
+    await w.owner.query("update prices set effective_from = now() where id = $1", [id]);
     expect(await quote(listed)).toBe(4500);
   });
 
   test("سعر قادم لا يعمل قبل وقته، وسعر بتاريخ قديم مرفوض", async () => {
-    await setPrice({ fee: 9000, effectiveFrom: new Date(Date.now() + 86_400_000).toISOString() });
+    const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+    await expect(setPrice({ fee: 9000, effectiveFrom: inDays(1) })).rejects.toThrow(/إشعار/);
+    await setPrice({ fee: 9000, effectiveFrom: inDays(15) });
     expect(await quote(shop)).toBe(5000);
     const past = await w.call(admin, "POST", "/api/prices", {
-      merchantId: null,
       priceListId: null,
       originBranchId: null,
       governorate: "basra",
@@ -182,7 +187,6 @@ describe("الأسعار", () => {
   test("المعاينة تحسب الأثر ولا تغير السعر", async () => {
     await create();
     const preview = await ok(admin, "POST", "/api/prices/preview", {
-      merchantId: null,
       priceListId: null,
       originBranchId: null,
       governorate: "basra",
@@ -194,17 +198,20 @@ describe("الأسعار", () => {
     expect(await quote(shop)).toBe(5000);
   });
 
-  test("قياس الأداء لا يتجاوز الأجرة ولا يظهر إلا لمن يرى الأسعار", async () => {
-    await setPrice({ merchantId: shop, governorate: "nineveh", isCenter: false, fee: 2000 });
+  test("مصدر الأجرة وقياس الأداء لمن يرى الأسعار، ولا توقف كلفة أكبر من الأجرة شحنة", async () => {
+    await setPrice({ governorate: "nineveh", isCenter: false, fee: 2500 });
     const cheap = await create({ governorate: "nineveh", areaId: mosulArea });
-    expect(cheap.performance).toBeNull();
+    expect(cheap.pricing).toBeNull();
     const seen = await get(admin, cheap.number);
-    expect(seen).toMatchObject({ fee: 2000, performance: { origin: 0, destination: 2000 } });
+    expect(seen).toMatchObject({
+      fee: 2500,
+      pricing: { source: "general", origin: -500, destination: 3000 },
+    });
   });
 
   test("الأسعار بيد الإدارة العامة", async () => {
     const price = { governorate: "basra", isCenter: true, fee: 1, effectiveFrom: null };
-    const owner = { merchantId: null, priceListId: null, originBranchId: null };
+    const owner = { priceListId: null, originBranchId: null };
     const res = await w.call(najafManager, "POST", "/api/prices", { ...price, ...owner });
     expect(res.statusCode).toBe(403);
     const link = await w.call(najafManager, "PATCH", `/api/merchants/${shop}`, {

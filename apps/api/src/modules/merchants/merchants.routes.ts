@@ -1,4 +1,4 @@
-/** التجار */
+/** التجار ومتاجرهم */
 import {
   idParam,
   merchantCreateBody,
@@ -6,15 +6,19 @@ import {
   merchantListQuery,
   merchantListSchema,
   merchantUpdateBody,
+  storeBody,
+  storeUpdateBody,
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
 import { MerchantsService } from "./merchants.service.ts";
+import { StoresService } from "./stores.service.ts";
 
 export const merchantsModule: Module = {
   name: "merchants",
   register(app, { db }) {
     const merchants = new MerchantsService(db);
+    const stores = new StoresService(db);
 
     app.get(
       "/api/merchants",
@@ -51,6 +55,30 @@ export const merchantsModule: Module = {
       },
       async (request) => {
         await merchants.update(actorOf(request), request.params.id, request.body, metaOf(request));
+        return done;
+      },
+    );
+    app.post(
+      "/api/merchants/:id/stores",
+      {
+        onRequest: allow("merchants.write"),
+        schema: { params: idParam, body: storeBody, response: { 201: created } },
+      },
+      async (request, reply) =>
+        reply
+          .status(201)
+          .send(
+            await stores.create(actorOf(request), request.params.id, request.body, metaOf(request)),
+          ),
+    );
+    app.patch(
+      "/api/stores/:id",
+      {
+        onRequest: allow("merchants.write"),
+        schema: { params: idParam, body: storeUpdateBody, response: { 200: ok } },
+      },
+      async (request) => {
+        await stores.update(actorOf(request), request.params.id, request.body, metaOf(request));
         return done;
       },
     );

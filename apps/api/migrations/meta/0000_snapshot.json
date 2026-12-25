@@ -1,9 +1,372 @@
 {
-  "id": "955d79e8-ac73-4201-af59-d9318fee1f4f",
+  "id": "cf5bc86b-5768-46e9-a315-37c17c6be2da",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.agreement_rates": {
+      "name": "agreement_rates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "agreement_rates_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "agreement_id": {
+          "name": "agreement_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_branch_id": {
+          "name": "origin_branch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "area_id": {
+          "name": "area_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "governorate": {
+          "name": "governorate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_center": {
+          "name": "is_center",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fee": {
+          "name": "fee",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "agreement_rates_agreement_id_agreements_id_fk": {
+          "name": "agreement_rates_agreement_id_agreements_id_fk",
+          "tableFrom": "agreement_rates",
+          "tableTo": "agreements",
+          "columnsFrom": [
+            "agreement_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "agreement_rates_origin_branch_id_branches_id_fk": {
+          "name": "agreement_rates_origin_branch_id_branches_id_fk",
+          "tableFrom": "agreement_rates",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "origin_branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "agreement_rates_area_id_areas_id_fk": {
+          "name": "agreement_rates_area_id_areas_id_fk",
+          "tableFrom": "agreement_rates",
+          "tableTo": "areas",
+          "columnsFrom": [
+            "area_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "agreement_rates_target": {
+          "name": "agreement_rates_target",
+          "nullsNotDistinct": true,
+          "columns": [
+            "agreement_id",
+            "origin_branch_id",
+            "area_id",
+            "governorate",
+            "is_center"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "agreement_rates_fee_positive": {
+          "name": "agreement_rates_fee_positive",
+          "value": "\"agreement_rates\".\"fee\" > 0"
+        },
+        "agreement_rates_one_target": {
+          "name": "agreement_rates_one_target",
+          "value": "(\"agreement_rates\".\"area_id\" is null or \"agreement_rates\".\"governorate\" is null)\n        and (\"agreement_rates\".\"is_center\" is null or \"agreement_rates\".\"governorate\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.agreements": {
+      "name": "agreements",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "agreements_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "merchant_id": {
+          "name": "merchant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "return_fee": {
+          "name": "return_fee",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prepared_by": {
+          "name": "prepared_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prepared_by_name": {
+          "name": "prepared_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_by_name": {
+          "name": "decided_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_note": {
+          "name": "decision_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "impact": {
+          "name": "impact",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "agreements_merchant_idx": {
+          "name": "agreements_merchant_idx",
+          "columns": [
+            {
+              "expression": "merchant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agreements_pending_idx": {
+          "name": "agreements_pending_idx",
+          "columns": [
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agreements\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "agreements_merchant_id_merchants_id_fk": {
+          "name": "agreements_merchant_id_merchants_id_fk",
+          "tableFrom": "agreements",
+          "tableTo": "merchants",
+          "columnsFrom": [
+            "merchant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "agreements_prepared_by_users_id_fk": {
+          "name": "agreements_prepared_by_users_id_fk",
+          "tableFrom": "agreements",
+          "tableTo": "users",
+          "columnsFrom": [
+            "prepared_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "agreements_decided_by_users_id_fk": {
+          "name": "agreements_decided_by_users_id_fk",
+          "tableFrom": "agreements",
+          "tableTo": "users",
+          "columnsFrom": [
+            "decided_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "agreements_store_of_merchant": {
+          "name": "agreements_store_of_merchant",
+          "tableFrom": "agreements",
+          "tableTo": "stores",
+          "columnsFrom": [
+            "store_id",
+            "merchant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "merchant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "agreements_other_decides": {
+          "name": "agreements_other_decides",
+          "value": "\"agreements\".\"status\" = 'rejected' or \"agreements\".\"decided_by\" <> \"agreements\".\"prepared_by\""
+        },
+        "agreements_decided": {
+          "name": "agreements_decided",
+          "value": "(\"agreements\".\"status\" = 'pending') = (\"agreements\".\"decided_at\" is null)"
+        },
+        "agreements_starts": {
+          "name": "agreements_starts",
+          "value": "\"agreements\".\"status\" <> 'agreed' or \"agreements\".\"starts_at\" is not null"
+        },
+        "agreements_return_fee_positive": {
+          "name": "agreements_return_fee_positive",
+          "value": "\"agreements\".\"return_fee\" >= 0"
+        },
+        "agreements_period": {
+          "name": "agreements_period",
+          "value": "\"agreements\".\"ends_at\" >= \"agreements\".\"starts_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.audit_log": {
       "name": "audit_log",
       "schema": "",
@@ -367,108 +730,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.fee_shares": {
-      "name": "fee_shares",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "fee_shares_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "2147483647",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "branch_id": {
-          "name": "branch_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_center": {
-          "name": "is_center",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "destination_share": {
-          "name": "destination_share",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "effective_from": {
-          "name": "effective_from",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "fee_shares_lookup_idx": {
-          "name": "fee_shares_lookup_idx",
-          "columns": [
-            {
-              "expression": "is_center",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "branch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fee_shares_branch_id_branches_id_fk": {
-          "name": "fee_shares_branch_id_branches_id_fk",
-          "tableFrom": "fee_shares",
-          "tableTo": "branches",
-          "columnsFrom": [
-            "branch_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "fee_shares_positive": {
-          "name": "fee_shares_positive",
-          "value": "\"fee_shares\".\"destination_share\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.merchants": {
       "name": "merchants",
       "schema": "",
@@ -620,8 +881,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.price_lists": {
-      "name": "price_lists",
+    "public.stores": {
+      "name": "stores",
       "schema": "",
       "columns": {
         "id": {
@@ -631,58 +892,7 @@
           "notNull": true,
           "identity": {
             "type": "always",
-            "name": "price_lists_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "2147483647",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "price_lists_name_unique": {
-          "name": "price_lists_name_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "name"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.prices": {
-      "name": "prices",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "prices_id_seq",
+            "name": "stores_id_seq",
             "schema": "public",
             "increment": "1",
             "startWith": "1",
@@ -696,43 +906,32 @@
           "name": "merchant_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "price_list_id": {
-          "name": "price_list_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "origin_branch_id": {
-          "name": "origin_branch_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "governorate": {
-          "name": "governorate",
+        "name": {
+          "name": "name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "is_center": {
-          "name": "is_center",
-          "type": "boolean",
+        "branch_id": {
+          "name": "branch_id",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
-        "fee": {
-          "name": "fee",
-          "type": "bigint",
+        "address": {
+          "name": "address",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "effective_from": {
-          "name": "effective_from",
-          "type": "timestamp with time zone",
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": true
         },
         "created_at": {
           "name": "created_at",
@@ -740,32 +939,21 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
-        "prices_lookup_idx": {
-          "name": "prices_lookup_idx",
+        "stores_branch_idx": {
+          "name": "stores_branch_idx",
           "columns": [
             {
-              "expression": "governorate",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "is_center",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "merchant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "price_list_id",
+              "expression": "branch_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -775,12 +963,33 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "stores_merchant_name": {
+          "name": "stores_merchant_name",
+          "columns": [
+            {
+              "expression": "merchant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
-        "prices_merchant_id_merchants_id_fk": {
-          "name": "prices_merchant_id_merchants_id_fk",
-          "tableFrom": "prices",
+        "stores_merchant_id_merchants_id_fk": {
+          "name": "stores_merchant_id_merchants_id_fk",
+          "tableFrom": "stores",
           "tableTo": "merchants",
           "columnsFrom": [
             "merchant_id"
@@ -791,25 +1000,12 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "prices_price_list_id_price_lists_id_fk": {
-          "name": "prices_price_list_id_price_lists_id_fk",
-          "tableFrom": "prices",
-          "tableTo": "price_lists",
-          "columnsFrom": [
-            "price_list_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "prices_origin_branch_id_branches_id_fk": {
-          "name": "prices_origin_branch_id_branches_id_fk",
-          "tableFrom": "prices",
+        "stores_branch_id_branches_id_fk": {
+          "name": "stores_branch_id_branches_id_fk",
+          "tableFrom": "stores",
           "tableTo": "branches",
           "columnsFrom": [
-            "origin_branch_id"
+            "branch_id"
           ],
           "columnsTo": [
             "id"
@@ -819,18 +1015,18 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "prices_one_owner": {
-          "name": "prices_one_owner",
-          "value": "\"prices\".\"merchant_id\" is null or \"prices\".\"price_list_id\" is null"
-        },
-        "prices_fee_positive": {
-          "name": "prices_fee_positive",
-          "value": "\"prices\".\"fee\" >= 0"
+      "uniqueConstraints": {
+        "stores_id_merchant": {
+          "name": "stores_id_merchant",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "merchant_id"
+          ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.module_switches": {
@@ -1226,6 +1422,553 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.branch_ownerships": {
+      "name": "branch_ownerships",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "branch_ownerships_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "party_id": {
+          "name": "party_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "branch_ownerships_party_idx": {
+          "name": "branch_ownerships_party_idx",
+          "columns": [
+            {
+              "expression": "party_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "branch_ownerships_branch_id_branches_id_fk": {
+          "name": "branch_ownerships_branch_id_branches_id_fk",
+          "tableFrom": "branch_ownerships",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "branch_ownerships_party_id_parties_id_fk": {
+          "name": "branch_ownerships_party_id_parties_id_fk",
+          "tableFrom": "branch_ownerships",
+          "tableTo": "parties",
+          "columnsFrom": [
+            "party_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "branch_ownerships_period": {
+          "name": "branch_ownerships_period",
+          "value": "\"branch_ownerships\".\"ends_at\" > \"branch_ownerships\".\"starts_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.parties": {
+      "name": "parties",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "parties_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "parties_name_unique": {
+          "name": "parties_name_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "name"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.fee_shares": {
+      "name": "fee_shares",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "fee_shares_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_center": {
+          "name": "is_center",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_share": {
+          "name": "destination_share",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effective_from": {
+          "name": "effective_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "fee_shares_lookup_idx": {
+          "name": "fee_shares_lookup_idx",
+          "columns": [
+            {
+              "expression": "is_center",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fee_shares_branch_id_branches_id_fk": {
+          "name": "fee_shares_branch_id_branches_id_fk",
+          "tableFrom": "fee_shares",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "fee_shares_positive": {
+          "name": "fee_shares_positive",
+          "value": "\"fee_shares\".\"destination_share\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.price_floors": {
+      "name": "price_floors",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "price_floors_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_branch_id": {
+          "name": "origin_branch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "governorate": {
+          "name": "governorate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_center": {
+          "name": "is_center",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "min_fee": {
+          "name": "min_fee",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "price_floors_origin_branch_id_branches_id_fk": {
+          "name": "price_floors_origin_branch_id_branches_id_fk",
+          "tableFrom": "price_floors",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "origin_branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "price_floors_target": {
+          "name": "price_floors_target",
+          "nullsNotDistinct": true,
+          "columns": [
+            "kind",
+            "origin_branch_id",
+            "governorate",
+            "is_center"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "price_floors_positive": {
+          "name": "price_floors_positive",
+          "value": "\"price_floors\".\"min_fee\" >= 0"
+        },
+        "price_floors_kind_target": {
+          "name": "price_floors_kind_target",
+          "value": "case \"price_floors\".\"kind\"\n        when 'delivery' then \"price_floors\".\"governorate\" is not null and \"price_floors\".\"is_center\" is not null\n        else num_nonnulls(\"price_floors\".\"origin_branch_id\", \"price_floors\".\"governorate\", \"price_floors\".\"is_center\") = 0 end"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.price_lists": {
+      "name": "price_lists",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "price_lists_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "price_lists_name_unique": {
+          "name": "price_lists_name_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "name"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.prices": {
+      "name": "prices",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "prices_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "price_list_id": {
+          "name": "price_list_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origin_branch_id": {
+          "name": "origin_branch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "governorate": {
+          "name": "governorate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_center": {
+          "name": "is_center",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fee": {
+          "name": "fee",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "effective_from": {
+          "name": "effective_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "prices_lookup_idx": {
+          "name": "prices_lookup_idx",
+          "columns": [
+            {
+              "expression": "governorate",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "is_center",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "price_list_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "prices_price_list_id_price_lists_id_fk": {
+          "name": "prices_price_list_id_price_lists_id_fk",
+          "tableFrom": "prices",
+          "tableTo": "price_lists",
+          "columnsFrom": [
+            "price_list_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "prices_origin_branch_id_branches_id_fk": {
+          "name": "prices_origin_branch_id_branches_id_fk",
+          "tableFrom": "prices",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "origin_branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "prices_fee_positive": {
+          "name": "prices_fee_positive",
+          "value": "\"prices\".\"fee\" >= 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.role_scopes": {
@@ -1757,6 +2500,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "store_id": {
+          "name": "store_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "store_name": {
+          "name": "store_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "reference": {
           "name": "reference",
           "type": "text",
@@ -1838,6 +2593,24 @@
         "fee": {
           "name": "fee",
           "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fee_source": {
+          "name": "fee_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agreement_id": {
+          "name": "agreement_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "price_list_id": {
+          "name": "price_list_id",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -2253,6 +3026,32 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "shipments_agreement_id_agreements_id_fk": {
+          "name": "shipments_agreement_id_agreements_id_fk",
+          "tableFrom": "shipments",
+          "tableTo": "agreements",
+          "columnsFrom": [
+            "agreement_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "shipments_price_list_id_price_lists_id_fk": {
+          "name": "shipments_price_list_id_price_lists_id_fk",
+          "tableFrom": "shipments",
+          "tableTo": "price_lists",
+          "columnsFrom": [
+            "price_list_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "shipments_origin_branch_id_branches_id_fk": {
           "name": "shipments_origin_branch_id_branches_id_fk",
           "tableFrom": "shipments",
@@ -2343,6 +3142,21 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "shipments_store_of_merchant": {
+          "name": "shipments_store_of_merchant",
+          "tableFrom": "shipments",
+          "tableTo": "stores",
+          "columnsFrom": [
+            "store_id",
+            "merchant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "merchant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2363,7 +3177,7 @@
         },
         "shipments_fee_with_area": {
           "name": "shipments_fee_with_area",
-          "value": "(\"shipments\".\"fee\" is null) = (\"shipments\".\"area_id\" is null)\n        and (\"shipments\".\"fee\" is null) = (\"shipments\".\"destination_share\" is null)\n        and (\"shipments\".\"fee\" is null or \"shipments\".\"destination_share\" between 0 and \"shipments\".\"fee\")"
+          "value": "(\"shipments\".\"fee\" is null) = (\"shipments\".\"area_id\" is null)\n        and (\"shipments\".\"fee\" is null) = (\"shipments\".\"destination_share\" is null)\n        and (\"shipments\".\"fee\" is null) = (\"shipments\".\"fee_source\" is null)\n        and \"shipments\".\"destination_share\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -2868,6 +3682,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "employer_id": {
+          "name": "employer_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "is_active": {
           "name": "is_active",
           "type": "boolean",
@@ -2954,6 +3774,19 @@
           "tableTo": "branches",
           "columnsFrom": [
             "branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "users_employer_id_parties_id_fk": {
+          "name": "users_employer_id_parties_id_fk",
+          "tableFrom": "users",
+          "tableTo": "parties",
+          "columnsFrom": [
+            "employer_id"
           ],
           "columnsTo": [
             "id"

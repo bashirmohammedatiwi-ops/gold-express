@@ -7,6 +7,7 @@ import {
   type merchantListQuery,
   type merchantUpdateBody,
   normalizeIraqiMobile,
+  type Store,
   scopeContains,
 } from "@dahab/shared";
 import { and, desc, eq, ilike, lt, or, type SQL, sql } from "drizzle-orm";
@@ -17,7 +18,9 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { branchNameOf, escapeLike, IS_OPEN, inBranches } from "../../lib/scope.ts";
+import { branchNameOf, escapeLike, IS_OPEN, merchantsInScope } from "../../lib/scope.ts";
+import { raisesFees } from "../prices/price-notice.ts";
+import { storesOf } from "./stores.service.ts";
 
 function selectMerchants(tx: Tx, where: SQL | undefined): Promise<Merchant[]> {
   return tx
@@ -95,6 +98,25 @@ async function assertMerchantInput(
   }
 }
 
+/** القائمة الأغلى رفع للسعر، ولا يسري رفع بلا إشعار. الاتفاق طريقه، لأن له تاريخ بداية وقبولاً */
+async function assertNoRaise(tx: Tx, before: Merchant, after: Merchant): Promise<void> {
+  const senders = (merchant: Merchant, stores: Store[]) =>
+    [{ id: null, branchId: merchant.branchId }, ...stores].map((store) => ({
+      merchantId: merchant.id,
+      storeId: store.id,
+      priceListId: merchant.priceListId,
+      originBranchId: store.branchId,
+    }));
+  const stores = await storesOf(tx, after.id);
+  const was = senders(before, stores);
+  for (const [index, sender] of senders(after, stores).entries()) {
+    const old = was[index];
+    if (old && (await raisesFees(tx, old, sender))) {
+      throw invalidField("priceListId", "هذه القائمة ترفع سعر التاجر. أعدّ له سعراً متفقاً عليه");
+    }
+  }
+}
+
 export class MerchantsService {
   readonly #db: Db;
 
@@ -104,7 +126,7 @@ export class MerchantsService {
 
   list(actor: Actor, query: z.output<typeof merchantListQuery>) {
     return this.#db.asActor(actor, async (tx) => {
-      const conditions: (SQL | undefined)[] = [inBranches(actor, merchants.branchId)];
+      const conditions: (SQL | undefined)[] = [merchantsInScope(actor)];
       if (query.q) {
         const phone = normalizeIraqiMobile(query.q);
         conditions.push(
@@ -126,7 +148,7 @@ export class MerchantsService {
     return this.#db.asActor(actor, async (tx) => {
       const [merchant] = await selectMerchants(
         tx,
-        and(eq(merchants.id, id), inBranches(actor, merchants.branchId)),
+        and(eq(merchants.id, id), merchantsInScope(actor)),
       );
       if (!merchant) throw notFound("التاجر");
       const recent = sql`${shipments.createdAt} > now() - interval '30 days'`;
@@ -148,6 +170,7 @@ export class MerchantsService {
       );
       return {
         ...merchant,
+        stores: await storesOf(tx, id),
         activity: {
           ...activity,
           lastShipmentAt: activity.lastShipmentAt?.toISOString() ?? null,
@@ -186,6 +209,7 @@ export class MerchantsService {
         .set({ ...input, stopReason })
         .where(eq(merchants.id, id));
       const after = await getMerchant(tx, id);
+      if (after.priceListId !== before.priceListId) await assertNoRaise(tx, before, after);
       const diff = changes(describeMerchant(before), describeMerchant(after));
       if (!diff) return;
       await writeAudit(tx, meta, {

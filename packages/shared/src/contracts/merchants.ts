@@ -34,8 +34,28 @@ export const merchantSchema = z.object({
   stopReason: z.string().nullable(),
 });
 export type Merchant = z.infer<typeof merchantSchema>;
+
+/** متجر من متاجر التاجر. يُختار عند إضافة الشحنة، وقد يكون له سعر متفق عليه وحده */
+export const storeBody = z.object({
+  name: text(160, 2),
+  /** تُستلم منه شحناته، وهو فرع المصدر في أسعارها. ومحاسبة التاجر تبقى في فرعه */
+  branchId: id,
+  address: optionalText(300),
+});
+export const storeUpdateBody = storeBody.extend({ isActive: z.boolean() }).partial();
+export const storeSchema = z.object({
+  id,
+  name: z.string(),
+  branchId: id,
+  branchName: z.string(),
+  address: z.string().nullable(),
+  isActive: z.boolean(),
+});
+export type Store = z.infer<typeof storeSchema>;
+
 /** نشاطه: المفتوح الآن، وما أرسله في آخر 30 يوماً */
 export const merchantFileSchema = merchantSchema.extend({
+  stores: z.array(storeSchema),
   activity: z.object({
     open: z.number().int(),
     sent: z.number().int(),

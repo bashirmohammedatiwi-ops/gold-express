@@ -13,6 +13,7 @@ import {
   totpCode,
   totpStep,
 } from "../src/lib/crypto.ts";
+import { startOwnership } from "../src/lib/parties.ts";
 import { createSecrets } from "../src/modules/auth/secrets.ts";
 import { APP_URL, OWNER_URL } from "./env.ts";
 
@@ -127,6 +128,9 @@ export async function createWorld(modules?: readonly Module[]) {
       .returning(),
   );
   if (!najaf || !basra || !mosul) throw new Error("no branches");
+  await db.asSystem(async (tx) => {
+    for (const { id } of [najaf, basra, mosul]) await startOwnership(tx, id);
+  });
 
   const call = (cookie: string | null, method: string, url: string, payload?: object) =>
     app.inject({

@@ -135,6 +135,7 @@ describe("قسم اختياري لا يعرفه بقية الأقسام", () => 
     await post("/api/shipments", {
       requestId: crypto.randomUUID(),
       merchantId,
+      storeId: null,
       reference: "",
       recipientName: "زبون",
       recipientPhone: "07701234567",

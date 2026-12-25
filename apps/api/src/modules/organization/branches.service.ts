@@ -12,6 +12,7 @@ import { branches, regions, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { invalidField, notFound } from "../../lib/errors.ts";
+import { startOwnership } from "../../lib/parties.ts";
 import { holdersOf, isStaff } from "../../lib/roles.ts";
 import { branchesInScope } from "../../lib/scope.ts";
 
@@ -94,6 +95,7 @@ export class BranchesService {
       await assertRegionOpen(tx, input.regionId);
       const region = await regionName(tx, input.regionId);
       const row = onlyRow(await tx.insert(branches).values(input).returning());
+      await startOwnership(tx, row.id);
       await writeAudit(tx, meta, {
         actor,
         action: "branch.created",

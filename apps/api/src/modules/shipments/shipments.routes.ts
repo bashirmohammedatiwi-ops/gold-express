@@ -92,8 +92,7 @@ export const shipmentsModule: Module = {
         onRequest: allow("shipments.write"),
         schema: { body: quoteBody, response: { 200: quoteSchema } },
       },
-      async (request) =>
-        writer.quote(actorOf(request), request.body.merchantId, request.body.areaId),
+      async (request) => writer.quote(actorOf(request), request.body),
     );
     app.get(
       "/api/labels",

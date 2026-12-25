@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { createdAt, instant, updatedAt } from "./columns.ts";
 import { branches, regions, stations } from "./organization.ts";
+import { parties } from "./parties.ts";
 import { roleScopes } from "./roles.ts";
 
 export const users = pgTable(
@@ -29,6 +30,8 @@ export const users = pgTable(
     regionId: integer("region_id").references(() => regions.id),
     branchId: integer("branch_id").references(() => branches.id),
     stationId: integer("station_id"),
+    /** الجهة التي يعمل لديها، منفصلة عن الفرع الذي يعمل فيه. null للتاجر والشريك */
+    employerId: integer("employer_id").references(() => parties.id),
     isActive: boolean("is_active").notNull().default(true),
     mfaEnabledAt: instant("mfa_enabled_at"),
     lastLoginAt: instant("last_login_at"),

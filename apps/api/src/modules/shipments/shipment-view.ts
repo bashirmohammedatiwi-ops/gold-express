@@ -3,6 +3,7 @@ import {
   availableOperations,
   can,
   maskPhone,
+  type Pricing,
   type Shipment,
   type ShipmentEvent,
   type ShipmentSummary,
@@ -20,6 +21,7 @@ export const SUMMARY = {
   reference: shipments.reference,
   merchantId: shipments.merchantId,
   merchantName: shipments.merchantName,
+  storeName: shipments.storeName,
   recipientName: shipments.recipientName,
   recipientPhone: shipments.recipientPhone,
   governorate: shipments.governorate,
@@ -60,13 +62,20 @@ export function editable(actor: Actor, row: ShipmentRow): Shipment["editable"] {
   return movable && row.direction === "forward" && corrects ? "address" : "none";
 }
 
-/** نصيب كل فرع من الأجرة في قياس الأداء، لمن يحق له رؤية الأسعار */
-export function performanceOf(
+/** مصدر الأجرة ونصيب كل فرع منها في قياس الأداء، لمن يحق له رؤية الأسعار */
+export function pricingOf(
   actor: Actor,
-  { fee, destinationShare }: { fee: number | null; destinationShare: number | null },
-) {
-  if (fee === null || destinationShare === null || !can(actor, "prices.read")) return null;
-  return { origin: fee - destinationShare, destination: destinationShare };
+  row: Pick<ShipmentRow, "fee" | "feeSource" | "agreementId" | "destinationShare">,
+): Pricing | null {
+  const { fee, feeSource, agreementId, destinationShare } = row;
+  if (fee === null || feeSource === null || destinationShare === null) return null;
+  if (!can(actor, "prices.read")) return null;
+  return {
+    source: feeSource,
+    agreementId,
+    origin: fee - destinationShare,
+    destination: destinationShare,
+  };
 }
 
 /** رابط الزبون. الرمز عشوائي، فلا يُخمَّن من رقم الشحنة */
@@ -109,7 +118,7 @@ export async function viewShipment(
     notes: row.notes,
     allowOpen: row.allowOpen,
     fee: row.fee,
-    performance: performanceOf(actor, row),
+    pricing: pricingOf(actor, row),
     trackingUrl: trackingUrl(webOrigin, row),
     events: events.map(
       ({ event, branchName }): ShipmentEvent => ({

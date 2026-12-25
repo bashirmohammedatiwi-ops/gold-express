@@ -64,6 +64,21 @@ create policy branches_read on branches for select using (
   or ((select app_scope()) = 'branch' and id = (select app_branch_id()))
 );
 --> statement-breakpoint
+alter table parties enable row level security;
+--> statement-breakpoint
+create policy parties_read on parties for select using ((select app_scope()) is not null);
+--> statement-breakpoint
+insert into parties (name, kind) values ('ذهب اكسبرس', 'company');
+--> statement-breakpoint
+alter table branch_ownerships enable row level security;
+--> statement-breakpoint
+create policy branch_ownerships_read on branch_ownerships for select using (
+  exists (select 1 from branches b where b.id = branch_id)
+);
+--> statement-breakpoint
+create policy branch_ownerships_insert on branch_ownerships for insert
+  with check ((select app_can_for_company('branches.write')));
+--> statement-breakpoint
 create policy branches_insert on branches for insert with check ((select app_can_for_company('branches.write')));
 --> statement-breakpoint
 create policy branches_update on branches for update using ((select app_can_for_company('branches.write')));
@@ -200,14 +215,71 @@ create policy audit_append on audit_log for insert with check (
 -- ─── التجار والمناطق والأسعار ───
 alter table merchants enable row level security;
 --> statement-breakpoint
+-- التاجر يراه فرعه، وكل فرع فيه متجر له
+create function app_served_merchants() returns integer[] language sql stable
+  security definer set search_path = public
+  as $$ select coalesce(array_agg(distinct merchant_id), '{}') from stores
+    where branch_id = any (app_branch_ids()) $$;
+--> statement-breakpoint
 create policy merchants_read on merchants for select using (
   (select app_sees_all())
-  or ((select app_is_staff()) and branch_id = any ((select app_branch_ids())::integer[]))
+  or ((select app_is_staff()) and (
+    branch_id = any ((select app_branch_ids())::integer[])
+    or id = any ((select app_served_merchants())::integer[])
+  ))
 );
 --> statement-breakpoint
 create policy merchants_write on merchants for all using (
   (select app_can_for_company('merchants.write'))
   or ((select app_can('merchants.write')) and branch_id = any ((select app_branch_ids())::integer[]))
+);
+--> statement-breakpoint
+alter table stores enable row level security;
+--> statement-breakpoint
+create policy stores_read on stores for select using (
+  exists (select 1 from merchants m where m.id = merchant_id)
+);
+--> statement-breakpoint
+create policy stores_insert on stores for insert with check (
+  (select app_can_for_company('merchants.write'))
+  or ((select app_can('merchants.write')) and branch_id = any ((select app_branch_ids())::integer[]))
+);
+--> statement-breakpoint
+create policy stores_update on stores for update using (
+  (select app_can_for_company('merchants.write'))
+  or ((select app_can('merchants.write')) and branch_id = any ((select app_branch_ids())::integer[]))
+);
+--> statement-breakpoint
+-- أسعار التاجر سرية: يراها من يحق له رؤية الأسعار في فرع التاجر أو فوقه
+alter table agreements enable row level security;
+--> statement-breakpoint
+create policy agreements_read on agreements for select using (
+  (select app_can('prices.read')) and exists (select 1 from merchants m where m.id = merchant_id)
+);
+--> statement-breakpoint
+create policy agreements_insert on agreements for insert with check (
+  (select app_can('agreements.propose')) and status = 'pending'
+  and prepared_by = (select app_user_id())
+  and exists (select 1 from merchants m where m.id = merchant_id)
+);
+--> statement-breakpoint
+create policy agreements_decide on agreements for update using (
+  (select app_can_for_company('prices.write'))
+  or ((select app_can('agreements.approve')) and exists (
+    select 1 from merchants m
+    where m.id = merchant_id and m.branch_id = any ((select app_branch_ids())::integer[])
+  ))
+);
+--> statement-breakpoint
+alter table agreement_rates enable row level security;
+--> statement-breakpoint
+create policy agreement_rates_read on agreement_rates for select using (
+  exists (select 1 from agreements a where a.id = agreement_id)
+);
+--> statement-breakpoint
+create policy agreement_rates_insert on agreement_rates for insert with check (
+  exists (select 1 from agreements a
+    where a.id = agreement_id and a.status = 'pending' and a.prepared_by = (select app_user_id()))
 );
 --> statement-breakpoint
 alter table areas enable row level security;
@@ -229,11 +301,18 @@ alter table prices enable row level security;
 --> statement-breakpoint
 create policy prices_read on prices for select using (
   (select app_sees_all())
-  or ((select app_is_staff())
-    and (merchant_id is null or merchant_id in (select m.id from merchants m)))
+  or (select app_is_staff())
 );
 --> statement-breakpoint
 create policy prices_insert on prices for insert with check ((select app_can_for_company('prices.write')));
+--> statement-breakpoint
+alter table price_floors enable row level security;
+--> statement-breakpoint
+create policy price_floors_read on price_floors for select using ((select app_can('prices.read')));
+--> statement-breakpoint
+create policy price_floors_insert on price_floors for insert with check ((select app_can_for_company('prices.write')));
+--> statement-breakpoint
+create policy price_floors_update on price_floors for update using ((select app_can_for_company('prices.write')));
 --> statement-breakpoint
 alter table fee_shares enable row level security;
 --> statement-breakpoint
@@ -281,11 +360,11 @@ create policy branch_days_read on branch_days for select using (
 grant usage on schema public to dahab_app;
 --> statement-breakpoint
 grant select, insert, update on
-  regions, branches, stations, users, user_secrets, merchants, areas, shipments, roles,
+  regions, branches, stations, users, user_secrets, merchants, stores, agreements, price_floors, areas, shipments, roles,
   module_switches to dahab_app;
 --> statement-breakpoint
 -- الأسعار والأحداث والسجل لا تُعدَّل بعد إضافتها
-grant select, insert on price_lists, prices, fee_shares, shipment_events, audit_log to dahab_app;
+grant select, insert on branch_ownerships, price_lists, prices, agreement_rates, fee_shares, shipment_events, audit_log to dahab_app;
 --> statement-breakpoint
 grant select, insert, delete on role_scopes to dahab_app;
 --> statement-breakpoint
@@ -294,4 +373,4 @@ grant select, insert, update, delete on
   sessions, known_devices, recovery_codes, login_throttle, rate_counters, processed_requests
   to dahab_app;
 --> statement-breakpoint
-grant select on branch_directory, branch_days to dahab_app;
+grant select on parties, branch_directory, branch_days to dahab_app;

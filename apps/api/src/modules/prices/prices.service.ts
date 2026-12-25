@@ -1,22 +1,23 @@
 /** الأسعار وقوائمها وقياس أداء الفروع */
 import {
   GOVERNORATES,
+  PRICE_NOTICE_DAYS,
   type Price,
   type priceListQuery,
   type pricePreviewBody,
   type priceSetBody,
   type sharesSetBody,
 } from "@dahab/shared";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { asc, desc, eq, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { feeShares, priceLists, prices, shipments } from "../../db/schema/index.ts";
+import { feeShares, merchants, priceLists, prices, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { invalidField } from "../../lib/errors.ts";
 import { zoneName } from "../areas/areas.service.ts";
-import { getMerchant } from "../merchants/merchants.service.ts";
 import { branchName } from "../organization/branches.service.ts";
+import { hasNotice, listedFee } from "./price-notice.ts";
 
 const startOf = (effectiveFrom: string | null): Date => {
   const now = new Date();
@@ -61,14 +62,12 @@ export class PricesService {
     });
   }
 
-  /** الأسعار السارية والقادمة لمستوى واحد: تاجر، أو قائمة، أو السعر العام */
+  /** الأسعار السارية والقادمة لقائمة واحدة، أو السعر العام */
   listPrices(actor: Actor, query: z.output<typeof priceListQuery>): Promise<Price[]> {
     return this.#db.asActor(actor, async (tx) => {
-      const owner = query.merchantId
-        ? eq(prices.merchantId, query.merchantId)
-        : query.priceListId
-          ? eq(prices.priceListId, query.priceListId)
-          : and(isNull(prices.merchantId), isNull(prices.priceListId));
+      const owner = query.priceListId
+        ? eq(prices.priceListId, query.priceListId)
+        : isNull(prices.priceListId);
       const rows = await tx
         .select()
         .from(prices)
@@ -100,16 +99,29 @@ export class PricesService {
   setPrice(actor: Actor, input: z.output<typeof priceSetBody>, meta: RequestMeta) {
     return this.#db.asActor(actor, async (tx) => {
       const effectiveFrom = startOf(input.effectiveFrom);
-      const label = await this.#priceOwner(tx, input);
+      const label = await this.#listName(tx, input.priceListId);
       const origin = input.originBranchId
         ? await branchName(tx, input.originBranchId, "originBranchId")
         : "كل الفروع";
+      const before = await listedFee(tx, input, effectiveFrom);
       const row = onlyRow(
         await tx
           .insert(prices)
           .values({ ...input, effectiveFrom })
           .returning(),
       );
+      const after = await listedFee(tx, input, effectiveFrom);
+      const raises = before !== null && after !== null && after > before;
+      if (
+        raises &&
+        !hasNotice(effectiveFrom) &&
+        (await this.#hasMerchants(tx, input.priceListId))
+      ) {
+        throw invalidField(
+          "effectiveFrom",
+          `رفع السعر يحتاج إشعار التجار قبل ${PRICE_NOTICE_DAYS} يوماً`,
+        );
+      }
       await writeAudit(tx, meta, {
         actor,
         action: "price.set",
@@ -126,10 +138,18 @@ export class PricesService {
     });
   }
 
-  async #priceOwner(tx: Tx, input: { merchantId: number | null; priceListId: number | null }) {
-    if (input.merchantId !== null) return (await getMerchant(tx, input.merchantId)).name;
-    if (input.priceListId === null) return "السعر العام";
-    const [list] = await tx.select().from(priceLists).where(eq(priceLists.id, input.priceListId));
+  async #hasMerchants(tx: Tx, priceListId: number | null): Promise<boolean> {
+    const [one] = await tx
+      .select({ id: merchants.id })
+      .from(merchants)
+      .where(priceListId === null ? undefined : eq(merchants.priceListId, priceListId))
+      .limit(1);
+    return one !== undefined;
+  }
+
+  async #listName(tx: Tx, priceListId: number | null): Promise<string> {
+    if (priceListId === null) return "السعر العام";
+    const [list] = await tx.select().from(priceLists).where(eq(priceLists.id, priceListId));
     if (!list) throw invalidField("priceListId", "القائمة غير موجودة");
     return list.name;
   }
@@ -144,28 +164,28 @@ export class PricesService {
     const total = async (tx: Tx) => {
       const result = await tx.execute<{ shipments: string; total: string }>(sql`
         with volume as (
-          select s.merchant_id, m.price_list_id, s.origin_branch_id, count(*) as n
+          select s.merchant_id, s.store_id, m.price_list_id, s.origin_branch_id, s.area_id,
+            count(*) as n
           from ${shipments} s
           join merchants m on m.id = s.merchant_id
           join areas a on a.id = s.area_id
           where s.created_at > now() - interval '30 days'
             and s.governorate = ${input.governorate} and a.is_center = ${input.isCenter}
-            and (${input.merchantId}::int is null or s.merchant_id = ${input.merchantId})
             and (${input.priceListId}::int is null or m.price_list_id = ${input.priceListId})
             and (${input.originBranchId}::int is null
               or s.origin_branch_id = ${input.originBranchId})
-          group by 1, 2, 3
+          group by 1, 2, 3, 4, 5
         )
-        select coalesce(sum(n), 0) as shipments,
-          coalesce(sum(n * price_for(merchant_id, price_list_id, origin_branch_id,
-            ${input.governorate}, ${input.isCenter}, clock_timestamp())), 0) as total
-        from volume`);
+        select coalesce(sum(n), 0) as shipments, coalesce(sum(n * p.fee), 0) as total
+        from volume v
+        left join lateral price_for(v.merchant_id, v.store_id, v.price_list_id,
+          v.origin_branch_id, v.area_id, clock_timestamp()) p on true`);
       const volume = onlyRow(result.rows);
       return { count: Number(volume.shipments), total: Number(volume.total) };
     };
     try {
       await this.#db.asActor(actor, async (tx) => {
-        await this.#priceOwner(tx, input);
+        await this.#listName(tx, input.priceListId);
         const before = await total(tx);
         await tx.insert(prices).values({ ...input, effectiveFrom: new Date() });
         const after = await total(tx);

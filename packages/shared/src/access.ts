@@ -31,6 +31,8 @@ export const PERMISSION_LABELS = {
   "merchants.write": "إضافة التجار وتعديلهم",
   "prices.read": "رؤية الأسعار",
   "prices.write": "تحديد الأسعار والمناطق",
+  "agreements.propose": "إعداد سعر متفق عليه مع تاجر",
+  "agreements.approve": "الموافقة على سعر متفق عليه ضمن أقل سعر مسموح",
   "shipments.read": "رؤية الشحنات",
   "shipments.write": "إضافة الشحنات وتعديلها",
   "shipments.cancel": "إلغاء الشحنة قبل استلامها",
@@ -56,6 +58,7 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   "audit.read",
   "merchants.write",
   "prices.write",
+  "agreements.approve",
   "shipments.resolve",
   "shipments.force_deliver",
 ];
