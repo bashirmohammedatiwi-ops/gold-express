@@ -3,6 +3,7 @@
  * الخطوات كاملة في docs/adding-a-module.md
  */
 import type { Module } from "../http/module.ts";
+import { advancesModule } from "./advances/advances.routes.ts";
 import { agreementsModule } from "./agreements/agreements.routes.ts";
 import { areasModule } from "./areas/areas.routes.ts";
 import { auditModule } from "./audit/audit.routes.ts";
@@ -62,6 +63,7 @@ export const MODULES: readonly Module[] = [
   cashModule,
   payoutsModule,
   earlyPayModule,
+  advancesModule,
   transfersModule,
   expensesModule,
   branchCashModule,

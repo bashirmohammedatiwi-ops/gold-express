@@ -40,6 +40,7 @@ export const DUE_KIND_LABELS: Record<(typeof DUE_KINDS)[number], string> = {
   compensation: "تعويض",
   fee_refund: "إعادة أجرة",
   compensation_returned: "تعويض أعاده التاجر",
+  advance_repaid: "تسديد السلفة",
 };
 export const dueSchema = z.object({
   id: z.number().int(),

@@ -79,6 +79,21 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
       where status in ('active', 'ended') group by merchant_id
     ) e on e.merchant_id = d.merchant_id
     where not d.is_proven or d.amount > coalesce(e.ceiling, 0)`,
+  // أكبر حد وُضع يوماً، لأن إنزاله لا يمس ما صُرف قبله
+  advances: sql`
+    select m.name as label, coalesce(s.amount, 0) as expected, a.balance as actual
+    from accounts a join merchants m on m.id = a.merchant_id
+      left join (
+        select merchant_id, sum(amount - repaid - written_off) as amount from advances
+        where status = 'open' group by merchant_id
+      ) s on s.merchant_id = a.merchant_id
+    where a.kind = 'merchant_advance' and a.balance <> coalesce(s.amount, 0)
+    union all
+    select 'الشركة كلها', l.most, o.amount
+    from (select coalesce(sum(amount - repaid - written_off), 0) as amount
+        from advances where status = 'open') o,
+      (select coalesce(max(amount), 0) as most from company_limits where kind = 'advances') l
+    where o.amount > l.most`,
   differences: explained(
     "difference",
     sql`a.user_id`,

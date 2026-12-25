@@ -45,6 +45,8 @@ interface ProblemRule {
   fromTickets?: true;
   /** تُفتح من عملها وحده: إقفال أو جرد أو بلاغ فقدان. لا يختارها أحد من القائمة */
   automatic?: true;
+  /** ما دامت مفتوحة لا يُدفع لتاجرها قبل وصول نقده */
+  stopsEarlyMoney?: true;
   /** لا يراها إلا الإدارة العامة والمدقق */
   isPrivate?: true;
 }
@@ -376,6 +378,26 @@ export const PROBLEMS = {
     allowance: { clock: "always", hours: 1 },
     about: "none",
     guide: "تُجمّد المواعيد، ويصل كل تاجر إشعار واحد، وتُحوّل الشحنات إلى فرع بديل.",
+  },
+  merchant_fraud: {
+    label: "احتيال من تاجر",
+    group: "money",
+    desk: "company",
+    allowance: plain(24),
+    about: "merchant",
+    guide:
+      "اجمع الدليل واسمعه قبل أي قرار، ولا تكتب له اتهاماً. ما دامت مفتوحة لا سلفة له ولا دفع قبل وصول نقده.",
+    stopsEarlyMoney: true,
+    isPrivate: true,
+  },
+  merchant_debt: {
+    label: "سلفة طال تسديدها",
+    group: "money",
+    desk: "company",
+    allowance: plain(24),
+    about: "merchant",
+    guide: "اطلب من التاجر أن يسدد الباقي مباشرة. تُغلق وحدها إذا سدده، والشطب قرار الإدارة العامة.",
+    automatic: true,
   },
   secret_report: {
     label: "بلاغ سري",

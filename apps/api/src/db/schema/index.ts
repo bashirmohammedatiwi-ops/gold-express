@@ -1,3 +1,4 @@
+export * from "./advances.ts";
 export * from "./agreements.ts";
 export * from "./audit.ts";
 export * from "./branch-cash.ts";
@@ -5,6 +6,7 @@ export * from "./cases.ts";
 export * from "./cash.ts";
 export * from "./changes.ts";
 export * from "./charges.ts";
+export * from "./company-limits.ts";
 export * from "./compensations.ts";
 export * from "./couriers.ts";
 export * from "./customers.ts";

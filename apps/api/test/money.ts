@@ -6,6 +6,8 @@ import type { World } from "./world.ts";
 /** يمسح مال الاختبار السابق كله. الجداول التي لا تُمسح يُرفع قفلها هنا فقط */
 export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void> {
   const locked = [
+    ["advance_events", "advance_events_no_change"],
+    ["company_limits", "company_limits_no_change"],
     ["cash_counts", "cash_counts_no_change"],
     ["branch_closings", "branch_closings_no_change"],
     ["charge_events", "charge_events_no_change"],
@@ -17,9 +19,10 @@ export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void>
       locked.map(([table, name]) => `alter table ${table} ${action} trigger ${name}`).join(";"),
     );
   await each("disable");
-  await owner.query(`delete from charge_events; delete from charges; delete from compensation_steps; delete from compensations;
+  await owner.query(`delete from advance_events; delete from advances; delete from advance_terms;
+    delete from charge_events; delete from charges; delete from compensation_steps; delete from compensations;
     delete from case_events; delete from cases; delete from cash_counts; delete from merchant_dues;
-    delete from payouts; delete from early_pays; delete from early_pay_limits;
+    delete from payouts; delete from early_pays; delete from company_limits;
     delete from merchant_debts; delete from cash_closings; delete from cash_transfer_witnesses;
     delete from cash_transfers; delete from box_checks; delete from box_flags;
     delete from expenses; delete from branch_closings;
@@ -28,6 +31,12 @@ export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void>
     update shipments set status = 'cancelled', holder_user_id = null`);
   await each("enable");
 }
+
+/** كأن الإدارة لم تحدد حد الشركة بعد */
+export const forgetLimits = ({ owner }: Pick<World, "owner">) =>
+  owner.query(`alter table company_limits disable trigger company_limits_no_change;
+    delete from company_limits;
+    alter table company_limits enable trigger company_limits_no_change`);
 
 /** يضع في الصندوق نقداً من مصرف الشركة، بلا إعادة رحلته */
 export const putInBox = (

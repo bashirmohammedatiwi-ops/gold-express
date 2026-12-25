@@ -18,6 +18,7 @@ export const EARLY_PAY_PAUSES = {
   debt: "بقي عليه دين أكثر من المدة المسموحة",
   cancellations: "أُلغيت له تسليمات مدفوعة أكثر من المسموح",
   merchant_stopped: "أُوقف حساب التاجر",
+  fraud: "قضية مفتوحة عند الإدارة",
 } as const;
 export type EarlyPayPause = keyof typeof EARLY_PAY_PAUSES;
 export const EARLY_PAY_PAUSE_CODES = Object.keys(EARLY_PAY_PAUSES) as [
@@ -63,31 +64,41 @@ export const EARLY_PAY_VERDICT_LABELS: Record<EarlyPayVerdict, string> = {
   not_enough: "البيانات لا تكفي",
 };
 
+/** شرط برقمه وحده، فيرى من يقرر لماذا لم يتحقق */
+export interface Condition<Code extends string> {
+  code: Code;
+  value: number;
+  limit: number;
+  isMet: boolean;
+}
+export const atLeast = <Code extends string>(
+  code: Code,
+  value: number,
+  limit: number,
+): Condition<Code> => ({ code, value, limit, isMet: value >= limit });
+export const atMost = <Code extends string>(
+  code: Code,
+  value: number,
+  limit: number,
+): Condition<Code> => ({ code, value, limit, isMet: value <= limit });
+
+export const returnRateOf = ({
+  finished,
+  returned,
+}: Pick<EarlyPayFacts, "finished" | "returned">): number =>
+  finished === 0 ? 0 : Math.round((returned / finished) * 1000) / 10;
+
 export interface EarlyPaySuggestion {
   verdict: EarlyPayVerdict;
-  conditions: { code: EarlyPayCondition; value: number; limit: number; isMet: boolean }[];
+  conditions: Condition<EarlyPayCondition>[];
   ceiling: number;
 }
 
 export function suggestEarlyPay(facts: EarlyPayFacts, rules: WorkRules): EarlyPaySuggestion {
-  const returnRate =
-    facts.finished === 0 ? 0 : Math.round((facts.returned / facts.finished) * 1000) / 10;
-  const atLeast = (code: EarlyPayCondition, value: number, limit: number) => ({
-    code,
-    value,
-    limit,
-    isMet: value >= limit,
-  });
-  const atMost = (code: EarlyPayCondition, value: number, limit: number) => ({
-    code,
-    value,
-    limit,
-    isMet: value <= limit,
-  });
   const conditions = [
     atLeast("daysWithUs", facts.daysWithUs, rules.earlyPayDays),
     atLeast("delivered", facts.delivered, rules.earlyPayDelivered),
-    atMost("returnRate", returnRate, rules.earlyPayReturnRate),
+    atMost("returnRate", returnRateOf(facts), rules.earlyPayReturnRate),
     atMost("debtDays", facts.longestDebtDays, rules.earlyPayDebtDays),
   ];
   const average = (Math.max(0, facts.net) / RECENT_DAYS) * CEILING_DAYS;

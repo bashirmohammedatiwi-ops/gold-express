@@ -3,14 +3,20 @@
  * فلا قضية بلا صاحب ومهلة، ولا تغيير بلا سطر في سجلها.
  */
 import { type CaseEventKind, type CaseKind, type CaseOutcome, problemOf } from "@dahab/shared";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { caseEvents, cases, merchantDues } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { Post } from "../../lib/owners.ts";
 import { dueAt } from "../../lib/workplace.ts";
-import { hasLeftBox, lockMerchantMoney, recountOpenPayout } from "../payouts/dues.ts";
+import { pauseEarlyPay } from "../early-pay/pause.ts";
+import {
+  hasLeftBox,
+  isRepaymentFrom,
+  lockMerchantMoney,
+  recountOpenPayout,
+} from "../payouts/dues.ts";
 import { allowanceAt, postFor, startLevel } from "./case-owner.ts";
 
 export type CaseRow = typeof cases.$inferSelect;
@@ -38,7 +44,8 @@ export interface NewCase
 export async function openCase(tx: Tx, about: NewCase): Promise<number> {
   const { kind, branchId, holder, isAboutManager = false, actor, ...rest } = about;
   const problem = problemOf(kind);
-  if (problem.holdsDue && rest.merchantId) await lockMerchantMoney(tx, rest.merchantId);
+  if ((problem.holdsDue || problem.stopsEarlyMoney) && rest.merchantId)
+    await lockMerchantMoney(tx, rest.merchantId);
   const id = await elevated(tx, async () => {
     const level = startLevel(kind, isAboutManager ? null : branchId);
     const post = await postFor(tx, {
@@ -69,6 +76,9 @@ export async function openCase(tx: Tx, about: NewCase): Promise<number> {
   });
   if (problem.holdsDue && rest.merchantId && rest.shipmentId) {
     await holdDue(tx, id, rest.merchantId, rest.shipmentId);
+  }
+  if (problem.stopsEarlyMoney && rest.merchantId) {
+    await pauseEarlyPay(tx, rest.merchantId, "fraud");
   }
   return id;
 }
@@ -159,7 +169,7 @@ async function holdDue(tx: Tx, caseId: number, merchantId: number, shipmentId: n
     tx
       .update(merchantDues)
       .set({ heldByCaseId: caseId, payoutId: null })
-      .where(eq(merchantDues.id, due.id)),
+      .where(or(eq(merchantDues.id, due.id), isRepaymentFrom(shipmentId))),
   );
   if (due.payoutId !== null) await recountOpenPayout(tx, merchantId);
 }

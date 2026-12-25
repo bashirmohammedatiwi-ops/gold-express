@@ -7,11 +7,11 @@ import type {
   BranchDayNow,
   CashClosing,
   CashStop,
+  CompanyLimit,
   CourierPay,
   DeskRow,
   Due,
   EarlyPay,
-  EarlyPayLimit,
   Expense,
   LedgerCheck,
   MerchantBalance,
@@ -84,7 +84,7 @@ export const merchantEarlyPayQuery = (merchantId: number) =>
 export const earlyPaysQuery = (filters: Filters) => listQuery<EarlyPay>("early-pays", filters);
 export const earlyPayLimitQuery = queryOptions({
   queryKey: ["early-pay-limit"],
-  queryFn: () => api<EarlyPayLimit>("/early-pay-limit"),
+  queryFn: () => api<CompanyLimit>("/early-pay-limit"),
 });
 
 export const transfersQuery = (filters: Filters) => listQuery<Transfer>("cash-transfers", filters);

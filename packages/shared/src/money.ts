@@ -19,6 +19,8 @@ export const ACCOUNTS = {
   cash_box: { label: "صندوق", side: "debit", owner: "box" },
   bank: { label: "مصرف أو محفظة", side: "debit", owner: "company" },
   cash_in_transit: { label: "نقد في الطريق", side: "debit", owner: "user" },
+  /** ما بقي على التجار من سلفهم. منفصل عن مستحقهم */
+  merchant_advance: { label: "سلف التجار", side: "debit", owner: "merchant" },
   merchant_due: { label: "مستحق التاجر", side: "credit", owner: "merchant" },
   difference: { label: "فروقات قيد التحقيق", side: "debit", owner: "user" },
   employee_debt: { label: "ذمة الموظف", side: "debit", owner: "user" },
@@ -28,6 +30,7 @@ export const ACCOUNTS = {
   difference_expense: { label: "فروقات تحملتها الشركة", side: "debit", owner: "branch" },
   operating_expense: { label: "مصروفات", side: "debit", owner: "branch" },
   compensation_expense: { label: "تعويضات", side: "debit", owner: "branch" },
+  bad_debt_expense: { label: "ديون لا تُسترد", side: "debit", owner: "branch" },
   compensation_recovery: { label: "استرداد التعويضات", side: "credit", owner: "branch" },
 } as const satisfies Record<string, AccountRule>;
 export type AccountKind = keyof typeof ACCOUNTS;
@@ -85,6 +88,10 @@ export const ENTRY_KINDS = {
   compensation: "تعويض تاجر",
   fee_refund: "إعادة أجرة لتاجر",
   compensation_returned: "تاجر أعاد تعويضه",
+  advance_paid: "صرف سلفة لتاجر",
+  advance_repaid: "تسديد سلفة من مستحق التاجر",
+  advance_cash: "تسديد سلفة نقداً",
+  advance_written_off: "شطب سلفة لا تُسترد",
 } as const;
 export type EntryKind = keyof typeof ENTRY_KINDS;
 export const ENTRY_KIND_CODES = Object.keys(ENTRY_KINDS) as [EntryKind, ...EntryKind[]];
@@ -98,6 +105,7 @@ export const DUE_KINDS = [
   "compensation",
   "fee_refund",
   "compensation_returned",
+  "advance_repaid",
 ] as const;
 export type DueKind = (typeof DUE_KINDS)[number];
 

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { AuditEntry, Merchant, Shipment } from "@dahab/shared";
 import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { cashClosings, cashTransfers, charges, payouts } from "../src/db/schema/index.ts";
+import { advances, cashClosings, cashTransfers, charges, payouts } from "../src/db/schema/index.ts";
 import { type Cell, sheet, UNTIL_COUNTED } from "../src/exports/document.ts";
 import { toXlsx } from "../src/exports/xlsx.ts";
 import { createWorld, type Person, type World } from "./world.ts";
@@ -60,6 +60,8 @@ const FILES: Record<string, string> = {
   "/api/ledger-checks": "ledger-checks",
   "/api/cash-line": "cash-line",
   "/api/early-pays": "early-pays",
+  "/api/advances": "advances",
+  "/api/advances/{id}": "advance",
   "/api/cash-transfers": "cash-transfers",
   "/api/remit-branches": "remit-branches",
   "/api/cash-transfers/{id}": "cash-transfer",
@@ -82,6 +84,8 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/couriers/{courierId}/pay": "إعداد مندوب واحد، وتغييراته في سجل التغييرات",
   "/api/cash-handovers/receivers": "أسماء للاختيار",
   "/api/merchants/{id}/early-pay": "إعداد تاجر واحد واقتراح لحظته، والقائمة في ملف early-pays",
+  "/api/merchants/{id}/advance": "سقف لحظته، والسلف نفسها في ملف advances",
+  "/api/advance-limit": "رقم واحد للشركة، وتغييراته في سجل التغييرات",
   "/api/early-pay-limit": "رقم واحد للشركة، وتغييراته في سجل التغييرات",
   "/api/follow-ups/mine": "مهمة المستخدم نفسه، وكلها في ملف follow-ups",
   "/api/case-counts": "أرقام على أزرار القائمة",
@@ -198,6 +202,23 @@ const openCharge = (caseId: number) =>
     return row?.id;
   });
 
+const openAdvance = () =>
+  w.db.asSystem(async (tx) => {
+    const [row] = await tx
+      .insert(advances)
+      .values({
+        merchantId: merchant.id,
+        merchantName: merchant.name,
+        branchId: w.najaf.id,
+        amount: 100_000,
+        requestedBy: najafManager.id,
+        requestedByName: "مدير",
+        requestNote: "تاجر قديم",
+      })
+      .returning();
+    return row?.id;
+  });
+
 const openCase = async () =>
   (
     await ok(najaf, "POST", "/api/cases", {
@@ -303,6 +324,8 @@ describe("لكل مكان ملفاه", () => {
     queries.charges = "&view=deciding";
     queries.charge = `&id=${await openCharge(caseId)}`;
     queries["early-pays"] = "&view=active";
+    queries.advances = "&view=requested";
+    queries.advance = `&id=${await openAdvance()}`;
     const branchId = w.najaf.id;
     const trip = await ok(najaf, "POST", "/api/trips", {
       fromBranchId: branchId,

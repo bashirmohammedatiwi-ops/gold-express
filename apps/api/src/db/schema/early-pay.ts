@@ -1,4 +1,4 @@
-/** «عند التسليم»: من يُدفع له قبل وصول نقده، وسقف كل تاجر والشركة، ومن بقي عليه دين */
+/** «عند التسليم»: من يُدفع له قبل وصول نقده، وسقف كل تاجر، ومن بقي عليه دين */
 import { EARLY_PAY_PAUSE_CODES, EARLY_PAY_STATUSES } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
@@ -53,17 +53,6 @@ export const earlyPays = pgTable(
     check("early_pays_paused", sql`(${t.pausedAt} is null) = (${t.pauseReason} is null)`),
   ],
 );
-
-/** سقف الشركة. كل تغيير سطر جديد، والأخير يسري */
-export const earlyPayLimits = pgTable("early_pay_limits", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  amount: amount("amount").notNull(),
-  setBy: uuid("set_by")
-    .notNull()
-    .references(() => users.id),
-  setByName: text("set_by_name").notNull(),
-  at: createdAt(),
-});
 
 /** كل مدة بقي فيها الجاهز للتاجر أقل مما عليه. تكتبها مهمة كل ساعة */
 export const merchantDebts = pgTable(

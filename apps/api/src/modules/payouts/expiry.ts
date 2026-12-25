@@ -2,12 +2,11 @@
 import { and, eq, lt } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { payouts } from "../../db/schema/index.ts";
-import { writeAudit } from "../../lib/audit.ts";
+import { NO_REQUEST, writeAudit } from "../../lib/audit.ts";
 import { lockMerchantMoney, release } from "./dues.ts";
 
 const CLAIM_DAYS = 7;
 const NOTE = `لم يستلمها التاجر خلال ${CLAIM_DAYS} أيام`;
-const NO_REQUEST = { ip: "", userAgent: null };
 
 export async function expireUnclaimed(db: Db): Promise<void> {
   const unclaimed = and(

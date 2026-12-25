@@ -4,6 +4,7 @@ import {
   deadline,
   INITIAL_WORK_RULES,
   isoDayOf,
+  nextWorkDay,
   type Workplace,
 } from "@dahab/shared";
 import { and, eq, gte, isNull, or } from "drizzle-orm";
@@ -40,4 +41,11 @@ export async function workplaceOf(tx: Tx, branchId: number | null): Promise<Work
 export async function dueAt(tx: Tx, branchId: number | null, allowance: Allowance): Promise<Date> {
   const { rules, calendar } = await workplaceOf(tx, branchId);
   return deadline(new Date(), allowance, { calendar, hours: rules });
+}
+
+/** آخر لحظة من يوم العمل الذي بعد هذه المدة. صفر يعني نهاية اليوم */
+export function endOfWorkDay({ today, calendar }: Workplace, days: number): Date {
+  let day = today;
+  for (let i = 0; i < days; i++) day = nextWorkDay(day, calendar);
+  return new Date(`${day}T23:59:59+03:00`);
 }

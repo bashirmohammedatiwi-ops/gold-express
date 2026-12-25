@@ -78,16 +78,3 @@ export const earlyPayListSchema = z.object({
   items: z.array(earlyPaySchema),
   nextCursor: z.number().int().nullable(),
 });
-
-/** سقف الشركة كلها. يُفحص عند منح سقف أو رفعه فقط */
-export const earlyPayLimitSchema = z.object({
-  limit: z.number().int().nullable(),
-  granted: z.number().int(),
-  setByName: z.string().nullable(),
-  setAt: z.string().nullable(),
-});
-export type EarlyPayLimit = z.infer<typeof earlyPayLimitSchema>;
-const MOST_FOR_COMPANY = 100_000_000_000;
-export const earlyPayLimitBody = z.object({
-  limit: z.number("اكتب المبلغ").int().min(0).max(MOST_FOR_COMPANY, "المبلغ كبير جداً"),
-});

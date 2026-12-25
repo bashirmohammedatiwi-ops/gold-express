@@ -128,6 +128,8 @@ export const merchantDues = pgTable(
     paidAt: instant("paid_at"),
     /** أوقفته قضية مفتوحة، فلا يدخل دفعة حتى تُحسم. رقم القضية */
     heldByCaseId: integer("held_by_case_id"),
+    /** السلفة التي أخذت نصيبها منه، أو وجدته جاهزاً عند صرفها فتركته له. رقمها */
+    advanceId: integer("advance_id"),
     /** أُلغي تسليمها قبل أن يصل نقدها أو تُدفع، فلا تدخل في أي مجموع */
     voidAt: instant("void_at"),
   },

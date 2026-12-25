@@ -1,8 +1,8 @@
 /** الدفع للتاجر عند التسليم */
 import {
+  companyLimitBody,
+  companyLimitSchema,
   earlyPayApproveBody,
-  earlyPayLimitBody,
-  earlyPayLimitSchema,
   earlyPayListQuery,
   earlyPayListSchema,
   earlyPayNoteBody,
@@ -77,14 +77,14 @@ export const earlyPayModule: Module = {
 
     app.get(
       "/api/early-pay-limit",
-      { onRequest: allow("early_pay.decide"), schema: { response: { 200: earlyPayLimitSchema } } },
+      { onRequest: allow("early_pay.decide"), schema: { response: { 200: companyLimitSchema } } },
       async (request) => service.limit(actorOf(request)),
     );
     app.put(
       "/api/early-pay-limit",
       {
         onRequest: allow("early_pay.decide"),
-        schema: { body: earlyPayLimitBody, response: { 200: earlyPayLimitSchema } },
+        schema: { body: companyLimitBody, response: { 200: companyLimitSchema } },
       },
       async (request) => service.setLimit(actorOf(request), request.body.limit, metaOf(request)),
     );

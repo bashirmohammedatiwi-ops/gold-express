@@ -8,7 +8,7 @@ import {
 } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
-import { putInBox, resetMoney } from "../../../test/money.ts";
+import { forgetLimits, putInBox, resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
 import { cleanUp } from "../../cleanup.ts";
 
@@ -237,7 +237,7 @@ describe("ما يُدفع قبل وصول نقده", () => {
 
 describe("من يقرر", () => {
   test("لا يعمل قبل سقف الشركة، ولا يوافق من أعدّ الطلب ولا مدير الفرع", async () => {
-    await w.owner.query("delete from early_pay_limits");
+    await forgetLimits(w);
     expect(await pageOf()).toMatchObject({ isOpen: false, canRequest: false });
     const body = { ceiling: 500_000, note: null };
     const path = `merchants/${shop}/early-pay`;

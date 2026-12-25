@@ -169,6 +169,13 @@
       "when": 1798236330755,
       "tag": "0023_about_people",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798236962464,
+      "tag": "0024_advances",
+      "breakpoints": true
     }
   ]
 }

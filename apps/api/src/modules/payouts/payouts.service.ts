@@ -23,6 +23,7 @@ import { boxTooSmall, lockBox, postEntry } from "../../lib/ledger.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { repayFromShipments } from "../advances/repay.ts";
 import { courierAt } from "../shipments/operations.service.ts";
 import { lockMerchantMoney, PAYOUT_IS_OPEN, pick, readyOf, release, reserve } from "./dues.ts";
 import { dropEarlyIfPaused, fitToCeiling } from "./early-dues.ts";
@@ -110,6 +111,7 @@ export class PayoutsService {
       await lockMerchantMoney(tx, merchant.id);
       const { rules, calendar, today } = await workplaceOf(tx, merchant.branchId);
       await assertNoneOpen(tx, merchant.id);
+      await repayFromShipments(tx, merchant.id);
       const picked = pick(await readyOf(tx, merchant.id), input.amount);
       if (picked.total <= 0) throw nothingToPay(picked.smallest);
       if (picked.total < rules.payoutMinimum && merchant.isActive) {

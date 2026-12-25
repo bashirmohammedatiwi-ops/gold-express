@@ -3,11 +3,10 @@ import { EARLY_PAY_PAUSES, type EarlyPayPause } from "@dahab/shared";
 import { and, count, eq, gte, isNull } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { earlyPays, merchantDues, merchants } from "../../db/schema/index.ts";
-import { writeAudit } from "../../lib/audit.ts";
+import { NO_REQUEST, writeAudit } from "../../lib/audit.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { dropEarly, IS_RUNNING } from "../payouts/early-dues.ts";
 
-const NO_REQUEST = { ip: "", userAgent: null };
 /** المدة التي تُحسب فيها الإلغاءات */
 const CANCELS_DAYS = 30;
 

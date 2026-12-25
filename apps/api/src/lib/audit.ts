@@ -3,6 +3,9 @@ import { elevated, type Tx } from "../db/client.ts";
 import { auditLog } from "../db/schema/index.ts";
 import type { Actor, RequestMeta } from "./actor.ts";
 
+/** لما يفعله النظام وحده، بلا طلب من أحد */
+export const NO_REQUEST: RequestMeta = { ip: "", userAgent: null };
+
 interface AuditEvent {
   actor: { id: string; fullName: string } | null;
   action: AuditAction;

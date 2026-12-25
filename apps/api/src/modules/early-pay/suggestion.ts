@@ -24,47 +24,55 @@ export async function suggestionFor(
   return elevated(tx, async () => suggestEarlyPay(await factsOf(tx, merchant), rules));
 }
 
-async function factsOf(
-  tx: Tx,
-  { id, createdAt }: typeof merchants.$inferSelect,
-): Promise<EarlyPayFacts> {
+/** ما انتهى له في آخر تسعين يوماً. gross مبالغ ما سُلّم منها كلها، وdelivered وnet لآخر ثلاثين */
+export async function historyOf(tx: Tx, merchantId: number) {
   const now = Date.now();
   const historyFrom = new Date(now - HISTORY_DAYS * DAY);
   const recentFrom = new Date(now - RECENT_DAYS * DAY).toISOString();
   const isDelivered = sql`${shipments.status} in ('delivered', 'partially_delivered')`;
   const isRecent = sql`${isDelivered} and ${shipments.statusChangedAt} >= ${recentFrom}`;
-  const counts = onlyRow(
+  return onlyRow(
     await tx
       .select({
         delivered: sql<number>`count(*) filter (where ${isRecent})::int`,
         net: sql<number>`coalesce(sum(${shipments.codAmount} - coalesce(${shipments.fee}, 0))
           filter (where ${isRecent}), 0)`.mapWith(Number),
+        gross: sql<number>`coalesce(sum(${shipments.codAmount})
+          filter (where ${isDelivered}), 0)`.mapWith(Number),
         finished: sql<number>`count(*)::int`,
         returned: sql<number>`count(*) filter (where ${shipments.status} = 'returned')::int`,
       })
       .from(shipments)
       .where(
         and(
-          eq(shipments.merchantId, id),
+          eq(shipments.merchantId, merchantId),
           gte(shipments.createdAt, new Date(historyFrom.getTime() - LONGEST_LIFE_DAYS * DAY)),
           gte(shipments.statusChangedAt, historyFrom),
           inArray(shipments.status, ["delivered", "partially_delivered", "returned"]),
         ),
       ),
   );
+}
+
+export const daysWithUs = ({ createdAt }: { createdAt: Date }): number =>
+  Math.floor((Date.now() - createdAt.getTime()) / DAY);
+
+async function factsOf(tx: Tx, merchant: typeof merchants.$inferSelect): Promise<EarlyPayFacts> {
+  const now = Date.now();
+  const historyFrom = new Date(now - HISTORY_DAYS * DAY);
   const debts = await tx
     .select()
     .from(merchantDebts)
     .where(
       and(
-        eq(merchantDebts.merchantId, id),
+        eq(merchantDebts.merchantId, merchant.id),
         or(isNull(merchantDebts.until), gte(merchantDebts.until, historyFrom)),
       ),
     );
   const lengths = debts.map(({ since, until }) => (until?.getTime() ?? now) - since.getTime());
   return {
-    ...counts,
-    daysWithUs: Math.floor((now - createdAt.getTime()) / DAY),
+    ...(await historyOf(tx, merchant.id)),
+    daysWithUs: daysWithUs(merchant),
     longestDebtDays: Math.floor(Math.max(0, ...lengths) / DAY),
   };
 }

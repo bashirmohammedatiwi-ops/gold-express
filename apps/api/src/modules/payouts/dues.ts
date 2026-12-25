@@ -1,5 +1,18 @@
 /** أسطر حساب التاجر: ما وصل نقده يُحجز في دفعة، وما ظهر عليه يُخصم منها قبل أن يخرج النقد */
-import { and, asc, eq, inArray, isNotNull, isNull, lt, not, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  not,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { earlyDues, merchantDues, payouts } from "../../db/schema/index.ts";
 
@@ -22,10 +35,19 @@ export const WITH_EARLY = and(
 );
 export const IS_PAYABLE = or(IS_READY, IS_EARLY);
 
+/** ما أخذته سلفته من هذه الشحنة ولم يخرج معها بعد. يتبعها أينما ذهبت */
+export const isRepaymentFrom = (shipmentId: number) =>
+  and(eq(merchantDues.shipmentId, shipmentId), eq(merchantDues.kind, "advance_repaid"), UNPAID);
+
 /** كل ما يمس مال التاجر يمر من هذا القفل أولاً، فلا يُحجز سطر مرتين ولا ينتظر أحد أحداً */
 export const lockMerchantMoney = (tx: Tx, merchantId: number) =>
   tx.execute(sql`select pg_advisory_xact_lock(hashtext('merchant_money'), ${merchantId}::int)`);
 
+/** ما يدخل الدفعة معاً: سطر واحد، أو شحنة وما أخذته السلفة منها */
+export interface ReadyLine {
+  ids: number[];
+  amount: number;
+}
 export interface Picked {
   ids: number[];
   total: number;
@@ -37,33 +59,50 @@ export interface Picked {
  * يختار ما يدخل الدفعة. الخصومات كلها أولاً، ثم الشحنات من الأقدم.
  * الشحنة الأكبر مما بقي تُتخطى إلى التالية، لأن حق الشحنة لا يُقسم.
  */
-export function pick(
-  ready: readonly { id: number; amount: number }[],
-  wanted: number | null,
-): Picked {
+export function pick(ready: readonly ReadyLine[], wanted: number | null): Picked {
   const debts = ready.filter(({ amount }) => amount < 0);
   const owed = debts.reduce((sum, { amount }) => sum - amount, 0);
-  const picked = { ids: debts.map(({ id }) => id), total: -owed };
+  const picked = { ids: debts.flatMap(({ ids }) => ids), total: -owed };
   let smallest = Number.POSITIVE_INFINITY;
-  for (const { id, amount } of ready) {
+  for (const { ids, amount } of ready) {
     if (amount < 0) continue;
     if (amount > owed) smallest = Math.min(smallest, amount - owed);
     if (wanted !== null && picked.total + amount > wanted) continue;
-    picked.ids.push(id);
+    picked.ids.push(...ids);
     picked.total += amount;
   }
   return { ...picked, smallest: Number.isFinite(smallest) ? smallest : 0 };
 }
 
-export const readyOf = (tx: Tx, merchantId: number) =>
-  elevated(tx, () =>
+export async function readyOf(tx: Tx, merchantId: number): Promise<ReadyLine[]> {
+  const lines = await elevated(tx, () =>
     tx
-      .select({ id: merchantDues.id, amount: merchantDues.amount })
+      .select({
+        id: merchantDues.id,
+        amount: merchantDues.amount,
+        shipmentId: merchantDues.shipmentId,
+        advanceId: merchantDues.advanceId,
+      })
       .from(merchantDues)
       .leftJoin(earlyDues, WITH_EARLY)
       .where(and(eq(merchantDues.merchantId, merchantId), UNPAID, IS_PAYABLE))
       .orderBy(asc(merchantDues.at), asc(merchantDues.id)),
   );
+  const shared = new Map<number, ReadyLine>();
+  const ready: ReadyLine[] = [];
+  for (const { id, amount, shipmentId, advanceId } of lines) {
+    const known = advanceId === null ? undefined : shared.get(shipmentId);
+    if (known) {
+      known.ids.push(id);
+      known.amount += amount;
+      continue;
+    }
+    const line = { ids: [id], amount };
+    ready.push(line);
+    if (advanceId !== null) shared.set(shipmentId, line);
+  }
+  return ready;
+}
 
 export const reserve = (tx: Tx, payoutId: number, ids: number[]) =>
   elevated(tx, () =>
@@ -112,7 +151,14 @@ export async function recountOpenPayout(tx: Tx, merchantId: number): Promise<voi
     await tx
       .update(merchantDues)
       .set({ payoutId: open.id })
-      .where(and(eq(merchantDues.merchantId, merchantId), IS_READY, lt(merchantDues.amount, 0)));
+      .where(
+        and(
+          eq(merchantDues.merchantId, merchantId),
+          IS_READY,
+          lt(merchantDues.amount, 0),
+          ne(merchantDues.kind, "advance_repaid"),
+        ),
+      );
     const { total, count } = await sumOf(tx, eq(merchantDues.payoutId, open.id));
     if (total > 0) {
       await tx

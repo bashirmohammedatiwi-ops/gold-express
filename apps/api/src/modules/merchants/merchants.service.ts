@@ -18,6 +18,7 @@ import { changes, writeAudit } from "../../lib/audit.ts";
 import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, escapeLike, IS_OPEN, merchantsInScope } from "../../lib/scope.ts";
+import { repayAll } from "../advances/repay.ts";
 import { pauseEarlyPay } from "../early-pay/pause.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import { raisesOn } from "./no-raise.ts";
@@ -211,7 +212,10 @@ export class MerchantsService {
         .update(merchants)
         .set({ ...input, stopReason })
         .where(eq(merchants.id, id));
-      if (input.isActive === false) await pauseEarlyPay(tx, id, "merchant_stopped");
+      if (input.isActive === false) {
+        await pauseEarlyPay(tx, id, "merchant_stopped");
+        await repayAll(tx, id);
+      }
       const after = await getMerchant(tx, id);
       if (after.branchId !== before.branchId && (await raisesOn(tx, before, after))) {
         throw invalidField(

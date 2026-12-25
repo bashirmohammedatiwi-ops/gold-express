@@ -1,27 +1,27 @@
 /** «عند التسليم» من الطلب إلى الرجوع. من أعدّ الطلب لا يوافق عليه، والسقف قرار الإدارة العامة */
 import {
   type AuditAction,
+  type CompanyLimit,
   can,
   EARLY_PAY_VERDICT_LABELS,
   type EarlyPay,
   type EarlyPayAction,
-  type EarlyPayLimit,
   type earlyPayApproveBody,
   type earlyPayListQuery,
   type earlyPayRequestBody,
   type MerchantEarlyPay,
-  nextWorkDay,
 } from "@dahab/shared";
-import { and, desc, eq, inArray, isNotNull, lt, ne, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt, ne, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { earlyPayLimits, earlyPays, merchants } from "../../db/schema/index.ts";
+import { earlyPays, merchants } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
+import { CompanyLimitRule } from "../../lib/company-limits.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { inBranches } from "../../lib/scope.ts";
-import { workplaceOf } from "../../lib/workplace.ts";
+import { endOfWorkDay, workplaceOf } from "../../lib/workplace.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import { IS_RUNNING } from "../payouts/early-dues.ts";
 import { actionsFor, type EarlyPayRow, earlyPaysWhere } from "./early-pay-view.ts";
@@ -43,6 +43,24 @@ const VIEWS: Record<z.output<typeof earlyPayListQuery>["view"], SQL | undefined>
   paused: and(IS_GRANTED, isNotNull(earlyPays.pausedAt)),
   active: IS_RUNNING,
 };
+const LIMIT = new CompanyLimitRule({
+  kind: "early_pay",
+  action: "early_pay.limit_set",
+  grantedOf: (tx, except) =>
+    elevated(tx, async () => {
+      const { granted } = onlyRow(
+        await tx
+          .select({
+            granted: sql<number>`coalesce(sum(${earlyPays.ceiling}), 0)`.mapWith(Number),
+          })
+          .from(earlyPays)
+          .where(
+            and(IS_GRANTED, except === undefined ? undefined : ne(earlyPays.merchantId, except)),
+          ),
+      );
+      return granted;
+    }),
+});
 type Merchant = typeof merchants.$inferSelect;
 
 export class EarlyPayService {
@@ -73,7 +91,7 @@ export class EarlyPayService {
       );
       const request = mine.find(({ status }) => status === "requested") ?? null;
       const current = mine.find(({ status }) => status === "active") ?? null;
-      const isOpen = (await lastLimit(tx)) !== undefined;
+      const isOpen = await LIMIT.isOpen(tx);
       return {
         current,
         request,
@@ -94,7 +112,7 @@ export class EarlyPayService {
       const merchant = await merchantHere(tx, actor, merchantId);
       await lockMerchantMoney(tx, merchantId);
       if (!merchant.isActive) throw new AppError(409, "merchant_stopped", "حساب التاجر متوقف");
-      if (!(await lastLimit(tx))) throw stillClosed();
+      if (!(await LIMIT.isOpen(tx))) throw stillClosed();
       const waiting = and(eq(earlyPays.merchantId, merchantId), VIEWS.requested);
       const [open] = await tx.select({ id: earlyPays.id }).from(earlyPays).where(waiting);
       if (open) throw new AppError(409, "already_requested", "للتاجر طلب ينتظر الإدارة");
@@ -130,7 +148,8 @@ export class EarlyPayService {
       if (verdict !== "suitable" && !note) {
         throw invalidField("note", `النظام يقول: ${EARLY_PAY_VERDICT_LABELS[verdict]}. اكتب سببك`);
       }
-      await assertCompanyLimit(tx, row.merchantId, ceiling);
+      if (!(await LIMIT.isOpen(tx))) throw stillClosed();
+      await LIMIT.assertRoom(tx, row.merchantId, ceiling, "ceiling");
       const now = new Date();
       await elevated(tx, async () => {
         const [current] = await tx
@@ -173,13 +192,9 @@ export class EarlyPayService {
   /** يعلم التاجر قبله بأيام عمل. وما أوقفه النظام ينتهي الآن، لأنه لا يُدفع أصلاً */
   end(actor: Actor, id: number, note: string, meta: RequestMeta): Promise<EarlyPay> {
     return this.#step(actor, id, "end", async (tx, row, merchant) => {
-      const { calendar, rules, today } = await workplaceOf(tx, merchant.branchId);
-      let lastDay = today;
-      for (let i = 0; i < rules.earlyPayNotice; i++) lastDay = nextWorkDay(lastDay, calendar);
-      const endsAt =
-        row.pausedAt || rules.earlyPayNotice === 0
-          ? new Date()
-          : new Date(`${lastDay}T23:59:59+03:00`);
+      const place = await workplaceOf(tx, merchant.branchId);
+      const notice = place.rules.earlyPayNotice;
+      const endsAt = row.pausedAt || notice === 0 ? new Date() : endOfWorkDay(place, notice);
       await save(tx, id, { endsAt, endNote: note });
       await log(tx, actor, meta, "early_pay.ended", row, merchant, {
         endsAt: endsAt.toISOString(),
@@ -188,30 +203,12 @@ export class EarlyPayService {
     });
   }
 
-  limit(actor: Actor): Promise<EarlyPayLimit> {
-    return this.#db.asActor(actor, viewLimit);
+  limit(actor: Actor): Promise<CompanyLimit> {
+    return this.#db.asActor(actor, LIMIT.view);
   }
 
-  /** إنزاله لا يمس السقوف الممنوحة، ويمنع منح غيرها حتى تتسع */
-  setLimit(actor: Actor, limit: number, meta: RequestMeta): Promise<EarlyPayLimit> {
-    return this.#db.asActor(actor, async (tx) => {
-      await lockLimit(tx);
-      const before = await lastLimit(tx);
-      if (before?.amount === limit) return viewLimit(tx);
-      await elevated(tx, () =>
-        tx
-          .insert(earlyPayLimits)
-          .values({ amount: limit, setBy: actor.id, setByName: actor.fullName }),
-      );
-      await writeAudit(tx, meta, {
-        actor,
-        action: "early_pay.limit_set",
-        entity: { id: "company", label: "الشركة كلها" },
-        before: { companyLimit: before?.amount ?? null },
-        after: { companyLimit: limit },
-      });
-      return viewLimit(tx);
-    });
+  setLimit(actor: Actor, limit: number, meta: RequestMeta): Promise<CompanyLimit> {
+    return this.#db.asActor(actor, (tx) => LIMIT.set(tx, actor, limit, meta));
   }
 
   /** مال التاجر مقفل قبل كل خطوة، فلا يعتمد كشف بسقف يتغير */
@@ -255,52 +252,6 @@ const decidedBy = (actor: Actor, note: string | null) => ({
   decidedAt: new Date(),
   decisionNote: note,
 });
-
-const lockLimit = (tx: Tx) =>
-  tx.execute(sql`select pg_advisory_xact_lock(hashtext('early_pay_limit'))`);
-
-const lastLimit = (tx: Tx) =>
-  elevated(tx, async () => {
-    const [last] = await tx.select().from(earlyPayLimits).orderBy(desc(earlyPayLimits.id)).limit(1);
-    return last;
-  });
-
-const grantedTo = (tx: Tx, others?: SQL) =>
-  elevated(tx, async () => {
-    const { granted } = onlyRow(
-      await tx
-        .select({
-          granted: sql<number>`coalesce(sum(${earlyPays.ceiling}), 0)`.mapWith(Number),
-        })
-        .from(earlyPays)
-        .where(and(IS_GRANTED, others)),
-    );
-    return granted;
-  });
-
-async function viewLimit(tx: Tx): Promise<EarlyPayLimit> {
-  const last = await lastLimit(tx);
-  return {
-    limit: last?.amount ?? null,
-    granted: await grantedTo(tx),
-    setByName: last?.setByName ?? null,
-    setAt: last?.at.toISOString() ?? null,
-  };
-}
-
-/** موافقتان معاً لا تتجاوزان سقف الشركة */
-async function assertCompanyLimit(tx: Tx, merchantId: number, ceiling: number): Promise<void> {
-  await lockLimit(tx);
-  const limit = (await lastLimit(tx))?.amount;
-  if (limit === undefined) throw stillClosed();
-  const left = limit - (await grantedTo(tx, ne(earlyPays.merchantId, merchantId)));
-  if (ceiling > left) {
-    throw invalidField(
-      "ceiling",
-      `الباقي من سقف الشركة ${Math.max(0, left).toLocaleString("en")} د.ع`,
-    );
-  }
-}
 
 const save = (tx: Tx, id: number, values: Partial<typeof earlyPays.$inferInsert>) =>
   elevated(tx, () => tx.update(earlyPays).set(values).where(eq(earlyPays.id, id)));

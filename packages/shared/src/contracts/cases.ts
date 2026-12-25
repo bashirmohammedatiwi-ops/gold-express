@@ -31,6 +31,7 @@ export const CASE_OUTCOMES = {
   merchant_fault: "السبب من التاجر",
   proven: "ثبتت",
   compensated: "عُوّض التاجر",
+  debt_paid: "سُدد الدين",
 } as const;
 export type CaseOutcome = keyof typeof CASE_OUTCOMES;
 export const CASE_OUTCOME_CODES = Object.keys(CASE_OUTCOMES) as [CaseOutcome, ...CaseOutcome[]];
