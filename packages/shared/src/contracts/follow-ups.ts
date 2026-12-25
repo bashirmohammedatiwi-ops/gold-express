@@ -36,7 +36,6 @@ export const callSchema = z.object({
   note: z.string().nullable(),
   actorName: z.string(),
 });
-export type Call = z.infer<typeof callSchema>;
 
 const taskSchema = z.object({
   id,

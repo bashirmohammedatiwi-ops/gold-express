@@ -5,6 +5,7 @@ import { addAgreements } from "./demo/agreements.ts";
 import { addCatalog, addStores } from "./demo/catalog.ts";
 import { addCompany } from "./demo/company.ts";
 import { addDownloadScenes } from "./demo/download-scenes.ts";
+import { addFollowUpScenes } from "./demo/follow-up-scenes.ts";
 import { addMoneyHistory } from "./demo/money-history.ts";
 import { addMoneyScenes } from "./demo/money-scenes.ts";
 import { addProblemScenes } from "./demo/problem-scenes.ts";
@@ -43,6 +44,7 @@ await addMoneyScenes(
 );
 await addDownloadScenes(db, company);
 await addProblemScenes(db, company);
+await addFollowUpScenes(db, company);
 
 await owner.end();
 await db.close();
