@@ -1,0 +1,116 @@
+/** أقاليم الشركة وفروعها وموظفوها. الأسماء والأرقام مخترعة */
+import type { Governorate, Scope } from "@dahab/shared";
+import type { Tx } from "../../db/client.ts";
+import { branches, regions, stations, users } from "../../db/schema/index.ts";
+import { hashPassword } from "../../lib/crypto.ts";
+import { employerAt, startOwnership } from "../../lib/parties.ts";
+import { createSecrets } from "../../modules/auth/secrets.ts";
+
+const REGIONS = ["إقليم الوسط", "إقليم الفرات الأوسط", "إقليم الجنوب", "إقليم الشمال"];
+const BRANCHES: [code: string, name: string, governorate: Governorate, region: number][] = [
+  ["KRK", "فرع بغداد الكرخ", "baghdad", 0],
+  ["RSF", "فرع بغداد الرصافة", "baghdad", 0],
+  ["DYL", "فرع ديالى", "diyala", 0],
+  ["ANB", "فرع الأنبار", "anbar", 0],
+  ["SLD", "فرع صلاح الدين", "salahaddin", 0],
+  ["WST", "فرع واسط", "wasit", 0],
+  ["NJF", "فرع النجف", "najaf", 1],
+  ["KRB", "فرع كربلاء", "karbala", 1],
+  ["BBL", "فرع بابل", "babil", 1],
+  ["QDS", "فرع القادسية", "qadisiyah", 1],
+  ["MTN", "فرع المثنى", "muthanna", 1],
+  ["BSR", "فرع البصرة", "basra", 2],
+  ["DQR", "فرع ذي قار", "dhiqar", 2],
+  ["MYS", "فرع ميسان", "maysan", 2],
+  ["MSL", "فرع الموصل", "nineveh", 3],
+  ["KRQ", "فرع كركوك", "kirkuk", 3],
+  ["EBL", "فرع أربيل", "erbil", 3],
+  ["SLM", "فرع السليمانية", "sulaymaniyah", 3],
+];
+/** بلا مدير، حتى يظهر التنبيه في الرئيسية */
+const WITHOUT_MANAGER = "MYS";
+const COURIERS_PER_BRANCH = 6;
+
+const FIRST = ["علي", "حسين", "زينب", "مصطفى", "نور", "كرار", "سارة", "أحمد", "مريم", "ياسر"];
+const MIDDLE = ["جاسم", "كاظم", "عبد الله", "ستار", "فاضل", "ناصر", "رحيم"];
+const LAST = ["الساعدي", "الجبوري", "الخفاجي", "التميمي", "العبيدي", "الزيدي", "الحسني", "الدليمي"];
+
+export type DemoBranch = typeof branches.$inferSelect;
+export type DemoUser = typeof users.$inferSelect;
+
+export async function addCompany(tx: Tx, password: string) {
+  const regionRows = await tx
+    .insert(regions)
+    .values(REGIONS.map((name) => ({ name })))
+    .returning();
+  const branchRows = await tx
+    .insert(branches)
+    .values(
+      BRANCHES.map(([code, name, governorate, region]) => ({
+        code,
+        name,
+        governorate,
+        regionId: regionRows[region]?.id ?? null,
+      })),
+    )
+    .returning();
+  for (const { id } of branchRows) await startOwnership(tx, id);
+  const branchOf = (code: string): DemoBranch => {
+    const branch = branchRows.find((row) => row.code === code);
+    if (!branch) throw new Error(`no demo branch ${code}`);
+    return branch;
+  };
+  const najaf = { branchId: branchOf("NJF").id };
+  await tx.insert(stations).values([
+    { ...najaf, name: "نقطة الكوفة", kind: "pickup_point", address: "قرب جسر الكوفة" },
+    { ...najaf, name: "نقطة حي الأمير", kind: "pickup_point", address: "شارع الروان" },
+    { branchId: branchOf("KRK").id, name: "مركز فرز بغداد", kind: "hub", address: "أبو غريب" },
+  ]);
+
+  const passwordHash = await hashPassword(password);
+  let count = 0;
+  const addUser = async (
+    role: string,
+    scope: Scope,
+    place: { regionId?: number | null; branchId?: number } = {},
+    phone?: string,
+  ): Promise<DemoUser> => {
+    const n = count++;
+    const [user] = await tx
+      .insert(users)
+      .values({
+        fullName: `${FIRST[n % FIRST.length]} ${MIDDLE[n % MIDDLE.length]} ${LAST[n % LAST.length]}`,
+        phone: phone ?? `0779${String(1_000_000 + n)}`,
+        mustChangePassword: false,
+        role,
+        scope,
+        employerId: role === "partner" ? null : await employerAt(tx, place.branchId ?? null),
+        ...place,
+      })
+      .returning();
+    if (!user) throw new Error("no user row");
+    await createSecrets(tx, { userId: user.id, passwordHash });
+    return user;
+  };
+
+  const admin = await addUser("hq_admin", "company", {}, "07700000001");
+  const euphrates = { regionId: branchOf("NJF").regionId };
+  await addUser("region_manager", "region", euphrates, "07700000002");
+  const najafManager = await addUser("branch_manager", "branch", najaf, "07700000003");
+  await addUser("operations", "branch", najaf, "07700000004");
+  await addUser("auditor", "company", {}, "07700000005");
+  await addUser("courier", "branch", najaf, "07700000006");
+  await addUser("partner", "company");
+  await addUser("support", "company");
+  for (const branch of branchRows) {
+    const place = { branchId: branch.id };
+    if (branch.id !== najaf.branchId && branch.code !== WITHOUT_MANAGER) {
+      await addUser("branch_manager", "branch", place);
+    }
+    await addUser("accountant", "branch", place);
+    await addUser("operations", "branch", place);
+    await addUser("support", "branch", place);
+    for (let i = 0; i < COURIERS_PER_BRANCH; i++) await addUser("courier", "branch", place);
+  }
+  return { branches: branchRows, admin, najafManager, najaf: branchOf("NJF") };
+}
