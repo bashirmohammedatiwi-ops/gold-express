@@ -4,7 +4,6 @@ import {
   type CompensationStep,
   type compensationBody,
   type compensationStepBody,
-  isFeeReason,
   isTotalLoss,
   problemOf,
 } from "@dahab/shared";
@@ -14,22 +13,20 @@ import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cases, compensations, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { AppError, forbidden, notFound } from "../../lib/errors.ts";
 import { caseClosed, lockCase } from "../cases/case-file.ts";
 import { casesInScope } from "../cases/case-rules.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
+import { addStep, assertFirst, propose, readFile, settleCase } from "./compensation-file.ts";
+import { payOut, takeBack } from "./compensation-money.ts";
 import {
-  addStep,
-  assertFirst,
-  payOut,
-  propose,
-  readFile,
-  settleCase,
-  takeBack,
-} from "./compensation-file.ts";
-import { type CompensationRow, compensationStepsFor, type File } from "./compensation-rules.ts";
+  assertBasis,
+  type CompensationRow,
+  compensationStepsFor,
+  type File,
+} from "./compensation-rules.ts";
 import { approve, closeFound, keep, object, reject, revise } from "./compensation-verdicts.ts";
 
 type Body = z.output<typeof compensationBody>;
@@ -67,7 +64,10 @@ export class CompensationsService {
       if (about.closedAt) throw caseClosed();
       if (!problemOf(about.kind).compensates) throw notForThis();
       if (about.heldById === actor.id) throw forbidden("أنت طرف في هذه القضية");
-      assertFair(shipment, body);
+      if (isTotalLoss(body.reason) && shipment.status !== "lost") {
+        throw new AppError(409, "not_lost", "أعلن فقدانها أو تلفها من صفحة الشحنة أولاً");
+      }
+      assertBasis(shipment, body);
       await assertFirst(tx, shipment.id, body);
       const row = await propose(tx, about, shipment, {
         ...body,
@@ -109,7 +109,7 @@ export class CompensationsService {
     const { step, note } = body;
     switch (step) {
       case "revise":
-        return revise(tx, actor, file, body);
+        return revise(tx, actor, file, await lockById(tx, row.shipmentId), body);
       case "approve":
         return approve(tx, actor, file, note);
       case "reject":
@@ -198,19 +198,4 @@ async function lockFile(tx: Tx, which: SQL, visible?: SQL) {
     ),
   );
   return readFile(tx, row);
-}
-
-/** المبلغ من أساسه. ما زاد عليه يحتاج فاتورة أو سعر سوق أو اتفاقاً */
-function assertFair({ status, codAmount, fee, declaredValue }: ShipmentRow, body: Body): void {
-  const { reason, basis, amount } = body;
-  if (isTotalLoss(reason) && status !== "lost") {
-    throw new AppError(409, "not_lost", "أعلن فقدانها أو تلفها من صفحة الشحنة أولاً");
-  }
-  if (isFeeReason(reason) !== (basis === "fee")) {
-    throw invalidField("basis", "الأجرة وحدها تُعاد عند التأخير أو الخطأ فيها");
-  }
-  const most = { collected: codAmount - (fee ?? 0), declared: declaredValue ?? 0, fee: fee ?? 0 };
-  if (basis in most && amount > most[basis as keyof typeof most]) {
-    throw invalidField("amount", "أكبر من أساسه. اختر الفاتورة أو سعر السوق إذا كان له دليل");
-  }
 }

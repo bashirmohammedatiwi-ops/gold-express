@@ -47,6 +47,7 @@ export const compensationStepBody = z.object({
   note: why,
   /** مع revise وحدها */
   amount: amount.min(250, "أقل تعويض 250 د.ع").optional(),
+  basis: z.enum(COMPENSATION_BASIS_CODES).optional(),
 });
 
 export const compensationSchema = z.object({

@@ -3,6 +3,7 @@ import {
   type CompensationStep,
   can,
   higher,
+  isFeeReason,
   OBJECTION_DAYS,
   OBJECTION_ROUNDS,
   reaches,
@@ -10,7 +11,9 @@ import {
 } from "@dahab/shared";
 import type { compensationSteps, compensations } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { invalidField } from "../../lib/errors.ts";
 import type { CaseRow } from "../cases/case-file.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
 export type CompensationRow = typeof compensations.$inferSelect;
 export type StepRow = typeof compensationSteps.$inferSelect;
@@ -23,34 +26,52 @@ export interface File {
   isFound: boolean;
 }
 
+type Judged = Pick<File, "row" | "history">;
+
 /** الموافقات على المبلغ الحالي. إعداده من جديد يلغي ما قبله */
-export function approvalsOf({ row, history }: Pick<File, "row" | "history">): StepRow[] {
+export function approvalsOf({ row, history }: Judged): StepRow[] {
   const current = history.filter(({ round }) => round === row.round);
   const lastRevision = current.findLastIndex(({ step }) => step === "revise");
   return current.slice(lastRevision + 1).filter(({ step }) => step === "approve");
 }
 
-const judgedBefore = ({ row, history }: File) =>
+const judgedBefore = ({ row, history }: Judged) =>
   history.filter(
     ({ step, round }) => round < row.round && (step === "approve" || step === "reject"),
   );
 
 /** الاعتراض ينظر فيه من لم يقرر قبله، ودرجته مساوية لمن قرر أو أعلى */
-export const neededScope = (file: File): Scope =>
+export const neededScope = (file: Judged): Scope =>
   judgedBefore(file).reduce(
     (needed, { actorScope }) => (actorScope ? higher(needed, actorScope) : needed),
     file.row.neededScope,
   );
 
-function mayJudge(actor: Actor, file: File): boolean {
-  const { row, about } = file;
-  const judged = [...judgedBefore(file), ...approvalsOf(file)];
-  return (
-    can(actor, "compensations.approve") &&
-    ![row.proposedBy, about.openedBy, about.heldById].includes(actor.id) &&
-    !judged.some(({ actorId }) => actorId === actor.id) &&
-    reaches(actor.scope, neededScope(file))
-  );
+/** من فتح القضية أو كان طرفاً فيها، وكل من كتب مبلغاً أو قرر من قبل */
+export function barredFrom(file: Omit<File, "isFound">): (string | null)[] {
+  const { row, about, history } = file;
+  const wrote = history.filter(({ step }) => step === "revise");
+  const acted = [...wrote, ...judgedBefore(file), ...approvalsOf(file)];
+  return [about.openedBy, about.heldById, row.proposedBy, ...acted.map(({ actorId }) => actorId)];
+}
+
+const mayJudge = (actor: Actor, file: File): boolean =>
+  can(actor, "compensations.approve") &&
+  !barredFrom(file).includes(actor.id) &&
+  reaches(actor.scope, neededScope(file));
+
+/** المبلغ من أساسه. ما زاد عليه يحتاج فاتورة أو سعر سوق أو اتفاقاً */
+export function assertBasis(
+  { codAmount, fee, declaredValue }: ShipmentRow,
+  { reason, basis, amount }: Pick<CompensationRow, "reason" | "basis"> & { amount: number },
+): void {
+  if (isFeeReason(reason) !== (basis === "fee")) {
+    throw invalidField("basis", "الأجرة وحدها تُعاد عند التأخير أو الخطأ فيها");
+  }
+  const most = { collected: codAmount - (fee ?? 0), declared: declaredValue ?? 0, fee: fee ?? 0 };
+  if (basis in most && amount > most[basis as keyof typeof most]) {
+    throw invalidField("amount", "أكبر من أساسه. اختر الفاتورة أو سعر السوق إذا كان له دليل");
+  }
 }
 
 /** جواب التاجر بعد أن وُجدت شحنته */

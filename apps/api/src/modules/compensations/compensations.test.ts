@@ -44,6 +44,11 @@ const claimOf = async (number: string): Promise<Compensation> => {
 };
 const balance = () =>
   w.must<MerchantBalance>(w.cookies.admin, "GET", `/api/merchants/${w.shop}/balance`);
+const report = (number: string, kind: string) =>
+  post(support, "cases", {
+    ...{ kind, number, courierId: null, merchantId: null, branchId: null, value: 0 },
+    note: "أبلغ التاجر",
+  });
 /** مفقودة انتهت مدة البحث عنها */
 async function lose(over: object = {}): Promise<string> {
   const number = await w.stored(over);
@@ -130,6 +135,21 @@ describe("من يوافق", () => {
     await mustStep(w.cookies.admin, id, "approve");
   });
 
+  test("تعديل غيره للمبلغ لا يعيد لمن اقترحه حق الموافقة", async () => {
+    const number = await w.stored();
+    const { id: caseId } = (await report(number, "damaged")).json();
+    const proposed = await post(w.cookies.manager, `cases/${caseId}/compensations`, {
+      ...{ reason: "partial", basis: "agreed", amount: 40_000, isMass: false, note: "كسر" },
+    });
+    const { id } = proposed.json();
+    const same = await step(support, id, "revise", { amount: 40_000 });
+    expect(same.json().fields).toHaveProperty("amount");
+    await mustStep(support, id, "revise", { amount: 35_000 });
+    expect((await step(w.cookies.manager, id, "approve")).statusCode).toBe(403);
+    expect(await claimOf(number)).toMatchObject({ proposedByName: expect.any(String) });
+    await mustStep(region, id, "approve");
+  });
+
   test("مجموع الفرع في الشهر فوق حده يذهب للإدارة، ولو صغر المبلغ", async () => {
     await w.must(w.cookies.admin, "PUT", "/api/work-rules", {
       branchId: w.basra.id,
@@ -176,7 +196,10 @@ describe("جواب التاجر والمال", () => {
     await mustStep(support, id, "object");
     expect(await balance()).toMatchObject({ available: 45_000 });
     expect((await step(support, id, "revise", { amount: 30_000 })).statusCode).toBe(422);
-    await mustStep(support, id, "revise", { amount: 60_000 });
+    // الزيادة على ما كان سيستلمه تحتاج دليلاً غيره
+    const raised = await step(support, id, "revise", { amount: 60_000 });
+    expect(raised.json().fields).toHaveProperty("amount");
+    await mustStep(support, id, "revise", { amount: 60_000, basis: "invoice" });
     expect((await step(w.cookies.manager, id, "approve")).statusCode).toBe(403);
     await mustStep(region, id, "approve");
     await mustStep(support, id, "accept");
@@ -209,6 +232,45 @@ describe("جواب التاجر والمال", () => {
     await mustStep(w.cookies.manager, id, "approve");
     await mustStep(support, id, "accept");
     expect(await balances(w)).toEqual({ fee_revenue: -5000, merchant_due: 5000 });
+  });
+});
+
+describe("أجرة وبضاعة في قضية واحدة", () => {
+  /** طُلب ردّ أجرتها للتأخير، ثم أُعلن فقدانها */
+  async function both() {
+    const number = await w.stored();
+    const { id: caseId } = (await report(number, "no_movement")).json();
+    const fee = await post(support, `cases/${caseId}/compensations`, {
+      ...{ reason: "delay", basis: "fee", amount: 5_000, isMass: false, note: "تأخرت" },
+    });
+    await w.mustAct(w.cookies.manager, number, "declare_lost", { note: "محضر" });
+    const file = await caseOf(number);
+    const goods = file.compensations.find(({ reason }) => reason === "lost")?.id ?? 0;
+    return { number, fee: fee.json().id as number, goods };
+  }
+
+  test.each(["fee", "goods"] as const)("انتهت %s أولاً: تبقى القضية للثانية", async (first) => {
+    const { number, ...claims } = await both();
+    const second = first === "fee" ? "goods" : "fee";
+    await mustStep(region, claims[first], "approve");
+    // ما ينتظر قراراً قبل ما ينتظر جواب التاجر
+    expect(await caseOf(number)).toMatchObject({ stage: "deciding" });
+    await mustStep(support, claims[first], "accept");
+    expect(await caseOf(number)).toMatchObject({ stage: "deciding", closedAt: null });
+    await mustStep(region, claims[second], "approve");
+    expect(await caseOf(number)).toMatchObject({ stage: "decided", closedAt: null });
+    await mustStep(support, claims[second], "accept");
+    expect(await caseOf(number)).toMatchObject({ outcome: "compensated", stage: "closed" });
+    expect(await balance()).toMatchObject({ available: 50_000 });
+  });
+
+  test("رُفضت الأجرة: تبقى البضاعة عند من يقررها", async () => {
+    const { number, fee, goods } = await both();
+    await mustStep(region, fee, "reject");
+    expect(await caseOf(number)).toMatchObject({ stage: "deciding", closedAt: null });
+    await mustStep(region, goods, "approve");
+    await mustStep(support, goods, "accept");
+    expect(await caseOf(number)).toMatchObject({ outcome: "compensated" });
   });
 });
 

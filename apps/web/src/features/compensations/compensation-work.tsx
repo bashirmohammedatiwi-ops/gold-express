@@ -7,8 +7,10 @@ import {
   COMPENSATION_STEPS,
   type Compensation,
   type CompensationStep,
+  isFeeReason,
 } from "@dahab/shared";
 import { useState } from "react";
+import { LabelOptions } from "@/components/choices";
 import {
   Badge,
   BigAmount,
@@ -18,6 +20,7 @@ import {
   fieldErrors,
   Lines,
   Notice,
+  SelectField,
   TextArea,
   TextField,
   type Tone,
@@ -27,6 +30,7 @@ import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
+import { GOODS_BASES } from "./bases";
 
 const TONES: Record<Compensation["status"], Tone> = {
   proposed: "warn",
@@ -120,7 +124,7 @@ function linesOf(compensation: Compensation) {
 
 function StepDialog({
   step,
-  compensation: { id, merchantName, amount },
+  compensation: { id, merchantName, amount, reason, basis },
   onClose,
 }: {
   step: CompensationStep;
@@ -133,7 +137,7 @@ function StepDialog({
       body: {
         step,
         note: fields.note,
-        ...(step === "revise" ? { amount: Number(fields.amount || 0) } : {}),
+        ...(step === "revise" && { basis: fields.basis, amount: Number(fields.amount || 0) }),
       },
     }),
   );
@@ -149,6 +153,16 @@ function StepDialog({
         className="grid gap-4"
       >
         <Notice tone="neutral">{EFFECTS[step]}</Notice>
+        {step === "revise" && !isFeeReason(reason) && (
+          <SelectField
+            label="كيف حُسب المبلغ؟"
+            name="basis"
+            defaultValue={basis}
+            error={errors.basis}
+          >
+            <LabelOptions labels={GOODS_BASES} />
+          </SelectField>
+        )}
         {step === "revise" && (
           <TextField
             label="المبلغ، د.ع"
