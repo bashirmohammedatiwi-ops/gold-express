@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { BranchAlert } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
+import { resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
 
 let w: BranchWork;
@@ -353,7 +354,7 @@ describe("نقل المندوب", () => {
       },
     });
 
-  test("لا يُنقل ولا يتغير دوره وبعهدته شحنة أو يومه مفتوح، ويُنقل بعدهما", async () => {
+  test("لا يُنقل ولا يتغير دوره وبعهدته شحنة أو يومه مفتوح أو نقده لم يُعدّ، ويُنقل بعدها", async () => {
     const number = await w.stored();
     await w.goOut(courier, number);
     const elsewhere = { branchId: w.mosul.id };
@@ -362,6 +363,8 @@ describe("نقل المندوب", () => {
     await w.mustAct(w.cookies.courier, number, "deliver");
     expect((await change(elsewhere)).json().code).toBe("day_open");
     expect((await w.closeDay(courier)).statusCode).toBe(200);
+    expect((await change(elsewhere)).json().code).toBe("holds_cash");
+    await resetMoney(w);
     expect((await change(elsewhere)).statusCode).toBe(200);
     expect((await change({})).statusCode).toBe(200);
     w.cookies.courier = await w.signIn(courier);
