@@ -162,7 +162,7 @@ const EFFECTS: Record<CaseDecision, string> = {
   settle_absent: "كل ما عليه يصير نقصاً باسمه، ويُدفع للتجار حقهم.",
   never_collected: "يسقط من نقص المندوب، وما زاد عنه يُستعاد من عمولة هذه الشحنة.",
   kept_goods: "يصير المبلغ للشركة، مقابل البضاعة التي بقيت عنده. وتُغلق القضية.",
-  covers_debt: "وافق المندوب كتابةً. اكتب رقم الورقة مع السبب.",
+  covers_debt: "يُسدد بها ما على المندوب، بعد أن وافق كتابةً.",
   unclaimed: "يصير المبلغ للشركة. وإذا ظهر من دفعه يُعاد إليه.",
   payer_found: "يعود المبلغ أمانة، وتُفتح القضية ليوافق المدير على إعادته.",
 };
@@ -172,10 +172,10 @@ export function DecideDialog({ item, onClose }: Props) {
   const [only, ...more] = decisions;
   const [decision, setDecision] = useState(more.length === 0 ? only : undefined);
   const isPartial = decision !== undefined && mayBePartial(decision);
-  const save = useSave(({ note, amount }: Record<string, string>) =>
+  const save = useSave(({ note, amount, paper = null }: Record<string, string | null>) =>
     api(`/cases/${id}/decision`, {
       method: "POST",
-      body: { decision, note, ...(isPartial && { amount: Number(amount) }) },
+      body: { decision, note, paper, ...(isPartial && { amount: Number(amount) }) },
     }),
   );
   const errors = fieldErrors(save.error);
@@ -219,6 +219,14 @@ export function DecideDialog({ item, onClose }: Props) {
             required
             dir="ltr"
             error={errors.amount}
+          />
+        )}
+        {decision === "covers_debt" && (
+          <TextField
+            label="رقم الورقة التي وقّعها المندوب"
+            name="paper"
+            required
+            error={errors.paper}
           />
         )}
         <TextArea label="السبب" name="note" error={errors.note} />

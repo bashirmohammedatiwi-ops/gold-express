@@ -21,6 +21,7 @@ import { postFor } from "../cases/case-owner.ts";
 import { casesInScope } from "../cases/case-rules.ts";
 import {
   assertFairPlan,
+  assertNotCounting,
   becomeDebt,
   drop,
   type Plan,
@@ -109,10 +110,11 @@ export class ChargesService {
   step(actor: Actor, id: number, body: ChargeStepBody, meta: RequestMeta): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       const [seen] = await tx
-        .select({ caseId: charges.caseId })
+        .select({ caseId: charges.caseId, userId: charges.userId })
         .from(charges)
         .where(eq(charges.id, id));
       if (!seen) throw notFound("الإجراء");
+      if (body.step === "deduct") await assertNotCounting(tx, seen.userId);
       const about = await lockCase(tx, seen.caseId);
       const row = await lockCharge(tx, eq(charges.id, id));
       if (!row) throw notFound("الإجراء");

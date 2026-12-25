@@ -1,7 +1,7 @@
 import type { Case, CaseDecision, CaseDetail, ChargeDetail } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
-import { balances, resetMoney } from "../../../test/money.ts";
+import { balances, putInBox, resetMoney } from "../../../test/money.ts";
 import { checkLedger } from "../ledger-checks/nightly.ts";
 
 /** أمانة شحنة أُلغي تسليمها: كل طريقة تنتهي بها غير إعادتها لصاحبها */
@@ -138,7 +138,8 @@ test("ت12هـ: بعد 90 يوماً للشركة بقرار الإدارة، و
 
 test("ت12و: دفعها المندوب من ماله، فتسدد ما عليه ولا تزيد", async () => {
   const { shortage, deposit } = await cancelled();
-  expect((await decide(manager, deposit, "covers_debt")).json().code).toBe("no_debt");
+  const signed = { paper: "ور-17" };
+  expect((await decide(region, deposit, "covers_debt", signed)).json().code).toBe("no_debt");
   const { id } = await w.must<{ id: number }>(manager, "POST", `/api/cases/${shortage}/charges`, {
     userId: w.people.courier.id,
     ground: "gross_negligence",
@@ -156,13 +157,50 @@ test("ت12و: دفعها المندوب من ماله، فتسدد ما عليه
   expect(await w.must(region, "GET", `/api/charges/${id}`)).toMatchObject({ deposits: 50_000 });
   await step(region, "decide", { amount: 10_000, monthlyWage: 50_000, instalment: 5_000 });
   await step(w.cookies.courier, "agree");
-  expect((await decide(manager, deposit, "covers_debt")).json().fields).toHaveProperty("amount");
-  await mustDecide(manager, deposit, "covers_debt", { amount: 10_000 });
-  expect(await w.must<ChargeDetail>(hq, "GET", `/api/charges/${id}`)).toMatchObject({
-    stage: "settled",
-    remaining: 0,
-  });
+  const refused = async (over: object) =>
+    (await decide(region, deposit, "covers_debt", over)).json().fields;
+  expect(await refused({ amount: 10_000 })).toHaveProperty("paper");
+  expect(await refused(signed)).toHaveProperty("amount");
+  await mustDecide(region, deposit, "covers_debt", { ...signed, amount: 10_000 });
+  const charge = await w.must<ChargeDetail>(hq, "GET", `/api/charges/${id}`);
+  expect(charge).toMatchObject({ stage: "settled", remaining: 0 });
+  expect(charge.events.at(-1)).toMatchObject({ kind: "from_deposit", paper: "ور-17" });
   expect(await balances(w)).toMatchObject({ customer_deposit: 40_000 });
   expect(await balances(w)).not.toHaveProperty("employee_debt");
   expect(await unexplained()).toEqual([]);
+});
+
+test("سداد دينه بحد الإعفاء، وليس لمن ألغى التسليم", async () => {
+  const { deposit } = await cancelled();
+  const other = await w.signIn(
+    await w.addPerson("branch_manager", "branch", { branchId: w.basra.id }),
+  );
+  const mayCover = async (cookie: string) =>
+    (await read(deposit, cookie)).decisions.includes("covers_debt");
+  const limit = (waiveLimit: number) =>
+    w.must(hq, "PUT", "/api/work-rules", {
+      branchId: null,
+      rules: { waiveLimit },
+      daysOff: null,
+    });
+  await limit(50_000);
+  expect(await mayCover(manager)).toBe(false);
+  expect(await mayCover(other)).toBe(true);
+  await limit(40_000);
+  expect(await mayCover(other)).toBe(false);
+  expect(await mayCover(region)).toBe(true);
+});
+
+test("أمانتان تُصرفان معاً من صندوق يكفي واحدة: الثانية تُرفض بسببها", async () => {
+  const first = await cancelled();
+  await w.owner.query("delete from courier_days");
+  const second = await cancelled();
+  const both = [first.deposit, second.deposit];
+  for (const id of both) await mustDecide(region, id, "approve_return");
+  const person = await w.addPerson("accountant", "branch", { branchId: w.basra.id });
+  const cashier = await w.signIn(person);
+  await putInBox(w, person.id, w.basra.id, 60_000);
+  const results = await Promise.all(both.map((id) => decide(cashier, id, "cash_returned")));
+  expect(results.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
+  expect(results.find(({ statusCode }) => statusCode === 409)?.json().code).toBe("box_too_small");
 });

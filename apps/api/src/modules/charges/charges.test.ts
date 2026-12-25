@@ -277,6 +277,28 @@ describe("السداد", () => {
     expect(await balances(w)).toMatchObject({ courier_commission: 1_250, employee_debt: 9_250 });
   });
 
+  test("لا يُخصم من عمولة ونقد المندوب يُعدّ، لأنها محسوبة فيه", async () => {
+    const { id } = await owed({ ...PLAN, instalment: 1_000 });
+    await earn(1_000);
+    await w.owner.query("delete from courier_days");
+    const number = await w.stored();
+    await w.goOut(courier, number);
+    await w.mustAct(me, number, "deliver");
+    await w.closeDay(courier);
+    const { id: closing } = await w.must<{ id: number }>(
+      w.cookies.witness,
+      "POST",
+      `/api/couriers/${courier.id}/cash-counts`,
+      { notes: { "25000": 1, "10000": 2, "1000": 1 } },
+    );
+    const deduct = () => step(cashier, id, "deduct", { amount: 500, remaining: 10_000 });
+    expect((await deduct()).json().code).toBe("counting_open");
+    await post(me, `cash-closings/${closing}/answer`, { answer: "agreed" });
+    expect(await balances(w)).not.toHaveProperty("courier_commission");
+    // أخذها كلها عند الإقفال
+    expect((await deduct()).json().fields.amount).toContain("0");
+  });
+
   test("وصل النقد بعد أن سدد: يسقط الدين، ويعود إليه ما دفعه", async () => {
     const { caseId, id } = await owed({ ...PLAN, amount: 6_000, instalment: 6_000 });
     await mustStep(cashier, id, "pay", { amount: 6_000, remaining: 6_000 });

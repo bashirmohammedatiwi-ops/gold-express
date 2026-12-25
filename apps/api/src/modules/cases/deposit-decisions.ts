@@ -25,6 +25,8 @@ export interface DepositChoice {
   decision: DepositDecision;
   /** null لكل ما بقي من الأمانة */
   amount: number | null;
+  /** رقم الورقة التي وقّعها المندوب، مع covers_debt */
+  paper: string | null;
   note: string;
 }
 
@@ -32,7 +34,7 @@ export async function decideDeposit(
   tx: Tx,
   actor: Actor,
   row: CaseRow,
-  { decision, amount, note }: DepositChoice,
+  { decision, amount, paper, note }: DepositChoice,
 ): Promise<void> {
   const part = amount ?? row.value;
   if (part > row.value) throw invalidField("amount", "أكبر من الأمانة نفسها");
@@ -49,7 +51,8 @@ export async function decideDeposit(
       await neverCollected(tx, actor, row, part, note);
       return shrink(tx, actor, row, part, note, "never_collected");
     case "covers_debt":
-      await repayFromDeposit(tx, actor, row, part, note);
+      if (!paper) throw invalidField("paper", "اكتب رقم الورقة التي وقّعها المندوب");
+      await repayFromDeposit(tx, actor, row, part, { paper, note });
       return shrink(tx, actor, row, part, note, "covers_debt");
   }
 }
