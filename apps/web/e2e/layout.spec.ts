@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { ADMIN, MANAGER, shot } from "./helpers.ts";
+import { ADMIN, CASHIER, MANAGER, shot } from "./helpers.ts";
 
 const COMPANY_PAGES = {
   home: "/",
@@ -24,6 +24,12 @@ const COMPANY_PAGES = {
   "settings-performance": "/settings/performance",
   "settings-roles": "/settings/roles",
   "settings-audit": "/settings/audit",
+  "company-money": "/money",
+  "company-payouts": "/payouts",
+  "company-remit": "/remit",
+  "early-pay": "/early-pay",
+  "ledger-checks": "/ledger-checks",
+  "merchant-money": "/merchants/31/money",
   account: "/account",
 };
 
@@ -34,6 +40,19 @@ const BRANCH_PAGES = {
   dispatch: "/dispatch",
   couriers: "/couriers",
   closing: "/closing",
+  "branch-money": "/money",
+  payouts: "/payouts",
+  remit: "/remit",
+  "branch-days": "/branch-days",
+};
+
+const CASHIER_PAGES = {
+  cash: "/cash",
+  "cashier-payouts": "/payouts",
+  "cashier-remit": "/remit",
+  box: "/box",
+  expenses: "/expenses",
+  "cashier-cases": "/cases",
 };
 
 const LOOKS = [
@@ -62,6 +81,7 @@ for (const { user, session, pages, lists } of [
     pages: BRANCH_PAGES,
     lists: { "/couriers": "courier" },
   },
+  { user: "المحاسب", session: CASHIER.session, pages: CASHIER_PAGES, lists: {} },
 ]) {
   test.describe(user, () => {
     test.use({ storageState: session });

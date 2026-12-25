@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, COURIER_PHONE, enterPassword, MANAGER, setUpMfa, shot } from "./helpers.ts";
+import {
+  ADMIN,
+  CASHIER,
+  COURIER_PHONE,
+  enterPassword,
+  MANAGER,
+  setUpMfa,
+  shot,
+} from "./helpers.ts";
 
 test("المدير العام يدخل بكلمة السر ورمز، ثم برمز احتياطي", async ({ page }) => {
   await page.goto("/users");
@@ -24,11 +32,16 @@ test("المدير العام يدخل بكلمة السر ورمز، ثم بر�
   await page.context().storageState({ path: ADMIN.session });
 });
 
-test("مدير الفرع يدخل بكلمة السر ورمز", async ({ page }) => {
-  await enterPassword(page, MANAGER.phone);
-  await setUpMfa(page);
-  await page.context().storageState({ path: MANAGER.session });
-});
+for (const [who, { phone, session }] of [
+  ["مدير الفرع", MANAGER],
+  ["محاسب الفرع", CASHIER],
+] as const) {
+  test(`${who} يدخل بكلمة السر ورمز`, async ({ page }) => {
+    await enterPassword(page, phone);
+    await setUpMfa(page);
+    await page.context().storageState({ path: session });
+  });
+}
 
 test("المندوب لا يدخل لوحة التحكم", async ({ page }) => {
   await enterPassword(page, COURIER_PHONE);

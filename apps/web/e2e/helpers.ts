@@ -4,6 +4,7 @@ import { authenticatorCode } from "./totp.ts";
 /** حسابات بيانات التجربة، راجع apps/api/src/cli/seed.ts */
 export const ADMIN = { phone: "07700000001", session: "e2e/.auth/admin.json" };
 export const MANAGER = { phone: "07700000003", session: "e2e/.auth/manager.json" };
+export const CASHIER = { phone: "07700000007", session: "e2e/.auth/cashier.json" };
 export const COURIER_PHONE = "07700000006";
 const PASSWORD = "dahab-demo-2026";
 

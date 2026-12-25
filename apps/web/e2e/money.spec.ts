@@ -1,0 +1,122 @@
+import { type CashClosing, type DeskRow, notesOf } from "@dahab/shared";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { CASHIER, MANAGER, shot } from "./helpers.ts";
+
+test.use({ storageState: CASHIER.session });
+
+const NAJAF = 7;
+
+/** شاشة مدير الفرع بجانب شاشة المحاسب */
+async function openAsManager(browser: Browser, path: string): Promise<Page> {
+  const context = await browser.newContext({ storageState: MANAGER.session });
+  const page = await context.newPage();
+  await page.goto(path);
+  return page;
+}
+
+async function writeNotes(page: Page, amount: number): Promise<void> {
+  for (const [note, count] of Object.entries(notesOf(amount))) {
+    const name = `عدد فئة ${Number(note).toLocaleString("en")}`;
+    await page.getByLabel(name, { exact: true }).fill(String(count));
+  }
+}
+
+/** مندوب أُكدت شحناته وينتظر عدّ نقده. إن لم يوجد يُقفل يوم من لا شيء معه */
+async function waitingCourier(cashier: Page, manager: Page): Promise<DeskRow> {
+  const desk = async (): Promise<DeskRow[]> =>
+    (await cashier.request.get(`/api/cash-desk?branchId=${NAJAF}`)).json();
+  const isWaiting = ({ state }: DeskRow) => state === "waiting";
+  const ready = (await desk()).find(isWaiting);
+  if (ready) return ready;
+  for (const { courierId, state } of await desk()) {
+    if (state !== "out") continue;
+    const data = { note: null };
+    const closed = await manager.request.post(`/api/couriers/${courierId}/day/close`, { data });
+    if (closed.ok()) break;
+  }
+  const row = (await desk()).find(isWaiting);
+  if (!row) throw new Error("no courier brought cash");
+  return row;
+}
+
+test("المحاسب يعدّ قبل أن يرى المطلوب، والفرق يُقفل بحضور المدير", async ({ page, browser }) => {
+  const manager = await openAsManager(browser, "/");
+  const { courierId, courierName } = await waitingCourier(page, manager);
+  await page.goto(`/cash?courierId=${courierId}`);
+  await expect(page.getByRole("heading", { level: 1, name: courierName })).toBeVisible();
+  await expect(page.getByText("المطلوب منه")).toHaveCount(0);
+  await writeNotes(page, 10_000);
+  await shot(page, "cash-count");
+  await page.getByRole("button", { name: "ثبّت العدّ" }).click();
+  await expect(page.getByText("المطلوب منه")).toBeVisible();
+  await expect(page.getByRole("status").getByText("ناقص")).toBeVisible();
+  await shot(page, "cash-difference");
+
+  // العدّ الثاني ينقص 5,000 عن المطلوب
+  const desk: DeskRow[] = await (await page.request.get(`/api/cash-desk?branchId=${NAJAF}`)).json();
+  const id = desk.find((row) => row.courierId === courierId)?.closingId;
+  const closing: CashClosing = await (await page.request.get(`/api/cash-closings/${id}`)).json();
+  await page.getByRole("button", { name: "عدّ مرة ثانية" }).click();
+  await writeNotes(page, closing.expected - 5000);
+  await page.getByRole("button", { name: "ثبّت العدّ" }).click();
+  await expect(page.getByRole("status").getByText("5,000")).toBeVisible();
+
+  await manager.goto(`/cash?courierId=${courierId}`);
+  await manager.getByRole("button", { name: "أقفله بحضوري" }).click();
+  const dialog = manager.getByRole("dialog");
+  await dialog.getByLabel("لماذا لم تنتظروا جوابه؟").fill("هاتفه مطفأ");
+  await dialog.getByRole("button", { name: "أقفله" }).click();
+  await expect(manager.getByText(/فُتحت قضية بالفرق/)).toBeVisible();
+  await shot(manager, "cash-closed");
+});
+
+test("دفعة التاجر: يوافق المدير، ثم يسلّمها المحاسب باسم من استلم", async ({ page, browser }) => {
+  await page.goto("/payouts");
+  await page.getByRole("button", { name: "دفعة جديدة" }).click();
+  await shot(page, "payout-new");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /شحنة/ }).first().click();
+  await dialog.getByLabel("المبلغ").fill("100000");
+  await dialog.getByRole("button", { name: "جهّز الدفعة" }).click();
+  await page.waitForURL(/id=\d+/);
+  const id = new URL(page.url()).searchParams.get("id");
+
+  const manager = await openAsManager(browser, `/payouts?view=approve&id=${id}`);
+  await manager.getByRole("button", { name: /^وافق على دفع/ }).click();
+  await expect(manager.getByRole("button", { name: /^وافق على دفع/ })).toHaveCount(0);
+
+  await page.goto(`/payouts?view=hand&id=${id}`);
+  await page.getByRole("button", { name: /^سلّمت/ }).click();
+  await page.getByRole("dialog").getByLabel("من استلم المبلغ؟").fill("سيف كاظم");
+  await page.getByRole("dialog").getByRole("button", { name: "سلّمتها" }).click();
+  await page.goto(`/payouts?view=done&id=${id}`);
+  await expect(page.getByText("سيف كاظم")).toBeVisible();
+  await shot(page, "payout-paid");
+});
+
+test("التوريد لا يخرج قبل أن يشهد الشاهدان على العدّ والختم", async ({ page, browser }) => {
+  await page.goto("/remit");
+  await expect(page.getByText("ننتظر تأكيده")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^أرسل/ })).toHaveCount(0);
+
+  const manager = await openAsManager(browser, "/remit");
+  await manager.getByRole("button", { name: /^أشهد/ }).click();
+  await expect(manager.getByText("ننتظر تأكيده")).toHaveCount(0);
+
+  await page.reload();
+  await page.getByRole("button", { name: /^أرسل/ }).click();
+  await expect(page.getByText("في الطريق").first()).toBeVisible();
+  await shot(page, "remit-sent");
+});
+
+test("المحاسب يجرد صندوقه، والنقص يُثبّت باسمه", async ({ page }) => {
+  await page.goto("/box");
+  await page.getByRole("button", { name: "اجرد صندوقي" }).click();
+  await writeNotes(page, 250_000);
+  await page.getByRole("button", { name: "ثبّت العدّ" }).click();
+  await page.getByRole("button", { name: "ثبّت الفرق" }).click();
+  await page.getByRole("dialog").getByLabel("ماذا تعرف عنه؟").fill("راجعت الدفتر ولم أجد السبب");
+  await page.getByRole("dialog").getByRole("button", { name: "ثبّته" }).click();
+  await expect(page.getByText(/فُتحت به القضية \d+/)).toBeVisible();
+  await shot(page, "box-difference");
+});
