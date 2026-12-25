@@ -114,7 +114,7 @@ const problems: Section = {
   label: "المشاكل",
   icon: Headset,
   needsAny: ["shipments.read"],
-  covers: ["/compensations", "/follow-ups", "/tickets", "/support"],
+  covers: ["/compensations", "/follow-ups", "/tickets", "/support", "/changes"],
 };
 const money: Section = {
   href: "/money",
@@ -181,7 +181,7 @@ const STORE: readonly Section[] = [
     label: "العمل",
     icon: ScanBarcode,
     needsAny: ["shipments.store"],
-    covers: IN_STORE,
+    covers: [...IN_STORE, "/changes"],
   },
   { ...closing, covers: ["/couriers"] },
   shipments,
@@ -231,7 +231,7 @@ const FOLLOW: readonly Section[] = [
     needsAny: ["tickets.work"],
     covers: ["/tickets"],
   },
-  { ...problems, covers: ["/compensations"] },
+  { ...problems, covers: ["/compensations", "/changes"] },
   merchants,
 ];
 
@@ -289,6 +289,11 @@ export const STORE_TABS: readonly Tab[] = [
 export const PROBLEM_TABS: readonly Tab[] = [
   { href: "/follow-ups", label: "المتابعة", needsAny: ["shipments.follow_up"] },
   { href: "/tickets", label: "الدعم", needsAny: ["tickets.work", "audit.read"] },
+  {
+    href: "/changes",
+    label: "التغييرات",
+    needsAny: ["shipments.follow_up", "shipments.store", "audit.read"],
+  },
   { href: "/cases", label: "القضايا", needsAny: ["shipments.read"] },
   {
     href: "/compensations",

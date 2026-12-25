@@ -19,6 +19,8 @@ import type {
   NextTicket,
   ScanSession,
   ScanSessionRow,
+  ShipmentChange,
+  ShipmentChanges,
   StoreWorkItem,
   Ticket,
   TicketCounts,
@@ -98,6 +100,16 @@ export const urgentWordsQuery = queryOptions({
   queryKey: ["urgent-words"],
   queryFn: () => api<{ words: string[] }>("/urgent-words"),
 });
+export const changesQuery = (filters: Filters) => ({
+  ...listQuery<ShipmentChange>("changes", filters),
+  ...LIVE,
+});
+export const shipmentChangesQuery = (number: string) =>
+  queryOptions({
+    queryKey: ["shipment", number, "changes"],
+    queryFn: () => api<ShipmentChanges>(`/shipments/${number}/changes`),
+    ...LIVE,
+  });
 export const casesQuery = (filters: Filters) => listQuery<Case, string>("cases", filters);
 export const caseCountsQuery = (branchId: string | number) =>
   queryOptions({

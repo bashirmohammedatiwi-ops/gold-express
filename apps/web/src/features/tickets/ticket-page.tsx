@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Page } from "@/components/page";
 import { ListState, Panel } from "@/components/ui";
 import { ticketQuery } from "@/lib/work-queries";
+import { TicketChanges } from "./ticket-changes";
 import { TicketPanel } from "./ticket-panel";
 
 const BACK = { href: "/tickets", label: "رجوع إلى التذاكر" };
@@ -30,6 +31,7 @@ export function TicketPage({ id }: { id: number }) {
       download={{ name: "ticket", filters: { id } }}
     >
       <TicketPanel ticket={ticket} />
+      <TicketChanges ticket={ticket} />
     </Page>
   );
 }

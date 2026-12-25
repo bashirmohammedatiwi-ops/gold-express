@@ -17,6 +17,7 @@ const COMPANY_PAGES = {
   tickets: "/tickets",
   ticket: "/tickets/1",
   support: "/support",
+  changes: "/changes",
   merchants: "/merchants",
   merchant: "/merchants/31",
   agreements: "/agreements",
@@ -55,6 +56,7 @@ const BRANCH_PAGES = {
   "branch-cases": "/cases",
   "branch-follow-ups": "/follow-ups",
   "branch-tickets": "/tickets",
+  "branch-changes": "/changes",
   case: "/cases/1",
   "case-claim": "/cases/5",
 };

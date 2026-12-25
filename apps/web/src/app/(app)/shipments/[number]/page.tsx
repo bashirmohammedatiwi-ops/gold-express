@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Page } from "@/components/page";
 import { ListState, Notice, Panel } from "@/components/ui";
 import { ShipmentCases } from "@/features/cases/shipment-cases";
+import { ShipmentChangesPanel } from "@/features/changes/shipment-changes";
 import { DetailsPanel } from "@/features/shipments/details-panel";
 import { EditDialog } from "@/features/shipments/edit-dialog";
 import { Headlines } from "@/features/shipments/headlines";
@@ -73,6 +74,7 @@ export default function ShipmentPage() {
           <ShipmentEvents events={shipment.events} />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
+          <ShipmentChangesPanel number={shipment.number} />
           <OperationsPanel shipment={shipment} />
           <MoneyPanel shipment={shipment} />
           <ShipmentCases number={shipment.number} />

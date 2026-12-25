@@ -37,6 +37,10 @@ test.describe("موظف الدعم", () => {
 
   test("ما فيه خسارة لا يُجاب عنه، ويصير قضية", async ({ page }) => {
     await page.goto("/support");
+    // العاجل أولاً: تغيير تعذر، والمخزن ينتظر جواب التاجر
+    await expect(page.getByRole("heading", { level: 1, name: "تغيير في شحنة" })).toBeVisible();
+    await page.getByLabel("الجواب الذي قلته له").fill("المحل يفتح غداً، والعنوان صحيح");
+    await page.getByRole("button", { name: "أجبته" }).click();
     await expect(
       page.getByRole("heading", { level: 1, name: "شحنة تالفة أو ناقصة" }),
     ).toBeVisible();

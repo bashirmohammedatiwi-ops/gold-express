@@ -3,6 +3,7 @@
 import { Page } from "@/components/page";
 import { SectionTabs } from "@/components/section-tabs";
 import { WithBranch } from "@/components/with-branch";
+import { WaitingChanges } from "@/features/changes/waiting-changes";
 import { StoreWorkList } from "@/features/store/store-work-list";
 import { WaitingTransfers } from "@/features/transfers/waiting-transfers";
 import { STORE_TABS } from "@/lib/nav";
@@ -22,6 +23,7 @@ export default function StorePage() {
           download={{ name: "store-work", filters: { branchId: id } }}
         >
           <WaitingTransfers branchId={id} />
+          <WaitingChanges branchId={id} />
           <StoreWorkList branchId={id} />
         </Page>
       )}

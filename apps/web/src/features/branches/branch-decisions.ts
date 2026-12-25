@@ -15,6 +15,7 @@ import {
   type LucideIcon,
   MapPinOff,
   PackageSearch,
+  Pencil,
   Route,
   Scale,
   Truck,
@@ -102,6 +103,12 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     action: "تتبّعه",
     href: (branchId) => `/remit?branchId=${branchId}`,
     one: (id) => `/remit/${id}`,
+  },
+  late_changes: {
+    icon: Pencil,
+    tone: "bad",
+    action: "أكّدها",
+    href: (branchId) => `/changes?branchId=${branchId}`,
   },
   late_payouts: {
     icon: HandCoins,

@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+import { enterPassword, MANAGER, SUPPORT_PHONE, shot } from "./helpers.ts";
+
+test.describe.configure({ mode: "serial" });
+
+test("الدعم يغير العنوان من التذكرة، ويبقى ينتظر من بيده الشحنة", async ({ page }) => {
+  await enterPassword(page, SUPPORT_PHONE);
+  await expect(page).toHaveURL(/follow-ups\/task$/);
+  await page.goto("/tickets?topic=change");
+  await page
+    .getByRole("link", { name: /تغيير في شحنة/ })
+    .last()
+    .click();
+  await page.getByRole("button", { name: "طلب تغيير" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "الزبون" }).click();
+  await dialog.getByLabel("ماذا يتغير؟").selectOption({ label: "العنوان" });
+  await dialog.getByLabel("العنوان الجديد").fill("مجمع الأطباء، الطابق الأول، عيادة 7");
+  await shot(page, "change-ask");
+  await dialog.getByRole("button", { name: "غيّرها" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const waiting = page.getByRole("list", { name: "تنتظر التأكيد" });
+  await expect(waiting).toContainText("مجمع الأطباء");
+  await shot(page, "change-ticket");
+});
+
+test("المتابعة تسجل جواب المندوب بعد مكالمة، ويرجع القديم إذا كان عند الزبون", async ({ page }) => {
+  await enterPassword(page, SUPPORT_PHONE);
+  await expect(page).toHaveURL(/follow-ups\/task$/);
+  await page.goto("/changes");
+  const card = page.getByRole("listitem").filter({ hasText: "عمارة النور" });
+  await card.getByRole("button", { name: "تعذر" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("السبب").selectOption({ label: "أنا عند الزبون الآن" });
+  await dialog.getByLabel("ماذا قال في المكالمة؟").fill("واقف عند بابه الآن");
+  await shot(page, "change-trouble");
+  await dialog.getByRole("button", { name: "احفظ السبب" }).click();
+  await expect(card).toHaveCount(0);
+  await page.getByRole("button", { name: "كلها" }).click();
+  await expect(card).toContainText("بقيت القيمة القديمة");
+});
+
+test.describe("المدير والمخزن", () => {
+  test.use({ storageState: MANAGER.session });
+
+  test("يؤكد ما في المخزن، ويرى ما تعذر", async ({ page }) => {
+    await page.goto("/store");
+    await expect(page.getByText(/ينتظر تأكيدك|تنتظر تأكيدك/)).toBeVisible();
+    await shot(page, "store-changes");
+    await page.getByRole("link", { name: "افتحها" }).click();
+    const card = page.getByRole("listitem").filter({ hasText: "باب أسود" });
+    await shot(page, "changes");
+    await card.getByRole("button", { name: "شاهدت التغيير" }).click();
+    await expect(card).toHaveCount(0);
+    await page.getByRole("button", { name: "تعذرت" }).click();
+    const stuck = page.getByRole("listitem").filter({ hasText: "سوق الصفارين" });
+    await expect(stuck).toContainText("تحتاج سؤال التاجر");
+    await stuck.getByRole("link").click();
+    await expect(page.getByRole("heading", { name: "التغييرات" })).toBeVisible();
+    await shot(page, "change-shipment", true);
+  });
+
+  test("ما يحتاج قراراً يقول لماذا قبل الحفظ", async ({ page }) => {
+    await page.goto("/changes?view=stuck");
+    await page.getByRole("listitem").filter({ hasText: "سوق الصفارين" }).getByRole("link").click();
+    await page.getByRole("button", { name: "طلب تغيير" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("ماذا يتغير؟").selectOption({ label: "إلغاء الشحنة" });
+    await expect(dialog).toContainText("فتعود إلى التاجر راجعة");
+    await shot(page, "change-cancel");
+    await dialog.getByLabel("سبب الإلغاء").fill("المحل مغلق، والتاجر يريدها");
+    await dialog.getByRole("button", { name: "أعدها إلى التاجر" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "تنتظر التأكيد" })).toContainText("إلغاء الشحنة");
+  });
+});

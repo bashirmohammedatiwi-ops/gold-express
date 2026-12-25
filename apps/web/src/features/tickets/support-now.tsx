@@ -8,6 +8,7 @@ import { ButtonLink, ListState, Panel, WorkPanel } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { nextTicketQuery } from "@/lib/work-queries";
 import { OpenTicketButton } from "./open-ticket-dialog";
+import { TicketChanges } from "./ticket-changes";
 import { TicketPanel } from "./ticket-panel";
 
 /** تذكرة واحدة أمام الموظف، أقربها موعداً. إذا أنهاها فُتحت التي بعدها */
@@ -38,6 +39,7 @@ export function SupportNow() {
         </Panel>
       )}
       {ticket && <TicketPanel key={ticket.id} ticket={ticket} onDone={setSaved} />}
+      {ticket && <TicketChanges ticket={ticket} />}
       {data && !ticket && (
         <WorkPanel
           actions={
