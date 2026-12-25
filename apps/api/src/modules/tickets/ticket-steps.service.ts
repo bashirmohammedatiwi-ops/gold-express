@@ -13,7 +13,8 @@ import type { Db, Tx } from "../../db/client.ts";
 import { roles, tickets, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { AppError, forbidden, notFound } from "../../lib/errors.ts";
+import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { findPerson } from "../../lib/people.ts";
 import { usersInScope } from "../../lib/scope.ts";
 import { noticeRepeated } from "./repeated.ts";
 import {
@@ -58,8 +59,12 @@ export class TicketStepsService {
     return this.#db.asActor(actor, async (tx) => {
       const subject = await subjectOf(tx, actor, body);
       const { requestId, asker, topic, text, priority: chosen } = body;
+      const person = body.aboutId
+        ? await findPerson(tx, body.aboutId, usersInScope(actor))
+        : undefined;
+      if (body.aboutId && !person) throw invalidField("aboutId", "اختر شخصاً يعمل في فروعك");
       const opened = await openTicket(tx, {
-        ...{ requestId, asker, topic, text, chosen, subject },
+        ...{ requestId, asker, topic, text, chosen, subject, person },
         channel: "phone",
         openedBy: actor,
       });
@@ -70,6 +75,7 @@ export class TicketStepsService {
         action: "ticket.opened",
         entity: { id: opened.id, label: topicOf(topic).label },
         branchId: opened.branchId,
+        isPrivate: opened.isPrivate,
       });
       return openedOf(opened);
     });
@@ -92,6 +98,7 @@ export class TicketStepsService {
         action,
         entity: { id, label: topicOf(row.topic).label },
         branchId: row.branchId,
+        isPrivate: row.isPrivate,
         after: { ...body },
       });
     });

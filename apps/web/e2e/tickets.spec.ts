@@ -35,6 +35,31 @@ test.describe("موظف الدعم", () => {
     await expect(page.getByRole("status")).toContainText("هذه التذكرة التالية");
   });
 
+  test("شكوى على مدير الفرع تصل الإدارة، ولا يراها هو", async ({ page, browser }) => {
+    const boss = await browser.newContext({ storageState: MANAGER.session });
+    const { fullName } = (await (await boss.request.get("/api/auth/me")).json()).user;
+    await page.goto("/support");
+    await page.getByRole("button", { name: "سجل مكالمة" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "الزبون" }).click();
+    await dialog.getByLabel("ماذا يريد؟").selectOption({ label: "شكوى على شخص" });
+    await dialog.getByLabel("اسمه").fill("سعاد مهدي");
+    await dialog.getByLabel("هاتفه").fill("07701234568");
+    await dialog.getByLabel(/على من/).fill(fullName);
+    await dialog
+      .getByRole("button", { name: /مدير فرع/ })
+      .first()
+      .click();
+    await dialog.getByLabel("ماذا قال؟").fill("رفض أن يسمع شكواي");
+    await shot(page, "ticket-complaint");
+    await dialog.getByRole("button", { name: "احفظ" }).click();
+    const opened = await page.getByRole("heading", { name: /سُجلت برقم/ }).innerText();
+    const url = `/api/tickets/${opened.match(/\d+/)?.[0]}`;
+    expect((await page.request.get(url)).status()).toBe(200);
+    expect((await boss.request.get(url)).status()).toBe(404);
+    await boss.close();
+  });
+
   test("ما فيه خسارة لا يُجاب عنه، ويصير قضية", async ({ page }) => {
     await page.goto("/support");
     // العاجل أولاً: تغيير تعذر، والمخزن ينتظر جواب التاجر

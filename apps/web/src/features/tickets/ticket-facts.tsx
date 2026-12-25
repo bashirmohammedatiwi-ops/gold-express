@@ -33,6 +33,7 @@ export function TicketFacts({ ticket }: { ticket: TicketDetail }) {
         ),
         ...line("المندوب", shipment?.courierName),
         ...line("التاجر", asker === "customer" && merchantName),
+        ...line("الشكوى على", ticket.about?.name),
         ...line("الفرع", ticket.branchName ?? ESCALATION_LEVELS.at(-1)),
         ...line("القضية", caseId && link(`/cases/${caseId}`, caseId)),
         ...line("وصلت من", `${TICKET_CHANNELS[ticket.channel]}، ${formatMoment(ticket.openedAt)}`),

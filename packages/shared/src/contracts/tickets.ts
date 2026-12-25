@@ -11,6 +11,7 @@ import {
   TICKET_STATUS_CODES,
   TICKET_TOPIC_CODES,
 } from "../tickets.ts";
+import { casePersonSchema } from "./cases.ts";
 import { id, idText, optionalText, phoneSchema, text } from "./fields.ts";
 import { numberParam } from "./shipments.ts";
 
@@ -31,6 +32,8 @@ export const ticketBody = z.object({
   merchantId: id.nullable(),
   name: optionalText(100),
   phone: phoneSchema.nullable(),
+  /** من عليه الشكوى. null إذا لم يُعرف */
+  aboutId: z.uuid().nullable(),
   text: why,
 });
 export type TicketBody = z.infer<typeof ticketBody>;
@@ -145,6 +148,8 @@ export type TicketEvent = z.infer<typeof ticketEventSchema>;
 
 export const ticketDetailSchema = ticketSchema.extend({
   merchantName: z.string().nullable(),
+  /** من عليه الشكوى */
+  about: casePersonSchema.nullable(),
   openedByName: z.string().nullable(),
   outcome: z.enum(TICKET_OUTCOME_CODES).nullable(),
   /** مخفي. يُكشف لمن يتصل ويُسجل */

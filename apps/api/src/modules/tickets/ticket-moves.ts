@@ -11,6 +11,7 @@ import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipments, users } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
+import { findPerson } from "../../lib/people.ts";
 import { usersInScope } from "../../lib/scope.ts";
 import { openReported } from "../cases/case-steps.service.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
@@ -21,6 +22,7 @@ import {
   addEvent,
   backToUs,
   dueOf,
+  hiddenFrom,
   postAt,
   saveTicket,
   startLevel,
@@ -88,8 +90,22 @@ export async function toCase(
       value: 0,
       note: courierId && number ? `${note}. الشحنة ${number}` : note,
     }));
-  await saveTicket(tx, row.id, { ...answered(row), status: "in_case", caseId });
+  await saveTicket(tx, row.id, {
+    ...answered(row),
+    ...(courierId && (await nowAbout(tx, row, courierId))),
+    status: "in_case",
+    caseId,
+  });
   await addEvent(tx, row.id, "to_case", actor, note);
+}
+
+/** عُرف من عليه الشكوى الآن، فتُخفى عنه، وتنتقل إذا كان مديراً */
+async function nowAbout(tx: Tx, row: TicketRow, personId: string) {
+  return elevated(tx, async () => {
+    const hidden = hiddenFrom(await findPerson(tx, personId, undefined));
+    const moves = hidden.isPrivate && !row.isPrivate;
+    return { ...hidden, ...(moves && (await postAt(tx, { ...row, ...hidden }))) };
+  });
 }
 
 export async function assign(
@@ -136,7 +152,7 @@ export async function raise(
 /** مهلتها أقصر، ولا تبتعد إذا كانت أقرب. والطارئ ينتقل إلى مدير */
 async function raised(tx: Tx, row: TicketRow, priority: TicketPriority) {
   return elevated(tx, async () => {
-    const level = startLevel(priority);
+    const level = startLevel({ ...row, priority });
     const post = level > row.level ? await postAt(tx, { ...row, level }) : { level: row.level };
     const dueAt = await dueOf(tx, { ...row, priority, level: post.level });
     return { ...post, priority, dueAt: new Date(Math.min(+dueAt, +row.dueAt)) };

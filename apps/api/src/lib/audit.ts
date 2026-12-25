@@ -1,5 +1,5 @@
 import type { AuditAction } from "@dahab/shared";
-import type { Tx } from "../db/client.ts";
+import { elevated, type Tx } from "../db/client.ts";
 import { auditLog } from "../db/schema/index.ts";
 import type { Actor, RequestMeta } from "./actor.ts";
 
@@ -9,25 +9,29 @@ interface AuditEvent {
   entity?: { id: string | number; label: string };
   regionId?: number | null;
   branchId?: number | null;
+  /** يخص مديراً، فيُكتب للإدارة وحدها ولا يعرفه من سجل فرعه */
+  isPrivate?: boolean;
   before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
 }
 
 /** يُستدعى داخل المعاملة نفسها، فلا يُحفظ تغيير بلا سجل ولا سجل بلا تغيير */
 export async function writeAudit(tx: Tx, meta: RequestMeta, event: AuditEvent): Promise<void> {
-  await tx.insert(auditLog).values({
+  const values = {
     actorId: event.actor?.id ?? null,
     actorName: event.actor?.fullName ?? null,
     action: event.action,
     entityId: event.entity ? String(event.entity.id) : null,
     entityLabel: event.entity?.label ?? null,
     regionId: event.regionId ?? null,
-    branchId: event.branchId ?? null,
+    branchId: event.isPrivate ? null : (event.branchId ?? null),
     before: event.before ?? null,
     after: event.after ?? null,
     ip: meta.ip,
     userAgent: meta.userAgent,
-  });
+  };
+  const write = () => tx.insert(auditLog).values(values);
+  await (event.isPrivate ? elevated(tx, write) : write());
 }
 
 /** يبقي الحقول المتغيرة فقط. يرجع null إذا لم يتغير شيء */

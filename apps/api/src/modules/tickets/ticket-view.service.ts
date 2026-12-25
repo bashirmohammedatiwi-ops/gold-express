@@ -16,6 +16,7 @@ import { merchants, shipments, ticketEvents, tickets } from "../../db/schema/ind
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
+import { findPerson } from "../../lib/people.ts";
 import { branchNameOf } from "../../lib/scope.ts";
 import type { TicketRow } from "./ticket-file.ts";
 import { stepsFor, ticketsInScope } from "./ticket-rules.ts";
@@ -212,6 +213,7 @@ async function detailOf(tx: Tx, actor: Actor, id: number): Promise<TicketDetail>
   return {
     ...ticketOf(actor, found),
     merchantName: await merchantName(tx, row),
+    about: await personIn(tx, row),
     openedByName: row.openedByName,
     outcome: row.outcome,
     phone: maskPhone(row.phone),
@@ -219,6 +221,12 @@ async function detailOf(tx: Tx, actor: Actor, id: number): Promise<TicketDetail>
     events: await eventsOf(tx, id),
     steps: stepsFor(actor, row),
   };
+}
+
+async function personIn(tx: Tx, { aboutId }: TicketRow): Promise<TicketDetail["about"]> {
+  if (aboutId === null) return null;
+  const person = await elevated(tx, () => findPerson(tx, aboutId, undefined));
+  return person ? { id: person.id, name: person.fullName, role: person.role } : null;
 }
 
 /** قد يكون التاجر في فرع آخر لا يراه الموظف. يرى اسمه وحده */

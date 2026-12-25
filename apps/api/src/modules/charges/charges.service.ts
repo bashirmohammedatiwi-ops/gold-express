@@ -9,10 +9,11 @@ import {
 import { and, eq, isNotNull, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { cases, charges, roles, users } from "../../db/schema/index.ts";
+import { cases, charges, roles } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { findPerson, type Person } from "../../lib/people.ts";
 import { dueAt } from "../../lib/workplace.ts";
 import { addEvent, type CaseRow, handOver, lockCase, saveCase } from "../cases/case-file.ts";
 import { postFor } from "../cases/case-owner.ts";
@@ -72,7 +73,12 @@ export class ChargesService {
       if (!possible) {
         throw new AppError(409, "not_chargeable", "لا يمكن تحميل موظف بسبب هذه القضية الآن");
       }
-      const userName = await employeeFor(tx, actor, about, body.userId);
+      const { fullName: userName, isManager: isAboutManager } = await employeeFor(
+        tx,
+        actor,
+        about,
+        body.userId,
+      );
       const { compensationId, branchId, value } = possible;
       const row = await addCharge(tx, {
         ...body,
@@ -81,6 +87,7 @@ export class ChargesService {
         userName,
         branchId,
         isPrivate: about.isPrivate,
+        isAboutManager,
         value,
         dueAt: await dueAt(tx, branchId, CHARGE_ALLOWANCES.reply),
         decideBy: await dueAt(tx, branchId, CHARGE_ALLOWANCES.decision),
@@ -91,7 +98,7 @@ export class ChargesService {
       await addEvent(tx, caseId, "charge", actor, `${userName}: ${body.reason}`);
       if (row.compensationId === null) {
         await saveCase(tx, caseId, { stage: "decided", waitingFor: null, waitingSince: null });
-        await passTo(tx, about, row, ABOVE_BRANCH, row.decideBy);
+        await passTo(tx, about, row, isAboutManager ? COMPANY : ABOVE_BRANCH, row.decideBy);
       }
       await this.#audit(tx, meta, actor, row, "charge.opened", { note: body.reason });
       return row.id;
@@ -155,6 +162,7 @@ export class ChargesService {
       action,
       entity: { id: row.id, label: row.userName },
       branchId: row.branchId,
+      isPrivate: row.isPrivate || row.isAboutManager,
       after: { ...after },
     });
   }
@@ -274,16 +282,12 @@ async function passTo(tx: Tx, about: CaseRow, row: ChargeRow, level: number, due
 }
 
 /** نقص النقد على من كان بعهدته. والتعويض على أي موظف يراه من يفتح الإجراء، غير نفسه */
-async function employeeFor(tx: Tx, actor: Actor, about: CaseRow, userId: string): Promise<string> {
+async function employeeFor(tx: Tx, actor: Actor, about: CaseRow, userId: string): Promise<Person> {
   if (about.kind === "cash_shortage" && userId !== about.heldById) {
     throw invalidField("userId", "النقص مسجل على شخص آخر");
   }
   if (userId === actor.id) throw forbidden("لا تفتح إجراء على نفسك");
-  const [person] = await tx
-    .select({ fullName: users.fullName })
-    .from(users)
-    .innerJoin(roles, eq(roles.key, users.role))
-    .where(and(eq(users.id, userId), roles.isStaff));
+  const person = await findPerson(tx, userId, eq(roles.isStaff, true));
   if (!person) throw invalidField("userId", "اختر موظفاً من فرعك");
-  return person.fullName;
+  return person;
 }

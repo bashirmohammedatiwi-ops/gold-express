@@ -52,6 +52,7 @@ export async function addTicketScenes(db: Db, { people, najaf }: DemoCompany): P
         merchantId: null,
         name: null,
         phone: null,
+        aboutId: null,
         text: "أين طلبي؟",
         ...about,
       },

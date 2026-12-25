@@ -10,13 +10,15 @@ import type {
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { resetMoney } from "../../../test/money.ts";
-import type { Person } from "../../../test/world.ts";
+import { actorOf, type Person } from "../../../test/world.ts";
+import { tickets } from "../../db/schema/index.ts";
 
 let w: BranchWork;
 let supportPerson: Person;
 let support: string;
 let managerPerson: Person;
 let manager: string;
+let region: string;
 let admin: string;
 let merchantId: number;
 
@@ -27,7 +29,7 @@ beforeAll(async () => {
   support = await w.signIn(supportPerson);
   managerPerson = await w.addPerson("branch_manager", "branch", { branchId: w.basra.id });
   manager = await w.signIn(managerPerson);
-  await w.addPerson("region_manager", "region", { regionId: w.south.id });
+  region = await w.signIn(await w.addPerson("region_manager", "region", { regionId: w.south.id }));
   // مدير واحد في الفرع، فيُعرف من تصل إليه
   await w.owner.query(
     `update users set is_active = false
@@ -64,6 +66,7 @@ const call = (cookie: string, over: object = {}) =>
     merchantId,
     name: null,
     phone: null,
+    aboutId: null,
     text: "متى تصل الدفعة؟",
     ...over,
   });
@@ -341,6 +344,47 @@ describe("خسارة أو مال", () => {
     );
     await mustStep(support, id, "to_case", { ...body, courierId: rows[0].id });
     expect(await casesOf("complaint")).toMatchObject([{ held_by_id: rows[0].id }]);
+  });
+
+  test("من عليه الشكوى لا يراها ولا تصل إليه، ولو كان موظف الدعم", async () => {
+    const other = await w.addPerson("support", "branch", { branchId: w.basra.id });
+    const cookie = await w.signIn(other);
+    try {
+      const id = await open({ topic: "complaint", aboutId: supportPerson.id }, cookie);
+      expect((await rowOf(id)).owner_id).not.toBe(supportPerson.id);
+      expect((await w.call(support, "GET", `/api/tickets/${id}`)).statusCode).toBe(404);
+      expect((await get(id, manager)).about).toMatchObject({ id: supportPerson.id });
+      const people = await w.must<CasePerson[]>(manager, "GET", `/api/tickets/${id}/colleagues`);
+      expect(people.map(({ id }) => id)).not.toContain(supportPerson.id);
+      // والقاعدة وحدها تمنعه
+      const self = actorOf("support", supportPerson.id, { branchId: w.basra.id });
+      const seen = await w.db.asActor(self, (tx) => tx.select({ id: tickets.id }).from(tickets));
+      expect(seen.map(({ id }) => id)).not.toContain(id);
+      await ago(id, "due_at", "1 minute");
+      await tick();
+      expect(await rowOf(id)).toMatchObject({ level: 1, owner_id: managerPerson.id });
+    } finally {
+      await w.owner.query("update users set is_active = false where id = $1", [other.id]);
+    }
+  });
+
+  test("الشكوى على مدير تصل إلى الإدارة مباشرة، ولا يراها فرعه غير من سجلها", async () => {
+    const id = await open({ topic: "complaint", aboutId: managerPerson.id });
+    expect(await rowOf(id)).toMatchObject({ is_private: true, level: 3 });
+    expect((await get(id, support)).about?.id).toBe(managerPerson.id);
+    for (const cookie of [manager, region]) {
+      expect((await w.call(cookie, "GET", `/api/tickets/${id}`)).statusCode).toBe(404);
+    }
+    await mustStep(admin, id, "to_case", { kind: "complaint", courierId: managerPerson.id });
+    expect(await casesOf("complaint")).toMatchObject([{ is_private: true }]);
+  });
+
+  test("عُرف أنها على المدير عند فتح القضية: تُخفى عنه من لحظتها", async () => {
+    const id = await open({ topic: "complaint" });
+    expect((await get(id, manager)).about).toBeNull();
+    await mustStep(admin, id, "to_case", { kind: "complaint", courierId: managerPerson.id });
+    expect((await w.call(manager, "GET", `/api/tickets/${id}`)).statusCode).toBe(404);
+    expect(await rowOf(id)).toMatchObject({ is_private: true, about_id: managerPerson.id });
   });
 
   test("تحويلها للمتابعة يفتح مهمة اتصال", async () => {

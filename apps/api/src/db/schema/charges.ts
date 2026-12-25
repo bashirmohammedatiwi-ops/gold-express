@@ -47,6 +47,8 @@ export const charges = pgTable(
     /** نهاية مهلة المرحلة، أو موعد القسط القادم */
     dueAt: instant("due_at"),
     decideBy: instant("decide_by").notNull(),
+    /** مدير: القرار عليه للإدارة وحدها، لا لمديره المباشر */
+    isAboutManager: boolean("is_about_manager").notNull().default(false),
     openedAt: createdAt(),
     openedBy: uuid("opened_by")
       .notNull()

@@ -14,6 +14,7 @@ import { branches, cases, merchants, roles, users } from "../../db/schema/index.
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { findPerson } from "../../lib/people.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { escapeLike, merchantsInScope, usersInScope } from "../../lib/scope.ts";
 import { claimsOf } from "../compensations/claims.ts";
@@ -52,7 +53,6 @@ export class CaseStepsService {
         action: "case.opened",
         entity: { id, label: problemOf(body.kind).label },
         branchId: actor.branchId ?? body.branchId,
-        after: { note: body.note },
       });
       return id;
     });
@@ -74,6 +74,7 @@ export class CaseStepsService {
         action,
         entity: { id, label: problemOf(row.kind).label },
         branchId: row.branchId,
+        isPrivate: row.isPrivate,
         after: { ...body },
       });
     });
@@ -196,15 +197,7 @@ async function personOf(tx: Tx, actor: Actor, { kind, courierId }: Report) {
     if (problemOf(kind).about === "courier") throw invalidField("courierId", "اختر من تخصه");
     return undefined;
   }
-  const [person] = await tx
-    .select({
-      id: users.id,
-      fullName: users.fullName,
-      branchId: users.branchId,
-      isManager: holdersOf("cases.decide").mapWith(Boolean),
-    })
-    .from(users)
-    .where(and(eq(users.id, courierId), usersInScope(actor)));
+  const person = await findPerson(tx, courierId, usersInScope(actor));
   if (!person) throw invalidField("courierId", "اختر شخصاً يعمل في فروعك");
   return person;
 }

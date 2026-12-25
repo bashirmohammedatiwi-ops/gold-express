@@ -373,3 +373,20 @@ test("جرد المحاسب الناقص يُحمّل عليه، ولا يستل
   expect((await step(cashier, id, "pay", pay)).statusCode).toBe(403);
   await mustStep(w.cookies.witness, id, "pay", pay);
 });
+
+test("نقص على مدير الفرع: القرار للإدارة وحدها، لا لمديره المباشر", async () => {
+  const caseId = await shortage();
+  const boss = await w.addPerson("branch_manager", "branch", { branchId: w.basra.id });
+  await w.owner.query("update cases set held_by_id = $1 where id = $2", [boss.id, caseId]);
+  const res = await open(region, caseId, { userId: boss.id });
+  expect(res.statusCode).toBe(201);
+  const { id } = res.json();
+  await mustStep(await w.signIn(boss), id, "reply");
+  const region2 = await w.signIn(
+    await w.addPerson("region_manager", "region", { regionId: w.south.id }),
+  );
+  expect((await read(id, region2)).steps).not.toContain("decide");
+  expect((await step(region2, id, "decide", PLAN)).statusCode).toBe(403);
+  await mustStep(hq, id, "decide", PLAN);
+  expect(await read(id)).toMatchObject({ stage: "objection", amount: 10_000 });
+});

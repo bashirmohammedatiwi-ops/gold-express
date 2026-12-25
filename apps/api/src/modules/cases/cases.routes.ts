@@ -73,7 +73,7 @@ export const casesModule: Module = {
     app.get(
       "/api/case-people",
       {
-        onRequest: allow("cases.work"),
+        onRequest: allow("cases.work", "tickets.work"),
         schema: { querystring: casePeopleQuery, response: { 200: z.array(casePersonSchema) } },
       },
       async (request) => steps.people(actorOf(request), request.query.q),

@@ -7,18 +7,24 @@ import {
   type TicketStep,
   topicOf,
 } from "@dahab/shared";
-import { and, eq, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, ne, or, type SQL, sql } from "drizzle-orm";
 import { branches, tickets, users } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { inBranches } from "../../lib/scope.ts";
 import type { TicketRow } from "./ticket-file.ts";
 
-/** فرعها، ومن سجل مكالمتها ولو كانت لفرع آخر */
+/** فرعها، ومن سجل مكالمتها ولو كانت لفرع آخر. ومن عليه الشكوى لا يراها */
 export const ticketsInScope = (actor: Actor): SQL | undefined =>
-  actor.scope === "company"
-    ? undefined
-    : or(inBranches(actor, tickets.branchId), eq(tickets.openedBy, actor.id));
+  and(
+    actor.scope === "company"
+      ? undefined
+      : or(
+          and(inBranches(actor, tickets.branchId), eq(tickets.isPrivate, false)),
+          eq(tickets.openedBy, actor.id),
+        ),
+    sql`${tickets.aboutId} is distinct from ${actor.id}`,
+  );
 
 /** ما فيه خسارة أو مال أو شخص لا يُجاب عنه قبل قضيته */
 export const needsCase = ({ topic, caseId }: TicketRow): boolean =>
@@ -81,11 +87,12 @@ const isRecent = ({ closedAt }: TicketRow): boolean =>
   closedAt !== null && Date.now() - closedAt.getTime() < TICKET_REOPEN_DAYS * 86_400_000;
 
 /** من ترى قاعدته التذكرة ويعمل عليها */
-export const canOwn = ({ branchId }: TicketRow) =>
+export const canOwn = ({ branchId, aboutId, isPrivate }: TicketRow) =>
   and(
     users.isActive,
     holdersOf("tickets.work"),
-    branchId === null
+    aboutId === null ? undefined : ne(users.id, aboutId),
+    branchId === null || isPrivate
       ? eq(users.scope, "company")
       : or(
           eq(users.scope, "company"),

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type CasePerson,
   can,
   type Merchant,
   TICKET_ASKER_CODES,
@@ -25,6 +26,7 @@ import {
   TextField,
   Toggle,
 } from "@/components/ui";
+import { PersonPicker } from "@/features/cases/person-picker";
 import { MerchantPicker } from "@/features/merchants/merchant-picker";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
@@ -54,6 +56,7 @@ function OpenTicketDialog({ number: known, onClose }: { number: string; onClose:
   const [topic, setTopic] = useState<TicketTopic>();
   const [number, setNumber] = useState(known);
   const [merchant, setMerchant] = useState<Merchant>();
+  const [person, setPerson] = useState<CasePerson>();
   const save = useSave((fields: Record<string, string>) =>
     api<TicketOpened>("/tickets", {
       method: "POST",
@@ -66,6 +69,7 @@ function OpenTicketDialog({ number: known, onClose }: { number: string; onClose:
         merchantId: asker === "merchant" ? (merchant?.id ?? null) : null,
         name: fields.name || null,
         phone: fields.phone || null,
+        aboutId: topic === "complaint" ? (person?.id ?? null) : null,
         text: fields.text,
       },
     }),
@@ -126,6 +130,15 @@ function OpenTicketDialog({ number: known, onClose }: { number: string; onClose:
           required={asker === "customer" && !isKnown}
           error={errors.phone}
         />
+        {topic === "complaint" && (
+          <PersonPicker
+            label="على من؟ (إذا عُرف)"
+            hint="لا تظهر له الشكوى. والتي على مدير تصل إلى الإدارة العامة"
+            value={person}
+            onChange={setPerson}
+            error={errors.aboutId}
+          />
+        )}
         <TextArea
           label="ماذا قال؟"
           hint="بكلامه. يقرؤها من يجيبه"

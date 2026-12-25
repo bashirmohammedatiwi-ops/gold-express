@@ -326,6 +326,7 @@ describe("لكل مكان ملفاه", () => {
       merchantId: null,
       name: null,
       phone: null,
+      aboutId: null,
       text: "أين طلبي",
     });
     queries.ticket = `&id=${ticket.id}`;

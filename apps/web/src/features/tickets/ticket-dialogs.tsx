@@ -3,7 +3,6 @@
 import {
   CASE_KIND_LABELS,
   type CaseKind,
-  type CasePerson,
   isAbove,
   problemOf,
   REPORTABLE_KINDS,
@@ -198,7 +197,7 @@ function TopicDialog({ ticket, onDone, onClose }: Props) {
 function CaseDialog(props: Props) {
   const near = topicOf(props.ticket.topic).cases.filter((kind) => REPORTABLE_KINDS.includes(kind));
   const [kind, setKind] = useState<CaseKind | undefined>(near.length === 1 ? near[0] : undefined);
-  const [person, setPerson] = useState<CasePerson>();
+  const [person, setPerson] = useState(props.ticket.about ?? undefined);
   const isAboutPerson = kind !== undefined && problemOf(kind).about === "courier";
   return (
     <Choice

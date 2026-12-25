@@ -12,6 +12,7 @@ import {
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -45,6 +46,11 @@ export const tickets = pgTable(
     merchantId: integer("merchant_id").references(() => merchants.id),
     /** فرع التاجر، أو الفرع الذي يوصل للزبون. null للإدارة العامة */
     branchId: integer("branch_id").references(() => branches.id),
+    /** من عليه الشكوى، إذا عُرف. لا يراها ولا يعمل عليها */
+    aboutId: uuid("about_id").references(() => users.id),
+    aboutName: text("about_name"),
+    /** شكوى على مدير: للإدارة العامة وحدها، ولمن سجل المكالمة */
+    isPrivate: boolean("is_private").notNull().default(false),
     status: text("status", { enum: TICKET_STATUS_CODES }).notNull().default("open"),
     /** درجة التصعيد، كما في ESCALATION_LEVELS */
     level: smallint("level").notNull().default(0),

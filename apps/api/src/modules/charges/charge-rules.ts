@@ -1,5 +1,5 @@
 /**
- * ما يحق لكل شخص في التحميل. القرار الأول من فوق الفرع، والنهائي من الإدارة العامة،
+ * ما يحق لكل شخص في التحميل. القرار الأول من فوق الفرع، وعلى المدير من الإدارة العامة، والنهائي من الإدارة العامة،
  * ولا ينظر أحد فيما فتحه أو قرره. وموافقة الموظف يسجلها هو، أو من لم يقرر ومعه ورقة وقّعها.
  */
 import { type ChargeStep, can, type Permission } from "@dahab/shared";
@@ -16,7 +16,8 @@ export function chargeStepsFor(actor: Actor, row: ChargeRow): ChargeStep[] {
   const isSubject = actor.id === row.userId;
   const decides = can(actor, "differences.decide") && !isSubject;
   const speaks = isSubject || decides;
-  const isAbove = decides && actor.scope !== "branch" && actor.id !== row.openedBy;
+  const outranks = row.isAboutManager ? actor.scope === "company" : actor.scope !== "branch";
+  const isAbove = decides && outranks && actor.id !== row.openedBy;
   const isTop = isAbove && actor.scope === "company" && actor.id !== row.decidedBy;
   const consents =
     isSubject || (decides && actor.id !== row.decidedBy && actor.id !== row.reviewedBy);

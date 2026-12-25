@@ -9,6 +9,7 @@ import {
   type TicketChannel,
   type TicketEventKind,
   type TicketPriority,
+  TOP_LEVEL,
   ticketPriority,
 } from "@dahab/shared";
 import { eq, sql } from "drizzle-orm";
@@ -16,6 +17,7 @@ import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { ticketEvents, tickets, urgentWords, users } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { findOwner } from "../../lib/owners.ts";
+import type { Person } from "../../lib/people.ts";
 import { dueAt } from "../../lib/workplace.ts";
 import type { Subject } from "./ticket-subject.ts";
 
@@ -26,18 +28,26 @@ export type Who = Pick<Actor, "id" | "fullName"> | null;
 
 /** الطارئ يتابعه مدير من أول لحظة */
 const MANAGER_LEVEL = 1;
-export const startLevel = (priority: TicketPriority): number =>
-  priority === "emergency" ? MANAGER_LEVEL : 0;
+export const startLevel = ({ priority, isPrivate }: Pick<TicketRow, "priority" | "isPrivate">) => {
+  if (isPrivate) return TOP_LEVEL;
+  return priority === "emergency" ? MANAGER_LEVEL : 0;
+};
 
 /** يُنادى بصلاحية النظام */
 export const postAt = (
   tx: Tx,
-  { branchId, level, except = [] }: Pick<TicketRow, "branchId" | "level"> & { except?: string[] },
+  {
+    branchId,
+    level,
+    aboutId,
+    isPrivate,
+    except = [],
+  }: Pick<TicketRow, "branchId" | "level" | "aboutId" | "isPrivate"> & { except?: string[] },
 ) =>
   findOwner(tx, {
     branchId,
-    level,
-    except,
+    level: isPrivate ? TOP_LEVEL : level,
+    except: [aboutId, ...except],
     permissionAt: (at) => (at === 0 ? "tickets.work" : "cases.decide"),
     load: sql`(select count(*) from ${tickets}
       where ${tickets.ownerId} = ${users.id} and ${tickets.closedAt} is null)`,
@@ -46,50 +56,57 @@ export const postAt = (
 /** أول رد، ثم الحل. كل درجة تصعيد لها نصف مهلة ما قبلها */
 export function dueOf(
   tx: Tx,
-  { branchId, priority, repliedAt, level }: Pick<TicketRow, Timed>,
+  { branchId, priority, isPrivate, repliedAt, level }: Pick<TicketRow, Timed>,
 ): Promise<Date> {
   const { respond, solve } = TICKET_PRIORITIES[priority];
-  const above = Math.max(0, level - startLevel(priority));
+  const above = Math.max(0, level - startLevel({ priority, isPrivate }));
   return dueAt(tx, branchId, halved(repliedAt ? solve : respond, above));
 }
-type Timed = "branchId" | "priority" | "repliedAt" | "level";
+type Timed = "branchId" | "priority" | "isPrivate" | "repliedAt" | "level";
+
+/** الشكوى تُخفى عمن هي عليه، والتي على مدير تصل إلى الإدارة مباشرة */
+export const hiddenFrom = (person: Person | undefined) => ({
+  aboutId: person?.id ?? null,
+  aboutName: person?.fullName ?? null,
+  isPrivate: person?.isManager ?? false,
+});
 
 interface NewTicket extends Pick<TicketBody, "requestId" | "asker" | "topic" | "text"> {
   channel: TicketChannel;
   subject: Subject;
   chosen: TicketPriority | null;
+  /** من عليه الشكوى */
+  person?: Person | undefined;
   /** الموظف الذي سجلها. null إذا كتبها صاحبها */
   openedBy: Who;
 }
 
 /** null إذا وصل الطلب نفسه قبلها */
 export async function openTicket(tx: Tx, about: NewTicket): Promise<TicketRow | null> {
-  const { requestId, asker, topic, text, channel, subject, chosen, openedBy } = about;
+  const { requestId, asker, topic, text, channel, subject, chosen, person, openedBy } = about;
   const words = await tx.select().from(urgentWords);
   const priority = ticketPriority(
     { topic, chosen, text },
     words.map(({ word }) => word),
   );
   const { branchId } = subject;
+  const hidden = hiddenFrom(person);
+  const level = startLevel({ priority, isPrivate: hidden.isPrivate });
   return elevated(tx, async () => {
-    const post = await postAt(tx, { branchId, level: startLevel(priority) });
+    const post = await postAt(tx, { branchId, level, ...hidden });
     const [row] = await tx
       .insert(tickets)
       .values({
         ...subject,
         ...post,
+        ...hidden,
         requestId,
         channel,
         asker,
         topic,
         text,
         priority,
-        dueAt: await dueOf(tx, {
-          branchId,
-          priority,
-          repliedAt: null,
-          level: startLevel(priority),
-        }),
+        dueAt: await dueOf(tx, { branchId, priority, ...hidden, repliedAt: null, level }),
         openedBy: openedBy?.id ?? null,
         openedByName: openedBy?.fullName ?? null,
       })
