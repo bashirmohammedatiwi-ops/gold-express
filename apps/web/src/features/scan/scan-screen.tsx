@@ -56,7 +56,7 @@ export function ScanScreen({ session, back }: { session: ScanSession; back: stri
       {offline && (
         <p role="alert" className="flex items-center gap-2 bg-gold px-5 py-2.5 text-[#12163a]">
           <WifiOff aria-hidden className="size-5" />
-          انقطع الاتصال. {formatNumber(pending)} تنتظر، وتُرسل وحدها عند رجوعه. لا تغلق الشاشة.
+          انقطع الاتصال. {formatNumber(pending)} محفوظة في هذا الجهاز، وتُرسل وحدها عند رجوعه.
         </p>
       )}
       <FormError error={end.error} />

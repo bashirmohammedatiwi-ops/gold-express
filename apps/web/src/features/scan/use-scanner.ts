@@ -1,13 +1,10 @@
 import type { Scan, ScanCounters, ScanResult } from "@dahab/shared";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, RequestError } from "@/lib/api";
+import { useMe } from "@/lib/queries";
 import { playResult } from "@/lib/sound";
+import { forgetWaiting, keepWaiting, readWaiting, type WaitingScan } from "./waiting-scans";
 
-interface Entry {
-  requestId: string;
-  code: string;
-  typedReason?: string;
-}
 type Shown = Pick<Scan, "ok" | "message" | "place" | "count" | "code">;
 
 const RETRY_AFTER = 2_000;
@@ -18,6 +15,7 @@ const isTemporary = (error: unknown): boolean =>
 
 /** يرسل المسحات بالترتيب. الموظف يمسح أسرع من الشبكة، فلا ينتظر ولا تضيع مسحة */
 export function useScanner(sessionId: number) {
+  const { id: userId } = useMe();
   const [last, setLast] = useState<Shown>();
   const [counters, setCounters] = useState<ScanCounters>();
   const [pending, setPending] = useState(0);
@@ -25,13 +23,12 @@ export function useScanner(sessionId: number) {
   const queue = useRef<Promise<void>>(Promise.resolve());
 
   const send = useCallback(
-    async (entry: Entry): Promise<void> => {
-      const body = entry;
+    async (entry: WaitingScan): Promise<void> => {
       for (;;) {
         try {
           const result = await api<ScanResult>(`/scan-sessions/${sessionId}/scans`, {
             method: "POST",
-            body,
+            body: entry,
           });
           setOffline(false);
           setLast(result.scan);
@@ -57,15 +54,33 @@ export function useScanner(sessionId: number) {
     [sessionId],
   );
 
-  const scan = useCallback(
-    (code: string, typedReason?: string) => {
-      const entry = { requestId: crypto.randomUUID(), code, ...(typedReason && { typedReason }) };
+  const enqueue = useCallback(
+    (entry: WaitingScan) => {
       setPending((count) => count + 1);
       queue.current = queue.current
         .then(() => send(entry))
-        .finally(() => setPending((count) => count - 1));
+        .finally(() => {
+          forgetWaiting(userId, sessionId, entry.requestId);
+          setPending((count) => count - 1);
+        });
     },
-    [send],
+    [send, userId, sessionId],
+  );
+  // ما بقي من قبل إغلاق الصفحة يُرسل أولاً، وبترتيبه
+  const isRestored = useRef(false);
+  useEffect(() => {
+    if (isRestored.current) return;
+    isRestored.current = true;
+    for (const entry of readWaiting(userId, sessionId)) enqueue(entry);
+  }, [enqueue, userId, sessionId]);
+
+  const scan = useCallback(
+    (code: string, typedReason?: string) => {
+      const entry = { requestId: crypto.randomUUID(), code, ...(typedReason && { typedReason }) };
+      keepWaiting(userId, sessionId, entry);
+      enqueue(entry);
+    },
+    [enqueue, userId, sessionId],
   );
 
   return { last, counters, pending, offline, scan };

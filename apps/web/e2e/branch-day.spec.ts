@@ -48,6 +48,29 @@ test("التاجر يجلب شحنته، فيُدخلها المخزن بالم�
   await expect(page.getByText("في المخزن").first()).toBeVisible();
 });
 
+test("انقطع الاتصال وأُغلقت الصفحة: المسحة محفوظة في الجهاز وتُرسل عند الرجوع", async ({ page }) => {
+  const number = await createShipment(page);
+  await openSection(page, "المخزن");
+  await page
+    .getByRole("listitem")
+    .getByRole("button", { name: /أدخل ما وصل من التجار/ })
+    .click();
+  await expect(page.getByText("امسح أول شحنة")).toBeVisible();
+  const counter = page.locator("footer .figure");
+  const before = Number.parseInt((await counter.textContent()) ?? "", 10);
+
+  const sending = "**/api/scan-sessions/*/scans";
+  await page.route(sending, (route) => route.abort());
+  await page.keyboard.type(number);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "انقطع الاتصال" })).toContainText("1");
+  await shot(page, "scan-offline");
+  await page.unroute(sending);
+  await page.reload();
+  await expect(page.getByRole("status")).toContainText(number);
+  await expect(counter).toHaveText(new RegExp(`^${before + 1}`));
+});
+
 test("رحلة جديدة تُحمّل بالمسح ثم تنطلق", async ({ page }) => {
   await page.goto("/store");
   await page
