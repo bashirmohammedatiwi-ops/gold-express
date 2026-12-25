@@ -31,6 +31,8 @@ const COMPANY_PAGES = {
   "ledger-checks": "/ledger-checks",
   "merchant-money": "/merchants/31/money",
   account: "/account",
+  files: "/files",
+  "settings-downloads": "/settings/downloads",
 };
 
 const BRANCH_PAGES = {

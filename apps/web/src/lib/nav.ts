@@ -283,4 +283,10 @@ export const SETTINGS_TABS: readonly Tab[] = [
   },
   { href: "/settings/roles", label: "الأدوار", needsAny: ["users.read"], file: "roles" },
   { href: "/settings/audit", label: "سجل التغييرات", needsAny: ["audit.read"], file: "audit" },
+  {
+    href: "/settings/downloads",
+    label: "سجل التنزيلات",
+    needsAny: ["audit.read"],
+    file: "downloads",
+  },
 ];

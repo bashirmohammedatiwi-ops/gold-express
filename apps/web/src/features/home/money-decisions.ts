@@ -1,5 +1,5 @@
 import { can } from "@dahab/shared";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { HandCoins, Receipt, Scale, ShieldAlert, Timer, Wallet } from "lucide-react";
 import { waitsFor } from "@/features/transfers/transfer-list";
 import { formatNumber } from "@/lib/format";
@@ -11,8 +11,9 @@ import {
   transfersQuery,
 } from "@/lib/money-queries";
 import { useMe } from "@/lib/queries";
-import { casesQuery, type Filters, type listQuery } from "@/lib/work-queries";
+import { casesQuery, type Filters } from "@/lib/work-queries";
 import type { Decision } from "./decisions";
+import { useWaiting } from "./use-waiting";
 
 /** الأثقل أولاً. at فلتر الفرع إن اختير */
 const LOOKS = {
@@ -123,15 +124,4 @@ function useCounts(branchId: string | number): Record<Subject, string | null> {
     earlyPaused: useWaiting(earlyPaysQuery({ view: "paused" }), decidesEarly, hasActions),
     earlyRequested: useWaiting(earlyPaysQuery({ view: "requested" }), decidesEarly, hasActions),
   };
-}
-
-/** كم في أول صفحة ينتظر هذا المستخدم. «+» تعني أن بعدها غيرها */
-function useWaiting<T>(
-  query: ReturnType<typeof listQuery<T>>,
-  enabled: boolean,
-  isMine: (item: T) => boolean,
-): string | null {
-  const [page] = useInfiniteQuery({ ...query, enabled }).data?.pages ?? [];
-  const count = page?.items.filter(isMine).length ?? 0;
-  return count === 0 ? null : `${formatNumber(count)}${page?.nextCursor ? "+" : ""}`;
 }

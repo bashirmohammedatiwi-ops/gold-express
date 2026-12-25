@@ -8,6 +8,7 @@ import { Page } from "@/components/page";
 import {
   Badge,
   Button,
+  ButtonLink,
   Dialog,
   FormError,
   ListState,
@@ -45,6 +46,13 @@ export default function AccountPage() {
       }
     >
       <Panel className="divide-y divide-line">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <h2 className="font-bold">ملفاتي</h2>
+            <p className="text-sm text-muted">ما طلبت تنزيله ولم يخرج في لحظته.</p>
+          </div>
+          <ButtonLink href="/files">افتحها</ButtonLink>
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>
             <h2 className="font-bold">كلمة السر</h2>

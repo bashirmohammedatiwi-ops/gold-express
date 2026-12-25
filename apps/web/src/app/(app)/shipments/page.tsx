@@ -67,7 +67,7 @@ export default function ShipmentsPage() {
     <Page
       title="الشحنات"
       description="الأحدث أولاً"
-      download={{ name: "shipments", filters }}
+      download={{ name: "shipments", filters, hasPhones: true }}
       actions={
         can(me, "shipments.write") && (
           <ButtonLink variant="primary" href="/shipments/new">

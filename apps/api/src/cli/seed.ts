@@ -4,6 +4,7 @@ import { Db } from "../db/client.ts";
 import { addAgreements } from "./demo/agreements.ts";
 import { addCatalog, addStores } from "./demo/catalog.ts";
 import { addCompany } from "./demo/company.ts";
+import { addDownloadScenes } from "./demo/download-scenes.ts";
 import { addMoneyHistory } from "./demo/money-history.ts";
 import { addMoneyScenes } from "./demo/money-scenes.ts";
 import { addShipmentDays } from "./demo/shipment-days.ts";
@@ -39,6 +40,7 @@ await addMoneyScenes(
   company,
   najafMerchants.map(({ id }) => id),
 );
+await addDownloadScenes(db, company);
 
 await owner.end();
 await db.close();

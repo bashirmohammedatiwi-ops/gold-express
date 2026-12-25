@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   CalendarClock,
   Clock,
+  Download,
   Handshake,
   KeyRound,
   ListChecks,
@@ -14,9 +15,11 @@ import {
   UserX,
 } from "lucide-react";
 import type { TileTone } from "@/components/ui";
+import { exportRequestsQuery } from "@/lib/file-queries";
 import { formatNumber } from "@/lib/format";
 import { agreementCountsQuery, useMe } from "@/lib/queries";
 import { useMoneyDecisions } from "./money-decisions";
+import { useWaiting } from "./use-waiting";
 
 export interface Decision {
   key: string;
@@ -41,12 +44,24 @@ export function useDecisions(data: Overview, branchId: string | number): Decisio
 export function usePeopleDecisions(data: Overview, branchId: string | number): Decision[] {
   const me = useMe();
   const agreements = useQuery({ ...agreementCountsQuery, enabled: can(me, "prices.read") }).data;
+  const downloads = useWaiting(exportRequestsQuery, can(me, "exports.approve"), () => true);
   return [
+    ...(downloads ? [aboutDownloads(downloads)] : []),
     // أعداد الاتفاقات على كل نطاق المستخدم، فلا تظهر عند اختيار فرع واحد من فروعه
     ...(agreements && (!branchId || me.branchId !== null) ? aboutAgreements(agreements) : []),
     ...aboutTeam(data, branchId),
   ];
 }
+
+const aboutDownloads = (count: string): Decision => ({
+  key: "downloads",
+  icon: Download,
+  tone: "warn",
+  title: `تنزيل فوق حد اليوم ينتظر موافقتك: ${count}`,
+  detail: "قوائم فيها بيانات زبائن. الموافقة لملف واحد",
+  action: "راجعه",
+  href: "/files",
+});
 
 function aboutShipments({ now, mostLate }: Overview, branchId: string | number): Decision[] {
   const at = branchId ? `&atBranchId=${branchId}` : "";
