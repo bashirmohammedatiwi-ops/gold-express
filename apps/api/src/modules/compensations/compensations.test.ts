@@ -1,4 +1,4 @@
-import type { CaseDetail, Compensation, MerchantBalance } from "@dahab/shared";
+import type { Case, CaseDetail, Compensation, MerchantBalance } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { balances, resetMoney } from "../../../test/money.ts";
@@ -262,6 +262,85 @@ describe("أجرة وبضاعة في قضية واحدة", () => {
     await mustStep(support, claims[second], "accept");
     expect(await caseOf(number)).toMatchObject({ outcome: "compensated", stage: "closed" });
     expect(await balance()).toMatchObject({ available: 50_000 });
+  });
+
+  /** القضية التي انتقل إليها ردّ الأجرة */
+  const moved = async (number: string) => {
+    const url = `/api/cases?number=${number}`;
+    const { items } = await w.must<{ items: Case[] }>(w.cookies.admin, "GET", url);
+    const open = items.filter(({ closedAt }) => closedAt === null);
+    expect(open).toMatchObject([{ kind: "wrong_fee" }]);
+    return w.must<CaseDetail>(w.cookies.admin, "GET", `/api/cases/${open[0]?.id}`);
+  };
+  const askFee = async (caseId: number): Promise<number> => {
+    const fee = await post(support, `cases/${caseId}/compensations`, {
+      ...{ reason: "delay", basis: "fee", amount: 5_000, isMass: false, note: "تأخرت" },
+    });
+    return fee.json().id;
+  };
+
+  test("ظهرت قبل قرار البضاعة: تُلغى وحدها، وردّ الأجرة ينتقل إلى قضيته", async () => {
+    const { number, fee } = await both();
+    await w.scanAll(w.cookies.store, "stocktake", [number]);
+    expect(await moved(number)).toMatchObject({ stage: "deciding", compensations: [{ id: fee }] });
+    await mustStep(region, fee, "approve");
+    await mustStep(support, fee, "accept");
+    expect(await balance()).toMatchObject({ available: 5_000 });
+  });
+
+  test.each([false, true])("مفقودة وُجدت وقد وُوفق على أجرتها: %s", async (isApproved) => {
+    const number = await w.stored();
+    await w.mustAct(w.cookies.store, number, "report_missing", { note: "ليست في مكانها" });
+    const missing = await caseOf(number);
+    const fee = await askFee(missing.id);
+    if (isApproved) await mustStep(region, fee, "approve");
+    await w.scanAll(w.cookies.store, "stocktake", [number]);
+    const { outcome } = await w.must<CaseDetail>(
+      w.cookies.admin,
+      "GET",
+      `/api/cases/${missing.id}`,
+    );
+    expect(outcome).toBe("found");
+    expect(await moved(number)).toMatchObject({ stage: isApproved ? "decided" : "deciding" });
+    if (!isApproved) await mustStep(region, fee, "approve");
+    await mustStep(support, fee, "accept");
+    expect(await balance()).toMatchObject({ available: 5_000 });
+  });
+
+  test("راجع متأخر استلمه تاجره: ردّ أجرته يبقى له من يقرره", async () => {
+    const number = await w.stored();
+    await w.owner.query(
+      `update shipments set direction = 'return', origin_branch_id = current_branch_id
+       where number = $1`,
+      [number],
+    );
+    await w.owner.query(
+      `insert into shipment_events (shipment_id, type, at, actor_name, status)
+       select id, 'confirm_return', now() - interval '60 days', 'مدير', status
+       from shipments where number = $1`,
+      [number],
+    );
+    await run("case_days");
+    const fee = await askFee((await caseOf(number)).id);
+    await w.mustAct(w.cookies.store, number, "return_to_merchant", {
+      note: "استلمها",
+      receivedBy: "أبو علي",
+    });
+    expect(await moved(number)).toMatchObject({ stage: "deciding" });
+    await mustStep(region, fee, "reject");
+  });
+
+  test("لم يبق من يحق له القرار: تظهر قضيتها لكل الإدارة", async () => {
+    const { number } = await both();
+    const { id } = await caseOf(number);
+    const isMine = async (cookie: string) =>
+      (await w.must<{ items: Case[] }>(cookie, "GET", "/api/cases?view=mine")).items.some(
+        (one) => one.id === id,
+      );
+    await w.owner.query("update cases set owner_id = null, owner_name = null where id = $1", [id]);
+    expect(await isMine(admin2)).toBe(true);
+    expect(await isMine(w.cookies.admin)).toBe(true);
+    expect(await isMine(region)).toBe(false);
   });
 
   test("رُفضت الأجرة: تبقى البضاعة عند من يقررها", async () => {

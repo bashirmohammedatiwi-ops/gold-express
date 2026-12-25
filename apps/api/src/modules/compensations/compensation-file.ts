@@ -3,6 +3,7 @@ import {
   approvalFor,
   type CompensationBasis,
   type CompensationReason,
+  type CompensationStatus,
   type CompensationStep,
   DECISION_ALLOWANCE,
   isFeeReason,
@@ -164,6 +165,9 @@ export const addStep = (
     }),
   );
 
+/** ينتظر قراراً أو جواب التاجر */
+export const LIVE = ["proposed", "objected", "approved"] as const satisfies CompensationStatus[];
+
 /**
  * في القضية الواحدة قد يُطلب ردّ الأجرة وتعويض البضاعة معاً. تتبع القضية ما ينتظر قراراً منهما،
  * ثم ما ينتظر جواب التاجر. false إذا لم يبق شيء ينتظر.
@@ -173,12 +177,7 @@ export async function followClaims(tx: Tx, caseId: number): Promise<boolean> {
     tx
       .select()
       .from(compensations)
-      .where(
-        and(
-          eq(compensations.caseId, caseId),
-          inArray(compensations.status, ["proposed", "objected", "approved"]),
-        ),
-      )
+      .where(and(eq(compensations.caseId, caseId), inArray(compensations.status, LIVE)))
       .orderBy(sql`${compensations.status} = 'approved'`, asc(compensations.id))
       .limit(1),
   );

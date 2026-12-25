@@ -20,6 +20,7 @@ import type { OperationsService } from "../shipments/operations.service.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { addStep, propose, saveCompensation } from "./compensation-file.ts";
 import type { CompensationRow } from "./compensation-rules.ts";
+import { moveClaims } from "./move-claims.ts";
 
 /** يُبحث عنها، فظهورها يغيّر القرار. والتالفة موجودة أصلاً */
 const SEARCHED: readonly CaseKind[] = ["missing", "late_return", "no_movement"];
@@ -113,6 +114,7 @@ export async function receiveLost(
   }
   for (const { id } of await openCasesOf(tx, row.id, SEARCHED)) {
     await closeCase(tx, await lockCase(tx, id), { outcome: "found", actor, note });
+    await moveClaims(tx, id);
   }
   return operations.apply(tx, actor, row, { operation: "recover" });
 }

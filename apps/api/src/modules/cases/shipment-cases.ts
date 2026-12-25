@@ -1,10 +1,11 @@
 /** قضايا تفتحها الشحنة نفسها وتغلقها: بلاغ فقدان، أو تلف عند الباب، أو ظهورها بعد البحث */
 import { type CaseKind, shipmentValue } from "@dahab/shared";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { elevated, type Tx } from "../../db/client.ts";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cases, shipments } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
+import { moveClaims } from "../compensations/move-claims.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { openCase, type Who } from "./case-file.ts";
 
@@ -69,8 +70,13 @@ export async function openShipmentCase(
 
 /** ظهرت أمام الماسح. لا أثر له إذا لم تكن لها قضية */
 export const closeMissing = (tx: Tx, shipmentId: number) => closeFound(tx, shipmentId, "missing");
-const closeFound = (tx: Tx, shipmentId: number, kind: CaseKind) =>
-  tx.execute(sql`select close_found_case(${shipmentId}::bigint, ${kind})`);
+async function closeFound(tx: Tx, shipmentId: number, kind: CaseKind): Promise<void> {
+  const { rows } = await tx.execute<{ id: number | null }>(
+    sql`select close_found_case(${shipmentId}::bigint, ${kind}) as id`,
+  );
+  const { id } = onlyRow(rows);
+  if (id !== null) await moveClaims(tx, id);
+}
 
 /** ما يقوله المندوب عند الباب ويحتاج من يعمل عليه */
 const AT_THE_DOOR: Partial<Record<string, CaseKind>> = {
