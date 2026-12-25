@@ -316,6 +316,25 @@ describe("خروج النقد", () => {
     expect(await box()).toBe(6000);
   });
 
+  test("دفعتان معاً من صندوق يكفي لواحدة: الثانية تُرفض بسببها", async () => {
+    await deliver(1);
+    await bringCash(1);
+    const first = await stepped(w.cookies.manager, await asked(), "approve");
+    await openShop();
+    await deliver(1);
+    await w.closeDay(courier);
+    await w.must(cashier2, "POST", `/api/couriers/${courier.id}/cash-counts`, {
+      notes: { "1000": 48 },
+    });
+    const second = await stepped(w.cookies.manager, await asked(), "approve");
+    const sent = await Promise.all(
+      [first, second].map((payout) => step(cashier, payout, "hand-over", HAND)),
+    );
+    expect(sent.map(({ statusCode }) => statusCode).toSorted()).toEqual([200, 409]);
+    const refused = sent.find(({ statusCode }) => statusCode === 409);
+    expect(refused?.json().code).toBe("box_too_small");
+  });
+
   test("المرسل يبقى بذمة حامله حتى يؤكده غير من أخرجه", async () => {
     const payout = await approved("sent");
     expect((await step(cashier, payout, "hand-over", HAND)).statusCode).toBe(403);

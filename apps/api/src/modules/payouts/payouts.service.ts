@@ -19,7 +19,7 @@ import { merchantDues, merchants, payouts } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, notFound } from "../../lib/errors.ts";
-import { balance, boxTooSmall, postEntry } from "../../lib/ledger.ts";
+import { boxTooSmall, lockBox, postEntry } from "../../lib/ledger.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
@@ -338,7 +338,7 @@ function carrierOf(row: PayoutRow): string {
 }
 
 async function assertInBox(tx: Tx, actor: Actor, row: PayoutRow): Promise<void> {
-  if ((await balance(tx, "cash_box", boxOf(actor, row))) < row.amount) throw boxTooSmall();
+  if ((await lockBox(tx, boxOf(actor, row))) < row.amount) throw boxTooSmall();
 }
 
 async function assertNoneOpen(tx: Tx, merchantId: number): Promise<void> {
