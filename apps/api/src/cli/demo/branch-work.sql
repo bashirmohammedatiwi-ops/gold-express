@@ -50,8 +50,11 @@ with days as (
   where s.holder_user_id is not null
   group by 1
 ), pending as (
-  select k.courier_id from kept k
+  -- واحد في كل فرع. والبقية ينتظرون عد نقدهم
+  select distinct on (u.branch_id) k.courier_id
+  from kept k join users u on u.id = k.courier_id
   where not exists (select 1 from lists l join days d on d.day = l.day and not d.is_past)
+  order by u.branch_id, k.courier_id
 ), witnesses as (
   select distinct on (branch_id) branch_id, id, full_name
   from users where role = 'accountant' order by branch_id, id
