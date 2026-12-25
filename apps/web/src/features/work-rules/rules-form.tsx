@@ -1,7 +1,15 @@
 "use client";
 
-import { WEEKDAYS, WORK_RULE_CODES, WORK_RULES, type WorkRulesView } from "@dahab/shared";
-import { useState } from "react";
+import {
+  RULE_GROUPS,
+  type RuleGroup,
+  WEEKDAYS,
+  WORK_RULE_CODES,
+  WORK_RULES,
+  type WorkRule,
+  type WorkRulesView,
+} from "@dahab/shared";
+import { Fragment, useState } from "react";
 import {
   CheckGroup,
   CheckLine,
@@ -17,6 +25,7 @@ import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 
+const GROUPS = Object.entries(RULE_GROUPS) as [RuleGroup, string][];
 const DAYS = WEEKDAYS.map((name, day): [string, string] => [String(day), name]);
 
 /** الحقل الفارغ يتبع الشركة، أو القيمة الأولية في صفحة الشركة نفسها */
@@ -29,7 +38,7 @@ export function RulesForm({
   view: WorkRulesView;
   canWrite: boolean;
 }) {
-  const { rules, own } = view;
+  const { own } = view;
   const [daysOff, setDaysOff] = useState<string[] | null>(
     own.daysOff?.map(String) ?? (branchId === null ? view.daysOff.map(String) : null),
   );
@@ -50,27 +59,15 @@ export function RulesForm({
         className="p-5 pt-2"
       >
         <fieldset disabled={!canWrite} className="grid gap-4 sm:grid-cols-2">
-          {WORK_RULE_CODES.map((code) => {
-            const { label, unit, min, max } = WORK_RULES[code];
-            return (
-              <TextField
-                key={code}
-                label={label}
-                name={code}
-                type="number"
-                min={min}
-                max={max}
-                defaultValue={own.rules[code] ?? ""}
-                placeholder={formatNumber(rules[code])}
-                hint={
-                  own.rules[code] === undefined
-                    ? `${unit}. يعمل الآن بـ ${formatNumber(rules[code])}`
-                    : unit
-                }
-                error={errors[`rules.${code}`]}
-              />
-            );
-          })}
+          {GROUPS.map(([group, title]) => (
+            <Fragment key={group}>
+              <h3 className="pt-2 text-base sm:col-span-2">{title}</h3>
+              {WORK_RULE_CODES.filter((code) => WORK_RULES[code].group === group).map((code) => (
+                <RuleField key={code} code={code} view={view} error={errors[`rules.${code}`]} />
+              ))}
+            </Fragment>
+          ))}
+          <h3 className="pt-2 text-base sm:col-span-2">أيام العمل</h3>
           <div className="sm:col-span-2">
             {branchId !== null && (
               <CheckLine
@@ -99,5 +96,31 @@ export function RulesForm({
         </fieldset>
       </form>
     </Panel>
+  );
+}
+
+function RuleField({
+  code,
+  view: { rules, own },
+  error,
+}: {
+  code: WorkRule;
+  view: WorkRulesView;
+  error: string | undefined;
+}) {
+  const { label, unit, min, max } = WORK_RULES[code];
+  const isOwn = own.rules[code] !== undefined;
+  return (
+    <TextField
+      label={label}
+      name={code}
+      type="number"
+      min={min}
+      max={max}
+      defaultValue={own.rules[code] ?? ""}
+      placeholder={formatNumber(rules[code])}
+      hint={isOwn ? unit : `${unit}. يعمل الآن بـ ${formatNumber(rules[code])}`}
+      error={error}
+    />
   );
 }
