@@ -10,7 +10,7 @@ import {
   reversed,
   type Scope,
 } from "@dahab/shared";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
   cases,
@@ -20,6 +20,7 @@ import {
   shipments,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { AppError } from "../../lib/errors.ts";
 import { postEntry } from "../../lib/ledger.ts";
 import { dueAt, workplaceOf } from "../../lib/workplace.ts";
 import {
@@ -251,4 +252,28 @@ export async function settleCase(tx: Tx, row: CompensationRow, actor: Who, note:
   const about = await lockCase(tx, row.caseId);
   if (about.closedAt) return;
   await closeCase(tx, about, { outcome: "compensated", actor, note });
+}
+
+/** لا يُعوّض مرتين عن بضاعة واحدة، ولا تُعاد أجرتها مرتين */
+export async function assertFirst(
+  tx: Tx,
+  shipmentId: number,
+  { reason }: Pick<CompensationRow, "reason">,
+): Promise<void> {
+  const fee = isFeeReason(reason);
+  const rows = await elevated(tx, () =>
+    tx
+      .select({ caseId: compensations.caseId, reason: compensations.reason })
+      .from(compensations)
+      .where(
+        and(
+          eq(compensations.shipmentId, shipmentId),
+          notInArray(compensations.status, ["rejected", "taken_back"]),
+        ),
+      ),
+  );
+  const same = rows.find((row) => isFeeReason(row.reason) === fee);
+  if (same) {
+    throw new AppError(409, "already_compensated", `لها تعويض في القضية ${same.caseId}`);
+  }
 }
