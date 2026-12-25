@@ -42,6 +42,8 @@ const FILES: Record<string, string> = {
   "/api/compensations": "compensations",
   "/api/follow-ups": "follow-ups",
   "/api/follow-up-board": "follow-up-board",
+  "/api/changes": "changes",
+  "/api/shipments/{number}/changes": "shipment",
   "/api/tickets": "tickets",
   "/api/tickets/{id}": "ticket",
   "/api/cash-desk": "cash-desk",

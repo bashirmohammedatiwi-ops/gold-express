@@ -4,13 +4,14 @@
  */
 import {
   type CallParty,
+  FOLLOW_UP_KINDS,
   type FollowUpKind,
   type FollowUpOutcome,
   followUpAfter,
   rankOf,
   shipmentValue,
 } from "@dahab/shared";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { followUps } from "../../db/schema/index.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
@@ -63,12 +64,20 @@ export async function closeFollowUp(
   shipmentId: number,
   outcome: FollowUpOutcome,
   closedBy: string | null,
+  /** إذا كان ما حدث يكفي لأنواع منها فقط */
+  kinds: readonly FollowUpKind[] = FOLLOW_UP_KINDS,
 ): Promise<void> {
   await elevated(tx, () =>
     tx
       .update(followUps)
       .set({ ...NOT_HELD, outcome, closedBy, closedAt: new Date() })
-      .where(and(eq(followUps.shipmentId, shipmentId), isNull(followUps.closedAt))),
+      .where(
+        and(
+          eq(followUps.shipmentId, shipmentId),
+          isNull(followUps.closedAt),
+          inArray(followUps.kind, [...kinds]),
+        ),
+      ),
   );
 }
 
@@ -107,6 +116,12 @@ export async function followShipments(tx: Tx, happening: ShipmentHappening): Pro
       if (shipmentValue(after) > rules.keepValue) await needFollowUp(tx, after, "high_value");
       return;
     }
+    // وصل العنوان الذي كانت المهمة تسأل عنه
+    case "change":
+      if (happening.before?.address !== after.address) {
+        await closeFollowUp(tx, after.id, "address", actor?.id ?? null, ["address"]);
+      }
+      return;
     default:
       return;
   }

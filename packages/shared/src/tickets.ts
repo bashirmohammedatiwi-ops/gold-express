@@ -10,6 +10,7 @@ export const TICKET_CHANNELS = {
   app: "تطبيق التاجر",
   portal: "بوابة التاجر",
   customer_page: "صفحة الزبون",
+  system: "النظام",
 } as const;
 export type TicketChannel = keyof typeof TICKET_CHANNELS;
 export const TICKET_CHANNEL_CODES = Object.keys(TICKET_CHANNELS) as [

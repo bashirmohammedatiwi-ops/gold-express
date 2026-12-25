@@ -199,7 +199,8 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
   not_reached: {
     label: "لم يصل إليها",
     permissions: ["shipments.carry"],
-    onBehalf: ["couriers.witness"],
+    // المتابعة تسجلها عنه بعد مكالمة، إذا لم يستطع العمل بما تغير
+    onBehalf: ["couriers.witness", "shipments.follow_up"],
     from: ["out_for_delivery"],
     holderOnly: true,
   },
@@ -246,7 +247,7 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
   set_date: {
     label: "موعد من المتابعة",
     permissions: ["shipments.follow_up"],
-    from: ["at_warehouse", "out_for_delivery"],
+    from: OPEN_STATUSES,
     direction: "forward",
     within: "follow_up",
   },

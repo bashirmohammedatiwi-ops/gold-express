@@ -168,9 +168,9 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
     case "set_date":
-      return row.status === "at_warehouse"
-        ? { ...dateOf(row, step), plannedCourierId: null }
-        : { ...dateOf(row, step), ...withoutVisit(row, step) };
+      return row.status === "out_for_delivery"
+        ? { ...dateOf(row, step), ...withoutVisit(row, step) }
+        : { ...dateOf(row, step), plannedCourierId: null };
     case "not_reached":
       return {
         attempts: Math.max(0, row.attempts - 1),

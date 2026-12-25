@@ -1,4 +1,5 @@
 /** صف الشحنة وأحداثها: القفل والتسجيل */
+import { maskPhone } from "@dahab/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { shipmentEvents, shipments } from "../../db/schema/index.ts";
@@ -35,6 +36,23 @@ export async function lockShipment(tx: Tx, actor: Actor, number: string): Promis
 export async function recordEvent(tx: Tx, row: ShipmentRow, event: EventInput): Promise<void> {
   await tx.insert(shipmentEvents).values({ ...event, shipmentId: row.id, status: row.status });
 }
+
+type Values = Record<string, unknown>;
+/** الخط الزمني يراه كل الفروع، فلا يظهر فيه ما يخص الأسعار ولا أرقام الهاتف كاملة */
+const INTERNAL_FIELDS = ["destinationShare", "feeSource", "agreementId"];
+const shown = (values: Values): Values =>
+  Object.fromEntries(
+    Object.entries(values)
+      .filter(([key]) => !INTERNAL_FIELDS.includes(key))
+      .map(([key, value]) => [
+        key,
+        key.startsWith("recipientPhone") && typeof value === "string" ? maskPhone(value) : value,
+      ]),
+  );
+export const forTimeline = ({ before, after }: { before: Values; after: Values }) => ({
+  before: shown(before),
+  after: shown(after),
+});
 
 /** الفرع الذي تقصده الشحنة في اتجاهها الحالي */
 export const HEADED_TO = sql`case ${shipments.direction} when 'return' then ${shipments.originBranchId}

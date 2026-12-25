@@ -31,6 +31,8 @@ export function shipmentEventLabel({
   if (type === "create") return "أُنشئت الشحنة";
   if (type === "edit") return "عُدّلت بياناتها";
   if (type === "call") return callLabel(details);
+  if (type === "change") return "تغيير بطلب صاحبها";
+  if (type === "change_answer") return "جواب من بيده الشحنة";
   const { label } = OPERATIONS[type];
   return details?.offHours ? `${label} خارج الدوام` : label;
 }

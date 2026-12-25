@@ -1,6 +1,5 @@
 /** إضافة الشحنة وتعديل بياناتها */
 import {
-  maskPhone,
   type quoteBody,
   type Shipment,
   type shipmentCreateBody,
@@ -20,7 +19,13 @@ import { branchesInScope, merchantsInScope } from "../../lib/scope.ts";
 import { priceShipment } from "../prices/pricing.ts";
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
-import { lockShipment, recordEvent, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";
+import {
+  forTimeline,
+  lockShipment,
+  recordEvent,
+  type ShipmentPatch,
+  type ShipmentRow,
+} from "./shipment-row.ts";
 import { editable, pricingOf, viewShipment } from "./shipment-view.ts";
 
 const ADDRESS_FIELDS = [
@@ -40,18 +45,6 @@ const UNPRICED: ShipmentPatch = {
   agreementId: null,
   destinationShare: null,
 };
-
-/** الخط الزمني يراه كل الفروع، فلا يظهر فيه ما يخص الأسعار ولا أرقام الهاتف كاملة */
-const INTERNAL_FIELDS = ["destinationShare", "feeSource", "agreementId"];
-function hideInternal(values: Record<string, unknown>): Record<string, unknown> {
-  const shown = Object.entries(values)
-    .filter(([key]) => !INTERNAL_FIELDS.includes(key))
-    .map(([key, value]) => [
-      key,
-      key.startsWith("recipientPhone") && typeof value === "string" ? maskPhone(value) : value,
-    ]);
-  return Object.fromEntries(shown);
-}
 
 /** أجرة الشحنة بعد تصحيح منطقتها. تحديد المنطقة أول مرة ليس تصحيحاً، فلا أجرة قبله */
 function feeAfterMove(
@@ -204,7 +197,7 @@ export class ShipmentWriter {
         actorName: actor.fullName,
         branchId: actor.branchId ?? row.currentBranchId,
         note: areaChange?.reason,
-        details: { before: hideInternal(diff.before), after: hideInternal(diff.after) },
+        details: forTimeline(diff),
       });
       await this.#events.shipment(tx, { type: "edit", at, actor, before: row, after });
       return viewShipment(tx, actor, number);

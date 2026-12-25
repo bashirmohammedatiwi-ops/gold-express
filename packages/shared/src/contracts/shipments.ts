@@ -108,7 +108,14 @@ export const shipmentSummarySchema = z.object({
 });
 export type ShipmentSummary = z.infer<typeof shipmentSummarySchema>;
 
-export const EVENT_TYPES = ["create", "edit", "call", ...OPERATION_CODES] as const;
+export const EVENT_TYPES = [
+  "create",
+  "edit",
+  "call",
+  "change",
+  "change_answer",
+  ...OPERATION_CODES,
+] as const;
 export const shipmentEventSchema = z.object({
   id: z.number().int(),
   at: z.string(),

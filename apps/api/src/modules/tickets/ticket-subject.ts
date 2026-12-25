@@ -6,6 +6,7 @@ import { merchants, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { invalidField } from "../../lib/errors.ts";
 import { merchantsInScope, shipmentsInScope } from "../../lib/scope.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
 export interface Subject {
   shipmentId: number | null;
@@ -48,6 +49,15 @@ async function ofShipment(
     .from(shipments)
     .where(and(eq(shipments.number, number), shipmentsInScope(actor)));
   if (!row) throw invalidField("number", "لا توجد شحنة بهذا الرقم في فروعك");
+  return aboutShipment(tx, row, body);
+}
+
+/** الشحنة قُرئت في نطاق من يسأل، أو يفتحها النظام */
+export async function aboutShipment(
+  tx: Tx,
+  row: ShipmentRow,
+  body: Pick<TicketBody, "asker" | "name" | "phone">,
+): Promise<Subject> {
   if (body.asker === "merchant") {
     // قد يكون التاجر في فرع آخر لا يراه من رد على مكالمته
     const merchant = await elevated(tx, () => merchantOf(tx, row.merchantId, undefined));
@@ -64,7 +74,7 @@ async function ofShipment(
 
 const ofMerchant = (
   merchant: { id: number; name: string; phone: string; branchId: number },
-  { name, phone }: TicketBody,
+  { name, phone }: Pick<TicketBody, "name" | "phone">,
 ) => ({
   merchantId: merchant.id,
   branchId: merchant.branchId,

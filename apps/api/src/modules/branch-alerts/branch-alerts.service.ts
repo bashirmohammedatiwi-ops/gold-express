@@ -5,10 +5,10 @@ import {
   type BranchAlertKind,
   daysKept,
 } from "@dahab/shared";
-import { and, asc, eq, gte, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lt, ne, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db, Tx } from "../../db/client.ts";
-import { branches, cases, shipments, trips } from "../../db/schema/index.ts";
+import { branches, cases, shipmentChanges, shipments, trips } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { branchesInScope } from "../../lib/scope.ts";
@@ -62,6 +62,26 @@ async function missingIn(tx: Tx, branchId: number): Promise<Finding> {
   );
 }
 
+/** ما عند المندوب يصل الدعم في تذكرة */
+async function lateChanges(tx: Tx, branchId: number): Promise<Finding> {
+  return counted(
+    await tx
+      .select({ id: shipments.number, label: shipments.number, total: TOTAL })
+      .from(shipmentChanges)
+      .innerJoin(shipments, eq(shipments.id, shipmentChanges.shipmentId))
+      .where(
+        and(
+          eq(shipmentChanges.branchId, branchId),
+          eq(shipmentChanges.status, "waiting"),
+          ne(shipmentChanges.place, "courier"),
+          isNotNull(shipmentChanges.lateAt),
+        ),
+      )
+      .orderBy(asc(shipmentChanges.dueAt))
+      .limit(SHOWN),
+  );
+}
+
 export class BranchAlertsService {
   readonly #db: Db;
 
@@ -110,6 +130,7 @@ export class BranchAlertsService {
           shipments.offHoursAt,
         ),
         missing: await missingIn(tx, branchId),
+        late_changes: await lateChanges(tx, branchId),
         not_accepted: listed(
           open
             .filter(({ day }) => day?.day === today && !day.acceptedAt)
