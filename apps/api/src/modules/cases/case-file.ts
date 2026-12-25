@@ -8,8 +8,10 @@ import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { caseEvents, cases, merchantDues } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
+import type { Post } from "../../lib/owners.ts";
+import { dueAt } from "../../lib/workplace.ts";
 import { hasLeftBox, lockMerchantMoney, recountOpenPayout } from "../payouts/dues.ts";
-import { allowanceAt, dueAt, type Post, postFor, startLevel } from "./case-owner.ts";
+import { allowanceAt, postFor, startLevel } from "./case-owner.ts";
 
 export type CaseRow = typeof cases.$inferSelect;
 type Values = typeof cases.$inferInsert;

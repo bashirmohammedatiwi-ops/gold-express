@@ -21,7 +21,7 @@ import {
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { postEntry } from "../../lib/ledger.ts";
-import { workplaceOf } from "../../lib/workplace.ts";
+import { dueAt, workplaceOf } from "../../lib/workplace.ts";
 import {
   addEvent,
   type CaseRow,
@@ -32,7 +32,7 @@ import {
   saveCase,
   type Who,
 } from "../cases/case-file.ts";
-import { dueAt, postFor } from "../cases/case-owner.ts";
+import { postFor } from "../cases/case-owner.ts";
 import { recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import type { CompensationRow, File } from "./compensation-rules.ts";

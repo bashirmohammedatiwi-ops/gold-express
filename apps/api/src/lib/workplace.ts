@@ -1,5 +1,11 @@
 /** أرقام عمل الفرع وتقويمه كما تسري الآن: الفرع أولاً، ثم الشركة، ثم القيم الأولية */
-import { INITIAL_WORK_RULES, isoDayOf, type Workplace } from "@dahab/shared";
+import {
+  type Allowance,
+  deadline,
+  INITIAL_WORK_RULES,
+  isoDayOf,
+  type Workplace,
+} from "@dahab/shared";
 import { and, eq, gte, isNull, or } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../db/client.ts";
@@ -28,4 +34,10 @@ export async function workplaceOf(tx: Tx, branchId: number | null): Promise<Work
     },
     today: isoDayOf(new Date()),
   };
+}
+
+/** متى تنتهي مهلة تبدأ الآن في هذا المكان */
+export async function dueAt(tx: Tx, branchId: number | null, allowance: Allowance): Promise<Date> {
+  const { rules, calendar } = await workplaceOf(tx, branchId);
+  return deadline(new Date(), allowance, { calendar, hours: rules });
 }
