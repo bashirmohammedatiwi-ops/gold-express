@@ -15,6 +15,7 @@ import {
   Row,
   Rows,
 } from "@/components/ui";
+import { MerchantAdvancePanel } from "@/features/advances/merchant-advance";
 import { MerchantEarlyPay } from "@/features/early-pay/merchant-early-pay";
 import { DuesPanel } from "@/features/payouts/dues-panel";
 import { NewPayoutDialog } from "@/features/payouts/new-payout-dialog";
@@ -69,6 +70,7 @@ export default function MerchantMoneyPage() {
     >
       <MerchantPayouts merchantId={id} />
       <MerchantEarlyPay merchantId={id} />
+      <MerchantAdvancePanel merchantId={id} />
       <DuesPanel merchantId={id} />
       {paying && balance && (
         <NewPayoutDialog

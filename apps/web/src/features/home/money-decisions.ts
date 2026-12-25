@@ -13,6 +13,7 @@ import {
 import { waitsFor } from "@/features/transfers/transfer-list";
 import { formatNumber } from "@/lib/format";
 import {
+  advancesQuery,
   earlyPaysQuery,
   expensesQuery,
   ledgerChecksQuery,
@@ -111,6 +112,14 @@ const LOOKS = {
     action: "راجعها",
     href: () => "/early-pay?view=requested",
   },
+  advances: {
+    icon: HandCoins,
+    tone: "warn",
+    title: "طلبات سلف لتجار",
+    detail: "معها رأي الفرع والسقف المحسوب",
+    action: "راجعها",
+    href: () => "/advances?view=requested",
+  },
 } as const satisfies Record<
   string,
   Omit<Decision, "key" | "href"> & { href: (at: string) => string }
@@ -174,5 +183,10 @@ function useCounts(branchId: string | number): Record<Subject, string | null> {
     ),
     earlyPaused: useWaiting(earlyPaysQuery({ view: "paused" }), decidesEarly, hasActions),
     earlyRequested: useWaiting(earlyPaysQuery({ view: "requested" }), decidesEarly, hasActions),
+    advances: useWaiting(
+      advancesQuery({ view: "requested" }),
+      isWhole && can(me, "advances.decide"),
+      ({ actions }) => actions.includes("approve"),
+    ),
   };
 }

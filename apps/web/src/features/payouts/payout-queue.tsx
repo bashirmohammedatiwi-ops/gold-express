@@ -26,6 +26,7 @@ import {
   Toggle,
   WorkColumns,
 } from "@/components/ui";
+import { AdvancesToPay } from "@/features/advances/advances-to-pay";
 import { MoneyTabs } from "@/features/cash/money-tabs";
 import { useFilters } from "@/lib/filters";
 import { formatDeadline, formatMoment, formatNumber } from "@/lib/format";
@@ -75,6 +76,7 @@ export function PayoutQueue() {
         )
       }
     >
+      <AdvancesToPay branchId={filters.branchId} />
       <div className="flex flex-wrap gap-2.5">
         {PAYOUT_VIEW_CODES.map((code) => (
           <Toggle

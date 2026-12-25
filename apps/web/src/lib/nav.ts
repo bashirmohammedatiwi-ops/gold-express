@@ -71,6 +71,7 @@ const MONEY_TABS: readonly Tab[] = [
   },
   ...BOX_TABS,
   { href: "/early-pay", label: "الدفع عند التسليم", needsAny: ["early_pay.decide"] },
+  { href: "/advances", label: "السلف", needsAny: ["advances.decide"] },
   {
     href: "/ledger-checks",
     label: "الفحص الليلي",

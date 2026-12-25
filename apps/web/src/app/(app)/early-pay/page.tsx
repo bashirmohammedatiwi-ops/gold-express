@@ -2,6 +2,7 @@
 
 import { EARLY_PAY_VIEW_LABELS, EARLY_PAY_VIEWS, type EarlyPayView } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { CompanyLimitPanel } from "@/components/company-limit-panel";
 import { Page } from "@/components/page";
 import {
   type DotTone,
@@ -15,7 +16,6 @@ import {
 } from "@/components/ui";
 import { MoneyTabs } from "@/features/cash/money-tabs";
 import { EarlyPayWork } from "@/features/early-pay/early-pay-work";
-import { LimitPanel } from "@/features/early-pay/limit-panel";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
 import { earlyPaysQuery } from "@/lib/money-queries";
@@ -39,7 +39,13 @@ export default function EarlyPayPage() {
       header={<MoneyTabs />}
       download={{ name: "early-pays", filters: { view } }}
     >
-      <LimitPanel />
+      <CompanyLimitPanel
+        path="early-pay-limit"
+        permission="early_pay.decide"
+        question="حدد سقف الشركة حتى يعمل الدفع عند التسليم"
+        about="أكثر ما تدفعه الشركة للتجار كلهم قبل أن يصل نقدهم"
+        effect="خفضه لا يوقف من يعمل، ويمنع منح سقف جديد فوقه"
+      />
       <div className="flex flex-wrap gap-2.5">
         {EARLY_PAY_VIEWS.map((code) => (
           <Toggle

@@ -1,5 +1,7 @@
 /** قراءات المال. تتجدد وحدها لأن المحاسب والمدير يعملان على الشيء نفسه */
 import type {
+  Advance,
+  AdvanceDetail,
   BoxCheck,
   BoxFlag,
   BoxMove,
@@ -14,6 +16,7 @@ import type {
   EarlyPay,
   Expense,
   LedgerCheck,
+  MerchantAdvance,
   MerchantBalance,
   MerchantEarlyPay,
   Payable,
@@ -82,10 +85,21 @@ export const merchantEarlyPayQuery = (merchantId: number) =>
   });
 
 export const earlyPaysQuery = (filters: Filters) => listQuery<EarlyPay>("early-pays", filters);
-export const earlyPayLimitQuery = queryOptions({
-  queryKey: ["early-pay-limit"],
-  queryFn: () => api<CompanyLimit>("/early-pay-limit"),
-});
+export const companyLimitQuery = (path: "early-pay-limit" | "advance-limit") =>
+  queryOptions({ queryKey: [path], queryFn: () => api<CompanyLimit>(`/${path}`) });
+
+export const advancesQuery = (filters: Filters) => listQuery<Advance>("advances", filters);
+export const advanceQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["advance", id],
+    queryFn: () => api<AdvanceDetail>(`/advances/${id}`),
+    ...LIVE,
+  });
+export const merchantAdvanceQuery = (merchantId: number) =>
+  queryOptions({
+    queryKey: ["merchant", merchantId, "advance"],
+    queryFn: () => api<MerchantAdvance>(`/merchants/${merchantId}/advance`),
+  });
 
 export const transfersQuery = (filters: Filters) => listQuery<Transfer>("cash-transfers", filters);
 export const transferQuery = (id: number) =>
