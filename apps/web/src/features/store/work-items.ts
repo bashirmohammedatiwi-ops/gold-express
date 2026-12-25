@@ -1,0 +1,64 @@
+import type { ScanKind, StoreWorkItem } from "@dahab/shared";
+import type { DotTone } from "@/components/ui";
+import type { StartScan } from "@/features/scan/use-start-scan";
+import { formatMoment, formatNumber } from "@/lib/format";
+
+/** خروج الصباح في قائمته، وكل ما عداه عمل الآن */
+export const isMorning = ({ kind }: StoreWorkItem): boolean => kind === "go_out";
+
+const TITLES: Partial<Record<ScanKind, (subject: string) => string>> = {
+  arrive: (from) => `استلم من ${from}`,
+  receive: () => "أدخل ما وصل من التجار",
+  load: (to) => `حمّل إلى ${to}`,
+  go_out: (courier) => `خرّج ${courier}`,
+  to_merchant: (merchant) => `سلّم راجع ${merchant}`,
+  stocktake: () => "جرد المخزن",
+};
+export const titleOf = ({ kind, subject }: StoreWorkItem): string =>
+  TITLES[kind]?.(subject ?? "") ?? "";
+
+export function detailOf({ kind, waiting, done, at, isLate, subjectId }: StoreWorkItem): string {
+  if (kind === "receive" && waiting === 0) return "افتحه لما يجلبه التاجر بنفسه";
+  const count =
+    done === 0
+      ? `${formatNumber(waiting)} شحنة`
+      : waiting === 0
+        ? kind === "arrive"
+          ? `وصلت كلها: ${formatNumber(done)}. أغلق المطابقة`
+          : `حُمّلت كلها: ${formatNumber(done)}. بقي انطلاقها`
+        : `${formatNumber(done)} من ${formatNumber(done + waiting)}`;
+  const when = at && `${isLate ? "تأخرت عن موعدها" : "موعدها"} ${formatMoment(at)}`;
+  const trip = kind === "load" && subjectId === null ? "لم تُفتح لها رحلة" : null;
+  return [count, when, trip].filter(Boolean).join("، ");
+}
+
+export const dotOf = ({ isLate, done }: StoreWorkItem): DotTone =>
+  isLate ? "bad" : done > 0 ? "warn" : "none";
+
+/** يمكن العمل عليه الآن. الرحلة التي لم يحن موعدها تنتظر */
+export const isReady = ({ kind, at, waiting, done }: StoreWorkItem): boolean =>
+  kind === "arrive" ? done > 0 || (at !== null && new Date(at) <= new Date()) : waiting + done > 0;
+
+/** ما يفتحه الضغط: مسح، أو الرحلة نفسها إذا اكتملت، أو رحلة جديدة لوجهة بلا رحلة */
+export type WorkStep =
+  | { is: "scan"; body: StartScan; back: string }
+  | { is: "open"; href: string }
+  | { is: "new_trip"; toBranchId: number };
+
+export function stepOf(item: StoreWorkItem, branchId: number): WorkStep {
+  const { kind, subjectId, toBranchId, waiting } = item;
+  const base = { kind, branchId };
+  if (kind === "load" || kind === "arrive") {
+    if (subjectId === null) return { is: "new_trip", toBranchId: toBranchId ?? 0 };
+    const trip = `/trips/${subjectId}`;
+    if (waiting === 0) return { is: "open", href: trip };
+    return { is: "scan", body: { ...base, tripId: Number(subjectId) }, back: trip };
+  }
+  const subject =
+    subjectId === null
+      ? {}
+      : kind === "go_out"
+        ? { courierId: subjectId }
+        : { merchantId: Number(subjectId) };
+  return { is: "scan", body: { ...base, ...subject }, back: "/store" };
+}
