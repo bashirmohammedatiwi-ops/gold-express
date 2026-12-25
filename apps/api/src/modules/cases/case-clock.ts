@@ -10,9 +10,11 @@ import {
   TOP_LEVEL,
   WAITING_HOURS,
 } from "@dahab/shared";
-import { and, asc, eq, isNull, lt, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, ne, or, type SQL, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
 import { cases, compensations, scans, shipments } from "../../db/schema/index.ts";
+import { allOf, BATCH, drain } from "../../lib/in-turn.ts";
+import { workplaceOf } from "../../lib/workplace.ts";
 import type { CompensationsService } from "../compensations/compensations.service.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
@@ -21,8 +23,6 @@ import { OWNER_LEFT, postFor } from "./case-owner.ts";
 import { resumed } from "./case-steps.service.ts";
 import { openShipmentCase } from "./shipment-cases.ts";
 
-/** ما يُعالج في كل دورة. الباقي في التي بعدها */
-const BATCH = 200;
 const HOUR = 3_600_000;
 
 const ago = (hours: number) => new Date(Date.now() - hours * HOUR);
@@ -40,12 +40,7 @@ export class CaseClock {
 
   /** كل دقيقة */
   async tick(): Promise<void> {
-    await this.#each(await this.#casesWhere(OWNER_LEFT), OWNER_LEFT, passToAnother);
     const waited = and(eq(cases.stage, "waiting"), lt(cases.waitingSince, ago(WAITING_HOURS)));
-    await this.#each(await this.#casesWhere(waited), waited, async (tx, id) => {
-      await saveCase(tx, id, resumed(await lockCase(tx, id)));
-      await addEvent(tx, id, "waited_long", null);
-    });
     const late = and(
       isNull(cases.closedAt),
       lt(cases.dueAt, new Date()),
@@ -53,130 +48,86 @@ export class CaseClock {
       ne(cases.stage, "waiting"),
       ne(cases.stage, "decided"),
     );
-    await this.#each(await this.#casesWhere(late), late, escalate);
+    await allOf(
+      () => this.#each(OWNER_LEFT, passToAnother),
+      () => this.#each(waited, resumeWaiting),
+      () => this.#each(late, escalate),
+    );
   }
 
   /** كل ساعة: ما مدته أيام */
   async hourly(): Promise<void> {
-    for (const { id, note } of await this.#silent()) {
-      await this.#forShipment(id, async (tx, row) => {
-        await openShipmentCase(tx, row, { kind: "missing", actor: null, note });
-      });
-    }
-    for (const { id } of await this.#lateReturns()) {
-      await this.#forShipment(id, async (tx, row) => {
-        const note = "تأكد راجعها ولم تصل تاجرها ضمن المدة";
-        await openShipmentCase(tx, row, { kind: "late_return", actor: null, note });
-      });
-    }
-    for (const { id } of await this.#searchedEnough()) {
-      await this.#forShipment(id, (tx, row) =>
-        this.#operations.declareLost(tx, row, "انتهت مدة البحث ولم تُمسح"),
-      );
-    }
-    for (const id of await this.#unanswered()) await this.#compensations.payUnanswered(id);
-  }
-
-  #casesWhere(where: SQL | undefined): Promise<{ id: number }[]> {
-    return this.#db.asSystem((tx) =>
-      tx.select({ id: cases.id }).from(cases).where(where).orderBy(asc(cases.dueAt)).limit(BATCH),
+    await allOf(
+      () => this.#eachShipment(SILENT, reportSilent),
+      () => this.#eachShipment(LATE_RETURN, reportLateReturn),
+      () =>
+        this.#eachShipment(SEARCHED_ENOUGH, (tx, row) =>
+          this.#operations.declareLost(tx, row, "انتهت مدة البحث ولم تُمسح"),
+        ),
+      () =>
+        drain(
+          (after) => this.#unanswered(after),
+          ({ id }) => this.#compensations.payUnanswered(id),
+        ),
     );
   }
 
   /** كل قضية في معاملتها. ما تغيّر بعد أن قُرئ، أو أخذه سيرفر آخر، يُتخطى */
-  async #each(
-    found: { id: number }[],
-    still: SQL | undefined,
-    act: (tx: Tx, id: number) => Promise<void>,
+  #each(where: SQL | undefined, act: (tx: Tx, id: number) => Promise<void>): Promise<void> {
+    return drain(
+      (after) =>
+        this.#db.asSystem((tx) =>
+          tx
+            .select({ id: cases.id })
+            .from(cases)
+            .where(and(where, gt(cases.id, after)))
+            .orderBy(asc(cases.id))
+            .limit(BATCH),
+        ),
+      ({ id }) =>
+        this.#db.asSystem(async (tx) => {
+          const [row] = await tx
+            .select({ id: cases.id })
+            .from(cases)
+            .where(and(eq(cases.id, id), where))
+            .for("update", { skipLocked: true });
+          if (row) await act(tx, id);
+        }),
+    );
+  }
+
+  /** القفل لا يرى قضية فتحها سيرفر آخر قبله بلحظة، فيُفحص الشرط كله مرة ثانية بعده */
+  #eachShipment(
+    where: SQL | undefined,
+    act: (tx: Tx, row: ShipmentRow) => Promise<unknown>,
   ): Promise<void> {
-    for (const { id } of found) {
-      await this.#db.asSystem(async (tx) => {
-        const [row] = await tx
-          .select({ id: cases.id })
-          .from(cases)
-          .where(and(eq(cases.id, id), still))
-          .for("update", { skipLocked: true });
-        if (row) await act(tx, id);
-      });
-    }
-  }
-
-  async #forShipment(id: number, act: (tx: Tx, row: ShipmentRow) => Promise<void>) {
-    await this.#db.asSystem(async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(shipments)
-        .where(and(eq(shipments.id, id), IS_WITH_US))
-        .for(SHIPMENT_LOCK, { skipLocked: true });
-      if (row) await act(tx, row);
-    });
-  }
-
-  /** في مخزن أو رحلة، ولم يمسحها أحد منذ المدة. ما مع المندوب يحكمه مسح الإقفال */
-  #silent() {
-    const hours = ruleOf("silentHours");
-    return this.#db.asSystem((tx) =>
-      tx
-        .select({ id: shipments.id, note: sql<string>`${hours} || ' ساعة بلا أي مسح'` })
-        .from(shipments)
-        .where(
-          and(
-            sql`${shipments.status} in ('at_warehouse', 'in_transit')`,
-            sql`${shipments.statusChangedAt} < now() - make_interval(hours => ${hours})`,
-            sql`not exists (select 1 from ${scans} where ${scans.shipmentId} = ${shipments.id}
-              and ${scans.refusal} is null
-              and ${scans.at} > now() - make_interval(hours => ${hours}))`,
-            hasNoOpen("missing"),
-          ),
-        )
-        .orderBy(asc(shipments.id))
-        .limit(BATCH),
+    return drain(
+      (after) =>
+        this.#db.asSystem((tx) =>
+          tx
+            .select({ id: shipments.id })
+            .from(shipments)
+            .where(and(where, gt(shipments.id, after)))
+            .orderBy(asc(shipments.id))
+            .limit(BATCH),
+        ),
+      ({ id }) =>
+        this.#db.asSystem(async (tx) => {
+          const isIt = eq(shipments.id, id);
+          const [free] = await tx
+            .select({ id: shipments.id })
+            .from(shipments)
+            .where(isIt)
+            .for(SHIPMENT_LOCK, { skipLocked: true });
+          if (!free) return;
+          const [row] = await tx.select().from(shipments).where(and(isIt, where));
+          if (row) await act(tx, row);
+        }),
     );
   }
 
-  #lateReturns() {
+  #unanswered(after: number): Promise<{ id: number }[]> {
     return this.#db.asSystem((tx) =>
-      tx
-        .select({ id: shipments.id })
-        .from(shipments)
-        .where(
-          and(
-            sql`${shipments.status} in ('at_warehouse', 'in_transit')`,
-            eq(shipments.direction, "return"),
-            sql`(select max(e.at) from shipment_events e
-              where e.shipment_id = ${shipments.id} and e.type = 'confirm_return')
-              < now() - make_interval(days => ${ruleOf("lateReturnDays")})`,
-            hasNoOpen("missing"),
-            hasNoOpen("late_return"),
-          ),
-        )
-        .orderBy(asc(shipments.id))
-        .limit(BATCH),
-    );
-  }
-
-  /** العد من فتح القضية، ولا توقفه عطلة ولا موظف */
-  #searchedEnough() {
-    return this.#db.asSystem((tx) =>
-      tx
-        .select({ id: shipments.id })
-        .from(cases)
-        .innerJoin(shipments, eq(shipments.id, cases.shipmentId))
-        .where(
-          and(
-            eq(cases.kind, "missing"),
-            isNull(cases.closedAt),
-            IS_WITH_US,
-            sql`${cases.openedAt} < now() - make_interval(hours => ${ruleOf("lossHours")})`,
-          ),
-        )
-        .orderBy(asc(shipments.id))
-        .limit(BATCH),
-    );
-  }
-
-  async #unanswered(): Promise<number[]> {
-    const rows = await this.#db.asSystem((tx) =>
       tx
         .selectDistinct({ id: compensations.id })
         .from(compensations)
@@ -189,24 +140,28 @@ export class CaseClock {
           ),
         )
         .where(
-          or(
-            and(
-              eq(compensations.status, "approved"),
-              lt(compensations.payBy, new Date()),
-              isNull(cases.id),
-            ),
-            and(
-              sql`${compensations.status} in ('approved', 'paid')`,
-              lt(cases.openedAt, ago(FOUND_ANSWER_DAYS * 24)),
+          and(
+            gt(compensations.id, after),
+            or(
+              and(
+                eq(compensations.status, "approved"),
+                lt(compensations.payBy, new Date()),
+                isNull(cases.id),
+              ),
+              and(
+                sql`${compensations.status} in ('approved', 'paid')`,
+                lt(cases.openedAt, ago(FOUND_ANSWER_DAYS * 24)),
+              ),
             ),
           ),
         )
+        .orderBy(asc(compensations.id))
         .limit(BATCH),
     );
-    return rows.map(({ id }) => id);
   }
 }
 
+const IN_OUR_HANDS = sql`${shipments.status} in ('at_warehouse', 'in_transit')`;
 const IS_WITH_US = sql`${shipments.status} in
   ('picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery')`;
 
@@ -220,6 +175,48 @@ const ruleOf = (rule: "silentHours" | "lateReturnDays" | "lossHours") =>
     (select (w.rules ->> ${rule})::int from work_rules w where w.branch_id = ${shipments.currentBranchId}),
     (select (w.rules ->> ${rule})::int from work_rules w where w.branch_id is null),
     ${INITIAL_WORK_RULES[rule]}::int)`;
+
+/** في مخزن أو رحلة، ولم يمسحها أحد منذ المدة. ما مع المندوب يحكمه مسح الإقفال */
+const SILENT = and(
+  IN_OUR_HANDS,
+  sql`${shipments.statusChangedAt} < now() - make_interval(hours => ${ruleOf("silentHours")})`,
+  sql`not exists (select 1 from ${scans} where ${scans.shipmentId} = ${shipments.id}
+    and ${scans.refusal} is null
+    and ${scans.at} > now() - make_interval(hours => ${ruleOf("silentHours")}))`,
+  hasNoOpen("missing"),
+);
+const LATE_RETURN = and(
+  IN_OUR_HANDS,
+  eq(shipments.direction, "return"),
+  sql`(select max(e.at) from shipment_events e
+    where e.shipment_id = ${shipments.id} and e.type = 'confirm_return')
+    < now() - make_interval(days => ${ruleOf("lateReturnDays")})`,
+  hasNoOpen("missing"),
+  hasNoOpen("late_return"),
+);
+/** العد من فتح القضية، ولا توقفه عطلة ولا موظف */
+const SEARCHED_ENOUGH = and(
+  IS_WITH_US,
+  sql`exists (select 1 from ${cases} where ${cases.shipmentId} = ${shipments.id}
+    and ${cases.kind} = 'missing' and ${cases.closedAt} is null
+    and ${cases.openedAt} < now() - make_interval(hours => ${ruleOf("lossHours")}))`,
+);
+
+async function reportSilent(tx: Tx, row: ShipmentRow): Promise<void> {
+  const { rules } = await workplaceOf(tx, row.currentBranchId);
+  const note = `${rules.silentHours} ساعة بلا أي مسح`;
+  await openShipmentCase(tx, row, { kind: "missing", actor: null, note });
+}
+
+async function reportLateReturn(tx: Tx, row: ShipmentRow): Promise<void> {
+  const note = "تأكد راجعها ولم تصل تاجرها ضمن المدة";
+  await openShipmentCase(tx, row, { kind: "late_return", actor: null, note });
+}
+
+async function resumeWaiting(tx: Tx, id: number): Promise<void> {
+  await saveCase(tx, id, resumed(await lockCase(tx, id)));
+  await addEvent(tx, id, "waited_long", null);
+}
 
 async function escalate(tx: Tx, id: number): Promise<void> {
   const row = await lockCase(tx, id);

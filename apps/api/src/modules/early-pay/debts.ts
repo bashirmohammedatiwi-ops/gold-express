@@ -2,6 +2,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { earlyPays, merchantDebts, merchants } from "../../db/schema/index.ts";
+import { inTurn } from "../../lib/in-turn.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import { IS_RUNNING } from "../payouts/early-dues.ts";
@@ -47,14 +48,14 @@ async function pauseLongDebts(db: Db): Promise<void> {
       .where(IS_RUNNING),
   );
   // كل تاجر وحده، فلا تنتظر أقفالهم كلها معاملة واحدة
-  for (const { merchantId, branchId, since, decidedAt } of owing) {
-    await db.asSystem(async (tx) => {
+  await inTurn(owing, ({ merchantId, branchId, since, decidedAt }) =>
+    db.asSystem(async (tx) => {
       const { rules } = await workplaceOf(tx, branchId);
       const tooLongAt = new Date(since.getTime() + rules.earlyPayDebtDays * 86_400_000);
       // قررت الإدارة وهي ترى هذا الدين، فلا يوقفه النظام به مرة ثانية
       if (tooLongAt > new Date() || (decidedAt && tooLongAt < decidedAt)) return;
       await lockMerchantMoney(tx, merchantId);
       await pauseEarlyPay(tx, merchantId, "debt");
-    });
-  }
+    }),
+  );
 }

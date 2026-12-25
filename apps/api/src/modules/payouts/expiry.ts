@@ -3,6 +3,7 @@ import { and, eq, lt } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { payouts } from "../../db/schema/index.ts";
 import { writeAudit } from "../../lib/audit.ts";
+import { inTurn } from "../../lib/in-turn.ts";
 import { lockMerchantMoney, release } from "./dues.ts";
 
 const CLAIM_DAYS = 7;
@@ -18,8 +19,8 @@ export async function expireUnclaimed(db: Db): Promise<void> {
     tx.select({ id: payouts.id, merchantId: payouts.merchantId }).from(payouts).where(unclaimed),
   );
   // كل دفعة وحدها، فلا تنتظر مئات الأقفال معاملة واحدة
-  for (const { id, merchantId } of found) {
-    await db.asSystem(async (tx) => {
+  await inTurn(found, ({ id, merchantId }) =>
+    db.asSystem(async (tx) => {
       await lockMerchantMoney(tx, merchantId);
       const [row] = await tx
         .update(payouts)
@@ -35,6 +36,6 @@ export async function expireUnclaimed(db: Db): Promise<void> {
         branchId: row.branchId,
         after: { note: NOTE },
       });
-    });
-  }
+    }),
+  );
 }

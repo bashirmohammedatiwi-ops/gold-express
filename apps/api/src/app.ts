@@ -17,6 +17,7 @@ import { handleError } from "./http/error-handler.ts";
 import { type App, createServer, type Module, registerModules } from "./http/module.ts";
 import { Background } from "./lib/background.ts";
 import { forbidden } from "./lib/errors.ts";
+import { allOf } from "./lib/in-turn.ts";
 import { SessionsService } from "./modules/auth/sessions.service.ts";
 import { MODULES } from "./modules/index.ts";
 
@@ -60,10 +61,11 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   background.add({
     name: "clean_up",
     everyMs: CLEAN_UP_EVERY,
-    run: async () => {
-      await cleanUp(db);
-      await expireFiles(db, files);
-    },
+    run: () =>
+      allOf(
+        () => cleanUp(db),
+        () => expireFiles(db, files),
+      ),
   });
   app.addHook("onClose", async () => {
     await background.stop();

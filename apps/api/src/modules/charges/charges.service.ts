@@ -6,13 +6,14 @@ import {
   type ChargeStepBody,
   type chargeBody,
 } from "@dahab/shared";
-import { and, eq, isNotNull, lt, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { cases, charges, roles } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { allOf, BATCH, drain } from "../../lib/in-turn.ts";
 import { findPerson, type Person } from "../../lib/people.ts";
 import { dueAt } from "../../lib/workplace.ts";
 import { addEvent, type CaseRow, handOver, lockCase, saveCase } from "../cases/case-file.ts";
@@ -126,27 +127,29 @@ export class ChargesService {
 
   /** كل دقيقة: مهلة رد انتهت فيُقرر بلا رد، ومهلة اعتراض انتهت فيصير القرار نهائياً */
   async tick(): Promise<void> {
-    await this.#each("reply", async (tx, row) => {
-      await saveCharge(tx, row.id, { stage: "decision", dueAt: row.decideBy });
-      await addChargeEvent(tx, row.id, "no_reply", null);
-    });
-    await this.#each("objection", async (tx, row) => {
-      await saveCharge(tx, row.id, { stage: "consent", dueAt: null });
-      await addChargeEvent(tx, row.id, "accepted", null);
-    });
+    await allOf(
+      () => this.#each("reply", withoutReply),
+      () => this.#each("objection", becomeFinal),
+    );
   }
 
-  async #each(stage: "reply" | "objection", act: (tx: Tx, row: ChargeRow) => Promise<unknown>) {
+  #each(stage: "reply" | "objection", act: (tx: Tx, row: ChargeRow) => Promise<unknown>) {
     const ended = and(eq(charges.stage, stage), isNotNull(charges.dueAt), lt(charges.dueAt, NOW));
-    const found = await this.#db.asSystem((tx) =>
-      tx.select({ id: charges.id }).from(charges).where(ended).limit(BATCH),
-    );
-    for (const { id } of found) {
-      await this.#db.asSystem(async (tx) => {
+    const page = (after: number) =>
+      this.#db.asSystem((tx) =>
+        tx
+          .select({ id: charges.id })
+          .from(charges)
+          .where(and(ended, gt(charges.id, after)))
+          .orderBy(asc(charges.id))
+          .limit(BATCH),
+      );
+    return drain(page, ({ id }) =>
+      this.#db.asSystem(async (tx) => {
         const row = await lockCharge(tx, and(eq(charges.id, id), ended) as SQL);
         if (row) await act(tx, row);
-      });
-    }
+      }),
+    );
   }
 
   #audit(
@@ -169,7 +172,16 @@ export class ChargesService {
 }
 
 const NOW = sql`now()`;
-const BATCH = 200;
+
+async function withoutReply(tx: Tx, row: ChargeRow): Promise<void> {
+  await saveCharge(tx, row.id, { stage: "decision", dueAt: row.decideBy });
+  await addChargeEvent(tx, row.id, "no_reply", null);
+}
+
+async function becomeFinal(tx: Tx, row: ChargeRow): Promise<void> {
+  await saveCharge(tx, row.id, { stage: "consent", dueAt: null });
+  await addChargeEvent(tx, row.id, "accepted", null);
+}
 
 async function take(tx: Tx, actor: Actor, about: CaseRow, row: ChargeRow, body: ChargeStepBody) {
   switch (body.step) {
