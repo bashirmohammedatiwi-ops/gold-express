@@ -13,14 +13,10 @@
     "szepeviktor/phpstan-wordpress": "^2.0",
     "phpstan/extension-installer": "^1.4",
     "php-stubs/woocommerce-stubs": "^11.3",
-    "wp-cli/i18n-command": "^3.1",
-    "wp-cli/wp-cli": "^3.0"
+    "wp-cli/wp-cli-bundle": "^3.0"
   },
   "scripts": {
-    "check": [
-      "phpcs -q",
-      "phpstan analyse --no-progress --memory-limit=1G"
-    ],
+    "check": ["phpcs -q", "phpstan analyse --no-progress --memory-limit=1G"],
     "test": "phpunit",
     "texts": "wp i18n make-php dahab-express/languages"
   },

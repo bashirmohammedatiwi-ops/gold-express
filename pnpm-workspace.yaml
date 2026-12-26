@@ -2,6 +2,7 @@ packages:
   - "apps/*"
   - "packages/*"
   - "mobile/e2e"
+  - "integrations/woocommerce/e2e"
 
 catalog:
   zod: 4.6.7
