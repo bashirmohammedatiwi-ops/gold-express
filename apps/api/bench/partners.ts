@@ -61,10 +61,12 @@ async function measurePayout(cashier: string, merchantId: number) {
   await call(cashier, "POST", `/api/payouts/${id}/cancel`, { note: "قياس" });
 }
 
-/** أول تجار الفرع شريك، وألف غيره يصيرون تجاره في فرعه */
+/** أول تاجر في الفرع بلا دفعة مفتوحة شريك، وألف غيره يصيرون تجاره في فرعه */
 async function gather(): Promise<number> {
   const { rows } = await owner.query<{ id: number }>(
-    "select id from merchants where branch_id = $1 and is_active order by id limit 1",
+    `select id from merchants m where branch_id = $1 and is_active
+       and not exists (select from payouts p where p.merchant_id = m.id and p.ended_at is null)
+     order by id limit 1`,
     [BRANCH],
   );
   const partnerId = rows[0]?.id;
