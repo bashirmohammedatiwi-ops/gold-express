@@ -1,12 +1,11 @@
-/** يرسم الملفات واحداً بعد واحد في خيط مستقل، فلا تأخذ التنزيلات معالجات السيرفر من العمل اليومي */
-import { Worker } from "node:worker_threads";
+/** يرسم ملفات التنزيل، والطويل منها أجزاء في ملف واحد مضغوط */
 import { EXPORT_LIMITS } from "@dahab/shared";
 import { zipSync } from "fflate";
-import { AppError } from "../lib/errors.ts";
+import { inWorker, Turns } from "../lib/turns.ts";
 import type { ExportFormat } from "./definition.ts";
 import { type ExportDocument, facts, type Sheet } from "./document.ts";
 
-/** ملفات تنتظر دورها في السيرفر الواحد. بعدها نطلب من المستخدم أن يعيد المحاولة */
+/** ملفات تنتظر دورها في السيرفر الواحد */
 const MAX_WAITING = 20;
 
 export interface RenderedFile {
@@ -15,21 +14,10 @@ export interface RenderedFile {
 }
 
 export class Renderer {
-  #waiting = 0;
-  #last: Promise<unknown> = Promise.resolve();
+  readonly #turns = new Turns(MAX_WAITING, "تنزيلات كثيرة الآن. حاول بعد دقيقة");
 
-  async render(document: ExportDocument, format: ExportFormat): Promise<RenderedFile> {
-    if (this.#waiting >= MAX_WAITING) {
-      throw new AppError(503, "exports_busy", "تنزيلات كثيرة الآن. حاول بعد دقيقة");
-    }
-    this.#waiting += 1;
-    const turn = this.#last.then(() => renderAll(document, format));
-    this.#last = turn.catch(() => undefined);
-    try {
-      return await turn;
-    } finally {
-      this.#waiting -= 1;
-    }
+  render(document: ExportDocument, format: ExportFormat): Promise<RenderedFile> {
+    return this.#turns.take(() => renderAll(document, format));
   }
 }
 
@@ -69,13 +57,5 @@ const totalsOf = ({ title, columns, rows, totals }: Sheet): Sheet =>
     ...columns.map(({ label }, i) => [`مجموع ${label}`, totals?.[i] ?? null] as const),
   ]);
 
-function renderOne(document: ExportDocument, format: ExportFormat): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./render.worker.ts", import.meta.url), {
-      workerData: { document, format },
-    });
-    worker.once("message", (file: Uint8Array) => resolve(Buffer.from(file)));
-    worker.once("error", reject);
-    worker.once("exit", (code) => reject(new Error(`export worker stopped with code ${code}`)));
-  });
-}
+const renderOne = (document: ExportDocument, format: ExportFormat): Promise<Buffer> =>
+  inWorker(new URL("./render.worker.ts", import.meta.url), { document, format });

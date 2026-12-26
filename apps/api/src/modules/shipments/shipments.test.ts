@@ -569,16 +569,6 @@ describe("البحث والهاتف والملصق", () => {
     expect(log[0]).toMatchObject({ action: "shipment.phone_revealed", entityLabel: number });
   });
 
-  test("الملصق لا ينفذ نصاً كتبه التاجر، ولا يكشف الهاتف", async () => {
-    const { number } = await create({ address: "<script>alert(1)</script> شارع" });
-    const res = await w.call(najafOps, "GET", `/api/labels?numbers=${number}`);
-    expect(res.headers["content-type"]).toContain("text/html");
-    expect(res.body).toContain("&lt;script&gt;");
-    expect(res.body).not.toContain("<script>");
-    expect(res.body).not.toContain("07701234567");
-    expect(res.body.match(/<svg/g)).toHaveLength(2);
-  });
-
   test("القائمة على دفعات بلا تكرار", async () => {
     const earlier = await find(mosulManager, `merchantId=${mosulShop}`);
     await Promise.all(

@@ -183,10 +183,12 @@ export const shipmentListSchema = z.object({
 });
 export type ShipmentList = z.infer<typeof shipmentListSchema>;
 
-export const labelsQuery = z.object({
-  numbers: z
-    .string()
-    .transform((v) => [...new Set(v.split(","))])
-    .refine((v) => v.length <= 100, "100 ملصق كحد أقصى")
-    .refine((v) => v.every(isShipmentNumber), "رقم شحنة غير صحيح"),
-});
+export const LABELS_AT_ONCE = 500;
+const labelNumbers = z
+  .string()
+  .transform((v) => [...new Set(v.split(","))])
+  .refine((v) => v.length <= 100, "100 ملصق كحد أقصى")
+  .refine((v) => v.every(isShipmentNumber), "رقم شحنة غير صحيح");
+export const labelsQuery = z.object({ numbers: labelNumbers });
+/** بلا أرقام: كل ما ينتظر الاستلام في متاجره */
+export const ownLabelsQuery = z.object({ numbers: labelNumbers.optional() });

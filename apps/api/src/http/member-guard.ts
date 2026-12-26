@@ -33,10 +33,11 @@ export const memberSignedIn = async (request: FastifyRequest) => {
   memberAuthOf(request);
 };
 
-/** يعمل عند تاجر، وله هذه الصلاحية */
-export const allowMember = (power: MemberPower) => [
+/** يعمل عند تاجر، وله واحدة من هذه الصلاحيات على الأقل */
+export const allowMember = (...anyOf: [MemberPower, ...MemberPower[]]) => [
   memberSignedIn,
   async (request: FastifyRequest) => {
-    if (!memberCan(memberOf(request), power)) throw forbidden("ليست لديك صلاحية");
+    const member = memberOf(request);
+    if (!anyOf.some((power) => memberCan(member, power))) throw forbidden("ليست لديك صلاحية");
   },
 ];

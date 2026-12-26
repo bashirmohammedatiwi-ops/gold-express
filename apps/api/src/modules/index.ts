@@ -24,6 +24,7 @@ import { earlyPayModule } from "./early-pay/early-pay.routes.ts";
 import { expensesModule } from "./expenses/expenses.routes.ts";
 import { exportFilesModule } from "./export-files/export-files.routes.ts";
 import { followUpsModule } from "./follow-ups/follow-ups.routes.ts";
+import { labelsModule } from "./labels/labels.routes.ts";
 import { ledgerChecksModule } from "./ledger-checks/ledger-checks.routes.ts";
 import { merchantShipmentsModule } from "./merchant-shipments/merchant-shipments.routes.ts";
 import { merchantTeamModule } from "./merchant-team/merchant-team.routes.ts";
@@ -55,6 +56,7 @@ export const MODULES: readonly Module[] = [
   pricesModule,
   agreementsModule,
   shipmentsModule,
+  labelsModule,
   merchantShipmentsModule,
   workRulesModule,
   tripsModule,

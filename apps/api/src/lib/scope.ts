@@ -95,6 +95,10 @@ export const branchNameOf = <C extends PgColumn>(column: C) =>
     C["_"]["notNull"] extends true ? string : string | null
   >`(select d.name from branch_directory d where d.id = ${qualified(column)})`;
 
+/** رمزه القصير، يُكتب كبيراً على الملصق */
+export const branchCodeOf = (column: PgColumn) =>
+  sql<string | null>`(select d.code from branch_directory d where d.id = ${qualified(column)})`;
+
 /** فرع يختاره المستخدم وجهة، ولو كان خارج نطاقه. null إذا لم يوجد أو توقف */
 export async function openBranchName(tx: Tx, id: number): Promise<string | null> {
   const { rows } = await tx.execute<{ name: string }>(

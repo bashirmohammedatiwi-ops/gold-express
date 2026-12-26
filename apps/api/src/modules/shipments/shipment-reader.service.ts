@@ -1,22 +1,19 @@
-/** قراءة الشحنات: البحث والملف والهاتف والملصقات */
+/** قراءة الشحنات: البحث والملف والهاتف */
 import {
-  FINAL_STATUSES,
-  GOVERNORATES,
   isShipmentNumber,
-  maskPhone,
   normalizeIraqiMobile,
   type Shipment,
   type ShipmentList,
   type shipmentListQuery,
   toLatinDigits,
 } from "@dahab/shared";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { AppError, notFound } from "../../lib/errors.ts";
+import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import {
   branchIdsOfRegion,
@@ -88,11 +85,9 @@ function ofMerchantNamed(actor: Actor, name: string, slice: Slice): SQL[] {
 
 export class ShipmentReader {
   readonly #db: Db;
-  readonly #webOrigin: string;
 
-  constructor(db: Db, webOrigin: string) {
+  constructor(db: Db) {
     this.#db = db;
-    this.#webOrigin = webOrigin;
   }
 
   list(
@@ -161,43 +156,6 @@ export class ShipmentReader {
         branchId: actor.branchId ?? row.currentBranchId,
       });
       return { phone: row.recipientPhone, phone2: row.recipientPhone2 };
-    });
-  }
-
-  labels(actor: Actor, numbers: string[]) {
-    return this.#db.asActor(actor, async (tx) => {
-      const rows = await tx
-        .select({
-          row: shipments,
-          areaName: areas.name,
-          destinationCode: sql<string | null>`(select d.code from branch_directory d
-            where d.id = "shipments"."destination_branch_id")`,
-        })
-        .from(shipments)
-        .leftJoin(areas, eq(areas.id, shipments.areaId))
-        .where(and(inArray(shipments.number, numbers), shipmentsInScope(actor)))
-        .orderBy(asc(shipments.id));
-      if (rows.length !== numbers.length) throw notFound("بعض الشحنات");
-      // الملصق عليه المبلغ، ولا حاجة له بعد التسليم
-      if (rows.some(({ row }) => FINAL_STATUSES.includes(row.status))) {
-        throw new AppError(409, "already_final", "انتهت بعض هذه الشحنات، ولا تحتاج ملصقاً");
-      }
-      return rows.map(({ row, areaName, destinationCode }) => ({
-        number: row.number,
-        merchantName: row.merchantName,
-        reference: row.reference,
-        recipientName: row.recipientName,
-        phone: maskPhone(row.recipientPhone),
-        governorate: GOVERNORATES[row.governorate],
-        areaName,
-        destinationCode,
-        address: row.address,
-        codAmount: row.codAmount,
-        pieces: row.pieces,
-        allowOpen: row.allowOpen,
-        notes: row.notes,
-        trackingUrl: `${this.#webOrigin}/t/${row.trackingToken}`,
-      }));
     });
   }
 }

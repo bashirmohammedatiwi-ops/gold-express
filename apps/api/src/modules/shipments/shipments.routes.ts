@@ -1,6 +1,5 @@
-/** الشحنات وعملياتها وملصقاتها */
+/** الشحنات وعملياتها */
 import {
-  labelsQuery,
   numberParam,
   OPERATION_PERMISSIONS,
   operationBody,
@@ -16,7 +15,6 @@ import {
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
-import { labelsPage } from "./labels-page.ts";
 import { OperationsService } from "./operations.service.ts";
 import { ShipmentReader } from "./shipment-reader.service.ts";
 import { ShipmentWriter } from "./shipment-writer.service.ts";
@@ -24,8 +22,8 @@ import { shipmentExports } from "./shipments.exports.ts";
 
 export const shipmentsModule: Module = {
   name: "shipments",
-  register(app, { db, config, events, exporter }) {
-    const reader = new ShipmentReader(db, config.WEB_ORIGIN);
+  register(app, { db, events, exporter }) {
+    const reader = new ShipmentReader(db);
     const writer = new ShipmentWriter(db, events);
     const operations = new OperationsService(db, events);
     shipmentExports(app, exporter, reader);
@@ -95,21 +93,6 @@ export const shipmentsModule: Module = {
         schema: { body: quoteBody, response: { 200: quoteSchema } },
       },
       async (request) => writer.quote(actorOf(request), request.body),
-    );
-    app.get(
-      "/api/labels",
-      { onRequest: allow("shipments.read"), schema: { querystring: labelsQuery } },
-      async (request, reply) => {
-        const labels = await reader.labels(actorOf(request), request.query.numbers);
-        return reply
-          .type("text/html; charset=utf-8")
-          .header(
-            "content-security-policy",
-            "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'",
-          )
-          .header("x-frame-options", "SAMEORIGIN")
-          .send(labelsPage(labels));
-      },
     );
   },
 };
