@@ -13,7 +13,7 @@ import {
 import type { RequestMeta } from "../../lib/actor.ts";
 import { newToken, sha256 } from "../../lib/crypto.ts";
 import { notFound } from "../../lib/errors.ts";
-import type { Member } from "../../lib/member.ts";
+import type { Member, SignedMember } from "../../lib/member.ts";
 import { countRequest } from "../auth/request-rate.ts";
 import { IS_INVITED, IS_WORKING, loadMember, placesOf } from "./places.ts";
 
@@ -25,7 +25,7 @@ export interface MemberAuth {
   personId: string;
   phone: string;
   /** null حتى يختار التاجر الذي يعمل عنده */
-  member: Member | null;
+  member: SignedMember | null;
 }
 
 export class MemberSessions {

@@ -10,7 +10,7 @@ import {
   memberCan,
   type teamChangeBody,
 } from "@dahab/shared";
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import type { z } from "zod";
 import type { Tx } from "../../db/client.ts";
 import { merchantMemberStores, merchantMembers } from "../../db/schema/index.ts";
@@ -78,6 +78,7 @@ export async function assertRoom(tx: Tx, merchantId: number): Promise<void> {
     and(
       eq(merchantMembers.merchantId, merchantId),
       ne(merchantMembers.job, "owner"),
+      isNotNull(merchantMembers.phone),
       isNull(merchantMembers.stoppedAt),
     ),
   );

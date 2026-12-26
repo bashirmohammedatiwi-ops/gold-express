@@ -5,7 +5,7 @@ import { customerLookups, merchants } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import type { AuditEvent } from "../../lib/audit.ts";
 import { invalidField } from "../../lib/errors.ts";
-import type { Member } from "../../lib/member.ts";
+import type { SignedMember } from "../../lib/member.ts";
 import { merchantsInScope } from "../../lib/scope.ts";
 
 /** واحد منهما فقط له قيمة */
@@ -42,7 +42,7 @@ export const ourAsker = (actor: Actor): Asker => ({
 });
 
 /** ما يُكتب عن بحثه تراه الإدارة وحدها، لا صاحب التاجر في سجل فريقه */
-export const memberAsker = (member: Member): Asker => ({
+export const memberAsker = (member: SignedMember): Asker => ({
   by: { actorId: null, memberId: member.id },
   personId: member.personId,
   merchantName: async (_tx, merchantId) => {

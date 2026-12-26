@@ -47,8 +47,8 @@ export async function ownerOf(
         ),
       ),
   );
-  if (!owner) throw new AppError(409, "no_owner", "حساب المالك متوقف");
-  return owner;
+  if (!owner?.phone) throw new AppError(409, "no_owner", "حساب المالك متوقف");
+  return { ...owner, phone: owner.phone };
 }
 
 /** بعد أن يفعّل حسابه، من يغيّر رقمه من عندنا يستولي عليه */

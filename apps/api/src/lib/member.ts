@@ -1,10 +1,13 @@
-/** موظف التاجر الذي ينفذ الطلب. نوع غير Actor، فلا تقبله دالة تعمل باسم موظف في الشركة */
+/**
+ * من ينفذ الطلب عند التاجر: موظفه من تطبيقه، أو نظامه بمفتاح ربط.
+ * نوع غير Actor، فلا تقبله دالة تعمل باسم موظف في الشركة
+ */
 import type { Membership } from "@dahab/shared";
 
 export interface Member extends Membership {
   id: number;
-  personId: string;
   fullName: string;
+  /** لمفتاح الربط هاتف صاحب الحساب، لأن من نتصل به هو */
   phone: string;
   merchantId: number;
   merchantName: string;
@@ -14,4 +17,9 @@ export interface Member extends Membership {
   isMerchantActive: boolean;
   discountPerShipment: number;
   discountPerDay: number;
+}
+
+/** دخل بهاتفه، لا بمفتاح */
+export interface SignedMember extends Member {
+  personId: string;
 }

@@ -4,7 +4,7 @@ import { OWN_VIEW_CODES, OWN_VIEWS } from "@dahab/shared";
 import { onlyRow } from "../src/db/client.ts";
 import { NO_REQUEST } from "../src/lib/audit.ts";
 import { Events } from "../src/lib/events.ts";
-import type { Member } from "../src/lib/member.ts";
+import type { SignedMember } from "../src/lib/member.ts";
 import { memberAsker } from "../src/modules/customers/asker.ts";
 import { CustomerCardService } from "../src/modules/customers/customer-card.service.ts";
 import { OwnHandoversService } from "../src/modules/handovers/own-handovers.service.ts";
@@ -34,7 +34,7 @@ export async function measureMerchantApp() {
   );
   const [big] = rows;
   if (!big) throw new Error("the big merchant has no owner");
-  const member: Member = {
+  const member: SignedMember = {
     ...{ id: big.id, merchantId: big.merchantId, personId: "", phone: "", fullName: "" },
     ...{ merchantName: "", branchId: 100, isMerchantActive: true, job: "owner", powers: [] },
     ...{ allStores: true, storeIds: [], onlyOwn: false },
@@ -72,12 +72,12 @@ export async function measureMerchantApp() {
   const [ticket] = (await tickets.list(member, {})).items;
   await each("فتح طلب", () => tickets.get(member, ticket?.id ?? 0));
   await each("التعويضات", () => compensations.list(member, {}));
-  const service: Member = { ...member, job: "customer_service", allStores: false };
+  const service: SignedMember = { ...member, job: "customer_service", allStores: false };
   await each("طلبات يراها موظف متجر", () => tickets.list(service, {}));
   await measureCard(member);
 }
 
-async function measureCard(member: Member) {
+async function measureCard(member: SignedMember) {
   const card = new CustomerCardService(db, randomBytes(32));
   const { rows } = await owner.query<{ phone: string }>(
     "select recipient_phone as phone from shipments where status = 'returned' order by id desc limit 1",

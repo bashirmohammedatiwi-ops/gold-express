@@ -65,7 +65,9 @@ export async function addMerchantTeams(
 
   // الكل فعّل حسابه بكلمة السر نفسها
   const passwordHash = await hashPassword(password);
-  await tx.insert(merchantPeople).values(members.map(({ phone }) => ({ phone, passwordHash })));
+  await tx
+    .insert(merchantPeople)
+    .values(members.flatMap(({ phone }) => (phone ? [{ phone, passwordHash }] : [])));
   await tx
     .update(merchantMembers)
     .set({ personId: merchantPeople.id, joinedAt: new Date(), lastSeenAt: new Date() })

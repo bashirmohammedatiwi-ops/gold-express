@@ -3,7 +3,7 @@ import { INVITE_HOURS, type MemberPower, memberCan } from "@dahab/shared";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { merchantMemberStores, merchantMembers, merchants, stores } from "../../db/schema/index.ts";
-import type { Member } from "../../lib/member.ts";
+import type { Member, SignedMember } from "../../lib/member.ts";
 
 export type MemberRow = typeof merchantMembers.$inferSelect;
 
@@ -52,20 +52,16 @@ export async function storesOfMembers(
   return found;
 }
 
-/** null إذا لم يعد يعمل هناك */
-export async function loadMember(tx: Tx, id: number): Promise<Member | null> {
-  const [row] = await tx
-    .select({ member: merchantMembers, merchant: merchants })
-    .from(merchantMembers)
-    .innerJoin(merchants, eq(merchants.id, merchantMembers.merchantId))
-    .where(and(eq(merchantMembers.id, id), IS_WORKING));
-  if (!row || row.member.personId === null) return null;
-  const { member, merchant } = row;
+/** من صفه في فريق التاجر. phone منفصل، لأن المفتاح بلا هاتف */
+export async function memberFrom(
+  tx: Tx,
+  { member, merchant }: { member: MemberRow; merchant: typeof merchants.$inferSelect },
+  phone: string,
+): Promise<Member> {
   return {
     id: member.id,
-    personId: row.member.personId,
     fullName: member.fullName,
-    phone: member.phone,
+    phone,
     merchantId: merchant.id,
     merchantName: merchant.name,
     branchId: merchant.branchId,
@@ -73,11 +69,24 @@ export async function loadMember(tx: Tx, id: number): Promise<Member | null> {
     job: member.job,
     powers: member.powers,
     allStores: member.allStores,
-    storeIds: ((await storesOfMembers(tx, [id])).get(id) ?? []).map((store) => store.id),
+    storeIds: ((await storesOfMembers(tx, [member.id])).get(member.id) ?? []).map(({ id }) => id),
     onlyOwn: member.onlyOwn,
     discountPerShipment: member.discountPerShipment,
     discountPerDay: member.discountPerDay,
   };
+}
+
+/** null إذا لم يعد يعمل هناك */
+export async function loadMember(tx: Tx, id: number): Promise<SignedMember | null> {
+  const [row] = await tx
+    .select({ member: merchantMembers, merchant: merchants })
+    .from(merchantMembers)
+    .innerJoin(merchants, eq(merchants.id, merchantMembers.merchantId))
+    .where(and(eq(merchantMembers.id, id), IS_WORKING));
+  if (!row) return null;
+  const { personId, phone } = row.member;
+  if (personId === null || phone === null) return null;
+  return { ...(await memberFrom(tx, row, phone)), personId };
 }
 
 /** كما هو الآن في القاعدة. طلبه قد يصل بعد أن أُوقف أو أُغلقت عنه الصلاحية */

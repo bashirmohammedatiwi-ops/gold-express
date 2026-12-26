@@ -2,7 +2,7 @@
 import { type MemberPower, memberCan } from "@dahab/shared";
 import type { FastifyRequest } from "fastify";
 import { AppError, forbidden, unauthenticated } from "../lib/errors.ts";
-import type { Member } from "../lib/member.ts";
+import type { SignedMember } from "../lib/member.ts";
 import type { MemberAuth, MemberSessions } from "../modules/merchant-team/member-sessions.ts";
 
 declare module "fastify" {
@@ -22,7 +22,7 @@ export function memberAuthOf({ memberAuth }: FastifyRequest): MemberAuth {
   if (!memberAuth) throw unauthenticated();
   return memberAuth;
 }
-export function memberOf(request: FastifyRequest): Member {
+export function memberOf(request: FastifyRequest): SignedMember {
   const { member } = memberAuthOf(request);
   if (!member) throw new AppError(403, "choose_place", "اختر أين تعمل أولاً");
   return member;

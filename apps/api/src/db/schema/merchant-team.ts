@@ -38,7 +38,8 @@ export const merchantMembers = pgTable(
       .references(() => merchants.id),
     personId: uuid("person_id").references(() => merchantPeople.id),
     fullName: text("full_name").notNull(),
-    phone: text("phone").notNull(),
+    /** فارغ لمفتاح الربط: يعمل كموظف، ولا يدخل به شخص */
+    phone: text("phone"),
     job: text("job", { enum: MEMBER_JOBS }).notNull(),
     powers: text("powers").array().$type<OptionalPower[]>().notNull(),
     allStores: boolean("all_stores").notNull(),
@@ -64,6 +65,11 @@ export const merchantMembers = pgTable(
     check(
       "merchant_members_joined_as_someone",
       sql`(${t.joinedAt} is null) = (${t.personId} is null)`,
+    ),
+    check(
+      "merchant_members_key_is_no_person",
+      sql`${t.phone} is not null
+        or (${t.personId} is null and ${t.inviteEndsAt} is null and ${t.job} <> 'owner')`,
     ),
     check(
       "merchant_members_stop_has_reason",

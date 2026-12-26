@@ -6,28 +6,32 @@ import {
   type TeamMember,
   workSentences,
 } from "@dahab/shared";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { merchantMembers } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 import { type MemberRow, storesOfMembers } from "./places.ts";
 
 export interface TeamRow {
-  row: MemberRow;
+  row: MemberRow & { phone: string };
   stores: { id: number; name: string }[];
 }
 
+/** الأشخاص وحدهم. مفاتيح الربط لها صفحتها */
 export async function readTeam(tx: Tx, merchantId: number): Promise<TeamRow[]> {
   const rows = await tx
     .select()
     .from(merchantMembers)
-    .where(eq(merchantMembers.merchantId, merchantId))
+    .where(and(eq(merchantMembers.merchantId, merchantId), isNotNull(merchantMembers.phone)))
     .orderBy(asc(merchantMembers.id));
   const stores = await storesOfMembers(
     tx,
     rows.map(({ id }) => id),
   );
-  return rows.map((row) => ({ row, stores: stores.get(row.id) ?? [] }));
+  return rows.map((row) => ({
+    row: { ...row, phone: row.phone ?? "" },
+    stores: stores.get(row.id) ?? [],
+  }));
 }
 
 export const membershipOf = ({ row, stores }: TeamRow): Membership => ({
