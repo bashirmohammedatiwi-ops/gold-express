@@ -38,7 +38,7 @@ class AccountScreen extends ConsumerWidget {
           if (now.can(MemberPower.accountOwn))
             LineRow(
               title: 'قواعد متجري',
-              note: 'نوافق عنك على تخفيض بسيط، وفتح الطرد',
+              note: 'السعر، والفتح، ومن يستلم مالك',
               mark: const Icon(LucideIcons.listChecks),
               onTap: () => context.go('/account/rules'),
             ),

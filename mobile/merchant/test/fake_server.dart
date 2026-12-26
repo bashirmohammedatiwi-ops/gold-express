@@ -108,6 +108,42 @@ const areas = [
   {'id': 13, 'name': 'حي الحسين', 'governorate': 'karbala'},
 ];
 
+Json money({Json over = const {}}) => {
+  'available': 2150000,
+  'waiting': 620000,
+  'held': 0,
+  'reserved': 0,
+  'owes': 0,
+  'due': 2770000,
+  'expected': 0,
+  'branchName': 'فرع النجف',
+  'minimum': 50000,
+  'replyBy': '2026-12-28T09:00:00Z',
+  'open': null,
+  'destination': {'method': 'at_branch', 'receivers': <String>[], 'heldUntil': null},
+  ...over,
+};
+
+Json payout({int id = 2042, String status = 'requested', Json over = const {}}) => {
+  'id': id,
+  'status': status,
+  'method': 'at_branch',
+  'amount': 2150000,
+  'lineCount': 43,
+  'cash': 2365000,
+  'fee': 215000,
+  'at': '2026-12-26T07:00:00Z',
+  'replyBy': null,
+  'paidAt': null,
+  'askedByName': 'رنا سالم',
+  'receiverName': null,
+  'reason': null,
+  'ownerBy': null,
+  'mayCancel': true,
+  'mayConfirm': false,
+  ...over,
+};
+
 Json shipment({String number = '260000001', Json over = const {}}) => {
   'number': number,
   'reference': null,
@@ -270,6 +306,8 @@ final Map<String, Answer> firstReads = {
   'GET /areas': (_) => areas,
   'GET /amounts': (_) => <Json>[],
   'GET /handover-work': (_) => handoverWork(),
+  'GET /money': (_) => money(),
+  'GET /payouts': (_) => page([]),
   'POST /quote': (_) => {'fee': 5000},
 };
 

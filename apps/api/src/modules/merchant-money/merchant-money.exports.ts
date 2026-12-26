@@ -1,14 +1,14 @@
 /** ملفات مال التاجر: رصيده بشحناته، وكشوفه، وكشف واحد */
 import {
-  DUE_KIND_LABELS,
   DUE_PLACE_LABELS,
   idParam,
+  OWN_DUE_LABELS,
+  OWN_METHOD_LABELS,
   OWN_PAYOUT_LABELS,
   type OwnDue,
   type OwnPayout,
   ownDueListQuery,
   ownPayoutListQuery,
-  PAYOUT_METHOD_LABELS,
 } from "@dahab/shared";
 import { type Column, facts, sheet } from "../../exports/document.ts";
 import type { MemberExporter } from "../../exports/member-exporter.ts";
@@ -18,7 +18,7 @@ import type { OwnMoneyService } from "./own-money.service.ts";
 const DUES: Column<OwnDue>[] = [
   { label: "رقم الشحنة", value: (d) => d.number },
   { label: "الزبون", value: (d) => d.recipientName },
-  { label: "السبب", value: (d) => DUE_KIND_LABELS[d.kind] },
+  { label: "السبب", value: (d) => OWN_DUE_LABELS[d.kind] },
   { label: "التاريخ", kind: "moment", value: (d) => d.at },
   { label: "من الزبون (د.ع)", kind: "number", value: (d) => d.cash, total: true },
   { label: "الأجرة (د.ع)", kind: "number", value: (d) => d.fee, total: true },
@@ -96,7 +96,7 @@ export function ownMoneyExports(app: App, exporter: MemberExporter, money: OwnMo
             ["من الزبائن (د.ع)", p.cash],
             ["الأجرة (د.ع)", p.fee],
             ["الصافي (د.ع)", p.amount],
-            ["طريقة الاستلام", PAYOUT_METHOD_LABELS[p.method]],
+            ["طريقة الاستلام", OWN_METHOD_LABELS[p.method]],
             ["طلبه", p.askedByName],
             ["استلمه", p.receiverName],
             ["السبب", p.reason],

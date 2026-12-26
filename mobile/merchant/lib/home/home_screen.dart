@@ -7,6 +7,8 @@ import '../amounts/amount_ask_card.dart';
 import '../handovers/handover_data.dart';
 import '../handovers/tasks.dart';
 import '../handovers/work_screen.dart';
+import '../money/money_data.dart';
+import '../money/open_request.dart';
 import '../session/me.dart';
 import '../shipments/order_row.dart';
 import '../shipments/shipment_data.dart';
@@ -33,6 +35,9 @@ class HomeScreen extends ConsumerWidget {
     final asks = now.can(MemberPower.amountApprove)
         ? ref.watch(amountAsksProvider).value ?? const <OwnAmountAsk>[]
         : const <OwnAmountAsk>[];
+    // طلب مال خرج صاحبه من عمله، فينتظر صاحب الحساب
+    final money = now.can(MemberPower.accountOwn) ? ref.watch(ownMoneyProvider).value : null;
+    final paused = money?.open?.ownerBy == null ? null : money!.open;
     final work = ref.watch(handoverWorkProvider).value;
     final tasks = work == null ? const <HandoverTask>[] : tasksIn(work);
     return AppScreen(
@@ -51,6 +56,7 @@ class HomeScreen extends ConsumerWidget {
           ..invalidate(ordersProvider(_needs))
           ..invalidate(countsProvider)
           ..invalidate(amountAsksProvider)
+          ..invalidate(ownMoneyProvider)
           ..invalidate(handoverWorkProvider);
         await ref.read(countsProvider.future);
       },
@@ -65,8 +71,15 @@ class HomeScreen extends ConsumerWidget {
         if (!now.isMerchantActive)
           const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
         Semantics(header: true, child: const Text('تحتاجك', style: Texts.title)),
+        if (paused != null)
+          OpenRequest(paused, branchName: money!.branchName, key: ValueKey(paused.id)),
         for (final (index, ask) in asks.take(_most).indexed)
-          AmountAskCard(ask, key: ValueKey(ask.id), isFirst: index == 0, opensShipment: true),
+          AmountAskCard(
+            ask,
+            key: ValueKey(ask.id),
+            isFirst: index == 0 && paused == null,
+            opensShipment: true,
+          ),
         if (tasks.isNotEmpty) TaskRows(tasks),
         Loaded(
           ref.watch(ordersProvider(_needs)),
@@ -75,7 +88,7 @@ class HomeScreen extends ConsumerWidget {
             final shownAbove = {for (final ask in asks.take(_most)) ask.number};
             final others = page.items.where((one) => !shownAbove.contains(one.number)).toList();
             if (others.isEmpty) {
-              return shownAbove.isEmpty && tasks.isEmpty
+              return shownAbove.isEmpty && tasks.isEmpty && paused == null
                   ? const AppCard(children: [Text('لا شيء ينتظرك الآن')])
                   : const SizedBox.shrink();
             }

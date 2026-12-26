@@ -19,16 +19,15 @@ import { writeAudit } from "../../lib/audit.ts";
 import { forbidden, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { dueAt, workplaceOf } from "../../lib/workplace.ts";
+import { workplaceOf } from "../../lib/workplace.ts";
 import { loadMember } from "../merchant-team/places.ts";
 import { expectedOf, IN_PLACE, IS_SHOWN, sumsOf } from "../payouts/balances.ts";
 import { lockMerchantMoney, PAYOUT_IS_OPEN, pick, readyOf, release } from "../payouts/dues.ts";
-import { openPayout } from "../payouts/open-payout.ts";
+import { openPayout, replyTime } from "../payouts/open-payout.ts";
 import { destinationOf } from "../payouts/payout-destination.ts";
 import type { PayoutRow } from "../payouts/payout-rules.ts";
 import { save } from "../payouts/payout-store.ts";
 import { mayCancel, mayConfirm, readOwnDues, readOwnPayouts } from "./own-payout-view.ts";
-import { OWNER_TIME } from "./pauses.ts";
 
 export class OwnMoneyService {
   readonly #db: Db;
@@ -41,7 +40,7 @@ export class OwnMoneyService {
     const { merchantId, branchId } = member;
     return this.#db.asMember(member, async (tx) => {
       const [open] = await readOwnPayouts(tx, member, PAYOUT_IS_OPEN, 1);
-      const { rules } = await workplaceOf(tx, branchId);
+      const place = await workplaceOf(tx, branchId);
       // حساب التاجر كله، ولو كانت شحناته خارج ما يراه هذا الموظف
       const { sums, expected, branchName } = await elevated(tx, async () => ({
         sums: await sumsOf(tx, merchantId),
@@ -58,7 +57,8 @@ export class OwnMoneyService {
         due: rest.waiting + rest.held + rest.reserved + ready,
         expected,
         branchName,
-        minimum: rules.payoutMinimum,
+        minimum: place.rules.payoutMinimum,
+        replyBy: replyTime(place).toISOString(),
         open: open ?? null,
         destination: await destinationOf(tx, merchantId),
       };
@@ -146,7 +146,7 @@ export class OwnMoneyService {
     return this.#change(member, id, async (tx, row) => {
       if (!mayConfirm(member, row)) throw forbidden("هذا الطلب لا ينتظر تأكيدك");
       // مهلة ردنا تبدأ من تأكيده
-      const replyBy = await dueAt(tx, row.branchId, OWNER_TIME);
+      const replyBy = replyTime(await workplaceOf(tx, row.branchId));
       await save(tx, id, { ownerBy: null, confirmedByMember: member.id, dueAt: replyBy });
       await log(tx, meta, member, row, "payout.confirmed");
     });

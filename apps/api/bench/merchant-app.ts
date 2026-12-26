@@ -3,6 +3,7 @@ import { OWN_VIEW_CODES, OWN_VIEWS } from "@dahab/shared";
 import { Events } from "../src/lib/events.ts";
 import type { Member } from "../src/lib/member.ts";
 import { OwnHandoversService } from "../src/modules/handovers/own-handovers.service.ts";
+import { OwnMoneyService } from "../src/modules/merchant-money/own-money.service.ts";
 import { OwnShipmentsReader } from "../src/modules/merchant-shipments/own-shipments.reader.ts";
 import { OperationsService } from "../src/modules/shipments/operations.service.ts";
 import { db, OPEN, owner, record, timed } from "./harness.ts";
@@ -46,4 +47,12 @@ export async function measureMerchantApp() {
   const handovers = new OwnHandoversService(db, new OperationsService(db, new Events()));
   await each("ما ينتظر استلاماً", () => handovers.work(member));
   await each("ما سلّمه واستلمه", () => handovers.list(member, {}));
+  const money = new OwnMoneyService(db);
+  await each("مالي", () => money.get(member));
+  await each("ينتظر نقد المندوبين", () => money.dues(member, { place: "waiting" }));
+  const { items } = await money.payouts(member, {});
+  const payoutId = items[0]?.id;
+  await each("شحنات كشف", () => money.dues(member, { payoutId }));
+  await each("الكشوف", () => money.payouts(member, {}));
+  await each("ما يصله إذا طلب جزءاً", () => money.offer(member, 5_000_000));
 }

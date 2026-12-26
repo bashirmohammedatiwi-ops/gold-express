@@ -16,6 +16,17 @@ Future<bool> saveWithCode(
   } on ApiFailure catch (failure) {
     if (failure.code != 'code_needed') rethrow;
   }
+  if (!context.mounted) return false;
+  return confirmWithCode(context, ref, why: why, save: save);
+}
+
+/// لما نعرف أنه يحتاج رمزاً دائماً
+Future<bool> confirmWithCode(
+  BuildContext context,
+  WidgetRef ref, {
+  required String why,
+  required Future<void> Function(String code) save,
+}) async {
   await ref.read(apiProvider).post('/merchant-app/owner-code');
   if (!context.mounted) return false;
   final isSaved = await showSheet<bool>(

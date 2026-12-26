@@ -8,6 +8,7 @@ const cashStep = 250;
 const leastAmount = 1000;
 const leastPercent = 50;
 const mostPercent = 99;
+const mostReceivers = 3;
 const valueNeededAbove = 250000;
 
 enum MemberPower {
@@ -167,6 +168,59 @@ enum OwnTone {
   const OwnTone(this.code);
   final String code;
   static OwnTone of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum PayoutStatus {
+  requested('requested', 'أُرسل'),
+  reviewed('reviewed', 'قيد الموافقة'),
+  approved('approved', 'وافقنا'),
+  out('out', 'في الطريق إليك'),
+  paid('paid', 'مدفوع'),
+  rejected('rejected', 'مرفوض'),
+  cancelled('cancelled', 'ملغى'),
+  unknown('', '');
+  const PayoutStatus(this.code, this.label);
+  final String code;
+  final String label;
+  static PayoutStatus of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum PayoutMethod {
+  atBranch('at_branch', 'تستلمه من الفرع'),
+  sent('sent', 'نرسله إليك'),
+  unknown('', '');
+  const PayoutMethod(this.code, this.label);
+  final String code;
+  final String label;
+  static PayoutMethod of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum DueKind {
+  delivery('delivery', 'تسليم'),
+  deliveryUndone('delivery_undone', 'تصحيح تسليم مدفوع'),
+  deliveryCancelled('delivery_cancelled', 'إلغاء تسليم مدفوع'),
+  returnFee('return_fee', 'أجرة راجع'),
+  compensation('compensation', 'تعويض'),
+  feeRefund('fee_refund', 'إعادة أجرة'),
+  compensationReturned('compensation_returned', 'تعويض أعدته إلينا'),
+  advanceRepaid('advance_repaid', 'تسديد السلفة'),
+  unknown('', '');
+  const DueKind(this.code, this.label);
+  final String code;
+  final String label;
+  static DueKind of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum DuePlace {
+  waiting('waiting'),
+  held('held'),
+  available('available'),
+  reserved('reserved'),
+  paid('paid'),
+  unknown('');
+  const DuePlace(this.code);
+  final String code;
+  static DuePlace of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
 enum OwnNeed {
@@ -786,4 +840,120 @@ class OwnHandover {
   final bool? byApp;
   final List<HandoverItem> items;
   final List<HandoverItem> left;
+}
+
+class OwnPayout {
+  const OwnPayout({required this.id, required this.status, required this.method, required this.amount, required this.lineCount, required this.cash, required this.fee, required this.at, required this.replyBy, required this.paidAt, required this.askedByName, required this.receiverName, required this.reason, required this.ownerBy, required this.mayCancel, required this.mayConfirm});
+  factory OwnPayout.fromJson(Map<String, dynamic> json) => OwnPayout(
+    id: (json['id'] as num).toInt(),
+    status: PayoutStatus.of(json['status'] as String),
+    method: PayoutMethod.of(json['method'] as String),
+    amount: (json['amount'] as num).toInt(),
+    lineCount: (json['lineCount'] as num).toInt(),
+    cash: (json['cash'] as num).toInt(),
+    fee: (json['fee'] as num).toInt(),
+    at: json['at'] as String,
+    replyBy: json['replyBy'] == null ? null : json['replyBy'] as String,
+    paidAt: json['paidAt'] == null ? null : json['paidAt'] as String,
+    askedByName: json['askedByName'] == null ? null : json['askedByName'] as String,
+    receiverName: json['receiverName'] == null ? null : json['receiverName'] as String,
+    reason: json['reason'] == null ? null : json['reason'] as String,
+    ownerBy: json['ownerBy'] == null ? null : json['ownerBy'] as String,
+    mayCancel: json['mayCancel'] as bool,
+    mayConfirm: json['mayConfirm'] as bool,
+  );
+  final int id;
+  final PayoutStatus status;
+  final PayoutMethod method;
+  final int amount;
+  final int lineCount;
+  final int cash;
+  final int fee;
+  final String at;
+  final String? replyBy;
+  final String? paidAt;
+  final String? askedByName;
+  final String? receiverName;
+  final String? reason;
+  final String? ownerBy;
+  final bool mayCancel;
+  final bool mayConfirm;
+}
+
+class PayoutDestination {
+  const PayoutDestination({required this.method, required this.receivers, required this.heldUntil});
+  factory PayoutDestination.fromJson(Map<String, dynamic> json) => PayoutDestination(
+    method: PayoutMethod.of(json['method'] as String),
+    receivers: [for (final one in json['receivers'] as List<dynamic>) one as String],
+    heldUntil: json['heldUntil'] == null ? null : json['heldUntil'] as String,
+  );
+  final PayoutMethod method;
+  final List<String> receivers;
+  final String? heldUntil;
+}
+
+class OwnMoney {
+  const OwnMoney({required this.available, required this.waiting, required this.held, required this.reserved, required this.owes, required this.due, required this.expected, required this.branchName, required this.minimum, required this.replyBy, required this.open, required this.destination});
+  factory OwnMoney.fromJson(Map<String, dynamic> json) => OwnMoney(
+    available: (json['available'] as num).toInt(),
+    waiting: (json['waiting'] as num).toInt(),
+    held: (json['held'] as num).toInt(),
+    reserved: (json['reserved'] as num).toInt(),
+    owes: (json['owes'] as num).toInt(),
+    due: (json['due'] as num).toInt(),
+    expected: (json['expected'] as num).toInt(),
+    branchName: json['branchName'] as String,
+    minimum: (json['minimum'] as num).toInt(),
+    replyBy: json['replyBy'] as String,
+    open: json['open'] == null ? null : OwnPayout.fromJson(json['open'] as Map<String, dynamic>),
+    destination: PayoutDestination.fromJson(json['destination'] as Map<String, dynamic>),
+  );
+  final int available;
+  final int waiting;
+  final int held;
+  final int reserved;
+  final int owes;
+  final int due;
+  final int expected;
+  final String branchName;
+  final int minimum;
+  final String replyBy;
+  final OwnPayout? open;
+  final PayoutDestination destination;
+}
+
+class OwnDue {
+  const OwnDue({required this.id, required this.at, required this.kind, required this.number, required this.recipientName, required this.cash, required this.fee, required this.amount, required this.place});
+  factory OwnDue.fromJson(Map<String, dynamic> json) => OwnDue(
+    id: (json['id'] as num).toInt(),
+    at: json['at'] as String,
+    kind: DueKind.of(json['kind'] as String),
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    cash: (json['cash'] as num).toInt(),
+    fee: (json['fee'] as num).toInt(),
+    amount: (json['amount'] as num).toInt(),
+    place: DuePlace.of(json['place'] as String),
+  );
+  final int id;
+  final String at;
+  final DueKind kind;
+  final String number;
+  final String? recipientName;
+  final int cash;
+  final int fee;
+  final int amount;
+  final DuePlace place;
+}
+
+class PayoutOffer {
+  const PayoutOffer({required this.amount, required this.lineCount, required this.smallest});
+  factory PayoutOffer.fromJson(Map<String, dynamic> json) => PayoutOffer(
+    amount: (json['amount'] as num).toInt(),
+    lineCount: (json['lineCount'] as num).toInt(),
+    smallest: (json['smallest'] as num).toInt(),
+  );
+  final int amount;
+  final int lineCount;
+  final int smallest;
 }

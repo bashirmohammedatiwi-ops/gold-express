@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../money/money_data.dart';
 import '../session/me.dart';
 import 'choices.dart';
 import 'discount_limits.dart';
@@ -85,6 +86,8 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
   void _done(String said) {
     if (!mounted) return;
     ref.invalidate(teamProvider);
+    // طلب المال الذي أرسله قد يتوقف مع عمله
+    refreshMoney(ref);
     showToast(context, said);
   }
 

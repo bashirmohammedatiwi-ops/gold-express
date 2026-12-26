@@ -1,6 +1,6 @@
 /** فتح دفعة جديدة بما هو جاهز للتاجر، من الفرع أو من تطبيقه */
-import { nextWorkDay, type PayoutMethod } from "@dahab/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { nextWorkDay, type PayoutMethod, type Workplace } from "@dahab/shared";
+import { and, eq } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { type merchants, payouts } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
@@ -20,6 +20,12 @@ type OpenedBy = Pick<
   "status" | "preparedBy" | "askedByMember" | "preparedByName" | "requestId"
 >;
 
+/** يوم عمل واحد: الساعة نفسها من يوم العمل التالي */
+export function replyTime({ today, calendar }: Workplace): Date {
+  const startOf = (day: string) => Date.parse(`${day}T00:00:00+03:00`);
+  return new Date(startOf(nextWorkDay(today, calendar)) + Date.now() - startOf(today));
+}
+
 export async function openPayout(
   tx: Tx,
   merchant: MerchantRow,
@@ -27,16 +33,16 @@ export async function openPayout(
   by: OpenedBy,
 ): Promise<PayoutRow> {
   await lockMerchantMoney(tx, merchant.id);
-  const { rules, calendar, today } = await workplaceOf(tx, merchant.branchId);
+  const place = await workplaceOf(tx, merchant.branchId);
   await assertNoneOpen(tx, merchant.id);
   await repayFromShipments(tx, merchant.id);
   const picked = pick(await readyOf(tx, merchant.id), amount);
   if (picked.total <= 0) throw nothingToPay(picked.smallest);
-  if (picked.total < rules.payoutMinimum && merchant.isActive) {
+  if (picked.total < place.rules.payoutMinimum && merchant.isActive) {
     throw new AppError(
       409,
       "below_minimum",
-      `أقل ما يُطلب ${rules.payoutMinimum.toLocaleString("en")} د.ع`,
+      `أقل ما يُطلب ${place.rules.payoutMinimum.toLocaleString("en")} د.ع`,
     );
   }
   const row = await elevated(tx, async () =>
@@ -51,8 +57,7 @@ export async function openPayout(
           method,
           amount: picked.total,
           lineCount: picked.ids.length,
-          dueAt: sql`((${nextWorkDay(today, calendar)}::date
-            + (now() at time zone 'Asia/Baghdad')::time) at time zone 'Asia/Baghdad')`,
+          dueAt: replyTime(place),
         })
         .returning(),
     ),

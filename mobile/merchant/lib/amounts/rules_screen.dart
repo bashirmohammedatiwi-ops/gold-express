@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../money/destination_sheet.dart';
 import '../session/me.dart';
 
 class Rules extends AsyncNotifier<MerchantRules> {
@@ -43,6 +44,7 @@ class RulesScreen extends ConsumerWidget {
         onRetry: () => ref.invalidate(rulesProvider),
         builder: (rules) => _Questions(rules),
       ),
+      const DestinationRow(),
     ],
   );
 }

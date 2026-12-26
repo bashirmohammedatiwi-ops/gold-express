@@ -3,7 +3,14 @@ import { z } from "zod";
 import { DUE_KINDS } from "../money.ts";
 import { amount, id, idText, instant, text } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
-import { DUE_PLACES, PAYOUT_METHODS, PAYOUT_STATUSES, type PayoutStatus } from "./payouts.ts";
+import {
+  DUE_KIND_LABELS,
+  DUE_PLACES,
+  PAYOUT_METHODS,
+  PAYOUT_STATUSES,
+  type PayoutMethod,
+  type PayoutStatus,
+} from "./payouts.ts";
 
 /** حالة الدفعة بكلام التاجر */
 export const OWN_PAYOUT_LABELS: Record<PayoutStatus, string> = {
@@ -14,6 +21,14 @@ export const OWN_PAYOUT_LABELS: Record<PayoutStatus, string> = {
   paid: "مدفوع",
   rejected: "مرفوض",
   cancelled: "ملغى",
+};
+export const OWN_METHOD_LABELS: Record<PayoutMethod, string> = {
+  at_branch: "تستلمه من الفرع",
+  sent: "نرسله إليك",
+};
+export const OWN_DUE_LABELS: typeof DUE_KIND_LABELS = {
+  ...DUE_KIND_LABELS,
+  compensation_returned: "تعويض أعدته إلينا",
 };
 
 const sum = z.number().int();
@@ -65,6 +80,8 @@ export const ownMoneySchema = z.object({
   branchName: z.string(),
   /** أقل ما يُطلب */
   minimum: sum,
+  /** متى نرد إذا طلب الآن */
+  replyBy: instant,
   open: ownPayoutSchema.nullable(),
   destination: payoutDestinationSchema,
 });

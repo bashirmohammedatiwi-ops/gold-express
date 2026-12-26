@@ -1,0 +1,179 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_server.dart';
+
+void main() {
+  setUp(startEmptyPhone);
+
+  Future<void> open(WidgetTester tester, FakeServer server, {Size? size}) async {
+    tester.view
+      ..physicalSize = size ?? const Size(400, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text).last);
+    await tester.tap(find.text(text).last);
+    await tester.pumpAndSettle();
+  }
+
+  AppButton button(WidgetTester tester, String label) =>
+      tester.widget<AppButton>(find.widgetWithText(AppButton, label).last);
+
+  Json accountant() =>
+      me(job: 'accountant', powers: const ['money.use', 'fee.read', 'exports.download']);
+  final paused = payout(over: {'ownerBy': '2026-12-28T15:00:00Z', 'mayConfirm': true});
+
+  testWidgets('المحاسب يبدأ من المال، ويطلبه كله بضغطتين', (tester) async {
+    Json? asked;
+    final server = FakeServer({
+      'GET /me': (_) => accountant(),
+      'GET /money': (_) => money(
+        over: asked == null ? const {} : {'available': 0, 'reserved': 2150000, 'open': payout()},
+      ),
+      'POST /payouts': (body) {
+        asked = body;
+        return payout();
+      },
+    });
+    await open(tester, server);
+    expect(find.text('تقدر تسحب الآن'), findsOneWidget);
+    expect(find.text('2,150,000'), findsOneWidget);
+    expect(find.text('ينتظر نقد المندوبين'), findsOneWidget);
+    expect(find.text('محجوز لدفعة'), findsNothing);
+    await tap(tester, 'اطلبها');
+    expect(find.text('من يحضر، باسمه في هويته'), findsOneWidget);
+    await tap(tester, 'اطلبها');
+    expect(asked, containsPair('amount', null));
+    expect(asked, containsPair('method', 'at_branch'));
+    expect(asked!['requestId'], hasLength(36));
+    expect(find.text('الكشف 2042: 2,150,000'), findsOneWidget);
+    expect(find.text('اطلبها'), findsNothing);
+  });
+
+  testWidgets('جزء من المبلغ: يعرف ما يصله قبل أن يطلب', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => accountant(),
+      'GET /payout-offer': (_) => {'amount': 980000, 'lineCount': 20, 'smallest': 40000},
+      'POST /payouts': (_) => payout(),
+    });
+    await open(tester, server);
+    await tap(tester, 'اطلبها');
+    await tap(tester, 'جزء منه');
+    expect(button(tester, 'اطلبها').onPressed, isNull);
+    await tester.enterText(find.byType(TextField), '1000000');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(server.queries['GET /payout-offer'], {'amount': '1000000'});
+    expect(find.textContaining('يصلك 980,000، حق 20 من شحناتك كاملة'), findsOneWidget);
+    await tap(tester, 'أرسلوه إليّ');
+    await tap(tester, 'اطلب 980,000');
+    expect(server.lastTo('POST /payouts'), containsPair('amount', 1000000));
+    expect(server.lastTo('POST /payouts'), containsPair('method', 'sent'));
+  });
+
+  testWidgets('ما قلّ عن أقل دفعة لا يُطلب، وما عليه يظهر ناقصاً', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => accountant(),
+      'GET /money': (_) => money(over: {'available': 20000, 'owes': 45000}),
+    });
+    await open(tester, server);
+    expect(find.text('أقل ما يُطلب 50,000'), findsOneWidget);
+    expect(find.text('اطلبها'), findsNothing);
+    expect(find.text('-45,000'), findsOneWidget);
+  });
+
+  testWidgets('صاحب الحساب يجد الطلب الموقوف في الرئيسية ويؤكده', (tester) async {
+    Json now = paused;
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /money': (_) => money(over: {'open': now}),
+      'POST /payouts/2042/confirm': (_) => now = payout(),
+    });
+    await open(tester, server);
+    expect(find.text('أوقفنا طلب 2,150,000'), findsOneWidget);
+    expect(find.textContaining('طلبه رنا سالم'), findsOneWidget);
+    await tap(tester, 'أكّده');
+    expect(find.text('أوقفنا طلب 2,150,000'), findsNothing);
+  });
+
+  testWidgets('الكشف: كيف صار الصافي، وأسطره بلا ملف الشحنة للمحاسب', (tester) async {
+    final paid = payout(
+      id: 118,
+      status: 'paid',
+      over: {'paidAt': '2026-12-25T09:00:00Z', 'receiverName': 'ليان سعد', 'mayCancel': false},
+    );
+    final server = FakeServer({
+      'GET /me': (_) => accountant(),
+      'GET /payouts': (_) => page([paid]),
+      'GET /payouts/118': (_) => paid,
+      'GET /dues': (_) => page([
+        {
+          ...{'id': 1, 'at': '2026-12-25T09:00:00Z', 'kind': 'delivery', 'number': '260000001'},
+          ...{'recipientName': 'مريم حسن', 'cash': 50000, 'fee': 5000, 'amount': 45000},
+          'place': 'paid',
+        },
+      ]),
+    });
+    await open(tester, server);
+    await tap(tester, 'كشف 118: 2,150,000');
+    expect(server.queries['GET /dues'], {'payoutId': '118'});
+    expect(find.text('-215,000'), findsOneWidget);
+    expect(find.textContaining('استلمه ليان سعد'), findsOneWidget);
+    expect(tester.widget<LineRow>(find.widgetWithText(LineRow, 'مريم حسن')).onTap, isNull);
+  });
+
+  testWidgets('من يستلم المال يُسجل برمز', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /rules': (_) => {'allowOpen': true, 'allowPartial': true, 'minPercent': null},
+      'POST /owner-code': (_) => {'ok': true},
+      'PUT /payout-destination': (_) => {
+        'method': 'at_branch',
+        'receivers': ['علي حسن'],
+        'heldUntil': '2026-12-27T09:00:00Z',
+      },
+    });
+    await open(tester, server);
+    await tap(tester, 'حسابي');
+    await tap(tester, 'قواعد متجري');
+    await tap(tester, 'من فرع النجف، نقداً');
+    expect(button(tester, 'احفظ').onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'علي حسن');
+    await tester.pumpAndSettle();
+    await tap(tester, 'احفظ');
+    expect(find.text('سيتغير من يستلم مالك'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '123456');
+    await tap(tester, 'أوافق');
+    expect(server.lastTo('PUT /payout-destination'), {
+      'method': 'at_branch',
+      'receivers': ['علي حسن'],
+      'code': '123456',
+    });
+    expect(find.text('كيف تستلم مالك؟'), findsNothing);
+  });
+
+  testWidgets('من لا يرى المال لا قسم له', (tester) async {
+    final server = FakeServer({'GET /me': (_) => me(job: 'order_entry', powers: const [])});
+    await open(tester, server);
+    expect(find.text('مالي'), findsNothing);
+    expect(server.received.where((one) => one.$1 == 'GET /money'), isEmpty);
+  });
+
+  testWidgets('ليلاً بخط كبير على هاتف ضيق: الطلب يُقرأ ويُضغط', (tester) async {
+    tester.platformDispatcher
+      ..platformBrightnessTestValue = Brightness.dark
+      ..textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final server = FakeServer({'GET /me': (_) => accountant(), 'POST /payouts': (_) => payout()});
+    await open(tester, server, size: const Size(320, 640));
+    await tap(tester, 'اطلبها');
+    await tap(tester, 'اطلبها');
+    expect(tester.takeException(), isNull);
+  });
+}

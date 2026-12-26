@@ -10,6 +10,7 @@ export const OWNER = "07821000030";
 export const STORE_MANAGER = "07700000021";
 export const ORDER_ENTRY = "07700000022";
 export const PACKER = "07700000023";
+export const ACCOUNTANT = "07700000024";
 const PASSWORD = "dahab-demo-2026";
 
 const codesTo = (phone: string): string[] =>

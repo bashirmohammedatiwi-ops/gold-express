@@ -13,14 +13,16 @@ class AmountLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Row(
+    // بخط كبير على هاتف ضيق ينزل المبلغ تحت اسمه
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 12,
       children: [
-        Expanded(
-          child: Text(label, style: isMain ? Texts.strong : TextStyle(color: palette.muted)),
-        ),
+        Text(label, style: isMain ? Texts.strong : TextStyle(color: palette.muted)),
         Text(
           formatNumber(amount),
+          textDirection: TextDirection.ltr,
           style: isMain ? Texts.figure.copyWith(fontSize: 26, color: palette.good) : Texts.strong,
         ),
       ],

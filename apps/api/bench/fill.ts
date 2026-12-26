@@ -30,6 +30,7 @@ const started = Date.now();
 await addShipmentDays(owner, days, perDay);
 await owner.query(await readFile(new URL("./big-merchant.sql", import.meta.url), "utf8"));
 await addMoneyHistory(owner);
+await owner.query(await readFile(new URL("./big-money.sql", import.meta.url), "utf8"));
 await owner.query(await readFile(new URL("./problems.sql", import.meta.url), "utf8"));
 await owner.query(await readFile(new URL("./advances.sql", import.meta.url), "utf8"));
 await owner.query(await readFile(new URL("./handovers.sql", import.meta.url), "utf8"));

@@ -11,6 +11,7 @@ enum Section {
   work('/work', AppTab(LucideIcons.packageCheck, 'عملي')),
   orders('/orders', AppTab(LucideIcons.package, 'شحناتي')),
   add('/new', AppTab(LucideIcons.circlePlus, 'جديدة')),
+  money('/money', AppTab(LucideIcons.wallet, 'مالي')),
   account('/account', AppTab(LucideIcons.circleUserRound, 'حسابي'));
 
   const Section(this.path, this.tab);
@@ -23,6 +24,7 @@ enum Section {
     work => now.can(MemberPower.shipmentsHandover) && !home.isFor(now),
     orders => now.can(MemberPower.shipmentsRead),
     add => now.can(MemberPower.shipmentsCreate),
+    money => now.can(MemberPower.moneyUse),
     account => true,
   };
 

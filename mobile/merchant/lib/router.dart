@@ -1,3 +1,4 @@
+import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,10 @@ import 'handovers/handover_screen.dart';
 import 'handovers/handovers_screen.dart';
 import 'handovers/work_screen.dart';
 import 'home/home_screen.dart';
+import 'money/money_screen.dart';
+import 'money/place_screen.dart';
+import 'money/statement_screen.dart';
+import 'money/statements_screen.dart';
 import 'session/gate.dart';
 import 'session/me.dart';
 import 'shipments/edit_shipment_screen.dart';
@@ -87,6 +92,29 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
             path: 'edit',
             parentNavigatorKey: over,
             builder: (context, state) => EditShipmentScreen(state.pathParameters['number']!),
+          ),
+        ],
+      ),
+    ],
+  ),
+  Section.money => GoRoute(
+    path: section.path,
+    builder: (context, state) => const MoneyScreen(),
+    routes: [
+      GoRoute(
+        path: 'places/:place',
+        parentNavigatorKey: over,
+        builder: (context, state) => PlaceScreen(DuePlace.of(state.pathParameters['place']!)),
+      ),
+      GoRoute(
+        path: 'statements',
+        parentNavigatorKey: over,
+        builder: (context, state) => const StatementsScreen(),
+        routes: [
+          GoRoute(
+            path: ':id',
+            parentNavigatorKey: over,
+            builder: (context, state) => StatementScreen(_id(state) ?? 0),
           ),
         ],
       ),

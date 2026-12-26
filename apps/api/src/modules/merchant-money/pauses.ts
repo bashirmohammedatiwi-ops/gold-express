@@ -9,8 +9,8 @@ import { loadMember } from "../merchant-team/places.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import { save } from "../payouts/payout-store.ts";
 
-/** ليؤكد أو يلغي. بلا رد يُلغى الطلب ويعود المبلغ متاحاً */
-export const OWNER_TIME: Allowance = { clock: "days", days: 1 };
+/** ليؤكد صاحب الحساب أو يلغي. بلا رد يُلغى الطلب ويعود المبلغ متاحاً */
+const OWNER_TIME: Allowance = { clock: "days", days: 1 };
 
 export const pauseRequestsOf = (tx: Tx, memberId: number): Promise<void> =>
   elevated(tx, async () => {
