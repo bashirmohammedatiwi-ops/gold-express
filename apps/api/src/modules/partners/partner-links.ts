@@ -116,6 +116,7 @@ export class PartnerLinks {
         .values({
           ...{ name, phone, branchId, address, goodsType: input.goods_type },
           partnerId: partner.merchantId,
+          payeeId: partner.pays === "partner" ? partner.merchantId : null,
         })
         .returning({ id: merchants.id }),
     );

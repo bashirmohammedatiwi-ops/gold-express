@@ -20,6 +20,8 @@ export const merchantBalanceSchema = z.object({
   /** شحنات لم تُسلَّم بعد. لا تدخل في المستحق */
   expected: z.number().int(),
   openPayoutId: id.nullable(),
+  /** شريك يستلم ماله عنه، فلا دفعة باسمه. null لمن يستلمه بنفسه */
+  payeeName: z.string().nullable(),
 });
 export type MerchantBalance = z.infer<typeof merchantBalanceSchema>;
 
@@ -47,6 +49,8 @@ export const dueSchema = z.object({
   at: z.string(),
   kind: z.enum(DUE_KINDS),
   number: z.string(),
+  /** لمن هي في كشف شريك. null لمن يستلم ماله بنفسه */
+  merchantName: z.string().nullable(),
   recipientName: z.string().nullable(),
   /** ما قبضناه وأجرتنا والصافي للتاجر. null مخفي عمّن يعدّ نقد المندوب حتى يُعدّ */
   cash: z.number().int().nullable(),

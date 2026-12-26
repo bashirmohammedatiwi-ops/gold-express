@@ -33,6 +33,14 @@ const DUES: Column<Due>[] = [
   { label: "للتاجر (د.ع)", kind: "number", value: (d) => d.amount, total: true },
   { label: "أين المال", value: (d) => DUE_PLACE_LABELS[d.place] },
 ];
+/** كشف الشريك فيه شحنات تجار كثيرين، فيُكتب لمن كل سطر. وفي غيره لا معنى للعمود */
+export const withMerchant = <T extends { merchantName: string | null }>(
+  columns: Column<T>[],
+  rows: readonly T[],
+): Column<T>[] =>
+  rows.some(({ merchantName }) => merchantName !== null)
+    ? [...columns, { label: "التاجر", value: (d) => d.merchantName }]
+    : columns;
 const PAYOUTS: Column<Payout>[] = [
   { label: "الرقم", kind: "number", width: 10, value: (p) => p.id },
   { label: "التاجر", value: (p) => p.merchantName },
@@ -125,7 +133,7 @@ export function payoutExports(
             ["سبب الرفض", p.refusal && PAYOUT_REFUSALS[p.refusal]],
             ["ملاحظة", p.note],
           ]),
-          sheet("الشحنات", DUES, p.lines),
+          sheet("الشحنات", withMerchant(DUES, p.lines), p.lines),
         ],
         complete: true,
       };
@@ -158,7 +166,7 @@ export function payoutExports(
             ["عليه (د.ع)", balance.owes],
             ["شحنات لم تُسلَّم بعد (د.ع)", balance.expected],
           ]),
-          sheet("الشحنات", DUES, items),
+          sheet("الشحنات", withMerchant(DUES, items), items),
         ],
         complete: nextCursor === null,
       };

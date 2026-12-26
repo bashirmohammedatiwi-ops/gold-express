@@ -19,7 +19,7 @@ import { openCasesOf } from "../cases/shipment-cases.ts";
 import { openClosing } from "../cash/closing-steps.ts";
 import { holdCourier } from "../courier-days/duty.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
-import { hasLeftBox, lockMerchantMoney, recountOpenPayout } from "../payouts/dues.ts";
+import { hasLeftBox, lockMerchantMoney, payeeOf, recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
 export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise<void> {
@@ -271,7 +271,8 @@ const addDue = (
   values: Omit<typeof merchantDues.$inferInsert, "kind" | "merchantId" | "shipmentId" | "branchId">,
 ) =>
   elevated(tx, () =>
-    tx
-      .insert(merchantDues)
-      .values({ ...values, kind, merchantId, shipmentId: id, branchId: currentBranchId }),
+    tx.insert(merchantDues).values({
+      ...{ ...values, kind, merchantId, shipmentId: id, branchId: currentBranchId },
+      payeeId: payeeOf(merchantId),
+    }),
   );

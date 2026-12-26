@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { earlyDues, merchantDues, payouts } from "../../db/schema/index.ts";
+import { AppError } from "../../lib/errors.ts";
 
 export const UNPAID = and(isNull(merchantDues.paidAt), isNull(merchantDues.voidAt));
 /** أوقفتها قضية مفتوحة حتى تُحسم */
@@ -39,9 +40,29 @@ export const IS_PAYABLE = or(IS_READY, IS_EARLY);
 export const isRepaymentFrom = (shipmentId: number) =>
   and(eq(merchantDues.shipmentId, shipmentId), eq(merchantDues.kind, "advance_repaid"), UNPAID);
 
-/** كل ما يمس مال التاجر يمر من هذا القفل أولاً، فلا يُحجز سطر مرتين ولا ينتظر أحد أحداً */
+/**
+ * كل ما يمس مال التاجر يمر من هذا القفل أولاً، فلا يُحجز سطر مرتين ولا ينتظر أحد أحداً.
+ * ومن يخرج مالهم في كشف شريكهم قفلهم واحد.
+ */
 export const lockMerchantMoney = (tx: Tx, merchantId: number) =>
-  tx.execute(sql`select pg_advisory_xact_lock(hashtext('merchant_money'), ${merchantId}::int)`);
+  tx.execute(sql`select lock_merchant_money(${merchantId}::int)`);
+
+/** لا دفعة باسمه ولا سلفة: ماله ليس بيده */
+export const paidToPartner = () =>
+  new AppError(409, "paid_to_partner", "مال هذا الحساب يستلمه شريكه، ويخرج في كشفه");
+
+/** يُكتب مع كل سطر جديد: من يستلمه */
+export const payeeOf = (merchantId: number) =>
+  sql<number | null>`(select payee_id from merchants where id = ${merchantId})`;
+/** ما يخرج لهذا الحساب: له، ولمن يستلم عنهم */
+export const isPaidTo = (merchantId: number) =>
+  or(
+    and(eq(merchantDues.merchantId, merchantId), isNull(merchantDues.payeeId)),
+    eq(merchantDues.payeeId, merchantId),
+  );
+/** كل ما في حسابه، ولو خرج في كشف شريكه */
+export const isInAccount = (merchantId: number) =>
+  or(eq(merchantDues.merchantId, merchantId), eq(merchantDues.payeeId, merchantId));
 
 /** ما يدخل الدفعة معاً: سطر واحد، أو شحنة وما أخذته السلفة منها */
 export interface ReadyLine {
@@ -85,7 +106,7 @@ export async function readyOf(tx: Tx, merchantId: number): Promise<ReadyLine[]> 
       })
       .from(merchantDues)
       .leftJoin(earlyDues, WITH_EARLY)
-      .where(and(eq(merchantDues.merchantId, merchantId), UNPAID, IS_PAYABLE))
+      .where(and(isPaidTo(merchantId), UNPAID, IS_PAYABLE))
       .orderBy(asc(merchantDues.at), asc(merchantDues.id)),
   );
   const shared = new Map<number, ReadyLine>();
@@ -130,13 +151,18 @@ export async function hasLeftBox(
   return row?.status === "out" || row?.status === "paid";
 }
 
-/** دفعة التاجر المفتوحة ما دام مالها في الصندوق */
+/** الدفعة المفتوحة التي فيها مال التاجر، له أو لشريكه، ما دام مالها في الصندوق */
 export const openInBox = (tx: Tx, merchantId: number) =>
   elevated(tx, async () => {
     const [open] = await tx
       .select()
       .from(payouts)
-      .where(and(eq(payouts.merchantId, merchantId), STILL_IN_BOX));
+      .where(
+        and(
+          eq(payouts.merchantId, sql`coalesce(${payeeOf(merchantId)}, ${merchantId})`),
+          STILL_IN_BOX,
+        ),
+      );
     return open;
   });
 
@@ -153,7 +179,7 @@ export async function recountOpenPayout(tx: Tx, merchantId: number): Promise<voi
       .set({ payoutId: open.id })
       .where(
         and(
-          eq(merchantDues.merchantId, merchantId),
+          isPaidTo(open.merchantId),
           IS_READY,
           lt(merchantDues.amount, 0),
           ne(merchantDues.kind, "advance_repaid"),

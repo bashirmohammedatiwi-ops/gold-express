@@ -93,6 +93,7 @@ const FILES: Record<string, string> = {
   "/api/scan-sessions/{id}/waiting": "scan-session",
   "/api/branch-alerts": "branch-alerts",
   "/api/downloads": "downloads",
+  "/api/merchants/{id}/partner/merchants": "partner-merchants",
 };
 /** ملفات تطبيق التاجر بجلسة أخرى، فيجربها اختبار قسمها */
 const MEMBER_FILES: Record<string, string> = {
@@ -120,6 +121,8 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/help": "ما ينتظر جوابه الآن، والتعويضات كلها في ملف my-compensations",
   "/api/merchant-app/late-shipments":
     "تنتظر قرار صاحب الحساب وتزول به، وما أُنشئ منها في ملف الشحنات",
+  "/api/merchants/{id}/partner":
+    "اتفاق شريك واحد، وتغييراته في سجل التدقيق، وتجاره في ملف partner-merchants",
   "/api/merchants/{id}/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل التدقيق",
   "/api/merchant-app/shipment-uploads": "ملفات أيام قليلة، وكل واحد تنزل نتيجته من صفحته",
   "/api/merchant-app/shipment-uploads/template": "هو ملف",
@@ -442,6 +445,7 @@ describe("لكل مكان ملفاه", () => {
     queries.dispatch = `&branchId=${branchId}&day=2099-01-01`;
     queries["cash-desk"] = `&branchId=${branchId}`;
     queries["payable-merchants"] = `&branchId=${branchId}`;
+    queries["partner-merchants"] = `&id=${merchant.id}`;
     queries["merchant-money"] = `&id=${merchant.id}`;
     const closingId = await openClosing();
     await w.owner.query(

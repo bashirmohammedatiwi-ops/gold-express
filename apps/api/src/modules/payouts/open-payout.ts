@@ -6,7 +6,14 @@ import { type merchants, payouts } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { repayFromShipments } from "../advances/repay.ts";
-import { lockMerchantMoney, PAYOUT_IS_OPEN, pick, readyOf, reserve } from "./dues.ts";
+import {
+  lockMerchantMoney,
+  PAYOUT_IS_OPEN,
+  paidToPartner,
+  pick,
+  readyOf,
+  reserve,
+} from "./dues.ts";
 import type { PayoutRow } from "./payout-rules.ts";
 
 type MerchantRow = typeof merchants.$inferSelect;
@@ -33,6 +40,7 @@ export async function openPayout(
   by: OpenedBy,
 ): Promise<PayoutRow> {
   await lockMerchantMoney(tx, merchant.id);
+  if (merchant.payeeId !== null) throw paidToPartner();
   const place = await workplaceOf(tx, merchant.branchId);
   await assertNoneOpen(tx, merchant.id);
   await repayFromShipments(tx, merchant.id);

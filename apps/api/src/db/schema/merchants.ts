@@ -47,6 +47,8 @@ export const merchants = pgTable(
     priceListId: integer("price_list_id").references(() => priceLists.id),
     /** الشريك الذي فتح حسابه: له سعره المتفق عليه، ومعه حسابه إذا اتفقنا. من انضم إليه لاحقاً لا يتغير */
     partnerId: integer("partner_id").references((): AnyPgColumn => partners.merchantId),
+    /** من يستلم ماله مع مال غيره: شريكه. null يستلمه هو */
+    payeeId: integer("payee_id").references((): AnyPgColumn => partners.merchantId),
     address: text("address"),
     goodsType: text("goods_type"),
     allowOpen: boolean("allow_open").notNull().default(false),
@@ -64,6 +66,7 @@ export const merchants = pgTable(
   },
   (t) => [
     index("merchants_branch_idx").on(t.branchId),
+    index("merchants_payee_idx").on(t.payeeId).where(sql`${t.payeeId} is not null`),
     index("merchants_partner_idx").on(t.partnerId).where(sql`${t.partnerId} is not null`),
   ],
 );

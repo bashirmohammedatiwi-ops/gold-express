@@ -1,14 +1,69 @@
-/** الشركاء: صاحب الحساب يجيب من يطلب العمل باسمه */
-import { idParam, partnerAnswerBody } from "@dahab/shared";
-import { metaOf } from "../../http/guards.ts";
+/** الشركاء: الإدارة تتفق معهم، وصاحب الحساب يجيب من يطلب العمل باسمه */
+import {
+  idParam,
+  partnerAnswerBody,
+  partnerBody,
+  partnerLinksQuery,
+  partnerLinksSchema,
+  partnerSchema,
+  payDirectlyBody,
+} from "@dahab/shared";
+import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { phoneCodesFor } from "../merchant-team/phone-codes.ts";
 import { PartnerAsks } from "./partner-asks.ts";
+import { partnerExports } from "./partners.exports.ts";
+import { PartnersService } from "./partners.service.ts";
 
 export const partnersModule: Module = {
   name: "partners",
-  register(app, { db, config }) {
+  register(app, { db, config, exporter }) {
+    const partners = new PartnersService(db);
+    partnerExports(app, exporter, partners);
+    const manages = allow("partners.write");
+    app.get(
+      "/api/merchants/:id/partner",
+      {
+        onRequest: allow("merchants.read"),
+        schema: { params: idParam, response: { 200: partnerSchema.nullable() } },
+      },
+      async (request) => partners.get(actorOf(request), request.params.id),
+    );
+    app.put(
+      "/api/merchants/:id/partner",
+      {
+        onRequest: manages,
+        schema: { params: idParam, body: partnerBody, response: { 200: partnerSchema.nullable() } },
+      },
+      async (request) =>
+        partners.save(actorOf(request), request.params.id, request.body, metaOf(request)),
+    );
+    app.get(
+      "/api/merchants/:id/partner/merchants",
+      {
+        onRequest: allow("merchants.read"),
+        schema: {
+          params: idParam,
+          querystring: partnerLinksQuery,
+          response: { 200: partnerLinksSchema },
+        },
+      },
+      async (request) => partners.links(actorOf(request), request.params.id, request.query),
+    );
+    app.post(
+      "/api/merchants/:id/pay-directly",
+      {
+        onRequest: manages,
+        schema: { params: idParam, body: payDirectlyBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        await partners.payDirectly(actorOf(request), params.id, body.note, metaOf(request));
+        return done;
+      },
+    );
+
     const asks = new PartnerAsks(db, phoneCodesFor(app, db, config));
     app.post(
       "/api/merchant-app/partner-asks/:id/answer",

@@ -132,6 +132,7 @@ export const AUDIT_ACTIONS = {
   "key.resumed": "أعاد مفتاح ربط إلى العمل",
   "partner.saved": "ضبط حساب شريك",
   "partner.merchant_added": "فتح الشريك حساب تاجر",
+  "partner.money_split": "صار مال التاجر له مباشرة لا لشريكه",
   "partner.asked": "طلب الشريك ضم تاجر",
   "partner.agreed": "وافق التاجر على العمل مع شريك",
   "partner.refused": "رفض التاجر طلب شريك",

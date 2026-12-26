@@ -55,7 +55,7 @@ alter table partner_links enable row level security;
 create policy partner_links_system on partner_links for all using ((select app_scope()) = 'system');
 --> statement-breakpoint
 create policy partner_links_staff on partner_links for select using (
-  (select app_is_staff()) and exists (select 1 from merchants m where m.id = partner_id)
+  (select app_is_staff()) and exists (select 1 from merchants m where m.id = partner_links.partner_id)
 );
 --> statement-breakpoint
 create policy partner_links_owner on partner_links for select using (

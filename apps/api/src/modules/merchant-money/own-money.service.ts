@@ -20,7 +20,7 @@ import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { stillCan } from "../merchant-team/places.ts";
-import { expectedOf, IN_PLACE, IS_SHOWN, sumsOf } from "../payouts/balances.ts";
+import { expectedOf, IN_PLACE, IS_SHOWN, payeeNameOf, sumsOf } from "../payouts/balances.ts";
 import { lockMerchantMoney, PAYOUT_IS_OPEN, pick, readyOf, release } from "../payouts/dues.ts";
 import { earlyOf } from "../payouts/early-dues.ts";
 import { openPayout, replyTime } from "../payouts/open-payout.ts";
@@ -63,6 +63,7 @@ export class OwnMoneyService {
         open: open ?? null,
         destination: await destinationOf(tx, merchantId),
         early,
+        payeeName: await payeeNameOf(tx, merchantId),
       };
     });
   }

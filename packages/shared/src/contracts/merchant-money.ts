@@ -94,6 +94,8 @@ export const ownMoneySchema = z.object({
   destination: payoutDestinationSchema,
   /** يُدفع له عند التسليم قبل وصول النقد، حتى هذا السقف. null لغيره */
   early: z.object({ ceiling: sum, used: sum, isPaused: z.boolean() }).nullable(),
+  /** شريك يستلم ماله عنه، فلا يطلبه هو. null لمن يستلمه بنفسه */
+  payeeName: z.string().nullable(),
 });
 export type OwnMoney = z.infer<typeof ownMoneySchema>;
 
@@ -102,6 +104,8 @@ export const ownDueSchema = z.object({
   at: instant,
   kind: z.enum(DUE_KINDS),
   number: z.string(),
+  /** لمن هي في كشف شريك يستلم عن تجاره. null للباقين */
+  merchantName: z.string().nullable(),
   recipientName: z.string().nullable(),
   cash: sum,
   fee: sum,

@@ -22,7 +22,7 @@ import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { endOfWorkDay, workplaceOf } from "../../lib/workplace.ts";
-import { lockMerchantMoney } from "../payouts/dues.ts";
+import { lockMerchantMoney, paidToPartner } from "../payouts/dues.ts";
 import { IS_RUNNING } from "../payouts/early-dues.ts";
 import { actionsFor, type EarlyPayRow, earlyPaysWhere } from "./early-pay-view.ts";
 import { suggestionFor } from "./suggestion.ts";
@@ -111,6 +111,7 @@ export class EarlyPayService {
     return this.#db.asActor(actor, async (tx) => {
       const merchant = await merchantHere(tx, actor, merchantId);
       await lockMerchantMoney(tx, merchantId);
+      if (merchant.payeeId !== null) throw paidToPartner();
       if (!merchant.isActive) throw new AppError(409, "merchant_stopped", "حساب التاجر متوقف");
       if (!(await LIMIT.isOpen(tx))) throw stillClosed();
       const waiting = and(eq(earlyPays.merchantId, merchantId), VIEWS.requested);

@@ -13,6 +13,7 @@ import {
 import { type Column, facts, sheet } from "../../exports/document.ts";
 import type { MemberExporter } from "../../exports/member-exporter.ts";
 import type { App } from "../../http/module.ts";
+import { withMerchant } from "../payouts/payouts.exports.ts";
 import type { OwnMoneyService } from "./own-money.service.ts";
 
 const DUES: Column<OwnDue>[] = [
@@ -64,7 +65,7 @@ export function ownMoneyExports(app: App, exporter: MemberExporter, money: OwnMo
             ["كل المستحق (د.ع)", now.due],
             ["شحنات لم تُسلَّم بعد (د.ع)", now.expected],
           ]),
-          sheet("الشحنات", PLACED, items),
+          sheet("الشحنات", withMerchant(PLACED, items), items),
         ],
         complete: nextCursor === null,
       };
@@ -103,7 +104,7 @@ export function ownMoneyExports(app: App, exporter: MemberExporter, money: OwnMo
             ["استلمه", p.receiverName],
             ["السبب", p.reason],
           ]),
-          sheet("الشحنات", DUES, items),
+          sheet("الشحنات", withMerchant(DUES, items), items),
         ],
         complete: nextCursor === null,
       };

@@ -6,7 +6,7 @@ import { merchantDues, shipments } from "../../db/schema/index.ts";
 import { postEntry } from "../../lib/ledger.ts";
 import type { Who } from "../cases/case-file.ts";
 import { relieve } from "../charges/charge-debt.ts";
-import { recountOpenPayout } from "../payouts/dues.ts";
+import { payeeOf, recountOpenPayout } from "../payouts/dues.ts";
 import { saveCompensation } from "./compensation-file.ts";
 import type { CompensationRow } from "./compensation-rules.ts";
 
@@ -67,6 +67,7 @@ async function move(tx: Tx, row: CompensationRow, amount: number, actor: Who): P
       cashAt: at,
       amount,
       merchantId: row.merchantId,
+      payeeId: payeeOf(row.merchantId),
       shipmentId: row.shipmentId,
       branchId,
     }),

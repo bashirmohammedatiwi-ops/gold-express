@@ -39,11 +39,14 @@ export const apiMerchantsSchema = z.object({
 /** الموافقة تفتح له كل شحنات الحساب وكشوفه، فيؤكدها رمز وصل هاتف صاحبه */
 export const partnerAnswerBody = z.object({ agree: z.boolean(), code: phoneCode.optional() });
 
+/** إعداد الشريك. تغيير pays لمن يفتح حساباتهم بعده */
 export const partnerBody = z.object({
   pays: z.enum(PARTNER_PAY_WAYS),
   requestsPerMinute: z.number().int().min(1).max(PARTNER_LIMITS.mostRequestsPerMinute),
   isActive: z.boolean(),
 });
+/** يغير لمن يخرج مال التاجر، فيبقى سببه في السجل */
+export const payDirectlyBody = z.object({ note: text(400, 3) });
 export const partnerLinkSchema = z.object({
   id,
   merchantId: id,
@@ -52,13 +55,19 @@ export const partnerLinkSchema = z.object({
   status: z.enum(PARTNER_LINK_STATUSES),
   /** فتح الشريك حسابه، فله سعره */
   isOpened: z.boolean(),
+  /** ماله يخرج في كشف الشريك */
+  isPaidToPartner: z.boolean(),
   askedAt: instant,
 });
 export type PartnerLink = z.infer<typeof partnerLinkSchema>;
 export const partnerSchema = partnerBody.extend({
   merchants: z.number().int(),
   waiting: z.number().int(),
-  /** أحدثها */
-  links: z.array(partnerLinkSchema),
 });
 export type Partner = z.infer<typeof partnerSchema>;
+
+export const partnerLinksQuery = z.object({ cursor: idText.optional() });
+export const partnerLinksSchema = z.object({
+  items: z.array(partnerLinkSchema),
+  nextCursor: z.number().int().nullable(),
+});

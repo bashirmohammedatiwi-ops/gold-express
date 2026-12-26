@@ -144,6 +144,7 @@ Json money({Json over = const {}}) => {
   'open': null,
   'destination': {'method': 'at_branch', 'receivers': <String>[], 'heldUntil': null},
   'early': null,
+  'payeeName': null,
   ...over,
 };
 

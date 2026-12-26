@@ -1634,7 +1634,7 @@ class OwnMoneyEarly {
 }
 
 class OwnMoney {
-  const OwnMoney({required this.available, required this.waiting, required this.held, required this.reserved, required this.owes, required this.due, required this.expected, required this.branchName, required this.minimum, required this.replyBy, required this.open, required this.destination, required this.early});
+  const OwnMoney({required this.available, required this.waiting, required this.held, required this.reserved, required this.owes, required this.due, required this.expected, required this.branchName, required this.minimum, required this.replyBy, required this.open, required this.destination, required this.early, required this.payeeName});
   factory OwnMoney.fromJson(Map<String, dynamic> json) => OwnMoney(
     available: (json['available'] as num).toInt(),
     waiting: (json['waiting'] as num).toInt(),
@@ -1649,6 +1649,7 @@ class OwnMoney {
     open: json['open'] == null ? null : OwnPayout.fromJson(json['open'] as Map<String, dynamic>),
     destination: PayoutDestination.fromJson(json['destination'] as Map<String, dynamic>),
     early: json['early'] == null ? null : OwnMoneyEarly.fromJson(json['early'] as Map<String, dynamic>),
+    payeeName: json['payeeName'] == null ? null : json['payeeName'] as String,
   );
   final int available;
   final int waiting;
@@ -1663,15 +1664,17 @@ class OwnMoney {
   final OwnPayout? open;
   final PayoutDestination destination;
   final OwnMoneyEarly? early;
+  final String? payeeName;
 }
 
 class OwnDue {
-  const OwnDue({required this.id, required this.at, required this.kind, required this.number, required this.recipientName, required this.cash, required this.fee, required this.amount, required this.place});
+  const OwnDue({required this.id, required this.at, required this.kind, required this.number, required this.merchantName, required this.recipientName, required this.cash, required this.fee, required this.amount, required this.place});
   factory OwnDue.fromJson(Map<String, dynamic> json) => OwnDue(
     id: (json['id'] as num).toInt(),
     at: json['at'] as String,
     kind: DueKind.of(json['kind'] as String),
     number: json['number'] as String,
+    merchantName: json['merchantName'] == null ? null : json['merchantName'] as String,
     recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
     cash: (json['cash'] as num).toInt(),
     fee: (json['fee'] as num).toInt(),
@@ -1682,6 +1685,7 @@ class OwnDue {
   final String at;
   final DueKind kind;
   final String number;
+  final String? merchantName;
   final String? recipientName;
   final int cash;
   final int fee;

@@ -29,24 +29,35 @@ class _DueRow extends ConsumerWidget {
   const _DueRow(this.due);
   final OwnDue due;
 
+  String? get _detail {
+    final parts = [
+      if (due.kind != DueKind.delivery) due.kind.label,
+      if (due.merchantName case final merchant?) 'من $merchant',
+    ];
+    return parts.isEmpty ? null : parts.join('، ');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => LineRow(
     title: due.recipientName ?? due.number,
-    detail: due.kind == DueKind.delivery ? null : due.kind.label,
+    detail: _detail,
     note: '${due.number}، ${formatMoment(due.at)}',
     aside: Text(
       formatNumber(due.amount),
       textDirection: TextDirection.ltr,
       style: Texts.strong.copyWith(color: due.amount < 0 ? context.palette.bad : null),
     ),
-    // المحاسب لا يفتح ملف الشحنة، ففيه هاتف الزبون وعنوانه. فيسأل عن السطر من هنا
-    onTap: () => ref.read(nowProvider).can(MemberPower.shipmentsRead)
-        ? context.push('/orders/${due.number}')
-        : askAboutMoney(
-            context,
-            OwnProblem.wrongLine,
-            title: '${OwnProblem.wrongLine.label}، ${due.recipientName ?? due.number}',
-            number: due.number,
-          ),
+    // المحاسب لا يفتح ملف الشحنة، ففيه هاتف الزبون وعنوانه. فيسأل عن السطر من هنا.
+    // وشحنة تاجر من تجار الشريك تُفتح من حساب صاحبها
+    onTap: due.merchantName != null
+        ? null
+        : () => ref.read(nowProvider).can(MemberPower.shipmentsRead)
+              ? context.push('/orders/${due.number}')
+              : askAboutMoney(
+                  context,
+                  OwnProblem.wrongLine,
+                  title: '${OwnProblem.wrongLine.label}، ${due.recipientName ?? due.number}',
+                  number: due.number,
+                ),
   );
 }

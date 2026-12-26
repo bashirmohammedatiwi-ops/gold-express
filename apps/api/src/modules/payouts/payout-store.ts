@@ -1,6 +1,6 @@
 /** ما تكتبه خطوات الدفعة: خروج مالها، وحفظها، وتسجيلها */
 import { type AuditAction, boxLine, type Line } from "@dahab/shared";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { merchantDues, payouts } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
@@ -35,13 +35,32 @@ export async function settle(
   const from: Line = box
     ? boxLine(box, -row.amount)
     : { account: "cash_in_transit", userId: carrierOf(row), change: -row.amount };
+  // الكشف المجمع يدفع لكل تاجر فيه ما له، فيبقى دفتر كل منهم مضبوطاً
+  const paid = await elevated(tx, () =>
+    tx
+      .select({
+        merchantId: merchantDues.merchantId,
+        amount: sql<number>`sum(${merchantDues.amount})`.mapWith(Number),
+      })
+      .from(merchantDues)
+      .where(eq(merchantDues.payoutId, row.id))
+      .groupBy(merchantDues.merchantId)
+      .orderBy(merchantDues.merchantId),
+  );
   await postEntry(tx, {
     kind: "payout",
     at: now,
     branchId: row.branchId,
     actor,
     documentId: row.id,
-    lines: [{ account: "merchant_due", merchantId: row.merchantId, change: -row.amount }, from],
+    lines: [
+      ...paid
+        .filter(({ amount }) => amount !== 0)
+        .map(({ merchantId, amount }) => ({
+          ...{ account: "merchant_due" as const, merchantId, change: -amount },
+        })),
+      from,
+    ],
   });
   await elevated(tx, () =>
     tx.update(merchantDues).set({ paidAt: now }).where(eq(merchantDues.payoutId, row.id)),

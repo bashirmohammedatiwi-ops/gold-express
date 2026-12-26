@@ -87,6 +87,39 @@ void main() {
     expect(find.textContaining('متوقف الآن'), findsNothing);
   });
 
+  testWidgets('من يستلم الشريك ماله يعرف ذلك ولا يطلبه', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /money': (_) => money(over: {'payeeName': 'منصة سوق دجلة'}),
+    });
+    await open(tester, server);
+    await tap(tester, 'مالي');
+    expect(find.textContaining('يستلم مالك منصة سوق دجلة'), findsOneWidget);
+    expect(find.text('2,150,000'), findsOneWidget);
+    expect(find.text('اطلبها'), findsNothing);
+  });
+
+  testWidgets('كشف الشريك يقول حق أي تاجر كل سطر، ولا يفتح شحنته', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /payouts': (_) => page([payout(id: 118)]),
+      'GET /payouts/118': (_) => payout(id: 118),
+      'GET /dues': (_) => page([
+        {
+          ...{'id': 1, 'at': '2026-12-25T09:00:00Z', 'kind': 'delivery', 'number': '260000001'},
+          ...{'recipientName': 'مريم حسن', 'cash': 50000, 'fee': 5000, 'amount': 45000},
+          ...{'place': 'paid', 'merchantName': 'متجر الياسمين'},
+        },
+      ]),
+    });
+    await open(tester, server);
+    await tap(tester, 'مالي');
+    await tap(tester, 'كشف 118: 2,150,000');
+    expect(find.text('من متجر الياسمين'), findsOneWidget);
+    await tap(tester, 'مريم حسن');
+    expect(find.text('من متجر الياسمين'), findsOneWidget);
+  });
+
   testWidgets('جزء من المبلغ: يعرف ما يصله قبل أن يطلب', (tester) async {
     final server = FakeServer({
       'GET /me': (_) => me(),
@@ -151,6 +184,7 @@ void main() {
           ...{'id': 1, 'at': '2026-12-25T09:00:00Z', 'kind': 'delivery', 'number': '260000001'},
           ...{'recipientName': 'مريم حسن', 'cash': 50000, 'fee': 5000, 'amount': 45000},
           'place': 'paid',
+          'merchantName': null,
         },
       ]),
     });

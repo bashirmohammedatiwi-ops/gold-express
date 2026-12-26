@@ -4,6 +4,7 @@ import { and, desc, eq, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { merchantDues, payouts } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
+import { accountOf } from "../payouts/balances.ts";
 import type { PayoutRow } from "../payouts/payout-rules.ts";
 import { duesWhere } from "../payouts/payout-view.ts";
 
@@ -92,7 +93,7 @@ export async function readOwnDues(
   where: SQL | undefined,
   page: { limit: number; before?: number | undefined },
 ): Promise<OwnDue[]> {
-  const mine = and(eq(merchantDues.merchantId, merchantId), where);
+  const mine = and(await accountOf(tx, merchantId), where);
   const dues = await elevated(tx, () => duesWhere(tx, false, mine, page));
   return dues.map(({ isEarly: _, payoutId: __, cash, amount, ...due }) => ({
     ...due,

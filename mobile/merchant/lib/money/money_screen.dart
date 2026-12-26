@@ -49,6 +49,8 @@ class MoneyScreen extends ConsumerWidget {
                   'تغيّرت جهة الاستلام أو رقم الحساب، فلا يخرج مال قبل ${formatMoment(until)}.',
                   tone: Tone.warn,
                 ),
+              if (money.payeeName case final payee?)
+                Notice('يستلم مالك $payee مع مال تجاره، ويدفعه لك هو.'),
               _Rest(money),
             ],
           ),
@@ -85,7 +87,7 @@ class _Available extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('تقدر تسحب الآن', style: muted),
+              Text(money.payeeName == null ? 'تقدر تسحب الآن' : 'وصل، ويخرج لشريكك', style: muted),
               FittedBox(
                 child: Text(
                   formatNumber(available),
@@ -95,12 +97,12 @@ class _Available extends ConsumerWidget {
             ],
           ),
         ),
-        if (open == null && available > 0 && !hasReceiver)
+        if (money.payeeName == null && open == null && available > 0 && !hasReceiver)
           Text(
             'لم يُسجل من يستلم المال بعد. اطلب من صاحب الحساب أن يسجله من «قواعد متجري».',
             style: muted,
           )
-        else if (open == null && available > 0)
+        else if (money.payeeName == null && open == null && available > 0)
           isEnough
               ? AppButton(
                   'اطلبها',

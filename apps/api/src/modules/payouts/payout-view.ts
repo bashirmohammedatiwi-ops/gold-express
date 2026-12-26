@@ -2,7 +2,7 @@
 import type { Due, DuePlace, Payout, PayoutDetail } from "@dahab/shared";
 import { and, asc, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { earlyDues, merchantDues, payouts, shipments } from "../../db/schema/index.ts";
+import { earlyDues, merchantDues, merchants, payouts, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { countsCash } from "../../lib/hidden-cash.ts";
@@ -110,6 +110,10 @@ export async function duesWhere(
     tx,
     rows.map(({ due }) => due.shipmentId),
   );
+  const names = await namesOf(
+    tx,
+    rows.flatMap(({ due }) => (due.payeeId === null ? [] : [due.merchantId])),
+  );
   return rows.map(({ due, canPayEarly, recipientName }) => {
     const hidden = due.cashAt === null && hidesUncounted;
     return {
@@ -117,6 +121,7 @@ export async function duesWhere(
       at: due.at.toISOString(),
       kind: due.kind,
       number: numbers.get(due.shipmentId) ?? "",
+      merchantName: names.get(due.merchantId) ?? null,
       recipientName,
       cash: hidden ? null : due.cash,
       fee: due.fee,
@@ -137,6 +142,18 @@ async function numbersOf(tx: Tx, ids: number[]): Promise<Map<number, string>> {
       .where(inArray(shipments.id, ids)),
   );
   return new Map(rows.map(({ id, number }) => [id, number]));
+}
+
+/** من يستلم عنهم شريكهم */
+async function namesOf(tx: Tx, ids: number[]): Promise<Map<number, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await elevated(tx, () =>
+    tx
+      .select({ id: merchants.id, name: merchants.name })
+      .from(merchants)
+      .where(inArray(merchants.id, [...new Set(ids)])),
+  );
+  return new Map(rows.map(({ id, name }) => [id, name]));
 }
 
 function placeOf(due: typeof merchantDues.$inferSelect, canPayEarly: boolean): DuePlace {

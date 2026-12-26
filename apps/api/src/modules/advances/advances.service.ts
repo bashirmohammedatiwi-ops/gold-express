@@ -22,7 +22,7 @@ import { AppError, forbidden, notFound } from "../../lib/errors.ts";
 import { countsCash } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { inBranches } from "../../lib/scope.ts";
-import { lockMerchantMoney } from "../payouts/dues.ts";
+import { lockMerchantMoney, paidToPartner } from "../payouts/dues.ts";
 import { LIMIT, logAdvance, readAdvance, termsOf } from "./advance-file.ts";
 import { mostFor, takeStep, tooMuch } from "./advance-steps.ts";
 import { actionsFor, advancesWhere, decides, eventsOf, toAdvance } from "./advance-view.ts";
@@ -87,6 +87,7 @@ export class AdvancesService {
     return this.#db.asActor(actor, async (tx) => {
       const merchant = await merchantHere(tx, actor, merchantId);
       await lockMerchantMoney(tx, merchantId);
+      if (merchant.payeeId !== null) throw paidToPartner();
       const ceiling = await termsOf(tx, merchantId);
       if (!(await LIMIT.isOpen(tx)) || ceiling === null) throw stillClosed();
       assertStanding(merchant, await standingOf(tx, merchant));

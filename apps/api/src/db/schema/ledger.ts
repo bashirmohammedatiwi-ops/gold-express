@@ -18,6 +18,7 @@ import { cashClosings } from "./cash.ts";
 import { amount, instant } from "./columns.ts";
 import { merchants } from "./merchants.ts";
 import { branches } from "./organization.ts";
+import { partners } from "./partners.ts";
 import { payouts } from "./payouts.ts";
 import { shipments } from "./shipments.ts";
 import { users } from "./users.ts";
@@ -108,6 +109,8 @@ export const merchantDues = pgTable(
     shipmentId: bigint("shipment_id", { mode: "number" })
       .notNull()
       .references(() => shipments.id),
+    /** يخرج في كشف شريكه لا في كشفه. null يخرج للتاجر نفسه */
+    payeeId: integer("payee_id").references(() => partners.merchantId),
     /** الفرع الذي سلّمها */
     branchId: integer("branch_id")
       .notNull()
@@ -153,6 +156,7 @@ export const merchantDues = pgTable(
     index("merchant_dues_waiting_idx")
       .on(t.merchantId, t.at, t.id)
       .where(sql`${t.cashAt} is null and ${t.voidAt} is null`),
+    index("merchant_dues_payee_idx").on(t.payeeId, t.id).where(sql`${t.payeeId} is not null`),
     // من عليه خصم لم يُستوفَ، وهم قليل
     index("merchant_dues_debts_idx")
       .on(t.merchantId)
