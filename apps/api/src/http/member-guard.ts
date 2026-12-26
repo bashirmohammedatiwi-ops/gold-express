@@ -41,3 +41,13 @@ export const allowMember = (...anyOf: [MemberPower, ...MemberPower[]]) => [
     if (!anyOf.some((power) => memberCan(member, power))) throw forbidden("ليست لديك صلاحية");
   },
 ];
+
+/** التاجر الموقوف يتابع الجاري ولا ينشئ جديداً */
+export const createsShipments = [
+  ...allowMember("shipments.create"),
+  async (request: FastifyRequest) => {
+    if (!memberOf(request).isMerchantActive) {
+      throw forbidden("الحساب متوقف، فلا تُنشأ شحنات جديدة. تواصل معنا");
+    }
+  },
+];

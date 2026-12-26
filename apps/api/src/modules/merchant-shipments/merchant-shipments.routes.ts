@@ -19,9 +19,8 @@ import { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { areas } from "../../db/schema/index.ts";
 import { metaOf } from "../../http/guards.ts";
-import { allowMember, memberOf } from "../../http/member-guard.ts";
+import { allowMember, createsShipments, memberOf } from "../../http/member-guard.ts";
 import type { Module } from "../../http/module.ts";
-import { forbidden } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { ownShipmentExports } from "./merchant-shipments.exports.ts";
 import { OwnShipmentsReader } from "./own-shipments.reader.ts";
@@ -35,16 +34,6 @@ const openAreas = (db: Db, member: Member) =>
       .where(eq(areas.isActive, true))
       .orderBy(areas.governorate, areas.name),
   );
-
-/** التاجر الموقوف يتابع الجاري ولا ينشئ جديداً */
-const creates = [
-  ...allowMember("shipments.create"),
-  async (request: Parameters<typeof memberOf>[0]) => {
-    if (!memberOf(request).isMerchantActive) {
-      throw forbidden("الحساب متوقف، فلا تُنشأ شحنات جديدة. تواصل معنا");
-    }
-  },
-];
 
 export const merchantShipmentsModule: Module = {
   name: "merchant-shipments",
@@ -75,7 +64,7 @@ export const merchantShipmentsModule: Module = {
     app.post(
       "/api/merchant-app/shipments",
       {
-        onRequest: creates,
+        onRequest: createsShipments,
         schema: { body: ownShipmentBody, response: { 201: ownShipmentSchema } },
       },
       async (request, reply) =>
@@ -123,7 +112,7 @@ export const merchantShipmentsModule: Module = {
     app.post(
       "/api/merchant-app/message-reading",
       {
-        onRequest: creates,
+        onRequest: createsShipments,
         schema: { body: messageBody, response: { 200: messageReadingSchema } },
       },
       async (request) =>

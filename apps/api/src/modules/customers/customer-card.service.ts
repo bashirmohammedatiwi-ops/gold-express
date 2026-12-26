@@ -10,13 +10,13 @@ import {
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { areas, customerLookups, merchants } from "../../db/schema/index.ts";
-import type { Actor, RequestMeta } from "../../lib/actor.ts";
+import { areas, customerLookups } from "../../db/schema/index.ts";
+import type { RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { fingerprint } from "../../lib/crypto.ts";
-import { AppError, invalidField } from "../../lib/errors.ts";
+import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
-import { merchantsInScope } from "../../lib/scope.ts";
+import { type Asker, isBy } from "./asker.ts";
 import { type Limits, readLimits } from "./lookup-limits.ts";
 
 /** الاسم والعنوان معاً، لأن أكثر من شخص قد يستعمل الرقم نفسه */
@@ -37,15 +37,10 @@ export class CustomerCardService {
     this.#key = key;
   }
 
-  look(actor: Actor, { merchantId, phone }: Input, meta: RequestMeta): Promise<CustomerLookup> {
-    return this.#db.asActor(actor, async (tx) => {
-      const [merchant] = await tx
-        .select({ name: merchants.name })
-        .from(merchants)
-        .where(and(eq(merchants.id, merchantId), merchantsInScope(actor)));
-      if (!merchant) throw invalidField("merchantId", "التاجر غير موجود");
-
-      const limits = await readLimits(tx, actor.id, merchantId);
+  look(asker: Asker, { merchantId, phone }: Input, meta: RequestMeta): Promise<CustomerLookup> {
+    return asker.run(this.#db, async (tx) => {
+      const merchantName = await asker.merchantName(tx, merchantId);
+      const limits = await readLimits(tx, asker, merchantId);
       const limited = { id: null, outcome: "limited", suggestion: null } as const;
       if (!limits.canSearch) return limited;
       const [own] = await this.#ownAddresses(tx, merchantId, phone);
@@ -58,7 +53,7 @@ export class CustomerCardService {
         await tx
           .insert(customerLookups)
           .values({
-            actorId: actor.id,
+            ...asker.by,
             merchantId,
             maskedPhone: maskPhone(phone),
             phoneFingerprint: this.#fingerprint(phone),
@@ -68,11 +63,9 @@ export class CustomerCardService {
       );
       if (limits.nextAlerts) {
         await writeAudit(tx, meta, {
-          actor,
+          ...asker.signature,
           action: "customer.many_unused_lookups",
-          entity: { id: merchantId, label: merchant.name },
-          regionId: actor.regionId,
-          branchId: actor.branchId,
+          entity: { id: merchantId, label: merchantName },
         });
       }
       return {
@@ -91,20 +84,20 @@ export class CustomerCardService {
 
   /** الأحدث أولاً. لزبون مسجل عند تاجر آخر عنوان واحد بلا اسم */
   async accept(
-    actor: Actor,
+    asker: Asker,
     lookupId: string,
     { merchantId, phone }: Input,
     meta: RequestMeta,
   ): Promise<CustomerAddress[]> {
-    const addresses = await this.#db.asActor(actor, async (tx) => {
-      const limits = await readLimits(tx, actor.id, merchantId);
+    const addresses = await asker.run(this.#db, async (tx) => {
+      const limits = await readLimits(tx, asker, merchantId);
       const [accepted] = await tx
         .update(customerLookups)
         .set({ acceptedAt: new Date() })
         .where(
           and(
             eq(customerLookups.id, lookupId),
-            eq(customerLookups.actorId, actor.id),
+            isBy(asker.by),
             eq(customerLookups.merchantId, merchantId),
             eq(customerLookups.phoneFingerprint, this.#fingerprint(phone)),
             ne(customerLookups.source, "none"),
@@ -115,11 +108,9 @@ export class CustomerCardService {
         .returning({ source: customerLookups.source });
       if (!accepted) {
         await writeAudit(tx, meta, {
-          actor,
+          ...asker.signature,
           action: "customer.address_refused",
           entity: { id: merchantId, label: maskPhone(phone) },
-          regionId: actor.regionId,
-          branchId: actor.branchId,
         });
         return null;
       }
@@ -139,13 +130,14 @@ export class CustomerCardService {
 
   /** البحث الذي تبعته شحنة لا يُحسب بلا فائدة */
   async linkShipment(tx: Tx, { type, actor, after }: ShipmentHappening): Promise<void> {
-    if (type !== "create" || !actor) return;
+    const by = { actorId: actor?.id ?? null, memberId: after.createdByMember };
+    if (type !== "create" || (by.actorId === null && by.memberId === null)) return;
     await tx
       .update(customerLookups)
       .set({ shipmentId: after.id })
       .where(
         and(
-          eq(customerLookups.actorId, actor.id),
+          isBy(by),
           eq(customerLookups.merchantId, after.merchantId),
           eq(customerLookups.phoneFingerprint, this.#fingerprint(after.recipientPhone)),
           isNull(customerLookups.shipmentId),

@@ -1,5 +1,5 @@
 /** ما يعرّفه كل قسم من النظام، وما يُعطى له */
-import Fastify from "fastify";
+import Fastify, { type FastifyRequest } from "fastify";
 import {
   serializerCompiler,
   validatorCompiler,
@@ -17,6 +17,7 @@ import { Events } from "../lib/events.ts";
 import { isModuleOnAt, isModuleOnFor } from "../lib/switches.ts";
 import type { SessionsService } from "../modules/auth/sessions.service.ts";
 import { actorOf } from "./guards.ts";
+import { memberOf } from "./member-guard.ts";
 
 export function createServer(config: Config) {
   const app = Fastify({
@@ -78,11 +79,17 @@ export async function registerModules(
       register(app, context);
       continue;
     }
+    const isOnFor = (request: FastifyRequest) => {
+      if (request.memberAuth) {
+        const member = memberOf(request);
+        return services.db.asMember(member, (tx) => isModuleOnAt(tx, name, member.branchId));
+      }
+      const actor = actorOf(request);
+      return services.db.asActor(actor, (tx) => isModuleOnFor(tx, name, actor));
+    };
     await app.register(async (scoped: App) => {
       scoped.addHook("preHandler", async (request) => {
-        const actor = actorOf(request);
-        const isOn = await services.db.asActor(actor, (tx) => isModuleOnFor(tx, name, actor));
-        if (!isOn) throw notFound("القسم");
+        if (!(await isOnFor(request))) throw notFound("القسم");
       });
       register(scoped, {
         ...context,

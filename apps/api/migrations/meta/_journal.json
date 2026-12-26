@@ -267,6 +267,13 @@
       "when": 1798257389302,
       "tag": "0037_payout_receivers",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798258059144,
+      "tag": "0038_member_customer_lookups",
+      "breakpoints": true
     }
   ]
 }

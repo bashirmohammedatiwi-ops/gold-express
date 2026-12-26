@@ -3,11 +3,14 @@ import {
   customerAddressSchema,
   customerLookupBody,
   customerLookupSchema,
+  ownCustomerLookupBody,
   uuidParam,
 } from "@dahab/shared";
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
+import { createsShipments, memberOf } from "../../http/member-guard.ts";
 import type { Module } from "../../http/module.ts";
+import { memberAsker, ourAsker } from "./asker.ts";
 import { CustomerCardService } from "./customer-card.service.ts";
 
 export const customersModule: Module = {
@@ -23,7 +26,7 @@ export const customersModule: Module = {
         onRequest: allow("shipments.write"),
         schema: { body: customerLookupBody, response: { 200: customerLookupSchema } },
       },
-      async (request) => card.look(actorOf(request), request.body, metaOf(request)),
+      async (request) => card.look(ourAsker(actorOf(request)), request.body, metaOf(request)),
     );
     app.post(
       "/api/customer-lookups/:id/acceptance",
@@ -36,7 +39,36 @@ export const customersModule: Module = {
         },
       },
       async (request) =>
-        card.accept(actorOf(request), request.params.id, request.body, metaOf(request)),
+        card.accept(ourAsker(actorOf(request)), request.params.id, request.body, metaOf(request)),
+    );
+
+    app.post(
+      "/api/merchant-app/customer-lookups",
+      {
+        onRequest: createsShipments,
+        schema: { body: ownCustomerLookupBody, response: { 200: customerLookupSchema } },
+      },
+      async (request) => {
+        const member = memberOf(request);
+        const input = { ...request.body, merchantId: member.merchantId };
+        return card.look(memberAsker(member), input, metaOf(request));
+      },
+    );
+    app.post(
+      "/api/merchant-app/customer-lookups/:id/acceptance",
+      {
+        onRequest: createsShipments,
+        schema: {
+          params: uuidParam,
+          body: ownCustomerLookupBody,
+          response: { 200: z.array(customerAddressSchema) },
+        },
+      },
+      async (request) => {
+        const member = memberOf(request);
+        const input = { ...request.body, merchantId: member.merchantId };
+        return card.accept(memberAsker(member), request.params.id, input, metaOf(request));
+      },
     );
   },
 };

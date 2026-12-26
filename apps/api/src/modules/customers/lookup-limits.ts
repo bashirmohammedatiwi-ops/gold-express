@@ -1,7 +1,8 @@
-/** هل بقي للموظف والتاجر بحث، وهل بقي لهما كشف عناوين زبائن غيرهما؟ */
+/** هل بقي للشخص والتاجر بحث، وهل بقي لهما كشف عناوين زبائن غيرهما؟ */
 import { sql } from "drizzle-orm";
 import { onlyRow, type Tx } from "../../db/client.ts";
 import { customerCardSettings } from "../../db/schema/index.ts";
+import type { Asker } from "./asker.ts";
 
 /** التاجر الكبير يأخذ أكثر: هذا الضعف من معدل ما نستلمه منه يومياً */
 const PICKUPS_FACTOR = 3;
@@ -26,15 +27,20 @@ export interface Limits {
   nextAlerts: boolean;
 }
 
-/** يقفل عدّ الموظف والتاجر حتى نهاية المعاملة، فلا يتجاوز الحدَّ طلبان معاً */
-export async function readLimits(tx: Tx, actorId: string, merchantId: number): Promise<Limits> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${actorId}, 0))`);
+/** يقفل عدّ الشخص والتاجر حتى نهاية المعاملة، فلا يتجاوز الحدَّ طلبان معاً */
+export async function readLimits(
+  tx: Tx,
+  { personId, by }: Asker,
+  merchantId: number,
+): Promise<Limits> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${personId}, 0))`);
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtext('customer_lookups'), ${merchantId}::int)`,
   );
   const most = onlyRow(await tx.select().from(customerCardSettings));
   const usage = await tx.execute<Usage>(
-    sql`select * from customer_lookup_usage(${actorId}::uuid, ${merchantId}::int)`,
+    sql`select * from customer_lookup_usage(
+      ${by.actorId}::uuid, ${by.memberId}::int, ${merchantId}::int)`,
   );
   const used = onlyRow(usage.rows);
 

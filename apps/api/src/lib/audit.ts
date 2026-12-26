@@ -7,7 +7,7 @@ import type { Member } from "./member.ts";
 /** لما يفعله النظام وحده، بلا طلب من أحد */
 export const NO_REQUEST: RequestMeta = { ip: "", userAgent: null };
 
-interface AuditEvent {
+export interface AuditEvent {
   actor: { id: string; fullName: string } | null;
   /** موظف تاجر فعل هذا، بدل actor */
   member?: Pick<Member, "id" | "fullName">;

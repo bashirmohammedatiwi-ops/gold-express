@@ -2,6 +2,7 @@
 import { sql } from "drizzle-orm";
 import { bigint, boolean, check, index, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { instant } from "./columns.ts";
+import { merchantMembers } from "./merchant-team.ts";
 import { merchants } from "./merchants.ts";
 import { shipments } from "./shipments.ts";
 import { users } from "./users.ts";
@@ -32,9 +33,9 @@ export const customerLookups = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     at: instant("at").notNull().defaultNow(),
-    actorId: uuid("actor_id")
-      .notNull()
-      .references(() => users.id),
+    /** موظف عندنا، أو موظف التاجر من تطبيقه */
+    actorId: uuid("actor_id").references(() => users.id),
+    memberId: integer("member_id").references(() => merchantMembers.id),
     merchantId: integer("merchant_id")
       .notNull()
       .references(() => merchants.id),
@@ -46,7 +47,9 @@ export const customerLookups = pgTable(
     shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
   },
   (t) => [
+    check("customer_lookups_one_asker", sql`num_nonnulls(${t.actorId}, ${t.memberId}) = 1`),
     index("customer_lookups_actor_idx").on(t.actorId, t.at),
+    index("customer_lookups_member_idx").on(t.memberId, t.at),
     index("customer_lookups_merchant_idx").on(t.merchantId, t.at),
     index("customer_lookups_phone_idx").on(t.phoneFingerprint),
     index("customer_lookups_at_idx").on(t.at),
