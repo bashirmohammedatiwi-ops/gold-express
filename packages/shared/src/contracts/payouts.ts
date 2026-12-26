@@ -159,8 +159,15 @@ export const payoutSchema = z.object({
   actions: z.array(z.enum(PAYOUT_ACTIONS)),
 });
 export type Payout = z.infer<typeof payoutSchema>;
+/** ما يُعرض من شحنات الدفعة. لشريك فيها عشرات الآلاف، وكلها في ملفها */
+export const PAYOUT_LINES_SHOWN = 200;
 export const payoutDetailSchema = payoutSchema.extend({
+  /** أقدمها أولاً */
   lines: z.array(dueSchema),
+  /** منها ما لم يصل نقده بعد */
+  earlyCount: z.number().int(),
+  /** ومنها ما يُخصم من التاجر. ما لم يُعدّ نقده لا يُحسب لمن يعدّه */
+  takenCount: z.number().int(),
   /** من سجله التاجر ليستلم. فارغة لمن لم يسجل أحداً */
   receivers: z.array(z.string()),
   /** غيّر جهة الاستلام قبل قليل، فلا يخرج مال قبل هذا الوقت */

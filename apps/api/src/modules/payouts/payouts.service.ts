@@ -56,8 +56,8 @@ export class PayoutsService {
     return this.#db.asActor(actor, (tx) => countPayouts(tx, actor, branchId));
   }
 
-  get(actor: Actor, id: number): Promise<PayoutDetail> {
-    return this.#db.asActor(actor, (tx) => viewPayout(tx, actor, id));
+  get(actor: Actor, id: number, lines?: number): Promise<PayoutDetail> {
+    return this.#db.asActor(actor, (tx) => viewPayout(tx, actor, id, lines));
   }
 
   /** ما يعدّه المحاسب راجعه بنفسه. وما يسجله غيره طلباً من التاجر ينتظر المحاسب */

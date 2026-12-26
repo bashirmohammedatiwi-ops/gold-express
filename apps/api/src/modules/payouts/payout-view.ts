@@ -1,6 +1,12 @@
 /** الدفعة وأسطرها كما يراها المستخدم */
-import type { Due, DuePlace, Payout, PayoutDetail } from "@dahab/shared";
-import { and, asc, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
+import {
+  type Due,
+  type DuePlace,
+  PAYOUT_LINES_SHOWN,
+  type Payout,
+  type PayoutDetail,
+} from "@dahab/shared";
+import { and, asc, desc, eq, inArray, isNull, lt, not, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { earlyDues, merchantDues, merchants, payouts, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -57,7 +63,12 @@ export const toPayout = (
   actions: actionsFor(actor, row, limit),
 });
 
-export async function viewPayout(tx: Tx, actor: Actor, id: number): Promise<PayoutDetail> {
+export async function viewPayout(
+  tx: Tx,
+  actor: Actor,
+  id: number,
+  lines = PAYOUT_LINES_SHOWN,
+): Promise<PayoutDetail> {
   const [found] = await tx
     .select({ row: payouts, branchName: branchNameOf(payouts.branchId) })
     .from(payouts)
@@ -68,14 +79,28 @@ export async function viewPayout(tx: Tx, actor: Actor, id: number): Promise<Payo
   const { receivers, heldUntil } = found.row.receivers
     ? { receivers: found.row.receivers, heldUntil: null }
     : await destinationOf(tx, found.row.merchantId);
+  const isHere = eq(merchantDues.payoutId, id);
+  const hidden = countsCash(actor);
   return {
     ...toPayout(actor, found, rules.payoutLimit),
+    ...(await countLines(tx, hidden, isHere)),
     receivers,
     heldUntil,
-    lines: await duesWhere(tx, countsCash(actor), eq(merchantDues.payoutId, id), {
-      oldestFirst: true,
-    }),
+    lines: await duesWhere(tx, hidden, isHere, { oldestFirst: true, limit: lines }),
   };
+}
+
+async function countLines(tx: Tx, hidesUncounted: boolean, where: SQL) {
+  const isEarly = isNull(merchantDues.cashAt);
+  const isTaken = and(lt(merchantDues.amount, 0), hidesUncounted ? not(isEarly) : undefined);
+  const [counts] = await tx
+    .select({
+      earlyCount: sql<number>`count(*) filter (where ${isEarly})::int`,
+      takenCount: sql<number>`count(*) filter (where ${isTaken})::int`,
+    })
+    .from(merchantDues)
+    .where(where);
+  return counts ?? { earlyCount: 0, takenCount: 0 };
 }
 
 /** hidesUncounted: لمن يعدّ نقد المندوب، فلا يعرف المبلغ قبل عدّه */
@@ -85,13 +110,9 @@ export async function duesWhere(
   where: SQL | undefined,
   {
     oldestFirst = false,
-    limit = 10_000,
+    limit,
     before,
-  }: {
-    oldestFirst?: boolean;
-    limit?: number;
-    before?: number | undefined;
-  } = {},
+  }: { oldestFirst?: boolean; limit: number; before?: number | undefined },
 ): Promise<Due[]> {
   const rows = await tx
     .select({

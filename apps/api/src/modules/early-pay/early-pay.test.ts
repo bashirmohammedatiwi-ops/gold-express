@@ -205,6 +205,7 @@ describe("ما يُدفع قبل وصول نقده", () => {
     expect(await balance()).toMatchObject({ available: 45_000, waiting: 90_000 });
     const payout = await ask();
     expect(payout.lines).toMatchObject([{ number: oldest, isEarly: true, place: "reserved" }]);
+    expect(payout).toMatchObject({ earlyCount: 1, takenCount: 0 });
     expect(await balance()).toMatchObject({ available: 0, waiting: 90_000, reserved: 45_000 });
   });
 

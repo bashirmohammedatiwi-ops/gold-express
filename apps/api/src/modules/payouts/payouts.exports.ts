@@ -111,8 +111,9 @@ export function payoutExports(
     permissions: sees,
     query: idParam,
     filters: () => [],
-    read: async (actor, { id }) => {
-      const p = await payouts.get(actor, id);
+    read: async (actor, { id }, maxRows) => {
+      // سطر فوق الحد يكفي ليُعرف أن الملف لا يتسع لها
+      const p = await payouts.get(actor, id, maxRows + 1);
       return {
         title: `دفعة ${p.merchantName} رقم ${p.id}`,
         stamp: stampOf(p.status),
@@ -135,7 +136,6 @@ export function payoutExports(
           ]),
           sheet("الشحنات", withMerchant(DUES, p.lines), p.lines),
         ],
-        complete: true,
       };
     },
   });

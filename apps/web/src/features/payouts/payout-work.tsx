@@ -78,6 +78,11 @@ export function PayoutWork({ id, onDone }: { id: number; onDone: () => void }) {
       <p className="text-base">{contentsOf(payout)}</p>
       <More label={`الشحنات: ${formatNumber(payout.lineCount)}`}>
         <Shipments payout={payout} />
+        {payout.lines.length > 0 && payout.lines.length < payout.lineCount && (
+          <p className="text-xs text-muted">
+            هذه أقدم {formatNumber(payout.lines.length)} منها، وكلها في الملف عند «تنزيل».
+          </p>
+        )}
       </More>
     </WorkPanel>
   );
@@ -103,9 +108,7 @@ const steps = (payout: PayoutDetail): Line[] => [
 ];
 
 /** جملة واحدة تكفي للسليمة، وما يخالف يُذكر بعدده */
-function contentsOf({ lines, replacesId }: PayoutDetail): string {
-  const early = lines.filter(({ isEarly }) => isEarly).length;
-  const taken = lines.filter(({ amount }) => (amount ?? 0) < 0).length;
+function contentsOf({ earlyCount: early, takenCount: taken, replacesId }: PayoutDetail): string {
   const parts = [
     early === 0
       ? "وصل مال شحناتها كلها إلى الصندوق"
