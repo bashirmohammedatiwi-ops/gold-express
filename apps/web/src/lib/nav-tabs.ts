@@ -30,6 +30,7 @@ export const BOX_TABS: readonly Tab[] = [
   { href: "/box", label: "جرد الصندوق", needsAny: SEES_CASH },
   { href: "/expenses", label: "المصروفات", needsAny: SEES_CASH },
   { href: "/branch-days", label: "إقفال اليوم", needsAny: SEES_CASH },
+  { href: "/old-balances", label: "الرصيد القديم", needsAny: MOVES_BRANCHES },
 ];
 export const MONEY_TABS: readonly Tab[] = [
   { href: "/money", label: "أين النقد", needsAny: ["money.read"] },

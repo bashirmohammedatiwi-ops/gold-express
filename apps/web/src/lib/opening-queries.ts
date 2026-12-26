@@ -1,14 +1,17 @@
 /** قراءات نقل الفروع. تتجدد وحدها، ففي ليلته يعمل المخزن والمحاسب والإدارة معاً */
 import type {
+  CaseOpening,
   Opening,
   OpeningFileKind,
+  OpeningMove,
   OpeningPerson,
   OpeningRowShown,
+  OpeningStatement,
   OpeningSummary,
 } from "@dahab/shared";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, queryString } from "./api";
-import { LIVE } from "./work-queries";
+import { type Filters, LIVE, listQuery } from "./work-queries";
 
 export const openingsQuery = queryOptions({
   queryKey: ["openings"],
@@ -37,4 +40,16 @@ export const openingRowsQuery = (id: number, kind: OpeningFileKind, only: RowsSh
     initialPageParam: 0,
     // آخر صفحة تأتي أقصر من مئة أو فارغة
     getNextPageParam: (page) => (page.length < 100 ? undefined : page.at(-1)?.line),
+  });
+
+export const statementsQuery = (filters: Filters) =>
+  listQuery<OpeningStatement>("opening-statements", filters);
+export const movesQuery = (filters: Filters) => ({
+  ...listQuery<OpeningMove>("opening-moves", filters),
+  ...LIVE,
+});
+export const caseOpeningQuery = (caseId: number) =>
+  queryOptions({
+    queryKey: ["case", caseId, "opening"],
+    queryFn: () => api<CaseOpening>(`/cases/${caseId}/opening`),
   });

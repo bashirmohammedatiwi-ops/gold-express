@@ -82,7 +82,17 @@ export const openingAnswerBody = z.discriminatedUnion("answer", [
 export const openingConsentBody = z.object({ agree: z.boolean() });
 
 // ─── عند الموظفين ───
-export const STATEMENT_VIEWS = ["silent", "unconfirmed", "objected", "agreed"] as const;
+export const STATEMENT_VIEW_LABELS = {
+  silent: "لم يجيبوا",
+  unconfirmed: "لم تتأكد منهم الإدارة",
+  objected: "اعترضوا",
+  agreed: "وافقوا",
+} as const;
+export type StatementView = keyof typeof STATEMENT_VIEW_LABELS;
+export const STATEMENT_VIEWS = Object.keys(STATEMENT_VIEW_LABELS) as [
+  StatementView,
+  ...StatementView[],
+];
 export const openingStatementsQuery = z.object({
   openingId: idText,
   view: z.enum(STATEMENT_VIEWS).optional(),
@@ -146,6 +156,31 @@ export const openingDecisionBody = z.discriminatedUnion("decision", [
 ]);
 export type OpeningDecisionBody = z.output<typeof openingDecisionBody>;
 
+export const OPENING_DECISION_LABELS = {
+  objection: "احكم في الاعتراض",
+  delivered: "سُلّمت فعلاً",
+  never_delivered: "لم تُسلّم، تدخل المخزن",
+  not_paid: "لم يُدفع ثمنها",
+  was_paid: "دُفع ثمنها في القديم",
+} as const satisfies Record<OpeningDecisionBody["decision"], string>;
+export type OpeningDecision = keyof typeof OPENING_DECISION_LABELS;
+const DECISION_CODES = Object.keys(OPENING_DECISION_LABELS) as [
+  OpeningDecision,
+  ...OpeningDecision[],
+];
+/** ما في القضية غير وصفها، وما يستطيع القارئ أن يقرره الآن */
+export const caseOpeningSchema = z.object({
+  merchantId: id,
+  decisions: z.array(z.enum(DECISION_CODES)),
+  /** لماذا لا يقررها هو. null إذا كانت له أو انتهت */
+  refusal: shown,
+  objections: z.array(ownObjectionSchema.extend({ note: z.string() })),
+  parcel: z.object({ oldNumber: z.string(), cash: amount, fee: amount }).nullable(),
+  /** أصحاب الصناديق المعدودة ليلة النقل */
+  boxes: z.array(z.object({ id: z.uuid(), name: z.string() })),
+});
+export type CaseOpening = z.infer<typeof caseOpeningSchema>;
+
 export const OPENING_MOVE_KINDS = {
   objection: "اعتراض مقبول",
   case: "قرار في قضية",
@@ -158,7 +193,16 @@ export const OPENING_MOVE_CODES = Object.keys(OPENING_MOVE_KINDS) as [
   OpeningMoveKind,
   ...OpeningMoveKind[],
 ];
-export const OPENING_MOVE_STATUSES = ["waiting", "done", "refused"] as const;
+export const OPENING_MOVE_STATUS_LABELS = {
+  waiting: "ينتظر الموافقة",
+  done: "نُفّذ",
+  refused: "رُفض",
+} as const;
+export type OpeningMoveStatus = keyof typeof OPENING_MOVE_STATUS_LABELS;
+export const OPENING_MOVE_STATUSES = Object.keys(OPENING_MOVE_STATUS_LABELS) as [
+  OpeningMoveStatus,
+  ...OpeningMoveStatus[],
+];
 
 export const WAS_PAID = {
   no: "لم تُدفع للتاجر",

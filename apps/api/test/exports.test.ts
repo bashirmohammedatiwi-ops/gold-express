@@ -165,6 +165,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/openings": "سطر لكل فرع انتقل، وكل خطوة فيه في سجل التدقيق",
   "/api/openings/{id}": "خطوات ليلة واحدة تتغير كل دقيقة، وأسطرها في ملف opening-rows",
   "/api/openings/templates/{kind}": "هو ملف",
+  "/api/cases/{id}/opening": "ما يُقرر منه، وكل قرار سطر في ملف opening-moves",
   "/api/openings/{id}/people": "أسماء للاختيار، وملفها في شاشة الفريق",
   "/api/merchant-app/opening": "رقم رصيده وجوابه، وأسطره في ملف my-dues",
   "/api/health": "فحص للسيرفر",

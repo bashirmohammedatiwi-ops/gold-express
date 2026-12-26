@@ -1,0 +1,84 @@
+"use client";
+
+import {
+  type CaseKind,
+  type CaseOpening,
+  OPENING_DECISION_LABELS,
+  type OpeningDecision,
+} from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Badge, Button, Lines, WorkPanel } from "@/components/ui";
+import { formatNumber } from "@/lib/format";
+import { caseOpeningQuery } from "@/lib/opening-queries";
+import { OpeningDecisionDialog } from "./opening-decision-dialog";
+
+const KINDS: readonly CaseKind[] = ["opening_objection", "moved_delivered", "moved_paid"];
+/** قضايا الرصيد القديم لها قراراتها، وليست قرارات النقد المعتادة */
+export const isAboutOpening = (kind: CaseKind): boolean => KINDS.includes(kind);
+
+/** ما قاله التاجر عن رصيده القديم، أو سطر القطعة، وقرار الإدارة فيه */
+export function CaseOpeningPanel({ caseId }: { caseId: number }) {
+  const { data } = useQuery(caseOpeningQuery(caseId));
+  const [asked, setAsked] = useState<OpeningDecision>();
+  if (!data) return null;
+  const { decisions, refusal, objections, parcel } = data;
+  return (
+    <WorkPanel
+      actions={
+        decisions.length > 0 &&
+        decisions.map((decision, i) => (
+          <Button
+            key={decision}
+            size="main"
+            variant={i === 0 ? "gold" : "secondary"}
+            onClick={() => setAsked(decision)}
+          >
+            {OPENING_DECISION_LABELS[decision]}
+          </Button>
+        ))
+      }
+    >
+      <h2 className="text-lg">في الرصيد القديم</h2>
+      {objections.map((objection) => (
+        <Objection key={objection.id} {...objection} />
+      ))}
+      {parcel && (
+        <Lines
+          items={[
+            ["الرقم القديم", <bdi key="number">{parcel.oldNumber}</bdi>],
+            ["مبلغها", formatNumber(parcel.cash)],
+            ["أجرتها", formatNumber(parcel.fee)],
+          ]}
+        />
+      )}
+      {refusal && <p className="text-muted">{refusal}</p>}
+      {asked && (
+        <OpeningDecisionDialog
+          caseId={caseId}
+          opening={data}
+          decision={asked}
+          onClose={() => setAsked(undefined)}
+        />
+      )}
+    </WorkPanel>
+  );
+}
+
+const Objection = ({ label, written, said, note, accepted }: CaseOpening["objections"][number]) => (
+  <div className="grid gap-1 rounded-control border border-line p-4">
+    <p className="flex flex-wrap items-center justify-between gap-2">
+      <b>{label}</b>
+      {accepted !== null && (
+        <Badge tone={accepted === 0 ? "neutral" : "good"}>
+          {accepted === 0 ? "رُفض" : `قُبل ${formatNumber(Math.abs(accepted))}`}
+        </Badge>
+      )}
+    </p>
+    <p className="text-muted">
+      {written === null ? "ليس في كشفه" : `في كشفه ${formatNumber(written)}`}، ويقول{" "}
+      {formatNumber(said)}
+    </p>
+    <p className="wrap-anywhere">{note}</p>
+  </div>
+);

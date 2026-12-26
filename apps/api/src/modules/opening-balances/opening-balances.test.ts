@@ -1,6 +1,7 @@
 /** بعد نقل الفرع: جواب التاجر واعتراضه، وقرار الإدارة، والتصحيح والإضافة. الحالات كما كُتبت في المستند */
 import { randomUUID } from "node:crypto";
 import type {
+  CaseOpening,
   LedgerCheckResult,
   OpeningMove,
   OpeningStatementList,
@@ -45,6 +46,8 @@ const decide = (by: string, caseId: number, body: object) =>
     note: "راجعنا الأوراق",
     ...body,
   });
+const fileOf = (by: string, caseId: number) =>
+  n.b.must<CaseOpening>(by, "GET", `/api/cases/${caseId}/opening`);
 const move = (by: string, body: object) =>
   n.b.call(by, "POST", "/api/opening-moves", { requestId: randomUUID(), paper: null, ...body });
 const sign = (by: string, id: number, what = "approve", body?: object) =>
@@ -121,7 +124,18 @@ describe("جواب التاجر", () => {
       ...{ decision: "objection", document: null },
       accepted: [{ objectionId: objection?.id, amount }],
     });
+    const seen = await fileOf(decider, caseId);
+    expect(seen).toMatchObject({
+      merchantId,
+      decisions: ["objection"],
+      refusal: null,
+      parcel: null,
+    });
+    expect(seen.objections).toMatchObject([{ written: null, said: 70_000, note: missing.note }]);
     // من وافق على الدفعة أو وقّعها لا يحكم فيها، ولا يُزاد على ما طلبه
+    expect(await fileOf(n.cookies.approver, caseId)).toMatchObject({
+      ...{ decisions: [], refusal: expect.stringContaining("وافقت على هذه الدفعة") },
+    });
     expect((await decide(n.cookies.approver, caseId, accept(50_000))).statusCode).toBe(403);
     expect((await decide(n.cookies.manager, caseId, accept(50_000))).statusCode).toBe(403);
     expect((await decide(decider, caseId, accept(80_000))).statusCode).toBe(422);
@@ -242,6 +256,10 @@ describe("سُلّمت في الملف وهي عندنا", () => {
     await openWith(1_500_000);
     const before = await opening();
     const caseId = await caseOf("moved_delivered");
+    expect(await fileOf(decider, caseId)).toMatchObject({
+      ...{ decisions: ["delivered", "never_delivered"], parcel: { oldNumber: expect.any(String) } },
+      boxes: [{ id: n.people.accountant.id }],
+    });
     expect((await decide(decider, caseId, await never(20_000))).statusCode).toBe(422);
     const done = await decide(decider, caseId, await never(0));
     expect(done.statusCode, done.body).toBe(200);

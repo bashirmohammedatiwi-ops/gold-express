@@ -17,6 +17,7 @@ import { ChargePanel } from "@/features/charges/charge-panel";
 import { CompensationWork } from "@/features/compensations/compensation-work";
 import { CaseReports } from "@/features/couriers/courier-reports";
 import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-checks";
+import { CaseOpeningPanel, isAboutOpening } from "@/features/old-balances/case-opening-panel";
 import { useMe } from "@/lib/queries";
 import { caseQuery } from "@/lib/work-queries";
 import { useCaseActions } from "./case-actions";
@@ -57,7 +58,8 @@ export function CaseWork({ id }: { id: number }) {
       download={{ name: "case", filters: { id } }}
     >
       {claimFirst && claims}
-      <CasePanel item={item} withGold={!claimFirst} />
+      <CasePanel item={item} withGold={!claimFirst && !isAboutOpening(item.kind)} />
+      {isAboutOpening(item.kind) && <CaseOpeningPanel caseId={item.id} />}
       <CaseReports caseId={item.id} />
       {item.shipment && <ShipmentPickupChecks number={item.shipment.number} />}
       {!claimFirst && claims}

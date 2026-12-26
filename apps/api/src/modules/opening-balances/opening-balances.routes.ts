@@ -1,5 +1,6 @@
 /** بعد نقل الفرع: كشف التاجر وجوابه، وقرار الإدارة، وما يُصحح أو يُضاف بموافقة اثنين */
 import {
+  caseOpeningSchema,
   idParam,
   openingAnswerBody,
   openingConfirmBody,
@@ -21,6 +22,7 @@ import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import type { App, Module } from "../../http/module.ts";
+import { CaseOpenings } from "./case-opening.service.ts";
 import { OpeningDecisions } from "./decisions.service.ts";
 import { OpeningMoves } from "./moves.service.ts";
 import { openingBalanceExports } from "./opening-balances.exports.ts";
@@ -45,6 +47,15 @@ export const openingBalancesModule: Module = {
     moveRoutes(app, moves);
     openingBalanceExports(app, exporter, { statements, moves }, SEES);
 
+    const files = new CaseOpenings(db);
+    app.get(
+      "/api/cases/:id/opening",
+      {
+        onRequest: allow("shipments.read"),
+        schema: { params: idParam, response: { 200: caseOpeningSchema } },
+      },
+      async (request) => files.get(actorOf(request), request.params.id),
+    );
     const decisions = new OpeningDecisions(db);
     app.post(
       "/api/cases/:id/opening-decision",

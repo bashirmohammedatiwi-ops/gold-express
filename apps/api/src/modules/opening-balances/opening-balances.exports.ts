@@ -1,11 +1,13 @@
 /** ملفات ما بعد النقل: كشوف التجار وأجوبتهم، وكل ما صُحح أو أُضيف ومن وافق عليه */
 import {
   OPENING_MOVE_KINDS,
+  OPENING_MOVE_STATUS_LABELS,
   type OpeningMove,
   type OpeningStatement,
   openingMovesQuery,
   openingStatementsQuery,
   type Permission,
+  STATEMENT_VIEW_LABELS,
 } from "@dahab/shared";
 import { type Column, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
@@ -15,13 +17,6 @@ import type { OpeningMoves } from "./moves.service.ts";
 import type { OpeningStatements } from "./statements.service.ts";
 
 const ANSWERS = { agreed: "وافق", objected: "اعترض" } as const;
-const VIEWS = {
-  silent: "لم يجيبوا",
-  unconfirmed: "لم تتأكد منهم الإدارة",
-  objected: "اعترضوا",
-  agreed: "وافقوا",
-} as const;
-const STATUSES = { waiting: "ينتظر الموافقة", done: "نُفّذ", refused: "رُفض" } as const;
 
 const STATEMENTS: Column<OpeningStatement>[] = [
   { label: "التاجر", value: (s) => s.merchantName },
@@ -46,7 +41,7 @@ const MOVES: Column<OpeningMove>[] = [
   { label: "وافق مدير الفرع", value: (m) => m.branchByName, excelOnly: true },
   { label: "وافقت الإدارة", value: (m) => m.officeByName },
   { label: "وافق التاجر", value: (m) => m.merchantByName, excelOnly: true },
-  { label: "الحال", value: (m) => STATUSES[m.status] },
+  { label: "الحال", value: (m) => OPENING_MOVE_STATUS_LABELS[m.status] },
   { label: "سبب الرفض", value: (m) => m.refuseReason, excelOnly: true },
 ];
 
@@ -60,7 +55,7 @@ export function openingBalanceExports(
     name: "opening-statements",
     permissions: sees,
     query: openingStatementsQuery.omit({ cursor: true }),
-    filters: ({ view }) => [["المعروض", view && VIEWS[view]]],
+    filters: ({ view }) => [["المعروض", view && STATEMENT_VIEW_LABELS[view]]],
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await statements.list(actor, query, maxRows);
       return {
@@ -75,7 +70,7 @@ export function openingBalanceExports(
     query: openingMovesQuery.omit({ cursor: true }),
     filters: ({ branchId, status }) => [
       ["الفرع", named("branch", branchId)],
-      ["الحال", status && STATUSES[status]],
+      ["الحال", status && OPENING_MOVE_STATUS_LABELS[status]],
     ],
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await moves.list(actor, query, maxRows);

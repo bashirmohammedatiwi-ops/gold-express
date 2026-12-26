@@ -1,0 +1,154 @@
+"use client";
+
+import {
+  can,
+  OPENING_MOVE_KINDS,
+  OPENING_MOVE_STATUS_LABELS,
+  type OpeningMove,
+  type OpeningMoveStatus,
+} from "@dahab/shared";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { NoteDialog } from "@/components/note-dialog";
+import {
+  Badge,
+  Button,
+  FormError,
+  ListState,
+  LoadMore,
+  Panel,
+  PanelTitle,
+  Row,
+  Rows,
+  type Tone,
+} from "@/components/ui";
+import { api } from "@/lib/api";
+import { formatMoment, formatNumber } from "@/lib/format";
+import { movesQuery } from "@/lib/opening-queries";
+import { useMe, useSave } from "@/lib/queries";
+import { CorrectionDialog } from "./correction-dialog";
+import { FoundParcelDialog } from "./found-parcel-dialog";
+import { OfficeCashDialog } from "./office-cash-dialog";
+
+const TONES: Record<OpeningMoveStatus, Tone> = {
+  waiting: "warn",
+  done: "good",
+  refused: "neutral",
+};
+type New = "correction" | "shipment" | "office";
+
+/** كل ما يتغير بعد النقل: يحضّره المحاسب، ويوافق عليه غيره، وصاحب الحق إذا نقص */
+export function MovesPanel({ branchId, isMoved }: { branchId: number | null; isMoved: boolean }) {
+  const me = useMe();
+  const [adding, setAdding] = useState<New>();
+  const [refusing, setRefusing] = useState<OpeningMove>();
+  const query = useInfiniteQuery(movesQuery(branchId === null ? {} : { branchId }));
+  const approve = useSave((id: number) => api(`/opening-moves/${id}/approve`, { method: "POST" }));
+  const moves = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const mayPrepare = can(me, "openings.prepare");
+  const close = () => setAdding(undefined);
+  return (
+    <Panel>
+      <PanelTitle
+        aside={
+          mayPrepare && (
+            <span className="flex flex-wrap gap-2">
+              {isMoved && (
+                <>
+                  <Button onClick={() => setAdding("correction")}>صحّح رصيد تاجر</Button>
+                  <Button variant="secondary" onClick={() => setAdding("shipment")}>
+                    شحنة ليست في الملف
+                  </Button>
+                </>
+              )}
+              {me.scope === "company" && (
+                <Button variant="secondary" onClick={() => setAdding("office")}>
+                  نقد الإدارة
+                </Button>
+              )}
+            </span>
+          )
+        }
+      >
+        التصحيحات والإضافات
+      </PanelTitle>
+      <FormError error={approve.error} />
+      <Rows>
+        {moves.map((move) => (
+          <Row
+            key={move.id}
+            title={titleOf(move)}
+            detail={<Story move={move} />}
+            aside={
+              <span className="flex flex-wrap items-center justify-end gap-2">
+                {move.amount !== null && (
+                  <b dir="ltr" className="tabular-nums">
+                    {move.amount > 0 && "+"}
+                    {formatNumber(move.amount)}
+                  </b>
+                )}
+                {move.mayApprove && (
+                  <Button
+                    busy={approve.isPending && approve.variables === move.id}
+                    onClick={() => approve.mutate(move.id)}
+                  >
+                    أوافق
+                  </Button>
+                )}
+                {move.mayRefuse && (
+                  <Button variant="secondary" onClick={() => setRefusing(move)}>
+                    ارفضه
+                  </Button>
+                )}
+                <Badge tone={TONES[move.status]}>{OPENING_MOVE_STATUS_LABELS[move.status]}</Badge>
+              </span>
+            }
+          />
+        ))}
+      </Rows>
+      <ListState query={query} empty={moves.length === 0} emptyText="لم يُصحح شيء بعد النقل." />
+      <LoadMore query={query} />
+      {adding === "correction" && <CorrectionDialog onClose={close} />}
+      {adding === "shipment" && branchId !== null && (
+        <FoundParcelDialog branchId={branchId} onClose={close} />
+      )}
+      {adding === "office" && <OfficeCashDialog onClose={close} />}
+      {refusing && (
+        <NoteDialog
+          path={`/opening-moves/${refusing.id}/refuse`}
+          field="reason"
+          title="رفض الطلب"
+          description={titleOf(refusing)}
+          label="السبب"
+          action="ارفضه"
+          onClose={() => setRefusing(undefined)}
+        />
+      )}
+    </Panel>
+  );
+}
+
+const titleOf = ({ kind, merchantName, branchName, oldNumber }: OpeningMove): string =>
+  [OPENING_MOVE_KINDS[kind], oldNumber, merchantName ?? branchName ?? "الإدارة العامة"]
+    .filter(Boolean)
+    .join("، ");
+
+/** السبب، ثم من وافق ومن بقي */
+function Story({ move }: { move: OpeningMove }) {
+  const { reason, paper, at, preparedByName, branchByName, officeByName, merchantByName } = move;
+  const signed = [branchByName, officeByName, merchantByName].filter(Boolean).join("، ");
+  return (
+    <>
+      <span className="block wrap-anywhere">
+        {reason}
+        {paper && ` (الورقة ${paper})`}
+      </span>
+      <span className="block">
+        حضّره {preparedByName}، {formatMoment(at)}
+        {signed && `. وافق ${signed}`}
+        {move.needsMerchant && move.status === "waiting" && ". ينتظر جواب التاجر من تطبيقه"}
+        {move.refusedByName && `. رفضه ${move.refusedByName}: ${move.refuseReason}`}
+      </span>
+    </>
+  );
+}

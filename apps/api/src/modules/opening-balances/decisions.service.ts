@@ -1,7 +1,6 @@
 /** قرار الإدارة في قضايا الرصيد القديم. ما وافق عليه أحد في الدفعة لا يقرر فيه هو */
 import {
   can,
-  isLateCorrection,
   isWithin,
   needsGeneralManager,
   neverDelivered,
@@ -11,13 +10,7 @@ import {
 } from "@dahab/shared";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import {
-  cases,
-  merchantDues,
-  openingObjections,
-  openingScans,
-  openings,
-} from "../../db/schema/index.ts";
+import { cases, merchantDues, openingObjections, openingScans } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
@@ -26,6 +19,7 @@ import { type CaseRow, caseClosed, closeCase, lockCase } from "../cases/case-fil
 import { openCashCase } from "../cases/cash-cases.ts";
 import { coverShortage, missingFrom } from "../cases/deposit-decisions.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
+import { type Approved, decisionsOf, openingOf, whyNot } from "./decision-rules.ts";
 import { assertNumberIsFree, enterParcel } from "./old-parcel.ts";
 import { correctDue, decidedBy, recordMove, refreshWaits } from "./statement-store.ts";
 
@@ -37,14 +31,8 @@ type Choice<K extends OpeningDecisionBody["decision"]> = Extract<
 interface Subject {
   actor: Actor;
   row: CaseRow & { merchantId: number };
-  opening: typeof openings.$inferSelect & { approvedAt: Date };
+  opening: Approved;
 }
-
-const ALLOWED: Partial<Record<CaseRow["kind"], OpeningDecisionBody["decision"][]>> = {
-  opening_objection: ["objection"],
-  moved_delivered: ["delivered", "never_delivered"],
-  moved_paid: ["not_paid", "was_paid"],
-};
 
 export class OpeningDecisions {
   readonly #db: Db;
@@ -55,12 +43,11 @@ export class OpeningDecisions {
 
   decide(actor: Actor, id: number, body: OpeningDecisionBody, meta: RequestMeta): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
-      if (actor.scope !== "company") throw forbidden("تقررها الإدارة العامة");
       const [seen] = await tx
         .select({ kind: cases.kind, merchantId: cases.merchantId })
         .from(cases)
         .where(eq(cases.id, id));
-      const allowed = seen && ALLOWED[seen.kind];
+      const allowed = seen && decisionsOf(seen.kind);
       if (!allowed || seen.merchantId === null) throw notFound("القضية");
       if (!allowed.includes(body.decision)) {
         throw invalidField("decision", "هذا القرار ليس لهذه القضية");
@@ -71,7 +58,8 @@ export class OpeningDecisions {
         const row = await lockCase(tx, id);
         if (row.closedAt) throw caseClosed();
         const opening = await openingOf(tx, row);
-        assertMayDecide(actor, opening, body);
+        const refusal = whyNot(actor, opening, body.decision);
+        if (refusal) throw forbidden(refusal);
         await apply(tx, { actor, row: { ...row, merchantId }, opening }, body);
         // تحرر ما أوقفته القضية، فيُعاد حساب ما بقي من القديم
         await refreshWaits(tx, merchantId);
@@ -81,33 +69,6 @@ export class OpeningDecisions {
         });
       });
     });
-  }
-}
-
-async function openingOf(tx: Tx, { openingId, shipmentId }: CaseRow): Promise<Subject["opening"]> {
-  const [opening] = await tx
-    .select()
-    .from(openings)
-    .where(
-      openingId === null
-        ? sql`${openings.id} = (select opening_id from moved_shipments
-            where shipment_id = ${shipmentId})`
-        : eq(openings.id, openingId),
-    );
-  if (!opening?.approvedAt || opening.status !== "approved") throw notFound("نقل الفرع");
-  return { ...opening, approvedAt: opening.approvedAt };
-}
-
-/** إبقاء ما في الدفتر لا يحتاج المدير العام ولو تأخر */
-const KEEPS = new Set<OpeningDecisionBody["decision"]>(["delivered", "not_paid"]);
-
-function assertMayDecide(actor: Actor, opening: Subject["opening"], body: OpeningDecisionBody) {
-  if (actor.id === opening.approvedBy || actor.id === opening.signedBy) {
-    throw forbidden("وافقت على هذه الدفعة، فيقرر فيها غيرك");
-  }
-  if (KEEPS.has(body.decision) || can(actor, SYSTEM_PERMISSION)) return;
-  if (isLateCorrection(opening.approvedAt, new Date())) {
-    throw forbidden("مضت 60 يوماً على النقل، فالتصحيح للمدير العام");
   }
 }
 
