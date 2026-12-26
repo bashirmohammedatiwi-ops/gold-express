@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_server.dart';
@@ -224,27 +225,133 @@ void main() {
     });
   });
 
-  testWidgets('انقطع الاتصال عند الحفظ: ما كُتب يبقى، والإعادة بالرقم نفسه', (tester) async {
-    var isDown = true;
-    final server = FakeServer({
-      'GET /me': (_) => me(job: 'order_entry', powers: []),
-      'POST /message-reading': (_) => {
-        ...{'name': 'مريم حسن', 'phone': '07705550121', 'phone2': null, 'governorate': 'basra'},
-        ...{'areaId': 11, 'landmark': 'قرب جامع الرشيد', 'codAmount': 45000},
+  group('انقطع الإنترنت عند الحفظ', () {
+    Object noConnection(Json _) => throw http.ClientException('no connection');
+    late Answer send;
+    late Map<String, Answer> answers;
+    setUp(() {
+      send = noConnection;
+      answers = {
+        'GET /me': (_) => me(job: 'order_entry', powers: []),
+        'POST /message-reading': (_) => {
+          ...{'name': 'مريم حسن', 'phone': '07705550121', 'phone2': null, 'governorate': 'basra'},
+          ...{'areaId': 11, 'landmark': 'قرب جامع الرشيد', 'codAmount': 45000},
+        },
+        'POST /shipments': (body) => send(body),
+      };
+    });
+
+    Future<FakeServer> saveOffline(WidgetTester tester) async {
+      final server = FakeServer(answers);
+      await open(tester, server);
+      await write(tester, 'أو الصق رسالة الزبون', 'رسالة');
+      await tap(tester, 'رتّبها');
+      await tap(tester, 'احفظ بـ45,000، والتالية');
+      expect(find.text('تنتظر الإنترنت: 1'), findsOneWidget);
+      return server;
+    }
+
+    Future<void> wait(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 21));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('تُحفظ في الهاتف، ويُدخل غيرها، وتُرسل وحدها بالرقم نفسه', (tester) async {
+      final server = await saveOffline(tester);
+      expect(field('هاتف الزبون'), findsOneWidget);
+      final first = server.lastTo('POST /shipments');
+      await wait(tester);
+      expect(find.text('تنتظر الإنترنت: 1'), findsOneWidget);
+      send = (_) => shipmentFile();
+      await wait(tester);
+      expect(server.lastTo('POST /shipments'), first);
+      expect(find.textContaining('تنتظر الإنترنت'), findsNothing);
+    });
+
+    testWidgets('أُغلق التطبيق قبل أن تصل: يرسلها عندما يُفتح', (tester) async {
+      await saveOffline(tester);
+      await tester.pumpWidget(const SizedBox());
+      send = (_) => shipmentFile();
+      final server = FakeServer(answers);
+      await open(tester, server);
+      expect(server.lastTo('POST /shipments')['recipientName'], 'مريم حسن');
+      expect(find.textContaining('تنتظر الإنترنت'), findsNothing);
+    });
+
+    testWidgets('رفضها السيرفر بعد عودة الإنترنت: يفتحها ويصححها، أو يحذفها', (tester) async {
+      final server = await saveOffline(tester);
+      final id = server.lastTo('POST /shipments')['requestId'];
+      send = (_) => const Refusal(409, 'no_price', 'لا نوصل', {'areaId': 'لا نوصل إليها بعد'});
+      await wait(tester);
+      expect(find.text('لم تُقبل: لا نوصل إليها بعد'), findsOneWidget);
+      await tap(tester, 'مريم حسن');
+      await tap(tester, 'صحّحها');
+      send = (_) => shipmentFile();
+      await tap(tester, 'احفظ بـ45,000، والتالية');
+      expect(server.lastTo('POST /shipments')['requestId'], id);
+      expect(find.textContaining('لم تُقبل'), findsNothing);
+      expect(find.text('أدخلت الآن: 1'), findsOneWidget);
+    });
+
+    testWidgets('أُوقف قبل أن تصل: تذهب إلى صاحب الحساب، ولا تبقى في هاتفه', (tester) async {
+      var isStopped = false;
+      const ended = Refusal(401, 'unauthenticated', 'انتهت الجلسة');
+      answers['GET /me'] = (_) => isStopped ? ended : me(job: 'order_entry', powers: []);
+      answers['POST /late-shipments'] = (_) => {'ok': true};
+      final server = await saveOffline(tester);
+      isStopped = true;
+      send = (_) => ended;
+      await wait(tester);
+      expect(find.text('كلمة السر'), findsOneWidget);
+      final sent = server.lastTo('POST /late-shipments');
+      expect(sent['memberId'], 1);
+      expect(sent['shipment'], server.lastTo('POST /shipments'));
+      await wait(tester);
+      expect(server.received.where((one) => one.$1 == 'POST /late-shipments'), hasLength(1));
+    });
+
+    testWidgets('خرج بنفسه: تبقى حتى يدخل، ولا نسأل عنها كل مرة', (tester) async {
+      var isIn = true;
+      answers['GET /me'] = (_) => isIn
+          ? me(job: 'order_entry', powers: [])
+          : const Refusal(401, 'unauthenticated', 'انتهت الجلسة');
+      answers['POST /auth/logout'] = (_) {
+        isIn = false;
+        return {'ok': true};
+      };
+      answers['POST /late-shipments'] = (_) => const Refusal(409, 'still_working', 'ادخل');
+      final server = await saveOffline(tester);
+      await tap(tester, 'حسابي');
+      expect(find.textContaining('شحنات لم تُرسل بعد: 1'), findsOneWidget);
+      await tap(tester, 'خروج');
+      await wait(tester);
+      await wait(tester);
+      expect(server.received.where((one) => one.$1 == 'POST /late-shipments'), hasLength(1));
+    });
+  });
+
+  testWidgets('شحنة كتبها من أُوقف: يقرر فيها صاحب الحساب من رئيسيته', (tester) async {
+    final late = [
+      {
+        ...{'id': 4, 'memberName': 'كرار عادل', 'writtenAt': '2026-12-26T07:00:00Z'},
+        ...{'storeName': 'الكرادة', 'recipientName': 'هدى سالم', 'governorate': 'basra'},
+        ...{'recipientPhone': '07705550199', 'areaName': 'الزبير', 'address': 'قرب السوق'},
+        ...{'codAmount': 30000, 'pieces': 1},
       },
-      'POST /shipments': (_) =>
-          isDown ? const Refusal(503, 'offline', 'تعذر الاتصال') : shipmentFile(),
+    ];
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /late-shipments': (_) => late,
+      'POST /late-shipments/4/create': (_) {
+        late.clear();
+        return shipmentFile();
+      },
     });
     await open(tester, server);
-    await write(tester, 'أو الصق رسالة الزبون', 'رسالة');
-    await tap(tester, 'رتّبها');
-    await tap(tester, 'احفظ بـ45,000، والتالية');
-    expect(find.text('تعذر الاتصال'), findsOneWidget);
-    final first = server.lastTo('POST /shipments')['requestId'];
-    isDown = false;
-    await tap(tester, 'احفظ بـ45,000، والتالية');
-    expect(server.lastTo('POST /shipments')['requestId'], first);
-    expect(find.text('أدخلت الآن: 1'), findsOneWidget);
+    expect(find.text('شحنة هدى سالم: 30,000'), findsOneWidget);
+    expect(find.textContaining('كتبها كرار عادل بلا إنترنت'), findsOneWidget);
+    await tap(tester, 'أنشئها');
+    expect(find.text('شحنة هدى سالم: 30,000'), findsNothing);
   });
 
   testWidgets('قائمة الشحنات: القسم والبحث يصلان السيرفر، والملف يعود إليها', (tester) async {

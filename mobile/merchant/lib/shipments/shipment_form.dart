@@ -21,6 +21,24 @@ class ShipmentForm {
     reference.text = shipment.reference ?? '';
   }
 
+  /// ما كُتب ولم يصل، كما أخرجه [toJson]
+  ShipmentForm.kept(Json fields, List<OwnArea> areas)
+    : storeId = fields['storeId'] as int?,
+      allowOpen = fields['allowOpen'] as bool {
+    String amountOf(String key) => fields[key] == null ? '' : formatNumber(fields[key] as int);
+    phone.text = fields['recipientPhone'] as String;
+    name.text = fields['recipientName'] as String;
+    area = areas.where((one) => one.id == fields['areaId']).firstOrNull;
+    address.text = fields['address'] as String;
+    phone2.text = fields['recipientPhone2'] as String? ?? '';
+    amount.text = amountOf('codAmount');
+    value.text = amountOf('declaredValue');
+    pieces.text = '${fields['pieces']}';
+    description.text = fields['description'] as String;
+    notes.text = fields['notes'] as String;
+    reference.text = fields['reference'] as String;
+  }
+
   final phone = TextEditingController();
   final name = TextEditingController();
   final address = TextEditingController();

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'router.dart';
+import 'shipments/kept_sender.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +17,7 @@ class MerchantApp extends ConsumerWidget {
   const MerchantApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      DahabApp(title: 'ذهب اكسبرس للتجار', router: ref.watch(routerProvider));
+  Widget build(BuildContext context, WidgetRef ref) => KeptSender(
+    child: DahabApp(title: 'ذهب اكسبرس للتجار', router: ref.watch(routerProvider)),
+  );
 }

@@ -8,6 +8,8 @@ import '../session/me.dart';
 import 'customer_card.dart';
 import 'customer_score.dart';
 import 'form_fields.dart';
+import 'kept_card.dart';
+import 'kept_shipments.dart';
 import 'message_box.dart';
 import 'order_row.dart';
 import 'shipment_data.dart';
@@ -87,25 +89,53 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   }
 
   Future<void> _save() async {
+    final kept = ref.read(keptShipmentsProvider.notifier);
+    final shipment = {'requestId': _requestId, ..._form.toJson()};
+    var isKept = false;
     final isSaved = await submit(() async {
-      final saved = await ref.read(apiProvider).post('/merchant-app/shipments', {
-        'requestId': _requestId,
-        ..._form.toJson(),
-      });
-      _saved.insert(0, OwnShipment.fromJson(saved));
+      try {
+        final saved = await ref.read(apiProvider).post('/merchant-app/shipments', shipment);
+        _saved.insert(0, OwnShipment.fromJson(saved));
+        await kept.drop(_requestId);
+      } on ApiFailure catch (failure) {
+        if (failure.status != 0) rethrow;
+        isKept = true;
+        await kept.keep(
+          KeptShipment(
+            memberId: ref.read(nowProvider).memberId,
+            writtenAt: DateTime.now().toUtc().toIso8601String(),
+            shipment: shipment,
+          ),
+        );
+      }
     });
     if (!mounted) return;
     if (!isSaved) return _showFault();
-    refreshShipments(ref);
-    showToast(context, 'حُفظت ${_saved.first.recipientName}');
+    if (!isKept) refreshShipments(ref);
+    showToast(
+      context,
+      isKept ? 'لا إنترنت. حُفظت في هاتفك وتُرسل وحدها' : 'حُفظت ${_saved.first.recipientName}',
+    );
+    _start(_empty(), const Uuid().v4());
+  }
+
+  /// نموذج آخر مكان الذي على الشاشة
+  void _start(ShipmentForm form, String requestId) {
     final done = _form;
     setState(() {
-      _form = _empty();
-      _requestId = const Uuid().v4();
-      _step = _Step.phone;
+      failure = null;
+      _form = form;
+      _requestId = requestId;
+      _step = form.isPhoneReady ? _nextMissing : _Step.phone;
     });
     // حقولها ما زالت على الشاشة حتى تُرسم الجديدة
     WidgetsBinding.instance.addPostFrameCallback((_) => done.dispose());
+  }
+
+  /// رقم الطلب نفسه، فلا تُنشأ مرتين
+  Future<void> _fix(KeptShipment kept) async {
+    final areas = await ref.read(areasProvider.future);
+    if (mounted) _start(ShipmentForm.kept(kept.shipment, areas), kept.requestId);
   }
 
   /// خطأ في حقل من خطوة سابقة يعيد إليها
@@ -118,6 +148,8 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
 
   @override
   Widget build(BuildContext context) {
+    // تُقرأ قبل الحاجة إليها، فتبقى القائمة إذا انقطع الإنترنت
+    ref.watch(areasProvider);
     // يبقى الجواب ما دام الرقم نفسه، فالرجوع خطوة لا يُحسب بحثاً جديداً
     if (_form.isPhoneReady) ref.watch(customerLookupProvider(_form.phone.text));
     return _screen();
@@ -173,6 +205,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
       onChanged: (_) => _phoneTyped(),
     ),
     MessageBox(onRead: _read),
+    KeptCard(onFix: _fix),
     if (_saved.isNotEmpty)
       AppCard.rows([
         for (final shipment in _saved.take(3))

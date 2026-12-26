@@ -13,6 +13,7 @@ import '../help/help_data.dart';
 import '../money/money_data.dart';
 import '../money/open_request.dart';
 import '../session/me.dart';
+import '../shipments/late_shipment_card.dart';
 import '../shipments/order_row.dart';
 import '../shipments/shipment_data.dart';
 import '../team/work_text.dart';
@@ -41,6 +42,9 @@ class HomeScreen extends ConsumerWidget {
     // طلب مال خرج صاحبه من عمله، فينتظر صاحب الحساب
     final money = now.can(MemberPower.accountOwn) ? ref.watch(ownMoneyProvider).value : null;
     final paused = money?.open?.ownerBy == null ? null : money!.open;
+    final late = now.can(MemberPower.accountOwn)
+        ? ref.watch(lateShipmentsProvider).value ?? const <LateShipment>[]
+        : const <LateShipment>[];
     final decisions = now.can(MemberPower.moneyUse)
         ? ref.watch(helpProvider).value?.decisions ?? const <OwnCompensation>[]
         : const <OwnCompensation>[];
@@ -66,6 +70,7 @@ class HomeScreen extends ConsumerWidget {
           ..invalidate(amountAsksProvider)
           ..invalidate(ownMoneyProvider)
           ..invalidate(helpProvider)
+          ..invalidate(lateShipmentsProvider)
           ..invalidate(handoverWorkProvider);
         await ref.read(countsProvider.future);
       },
@@ -90,6 +95,7 @@ class HomeScreen extends ConsumerWidget {
             isFirst: index == 0 && paused == null,
             opensShipment: true,
           ),
+        for (final one in late.take(_most)) LateShipmentCard(one, key: ValueKey(('late', one.id))),
         for (final one in decisions.take(_most))
           DecisionCard(one, key: ValueKey(('decision', one.id))),
         if (tasks.isNotEmpty) TaskRows(tasks),
@@ -104,6 +110,7 @@ class HomeScreen extends ConsumerWidget {
                       packing.isEmpty &&
                       tasks.isEmpty &&
                       decisions.isEmpty &&
+                      late.isEmpty &&
                       paused == null
                   ? const AppCard(children: [Text('لا شيء ينتظرك الآن')])
                   : const SizedBox.shrink();

@@ -2,6 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../shipments/kept_shipments.dart';
 import 'me.dart';
 
 class SignOutButton extends ConsumerStatefulWidget {
@@ -22,6 +23,11 @@ class _SignOutButtonState extends ConsumerState<SignOutButton> with Submitting {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       ?failureNotice,
+      if (ref.watch(keptHereProvider) case final kept when kept.isNotEmpty)
+        Notice(
+          'شحنات لم تُرسل بعد: ${kept.length}. تبقى في هذا الهاتف حتى تدخل منه.',
+          tone: Tone.warn,
+        ),
       AppButton(
         'خروج',
         icon: LucideIcons.logOut,

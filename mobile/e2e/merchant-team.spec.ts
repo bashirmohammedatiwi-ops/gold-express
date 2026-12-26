@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { OWNER, Phone, STORE_MANAGER } from "./phone.ts";
+import { ORDER_ENTRY, OWNER, Phone, STORE_MANAGER } from "./phone.ts";
 
 test("صاحب الحساب يضيف محاسباً برمز، فيقبل من هاتفه، ثم يوقفه فيخرج فوراً", async ({ browser }) => {
   const owner = await Phone.open(browser, OWNER);
@@ -72,6 +72,36 @@ test("تنزيل الفريق من التطبيق", async ({ browser }) => {
   const file = owner.page.waitForEvent("download");
   await owner.tap(/^Excel/);
   expect((await file).suggestedFilename()).toMatch(/^الفريق.*\.xlsx$/);
+});
+
+test("شحنة كتبها موظف بلا إنترنت ثم أُوقف: ينشئها صاحب الحساب", async ({ browser }) => {
+  const clerk = await Phone.signedIn(browser, ORDER_ENTRY);
+  const owner = await Phone.signedIn(browser, OWNER);
+  await clerk.write(
+    "أو الصق رسالة الزبون",
+    "هناء كاظم 07705550188\nالنجف حي الأمير قرب المدرسة\n30 الف",
+  );
+  await clerk.tap("رتّبها");
+  await clerk.sees("احفظ بـ30,000، والتالية");
+  await clerk.page.context().setOffline(true);
+  await clerk.tap(/^احفظ بـ/);
+  await clerk.sees("تنتظر الإنترنت: 1");
+  await clerk.shot("kept-shipment");
+
+  await owner.tap("حسابي");
+  await owner.tap(/فريقي/);
+  await owner.tap(/كرار عادل/);
+  await owner.tap("أوقف كرار الآن");
+  await owner.sees("أعد كرار للعمل");
+  await clerk.page.context().setOffline(false);
+  // يحاول الهاتف كل 20 ثانية
+  await expect(clerk.page.getByText("أهلاً بك")).toBeVisible({ timeout: 25_000 });
+
+  await owner.page.goto("/");
+  await owner.sees(/شحنة هناء كاظم/);
+  await owner.shot("late-shipment");
+  await owner.tap("أنشئها");
+  await owner.sees("أُنشئت شحنة هناء كاظم");
 });
 
 // آخر اختبار: بعده لا يدخل صاحب الحساب برقمه الأول
