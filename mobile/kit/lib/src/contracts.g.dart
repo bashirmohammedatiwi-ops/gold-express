@@ -2082,7 +2082,7 @@ class CourierDayOffer {
 }
 
 class CourierDay {
-  const CourierDay({required this.at, required this.courierId, required this.approvalKey, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing, required this.errands, required this.reports});
+  const CourierDay({required this.at, required this.courierId, required this.approvalKey, required this.courierName, required this.branchName, required this.branchPhone, required this.emergencyPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing, required this.errands, required this.reports});
   factory CourierDay.fromJson(Map<String, dynamic> json) => CourierDay(
     at: json['at'] as String,
     courierId: json['courierId'] as String,
@@ -2090,6 +2090,7 @@ class CourierDay {
     courierName: json['courierName'] as String,
     branchName: json['branchName'] as String,
     branchPhone: json['branchPhone'] == null ? null : json['branchPhone'] as String,
+    emergencyPhone: json['emergencyPhone'] as String,
     day: json['day'] as String,
     state: DayState.of(json['state'] as String),
     offer: CourierDayOffer.fromJson(json['offer'] as Map<String, dynamic>),
@@ -2109,6 +2110,7 @@ class CourierDay {
   final String courierName;
   final String branchName;
   final String? branchPhone;
+  final String emergencyPhone;
   final String day;
   final DayState state;
   final CourierDayOffer offer;

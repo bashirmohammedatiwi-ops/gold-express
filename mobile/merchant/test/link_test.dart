@@ -387,12 +387,12 @@ void main() {
     });
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    expect(find.text('سوق النجف يريد أن يعمل باسمك'), findsOneWidget);
+    expect(find.text('شريك يطلب العمل باسمك'), findsOneWidget);
     await tap(tester, 'أوافق');
     await tester.enterText(find.byType(TextField).last, '123456');
     await tap(tester, 'أوافق');
     expect(server.lastTo('POST /partner-asks/9/answer'), {'agree': true, 'code': '123456'});
-    expect(find.text('سوق النجف يريد أن يعمل باسمك'), findsNothing);
+    expect(find.text('شريك يطلب العمل باسمك'), findsNothing);
 
     await tester.tap(find.byTooltip('حسابي'));
     await tester.pumpAndSettle();

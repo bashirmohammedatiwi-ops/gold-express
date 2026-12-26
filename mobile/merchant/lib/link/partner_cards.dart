@@ -32,8 +32,8 @@ class _PartnerAskCardState extends ConsumerState<PartnerAskCard> with Submitting
     () => confirmWithCode(
       context,
       ref,
-      why: 'توافق أن يعمل $_name باسمك',
-      save: (code) => _send({'agree': true, 'code': code}, 'صار $_name يعمل باسمك'),
+      why: 'توافق على العمل باسمك: $_name',
+      save: (code) => _send({'agree': true, 'code': code}, 'سمحت بالعمل باسمك: $_name'),
     ),
   );
 
@@ -42,7 +42,8 @@ class _PartnerAskCardState extends ConsumerState<PartnerAskCard> with Submitting
   @override
   Widget build(BuildContext context) => AppCard(
     children: [
-      Text('$_name يريد أن يعمل باسمك', style: Texts.title),
+      const Text('شريك يطلب العمل باسمك'),
+      Text(_name, style: Texts.title),
       const Text('$_whatItDoes تخرج منه متى شئت.'),
       ?failureNotice,
       Row(
