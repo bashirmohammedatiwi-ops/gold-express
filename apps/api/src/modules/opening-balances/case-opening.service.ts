@@ -45,6 +45,7 @@ const objectionsOf = (tx: Tx, caseId: number) =>
   tx
     .select({
       id: openingObjections.id,
+      dueId: openingObjections.dueId,
       label: openingObjections.label,
       written: openingObjections.written,
       said: openingObjections.said,

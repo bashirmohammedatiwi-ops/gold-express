@@ -300,8 +300,8 @@ async function view(tx: Tx, merchantId: number): Promise<OwnOpening | null> {
     isConfirmed: statement.confirmedAt !== null,
     ...{ answer: statement.answer, answeredByName: statement.answeredByName },
     objectUntil: objectUntil(opening.approvedAt).toISOString(),
-    objections: objections.map(({ id, label, written, said, accepted }) => ({
-      ...{ id, label, written, said, accepted },
+    objections: objections.map(({ id, dueId, label, written, said, accepted }) => ({
+      ...{ id, dueId, label, written, said, accepted },
     })),
   };
 }

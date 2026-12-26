@@ -1718,15 +1718,17 @@ class OwnDue {
 }
 
 class OwnObjection {
-  const OwnObjection({required this.id, required this.label, required this.written, required this.said, required this.accepted});
+  const OwnObjection({required this.id, required this.dueId, required this.label, required this.written, required this.said, required this.accepted});
   factory OwnObjection.fromJson(Map<String, dynamic> json) => OwnObjection(
     id: (json['id'] as num).toInt(),
+    dueId: json['dueId'] == null ? null : (json['dueId'] as num).toInt(),
     label: json['label'] as String,
     written: json['written'] == null ? null : (json['written'] as num).toInt(),
     said: (json['said'] as num).toInt(),
     accepted: json['accepted'] == null ? null : (json['accepted'] as num).toInt(),
   );
   final int id;
+  final int? dueId;
   final String label;
   final int? written;
   final int said;

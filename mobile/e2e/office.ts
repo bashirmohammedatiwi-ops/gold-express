@@ -21,7 +21,7 @@ const MANAGER = "07700000003";
 const OTHER_COURIER = "07790009001";
 const NAJAF = 7;
 
-class Desk {
+export class Desk {
   readonly #request: APIRequestContext;
   constructor(context: APIRequestContext) {
     this.#request = context;
@@ -36,13 +36,40 @@ class Desk {
   /** المدير ومن يعدّ النقد يدخلان برمز أيضاً */
   static async withCode(phone: string): Promise<Desk> {
     const desk = await Desk.of(phone);
-    const { secret } = await desk.post<{ secret: string }>("/auth/mfa/setup", {
-      password: PASSWORD,
-    });
-    await desk.post("/auth/mfa/enable", { code: authenticatorCode(secret) });
+    await desk.#setUpCode();
     return desk;
   }
 
+  /** موظف وُظّف الآن: يغيّر كلمته المؤقتة، ويفعّل رمزه إذا لزمه */
+  static async hired(phone: string, temporary: string): Promise<Desk> {
+    const desk = new Desk(await request.newContext());
+    const stage = async () => (await desk.get<{ stage: string }>("/auth/me")).stage;
+    await desk.post("/auth/login", { phone, password: temporary });
+    if ((await stage()) === "change_password") {
+      await desk.post("/auth/password", { currentPassword: temporary, newPassword: PASSWORD });
+    }
+    if ((await stage()) === "setup_mfa") await desk.#setUpCode();
+    return desk;
+  }
+
+  async #setUpCode(): Promise<void> {
+    const { secret } = await this.post<{ secret: string }>("/auth/mfa/setup", {
+      password: PASSWORD,
+    });
+    await this.post("/auth/mfa/enable", { code: authenticatorCode(secret) });
+  }
+
+  async put(path: string, data: object): Promise<void> {
+    const response = await this.#request.put(`${API}${path}`, { data });
+    expect(response.ok(), await response.text()).toBe(true);
+  }
+  async sendFile(path: string, lines: string[]): Promise<void> {
+    const response = await this.#request.put(`${API}${path}?name=old.csv`, {
+      headers: { "content-type": "application/octet-stream" },
+      data: Buffer.from(lines.join("\n")),
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+  }
   async post<T>(path: string, data: object): Promise<T> {
     const response = await this.#request.post(`${API}${path}`, { data });
     expect(response.ok(), await response.text()).toBe(true);

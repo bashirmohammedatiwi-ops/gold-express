@@ -26,6 +26,8 @@ export const OPENING_ANSWERS = ["agreed", "objected"] as const;
 // ─── كشف التاجر في تطبيقه ───
 export const ownObjectionSchema = z.object({
   id,
+  /** سطره في الكشف. null لشحنة لم يجدها فيه */
+  dueId: id.nullable(),
   /** رقم الشحنة في النظام القديم، أو سبب السطر */
   label: z.string(),
   written: sum.nullable(),

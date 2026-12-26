@@ -26,12 +26,13 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
   /// خطأ السيرفر عن سطر بعينه لا حقل له هنا
   String? get _problem => failure?.fields.values.firstOrNull ?? failure?.message;
 
+  void _takeBack(Objection one) => setState(() => _written.remove(one));
+
   Future<void> _write({OwnDue? due}) async {
     final one = await askForObjection(context, due: due, label: due == null ? null : _nameOf(due));
     if (one == null || !mounted) return;
     setState(() {
       failure = null;
-      if (due != null) _written.removeWhere((old) => old.dueId == due.id);
       _written.add(one);
     });
   }
@@ -107,6 +108,8 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
   }
 
   List<Widget> _aboutStatement(OwnOpening statement) {
+    // السطر يُعترض عليه مرة واحدة
+    final objected = {for (final one in statement.objections) one.dueId};
     final isOpen = DateTime.now().isBefore(DateTime.parse(statement.objectUntil));
     return [
       Notice(_stateOf(statement, isOpen: isOpen)),
@@ -118,26 +121,34 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
         emptyText: 'لا أسطر في كشفك',
         onRetry: () => ref.invalidate(duesProvider(oldLines)),
         onMore: () => ref.read(duesProvider(oldLines).notifier).more(),
-        row: (due) => _OldLine(
-          due,
-          written: _about(due.id),
-          onTap: isOpen ? () => _write(due: due) : null,
-        ),
+        row: (due) {
+          final written = _about(due.id);
+          return _OldLine(
+            due,
+            written: written,
+            onTap: switch (written) {
+              final one? => () => _takeBack(one),
+              null => isOpen && !objected.contains(due.id) ? () => _write(due: due) : null,
+            },
+          );
+        },
       ),
       if (isOpen)
         AppCard.rows([
           for (final one in _written.where((one) => one.dueId == null))
             LineRow(
               title: one.oldNumber!,
-              detail: 'ليست في كشفك، وتقول إن لك ${formatNumber(one.said)}',
+              detail: 'ليست في كشفك، وتقول إن لك ${formatNumber(one.said)}. $_undoHint',
               aside: const Pill('لم يُرسل', tone: PillTone.waiting),
-              onTap: () => setState(() => _written.remove(one)),
+              onTap: () => _takeBack(one),
             ),
           LineRow(title: 'لي شحنة ليست هنا', onTap: _write),
         ]),
     ];
   }
 }
+
+const _undoHint = 'اضغط لتلغيه';
 
 String _stateOf(OwnOpening statement, {required bool isOpen}) => switch (statement) {
   OwnOpening(answer: null) when isOpen =>
@@ -185,7 +196,7 @@ class _OldLine extends StatelessWidget {
   Widget build(BuildContext context) => LineRow(
     title: _nameOf(due),
     detail: switch (written?.said) {
-      final said? => 'تقول إن الصحيح ${formatNumber(said.abs())}، ولم يُرسل بعد',
+      final said? => 'تقول إن الصحيح ${formatNumber(said.abs())}، ولم يُرسل بعد. $_undoHint',
       null => null,
     },
     note: formatDate(due.at),

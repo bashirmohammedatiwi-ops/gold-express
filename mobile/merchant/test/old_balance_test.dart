@@ -111,8 +111,22 @@ void main() {
         'answer': 'objected',
         'answeredByName': 'ليان سعد',
         'objections': [
-          {'id': 1, 'label': 'P-1', 'written': 200000, 'said': 250000, 'accepted': 30000},
-          {'id': 2, 'label': 'N-9', 'written': null, 'said': 55000, 'accepted': null},
+          {
+            'id': 1,
+            'dueId': 1,
+            'label': 'P-1',
+            'written': 200000,
+            'said': 250000,
+            'accepted': 30000,
+          },
+          {
+            'id': 2,
+            'dueId': null,
+            'label': 'N-9',
+            'written': null,
+            'said': 55000,
+            'accepted': null,
+          },
         ],
       },
       requests: [
@@ -130,6 +144,10 @@ void main() {
     expect(find.text('نريد أن ننقص 20,000 من رصيدك'), findsOneWidget);
     expect(find.text('قُبل 30,000'), findsOneWidget);
     expect(find.text('نراجعه'), findsOneWidget);
+    // السطر المعترض عليه لا يُعترض عليه ثانية
+    await tester.tap(find.text('P-1').last, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('أضفه إلى اعتراضي'), findsNothing);
     await tap(tester, 'لا أوافق');
     expect(server.lastTo('POST /opening/requests/7'), {'agree': false});
     expect(find.text('نريد أن ننقص 20,000 من رصيدك'), findsNothing);
