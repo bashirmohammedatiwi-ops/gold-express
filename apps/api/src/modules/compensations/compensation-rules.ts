@@ -6,6 +6,7 @@ import {
   isFeeReason,
   OBJECTION_DAYS,
   OBJECTION_ROUNDS,
+  type Permission,
   reaches,
   type Scope,
 } from "@dahab/shared";
@@ -74,49 +75,44 @@ export function assertBasis(
   }
 }
 
-/** جواب التاجر بعد أن وُجدت شحنته */
-const answersTo = (actor: Actor): [CompensationStep, boolean][] => {
-  const allowed = can(actor, "compensations.approve");
+/** ما يحق للتاجر أن يجيب به الآن، من تطبيقه أو في مكالمة يسجلها موظف */
+export function merchantAnswers({ row, isFound }: Pick<File, "row" | "isFound">): MerchantAnswer[] {
+  const decided = row.status === "approved" || row.status === "paid";
+  if (decided && isFound) return ["take_back", "keep"];
+  if (!decided && row.status !== "rejected") return [];
+  const until = objectBy(row);
+  const mayObject = row.round < OBJECTION_ROUNDS && until !== null && until > new Date();
   return [
-    ["take_back", allowed],
-    ["keep", allowed],
+    ...(row.status === "approved" ? (["accept"] as const) : []),
+    ...(mayObject ? (["object"] as const) : []),
   ];
+}
+export type MerchantAnswer = Extract<CompensationStep, "accept" | "object" | "take_back" | "keep">;
+
+export function objectBy({ approvedAt, endedAt }: CompensationRow): Date | null {
+  const decidedAt = approvedAt ?? endedAt;
+  return decidedAt && new Date(decidedAt.getTime() + OBJECTION_DAYS * 86_400_000);
+}
+
+/** البضاعة التي وُجدت يقرر فيها من يوافق على التعويض */
+const RECORDS: Record<MerchantAnswer, Permission> = {
+  accept: "compensations.propose",
+  object: "compensations.propose",
+  take_back: "compensations.approve",
+  keep: "compensations.approve",
 };
 
 export function compensationStepsFor(actor: Actor, file: File): CompensationStep[] {
-  const { row, about, isFound } = file;
+  const { row, about } = file;
   if (actor.id === about.heldById) return [];
-  const proposes = can(actor, "compensations.propose");
-  const judges = mayJudge(actor, file);
-  const decidedAt = row.approvedAt ?? row.endedAt;
-  const mayObject =
-    proposes &&
-    row.round < OBJECTION_ROUNDS &&
-    decidedAt !== null &&
-    Date.now() - decidedAt.getTime() < OBJECTION_DAYS * 86_400_000;
-  const steps: [CompensationStep, boolean][] = [];
-  switch (row.status) {
-    case "proposed":
-    case "objected":
-      steps.push(
-        ["approve", judges && row.amount !== null],
-        ["reject", judges],
-        ["revise", proposes],
-      );
-      break;
-    case "approved":
-      if (isFound) steps.push(...answersTo(actor));
-      else steps.push(["accept", proposes], ["object", mayObject]);
-      break;
-    case "rejected":
-      steps.push(["object", mayObject]);
-      break;
-    case "paid":
-      if (isFound) steps.push(...answersTo(actor));
-      else steps.push(["object", mayObject]);
-      break;
-    case "taken_back":
-      break;
+  if (row.status !== "proposed" && row.status !== "objected") {
+    return merchantAnswers(file).filter((answer) => can(actor, RECORDS[answer]));
   }
+  const judges = mayJudge(actor, file);
+  const steps: [CompensationStep, boolean][] = [
+    ["approve", judges && row.amount !== null],
+    ["reject", judges],
+    ["revise", can(actor, "compensations.propose")],
+  ];
   return steps.filter(([, allowed]) => allowed).map(([step]) => step);
 }

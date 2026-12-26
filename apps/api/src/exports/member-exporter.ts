@@ -17,8 +17,8 @@ import type { Renderer } from "./renderer.ts";
 
 interface MemberFile<Q extends z.ZodObject> {
   name: string;
-  /** صلاحية الشاشة نفسها، فوق صلاحية التنزيل */
-  power: MemberPower;
+  /** صلاحية الشاشة نفسها، فوق صلاحية التنزيل. تكفي واحدة منها */
+  powers: readonly [MemberPower, ...MemberPower[]];
   /** فيه بيانات زبائن، فيدخل في حد اليوم للتاجر كله */
   hasCustomers?: boolean;
   query: Q;
@@ -61,7 +61,7 @@ export class MemberExporter {
   }
 
   route<Q extends z.ZodObject>(app: App, file: MemberFile<Q>): void {
-    const { name, power, hasCustomers = false } = file;
+    const { name, powers, hasCustomers = false } = file;
     app.get(
       `/api/exports/${name}`,
       {
@@ -70,7 +70,7 @@ export class MemberExporter {
       },
       async (request, reply) => {
         const member = memberOf(request);
-        if (!memberCan(member, power)) throw forbidden("ليست لديك صلاحية");
+        if (!powers.some((power) => memberCan(member, power))) throw forbidden("ليست لديك صلاحية");
         const query = request.query as z.output<Q> & { format: z.output<typeof format> };
         const { directRows, label } = FORMATS[query.format];
         const content = await file.read(member, query, directRows);

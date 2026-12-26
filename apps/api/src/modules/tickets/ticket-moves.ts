@@ -9,7 +9,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipments, users } from "../../db/schema/index.ts";
-import type { Actor } from "../../lib/actor.ts";
+import type { Actor, Signer } from "../../lib/actor.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
 import { usersInScope } from "../../lib/scope.ts";
@@ -159,7 +159,23 @@ async function raised(tx: Tx, row: TicketRow, priority: TicketPriority) {
   });
 }
 
-export async function reopen(tx: Tx, actor: Actor, row: TicketRow, note: string): Promise<void> {
+export async function confirm(
+  tx: Tx,
+  actor: Signer,
+  row: TicketRow,
+  { rating, note }: Pick<Step<"confirm">, "rating" | "note">,
+): Promise<void> {
+  await saveTicket(tx, row.id, {
+    status: "closed",
+    quietSince: null,
+    closedAt: new Date(),
+    outcome: "confirmed",
+    rating,
+  });
+  await addEvent(tx, row.id, "confirm", actor, note);
+}
+
+export async function reopen(tx: Tx, actor: Signer, row: TicketRow, note: string): Promise<void> {
   await backToUs(tx, row, { outcome: null, rating: null, closedAt: null, reviewedAt: null });
   await addEvent(tx, row.id, "reopen", actor, note);
 }

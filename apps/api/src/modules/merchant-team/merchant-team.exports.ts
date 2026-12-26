@@ -54,7 +54,7 @@ const LOG: Column<TeamLog>[] = [
 export function ownTeamExports(app: App, exporter: MemberExporter, team: TeamService): void {
   exporter.route(app, {
     name: "my-team",
-    power: "team.manage",
+    powers: ["team.manage"],
     query: z.object({}),
     read: async (member) => ({
       title: "الفريق",
@@ -63,7 +63,7 @@ export function ownTeamExports(app: App, exporter: MemberExporter, team: TeamSer
   });
   exporter.route(app, {
     name: "my-team-log",
-    power: "account.own",
+    powers: ["account.own"],
     query: z.object({}),
     read: async (member, _query, maxRows) => {
       const { items, nextCursor } = await team.log(member, {}, maxRows);

@@ -1,7 +1,7 @@
 /** أين يعمل الشخص، ومن هو عند تاجره الآن */
-import { INVITE_HOURS } from "@dahab/shared";
+import { INVITE_HOURS, type MemberPower, memberCan } from "@dahab/shared";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
-import type { Tx } from "../../db/client.ts";
+import { elevated, type Tx } from "../../db/client.ts";
 import { merchantMemberStores, merchantMembers, merchants, stores } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 
@@ -79,3 +79,10 @@ export async function loadMember(tx: Tx, id: number): Promise<Member | null> {
     discountPerDay: member.discountPerDay,
   };
 }
+
+/** كما هو الآن في القاعدة. طلبه قد يصل بعد أن أُوقف أو أُغلقت عنه الصلاحية */
+export const stillCan = (tx: Tx, memberId: number, power: MemberPower): Promise<boolean> =>
+  elevated(tx, async () => {
+    const now = await loadMember(tx, memberId);
+    return now !== null && memberCan(now, power);
+  });

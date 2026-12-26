@@ -22,10 +22,12 @@ import {
   type DateStep,
   dateDetails,
   detailsOf,
+  FOUND,
   LOST,
   newDate,
   type OperationInput,
   patchFor,
+  RETURNING,
   type Step,
 } from "./operation-effects.ts";
 import { assertInput } from "./operation-input.ts";
@@ -65,6 +67,13 @@ export async function courierAt(tx: Tx, id: string, branchId: number) {
     );
   if (!courier) throw invalidField("courierId", "اختر مندوباً يعمل في هذا الفرع");
   return courier;
+}
+
+interface MemberHappening {
+  type: Operation;
+  at: Date;
+  note: string;
+  details?: ReturnType<typeof dateDetails>;
 }
 
 export class OperationsService {
@@ -158,14 +167,37 @@ export class OperationsService {
     };
     assertInput(row, step);
     const after = await this.#save(tx, row, newDate(row, step), step.now);
-    const happening = { type: "set_date", at: step.now, note } as const;
-    await recordEvent(tx, after, {
-      ...happening,
-      ...signedBy({ member }, row),
+    await this.#recordFor(tx, member, row, after, {
+      ...{ type: "set_date", at: step.now, note },
       details: dateDetails(row, after),
     });
-    await this.#events.shipment(tx, { ...happening, actor: null, before: row, after });
     return after;
+  }
+
+  /** وُجدت بعد تعويضها واختار التاجر أن يسترجعها. من يناديها فحص حقه، وأقفل الشحنة */
+  async returnFoundTo(
+    tx: Tx,
+    member: Pick<Member, "id" | "fullName">,
+    row: ShipmentRow,
+    note: string,
+  ): Promise<void> {
+    const at = new Date();
+    const found = await this.#save(tx, row, FOUND, at);
+    await this.#recordFor(tx, member, row, found, { type: "recover", at, note });
+    if (found.direction === "return") return;
+    const returning = await this.#save(tx, found, RETURNING, at);
+    await this.#recordFor(tx, member, found, returning, { type: "confirm_return", at, note });
+  }
+
+  async #recordFor(
+    tx: Tx,
+    member: Pick<Member, "id" | "fullName">,
+    before: ShipmentRow,
+    after: ShipmentRow,
+    { details, ...happening }: MemberHappening,
+  ): Promise<void> {
+    await recordEvent(tx, after, { ...happening, ...signedBy({ member }, before), details });
+    await this.#events.shipment(tx, { ...happening, actor: null, before, after });
   }
 
   /** انتهت مدة البحث، فيعلنها النظام ولا ينتظر أحداً. من يناديها أقفل الشحنة وفحص حالتها */

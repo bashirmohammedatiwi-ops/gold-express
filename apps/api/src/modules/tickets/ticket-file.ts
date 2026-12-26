@@ -15,7 +15,7 @@ import {
 import { eq, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { ticketEvents, tickets, urgentWords, users } from "../../db/schema/index.ts";
-import type { Actor } from "../../lib/actor.ts";
+import type { Signer } from "../../lib/actor.ts";
 import { findOwner } from "../../lib/owners.ts";
 import type { Person } from "../../lib/people.ts";
 import { dueAt } from "../../lib/workplace.ts";
@@ -24,7 +24,7 @@ import type { Subject } from "./ticket-subject.ts";
 export type TicketRow = typeof tickets.$inferSelect;
 type Values = typeof tickets.$inferInsert;
 /** null للنظام نفسه */
-export type Who = Pick<Actor, "id" | "fullName"> | null;
+export type Who = Signer | null;
 
 /** الطارئ يتابعه مدير من أول لحظة */
 const MANAGER_LEVEL = 1;
@@ -77,20 +77,24 @@ interface NewTicket extends Pick<TicketBody, "requestId" | "asker" | "topic" | "
   chosen: TicketPriority | null;
   /** من عليه الشكوى */
   person?: Person | undefined;
-  /** الموظف الذي سجلها. null إذا كتبها صاحبها */
+  /** لا نعرف على من الشكوى، فلا تصل إلى فرعه قبل أن تعرفه الإدارة */
+  isUnnamed?: boolean;
+  payoutId?: number | null;
+  /** الموظف الذي سجلها، أو من كتبها من فريق التاجر. null إذا كتبها النظام */
   openedBy: Who;
 }
 
 /** null إذا وصل الطلب نفسه قبلها */
 export async function openTicket(tx: Tx, about: NewTicket): Promise<TicketRow | null> {
   const { requestId, asker, topic, text, channel, subject, chosen, person, openedBy } = about;
+  const { isUnnamed = false, payoutId = null } = about;
   const words = await tx.select().from(urgentWords);
   const priority = ticketPriority(
     { topic, chosen, text },
     words.map(({ word }) => word),
   );
   const { branchId } = subject;
-  const hidden = hiddenFrom(person);
+  const hidden = { ...hiddenFrom(person), ...(isUnnamed && { isPrivate: true }) };
   const level = startLevel({ priority, isPrivate: hidden.isPrivate });
   return elevated(tx, async () => {
     const post = await postAt(tx, { branchId, level, ...hidden });
@@ -101,6 +105,7 @@ export async function openTicket(tx: Tx, about: NewTicket): Promise<TicketRow | 
         ...post,
         ...hidden,
         requestId,
+        payoutId,
         channel,
         asker,
         topic,
@@ -108,6 +113,7 @@ export async function openTicket(tx: Tx, about: NewTicket): Promise<TicketRow | 
         priority,
         dueAt: await dueOf(tx, { branchId, priority, ...hidden, repliedAt: null, level }),
         openedBy: openedBy?.id ?? null,
+        openedByMember: openedBy?.memberId ?? null,
         openedByName: openedBy?.fullName ?? null,
       })
       .onConflictDoNothing({ target: tickets.requestId })
@@ -130,6 +136,7 @@ export async function addEvent(
       ticketId,
       kind,
       actorId: actor?.id ?? null,
+      memberId: actor?.memberId ?? null,
       actorName: actor?.fullName ?? null,
       note,
     }),

@@ -12,7 +12,7 @@ import {
 import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cases, compensationSteps, compensations } from "../../db/schema/index.ts";
-import type { Actor } from "../../lib/actor.ts";
+import type { Signer } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import { dueAt, workplaceOf } from "../../lib/workplace.ts";
 import {
@@ -149,7 +149,7 @@ export const addStep = (
   tx: Tx,
   row: Pick<CompensationRow, "id" | "round" | "amount">,
   step: CompensationStep,
-  actor: Pick<Actor, "id" | "fullName" | "scope"> | null,
+  actor: (Signer & { scope?: Scope }) | null,
   note: string,
 ) =>
   elevated(tx, () =>
@@ -159,6 +159,7 @@ export const addStep = (
       round: row.round,
       amount: row.amount,
       actorId: actor?.id ?? null,
+      memberId: actor?.memberId ?? null,
       actorName: actor?.fullName ?? null,
       actorScope: actor?.scope ?? null,
       note,

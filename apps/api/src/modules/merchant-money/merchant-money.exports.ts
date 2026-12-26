@@ -44,7 +44,7 @@ const PAYOUTS: Column<OwnPayout>[] = [
 export function ownMoneyExports(app: App, exporter: MemberExporter, money: OwnMoneyService): void {
   exporter.route(app, {
     name: "my-money",
-    power: "money.use",
+    powers: ["money.use"],
     hasCustomers: true,
     query: ownDueListQuery.pick({ place: true }),
     read: async (member, { place }, maxRows) => {
@@ -70,7 +70,7 @@ export function ownMoneyExports(app: App, exporter: MemberExporter, money: OwnMo
   });
   exporter.route(app, {
     name: "my-payouts",
-    power: "money.use",
+    powers: ["money.use"],
     query: ownPayoutListQuery.omit({ cursor: true }),
     read: async (member, _, maxRows) => {
       const { items, nextCursor } = await money.payouts(member, {}, maxRows);
@@ -83,7 +83,7 @@ export function ownMoneyExports(app: App, exporter: MemberExporter, money: OwnMo
   });
   exporter.route(app, {
     name: "my-payout",
-    power: "money.use",
+    powers: ["money.use"],
     query: idParam,
     read: async (member, { id }, maxRows) => {
       const p = await money.payout(member, id);

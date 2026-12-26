@@ -1,14 +1,13 @@
 /** مال التاجر من تطبيقه: رصيده وكشوفه، وطلبه وإلغاؤه وتأكيده */
-import {
-  memberCan,
-  type OwnDueList,
-  type OwnMoney,
-  type OwnPayout,
-  type OwnPayoutList,
-  type ownDueListQuery,
-  type ownPayoutBody,
-  type ownPayoutListQuery,
-  type PayoutOffer,
+import type {
+  OwnDueList,
+  OwnMoney,
+  OwnPayout,
+  OwnPayoutList,
+  ownDueListQuery,
+  ownPayoutBody,
+  ownPayoutListQuery,
+  PayoutOffer,
 } from "@dahab/shared";
 import { and, eq, lt } from "drizzle-orm";
 import type { z } from "zod";
@@ -20,7 +19,7 @@ import { forbidden, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
-import { loadMember } from "../merchant-team/places.ts";
+import { stillCan } from "../merchant-team/places.ts";
 import { expectedOf, IN_PLACE, IS_SHOWN, sumsOf } from "../payouts/balances.ts";
 import { lockMerchantMoney, PAYOUT_IS_OPEN, pick, readyOf, release } from "../payouts/dues.ts";
 import { openPayout, replyTime } from "../payouts/open-payout.ts";
@@ -115,7 +114,7 @@ export class OwnMoneyService {
     return this.#db.asMember(member, async (tx) => {
       await lockMerchantMoney(tx, member.merchantId);
       // ربما أُوقف وطلبه في الطريق
-      if (!(await stillHasMoney(tx, member.id))) throw forbidden("ليست لديك صلاحية");
+      if (!(await stillCan(tx, member.id, "money.use"))) throw forbidden("ليست لديك صلاحية");
       const [sent] = await readOwnPayouts(tx, member, eq(payouts.requestId, requestId), 1);
       if (sent) return sent;
       const merchant = onlyRow(
@@ -175,12 +174,6 @@ async function find(tx: Tx, member: Member, id: number): Promise<OwnPayout> {
   if (!found) throw notFound("الكشف");
   return found;
 }
-
-const stillHasMoney = (tx: Tx, memberId: number): Promise<boolean> =>
-  elevated(tx, async () => {
-    const now = await loadMember(tx, memberId);
-    return now !== null && memberCan(now, "money.use");
-  });
 
 /** يظهر في سجل فريقه، وعند فرع محاسبته */
 const log = (

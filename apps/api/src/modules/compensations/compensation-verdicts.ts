@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import type { z } from "zod";
 import { elevated, type Tx } from "../../db/client.ts";
 import { cases } from "../../db/schema/index.ts";
-import type { Actor } from "../../lib/actor.ts";
+import type { Actor, Signer } from "../../lib/actor.ts";
 import { forbidden, invalidField } from "../../lib/errors.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { addEvent, closeCase, lockCase, saveCase } from "../cases/case-file.ts";
@@ -114,7 +114,7 @@ export async function reject(tx: Tx, actor: Actor, before: CompensationRow, note
 }
 
 /** ما اتفقنا عليه يُدفع فوراً، والخلاف على الزيادة وحدها. ينظر فيه غير من قرر */
-export async function object(tx: Tx, actor: Actor, file: File, note: string) {
+export async function object(tx: Tx, actor: Signer, file: File, note: string) {
   const { row } = file;
   if (row.status === "rejected") {
     await assertFirst(tx, row.shipmentId, row);
@@ -141,7 +141,7 @@ export async function object(tx: Tx, actor: Actor, file: File, note: string) {
 }
 
 /** احتفظ التاجر بالمبلغ، فالبضاعة لنا */
-export async function keep(tx: Tx, actor: Actor | null, { row }: File, note: string) {
+export async function keep(tx: Tx, actor: Signer | null, { row }: File, note: string) {
   await addStep(tx, row, "keep", actor, note);
   const paid = await payOut(tx, row, actor);
   await closeFound(tx, actor, row, note);
@@ -149,7 +149,7 @@ export async function keep(tx: Tx, actor: Actor | null, { row }: File, note: str
   return paid;
 }
 
-export async function closeFound(tx: Tx, actor: Actor | null, row: CompensationRow, note: string) {
+export async function closeFound(tx: Tx, actor: Signer | null, row: CompensationRow, note: string) {
   const [found] = await elevated(tx, () =>
     tx.select({ id: cases.id }).from(cases).where(isFoundCase(row)),
   );

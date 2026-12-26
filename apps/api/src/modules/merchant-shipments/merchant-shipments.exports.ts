@@ -44,7 +44,7 @@ export function ownShipmentExports(
 ): void {
   exporter.route(app, {
     name: "my-shipments",
-    power: "shipments.read",
+    powers: ["shipments.read"],
     hasCustomers: true,
     query: ownShipmentListQuery.omit({ cursor: true }),
     read: async (member, query, maxRows) => {
@@ -55,7 +55,7 @@ export function ownShipmentExports(
   });
   exporter.route(app, {
     name: "my-shipment",
-    power: "shipments.read",
+    powers: ["shipments.read"],
     hasCustomers: true,
     query: numberParam,
     read: async (member, { number }) => {

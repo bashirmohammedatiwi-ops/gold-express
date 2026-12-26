@@ -21,6 +21,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { cases } from "./cases.ts";
 import { amount, createdAt, instant } from "./columns.ts";
+import { merchantMembers } from "./merchant-team.ts";
 import { merchants } from "./merchants.ts";
 import { branches } from "./organization.ts";
 import { shipments } from "./shipments.ts";
@@ -71,6 +72,7 @@ export const compensations = pgTable(
   },
   (t) => [
     index("compensations_case_idx").on(t.caseId),
+    index("compensations_merchant_idx").on(t.merchantId, t.id),
     // لا يُعوّض التاجر مرتين عن بضاعة واحدة، ولا تُعاد أجرتها مرتين
     uniqueIndex("compensations_one_live")
       .on(t.shipmentId, sql`(${t.reason} in ('delay', 'fee'))`)
@@ -101,6 +103,8 @@ export const compensationSteps = pgTable(
     round: smallint("round").notNull(),
     amount: amount("amount"),
     actorId: uuid("actor_id").references(() => users.id),
+    /** أجاب عنه من تطبيقه */
+    memberId: integer("member_id").references(() => merchantMembers.id),
     actorName: text("actor_name"),
     actorScope: text("actor_scope", { enum: SCOPES }),
     note: text("note").notNull(),

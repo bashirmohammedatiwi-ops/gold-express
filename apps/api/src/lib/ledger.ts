@@ -14,7 +14,7 @@ import { and, asc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { elevated, type Tx } from "../db/client.ts";
 import { accounts } from "../db/schema/index.ts";
-import type { Actor } from "./actor.ts";
+import type { Actor, Signer } from "./actor.ts";
 import { AppError } from "./errors.ts";
 
 interface Entry {
@@ -22,7 +22,7 @@ interface Entry {
   at: Date;
   /** null لما يحدث في الإدارة العامة */
   branchId: number | null;
-  actor: Pick<Actor, "id" | "fullName"> | null;
+  actor: Signer | null;
   lines: readonly Line[];
   shipmentId?: number;
   documentId?: number;

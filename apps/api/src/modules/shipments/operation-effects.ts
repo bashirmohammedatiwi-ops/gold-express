@@ -62,6 +62,18 @@ export const LOST = {
   plannedCourierId: null,
 } as const satisfies ShipmentPatch;
 
+/** في مخزن الفرع الذي وجدها، ولا يُعرف في أي محطة */
+export const FOUND = {
+  ...NO_ONE,
+  status: "at_warehouse",
+  holderType: "branch",
+} as const satisfies ShipmentPatch;
+export const RETURNING = {
+  direction: "return",
+  postponedTo: null,
+  plannedCourierId: null,
+} as const satisfies ShipmentPatch;
+
 /** ما يتغير في الشحنة مع كل عملية. الشروط فُحصت قبله في refusal */
 export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
   const { actor, courier, input, now, trip } = step;
@@ -71,12 +83,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     holderName: courier.fullName,
     stationId: null,
   } as const;
-  const stored = {
-    ...NO_ONE,
-    status: "at_warehouse",
-    holderType: "branch",
-    stationId: actor.stationId,
-  } as const;
+  const stored = { ...FOUND, stationId: actor.stationId };
   /** زيارة قيل إنه لم يصل إليها ثم جاءت نتيجتها، فتُحسب من جديد */
   const visited = {
     attempts: row.attempts + (row.notReachedAt ? 1 : 0),
@@ -179,9 +186,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     case "report_missing":
       return {};
     case "confirm_return":
-      return row.status === "out_for_delivery"
-        ? { returnDecidedAt: now }
-        : { direction: "return", postponedTo: null, plannedCourierId: null };
+      return row.status === "out_for_delivery" ? { returnDecidedAt: now } : RETURNING;
     case "resend":
       return { direction: "forward", failureReason: null };
     case "return_to_merchant":

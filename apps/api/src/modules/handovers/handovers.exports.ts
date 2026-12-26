@@ -158,7 +158,7 @@ export function ownHandoverExports(
 ): void {
   exporter.route(app, {
     name: "my-handover",
-    power: "shipments.handover",
+    powers: ["shipments.handover"],
     hasCustomers: true,
     query: idParam,
     read: async (member, { id }) => {

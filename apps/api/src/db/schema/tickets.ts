@@ -24,8 +24,10 @@ import {
 } from "drizzle-orm/pg-core";
 import { cases } from "./cases.ts";
 import { createdAt, instant } from "./columns.ts";
+import { merchantMembers } from "./merchant-team.ts";
 import { merchants } from "./merchants.ts";
 import { branches } from "./organization.ts";
+import { payouts } from "./payouts.ts";
 import { shipments } from "./shipments.ts";
 import { users } from "./users.ts";
 
@@ -44,6 +46,8 @@ export const tickets = pgTable(
     text: text("text").notNull(),
     shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
     merchantId: integer("merchant_id").references(() => merchants.id),
+    /** الكشف الذي يُسأل عنه */
+    payoutId: integer("payout_id").references(() => payouts.id),
     /** فرع التاجر، أو الفرع الذي يوصل للزبون. null للإدارة العامة */
     branchId: integer("branch_id").references(() => branches.id),
     /** من عليه الشكوى، إذا عُرف. لا يراها ولا يعمل عليها */
@@ -63,6 +67,8 @@ export const tickets = pgTable(
     /** منذ متى والدور على صاحبها */
     quietSince: instant("quiet_since"),
     openedBy: uuid("opened_by").references(() => users.id),
+    /** من كتبها من فريق التاجر في تطبيقه */
+    openedByMember: integer("opened_by_member").references(() => merchantMembers.id),
     openedByName: text("opened_by_name"),
     openedAt: createdAt(),
     closedAt: instant("closed_at"),
@@ -89,6 +95,7 @@ export const tickets = pgTable(
       .on(t.branchId, t.topic, t.openedAt)
       .where(sql`${t.causeCaseId} is null`),
     index("tickets_cause_idx").on(t.causeCaseId).where(sql`${t.causeCaseId} is not null`),
+    index("tickets_merchant_idx").on(t.merchantId, t.id).where(sql`${t.asker} = 'merchant'`),
     index("tickets_shipment_idx").on(t.shipmentId).where(sql`${t.shipmentId} is not null`),
     index("tickets_case_idx").on(t.caseId).where(sql`${t.caseId} is not null`),
     check(
@@ -117,6 +124,7 @@ export const ticketEvents = pgTable(
     kind: text("kind", { enum: TICKET_EVENT_CODES }).notNull(),
     /** null للنظام نفسه */
     actorId: uuid("actor_id").references(() => users.id),
+    memberId: integer("member_id").references(() => merchantMembers.id),
     actorName: text("actor_name"),
     note: text("note"),
   },

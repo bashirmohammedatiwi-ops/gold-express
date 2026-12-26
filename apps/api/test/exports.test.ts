@@ -103,11 +103,16 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/dues": "my-money",
   "/api/merchant-app/payouts": "my-payouts",
   "/api/merchant-app/payouts/{id}": "my-payout",
+  "/api/merchant-app/tickets": "my-tickets",
+  "/api/merchant-app/tickets/{id}": "my-ticket",
+  "/api/merchant-app/compensations": "my-compensations",
+  "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
   "/api/my-pickups": "عمل المندوب الآن في تطبيقه، وكشفه ينزل من صفحته",
   "/api/merchant-app/handover-work": "ما ينتظر الموظف الآن، ويتغير كل دقيقة",
   "/api/merchant-app/handovers": "كل كشف ينزل من صفحته سنداً",
+  "/api/merchant-app/help": "ما ينتظر جوابه الآن، والتعويضات كلها في ملف my-compensations",
   "/api/merchant-app/me": "حساب المستخدم نفسه",
   "/api/merchant-app/payout-offer": "حساب لحظته قبل أن يطلب، والكشف نفسه ينزل بعد طلبه",
   "/api/merchant-app/shipment-counts": "أرقام على أزرار القائمة",

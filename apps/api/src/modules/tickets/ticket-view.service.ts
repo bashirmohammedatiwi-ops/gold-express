@@ -215,6 +215,7 @@ async function detailOf(tx: Tx, actor: Actor, id: number): Promise<TicketDetail>
     merchantName: await merchantName(tx, row),
     about: await personIn(tx, row),
     openedByName: row.openedByName,
+    payoutId: row.payoutId,
     outcome: row.outcome,
     phone: maskPhone(row.phone),
     shipment: await shipmentOf(tx, row),

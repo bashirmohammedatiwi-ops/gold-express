@@ -28,6 +28,7 @@ import {
 import {
   answered,
   assign,
+  confirm,
   raise,
   reopen,
   reply,
@@ -197,14 +198,7 @@ async function take(tx: Tx, actor: Actor, row: TicketRow, body: TicketStepBody):
     case "raise":
       return raise(tx, actor, row, body);
     case "confirm":
-      await saveTicket(tx, id, {
-        status: "closed",
-        quietSince: null,
-        closedAt: new Date(),
-        outcome: "confirmed",
-        rating: body.rating,
-      });
-      return log(body.note);
+      return confirm(tx, actor, row, body);
     case "reopen":
       return reopen(tx, actor, row, body.note);
     case "review":

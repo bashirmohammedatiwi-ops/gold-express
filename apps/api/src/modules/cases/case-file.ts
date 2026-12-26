@@ -6,7 +6,7 @@ import { type CaseEventKind, type CaseKind, type CaseOutcome, problemOf } from "
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { caseEvents, cases, merchantDues } from "../../db/schema/index.ts";
-import type { Actor } from "../../lib/actor.ts";
+import type { Signer } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { Post } from "../../lib/owners.ts";
 import { dueAt } from "../../lib/workplace.ts";
@@ -22,7 +22,7 @@ import { allowanceAt, postFor, startLevel } from "./case-owner.ts";
 export type CaseRow = typeof cases.$inferSelect;
 type Values = typeof cases.$inferInsert;
 /** null للنظام نفسه */
-export type Who = Pick<Actor, "id" | "fullName"> | null;
+export type Who = Signer | null;
 
 export interface NewCase
   extends Pick<
