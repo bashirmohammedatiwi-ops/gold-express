@@ -32,11 +32,16 @@ test("كل مسار موثق، وشكل الخطأ واحد فيها كلها", 
   const { paths } = (await w.call(null, "GET", "/api/openapi.json")).json() as {
     paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
   };
-  const operations = Object.values(paths).flatMap((path) => Object.values(path));
-  expect(operations.length).toBeGreaterThan(40);
-  const shapes = new Set(operations.map(({ responses }) => JSON.stringify(responses["4XX"])));
-  expect(shapes.size).toBe(1);
-  expect([...shapes][0]).toContain("message");
+  // واجهة الربط لها شكلها، لأنه يُقرأ في أنظمة التجار ولا يتغير مع شاشاتنا
+  for (const isPublic of [false, true]) {
+    const operations = Object.entries(paths)
+      .filter(([path]) => path.startsWith("/v1/") === isPublic)
+      .flatMap(([, path]) => Object.values(path));
+    expect(operations.length).toBeGreaterThan(20);
+    const shapes = new Set(operations.map(({ responses }) => JSON.stringify(responses["4XX"])));
+    expect(shapes.size).toBe(1);
+    expect([...shapes][0]).toContain("message");
+  }
 });
 
 test("فحص السيرفر يحذر قبل أن تنتهي أقسام السجلات", async () => {

@@ -154,7 +154,7 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     "/shipments/:number/label",
     {
       onRequest: guard("shipments.create", "shipments.handover"),
-      schema: { params: numberParam, produces: ["application/pdf"] },
+      schema: { params: numberParam, response: { 200: labelFile } },
     },
     async (request, reply) => {
       const auth = keyOf(request);
@@ -163,6 +163,12 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     },
   );
 }
+
+/** الملف نفسه لا JSON. وخطؤه JSON كغيره */
+const labelFile = {
+  description: "PDF",
+  content: { "application/pdf": { schema: z.string().meta({ format: "binary" }) } },
+};
 
 function readShipment(sent: unknown): ApiShipmentInput {
   const read = apiShipmentBody.safeParse(sent);
