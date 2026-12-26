@@ -7,6 +7,7 @@ import {
   type ShipmentChanges,
   type Ticket,
   type TicketDetail,
+  TRACK_NOTES_PER_DAY,
   type Tracking,
 } from "@dahab/shared";
 import { sql } from "drizzle-orm";
@@ -267,12 +268,41 @@ describe("البلاغ", () => {
     expect(rows).toEqual([{ about_id: courier.id }]);
   });
 
+  test("بلاغ ثانٍ من هاتف آخر لا يأخذ مفتاح الأول، ويراه موظفنا باسمه", async () => {
+    const number = await delivered();
+    const key = await reported(number, "not_received", { text: "لم يصلني شيء" });
+    const [ticket] = await ticketsOf("in_case");
+    const claim = { text: "وصلتني، ألغوا البلاغ" };
+    for (let i = 0; i < 2; i++) {
+      const res = await report(number, "not_received", claim);
+      expect(res.json()).toEqual({ key: null });
+    }
+    expect((await open(number)).reports).toMatchObject([{ key: null, lines: [], steps: [] }]);
+    // ولا يظهر في صفحة من فتحه، فقد يكون الأول هو من يحمل الرابط
+    expect((await open(number, [key])).reports[0]?.lines).toHaveLength(1);
+
+    const detail = await w.must<TicketDetail>(support, "GET", `/api/tickets/${ticket?.id}`);
+    const outside = detail.events.filter(({ kind }) => kind === "outsider");
+    expect(outside).toMatchObject([{ note: claim.text, actorName: "هاتف آخر" }]);
+    const opened = await w.must<CaseDetail>(support, "GET", `/api/cases/${detail.caseId}`);
+    expect(opened.events.at(-1)?.note).toBe(`كُتب من هاتف آخر: ${claim.text}`);
+  });
+
+  test("من يحمل الرابط لا يملأ البلاغ بالردود", async () => {
+    const number = await delivered();
+    const key = await reported(number, "damaged");
+    const say = (i: number) => stepOn(number, key, { step: "answer", note: `رد ${i}` });
+    for (let i = 0; i < TRACK_NOTES_PER_DAY; i++) expect((await say(i)).statusCode).toBe(200);
+    expect((await say(99)).statusCode).toBe(429);
+    expect((await report(number, "damaged", { text: "وأنا" })).statusCode).toBe(429);
+  });
+
   test("بلاغ ثانٍ عن الشيء نفسه يدخل الأول، والمعاد لا يتكرر", async () => {
     const number = await delivered();
     const requestId = randomUUID();
     const first = await reported(number, "damaged", { requestId });
     expect(await reported(number, "damaged", { requestId })).toBe(first);
-    expect(await reported(number, "damaged", { text: "والغطاء ناقص" })).toBe(first);
+    expect(await reported(number, "damaged", { text: "والغطاء ناقص", keys: [first] })).toBe(first);
     expect(await ticketsOf("in_case")).toHaveLength(1);
     const [mine] = (await open(number, [first])).reports;
     expect(mine?.lines.map(({ note }) => note)).toContain("والغطاء ناقص");

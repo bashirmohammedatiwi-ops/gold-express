@@ -8,30 +8,39 @@ import {
   isoDayOf,
   PERSONAL_TOPICS,
   problemsFor,
+  TRACK_NOTES_PER_DAY,
   TRACK_REPORT_LABELS,
   TRACK_REPORTS_PER_DAY,
   type TrackReport,
   type TrackReportBody,
   type TrackStepBody,
 } from "@dahab/shared";
-import { and, desc, eq, gt, inArray, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
-import { cases, tickets } from "../../db/schema/index.ts";
+import { cases, ticketEvents, tickets } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { type AuditEvent, writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
+import { addEvent as addCaseEvent } from "../cases/case-file.ts";
 import { linesOf } from "../merchant-help/own-ticket-view.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { openClaim, ownStepsFor, saidBefore, takeOwnerStep } from "../tickets/owner-steps.ts";
 import { noticeRepeated } from "../tickets/repeated.ts";
-import { lockTicket, openTicket, type TicketRow } from "../tickets/ticket-file.ts";
+import {
+  addEvent,
+  backToUs,
+  lockTicket,
+  openTicket,
+  type TicketRow,
+} from "../tickets/ticket-file.ts";
 import { aboutShipment } from "../tickets/ticket-subject.ts";
 import { signerOf } from "./tracked.ts";
 
 /** ما يظهر في الصفحة من بلاغات. الأقدم عند المتابعة */
 const MOST = 10;
 const HIDDEN = [...PERSONAL_TOPICS];
+const LAST_DAY = sql`now() - interval '24 hours'`;
 
 const ofCustomer = ({ id }: ShipmentRow) =>
   and(eq(tickets.shipmentId, id), eq(tickets.asker, "customer"), ne(tickets.channel, "system"));
@@ -80,13 +89,16 @@ async function viewReport(
   };
 }
 
-/** يرجع مفتاح البلاغ. طلب مفتوح عن الشيء نفسه هو المرجع، ويُضاف إليه ما كتبه */
+/**
+ * يرجع مفتاح البلاغ. طلب مفتوح عن الشيء نفسه هو المرجع، ويُضاف إليه ما كتبه. ومن يكتب من هاتف
+ * آخر قد لا يكون الزبون، فلا يأخذ مفتاحه ولا يُحسب كلامه رداً من صاحبه.
+ */
 export async function report(
   tx: Tx,
   row: ShipmentRow,
   body: TrackReportBody,
   meta: RequestMeta,
-): Promise<string> {
+): Promise<string | null> {
   const { requestId, problem } = body;
   if (await isSent(tx, row, requestId)) return requestId;
   assertOffered(row, problem);
@@ -96,7 +108,12 @@ export async function report(
   const same = problem === "courier" ? undefined : await sameOpen(tx, row, topic);
   if (same) {
     const note = body.text ?? label;
+    if (!body.keys.includes(same.requestId)) {
+      await addFromOutside(tx, row, same, note);
+      return null;
+    }
     if (!(await saidBefore(tx, signer, same.id, { step: "answer", note }))) {
+      await assertNotFilling(tx, row);
       await takeOwnerStep(tx, signer, same, { step: "answer", note });
     }
     return same.requestId;
@@ -143,6 +160,7 @@ export async function takeStep(
   if (!ownStepsFor(ticket).includes(step.step)) {
     throw new AppError(409, "ticket_moved", "تغيّر هذا البلاغ. حدّث الصفحة لترى أين وصل");
   }
+  await assertNotFilling(tx, row);
   await takeOwnerStep(tx, signer, ticket, step);
   if (step.step !== "reopen") return;
   await writeAudit(tx, meta, {
@@ -170,6 +188,47 @@ function assertOffered(row: ShipmentRow, problem: CustomerProblemKind): void {
   throw new AppError(409, "not_now", "هذا البلاغ ليس لحال الشحنة الآن. حدّث الصفحة");
 }
 
+/** يقرؤه موظفنا باسمه الصحيح ويتصل بالزبون. ولا يظهر في صفحة من فتح البلاغ */
+async function addFromOutside(
+  tx: Tx,
+  row: ShipmentRow,
+  ticket: TicketRow,
+  note: string,
+): Promise<void> {
+  const [last] = await tx
+    .select({ kind: ticketEvents.kind, note: ticketEvents.note })
+    .from(ticketEvents)
+    .where(eq(ticketEvents.ticketId, ticket.id))
+    .orderBy(desc(ticketEvents.id))
+    .limit(1);
+  if (last?.kind === "outsider" && last.note === note) return;
+  await assertNotFilling(tx, row);
+  const outsider = { id: null, fullName: "هاتف آخر" };
+  // أجبنا عنه أو سألنا صاحبه، وعاد من يقول غير ذلك
+  if (ticket.status === "waiting" || ticket.status === "solved") await backToUs(tx, ticket);
+  await addEvent(tx, ticket.id, "outsider", outsider, note);
+  if (ticket.caseId !== null) {
+    await addCaseEvent(tx, ticket.caseId, "note", outsider, `كُتب من هاتف آخر: ${note}`);
+  }
+}
+
+async function assertNotFilling(tx: Tx, row: ShipmentRow): Promise<void> {
+  const [written] = await tx
+    .select({ count: count() })
+    .from(ticketEvents)
+    .innerJoin(tickets, eq(tickets.id, ticketEvents.ticketId))
+    .where(
+      and(
+        ofCustomer(row),
+        inArray(ticketEvents.kind, ["answer", "reopen", "outsider"]),
+        isNull(ticketEvents.actorId),
+        gt(ticketEvents.at, LAST_DAY),
+      ),
+    );
+  if ((written?.count ?? 0) < TRACK_NOTES_PER_DAY) return;
+  throw new AppError(429, "many_reports", "وصلنا كل ما كتبته. نرد عليك قريباً، أو اتصل بنا");
+}
+
 async function isSent(tx: Tx, row: ShipmentRow, requestId: string): Promise<boolean> {
   const mine = and(ofCustomer(row), eq(tickets.requestId, requestId));
   return (await tx.$count(tickets, mine)) > 0;
@@ -191,7 +250,7 @@ async function sameOpen(
 }
 
 async function assertNotFlooding(tx: Tx, row: ShipmentRow): Promise<void> {
-  const today = and(ofCustomer(row), gt(tickets.openedAt, sql`now() - interval '24 hours'`));
+  const today = and(ofCustomer(row), gt(tickets.openedAt, LAST_DAY));
   if ((await tx.$count(tickets, today)) < TRACK_REPORTS_PER_DAY) return;
   throw new AppError(
     429,

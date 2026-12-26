@@ -141,6 +141,8 @@ export function problemsFor(s: { status: Status; hasCourier: boolean; daysOver: 
 
 /** بلاغات الشحنة الواحدة خلال 24 ساعة */
 export const TRACK_REPORTS_PER_DAY = 5;
+/** كل ما يُكتب في بلاغاتها خلال 24 ساعة، فلا يملأ أحد التذكرة بالرابط */
+export const TRACK_NOTES_PER_DAY = 20;
 /** بعدها يتوقف البلاغ والوصل على هذا الرابط، حتى يفتحه موظف */
 export const TRACK_TRIES = 5;
 

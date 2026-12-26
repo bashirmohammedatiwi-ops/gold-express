@@ -101,6 +101,7 @@ export const TICKET_EVENTS = {
   solve: "الجواب",
   ask: "سؤال لصاحبها",
   answer: "رد صاحبها",
+  outsider: "كُتب من هاتف آخر",
   take: "يعمل عليها",
   assign: "أُعطيت لغيره",
   escalated: "تجاوزت مهلتها فانتقلت",

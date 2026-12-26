@@ -1,11 +1,17 @@
-import { type CustomerProblemKind, customerProblemOf, type TrackReportSent } from "@dahab/shared";
+import {
+  type CustomerProblemKind,
+  customerProblemOf,
+  type Tracking,
+  type TrackReportSent,
+} from "@dahab/shared";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button, FormError, fieldErrors, TextArea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { DigitsField } from "./digits-field";
-import { saveKey } from "./report-keys";
+import { PhoneLink } from "./phone-link";
+import { savedKeys, saveKey } from "./report-keys";
 import { isLinkStopped, Stopped } from "./stopped";
 import { TrackFrame } from "./track-frame";
 import { type TrackProps, useStep, useTrackAction } from "./use-tracking";
@@ -24,17 +30,19 @@ export function ReportStep({ token, shipment }: TrackProps) {
     async (body: object) => {
       const { key } = await api<TrackReportSent>(`/track/${token}/reports`, {
         method: "POST",
-        body: { requestId, problem, ...body },
+        body: { requestId, problem, keys: savedKeys(token), ...body },
       });
-      saveKey(token, key);
+      if (key) saveKey(token, key);
       return key;
     },
     (key, fresh) => {
+      if (key === null) return;
       const ticket = fresh?.reports.find((report) => report.key === key);
       if (ticket) replace(`ticket=${ticket.id}`);
       else home();
     },
   );
+  if (send.data === null) return <Added shipment={shipment} onHome={home} />;
   const errors = fieldErrors(send.error);
   const chosen = problem && customerProblemOf(problem);
   return (
@@ -82,6 +90,26 @@ export function ReportStep({ token, shipment }: TrackProps) {
           )}
         </form>
       )}
+    </TrackFrame>
+  );
+}
+
+/** البلاغ مفتوح من هاتف آخر، ومن يكتب هنا لا يقرؤه */
+function Added({ shipment, onHome }: { shipment: Tracking; onHome: () => void }) {
+  return (
+    <TrackFrame
+      eyebrow={`طلبك من ${shipment.shopName}`}
+      title="وصلنا ما كتبته"
+      footer={
+        <Button size="main" className="w-full" onClick={onHome}>
+          ارجع إلى شحنتك
+        </Button>
+      }
+    >
+      <section className="card flex flex-col gap-3 p-4.5">
+        <p>على هذه الشحنة بلاغ مفتوح من هاتف آخر، فأضفنا كلامك إليه. نتصل بصاحب الطلب ونتأكد.</p>
+        {shipment.helpPhone && <PhoneLink phone={shipment.helpPhone}>اتصل بنا</PhoneLink>}
+      </section>
     </TrackFrame>
   );
 }

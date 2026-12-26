@@ -10,13 +10,13 @@ import { OWN_TICKET_LINE_KINDS, OWN_TICKET_STEPS } from "./merchant-help.ts";
 export const trackParam = z.object({ token: z.string().regex(/^[\w-]{12,40}$/) });
 
 /** أرقام البلاغات التي كتبها هذا الهاتف. من يحملها يقرأ ما في البلاغ ويرد عليه */
-const MOST_KEYS = 20;
+const reportKeys = z.array(z.uuid()).max(20);
 export const trackQuery = z.object({
   keys: z
     .string()
     .default("")
     .transform((list) => list.split(",").filter(Boolean))
-    .pipe(z.array(z.uuid()).max(MOST_KEYS)),
+    .pipe(reportKeys),
 });
 
 export const trackReportSchema = z.object({
@@ -109,12 +109,14 @@ export const trackReportBody = z
     problem: z.enum(CUSTOMER_PROBLEM_KINDS, "اختر المشكلة"),
     digits: lastDigits,
     text: optionalText(1000),
+    /** ما كتبه هذا الهاتف من قبل، فبلاغه المفتوح يُكمل ولا يُحسب من هاتف آخر */
+    keys: reportKeys.default([]),
   })
   .strict();
 export type TrackReportBody = z.infer<typeof trackReportBody>;
 
-/** يحفظه هاتفه مكان ما ولّده، فقد يكون للشحنة بلاغ مفتوح عن الشيء نفسه */
-export const trackReportSentSchema = z.object({ key: z.uuid() });
+/** مفتاح البلاغ. null إذا كان مفتوحاً من هاتف آخر: أُضيف إليه ما كتبه ولا يقرؤه */
+export const trackReportSentSchema = z.object({ key: z.uuid().nullable() });
 export type TrackReportSent = z.infer<typeof trackReportSentSchema>;
 
 export const trackReportParam = trackParam.extend({ key: z.uuid() });

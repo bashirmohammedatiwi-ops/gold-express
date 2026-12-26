@@ -12,6 +12,9 @@ import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { daysToChoose } from "./track-view.ts";
 import { signerOf } from "./tracked.ts";
 
+/** من يحمل الرابط يستطيع أن يختار، والمندوب يحمله. فلا يُكتب كاتصال مع الزبون */
+const FROM_PAGE = "اختير من صفحة التتبع";
+
 const moved = () => new AppError(409, "shipment_moved", "تغيّرت حال الشحنة. حدّث الصفحة");
 
 /** آخر موقع أرسله هو ما يراه المندوب */
@@ -46,7 +49,7 @@ export async function chooseDay(
     throw invalidField("day", "هذا اليوم لم يعد متاحاً. اختر غيره");
   }
   const customer = signerOf(row);
-  const wanted = { asker: "customer", kind: "date", value: day, reason: null } as const;
+  const wanted = { asker: "customer", kind: "date", value: day, reason: FROM_PAGE } as const;
   const change = { ...wanted, requestId, before: row.postponedTo };
   if (way === "now") {
     const after = await writer.apply(tx, { customer }, row, wanted);
