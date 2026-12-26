@@ -51,7 +51,9 @@ export const trackingSchema = z.object({
   shopName: z.string(),
   title: z.string(),
   note: z.string().nullable(),
-  /** ساعات التوصيل في اليوم الذي نصل فيه */
+  /** اليوم الذي نصل فيه. null إذا لم يُحدد */
+  comesOn: z.iso.date().nullable(),
+  /** ساعات التوصيل في ذلك اليوم */
   hours: z.object({ from: z.number(), to: z.number() }).nullable(),
   amount: z.number().int(),
   /** null قبل التسليم */
@@ -77,11 +79,16 @@ export const trackingSchema = z.object({
 });
 export type Tracking = z.infer<typeof trackingSchema>;
 
+const PLACE_METERS = 300;
 export const trackPlaceBody = z
   .object({
     lat: z.number().min(29).max(37.5),
     lng: z.number().min(38.5).max(49),
-    accuracy: z.number().min(0).max(100_000),
+    /** الأبعد يرسل المندوب إلى حي آخر */
+    accuracy: z
+      .number()
+      .min(0)
+      .max(PLACE_METERS, "موقعك غير دقيق. شغّل الموقع في هاتفك واقترب من النافذة ثم حاول"),
   })
   .strict();
 export type TrackPlaceBody = z.infer<typeof trackPlaceBody>;
@@ -108,6 +115,7 @@ export type TrackReportBody = z.infer<typeof trackReportBody>;
 
 /** يحفظه هاتفه مكان ما ولّده، فقد يكون للشحنة بلاغ مفتوح عن الشيء نفسه */
 export const trackReportSentSchema = z.object({ key: z.uuid() });
+export type TrackReportSent = z.infer<typeof trackReportSentSchema>;
 
 export const trackReportParam = trackParam.extend({ key: z.uuid() });
 export const trackStepBody = z.discriminatedUnion("step", [

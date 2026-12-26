@@ -30,7 +30,15 @@ export const viewTest = (db: Db, number: string): Promise<Tracking> =>
       }),
       ...{ amount: shipment.cod_amount, mayOpen: isDone ? null : shipment.allow_open },
       deliveredAt: isDone ? shipment.status_changed_at : null,
-      ...{ hours: null, courier: null, place: null, days: [], askedDay: null, problems: [] },
+      ...{
+        comesOn: null,
+        hours: null,
+        courier: null,
+        place: null,
+        days: [],
+        askedDay: null,
+        problems: [],
+      },
       ...{ hasReceipt: false, isStopped: false, helpPhone: null, reports: [] },
     };
   });

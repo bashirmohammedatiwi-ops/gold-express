@@ -18,14 +18,14 @@ const OFFLINE: ApiError = {
   message: "تعذر الاتصال بالسيرفر. تأكد من الإنترنت وحاول مرة ثانية",
 };
 
-interface Options {
+export interface RequestOptions {
   method?: string;
   body?: unknown;
 }
 
 export async function request(
   path: string,
-  { method = "GET", body }: Options = {},
+  { method = "GET", body }: RequestOptions = {},
 ): Promise<Response> {
   try {
     return await fetch(`/api${path}`, {
@@ -45,7 +45,7 @@ const readJson = (response: Response): Promise<unknown> => response.json().catch
 export const failure = async (response: Response): Promise<RequestError> =>
   new RequestError(response.status, ((await readJson(response)) as ApiError | null) ?? OFFLINE);
 
-export async function api<T>(path: string, options?: Options): Promise<T> {
+export async function api<T>(path: string, options?: RequestOptions): Promise<T> {
   const response = await request(path, options);
   if (!response.ok) throw await failure(response);
   const data = await readJson(response);

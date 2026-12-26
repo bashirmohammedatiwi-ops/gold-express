@@ -53,6 +53,7 @@ export async function viewTracked(
       returnDecided: row.returnDecidedAt !== null,
       hasFailed: row.attemptFailedAt !== null && row.failureReason !== null,
     }),
+    comesOn,
     hours: comesOn ? { from: rules.opensAt, to: rules.closesAt } : null,
     amount: row.codAmount,
     deliveredAt: isHere ? row.statusChangedAt.toISOString() : null,

@@ -6,6 +6,7 @@ import { Eye, Pencil } from "lucide-react";
 import { Facts } from "@/components/facts";
 import { Button, FormError, Panel, PanelTitle, textLink } from "@/components/ui";
 import { formatMoney, formatNumber } from "@/lib/format";
+import { CustomerLink } from "./customer-link";
 
 /** الزبون والطرد. الهاتف مخفي حتى يُطلب كشفه */
 export function DetailsPanel({
@@ -62,6 +63,7 @@ export function DetailsPanel({
           ],
           ["فتح الطرد قبل الدفع", shipment.allowOpen ? "يُسمح" : "لا يُسمح"],
           ["ملاحظة للمندوب", shipment.notes],
+          ["صفحة الزبون", <CustomerLink key="link" shipment={shipment} />],
         ]}
       />
       <div className="px-5 pb-5 empty:hidden">
