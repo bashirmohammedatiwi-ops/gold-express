@@ -23,6 +23,8 @@ export function CaseOpeningPanel({ caseId }: { caseId: number }) {
   const [asked, setAsked] = useState<OpeningDecision>();
   if (!data) return null;
   const { decisions, refusal, objections, parcel } = data;
+  // حُسمت، وسبب القرار في بطاقة القضية
+  if (!parcel && !refusal && decisions.length + objections.length === 0) return null;
   return (
     <WorkPanel
       actions={

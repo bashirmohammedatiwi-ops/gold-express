@@ -279,6 +279,6 @@ test("الملف يقول سُلّمت وهي في المخزن: يقررها م
   await dialog.getByLabel("العنوان وأقرب نقطة دالة").fill("قرب الجسر");
   await shot(decider, "old-balance-decision");
   await fill(decider, "السبب", "وُجدت في رف المعزول", "أؤكد");
-  await expect(decider.getByText("في الرصيد القديم")).toBeVisible();
+  await expect(decider.getByText("لم تُسلَّم، ودخلت المخزن")).toBeVisible();
   await shot(decider, "old-balance-decided", true);
 });
