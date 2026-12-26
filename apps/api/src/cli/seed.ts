@@ -74,7 +74,7 @@ await addHelpScenes(
   najafMerchants.map(({ id }) => id),
 );
 await addCustomerScenes(db, first.id, mainStore.id, company);
-await addCourierScene(db, company, first.id, PASSWORD);
+await addCourierScene(db, company, najafMerchants.at(-1)?.id ?? first.id, PASSWORD);
 
 await owner.end();
 await db.close();
