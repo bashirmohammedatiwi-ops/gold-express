@@ -1,6 +1,5 @@
 /** دخول التاجر وموظفيه، وإدارة فريقه */
 import { z } from "zod";
-import { AUDIT_ACTION_CODES } from "../audit-actions.ts";
 import { HIRED_JOBS, MEMBER_JOBS, OPTIONAL_POWERS } from "../merchant-team.ts";
 import { toLatinDigits } from "../phone.ts";
 import { passwordSchema } from "./auth.ts";
@@ -28,30 +27,31 @@ export const memberLoginBody = z.object({
 export const memberLoginSchema = z.object({ needsCode: z.boolean() });
 export const memberChoiceBody = z.object({ memberId: id });
 
-const placeSchema = z.object({
+export const memberStoreSchema = z.object({ id, name: z.string() });
+export const memberPlaceSchema = z.object({
   memberId: id,
   merchantName: z.string(),
   job: z.enum(MEMBER_JOBS),
 });
+export const memberInviteSchema = memberPlaceSchema.extend({ endsAt: z.string() });
+export const memberNowSchema = memberPlaceSchema.extend({
+  fullName: z.string(),
+  merchantId: id,
+  isMerchantActive: z.boolean(),
+  powers: z.array(z.enum(OPTIONAL_POWERS)),
+  allStores: z.boolean(),
+  stores: z.array(memberStoreSchema),
+  onlyOwn: z.boolean(),
+  discountPerShipment: z.number(),
+  discountPerDay: z.number(),
+});
 export const memberMeSchema = z.object({
   phone: z.string(),
   /** أين يعمل، ليختار أو يبدّل */
-  places: z.array(placeSchema),
-  invites: z.array(placeSchema.extend({ endsAt: z.string() })),
+  places: z.array(memberPlaceSchema),
+  invites: z.array(memberInviteSchema),
   /** عند من يعمل الآن */
-  current: placeSchema
-    .extend({
-      fullName: z.string(),
-      merchantId: id,
-      isMerchantActive: z.boolean(),
-      powers: z.array(z.enum(OPTIONAL_POWERS)),
-      allStores: z.boolean(),
-      stores: z.array(z.object({ id, name: z.string() })),
-      onlyOwn: z.boolean(),
-      discountPerShipment: z.number(),
-      discountPerDay: z.number(),
-    })
-    .nullable(),
+  current: memberNowSchema.nullable(),
 });
 export type MemberMe = z.infer<typeof memberMeSchema>;
 
@@ -82,7 +82,7 @@ export const teamMemberSchema = z.object({
   job: z.enum(MEMBER_JOBS),
   powers: z.array(z.enum(OPTIONAL_POWERS)),
   allStores: z.boolean(),
-  stores: z.array(z.object({ id, name: z.string() })),
+  stores: z.array(memberStoreSchema),
   onlyOwn: z.boolean(),
   discountPerShipment: z.number(),
   discountPerDay: z.number(),
@@ -97,19 +97,23 @@ export const teamSchema = z.object({
   members: z.array(teamMemberSchema),
   /** ما يستطيع القارئ أن يعطيه، ومن أي متاجر */
   jobs: z.array(z.enum(HIRED_JOBS)),
-  stores: z.array(z.object({ id, name: z.string() })),
+  stores: z.array(memberStoreSchema),
 });
 export type Team = z.infer<typeof teamSchema>;
 
-export const teamLogQuery = z.object({ cursor: idText.optional() });
-const teamLogEntry = z.object({
+/** memberId غائب: الفريق كله */
+export const teamLogQuery = z.object({
+  cursor: idText.optional(),
+  memberId: idText.optional(),
+});
+export const teamLogEntry = z.object({
   id: z.number(),
   at: z.string(),
   actorName: z.string().nullable(),
-  action: z.enum(AUDIT_ACTION_CODES),
+  action: z.string(),
+  /** ما حدث بكلماتنا، فلا يعجز تطبيق قديم عن فعل جديد */
+  title: z.string(),
   entityLabel: z.string().nullable(),
-  before: z.record(z.string(), z.unknown()).nullable(),
-  after: z.record(z.string(), z.unknown()).nullable(),
 });
 export type TeamLog = z.infer<typeof teamLogEntry>;
 export const teamLogSchema = z.object({

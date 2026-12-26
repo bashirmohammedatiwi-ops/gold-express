@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @dahab/api --filter @dahab/web dev",
     "build": "pnpm --filter @dahab/web build",
+    "contracts:dart": "node packages/shared/scripts/to-dart.ts",
     "db:migrate": "pnpm --filter @dahab/api db:migrate",
     "db:seed": "pnpm --filter @dahab/api db:seed",
     "typecheck": "pnpm -r typecheck",

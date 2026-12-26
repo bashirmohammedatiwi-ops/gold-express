@@ -43,7 +43,8 @@ const FIXED_POWERS = [
   /** جهة الدفع، والأسعار، ومفتاح الربط، وقواعد المتجر، وصلاحيات الفريق */
   "account.own",
 ] as const;
-export type MemberPower = OptionalPower | (typeof FIXED_POWERS)[number];
+export const MEMBER_POWERS = [...OPTIONAL_POWERS, ...FIXED_POWERS] as const;
+export type MemberPower = (typeof MEMBER_POWERS)[number];
 
 interface Job {
   label: string;
