@@ -118,9 +118,34 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
             "When you are happy, paste the live key in place of the test key.",
           ],
         ),
+      ],
+    },
+    {
+      id: "intake",
+      title: say("نظام آخر يرسل طلباته، بلا برمجة", "Other systems that send orders, without code"),
+      blocks: [
         text(
-          "متجر آخر أو نظام كتبته بنفسك؟ أرسل ما بعد هذا إلى مبرمجك.",
-          "Another shop system, or your own? The rest of this page is for your developer.",
+          "إذا كان نظامك يرسل كل طلب جديد إلى عنوان تكتبه (وقد يسميه Webhook)، فخذ منا رابطاً وضعه فيه. يقبل JSON أو نموذجاً، بأي أسماء.",
+          "If your system can send each new order to an address you give it (often called a webhook), take a link from us and put it there. It accepts JSON or a form, with any field names.",
+        ),
+        list(
+          [
+            "في تطبيق التاجر: حسابي، ثم «الربط مع أنظمتك»، ثم افتح مفتاحاً لمتجر واحد، ثم «نظامك لا يعرف واجهتنا؟»، ثم أنشئ الرابط.",
+            "In the merchant app open My account, then «الربط مع أنظمتك» (Integration), open a key for one store, then «نظامك لا يعرف واجهتنا؟» and create the link.",
+          ],
+          ["ضعه في نظامك، وأرسل منه طلباً واحداً.", "Put it in your system and send one order."],
+          [
+            "يظهر الطلب في التطبيق. تأكد أين الهاتف والعنوان والمبلغ ورقم الطلب فيه، ثم احفظ.",
+            "The order appears in the app. Check where its phone, address, amount and order number are, then save.",
+          ],
+          [
+            "بعدها كل طلب جديد يصير شحنة. وما نقصه شيء يبقى في الصفحة نفسها مع سببه.",
+            "From then on every new order becomes a shipment. Orders that miss something stay on that page with the reason.",
+          ],
+        ),
+        text(
+          "نظام كتبته بنفسك، أو تريد تتبع الشحنات فيه؟ أرسل ما بعد هذا إلى مبرمجك.",
+          "Your own system, or you want tracking in it? The rest of this page is for your developer.",
         ),
       ],
     },
