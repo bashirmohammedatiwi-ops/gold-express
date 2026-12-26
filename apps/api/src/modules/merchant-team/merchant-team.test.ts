@@ -588,6 +588,27 @@ describe("رقم عندنا وعند تاجر", () => {
     }
   });
 
+  test("تاجر جديد رقمه لموظف عندنا: يُفتح بعد السماح، ولا يفتح السماح نفسه تاجراً ثانياً", async () => {
+    const { phone: his } = await w.addPerson("courier", "branch", { branchId: w.najaf.id });
+    const open = (name: string) =>
+      w.call(admin, "POST", "/api/merchants", {
+        ...{ name, phone: his, branchId: w.najaf.id },
+        ...{ address: null, goodsType: null, allowOpen: false },
+      });
+    const waiting = async () =>
+      (await clashes()).filter((one) => one.phone === his && one.isAllowed === null);
+    expect((await open("متجر أول")).statusCode).toBe(409);
+    const [asked] = await waiting();
+    await w.must(admin, "POST", `/api/phone-clashes/${asked?.id}/decision`, {
+      ...{ approve: true, note: null },
+    });
+    expect((await open("متجر أول")).statusCode).toBe(201);
+    expect((await open("متجر ثانٍ")).statusCode).toBe(409);
+    const [again] = await waiting();
+    expect(again).toMatchObject({ merchantName: null });
+    expect((await clashes()).find(({ id }) => id === asked?.id)?.merchantName).toBe("متجر أول");
+  });
+
   test("ومن الجهة الثانية: مندوب جديد رقمه في فريق تاجر", async () => {
     const { phone: his } = await hire(owner);
     const body = {

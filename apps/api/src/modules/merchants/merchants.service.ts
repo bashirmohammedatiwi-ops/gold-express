@@ -21,7 +21,7 @@ import { branchNameOf, escapeLike, IS_OPEN, merchantsInScope } from "../../lib/s
 import { repayAll } from "../advances/repay.ts";
 import { pauseEarlyPay } from "../early-pay/pause.ts";
 import { moveOwnerPhone, openOwnerAccount } from "../merchant-team/owner-account.ts";
-import { askOnClash, assertPhoneFree } from "../merchant-team/phone-clash.ts";
+import { askOnClash, assertPhoneFree, claimClash } from "../merchant-team/phone-clash.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import { raisesOn } from "./no-raise.ts";
 import { hasPendingPriceList, pendingPriceList } from "./price-list-links.service.ts";
@@ -201,6 +201,7 @@ export class MerchantsService {
       await assertPhoneFree(tx, "merchant", ownerOf(actor, { id: null, ...input }));
       const row = onlyRow(await tx.insert(merchants).values(input).returning({ id: merchants.id }));
       await openOwnerAccount(tx, { id: row.id, ...input });
+      await claimClash(tx, input.phone, row.id);
       const merchant = await getMerchant(tx, row.id);
       await writeAudit(tx, meta, {
         actor,

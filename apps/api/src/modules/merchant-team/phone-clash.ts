@@ -42,6 +42,21 @@ class PhoneTaken extends AppError {
 const isInTeam = (phone: string) =>
   and(eq(merchantMembers.phone, phone), isNull(merchantMembers.stoppedAt));
 
+/** null لتاجر جديد لم يُحفظ بعد */
+const isAskedBy = (merchantId: number | null) =>
+  merchantId === null ? isNull(phoneClashes.merchantId) : eq(phoneClashes.merchantId, merchantId);
+
+/** فُتح حساب التاجر الجديد، فالسماح له وحده ولا ينفع تاجراً جديداً بعده */
+export const claimClash = (tx: Tx, phone: string, merchantId: number): Promise<unknown> =>
+  elevated(tx, () =>
+    tx
+      .update(phoneClashes)
+      .set({ merchantId })
+      .where(
+        and(eq(phoneClashes.phone, phone), eq(phoneClashes.side, "merchant"), isAskedBy(null)),
+      ),
+  );
+
 /** داخل معاملة الإضافة. ما سمحت به الإدارة يمر */
 export const assertPhoneFree = (tx: Tx, side: Side, wanted: Wanted): Promise<void> =>
   elevated(tx, async () => {
@@ -60,7 +75,7 @@ export const assertPhoneFree = (tx: Tx, side: Side, wanted: Wanted): Promise<voi
         and(
           eq(phoneClashes.phone, phone),
           eq(phoneClashes.side, side),
-          side === "merchant" ? eq(phoneClashes.merchantId, wanted.merchantId ?? 0) : undefined,
+          side === "merchant" ? isAskedBy(wanted.merchantId) : undefined,
         ),
       );
     if (asked?.isAllowed) return;
