@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+import { CUSTOMER_SERVICE, OWNER, Phone } from "./phone.ts";
+
+test("خدمة الزبائن تقيّم الجواب وتبلّغ عن شحنة، ولا ترى مبلغ التعويض", async ({ browser }) => {
+  const service = await Phone.signedIn(browser, CUSTOMER_SERVICE);
+  await service.tap("المساعدة");
+  await service.sees("طلباتك السابقة");
+  await service.shot("help-service");
+  await expect(service.page.getByText(/180,000/)).toHaveCount(0);
+  await service.tap(/أجبنا عنه/);
+  await service.sees("مع المندوب الآن، وتصل قبل المساء.");
+  await service.shot("ticket-solved");
+  await service.tap("جيد");
+  await service.sees("انتهى الطلب");
+  await service.back();
+
+  await service.tap(/^شحنة/);
+  await service.sees("أي شحنة؟");
+  await service.shot("help-shipments");
+  await service.tap(/مع المندوب|في المخزن/);
+  await service.tap("ضاعت أو تأخرت");
+  await service.shot("problem");
+  await service.tap("أرسل المشكلة");
+  await service.sees(/نرد عليك حتى|النتيجة أو موعدها/);
+  await service.shot("ticket-sent");
+});
+
+test("صاحب الحساب يقبل التعويض، ويسأل عن كشف، ويشتكي", async ({ browser }) => {
+  const owner = await Phone.signedIn(browser, OWNER);
+  await owner.sees("قررنا تعويضك 180,000");
+  await owner.shot("home-decision");
+  await owner.tap("المساعدة");
+  await owner.shot("help");
+  await owner.tap(/قررنا تعويضك/);
+  await owner.sees("كانت سليمة عند الاستلام، والتلف حدث عندنا.");
+  await owner.shot("compensation");
+  await owner.tap("أقبل 180,000");
+  await owner.sees(/دخل حسابك/);
+  await owner.back();
+  await expect(owner.page.getByText(/قررنا تعويضك/)).toHaveCount(0);
+
+  await owner.tap(/^شكوى على شخص/);
+  await owner.write("ماذا حدث؟", "تأخر ولم يرد على الهاتف");
+  await owner.shot("complaint");
+  await owner.tap("أرسل الشكوى");
+  await owner.sees("وصلنا طلبك");
+  await owner.back();
+
+  await owner.tap("مالي");
+  await owner.tap(/^كشف .*مدفوع/);
+  await owner.tap("سؤال عن كشف");
+  await owner.write("ما سؤالك؟", "لماذا نقص عن طلبي؟");
+  await owner.shot("statement-question");
+  await owner.tap("أرسل");
+  await owner.sees("وصلنا طلبك");
+});

@@ -1,6 +1,11 @@
 /** المساعدة في تطبيق التاجر: طلباته وردودنا عليها، والتعويض الذي ينتظر جوابه */
 import { z } from "zod";
-import { COMPENSATION_BASIS_CODES, COMPENSATION_REASON_CODES } from "../compensation.ts";
+import {
+  COMPENSATION_BASIS_CODES,
+  COMPENSATION_REASON_CODES,
+  type CompensationBasis,
+  type CompensationReason,
+} from "../compensation.ts";
 import { OWN_PROBLEM_KINDS } from "../merchant-help.ts";
 import { TICKET_RATING_CODES, TICKET_STATUS_CODES, type TicketStatus } from "../tickets.ts";
 import { id, idText, instant, optionalText, text } from "./fields.ts";
@@ -128,6 +133,23 @@ export const OWN_COMPENSATION_STATE_CODES = Object.keys(OWN_COMPENSATION_STATES)
   OwnCompensationState,
   ...OwnCompensationState[],
 ];
+
+/** ما حدث وكيف حُسب، والكلام مع التاجر نفسه */
+export const OWN_COMPENSATION_REASONS: Record<CompensationReason, string> = {
+  lost: "شحنة ضاعت أو تلفت",
+  lost_return: "راجع ضاع أو تلف",
+  partial: "تلف أو نقص في شحنة",
+  delay: "شحنة تأخرت بسببنا",
+  fee: "أجرة أُخذت خطأ",
+};
+export const OWN_COMPENSATION_BASES: Record<CompensationBasis, string> = {
+  collected: "ما كنت ستستلمه من هذه الشحنة",
+  declared: "القيمة التي أعلنتها",
+  invoice: "فاتورة الشراء",
+  market: "سعر السوق، متوسط ثلاثة أسعار",
+  agreed: "المبلغ الذي اتفقنا عليه",
+  fee: "الأجرة وحدها",
+};
 
 export const OWN_COMPENSATION_ANSWERS = ["accept", "object", "take_back", "keep"] as const;
 export type OwnCompensationAnswer = (typeof OWN_COMPENSATION_ANSWERS)[number];

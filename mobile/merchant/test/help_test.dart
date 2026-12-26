@@ -1,0 +1,276 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_server.dart';
+
+void main() {
+  setUp(startEmptyPhone);
+
+  Future<void> open(WidgetTester tester, FakeServer server, {Size? size}) async {
+    tester.view
+      ..physicalSize = size ?? const Size(400, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text).last);
+    await tester.tap(find.text(text).last);
+    await tester.pumpAndSettle();
+  }
+
+  AppButton button(WidgetTester tester, String label) =>
+      tester.widget<AppButton>(find.widgetWithText(AppButton, label).last);
+
+  Json customerService() => me(job: 'customer_service', powers: const []);
+
+  testWidgets('صاحب الحساب يرى التعويض في الرئيسية، ويقبله من شاشته', (tester) async {
+    Json? said;
+    Json now() => said == null
+        ? compensation()
+        : compensation(state: 'paid', over: {'paidAmount': 180000, 'answers': <String>[]});
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /help': (_) => help(decisions: [if (said == null) now()]),
+      'GET /compensations/7': (_) => now(),
+      'POST /compensations/7/answer': (body) {
+        said = body;
+        return {'ok': true};
+      },
+    });
+    await open(tester, server);
+    await tap(tester, 'قررنا تعويضك 180,000');
+    expect(find.text('كانت سليمة عند الاستلام، والتلف حدث عندنا.'), findsOneWidget);
+    expect(find.text('بعد القبول تصير البضاعة ملك الشركة.'), findsOneWidget);
+    expect(find.textContaining('يبقى حق الاعتراض حتى'), findsOneWidget);
+    await tap(tester, 'كيف حسبناه؟');
+    expect(find.text('القيمة التي أعلنتها'), findsOneWidget);
+    await tap(tester, 'أقبل 180,000');
+    expect(said, {'answer': 'accept', 'note': null});
+    expect(find.text('دخل حسابك'), findsWidgets);
+    expect(find.text('أعترض'), findsNothing);
+  });
+
+  testWidgets('الاعتراض بسبب مكتوب، وخطأ السيرفر يظهر في الشاشة', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /help': (_) => help(decisions: [compensation()]),
+      'GET /compensations/7': (_) => compensation(),
+      'POST /compensations/7/answer': (_) =>
+          const Refusal(409, 'already_answered', 'تغيّر هذا التعويض'),
+    });
+    await open(tester, server);
+    await tap(tester, 'المساعدة');
+    expect(find.text('9 صباحاً إلى 9 مساءً'), findsOneWidget);
+    await tap(tester, 'قررنا تعويضك 180,000');
+    await tap(tester, 'أعترض');
+    expect(button(tester, 'أرسل الاعتراض').onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'قيمته 220,000');
+    await tester.pump();
+    await tap(tester, 'أرسل الاعتراض');
+    expect(server.lastTo('POST /compensations/7/answer'), {
+      'answer': 'object',
+      'note': 'قيمته 220,000',
+    });
+    expect(find.text('تغيّر هذا التعويض'), findsOneWidget);
+  });
+
+  testWidgets('شحنة وُجدت بعد تعويضها: يسترجعها أو يحتفظ بالمبلغ', (tester) async {
+    final found = compensation(
+      state: 'found',
+      over: {
+        'answers': ['take_back', 'keep'],
+        'objectBy': null,
+      },
+    );
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /help': (_) => help(decisions: [found]),
+      'GET /compensations/7': (_) => found,
+      'POST /compensations/7/answer': (_) => {'ok': true},
+    });
+    await open(tester, server);
+    await tap(tester, 'وجدنا شحنتك بعد تعويضها');
+    expect(find.textContaining('يبقى المبلغ لك'), findsOneWidget);
+    await tap(tester, 'أسترجع الشحنة وأعيد المبلغ');
+    expect(server.lastTo('POST /compensations/7/answer'), containsPair('answer', 'take_back'));
+  });
+
+  testWidgets('من يفتح المطالبة ولا يرى المال: يعرف القرار وممن الجواب، بلا مبلغ', (tester) async {
+    final waiting = compensation(
+      over: {'amount': null, 'waitsForName': 'ليان سعد', 'answers': <String>[]},
+    );
+    final server = FakeServer({
+      'GET /me': (_) => me(job: 'customer_service', powers: const ['claims.open']),
+      'GET /help': (_) => help(decisions: [waiting]),
+      'GET /compensations/7': (_) => waiting,
+    });
+    await open(tester, server);
+    await tap(tester, 'المساعدة');
+    expect(find.text('ينتظر رد ليان سعد'), findsOneWidget);
+    expect(find.text('المال'), findsNothing);
+    await tap(tester, 'قررنا تعويضكم');
+    expect(find.text('ينتظر رد ليان سعد.'), findsOneWidget);
+    expect(find.text('أعترض'), findsNothing);
+  });
+
+  testWidgets('مشكلة من ملف الشحنة: يختار ما حدث، ويرى طلبه بعد الإرسال', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /shipments/260000001': (_) => shipmentFile(over: {'mayReport': true}),
+      'POST /tickets': (_) => {'isNew': true, 'ticket': ticket()},
+      'GET /tickets/31': (_) => ticket(),
+    });
+    await open(tester, server);
+    await tap(tester, 'مريم حسن');
+    await tap(tester, 'عندي مشكلة');
+    expect(button(tester, 'أرسل المشكلة').onPressed, isNull);
+    await tap(tester, 'وصلت تالفة');
+    await tap(tester, 'أضف شرحاً، اختياري');
+    await tester.enterText(find.byType(TextField), 'الشاشة مكسورة');
+    await tap(tester, 'أرسل المشكلة');
+    final sent = server.lastTo('POST /tickets');
+    expect(sent, containsPair('problem', 'damaged'));
+    expect(sent, containsPair('text', 'الشاشة مكسورة'));
+    expect(sent['requestId'], hasLength(36));
+    expect(find.text('وصلنا طلبك'), findsOneWidget);
+    expect(find.textContaining('نرد عليك حتى'), findsOneWidget);
+  });
+
+  testWidgets('خدمة الزبائن: من المساعدة تختار الشحنة، ولا تطالب بما لم يُفتح لها', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => customerService(),
+      'GET /shipments/260000001': (_) => shipmentFile(over: {'mayReport': true}),
+      'POST /tickets': (_) => {'isNew': false, 'ticket': ticket()},
+      'GET /tickets/31': (_) => ticket(),
+    });
+    await open(tester, server);
+    await tap(tester, 'المساعدة');
+    expect(find.text('التعويضات'), findsNothing);
+    await tap(tester, 'شحنة');
+    await tap(tester, 'مريم حسن');
+    expect(find.text('ضاعت أو تأخرت'), findsOneWidget);
+    expect(find.text('وصلت تالفة'), findsNothing);
+    expect(find.text('مبلغ الشحنة غير صحيح'), findsNothing);
+    await tap(tester, 'ضاعت أو تأخرت');
+    await tap(tester, 'أرسل المشكلة');
+    expect(find.text('عندنا طلب مفتوح عن هذا، وهو أمامك'), findsOneWidget);
+  });
+
+  testWidgets('شحنة لم نستلمها: لا بلاغ عنها', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => customerService(),
+      'GET /shipments/260000001': (_) => shipmentFile(),
+    });
+    await open(tester, server);
+    await tap(tester, 'المساعدة');
+    await tap(tester, 'شحنة');
+    await tap(tester, 'مريم حسن');
+    expect(find.textContaining('لم نستلم هذه الشحنة'), findsOneWidget);
+    expect(find.text('أرسل المشكلة'), findsNothing);
+  });
+
+  testWidgets('الشكوى: على مندوب الشحنة أو غيره، ولا تُرسل فارغة', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => customerService(),
+      'GET /shipments/260000001': (_) =>
+          shipmentFile(over: {'mayReport': true, 'courierName': 'كرار عادل'}),
+      'POST /tickets': (_) => {'isNew': true, 'ticket': ticket()},
+      'GET /tickets/31': (_) => ticket(),
+    });
+    await open(tester, server);
+    await tap(tester, 'مريم حسن');
+    await tap(tester, 'عندي مشكلة');
+    await tap(tester, 'شكوى على شخص');
+    expect(button(tester, 'أرسل الشكوى').onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'تأخر ولم يرد');
+    await tester.pump();
+    expect(find.text('المندوب كرار عادل'), findsOneWidget);
+    await tap(tester, 'أرسل الشكوى');
+    expect(server.lastTo('POST /tickets'), containsPair('isCourier', true));
+    expect(server.lastTo('POST /tickets'), containsPair('problem', 'person'));
+  });
+
+  testWidgets('طلب أجبنا عنه: يقيّمه فينتهي، أو يكتب ما بقي', (tester) async {
+    final solved = ticket(
+      status: 'solved',
+      over: {
+        'steps': ['confirm', 'answer'],
+      },
+    );
+    final server = FakeServer({
+      'GET /me': (_) => customerService(),
+      'GET /tickets': (_) => page([solved]),
+      'GET /tickets/31': (_) => solved,
+      'POST /tickets/31/steps': (_) => solved,
+    });
+    await open(tester, server);
+    await tap(tester, 'المساعدة');
+    await tap(tester, 'أين شحنتي');
+    await tap(tester, 'جيد');
+    expect(server.lastTo('POST /tickets/31/steps'), {
+      'step': 'confirm',
+      'rating': 'good',
+      'note': null,
+    });
+    await tap(tester, 'لا، بقي شيء');
+    await tester.enterText(find.byType(TextField), 'لم تصل بعد');
+    await tester.pump();
+    await tap(tester, 'أرسل ردك');
+    expect(server.lastTo('POST /tickets/31/steps'), {'step': 'answer', 'note': 'لم تصل بعد'});
+  });
+
+  testWidgets('طلب انتهى قبل أيام يُفتح من جديد', (tester) async {
+    final closed = ticket(
+      status: 'closed',
+      over: {
+        'steps': ['reopen'],
+      },
+    );
+    final server = FakeServer({
+      'GET /me': (_) => customerService(),
+      'GET /tickets': (_) => page([closed]),
+      'GET /tickets/31': (_) => closed,
+      'POST /tickets/31/steps': (_) => ticket(),
+    });
+    await open(tester, server);
+    await tap(tester, 'المساعدة');
+    await tap(tester, 'أين شحنتي');
+    await tap(tester, 'لم تُحل؟ افتحه من جديد');
+    await tester.enterText(find.byType(TextField), 'تأخرت ثانية');
+    await tester.pump();
+    await tap(tester, 'افتحه من جديد');
+    expect(server.lastTo('POST /tickets/31/steps'), containsPair('step', 'reopen'));
+  });
+
+  testWidgets('ليلاً بخط كبير على هاتف ضيق: كل شاشات المساعدة تُقرأ', (tester) async {
+    tester.platformDispatcher
+      ..textScaleFactorTestValue = 1.6
+      ..platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /help': (_) => help(decisions: [compensation()]),
+      'GET /tickets': (_) => page([ticket()]),
+      'GET /compensations': (_) => page([compensation()]),
+      'GET /compensations/7': (_) => compensation(),
+      'GET /shipments/260000001': (_) => shipmentFile(over: {'mayReport': true}),
+    });
+    await open(tester, server, size: const Size(320, 1400));
+    await tap(tester, 'المساعدة');
+    await tap(tester, 'التعويضات');
+    await tap(tester, 'مريم حسن');
+    expect(find.text('أقبل 180,000'), findsOneWidget);
+    await tester.tap(find.byTooltip('رجوع').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('رجوع').last);
+    await tester.pumpAndSettle();
+    await tap(tester, 'شحنة');
+    await tap(tester, 'مريم حسن');
+    expect(find.text('ليست بضاعتي'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

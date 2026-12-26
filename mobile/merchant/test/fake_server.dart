@@ -144,6 +144,54 @@ Json payout({int id = 2042, String status = 'requested', Json over = const {}}) 
   ...over,
 };
 
+Json help({List<Json> decisions = const []}) => {
+  'branchName': 'فرع النجف',
+  'branchPhone': '07810000001',
+  'opensAt': 9,
+  'closesAt': 21,
+  'decisions': decisions,
+};
+
+Json compensation({String state = 'answer', Json over = const {}}) => {
+  'id': 7,
+  'state': state,
+  'reason': 'lost_return',
+  'basis': 'declared',
+  'amount': 180000,
+  'paidAmount': null,
+  'number': '260000001',
+  'recipientName': 'مريم حسن',
+  'why': 'كانت سليمة عند الاستلام، والتلف حدث عندنا.',
+  'decidedAt': '2026-12-26T07:00:00Z',
+  'answerBy': '2027-01-02T07:00:00Z',
+  'objectBy': '2027-01-25T07:00:00Z',
+  'waitsForName': null,
+  'answers': ['accept', 'object'],
+  ...over,
+};
+
+Json ticket({String status = 'open', Json over = const {}}) => {
+  'id': 31,
+  'title': 'أين شحنتي',
+  'status': status,
+  'number': '260000001',
+  'recipientName': 'مريم حسن',
+  'payoutId': null,
+  'openedAt': '2026-12-26T07:00:00Z',
+  'byName': 'سيف رائد',
+  'replyBy': status == 'open' ? '2026-12-26T08:00:00Z' : null,
+  'isReplied': status != 'open',
+  'rating': null,
+  'lines': [
+    {
+      ...{'id': 1, 'at': '2026-12-26T07:00:00Z', 'kind': 'opened', 'byName': 'سيف رائد'},
+      'note': 'ضاعت أو تأخرت',
+    },
+  ],
+  'steps': ['answer'],
+  ...over,
+};
+
 Json shipment({String number = '260000001', Json over = const {}}) => {
   'number': number,
   'reference': null,
@@ -181,6 +229,7 @@ Json shipmentFile({String number = '260000001', Json over = const {}}) => {
   ],
   'customerText': 'طلبك من أزياء ليان جاهز',
   'mayEdit': true,
+  'mayReport': false,
   'mayPrint': true,
   'changes': <Json>[],
   'options': <Json>[],
@@ -196,7 +245,13 @@ Json pickedUp({
   Json over = const {},
 }) => shipmentFile(
   over: {
-    ...{'mayEdit': false, 'mayPrint': false, 'title': 'في المخزن', 'changes': changes},
+    ...{
+      'mayEdit': false,
+      'mayReport': true,
+      'mayPrint': false,
+      'title': 'في المخزن',
+      'changes': changes,
+    },
     'options': [
       for (final kind in ['date', 'address', 'phone', 'phone2', 'note', 'cancel'])
         {
@@ -309,6 +364,8 @@ final Map<String, Answer> firstReads = {
   'GET /handover-work': (_) => handoverWork(),
   'GET /money': (_) => money(),
   'GET /payouts': (_) => page([]),
+  'GET /help': (_) => help(),
+  'GET /tickets': (_) => page([]),
   'POST /quote': (_) => {'fee': 5000},
 };
 

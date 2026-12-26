@@ -13,8 +13,8 @@ interface OwnProblem {
   topic: TicketTopic;
   /** تكفي واحدة منها */
   powers: readonly [MemberPower, ...MemberPower[]];
-  /** يلزم رقمها. الشكوى قد تخص شحنة وقد لا تخصها */
-  about: "shipment" | "payout" | "person";
+  /** الشكوى قد تخص شحنة وقد لا تخصها. ومن يسأل عن سطر في حسابه قد لا يرى شحنته */
+  about: "shipment" | "line" | "payout" | "person";
   /** لا يُفهم الطلب بلا شرح */
   needsText?: true;
   priority?: TicketPriority;
@@ -55,7 +55,7 @@ export const OWN_PROBLEMS = {
     label: "مبلغ الشحنة غير صحيح",
     topic: "money",
     powers: ["money.use"],
-    about: "shipment",
+    about: "line",
     needsText: true,
   },
   payout: {
@@ -79,6 +79,12 @@ export const ownProblemOf = (kind: OwnProblemKind): OwnProblem => OWN_PROBLEMS[k
 
 export const mayReport = (member: Pick<Membership, "job" | "powers">, kind: OwnProblemKind) =>
   ownProblemOf(kind).powers.some((power) => memberCan(member, power));
+
+/** من يبلّغ عن شحنة من ملفها */
+export const mayReportShipment = (member: Pick<Membership, "job" | "powers">): boolean =>
+  OWN_PROBLEM_KINDS.some(
+    (kind) => ownProblemOf(kind).about === "shipment" && mayReport(member, kind),
+  );
 
 /** لم نستلمها بعد، فلا شيء عندنا نُسأل عنه */
 export const isWithUs = (status: Status): boolean => status !== "new" && status !== "cancelled";

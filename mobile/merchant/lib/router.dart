@@ -9,6 +9,12 @@ import 'handovers/batch_screen.dart';
 import 'handovers/handover_screen.dart';
 import 'handovers/handovers_screen.dart';
 import 'handovers/work_screen.dart';
+import 'help/compensation_screen.dart';
+import 'help/complaint_screen.dart';
+import 'help/help_lists.dart';
+import 'help/help_screen.dart';
+import 'help/problem_screen.dart';
+import 'help/ticket_screen.dart';
 import 'home/home_screen.dart';
 import 'money/money_screen.dart';
 import 'money/place_screen.dart';
@@ -93,6 +99,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
             parentNavigatorKey: over,
             builder: (context, state) => EditShipmentScreen(state.pathParameters['number']!),
           ),
+          GoRoute(
+            path: 'problem',
+            parentNavigatorKey: over,
+            builder: (context, state) => ProblemScreen(state.pathParameters['number']!),
+          ),
         ],
       ),
     ],
@@ -115,6 +126,46 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
             path: ':id',
             parentNavigatorKey: over,
             builder: (context, state) => StatementScreen(_id(state) ?? 0),
+          ),
+        ],
+      ),
+    ],
+  ),
+  Section.help => GoRoute(
+    path: section.path,
+    builder: (context, state) => const HelpScreen(),
+    routes: [
+      GoRoute(
+        path: 'shipments',
+        parentNavigatorKey: over,
+        builder: (context, state) => const WhichShipmentScreen(),
+      ),
+      GoRoute(
+        path: 'person',
+        parentNavigatorKey: over,
+        builder: (context, state) => ComplaintScreen(number: state.uri.queryParameters['number']),
+      ),
+      GoRoute(
+        path: 'tickets',
+        parentNavigatorKey: over,
+        builder: (context, state) => const TicketsScreen(),
+        routes: [
+          GoRoute(
+            path: ':id',
+            parentNavigatorKey: over,
+            builder: (context, state) => TicketScreen(_id(state) ?? 0),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: 'compensations',
+        parentNavigatorKey: over,
+        builder: (context, state) => const CompensationsScreen(),
+        routes: [
+          GoRoute(
+            path: ':id',
+            parentNavigatorKey: over,
+            builder: (context, state) => CompensationScreen(_id(state) ?? 0),
           ),
         ],
       ),

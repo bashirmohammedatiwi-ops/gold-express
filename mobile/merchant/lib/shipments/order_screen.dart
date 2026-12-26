@@ -38,6 +38,12 @@ class OrderScreen extends ConsumerWidget {
       ],
       onRefresh: () => ref.refresh(provider.future),
       footer: [
+        if (shipment?.mayReport ?? false)
+          AppButton(
+            'عندي مشكلة',
+            kind: ButtonKind.plain,
+            onPressed: () => context.push('/orders/$number/problem'),
+          ),
         if (customerText != null)
           AppButton(
             'أرسل الحالة للزبون',

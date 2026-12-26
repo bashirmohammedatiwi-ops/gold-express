@@ -235,6 +235,127 @@ enum OwnNeed {
   static OwnNeed of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum OwnProblem {
+  late('late', 'ضاعت أو تأخرت', [MemberPower.ticketsOpen, MemberPower.claimsOpen]),
+  damaged('damaged', 'وصلت تالفة', [MemberPower.claimsOpen]),
+  missingPiece('missing_piece', 'قطعة ناقصة', [MemberPower.claimsOpen]),
+  wrongGoods('wrong_goods', 'ليست بضاعتي', [MemberPower.claimsOpen]),
+  wrongLine('wrong_line', 'مبلغ الشحنة غير صحيح', [MemberPower.moneyUse]),
+  payout('payout', 'سؤال عن كشف', [MemberPower.moneyUse]),
+  person('person', 'شكوى على شخص', [MemberPower.ticketsOpen]),
+  unknown('', '', []);
+  const OwnProblem(this.code, this.label, this.powers);
+  final String code;
+  final String label;
+  final List<MemberPower> powers;
+  static OwnProblem of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum TicketStatus {
+  open('open', 'ننظر فيه'),
+  waiting('waiting', 'ننتظر ردك'),
+  inCase('in_case', 'فتحنا له قضية'),
+  solved('solved', 'أجبنا عنه'),
+  closed('closed', 'انتهى'),
+  unknown('', '');
+  const TicketStatus(this.code, this.label);
+  final String code;
+  final String label;
+  static TicketStatus of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum OwnTicketLineKind {
+  opened('opened', 'الطلب'),
+  reply('reply', 'ردنا'),
+  ask('ask', 'سؤالنا'),
+  solve('solve', 'جوابنا'),
+  toCase('to_case', 'فتحنا قضية لنعرف ما حدث'),
+  toFollowUp('to_follow_up', 'وصل الطلب إلى المتابعة'),
+  caseClosed('case_closed', 'انتهت القضية، ونكتب لك النتيجة'),
+  answer('answer', 'رد التاجر'),
+  confirm('confirm', 'انتهى الطلب'),
+  reopen('reopen', 'فُتح من جديد'),
+  silent('silent', 'أُغلق لأننا لم نستلم رداً'),
+  unknown('', '');
+  const OwnTicketLineKind(this.code, this.label);
+  final String code;
+  final String label;
+  static OwnTicketLineKind of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum OwnTicketStep {
+  answer('answer'),
+  confirm('confirm'),
+  reopen('reopen'),
+  unknown('');
+  const OwnTicketStep(this.code);
+  final String code;
+  static OwnTicketStep of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum TicketRating {
+  good('good', 'جيد'),
+  bad('bad', 'سيئ'),
+  unknown('', '');
+  const TicketRating(this.code, this.label);
+  final String code;
+  final String label;
+  static TicketRating of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum OwnCompensationState {
+  counting('counting', 'نحسب تعويضك'),
+  answer('answer', 'ننتظر ردك'),
+  objected('objected', 'ننظر في اعتراضك'),
+  paid('paid', 'دخل حسابك'),
+  refused('refused', 'لم نوافق'),
+  found('found', 'وجدنا شحنتك، فاختر'),
+  returned('returned', 'استرجعت شحنتك'),
+  unknown('', '');
+  const OwnCompensationState(this.code, this.label);
+  final String code;
+  final String label;
+  static OwnCompensationState of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum OwnCompensationAnswer {
+  accept('accept'),
+  object('object'),
+  takeBack('take_back'),
+  keep('keep'),
+  unknown('');
+  const OwnCompensationAnswer(this.code);
+  final String code;
+  static OwnCompensationAnswer of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum CompensationReason {
+  lost('lost', 'شحنة ضاعت أو تلفت'),
+  lostReturn('lost_return', 'راجع ضاع أو تلف'),
+  partial('partial', 'تلف أو نقص في شحنة'),
+  delay('delay', 'شحنة تأخرت بسببنا'),
+  fee('fee', 'أجرة أُخذت خطأ'),
+  unknown('', '');
+  const CompensationReason(this.code, this.label);
+  final String code;
+  final String label;
+  static CompensationReason of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum CompensationBasis {
+  collected('collected', 'ما كنت ستستلمه من هذه الشحنة'),
+  declared('declared', 'القيمة التي أعلنتها'),
+  invoice('invoice', 'فاتورة الشراء'),
+  market('market', 'سعر السوق، متوسط ثلاثة أسعار'),
+  agreed('agreed', 'المبلغ الذي اتفقنا عليه'),
+  fee('fee', 'الأجرة وحدها'),
+  unknown('', '');
+  const CompensationBasis(this.code, this.label);
+  final String code;
+  final String label;
+  static CompensationBasis of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 class ErrorBody {
   const ErrorBody({required this.code, required this.message, required this.fields});
   factory ErrorBody.fromJson(Map<String, dynamic> json) => ErrorBody(
@@ -543,7 +664,7 @@ class CodeSent {
 }
 
 class OwnShipment {
-  const OwnShipment({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.mayPrint, required this.changes, required this.options, required this.dates, required this.amount});
+  const OwnShipment({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.changes, required this.options, required this.dates, required this.amount});
   factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -574,6 +695,7 @@ class OwnShipment {
     steps: [for (final one in json['steps'] as List<dynamic>) OwnShipmentStep.fromJson(one as Map<String, dynamic>)],
     customerText: json['customerText'] == null ? null : json['customerText'] as String,
     mayEdit: json['mayEdit'] as bool,
+    mayReport: json['mayReport'] as bool,
     mayPrint: json['mayPrint'] as bool,
     changes: [for (final one in json['changes'] as List<dynamic>) OwnChange.fromJson(one as Map<String, dynamic>)],
     options: [for (final one in json['options'] as List<dynamic>) OwnChangeOption.fromJson(one as Map<String, dynamic>)],
@@ -609,6 +731,7 @@ class OwnShipment {
   final List<OwnShipmentStep> steps;
   final String? customerText;
   final bool mayEdit;
+  final bool mayReport;
   final bool mayPrint;
   final List<OwnChange> changes;
   final List<OwnChangeOption> options;
@@ -962,4 +1085,134 @@ class PayoutOffer {
   final int amount;
   final int lineCount;
   final int smallest;
+}
+
+class OwnHelp {
+  const OwnHelp({required this.branchName, required this.branchPhone, required this.opensAt, required this.closesAt, required this.decisions});
+  factory OwnHelp.fromJson(Map<String, dynamic> json) => OwnHelp(
+    branchName: json['branchName'] as String,
+    branchPhone: json['branchPhone'] == null ? null : json['branchPhone'] as String,
+    opensAt: (json['opensAt'] as num).toInt(),
+    closesAt: (json['closesAt'] as num).toInt(),
+    decisions: [for (final one in json['decisions'] as List<dynamic>) OwnCompensation.fromJson(one as Map<String, dynamic>)],
+  );
+  final String branchName;
+  final String? branchPhone;
+  final int opensAt;
+  final int closesAt;
+  final List<OwnCompensation> decisions;
+}
+
+class OwnTicketRow {
+  const OwnTicketRow({required this.id, required this.title, required this.status, required this.number, required this.recipientName, required this.payoutId, required this.openedAt, required this.byName});
+  factory OwnTicketRow.fromJson(Map<String, dynamic> json) => OwnTicketRow(
+    id: (json['id'] as num).toInt(),
+    title: json['title'] as String,
+    status: TicketStatus.of(json['status'] as String),
+    number: json['number'] == null ? null : json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    payoutId: json['payoutId'] == null ? null : (json['payoutId'] as num).toInt(),
+    openedAt: json['openedAt'] as String,
+    byName: json['byName'] == null ? null : json['byName'] as String,
+  );
+  final int id;
+  final String title;
+  final TicketStatus status;
+  final String? number;
+  final String? recipientName;
+  final int? payoutId;
+  final String openedAt;
+  final String? byName;
+}
+
+class OwnTicketLine {
+  const OwnTicketLine({required this.id, required this.at, required this.kind, required this.byName, required this.note});
+  factory OwnTicketLine.fromJson(Map<String, dynamic> json) => OwnTicketLine(
+    id: (json['id'] as num).toInt(),
+    at: json['at'] as String,
+    kind: OwnTicketLineKind.of(json['kind'] as String),
+    byName: json['byName'] == null ? null : json['byName'] as String,
+    note: json['note'] == null ? null : json['note'] as String,
+  );
+  final int id;
+  final String at;
+  final OwnTicketLineKind kind;
+  final String? byName;
+  final String? note;
+}
+
+class OwnTicket {
+  const OwnTicket({required this.id, required this.title, required this.status, required this.number, required this.recipientName, required this.payoutId, required this.openedAt, required this.byName, required this.replyBy, required this.isReplied, required this.rating, required this.lines, required this.steps});
+  factory OwnTicket.fromJson(Map<String, dynamic> json) => OwnTicket(
+    id: (json['id'] as num).toInt(),
+    title: json['title'] as String,
+    status: TicketStatus.of(json['status'] as String),
+    number: json['number'] == null ? null : json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    payoutId: json['payoutId'] == null ? null : (json['payoutId'] as num).toInt(),
+    openedAt: json['openedAt'] as String,
+    byName: json['byName'] == null ? null : json['byName'] as String,
+    replyBy: json['replyBy'] == null ? null : json['replyBy'] as String,
+    isReplied: json['isReplied'] as bool,
+    rating: json['rating'] == null ? null : TicketRating.of(json['rating'] as String),
+    lines: [for (final one in json['lines'] as List<dynamic>) OwnTicketLine.fromJson(one as Map<String, dynamic>)],
+    steps: [for (final one in json['steps'] as List<dynamic>) OwnTicketStep.of(one as String)],
+  );
+  final int id;
+  final String title;
+  final TicketStatus status;
+  final String? number;
+  final String? recipientName;
+  final int? payoutId;
+  final String openedAt;
+  final String? byName;
+  final String? replyBy;
+  final bool isReplied;
+  final TicketRating? rating;
+  final List<OwnTicketLine> lines;
+  final List<OwnTicketStep> steps;
+}
+
+class OwnProblemSent {
+  const OwnProblemSent({required this.isNew, required this.ticket});
+  factory OwnProblemSent.fromJson(Map<String, dynamic> json) => OwnProblemSent(
+    isNew: json['isNew'] as bool,
+    ticket: OwnTicket.fromJson(json['ticket'] as Map<String, dynamic>),
+  );
+  final bool isNew;
+  final OwnTicket ticket;
+}
+
+class OwnCompensation {
+  const OwnCompensation({required this.id, required this.state, required this.reason, required this.basis, required this.amount, required this.paidAmount, required this.number, required this.recipientName, required this.why, required this.decidedAt, required this.answerBy, required this.objectBy, required this.waitsForName, required this.answers});
+  factory OwnCompensation.fromJson(Map<String, dynamic> json) => OwnCompensation(
+    id: (json['id'] as num).toInt(),
+    state: OwnCompensationState.of(json['state'] as String),
+    reason: CompensationReason.of(json['reason'] as String),
+    basis: CompensationBasis.of(json['basis'] as String),
+    amount: json['amount'] == null ? null : (json['amount'] as num).toInt(),
+    paidAmount: json['paidAmount'] == null ? null : (json['paidAmount'] as num).toInt(),
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    why: json['why'] == null ? null : json['why'] as String,
+    decidedAt: json['decidedAt'] == null ? null : json['decidedAt'] as String,
+    answerBy: json['answerBy'] == null ? null : json['answerBy'] as String,
+    objectBy: json['objectBy'] == null ? null : json['objectBy'] as String,
+    waitsForName: json['waitsForName'] == null ? null : json['waitsForName'] as String,
+    answers: [for (final one in json['answers'] as List<dynamic>) OwnCompensationAnswer.of(one as String)],
+  );
+  final int id;
+  final OwnCompensationState state;
+  final CompensationReason reason;
+  final CompensationBasis basis;
+  final int? amount;
+  final int? paidAmount;
+  final String number;
+  final String? recipientName;
+  final String? why;
+  final String? decidedAt;
+  final String? answerBy;
+  final String? objectBy;
+  final String? waitsForName;
+  final List<OwnCompensationAnswer> answers;
 }

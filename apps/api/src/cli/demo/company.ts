@@ -48,10 +48,11 @@ export async function addCompany(tx: Tx, password: string) {
   const branchRows = await tx
     .insert(branches)
     .values(
-      BRANCHES.map(([code, name, governorate, region]) => ({
+      BRANCHES.map(([code, name, governorate, region], index) => ({
         code,
         name,
         governorate,
+        phone: `0781${String(1_000_001 + index)}`,
         regionId: regionRows[region]?.id ?? null,
       })),
     )

@@ -1,8 +1,8 @@
 /** ملفات المساعدة: طلبات التاجر وما قيل في كل منها، وتعويضاته */
 import {
-  COMPENSATION_BASES,
-  COMPENSATION_REASONS,
   idParam,
+  OWN_COMPENSATION_BASES,
+  OWN_COMPENSATION_REASONS,
   OWN_COMPENSATION_STATES,
   OWN_TICKET_LABELS,
   OWN_TICKET_LINES,
@@ -36,8 +36,8 @@ const LINES: Column<OwnTicketLine>[] = [
 const COMPENSATIONS: Column<OwnCompensation>[] = [
   { label: "رقم الشحنة", value: (c) => c.number },
   { label: "الزبون", value: (c) => c.recipientName },
-  { label: "ما حدث", value: (c) => COMPENSATION_REASONS[c.reason] },
-  { label: "كيف حُسب", value: (c) => COMPENSATION_BASES[c.basis] },
+  { label: "ما حدث", value: (c) => OWN_COMPENSATION_REASONS[c.reason] },
+  { label: "كيف حُسب", value: (c) => OWN_COMPENSATION_BASES[c.basis] },
   { label: "قررنا (د.ع)", kind: "number", value: (c) => c.amount, total: true },
   { label: "دخل حسابك (د.ع)", kind: "number", value: (c) => c.paidAmount, total: true },
   { label: "الحالة", value: (c) => OWN_COMPENSATION_STATES[c.state] },

@@ -52,7 +52,8 @@ export function writeDart({ models, enums, constants }: Source): string {
 
   /** قائمة صغيرة من قائمة معروفة هي النوع نفسه، مثل أعمال من يُضاف من أعمال الفريق */
   function enumFor(values: readonly string[], suggested: string): string {
-    const found = known.find((one) => values.every((value) => one.values.includes(value)));
+    const wider = known.filter((one) => values.every((value) => one.values.includes(value)));
+    const found = wider.find((one) => one.values.length === values.length) ?? wider[0];
     if (found) return found.name;
     const made = { name: suggested, values, fields: {} };
     known.push(made);

@@ -112,6 +112,8 @@ void main() {
       'GET /me': (_) => accountant(),
       'GET /payouts': (_) => page([paid]),
       'GET /payouts/118': (_) => paid,
+      'POST /tickets': (_) => {'isNew': true, 'ticket': ticket()},
+      'GET /tickets/31': (_) => ticket(),
       'GET /dues': (_) => page([
         {
           ...{'id': 1, 'at': '2026-12-25T09:00:00Z', 'kind': 'delivery', 'number': '260000001'},
@@ -125,7 +127,15 @@ void main() {
     expect(server.queries['GET /dues'], {'payoutId': '118'});
     expect(find.text('-215,000'), findsOneWidget);
     expect(find.textContaining('استلمه ليان سعد'), findsOneWidget);
-    expect(tester.widget<LineRow>(find.widgetWithText(LineRow, 'مريم حسن')).onTap, isNull);
+    await tap(tester, 'مريم حسن');
+    expect(find.text('مبلغ الشحنة غير صحيح، مريم حسن'), findsOneWidget);
+    expect(button(tester, 'أرسل').onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'المتفق عليه 47,000');
+    await tester.pump();
+    await tap(tester, 'أرسل');
+    expect(server.lastTo('POST /tickets'), containsPair('problem', 'wrong_line'));
+    expect(server.lastTo('POST /tickets'), containsPair('number', '260000001'));
+    expect(find.text('وصلنا طلبك'), findsOneWidget);
   });
 
   testWidgets('من يستلم المال يُسجل برمز', (tester) async {
@@ -140,7 +150,8 @@ void main() {
       },
     });
     await open(tester, server);
-    await tap(tester, 'حسابي');
+    await tester.tap(find.byTooltip('حسابي'));
+    await tester.pumpAndSettle();
     await tap(tester, 'قواعد متجري');
     await tap(tester, 'من فرع النجف، نقداً');
     expect(button(tester, 'احفظ').onPressed, isNull);

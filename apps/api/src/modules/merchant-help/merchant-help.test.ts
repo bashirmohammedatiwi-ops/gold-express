@@ -5,6 +5,7 @@ import type {
   OwnCompensation,
   OwnHelp,
   OwnProblemSent,
+  OwnShipment,
   OwnTicket,
   OwnTicketList,
   TicketDetail,
@@ -156,6 +157,9 @@ describe("من يبلّغ ومن يرى", () => {
     expect(await refused(device, { problem: "wrong_line", number, text: "أقل" })).toBe(403);
     const { device: packer } = await hire("packing");
     expect(await refused(packer, { problem: "late", number })).toBe(403);
+    const mayReport = async (by: Device) =>
+      (await by.must<OwnShipment>("GET", `shipments/${number}`)).mayReport;
+    expect([await mayReport(device), await mayReport(packer)]).toEqual([true, false]);
   });
 
   test("تذكرة عن المال لا تظهر لخدمة الزبائن، ويراها المحاسب الذي لا يرى الشحنات", async () => {

@@ -7,6 +7,8 @@ import '../amounts/amount_ask_card.dart';
 import '../handovers/handover_data.dart';
 import '../handovers/tasks.dart';
 import '../handovers/work_screen.dart';
+import '../help/compensation_row.dart';
+import '../help/help_data.dart';
 import '../money/money_data.dart';
 import '../money/open_request.dart';
 import '../session/me.dart';
@@ -38,11 +40,15 @@ class HomeScreen extends ConsumerWidget {
     // طلب مال خرج صاحبه من عمله، فينتظر صاحب الحساب
     final money = now.can(MemberPower.accountOwn) ? ref.watch(ownMoneyProvider).value : null;
     final paused = money?.open?.ownerBy == null ? null : money!.open;
+    final decisions = now.can(MemberPower.moneyUse)
+        ? ref.watch(helpProvider).value?.decisions ?? const <OwnCompensation>[]
+        : const <OwnCompensation>[];
     final work = ref.watch(handoverWorkProvider).value;
     final tasks = work == null ? const <HandoverTask>[] : tasksIn(work);
     return AppScreen(
       title: now.merchantName,
       subtitle: storesText(now.allStores, now.stores),
+      actions: [HeaderAction(LucideIcons.circleUserRound, 'حسابي', () => context.go('/account'))],
       startsWithCard: false,
       below: SearchBox.opens(
         hint: 'ابحث باسم الزبون أو هاتفه',
@@ -57,6 +63,7 @@ class HomeScreen extends ConsumerWidget {
           ..invalidate(countsProvider)
           ..invalidate(amountAsksProvider)
           ..invalidate(ownMoneyProvider)
+          ..invalidate(helpProvider)
           ..invalidate(handoverWorkProvider);
         await ref.read(countsProvider.future);
       },
@@ -80,6 +87,8 @@ class HomeScreen extends ConsumerWidget {
             isFirst: index == 0 && paused == null,
             opensShipment: true,
           ),
+        for (final one in decisions.take(_most))
+          DecisionCard(one, key: ValueKey(('decision', one.id))),
         if (tasks.isNotEmpty) TaskRows(tasks),
         Loaded(
           ref.watch(ordersProvider(_needs)),
@@ -88,7 +97,7 @@ class HomeScreen extends ConsumerWidget {
             final shownAbove = {for (final ask in asks.take(_most)) ask.number};
             final others = page.items.where((one) => !shownAbove.contains(one.number)).toList();
             if (others.isEmpty) {
-              return shownAbove.isEmpty && tasks.isEmpty && paused == null
+              return shownAbove.isEmpty && tasks.isEmpty && decisions.isEmpty && paused == null
                   ? const AppCard(children: [Text('لا شيء ينتظرك الآن')])
                   : const SizedBox.shrink();
             }

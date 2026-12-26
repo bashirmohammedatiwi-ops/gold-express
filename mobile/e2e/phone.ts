@@ -11,6 +11,7 @@ export const STORE_MANAGER = "07700000021";
 export const ORDER_ENTRY = "07700000022";
 export const PACKER = "07700000023";
 export const ACCOUNTANT = "07700000024";
+export const CUSTOMER_SERVICE = "07700000025";
 const PASSWORD = "dahab-demo-2026";
 
 const codesTo = (phone: string): string[] =>
@@ -50,7 +51,7 @@ export class Phone {
     }
     const phone = await Phone.open(browser, number);
     await phone.signIn();
-    await phone.sees("حسابي");
+    await expect(phone.page.getByRole("button", { name: "حسابي" }).first()).toBeVisible();
     known.set(number, await phone.page.context().storageState());
     return phone;
   }

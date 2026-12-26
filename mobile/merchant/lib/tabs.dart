@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'help/help_data.dart';
 import 'session/me.dart';
 
 /// الشاشات الأولى بترتيبها في الموجّه. كل موظف يرى ما في عمله منها
@@ -12,6 +15,7 @@ enum Section {
   orders('/orders', AppTab(LucideIcons.package, 'شحناتي')),
   add('/new', AppTab(LucideIcons.circlePlus, 'جديدة')),
   money('/money', AppTab(LucideIcons.wallet, 'مالي')),
+  help('/help', AppTab(LucideIcons.lifeBuoy, 'المساعدة')),
   account('/account', AppTab(LucideIcons.circleUserRound, 'حسابي'));
 
   const Section(this.path, this.tab);
@@ -25,7 +29,9 @@ enum Section {
     orders => now.can(MemberPower.shipmentsRead),
     add => now.can(MemberPower.shipmentsCreate),
     money => now.can(MemberPower.moneyUse),
-    account => true,
+    help => now.usesHelp,
+    // من له رئيسية يفتحه من رأسها، فلا تضيق الأقسام
+    account => !home.isFor(now),
   };
 
   /// ما يبدأ به يومه
@@ -49,7 +55,8 @@ class Tabs extends ConsumerWidget {
           ? null
           : AppTabBar(
               tabs: [for (final section in sections) section.tab],
-              shown: sections.indexOf(Section.values[shell.currentIndex]),
+              // حسابه المفتوح من الرئيسية يبقى تحتها
+              shown: max(0, sections.indexOf(Section.values[shell.currentIndex])),
               onOpen: (index) => shell.goBranch(sections[index].index),
             ),
     );

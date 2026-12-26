@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../session/me.dart';
 import '../session/place_screen.dart';
 import '../session/sign_out.dart';
+import '../tabs.dart';
 import '../team/work_text.dart';
 
 /// حسابي: من أنا، وما أستطيع، وفريقي
@@ -23,6 +24,7 @@ class AccountScreen extends ConsumerWidget {
       subtitle: now.job == MemberJob.owner
           ? now.job.label
           : '${now.job.label} عند ${now.merchantName}',
+      onBack: Section.home.isFor(now) ? () => context.go(Section.home.path) : null,
       children: [
         AppCard.rows([
           LineRow(label: 'هاتفك', title: me.phone),

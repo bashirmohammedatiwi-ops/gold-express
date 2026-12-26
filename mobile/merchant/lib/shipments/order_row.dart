@@ -16,8 +16,11 @@ String placeText(Governorate governorate, String? area) => [governorate.label, ?
 
 /// شحنة في قائمة: لمن، وأين، وحالها، ومتى تغير
 class OrderRow extends StatelessWidget {
-  const OrderRow(this.shipment, {super.key});
+  const OrderRow(this.shipment, {super.key, this.onTap});
   final OwnShipmentRow shipment;
+
+  /// غائب يفتح ملفها
+  final VoidCallback? onTap;
 
   String get _when => switch (shipment) {
     OwnShipmentRow(:final postponedTo?) => 'موعدها ${formatDay(postponedTo)}',
@@ -29,7 +32,7 @@ class OrderRow extends StatelessWidget {
   Widget build(BuildContext context) => LineRow(
     title: shipment.recipientName ?? formatPhone(shipment.recipientPhone),
     note: placeText(shipment.governorate, shipment.areaName),
-    onTap: () => context.push('/orders/${shipment.number}'),
+    onTap: onTap ?? () => context.push('/orders/${shipment.number}'),
     // نصيبه من السطر محدود، فلا يضيق اسم الزبون مع خط كبير
     aside: ConstrainedBox(
       constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),

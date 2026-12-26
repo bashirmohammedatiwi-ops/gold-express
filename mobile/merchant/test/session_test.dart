@@ -117,7 +117,7 @@ void main() {
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
     isStopped = true;
-    await tester.tap(find.text('حسابي'));
+    await tester.tap(find.byTooltip('حسابي'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('فريقي'));
     await tester.pumpAndSettle();

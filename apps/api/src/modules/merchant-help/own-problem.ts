@@ -40,14 +40,19 @@ export async function readReport(tx: Tx, member: Member, body: OwnProblemBody): 
     return { shipment: null, payoutId: await payoutOf(tx, member, body.payoutId), text };
   }
   if (body.number === null) {
-    if (about === "shipment") throw invalidField("number", "اختر الشحنة");
+    if (about !== "person") throw invalidField("number", "اختر الشحنة");
     return { shipment: null, payoutId: null, text };
   }
-  const isMoney = ownProblemOf(body.problem).topic === "money";
-  const shipment = isMoney
-    ? await paidShipment(tx, member, body.number)
-    : await visibleShipment(tx, member, body.number);
-  if (!shipment) throw invalidField("number", "لا توجد شحنة بهذا الرقم");
+  const shipment =
+    about === "line"
+      ? await paidShipment(tx, member, body.number)
+      : await visibleShipment(tx, member, body.number);
+  if (!shipment) {
+    throw invalidField(
+      "number",
+      about === "line" ? "لم يدخل حسابك مبلغ هذه الشحنة بعد" : "لا توجد شحنة بهذا الرقم",
+    );
+  }
   if (!isWithUs(shipment.status)) {
     throw new AppError(409, "not_with_us", "لم نستلم هذه الشحنة، فلا شيء عندنا عنها");
   }
