@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../format.dart';
 import 'theme.dart';
 
-enum FieldKind { text, phone, password, code, amount, count }
+enum FieldKind { text, phone, password, code, amount, count, serial }
 
 /// حقل باسمه فوقه وخطئه تحته. الأرقام تُقبل بلوحة عربية وتُكتب من اليسار
 class AppField extends StatelessWidget {
@@ -38,7 +38,7 @@ class AppField extends StatelessWidget {
   /// أكثر من سطر لنص طويل يُلصق أو يُكتب
   final int lines;
 
-  /// طول الرمز
+  /// طول الرمز، أو أكثر ما يُكتب من رقم مطبوع
   final int digits;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmitted;
@@ -70,7 +70,10 @@ class AppField extends StatelessWidget {
               FieldKind.text => lines > 1 ? TextInputType.multiline : TextInputType.text,
               FieldKind.password => TextInputType.visiblePassword,
               FieldKind.phone => TextInputType.phone,
-              FieldKind.code || FieldKind.amount || FieldKind.count => TextInputType.number,
+              FieldKind.code ||
+              FieldKind.amount ||
+              FieldKind.count ||
+              FieldKind.serial => TextInputType.number,
             },
             autofillHints: switch (kind) {
               FieldKind.phone => const [AutofillHints.telephoneNumber, AutofillHints.username],
@@ -80,7 +83,7 @@ class AppField extends StatelessWidget {
             },
             inputFormatters: switch (kind) {
               FieldKind.phone => const [DigitsOnly(11)],
-              FieldKind.code => [DigitsOnly(digits)],
+              FieldKind.code || FieldKind.serial => [DigitsOnly(digits)],
               FieldKind.amount => const [DigitsOnly(9, isGrouped: true)],
               FieldKind.count => const [DigitsOnly(3)],
               _ => null,

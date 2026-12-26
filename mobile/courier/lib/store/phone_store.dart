@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -146,6 +147,20 @@ class PhoneStore extends _$PhoneStore {
           );
         }
       });
+
+  /// صورة عرف السيرفر رقمها ولا نتيجة معها، فتُرفع الآن
+  Future<void> keepPhoto(String courierId, String number, String id, TakenPhoto photo) =>
+      into(photos).insert(
+        PhotosCompanion.insert(
+          id: id,
+          courierId: courierId,
+          number: number,
+          requestId: id,
+          content: photo.bytes,
+          takenAt: photo.takenAt ?? clock.now(),
+          isDue: const Value(true),
+        ),
+      );
 
   /// false إذا انتهت مهلتها
   Future<bool> undo(RecordedResult result, DateTime now) async {

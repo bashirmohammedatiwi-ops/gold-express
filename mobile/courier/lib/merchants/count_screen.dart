@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../day/while_shown.dart';
 import '../day/work_day.dart';
 import '../scan/label_reader.dart';
+import 'aside_cards.dart';
 import 'count.dart';
 import 'count_parts.dart';
 import 'errands.dart';
@@ -31,8 +32,10 @@ class _CountScreenState extends ConsumerState<CountScreen> with Submitting, Whil
   @override
   void onEach() {
     final isWaiting = switch (_now) {
-      Handover(endedAt: null, :final kind, :final status) =>
-        kind == HandoverKind.returnValue || status == HandoverStatus.confirming,
+      Handover(endedAt: null, :final kind, :final status, :final aside) =>
+        kind == HandoverKind.returnValue ||
+            status == HandoverStatus.confirming ||
+            aside.any((one) => one.isAsked),
       _ => false,
     };
     // انقطع الإنترنت: يُسأل في الدورة القادمة
@@ -43,9 +46,14 @@ class _CountScreenState extends ConsumerState<CountScreen> with Submitting, Whil
     final name = await showSheet<String>(
       context,
       title: 'من عدّ معك؟',
-      child: const ReceiverName(),
+      child: const ReceiverName(label: 'اسم من عدّ معك', agreed: 'عدّ معي ووافق'),
     );
     if (name != null) await submit(() => _count.confirmedBy(name));
+  }
+
+  Future<void> _askPacking(HandoverItem item) async {
+    final photo = await ref.read(takePhotoProvider)(PhotoSource.camera);
+    if (photo != null) await submit(() => _count.askPacking(item.number, photo));
   }
 
   Future<void> _callOff() async {
@@ -109,7 +117,7 @@ class _CountScreenState extends ConsumerState<CountScreen> with Submitting, Whil
         AppButton('ألغِ العد', kind: ButtonKind.quiet, onPressed: isBusy ? null : _callOff),
       ];
     }
-    final isAll = count.left.isEmpty;
+    final isAll = count.left.isEmpty && !count.aside.any((one) => one.isOpen);
     return [
       if (count.count > 0)
         AppButton(
@@ -123,6 +131,9 @@ class _CountScreenState extends ConsumerState<CountScreen> with Submitting, Whil
       AppButton('ألغِ العد', kind: ButtonKind.quiet, onPressed: isBusy ? null : _callOff),
     ];
   }
+
+  static int _shown(Handover count) =>
+      count.count + count.left.length + count.aside.where((one) => one.isOpen).length;
 
   List<Widget> _content(Handover count) => switch (count) {
     Handover(status: HandoverStatus.cancelled) => [
@@ -157,18 +168,33 @@ class _CountScreenState extends ConsumerState<CountScreen> with Submitting, Whil
     _ => [
       if (count.note case final note?)
         Notice('عدّ التاجر غير عددك: $note. عدّاها معاً.', tone: Tone.warn),
-      CountedCard(count.count, 'من ${count.count + count.left.length} مسحتها'),
+      CountedCard(count.count, 'من ${_shown(count)} مسحتها'),
+      for (final one in count.aside)
+        AsideCard(one, count: _count, key: ValueKey((one.kind, one.number))),
       LabelReader(
+        // تبقى الكاميرا نفسها عندما تظهر فوقها بطاقة أو تختفي
+        key: const ValueKey('reader'),
         mayWrite: true,
         hint: 'امسح ما تأخذه. ما لم تمسحه يبقى عند التاجر.',
-        onRead: (code) => _count.scan(code),
+        onRead: _count.scan,
       ),
+      if (_lastIn(count) case final last?)
+        AppButton(
+          'تغليف شحنة ${last.recipientName ?? last.number} ضعيف؟ صوّره',
+          kind: ButtonKind.quiet,
+          icon: LucideIcons.camera,
+          isBusy: isBusy,
+          onPressed: () => _askPacking(last),
+        ),
       if (count.items.isNotEmpty)
         ScannedItems(count.items, onTakeOut: (number) => submit(() => _count.takeOut(number))),
       if (count.left.isNotEmpty)
         Disclosure('لم تُمسح (${count.left.length})', children: [ItemRows(count.left)]),
     ],
   };
+
+  HandoverItem? _lastIn(Handover count) =>
+      count.items.where((one) => one.number == _count.lastScanned).firstOrNull;
 
   List<Widget> _returning(Handover count) {
     final day = ref.watch(workDayProvider)?.server;

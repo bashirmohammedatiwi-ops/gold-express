@@ -17,6 +17,13 @@ Json _item(String number, String name) => {
   ...{'number': number, 'recipientName': name, 'areaName': 'العشار', 'codAmount': 45000},
   ...{'flaw': null, 'note': null},
 };
+
+/// شحنة نور خارج العدد
+Json _aside(String kind, {int? value, String? seal, String? answer}) => {
+  ...{'number': 'DX-1', 'recipientName': 'نور كاظم', 'areaName': 'العشار', 'kind': kind},
+  ...{'value': value, 'seal': seal, 'answer': answer},
+  'needsPhoto': kind == 'value' && seal == null,
+};
 final _nour = _item('DX-1', 'نور كاظم');
 final _omar = _item('DX-2', 'عمر فائز');
 
@@ -25,6 +32,7 @@ Json _count({
   String status = 'counting',
   List<Json> items = const [],
   List<Json> left = const [],
+  List<Json> aside = const [],
   Json over = const {},
 }) => {
   ...{'id': 9, 'kind': kind, 'status': status, 'merchantId': 2, 'merchantName': 'أزياء ليان'},
@@ -32,7 +40,7 @@ Json _count({
   ...{'courierId': courierId, 'courierName': 'حسين كاظم', 'openedByName': 'حسين كاظم'},
   ...{'openedAt': '2026-12-26T09:00:00.000Z', 'endedAt': null, 'confirmedByName': null},
   ...{'byApp': null, 'note': null, 'count': items.length, 'notReceived': 0, 'flawed': 0},
-  ...{'items': items, 'left': left, ...over},
+  ...{'items': items, 'left': left, 'aside': aside, ...over},
 };
 Json _open(String kind, String status, int count) => {
   ...{'id': 9, 'kind': kind, 'status': status, ..._place, 'count': count},
@@ -118,6 +126,101 @@ void main() {
     await tap(tester, 'عدّ معي ووافق');
     expect(phone.lastTo('POST /handovers/9/without-app'), {'receiverName': 'أبو ليث'});
     expect(find.text('أكد أبو ليث 1'), findsOneWidget);
+  });
+
+  testWidgets('قيمة عالية: لا تدخل العدد قبل صورة وختم وموافقة المدير', (tester) async {
+    var now = _count(left: [_nour, _omar]);
+    Json value({String? seal, String? answer}) =>
+        _aside('value', value: 1350000, seal: seal, answer: answer);
+    final phone = await openMerchants(
+      tester,
+      errands(counts: [_open('pickup', 'counting', 0)]),
+      answers: {
+        'GET /handovers/9': (_) => now,
+        'POST /handovers/9/items': (_) => now = _count(left: [_omar], aside: [value()]),
+        'POST /handovers/9/value': (body) => now = _count(
+          left: [_omar],
+          aside: [value(seal: body['seal'] as String)],
+        ),
+      },
+    );
+    await tap(tester, 'أزياء ليان، الكرادة');
+    phone.label = 'DX-1';
+    await tap(tester, 'الكاميرا');
+    expect(find.text('قيمتها 1,350,000'), findsOneWidget);
+    expect(find.text('من 2 مسحتها'), findsOneWidget);
+
+    await tap(tester, 'صوّرها');
+    await tap(tester, 'أرسلها للمدير');
+    expect(phone.countTo('POST /handovers/9/value'), 0);
+    await tester.enterText(find.byType(EditableText), '٠٠٤٨١٢');
+    await tester.pumpAndSettle();
+    await tap(tester, 'أرسلها للمدير');
+    final sent = phone.lastTo('POST /handovers/9/value');
+    expect((sent['number'], sent['seal']), ('DX-1', '004812'));
+    expect(phone.lastTo('PUT /courier-app/photos/${sent['photoId']}')['number'], 'DX-1');
+    expect(find.textContaining('ننتظر موافقة المدير على شحنة نور'), findsOneWidget);
+
+    now = _count(
+      left: [_omar],
+      aside: [value(seal: '004812', answer: 'refused')],
+    );
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.text('لم يوافق المدير على شحنة نور كاظم. اتركها عند التاجر.'), findsOneWidget);
+    expect(find.text('من 1 مسحتها'), findsOneWidget);
+  });
+
+  testWidgets('تغليف ضعيف: يصوّره، والتاجر بلا تطبيق يوافق باسمه', (tester) async {
+    var now = _count(left: [_nour]);
+    final phone = await openMerchants(
+      tester,
+      errands(counts: [_open('pickup', 'counting', 0)]),
+      answers: {
+        'GET /handovers/9': (_) => now,
+        'POST /handovers/9/items': (_) => now = _count(items: [_nour]),
+        'POST /handovers/9/packing': (_) => now = _count(aside: [_aside('packing')]),
+        'POST /handovers/9/packing/agreed': (_) => now = _count(items: [_nour]),
+      },
+    );
+    await tap(tester, 'أزياء ليان، الكرادة');
+    expect(find.textContaining('ضعيف؟ صوّره'), findsNothing);
+    phone.label = 'DX-1';
+    await tap(tester, 'الكاميرا');
+    await tap(tester, 'تغليف شحنة نور كاظم ضعيف؟ صوّره');
+    final photo = phone.lastTo('POST /handovers/9/packing')['photoId'];
+    expect(phone.countTo('PUT /courier-app/photos/$photo'), 1);
+    expect(find.text('خارج العدد: شحنة نور كاظم'), findsOneWidget);
+    expect(find.textContaining('ويؤكدها التاجر'), findsNothing);
+
+    await tap(tester, 'التاجر لا يستعمل التطبيق');
+    await tester.enterText(find.byType(EditableText), 'أبو ليث');
+    await tester.pumpAndSettle();
+    await tap(tester, 'وافق أن تُرسل كما هي');
+    expect(phone.lastTo('POST /handovers/9/packing/agreed'), {
+      ...{'number': 'DX-1', 'receiverName': 'أبو ليث'},
+    });
+    expect(find.text('استلمت 1، ويؤكدها التاجر'), findsOneWidget);
+  });
+
+  testWidgets('يعيد التاجر تغليفها، أو يتركها المندوب عنده', (tester) async {
+    var now = _count(
+      items: [_omar],
+      aside: [_aside('packing', answer: 'repacks')],
+    );
+    final phone = await openMerchants(
+      tester,
+      errands(counts: [_open('pickup', 'counting', 1)]),
+      answers: {
+        'GET /handovers/9': (_) => now,
+        'POST /handovers/9/leave': (_) => now = _count(items: [_omar], left: [_nour]),
+      },
+    );
+    await tap(tester, 'أزياء ليان، الكرادة');
+    expect(find.text('التاجر يعيد تغليف شحنة نور كاظم'), findsOneWidget);
+    await tap(tester, 'اتركها عند التاجر');
+    expect(phone.lastTo('POST /handovers/9/leave'), {'number': 'DX-1'});
+    expect(find.text('اكتفِ بـ1، ويؤكدها التاجر'), findsOneWidget);
   });
 
   testWidgets('لم يجد أحداً: يختار السبب ويعود الطلب إلى الفرع', (tester) async {

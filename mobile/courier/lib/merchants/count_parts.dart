@@ -71,7 +71,11 @@ class ItemRows extends StatelessWidget {
 }
 
 class ReceiverName extends StatefulWidget {
-  const ReceiverName({super.key});
+  const ReceiverName({super.key, required this.label, required this.agreed});
+  final String label;
+
+  /// ما وافق عليه، بلسانه
+  final String agreed;
 
   @override
   State<ReceiverName> createState() => _ReceiverNameState();
@@ -93,14 +97,9 @@ class _ReceiverNameState extends State<ReceiverName> {
     spacing: 14,
     children: [
       const Text('يُكتب اسمه في الكشف، ويراه صاحب المتجر.'),
-      AppField(
-        'اسم من عدّ معك',
-        controller: _name,
-        autofocus: true,
-        onChanged: (_) => setState(() {}),
-      ),
+      AppField(widget.label, controller: _name, autofocus: true, onChanged: (_) => setState(() {})),
       AppButton(
-        'عدّ معي ووافق',
+        widget.agreed,
         onPressed: _name.text.trim().length < _shortest
             ? null
             : () => Navigator.pop(context, _name.text.trim()),
