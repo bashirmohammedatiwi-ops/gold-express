@@ -55,6 +55,22 @@ describe("المندوب يمسح ما يبقى معه بهاتفه", () => {
     expect(await myDay()).toMatchObject({ state: "closed" });
   });
 
+  test("ومعه شحنات من تاجر: يمسحها المخزن أولاً", async () => {
+    const [a] = (await failed(1)) as [string];
+    await show(a);
+    const taken = await w.stored();
+    await w.owner.query(
+      `update shipments set status = 'picked_up', origin_branch_id = current_branch_id,
+         holder_type = 'courier', holder_user_id = $1
+       where number = $2`,
+      [courier.id, taken],
+    );
+    expect((await myDay()).errands.taken).toBe(1);
+    expect((await close(1)).json().message).toContain("معه 1 شحنة من التجار");
+    await w.mustAct(w.cookies.manager, taken, "warehouse_in");
+    expect((await close(1)).statusCode).toBe(200);
+  });
+
   test("ما يجب أن يعود يُرفض بسببه، وما بلا نتيجة أيضاً", async () => {
     const [damaged] = (await failed(1, "damaged_or_missing")) as [string];
     expect((await show(damaged)).json().code).toBe("must_return");

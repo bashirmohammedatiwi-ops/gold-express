@@ -1,6 +1,6 @@
 /** كشف العد من جهتنا: المندوب يعد عند التاجر، والمخزن يخرج الرواجع ويتابعها حتى تُؤكد */
-import { type CourierPickups, can, type Handover } from "@dahab/shared";
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { can, type Handover } from "@dahab/shared";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { handovers, pickups } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
@@ -11,14 +11,10 @@ import { findParcel, normalizeCode } from "../scans/find-parcel.ts";
 import { courierAt, type OperationsService } from "../shipments/operations.service.ts";
 import { lockShipment } from "../shipments/shipment-row.ts";
 import { callOff, finish, giveTo, IS_OPEN_FILE, openFile, sendFile } from "./handover-file.ts";
-import { addItem, type HandoverFile, takeOut } from "./handover-items.ts";
+import { addItem, assertMayMove, type HandoverFile, takeOut } from "./handover-items.ts";
 import { itemsFor, readHandovers } from "./handover-view.ts";
-import { readPickups } from "./pickup-view.ts";
 import { findPlace, isAt, type MerchantPlace, type Place } from "./places.ts";
 import { HANDOVER_READERS, HANDOVER_WORKERS } from "./readers.ts";
-
-/** ما يراه المندوب في مرة واحدة. لا يصل أحد إليه في يوم */
-const COURIER_MOST = 100;
 
 export class HandoversService {
   readonly #db: Db;
@@ -31,23 +27,6 @@ export class HandoversService {
 
   get(actor: Actor, id: number): Promise<Handover> {
     return this.#db.asActor(actor, (tx) => read(tx, actor, id));
-  }
-
-  /** ما على المندوب مع التجار الآن: من يمر عليه، وما ينتظر التأكيد */
-  ofCourier(courier: Actor): Promise<CourierPickups> {
-    return this.#db.asActor(courier, async (tx) => ({
-      pickups: await readPickups(
-        tx,
-        and(eq(pickups.courierId, courier.id), isNull(pickups.endedAt)),
-        [asc(pickups.dueAt), asc(pickups.id)],
-        COURIER_MOST,
-      ),
-      handovers: await readHandovers(
-        tx,
-        and(eq(handovers.courierId, courier.id), IS_OPEN_FILE),
-        COURIER_MOST,
-      ),
-    }));
   }
 
   /** يبدأ العد عند التاجر، ولو لم يطلبه أحد. وإذا كان الطلب لغيره صار له */
@@ -75,6 +54,18 @@ export class HandoversService {
       );
       return { id: file.id };
     });
+  }
+
+  /** عند تاجر لم يطلب مندوباً: أول ملصق يعرّف مكانه، ويدخل كشفه */
+  async startByLabel(courier: Actor, code: string): Promise<{ id: number }> {
+    const { merchantId, storeId } = await this.#db.asActor(courier, async (tx) => {
+      const row = await findParcel(tx, courier, normalizeCode(code));
+      await assertMayMove(tx, courier, "pickup", row);
+      return row;
+    });
+    const { id } = await this.startPickup(courier, { merchantId, storeId });
+    await this.scan(courier, id, code);
+    return { id };
   }
 
   scan(courier: Actor, id: number, code: string): Promise<Handover> {

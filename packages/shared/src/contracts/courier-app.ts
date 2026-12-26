@@ -9,6 +9,7 @@ import { cashClosingSchema } from "./cash.ts";
 import { CLOSING_NEED_CODES, COURIER_RESULTS, DAY_STATES } from "./couriers.ts";
 import { stopProofSchema } from "./delivery-proof.ts";
 import { amount, governorate, id, instant, optionalText } from "./fields.ts";
+import { courierErrandsSchema } from "./handovers.ts";
 
 /** أين الشحنة من يومه */
 export const STOP_STATES = {
@@ -123,6 +124,7 @@ export const courierAppDaySchema = z.object({
   missing: z.array(missingStopSchema),
   /** عدّ نقد هذا اليوم. null قبل أن يعدّه المحاسب */
   cashClosing: ownCashClosingSchema.nullable(),
+  errands: courierErrandsSchema,
 });
 export type CourierAppDay = z.infer<typeof courierAppDaySchema>;
 

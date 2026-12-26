@@ -15,6 +15,7 @@ import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { countsCash } from "../../lib/hidden-cash.ts";
+import { takenBy } from "../handovers/courier-work.ts";
 import { branchName } from "../organization/branches.service.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
@@ -136,6 +137,11 @@ export class CourierDaysService {
         throw new AppError(409, "day_not_ready", text);
       }
       await assertNoOpenCount(tx, courierId, "ينهيه أو يعيده إلى المخزن قبل الإقفال");
+      const taken = await takenBy(tx, courierId);
+      if (taken > 0) {
+        const text = `معه ${taken} شحنة من التجار. يمسحها المخزن قبل الإقفال`;
+        throw new AppError(409, "day_not_ready", text);
+      }
       const kept = keptSoFar(rows, courier);
       if (kept.count !== seen) {
         throw new AppError(409, "kept_changed", `تبقى معه الآن ${kept.count}. عدّها أمامك من جديد`);

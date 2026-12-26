@@ -110,7 +110,6 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
-  "/api/my-pickups": "عمل المندوب الآن في تطبيقه، وكشفه ينزل من صفحته",
   "/api/merchant-app/handover-work": "ما ينتظر الموظف الآن، ويتغير كل دقيقة",
   "/api/merchant-app/handovers": "كل كشف ينزل من صفحته سنداً",
   "/api/merchant-app/help": "ما ينتظر جوابه الآن، والتعويضات كلها في ملف my-compensations",

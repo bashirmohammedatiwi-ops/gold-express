@@ -149,12 +149,41 @@ export const handoverListSchema = z.object({
 });
 export type HandoverList = z.infer<typeof handoverListSchema>;
 
-/** عمل المندوب مع التجار اليوم */
-export const courierPickupsSchema = z.object({
-  pickups: z.array(pickupSchema),
-  handovers: z.array(handoverRowSchema),
+const errandPlace = {
+  merchantName: z.string(),
+  storeName: z.string().nullable(),
+  phone: z.string(),
+  address: z.string().nullable(),
+};
+export const courierPickupSchema = z.object({
+  id,
+  merchantId: id,
+  storeId: id.nullable(),
+  ...errandPlace,
+  /** «اليوم بعد الظهر» */
+  when: z.string(),
+  isLate: z.boolean(),
+  isOnWay: z.boolean(),
+  /** الجاهزة عنده الآن */
+  count,
+  note: z.string().nullable(),
 });
-export type CourierPickups = z.infer<typeof courierPickupsSchema>;
+export const courierCountSchema = z.object({
+  id,
+  kind: z.enum(HANDOVER_KIND_CODES),
+  status: z.enum(HANDOVER_STATUS_CODES),
+  ...errandPlace,
+  count,
+});
+/** عمل المندوب مع التجار الآن، كما يحمله هاتفه */
+export const courierErrandsSchema = z.object({
+  pickups: z.array(courierPickupSchema),
+  /** كشوفه المفتوحة: ما يعدّه عند تاجر، ورواجع يحملها إليه */
+  counts: z.array(courierCountSchema),
+  /** أكد التجار عددها، ولم يمسحها المخزن بعد */
+  taken: count,
+});
+export type CourierErrands = z.infer<typeof courierErrandsSchema>;
 
 // ─── تطبيق التاجر ───
 

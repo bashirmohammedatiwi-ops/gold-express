@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type {
   Case,
-  CourierPickups,
+  CourierAppDay,
+  CourierErrands,
   Handover,
   HandoverList,
   OwnHandover,
@@ -83,6 +84,8 @@ const counted = async (...numbers: string[]) => {
   expect((await step(id, "send")).statusCode).toBe(200);
   return id;
 };
+const errands = async (): Promise<CourierErrands> =>
+  (await b.must<CourierAppDay>(courier, "GET", "/api/courier-app/day")).errands;
 const statusOf = async (number: string) => (await b.get(number)).status;
 
 const returning = async (storeId: number | null = karrada) => {
@@ -182,7 +185,7 @@ describe("طلب المندوب", () => {
     expect((await b.call(courier2, "POST", `/api/pickups/${id}/set-out`)).statusCode).toBe(409);
     await b.must(courier, "POST", `/api/pickups/${id}/set-out`);
     expect((await packing.call("POST", `pickups/${id}/cancel`)).json().code).toBe("on_way");
-    const mine = await b.must<CourierPickups>(courier, "GET", "/api/my-pickups");
+    const mine = await errands();
     expect(only(mine.pickups)).toMatchObject({ id, count: 1, storeName: "الكرادة" });
 
     await b.must(courier, "POST", `/api/pickups/${id}/miss`, { reason: "closed" });
@@ -287,6 +290,23 @@ describe("العد عند التاجر", () => {
     expect((await b.act(courier, number, "pick_up")).statusCode).toBe(422);
   });
 
+  test("تاجر لم يطلب مندوباً: أول ملصق يفتح كشف مكانه، وما استلمه يبقى باسمه حتى المخزن", async () => {
+    const number = await create();
+    const other = await create(mansour);
+    const start = (code: string) => b.call(courier, "POST", "/api/handovers/by-label", { code });
+    const { id } = (await start(number)).json<{ id: number }>();
+    expect((await errands()).counts).toMatchObject([{ id, kind: "pickup", count: 1 }]);
+    expect((await take(id, other)).json().code).toBe("other_store");
+    // مُسحت، فلا تفتح كشفاً ثانياً
+    expect((await start(number)).json().code).toBe("already_scanned");
+    await step(id, "send");
+    await step(id, "without-app", { receiverName: "أبو ليث" });
+    expect(await errands()).toMatchObject({ counts: [], taken: 1 });
+    // ليست جديدة الآن، فلا يبقى بعدها كشف فارغ
+    expect((await start(number)).statusCode).toBe(409);
+    expect((await errands()).counts).toEqual([]);
+  });
+
   test("مندوب فرع آخر لا يعدّ عند تاجرنا، ولا يأخذ طلبه ممن أُسند إليه", async () => {
     await create();
     await ask(packing);
@@ -373,8 +393,8 @@ describe("تسليم الراجع", () => {
     const { najafStore } = b.cookies;
     const { id } = only(await sendBack(number));
     await b.must(najafStore, "PUT", `/api/handovers/${id}/courier`, { courierId });
-    const mine = await b.must<CourierPickups>(courier, "GET", "/api/my-pickups");
-    expect(only(mine.handovers)).toMatchObject({ id, kind: "return" });
+    const mine = await errands();
+    expect(only(mine.counts)).toMatchObject({ id, kind: "return" });
 
     const note = { note: "المتجر مغلق" };
     expect((await step(id, "call-off", note)).statusCode).toBe(403);

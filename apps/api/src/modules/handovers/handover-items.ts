@@ -25,12 +25,21 @@ export const IS_ON_ITS_WAY_BACK = sql<boolean>`exists (select 1 from ${handoverI
 const openItem = (shipmentId: number) =>
   and(eq(handoverItems.shipmentId, shipmentId), eq(handoverItems.isOpen, true));
 
+export async function assertMayMove(
+  tx: Tx,
+  actor: Actor,
+  kind: HandoverKind,
+  row: ShipmentRow,
+): Promise<void> {
+  const refused = refusal(OPERATION_OF[kind], await operatorOf(tx, actor), row);
+  if (refused) throw new AppError(409, refused, REFUSAL_LABELS[refused]);
+}
+
 /** الشحنة مقفلة. تُفحص شروط انتقالها الآن، فلا يؤكد التاجر عدداً يُرفض بعده */
 export async function addItem(tx: Tx, actor: Actor, file: HandoverFile, row: ShipmentRow) {
   if (row.merchantId !== file.merchantId) throw refuse("other_merchant");
   if (row.storeId !== file.storeId) throw refuse("other_store");
-  const refused = refusal(OPERATION_OF[file.kind], await operatorOf(tx, actor), row);
-  if (refused) throw new AppError(409, refused, REFUSAL_LABELS[refused]);
+  await assertMayMove(tx, actor, file.kind, row);
   await elevated(tx, async () => {
     const [open] = await tx.select().from(handoverItems).where(openItem(row.id));
     if (open) throw refuse(open.handoverId === file.id ? "already_scanned" : "in_handover");

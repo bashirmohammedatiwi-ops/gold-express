@@ -74,7 +74,14 @@ await addHelpScenes(
   najafMerchants.map(({ id }) => id),
 );
 await addCustomerScenes(db, first.id, mainStore.id, company);
-await addCourierScene(db, company, najafMerchants.at(-1)?.id ?? first.id, PASSWORD);
+// ثلاثة الأخيرة لها طلبات استلام في المشهد السابق
+const [asking] = najafMerchants.slice(1, -3);
+await addCourierScene(
+  db,
+  company,
+  { delivering: najafMerchants.at(-1)?.id ?? first.id, asking: asking?.id ?? first.id },
+  PASSWORD,
+);
 
 await owner.end();
 await db.close();

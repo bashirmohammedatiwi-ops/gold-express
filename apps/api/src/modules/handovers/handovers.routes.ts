@@ -1,6 +1,5 @@
 /** الاستلام من التجار وتسليم رواجعهم: الطلب، والعد، وتأكيد التاجر */
 import {
-  courierPickupsSchema,
   handoverBackBody,
   handoverCodeBody,
   handoverListQuery,
@@ -124,11 +123,6 @@ function courierRoutes(app: App, pickups: PickupsService, handovers: HandoversSe
   const carries = allow("shipments.carry");
   const either = allow("shipments.carry", "shipments.store");
   const confirms = allow("shipments.carry", ...HANDOVER_WORKERS);
-  app.get(
-    "/api/my-pickups",
-    { onRequest: carries, schema: { response: { 200: courierPickupsSchema } } },
-    async (request) => handovers.ofCourier(actorOf(request)),
-  );
   app.post(
     "/api/pickups/:id/set-out",
     { onRequest: carries, schema: { ...byId, response: { 200: ok } } },
@@ -150,6 +144,12 @@ function courierRoutes(app: App, pickups: PickupsService, handovers: HandoversSe
     { onRequest: carries, schema: { body: pickupCountBody, response: { 201: created } } },
     async (request, reply) =>
       reply.status(201).send(await handovers.startPickup(actorOf(request), request.body)),
+  );
+  app.post(
+    "/api/handovers/by-label",
+    { onRequest: carries, schema: { body: handoverCodeBody, response: { 201: created } } },
+    async (request, reply) =>
+      reply.status(201).send(await handovers.startByLabel(actorOf(request), request.body.code)),
   );
   app.get(
     "/api/handovers/:id",
