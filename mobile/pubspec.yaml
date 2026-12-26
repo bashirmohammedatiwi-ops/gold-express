@@ -6,3 +6,9 @@ environment:
 workspace:
   - kit
   - merchant
+  - courier
+# بيانات الزبائن في هاتف المندوب مشفرة: نسخة SQLite التي تقبل مفتاحاً
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc

@@ -1,0 +1,160 @@
+import 'dart:convert';
+
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import 'open_store.dart';
+
+part 'phone_store.g.dart';
+
+/// بعد الضغط يستطيع التراجع هذه المدة. لا يُرسل شيء قبلها
+const undoTime = Duration(seconds: 10);
+
+/// من دخل، ليُفتح التطبيق بلا إنترنت. سطر واحد
+class Accounts extends Table {
+  TextColumn get id => text()();
+  TextColumn get content => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// آخر قائمة وصلت من السيرفر، كما وصلت
+class Days extends Table {
+  TextColumn get courierId => text()();
+  TextColumn get content => text()();
+
+  @override
+  Set<Column> get primaryKey => {courierId};
+}
+
+/// ما سجله المندوب، بترتيب الضغط. يبقى حتى يصل السيرفر، ولو خرج أو أُغلق التطبيق
+@DataClassName('RecordedResult')
+class Results extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get requestId => text().unique()();
+  TextColumn get courierId => text()();
+  TextColumn get number => text()();
+  TextColumn get recipientName => text().nullable()();
+  TextColumn get result => textEnum<CourierResult>()();
+  DateTimeColumn get at => dateTime()();
+
+  /// ساعة القائمة التي كان يراها
+  TextColumn get knownAt => text()();
+  IntColumn get collected => integer().nullable()();
+  TextColumn get reason => textEnum<FailureReason>().nullable()();
+  TextColumn get postponedTo => text().nullable()();
+  TextColumn get note => text().nullable()();
+
+  /// جواب السيرفر، أو null إذا لم تصله بعد
+  TextColumn get outcome => textEnum<ResultOutcome>().nullable()();
+  TextColumn get message => text().nullable()();
+}
+
+/// كل ما يحمله الهاتف. النتيجة تُحفظ هنا أولاً، فلا تضيع مهما حدث للاتصال
+@DriftDatabase(tables: [Accounts, Days, Results])
+class PhoneStore extends _$PhoneStore {
+  PhoneStore([QueryExecutor? opened]) : super(opened ?? openPhoneStore());
+
+  @override
+  int get schemaVersion => 1;
+
+  Future<StaffMe?> account() async {
+    final saved = await select(accounts).getSingleOrNull();
+    return saved == null ? null : StaffMe.fromJson(jsonDecode(saved.content) as Json);
+  }
+
+  Future<void> keepAccount(String id, Json content) => transaction(() async {
+    await delete(accounts).go();
+    await into(accounts).insert(AccountsCompanion.insert(id: id, content: jsonEncode(content)));
+  });
+
+  /// بيانات الزبائن تُمسح مع الخروج. ما لم يصل من النتائج يبقى حتى يدخل صاحبها من جديد
+  Future<void> signOut() => transaction(() async {
+    await delete(accounts).go();
+    await delete(days).go();
+  });
+
+  Stream<CourierDay?> watchDay(String courierId) =>
+      (select(days)..where((day) => day.courierId.equals(courierId))).watchSingleOrNull().map(
+        (saved) => saved == null ? null : CourierDay.fromJson(jsonDecode(saved.content) as Json),
+      );
+
+  /// القائمة الجديدة فيها كل ما قبله السيرفر قبلها، فلا يبقى له مكان هنا
+  Future<void> keepDay(String courierId, Json content) => transaction(() async {
+    await into(days).insertOnConflictUpdate(
+      DaysCompanion.insert(courierId: courierId, content: jsonEncode(content)),
+    );
+    await (delete(results)..where(
+          (one) => one.courierId.equals(courierId) & one.outcome.equalsValue(ResultOutcome.saved),
+        ))
+        .go();
+  });
+
+  Stream<List<RecordedResult>> watchResults(String courierId) =>
+      (select(results)
+            ..where((one) => one.courierId.equals(courierId))
+            ..orderBy([(one) => OrderingTerm(expression: one.id)]))
+          .watch();
+
+  /// يسجلها مكان ما رُفض منها قبلها
+  Future<void> record(ResultsCompanion result) => transaction(() async {
+    await (delete(results)..where(
+          (one) =>
+              one.courierId.equalsNullable(result.courierId.value) &
+              one.number.equalsNullable(result.number.value) &
+              one.outcome.equalsValue(ResultOutcome.again),
+        ))
+        .go();
+    await into(results).insert(result.copyWith(requestId: Value(const Uuid().v4())));
+  });
+
+  /// false إذا انتهت مهلتها
+  Future<bool> undo(RecordedResult result, DateTime now) async {
+    if (!result.mayUndo(now)) return false;
+    final removed = await (delete(
+      results,
+    )..where((one) => one.id.equals(result.id) & one.outcome.isNull())).go();
+    return removed > 0;
+  }
+
+  /// ما انتهت مهلة تراجعه ولم يصل السيرفر، الأقدم أولاً
+  Future<List<RecordedResult>> toSend(String courierId, DateTime now) async {
+    final waiting =
+        await (select(results)
+              ..where((one) => one.courierId.equals(courierId) & one.outcome.isNull())
+              ..orderBy([(one) => OrderingTerm(expression: one.id)]))
+            .get();
+    return waiting.takeWhile((one) => !one.mayUndo(now)).take(resultsAtOnce).toList();
+  }
+
+  Future<void> keepAnswers(List<CourierResultAnswer> answers) => batch((batch) {
+    for (final CourierResultAnswer(:requestId, :outcome, :message) in answers) {
+      batch.update(
+        results,
+        ResultsCompanion(outcome: Value(outcome), message: Value(message)),
+        where: (one) => one.requestId.equals(requestId),
+      );
+    }
+  });
+
+  /// قرأ صاحبها ما قيل عنها
+  Future<void> dismiss(RecordedResult result) =>
+      (delete(results)..where((one) => one.id.equals(result.id) & one.outcome.isNotNull())).go();
+}
+
+extension Undo on RecordedResult {
+  DateTime get releasedAt => at.add(undoTime);
+
+  /// ساعة الهاتف قد ترجع إلى الوراء، فلا تبقى معلقة إلى أن تلحق
+  bool mayUndo(DateTime now) =>
+      outcome == null && now.isBefore(releasedAt) && !now.isBefore(at.subtract(undoTime));
+}
+
+final storeProvider = Provider<PhoneStore>((ref) {
+  final store = PhoneStore();
+  ref.onDispose(store.close);
+  return store;
+});

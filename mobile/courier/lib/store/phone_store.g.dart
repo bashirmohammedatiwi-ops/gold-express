@@ -1,0 +1,1678 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'phone_store.dart';
+
+// ignore_for_file: type=lint
+class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AccountsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta('content');
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, content];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'accounts';
+  @override
+  VerificationContext validateIntegrity(Insertable<Account> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(_contentMeta, content.isAcceptableOrUnknown(data['content']!, _contentMeta));
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Account map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Account(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+    );
+  }
+
+  @override
+  $AccountsTable createAlias(String alias) {
+    return $AccountsTable(attachedDatabase, alias);
+  }
+}
+
+class Account extends DataClass implements Insertable<Account> {
+  final String id;
+  final String content;
+  const Account({required this.id, required this.content});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['content'] = Variable<String>(content);
+    return map;
+  }
+
+  AccountsCompanion toCompanion(bool nullToAbsent) {
+    return AccountsCompanion(id: Value(id), content: Value(content));
+  }
+
+  factory Account.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Account(
+      id: serializer.fromJson<String>(json['id']),
+      content: serializer.fromJson<String>(json['content']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'content': serializer.toJson<String>(content),
+    };
+  }
+
+  Account copyWith({String? id, String? content}) =>
+      Account(id: id ?? this.id, content: content ?? this.content);
+  Account copyWithCompanion(AccountsCompanion data) {
+    return Account(
+      id: data.id.present ? data.id.value : this.id,
+      content: data.content.present ? data.content.value : this.content,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Account(')
+          ..write('id: $id, ')
+          ..write('content: $content')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, content);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Account && other.id == this.id && other.content == this.content);
+}
+
+class AccountsCompanion extends UpdateCompanion<Account> {
+  final Value<String> id;
+  final Value<String> content;
+  final Value<int> rowid;
+  const AccountsCompanion({
+    this.id = const Value.absent(),
+    this.content = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AccountsCompanion.insert({
+    required String id,
+    required String content,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       content = Value(content);
+  static Insertable<Account> custom({
+    Expression<String>? id,
+    Expression<String>? content,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (content != null) 'content': content,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AccountsCompanion copyWith({Value<String>? id, Value<String>? content, Value<int>? rowid}) {
+    return AccountsCompanion(
+      id: id ?? this.id,
+      content: content ?? this.content,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountsCompanion(')
+          ..write('id: $id, ')
+          ..write('content: $content, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DaysTable extends Days with TableInfo<$DaysTable, Day> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _courierIdMeta = const VerificationMeta('courierId');
+  @override
+  late final GeneratedColumn<String> courierId = GeneratedColumn<String>(
+    'courier_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta('content');
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [courierId, content];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'days';
+  @override
+  VerificationContext validateIntegrity(Insertable<Day> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('courier_id')) {
+      context.handle(
+        _courierIdMeta,
+        courierId.isAcceptableOrUnknown(data['courier_id']!, _courierIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_courierIdMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(_contentMeta, content.isAcceptableOrUnknown(data['content']!, _contentMeta));
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {courierId};
+  @override
+  Day map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Day(
+      courierId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}courier_id'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+    );
+  }
+
+  @override
+  $DaysTable createAlias(String alias) {
+    return $DaysTable(attachedDatabase, alias);
+  }
+}
+
+class Day extends DataClass implements Insertable<Day> {
+  final String courierId;
+  final String content;
+  const Day({required this.courierId, required this.content});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['courier_id'] = Variable<String>(courierId);
+    map['content'] = Variable<String>(content);
+    return map;
+  }
+
+  DaysCompanion toCompanion(bool nullToAbsent) {
+    return DaysCompanion(courierId: Value(courierId), content: Value(content));
+  }
+
+  factory Day.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Day(
+      courierId: serializer.fromJson<String>(json['courierId']),
+      content: serializer.fromJson<String>(json['content']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'courierId': serializer.toJson<String>(courierId),
+      'content': serializer.toJson<String>(content),
+    };
+  }
+
+  Day copyWith({String? courierId, String? content}) =>
+      Day(courierId: courierId ?? this.courierId, content: content ?? this.content);
+  Day copyWithCompanion(DaysCompanion data) {
+    return Day(
+      courierId: data.courierId.present ? data.courierId.value : this.courierId,
+      content: data.content.present ? data.content.value : this.content,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Day(')
+          ..write('courierId: $courierId, ')
+          ..write('content: $content')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(courierId, content);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Day && other.courierId == this.courierId && other.content == this.content);
+}
+
+class DaysCompanion extends UpdateCompanion<Day> {
+  final Value<String> courierId;
+  final Value<String> content;
+  final Value<int> rowid;
+  const DaysCompanion({
+    this.courierId = const Value.absent(),
+    this.content = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DaysCompanion.insert({
+    required String courierId,
+    required String content,
+    this.rowid = const Value.absent(),
+  }) : courierId = Value(courierId),
+       content = Value(content);
+  static Insertable<Day> custom({
+    Expression<String>? courierId,
+    Expression<String>? content,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (courierId != null) 'courier_id': courierId,
+      if (content != null) 'content': content,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DaysCompanion copyWith({Value<String>? courierId, Value<String>? content, Value<int>? rowid}) {
+    return DaysCompanion(
+      courierId: courierId ?? this.courierId,
+      content: content ?? this.content,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (courierId.present) {
+      map['courier_id'] = Variable<String>(courierId.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DaysCompanion(')
+          ..write('courierId: $courierId, ')
+          ..write('content: $content, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ResultsTable extends Results with TableInfo<$ResultsTable, RecordedResult> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ResultsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'),
+  );
+  static const VerificationMeta _requestIdMeta = const VerificationMeta('requestId');
+  @override
+  late final GeneratedColumn<String> requestId = GeneratedColumn<String>(
+    'request_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _courierIdMeta = const VerificationMeta('courierId');
+  @override
+  late final GeneratedColumn<String> courierId = GeneratedColumn<String>(
+    'courier_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _numberMeta = const VerificationMeta('number');
+  @override
+  late final GeneratedColumn<String> number = GeneratedColumn<String>(
+    'number',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _recipientNameMeta = const VerificationMeta('recipientName');
+  @override
+  late final GeneratedColumn<String> recipientName = GeneratedColumn<String>(
+    'recipient_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<CourierResult, String> result =
+      GeneratedColumn<String>(
+        'result',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<CourierResult>($ResultsTable.$converterresult);
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _knownAtMeta = const VerificationMeta('knownAt');
+  @override
+  late final GeneratedColumn<String> knownAt = GeneratedColumn<String>(
+    'known_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _collectedMeta = const VerificationMeta('collected');
+  @override
+  late final GeneratedColumn<int> collected = GeneratedColumn<int>(
+    'collected',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<FailureReason?, String> reason =
+      GeneratedColumn<String>(
+        'reason',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<FailureReason?>($ResultsTable.$converterreasonn);
+  static const VerificationMeta _postponedToMeta = const VerificationMeta('postponedTo');
+  @override
+  late final GeneratedColumn<String> postponedTo = GeneratedColumn<String>(
+    'postponed_to',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ResultOutcome?, String> outcome =
+      GeneratedColumn<String>(
+        'outcome',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<ResultOutcome?>($ResultsTable.$converteroutcomen);
+  static const VerificationMeta _messageMeta = const VerificationMeta('message');
+  @override
+  late final GeneratedColumn<String> message = GeneratedColumn<String>(
+    'message',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    requestId,
+    courierId,
+    number,
+    recipientName,
+    result,
+    at,
+    knownAt,
+    collected,
+    reason,
+    postponedTo,
+    note,
+    outcome,
+    message,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'results';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RecordedResult> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('request_id')) {
+      context.handle(
+        _requestIdMeta,
+        requestId.isAcceptableOrUnknown(data['request_id']!, _requestIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_requestIdMeta);
+    }
+    if (data.containsKey('courier_id')) {
+      context.handle(
+        _courierIdMeta,
+        courierId.isAcceptableOrUnknown(data['courier_id']!, _courierIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_courierIdMeta);
+    }
+    if (data.containsKey('number')) {
+      context.handle(_numberMeta, number.isAcceptableOrUnknown(data['number']!, _numberMeta));
+    } else if (isInserting) {
+      context.missing(_numberMeta);
+    }
+    if (data.containsKey('recipient_name')) {
+      context.handle(
+        _recipientNameMeta,
+        recipientName.isAcceptableOrUnknown(data['recipient_name']!, _recipientNameMeta),
+      );
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('known_at')) {
+      context.handle(_knownAtMeta, knownAt.isAcceptableOrUnknown(data['known_at']!, _knownAtMeta));
+    } else if (isInserting) {
+      context.missing(_knownAtMeta);
+    }
+    if (data.containsKey('collected')) {
+      context.handle(
+        _collectedMeta,
+        collected.isAcceptableOrUnknown(data['collected']!, _collectedMeta),
+      );
+    }
+    if (data.containsKey('postponed_to')) {
+      context.handle(
+        _postponedToMeta,
+        postponedTo.isAcceptableOrUnknown(data['postponed_to']!, _postponedToMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(_noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
+    }
+    if (data.containsKey('message')) {
+      context.handle(_messageMeta, message.isAcceptableOrUnknown(data['message']!, _messageMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RecordedResult map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RecordedResult(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      requestId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}request_id'],
+      )!,
+      courierId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}courier_id'],
+      )!,
+      number: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}number'],
+      )!,
+      recipientName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recipient_name'],
+      ),
+      result: $ResultsTable.$converterresult.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}result'])!,
+      ),
+      at: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}at'])!,
+      knownAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}known_at'],
+      )!,
+      collected: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}collected'],
+      ),
+      reason: $ResultsTable.$converterreasonn.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}reason']),
+      ),
+      postponedTo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}postponed_to'],
+      ),
+      note: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}note']),
+      outcome: $ResultsTable.$converteroutcomen.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}outcome']),
+      ),
+      message: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}message'],
+      ),
+    );
+  }
+
+  @override
+  $ResultsTable createAlias(String alias) {
+    return $ResultsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<CourierResult, String, String> $converterresult =
+      const EnumNameConverter<CourierResult>(CourierResult.values);
+  static JsonTypeConverter2<FailureReason, String, String> $converterreason =
+      const EnumNameConverter<FailureReason>(FailureReason.values);
+  static JsonTypeConverter2<FailureReason?, String?, String?> $converterreasonn =
+      JsonTypeConverter2.asNullable($converterreason);
+  static JsonTypeConverter2<ResultOutcome, String, String> $converteroutcome =
+      const EnumNameConverter<ResultOutcome>(ResultOutcome.values);
+  static JsonTypeConverter2<ResultOutcome?, String?, String?> $converteroutcomen =
+      JsonTypeConverter2.asNullable($converteroutcome);
+}
+
+class RecordedResult extends DataClass implements Insertable<RecordedResult> {
+  final int id;
+  final String requestId;
+  final String courierId;
+  final String number;
+  final String? recipientName;
+  final CourierResult result;
+  final DateTime at;
+
+  /// ساعة القائمة التي كان يراها
+  final String knownAt;
+  final int? collected;
+  final FailureReason? reason;
+  final String? postponedTo;
+  final String? note;
+
+  /// جواب السيرفر، أو null إذا لم تصله بعد
+  final ResultOutcome? outcome;
+  final String? message;
+  const RecordedResult({
+    required this.id,
+    required this.requestId,
+    required this.courierId,
+    required this.number,
+    this.recipientName,
+    required this.result,
+    required this.at,
+    required this.knownAt,
+    this.collected,
+    this.reason,
+    this.postponedTo,
+    this.note,
+    this.outcome,
+    this.message,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['request_id'] = Variable<String>(requestId);
+    map['courier_id'] = Variable<String>(courierId);
+    map['number'] = Variable<String>(number);
+    if (!nullToAbsent || recipientName != null) {
+      map['recipient_name'] = Variable<String>(recipientName);
+    }
+    {
+      map['result'] = Variable<String>($ResultsTable.$converterresult.toSql(result));
+    }
+    map['at'] = Variable<DateTime>(at);
+    map['known_at'] = Variable<String>(knownAt);
+    if (!nullToAbsent || collected != null) {
+      map['collected'] = Variable<int>(collected);
+    }
+    if (!nullToAbsent || reason != null) {
+      map['reason'] = Variable<String>($ResultsTable.$converterreasonn.toSql(reason));
+    }
+    if (!nullToAbsent || postponedTo != null) {
+      map['postponed_to'] = Variable<String>(postponedTo);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || outcome != null) {
+      map['outcome'] = Variable<String>($ResultsTable.$converteroutcomen.toSql(outcome));
+    }
+    if (!nullToAbsent || message != null) {
+      map['message'] = Variable<String>(message);
+    }
+    return map;
+  }
+
+  ResultsCompanion toCompanion(bool nullToAbsent) {
+    return ResultsCompanion(
+      id: Value(id),
+      requestId: Value(requestId),
+      courierId: Value(courierId),
+      number: Value(number),
+      recipientName: recipientName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recipientName),
+      result: Value(result),
+      at: Value(at),
+      knownAt: Value(knownAt),
+      collected: collected == null && nullToAbsent ? const Value.absent() : Value(collected),
+      reason: reason == null && nullToAbsent ? const Value.absent() : Value(reason),
+      postponedTo: postponedTo == null && nullToAbsent ? const Value.absent() : Value(postponedTo),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      outcome: outcome == null && nullToAbsent ? const Value.absent() : Value(outcome),
+      message: message == null && nullToAbsent ? const Value.absent() : Value(message),
+    );
+  }
+
+  factory RecordedResult.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RecordedResult(
+      id: serializer.fromJson<int>(json['id']),
+      requestId: serializer.fromJson<String>(json['requestId']),
+      courierId: serializer.fromJson<String>(json['courierId']),
+      number: serializer.fromJson<String>(json['number']),
+      recipientName: serializer.fromJson<String?>(json['recipientName']),
+      result: $ResultsTable.$converterresult.fromJson(serializer.fromJson<String>(json['result'])),
+      at: serializer.fromJson<DateTime>(json['at']),
+      knownAt: serializer.fromJson<String>(json['knownAt']),
+      collected: serializer.fromJson<int?>(json['collected']),
+      reason: $ResultsTable.$converterreasonn.fromJson(
+        serializer.fromJson<String?>(json['reason']),
+      ),
+      postponedTo: serializer.fromJson<String?>(json['postponedTo']),
+      note: serializer.fromJson<String?>(json['note']),
+      outcome: $ResultsTable.$converteroutcomen.fromJson(
+        serializer.fromJson<String?>(json['outcome']),
+      ),
+      message: serializer.fromJson<String?>(json['message']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'requestId': serializer.toJson<String>(requestId),
+      'courierId': serializer.toJson<String>(courierId),
+      'number': serializer.toJson<String>(number),
+      'recipientName': serializer.toJson<String?>(recipientName),
+      'result': serializer.toJson<String>($ResultsTable.$converterresult.toJson(result)),
+      'at': serializer.toJson<DateTime>(at),
+      'knownAt': serializer.toJson<String>(knownAt),
+      'collected': serializer.toJson<int?>(collected),
+      'reason': serializer.toJson<String?>($ResultsTable.$converterreasonn.toJson(reason)),
+      'postponedTo': serializer.toJson<String?>(postponedTo),
+      'note': serializer.toJson<String?>(note),
+      'outcome': serializer.toJson<String?>($ResultsTable.$converteroutcomen.toJson(outcome)),
+      'message': serializer.toJson<String?>(message),
+    };
+  }
+
+  RecordedResult copyWith({
+    int? id,
+    String? requestId,
+    String? courierId,
+    String? number,
+    Value<String?> recipientName = const Value.absent(),
+    CourierResult? result,
+    DateTime? at,
+    String? knownAt,
+    Value<int?> collected = const Value.absent(),
+    Value<FailureReason?> reason = const Value.absent(),
+    Value<String?> postponedTo = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    Value<ResultOutcome?> outcome = const Value.absent(),
+    Value<String?> message = const Value.absent(),
+  }) => RecordedResult(
+    id: id ?? this.id,
+    requestId: requestId ?? this.requestId,
+    courierId: courierId ?? this.courierId,
+    number: number ?? this.number,
+    recipientName: recipientName.present ? recipientName.value : this.recipientName,
+    result: result ?? this.result,
+    at: at ?? this.at,
+    knownAt: knownAt ?? this.knownAt,
+    collected: collected.present ? collected.value : this.collected,
+    reason: reason.present ? reason.value : this.reason,
+    postponedTo: postponedTo.present ? postponedTo.value : this.postponedTo,
+    note: note.present ? note.value : this.note,
+    outcome: outcome.present ? outcome.value : this.outcome,
+    message: message.present ? message.value : this.message,
+  );
+  RecordedResult copyWithCompanion(ResultsCompanion data) {
+    return RecordedResult(
+      id: data.id.present ? data.id.value : this.id,
+      requestId: data.requestId.present ? data.requestId.value : this.requestId,
+      courierId: data.courierId.present ? data.courierId.value : this.courierId,
+      number: data.number.present ? data.number.value : this.number,
+      recipientName: data.recipientName.present ? data.recipientName.value : this.recipientName,
+      result: data.result.present ? data.result.value : this.result,
+      at: data.at.present ? data.at.value : this.at,
+      knownAt: data.knownAt.present ? data.knownAt.value : this.knownAt,
+      collected: data.collected.present ? data.collected.value : this.collected,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      postponedTo: data.postponedTo.present ? data.postponedTo.value : this.postponedTo,
+      note: data.note.present ? data.note.value : this.note,
+      outcome: data.outcome.present ? data.outcome.value : this.outcome,
+      message: data.message.present ? data.message.value : this.message,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecordedResult(')
+          ..write('id: $id, ')
+          ..write('requestId: $requestId, ')
+          ..write('courierId: $courierId, ')
+          ..write('number: $number, ')
+          ..write('recipientName: $recipientName, ')
+          ..write('result: $result, ')
+          ..write('at: $at, ')
+          ..write('knownAt: $knownAt, ')
+          ..write('collected: $collected, ')
+          ..write('reason: $reason, ')
+          ..write('postponedTo: $postponedTo, ')
+          ..write('note: $note, ')
+          ..write('outcome: $outcome, ')
+          ..write('message: $message')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    requestId,
+    courierId,
+    number,
+    recipientName,
+    result,
+    at,
+    knownAt,
+    collected,
+    reason,
+    postponedTo,
+    note,
+    outcome,
+    message,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RecordedResult &&
+          other.id == this.id &&
+          other.requestId == this.requestId &&
+          other.courierId == this.courierId &&
+          other.number == this.number &&
+          other.recipientName == this.recipientName &&
+          other.result == this.result &&
+          other.at == this.at &&
+          other.knownAt == this.knownAt &&
+          other.collected == this.collected &&
+          other.reason == this.reason &&
+          other.postponedTo == this.postponedTo &&
+          other.note == this.note &&
+          other.outcome == this.outcome &&
+          other.message == this.message);
+}
+
+class ResultsCompanion extends UpdateCompanion<RecordedResult> {
+  final Value<int> id;
+  final Value<String> requestId;
+  final Value<String> courierId;
+  final Value<String> number;
+  final Value<String?> recipientName;
+  final Value<CourierResult> result;
+  final Value<DateTime> at;
+  final Value<String> knownAt;
+  final Value<int?> collected;
+  final Value<FailureReason?> reason;
+  final Value<String?> postponedTo;
+  final Value<String?> note;
+  final Value<ResultOutcome?> outcome;
+  final Value<String?> message;
+  const ResultsCompanion({
+    this.id = const Value.absent(),
+    this.requestId = const Value.absent(),
+    this.courierId = const Value.absent(),
+    this.number = const Value.absent(),
+    this.recipientName = const Value.absent(),
+    this.result = const Value.absent(),
+    this.at = const Value.absent(),
+    this.knownAt = const Value.absent(),
+    this.collected = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.postponedTo = const Value.absent(),
+    this.note = const Value.absent(),
+    this.outcome = const Value.absent(),
+    this.message = const Value.absent(),
+  });
+  ResultsCompanion.insert({
+    this.id = const Value.absent(),
+    required String requestId,
+    required String courierId,
+    required String number,
+    this.recipientName = const Value.absent(),
+    required CourierResult result,
+    required DateTime at,
+    required String knownAt,
+    this.collected = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.postponedTo = const Value.absent(),
+    this.note = const Value.absent(),
+    this.outcome = const Value.absent(),
+    this.message = const Value.absent(),
+  }) : requestId = Value(requestId),
+       courierId = Value(courierId),
+       number = Value(number),
+       result = Value(result),
+       at = Value(at),
+       knownAt = Value(knownAt);
+  static Insertable<RecordedResult> custom({
+    Expression<int>? id,
+    Expression<String>? requestId,
+    Expression<String>? courierId,
+    Expression<String>? number,
+    Expression<String>? recipientName,
+    Expression<String>? result,
+    Expression<DateTime>? at,
+    Expression<String>? knownAt,
+    Expression<int>? collected,
+    Expression<String>? reason,
+    Expression<String>? postponedTo,
+    Expression<String>? note,
+    Expression<String>? outcome,
+    Expression<String>? message,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (requestId != null) 'request_id': requestId,
+      if (courierId != null) 'courier_id': courierId,
+      if (number != null) 'number': number,
+      if (recipientName != null) 'recipient_name': recipientName,
+      if (result != null) 'result': result,
+      if (at != null) 'at': at,
+      if (knownAt != null) 'known_at': knownAt,
+      if (collected != null) 'collected': collected,
+      if (reason != null) 'reason': reason,
+      if (postponedTo != null) 'postponed_to': postponedTo,
+      if (note != null) 'note': note,
+      if (outcome != null) 'outcome': outcome,
+      if (message != null) 'message': message,
+    });
+  }
+
+  ResultsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? requestId,
+    Value<String>? courierId,
+    Value<String>? number,
+    Value<String?>? recipientName,
+    Value<CourierResult>? result,
+    Value<DateTime>? at,
+    Value<String>? knownAt,
+    Value<int?>? collected,
+    Value<FailureReason?>? reason,
+    Value<String?>? postponedTo,
+    Value<String?>? note,
+    Value<ResultOutcome?>? outcome,
+    Value<String?>? message,
+  }) {
+    return ResultsCompanion(
+      id: id ?? this.id,
+      requestId: requestId ?? this.requestId,
+      courierId: courierId ?? this.courierId,
+      number: number ?? this.number,
+      recipientName: recipientName ?? this.recipientName,
+      result: result ?? this.result,
+      at: at ?? this.at,
+      knownAt: knownAt ?? this.knownAt,
+      collected: collected ?? this.collected,
+      reason: reason ?? this.reason,
+      postponedTo: postponedTo ?? this.postponedTo,
+      note: note ?? this.note,
+      outcome: outcome ?? this.outcome,
+      message: message ?? this.message,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (requestId.present) {
+      map['request_id'] = Variable<String>(requestId.value);
+    }
+    if (courierId.present) {
+      map['courier_id'] = Variable<String>(courierId.value);
+    }
+    if (number.present) {
+      map['number'] = Variable<String>(number.value);
+    }
+    if (recipientName.present) {
+      map['recipient_name'] = Variable<String>(recipientName.value);
+    }
+    if (result.present) {
+      map['result'] = Variable<String>($ResultsTable.$converterresult.toSql(result.value));
+    }
+    if (at.present) {
+      map['at'] = Variable<DateTime>(at.value);
+    }
+    if (knownAt.present) {
+      map['known_at'] = Variable<String>(knownAt.value);
+    }
+    if (collected.present) {
+      map['collected'] = Variable<int>(collected.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>($ResultsTable.$converterreasonn.toSql(reason.value));
+    }
+    if (postponedTo.present) {
+      map['postponed_to'] = Variable<String>(postponedTo.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (outcome.present) {
+      map['outcome'] = Variable<String>($ResultsTable.$converteroutcomen.toSql(outcome.value));
+    }
+    if (message.present) {
+      map['message'] = Variable<String>(message.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ResultsCompanion(')
+          ..write('id: $id, ')
+          ..write('requestId: $requestId, ')
+          ..write('courierId: $courierId, ')
+          ..write('number: $number, ')
+          ..write('recipientName: $recipientName, ')
+          ..write('result: $result, ')
+          ..write('at: $at, ')
+          ..write('knownAt: $knownAt, ')
+          ..write('collected: $collected, ')
+          ..write('reason: $reason, ')
+          ..write('postponedTo: $postponedTo, ')
+          ..write('note: $note, ')
+          ..write('outcome: $outcome, ')
+          ..write('message: $message')
+          ..write(')'))
+        .toString();
+  }
+}
+
+abstract class _$PhoneStore extends GeneratedDatabase {
+  _$PhoneStore(QueryExecutor e) : super(e);
+  $PhoneStoreManager get managers => $PhoneStoreManager(this);
+  late final $AccountsTable accounts = $AccountsTable(this);
+  late final $DaysTable days = $DaysTable(this);
+  late final $ResultsTable results = $ResultsTable(this);
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      allSchemaEntities.whereType<TableInfo<Table, Object?>>();
+  @override
+  List<DatabaseSchemaEntity> get allSchemaEntities => [accounts, days, results];
+  @override
+  DriftDatabaseOptions get options => const DriftDatabaseOptions(storeDateTimeAsText: true);
+}
+
+typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
+  required String id,
+  required String content,
+  Value<int> rowid,
+});
+typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
+  Value<String> id,
+  Value<String> content,
+  Value<int> rowid,
+});
+
+class $$AccountsTableFilterComposer extends Composer<_$PhoneStore, $AccountsTable> {
+  $$AccountsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => ColumnFilters(column));
+}
+
+class $$AccountsTableOrderingComposer extends Composer<_$PhoneStore, $AccountsTable> {
+  $$AccountsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AccountsTableAnnotationComposer extends Composer<_$PhoneStore, $AccountsTable> {
+  $$AccountsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+}
+
+class $$AccountsTableTableManager
+    extends
+        RootTableManager<
+          _$PhoneStore,
+          $AccountsTable,
+          Account,
+          $$AccountsTableFilterComposer,
+          $$AccountsTableOrderingComposer,
+          $$AccountsTableAnnotationComposer,
+          $$AccountsTableCreateCompanionBuilder,
+          $$AccountsTableUpdateCompanionBuilder,
+          (Account, BaseReferences<_$PhoneStore, $AccountsTable, Account>),
+          Account,
+          PrefetchHooks Function()
+        > {
+  $$AccountsTableTableManager(_$PhoneStore db, $AccountsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$AccountsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$AccountsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AccountsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> content = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => AccountsCompanion(id: id, content: content, rowid: rowid),
+          createCompanionCallback: ({
+            required String id,
+            required String content,
+            Value<int> rowid = const Value.absent(),
+          }) => AccountsCompanion.insert(id: id, content: content, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AccountsTable, Account>(table),
+                  BaseReferences<_$PhoneStore, $AccountsTable, Account>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AccountsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PhoneStore,
+      $AccountsTable,
+      Account,
+      $$AccountsTableFilterComposer,
+      $$AccountsTableOrderingComposer,
+      $$AccountsTableAnnotationComposer,
+      $$AccountsTableCreateCompanionBuilder,
+      $$AccountsTableUpdateCompanionBuilder,
+      (Account, BaseReferences<_$PhoneStore, $AccountsTable, Account>),
+      Account,
+      PrefetchHooks Function()
+    >;
+typedef $$DaysTableCreateCompanionBuilder = DaysCompanion Function({
+  required String courierId,
+  required String content,
+  Value<int> rowid,
+});
+typedef $$DaysTableUpdateCompanionBuilder = DaysCompanion Function({
+  Value<String> courierId,
+  Value<String> content,
+  Value<int> rowid,
+});
+
+class $$DaysTableFilterComposer extends Composer<_$PhoneStore, $DaysTable> {
+  $$DaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => ColumnFilters(column));
+}
+
+class $$DaysTableOrderingComposer extends Composer<_$PhoneStore, $DaysTable> {
+  $$DaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => ColumnOrderings(column));
+}
+
+class $$DaysTableAnnotationComposer extends Composer<_$PhoneStore, $DaysTable> {
+  $$DaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+}
+
+class $$DaysTableTableManager
+    extends
+        RootTableManager<
+          _$PhoneStore,
+          $DaysTable,
+          Day,
+          $$DaysTableFilterComposer,
+          $$DaysTableOrderingComposer,
+          $$DaysTableAnnotationComposer,
+          $$DaysTableCreateCompanionBuilder,
+          $$DaysTableUpdateCompanionBuilder,
+          (Day, BaseReferences<_$PhoneStore, $DaysTable, Day>),
+          Day,
+          PrefetchHooks Function()
+        > {
+  $$DaysTableTableManager(_$PhoneStore db, $DaysTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$DaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$DaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$DaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> courierId = const Value.absent(),
+            Value<String> content = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => DaysCompanion(courierId: courierId, content: content, rowid: rowid),
+          createCompanionCallback: ({
+            required String courierId,
+            required String content,
+            Value<int> rowid = const Value.absent(),
+          }) => DaysCompanion.insert(courierId: courierId, content: content, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DaysTable, Day>(table),
+                  BaseReferences<_$PhoneStore, $DaysTable, Day>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PhoneStore,
+      $DaysTable,
+      Day,
+      $$DaysTableFilterComposer,
+      $$DaysTableOrderingComposer,
+      $$DaysTableAnnotationComposer,
+      $$DaysTableCreateCompanionBuilder,
+      $$DaysTableUpdateCompanionBuilder,
+      (Day, BaseReferences<_$PhoneStore, $DaysTable, Day>),
+      Day,
+      PrefetchHooks Function()
+    >;
+typedef $$ResultsTableCreateCompanionBuilder = ResultsCompanion Function({
+  Value<int> id,
+  required String requestId,
+  required String courierId,
+  required String number,
+  Value<String?> recipientName,
+  required CourierResult result,
+  required DateTime at,
+  required String knownAt,
+  Value<int?> collected,
+  Value<FailureReason?> reason,
+  Value<String?> postponedTo,
+  Value<String?> note,
+  Value<ResultOutcome?> outcome,
+  Value<String?> message,
+});
+typedef $$ResultsTableUpdateCompanionBuilder = ResultsCompanion Function({
+  Value<int> id,
+  Value<String> requestId,
+  Value<String> courierId,
+  Value<String> number,
+  Value<String?> recipientName,
+  Value<CourierResult> result,
+  Value<DateTime> at,
+  Value<String> knownAt,
+  Value<int?> collected,
+  Value<FailureReason?> reason,
+  Value<String?> postponedTo,
+  Value<String?> note,
+  Value<ResultOutcome?> outcome,
+  Value<String?> message,
+});
+
+class $$ResultsTableFilterComposer extends Composer<_$PhoneStore, $ResultsTable> {
+  $$ResultsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get recipientName =>
+      $composableBuilder(column: $table.recipientName, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<CourierResult, CourierResult, String> get result =>
+      $composableBuilder(
+        column: $table.result,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get knownAt =>
+      $composableBuilder(column: $table.knownAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get collected =>
+      $composableBuilder(column: $table.collected, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<FailureReason?, FailureReason, String> get reason =>
+      $composableBuilder(
+        column: $table.reason,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get postponedTo =>
+      $composableBuilder(column: $table.postponedTo, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<ResultOutcome?, ResultOutcome, String> get outcome =>
+      $composableBuilder(
+        column: $table.outcome,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get message =>
+      $composableBuilder(column: $table.message, builder: (column) => ColumnFilters(column));
+}
+
+class $$ResultsTableOrderingComposer extends Composer<_$PhoneStore, $ResultsTable> {
+  $$ResultsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get recipientName => $composableBuilder(
+    column: $table.recipientName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get result =>
+      $composableBuilder(column: $table.result, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get knownAt =>
+      $composableBuilder(column: $table.knownAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get collected =>
+      $composableBuilder(column: $table.collected, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get postponedTo =>
+      $composableBuilder(column: $table.postponedTo, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get outcome =>
+      $composableBuilder(column: $table.outcome, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get message =>
+      $composableBuilder(column: $table.message, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ResultsTableAnnotationComposer extends Composer<_$PhoneStore, $ResultsTable> {
+  $$ResultsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => column);
+
+  GeneratedColumn<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => column);
+
+  GeneratedColumn<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => column);
+
+  GeneratedColumn<String> get recipientName =>
+      $composableBuilder(column: $table.recipientName, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<CourierResult, String> get result =>
+      $composableBuilder(column: $table.result, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<String> get knownAt =>
+      $composableBuilder(column: $table.knownAt, builder: (column) => column);
+
+  GeneratedColumn<int> get collected =>
+      $composableBuilder(column: $table.collected, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<FailureReason?, String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumn<String> get postponedTo =>
+      $composableBuilder(column: $table.postponedTo, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ResultOutcome?, String> get outcome =>
+      $composableBuilder(column: $table.outcome, builder: (column) => column);
+
+  GeneratedColumn<String> get message =>
+      $composableBuilder(column: $table.message, builder: (column) => column);
+}
+
+class $$ResultsTableTableManager
+    extends
+        RootTableManager<
+          _$PhoneStore,
+          $ResultsTable,
+          RecordedResult,
+          $$ResultsTableFilterComposer,
+          $$ResultsTableOrderingComposer,
+          $$ResultsTableAnnotationComposer,
+          $$ResultsTableCreateCompanionBuilder,
+          $$ResultsTableUpdateCompanionBuilder,
+          (RecordedResult, BaseReferences<_$PhoneStore, $ResultsTable, RecordedResult>),
+          RecordedResult,
+          PrefetchHooks Function()
+        > {
+  $$ResultsTableTableManager(_$PhoneStore db, $ResultsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$ResultsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$ResultsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ResultsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> requestId = const Value.absent(),
+                Value<String> courierId = const Value.absent(),
+                Value<String> number = const Value.absent(),
+                Value<String?> recipientName = const Value.absent(),
+                Value<CourierResult> result = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+                Value<String> knownAt = const Value.absent(),
+                Value<int?> collected = const Value.absent(),
+                Value<FailureReason?> reason = const Value.absent(),
+                Value<String?> postponedTo = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<ResultOutcome?> outcome = const Value.absent(),
+                Value<String?> message = const Value.absent(),
+              }) => ResultsCompanion(
+                id: id,
+                requestId: requestId,
+                courierId: courierId,
+                number: number,
+                recipientName: recipientName,
+                result: result,
+                at: at,
+                knownAt: knownAt,
+                collected: collected,
+                reason: reason,
+                postponedTo: postponedTo,
+                note: note,
+                outcome: outcome,
+                message: message,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String requestId,
+                required String courierId,
+                required String number,
+                Value<String?> recipientName = const Value.absent(),
+                required CourierResult result,
+                required DateTime at,
+                required String knownAt,
+                Value<int?> collected = const Value.absent(),
+                Value<FailureReason?> reason = const Value.absent(),
+                Value<String?> postponedTo = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<ResultOutcome?> outcome = const Value.absent(),
+                Value<String?> message = const Value.absent(),
+              }) => ResultsCompanion.insert(
+                id: id,
+                requestId: requestId,
+                courierId: courierId,
+                number: number,
+                recipientName: recipientName,
+                result: result,
+                at: at,
+                knownAt: knownAt,
+                collected: collected,
+                reason: reason,
+                postponedTo: postponedTo,
+                note: note,
+                outcome: outcome,
+                message: message,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ResultsTable, RecordedResult>(table),
+                  BaseReferences<_$PhoneStore, $ResultsTable, RecordedResult>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ResultsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PhoneStore,
+      $ResultsTable,
+      RecordedResult,
+      $$ResultsTableFilterComposer,
+      $$ResultsTableOrderingComposer,
+      $$ResultsTableAnnotationComposer,
+      $$ResultsTableCreateCompanionBuilder,
+      $$ResultsTableUpdateCompanionBuilder,
+      (RecordedResult, BaseReferences<_$PhoneStore, $ResultsTable, RecordedResult>),
+      RecordedResult,
+      PrefetchHooks Function()
+    >;
+
+class $PhoneStoreManager {
+  final _$PhoneStore _db;
+  $PhoneStoreManager(this._db);
+  $$AccountsTableTableManager get accounts => $$AccountsTableTableManager(_db, _db.accounts);
+  $$DaysTableTableManager get days => $$DaysTableTableManager(_db, _db.days);
+  $$ResultsTableTableManager get results => $$ResultsTableTableManager(_db, _db.results);
+}
