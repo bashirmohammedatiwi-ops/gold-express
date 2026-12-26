@@ -112,6 +112,14 @@ function Block({ block, language }: { block: GuideBlock; language: GuideLanguage
           <Words text={block.text} />
         </p>
       );
+    case "link":
+      return (
+        <p className="px-5">
+          <a href={block.url} className={textLink}>
+            {block.label}
+          </a>
+        </p>
+      );
     case "list":
       return (
         <ul className="flex list-disc flex-col gap-2 ps-10 pe-5 marker:text-gold">

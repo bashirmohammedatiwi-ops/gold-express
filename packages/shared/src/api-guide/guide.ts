@@ -18,6 +18,7 @@ import { API_ROUTES, type Both, type GuideLanguage } from "./routes.ts";
 
 export type GuideBlock =
   | { kind: "text"; text: string }
+  | { kind: "link"; label: string; url: string }
   | { kind: "list"; items: string[] }
   | { kind: "table"; head: string[]; rows: string[][] }
   | { kind: "code"; examples: { label: string; code: string }[] };
@@ -82,6 +83,47 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
   });
 
   return [
+    {
+      id: "woocommerce",
+      title: say("متجر WooCommerce، بلا برمجة", "WooCommerce shops, without code"),
+      blocks: [
+        text(
+          "الإضافة ترسل طلبات متجرك شحنات وحدها، وتعرض أجرة كل منطقة في صفحة الدفع، وتحدّث الطلب عند تسليمه. تحتاج WordPress 6.7 وPHP 8.1 أو أحدث.",
+          "The plugin sends your shop's orders as shipments, shows each area's fee at checkout, and updates the order when it is delivered. It needs WordPress 6.7 and PHP 8.1 or newer.",
+        ),
+        {
+          kind: "link",
+          label: say("نزّل الإضافة", "Download the plugin"),
+          url: `${origin}/v1/woocommerce/dahab-express.zip`,
+        },
+        list(
+          [
+            "في لوحة WordPress: إضافات، ثم أضف جديداً، ثم ارفع الملف كما نزل وفعّلها.",
+            "In WordPress open Plugins, then Add New, then upload the file as it is and activate it.",
+          ],
+          [
+            "في تطبيق التاجر: حسابي، ثم «الربط مع أنظمتك»، ثم أنشئ مفتاحاً تجريبياً لمتجر وانسخه.",
+            "In the merchant app open My account, then «الربط مع أنظمتك» (Integration), create a test key for a store and copy it.",
+          ],
+          [
+            "في متجرك: WooCommerce، ثم الإعدادات، ثم التكامل، ثم «ذهب اكسبرس». الصق المفتاح واحفظ.",
+            "In your shop open WooCommerce, then Settings, then Integration, then Dahab Express. Paste the key and save.",
+          ],
+          [
+            "اطلب من متجرك طلباً واحداً كأنك زبون. تجده في صفحة الطلبات ومعه رقم يبدأ بـTEST.",
+            "Order something from your own shop. The orders page shows it with a number that starts with TEST.",
+          ],
+          [
+            "إذا أعجبك الصق المفتاح الحقيقي مكان التجريبي.",
+            "When you are happy, paste the live key in place of the test key.",
+          ],
+        ),
+        text(
+          "متجر آخر أو نظام كتبته بنفسك؟ أرسل ما بعد هذا إلى مبرمجك.",
+          "Another shop system, or your own? The rest of this page is for your developer.",
+        ),
+      ],
+    },
     {
       id: "start",
       title: say("البداية", "Start"),
@@ -283,6 +325,8 @@ function blockText(block: GuideBlock): string {
   switch (block.kind) {
     case "text":
       return block.text;
+    case "link":
+      return `[${block.label}](${block.url})`;
     case "list":
       return block.items.map((item) => `- ${item}`).join("\n");
     case "table":

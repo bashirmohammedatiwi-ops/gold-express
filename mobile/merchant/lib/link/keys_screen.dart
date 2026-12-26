@@ -38,7 +38,7 @@ class KeysScreen extends ConsumerWidget {
                 const _HowItStarts()
               else
                 AppCard.rows([for (final key in list.keys) KeyRow(key)]),
-              AppCard.rows([GuideRow(list.guideUrl)]),
+              AppCard.rows([ShopPluginRow(list.guideUrl), GuideRow(list.guideUrl)]),
             ],
           ),
         ),

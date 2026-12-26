@@ -59,6 +59,21 @@ class SecretScreen extends StatelessWidget {
   );
 }
 
+/// الإضافة تُركّب من حاسبة، فيرسل رابطها إلى نفسه
+class ShopPluginRow extends StatelessWidget {
+  const ShopPluginRow(this.guideUrl, {super.key});
+  final String guideUrl;
+
+  @override
+  Widget build(BuildContext context) => LineRow(
+    title: 'متجرك على WooCommerce؟',
+    note: 'اربطه بنفسك بلا مبرمج. افتح الرابط من حاسبتك',
+    mark: const Icon(LucideIcons.store),
+    aside: const Icon(LucideIcons.share2, size: 21),
+    onTap: () => SharePlus.instance.share(ShareParams(text: '$guideUrl#woocommerce')),
+  );
+}
+
 /// رابط الدليل يرسله صاحب الحساب إلى من يربط نظامه
 class GuideRow extends StatelessWidget {
   const GuideRow(this.url, {super.key});
