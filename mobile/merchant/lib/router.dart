@@ -16,6 +16,10 @@ import 'help/help_screen.dart';
 import 'help/problem_screen.dart';
 import 'help/ticket_screen.dart';
 import 'home/home_screen.dart';
+import 'link/key_log_screen.dart';
+import 'link/key_screen.dart';
+import 'link/keys_screen.dart';
+import 'link/new_key_screen.dart';
 import 'money/money_screen.dart';
 import 'money/place_screen.dart';
 import 'money/statement_screen.dart';
@@ -179,6 +183,30 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
         path: 'rules',
         parentNavigatorKey: over,
         builder: (context, state) => const RulesScreen(),
+      ),
+      GoRoute(
+        path: 'link',
+        parentNavigatorKey: over,
+        builder: (context, state) => const KeysScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            parentNavigatorKey: over,
+            builder: (context, state) => const NewKeyScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            parentNavigatorKey: over,
+            builder: (context, state) => KeyScreen(_id(state) ?? 0),
+            routes: [
+              GoRoute(
+                path: 'log',
+                parentNavigatorKey: over,
+                builder: (context, state) => KeyLogScreen(_id(state) ?? 0),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: 'team',

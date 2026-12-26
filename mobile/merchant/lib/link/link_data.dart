@@ -1,0 +1,30 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+const keysPath = '/merchant-app/keys';
+String keyPath(int id, String rest) => '$keysPath/$id/$rest';
+
+final keysProvider = FutureProvider.autoDispose<KeyList>((ref) async {
+  ref.refreshWhileShown();
+  return KeyList.fromJson(await ref.read(apiProvider).get(keysPath));
+});
+
+/// أين يستقبل نظامه إشعاراتنا. null إذا لم يكتب عنواناً
+final webhookProvider = FutureProvider.autoDispose.family<Webhook?, int>((ref, id) async {
+  ref.refreshWhileShown(every: const Duration(seconds: 15));
+  final webhook = await ref.read(apiProvider).getIfAny(keyPath(id, 'webhook'));
+  return webhook == null ? null : Webhook.fromJson(webhook);
+});
+
+final keyLogProvider = FutureProvider.autoDispose.family<KeyLog, int>((ref, id) async {
+  // من يجرّب ينتظر أمامه أن يصل
+  ref.refreshWhileShown(every: const Duration(seconds: 4));
+  return KeyLog.fromJson(await ref.read(apiProvider).get(keyPath(id, 'log')));
+});
+
+/// حال المفتاح بجملة، ولونها
+(Tone, String) stateOfKey(MerchantKey key) => switch (key) {
+  MerchantKey(pausedAt: _?) => (Tone.bad, 'أوقفناه مؤقتاً لاستعمال غير معتاد'),
+  MerchantKey(:final lastUsedAt?) => (Tone.good, 'آخر استعمال: ${formatMoment(lastUsedAt)}'),
+  _ => (Tone.neutral, 'لم يُستعمل بعد'),
+};

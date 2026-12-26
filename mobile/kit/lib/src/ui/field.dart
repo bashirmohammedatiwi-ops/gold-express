@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../format.dart';
 import 'theme.dart';
 
-enum FieldKind { text, phone, password, code, amount, count, serial }
+enum FieldKind { text, phone, password, code, amount, count, serial, link }
 
 /// حقل باسمه فوقه وخطئه تحته. الأرقام تُقبل بلوحة عربية وتُكتب من اليسار
 class AppField extends StatelessWidget {
@@ -70,6 +70,8 @@ class AppField extends StatelessWidget {
               FieldKind.text => lines > 1 ? TextInputType.multiline : TextInputType.text,
               FieldKind.password => TextInputType.visiblePassword,
               FieldKind.phone => TextInputType.phone,
+              // لوحة الروابط بلا سطر جديد
+              FieldKind.link => lines > 1 ? TextInputType.multiline : TextInputType.url,
               FieldKind.code ||
               FieldKind.amount ||
               FieldKind.count ||

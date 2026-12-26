@@ -67,8 +67,8 @@ class Loaded<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (value) {
-    // ما قُرئ من قبل يبقى ظاهراً أثناء التجديد
-    AsyncValue(:final value?) => builder(value),
+    // ما قُرئ من قبل يبقى ظاهراً أثناء التجديد. وقد يكون المقروء null
+    AsyncValue(hasValue: true, :final value) => builder(value as T),
     AsyncValue(:final error?) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(

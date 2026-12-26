@@ -1,0 +1,55 @@
+import { expect, test } from "@playwright/test";
+import { OWNER, Phone } from "./phone.ts";
+
+test("صاحب الحساب يربط متجره: مفتاح تجريبي، وتجربة، ثم مفتاح حقيقي برمز", async ({ browser }) => {
+  const owner = await Phone.signedIn(browser, OWNER);
+  await owner.tap("حسابي");
+  await owner.tap(/الربط مع أنظمتك/);
+  await owner.sees("كيف تبدأ؟");
+  await owner.shot("link-empty");
+  await owner.tap("مفتاح جديد");
+  await owner.write("اسمه", "متجر الموقع");
+  await owner.shot("link-new");
+  await owner.tap("أنشئ المفتاح");
+  await owner.sees(/_test_/);
+  await owner.shot("link-secret");
+  await owner.tap("حفظته");
+  await owner.tap("جرّب الآن");
+  await owner.sees(/سُلّمت الشحنة التجريبية/);
+  await owner.shot("link-key");
+
+  await owner.tap(/أضف عنوان الإشعارات/);
+  await owner.write("العنوان من مبرمجك", "http://10.0.0.1/hook");
+  await owner.tap("احفظ");
+  await owner.sees(/https/);
+  await owner.shot("link-address");
+  await owner.write("العنوان من مبرمجك", "https://shop.example/dahab");
+  await owner.tap("احفظ");
+  await owner.sees(/^whsec_/);
+  await owner.tap("حفظته");
+  await expect(owner.page.getByLabel(/لم يصل شيء بعد/).first()).toBeVisible();
+  await owner.shot("link-webhook");
+  await owner.tap("جرّب الآن");
+  await owner.tap("افتح السجل");
+  await expect(owner.page.getByText(/وصلت الفرع الذي يوصلها/).first()).toBeVisible({
+    timeout: 12_000,
+  });
+  await owner.shot("link-log");
+  await owner.back();
+  await owner.back();
+
+  await owner.tap("مفتاح جديد");
+  await owner.write("اسمه", "نظام المخزن");
+  await owner.tap("حقيقي");
+  await owner.tap("إعدادات أخرى");
+  await owner.shot("link-live");
+  await owner.tap("أنشئ المفتاح");
+  await owner.write("الرمز الذي وصل هاتفك الآن", await owner.nextCode());
+  await owner.tap("أوافق");
+  await owner.sees(/_live_/);
+  await owner.tap("حفظته");
+  await expect(owner.page.getByText("جرّب الآن")).toHaveCount(0);
+  await owner.back();
+  await owner.sees(/نظام المخزن/);
+  await owner.shot("link-keys");
+});

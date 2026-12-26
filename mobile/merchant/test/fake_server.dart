@@ -16,7 +16,7 @@ import 'package:merchant/main.dart';
 /// هاتف لم يُحفظ فيه شيء
 void startEmptyPhone() => FlutterSecureStorage.setMockInitialValues({});
 
-typedef Answer = Object Function(Json body);
+typedef Answer = Object? Function(Json body);
 
 class Refusal {
   const Refusal(this.status, this.code, this.message, [this.fields = const {}]);
@@ -52,8 +52,9 @@ class FakeServer {
     };
     received.add((call, body));
     queries[call] = request.url.queryParameters;
-    final answer = (answers[call] ?? firstReads[call])?.call(body);
-    if (answer == null) fail('no answer for $call');
+    final reply = answers[call] ?? firstReads[call];
+    if (reply == null) fail('no answer for $call');
+    final answer = reply(body);
     if (answer is Uint8List) return http.Response.bytes(answer, 200);
     final (status, content) = answer is Refusal
         ? (answer.status, {'code': answer.code, 'message': answer.message, 'fields': answer.fields})

@@ -1,0 +1,229 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_server.dart';
+
+Json apiKey({int id = 5, String mode = 'test', Json over = const {}}) => {
+  'id': id,
+  'name': 'متجر الموقع',
+  'mode': mode,
+  'work': 'store',
+  'powers': ['fee.read'],
+  'stores': null,
+  'addresses': <String>[],
+  'tail': 'x7Qa',
+  'createdAt': '2026-12-26T07:00:00Z',
+  'lastUsedAt': null,
+  'oldWorksUntil': null,
+  'pausedAt': null,
+  ...over,
+};
+
+Json webhook({String state = 'works', Json over = const {}}) => {
+  'url': 'https://shop.example/hook',
+  'state': state,
+  'waiting': 0,
+  'lastOkAt': '2026-12-26T07:00:00Z',
+  'failingSince': null,
+  'oldSecretUntil': null,
+  ...over,
+};
+
+Json delivery({required int id, required String status, String? error}) => {
+  'id': id,
+  'at': '2026-12-26T07:00:00Z',
+  'type': 'shipment.delivered',
+  'status': status,
+  'attempts': 1,
+  'number': 'T100',
+  'httpStatus': error == null ? 200 : 500,
+  'error': error,
+  'ms': 20,
+  'nextAt': null,
+};
+
+void main() {
+  setUp(startEmptyPhone);
+
+  FakeServer serverWith(List<Json> Function() keys, [Map<String, Answer> more = const {}]) =>
+      FakeServer({
+        'GET /me': (_) => me(),
+        'GET /keys': (_) => {'keys': keys(), 'guideUrl': 'https://dahab.test/developers'},
+        ...more,
+      });
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> open(WidgetTester tester, FakeServer server) async {
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('حسابي'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'الربط مع أنظمتك');
+  }
+
+  testWidgets('أول مفتاح تجريبي: بلا رمز، ويظهر مرة واحدة ويُنسخ', (tester) async {
+    final keys = <Json>[];
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
+      call,
+    ) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    final server = serverWith(() => keys, {
+      'POST /keys': (_) {
+        keys.add(apiKey());
+        return {'key': apiKey(), 'secret': 'dhb_test_secret'};
+      },
+      'GET /keys/5/webhook': (_) => null,
+    });
+    await open(tester, server);
+    expect(find.text('كيف تبدأ؟'), findsOneWidget);
+    await tap(tester, 'مفتاح جديد');
+    expect(find.text('محاسبة'), findsNothing);
+    await tester.enterText(find.byType(TextField).first, 'متجر الموقع');
+    await tester.pump();
+    await tap(tester, 'أنشئ المفتاح');
+    expect(server.lastTo('POST /keys'), {
+      'name': 'متجر الموقع',
+      'mode': 'test',
+      'work': 'store',
+      'powers': <String>[],
+      'storeIds': null,
+      'addresses': <String>[],
+    });
+    expect(find.text('dhb_test_secret'), findsOneWidget);
+    await tap(tester, 'انسخه');
+    expect(copied, 'dhb_test_secret');
+    await tap(tester, 'حفظته');
+    expect(find.text('dhb_test_secret'), findsNothing);
+    expect(find.text('أضف عنوان الإشعارات'), findsOneWidget);
+  });
+
+  testWidgets('الحقيقي: رمز على الهاتف، ومتجر واحد، وعنوان خاطئ يُقال تحته', (tester) async {
+    final server = serverWith(() => [apiKey(mode: 'live')], {
+      'POST /owner-code': (_) => {'ok': true},
+      'POST /keys': (body) => switch (body) {
+        {'addresses': ['خطأ']} => const Refusal(422, 'invalid', 'خطأ', {
+          'addresses.0': 'عنوان السيرفر غير صحيح',
+        }),
+        {'code': _} => {'key': apiKey(mode: 'live'), 'secret': 'dhb_live_secret'},
+        _ => const Refusal(409, 'code_needed', 'يحتاج رمزاً'),
+      },
+    });
+    await open(tester, server);
+    await tap(tester, 'مفتاح جديد');
+    await tester.enterText(find.byType(TextField).first, 'متجر الموقع');
+    await tap(tester, 'حقيقي');
+    await tap(tester, 'إعدادات أخرى');
+    await tap(tester, 'كل المتاجر');
+    await tap(tester, 'المنصور');
+    await tester.enterText(find.byType(TextField).last, 'خطأ');
+    await tester.pump();
+    await tap(tester, 'أنشئ المفتاح');
+    expect(find.text('عنوان السيرفر غير صحيح'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '203.0.113.7\n203.0.113.8');
+    await tester.pump();
+    await tap(tester, 'أنشئ المفتاح');
+    await tester.enterText(find.byType(TextField).last, '222222');
+    await tap(tester, 'أوافق');
+    expect(find.text('dhb_live_secret'), findsOneWidget);
+    final sent = server.lastTo('POST /keys');
+    expect(sent['storeIds'], [2]);
+    expect(sent['addresses'], ['203.0.113.7', '203.0.113.8']);
+    expect(sent['code'], '222222');
+  });
+
+  testWidgets('المال للحساب كله: لا يُسأل عن متجر، والعودة إلى التجريبي تغلقه', (tester) async {
+    final server = serverWith(() => const []);
+    await open(tester, server);
+    await tap(tester, 'مفتاح جديد');
+    await tap(tester, 'حقيقي');
+    await tap(tester, 'إعدادات أخرى');
+    expect(find.text('كل المتاجر'), findsOneWidget);
+    await tap(tester, 'قراءة الكشوف والرصيد');
+    expect(find.text('كل المتاجر'), findsNothing);
+    await tap(tester, 'تجريبي');
+    expect(find.text('قراءة الكشوف والرصيد'), findsNothing);
+    expect(find.text('كل المتاجر'), findsOneWidget);
+  });
+
+  testWidgets('عنوان الإشعارات ثم «جرّب الآن» ثم السجل وإعادة ما فشل', (tester) async {
+    Json? hook;
+    final server = serverWith(() => [apiKey()], {
+      'GET /keys/5/webhook': (_) => hook,
+      'PUT /keys/5/webhook': (_) {
+        hook = webhook();
+        return {'secret': 'whsec_abc'};
+      },
+      'POST /keys/5/try': (_) => {'number': 'T100'},
+      'GET /keys/5/log': (_) => {
+        'requests': [
+          {
+            ...{'id': 1, 'at': '2026-12-26T07:00:00Z', 'method': 'POST', 'path': '/v1/shipments'},
+            ...{'status': 422, 'code': 'invalid_phone', 'note': '0770***0000', 'ms': 9},
+          },
+        ],
+        'deliveries': [
+          delivery(id: 8, status: 'failed', error: 'أجاب السيرفر 500'),
+          delivery(id: 7, status: 'sent'),
+        ],
+      },
+      'POST /keys/5/deliveries/8/resend': (_) => {'ok': true},
+    });
+    await open(tester, server);
+    await tap(tester, 'متجر الموقع');
+    await tap(tester, 'أضف عنوان الإشعارات');
+    await tester.enterText(find.byType(TextField), 'https://shop.example/hook');
+    await tap(tester, 'احفظ');
+    expect(find.text('whsec_abc'), findsOneWidget);
+    await tap(tester, 'حفظته');
+    expect(find.text('يعمل'), findsOneWidget);
+    await tap(tester, 'جرّب الآن');
+    expect(find.text('سُلّمت الشحنة التجريبية'), findsOneWidget);
+    await tap(tester, 'افتح السجل');
+    expect(find.text('لم يصل: أجاب السيرفر 500'), findsOneWidget);
+    await tester.tap(find.text('أعد إرساله').first);
+    await tester.pumpAndSettle();
+    expect(server.received.last.$1, 'GET /keys/5/log');
+    await tap(tester, 'أرسل إلينا');
+    expect(find.textContaining('رُفض: invalid_phone'), findsOneWidget);
+  });
+
+  testWidgets('أوقفناه لاستعمال غريب: يعيده صاحبه، أو يوقفه نهائياً بعد سؤال', (tester) async {
+    var keys = [
+      apiKey(mode: 'live', over: {'pausedAt': '2026-12-26T07:00:00Z'}),
+    ];
+    final server = serverWith(() => keys, {
+      'GET /keys/5/webhook': (_) =>
+          webhook(state: 'paused', over: {'failingSince': '2026-12-23T07:00:00Z', 'waiting': 40}),
+      'POST /keys/5/webhook/resume': (_) => {'ok': true},
+      'POST /keys/5/resume': (_) {
+        keys = [apiKey(mode: 'live')];
+        return {'ok': true};
+      },
+      'POST /keys/5/stop': (_) {
+        keys = [];
+        return {'ok': true};
+      },
+    });
+    await open(tester, server);
+    await tap(tester, 'متجر الموقع');
+    expect(find.textContaining('وينتظر 40'), findsOneWidget);
+    await tap(tester, 'أعده');
+    await tap(tester, 'أعده للعمل');
+    expect(find.text('أعده للعمل'), findsNothing);
+    expect(find.text('جرّب الآن'), findsNothing);
+    await tap(tester, 'أوقفه نهائياً');
+    await tap(tester, 'أوقفه');
+    expect(find.text('كيف تبدأ؟'), findsOneWidget);
+  });
+}

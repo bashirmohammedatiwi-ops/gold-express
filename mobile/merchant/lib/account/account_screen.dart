@@ -54,6 +54,13 @@ class AccountScreen extends ConsumerWidget {
               mark: const Icon(LucideIcons.listChecks),
               onTap: () => context.go('/account/rules'),
             ),
+          if (now.can(MemberPower.accountOwn))
+            LineRow(
+              title: 'الربط مع أنظمتك',
+              note: 'متجرك الإلكتروني يرسل الشحنات وحده',
+              mark: const Icon(LucideIcons.plug),
+              onTap: () => context.go('/account/link'),
+            ),
           if (now.can(MemberPower.shipmentsHandover))
             LineRow(
               title: 'الاستلام والتسليم',
