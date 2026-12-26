@@ -1,9 +1,9 @@
 /** أرقام الأيام من branch_days، وأين تقف الشحنات المفتوحة الآن */
-import type { Standing, Status } from "@dahab/shared";
+import { LATE_HOURS, type Standing } from "@dahab/shared";
 import { and, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { onlyRow, type Tx } from "../../db/client.ts";
 import { branchDays, shipments } from "../../db/schema/index.ts";
-import { IS_LATE, IS_OPEN } from "../../lib/scope.ts";
+import { IS_OPEN } from "../../lib/scope.ts";
 
 export const DAY_FIELDS = [
   "created",
@@ -75,21 +75,10 @@ export function daysOf(tx: Tx, ids: number[], lastDay: string, length: number) {
 /** الشحنات المفتوحة الآن في كل فرع. ما بلا منطقة يُحسب على فرع المصدر لأنه من يصلحه */
 export async function standingsOf(tx: Tx, ids: number[]): Promise<Map<number, Standing>> {
   if (ids.length === 0) return new Map();
-  const count = (condition: SQL) => sql<number>`count(*) filter (where ${condition})::int`;
-  const is = (status: Status) => count(sql`${shipments.status} = ${status}`);
-  const rows = await tx
-    .select({
-      branchId: shipments.currentBranchId,
-      fresh: is("new"),
-      pickedUp: is("picked_up"),
-      atWarehouse: is("at_warehouse"),
-      inTransit: is("in_transit"),
-      outForDelivery: is("out_for_delivery"),
-      late: count(IS_LATE),
-    })
-    .from(shipments)
-    .where(and(inArray(shipments.currentBranchId, ids), IS_OPEN))
-    .groupBy(shipments.currentBranchId);
+  const { rows } = await tx.execute<{ branchId: number } & Omit<Standing, "needsArea">>(sql`
+    select branch_id as "branchId", fresh, picked_up as "pickedUp", at_warehouse as "atWarehouse",
+      in_transit as "inTransit", out_for_delivery as "outForDelivery", late
+    from open_shipments_of(array[${sql.join(ids, sql`, `)}]::integer[], ${LATE_HOURS})`);
   const unplaced = await tx
     .select({ branchId: shipments.originBranchId, n: sql<number>`count(*)::int` })
     .from(shipments)
