@@ -31,3 +31,12 @@ export const createApiGuard =
     }
   };
 export type ApiGuard = ReturnType<typeof createApiGuard>;
+
+/** ما يحرك عملنا الحقيقي: مندوب يخرج، وقضية تُفتح، ومال يُقرأ */
+export const forLiveKeys =
+  (guard: ApiGuard): ApiGuard =>
+  (...anyOf) =>
+  async (request) => {
+    await guard(...anyOf)(request);
+    if (keyOf(request).mode !== "live") throw new ApiProblem(403, "live_key_only");
+  };

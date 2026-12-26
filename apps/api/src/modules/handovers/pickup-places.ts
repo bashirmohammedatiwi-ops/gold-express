@@ -25,14 +25,24 @@ interface Office {
   times: OwnPickupTime[];
 }
 
-export async function pickupPlaces(tx: Tx, member: Member): Promise<OwnPickupPlace[]> {
+export const openPickupsOf = (tx: Tx, member: Member): Promise<Pickup[]> =>
+  readPickups(
+    tx,
+    and(placesOf(member, pickups), isNull(pickups.endedAt)),
+    [asc(pickups.dueAt)],
+    MOST,
+  );
+
+export async function pickupPlaces(
+  tx: Tx,
+  member: Member,
+  open: readonly Pickup[],
+): Promise<OwnPickupPlace[]> {
   const ready = await tx
     .select({ storeId: shipments.storeId, count: sql<number>`count(*)::int` })
     .from(shipments)
     .where(and(shipmentsOfMember(member), eq(shipments.status, "new")))
     .groupBy(shipments.storeId);
-  const isOpen = and(placesOf(member, pickups), isNull(pickups.endedAt));
-  const open = await readPickups(tx, isOpen, [asc(pickups.dueAt)], MOST);
   const used = [...new Set([...ready, ...open].map(({ storeId }) => storeId))];
   // تاجر يبدأ يومه بلا شحنات ولا طلب لا يحتاج اختياراً
   const named = await storesOf(

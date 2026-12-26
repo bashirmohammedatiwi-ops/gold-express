@@ -76,6 +76,46 @@ export const API_ERRORS = {
     ar: "هذا للمفتاح التجريبي وحده",
     en: "Only a test key can do this",
   },
+  live_key_only: {
+    ar: "هذا للمفتاح الحقيقي وحده. التجريبي للشحنات وإشعاراتها",
+    en: "Only a live key can do this. A test key covers shipments and their events",
+  },
+  pickup_time_gone: {
+    ar: "مضى هذا الموعد أو هو عطلة. المواعيد المتاحة في GET /v1/pickups",
+    en: "This time has passed or is a day off. GET /v1/pickups lists the open times",
+  },
+  not_with_us: {
+    ar: "لم نستلم هذه الشحنة، فلا شيء عندنا عنها",
+    en: "We never held this shipment, so there is nothing to report about it",
+  },
+  unknown_shipment: {
+    ar: "لا توجد شحنة بهذا الرقم",
+    en: "There is no shipment with this number",
+  },
+  photos_needed: {
+    ar: "التالفة والناقصة تحتاج صورتين جديدتين لهذه الشحنة، والبضاعة الخطأ صورة. ارفعها في /v1/photos",
+    en: "Damaged and missing goods need two new photos of this shipment, wrong goods need one. Upload them to /v1/photos",
+  },
+  not_a_photo: {
+    ar: "أرسل الصورة نفسها في جسم الطلب: JPEG أو PNG أو WebP، حتى 5 ميغابايت",
+    en: "Send the photo itself as the request body: JPEG, PNG or WebP, up to 5 MB",
+  },
+  daily_limit: {
+    ar: "وصلت حد هذا المفتاح لليوم. أكمل من التطبيق أو اتصل بنا",
+    en: "This key reached its limit for today. Continue in the app or call us",
+  },
+  already_answered: {
+    ar: "انتهى هذا الطلب: أجاب غيرك أو مضى وقته",
+    en: "This request is over: someone answered it, or its time passed",
+  },
+  over_limit: {
+    ar: "التخفيض أكبر من حد المفتاح. أرسل to_owner ليجيب صاحب الحساب",
+    en: "The discount is above this key's limit. Send to_owner so the account owner can answer",
+  },
+  at_owner: {
+    ar: "هذا الطلب عند صاحب الحساب، ويجيب عنه هو",
+    en: "This request is with the account owner, who must answer it",
+  },
   address_not_allowed: {
     ar: "هذا المفتاح لا يعمل من هذا السيرفر",
     en: "This key does not work from this server address",

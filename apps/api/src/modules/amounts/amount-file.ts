@@ -6,7 +6,7 @@ import { amountRequests, merchantMembers } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { TODAY } from "../../lib/today.ts";
-import { IS_WORKING, loadMember } from "../merchant-team/places.ts";
+import { IS_WORKER, loadWorker } from "../merchant-team/places.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { comesBackOf } from "./comes-back.ts";
 
@@ -144,12 +144,12 @@ export const hasApprover = (tx: Tx, row: ShipmentRow, cut: number): Promise<bool
         and(
           eq(merchantMembers.merchantId, row.merchantId),
           ne(merchantMembers.job, "owner"),
-          IS_WORKING,
+          IS_WORKER,
           sql`'amount.approve' = any (${merchantMembers.powers})`,
         ),
       );
     for (const { id } of team) {
-      const member = await loadMember(tx, id);
+      const member = await loadWorker(tx, id);
       if (!member || !sees(member, row)) continue;
       if (!limitPassed(member, await cutsBefore(tx, row.id, id), cut)) return true;
     }

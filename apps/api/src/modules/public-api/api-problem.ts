@@ -79,21 +79,34 @@ const PUBLIC_NAMES: Record<string, string> = {
   governorate: "province",
   codAmount: "cod_amount",
   declaredValue: "declared_value",
+  photoIds: "photo_ids",
+  day: "time",
+};
+/** قيمة رفضتها خدماتنا، ولرفض هذا الحقل عندنا سبب واحد نسميه له */
+const FIELD_CODES: Record<string, ApiErrorCode> = {
+  day: "pickup_time_gone",
+  number: "unknown_shipment",
+  photoIds: "photos_needed",
+  photo: "not_a_photo",
 };
 /** رموز خدماتنا التي لها اسم آخر عنده */
 const PUBLIC_CODES: Record<string, ApiErrorCode> = {
   exports_busy: "busy",
   unauthenticated: "bad_key",
+  many_photos: "daily_limit",
+  many_reports: "daily_limit",
 };
 
 function fromService({ status, code, fields = {} }: AppError): ApiProblem {
-  const known = PUBLIC_CODES[code] ?? (isApiErrorCode(code) ? code : "bad_request");
+  const [first = ""] = Object.keys(fields);
+  const named = code === "invalid" ? FIELD_CODES[first] : undefined;
+  const known = named ?? PUBLIC_CODES[code] ?? (isApiErrorCode(code) ? code : "bad_request");
   const problem = new ApiProblem(status, known);
-  const named = Object.keys(fields).map((field) => ({
+  const wrong = Object.keys(fields).map((field) => ({
     field: PUBLIC_NAMES[field] ?? field,
     code: known,
   }));
-  return Object.assign(problem, { fields: named });
+  return Object.assign(problem, { fields: wrong });
 }
 
 /** أي خطأ حدث، بالشكل الذي يُرسل */

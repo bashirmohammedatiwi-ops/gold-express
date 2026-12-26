@@ -65,6 +65,18 @@ export class PickupsService {
     });
   }
 
+  /** لمن لا يختار الموعد */
+  nearestTime(member: Member, storeId: number | null): Promise<PickupTimeBody> {
+    return this.#db.asMember(member, async (tx) => {
+      assertAt(member, storeId);
+      const branchId = await branchOf(tx, { merchantId: member.merchantId, storeId });
+      const { calendar } = await elevated(tx, () => workplaceOf(tx, branchId));
+      const [nearest] = pickupTimes(new Date(), { calendar });
+      if (!nearest) throw invalidField("day", "لا موعد متاحاً الآن");
+      return nearest;
+    });
+  }
+
   /** التاجر يغيّره قبل أن يخرج المندوب، والفرع في أي وقت */
   moveOwn(member: Member, id: number, time: PickupTimeBody, meta: RequestMeta): Promise<void> {
     return this.#db.asMember(member, async (tx) => {

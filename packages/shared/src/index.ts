@@ -54,6 +54,7 @@ export * from "./contracts/photos.ts";
 export * from "./contracts/pickup-checks.ts";
 export * from "./contracts/prices.ts";
 export * from "./contracts/public-api.ts";
+export * from "./contracts/public-api-work.ts";
 export * from "./contracts/roles.ts";
 export * from "./contracts/scans.ts";
 export * from "./contracts/shipments.ts";

@@ -3,17 +3,29 @@
  * الأسماء بالإنجليزية وبشرطة سفلية، والأخطاء برموز ثابتة: انظر api-errors.ts
  */
 import type { App, Module } from "../../http/module.ts";
+import { AmountWriter } from "../amounts/amount-writer.ts";
+import { OwnAmountsService } from "../amounts/own-amounts.service.ts";
+import { ChangeWriter } from "../changes/change-writer.ts";
+import { PickupsService } from "../handovers/pickups.service.ts";
 import { trackingBase } from "../labels/label-file.ts";
+import { OwnTicketsService } from "../merchant-help/own-tickets.service.ts";
 import type { KeyAuth } from "../merchant-keys/key-auth.ts";
+import { OwnMoneyService } from "../merchant-money/own-money.service.ts";
 import { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
-import { createApiGuard } from "./api-guard.ts";
+import { PhotosService } from "../photos/photos.service.ts";
+import { OperationsService } from "../shipments/operations.service.ts";
+import { createApiGuard, forLiveKeys } from "./api-guard.ts";
 import { learnAreaName } from "./api-place.ts";
 import { ApiProblem, bodyOf, sendProblem } from "./api-problem.ts";
+import { approvalRoutes } from "./approval.routes.ts";
+import { caseRoutes } from "./case.routes.ts";
 import { eventRoutes } from "./event.routes.ts";
 import { LiveShipments } from "./live-shipments.ts";
+import { pickupRoutes } from "./pickup.routes.ts";
 import { placeRoutes } from "./place.routes.ts";
 import { deleteOldRequests, logRequest } from "./request-log.ts";
 import { shipmentRoutes } from "./shipment.routes.ts";
+import { statementRoutes } from "./statement.routes.ts";
 import { testRoutes } from "./test.routes.ts";
 import { deleteOldTests, TestShipments } from "./test-shipments.ts";
 
@@ -21,7 +33,7 @@ const HOUR = 3_600_000;
 
 export const publicApiModule: Module = {
   name: "public-api",
-  register(app, { db, config, events, background }) {
+  register(app, { db, config, events, background, photos: store }) {
     events.onShipment(learnAreaName);
     background.add({ name: "api_log", everyMs: HOUR, run: () => deleteOldRequests(db) });
     background.add({ name: "api_tests", everyMs: HOUR, run: () => deleteOldTests(db) });
@@ -34,6 +46,11 @@ export const publicApiModule: Module = {
     const guard = createApiGuard(db);
     const live = new LiveShipments(db, writer, links);
     const tests = new TestShipments(db, writer, links);
+    const amounts = new OwnAmountsService(
+      db,
+      new AmountWriter(new ChangeWriter(events, new OperationsService(db, events))),
+    );
+    const cases = { db, tickets: new OwnTicketsService(db), photos: new PhotosService(db, store) };
     const shipmentsOf = ({ mode }: KeyAuth) => (mode === "live" ? live : tests);
     app.register(
       async (v1: App) => {
@@ -50,6 +67,11 @@ export const publicApiModule: Module = {
         testRoutes(v1, guard, tests);
         eventRoutes(v1, guard, db);
         placeRoutes(v1, guard, db, writer);
+        const liveOnly = forLiveKeys(guard);
+        pickupRoutes(v1, liveOnly, db, new PickupsService(db));
+        caseRoutes(v1, liveOnly, cases);
+        approvalRoutes(v1, liveOnly, { db, amounts, live });
+        statementRoutes(v1, liveOnly, db, new OwnMoneyService(db));
       },
       { prefix: "/v1" },
     );

@@ -20,7 +20,7 @@ import { AppError, forbidden, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { addEvent as addCaseEvent } from "../cases/case-file.ts";
-import { loadMember } from "../merchant-team/places.ts";
+import { loadWorker } from "../merchant-team/places.ts";
 import { attachPhotos } from "../photos/photo-links.ts";
 import { noticeRepeated } from "../tickets/repeated.ts";
 import { addEvent, backToUs, lockTicket, type TicketRow } from "../tickets/ticket-file.ts";
@@ -62,7 +62,7 @@ export class OwnTicketsService {
 
   report(member: Member, body: OwnProblemBody, meta: RequestMeta): Promise<OwnProblemSent> {
     return this.#db.asMember(member, async (tx) => {
-      const now = await elevated(tx, () => loadMember(tx, member.id));
+      const now = await elevated(tx, () => loadWorker(tx, member.id));
       if (!now || !mayReport(now, body.problem)) {
         throw forbidden("هذه المشكلة يبلّغ عنها صاحب الحساب أو من فُتحت له");
       }

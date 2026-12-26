@@ -56,7 +56,12 @@ export class OwnCompensationsReader {
         branchPhone: branch.phone,
         opensAt: rules.opensAt,
         closesAt: rules.closesAt,
-        decisions: await readOwn(tx, member, await waitsForAnswer(tx, member), MOST_DECISIONS),
+        decisions: await readOwnCompensations(
+          tx,
+          member,
+          await waitsForAnswer(tx, member),
+          MOST_DECISIONS,
+        ),
       };
     });
   }
@@ -68,13 +73,13 @@ export class OwnCompensationsReader {
   ): Promise<OwnCompensationList> {
     const before = cursor ? lt(compensations.id, cursor) : undefined;
     return this.#db.asMember(member, async (tx) =>
-      pageOf(await readOwn(tx, member, before, size + 1), ({ id }) => id, size),
+      pageOf(await readOwnCompensations(tx, member, before, size + 1), ({ id }) => id, size),
     );
   }
 
   get(member: Member, id: number): Promise<OwnCompensation> {
     return this.#db.asMember(member, async (tx) => {
-      const [found] = await readOwn(tx, member, eq(compensations.id, id), 1);
+      const [found] = await readOwnCompensations(tx, member, eq(compensations.id, id), 1);
       if (!found) throw notFound("التعويض");
       return found;
     });
@@ -105,7 +110,7 @@ async function waitsForAnswer(tx: Tx, { merchantId }: Member): Promise<SQL | und
   );
 }
 
-async function readOwn(
+export async function readOwnCompensations(
   tx: Tx,
   member: Member,
   where: SQL | undefined,

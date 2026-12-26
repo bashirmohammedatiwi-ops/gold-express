@@ -26,7 +26,7 @@ import { ownHandover, ownItemsOf, ownRow, readHandovers } from "./handover-view.
 import { objectTo } from "./objections.ts";
 import { placesOf, worksAtAll } from "./own-places.ts";
 import { packingOf } from "./pickup-checks.service.ts";
-import { pickupPlaces } from "./pickup-places.ts";
+import { openPickupsOf, pickupPlaces } from "./pickup-places.ts";
 
 /** أكثر ما ينتظره فريق واحد. متاجر أكثر منها لا تُعرض دفعة واحدة على هاتف */
 const MOST = 200;
@@ -57,7 +57,7 @@ export class OwnHandoversService {
       }
       const confirming = and(placesOf(member, handovers), eq(handovers.status, "confirming"));
       return {
-        places: await pickupPlaces(tx, member),
+        places: await pickupPlaces(tx, member, await openPickupsOf(tx, member)),
         confirms: (await readHandovers(tx, confirming, MOST)).map(ownRow),
         packing: await packingOf(tx, member),
         toCheck: (await readHandovers(tx, and(placesOf(member, handovers), MAY_OBJECT), MOST)).map(

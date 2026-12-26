@@ -1,9 +1,10 @@
 /** أين يعمل الشخص، ومن هو عند تاجره الآن */
 import { INVITE_HOURS, type MemberPower, memberCan } from "@dahab/shared";
-import { and, asc, eq, gt, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { merchantMemberStores, merchantMembers, merchants, stores } from "../../db/schema/index.ts";
 import type { Member, SignedMember } from "../../lib/member.ts";
+import { ownerOf } from "./owner-account.ts";
 
 export type MemberRow = typeof merchantMembers.$inferSelect;
 
@@ -13,6 +14,11 @@ export const inviteEnd = () => new Date(Date.now() + INVITE_HOURS * 3_600_000);
 export const IS_WORKING = and(
   isNotNull(merchantMembers.joinedAt),
   isNull(merchantMembers.stoppedAt),
+);
+/** موظف يعمل، أو مفتاح ربط لم يُوقف: لا دعوة له ولا هاتف */
+export const IS_WORKER = or(
+  IS_WORKING,
+  and(isNull(merchantMembers.phone), isNull(merchantMembers.stoppedAt)),
 );
 /** دعوة تنتظر جوابه. حساب الصاحب يُفعَّل بلا مهلة، فقد سجلناه نحن */
 export const IS_INVITED = and(
@@ -76,13 +82,26 @@ export async function memberFrom(
   };
 }
 
-/** null إذا لم يعد يعمل هناك */
-export async function loadMember(tx: Tx, id: number): Promise<SignedMember | null> {
+async function workerRow(tx: Tx, id: number) {
   const [row] = await tx
     .select({ member: merchantMembers, merchant: merchants })
     .from(merchantMembers)
     .innerJoin(merchants, eq(merchants.id, merchantMembers.merchantId))
-    .where(and(eq(merchantMembers.id, id), IS_WORKING));
+    .where(and(eq(merchantMembers.id, id), IS_WORKER));
+  return row;
+}
+
+/** موظف أو مفتاح ربط، كما هو الآن. الهاتف للمفتاح هاتف صاحب الحساب. null إذا لم يعد يعمل هناك */
+export async function loadWorker(tx: Tx, id: number): Promise<Member | null> {
+  const row = await workerRow(tx, id);
+  if (!row) return null;
+  const phone = row.member.phone ?? (await ownerOf(tx, row.merchant.id)).phone;
+  return memberFrom(tx, row, phone);
+}
+
+/** من له حساب يدخل به. المفتاح لا يدخل، فهو null هنا */
+export async function loadMember(tx: Tx, id: number): Promise<SignedMember | null> {
+  const row = await workerRow(tx, id);
   if (!row) return null;
   const { personId, phone } = row.member;
   if (personId === null || phone === null) return null;
@@ -92,6 +111,6 @@ export async function loadMember(tx: Tx, id: number): Promise<SignedMember | nul
 /** كما هو الآن في القاعدة. طلبه قد يصل بعد أن أُوقف أو أُغلقت عنه الصلاحية */
 export const stillCan = (tx: Tx, memberId: number, power: MemberPower): Promise<boolean> =>
   elevated(tx, async () => {
-    const now = await loadMember(tx, memberId);
+    const now = await loadWorker(tx, memberId);
     return now !== null && memberCan(now, power);
   });

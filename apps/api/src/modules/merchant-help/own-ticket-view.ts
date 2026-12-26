@@ -108,7 +108,7 @@ export function ownStepsFor(row: TicketRow): OwnTicketStep[] {
 /** ما كُتب ليقرأه. البقية تصل بلا ما كتبه الموظف عنها */
 const SAID_TO_HIM: readonly OwnTicketLineKind[] = ["reply", "ask", "solve"];
 
-async function linesOf(tx: Tx, ticketId: number): Promise<OwnTicketLine[]> {
+export async function linesOf(tx: Tx, ticketId: number): Promise<OwnTicketLine[]> {
   const rows = await tx
     .select()
     .from(ticketEvents)
