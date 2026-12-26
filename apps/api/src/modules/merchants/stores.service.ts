@@ -69,6 +69,7 @@ export class StoresService {
     return this.#db.asActor(actor, async (tx) => {
       const [row] = await tx.select().from(stores).where(eq(stores.id, id)).for("update");
       if (!row) throw notFound("المتجر");
+      if (Object.keys(input).length === 0) return;
       if (input.branchId !== undefined) await this.#assertBranch(tx, actor, input.branchId);
       const before = await this.#one(tx, row.merchantId, id);
       await tx.update(stores).set(input).where(eq(stores.id, id));

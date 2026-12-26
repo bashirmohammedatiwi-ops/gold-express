@@ -3,7 +3,7 @@ import { API_ERRORS, type ApiErrorBody, type ApiErrorCode, isApiErrorCode } from
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 import type { z } from "zod";
-import { AppError, fromUniqueViolation } from "../../lib/errors.ts";
+import { AppError, fromDatabase } from "../../lib/errors.ts";
 
 interface FieldProblem {
   field: string;
@@ -115,7 +115,7 @@ function fromService({ status, code, fields = {} }: AppError): ApiProblem {
 /** أي خطأ حدث، بالشكل الذي يُرسل */
 export function asProblem(error: unknown, request: FastifyRequest): ApiProblem {
   if (error instanceof ApiProblem) return error;
-  const ours = error instanceof AppError ? error : fromUniqueViolation(error);
+  const ours = error instanceof AppError ? error : fromDatabase(error);
   if (ours) return fromService(ours);
   if (hasZodFastifySchemaValidationErrors(error)) {
     if (error.validationContext === "params") return new ApiProblem(404, "not_found");

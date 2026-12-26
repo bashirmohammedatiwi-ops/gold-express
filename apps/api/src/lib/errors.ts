@@ -41,11 +41,19 @@ const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   regions_name_unique: ["name", "يوجد إقليم بهذا الاسم"],
 };
 
+const refusalIn = (error: unknown): { code?: string; constraint?: string } =>
+  ((error instanceof Error && error.cause) || error || {}) as object;
+
+/** ما رفضته القاعدة لأن ما أُرسل لا يصح. غيره عطل عندنا */
+export const fromDatabase = (error: unknown): AppError | null =>
+  fromUniqueViolation(error) ??
+  (refusalIn(error).code === "23503"
+    ? new AppError(422, "invalid", "اخترت شيئاً غير موجود. حدّث الصفحة واختر ثانية")
+    : null);
+
 /** يحوّل تعارض القيم الفريدة إلى رسالة على الحقل الصحيح */
 export function fromUniqueViolation(error: unknown): AppError | null {
-  const cause = error instanceof Error && error.cause ? error.cause : error;
-  if (typeof cause !== "object" || cause === null) return null;
-  const { code, constraint } = cause as { code?: string; constraint?: string };
+  const { code, constraint } = refusalIn(error);
   const known = code === "23505" && constraint ? UNIQUE_MESSAGES[constraint] : undefined;
   return known ? new AppError(409, "conflict", known[1], { [known[0]]: known[1] }) : null;
 }

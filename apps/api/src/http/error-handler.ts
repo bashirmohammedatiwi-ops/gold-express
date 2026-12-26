@@ -1,10 +1,10 @@
 /** كل خطأ يصل إلى التطبيقات بشكل واحد: رمز، ورسالة للموظف، وحقول */
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
-import { AppError, fromUniqueViolation } from "../lib/errors.ts";
+import { AppError, fromDatabase } from "../lib/errors.ts";
 
 export function handleError(error: unknown, request: FastifyRequest, reply: FastifyReply) {
-  const known = error instanceof AppError ? error : fromUniqueViolation(error);
+  const known = error instanceof AppError ? error : fromDatabase(error);
   if (known) {
     return reply
       .status(known.status)

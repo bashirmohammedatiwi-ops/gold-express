@@ -355,6 +355,23 @@ describe("مدخلات غريبة", () => {
     }
   });
 
+  test("اختيار شيء غير موجود، وتعديل بلا أي حقل: جواب واضح لا عطل", async () => {
+    const floor = { kind: "delivery", governorate: "basra", isCenter: true, minFee: 3000 };
+    const nowhere = { ...floor, originBranchId: 2_147_483_647 };
+    expect(await status(adminCookie, "PUT", "/api/price-floors", nowhere)).toBe(422);
+    const merchant = { name: "متجر", phone: "07809999999", branchId: w.najaf.id };
+    const rest = { address: null, goodsType: null, allowOpen: true };
+    const opened = await w.call(adminCookie, "POST", "/api/merchants", { ...merchant, ...rest });
+    const store = { name: "الرئيسي", branchId: w.najaf.id, address: null };
+    const made = await w.call(
+      adminCookie,
+      "POST",
+      `/api/merchants/${opened.json().id}/stores`,
+      store,
+    );
+    expect(await status(adminCookie, "PATCH", `/api/stores/${made.json().id}`, {})).toBe(200);
+  });
+
   test("المحارف المخفية تُنظف، والاسم المكون منها وحدها مرفوض", async () => {
     const res = await w.call(adminCookie, "POST", "/api/regions", {
       name: "إقليم\u0000 \u200bجديد\u202e",
