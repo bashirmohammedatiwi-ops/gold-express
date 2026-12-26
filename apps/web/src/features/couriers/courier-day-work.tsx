@@ -123,6 +123,11 @@ function Closing({ day }: { day: CourierDay }) {
           معه {formatNumber(blockers.taken)} من التجار. يمسحها المخزن قبل أن يُقفل يومه.
         </Notice>
       )}
+      {day.withoutPlace > 0 && (
+        <Notice tone="warn">
+          {formatNumber(day.withoutPlace)} سلّمها بلا موقع. افتح إعدادات هاتفه واسمح للتطبيق بموقعه.
+        </Notice>
+      )}
       {shown > 0 && (
         <Notice tone="warn">
           مسح المندوب {formatNumber(shown)} بهاتفه. عدّها أمامك قبل أن تؤكد، والتأكيد باسمك.

@@ -126,7 +126,9 @@ test("الزبون لم يصله الرمز: رمز بديل في المكالم
   await phone.post(`/api/couriers/${courierId}/day/accept`, {
     data: { count, amount: offer.amount },
   });
-  const { number } = stops.find((stop: CourierStop) => stop.proof.need === "code");
+  const { number, codAmount }: CourierStop = stops.find(
+    (stop: CourierStop) => stop.proof.need === "code",
+  );
   const code = `/api/courier-app/stops/${number}/code`;
   await phone.post(code, { data: { to: "customer" } });
   expect((await phone.post(`${code}/help`)).status()).toBe(200);
@@ -146,5 +148,18 @@ test("الزبون لم يصله الرمز: رمز بديل في المكالم
   expect(await typed.json()).toEqual({ need: "code", code: "substitute" });
   await page.goto(`/shipments/${number}`);
   await expect(proof).toContainText("أصدره");
+
+  const at = new Date().toISOString();
+  const result = {
+    ...{ requestId: crypto.randomUUID(), number, result: "deliver", collected: codAmount },
+    ...{ at, knownAt: at, photos: [crypto.randomUUID()], lat: 32.0167, lng: 44.3412 },
+  };
+  const data = { sentAt: at, results: [result] };
+  expect(await (await phone.post("/api/courier-app/results", { data })).json()).toMatchObject([
+    { outcome: "saved" },
+  ]);
+  await page.reload();
+  await expect(proof).toContainText("أول مرة نعرف مكان هذا الزبون");
+  await expect(proof.getByRole("link", { name: "مكان التسليم على الخريطة" })).toBeVisible();
   await shot(page, "shipment-proof", true);
 });

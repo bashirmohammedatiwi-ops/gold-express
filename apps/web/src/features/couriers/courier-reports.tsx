@@ -8,6 +8,7 @@ import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
 import { Button, ButtonLink, Panel, PanelTitle, textLink } from "@/components/ui";
 import { formatMoment, formatMoney } from "@/lib/format";
+import { mapOf } from "@/lib/map";
 import { caseReportsQuery, waitingReportsQuery } from "@/lib/work-queries";
 
 /** مندوب في خطر أو توقف في الطريق: يتصل به الفرع، ثم يكتب له الرد */
@@ -114,12 +115,7 @@ function Place({ report: { lat, lng, kind } }: { report: CourierReport }) {
     return WAITING_REPORTS.includes(kind) ? <p className="text-muted">لم يصل موقعه</p> : null;
   }
   return (
-    <ButtonLink
-      href={`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`}
-      target="_blank"
-      rel="noreferrer"
-      variant="secondary"
-    >
+    <ButtonLink href={mapOf({ lat, lng })} target="_blank" rel="noreferrer" variant="secondary">
       <MapPin aria-hidden className="size-4.5" />
       موقعه على الخريطة
     </ButtonLink>

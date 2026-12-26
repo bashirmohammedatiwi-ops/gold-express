@@ -4,8 +4,9 @@ import {
   shipmentChanges,
   shipmentEventLabel,
 } from "@dahab/shared";
-import { Panel, PanelTitle } from "@/components/ui";
+import { Panel, PanelTitle, textLink } from "@/components/ui";
 import { formatMoment } from "@/lib/format";
+import { mapOf } from "@/lib/map";
 
 /** كل ما حدث للشحنة، الأحدث أولاً */
 export function ShipmentEvents({ events }: { events: ShipmentEvent[] }) {
@@ -24,6 +25,11 @@ export function ShipmentEvents({ events }: { events: ShipmentEvent[] }) {
                 {[event.actorName, event.branchName].filter(Boolean).join("، ")}
               </p>
               {event.note && <p className="mt-1 wrap-anywhere">{event.note}</p>}
+              {event.place && (
+                <a href={mapOf(event.place)} target="_blank" rel="noreferrer" className={textLink}>
+                  مكان المندوب
+                </a>
+              )}
               <Changes details={event.details} />
             </div>
             <time dateTime={event.at} className="text-xs text-muted">
