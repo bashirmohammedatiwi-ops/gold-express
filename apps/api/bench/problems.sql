@@ -25,6 +25,22 @@ insert into case_events (case_id, kind, actor_id, actor_name, note, created_at)
 select c.id, e.kind, c.opened_by, c.opened_by_name, 'حدث في القضية', c.created_at
 from cases c, (values ('opened'), ('note'), ('closed')) e (kind);
 
+-- تعويض لكل تالفة: ما في آخر أسبوع ينتظر جواب تاجره، وما قبله مدفوع
+insert into compensations (case_id, shipment_id, merchant_id, merchant_name, branch_id, status, reason,
+  basis, amount, paid_amount, note, proposed_by_name, created_at, needed_scope, needed_people,
+  approved_at, pay_by, paid_at, ended_at)
+select c.id, c.shipment_id, c.merchant_id, m.name, c.branch_id,
+  case when is_recent then 'approved' else 'paid' end, 'partial', 'invoice', 50000,
+  case when is_recent then 0 else 50000 end, 'فاتورة الشراء', 'متابعة', c.created_at, 'branch', 1,
+  c.created_at, c.created_at + interval '7 days', case when not is_recent then c.created_at end,
+  case when not is_recent then c.created_at end
+from cases c join merchants m on m.id = c.merchant_id,
+  lateral (select c.created_at > now() - interval '7 days') o (is_recent)
+where c.kind = 'damaged_at_door';
+insert into compensation_steps (compensation_id, step, round, amount, actor_name, note, created_at)
+select c.id, s.step, 0, 50000, 'مدير', 'التلف حدث عندنا', c.created_at
+from compensations c, (values ('propose'), ('approve')) s (step);
+
 insert into follow_ups (shipment_id, branch_id, kind, rank, party, created_at, closed_at, outcome)
 select id, branch_id, 'no_answer', 3, 'customer', at,
   case when at <= now() - interval '1 day' then at + interval '3 hours' end,

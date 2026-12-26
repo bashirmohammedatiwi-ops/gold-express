@@ -3,6 +3,8 @@ import { OWN_VIEW_CODES, OWN_VIEWS } from "@dahab/shared";
 import { Events } from "../src/lib/events.ts";
 import type { Member } from "../src/lib/member.ts";
 import { OwnHandoversService } from "../src/modules/handovers/own-handovers.service.ts";
+import { OwnCompensationsReader } from "../src/modules/merchant-help/own-compensations.reader.ts";
+import { OwnTicketsService } from "../src/modules/merchant-help/own-tickets.service.ts";
 import { OwnMoneyService } from "../src/modules/merchant-money/own-money.service.ts";
 import { OwnShipmentsReader } from "../src/modules/merchant-shipments/own-shipments.reader.ts";
 import { OperationsService } from "../src/modules/shipments/operations.service.ts";
@@ -55,4 +57,13 @@ export async function measureMerchantApp() {
   await each("شحنات كشف", () => money.dues(member, { payoutId }));
   await each("الكشوف", () => money.payouts(member, {}));
   await each("ما يصله إذا طلب جزءاً", () => money.offer(member, 5_000_000));
+  const tickets = new OwnTicketsService(db);
+  const compensations = new OwnCompensationsReader(db);
+  await each("المساعدة", () => compensations.help(member));
+  await each("طلباته السابقة", () => tickets.list(member, {}));
+  const [ticket] = (await tickets.list(member, {})).items;
+  await each("فتح طلب", () => tickets.get(member, ticket?.id ?? 0));
+  await each("التعويضات", () => compensations.list(member, {}));
+  const service: Member = { ...member, job: "customer_service", allStores: false };
+  await each("طلبات يراها موظف متجر", () => tickets.list(service, {}));
 }
