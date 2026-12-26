@@ -68,7 +68,7 @@ export class OperationsService {
   ) {
     return this.#db.asActor(actor, async (tx) => {
       const { operation } = input;
-      if (await claimRequest(tx, actor, { id: requestId, operation, number })) {
+      if (await claimRequest(tx, { actorId: actor.id }, { id: requestId, operation, number })) {
         return resultOf(await lockShipment(tx, actor, number));
       }
       const row = await lockShipment(tx, actor, number);

@@ -17,7 +17,7 @@ interface Verdict {
   isNotable: boolean;
 }
 
-const today = () => new Date(`${isoDayOf(new Date())}T00:00:00+03:00`);
+export const startOfToday = () => new Date(`${isoDayOf(new Date())}T00:00:00+03:00`);
 
 /** ينتظر طلبات الموظف نفسه حتى تُحفظ. يُستدعى قبل القراءة والحجز */
 export const lockUser = (tx: Tx, userId: string) =>
@@ -38,7 +38,7 @@ export async function usedToday(tx: Tx, userId: string, exceptId = 0) {
     .where(
       and(
         eq(exportFiles.userId, userId),
-        gte(exportFiles.createdAt, today()),
+        gte(exportFiles.createdAt, startOfToday()),
         isNull(exportFiles.decidedAt),
         isHeld,
         ne(exportFiles.id, exceptId),

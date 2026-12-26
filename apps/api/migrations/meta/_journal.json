@@ -204,6 +204,13 @@
       "when": 1798242240364,
       "tag": "0028_merchant_team",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798244720518,
+      "tag": "0029_merchant_shipments",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,9 @@ import {
   DISCOUNT_PER_DAY,
   DISCOUNT_PER_SHIPMENT,
   errorSchema,
+  GOVERNORATE_CODES,
+  GOVERNORATES,
+  type Governorate,
   INVITE_HOURS,
   JOBS,
   MEMBER_JOBS,
@@ -16,6 +19,19 @@ import {
   memberNowSchema,
   memberPlaceSchema,
   memberStoreSchema,
+  messageReadingSchema,
+  OWN_NEED_CODES,
+  OWN_TONES,
+  OWN_VIEW_CODES,
+  OWN_VIEWS,
+  type OwnView,
+  ownAreaSchema,
+  ownQuoteSchema,
+  ownShipmentCountsSchema,
+  ownShipmentListSchema,
+  ownShipmentSchema,
+  ownShipmentStepSchema,
+  ownShipmentSummarySchema,
   POWER_LABELS,
   teamLogEntry,
   teamLogSchema,
@@ -36,6 +52,14 @@ const MODELS: Record<string, z.ZodType> = {
   Team: teamSchema,
   TeamLog: teamLogEntry,
   TeamLogPage: teamLogSchema,
+  OwnShipmentRow: ownShipmentSummarySchema,
+  OwnShipmentPage: ownShipmentListSchema,
+  OwnShipmentCounts: ownShipmentCountsSchema,
+  OwnShipmentStep: ownShipmentStepSchema,
+  OwnShipment: ownShipmentSchema,
+  OwnArea: ownAreaSchema,
+  OwnQuote: ownQuoteSchema,
+  MessageReading: messageReadingSchema,
 };
 
 const powerLabel = (power: MemberPower): string =>
@@ -58,6 +82,18 @@ const ENUMS: DartEnum[] = [
       optional: (job) => ({ list: "MemberPower", values: JOBS[job as MemberJob].optional }),
     },
   },
+  {
+    name: "Governorate",
+    values: GOVERNORATE_CODES,
+    fields: { label: (code) => GOVERNORATES[code as Governorate] },
+  },
+  {
+    name: "OwnView",
+    values: OWN_VIEW_CODES,
+    fields: { label: (view) => OWN_VIEWS[view as OwnView] },
+  },
+  { name: "OwnTone", values: OWN_TONES, fields: {} },
+  { name: "OwnNeed", values: OWN_NEED_CODES, fields: {} },
 ];
 
 const CONSTANTS = {

@@ -138,6 +138,9 @@ export const AUDIT_ACTIONS = {
   "customer.many_unused_lookups": "بحث كثيراً عن زبائن بلا شحنات",
   "customer.address_refused": "طلب عنوان زبون بلا بحث سابق",
   "shipment.phone_revealed": "كشف رقم الزبون",
+  "own_shipment.created": "أنشأ شحنة",
+  "own_shipment.edited": "عدّل شحنة",
+  "own_shipment.cancelled": "ألغى شحنة",
   "export.downloaded": "نزّل ملفاً",
   "export.asked": "طلب تنزيلاً فوق حد اليوم",
   "export.approved": "وافق على تنزيل فوق الحد",
@@ -254,6 +257,7 @@ export const AUDIT_GROUP_LABELS = {
   price: "الأسعار",
   area: "المناطق",
   shipment: "أرقام الزبائن",
+  own_shipment: "شحنات أدخلها التجار",
   customer: "البحث عن الزبائن",
   export: "تنزيل الملفات",
 } as const;

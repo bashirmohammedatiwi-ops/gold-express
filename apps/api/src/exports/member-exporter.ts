@@ -1,22 +1,54 @@
 /** تنزيل Excel وPDF من تطبيق التاجر، لمن له صلاحيته. كل ملف في سجل فريقه وباسم من نزّله */
-import { EXPORT_FORMATS, type MemberPower, memberCan } from "@dahab/shared";
+import { EXPORT_FORMATS, EXPORT_LIMITS, type MemberPower, memberCan } from "@dahab/shared";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Db } from "../db/client.ts";
+import { type Db, onlyRow, type Tx } from "../db/client.ts";
+import { auditLog } from "../db/schema/index.ts";
 import { metaOf } from "../http/guards.ts";
 import { allowMember, memberOf } from "../http/member-guard.ts";
 import type { App } from "../http/module.ts";
 import { writeAudit } from "../lib/audit.ts";
-import { forbidden } from "../lib/errors.ts";
+import { AppError, forbidden } from "../lib/errors.ts";
 import type { Member } from "../lib/member.ts";
 import { type Content, countRows, documentOf, FORMATS, fits } from "./definition.ts";
 import { sendFile, tooLong } from "./exporter.ts";
+import { startOfToday } from "./limits.ts";
 import type { Renderer } from "./renderer.ts";
 
-interface MemberFile {
+interface MemberFile<Q extends z.ZodObject> {
   name: string;
   /** صلاحية الشاشة نفسها، فوق صلاحية التنزيل */
   power: MemberPower;
-  read: (member: Member, maxRows: number) => Promise<Content>;
+  /** فيه بيانات زبائن، فيدخل في حد اليوم للتاجر كله */
+  hasCustomers?: boolean;
+  query: Q;
+  read: (member: Member, query: z.output<Q>, maxRows: number) => Promise<Content>;
+}
+
+const format = z.enum(EXPORT_FORMATS, "اختر Excel أو PDF");
+
+/** الحد للتاجر كله، فلا يزيد بإضافة موظفين. سجل فريقه هو العدّاد */
+async function assertWithinDay(tx: Tx, merchantId: number, name: string, rows: number) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('merchant_files'), ${merchantId})`);
+  const used = onlyRow(
+    await tx
+      .select({
+        files: sql<number>`count(*)::int`,
+        rows: sql<number>`coalesce(sum((${auditLog.after}->>'rows')::int), 0)::int`,
+      })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.merchantId, merchantId),
+          eq(auditLog.action, "export.downloaded"),
+          eq(auditLog.entityId, name),
+          gte(auditLog.at, startOfToday()),
+        ),
+      ),
+  );
+  if (used.files >= EXPORT_LIMITS.dayFiles || used.rows + rows > EXPORT_LIMITS.dayRows) {
+    throw new AppError(429, "exports_limit", "وصل حسابكم حد التنزيل اليوم. جرّب غداً");
+  }
 }
 
 export class MemberExporter {
@@ -28,33 +60,36 @@ export class MemberExporter {
     this.#renderer = renderer;
   }
 
-  route(app: App, { name, power, read }: MemberFile): void {
+  route<Q extends z.ZodObject>(app: App, file: MemberFile<Q>): void {
+    const { name, power, hasCustomers = false } = file;
     app.get(
       `/api/exports/${name}`,
       {
         onRequest: allowMember("exports.download"),
-        schema: { querystring: z.object({ format: z.enum(EXPORT_FORMATS, "اختر Excel أو PDF") }) },
+        schema: { querystring: file.query.extend({ format }) },
       },
       async (request, reply) => {
         const member = memberOf(request);
         if (!memberCan(member, power)) throw forbidden("ليست لديك صلاحية");
-        const { format } = request.query;
-        const { directRows, label } = FORMATS[format];
-        const content = await read(member, directRows);
+        const query = request.query as z.output<Q> & { format: z.output<typeof format> };
+        const { directRows, label } = FORMATS[query.format];
+        const content = await file.read(member, query, directRows);
         if (!fits(content, directRows)) throw tooLong(label, directRows);
         const { fullName, merchantName, merchantId, branchId } = member;
         const description = { about: [], filters: "", place: merchantName };
         const by = { fullName, at: new Date(), stamp: null };
         const { document, fileName } = documentOf(content, description, by);
-        const { bytes, extension } = await this.#renderer.render(document, format);
-        await this.#db.asMember(member, (tx) =>
-          writeAudit(tx, metaOf(request), {
+        const { bytes, extension } = await this.#renderer.render(document, query.format);
+        const rows = countRows(content);
+        await this.#db.asMember(member, async (tx) => {
+          if (hasCustomers) await assertWithinDay(tx, merchantId, name, rows);
+          await writeAudit(tx, metaOf(request), {
             ...{ actor: null, member, merchantId, branchId },
             action: "export.downloaded",
             entity: { id: name, label: content.title },
-            after: { format: label, rows: countRows(content) },
-          }),
-        );
+            after: { format: label, rows },
+          });
+        });
         return sendFile(reply, { bytes, fileName: `${fileName}.${extension}` });
       },
     );

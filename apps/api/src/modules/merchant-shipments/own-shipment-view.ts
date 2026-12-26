@@ -1,0 +1,157 @@
+/** الشحنة كما يراها التاجر. ما يجري بيننا في الفرع لا يظهر له، والأجرة لمن يحق له */
+import {
+  FAILURE_REASONS,
+  formatDate,
+  memberCan,
+  type OwnNeed,
+  type OwnShipment,
+  type OwnShipmentStep,
+  type OwnShipmentSummary,
+  ownState,
+} from "@dahab/shared";
+import { and, asc, eq, gte, type SQL, sql } from "drizzle-orm";
+import type { Tx } from "../../db/client.ts";
+import { areas, merchantMembers, shipmentEvents, shipments } from "../../db/schema/index.ts";
+import { notFound } from "../../lib/errors.ts";
+import type { Member } from "../../lib/member.ts";
+import { branchNameOf, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
+
+export const IS_COMING_BACK = sql`(${shipments.direction} = 'return'
+  or ${shipments.returnDecidedAt} is not null)`;
+
+/**
+ * ما توقفت عليه وينتظر التاجر. الرقم الخطأ ينتهي بتصحيحه، والعنوان يُمسح تعثره عند تغييره.
+ * المبلغ الأقل من الأجرة يُعرض لمن يراها فقط، قبل الاستلام.
+ */
+export const needOf = (member: Member): SQL<OwnNeed | null> => sql<OwnNeed | null>`case
+  when not ${IS_OPEN} or ${IS_COMING_BACK} then null
+  when exists (select 1 from shipment_changes c where c.shipment_id = "shipments"."id"
+    and c.status = 'stuck' and c.asker = 'merchant') then 'answer'
+  when ${shipments.failureReason} = 'wrong_number' and not exists (
+    select 1 from shipment_changes c where c.shipment_id = "shipments"."id"
+      and c.kind in ('phone', 'phone2') and c.created_at > ${shipments.attemptFailedAt}) then 'phone'
+  when ${shipments.addressFailedAt} is not null then 'address'
+  when ${memberCan(member, "fee.read")} and ${shipments.status} = 'new'
+    and ${shipments.codAmount} > 0 and ${shipments.codAmount} < ${shipments.fee} then 'below_fee'
+end`;
+
+export const summaryFor = (member: Member) => ({
+  row: shipments,
+  areaName: areas.name,
+  need: needOf(member),
+});
+interface Found {
+  row: ShipmentRow;
+  areaName: string | null;
+  need: OwnNeed | null;
+}
+
+export function toOwnSummary({ row, areaName, need }: Found): OwnShipmentSummary {
+  const isWithCourier = row.status === "out_for_delivery" && row.returnDecidedAt === null;
+  return {
+    number: row.number,
+    reference: row.reference,
+    recipientName: row.recipientName,
+    recipientPhone: row.recipientPhone,
+    governorate: row.governorate,
+    areaName,
+    storeName: row.storeName,
+    codAmount: row.codAmount,
+    ...ownState({
+      status: row.status,
+      direction: row.direction,
+      returnDecided: row.returnDecidedAt !== null,
+      failureReason: row.attemptFailedAt && row.failureReason,
+      need,
+      isPostponed: row.postponedTo !== null,
+    }),
+    need,
+    postponedTo: row.postponedTo,
+    courierName: isWithCourier ? row.holderName : null,
+    createdAt: row.createdAt.toISOString(),
+    statusChangedAt: row.statusChangedAt.toISOString(),
+  };
+}
+
+export const mayEdit = (member: Member, row: ShipmentRow): boolean =>
+  row.status === "new" && memberCan(member, "shipments.create");
+
+type EventRow = typeof shipmentEvents.$inferSelect;
+const STEPS: Partial<Record<EventRow["type"], (event: EventRow) => string>> = {
+  create: () => "أُنشئت",
+  edit: () => "عُدّلت بياناتها",
+  change: () => "تغيرت بطلب",
+  cancel: () => "أُلغيت",
+  pick_up: () => "استلمناها منك",
+  warehouse_in: () => "دخلت المخزن",
+  load_transfer: () => "غادرت الفرع",
+  arrive: () => "وصلت الفرع",
+  go_out: () => "خرجت للتوصيل",
+  fail_attempt: ({ reason }) => `لم تُسلَّم: ${reason ? FAILURE_REASONS[reason] : ""}`,
+  postpone: (event) => postponedTo(event),
+  set_date: (event) => postponedTo(event),
+  deliver: ({ status }) => (status === "partially_delivered" ? "سُلّم جزء منها" : "سُلّمت"),
+  force_deliver: () => "سُلّمت",
+  correct_delivery: () => "صُحّح تسليمها، ولم تُسلَّم بعد",
+  cancel_delivery: () => "أُلغي تسليمها، ورجعت إلى المخزن",
+  back_to_warehouse: () => "رجعت إلى المخزن",
+  confirm_return: () => "تأكد أنها راجعة",
+  resend: () => "تُرسل من جديد",
+  return_to_merchant: () => "رجعت إليك",
+  declare_lost: () => "أُعلنت مفقودة أو تالفة",
+  recover: () => "وُجدت",
+};
+const postponedTo = ({ details }: EventRow): string =>
+  typeof details?.postponedTo === "string"
+    ? `موعدها ${formatDate(details.postponedTo)}`
+    : "تغير موعدها";
+
+async function stepsOf(tx: Tx, row: ShipmentRow): Promise<OwnShipmentStep[]> {
+  const events = await tx
+    .select({
+      event: shipmentEvents,
+      branchName: branchNameOf(shipmentEvents.branchId),
+      memberName: merchantMembers.fullName,
+    })
+    .from(shipmentEvents)
+    .leftJoin(merchantMembers, eq(merchantMembers.id, shipmentEvents.memberId))
+    // يحصر القراءة في أقسام ما بعد إنشائها
+    .where(and(eq(shipmentEvents.shipmentId, row.id), gte(shipmentEvents.at, row.createdAt)))
+    .orderBy(asc(shipmentEvents.id));
+  return events.flatMap(({ event, branchName, memberName }) => {
+    const title = STEPS[event.type]?.(event);
+    return title ? [{ at: event.at.toISOString(), title, by: memberName ?? branchName }] : [];
+  });
+}
+
+export async function viewOwnShipment(
+  tx: Tx,
+  member: Member,
+  number: string,
+): Promise<OwnShipment> {
+  const [found] = await tx
+    .select(summaryFor(member))
+    .from(shipments)
+    .leftJoin(areas, eq(areas.id, shipments.areaId))
+    .where(and(eq(shipments.number, number), shipmentsOfMember(member)));
+  if (!found) throw notFound("الشحنة");
+  const { row } = found;
+  const fee = memberCan(member, "fee.read") ? row.fee : null;
+  return {
+    ...toOwnSummary(found),
+    storeId: row.storeId,
+    areaId: row.areaId,
+    address: row.address,
+    recipientPhone2: row.recipientPhone2,
+    declaredValue: row.declaredValue,
+    pieces: row.pieces,
+    description: row.description,
+    notes: row.notes,
+    allowOpen: row.allowOpen,
+    fee,
+    net: fee === null ? null : row.codAmount - fee,
+    steps: await stepsOf(tx, row),
+    mayEdit: mayEdit(member, row),
+  };
+}

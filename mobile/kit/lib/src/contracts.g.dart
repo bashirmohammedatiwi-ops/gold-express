@@ -12,6 +12,7 @@ enum MemberPower {
   exportsDownload('exports.download', 'تنزيل الملفات'),
   moneyUse('money.use', 'المال: يرى مال كل المتاجر ويطلبه'),
   teamManage('team.manage', 'إدارة الفريق'),
+  shipmentsRead('shipments.read', ''),
   shipmentsCreate('shipments.create', ''),
   shipmentsHandover('shipments.handover', ''),
   changesRequest('changes.request', ''),
@@ -25,13 +26,13 @@ enum MemberPower {
 }
 
 enum MemberJob {
-  owner('owner', 'صاحب الحساب', 'كل شيء في الحساب', '', [MemberPower.shipmentsCreate, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen, MemberPower.accountOwn], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.exportsDownload, MemberPower.moneyUse, MemberPower.teamManage]),
-  storeManager('store_manager', 'مدير متجر', 'كل عمل الشحنات في متاجره، والموافقة على المبلغ ضمن حده، وإدارة موظفي متاجره', 'رؤية الكشوف والرصيد، وطلب المال، وقبول التعويض', [MemberPower.shipmentsCreate, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.teamManage]),
-  orderEntry('order_entry', 'إدخال الطلبات', 'إنشاء الشحنات، وتعديلها وإلغاؤها قبل الاستلام، والتتبع', 'الموافقة على مبلغ، ورؤية الأجرة والكشوف', [MemberPower.shipmentsCreate], []),
-  packing('packing', 'تجهيز وتسليم', 'طباعة الملصقات، وطلب الاستلام، وتأكيد العدد مع المندوب، واستلام الرواجع', 'إنشاء شحنة أو تغييرها، ورؤية الكشوف', [MemberPower.shipmentsHandover], []),
-  customerService('customer_service', 'خدمة الزبائن', 'التتبع، وطلب تغيير الموعد أو العنوان، والتذاكر', 'تغيير المبلغ، ورؤية الأجرة والكشوف', [MemberPower.changesRequest, MemberPower.ticketsOpen], []),
+  owner('owner', 'صاحب الحساب', 'كل شيء في الحساب', '', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen, MemberPower.accountOwn], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.exportsDownload, MemberPower.moneyUse, MemberPower.teamManage]),
+  storeManager('store_manager', 'مدير متجر', 'كل عمل الشحنات في متاجره، والموافقة على المبلغ ضمن حده، وإدارة موظفي متاجره', 'رؤية الكشوف والرصيد، وطلب المال، وقبول التعويض', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.teamManage]),
+  orderEntry('order_entry', 'إدخال الطلبات', 'إنشاء الشحنات، وتعديلها وإلغاؤها قبل الاستلام، والتتبع', 'الموافقة على مبلغ، ورؤية الأجرة والكشوف', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate], []),
+  packing('packing', 'تجهيز وتسليم', 'طباعة الملصقات، وطلب الاستلام، وتأكيد العدد مع المندوب، واستلام الرواجع', 'إنشاء شحنة أو تغييرها، ورؤية الكشوف', [MemberPower.shipmentsRead, MemberPower.shipmentsHandover], []),
+  customerService('customer_service', 'خدمة الزبائن', 'التتبع، وطلب تغيير الموعد أو العنوان، والتذاكر', 'تغيير المبلغ، ورؤية الأجرة والكشوف', [MemberPower.shipmentsRead, MemberPower.changesRequest, MemberPower.ticketsOpen], []),
   accountant('accountant', 'محاسب', 'يرى مال كل المتاجر ويطلبه، ويعترض على سطر في الكشف، ويجيب على مبلغ التعويض', 'إنشاء شحنة، والموافقة على مبلغ، وتغيير جهة الدفع', [], [MemberPower.moneyUse, MemberPower.feeRead, MemberPower.exportsDownload]),
-  viewer('viewer', 'مطّلع', 'رؤية شحنات متاجره', 'أي تغيير', [], []),
+  viewer('viewer', 'مطّلع', 'رؤية شحنات متاجره', 'أي تغيير', [MemberPower.shipmentsRead], []),
   unknown('', '', '', '', [], []);
   const MemberJob(this.code, this.label, this.can, this.cannot, this.fixed, this.optional);
   final String code;
@@ -41,6 +42,70 @@ enum MemberJob {
   final List<MemberPower> fixed;
   final List<MemberPower> optional;
   static MemberJob of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum Governorate {
+  baghdad('baghdad', 'بغداد'),
+  basra('basra', 'البصرة'),
+  nineveh('nineveh', 'نينوى'),
+  erbil('erbil', 'أربيل'),
+  sulaymaniyah('sulaymaniyah', 'السليمانية'),
+  duhok('duhok', 'دهوك'),
+  halabja('halabja', 'حلبجة'),
+  kirkuk('kirkuk', 'كركوك'),
+  najaf('najaf', 'النجف'),
+  karbala('karbala', 'كربلاء'),
+  babil('babil', 'بابل'),
+  anbar('anbar', 'الأنبار'),
+  diyala('diyala', 'ديالى'),
+  salahaddin('salahaddin', 'صلاح الدين'),
+  wasit('wasit', 'واسط'),
+  maysan('maysan', 'ميسان'),
+  dhiqar('dhiqar', 'ذي قار'),
+  muthanna('muthanna', 'المثنى'),
+  qadisiyah('qadisiyah', 'القادسية'),
+  unknown('', '');
+  const Governorate(this.code, this.label);
+  final String code;
+  final String label;
+  static Governorate of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum OwnView {
+  needs('needs', 'تحتاجك'),
+  running('running', 'جارية'),
+  returning('returning', 'راجعة'),
+  delivered('delivered', 'سُلّمت'),
+  ended('ended', 'انتهت بلا تسليم'),
+  unknown('', '');
+  const OwnView(this.code, this.label);
+  final String code;
+  final String label;
+  static OwnView of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum OwnTone {
+  plain('plain'),
+  moving('moving'),
+  waiting('waiting'),
+  good('good'),
+  returning('returning'),
+  bad('bad'),
+  unknown('');
+  const OwnTone(this.code);
+  final String code;
+  static OwnTone of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum OwnNeed {
+  phone('phone'),
+  address('address'),
+  answer('answer'),
+  belowFee('below_fee'),
+  unknown('');
+  const OwnNeed(this.code);
+  final String code;
+  static OwnNeed of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
 class ErrorBody {
@@ -236,4 +301,178 @@ class TeamLogPage {
   );
   final List<TeamLog> items;
   final int? nextCursor;
+}
+
+class OwnShipmentRow {
+  const OwnShipmentRow({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt});
+  factory OwnShipmentRow.fromJson(Map<String, dynamic> json) => OwnShipmentRow(
+    number: json['number'] as String,
+    reference: json['reference'] == null ? null : json['reference'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    recipientPhone: json['recipientPhone'] as String,
+    governorate: Governorate.of(json['governorate'] as String),
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    codAmount: (json['codAmount'] as num).toInt(),
+    title: json['title'] as String,
+    tone: OwnTone.of(json['tone'] as String),
+    need: json['need'] == null ? null : OwnNeed.of(json['need'] as String),
+    postponedTo: json['postponedTo'] == null ? null : json['postponedTo'] as String,
+    courierName: json['courierName'] == null ? null : json['courierName'] as String,
+    createdAt: json['createdAt'] as String,
+    statusChangedAt: json['statusChangedAt'] as String,
+  );
+  final String number;
+  final String? reference;
+  final String? recipientName;
+  final String recipientPhone;
+  final Governorate governorate;
+  final String? areaName;
+  final String? storeName;
+  final int codAmount;
+  final String title;
+  final OwnTone tone;
+  final OwnNeed? need;
+  final String? postponedTo;
+  final String? courierName;
+  final String createdAt;
+  final String statusChangedAt;
+}
+
+class OwnShipmentPage {
+  const OwnShipmentPage({required this.items, required this.nextCursor});
+  factory OwnShipmentPage.fromJson(Map<String, dynamic> json) => OwnShipmentPage(
+    items: [for (final one in json['items'] as List<dynamic>) OwnShipmentRow.fromJson(one as Map<String, dynamic>)],
+    nextCursor: json['nextCursor'] == null ? null : (json['nextCursor'] as num).toInt(),
+  );
+  final List<OwnShipmentRow> items;
+  final int? nextCursor;
+}
+
+class OwnShipmentCounts {
+  const OwnShipmentCounts({required this.needs, required this.running, required this.returning, required this.deliveredToday});
+  factory OwnShipmentCounts.fromJson(Map<String, dynamic> json) => OwnShipmentCounts(
+    needs: (json['needs'] as num).toInt(),
+    running: (json['running'] as num).toInt(),
+    returning: (json['returning'] as num).toInt(),
+    deliveredToday: (json['deliveredToday'] as num).toInt(),
+  );
+  final int needs;
+  final int running;
+  final int returning;
+  final int deliveredToday;
+}
+
+class OwnShipmentStep {
+  const OwnShipmentStep({required this.at, required this.title, required this.by});
+  factory OwnShipmentStep.fromJson(Map<String, dynamic> json) => OwnShipmentStep(
+    at: json['at'] as String,
+    title: json['title'] as String,
+    by: json['by'] == null ? null : json['by'] as String,
+  );
+  final String at;
+  final String title;
+  final String? by;
+}
+
+class OwnShipment {
+  const OwnShipment({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.mayEdit});
+  factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
+    number: json['number'] as String,
+    reference: json['reference'] == null ? null : json['reference'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    recipientPhone: json['recipientPhone'] as String,
+    governorate: Governorate.of(json['governorate'] as String),
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    codAmount: (json['codAmount'] as num).toInt(),
+    title: json['title'] as String,
+    tone: OwnTone.of(json['tone'] as String),
+    need: json['need'] == null ? null : OwnNeed.of(json['need'] as String),
+    postponedTo: json['postponedTo'] == null ? null : json['postponedTo'] as String,
+    courierName: json['courierName'] == null ? null : json['courierName'] as String,
+    createdAt: json['createdAt'] as String,
+    statusChangedAt: json['statusChangedAt'] as String,
+    storeId: json['storeId'] == null ? null : (json['storeId'] as num).toInt(),
+    areaId: json['areaId'] == null ? null : (json['areaId'] as num).toInt(),
+    address: json['address'] as String,
+    recipientPhone2: json['recipientPhone2'] == null ? null : json['recipientPhone2'] as String,
+    declaredValue: json['declaredValue'] == null ? null : (json['declaredValue'] as num).toInt(),
+    pieces: (json['pieces'] as num).toInt(),
+    description: json['description'] == null ? null : json['description'] as String,
+    notes: json['notes'] == null ? null : json['notes'] as String,
+    allowOpen: json['allowOpen'] as bool,
+    fee: json['fee'] == null ? null : (json['fee'] as num).toInt(),
+    net: json['net'] == null ? null : (json['net'] as num).toInt(),
+    steps: [for (final one in json['steps'] as List<dynamic>) OwnShipmentStep.fromJson(one as Map<String, dynamic>)],
+    mayEdit: json['mayEdit'] as bool,
+  );
+  final String number;
+  final String? reference;
+  final String? recipientName;
+  final String recipientPhone;
+  final Governorate governorate;
+  final String? areaName;
+  final String? storeName;
+  final int codAmount;
+  final String title;
+  final OwnTone tone;
+  final OwnNeed? need;
+  final String? postponedTo;
+  final String? courierName;
+  final String createdAt;
+  final String statusChangedAt;
+  final int? storeId;
+  final int? areaId;
+  final String address;
+  final String? recipientPhone2;
+  final int? declaredValue;
+  final int pieces;
+  final String? description;
+  final String? notes;
+  final bool allowOpen;
+  final int? fee;
+  final int? net;
+  final List<OwnShipmentStep> steps;
+  final bool mayEdit;
+}
+
+class OwnArea {
+  const OwnArea({required this.id, required this.name, required this.governorate});
+  factory OwnArea.fromJson(Map<String, dynamic> json) => OwnArea(
+    id: (json['id'] as num).toInt(),
+    name: json['name'] as String,
+    governorate: Governorate.of(json['governorate'] as String),
+  );
+  final int id;
+  final String name;
+  final Governorate governorate;
+}
+
+class OwnQuote {
+  const OwnQuote({required this.fee});
+  factory OwnQuote.fromJson(Map<String, dynamic> json) => OwnQuote(
+    fee: (json['fee'] as num).toInt(),
+  );
+  final int fee;
+}
+
+class MessageReading {
+  const MessageReading({required this.name, required this.phone, required this.phone2, required this.governorate, required this.areaId, required this.landmark, required this.codAmount});
+  factory MessageReading.fromJson(Map<String, dynamic> json) => MessageReading(
+    name: json['name'] == null ? null : json['name'] as String,
+    phone: json['phone'] == null ? null : json['phone'] as String,
+    phone2: json['phone2'] == null ? null : json['phone2'] as String,
+    governorate: json['governorate'] == null ? null : Governorate.of(json['governorate'] as String),
+    areaId: json['areaId'] == null ? null : (json['areaId'] as num).toInt(),
+    landmark: json['landmark'] == null ? null : json['landmark'] as String,
+    codAmount: json['codAmount'] == null ? null : (json['codAmount'] as num).toInt(),
+  );
+  final String? name;
+  final String? phone;
+  final String? phone2;
+  final Governorate? governorate;
+  final int? areaId;
+  final String? landmark;
+  final int? codAmount;
 }

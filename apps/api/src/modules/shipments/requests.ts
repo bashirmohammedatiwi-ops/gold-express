@@ -3,8 +3,10 @@ import type { Operation } from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { processedRequests, shipments } from "../../db/schema/index.ts";
-import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
+
+/** من أرسلها: موظف عندنا، أو موظف تاجر من تطبيقه */
+export type Sender = { actorId: string } | { memberId: number };
 
 /**
  * يحجز رقم العملية. إذا نُفذت سابقاً يرجع رقم شحنتها، فلا تتكرر.
@@ -12,7 +14,7 @@ import { AppError } from "../../lib/errors.ts";
  */
 export async function claimRequest(
   tx: Tx,
-  actor: Actor,
+  sender: Sender,
   {
     id,
     operation,
@@ -21,21 +23,27 @@ export async function claimRequest(
 ): Promise<string | null> {
   const claimed = await tx
     .insert(processedRequests)
-    .values({ id, actorId: actor.id, operation })
+    .values({ id, ...sender, operation })
     .onConflictDoNothing()
     .returning({ id: processedRequests.id });
   if (claimed.length > 0) return null;
   const [previous] = await tx
     .select({
       actorId: processedRequests.actorId,
+      memberId: processedRequests.memberId,
       operation: processedRequests.operation,
       number: shipments.number,
     })
     .from(processedRequests)
     .innerJoin(shipments, eq(shipments.id, processedRequests.shipmentId))
     .where(eq(processedRequests.id, id));
+  const isSame =
+    "actorId" in sender
+      ? previous?.actorId === sender.actorId
+      : previous?.memberId === sender.memberId;
   if (
-    previous?.actorId !== actor.id ||
+    !previous ||
+    !isSame ||
     previous.operation !== operation ||
     (number && previous.number !== number)
   ) {

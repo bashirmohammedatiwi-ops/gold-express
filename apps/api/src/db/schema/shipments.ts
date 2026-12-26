@@ -29,6 +29,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { agreements } from "./agreements.ts";
 import { amount, createdAt, instant } from "./columns.ts";
+import { merchantMembers } from "./merchant-team.ts";
 import { areas, merchants, stores } from "./merchants.ts";
 import { branches, stations } from "./organization.ts";
 import { priceLists } from "./prices.ts";
@@ -130,6 +131,8 @@ export const shipments = pgTable(
     /** سُلّمت ويوم المندوب غير مفتوح. يُمسح عندما يوضح المشرف السبب، ويبقى في الخط الزمني */
     offHoursAt: instant("off_hours_at"),
 
+    /** موظف التاجر الذي أنشأها من تطبيقه. فارغ لما أنشأناه نحن */
+    createdByMember: integer("created_by_member"),
     createdAt: createdAt(),
     statusChangedAt: instant("status_changed_at").notNull().defaultNow(),
   },
@@ -139,6 +142,11 @@ export const shipments = pgTable(
       columns: [t.storeId, t.merchantId],
       foreignColumns: [stores.id, stores.merchantId],
     }),
+    foreignKey({
+      name: "shipments_member_of_merchant",
+      columns: [t.createdByMember, t.merchantId],
+      foreignColumns: [merchantMembers.id, merchantMembers.merchantId],
+    }),
     uniqueIndex("shipments_merchant_reference").on(t.merchantId, t.reference),
     index("shipments_reference_idx").on(t.reference),
     index("shipments_phone_idx").on(t.recipientPhone),
@@ -146,6 +154,8 @@ export const shipments = pgTable(
       .on(t.recipientPhone2)
       .where(sql`${t.recipientPhone2} is not null`),
     index("shipments_merchant_idx").on(t.merchantId, t.id),
+    // موظف متجر واحد عند تاجر له متاجر كبيرة
+    index("shipments_store_idx").on(t.storeId, t.id).where(sql`${t.storeId} is not null`),
     // ملف التاجر: آخر 30 يوماً وحدها، والمفتوح وحده
     index("shipments_merchant_created_idx").on(t.merchantId, t.createdAt),
     index("shipments_merchant_open_idx").on(t.merchantId).where(isOpen(t.status)),
@@ -207,6 +217,8 @@ export const shipmentEvents = pgTable(
     status: text("status", { enum: STATUSES }).notNull(),
     actorId: uuid("actor_id").references(() => users.id),
     actorName: text("actor_name"),
+    /** فعلها موظف التاجر من تطبيقه، بدل actorId */
+    memberId: integer("member_id").references(() => merchantMembers.id),
     branchId: integer("branch_id").references(() => branches.id),
     stationId: integer("station_id").references(() => stations.id),
     reason: text("reason", { enum: FAILURE_REASON_CODES }),
@@ -222,16 +234,19 @@ export const shipmentEvents = pgTable(
 );
 
 /** أرقام العمليات المنفذة، فلا تتكرر عند إعادة الإرسال */
-export const processedRequests = pgTable("processed_requests", {
-  id: uuid("id").primaryKey(),
-  actorId: uuid("actor_id")
-    .notNull()
-    .references(() => users.id),
-  /** إعادة الإرسال هي العملية نفسها. رقم مستعمل لعملية أخرى خطأ في التطبيق، ويُرفض */
-  operation: text("operation", { enum: ["create", "call", ...OPERATION_CODES] }).notNull(),
-  shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
-  at: instant("at").notNull().defaultNow(),
-});
+export const processedRequests = pgTable(
+  "processed_requests",
+  {
+    id: uuid("id").primaryKey(),
+    actorId: uuid("actor_id").references(() => users.id),
+    memberId: integer("member_id").references(() => merchantMembers.id),
+    /** إعادة الإرسال هي العملية نفسها. رقم مستعمل لعملية أخرى خطأ في التطبيق، ويُرفض */
+    operation: text("operation", { enum: ["create", "call", ...OPERATION_CODES] }).notNull(),
+    shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
+    at: instant("at").notNull().defaultNow(),
+  },
+  (t) => [check("processed_requests_one_side", sql`num_nonnulls(${t.actorId}, ${t.memberId}) = 1`)],
+);
 
 /** أرقام كل فرع في كل يوم، تتحدث مع كل حدث بدل جمعها عند فتح الصفحة */
 export const branchDays = pgTable(

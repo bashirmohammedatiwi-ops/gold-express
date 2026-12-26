@@ -44,7 +44,7 @@ export class CallsService {
   record(actor: Actor, number: string, { requestId, ...call }: CallBody): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       const claim = { id: requestId, operation: "call", number } as const;
-      if (await claimRequest(tx, actor, claim)) return;
+      if (await claimRequest(tx, { actorId: actor.id }, claim)) return;
       const row = await lockShipment(tx, actor, number);
       const task = await openFollowUpOf(tx, row.id);
       assertCanCall(actor, row, task);

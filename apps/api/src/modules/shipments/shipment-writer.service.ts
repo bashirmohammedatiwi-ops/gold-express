@@ -1,22 +1,15 @@
 /** إضافة الشحنة وتعديل بياناتها */
-import {
-  type quoteBody,
-  type Shipment,
-  type shipmentCreateBody,
-  shipmentNumber,
-  type shipmentUpdateBody,
-} from "@dahab/shared";
-import { and, eq, sql } from "drizzle-orm";
+import type { quoteBody, Shipment, shipmentCreateBody, shipmentUpdateBody } from "@dahab/shared";
+import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
-import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { areas, branches, merchants, shipments, stores } from "../../db/schema/index.ts";
+import { type Db, onlyRow } from "../../db/client.ts";
+import { branches, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { changes } from "../../lib/audit.ts";
-import { newToken } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { branchesInScope, merchantsInScope } from "../../lib/scope.ts";
-import { priceShipment } from "../prices/pricing.ts";
+import { insertShipment, placeOf, senderOf } from "./new-shipment.ts";
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
@@ -70,16 +63,6 @@ const movesTo = (row: ShipmentRow, to: ShipmentPatch): boolean =>
     (key) => to[key] !== undefined && to[key] !== row[key],
   );
 
-interface Sender {
-  merchantId: number;
-  merchantName: string;
-  storeId: number | null;
-  storeName: string | null;
-  /** قائمة أسعاره لحظة الإنشاء */
-  priceListId: number | null;
-  originBranchId: number;
-}
-
 export class ShipmentWriter {
   readonly #db: Db;
   readonly #events: Pick<Events, "shipment">;
@@ -91,8 +74,8 @@ export class ShipmentWriter {
 
   quote(actor: Actor, { merchantId, storeId, areaId }: z.output<typeof quoteBody>) {
     return this.#db.asActor(actor, async (tx) => {
-      const sender = await this.#sender(tx, actor, merchantId, storeId);
-      const priced = await this.#price(tx, sender, areaId, null, new Date());
+      const sender = await senderOf(tx, merchantsInScope(actor), { merchantId, storeId });
+      const priced = await placeOf(tx, sender, areaId, null, new Date());
       return { fee: priced.fee, pricing: pricingOf(actor, priced) };
     });
   }
@@ -100,43 +83,22 @@ export class ShipmentWriter {
   create(actor: Actor, input: z.output<typeof shipmentCreateBody>): Promise<Shipment> {
     return this.#db.asActor(actor, async (tx) => {
       const { requestId, ...fields } = input;
-      const existing = await claimRequest(tx, actor, { id: requestId, operation: "create" });
+      const existing = await claimRequest(
+        tx,
+        { actorId: actor.id },
+        { id: requestId, operation: "create" },
+      );
       if (existing) return viewShipment(tx, actor, existing);
 
-      const sender = await this.#sender(tx, actor, fields.merchantId, fields.storeId);
-      const createdAt = new Date();
-      const placed =
-        fields.areaId === null
-          ? {}
-          : await this.#price(tx, sender, fields.areaId, fields.governorate, createdAt);
-      const sequence = await tx.execute<{ n: string }>(
-        sql`select nextval('shipment_number_seq') as n`,
-      );
-      const row = onlyRow(
-        await tx
-          .insert(shipments)
-          .values({
-            ...fields,
-            ...placed,
-            number: shipmentNumber(Number(onlyRow(sequence.rows).n)),
-            trackingToken: newToken().slice(0, 24),
-            ...sender,
-            currentBranchId: sender.originBranchId,
-            createdAt,
-            statusChangedAt: createdAt,
-          })
-          .returning(),
-      );
-      await recordEvent(tx, row, {
-        at: createdAt,
-        type: "create",
+      const sender = await senderOf(tx, merchantsInScope(actor), fields);
+      const row = await insertShipment(tx, sender, fields, {
         actorId: actor.id,
         actorName: actor.fullName,
-        branchId: actor.branchId ?? row.originBranchId,
+        branchId: actor.branchId,
       });
       await this.#events.shipment(tx, {
         type: "create",
-        at: createdAt,
+        at: row.createdAt,
         actor,
         before: null,
         after: row,
@@ -180,7 +142,7 @@ export class ShipmentWriter {
           );
         }
         // بأسعار لحظة الإنشاء، فلا يمس سعر جديد شحنة قديمة
-        const priced = await this.#price(tx, row, areaId, governorate, row.createdAt);
+        const priced = await placeOf(tx, row, areaId, governorate, row.createdAt);
         const fee = feeAfterMove(row, priced.fee, input.codAmount ?? row.codAmount, areaChange);
         Object.assign(patch, priced, { fee });
       }
@@ -202,54 +164,5 @@ export class ShipmentWriter {
       await this.#events.shipment(tx, { type: "edit", at, actor, before: row, after });
       return viewShipment(tx, actor, number);
     });
-  }
-
-  /** من أين تخرج الشحنة: التاجر ومتجره وفرع المصدر */
-  async #sender(tx: Tx, actor: Actor, merchantId: number, storeId: number | null): Promise<Sender> {
-    const [merchant] = await tx
-      .select()
-      .from(merchants)
-      .where(and(eq(merchants.id, merchantId), merchantsInScope(actor)));
-    if (!merchant) throw invalidField("merchantId", "التاجر غير موجود");
-    if (!merchant.isActive) throw invalidField("merchantId", "التاجر متوقف");
-    const sender = {
-      merchantId,
-      merchantName: merchant.name,
-      priceListId: merchant.priceListId,
-    };
-    const active = await tx
-      .select()
-      .from(stores)
-      .where(and(eq(stores.merchantId, merchantId), stores.isActive));
-    if (storeId === null) {
-      if (active.length > 0) throw invalidField("storeId", "اختر المتجر");
-      return { ...sender, storeId, storeName: null, originBranchId: merchant.branchId };
-    }
-    const store = active.find((s) => s.id === storeId);
-    if (!store) throw invalidField("storeId", "المتجر غير موجود أو متوقف");
-    return { ...sender, storeId, storeName: store.name, originBranchId: store.branchId };
-  }
-
-  async #price(
-    tx: Tx,
-    sender: Omit<Sender, "merchantName" | "storeName">,
-    areaId: number,
-    governorate: string | null,
-    at: Date,
-  ) {
-    const [area] = await tx.select().from(areas).where(eq(areas.id, areaId));
-    if (!area?.isActive) throw invalidField("areaId", "المنطقة غير موجودة");
-    if (governorate !== null && area.governorate !== governorate) {
-      throw invalidField("areaId", "المنطقة ليست من هذه المحافظة");
-    }
-    const priced = await priceShipment(tx, {
-      merchantId: sender.merchantId,
-      storeId: sender.storeId,
-      priceListId: sender.priceListId,
-      originBranchId: sender.originBranchId,
-      area,
-      at,
-    });
-    return { ...priced, areaId, destinationBranchId: area.branchId };
   }
 }

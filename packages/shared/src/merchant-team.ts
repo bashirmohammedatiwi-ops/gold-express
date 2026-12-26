@@ -36,6 +36,8 @@ export const OPTIONAL_POWERS = [
 export type OptionalPower = (typeof OPTIONAL_POWERS)[number];
 
 const FIXED_POWERS = [
+  /** المحاسب يرى الكشوف وأسطرها، لا زبائن المتاجر */
+  "shipments.read",
   "shipments.create",
   "shipments.handover",
   "changes.request",
@@ -55,6 +57,7 @@ interface Job {
   optional: readonly OptionalPower[];
 }
 const ALL_WORK = [
+  "shipments.read",
   "shipments.create",
   "shipments.handover",
   "changes.request",
@@ -80,21 +83,21 @@ export const JOBS: Record<MemberJob, Job> = {
     label: "إدخال الطلبات",
     can: "إنشاء الشحنات، وتعديلها وإلغاؤها قبل الاستلام، والتتبع",
     cannot: "الموافقة على مبلغ، ورؤية الأجرة والكشوف",
-    fixed: ["shipments.create"],
+    fixed: ["shipments.read", "shipments.create"],
     optional: [],
   },
   packing: {
     label: "تجهيز وتسليم",
     can: "طباعة الملصقات، وطلب الاستلام، وتأكيد العدد مع المندوب، واستلام الرواجع",
     cannot: "إنشاء شحنة أو تغييرها، ورؤية الكشوف",
-    fixed: ["shipments.handover"],
+    fixed: ["shipments.read", "shipments.handover"],
     optional: [],
   },
   customer_service: {
     label: "خدمة الزبائن",
     can: "التتبع، وطلب تغيير الموعد أو العنوان، والتذاكر",
     cannot: "تغيير المبلغ، ورؤية الأجرة والكشوف",
-    fixed: ["changes.request", "tickets.open"],
+    fixed: ["shipments.read", "changes.request", "tickets.open"],
     optional: [],
   },
   accountant: {
@@ -108,7 +111,7 @@ export const JOBS: Record<MemberJob, Job> = {
     label: "مطّلع",
     can: "رؤية شحنات متاجره",
     cannot: "أي تغيير",
-    fixed: [],
+    fixed: ["shipments.read"],
     optional: [],
   },
 };

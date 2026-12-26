@@ -30,7 +30,7 @@ export function createMerchantApp(w: World) {
     };
     const must = async <T>(...[method, path, payload]: Parameters<typeof call>): Promise<T> => {
       const res = await call(method, path, payload);
-      if (res.statusCode !== 200) throw new Error(`${method} ${path}: ${res.body}`);
+      if (res.statusCode >= 300) throw new Error(`${method} ${path}: ${res.body}`);
       return res.json() as T;
     };
     return { cookies, call, must };

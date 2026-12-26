@@ -1,5 +1,5 @@
 import { LATE_HOURS } from "@dahab/shared";
-import { eq, getTableName, inArray, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, getTableName, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../db/client.ts";
 import {
@@ -12,6 +12,7 @@ import {
   users,
 } from "../db/schema/index.ts";
 import type { Actor } from "./actor.ts";
+import type { Member } from "./member.ts";
 
 /**
  * شروط النطاق في السيرفر. القاعدة تفرض الشروط نفسها بشكل مستقل (انظر سياسات RLS في الترحيلات)،
@@ -75,6 +76,18 @@ export const shipmentsInScope = (actor: Actor): SQL | undefined =>
         inBranches(actor, shipments.currentBranchId),
         inBranches(actor, shipments.nextBranchId),
       );
+
+/** شحنات متاجر الموظف عند التاجر. من لا متجر له يرى ما ليس له متجر: تاجره بلا متاجر */
+export const shipmentsOfMember = (member: Member): SQL | undefined =>
+  and(
+    eq(shipments.merchantId, member.merchantId),
+    member.allStores
+      ? undefined
+      : member.storeIds.length > 0
+        ? inArray(shipments.storeId, [...member.storeIds])
+        : isNull(shipments.storeId),
+    member.onlyOwn ? eq(shipments.createdByMember, member.id) : undefined,
+  );
 
 /** اسم أي فرع، حتى خارج النطاق. لا يكشف غير الاسم. null إذا كان العمود فارغاً */
 export const branchNameOf = <C extends PgColumn>(column: C) =>

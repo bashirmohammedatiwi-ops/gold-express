@@ -86,9 +86,13 @@ const FILES: Record<string, string> = {
 const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/team": "my-team",
   "/api/merchant-app/team-log": "my-team-log",
+  "/api/merchant-app/shipments": "my-shipments",
+  "/api/merchant-app/shipments/{number}": "my-shipment",
 };
 const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/me": "حساب المستخدم نفسه",
+  "/api/merchant-app/shipment-counts": "أرقام على أزرار القائمة",
+  "/api/merchant-app/areas": "أسماء للاختيار",
   "/api/couriers/{courierId}/pay": "إعداد مندوب واحد، وتغييراته في سجل التغييرات",
   "/api/cash-handovers/receivers": "أسماء للاختيار",
   "/api/merchants/{id}/early-pay": "إعداد تاجر واحد واقتراح لحظته، والقائمة في ملف early-pays",

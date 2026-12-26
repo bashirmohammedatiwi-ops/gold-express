@@ -55,6 +55,7 @@ export function ownTeamExports(app: App, exporter: MemberExporter, team: TeamSer
   exporter.route(app, {
     name: "my-team",
     power: "team.manage",
+    query: z.object({}),
     read: async (member) => ({
       title: "الفريق",
       sheets: [sheet("الفريق", TEAM, (await team.read(member)).members)],
@@ -63,7 +64,8 @@ export function ownTeamExports(app: App, exporter: MemberExporter, team: TeamSer
   exporter.route(app, {
     name: "my-team-log",
     power: "account.own",
-    read: async (member, maxRows) => {
+    query: z.object({}),
+    read: async (member, _query, maxRows) => {
       const { items, nextCursor } = await team.log(member, {}, maxRows);
       return {
         title: "سجل الفريق",
