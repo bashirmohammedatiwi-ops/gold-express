@@ -11,6 +11,8 @@ import {
   type CompensationBasis,
   type CompensationReason,
   codeSentSchema,
+  customerAddressSchema,
+  customerLookupSchema,
   DISCOUNT_PER_DAY,
   DISCOUNT_PER_SHIPMENT,
   DUE_KINDS,
@@ -26,6 +28,7 @@ import {
   JOBS,
   LEAST_AMOUNT,
   LEAST_PERCENT,
+  LOOKUP_OUTCOMES,
   MEMBER_JOBS,
   MEMBER_POWERS,
   type MemberJob,
@@ -156,6 +159,8 @@ const MODELS: Record<string, z.ZodType> = {
   OwnTicket: ownTicketSchema,
   OwnProblemSent: ownProblemSentSchema,
   OwnCompensation: ownCompensationSchema,
+  CustomerLookup: customerLookupSchema,
+  CustomerAddress: customerAddressSchema,
 };
 
 const powerLabel = (power: MemberPower): string =>
@@ -223,6 +228,7 @@ const ENUMS: DartEnum[] = [
     fields: { label: (kind) => OWN_DUE_LABELS[kind as DueKind] },
   },
   { name: "DuePlace", values: DUE_PLACES, fields: {} },
+  { name: "LookupOutcome", values: LOOKUP_OUTCOMES, fields: {} },
   { name: "OwnNeed", values: OWN_NEED_CODES, fields: {} },
   {
     name: "OwnProblem",

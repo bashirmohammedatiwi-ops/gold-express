@@ -53,10 +53,7 @@ class Api {
   Future<Json> get(String path, [Map<String, Object?> query = const {}]) async =>
       _object(await _send('GET', path, query: query));
 
-  Future<List<Json>> getList(String path) async {
-    final response = await _send('GET', path);
-    return (jsonDecode(utf8.decode(response.bodyBytes)) as List).cast<Json>();
-  }
+  Future<List<Json>> getList(String path) async => _list(await _send('GET', path));
 
   /// من دخل الآن؟ null لمن لم يدخل، ولا يُعد ذلك خروجاً
   Future<Json?> whoAmI(String path) async {
@@ -70,6 +67,9 @@ class Api {
 
   Future<Json> post(String path, [Object body = const <String, Object?>{}]) async =>
       _object(await _send('POST', path, body: body));
+
+  Future<List<Json>> postList(String path, Object body) async =>
+      _list(await _send('POST', path, body: body));
 
   Future<Json> put(String path, Object body) async => _object(await _send('PUT', path, body: body));
 
@@ -118,6 +118,9 @@ class Api {
 
   static Json _object(http.Response response) =>
       jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+
+  static List<Json> _list(http.Response response) =>
+      (jsonDecode(utf8.decode(response.bodyBytes)) as List).cast<Json>();
 
   /// الوكيل أمام السيرفر قد يرد بصفحة ليست JSON عندما يتوقف السيرفر
   static ApiFailure _failure(http.Response response) {

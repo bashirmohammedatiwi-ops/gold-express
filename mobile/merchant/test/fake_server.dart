@@ -368,6 +368,7 @@ final Map<String, Answer> firstReads = {
   'GET /help': (_) => help(),
   'GET /tickets': (_) => page([]),
   'POST /quote': (_) => {'fee': 5000},
+  'POST /customer-lookups': (_) => const Refusal(404, 'not_found', 'القسم غير موجود'),
 };
 
 Json member({

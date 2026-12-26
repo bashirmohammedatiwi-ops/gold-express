@@ -1,0 +1,139 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../session/me.dart';
+import 'order_row.dart';
+import 'shipment_data.dart';
+import 'shipment_form.dart';
+
+/// ما نعرفه عن صاحب الرقم. null إذا كان القسم مطفأً أو انقطع الاتصال، والكتابة باليد لا تنتظره.
+/// كل رقم وجوابه، فجواب متأخر لرقم سابق لا يظهر
+final customerLookupProvider = FutureProvider.autoDispose.family<CustomerLookup?, String>((
+  ref,
+  phone,
+) async {
+  ref.watch(workplaceProvider);
+  try {
+    final found = await ref.read(apiProvider).post('/merchant-app/customer-lookups', {
+      'phone': phone,
+    });
+    return CustomerLookup.fromJson(found);
+  } on ApiFailure {
+    return null;
+  }
+});
+
+/// اقتراح العنوان: المنطقة ظاهرة والباقي مغطى، ولا يمتلئ شيء قبل الضغطة
+class CustomerCard extends ConsumerStatefulWidget {
+  const CustomerCard(this.form, {super.key, required this.onFilled});
+  final ShipmentForm form;
+  final VoidCallback onFilled;
+
+  @override
+  ConsumerState<CustomerCard> createState() => _CustomerCardState();
+}
+
+class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
+  Future<void> _accept(String lookupId) async {
+    final isAccepted = await submit(() async {
+      final areas = await ref.read(areasProvider.future);
+      final found = await ref.read(apiProvider).postList(
+        '/merchant-app/customer-lookups/$lookupId/acceptance',
+        {'phone': widget.form.phone.text},
+      );
+      // غيّر الرقم قبل أن يصل الجواب، فالجواب ليس لزبونه
+      if (mounted) widget.form.know(found.map(CustomerAddress.fromJson).toList(), areas);
+    });
+    if (mounted && isAccepted) widget.onFilled();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lookup = ref.watch(customerLookupProvider(widget.form.phone.text)).value;
+    return switch ((lookup, widget.form.known)) {
+      (_, final many?) when many.length > 1 => _choices(many),
+      (_, [_]) => const Notice('امتلأت من طلباته السابقة. راجعها معه قبل الحفظ', tone: Tone.good),
+      (_, []) => const Notice('لم يعد عنوانه متوفراً. اكتبه بيدك'),
+      (CustomerLookup(:final id?, :final suggestion?, :final outcome), null) => _suggestion(
+        suggestion,
+        isMine: outcome == LookupOutcome.own,
+        onAccept: () => _accept(id),
+      ),
+      _ => const SizedBox.shrink(),
+    };
+  }
+
+  Widget _suggestion(
+    CustomerLookupSuggestion found, {
+    required bool isMine,
+    required VoidCallback onAccept,
+  }) => AppCard(
+    spacing: 14,
+    children: [
+      Row(
+        spacing: 10,
+        children: [
+          Expanded(
+            child: Text(switch (found.areaName) {
+              final area? => placeText(found.governorate, area),
+              null => found.governorate.label,
+            }, style: Texts.strong),
+          ),
+          Pill(isMine ? 'من زبائنك' : 'زبون مسجل عندنا'),
+        ],
+      ),
+      const _Hidden(),
+      if (!found.wasDelivered) const Text('لم يُسلَّم إليه بعد', style: Texts.small),
+      ?failureNotice,
+      AppButton(
+        isMine ? 'استعمل بياناته' : 'استعمل عنوانه',
+        icon: LucideIcons.check,
+        kind: ButtonKind.gold,
+        isBusy: isBusy,
+        onPressed: onAccept,
+      ),
+    ],
+  );
+
+  Widget _choices(List<CustomerAddress> addresses) {
+    final areas = ref.watch(areasProvider).value ?? const [];
+    return AppCard.rows([
+      for (final address in addresses)
+        LineRow(
+          title: address.name ?? 'بلا اسم',
+          detail: address.address,
+          note: address.wasDelivered ? null : 'لم يُسلَّم إليه بعد',
+          aside: Icon(
+            address == widget.form.used ? LucideIcons.circleCheck : LucideIcons.circle,
+            color: context.palette.link,
+          ),
+          onTap: () {
+            widget.form.fill(address, areas);
+            widget.onFilled();
+          },
+        ),
+    ]);
+  }
+}
+
+/// مكان باقي العنوان، وهو لم يصل الهاتف بعد
+class _Hidden extends StatelessWidget {
+  const _Hidden();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'باقي العنوان مخفي حتى توافق',
+    child: Row(
+      spacing: 8,
+      children: [
+        Icon(LucideIcons.eyeOff, size: 18, color: context.palette.muted),
+        for (final width in const [74.0, 46.0, 92.0])
+          DecoratedBox(
+            decoration: BoxDecoration(color: context.palette.line, borderRadius: Corners.pill),
+            child: SizedBox(width: width, height: 12),
+          ),
+      ],
+    ),
+  );
+}

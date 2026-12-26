@@ -37,6 +37,57 @@ class ShipmentForm {
   OwnArea? area;
   bool allowOpen;
 
+  /// بيانات الزبون بعد الموافقة، والهاتف الذي هي له. أكثر من واحد إذا اختلف الاسم أو العنوان
+  List<CustomerAddress>? known;
+  String? _knownPhone;
+
+  /// ما امتلأ من [used] وحده
+  CustomerAddress? used;
+  final _filled = <TextEditingController>[];
+  bool _isAreaFilled = false;
+
+  void know(List<CustomerAddress> addresses, List<OwnArea> areas) {
+    known = addresses;
+    _knownPhone = phone.text;
+    if (addresses case [final only]) fill(only, areas);
+  }
+
+  /// ما كتبه الموظف بيده لا يتغير
+  void fill(CustomerAddress found, List<OwnArea> areas) {
+    _empty();
+    used = found;
+    for (final (field, value) in [
+      (name, found.name),
+      (address, found.address),
+      (phone2, found.phone2),
+    ]) {
+      if (value == null || field.text.trim().isNotEmpty) continue;
+      field.text = value;
+      _filled.add(field);
+    }
+    if (area == null) {
+      area = areas.where((one) => one.id == found.areaId).firstOrNull;
+      _isAreaFilled = area != null;
+    }
+  }
+
+  /// رقم آخر يعني زبوناً آخر، فيُمسح ما امتلأ للأول ولو عُدّل بعدها
+  void dropOldCustomer() {
+    if (_knownPhone == phone.text) return;
+    _empty();
+    known = null;
+  }
+
+  void _empty() {
+    for (final field in _filled) {
+      field.clear();
+    }
+    _filled.clear();
+    if (_isAreaFilled) area = null;
+    _isAreaFilled = false;
+    used = null;
+  }
+
   /// ما وُجد في الرسالة، وما لم يوجد يبقى فارغاً ليكتبه الموظف
   void read(MessageReading message, List<OwnArea> areas) {
     phone.text = message.phone ?? '';
@@ -45,6 +96,9 @@ class ShipmentForm {
     address.text = message.landmark ?? '';
     area = areas.where((one) => one.id == message.areaId).firstOrNull;
     amount.text = message.codAmount == null ? '' : formatNumber(message.codAmount!);
+    _filled.clear();
+    _isAreaFilled = false;
+    dropOldCustomer();
   }
 
   int? get codAmount => int.tryParse(digitsOf(amount.text));

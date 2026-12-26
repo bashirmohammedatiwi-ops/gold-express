@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../session/me.dart';
+import 'customer_card.dart';
 import 'form_fields.dart';
 import 'message_box.dart';
 import 'order_row.dart';
@@ -60,6 +61,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   bool get _asksStore => widget.stores.length > 1 && _storeId == null;
 
   void _phoneTyped() {
+    _form.dropOldCustomer();
     if (_form.isPhoneReady && !_asksStore) return _go(_nextMissing);
     _redraw();
   }
@@ -114,7 +116,13 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) {
+    // يبقى الجواب ما دام الرقم نفسه، فالرجوع خطوة لا يُحسب بحثاً جديداً
+    if (_form.isPhoneReady) ref.watch(customerLookupProvider(_form.phone.text));
+    return _screen();
+  }
+
+  Widget _screen() => PopScope(
     canPop: _step == _Step.phone,
     onPopInvokedWithResult: (didPop, _) => didPop ? null : _back(),
     child: AppScreen(
@@ -127,7 +135,10 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
       children: [
         ...switch (_step) {
           _Step.phone => _phone(),
-          _Step.customer => [CustomerFields(_form, errorOf: errorOf, onChanged: _redraw)],
+          _Step.customer => [
+            CustomerCard(_form, key: ValueKey(_form.phone.text), onFilled: _redraw),
+            CustomerFields(_form, errorOf: errorOf, onChanged: _redraw),
+          ],
           _Step.amount => _amount(),
         },
         ?failureNotice,

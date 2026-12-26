@@ -4,6 +4,12 @@ import { ORDER_ENTRY, OWNER, Phone, STORE_MANAGER } from "./phone.ts";
 const MESSAGE =
   "السلام عليكم اريد القميص الازرق\nسارة جبار 07705550177\nالنجف حي الأمير قرب جامع الرشيد\n45 الف مع التوصيل";
 
+/** الرقم الأخير ينقل إلى الخطوة التالية، فلا يبقى الحقل ليُقرأ ما فيه */
+async function writePhone(by: Phone, number: string): Promise<void> {
+  await by.write("هاتف الزبون", number.slice(0, -1));
+  await by.page.keyboard.type(number.slice(-1));
+}
+
 test("موظف الإدخال يلصق رسالة زبون، فيراها مديره، ويعدّل المدير عنوانها ثم يلغيها", async ({
   browser,
 }) => {
@@ -36,6 +42,23 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
   await manager.tap("ألغها");
   await manager.tap("نعم، ألغها");
   await manager.sees("ملغاة");
+});
+
+test("زبونة تعرفها المنظومة: يمتلئ عنوانها بضغطة، وزبون غيره بلا اسم", async ({ browser }) => {
+  const clerk = await Phone.signedIn(browser, ORDER_ENTRY);
+  await writePhone(clerk, "07705550121");
+  await clerk.sees("من زبائنك");
+  await clerk.shot("customer-suggested");
+  await clerk.tap("استعمل بياناته");
+  await clerk.sees(/امتلأت من طلباته السابقة/);
+  await expect(clerk.page.getByText("اكتب اسم الزبون")).toHaveCount(0);
+  await clerk.shot("customer-filled");
+  await clerk.back();
+  await writePhone(clerk, "07705550122");
+  await clerk.sees("زبون مسجل عندنا");
+  await clerk.tap("استعمل عنوانه");
+  await clerk.sees("اكتب اسم الزبون");
+  await clerk.shot("customer-of-others");
 });
 
 test("صاحب الحساب: الأقسام، والأجرة قبل الحفظ، وتنزيل ما يراه", async ({ browser }) => {

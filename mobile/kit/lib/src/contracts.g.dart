@@ -223,6 +223,18 @@ enum DuePlace {
   static DuePlace of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum LookupOutcome {
+  own('own'),
+  shared('shared'),
+  none('none'),
+  paused('paused'),
+  limited('limited'),
+  unknown('');
+  const LookupOutcome(this.code);
+  final String code;
+  static LookupOutcome of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum OwnNeed {
   phone('phone'),
   address('address'),
@@ -1229,4 +1241,46 @@ class OwnCompensation {
   final String? objectBy;
   final String? waitsForName;
   final List<OwnCompensationAnswer> answers;
+}
+
+class CustomerLookupSuggestion {
+  const CustomerLookupSuggestion({required this.governorate, required this.areaName, required this.wasDelivered});
+  factory CustomerLookupSuggestion.fromJson(Map<String, dynamic> json) => CustomerLookupSuggestion(
+    governorate: Governorate.of(json['governorate'] as String),
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    wasDelivered: json['wasDelivered'] as bool,
+  );
+  final Governorate governorate;
+  final String? areaName;
+  final bool wasDelivered;
+}
+
+class CustomerLookup {
+  const CustomerLookup({required this.id, required this.outcome, required this.suggestion});
+  factory CustomerLookup.fromJson(Map<String, dynamic> json) => CustomerLookup(
+    id: json['id'] == null ? null : json['id'] as String,
+    outcome: LookupOutcome.of(json['outcome'] as String),
+    suggestion: json['suggestion'] == null ? null : CustomerLookupSuggestion.fromJson(json['suggestion'] as Map<String, dynamic>),
+  );
+  final String? id;
+  final LookupOutcome outcome;
+  final CustomerLookupSuggestion? suggestion;
+}
+
+class CustomerAddress {
+  const CustomerAddress({required this.name, required this.phone2, required this.governorate, required this.areaId, required this.address, required this.wasDelivered});
+  factory CustomerAddress.fromJson(Map<String, dynamic> json) => CustomerAddress(
+    name: json['name'] == null ? null : json['name'] as String,
+    phone2: json['phone2'] == null ? null : json['phone2'] as String,
+    governorate: Governorate.of(json['governorate'] as String),
+    areaId: json['areaId'] == null ? null : (json['areaId'] as num).toInt(),
+    address: json['address'] as String,
+    wasDelivered: json['wasDelivered'] as bool,
+  );
+  final String? name;
+  final String? phone2;
+  final Governorate governorate;
+  final int? areaId;
+  final String address;
+  final bool wasDelivered;
 }

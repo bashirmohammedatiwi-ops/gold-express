@@ -105,6 +105,89 @@ void main() {
     expect(find.text('اكتب قيمة البضاعة'), findsOneWidget);
   });
 
+  group('بطاقة الزبون', () {
+    const known = {
+      ...{'name': 'مريم حسن', 'phone2': null, 'governorate': 'basra', 'areaId': 11},
+      ...{'address': 'قرب جامع الرشيد', 'wasDelivered': true},
+    };
+    const suggestion = {'governorate': 'basra', 'areaName': 'الزبير', 'wasDelivered': true};
+    FakeServer lookups({String outcome = 'own', List<Json> addresses = const [known]}) =>
+        FakeServer({
+          'GET /me': (_) => me(job: 'order_entry', powers: []),
+          'POST /customer-lookups': (body) => body['phone'] == '07705550121'
+              ? {'id': 'a1', 'outcome': outcome, 'suggestion': suggestion}
+              : {'id': 'a2', 'outcome': 'none', 'suggestion': null},
+          'POST /customer-lookups/a1/acceptance': (_) => addresses,
+        });
+    String written(WidgetTester tester, String label) =>
+        tester.widget<TextField>(field(label)).controller!.text;
+
+    testWidgets('لا يمتلئ شيء قبل الموافقة، وما كُتب باليد يبقى، ورقم آخر يمسح ما امتلأ', (
+      tester,
+    ) async {
+      final server = lookups();
+      await open(tester, server);
+      await write(tester, 'هاتف الزبون', '07705550121');
+      expect(find.text('البصرة، الزبير'), findsOneWidget);
+      expect(find.text('من زبائنك'), findsOneWidget);
+      expect(written(tester, 'أقرب نقطة دالة'), isEmpty);
+      await write(tester, 'اسم الزبون', 'أم علي');
+      await tap(tester, 'استعمل بياناته');
+      expect(written(tester, 'اسم الزبون'), 'أم علي');
+      expect(written(tester, 'أقرب نقطة دالة'), 'قرب جامع الرشيد');
+      await write(tester, 'أقرب نقطة دالة', 'قرب جامع الرشيد، الدار الثانية');
+
+      await tester.tap(find.byTooltip('رجوع'));
+      await tester.pumpAndSettle();
+      await write(tester, 'هاتف الزبون', '07705550122');
+      expect(find.textContaining('امتلأت'), findsNothing);
+      expect(written(tester, 'اسم الزبون'), 'أم علي');
+      expect(written(tester, 'أقرب نقطة دالة'), isEmpty);
+      expect(find.text('اختر من القائمة'), findsOneWidget);
+    });
+
+    testWidgets('اثنان على رقم واحد: يختار أحدهما، والتبديل يغيّر ما امتلأ', (tester) async {
+      await open(
+        tester,
+        lookups(
+          addresses: [
+            known,
+            {...known, 'name': 'علي حسن', 'address': 'خلف المستشفى'},
+          ],
+        ),
+      );
+      await write(tester, 'هاتف الزبون', '07705550121');
+      await tap(tester, 'استعمل بياناته');
+      expect(written(tester, 'اسم الزبون'), isEmpty);
+      await tap(tester, 'علي حسن');
+      expect(written(tester, 'أقرب نقطة دالة'), 'خلف المستشفى');
+      await tester.tap(find.text('مريم حسن'));
+      await tester.pumpAndSettle();
+      expect(written(tester, 'اسم الزبون'), 'مريم حسن');
+      expect(written(tester, 'أقرب نقطة دالة'), 'قرب جامع الرشيد');
+    });
+
+    testWidgets('زبون عند غيره: العنوان وحده، والرجوع خطوة لا يُعد بحثاً ثانياً', (tester) async {
+      final server = lookups(
+        outcome: 'shared',
+        addresses: [
+          {...known, 'name': null, 'areaId': null},
+        ],
+      );
+      await open(tester, server);
+      await write(tester, 'هاتف الزبون', '07705550121');
+      expect(find.text('زبون مسجل عندنا'), findsOneWidget);
+      await tap(tester, 'استعمل عنوانه');
+      expect(find.text('اكتب اسم الزبون'), findsOneWidget);
+      expect(find.text('اختر من القائمة'), findsOneWidget, reason: 'المنطقة أُغلقت');
+      await tester.tap(find.byTooltip('رجوع'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'التالي: الزبون');
+      expect(find.textContaining('امتلأت'), findsOneWidget);
+      expect(server.received.where((one) => one.$1 == 'POST /customer-lookups'), hasLength(1));
+    });
+  });
+
   testWidgets('انقطع الاتصال عند الحفظ: ما كُتب يبقى، والإعادة بالرقم نفسه', (tester) async {
     var isDown = true;
     final server = FakeServer({

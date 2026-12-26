@@ -7,6 +7,7 @@ import { addCatalog, addStores } from "./demo/catalog.ts";
 import { addChangeScenes } from "./demo/change-scenes.ts";
 import { addChargeScenes } from "./demo/charge-scenes.ts";
 import { addCompany } from "./demo/company.ts";
+import { addCustomerScenes } from "./demo/customer-scenes.ts";
 import { addDownloadScenes } from "./demo/download-scenes.ts";
 import { addFollowUpScenes } from "./demo/follow-up-scenes.ts";
 import { addHandoverScenes } from "./demo/handover-scenes.ts";
@@ -29,7 +30,7 @@ const db = new Db(requireEnv("DATABASE_URL"));
 const owner = new Client({ connectionString: requireEnv("MIGRATION_DATABASE_URL") });
 await owner.connect();
 
-const { company, najafMerchants } = await db.asSystem(async (tx) => {
+const { company, najafMerchants, stores } = await db.asSystem(async (tx) => {
   const company = await addCompany(tx, PASSWORD);
   const merchants = await addCatalog(tx, company.branches);
   const najafMerchants = merchants.filter(({ branchId }) => branchId === company.najaf.id);
@@ -38,11 +39,12 @@ const { company, najafMerchants } = await db.asSystem(async (tx) => {
   if (!first || !karbala) throw new Error("demo data is incomplete");
   const stores = await addStores(tx, first.id, company.najaf, karbala);
   await addMerchantTeams(tx, merchants, first, stores, company, PASSWORD);
-  return { company, najafMerchants };
+  return { company, najafMerchants, stores };
 });
 await addShipmentDays(owner, DAYS, PER_DAY);
-const [, agreed, pending] = najafMerchants;
-if (!agreed || !pending) throw new Error("demo data is incomplete");
+const [first, agreed, pending] = najafMerchants;
+const [mainStore] = stores;
+if (!first || !agreed || !pending || !mainStore) throw new Error("demo data is incomplete");
 await addAgreements(db, company.people, { agreed: agreed.id, pending: pending.id });
 await addMoneyHistory(owner);
 await addMoneyScenes(
@@ -67,6 +69,7 @@ await addHelpScenes(
   company,
   najafMerchants.map(({ id }) => id),
 );
+await addCustomerScenes(db, first.id, mainStore.id);
 
 await owner.end();
 await db.close();
