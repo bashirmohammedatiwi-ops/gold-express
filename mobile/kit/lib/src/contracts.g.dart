@@ -2461,17 +2461,19 @@ class PartnerAsk {
 }
 
 class ParcelChoice {
-  const ParcelChoice({required this.code, required this.number, required this.recipientName, required this.merchantName});
+  const ParcelChoice({required this.code, required this.number, required this.recipientName, required this.merchantName, required this.branchName});
   factory ParcelChoice.fromJson(Map<String, dynamic> json) => ParcelChoice(
     code: json['code'] as String,
     number: json['number'] as String,
     recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
-    merchantName: json['merchantName'] as String,
+    merchantName: json['merchantName'] == null ? null : json['merchantName'] as String,
+    branchName: json['branchName'] == null ? null : json['branchName'] as String,
   );
   final String code;
   final String number;
   final String? recipientName;
-  final String merchantName;
+  final String? merchantName;
+  final String? branchName;
 }
 
 class TrainingMessage {

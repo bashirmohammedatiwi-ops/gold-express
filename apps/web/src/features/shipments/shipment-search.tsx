@@ -4,6 +4,7 @@ import { isShipmentNumber, toLatinDigits } from "@dahab/shared";
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { api } from "@/lib/api";
 
 /** حقل البحث الواحد في رأس كل شاشة. رقم الشحنة الكامل يفتحها، وغيره يفتح القائمة. يُفتح بمفتاح / */
 export function ShipmentSearch() {
@@ -25,6 +26,14 @@ export function ShipmentSearch() {
     return () => window.removeEventListener("keydown", focus);
   }, []);
 
+  /** رقمنا الكامل يفتح شحنته، إلا إذا كان رقماً قديماً أو وصلاً لغيرها أيضاً: تُعرض كلها */
+  async function open(text: string, number: string) {
+    const list = `/shipments?q=${encodeURIComponent(text)}`;
+    if (!isShipmentNumber(number)) return router.push(text ? list : "/shipments");
+    const found = await api<{ items: unknown[] }>(`/api/shipments?q=${number}`).catch(() => null);
+    router.push(found && found.items.length > 1 ? list : `/shipments/${number}`);
+  }
+
   return (
     <search className="max-lg:order-last max-lg:w-full lg:min-w-0 lg:max-w-96 lg:grow-9 lg:basis-52">
       <form
@@ -32,8 +41,7 @@ export function ShipmentSearch() {
           event.preventDefault();
           const text = String(new FormData(event.currentTarget).get("q")).trim();
           const number = toLatinDigits(text).replace(/[\s-]/g, "");
-          if (isShipmentNumber(number)) router.push(`/shipments/${number}`);
-          else router.push(text ? `/shipments?q=${encodeURIComponent(text)}` : "/shipments");
+          void open(text, number);
         }}
         className="flex h-11 w-full items-center gap-2.5 rounded-control border border-white/30 bg-brand-deep px-3.5 text-on-brand-muted focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-gold"
       >

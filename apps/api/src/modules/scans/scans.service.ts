@@ -4,6 +4,7 @@ import {
   isoDayOf,
   type MissingItem,
   normalizeCode,
+  OUR_NUMBER,
   type ParcelChoice,
   type ScanResult,
   type ScanSession,
@@ -158,14 +159,15 @@ export class ScansService {
       return { ...accepted, refusal: null };
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
+      const plain = code.replace(OUR_NUMBER, "");
       const [known] = await tx
         .select({ id: shipments.id })
         .from(shipments)
-        .where(or(eq(shipments.number, code), eq(shipments.oldNumber, code)))
+        .where(or(eq(shipments.number, plain), eq(shipments.oldNumber, plain)))
         .limit(1);
       return {
-        code,
-        shipmentId: known?.id ?? null,
+        code: plain,
+        shipmentId: error.choices ? null : (known?.id ?? null),
         bagId: null,
         count: 0,
         message: error.message,

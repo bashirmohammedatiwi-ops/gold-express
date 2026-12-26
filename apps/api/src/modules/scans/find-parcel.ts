@@ -1,8 +1,8 @@
 /** الشحنة التي أمام الماسح: من رقمنا، أو رقمها في النظام القديم، أو رقم وصل التاجر */
 import { OUR_NUMBER, type ParcelChoice, SCAN_REFUSALS } from "@dahab/shared";
-import { and, asc, eq, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, ne, notInArray, or, type SQL } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { shipments } from "../../db/schema/index.ts";
+import { branches, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import { IS_OPEN, shipmentsInScope } from "../../lib/scope.ts";
@@ -22,76 +22,94 @@ async function inHand(tx: Tx, row: ShipmentRow): Promise<ShipmentRow> {
   return part ?? row;
 }
 
-const choiceOf = (code: string, row: ShipmentRow): ParcelChoice => ({
-  code,
-  number: row.number,
-  recipientName: row.recipientName,
-  merchantName: row.merchantName,
+/** أكثر من هذا لا يُقرأ على شاشة الماسح */
+const MOST_CHOICES = 5;
+
+type Elsewhere = Pick<ShipmentRow, "number" | "status"> & { branchName: string };
+
+/** شحنة فرع آخر: يعرف العامل فرعها ورقمها، ولا يعرف صاحبها */
+const strange = ({ number, branchName }: Elsewhere): ParcelChoice => ({
+  code: OUR_NUMBER + number,
+  ...{ number, branchName, recipientName: null, merchantName: null },
+});
+const known = ({ number, recipientName, merchantName }: ShipmentRow): ParcelChoice => ({
+  code: OUR_NUMBER + number,
+  ...{ number, branchName: null, recipientName, merchantName },
 });
 
-/** ملصق قديم يشبه رقماً من أرقامنا: لا يُعرف أيهما في يده إلا بسؤاله */
-function whichOf(ours: ShipmentRow, old: ShipmentRow): AppError {
-  const error = refuse("choose_parcel");
-  error.choices = [
-    choiceOf(OUR_NUMBER + ours.number, ours),
-    choiceOf(OUR_NUMBER + old.number, old),
-  ];
-  return error;
-}
-
-/** بأي من الرقمين، وفي نطاقه وحده */
-async function byNumber(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow | undefined> {
-  const find = async (where: SQL | undefined) => {
-    const [row] = await tx
+/**
+ * كل ما قد يكون أمامه: رقمنا، والقديم، ووصل التاجر. الأرقام الثلاثة يضعها ثلاثة لا يعرف أحدهم أرقام
+ * الآخر، فقد تتشابه. والوصل يبقى على شحنات سُلّمت من زمن، فلا تُعرض إذا كانت له شحنة مفتوحة.
+ */
+async function inScope(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow[]> {
+  const find = (where: SQL | undefined) =>
+    tx
       .select()
       .from(shipments)
       .where(and(where, shipmentsInScope(actor)))
+      .orderBy(asc(shipments.id))
+      .limit(MOST_CHOICES + 1)
       .for(SHIPMENT_LOCK);
-    return row;
-  };
   if (code.startsWith(OUR_NUMBER)) {
     return find(eq(shipments.number, code.slice(OUR_NUMBER.length)));
   }
-  const ours = await find(eq(shipments.number, code));
-  const old = await find(and(eq(shipments.oldNumber, code), ne(shipments.status, "cancelled")));
-  if (ours && old) throw whichOf(ours, old);
-  return ours ?? old;
+  const labelled = [
+    ...(await find(eq(shipments.number, code))),
+    ...(await find(and(eq(shipments.oldNumber, code), ne(shipments.status, "cancelled")))),
+  ];
+  const byReference = eq(shipments.reference, code);
+  const open = await find(and(byReference, IS_OPEN));
+  if (labelled.length + open.length > 0) return [...labelled, ...open];
+  return find(byReference);
 }
 
-export async function findParcel(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow> {
-  const row = await byNumber(tx, actor, code);
-  if (row) return inHand(tx, row);
-  // ملصق التاجر عليه رقم وصله هو، وقد يتكرر بين تاجرين
-  const [found, another] = await tx
-    .select()
-    .from(shipments)
-    .where(and(eq(shipments.reference, code), shipmentsInScope(actor)))
-    .orderBy(asc(shipments.id))
-    .limit(2)
-    .for(SHIPMENT_LOCK);
-  if (another) throw refuse("many_matches");
-  if (found) return inHand(tx, found);
-  const { rows } = await tx.execute<{ branch: string | null }>(
-    sql`select parcel_branch(${code}) as branch`,
-  );
-  const branch = rows[0]?.branch;
-  if (!branch) throw refuse("unknown_code");
-  const [lost] = await elevated(tx, () =>
+/** ما عليه هذا الرقم وليس في نطاقه: رقمنا والقديم وحدهما. وصل تاجر في فرع آخر لا يدل على شيء */
+const outOfScope = (tx: Tx, code: string, mine: ShipmentRow[]): Promise<Elsewhere[]> =>
+  elevated(tx, () =>
     tx
-      .select({ id: shipments.id })
+      .select({ number: shipments.number, status: shipments.status, branchName: branches.name })
       .from(shipments)
+      .innerJoin(branches, eq(branches.id, shipments.currentBranchId))
       .where(
         and(
-          or(eq(shipments.number, code), eq(shipments.oldNumber, code)),
-          eq(shipments.status, "lost"),
+          code.startsWith(OUR_NUMBER)
+            ? eq(shipments.number, code.slice(OUR_NUMBER.length))
+            : or(
+                eq(shipments.number, code),
+                and(eq(shipments.oldNumber, code), ne(shipments.status, "cancelled")),
+              ),
+          notInArray(
+            shipments.id,
+            mine.map(({ id }) => id),
+          ),
         ),
       ),
   );
-  throw new AppError(
+
+const ofAnotherBranch = ({ branchName, status }: Elsewhere) =>
+  new AppError(
     409,
     "other_branch",
-    lost
-      ? `شحنة ${branch}، ومسجلة مفقودة ويبحثون عنها. احتفظ بها وأخبر مديرك`
-      : `شحنة ${branch}، ولا تخص هذا الفرع`,
+    status === "lost"
+      ? `شحنة ${branchName}، ومسجلة مفقودة ويبحثون عنها. احتفظ بها وأخبر مديرك`
+      : `شحنة ${branchName}، ولا تخص هذا الفرع`,
   );
+
+export async function findParcel(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow> {
+  const mine = new Map<number, ShipmentRow>();
+  for (const row of await inScope(tx, actor, code)) {
+    const parcel = await inHand(tx, row);
+    mine.set(parcel.id, parcel);
+  }
+  const others = await outOfScope(tx, code, [...mine.values()]);
+  const choices = [...[...mine.values()].map(known), ...others.map(strange)];
+  if (choices.length > MOST_CHOICES) throw refuse("many_matches");
+  if (choices.length > 1) {
+    const error = refuse("choose_parcel");
+    error.choices = choices;
+    throw error;
+  }
+  const [found] = mine.values();
+  if (found) return found;
+  throw others[0] ? ofAnotherBranch(others[0]) : refuse("unknown_code");
 }

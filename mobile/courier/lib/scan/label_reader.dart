@@ -55,19 +55,19 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     if (chosen != null) await _read(chosen);
   }
 
-  /// ملصق قديم يشبه رقماً من أرقامنا: المندوب يعرف أيهما في يده
+  /// رقم على أكثر من شحنة: المندوب يعرف من الملصق أيها في يده
   Future<String?> _choose(ApiFailure problem) async => problem.choices.isEmpty || !mounted
       ? null
       : showSheet<String>(
           context,
-          title: 'أيهما أمامك؟',
+          title: 'أيها أمامك؟',
           child: Column(
             children: [
-              for (final ParcelChoice(:code, :number, :recipientName, :merchantName)
+              for (final ParcelChoice(:code, :number, :recipientName, :merchantName, :branchName)
                   in problem.choices)
                 LineRow(
-                  title: recipientName ?? number,
-                  note: 'من $merchantName، $number',
+                  title: branchName == null ? recipientName ?? number : 'شحنة $branchName',
+                  note: branchName == null ? 'من $merchantName، $number' : number,
                   onTap: () => Navigator.pop(context, code),
                 ),
             ],

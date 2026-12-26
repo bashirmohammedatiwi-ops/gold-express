@@ -6,7 +6,9 @@ export const parcelChoiceSchema = z.object({
   code: z.string(),
   number: z.string(),
   recipientName: z.string().nullable(),
-  merchantName: z.string(),
+  merchantName: z.string().nullable(),
+  /** اسم فرعها إذا لم تكن من شحنات هذا الفرع، وعندها لا يظهر اسم */
+  branchName: z.string().nullable(),
 });
 export type ParcelChoice = z.infer<typeof parcelChoiceSchema>;
 /** رقمنا نحن، لا رقم قديم يشبهه */

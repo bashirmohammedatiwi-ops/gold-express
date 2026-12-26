@@ -28,7 +28,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { agreements } from "./agreements.ts";
-import { amount, createdAt, instant } from "./columns.ts";
+import { amount, createdAt, instant, isScannable } from "./columns.ts";
 import { merchantMembers } from "./merchant-team.ts";
 import { areas, merchants, stores } from "./merchants.ts";
 import { branches, stations } from "./organization.ts";
@@ -169,6 +169,7 @@ export const shipments = pgTable(
     uniqueIndex("shipments_tracking_token").on(t.trackingToken),
     index("shipments_reference_idx").on(t.reference),
     // دفعة نقل أُلغيت تُرفع من جديد بأرقامها
+    check("shipments_old_number_clean", isScannable(t.oldNumber)),
     uniqueIndex("shipments_old_number")
       .on(t.oldNumber)
       .where(sql`${t.oldNumber} is not null and ${t.status} <> 'cancelled'`),

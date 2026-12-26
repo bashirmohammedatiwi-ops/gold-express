@@ -15,7 +15,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { cashClosings } from "./cash.ts";
-import { amount, instant } from "./columns.ts";
+import { amount, instant, isScannable } from "./columns.ts";
 import { merchants } from "./merchants.ts";
 import { branches } from "./organization.ts";
 import { partners } from "./partners.ts";
@@ -150,6 +150,7 @@ export const merchantDues = pgTable(
   },
   (t) => [
     index("merchant_dues_shipment_idx").on(t.shipmentId),
+    check("merchant_dues_old_number_clean", isScannable(t.oldNumber)),
     uniqueIndex("merchant_dues_old_number")
       .on(t.oldNumber)
       .where(sql`${t.oldNumber} is not null and ${t.voidAt} is null`),

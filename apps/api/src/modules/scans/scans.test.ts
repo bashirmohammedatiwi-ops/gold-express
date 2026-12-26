@@ -82,7 +82,8 @@ describe("المسحة", () => {
     expect((await w.scan(najafStore, id, "inv-7")).scan.ok).toBe(true);
     await w.create({ reference: "INV-8" });
     await w.create({ reference: "INV-8", merchantId: w.shop2 });
-    expect((await w.scan(najafStore, id, "INV-8")).scan.reason).toBe("many_matches");
+    const both = await w.scan(najafStore, id, "INV-8");
+    expect(both).toMatchObject({ scan: { reason: "choose_parcel" }, choices: [{}, {}] });
     expect((await w.scan(najafStore, id, "999")).scan.reason).toBe("unknown_code");
 
     const mosul = await w.signIn(
@@ -127,6 +128,45 @@ describe("المسحة", () => {
       "/api/shipments?q=J-5512",
     );
     expect(found.items.map(({ number }) => number)).toEqual([moved]);
+  });
+
+  test("وصل تاجر يساوي رقماً قديماً أو رقماً لنا: يسأل ولا يختار", async () => {
+    const [moved, sold] = [await w.create(), await w.create({ reference: "12345" })];
+    await w.owner.query("update shipments set old_number = '12345' where number = $1", [moved]);
+    const sameAsOurs = await w.create({ reference: sold });
+    const id = await w.openSession(najafStore, "receive", {}, w.najaf);
+    const askedFor = async (code: string) =>
+      (await w.scan(najafStore, id, code)).choices?.map(({ number }) => number);
+    expect(await askedFor("12345")).toEqual([moved, sold]);
+    expect(await askedFor(sold)).toEqual([sold, sameAsOurs]);
+
+    // سُلّمت من زمن وبقي وصلها عليها: المفتوحة وحدها أمامه
+    await w.owner.query("update shipments set status = 'delivered' where number = $1", [sold]);
+    expect((await w.scan(najafStore, id, "12345")).scan).toMatchObject({ ok: true, code: moved });
+  });
+
+  test("رقمنا لشحنة فرع آخر وله توأم قديم هنا: يعرف الفرع، ولا يعرف صاحبها", async () => {
+    const [away, twin] = [await w.stored(), await w.create()];
+    await w.owner.query("update shipments set old_number = $2 where number = $1", [twin, away]);
+    const mosul = await w.signIn(
+      await w.addPerson("operations", "branch", { branchId: w.mosul.id }),
+    );
+    await w.owner.query("update shipments set destination_branch_id = $2 where number = $1", [
+      twin,
+      w.mosul.id,
+    ]);
+    const id = await w.openSession(mosul, "receive", {}, w.mosul);
+    const asked = await w.scan(mosul, id, away);
+    expect(asked.scan.reason).toBe("choose_parcel");
+    expect(asked.choices).toEqual([
+      expect.objectContaining({ number: twin, branchName: null }),
+      {
+        ...{ code: `=${away}`, number: away, branchName: expect.stringContaining("البصرة") },
+        ...{ recipientName: null, merchantName: null },
+      },
+    ]);
+    const picked = await w.scan(mosul, id, `=${away}`);
+    expect(picked.scan).toMatchObject({ reason: "other_branch", code: away });
   });
 
   test("العمل المفتوح يكمله زميله، ولا يصل إليه فرع آخر ولا من لا يعمل في المخزن", async () => {
