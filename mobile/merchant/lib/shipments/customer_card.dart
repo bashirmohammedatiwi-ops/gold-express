@@ -44,8 +44,11 @@ class CustomerScoreCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lookup = ref.watch(customerLookupProvider(form.phone.text)).value;
     final score = lookup?.score;
-    // قبل قراره هي في بطاقة الاقتراح
-    final isAbove = lookup?.suggestion != null && form.known == null;
+    // قبل قراره هي في بطاقة الاقتراح، وفوق قائمة العناوين
+    final isAbove = switch (form.known) {
+      null => lookup?.suggestion != null,
+      final many => many.length > 1,
+    };
     if (score == null || isAbove) return const SizedBox.shrink();
     return AppCard(children: [CustomerScore(score)]);
   }
@@ -98,7 +101,7 @@ class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
     if (answer.isLoading && !widget.form.showsFields) return _asking();
     final lookup = answer.value;
     return switch ((lookup, widget.form.known)) {
-      (_, final many?) when many.length > 1 => _choices(many),
+      (_, final many?) when many.length > 1 => _choices(many, lookup?.score),
       (_, [_]) => Notice(switch (widget.form.customerProblem) {
         null => 'امتلأت من طلباته السابقة. راجعها معه قبل الحفظ',
         final missing => 'امتلأ عنوانه من طلباته السابقة. $missing',
@@ -158,19 +161,17 @@ class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
     ],
   );
 
-  Widget _choices(List<CustomerAddress> addresses) {
+  /// كل عنوان بمنطقته حتى يُختار. وما اختير تمتلئ به الحقول، فلا يُكتب شارعه هنا
+  Widget _choices(List<CustomerAddress> addresses, CustomerLookupScore? score) {
     final areas = ref.watch(areasProvider).value ?? const [];
     final rows = AppCard.rows([
       for (final address in addresses)
         LineRow(
           title: address.name ?? 'بلا اسم',
-          detail: [
-            switch (areas.where((one) => one.id == address.areaId).firstOrNull) {
-              final area? => placeText(address.governorate, area.name),
-              null => address.governorate.label,
-            },
-            address.address,
-          ].join('، '),
+          detail: switch (areas.where((one) => one.id == address.areaId).firstOrNull) {
+            final area? => placeText(address.governorate, area.name),
+            null => address.governorate.label,
+          },
           note: address.wasDelivered ? null : 'لم يُسلَّم إليه بعد',
           aside: Icon(
             address == widget.form.used ? LucideIcons.circleCheck : LucideIcons.circle,
@@ -182,11 +183,17 @@ class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
           },
         ),
     ]);
-    if (widget.form.showsFields) return rows;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
-      children: [rows, _byHand],
+      children: [
+        if (score != null) AppCard(children: [CustomerScore(score)]),
+        SectionTitle(
+          'على هذا الرقم ${addresses.length == 2 ? 'اثنان' : addresses.length} من زبائنك',
+        ),
+        rows,
+        if (!widget.form.showsFields) _byHand,
+      ],
     );
   }
 }

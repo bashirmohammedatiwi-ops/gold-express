@@ -13,6 +13,7 @@ import '../help/help_data.dart';
 import '../link/keys_screen.dart';
 import '../link/partner_cards.dart';
 import '../link/link_data.dart';
+import '../money/available_amount.dart';
 import '../money/money_data.dart';
 import '../money/old_balance_card.dart';
 import '../money/old_balance_data.dart';
@@ -44,11 +45,12 @@ class HomeScreen extends ConsumerWidget {
     final asks = now.can(MemberPower.amountApprove)
         ? ref.watch(amountAsksProvider).value ?? const <OwnAmountAsk>[]
         : const <OwnAmountAsk>[];
-    // طلب مال خرج صاحبه من عمله، فينتظر صاحب الحساب
-    final money = now.can(MemberPower.accountOwn) ? ref.watch(ownMoneyProvider).value : null;
+    final money = now.can(MemberPower.moneyUse) ? ref.watch(ownMoneyProvider).value : null;
     final old = now.can(MemberPower.accountOwn) ? ref.watch(oldBalanceProvider).value : null;
     final oldWaits = old != null && needsAnswer(old);
-    final paused = money?.open?.ownerBy == null ? null : money!.open;
+    // طلب مال خرج صاحبه من عمله، فينتظر صاحب الحساب
+    final isPaused = now.can(MemberPower.accountOwn) && money?.open?.ownerBy != null;
+    final paused = isPaused ? money!.open : null;
     final late = now.can(MemberPower.accountOwn)
         ? ref.watch(lateShipmentsProvider).value ?? const <LateShipment>[]
         : const <LateShipment>[];
@@ -65,13 +67,20 @@ class HomeScreen extends ConsumerWidget {
       title: now.merchantName,
       subtitle: storesText(now.allStores, now.stores),
       actions: [HeaderAction(LucideIcons.circleUserRound, 'حسابي', () => context.go('/account'))],
-      startsWithCard: false,
       below: SearchBox.opens(
         hint: 'ابحث باسم الزبون أو هاتفه',
         onOpen: () {
           context.go('/orders');
           ref.read(ordersSearchFocusProvider).requestFocus();
         },
+      ),
+      hero: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          if (money != null) _Available(money),
+          const SectionTitle('تحتاجك', isOnHero: true),
+        ],
       ),
       onRefresh: () async {
         ref
@@ -98,7 +107,6 @@ class HomeScreen extends ConsumerWidget {
           const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
         if (stoppedLinks.isNotEmpty)
           AppCard.rows([for (final key in stoppedLinks) KeyRow(key, key: ValueKey(key.id))]),
-        const SectionTitle('تحتاجك'),
         // المندوب واقف ينتظر، ثم ما مهلته أيام
         for (final (index, ask) in asks.take(_most).indexed)
           AmountAskCard(ask, key: ValueKey(ask.id), isFirst: index == 0, opensShipment: true),
@@ -160,4 +168,24 @@ class HomeScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// كم يسحب الآن. الطلب نفسه في «مالي»، وتُفتح من هنا
+class _Available extends StatelessWidget {
+  const _Available(this.money);
+  final OwnMoney money;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      borderRadius: Corners.control,
+      onTap: () => context.go('/money'),
+      child: Row(
+        children: [
+          Expanded(child: AvailableAmount(money)),
+          const Icon(LucideIcons.chevronLeft, size: 24, color: Palette.onHero),
+        ],
+      ),
+    ),
+  );
 }

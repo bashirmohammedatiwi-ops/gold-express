@@ -159,10 +159,13 @@ class _RowInk extends InkWell {
 
 /// اسم ما تحته من البطاقات
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key});
+  const SectionTitle(this.text, {super.key, this.isOnHero = false});
   final String text;
+  final bool isOnHero;
 
   @override
-  Widget build(BuildContext context) =>
-      Semantics(header: true, child: Text(text, style: Texts.title));
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(text, style: isOnHero ? Texts.title.copyWith(color: Palette.onHero) : Texts.title),
+  );
 }

@@ -71,7 +71,9 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
     tone: CardTone.waiting,
     children: [
       Text('أوقفنا طلب $amount', style: Texts.strong),
-      Text('طلبه ${payout.askedByName}، ولم تعد له صلاحية المال. لا يُدفع قبل تأكيد صاحب الحساب.'),
+      Text(
+        'طُلب من حساب ${payout.askedByName}، ولم تعد للحساب صلاحية المال. لا يُدفع قبل تأكيد صاحب الحساب.',
+      ),
       Text('بلا رد يُلغى وحده $until، ويعود المبلغ متاحاً.', style: Texts.small),
       if (payout.mayConfirm)
         Row(

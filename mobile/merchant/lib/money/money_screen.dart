@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
+import 'available_amount.dart';
 import 'money_data.dart';
 import 'old_balance_card.dart';
 import 'old_balance_data.dart';
@@ -90,20 +91,7 @@ class _Available extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        MergeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(money.payeeName == null ? 'تقدر تسحب الآن' : 'وصل، ويخرج لشريكك', style: muted),
-              FittedBox(
-                child: Text(
-                  formatNumber(available),
-                  style: Texts.figure.copyWith(fontSize: 46, color: Palette.onHero),
-                ),
-              ),
-            ],
-          ),
-        ),
+        AvailableAmount(money),
         if (money.payeeName == null && open == null && available > 0 && !hasReceiver)
           Text(
             'لم يُسجل من يستلم المال بعد. اطلب من صاحب الحساب أن يسجله من «قواعد متجري».',

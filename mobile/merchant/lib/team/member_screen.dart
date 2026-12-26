@@ -159,8 +159,10 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
             icon: LucideIcons.ban,
             kind: ButtonKind.danger,
             isBusy: isBusy,
-            onPressed: () =>
-                _step('stop', isWaiting ? 'أُلغيت الدعوة' : 'خرج $_first من كل أجهزته'),
+            onPressed: () => _step(
+              'stop',
+              isWaiting ? 'أُلغيت الدعوة' : 'أُخرج حساب ${_member.fullName} من كل الأجهزة',
+            ),
           ),
       ],
       children: [

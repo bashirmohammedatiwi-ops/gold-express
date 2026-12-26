@@ -144,7 +144,7 @@ class _HowItWasCounted extends StatelessWidget {
   Widget build(BuildContext context) => Disclosure(
     'كيف حُسب المطلوب؟',
     children: [
-      AmountLine('من ${closing.shipments} شحنة', closing.owed),
+      AmountLine('من شحناتك (${closing.shipments})', closing.owed),
       if (closing.commission > 0) AmountLine('عمولتك التي أخذتها', -closing.commission),
     ],
   );

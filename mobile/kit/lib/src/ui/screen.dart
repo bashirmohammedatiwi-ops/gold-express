@@ -46,7 +46,6 @@ class AppScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final onRefresh = this.onRefresh;
     Widget body = SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -54,20 +53,13 @@ class AppScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (hero case final hero?)
-            ColoredBox(
-              color: palette.hero,
+            _Blue(
               child: _Centered(padding: const EdgeInsets.fromLTRB(18, 4, 18, 12), child: hero),
             ),
           Stack(
             children: [
               if (startsWithCard)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: _lap,
-                  child: ColoredBox(color: palette.hero),
-                ),
+                Positioned(top: 0, left: 0, right: 0, height: _lap, child: const _Blue()),
               _Centered(
                 padding: EdgeInsets.fromLTRB(18, startsWithCard ? 8 : 18, 18, 24),
                 child: Column(
@@ -97,6 +89,24 @@ class AppScreen extends StatelessWidget {
   }
 }
 
+/// قطعة من أزرق الرأس. تزيد عن حافتها قليلاً، فلا يظهر خط فاتح بينها وبين القطعة التي بعدها
+class _Blue extends StatelessWidget {
+  const _Blue({this.child});
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.palette.hero;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        boxShadow: [BoxShadow(color: color, spreadRadius: 1)],
+      ),
+      child: child,
+    );
+  }
+}
+
 class _Centered extends StatelessWidget {
   const _Centered({required this.padding, required this.child});
   final EdgeInsets padding;
@@ -122,8 +132,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onBack = screen.onBack;
-    return ColoredBox(
-      color: context.palette.hero,
+    return _Blue(
       child: SafeArea(
         bottom: false,
         child: _Centered(
@@ -177,6 +186,8 @@ class _Name extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
+    // ذيل الياء في الاسم لا يلمس ما تحته
+    spacing: 4,
     children: [
       Text(title, style: Texts.title.copyWith(color: Palette.onHero)),
       if (subtitle case final subtitle?)

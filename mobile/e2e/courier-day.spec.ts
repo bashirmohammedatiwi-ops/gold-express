@@ -111,6 +111,9 @@ test("شيء مختلف: قسم منها بموافقة التاجر، ثم تا
   const number = /\d{10}/.exec(courier.page.url())?.[0] ?? "";
   await courier.tap("شيء مختلف");
   await courier.shot("courier-diff");
+  await courier.tap("تبديل");
+  await courier.shot("courier-swap");
+  await courier.back();
   await courier.tap("أخذ قسماً منها");
   await courier.write("ما الذي لم يأخذه؟", "قميص أزرق");
   await courier.write("الزبون يدفع", "15000");

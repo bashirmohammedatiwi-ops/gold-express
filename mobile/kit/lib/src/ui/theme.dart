@@ -150,6 +150,17 @@ ThemeData themeOf(Brightness brightness) {
     textTheme: base.textTheme
         .copyWith(bodyLarge: Texts.body, bodyMedium: Texts.body, bodySmall: Texts.small)
         .apply(bodyColor: palette.ink, displayColor: palette.ink, fontFamily: _sans),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? palette.panel : palette.controlLine,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? palette.link : palette.field,
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? palette.link : palette.controlLine,
+      ),
+    ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: Palette.day.ink,

@@ -162,7 +162,7 @@ void main() {
     });
     await open(tester, server);
     expect(find.text('أوقفنا طلب 2,150,000'), findsOneWidget);
-    expect(find.textContaining('طلبه رنا سالم'), findsOneWidget);
+    expect(find.textContaining('طُلب من حساب رنا سالم'), findsOneWidget);
     await tap(tester, 'أكّده');
     expect(find.text('أوقفنا طلب 2,150,000'), findsNothing);
   });

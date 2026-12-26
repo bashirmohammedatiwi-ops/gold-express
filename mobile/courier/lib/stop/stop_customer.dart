@@ -92,7 +92,7 @@ class StopParcel extends StatelessWidget {
         LineRow(
           label: 'فيها',
           title: stop.description ?? 'لم يكتبه التاجر',
-          note: stop.pieces > 1 ? '${stop.pieces} قطع' : null,
+          note: stop.pieces > 1 ? 'القطع: ${stop.pieces}' : null,
         ),
         LineRow(label: 'الزيارة', title: '${stop.visit} من $maxVisits'),
         LineRow(label: 'هاتف الزبون', title: formatPhone(stop.phone)),
