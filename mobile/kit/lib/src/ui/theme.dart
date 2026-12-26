@@ -137,6 +137,10 @@ ThemeData themeOf(Brightness brightness) {
   return base.copyWith(
     extensions: [palette],
     scaffoldBackgroundColor: palette.sand,
+    highlightColor: palette.tint,
+    splashColor: palette.tint,
+    hoverColor: palette.tint.withValues(alpha: 0.5),
+    focusColor: palette.tint,
     colorScheme: base.colorScheme.copyWith(
       primary: palette.link,
       surface: palette.panel,

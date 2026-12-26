@@ -21,6 +21,8 @@ class AppField extends StatelessWidget {
     this.autofocus = false,
     this.lines = 1,
     this.digits = 6,
+    this.isMain = false,
+    this.isOnHero = false,
     this.onChanged,
     this.onSubmitted,
   });
@@ -40,6 +42,10 @@ class AppField extends StatelessWidget {
 
   /// طول الرمز، أو أكثر ما يُكتب من رقم مطبوع
   final int digits;
+
+  /// ما فُتحت الشاشة لأجله، برقم كبير
+  final bool isMain;
+  final bool isOnHero;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmitted;
 
@@ -55,7 +61,13 @@ class AppField extends StatelessWidget {
       spacing: 6,
       children: [
         ExcludeSemantics(
-          child: Text(label, style: Texts.body.copyWith(fontWeight: FontWeight.w600)),
+          child: Text(
+            label,
+            style: Texts.body.copyWith(
+              color: isOnHero ? Palette.onHero : null,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
         Semantics(
           label: label,
@@ -98,20 +110,37 @@ class AppField extends StatelessWidget {
                 : TextAlign.right,
             style: kind == FieldKind.code
                 ? Texts.strong.copyWith(letterSpacing: 6)
+                : isMain
+                ? Texts.figure.copyWith(fontSize: kind == FieldKind.amount ? 38 : 27)
                 : Texts.body.copyWith(fontSize: 17),
             decoration: InputDecoration(
               filled: true,
               fillColor: palette.panel,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+              hoverColor: Colors.transparent,
+              // العملة في طرف الحقل البعيد عن الرقم
+              suffixIcon: isMain && kind == FieldKind.amount
+                  ? Center(
+                      widthFactor: 1.8,
+                      child: Text('د.ع', style: Texts.body.copyWith(color: palette.muted)),
+                    )
+                  : null,
+              contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: isMain ? 12 : 15),
               enabledBorder: edge(error == null ? palette.controlLine : palette.bad),
-              focusedBorder: edge(palette.link, 2),
+              focusedBorder: edge(isOnHero ? Palette.gold : palette.link, 2),
             ),
           ),
         ),
         if (error ?? hint case final note?)
           Text(
             note,
-            style: Texts.small.copyWith(color: error == null ? palette.muted : palette.bad),
+            style: Texts.small.copyWith(
+              color: isOnHero
+                  ? Palette.onHero
+                  : error == null
+                  ? palette.muted
+                  : palette.bad,
+              fontWeight: isOnHero && error != null ? FontWeight.w700 : null,
+            ),
           ),
       ],
     );

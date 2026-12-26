@@ -43,11 +43,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           _merchants,
           StatefulShellRoute.indexedStack(
             parentNavigatorKey: behindGate,
-            builder: (context, state, shell) => Column(
-              children: [
-                Expanded(child: shell),
-                AppTabBar(tabs: _tabs, shown: shell.currentIndex, onOpen: shell.goBranch),
-              ],
+            builder: (context, state, shell) => TabbedScreens(
+              bar: AppTabBar(tabs: _tabs, shown: shell.currentIndex, onOpen: shell.goBranch),
+              child: shell,
             ),
             branches: [
               StatefulShellBranch(routes: [_day(over: behindGate)]),

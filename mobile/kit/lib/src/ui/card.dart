@@ -10,19 +10,21 @@ class AppCard extends StatelessWidget {
     super.key,
     required this.children,
     this.tone = CardTone.plain,
-    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+    this.padding = const EdgeInsets.symmetric(horizontal: side, vertical: 16),
     this.spacing = 10,
   });
 
   /// أسطر بينها خط رفيع، كل سطر [LineRow]
   factory AppCard.rows(List<Widget> rows, {Key? key}) => AppCard(
     key: key,
-    padding: const EdgeInsets.symmetric(horizontal: 20),
+    padding: const EdgeInsets.symmetric(horizontal: side),
     spacing: 0,
     children: [
       for (final (index, row) in rows.indexed) ...[if (index > 0) const _Line(), row],
     ],
   );
+
+  static const side = 20.0;
 
   final List<Widget> children;
   final CardTone tone;
@@ -112,7 +114,7 @@ class LineRow extends StatelessWidget {
     ];
     final aside =
         this.aside ?? (onTap == null ? null : const Icon(LucideIcons.chevronLeft, size: 22));
-    return InkWell(
+    return _RowInk(
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
@@ -139,6 +141,20 @@ class LineRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// أثر الضغط يملأ السطر من حافة البطاقة إلى حافتها، وهي تقص زواياه
+class _RowInk extends InkWell {
+  const _RowInk({super.onTap, super.child});
+
+  @override
+  RectCallback getRectCallback(RenderBox referenceBox) =>
+      () => Rect.fromLTRB(
+        -AppCard.side,
+        0,
+        referenceBox.size.width + AppCard.side,
+        referenceBox.size.height,
+      );
 }
 
 /// اسم ما تحته من البطاقات

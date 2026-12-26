@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'tabs.dart';
 import 'theme.dart';
 
-/// لوحة تصعد من الأسفل لاختيار واحد أو تأكيد، فوق لوحة المفاتيح
+/// لوحة تصعد من الأسفل لاختيار واحد أو تأكيد، فوق لوحة المفاتيح، وتغطي التنقل
 Future<T?> showSheet<T>(BuildContext context, {required String title, required Widget child}) =>
     showModalBottomSheet<T>(
-      context: context,
+      context: TabbedScreens.of(context)?.context ?? context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: context.palette.panel,

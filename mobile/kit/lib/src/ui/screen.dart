@@ -11,6 +11,7 @@ class AppScreen extends StatelessWidget {
     this.subtitle,
     this.heading,
     this.below,
+    this.hero,
     this.onBack,
     this.actions = const [],
     this.startsWithCard = true,
@@ -27,6 +28,9 @@ class AppScreen extends StatelessWidget {
 
   /// تحت الاسم وفي الرأس نفسه
   final Widget? below;
+
+  /// أهم ما في الشاشة، على أزرق الرأس. ينزلق مع المحتوى فلا يضيق المكان عند الكتابة
+  final Widget? hero;
   final VoidCallback? onBack;
   final List<Widget> actions;
   final bool startsWithCard;
@@ -46,23 +50,33 @@ class AppScreen extends StatelessWidget {
     final onRefresh = this.onRefresh;
     Widget body = SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (startsWithCard)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: _lap,
-              child: ColoredBox(color: palette.hero),
+          if (hero case final hero?)
+            ColoredBox(
+              color: palette.hero,
+              child: _Centered(padding: const EdgeInsets.fromLTRB(18, 4, 18, 12), child: hero),
             ),
-          _Centered(
-            padding: EdgeInsets.fromLTRB(18, startsWithCard ? 8 : 18, 18, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 14,
-              children: children,
-            ),
+          Stack(
+            children: [
+              if (startsWithCard)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: _lap,
+                  child: ColoredBox(color: palette.hero),
+                ),
+              _Centered(
+                padding: EdgeInsets.fromLTRB(18, startsWithCard ? 8 : 18, 18, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 14,
+                  children: children,
+                ),
+              ),
+            ],
           ),
         ],
       ),

@@ -32,6 +32,50 @@ class AppTabBar extends StatelessWidget {
   );
 }
 
+/// الشاشات الأولى وتنقلها تحتها. ليست Scaffold، فالرسالة العابرة تظهر فوق الزر الثابت لا عليه
+class TabbedScreens extends StatefulWidget {
+  const TabbedScreens({super.key, required this.child, required this.bar});
+  final Widget child;
+
+  /// غائب لمن له شاشة أولى واحدة
+  final AppTabBar? bar;
+
+  static TabbedScreensState? of(BuildContext context) =>
+      context.findAncestorStateOfType<TabbedScreensState>();
+
+  @override
+  State<TabbedScreens> createState() => TabbedScreensState();
+}
+
+class TabbedScreensState extends State<TabbedScreens> {
+  bool _isHidden = false;
+
+  /// يختفي التنقل ما دام في وسط خطوات. يُنادى أيضاً عند إغلاق شاشتها، فينتظر نهاية الرسم
+  void hideBar({required bool isHidden}) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && isHidden != _isHidden) setState(() => _isHidden = isHidden);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // لوحة المفاتيح تغطيه، فيأخذ المحتوى مكانه
+    final isTyping = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final bar = _isHidden || isTyping ? null : widget.bar;
+    return Column(
+      children: [
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeBottom: bar != null,
+            // الرسالة العابرة على شاشات كل الأقسام معاً، فلا تتحرك بين الصفحات
+            child: HeroMode(enabled: false, child: widget.child),
+          ),
+        ),
+        ?bar,
+      ],
+    );
+  }
+}
+
 class _TabButton extends StatelessWidget {
   const _TabButton(this.tab, {required this.isShown, required this.onTap});
   final AppTab tab;

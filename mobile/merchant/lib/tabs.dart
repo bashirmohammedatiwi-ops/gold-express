@@ -49,9 +49,8 @@ class Tabs extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider);
     final sections = Section.values.where((section) => section.isFor(now)).toList();
-    return Scaffold(
-      body: shell,
-      bottomNavigationBar: sections.length < 2
+    return TabbedScreens(
+      bar: sections.length < 2
           ? null
           : AppTabBar(
               tabs: [for (final section in sections) section.tab],
@@ -59,6 +58,7 @@ class Tabs extends ConsumerWidget {
               shown: max(0, sections.indexOf(Section.values[shell.currentIndex])),
               onOpen: (index) => shell.goBranch(sections[index].index),
             ),
+      child: shell,
     );
   }
 }
