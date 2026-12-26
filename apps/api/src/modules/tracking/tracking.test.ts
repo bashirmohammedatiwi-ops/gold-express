@@ -371,7 +371,10 @@ describe("آخر أربعة أرقام والإيصال", () => {
     const right = await digitsOf(number);
     const wrong = right === "0000" ? "1111" : "0000";
     // معاً، فلا يمر أكثر من خمس
-    const tries = await Promise.all(Array.from({ length: 8 }, () => receipt(number, wrong)));
+    const path = `${await tokenOf(number)}/receipt`;
+    const tries = await Promise.all(
+      Array.from({ length: 8 }, () => send("POST", path, { digits: wrong })),
+    );
     const codes = tries.map((res) => res.statusCode).sort();
     expect(codes).toEqual([403, 403, 403, 403, 422, 422, 422, 422]);
     expect((await receipt(number, right)).json().code).toBe("link_stopped");
