@@ -64,7 +64,7 @@ async function inScope(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow[
 }
 
 /** ما عليه هذا الرقم وليس في نطاقه: رقمنا والقديم وحدهما. وصل تاجر في فرع آخر لا يدل على شيء */
-const outOfScope = (tx: Tx, code: string, mine: ShipmentRow[]): Promise<Elsewhere[]> =>
+const outOfScope = (tx: Tx, code: string, mine: number[]): Promise<Elsewhere[]> =>
   elevated(tx, () =>
     tx
       .select({ number: shipments.number, status: shipments.status, branchName: branches.name })
@@ -78,10 +78,7 @@ const outOfScope = (tx: Tx, code: string, mine: ShipmentRow[]): Promise<Elsewher
                 eq(shipments.number, code),
                 and(eq(shipments.oldNumber, code), ne(shipments.status, "cancelled")),
               ),
-          notInArray(
-            shipments.id,
-            mine.map(({ id }) => id),
-          ),
+          notInArray(shipments.id, mine),
         ),
       ),
   );
@@ -96,12 +93,18 @@ const ofAnotherBranch = ({ branchName, status }: Elsewhere) =>
   );
 
 export async function findParcel(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow> {
+  const matching = await inScope(tx, actor, code);
   const mine = new Map<number, ShipmentRow>();
-  for (const row of await inScope(tx, actor, code)) {
+  for (const row of matching) {
     const parcel = await inHand(tx, row);
     mine.set(parcel.id, parcel);
   }
-  const others = await outOfScope(tx, code, [...mine.values()]);
+  // الأصل نفسه في نطاقه ولو كان الذي في يده قسمها الراجع
+  const others = await outOfScope(
+    tx,
+    code,
+    matching.map(({ id }) => id),
+  );
   const choices = [...[...mine.values()].map(known), ...others.map(strange)];
   if (choices.length > MOST_CHOICES) throw refuse("many_matches");
   if (choices.length > 1) {
