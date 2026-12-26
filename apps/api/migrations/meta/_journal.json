@@ -533,6 +533,13 @@
       "when": 1798316094960,
       "tag": "0075_opening_call_amounts",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798317657649,
+      "tag": "0076_opening_witnesses",
+      "breakpoints": true
     }
   ]
 }

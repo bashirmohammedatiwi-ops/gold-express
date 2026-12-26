@@ -118,6 +118,7 @@ export interface SampleCall {
   isLargest: boolean;
   result: "confirmed" | "denied" | "no_answer" | "no_phone" | null;
   note: string | null;
+  calledBy: string | null;
   calledByName: string | null;
 }
 
@@ -141,7 +142,7 @@ async function callsOf(tx: Tx, opening: OpeningRecord): Promise<SampleCall[]> {
       from chosen
     )
     select s.id as "merchantId", s.name, s.amount, s.is_largest as "isLargest", c.result, c.note,
-      c.called_by_name as "calledByName"
+      c.called_by as "calledBy", c.called_by_name as "calledByName"
     from sampled s left join opening_calls c
       on c.opening_id = ${opening.id} and c.merchant_id = s.id and c.amount = s.amount
     where s.is_largest or s.turn <= ${SAMPLE.random}

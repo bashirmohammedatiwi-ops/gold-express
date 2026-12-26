@@ -236,7 +236,7 @@ async function assertReads(
     .select()
     .from(openingFiles)
     .where(and(eq(openingFiles.openingId, row.id), eq(openingFiles.kind, kind)));
-  if (!file) throw notFound("الملف");
+  if (!file || row.filesDeletedAt) throw notFound("الملف");
   if (actor.scope !== "company" && file.uploadedBy !== actor.id) {
     throw forbidden("يفتح الملف من رفعه والإدارة العامة");
   }

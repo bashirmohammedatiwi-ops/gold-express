@@ -11,6 +11,7 @@ import {
   phoneSchema,
   text,
 } from "./fields.ts";
+import { OPENING_CALL_RESULTS } from "./openings.ts";
 
 const sum = z.number().int();
 const signed = z
@@ -102,6 +103,10 @@ export const openingStatementSchema = z.object({
   merchantId: id,
   merchantName: z.string(),
   balance: sum,
+  /** جوابه حين اتصلت به الإدارة ليلة النقل. تراه الإدارة وحدها، ويقرؤه من يتأكد بعدها */
+  call: z
+    .object({ result: z.enum(OPENING_CALL_RESULTS), amount: sum, note: shown, byName: z.string() })
+    .nullable(),
   isConfirmed: z.boolean(),
   confirmedByName: shown,
   answer: z.enum(OPENING_ANSWERS).nullable(),

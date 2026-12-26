@@ -86,7 +86,8 @@ async function enterDues(
     const total = sumOf(his);
     await tx.insert(openingStatements).values({
       ...{ openingId: opening.id, merchantId, balance: total },
-      ...(isConfirmed ? { confirmedAt: at, confirmedByName: actor.fullName } : {}),
+      ...(isConfirmed && { confirmedAt: at, confirmedBy: call?.calledBy }),
+      ...(isConfirmed && { confirmedByName: call?.calledByName ?? actor.fullName }),
     });
     if (total !== 0) await post(openingDue(opening.branchId, merchantId, total));
     for (const due of entered) {

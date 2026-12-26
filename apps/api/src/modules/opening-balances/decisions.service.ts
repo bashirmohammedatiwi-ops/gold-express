@@ -10,7 +10,14 @@ import {
 } from "@dahab/shared";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { cases, merchantDues, openingObjections, openingScans } from "../../db/schema/index.ts";
+import {
+  cases,
+  merchantDues,
+  movedShipments,
+  openingObjections,
+  openingScans,
+  shipments,
+} from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
@@ -72,7 +79,7 @@ export class OpeningDecisions {
   }
 }
 
-function apply(tx: Tx, subject: Subject, body: OpeningDecisionBody): Promise<void> {
+async function apply(tx: Tx, subject: Subject, body: OpeningDecisionBody): Promise<void> {
   const { actor, row } = subject;
   const { note } = body;
   switch (body.decision) {
@@ -85,6 +92,7 @@ function apply(tx: Tx, subject: Subject, body: OpeningDecisionBody): Promise<voi
     case "delivered":
       return closeCase(tx, row, { outcome: "was_delivered", actor, note });
     case "not_paid":
+      await settleDoubt(tx, row.shipmentId);
       return closeCase(tx, row, { outcome: "not_paid", actor, note });
   }
 }
@@ -231,6 +239,15 @@ async function takeOffShortage(
   await coverShortage(tx, actor, shortage, missing, note);
 }
 
+/** عُرف هل دُفعت، فلا تُسأل ثانية إذا أُلغي تسليمها وسُلّمت من جديد */
+async function settleDoubt(tx: Tx, shipmentId: number | null): Promise<void> {
+  if (shipmentId === null) return;
+  await tx
+    .update(movedShipments)
+    .set({ maybePaid: null })
+    .where(eq(movedShipments.shipmentId, shipmentId));
+}
+
 /** دُفعت في القديم: خصم يلتقي بما استحق عنها هنا، فلا يُدفع له مرتين */
 async function deductPaid(
   tx: Tx,
@@ -252,18 +269,25 @@ async function deductPaid(
     .limit(1);
   if (!due) throw new AppError(409, "not_delivered", "أُلغي تسليمها، فلا مال عنها الآن");
   const amount = -due.amount;
-  const about = { reason: `دُفعت في النظام القديم، الوثيقة ${document}` };
+  const { oldNumber } = onlyRow(
+    await tx
+      .select()
+      .from(shipments)
+      .where(eq(shipments.id, shipmentId ?? 0)),
+  );
+  if (oldNumber === null) throw new Error(`case ${caseId} is about a parcel with no old number`);
   const { branchId, id: openingId } = opening;
   const change = await correctDue(tx, {
-    ...{ branchId, merchantId, amount, about, actor, documentId: caseId },
+    ...{ branchId, merchantId, amount, about: { oldNumber }, actor, documentId: caseId },
   });
   await recordMove(
     tx,
     {
       ...{ ...decidedBy("case", actor), openingId, branchId, merchantId, caseId, amount },
-      ...{ reason: note, paper: document, shipmentId },
+      ...{ oldNumber, reason: note, paper: document, shipmentId },
     },
     change,
   );
+  await settleDoubt(tx, shipmentId);
   await closeCase(tx, row, { outcome: "was_paid", actor, note });
 }

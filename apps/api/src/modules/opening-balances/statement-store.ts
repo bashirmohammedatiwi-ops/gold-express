@@ -90,7 +90,7 @@ interface Correction {
   merchantId: number;
   /** لصالحه، أو سالب لما ينقص حقه */
   amount: number;
-  /** سبب السطر كما يظهر في كشفه، أو رقم الشحنة القديم */
+  /** سبب السطر كما يظهر في كشفه، أو رقم الشحنة القديم ليتبعها إذا أُلغي تسليمها */
   about: { reason: string } | { oldNumber: string };
   waitsFor?: "shipment";
   actor: Signer | null;

@@ -217,10 +217,96 @@ describe("جواب التاجر", () => {
     expect(other.items).toEqual([]);
   });
 
+  test("نفى رصيده في الاتصال: يؤكده ويسجّل ورقته اثنان لم يرفعا الملف، ولو حُذف بعدها", async () => {
+    const id = await n.open({ dues: [OLD] });
+    // كأن موظفاً في الإدارة رفع الملفات، والتاجر نفى ليلتها
+    const uploader = await n.b.addPerson("hq_admin", "company");
+    const uploaderCookie = await n.b.signIn(uploader);
+    await rows("update opening_files set uploaded_by = $1 where opening_id = $2", [
+      uploader.id,
+      id,
+    ]);
+    await rows(
+      "update opening_calls set result = 'denied', note = 'لي أقل' where opening_id = $1",
+      [id],
+    );
+    await rows("update opening_statements set confirmed_at = null, confirmed_by = null");
+    await rows("update openings set approved_at = now() - interval '91 days' where id = $1", [id]);
+    await n.b.app.background.runNow("old_opening_files");
+    expect(await rows("select 1 from opening_rows where opening_id = $1", [id])).toEqual([]);
+
+    const act = (by: string, what: "confirm" | "paper") =>
+      n.b.call(by, "POST", `/api/opening-statements/${merchantId}/${what}`, {
+        ...(what === "paper" ? { paper: "12" } : { note: "اتصلت به وأكد" }),
+      });
+    const { items } = await n.b.must<OpeningStatementList>(
+      ...([n.cookies.office, "GET", `/api/opening-statements?openingId=${id}`] as const),
+    );
+    expect(items).toMatchObject([{ call: { result: "denied", note: "لي أقل", amount: 850_000 } }]);
+    const branchList = await n.b.must<OpeningStatementList>(
+      ...([n.cookies.manager, "GET", `/api/opening-statements?openingId=${id}`] as const),
+    );
+    expect(branchList.items).toMatchObject([{ call: null }]);
+    expect((await act(uploaderCookie, "confirm")).statusCode).toBe(403);
+    expect((await act(uploaderCookie, "paper")).statusCode).toBe(403);
+    expect((await act(n.cookies.office, "confirm")).statusCode).toBe(200);
+    expect((await act(n.cookies.office, "paper")).statusCode).toBe(403);
+    expect(await money()).toMatchObject({ available: 0 });
+    expect((await act(n.cookies.manager, "paper")).statusCode).toBe(200);
+    expect(await money()).toMatchObject({ available: 850_000 });
+  });
+
+  test("من سجّل الورقة لا يؤكد الرصيد بعدها، ومن رفع الملف لا يحكم في اعتراض عليه", async () => {
+    const id = await n.open({ dues: [OLD] });
+    await rows("update opening_statements set confirmed_at = null, confirmed_by = null");
+    const path = `/api/opening-statements/${merchantId}`;
+    await n.b.must(n.cookies.office, "POST", `${path}/paper`, { paper: "12" });
+    const alone = await n.b.call(n.cookies.office, "POST", `${path}/confirm`, { note: "أكد لي" });
+    expect(alone.statusCode).toBe(403);
+    const objections = [{ dueId: null, oldNumber: "X-1", said: 10_000, note: "لم تُكتب لي" }];
+    await owner.must("POST", "opening/answer", { answer: "objected", objections });
+    const caseId = await caseOf("opening_objection");
+    await rows(
+      "update opening_files set uploaded_by = approved_by from openings o where o.id = opening_id and o.id = $1",
+      [id],
+    );
+    await rows("update openings set approved_by = started_by where id = $1", [id]);
+    const none = { decision: "objection", document: null, accepted: [] };
+    const refused = await decide(n.cookies.approver, caseId, none);
+    expect([refused.statusCode, refused.json().message]).toEqual([
+      403,
+      expect.stringContaining("رفعت ملفات"),
+    ]);
+  });
+
+  test("«لم أجدها» لرقم في كشفه أو بين شحناته: نقول له أين هو", async () => {
+    await n.open({ dues: [LINE], shipments: [{ oldNumber: "N-7", merchant: "101" }] });
+    const missing = (oldNumber: string) =>
+      answer({
+        answer: "objected",
+        objections: [{ dueId: null, oldNumber, said: 60_000, note: "لم أجدها" }],
+      });
+    for (const [number, where] of [
+      ["P-1", "سطر في كشفك"],
+      ["N-7", "بين شحناتك"],
+    ] as const) {
+      const res = await missing(number);
+      expect([res.statusCode, res.body]).toEqual([422, expect.stringContaining(where)]);
+    }
+    expect(await caseOf("opening_objection")).toBeUndefined();
+    expect((await missing("P-2")).statusCode).toBe(200);
+  });
+
   test("وقّع على ورقة في الفرع، ومدة الاعتراض 30 يوماً", async () => {
     await n.open({ dues: [OLD] });
-    await n.b.must(
+    // رفع الملف، فلا يشهد على توقيع صاحبه
+    const byUploader = await n.b.call(
       ...([n.cookies.accountant, "POST", `/api/opening-statements/${merchantId}/paper`] as const),
+      { paper: "331" },
+    );
+    expect(byUploader.statusCode).toBe(403);
+    await n.b.must(
+      ...([n.cookies.manager, "POST", `/api/opening-statements/${merchantId}/paper`] as const),
       { paper: "331" },
     );
     expect(await money()).toMatchObject({ available: 850_000 });
@@ -422,6 +508,45 @@ describe("شحنة ليست في الملف", () => {
     expect(await due()).toBe(0);
     expect(await money()).toMatchObject({ held: 0 });
     expect(await failures()).toEqual([]);
+  });
+
+  test("دُفعت وخُصمت ثم أُلغي تسليمها: ينتظرها خصمها، ولا يُسأل عنها ولا يُخصم مرتين", async () => {
+    await n.open({ dues: [] });
+    await approveBoth((await add("unknown")).json().id);
+    await deliver();
+    const paid = { decision: "was_paid", document: "وصل قبض 12" };
+    expect((await decide(decider, await caseOf("moved_paid"), paid)).statusCode).toBe(200);
+    const waits = async () =>
+      (
+        await rows(`select amount::int, waits_for from merchant_dues
+          where old_number = 'Q-1' and void_at is null`)
+      )[0];
+    expect(await waits()).toEqual({ amount: -55_000, waits_for: null });
+
+    const [{ number }] = await rows(
+      "select number from shipments where old_number = 'Q-1' and status <> 'cancelled'",
+    );
+    const undone = await n.b.act(n.cookies.manager, number, "correct_delivery", { note: "خطأ" });
+    expect(undone.statusCode, undone.body).toBe(200);
+    expect(await waits()).toEqual({ amount: -55_000, waits_for: "shipment" });
+    expect(await money()).toMatchObject({ owes: 0 });
+    await deliver();
+    expect(await caseOf("moved_paid")).toBeUndefined();
+    expect(await waits()).toEqual({ amount: -55_000, waits_for: null });
+    expect(await due()).toBe(0);
+    expect(await failures()).toEqual([]);
+  });
+
+  test("قطعة أُضيفت ولم تُدفع عملٌ بعد النقل، فلا يُلغى", async () => {
+    const id = await n.open({ dues: [] });
+    await approveBoth((await add("no")).json().id);
+    const res = await n.b.call(n.cookies.approver, "POST", `/api/openings/${id}/cancel`, {
+      reason: "ملف قديم",
+    });
+    expect([res.statusCode, res.json().message]).toEqual([
+      409,
+      expect.stringContaining("أُضيفت شحنة"),
+    ]);
   });
 
   test("بلا ورقة ينتظر أن يقول التاجر إنها له", async () => {

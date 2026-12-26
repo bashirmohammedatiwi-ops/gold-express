@@ -1,5 +1,6 @@
 /** ملفات ما بعد النقل: كشوف التجار وأجوبتهم، وكل ما صُحح أو أُضيف ومن وافق عليه */
 import {
+  OPENING_CALL_LABELS,
   OPENING_MOVE_KINDS,
   OPENING_MOVE_STATUS_LABELS,
   type OpeningMove,
@@ -21,6 +22,7 @@ const ANSWERS = { agreed: "وافق", objected: "اعترض" } as const;
 const STATEMENTS: Column<OpeningStatement>[] = [
   { label: "التاجر", value: (s) => s.merchantName },
   { label: "رصيده القديم (د.ع)", kind: "number", value: (s) => s.balance, total: true },
+  { label: "ما قاله ليلة النقل", value: ({ call }) => call && OPENING_CALL_LABELS[call.result] },
   { label: "تأكدت منه الإدارة", value: (s) => s.confirmedByName ?? "لا" },
   { label: "جوابه", value: (s) => (s.answer ? ANSWERS[s.answer] : "لم يجب") },
   { label: "متى", kind: "moment", value: (s) => s.answeredAt },

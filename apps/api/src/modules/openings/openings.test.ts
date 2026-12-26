@@ -534,7 +534,7 @@ describe("بعد الفتح", () => {
     await n.b.owner.query(old, [id]);
     const filesLeft = async () => {
       await n.b.app.background.runNow("old_opening_files");
-      return (await rows("select 1 from opening_files where opening_id = $1", [id])).length;
+      return (await rows("select 1 from opening_rows where opening_id = $1", [id])).length;
     };
     expect(await filesLeft()).toBeGreaterThan(0);
     await n.b.owner.query(

@@ -283,5 +283,6 @@ export const deleteOldFiles = (db: Db): Promise<void> =>
           or c.shipment_id in (select shipment_id from moved_shipments where opening_id = o.id)))
       returning o.id`);
     const ids = rows.map(({ id }) => id);
-    if (ids.length > 0) await tx.delete(openingFiles).where(inArray(openingFiles.openingId, ids));
+    // اسم الملف ومن رفعه يبقيان: من رفع لا يؤكد رصيداً بعدها، ولو بعد سنة
+    if (ids.length > 0) await tx.delete(openingRows).where(inArray(openingRows.openingId, ids));
   });

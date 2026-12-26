@@ -6,8 +6,9 @@ import { openings } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import type { CaseRow } from "../cases/case-file.ts";
+import { uploadersOf } from "../openings/opening-store.ts";
 
-export type Approved = typeof openings.$inferSelect & { approvedAt: Date };
+export type Approved = typeof openings.$inferSelect & { approvedAt: Date; uploaders: string[] };
 
 const ALLOWED: Partial<Record<CaseRow["kind"], OpeningDecision[]>> = {
   opening_objection: ["objection"],
@@ -28,7 +29,8 @@ export async function openingOf(tx: Tx, { openingId, shipmentId }: CaseRow): Pro
         : eq(openings.id, openingId),
     );
   if (!opening?.approvedAt || opening.status !== "approved") throw notFound("نقل الفرع");
-  return { ...opening, approvedAt: opening.approvedAt };
+  const uploaders = await uploadersOf(tx, opening.id);
+  return { ...opening, approvedAt: opening.approvedAt, uploaders };
 }
 
 /** إبقاء ما في الدفتر لا يحتاج المدير العام ولو تأخر */
@@ -40,6 +42,7 @@ export function whyNot(actor: Actor, opening: Approved, decision: OpeningDecisio
   if (actor.id === opening.approvedBy || actor.id === opening.signedBy) {
     return "وافقت على هذه الدفعة، فيقرر فيها غيرك";
   }
+  if (opening.uploaders.includes(actor.id)) return "رفعت ملفات هذه الدفعة، فيقرر فيها غيرك";
   if (KEEPS.has(decision) || can(actor, SYSTEM_PERMISSION)) return null;
   return isLateCorrection(opening.approvedAt, new Date())
     ? "مضت 60 يوماً على النقل، فالتصحيح للمدير العام"

@@ -7,7 +7,7 @@ import {
   objectUntil,
   type openingAnswerBody,
 } from "@dahab/shared";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
@@ -136,6 +136,7 @@ async function object(tx: Tx, member: Member, { opening }: Opened, objections: O
     return { ...one, due, label, difference: objectionDifference(due?.amount ?? null, one.said) };
   });
   await assertNew(tx, opening.id, merchantId, read);
+  await assertNotHere(tx, merchantId, read);
   const caseId = await openCase(tx, {
     ...{ kind: "opening_objection", branchId: opening.branchId, openingId: opening.id, merchantId },
     value: read.reduce((sum, { difference }) => sum + Math.abs(difference), 0),
@@ -174,6 +175,48 @@ async function assertNew(
       throw new AppError(409, "objected_before", `اعترضت على «${label}» من قبل. افتح طلب مساعدة`);
     }
     known.add(key);
+  }
+}
+
+/** «لم أجدها في الكشف» لرقم موجود: نقول له أين هو بدل قضية لا خلاف فيها */
+async function assertNotHere(
+  tx: Tx,
+  merchantId: number,
+  read: { due: DueRow | null; oldNumber: string | null }[],
+): Promise<void> {
+  const numbers = read.map(({ due, oldNumber }) => (due ? null : oldNumber));
+  const asked = numbers.filter((number) => number !== null);
+  if (asked.length === 0) return;
+  const found = new Map<string | null, string>();
+  const lines = await tx
+    .select({ oldNumber: merchantDues.oldNumber })
+    .from(merchantDues)
+    .where(
+      and(
+        eq(merchantDues.merchantId, merchantId),
+        inArray(merchantDues.oldNumber, asked),
+        isNull(merchantDues.voidAt),
+      ),
+    );
+  for (const { oldNumber } of lines) {
+    found.set(oldNumber, `«${oldNumber}» سطر في كشفك. اختره واكتب ما تراه صحيحاً`);
+  }
+  const parcels = await tx
+    .select({ oldNumber: shipments.oldNumber, number: shipments.number })
+    .from(shipments)
+    .where(
+      and(
+        eq(shipments.merchantId, merchantId),
+        inArray(shipments.oldNumber, asked),
+        ne(shipments.status, "cancelled"),
+      ),
+    );
+  for (const { oldNumber, number } of parcels) {
+    found.set(oldNumber, `«${oldNumber}» بين شحناتك برقم ${number}، ومالها يُحسب عند تسليمها`);
+  }
+  for (const [index, number] of numbers.entries()) {
+    const where = number === null ? undefined : found.get(number);
+    if (where) throw invalidField(`objections.${index}`, where);
   }
 }
 
