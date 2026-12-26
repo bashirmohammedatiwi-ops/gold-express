@@ -27,16 +27,17 @@ class DownloadAction extends StatelessWidget {
   final Map<String, Object?> filters;
 
   @override
-  Widget build(BuildContext context) => HeaderAction(
-    LucideIcons.download,
-    'تنزيل',
-    () => showSheet<void>(
+  Widget build(BuildContext context) =>
+      HeaderAction(LucideIcons.download, 'تنزيل', () => chooseFormat(context, file, filters));
+}
+
+/// ملف سطر واحد من القائمة، حيث لا رأس له
+Future<void> chooseFormat(BuildContext context, String file, Map<String, Object?> filters) =>
+    showSheet<void>(
       context,
       title: 'تنزيل',
       child: _Formats(file: file, filters: filters),
-    ),
-  );
-}
+    );
 
 class _Formats extends ConsumerStatefulWidget {
   const _Formats({required this.file, required this.filters});

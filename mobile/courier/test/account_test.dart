@@ -43,6 +43,10 @@ void main() {
     expect(find.text('54,000'), findsOneWidget);
     await press(tester, 'سلّمت 27');
     expect(find.text('سلّمت 412,000، وطابق المطلوب.'), findsOneWidget);
+    await press(tester, 'سند العدّ');
+    expect(find.text('PDF، للطباعة والإرسال'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     await press(tester, 'عرض الأقدم');
     expect(find.text('سلّمت 31'), findsOneWidget);
     expect(find.text('عرض الأقدم'), findsNothing);

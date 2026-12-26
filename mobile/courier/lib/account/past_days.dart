@@ -85,7 +85,15 @@ class _PastDayRowState extends State<PastDayRow> {
               spacing: 10,
               children: [
                 if (closings.isEmpty) const Text('لا نقد عُدّ في هذا اليوم.'),
-                for (final closing in closings) _Counted(closing),
+                for (final closing in closings) ...[
+                  _Counted(closing),
+                  AppButton(
+                    'سند العدّ',
+                    icon: LucideIcons.download,
+                    kind: ButtonKind.quiet,
+                    onPressed: () => chooseFormat(context, 'cash-closing', {'id': closing.id}),
+                  ),
+                ],
               ],
             ),
           ),

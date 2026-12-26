@@ -316,6 +316,17 @@ test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، 
   await courier.shot("courier-objected");
 });
 
+test("سند العدّ ليوم أُقفل، من حسابه", async ({ browser }) => {
+  const courier = await Phone.open(browser, COURIER, COURIER_APP);
+  await courier.enter();
+  await courier.tap("حسابي");
+  await courier.tap(/ناقص [\d,]+$/);
+  await courier.tap("سند العدّ");
+  const file = courier.page.waitForEvent("download");
+  await courier.tap(/^PDF/);
+  expect((await file).suggestedFilename()).toMatch(/^إقفال.نقد.*\.pdf$/);
+});
+
 test("حسابي: أيام مندوب يعمل منذ مدة", async ({ browser }) => {
   const courier = await Phone.open(browser, OLD_COURIER, COURIER_APP);
   await courier.enter();
