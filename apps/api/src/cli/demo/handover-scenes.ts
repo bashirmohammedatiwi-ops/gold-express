@@ -59,6 +59,11 @@ export async function addHandoverScenes(
       .orderBy(desc(users.phone))
       .limit(1);
     if (!store || !last) throw new Error("no store or courier for the demo handovers");
+    // ما أُدخل عشوائياً اليوم عدده من ساعة التشغيل. طلبات الليلة وحدها تنتظر المندوب
+    await tx
+      .update(shipments)
+      .set({ status: "cancelled", statusChangedAt: new Date() })
+      .where(and(eq(shipments.storeId, store.id), eq(shipments.status, "new")));
     return { storeId: store.id, courier: actorFrom(last) };
   });
   const place = { merchantId: mine, storeId };
