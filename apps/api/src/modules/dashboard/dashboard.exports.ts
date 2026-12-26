@@ -5,6 +5,7 @@ import {
   type BranchBoard,
   type BranchCourier,
   branchBoardQuery,
+  branchStateLabel,
   can,
   type DayFlow,
   formatDate,
@@ -137,7 +138,7 @@ const BRANCHES: Column<BranchBoard["items"][number]>[] = [
   {
     label: "الحالة",
     width: 10,
-    value: (branch) => (branch.isActive ? "يعمل" : "متوقف"),
+    value: branchStateLabel,
     excelOnly: true,
   },
 ];

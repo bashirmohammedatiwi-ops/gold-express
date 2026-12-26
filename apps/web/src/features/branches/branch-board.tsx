@@ -1,6 +1,6 @@
 "use client";
 
-import { type Branch, can, type Overview } from "@dahab/shared";
+import { type Branch, branchStateLabel, can, type Overview } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Route } from "lucide-react";
 import { useState } from "react";
@@ -66,7 +66,7 @@ const describe = (b: Branch) =>
     b.regionName,
     b.managerName ? `المدير ${b.managerName}` : "بلا مدير",
     `${formatNumber(b.staffCount)} في الفريق`,
-    b.isActive ? null : "متوقف",
+    b.isActive && !b.isHandoverOnly ? null : branchStateLabel(b),
   ]
     .filter(Boolean)
     .join("، ");

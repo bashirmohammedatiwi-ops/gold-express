@@ -157,6 +157,7 @@ export class DashboardService {
             managerName: b.managerName,
             staffCount: b.staffCount,
             isActive: b.isActive,
+            isHandoverOnly: b.isHandoverOnly,
             late: standing?.late ?? 0,
             atWarehouse: standing?.atWarehouse ?? 0,
             outNow: standing?.outForDelivery ?? 0,

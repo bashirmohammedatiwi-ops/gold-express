@@ -19,12 +19,14 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
   );
   const errors = fieldErrors(save.error);
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    const { regionId, isActive, ...fields } = formObject(event);
+    const { regionId, isActive, isHandoverOnly, ...fields } = formObject(event);
     save.mutate(
       {
         ...fields,
         regionId: numberOrNull(regionId),
-        ...(branch ? { isActive: isActive === "true" } : {}),
+        ...(branch
+          ? { isActive: isActive === "true" }
+          : { isHandoverOnly: isHandoverOnly === "true" }),
       },
       { onSuccess: onClose },
     );
@@ -74,8 +76,8 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
           defaultValue={branch?.address ?? ""}
           error={errors.address}
         />
-        {branch && (
-          <div className="sm:col-span-2">
+        <div className="sm:col-span-2">
+          {branch ? (
             <SelectField
               label="الحالة"
               name="isActive"
@@ -85,8 +87,17 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
               <option value="true">يعمل</option>
               <option value="false">متوقف</option>
             </SelectField>
-          </div>
-        )}
+          ) : (
+            <SelectField
+              label="كيف يبدأ؟"
+              name="isHandoverOnly"
+              hint="الفرع الذي ما زال على النظام القديم يستلم هنا ما يأتيه من فرع انتقل ويسلّمه، حتى ليلة نقله."
+            >
+              <option value="false">فرع جديد، يعمل هنا من أول يوم</option>
+              <option value="true">على النظام القديم، يستلم ويسلّم فقط</option>
+            </SelectField>
+          )}
+        </div>
         <FormActions save={save} label={branch ? "حفظ التعديل" : "فتح الفرع"} onCancel={onClose} />
       </form>
     </Dialog>

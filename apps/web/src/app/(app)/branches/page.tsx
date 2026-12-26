@@ -4,6 +4,7 @@ import {
   ATTEMPT_SUCCESS_LABEL,
   BRANCH_FILTERS,
   type BranchFilter,
+  branchStateLabel,
   can,
   type Overview,
 } from "@dahab/shared";
@@ -138,7 +139,11 @@ export default function BranchesPage() {
                   <td>{b.managerName ?? <Badge tone="warn">بلا مدير</Badge>}</td>
                   <td className="tabular-nums">{formatNumber(b.staffCount)}</td>
                   <td>
-                    {b.isActive ? <AttemptSuccess period={b} /> : <Badge tone="bad">متوقف</Badge>}
+                    {b.isActive && !b.isHandoverOnly ? (
+                      <AttemptSuccess period={b} />
+                    ) : (
+                      <Badge tone={b.isActive ? "brand" : "bad"}>{branchStateLabel(b)}</Badge>
+                    )}
                   </td>
                   <td className={clsx("font-semibold tabular-nums", b.late > 0 && "text-bad")}>
                     {formatNumber(b.late)}

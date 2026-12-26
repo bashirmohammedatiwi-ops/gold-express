@@ -94,6 +94,7 @@ export const branchBoardSchema = z.object({
       managerName: z.string().nullable(),
       staffCount: z.number().int(),
       isActive: z.boolean(),
+      isHandoverOnly: z.boolean(),
       late: z.number().int(),
       atWarehouse: z.number().int(),
       /** عند المندوبين الآن */

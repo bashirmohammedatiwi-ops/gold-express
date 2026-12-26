@@ -50,6 +50,11 @@ export const branchSchema = z.object({
 });
 export type Branch = z.infer<typeof branchSchema>;
 
+export const branchStateLabel = (branch: Pick<Branch, "isActive" | "isHandoverOnly">): string => {
+  if (!branch.isActive) return "متوقف";
+  return branch.isHandoverOnly ? "يستلم ويسلّم فقط" : "يعمل";
+};
+
 /** أسماء كل الفروع العاملة، لاختيار الوجهة. لا تكشف غير الاسم لمن هو خارج نطاقها */
 export const branchNameSchema = z.object({ id, name: z.string() });
 export type BranchName = z.infer<typeof branchNameSchema>;
