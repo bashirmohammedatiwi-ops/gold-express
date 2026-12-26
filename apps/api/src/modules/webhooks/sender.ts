@@ -25,6 +25,8 @@ import { signedHeaders } from "./signing.ts";
 const AT_ONCE = 10;
 /** كم عنواناً نرسل إليه معاً من هذا السيرفر */
 const MOST_BUSY = 50;
+/** كم عنواناً يقف في الدور. الباقي يُقرأ عندما ينتهي */
+const MOST_WAITING = 1000;
 /** من أخذها ولم يكتب نتيجتها خلال هذه المدة توقف سيرفره، فيأخذها غيره */
 const LEASE = sql`interval '1 minute'`;
 const DISTRIBUTE_AT_ONCE = 500;
@@ -46,7 +48,10 @@ const WHO_SEES = API_EVENT_TYPES.flatMap((type) =>
 export class WebhookSender {
   readonly #db: Db;
   readonly #config: Pick<Config, "SECRETS_KEYS" | "WEBHOOKS_LOCAL">;
-  readonly #busy = new Map<number, Promise<void>>();
+  /** من له ما يُرسل، بالدور. دفعة لكل عنوان ثم يعود إلى آخره، فلا يحجز البطيء مكان غيره */
+  readonly #queue: number[] = [];
+  readonly #inHand = new Set<number>();
+  readonly #lanes = new Set<Promise<void>>();
 
   constructor(db: Db, config: Pick<Config, "SECRETS_KEYS" | "WEBHOOKS_LOCAL">) {
     this.#db = db;
@@ -56,31 +61,41 @@ export class WebhookSender {
   /** لا ينتظر الإرسال، فلا يؤخر سيرفر بطيء إشعارات غيره */
   async tick(onError: (error: unknown) => void): Promise<void> {
     await distribute(this.#db);
-    const room = MOST_BUSY - this.#busy.size;
-    if (room <= 0) return;
-    for (const keyId of await dueKeys(this.#db, [...this.#busy.keys()], room)) {
-      const work = this.#sendAll(keyId)
-        .catch(onError)
-        .finally(() => this.#busy.delete(keyId));
-      this.#busy.set(keyId, work);
+    if (this.#queue.length === 0) {
+      const due = await dueKeys(this.#db, [...this.#inHand]);
+      this.#queue.push(...due.filter((id) => !this.#queue.includes(id) && !this.#inHand.has(id)));
+    }
+    const free = Math.min(MOST_BUSY - this.#lanes.size, this.#queue.length);
+    for (let n = 0; n < free; n++) {
+      const lane = this.#work(onError).finally(() => this.#lanes.delete(lane));
+      this.#lanes.add(lane);
     }
   }
 
   /** ينتظر ما بدأ */
   async idle(): Promise<void> {
-    await Promise.all(this.#busy.values());
+    await Promise.all(this.#lanes);
   }
 
-  async #sendAll(keyId: number): Promise<void> {
-    for (;;) {
-      const taken = await take(this.#db, keyId);
-      if (!taken) return;
-      const { webhook, jobs } = taken;
-      const secrets = this.#secretsOf(webhook);
-      const done = await Promise.all(jobs.map((job) => this.#send(webhook.url, secrets, job)));
-      const isUp = await this.#db.asSystem((tx) => record(tx, keyId, done));
-      if (!isUp) return;
+  async #work(onError: (error: unknown) => void): Promise<void> {
+    for (let keyId = this.#queue.shift(); keyId !== undefined; keyId = this.#queue.shift()) {
+      this.#inHand.add(keyId);
+      const mayHaveMore = await this.#sendBatch(keyId).catch((error) => {
+        onError(error);
+        return false;
+      });
+      this.#inHand.delete(keyId);
+      if (mayHaveMore) this.#queue.push(keyId);
     }
+  }
+
+  async #sendBatch(keyId: number): Promise<boolean> {
+    const taken = await take(this.#db, keyId);
+    if (!taken) return false;
+    const { webhook, jobs } = taken;
+    const secrets = this.#secretsOf(webhook);
+    const done = await Promise.all(jobs.map((job) => this.#send(webhook.url, secrets, job)));
+    return this.#db.asSystem((tx) => record(tx, keyId, done));
   }
 
   async #send(url: string, secrets: string[], job: Job): Promise<Done> {
@@ -139,14 +154,14 @@ export const distribute = (db: Db): Promise<void> =>
 
 const CAN_SEND = sql`w.paused_at is null and (w.wait_until is null or w.wait_until <= now())`;
 
-const dueKeys = (db: Db, busy: number[], most: number): Promise<number[]> =>
+const dueKeys = (db: Db, busy: number[]): Promise<number[]> =>
   db.asSystem(async (tx) => {
     const { rows } = await tx.execute<{ key_id: number }>(sql`
       select w.key_id from webhooks w
       where ${CAN_SEND} and w.key_id <> all (${sql.param(busy)}::int[]) and exists (
         select 1 from webhook_deliveries d
         where d.key_id = w.key_id and d.status = 'waiting' and d.next_at <= now())
-      order by w.last_ok_at nulls first limit ${most}`);
+      order by w.last_ok_at nulls first limit ${MOST_WAITING}`);
     return rows.map(({ key_id }) => key_id);
   });
 
