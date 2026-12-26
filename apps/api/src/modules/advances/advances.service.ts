@@ -122,13 +122,26 @@ export class AdvancesService {
     });
   }
 
-  /** مال التاجر مقفل، وحسابه محدّث، قبل كل خطوة */
-  step(actor: Actor, id: number, body: AdvanceStepBody, meta: RequestMeta): Promise<AdvanceDetail> {
-    return this.#db.asActor(actor, async (tx) => {
+  /**
+   * مال التاجر مقفل، وحسابه محدّث، قبل كل خطوة. وما خُصم من شحناته يُحفظ وحده أولاً: إذا رُفضت
+   * الخطوة لأن الباقي تغيّر، وجد الموظف الرقم الجديد أمامه
+   */
+  async step(
+    actor: Actor,
+    id: number,
+    body: AdvanceStepBody,
+    meta: RequestMeta,
+  ): Promise<AdvanceDetail> {
+    const merchantId = await this.#db.asActor(actor, async (tx) => {
       const [seen] = await advancesWhere(tx, actor, eq(advances.id, id));
       if (!seen) throw notFound("السلفة");
       await lockMerchantMoney(tx, seen.row.merchantId);
       await repayFromShipments(tx, seen.row.merchantId);
+      return seen.row.merchantId;
+    });
+    return this.#db.asActor(actor, async (tx) => {
+      await lockMerchantMoney(tx, merchantId);
+      await repayFromShipments(tx, merchantId);
       const row = await readAdvance(tx, id);
       if (!actionsFor(actor, row).includes(body.step)) throw forbidden(NOT_NOW[body.step]);
       await takeStep(tx, row, { actor, meta }, body);

@@ -458,6 +458,21 @@ describe("التسديد", () => {
       expect(amount).toBe(27_000);
     });
 
+    test("تغيّر الباقي قبل أن يضغط: يُرفض، ويجد الباقي الجديد محفوظاً", async () => {
+      id = await lend(400_000);
+      await deliver(2);
+      expect((await w.closeDay(courier)).statusCode).toBe(200);
+      await posted(cashier, `couriers/${courier.id}/cash-counts`, { notes: notesOf(96_000) });
+      const cash = { step: "repay", amount: 100_000, remaining: 400_000 };
+      expect(await refused(cashier, id, cash)).toEqual({ status: 409, code: "changed" });
+      const { remaining } = await advance(id);
+      expect(remaining).toBeLessThan(400_000);
+      expect(await step(cashier, id, { ...cash, remaining })).toMatchObject({
+        remaining: remaining - 100_000,
+      });
+      expect(await failures()).toEqual([]);
+    });
+
     test("قضية على شحنة توقف حقها وما أخذته السلفة منه معاً", async () => {
       id = await lend(400_000);
       const [number = ""] = await deliver(1);

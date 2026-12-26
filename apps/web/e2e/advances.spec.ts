@@ -76,9 +76,14 @@ test("الشطب للإدارة وحدها، وبسبب مكتوب", async ({ pa
   await expect(manager.getByText(/^بقي عليه/)).toBeVisible();
   await expect(manager.getByRole("button", { name: "اشطب الباقي" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "اشطب الباقي" }).click();
-  await page.getByRole("dialog").getByLabel("لماذا لا يُسترد؟").fill("أغلق متجره وسافر");
-  await page.getByRole("dialog").getByRole("button", { name: "اشطبه" }).click();
+  // قد يُخصم من شحناته شيء بين فتح الصفحة والضغط، فيُرفض الشطب ويظهر الباقي الجديد
+  await expect(async () => {
+    await page.goto(`/advances?view=open&id=${id}`);
+    await page.getByRole("button", { name: "اشطب الباقي" }).click({ timeout: 5_000 });
+    await page.getByRole("dialog").getByLabel("لماذا لا يُسترد؟").fill("أغلق متجره وسافر");
+    await page.getByRole("dialog").getByRole("button", { name: "اشطبه" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
   await page.goto(`/advances?view=done&id=${id}`);
   await expect(page.getByText("شُطب باقيها")).toBeVisible();
   await page.getByText("ما حدث في السلفة").click();
