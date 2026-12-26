@@ -20,7 +20,7 @@ import {
   testStateText,
   valueToApprove,
 } from "@dahab/shared";
-import { and, eq, inArray, lt, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, type SQL } from "drizzle-orm";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { testShipments } from "../../db/schema/index.ts";
 import { newToken } from "../../lib/crypto.ts";
@@ -132,16 +132,15 @@ export class TestShipments implements ApiShipments {
     });
   }
 
-  label(member: Member, number: string): Promise<Label> {
+  labels(member: Member, numbers: readonly string[]): Promise<Label[]> {
     return this.#db.asMember(member, async (tx) => {
-      const { shipment } = await find(tx, member, number);
-      return {
-        ...{ number, merchantName: "شحنة تجريبية، لا تُسلَّم", destinationCode: "تجربة" },
-        ...{ reference: shipment.reference, recipientName: shipment.name, phone: shipment.phone },
-        ...{ governorate: shipment.province, areaName: shipment.area?.name ?? null },
-        ...{ address: shipment.address, codAmount: shipment.cod_amount, pieces: shipment.pieces },
-        ...{ allowOpen: shipment.allow_open, notes: shipment.notes, trackingToken: number },
-      };
+      const rows = await tx
+        .select()
+        .from(testShipments)
+        .where(and(inArray(testShipments.number, [...numbers]), mine(member)))
+        .orderBy(asc(testShipments.id));
+      if (rows.length < numbers.length) throw new ApiProblem(404, "not_found");
+      return rows.map(testLabel);
     });
   }
 
@@ -245,6 +244,14 @@ export class TestShipments implements ApiShipments {
     };
   }
 }
+
+const testLabel = ({ number, shipment }: TestRow): Label => ({
+  ...{ number, merchantName: "شحنة تجريبية، لا تُسلَّم", destinationCode: "تجربة" },
+  ...{ reference: shipment.reference, recipientName: shipment.name, phone: shipment.phone },
+  ...{ governorate: shipment.province, areaName: shipment.area?.name ?? null },
+  ...{ address: shipment.address, codAmount: shipment.cod_amount, pieces: shipment.pieces },
+  ...{ allowOpen: shipment.allow_open, notes: shipment.notes, trackingToken: number },
+});
 
 const isHighValue = ({ cod_amount: codAmount, declared_value: declaredValue }: Amounts) =>
   valueToApprove({ codAmount, declaredValue, wholeAmount: null }, INITIAL_WORK_RULES) !== null;

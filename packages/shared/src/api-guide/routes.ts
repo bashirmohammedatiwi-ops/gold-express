@@ -32,8 +32,25 @@ export const API_ROUTES = {
   ),
   "POST /v1/shipments/{number}/cancel": both("ألغِها قبل أن نستلمها", "Cancel it before pickup"),
   "GET /v1/shipments/{number}/label": both("الملصق PDF للطباعة", "Get the label as a PDF"),
+  "GET /v1/labels": both(
+    "ملصقات حتى 100 شحنة في ملف: ?numbers=A,B",
+    "Get up to 100 labels in one PDF: ?numbers=A,B",
+  ),
   "POST /v1/quotes": both("أجرة التوصيل قبل الإنشاء", "Get the delivery fee before creating"),
+  "GET /v1/fees": both(
+    "أجرتك إلى كل منطقة معاً، لتحفظها وتعرضها عند الدفع",
+    "Get your fee to every area at once, to keep and show at checkout",
+  ),
   "GET /v1/areas": both("المحافظات والمناطق التي نصلها", "List the provinces and areas we serve"),
+  "GET /v1/account": both(
+    "لمن هذا المفتاح، وما يستطيعه",
+    "See whose key this is and what it can do",
+  ),
+  "PUT /v1/webhook": both(
+    "سجّل عنوان نظامك لتصله الإشعارات، ويعود سر التوقيع",
+    "Set the address your system receives events on, and get the signing secret",
+  ),
+  "DELETE /v1/webhook": both("أوقف الإشعارات", "Stop sending events"),
   "GET /v1/events": both(
     "ما حدث منذ آخر قراءة، لمن لا يستقبل الإشعارات",
     "Read what happened since last time, if you do not use webhooks",

@@ -1,6 +1,6 @@
 /** متجر الشحنة ومنطقتها مما كتبه نظام التاجر */
 import type { Governorate } from "@dahab/shared";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { stores } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
@@ -8,14 +8,9 @@ import type { OpenArea } from "../areas/open-areas.ts";
 import { type FoundArea, findArea, learnedAreas } from "../areas/written-area.ts";
 import { ApiProblem } from "./api-problem.ts";
 
-/** متجر واحد لا يُسأل عنه. وتاجر بلا متاجر شحناته بلا متجر */
-export async function storeFor(
-  tx: Tx,
-  member: Member,
-  asked: number | null,
-): Promise<number | null> {
-  const open = await tx
-    .select({ id: stores.id })
+export const openStores = (tx: Tx, member: Member) =>
+  tx
+    .select({ id: stores.id, name: stores.name })
     .from(stores)
     .where(
       and(
@@ -23,7 +18,16 @@ export async function storeFor(
         eq(stores.isActive, true),
         member.allStores ? undefined : inArray(stores.id, [...member.storeIds]),
       ),
-    );
+    )
+    .orderBy(asc(stores.id));
+
+/** متجر واحد لا يُسأل عنه. وتاجر بلا متاجر شحناته بلا متجر */
+export async function storeFor(
+  tx: Tx,
+  member: Member,
+  asked: number | null,
+): Promise<number | null> {
+  const open = await openStores(tx, member);
   if (asked !== null) {
     if (!open.some(({ id }) => id === asked))
       throw new ApiProblem(422, "unknown_store", "store_id");

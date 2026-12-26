@@ -92,6 +92,14 @@ export const API_ERRORS = {
     ar: "لا توجد شحنة بهذا الرقم",
     en: "There is no shipment with this number",
   },
+  invalid_url: {
+    ar: "العنوان يبدأ بـ https، وعلى الإنترنت، وبلا رقم منفذ",
+    en: "Use an https address on the public internet, without a port",
+  },
+  webhook_in_use: {
+    ar: "إشعارات هذا المفتاح تصل إلى عنوان آخر. أوقفها من تطبيق التاجر، أو أنشئ مفتاحاً لهذا النظام",
+    en: "This key already sends its events to another address. Stop it in the merchant app, or create a key for this system",
+  },
   photos_needed: {
     ar: "التالفة والناقصة تحتاج صورتين جديدتين لهذه الشحنة، والبضاعة الخطأ صورة. ارفعها في /v1/photos",
     en: "Damaged and missing goods need two new photos of this shipment, wrong goods need one. Upload them to /v1/photos",

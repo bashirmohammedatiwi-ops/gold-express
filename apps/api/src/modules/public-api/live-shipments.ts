@@ -7,7 +7,7 @@ import {
   type ApiWarningCode,
   apiAmountsProblem,
 } from "@dahab/shared";
-import { and, eq, gt, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, or, type SQL, sql } from "drizzle-orm";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
@@ -93,12 +93,12 @@ export class LiveShipments implements ApiShipments {
     });
   }
 
-  label(member: Member, number: string): Promise<Label> {
+  labels(member: Member, numbers: readonly string[]): Promise<Label[]> {
     return this.#db.asMember(member, async (tx) => {
-      const mine = and(isNumbered(number), shipmentsOfMember(member));
-      const [label] = await readLabels(tx, mine, 1);
-      if (!label) throw new ApiProblem(404, "not_found");
-      return label;
+      const mine = and(inArray(shipments.number, [...numbers]), shipmentsOfMember(member));
+      const labels = await readLabels(tx, mine, numbers.length);
+      if (labels.length < numbers.length) throw new ApiProblem(404, "not_found");
+      return labels;
     });
   }
 

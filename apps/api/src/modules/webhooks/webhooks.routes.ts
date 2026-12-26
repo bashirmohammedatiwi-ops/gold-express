@@ -12,6 +12,7 @@ import { metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { deleteOldEvents } from "./event-reader.ts";
+import { readKeyLog } from "./key-log.ts";
 import { WebhookSender } from "./sender.ts";
 import { tellAboutShipment } from "./tell.ts";
 import { forgetStopped, WebhooksService } from "./webhooks.service.ts";
@@ -77,7 +78,7 @@ export const webhooksModule: Module = {
     app.get(
       `${at}/log`,
       { onRequest, schema: { params, response: { 200: keyLogSchema } } },
-      async (request) => webhooks.log(memberOf(request), request.params.id),
+      async (request) => readKeyLog(db, memberOf(request), request.params.id),
     );
     app.post(
       `${at}/deliveries/:deliveryId/resend`,

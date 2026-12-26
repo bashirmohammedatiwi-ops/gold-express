@@ -23,7 +23,7 @@ export async function createApiWorld() {
       });
     },
     async call<T>(
-      method: "GET" | "POST" | "PATCH",
+      method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
       path: string,
       payload: object | undefined,
       key: string,

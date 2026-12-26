@@ -88,6 +88,7 @@ const FIELD_CODES: Record<string, ApiErrorCode> = {
   number: "unknown_shipment",
   photoIds: "photos_needed",
   photo: "not_a_photo",
+  url: "invalid_url",
 };
 /** رموز خدماتنا التي لها اسم آخر عنده */
 const PUBLIC_CODES: Record<string, ApiErrorCode> = {

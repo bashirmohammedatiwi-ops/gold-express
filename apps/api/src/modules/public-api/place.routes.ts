@@ -1,5 +1,12 @@
 /** أين نوصل وبكم، قبل إنشاء الشحنة */
-import { apiAreasSchema, apiQuoteBody, apiQuoteSchema, GOVERNORATES } from "@dahab/shared";
+import {
+  apiAreasSchema,
+  apiFeesQuery,
+  apiFeesSchema,
+  apiQuoteBody,
+  apiQuoteSchema,
+  GOVERNORATES,
+} from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
 import type { App } from "../../http/module.ts";
 import { type OpenArea, openAreas } from "../areas/open-areas.ts";
@@ -7,6 +14,7 @@ import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.wri
 import { type ApiGuard, keyOf } from "./api-guard.ts";
 import { areaFor, storeFor } from "./api-place.ts";
 import { ApiProblem } from "./api-problem.ts";
+import { feesOf } from "./fee-table.ts";
 
 const toApiArea = ({ id, name, governorate }: OpenArea) => ({
   ...{ id, name },
@@ -21,6 +29,20 @@ export function placeRoutes(v1: App, guard: ApiGuard, db: Db, writer: OwnShipmen
     async (request) => {
       const areas = await db.asMember(keyOf(request).member, openAreas);
       return { items: areas.map(toApiArea) };
+    },
+  );
+  v1.get(
+    "/fees",
+    {
+      onRequest: guard("fee.read"),
+      schema: { querystring: apiFeesQuery, response: { 200: apiFeesSchema } },
+    },
+    async (request) => {
+      const { member } = keyOf(request);
+      const fees = await db.asMember(member, async (tx) =>
+        feesOf(tx, member, await storeFor(tx, member, request.query.store_id)),
+      );
+      return { items: fees.map(({ fee, ...area }) => ({ ...toApiArea(area), fee })) };
     },
   );
   v1.post(

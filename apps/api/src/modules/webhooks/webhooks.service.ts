@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import {
   type AuditAction,
   type DELIVERY_STATUSES,
-  type KeyLog,
   MEMBER_POWERS,
   type MerchantKey,
   memberCan,
@@ -12,17 +11,11 @@ import {
   type Webhook,
   type WebhookSecret,
 } from "@dahab/shared";
-import { and, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Config } from "../../config.ts";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import {
-  apiEvents,
-  apiRequests,
-  merchantMembers,
-  webhookDeliveries,
-  webhooks,
-} from "../../db/schema/index.ts";
+import { merchantMembers, webhookDeliveries, webhooks } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { type AuditEvent, writeAudit } from "../../lib/audit.ts";
 import { encryptSecret } from "../../lib/crypto.ts";
@@ -35,7 +28,6 @@ import { urlProblem } from "./safe-post.ts";
 import { newSigningSecret } from "./signing.ts";
 
 type Row = typeof webhooks.$inferSelect;
-const LOG_LINES = 50;
 
 export class WebhooksService {
   readonly #db: Db;
@@ -56,8 +48,7 @@ export class WebhooksService {
 
   /** عنوان جديد يبدأ من الآن. وتبديل عنوان موجود يُبقي سره وما ينتظر، فينتقلان معه */
   async put(member: Member, keyId: number, url: string, meta: RequestMeta): Promise<WebhookSecret> {
-    const problem = urlProblem(url, this.#config.WEBHOOKS_LOCAL);
-    if (problem) throw invalidField("url", problem);
+    this.#checkUrl(url);
     return this.#db.asMember(member, async (tx) => {
       const key = await findKey(tx, member.merchantId, keyId);
       const [moved] = await tx
@@ -65,16 +56,36 @@ export class WebhooksService {
         .set({ url, ...FRESH })
         .where(eq(webhooks.keyId, keyId))
         .returning();
-      const secret = moved ? null : newSigningSecret();
-      if (secret !== null) {
-        const powers = await powersOf(tx, keyId);
-        await tx.insert(webhooks).values({
-          ...{ keyId, url, powers, secret: this.#lock(secret) },
-          cursorXact: sql`pg_snapshot_xmin(pg_current_snapshot())`,
-        });
-      }
+      const secret = moved ? null : await this.#add(tx, keyId, url);
       await log(tx, meta, member, key, "webhook.saved", { url });
       return { secret };
+    });
+  }
+
+  /**
+   * النظام نفسه يسجل عنوانه بمفتاحه. لا يبدّل عنواناً موجوداً: من سرق المفتاح لا يحوّل الإشعارات إليه.
+   * والعنوان نفسه يعود له سر جديد، لأن النظام الذي أُعيد ربطه فقد الأول
+   */
+  connect(member: Member, url: string, meta: RequestMeta): Promise<string> {
+    this.#checkUrl(url);
+    return this.#asKey(member, async (tx, key, row) => {
+      if (row && row.url !== url) {
+        throw new AppError(409, "webhook_in_use", "إشعارات هذا المفتاح تصل إلى عنوان آخر");
+      }
+      const secret = row ? newSigningSecret() : await this.#add(tx, key.id, url);
+      if (row) {
+        const renewed = { secret: this.#lock(secret), oldSecret: null, oldEndsAt: null };
+        await save(tx, key.id, { ...renewed, ...FRESH });
+      }
+      await log(tx, meta, member, key, "webhook.saved", { url });
+      return secret;
+    });
+  }
+
+  /** لا يشتكي إذا كانت متوقفة */
+  disconnect(member: Member, meta: RequestMeta): Promise<void> {
+    return this.#asKey(member, async (tx, key, row) => {
+      if (row) await removeRow(tx, meta, member, key, row);
     });
   }
 
@@ -101,10 +112,7 @@ export class WebhooksService {
   }
 
   remove(member: Member, keyId: number, meta: RequestMeta): Promise<void> {
-    return this.#change(member, keyId, async (tx, key, { url }) => {
-      await tx.delete(webhooks).where(eq(webhooks.keyId, keyId));
-      await log(tx, meta, member, key, "webhook.removed", { url });
-    });
+    return this.#change(member, keyId, (tx, key, row) => removeRow(tx, meta, member, key, row));
   }
 
   /** أصلح سيرفره: يُرسل إليه الآن كل ما فاته، وما انتهت محاولاته أيضاً */
@@ -136,39 +144,34 @@ export class WebhooksService {
     });
   }
 
-  log(member: Member, keyId: number): Promise<KeyLog> {
-    return this.#db.asMember(member, async (tx) => {
-      await findKey(tx, member.merchantId, keyId);
-      const requests = await tx
-        .select()
-        .from(apiRequests)
-        .where(eq(apiRequests.keyId, keyId))
-        .orderBy(desc(apiRequests.id))
-        .limit(LOG_LINES);
-      const deliveries = await tx
-        .select({
-          row: webhookDeliveries,
-          type: apiEvents.type,
-          at: apiEvents.at,
-          data: apiEvents.data,
-        })
-        .from(webhookDeliveries)
-        .innerJoin(apiEvents, eq(apiEvents.id, webhookDeliveries.eventId))
-        .where(eq(webhookDeliveries.keyId, keyId))
-        .orderBy(desc(webhookDeliveries.id))
-        .limit(LOG_LINES);
-      return {
-        requests: requests.map(({ id, at, method, path, status, code, note, ms }) => ({
-          ...{ id, at: at.toISOString(), method, path, status, code, note, ms },
-        })),
-        deliveries: deliveries.map(({ row, type, at, data }) => ({
-          ...{ id: row.id, at: at.toISOString(), type, status: row.status },
-          ...{ attempts: row.attempts, error: row.error, httpStatus: row.httpStatus, ms: row.ms },
-          number: typeof data.number === "string" ? data.number : null,
-          nextAt: row.status === "waiting" ? row.nextAt.toISOString() : null,
-        })),
-      };
+  #checkUrl(url: string): void {
+    const problem = urlProblem(url, this.#config.WEBHOOKS_LOCAL);
+    if (problem) throw invalidField("url", problem);
+  }
+
+  async #add(tx: Tx, keyId: number, url: string): Promise<string> {
+    const secret = newSigningSecret();
+    const powers = await powersOf(tx, keyId);
+    await tx.insert(webhooks).values({
+      ...{ keyId, url, powers, secret: this.#lock(secret) },
+      cursorXact: sql`pg_snapshot_xmin(pg_current_snapshot())`,
     });
+    return secret;
+  }
+
+  /** المفتاح لا يرى إعدادات الربط، فيُفتح له صفه وحده */
+  #asKey<T>(
+    member: Member,
+    run: (tx: Tx, key: MerchantKey, row: Row | undefined) => Promise<T>,
+  ): Promise<T> {
+    return this.#db.asMember(member, (tx) =>
+      elevated(tx, async () => {
+        const key = await findKey(tx, member.merchantId, member.id);
+        const mine = eq(webhooks.keyId, member.id);
+        const [row] = await tx.select().from(webhooks).where(mine).for("update");
+        return run(tx, key, row);
+      }),
+    );
   }
 
   #lock(secret: string): string {
@@ -194,6 +197,17 @@ const FRESH = { failures: 0, failingSince: null, waitUntil: null, pausedAt: null
 
 const save = (tx: Tx, keyId: number, values: Partial<Row>) =>
   tx.update(webhooks).set(values).where(eq(webhooks.keyId, keyId));
+
+async function removeRow(
+  tx: Tx,
+  meta: RequestMeta,
+  member: Member,
+  key: MerchantKey,
+  { url }: Row,
+) {
+  await tx.delete(webhooks).where(eq(webhooks.keyId, key.id));
+  await log(tx, meta, member, key, "webhook.removed", { url });
+}
 
 /** تُرسل الآن من جديد، ولها كل محاولاتها. يعيد عددها */
 const retry = (

@@ -25,5 +25,5 @@ export interface ApiShipments {
     meta: RequestMeta,
   ) => Promise<ApiShipment>;
   cancel: (member: Member, number: string, meta: RequestMeta) => Promise<ApiShipment>;
-  label: (member: Member, number: string) => Promise<Label>;
+  labels: (member: Member, numbers: readonly string[]) => Promise<Label[]>;
 }

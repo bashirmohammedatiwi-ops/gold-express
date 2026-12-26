@@ -7,6 +7,7 @@ import type { ApiErrorCode } from "../api-errors.ts";
 import { API_EVENT_TYPES } from "../api-events.ts";
 import { TEST_STEP_NAMES } from "../api-test-life.ts";
 import { GOVERNORATE_CODES } from "../governorates.ts";
+import { KEY_MODES } from "../merchant-keys.ts";
 import { amountProblem, OWN_NEED_CODES, valueProblem } from "../merchant-shipment.ts";
 import { FAILURE_REASON_CODES, STATUSES } from "../shipment.ts";
 import { governorateNamed } from "../written-place.ts";
@@ -119,6 +120,36 @@ const apiAreaSchema = z.object({
 export const apiAreasSchema = z.object({ items: z.array(apiAreaSchema) });
 export const apiQuoteSchema = z.object({ fee: z.number().int(), area: apiAreaSchema });
 
+/** أجرة كل منطقة معاً، لمتجر يعرضها عند الدفع ولا ينتظرنا في كل طلب */
+export const apiFeesQuery = z.object({
+  store_id: z.coerce.number().pipe(id).nullable().default(null),
+});
+export const apiFeesSchema = z.object({
+  /** fee تكون null إذا لا نوصل إليها بعد */
+  items: z.array(apiAreaSchema.extend({ fee: z.number().int().nullable() })),
+});
+export type ApiFees = z.infer<typeof apiFeesSchema>;
+
+/** لمن يعمل هذا المفتاح. أول ما يسأل عنه نظام رُبط الآن */
+export const apiAccountSchema = z.object({
+  name: z.string(),
+  mode: z.enum(KEY_MODES),
+  /** false: الحساب متوقف، فلا تُنشأ شحنات جديدة */
+  is_active: z.boolean(),
+  stores: z.array(z.object({ id, name: z.string() })),
+  can: z.object({ create_shipments: z.boolean(), see_fees: z.boolean() }),
+});
+export type ApiAccount = z.infer<typeof apiAccountSchema>;
+
+/** النظام يسجل عنوانه بنفسه، فلا ينسخه صاحب الحساب بيده */
+export const apiWebhookBody = z.object({ url: text(500) });
+export const apiWebhookSchema = z.object({
+  url: z.string(),
+  /** يعود هنا وحده. طلب جديد للعنوان نفسه يعيد سراً غيره */
+  secret: z.string(),
+});
+export type ApiWebhook = z.infer<typeof apiWebhookSchema>;
+
 export const apiShipmentSchema = z.object({
   number: z.string(),
   reference: z.string().nullable(),
@@ -177,6 +208,15 @@ export type ApiBatch = z.infer<typeof apiBatchSchema>;
 
 /** يحرك المبرمج شحنته التجريبية. شحنة المفتاح الحقيقي لا يحركها إلا عملنا عليها */
 export const apiTestStepBody = z.object({ step: z.enum(TEST_STEP_NAMES) });
+
+export const apiNumber = z.string().regex(/^[A-Z0-9-]{1,20}$/);
+/** numbers=A,B,C */
+export const apiLabelsQuery = z.object({
+  numbers: z
+    .string()
+    .transform((list) => [...new Set(list.split(","))])
+    .pipe(z.array(apiNumber).min(1).max(API_BATCH)),
+});
 
 export const apiSearchQuery = z.object({ reference: text(60) });
 export const apiSearchSchema = z.object({ items: z.array(apiShipmentSchema) });

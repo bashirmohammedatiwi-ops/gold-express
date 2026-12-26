@@ -5,6 +5,8 @@ import {
   apiBatchBody,
   apiBatchReference,
   apiBatchSchema,
+  apiLabelsQuery,
+  apiNumber,
   apiSearchQuery,
   apiSearchSchema,
   apiShipmentBody,
@@ -34,7 +36,7 @@ interface Needs {
   /** ما يعمل عليه المفتاح: الحقيقي أو التجريبي */
   shipmentsOf: (auth: KeyAuth) => ApiShipments;
 }
-const numberParam = z.object({ number: z.string().regex(/^[A-Z0-9-]{1,20}$/) });
+const numberParam = z.object({ number: apiNumber });
 /** يُحفظ من الدفعة هذا العدد في الوقت نفسه، فتبقى اتصالات القاعدة لغيرها */
 const AT_ONCE = 4;
 const BATCH_BYTES = 512 * 1024;
@@ -169,8 +171,20 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     },
     async (request, reply) => {
       const auth = keyOf(request);
-      const label = await shipmentsOf(auth).label(auth.member, request.params.number);
-      return sendLabels(reply, [label], config);
+      const labels = await shipmentsOf(auth).labels(auth.member, [request.params.number]);
+      return sendLabels(reply, labels, config);
+    },
+  );
+  v1.get(
+    "/labels",
+    {
+      onRequest: guard("shipments.create", "shipments.handover"),
+      schema: { querystring: apiLabelsQuery, response: { 200: labelFile } },
+    },
+    async (request, reply) => {
+      const auth = keyOf(request);
+      const labels = await shipmentsOf(auth).labels(auth.member, request.query.numbers);
+      return sendLabels(reply, labels, config);
     },
   );
 }
