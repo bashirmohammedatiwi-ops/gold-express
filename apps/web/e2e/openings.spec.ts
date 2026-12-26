@@ -33,6 +33,14 @@ const fill = async (page: Page, label: string | RegExp, value: string, button: s
   await expect(dialog).toHaveCount(0);
 };
 
+const downloaded = async (page: Page, button: string): Promise<string> => {
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: button }).click(),
+  ]);
+  return file.suggestedFilename();
+};
+
 /** يبقون مفتوحين من ليلة النقل إلى ما بعدها */
 interface Night {
   branchId: number;
@@ -111,6 +119,10 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
     .getByLabel("ملف ما للتاجر وما عليه")
     .setInputFiles(file(DUES, "1042,J-0,,15/12/2026,205000,5000,200000,"));
   await expect(files.getByText("1 سطر من old.csv")).toHaveCount(2);
+
+  // كشف لكل تاجر يراجعه قبل الليلة
+  expect(await downloaded(accountant, "نزّل كشوف التجار")).toBe(`كشوف تجار ${BRANCH}.pdf`);
+  await shot(accountant, "opening-files", true);
 
   // المخزن يمسح
   await store.reload();
@@ -203,6 +215,8 @@ test("ما بعد النقل: ورقة التاجر، وتصحيح رصيده، 
   await accountant.getByRole("dialog").getByRole("button", { name: "احفظ الرقم" }).click();
   await expect(accountant.getByRole("dialog").getByRole("alert")).toContainText("رفعت ملفات");
   await accountant.keyboard.press("Escape");
+  expect(await downloaded(manager, "كشف متجر ليان للتوقيع")).toBe("كشف متجر ليان.pdf");
+  await shot(manager, "old-balance-papers", true);
   await manager.getByRole("button", { name: "وقّع على ورقة" }).click();
   await fill(manager, "رقم الورقة", "331", "احفظ الرقم");
   await expect(manager.getByText("لا أحد هنا.")).toBeVisible();

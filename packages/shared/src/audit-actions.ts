@@ -195,6 +195,7 @@ export const AUDIT_ACTIONS = {
   "opening.started": "بدأ نقل فرع من النظام القديم",
   "opening.deleted": "حذف دفعة نقل قبل الموافقة عليها",
   "opening.uploaded": "رفع ملف نقل",
+  "opening.papers_printed": "طبع كشوف التجار للمراجعة قبل النقل",
   "opening.merchants_created": "أنشأ حسابات تجار من ملف النقل",
   "opening.counted": "عدّ صندوقه ليلة النقل",
   "opening.witnessed": "شهد على عدّ صندوق ليلة النقل",

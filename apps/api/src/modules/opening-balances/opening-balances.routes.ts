@@ -19,14 +19,17 @@ import {
   type Permission,
 } from "@dahab/shared";
 import { z } from "zod";
+import type { Db } from "../../db/client.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import type { App, Module } from "../../http/module.ts";
+import { sendPapers } from "../openings/papers/send-papers.ts";
 import { CaseOpenings } from "./case-opening.service.ts";
 import { OpeningDecisions } from "./decisions.service.ts";
 import { OpeningMoves } from "./moves.service.ts";
 import { openingBalanceExports } from "./opening-balances.exports.ts";
 import { OwnOpeningService } from "./own-opening.service.ts";
+import { statementPaper } from "./statement-paper.ts";
 import { OpeningStatements } from "./statements.service.ts";
 
 const SEES: [Permission, ...Permission[]] = [
@@ -43,7 +46,7 @@ export const openingBalancesModule: Module = {
     const statements = new OpeningStatements(db);
     const moves = new OpeningMoves(db);
     ownRoutes(app, new OwnOpeningService(db));
-    statementRoutes(app, statements);
+    statementRoutes(app, db, statements);
     moveRoutes(app, moves);
     openingBalanceExports(app, exporter, { statements, moves }, SEES);
 
@@ -95,7 +98,15 @@ function ownRoutes(app: App, own: OwnOpeningService): void {
   );
 }
 
-function statementRoutes(app: App, statements: OpeningStatements): void {
+function statementRoutes(app: App, db: Db, statements: OpeningStatements): void {
+  app.get(
+    "/api/opening-statements/:id/paper",
+    { onRequest: allow(...SEES), schema: { params: idParam } },
+    async (request, reply) => {
+      const paper = await statementPaper(db, actorOf(request), request.params.id);
+      return sendPapers(reply, [paper], `كشف ${paper.merchantName}`);
+    },
+  );
   app.get(
     "/api/opening-statements",
     {

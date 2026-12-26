@@ -44,6 +44,8 @@ import { OpeningOffice } from "./opening-office.service.ts";
 import { OpeningScans } from "./opening-scans.ts";
 import { openingExports, templateOf } from "./openings.exports.ts";
 import { Openings } from "./openings.service.ts";
+import { reviewPapers } from "./papers/review-papers.ts";
+import { sendPapers } from "./papers/send-papers.ts";
 
 const SEES: [Permission, ...Permission[]] = [
   "openings.prepare",
@@ -137,6 +139,15 @@ export const openingsModule: Module = {
         },
       },
       async (request) => openings.rows(actorOf(request), request.params.id, request.query),
+    );
+    app.get(
+      "/api/openings/:id/papers",
+      { onRequest: allow(...SEES), schema: { params: idParam } },
+      async (request, reply) => {
+        const { params } = request;
+        const pile = await reviewPapers(db, actorOf(request), params.id, metaOf(request));
+        return sendPapers(reply, pile.papers, `كشوف تجار ${pile.branchName}`);
+      },
     );
     app.post(
       "/api/opening-scans",

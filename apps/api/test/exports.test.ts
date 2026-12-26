@@ -178,6 +178,8 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/branch-names": "أسماء للاختيار",
   "/api/labels": "ملصقات للطباعة",
   "/api/opening-labels": "ملصقات للطباعة",
+  "/api/openings/{id}/papers": "ملف PDF بنفسه",
+  "/api/opening-statements/{id}/paper": "ملف PDF بنفسه",
   "/api/merchant-app/labels": "ملصقات للطباعة",
   "/api/payout-counts": "أرقام على أزرار القائمة",
   "/api/remit-plan": "رقم قبل التوريد، وكيف حُسب يُكتب في وصل النقل cash-transfer",

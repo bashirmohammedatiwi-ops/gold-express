@@ -7,7 +7,7 @@ import {
   STATEMENT_VIEW_LABELS,
   type StatementView,
 } from "@dahab/shared";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { LabelOptions } from "@/components/choices";
@@ -16,6 +16,7 @@ import {
   Badge,
   Button,
   FilterSelect,
+  FormError,
   ListState,
   LoadMore,
   Panel,
@@ -25,6 +26,7 @@ import {
   textLink,
 } from "@/components/ui";
 import { DownloadButton } from "@/features/downloads/download-button";
+import { downloadFile } from "@/lib/download";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { statementsQuery } from "@/lib/opening-queries";
 import { useMe } from "@/lib/queries";
@@ -94,6 +96,7 @@ export function StatementsPanel({ openingId }: { openingId: number }) {
                       تأكدت منه
                     </Button>
                   )}
+                  {maySign && !answer && <PaperButton statement={statement} />}
                   {maySign && !answer && (
                     <Button
                       variant="secondary"
@@ -112,6 +115,26 @@ export function StatementsPanel({ openingId }: { openingId: number }) {
       <LoadMore query={query} />
       {asked && <AskedDialog {...asked} onClose={() => setAsked(undefined)} />}
     </Panel>
+  );
+}
+
+/** كشفه على ورقة يوقّعها من لا يستعمل التطبيق */
+function PaperButton({ statement: { merchantId, merchantName } }: { statement: OpeningStatement }) {
+  const print = useMutation({
+    mutationFn: () => downloadFile(`/opening-statements/${merchantId}/paper`),
+  });
+  return (
+    <>
+      <FormError error={print.error} />
+      <Button
+        variant="quiet"
+        aria-label={`كشف ${merchantName} للتوقيع`}
+        busy={print.isPending}
+        onClick={() => print.mutate()}
+      >
+        نزّل كشفه
+      </Button>
+    </>
   );
 }
 

@@ -67,8 +67,35 @@ export function FilesPanel({ opening }: { opening: Opening }) {
         })}
       </Rows>
       <NewMerchants opening={opening} />
+      {mayUpload && isReadyForMerchants(opening) && <ReviewPapers id={id} />}
       {shown && <RowsDialog id={id} {...shown} onClose={() => setShown(undefined)} />}
     </Panel>
+  );
+}
+
+const isReadyForMerchants = ({ status, files }: Opening) =>
+  status === "draft" &&
+  files.every(({ refused }) => refused === 0) &&
+  (["dues", "shipments"] as const).every((kind) => files.some((file) => file.kind === kind));
+
+/** يراجعها التجار قبل الليلة بأسبوع، فيُصحح الخطأ في الملف لا بعد النقل */
+function ReviewPapers({ id }: { id: number }) {
+  const print = useMutation({ mutationFn: () => downloadFile(`/openings/${id}/papers`) });
+  return (
+    <div className="grid gap-3 border-t border-line p-5">
+      <p>
+        أعطِ كل تاجر كشفه ليراجعه قبل النقل بسبعة أيام. ما يجده خطأ تصححه في الملف وترفعه من جديد.
+      </p>
+      <FormError error={print.error} />
+      <Button
+        className="justify-self-start"
+        variant="secondary"
+        busy={print.isPending}
+        onClick={() => print.mutate()}
+      >
+        نزّل كشوف التجار
+      </Button>
+    </div>
   );
 }
 

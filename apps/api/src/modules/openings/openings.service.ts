@@ -226,7 +226,7 @@ const hidePhone = ({ cells, ...row }: OpeningRowShown): OpeningRowShown => ({
 });
 
 /** يرجع هل هو من رفعه: ملفه عنده، فلا يُخفى عنه منه شيء */
-async function assertReads(
+export async function assertReads(
   tx: Tx,
   actor: Actor,
   row: OpeningRecord,
