@@ -24,7 +24,7 @@ class _TeamLogScreenState extends ConsumerState<TeamLogScreen> with Submitting {
     return AppScreen(
       title: 'من فعل ماذا',
       subtitle: memberId == null ? 'كل الفريق' : 'ما فعله هذا الموظف',
-      onBack: () => context.go(memberId == null ? '/team' : '/team/$memberId'),
+      onBack: () => context.go(memberId == null ? '/account/team' : '/account/team/$memberId'),
       actions: [if (memberId == null) const DownloadAction('my-team-log')],
       onRefresh: () => ref.refresh(log.future),
       children: [

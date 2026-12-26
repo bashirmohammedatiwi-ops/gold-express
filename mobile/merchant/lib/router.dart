@@ -1,43 +1,106 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'account/account_screen.dart';
+import 'home/home_screen.dart';
 import 'session/gate.dart';
+import 'session/me.dart';
+import 'shipments/edit_shipment_screen.dart';
+import 'shipments/new_shipment_screen.dart';
+import 'shipments/order_screen.dart';
+import 'shipments/orders_screen.dart';
+import 'tabs.dart';
 import 'team/add_member_screen.dart';
 import 'team/member_screen.dart';
 import 'team/team_log_screen.dart';
 import 'team/team_screen.dart';
 
 /// كل الشاشات خلف البوابة: من لم يدخل أو لم يختر مكان عمله لا يصل أياً منها
-final routerProvider = Provider<GoRouter>(
-  (ref) => GoRouter(
+final routerProvider = Provider<GoRouter>((ref) {
+  final behindGate = GlobalKey<NavigatorState>();
+  final router = GoRouter(
+    // «/» تنتهي دائماً عند أول شاشة في عمله
+    redirect: (context, state) {
+      final now = ref.read(meProvider).value?.current;
+      return state.matchedLocation == '/' && now != null ? Section.firstFor(now).path : null;
+    },
     routes: [
       ShellRoute(
+        navigatorKey: behindGate,
         builder: (context, state, child) => Gate(child: child),
         routes: [
+          GoRoute(path: '/', builder: (context, state) => const SizedBox.shrink()),
+          StatefulShellRoute.indexedStack(
+            parentNavigatorKey: behindGate,
+            builder: (context, state, shell) => Tabs(shell),
+            branches: [
+              for (final section in Section.values)
+                StatefulShellBranch(routes: [_firstOf(section, over: behindGate)]),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  ref
+    ..listen(workplaceProvider, (_, _) => router.go('/'))
+    ..onDispose(router.dispose);
+  return router;
+});
+
+GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => switch (section) {
+  Section.home => GoRoute(path: section.path, builder: (context, state) => const HomeScreen()),
+  Section.add => GoRoute(
+    path: section.path,
+    builder: (context, state) => const NewShipmentScreen(),
+  ),
+  Section.orders => GoRoute(
+    path: section.path,
+    builder: (context, state) => const OrdersScreen(),
+    routes: [
+      GoRoute(
+        path: ':number',
+        parentNavigatorKey: over,
+        builder: (context, state) => OrderScreen(state.pathParameters['number']!),
+        routes: [
           GoRoute(
-            path: '/',
-            builder: (context, state) => const AccountScreen(),
+            path: 'edit',
+            parentNavigatorKey: over,
+            builder: (context, state) => EditShipmentScreen(state.pathParameters['number']!),
+          ),
+        ],
+      ),
+    ],
+  ),
+  Section.account => GoRoute(
+    path: section.path,
+    builder: (context, state) => const AccountScreen(),
+    routes: [
+      GoRoute(
+        path: 'team',
+        parentNavigatorKey: over,
+        builder: (context, state) => const TeamScreen(),
+        routes: [
+          GoRoute(
+            path: 'add',
+            parentNavigatorKey: over,
+            builder: (context, state) => const AddMemberScreen(),
+          ),
+          GoRoute(
+            path: 'log',
+            parentNavigatorKey: over,
+            builder: (context, state) => const TeamLogScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            parentNavigatorKey: over,
+            builder: (context, state) => MemberScreen(_memberId(state) ?? 0),
             routes: [
               GoRoute(
-                path: 'team',
-                builder: (context, state) => const TeamScreen(),
-                routes: [
-                  GoRoute(path: 'add', builder: (context, state) => const AddMemberScreen()),
-                  GoRoute(path: 'log', builder: (context, state) => const TeamLogScreen()),
-                  GoRoute(
-                    path: ':id',
-                    builder: (context, state) =>
-                        MemberScreen(int.tryParse(state.pathParameters['id'] ?? '') ?? 0),
-                    routes: [
-                      GoRoute(
-                        path: 'log',
-                        builder: (context, state) =>
-                            TeamLogScreen(memberId: int.tryParse(state.pathParameters['id'] ?? '')),
-                      ),
-                    ],
-                  ),
-                ],
+                path: 'log',
+                parentNavigatorKey: over,
+                builder: (context, state) => TeamLogScreen(memberId: _memberId(state)),
               ),
             ],
           ),
@@ -45,4 +108,6 @@ final routerProvider = Provider<GoRouter>(
       ),
     ],
   ),
-);
+};
+
+int? _memberId(GoRouterState state) => int.tryParse(state.pathParameters['id'] ?? '');

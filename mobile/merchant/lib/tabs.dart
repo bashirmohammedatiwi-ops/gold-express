@@ -1,0 +1,52 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'session/me.dart';
+
+/// الشاشات الأولى بترتيبها في الموجّه. كل موظف يرى ما في عمله منها
+enum Section {
+  home('/home', AppTab(LucideIcons.house, 'الرئيسية')),
+  orders('/orders', AppTab(LucideIcons.package, 'شحناتي')),
+  add('/new', AppTab(LucideIcons.circlePlus, 'جديدة')),
+  account('/account', AppTab(LucideIcons.circleUserRound, 'حسابي'));
+
+  const Section(this.path, this.tab);
+  final String path;
+  final AppTab tab;
+
+  bool isFor(MemberNow now) => switch (this) {
+    home => now.job == MemberJob.owner || now.job == MemberJob.storeManager,
+    orders => now.can(MemberPower.shipmentsRead),
+    add => now.can(MemberPower.shipmentsCreate),
+    account => true,
+  };
+
+  /// ما يبدأ به يومه
+  static Section firstFor(MemberNow now) => switch (now.job) {
+    MemberJob.orderEntry => add,
+    _ => values.firstWhere((section) => section.isFor(now)),
+  };
+}
+
+class Tabs extends ConsumerWidget {
+  const Tabs(this.shell, {super.key});
+  final StatefulNavigationShell shell;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(nowProvider);
+    final sections = Section.values.where((section) => section.isFor(now)).toList();
+    return Scaffold(
+      body: shell,
+      bottomNavigationBar: sections.length < 2
+          ? null
+          : AppTabBar(
+              tabs: [for (final section in sections) section.tab],
+              shown: sections.indexOf(Section.values[shell.currentIndex]),
+              onOpen: (index) => shell.goBranch(sections[index].index),
+            ),
+    );
+  }
+}

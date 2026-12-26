@@ -33,7 +33,7 @@ class AccountScreen extends ConsumerWidget {
               title: 'فريقي',
               note: 'أضف موظفيك، ولكل واحد عمله',
               mark: const Icon(LucideIcons.users),
-              onTap: () => context.go('/team'),
+              onTap: () => context.go('/account/team'),
             ),
           if (hasOtherPlaces)
             LineRow(

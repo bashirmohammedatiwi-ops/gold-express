@@ -8,6 +8,7 @@ export const MESSAGES_FILE = resolve("test-results/messages.log");
 /** راجع apps/api/src/cli/demo/merchant-teams.ts */
 export const OWNER = "07821000030";
 export const STORE_MANAGER = "07700000021";
+export const ORDER_ENTRY = "07700000022";
 const PASSWORD = "dahab-demo-2026";
 
 const codesTo = (phone: string): string[] =>

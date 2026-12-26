@@ -31,7 +31,7 @@ void main() {
     await tester.enterText(field('الرمز'), '123456');
     await tester.tap(find.text('تأكيد'));
     await tester.pumpAndSettle();
-    expect(find.text('ليان سعد'), findsOneWidget);
+    expect(find.text('تحتاجك'), findsOneWidget);
     expect(server.lastTo('POST /auth/login')['phone'], '07700000001');
   });
 
@@ -77,7 +77,7 @@ void main() {
     await tester.tap(find.text('أقبل وأبدأ'));
     await tester.pumpAndSettle();
     expect(server.lastTo('POST /invites/accept'), {'memberId': 7});
-    expect(find.text('تجهيز وتسليم عند أزياء ليان'), findsOneWidget);
+    expect(find.text('شحناتي'), findsOneWidget);
     expect(find.text('فريقي'), findsNothing);
   });
 
@@ -90,6 +90,8 @@ void main() {
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
     isStopped = true;
+    await tester.tap(find.text('حسابي'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('فريقي'));
     await tester.pumpAndSettle();
     expect(find.text('أهلاً بك'), findsOneWidget);

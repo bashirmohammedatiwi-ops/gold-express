@@ -32,6 +32,9 @@ class FakeServer {
   final Map<String, Answer> answers;
   final List<(String, Json)> received = [];
 
+  /// ما بعد «?» في آخر قراءة لكل مسار
+  final Map<String, Map<String, String>> queries = {};
+
   Json lastTo(String call) => received.lastWhere((one) => one.$1 == call).$2;
 
   Future<http.Response> _answer(http.Request request) async {
@@ -39,7 +42,8 @@ class FakeServer {
     final call = '${request.method} $path';
     final body = request.body.isEmpty ? <String, dynamic>{} : jsonDecode(request.body) as Json;
     received.add((call, body));
-    final answer = answers[call]?.call(body);
+    queries[call] = request.url.queryParameters;
+    final answer = (answers[call] ?? firstReads[call])?.call(body);
     if (answer == null) fail('no answer for $call');
     final (status, content) = answer is Refusal
         ? (answer.status, {'code': answer.code, 'message': answer.message, 'fields': answer.fields})
@@ -87,13 +91,69 @@ Json me({String job = 'owner', List<String> powers = _ownerPowers, List<Json> in
       'isMerchantActive': true,
       'powers': powers,
       'allStores': job == 'owner',
-      'stores': job == 'owner' ? <Json>[] : [stores.first],
+      'stores': job == 'owner' ? stores : [stores.first],
       'onlyOwn': false,
       'discountPerShipment': 0,
       'discountPerDay': 0,
     },
   };
 }
+
+const areas = [
+  {'id': 11, 'name': 'الزبير', 'governorate': 'basra'},
+  {'id': 12, 'name': 'حي الحسين', 'governorate': 'basra'},
+  {'id': 13, 'name': 'حي الحسين', 'governorate': 'karbala'},
+];
+
+Json shipment({String number = '260000001', Json over = const {}}) => {
+  'number': number,
+  'reference': null,
+  'recipientName': 'مريم حسن',
+  'recipientPhone': '07705550121',
+  'governorate': 'basra',
+  'areaName': 'الزبير',
+  'storeName': 'الكرادة',
+  'codAmount': 45000,
+  'title': 'جاهزة للاستلام',
+  'tone': 'plain',
+  'need': null,
+  'postponedTo': null,
+  'courierName': null,
+  'createdAt': '2026-12-26T07:00:00Z',
+  'statusChangedAt': '2026-12-26T07:00:00Z',
+  ...over,
+};
+
+Json shipmentFile({String number = '260000001', Json over = const {}}) => {
+  ...shipment(number: number),
+  'storeId': 1,
+  'areaId': 11,
+  'address': 'قرب جامع الرشيد',
+  'recipientPhone2': null,
+  'declaredValue': null,
+  'pieces': 1,
+  'description': null,
+  'notes': null,
+  'allowOpen': false,
+  'fee': 5000,
+  'net': 40000,
+  'steps': [
+    {'at': '2026-12-26T07:00:00Z', 'title': 'أُنشئت', 'by': 'ليان سعد'},
+  ],
+  'customerText': 'طلبك من أزياء ليان جاهز',
+  'mayEdit': true,
+  ...over,
+};
+
+Json page(List<Json> items) => {'items': items, 'nextCursor': null};
+
+/// ما تقرؤه الشاشات الأولى وحدها
+final Map<String, Answer> firstReads = {
+  'GET /shipments': (_) => page([shipment()]),
+  'GET /shipment-counts': (_) => {'needs': 1, 'running': 4, 'returning': 2, 'deliveredToday': 3},
+  'GET /areas': (_) => areas,
+  'POST /quote': (_) => {'fee': 5000},
+};
 
 Json member({
   int id = 5,

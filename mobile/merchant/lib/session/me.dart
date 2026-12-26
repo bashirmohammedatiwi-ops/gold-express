@@ -8,6 +8,11 @@ final meProvider = FutureProvider<MemberMe?>((ref) async {
   return me == null ? null : MemberMe.fromJson(me);
 });
 
+/// مكان العمل المختار الآن. ما يُقرأ من السيرفر يتبعه، فلا يبقى شيء من مكان آخر
+final workplaceProvider = Provider<int?>(
+  (ref) => ref.watch(meProvider.select((me) => me.value?.current?.memberId)),
+);
+
 /// تضعه البوابة لما خلفها، فيختفي معها ولا تقرؤه شاشة بعد الخروج
 final nowProvider = Provider<MemberNow>(
   (_) => throw StateError('nowProvider is only for screens behind the gate'),

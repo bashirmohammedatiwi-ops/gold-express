@@ -37,7 +37,7 @@ class TeamScreen extends ConsumerWidget {
     return AppScreen(
       title: 'فريقي',
       subtitle: working == null ? null : 'يعمل الآن: $working',
-      onBack: () => context.go('/'),
+      onBack: () => context.go('/account'),
       actions: [if (now.can(MemberPower.exportsDownload)) const DownloadAction('my-team')],
       onRefresh: () => ref.refresh(teamProvider.future),
       footer: [
@@ -45,7 +45,7 @@ class TeamScreen extends ConsumerWidget {
           'أضف موظفاً',
           icon: LucideIcons.userPlus,
           kind: ButtonKind.gold,
-          onPressed: () => context.go('/team/add'),
+          onPressed: () => context.go('/account/team/add'),
         ),
       ],
       children: [
@@ -59,7 +59,7 @@ class TeamScreen extends ConsumerWidget {
             LineRow(
               title: 'من فعل ماذا',
               note: 'كل فعل في حسابك باسم صاحبه',
-              onTap: () => context.go('/team/log'),
+              onTap: () => context.go('/account/team/log'),
             ),
           ]),
       ],
@@ -82,7 +82,7 @@ class _MemberRow extends StatelessWidget {
       detail: '${member.job.label}$stores',
       note: state,
       mark: Dot(tone),
-      onTap: member.canManage ? () => context.go('/team/${member.id}') : null,
+      onTap: member.canManage ? () => context.go('/account/team/${member.id}') : null,
     );
   }
 }

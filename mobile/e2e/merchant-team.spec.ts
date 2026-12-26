@@ -5,6 +5,7 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   const owner = await Phone.open(browser, OWNER);
   await owner.shot("login");
   await owner.signIn();
+  await owner.tap("حسابي");
   await owner.tap(/فريقي/);
   await owner.sees("علي ماجد");
   await owner.shot("team");
@@ -45,6 +46,7 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
 test("مدير المتجر يضيف لمتجره أعمال الشحنات فقط، وملف الفريق لصاحب الحساب", async ({ browser }) => {
   const manager = await Phone.open(browser, STORE_MANAGER);
   await manager.signIn();
+  await manager.tap("حسابي");
   await manager.tap(/فريقي/);
   await manager.sees("كرار عادل");
   await expect(manager.page.getByText("سيف رائد")).toHaveCount(0);
@@ -64,6 +66,7 @@ test("مدير المتجر يضيف لمتجره أعمال الشحنات فق
 test("تنزيل الفريق من التطبيق", async ({ browser }) => {
   const owner = await Phone.open(browser, OWNER);
   await owner.signIn();
+  await owner.tap("حسابي");
   await owner.tap(/فريقي/);
   await owner.tap("تنزيل");
   const file = owner.page.waitForEvent("download");

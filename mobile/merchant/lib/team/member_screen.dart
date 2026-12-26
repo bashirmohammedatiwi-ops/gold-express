@@ -23,7 +23,7 @@ class MemberScreen extends ConsumerWidget {
     if (member != null && member.canManage) return _MemberFile(member, team.value!);
     return AppScreen(
       title: 'موظف',
-      onBack: () => context.go('/team'),
+      onBack: () => context.go('/account/team'),
       children: [
         Loaded(
           team,
@@ -140,7 +140,7 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
     return AppScreen(
       title: _member.fullName,
       subtitle: _member.phone,
-      onBack: () => context.go('/team'),
+      onBack: () => context.go('/account/team'),
       onRefresh: () => ref.refresh(teamProvider.future),
       footer: [
         if (isStopped)
@@ -190,7 +190,7 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
               ),
           ],
           if (isOwner)
-            LineRow(title: 'ما فعله', onTap: () => context.go('/team/${_member.id}/log')),
+            LineRow(title: 'ما فعله', onTap: () => context.go('/account/team/${_member.id}/log')),
         ]),
         ?failureNotice,
         if (!isStopped) CanAndCannot(_member.job),
@@ -199,11 +199,8 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
     );
   }
 
-  Widget _powers() => ExpansionTile(
-    title: const Text('صلاحيات أخرى', style: Texts.strong),
-    shape: const Border(),
-    tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-    childrenPadding: const EdgeInsets.only(bottom: 8),
+  Widget _powers() => Disclosure(
+    'صلاحيات أخرى',
     children: [
       AppCard(
         padding: const EdgeInsets.symmetric(vertical: 6),

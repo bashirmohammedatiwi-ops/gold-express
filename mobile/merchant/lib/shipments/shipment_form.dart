@@ -1,0 +1,119 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/widgets.dart';
+
+/// ما يُكتب عن شحنة، للجديدة وللتعديل. يقول ما ينقصه قبل الإرسال، والسيرفر يفحصه بنفسه أيضاً
+class ShipmentForm {
+  ShipmentForm({this.storeId});
+
+  ShipmentForm.of(OwnShipment shipment, List<OwnArea> areas) : storeId = shipment.storeId {
+    phone.text = shipment.recipientPhone;
+    name.text = shipment.recipientName ?? '';
+    area = areas.where((one) => one.id == shipment.areaId).firstOrNull;
+    address.text = shipment.address;
+    phone2.text = shipment.recipientPhone2 ?? '';
+    amount.text = formatNumber(shipment.codAmount);
+    value.text = shipment.declaredValue == null ? '' : formatNumber(shipment.declaredValue!);
+    pieces.text = '${shipment.pieces}';
+    description.text = shipment.description ?? '';
+    notes.text = shipment.notes ?? '';
+    reference.text = shipment.reference ?? '';
+    allowOpen = shipment.allowOpen;
+  }
+
+  final phone = TextEditingController();
+  final name = TextEditingController();
+  final address = TextEditingController();
+  final phone2 = TextEditingController();
+  final amount = TextEditingController();
+
+  /// قيمة البضاعة، وعليها يُحسب التعويض
+  final value = TextEditingController();
+  final pieces = TextEditingController(text: '1');
+  final description = TextEditingController();
+  final notes = TextEditingController();
+  final reference = TextEditingController();
+  int? storeId;
+  OwnArea? area;
+  bool allowOpen = false;
+
+  /// ما وُجد في الرسالة، وما لم يوجد يبقى فارغاً ليكتبه الموظف
+  void read(MessageReading message, List<OwnArea> areas) {
+    phone.text = message.phone ?? '';
+    phone2.text = message.phone2 ?? '';
+    name.text = message.name ?? '';
+    address.text = message.landmark ?? '';
+    area = areas.where((one) => one.id == message.areaId).firstOrNull;
+    amount.text = message.codAmount == null ? '' : formatNumber(message.codAmount!);
+  }
+
+  int? get codAmount => int.tryParse(digitsOf(amount.text));
+  int? get _declaredValue => int.tryParse(digitsOf(value.text));
+
+  bool get needsValue => codAmount == 0 || (codAmount ?? 0) > valueNeededAbove;
+
+  /// «45» يقصد به صاحبه 45,000
+  int? get likelyAmount => switch (codAmount) {
+    final typed? when typed > 0 && typed < leastAmount => typed * leastAmount,
+    _ => null,
+  };
+
+  bool get isPhoneReady => isMobile(phone.text);
+
+  /// null أثناء الكتابة ما دام ما كُتب صحيحاً حتى الآن
+  String? get phoneProblem {
+    final typed = phone.text;
+    final isRightSoFar = '07'.startsWith(typed) || (typed.startsWith('07') && typed.length <= 11);
+    return isRightSoFar ? null : 'الهاتف 11 رقماً ويبدأ بـ07';
+  }
+
+  String? get customerProblem => switch (null) {
+    _ when name.text.trim().length < 2 => 'اكتب اسم الزبون',
+    _ when area == null => 'اختر المنطقة من القائمة',
+    _ when address.text.trim().length < 3 => 'اكتب أقرب نقطة دالة',
+    _ when phone2.text.isNotEmpty && !isMobile(phone2.text) => 'الرقم البديل 11 رقماً ويبدأ بـ07',
+    _ => null,
+  };
+
+  String? get amountProblem {
+    final amount = codAmount;
+    final value = _declaredValue;
+    return switch (null) {
+      _ when amount == null => 'اكتب المبلغ، أو 0 للمدفوعة',
+      _ when likelyAmount != null => 'اكتب المبلغ كاملاً',
+      _ when amount % cashStep != 0 => 'المبلغ من مضاعفات $cashStep',
+      _ when needsValue && value == null => 'اكتب قيمة البضاعة',
+      _ when value != null && (value == 0 || value < amount || value % cashStep != 0) =>
+        'قيمة البضاعة لا تقل عن المبلغ، ومن مضاعفات $cashStep',
+      _ when (int.tryParse(pieces.text) ?? 0) < 1 => 'اكتب عدد القطع',
+      _ => null,
+    };
+  }
+
+  Map<String, Object?> toJson() => {
+    'storeId': storeId,
+    'reference': reference.text,
+    'recipientName': name.text,
+    'recipientPhone': phone.text,
+    'recipientPhone2': phone2.text.isEmpty ? null : phone2.text,
+    'governorate': area!.governorate.code,
+    'areaId': area!.id,
+    'address': address.text,
+    'codAmount': codAmount,
+    'declaredValue': _declaredValue,
+    'pieces': int.parse(pieces.text),
+    'description': description.text,
+    'notes': notes.text,
+    'allowOpen': allowOpen,
+  };
+
+  void dispose() {
+    for (final field in [
+      ...[phone, name, address, phone2, amount, value],
+      ...[pieces, description, notes, reference],
+    ]) {
+      field.dispose();
+    }
+  }
+}
+
+bool isMobile(String phone) => RegExp(r'^07\d{9}$').hasMatch(phone);

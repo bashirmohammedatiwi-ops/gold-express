@@ -46,7 +46,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
   });
 
   void _back(Team? team) => switch (_step) {
-    _Step.person || _Step.sent => context.go('/team'),
+    _Step.person || _Step.sent => context.go('/account/team'),
     _Step.job => _go(_Step.person),
     _Step.stores => _go(_Step.job),
     _Step.review => _go(team != null && _asksStore(team) ? _Step.stores : _Step.job),
@@ -79,7 +79,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
   /// ربما قبل الدعوة أثناء ذلك
   void _finish() {
     ref.invalidate(teamProvider);
-    context.go('/team');
+    context.go('/account/team');
   }
 
   void _again() => setState(() {

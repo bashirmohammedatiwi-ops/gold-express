@@ -9,6 +9,8 @@ void main() {
   Future<void> openTeam(WidgetTester tester, FakeServer server) async {
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('حسابي'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('فريقي'));
     await tester.pumpAndSettle();
   }

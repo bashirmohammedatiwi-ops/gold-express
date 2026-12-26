@@ -1,0 +1,86 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../session/me.dart';
+import '../shipments/order_row.dart';
+import '../shipments/shipment_data.dart';
+import '../team/work_text.dart';
+
+const OrdersFilter _needs = (view: OwnView.needs, q: '');
+
+/// رئيسية صاحب الحساب ومدير المتجر: ما ينتظر جوابه أولاً، ثم أين صارت شحناته
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  /// يكفي لأول نظرة، والباقي في القائمة
+  static const _most = 3;
+
+  void _open(BuildContext context, WidgetRef ref, OwnView view) {
+    ref.read(ordersFilterProvider.notifier).view(view);
+    context.go('/orders');
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(nowProvider);
+    final counts = ref.watch(countsProvider);
+    return AppScreen(
+      title: now.merchantName,
+      subtitle: storesText(now.allStores, now.stores),
+      startsWithCard: false,
+      below: SearchBox.opens(
+        hint: 'ابحث باسم الزبون أو هاتفه',
+        onOpen: () {
+          context.go('/orders');
+          ref.read(ordersSearchFocusProvider).requestFocus();
+        },
+      ),
+      onRefresh: () async {
+        ref
+          ..invalidate(ordersProvider(_needs))
+          ..invalidate(countsProvider);
+        await ref.read(countsProvider.future);
+      },
+      footer: [
+        AppButton(
+          'شحنة جديدة',
+          icon: LucideIcons.plus,
+          onPressed: now.isMerchantActive ? () => context.go('/new') : null,
+        ),
+      ],
+      children: [
+        if (!now.isMerchantActive)
+          const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
+        Semantics(header: true, child: const Text('تحتاجك', style: Texts.title)),
+        Loaded(
+          ref.watch(ordersProvider(_needs)),
+          onRetry: () => ref.invalidate(ordersProvider(_needs)),
+          builder: (page) => page.items.isEmpty
+              ? const AppCard(children: [Text('لا شيء ينتظرك الآن')])
+              : AppCard.rows([
+                  for (final shipment in page.items.take(_most)) OrderRow(shipment),
+                  if (page.items.length > _most)
+                    LineRow(title: 'كل ما يحتاجك', onTap: () => _open(context, ref, OwnView.needs)),
+                ]),
+        ),
+        Loaded(
+          counts,
+          onRetry: () => ref.invalidate(countsProvider),
+          builder: (counts) => Row(
+            spacing: 10,
+            children: [
+              for (final (view, label, count) in [
+                (OwnView.running, 'جارية', counts.running),
+                (OwnView.delivered, 'سُلّمت اليوم', counts.deliveredToday),
+                (OwnView.returning, 'راجعة', counts.returning),
+              ])
+                Expanded(child: CountCard(label, count, onTap: () => _open(context, ref, view))),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
