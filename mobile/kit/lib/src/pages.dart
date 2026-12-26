@@ -1,0 +1,82 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'api.dart';
+import 'submit.dart';
+import 'ui/button.dart';
+import 'ui/card.dart';
+import 'ui/feedback.dart';
+
+/// ما قُرئ من قائمة طويلة، ومن أين تكمل
+class Paged<T> {
+  const Paged(this.items, this.nextCursor);
+
+  Paged.fromJson(Json json, T Function(Json) read)
+    : items = [for (final item in json['items'] as List) read(item as Json)],
+      nextCursor = json['nextCursor'] as int?;
+
+  final List<T> items;
+
+  /// null في آخر صفحة
+  final int? nextCursor;
+}
+
+/// قائمة تُقرأ من السيرفر صفحة بعد صفحة
+abstract class PagedNotifier<T> extends AsyncNotifier<Paged<T>> {
+  Future<Paged<T>> read(int? cursor);
+
+  @override
+  Future<Paged<T>> build() => read(null);
+
+  Future<void> more() async {
+    final shown = await future;
+    final next = await read(shown.nextCursor);
+    state = AsyncData(Paged([...shown.items, ...next.items], next.nextCursor));
+  }
+}
+
+/// القائمة في بطاقة، وتحتها زر الأقدم إذا بقي منه شيء
+class PagedRows<T> extends StatefulWidget {
+  const PagedRows(
+    this.pages, {
+    super.key,
+    required this.emptyText,
+    required this.onRetry,
+    required this.onMore,
+    required this.row,
+  });
+
+  final AsyncValue<Paged<T>> pages;
+  final String emptyText;
+  final VoidCallback onRetry;
+  final Future<void> Function() onMore;
+  final Widget Function(T item) row;
+
+  @override
+  State<PagedRows<T>> createState() => _PagedRowsState<T>();
+}
+
+class _PagedRowsState<T> extends State<PagedRows<T>> with Submitting {
+  @override
+  Widget build(BuildContext context) => Loaded(
+    widget.pages,
+    onRetry: widget.onRetry,
+    builder: (page) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        page.items.isEmpty
+            ? AppCard(children: [Text(widget.emptyText)])
+            : AppCard.rows([for (final item in page.items) widget.row(item)]),
+        ?failureNotice,
+        if (page.nextCursor != null)
+          AppButton(
+            'عرض الأقدم',
+            kind: ButtonKind.quiet,
+            isBusy: isBusy,
+            onPressed: () => submit(widget.onMore),
+          ),
+      ],
+    ),
+  );
+}

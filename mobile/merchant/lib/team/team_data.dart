@@ -7,32 +7,22 @@ final teamProvider = FutureProvider.autoDispose<Team>((ref) async {
 });
 
 /// سجل الفريق صفحة بعد صفحة. المفتاح موظف واحد، أو null للكل
-class TeamLogPages extends AsyncNotifier<TeamLogPage> {
+class TeamLogPages extends PagedNotifier<TeamLog> {
   TeamLogPages(this.memberId);
   final int? memberId;
 
   @override
-  Future<TeamLogPage> build() => _read(null);
-
-  Future<TeamLogPage> _read(int? cursor) async => TeamLogPage.fromJson(
+  Future<Paged<TeamLog>> read(int? cursor) async => Paged.fromJson(
     await ref.read(apiProvider).get('/merchant-app/team-log', {
       'cursor': cursor,
       'memberId': memberId,
     }),
+    TeamLog.fromJson,
   );
-
-  Future<void> more() async {
-    final shown = await future;
-    final next = await _read(shown.nextCursor);
-    state = AsyncData(
-      TeamLogPage(items: [...shown.items, ...next.items], nextCursor: next.nextCursor),
-    );
-  }
 }
 
-final teamLogProvider = AsyncNotifierProvider.autoDispose.family<TeamLogPages, TeamLogPage, int?>(
-  TeamLogPages.new,
-);
+final teamLogProvider = AsyncNotifierProvider.autoDispose
+    .family<TeamLogPages, Paged<TeamLog>, int?>(TeamLogPages.new);
 
 /// ما يُرسل عن عمل موظف. powers غائبة تعني صلاحيات العمل كما هي
 Map<String, Object?> workBody({

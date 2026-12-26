@@ -9,6 +9,7 @@ export 'src/contracts.g.dart';
 export 'src/download.dart';
 export 'src/format.dart';
 export 'src/live.dart';
+export 'src/pages.dart';
 export 'src/submit.dart';
 export 'src/ui/amount_line.dart';
 export 'src/ui/button.dart';

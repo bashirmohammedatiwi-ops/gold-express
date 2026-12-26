@@ -7,16 +7,11 @@ import 'order_row.dart';
 import 'shipment_data.dart';
 
 /// شحناتي: بالأقسام، أو بالبحث في كلها
-class OrdersScreen extends ConsumerStatefulWidget {
+class OrdersScreen extends ConsumerWidget {
   const OrdersScreen({super.key});
 
   @override
-  ConsumerState<OrdersScreen> createState() => _OrdersScreenState();
-}
-
-class _OrdersScreenState extends ConsumerState<OrdersScreen> with Submitting {
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(ordersFilterProvider);
     final orders = ordersProvider(filter);
     final choice = ref.read(ordersFilterProvider.notifier);
@@ -48,25 +43,13 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with Submitting {
         await ref.read(orders.future);
       },
       children: [
-        Loaded(
+        PagedRows(
           ref.watch(orders),
+          emptyText: isSearching ? 'لا شحنة بهذا الاسم أو الرقم' : 'لا شحنات هنا الآن',
           onRetry: () => ref.invalidate(orders),
-          builder: (page) => page.items.isEmpty
-              ? AppCard(
-                  children: [
-                    Text(isSearching ? 'لا شحنة بهذا الاسم أو الرقم' : 'لا شحنات هنا الآن'),
-                  ],
-                )
-              : AppCard.rows([for (final shipment in page.items) OrderRow(shipment)]),
+          onMore: () => ref.read(orders.notifier).more(),
+          row: OrderRow.new,
         ),
-        ?failureNotice,
-        if (ref.watch(orders).value?.nextCursor != null)
-          AppButton(
-            'عرض الأقدم',
-            kind: ButtonKind.quiet,
-            isBusy: isBusy,
-            onPressed: () => submit(ref.read(orders.notifier).more),
-          ),
       ],
     );
   }

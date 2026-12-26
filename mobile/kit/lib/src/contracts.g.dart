@@ -376,16 +376,6 @@ class TeamLog {
   final String? entityLabel;
 }
 
-class TeamLogPage {
-  const TeamLogPage({required this.items, required this.nextCursor});
-  factory TeamLogPage.fromJson(Map<String, dynamic> json) => TeamLogPage(
-    items: [for (final one in json['items'] as List<dynamic>) TeamLog.fromJson(one as Map<String, dynamic>)],
-    nextCursor: json['nextCursor'] == null ? null : (json['nextCursor'] as num).toInt(),
-  );
-  final List<TeamLog> items;
-  final int? nextCursor;
-}
-
 class OwnShipmentRow {
   const OwnShipmentRow({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt});
   factory OwnShipmentRow.fromJson(Map<String, dynamic> json) => OwnShipmentRow(
@@ -420,16 +410,6 @@ class OwnShipmentRow {
   final String? courierName;
   final String createdAt;
   final String statusChangedAt;
-}
-
-class OwnShipmentPage {
-  const OwnShipmentPage({required this.items, required this.nextCursor});
-  factory OwnShipmentPage.fromJson(Map<String, dynamic> json) => OwnShipmentPage(
-    items: [for (final one in json['items'] as List<dynamic>) OwnShipmentRow.fromJson(one as Map<String, dynamic>)],
-    nextCursor: json['nextCursor'] == null ? null : (json['nextCursor'] as num).toInt(),
-  );
-  final List<OwnShipmentRow> items;
-  final int? nextCursor;
 }
 
 class OwnShipmentCounts {
@@ -806,14 +786,4 @@ class OwnHandover {
   final bool? byApp;
   final List<HandoverItem> items;
   final List<HandoverItem> left;
-}
-
-class OwnHandoverPage {
-  const OwnHandoverPage({required this.items, required this.nextCursor});
-  factory OwnHandoverPage.fromJson(Map<String, dynamic> json) => OwnHandoverPage(
-    items: [for (final one in json['items'] as List<dynamic>) OwnHandoverRow.fromJson(one as Map<String, dynamic>)],
-    nextCursor: json['nextCursor'] == null ? null : (json['nextCursor'] as num).toInt(),
-  );
-  final List<OwnHandoverRow> items;
-  final int? nextCursor;
 }

@@ -6,20 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'team_data.dart';
 
 /// كل فعل في الحساب باسم صاحبه. لصاحب الحساب وحده
-class TeamLogScreen extends ConsumerStatefulWidget {
+class TeamLogScreen extends ConsumerWidget {
   const TeamLogScreen({super.key, this.memberId});
 
   /// غائب: الفريق كله
   final int? memberId;
 
   @override
-  ConsumerState<TeamLogScreen> createState() => _TeamLogScreenState();
-}
-
-class _TeamLogScreenState extends ConsumerState<TeamLogScreen> with Submitting {
-  @override
-  Widget build(BuildContext context) {
-    final memberId = widget.memberId;
+  Widget build(BuildContext context, WidgetRef ref) {
     final log = teamLogProvider(memberId);
     return AppScreen(
       title: 'من فعل ماذا',
@@ -28,21 +22,13 @@ class _TeamLogScreenState extends ConsumerState<TeamLogScreen> with Submitting {
       actions: [if (memberId == null) const DownloadAction('my-team-log')],
       onRefresh: () => ref.refresh(log.future),
       children: [
-        Loaded(
+        PagedRows(
           ref.watch(log),
+          emptyText: 'لا حركة بعد',
           onRetry: () => ref.invalidate(log),
-          builder: (page) => page.items.isEmpty
-              ? const AppCard(children: [Text('لا حركة بعد')])
-              : AppCard.rows([for (final entry in page.items) _Entry(entry)]),
+          onMore: () => ref.read(log.notifier).more(),
+          row: _Entry.new,
         ),
-        ?failureNotice,
-        if (ref.watch(log).value?.nextCursor != null)
-          AppButton(
-            'عرض الأقدم',
-            kind: ButtonKind.quiet,
-            isBusy: isBusy,
-            onPressed: () => submit(ref.read(log.notifier).more),
-          ),
       ],
     );
   }

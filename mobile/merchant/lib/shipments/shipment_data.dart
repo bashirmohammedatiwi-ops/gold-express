@@ -29,37 +29,31 @@ final ordersSearchFocusProvider = Provider<FocusNode>((ref) {
   return node;
 });
 
-class OrdersPages extends AsyncNotifier<OwnShipmentPage> {
+class OrdersPages extends PagedNotifier<OwnShipmentRow> {
   OrdersPages(this.filter);
   final OrdersFilter filter;
 
   @override
-  Future<OwnShipmentPage> build() {
+  Future<Paged<OwnShipmentRow>> build() {
     ref
       ..watch(workplaceProvider)
       ..refreshWhileShown();
-    return _read(null);
+    return super.build();
   }
 
-  Future<OwnShipmentPage> _read(int? cursor) async => OwnShipmentPage.fromJson(
+  @override
+  Future<Paged<OwnShipmentRow>> read(int? cursor) async => Paged.fromJson(
     await ref.read(apiProvider).get('/merchant-app/shipments', {
       'view': filter.view.code,
       'q': filter.q.isEmpty ? null : filter.q,
       'cursor': cursor,
     }),
+    OwnShipmentRow.fromJson,
   );
-
-  Future<void> more() async {
-    final shown = await future;
-    final next = await _read(shown.nextCursor);
-    state = AsyncData(
-      OwnShipmentPage(items: [...shown.items, ...next.items], nextCursor: next.nextCursor),
-    );
-  }
 }
 
 final ordersProvider = AsyncNotifierProvider.autoDispose
-    .family<OrdersPages, OwnShipmentPage, OrdersFilter>(OrdersPages.new);
+    .family<OrdersPages, Paged<OwnShipmentRow>, OrdersFilter>(OrdersPages.new);
 
 final countsProvider = FutureProvider.autoDispose<OwnShipmentCounts>((ref) async {
   ref

@@ -44,7 +44,6 @@ import {
   ownChangeDatesSchema,
   ownChangeOptionSchema,
   ownChangeSchema,
-  ownHandoverListSchema,
   ownHandoverRowSchema,
   ownHandoverSchema,
   ownHandoverWorkSchema,
@@ -53,7 +52,6 @@ import {
   ownPickupTimeSchema,
   ownQuoteSchema,
   ownShipmentCountsSchema,
-  ownShipmentListSchema,
   ownShipmentSchema,
   ownShipmentStepSchema,
   ownShipmentSummarySchema,
@@ -63,7 +61,6 @@ import {
   RETURN_FLAWS,
   type ReturnFlaw,
   teamLogEntry,
-  teamLogSchema,
   teamMemberSchema,
   teamSchema,
   VALUE_NEEDED_ABOVE,
@@ -82,9 +79,7 @@ const MODELS: Record<string, z.ZodType> = {
   TeamMember: teamMemberSchema,
   Team: teamSchema,
   TeamLog: teamLogEntry,
-  TeamLogPage: teamLogSchema,
   OwnShipmentRow: ownShipmentSummarySchema,
-  OwnShipmentPage: ownShipmentListSchema,
   OwnShipmentCounts: ownShipmentCountsSchema,
   OwnShipmentStep: ownShipmentStepSchema,
   OwnChange: ownChangeSchema,
@@ -105,7 +100,6 @@ const MODELS: Record<string, z.ZodType> = {
   OwnHandoverWork: ownHandoverWorkSchema,
   HandoverItem: handoverItemSchema,
   OwnHandover: ownHandoverSchema,
-  OwnHandoverPage: ownHandoverListSchema,
 };
 
 const powerLabel = (power: MemberPower): string =>

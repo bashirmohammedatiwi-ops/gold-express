@@ -22,27 +22,21 @@ final handoverProvider = FutureProvider.autoDispose.family<OwnHandover, int>((re
   return OwnHandover.fromJson(await ref.read(apiProvider).get('/merchant-app/handovers/$id'));
 });
 
-class HandoverPages extends AsyncNotifier<OwnHandoverPage> {
+class HandoverPages extends PagedNotifier<OwnHandoverRow> {
   @override
-  Future<OwnHandoverPage> build() {
+  Future<Paged<OwnHandoverRow>> build() {
     ref.watch(workplaceProvider);
-    return _read(null);
+    return super.build();
   }
 
-  Future<OwnHandoverPage> _read(int? cursor) async => OwnHandoverPage.fromJson(
+  @override
+  Future<Paged<OwnHandoverRow>> read(int? cursor) async => Paged.fromJson(
     await ref.read(apiProvider).get('/merchant-app/handovers', {'cursor': cursor}),
+    OwnHandoverRow.fromJson,
   );
-
-  Future<void> more() async {
-    final shown = await future;
-    final next = await _read(shown.nextCursor);
-    state = AsyncData(
-      OwnHandoverPage(items: [...shown.items, ...next.items], nextCursor: next.nextCursor),
-    );
-  }
 }
 
-final handoversProvider = AsyncNotifierProvider.autoDispose<HandoverPages, OwnHandoverPage>(
+final handoversProvider = AsyncNotifierProvider.autoDispose<HandoverPages, Paged<OwnHandoverRow>>(
   HandoverPages.new,
 );
 

@@ -8,35 +8,22 @@ import 'handover_data.dart';
 import 'tasks.dart';
 
 /// كل ما خرج من يده إلينا وما عاد إليه. كل سطر سند
-class HandoversScreen extends ConsumerStatefulWidget {
+class HandoversScreen extends ConsumerWidget {
   const HandoversScreen({super.key});
 
   @override
-  ConsumerState<HandoversScreen> createState() => _HandoversScreenState();
-}
-
-class _HandoversScreenState extends ConsumerState<HandoversScreen> with Submitting {
-  @override
-  Widget build(BuildContext context) => AppScreen(
+  Widget build(BuildContext context, WidgetRef ref) => AppScreen(
     title: 'الاستلام والتسليم',
     onBack: () => backFromHandovers(context),
     onRefresh: () => ref.refresh(handoversProvider.future),
     children: [
-      Loaded(
+      PagedRows(
         ref.watch(handoversProvider),
+        emptyText: 'لا كشف بعد',
         onRetry: () => ref.invalidate(handoversProvider),
-        builder: (page) => page.items.isEmpty
-            ? const AppCard(children: [Text('لا كشف بعد')])
-            : AppCard.rows([for (final one in page.items) _HandoverRow(one)]),
+        onMore: () => ref.read(handoversProvider.notifier).more(),
+        row: _HandoverRow.new,
       ),
-      ?failureNotice,
-      if (ref.watch(handoversProvider).value?.nextCursor != null)
-        AppButton(
-          'عرض الأقدم',
-          kind: ButtonKind.quiet,
-          isBusy: isBusy,
-          onPressed: () => submit(ref.read(handoversProvider.notifier).more),
-        ),
     ],
   );
 }
