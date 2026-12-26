@@ -109,6 +109,8 @@ enum ApiEventType {
   caseUpdated('case.updated', 'رد جديد على مشكلة في شحنة، أو تغيّر حالها'),
   compensationDecided('compensation.decided', 'قرار التعويض ومبلغه'),
   statementReady('statement.ready', 'كشف جاهز للدفع'),
+  statementChanged('statement.changed', 'نقص مبلغ الكشف قبل دفعه'),
+  statementCancelled('statement.cancelled', 'أُلغي كشف كان جاهزاً، وقد يأتي بعده بديله'),
   statementPaid('statement.paid', 'دُفع الكشف'),
   ping('ping', 'تجربة الوصول'),
   unknown('', '');

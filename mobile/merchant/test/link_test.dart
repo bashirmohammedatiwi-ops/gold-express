@@ -199,6 +199,40 @@ void main() {
     expect(find.textContaining('رُفض: invalid_phone'), findsOneWidget);
   });
 
+  testWidgets('مفتاح عرفه غيره: ينتهي القديم الآن، والعادي يبقى يوماً وينهيه بيده', (tester) async {
+    var key = apiKey();
+    final server = serverWith(() => [key], {
+      'GET /keys/5/webhook': (_) => webhook(),
+      'POST /keys/5/replace': (body) {
+        if (body['isExposed'] == false) {
+          key = apiKey(over: {'oldWorksUntil': '2026-12-27T07:00:00Z'});
+        }
+        return {'key': key, 'secret': 'dhb_new_secret'};
+      },
+      'POST /keys/5/end-old': (_) {
+        key = apiKey();
+        return {'ok': true};
+      },
+      'POST /keys/5/webhook/secret': (_) => {'secret': 'whsec_new'},
+    });
+    await open(tester, server);
+    await tap(tester, 'متجر الموقع');
+    await tap(tester, 'بدّل المفتاح');
+    await tap(tester, 'عرفه غيري');
+    expect(server.lastTo('POST /keys/5/replace'), {'isExposed': true});
+    expect(find.textContaining('القديم انتهى'), findsOneWidget);
+    await tap(tester, 'حفظته');
+    expect(find.text('أنهِ القديم'), findsNothing);
+    await tap(tester, 'بدّل المفتاح');
+    await tap(tester, 'تبديل عادي');
+    await tap(tester, 'حفظته');
+    await tap(tester, 'أنهِ القديم');
+    expect(find.text('أنهِ القديم'), findsNothing);
+    await tap(tester, 'سر جديد للتوقيع');
+    await tap(tester, 'عرفه غيري');
+    expect(server.lastTo('POST /keys/5/webhook/secret'), {'isExposed': true});
+  });
+
   testWidgets('ربط حقيقي توقف: يعرف من الرئيسية، ويفتحه', (tester) async {
     final server = serverWith(
       () => [

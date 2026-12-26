@@ -38,7 +38,10 @@ export const keyCreateBody = z
       ctx.addIssue({ code: "custom", path: ["storeIds"], message: "المال للحساب كله، لا لمتجر" });
     }
   });
-export const keyReplaceBody = z.object({ code: phoneCode.optional() });
+/** isExposed: عرفه غيره، فينتهي القديم الآن. وبدونه يعمل القديم يوماً حتى يُوضع الجديد مكانه */
+const isExposed = z.boolean().default(false);
+export const keyReplaceBody = z.object({ code: phoneCode.optional(), isExposed });
+export const signingReplaceBody = z.object({ isExposed });
 
 export const WEBHOOK_STATES = {
   new: "لم يصل شيء بعد",

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'link_data.dart';
+import 'replace_sheet.dart';
 
 /// أين يصل نظامه كل تغيير، وهل يستقبله الآن
 class WebhookCard extends ConsumerStatefulWidget {
@@ -39,12 +40,16 @@ class _WebhookCardState extends ConsumerState<WebhookCard> with Submitting {
     if (saved.secret case final secret?) widget.onSecret(secret);
   }
 
-  Future<void> _replaceSecret() => submit(() async {
-    final made = await ref.read(apiProvider).post(_path('secret'));
-    if (!mounted) return;
-    _refresh();
-    widget.onSecret(WebhookSecret.fromJson(made).secret!);
-  });
+  Future<void> _replaceSecret() async {
+    final isExposed = await askIfExposed(context, what: 'السر');
+    if (isExposed == null || !mounted) return;
+    await submit(() async {
+      final made = await ref.read(apiProvider).post(_path('secret'), {'isExposed': isExposed});
+      if (!mounted) return;
+      _refresh();
+      widget.onSecret(WebhookSecret.fromJson(made).secret!);
+    });
+  }
 
   @override
   Widget build(BuildContext context) => Loaded(
@@ -97,7 +102,7 @@ class _WebhookCardState extends ConsumerState<WebhookCard> with Submitting {
       title: 'سر جديد للتوقيع',
       note: switch (webhook.oldSecretUntil) {
         final until? => 'القديم يعمل معه حتى ${formatMoment(until)}',
-        null => 'إذا عرفه غيرك. القديم يعمل معه يوماً',
+        null => 'يوقّع به كل إشعار بعده',
       },
       onTap: isBusy ? null : _replaceSecret,
     ),

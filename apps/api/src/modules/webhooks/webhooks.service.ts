@@ -8,10 +8,12 @@ import {
   type MerchantKey,
   memberCan,
   OLD_SIGNING_HOURS,
+  type signingReplaceBody,
   type Webhook,
   type WebhookSecret,
 } from "@dahab/shared";
 import { and, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import type { z } from "zod";
 import type { Config } from "../../config.ts";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
@@ -76,15 +78,24 @@ export class WebhooksService {
     });
   }
 
-  replaceSecret(member: Member, keyId: number, meta: RequestMeta): Promise<WebhookSecret> {
+  replaceSecret(
+    member: Member,
+    keyId: number,
+    { isExposed }: z.output<typeof signingReplaceBody>,
+    meta: RequestMeta,
+  ): Promise<WebhookSecret> {
     return this.#change(member, keyId, async (tx, key, row) => {
       const secret = newSigningSecret();
       await save(tx, keyId, {
         secret: this.#lock(secret),
-        oldSecret: row.secret,
-        oldEndsAt: new Date(Date.now() + OLD_SIGNING_HOURS * 3_600_000),
+        ...(isExposed
+          ? { oldSecret: null, oldEndsAt: null }
+          : {
+              oldSecret: row.secret,
+              oldEndsAt: new Date(Date.now() + OLD_SIGNING_HOURS * 3_600_000),
+            }),
       });
-      await log(tx, meta, member, key, "webhook.secret_replaced");
+      await log(tx, meta, member, key, "webhook.secret_replaced", { isExposed });
       return { secret };
     });
   }

@@ -2,6 +2,7 @@
 import {
   idParam,
   keyLogSchema,
+  signingReplaceBody,
   webhookBody,
   webhookSchema,
   webhookSecretSchema,
@@ -53,10 +54,14 @@ export const webhooksModule: Module = {
     );
     app.post(
       `${at}/webhook/secret`,
-      { onRequest, schema: { params, response: { 200: webhookSecretSchema } } },
+      {
+        onRequest,
+        schema: { params, body: signingReplaceBody, response: { 200: webhookSecretSchema } },
+      },
       async (request, reply) => {
         reply.header("Cache-Control", "no-store");
-        return webhooks.replaceSecret(memberOf(request), request.params.id, metaOf(request));
+        const { params: at, body } = request;
+        return webhooks.replaceSecret(memberOf(request), at.id, body, metaOf(request));
       },
     );
     for (const step of ["remove", "resume", "ping"] as const) {

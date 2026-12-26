@@ -85,11 +85,11 @@ export class KeysService {
     });
   }
 
-  /** مفتاح جديد بالعمل نفسه. القديم يعمل معه يوماً، ثم ينتهي وحده */
+  /** مفتاح جديد بالعمل نفسه. القديم يعمل معه يوماً ثم ينتهي وحده، أو ينتهي الآن إذا عرفه غيره */
   async replace(
     member: Member,
     id: number,
-    { code }: z.output<typeof keyReplaceBody>,
+    { code, isExposed }: z.output<typeof keyReplaceBody>,
     meta: RequestMeta,
   ): Promise<NewKey> {
     const { mode } = await this.#db.asMember(member, (tx) => findKey(tx, member.merchantId, id));
@@ -102,13 +102,27 @@ export class KeysService {
         .update(merchantKeys)
         .set({
           ...printOf(secret),
-          oldHash: row.keyHash,
-          oldEndsAt: new Date(Date.now() + OLD_KEY_HOURS * 3_600_000),
+          ...(isExposed
+            ? NO_OLD_KEY
+            : {
+                oldHash: row.keyHash,
+                oldEndsAt: new Date(Date.now() + OLD_KEY_HOURS * 3_600_000),
+              }),
         })
         .where(eq(merchantKeys.memberId, id));
       const key = await findKey(tx, member.merchantId, id);
-      await log(tx, meta, member, key, "key.replaced");
+      await log(tx, meta, member, key, "key.replaced", { after: { isExposed } });
       return { key, secret };
+    });
+  }
+
+  /** وضع الجديد مكانه، أو عرف أن غيره يعرف القديم، فلا ينتظر اليوم */
+  endOld(member: Member, id: number, meta: RequestMeta): Promise<void> {
+    return this.#change(member, async (tx) => {
+      const key = await findKey(tx, member.merchantId, id);
+      if (key.oldWorksUntil === null) return;
+      await tx.update(merchantKeys).set(NO_OLD_KEY).where(eq(merchantKeys.memberId, id));
+      await log(tx, meta, member, key, "key.old_ended");
     });
   }
 
@@ -160,6 +174,7 @@ export class KeysService {
   }
 }
 
+const NO_OLD_KEY = { oldHash: null, oldEndsAt: null } as const;
 const printOf = (secret: string) => ({ keyHash: sha256(secret), tail: secret.slice(-4) });
 
 const isWorking = (merchantId: number, more?: SQL) =>
@@ -238,7 +253,7 @@ const log = (
   meta: RequestMeta,
   member: Member,
   { id, name }: MerchantKey,
-  action: "key.created" | "key.replaced" | "key.stopped" | "key.resumed",
+  action: "key.created" | "key.replaced" | "key.old_ended" | "key.stopped" | "key.resumed",
   what: Pick<AuditEvent, "after"> = {},
 ) =>
   writeAudit(tx, meta, {

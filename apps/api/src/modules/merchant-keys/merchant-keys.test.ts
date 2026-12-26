@@ -89,6 +89,20 @@ test("عند التبديل يعمل الاثنان يوماً، ثم الجدي
   await open(second.secret);
 });
 
+test("مفتاح عرفه غيره ينتهي لحظة تبديله، والقديم بعد تبديل عادي يُنهى باليد", async () => {
+  const first = await createLive();
+  const replace = (code: string, isExposed: boolean) =>
+    owner.must<NewKey>("POST", `keys/${first.key.id}/replace`, { code, isExposed });
+  const second = await replace(await freshCode(), true);
+  expect(second.key.oldWorksUntil).toBeNull();
+  await expect(open(first.secret)).rejects.toMatchObject({ code: "bad_key" });
+  const third = await replace(await freshCode(), false);
+  await open(second.secret);
+  await owner.must("POST", `keys/${first.key.id}/end-old`);
+  await expect(open(second.secret)).rejects.toMatchObject({ code: "bad_key" });
+  await open(third.secret);
+});
+
 test("الإيقاف فوري، ويبقى في سجل الفريق", async () => {
   const { key, secret } = await create({ name: "قديم" });
   await owner.must("POST", `keys/${key.id}/stop`);

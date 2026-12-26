@@ -36,6 +36,12 @@ test("صاحب الحساب يربط متجره: مفتاح تجريبي، وت�
   });
   await owner.shot("link-log");
   await owner.back();
+  await owner.tap(/بدّل المفتاح/);
+  await owner.sees("لماذا تبدّل المفتاح؟");
+  await owner.shot("link-replace");
+  await owner.tap(/عرفه غيري/);
+  await owner.sees(/_test_/);
+  await owner.tap("حفظته");
   await owner.back();
 
   await owner.tap("مفتاح جديد");

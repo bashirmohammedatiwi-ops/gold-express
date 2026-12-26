@@ -51,9 +51,13 @@ export const merchantKeysModule: Module = {
         return reply.header("Cache-Control", "no-store").send(made);
       },
     );
-    for (const step of ["stop", "resume"] as const) {
+    for (const [step, path] of [
+      ["stop", "stop"],
+      ["resume", "resume"],
+      ["endOld", "end-old"],
+    ] as const) {
       app.post(
-        `/api/merchant-app/keys/:id/${step}`,
+        `/api/merchant-app/keys/:id/${path}`,
         { onRequest, schema: { params: idParam, response: { 200: ok } } },
         async (request) => {
           await keys[step](memberOf(request), request.params.id, metaOf(request));

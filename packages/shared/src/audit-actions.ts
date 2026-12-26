@@ -126,6 +126,7 @@ export const AUDIT_ACTIONS = {
   "team.resumed": "أعاد موظفاً إلى فريق التاجر",
   "key.created": "أنشأ مفتاح ربط",
   "key.replaced": "بدّل مفتاح ربط",
+  "key.old_ended": "أنهى مفتاح ربط قديماً قبل موعده",
   "key.stopped": "أوقف مفتاح ربط",
   "key.paused": "توقف مفتاح ربط مؤقتاً لاستعمال غريب",
   "key.resumed": "أعاد مفتاح ربط إلى العمل",

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../team/owner_code.dart';
 import 'link_data.dart';
+import 'replace_sheet.dart';
 import 'secret_screen.dart';
 import 'webhook_card.dart';
 
@@ -64,27 +65,39 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
     showToast(context, 'عاد المفتاح للعمل');
   }
 
-  Future<void> _replace() => submit(
-    () => saveWithCode(
-      context,
-      ref,
-      why: 'تبدّل مفتاح ${_item.name}',
-      save: (code) async {
-        final made = NewKey.fromJson(
-          await ref.read(apiProvider).post(_path('replace'), {'code': ?code}),
-        );
-        ref.invalidate(keysProvider);
-        if (!mounted) return;
-        setState(
-          () => _secret = (
-            title: 'المفتاح الجديد',
-            value: made.secret,
-            use: 'ضعه في نظامك مكان القديم. القديم يعمل معه 24 ساعة ثم ينتهي وحده.',
-          ),
-        );
-      },
-    ),
+  Future<void> _replace() async {
+    final isExposed = await askIfExposed(context, what: 'المفتاح');
+    if (isExposed == null || !mounted) return;
+    await submit(() => _saveNew(isExposed: isExposed));
+  }
+
+  Future<void> _saveNew({required bool isExposed}) => saveWithCode(
+    context,
+    ref,
+    why: 'تبدّل مفتاح ${_item.name}',
+    save: (code) async {
+      final made = NewKey.fromJson(
+        await ref.read(apiProvider).post(_path('replace'), {'code': ?code, 'isExposed': isExposed}),
+      );
+      ref.invalidate(keysProvider);
+      if (!mounted) return;
+      setState(
+        () => _secret = (
+          title: 'المفتاح الجديد',
+          value: made.secret,
+          use: isExposed
+              ? 'ضعه في نظامك الآن. القديم انتهى، ونظامك متوقف حتى تضعه.'
+              : 'ضعه في نظامك مكان القديم. القديم يعمل معه 24 ساعة ثم ينتهي وحده.',
+        ),
+      );
+    },
   );
+
+  Future<void> _endOld() async {
+    if (!await submit(() => ref.read(apiProvider).post(_path('end-old'))) || !mounted) return;
+    ref.invalidate(keysProvider);
+    showToast(context, 'انتهى المفتاح القديم');
+  }
 
   Future<void> _stop() async {
     final isSure = await showSheet<bool>(
@@ -133,7 +146,7 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
       children: [
         if (isPaused)
           const Notice(
-            'أرسل أكثر من المعتاد بكثير، فأوقفناه حتى تتأكد. إذا لم تكن أنت، بدّله أو أوقفه.',
+            'أرسل أكثر من المعتاد بكثير، فأوقفناه حتى تتأكد. إذا لم تكن أنت، بدّله واختر «عرفه غيري»، أو أوقفه.',
             tone: Tone.bad,
           ),
         if (_tried case final number?) _Tried(number, keyId: _item.id),
@@ -154,7 +167,7 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
         AppCard.rows([
           LineRow(
             title: 'بدّل المفتاح',
-            note: 'إذا عرفه غيرك. القديم يعمل معه 24 ساعة',
+            note: 'بمفتاح جديد له العمل نفسه',
             onTap: isBusy ? null : _replace,
           ),
           LineRow(title: 'أوقفه نهائياً', onTap: isBusy ? null : _stop),
@@ -174,6 +187,15 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
           null => null,
         },
         mark: Dot(tone),
+        aside: _item.oldWorksUntil == null
+            ? null
+            : AppButton(
+                'أنهِ القديم',
+                kind: ButtonKind.quiet,
+                isSmall: true,
+                isBusy: isBusy,
+                onPressed: _endOld,
+              ),
       ),
       LineRow(
         label: 'عمله',
