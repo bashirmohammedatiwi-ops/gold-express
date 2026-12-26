@@ -1,0 +1,10 @@
+parameters:
+	level: 6
+	paths:
+		- dahab-express
+	scanFiles:
+		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+		- vendor/php-stubs/woocommerce-stubs/woocommerce-packages-stubs.php
+	dynamicConstantNames:
+		- DAHAB_EXPRESS_SERVER
+	treatPhpDocTypesAsCertain: false

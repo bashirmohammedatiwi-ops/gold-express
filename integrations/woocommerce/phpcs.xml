@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<ruleset name="Dahab Express">
+	<description>معايير ووردبريس، مع أسماء ملفات PSR-4 وتعليقات قصيرة كبقية المشروع</description>
+	<file>dahab-express</file>
+	<exclude-pattern>dahab-express/languages/*</exclude-pattern>
+	<file>tests</file>
+	<arg name="extensions" value="php"/>
+	<arg value="sp"/>
+	<config name="minimum_wp_version" value="6.7"/>
+	<config name="testVersion" value="8.1-"/>
+	<rule ref="WordPress">
+		<exclude name="WordPress.Files.FileName"/>
+		<exclude name="Universal.Operators.DisallowShortTernary"/>
+		<exclude name="Squiz.Commenting"/>
+		<exclude name="Generic.Commenting"/>
+		<!-- الاستثناء نصه يُعرض مهرباً في مكانه -->
+		<exclude name="WordPress.Security.EscapeOutput.ExceptionNotEscaped"/>
+	</rule>
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="dahab-express"/>
+			</property>
+		</properties>
+	</rule>
+	<!-- الاختبار يكتب في قاعدة متجر التجربة ويبدّل الطلب الذي يقرؤه -->
+	<rule ref="WordPress.Security">
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.DB">
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.PHP.DiscouragedPHPFunctions">
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.WP.Capabilities">
+		<properties>
+			<property name="custom_capabilities" type="array">
+				<element value="edit_shop_orders"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>

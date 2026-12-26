@@ -1,0 +1,222 @@
+# ترجمة إضافة ووكومرس. بعد كل تعديل: composer texts
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ar\n"
+"X-Domain: dahab-express\n"
+
+msgid "Dahab Express for WooCommerce"
+msgstr "ذهب اكسبرس لمتاجر ووكومرس"
+
+msgid "Your orders become shipments, their status comes back to the order, and the customer sees the right delivery fee at checkout."
+msgstr "طلباتك تصير شحنات، وحالها يعود إلى الطلب، ويرى الزبون أجرة التوصيل الصحيحة عند الدفع."
+
+msgid "Dahab Express"
+msgstr "ذهب اكسبرس"
+
+msgid "Dahab Express did not answer (%d)."
+msgstr "لم يجب ذهب اكسبرس (%d)."
+
+msgid "Could not reach Dahab Express: %s"
+msgstr "تعذر الاتصال بذهب اكسبرس: %s"
+
+msgid "This key cannot create shipments. Create one for a store in the merchant app."
+msgstr "هذا المفتاح لا ينشئ شحنات. أنشئ مفتاحاً لمتجر من تطبيق التاجر."
+
+msgid "Follow your delivery"
+msgstr "تابع توصيل طلبك"
+
+msgid "What the customer sent back is shipment %1$s: %2$s"
+msgstr "ما أعاده الزبون صار الشحنة %1$s: %2$s"
+
+msgid "The customer kept a part of the order and paid %s. The rest is coming back to you."
+msgstr "أخذ الزبون قسماً من الطلب ودفع %s. والباقي راجع إليك."
+
+msgid "IQD"
+msgstr "د.ع"
+
+msgid "You are not allowed to do this."
+msgstr "ليست لديك صلاحية."
+
+msgid "Order not found."
+msgstr "الطلب غير موجود."
+
+msgid "Shipment %s is up to date."
+msgstr "الشحنة %s محدّثة."
+
+msgid "None of these orders has an open shipment to print."
+msgstr "ليس لهذه الطلبات شحنة مفتوحة يُطبع ملصقها."
+
+msgid "Sending again. Refresh the page in a minute."
+msgstr "نرسلها من جديد. حدّث الصفحة بعد دقيقة."
+
+msgid "Save the order first, then send it."
+msgstr "احفظ الطلب أولاً ثم أرسله."
+
+msgid "Paste your key to connect"
+msgstr "الصق مفتاحك لتبدأ"
+
+msgid "Send to Dahab Express"
+msgstr "أرسل إلى ذهب اكسبرس"
+
+msgid "test"
+msgstr "تجريبية"
+
+msgid "The order changed after it was sent."
+msgstr "تغيّر الطلب بعد إرساله."
+
+msgid "Update the shipment"
+msgstr "حدّث الشحنة"
+
+msgid "Print the label"
+msgstr "اطبع الملصق"
+
+msgid "Tracking page"
+msgstr "صفحة التتبع"
+
+msgid "Cancel the shipment"
+msgstr "ألغِ الشحنة"
+
+msgid "Paid by %s. The courier collects nothing."
+msgstr "مدفوع بطريقة: %s. المندوب لا يقبض شيئاً."
+
+msgid "The courier will collect %s."
+msgstr "سيقبض المندوب %s."
+
+msgid "To collect: %s"
+msgstr "يُقبض: %s"
+
+msgid "Your fee: %s"
+msgstr "أجرتك: %s"
+
+msgid "Not sent"
+msgstr "لم تُرسل"
+
+msgid "Print Dahab Express labels"
+msgstr "اطبع ملصقات ذهب اكسبرس"
+
+msgid "Sending. Refresh the page in a minute."
+msgstr "نرسلها الآن. حدّث الصفحة بعد دقيقة."
+
+msgid "These orders did not reach Dahab Express:"
+msgstr "هذه الطلبات لم تصل إلى ذهب اكسبرس:"
+
+msgid "Send again"
+msgstr "أرسلها من جديد"
+
+msgid "Governorate"
+msgstr "المحافظة"
+
+msgid "Area or neighbourhood"
+msgstr "المنطقة أو الحي"
+
+msgid "Address and nearest landmark"
+msgstr "العنوان وأقرب نقطة دالة"
+
+msgid "We collect in Iraqi dinars, and this order is in another currency."
+msgstr "نقبض بالدينار العراقي، وهذا الطلب بعملة أخرى."
+
+msgid "Order number %s already belongs to another shipment in your account. Set an order number prefix for this shop in the settings."
+msgstr "رقم الطلب %s لشحنة أخرى في حسابك. اكتب بادئة لأرقام طلبات هذا المتجر في الإعدادات."
+
+msgid "Shipment %1$s was created. The courier will collect %2$s."
+msgstr "أُنشئت الشحنة %1$s. سيقبض المندوب %2$s."
+
+msgid "The shipment now matches the order."
+msgstr "صارت الشحنة كالطلب."
+
+msgid "The shipment was cancelled."
+msgstr "أُلغيت الشحنة."
+
+msgid "Orders become shipments by themselves, and their status comes back here."
+msgstr "الطلبات تصير شحنات وحدها، وحالها يعود إلى هنا."
+
+msgid "Key"
+msgstr "المفتاح"
+
+msgid "Send orders"
+msgstr "إرسال الطلبات"
+
+msgid "By themselves, when the order is confirmed (Processing)"
+msgstr "وحدها، عندما يتأكد الطلب (قيد التنفيذ)"
+
+msgid "Only when I send them"
+msgstr "عندما أرسلها أنا فقط"
+
+msgid "Orders for local pickup, digital goods and other countries are never sent."
+msgstr "ما يستلمه الزبون من المتجر، والمنتجات الرقمية، والطلبات خارج العراق لا تُرسل."
+
+msgid "The courier collects for"
+msgstr "المندوب يقبض مبلغ"
+
+msgid "Orders paid any other way are delivered without collecting money."
+msgstr "ما دُفع بطريقة أخرى يُسلَّم بلا قبض."
+
+msgid "When it is delivered"
+msgstr "عندما تُسلَّم"
+
+msgid "Mark the order as completed"
+msgstr "اجعل الطلب مكتملاً"
+
+msgid "When it comes back to you"
+msgstr "عندما ترجع إليك"
+
+msgid "Leave the order as it is"
+msgstr "اترك الطلب كما هو"
+
+msgid "Cancel the order, and put its goods back in stock"
+msgstr "ألغِ الطلب وأعد بضاعته إلى المخزون"
+
+msgid "Mark the order as failed"
+msgstr "اجعل الطلب فاشلاً"
+
+msgid "Order number prefix"
+msgstr "بادئة رقم الطلب"
+
+msgid "Only if you have another shop on the same account, so their order numbers do not meet. Example: B-"
+msgstr "لمن له موقع آخر على الحساب نفسه، حتى لا تتشابه أرقام الطلبات. مثال: B-"
+
+msgid "Which of your stores is this?"
+msgstr "أي متاجرك هذا؟"
+
+msgid "Choose"
+msgstr "اختر"
+
+msgid "Paste another key to replace it"
+msgstr "الصق مفتاحاً آخر لتبدّله"
+
+msgid "In the merchant app: My account, then Integration, then a new key for a store."
+msgstr "من تطبيق التاجر: حسابي، ثم «الربط مع أنظمتك»، ثم مفتاح جديد لمتجر."
+
+msgid "Disconnect this shop"
+msgstr "افصل هذا المتجر"
+
+msgid "Connected to %s."
+msgstr "مربوط بحساب %s."
+
+msgid "We check for news every five minutes."
+msgstr "نسأل عن الأخبار كل خمس دقائق."
+
+msgid "News arrives within seconds."
+msgstr "الأخبار تصل خلال ثوانٍ."
+
+msgid "This is a test key: nothing is really delivered. Paste the live key when you are ready."
+msgstr "هذا مفتاح تجريبي، ولا يُوصَّل به شيء. الصق المفتاح الحقيقي عندما تجهز."
+
+msgid "Your shop does not sell in Iraqi dinars, so its orders cannot be sent."
+msgstr "متجرك لا يبيع بالدينار العراقي، فلا تُرسل طلباته."
+
+msgid "Your agreed delivery fee, by governorate and area."
+msgstr "أجرتك المتفق عليها، حسب المحافظة والمنطقة."
+
+msgid "Name at checkout"
+msgstr "اسمها في صفحة الدفع"
+
+msgid "Home delivery"
+msgstr "توصيل إلى البيت"
+
+msgid "Free delivery from"
+msgstr "توصيل مجاني من مبلغ"
+
+msgid "Order amount in dinars. You pay the fee for these orders. Leave it empty to always charge it."
+msgstr "مبلغ الطلب بالدينار. أجرة هذه الطلبات عليك. اتركه فارغاً ليدفعها الزبون دائماً."

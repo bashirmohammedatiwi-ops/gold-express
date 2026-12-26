@@ -1,0 +1,33 @@
+{
+  "name": "dahab/woocommerce",
+  "description": "أدوات فحص إضافة ووكومرس. لا يدخل منها شيء في الملف الذي يُنزَّل",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.1"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^12.5",
+    "wp-coding-standards/wpcs": "^3.4",
+    "phpstan/phpstan": "^2.4",
+    "szepeviktor/phpstan-wordpress": "^2.0",
+    "phpstan/extension-installer": "^1.4",
+    "php-stubs/woocommerce-stubs": "^11.3",
+    "wp-cli/i18n-command": "^3.1",
+    "wp-cli/wp-cli": "^3.0"
+  },
+  "scripts": {
+    "check": [
+      "phpcs -q",
+      "phpstan analyse --no-progress --memory-limit=1G"
+    ],
+    "test": "phpunit",
+    "texts": "wp i18n make-php dahab-express/languages"
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true,
+      "phpstan/extension-installer": true
+    }
+  }
+}
