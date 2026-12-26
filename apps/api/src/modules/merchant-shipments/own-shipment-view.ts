@@ -80,6 +80,9 @@ export function toOwnSummary({ row, areaName, need }: Found): OwnShipmentSummary
   };
 }
 
+/** من يطبع الملصق: من يكتب الشحنة، ومن يجهّزها */
+export const PRINTERS = ["shipments.create", "shipments.handover"] as const;
+
 export const mayEdit = (member: Member, row: ShipmentRow): boolean =>
   row.status === "new" && memberCan(member, "shipments.create");
 
@@ -171,6 +174,7 @@ export async function viewOwnShipment(
       day: row.postponedTo && formatDate(row.postponedTo),
     }),
     mayEdit: mayEdit(member, row),
+    mayPrint: row.status === "new" && PRINTERS.some((power) => memberCan(member, power)),
     ...(await ownChangesOf(tx, member, row, mayEdit(member, row))),
     amount: await ownAmountOf(tx, member, row),
   };

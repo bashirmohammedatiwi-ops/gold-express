@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../amounts/amount_ask_card.dart';
 import '../amounts/amount_row.dart';
+import '../handovers/print_labels.dart';
 import '../session/me.dart';
 import 'asking_change.dart';
 import 'more_visits.dart';
@@ -130,6 +131,7 @@ class _Details extends StatelessWidget {
             if (net > 0) AmountLine('يصلك بعد التسليم', net, isMain: true),
           ],
         ),
+      if (shipment.mayPrint) PrintLabels({'numbers': shipment.number}),
       if (shipment.mayEdit) _BeforePickup(shipment),
       MoreVisits(shipment),
       Disclosure(

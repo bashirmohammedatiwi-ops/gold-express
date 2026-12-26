@@ -8,6 +8,7 @@ import 'session/me.dart';
 /// الشاشات الأولى بترتيبها في الموجّه. كل موظف يرى ما في عمله منها
 enum Section {
   home('/home', AppTab(LucideIcons.house, 'الرئيسية')),
+  work('/work', AppTab(LucideIcons.packageCheck, 'عملي')),
   orders('/orders', AppTab(LucideIcons.package, 'شحناتي')),
   add('/new', AppTab(LucideIcons.circlePlus, 'جديدة')),
   account('/account', AppTab(LucideIcons.circleUserRound, 'حسابي'));
@@ -18,6 +19,8 @@ enum Section {
 
   bool isFor(MemberNow now) => switch (this) {
     home => now.job == MemberJob.owner || now.job == MemberJob.storeManager,
+    // عند صاحب الحساب والمدير تظهر أعمالها في الرئيسية
+    work => now.can(MemberPower.shipmentsHandover) && !home.isFor(now),
     orders => now.can(MemberPower.shipmentsRead),
     add => now.can(MemberPower.shipmentsCreate),
     account => true,

@@ -35,6 +35,7 @@ test("التاجر يطبع كل الجاهز، أو شحنة بعينها، و�
   const { number } = await create({ address: '#panic("x") <script> *شارع*' });
   await create();
   expect(isPdf(await owner.call("GET", "labels"))).toBe(true);
+  expect((await owner.call("GET", "labels?storeId=999999")).statusCode).toBe(409);
   expect(isPdf(await owner.call("GET", `labels?numbers=${number}`))).toBe(true);
   expect(isPdf(await b.call(b.cookies.admin, "GET", `/api/labels?numbers=${number}`))).toBe(true);
 });

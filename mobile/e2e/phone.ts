@@ -9,6 +9,7 @@ export const MESSAGES_FILE = resolve("test-results/messages.log");
 export const OWNER = "07821000030";
 export const STORE_MANAGER = "07700000021";
 export const ORDER_ENTRY = "07700000022";
+export const PACKER = "07700000023";
 const PASSWORD = "dahab-demo-2026";
 
 const codesTo = (phone: string): string[] =>
@@ -70,6 +71,8 @@ export class Phone {
   }
 
   tap = (name: string | RegExp) => this.page.getByRole("button", { name }).first().click();
+  /** عنوان الشاشة في نسخة المتصفح يغطي طرف الزر، ولا يمنع إصبعاً */
+  back = () => this.page.getByRole("button", { name: "رجوع" }).first().click({ force: true });
   sees = (text: string | RegExp) => expect(this.page.getByText(text).first()).toBeVisible();
 
   async signIn(): Promise<void> {

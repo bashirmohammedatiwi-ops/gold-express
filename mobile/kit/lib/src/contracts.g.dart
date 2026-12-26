@@ -104,6 +104,47 @@ enum ChangeKind {
   static ChangeKind of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum HandoverKind {
+  pickup('pickup'),
+  returnValue('return'),
+  unknown('');
+  const HandoverKind(this.code);
+  final String code;
+  static HandoverKind of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum ReturnFlaw {
+  notReceived('not_received', 'لم أستلمها'),
+  damaged('damaged', 'تالفة'),
+  incomplete('incomplete', 'ناقصة'),
+  wrong('wrong', 'ليست بضاعتي'),
+  unknown('', '');
+  const ReturnFlaw(this.code, this.label);
+  final String code;
+  final String label;
+  static ReturnFlaw of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum HandoverStatus {
+  counting('counting'),
+  confirming('confirming'),
+  done('done'),
+  cancelled('cancelled'),
+  unknown('');
+  const HandoverStatus(this.code);
+  final String code;
+  static HandoverStatus of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum PickupPart {
+  morning('morning'),
+  afternoon('afternoon'),
+  unknown('');
+  const PickupPart(this.code);
+  final String code;
+  static PickupPart of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum ChangeWay {
   now('now'),
   ownerCode('owner_code'),
@@ -468,7 +509,7 @@ class CodeSent {
 }
 
 class OwnShipment {
-  const OwnShipment({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.changes, required this.options, required this.dates, required this.amount});
+  const OwnShipment({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.mayPrint, required this.changes, required this.options, required this.dates, required this.amount});
   factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -499,6 +540,7 @@ class OwnShipment {
     steps: [for (final one in json['steps'] as List<dynamic>) OwnShipmentStep.fromJson(one as Map<String, dynamic>)],
     customerText: json['customerText'] == null ? null : json['customerText'] as String,
     mayEdit: json['mayEdit'] as bool,
+    mayPrint: json['mayPrint'] as bool,
     changes: [for (final one in json['changes'] as List<dynamic>) OwnChange.fromJson(one as Map<String, dynamic>)],
     options: [for (final one in json['options'] as List<dynamic>) OwnChangeOption.fromJson(one as Map<String, dynamic>)],
     dates: OwnChangeDates.fromJson(json['dates'] as Map<String, dynamic>),
@@ -533,6 +575,7 @@ class OwnShipment {
   final List<OwnShipmentStep> steps;
   final String? customerText;
   final bool mayEdit;
+  final bool mayPrint;
   final List<OwnChange> changes;
   final List<OwnChangeOption> options;
   final OwnChangeDates dates;
@@ -633,4 +676,144 @@ class MessageReading {
   final int? areaId;
   final String? landmark;
   final int? codAmount;
+}
+
+class OwnPickupTime {
+  const OwnPickupTime({required this.day, required this.part, required this.label});
+  factory OwnPickupTime.fromJson(Map<String, dynamic> json) => OwnPickupTime(
+    day: json['day'] as String,
+    part: PickupPart.of(json['part'] as String),
+    label: json['label'] as String,
+  );
+  final String day;
+  final PickupPart part;
+  final String label;
+}
+
+class OwnPickup {
+  const OwnPickup({required this.id, required this.when, required this.courierName, required this.isOnWay, required this.isLate, required this.missed, required this.mayChange});
+  factory OwnPickup.fromJson(Map<String, dynamic> json) => OwnPickup(
+    id: (json['id'] as num).toInt(),
+    when: json['when'] as String,
+    courierName: json['courierName'] == null ? null : json['courierName'] as String,
+    isOnWay: json['isOnWay'] as bool,
+    isLate: json['isLate'] as bool,
+    missed: json['missed'] == null ? null : json['missed'] as String,
+    mayChange: json['mayChange'] as bool,
+  );
+  final int id;
+  final String when;
+  final String? courierName;
+  final bool isOnWay;
+  final bool isLate;
+  final String? missed;
+  final bool mayChange;
+}
+
+class OwnPickupPlace {
+  const OwnPickupPlace({required this.storeId, required this.storeName, required this.ready, required this.times, required this.pickup});
+  factory OwnPickupPlace.fromJson(Map<String, dynamic> json) => OwnPickupPlace(
+    storeId: json['storeId'] == null ? null : (json['storeId'] as num).toInt(),
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    ready: (json['ready'] as num).toInt(),
+    times: [for (final one in json['times'] as List<dynamic>) OwnPickupTime.fromJson(one as Map<String, dynamic>)],
+    pickup: json['pickup'] == null ? null : OwnPickup.fromJson(json['pickup'] as Map<String, dynamic>),
+  );
+  final int? storeId;
+  final String? storeName;
+  final int ready;
+  final List<OwnPickupTime> times;
+  final OwnPickup? pickup;
+}
+
+class OwnHandoverRow {
+  const OwnHandoverRow({required this.id, required this.kind, required this.status, required this.storeName, required this.courierName, required this.count, required this.at, required this.confirmedByName, required this.byApp});
+  factory OwnHandoverRow.fromJson(Map<String, dynamic> json) => OwnHandoverRow(
+    id: (json['id'] as num).toInt(),
+    kind: HandoverKind.of(json['kind'] as String),
+    status: HandoverStatus.of(json['status'] as String),
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    courierName: json['courierName'] == null ? null : json['courierName'] as String,
+    count: (json['count'] as num).toInt(),
+    at: json['at'] as String,
+    confirmedByName: json['confirmedByName'] == null ? null : json['confirmedByName'] as String,
+    byApp: json['byApp'] == null ? null : json['byApp'] as bool,
+  );
+  final int id;
+  final HandoverKind kind;
+  final HandoverStatus status;
+  final String? storeName;
+  final String? courierName;
+  final int count;
+  final String at;
+  final String? confirmedByName;
+  final bool? byApp;
+}
+
+class OwnHandoverWork {
+  const OwnHandoverWork({required this.places, required this.confirms, required this.returning});
+  factory OwnHandoverWork.fromJson(Map<String, dynamic> json) => OwnHandoverWork(
+    places: [for (final one in json['places'] as List<dynamic>) OwnPickupPlace.fromJson(one as Map<String, dynamic>)],
+    confirms: [for (final one in json['confirms'] as List<dynamic>) OwnHandoverRow.fromJson(one as Map<String, dynamic>)],
+    returning: (json['returning'] as num).toInt(),
+  );
+  final List<OwnPickupPlace> places;
+  final List<OwnHandoverRow> confirms;
+  final int returning;
+}
+
+class HandoverItem {
+  const HandoverItem({required this.number, required this.recipientName, required this.areaName, required this.codAmount, required this.flaw, required this.note});
+  factory HandoverItem.fromJson(Map<String, dynamic> json) => HandoverItem(
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    codAmount: (json['codAmount'] as num).toInt(),
+    flaw: json['flaw'] == null ? null : ReturnFlaw.of(json['flaw'] as String),
+    note: json['note'] == null ? null : json['note'] as String,
+  );
+  final String number;
+  final String? recipientName;
+  final String? areaName;
+  final int codAmount;
+  final ReturnFlaw? flaw;
+  final String? note;
+}
+
+class OwnHandover {
+  const OwnHandover({required this.id, required this.kind, required this.status, required this.storeName, required this.courierName, required this.count, required this.at, required this.confirmedByName, required this.byApp, required this.items, required this.left});
+  factory OwnHandover.fromJson(Map<String, dynamic> json) => OwnHandover(
+    id: (json['id'] as num).toInt(),
+    kind: HandoverKind.of(json['kind'] as String),
+    status: HandoverStatus.of(json['status'] as String),
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    courierName: json['courierName'] == null ? null : json['courierName'] as String,
+    count: (json['count'] as num).toInt(),
+    at: json['at'] as String,
+    confirmedByName: json['confirmedByName'] == null ? null : json['confirmedByName'] as String,
+    byApp: json['byApp'] == null ? null : json['byApp'] as bool,
+    items: [for (final one in json['items'] as List<dynamic>) HandoverItem.fromJson(one as Map<String, dynamic>)],
+    left: [for (final one in json['left'] as List<dynamic>) HandoverItem.fromJson(one as Map<String, dynamic>)],
+  );
+  final int id;
+  final HandoverKind kind;
+  final HandoverStatus status;
+  final String? storeName;
+  final String? courierName;
+  final int count;
+  final String at;
+  final String? confirmedByName;
+  final bool? byApp;
+  final List<HandoverItem> items;
+  final List<HandoverItem> left;
+}
+
+class OwnHandoverPage {
+  const OwnHandoverPage({required this.items, required this.nextCursor});
+  factory OwnHandoverPage.fromJson(Map<String, dynamic> json) => OwnHandoverPage(
+    items: [for (final one in json['items'] as List<dynamic>) OwnHandoverRow.fromJson(one as Map<String, dynamic>)],
+    nextCursor: json['nextCursor'] == null ? null : (json['nextCursor'] as num).toInt(),
+  );
+  final List<OwnHandoverRow> items;
+  final int? nextCursor;
 }

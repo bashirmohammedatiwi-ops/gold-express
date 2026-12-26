@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../amounts/amount_ask_card.dart';
+import '../handovers/handover_data.dart';
+import '../handovers/tasks.dart';
+import '../handovers/work_screen.dart';
 import '../session/me.dart';
 import '../shipments/order_row.dart';
 import '../shipments/shipment_data.dart';
@@ -30,6 +33,8 @@ class HomeScreen extends ConsumerWidget {
     final asks = now.can(MemberPower.amountApprove)
         ? ref.watch(amountAsksProvider).value ?? const <OwnAmountAsk>[]
         : const <OwnAmountAsk>[];
+    final work = ref.watch(handoverWorkProvider).value;
+    final tasks = work == null ? const <HandoverTask>[] : tasksIn(work);
     return AppScreen(
       title: now.merchantName,
       subtitle: storesText(now.allStores, now.stores),
@@ -45,7 +50,8 @@ class HomeScreen extends ConsumerWidget {
         ref
           ..invalidate(ordersProvider(_needs))
           ..invalidate(countsProvider)
-          ..invalidate(amountAsksProvider);
+          ..invalidate(amountAsksProvider)
+          ..invalidate(handoverWorkProvider);
         await ref.read(countsProvider.future);
       },
       footer: [
@@ -61,6 +67,7 @@ class HomeScreen extends ConsumerWidget {
         Semantics(header: true, child: const Text('تحتاجك', style: Texts.title)),
         for (final (index, ask) in asks.take(_most).indexed)
           AmountAskCard(ask, key: ValueKey(ask.id), isFirst: index == 0, opensShipment: true),
+        if (tasks.isNotEmpty) TaskRows(tasks),
         Loaded(
           ref.watch(ordersProvider(_needs)),
           onRetry: () => ref.invalidate(ordersProvider(_needs)),
@@ -68,7 +75,7 @@ class HomeScreen extends ConsumerWidget {
             final shownAbove = {for (final ask in asks.take(_most)) ask.number};
             final others = page.items.where((one) => !shownAbove.contains(one.number)).toList();
             if (others.isEmpty) {
-              return shownAbove.isEmpty
+              return shownAbove.isEmpty && tasks.isEmpty
                   ? const AppCard(children: [Text('لا شيء ينتظرك الآن')])
                   : const SizedBox.shrink();
             }
@@ -79,6 +86,7 @@ class HomeScreen extends ConsumerWidget {
             ]);
           },
         ),
+        if (work != null) AwaitingRows(awaitingIn(work)),
         Loaded(
           counts,
           onRetry: () => ref.invalidate(countsProvider),

@@ -42,6 +42,13 @@ class AccountScreen extends ConsumerWidget {
               mark: const Icon(LucideIcons.listChecks),
               onTap: () => context.go('/account/rules'),
             ),
+          if (now.can(MemberPower.shipmentsHandover))
+            LineRow(
+              title: 'الاستلام والتسليم',
+              note: 'ما أخذه المندوب، والرواجع التي وصلتك',
+              mark: const Icon(LucideIcons.history),
+              onTap: () => context.push('/handovers'),
+            ),
           if (hasOtherPlaces)
             LineRow(
               title: 'بدّل مكان العمل',

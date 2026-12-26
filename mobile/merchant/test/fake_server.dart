@@ -145,6 +145,7 @@ Json shipmentFile({String number = '260000001', Json over = const {}}) => {
   ],
   'customerText': 'طلبك من أزياء ليان جاهز',
   'mayEdit': true,
+  'mayPrint': true,
   'changes': <Json>[],
   'options': <Json>[],
   'dates': {'from': '2026-12-27', 'until': '2027-01-02'},
@@ -159,7 +160,7 @@ Json pickedUp({
   Json over = const {},
 }) => shipmentFile(
   over: {
-    ...{'mayEdit': false, 'title': 'في المخزن', 'changes': changes},
+    ...{'mayEdit': false, 'mayPrint': false, 'title': 'في المخزن', 'changes': changes},
     'options': [
       for (final kind in ['date', 'address', 'phone', 'phone2', 'note', 'cancel'])
         {
@@ -214,11 +215,61 @@ Json amountAsk({Json over = const {}}) => {
 Json page(List<Json> items) => {'items': items, 'nextCursor': null};
 
 /// ما تقرؤه الشاشات الأولى وحدها
+const _times = [
+  {'day': '2026-12-27', 'part': 'morning', 'label': 'غداً صباحاً'},
+  {'day': '2026-12-27', 'part': 'afternoon', 'label': 'غداً بعد الظهر'},
+];
+
+/// ما جُهز في متجر، وطلب المندوب له إن وُجد
+Json place({int storeId = 1, String name = 'الكرادة', int ready = 12, Json? pickup}) => {
+  'storeId': storeId,
+  'storeName': name,
+  'ready': ready,
+  'times': _times,
+  'pickup': pickup,
+};
+Json pickup({Json over = const {}}) => {
+  'id': 6,
+  'when': 'غداً صباحاً',
+  'courierName': null,
+  'isOnWay': false,
+  'isLate': false,
+  'missed': null,
+  'mayChange': true,
+  ...over,
+};
+Json handoverRow({String kind = 'pickup', String status = 'confirming', Json over = const {}}) => {
+  'id': kind == 'pickup' ? 8 : 9,
+  'kind': kind,
+  'status': status,
+  'storeName': 'الكرادة',
+  'courierName': 'علي حميد',
+  'count': 2,
+  'at': '2026-12-26T10:40:00Z',
+  'confirmedByName': null,
+  'byApp': null,
+  ...over,
+};
+Json handoverItem(String number, String name, {String? flaw}) => {
+  'number': number,
+  'recipientName': name,
+  'areaName': 'الزبير',
+  'codAmount': 45000,
+  'flaw': flaw,
+  'note': null,
+};
+Json handoverWork({List<Json> places = const [], List<Json> confirms = const []}) => {
+  'places': places,
+  'confirms': confirms,
+  'returning': 0,
+};
+
 final Map<String, Answer> firstReads = {
   'GET /shipments': (_) => page([shipment()]),
   'GET /shipment-counts': (_) => {'needs': 1, 'running': 4, 'returning': 2, 'deliveredToday': 3},
   'GET /areas': (_) => areas,
   'GET /amounts': (_) => <Json>[],
+  'GET /handover-work': (_) => handoverWork(),
   'POST /quote': (_) => {'fee': 5000},
 };
 

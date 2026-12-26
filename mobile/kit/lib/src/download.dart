@@ -9,6 +9,13 @@ import 'ui/button.dart';
 import 'ui/screen.dart';
 import 'ui/sheet.dart';
 
+/// يقرأ ملفاً من السيرفر ويعطيه للهاتف: للحفظ أو الإرسال أو الطباعة
+Future<void> takeFile(Api api, String path, Map<String, Object?> query) async {
+  final file = await api.download(path, query);
+  final shared = XFile.fromData(file.bytes, mimeType: file.mimeType, name: file.name);
+  await SharePlus.instance.share(ShareParams(files: [shared], fileNameOverrides: [file.name]));
+}
+
 /// زر التنزيل الواحد، في رأس كل شاشة فيها بيانات
 class DownloadAction extends StatelessWidget {
   const DownloadAction(this.file, {super.key, this.filters = const {}});
@@ -42,14 +49,12 @@ class _Formats extends ConsumerStatefulWidget {
 
 class _FormatsState extends ConsumerState<_Formats> with Submitting {
   Future<void> _take(String format) async {
-    final isDone = await submit(() async {
-      final file = await ref.read(apiProvider).download('/exports/${widget.file}', {
+    final isDone = await submit(
+      () => takeFile(ref.read(apiProvider), '/exports/${widget.file}', {
         ...widget.filters,
         'format': format,
-      });
-      final shared = XFile.fromData(file.bytes, mimeType: file.mimeType, name: file.name);
-      await SharePlus.instance.share(ShareParams(files: [shared], fileNameOverrides: [file.name]));
-    });
+      }),
+    );
     if (isDone && mounted) Navigator.pop(context);
   }
 

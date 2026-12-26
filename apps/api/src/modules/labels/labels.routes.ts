@@ -9,6 +9,7 @@ import type { Module } from "../../http/module.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import { shipmentsInScope, shipmentsOfMember } from "../../lib/scope.ts";
 import { inWorker, Turns } from "../../lib/turns.ts";
+import { PRINTERS } from "../merchant-shipments/own-shipment-view.ts";
 import { type Label, readLabels } from "./label-data.ts";
 
 /** غير دور التنزيلات، فلا ينتظر من يغلّف طلباً ملفاً طويلاً يحضره غيره */
@@ -50,13 +51,18 @@ export const labelsModule: Module = {
     app.get(
       "/api/merchant-app/labels",
       {
-        onRequest: allowMember("shipments.create", "shipments.handover"),
+        onRequest: allowMember(...PRINTERS),
         schema: { querystring: ownLabelsQuery },
       },
       async (request, reply) => {
         const member = memberOf(request);
-        const { numbers } = request.query;
-        const wanted = numbers ? inArray(shipments.number, numbers) : eq(shipments.status, "new");
+        const { numbers, storeId } = request.query;
+        const wanted = numbers
+          ? inArray(shipments.number, numbers)
+          : and(
+              eq(shipments.status, "new"),
+              storeId === undefined ? undefined : eq(shipments.storeId, storeId),
+            );
         const labels = await db.asMember(member, (tx) =>
           readLabels(tx, and(wanted, shipmentsOfMember(member)), LABELS_AT_ONCE + 1),
         );

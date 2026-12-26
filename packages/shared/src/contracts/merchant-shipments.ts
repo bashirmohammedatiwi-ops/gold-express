@@ -132,6 +132,8 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
   customerText: z.string().nullable(),
   /** يعدّلها ويلغيها هو الآن، بلا سؤال أحد */
   mayEdit: z.boolean(),
+  /** لم نستلمها بعد، فعليها ملصق يُطبع */
+  mayPrint: z.boolean(),
   /** ما لم ينتهِ من التغييرات، وآخر ما تعذر منها */
   changes: z.array(ownChangeSchema),
   /** ما يستطيع طلبه الآن. فارغة لمن لا يطلب، ولمن يعدّلها بنفسه */

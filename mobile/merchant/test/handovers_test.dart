@@ -1,0 +1,189 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_server.dart';
+
+void main() {
+  setUp(startEmptyPhone);
+
+  Future<void> open(WidgetTester tester, FakeServer server) async {
+    tester.view
+      ..physicalSize = const Size(400, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text).last);
+    await tester.tap(find.text(text).last);
+    await tester.pumpAndSettle();
+  }
+
+  AppButton button(WidgetTester tester, String label) =>
+      tester.widget<AppButton>(find.widgetWithText(AppButton, label));
+
+  Json packer() => me(job: 'packing', powers: const []);
+
+  testWidgets('موظف التجهيز: من يقف عند الباب أولاً، ثم الرواجع، ثم ما يُجهّز', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => packer(),
+      'GET /handover-work': (_) => handoverWork(
+        places: [place()],
+        confirms: [
+          handoverRow(kind: 'return'),
+          handoverRow(),
+        ],
+      ),
+    });
+    await open(tester, server);
+    expect(find.text('عملك اليوم'), findsOneWidget);
+    expect(find.text('المندوب وصل'), findsOneWidget);
+    expect(find.text('عدّ علي حميد: 2، الكرادة'), findsOneWidget);
+    expect(find.text('رواجع: 2'), findsOneWidget);
+    expect(find.text('جاهزة للاستلام: 12'), findsOneWidget);
+    expect(find.byType(AppButton), findsOneWidget);
+    expect(button(tester, 'أكد العدد').kind, ButtonKind.gold);
+    expect(find.text('جديدة'), findsNothing);
+  });
+
+  testWidgets('يؤكد ما أخذه المندوب، ويرى ما بقي عنده', (tester) async {
+    var status = 'confirming';
+    Json file() => {
+      ...handoverRow(
+        status: status,
+        over: status == 'done' ? {'confirmedByName': 'ليان سعد', 'byApp': true} : const {},
+      ),
+      'items': [handoverItem('1', 'نور كاظم'), handoverItem('2', 'سجى عادل')],
+      'left': [handoverItem('3', 'عمر فائز')],
+    };
+    final server = FakeServer({
+      'GET /me': (_) => packer(),
+      'GET /handover-work': (_) => handoverWork(confirms: [handoverRow()]),
+      'GET /handovers/8': (_) => file(),
+      'POST /handovers/8/answer': (_) {
+        status = 'done';
+        return file();
+      },
+    });
+    await open(tester, server);
+    await tap(tester, 'أكد العدد');
+    expect(find.text('المندوب عندك'), findsOneWidget);
+    expect(find.text('بقيت عندك: 1'), findsOneWidget);
+    expect(find.text('عمر فائز'), findsOneWidget);
+    await tap(tester, 'نعم، أخذ 2');
+    expect(server.lastTo('POST /handovers/8/answer'), {
+      'agrees': true,
+      'count': 2,
+      'flaws': <Json>[],
+    });
+    expect(find.text('صارت 2 بعهدتنا'), findsOneWidget);
+    expect(find.text('نعم، أخذ 2'), findsNothing);
+  });
+
+  testWidgets('العدد مختلف: ينتظر عداً جديداً، ومن سبقه زميله يعرف من هو', (tester) async {
+    var status = 'confirming';
+    final server = FakeServer({
+      'GET /me': (_) => packer(),
+      'GET /handover-work': (_) => handoverWork(confirms: [handoverRow()]),
+      'GET /handovers/8': (_) => {
+        ...handoverRow(status: status),
+        'items': [handoverItem('1', 'نور كاظم')],
+        'left': <Json>[],
+      },
+      'POST /handovers/8/answer': (body) {
+        if (body['agrees'] == true) {
+          return const Refusal(409, 'already_answered', 'أكده حيدر علي');
+        }
+        status = 'counting';
+        return {...handoverRow(status: status), 'items': <Json>[], 'left': <Json>[]};
+      },
+    });
+    await open(tester, server);
+    await tap(tester, 'أكد العدد');
+    await tap(tester, 'نعم، أخذ 2');
+    expect(find.text('أكده حيدر علي'), findsOneWidget);
+    await tap(tester, 'العدد مختلف');
+    expect(find.text('المندوب يعدّها من جديد'), findsOneWidget);
+    expect(find.text('العدد مختلف'), findsNothing);
+  });
+
+  testWidgets('الرواجع: يضغط على المعيبة وحدها، ويتراجع عنها', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => packer(),
+      'GET /handover-work': (_) => handoverWork(confirms: [handoverRow(kind: 'return')]),
+      'GET /handovers/9': (_) => {
+        ...handoverRow(kind: 'return'),
+        'items': [handoverItem('1', 'نور كاظم'), handoverItem('2', 'سجى عادل')],
+        'left': <Json>[],
+      },
+      'POST /handovers/9/answer': (_) => handoverRow(kind: 'return'),
+    });
+    await open(tester, server);
+    await tap(tester, 'استلمها');
+    expect(find.text('سليمة'), findsNWidgets(2));
+    await tap(tester, 'نور كاظم');
+    expect(button(tester, 'سجّل المشكلة').onPressed, isNull);
+    await tap(tester, 'تالفة');
+    await tester.enterText(find.byType(TextField), 'الكرتون مبلل');
+    await tester.pumpAndSettle();
+    await tap(tester, 'سجّل المشكلة');
+    await tap(tester, 'سجى عادل');
+    await tap(tester, 'ناقصة');
+    await tap(tester, 'سجّل المشكلة');
+    await tap(tester, 'سجى عادل');
+    await tap(tester, 'هي سليمة');
+    await tap(tester, 'استلمت 1 سليمة، و1 فيها مشكلة');
+    expect(server.lastTo('POST /handovers/9/answer'), {
+      'agrees': true,
+      'count': 2,
+      'flaws': [
+        {'number': '1', 'flaw': 'damaged', 'note': 'الكرتون مبلل'},
+      ],
+    });
+  });
+
+  testWidgets('متجران: يختار الموعد لكل متجر، ثم يغيّره أو يلغيه', (tester) async {
+    Json? asked;
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /handover-work': (_) => handoverWork(
+        places: [
+          place(),
+          place(storeId: 2, name: 'المنصور', ready: 5, pickup: asked),
+        ],
+      ),
+      'POST /pickups': (_) {
+        asked = pickup();
+        return {'id': 6};
+      },
+      'PUT /pickups/6': (_) {
+        asked = pickup(over: {'when': 'غداً بعد الظهر'});
+        return {'ok': true};
+      },
+      'POST /pickups/6/cancel': (_) {
+        asked = null;
+        return {'ok': true};
+      },
+    });
+    await open(tester, server);
+    await tap(tester, 'اطبعها واطلب المندوب، المنصور');
+    expect(find.text('5'), findsOneWidget);
+    expect(button(tester, 'اطلب المندوب').onPressed, isNull);
+    await tap(tester, 'غداً صباحاً');
+    await tap(tester, 'اطلب المندوب');
+    final sent = server.lastTo('POST /pickups')..remove('requestId');
+    expect(sent, {'storeId': 2, 'day': '2026-12-27', 'part': 'morning', 'note': null});
+    expect(find.text('المندوب يأتيك غداً صباحاً'), findsOneWidget);
+    expect(find.text('اطلب المندوب'), findsNothing);
+    await tap(tester, 'غيّر الموعد');
+    await tap(tester, 'غداً بعد الظهر');
+    expect(find.text('المندوب يأتيك غداً بعد الظهر'), findsOneWidget);
+    await tap(tester, 'ألغِ الطلب');
+    expect(find.text('اطلب المندوب'), findsOneWidget);
+    await tap(tester, 'الكرادة 12');
+    expect(find.text('12'), findsOneWidget);
+  });
+}

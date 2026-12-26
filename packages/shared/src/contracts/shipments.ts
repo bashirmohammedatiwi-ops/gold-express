@@ -190,5 +190,8 @@ const labelNumbers = z
   .refine((v) => v.length <= 100, "100 ملصق كحد أقصى")
   .refine((v) => v.every(isShipmentNumber), "رقم شحنة غير صحيح");
 export const labelsQuery = z.object({ numbers: labelNumbers });
-/** بلا أرقام: كل ما ينتظر الاستلام في متاجره */
-export const ownLabelsQuery = z.object({ numbers: labelNumbers.optional() });
+/** بلا أرقام: كل ما ينتظر الاستلام في متاجره، أو في واحد منها */
+export const ownLabelsQuery = z.object({
+  numbers: labelNumbers.optional(),
+  storeId: idText.optional(),
+});
