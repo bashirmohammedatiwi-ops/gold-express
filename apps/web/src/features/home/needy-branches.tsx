@@ -4,7 +4,16 @@ import { ATTEMPT_SUCCESS_LABEL } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useState } from "react";
-import { ButtonLink, ListState, OpenLink, Pages, Panel, PanelTitle, Table } from "@/components/ui";
+import {
+  Badge,
+  ButtonLink,
+  ListState,
+  OpenLink,
+  Pages,
+  Panel,
+  PanelTitle,
+  Table,
+} from "@/components/ui";
 import { amountText, formatNumber } from "@/lib/format";
 import { branchBoardQuery } from "@/lib/queries";
 import { AttemptSuccess } from "./delivery-figures";
@@ -36,6 +45,7 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
               "في المخزن",
               "عند المندوبين",
               "المقبوض (د.ع)",
+              "إقفال أمس",
               "",
             ]}
           >
@@ -53,6 +63,13 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
                 <td className="tabular-nums">{formatNumber(branch.atWarehouse)}</td>
                 <td className="tabular-nums">{formatNumber(branch.outNow)}</td>
                 <td className="tabular-nums">{amountText(branch.collected)}</td>
+                <td>
+                  {branch.isYesterdayClosed !== null && (
+                    <Badge tone={branch.isYesterdayClosed ? "good" : "bad"}>
+                      {branch.isYesterdayClosed ? "مقفل" : "لم يُقفل"}
+                    </Badge>
+                  )}
+                </td>
                 <td className="text-end">
                   <OpenLink href={`/branches/${branch.id}`} label={`فتح ${branch.name}`} />
                 </td>

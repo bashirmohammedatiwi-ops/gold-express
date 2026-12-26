@@ -59,6 +59,8 @@ export const overviewSchema = z.object({
   ),
   mostLate: named.extend({ late: z.number().int() }).nullable(),
   withoutManager: z.object({ count: z.number().int(), first: named.nullable() }),
+  /** عملت أمس ولم تُقفل يومها. null لمن لا يرى نقد الفروع */
+  unclosed: z.object({ count: z.number().int(), first: named.nullable() }).nullable(),
   /** لمن يحق له رؤية الفريق فقط */
   team: z
     .object({
@@ -105,6 +107,8 @@ export const branchBoardSchema = z.object({
       delivered: z.number().int(),
       failed: z.number().int(),
       collected: z.number().int().nullable(),
+      /** null إذا لم يعمل أمس، أو لا يرى القارئ نقد الفروع */
+      isYesterdayClosed: z.boolean().nullable(),
     }),
   ),
   total: z.number().int(),

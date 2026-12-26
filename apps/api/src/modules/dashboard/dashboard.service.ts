@@ -37,6 +37,7 @@ import {
   sumFields,
   todayInBaghdad,
 } from "./figures.ts";
+import { DAYS_TO_CLOSE, dayToClose, unclosedOf } from "./unclosed.ts";
 
 /** نطاق المستخدم، ثم ما اختاره داخله */
 const placed = (
@@ -48,6 +49,12 @@ const placed = (
     regionId ? eq(branches.regionId, regionId) : undefined,
     branchId ? eq(branches.id, branchId) : undefined,
   );
+
+/** كم فرعاً، وأولها حتى يُفتح وحده */
+const countOf = ([first, ...rest]: Branch[]) => ({
+  count: first ? rest.length + 1 : 0,
+  first: first ? { id: first.id, name: first.name } : null,
+});
 
 /** أداء كل إقليم في يوم واحد */
 function regionRates(active: Branch[], days: Awaited<ReturnType<typeof daysOf>>) {
@@ -103,6 +110,7 @@ export class DashboardService {
         .map((b) => ({ id: b.id, name: b.name, late: standings.get(b.id)?.late ?? 0 }))
         .reduce((a, b) => (b.late > a.late ? b : a), { id: 0, name: "", late: 0 });
       const headless = active.filter((b) => b.managerName === null);
+      const unclosed = await unclosedOf(tx, actor, days, dayToClose(day));
       const level: Actor = branchId
         ? { ...actor, scope: "branch", branchId }
         : regionId
@@ -120,10 +128,8 @@ export class DashboardService {
         now: sumFields([...standings.values()], STANDING_FIELDS),
         regions: regionRates(active, onDay(days, day)),
         mostLate: worst.late > 0 ? worst : null,
-        withoutManager: {
-          count: headless.length,
-          first: headless[0] ? { id: headless[0].id, name: headless[0].name } : null,
-        },
+        withoutManager: countOf(headless),
+        unclosed: unclosed && countOf(active.filter(({ id }) => unclosed.get(id))),
         team: can(actor, "users.read") ? await this.#team(tx, actor, level) : null,
       };
     });
@@ -141,7 +147,9 @@ export class DashboardService {
       const rows = await selectBranches(tx, and(placed(actor, query), search));
       const ids = rows.map((b) => b.id);
       const day = query.day ?? (await todayInBaghdad(tx));
-      const days = onDay(await daysOf(tx, ids, day, 1), day);
+      const all = await daysOf(tx, ids, day, DAYS_TO_CLOSE);
+      const days = onDay(all, day);
+      const unclosed = await unclosedOf(tx, actor, all, dayToClose(day));
       const standings = await standingsOf(tx, ids);
 
       const hidden = day === (await todayInBaghdad(tx)) && (await hidesTodayTotal(tx, actor));
@@ -149,6 +157,7 @@ export class DashboardService {
         .map((b) => {
           const standing = standings.get(b.id);
           const flow = days.find((d) => d.branchId === b.id);
+          const isUnclosed = unclosed?.get(b.id);
           return {
             id: b.id,
             code: b.code,
@@ -166,6 +175,7 @@ export class DashboardService {
             delivered: flow?.delivered ?? 0,
             failed: flow?.failed ?? 0,
             collected: hidden ? null : (flow?.collected ?? 0),
+            isYesterdayClosed: isUnclosed === undefined ? null : !isUnclosed,
           };
         })
         .sort((a, b) => b.late - a.late || a.name.localeCompare(b.name, "ar"));

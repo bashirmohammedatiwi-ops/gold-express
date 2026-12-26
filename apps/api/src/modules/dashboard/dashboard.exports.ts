@@ -136,6 +136,12 @@ const BRANCHES: Column<BranchBoard["items"][number]>[] = [
     total: true,
   },
   {
+    label: "إقفال أمس",
+    width: 12,
+    value: ({ isYesterdayClosed }) =>
+      isYesterdayClosed === null ? null : isYesterdayClosed ? "مقفل" : "لم يُقفل",
+  },
+  {
     label: "الحالة",
     width: 10,
     value: branchStateLabel,

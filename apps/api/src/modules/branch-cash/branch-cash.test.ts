@@ -2,15 +2,19 @@ import {
   type BoxCheck,
   type BoxFlag,
   type BoxMove,
+  type BranchBoard,
   type BranchDay,
   type BranchDayNow,
   type Case,
   notesOf,
+  type Overview,
 } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { balances, putInBox, resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
+import { dayBefore } from "../dashboard/figures.ts";
+import { workingDay } from "./working-day.ts";
 
 let w: BranchWork;
 let cashier: Person;
@@ -146,6 +150,37 @@ describe("إقفال يوم الفرع", () => {
     });
     expect((await closeDay()).json().code).toBe("day_closed");
     expect((await now()).closedAt).not.toBeNull();
+  });
+
+  test("فرع عمل أمس ولم يُقفل يظهر في رئيسية الإدارة، وفرع في عطلة لا يظهر", async () => {
+    const unclosed = async (cookie: string) =>
+      (await w.must<Overview>(cookie, "GET", "/api/overview")).unclosed;
+    const ofBasra = async () =>
+      (await w.must<BranchBoard>(treasurerCookie, "GET", "/api/overview/branches")).items.find(
+        ({ id }) => id === w.basra.id,
+      )?.isYesterdayClosed;
+    await w.owner.query("delete from branch_days");
+    expect(await unclosed(treasurerCookie)).toEqual({ count: 0, first: null });
+    expect(await ofBasra()).toBeNull();
+
+    const yesterday = dayBefore(workingDay());
+    await w.owner.query(
+      "insert into branch_days (day, branch_id, out_for_delivery) values ($1, $2, 4)",
+      [yesterday, w.basra.id],
+    );
+    expect(await unclosed(treasurerCookie)).toEqual({
+      count: 1,
+      first: { id: w.basra.id, name: w.basra.name },
+    });
+    expect(await ofBasra()).toBe(false);
+    expect(await unclosed(w.cookies.store)).toBeNull();
+
+    // من أقفل اليوم أقفل معه ما قبله
+    await putInBox(w, cashier.id, w.basra.id, 100_000);
+    await check(100_000);
+    expect((await closeDay()).statusCode).toBe(200);
+    expect(await unclosed(treasurerCookie)).toEqual({ count: 0, first: null });
+    expect(await ofBasra()).toBe(true);
   });
 
   test("أي حركة بعد الجرد تطلب جرداً جديداً", async () => {

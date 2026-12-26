@@ -7,6 +7,7 @@ import {
   Handshake,
   KeyRound,
   ListChecks,
+  LockOpen,
   type LucideIcon,
   MapPinOff,
   ShieldAlert,
@@ -34,9 +35,27 @@ export interface Decision {
 /** ما ينتظر فعلاً من صاحب الشاشة، الأثقل أولاً. كل سطر يفتح مكان الحل */
 export function useDecisions(data: Overview, branchId: string | number): Decision[] {
   return [
+    ...aboutClosing(data),
     ...useMoneyDecisions(branchId),
     ...aboutShipments(data, branchId),
     ...usePeopleDecisions(data, branchId),
+  ];
+}
+
+/** نقد يوم انتهى ولم يُجرد ولم يعتمده أحد */
+function aboutClosing({ unclosed }: Overview): Decision[] {
+  if (!unclosed?.first) return [];
+  const { count, first } = unclosed;
+  return [
+    {
+      key: "unclosed",
+      icon: LockOpen,
+      tone: "bad",
+      title: count === 1 ? `${first.name} لم يُقفل أمس` : `فروع لم تُقفل أمس: ${formatNumber(count)}`,
+      detail: "عمل فيها المندوبون، ونقدها لم يُجرد ولم يُعتمد",
+      action: "راجعها",
+      href: count === 1 ? `/branch-days?branchId=${first.id}` : "/branch-days",
+    },
   ];
 }
 
