@@ -1,5 +1,6 @@
 "use client";
 
+import type { Opening } from "@dahab/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Keyboard } from "lucide-react";
@@ -12,7 +13,7 @@ import { ScannerInput } from "@/features/scan/scanner-input";
 import { LabelsLink } from "@/features/shipments/labels-link";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
-import { openingPeopleQuery, openingsQuery } from "@/lib/opening-queries";
+import { openingPeopleQuery, openingQuery, openingsQuery } from "@/lib/opening-queries";
 import { useMe } from "@/lib/queries";
 
 const BACK = "/openings";
@@ -26,11 +27,12 @@ export default function OpeningScanPage() {
     ({ status }) => status === "draft" || status === "signed",
   )?.id;
   const people = useQuery({ ...openingPeopleQuery(openingId ?? 0), enabled: !!openingId }).data;
+  const { data: opening } = useQuery({ ...openingQuery(openingId ?? 0), enabled: !!openingId });
   const courier = people?.find(({ id }) => id === courierId);
-  if (branchId === null || !openingId || (courierId && !courier)) {
+  if (branchId === null || !opening || (courierId && !courier)) {
     return (
       <main className="grid min-h-dvh place-content-center gap-4 text-center">
-        <ListState query={openings} empty emptyText="لا يوجد نقل مفتوح لهذا الفرع." />
+        <ListState query={openings} empty={!openingId} emptyText="لا يوجد نقل مفتوح لهذا الفرع." />
         <ButtonLink href={BACK}>رجوع</ButtonLink>
       </main>
     );
@@ -39,6 +41,7 @@ export default function OpeningScanPage() {
     <Scanning
       branchId={branchId}
       courierId={courierId}
+      scans={opening.scans}
       place={courier ? `بقيت مع ${courier.name}` : "في المخزن"}
     />
   );
@@ -50,6 +53,7 @@ function Scanning({
 }: {
   branchId: number;
   courierId: string | null;
+  scans: Opening["scans"];
   place: string;
 }) {
   const router = useRouter();
@@ -81,7 +85,12 @@ function Scanning({
           <Keyboard aria-hidden className="size-5" />
           اكتب الرقم
         </Button>
-        <p className="figure text-4xl">{formatNumber(count)}</p>
+        <p className="text-center">
+          <span className="block text-2xl font-bold tabular-nums">
+            مُسحت {formatNumber(count.found)} من {formatNumber(where.scans.inFile)}
+          </span>
+          {count.isolated > 0 && <span>وفي رف المعزول {formatNumber(count.isolated)}</span>}
+        </p>
         {toPrint.length > 0 ? (
           <LabelsLink numbers={toPrint} source="opening-labels" variant="gold" onOpen={printed}>
             {`اطبع ملصقاتها (${toPrint.length})`}
