@@ -512,6 +512,13 @@
       "when": 1798314196179,
       "tag": "0072_label_choice",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798314805661,
+      "tag": "0073_waiting_money",
+      "breakpoints": true
     }
   ]
 }

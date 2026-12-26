@@ -29,7 +29,7 @@ import {
 type Due = typeof merchantDues.$inferSelect;
 type Part = Pick<Due, "shipmentId" | "branchId" | "amount">;
 /** السلفة تُسدد من شحنات هذا النظام. الرصيد القديم يُدفع للتاجر كما وافق عليه */
-const IS_OURS = isNotNull(merchantDues.shipmentId);
+export const IS_OURS = isNotNull(merchantDues.shipmentId);
 
 export const isFull = ({ fullFrom }: AdvanceRow): boolean =>
   fullFrom !== null && fullFrom <= new Date();

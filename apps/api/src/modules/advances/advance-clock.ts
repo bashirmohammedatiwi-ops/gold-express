@@ -13,14 +13,14 @@ import { openCase } from "../cases/case-file.ts";
 import { IS_READY, lockMerchantMoney } from "../payouts/dues.ts";
 import { type AdvanceRow, logAdvance, remainingOf, saveAdvance } from "./advance-file.ts";
 import { standingOf } from "./quote.ts";
-import { isFull, repayFromShipments, takeEverything } from "./repay.ts";
+import { IS_OURS, isFull, repayFromShipments, takeEverything } from "./repay.ts";
 
 const DAY = 86_400_000;
 
 const HAS_NEW_MONEY = and(
   eq(advances.status, "open"),
   sql`exists (select 1 from ${merchantDues} where ${merchantDues.merchantId} = ${advances.merchantId}
-    and ${IS_READY} and ${merchantDues.amount} > 0 and ${merchantDues.advanceId} is null)`,
+    and ${IS_READY} and ${IS_OURS} and ${merchantDues.amount} > 0 and ${merchantDues.advanceId} is null)`,
 );
 const isLate = () => and(eq(advances.status, "approved"), lt(advances.payBy, new Date()));
 const notCheckedToday = () => {

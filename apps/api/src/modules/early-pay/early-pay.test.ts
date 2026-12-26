@@ -132,6 +132,22 @@ describe("الحالات المتفق عليها للدفع عند التسلي�
     expect(await now()).toEqual({ due: 0, used: 0 });
   });
 
+  test("رصيد قديم ينتظر: لا يأكل من السقف، ولا يخفي ديناً جاهزاً", async () => {
+    await grant();
+    const old = (number: string, amount: number, waitsFor: string | null) =>
+      w.owner.query(
+        `insert into merchant_dues (kind, merchant_id, branch_id, old_number, amount, cash, fee,
+           cash_at, at, waits_for)
+         values ('opening', $1, $2, $3, $4, 0, 0, now(), now(), $5)`,
+        [shop, w.basra.id, number, amount, waitsFor],
+      );
+    await old("Q-1", -55_000, "shipment");
+    expect(await used()).toBe(0);
+    await old("Q-2", 850_000, "answer");
+    await old("Q-3", -100_000, null);
+    expect(await used()).toBe(100_000);
+  });
+
   test("سلّم المندوب ناقصاً: النقص عليه، ولا شيء على التاجر", async () => {
     await paidBeforeCash();
     const { id } = await bringCash(38_000);
