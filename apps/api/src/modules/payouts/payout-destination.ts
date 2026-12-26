@@ -1,9 +1,10 @@
 /** إلى من يخرج مال التاجر، ومتى يُسمح بخروجه. ما سجله صاحب الحساب لا يغيّره من يدفع */
-import { formatDateTime } from "@dahab/shared";
+import { formatDateTime, memberCan, type PayoutMethod } from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { merchants } from "../../db/schema/index.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
+import type { Member } from "../../lib/member.ts";
 
 type Payee = { merchantId: number };
 
@@ -24,13 +25,24 @@ export const destinationOf = (tx: Tx, merchantId: number) =>
     return { ...rest, heldUntil: isHeld ? heldUntil.toISOString() : null };
   });
 
+/** الموظف يطلب المال لمن سجله صاحب الحساب وبطريقته. صاحب الحساب وحده يطلبه بلا تسجيل */
+export async function assertMayAsk(tx: Tx, member: Member, method: PayoutMethod): Promise<void> {
+  if (memberCan(member, "account.own")) return;
+  const registered = await destinationOf(tx, member.merchantId);
+  if (registered.receivers.length === 0) {
+    throw new AppError(
+      409,
+      "destination_missing",
+      "لم يسجل صاحب الحساب من يستلم المال. اطلب منه أن يسجله أولاً",
+    );
+  }
+  if (method !== registered.method) {
+    throw invalidField("method", "طريقة الاستلام يغيرها صاحب الحساب وحده");
+  }
+}
+
 /** من لم يسجل أحداً يُكتب اسم من استلم كما في هويته */
-export async function assertRegistered(
-  tx: Tx,
-  { merchantId }: Payee,
-  receiverName: string,
-): Promise<void> {
-  const { receivers } = await destinationOf(tx, merchantId);
+export function assertRegistered(receivers: readonly string[], receiverName: string): void {
   if (receivers.length > 0 && !receivers.includes(receiverName)) {
     throw invalidField("receiverName", `سجل التاجر من يستلم: ${receivers.join("، ")}`);
   }
@@ -38,7 +50,7 @@ export async function assertRegistered(
 
 /** قبل أن يخرج النقد من الصندوق */
 export async function assertMayLeave(tx: Tx, payee: Payee, receiverName?: string): Promise<void> {
-  const { heldUntil } = await destinationOf(tx, payee.merchantId);
+  const { heldUntil, receivers } = await destinationOf(tx, payee.merchantId);
   if (heldUntil) {
     throw new AppError(
       409,
@@ -46,5 +58,5 @@ export async function assertMayLeave(tx: Tx, payee: Payee, receiverName?: string
       `غيّر التاجر جهة الاستلام، فلا يخرج مال قبل ${formatDateTime(heldUntil)}`,
     );
   }
-  if (receiverName !== undefined) await assertRegistered(tx, payee, receiverName);
+  if (receiverName !== undefined) assertRegistered(receivers, receiverName);
 }

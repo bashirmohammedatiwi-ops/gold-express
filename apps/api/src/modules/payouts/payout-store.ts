@@ -52,6 +52,13 @@ export async function settle(
 export const save = (tx: Tx, id: number, values: Partial<typeof payouts.$inferInsert>) =>
   elevated(tx, () => tx.update(payouts).set(values).where(eq(payouts.id, id)));
 
+/** انتهت بلا دفع، فلا تنتظر أحداً */
+export const end = (
+  tx: Tx,
+  id: number,
+  values: Partial<typeof payouts.$inferInsert> & { status: "cancelled" | "rejected" },
+) => save(tx, id, { ...values, ownerBy: null, endedAt: new Date() });
+
 export const log = (
   tx: Tx,
   actor: Actor,

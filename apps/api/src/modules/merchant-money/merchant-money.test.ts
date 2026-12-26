@@ -97,6 +97,15 @@ const setDestination = async (receivers: string[]) =>
     ...{ method: "at_branch", receivers },
     code: await freshCode(),
   });
+/** سجل من يستلم، ومرّ يوم الانتظار */
+const register = async (...receivers: string[]) => {
+  await setDestination(receivers);
+  await w.owner.query("update merchants set payouts_held_until = now() where id = $1", [shop]);
+};
+const approved = async (id: number) => {
+  await stepped(w.cookies.witness, id, "review");
+  await stepped(w.cookies.manager, id, "approve");
+};
 
 describe("الرصيد والكشوف", () => {
   test("كل دينار في خانته، والمجموع هو كل المستحق", async () => {
@@ -114,6 +123,21 @@ describe("الرصيد والكشوف", () => {
     const lines = await owner.must<OwnDueList>("GET", `dues?payoutId=${payout.id}`);
     expect(lines.items).toHaveLength(2);
     expect(lines.items[0]).toMatchObject({ recipientName: expect.any(String), place: "reserved" });
+  });
+
+  test("من يُدفع له عند التسليم يرى سقفه وما استعمل منه", async () => {
+    expect((await money()).early).toBeNull();
+    await w.owner.query(
+      `insert into early_pays (merchant_id, status, ceiling, requested_by, requested_by_name, starts_at)
+       select $1, 'active', 500000, id, full_name, now() from users limit 1`,
+      [shop],
+    );
+    expect((await money()).early).toEqual({ ceiling: 500_000, used: 0, isPaused: false });
+    await w.owner.query(
+      "update early_pays set paused_at = now(), pause_reason = 'debt' where merchant_id = $1",
+      [shop],
+    );
+    expect((await money()).early).toMatchObject({ isPaused: true });
   });
 
   test("الحالة 1: موظف الإدخال يفتح رابط كشف فلا يرى رقماً", async () => {
@@ -174,6 +198,15 @@ describe("الرصيد والكشوف", () => {
 });
 
 describe("طلب المال", () => {
+  test("الشك فيه لا يصله من سبب الرفض", async () => {
+    await ready(1);
+    const { id } = await ask(owner);
+    await stepped(w.cookies.witness, id, "reject", { refusal: "fraud_case", note: "قضية 1038" });
+    expect((await owner.must<OwnPayout>("GET", `payouts/${id}`)).reason).toBe(
+      "يحتاج مراجعة، اتصل بفرعك",
+    );
+  });
+
   test("الضغط مرتين طلب واحد", async () => {
     await ready(1);
     const body = request();
@@ -210,6 +243,7 @@ describe("طلب المال", () => {
 
   test("يلغيه من طلبه أو صاحب الحساب، ولا يلغي المحاسب طلب غيره", async () => {
     await ready(1);
+    await register("علي حسن");
     const { device: accountant } = await hire("accountant");
     const his = await ask(accountant);
     await accountant.must("POST", `payouts/${his.id}/cancel`);
@@ -221,9 +255,54 @@ describe("طلب المال", () => {
   });
 });
 
+describe("لمن يخرج المال", () => {
+  test("الموظف لا يطلبه قبل أن يسجل صاحب الحساب من يستلم، ولا بطريقة غير المسجلة", async () => {
+    await ready(1);
+    const { device: accountant } = await hire("accountant");
+    const early = await accountant.call("POST", "payouts", request());
+    expect([early.statusCode, early.json().code]).toEqual([409, "destination_missing"]);
+    await register("علي حسن");
+    expect((await accountant.call("POST", "payouts", request({ method: "sent" }))).statusCode).toBe(
+      422,
+    );
+    const { id } = await ask(accountant);
+    await approved(id);
+    const toHimself = await step(w.cookies.witness, id, "hand-over", { receiverName: "رنا سالم" });
+    expect(toHimself.statusCode).toBe(422);
+    await stepped(w.cookies.witness, id, "hand-over", { receiverName: "علي حسن" });
+  });
+
+  test("خرج المال ثم تغيّرت الجهة: يُؤكد لمن كان مسجلاً عند خروجه فقط", async () => {
+    await ready(1);
+    await register("علي حسن");
+    const { id } = await ask(owner, { method: "sent" });
+    await approved(id);
+    const carrier = { carrierId: courier.id };
+    await stepped(w.cookies.witness, id, "send", carrier);
+    await setDestination(["زينب فاضل"]);
+    expect(await staff(id)).toMatchObject({ receivers: ["علي حسن"], heldUntil: null });
+    const confirm = (receiverName: string) =>
+      step(w.cookies.manager, id, "confirm", { receiverName });
+    expect((await confirm("زينب فاضل")).statusCode).toBe(422);
+    expect((await confirm("علي حسن")).statusCode).toBe(200);
+  });
+
+  test("خرج المال وعاد إلى الصندوق: يُقاس على الجهة المسجلة الآن", async () => {
+    await ready(1);
+    await register("علي حسن");
+    const { id } = await ask(owner, { method: "sent" });
+    await approved(id);
+    await stepped(w.cookies.witness, id, "send", { carrierId: courier.id });
+    await setDestination(["زينب فاضل"]);
+    await stepped(w.cookies.witness, id, "bring-back", { note: "لم يجد أحداً" });
+    expect(await staff(id)).toMatchObject({ receivers: ["زينب فاضل"] });
+  });
+});
+
 describe("موظف طلب ثم خرج من عمله", () => {
   const askedThenStopped = async () => {
     await ready(1);
+    await register("علي حسن");
     const { id: memberId, device } = await hire("accountant");
     const payout = await ask(device);
     await owner.must("POST", `team/${memberId}/stop`);
@@ -243,17 +322,18 @@ describe("موظف طلب ثم خرج من عمله", () => {
     await owner.must("POST", `payouts/${id}/confirm`);
     await stepped(w.cookies.witness, id, "review");
     await stepped(w.cookies.manager, id, "approve");
-    await stepped(w.cookies.witness, id, "hand-over", { receiverName: "علي" });
+    await stepped(w.cookies.witness, id, "hand-over", { receiverName: "علي حسن" });
   });
 
   test("الحالة 7: يتوقف أيضاً بعد الموافقة ما دام المال في الصندوق", async () => {
     await ready(1);
+    await register("علي حسن");
     const { id: memberId, device } = await hire("accountant");
     const { id } = await ask(device);
     await stepped(w.cookies.witness, id, "review");
     await stepped(w.cookies.manager, id, "approve");
     await owner.must("POST", `team/${memberId}/stop`);
-    const res = await step(w.cookies.witness, id, "hand-over", { receiverName: "علي" });
+    const res = await step(w.cookies.witness, id, "hand-over", { receiverName: "علي حسن" });
     expect(res.statusCode).toBe(403);
     expect(res.json().message).toContain("تأكيد صاحب الحساب");
   });
@@ -272,8 +352,23 @@ describe("موظف طلب ثم خرج من عمله", () => {
     expect(ended.reason).toContain("صاحب الحساب");
   });
 
+  test("رُفض وهو متوقف: يبقى مرفوضاً بسببه، ولا ينتظر أحداً", async () => {
+    const { id } = await askedThenStopped();
+    const refusal = { refusal: "wrong_lines", note: "شحنة ليست له" };
+    await stepped(w.cookies.witness, id, "reject", refusal);
+    await w.app.background.runNow("payout_confirmations");
+    expect(await owner.must<OwnPayout>("GET", `payouts/${id}`)).toMatchObject({
+      ...{ status: "rejected", ownerBy: null, mayConfirm: false, mayCancel: false },
+      reason: "خطأ في الشحنات: شحنة ليست له",
+    });
+    await expect(
+      w.owner.query("update payouts set owner_by = now() where id = $1", [id]),
+    ).rejects.toThrow("payouts_owner_while_open");
+  });
+
   test("تغيير عمله إلى عمل بلا مال مثل إيقافه، وتغيير اسمه لا يوقف شيئاً", async () => {
     await ready(1);
+    await register("علي حسن");
     const { id: memberId, device } = await hire("accountant");
     const { id } = await ask(device);
     const as = async (over: object) =>
@@ -289,6 +384,7 @@ describe("موظف طلب ثم خرج من عمله", () => {
 
   test("الإيقاف والطلب في اللحظة نفسها: لا يبقى طلب يمضي بلا صاحبه", async () => {
     await ready(1);
+    await register("علي حسن");
     const { id: memberId, device } = await hire("accountant");
     await Promise.all([
       device.call("POST", "payouts", request()),

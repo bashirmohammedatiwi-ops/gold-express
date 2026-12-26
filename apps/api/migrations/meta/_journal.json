@@ -260,6 +260,13 @@
       "when": 1798256081891,
       "tag": "0036_merchant_help",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798257389302,
+      "tag": "0037_payout_receivers",
+      "breakpoints": true
     }
   ]
 }

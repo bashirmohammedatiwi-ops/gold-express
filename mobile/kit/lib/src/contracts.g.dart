@@ -1021,8 +1021,20 @@ class PayoutDestination {
   final String? heldUntil;
 }
 
+class OwnMoneyEarly {
+  const OwnMoneyEarly({required this.ceiling, required this.used, required this.isPaused});
+  factory OwnMoneyEarly.fromJson(Map<String, dynamic> json) => OwnMoneyEarly(
+    ceiling: (json['ceiling'] as num).toInt(),
+    used: (json['used'] as num).toInt(),
+    isPaused: json['isPaused'] as bool,
+  );
+  final int ceiling;
+  final int used;
+  final bool isPaused;
+}
+
 class OwnMoney {
-  const OwnMoney({required this.available, required this.waiting, required this.held, required this.reserved, required this.owes, required this.due, required this.expected, required this.branchName, required this.minimum, required this.replyBy, required this.open, required this.destination});
+  const OwnMoney({required this.available, required this.waiting, required this.held, required this.reserved, required this.owes, required this.due, required this.expected, required this.branchName, required this.minimum, required this.replyBy, required this.open, required this.destination, required this.early});
   factory OwnMoney.fromJson(Map<String, dynamic> json) => OwnMoney(
     available: (json['available'] as num).toInt(),
     waiting: (json['waiting'] as num).toInt(),
@@ -1036,6 +1048,7 @@ class OwnMoney {
     replyBy: json['replyBy'] as String,
     open: json['open'] == null ? null : OwnPayout.fromJson(json['open'] as Map<String, dynamic>),
     destination: PayoutDestination.fromJson(json['destination'] as Map<String, dynamic>),
+    early: json['early'] == null ? null : OwnMoneyEarly.fromJson(json['early'] as Map<String, dynamic>),
   );
   final int available;
   final int waiting;
@@ -1049,6 +1062,7 @@ class OwnMoney {
   final String replyBy;
   final OwnPayout? open;
   final PayoutDestination destination;
+  final OwnMoneyEarly? early;
 }
 
 class OwnDue {

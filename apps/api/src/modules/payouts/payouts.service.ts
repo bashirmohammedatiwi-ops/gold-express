@@ -22,10 +22,10 @@ import { courierAt } from "../shipments/operations.service.ts";
 import { lockMerchantMoney, release } from "./dues.ts";
 import { dropEarlyIfPaused, fitToCeiling } from "./early-dues.ts";
 import { openPayout } from "./open-payout.ts";
-import { assertMayLeave, assertRegistered } from "./payout-destination.ts";
+import { assertMayLeave, assertRegistered, destinationOf } from "./payout-destination.ts";
 import { countPayouts, listPayouts } from "./payout-list.ts";
 import { actionsFor, isAboveLimit, type PayoutRow } from "./payout-rules.ts";
-import { assertInBox, boxOf, carrierOf, log, save, settle } from "./payout-store.ts";
+import { assertInBox, boxOf, carrierOf, end, log, save, settle } from "./payout-store.ts";
 import { viewPayout } from "./payout-view.ts";
 
 const NOT_NOW: Record<PayoutAction, string> = {
@@ -119,7 +119,7 @@ export class PayoutsService {
   ): Promise<PayoutDetail> {
     return this.#step(actor, id, "reject", async (tx, row) => {
       await release(tx, id);
-      await save(tx, id, { status: "rejected", refusal, note, endedAt: new Date() });
+      await end(tx, id, { status: "rejected", refusal, note });
       await log(tx, actor, meta, "payout.rejected", row, { reason: refusal, note });
     });
   }
@@ -127,7 +127,7 @@ export class PayoutsService {
   cancel(actor: Actor, id: number, note: string, meta: RequestMeta): Promise<PayoutDetail> {
     return this.#step(actor, id, "cancel", async (tx, row) => {
       await release(tx, id);
-      await save(tx, id, { status: "cancelled", note, endedAt: new Date() });
+      await end(tx, id, { status: "cancelled", note });
       await log(tx, actor, meta, "payout.cancelled", row, { note });
     });
   }
@@ -169,6 +169,7 @@ export class PayoutsService {
       await save(tx, id, {
         status: "out",
         outAt: now,
+        receivers: (await destinationOf(tx, row.merchantId)).receivers,
         paidBy: actor.id,
         paidByName: actor.fullName,
         carrierId: carrier.id,
@@ -183,7 +184,7 @@ export class PayoutsService {
 
   confirm(actor: Actor, id: number, receiverName: string, meta: RequestMeta) {
     return this.#step(actor, id, "confirm", async (tx, row) => {
-      await assertRegistered(tx, row, receiverName);
+      assertRegistered(row.receivers ?? [], receiverName);
       await settle(tx, actor, row, receiverName, null, {});
       await log(tx, actor, meta, "payout.paid", row, {
         amount: row.amount,
@@ -210,6 +211,7 @@ export class PayoutsService {
       await save(tx, id, {
         status: "approved",
         outAt: null,
+        receivers: null,
         paidBy: null,
         paidByName: null,
         carrierId: null,

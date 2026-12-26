@@ -174,6 +174,7 @@ export async function recountOpenPayout(tx: Tx, merchantId: number): Promise<voi
         status: "cancelled",
         amount: 0,
         lineCount: 0,
+        ownerBy: null,
         endedAt: new Date(),
         note: "لم يبقَ فيها مبلغ بعد خصم ما على التاجر",
       })

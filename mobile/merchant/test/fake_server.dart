@@ -121,6 +121,7 @@ Json money({Json over = const {}}) => {
   'replyBy': '2026-12-28T09:00:00Z',
   'open': null,
   'destination': {'method': 'at_branch', 'receivers': <String>[], 'heldUntil': null},
+  'early': null,
   ...over,
 };
 

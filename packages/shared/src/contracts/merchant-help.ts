@@ -152,7 +152,6 @@ export const OWN_COMPENSATION_BASES: Record<CompensationBasis, string> = {
 };
 
 export const OWN_COMPENSATION_ANSWERS = ["accept", "object", "take_back", "keep"] as const;
-export type OwnCompensationAnswer = (typeof OWN_COMPENSATION_ANSWERS)[number];
 export const ownCompensationAnswerBody = z
   .object({ answer: z.enum(OWN_COMPENSATION_ANSWERS), note: optionalText(1000) })
   .strict();

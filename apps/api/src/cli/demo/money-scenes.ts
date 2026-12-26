@@ -2,7 +2,7 @@
 import { isoDayOf, notesOf } from "@dahab/shared";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
-import { merchantMembers } from "../../db/schema/index.ts";
+import { merchantMembers, merchants } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { balance } from "../../lib/ledger.ts";
 import type { Member } from "../../lib/member.ts";
@@ -114,6 +114,12 @@ async function addPayouts(scene: Scene, merchantIds: number[]): Promise<void> {
   const paid = await create(mine, "at_branch", 300_000);
   await payouts.approve(manager, paid.id, META);
   await payouts.handOver(cashier, paid.id, "سيف كاظم", META);
+  await db.asSystem((tx) =>
+    tx
+      .update(merchants)
+      .set({ payoutReceivers: ["سيف كاظم"] })
+      .where(eq(merchants.id, mine)),
+  );
   const asked = await new OwnMoneyService(db).ask(
     await accountantOf(db, mine),
     { requestId: crypto.randomUUID(), amount: null, method: "at_branch" },

@@ -27,6 +27,13 @@ void main() {
 
   Json accountant() =>
       me(job: 'accountant', powers: const ['money.use', 'fee.read', 'exports.download']);
+  final registered = {
+    'destination': {
+      'method': 'at_branch',
+      'receivers': ['علي حسن'],
+      'heldUntil': null,
+    },
+  };
   final paused = payout(over: {'ownerBy': '2026-12-28T15:00:00Z', 'mayConfirm': true});
 
   testWidgets('المحاسب يبدأ من المال، ويطلبه كله بضغطتين', (tester) async {
@@ -34,7 +41,9 @@ void main() {
     final server = FakeServer({
       'GET /me': (_) => accountant(),
       'GET /money': (_) => money(
-        over: asked == null ? const {} : {'available': 0, 'reserved': 2150000, 'open': payout()},
+        over: asked == null
+            ? registered
+            : {...registered, 'available': 0, 'reserved': 2150000, 'open': payout()},
       ),
       'POST /payouts': (body) {
         asked = body;
@@ -47,7 +56,8 @@ void main() {
     expect(find.text('ينتظر نقد المندوبين'), findsOneWidget);
     expect(find.text('محجوز لدفعة'), findsNothing);
     await tap(tester, 'اطلبها');
-    expect(find.text('من يحضر، باسمه في هويته'), findsOneWidget);
+    expect(find.text('علي حسن'), findsOneWidget);
+    expect(find.text('أرسلوه إليّ'), findsNothing);
     await tap(tester, 'اطلبها');
     expect(asked, containsPair('amount', null));
     expect(asked, containsPair('method', 'at_branch'));
@@ -56,13 +66,35 @@ void main() {
     expect(find.text('اطلبها'), findsNothing);
   });
 
-  testWidgets('جزء من المبلغ: يعرف ما يصله قبل أن يطلب', (tester) async {
+  testWidgets('المحاسب لا يطلب المال قبل أن يسجل صاحب الحساب من يستلمه', (tester) async {
+    await open(tester, FakeServer({'GET /me': (_) => accountant()}));
+    expect(find.textContaining('لم يُسجل من يستلم المال بعد'), findsOneWidget);
+    expect(find.text('اطلبها'), findsNothing);
+  });
+
+  testWidgets('من يُدفع له عند التسليم يرى سقفه وما استعمل منه', (tester) async {
     final server = FakeServer({
       'GET /me': (_) => accountant(),
+      'GET /money': (_) => money(
+        over: {
+          'early': {'ceiling': 1000000, 'used': 320000, 'isPaused': false},
+        },
+      ),
+    });
+    await open(tester, server);
+    expect(find.text('1,000,000'), findsOneWidget);
+    expect(find.text('320,000'), findsOneWidget);
+    expect(find.textContaining('متوقف الآن'), findsNothing);
+  });
+
+  testWidgets('جزء من المبلغ: يعرف ما يصله قبل أن يطلب', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
       'GET /payout-offer': (_) => {'amount': 980000, 'lineCount': 20, 'smallest': 40000},
       'POST /payouts': (_) => payout(),
     });
     await open(tester, server);
+    await tap(tester, 'مالي');
     await tap(tester, 'اطلبها');
     await tap(tester, 'جزء منه');
     expect(button(tester, 'اطلبها').onPressed, isNull);
@@ -80,7 +112,7 @@ void main() {
   testWidgets('ما قلّ عن أقل دفعة لا يُطلب، وما عليه يظهر ناقصاً', (tester) async {
     final server = FakeServer({
       'GET /me': (_) => accountant(),
-      'GET /money': (_) => money(over: {'available': 20000, 'owes': 45000}),
+      'GET /money': (_) => money(over: {...registered, 'available': 20000, 'owes': 45000}),
     });
     await open(tester, server);
     expect(find.text('أقل ما يُطلب 50,000'), findsOneWidget);
@@ -181,7 +213,11 @@ void main() {
       ..platformBrightnessTestValue = Brightness.dark
       ..textScaleFactorTestValue = 1.6;
     addTearDown(tester.platformDispatcher.clearAllTestValues);
-    final server = FakeServer({'GET /me': (_) => accountant(), 'POST /payouts': (_) => payout()});
+    final server = FakeServer({
+      'GET /me': (_) => accountant(),
+      'GET /money': (_) => money(over: registered),
+      'POST /payouts': (_) => payout(),
+    });
     await open(tester, server, size: const Size(320, 640));
     await tap(tester, 'اطلبها');
     await tap(tester, 'اطلبها');

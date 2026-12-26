@@ -72,7 +72,10 @@ class _Available extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final OwnMoney(:available, :minimum, :open) = money;
     // الحساب المتوقف يأخذ ما بقي له مهما قلّ
-    final isEnough = available >= minimum || !ref.watch(nowProvider).isMerchantActive;
+    final now = ref.watch(nowProvider);
+    final isEnough = available >= minimum || !now.isMerchantActive;
+    // الموظف يطلبه لمن سجله صاحب الحساب، ولا يستلمه هو
+    final hasReceiver = now.job == MemberJob.owner || money.destination.receivers.isNotEmpty;
     final muted = Texts.body.copyWith(color: Palette.onHeroMuted);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,7 +95,12 @@ class _Available extends ConsumerWidget {
             ],
           ),
         ),
-        if (open == null && available > 0)
+        if (open == null && available > 0 && !hasReceiver)
+          Text(
+            'لم يُسجل من يستلم المال بعد. اطلب من صاحب الحساب أن يسجله من «قواعد متجري».',
+            style: muted,
+          )
+        else if (open == null && available > 0)
           isEnough
               ? AppButton(
                   'اطلبها',
@@ -127,6 +135,7 @@ class _Rest extends StatelessWidget {
       spacing: 14,
       children: [
         if (rows.isNotEmpty) AppCard.rows(rows),
+        if (money.early case final early?) _Early(early),
         AppCard(
           spacing: 4,
           children: [
@@ -137,6 +146,31 @@ class _Rest extends StatelessWidget {
                 style: Texts.small.copyWith(color: palette.muted),
               ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// يُدفع له عند التسليم: كم بقي له من سقفه قبل أن يصل النقد
+class _Early extends StatelessWidget {
+  const _Early(this.early);
+  final OwnMoneyEarly early;
+
+  @override
+  Widget build(BuildContext context) {
+    final OwnMoneyEarly(:ceiling, :used, :isPaused) = early;
+    return AppCard(
+      spacing: 4,
+      children: [
+        const Text('ندفع لك عند التسليم', style: Texts.strong),
+        AmountLine('سقفك', ceiling),
+        AmountLine('استعملت منه', used),
+        Text(
+          isPaused
+              ? 'متوقف الآن، فيُدفع لك بعد وصول النقد. اتصل بفرعك لتعرف السبب.'
+              : 'ما زاد على السقف يُدفع بعد وصول نقده.',
+          style: Texts.small.copyWith(color: context.palette.muted),
         ),
       ],
     );

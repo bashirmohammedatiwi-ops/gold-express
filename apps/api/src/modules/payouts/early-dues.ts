@@ -1,4 +1,5 @@
 /** ما يدخل الدفعة قبل وصول نقده: يُفحص السقف من جديد عند الموافقة، ويخرج كله إذا توقف «عند التسليم» */
+import type { OwnMoney } from "@dahab/shared";
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { earlyPays, merchantDues, payouts } from "../../db/schema/index.ts";
@@ -8,11 +9,25 @@ import type { PayoutRow } from "./payout-rules.ts";
 const earlyIn = (payoutId: number) =>
   and(eq(merchantDues.payoutId, payoutId), isNull(merchantDues.cashAt));
 
+const NOT_ENDED = sql`(${earlyPays.endsAt} is null or ${earlyPays.endsAt} > now())`;
 export const IS_RUNNING = and(
   eq(earlyPays.status, "active"),
   isNull(earlyPays.pausedAt),
-  sql`(${earlyPays.endsAt} is null or ${earlyPays.endsAt} > now())`,
+  NOT_ENDED,
 );
+
+/** سقف التاجر وما استعمل منه الآن، وهل أوقفناه. null لمن يُدفع له بعد وصول المال */
+export async function earlyOf(tx: Tx, merchantId: number): Promise<OwnMoney["early"]> {
+  const [active] = await tx
+    .select({
+      ceiling: earlyPays.ceiling,
+      used: sql<number>`early_pay_used(${earlyPays.merchantId})`.mapWith(Number),
+      isPaused: sql<boolean>`${earlyPays.pausedAt} is not null`,
+    })
+    .from(earlyPays)
+    .where(and(eq(earlyPays.merchantId, merchantId), eq(earlyPays.status, "active"), NOT_ENDED));
+  return active ?? null;
+}
 
 /**
  * يُخرج من الدفعة أحدث ما زاد على السقف، أو كل ما لم يصل نقده إذا لم يعد التاجر «عند التسليم».
@@ -103,6 +118,7 @@ async function replace(tx: Tx, old: PayoutRow): Promise<void> {
       .update(payouts)
       .set({
         status: "cancelled",
+        ownerBy: null,
         endedAt: new Date(),
         note: "توقف الدفع عند التسليم، وصدرت دفعة بدلها بما وصل نقده",
       })

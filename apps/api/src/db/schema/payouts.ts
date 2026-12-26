@@ -61,6 +61,8 @@ export const payouts = pgTable(
     carrierId: uuid("carrier_id").references(() => users.id),
     carrierName: text("carrier_name"),
     outAt: instant("out_at"),
+    /** من سجلهم التاجر لحظة خروج المال، وبهم يُؤكَّد وصوله. null ما دام في الصندوق */
+    receivers: text("receivers").array(),
     /** اسم من استلم من طرف التاجر */
     receiverName: text("receiver_name"),
     paidAt: instant("paid_at"),
@@ -81,6 +83,10 @@ export const payouts = pgTable(
     uniqueIndex("payouts_request").on(t.merchantId, t.requestId),
     check("payouts_one_asker", sql`num_nonnulls(${t.preparedBy}, ${t.askedByMember}) = 1`),
     check("payouts_positive", sql`${t.amount} > 0 or ${t.status} in ('cancelled', 'rejected')`),
+    check(
+      "payouts_owner_while_open",
+      sql`${t.ownerBy} is null or ${t.status} in ('requested', 'reviewed', 'approved')`,
+    ),
     // من أعدّها أو راجعها لا يوافق عليها
     check(
       "payouts_other_people",

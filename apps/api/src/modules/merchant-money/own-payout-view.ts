@@ -1,5 +1,5 @@
 /** دفعة التاجر وأسطرها كما يراها من له صلاحية المال في فريقه */
-import { memberCan, type OwnDue, type OwnPayout, PAYOUT_REFUSALS } from "@dahab/shared";
+import { memberCan, OWN_PAYOUT_REFUSALS, type OwnDue, type OwnPayout } from "@dahab/shared";
 import { and, desc, eq, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { merchantDues, payouts } from "../../db/schema/index.ts";
@@ -12,6 +12,7 @@ const iso = (moment: Date | null) => moment?.toISOString() ?? null;
 /** لم نوافق بعد، أو أوقفناه حتى يؤكده صاحب الحساب. وما أعددناه نحن لا يلغيه */
 export function mayCancel(member: Member, row: PayoutRow): boolean {
   const isHis = memberCan(member, "account.own") || row.askedByMember === member.id;
+  // owner_by لا يبقى على ما انتهى، وتمنعه القاعدة
   const isEarly = row.status === "requested" || row.status === "reviewed" || row.ownerBy !== null;
   return row.askedByMember !== null && isHis && isEarly;
 }
@@ -31,15 +32,18 @@ const toOwnPayout = (member: Member, row: PayoutRow, cash: number, fee: number):
   paidAt: iso(row.paidAt),
   askedByName: row.askedByMember === null ? null : row.preparedByName,
   receiverName: row.receiverName,
-  reason:
-    [row.refusal && PAYOUT_REFUSALS[row.refusal], endNote(row)].filter(Boolean).join(": ") || null,
+  reason: reasonOf(row),
   ownerBy: iso(row.ownerBy),
   mayCancel: mayCancel(member, row),
   mayConfirm: mayConfirm(member, row),
 });
-/** ملاحظة الدفعة الجارية بين موظفينا، ولا تخص التاجر */
-const endNote = ({ status, note }: PayoutRow) =>
-  status === "rejected" || status === "cancelled" ? note : null;
+/** ملاحظة الدفعة الجارية، وما كُتب عن قضية، بين موظفينا */
+function reasonOf({ status, refusal, note }: PayoutRow): string | null {
+  if (refusal === "fraud_case") return OWN_PAYOUT_REFUSALS[refusal];
+  const isEnded = status === "rejected" || status === "cancelled";
+  const said = [refusal && OWN_PAYOUT_REFUSALS[refusal], isEnded && note].filter(Boolean);
+  return said.join(": ") || null;
+}
 
 /** يقرأ الدفعات باسم الموظف، فتمنع القاعدة غيره. ومجموع أسطرها بصلاحية النظام */
 export async function readOwnPayouts(

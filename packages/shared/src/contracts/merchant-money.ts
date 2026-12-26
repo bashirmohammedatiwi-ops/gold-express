@@ -7,8 +7,10 @@ import {
   DUE_KIND_LABELS,
   DUE_PLACES,
   PAYOUT_METHODS,
+  PAYOUT_REFUSALS,
   PAYOUT_STATUSES,
   type PayoutMethod,
+  type PayoutRefusal,
   type PayoutStatus,
 } from "./payouts.ts";
 
@@ -29,6 +31,12 @@ export const OWN_METHOD_LABELS: Record<PayoutMethod, string> = {
 export const OWN_DUE_LABELS: typeof DUE_KIND_LABELS = {
   ...DUE_KIND_LABELS,
   compensation_returned: "تعويض أعدته إلينا",
+};
+
+/** ما يقوله الرفض للتاجر. الشك فيه لا يصله من شاشة */
+export const OWN_PAYOUT_REFUSALS: Record<PayoutRefusal, string> = {
+  ...PAYOUT_REFUSALS,
+  fraud_case: "يحتاج مراجعة، اتصل بفرعك",
 };
 
 const sum = z.number().int();
@@ -84,6 +92,8 @@ export const ownMoneySchema = z.object({
   replyBy: instant,
   open: ownPayoutSchema.nullable(),
   destination: payoutDestinationSchema,
+  /** يُدفع له عند التسليم قبل وصول النقد، حتى هذا السقف. null لغيره */
+  early: z.object({ ceiling: sum, used: sum, isPaused: z.boolean() }).nullable(),
 });
 export type OwnMoney = z.infer<typeof ownMoneySchema>;
 

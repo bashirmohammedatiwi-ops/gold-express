@@ -22,10 +22,11 @@ import { workplaceOf } from "../../lib/workplace.ts";
 import { stillCan } from "../merchant-team/places.ts";
 import { expectedOf, IN_PLACE, IS_SHOWN, sumsOf } from "../payouts/balances.ts";
 import { lockMerchantMoney, PAYOUT_IS_OPEN, pick, readyOf, release } from "../payouts/dues.ts";
+import { earlyOf } from "../payouts/early-dues.ts";
 import { openPayout, replyTime } from "../payouts/open-payout.ts";
-import { destinationOf } from "../payouts/payout-destination.ts";
+import { assertMayAsk, destinationOf } from "../payouts/payout-destination.ts";
 import type { PayoutRow } from "../payouts/payout-rules.ts";
-import { save } from "../payouts/payout-store.ts";
+import { end, save } from "../payouts/payout-store.ts";
 import { mayCancel, mayConfirm, readOwnDues, readOwnPayouts } from "./own-payout-view.ts";
 
 export class OwnMoneyService {
@@ -41,9 +42,10 @@ export class OwnMoneyService {
       const [open] = await readOwnPayouts(tx, member, PAYOUT_IS_OPEN, 1);
       const place = await workplaceOf(tx, branchId);
       // حساب التاجر كله، ولو كانت شحناته خارج ما يراه هذا الموظف
-      const { sums, expected, branchName } = await elevated(tx, async () => ({
+      const { sums, expected, branchName, early } = await elevated(tx, async () => ({
         sums: await sumsOf(tx, merchantId),
         expected: await expectedOf(tx, merchantId),
+        early: await earlyOf(tx, merchantId),
         branchName: onlyRow(
           await tx.select({ name: branches.name }).from(branches).where(eq(branches.id, branchId)),
         ).name,
@@ -60,6 +62,7 @@ export class OwnMoneyService {
         replyBy: replyTime(place).toISOString(),
         open: open ?? null,
         destination: await destinationOf(tx, merchantId),
+        early,
       };
     });
   }
@@ -117,6 +120,7 @@ export class OwnMoneyService {
       if (!(await stillCan(tx, member.id, "money.use"))) throw forbidden("ليست لديك صلاحية");
       const [sent] = await readOwnPayouts(tx, member, eq(payouts.requestId, requestId), 1);
       if (sent) return sent;
+      await assertMayAsk(tx, member, wanted.method);
       const merchant = onlyRow(
         await tx.select().from(merchants).where(eq(merchants.id, member.merchantId)),
       );
@@ -136,7 +140,7 @@ export class OwnMoneyService {
       if (!mayCancel(member, row)) throw forbidden("وافقنا عليه أو انتهى، فلا يُلغى من هنا");
       await release(tx, id);
       const note = `ألغاه ${member.fullName}`;
-      await save(tx, id, { status: "cancelled", note, ownerBy: null, endedAt: new Date() });
+      await end(tx, id, { status: "cancelled", note });
       await log(tx, meta, member, row, "payout.cancelled");
     });
   }

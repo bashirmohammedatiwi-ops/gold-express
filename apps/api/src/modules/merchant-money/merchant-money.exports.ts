@@ -58,6 +58,8 @@ export function ownMoneyExports(app: App, exporter: MemberExporter, money: OwnMo
             ["ينتظر نقد المندوبين (د.ع)", now.waiting],
             ["قيد التحقق (د.ع)", now.held],
             ["محجوز لدفعة (د.ع)", now.reserved],
+            ["سقف الدفع عند التسليم (د.ع)", now.early?.ceiling ?? null],
+            ["استُعمل من السقف (د.ع)", now.early?.used ?? null],
             ["عليك (د.ع)", now.owes],
             ["كل المستحق (د.ع)", now.due],
             ["شحنات لم تُسلَّم بعد (د.ع)", now.expected],

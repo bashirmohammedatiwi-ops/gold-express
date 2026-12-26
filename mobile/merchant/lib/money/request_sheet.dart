@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../session/me.dart';
 import 'money_data.dart';
 
 Future<void> askForMoney(BuildContext context, OwnMoney money) =>
@@ -129,15 +130,16 @@ class _RequestState extends ConsumerState<_Request> with Submitting {
                 onPressed: () => setState(() => _isPart = !_isPart),
               ),
             ),
-            Expanded(
-              child: AppButton(
-                isAtBranch ? 'أرسلوه إليّ' : 'أستلمه من الفرع',
-                kind: ButtonKind.quiet,
-                onPressed: () => setState(
-                  () => _method = isAtBranch ? PayoutMethod.sent : PayoutMethod.atBranch,
+            if (ref.watch(nowProvider).job == MemberJob.owner)
+              Expanded(
+                child: AppButton(
+                  isAtBranch ? 'أرسلوه إليّ' : 'أستلمه من الفرع',
+                  kind: ButtonKind.quiet,
+                  onPressed: () => setState(
+                    () => _method = isAtBranch ? PayoutMethod.sent : PayoutMethod.atBranch,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ],

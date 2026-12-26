@@ -64,7 +64,10 @@ export async function viewPayout(tx: Tx, actor: Actor, id: number): Promise<Payo
     .where(and(eq(payouts.id, id), inBranches(actor, payouts.branchId)));
   if (!found) throw notFound("الدفعة");
   const { rules } = await workplaceOf(tx, found.row.branchId);
-  const { receivers, heldUntil } = await destinationOf(tx, found.row.merchantId);
+  // ما خرج يُؤكَّد لمن كان مسجلاً عند خروجه، ولو تغيّرت الجهة بعده
+  const { receivers, heldUntil } = found.row.receivers
+    ? { receivers: found.row.receivers, heldUntil: null }
+    : await destinationOf(tx, found.row.merchantId);
   return {
     ...toPayout(actor, found, rules.payoutLimit),
     receivers,
