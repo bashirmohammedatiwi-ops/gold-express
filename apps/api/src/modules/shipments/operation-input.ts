@@ -14,7 +14,11 @@ import { hasResult, needsResult, type ShipmentRow } from "./shipment-row.ts";
 /** ما كتبه المنفذ، وما سبق تسجيله للزيارة نفسها */
 export function assertInput(
   row: ShipmentRow,
-  { input, place }: Pick<Step, "input" | "place">,
+  {
+    input,
+    place,
+    isPromised = false,
+  }: Pick<Step, "input" | "place"> & Partial<Pick<Step, "isPromised">>,
 ): void {
   const { needs } = OPERATIONS[input.operation];
   if (needs === "note" && !input.note) throw invalidField("note", "اكتب السبب");
@@ -38,6 +42,13 @@ export function assertInput(
       409,
       "needs_answer",
       `يُؤكد الراجع بجواب من الزبون أو التاجر، أو بعد ${place.rules.maxVisits} زيارات فاشلة`,
+    );
+  }
+  if (isPromised && input.reason === "price_difference") {
+    throw new AppError(
+      409,
+      "merchant_agreed",
+      "وافق التاجر على ما طلبه الزبون. عد إليه، أو سجّل أنك لم تصل إليه فلا تُحسب زيارة",
     );
   }
   if (input.operation === "back_to_warehouse" && !hasResult(row)) throw needsResult();

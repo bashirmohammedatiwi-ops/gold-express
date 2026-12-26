@@ -90,6 +90,19 @@ export async function lastAmountOf(tx: Tx, shipmentId: number): Promise<AmountRo
   return row ?? null;
 }
 
+/** وافق التاجر على ما طُلب عند الزبون، وهو مبلغها الآن */
+export async function standingApproval(tx: Tx, row: ShipmentRow): Promise<AmountRow | null> {
+  const last = await lastAmountOf(tx, row.id);
+  return last?.status === "approved" && last.after === row.codAmount ? last : null;
+}
+
+/** طلبه أحدنا للزبون ووافق التاجر، فالزبون ينتظر عودتنا. ما وُوفق عليه بعد ما في الهاتف لم يعرفه المندوب */
+export async function isPromised(tx: Tx, row: ShipmentRow, knownAt?: Date): Promise<boolean> {
+  const approved = await standingApproval(tx, row);
+  if (!approved?.askedBy || !approved.answeredAt) return false;
+  return !knownAt || approved.answeredAt <= knownAt;
+}
+
 /** ما زال ينتظر الآن، وإلا فخطأ يقول من سبق أو ماذا حدث */
 export async function assertWaiting(tx: Tx, { id }: Pick<AmountRow, "id">): Promise<AmountRow> {
   const row = onlyRow(

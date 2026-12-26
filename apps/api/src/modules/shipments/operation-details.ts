@@ -24,7 +24,7 @@ export function detailsOf(before: ShipmentRow, after: ShipmentRow, step: Step): 
 function ownDetails(
   before: ShipmentRow,
   after: ShipmentRow,
-  { actor, courier, input, trip, isOffHours, proof, back }: Step,
+  { actor, courier, input, trip, isOffHours, proof, back, isPromised }: Step,
 ): Details {
   switch (input.operation) {
     case "deliver":
@@ -58,6 +58,11 @@ function ownDetails(
     case "extend_keep":
     case "report_missing":
       return { courier: before.holderName };
+    case "not_reached":
+      return {
+        ...(courier.id !== actor.id && { courier: courier.fullName }),
+        ...(isPromised && { promised: true }),
+      };
     default:
       return courier.id === actor.id ? null : { courier: courier.fullName };
   }

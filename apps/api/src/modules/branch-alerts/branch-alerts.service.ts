@@ -8,7 +8,14 @@ import {
 import { and, asc, eq, gte, isNotNull, isNull, lt, ne, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db, Tx } from "../../db/client.ts";
-import { branches, cases, shipmentChanges, shipments, trips } from "../../db/schema/index.ts";
+import {
+  amountRequests,
+  branches,
+  cases,
+  shipmentChanges,
+  shipments,
+  trips,
+} from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { branchesInScope } from "../../lib/scope.ts";
@@ -22,6 +29,11 @@ import { waitingReports } from "./report-alerts.ts";
 
 /** يومان متتاليان بلا وصول يعنيان خللاً في التوزيع، لا تأخراً عابراً */
 const NOT_REACHED_DAYS = 2;
+
+/** كشرط isPromised في الطلبات: تختفي عندما تبدأ زيارتها التالية */
+const IS_PROMISED = sql`exists (select 1 from ${amountRequests}
+  where ${amountRequests.shipmentId} = ${shipments.id} and ${amountRequests.status} = 'approved'
+    and ${amountRequests.askedBy} is not null and ${amountRequests.after} = ${shipments.codAmount})`;
 
 async function shipmentsWhere(tx: Tx, where: SQL | undefined, since: PgColumn): Promise<Finding> {
   return counted(
@@ -151,6 +163,16 @@ export class BranchAlertsService {
             id: row.number,
             label: `${row.number} مع ${row.holderName}`,
           })),
+        ),
+        not_returned: await shipmentsWhere(
+          tx,
+          and(
+            eq(shipments.currentBranchId, branchId),
+            eq(shipments.status, "out_for_delivery"),
+            isNotNull(shipments.notReachedAt),
+            IS_PROMISED,
+          ),
+          shipments.notReachedAt,
         ),
         not_reached: await shipmentsWhere(
           tx,

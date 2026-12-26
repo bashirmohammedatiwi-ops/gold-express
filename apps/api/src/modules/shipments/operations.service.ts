@@ -16,6 +16,7 @@ import type { Events } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { isPromised } from "../amounts/amount-file.ts";
 import { agreedBack, comesBackOf } from "../amounts/comes-back.ts";
 import { holdCourier, isAtWork } from "../courier-days/duty.ts";
 import { forgetPlace, recordPlace } from "../delivery-proof/delivery-place.ts";
@@ -52,6 +53,7 @@ import {
 
 const DELIVERS: readonly Operation[] = ["deliver", "force_deliver"];
 const UNDOES_DELIVERY: readonly Operation[] = ["correct_delivery", "cancel_delivery"];
+const UNDELIVERED: readonly Operation[] = ["not_reached", "fail_attempt"];
 const NEEDS_PLACE: readonly Operation[] = ["postpone", "set_date", "confirm_return"];
 
 const resultOf = ({ number, status, direction, holderName }: ShipmentRow) => ({
@@ -154,6 +156,8 @@ export class OperationsService {
       isOffHours: operation === "deliver" && !(await isAtWork(tx, actor.id)),
       proof: door && proofText(door),
       back: agreed && comesBackOf(agreed),
+      isPromised:
+        UNDELIVERED.includes(operation) && (await isPromised(tx, row, input.offline?.knownAt)),
     };
     assertInput(row, step);
     if (input.reason === "no_code") await assertCodeMissing(tx, row);

@@ -186,12 +186,14 @@ function viewBack(agreed: typeof amountRequests.$inferSelect | undefined): Couri
   return back ? backText(back) : null;
 }
 
-/** طلب زيارة سابقة لا يخص هذه */
+/** طلب زيارة سابقة لا يخص هذه، إلا ما وافق عليه التاجر ولم نعد: يبقى أول ما يراه */
 function viewAsked(
-  { listedAt }: ShipmentRow,
+  { listedAt, codAmount }: ShipmentRow,
   request: typeof amountRequests.$inferSelect | undefined,
 ): CourierStop["askedAmount"] {
-  if (!request || (listedAt && request.askedAt < listedAt)) return null;
+  if (!request) return null;
+  const isPromised = request.status === "approved" && request.after === codAmount;
+  if (!isPromised && listedAt && request.askedAt < listedAt) return null;
   return {
     kind: request.kind,
     amount: request.after,

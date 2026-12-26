@@ -11,6 +11,7 @@ import '../day/day_sync.dart';
 import '../day/work_day.dart';
 import '../help/which_stop.dart';
 import '../store/phone_store.dart';
+import 'open_price_card.dart';
 
 /// كل شحنة معه: مسحها فتبقى، أو تعود إلى المخزن، أو لا يجدها
 class ParcelsStep extends ConsumerStatefulWidget {
@@ -45,17 +46,20 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
     );
   }
 
-  /// ما لم يصله لا يُحسب زيارة. تُسجل في الهاتف كبقية النتائج، ومعها «تراجع»
-  Future<void> _notReached() async {
+  /// ما لم يصله لا يُحسب زيارة، ولا ما وافق عليه التاجر ولم يعد إليه.
+  /// تُسجل في الهاتف كبقية النتائج، ومعها «تراجع»
+  Future<void> _stays(Iterable<WorkStop> stops) async {
     final store = ref.read(storeProvider);
-    for (final stop in _day.unanswered) {
+    for (final stop in stops) {
+      final isVisit = stop.isPriceOpen && !stop.isPromised;
       await store.record(
         ResultsCompanion.insert(
           requestId: '',
           courierId: _day.server.courierId,
           number: stop.number,
           recipientName: Value(stop.name),
-          result: CourierResult.notReached,
+          result: isVisit ? CourierResult.failAttempt : CourierResult.notReached,
+          reason: Value(isVisit ? FailureReason.priceDifference : null),
           at: clock.now(),
           knownAt: _day.server.at,
         ),
@@ -66,6 +70,8 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
   @override
   Widget build(BuildContext context) {
     final WorkDay(:unanswered, :unsent, :toShow, :shown, :toReturn) = _day;
+    final priced = unanswered.where((stop) => stop.isPriceOpen).toList();
+    final unvisited = unanswered.where((stop) => !stop.isPriceOpen).toList();
     final missing = _day.server.missing;
     final isReady = unanswered.isEmpty && unsent == 0;
     return AppScreen(
@@ -91,9 +97,10 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
         ],
       ],
       children: [
-        if (unanswered.isNotEmpty)
-          _Unanswered(unanswered, onNotReached: _notReached)
-        else if (unsent > 0)
+        if (unanswered.isNotEmpty) ...[
+          for (final stop in priced) OpenPriceCard(stop, onStays: () => _stays([stop])),
+          if (unvisited.isNotEmpty) _Unanswered(unvisited, onNotReached: () => _stays(unvisited)),
+        ] else if (unsent > 0)
           AppCard(
             tone: CardTone.waiting,
             children: [

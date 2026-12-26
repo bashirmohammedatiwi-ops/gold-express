@@ -10,7 +10,7 @@ import { fingerprint } from "../../lib/crypto.ts";
 import { AppError } from "../../lib/errors.ts";
 import { answerForHolder, openChangesOf } from "../changes/change-file.ts";
 import { lockShipment, recordEvent, type ShipmentRow } from "../shipments/shipment-row.ts";
-import { type AmountRow, lastAmountOf } from "./amount-file.ts";
+import { type AmountRow, standingApproval } from "./amount-file.ts";
 
 /** من يتصل به المندوب */
 export const GIVES_APPROVAL_CODE = ["shipments.follow_up", "couriers.supervise"] as const;
@@ -31,9 +31,7 @@ export function approvalCode(
 
 /** آخر ما وافق عليه التاجر وما زال مبلغها، وهي بيد مندوب */
 export async function approvedWithCourier(tx: Tx, row: ShipmentRow): Promise<AmountRow | null> {
-  const last = await lastAmountOf(tx, row.id);
-  const isStanding = last?.status === "approved" && last.after === row.codAmount;
-  return isStanding && row.status === "out_for_delivery" ? last : null;
+  return row.status === "out_for_delivery" ? standingApproval(tx, row) : null;
 }
 
 export async function issueApprovalCode(

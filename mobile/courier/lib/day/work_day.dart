@@ -43,6 +43,18 @@ class WorkStop {
   bool get isAsked =>
       recorded == null && heard == null && stop.askedAmount?.status == AmountStatus.waiting;
 
+  /// وافق التاجر على ما طلبه الزبون، فهو ينتظر عودته
+  bool get isPromised => heard != null || stop.askedAmount?.status == AmountStatus.approved;
+
+  /// زارها ولم يُحسم مبلغها
+  bool get isPriceOpen =>
+      isPromised ||
+      const [
+        AmountStatus.waiting,
+        AmountStatus.refused,
+        AmountStatus.expired,
+      ].contains(stop.askedAmount?.status);
+
   StopState get state => recorded == null ? stop.state : StopState.visited;
 
   /// ما لم تصله، أو سُجل أنها لم تُسلَّم ثم عاد إلى زبونها في اليوم نفسه

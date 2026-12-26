@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type {
+  BranchAlert,
   CourierAppDay,
   CourierDay,
   CourierResultAnswer,
@@ -259,6 +260,37 @@ describe("بلا إنترنت، والموافقة برمز من الفرع", ()
     const number = await atDoor();
     const over = { knownAt: before, approvalCode: "123456" };
     expect((await deliver(number, 30_000, over))?.outcome).toBe("supervisor");
+  });
+});
+
+describe("وافق التاجر ولم يعد المندوب", () => {
+  const visit = { collected: undefined };
+
+  test("لا تُحسب زيارة، ويراها المشرف، وتبقى أول ما يراه المندوب في زيارتها التالية", async () => {
+    const number = await agreed();
+    const { attempts } = await w.get(number);
+    const blamed = { ...visit, result: "fail_attempt", reason: "price_difference" };
+    expect((await deliver(number, 0, blamed))?.message).toContain("وافق التاجر");
+    expect((await deliver(number, 0, { ...visit, result: "not_reached" }))?.outcome).toBe("saved");
+    const { attempts: after, events } = await w.get(number);
+    expect(after).toBe(attempts - 1);
+    expect(events.find(({ type }) => type === "not_reached")?.details).toEqual({ promised: true });
+
+    const alerts = await w.must<BranchAlert[]>(
+      ...([w.cookies.manager, "GET", `/api/branch-alerts?branchId=${w.basra.id}`] as const),
+    );
+    expect(alerts.find(({ kind }) => kind === "not_returned")?.first[0]?.id).toBe(number);
+    await w.owner.query("update shipments set listed_at = now() where number = $1", [number]);
+    expect((await stopOf(number))?.askedAmount?.status).toBe("approved");
+  });
+
+  test("رفض التاجر: اختلاف السعر زيارة كغيرها", async () => {
+    const number = await atDoor();
+    await ask(number, 30_000);
+    await clerk.must("POST", `amounts/${(await lastOf(number))?.id}/answer`, { answer: "refuse" });
+    const blamed = { ...visit, result: "fail_attempt", reason: "price_difference" };
+    expect((await deliver(number, 0, blamed))?.outcome).toBe("saved");
+    expect((await w.get(number)).attempts).toBe(1);
   });
 });
 

@@ -77,6 +77,29 @@ void main() {
     expect(find.text('0 من 1'), findsOneWidget);
   });
 
+  testWidgets('سعر لم يُحسم زيارة، وما وافق عليه التاجر ولم يعد إليه ليس زيارة', (tester) async {
+    Json asked(String number, String name, String status) => stop(
+      number,
+      name,
+      over: {
+        'askedAmount': {'kind': 'amount', 'amount': 45000, 'status': status, 'dueAt': null},
+      },
+    );
+    final phone = await openClosing(
+      tester,
+      day([asked('DX-1', 'زهراء محمد', 'approved'), asked('DX-2', 'مروة كريم', 'expired')]),
+    );
+    expect(find.textContaining('بلا نتيجة اليوم'), findsNothing);
+    await press(tester, 'لم نعد بعد الموافقة');
+    await press(tester, 'تبقى معي');
+    await tester.pump(undoTime + const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(phone.results.map((one) => (one['result'], one['reason'])), [
+      ('not_reached', null),
+      ('fail_attempt', 'price_difference'),
+    ]);
+  });
+
   testWidgets('بلا نتيجة: «لم أصل إليها» تُسجل لكلها، ثم يبدأ المسح بعد وصولها', (tester) async {
     final phone = await openClosing(
       tester,
