@@ -33,6 +33,16 @@ const fill = async (page: Page, label: string | RegExp, value: string, button: s
   await expect(dialog).toHaveCount(0);
 };
 
+/** يبقون مفتوحين من ليلة النقل إلى ما بعدها */
+interface Night {
+  branchId: number;
+  admin: Page;
+  accountant: Page;
+  manager: Page;
+}
+let night: Night;
+test.describe.configure({ mode: "serial" });
+
 test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", async ({ browser, playwright, baseURL }) => {
   test.setTimeout(180_000);
   const origin = baseURL ?? "";
@@ -174,4 +184,101 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
   // بعده تختفي شاشة النقل من قائمة الفرع
   await store.goto("/store");
   await expect(store.getByRole("link", { name: "نقل الفرع" })).toHaveCount(0);
+  night = { branchId, admin, accountant, manager };
+});
+
+test("ما بعد النقل: ورقة التاجر، وتصحيح رصيده، وشحنة ليست في الملف", async () => {
+  const { admin, accountant, manager, branchId } = night;
+  for (const page of [accountant, manager]) await page.goto("/old-balances");
+  const statements = panel(accountant, "كشوف التجار");
+  await statements.getByRole("button", { name: "وقّع على ورقة" }).click();
+  await accountant.getByRole("dialog").getByLabel("رقم الورقة").fill("331");
+  await accountant.getByRole("dialog").getByRole("button", { name: "احفظ الرقم" }).click();
+  await expect(accountant.getByRole("dialog").getByRole("alert")).toContainText("رفعت ملفات");
+  await accountant.keyboard.press("Escape");
+  await manager.getByRole("button", { name: "وقّع على ورقة" }).click();
+  await fill(manager, "رقم الورقة", "331", "احفظ الرقم");
+  await expect(manager.getByText("لا أحد هنا.")).toBeVisible();
+
+  const chooseMerchant = async () => {
+    await accountant.getByRole("dialog").getByLabel("التاجر", { exact: true }).fill("متجر ليان");
+    await accountant.getByRole("button", { name: /^متجر ليان/ }).click();
+  };
+  await accountant.getByRole("button", { name: "صحّح رصيد تاجر" }).click();
+  await chooseMerchant();
+  await accountant.getByLabel("ماذا يتغير؟").selectOption("true");
+  await accountant.getByLabel("المبلغ، د.ع").fill("20000");
+  await accountant.getByLabel("السبب").fill("سطر كُتب مرتين في الملف");
+  await shot(accountant, "old-balance-correction");
+  await fill(accountant, /^رقم ورقة وقّعها التاجر/, "90", "أرسله للموافقة");
+
+  await accountant.getByRole("button", { name: "شحنة ليست في الملف" }).click();
+  await chooseMerchant();
+  const parcelForm = accountant.getByRole("dialog");
+  await parcelForm.getByLabel("الرقم القديم على ملصقها").fill("J-9");
+  await parcelForm.getByLabel("هاتف الزبون").fill("07701234568");
+  await parcelForm.getByLabel("المحافظة").selectOption("najaf");
+  await parcelForm.getByLabel("المنطقة").selectOption({ label: "حي السلام" });
+  await parcelForm.getByLabel("العنوان وأقرب نقطة دالة").fill("خلف الجامع");
+  await parcelForm.getByLabel("مبلغها، د.ع").fill("40000");
+  await parcelForm.getByLabel(/أجرتها/).fill("5000");
+  await parcelForm.getByLabel("هل دُفع ثمنها للتاجر؟").selectOption("no");
+  await parcelForm.getByLabel("من أين عرفت هذا؟").fill("دفتر الفرع القديم، صفحة 12");
+  await shot(accountant, "old-balance-parcel");
+  await fill(accountant, /^رقم ورقة وقّعها التاجر/, "91", "أرسلها للموافقة");
+
+  await admin.goto(`/old-balances?branchId=${branchId}`);
+  for (const page of [manager, admin]) {
+    await page.reload();
+    const approve = page.getByRole("button", { name: "أوافق" });
+    await expect(approve).toHaveCount(2);
+    if (page === manager) await shot(page, "old-balance-manager", true);
+    await approve.first().click();
+    await expect(approve).toHaveCount(1);
+    await approve.click();
+    await expect(approve).toHaveCount(0);
+  }
+  await admin.getByLabel("كشوف التجار").selectOption("");
+  await shot(admin, "old-balance-office", true);
+  await accountant.goto("/shipments?q=J-9");
+  await expect(accountant.getByText("متجر ليان").first()).toBeVisible();
+});
+
+test("الملف يقول سُلّمت وهي في المخزن: يقررها من لم يوافق على النقل", async ({
+  browser,
+  playwright,
+  baseURL,
+}) => {
+  const { admin, branchId } = night;
+  const origin = baseURL ?? "";
+  await admin.goto(`/cases?branchId=${branchId}`);
+  await admin
+    .getByRole("link", { name: /الملف القديم يقول سُلّمت/ })
+    .first()
+    .click();
+  await expect(admin.getByText("وافقت على هذه الدفعة")).toBeVisible();
+  await shot(admin, "old-balance-case-refused", true);
+
+  const response = await admin.request.post("/api/users", {
+    data: {
+      ...{ role: "hq_admin", fullName: "سعاد كريم الربيعي", phone: "07711000004" },
+      ...{ scope: "company", regionId: null, branchId: null, stationId: null },
+    },
+    headers: { origin },
+  });
+  const { temporaryPassword: password } = await response.json();
+  const session = await signedIn(playwright, origin, { phone: "07711000004", password });
+  const decider = await openAs(browser, session, admin.url());
+  await shot(decider, "old-balance-case", true);
+  await decider.getByRole("button", { name: "لم تُسلّم، تدخل المخزن" }).click();
+  const dialog = decider.getByRole("dialog");
+  await dialog.getByLabel("صندوق من فيه نقدها؟").selectOption({ label: "رنا محسن الكوفي" });
+  await dialog.getByLabel("هاتف الزبون").fill("07701234569");
+  await dialog.getByLabel("المحافظة").selectOption("najaf");
+  await dialog.getByLabel("المنطقة").selectOption({ label: "حي السلام" });
+  await dialog.getByLabel("العنوان وأقرب نقطة دالة").fill("قرب الجسر");
+  await shot(decider, "old-balance-decision");
+  await fill(decider, "السبب", "وُجدت في رف المعزول", "أؤكد");
+  await expect(decider.getByText("في الرصيد القديم")).toBeVisible();
+  await shot(decider, "old-balance-decided", true);
 });
