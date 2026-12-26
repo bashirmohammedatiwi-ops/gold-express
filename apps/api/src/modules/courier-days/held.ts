@@ -36,12 +36,17 @@ export interface CourierAtWork {
   place: Workplace;
 }
 
-/** المندوب ويومه. القفل على سطره يمنع إقفالين أو موافقتين معاً */
-export async function lockCourier(tx: Tx, courierId: string): Promise<CourierAtWork> {
-  await holdCourier(tx, courierId);
+/** للقراءة فقط، فلا ينتظر من يكتب */
+export async function courierNow(tx: Tx, courierId: string): Promise<CourierAtWork> {
   const [courier] = await couriersWhere(tx, eq(users.id, courierId));
   if (!courier) throw notFound("المندوب");
   return courier;
+}
+
+/** المندوب ويومه. القفل على سطره يمنع إقفالين أو موافقتين معاً */
+export async function lockCourier(tx: Tx, courierId: string): Promise<CourierAtWork> {
+  await holdCourier(tx, courierId);
+  return courierNow(tx, courierId);
 }
 
 export const couriersOfBranch = (tx: Tx, branchId: number) =>

@@ -1,0 +1,131 @@
+/**
+ * نتائج المندوب من هاتفه، بترتيب ما سجلها. كل واحدة في معاملتها، فلا توقف مرفوضة ما بعدها.
+ * ما لا تقبله حال الشحنة يُحفظ أمام المشرف ولا يضيع، وأهمه التسليم: فيه مال قُبض فعلاً.
+ */
+import type { CourierResultAnswer, CourierResultBody, courierResultsBody } from "@dahab/shared";
+import { eq } from "drizzle-orm";
+import type { z } from "zod";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
+import { shipments } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { AppError } from "../../lib/errors.ts";
+import { keepExtra, settleCollected } from "../amounts/late-amount.ts";
+import type { ChangeWriter } from "../changes/change-writer.ts";
+import { keepUnplaced, unplacedMessage } from "../courier-days/unplaced.ts";
+import type { OfflineRecord } from "../shipments/operation-effects.ts";
+import type { OperationsService } from "../shipments/operations.service.ts";
+import { claimRequest, completeRequest } from "../shipments/requests.ts";
+import { lockShipment } from "../shipments/shipment-row.ts";
+
+/** لم تعد معه، أو انتهت. لا يصلحها هو من هاتفه */
+const NOT_HIS = new Set(["not_found", "not_holder", "wrong_status", "other_branch"]);
+/** يجيب عن التغيير الذي في هاتفه أولاً، ثم يسجلها */
+const ANSWER_FIRST = "change_waiting";
+
+export class CourierResultsService {
+  readonly #db: Db;
+  readonly #operations: OperationsService;
+  readonly #changes: ChangeWriter;
+
+  constructor(db: Db, operations: OperationsService, changes: ChangeWriter) {
+    this.#db = db;
+    this.#operations = operations;
+    this.#changes = changes;
+  }
+
+  async receive(
+    actor: Actor,
+    { sentAt, results }: z.output<typeof courierResultsBody>,
+  ): Promise<CourierResultAnswer[]> {
+    const now = Date.now();
+    // ساعة الهاتف قد تكون خطأ، والفرق بينها وبين ساعتنا يصححها
+    const behind = now - Date.parse(sentAt);
+    const answers: CourierResultAnswer[] = [];
+    for (const result of results) {
+      const offline = {
+        happenedAt: new Date(Math.min(now, Date.parse(result.at) + behind)),
+        knownAt: new Date(Math.min(now, Date.parse(result.knownAt))),
+      };
+      answers.push({
+        requestId: result.requestId,
+        ...(await this.#receiveOne(actor, result, offline)),
+      });
+    }
+    return answers;
+  }
+
+  async #receiveOne(
+    actor: Actor,
+    result: CourierResultBody,
+    offline: OfflineRecord,
+  ): Promise<Omit<CourierResultAnswer, "requestId">> {
+    try {
+      const kept = await this.#db.asActor(actor, (tx) => this.#save(tx, actor, result, offline));
+      return kept === null
+        ? { outcome: "saved", message: null }
+        : { outcome: "supervisor", message: kept };
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      const { code, message } = error;
+      const isLost = NOT_HIS.has(code) || (result.result === "deliver" && code !== ANSWER_FIRST);
+      if (!isLost) return { outcome: "again", message };
+      const isKept = await this.#db.asActor(actor, (tx) =>
+        keepForSupervisor(tx, actor, result, offline, message),
+      );
+      return { outcome: isKept ? "supervisor" : "again", message };
+    }
+  }
+
+  /** null إذا حُفظت، أو ما قيل عنها إذا وصلت سابقاً وهي أمام المشرف */
+  async #save(
+    tx: Tx,
+    actor: Actor,
+    {
+      requestId,
+      number,
+      result: operation,
+      collected,
+      at: _at,
+      knownAt: _known,
+      ...rest
+    }: CourierResultBody,
+    offline: OfflineRecord,
+  ): Promise<string | null> {
+    const before = await unplacedMessage(tx, requestId);
+    if (before !== null) return before;
+    if (await claimRequest(tx, { actorId: actor.id }, { id: requestId, operation, number })) {
+      return null;
+    }
+    const row = await lockShipment(tx, actor, number);
+    const input = { ...rest, operation, offline };
+    if (collected === undefined) {
+      await this.#operations.apply(tx, actor, row, input);
+    } else {
+      const money = { amount: collected, happenedAt: offline.happenedAt };
+      const settled = await settleCollected(tx, actor, row, money, this.#changes);
+      const after = await this.#operations.apply(tx, actor, settled.row, input);
+      await keepExtra(tx, actor, after, settled.extra);
+    }
+    await completeRequest(tx, requestId, row.id);
+    return null;
+  }
+}
+
+/** الشحنة قد تكون الآن في فرع لا يراه، فتُقرأ بصلاحية النظام. false لرقم لا نعرفه */
+async function keepForSupervisor(
+  tx: Tx,
+  actor: Actor,
+  { requestId, number, result, collected, note = null }: CourierResultBody,
+  { happenedAt }: OfflineRecord,
+  message: string,
+): Promise<boolean> {
+  const [shipment] = await elevated(tx, () =>
+    tx.select({ id: shipments.id }).from(shipments).where(eq(shipments.number, number)),
+  );
+  if (!shipment || actor.branchId === null) return false;
+  await keepUnplaced(tx, actor, actor.branchId, {
+    ...{ requestId, result, collected: collected ?? null, note, happenedAt, message },
+    shipmentId: shipment.id,
+  });
+  return true;
+}

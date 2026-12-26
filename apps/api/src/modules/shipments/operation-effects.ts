@@ -22,7 +22,14 @@ export type OperationInput = Omit<
   tripId?: number | undefined;
   /** قالها الزبون أو التاجر في اتصال مسجل، فيُؤكد الراجع بلا انتظار بقية الزيارات */
   isAnswered?: boolean | undefined;
+  /** سجلها المندوب بلا إنترنت، ووصلت الآن */
+  offline?: OfflineRecord | undefined;
 };
+export interface OfflineRecord {
+  happenedAt: Date;
+  /** ساعة آخر قائمة كانت في هاتفه */
+  knownAt: Date;
+}
 
 /** كل ما تحتاجه العملية غير الشحنة نفسها */
 export interface Step {
@@ -234,12 +241,24 @@ export const dateDetails = (before: ShipmentRow, after: ShipmentRow) => ({
   courier: before.holderName,
 });
 
-/** تفاصيل الحدث في الخط الزمني */
-export function detailsOf(
+type Details = Record<string, unknown> | null;
+
+/** تأخر الشبكة العادي ليس عملاً بلا إنترنت */
+const LATE_MS = 2 * 60_000;
+
+/** تفاصيل الحدث في الخط الزمني. وما وصل متأخراً يُكتب متى حدث فعلاً */
+export function detailsOf(before: ShipmentRow, after: ShipmentRow, step: Step): Details {
+  const details = ownDetails(before, after, step);
+  const happenedAt = step.input.offline?.happenedAt;
+  if (!happenedAt || step.now.getTime() - happenedAt.getTime() < LATE_MS) return details;
+  return { ...details, happenedAt: happenedAt.toISOString() };
+}
+
+function ownDetails(
   before: ShipmentRow,
   after: ShipmentRow,
   { actor, courier, input, trip, isOffHours }: Step,
-): Record<string, unknown> | null {
+): Details {
   switch (input.operation) {
     case "deliver":
     case "force_deliver":

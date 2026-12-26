@@ -1,0 +1,33 @@
+/** ما يخص تطبيق المندوب وحده. موافقته وطلب المبلغ وجوابه عن التغيير في أقسامها */
+import { courierAppDaySchema, courierResultsBody, courierResultsSchema } from "@dahab/shared";
+import { actorOf, allow } from "../../http/guards.ts";
+import type { Module } from "../../http/module.ts";
+import { ChangeWriter } from "../changes/change-writer.ts";
+import { OperationsService } from "../shipments/operations.service.ts";
+import { viewOwnDay } from "./own-day.ts";
+import { CourierResultsService } from "./results.service.ts";
+
+export const courierAppModule: Module = {
+  name: "courier-app",
+  register(app, { db, events }) {
+    const operations = new OperationsService(db, events);
+    const results = new CourierResultsService(db, operations, new ChangeWriter(events, operations));
+
+    app.get(
+      "/api/courier-app/day",
+      { onRequest: allow("shipments.carry"), schema: { response: { 200: courierAppDaySchema } } },
+      async (request) => {
+        const actor = actorOf(request);
+        return db.asActor(actor, (tx) => viewOwnDay(tx, actor));
+      },
+    );
+    app.post(
+      "/api/courier-app/results",
+      {
+        onRequest: allow("shipments.carry"),
+        schema: { body: courierResultsBody, response: { 200: courierResultsSchema } },
+      },
+      async (request) => results.receive(actorOf(request), request.body),
+    );
+  },
+};

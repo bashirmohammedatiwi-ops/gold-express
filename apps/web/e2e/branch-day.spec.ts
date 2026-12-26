@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { createShipment, MANAGER, openSection, shot } from "./helpers.ts";
+import { COURIER_PHONE, createShipment, MANAGER, openSection, PASSWORD, shot } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 
@@ -109,6 +109,36 @@ test("المشرف يوزع بضغطة، ثم يغيّر المندوب", async 
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await shot(page, "dispatch-move");
+});
+
+test("تسليم وصل من هاتف المندوب ولم تقبله الشحنة، يحسمه المشرف بما عرفه", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const number = await createShipment(page);
+  const origin = String(baseURL);
+  const phone = await playwright.request.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: { origin },
+  });
+  await phone.post("/api/auth/login", { data: { phone: COURIER_PHONE, password: PASSWORD } });
+  const { courierId } = await (await phone.get("/api/courier-app/day")).json();
+  const now = new Date().toISOString();
+  const result = { requestId: crypto.randomUUID(), number, result: "deliver", collected: 25_000 };
+  const sent = await phone.post("/api/courier-app/results", {
+    data: { sentAt: now, results: [{ ...result, at: now, knownAt: now }] },
+  });
+  expect(await sent.json()).toMatchObject([{ outcome: "supervisor" }]);
+
+  await page.goto(`/couriers/${courierId}`);
+  const waiting = page.locator("section").filter({ hasText: "وصلت من هاتفه ولم تُقبل" });
+  await expect(waiting).toContainText(number);
+  await shot(page, "courier-unplaced", true);
+  await waiting.getByRole("button", { name: "عرفت ما حدث" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("ضغط على شحنة أخرى بالخطأ");
+  await page.getByRole("button", { name: "احسمها" }).click();
+  await expect(waiting).toHaveCount(0);
 });
 
 test("يوم المندوب يُقفل بعد مسح ما يبقى معه", async ({ page }) => {

@@ -82,6 +82,7 @@ const FILES: Record<string, string> = {
   "/api/couriers": "couriers",
   "/api/courier-leaves": "couriers",
   "/api/couriers/{courierId}/day": "courier-day",
+  "/api/courier-app/day": "courier-day",
   "/api/dispatch": "dispatch",
   "/api/pickups": "pickups",
   "/api/handovers": "handovers",

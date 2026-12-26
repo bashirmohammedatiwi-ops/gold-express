@@ -32,6 +32,7 @@ import {
   lockCourier,
   viewHeld,
 } from "./held.ts";
+import { settleUnplaced, unplacedOf } from "./unplaced.ts";
 
 const stateOf = ({ day }: CourierAtWork): CourierDay["state"] => {
   if (day?.closedAt) return "closed";
@@ -138,6 +139,11 @@ export class CourierDaysService {
       if (left > 0) {
         throw new AppError(409, "day_not_ready", `بقيت ${left} شحنة لم يُعرف مكانها أو نتيجتها`);
       }
+      const unplaced = (await unplacedOf(tx, courierId, true)).length;
+      if (unplaced > 0) {
+        const text = `وصلت من هاتفه ${unplaced} نتيجة لم تُقبل. يحسمها المشرف أولاً`;
+        throw new AppError(409, "day_not_ready", text);
+      }
       await assertNoOpenCount(tx, courierId, "ينهيه أو يعيده إلى المخزن قبل الإقفال");
       const kept = keptSoFar(rows, courier);
       await tx
@@ -157,6 +163,27 @@ export class CourierDaysService {
         entity: { id: courierId, label: courier.fullName },
         branchId: courier.branchId,
         after: { day: day.day, kept: kept.count, value: kept.total, note },
+      });
+    });
+  }
+
+  /** عرف المشرف ما حدث وصحح الشحنة بعملياتها، ويكتب ما وجده */
+  settle(
+    actor: Actor,
+    { courierId, id }: { courierId: string; id: number },
+    note: string | null,
+    meta: RequestMeta,
+  ): Promise<void> {
+    return this.#db.asActor(actor, async (tx) => {
+      if (!note) throw invalidField("note", "اكتب ما حدث للشحنة");
+      const courier = await lockCourier(tx, courierId);
+      const { number } = await settleUnplaced(tx, actor, courierId, id, note);
+      await writeAudit(tx, meta, {
+        actor,
+        action: "courier.result_settled",
+        entity: { id: courierId, label: courier.fullName },
+        branchId: courier.branchId,
+        after: { number, reason: note },
       });
     });
   }
@@ -212,6 +239,7 @@ async function view(tx: Tx, actor: Actor, courier: CourierAtWork): Promise<Couri
   const held = rows.map((row) => viewHeld(row, courier));
   const offered = day?.closedAt ? [] : rows.filter(({ row }) => isOffered(row, courier));
   const fresh = offered.filter(({ row }) => isListed(row, courier)).length;
+  const unplaced = await unplacedOf(tx, courier.id, hidden);
   const needing = (need: string) => held.filter(({ needs }) => needs === need).length;
   return {
     courierId: courier.id,
@@ -230,8 +258,14 @@ async function view(tx: Tx, actor: Actor, courier: CourierAtWork): Promise<Couri
     acceptedAmount: day?.acceptedAt && !hidden ? day.acceptedAmount : null,
     closedAt: day?.closedAt?.toISOString() ?? null,
     witnessName: day?.witnessName ?? null,
-    blockers: { result: needing("result"), return: needing("return"), scan: needing("scan") },
+    blockers: {
+      result: needing("result"),
+      return: needing("return"),
+      scan: needing("scan"),
+      unplaced: unplaced.length,
+    },
     held,
+    unplaced,
   };
 }
 

@@ -94,7 +94,7 @@ function Closing({ day }: { day: CourierDay }) {
     api(`/couriers/${courierId}/day/close`, { method: "POST", body: { note: null } }),
   );
   const kept = held.filter(({ isKept }) => isKept).length;
-  const isReady = blockers.result + blockers.return + blockers.scan === 0;
+  const isReady = Object.values(blockers).every((count) => count === 0);
   const start = (kind: "back" | "keep") => scan.start({ kind, branchId, courierId });
   // ما بلا نتيجة يُسجل من القائمة أولاً، ثم يُعرف أين يذهب
   const next = blockers.return > 0 ? "back" : blockers.scan > 0 ? "keep" : null;

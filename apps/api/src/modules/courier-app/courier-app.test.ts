@@ -1,0 +1,269 @@
+import { randomUUID } from "node:crypto";
+import {
+  AMOUNT_REASON_CODES,
+  type CourierAppDay,
+  type CourierDay,
+  type CourierResultAnswer,
+} from "@dahab/shared";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
+import { balances, resetMoney } from "../../../test/money.ts";
+import type { Person } from "../../../test/world.ts";
+
+let w: BranchWork;
+let courier: Person;
+
+beforeAll(async () => {
+  w = await createBranchWork();
+  courier = w.people.courier;
+});
+beforeEach(async () => {
+  await w.owner.query("truncate unplaced_results, amount_requests, shipment_changes cascade");
+  await resetMoney(w);
+});
+afterAll(() => w.close());
+
+const MINUTE = 60_000;
+const ago = (minutes: number) => new Date(Date.now() - minutes * MINUTE).toISOString();
+const myDay = (cookie = w.cookies.courier) =>
+  w.must<CourierAppDay>(cookie, "GET", "/api/courier-app/day");
+const stopOf = async (number: string) =>
+  (await myDay()).stops.find((stop) => stop.number === number);
+
+interface Result {
+  number: string;
+  result?: string;
+  [field: string]: unknown;
+}
+/** كما يكتبها الهاتف لحظة الضغط */
+const record = ({ number, result = "deliver", ...rest }: Result) => ({
+  requestId: randomUUID(),
+  number,
+  result,
+  at: new Date().toISOString(),
+  knownAt: new Date().toISOString(),
+  ...(result === "deliver" && { collected: 50_000 }),
+  ...rest,
+});
+const send = (
+  results: ReturnType<typeof record>[],
+  { cookie = w.cookies.courier, sentAt = new Date().toISOString() } = {},
+) => w.must<CourierResultAnswer[]>(cookie, "POST", "/api/courier-app/results", { sentAt, results });
+const outcomes = (answers: CourierResultAnswer[]) => answers.map(({ outcome }) => outcome);
+
+/** في الشارع، ووافق على قائمته */
+async function out(count = 1): Promise<string[]> {
+  const numbers = [];
+  for (let i = 0; i < count; i++) numbers.push(await w.stored());
+  await w.goOut(courier, ...numbers);
+  await w.accept(courier);
+  return numbers;
+}
+const one = async () => (await out())[0] as string;
+
+describe("قائمة اليوم", () => {
+  test("فيها ما يحتاجه عند الباب، وتنتقل الشحنة بين أقسامها", async () => {
+    const number = await w.stored();
+    await w.goOut(courier, number);
+    const morning = await myDay();
+    expect(morning).toMatchObject({
+      state: "not_started",
+      offer: { fresh: 1, kept: 0, amount: 50_000 },
+      stops: [{ number, state: "offered", visit: 1, codAmount: 50_000, isFromBefore: false }],
+    });
+    // يتصل به بلا إنترنت، فالرقم كامل
+    expect(morning.stops[0]?.phone).toMatch(/^07\d{9}$/);
+
+    await w.accept(courier);
+    expect(await myDay()).toMatchObject({ state: "working", offer: { fresh: 0 } });
+    expect((await stopOf(number))?.state).toBe("to_visit");
+
+    await send([record({ number, result: "fail_attempt", reason: "no_answer" })]);
+    expect(await myDay()).toMatchObject({ delivered: 0, notDelivered: 1, cash: 0 });
+    expect(await stopOf(number)).toMatchObject({ state: "visited", failureReason: "no_answer" });
+
+    await send([record({ number })]);
+    expect(await myDay()).toMatchObject({
+      ...{ delivered: 1, notDelivered: 0, cash: 50_000, stops: [] },
+    });
+  });
+
+  test("كل مندوب يرى يومه وحده، ومن ليس مندوباً لا يفتحه", async () => {
+    await one();
+    expect((await myDay(w.cookies.courier2)).stops).toEqual([]);
+    expect((await w.call(w.cookies.store, "GET", "/api/courier-app/day")).statusCode).toBe(403);
+  });
+
+  test("ما بقي معه: المؤجل لاحقاً، وما حل يومه يعود إلى موافقته بزيارة جديدة", async () => {
+    const [failed, later] = (await out(2)) as [string, string];
+    await send([
+      record({ number: failed, result: "fail_attempt", reason: "no_answer" }),
+      record({ number: later, result: "postpone", postponedTo: inDays(2) }),
+    ]);
+    const session = await w.openSession(w.cookies.witness, "keep", { courierId: courier.id });
+    await w.scan(w.cookies.witness, session, failed);
+    await w.scan(w.cookies.witness, session, later);
+    expect((await w.closeDay(courier)).statusCode).toBe(200);
+    await w.passDays(1);
+    expect(await stopOf(failed)).toMatchObject({ state: "offered", visit: 2, isFromBefore: true });
+    expect(await stopOf(later)).toMatchObject({ state: "later", visit: 1 });
+  });
+});
+
+describe("نتائج تصل بعد انقطاع", () => {
+  test("تُحفظ بترتيبها، والمعادة لا تُسجل مرتين", async () => {
+    const [a, b] = (await out(2)) as [string, string];
+    const batch = [
+      record({ number: a, result: "fail_attempt", reason: "no_answer" }),
+      record({ number: a }),
+      record({ number: b }),
+    ];
+    expect(outcomes(await send(batch))).toEqual(["saved", "saved", "saved"]);
+    // انقطع الاتصال قبل أن يصله الجواب
+    expect(outcomes(await send(batch))).toEqual(["saved", "saved", "saved"]);
+    expect(await myDay()).toMatchObject({ delivered: 2, cash: 100_000 });
+    const types = (await w.get(a)).events.map(({ type }) => type);
+    expect(types.filter((type) => type === "deliver")).toHaveLength(1);
+  });
+
+  test("وصولها مرتين في اللحظة نفسها تسليم واحد", async () => {
+    const batch = [record({ number: await one() })];
+    const both = await Promise.all([send(batch), send(batch)]);
+    expect(both.map(outcomes)).toEqual([["saved"], ["saved"]]);
+    expect(await balances(w)).toMatchObject({ courier_cash: 50_000 });
+  });
+
+  test("يُكتب متى حدثت فعلاً، ولو كانت ساعة الهاتف خطأ", async () => {
+    const number = await one();
+    const clock = -3 * 60;
+    await send([record({ number, at: ago(-clock + 40) })], { sentAt: ago(-clock) });
+    const event = (await w.get(number)).events.find(({ type }) => type === "deliver");
+    const happened = Date.parse(String(event?.details?.happenedAt));
+    expect(Math.abs(Date.now() - 40 * MINUTE - happened)).toBeLessThan(MINUTE);
+  });
+
+  test("مرفوضة واحدة لا توقف ما بعدها، ويسجلها من جديد", async () => {
+    const [a, b] = (await out(2)) as [string, string];
+    const answers = await send([
+      record({ number: a, result: "postpone", postponedTo: inDays(30) }),
+      record({ number: b }),
+    ]);
+    expect(outcomes(answers)).toEqual(["again", "saved"]);
+    expect(answers[0]?.message).toContain("اختر موعداً");
+    expect((await stopOf(a))?.state).toBe("to_visit");
+  });
+
+  test("تأكد راجعها قبل أن يصل هاتفه: التسليم الفعلي يُقبل", async () => {
+    const number = await one();
+    await w.confirmReturn(w.cookies.manager, number);
+    expect((await stopOf(number))?.state).toBe("returning");
+    expect(outcomes(await send([record({ number })]))).toEqual(["saved"]);
+    expect(await w.get(number)).toMatchObject({ status: "delivered", direction: "forward" });
+  });
+
+  test("تغيير لم يصل هاتفه لا يوقف التسليم، وما وصله يُجاب عنه أولاً", async () => {
+    const [unseen, seen] = (await out(2)) as [string, string];
+    const knownAt = new Date().toISOString();
+    for (const number of [unseen, seen]) {
+      await w.must(w.cookies.manager, "POST", `/api/shipments/${number}/changes`, {
+        ...{ requestId: randomUUID(), asker: "customer", reason: "اتصل بنا" },
+        ...{ kind: "note", value: "الباب الأزرق" },
+      });
+    }
+    expect((await stopOf(seen))?.changes).toMatchObject([{ kind: "note", after: "الباب الأزرق" }]);
+    const answers = await send([record({ number: unseen, knownAt }), record({ number: seen })]);
+    expect(outcomes(answers)).toEqual(["saved", "again"]);
+  });
+});
+
+describe("ما لا تقبله حال الشحنة", () => {
+  async function deliveredElsewhere() {
+    const number = await one();
+    await w.mustAct(w.cookies.courier, number, "not_reached");
+    await w.scanAll(w.cookies.store, "back", [number], { courierId: courier.id });
+    const result = record({ number });
+    return { number, result, answers: await send([result]) };
+  }
+  const witnessDay = (cookie: string) =>
+    w.must<CourierDay>(cookie, "GET", `/api/couriers/${courier.id}/day`);
+
+  test("تسليم شحنة عادت إلى المخزن يبقى أمام المشرف، ولا يُقفل اليوم قبله", async () => {
+    const { number, result, answers } = await deliveredElsewhere();
+    expect(outcomes(answers)).toEqual(["supervisor"]);
+    expect(outcomes(await send([result]))).toEqual(["supervisor"]);
+    const day = await witnessDay(w.cookies.supervisor);
+    expect(day.unplaced).toMatchObject([{ number, result: "deliver" }]);
+    expect(day.blockers.unplaced).toBe(1);
+    expect((await w.closeDay(courier)).json().code).toBe("day_not_ready");
+
+    const url = `/api/couriers/${courier.id}/day/unplaced/${day.unplaced[0]?.id}/settle`;
+    expect((await w.call(w.cookies.supervisor, "POST", url, { note: null })).statusCode).toBe(422);
+    expect((await w.call(w.cookies.courier, "POST", url, { note: "سلمتها" })).statusCode).toBe(403);
+    expect((await w.call(w.cookies.mosulManager, "POST", url, { note: "x" })).statusCode).not.toBe(
+      200,
+    );
+    await w.must(w.cookies.supervisor, "POST", url, { note: "ضغط على شحنة أخرى بالخطأ" });
+    expect((await witnessDay(w.cookies.supervisor)).unplaced).toEqual([]);
+    expect((await w.closeDay(courier)).statusCode).toBe(200);
+  });
+
+  test("من يعدّ نقده لا يرى ما قبضه، حتى هنا", async () => {
+    await deliveredElsewhere();
+    expect((await witnessDay(w.cookies.witness)).unplaced).toMatchObject([{ collected: null }]);
+  });
+
+  test("رقم لا نعرفه يعود إليه، ولا يُحفظ", async () => {
+    const answers = await send([record({ number: "DX-0000-0000-0" })]);
+    expect(outcomes(answers)).toEqual(["again"]);
+  });
+});
+
+describe("المبلغ تغيّر والمندوب بلا إنترنت", () => {
+  /** وافقت عليه قاعدة التاجر الثابتة، والهاتف لم يعلم */
+  async function lowered(number: string, minutesAgo: number) {
+    await w.owner.query(`insert into merchant_rules (merchant_id, min_percent)
+      select merchant_id, 80 from shipments on conflict do nothing`);
+    await w.must(w.cookies.courier, "POST", `/api/shipments/${number}/amounts`, {
+      ...{ requestId: randomUUID(), amount: 45_000, reason: AMOUNT_REASON_CODES[0], note: null },
+    });
+    expect(await stopOf(number)).toMatchObject({
+      codAmount: 45_000,
+      askedAmount: { amount: 45_000, status: "approved" },
+    });
+    await w.owner.query("update shipment_changes set created_at = $1", [ago(minutesAgo)]);
+    await w.owner.query("update amount_requests set answered_at = $1", [ago(minutesAgo)]);
+  }
+
+  test("وافق التاجر 2:00 وقبض القديم 2:10: حقه على الجديد، والزيادة أمانة للزبون", async () => {
+    const number = await one();
+    await lowered(number, 20);
+    expect(outcomes(await send([record({ number, at: ago(10) })]))).toEqual(["saved"]);
+    expect(await w.get(number)).toMatchObject({ status: "delivered", codAmount: 45_000 });
+    expect(await balances(w)).toMatchObject({
+      ...{ courier_cash: 50_000, merchant_due: 40_000, customer_deposit: 5_000 },
+    });
+    expect((await myDay()).cash).toBe(50_000);
+    const { rows } = await w.owner.query("select kind, value from cases where closed_at is null");
+    expect(rows).toEqual([{ kind: "cash_surplus", value: "5000" }]);
+    // الأمانة تُحسم قبل أن يُلغى التسليم، وإلا بقيت بلا صاحب
+    const undone = await w.act(w.cookies.manager, number, "correct_delivery", { note: "خطأ" });
+    expect(undone.json().code).toBe("deposit_open");
+  });
+
+  test("سلّم قبل موافقة التاجر: يبقى المبلغ القديم ولا أثر للموافقة", async () => {
+    const number = await one();
+    await lowered(number, 5);
+    expect(outcomes(await send([record({ number, at: ago(15) })]))).toEqual(["saved"]);
+    expect(await w.get(number)).toMatchObject({ status: "delivered", codAmount: 50_000 });
+    expect(await balances(w)).toMatchObject({ courier_cash: 50_000, merchant_due: 45_000 });
+    const { rows } = await w.owner.query("select status, way from amount_requests");
+    expect(rows).toEqual([{ status: "dropped", way: null }]);
+  });
+
+  test("قبض مبلغاً لم تكن عليه الشحنة أبداً: يصل المشرف ولا يُحسب شيء", async () => {
+    const number = await one();
+    const answers = await send([record({ number, collected: 30_000 })]);
+    expect(outcomes(answers)).toEqual(["supervisor"]);
+    expect(await balances(w)).toEqual({});
+  });
+});

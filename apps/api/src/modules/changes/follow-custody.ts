@@ -15,7 +15,7 @@ import {
 } from "./change-file.ts";
 
 export async function followCustody(tx: Tx, happening: ShipmentHappening): Promise<void> {
-  const { type, before, after } = happening;
+  const { type, before, after, knownAt } = happening;
   if (type === "create" || type === "change") return;
   const open = await openChangesOf(tx, after.id);
   if (open.length === 0) return;
@@ -27,10 +27,10 @@ export async function followCustody(tx: Tx, happening: ShipmentHappening): Promi
     case "start_visit":
     case "fail_attempt":
     case "deliver":
-      refuseWith(open.filter(({ status }) => status === "waiting"));
+      refuseWith(unanswered(open, knownAt));
       return type === "deliver" ? drop(tx, open) : undefined;
     case "postpone":
-      refuseWith(open.filter(({ status }) => status === "waiting"));
+      refuseWith(unanswered(open, knownAt));
       return drop(tx, open.filter(isDate));
     case "set_date":
       return drop(tx, open.filter(isDate));
@@ -74,6 +74,10 @@ async function correct(
 async function drop(tx: Tx, changes: ChangeRow[]): Promise<void> {
   for (const { id } of changes) await endChange(tx, id, "dropped");
 }
+
+/** ما ينتظر جوابه قبل النتيجة. ما طُلب وهاتفه بلا إنترنت لم يصله، فلا يُطالَب به */
+const unanswered = (open: ChangeRow[], knownAt: Date | undefined): ChangeRow[] =>
+  open.filter(({ status, askedAt }) => status === "waiting" && (!knownAt || askedAt <= knownAt));
 
 const REFUSALS = {
   asked: ["change_asked", "تنتظر قرار المتابعة"],

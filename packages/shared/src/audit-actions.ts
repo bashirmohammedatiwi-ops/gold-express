@@ -33,6 +33,7 @@ export const AUDIT_ACTIONS = {
   "courier.leave_removed": "ألغى إجازة مندوب",
   "courier.day_closed": "شهد على إقفال يوم مندوب",
   "courier.day_reopened": "أعاد فتح يوم مندوب",
+  "courier.result_settled": "حسم نتيجة لم تُقبل من هاتف مندوب",
   "cash.courier_closed": "أقفل نقد مندوب",
   "cash.difference_decided": "قرر في فرق نقد",
   "ticket.opened": "سجل تذكرة دعم",

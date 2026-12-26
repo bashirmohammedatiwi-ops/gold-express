@@ -88,7 +88,7 @@ describe("إقفال اليوم", () => {
     await w.accept(courier);
     await w.mustAct(w.cookies.courier, failed, "fail_attempt", { reason: "no_answer" });
     await w.mustAct(w.cookies.courier, refused, "fail_attempt", { reason: "damaged_or_missing" });
-    expect((await w.day(courier)).blockers).toEqual({ result: 1, return: 1, scan: 1 });
+    expect((await w.day(courier)).blockers).toEqual({ result: 1, return: 1, scan: 1, unplaced: 0 });
     expect((await w.closeDay(courier)).json().code).toBe("day_not_ready");
 
     const [kept, noResult, mustReturn] = await keep(failed, untouched, refused);

@@ -15,6 +15,7 @@ import type { ShipmentHappening } from "../../lib/events.ts";
 import { balance, postEntry } from "../../lib/ledger.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { openCashCase } from "../cases/cash-cases.ts";
+import { openCasesOf } from "../cases/shipment-cases.ts";
 import { openClosing } from "../cash/closing-steps.ts";
 import { holdCourier } from "../courier-days/duty.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
@@ -82,6 +83,10 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
   // مال التاجر ثم المندوب، فلا يبدأ عدّ نقده ونحن نغيّر ما عليه
   await lockMerchantMoney(tx, after.merchantId);
   if (after.courierId) await holdCourier(tx, after.courierId);
+  if ((await openCasesOf(tx, after.id, ["cash_surplus"])).length > 0) {
+    const text = "قبض المندوب أكثر من مبلغها، والزيادة أمانة. تُحسم قضيتها أولاً";
+    throw new AppError(409, "deposit_open", text);
+  }
   const due = await elevated(tx, async () => {
     const [row] = await tx
       .select()

@@ -17,6 +17,8 @@ export interface ShipmentHappening {
   actor: Actor | null;
   /** ما كتبه المنفذ، إن كتب */
   note?: string | null;
+  /** لما سجله المندوب بلا إنترنت: ساعة آخر قائمة كانت في هاتفه. ما تغيّر بعدها لم يره */
+  knownAt?: Date | undefined;
   /** null عند الإنشاء */
   before: ShipmentRow | null;
   after: ShipmentRow;

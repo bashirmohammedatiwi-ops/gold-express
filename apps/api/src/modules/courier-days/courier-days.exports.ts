@@ -9,7 +9,9 @@ import {
   formatDate,
   formatDateTime,
   type HeldShipmentRow,
+  OPERATIONS,
   RETURN_REASONS,
+  type UnplacedResult,
 } from "@dahab/shared";
 import { type Column, facts, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
@@ -52,6 +54,14 @@ const HELD: Column<HeldShipmentRow>[] = [
   { label: "تعود لأن", value: (s) => s.mustReturn && RETURN_REASONS[s.mustReturn] },
 ];
 
+const UNPLACED: Column<UnplacedResult>[] = [
+  { label: "رقم الشحنة", kind: "code", value: (r) => r.number },
+  { label: "ما سجله", value: (r) => OPERATIONS[r.result].label },
+  { label: "قبض (د.ع)", kind: "number", value: (r) => r.collected },
+  { label: "متى", kind: "moment", value: (r) => r.happenedAt },
+  { label: "لماذا لم تُقبل", width: 34, value: (r) => r.message },
+];
+
 const LEAVES: Column<CourierLeave>[] = [
   { label: "المندوب", value: (l) => l.courierName },
   { label: "من", value: (l) => formatDate(l.from) },
@@ -80,7 +90,8 @@ export function courierDayExports(
   });
   exporter.route(app, {
     name: "courier-day",
-    permissions: ["branches.read", "couriers.witness", "couriers.supervise"],
+    // المندوب ينزّل قائمته هو
+    permissions: ["branches.read", "couriers.witness", "couriers.supervise", "shipments.carry"],
     query: courierParam,
     read: async (actor, { courierId }) => {
       const day = await days.get(actor, courierId);
@@ -98,6 +109,7 @@ export function courierDayExports(
             ["الشاهد", day.witnessName],
           ]),
           sheet("معه الآن", HELD, day.held),
+          sheet("نتائج تنتظر المشرف", UNPLACED, day.unplaced),
         ],
       };
     },

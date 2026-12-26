@@ -1,6 +1,8 @@
 /** المندوبون: مناطقهم وحمولتهم وإجازاتهم، ويوم كل منهم */
+import { COURIER_RESULTS } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -15,6 +17,7 @@ import {
 import { amount, instant } from "./columns.ts";
 import { areas } from "./merchants.ts";
 import { branches } from "./organization.ts";
+import { shipments } from "./shipments.ts";
 import { users } from "./users.ts";
 
 export const courierSetups = pgTable("courier_setups", {
@@ -91,5 +94,41 @@ export const courierDays = pgTable(
     index("courier_days_branch_idx").on(t.branchId, t.day),
     check("courier_days_other_witness", sql`${t.witnessId} <> ${t.courierId}`),
     check("courier_days_witnessed", sql`(${t.closedAt} is null) = (${t.witnessId} is null)`),
+  ],
+);
+
+/** نتيجة سجلها المندوب بلا إنترنت، ثم وصلت وحال الشحنة لا تقبلها. لا تضيع، ويحسمها المشرف */
+export const unplacedResults = pgTable(
+  "unplaced_results",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    /** رقم الهاتف لها، فلا تُحفظ مرتين */
+    requestId: uuid("request_id").notNull(),
+    courierId: uuid("courier_id")
+      .notNull()
+      .references(() => users.id),
+    branchId: integer("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    shipmentId: bigint("shipment_id", { mode: "number" })
+      .notNull()
+      .references(() => shipments.id),
+    result: text("result", { enum: COURIER_RESULTS }).notNull(),
+    collected: amount("collected"),
+    note: text("note"),
+    happenedAt: instant("happened_at").notNull(),
+    receivedAt: instant("received_at").notNull().defaultNow(),
+    /** لماذا لم تُقبل، كما قرأها المندوب */
+    message: text("message").notNull(),
+    settledAt: instant("settled_at"),
+    settledBy: uuid("settled_by").references(() => users.id),
+    settledByName: text("settled_by_name"),
+    settledNote: text("settled_note"),
+  },
+  (t) => [
+    unique("unplaced_results_request").on(t.requestId),
+    index("unplaced_results_shipment_idx").on(t.shipmentId),
+    index("unplaced_results_open_idx").on(t.courierId).where(sql`${t.settledAt} is null`),
+    check("unplaced_results_settled", sql`(${t.settledAt} is null) = (${t.settledNote} is null)`),
   ],
 );

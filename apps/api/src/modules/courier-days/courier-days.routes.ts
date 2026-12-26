@@ -12,6 +12,8 @@ import {
   idParam,
   leaveBody,
   leaveSchema,
+  settleUnplacedBody,
+  unplacedParam,
 } from "@dahab/shared";
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
@@ -130,6 +132,17 @@ export const courierDaysModule: Module = {
         schema: { params: courierParam, body: acceptDayBody, response: { 200: courierDaySchema } },
       },
       async (request) => days.accept(actorOf(request), request.params.courierId, request.body),
+    );
+    app.post(
+      "/api/couriers/:courierId/day/unplaced/:id/settle",
+      {
+        onRequest: allow("couriers.supervise"),
+        schema: { params: unplacedParam, body: settleUnplacedBody, response: { 200: ok } },
+      },
+      async (request) => {
+        await days.settle(actorOf(request), request.params, request.body.note, metaOf(request));
+        return done;
+      },
     );
     for (const [path, permission] of [
       ["close", "couriers.witness"],

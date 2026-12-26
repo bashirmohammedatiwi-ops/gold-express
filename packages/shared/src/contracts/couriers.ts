@@ -49,6 +49,24 @@ export const heldShipmentSchema = z.object({
 });
 export type HeldShipmentRow = z.infer<typeof heldShipmentSchema>;
 
+/** ما يسجله المندوب عند الزبون. الباقي يُسجل أمام موظف */
+export const COURIER_RESULTS = ["deliver", "fail_attempt", "postpone", "not_reached"] as const;
+export type CourierResult = (typeof COURIER_RESULTS)[number];
+
+/** نتيجة وصلت من هاتف المندوب ولم تقبلها حال الشحنة */
+export const unplacedResultSchema = z.object({
+  id,
+  number: z.string(),
+  result: z.enum(COURIER_RESULTS),
+  collected: z.number().int().nullable(),
+  happenedAt: z.string(),
+  receivedAt: z.string(),
+  message: z.string(),
+});
+export type UnplacedResult = z.infer<typeof unplacedResultSchema>;
+export const unplacedParam = z.object({ courierId: z.uuid(), id: z.coerce.number().int() });
+export const settleUnplacedBody = z.object({ note: optionalText(400) });
+
 export const courierDaySchema = z.object({
   courierId: z.uuid(),
   courierName: z.string(),
@@ -69,8 +87,11 @@ export const courierDaySchema = z.object({
     result: z.number().int(),
     return: z.number().int(),
     scan: z.number().int(),
+    unplaced: z.number().int(),
   }),
   held: z.array(heldShipmentSchema),
+  /** نتائج من هاتفه لم تقبلها حال الشحنة، وتنتظر المشرف */
+  unplaced: z.array(unplacedResultSchema),
 });
 export type CourierDay = z.infer<typeof courierDaySchema>;
 

@@ -61,6 +61,7 @@ export const reversed = (lines: readonly Line[]): Line[] =>
 
 export const ENTRY_KINDS = {
   delivery: "تسليم",
+  collected_extra: "زيادة قبضها المندوب لصاحبها",
   delivery_undone: "إلغاء تسليم قبل إقفال النقد",
   delivery_cancelled: "إلغاء تسليم بعد إقفال النقد",
   return_fee: "أجرة راجع",
@@ -138,6 +139,12 @@ export const deliveryLines = (d: Delivery): Line[] =>
     { account: "commission_expense", branchId: d.branchId, change: d.commission },
     { account: "courier_commission", userId: d.courierId, change: d.commission },
   ]);
+
+/** ت8 أ: قبض المبلغ القديم بعد أن خُفّض وهو لا يعلم. الزيادة على ذمته حتى يسلّمها، وهي للزبون */
+export const extraCollectedLines = (branchId: number, courierId: string, extra: number): Line[] => [
+  { account: "courier_cash", userId: courierId, change: extra },
+  { account: "customer_deposit", branchId, change: extra },
+];
 
 /** ت12: النقد الذي سُجل يصير أمانة حتى يُعرف من دفعه. commission عمولة لم تُدفع بعد، ت13 */
 export const cancelledDeliveryLines = (d: Delivery): Line[] =>

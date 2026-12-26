@@ -2,7 +2,7 @@
 import type { Change } from "./audit-text.ts";
 import type { ShipmentEvent, ShipmentSummary } from "./contracts/shipments.ts";
 import { CALL_RESULTS, type CallParty, type CallResult } from "./follow-ups.ts";
-import { formatDate, formatNumber } from "./format.ts";
+import { formatDate, formatDateTime, formatNumber } from "./format.ts";
 import { GOVERNORATES, type Governorate } from "./governorates.ts";
 import { OPERATIONS } from "./shipment.ts";
 
@@ -34,7 +34,9 @@ export function shipmentEventLabel({
   if (type === "change") return "تغيير بطلب صاحبها";
   if (type === "change_answer") return "جواب من بيده الشحنة";
   const { label } = OPERATIONS[type];
-  return details?.offHours ? `${label} خارج الدوام` : label;
+  const text = details?.offHours ? `${label} خارج الدوام` : label;
+  // سجلها المندوب بلا إنترنت، ووصلت بعد ذلك
+  return details?.happenedAt ? `${text}، حدث ${formatDateTime(String(details.happenedAt))}` : text;
 }
 
 /** «اتصال بالزبون: لم يرد»، ومعه الموعد إذا ثُبّت */

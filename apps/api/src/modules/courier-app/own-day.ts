@@ -1,0 +1,194 @@
+/** يوم المندوب كما يحمله هاتفه: كل ما بعهدته وما يحتاجه عند كل باب */
+import {
+  type CourierAppDay,
+  type CourierStop,
+  isDueToday,
+  mustReturn,
+  postponeUntil,
+  type StopState,
+  shipmentValue,
+} from "@dahab/shared";
+import { and, count, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
+import {
+  amountRequests,
+  branches,
+  merchantDues,
+  shipmentChanges,
+  shipments,
+} from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { balance } from "../../lib/ledger.ts";
+import { isLate } from "../amounts/amount-file.ts";
+import {
+  type CourierAtWork,
+  courierNow,
+  type HeldRow,
+  heldBy,
+  heldOf,
+  isListed,
+  isOffered,
+  viewHeld,
+} from "../courier-days/held.ts";
+import { hasResult, type ShipmentRow } from "../shipments/shipment-row.ts";
+
+type ByShipment<T> = Map<number, T[]>;
+
+export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
+  // قبل القراءة: ما يتغير أثناءها يُعد مما لم يصل الهاتف
+  const at = new Date();
+  const courier = await courierNow(tx, actor.id);
+  const { day, place } = courier;
+  const rows = (await heldBy(tx, eq(shipments.holderUserId, actor.id))).filter(
+    ({ isMissing }) => !isMissing,
+  );
+  const ids = rows.map(({ row }) => row.id);
+  const changes = await changesOf(tx, ids);
+  const asked = await askedAmountsOf(tx, actor, ids);
+  const offered = day?.closedAt ? [] : rows.filter(({ row }) => isOffered(row, courier));
+  const fresh = offered.filter(({ row }) => isListed(row, courier)).length;
+  const stops = rows.map((held) => ({
+    ...stopOf(held, courier),
+    changes: (changes.get(held.row.id) ?? []).map(viewChange),
+    askedAmount: viewAsked(held.row, asked.get(held.row.id)?.[0]),
+  }));
+  return {
+    at: at.toISOString(),
+    courierId: courier.id,
+    courierName: courier.fullName,
+    ...(await branchOf(tx, courier.branchId)),
+    day: place.today,
+    state: day?.closedAt ? "closed" : day?.acceptedAt ? "working" : "not_started",
+    offer: {
+      fresh,
+      kept: offered.length - fresh,
+      amount: offered.reduce((sum, { row }) => sum + row.codAmount, 0),
+    },
+    delivered: day ? await deliveredSince(tx, courier.id, day.startedAt) : 0,
+    notDelivered: rows.filter(({ row }) => isListed(row, courier) && hasFailedVisit(row)).length,
+    cash: await balance(tx, "courier_cash", { userId: courier.id }),
+    maxVisits: place.rules.maxVisits,
+    stops,
+  };
+}
+
+const hasFailedVisit = (row: ShipmentRow): boolean => row.attemptFailedAt !== null;
+
+function stateOf(row: ShipmentRow, courier: CourierAtWork): StopState {
+  if (courier.day?.closedAt) return isDueToday(heldOf(row), courier.place) ? "visited" : "later";
+  if (row.returnDecidedAt || row.direction === "return") return "returning";
+  if (isOffered(row, courier)) return "offered";
+  if (hasResult(row)) return row.postponedTo && !isListed(row, courier) ? "later" : "visited";
+  return "to_visit";
+}
+
+function stopOf(
+  held: HeldRow,
+  courier: CourierAtWork,
+): Omit<CourierStop, "changes" | "askedAmount"> {
+  const { row, areaName } = held;
+  const { dayNumber } = viewHeld(held, courier);
+  const state = stateOf(row, courier);
+  return {
+    number: row.number,
+    state,
+    merchantName: row.merchantName,
+    storeName: row.storeName,
+    recipientName: row.recipientName,
+    phone: row.recipientPhone,
+    phone2: row.recipientPhone2,
+    governorate: row.governorate,
+    areaName,
+    address: row.address,
+    notes: row.notes,
+    description: row.description,
+    pieces: row.pieces,
+    allowOpen: row.allowOpen,
+    codAmount: row.codAmount,
+    value: shipmentValue(row),
+    // ما بقي من يوم سابق ولم يوافق عليه بعد تبدأ زيارته بموافقته
+    visit: row.attempts + (state === "offered" && !isListed(row, courier) ? 1 : 0),
+    isFromBefore: dayNumber > 1,
+    dayNumber,
+    failureReason: row.failureReason,
+    postponedTo: row.postponedTo,
+    postponeUntil: postponeUntil(row, courier.place),
+    returnReason: hasResult(row) ? mustReturn(heldOf(row), courier, courier.place) : null,
+  };
+}
+
+/** ما ينتظر جوابه هو. ما ينتظر المتابعة يصله عندما يُنفذ */
+async function changesOf(tx: Tx, ids: number[]) {
+  if (ids.length === 0) return new Map() as ByShipment<typeof shipmentChanges.$inferSelect>;
+  const rows = await tx
+    .select()
+    .from(shipmentChanges)
+    .where(and(inArray(shipmentChanges.shipmentId, ids), eq(shipmentChanges.status, "waiting")))
+    .orderBy(shipmentChanges.id);
+  return Map.groupBy(rows, ({ shipmentId }) => shipmentId);
+}
+
+const viewChange = ({
+  id,
+  kind,
+  before,
+  after,
+  dueAt,
+}: typeof shipmentChanges.$inferSelect): CourierStop["changes"][number] => ({
+  id,
+  kind,
+  before,
+  after,
+  dueAt: dueAt?.toISOString() ?? null,
+});
+
+/** الأحدث أولاً */
+async function askedAmountsOf(tx: Tx, { id }: Actor, ids: number[]) {
+  if (ids.length === 0) return new Map() as ByShipment<typeof amountRequests.$inferSelect>;
+  const rows = await tx
+    .select()
+    .from(amountRequests)
+    .where(and(inArray(amountRequests.shipmentId, ids), eq(amountRequests.askedBy, id)))
+    .orderBy(desc(amountRequests.id));
+  return Map.groupBy(rows, ({ shipmentId }) => shipmentId);
+}
+
+/** طلب زيارة سابقة لا يخص هذه */
+function viewAsked(
+  { listedAt }: ShipmentRow,
+  request: typeof amountRequests.$inferSelect | undefined,
+): CourierStop["askedAmount"] {
+  if (!request || (listedAt && request.askedAt < listedAt)) return null;
+  return {
+    amount: request.after,
+    status: isLate(request) ? "expired" : request.status,
+    dueAt: request.dueAt?.toISOString() ?? null,
+  };
+}
+
+async function deliveredSince(tx: Tx, courierId: string, since: Date): Promise<number> {
+  const { delivered } = onlyRow(
+    await elevated(tx, () =>
+      tx
+        .select({ delivered: count() })
+        .from(merchantDues)
+        .where(
+          and(
+            eq(merchantDues.courierId, courierId),
+            eq(merchantDues.kind, "delivery"),
+            isNull(merchantDues.voidAt),
+            gte(merchantDues.at, since),
+          ),
+        ),
+    ),
+  );
+  return delivered;
+}
+
+const branchOf = async (tx: Tx, id: number) =>
+  onlyRow(
+    await tx
+      .select({ branchName: branches.name, branchPhone: branches.phone })
+      .from(branches)
+      .where(eq(branches.id, id)),
+  );

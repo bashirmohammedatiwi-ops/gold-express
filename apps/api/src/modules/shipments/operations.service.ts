@@ -147,6 +147,7 @@ export class OperationsService {
       at: step.now,
       actor,
       note: input.note ?? null,
+      knownAt: input.offline?.knownAt,
       before: row,
       after,
     });
