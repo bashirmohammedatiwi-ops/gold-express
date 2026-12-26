@@ -61,6 +61,7 @@ export const publicApiModule: Module = {
     app.register(
       async (v1: App) => {
         v1.setErrorHandler(sendProblem);
+        acceptEmptyJson(v1);
         v1.setNotFoundHandler((_request, reply) =>
           reply.status(404).send(bodyOf(new ApiProblem(404, "not_found"))),
         );
@@ -86,3 +87,12 @@ export const publicApiModule: Module = {
     );
   },
 };
+
+/** مكتبات كثيرة ترسل نوع JSON مع كل طلب، ولو كان إلغاءً بلا جسم */
+function acceptEmptyJson(v1: App): void {
+  const parse = v1.getDefaultJsonParser("error", "error");
+  v1.removeContentTypeParser("application/json");
+  v1.addContentTypeParser("application/json", { parseAs: "string" }, (request, body, done) =>
+    body === "" ? done(null, undefined) : parse(request, body as string, done),
+  );
+}

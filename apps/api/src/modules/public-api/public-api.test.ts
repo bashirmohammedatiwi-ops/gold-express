@@ -170,6 +170,18 @@ describe("بعد الإنشاء", () => {
     expect([status, body.error.code]).toEqual([409, "already_picked_up"]);
   });
 
+  test("نوع JSON بلا جسم: الإلغاء يُقبل، والإنشاء يُرد بسببه", async () => {
+    const { number } = await make();
+    const empty = (url: string) =>
+      b.app.inject({
+        ...{ method: "POST", url: `/v1/shipments${url}`, payload: "" },
+        headers: { authorization: `Bearer ${live}`, "content-type": "application/json" },
+      });
+    expect((await empty(`/${number}/cancel`)).json().status).toBe("cancelled");
+    const refused = await empty("");
+    expect([refused.statusCode, refused.json().error.code]).toEqual([422, "wrong_type"]);
+  });
+
   test("ملصقها PDF", async () => {
     const { number } = await make();
     const res = await b.app.inject({
