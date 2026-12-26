@@ -21,18 +21,7 @@ class ClosedDay extends ConsumerWidget {
     actions: [DayDownload(day.server.courierId)],
     onRefresh: ref.read(daySyncProvider.notifier).now,
     children: [
-      if (day.server.cashClosing?.canAnswer ?? false)
-        AppCard(
-          tone: CardTone.waiting,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          children: [
-            LineRow(
-              title: 'في نقدك فرق ينتظر جوابك',
-              note: 'أجب قبل أن يُقفل بحضور المشرف',
-              onTap: () => context.go('/closing'),
-            ),
-          ],
-        ),
+      ?_cash(context),
       AppCard(
         children: [
           Text(
@@ -45,4 +34,28 @@ class ClosedDay extends ConsumerWidget {
       if (day.stops.isNotEmpty) VisitedRows(day.stops),
     ],
   );
+
+  /// يومه في التوصيل انتهى، ونقده لم ينتهِ بعد
+  Widget? _cash(BuildContext context) {
+    final CourierDay(:cashClosing, :cash, :commission) = day.server;
+    final (title, note) = switch (cashClosing) {
+      null when cash != 0 => (
+        'سلّم نقدك للمحاسب',
+        commission > 0
+            ? '${formatNumber(cash - commission)} بعد أن تأخذ عمولتك'
+            : formatNumber(cash),
+      ),
+      OwnCashClosing(canAnswer: true) => (
+        'في نقدك فرق ينتظر جوابك',
+        'أجب قبل أن يُقفل بحضور المشرف',
+      ),
+      _ => (null, null),
+    };
+    if (title == null) return null;
+    return AppCard(
+      tone: CardTone.waiting,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      children: [LineRow(title: title, note: note, onTap: () => context.go('/closing'))],
+    );
+  }
 }

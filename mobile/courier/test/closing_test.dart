@@ -191,4 +191,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('أُقفل يومك'), findsOneWidget);
   });
+
+  testWidgets('من فتح تطبيقه بعد الإقفال يعرف أن نقده ما زال عليه', (tester) async {
+    await openDay(tester, day([], state: 'closed', over: {'cash': 75000, 'commission': 3000}));
+    expect(find.text('72,000 بعد أن تأخذ عمولتك'), findsOneWidget);
+    await tester.tap(find.text('سلّم نقدك للمحاسب'));
+    await tester.pumpAndSettle();
+    expect(find.text('سلّم للمحاسب'), findsOneWidget);
+  });
 }
