@@ -53,6 +53,7 @@ test("زبونة تعرفها المنظومة: يمتلئ عنوانها بضغ
   await clerk.sees(/استلم 5 من 8/);
   await clerk.shot("customer-amount");
   await clerk.back();
+  await clerk.sees("التالي: المبلغ");
   await clerk.back();
   await clerk.writeToNext("هاتف الزبون", "07705550122");
   await clerk.sees("زبون مسجل عندنا");
