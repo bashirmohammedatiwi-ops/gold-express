@@ -26,7 +26,7 @@ export function ShipmentSearch() {
   }, []);
 
   return (
-    <search className="max-lg:order-last max-lg:w-full lg:w-96 lg:shrink">
+    <search className="max-lg:order-last max-lg:w-full lg:min-w-0 lg:max-w-96 lg:grow-9 lg:basis-52">
       <form
         onSubmit={(event) => {
           event.preventDefault();

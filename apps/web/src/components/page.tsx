@@ -51,7 +51,7 @@ export function Page({
     <div className={clsx("min-h-full", isWork ? "bg-sand" : "max-lg:bg-sand")}>
       <header className={clsx("flex flex-col gap-5 bg-hero on-blue px-4 py-4.5 lg:px-7", lap.head)}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          {/* اسم طويل ينزل البحث تحته، ولا يُكسر في عمود ضيق */}
+          {/* البحث يضيق أولاً، ثم ينزل تحت الاسم. والاسم لا يُكسر في عمود ضيق */}
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:basis-72">
             {back && (
               <Link
