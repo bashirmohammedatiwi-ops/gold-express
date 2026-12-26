@@ -59,6 +59,7 @@ final class Api {
 				'redirection' => 0,
 				'headers'     => array(
 					'Authorization' => 'Bearer ' . $this->key,
+					// ولو بلا جسم، فـcURL يكتب مكانه نوع النماذج ويرفضه السيرفر.
 					'Content-Type'  => 'application/json',
 				),
 				'body'        => null === $body ? null : wp_json_encode( $body ),

@@ -15,6 +15,9 @@ final class Places {
 	public static function register(): void {
 		add_filter( 'woocommerce_states', array( self::class, 'add_provinces' ) );
 		add_filter( 'woocommerce_get_country_locale', array( self::class, 'describe_address' ) );
+		foreach ( array( 'option_', 'default_option_' ) as $moment ) {
+			add_filter( $moment . 'woocommerce_checkout_phone_field', array( self::class, 'require_phone' ) );
+		}
 		add_action( 'rest_api_init', array( self::class, 'add_route' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'add_script' ) );
 	}
@@ -57,6 +60,12 @@ final class Places {
 
 		$locale[ Provinces::COUNTRY ] = array_replace_recursive( $locale[ Provinces::COUNTRY ] ?? array(), $ours );
 		return $locale;
+	}
+
+	/** ووكومرس يجعله اختيارياً في المتاجر الجديدة، والمندوب لا يصل بلا اتصال */
+	public static function require_phone( mixed $rule ): mixed {
+		$is_iraqi = str_starts_with( (string) get_option( 'woocommerce_default_country' ), Provinces::COUNTRY );
+		return $is_iraqi ? 'required' : $rule;
 	}
 
 	public static function add_route(): void {
