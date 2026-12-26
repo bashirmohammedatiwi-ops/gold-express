@@ -150,13 +150,22 @@ const dueKeys = (db: Db, busy: number[], most: number): Promise<number[]> =>
     return rows.map(({ key_id }) => key_id);
   });
 
-/** null إذا لم يبق ما يُرسل الآن. materialized: بدونها قد تعيد القاعدة قراءة الدفعة، فتأخذ أكثر منها */
+/**
+ * null إذا لم يبق ما يُرسل الآن. ما بعد الأول من أحداث الشحنة ينتظر حتى نجرّب إرسال الأول، فتصل
+ * بترتيبها ما دام السيرفر يستقبل. materialized: بدونها قد تعيد القاعدة قراءة الدفعة، فتأخذ أكثر منها.
+ */
 const take = (db: Db, keyId: number): Promise<{ webhook: Webhook; jobs: Job[] } | null> =>
   db.asSystem(async (tx) => {
     const { rows } = await tx.execute<{ id: string }>(sql`
       with due as materialized (
-        select d.id from webhook_deliveries d join webhooks w on w.key_id = d.key_id
+        select d.id from webhook_deliveries d
+        join webhooks w on w.key_id = d.key_id
+        join api_events e on e.id = d.event_id
         where d.key_id = ${keyId} and ${CAN_SEND} and d.status = 'waiting' and d.next_at <= now()
+          and not exists (
+            select 1 from webhook_deliveries p join api_events before on before.id = p.event_id
+            where p.key_id = d.key_id and p.status = 'waiting' and p.error is null
+              and p.id < d.id and before.data ->> 'number' = e.data ->> 'number')
         order by d.next_at, d.id
         limit (select case when failures >= ${OUTAGE_FAILURES} then 1 else ${AT_ONCE} end
           from webhooks where key_id = ${keyId})
