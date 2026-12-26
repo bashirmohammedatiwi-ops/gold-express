@@ -13,6 +13,7 @@ import {
   ownHandoverListSchema,
   ownHandoverSchema,
   ownHandoverWorkSchema,
+  ownParcelSchema,
   ownPickupBody,
   pickupBody,
   pickupCountBody,
@@ -21,7 +22,9 @@ import {
   pickupListSchema,
   pickupMissBody,
   pickupTimeBody,
+  readyParcelsQuery,
 } from "@dahab/shared";
+import { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
@@ -31,6 +34,7 @@ import { listHandovers } from "./handover-view.ts";
 import { handoverExports, ownHandoverExports } from "./handovers.exports.ts";
 import { HandoversService } from "./handovers.service.ts";
 import { OwnHandoversService } from "./own-handovers.service.ts";
+import { readyParcels } from "./own-parcels.ts";
 import { pickupCheckRoutes } from "./pickup-checks.routes.ts";
 import { followHandover } from "./pickup-checks.ts";
 import { listPickups } from "./pickup-view.ts";
@@ -49,7 +53,7 @@ export const handoversModule: Module = {
     const own = new OwnHandoversService(db, operations);
     branchRoutes(app, db, pickups, handovers);
     courierRoutes(app, pickups, handovers);
-    ownRoutes(app, pickups, own);
+    ownRoutes(app, db, pickups, own);
     pickupCheckRoutes(app, db, handovers);
     handoverExports(app, exporter, db, handovers);
     ownHandoverExports(app, memberExporter, own);
@@ -195,13 +199,21 @@ function courierRoutes(app: App, pickups: PickupsService, handovers: HandoversSe
   );
 }
 
-function ownRoutes(app: App, pickups: PickupsService, own: OwnHandoversService) {
+function ownRoutes(app: App, db: Db, pickups: PickupsService, own: OwnHandoversService) {
   const hands = allowMember("shipments.handover");
   const base = "/api/merchant-app";
   app.get(
     `${base}/handover-work`,
     { onRequest: hands, schema: { response: { 200: ownHandoverWorkSchema } } },
     async (request) => own.work(memberOf(request)),
+  );
+  app.get(
+    `${base}/ready-parcels`,
+    {
+      onRequest: hands,
+      schema: { querystring: readyParcelsQuery, response: { 200: z.array(ownParcelSchema) } },
+    },
+    async (request) => readyParcels(db, memberOf(request), request.query.storeId ?? null),
   );
   app.post(
     `${base}/pickups`,

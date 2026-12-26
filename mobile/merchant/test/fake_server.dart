@@ -40,6 +40,9 @@ class FakeServer {
   /// ما تلتقطه الكاميرا بالترتيب
   final List<TakenPhoto> camera = [];
 
+  /// ما تقرؤه الكاميرا الآن
+  String label = '';
+
   /// ما يختاره من ملفات هاتفه بالترتيب
   final List<ChosenFile> files = [];
 
@@ -81,6 +84,9 @@ class FakeServer {
       ),
       chooseFileProvider.overrideWithValue(() async => files.removeAt(0)),
       takePhotoProvider.overrideWithValue((_) async => camera.removeAt(0)),
+      cameraProvider.overrideWithValue(
+        (onCode) => TextButton(onPressed: () => onCode(label), child: const Text('أمام الكاميرا')),
+      ),
     ],
     child: const MerchantApp(),
   );
@@ -263,6 +269,8 @@ Json shipmentFile({String number = '260000001', Json over = const {}}) => {
   'mayEdit': true,
   'mayReport': false,
   'mayPrint': true,
+  'photos': <Json>[],
+  'mayPhoto': false,
   'changes': <Json>[],
   'options': <Json>[],
   'dates': {'from': '2026-12-27', 'until': '2027-01-02'},
@@ -376,10 +384,12 @@ Json handoverRow({String kind = 'pickup', String status = 'confirming', Json ove
   'objectBy': null,
   ...over,
 };
+Json parcel(String number, String name, {String? reference, int pieces = 1}) => {
+  ...{'number': number, 'recipientName': name, 'areaName': 'الزبير', 'pieces': pieces},
+  'codes': [number, ?reference],
+};
 Json handoverItem(String number, String name, {String? flaw}) => {
-  'number': number,
-  'recipientName': name,
-  'areaName': 'الزبير',
+  ...parcel(number, name),
   'codAmount': 45000,
   'flaw': flaw,
   'note': null,

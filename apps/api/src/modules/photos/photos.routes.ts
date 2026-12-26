@@ -52,7 +52,8 @@ export const photosModule: Module = {
     app.get(
       "/api/merchant-app/photos/:id",
       {
-        onRequest: allowMember("tickets.open", "claims.open", "money.use", "shipments.handover"),
+        // القاعدة تعطيه صور شحناته وطلباته وحدها
+        onRequest: allowMember("shipments.read", "tickets.open", "claims.open", "money.use"),
         schema: { params: idParam, querystring: photoFileQuery },
       },
       async (request, reply) =>

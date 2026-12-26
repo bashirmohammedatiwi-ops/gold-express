@@ -19,6 +19,7 @@ import {
   text,
 } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
+import { photoSchema } from "./photos.ts";
 import { shipmentCreateBody } from "./shipments.ts";
 
 const fields = shipmentCreateBody.omit({ requestId: true, merchantId: true, reference: true });
@@ -167,6 +168,9 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
   mayReport: z.boolean(),
   /** لم نستلمها بعد، فعليها ملصق يُطبع */
   mayPrint: z.boolean(),
+  /** ما صوّره من الطرد قبل أن يسلّمه، وهل يضيف صورة الآن */
+  photos: z.array(photoSchema),
+  mayPhoto: z.boolean(),
   /** ما لم ينتهِ من التغييرات، وآخر ما تعذر منها */
   changes: z.array(ownChangeSchema),
   /** ما يستطيع طلبه الآن. فارغة لمن لا يطلب، ولمن يعدّلها بنفسه */
@@ -180,6 +184,8 @@ export const ownShipmentListQuery = z.object({
   view: z.enum(OWN_VIEW_CODES).default("running"),
   /** اسم الزبون أو هاتفه أو رقم الشحنة. معه لا يُنظر إلى view */
   q: searchText,
+  /** ما قرأته كاميرته من الملصق أو الوصل. معه تُعاد شحنات هذا الرقم وحدها */
+  code: text(120).optional(),
   cursor: z.coerce.number().int().positive().optional(),
 });
 export const ownShipmentListSchema = z.object({

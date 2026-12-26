@@ -14,6 +14,7 @@ import {
   type OwnShipmentStep,
   type OwnShipmentSummary,
   ownState,
+  PHOTO_LIMITS,
 } from "@dahab/shared";
 import { and, asc, eq, gte, type SQL, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
@@ -24,6 +25,7 @@ import { branchNameOf, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
 import { needsAmountAnswer, ownAmountOf } from "../amounts/own-amount-view.ts";
 import { ownChangesOf } from "../changes/own-change-view.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { parcelPhotosOf } from "./parcel-photos.ts";
 
 export const IS_COMING_BACK = sql`(${shipments.direction} = 'return'
   or ${shipments.returnDecidedAt} is not null)`;
@@ -162,6 +164,8 @@ export async function viewOwnShipment(
   const { row } = found;
   const summary = toOwnSummary(found);
   const fee = memberCan(member, "fee.read") ? row.fee : null;
+  const mayPrint = row.status === "new" && PRINTERS.some((power) => memberCan(member, power));
+  const taken = await parcelPhotosOf(tx, row.id);
   return {
     ...summary,
     storeId: row.storeId,
@@ -186,7 +190,9 @@ export async function viewOwnShipment(
     }),
     mayEdit: mayEdit(member, row),
     mayReport: isWithUs(row.status) && mayReportShipment(member),
-    mayPrint: row.status === "new" && PRINTERS.some((power) => memberCan(member, power)),
+    mayPrint,
+    photos: taken,
+    mayPhoto: mayPrint && taken.length < PHOTO_LIMITS.perParcel,
     ...(await ownChangesOf(tx, member, row, mayEdit(member, row))),
     amount: await ownAmountOf(tx, member, row),
   };

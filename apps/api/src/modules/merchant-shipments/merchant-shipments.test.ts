@@ -84,6 +84,17 @@ afterAll(async () => {
   await b.close();
 });
 
+test("ما قرأته الكاميرا يفتح شحنة هذا الرقم وحدها، بملصقنا أو بوصله", async () => {
+  const { number } = await create(owner, { reference: "77100" });
+  await create(owner, { reference: "771009" });
+  const read = (code: string, by = owner) => numbers(by, `code=${encodeURIComponent(code)}`);
+  expect(await read(number)).toEqual([number]);
+  expect(await read("77100")).toEqual([number]);
+  expect(await read("مريم حسن")).toEqual([]);
+  // متجرها غير متجره
+  expect(await read(number, viewer)).toEqual([]);
+});
+
 describe("الإنشاء", () => {
   test("شحنة من التطبيق تصل فرع المتجر بسعرها، وفيها اسم من أنشأها", async () => {
     const made = await create(manager);

@@ -26,6 +26,8 @@ import 'money/old_balance_screen.dart';
 import 'money/place_screen.dart';
 import 'money/statement_screen.dart';
 import 'money/statements_screen.dart';
+import 'scan/count_screens.dart';
+import 'scan/find_screen.dart';
 import 'session/gate.dart';
 import 'session/me.dart';
 import 'shipments/edit_shipment_screen.dart';
@@ -60,12 +62,30 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/batch',
             builder: (context, state) =>
                 BatchScreen(storeId: int.tryParse(state.uri.queryParameters['store'] ?? '')),
+            routes: [
+              GoRoute(
+                path: 'count',
+                builder: (context, state) => ReadyCountScreen(
+                  storeId: int.tryParse(state.uri.queryParameters['store'] ?? ''),
+                ),
+              ),
+            ],
           ),
+          GoRoute(path: '/scan', builder: (context, state) => const FindScreen()),
           GoRoute(
             path: '/handovers',
             builder: (context, state) => const HandoversScreen(),
             routes: [
-              GoRoute(path: ':id', builder: (context, state) => HandoverScreen(_id(state) ?? 0)),
+              GoRoute(
+                path: ':id',
+                builder: (context, state) => HandoverScreen(_id(state) ?? 0),
+                routes: [
+                  GoRoute(
+                    path: 'count',
+                    builder: (context, state) => HandoverCountScreen(_id(state) ?? 0),
+                  ),
+                ],
+              ),
             ],
           ),
           // من «شحنة جديدة»، وتغطي أقسام الأسفل

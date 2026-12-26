@@ -131,10 +131,9 @@ describe("فرع كامل", () => {
     const [trip] = await rows("select * from trips where id = $1", [road.trip_id]);
     expect(trip).toMatchObject({ status: "on_road", to_branch_id: n.b.basra.id });
     expect(await rows("select 1 from api_events")).toEqual([]);
-    const { rows: branch } = await n.b.owner.query(
-      "select stage from branches where id = $1",
-      [n.branchId],
-    );
+    const { rows: branch } = await n.b.owner.query("select stage from branches where id = $1", [
+      n.branchId,
+    ]);
     expect(branch).toEqual([{ stage: "working" }]);
   });
 
@@ -253,9 +252,7 @@ describe("الملفات", () => {
   });
 
   test("ن11: رقم في ملفي فرعين، ولو رُفعا معاً", async () => {
-    await n.b.owner.query("update branches set stage = 'handover' where id = $1", [
-      n.b.mosul.id,
-    ]);
+    await n.b.owner.query("update branches set stage = 'handover' where id = $1", [n.b.mosul.id]);
     const other = await n.b.signIn(
       await n.b.addPerson("accountant", "branch", { branchId: n.b.mosul.id }),
     );
@@ -279,9 +276,7 @@ describe("الملفات", () => {
     expect(late.problem).toMatch(/مستعمل في ملف فرع (كربلاء|الموصل)/);
     await drop(first);
     await n.b.must(n.b.cookies.admin, "DELETE", `/api/openings/${second.id}`);
-    await n.b.owner.query("update branches set stage = 'working' where id = $1", [
-      n.b.mosul.id,
-    ]);
+    await n.b.owner.query("update branches set stage = 'working' where id = $1", [n.b.mosul.id]);
   });
 });
 

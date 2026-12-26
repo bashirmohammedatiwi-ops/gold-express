@@ -1,11 +1,12 @@
+import type { OwnParcel, OwnShipmentList } from "@dahab/shared";
 import { expect, test } from "@playwright/test";
 import { courierDoubtsPacking } from "./office.ts";
-import { PACKER, Phone, STORE_MANAGER } from "./phone.ts";
+import { OWNER, PACKER, Phone, STORE_MANAGER } from "./phone.ts";
 
 test("موظف التجهيز يؤكد العدد، ويستلم راجعاً فيه تالفة، ويطلب المندوب لما بقي", async ({
   browser,
 }) => {
-  const packer = await Phone.signedIn(browser, PACKER);
+  const packer = await Phone.signedIn(browser, PACKER, { hasCamera: true });
   await packer.sees("عملك اليوم");
   await packer.shot("work");
 
@@ -32,6 +33,7 @@ test("موظف التجهيز يؤكد العدد، ويستلم راجعاً ف
 
   await packer.tap("جهّزها");
   await packer.shot("batch");
+  await countsReady(packer);
   await packer.tap(/صباحاً|بعد الظهر|مساءً/);
   await packer.tap("اطلب المندوب");
   await packer.sees(/المندوب يأتيك/);
@@ -40,6 +42,40 @@ test("موظف التجهيز يؤكد العدد، ويستلم راجعاً ف
   await packer.sees("لا شيء ينتظرك الآن");
   await packer.shot("work-done");
   await expect(packer.page.getByRole("button", { name: "جديدة" })).toHaveCount(0);
+});
+
+/** قبل المندوب: يمسح ما غلّفه، ويصوّر واحداً */
+async function countsReady(packer: Phone): Promise<void> {
+  const reading = packer.page.waitForResponse(/ready-parcels/);
+  await packer.tap("عدّها بالكاميرا");
+  const [first, second] = (await (await reading).json()) as OwnParcel[];
+  await packer.sees("من 2");
+  await packer.seesLabel(first?.number ?? "");
+  await packer.sees("لم تُمسح (1)");
+  await packer.shot("count-ready");
+  await packer.choosesPhoto(/^صوّر طرد/, "box.jpg");
+  await packer.sees("حُفظت الصورة");
+  await packer.seesLabel(second?.number ?? "");
+  await packer.sees("عددتها كلها، ولا ينقصك شيء.");
+  await packer.shot("count-ready-done");
+  await packer.tap("تم");
+}
+
+test("صاحب الحساب يمسح طرداً فتُفتح شحنته، ويصوّره", async ({ browser }) => {
+  const owner = await Phone.signedIn(browser, OWNER, { hasCamera: true });
+  await owner.tap("شحناتي");
+  await owner.shot("orders-scan");
+  const listed = await owner.page.request.get("/api/merchant-app/shipments?view=running");
+  const { items } = (await listed.json()) as OwnShipmentList;
+  const ready = items.find(({ title }) => title === "جاهزة للاستلام");
+  await owner.tap("امسح شحنة");
+  await owner.sees(/وجّه الكاميرا/);
+  await owner.shot("scan-find");
+  await owner.seesLabel(ready?.number ?? "");
+  await owner.sees("صورة الطرد");
+  await owner.choosesPhoto("صوّر الطرد", "box.jpg");
+  await owner.sees("صورته قبل التسليم لنا");
+  await owner.shot("parcel-photo");
 });
 
 test("مدير المتجر يجد طلب المندوب في الرئيسية، والسندات في حسابه", async ({ browser }) => {

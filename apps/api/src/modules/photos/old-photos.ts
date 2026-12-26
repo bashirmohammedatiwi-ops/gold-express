@@ -40,9 +40,10 @@ const OLD = sql`
         or t.closed_at > now() - make_interval(days => ${ticketDays})
         or c.closed_at > now() - make_interval(days => ${caseDays})))
     and not exists (
-      select 1 from shipment_photos sp
-      join shipments s on s.id = sp.shipment_id
-      where sp.photo_id = p.id and (
+      select 1 from shipments s
+      where s.id in (
+        select shipment_id from shipment_photos where photo_id = p.id
+        union all select shipment_id from parcel_photos where photo_id = p.id) and (
         s.status not in ('delivered', 'partially_delivered', 'returned', 'lost', 'cancelled')
         or s.status_changed_at > now() - make_interval(days => ${shipmentDays})
         or exists (

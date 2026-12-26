@@ -8,6 +8,7 @@ import type {
   OwnHandover,
   OwnHandoverList,
   OwnHandoverWork,
+  OwnParcel,
   OwnShipment,
   PickupList,
 } from "@dahab/shared";
@@ -215,6 +216,24 @@ describe("طلب المندوب", () => {
 });
 
 describe("العد عند التاجر", () => {
+  test("يعدّ طروده بكاميرته: ما جُهز في متجره وحده، وبكل رقم عليه", async () => {
+    const number = await create();
+    const away = await create(mansour);
+    await b.owner.query("update shipments set reference = 'inv 7', pieces = 2 where number = $1", [
+      number,
+    ]);
+    const ready = await packing.must<OwnParcel[]>("GET", `ready-parcels?storeId=${karrada}`);
+    expect(ready.find((one) => one.number === number)).toMatchObject({
+      ...{ recipientName: "رنا جبار", pieces: 2, codes: [number, "INV7"] },
+    });
+    expect(ready.map((one) => one.number)).not.toContain(away);
+    expect(ready).toHaveLength((await placeOf(packing, karrada))?.ready ?? 0);
+    const status = async (by: Device, storeId: number) =>
+      (await by.call("GET", `ready-parcels?storeId=${storeId}`)).statusCode;
+    expect(await status(packing, mansour)).toBe(404);
+    expect(await status(entry, karrada)).toBe(403);
+  });
+
   test("لا تصير بعهدتنا قبل أن يؤكد التاجر، وما لم يُمسح يبقى عنده باسمه", async () => {
     const [first, second, left] = [await create(), await create(), await create()];
     await ask(packing);

@@ -6,7 +6,7 @@ import { DIRECTIONS, STATUSES } from "../shipment.ts";
 import { chargeSchema } from "./charges.ts";
 import { compensationSchema } from "./compensations.ts";
 import { amount, id, idText, optionalText, text } from "./fields.ts";
-import { evidencePhotoSchema } from "./photos.ts";
+import { evidencePhotoSchema, photoSchema } from "./photos.ts";
 import { numberParam } from "./shipments.ts";
 
 export const CASE_OUTCOMES = {
@@ -214,6 +214,8 @@ export const caseDetailSchema = caseSchema.extend({
     .nullable(),
   events: z.array(caseEventSchema),
   photos: z.array(evidencePhotoSchema),
+  /** ما صوّره التاجر من الطرد قبل أن يسلّمه لنا */
+  packed: z.array(photoSchema),
   compensations: z.array(compensationSchema),
   /** ما يستطيع هذا المستخدم أن يفعله الآن */
   steps: z.array(z.enum(CASE_STEP_CODES)),

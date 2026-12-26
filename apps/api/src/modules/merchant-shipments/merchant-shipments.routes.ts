@@ -15,6 +15,9 @@ import {
   ownShipmentListQuery,
   ownShipmentListSchema,
   ownShipmentSchema,
+  PHOTO_LIMITS,
+  photoSchema,
+  photoSentQuery,
   readCustomerMessage,
 } from "@dahab/shared";
 import { z } from "zod";
@@ -22,13 +25,17 @@ import type { Db } from "../../db/client.ts";
 import { metaOf } from "../../http/guards.ts";
 import { allowMember, createsShipments, memberOf } from "../../http/member-guard.ts";
 import { type App, done, type Module, ok } from "../../http/module.ts";
+import { invalidField } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { trackingBase } from "../../lib/tracking-link.ts";
 import { openAreas } from "../areas/open-areas.ts";
+import { PhotosService } from "../photos/photos.service.ts";
 import { expireLate, LateShipments } from "./late-shipments.ts";
 import { ownShipmentExports } from "./merchant-shipments.exports.ts";
+import { PRINTERS } from "./own-shipment-view.ts";
 import { OwnShipmentsReader } from "./own-shipments.reader.ts";
 import { OwnShipmentsWriter } from "./own-shipments.writer.ts";
+import { ofParcel } from "./parcel-photos.ts";
 
 const HOUR = 3_600_000;
 const areasFor = (db: Db, member: Member) => db.asMember(member, openAreas);
@@ -75,7 +82,7 @@ function lateRoutes(app: App, late: LateShipments): void {
 
 export const merchantShipmentsModule: Module = {
   name: "merchant-shipments",
-  register(app, { db, config, events, background, memberExporter }) {
+  register(app, { db, config, events, background, memberExporter, photos }) {
     const reader = new OwnShipmentsReader(db, trackingBase(config));
     const writer = new OwnShipmentsWriter(db, events, trackingBase(config));
     ownShipmentExports(app, memberExporter, reader);
@@ -125,6 +132,31 @@ export const merchantShipmentsModule: Module = {
       },
       async (request) =>
         writer.edit(memberOf(request), request.params.number, request.body, metaOf(request)),
+    );
+    const files = new PhotosService(db, photos);
+    app.post(
+      "/api/merchant-app/shipments/:number/photos",
+      {
+        onRequest: allowMember(...PRINTERS),
+        bodyLimit: PHOTO_LIMITS.bytes,
+        config: { rateLimit: { max: 120, timeWindow: "1 minute" } },
+        schema: {
+          params: numberParam,
+          querystring: photoSentQuery,
+          response: { 200: photoSchema },
+        },
+      },
+      async (request) => {
+        if (!Buffer.isBuffer(request.body)) throw invalidField("photo", "أرسل صورة");
+        const member = memberOf(request);
+        const { takenAt } = request.query;
+        return files.receive(
+          member,
+          request.body,
+          takenAt,
+          ofParcel(member, request.params.number),
+        );
+      },
     );
     app.post(
       "/api/merchant-app/shipments/:number/cancel",

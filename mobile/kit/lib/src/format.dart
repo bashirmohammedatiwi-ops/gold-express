@@ -67,7 +67,11 @@ String formatPhone(String phone) => phone.length == 11
 
 const _eastern = '٠١٢٣٤٥٦٧٨٩';
 
+String _latinDigits(String text) =>
+    text.replaceAllMapped(RegExp('[$_eastern]'), (one) => '${_eastern.indexOf(one[0]!)}');
+
 /// ما كُتب بلوحة عربية أو نُسخ بفراغات، أرقاماً فقط
-String digitsOf(String text) => text
-    .replaceAllMapped(RegExp('[$_eastern]'), (one) => '${_eastern.indexOf(one[0]!)}')
-    .replaceAll(RegExp(r'\D'), '');
+String digitsOf(String text) => _latinDigits(text).replaceAll(RegExp(r'\D'), '');
+
+/// رقم مُسح أو كُتب، كما يقارنه السيرفر: parcel-code.ts
+String normalizeCode(String code) => _latinDigits(code).replaceAll(RegExp(r'\s'), '').toUpperCase();

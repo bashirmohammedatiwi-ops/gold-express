@@ -24,6 +24,7 @@ import { chargeableOf } from "../charges/chargeable.ts";
 import { claimsOf } from "../compensations/claims.ts";
 import { compensationsWhere, seesCompensations } from "../compensations/compensation-view.ts";
 import { shipmentPhotosOf } from "../delivery-proof/shipment-photos.service.ts";
+import { parcelPhotosOf } from "../merchant-shipments/parcel-photos.ts";
 import { evidenceOf } from "../photos/photo-links.ts";
 import type { CaseRow } from "./case-file.ts";
 import { afterCursor, type Found, filtersOf, IS_LATE, rowsWhere, viewOf } from "./case-query.ts";
@@ -80,6 +81,7 @@ export class CaseViewService {
           ...(await evidenceOf(tx, { caseId: id })),
           ...(await doorPhotosOf(tx, row.shipmentId)),
         ],
+        packed: row.shipmentId === null ? [] : await parcelPhotosOf(tx, row.shipmentId),
         compensations: seesCompensations(actor)
           ? await compensationsWhere(tx, actor, eq(compensations.caseId, id))
           : [],

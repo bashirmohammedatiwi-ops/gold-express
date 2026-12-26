@@ -72,6 +72,20 @@ export const photoLinks = pgTable(
   ],
 );
 
+/** ما صوّره التاجر من الطرد قبل أن يسلّمه لنا */
+export const parcelPhotos = pgTable(
+  "parcel_photos",
+  {
+    photoId: integer("photo_id")
+      .primaryKey()
+      .references(() => photos.id),
+    shipmentId: bigint("shipment_id", { mode: "number" })
+      .notNull()
+      .references(() => shipments.id),
+  },
+  (t) => [index("parcel_photos_shipment_idx").on(t.shipmentId)],
+);
+
 /**
  * ما صوّره المندوب عند الزبون. السطر يصل مع النتيجة، والملف بعده عندما يسمح الاتصال،
  * فلا تنتظر النتيجة ومالها رفع صورة.

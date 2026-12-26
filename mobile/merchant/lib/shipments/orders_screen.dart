@@ -1,5 +1,6 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
@@ -25,6 +26,7 @@ class OrdersScreen extends ConsumerWidget {
         onSearch: choice.search,
       ),
       actions: [
+        HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
         if (ref.watch(nowProvider).can(MemberPower.exportsDownload))
           DownloadAction(
             'my-shipments',

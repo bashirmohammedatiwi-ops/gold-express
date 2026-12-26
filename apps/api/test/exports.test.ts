@@ -122,6 +122,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/courier-reports": "تنتظر رداً الآن وتزول به، وكل بلاغ في سجل قضيته في ملف case",
   "/api/shipments/{number}/pickup-checks": "جزء من صفحة الشحنة، وفيه صورة",
   "/api/merchant-app/handover-work": "ما ينتظر الموظف الآن، ويتغير كل دقيقة",
+  "/api/merchant-app/ready-parcels": "ما يعدّه بكاميرته الآن، وملف الشحنات فيه الجديدة كلها",
   "/api/merchant-app/handovers": "كل كشف ينزل من صفحته سنداً",
   "/api/merchant-app/help": "ما ينتظر جوابه الآن، والتعويضات كلها في ملف my-compensations",
   "/api/merchant-app/late-shipments":

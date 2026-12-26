@@ -2,7 +2,7 @@
 
 import { CODE_WAYS, type DeliveryProof } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { PhotoStrip } from "@/components/photo-strip";
+import { PackedPhotos, PhotoStrip } from "@/components/photo-strip";
 import { Notice, Panel, PanelTitle, textLink } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { mapOf } from "@/lib/map";
@@ -13,9 +13,11 @@ import { HelpCourier } from "./help-courier";
 export function DeliveryProofPanel({ number }: { number: string }) {
   const { data } = useQuery(deliveryProofQuery(number));
   if (!data) return null;
-  const { need, code, codes, photos, delivered, mayHelp } = data;
+  const { need, code, codes, photos, packed, delivered, mayHelp } = data;
   const used = codes.filter(({ usedAt }) => usedAt !== null);
-  if (need === "none" && !delivered && used.length + photos.length === 0) return null;
+  if (need === "none" && !delivered && used.length + photos.length + packed.length === 0) {
+    return null;
+  }
   const isWaiting = need === "code" && code === null;
   return (
     <Panel waiting={isWaiting && mayHelp}>
@@ -24,6 +26,7 @@ export function DeliveryProofPanel({ number }: { number: string }) {
         {need !== "none" && !code && <p>{NEEDS[need]}</p>}
         <Used used={used} />
         <Photos photos={photos} />
+        <PackedPhotos photos={packed} />
         {delivered && <Delivered at={delivered} />}
         {isWaiting && mayHelp && <HelpCourier number={number} />}
       </div>

@@ -215,7 +215,24 @@ export const ownPickupPlaceSchema = z.object({
 });
 export type OwnPickupPlace = z.infer<typeof ownPickupPlaceSchema>;
 
-export const ownHandoverItemSchema = z.object({ ...handoverItemSchema.shape, codAmount: count });
+/** طرد يعدّه موظف التاجر بكاميرته */
+export const ownParcelSchema = z.object({
+  number: z.string(),
+  recipientName: z.string().nullable(),
+  areaName: z.string().nullable(),
+  /** كل ما قد يُقرأ عليه: رقمنا، والقديم، ورقم الوصل */
+  codes: z.array(z.string()),
+  pieces: count,
+});
+export type OwnParcel = z.infer<typeof ownParcelSchema>;
+/** غائب يعني ما لا متجر له */
+export const readyParcelsQuery = z.object({ storeId: idText.optional() });
+export const ownHandoverItemSchema = z.object({
+  ...ownParcelSchema.shape,
+  codAmount: count,
+  flaw: handoverItemSchema.shape.flaw,
+  note: handoverItemSchema.shape.note,
+});
 export type OwnHandoverItem = z.infer<typeof ownHandoverItemSchema>;
 export const ownHandoverRowSchema = z.object({
   id,

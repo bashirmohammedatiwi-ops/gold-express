@@ -46,7 +46,7 @@ export function ownShipmentExports(
     name: "my-shipments",
     powers: ["shipments.read"],
     hasCustomers: true,
-    query: ownShipmentListQuery.omit({ cursor: true }),
+    query: ownShipmentListQuery.omit({ cursor: true, code: true }),
     read: async (member, query, maxRows) => {
       const { items, nextCursor } = await reader.list(member, query, maxRows);
       const title = query.q ? `شحناتي: ${query.q}` : `شحناتي: ${OWN_VIEWS[query.view]}`;

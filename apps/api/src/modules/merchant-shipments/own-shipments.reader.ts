@@ -64,6 +64,17 @@ async function pathsTo(tx: Tx, member: Member, q: string): Promise<(SQL | undefi
   return [byReference, byOldNumber, and(bySome, gt(shipments.id, await lastOldId(tx, member)))];
 }
 
+/** ما قرأته الكاميرا: هذا الرقم وحده، على ملصقنا أو الملصق القديم أو وصله */
+const pathsToCode = (code: string): SQL[] => {
+  const read = normalizeCode(code);
+  return [
+    eq(shipments.number, read),
+    eq(shipments.oldNumber, read),
+    // الوصل يبقى كما كتبه
+    inArray(shipments.reference, [code, read]),
+  ];
+};
+
 export class OwnShipmentsReader {
   readonly #db: Db;
   readonly #trackingBase: string;
@@ -78,6 +89,7 @@ export class OwnShipmentsReader {
     {
       view,
       q,
+      code,
       cursor,
     }: Omit<z.output<typeof ownShipmentListQuery>, "cursor"> & {
       cursor?: number | undefined;
@@ -86,7 +98,11 @@ export class OwnShipmentsReader {
   ): Promise<OwnShipmentList> {
     return this.#db.asMember(member, async (tx) => {
       const after = cursor ? lt(shipments.id, cursor) : undefined;
-      const paths = q ? await pathsTo(tx, member, q) : [inView(member)[view]];
+      const paths = code
+        ? pathsToCode(code)
+        : q
+          ? await pathsTo(tx, member, q)
+          : [inView(member)[view]];
       // تُختار الصفحة أولاً، ثم تُقرأ تفاصيل شحناتها وحدها
       const found = paths.map(
         (path) =>

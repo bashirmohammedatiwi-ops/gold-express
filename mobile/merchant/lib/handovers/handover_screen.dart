@@ -1,5 +1,6 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
@@ -21,6 +22,9 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
   /// ما وجد فيه مشكلة. غيره سليم بلا ضغطة
   final Map<String, Flaw> _flaws = {};
 
+  /// عدّها المندوب، ولم تجدها كاميرا التاجر أمامهما
+  List<OwnHandoverItem> _notFound = const [];
+
   Future<void> _answer(OwnHandover handover, {required bool agrees}) async {
     await submit(
       () => ref.read(apiProvider).post('/merchant-app/handovers/${widget.id}/answer', {
@@ -33,6 +37,26 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
       }),
     );
     if (mounted) refreshHandovers(ref);
+  }
+
+  /// عدّها بالكاميرا مع المندوب. ما لم يجده من الرواجع لم يصله، وما أخذه المندوب يراجعه معه
+  Future<void> _count(OwnHandover handover) async {
+    final missing = await context.push<Set<String>>('/handovers/${widget.id}/count');
+    if (missing == null || !mounted) return;
+    setState(() {
+      if (handover.kind == HandoverKind.pickup) {
+        _notFound = [
+          for (final item in handover.items)
+            if (missing.contains(item.number)) item,
+        ];
+        return;
+      }
+      _flaws
+        ..removeWhere((_, flaw) => flaw.kind == ReturnFlaw.notReceived)
+        ..addAll({
+          for (final number in missing) number: (kind: ReturnFlaw.notReceived, note: null),
+        });
+    });
   }
 
   Future<void> _mark(OwnHandoverItem item) async {
@@ -116,8 +140,20 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
 
   List<Widget> _pickup(OwnHandover handover) => [
     CountedCard(handover.count, 'مسحها المندوب'),
-    if (handover.left.isNotEmpty) _Left(handover.left),
+    if (handover.left.isNotEmpty)
+      _Named(
+        'بقيت عندك: ${formatNumber(handover.left.length)}',
+        handover.left,
+        'لم يأخذها، وتبقى جاهزة للاستلام القادم.',
+      ),
+    if (_notFound.isNotEmpty)
+      _Named(
+        'لم تمسح: ${formatNumber(_notFound.length)}',
+        _notFound,
+        'راجعها مع المندوب قبل أن تؤكد.',
+      ),
     const Text('عدّها معه قبل أن تؤكد. بعد التأكيد تصير الشحنات بعهدتنا.'),
+    _countButton(handover),
     Disclosure('أسماء ما مسحه', children: [_Items(handover.items)]),
   ];
 
@@ -142,7 +178,15 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
           ? 'عدّها وافتحها في الفرع. اضغط على التي فيها مشكلة.'
           : 'عدّها وافتحها أمام المندوب. اضغط على التي فيها مشكلة.',
     ),
+    _countButton(handover),
   ];
+
+  Widget _countButton(OwnHandover handover) => AppButton(
+    'عدّها بالكاميرا',
+    icon: LucideIcons.scanBarcode,
+    kind: ButtonKind.plain,
+    onPressed: isBusy ? null : () => _count(handover),
+  );
 
   List<Widget> _footer(OwnHandover handover, {required bool isPickup}) {
     final good = formatNumber(handover.count - _flaws.length);
@@ -181,10 +225,12 @@ class _CountsAgain extends StatelessWidget {
   );
 }
 
-/// جاهزة عنده ولم يمسحها المندوب
-class _Left extends StatelessWidget {
-  const _Left(this.items);
+/// شحنات قليلة تحتاج نظرة، بأسمائها
+class _Named extends StatelessWidget {
+  const _Named(this.title, this.items, this.then);
+  final String title;
   final List<OwnHandoverItem> items;
+  final String then;
 
   static const _named = 3;
 
@@ -193,14 +239,14 @@ class _Left extends StatelessWidget {
     tone: CardTone.waiting,
     spacing: 4,
     children: [
-      Text('بقيت عندك: ${formatNumber(items.length)}', style: Texts.strong),
+      Text(title, style: Texts.strong),
       Text(
         [
           for (final item in items.take(_named)) item.recipientName ?? item.number,
           if (items.length > _named) 'وغيرها',
         ].join('، '),
       ),
-      const Text('لم يأخذها، وتبقى جاهزة للاستلام القادم.', style: Texts.small),
+      Text(then, style: Texts.small),
     ],
   );
 }

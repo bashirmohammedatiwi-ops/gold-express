@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Clock } from "lucide-react";
 import { Page } from "@/components/page";
-import { PhotoStrip } from "@/components/photo-strip";
+import { PackedPhotos, PhotoStrip } from "@/components/photo-strip";
 import { ListState, More, Panel, WorkPanel } from "@/components/ui";
 import { ChargePanel } from "@/features/charges/charge-panel";
 import { CompensationWork } from "@/features/compensations/compensation-work";
@@ -85,6 +85,7 @@ function CasePanel({ item, withGold }: { item: CaseDetail; withGold: boolean }) 
       </div>
       <p className="text-lg wrap-anywhere sm:text-xl">{item.note}</p>
       <PhotoStrip photos={item.photos} />
+      <PackedPhotos photos={item.packed} />
       {item.decisionNote && (
         <p className="wrap-anywhere">
           <b>القرار:</b> {item.decisionNote}

@@ -4,6 +4,7 @@ import { geoPointSchema } from "../delivery-place.ts";
 import { CODE_WAY_CODES, DELIVERY_CODE, PROOF_NEEDS } from "../delivery-proof.ts";
 import { toLatinDigits } from "../phone.ts";
 import { id, instant } from "./fields.ts";
+import { photoSchema } from "./photos.ts";
 
 /** ما يكفي هاتف المندوب ليعرف الخطوة التالية */
 export const stopProofSchema = z.object({
@@ -31,6 +32,8 @@ export const proofSchema = stopProofSchema.extend({
       sentAt: instant,
     }),
   ),
+  /** ما صوّره التاجر قبل أن يسلّمها لنا */
+  packed: z.array(photoSchema),
   /** أين سُلّمت. null لما لم يُسلَّم من هاتف المندوب */
   delivered: z
     .object({

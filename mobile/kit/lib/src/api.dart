@@ -66,7 +66,8 @@ class Api {
   Future<Json?> getIfAny(String path) async =>
       jsonDecode(utf8.decode((await _send('GET', path)).bodyBytes)) as Json?;
 
-  Future<List<Json>> getList(String path) async => _list(await _send('GET', path));
+  Future<List<Json>> getList(String path, [Map<String, Object?> query = const {}]) async =>
+      _list(await _send('GET', path, query: query));
 
   /// من دخل الآن؟ null لمن لم يدخل، ولا يُعد ذلك خروجاً
   Future<Json?> whoAmI(String path) async {

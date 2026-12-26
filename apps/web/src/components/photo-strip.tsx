@@ -39,15 +39,24 @@ export const PhotoDialog = ({
   </Dialog>
 );
 
+/** كيف كان الطرد وهو ما زال عند التاجر، ليُقارن بما وصل */
+export const PackedPhotos = ({ photos }: { photos: Photo[] }) =>
+  photos.length > 0 && (
+    <section className="grid gap-2">
+      <h3 className="font-semibold">صوّرها التاجر قبل أن نستلمها</h3>
+      <PhotoStrip photos={photos} label="صور التاجر" />
+    </section>
+  );
+
 /** صور صغيرة في صف، والضغط على واحدة يفتحها كبيرة */
-export function PhotoStrip({ photos }: { photos: Shown[] }) {
+export function PhotoStrip({ photos, label = "الصور" }: { photos: Shown[]; label?: string }) {
   const [opened, setOpened] = useState<number>();
   const photo = opened === undefined ? undefined : photos[opened];
   if (photos.length === 0) return null;
   const others = [...new Set(photos.flatMap(({ alsoInTicket }) => alsoInTicket ?? []))];
   return (
     <>
-      <ul aria-label="الصور" className="flex flex-wrap gap-3">
+      <ul aria-label={label} className="flex flex-wrap gap-3">
         {photos.map((one, index) => (
           <li key={one.id}>
             <button

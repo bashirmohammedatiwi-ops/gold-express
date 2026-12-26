@@ -48,7 +48,7 @@
 		</dict>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>لتصوير بضاعة وصلت تالفة أو ناقصة وإرسالها مع مشكلتك</string>
+	<string>لمسح ملصق الشحنة أو رقم الوصل، ولتصوير الطرد قبل تسليمه أو إذا رجع تالفاً</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>لاختيار صورة صوّرتها من قبل وإرسالها مع مشكلتك</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

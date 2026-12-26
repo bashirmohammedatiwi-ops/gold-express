@@ -1124,7 +1124,7 @@ class CodeSent {
 }
 
 class OwnShipment {
-  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.changes, required this.options, required this.dates, required this.amount});
+  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.photos, required this.mayPhoto, required this.changes, required this.options, required this.dates, required this.amount});
   factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -1158,6 +1158,8 @@ class OwnShipment {
     mayEdit: json['mayEdit'] as bool,
     mayReport: json['mayReport'] as bool,
     mayPrint: json['mayPrint'] as bool,
+    photos: [for (final one in json['photos'] as List<dynamic>) Photo.fromJson(one as Map<String, dynamic>)],
+    mayPhoto: json['mayPhoto'] as bool,
     changes: [for (final one in json['changes'] as List<dynamic>) OwnChange.fromJson(one as Map<String, dynamic>)],
     options: [for (final one in json['options'] as List<dynamic>) OwnChangeOption.fromJson(one as Map<String, dynamic>)],
     dates: OwnChangeDates.fromJson(json['dates'] as Map<String, dynamic>),
@@ -1195,6 +1197,8 @@ class OwnShipment {
   final bool mayEdit;
   final bool mayReport;
   final bool mayPrint;
+  final List<Photo> photos;
+  final bool mayPhoto;
   final List<OwnChange> changes;
   final List<OwnChangeOption> options;
   final OwnChangeDates dates;
@@ -1543,12 +1547,30 @@ class OwnHandoverWork {
   final int returning;
 }
 
+class OwnParcel {
+  const OwnParcel({required this.number, required this.recipientName, required this.areaName, required this.codes, required this.pieces});
+  factory OwnParcel.fromJson(Map<String, dynamic> json) => OwnParcel(
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    codes: [for (final one in json['codes'] as List<dynamic>) one as String],
+    pieces: (json['pieces'] as num).toInt(),
+  );
+  final String number;
+  final String? recipientName;
+  final String? areaName;
+  final List<String> codes;
+  final int pieces;
+}
+
 class OwnHandoverItem {
-  const OwnHandoverItem({required this.number, required this.recipientName, required this.areaName, required this.codAmount, required this.flaw, required this.note});
+  const OwnHandoverItem({required this.number, required this.recipientName, required this.areaName, required this.codes, required this.pieces, required this.codAmount, required this.flaw, required this.note});
   factory OwnHandoverItem.fromJson(Map<String, dynamic> json) => OwnHandoverItem(
     number: json['number'] as String,
     recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
     areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    codes: [for (final one in json['codes'] as List<dynamic>) one as String],
+    pieces: (json['pieces'] as num).toInt(),
     codAmount: (json['codAmount'] as num).toInt(),
     flaw: json['flaw'] == null ? null : ReturnFlaw.of(json['flaw'] as String),
     note: json['note'] == null ? null : json['note'] as String,
@@ -1556,6 +1578,8 @@ class OwnHandoverItem {
   final String number;
   final String? recipientName;
   final String? areaName;
+  final List<String> codes;
+  final int pieces;
   final int codAmount;
   final ReturnFlaw? flaw;
   final String? note;

@@ -24,6 +24,7 @@ import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches, sameStore } from "../../lib/scope.ts";
 import { IS_OPEN_FILE } from "./handover-file.ts";
+import { PARCEL, parcelOf } from "./own-parcels.ts";
 import { asideOf } from "./pickup-checks.ts";
 
 const counted = (condition: SQL) =>
@@ -96,11 +97,6 @@ export function listHandovers(
 }
 
 const WRITTEN = sql`${shipments.codAmount}`.mapWith(Number) as SQL<number>;
-const ITEM = {
-  number: shipments.number,
-  recipientName: shipments.recipientName,
-  areaName: areas.name,
-};
 
 const itemsOf = async <Amount extends number | null>(
   tx: Tx,
@@ -110,7 +106,7 @@ const itemsOf = async <Amount extends number | null>(
   elevated(tx, () =>
     tx
       .select({
-        ...{ ...ITEM, codAmount: amount },
+        ...{ ...PARCEL, codAmount: amount },
         ...{ flaw: handoverItems.flaw, note: handoverItems.note },
       })
       .from(handoverItems)
@@ -119,8 +115,11 @@ const itemsOf = async <Amount extends number | null>(
       .where(eq(handoverItems.handoverId, handoverId))
       .orderBy(asc(shipments.id)),
   );
-export const ownItemsOf = (tx: Tx, handoverId: number): Promise<OwnHandoverItem[]> =>
-  itemsOf(tx, handoverId, WRITTEN);
+export const ownItemsOf = async (tx: Tx, handoverId: number): Promise<OwnHandoverItem[]> =>
+  (await itemsOf(tx, handoverId, WRITTEN)).map(({ codAmount, flaw, note, ...parcel }) => ({
+    ...parcelOf(parcel),
+    ...{ codAmount, flaw, note },
+  }));
 
 /** جاهزة في المكان نفسه ولم تُمسح */
 const LEFT_MOST = 200;
@@ -138,7 +137,7 @@ async function leftBehind(
     .where(and(eq(handoverItems.shipmentId, shipments.id), eq(handoverItems.isOpen, true)));
   const rows = await elevated(tx, () =>
     tx
-      .select({ ...ITEM, codAmount: WRITTEN })
+      .select({ ...PARCEL, codAmount: WRITTEN })
       .from(shipments)
       .leftJoin(areas, eq(areas.id, shipments.areaId))
       .where(
@@ -153,7 +152,10 @@ async function leftBehind(
       .orderBy(asc(shipments.id))
       .limit(LEFT_MOST),
   );
-  return rows.map((row) => ({ ...row, flaw: null, note: null }));
+  return rows.map(({ codAmount, ...parcel }) => ({
+    ...parcelOf(parcel),
+    ...{ codAmount, flaw: null, note: null },
+  }));
 }
 
 /** ما لم يُمسح يهم المندوب والتاجر وهما يعدّان، لا بعد أن ينتهيا */

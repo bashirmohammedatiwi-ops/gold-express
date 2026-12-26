@@ -5,6 +5,7 @@ import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import {
   cases,
   openingPapers,
+  parcelPhotos,
   photoLinks,
   photos,
   shipmentPhotos,
@@ -18,7 +19,7 @@ import type { Member } from "../../lib/member.ts";
 import { inBranches, shipmentsInScope } from "../../lib/scope.ts";
 import { casesInScope } from "../cases/case-rules.ts";
 import { ticketsInScope } from "../tickets/ticket-rules.ts";
-import { assertRoom, isRecent, keepPhoto, photoHash } from "./photo-files.ts";
+import { assertRoom, isHelpPhoto, isRecent, keepPhoto, photoHash } from "./photo-files.ts";
 import { photoOf } from "./photo-links.ts";
 
 /** ساعة الهاتف قد تسبق ساعتنا */
@@ -26,6 +27,17 @@ const readTakenAt = (takenAt: string | undefined): Date | null => {
   if (takenAt === undefined) return null;
   return new Date(Math.min(Date.parse(takenAt), Date.now()));
 };
+
+/** لماذا صوّرها: من يقبلها، وبماذا تُربط */
+export interface PhotoPurpose {
+  /** قبل التصغير وبعده: من تجاوز حده لا يشغل السيرفر بصور كبيرة */
+  check: (tx: Tx) => Promise<void>;
+  link?: (tx: Tx, photoId: number) => Promise<void>;
+}
+/** تُرسل مع مشكلة بعد لحظات، وتُربط بها حينها */
+const forHelp = (member: Member): PhotoPurpose => ({
+  check: (tx) => assertRoom(tx, isHelpPhoto(member), PHOTO_LIMITS.perDay),
+});
 
 export class PhotosService {
   readonly #db: Db;
@@ -36,14 +48,20 @@ export class PhotosService {
     this.#store = store;
   }
 
-  async receive(member: Member, sent: Buffer, takenAt: string | undefined): Promise<Photo> {
+  async receive(
+    member: Member,
+    sent: Buffer,
+    takenAt: string | undefined,
+    { check, link }: PhotoPurpose = forHelp(member),
+  ): Promise<Photo> {
     const hash = photoHash(sent);
-    // قبل التصغير أيضاً: من تجاوز حده لا يشغل السيرفر بصور كبيرة
-    const before = await this.#db.asMember(member, async (tx) => {
+    const again = async (tx: Tx) => {
       const known = await sentToday(tx, member, hash);
-      if (!known) await assertRoom(tx, isBy(member), PHOTO_LIMITS.perDay);
+      if (known) await link?.(tx, known.id);
+      else await check(tx);
       return known;
-    });
+    };
+    const before = await this.#db.asMember(member, again);
     if (before) return photoOf(before);
     const files = await keepPhoto(this.#store, sent);
     return this.#db.asMember(member, async (tx) => {
@@ -51,17 +69,18 @@ export class PhotosService {
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtext('own_photos'), ${member.id}::int)`,
       );
-      const known = await sentToday(tx, member, hash);
+      const known = await again(tx);
       if (known) return photoOf(known);
-      await assertRoom(tx, isBy(member), PHOTO_LIMITS.perDay);
-      const [row] = await tx
+      const [saved] = await tx
         .insert(photos)
         .values({
           ...{ merchantId: member.merchantId, memberId: member.id, hash, ...files },
           takenAt: readTakenAt(takenAt),
         })
         .returning();
-      return photoOf(onlyRow(row ? [row] : []));
+      const row = onlyRow(saved ? [saved] : []);
+      await link?.(tx, row.id);
+      return photoOf(row);
     });
   }
 
@@ -118,13 +137,18 @@ function opensFor(tx: Tx, actor: Actor): SQL | undefined {
     .from(shipmentPhotos)
     .innerJoin(shipments, eq(shipments.id, shipmentPhotos.shipmentId))
     .where(and(eq(shipmentPhotos.photoId, photos.id), shipmentsInScope(actor)));
+  const ofParcel = tx
+    .select({ id: parcelPhotos.photoId })
+    .from(parcelPhotos)
+    .innerJoin(shipments, eq(shipments.id, parcelPhotos.shipmentId))
+    .where(and(eq(parcelPhotos.photoId, photos.id), shipmentsInScope(actor)));
   const onPaper = tx
     .select({ id: openingPapers.id })
     .from(openingPapers)
     .where(and(eq(openingPapers.photoId, photos.id), inBranches(actor, openingPapers.branchId)));
   return or(
     exists(inCase),
-    seesShipments ? exists(atDoor) : undefined,
+    seesShipments ? or(exists(atDoor), exists(ofParcel)) : undefined,
     OPENING_STAFF.some((permission) => can(actor, permission)) ? exists(onPaper) : undefined,
   );
 }

@@ -99,8 +99,19 @@ class _BatchScreenState extends ConsumerState<BatchScreen> with Submitting {
                         chosen: time,
                         onChoose: (time) => setState(() => _time = time),
                       ),
-                    if (place.ready > 0)
+                    if (place.ready > 0) ...[
                       PrintLabels({'storeId': place.storeId}, key: ValueKey(place.storeId)),
+                      AppButton(
+                        'عدّها بالكاميرا',
+                        icon: LucideIcons.scanBarcode,
+                        kind: ButtonKind.plain,
+                        onPressed: () => context.push(
+                          place.storeId == null
+                              ? '/batch/count'
+                              : '/batch/count?store=${place.storeId}',
+                        ),
+                      ),
+                    ],
                   ],
                 ),
         ),
