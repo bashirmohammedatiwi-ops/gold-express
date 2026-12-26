@@ -287,3 +287,25 @@ describe("المبلغ تغيّر والمندوب بلا إنترنت", () => {
     expect(await balances(w)).toEqual({});
   });
 });
+
+test("يأخذ شحنة زميل تعطلت مركبته: تدخل قائمته جديدة، والزيارة نفسها لا تُحسب مرتين", async () => {
+  const take = (code: string) =>
+    w.call(w.cookies.courier2, "POST", "/api/courier-app/taken-over", { code });
+  const [number, visited] = [await w.stored(), await w.stored()];
+  await w.goOut(courier, number, visited);
+  await w.accept(courier);
+  await w.mustAct(w.cookies.courier, visited, "fail_attempt", { reason: "no_answer" });
+  // يومه هو بدأ بعد خروجها مع زميله
+  await w.goOut(w.people.courier2, await w.stored());
+  await w.accept(w.people.courier2);
+  expect((await take(number)).json()).toMatchObject({ number });
+  expect((await take(visited)).statusCode).toBe(200);
+  expect((await take(number)).json().code).toBe("already_holder");
+  const his = await w.must<CourierAppDay>(w.cookies.courier2, "GET", "/api/courier-app/day");
+  expect(his.offer).toMatchObject({ fresh: 1 });
+  expect(his.stops.find((stop) => stop.number === number)).toMatchObject({
+    ...{ state: "offered", visit: 1 },
+  });
+  const mine = await w.must<CourierAppDay>(w.cookies.courier, "GET", "/api/courier-app/day");
+  expect(mine.stops).toEqual([]);
+});

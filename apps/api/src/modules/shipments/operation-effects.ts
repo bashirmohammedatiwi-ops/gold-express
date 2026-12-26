@@ -157,6 +157,8 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         ...held,
         courierId: courier.id,
         courierName: courier.fullName,
+        // ما لم يُزر بعد يدخل قائمة من أخذها الآن، ولو بدأ يومه بعد خروجها
+        ...(!hasResult(row) && { listedAt: now }),
         keptAt: null,
         shownAt: null,
       };

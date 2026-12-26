@@ -3,6 +3,7 @@ import {
   courierAppDaySchema,
   courierResultsBody,
   courierResultsSchema,
+  namedStopSchema,
   shownBody,
   shownParam,
   shownSchema,
@@ -10,7 +11,7 @@ import {
 import { actorOf, allow } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { ChangeWriter } from "../changes/change-writer.ts";
-import { hideParcel, showParcel } from "../courier-days/staying.ts";
+import { hideParcel, showParcel, takeOver } from "../courier-days/staying.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { viewOwnDay } from "./own-day.ts";
 import { CourierResultsService } from "./results.service.ts";
@@ -44,6 +45,14 @@ export const courierAppModule: Module = {
         schema: { body: shownBody, response: { 200: shownSchema } },
       },
       async (request) => showParcel(db, actorOf(request), request.body.code),
+    );
+    app.post(
+      "/api/courier-app/taken-over",
+      {
+        onRequest: allow("shipments.carry"),
+        schema: { body: shownBody, response: { 200: namedStopSchema } },
+      },
+      async (request) => takeOver(db, operations, actorOf(request), request.body.code),
     );
     app.delete(
       "/api/courier-app/shown/:number",

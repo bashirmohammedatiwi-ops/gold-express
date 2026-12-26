@@ -6,6 +6,7 @@ import { shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import { findParcel, normalizeCode } from "../scans/find-parcel.ts";
+import type { OperationsService } from "../shipments/operations.service.ts";
 import {
   hasResult,
   lockShipment,
@@ -51,6 +52,19 @@ export const showParcel = (db: Db, actor: Actor, code: string): Promise<{ number
     if (!isShown(row, courier)) await assertMayStay(tx, courier, row);
     await tx.update(shipments).set({ shownAt: new Date() }).where(eq(shipments.id, row.id));
     return { number: row.number };
+  });
+
+/** يأخذها من زميل تعطلت مركبته أو انتهى يومه، والشحنة أمامه. تنتقل بعهدته من هذه المسحة */
+export const takeOver = (
+  db: Db,
+  operations: OperationsService,
+  actor: Actor,
+  code: string,
+): Promise<Pick<ShipmentRow, "number" | "recipientName">> =>
+  db.asActor(actor, async (tx) => {
+    const row = await findParcel(tx, actor, normalizeCode(code));
+    await operations.apply(tx, actor, row, { operation: "hand_over" });
+    return { number: row.number, recipientName: row.recipientName };
   });
 
 /** بدّل رأيه: يعيدها إلى المخزن، أو يمسحها من جديد */
