@@ -372,11 +372,19 @@ Json handoverItem(String number, String name, {String? flaw}) => {
   'flaw': flaw,
   'note': null,
 };
+Json packingCheck(int id, String name, {int? photoId}) => {
+  ...{'id': id, 'number': 'DX-$id', 'recipientName': name, 'storeName': 'الكرادة'},
+  ...{'courierName': 'علي حميد', 'photoId': photoId},
+};
 Json handoverWork({
   List<Json> places = const [],
   List<Json> confirms = const [],
+  List<Json> packing = const [],
   List<Json> toCheck = const [],
-}) => {'places': places, 'confirms': confirms, 'toCheck': toCheck, 'returning': 0};
+}) => {
+  ...{'places': places, 'confirms': confirms, 'packing': packing},
+  ...{'toCheck': toCheck, 'returning': 0},
+};
 
 final Map<String, Answer> firstReads = {
   'GET /shipments': (_) => page([shipment()]),

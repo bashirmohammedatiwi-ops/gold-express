@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../session/me.dart';
 import '../team/work_text.dart';
 import 'handover_data.dart';
+import 'packing_card.dart';
 import 'tasks.dart';
 
 /// أول شاشة من يجهّز ويسلّم: العمل الأقرب وقتاً كبيراً، وما بعده تحته
@@ -41,12 +42,13 @@ class _Tasks extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
       children: [
-        if (tasks.isEmpty)
+        for (final one in work.packing) PackingCard(one, key: ValueKey(one.id)),
+        if (tasks.isEmpty && work.packing.isEmpty)
           const AppCard(
             tone: CardTone.good,
             children: [Text('لا شيء ينتظرك الآن', style: Texts.strong)],
           )
-        else
+        else if (tasks.isNotEmpty)
           _First(tasks.first),
         if (tasks.length > 1) ...[const SectionTitle('بعدها'), TaskRows(tasks.skip(1))],
         ToCheckRows(work.toCheck),

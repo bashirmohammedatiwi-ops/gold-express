@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../amounts/amount_ask_card.dart';
 import '../handovers/handover_data.dart';
+import '../handovers/packing_card.dart';
 import '../handovers/tasks.dart';
 import '../handovers/work_screen.dart';
 import '../help/compensation_row.dart';
@@ -45,6 +46,7 @@ class HomeScreen extends ConsumerWidget {
         : const <OwnCompensation>[];
     final work = ref.watch(handoverWorkProvider).value;
     final tasks = work == null ? const <HandoverTask>[] : tasksIn(work);
+    final packing = work?.packing ?? const <OwnPackingCheck>[];
     return AppScreen(
       title: now.merchantName,
       subtitle: storesText(now.allStores, now.stores),
@@ -80,6 +82,7 @@ class HomeScreen extends ConsumerWidget {
         const SectionTitle('تحتاجك'),
         if (paused != null)
           OpenRequest(paused, branchName: money!.branchName, key: ValueKey(paused.id)),
+        for (final one in packing) PackingCard(one, key: ValueKey(('packing', one.id))),
         for (final (index, ask) in asks.take(_most).indexed)
           AmountAskCard(
             ask,
@@ -97,7 +100,11 @@ class HomeScreen extends ConsumerWidget {
             final shownAbove = {for (final ask in asks.take(_most)) ask.number};
             final others = page.items.where((one) => !shownAbove.contains(one.number)).toList();
             if (others.isEmpty) {
-              return shownAbove.isEmpty && tasks.isEmpty && decisions.isEmpty && paused == null
+              return shownAbove.isEmpty &&
+                      packing.isEmpty &&
+                      tasks.isEmpty &&
+                      decisions.isEmpty &&
+                      paused == null
                   ? const AppCard(children: [Text('لا شيء ينتظرك الآن')])
                   : const SizedBox.shrink();
             }

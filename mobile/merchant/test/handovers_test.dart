@@ -49,6 +49,36 @@ void main() {
     expect(find.text('جديدة'), findsNothing);
   });
 
+  testWidgets('تغليف ضعيف والمندوب عنده: يعرف ما عليه قبل أن يجيب', (tester) async {
+    var packing = [packingCheck(5, 'نور كاظم'), packingCheck(6, 'سجى عادل', photoId: 7)];
+    Answer answered(int id) => (_) {
+      packing = packing.where((one) => one['id'] != id).toList();
+      return <String, Object?>{};
+    };
+    final server = FakeServer({
+      'GET /me': (_) => packer(),
+      'GET /handover-work': (_) => handoverWork(packing: packing),
+      'GET /photos/7': (_) => pixel,
+      'POST /pickup-checks/5': answered(5),
+      'POST /pickup-checks/6': (_) => const Refusal(409, 'already_answered', 'انتهى هذا السؤال'),
+    });
+    await open(tester, server);
+    expect(find.text('الصورة في الطريق إليك.'), findsOneWidget);
+    expect(find.byType(PhotoStrip), findsOneWidget);
+    expect(find.textContaining('فلا تعويض عنها'), findsNWidgets(2));
+    expect(find.text('لا شيء ينتظرك الآن'), findsNothing);
+
+    await tester.tap(find.text('أعيد تغليفها').first);
+    await tester.pumpAndSettle();
+    expect(server.lastTo('POST /pickup-checks/5'), {'agrees': false});
+    expect(find.text('شحنة نور كاظم، الكرادة، عند المندوب علي حميد'), findsNothing);
+
+    await tester.tap(find.text('أرسلها هكذا'));
+    await tester.pumpAndSettle();
+    expect(server.lastTo('POST /pickup-checks/6'), {'agrees': true});
+    expect(find.text('انتهى هذا السؤال'), findsOneWidget);
+  });
+
   testWidgets('يؤكد ما أخذه المندوب، ويرى ما بقي عنده', (tester) async {
     var status = 'confirming';
     Json file() => {
