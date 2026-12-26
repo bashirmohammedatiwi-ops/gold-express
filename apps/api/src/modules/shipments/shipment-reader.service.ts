@@ -15,6 +15,7 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
+import { normalizeCode } from "../../lib/parcel-code.ts";
 import {
   branchIdsOfRegion,
   escapeLike,
@@ -45,7 +46,10 @@ function matching(actor: Actor, q: string, slice: Slice): SQL {
   const text = toLatinDigits(q);
   const compact = text.replace(/[\s-]/g, "");
   const phone = normalizeIraqiMobile(q);
-  const paths = [sql`select id from shipments where reference = ${text}`];
+  const paths = [
+    sql`select id from shipments where reference = ${text}`,
+    sql`select id from shipments where old_number = ${normalizeCode(q)}`,
+  ];
   if (isShipmentNumber(compact)) {
     paths.push(sql`select id from shipments where number = ${compact}`);
   }

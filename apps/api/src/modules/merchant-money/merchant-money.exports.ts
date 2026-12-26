@@ -1,6 +1,7 @@
 /** ملفات مال التاجر: رصيده بشحناته، وكشوفه، وكشف واحد */
 import {
   DUE_PLACE_LABELS,
+  dueText,
   idParam,
   OWN_DUE_LABELS,
   OWN_METHOD_LABELS,
@@ -19,7 +20,7 @@ import type { OwnMoneyService } from "./own-money.service.ts";
 const DUES: Column<OwnDue>[] = [
   { label: "رقم الشحنة", value: (d) => d.number },
   { label: "الزبون", value: (d) => d.recipientName },
-  { label: "السبب", value: (d) => OWN_DUE_LABELS[d.kind] },
+  { label: "السبب", value: (d) => dueText(d, OWN_DUE_LABELS) },
   { label: "التاريخ", kind: "moment", value: (d) => d.at },
   { label: "من الزبون (د.ع)", kind: "number", value: (d) => d.cash, total: true },
   { label: "الأجرة (د.ع)", kind: "number", value: (d) => d.fee, total: true },

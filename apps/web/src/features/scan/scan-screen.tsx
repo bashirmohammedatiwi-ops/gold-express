@@ -10,6 +10,7 @@ import { NoteDialog } from "@/components/note-dialog";
 import { Button, FormError } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
+import { ParcelChoiceDialog } from "./parcel-choice-dialog";
 import { ScannerInput } from "./scanner-input";
 import { TypedCodeDialog } from "./typed-code-dialog";
 import { useScanner } from "./use-scanner";
@@ -21,7 +22,14 @@ type Overlay = { is: "typed"; code: string } | { is: "waiting" } | { is: "missin
 export function ScanScreen({ session, back }: { session: ScanSession; back: string }) {
   const router = useRouter();
   const client = useQueryClient();
-  const { last, counters = session.counters, pending, offline, scan } = useScanner(session.id);
+  const {
+    last,
+    counters = session.counters,
+    pending,
+    offline,
+    scan,
+    ...asked
+  } = useScanner(session.id);
   const [overlay, setOverlay] = useState<Overlay>();
   const closeOverlay = () => setOverlay(undefined);
   const leave = () => {
@@ -84,10 +92,13 @@ export function ScanScreen({ session, back }: { session: ScanSession; back: stri
         )}
       </footer>
       <ScannerInput
-        paused={overlay !== undefined}
+        paused={overlay !== undefined || asked.choices !== undefined}
         onScan={(code) => scan(code)}
         onTyped={(code) => setOverlay({ is: "typed", code })}
       />
+      {asked.choices && (
+        <ParcelChoiceDialog choices={asked.choices} onPick={scan} onClose={asked.forgetChoices} />
+      )}
       {overlay?.is === "typed" && (
         <TypedCodeDialog code={overlay.code} onScan={scan} onClose={closeOverlay} />
       )}

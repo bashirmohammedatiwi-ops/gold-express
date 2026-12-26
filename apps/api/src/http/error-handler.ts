@@ -6,9 +6,8 @@ import { AppError, fromDatabase } from "../lib/errors.ts";
 export function handleError(error: unknown, request: FastifyRequest, reply: FastifyReply) {
   const known = error instanceof AppError ? error : fromDatabase(error, request.log);
   if (known) {
-    return reply
-      .status(known.status)
-      .send({ code: known.code, message: known.message, fields: known.fields });
+    const { status, code, message, fields, choices } = known;
+    return reply.status(status).send({ code, message, fields, choices });
   }
   if (hasZodFastifySchemaValidationErrors(error)) {
     const fields: Record<string, string> = {};

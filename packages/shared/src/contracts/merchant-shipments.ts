@@ -73,6 +73,7 @@ export const ownShipmentEditBody = z
 export const ownShipmentSummarySchema = z.object({
   number: z.string(),
   reference: z.string().nullable(),
+  oldNumber: z.string().nullable(),
   recipientName: z.string().nullable(),
   /** كامل: هو زبون التاجر، وموظفه يتصل به */
   recipientPhone: z.string(),

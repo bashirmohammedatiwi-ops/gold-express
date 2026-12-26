@@ -1,7 +1,11 @@
+import type { ParcelChoice } from "@dahab/shared";
+
 export class AppError extends Error {
   readonly status: number;
   readonly code: string;
   readonly fields: Record<string, string> | undefined;
+  /** يختار المستخدم منها ويعيد الطلب */
+  choices?: ParcelChoice[];
 
   constructor(status: number, code: string, message: string, fields?: Record<string, string>) {
     super(message);

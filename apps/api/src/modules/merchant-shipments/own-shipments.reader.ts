@@ -15,6 +15,7 @@ import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
+import { normalizeCode } from "../../lib/parcel-code.ts";
 import { escapeLike, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
 import {
   IS_COMING_BACK,
@@ -50,16 +51,17 @@ const inView = (member: Member): Record<OwnView, SQL | undefined> => ({
 async function pathsTo(tx: Tx, member: Member, q: string): Promise<(SQL | undefined)[]> {
   const text = toLatinDigits(q);
   const compact = text.replace(/[\s-]/g, "");
-  if (isShipmentNumber(compact)) return [eq(shipments.number, compact)];
+  const byOldNumber = eq(shipments.oldNumber, normalizeCode(q));
+  if (isShipmentNumber(compact)) return [eq(shipments.number, compact), byOldNumber];
   const phone = normalizeIraqiMobile(q);
   if (phone) return [eq(shipments.recipientPhone, phone), eq(shipments.recipientPhone2, phone)];
   const byReference = eq(shipments.reference, text);
   const isName = !/^\d+$/.test(compact);
-  if (!isName && compact.length < LEAST_DIGITS) return [byReference];
+  if (!isName && compact.length < LEAST_DIGITS) return [byReference, byOldNumber];
   const bySome = isName
     ? ilike(shipments.recipientName, `%${escapeLike(text)}%`)
     : like(shipments.recipientPhone, `%${compact}%`);
-  return [byReference, and(bySome, gt(shipments.id, await lastOldId(tx, member)))];
+  return [byReference, byOldNumber, and(bySome, gt(shipments.id, await lastOldId(tx, member)))];
 }
 
 export class OwnShipmentsReader {

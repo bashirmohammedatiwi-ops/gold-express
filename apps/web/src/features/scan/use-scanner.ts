@@ -1,4 +1,4 @@
-import type { Scan, ScanCounters, ScanResult } from "@dahab/shared";
+import type { ParcelChoice, Scan, ScanCounters, ScanResult } from "@dahab/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, RequestError } from "@/lib/api";
 import { useMe } from "@/lib/queries";
@@ -17,6 +17,7 @@ const isTemporary = (error: unknown): boolean =>
 export function useScanner(sessionId: number) {
   const { id: userId } = useMe();
   const [last, setLast] = useState<Shown>();
+  const [choices, setChoices] = useState<ParcelChoice[]>();
   const [counters, setCounters] = useState<ScanCounters>();
   const [pending, setPending] = useState(0);
   const [offline, setOffline] = useState(false);
@@ -32,6 +33,7 @@ export function useScanner(sessionId: number) {
           });
           setOffline(false);
           setLast(result.scan);
+          setChoices(result.choices);
           setCounters(result.counters);
           return playResult(result.scan.ok);
         } catch (error) {
@@ -83,5 +85,7 @@ export function useScanner(sessionId: number) {
     [enqueue, userId, sessionId],
   );
 
-  return { last, counters, pending, offline, scan };
+  const forgetChoices = useCallback(() => setChoices(undefined), []);
+
+  return { last, counters, choices, forgetChoices, pending, offline, scan };
 }

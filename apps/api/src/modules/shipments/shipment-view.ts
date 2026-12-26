@@ -31,6 +31,7 @@ import type { ShipmentRow } from "./shipment-row.ts";
 const SUMMARY = {
   number: shipments.number,
   reference: shipments.reference,
+  oldNumber: shipments.oldNumber,
   merchantId: shipments.merchantId,
   merchantName: shipments.merchantName,
   storeName: shipments.storeName,

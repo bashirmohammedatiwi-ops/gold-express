@@ -1,6 +1,6 @@
 "use client";
 
-import { DUE_KIND_LABELS, DUE_PLACE_LABELS, DUE_PLACES, type Due } from "@dahab/shared";
+import { DUE_PLACE_LABELS, DUE_PLACES, type Due, dueText } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -53,7 +53,7 @@ export function DuesPanel({ merchantId }: { merchantId: number }) {
               <td>
                 <DueNumber due={due} />
                 <span className="block text-xs text-muted">
-                  {due.kind === "delivery" ? due.recipientName : DUE_KIND_LABELS[due.kind]}
+                  {due.kind === "delivery" ? due.recipientName : dueText(due)}
                   {due.merchantName && ` من ${due.merchantName}`}
                 </span>
               </td>

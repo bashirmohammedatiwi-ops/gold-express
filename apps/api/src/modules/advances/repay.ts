@@ -10,7 +10,7 @@ import {
   repaymentShare,
   splitRepayment,
 } from "@dahab/shared";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { advances, merchantDues } from "../../db/schema/index.ts";
 import { postEntry } from "../../lib/ledger.ts";
@@ -28,6 +28,8 @@ import {
 
 type Due = typeof merchantDues.$inferSelect;
 type Part = Pick<Due, "shipmentId" | "branchId" | "amount">;
+/** السلفة تُسدد من شحنات هذا النظام. الرصيد القديم يُدفع للتاجر كما وافق عليه */
+const IS_OURS = isNotNull(merchantDues.shipmentId);
 
 export const isFull = ({ fullFrom }: AdvanceRow): boolean =>
   fullFrom !== null && fullFrom <= new Date();
@@ -46,7 +48,7 @@ const readyLines = (tx: Tx, merchantId: number) =>
     tx
       .select()
       .from(merchantDues)
-      .where(and(eq(merchantDues.merchantId, merchantId), IS_READY))
+      .where(and(eq(merchantDues.merchantId, merchantId), IS_READY, IS_OURS))
       .orderBy(asc(merchantDues.at), asc(merchantDues.id)),
   );
 
@@ -110,7 +112,7 @@ export async function repayFromReady(
   by: By | null,
   wanted: number,
 ): Promise<void> {
-  const byShipment = new Map<number, Part>();
+  const byShipment = new Map<number | null, Part>();
   for (const { shipmentId, branchId, amount } of await readyLines(tx, row.merchantId)) {
     const known = byShipment.get(shipmentId);
     if (known) known.amount += amount;

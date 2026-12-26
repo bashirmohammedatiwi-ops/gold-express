@@ -15,15 +15,17 @@ export async function followDebts(db: Db): Promise<void> {
       insert into merchant_debts (merchant_id)
       select merchant_id from merchant_dues
       where cash_at is not null and paid_at is null and void_at is null and payout_id is null
+          and waits_for is null
         and merchant_id in (select merchant_id from merchant_dues
-          where amount < 0 and paid_at is null and void_at is null)
+          where amount < 0 and paid_at is null and void_at is null and waits_for is null)
       group by merchant_id having sum(amount) < 0
       on conflict do nothing`);
     await tx.execute(sql`
       update merchant_debts d set until = now()
       where until is null and (select coalesce(sum(amount), 0) from merchant_dues
         where merchant_id = d.merchant_id and cash_at is not null and paid_at is null
-          and void_at is null and payout_id is null) >= 0`);
+          and void_at is null and payout_id is null
+          and waits_for is null) >= 0`);
   });
   await pauseLongDebts(db);
 }

@@ -1,5 +1,6 @@
 /** محطة المسح: عمل واحد يُفتح مرة، ثم تُمسح فيه الشحنات والأكياس */
 import { z } from "zod";
+import { parcelChoiceSchema } from "./error.ts";
 import { id, idText, optionalText, text } from "./fields.ts";
 
 export const SCAN_KINDS = [
@@ -33,6 +34,7 @@ export const SCAN_KIND_LABELS: Record<ScanKind, string> = {
 export const SCAN_REFUSALS = {
   unknown_code: "لا توجد شحنة بهذا الرقم",
   many_matches: "الرقم لأكثر من شحنة. امسح ملصقنا",
+  choose_parcel: "الرقم لشحنتين: واحدة برقمنا وواحدة برقمها القديم. أيهما أمامك؟",
   already_scanned: "مُسحت قبل قليل",
   not_on_trip: "ليست من شحنات هذه الرحلة",
   other_courier: "بعهدة مندوب آخر",
@@ -115,7 +117,12 @@ export const scanSessionSchema = z.object({
   scans: z.array(scanSchema),
 });
 export type ScanSession = z.infer<typeof scanSessionSchema>;
-export const scanResultSchema = z.object({ scan: scanSchema, counters: scanCountersSchema });
+export const scanResultSchema = z.object({
+  scan: scanSchema,
+  counters: scanCountersSchema,
+  /** يختار الموظف إحداها، وتُمسح برمزها */
+  choices: z.array(parcelChoiceSchema).optional(),
+});
 export type ScanResult = z.infer<typeof scanResultSchema>;
 
 export const missingItemSchema = z.object({

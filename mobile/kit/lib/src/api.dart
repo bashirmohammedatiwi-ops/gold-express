@@ -10,7 +10,13 @@ import 'session_cookies.dart';
 
 /// خطأ يفهمه المستخدم: رسالة السيرفر نفسها، أو أن الاتصال انقطع
 class ApiFailure implements Exception {
-  const ApiFailure(this.status, this.code, this.message, [this.fields = const {}]);
+  const ApiFailure(
+    this.status,
+    this.code,
+    this.message, [
+    this.fields = const {},
+    this.choices = const [],
+  ]);
 
   static const offline = ApiFailure(0, 'offline', 'تعذر الاتصال. تأكد من الإنترنت وحاول مرة ثانية');
 
@@ -20,6 +26,9 @@ class ApiFailure implements Exception {
 
   /// خطأ كل حقل باسمه، ويظهر تحته
   final Map<String, String> fields;
+
+  /// ما مُسح يطابق أكثر من شحنة، ويُعاد برمز المختارة
+  final List<ParcelChoice> choices;
 
   @override
   String toString() => message;
@@ -155,7 +164,13 @@ class Api {
   static ApiFailure _failure(http.Response response) {
     try {
       final body = ErrorBody.fromJson(_object(response));
-      return ApiFailure(response.statusCode, body.code, body.message, body.fields ?? const {});
+      return ApiFailure(
+        response.statusCode,
+        body.code,
+        body.message,
+        body.fields ?? const {},
+        body.choices ?? const [],
+      );
     } on Object {
       return ApiFailure.offline;
     }

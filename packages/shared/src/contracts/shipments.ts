@@ -78,6 +78,8 @@ export const operationBody = z.object({
 export const shipmentSummarySchema = z.object({
   number: z.string(),
   reference: z.string().nullable(),
+  /** في النظام القديم، إذا نُقلت منه */
+  oldNumber: z.string().nullable(),
   merchantId: id,
   merchantName: z.string(),
   storeName: z.string().nullable(),

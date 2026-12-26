@@ -53,6 +53,7 @@ export function DetailsPanel({
             </>,
           ],
           ["وصل التاجر", shipment.reference && <bdi>{shipment.reference}</bdi>],
+          ["رقمها القديم", shipment.oldNumber && <bdi>{shipment.oldNumber}</bdi>],
           [
             "البضاعة",
             `${shipment.description ?? "بلا وصف"}، القطع: ${formatNumber(shipment.pieces)}`,

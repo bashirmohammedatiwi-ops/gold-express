@@ -31,7 +31,7 @@ class _DueRow extends ConsumerWidget {
 
   String? get _detail {
     final parts = [
-      if (due.kind != DueKind.delivery) due.kind.label,
+      if (due.kind != DueKind.delivery) due.note ?? due.kind.label,
       if (due.merchantName case final merchant?) 'من $merchant',
     ];
     return parts.isEmpty ? null : parts.join('، ');
@@ -39,17 +39,17 @@ class _DueRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => LineRow(
-    title: due.recipientName ?? due.number,
+    title: due.recipientName ?? (due.number.isEmpty ? due.kind.label : due.number),
     detail: _detail,
-    note: '${due.number}، ${formatMoment(due.at)}',
+    note: [if (due.number.isNotEmpty) due.number, formatMoment(due.at)].join('، '),
     aside: Text(
       formatNumber(due.amount),
       textDirection: TextDirection.ltr,
       style: Texts.strong.copyWith(color: due.amount < 0 ? context.palette.bad : null),
     ),
     // المحاسب لا يفتح ملف الشحنة، ففيه هاتف الزبون وعنوانه. فيسأل عن السطر من هنا.
-    // وشحنة تاجر من تجار الشريك تُفتح من حساب صاحبها
-    onTap: due.merchantName != null
+    // وشحنة تاجر من تجار الشريك تُفتح من حساب صاحبها. والقديمة ليست عندنا
+    onTap: due.merchantName != null || due.kind == DueKind.opening
         ? null
         : () => ref.read(nowProvider).can(MemberPower.shipmentsRead)
               ? context.push('/orders/${due.number}')

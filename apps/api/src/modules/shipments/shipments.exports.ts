@@ -23,6 +23,7 @@ import type { ShipmentReader } from "./shipment-reader.service.ts";
 const LIST: Column<ShipmentSummary>[] = [
   { label: "رقم الشحنة", kind: "code", value: (s) => s.number },
   { label: "وصل التاجر", kind: "code", value: (s) => s.reference, excelOnly: true },
+  { label: "رقمها القديم", kind: "code", value: (s) => s.oldNumber, excelOnly: true },
   { label: "التاجر", value: (s) => s.merchantName },
   { label: "المتجر", value: (s) => s.storeName, excelOnly: true },
   { label: "الزبون", value: (s) => s.recipientName },
@@ -87,6 +88,7 @@ const details = (s: Shipment) =>
     ["التاجر", s.merchantName],
     ["المتجر", s.storeName],
     ["وصل التاجر", s.reference],
+    ["رقمها القديم", s.oldNumber],
     ["من فرع", s.originBranchName],
     ["إلى فرع", s.destinationBranchName],
     ["الزبون", s.recipientName],

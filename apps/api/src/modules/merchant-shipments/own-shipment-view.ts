@@ -62,6 +62,7 @@ export function toOwnSummary({ row, areaName, need }: Found): OwnShipmentSummary
   return {
     number: row.number,
     reference: row.reference,
+    oldNumber: row.oldNumber,
     recipientName: row.recipientName,
     recipientPhone: row.recipientPhone,
     governorate: row.governorate,

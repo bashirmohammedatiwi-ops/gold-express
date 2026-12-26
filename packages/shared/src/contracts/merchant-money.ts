@@ -104,6 +104,8 @@ export const ownDueSchema = z.object({
   at: instant,
   kind: z.enum(DUE_KINDS),
   number: z.string(),
+  /** سبب رصيد قديم ليس عن شحنة */
+  note: z.string().nullable(),
   merchantId: id,
   /** لمن هي في كشف شريك يستلم عن تجاره. null للباقين */
   merchantName: z.string().nullable(),

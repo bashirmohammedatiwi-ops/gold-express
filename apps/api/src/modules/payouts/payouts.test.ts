@@ -1,4 +1,4 @@
-import type { MerchantBalance, Payable, Payout, PayoutDetail } from "@dahab/shared";
+import type { Due, MerchantBalance, Payable, Payout, PayoutDetail } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { resetMoney } from "../../../test/money.ts";
@@ -365,6 +365,27 @@ describe("خروج النقد", () => {
     await undo(number);
     expect(await balance()).toMatchObject({ reserved: 90_000, owes: 45_000, due: 45_000 });
   });
+});
+
+test("رصيد من النظام القديم: متوقف حتى يُتفق عليه، ثم يُدفع مع الباقي ويظهر رقمه", async () => {
+  await w.owner.query(
+    `insert into merchant_dues (merchant_id, branch_id, kind, old_number, reason, amount, cash, cash_at, waits_for)
+     values ($1, $2, 'opening', 'J-1', null, 30000, 35000, now(), 'merchant'),
+            ($1, $2, 'opening', null, 'رصيد سابق', 20000, 0, now(), 'merchant')`,
+    [shop, w.basra.id],
+  );
+  expect(await balance()).toMatchObject({ held: 50_000, available: 0 });
+  await w.owner.query("update merchant_dues set waits_for = null where merchant_id = $1", [shop]);
+  expect(await balance()).toMatchObject({ held: 0, available: 50_000 });
+  const { items } = await w.must<{ items: Due[] }>(
+    cashier,
+    "GET",
+    `/api/merchants/${shop}/dues?place=available`,
+  );
+  expect(items.map(({ number, note, amount }) => ({ number, note, amount }))).toEqual([
+    { number: "", note: "رصيد سابق", amount: 20_000 },
+    { number: "J-1", note: null, amount: 30_000 },
+  ]);
 });
 
 test("رصيد التاجر يُقرأ من شحناته وحدها، مهما كثرت شحنات غيره", async () => {

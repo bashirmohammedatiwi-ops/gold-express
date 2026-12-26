@@ -129,7 +129,7 @@ export async function duesWhere(
     .limit(limit);
   const numbers = await numbersOf(
     tx,
-    rows.map(({ due }) => due.shipmentId),
+    rows.flatMap(({ due }) => due.shipmentId ?? []),
   );
   const names = await namesOf(
     tx,
@@ -141,7 +141,8 @@ export async function duesWhere(
       id: due.id,
       at: due.at.toISOString(),
       kind: due.kind,
-      number: numbers.get(due.shipmentId) ?? "",
+      number: numbers.get(due.shipmentId ?? 0) ?? due.oldNumber ?? "",
+      note: due.reason,
       merchantId: due.merchantId,
       merchantName: names.get(due.merchantId) ?? null,
       recipientName,
@@ -180,7 +181,7 @@ async function namesOf(tx: Tx, ids: number[]): Promise<Map<number, string>> {
 
 function placeOf(due: typeof merchantDues.$inferSelect, canPayEarly: boolean): DuePlace {
   if (due.paidAt) return "paid";
-  if (due.heldByCaseId) return "held";
+  if (due.heldByCaseId || due.waitsFor) return "held";
   if (due.payoutId) return "reserved";
   return due.cashAt || canPayEarly ? "available" : "waiting";
 }

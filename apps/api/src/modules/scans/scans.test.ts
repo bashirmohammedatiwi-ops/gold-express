@@ -4,6 +4,7 @@ import {
   isoDayOf,
   type MissingItem,
   type ScanSession,
+  type ShipmentSummary,
   type TripDetail,
 } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -94,6 +95,38 @@ describe("المسحة", () => {
       message: expect.stringContaining("البصرة"),
     });
     expect(foreign.counters.extra).toBe(1);
+  });
+
+  test("تُمسح برقمها القديم، وإن شابه رقماً من أرقامنا سأل الماسح أيهما في يده", async () => {
+    const old = (number: string, oldNumber: string) =>
+      w.owner.query("update shipments set old_number = $2 where number = $1", [number, oldNumber]);
+    const [moved, ours, twin] = [await w.create(), await w.create(), await w.create()];
+    await old(moved, "J-5512");
+    await old(twin, ours);
+    const id = await w.openSession(najafStore, "receive", {}, w.najaf);
+    expect((await w.scan(najafStore, id, "j-5512")).scan).toMatchObject({
+      ok: true,
+      code: moved,
+    });
+
+    const asked = await w.scan(najafStore, id, ours);
+    expect(asked.scan.reason).toBe("choose_parcel");
+    expect(asked.choices?.map(({ number }) => number)).toEqual([ours, twin]);
+    const picked = asked.choices?.[1]?.code ?? "";
+    expect((await w.scan(najafStore, id, picked)).scan).toMatchObject({ ok: true, code: twin });
+
+    // في فرع آخر: يعرف أين هي من رقمها القديم أيضاً
+    const mosul = await w.signIn(
+      await w.addPerson("operations", "branch", { branchId: w.mosul.id }),
+    );
+    const there = await w.openSession(mosul, "receive", {}, w.mosul);
+    expect((await w.scan(mosul, there, "J-5512")).scan.message).toContain("النجف");
+    const found = await w.must<{ items: ShipmentSummary[] }>(
+      najafStore,
+      "GET",
+      "/api/shipments?q=J-5512",
+    );
+    expect(found.items.map(({ number }) => number)).toEqual([moved]);
   });
 
   test("العمل المفتوح يكمله زميله، ولا يصل إليه فرع آخر ولا من لا يعمل في المخزن", async () => {

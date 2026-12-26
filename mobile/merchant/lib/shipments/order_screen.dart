@@ -119,6 +119,7 @@ class _Details extends StatelessWidget {
           ('المحتوى', shipment.description),
           ('المتجر', shipment.storeName),
           ('رقم الوصل عندك', shipment.reference),
+          ('رقمها القديم', shipment.oldNumber),
         ])
           if (text != null) LineRow(label: label, title: text),
         if (shipment.notes != null || shipment.optionOf(ChangeKind.note) != null)

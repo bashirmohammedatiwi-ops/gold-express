@@ -54,6 +54,8 @@ export const shipments = pgTable(
     storeId: integer("store_id"),
     storeName: text("store_name"),
     reference: text("reference"),
+    /** رقمها في النظام القديم إذا نُقلت منه. على ملصقها القديم، فيُمسح ويُبحث به */
+    oldNumber: text("old_number"),
 
     recipientName: text("recipient_name"),
     recipientPhone: text("recipient_phone").notNull(),
@@ -166,6 +168,10 @@ export const shipments = pgTable(
     ),
     uniqueIndex("shipments_tracking_token").on(t.trackingToken),
     index("shipments_reference_idx").on(t.reference),
+    // دفعة نقل أُلغيت تُرفع من جديد بأرقامها
+    uniqueIndex("shipments_old_number")
+      .on(t.oldNumber)
+      .where(sql`${t.oldNumber} is not null and ${t.status} <> 'cancelled'`),
     index("shipments_phone_idx").on(t.recipientPhone),
     index("shipments_phone2_idx")
       .on(t.recipientPhone2)

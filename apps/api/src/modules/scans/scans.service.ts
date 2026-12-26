@@ -3,23 +3,24 @@ import {
   type closeSessionBody,
   isoDayOf,
   type MissingItem,
+  type ParcelChoice,
   type ScanResult,
   type ScanSession,
   type scanBody,
   type scanSessionBody,
   type scanSessionListQuery,
 } from "@dahab/shared";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { bags, scanSessions, scans, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { PAGE } from "../../lib/page.ts";
+import { normalizeCode } from "../../lib/parcel-code.ts";
 import { CourierDaysService } from "../courier-days/courier-days.service.ts";
 import { sendReturns } from "../handovers/handover-file.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
-import { normalizeCode } from "./find-parcel.ts";
 import { type Accepted, effectOf } from "./scan-effects.ts";
 import { listSessions, readSession, toScan, viewSession } from "./scan-view.ts";
 import {
@@ -105,7 +106,13 @@ export class ScansService {
         return { scan: toScan(before), counters: await countersOf(tx, session) };
       }
       const code = normalizeCode(input.code);
-      const result = await this.#try(tx, actor, session, code, Boolean(input.typedReason));
+      const { choices, ...result } = await this.#try(
+        tx,
+        actor,
+        session,
+        code,
+        Boolean(input.typedReason),
+      );
       const saved = onlyRow(
         await tx
           .insert(scans)
@@ -128,7 +135,7 @@ export class ScansService {
           .where(eq(scanSessions.id, id))
           .returning(),
       );
-      return { scan: toScan(saved), counters: await countersOf(tx, after) };
+      return { scan: toScan(saved), counters: await countersOf(tx, after), choices };
     });
   }
 
@@ -139,7 +146,7 @@ export class ScansService {
     session: SessionRow,
     code: string,
     isTyped: boolean,
-  ): Promise<Accepted & { refusal: string | null }> {
+  ): Promise<Accepted & { refusal: string | null; choices?: ParcelChoice[] | undefined }> {
     try {
       const accepted = await tx.transaction((inner) =>
         effectOf(
@@ -154,7 +161,8 @@ export class ScansService {
       const [known] = await tx
         .select({ id: shipments.id })
         .from(shipments)
-        .where(eq(shipments.number, code));
+        .where(or(eq(shipments.number, code), eq(shipments.oldNumber, code)))
+        .limit(1);
       return {
         code,
         shipmentId: known?.id ?? null,
@@ -163,6 +171,7 @@ export class ScansService {
         message: error.message,
         place: null,
         refusal: error.code,
+        choices: error.choices,
       };
     }
   }

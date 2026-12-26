@@ -1,5 +1,5 @@
 /** الدفتر: الحسابات وأرصدتها، والقيود وأسطرها، وما يستحقه كل تاجر سطراً سطراً */
-import { ACCOUNT_KINDS, DUE_KINDS, ENTRY_KIND_CODES } from "@dahab/shared";
+import { ACCOUNT_KINDS, DUE_KINDS, ENTRY_KIND_CODES, OPENING_WAITS } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -106,9 +106,12 @@ export const merchantDues = pgTable(
     merchantId: integer("merchant_id")
       .notNull()
       .references(() => merchants.id),
-    shipmentId: bigint("shipment_id", { mode: "number" })
-      .notNull()
-      .references(() => shipments.id),
+    /** فارغ لرصيد من النظام القديم وحده: شحنته انتهت قبلنا */
+    shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
+    /** رقم شحنته في النظام القديم */
+    oldNumber: text("old_number"),
+    /** سبب السطر إذا لم يكن عن شحنة: رصيد سابق، سلفة، أجور راجع */
+    reason: text("reason"),
     /** يخرج في كشف شريكه لا في كشفه. null يخرج للتاجر نفسه */
     payeeId: integer("payee_id").references(() => partners.merchantId),
     /** الفرع الذي سلّمها */
@@ -138,6 +141,8 @@ export const merchantDues = pgTable(
     paidAt: instant("paid_at"),
     /** أوقفته قضية مفتوحة، فلا يدخل دفعة حتى تُحسم. رقم القضية */
     heldByCaseId: integer("held_by_case_id"),
+    /** ما ينتظره رصيد قديم قبل أن يُدفع أو يُخصم */
+    waitsFor: text("waits_for", { enum: OPENING_WAITS }),
     /** السلفة التي أخذت نصيبها منه، أو وجدته جاهزاً عند صرفها فتركته له. رقمها */
     advanceId: integer("advance_id"),
     /** أُلغي تسليمها قبل أن يصل نقدها أو تُدفع، فلا تدخل في أي مجموع */
@@ -145,6 +150,14 @@ export const merchantDues = pgTable(
   },
   (t) => [
     index("merchant_dues_shipment_idx").on(t.shipmentId),
+    uniqueIndex("merchant_dues_old_number")
+      .on(t.oldNumber)
+      .where(sql`${t.oldNumber} is not null and ${t.voidAt} is null`),
+    check(
+      "merchant_dues_source",
+      sql`(${t.kind} = 'opening') = (num_nonnulls(${t.oldNumber}, ${t.reason}) = 1)
+        and (${t.shipmentId} is not null or ${t.kind} = 'opening')`,
+    ),
     index("merchant_dues_courier_cash_idx")
       .on(t.courierId)
       .where(sql`${t.cashAt} is null and ${t.voidAt} is null`),

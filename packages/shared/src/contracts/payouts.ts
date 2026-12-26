@@ -43,12 +43,20 @@ export const DUE_KIND_LABELS: Record<(typeof DUE_KINDS)[number], string> = {
   fee_refund: "إعادة أجرة",
   compensation_returned: "تعويض أعاده التاجر",
   advance_repaid: "تسديد السلفة",
+  opening: "من النظام القديم",
 };
+/** سبب السطر كما يُقرأ. الرصيد القديم له سبب مكتوب إذا لم يكن عن شحنة */
+export const dueText = (
+  { kind, note }: Pick<Due, "kind" | "note">,
+  labels: typeof DUE_KIND_LABELS = DUE_KIND_LABELS,
+): string => note ?? labels[kind];
 export const dueSchema = z.object({
   id: z.number().int(),
   at: z.string(),
   kind: z.enum(DUE_KINDS),
+  /** رقم الشحنة. ورقمها القديم إذا انتهت قبلنا، أو فارغ لرصيد ليس عن شحنة */
   number: z.string(),
+  note: z.string().nullable(),
   merchantId: z.number().int(),
   /** لمن هي في كشف شريك. null لمن يستلم ماله بنفسه */
   merchantName: z.string().nullable(),

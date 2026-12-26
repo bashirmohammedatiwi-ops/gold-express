@@ -41,16 +41,38 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
   Future<void> _read(String code) async {
     if (_isBusy) return;
     _isBusy = true;
+    String? chosen;
     try {
       _tell(await widget.onRead(code), Tone.good);
       unawaited(HapticFeedback.mediumImpact());
     } on ApiFailure catch (problem) {
       _tell(problem.message, Tone.bad);
       unawaited(HapticFeedback.vibrate());
+      chosen = await _choose(problem);
     } finally {
       _isBusy = false;
     }
+    if (chosen != null) await _read(chosen);
   }
+
+  /// ملصق قديم يشبه رقماً من أرقامنا: المندوب يعرف أيهما في يده
+  Future<String?> _choose(ApiFailure problem) async => problem.choices.isEmpty || !mounted
+      ? null
+      : showSheet<String>(
+          context,
+          title: 'أيهما أمامك؟',
+          child: Column(
+            children: [
+              for (final ParcelChoice(:code, :number, :recipientName, :merchantName)
+                  in problem.choices)
+                LineRow(
+                  title: recipientName ?? number,
+                  note: 'من $merchantName، $number',
+                  onTap: () => Navigator.pop(context, code),
+                ),
+            ],
+          ),
+        );
 
   void _tell(String text, Tone tone) {
     if (mounted) setState(() => _answer = (text: text, tone: tone));

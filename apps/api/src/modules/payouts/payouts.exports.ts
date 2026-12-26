@@ -1,9 +1,9 @@
 /** ملفات التاجر المالية: حسابه، وقائمة الدفعات، وكشف دفعة واحدة بشحناتها */
 import {
-  DUE_KIND_LABELS,
   DUE_PLACE_LABELS,
   type Due,
   dueListQuery,
+  dueText,
   idParam,
   PAYOUT_METHOD_LABELS,
   PAYOUT_REFUSALS,
@@ -26,7 +26,7 @@ import type { PayoutsService } from "./payouts.service.ts";
 const DUES: Column<Due>[] = [
   { label: "رقم الشحنة", value: (d) => d.number },
   { label: "الزبون", value: (d) => d.recipientName },
-  { label: "السبب", value: (d) => DUE_KIND_LABELS[d.kind] },
+  { label: "السبب", value: (d) => dueText(d) },
   { label: "التاريخ", kind: "moment", value: (d) => d.at },
   { label: "قبضنا (د.ع)", kind: "number", value: (d) => d.cash, total: true },
   { label: "أجرتنا (د.ع)", kind: "number", value: (d) => d.fee, total: true },

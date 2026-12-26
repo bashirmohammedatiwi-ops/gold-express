@@ -19,8 +19,9 @@ import { earlyDues, merchantDues, merchants, payouts } from "../../db/schema/ind
 import { AppError } from "../../lib/errors.ts";
 
 export const UNPAID = and(isNull(merchantDues.paidAt), isNull(merchantDues.voidAt));
-/** أوقفتها قضية مفتوحة حتى تُحسم */
-export const IS_HELD = isNotNull(merchantDues.heldByCaseId);
+/** أوقفتها قضية مفتوحة حتى تُحسم، أو رصيد قديم لم يُتفق عليه بعد */
+export const IS_HELD = sql`(${merchantDues.heldByCaseId} is not null
+  or ${merchantDues.waitsFor} is not null)`;
 /** وصل نقدها، ولم تدخل دفعة ولم توقفها قضية */
 export const IS_READY = and(
   UNPAID,
@@ -127,7 +128,8 @@ export async function readyOf(tx: Tx, merchantId: number): Promise<ReadyLine[]> 
   const shared = new Map<number, ReadyLine>();
   const ready: ReadyLine[] = [];
   for (const { id, amount, shipmentId, advanceId } of lines) {
-    const known = advanceId === null ? undefined : shared.get(shipmentId);
+    const isShared = advanceId !== null && shipmentId !== null;
+    const known = isShared ? shared.get(shipmentId) : undefined;
     if (known) {
       known.ids.push(id);
       known.amount += amount;
@@ -135,7 +137,7 @@ export async function readyOf(tx: Tx, merchantId: number): Promise<ReadyLine[]> 
     }
     const line = { ids: [id], amount };
     ready.push(line);
-    if (advanceId !== null) shared.set(shipmentId, line);
+    if (isShared) shared.set(shipmentId, line);
   }
   return ready;
 }
