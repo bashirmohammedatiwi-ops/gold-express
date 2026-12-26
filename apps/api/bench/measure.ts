@@ -8,6 +8,7 @@ import { closeAll, owner, results } from "./harness.ts";
 import { measureLink } from "./link.ts";
 import { measureMerchantApp } from "./merchant-app.ts";
 import { measureMoney } from "./money.ts";
+import { measurePartners } from "./partners.ts";
 import { measureProblems } from "./problems.ts";
 import { measureScanning } from "./scanning.ts";
 import { measureScreens } from "./screens.ts";
@@ -20,6 +21,7 @@ await measureProblems();
 await measureAdvances();
 await measureHandovers();
 await measureLink();
+await measurePartners();
 await measureTracking();
 await measureScanning();
 

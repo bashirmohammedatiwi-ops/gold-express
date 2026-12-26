@@ -20,32 +20,39 @@ const BATCHES = 30;
 const PILED_UP = 20_000;
 const RETURN = 10_000;
 
+export interface BenchKey {
+  id: number;
+  secret: string;
+}
+/** مفتاح حقيقي لكل متاجر تاجر */
+export async function addKey(merchantId: number): Promise<BenchKey> {
+  const secret = newSecret("live");
+  const { rows } = await owner.query<{ id: number }>(
+    `with member as (
+       insert into merchant_members
+         (merchant_id, job, full_name, powers, all_stores, discount_per_shipment, discount_per_day)
+       values ($1, 'store_manager', 'مفتاح القياس', '{fee.read,claims.open}', true, 0, 0)
+       returning id)
+     insert into merchant_keys (member_id, merchant_id, name, mode, work, key_hash, tail, addresses)
+     select id, $1, 'القياس', 'live', 'store', $2, 'tail', '{}' from member
+     returning member_id as id`,
+    [merchantId, sha256(secret)],
+  );
+  return { id: rows[0]?.id ?? 0, secret };
+}
+
 /** مفاتيح لأول التجار، وأكبرهم أولها */
-async function addKeys(count: number): Promise<{ id: number; secret: string }[]> {
+async function addKeys(count: number): Promise<BenchKey[]> {
   const { rows } = await owner.query<{ id: number }>(
     `select id from merchants where is_active order by phone = '07999999999' desc, id limit $1`,
     [count],
   );
-  const keys: { id: number; secret: string }[] = [];
-  for (const { id: merchantId } of rows) {
-    const secret = newSecret("live");
-    const { rows: made } = await owner.query<{ id: number }>(
-      `with member as (
-         insert into merchant_members
-           (merchant_id, job, full_name, powers, all_stores, discount_per_shipment, discount_per_day)
-         values ($1, 'store_manager', 'مفتاح القياس', '{fee.read,claims.open}', true, 0, 0)
-         returning id)
-       insert into merchant_keys (member_id, merchant_id, name, mode, work, key_hash, tail, addresses)
-       select id, $1, 'القياس', 'live', 'store', $2, 'tail', '{}' from member
-       returning member_id as id`,
-      [merchantId, sha256(secret)],
-    );
-    keys.push({ id: made[0]?.id ?? 0, secret });
-  }
+  const keys: BenchKey[] = [];
+  for (const { id } of rows) keys.push(await addKey(id));
   return keys;
 }
 
-const order = () => ({
+export const order = () => ({
   ...{ reference: randomUUID(), name: "زبون", phone: "07705550121", cod_amount: 45_000 },
   ...{ province: "البصرة", address: "العشار، قرب جامع الرشيد" },
 });
