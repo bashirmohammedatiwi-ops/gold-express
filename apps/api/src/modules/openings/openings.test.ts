@@ -132,10 +132,10 @@ describe("فرع كامل", () => {
     expect(trip).toMatchObject({ status: "on_road", to_branch_id: n.b.basra.id });
     expect(await rows("select 1 from api_events")).toEqual([]);
     const { rows: branch } = await n.b.owner.query(
-      "select is_handover_only from branches where id = $1",
+      "select stage from branches where id = $1",
       [n.branchId],
     );
-    expect(branch).toEqual([{ is_handover_only: false }]);
+    expect(branch).toEqual([{ stage: "working" }]);
   });
 
   test("الرصيد القديم ينتظر جواب التاجر، وما عليه يُخصم من أول دفعة", async () => {
@@ -253,7 +253,7 @@ describe("الملفات", () => {
   });
 
   test("ن11: رقم في ملفي فرعين، ولو رُفعا معاً", async () => {
-    await n.b.owner.query("update branches set is_handover_only = true where id = $1", [
+    await n.b.owner.query("update branches set stage = 'handover' where id = $1", [
       n.b.mosul.id,
     ]);
     const other = await n.b.signIn(
@@ -279,7 +279,7 @@ describe("الملفات", () => {
     expect(late.problem).toMatch(/مستعمل في ملف فرع (كربلاء|الموصل)/);
     await drop(first);
     await n.b.must(n.b.cookies.admin, "DELETE", `/api/openings/${second.id}`);
-    await n.b.owner.query("update branches set is_handover_only = false where id = $1", [
+    await n.b.owner.query("update branches set stage = 'working' where id = $1", [
       n.b.mosul.id,
     ]);
   });
@@ -446,8 +446,8 @@ describe("بعد الفتح", () => {
   test("شحنة بين فرعين لم ينتقلا تبقى في القديم", async () => {
     const both = [n.b.najaf.id, n.b.basra.id];
     const wait = (isWaiting: boolean, ids: number[]) =>
-      n.b.owner.query("update branches set is_handover_only = $1 where id = any($2)", [
-        isWaiting,
+      n.b.owner.query("update branches set stage = $1 where id = any($2)", [
+        isWaiting ? "handover" : "working",
         ids,
       ]);
     await wait(true, both);

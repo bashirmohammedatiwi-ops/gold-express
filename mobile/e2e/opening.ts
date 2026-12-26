@@ -19,7 +19,7 @@ export async function movedBranch(shop: { name: string; phone: string }) {
   const admin = await Desk.withCode(ADMIN);
   const { id: branchId } = await admin.post<{ id: number }>("/branches", {
     ...{ code: "HND", name: "فرع الهندية", governorate: "karbala", regionId: null },
-    ...{ phone: null, address: null, isHandoverOnly: true },
+    ...{ phone: null, address: null, stage: "handover" },
   });
   let hired = 0;
   const hire = async (role: string, fullName: string, scope = "branch") => {

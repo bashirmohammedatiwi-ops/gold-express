@@ -1,5 +1,5 @@
 /** الجلسات: من صاحب الطلب، وأي أجهزة دخل منها */
-import type { Me, SessionInfo, Stage } from "@dahab/shared";
+import { type Me, type SessionInfo, type Stage, usesOldSystem } from "@dahab/shared";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { branches, regions, roles, sessions, users } from "../../db/schema/index.ts";
@@ -94,7 +94,7 @@ export class SessionsService {
             regionName: region?.name ?? null,
             branchId,
             branchName: branch?.name ?? null,
-            isMoving: branch?.isHandoverOnly ?? false,
+            isMoving: branch !== null && branch !== undefined && usesOldSystem(branch.stage),
             mfaEnabled: user.mfaEnabledAt !== null,
           },
         },

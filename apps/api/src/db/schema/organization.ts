@@ -1,5 +1,6 @@
 /** الشركة: أقاليم وفروع ومحطات */
-import { GOVERNORATE_CODES, STATION_KINDS } from "@dahab/shared";
+import { BRANCH_STAGES, GOVERNORATE_CODES, STATION_KINDS } from "@dahab/shared";
+import { sql } from "drizzle-orm";
 import { boolean, index, integer, pgTable, text, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { createdAt, updatedAt } from "./columns.ts";
 
@@ -24,8 +25,13 @@ export const branches = pgTable(
     emergencyPhone: text("emergency_phone"),
     address: text("address"),
     isActive: boolean("is_active").notNull().default(true),
-    /** لا يزال على النظام القديم: يستلم ويسلّم هنا ما طرفه الآخر فرع انتقل، لا غيره */
-    isHandoverOnly: boolean("is_handover_only").notNull().default(false),
+    stage: text("stage", { enum: BRANCH_STAGES }).notNull().default("working"),
+    /** لا شحنات جديدة منه ولا إليه، والمفتوح يكتمل */
+    pausedReason: text("paused_reason"),
+    /** يستقبل شحنة جديدة. القاعدة تحسبه، فلا تختلف شاشتان عليه */
+    isOpen: boolean("is_open")
+      .notNull()
+      .generatedAlwaysAs(sql`is_active and paused_reason is null and stage <> 'not_started'`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

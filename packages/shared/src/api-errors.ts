@@ -20,6 +20,10 @@ export const API_ERRORS = {
     ar: "المحافظة غير معروفة. الأسماء في /v1/areas",
     en: "Unknown province. See /v1/areas for the names",
   },
+  area_not_served: {
+    ar: "لا نوصل إلى هذه المنطقة الآن",
+    en: "We do not deliver to this area at the moment",
+  },
   unknown_area: {
     ar: "المنطقة غير معروفة في هذه المحافظة. الأسماء في /v1/areas",
     en: "Unknown area in this province. See /v1/areas for the names",

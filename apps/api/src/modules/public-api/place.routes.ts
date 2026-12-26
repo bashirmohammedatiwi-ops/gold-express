@@ -9,7 +9,7 @@ import {
 } from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
 import type { App } from "../../http/module.ts";
-import { type OpenArea, openAreas } from "../areas/open-areas.ts";
+import { knownAreas, type OpenArea, openAreas } from "../areas/open-areas.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import { type ApiGuard, keyOf } from "./api-guard.ts";
 import { areaFor, storeFor } from "./api-place.ts";
@@ -55,7 +55,7 @@ export function placeRoutes(v1: App, guard: ApiGuard, db: Db, writer: OwnShipmen
       const { member } = keyOf(request);
       const { store_id, ...place } = request.body;
       const { storeId, area } = await db.asMember(member, async (tx) => {
-        const areas = await openAreas(tx);
+        const areas = await knownAreas(tx);
         const { areaId } = await areaFor(tx, member, { ...place, address: "" }, areas);
         const area = areas.find(({ id }) => id === areaId);
         if (!area) throw new ApiProblem(422, "unknown_area", "area");

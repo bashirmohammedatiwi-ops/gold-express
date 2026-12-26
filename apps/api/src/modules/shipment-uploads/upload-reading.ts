@@ -5,8 +5,8 @@ import { elevated, type Tx } from "../../db/client.ts";
 import { shipments, shipmentUploadRows } from "../../db/schema/index.ts";
 import type { UploadedFields } from "../../db/schema/shipment-uploads.ts";
 import { sameStore } from "../../lib/scope.ts";
-import { openAreas } from "../areas/open-areas.ts";
-import { findArea, learnedAreas } from "../areas/written-area.ts";
+import { knownAreas, NOT_SERVED } from "../areas/open-areas.ts";
+import { findArea, isUnserved, learnedAreas } from "../areas/written-area.ts";
 
 type Row = Pick<
   typeof shipmentUploadRows.$inferInsert,
@@ -23,7 +23,7 @@ export async function readRows(
   rows: UploadTable["rows"],
   { columns, inThousands }: { columns: UploadColumns; inThousands: boolean },
 ): Promise<Row[]> {
-  const areas = await openAreas(tx);
+  const areas = await knownAreas(tx);
   const learned = await learnedAreas(tx, owner.merchantId);
   const read = rows.map(({ line, cells }): Row => {
     const { shipment, problem } = readUploadRow(cells, columns, inThousands);
@@ -31,6 +31,7 @@ export async function readRows(
     const { area, ...fields } = shipment;
     const { governorate: province, address } = fields;
     const place = findArea({ province, area, address }, areas, learned);
+    if (isUnserved(areas, place.areaId)) return { line, cells, fields: null, problem: NOT_SERVED };
     return { line, cells, fields: { ...fields, ...place }, problem: null };
   });
   const seen = await seenBefore(tx, owner, read);

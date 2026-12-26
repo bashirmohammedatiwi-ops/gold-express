@@ -14,7 +14,7 @@ import type { RequestMeta } from "../../lib/actor.ts";
 import { fromUniqueViolation } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { sameStore, shipmentsOfMember } from "../../lib/scope.ts";
-import { openAreas } from "../areas/open-areas.ts";
+import { knownAreas } from "../areas/open-areas.ts";
 import { type Label, readLabels } from "../labels/label-data.ts";
 import { stepsOf } from "../merchant-shipments/own-shipment-view.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
@@ -104,7 +104,7 @@ export class LiveShipments implements ApiShipments {
 
   async #insert(tx: Tx, member: Member, input: ApiShipmentInput, meta: RequestMeta) {
     const storeId = await storeFor(tx, member, input.store_id);
-    const place = await areaFor(tx, member, input, await openAreas(tx));
+    const place = await areaFor(tx, member, input, await knownAreas(tx));
     const warnings = await warningsBefore(tx, member, input);
     const row = await this.#writer.insertIn(
       tx,
@@ -185,7 +185,7 @@ async function editedFields(tx: Tx, member: Member, row: ShipmentRow, input: Api
   const { cod_amount = row.codAmount, declared_value = row.declaredValue } = input;
   const wrong = apiAmountsProblem({ cod_amount, declared_value });
   if (wrong) throw ApiProblem.ofFields(wrong);
-  const place = await areaAfter(tx, member, row, input, await openAreas(tx));
+  const place = await areaAfter(tx, member, row, input, await knownAreas(tx));
   return withoutMissing({
     ...place,
     governorate: input.province,

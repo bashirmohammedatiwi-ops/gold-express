@@ -611,7 +611,7 @@ describe("نقد الإدارة العامة", () => {
       );
     // فرع يعمل على نظامنا يرسل نقده برحلة عادية
     expect((await cash({})).statusCode).toBe(422);
-    await rows("update branches set is_handover_only = true where id = $1", [n.b.basra.id]);
+    await rows("update branches set stage = 'handover' where id = $1", [n.b.basra.id]);
     const { id } = (await cash({})).json();
     expect((await sign(n.cookies.office, id)).statusCode).toBe(403);
     expect((await sign(n.cookies.approver, id)).json()).toMatchObject({
@@ -642,6 +642,6 @@ describe("نقد الإدارة العامة", () => {
       ).statusCode,
     ).toBe(403);
     expect(await failures()).toEqual([]);
-    await rows("update branches set is_handover_only = false where id = $1", [n.b.basra.id]);
+    await rows("update branches set stage = 'working' where id = $1", [n.b.basra.id]);
   });
 });

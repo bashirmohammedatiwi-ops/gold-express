@@ -4,8 +4,8 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { stores } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
-import type { OpenArea } from "../areas/open-areas.ts";
-import { type FoundArea, findArea, learnedAreas } from "../areas/written-area.ts";
+import type { KnownArea } from "../areas/open-areas.ts";
+import { type FoundArea, findArea, isUnserved, learnedAreas } from "../areas/written-area.ts";
 import { ApiProblem } from "./api-problem.ts";
 
 export const openStores = (tx: Tx, member: Member) =>
@@ -45,12 +45,26 @@ export interface WrittenPlace {
   address: string;
 }
 
-/** برقمها إذا أُرسل، وإلا مما كُتب */
+/** برقمها إذا أُرسل، وإلا مما كُتب. ما لا نوصل إليه الآن يُرفض، إلا منطقة شحنته الحالية */
 export async function areaFor(
+  tx: Tx,
+  member: Member,
+  place: WrittenPlace,
+  areas: readonly KnownArea[],
+  now: number | null = null,
+): Promise<FoundArea> {
+  const found = await areaOf(tx, member, place, areas);
+  if (found.areaId !== now && isUnserved(areas, found.areaId)) {
+    throw new ApiProblem(422, "area_not_served", place.area_id === null ? "area" : "area_id");
+  }
+  return found;
+}
+
+async function areaOf(
   tx: Tx,
   { merchantId }: Member,
   { area_id, ...written }: WrittenPlace,
-  areas: readonly OpenArea[],
+  areas: readonly KnownArea[],
 ): Promise<FoundArea> {
   if (area_id === null) {
     const learned = written.area === null ? () => undefined : await learnedAreas(tx, merchantId);
@@ -74,7 +88,7 @@ export async function areaAfter(
   member: Member,
   now: PlaceNow,
   { province, area, area_id, address }: Partial<WrittenPlace>,
-  areas: readonly OpenArea[],
+  areas: readonly KnownArea[],
 ): Promise<FoundArea | null> {
   const isMoved = [province, area, area_id].some((part) => part !== undefined);
   if (!isMoved && (address === undefined || now.areaId !== null)) return null;
@@ -82,5 +96,5 @@ export async function areaAfter(
     ...{ province: province ?? now.governorate, area: area ?? null, area_id: area_id ?? null },
     address: address ?? now.address,
   };
-  return areaFor(tx, member, place, areas);
+  return areaFor(tx, member, place, areas, now.areaId);
 }

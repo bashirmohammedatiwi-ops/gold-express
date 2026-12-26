@@ -402,7 +402,14 @@ describe("إيقاف الإقليم", () => {
     await expect(w.passwordOnly(boss.phone)).rejects.toThrow(/إقليمك متوقف/);
 
     expect(await status(adminCookie, "PATCH", mosul, { isActive: true })).toBe(422);
-    const branch = { code: "DHK", name: "دهوك", governorate: "duhok", phone: "", address: "" };
+    const branch = {
+      code: "DHK",
+      name: "دهوك",
+      governorate: "duhok",
+      phone: "",
+      address: "",
+      stage: "working",
+    };
     const into = { ...branch, regionId: w.north.id };
     expect(await status(adminCookie, "POST", "/api/branches", into)).toBe(422);
     const person = {

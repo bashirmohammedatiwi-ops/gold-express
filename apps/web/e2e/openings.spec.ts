@@ -72,7 +72,7 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
   await admin.getByRole("dialog").getByLabel("اسم الفرع").fill(BRANCH);
   await admin.getByLabel("الرمز").fill("KUF");
   await admin.getByLabel("المحافظة").selectOption("najaf");
-  await admin.getByLabel("كيف يبدأ؟").selectOption({ index: 1 });
+  await admin.getByLabel("العمل في هذا النظام").selectOption({ label: "يستلم ويسلّم فقط" });
   await shot(admin, "opening-branch-new");
   const created = admin.waitForResponse((r) => r.request().method() === "POST");
   await admin.getByRole("button", { name: "فتح الفرع" }).click();

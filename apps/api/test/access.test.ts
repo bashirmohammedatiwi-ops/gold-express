@@ -307,7 +307,14 @@ describe("إدارة المستخدمين", () => {
 });
 
 describe("الفروع", () => {
-  const branch = { code: "krb", name: "كربلاء", governorate: "karbala", phone: "", address: "" };
+  const branch = {
+    code: "krb",
+    name: "كربلاء",
+    governorate: "karbala",
+    phone: "",
+    address: "",
+    stage: "working",
+  };
 
   test("الإدارة العامة وحدها تفتح فرعاً", async () => {
     for (const cookie of [south, najaf]) {

@@ -70,7 +70,7 @@ export async function createNight() {
   const { admin } = b.cookies;
   const { id: branchId } = await b.must<{ id: number }>(admin, "POST", "/api/branches", {
     ...{ code: "KRB", name: "كربلاء", governorate: "karbala", regionId: null },
-    ...{ phone: null, address: null, isHandoverOnly: true },
+    ...{ phone: null, address: null, stage: "handover" },
   });
   const add = (role: string) => b.addPerson(role, "branch", { branchId });
   const people = {
@@ -194,7 +194,7 @@ export async function createNight() {
       select id, 0, (select coalesce(max(id), 0) from ledger_entries) from accounts
       on conflict (account_id) do update set balance = 0, last_entry_id = excluded.last_entry_id`);
     await b.owner.query(`update openings set status = 'cancelled', cancelled_at = now()`);
-    await b.owner.query("update branches set is_handover_only = true where id = $1", [branchId]);
+    await b.owner.query("update branches set stage = 'handover' where id = $1", [branchId]);
   };
 
   /** دفتر الفرع كما يقرؤه الناس */

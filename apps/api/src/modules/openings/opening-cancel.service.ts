@@ -54,7 +54,7 @@ export class OpeningCancel {
         await cancelShipments(tx, opening, actor, reason);
         await tx
           .update(branches)
-          .set({ isHandoverOnly: true })
+          .set({ stage: "handover" })
           .where(eq(branches.id, opening.branchId));
       });
       await saveOpening(tx, id, {

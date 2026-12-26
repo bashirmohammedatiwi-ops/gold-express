@@ -18,7 +18,7 @@ export async function feesOf(
     left join lateral price_for(
       ${merchantId}::int, ${storeId}::int, ${sender.priceListId}::int,
       ${sender.originBranchId}::int, a.id, now()) price on true
-    where a.is_active
+    where a.is_active and (select d.is_open from branch_directory d where d.id = a.branch_id)
     order by a.governorate, a.name`);
   return rows.map(({ fee, ...area }) => ({ ...area, fee: fee === null ? null : Number(fee) }));
 }

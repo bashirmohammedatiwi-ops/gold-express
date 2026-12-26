@@ -1,6 +1,8 @@
 /** أرقام الرئيسية والفروع */
+
 import { z } from "zod";
 import { id, idText, searchText } from "./fields.ts";
+import { BRANCH_STAGES } from "./organization.ts";
 
 const dayFlow = z.object({
   created: z.number().int(),
@@ -96,7 +98,8 @@ export const branchBoardSchema = z.object({
       managerName: z.string().nullable(),
       staffCount: z.number().int(),
       isActive: z.boolean(),
-      isHandoverOnly: z.boolean(),
+      stage: z.enum(BRANCH_STAGES),
+      pausedReason: z.string().nullable(),
       late: z.number().int(),
       atWarehouse: z.number().int(),
       /** عند المندوبين الآن */

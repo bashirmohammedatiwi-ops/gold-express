@@ -7,8 +7,8 @@ import { eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { areas, branches, merchants, stores } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
-import { openAreas } from "../areas/open-areas.ts";
-import { findArea } from "../areas/written-area.ts";
+import { knownAreas } from "../areas/open-areas.ts";
+import { findArea, isUnserved } from "../areas/written-area.ts";
 import { priceShipment } from "../prices/pricing.ts";
 import type { FileRow, FileRows, OpeningRecord } from "./opening-rows.ts";
 import { type Carrier, carriersOf, takenNumbers } from "./opening-world.ts";
@@ -163,7 +163,7 @@ async function checkShipments(
   const branchNamed = (name: string) =>
     everyBranch.find((b) => placeKey(b.name) === placeKey(name))?.id ??
     refuse(`لا فرع باسم «${name}»`);
-  const open = await openAreas(tx);
+  const areas = await knownAreas(tx);
   const carriers = await carriersOf(tx, opening.branchId);
   const newNumber = once("الرقم القديم");
   const read = judge(rows, (row) => {
@@ -173,8 +173,9 @@ async function checkShipments(
     const merchant = merchantOf(known, fields.merchant);
     const store = storeOf(known, merchant, fields.store);
     const written = { province: fields.province, area: fields.area, address: fields.address };
-    const { areaId } = findArea(written, open, () => undefined);
+    const { areaId } = findArea(written, areas, () => undefined);
     if (areaId === null) return refuse(`لا نعرف منطقة باسم «${fields.area}» في محافظتها`);
+    if (isUnserved(areas, areaId)) return refuse(`لا يخدم «${fields.area}» فرع يعمل بهذا النظام`);
     const originBranchId = store?.branchId ?? merchant.branchId;
     const spot = spotOf(fields, { here: opening.branchId, originBranchId, branchNamed, carriers });
     return { row, merchant, store, areaId, originBranchId, ...spot };

@@ -1,15 +1,18 @@
 /** الفروع */
 import {
+  BRANCH_STAGE_LABELS,
+  BRANCH_STAGES,
   type Branch,
   type BranchName,
+  type BranchStage,
   type branchCreateBody,
   type branchUpdateBody,
   GOVERNORATES,
 } from "@dahab/shared";
-import { asc, eq, type SQL, sql } from "drizzle-orm";
+import { asc, eq, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { branches, regions, users } from "../../db/schema/index.ts";
+import { branches, regions, shipments, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { invalidField, notFound } from "../../lib/errors.ts";
@@ -24,6 +27,28 @@ async function assertRegionOpen(tx: Tx, id: number | null): Promise<void> {
   if (id === null) return;
   const [row] = await tx.select().from(regions).where(eq(regions.id, id)).for("share");
   if (!row?.isActive) throw invalidField("regionId", "الإقليم غير موجود أو متوقف");
+}
+
+/**
+ * الفرع الذي بدأ لا يرجع: شحناته ونقده هنا. وانتقاله الكامل بعد «يستلم ويسلّم فقط» يكون بدفعة نقل
+ * توافق عليها الإدارة، لا بضغطة. وقبل أول شحنة تُصحح حالته كما يلزم.
+ */
+async function assertStageMoves(tx: Tx, { id, stage }: BranchRow, next = stage): Promise<void> {
+  if (next === stage) return;
+  const isForward = BRANCH_STAGES.indexOf(next) > BRANCH_STAGES.indexOf(stage);
+  if (isForward && !(stage === "handover" && next === "working")) return;
+  const [used] = await tx
+    .select({ id: shipments.id })
+    .from(shipments)
+    .where(or(eq(shipments.originBranchId, id), eq(shipments.destinationBranchId, id)))
+    .limit(1);
+  if (!used) return;
+  throw invalidField(
+    "stage",
+    isForward
+      ? "ينتقل هذا الفرع كاملاً بدفعة نقل توافق عليها الإدارة. قبلها يعمل مع القديم"
+      : `بدأ العمل في هذا الفرع، فلا يعود إلى «${BRANCH_STAGE_LABELS[next as BranchStage]}»`,
+  );
 }
 
 async function regionName(tx: Tx, id: number | null): Promise<string | null> {
@@ -42,7 +67,8 @@ const describeBranch = (b: BranchRow, region: string | null) => ({
   emergencyPhone: b.emergencyPhone,
   address: b.address,
   isActive: b.isActive,
-  isHandoverOnly: b.isHandoverOnly,
+  stage: BRANCH_STAGE_LABELS[b.stage],
+  pausedReason: b.pausedReason,
 });
 
 /** الفروع مع مديرها وعدد موظفيها */
@@ -59,7 +85,8 @@ export function selectBranches(tx: Tx, where: SQL | undefined): Promise<Branch[]
       emergencyPhone: branches.emergencyPhone,
       address: branches.address,
       isActive: branches.isActive,
-      isHandoverOnly: branches.isHandoverOnly,
+      stage: branches.stage,
+      pausedReason: branches.pausedReason,
       managerName: sql<string | null>`(select ${users.fullName} from ${users}
         where ${users.branchId} = ${branches.id} and ${holdersOf("users.write")}
           and ${users.isActive} order by ${users.createdAt} limit 1)`,
@@ -130,6 +157,7 @@ export class BranchesService {
       const [before] = await tx.select().from(branches).where(eq(branches.id, id)).for("update");
       if (!before) throw notFound("الفرع");
       if (Object.keys(input).length === 0) return;
+      await assertStageMoves(tx, before, input.stage);
       const reopened = input.isActive === true && !before.isActive;
       const moved = input.regionId !== undefined && input.regionId !== before.regionId;
       if (reopened || moved) {

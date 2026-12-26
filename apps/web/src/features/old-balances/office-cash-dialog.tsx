@@ -1,5 +1,6 @@
 "use client";
 
+import { usesOldSystem } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NamedOptions } from "@/components/choices";
@@ -20,7 +21,7 @@ import { useMove } from "./use-move";
 export function OfficeCashDialog({ onClose }: { onClose: () => void }) {
   const me = useMe();
   const [isOut, setOut] = useState(false);
-  const branches = (useQuery(branchesQuery).data ?? []).filter((one) => one.isHandoverOnly);
+  const branches = (useQuery(branchesQuery).data ?? []).filter((one) => usesOldSystem(one.stage));
   const save = useMove("office");
   const errors = fieldErrors(save.error);
   return (

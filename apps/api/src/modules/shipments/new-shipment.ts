@@ -6,6 +6,7 @@ import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, branches, merchants, shipments, stores } from "../../db/schema/index.ts";
 import { newTrackingToken } from "../../lib/crypto.ts";
 import { invalidField } from "../../lib/errors.ts";
+import { NOT_SERVED } from "../areas/open-areas.ts";
 import { priceShipment } from "../prices/pricing.ts";
 import { recordEvent, type ShipmentRow } from "./shipment-row.ts";
 
@@ -45,10 +46,15 @@ export async function senderOf(
   return { ...sender, storeId, storeName: store.name, originBranchId: store.branchId };
 }
 
+type PlacedFrom = Pick<Sender, "merchantId" | "storeId" | "priceListId" | "originBranchId"> & {
+  /** لشحنة موجودة تتغير منطقتها. وجهتها الحالية تبقى مقبولة ولو توقف فرعها عن الجديد */
+  destinationBranchId?: number | null;
+};
+
 /** منطقتها وفرع توصيلها وأجرتها. governorate تكون null في المعاينة */
 export async function placeOf(
   tx: Tx,
-  sender: Pick<Sender, "merchantId" | "storeId" | "priceListId" | "originBranchId">,
+  sender: PlacedFrom,
   areaId: number,
   governorate: string | null,
   at: Date,
@@ -59,7 +65,7 @@ export async function placeOf(
     throw invalidField("areaId", "المنطقة ليست من هذه المحافظة");
   }
   const { merchantId, storeId, priceListId, originBranchId } = sender;
-  await assertOneIsHere(tx, originBranchId, area.branchId);
+  await assertRoute(tx, sender, area.branchId);
   const priced = await priceShipment(tx, {
     ...{ merchantId, storeId, priceListId, originBranchId },
     area,
@@ -68,15 +74,21 @@ export async function placeOf(
   return { ...priced, areaId, destinationBranchId: area.branchId };
 }
 
-/** شحنة بين فرعين لم ينتقلا تبقى كلها في نظامهما القديم */
-async function assertOneIsHere(tx: Tx, from: number, to: number): Promise<void> {
-  const waiting = await elevated(tx, () =>
+/** الفرعان يستقبلان شحنة جديدة، وأحدهما على الأقل يعمل هنا. غير ذلك تبقى الشحنة في النظام القديم */
+async function assertRoute(tx: Tx, from: PlacedFrom, to: number): Promise<void> {
+  const ends = await elevated(tx, () =>
     tx
-      .select({ id: branches.id })
+      .select({ id: branches.id, isOpen: branches.isOpen, stage: branches.stage })
       .from(branches)
-      .where(and(inArray(branches.id, [from, to]), branches.isHandoverOnly)),
+      .where(inArray(branches.id, [from.originBranchId, to])),
   );
-  if (waiting.length === new Set([from, to]).size) {
+  const isNew = from.destinationBranchId === undefined;
+  const isOpen = (id: number) => ends.some((one) => one.id === id && one.isOpen);
+  if (isNew && !isOpen(from.originBranchId)) {
+    throw invalidField("areaId", "الفرع الذي تخرج منه لا يستقبل شحنات جديدة الآن");
+  }
+  if (from.destinationBranchId !== to && !isOpen(to)) throw invalidField("areaId", NOT_SERVED);
+  if (ends.every(({ stage }) => stage === "handover")) {
     throw invalidField("areaId", "الفرعان لم ينتقلا بعد. تُسجل هذه الشحنة في نظامهما القديم");
   }
 }

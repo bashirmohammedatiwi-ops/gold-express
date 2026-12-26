@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { merchantAreaNames } from "../../db/schema/index.ts";
 import type { ShipmentListener } from "../../lib/events.ts";
-import type { OpenArea } from "./open-areas.ts";
+import type { KnownArea, OpenArea } from "./open-areas.ts";
 
 interface WrittenArea {
   province: Governorate;
@@ -47,6 +47,10 @@ export function findArea(
   const isOpen = areas.some(({ id }) => id === before);
   return { areaId: isOpen && before !== undefined ? before : null, areaText: area };
 }
+
+/** عُرفت المنطقة، ولا يستقبل فرعها شحنات جديدة الآن */
+export const isUnserved = (areas: readonly KnownArea[], areaId: number | null): boolean =>
+  areas.some(({ id, isServed }) => id === areaId && !isServed);
 
 /** حدد موظفنا منطقة شحنة كُتبت نصاً، أو صححها. يُحفظ اختياره لهذا التاجر */
 export const learnAreaName: ShipmentListener = async (tx, { before, after }) => {

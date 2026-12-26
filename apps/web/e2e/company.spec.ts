@@ -27,6 +27,15 @@ test.describe("الإدارة العامة", () => {
     await dialog.getByRole("button", { name: "فتح الفرع" }).click();
     await expect(dialog).toBeHidden();
 
+    await page.getByLabel("اسم الفرع أو رمزه").fill("المشخاب");
+    await page.getByRole("link", { name: "فتح فرع المشخاب" }).click();
+    await page.getByRole("button", { name: "تعديل الفرع" }).click();
+    await dialog.getByLabel("الشحنات الجديدة").selectOption({ label: "لا يستقبلها الآن" });
+    await dialog.getByLabel("السبب").fill("ننتظر المندوبين");
+    await shot(page, "branch-pause");
+    await dialog.getByRole("button", { name: "حفظ التعديل" }).click();
+    await expect(page.getByText("لا يستقبل شحنات جديدة")).toBeVisible();
+
     await page.goto("/settings/audit");
     await expect(page.locator("ol").getByText("فرع المشخاب").first()).toBeVisible();
     await shot(page, "settings-audit");

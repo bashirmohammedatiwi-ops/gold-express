@@ -105,7 +105,7 @@ export class Openings {
         .from(branches)
         .where(and(eq(branches.id, branchId), branchesInScope(actor)));
       if (!branch?.isActive) throw invalidField("branchId", "الفرع غير موجود أو متوقف");
-      if (!branch.isHandoverOnly) {
+      if (branch.stage !== "handover") {
         throw invalidField("branchId", "هذا الفرع يعمل على الجديد. النقل لفرع «يستلم ويسلّم فقط»");
       }
       const { id } = await elevated(tx, async () => {

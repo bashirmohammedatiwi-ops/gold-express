@@ -7,6 +7,7 @@ import {
   branchStateLabel,
   can,
   counted,
+  isPlainlyWorking,
   type Overview,
 } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -140,7 +141,7 @@ export default function BranchesPage() {
                   <td>{b.managerName ?? <Badge tone="warn">بلا مدير</Badge>}</td>
                   <td className="tabular-nums">{formatNumber(b.staffCount)}</td>
                   <td>
-                    {b.isActive && !b.isHandoverOnly ? (
+                    {isPlainlyWorking(b) ? (
                       <AttemptSuccess period={b} />
                     ) : (
                       <Badge tone={b.isActive ? "brand" : "bad"}>{branchStateLabel(b)}</Badge>

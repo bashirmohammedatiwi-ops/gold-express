@@ -5,7 +5,7 @@ import type { RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
-import { openAreas } from "../areas/open-areas.ts";
+import { knownAreas } from "../areas/open-areas.ts";
 import { assertOwn, lockOwn } from "../merchant-shipments/own-shipment-row.ts";
 import { mayEdit } from "../merchant-shipments/own-shipment-view.ts";
 import { ownerOf } from "../merchant-team/owner-account.ts";
@@ -103,7 +103,7 @@ export class OwnChangesService {
     isOwnerConfirmed: boolean,
   ): Promise<{ way: "now" | "staff"; why: string | null }> {
     const { facts } = await elevated(tx, async () => {
-      const isElsewhere = kind === "address" && namesElsewhere(value, row, await openAreas(tx));
+      const isElsewhere = kind === "address" && namesElsewhere(value, row, await knownAreas(tx));
       return situationOf(tx, row, { isOwnerConfirmed, isElsewhere });
     });
     const { way, why } = changeWay(kind, facts);

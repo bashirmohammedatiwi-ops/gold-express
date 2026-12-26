@@ -27,7 +27,7 @@ import { newToken } from "../../lib/crypto.ts";
 import { fromUniqueViolation } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { sameStore } from "../../lib/scope.ts";
-import { type OpenArea, openAreas } from "../areas/open-areas.ts";
+import { type KnownArea, knownAreas } from "../areas/open-areas.ts";
 import type { Label } from "../labels/label-data.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import { tellMerchant } from "../webhooks/tell.ts";
@@ -93,7 +93,7 @@ export class TestShipments implements ApiShipments {
         ...{ governorate: shipment.province_code, address: shipment.address },
         areaId: shipment.area?.id ?? null,
       };
-      const areas = await openAreas(tx);
+      const areas = await knownAreas(tx);
       const place = await areaAfter(tx, member, now, input, areas);
       return {
         ...shipment,
@@ -159,7 +159,7 @@ export class TestShipments implements ApiShipments {
       );
     if (before) return { isNew: false, shipment: this.#view(member, before, ["already_exists"]) };
 
-    const areas = await openAreas(tx);
+    const areas = await knownAreas(tx);
     const { areaId } = await areaFor(tx, member, input, areas);
     const price = await this.#price(tx, member, storeId, areaId, areas);
     const at = new Date().toISOString();
@@ -196,7 +196,7 @@ export class TestShipments implements ApiShipments {
     member: Member,
     storeId: number | null,
     areaId: number | null,
-    areas: readonly OpenArea[],
+    areas: readonly KnownArea[],
   ): Promise<Price> {
     const area = areas.find(({ id }) => id === areaId);
     if (!area) return { area: null, fee: null };

@@ -98,8 +98,8 @@ async function openBranch(tx: Tx, id: number): Promise<void> {
   onlyRow(
     await tx
       .update(branches)
-      .set({ isHandoverOnly: false })
-      .where(and(eq(branches.id, id), branches.isHandoverOnly))
+      .set({ stage: "working" })
+      .where(and(eq(branches.id, id), eq(branches.stage, "handover")))
       .returning({ id: branches.id }),
   );
 }

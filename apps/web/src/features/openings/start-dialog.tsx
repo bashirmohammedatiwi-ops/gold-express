@@ -12,7 +12,7 @@ import { branchesQuery, useSave } from "@/lib/queries";
 /** يُنقل فرع مفتوح «يستلم ويسلّم فقط»، أي لم يعمل على الجديد بعد */
 export function StartDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
-  const branches = (useQuery(branchesQuery).data ?? []).filter((one) => one.isHandoverOnly);
+  const branches = (useQuery(branchesQuery).data ?? []).filter((one) => one.stage === "handover");
   const save = useSave((branchId: number) =>
     api<Opening>("/openings", { method: "POST", body: { branchId } }),
   );

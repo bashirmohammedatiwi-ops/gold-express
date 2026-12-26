@@ -1,9 +1,10 @@
 /** ما يُصحح أو يُضاف بعد النقل: يعدّه المحاسب، ويوافق عليه غيره */
-import type {
-  OpeningMove,
-  OpeningMoveBody,
-  OpeningMoveList,
-  openingMovesQuery,
+import {
+  type OpeningMove,
+  type OpeningMoveBody,
+  type OpeningMoveList,
+  type openingMovesQuery,
+  usesOldSystem,
 } from "@dahab/shared";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -230,7 +231,7 @@ async function newOfficeCash(
   const holder = account === "cash_box" ? await officeHolder(tx, userId) : null;
   if (fromBranchId !== null) {
     const [branch] = await tx.select().from(branches).where(eq(branches.id, fromBranchId));
-    if (!branch?.isHandoverOnly) {
+    if (!branch || !usesOldSystem(branch.stage)) {
       throw invalidField("fromBranchId", "انتقل هذا الفرع، فنقده يصل برحلة نقد عادية");
     }
   }

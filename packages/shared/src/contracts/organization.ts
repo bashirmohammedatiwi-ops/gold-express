@@ -14,6 +14,22 @@ export const regionSchema = z.object({
 });
 export type Region = z.infer<typeof regionSchema>;
 
+/**
+ * أين وصل الفرع في الانتقال إلى هذا النظام. يمشي إلى الأمام وحده بعد أول شحنة فيه.
+ * handover: على القديم، ويستلم هنا ما طرفه الآخر فرع يعمل. alongside: يعمل هنا مع بعض تجاره، والبقية على القديم.
+ */
+export const BRANCH_STAGE_LABELS = {
+  not_started: "لم يبدأ",
+  handover: "يستلم ويسلّم فقط",
+  alongside: "يعمل مع القديم",
+  working: "يعمل",
+} as const;
+export type BranchStage = keyof typeof BRANCH_STAGE_LABELS;
+export const BRANCH_STAGES = Object.keys(BRANCH_STAGE_LABELS) as [BranchStage, ...BranchStage[]];
+/** ما زال عنده نظامان، فنقده وشحناته هنا بعض عمله لا كله */
+export const usesOldSystem = (stage: BranchStage): boolean =>
+  stage === "handover" || stage === "alongside";
+
 export const branchCreateBody = z.object({
   code: z
     .string()
@@ -27,13 +43,14 @@ export const branchCreateBody = z.object({
   /** ما جرّبه مدير الفرع واتصل به. null قبل ذلك */
   emergencyPhone: emergencyNumber.optional(),
   address: optionalText(300),
-  /** ما زال على النظام القديم: يستلم هنا ما يأتيه من فرع انتقل، ويسلّمه */
-  isHandoverOnly: z.boolean().default(false),
+  stage: z.enum(BRANCH_STAGES, "اختر كيف يعمل"),
 });
-/** ينتهي «يستلم ويسلّم فقط» يوم يُوافق على نقله، لا بضغطة */
 export const branchUpdateBody = branchCreateBody
-  .omit({ isHandoverOnly: true })
-  .extend({ isActive: z.boolean() })
+  .extend({
+    isActive: z.boolean(),
+    /** سبب إيقاف الشحنات الجديدة منه وإليه، والمفتوح يكتمل. null إذا يستقبلها */
+    pausedReason: optionalText(200),
+  })
   .partial();
 
 export const branchSchema = z.object({
@@ -47,16 +64,21 @@ export const branchSchema = z.object({
   emergencyPhone: z.string().nullable(),
   address: z.string().nullable(),
   isActive: z.boolean(),
-  isHandoverOnly: z.boolean(),
+  stage: z.enum(BRANCH_STAGES),
+  pausedReason: z.string().nullable(),
   managerName: z.string().nullable(),
   staffCount: z.number().int(),
 });
 export type Branch = z.infer<typeof branchSchema>;
 
-export const branchStateLabel = (branch: Pick<Branch, "isActive" | "isHandoverOnly">): string => {
-  if (!branch.isActive) return "متوقف";
-  return branch.isHandoverOnly ? "يستلم ويسلّم فقط" : "يعمل";
+type BranchState = Pick<Branch, "isActive" | "stage" | "pausedReason">;
+export const branchStateLabel = ({ isActive, stage, pausedReason }: BranchState): string => {
+  if (!isActive) return "متوقف";
+  return pausedReason === null ? BRANCH_STAGE_LABELS[stage] : "لا يستقبل شحنات جديدة";
 };
+/** يعمل كاملاً، فلا داعي لذكر حالته */
+export const isPlainlyWorking = ({ isActive, stage, pausedReason }: BranchState): boolean =>
+  isActive && stage === "working" && pausedReason === null;
 
 /** أسماء كل الفروع العاملة، لاختيار الوجهة. لا تكشف غير الاسم لمن هو خارج نطاقها */
 export const branchNameSchema = z.object({ id, name: z.string() });
