@@ -1,11 +1,13 @@
 "use client";
 
 import {
+  AMOUNT_KINDS,
   AMOUNT_REASONS,
   AMOUNT_STATUSES,
   AMOUNT_WAYS,
   type AmountRequest,
   type AmountStatus,
+  backText,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -31,12 +33,12 @@ export function ShipmentAmountsPanel({ number }: { number: string }) {
         aside={
           mayAsk && (
             <Button variant="secondary" onClick={() => setAsking(true)}>
-              طلب مبلغ أقل
+              طلب من الزبون
             </Button>
           )
         }
       >
-        موافقة التاجر على المبلغ
+        موافقة التاجر
       </PanelTitle>
       {last ? (
         <div className="grid gap-4 px-5 pb-5">
@@ -44,7 +46,7 @@ export function ShipmentAmountsPanel({ number }: { number: string }) {
           {isWaiting && confirms && <OwnerCode id={last.id} />}
         </div>
       ) : (
-        <p className="px-5 pb-5 text-muted">لم يُطلب غير مبلغها المكتوب.</p>
+        <p className="px-5 pb-5 text-muted">لم يطلب الزبون شيئاً غير المكتوب.</p>
       )}
       {past.length > 0 && (
         <div className="px-5 pb-3">
@@ -76,7 +78,7 @@ const TONES: Record<AmountStatus, DotTone> = {
 };
 
 function Request({ request }: { request: AmountRequest }) {
-  const { before, after, reason, note, askedByName, askedAt, status } = request;
+  const { before, after, kind, back, reason, note, askedByName, askedAt, status } = request;
   return (
     <div className="flex gap-3.5">
       <span className="pt-2.5">
@@ -88,7 +90,14 @@ function Request({ request }: { request: AmountRequest }) {
         ) : (
           <p className="text-lg">
             <b className="tabular-nums">{formatNumber(after)}</b>{" "}
-            <span className="text-base text-muted tabular-nums">بدل {formatNumber(before)}</span>
+            {after !== before && (
+              <span className="text-base text-muted tabular-nums">بدل {formatNumber(before)}</span>
+            )}
+          </p>
+        )}
+        {back && (
+          <p className="wrap-anywhere">
+            {AMOUNT_KINDS[kind]}، ويرجع {backText(back)}
           </p>
         )}
         <p className="font-semibold">{answerOf(request)}</p>

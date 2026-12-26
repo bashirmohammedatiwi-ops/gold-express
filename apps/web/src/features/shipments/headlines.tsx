@@ -1,4 +1,10 @@
-import { FAILURE_REASONS, type Shipment, STATUS_LABELS, shipmentHolder } from "@dahab/shared";
+import {
+  DELIVERED_STATUSES,
+  FAILURE_REASONS,
+  type Shipment,
+  STATUS_LABELS,
+  shipmentHolder,
+} from "@dahab/shared";
 import { Banknote, type LucideIcon, Package, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { Panel } from "@/components/ui";
@@ -24,7 +30,7 @@ export function Headlines({ shipment }: { shipment: Shipment }) {
         note={
           shipment.codAmount === 0
             ? "مدفوعة، لا يُقبض شيء"
-            : shipment.status === "delivered"
+            : DELIVERED_STATUSES.some((status) => status === shipment.status)
               ? "قُبض من الزبون"
               : "لم يُقبض بعد"
         }

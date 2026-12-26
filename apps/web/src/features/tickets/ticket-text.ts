@@ -45,6 +45,7 @@ export function suggestedAnswer({ topic, shipment }: TicketDetail): string {
     case "in_transit":
       return `${start} في الطريق من فرع ${currentBranchName} إلى فرع ${nextBranchName ?? "الوجهة"}.`;
     case "delivered":
+    case "partially_delivered":
     case "returned":
       return `${start}: ${STATUS_LABELS[status]} ${formatMoment(shipment.changedAt)}.`;
     default:

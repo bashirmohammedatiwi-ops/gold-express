@@ -19,6 +19,7 @@ import { MoneyPanel } from "@/features/shipments/money-panel";
 import { OperationsPanel } from "@/features/shipments/operations-panel";
 import { PaidLessNotice } from "@/features/shipments/paid-less-notice";
 import { ShipmentEvents } from "@/features/shipments/shipment-events";
+import { SplitNotice } from "@/features/shipments/split-notice";
 import { api } from "@/lib/api";
 import { shipmentQuery } from "@/lib/queries";
 
@@ -69,6 +70,7 @@ export default function ShipmentPage() {
         </Notice>
       )}
       <PaidLessNotice shipment={shipment} />
+      <SplitNotice shipment={shipment} />
       <Headlines shipment={shipment} />
       <div className="grid items-start gap-6 xl:grid-cols-[1.6fr_1fr]">
         <div className="flex min-w-0 flex-col gap-6">

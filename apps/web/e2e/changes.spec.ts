@@ -101,7 +101,7 @@ test("المتابعة تطلب مبلغاً أقل، ولا يتغير قبل �
     .filter({ hasText: "اتصل قبل الوصول بنصف ساعة" })
     .getByRole("link")
     .click();
-  await page.getByRole("button", { name: "طلب مبلغ أقل" }).click();
+  await page.getByRole("button", { name: "طلب من الزبون" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("ما يدفعه الزبون").fill("20000");
   await dialog.getByLabel("لماذا؟").selectOption({ label: "السعر المتفق أقل" });
