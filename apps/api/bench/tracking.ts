@@ -4,6 +4,8 @@ import { app, OPEN, owner, record, timed } from "./harness.ts";
 
 const ROUNDS = 40;
 const TOGETHER = 50;
+/** أولها على سيرفر أقلع الآن ولم تُحفظ خطط استعلاماته بعد */
+const WAVES = 5;
 
 export async function measureTracking() {
   const linksOf = async (status: string) => {
@@ -28,6 +30,9 @@ export async function measureTracking() {
   }
   const links = await linksOf("out_for_delivery");
   const together = Array.from({ length: TOGETHER }, (_, i) => links[i % links.length] ?? "");
-  const times = await Promise.all(together.map((url) => timed(() => open(url))));
+  const times: number[] = [];
+  for (let wave = 0; wave < WAVES; wave++) {
+    times.push(...(await Promise.all(together.map((url) => timed(() => open(url))))));
+  }
   record(`صفحة الزبون: ${TOGETHER} في اللحظة نفسها`, OPEN, times);
 }
