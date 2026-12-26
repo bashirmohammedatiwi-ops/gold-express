@@ -18,6 +18,93 @@ const courierReminderMinutes = 5;
 const codeDigits = 4;
 const passwordMin = 10;
 
+enum KeyMode {
+  test('test', 'تجريبي'),
+  live('live', 'حقيقي'),
+  unknown('', '');
+  const KeyMode(this.code, this.label);
+  final String code;
+  final String label;
+  static KeyMode of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum KeyPower {
+  feeRead('fee.read', 'رؤية الأجرة'),
+  moneyUse('money.use', 'قراءة الكشوف والرصيد'),
+  amountApprove('amount.approve', 'الموافقة على تخفيض المبلغ ضمن الحد'),
+  unknown('', '');
+  const KeyPower(this.code, this.label);
+  final String code;
+  final String label;
+  static KeyPower of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum KeyWork {
+  store('store', 'متجر أو نظام طلبات', 'ينشئ الشحنات ويعدّلها ويطبع ملصقها، ويرى أجرتها وقضاياها', [KeyPower.moneyUse, KeyPower.amountApprove]),
+  accounts('accounts', 'محاسبة', 'يقرأ الكشوف والرصيد، ولا يرى الزبائن', []),
+  view('view', 'متابعة فقط', 'يقرأ حال الشحنات، ولا ينشئ ولا يغيّر', [KeyPower.feeRead]),
+  unknown('', '', '', []);
+  const KeyWork(this.code, this.label, this.text, this.optional);
+  final String code;
+  final String label;
+  final String text;
+  final List<KeyPower> optional;
+  static KeyWork of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum WebhookState {
+  newValue('new', 'لم يصل شيء بعد'),
+  works('works', 'يعمل'),
+  down('down', 'سيرفرك لا يستقبل، ونحاول كل مدة'),
+  paused('paused', 'متوقف. أصلح سيرفرك ثم أعده'),
+  unknown('', '');
+  const WebhookState(this.code, this.label);
+  final String code;
+  final String label;
+  static WebhookState of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum ApiEventType {
+  shipmentPickedUp('shipment.picked_up', 'استلمناها من التاجر'),
+  shipmentArrived('shipment.arrived', 'وصلت الفرع الذي يوصلها'),
+  shipmentOutForDelivery('shipment.out_for_delivery', 'خرجت للتوصيل'),
+  shipmentDelivered('shipment.delivered', 'سُلّمت'),
+  shipmentPartiallyDelivered('shipment.partially_delivered', 'أخذ الزبون قسماً منها'),
+  shipmentFailed('shipment.failed', 'لم تُسلَّم، ومعها السبب'),
+  shipmentPostponed('shipment.postponed', 'تأجلت إلى يوم آخر'),
+  shipmentDeliveryCancelled('shipment.delivery_cancelled', 'أُلغي تسجيل تسليمها، وعادت مفتوحة'),
+  shipmentReturning('shipment.returning', 'راجعة إلى التاجر'),
+  shipmentReturned('shipment.returned', 'رجعت إلى التاجر'),
+  shipmentLost('shipment.lost', 'مفقودة أو تالفة'),
+  shipmentFound('shipment.found', 'وُجدت بعد ضياعها'),
+  shipmentCancelled('shipment.cancelled', 'أُلغيت'),
+  shipmentUpdated('shipment.updated', 'تغيّر مبلغها أو هاتفها أو عنوانها'),
+  shipmentApproved('shipment.approved', 'وافق المدير على قيمتها العالية'),
+  shipmentRejected('shipment.rejected', 'لم يوافق المدير على قيمتها'),
+  approvalRequested('approval.requested', 'يطلب الزبون مبلغاً آخر، وننتظر جوابك'),
+  approvalEnded('approval.ended', 'انتهى طلب المبلغ، ومعه نتيجته'),
+  caseUpdated('case.updated', 'رد جديد على مشكلة في شحنة، أو تغيّر حالها'),
+  compensationDecided('compensation.decided', 'قرار التعويض ومبلغه'),
+  statementReady('statement.ready', 'كشف جاهز للدفع'),
+  statementPaid('statement.paid', 'دُفع الكشف'),
+  ping('ping', 'تجربة الوصول'),
+  unknown('', '');
+  const ApiEventType(this.code, this.label);
+  final String code;
+  final String label;
+  static ApiEventType of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum DeliveryStatus {
+  waiting('waiting'),
+  sent('sent'),
+  failed('failed'),
+  unknown('');
+  const DeliveryStatus(this.code);
+  final String code;
+  static DeliveryStatus of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum MemberPower {
   feeRead('fee.read', 'رؤية الأجرة'),
   amountApprove('amount.approve', 'الموافقة على المبلغ والتسليم الجزئي'),
@@ -2154,4 +2241,138 @@ class CourierResultAnswer {
   final String requestId;
   final ResultOutcome outcome;
   final String? message;
+}
+
+class MerchantKey {
+  const MerchantKey({required this.id, required this.name, required this.mode, required this.work, required this.powers, required this.stores, required this.addresses, required this.tail, required this.createdAt, required this.lastUsedAt, required this.oldWorksUntil, required this.pausedAt});
+  factory MerchantKey.fromJson(Map<String, dynamic> json) => MerchantKey(
+    id: (json['id'] as num).toInt(),
+    name: json['name'] as String,
+    mode: KeyMode.of(json['mode'] as String),
+    work: KeyWork.of(json['work'] as String),
+    powers: [for (final one in json['powers'] as List<dynamic>) KeyPower.of(one as String)],
+    stores: json['stores'] == null ? null : [for (final one in json['stores'] as List<dynamic>) MemberStore.fromJson(one as Map<String, dynamic>)],
+    addresses: [for (final one in json['addresses'] as List<dynamic>) one as String],
+    tail: json['tail'] as String,
+    createdAt: json['createdAt'] as String,
+    lastUsedAt: json['lastUsedAt'] == null ? null : json['lastUsedAt'] as String,
+    oldWorksUntil: json['oldWorksUntil'] == null ? null : json['oldWorksUntil'] as String,
+    pausedAt: json['pausedAt'] == null ? null : json['pausedAt'] as String,
+  );
+  final int id;
+  final String name;
+  final KeyMode mode;
+  final KeyWork work;
+  final List<KeyPower> powers;
+  final List<MemberStore>? stores;
+  final List<String> addresses;
+  final String tail;
+  final String createdAt;
+  final String? lastUsedAt;
+  final String? oldWorksUntil;
+  final String? pausedAt;
+}
+
+class KeyList {
+  const KeyList({required this.keys, required this.guideUrl});
+  factory KeyList.fromJson(Map<String, dynamic> json) => KeyList(
+    keys: [for (final one in json['keys'] as List<dynamic>) MerchantKey.fromJson(one as Map<String, dynamic>)],
+    guideUrl: json['guideUrl'] as String,
+  );
+  final List<MerchantKey> keys;
+  final String guideUrl;
+}
+
+class NewKey {
+  const NewKey({required this.key, required this.secret});
+  factory NewKey.fromJson(Map<String, dynamic> json) => NewKey(
+    key: MerchantKey.fromJson(json['key'] as Map<String, dynamic>),
+    secret: json['secret'] as String,
+  );
+  final MerchantKey key;
+  final String secret;
+}
+
+class Webhook {
+  const Webhook({required this.url, required this.state, required this.waiting, required this.lastOkAt, required this.failingSince, required this.oldSecretUntil});
+  factory Webhook.fromJson(Map<String, dynamic> json) => Webhook(
+    url: json['url'] as String,
+    state: WebhookState.of(json['state'] as String),
+    waiting: (json['waiting'] as num).toInt(),
+    lastOkAt: json['lastOkAt'] == null ? null : json['lastOkAt'] as String,
+    failingSince: json['failingSince'] == null ? null : json['failingSince'] as String,
+    oldSecretUntil: json['oldSecretUntil'] == null ? null : json['oldSecretUntil'] as String,
+  );
+  final String url;
+  final WebhookState state;
+  final int waiting;
+  final String? lastOkAt;
+  final String? failingSince;
+  final String? oldSecretUntil;
+}
+
+class WebhookSecret {
+  const WebhookSecret({required this.secret});
+  factory WebhookSecret.fromJson(Map<String, dynamic> json) => WebhookSecret(
+    secret: json['secret'] == null ? null : json['secret'] as String,
+  );
+  final String? secret;
+}
+
+class KeyRequest {
+  const KeyRequest({required this.id, required this.at, required this.method, required this.path, required this.status, required this.code, required this.note, required this.ms});
+  factory KeyRequest.fromJson(Map<String, dynamic> json) => KeyRequest(
+    id: (json['id'] as num).toInt(),
+    at: json['at'] as String,
+    method: json['method'] as String,
+    path: json['path'] as String,
+    status: (json['status'] as num).toInt(),
+    code: json['code'] == null ? null : json['code'] as String,
+    note: json['note'] == null ? null : json['note'] as String,
+    ms: (json['ms'] as num).toInt(),
+  );
+  final int id;
+  final String at;
+  final String method;
+  final String path;
+  final int status;
+  final String? code;
+  final String? note;
+  final int ms;
+}
+
+class KeyDelivery {
+  const KeyDelivery({required this.id, required this.at, required this.type, required this.status, required this.attempts, required this.number, required this.httpStatus, required this.error, required this.ms, required this.nextAt});
+  factory KeyDelivery.fromJson(Map<String, dynamic> json) => KeyDelivery(
+    id: (json['id'] as num).toInt(),
+    at: json['at'] as String,
+    type: ApiEventType.of(json['type'] as String),
+    status: DeliveryStatus.of(json['status'] as String),
+    attempts: (json['attempts'] as num).toInt(),
+    number: json['number'] == null ? null : json['number'] as String,
+    httpStatus: json['httpStatus'] == null ? null : (json['httpStatus'] as num).toInt(),
+    error: json['error'] == null ? null : json['error'] as String,
+    ms: json['ms'] == null ? null : (json['ms'] as num).toInt(),
+    nextAt: json['nextAt'] == null ? null : json['nextAt'] as String,
+  );
+  final int id;
+  final String at;
+  final ApiEventType type;
+  final DeliveryStatus status;
+  final int attempts;
+  final String? number;
+  final int? httpStatus;
+  final String? error;
+  final int? ms;
+  final String? nextAt;
+}
+
+class KeyLog {
+  const KeyLog({required this.requests, required this.deliveries});
+  factory KeyLog.fromJson(Map<String, dynamic> json) => KeyLog(
+    requests: [for (final one in json['requests'] as List<dynamic>) KeyRequest.fromJson(one as Map<String, dynamic>)],
+    deliveries: [for (final one in json['deliveries'] as List<dynamic>) KeyDelivery.fromJson(one as Map<String, dynamic>)],
+  );
+  final List<KeyRequest> requests;
+  final List<KeyDelivery> deliveries;
 }
