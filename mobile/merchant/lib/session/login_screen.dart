@@ -67,15 +67,29 @@ class _LoginFormState extends ConsumerState<_LoginForm> with Submitting {
     super.dispose();
   }
 
-  Future<void> _enter() => submit(() async {
+  /// بلا رمز على جهاز جديد يعني: أرسل رمزاً
+  Future<bool> _send({String? code}) => submit(() async {
     final answer = await ref.read(apiProvider).post('/merchant-app/auth/login', {
       'phone': widget.phone.text,
       'password': _password.text,
-      if (_needsCode) 'code': _code.text,
+      'code': ?code,
     });
     if (!mounted) return;
     if (MemberLogin.fromJson(answer).needsCode) return setState(() => _needsCode = true);
     ref.invalidate(meProvider);
+  });
+
+  void _enter() => _send(code: _needsCode ? _code.text : null);
+
+  Future<void> _sendAgain() async {
+    _code.clear();
+    if (await _send() && mounted) showToast(context, 'أرسلنا رمزاً جديداً');
+  }
+
+  void _back() => setState(() {
+    _code.clear();
+    failure = null;
+    _needsCode = false;
   });
 
   @override
@@ -109,6 +123,15 @@ class _LoginFormState extends ConsumerState<_LoginForm> with Submitting {
       ],
       ?failureNotice,
       AppButton(_needsCode ? 'تأكيد' : 'دخول', isBusy: isBusy, onPressed: _enter),
+      if (_needsCode) ...[
+        AppButton(
+          'أرسل رمزاً جديداً',
+          kind: ButtonKind.quiet,
+          isBusy: isBusy,
+          onPressed: _sendAgain,
+        ),
+        AppButton('رجوع', kind: ButtonKind.quiet, onPressed: _back),
+      ],
     ],
   );
 }

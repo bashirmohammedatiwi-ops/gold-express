@@ -19,14 +19,21 @@ export const tooMany = () =>
 const slowDown = () =>
   new AppError(429, "slow_down", "محاولات كثيرة على هذا الرقم. انتظر دقيقة ثم حاول مرة ثانية");
 
-const expired = sql`${loginThrottle.since} < now() - make_interval(mins => ${WINDOW_MINUTES})`;
+const endedAfter = (minutes: number) =>
+  sql`${loginThrottle.since} < now() - make_interval(mins => ${minutes})`;
+const expired = endedAfter(WINDOW_MINUTES);
 
 /**
  * يحجز محاولة قبل فحصها، فلا تنفع المحاولات المتوازية في تجاوز الحد.
  * يرجع عدد المحاولات الفاشلة ضمن المدة الحالية.
  */
-export const reserveAttempt = (tx: Tx, key: string): Promise<number> =>
+export const reserveAttempt = (
+  tx: Tx,
+  key: string,
+  windowMinutes = WINDOW_MINUTES,
+): Promise<number> =>
   elevated(tx, async () => {
+    const expired = endedAfter(windowMinutes);
     const row = onlyRow(
       await tx
         .insert(loginThrottle)

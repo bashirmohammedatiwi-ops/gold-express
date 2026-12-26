@@ -35,6 +35,33 @@ void main() {
     expect(server.lastTo('POST /auth/login')['phone'], '07700000001');
   });
 
+  testWidgets('رمز ضاع: يطلب غيره، أو يرجع ويصحح رقمه', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => _signedOut,
+      'POST /auth/login': (body) => body['code'] == null
+          ? {'needsCode': true}
+          : const Refusal(422, 'invalid', 'راجع الحقول', {'code': 'الرمز غير صحيح'}),
+    });
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+    await tester.enterText(field('رقم الموبايل'), '07700000001');
+    await tester.enterText(field('كلمة السر'), 'my-secret-word');
+    await tester.tap(find.text('دخول'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('الرمز'), '111111');
+    await tester.tap(find.text('تأكيد'));
+    await tester.pumpAndSettle();
+    expect(find.text('الرمز غير صحيح'), findsOneWidget);
+    await tester.tap(find.text('أرسل رمزاً جديداً'));
+    await tester.pumpAndSettle();
+    expect(server.lastTo('POST /auth/login').containsKey('code'), false);
+    expect(find.text('الرمز غير صحيح'), findsNothing);
+    await tester.ensureVisible(find.text('رجوع'));
+    await tester.tap(find.text('رجوع'));
+    await tester.pumpAndSettle();
+    expect(find.text('07700000001'), findsOneWidget);
+  });
+
   testWidgets('كلمة سر خاطئة: الرسالة تظهر وما كُتب يبقى', (tester) async {
     final server = FakeServer({
       'GET /me': (_) => _signedOut,

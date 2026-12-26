@@ -42,9 +42,9 @@ export class MemberLogin {
 
   /** الجواب واحد، سواء كان للرقم حساب أم لا */
   async askForPassword(phone: string, meta: RequestMeta): Promise<void> {
-    await this.#codes.reserve(phone, meta.ip);
+    await this.#codes.reserve(phone, "password", meta.ip);
     const isKnown = await this.#db.asSystem((tx) => hasPlace(tx, phone));
-    if (isKnown) await this.#codes.send(phone, "password");
+    await this.#codes.sendIfKnown(phone, "password", isKnown);
   }
 
   /** كلمة جديدة تُخرجه من كل أجهزته: قد يكون سبب تغييرها هاتفاً ضائعاً */
@@ -98,7 +98,7 @@ export class MemberLogin {
     };
     if (!known && code === undefined) {
       await this.#db.asSystem(passed);
-      await this.#codes.reserve(phone, meta.ip);
+      await this.#codes.reserve(phone, "device", meta.ip);
       await this.#codes.send(phone, "device");
       return null;
     }
