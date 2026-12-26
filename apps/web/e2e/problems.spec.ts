@@ -63,7 +63,9 @@ test("تعويض: يوافق المدير، ويقبل التاجر، فيدخل
   await shot(manager, "compensation-revise");
   await dialog(manager).getByRole("button", { name: "رجوع" }).click();
   await manager.getByRole("button", { name: "وافق على 25,000" }).click();
-  await dialog(manager).getByLabel("السبب").fill("الكسر عندنا");
+  await dialog(manager)
+    .getByLabel(/^لماذا/)
+    .fill("الكسر عندنا");
   await dialog(manager).getByRole("button", { name: "أؤكد" }).click();
   await expect(manager.getByText("ينتظر جواب التاجر")).toBeVisible();
 

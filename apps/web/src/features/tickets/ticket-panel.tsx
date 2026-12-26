@@ -211,7 +211,7 @@ function Answer({
       }}
     >
       <TextArea
-        label="الجواب الذي قلته له"
+        label={ticket.asker === "merchant" ? "جوابك له، ويقرؤه في تطبيقه" : "الجواب الذي قلته له"}
         name="note"
         required
         value={note}

@@ -51,6 +51,11 @@ const EFFECTS: Record<CompensationStep, string> = {
   take_back: "يُخصم المبلغ من مستحقه، وتعود إليه الشحنة كأي راجع.",
   keep: "يبقى المبلغ له، وتصير البضاعة للشركة.",
 };
+/** ما يُكتب مع القرار يصل التاجر كما هو */
+const REASON_LABELS: Partial<Record<CompensationStep, string>> = {
+  approve: "لماذا هذا المبلغ؟ يقرؤه التاجر في تطبيقه",
+  reject: "لماذا نرفض؟ يقرؤه التاجر في تطبيقه",
+};
 const APPROVERS: Record<Compensation["neededScope"], string> = {
   branch: "مدير الفرع",
   region: "مدير الإقليم",
@@ -175,7 +180,7 @@ function StepDialog({
             error={errors.amount}
           />
         )}
-        <TextArea label="السبب" name="note" required error={errors.note} />
+        <TextArea label={REASON_LABELS[step] ?? "السبب"} name="note" required error={errors.note} />
         <FormActions save={save} label="أؤكد" onCancel={onClose} />
       </form>
     </Dialog>

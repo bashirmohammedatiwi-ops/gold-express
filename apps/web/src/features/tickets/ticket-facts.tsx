@@ -23,7 +23,7 @@ const link = (href: string, text: ReactNode) => (
 
 /** ما يعرفه النظام عنها. الفارغ لا يُعرض */
 export function TicketFacts({ ticket }: { ticket: TicketDetail }) {
-  const { number, shipment, asker, merchantName, caseId, rating } = ticket;
+  const { number, shipment, asker, merchantName, caseId, payoutId, rating } = ticket;
   return (
     <Lines
       items={[
@@ -36,6 +36,7 @@ export function TicketFacts({ ticket }: { ticket: TicketDetail }) {
         ...line("التاجر", asker === "customer" && merchantName),
         ...line("الشكوى على", ticket.about?.name),
         ...line("الفرع", ticket.branchName ?? ESCALATION_LEVELS.at(-1)),
+        ...line("الكشف", payoutId && link(`/payouts?id=${payoutId}`, payoutId)),
         ...line("القضية", caseId && link(`/cases/${caseId}`, caseId)),
         ...line("وصلت من", `${TICKET_CHANNELS[ticket.channel]}، ${formatMoment(ticket.openedAt)}`),
         ...line("سجلها", ticket.openedByName),

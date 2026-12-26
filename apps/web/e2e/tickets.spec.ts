@@ -64,12 +64,12 @@ test.describe("موظف الدعم", () => {
     await page.goto("/support");
     // العاجل أولاً: تغيير تعذر، والمخزن ينتظر جواب التاجر
     await expect(page.getByRole("heading", { level: 1, name: "تغيير في شحنة" })).toBeVisible();
-    await page.getByLabel("الجواب الذي قلته له").fill("المحل يفتح غداً، والعنوان صحيح");
+    await page.getByLabel(/^جوابك له/).fill("المحل يفتح غداً، والعنوان صحيح");
     await page.getByRole("button", { name: "أجبته" }).click();
     await expect(
       page.getByRole("heading", { level: 1, name: "شحنة تالفة أو ناقصة" }),
     ).toBeVisible();
-    await expect(page.getByLabel("الجواب الذي قلته له")).toHaveCount(0);
+    await expect(page.getByLabel(/^جوابك له|^الجواب الذي/)).toHaveCount(0);
     await shot(page, "support-loss");
     await page.getByRole("button", { name: "افتح قضية" }).click();
     const dialog = page.getByRole("dialog");

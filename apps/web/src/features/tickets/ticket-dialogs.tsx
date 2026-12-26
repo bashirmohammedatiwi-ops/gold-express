@@ -44,6 +44,12 @@ const WRITTEN = {
   review: ["نظرت في التقييم", "ماذا فعلنا بعده؟", "احفظ"],
 } as const;
 type Written = keyof typeof WRITTEN;
+
+/** يصل التاجر في تطبيقه كما كُتب. الزبون يسمعه في الهاتف */
+const READ_BY_MERCHANT: Partial<Record<Written, string>> = {
+  ask: "ماذا نحتاج منه؟ يقرأ سؤالك في تطبيقه، وتتوقف المهلة حتى يرد",
+  reply: "اكتب له إلى أين وصلنا ومتى نعود إليه. يقرؤه في تطبيقه",
+};
 const isWritten = (step: TicketQuestion): step is Written => step in WRITTEN;
 
 const titleOf = ({ id, topic }: TicketDetail) => `التذكرة ${id}، ${TICKET_TOPICS[topic].label}`;
@@ -51,7 +57,8 @@ const titleOf = ({ id, topic }: TicketDetail) => `التذكرة ${id}، ${TICKE
 export function TicketDialog({ step, ...props }: Props & { step: TicketQuestion }) {
   if (isWritten(step)) {
     const { ticket, onDone, onClose } = props;
-    const [title, label, action] = WRITTEN[step];
+    const [title, question, action] = WRITTEN[step];
+    const label = (ticket.asker === "merchant" && READ_BY_MERCHANT[step]) || question;
     return (
       <NoteDialog
         path={`/tickets/${ticket.id}/steps`}
