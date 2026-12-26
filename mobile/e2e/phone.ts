@@ -62,12 +62,19 @@ export class Phone {
     return codes.at(-1) ?? "";
   }
 
-  /** حقول Flutter تأخذ ما يُكتب بلوحة المفاتيح، لا ما يوضع فيها */
+  /**
+   * حقول Flutter تأخذ ما يُكتب بلوحة المفاتيح، لا ما يوضع فيها. والكتابة أسرع من إصبع،
+   * فتسبق أحياناً وصل الحقل بلوحة المفاتيح، فتُعاد حتى يكون فيه ما كُتب
+   */
   async write(label: string | RegExp, text: string): Promise<void> {
     const field = this.page.getByLabel(label, { exact: true });
-    await field.click();
-    await expect(field).toBeFocused();
-    await this.page.keyboard.type(text);
+    await expect(async () => {
+      await field.click();
+      await expect(field).toBeFocused();
+      await this.page.keyboard.press("ControlOrMeta+a");
+      await this.page.keyboard.type(text);
+      expect((await field.inputValue()).replaceAll(",", "")).toBe(text);
+    }).toPass({ timeout: 10_000 });
   }
 
   tap = (name: string | RegExp) => this.page.getByRole("button", { name }).first().click();
