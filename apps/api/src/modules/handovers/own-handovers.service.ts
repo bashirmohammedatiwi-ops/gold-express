@@ -124,9 +124,10 @@ export class OwnHandoversService {
         throw invalidField("flaws", "الملاحظات على الراجع وحده");
       }
       const counter = { memberId: member.id, name: member.fullName };
-      await finish(tx, this.#operations, file, counter, flaws);
-      const received = count - flaws.filter(({ flaw }) => flaw === "not_received").length;
-      await log(tx, meta, member, "handover.confirmed", file, received);
+      if (await finish(tx, this.#operations, file, counter, flaws)) {
+        const received = count - flaws.filter(({ flaw }) => flaw === "not_received").length;
+        await log(tx, meta, member, "handover.confirmed", file, received);
+      }
       return ownView(tx, member, id);
     });
   }

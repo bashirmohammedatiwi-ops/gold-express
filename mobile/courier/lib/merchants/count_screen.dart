@@ -167,7 +167,7 @@ class _CountScreenState extends ConsumerState<CountScreen> with Submitting, Whil
     ],
     _ => [
       if (count.note case final note?)
-        Notice('عدّ التاجر غير عددك: $note. عدّاها معاً.', tone: Tone.warn),
+        Notice('$note. راجعا العدد معاً.', tone: Tone.warn),
       CountedCard(count.count, 'من ${_shown(count)} مسحتها'),
       for (final one in count.aside)
         AsideCard(one, count: _count, key: ValueKey((one.kind, one.number))),

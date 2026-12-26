@@ -7,6 +7,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { closeChecks } from "./check-rows.ts";
 import {
   addItem,
   courierOf,
@@ -14,8 +15,8 @@ import {
   lockItems,
   OPERATION_OF,
 } from "./handover-items.ts";
+import { holdRaised } from "./high-value.ts";
 import { type Flaw, reportFlaw } from "./objections.ts";
-import { closeChecks } from "./pickup-checks.ts";
 import { isAt, type Place } from "./places.ts";
 
 /** من عدّ من جهة التاجر. memberId فارغ لمن لا يستعمل التطبيق، فيُكتب اسمه */
@@ -69,6 +70,7 @@ const save = (tx: Tx, id: number, values: Partial<typeof handovers.$inferInsert>
 /** انتهى العد من جهتنا */
 export async function sendFile(tx: Tx, file: HandoverFile): Promise<void> {
   if (file.status !== "counting") throw notCounting();
+  if (await isHeld(tx, file)) return;
   if ((await countOf(tx, file.id)) === 0)
     throw new AppError(409, "nothing_scanned", "لم تُمسح شحنة");
   await save(tx, file.id, { status: "confirming", sentAt: new Date() });
@@ -117,6 +119,15 @@ export async function countAgain(tx: Tx, file: HandoverFile, note: string): Prom
   await save(tx, file.id, { status: "counting", sentAt: null, note });
 }
 
+/** رُفعت قيمة بعضها بعد مسحه، فيعود الكشف إلى المندوب ومعه السبب */
+async function isHeld(tx: Tx, file: HandoverFile): Promise<boolean> {
+  const held = await elevated(tx, () => holdRaised(tx, file));
+  if (held.length === 0) return false;
+  const which = held.length === 1 ? `قيمة ${held[0]}` : `قيم ${held.length} شحنات`;
+  await countAgain(tx, file, `ارتفعت ${which} بعد مسحها، وتحتاج موافقة المدير`);
+  return true;
+}
+
 /** من سيوصل الراجع. بعهدته ما فيه حتى يؤكده التاجر أو يعود */
 export const giveTo = (tx: Tx, file: HandoverFile, courier: { id: string; fullName: string }) =>
   save(tx, file.id, { courierId: courier.id, courierName: courier.fullName });
@@ -137,15 +148,16 @@ export async function callOff(tx: Tx, file: HandoverFile, note: string): Promise
   await save(tx, file.id, { status: "cancelled", endedAt: new Date(), note });
 }
 
-/** أكد التاجر. من هنا تنتقل العهدة، وما قال إنه لم يستلمه يبقى بعهدتنا */
+/** أكد التاجر. من هنا تنتقل العهدة، وما قال إنه لم يستلمه يبقى بعهدتنا. false: عاد إلى العد */
 export async function finish(
   tx: Tx,
   operations: OperationsService,
   file: HandoverFile,
   counter: Counter,
   flaws: readonly Flaw[] = [],
-): Promise<void> {
+): Promise<boolean> {
   assertOpen(file);
+  if (await isHeld(tx, file)) return false;
   await elevated(tx, async () => {
     const items = await lockItems(tx, file.id);
     if (items.length === 0) throw new AppError(409, "nothing_scanned", "لم يبق في الكشف شيء");
@@ -167,6 +179,7 @@ export async function finish(
     });
     if (file.kind === "pickup") await endPickup(tx, file);
   });
+  return true;
 }
 
 /** طلب المكان نفسه انتهى، ولو جاءه المندوب بلا أن يُسند إليه */

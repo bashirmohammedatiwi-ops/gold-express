@@ -21,16 +21,21 @@ let manager: string;
 const PRICE = 1_350_000;
 const SEAL = "004512";
 
+const order = (codAmount: number) => ({
+  ...{ storeId: null, reference: null, recipientName: "رنا جبار" },
+  ...{ recipientPhone: "07705550121", recipientPhone2: null, governorate: "basra" },
+  ...{ areaId: b.areas.ashar, address: "قرب الجامع", codAmount },
+  declaredValue: codAmount > 250_000 ? codAmount : null,
+  ...{ pieces: 1, description: null, notes: null, allowOpen: false },
+});
 const create = async (codAmount = 45_000) =>
   (
     await owner.must<OwnShipment>("POST", "shipments", {
-      ...{ requestId: randomUUID(), storeId: null, reference: null, recipientName: "رنا جبار" },
-      ...{ recipientPhone: "07705550121", recipientPhone2: null, governorate: "basra" },
-      ...{ areaId: b.areas.ashar, address: "قرب الجامع", codAmount },
-      declaredValue: codAmount > 250_000 ? codAmount : null,
-      ...{ pieces: 1, description: null, notes: null, allowOpen: false },
+      ...{ requestId: randomUUID(), ...order(codAmount) },
     })
   ).number;
+const reprice = (number: string, codAmount: number) =>
+  owner.must("PUT", `shipments/${number}`, order(codAmount));
 const start = async () =>
   (
     await b.must<{ id: number }>(courier, "POST", "/api/handovers", {
@@ -55,8 +60,8 @@ const upload = async (id: string, number: string) => {
   expect(answer.statusCode, answer.body).toBe(200);
 };
 const waiting = (cookie = manager) => b.must<ValueCheck[]>(cookie, "GET", "/api/pickup-checks");
-const decide = (id: number, agrees: boolean, cookie = manager) =>
-  b.call(cookie, "POST", `/api/pickup-checks/${id}`, { agrees });
+const decide = (id: number, agrees: boolean, cookie = manager, value = PRICE) =>
+  b.call(cookie, "POST", `/api/pickup-checks/${id}`, { agrees, value });
 const packing = async (by = owner) =>
   (await by.must<OwnHandoverWork>("GET", "handover-work")).packing;
 const history = (number: string) =>
@@ -223,6 +228,21 @@ describe("قيمة عالية", () => {
     expect((await decide(id, true, courier)).statusCode).toBe(403);
   });
 
+  test("صورة شحنة لا يقرر بها أحد عن شحنة أخرى", async () => {
+    const [first, second, weakOne] = [await create(PRICE), await create(PRICE), await create()];
+    const id = await start();
+    const photoId = randomUUID();
+    await did(id, "items", { code: first });
+    await did(id, "value", { number: first, photoId, seal: SEAL });
+    await did(id, "items", { code: second });
+    const again = await step(id, "value", { number: second, photoId, seal: "004513" });
+    expect(again.json().code).toBe("photo_used");
+    await did(id, "items", { code: weakOne });
+    const packed = await step(id, "packing", { number: weakOne, photoId });
+    expect(packed.json().code).toBe("photo_used");
+    expect((await waiting()).map(({ number }) => number)).toEqual([first]);
+  });
+
   test("جلبها التاجر إلى المخزن: يُدخلها المدير نفسه", async () => {
     const number = await create(PRICE);
     const enter = (cookie: string) =>
@@ -231,5 +251,92 @@ describe("قيمة عالية", () => {
       });
     expect((await enter(b.cookies.najafStore)).json().code).toBe("needs_manager");
     expect((await enter(manager)).statusCode).toBe(200);
+  });
+});
+
+describe("رفع التاجر قيمتها والمندوب عنده", () => {
+  const RAISED = 5_000_000;
+  const get = (id: number) => b.must<Handover>(courier, "GET", `/api/handovers/${id}`);
+  /** وقفت خارج العدد تنتظر صورتها بالقيمة الجديدة */
+  const aside = (number: string) => [
+    { number, kind: "value", value: RAISED, needsPhoto: true, answer: null },
+  ];
+
+  test("بعد مسحها: لا يُرسل العدد، وتخرج منه حتى يراها المدير", async () => {
+    const [number, other] = [await create(), await create()];
+    const id = await start();
+    await did(id, "items", { code: other });
+    await did(id, "items", { code: number });
+    await reprice(number, RAISED);
+    expect(await did(id, "send")).toMatchObject({
+      ...{ status: "counting", count: 1, aside: aside(number) },
+      note: expect.stringContaining(number),
+    });
+    expect(await did(id, "send")).toMatchObject({ status: "confirming", count: 1 });
+  });
+
+  test("بعد إرسال العدد: لا يؤكده التاجر، ولا من يؤكد عنه بلا تطبيق", async () => {
+    const [number, other] = [await create(), await create()];
+    const id = await start();
+    await did(id, "items", { code: other });
+    await did(id, "items", { code: number });
+    await did(id, "send");
+    await reprice(number, RAISED);
+    const answer = { agrees: true, count: 2, flaws: [] };
+    expect(await owner.must("POST", `handovers/${id}/answer`, answer)).toMatchObject({
+      status: "counting",
+    });
+    expect(await get(id)).toMatchObject({ count: 1, aside: aside(number) });
+    await reprice(other, RAISED);
+    expect(await did(id, "without-app", { receiverName: "أبو ليث" })).toMatchObject({
+      ...{ status: "counting", count: 0 },
+    });
+    expect((await b.get(number)).status).toBe("new");
+    expect((await b.get(other)).status).toBe("new");
+  });
+
+  test("وهي تنتظر جواب التغليف: يوافق التاجر، فتنتظر المدير", async () => {
+    const number = await create();
+    const id = await start();
+    await weak(id, number);
+    await reprice(number, RAISED);
+    const [asked] = await packing();
+    await owner.must("POST", `pickup-checks/${asked?.id}`, { agrees: true });
+    expect(await get(id)).toMatchObject({ count: 0, aside: aside(number) });
+  });
+
+  test("والمدير ينظر: جوابه عن القيمة التي رآها لا يُقبل، ثم يوافق على الجديدة", async () => {
+    const number = await create(PRICE);
+    const id = await start();
+    const { id: check } = await sealed(id, number);
+    await reprice(number, RAISED);
+    expect((await decide(check, true)).json().code).toBe("value_changed");
+    expect(await waiting()).toMatchObject([{ id: check, value: RAISED }]);
+    expect((await decide(check, true, manager, RAISED)).statusCode).toBe(200);
+    expect(await did(id, "send")).toMatchObject({ status: "confirming", count: 1 });
+    expect(await history(number)).toMatchObject([{ answer: "agreed", value: RAISED }]);
+  });
+
+  test("بعد موافقة المدير، والتغليف ينتظر: يُسأل من جديد", async () => {
+    const number = await create(PRICE);
+    const id = await start();
+    await decide((await sealed(id, number)).id, true);
+    const photoId = randomUUID();
+    await did(id, "packing", { number, photoId });
+    await upload(photoId, number);
+    await reprice(number, RAISED);
+    const [asked] = await packing();
+    await owner.must("POST", `pickup-checks/${asked?.id}`, { agrees: true });
+    expect(await get(id)).toMatchObject({ count: 0, aside: aside(number) });
+  });
+
+  test("خفّضها وهي تنتظر المدير: تدخل العدد بمسحة، ولا يبقى سؤال", async () => {
+    const number = await create(PRICE);
+    const id = await start();
+    await sealed(id, number);
+    await reprice(number, 90_000);
+    expect(await did(id, "items", { code: number })).toMatchObject({ count: 1, aside: [] });
+    expect(await waiting()).toEqual([]);
+    expect(await history(number)).toMatchObject([{ answer: "lowered" }]);
   });
 });

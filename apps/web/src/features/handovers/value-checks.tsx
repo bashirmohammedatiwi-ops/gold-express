@@ -36,7 +36,7 @@ export function ValueChecks({ branchId }: { branchId: string }) {
 function Check({ check }: { check: ValueCheck }) {
   const { id, number, value, seal, photo, merchantName, recipientName } = check;
   const decide = useSave((agrees: boolean) =>
-    api(`/pickup-checks/${id}`, { method: "POST", body: { agrees } }),
+    api(`/pickup-checks/${id}`, { method: "POST", body: { agrees, value } }),
   );
   return (
     <div className="flex flex-wrap items-start gap-5">

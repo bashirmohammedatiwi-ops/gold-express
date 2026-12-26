@@ -25,6 +25,27 @@ export async function expectPhotos(
     .onConflictDoNothing();
 }
 
+/** صورة يقرر بها غيره وهو لا يرى الشحنة، فلا تُقبل صورة شحنة أخرى أو مندوب آخر */
+export async function expectOwnPhoto(
+  tx: Tx,
+  courier: Actor,
+  row: Pick<ShipmentRow, "id">,
+  id: string,
+): Promise<void> {
+  await expectPhotos(tx, courier, row, [id]);
+  const isHis = await elevated(tx, () =>
+    tx.$count(
+      shipmentPhotos,
+      and(
+        eq(shipmentPhotos.id, id),
+        eq(shipmentPhotos.shipmentId, row.id),
+        eq(shipmentPhotos.courierId, courier.id),
+      ),
+    ),
+  );
+  if (!isHis) throw photoUsed();
+}
+
 export async function shipmentPhotosOf(tx: Tx, shipmentId: number) {
   const rows = await tx
     .select({ id: photos.id, takenAt: photos.takenAt, sentAt: shipmentPhotos.createdAt })
@@ -124,7 +145,7 @@ function placeFor(
     const known = same.find((row) => row.of === id);
     if (known) return { shipment, known: known.photo };
     if (same.length > 0) {
-      throw new AppError(409, "photo_used", "هذه الصورة لشحنة أخرى. صوّر هذه الشحنة");
+      throw photoUsed();
     }
     const [awaited] = await tx
       .select({ courierId: shipmentPhotos.courierId })
@@ -136,3 +157,5 @@ function placeFor(
     return { shipment, known: undefined };
   });
 }
+
+const photoUsed = () => new AppError(409, "photo_used", "هذه الصورة لشحنة أخرى. صوّر هذه الشحنة");

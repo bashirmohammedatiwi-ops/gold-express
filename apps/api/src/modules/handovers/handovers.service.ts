@@ -139,7 +139,7 @@ export class HandoversService {
       if (file.kind === "return" && (file.courierId === actor.id || !isWorker(actor))) {
         throw forbidden("يؤكده التاجر من تطبيقه، أو المخزن أو المشرف في فرعك");
       }
-      await finish(tx, this.#operations, file, { memberId: null, name });
+      if (!(await finish(tx, this.#operations, file, { memberId: null, name }))) return;
       await log(tx, meta, actor, "handover.without_app", file, { receiver: name });
     });
   }

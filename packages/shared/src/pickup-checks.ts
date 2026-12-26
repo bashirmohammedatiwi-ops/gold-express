@@ -21,6 +21,7 @@ export const PICKUP_CHECK_ANSWERS = {
   repacked: "أُعيد تغليفها",
   refused: "رفضها المدير",
   left: "بقيت عند التاجر",
+  lowered: "خُفّضت قيمتها، فلم تحتج موافقة",
 } as const;
 export type PickupCheckAnswer = keyof typeof PICKUP_CHECK_ANSWERS;
 export const PICKUP_CHECK_ANSWER_CODES = Object.keys(PICKUP_CHECK_ANSWERS) as [

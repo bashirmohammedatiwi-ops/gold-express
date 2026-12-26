@@ -159,6 +159,7 @@ enum PickupCheckAnswer {
   repacked('repacked'),
   refused('refused'),
   left('left'),
+  lowered('lowered'),
   unknown('');
   const PickupCheckAnswer(this.code);
   final String code;

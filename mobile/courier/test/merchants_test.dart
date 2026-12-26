@@ -113,7 +113,7 @@ void main() {
       },
     );
     await tap(tester, 'أزياء ليان، الكرادة');
-    expect(find.textContaining('عدّ التاجر غير عددك'), findsOneWidget);
+    expect(find.textContaining('راجعا العدد معاً'), findsOneWidget);
     await tap(tester, 'ما مسحته (2)');
     await tester.ensureVisible(find.text('أخرجها').last);
     await tester.tap(find.text('أخرجها').last);

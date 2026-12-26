@@ -5,9 +5,10 @@ import {
   idParam,
   numberParam,
   packingAgreedBody,
+  packingAnswerBody,
   packingCheckBody,
-  pickupCheckAnswerBody,
   shipmentPickupCheckSchema,
+  valueAnswerBody,
   valueCheckBody,
   valueCheckSchema,
 } from "@dahab/shared";
@@ -65,11 +66,11 @@ function answerRoutes(app: App, checks: PickupChecksService): void {
     "/api/pickup-checks/:id",
     {
       onRequest: approves,
-      schema: { ...byId, body: pickupCheckAnswerBody, response: { 200: ok } },
+      schema: { ...byId, body: valueAnswerBody, response: { 200: ok } },
     },
     async (request) => {
       const { id } = request.params;
-      await checks.decide(actorOf(request), id, request.body.agrees, metaOf(request));
+      await checks.decide(actorOf(request), id, request.body, metaOf(request));
       return done;
     },
   );
@@ -85,7 +86,7 @@ function answerRoutes(app: App, checks: PickupChecksService): void {
     "/api/merchant-app/pickup-checks/:id",
     {
       onRequest: allowMember("shipments.handover"),
-      schema: { ...byId, body: pickupCheckAnswerBody, response: { 200: ok } },
+      schema: { ...byId, body: packingAnswerBody, response: { 200: ok } },
     },
     async (request) => {
       const { id } = request.params;

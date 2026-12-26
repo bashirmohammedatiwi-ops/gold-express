@@ -20,7 +20,9 @@ export const valueCheckBody = z
   .strict();
 /** التاجر بلا تطبيق ووافق أن تُرسل كما هي */
 export const packingAgreedBody = z.object({ number, receiverName: text(120, 3) }).strict();
-export const pickupCheckAnswerBody = z.object({ agrees: z.boolean() }).strict();
+export const packingAnswerBody = z.object({ agrees: z.boolean() }).strict();
+/** معه القيمة التي رآها المدير. إذا رفعها التاجر وهو ينظر يراها أولاً */
+export const valueAnswerBody = packingAnswerBody.extend({ value: z.number().int() }).strict();
 
 /** كما يراها المندوب في كشفه */
 export const pickupCheckSchema = z.object({

@@ -26,7 +26,7 @@ import {
   type DoorProof,
   proofText,
 } from "../delivery-proof/proof.ts";
-import { assertMayReceive } from "../handovers/pickup-checks.ts";
+import { assertMayReceive } from "../handovers/high-value.ts";
 import { tripFor } from "../trips/trip-rules.ts";
 import { dateDetails, detailsOf } from "./operation-details.ts";
 import {
