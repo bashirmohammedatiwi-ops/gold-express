@@ -10,6 +10,8 @@ import '../handovers/tasks.dart';
 import '../handovers/work_screen.dart';
 import '../help/compensation_row.dart';
 import '../help/help_data.dart';
+import '../link/keys_screen.dart';
+import '../link/link_data.dart';
 import '../money/money_data.dart';
 import '../money/open_request.dart';
 import '../session/me.dart';
@@ -45,6 +47,9 @@ class HomeScreen extends ConsumerWidget {
     final late = now.can(MemberPower.accountOwn)
         ? ref.watch(lateShipmentsProvider).value ?? const <LateShipment>[]
         : const <LateShipment>[];
+    final stoppedLinks = now.can(MemberPower.accountOwn)
+        ? (ref.watch(keysProvider).value?.keys ?? const <MerchantKey>[]).where(isStoppedLink)
+        : const <MerchantKey>[];
     final decisions = now.can(MemberPower.moneyUse)
         ? ref.watch(helpProvider).value?.decisions ?? const <OwnCompensation>[]
         : const <OwnCompensation>[];
@@ -71,6 +76,7 @@ class HomeScreen extends ConsumerWidget {
           ..invalidate(ownMoneyProvider)
           ..invalidate(helpProvider)
           ..invalidate(lateShipmentsProvider)
+          ..invalidate(keysProvider)
           ..invalidate(handoverWorkProvider);
         await ref.read(countsProvider.future);
       },
@@ -84,6 +90,8 @@ class HomeScreen extends ConsumerWidget {
       children: [
         if (!now.isMerchantActive)
           const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
+        if (stoppedLinks.isNotEmpty)
+          AppCard.rows([for (final key in stoppedLinks) KeyRow(key, key: ValueKey(key.id))]),
         const SectionTitle('تحتاجك'),
         if (paused != null)
           OpenRequest(paused, branchName: money!.branchName, key: ValueKey(paused.id)),

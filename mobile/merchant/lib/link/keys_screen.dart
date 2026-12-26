@@ -37,7 +37,7 @@ class KeysScreen extends ConsumerWidget {
               if (list.keys.isEmpty)
                 const _HowItStarts()
               else
-                AppCard.rows([for (final key in list.keys) _KeyRow(key)]),
+                AppCard.rows([for (final key in list.keys) KeyRow(key)]),
               AppCard.rows([GuideRow(list.guideUrl)]),
             ],
           ),
@@ -61,8 +61,8 @@ class _HowItStarts extends StatelessWidget {
   );
 }
 
-class _KeyRow extends StatelessWidget {
-  const _KeyRow(this.item);
+class KeyRow extends StatelessWidget {
+  const KeyRow(this.item, {super.key});
   final MerchantKey item;
 
   @override

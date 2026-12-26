@@ -2245,7 +2245,7 @@ class CourierResultAnswer {
 }
 
 class MerchantKey {
-  const MerchantKey({required this.id, required this.name, required this.mode, required this.work, required this.powers, required this.stores, required this.addresses, required this.tail, required this.createdAt, required this.lastUsedAt, required this.oldWorksUntil, required this.pausedAt});
+  const MerchantKey({required this.id, required this.name, required this.mode, required this.work, required this.powers, required this.stores, required this.addresses, required this.tail, required this.createdAt, required this.lastUsedAt, required this.oldWorksUntil, required this.pausedAt, required this.webhook});
   factory MerchantKey.fromJson(Map<String, dynamic> json) => MerchantKey(
     id: (json['id'] as num).toInt(),
     name: json['name'] as String,
@@ -2259,6 +2259,7 @@ class MerchantKey {
     lastUsedAt: json['lastUsedAt'] == null ? null : json['lastUsedAt'] as String,
     oldWorksUntil: json['oldWorksUntil'] == null ? null : json['oldWorksUntil'] as String,
     pausedAt: json['pausedAt'] == null ? null : json['pausedAt'] as String,
+    webhook: json['webhook'] == null ? null : WebhookState.of(json['webhook'] as String),
   );
   final int id;
   final String name;
@@ -2272,6 +2273,7 @@ class MerchantKey {
   final String? lastUsedAt;
   final String? oldWorksUntil;
   final String? pausedAt;
+  final WebhookState? webhook;
 }
 
 class KeyList {

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, enterPassword, openSection, SUPPORT_PHONE, shot } from "./helpers.ts";
+import { ADMIN, enterPassword, MANAGER, openSection, SUPPORT_PHONE, shot } from "./helpers.ts";
 
 test("الدعم يوقف موظف تاجر بطلب صاحبه، ولا يوقف صاحب الحساب", async ({ page }) => {
   await enterPassword(page, SUPPORT_PHONE);
@@ -18,6 +18,27 @@ test("الدعم يوقف موظف تاجر بطلب صاحبه، ولا يوق�
   await shot(page, "merchant-team-stop");
   await page.getByRole("button", { name: "أوقفه الآن" }).click();
   await expect(team.getByText("أوقفناه بطلب التاجر")).toBeVisible();
+});
+
+test("المدير يعرف أن نظام تاجر توقف، والدعم يوقف مفتاحه بطلبه", async ({ browser, page }) => {
+  const context = await browser.newContext({ storageState: MANAGER.session });
+  const manager = await context.newPage();
+  await manager.goto("/");
+  await expect(manager.getByText(/أنظمة تجار توقف ربطها معنا/)).toBeVisible();
+  await manager.getByRole("link", { name: "اتصل بالتاجر" }).click();
+  await expect(manager.getByText("توقف لاستعمال غريب")).toBeVisible();
+  await expect(manager.getByRole("button", { name: /إيقاف مفتاح/ })).toHaveCount(0);
+
+  await enterPassword(page, SUPPORT_PHONE);
+  await page.waitForURL((url) => url.pathname !== "/login");
+  await page.goto(new URL(manager.url()).pathname);
+  const systems = page.locator("section", { hasText: "أنظمة مربوطة بحسابه" });
+  await shot(page, "merchant-keys", true);
+  await systems.getByRole("button", { name: "إيقاف مفتاح متجر الموقع" }).click();
+  await page.getByLabel(/ومن طلب ذلك/).fill("اتصل من رقمه المسجل، ومبرمجه ترك العمل");
+  await shot(page, "merchant-keys-stop");
+  await page.getByRole("button", { name: "أوقفه الآن" }).click();
+  await expect(systems).toHaveCount(0);
 });
 
 test("توقفت الرموز عن صاحب حساب: يفتحها له الدعم من صفحة التاجر", async ({ page }) => {

@@ -119,6 +119,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/help": "ما ينتظر جوابه الآن، والتعويضات كلها في ملف my-compensations",
   "/api/merchant-app/late-shipments":
     "تنتظر قرار صاحب الحساب وتزول به، وما أُنشئ منها في ملف الشحنات",
+  "/api/merchants/{id}/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل التدقيق",
   "/api/merchant-app/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل الفريق",
   "/api/merchant-app/keys/{id}/webhook": "إعداد المفتاح نفسه وحالة وصله الآن",
   "/api/merchant-app/keys/{id}/log": "آخر ما أُرسل واستُلم ليصلح المبرمج نظامه، ويُحذف بعد أيام",

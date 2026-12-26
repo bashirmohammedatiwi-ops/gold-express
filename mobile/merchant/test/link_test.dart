@@ -18,6 +18,7 @@ Json apiKey({int id = 5, String mode = 'test', Json over = const {}}) => {
   'lastUsedAt': null,
   'oldWorksUntil': null,
   'pausedAt': null,
+  'webhook': null,
   ...over,
 };
 
@@ -196,6 +197,21 @@ void main() {
     expect(server.received.last.$1, 'GET /keys/5/log');
     await tap(tester, 'أرسل إلينا');
     expect(find.textContaining('رُفض: invalid_phone'), findsOneWidget);
+  });
+
+  testWidgets('ربط حقيقي توقف: يعرف من الرئيسية، ويفتحه', (tester) async {
+    final server = serverWith(
+      () => [
+        apiKey(mode: 'live', over: {'webhook': 'paused'}),
+        apiKey(id: 6, over: {'name': 'تجربة', 'webhook': 'paused'}),
+      ],
+      {'GET /keys/5/webhook': (_) => webhook(state: 'paused')},
+    );
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+    expect(find.text('توقفت إشعاراته: سيرفرك لا يستقبل'), findsOneWidget);
+    await tap(tester, 'متجر الموقع');
+    expect(find.text('بدّل المفتاح'), findsOneWidget);
   });
 
   testWidgets('أوقفناه لاستعمال غريب: يعيده صاحبه، أو يوقفه نهائياً بعد سؤال', (tester) async {

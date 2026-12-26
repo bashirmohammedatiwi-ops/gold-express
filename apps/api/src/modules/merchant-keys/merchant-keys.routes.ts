@@ -1,10 +1,21 @@
-/** مفاتيح الربط في تطبيق التاجر، لصاحب الحساب وحده */
-import { idParam, keyCreateBody, keyListSchema, keyReplaceBody, newKeySchema } from "@dahab/shared";
-import { metaOf } from "../../http/guards.ts";
+/** مفاتيح الربط: لصاحب الحساب في تطبيق التاجر، وعندنا للاطلاع والإيقاف */
+import {
+  idParam,
+  idText,
+  keyCreateBody,
+  keyListSchema,
+  keyReplaceBody,
+  merchantKeySchema,
+  newKeySchema,
+  supportNoteBody,
+} from "@dahab/shared";
+import { z } from "zod";
+import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { phoneCodesFor } from "../merchant-team/phone-codes.ts";
 import { KeysService } from "./keys.service.ts";
+import { keysOfMerchant, stopKeyFromHere } from "./our-side.ts";
 
 export const merchantKeysModule: Module = {
   name: "merchant-keys",
@@ -50,5 +61,30 @@ export const merchantKeysModule: Module = {
         },
       );
     }
+
+    app.get(
+      "/api/merchants/:id/keys",
+      {
+        onRequest: allow("merchants.read"),
+        schema: { params: idParam, response: { 200: z.array(merchantKeySchema) } },
+      },
+      async (request) => keysOfMerchant(db, actorOf(request), request.params.id),
+    );
+    app.post(
+      "/api/merchants/:id/keys/:keyId/stop",
+      {
+        onRequest: allow("merchant_teams.stop"),
+        schema: {
+          params: z.object({ id: idText, keyId: idText }),
+          body: supportNoteBody,
+          response: { 200: ok },
+        },
+      },
+      async (request) => {
+        const asked = { ...request.params, ...request.body };
+        await stopKeyFromHere(db, events, actorOf(request), asked, metaOf(request));
+        return done;
+      },
+    );
   },
 };

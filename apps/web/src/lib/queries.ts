@@ -10,6 +10,7 @@ import type {
   FloorRequest,
   Me,
   MerchantFile,
+  MerchantKey,
   MerchantList,
   MerchantMember,
   Overview,
@@ -144,6 +145,11 @@ export const merchantTeamQuery = (id: number) =>
   queryOptions({
     queryKey: ["merchant", id, "team"],
     queryFn: () => api<MerchantMember[]>(`/merchants/${id}/team`),
+  });
+export const merchantKeysQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["merchant", id, "keys"],
+    queryFn: () => api<MerchantKey[]>(`/merchants/${id}/keys`),
   });
 export const phoneClashesQuery = queryOptions({
   queryKey: ["phone-clashes"],

@@ -22,9 +22,15 @@ final keyLogProvider = FutureProvider.autoDispose.family<KeyLog, int>((ref, id) 
   return KeyLog.fromJson(await ref.read(apiProvider).get(keyPath(id, 'log')));
 });
 
+/// لا يعود وحده، فيُقال في الرئيسية. توقف التجريبي ينتظر حتى يفتح صاحبه الربط
+bool isStoppedLink(MerchantKey key) =>
+    key.mode == KeyMode.live && (key.pausedAt != null || key.webhook == WebhookState.paused);
+
 /// حال المفتاح بجملة، ولونها
 (Tone, String) stateOfKey(MerchantKey key) => switch (key) {
   MerchantKey(pausedAt: _?) => (Tone.bad, 'أوقفناه مؤقتاً لاستعمال غير معتاد'),
+  MerchantKey(webhook: WebhookState.paused) => (Tone.bad, 'توقفت إشعاراته: سيرفرك لا يستقبل'),
+  MerchantKey(webhook: WebhookState.down) => (Tone.warn, 'سيرفرك لا يستقبل الإشعارات الآن'),
   MerchantKey(:final lastUsedAt?) => (Tone.good, 'آخر استعمال: ${formatMoment(lastUsedAt)}'),
   _ => (Tone.neutral, 'لم يُستعمل بعد'),
 };

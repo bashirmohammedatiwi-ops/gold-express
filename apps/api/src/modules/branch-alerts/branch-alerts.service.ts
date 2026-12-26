@@ -23,7 +23,7 @@ import { workplaceOf } from "../../lib/workplace.ts";
 import { couriersOfBranch, heldBy, heldOf } from "../courier-days/held.ts";
 import { type CashAlertKind, cashAlerts } from "./cash-alerts.ts";
 import { counted, type Finding, hoursAgo, listed, SHOWN, TOTAL } from "./finding.ts";
-import { lateCounts, latePickups, valueChecks } from "./merchant-alerts.ts";
+import { lateCounts, latePickups, stoppedLinks, valueChecks } from "./merchant-alerts.ts";
 import { latePhotos, substituteCodes } from "./proof-alerts.ts";
 import { waitingReports } from "./report-alerts.ts";
 
@@ -152,6 +152,7 @@ export class BranchAlertsService {
         value_checks: await valueChecks(tx, branchId),
         late_pickups: await latePickups(tx, branchId),
         late_counts: await lateCounts(tx, branchId),
+        stopped_links: await stoppedLinks(tx, branchId),
         not_accepted: listed(
           open
             .filter(({ day }) => day?.day === today && !day.acceptedAt)

@@ -40,6 +40,15 @@ export const keyCreateBody = z
   });
 export const keyReplaceBody = z.object({ code: phoneCode.optional() });
 
+export const WEBHOOK_STATES = {
+  new: "لم يصل شيء بعد",
+  works: "يعمل",
+  down: "سيرفرك لا يستقبل، ونحاول كل مدة",
+  paused: "متوقف. أصلح سيرفرك ثم أعده",
+} as const;
+export type WebhookState = keyof typeof WEBHOOK_STATES;
+export const WEBHOOK_STATE_CODES = Object.keys(WEBHOOK_STATES) as [WebhookState, ...WebhookState[]];
+
 export const merchantKeySchema = z.object({
   id,
   name: z.string(),
@@ -57,6 +66,8 @@ export const merchantKeySchema = z.object({
   oldWorksUntil: z.string().nullable(),
   /** أوقفناه مؤقتاً لاستعمال غريب */
   pausedAt: z.string().nullable(),
+  /** null إذا لم يكتب عنواناً للإشعارات */
+  webhook: z.enum(WEBHOOK_STATE_CODES).nullable(),
 });
 export type MerchantKey = z.infer<typeof merchantKeySchema>;
 export const keyListSchema = z.object({
@@ -76,14 +87,6 @@ export const tryResultSchema = z.object({ number: z.string() });
 export const webhookSecretSchema = z.object({ secret: z.string().nullable() });
 export type WebhookSecret = z.infer<typeof webhookSecretSchema>;
 
-export const WEBHOOK_STATES = {
-  new: "لم يصل شيء بعد",
-  works: "يعمل",
-  down: "سيرفرك لا يستقبل، ونحاول كل مدة",
-  paused: "متوقف. أصلح سيرفرك ثم أعده",
-} as const;
-export type WebhookState = keyof typeof WEBHOOK_STATES;
-export const WEBHOOK_STATE_CODES = Object.keys(WEBHOOK_STATES) as [WebhookState, ...WebhookState[]];
 export const webhookSchema = z.object({
   url: z.string(),
   state: z.enum(WEBHOOK_STATE_CODES),

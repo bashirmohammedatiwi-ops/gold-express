@@ -1,4 +1,4 @@
-import type { KeyList, MerchantKey, NewKey } from "@dahab/shared";
+import type { BranchAlert, KeyList, MerchantKey, NewKey } from "@dahab/shared";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
@@ -138,6 +138,40 @@ test("لصاحب الحساب وحده، ولا تظهر المفاتيح موظ
   const { members } = await owner.must<{ members: { fullName: string }[] }>("GET", "team");
   expect(members.map(({ fullName }) => fullName)).not.toContain("مفتاح المتجر");
   expect(members).toHaveLength(2);
+});
+
+test("عندنا: يراها من يرى التاجر، ويوقفها الدعم، ويُنبَّه الفرع لما توقف", async () => {
+  const { key, secret } = await createLive({ name: "نظام المخزن" });
+  const { rows } = await b.owner.query<{ id: number; branch_id: number }>(
+    `select m.id, m.branch_id from merchants m join merchant_keys k on k.merchant_id = m.id
+     where k.member_id = $1`,
+    [key.id],
+  );
+  const { id = 0, branch_id: branchId = 0 } = rows[0] ?? {};
+  const url = `/api/merchants/${id}/keys`;
+  const support = await b.signIn(await b.addPerson("support", "branch", { branchId }));
+  const mine = () => b.must<MerchantKey[]>(support, "GET", url);
+  expect((await mine()).find((one) => one.id === key.id)).toMatchObject({ tail: key.tail });
+  const far = await b.signIn(await b.addPerson("support", "branch", { branchId: b.basra.id }));
+  expect((await b.call(far, "GET", url)).statusCode).toBe(404);
+
+  const alert = async () =>
+    (
+      await b.must<BranchAlert[]>(b.cookies.admin, "GET", `/api/branch-alerts?branchId=${branchId}`)
+    ).find(({ kind }) => kind === "stopped_links");
+  expect(await alert()).toBeUndefined();
+  await b.owner.query("update merchant_keys set paused_at = now() where member_id = $1", [key.id]);
+  expect(await alert()).toMatchObject({ count: 1, first: [{ id: String(id) }] });
+
+  const stop = (cookie: string, note = "اتصل من رقمه المسجل") =>
+    b.call(cookie, "POST", `${url}/${key.id}/stop`, { note });
+  expect((await stop(b.cookies.najafStore)).statusCode).toBe(403);
+  expect((await stop(far)).statusCode).toBe(404);
+  expect((await stop(support, "")).statusCode).toBe(422);
+  expect((await stop(support)).statusCode).toBe(200);
+  await expect(open(secret)).rejects.toMatchObject({ code: "bad_key" });
+  expect(await alert()).toBeUndefined();
+  expect((await stop(support)).statusCode).toBe(404);
 });
 
 test("عشرة مفاتيح تعمل على الأكثر", async () => {

@@ -12,7 +12,7 @@ import { blockedPhones, openCodes } from "./code-limits.ts";
 import { endMemberSessions } from "./member-sessions.ts";
 import { readTeam, toTeamMember } from "./team-view.ts";
 
-async function merchantAt(tx: Tx, actor: Actor, id: number) {
+export async function merchantAt(tx: Tx, actor: Actor, id: number) {
   const [merchant] = await tx
     .select({ name: merchants.name, branchId: merchants.branchId })
     .from(merchants)

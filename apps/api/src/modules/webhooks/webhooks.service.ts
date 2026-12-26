@@ -8,7 +8,6 @@ import {
   type MerchantKey,
   memberCan,
   OLD_SIGNING_HOURS,
-  OUTAGE_FAILURES,
   type Webhook,
   type WebhookSecret,
 } from "@dahab/shared";
@@ -29,6 +28,7 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { MemberListener } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
 import { findKey } from "../merchant-keys/keys.service.ts";
+import { stateOfWebhook } from "../merchant-keys/webhook-state.ts";
 import { urlProblem } from "./safe-post.ts";
 import { newSigningSecret } from "./signing.ts";
 
@@ -213,15 +213,8 @@ async function toWebhook(tx: Tx, row: Row): Promise<Webhook> {
     webhookDeliveries,
     and(eq(webhookDeliveries.keyId, row.keyId), eq(webhookDeliveries.status, "waiting")),
   );
-  const state = row.pausedAt
-    ? "paused"
-    : row.failures >= OUTAGE_FAILURES
-      ? "down"
-      : row.lastOkAt
-        ? "works"
-        : "new";
   return {
-    ...{ url: row.url, state, waiting },
+    ...{ url: row.url, state: stateOfWebhook(row), waiting },
     lastOkAt: row.lastOkAt?.toISOString() ?? null,
     failingSince: row.failingSince?.toISOString() ?? null,
     oldSecretUntil:

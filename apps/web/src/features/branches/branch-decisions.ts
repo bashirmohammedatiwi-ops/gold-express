@@ -26,6 +26,7 @@ import {
   Siren,
   Truck,
   Undo2,
+  Unplug,
   UserRoundX,
   Warehouse,
 } from "lucide-react";
@@ -139,6 +140,13 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     action: "راجعها",
     href: (branchId) => `/handovers?branchId=${branchId}`,
     one: (id) => `/handovers/${id}`,
+  },
+  stopped_links: {
+    icon: Unplug,
+    tone: "warn",
+    action: "اتصل بالتاجر",
+    href: () => "/merchants",
+    one: (id) => `/merchants/${id}`,
   },
   late_changes: {
     icon: Pencil,

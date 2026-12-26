@@ -18,7 +18,7 @@ import {
 import { and, asc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { merchantKeys, merchantMembers } from "../../db/schema/index.ts";
+import { merchantKeys, merchantMembers, webhooks } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { type AuditEvent, writeAudit } from "../../lib/audit.ts";
 import { sha256 } from "../../lib/crypto.ts";
@@ -30,6 +30,7 @@ import { storesSeenBy } from "../merchant-team/member-sessions.ts";
 import type { PhoneCodes } from "../merchant-team/phone-codes.ts";
 import { storesOfMembers } from "../merchant-team/places.ts";
 import { newSecret } from "./key-auth.ts";
+import { stateOfWebhook } from "./webhook-state.ts";
 
 type KeyRow = typeof merchantKeys.$inferSelect;
 
@@ -165,18 +166,19 @@ const isWorking = (merchantId: number, more?: SQL) =>
   and(eq(merchantKeys.merchantId, merchantId), isNull(merchantMembers.stoppedAt), more);
 
 /** ما يعمل منها. الموقوف يبقى في سجل الفريق */
-async function readKeys(tx: Tx, merchantId: number, only?: SQL): Promise<MerchantKey[]> {
+export async function readKeys(tx: Tx, merchantId: number, only?: SQL): Promise<MerchantKey[]> {
   const rows = await tx
-    .select({ key: merchantKeys, member: merchantMembers })
+    .select({ key: merchantKeys, member: merchantMembers, webhook: webhooks })
     .from(merchantKeys)
     .innerJoin(merchantMembers, eq(merchantMembers.id, merchantKeys.memberId))
+    .leftJoin(webhooks, eq(webhooks.keyId, merchantKeys.memberId))
     .where(isWorking(merchantId, only))
     .orderBy(asc(merchantKeys.memberId));
   const stores = await storesOfMembers(
     tx,
     rows.map(({ key }) => key.memberId),
   );
-  return rows.map(({ key, member }) => ({
+  return rows.map(({ key, member, webhook }) => ({
     id: key.memberId,
     ...{ name: key.name, mode: key.mode, work: key.work, tail: key.tail },
     powers: KEY_POWERS.filter((power) => member.powers.includes(power)),
@@ -186,6 +188,7 @@ async function readKeys(tx: Tx, merchantId: number, only?: SQL): Promise<Merchan
     lastUsedAt: key.lastUsedAt?.toISOString() ?? null,
     oldWorksUntil: key.oldEndsAt && key.oldEndsAt > new Date() ? key.oldEndsAt.toISOString() : null,
     pausedAt: key.pausedAt?.toISOString() ?? null,
+    webhook: webhook && stateOfWebhook(webhook),
   }));
 }
 
@@ -202,7 +205,7 @@ async function lockKey(tx: Tx, merchantId: number, id: number): Promise<KeyRow> 
   );
 }
 
-const endKey = (tx: Tx, id: number, stopReason: "team" | "support", by: number | null) =>
+export const endKey = (tx: Tx, id: number, stopReason: "team" | "support", by: number | null) =>
   tx
     .update(merchantMembers)
     .set({ stoppedAt: new Date(), stopReason, stoppedBy: by })
