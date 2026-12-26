@@ -41,6 +41,12 @@ test("زبونة سبق أن اشترت: درجتها، ثم عنوانها بع
   await expect(page.getByText("زبون مسجل عندنا")).toBeVisible();
   await expect(name).toHaveValue("");
   await expect(page.getByLabel("العنوان وأقرب نقطة دالة")).toHaveValue("");
+
+  // الزبونة نفسها مرة ثانية: بحث جديد، فرقم الأول استُعمل
+  await phone.fill("0770 555 0121");
+  await page.getByRole("button", { name: "استعمل بياناته" }).click();
+  await page.getByRole("radio").first().check();
+  await expect(name).toHaveValue("مريم حسن");
 });
 
 test("شحنة من الإنشاء إلى الإلغاء، ورقم الزبون لا يظهر إلا بطلب", async ({ page }) => {

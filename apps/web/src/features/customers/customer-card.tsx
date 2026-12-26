@@ -47,13 +47,15 @@ function Known({
   areas: readonly Area[];
   onUse: (address: CustomerAddress) => void;
 }) {
-  const lookup = useQuery({
+  const { data: lookup, refetch } = useQuery({
     queryKey: ["customer-lookup", customer],
     queryFn: () => api<CustomerLookup>("/customer-lookups", { method: "POST", body: customer }),
     // كل بحث محسوب على التاجر، فلا يُعاد من نفسه
     staleTime: "static",
+    // ورقمه يُستعمل مرة واحدة، فمن كتب الزبون نفسه ثانيةً يبدأ بحثاً جديداً
+    gcTime: 0,
     retry: false,
-  }).data;
+  });
   const accept = useMutation({
     mutationFn: () =>
       api<CustomerAddress[]>(`/customer-lookups/${lookup?.id}/acceptance`, {
@@ -63,6 +65,8 @@ function Known({
     onSuccess: ([first, ...others]) => {
       if (first && others.length === 0) onUse(first);
     },
+    // انتهى وقته: اقتراح جديد مكانه، ويوافق عليه إذا أراد
+    onError: () => refetch(),
   });
   const [used, setUsed] = useState<CustomerAddress>();
   if (!lookup?.score) return null;

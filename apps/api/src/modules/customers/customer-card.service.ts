@@ -127,7 +127,11 @@ export class CustomerCardService {
     });
     // الرفض يُرمى بعد المعاملة، حتى يبقى سطره في السجل
     if (!addresses) {
-      throw new AppError(409, "lookup_expired", "انتهى وقت الاقتراح. اكتب الرقم مرة ثانية");
+      throw new AppError(
+        409,
+        "lookup_expired",
+        "انتهى وقت الاقتراح. وافق مرة ثانية أو اكتب الرقم من جديد",
+      );
     }
     return addresses;
   }
