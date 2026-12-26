@@ -56,6 +56,8 @@ export const shipmentUploadRows = pgTable(
     fields: jsonb("fields").$type<UploadedFields>(),
     problem: text("problem"),
     doubt: text("doubt"),
+    /** سُئل عن شكه وقال أنشئها، فلا يُسأل مرة ثانية */
+    isApproved: boolean("is_approved").notNull().default(false),
     /** رقم الشحنة بعد إنشائها. يُكتب معها، فلا يُنشأ السطر مرتين */
     number: text("number"),
   },

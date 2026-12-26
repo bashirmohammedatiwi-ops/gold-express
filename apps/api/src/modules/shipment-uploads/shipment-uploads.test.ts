@@ -1,4 +1,5 @@
 import type { OwnShipmentList, Upload, UploadSummary } from "@dahab/shared";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import writeXlsxFile from "write-excel-file/node";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
@@ -124,6 +125,15 @@ test("ملف كبير يُنشأ على دفعات", async () => {
   expect(await create(entry, id)).toEqual({ created: 130, left: 0 });
 });
 
+test("ملف فيه خانة في آخر الورقة يُرد بسببه", async () => {
+  const parts = unzipSync(await xlsx([line()]));
+  const path = "xl/worksheets/sheet1.xml";
+  const sheet = strFromU8(parts[path] ?? new Uint8Array()).replace('r="G2"', 'r="XFD9999"');
+  const res = await send(entry, Buffer.from(zipSync({ ...parts, [path]: strToU8(sheet) })));
+  expect(res.statusCode).toBe(422);
+  expect(res.json().message).toContain("XFD9999");
+});
+
 describe("المكرر", () => {
   test("رقم طلب مستعمل يُرفض: في شحنة، وفي سطر قبله. ومتجر آخر أرقامه له", async () => {
     const first = await upload(entry, [line({ 0: "R-1" }), line({ 0: "R-1" })]);
@@ -135,6 +145,29 @@ describe("المكرر", () => {
 
     const res = await send(other, await xlsx([line({ 0: "R-1" })]), "name=x.xlsx");
     expect(res.json()).toMatchObject({ ready: 1, refused: 0, storeName: "المنصور" });
+  });
+
+  test("الملف نفسه رُفع مرتين ثم أُنشئ من الاثنين: الثاني كله يُسأل عنه", async () => {
+    const rows = [line(), line(), line()];
+    const first = await upload(entry, rows);
+    const second = await upload(owner, rows);
+    expect(second).toMatchObject({ ready: 3, doubtful: 0 });
+    const made = await Promise.all([create(entry, first.id), create(owner, second.id)]);
+    expect(made.map(({ left }) => left)).toEqual([0, 0]);
+    const both = [await get(owner, first.id), await get(owner, second.id)];
+    expect(both.reduce((sum, { created }) => sum + created, 0)).toBe(3);
+    expect(both.reduce((sum, { doubtful }) => sum + doubtful, 0)).toBe(3);
+
+    // قال أنشئها، فلا يُسأل ثانية
+    for (const { id } of [first, second]) await create(owner, id, true);
+    expect((await shipmentsOf(rows[0]?.[2] ?? "")).length).toBe(2);
+  });
+
+  test("سطران متشابهان في الملف، ووافق عليهما: يُنشآن معاً", async () => {
+    const same = line();
+    const { id, doubtful } = await upload(entry, [same, same]);
+    expect(doubtful).toBe(1);
+    expect(await create(entry, id, true)).toEqual({ created: 2, left: 0 });
   });
 
   test("الهاتف والمبلغ نفسهما: لا تُنشأ حتى يقول", async () => {

@@ -74,7 +74,10 @@ export type Upload = z.infer<typeof uploadSchema>;
 
 /** يُعاد حتى لا يبقى شيء. انقطاعه في الوسط لا ينشئ شحنة مرتين */
 export const uploadCreateBody = z.object({
-  /** ينشئ المشكوك فيها أيضاً */
+  /**
+   * ينشئ المشكوك فيها التي عُرضت عليه. تُرسل في أول طلب وحده، فما نجده مكرراً أثناء
+   * الإنشاء لم يره بعد
+   */
   withDoubtful: z.boolean(),
 });
 export const uploadProgressSchema = z.object({

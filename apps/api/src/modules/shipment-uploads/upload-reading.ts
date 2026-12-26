@@ -1,8 +1,9 @@
 /** ما في كل سطر: شحنة جاهزة، أو سبب رفضها، أو شك أنها مكررة */
 import { readUploadRow, type UploadColumns, type UploadTable } from "@dahab/shared";
-import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { shipments, type shipmentUploadRows } from "../../db/schema/index.ts";
+import { shipments, shipmentUploadRows } from "../../db/schema/index.ts";
+import type { UploadedFields } from "../../db/schema/shipment-uploads.ts";
 import { sameStore } from "../../lib/scope.ts";
 import { openAreas } from "../areas/open-areas.ts";
 import { findArea, learnedAreas } from "../areas/written-area.ts";
@@ -38,7 +39,43 @@ export async function readRows(
 
 /** رفع ملف الأمس بعد إضافة طلبات اليوم إليه عمل معتاد، فيُسأل عما تكرر */
 const TWIN_DAYS = 7;
+const isRecent = gt(shipments.createdAt, sql`now() - make_interval(days => ${TWIN_DAYS})`);
 const twinKey = (phone: string, amount: number) => `${phone} ${amount}`;
+
+const alikeIn = (place: string) => `الهاتف والمبلغ نفسهما في ${place}`;
+
+/**
+ * الشك وقت الإنشاء: بين قراءة الملف وإنشائه قد تُنشأ الشحنة نفسها من ملف ثانٍ أو من هاتف
+ * آخر. القفل يجعل من يصل ثانياً يرى ما أنشأه الأول. وأسطر ملفه نفسه شُك فيها عند قراءتها.
+ */
+export async function doubtNow(
+  tx: Tx,
+  { id, merchantId }: Owner & { id: number },
+  { recipientPhone: phone, codAmount: amount }: UploadedFields,
+): Promise<string | null> {
+  const key = `${merchantId} ${twinKey(phone, amount)}`;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+  const ofThisFile = tx
+    .select({ number: shipmentUploadRows.number })
+    .from(shipmentUploadRows)
+    .where(and(eq(shipmentUploadRows.uploadId, id), isNotNull(shipmentUploadRows.number)));
+  const [twin] = await elevated(tx, () =>
+    tx
+      .select({ number: shipments.number })
+      .from(shipments)
+      .where(
+        and(
+          eq(shipments.merchantId, merchantId),
+          eq(shipments.recipientPhone, phone),
+          eq(shipments.codAmount, amount),
+          isRecent,
+          notInArray(shipments.number, ofThisFile),
+        ),
+      )
+      .limit(1),
+  );
+  return twin ? alikeIn(`الشحنة ${twin.number}`) : null;
+}
 
 /**
  * رقم طلب مستعمل يُرفض، لأن الرقم للشحنة وحدها. أما الهاتف والمبلغ نفسهما فقد يكونان
@@ -64,10 +101,7 @@ async function seenBefore(tx: Tx, { merchantId, storeId }: Owner, rows: readonly
           eq(shipments.merchantId, merchantId),
           or(
             and(inArray(shipments.reference, references), sameStore(shipments.storeId, storeId)),
-            and(
-              inArray(shipments.recipientPhone, phones),
-              gt(shipments.createdAt, sql`now() - make_interval(days => ${TWIN_DAYS})`),
-            ),
+            and(inArray(shipments.recipientPhone, phones), isRecent),
           ),
         ),
       ),
@@ -88,6 +122,6 @@ async function seenBefore(tx: Tx, { merchantId, storeId }: Owner, rows: readonly
     if (row.reference !== null && !same) ofReference.set(row.reference, `السطر ${line}`);
     if (same) return { problem: `رقم الطلب ${row.reference} مستعمل في ${same}` };
     if (!alike) ofTwin.set(twin, `السطر ${line}`);
-    return alike ? { doubt: `الهاتف والمبلغ نفسهما في ${alike}` } : {};
+    return alike ? { doubt: alikeIn(alike) } : {};
   };
 }

@@ -20,6 +20,7 @@ import type { Config } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { metaOf } from "../../http/guards.ts";
 import type { App } from "../../http/module.ts";
+import { batchTurns } from "../../lib/batch-turns.ts";
 import { sendLabels } from "../labels/label-file.ts";
 import type { KeyAuth } from "../merchant-keys/key-auth.ts";
 import { countCreated } from "../merchant-keys/unusual-use.ts";
@@ -27,7 +28,6 @@ import { type ApiGuard, keyOf } from "./api-guard.ts";
 import { ApiProblem, asProblem, bodyOf, problemOf } from "./api-problem.ts";
 import { warningsOf } from "./api-shipment-view.ts";
 import type { ApiShipments } from "./api-shipments.ts";
-import { BatchTurns } from "./batch-turns.ts";
 import { noteOf } from "./request-log.ts";
 
 interface Needs {
@@ -42,7 +42,6 @@ const AT_ONCE = 4;
 const BATCH_BYTES = 512 * 1024;
 
 export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipmentsOf }: Needs): void {
-  const turns = new BatchTurns();
   v1.post(
     "/shipments",
     {
@@ -83,7 +82,7 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     const list = apiBatchBody.safeParse(sent);
     if (!list.success) throw new ApiProblem(422, "batch_size", "shipments");
     const { shipments } = list.data;
-    return turns.run(keyOf(request).member.merchantId, () => saveBatch(request, shipments));
+    return batchTurns.run(keyOf(request).member.merchantId, () => saveBatch(request, shipments));
   }
 
   async function saveBatch(

@@ -1,0 +1,1 @@
+ALTER TABLE "shipment_upload_rows" ADD COLUMN "is_approved" boolean DEFAULT false NOT NULL;

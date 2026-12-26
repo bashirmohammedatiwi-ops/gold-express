@@ -52,7 +52,11 @@ class _UploadScreenState extends ConsumerState<UploadScreen> with Submitting {
           await ref.read(apiProvider).post('$_path/create', {'withDoubtful': _withDoubtful}),
         );
         if (!mounted) return;
-        setState(() => _progress = progress);
+        setState(() {
+          _progress = progress;
+          // وافق على ما رآه، وقد نجد غيره أثناء الإنشاء
+          _withDoubtful = false;
+        });
       } while (progress.left > 0);
     });
     if (!mounted) return;

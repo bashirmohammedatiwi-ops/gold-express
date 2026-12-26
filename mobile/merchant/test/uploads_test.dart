@@ -167,14 +167,21 @@ void main() {
         'doubtfulRows': [row(5, 'الهاتف والمبلغ نفسهما في السطر 2')],
       }),
       {
-        'POST /shipment-uploads/3/create': (_) => {'created': 5, 'left': 0},
+        'POST /shipment-uploads/3/create': (body) => {
+          'created': 5,
+          'left': body['withDoubtful'] == true ? 1 : 0,
+        },
       },
     );
     await send(tester, server);
     expect(find.text('أنشئ الجاهزة: 3'), findsOneWidget);
     await tap(tester, 'أنشئ المكررة أيضاً: 2');
     await tap(tester, 'أنشئ الجاهزة: 5');
-    expect(server.lastTo('POST /shipment-uploads/3/create'), {'withDoubtful': true});
+    // وافق مرة على ما رآه، والطلب الثاني يكمل الباقي وحده
+    expect(server.allTo('POST /shipment-uploads/3/create'), [
+      {'withDoubtful': true},
+      {'withDoubtful': false},
+    ]);
   });
 
   testWidgets('المبالغ بالألف سؤال واحد للملف كله', (tester) async {

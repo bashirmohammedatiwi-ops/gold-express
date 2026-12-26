@@ -43,7 +43,11 @@ class FakeServer {
   /// ما يختاره من ملفات هاتفه بالترتيب
   final List<ChosenFile> files = [];
 
-  Json lastTo(String call) => received.lastWhere((one) => one.$1 == call).$2;
+  Json lastTo(String call) => allTo(call).last;
+  List<Json> allTo(String call) => [
+    for (final (sent, body) in received)
+      if (sent == call) body,
+  ];
 
   Future<http.Response> _answer(http.Request request) async {
     final path = request.url.path.replaceFirst('/api/merchant-app', '');

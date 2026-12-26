@@ -19,6 +19,7 @@ import { trackingBase } from "../../lib/tracking-link.ts";
 import { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import { uploadExports, uploadTemplate } from "./shipment-uploads.exports.ts";
 import { deleteOldUploads, ShipmentUploads } from "./shipment-uploads.service.ts";
+import { UploadCreator } from "./upload-creator.ts";
 
 const HOUR = 3_600_000;
 const FILE_TYPE = "application/octet-stream";
@@ -26,10 +27,8 @@ const FILE_TYPE = "application/octet-stream";
 export const shipmentUploadsModule: Module = {
   name: "shipment-uploads",
   register(app, { db, config, events, background, memberExporter, renderer }) {
-    const uploads = new ShipmentUploads(
-      db,
-      new OwnShipmentsWriter(db, events, trackingBase(config)),
-    );
+    const uploads = new ShipmentUploads(db);
+    const creator = new UploadCreator(db, new OwnShipmentsWriter(db, events, trackingBase(config)));
     background.add({ name: "old_uploads", everyMs: HOUR, run: () => deleteOldUploads(db) });
     uploadExports(app, memberExporter, uploads);
     // الحد العام صغير، ومسار الرفع وحده يقبل حجم الملف
@@ -91,7 +90,7 @@ export const shipmentUploadsModule: Module = {
       },
       async (request) => {
         const { params, body } = request;
-        return uploads.create(memberOf(request), params.id, body.withDoubtful, metaOf(request));
+        return creator.create(memberOf(request), params.id, body.withDoubtful, metaOf(request));
       },
     );
   },
