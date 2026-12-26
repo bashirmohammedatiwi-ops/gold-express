@@ -86,15 +86,19 @@ create function customer_lookup_usage(p_actor uuid, p_member integer, p_merchant
     select array_agg(m.id) as member_ids from merchant_members m
     where m.person_id = (select one.person_id from merchant_members one where one.id = p_member)
   ),
+  today as (
+    select date_trunc('day', now() at time zone 'Asia/Baghdad') at time zone 'Asia/Baghdad' as start
+  ),
+  -- بحث اليوم، وما كُشف من عناوين زبائن غيره خلال شهر
   asked as (
     select l.*, (l.actor_id = p_actor or l.member_id = any ((select member_ids from person)::integer[]))
         is true as by_asker
     from customer_lookups l
-    where l.at > now() - interval '31 days' and (l.actor_id = p_actor
+    where l.at > now() - interval '31 days'
+      and ((l.source = 'shared' and l.accepted_at is not null)
+        or l.at >= (select least(start, now() - interval '1 minute') from today))
+      and (l.actor_id = p_actor
       or l.member_id = any ((select member_ids from person)::integer[]) or l.merchant_id = p_merchant)
-  ),
-  today as (
-    select date_trunc('day', now() at time zone 'Asia/Baghdad') at time zone 'Asia/Baghdad' as start
   ),
   searched as (
     select count(*) filter (where l.by_asker and l.at > now() - interval '1 minute')
