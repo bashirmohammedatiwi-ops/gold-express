@@ -2,7 +2,7 @@
 import { type CaseKind, DELIVERED_STATUSES, shipmentValue } from "@dahab/shared";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { cases, shipments } from "../../db/schema/index.ts";
+import { cases, movedShipments, shipments } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { moveClaims } from "../compensations/move-claims.ts";
@@ -63,9 +63,21 @@ export async function openShipmentCase(
     otherBranchId: other ?? null,
     holder,
     value: shipmentValue(row),
-    note,
+    note: kind === "missing" ? [note, await oldPayment(tx, row)].filter(Boolean).join(". ") : note,
     actor,
   });
+}
+
+/** شحنة منقولة قد يكون ثمنها دُفع: من يعوّض عن فقدها يعرف ذلك قبل أن يقرر */
+async function oldPayment(tx: Tx, { id, oldNumber }: ShipmentRow): Promise<string | null> {
+  if (oldNumber === null) return null;
+  const [moved] = await elevated(tx, () =>
+    tx
+      .select({ maybePaid: movedShipments.maybePaid })
+      .from(movedShipments)
+      .where(eq(movedShipments.shipmentId, id)),
+  );
+  return moved?.maybePaid ?? null;
 }
 
 /** من نفّذ العملية قد يكون المندوب الذي بعهدته، ومن سلّمها يبقى طرفاً فيها */
