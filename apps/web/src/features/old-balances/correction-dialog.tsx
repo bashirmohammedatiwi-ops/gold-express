@@ -2,15 +2,7 @@
 
 import type { Merchant } from "@dahab/shared";
 import { useState } from "react";
-import {
-  Dialog,
-  FormActions,
-  fieldErrors,
-  Notice,
-  SelectField,
-  TextArea,
-  TextField,
-} from "@/components/ui";
+import { Dialog, FormActions, fieldErrors, Notice, SelectField, TextArea } from "@/components/ui";
 import { MerchantPicker } from "@/features/merchants/merchant-picker";
 import { AmountField } from "@/features/openings/amount-dialog";
 import { formObject } from "@/lib/form";
@@ -30,10 +22,10 @@ export function CorrectionDialog({ onClose }: { onClose: () => void }) {
     >
       <form
         onSubmit={(event) => {
-          const { amount, reason, paper } = formObject(event);
+          const { amount, reason } = formObject(event);
           const change = isLess ? -Number(amount) : Number(amount);
           save.mutate(
-            { merchantId: merchant?.id ?? null, amount: change, reason, paper: paper || null },
+            { merchantId: merchant?.id ?? null, amount: change, reason },
             { onSuccess: onClose },
           );
         }}
@@ -50,13 +42,11 @@ export function CorrectionDialog({ onClose }: { onClose: () => void }) {
         </SelectField>
         <AmountField label="المبلغ، د.ع" name="amount" min={1} error={errors.amount} />
         <TextArea label="السبب" name="reason" required error={errors.reason} />
-        <TextField
-          label="رقم ورقة وقّعها التاجر (اختياري)"
-          name="paper"
-          error={errors.paper}
-          hint={isLess ? "بلا ورقة ينتظر الطلب موافقته من تطبيقه" : undefined}
-        />
-        {isLess && <Notice tone="neutral">إذا رفض التاجر تُفتح قضية، وتقرر فيها الإدارة.</Notice>}
+        {isLess && (
+          <Notice tone="neutral">
+            ينتظر موافقة التاجر من تطبيقه، أو ورقة يوقّعها في الفرع. وإذا رفض تُفتح قضية.
+          </Notice>
+        )}
         <FormActions save={save} label="أرسله للموافقة" onCancel={onClose} />
       </form>
     </Dialog>

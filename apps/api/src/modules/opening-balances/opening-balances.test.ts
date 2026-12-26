@@ -50,9 +50,11 @@ const decide = (by: string, caseId: number, body: object) =>
 const fileOf = (by: string, caseId: number) =>
   n.b.must<CaseOpening>(by, "GET", `/api/cases/${caseId}/opening`);
 const move = (by: string, body: object) =>
-  n.b.call(by, "POST", "/api/opening-moves", { requestId: randomUUID(), paper: null, ...body });
+  n.b.call(by, "POST", "/api/opening-moves", { requestId: randomUUID(), ...body });
 const sign = (by: string, id: number, what = "approve", body?: object) =>
   n.b.call(by, "POST", `/api/opening-moves/${id}/${what}`, body);
+const agreeOnPaper = async (id: number, by = n.cookies.manager) =>
+  n.sendPaper(by, `opening-moves/${id}`, "77", await newPhoto());
 const approveBoth = async (id: number): Promise<OpeningMove> => {
   expect((await sign(n.cookies.manager, id)).statusCode).toBe(200);
   const res = await sign(decider, id);
@@ -444,14 +446,22 @@ describe("التصحيح", () => {
   test("ن5: دُفع له كله، فيبقى الفرق ديناً عليه", async () => {
     await n.open({ dues: [{ ...LINE, cash: 705_000, net: 700_000 }] });
     await rows("update merchant_dues set paid_at = now(), waits_for = null");
-    const { id } = (await fix(-50_000, { paper: "ورقة 90" })).json();
+    const { id } = (await fix(-50_000)).json();
+    expect((await agreeOnPaper(id)).statusCode).toBe(200);
     expect(await approveBoth(id)).toMatchObject({ status: "done" });
     expect(await money()).toMatchObject({ owes: 50_000 });
   });
 
   test("ن26: خصم وقّعه بعد ثلاثة أيام يدخل بتاريخ يومه", async () => {
     await n.open({ dues: [{ ...LINE, cash: 505_000, net: 500_000 }] });
-    const { id } = (await fix(-40_000, { paper: "77" })).json();
+    const { id } = (await fix(-40_000)).json();
+    // المحاسب حضّره ورفع الملفات، ورقم بلا صورة لا يثبت شيئاً
+    expect((await agreeOnPaper(id, n.cookies.accountant)).statusCode).toBe(403);
+    const bare = await n.sendPaper(n.cookies.manager, `opening-moves/${id}`, "77");
+    expect(bare.statusCode).toBe(422);
+    const agreement = (await agreeOnPaper(id)).json();
+    expect(agreement).toMatchObject({ needsMerchant: false, paperPhoto: expect.anything() });
+    expect((await agreeOnPaper(id)).statusCode).toBe(409);
     expect(await approveBoth(id)).toMatchObject({ status: "done", paper: "77" });
     expect(await due()).toBe(460_000);
     expect(await failures()).toEqual([]);
@@ -474,14 +484,20 @@ describe("التصحيح", () => {
 });
 
 describe("شحنة ليست في الملف", () => {
-  const add = async (wasPaid: string, over: object = {}) =>
+  const add = async (wasPaid: string) =>
     move(n.cookies.accountant, {
-      ...{ kind: "shipment", merchantId, branchId: n.branchId, paper: "15", ...over },
+      ...{ kind: "shipment", merchantId, branchId: n.branchId },
       shipment: {
         ...(await parcel()),
         ...{ oldNumber: "Q-1", cash: 60_000, fee: 5_000, wasPaid, evidence: "دفتر الفرع القديم" },
       },
     });
+  /** حضّرها المحاسب، ووقّع التاجر أنها له */
+  const added = async (wasPaid: string): Promise<number> => {
+    const { id } = (await add(wasPaid)).json();
+    expect((await agreeOnPaper(id)).statusCode).toBe(200);
+    return id;
+  };
   const deliver = async () => {
     const [{ number }] = await rows(
       "select number from shipments where old_number = 'Q-1' and status <> 'cancelled'",
@@ -498,7 +514,7 @@ describe("شحنة ليست في الملف", () => {
 
   test("ن20: دُفعت له في القديم، فيلتقي الخصم بحقها عند تسليمها", async () => {
     await n.open({ dues: [] });
-    const { id } = (await add("yes")).json();
+    const id = await added("yes");
     expect((await add("yes")).statusCode).toBe(422);
     expect(await approveBoth(id)).toMatchObject({
       ...{ status: "done", amount: -55_000 },
@@ -515,7 +531,7 @@ describe("شحنة ليست في الملف", () => {
 
   test("ن20: لا يُعرف هل دُفعت، فيقف مالها عند التسليم حتى تقرر الإدارة", async () => {
     await n.open({ dues: [] });
-    await approveBoth((await add("unknown")).json().id);
+    await approveBoth(await added("unknown"));
     expect(await due()).toBe(0);
     await deliver();
     expect(await money()).toMatchObject({ held: 55_000 });
@@ -529,7 +545,7 @@ describe("شحنة ليست في الملف", () => {
 
   test("دُفعت وخُصمت ثم أُلغي تسليمها: ينتظرها خصمها، ولا يُسأل عنها ولا يُخصم مرتين", async () => {
     await n.open({ dues: [] });
-    await approveBoth((await add("unknown")).json().id);
+    await approveBoth(await added("unknown"));
     await deliver();
     const paid = { decision: "was_paid", document: "وصل قبض 12" };
     expect((await decide(decider, await caseOf("moved_paid"), paid)).statusCode).toBe(200);
@@ -556,7 +572,7 @@ describe("شحنة ليست في الملف", () => {
 
   test("قطعة أُضيفت ولم تُدفع عملٌ بعد النقل، فلا يُلغى", async () => {
     const id = await n.open({ dues: [] });
-    await approveBoth((await add("no")).json().id);
+    await approveBoth(await added("no"));
     const res = await n.b.call(n.cookies.approver, "POST", `/api/openings/${id}/cancel`, {
       reason: "ملف قديم",
     });
@@ -568,7 +584,7 @@ describe("شحنة ليست في الملف", () => {
 
   test("بلا ورقة ينتظر أن يقول التاجر إنها له", async () => {
     await n.open({ dues: [] });
-    const { id } = (await add("no", { paper: null })).json();
+    const { id } = (await add("no")).json();
     expect(await approveBoth(id)).toMatchObject({ status: "waiting", needsMerchant: true });
     const [request] = (await page()).requests;
     expect(request).toMatchObject({ id, shipment: { oldNumber: "Q-1", wasPaid: false } });

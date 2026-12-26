@@ -31,6 +31,35 @@ import { shipments } from "./shipments.ts";
 import { users } from "./users.ts";
 
 /** كشف كل تاجر يوم الفتح. رصيده متوقف حتى تتأكد منه الإدارة ويجيب هو */
+/** أوراق وقّعها التجار في الفروع: كشف، أو تصحيح ينقص حقهم، أو شحنة لهم. تبقى صورها ما بقيت */
+export const openingPapers = pgTable(
+  "opening_papers",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    openingId: integer("opening_id")
+      .notNull()
+      .references(() => openings.id),
+    branchId: integer("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    merchantId: integer("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    number: text("number").notNull(),
+    photoId: integer("photo_id")
+      .notNull()
+      .unique()
+      .references(() => photos.id),
+    /** بصمة الصورة كما وصلت: صورة واحدة لا تثبت توقيعين */
+    hash: text("hash").notNull().unique(),
+    recordedBy: uuid("recorded_by")
+      .notNull()
+      .references(() => users.id),
+    at: createdAt(),
+  },
+  (t) => [index("opening_papers_merchant_idx").on(t.merchantId)],
+);
+
 export const openingStatements = pgTable(
   "opening_statements",
   {
@@ -48,16 +77,12 @@ export const openingStatements = pgTable(
     answer: text("answer", { enum: OPENING_ANSWERS }),
     answeredAt: instant("answered_at"),
     answeredByName: text("answered_by_name"),
-    paper: text("paper"),
-    paperBy: uuid("paper_by").references(() => users.id),
-    /** صورة الورقة وعليها توقيعه. تبقى ما بقي كشفه */
-    paperPhotoId: integer("paper_photo_id").references(() => photos.id),
+    /** وقّعها في الفرع بدل جوابه من تطبيقه */
+    paperId: integer("paper_id").references(() => openingPapers.id),
   },
   (t) => [
     primaryKey({ columns: [t.openingId, t.merchantId] }),
     index("opening_statements_merchant_idx").on(t.merchantId),
-    // صورة واحدة لكشف واحد
-    uniqueIndex("opening_statements_photo").on(t.paperPhotoId),
     check("opening_statements_answer", sql`(${t.answer} is null) = (${t.answeredAt} is null)`),
   ],
 );
@@ -126,7 +151,10 @@ export const openingMoves = pgTable(
     change: amount("change").notNull().default(0),
     oldNumber: text("old_number"),
     reason: text("reason").notNull(),
+    /** سند نقد الإدارة */
     paper: text("paper"),
+    /** وقّعها التاجر بدل موافقته من تطبيقه */
+    paperId: integer("paper_id").references(() => openingPapers.id),
     details: jsonb("details").$type<OpeningMoveDetails>(),
     preparedBy: uuid("prepared_by")
       .notNull()

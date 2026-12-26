@@ -194,5 +194,10 @@ const AskedDialog = ({
       onClose={onClose}
     />
   ) : (
-    <PaperDialog statement={statement} onClose={onClose} />
+    <PaperDialog
+      path={`/opening-statements/${merchantId}`}
+      title={`${merchantName} وقّع على كشفه`}
+      description="يغني توقيعه عن جوابه من التطبيق"
+      onClose={onClose}
+    />
   );

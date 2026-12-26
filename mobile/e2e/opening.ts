@@ -80,7 +80,7 @@ export async function askToReduce(
 ): Promise<void> {
   const { id } = await accountant.post<OpeningMove>("/opening-moves", {
     ...{ requestId: crypto.randomUUID(), kind: "correction", merchantId, amount: -amount },
-    ...{ reason: "سطر كُتب مرتين في الملف", paper: null },
+    ...{ reason: "سطر كُتب مرتين في الملف" },
   });
   for (const desk of [manager, decider]) await desk.post(`/opening-moves/${id}/approve`, {});
 }

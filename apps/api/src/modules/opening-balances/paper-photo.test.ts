@@ -64,3 +64,14 @@ test("تبقى مع كشفه، ويراها من يعمل على النقل في
   await n.b.app.background.runNow("old_photos");
   expect(await opens(manager, paperPhoto.id)).toBe(200);
 });
+
+test("الصورة نفسها لتاجرين في لحظة واحدة: تُقبل لواحد", async () => {
+  await n.startOver();
+  openingId = await n.open({ dues: [LINE, { ...LINE, merchant: "102", oldNumber: "P-2" }] });
+  const photo = await newPhoto();
+  const both = await Promise.all(
+    [first, second].map((id) => n.signPaper(n.cookies.manager, id, "340", photo)),
+  );
+  expect(both.map(({ statusCode }) => statusCode).sort()).toEqual([200, 422]);
+  expect((await statements()).filter(({ answer }) => answer !== null)).toHaveLength(1);
+});

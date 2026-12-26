@@ -31,6 +31,7 @@ import { OpeningDecisions } from "./decisions.service.ts";
 import { OpeningMoves } from "./moves.service.ts";
 import { openingBalanceExports } from "./opening-balances.exports.ts";
 import { OwnOpeningService } from "./own-opening.service.ts";
+import type { SentPaper } from "./signed-papers.ts";
 import { statementPaper } from "./statement-paper.ts";
 import { OpeningStatements } from "./statements.service.ts";
 
@@ -40,7 +41,7 @@ export const openingBalancesModule: Module = {
   name: "opening-balances",
   register(app, { db, exporter, photos }) {
     const statements = new OpeningStatements(db, photos);
-    const moves = new OpeningMoves(db);
+    const moves = new OpeningMoves(db, photos);
     ownRoutes(app, new OwnOpeningService(db));
     statementRoutes(app, db, statements);
     moveRoutes(app, moves);
@@ -94,6 +95,11 @@ function ownRoutes(app: App, own: OwnOpeningService): void {
   );
 }
 
+function sentPaper(number: string, photo: unknown): SentPaper {
+  if (!Buffer.isBuffer(photo)) throw invalidField("photo", "أرفق صورة الورقة وعليها توقيعه");
+  return { number, photo };
+}
+
 function statementRoutes(app: App, db: Db, statements: OpeningStatements): void {
   app.get(
     "/api/opening-statements/:id/paper",
@@ -139,9 +145,8 @@ function statementRoutes(app: App, db: Db, statements: OpeningStatements): void 
       },
     },
     async (request) => {
-      const { params, query, body: photo } = request;
-      if (!Buffer.isBuffer(photo)) throw invalidField("photo", "أرفق صورة الورقة وعليها توقيعه");
-      const paper = { number: query.paper, photo };
+      const { params, query, body } = request;
+      const paper = sentPaper(query.paper, body);
       return statements.sign(actorOf(request), params.id, paper, metaOf(request));
     },
   );
@@ -169,6 +174,19 @@ function moveRoutes(app: App, moves: OpeningMoves): void {
       schema: { params: idParam, response },
     },
     async (request) => moves.approve(actorOf(request), request.params.id, metaOf(request)),
+  );
+  app.post(
+    "/api/opening-moves/:id/paper",
+    {
+      onRequest: allow("openings.prepare", "openings.sign"),
+      bodyLimit: PHOTO_LIMITS.paperBytes,
+      schema: { params: idParam, querystring: openingPaperQuery, response },
+    },
+    async (request) => {
+      const { params, query, body } = request;
+      const paper = sentPaper(query.paper, body);
+      return moves.sign(actorOf(request), params.id, paper, metaOf(request));
+    },
   );
   app.post(
     "/api/opening-moves/:id/refuse",

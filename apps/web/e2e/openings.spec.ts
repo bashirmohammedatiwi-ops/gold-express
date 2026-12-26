@@ -223,7 +223,13 @@ test("ما بعد النقل: ورقة التاجر، وتصحيح رصيده، 
   const { admin, accountant, manager, branchId } = night;
   for (const page of [accountant, manager]) await page.goto("/old-balances");
   const statements = panel(accountant, "كشوف التجار");
-  const photo = { name: "p.png", mimeType: "image/png", buffer: await manager.screenshot() };
+  const picture = await manager.screenshot();
+  // كل ورقة لها صورتها
+  const photoOf = (paper: string) => ({
+    ...{ name: "p.png", mimeType: "image/png" },
+    buffer: Buffer.concat([picture, Buffer.from(paper)]),
+  });
+  const photo = photoOf("331");
   await statements.getByRole("button", { name: "وقّع على ورقة" }).click();
   await accountant.getByRole("dialog").getByLabel("رقم الورقة").fill("331");
   await accountant.getByRole("dialog").getByRole("button", { name: "احفظ الورقة" }).click();
@@ -258,7 +264,8 @@ test("ما بعد النقل: ورقة التاجر، وتصحيح رصيده، 
   await accountant.getByLabel("المبلغ، د.ع").fill("20000");
   await accountant.getByLabel("السبب").fill("سطر كُتب مرتين في الملف");
   await shot(accountant, "old-balance-correction");
-  await fill(accountant, /^رقم ورقة وقّعها التاجر/, "90", "أرسله للموافقة");
+  await accountant.getByRole("button", { name: "أرسله للموافقة" }).click();
+  await expect(accountant.getByRole("dialog")).toHaveCount(0);
 
   await accountant.getByRole("button", { name: "شحنة ليست في الملف" }).click();
   await chooseMerchant();
@@ -273,7 +280,23 @@ test("ما بعد النقل: ورقة التاجر، وتصحيح رصيده، 
   await parcelForm.getByLabel("هل دُفع ثمنها للتاجر؟").selectOption("no");
   await parcelForm.getByLabel("من أين عرفت هذا؟").fill("دفتر الفرع القديم، صفحة 12");
   await shot(accountant, "old-balance-parcel");
-  await fill(accountant, /^رقم ورقة وقّعها التاجر/, "91", "أرسلها للموافقة");
+  await accountant.getByRole("button", { name: "أرسلها للموافقة" }).click();
+  await expect(accountant.getByRole("dialog")).toHaveCount(0);
+
+  // وقّع التاجر على الاثنين في الفرع، والمدير يسجّل ورقتيه
+  await manager.reload();
+  const waiting = panel(manager, "التصحيحات والإضافات").getByRole("button", {
+    name: "وقّع على ورقة",
+  });
+  for (const [left, paper] of [
+    [1, "90"],
+    [0, "91"],
+  ] as const) {
+    await waiting.first().click();
+    await manager.getByLabel("صورة الورقة", { exact: true }).setInputFiles(photoOf(paper));
+    await fill(manager, "رقم الورقة", paper, "احفظ الورقة");
+    await expect(waiting).toHaveCount(left);
+  }
 
   await admin.goto(`/old-balances?branchId=${branchId}`);
   for (const page of [manager, admin]) {

@@ -2,24 +2,38 @@
 import type { OpeningStatement, OpeningStatementList, openingStatementsQuery } from "@dahab/shared";
 import { and, asc, eq, gt, isNotNull, isNull, type SQL } from "drizzle-orm";
 import type { z } from "zod";
-import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
 import {
   merchants,
   openingCalls,
+  openingPapers,
   openingStatements,
   openings,
   photos,
 } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { AppError, forbidden, notFound } from "../../lib/errors.ts";
 import type { FileStore } from "../../lib/file-store.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { inBranches } from "../../lib/scope.ts";
-import { uploadersOf } from "../openings/opening-store.ts";
-import { keepPhoto, photoHash } from "../photos/photo-files.ts";
-import { photoOf } from "../photos/photo-links.ts";
-import { lockStatement, type Opened, refreshWaits, saveStatement } from "./statement-store.ts";
+import {
+  assertNewPhoto,
+  assertNotUploader,
+  hasRecorded,
+  PAPER,
+  paperOf,
+  receivePaper,
+  type SentPaper,
+  savePaper,
+} from "./signed-papers.ts";
+import {
+  lockStatement,
+  type Opened,
+  refreshWaits,
+  type Statement,
+  saveStatement,
+} from "./statement-store.ts";
 
 type Query = z.output<typeof openingStatementsQuery>;
 const VIEWS: Record<NonNullable<Query["view"]>, SQL | undefined> = {
@@ -58,7 +72,9 @@ export class OpeningStatements {
     return this.#change(actor, merchantId, meta, async (tx, { statement }) => {
       if (actor.scope !== "company") throw forbidden("تتأكد منه الإدارة العامة");
       if (statement.confirmedAt) throw new AppError(409, "confirmed", "تأكدنا من رصيده من قبل");
-      if (statement.paperBy === actor.id) throw forbidden("سجّلت ورقته، فيتأكد من رصيده غيرك");
+      if (await hasRecorded(tx, actor, statement.paperId)) {
+        throw forbidden("سجّلت ورقته، فيتأكد من رصيده غيرك");
+      }
       await saveStatement(tx, statement, {
         ...{ confirmedAt: new Date(), confirmedBy: actor.id, confirmedByName: actor.fullName },
         confirmNote: note,
@@ -68,33 +84,30 @@ export class OpeningStatements {
   }
 
   /** وقّع على كشفه في الفرع بدل تطبيقه، وصورة الورقة معه */
-  async sign(
-    actor: Actor,
-    merchantId: number,
-    { number: paper, photo }: { number: string; photo: Buffer },
-    meta: RequestMeta,
-  ) {
-    const hash = photoHash(photo);
-    // الرفض قبل أن نصغّر الصورة ونحفظها
-    await this.#db.asActor(actor, async (tx) => {
-      const [seen] = await read(tx, actor, mine(merchantId), 1);
-      if (!seen) throw notFound("كشف الرصيد القديم");
-      await elevated(tx, () => assertMaySign(tx, actor, merchantId, hash));
-    });
-    const files = await keepPhoto(this.#photos, photo);
-    return this.#change(actor, merchantId, meta, async (tx, { statement }) => {
-      await assertMaySign(tx, actor, merchantId, hash);
-      const { id: paperPhotoId } = onlyRow(
-        await tx
-          .insert(photos)
-          .values({ merchantId, userId: actor.id, hash, ...files })
-          .returning({ id: photos.id }),
-      );
-      await saveStatement(tx, statement, {
-        ...{ answer: "agreed", answeredAt: new Date(), answeredByName: actor.fullName },
-        ...{ paper, paperBy: actor.id, paperPhotoId },
-      });
-      return { action: "opening.paper_signed" as const, after: { paper } };
+  sign(actor: Actor, merchantId: number, sent: SentPaper, meta: RequestMeta) {
+    return receivePaper(this.#photos, sent, {
+      check: (hash) =>
+        this.#db.asActor(actor, async (tx) => {
+          const [seen] = await read(tx, actor, mine(merchantId), 1);
+          if (!seen) throw notFound("كشف الرصيد القديم");
+          await elevated(tx, async () => {
+            const { statement, opening } = await lockStatement(tx, merchantId);
+            await assertNotUploader(tx, actor, opening.id);
+            assertUnanswered(statement, actor);
+            await assertNewPhoto(tx, hash);
+          });
+        }),
+      record: (kept) =>
+        this.#change(actor, merchantId, meta, async (tx, { statement, opening }) => {
+          assertUnanswered(statement, actor);
+          const { id: openingId, branchId } = opening;
+          const paperId = await savePaper(tx, actor, kept, { openingId, branchId, merchantId });
+          await saveStatement(tx, statement, {
+            ...{ answer: "agreed", answeredAt: new Date(), answeredByName: actor.fullName },
+            paperId,
+          });
+          return { action: "opening.paper_signed" as const, after: { paper: kept.number } };
+        }),
     });
   }
 
@@ -112,7 +125,7 @@ export class OpeningStatements {
       if (!seen) throw notFound("كشف الرصيد القديم");
       const event = await elevated(tx, async () => {
         const opened = await lockStatement(tx, merchantId);
-        await assertNotUploader(tx, actor, opened);
+        await assertNotUploader(tx, actor, opened.opening.id);
         const done = await run(tx, opened);
         await refreshWaits(tx, merchantId);
         return { ...done, branchId: opened.opening.branchId };
@@ -128,27 +141,9 @@ export class OpeningStatements {
 const mine = (merchantId: number) =>
   and(eq(openingStatements.merchantId, merchantId), eq(openings.status, "approved"));
 
-/** كتب الرصيد في الملف، فلا يشهد هو على صحته */
-async function assertNotUploader(tx: Tx, actor: Actor, { opening }: Opened): Promise<void> {
-  if ((await uploadersOf(tx, opening.id)).includes(actor.id)) {
-    throw forbidden("رفعت ملفات هذا الفرع، فيفعلها غيرك");
-  }
-}
-
-async function assertMaySign(tx: Tx, actor: Actor, merchantId: number, hash: string) {
-  const opened = await lockStatement(tx, merchantId);
-  await assertNotUploader(tx, actor, opened);
-  const { answer, confirmedBy } = opened.statement;
+function assertUnanswered({ answer, confirmedBy }: Statement, actor: Actor): void {
   if (answer) throw new AppError(409, "answered", "أجاب على كشفه من قبل");
   if (confirmedBy === actor.id) throw forbidden("تأكدت من رصيده، فيسجّل ورقته غيرك");
-  const [used] = await tx
-    .select({ name: merchants.name })
-    .from(openingStatements)
-    .innerJoin(photos, eq(photos.id, openingStatements.paperPhotoId))
-    .innerJoin(merchants, eq(merchants.id, openingStatements.merchantId))
-    .where(eq(photos.hash, hash))
-    .limit(1);
-  if (used) throw invalidField("photo", `هذه الصورة مرفقة مع كشف ${used.name}`);
 }
 
 async function read(
@@ -160,12 +155,13 @@ async function read(
   const rows = await tx
     .select({
       ...{ statement: openingStatements, merchantName: merchants.name, call: openingCalls },
-      photo: { id: photos.id, takenAt: photos.takenAt, sentAt: photos.sentAt },
+      paper: PAPER,
     })
     .from(openingStatements)
     .innerJoin(openings, eq(openings.id, openingStatements.openingId))
     .innerJoin(merchants, eq(merchants.id, openingStatements.merchantId))
-    .leftJoin(photos, eq(photos.id, openingStatements.paperPhotoId))
+    .leftJoin(openingPapers, eq(openingPapers.id, openingStatements.paperId))
+    .leftJoin(photos, eq(photos.id, openingPapers.photoId))
     .leftJoin(
       openingCalls,
       and(
@@ -176,12 +172,12 @@ async function read(
     .where(and(where, isNotNull(openings.approvedAt), inBranches(actor, openings.branchId)))
     .orderBy(asc(openingStatements.merchantId))
     .limit(limit);
-  return rows.map(({ statement: s, merchantName, call, photo }) => ({
+  return rows.map(({ statement: s, merchantName, call, paper }) => ({
     ...{ merchantId: s.merchantId, merchantName, balance: s.balance },
     ...{ isConfirmed: s.confirmedAt !== null, confirmedByName: s.confirmedByName },
     ...{ answer: s.answer, answeredAt: s.answeredAt?.toISOString() ?? null },
-    ...{ answeredByName: s.answeredByName, paper: s.paper },
-    paperPhoto: photo && photoOf(photo),
+    ...{ answeredByName: s.answeredByName, paper: paperOf(paper).number },
+    paperPhoto: paperOf(paper).photo,
     // ما قاله للإدارة ليلة النقل ليس للفرع
     call:
       call && actor.scope === "company"

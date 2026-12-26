@@ -9,15 +9,33 @@ import { and, desc, eq, lt } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { branches, merchants, openingMoves, openings, users } from "../../db/schema/index.ts";
+import {
+  branches,
+  merchants,
+  openingMoves,
+  openingPapers,
+  openings,
+  photos,
+  users,
+} from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import type { FileStore } from "../../lib/file-store.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { inBranches, merchantsInScope } from "../../lib/scope.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
-import { mayRefuse, sideOf } from "./move-rules.ts";
-import { approveMove, logMove, turnDown } from "./move-steps.ts";
+import { mayRefuse, maySign, sideOf, waitsForMerchant } from "./move-rules.ts";
+import { agreeToMove, approveMove, logMove, turnDown } from "./move-steps.ts";
 import { assertNumberIsFree } from "./old-parcel.ts";
+import {
+  assertNewPhoto,
+  assertNotUploader,
+  PAPER,
+  paperOf,
+  receivePaper,
+  type SentPaper,
+  savePaper,
+} from "./signed-papers.ts";
 import type { MoveRow } from "./statement-store.ts";
 
 type Body<K extends OpeningMoveBody["kind"]> = Extract<OpeningMoveBody, { kind: K }>;
@@ -28,9 +46,11 @@ type NewMove = Omit<
 
 export class OpeningMoves {
   readonly #db: Db;
+  readonly #photos: FileStore;
 
-  constructor(db: Db) {
+  constructor(db: Db, photos: FileStore) {
     this.#db = db;
+    this.#photos = photos;
   }
 
   list(
@@ -86,6 +106,25 @@ export class OpeningMoves {
     });
   }
 
+  /** وافق التاجر بتوقيعه على ورقة بدل تطبيقه */
+  sign(actor: Actor, id: number, sent: SentPaper, meta: RequestMeta): Promise<OpeningMove> {
+    return receivePaper(this.#photos, sent, {
+      check: async (hash) => {
+        await this.#change(actor, id, async (tx, move) => {
+          await signedAbout(tx, actor, move);
+          await assertNewPhoto(tx, hash);
+        });
+      },
+      record: (kept) =>
+        this.#change(actor, id, async (tx, move) => {
+          const about = await signedAbout(tx, actor, move);
+          const paperId = await savePaper(tx, actor, kept, about);
+          const by = { actor, signer: actor, name: `توقيعه على الورقة ${kept.number}` };
+          await agreeToMove(tx, move, by, meta, paperId);
+        }),
+    });
+  }
+
   #change(
     actor: Actor,
     id: number,
@@ -128,30 +167,36 @@ const newMove = (tx: Tx, actor: Actor, body: OpeningMoveBody): Promise<NewMove> 
   }
 };
 
-/** ورقة وقّعها التاجر تغني عن جوابه من تطبيقه */
-const consent = (paper: string | null) => ({
-  ...{ needsMerchant: true, paper },
-  ...(paper ? { merchantAt: new Date(), merchantByName: `توقيعه على الورقة ${paper}` } : {}),
-});
+/** ما يُكتب على ورقته، بعد التأكد أن من يسجّلها لم يكتب المبلغ */
+async function signedAbout(tx: Tx, actor: Actor, move: MoveRow) {
+  const { openingId, branchId, merchantId } = move;
+  if (!waitsForMerchant(move)) throw new AppError(409, "answered", "لا ينتظر جواب التاجر");
+  if (openingId === null || branchId === null || merchantId === null) {
+    throw new Error(`move ${move.id} is about no merchant`);
+  }
+  if (move.preparedBy === actor.id) throw forbidden("حضّرت هذا الطلب، فيسجّل ورقته غيرك");
+  await assertNotUploader(tx, actor, openingId);
+  return { openingId, branchId, merchantId };
+}
 
 async function newCorrection(
   tx: Tx,
   actor: Actor,
-  { merchantId, amount, reason, paper }: Body<"correction">,
+  { merchantId, amount, reason }: Body<"correction">,
 ): Promise<NewMove> {
   if (amount === 0) throw invalidField("amount", "اكتب المبلغ");
   const merchant = await merchantFor(tx, actor, merchantId);
   const { id: openingId, branchId } = await openingOf(tx, merchant.branchId);
   return {
     ...{ openingId, branchId, merchantId, amount, reason },
-    ...(amount < 0 ? consent(paper) : { paper }),
+    needsMerchant: amount < 0,
   };
 }
 
 async function newParcel(
   tx: Tx,
   actor: Actor,
-  { merchantId, branchId, shipment, paper }: Body<"shipment">,
+  { merchantId, branchId, shipment }: Body<"shipment">,
 ): Promise<NewMove> {
   await merchantFor(tx, actor, merchantId);
   if (actor.scope === "branch" && actor.branchId !== branchId) throw forbidden("القطعة في فرع آخر");
@@ -171,7 +216,7 @@ async function newParcel(
   return {
     ...{ openingId, branchId, merchantId, oldNumber, details: { shipment } },
     ...{ amount: shipment.wasPaid === "yes" ? shipment.fee - shipment.cash : 0 },
-    ...{ reason: shipment.evidence, ...consent(paper) },
+    ...{ reason: shipment.evidence, needsMerchant: true },
   };
 }
 
@@ -256,8 +301,11 @@ async function read(
         fromName: from.name,
         merchantName: merchants.name,
         openedAt: openings.approvedAt,
+        signed: PAPER,
       })
       .from(openingMoves)
+      .leftJoin(openingPapers, eq(openingPapers.id, openingMoves.paperId))
+      .leftJoin(photos, eq(photos.id, openingPapers.photoId))
       .leftJoin(branches, eq(branches.id, openingMoves.branchId))
       .leftJoin(from, eq(from.id, openingMoves.fromBranchId))
       .leftJoin(merchants, eq(merchants.id, openingMoves.merchantId))
@@ -266,15 +314,17 @@ async function read(
       .orderBy(desc(openingMoves.id))
       .limit(limit),
   );
-  return rows.map(({ move, branchName, fromName, merchantName, openedAt }) => ({
+  return rows.map(({ move, branchName, fromName, merchantName, openedAt, signed }) => ({
     ...{ id: move.id, kind: move.kind, status: move.status, at: move.at.toISOString() },
     ...{ branchName: branchName ?? fromName, merchantId: move.merchantId, merchantName },
     ...{ amount: move.amount || null, oldNumber: move.oldNumber, reason: move.reason },
     ...placeOrParcel(move),
-    ...{ paper: move.paper, preparedByName: move.preparedByName },
+    ...{ paper: move.paper ?? paperOf(signed).number, preparedByName: move.preparedByName },
+    paperPhoto: paperOf(signed).photo,
     ...{ branchByName: move.branchByName, officeByName: move.officeByName },
     ...{ merchantByName: move.merchantByName },
-    needsMerchant: move.needsMerchant && move.merchantAt === null,
+    needsMerchant: waitsForMerchant(move),
+    maySign: maySign(actor, move),
     ...{ refusedByName: move.refusedByName, refuseReason: move.refuseReason },
     mayApprove: sideOf(actor, move, openedAt) !== null,
     mayRefuse: mayRefuse(actor, move, openedAt),

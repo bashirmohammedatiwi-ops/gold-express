@@ -21,6 +21,15 @@ export const mayRefuse = (actor: Actor, move: MoveRow, openedAt: Date | null): b
   move.status === "waiting" &&
   (move.preparedBy === actor.id || sideOf(actor, move, openedAt) !== null);
 
+export const waitsForMerchant = (move: MoveRow): boolean =>
+  move.status === "waiting" && move.needsMerchant && move.merchantAt === null;
+
+/** ورقته يسجّلها غير من حضّر الطلب. ومن رفع الملفات يُرفض عند التسجيل */
+export const maySign = (actor: Actor, move: MoveRow): boolean =>
+  waitsForMerchant(move) &&
+  move.preparedBy !== actor.id &&
+  (can(actor, "openings.prepare") || can(actor, "openings.sign"));
+
 export const isComplete = (move: MoveRow): boolean =>
   move.officeBy !== null &&
   (move.kind === "office" || move.branchBy !== null) &&

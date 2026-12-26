@@ -4,8 +4,7 @@ import { and, eq, exists, isNotNull, isNull, or, type SQL, sql } from "drizzle-o
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import {
   cases,
-  openingStatements,
-  openings,
+  openingPapers,
   photoLinks,
   photos,
   shipmentPhotos,
@@ -120,12 +119,9 @@ function opensFor(tx: Tx, actor: Actor): SQL | undefined {
     .innerJoin(shipments, eq(shipments.id, shipmentPhotos.shipmentId))
     .where(and(eq(shipmentPhotos.photoId, photos.id), shipmentsInScope(actor)));
   const onPaper = tx
-    .select({ id: openings.id })
-    .from(openingStatements)
-    .innerJoin(openings, eq(openings.id, openingStatements.openingId))
-    .where(
-      and(eq(openingStatements.paperPhotoId, photos.id), inBranches(actor, openings.branchId)),
-    );
+    .select({ id: openingPapers.id })
+    .from(openingPapers)
+    .where(and(eq(openingPapers.photoId, photos.id), inBranches(actor, openingPapers.branchId)));
   return or(
     exists(inCase),
     seesShipments ? exists(atDoor) : undefined,

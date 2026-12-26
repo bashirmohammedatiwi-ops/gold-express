@@ -1,6 +1,6 @@
 "use client";
 
-import { type OpeningStatement, PHOTO_TYPES } from "@dahab/shared";
+import { PHOTO_TYPES } from "@dahab/shared";
 import { useState } from "react";
 import { FilePick } from "@/components/file-pick";
 import { Dialog, FormActions, fieldErrors, TextField } from "@/components/ui";
@@ -8,17 +8,22 @@ import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useSave } from "@/lib/queries";
 
-/** وقّع في الفرع: رقم الورقة وصورتها، ولا يُحفظ واحد منهما بلا الآخر */
+/** وقّع التاجر في الفرع: رقم الورقة وصورتها، ولا يُحفظ واحد منهما بلا الآخر */
 export function PaperDialog({
-  statement: { merchantId, merchantName },
+  path,
+  title,
+  description,
   onClose,
 }: {
-  statement: OpeningStatement;
+  /** ما وقّع عليه: كشفه، أو طلب ينتظر موافقته */
+  path: string;
+  title: string;
+  description: string;
   onClose: () => void;
 }) {
   const [photo, setPhoto] = useState<{ file: File; shownAs: string }>();
   const save = useSave((paper: string | undefined) =>
-    api(`/opening-statements/${merchantId}/paper?${new URLSearchParams({ paper: paper ?? "" })}`, {
+    api(`${path}/paper?${new URLSearchParams({ paper: paper ?? "" })}`, {
       method: "POST",
       body: photo?.file,
     }),
@@ -29,11 +34,7 @@ export function PaperDialog({
     setPhoto({ file, shownAs: await readAsAddress(file) });
   };
   return (
-    <Dialog
-      title={`${merchantName} وقّع على كشفه`}
-      description="يغني توقيعه عن جوابه من التطبيق"
-      onClose={onClose}
-    >
+    <Dialog title={title} description={description} onClose={onClose}>
       <form
         onSubmit={(event) => save.mutate(formObject(event).paper, { onSuccess: onClose })}
         className="grid gap-4"

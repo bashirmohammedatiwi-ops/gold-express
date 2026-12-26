@@ -110,15 +110,17 @@ export async function createNight() {
       headers: { origin: ORIGIN, "content-type": "application/octet-stream" },
     });
   /** ورقة وقّعها التاجر في الفرع، وصورتها جسم الطلب */
-  const signPaper = (by: string, merchantId: number, paper: string, photo?: Buffer) =>
+  const sendPaper = (by: string, about: string, paper: string, photo?: Buffer) =>
     b.app.inject({
-      ...{ method: "POST", url: `/api/opening-statements/${merchantId}/paper?paper=${paper}` },
+      ...{ method: "POST", url: `/api/${about}/paper?paper=${paper}` },
       ...{ cookies: { dahab_session: by }, headers: { origin: ORIGIN } },
       ...(photo && {
         payload: photo,
         headers: { origin: ORIGIN, "content-type": "application/octet-stream" },
       }),
     });
+  const signPaper = (by: string, merchantId: number, paper: string, photo?: Buffer) =>
+    sendPaper(by, `opening-statements/${merchantId}`, paper, photo);
   const upload = async (id: number, kind: OpeningFileKind, lines: Line[]): Promise<Opening> => {
     const res = await send(id, kind, lines);
     if (res.statusCode !== 200) throw new Error(res.body);
@@ -224,6 +226,7 @@ export async function createNight() {
       startOver,
       ledgerOf,
       merchantAt,
+      sendPaper,
       signPaper,
     },
   };

@@ -50,10 +50,19 @@ const assertWaiting = ({ status }: MoveRow) => {
   if (status !== "waiting") throw new AppError(409, "move_ended", "انتهى هذا الطلب من قبل");
 };
 
-export async function agreeToMove(tx: Tx, move: MoveRow, by: By, meta: RequestMeta) {
+export async function agreeToMove(
+  tx: Tx,
+  move: MoveRow,
+  by: By,
+  meta: RequestMeta,
+  /** وقّعها بدل موافقته من تطبيقه */
+  paperId: number | null = null,
+) {
   assertWaiting(move);
-  const agreed = await save(tx, move, { merchantAt: new Date(), merchantByName: by.name });
-  await logMove(tx, meta, by, move, { action: "opening.move_approved" });
+  const agreed = await save(tx, move, { merchantAt: new Date(), merchantByName: by.name, paperId });
+  await logMove(tx, meta, by, move, {
+    action: paperId === null ? "opening.move_approved" : "opening.paper_signed",
+  });
   await finish(tx, agreed);
 }
 

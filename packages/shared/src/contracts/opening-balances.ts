@@ -238,14 +238,12 @@ const why = {
   /** يصنعه الجهاز، فلا تُسجل ضغطتان مرتين */
   requestId: z.uuid(),
   reason: text(300, 5),
-  /** ورقة وقّعها التاجر. بلا ورقة ينتظر جوابه من تطبيقه */
-  paper: optionalText(60),
 };
 export const openingMoveBody = z.discriminatedUnion("kind", [
   z.object({ ...why, kind: z.literal("correction"), merchantId: id, amount: signed }),
   z.object({
     ...{ kind: z.literal("shipment"), merchantId: id, branchId: id },
-    ...{ requestId: why.requestId, shipment: openingShipmentFields, paper: why.paper },
+    ...{ requestId: why.requestId, shipment: openingShipmentFields },
   }),
   z.object({
     ...{ ...why, kind: z.literal("office"), amount: signed },
@@ -282,7 +280,9 @@ export const openingMoveSchema = z.object({
   /** أين نقد الإدارة: البنك، أو صندوق فلان */
   cashPlace: shown,
   reason: z.string(),
+  /** سند النقد، أو ما وقّعه التاجر بدل جوابه من تطبيقه */
   paper: shown,
+  paperPhoto: photoSchema.nullable(),
   preparedByName: z.string(),
   branchByName: shown,
   officeByName: shown,
@@ -291,6 +291,8 @@ export const openingMoveSchema = z.object({
   needsMerchant: z.boolean(),
   refusedByName: shown,
   refuseReason: shown,
+  /** يسجّل ورقة وقّعها التاجر */
+  maySign: z.boolean(),
   mayApprove: z.boolean(),
   mayRefuse: z.boolean(),
 });

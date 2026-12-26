@@ -11,6 +11,7 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
+import { PhotoDialog } from "@/components/photo-strip";
 import {
   Badge,
   Button,
@@ -30,6 +31,7 @@ import { useMe, useSave } from "@/lib/queries";
 import { CorrectionDialog } from "./correction-dialog";
 import { FoundParcelDialog } from "./found-parcel-dialog";
 import { OfficeCashDialog } from "./office-cash-dialog";
+import { PaperDialog } from "./paper-dialog";
 
 const TONES: Record<OpeningMoveStatus, Tone> = {
   waiting: "warn",
@@ -37,12 +39,16 @@ const TONES: Record<OpeningMoveStatus, Tone> = {
   refused: "neutral",
 };
 type New = "correction" | "shipment" | "office";
+interface Asked {
+  is: "refuse" | "paper" | "photo";
+  move: OpeningMove;
+}
 
 /** كل ما يتغير بعد النقل: يحضّره المحاسب، ويوافق عليه غيره، وصاحب الحق إذا نقص */
 export function MovesPanel({ branchId, isMoved }: { branchId: number | null; isMoved: boolean }) {
   const me = useMe();
   const [adding, setAdding] = useState<New>();
-  const [refusing, setRefusing] = useState<OpeningMove>();
+  const [asked, setAsked] = useState<Asked>();
   const query = useInfiniteQuery(movesQuery(branchId === null ? {} : { branchId }));
   const approve = useSave((id: number) => api(`/opening-moves/${id}/approve`, { method: "POST" }));
   const moves = query.data?.pages.flatMap((page) => page.items) ?? [];
@@ -88,6 +94,16 @@ export function MovesPanel({ branchId, isMoved }: { branchId: number | null; isM
                     {formatNumber(move.amount)}
                   </b>
                 )}
+                {move.paperPhoto && (
+                  <Button variant="quiet" onClick={() => setAsked({ is: "photo", move })}>
+                    صورة الورقة
+                  </Button>
+                )}
+                {move.maySign && (
+                  <Button variant="secondary" onClick={() => setAsked({ is: "paper", move })}>
+                    وقّع على ورقة
+                  </Button>
+                )}
                 {move.mayApprove && (
                   <Button
                     busy={approve.isPending && approve.variables === move.id}
@@ -97,7 +113,7 @@ export function MovesPanel({ branchId, isMoved }: { branchId: number | null; isM
                   </Button>
                 )}
                 {move.mayRefuse && (
-                  <Button variant="secondary" onClick={() => setRefusing(move)}>
+                  <Button variant="secondary" onClick={() => setAsked({ is: "refuse", move })}>
                     ارفضه
                   </Button>
                 )}
@@ -114,18 +130,43 @@ export function MovesPanel({ branchId, isMoved }: { branchId: number | null; isM
         <FoundParcelDialog branchId={branchId} onClose={close} />
       )}
       {adding === "office" && <OfficeCashDialog onClose={close} />}
-      {refusing && (
-        <NoteDialog
-          path={`/opening-moves/${refusing.id}/refuse`}
-          field="reason"
-          title="رفض الطلب"
-          description={titleOf(refusing)}
-          label="السبب"
-          action="ارفضه"
-          onClose={() => setRefusing(undefined)}
-        />
-      )}
+      {asked && <AskedDialog {...asked} onClose={() => setAsked(undefined)} />}
     </Panel>
+  );
+}
+
+function AskedDialog({ is, move, onClose }: Asked & { onClose: () => void }) {
+  const about = titleOf(move);
+  if (is === "refuse") {
+    return (
+      <NoteDialog
+        path={`/opening-moves/${move.id}/refuse`}
+        field="reason"
+        title="رفض الطلب"
+        description={about}
+        label="السبب"
+        action="ارفضه"
+        onClose={onClose}
+      />
+    );
+  }
+  if (is === "photo" && move.paperPhoto) {
+    return (
+      <PhotoDialog
+        title={`الورقة ${move.paper}`}
+        description={about}
+        photo={move.paperPhoto}
+        onClose={onClose}
+      />
+    );
+  }
+  return (
+    <PaperDialog
+      path={`/opening-moves/${move.id}`}
+      title={`${move.merchantName} وافق على ورقة`}
+      description={about}
+      onClose={onClose}
+    />
   );
 }
 
@@ -156,7 +197,9 @@ function Story({ move }: { move: OpeningMove }) {
         حضّره {preparedByName}، {formatMoment(at)}
         {signed && `. وافق ${signed}`}
         {merchantByName && `. وافق التاجر: ${merchantByName}`}
-        {move.needsMerchant && move.status === "waiting" && ". ينتظر جواب التاجر من تطبيقه"}
+        {move.needsMerchant &&
+          move.status === "waiting" &&
+          ". ينتظر جواب التاجر من تطبيقه، أو ورقة يوقّعها"}
         {move.refusedByName && `. رفضه ${move.refusedByName}: ${move.refuseReason}`}
       </span>
     </>

@@ -31,17 +31,17 @@ export function FoundParcelDialog({
   return (
     <Dialog
       title="شحنة ليست في الملف"
-      description="تدخل المخزن برقمها القديم بعد موافقة المدير والإدارة، وبعد أن يقول التاجر إنها له"
+      description="تدخل المخزن برقمها القديم بعد موافقة المدير والإدارة، وبعد أن يقول التاجر إنها له من تطبيقه أو على ورقة"
       onClose={onClose}
     >
       <form
         onSubmit={(event) => {
           const fields = formObject(event);
-          const { oldNumber, cash, fee, wasPaid, evidence, paper } = fields;
+          const { oldNumber, cash, fee, wasPaid, evidence } = fields;
           const money = { cash: Number(cash), fee: Number(fee), wasPaid, evidence };
           save.mutate(
             {
-              ...{ merchantId: merchant?.id ?? null, branchId, paper: paper || null },
+              ...{ merchantId: merchant?.id ?? null, branchId },
               shipment: { ...labelOf(fields), ...money, oldNumber },
             },
             { onSuccess: onClose },
@@ -83,12 +83,6 @@ export function FoundParcelDialog({
           name="evidence"
           required
           error={errors["shipment.evidence"]}
-        />
-        <TextField
-          label="رقم ورقة وقّعها التاجر (اختياري)"
-          name="paper"
-          hint="بلا ورقة ننتظر جوابه من تطبيقه"
-          error={errors.paper}
         />
         <FormActions save={save} label="أرسلها للموافقة" onCancel={onClose} />
       </form>
