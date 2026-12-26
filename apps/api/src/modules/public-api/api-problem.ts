@@ -102,13 +102,14 @@ export function asProblem(error: unknown, request: FastifyRequest): ApiProblem {
   const ours = error instanceof AppError ? error : fromUniqueViolation(error);
   if (ours) return fromService(ours);
   if (hasZodFastifySchemaValidationErrors(error)) {
+    if (error.validationContext === "params") return new ApiProblem(404, "not_found");
     const issues = error.validation.map(({ keyword, instancePath, params }) => ({
       code: keyword as Issue["code"],
       path: instancePath.split("/").filter(Boolean),
       params: params.params,
     }));
     const part = error.validationContext === "body" ? request.body : request.query;
-    return problemOf(issues, error.validationContext === "params" ? request.params : part);
+    return problemOf(issues, part);
   }
   const status = (error as { statusCode?: number }).statusCode ?? 500;
   if (status === 429) return new ApiProblem(429, "rate_limited");

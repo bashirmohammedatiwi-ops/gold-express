@@ -10,7 +10,6 @@ import {
   apiShipmentEditBody,
   apiShipmentPageSchema,
   apiShipmentSchema,
-  isShipmentNumber,
 } from "@dahab/shared";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -19,6 +18,7 @@ import type { Db } from "../../db/client.ts";
 import { metaOf } from "../../http/guards.ts";
 import type { App } from "../../http/module.ts";
 import { sendLabels } from "../labels/label-file.ts";
+import type { KeyAuth } from "../merchant-keys/key-auth.ts";
 import { countCreated } from "../merchant-keys/unusual-use.ts";
 import { type ApiGuard, keyOf } from "./api-guard.ts";
 import { ApiProblem, asProblem, bodyOf, problemOf } from "./api-problem.ts";
@@ -29,14 +29,15 @@ import { noteOf } from "./request-log.ts";
 interface Needs {
   db: Db;
   config: Config;
-  shipments: ApiShipments;
+  /** ما يعمل عليه المفتاح: الحقيقي أو التجريبي */
+  shipmentsOf: (auth: KeyAuth) => ApiShipments;
 }
-const numberParam = z.object({ number: z.string() });
+const numberParam = z.object({ number: z.string().regex(/^[A-Z0-9-]{1,20}$/) });
 /** يُحفظ من الدفعة هذا العدد في الوقت نفسه، فتبقى اتصالات القاعدة لغيرها */
 const AT_ONCE = 4;
 const BATCH_BYTES = 512 * 1024;
 
-export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments }: Needs): void {
+export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipmentsOf }: Needs): void {
   v1.post(
     "/shipments",
     {
@@ -61,10 +62,10 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
   );
 
   async function createOne(request: FastifyRequest, sent: unknown) {
-    const { member } = keyOf(request);
+    const auth = keyOf(request);
     const input = readShipment(sent);
     request.apiNote = noteOf({ reference: input.reference, phone: input.phone });
-    const made = await shipments.create(member, input, metaOf(request));
+    const made = await shipmentsOf(auth).create(auth.member, input, metaOf(request));
     const { number } = made.shipment;
     request.apiNote = noteOf({ reference: input.reference, number, phone: input.phone });
     if (!hasUnknownFields(sent)) return made;
@@ -106,9 +107,10 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
       onRequest: guard("shipments.read"),
       schema: { querystring: apiSearchQuery, response: { 200: apiSearchSchema } },
     },
-    async (request) => ({
-      items: await shipments.search(keyOf(request).member, request.query.reference),
-    }),
+    async (request) => {
+      const auth = keyOf(request);
+      return { items: await shipmentsOf(auth).search(auth.member, request.query.reference) };
+    },
   );
   v1.get(
     "/shipments/:number",
@@ -116,7 +118,10 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
       onRequest: guard("shipments.read"),
       schema: { params: numberParam, response: { 200: apiShipmentPageSchema } },
     },
-    async (request) => shipments.get(keyOf(request).member, numberIn(request.params)),
+    async (request) => {
+      const auth = keyOf(request);
+      return shipmentsOf(auth).get(auth.member, request.params.number);
+    },
   );
   v1.patch(
     "/shipments/:number",
@@ -129,8 +134,9 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
       },
     },
     async (request) => {
-      const number = numberIn(request.params);
-      return shipments.edit(keyOf(request).member, number, request.body, metaOf(request));
+      const auth = keyOf(request);
+      const { params, body } = request;
+      return shipmentsOf(auth).edit(auth.member, params.number, body, metaOf(request));
     },
   );
   v1.post(
@@ -139,8 +145,10 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
       onRequest: guard("shipments.create"),
       schema: { params: numberParam, response: { 200: apiShipmentSchema } },
     },
-    async (request) =>
-      shipments.cancel(keyOf(request).member, numberIn(request.params), metaOf(request)),
+    async (request) => {
+      const auth = keyOf(request);
+      return shipmentsOf(auth).cancel(auth.member, request.params.number, metaOf(request));
+    },
   );
   v1.get(
     "/shipments/:number/label",
@@ -149,7 +157,8 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
       schema: { params: numberParam },
     },
     async (request, reply) => {
-      const label = await shipments.label(keyOf(request).member, numberIn(request.params));
+      const auth = keyOf(request);
+      const label = await shipmentsOf(auth).label(auth.member, request.params.number);
       return sendLabels(reply, [label], config);
     },
   );
@@ -164,8 +173,3 @@ function readShipment(sent: unknown): ApiShipmentInput {
 const KNOWN = new Set(Object.keys(apiShipmentBody.shape));
 const hasUnknownFields = (sent: unknown): boolean =>
   typeof sent === "object" && sent !== null && Object.keys(sent).some((key) => !KNOWN.has(key));
-
-function numberIn({ number }: z.output<typeof numberParam>): string {
-  if (!isShipmentNumber(number)) throw new ApiProblem(404, "not_found");
-  return number;
-}

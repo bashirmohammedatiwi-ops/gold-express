@@ -75,6 +75,28 @@ export async function areaFor(
   return { areaId: isOpen && learned ? learned.id : null, areaText: area };
 }
 
+interface PlaceNow {
+  governorate: Governorate;
+  areaId: number | null;
+  address: string;
+}
+/** منطقتها بعد التعديل، أو null إذا لم يمسها. والعنوان الجديد يُقرأ إذا لم نعرفها من قبل */
+export async function areaAfter(
+  tx: Tx,
+  member: Member,
+  now: PlaceNow,
+  { province, area, area_id, address }: Partial<WrittenPlace>,
+  areas: readonly OpenArea[],
+): Promise<Awaited<ReturnType<typeof areaFor>> | null> {
+  const isMoved = [province, area, area_id].some((part) => part !== undefined);
+  if (!isMoved && (address === undefined || now.areaId !== null)) return null;
+  const place = {
+    ...{ province: province ?? now.governorate, area: area ?? null, area_id: area_id ?? null },
+    address: address ?? now.address,
+  };
+  return areaFor(tx, member, place, areas);
+}
+
 /** حدد موظفنا منطقة شحنة كُتبت نصاً، أو صححها. يُحفظ اختياره لهذا التاجر */
 export const learnAreaName: ShipmentListener = async (tx, { before, after }) => {
   const { areaId, areaText, governorate, merchantId } = after;

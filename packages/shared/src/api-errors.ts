@@ -55,6 +55,10 @@ export const API_ERRORS = {
     ar: "انتهت هذه الشحنة، ولا تحتاج ملصقاً",
     en: "This shipment is finished and needs no label",
   },
+  not_its_turn: {
+    ar: "ليست هذه خطوتها الآن",
+    en: "This step cannot come now",
+  },
   not_found: { ar: "غير موجود", en: "Not found" },
   bad_key: {
     ar: "مفتاح الربط غير صحيح أو أُوقف",
@@ -67,6 +71,10 @@ export const API_ERRORS = {
   key_not_allowed: {
     ar: "هذا العمل ليس من صلاحيات المفتاح",
     en: "This key is not allowed to do that",
+  },
+  test_key_only: {
+    ar: "هذا للمفتاح التجريبي وحده",
+    en: "Only a test key can do this",
   },
   address_not_allowed: {
     ar: "هذا المفتاح لا يعمل من هذا السيرفر",

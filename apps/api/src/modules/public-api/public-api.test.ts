@@ -1,50 +1,15 @@
-import type {
-  ApiBatch,
-  ApiErrorBody,
-  ApiShipment,
-  ApiShipmentPage,
-  NewKey,
-  Shipment,
-} from "@dahab/shared";
+import type { ApiBatch, ApiErrorBody, ApiShipment, ApiShipmentPage, Shipment } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
-import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
-import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
+import { type ApiWorld, createApiWorld } from "../../../test/api-world.ts";
+import type { BranchWork } from "../../../test/branch-work.ts";
 
+let a: ApiWorld;
 let b: BranchWork;
-let app: ReturnType<typeof createMerchantApp>;
-let owner: Device;
 let live: string;
-let next = 0;
-const OWNER = "07801111111";
-
-const newKey = async (over: object = {}) => {
-  await owner.must("POST", "owner-code");
-  await b.owner.query("delete from login_throttle where key like 'code:%'");
-  return owner.must<NewKey>("POST", "keys", {
-    ...{ name: "المتجر", mode: "live", work: "store", powers: [], storeIds: null, addresses: [] },
-    ...{ code: app.codeOf(OWNER), ...over },
-  });
-};
-const call = async <T>(
-  method: "GET" | "POST" | "PATCH",
-  path: string,
-  payload?: object,
-  key = live,
-) => {
-  const res = await b.app.inject({
-    ...{ method, url: `/v1/${path}`, headers: { authorization: `Bearer ${key}` } },
-    ...(payload && { payload }),
-  });
-  return { status: res.statusCode, headers: res.headers, body: res.json() as T, res };
-};
-const order = (over: object = {}) => ({
-  reference: `ORDER-${next++}`,
-  phone: `0770${String(5_000_000 + next)}`,
-  province: "البصرة",
-  address: "العشار، قرب جامع الرشيد",
-  cod_amount: 45_000,
-  ...over,
-});
+const newKey = (over: object = {}) => a.newKey(over);
+const order = (over: object = {}) => a.order(over);
+const call = <T>(method: "GET" | "POST" | "PATCH", path: string, payload?: object, key = live) =>
+  a.call<T>(method, path, payload, key);
 const make = async (over: object = {}) => {
   const { status, body } = await call<ApiShipment>("POST", "shipments", order(over));
   expect(status).toBe(201);
@@ -58,9 +23,8 @@ const refusal = async (over: object, key = live) => {
 const codes = ({ warnings }: ApiShipment) => warnings.map(({ code }) => code);
 
 beforeAll(async () => {
-  b = await createBranchWork();
-  app = createMerchantApp(b);
-  owner = await app.join(OWNER);
+  a = await createApiWorld();
+  ({ b } = a);
   live = (await newKey()).secret;
 });
 afterAll(async () => {
@@ -238,7 +202,7 @@ describe("العزل والصلاحيات", () => {
       expect(res.json().error.code).toBe("bad_key");
     }
     const res = await b.app.inject({
-      ...{ method: "GET", url: "/v1/areas", cookies: owner.cookies },
+      ...{ method: "GET", url: "/v1/areas", cookies: a.owner.cookies },
     });
     expect(res.statusCode).toBe(401);
   });
@@ -343,7 +307,7 @@ describe("السجل والاستعمال الغريب", () => {
     await count(999);
     expect((await send()).status).toBe(201);
     expect((await send()).body.error.code).toBe("key_paused");
-    await owner.must("POST", `keys/${key.id}/resume`);
+    await a.owner.must("POST", `keys/${key.id}/resume`);
     await count(1499);
     expect((await send()).status).toBe(201);
     expect((await send()).status).toBe(201);

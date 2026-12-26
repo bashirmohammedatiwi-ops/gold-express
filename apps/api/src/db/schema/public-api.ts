@@ -1,9 +1,19 @@
 /** واجهة الربط: ما وصل من أنظمة التجار، وما تعلمناه من كتابتها */
-import { GOVERNORATE_CODES } from "@dahab/shared";
-import { bigint, index, integer, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
-import { instant } from "./columns.ts";
+import { type ApiShipment, type ApiShipmentPage, GOVERNORATE_CODES } from "@dahab/shared";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { createdAt, instant } from "./columns.ts";
 import { merchantKeys } from "./merchant-keys.ts";
-import { areas, merchants } from "./merchants.ts";
+import { areas, merchants, stores } from "./merchants.ts";
 
 /** اسم كتبه نظام التاجر، والمنطقة التي اختارها له موظفنا */
 export const merchantAreaNames = pgTable(
@@ -41,4 +51,31 @@ export const apiRequests = pgTable(
     ms: integer("ms").notNull(),
   },
   (t) => [index("api_requests_key_idx").on(t.keyId, t.id), index("api_requests_at_idx").on(t.at)],
+);
+
+/** شحنة المفتاح التجريبي كما يقرؤها صاحبه. ليست في جدول الشحنات، فلا يراها قسم آخر */
+export const testShipments = pgTable(
+  "test_shipments",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    merchantId: integer("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    storeId: integer("store_id").references(() => stores.id),
+    number: text("number").notNull().unique(),
+    reference: text("reference").notNull(),
+    shipment: jsonb("shipment")
+      .$type<Omit<ApiShipment, "number" | "warnings" | "tracking_url" | "label_url">>()
+      .notNull(),
+    timeline: jsonb("timeline").$type<ApiShipmentPage["timeline"]>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("test_shipments_reference").on(
+      t.merchantId,
+      sql`coalesce(${t.storeId}, 0)`,
+      t.reference,
+    ),
+    index("test_shipments_at_idx").on(t.createdAt),
+  ],
 );

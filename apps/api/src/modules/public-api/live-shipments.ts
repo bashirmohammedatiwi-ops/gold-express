@@ -19,7 +19,7 @@ import { type Label, readLabels } from "../labels/label-data.ts";
 import { stepsOf } from "../merchant-shipments/own-shipment-view.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
-import { areaFor, storeFor } from "./api-place.ts";
+import { areaAfter, areaFor, storeFor } from "./api-place.ts";
 import { ApiProblem } from "./api-problem.ts";
 import {
   type FoundShipment,
@@ -192,26 +192,11 @@ async function editedFields(tx: Tx, member: Member, row: ShipmentRow, input: Api
   const { cod_amount = row.codAmount, declared_value = row.declaredValue } = input;
   const wrong = apiAmountsProblem({ cod_amount, declared_value });
   if (wrong) throw ApiProblem.ofFields(wrong);
-  const { province, area, area_id, address } = input;
-  const isMoved = [province, area, area_id].some((part) => part !== undefined);
-  const place =
-    isMoved || (address !== undefined && row.areaId === null)
-      ? await areaFor(
-          tx,
-          member,
-          {
-            province: province ?? row.governorate,
-            area: area ?? null,
-            area_id: area_id ?? null,
-            address: address ?? row.address,
-          },
-          await openAreas(tx),
-        )
-      : {};
+  const place = await areaAfter(tx, member, row, input, await openAreas(tx));
   return withoutMissing({
     ...place,
-    governorate: province,
-    address,
+    governorate: input.province,
+    address: input.address,
     recipientName: input.name,
     recipientPhone: input.phone,
     recipientPhone2: input.phone2,

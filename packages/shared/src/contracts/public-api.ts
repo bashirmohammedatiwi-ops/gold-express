@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import type { ApiErrorCode } from "../api-errors.ts";
+import { TEST_STEP_NAMES } from "../api-test-life.ts";
 import { GOVERNORATE_CODES } from "../governorates.ts";
 import { amountProblem, OWN_NEED_CODES, valueProblem } from "../merchant-shipment.ts";
 import { FAILURE_REASON_CODES, STATUSES } from "../shipment.ts";
@@ -171,6 +172,9 @@ export const apiBatchSchema = z.object({
   ),
 });
 export type ApiBatch = z.infer<typeof apiBatchSchema>;
+
+/** يحرك المبرمج شحنته التجريبية. شحنة المفتاح الحقيقي لا يحركها إلا عملنا عليها */
+export const apiTestStepBody = z.object({ step: z.enum(TEST_STEP_NAMES) });
 
 export const apiSearchQuery = z.object({ reference: text(60) });
 export const apiSearchSchema = z.object({ items: z.array(apiShipmentSchema) });

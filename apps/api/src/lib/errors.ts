@@ -36,6 +36,7 @@ const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   holidays_day_branch: ["day", "هذا اليوم عطلة مسجلة"],
   price_lists_name_unique: ["name", "توجد قائمة بهذا الاسم"],
   shipments_merchant_reference: ["reference", "رقم الوصل مستعمل لشحنة أخرى في هذا المتجر"],
+  test_shipments_reference: ["reference", "رقم الطلب مستعمل لشحنة تجريبية أخرى"],
   roles_label_unique: ["label", "يوجد دور بهذا الاسم"],
   regions_name_unique: ["name", "يوجد إقليم بهذا الاسم"],
 };

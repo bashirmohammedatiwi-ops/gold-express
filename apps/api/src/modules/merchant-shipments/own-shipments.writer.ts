@@ -36,12 +36,14 @@ export class OwnShipmentsWriter {
     this.#events = events;
   }
 
-  quote(member: Member, { storeId, areaId }: z.output<typeof ownQuoteBody>) {
-    return this.#db.asMember(member, async (tx) => {
-      const sender = await this.#sender(tx, member, storeId);
-      const { fee } = await inOwnWords(placeOf(tx, sender, areaId, null, new Date()));
-      return { fee };
-    });
+  quote(member: Member, place: z.output<typeof ownQuoteBody>) {
+    return this.#db.asMember(member, (tx) => this.quoteIn(tx, member, place));
+  }
+
+  async quoteIn(tx: Tx, member: Member, { storeId, areaId }: z.output<typeof ownQuoteBody>) {
+    const sender = await this.#sender(tx, member, storeId);
+    const { fee } = await inOwnWords(placeOf(tx, sender, areaId, null, new Date()));
+    return { fee };
   }
 
   create(
