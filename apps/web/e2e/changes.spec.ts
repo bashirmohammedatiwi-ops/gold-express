@@ -90,3 +90,25 @@ test("التاجر طلب إيقاف شحنته من تطبيقه: المتاب�
   await page.getByRole("button", { name: "كلها" }).click();
   await expect(card).toContainText("لم تقبله المتابعة");
 });
+
+test("المتابعة تطلب مبلغاً أقل، ولا يتغير قبل موافقة التاجر", async ({ page }) => {
+  await enterPassword(page, SUPPORT_PHONE);
+  await expect(page).toHaveURL(/follow-ups\/task$/);
+  await page.goto("/changes");
+  await page.getByRole("button", { name: "كلها" }).click();
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "اتصل قبل الوصول بنصف ساعة" })
+    .getByRole("link")
+    .click();
+  await page.getByRole("button", { name: "طلب مبلغ أقل" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("ما يدفعه الزبون").fill("20000");
+  await dialog.getByLabel("لماذا؟").selectOption({ label: "السعر المتفق أقل" });
+  await shot(page, "amount-ask");
+  await dialog.getByRole("button", { name: "اطلب موافقة التاجر" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText(/ينتظر رد التاجر/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /أرسل رمز الموافقة/ })).toBeVisible();
+  await shot(page, "amount-waiting", true);
+});

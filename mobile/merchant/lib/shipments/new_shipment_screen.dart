@@ -20,13 +20,14 @@ class NewShipmentScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider);
-    return _NewShipment(key: ValueKey(now.memberId), stores: now.stores);
+    return _NewShipment(key: ValueKey(now.memberId), stores: now.stores, allowOpen: now.allowOpen);
   }
 }
 
 class _NewShipment extends ConsumerStatefulWidget {
-  const _NewShipment({super.key, required this.stores});
+  const _NewShipment({super.key, required this.stores, required this.allowOpen});
   final List<MemberStore> stores;
+  final bool allowOpen;
 
   @override
   ConsumerState<_NewShipment> createState() => _NewShipmentState();
@@ -35,7 +36,7 @@ class _NewShipment extends ConsumerStatefulWidget {
 class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   /// المتجر يبقى لما بعدها، فمن يُدخل شحنات متجر واحد لا يختاره كل مرة
   late int? _storeId = widget.stores.length == 1 ? widget.stores.single.id : null;
-  late ShipmentForm _form = ShipmentForm(storeId: _storeId);
+  late ShipmentForm _form = _empty();
   _Step _step = _Step.phone;
 
   /// رقم الطلب نفسه إذا انقطع الاتصال وأُعيد الحفظ، فلا تُسجل مرتين
@@ -47,6 +48,8 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     _form.dispose();
     super.dispose();
   }
+
+  ShipmentForm _empty() => ShipmentForm(storeId: _storeId, allowOpen: widget.allowOpen);
 
   void _redraw() => setState(() {});
   void _go(_Step step) => setState(() {
@@ -94,7 +97,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     showToast(context, 'حُفظت ${_saved.first.recipientName}');
     final done = _form;
     setState(() {
-      _form = ShipmentForm(storeId: _storeId);
+      _form = _empty();
       _requestId = const Uuid().v4();
       _step = _Step.phone;
     });

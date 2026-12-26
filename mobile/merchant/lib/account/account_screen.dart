@@ -35,6 +35,13 @@ class AccountScreen extends ConsumerWidget {
               mark: const Icon(LucideIcons.users),
               onTap: () => context.go('/account/team'),
             ),
+          if (now.can(MemberPower.accountOwn))
+            LineRow(
+              title: 'قواعد متجري',
+              note: 'نوافق عنك على تخفيض بسيط، وفتح الطرد',
+              mark: const Icon(LucideIcons.listChecks),
+              onTap: () => context.go('/account/rules'),
+            ),
           if (hasOtherPlaces)
             LineRow(
               title: 'بدّل مكان العمل',

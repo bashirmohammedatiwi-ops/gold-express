@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type {
-  FollowUpList,
+  FollowUp,
+  MemberMe,
   MerchantRules,
   OwnAmountAsk,
   OwnShipment,
@@ -146,7 +147,7 @@ describe("المندوب عند الزبون ويطلب مبلغاً أقل", ()
     const number = await atDoor();
     const id = await request(b.cookies.courier, number, 45_000);
     const task = async () =>
-      (await b.must<FollowUpList>(support, "GET", "/api/follow-ups")).items.find(
+      (await b.must<{ items: FollowUp[] }>(support, "GET", "/api/follow-ups")).items.find(
         (one) => one.number === number,
       );
     const opened = await task();
@@ -317,6 +318,12 @@ describe("قاعدة صاحب الحساب", () => {
       `select before, after from audit_log where action = 'merchant.rules_updated'`,
     );
     expect(JSON.stringify(rows)).not.toContain("90");
+    await setRules({});
+  });
+
+  test("فتح الطرد قاعدة يبدأ بها من يكتب شحنة جديدة", async () => {
+    await setRules({ allowOpen: true });
+    expect((await manager.must<MemberMe>("GET", "me")).current?.allowOpen).toBe(true);
     await setRules({});
   });
 

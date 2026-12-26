@@ -130,6 +130,7 @@ String? _valuesOf(OwnShipment shipment, OwnChange change) {
     ChangeKind.phone => shipment.recipientPhone,
     ChangeKind.phone2 => shipment.recipientPhone2,
     ChangeKind.note => shipment.notes,
+    ChangeKind.amount => '${shipment.codAmount}',
     _ => null,
   };
   final isApplied = change.after == now;
@@ -137,6 +138,7 @@ String? _valuesOf(OwnShipment shipment, OwnChange change) {
   if (other == null) return null;
   final shown = switch (change.kind) {
     ChangeKind.date => formatDay(other),
+    ChangeKind.amount => formatNumber(int.parse(other)),
     ChangeKind.phone || ChangeKind.phone2 => formatPhone(other),
     _ => other,
   };

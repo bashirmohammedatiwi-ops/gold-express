@@ -74,3 +74,26 @@ test("بعد الاستلام: يغيّر العنوان في مكانه ويت�
   await owner.sees(/عند موظف المتابعة/);
   await owner.shot("change-asked");
 });
+
+test("مندوب عند زبون يدفع أقل: يوافق صاحب الحساب من الرئيسية، ويكتب قاعدته", async ({
+  browser,
+}) => {
+  const owner = await Phone.signedIn(browser, OWNER);
+  await owner.sees(/عند الزبون الآن/);
+  await owner.shot("amount-ask");
+  await owner.tap("وافق");
+  await owner.sees(/^وافقت على/);
+  await owner.shot("amount-approved");
+  await owner.tap("شحناتي");
+  await owner.tap(/في المخزن/);
+  await owner.tap("غيّر المبلغ");
+  await owner.write("المبلغ الجديد", "20000");
+  await owner.shot("amount-edit");
+  await owner.tap("أكد التغيير");
+  await owner.sees(/ينتظر تأكيد/);
+  await owner.shot("amount-changed");
+  await owner.page.goto("/#/account/rules");
+  await owner.page.getByRole("switch", { name: /نوافق عنك على تخفيض بسيط/ }).click();
+  await owner.sees(/نقبل فيها 45,000/);
+  await owner.shot("rules");
+});

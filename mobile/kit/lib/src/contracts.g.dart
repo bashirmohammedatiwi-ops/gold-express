@@ -197,7 +197,7 @@ class MemberInvite {
 }
 
 class MemberNow {
-  const MemberNow({required this.memberId, required this.merchantName, required this.job, required this.canText, required this.cannotText, required this.fullName, required this.merchantId, required this.isMerchantActive, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.discountPerShipment, required this.discountPerDay});
+  const MemberNow({required this.memberId, required this.merchantName, required this.job, required this.canText, required this.cannotText, required this.fullName, required this.merchantId, required this.isMerchantActive, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.discountPerShipment, required this.discountPerDay, required this.allowOpen});
   factory MemberNow.fromJson(Map<String, dynamic> json) => MemberNow(
     memberId: (json['memberId'] as num).toInt(),
     merchantName: json['merchantName'] as String,
@@ -213,6 +213,7 @@ class MemberNow {
     onlyOwn: json['onlyOwn'] as bool,
     discountPerShipment: (json['discountPerShipment'] as num).toInt(),
     discountPerDay: (json['discountPerDay'] as num).toInt(),
+    allowOpen: json['allowOpen'] as bool,
   );
   final int memberId;
   final String merchantName;
@@ -228,6 +229,7 @@ class MemberNow {
   final bool onlyOwn;
   final int discountPerShipment;
   final int discountPerDay;
+  final bool allowOpen;
 }
 
 class MemberMe {

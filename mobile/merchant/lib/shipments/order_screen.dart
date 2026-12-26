@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../amounts/amount_ask_card.dart';
+import '../amounts/amount_row.dart';
 import '../session/me.dart';
-import 'order_row.dart';
 import 'asking_change.dart';
 import 'more_visits.dart';
+import 'order_row.dart';
 import 'shipment_changes.dart';
 import 'shipment_data.dart';
 
@@ -63,6 +65,7 @@ class _Details extends StatelessWidget {
     spacing: 14,
     children: [
       _Now(shipment),
+      if (shipment.amount.ask case final ask?) AmountAskCard(ask, isFirst: true),
       if (shipment.changeOf(ChangeKind.cancel) case final stop?) ChangeNote(shipment, stop),
       AppCard.rows([
         ChangeableRow(
@@ -97,10 +100,7 @@ class _Details extends StatelessWidget {
               null => 'أقرب يوم عمل',
             },
           ),
-        LineRow(
-          label: 'المبلغ من الزبون',
-          title: shipment.codAmount == 0 ? 'مدفوعة مسبقاً' : formatNumber(shipment.codAmount),
-        ),
+        AmountRow(shipment),
         for (final (label, text) in [
           (
             'قيمة البضاعة',

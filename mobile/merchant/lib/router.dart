@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'account/account_screen.dart';
+import 'amounts/rules_screen.dart';
 import 'home/home_screen.dart';
 import 'session/gate.dart';
 import 'session/me.dart';
@@ -77,6 +78,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
     path: section.path,
     builder: (context, state) => const AccountScreen(),
     routes: [
+      GoRoute(
+        path: 'rules',
+        parentNavigatorKey: over,
+        builder: (context, state) => const RulesScreen(),
+      ),
       GoRoute(
         path: 'team',
         parentNavigatorKey: over,

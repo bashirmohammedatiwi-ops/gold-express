@@ -3,9 +3,11 @@ import 'package:flutter/widgets.dart';
 
 /// ما يُكتب عن شحنة، للجديدة وللتعديل. يقول ما ينقصه قبل الإرسال، والسيرفر يفحصه بنفسه أيضاً
 class ShipmentForm {
-  ShipmentForm({this.storeId});
+  ShipmentForm({this.storeId, required this.allowOpen});
 
-  ShipmentForm.of(OwnShipment shipment, List<OwnArea> areas) : storeId = shipment.storeId {
+  ShipmentForm.of(OwnShipment shipment, List<OwnArea> areas)
+    : storeId = shipment.storeId,
+      allowOpen = shipment.allowOpen {
     phone.text = shipment.recipientPhone;
     name.text = shipment.recipientName ?? '';
     area = areas.where((one) => one.id == shipment.areaId).firstOrNull;
@@ -17,7 +19,6 @@ class ShipmentForm {
     description.text = shipment.description ?? '';
     notes.text = shipment.notes ?? '';
     reference.text = shipment.reference ?? '';
-    allowOpen = shipment.allowOpen;
   }
 
   final phone = TextEditingController();
@@ -34,7 +35,7 @@ class ShipmentForm {
   final reference = TextEditingController();
   int? storeId;
   OwnArea? area;
-  bool allowOpen = false;
+  bool allowOpen;
 
   /// ما وُجد في الرسالة، وما لم يوجد يبقى فارغاً ليكتبه الموظف
   void read(MessageReading message, List<OwnArea> areas) {

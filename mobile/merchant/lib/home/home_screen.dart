@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../amounts/amount_ask_card.dart';
 import '../session/me.dart';
 import '../shipments/order_row.dart';
 import '../shipments/shipment_data.dart';
@@ -26,6 +27,9 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider);
     final counts = ref.watch(countsProvider);
+    final asks = now.can(MemberPower.amountApprove)
+        ? ref.watch(amountAsksProvider).value ?? const <OwnAmountAsk>[]
+        : const <OwnAmountAsk>[];
     return AppScreen(
       title: now.merchantName,
       subtitle: storesText(now.allStores, now.stores),
@@ -40,7 +44,8 @@ class HomeScreen extends ConsumerWidget {
       onRefresh: () async {
         ref
           ..invalidate(ordersProvider(_needs))
-          ..invalidate(countsProvider);
+          ..invalidate(countsProvider)
+          ..invalidate(amountAsksProvider);
         await ref.read(countsProvider.future);
       },
       footer: [
@@ -54,16 +59,25 @@ class HomeScreen extends ConsumerWidget {
         if (!now.isMerchantActive)
           const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
         Semantics(header: true, child: const Text('تحتاجك', style: Texts.title)),
+        for (final (index, ask) in asks.take(_most).indexed)
+          AmountAskCard(ask, key: ValueKey(ask.id), isFirst: index == 0, opensShipment: true),
         Loaded(
           ref.watch(ordersProvider(_needs)),
           onRetry: () => ref.invalidate(ordersProvider(_needs)),
-          builder: (page) => page.items.isEmpty
-              ? const AppCard(children: [Text('لا شيء ينتظرك الآن')])
-              : AppCard.rows([
-                  for (final shipment in page.items.take(_most)) OrderRow(shipment),
-                  if (page.items.length > _most)
-                    LineRow(title: 'كل ما يحتاجك', onTap: () => _open(context, ref, OwnView.needs)),
-                ]),
+          builder: (page) {
+            final shownAbove = {for (final ask in asks.take(_most)) ask.number};
+            final others = page.items.where((one) => !shownAbove.contains(one.number)).toList();
+            if (others.isEmpty) {
+              return shownAbove.isEmpty
+                  ? const AppCard(children: [Text('لا شيء ينتظرك الآن')])
+                  : const SizedBox.shrink();
+            }
+            return AppCard.rows([
+              for (final shipment in others.take(_most)) OrderRow(shipment),
+              if (others.length > _most)
+                LineRow(title: 'كل ما يحتاجك', onTap: () => _open(context, ref, OwnView.needs)),
+            ]);
+          },
         ),
         Loaded(
           counts,

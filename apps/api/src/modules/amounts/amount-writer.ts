@@ -10,6 +10,8 @@ import {
 } from "@dahab/shared";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { amountRequests } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import type { Member } from "../../lib/member.ts";
 import { hasOpenCase } from "../changes/change-facts.ts";
 import { saveChange } from "../changes/change-file.ts";
 import type { ChangeWriter } from "../changes/change-writer.ts";
@@ -19,6 +21,8 @@ import { type AmountRow, endAmount, hasApprover, waitingAmountOf } from "./amoun
 
 type NewRequest = Pick<AmountRow, "requestId" | "after"> &
   Partial<Pick<AmountRow, "reason" | "note">>;
+type Asker =
+  { actor: Pick<Actor, "id" | "fullName"> } | { member: Pick<Member, "id" | "fullName"> };
 interface Approval {
   way: AmountWay;
   /** من يُكتب التغيير باسمه في حركات الشحنة */
@@ -53,7 +57,7 @@ export class AmountWriter {
   /** يحل محل ما كان ينتظر */
   async open(
     tx: Tx,
-    author: Author,
+    author: Asker,
     row: ShipmentRow,
     { reason = null, note = null, ...request }: NewRequest,
   ): Promise<AmountRow> {

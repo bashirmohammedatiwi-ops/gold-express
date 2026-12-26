@@ -14,7 +14,7 @@ import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { Button, Dot, type DotTone, FormError, textLink } from "@/components/ui";
 import { api } from "@/lib/api";
-import { formatDate, formatDeadline, formatMoment } from "@/lib/format";
+import { formatDate, formatDeadline, formatMoment, formatMoney } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 import { AnswerDialog, type AnswerQuestion } from "./change-answer";
 import { DecisionDialog } from "./change-decision";
@@ -98,7 +98,10 @@ export const ChangeCards = ({ label, children }: { label: string; children: Reac
 
 function Values({ change: { kind, before, after } }: { change: ShipmentChange }) {
   if (after === null) return null;
-  const shown = (value: string) => (kind === "date" ? formatDate(value) : value);
+  const shown = (value: string) => {
+    if (kind === "date") return formatDate(value);
+    return kind === "amount" ? formatMoney(Number(value)) : value;
+  };
   const isPhone = kind === "phone" || kind === "phone2";
   return (
     <p className="text-lg wrap-anywhere">

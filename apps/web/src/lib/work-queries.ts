@@ -21,6 +21,7 @@ import type {
   NextTicket,
   ScanSession,
   ScanSessionRow,
+  ShipmentAmounts,
   ShipmentChange,
   ShipmentChanges,
   StoreWorkItem,
@@ -110,6 +111,12 @@ export const shipmentChangesQuery = (number: string) =>
   queryOptions({
     queryKey: ["shipment", number, "changes"],
     queryFn: () => api<ShipmentChanges>(`/shipments/${number}/changes`),
+    ...LIVE,
+  });
+export const shipmentAmountsQuery = (number: string) =>
+  queryOptions({
+    queryKey: ["shipment", number, "amounts"],
+    queryFn: () => api<ShipmentAmounts>(`/shipments/${number}/amounts`),
     ...LIVE,
   });
 export const casesQuery = (filters: Filters) => listQuery<Case, string>("cases", filters);

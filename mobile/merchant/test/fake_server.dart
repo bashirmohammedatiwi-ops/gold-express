@@ -95,6 +95,7 @@ Json me({String job = 'owner', List<String> powers = _ownerPowers, List<Json> in
       'onlyOwn': false,
       'discountPerShipment': 0,
       'discountPerDay': 0,
+      'allowOpen': false,
       'canText': 'التتبع',
       'cannotText': 'رؤية الأجرة',
     },
@@ -147,6 +148,7 @@ Json shipmentFile({String number = '260000001', Json over = const {}}) => {
   'changes': <Json>[],
   'options': <Json>[],
   'dates': {'from': '2026-12-27', 'until': '2027-01-02'},
+  'amount': amount(),
   ...over,
 };
 
@@ -185,6 +187,30 @@ Json change(
   'mayWithdraw': tone == 'waiting',
 };
 
+Json amount({bool mayAsk = false, String? text, String tone = 'plain', Json? ask}) => {
+  'mayAsk': mayAsk,
+  'text': text,
+  'tone': tone,
+  'ask': ask,
+};
+
+/// مندوب عند زبون، وينتظر الموافقة على مبلغ أقل
+Json amountAsk({Json over = const {}}) => {
+  'id': 3,
+  'number': '260000001',
+  'recipientName': 'مريم حسن',
+  'description': 'قميص أزرق',
+  'before': 45000,
+  'after': 40000,
+  'net': 35000,
+  'text': 'المندوب حسين عند الزبون الآن، السعر المتفق أقل',
+  'askedAt': '2026-12-26T07:00:00Z',
+  'dueAt': null,
+  'overLimit': null,
+  'ownerName': 'ليان سعد',
+  ...over,
+};
+
 Json page(List<Json> items) => {'items': items, 'nextCursor': null};
 
 /// ما تقرؤه الشاشات الأولى وحدها
@@ -192,6 +218,7 @@ final Map<String, Answer> firstReads = {
   'GET /shipments': (_) => page([shipment()]),
   'GET /shipment-counts': (_) => {'needs': 1, 'running': 4, 'returning': 2, 'deliveredToday': 3},
   'GET /areas': (_) => areas,
+  'GET /amounts': (_) => <Json>[],
   'POST /quote': (_) => {'fee': 5000},
 };
 

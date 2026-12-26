@@ -80,6 +80,15 @@ final shipmentProvider = FutureProvider.autoDispose.family<OwnShipment, String>(
   return OwnShipment.fromJson(await ref.read(apiProvider).get('/merchant-app/shipments/$number'));
 });
 
+/// مبالغ تنتظر رده. قد يكون المندوب واقفاً عند الزبون، فتتجدد أسرع من غيرها
+final amountAsksProvider = FutureProvider.autoDispose<List<OwnAmountAsk>>((ref) async {
+  ref
+    ..watch(workplaceProvider)
+    ..refreshWhileShown(every: const Duration(seconds: 20));
+  final asks = await ref.read(apiProvider).getList('/merchant-app/amounts');
+  return asks.map(OwnAmountAsk.fromJson).toList();
+});
+
 /// كل المناطق المفتوحة. نادراً ما تتغير، فتُقرأ مرة
 final areasProvider = FutureProvider<List<OwnArea>>((ref) async {
   ref.watch(workplaceProvider);
@@ -103,4 +112,5 @@ final quoteProvider = FutureProvider.autoDispose.family<int, ({int? storeId, int
 void refreshShipments(WidgetRef ref) => ref
   ..invalidate(ordersProvider)
   ..invalidate(countsProvider)
+  ..invalidate(amountAsksProvider)
   ..invalidate(shipmentProvider);

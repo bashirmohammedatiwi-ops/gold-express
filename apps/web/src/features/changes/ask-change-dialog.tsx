@@ -1,8 +1,8 @@
 "use client";
 
 import {
+  type AskedKind,
   CHANGES,
-  type ChangeKind,
   type ChangeOption,
   type ShipmentChanges,
   TICKET_ASKER_CODES,
@@ -38,7 +38,7 @@ export function AskChangeDialog({
 }) {
   const [requestId] = useState(() => crypto.randomUUID());
   const [asker, setAsker] = useState<TicketAsker>("merchant");
-  const [kind, setKind] = useState<ChangeKind>();
+  const [kind, setKind] = useState<AskedKind>();
   const option = options.find((one) => one.kind === kind);
   const save = useSave(({ value, reason }: Record<string, string>) =>
     api(`/shipments/${number}/changes`, {
@@ -67,7 +67,7 @@ export function AskChangeDialog({
           label="ماذا يتغير؟"
           required
           value={kind ?? ""}
-          onChange={(event) => setKind(event.target.value as ChangeKind)}
+          onChange={(event) => setKind(event.target.value as AskedKind)}
           error={errors.kind}
         >
           <ChooseOption />

@@ -1,6 +1,7 @@
 /** طلبات التغيير في الشحنات، وجواب من بيده الشحنة */
 import { z } from "zod";
 import {
+  ASKED_KINDS,
   CHANGE_KINDS,
   CHANGE_PLACE_CODES,
   CHANGE_STATUS_CODES,
@@ -80,7 +81,7 @@ export const shipmentChangeSchema = z.object({
 export type ShipmentChange = z.infer<typeof shipmentChangeSchema>;
 
 export const changeOptionSchema = z.object({
-  kind: z.enum(CHANGE_KINDS),
+  kind: z.enum(ASKED_KINDS),
   allow: z.enum(["direct", "decision", "no"]),
   why: z.string().nullable(),
   current: z.string().nullable(),

@@ -2,6 +2,7 @@
 import { Client } from "pg";
 import { Db } from "../db/client.ts";
 import { addAgreements } from "./demo/agreements.ts";
+import { addAmountScenes } from "./demo/amount-scenes.ts";
 import { addCatalog, addStores } from "./demo/catalog.ts";
 import { addChangeScenes } from "./demo/change-scenes.ts";
 import { addChargeScenes } from "./demo/charge-scenes.ts";
@@ -52,6 +53,7 @@ await addProblemScenes(db, company);
 await addFollowUpScenes(db, company);
 await addTicketScenes(db, company);
 await addChangeScenes(db, company);
+await addAmountScenes(db);
 await addChargeScenes(db, company);
 
 await owner.end();
