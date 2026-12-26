@@ -1,0 +1,125 @@
+import 'dart:async';
+
+import 'package:clock/clock.dart';
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../session/session.dart';
+import '../store/phone_store.dart';
+import 'work_day.dart';
+
+/// null: وصلنا السيرفر في آخر مرة. وإلا لماذا لم نصله
+class DaySync extends Notifier<ApiFailure?> {
+  static const _every = Duration(minutes: 1);
+
+  late String _courierId;
+  Timer? _release;
+  Future<void>? _running;
+  bool _isWantedAgain = false;
+
+  @override
+  ApiFailure? build() {
+    _courierId = ref.watch(courierProvider).id;
+    final timer = Timer.periodic(_every, (_) => now());
+    final life = AppLifecycleListener(onResume: now);
+    ref
+      ..listen(workDayProvider, (_, day) => _sendWhenReleased(day))
+      ..onDispose(() {
+        timer.cancel();
+        _release?.cancel();
+        life.dispose();
+      });
+    unawaited(Future(now));
+    return null;
+  }
+
+  /// يرسل ما سُجل ثم يقرأ القائمة، بهذا الترتيب، فلا تعود إليها شحنة سُجلت.
+  /// من يطلبها أثناء عملها ينتظر قراءة بدأت بعد طلبه
+  Future<void> now() {
+    _isWantedAgain = true;
+    return _running ??= _run().whenComplete(() => _running = null);
+  }
+
+  Future<void> _run() async {
+    while (_isWantedAgain && ref.mounted) {
+      _isWantedAgain = false;
+      ApiFailure? failure;
+      try {
+        await _sendResults();
+        final day = await _api.get('/courier-app/day');
+        if (ref.mounted) await _store.keepDay(_courierId, day);
+      } on ApiFailure catch (problem) {
+        failure = problem;
+      }
+      if (ref.mounted) state = failure;
+    }
+  }
+
+  Future<void> _sendResults() async {
+    while (ref.mounted) {
+      final results = await _store.toSend(_courierId, clock.now());
+      if (results.isEmpty) return;
+      await _store.keepAnswers(await _send(results));
+    }
+  }
+
+  /// نتيجة لا يفهمها السيرفر لا توقف ما بعدها: تُرسل كل واحدة وحدها، وترجع إليه وحدها
+  Future<List<CourierResultAnswer>> _send(List<RecordedResult> results) async {
+    try {
+      final answers = await _api.postList('/courier-app/results', {
+        'sentAt': _instant(clock.now()),
+        'results': [for (final one in results) one.body],
+      });
+      return answers.map(CourierResultAnswer.fromJson).toList();
+    } on ApiFailure catch (problem) {
+      if (problem.status != 422) rethrow;
+      if (results case [final only]) {
+        return [
+          CourierResultAnswer(
+            requestId: only.requestId,
+            outcome: ResultOutcome.again,
+            message: problem.message,
+          ),
+        ];
+      }
+      return [
+        for (final one in results) ...await _send([one]),
+      ];
+    }
+  }
+
+  void _sendWhenReleased(WorkDay? day) {
+    _release?.cancel();
+    final now = clock.now();
+    final waiting = day?.results.where((one) => one.mayUndo(now)) ?? const [];
+    if (waiting.isEmpty) return;
+    // بعدها بلحظة، فلا يسبق مؤقت الهاتف ساعته
+    const moment = Duration(milliseconds: 50);
+    _release = Timer(waiting.first.releasedAt.difference(now) + moment, this.now);
+  }
+
+  PhoneStore get _store => ref.read(storeProvider);
+  Api get _api => ref.read(apiProvider);
+}
+
+final daySyncProvider = NotifierProvider<DaySync, ApiFailure?>(
+  DaySync.new,
+  dependencies: [courierProvider, workDayProvider],
+);
+
+String _instant(DateTime at) => at.toUtc().toIso8601String();
+
+extension on RecordedResult {
+  Json get body => {
+    'requestId': requestId,
+    'number': number,
+    'result': result.code,
+    'at': _instant(at),
+    'knownAt': knownAt,
+    'collected': ?collected,
+    'reason': ?reason?.code,
+    'postponedTo': ?postponedTo,
+    'note': ?note,
+  };
+}

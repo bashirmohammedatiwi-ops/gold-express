@@ -1,0 +1,105 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../session/session.dart';
+import '../store/phone_store.dart';
+
+/// شحنة من قائمته، ومعها ما سجله عليها ولم يصل السيرفر بعد
+class WorkStop {
+  const WorkStop(this.stop, this.recorded);
+  final CourierStop stop;
+  final RecordedResult? recorded;
+
+  String get number => stop.number;
+  String get name => stop.recipientName ?? 'زبون بلا اسم';
+
+  /// ما يجمع الشحنات في القائمة
+  String get area => stop.areaName ?? stop.governorate.label;
+
+  /// غيّرها التاجر أو الزبون، فيجيب قبل أن يسجل شيئاً
+  bool get isChanged => recorded == null && stop.changes.isNotEmpty;
+
+  /// طلب من التاجر مبلغاً آخر ويكمل غيرها حتى يرد
+  bool get isAsked => recorded == null && stop.askedAmount?.status == AmountStatus.waiting;
+
+  StopState get state => recorded == null ? stop.state : StopState.visited;
+
+  /// ما لم تصله، أو سُجل أنها لم تُسلَّم ثم عاد إلى زبونها في اليوم نفسه
+  bool get mayDeliver =>
+      state == StopState.toVisit ||
+      (state == StopState.visited && recorded?.outcome != ResultOutcome.supervisor);
+
+  /// ماذا سُجل عليها، لمن يراها بين ما زاره
+  String? get resultText {
+    final recorded = this.recorded;
+    if (recorded?.outcome == ResultOutcome.supervisor) return 'عند المشرف';
+    final day = recorded == null ? stop.postponedTo : recorded.postponedTo;
+    if (day != null) return 'الموعد: ${formatDay(day)}';
+    return (recorded == null ? stop.failureReason : recorded.reason)?.label;
+  }
+}
+
+/// يومه كما هو الآن: ما أرسله السيرفر، وفوقه ما سجله في الهاتف بعده
+class WorkDay {
+  WorkDay(this.server, this.results) : _latest = _latestOf(results);
+
+  final CourierDay server;
+  final List<RecordedResult> results;
+  final Map<String, RecordedResult> _latest;
+
+  /// المرفوضة ترجع شحنتها إلى القائمة ليسجلها من جديد
+  static Map<String, RecordedResult> _latestOf(List<RecordedResult> results) => {
+    for (final one in results)
+      if (one.outcome != ResultOutcome.again) one.number: one,
+  };
+
+  Iterable<RecordedResult> get _counted =>
+      _latest.values.where((one) => one.outcome != ResultOutcome.supervisor);
+  Iterable<RecordedResult> get _delivered =>
+      _counted.where((one) => one.result == CourierResult.deliver);
+
+  late final List<WorkStop> stops = [
+    for (final stop in server.stops)
+      if (_latest[stop.number] case final recorded
+          when recorded?.result != CourierResult.deliver ||
+              recorded?.outcome == ResultOutcome.supervisor)
+        WorkStop(stop, recorded),
+  ];
+
+  List<WorkStop> inState(StopState state) => stops.where((stop) => stop.state == state).toList();
+
+  late final List<WorkStop> toVisit = inState(StopState.toVisit);
+
+  int get delivered => server.delivered + _delivered.length;
+  int get notDelivered => inState(StopState.visited).length;
+  int get cash => _delivered.fold(server.cash, (sum, one) => sum + (one.collected ?? 0));
+
+  /// لم تصل السيرفر بعد
+  int get unsent => results.where((one) => one.outcome == null).length;
+
+  WorkStop? stopOf(String number) => stops.where((stop) => stop.number == number).firstOrNull;
+
+  /// التالي في الحي نفسه، وإذا انتهى فأول حي بعده
+  WorkStop? nextAfter(String area, {String? except}) {
+    final ready = toVisit.where(
+      (stop) => !stop.isChanged && !stop.isAsked && stop.number != except,
+    );
+    return ready.where((stop) => stop.area == area).firstOrNull ?? ready.firstOrNull;
+  }
+}
+
+final _savedDayProvider = StreamProvider<CourierDay?>(
+  (ref) => ref.watch(storeProvider).watchDay(ref.watch(courierProvider).id),
+  dependencies: [courierProvider],
+);
+final _resultsProvider = StreamProvider<List<RecordedResult>>(
+  (ref) => ref.watch(storeProvider).watchResults(ref.watch(courierProvider).id),
+  dependencies: [courierProvider],
+);
+
+/// null قبل أن تصل أول قائمة
+final workDayProvider = Provider<WorkDay?>((ref) {
+  final day = ref.watch(_savedDayProvider).value;
+  final results = ref.watch(_resultsProvider).value;
+  return day == null || results == null ? null : WorkDay(day, results);
+}, dependencies: [_savedDayProvider, _resultsProvider]);

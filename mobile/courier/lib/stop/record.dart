@@ -1,0 +1,68 @@
+import 'package:clock/clock.dart';
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../day/work_day.dart';
+import '../store/phone_store.dart';
+
+/// شاشة تسجل نتيجة: تُحفظ في الهاتف مرة واحدة، ثم يُفتح الزبون التالي وحده
+mixin Recording<W extends ConsumerStatefulWidget> on ConsumerState<W> {
+  bool _isRecorded = false;
+
+  Future<void> record(
+    WorkStop stop,
+    CourierResult result, {
+    int? collected,
+    FailureReason? reason,
+    String? postponedTo,
+    String? note,
+  }) async {
+    if (_isRecorded) return;
+    _isRecorded = true;
+    final day = ref.read(workDayProvider)!;
+    final router = GoRouter.of(context);
+    await ref
+        .read(storeProvider)
+        .record(
+          ResultsCompanion.insert(
+            requestId: '',
+            courierId: day.server.courierId,
+            number: stop.number,
+            recipientName: Value(stop.name),
+            result: result,
+            at: clock.now(),
+            knownAt: day.server.at,
+            collected: Value(collected),
+            reason: Value(reason),
+            postponedTo: Value(postponedTo),
+            note: Value(note),
+          ),
+        );
+    final next = day.nextAfter(stop.area, except: stop.number);
+    router.go(next == null ? '/day' : '/day/${next.number}');
+  }
+}
+
+/// ما تعرضه شاشات الشحنة كلها: الشحنة، أو أنها لم تعد معه
+class OfStop extends ConsumerWidget {
+  const OfStop(this.number, {super.key, required this.builder});
+  final String number;
+  final Widget Function(BuildContext context, WorkDay day, WorkStop stop) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final day = ref.watch(workDayProvider);
+    final stop = day?.stopOf(number);
+    if (day != null && stop != null) return builder(context, day, stop);
+    return AppScreen(
+      title: 'الشحنة',
+      onBack: () => context.go('/day'),
+      children: const [
+        AppCard(children: [Text('لم تعد هذه الشحنة في قائمتك.')]),
+      ],
+    );
+  }
+}

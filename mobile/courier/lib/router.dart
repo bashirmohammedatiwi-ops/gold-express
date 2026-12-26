@@ -1,0 +1,84 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'account/account_screen.dart';
+import 'day/day_bars.dart';
+import 'day/day_screen.dart';
+import 'session/gate.dart';
+import 'stop/amount_screen.dart';
+import 'stop/different_screen.dart';
+import 'stop/fail_screen.dart';
+import 'stop/flaw_screen.dart';
+import 'stop/stop_screen.dart';
+
+/// الأقسام أسفل الشاشة، بترتيبها
+const _tabs = [
+  AppTab(LucideIcons.listOrdered, 'التوصيل'),
+  AppTab(LucideIcons.circleUserRound, 'حسابي'),
+];
+
+/// كل الشاشات خلف البوابة، وفوقها كلها ما ينتظر «تراجع»
+final routerProvider = Provider<GoRouter>((ref) {
+  final behindGate = GlobalKey<NavigatorState>();
+  final router = GoRouter(
+    initialLocation: '/day',
+    routes: [
+      ShellRoute(
+        navigatorKey: behindGate,
+        builder: (context, state, child) => Gate(child: DayBars(child: child)),
+        routes: [
+          StatefulShellRoute.indexedStack(
+            parentNavigatorKey: behindGate,
+            builder: (context, state, shell) => Column(
+              children: [
+                Expanded(child: shell),
+                AppTabBar(tabs: _tabs, shown: shell.currentIndex, onOpen: shell.goBranch),
+              ],
+            ),
+            branches: [
+              StatefulShellBranch(routes: [_day(over: behindGate)]),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(path: '/account', builder: (context, state) => const AccountScreen()),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+GoRoute _day({required GlobalKey<NavigatorState> over}) {
+  GoRoute aboutStop(String path, Widget Function(String number) screen) => GoRoute(
+    path: path,
+    parentNavigatorKey: over,
+    builder: (context, state) => screen(state.pathParameters['number']!),
+  );
+  return GoRoute(
+    path: '/day',
+    builder: (context, state) => const DayScreen(),
+    routes: [
+      GoRoute(
+        path: ':number',
+        parentNavigatorKey: over,
+        // كل زبون شاشة جديدة، فلا تنتقل إليها ضغطة الذي قبله
+        pageBuilder: (context, state) {
+          final number = state.pathParameters['number']!;
+          return NoTransitionPage(key: ValueKey(number), child: StopScreen(number));
+        },
+        routes: [
+          aboutStop('fail', FailScreen.new),
+          aboutStop('different', DifferentScreen.new),
+          aboutStop('amount', AmountScreen.new),
+          aboutStop('flaw', FlawScreen.new),
+        ],
+      ),
+    ],
+  );
+}

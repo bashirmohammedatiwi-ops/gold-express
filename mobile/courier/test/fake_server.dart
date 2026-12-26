@@ -1,0 +1,151 @@
+/// سيرفر في الذاكرة، ومعه ما وصله، ويُقطع عنه الإنترنت متى شئنا
+library;
+
+import 'dart:convert';
+
+import 'package:courier/main.dart';
+import 'package:courier/store/phone_store.dart';
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+typedef Answer = Object Function(Json body);
+
+class Refusal {
+  const Refusal(this.status, this.code, this.message, [this.fields = const {}]);
+  final int status;
+  final String code;
+  final String message;
+  final Map<String, String> fields;
+}
+
+/// هاتف فيه مندوب دخل من قبل، أو لا أحد
+class Phone {
+  Phone({Map<String, Answer> answers = const {}, this.day = const {}}) {
+    FlutterSecureStorage.setMockInitialValues({});
+    // كل اختبار هاتف جديد بقاعدته
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    this.answers.addAll(answers);
+  }
+
+  final Map<String, Answer> answers = {};
+
+  /// ما يرسله السيرفر الآن من قائمته
+  Json day;
+  bool isOffline = false;
+  final List<(String, Json)> received = [];
+
+  final store = PhoneStore(
+    DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
+  );
+
+  Json lastTo(String call) => received.lastWhere((one) => one.$1 == call).$2;
+  int countTo(String call) => received.where((one) => one.$1 == call).length;
+
+  /// كل ما وصل من النتائج، بترتيب وصوله
+  List<Json> get results => [
+    for (final (call, body) in received)
+      if (call == 'POST /courier-app/results') ...(body['results'] as List).cast<Json>(),
+  ];
+
+  Future<http.Response> _answer(http.Request request) async {
+    if (isOffline) throw http.ClientException('no network');
+    final call = '${request.method} ${request.url.path.replaceFirst('/api', '')}';
+    final body = request.bodyBytes.isEmpty ? <String, dynamic>{} : jsonDecode(request.body) as Json;
+    received.add((call, body));
+    final answer = answers[call]?.call(body) ?? _usual(call, body);
+    if (answer == null) fail('no answer for $call');
+    final (status, content) = answer is Refusal
+        ? (answer.status, {'code': answer.code, 'message': answer.message, 'fields': answer.fields})
+        : (200, answer);
+    return http.Response.bytes(utf8.encode(jsonEncode(content)), status);
+  }
+
+  Object? _usual(String call, Json body) => switch (call) {
+    'GET /courier-app/day' => day,
+    'POST /courier-app/results' => [
+      for (final one in (body['results'] as List).cast<Json>())
+        {'requestId': one['requestId'], 'outcome': 'saved', 'message': null},
+    ],
+    _ => null,
+  };
+
+  Widget get app => ProviderScope(
+    overrides: [
+      storeProvider.overrideWithValue(store),
+      apiProvider.overrideWith(
+        (ref) => Api(
+          address: 'https://server.test',
+          client: MockClient(_answer),
+          onSignedOut: ref.read(signedOutProvider.notifier).again,
+        ),
+      ),
+    ],
+    child: const CourierApp(),
+  );
+}
+
+const courierId = '3f1f0c55-9d0e-4c5b-8a60-3f0c3a0a0001';
+
+Json me({String stage = 'ready', List<String> permissions = const ['shipments.carry']}) => {
+  'stage': stage,
+  'user': {
+    ...{'id': courierId, 'fullName': 'حسين كاظم', 'phone': '07700000006'},
+    ...{'role': 'courier', 'roleLabel': 'مندوب', 'requiresMfa': false, 'scope': 'branch'},
+    ...{'regionId': null, 'regionName': null, 'branchId': 1, 'branchName': 'فرع النجف'},
+    ...{'mfaEnabled': false, 'permissions': permissions},
+  },
+};
+
+Json stop(
+  String number,
+  String name, {
+  int amount = 50000,
+  String area = 'حي السعد',
+  Json over = const {},
+}) => {
+  ...{'number': number, 'state': 'to_visit', 'merchantName': 'أزياء ليان', 'storeName': null},
+  ...{'recipientName': name, 'phone': '07705550121', 'phone2': null, 'governorate': 'najaf'},
+  ...{'areaName': area, 'address': 'قرب جامع السلام', 'notes': null, 'description': 'قميص'},
+  ...{'pieces': 1, 'allowOpen': true, 'codAmount': amount, 'value': amount, 'visit': 1},
+  ...{'isFromBefore': false, 'dayNumber': 1, 'failureReason': null, 'postponedTo': null},
+  ...{'postponeUntil': '2026-12-29', 'returnReason': null, 'changes': <Json>[]},
+  'askedAmount': null,
+  ...over,
+};
+
+Json day(List<Json> stops, {String state = 'working', Json over = const {}}) => {
+  ...{'at': '2026-12-26T07:00:00.000Z', 'courierId': courierId, 'courierName': 'حسين كاظم'},
+  ...{'branchName': 'فرع النجف', 'branchPhone': '07700001000', 'day': '2026-12-26'},
+  ...{'state': state, 'delivered': 0, 'cash': 0, 'maxVisits': 3},
+  'offer': {'fresh': 0, 'kept': 0, 'amount': 0},
+  'stops': stops,
+  ...over,
+};
+
+/// التطبيق مفتوح على قائمته، ومن دخل من قبل
+Future<Phone> openDay(
+  WidgetTester tester,
+  Json content, {
+  Map<String, Answer> answers = const {},
+}) async {
+  final phone = Phone(answers: answers, day: content);
+  await phone.store.keepAccount(courierId, me());
+  await tester.pumpWidget(phone.app);
+  await tester.pumpAndSettle();
+  return phone;
+}
+
+/// ثانية بعد فتح شاشة الزبون، ثم الضغط
+Future<void> press(WidgetTester tester, String label) async {
+  await tester.pump(const Duration(seconds: 1));
+  await tester.ensureVisible(find.text(label));
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}

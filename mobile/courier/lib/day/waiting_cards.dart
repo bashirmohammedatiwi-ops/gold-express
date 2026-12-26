@@ -1,0 +1,113 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../store/phone_store.dart';
+import 'day_sync.dart';
+import 'work_day.dart';
+
+/// ما يحتاجه الآن فوق القائمة: ما رُفض، ثم ما تغير، ثم طلبات المبلغ
+List<Widget> waitingCards(WorkDay day) => [
+  for (final result in day.results)
+    if (result.outcome == ResultOutcome.again || result.outcome == ResultOutcome.supervisor)
+      _RefusedCard(result),
+  for (final stop in day.toVisit)
+    if (stop.isChanged)
+      _StopCard(
+        stop,
+        title: 'تغيّر ${stop.stop.changes.map((change) => change.kind.label).join(' و')}',
+        note: '${stop.name}، ${stop.area}. افتحها وأجب قبل انتهاء الوقت',
+        dueAt: stop.stop.changes.first.dueAt,
+      ),
+  for (final stop in day.toVisit)
+    if (stop.stop.askedAmount case final asked? when !stop.isChanged) _amountCard(stop, asked),
+];
+
+Widget _amountCard(WorkStop stop, CourierStopAskedAmount asked) {
+  final shop = stop.stop.merchantName;
+  final before = formatNumber(stop.stop.codAmount);
+  final (title, tone) = switch (asked.status) {
+    AmountStatus.waiting => ('ننتظر رد $shop', CardTone.waiting),
+    AmountStatus.approved => ('وافق $shop: استلم $before', CardTone.good),
+    AmountStatus.expired => ('لم يرد $shop: يبقى $before', CardTone.plain),
+    _ => ('رفض $shop: يبقى $before', CardTone.plain),
+  };
+  final isWaiting = asked.status == AmountStatus.waiting;
+  return _StopCard(
+    stop,
+    title: title,
+    note: isWaiting
+        ? '${formatNumber(asked.amount)} بدل $before لـ${stop.name}. أكمل غيرها، والرد يظهر هنا'
+        : '${stop.name}، ${stop.area}. اضغط لتكمل الزيارة نفسها',
+    tone: tone,
+    dueAt: isWaiting ? asked.dueAt : null,
+  );
+}
+
+/// بطاقة عن شحنة، تفتحها
+class _StopCard extends ConsumerWidget {
+  const _StopCard(
+    this.stop, {
+    required this.title,
+    required this.note,
+    this.tone = CardTone.waiting,
+    this.dueAt,
+  });
+  final WorkStop stop;
+  final String title;
+  final String note;
+  final CardTone tone;
+  final String? dueAt;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dueAt = this.dueAt;
+    return AppCard(
+      tone: tone,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      children: [
+        LineRow(
+          title: title,
+          note: note,
+          aside: dueAt == null
+              ? null
+              : Countdown(
+                  DateTime.parse(dueAt),
+                  key: ValueKey(dueAt),
+                  onEnd: ref.read(daySyncProvider.notifier).now,
+                ),
+          onTap: () => context.go('/day/${stop.number}'),
+        ),
+      ],
+    );
+  }
+}
+
+/// نتيجة لم يقبلها السيرفر: يسجلها من جديد، أو هي عند المشرف
+class _RefusedCard extends ConsumerWidget {
+  const _RefusedCard(this.result);
+  final RecordedResult result;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isHis = result.outcome == ResultOutcome.again;
+    final name = result.recipientName ?? result.number;
+    return AppCard(
+      tone: CardTone.waiting,
+      children: [
+        Text(isHis ? 'سجّل $name من جديد' : 'نتيجة $name عند المشرف', style: Texts.strong),
+        Text(result.message ?? 'لم تُقبل نتيجتها'),
+        if (!isHis) const Text('حفظنا ما سجلته كما هو. لا تسجلها ثانية، ويسألك المشرف عنها.'),
+        if (isHis)
+          AppButton('افتحها', onPressed: () => context.go('/day/${result.number}'))
+        else
+          AppButton(
+            'عرفت',
+            kind: ButtonKind.plain,
+            onPressed: () => ref.read(storeProvider).dismiss(result),
+          ),
+      ],
+    );
+  }
+}
