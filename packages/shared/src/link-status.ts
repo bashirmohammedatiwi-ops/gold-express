@@ -12,12 +12,21 @@ export const LINK_STATE_LABELS: Record<LinkState, { ar: string; en: string }> = 
   down: { ar: "متوقفة", en: "Down" },
 };
 
+/** فشل قبل أن نعرف لمن الطلب، فقد يصيب الجميع */
+export const EVERYONE = 0;
+/** حساب واحد تتعثر طلباته ليس عطلاً في الخدمة، وقد يكون السبب ما يرسله */
+const isShared = (accounts: readonly number[]): boolean =>
+  accounts.includes(EVERYONE) || accounts.length > 1;
+
 /** ما جرى في دقيقة أو أكثر على كل السيرفرات */
 export interface LinkCounts {
   requests: number;
   /** لم ننجح في الجواب. خطأ الطلب نفسه ليس منها */
   failed: number;
+  /** حسابات مختلفة أصابها. اثنان يكفيان، فلا نعدّ أكثر */
+  failedFor: readonly number[];
   slow: number;
+  slowFor: readonly number[];
   isLate: boolean;
 }
 
@@ -30,12 +39,15 @@ const SOME_SLOW = 0.25;
 /** جواب بعدها بطيء. دفعة من مئة شحنة تصل قبلها */
 export const SLOW_AFTER_MS = 3000;
 
-export function linkStateOf({ requests, failed, slow, isLate }: LinkCounts): LinkState {
+export function linkStateOf(counts: LinkCounts): LinkState {
+  const { requests, failed, slow, isLate } = counts;
   const isMuch = (count: number, share: number) => count >= FEWEST && count >= requests * share;
-  if (isMuch(failed, MOST_FAIL)) return "down";
-  if (isMuch(failed, SOME_FAIL)) return "errors";
+  if (isShared(counts.failedFor)) {
+    if (isMuch(failed, MOST_FAIL)) return "down";
+    if (isMuch(failed, SOME_FAIL)) return "errors";
+  }
   if (isLate) return "late";
-  return isMuch(slow, SOME_SLOW) ? "slow" : "ok";
+  return isShared(counts.slowFor) && isMuch(slow, SOME_SLOW) ? "slow" : "ok";
 }
 
 export const STATUS_DAYS = 30;

@@ -33,6 +33,7 @@ import { deleteOldRequests, logRequest } from "./request-log.ts";
 import { shipmentRoutes } from "./shipment.routes.ts";
 import { pluginRoutes } from "./shop-plugin.ts";
 import { statementRoutes } from "./statement.routes.ts";
+import { timeAnswers } from "./status/answer-time.ts";
 import { deleteOldMinutes, LinkCounter } from "./status/link-counter.ts";
 import { statusRoutes } from "./status/link-status.routes.ts";
 import { systemRoutes } from "./system.routes.ts";
@@ -79,12 +80,14 @@ export const publicApiModule: Module = {
         v1.setNotFoundHandler((_request, reply) =>
           reply.status(404).send(bodyOf(new ApiProblem(404, "not_found"))),
         );
-        v1.addHook("onResponse", (request, reply) => {
-          counter.add(request, reply);
-          return logRequest(db, request, reply).catch((error) =>
+        timeAnswers(v1, (request, status, ms) =>
+          counter.add({ accountId: request.keyAuth?.accountId ?? null, status, ms }),
+        );
+        v1.addHook("onResponse", (request, reply) =>
+          logRequest(db, request, reply).catch((error) =>
             app.log.error(error, "api request not logged"),
-          );
-        });
+          ),
+        );
         docsRoutes(v1, links.api);
         statusRoutes(v1, db);
         takeRoute(v1, db, taker);

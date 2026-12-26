@@ -68,12 +68,17 @@ async function readKept(tx: Tx, now: number): Promise<Kept> {
       select at, lead(at) over (order by at) as next from link_minutes where at >= ${since}) m
     where next - at > interval '1 minute'`);
   const { rows: troubled } = await tx.execute<Minute>(sql`
-    select ${MS("at")} as at, requests, failed, slow, is_late as "isLate" from link_minutes
+    select ${MS("at")} as at, requests, failed, slow, is_late as "isLate",
+      failed_for as "failedFor", slow_for as "slowFor" from link_minutes
     where at >= ${since} and (failed > 0 or slow > 0 or is_late) order by at`);
   const { rows: recent } = await tx.execute<Counts>(sql`
+    with last as (select * from link_minutes
+      where at >= ${new Date(now - (NOW_MINUTES + 1) * MINUTE).toISOString()})
     select coalesce(sum(requests), 0)::int as requests, coalesce(sum(failed), 0)::int as failed,
-      coalesce(sum(slow), 0)::int as slow, coalesce(bool_or(is_late), false) as "isLate"
-    from link_minutes where at >= ${new Date(now - (NOW_MINUTES + 1) * MINUTE).toISOString()}`);
+      coalesce(sum(slow), 0)::int as slow, coalesce(bool_or(is_late), false) as "isLate",
+      array(select distinct unnest(failed_for) from last) as "failedFor",
+      array(select distinct unnest(slow_for) from last) as "slowFor"
+    from last`);
   const [counts] = recent;
   const isSilent = now - last > SHORTEST + MINUTE;
   const down = (from: number, until: number): Span => ({ state: "down", since: from, until });

@@ -21,6 +21,8 @@ export interface KeyAuth {
   mode: KeyMode;
   /** المفتاح الذي وصل. member غيره إذا عمل الشريك باسم أحد تجاره */
   keyId: number;
+  /** صاحبه، ولو عمل باسم أحد تجاره */
+  accountId: number;
   member: Member;
 }
 
@@ -70,7 +72,8 @@ const authOf = (db: Db, isHis: SQL | undefined, ip: string): Promise<KeyAuth> =>
     await countRequest(tx, counterOf(merchant.id), row.most ?? KEY_REQUESTS_PER_MINUTE);
     await seen(tx, key);
     const { phone } = await ownerOf(tx, merchant.id);
-    return { mode: key.mode, keyId: key.memberId, member: await memberFrom(tx, row, phone) };
+    const member = await memberFrom(tx, row, phone);
+    return { mode: key.mode, keyId: key.memberId, accountId: merchant.id, member };
   });
 
 /** عدّاد الحساب كله، فلا يتضاعف الحد بكثرة المفاتيح. جدول العدّادات مفتاحه uuid */

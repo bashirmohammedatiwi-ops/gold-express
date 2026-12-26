@@ -97,7 +97,7 @@ export class IntakesService {
       if (key.pausedAt !== null) {
         throw new AppError(409, "key_paused", "المفتاح متوقف مؤقتاً. أعده إلى العمل أولاً");
       }
-      return { mode: key.mode, keyId, member };
+      return { mode: key.mode, keyId, accountId: owner.merchantId, member };
     });
     await batchTurns.run(owner.merchantId, () => this.#taker.takeWaiting(auth, request));
     return this.get(owner, keyId);
