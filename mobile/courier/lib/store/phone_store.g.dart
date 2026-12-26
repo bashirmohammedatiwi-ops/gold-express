@@ -1179,8 +1179,26 @@ class $PhotosTable extends Photos with TableInfo<$PhotosTable, KeptPhoto> {
     defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("is_due" IN (0, 1))'),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _refusalMeta = const VerificationMeta('refusal');
   @override
-  List<GeneratedColumn> get $columns => [id, courierId, number, requestId, content, takenAt, isDue];
+  late final GeneratedColumn<String> refusal = GeneratedColumn<String>(
+    'refusal',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    courierId,
+    number,
+    requestId,
+    content,
+    takenAt,
+    isDue,
+    refusal,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1232,6 +1250,9 @@ class $PhotosTable extends Photos with TableInfo<$PhotosTable, KeptPhoto> {
     if (data.containsKey('is_due')) {
       context.handle(_isDueMeta, isDue.isAcceptableOrUnknown(data['is_due']!, _isDueMeta));
     }
+    if (data.containsKey('refusal')) {
+      context.handle(_refusalMeta, refusal.isAcceptableOrUnknown(data['refusal']!, _refusalMeta));
+    }
     return context;
   }
 
@@ -1266,6 +1287,10 @@ class $PhotosTable extends Photos with TableInfo<$PhotosTable, KeptPhoto> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_due'],
       )!,
+      refusal: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}refusal'],
+      ),
     );
   }
 
@@ -1287,6 +1312,9 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
 
   /// وصلت نتيجتها السيرفر، فتُرفع
   final bool isDue;
+
+  /// لماذا لم يقبلها السيرفر. تبقى هنا حتى يعرف صاحبها
+  final String? refusal;
   const KeptPhoto({
     required this.id,
     required this.courierId,
@@ -1295,6 +1323,7 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
     required this.content,
     required this.takenAt,
     required this.isDue,
+    this.refusal,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1306,6 +1335,9 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
     map['content'] = Variable<Uint8List>(content);
     map['taken_at'] = Variable<DateTime>(takenAt);
     map['is_due'] = Variable<bool>(isDue);
+    if (!nullToAbsent || refusal != null) {
+      map['refusal'] = Variable<String>(refusal);
+    }
     return map;
   }
 
@@ -1318,6 +1350,7 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
       content: Value(content),
       takenAt: Value(takenAt),
       isDue: Value(isDue),
+      refusal: refusal == null && nullToAbsent ? const Value.absent() : Value(refusal),
     );
   }
 
@@ -1331,6 +1364,7 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
       content: serializer.fromJson<Uint8List>(json['content']),
       takenAt: serializer.fromJson<DateTime>(json['takenAt']),
       isDue: serializer.fromJson<bool>(json['isDue']),
+      refusal: serializer.fromJson<String?>(json['refusal']),
     );
   }
   @override
@@ -1344,6 +1378,7 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
       'content': serializer.toJson<Uint8List>(content),
       'takenAt': serializer.toJson<DateTime>(takenAt),
       'isDue': serializer.toJson<bool>(isDue),
+      'refusal': serializer.toJson<String?>(refusal),
     };
   }
 
@@ -1355,6 +1390,7 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
     Uint8List? content,
     DateTime? takenAt,
     bool? isDue,
+    Value<String?> refusal = const Value.absent(),
   }) => KeptPhoto(
     id: id ?? this.id,
     courierId: courierId ?? this.courierId,
@@ -1363,6 +1399,7 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
     content: content ?? this.content,
     takenAt: takenAt ?? this.takenAt,
     isDue: isDue ?? this.isDue,
+    refusal: refusal.present ? refusal.value : this.refusal,
   );
   KeptPhoto copyWithCompanion(PhotosCompanion data) {
     return KeptPhoto(
@@ -1373,6 +1410,7 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
       content: data.content.present ? data.content.value : this.content,
       takenAt: data.takenAt.present ? data.takenAt.value : this.takenAt,
       isDue: data.isDue.present ? data.isDue.value : this.isDue,
+      refusal: data.refusal.present ? data.refusal.value : this.refusal,
     );
   }
 
@@ -1385,7 +1423,8 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
           ..write('requestId: $requestId, ')
           ..write('content: $content, ')
           ..write('takenAt: $takenAt, ')
-          ..write('isDue: $isDue')
+          ..write('isDue: $isDue, ')
+          ..write('refusal: $refusal')
           ..write(')'))
         .toString();
   }
@@ -1399,6 +1438,7 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
     $driftBlobEquality.hash(content),
     takenAt,
     isDue,
+    refusal,
   );
   @override
   bool operator ==(Object other) =>
@@ -1410,7 +1450,8 @@ class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
           other.requestId == this.requestId &&
           $driftBlobEquality.equals(other.content, this.content) &&
           other.takenAt == this.takenAt &&
-          other.isDue == this.isDue);
+          other.isDue == this.isDue &&
+          other.refusal == this.refusal);
 }
 
 class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
@@ -1421,6 +1462,7 @@ class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
   final Value<Uint8List> content;
   final Value<DateTime> takenAt;
   final Value<bool> isDue;
+  final Value<String?> refusal;
   final Value<int> rowid;
   const PhotosCompanion({
     this.id = const Value.absent(),
@@ -1430,6 +1472,7 @@ class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
     this.content = const Value.absent(),
     this.takenAt = const Value.absent(),
     this.isDue = const Value.absent(),
+    this.refusal = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PhotosCompanion.insert({
@@ -1440,6 +1483,7 @@ class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
     required Uint8List content,
     required DateTime takenAt,
     this.isDue = const Value.absent(),
+    this.refusal = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        courierId = Value(courierId),
@@ -1455,6 +1499,7 @@ class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
     Expression<Uint8List>? content,
     Expression<DateTime>? takenAt,
     Expression<bool>? isDue,
+    Expression<String>? refusal,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1465,6 +1510,7 @@ class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
       if (content != null) 'content': content,
       if (takenAt != null) 'taken_at': takenAt,
       if (isDue != null) 'is_due': isDue,
+      if (refusal != null) 'refusal': refusal,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1477,6 +1523,7 @@ class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
     Value<Uint8List>? content,
     Value<DateTime>? takenAt,
     Value<bool>? isDue,
+    Value<String?>? refusal,
     Value<int>? rowid,
   }) {
     return PhotosCompanion(
@@ -1487,6 +1534,7 @@ class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
       content: content ?? this.content,
       takenAt: takenAt ?? this.takenAt,
       isDue: isDue ?? this.isDue,
+      refusal: refusal ?? this.refusal,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1515,6 +1563,9 @@ class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
     if (isDue.present) {
       map['is_due'] = Variable<bool>(isDue.value);
     }
+    if (refusal.present) {
+      map['refusal'] = Variable<String>(refusal.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1531,6 +1582,7 @@ class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
           ..write('content: $content, ')
           ..write('takenAt: $takenAt, ')
           ..write('isDue: $isDue, ')
+          ..write('refusal: $refusal, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2105,6 +2157,7 @@ typedef $$PhotosTableCreateCompanionBuilder = PhotosCompanion Function({
   required Uint8List content,
   required DateTime takenAt,
   Value<bool> isDue,
+  Value<String?> refusal,
   Value<int> rowid,
 });
 typedef $$PhotosTableUpdateCompanionBuilder = PhotosCompanion Function({
@@ -2115,6 +2168,7 @@ typedef $$PhotosTableUpdateCompanionBuilder = PhotosCompanion Function({
   Value<Uint8List> content,
   Value<DateTime> takenAt,
   Value<bool> isDue,
+  Value<String?> refusal,
   Value<int> rowid,
 });
 
@@ -2146,6 +2200,9 @@ class $$PhotosTableFilterComposer extends Composer<_$PhoneStore, $PhotosTable> {
 
   ColumnFilters<bool> get isDue =>
       $composableBuilder(column: $table.isDue, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get refusal =>
+      $composableBuilder(column: $table.refusal, builder: (column) => ColumnFilters(column));
 }
 
 class $$PhotosTableOrderingComposer extends Composer<_$PhoneStore, $PhotosTable> {
@@ -2176,6 +2233,9 @@ class $$PhotosTableOrderingComposer extends Composer<_$PhoneStore, $PhotosTable>
 
   ColumnOrderings<bool> get isDue =>
       $composableBuilder(column: $table.isDue, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get refusal =>
+      $composableBuilder(column: $table.refusal, builder: (column) => ColumnOrderings(column));
 }
 
 class $$PhotosTableAnnotationComposer extends Composer<_$PhoneStore, $PhotosTable> {
@@ -2206,6 +2266,9 @@ class $$PhotosTableAnnotationComposer extends Composer<_$PhoneStore, $PhotosTabl
 
   GeneratedColumn<bool> get isDue =>
       $composableBuilder(column: $table.isDue, builder: (column) => column);
+
+  GeneratedColumn<String> get refusal =>
+      $composableBuilder(column: $table.refusal, builder: (column) => column);
 }
 
 class $$PhotosTableTableManager
@@ -2241,6 +2304,7 @@ class $$PhotosTableTableManager
                 Value<Uint8List> content = const Value.absent(),
                 Value<DateTime> takenAt = const Value.absent(),
                 Value<bool> isDue = const Value.absent(),
+                Value<String?> refusal = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PhotosCompanion(
                 id: id,
@@ -2250,6 +2314,7 @@ class $$PhotosTableTableManager
                 content: content,
                 takenAt: takenAt,
                 isDue: isDue,
+                refusal: refusal,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2261,6 +2326,7 @@ class $$PhotosTableTableManager
                 required Uint8List content,
                 required DateTime takenAt,
                 Value<bool> isDue = const Value.absent(),
+                Value<String?> refusal = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PhotosCompanion.insert(
                 id: id,
@@ -2270,6 +2336,7 @@ class $$PhotosTableTableManager
                 content: content,
                 takenAt: takenAt,
                 isDue: isDue,
+                refusal: refusal,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

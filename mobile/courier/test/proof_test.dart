@@ -130,6 +130,20 @@ void main() {
     expect(phone.results.single, containsPair('result', 'fail_attempt'));
   });
 
+  testWidgets('صورة لم يقبلها السيرفر: يعرف المندوب، ولا تُرسل مرة أخرى', (tester) async {
+    final phone = await atDoor(tester, _needs('code_or_photo', amount: 0));
+    phone.photoAnswer = const Refusal(422, 'invalid', 'الملف ليس صورة');
+    await press(tester, 'صوّر التسليم أولاً');
+    await press(tester, 'سلّمتها، بلا نقد');
+    await passUndoTime(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('صورة DX-1 لم تُقبل'), findsOneWidget);
+    expect(find.text('الملف ليس صورة'), findsOneWidget);
+    await press(tester, 'عرفت');
+    expect(find.text('صورة DX-1 لم تُقبل'), findsNothing);
+    expect(photosSent(phone), 1);
+  });
+
   testWidgets('الرمز البديل وحده لا يكفي، فمعه صورة', (tester) async {
     await atDoor(
       tester,

@@ -41,10 +41,14 @@ class WorkStop {
 
 /// يومه كما هو الآن: ما أرسله السيرفر، وفوقه ما سجله في الهاتف بعده
 class WorkDay {
-  WorkDay(this.server, this.results) : _latest = _latestOf(results);
+  WorkDay(this.server, this.results, {this.refusedPhotos = const []})
+    : _latest = _latestOf(results);
 
   final CourierDay server;
   final List<RecordedResult> results;
+
+  /// صور لم يقبلها السيرفر، ولا يعرف بها بعد
+  final List<KeptPhoto> refusedPhotos;
   final Map<String, RecordedResult> _latest;
 
   /// المرفوضة ترجع شحنتها إلى القائمة ليسجلها من جديد
@@ -97,9 +101,17 @@ final _resultsProvider = StreamProvider<List<RecordedResult>>(
   dependencies: [courierProvider],
 );
 
+final _refusedPhotosProvider = StreamProvider<List<KeptPhoto>>(
+  (ref) => ref.watch(storeProvider).watchRefusedPhotos(ref.watch(courierProvider).id),
+  dependencies: [courierProvider],
+);
+
 /// null قبل أن تصل أول قائمة
 final workDayProvider = Provider<WorkDay?>((ref) {
   final day = ref.watch(_savedDayProvider).value;
   final results = ref.watch(_resultsProvider).value;
-  return day == null || results == null ? null : WorkDay(day, results);
-}, dependencies: [_savedDayProvider, _resultsProvider]);
+  final refusedPhotos = ref.watch(_refusedPhotosProvider).value ?? const [];
+  return day == null || results == null
+      ? null
+      : WorkDay(day, results, refusedPhotos: refusedPhotos);
+}, dependencies: [_savedDayProvider, _resultsProvider, _refusedPhotosProvider]);

@@ -68,6 +68,9 @@ class Photos extends Table {
   /// وصلت نتيجتها السيرفر، فتُرفع
   BoolColumn get isDue => boolean().withDefault(const Constant(false))();
 
+  /// لماذا لم يقبلها السيرفر. تبقى هنا حتى يعرف صاحبها
+  TextColumn get refusal => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -201,10 +204,22 @@ class PhoneStore extends _$PhoneStore {
   /// التالية وحدها، فلا تُحمل كلها في الذاكرة معاً
   Future<KeptPhoto?> photoToSend(String courierId) =>
       (select(photos)
-            ..where((photo) => photo.courierId.equals(courierId) & photo.isDue)
+            ..where(
+              (photo) => photo.courierId.equals(courierId) & photo.isDue & photo.refusal.isNull(),
+            )
             ..orderBy([(photo) => OrderingTerm(expression: photo.takenAt)])
             ..limit(1))
           .getSingleOrNull();
+
+  Future<void> refusePhoto(String id, String why) => (update(
+    photos,
+  )..where((photo) => photo.id.equals(id))).write(PhotosCompanion(refusal: Value(why)));
+
+  Stream<List<KeptPhoto>> watchRefusedPhotos(String courierId) =>
+      (select(photos)
+            ..where((photo) => photo.courierId.equals(courierId) & photo.refusal.isNotNull())
+            ..orderBy([(photo) => OrderingTerm(expression: photo.takenAt)]))
+          .watch();
 
   Future<void> forgetPhoto(String id) =>
       (delete(photos)..where((photo) => photo.id.equals(id))).go();

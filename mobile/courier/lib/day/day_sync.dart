@@ -83,6 +83,8 @@ class DaySync extends Notifier<ApiFailure?> {
       } on ApiFailure catch (problem) {
         // رفضها نهائياً، فلا تنفع إعادتها. وغير ذلك تُعاد في الدورة القادمة
         if (!const [404, 409, 413, 415, 422].contains(problem.status)) return;
+        await _store.refusePhoto(id, problem.message);
+        continue;
       }
       await _store.forgetPhoto(id);
     }

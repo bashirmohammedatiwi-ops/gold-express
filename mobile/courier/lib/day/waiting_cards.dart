@@ -12,6 +12,7 @@ List<Widget> waitingCards(WorkDay day) => [
   for (final result in day.results)
     if (result.outcome == ResultOutcome.again || result.outcome == ResultOutcome.supervisor)
       _RefusedCard(result),
+  for (final photo in day.refusedPhotos) _RefusedPhoto(photo),
   for (final stop in day.toVisit)
     if (stop.isChanged)
       _StopCard(
@@ -85,6 +86,33 @@ class _StopCard extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// النتيجة وصلت وصورتها لا، فيعرف الآن ولا يُسأل عنها بعد أيام
+class _RefusedPhoto extends ConsumerWidget {
+  const _RefusedPhoto(this.photo);
+  final KeptPhoto photo;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AppCard(
+    tone: CardTone.waiting,
+    children: [
+      Row(
+        spacing: 14,
+        children: [
+          PhotoTile(AsyncData(photo.content), label: 'الصورة'),
+          Expanded(child: Text('صورة ${photo.number} لم تُقبل', style: Texts.strong)),
+        ],
+      ),
+      Text(photo.refusal!),
+      const Text('وصلت نتيجتها. أخبر المشرف قبل نهاية اليوم.'),
+      AppButton(
+        'عرفت',
+        kind: ButtonKind.plain,
+        onPressed: () => ref.read(storeProvider).forgetPhoto(photo.id),
+      ),
+    ],
+  );
 }
 
 /// نتيجة لم يقبلها السيرفر: يسجلها من جديد، أو هي عند المشرف
