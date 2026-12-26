@@ -22,6 +22,11 @@ const LIST: Omit<ParcelLine, "phone">[] = [
   { name: "سجاد ماجد", area: "حي الجامعة", address: "الفرع الأول", amount: 47_000 },
   { name: "تبارك علي", area: "حي الجامعة", address: "خلف السوق", amount: 30_000 },
 ];
+/** قائمة قصيرة لمندوب آخر، ليُجرَّب بها إقفال اليوم في أي ساعة */
+const SHORT_LIST: Omit<ParcelLine, "phone">[] = [
+  { name: "هبة صادق", area: "المركز", address: "قرب المكتبة", amount: 32_000 },
+  { name: "ليث نعمة", area: "حي الجامعة", address: "خلف المدرسة", amount: 54_000 },
+];
 /** جهّزها تاجر يتصل بنا وطلب مندوباً، والطلب عنده. والأخيرة لا تُؤخذ بلا موافقة المدير */
 const READY: Pick<ParcelLine, "name" | "amount">[] = [
   { name: "نبأ حسن", amount: 35_000 },
@@ -39,9 +44,13 @@ export async function addCourierScene(
   password: string,
 ): Promise<void> {
   const passwordHash = await hashPassword(password);
-  const { courier, asking } = await db.asSystem(async (tx) => {
+  const { courier, closing, asking } = await db.asSystem(async (tx) => {
     const courier = await addDemoUser(tx, {
       ...{ fullName: "حسين كاظم الجبوري", phone: PHONE, role: "courier" },
+      ...{ scope: "branch", branchId: najaf.id, passwordHash },
+    });
+    const closing = await addDemoUser(tx, {
+      ...{ fullName: "ميثم رزاق الحسناوي", phone: "07790009002", role: "courier" },
       ...{ scope: "branch", branchId: najaf.id, passwordHash },
     });
     const [asking] = await tx
@@ -49,16 +58,20 @@ export async function addCourierScene(
       .values({ name: "خياطة الكوفة", phone: "07829000001", branchId: najaf.id, allowOpen: true })
       .returning();
     if (!asking) throw new Error("no merchant for the demo pickup");
-    return { courier, asking: asking.id };
+    return { courier, closing, asking: asking.id };
   });
-  for (const [index, line] of LIST.entries()) {
-    const phone = `0770555040${index}`;
+  const lines = [
+    ...LIST.map((line) => ({ line, holder: courier })),
+    ...SHORT_LIST.map((line) => ({ line, holder: closing })),
+  ];
+  for (const [index, { line, holder }] of lines.entries()) {
+    const phone = `077055504${String(index).padStart(2, "0")}`;
     const number = await parcels.create(
       { merchantId: delivering, storeId: null },
       { ...line, phone },
     );
     await parcels.bringIn(number);
-    await parcels.sendOut(number, courier);
+    await parcels.sendOut(number, holder);
   }
   for (const [index, ready] of READY.entries()) {
     const phone = `0770555041${index}`;

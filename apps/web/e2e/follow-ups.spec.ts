@@ -1,6 +1,7 @@
-import type { CourierStop } from "@dahab/shared";
+import type { CourierRow, CourierStop } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
 import {
+  createShipment,
   enterPassword,
   MANAGER,
   openSection,
@@ -14,6 +15,22 @@ import {
 test.describe.configure({ mode: "serial" });
 
 const say = (page: Page, answer: string) => page.getByRole("button", { name: answer }).click();
+/** معه شحنات مشاهد التجربة في كل ساعة */
+const CARRIER = "جعفر ستار الزيدي";
+
+/** أدخلها المخزن وخرجت مع مندوب، بلا شاشات المسح */
+async function sendOut(page: Page, number: string, courierName: string): Promise<void> {
+  const headers = { origin: new URL(page.url()).origin };
+  const read = async (path: string) => (await page.request.get(`/api${path}`)).json();
+  const { user } = await read("/auth/me");
+  const couriers: CourierRow[] = await read(`/couriers?branchId=${user.branchId}`);
+  const courierId = couriers.find((row) => row.courierName === courierName)?.courierId;
+  for (const step of [{ operation: "warehouse_in" }, { operation: "go_out", courierId }]) {
+    const data = { requestId: crypto.randomUUID(), ...step };
+    const sent = await page.request.post(`/api/shipments/${number}/operations`, { headers, data });
+    expect(sent.ok(), await sent.text()).toBe(true);
+  }
+}
 const callNow = (page: Page) => page.getByRole("link", { name: /^اتصل/ }).first().click();
 
 test("المتابعة: المندوب الواقف أولاً، وكل نتيجة تفتح المهمة التالية", async ({ page }) => {
@@ -59,7 +76,10 @@ test.describe("المدير", () => {
     await page.getByRole("link", { name: "المتابعة" }).click();
     await expect(page.getByRole("heading", { name: "الفريق اليوم" })).toBeVisible();
     await shot(page, "follow-board", true);
-    await page.getByRole("listitem").filter({ hasText: "، مع " }).getByRole("link").first().click();
+
+    const number = await createShipment(page);
+    await sendOut(page, number, CARRIER);
+    await page.reload();
     await page.getByRole("button", { name: "المندوب عند الزبون، اطلب اتصالاً" }).click();
     await page.getByLabel("ماذا يحتاج المندوب؟").fill("الباب مقفل ولا يرد");
     await page.getByRole("button", { name: "اطلب الاتصال" }).click();

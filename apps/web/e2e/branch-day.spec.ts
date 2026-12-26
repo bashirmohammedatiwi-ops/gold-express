@@ -139,18 +139,14 @@ test("تسليم وصل من هاتف المندوب ولم تقبله الشح�
 test("يوم المندوب يُقفل بعد مسح ما يبقى معه", async ({ page }) => {
   await page.goto("/");
   await openSection(page, "تأكيد الإقفال");
-  await page
-    .getByRole("link", { name: /معه [1-9]/ })
-    // لم يوافق على قائمته بعد، فلا يُقفل يومه
-    .filter({ hasNotText: "حسين كاظم الجبوري" })
-    .first()
-    .click();
+  await page.getByRole("link", { name: /ميثم رزاق الحسناوي/ }).click();
   await expect(page.getByText("ما معه الآن")).toBeVisible();
+  await page.getByRole("button", { name: "وافق أمامي" }).click();
   await shot(page, "courier-day", true);
 
-  // بعض ما معه بلا نتيجة إذا بدأت بيانات التجربة صباحاً
   const unreached = page.getByRole("button", { name: "لم يصل إليها" });
-  for (let left = await unreached.count(); left > 0; left--) {
+  await expect(unreached).toHaveCount(2);
+  for (let left = 2; left > 0; left--) {
     await unreached.first().click();
     await page.getByRole("dialog").getByRole("button", { name: "لم يصل إليها" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
