@@ -379,6 +379,13 @@
       "when": 1798283900354,
       "tag": "0053_merchant_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798284345312,
+      "tag": "0054_public_api",
+      "breakpoints": true
     }
   ]
 }

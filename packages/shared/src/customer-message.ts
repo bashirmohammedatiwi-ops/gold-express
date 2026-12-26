@@ -2,9 +2,10 @@
  * يرتب رسالة الزبون في حقول الشحنة بقواعد ثابتة. ما فيه شك يبقى null ليكتبه المستخدم،
  * لأن حقلاً فارغاً يُرى، ومبلغاً خطأ يمر بصمت.
  */
+import { simplify } from "./arabic-text.ts";
 import type { Area } from "./contracts/areas.ts";
 import { GOVERNORATE_CODES, GOVERNORATES, type Governorate } from "./governorates.ts";
-import { normalizeIraqiMobile, toLatinDigits } from "./phone.ts";
+import { normalizeIraqiMobile } from "./phone.ts";
 
 type KnownArea = Pick<Area, "id" | "governorate" | "name">;
 
@@ -47,15 +48,6 @@ const DATE = /\d+\s*[/-]\s*\d+\s*[/-]\s*\d+/g;
 const RANGE = /\d\s*(?:الف|الاف)?\s*(?:او|الى|لحد|-)\s*\d/;
 const NAME_LABEL = /^(?:ال)?اسم(?: ?ال(?:زبون|مستلم))?\s*[:：]?\s+/;
 const NAME = /^\p{Script=Arabic}+(?: \p{Script=Arabic}+){0,3}$/u;
-
-/** يوحّد الكتابة ولا يغيّر الطول، فيبقى موضع كل كلمة كما في النص الأصلي */
-const simplify = (text: string) =>
-  toLatinDigits(text)
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ة/g, "ه")
-    .replace(/ى/g, "ي")
-    .replace(/٫/g, ".")
-    .replace(/٬/g, ",");
 
 /** يقرأ «45,000» و«45.000» و«45 الف» و«35.5 الف»، ويرجع NaN إذا احتملت أكثر من معنى */
 function amountOf(written: string): number {

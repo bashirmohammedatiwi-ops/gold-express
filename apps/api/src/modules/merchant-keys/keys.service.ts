@@ -2,6 +2,7 @@
 import {
   DISCOUNT_PER_DAY,
   DISCOUNT_PER_SHIPMENT,
+  isoDayOf,
   KEY_MODE_LABELS,
   KEY_POWER_LABELS,
   KEY_POWERS,
@@ -124,7 +125,10 @@ export class KeysService {
     return this.#change(member, async (tx) => {
       const key = await findKey(tx, member.merchantId, id);
       if (key.pausedAt === null) return;
-      await tx.update(merchantKeys).set({ pausedAt: null }).where(eq(merchantKeys.memberId, id));
+      await tx
+        .update(merchantKeys)
+        .set({ pausedAt: null, trustedDay: isoDayOf(new Date()) })
+        .where(eq(merchantKeys.memberId, id));
       await log(tx, meta, member, key, "key.resumed");
     });
   }

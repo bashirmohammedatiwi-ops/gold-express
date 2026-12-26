@@ -1,0 +1,122 @@
+/** أخطاء واجهة الربط: رمز ثابت لا يتغير بعد نشره، وشرح بلغتين لمن يبرمج في الطرف الآخر */
+interface ErrorText {
+  ar: string;
+  en: string;
+}
+export const API_ERRORS = {
+  required: { ar: "هذا الحقل مطلوب", en: "This field is required" },
+  wrong_type: { ar: "نوع القيمة غير صحيح", en: "Wrong type for this field" },
+  invalid: { ar: "القيمة غير صحيحة", en: "Invalid value" },
+  too_long: { ar: "النص أطول من المسموح", en: "Text is too long" },
+  too_short: { ar: "النص أقصر من المطلوب", en: "Text is too short" },
+  out_of_range: { ar: "الرقم خارج المسموح", en: "Number is out of range" },
+  invalid_phone: {
+    ar: "رقم الموبايل غير صحيح، مثال: 07701234567",
+    en: "Not an Iraqi mobile number. Example: 07701234567",
+  },
+  unknown_province: {
+    ar: "المحافظة غير معروفة. الأسماء في /v1/areas",
+    en: "Unknown province. See /v1/areas for the names",
+  },
+  unknown_area: {
+    ar: "المنطقة غير معروفة في هذه المحافظة. الأسماء في /v1/areas",
+    en: "Unknown area in this province. See /v1/areas for the names",
+  },
+  invalid_amount: {
+    ar: "المبلغ بالدينار كاملاً، ومن مضاعفات 250، ولا يقل عن 1,000 إلا الصفر",
+    en: "Use whole dinars in multiples of 250. The least is 1,000, or 0 for a prepaid order",
+  },
+  declared_value_required: {
+    ar: "اكتب قيمة البضاعة، لأن المبلغ صفر أو فوق 250,000",
+    en: "declared_value is required when cod_amount is 0 or above 250,000",
+  },
+  declared_value_too_low: {
+    ar: "قيمة البضاعة لا تقل عن المبلغ",
+    en: "declared_value cannot be lower than cod_amount",
+  },
+  store_required: {
+    ar: "لحسابك أكثر من متجر. أرسل store_id",
+    en: "Your account has several stores. Send store_id",
+  },
+  unknown_store: {
+    ar: "المتجر غير موجود، أو ليس من متاجر هذا المفتاح",
+    en: "Unknown store, or this key does not cover it",
+  },
+  batch_size: { ar: "الدفعة من 1 إلى 100 شحنة", en: "A batch holds 1 to 100 shipments" },
+  no_price: {
+    ar: "لا نوصل إلى هذه المنطقة بعد. تواصل معنا",
+    en: "We do not deliver to this area yet. Please contact us",
+  },
+  already_picked_up: {
+    ar: "استلمنا هذه الشحنة، فلا تُعدّل ولا تُلغى من هنا",
+    en: "We already hold this shipment, so it can no longer be changed or cancelled here",
+  },
+  already_final: {
+    ar: "انتهت هذه الشحنة، ولا تحتاج ملصقاً",
+    en: "This shipment is finished and needs no label",
+  },
+  not_found: { ar: "غير موجود", en: "Not found" },
+  bad_key: {
+    ar: "مفتاح الربط غير صحيح أو أُوقف",
+    en: "The key is wrong or was stopped. Send it as: Authorization: Bearer <key>",
+  },
+  key_paused: {
+    ar: "توقف المفتاح مؤقتاً لاستعمال غريب. يعيده صاحب الحساب من صفحة الربط",
+    en: "The key is paused after unusual use. The account owner can resume it",
+  },
+  key_not_allowed: {
+    ar: "هذا العمل ليس من صلاحيات المفتاح",
+    en: "This key is not allowed to do that",
+  },
+  address_not_allowed: {
+    ar: "هذا المفتاح لا يعمل من هذا السيرفر",
+    en: "This key does not work from this server address",
+  },
+  merchant_stopped: {
+    ar: "الحساب متوقف، فلا تُنشأ شحنات جديدة. تواصل معنا",
+    en: "The account is stopped, so no new shipments can be created. Please contact us",
+  },
+  forbidden: {
+    ar: "الطلب مرفوض. المفتاح يُستعمل من سيرفر، لا من صفحة يراها الزبون",
+    en: "Refused. Use the key from a server, never from a page customers can open",
+  },
+  rate_limited: {
+    ar: "طلبات كثيرة. حاول بعد دقيقة",
+    en: "Too many requests. Try again in a minute",
+  },
+  busy: { ar: "ضغط مؤقت. حاول بعد دقيقة", en: "Busy right now. Try again in a minute" },
+  bad_request: { ar: "الطلب غير صحيح", en: "The request could not be read" },
+  internal: {
+    ar: "حدث خطأ عندنا. أعد الطلب نفسه، فلا يتكرر",
+    en: "Something failed on our side. Send the same request again: it will not be duplicated",
+  },
+} as const satisfies Record<string, ErrorText>;
+export type ApiErrorCode = keyof typeof API_ERRORS;
+export const isApiErrorCode = (code: string): code is ApiErrorCode =>
+  Object.hasOwn(API_ERRORS, code);
+
+/** قُبلت الشحنة، وفيها ما يستحق أن يُراجع */
+export const API_WARNINGS = {
+  already_exists: {
+    ar: "رقم الطلب هذا مرسل سابقاً، وهذه شحنته الأولى كما هي",
+    en: "This reference was sent before. This is the first shipment, unchanged",
+  },
+  area_unknown: {
+    ar: "لم نعرف المنطقة. يحددها موظفنا، وعندها تُحسب الأجرة",
+    en: "We could not tell the area. Our staff will set it, and then the fee",
+  },
+  declared_value_advised: {
+    ar: "المبلغ أكثر من ضعف معتادك. أرسل قيمة البضاعة قبل الاستلام",
+    en: "The amount is over twice your usual. Send declared_value before pickup",
+  },
+  below_fee: { ar: "المبلغ أقل من أجرة التوصيل", en: "The amount is below the delivery fee" },
+  possible_duplicate: {
+    ar: "للزبون نفسه شحنة بالمبلغ نفسه خلال يوم",
+    en: "The same customer has a shipment for the same amount within a day",
+  },
+  unknown_fields: {
+    ar: "في الطلب حقول لا نعرفها ولم نحفظها",
+    en: "The request has fields we do not know and did not keep",
+  },
+} as const satisfies Record<string, ErrorText>;
+export type ApiWarningCode = keyof typeof API_WARNINGS;

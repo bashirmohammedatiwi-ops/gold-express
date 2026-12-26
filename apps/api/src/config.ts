@@ -19,6 +19,11 @@ const schema = z.object({
     .url()
     .transform((v) => new URL(v).origin)
     .optional(),
+  /** عنوان واجهة الربط كما يكتبه مبرمج التاجر. فارغ يعني أنها على عنوان النظام نفسه */
+  API_ORIGIN: z
+    .url()
+    .transform((v) => new URL(v).origin)
+    .optional(),
   PORT: z.coerce.number().int().default(4000),
   HOST: z.string().default("127.0.0.1"),
   /** ملفات تنتظر أصحابها. مجلد واحد تشترك به السيرفرات */

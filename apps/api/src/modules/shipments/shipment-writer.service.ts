@@ -30,7 +30,8 @@ const ADDRESS_FIELDS = [
   "recipientPhone2",
 ];
 
-const UNPRICED: ShipmentPatch = {
+/** بلا منطقة لا أجرة، ولا فرع توصيل */
+export const UNPRICED: ShipmentPatch = {
   areaId: null,
   destinationBranchId: null,
   fee: null,

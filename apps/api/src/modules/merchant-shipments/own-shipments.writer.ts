@@ -15,7 +15,7 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events, ShipmentHappening } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
 import { shipmentsOfMember } from "../../lib/scope.ts";
-import { insertShipment, placeOf, senderOf } from "../shipments/new-shipment.ts";
+import { insertShipment, type NewFields, placeOf, senderOf } from "../shipments/new-shipment.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
 import {
   forTimeline,
@@ -24,6 +24,7 @@ import {
   type ShipmentPatch,
   type ShipmentRow,
 } from "../shipments/shipment-row.ts";
+import { UNPRICED } from "../shipments/shipment-writer.service.ts";
 import { viewOwnShipment } from "./own-shipment-view.ts";
 
 export class OwnShipmentsWriter {
@@ -63,7 +64,18 @@ export class OwnShipmentsWriter {
       { id: requestId, operation: "create" },
     );
     if (existing) return viewOwnShipment(tx, member, existing);
-    const sender = await this.#sender(tx, member, fields.storeId);
+    const row = await this.insertIn(tx, member, fields, meta);
+    await completeRequest(tx, requestId, row.id);
+    return viewOwnShipment(tx, member, row.number);
+  }
+
+  async insertIn(
+    tx: Tx,
+    member: Member,
+    { storeId, ...fields }: NewFields & { storeId: number | null },
+    meta: RequestMeta,
+  ): Promise<ShipmentRow> {
+    const sender = await this.#sender(tx, member, storeId);
     const row = await inOwnWords(
       insertShipment(tx, sender, fields, {
         memberId: member.id,
@@ -72,9 +84,8 @@ export class OwnShipmentsWriter {
       }),
     );
     await this.#tell(tx, { type: "create", at: row.createdAt, before: null, after: row });
-    await completeRequest(tx, requestId, row.id);
     await log(tx, meta, member, "own_shipment.created", row);
-    return viewOwnShipment(tx, member, row.number);
+    return row;
   }
 
   edit(
@@ -84,33 +95,40 @@ export class OwnShipmentsWriter {
     meta: RequestMeta,
   ): Promise<OwnShipment> {
     return this.#db.asMember(member, async (tx) => {
-      const row = await lockNew(tx, member, number);
-      const isMoved = fields.areaId !== row.areaId || fields.governorate !== row.governorate;
-      const patch: ShipmentPatch = {
-        ...fields,
-        // بأسعار لحظة الإنشاء، فلا يمس سعر جديد شحنة قديمة
-        ...(isMoved &&
-          (await inOwnWords(placeOf(tx, row, fields.areaId, fields.governorate, row.createdAt)))),
-      };
-      const diff = changes(row, patch);
-      if (!diff) return viewOwnShipment(tx, member, number);
-      await this.#save(tx, member, row, patch, {
-        type: "edit",
-        details: forTimeline(diff),
-      });
-      await log(tx, meta, member, "own_shipment.edited", row);
+      await this.editIn(tx, member, number, () => fields, meta);
       return viewOwnShipment(tx, member, number);
     });
   }
 
+  /** fieldsFrom تقرأ الشحنة وهي مقفلة، لمن يرسل ما تغيّر وحده */
+  async editIn(
+    tx: Tx,
+    member: Member,
+    number: string,
+    fieldsFrom: (row: ShipmentRow) => Partial<NewFields> | Promise<Partial<NewFields>>,
+    meta: RequestMeta,
+  ): Promise<void> {
+    const row = await lockNew(tx, member, number);
+    const fields = await fieldsFrom(row);
+    const patch = { ...fields, ...(await pricedAgain(tx, row, fields)) };
+    const diff = changes(row, patch);
+    if (!diff) return;
+    await this.#save(tx, member, row, patch, { type: "edit", details: forTimeline(diff) });
+    await log(tx, meta, member, "own_shipment.edited", row);
+  }
+
   cancel(member: Member, number: string, meta: RequestMeta): Promise<OwnShipment> {
     return this.#db.asMember(member, async (tx) => {
-      const row = await lockNew(tx, member, number);
-      const patch = { status: "cancelled", statusChangedAt: new Date() } as const;
-      await this.#save(tx, member, row, patch, { type: "cancel", note: "ألغاها التاجر" });
-      await log(tx, meta, member, "own_shipment.cancelled", row);
+      await this.cancelIn(tx, member, number, meta);
       return viewOwnShipment(tx, member, number);
     });
+  }
+
+  async cancelIn(tx: Tx, member: Member, number: string, meta: RequestMeta): Promise<void> {
+    const row = await lockNew(tx, member, number);
+    const patch = { status: "cancelled", statusChangedAt: new Date() } as const;
+    await this.#save(tx, member, row, patch, { type: "cancel", note: "ألغاها التاجر" });
+    await log(tx, meta, member, "own_shipment.cancelled", row);
   }
 
   async #save(
@@ -147,6 +165,17 @@ export class OwnShipmentsWriter {
     const { merchantId } = member;
     return senderOf(tx, eq(merchants.id, merchantId), { merchantId, storeId });
   }
+}
+
+/** أجرتها في مكانها الجديد، بأسعار لحظة الإنشاء، فلا يمس سعر جديد شحنة قديمة */
+async function pricedAgain(
+  tx: Tx,
+  row: ShipmentRow,
+  { areaId = row.areaId, governorate = row.governorate }: Partial<NewFields>,
+): Promise<ShipmentPatch> {
+  if (areaId === row.areaId && governorate === row.governorate) return {};
+  if (areaId === null) return UNPRICED;
+  return inOwnWords(placeOf(tx, row, areaId, governorate, row.createdAt));
 }
 
 /** القاعدة لا تقفل للتاجر إلا ما لم نستلمه، فالغائب عن القفل إما ليس له وإما فات وقته */

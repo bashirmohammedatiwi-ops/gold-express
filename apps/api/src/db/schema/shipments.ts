@@ -60,6 +60,8 @@ export const shipments = pgTable(
     recipientPhone2: text("recipient_phone2"),
     governorate: text("governorate", { enum: GOVERNORATE_CODES }).notNull(),
     areaId: integer("area_id").references(() => areas.id),
+    /** اسم المنطقة كما كتبه نظام التاجر ولم نعرفه. اختيار موظفنا لها يُحفظ للمرة القادمة */
+    areaText: text("area_text"),
     address: text("address").notNull(),
 
     codAmount: amount("cod_amount").notNull(),
@@ -156,7 +158,12 @@ export const shipments = pgTable(
       columns: [t.createdByMember, t.merchantId],
       foreignColumns: [merchantMembers.id, merchantMembers.merchantId],
     }),
-    uniqueIndex("shipments_merchant_reference").on(t.merchantId, t.reference),
+    // متجران لتاجر واحد قد يبدأ ترقيم طلباتهما من الرقم نفسه. بلا رقم لا قيد
+    uniqueIndex("shipments_merchant_reference").on(
+      t.merchantId,
+      sql`coalesce(${t.storeId}, 0)`,
+      t.reference,
+    ),
     index("shipments_reference_idx").on(t.reference),
     index("shipments_phone_idx").on(t.recipientPhone),
     index("shipments_phone2_idx")

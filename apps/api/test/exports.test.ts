@@ -361,7 +361,10 @@ describe("لكل مكان ملفاه", () => {
     const { paths } = (await w.call(null, "GET", "/api/openapi.json")).json() as {
       paths: Record<string, object>;
     };
-    const read = Object.keys(paths).filter((path) => "get" in (paths[path] ?? {}));
+    // `/v1` تقرؤه أنظمة التجار لا الناس، وصاحب النظام يرى البيانات نفسها في تطبيقه وينزّلها منه
+    const read = Object.keys(paths).filter(
+      (path) => "get" in (paths[path] ?? {}) && !path.startsWith("/v1/"),
+    );
     const exported = read.filter((path) => path.startsWith("/api/exports/"));
     const shown = read.filter((path) => !exported.includes(path));
     const files = { ...FILES, ...MEMBER_FILES };

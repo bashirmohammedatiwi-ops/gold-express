@@ -1,7 +1,7 @@
 /** مفاتيح ربط أنظمة التجار. بصمة المفتاح وحدها محفوظة */
 import { KEY_MODES, KEY_WORK_NAMES } from "@dahab/shared";
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, pgTable, text } from "drizzle-orm/pg-core";
+import { check, date, foreignKey, index, integer, pgTable, text } from "drizzle-orm/pg-core";
 import { createdAt, instant } from "./columns.ts";
 import { merchantMembers } from "./merchant-team.ts";
 import { merchants } from "./merchants.ts";
@@ -25,6 +25,11 @@ export const merchantKeys = pgTable(
     addresses: text("addresses").array().notNull(),
     pausedAt: instant("paused_at"),
     lastUsedAt: instant("last_used_at"),
+    /** كم شحنة أنشأ في يومه الأخير. قفزة مفاجئة توقفه مؤقتاً */
+    countedDay: date("counted_day"),
+    createdThatDay: integer("created_that_day").notNull().default(0),
+    /** أعاده صاحبه في هذا اليوم وهو يعرف العدد، فلا يتوقف فيه ثانية */
+    trustedDay: date("trusted_day"),
     createdAt: createdAt(),
   },
   (t) => [

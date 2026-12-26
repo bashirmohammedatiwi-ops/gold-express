@@ -76,6 +76,11 @@ export async function holdRaised(tx: Tx, file: HandoverFile): Promise<string[]> 
   return held;
 }
 
+/** لم نستلمها بعد، ولن نستلمها حتى يوافق المدير على قيمتها */
+export const waitsApproval = async (tx: Tx, row: ShipmentRow): Promise<boolean> =>
+  row.status === "new" &&
+  (await elevated(tx, () => unapprovedValue(tx, { branchId: row.originBranchId }, row))) !== null;
+
 /** وافق المدير على هذه القيمة أو أكثر. إذا رفعها التاجر بعدها يُسأل من جديد */
 const isApproved = async (tx: Tx, shipmentId: number, value: number): Promise<boolean> =>
   (await tx.$count(

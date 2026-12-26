@@ -1,0 +1,29 @@
+/** ما تفعله الواجهة بالشحنات. للمفتاح الحقيقي تنفيذ وللتجريبي آخر، والمسارات لا تعرف الفرق */
+import type {
+  ApiShipment,
+  ApiShipmentEdit,
+  ApiShipmentInput,
+  ApiShipmentPage,
+} from "@dahab/shared";
+import type { RequestMeta } from "../../lib/actor.ts";
+import type { Member } from "../../lib/member.ts";
+import type { Label } from "../labels/label-data.ts";
+
+export interface ApiShipments {
+  /** isNew خطأ إذا أُرسل رقم الطلب من قبل، والشحنة عندها هي الأولى */
+  create: (
+    member: Member,
+    input: ApiShipmentInput,
+    meta: RequestMeta,
+  ) => Promise<{ isNew: boolean; shipment: ApiShipment }>;
+  get: (member: Member, number: string) => Promise<ApiShipmentPage>;
+  search: (member: Member, reference: string) => Promise<ApiShipment[]>;
+  edit: (
+    member: Member,
+    number: string,
+    input: ApiShipmentEdit,
+    meta: RequestMeta,
+  ) => Promise<ApiShipment>;
+  cancel: (member: Member, number: string, meta: RequestMeta) => Promise<ApiShipment>;
+  label: (member: Member, number: string) => Promise<Label>;
+}

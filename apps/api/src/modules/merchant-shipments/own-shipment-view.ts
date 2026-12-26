@@ -128,7 +128,7 @@ const postponedTo = ({ details }: EventRow): string =>
     ? `موعدها ${formatDate(details.postponedTo)}`
     : "تغير موعدها";
 
-async function stepsOf(tx: Tx, row: ShipmentRow): Promise<OwnShipmentStep[]> {
+export async function stepsOf(tx: Tx, row: ShipmentRow): Promise<OwnShipmentStep[]> {
   const events = await tx
     .select({
       event: shipmentEvents,

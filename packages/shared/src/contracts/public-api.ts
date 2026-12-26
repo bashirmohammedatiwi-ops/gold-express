@@ -1,0 +1,176 @@
+/**
+ * واجهة الربط /v1، كما يراها مبرمج التاجر. لا يُحذف حقل ولا يتغير معناه بعد نشره:
+ * التغيير الجذري يأتي بنسخة جديدة، وتبقى هذه سنة على الأقل.
+ */
+import { z } from "zod";
+import type { ApiErrorCode } from "../api-errors.ts";
+import { GOVERNORATE_CODES } from "../governorates.ts";
+import { amountProblem, OWN_NEED_CODES, valueProblem } from "../merchant-shipment.ts";
+import { FAILURE_REASON_CODES, STATUSES } from "../shipment.ts";
+import { governorateNamed } from "../written-place.ts";
+import { id, optionalText, text } from "./fields.ts";
+import { shipmentCreateBody } from "./shipments.ts";
+
+/** خطأ برمزه. النص بلغتيه من API_ERRORS */
+const problem = (code: ApiErrorCode, path: string[] = []) =>
+  ({ code: "custom", message: code, params: { api: code }, path }) as const;
+
+const province = z.string().transform((name, ctx) => {
+  const code = governorateNamed(name);
+  if (code) return code;
+  ctx.addIssue(problem("unknown_province"));
+  return z.NEVER;
+});
+
+const sent = shipmentCreateBody.shape;
+const place = { province, area: optionalText(120), area_id: id.nullable() };
+const changeable = {
+  name: sent.recipientName,
+  phone: sent.recipientPhone,
+  phone2: sent.recipientPhone2,
+  ...place,
+  address: sent.address,
+  cod_amount: sent.codAmount,
+  declared_value: sent.declaredValue,
+  pieces: sent.pieces,
+  description: sent.description,
+  notes: sent.notes,
+  allow_open: sent.allowOpen,
+};
+
+interface Amounts {
+  cod_amount: number;
+  declared_value: number | null;
+}
+export function apiAmountsProblem({
+  cod_amount: cod,
+  declared_value: value,
+}: Amounts): { field: keyof Amounts; code: ApiErrorCode } | null {
+  if (amountProblem(cod)) return { field: "cod_amount", code: "invalid_amount" };
+  if (!valueProblem(cod, value)) return null;
+  const code =
+    value === null
+      ? "declared_value_required"
+      : value < cod || value === 0
+        ? "declared_value_too_low"
+        : "invalid_amount";
+  return { field: "declared_value", code };
+}
+
+/** خمسة حقول تكفي: رقم الطلب والهاتف والمحافظة والعنوان والمبلغ */
+export const apiShipmentBody = z
+  .object({
+    /** رقم الطلب في نظام التاجر. إرساله مرتين يعيد الشحنة الأولى */
+    reference: text(60),
+    store_id: id.nullable().default(null),
+    ...changeable,
+    name: changeable.name.default(null),
+    phone2: changeable.phone2.default(null),
+    area: place.area.default(null),
+    area_id: place.area_id.default(null),
+    declared_value: changeable.declared_value.default(null),
+    pieces: changeable.pieces.default(1),
+    description: changeable.description.default(null),
+    notes: changeable.notes.default(null),
+    /** غيابه: قاعدة الحساب */
+    allow_open: changeable.allow_open.optional(),
+  })
+  .superRefine((shipment, ctx) => {
+    const wrong = apiAmountsProblem(shipment);
+    if (wrong) ctx.addIssue(problem(wrong.code, [wrong.field]));
+  });
+export type ApiShipmentInput = z.output<typeof apiShipmentBody>;
+
+export const API_BATCH = 100;
+/** كل شحنة تُفحص وحدها، فلا تفشل الدفعة كلها */
+export const apiBatchBody = z.object({
+  shipments: z.array(z.record(z.string(), z.unknown())).min(1).max(API_BATCH),
+});
+/** ما لا يُرسل لا يتغير */
+export const apiShipmentEditBody = z.object(changeable).partial();
+export type ApiShipmentEdit = z.output<typeof apiShipmentEditBody>;
+
+export const apiQuoteBody = z.object({
+  store_id: id.nullable().default(null),
+  province,
+  area: place.area.default(null),
+  area_id: place.area_id.default(null),
+});
+
+const texts = { message: z.string(), message_en: z.string() };
+export const apiErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    ...texts,
+    fields: z.array(z.object({ field: z.string(), code: z.string(), ...texts })),
+  }),
+});
+export type ApiErrorBody = z.infer<typeof apiErrorSchema>;
+
+const apiAreaSchema = z.object({
+  id,
+  name: z.string(),
+  province: z.string(),
+  province_code: z.enum(GOVERNORATE_CODES),
+});
+export const apiAreasSchema = z.object({ items: z.array(apiAreaSchema) });
+export const apiQuoteSchema = z.object({ fee: z.number().int(), area: apiAreaSchema });
+
+export const apiShipmentSchema = z.object({
+  number: z.string(),
+  reference: z.string().nullable(),
+  store_id: id.nullable(),
+  status: z.enum(STATUSES),
+  status_text: z.string(),
+  /** في طريقها إليك، أو رجعت */
+  is_returning: z.boolean(),
+  /** ما توقفت عليه وينتظر جوابك */
+  needs: z.enum(OWN_NEED_CODES).nullable(),
+  /** قيمتها عالية، ولا تُستلم حتى يوافق مدير الفرع */
+  pending_approval: z.boolean(),
+  name: z.string().nullable(),
+  phone: z.string(),
+  phone2: z.string().nullable(),
+  province: z.string(),
+  province_code: z.enum(GOVERNORATE_CODES),
+  area: z.object({ id, name: z.string() }).nullable(),
+  address: z.string(),
+  cod_amount: z.number().int(),
+  declared_value: z.number().int().nullable(),
+  /** null إذا لم تُعرف المنطقة بعد، أو لا يرى المفتاح الأجرة */
+  fee: z.number().int().nullable(),
+  pieces: z.number().int(),
+  description: z.string().nullable(),
+  notes: z.string().nullable(),
+  allow_open: z.boolean(),
+  failure_reason: z.enum(FAILURE_REASON_CODES).nullable(),
+  failure_text: z.string().nullable(),
+  postponed_to: z.string().nullable(),
+  tracking_url: z.string(),
+  label_url: z.string(),
+  created_at: z.string(),
+  status_changed_at: z.string(),
+  warnings: z.array(z.object({ code: z.string(), ...texts })),
+});
+export type ApiShipment = z.infer<typeof apiShipmentSchema>;
+export const apiShipmentPageSchema = apiShipmentSchema.extend({
+  timeline: z.array(z.object({ at: z.string(), text: z.string() })),
+});
+export type ApiShipmentPage = z.infer<typeof apiShipmentPageSchema>;
+
+export const apiBatchSchema = z.object({
+  created: z.number().int(),
+  refused: z.number().int(),
+  /** بترتيب ما أُرسل. واحد من الاثنين فقط */
+  results: z.array(
+    z.object({
+      reference: z.string().nullable(),
+      shipment: apiShipmentSchema.nullable(),
+      error: apiErrorSchema.shape.error.nullable(),
+    }),
+  ),
+});
+export type ApiBatch = z.infer<typeof apiBatchSchema>;
+
+export const apiSearchQuery = z.object({ reference: text(60) });
+export const apiSearchSchema = z.object({ items: z.array(apiShipmentSchema) });

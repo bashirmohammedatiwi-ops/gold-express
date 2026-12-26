@@ -1,4 +1,4 @@
-import { errorSchema } from "@dahab/shared";
+import { apiErrorSchema, errorSchema } from "@dahab/shared";
 import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
@@ -42,7 +42,8 @@ async function registerPlugins(app: App) {
   app.addHook("onRoute", (route) => {
     const { schema } = route;
     if (!schema || schema.hide) return;
-    schema.response = { ...(schema.response ?? {}), "4xx": errorSchema, "5xx": errorSchema };
+    const shape = route.url.startsWith("/v1/") ? apiErrorSchema : errorSchema;
+    schema.response = { ...(schema.response ?? {}), "4xx": shape, "5xx": shape };
   });
 }
 

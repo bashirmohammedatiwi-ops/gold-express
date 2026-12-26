@@ -1,0 +1,171 @@
+/** شحنات الواجهة: إنشاء واحدة أو دفعة، وقراءتها وتعديلها وإلغاؤها وملصقها */
+import {
+  type ApiBatch,
+  type ApiShipmentInput,
+  apiBatchBody,
+  apiBatchSchema,
+  apiSearchQuery,
+  apiSearchSchema,
+  apiShipmentBody,
+  apiShipmentEditBody,
+  apiShipmentPageSchema,
+  apiShipmentSchema,
+  isShipmentNumber,
+} from "@dahab/shared";
+import type { FastifyRequest } from "fastify";
+import { z } from "zod";
+import type { Config } from "../../config.ts";
+import type { Db } from "../../db/client.ts";
+import { metaOf } from "../../http/guards.ts";
+import type { App } from "../../http/module.ts";
+import { sendLabels } from "../labels/label-file.ts";
+import { countCreated } from "../merchant-keys/unusual-use.ts";
+import { type ApiGuard, keyOf } from "./api-guard.ts";
+import { ApiProblem, asProblem, bodyOf, problemOf } from "./api-problem.ts";
+import { warningsOf } from "./api-shipment-view.ts";
+import type { ApiShipments } from "./api-shipments.ts";
+import { noteOf } from "./request-log.ts";
+
+interface Needs {
+  db: Db;
+  config: Config;
+  shipments: ApiShipments;
+}
+const numberParam = z.object({ number: z.string() });
+/** يُحفظ من الدفعة هذا العدد في الوقت نفسه، فتبقى اتصالات القاعدة لغيرها */
+const AT_ONCE = 4;
+const BATCH_BYTES = 512 * 1024;
+
+export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments }: Needs): void {
+  v1.post(
+    "/shipments",
+    {
+      onRequest: guard("shipments.create"),
+      bodyLimit: BATCH_BYTES,
+      // الواحدة والدفعة شكلان لمسار واحد، فيُفحص كل منهما في مكانه برسالة تخصه
+      validatorCompiler: () => (value: unknown) => ({ value }),
+      schema: {
+        body: z.union([apiShipmentBody, apiBatchBody]),
+        response: { 200: z.union([apiBatchSchema, apiShipmentSchema]), 201: apiShipmentSchema },
+      },
+    },
+    async (request, reply) => {
+      const sent: unknown = request.body;
+      if (typeof sent === "object" && sent !== null && "shipments" in sent) {
+        return createBatch(request, sent);
+      }
+      const { isNew, shipment } = await createOne(request, sent);
+      if (isNew) await countCreated(db, keyOf(request).member, 1);
+      return reply.status(isNew ? 201 : 200).send(shipment);
+    },
+  );
+
+  async function createOne(request: FastifyRequest, sent: unknown) {
+    const { member } = keyOf(request);
+    const input = readShipment(sent);
+    request.apiNote = noteOf({ reference: input.reference, phone: input.phone });
+    const made = await shipments.create(member, input, metaOf(request));
+    const { number } = made.shipment;
+    request.apiNote = noteOf({ reference: input.reference, number, phone: input.phone });
+    if (!hasUnknownFields(sent)) return made;
+    const warnings = [...made.shipment.warnings, ...warningsOf(["unknown_fields"])];
+    return { ...made, shipment: { ...made.shipment, warnings } };
+  }
+
+  /** كل واحدة في معاملتها، فتُحفظ الصحيحة ويعود سبب كل مرفوضة */
+  async function createBatch(request: FastifyRequest, sent: object): Promise<ApiBatch> {
+    const list = apiBatchBody.safeParse(sent);
+    if (!list.success) throw new ApiProblem(422, "batch_size", "shipments");
+    const results: ApiBatch["results"] = [];
+    let created = 0;
+    const waiting = [...list.data.shipments.entries()];
+    const work = async () => {
+      for (let next = waiting.shift(); next; next = waiting.shift()) {
+        const [index, one] = next;
+        const reference = typeof one.reference === "string" ? one.reference : null;
+        try {
+          const { isNew, shipment } = await createOne(request, one);
+          if (isNew) created += 1;
+          results[index] = { reference, shipment, error: null };
+        } catch (error) {
+          const problem = asProblem(error, request);
+          results[index] = { reference, shipment: null, error: bodyOf(problem).error };
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: AT_ONCE }, work));
+    const refused = results.filter(({ error }) => error !== null).length;
+    request.apiNote = `دفعة ${results.length}، ورُفض منها ${refused}`;
+    await countCreated(db, keyOf(request).member, created);
+    return { created, refused, results };
+  }
+
+  v1.get(
+    "/shipments",
+    {
+      onRequest: guard("shipments.read"),
+      schema: { querystring: apiSearchQuery, response: { 200: apiSearchSchema } },
+    },
+    async (request) => ({
+      items: await shipments.search(keyOf(request).member, request.query.reference),
+    }),
+  );
+  v1.get(
+    "/shipments/:number",
+    {
+      onRequest: guard("shipments.read"),
+      schema: { params: numberParam, response: { 200: apiShipmentPageSchema } },
+    },
+    async (request) => shipments.get(keyOf(request).member, numberIn(request.params)),
+  );
+  v1.patch(
+    "/shipments/:number",
+    {
+      onRequest: guard("shipments.create"),
+      schema: {
+        params: numberParam,
+        body: apiShipmentEditBody,
+        response: { 200: apiShipmentSchema },
+      },
+    },
+    async (request) => {
+      const number = numberIn(request.params);
+      return shipments.edit(keyOf(request).member, number, request.body, metaOf(request));
+    },
+  );
+  v1.post(
+    "/shipments/:number/cancel",
+    {
+      onRequest: guard("shipments.create"),
+      schema: { params: numberParam, response: { 200: apiShipmentSchema } },
+    },
+    async (request) =>
+      shipments.cancel(keyOf(request).member, numberIn(request.params), metaOf(request)),
+  );
+  v1.get(
+    "/shipments/:number/label",
+    {
+      onRequest: guard("shipments.create", "shipments.handover"),
+      schema: { params: numberParam },
+    },
+    async (request, reply) => {
+      const label = await shipments.label(keyOf(request).member, numberIn(request.params));
+      return sendLabels(reply, [label], config);
+    },
+  );
+}
+
+function readShipment(sent: unknown): ApiShipmentInput {
+  const read = apiShipmentBody.safeParse(sent);
+  if (!read.success) throw problemOf(read.error.issues, sent);
+  return read.data;
+}
+
+const KNOWN = new Set(Object.keys(apiShipmentBody.shape));
+const hasUnknownFields = (sent: unknown): boolean =>
+  typeof sent === "object" && sent !== null && Object.keys(sent).some((key) => !KNOWN.has(key));
+
+function numberIn({ number }: z.output<typeof numberParam>): string {
+  if (!isShipmentNumber(number)) throw new ApiProblem(404, "not_found");
+  return number;
+}

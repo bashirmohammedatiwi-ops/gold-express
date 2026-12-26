@@ -67,7 +67,13 @@ export async function placeOf(
   return { ...priced, areaId, destinationBranchId: area.branchId };
 }
 
-type Fields = Omit<z.output<typeof shipmentCreateBody>, "requestId" | "merchantId" | "storeId">;
+export type NewFields = Omit<
+  z.output<typeof shipmentCreateBody>,
+  "requestId" | "merchantId" | "storeId"
+> & {
+  /** اسم المنطقة كما كتبه نظام التاجر، إذا لم نعرفها */
+  areaText?: string | null;
+};
 /** أحدهما فقط: موظف عندنا، أو موظف التاجر */
 interface Creator {
   actorId?: string;
@@ -79,7 +85,7 @@ interface Creator {
 export async function insertShipment(
   tx: Tx,
   sender: Sender,
-  fields: Fields,
+  fields: NewFields,
   { branchId, ...by }: Creator,
 ): Promise<ShipmentRow> {
   const createdAt = new Date();
