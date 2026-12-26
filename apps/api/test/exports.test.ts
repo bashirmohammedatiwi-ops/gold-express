@@ -8,6 +8,8 @@ import {
   cashTransfers,
   charges,
   handovers,
+  openingFiles,
+  openings,
   payouts,
 } from "../src/db/schema/index.ts";
 import { type Cell, sheet, UNTIL_COUNTED } from "../src/exports/document.ts";
@@ -37,6 +39,7 @@ const FILES: Record<string, string> = {
   "/api/prices": "prices",
   "/api/price-requests": "price-requests",
   "/api/regions": "regions",
+  "/api/openings/{id}/rows": "opening-rows",
   "/api/roles": "roles",
   "/api/shipments": "shipments",
   "/api/shipments/{number}": "shipment",
@@ -157,6 +160,9 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/ticket-counts": "أرقام على أزرار القائمة",
   "/api/tickets/{id}/colleagues": "أسماء للاختيار",
   "/api/urgent-words": "كلمات قليلة، وتغييراتها في سجل التغييرات",
+  "/api/openings": "سطر لكل فرع انتقل، وكل خطوة فيه في سجل التدقيق",
+  "/api/openings/{id}": "خطوات ليلة واحدة تتغير كل دقيقة، وأسطرها في ملف opening-rows",
+  "/api/openings/templates/{kind}": "هو ملف",
   "/api/health": "فحص للسيرفر",
   "/api/auth/me": "حساب المستخدم نفسه",
   "/api/auth/sessions": "أجهزة المستخدم نفسه",
@@ -242,6 +248,20 @@ const openTransfer = () =>
       .values({ kind: "remit", branchId: w.najaf.id, status: "approved" })
       .returning();
     return row?.id;
+  });
+
+const openOpening = () =>
+  w.db.asSystem(async (tx) => {
+    const [row] = await tx
+      .insert(openings)
+      .values({ branchId: w.najaf.id, startedBy: najafManager.id })
+      .returning();
+    if (!row) throw new Error("no opening");
+    await tx.insert(openingFiles).values({
+      ...{ openingId: row.id, kind: "shipments", name: "ملف.xlsx" },
+      ...{ uploadedBy: najafManager.id, uploadedByName: "مدير" },
+    });
+    return row.id;
   });
 
 const openHandover = () =>
@@ -455,6 +475,7 @@ describe("لكل مكان ملفاه", () => {
     );
     queries["cash-closing"] = `&id=${closingId}`;
     queries.payout = `&id=${await openPayout()}`;
+    queries["opening-rows"] = `&kind=shipments&id=${await openOpening()}`;
     queries["cash-transfer"] = `&id=${await openTransfer()}`;
     queries.handover = `&id=${await openHandover()}`;
     queries["box-moves"] = `&branchId=${branchId}`;

@@ -27,7 +27,13 @@ export type Who = Signer | null;
 export interface NewCase
   extends Pick<
     Values,
-    "shipmentId" | "closingId" | "transferId" | "boxCheckId" | "merchantId" | "otherBranchId"
+    | "shipmentId"
+    | "closingId"
+    | "transferId"
+    | "boxCheckId"
+    | "openingId"
+    | "merchantId"
+    | "otherBranchId"
   > {
   kind: CaseKind;
   /** null لما يحدث في الإدارة العامة */

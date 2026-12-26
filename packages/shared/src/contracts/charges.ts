@@ -1,6 +1,7 @@
 /** تحميل موظف مبلغاً: من فتح الإجراء حتى آخر قسط */
 import { z } from "zod";
 import {
+  CHARGE_FAULT_CODES,
   CHARGE_GROUND_CODES,
   CHARGE_STAGE_CODES,
   CHARGE_STEP_CODES,
@@ -14,7 +15,7 @@ const money = amount.min(250, "أقل مبلغ 250 د.ع");
 export const chargeBody = z.object({
   /** من يُحمّل. في نقص النقد صاحبه وحده */
   userId: z.uuid("اختر موظفاً"),
-  ground: z.enum(CHARGE_GROUND_CODES, "اختر ما ثبت عليه"),
+  ground: z.enum(CHARGE_FAULT_CODES, "اختر ما ثبت عليه"),
   /** ما حدث ودليله، كما يصل الموظف */
   reason: why,
 });

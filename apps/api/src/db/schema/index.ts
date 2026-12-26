@@ -27,6 +27,7 @@ export * from "./merchant-keys.ts";
 export * from "./merchant-team.ts";
 export * from "./merchants.ts";
 export * from "./modules.ts";
+export * from "./openings.ts";
 export * from "./organization.ts";
 export * from "./parties.ts";
 export * from "./partners.ts";

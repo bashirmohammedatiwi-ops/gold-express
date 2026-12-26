@@ -16,6 +16,7 @@ export const FEE_SOURCES = [
   "partner_agreement",
   "price_list",
   "general",
+  "old_system",
 ] as const;
 export type FeeSource = (typeof FEE_SOURCES)[number];
 export const FEE_SOURCE_LABELS: Record<FeeSource, string> = {
@@ -24,6 +25,7 @@ export const FEE_SOURCE_LABELS: Record<FeeSource, string> = {
   partner_agreement: "سعر متفق عليه مع شريكه",
   price_list: "قائمة أسعار",
   general: "السعر العام",
+  old_system: "كما كانت في النظام القديم",
 };
 
 /** سعر قائمة أو سعر عام. fee = null ينهيه، فيرجع النظام إلى المستوى التالي */

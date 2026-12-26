@@ -12,6 +12,8 @@ interface CashDifference {
     | { closingId: number }
     | { transferId: number }
     | { boxCheckId: number }
+    /** صندوق أو مندوب ليلة نقل فرعه من النظام القديم */
+    | { openingId: number }
     /** أُلغي تسليمها بعد أن وصل نقدها، فبقي أمانة لصاحبه */
     | { shipmentId: number };
   branchId: number | null;

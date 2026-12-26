@@ -65,6 +65,10 @@ export const PERMISSION_LABELS = {
   "compensations.approve": "الموافقة على التعويض ضمن حد الدرجة",
   "exports.approve": "الموافقة على تنزيل فوق حد اليوم",
   "exports.phones": "تنزيل هواتف الزبائن كاملة، بسبب مكتوب",
+  "openings.prepare": "تحضير نقل فرع من النظام القديم: ملفاته وعدّه",
+  "openings.sign": "توقيع دفعة نقل فرعه",
+  "openings.check": "أرقام الإدارة واتصالاتها في نقل الفروع",
+  "openings.approve": "الموافقة على نقل فرع وإلغاؤه",
   "system.manage": "إدارة الأدوار وتشغيل الأقسام الاختيارية",
 } as const;
 export type Permission = keyof typeof PERMISSION_LABELS;
@@ -102,6 +106,10 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   "compensations.approve",
   "exports.approve",
   "exports.phones",
+  "openings.prepare",
+  "openings.sign",
+  "openings.check",
+  "openings.approve",
 ];
 
 export interface PermissionHolder {

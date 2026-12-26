@@ -1,0 +1,250 @@
+/** ملفات النقل: كل رفع يُفحص مع بقية الدفعة ولا يدخل منه شيء، وحسابات التجار تُنشأ من ملفهم */
+import {
+  OPENING_LIMITS,
+  type OpeningFields,
+  type OpeningFileKind,
+  type OpeningMerchants,
+  type OpeningRow,
+  placeKey,
+  readOpeningFile,
+  shipmentNumber,
+} from "@dahab/shared";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
+import { merchants, openingFiles, openingRows, type openings } from "../../db/schema/index.ts";
+import type { Actor, RequestMeta } from "../../lib/actor.ts";
+import { writeAudit } from "../../lib/audit.ts";
+import { AppError, forbidden, invalidField } from "../../lib/errors.ts";
+import { TableReader } from "../../lib/tables/table-reader.ts";
+import { MerchantsService } from "../merchants/merchants.service.ts";
+import { StoresService, storesOf } from "../merchants/stores.service.ts";
+import { checkOpening } from "./opening-check.ts";
+import { type FileRow, readableRows, saveProblems } from "./opening-rows.ts";
+import { rejudgeScans } from "./opening-scans.ts";
+import {
+  labelOf,
+  lockDraft,
+  oneAtATime,
+  openingFor,
+  saveOpening,
+  UNSIGNED,
+} from "./opening-store.ts";
+
+type Row = OpeningRow<OpeningFileKind>;
+
+export class OpeningFiles {
+  readonly #db: Db;
+  readonly #reader = new TableReader();
+  readonly #merchants: MerchantsService;
+  readonly #stores: StoresService;
+
+  constructor(db: Db) {
+    this.#db = db;
+    this.#merchants = new MerchantsService(db);
+    this.#stores = new StoresService(db);
+  }
+
+  /** ملف جديد يحل محل الذي قبله من نوعه */
+  async receive(
+    actor: Actor,
+    { id, kind }: { id: number; kind: OpeningFileKind },
+    { bytes, name }: { bytes: Buffer; name: string },
+    meta: RequestMeta,
+  ): Promise<void> {
+    await this.#db.asActor(actor, (tx) => openingFor(tx, actor, id));
+    const rows = rowsIn(kind, await this.#reader.lines(bytes));
+    await this.#db.asActor(actor, async (tx) => {
+      await oneAtATime(tx);
+      const opening = await lockDraft(tx, actor, id);
+      if (opening.figuresBy === actor.id) {
+        throw forbidden("أدخلت أرقام المطابقة لهذا الفرع، فيرفع ملفاته غيرك");
+      }
+      await elevated(tx, async () => {
+        const numbers = await numbersOf(tx, id, kind);
+        await tx
+          .delete(openingFiles)
+          .where(and(eq(openingFiles.openingId, id), eq(openingFiles.kind, kind)));
+        await tx.insert(openingFiles).values({
+          ...{ openingId: id, kind, name },
+          ...{ uploadedBy: actor.id, uploadedByName: actor.fullName },
+        });
+        await insertRows(tx, { openingId: id, kind, rows, numbers });
+        await recheck(tx, opening);
+      });
+      await saveOpening(tx, id, { ...UNSIGNED, missingDecision: null, missingDecidedBy: null });
+      await writeAudit(tx, meta, {
+        ...{ actor, action: "opening.uploaded", branchId: opening.branchId },
+        entity: await labelOf(tx, opening),
+        after: { file: name, rows: rows.length },
+      });
+    });
+  }
+
+  /**
+   * حساب لكل تاجر في الملف ليس له حساب، ومتاجره. كل واحد وحده: من تعذّر يعود سببه، ومن أُنشئ
+   * يُعرف بعدها برقمه أو هاتفه فلا يتكرر.
+   */
+  async createMerchants(actor: Actor, id: number, meta: RequestMeta): Promise<OpeningMerchants> {
+    const { branchId, rows } = await this.#db.asActor(actor, async (tx) => {
+      const opening = await openingFor(tx, actor, id);
+      const { merchants: rows } = await elevated(tx, () => readableRows(tx, id));
+      return { branchId: opening.branchId, rows };
+    });
+    const refused: OpeningMerchants["refused"] = [];
+    const isNew = new Set<number>();
+    for (const row of rows) {
+      try {
+        const merchant = await this.#merchantOf(actor, branchId, row, meta);
+        if (merchant.isNew) isNew.add(merchant.id);
+        await this.#addStore(actor, branchId, merchant.id, row, meta);
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        refused.push({ line: row.line, message: error.message });
+      }
+    }
+    await this.#db.asActor(actor, async (tx) => {
+      await oneAtATime(tx);
+      const opening = await lockDraft(tx, actor, id);
+      await elevated(tx, () => recheck(tx, opening));
+      await writeAudit(tx, meta, {
+        ...{ actor, action: "opening.merchants_created", branchId },
+        entity: await labelOf(tx, opening),
+        after: { created: isNew.size, refused: refused.length },
+      });
+    });
+    return { created: isNew.size, refused };
+  }
+
+  async #merchantOf(
+    actor: Actor,
+    branchId: number,
+    { fields: { oldNumber, name, phone, store, address } }: FileRow<"merchants">,
+    meta: RequestMeta,
+  ): Promise<{ id: number; isNew: boolean }> {
+    const find = () =>
+      this.#db.asSystem((tx) =>
+        tx
+          .select()
+          .from(merchants)
+          .where(sql`${merchants.oldNumber} = ${oldNumber} or ${merchants.phone} = ${phone}`),
+      );
+    const known = (await find()).toSorted(
+      (a, b) => Number(b.oldNumber === oldNumber) - Number(a.oldNumber === oldNumber),
+    )[0];
+    if (known && known.branchId !== branchId) {
+      throw new AppError(409, "merchant_elsewhere", "حساب هذا الهاتف في فرع آخر");
+    }
+    const id =
+      known?.id ??
+      (
+        await this.#merchants.create(
+          actor,
+          {
+            name,
+            phone,
+            branchId,
+            address: store ? null : address,
+            goodsType: null,
+            allowOpen: false,
+          },
+          meta,
+        )
+      ).id;
+    await this.#db.asSystem((tx) =>
+      tx
+        .update(merchants)
+        .set({ oldNumber })
+        .where(and(eq(merchants.id, id), isNull(merchants.oldNumber))),
+    );
+    return { id, isNew: !known };
+  }
+
+  async #addStore(
+    actor: Actor,
+    branchId: number,
+    merchantId: number,
+    { fields: { store: name, address } }: FileRow<"merchants">,
+    meta: RequestMeta,
+  ): Promise<void> {
+    if (name === null) return;
+    const his = await this.#db.asActor(actor, (tx) => storesOf(tx, merchantId));
+    if (his.some((store) => placeKey(store.name) === placeKey(name))) return;
+    await this.#stores.create(actor, merchantId, { name, branchId, address }, meta);
+  }
+}
+
+function rowsIn(kind: OpeningFileKind, lines: string[][]): Row[] {
+  const read = readOpeningFile(kind, lines);
+  if ("missing" in read) {
+    throw invalidField("file", `لا يوجد عمود «${read.missing}». استعمل القالب كما هو`);
+  }
+  const { rows } = read;
+  if (rows.length > OPENING_LIMITS.rows) {
+    const most = OPENING_LIMITS.rows.toLocaleString("en");
+    throw invalidField("file", `في الملف أكثر من ${most} سطر`);
+  }
+  return rows;
+}
+
+/** رقم كل شحنة عندنا، ليبقى لها إذا رُفع الملف مرة أخرى: قد يكون ملصقها طُبع */
+async function numbersOf(tx: Tx, openingId: number, kind: OpeningFileKind) {
+  if (kind !== "shipments") return new Map<string, string>();
+  const rows = await tx
+    .select({ old: openingRows.oldNumber, number: openingRows.number })
+    .from(openingRows)
+    .where(and(eq(openingRows.openingId, openingId), eq(openingRows.kind, kind)));
+  return new Map(rows.flatMap(({ old, number }) => (old && number ? [[old, number]] : [])));
+}
+
+interface NewRows {
+  openingId: number;
+  kind: OpeningFileKind;
+  rows: Row[];
+  numbers: Map<string, string>;
+}
+async function insertRows(tx: Tx, { openingId, kind, rows, numbers }: NewRows): Promise<void> {
+  const oldNumber = ({ fields }: Row) =>
+    kind === "shipments" || kind === "dues" || kind === "disputes"
+      ? ((fields as OpeningFields["dues"] | null)?.oldNumber ?? null)
+      : null;
+  const wanted = kind === "shipments" ? rows.filter((row) => oldNumber(row) !== null) : [];
+  const unnamed = wanted.filter((row) => !numbers.has(oldNumber(row) ?? ""));
+  const { rows: next } = await tx.execute<{ n: string }>(
+    sql`select nextval('shipment_number_seq') as n from generate_series(1, ${unnamed.length}::int)`,
+  );
+  for (const [index, row] of unnamed.entries()) {
+    numbers.set(oldNumber(row) ?? "", shipmentNumber(Number(next[index]?.n)));
+  }
+  const values = rows.map((row) => ({
+    ...{ line: row.line, cells: row.cells, fields: row.fields, problem: row.problem },
+    old_number: oldNumber(row),
+    number: numbers.get(oldNumber(row) ?? "") ?? null,
+  }));
+  await tx.execute(sql`
+    insert into opening_rows (opening_id, kind, line, cells, fields, problem, old_number, number)
+    select ${openingId}, ${kind}, line, cells, fields, problem, old_number, number
+    from jsonb_to_recordset(${JSON.stringify(values)}::jsonb) as v (line integer, cells jsonb,
+      fields jsonb, problem text, old_number text, number text)`);
+}
+
+/** كل تغيير في ملف قد يصلح سطراً في غيره أو يفسده، فتُفحص الدفعة كلها */
+export async function recheck(tx: Tx, opening: typeof openings.$inferSelect): Promise<void> {
+  const { rows } = await checkOpening(tx, opening, await readableRows(tx, opening.id));
+  await saveProblems(tx, opening.id, rows);
+  await rejudgeScans(tx, opening.id);
+}
+
+/** بعد 90 يوماً من الفتح أو الإلغاء، وبعد أن تُغلق آخر قضية منه: فيها هواتف زبائن وأرصدة تجار */
+const KEPT_DAYS = 90;
+export const deleteOldFiles = (db: Db): Promise<void> =>
+  db.asSystem(async (tx) => {
+    const { rows } = await tx.execute<{ id: number }>(sql`
+      update openings o set files_deleted_at = now()
+      where o.files_deleted_at is null and o.approved_at is not null
+        and greatest(o.approved_at, o.cancelled_at) < now() - make_interval(days => ${KEPT_DAYS})
+        and not exists (select 1 from cases c where c.closed_at is null and (c.opening_id = o.id
+          or c.shipment_id in (select shipment_id from moved_shipments where opening_id = o.id)))
+      returning o.id`);
+    const ids = rows.map(({ id }) => id);
+    if (ids.length > 0) await tx.delete(openingFiles).where(inArray(openingFiles.openingId, ids));
+  });

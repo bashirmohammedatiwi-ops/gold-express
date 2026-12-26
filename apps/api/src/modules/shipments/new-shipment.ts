@@ -1,9 +1,9 @@
 /** إضافة شحنة: من أين تخرج، وكم أجرتها. الطريق نفسه من لوحتنا ومن تطبيق التاجر */
 import { type shipmentCreateBody, shipmentNumber } from "@dahab/shared";
-import { and, eq, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { onlyRow, type Tx } from "../../db/client.ts";
-import { areas, merchants, shipments, stores } from "../../db/schema/index.ts";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { areas, branches, merchants, shipments, stores } from "../../db/schema/index.ts";
 import { newToken } from "../../lib/crypto.ts";
 import { invalidField } from "../../lib/errors.ts";
 import { priceShipment } from "../prices/pricing.ts";
@@ -59,12 +59,26 @@ export async function placeOf(
     throw invalidField("areaId", "المنطقة ليست من هذه المحافظة");
   }
   const { merchantId, storeId, priceListId, originBranchId } = sender;
+  await assertOneIsHere(tx, originBranchId, area.branchId);
   const priced = await priceShipment(tx, {
     ...{ merchantId, storeId, priceListId, originBranchId },
     area,
     at,
   });
   return { ...priced, areaId, destinationBranchId: area.branchId };
+}
+
+/** شحنة بين فرعين لم ينتقلا تبقى كلها في نظامهما القديم */
+async function assertOneIsHere(tx: Tx, from: number, to: number): Promise<void> {
+  const waiting = await elevated(tx, () =>
+    tx
+      .select({ id: branches.id })
+      .from(branches)
+      .where(and(inArray(branches.id, [from, to]), branches.isHandoverOnly)),
+  );
+  if (waiting.length === new Set([from, to]).size) {
+    throw invalidField("areaId", "الفرعان لم ينتقلا بعد. تُسجل هذه الشحنة في نظامهما القديم");
+  }
 }
 
 export type NewFields = Omit<

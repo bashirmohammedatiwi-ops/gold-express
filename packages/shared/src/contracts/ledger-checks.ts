@@ -15,6 +15,7 @@ export const LEDGER_CHECKS = {
   deposits: "كل أمانة زبون لها قضية مفتوحة",
   compensations: "مصروف التعويض يساوي ما دخل مستحق التجار",
   in_transit: "كل نقد في الطريق له نقل أو دفعة باسم حاملها",
+  openings: "ما دخل كل فرع يوم نقله هو ما وافقت عليه الإدارة",
   boxes: "كل صندوق يساوي آخر جرد مع حركاته بعده",
 } as const;
 export type LedgerCheckCode = keyof typeof LEDGER_CHECKS;

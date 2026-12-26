@@ -21,17 +21,25 @@ import { holdCourier } from "../courier-days/duty.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, payeeOf, recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { followOldDue, wasReturnCharged } from "./old-dues.ts";
 
 export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise<void> {
   switch (happening.type) {
     case "deliver":
     case "force_deliver":
-      return recordDelivery(tx, happening);
+      await recordDelivery(tx, happening);
+      return followOldDue(tx, happening, "ended");
     case "correct_delivery":
     case "cancel_delivery":
-      return undoDelivery(tx, happening);
+      await undoDelivery(tx, happening);
+      return followOldDue(tx, happening, "open");
     case "return_to_merchant":
-      return chargeReturn(tx, happening);
+      await chargeReturn(tx, happening);
+      return followOldDue(tx, happening, "ended");
+    case "declare_lost":
+      return followOldDue(tx, happening, "ended");
+    case "recover":
+      return followOldDue(tx, happening, "open");
     default:
       return;
   }
@@ -228,7 +236,7 @@ const voidDue = (tx: Tx, id: number, values: { voidAt: Date; payoutId?: null }) 
 async function chargeReturn(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { after, at } = happening;
   // قسم من شحنة سُلّمت، وأجرتها دُفعت
-  if (after.splitFromId !== null) return;
+  if (after.splitFromId !== null || (await wasReturnCharged(tx, after))) return;
   const fee = await returnFeeOf(tx, after);
   if (fee === 0) return;
   await lockMerchantMoney(tx, after.merchantId);

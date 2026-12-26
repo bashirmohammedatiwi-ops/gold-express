@@ -597,6 +597,10 @@ enum Permission {
   compensationsApprove('compensations.approve'),
   exportsApprove('exports.approve'),
   exportsPhones('exports.phones'),
+  openingsPrepare('openings.prepare'),
+  openingsSign('openings.sign'),
+  openingsCheck('openings.check'),
+  openingsApprove('openings.approve'),
   systemManage('system.manage'),
   unknown('');
   const Permission(this.code);

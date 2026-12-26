@@ -287,7 +287,7 @@ function branchOf({ id, branchId }: ChargeRow): number {
 }
 
 /** 31 كانون الثاني بعد شهر آخر يوم في شباط */
-function monthsAfter(from: Date, count: number): Date {
+export function monthsAfter(from: Date, count: number): Date {
   const next = new Date(from);
   next.setUTCMonth(next.getUTCMonth() + count);
   if (next.getUTCDate() !== from.getUTCDate()) next.setUTCDate(0);

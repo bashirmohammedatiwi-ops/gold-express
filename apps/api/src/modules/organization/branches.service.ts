@@ -41,6 +41,7 @@ const describeBranch = (b: BranchRow, region: string | null) => ({
   phone: b.phone,
   address: b.address,
   isActive: b.isActive,
+  isHandoverOnly: b.isHandoverOnly,
 });
 
 /** الفروع مع مديرها وعدد موظفيها */
@@ -56,6 +57,7 @@ export function selectBranches(tx: Tx, where: SQL | undefined): Promise<Branch[]
       phone: branches.phone,
       address: branches.address,
       isActive: branches.isActive,
+      isHandoverOnly: branches.isHandoverOnly,
       managerName: sql<string | null>`(select ${users.fullName} from ${users}
         where ${users.branchId} = ${branches.id} and ${holdersOf("users.write")}
           and ${users.isActive} order by ${users.createdAt} limit 1)`,

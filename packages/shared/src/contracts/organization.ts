@@ -25,8 +25,14 @@ export const branchCreateBody = z.object({
   regionId: id.nullable(),
   phone: contactPhone,
   address: optionalText(300),
+  /** ما زال على النظام القديم: يستلم هنا ما يأتيه من فرع انتقل، ويسلّمه */
+  isHandoverOnly: z.boolean().default(false),
 });
-export const branchUpdateBody = branchCreateBody.extend({ isActive: z.boolean() }).partial();
+/** ينتهي «يستلم ويسلّم فقط» يوم يُوافق على نقله، لا بضغطة */
+export const branchUpdateBody = branchCreateBody
+  .omit({ isHandoverOnly: true })
+  .extend({ isActive: z.boolean() })
+  .partial();
 
 export const branchSchema = z.object({
   id,
@@ -38,6 +44,7 @@ export const branchSchema = z.object({
   phone: z.string().nullable(),
   address: z.string().nullable(),
   isActive: z.boolean(),
+  isHandoverOnly: z.boolean(),
   managerName: z.string().nullable(),
   staffCount: z.number().int(),
 });

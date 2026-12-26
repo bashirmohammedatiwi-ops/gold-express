@@ -137,6 +137,8 @@ export function openingLineProblem(line: OpeningLine): string | null {
   if (openNet !== null) {
     if (net > 0) return "شحنتها لا تزال مفتوحة، فلا يستحق عنها شيئاً بعد";
     if (-net !== openNet) return `دُفعت قبل تسليمها، فيجب أن يساوي الخصم صافيها ${openNet}`;
+    // تدخل شحنتها ويقف مالها عند التسليم إلى أن يُعرف
+    if (!isSigned) return "قبضها التاجر ولم يوقّع. اكتبها في قائمة الخلاف";
     return null;
   }
   if (hasNumber && net !== cash - fee) return "الصافي لا يساوي المبلغ ناقص الأجرة";

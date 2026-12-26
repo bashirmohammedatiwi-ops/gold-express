@@ -498,6 +498,13 @@
       "when": 1798311777260,
       "tag": "0070_old_system",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798312480365,
+      "tag": "0071_openings",
+      "breakpoints": true
     }
   ]
 }

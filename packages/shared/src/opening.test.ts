@@ -133,6 +133,7 @@ describe("حالات تبويب «نقل البيانات»", () => {
     expect(openingLineProblem(open)).toMatch(/لا تزال مفتوحة/);
     expect(openingLineProblem({ ...open, net: -55_000 })).toBeNull();
     expect(openingLineProblem({ ...open, net: -50_000 })).toMatch(/55000/);
+    expect(openingLineProblem({ ...open, net: -55_000, isSigned: false })).toMatch(/الخلاف/);
     const balance = { ...line, cash: 0, fee: 0, net: 300_000, hasNumber: false };
     expect(openingLineProblem(balance)).toBeNull();
     expect(openingLineProblem({ ...balance, isSigned: false })).toMatch(/توقيع/);

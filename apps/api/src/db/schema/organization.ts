@@ -22,6 +22,8 @@ export const branches = pgTable(
     phone: text("phone"),
     address: text("address"),
     isActive: boolean("is_active").notNull().default(true),
+    /** لا يزال على النظام القديم: يستلم ويسلّم هنا ما طرفه الآخر فرع انتقل، لا غيره */
+    isHandoverOnly: boolean("is_handover_only").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

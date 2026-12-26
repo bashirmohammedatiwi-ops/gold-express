@@ -1,0 +1,146 @@
+/** فرع كربلاء ينتقل من النظام القديم: ناسه، وملفاته، وخطوات ليلته. كل البيانات وهمية */
+import {
+  type Opening,
+  type OpeningFileKind,
+  type OpeningScan,
+  openingTemplate,
+} from "@dahab/shared";
+import writeXlsxFile from "write-excel-file/node";
+import { createBranchWork } from "./branch-work.ts";
+import { ORIGIN } from "./world.ts";
+
+export type Night = Awaited<ReturnType<typeof createNight>>;
+type Line = Record<string, string | number>;
+
+/** قيمة كل عمود في كل ملف، ويُكتب في الاختبار ما يهمه وحده */
+const FIELDS = {
+  merchants: ["oldNumber", "name", "phone", "store", "address"],
+  staff: ["name", "phone", "job"],
+  shipments: [
+    ...["oldNumber", "merchant", "store", "phone", "name", "province", "area", "address", "cash"],
+    ...[
+      "fee",
+      "pieces",
+      "place",
+      "courier",
+      "direction",
+      "visits",
+      "returnFeeCharged",
+      "createdOn",
+    ],
+  ],
+  dues: ["merchant", "oldNumber", "reason", "day", "cash", "fee", "net", "paper"],
+  disputes: ["merchant", "oldNumber", "reason", "day", "cash", "fee", "net"],
+} as const satisfies Record<OpeningFileKind, readonly string[]>;
+
+const USUAL: Record<OpeningFileKind, Line> = {
+  merchants: {},
+  staff: { job: "مندوب" },
+  shipments: {
+    ...{ phone: "07701234567", name: "أم حسين", province: "البصرة", area: "العشار" },
+    ...{ address: "قرب الجسر", cash: 60_000, fee: 5_000, place: "المخزن", createdOn: "20/12/2026" },
+  },
+  dues: { day: "15/12/2026", paper: "7" },
+  disputes: { day: "15/12/2026" },
+};
+
+export async function createNight() {
+  const b = await createBranchWork();
+  const { admin } = b.cookies;
+  const { id: branchId } = await b.must<{ id: number }>(admin, "POST", "/api/branches", {
+    ...{ code: "KRB", name: "كربلاء", governorate: "karbala", regionId: null },
+    ...{ phone: null, address: null, isHandoverOnly: true },
+  });
+  const add = (role: string) => b.addPerson(role, "branch", { branchId });
+  const people = {
+    accountant: await add("accountant"),
+    manager: await add("branch_manager"),
+    store: await add("operations"),
+    courier: await add("courier"),
+    absent: await add("courier"),
+    office: await b.addPerson("accountant", "company"),
+    approver: await b.addPerson("hq_admin", "company"),
+  };
+  const cookies = {} as Record<keyof typeof people, string>;
+  for (const [name, person] of Object.entries(people)) {
+    cookies[name as keyof typeof people] = await b.signIn(person);
+  }
+
+  const start = async () =>
+    (await b.must<Opening>(cookies.accountant, "POST", "/api/openings", { branchId })).id;
+  const fileOf = (kind: OpeningFileKind, lines: Line[]) => {
+    const rows = [
+      openingTemplate(kind).headers,
+      ...lines.map((line) =>
+        FIELDS[kind].map((field) => String({ ...USUAL[kind], ...line }[field] ?? "")),
+      ),
+    ];
+    return writeXlsxFile(
+      rows.map((cells) => cells.map((value) => ({ value, type: String }))),
+    ).toBuffer();
+  };
+  const send = async (id: number, kind: OpeningFileKind, lines: Line[], by = cookies.accountant) =>
+    b.app.inject({
+      ...{ method: "PUT", url: `/api/openings/${id}/files/${kind}?name=x.xlsx` },
+      ...{ payload: await fileOf(kind, lines), cookies: { dahab_session: by } },
+      headers: { origin: ORIGIN, "content-type": "application/octet-stream" },
+    });
+  const upload = async (id: number, kind: OpeningFileKind, lines: Line[]): Promise<Opening> => {
+    const res = await send(id, kind, lines);
+    if (res.statusCode !== 200) throw new Error(res.body);
+    return res.json();
+  };
+  const step = (
+    by: keyof typeof people,
+    id: number,
+    path: string,
+    body?: object,
+    method = "POST",
+  ) => b.must<Opening>(cookies[by], method, `/api/openings/${id}/${path}`, body);
+  const get = (id: number, by: keyof typeof people = "approver") =>
+    b.must<Opening>(cookies[by], "GET", `/api/openings/${id}`);
+  const scan = (code: string, courierId: string | null = null, by = cookies.store, at = branchId) =>
+    b.must<OpeningScan>(by, "POST", "/api/opening-scans", { code, courierId, branchId: at });
+
+  /** صندوق المحاسب: يعدّه أمام موظف المخزن، والإدارة تكتب رقم الدفتر قبل أن ترى العدّ */
+  const countBox = async (id: number, counted: number, booked: number) => {
+    const { id: userId } = people.accountant;
+    await step("accountant", id, "count", { counted });
+    await step("store", id, `counts/${userId}/witness`, { counted });
+    await step("office", id, `counts/${userId}/booked`, { booked }, "PUT");
+  };
+  /** أرقام الإدارة مطابقة للفرع، والتجار أكدوا أرصدتهم */
+  const agree = async (id: number, figures: { merchants: number; held: number }) => {
+    let now = await step("office", id, "figures", { ...figures, hasOwnRecords: true }, "PUT");
+    for (const { merchantId, result } of now.calls) {
+      if (result !== null) continue;
+      const body = { result: "confirmed", note: null };
+      now = await step("office", id, `calls/${merchantId}`, body, "PUT");
+    }
+    return now;
+  };
+  const sign = (id: number) => step("manager", id, "sign", { nothingOnTheWay: true });
+  const approve = (id: number) => step("approver", id, "approve");
+
+  /** دفتر الفرع كما يقرؤه الناس */
+  const ledgerOf = async (
+    kind: string,
+    owner: Partial<Record<"user" | "merchant", number | string>> = {},
+  ) => {
+    const { rows } = await b.owner.query(
+      `select coalesce(sum(balance), 0)::int as sum from accounts where kind = $1
+         and ($2::uuid is null or user_id = $2) and ($3::int is null or merchant_id = $3)
+         and (branch_id is null or branch_id = $4)`,
+      [kind, owner.user ?? null, owner.merchant ?? null, branchId],
+    );
+    return Number(rows[0].sum);
+  };
+  const merchantAt = async (oldNumber: string): Promise<number> =>
+    (await b.owner.query("select id from merchants where old_number = $1", [oldNumber])).rows[0]
+      ?.id;
+
+  return {
+    ...{ b, branchId, people, cookies, start, send, upload, step, get, scan },
+    ...{ countBox, agree, sign, approve, ledgerOf, merchantAt },
+  };
+}

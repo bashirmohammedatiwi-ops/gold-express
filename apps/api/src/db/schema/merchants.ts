@@ -40,6 +40,8 @@ export const merchants = pgTable(
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
     name: text("name").notNull(),
     phone: text("phone").notNull().unique(),
+    /** رقمه في النظام القديم إذا نُقل منه. به تُعرف شحناته وأرصدته في ملفات النقل */
+    oldNumber: text("old_number").unique(),
     /** الفرع الذي سجّله، وهو من يحاسبه */
     branchId: integer("branch_id")
       .notNull()

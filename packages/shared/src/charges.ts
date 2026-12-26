@@ -6,10 +6,15 @@
 import type { Allowance } from "./deadlines.ts";
 import type { Line } from "./money.ts";
 
-export const CHARGE_GROUNDS = {
+export const CHARGE_FAULTS = {
   gross_negligence: "إهمال جسيم",
   deliberate: "تعمد",
 } as const;
+export type ChargeFault = keyof typeof CHARGE_FAULTS;
+export const CHARGE_FAULT_CODES = Object.keys(CHARGE_FAULTS) as [ChargeFault, ...ChargeFault[]];
+
+/** ومنها ما لا إجراء فيه: دين وقّع عليه قبل نقل فرعه من النظام القديم */
+export const CHARGE_GROUNDS = { ...CHARGE_FAULTS, signed_debt: "دين وقّع عليه" } as const;
 export type ChargeGround = keyof typeof CHARGE_GROUNDS;
 export const CHARGE_GROUND_CODES = Object.keys(CHARGE_GROUNDS) as [ChargeGround, ...ChargeGround[]];
 

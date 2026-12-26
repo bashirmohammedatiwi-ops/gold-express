@@ -1,6 +1,6 @@
 "use client";
 
-import { type CaseDetail, type CasePerson, CHARGE_GROUNDS } from "@dahab/shared";
+import { type CaseDetail, type CasePerson, CHARGE_FAULTS } from "@dahab/shared";
 import { useState } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import { Dialog, FormActions, fieldErrors, Notice, SelectField, TextArea } from "@/components/ui";
@@ -49,7 +49,7 @@ export function OpenChargeDialog({ item, onClose }: { item: CaseDetail; onClose:
           error={errors.ground}
         >
           <ChooseOption />
-          <LabelOptions labels={CHARGE_GROUNDS} />
+          <LabelOptions labels={CHARGE_FAULTS} />
         </SelectField>
         <TextArea
           label="ما حدث، ودليله"
