@@ -32,6 +32,8 @@ export const ACCOUNTS = {
   compensation_expense: { label: "تعويضات", side: "debit", owner: "branch" },
   bad_debt_expense: { label: "ديون لا تُسترد", side: "debit", owner: "branch" },
   compensation_recovery: { label: "استرداد التعويضات", side: "credit", owner: "branch" },
+  /** مقابل ما نُقل من النظام القديم. يزيد بما عندنا وينقص بما علينا، وليس ربحاً ولا خسارة */
+  opening_balance: { label: "أرصدة افتتاحية", side: "credit", owner: "branch" },
 } as const satisfies Record<string, AccountRule>;
 export type AccountKind = keyof typeof ACCOUNTS;
 export const ACCOUNT_KINDS = Object.keys(ACCOUNTS) as [AccountKind, ...AccountKind[]];
@@ -93,6 +95,10 @@ export const ENTRY_KINDS = {
   advance_repaid: "تسديد سلفة من مستحق التاجر",
   advance_cash: "تسديد سلفة نقداً",
   advance_written_off: "شطب سلفة لا تُسترد",
+  opening: "رصيد افتتاحي",
+  opening_cancelled: "إلغاء دفعة نقل",
+  opening_corrected: "تصحيح رصيد افتتاحي",
+  old_branch_cash: "نقد من عمل النظام القديم",
 } as const;
 export type EntryKind = keyof typeof ENTRY_KINDS;
 export const ENTRY_KIND_CODES = Object.keys(ENTRY_KINDS) as [EntryKind, ...EntryKind[]];
@@ -107,8 +113,13 @@ export const DUE_KINDS = [
   "fee_refund",
   "compensation_returned",
   "advance_repaid",
+  "opening",
 ] as const;
 export type DueKind = (typeof DUE_KINDS)[number];
+
+/** رصيد قديم متوقف: لم تتأكد منه الإدارة، أو لم يجب التاجر، أو عن شحنة لم تنته بعد */
+export const OPENING_WAITS = ["office", "merchant", "shipment"] as const;
+export type OpeningWait = (typeof OPENING_WAITS)[number];
 
 export interface Delivery {
   merchantId: number;

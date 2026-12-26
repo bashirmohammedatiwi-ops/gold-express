@@ -97,6 +97,7 @@ export * from "./merchant-shipment.ts";
 export * from "./merchant-team.ts";
 export * from "./money.ts";
 export * from "./notes.ts";
+export * from "./opening.ts";
 export * from "./operations.ts";
 export * from "./partners.ts";
 export * from "./phone.ts";
