@@ -12,7 +12,7 @@ import {
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
-import { inBranches } from "../../lib/scope.ts";
+import { IS_OPEN, inBranches } from "../../lib/scope.ts";
 import type { OpeningPaper } from "../openings/papers/print-papers.ts";
 import { lineOf } from "../openings/papers/review-papers.ts";
 import { statementOf } from "./statement-store.ts";
@@ -50,7 +50,12 @@ export function statementPaper(db: Db, actor: Actor, merchantId: number): Promis
         })
         .from(movedShipments)
         .innerJoin(shipments, eq(shipments.id, movedShipments.shipmentId))
-        .where(and(eq(movedShipments.openingId, opening.id), eq(shipments.merchantId, merchantId)))
+        .where(
+          and(
+            ...[eq(movedShipments.openingId, opening.id), eq(shipments.merchantId, merchantId)],
+            IS_OPEN,
+          ),
+        )
         .orderBy(asc(shipments.id));
       // يُحذف ملفها بعد 90 يوماً، وتبقى الورقة بلا هذا الجزء
       const disputes = await tx

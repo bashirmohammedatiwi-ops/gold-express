@@ -29,7 +29,6 @@ const REVIEW = [
   "إذا وجدت خطأ فأخبر الفرع قبلها، ومعك ما يثبته.",
 ];
 const FINAL = [
-  "أوافق على هذا الرصيد كما هو مكتوب أعلاه.",
   "إذا وجدت خطأ لا توقّع. اعترض من تطبيق التاجر أو من الفرع خلال 30 يوماً. ما لا خلاف عليه يُدفع لك، وأخذه لا يُسقط اعتراضك.",
 ];
 
@@ -38,6 +37,9 @@ const printedLine = ({ label, day, cash, fee, net }: PaperLine) => ({
   // سطر بلا شحنة ليس له مبلغ ولا أجرة
   ...{ cash: cash === 0 ? "" : formatNumber(cash), fee: fee === 0 ? "" : formatNumber(fee) },
 });
+
+const mine = (balance: number) =>
+  `${balance < 0 ? "عليّ" : "لي"} ${formatNumber(Math.abs(balance))} د.ع`;
 
 const printed = (paper: OpeningPaper, printedAt: string) => {
   const { openedAt, balance } = paper;
@@ -49,13 +51,20 @@ const printed = (paper: OpeningPaper, printedAt: string) => {
   ];
   return {
     title: openedAt ? "كشف الرصيد من النظام القديم" : "مراجعة الرصيد قبل النقل",
-    ...{ about, owed: balance < 0 ? "عليك" : "لك", balance: formatNumber(Math.abs(balance)) },
+    ...{
+      name: paper.merchantName,
+      about,
+      owed: balance < 0 ? "عليك" : "لك",
+      balance: formatNumber(Math.abs(balance)),
+    },
     ...{ lines: paper.lines.map(printedLine), disputes: paper.disputes.map(printedLine) },
     shipments: paper.shipments.map(({ oldNumber, recipientName, cash, fee }) => ({
       ...{ number: oldNumber, recipient: recipientName ?? "" },
       ...{ cash: formatNumber(cash), fee: formatNumber(fee) },
     })),
-    ...{ terms: openedAt ? FINAL : REVIEW, signs: openedAt !== null },
+    terms: openedAt ? FINAL : REVIEW,
+    // بجانب التوقيع، فصورة هذه الصفحة وحدها تقول من وقّع وعلى أي مبلغ
+    agreed: openedAt && `أنا ${paper.merchantName}: أوافق على أن رصيدي يوم النقل ${mine(balance)}`,
   };
 };
 

@@ -64,6 +64,9 @@ test("كشف كل تاجر من ملفات الفرع، ثم كشفه الذي �
     lines: [{ label: "P-1", net: 200_000 }],
     disputes: [{ label: "سلفة قديمة", net: -25_000 }],
   });
+  // انتهت بعد النقل، فلا تُطبع مع ما لم ينتهِ
+  await n.b.owner.query("update shipments set status = 'delivered' where old_number = 'Y-2'");
+  expect((await statementPaper(n.b.db, signer, merchantId)).shipments).toEqual([]);
   // من لا رصيد له لا يوقّع على شيء
   expect(
     (await get(manager, `opening-statements/${await n.merchantAt("102")}/paper`)).statusCode,

@@ -60,17 +60,31 @@
   }
   block(above: 16pt, breakable: false, {
     for text in it.terms { block(above: 5pt, below: 5pt, text) }
-    if it.signs {
+    if it.agreed != none {
+      block(above: 14pt, text(11pt, weight: "bold", it.agreed))
       block(above: 18pt, grid(
-        columns: (1fr, 1fr, 1fr),
+        columns: (1fr, 1fr),
         column-gutter: 8mm,
-        blank("اسم التاجر"), blank("توقيعه"), blank("التاريخ"),
+        blank("توقيعه"), blank("التاريخ"),
       ))
     }
   })
 }
 
+// كل صفحة تقول لمن هي، وعلى أي رصيد، وكم صفحة معها
+#let starts = counter("merchant")
+#set page(footer: context {
+  let index = starts.get().first() - 1
+  let it = papers.at(index)
+  let first = locate(label("first-" + str(index))).page()
+  let last = locate(label("last-" + str(index))).page()
+  set text(8pt, fill: muted)
+  [#it.name، #it.owed #ltr(it.balance) د.ع #h(1fr) صفحة #(here().page() - first + 1) من #(last - first + 1)]
+})
+
 #for (index, it) in papers.enumerate() {
   if index > 0 { pagebreak() }
+  [#starts.step()#metadata(none)#label("first-" + str(index))]
   paper(it)
+  [#metadata(none)#label("last-" + str(index))]
 }
