@@ -35,12 +35,16 @@ export async function honest(schema: Schema, name = ""): Promise<unknown> {
 
 function textFor({ format, minLength = 0 }: Schema, name: string): string {
   if (/phone/i.test(name)) return "07701234567";
-  if (format === "uuid") return crypto.randomUUID();
+  if (format === "uuid") return nextUuid();
   if (format === "date") return new Date().toISOString().slice(0, 10);
   if (format === "date-time") return new Date().toISOString();
   if (format === "uri") return "https://shop.example.com/hook";
   return "نص الفحص ".repeat(Math.ceil(Math.max(minLength, 6) / 9)).trim();
 }
+
+let uuids = 0;
+/** أرقام لا تتكرر، وهي نفسها في كل تشغيل */
+const nextUuid = () => `00000000-0000-4000-8000-${String(uuids++).padStart(12, "0")}`;
 
 const deep = JSON.parse(`${"[".repeat(500)}${"]".repeat(500)}`);
 /** قيم تُسقط ما لا يفحص مدخله */

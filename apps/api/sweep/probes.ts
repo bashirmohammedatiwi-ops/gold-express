@@ -1,9 +1,9 @@
-/** خمس محاولات على كل مسار. ما لا يُمنع كما يجب يعود باسمه */
+/** ست محاولات على كل مسار. ما لا يُمنع كما يجب يعود باسمه */
 import { honest, spoiled } from "./bodies.ts";
 import { idNamed, urlsOf } from "./ids.ts";
 import { leaksIn } from "./leaks.ts";
 import { nameOf, type Operation, operations } from "./paths.ts";
-import { type Asked, ask, insider, outsider, powerless, stranger } from "./people.ts";
+import { type Asked, ask, crew, insider, outsider, powerless, stranger } from "./people.ts";
 
 export interface Finding {
   probe: string;
@@ -138,6 +138,33 @@ async function needed({ path, query }: Operation): Promise<string> {
     params.set(name, String((await idNamed(name)) ?? (await honest(schema, name))));
   }
   return params.size > 0 ? `${path}?${params}` : path;
+}
+
+/** أول رقم يراه، ثم يُجرّب عليه */
+const AT_MOST = 4;
+/**
+ * كل دور يعمل ما تسمح به شاشته. 500 تعني أن المسار سمح له والقاعدة منعته، فصلاحية أحدهما
+ * ليست صلاحية الآخر
+ */
+export async function everyRole(): Promise<Result> {
+  const findings: Finding[] = [];
+  let tried = 0;
+  const actions = operations.filter(({ door, path }) => door === "staff" && !LEAVES.test(path));
+  for (const worker of await crew()) {
+    for (const operation of actions) {
+      for (const url of (await urlsOf(operation)).slice(0, AT_MOST)) {
+        tried += 1;
+        const { statusCode } = await ask(worker, await asked(operation, url));
+        if (statusCode === 404) continue;
+        if (statusCode >= 500 && statusCode !== 503) {
+          const path = nameOf(operation);
+          findings.push({ probe: worker.name, path, what: String(statusCode) });
+        }
+        break;
+      }
+    }
+  }
+  return { tried, findings, unclear: [] };
 }
 
 const BAD_WORDS = [

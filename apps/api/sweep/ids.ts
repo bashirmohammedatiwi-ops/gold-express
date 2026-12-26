@@ -76,8 +76,10 @@ async function idsAfter(word: string): Promise<string[]> {
   const from = QUERIES[word] ?? (TABLES[word] && `select * from ${TABLES[word]}`);
   if (!from) return [];
   const { rows } = await owner.query<{ id: string }>(
-    `select t.id::text as id from (${from}) t
-     order by (to_jsonb(t) ->> 'merchant_id') = $1 desc nulls last, t.id desc limit $2`,
+    // بترتيب كتابتها لا بأرقامها: بعضها عشوائي، والفحص يجرب الأشياء نفسها في كل تشغيل
+    `select t.id::text as id
+     from (select row_number() over () as nth_written, one.* from (${from}) one) t
+     order by (to_jsonb(t) ->> 'merchant_id') = $1 desc nulls last, nth_written desc limit $2`,
     [String(busiest), TRIES],
   );
   const ids = rows.map(({ id }) => id);

@@ -3,13 +3,22 @@
  * إسقاطه. يبني شركة تجريبية على قاعدة وحدها، فلا يمس غيرها. يفشل إذا وجد باباً مفتوحاً.
  */
 import { app, owner } from "./company.ts";
-import { hostile, lists, outsiders, type Result, strangers, withoutPermission } from "./probes.ts";
+import {
+  everyRole,
+  hostile,
+  lists,
+  outsiders,
+  type Result,
+  strangers,
+  withoutPermission,
+} from "./probes.ts";
 
 const PROBES: Record<string, () => Promise<Result>> = {
   "بلا دخول أو من باب آخر": strangers,
   "بلا صلاحية": withoutPermission,
   "قوائم من مكان آخر": lists,
   "رقم ليس له": outsiders,
+  "كل دور بما يملك": everyRole,
   "طلب مؤذٍ": hostile,
 };
 const only = process.argv[2];

@@ -35,11 +35,16 @@ async function staff(name: string, userId: string): Promise<Visitor> {
 let phones = 0;
 const newPhone = () => `0789${String(1_000_000 + phones++)}`;
 
-async function hire(role: string, scope: string, branchId: string | null): Promise<string> {
+async function hire(
+  role: string,
+  scope: string,
+  branchId: string | null,
+  regionId: string | null = null,
+): Promise<string> {
   return one(
-    `insert into users (full_name, phone, role, scope, branch_id, must_change_password, mfa_enabled_at)
-     values ('زائر الفحص', $1, $2, $3, $4, false, now()) returning id`,
-    [newPhone(), role, scope, branchId],
+    `insert into users (full_name, phone, role, scope, branch_id, region_id, must_change_password, mfa_enabled_at)
+     values ('زائر الفحص', $1, $2, $3, $4, $5, false, now()) returning id`,
+    [newPhone(), role, scope, branchId, regionId],
   );
 }
 
@@ -143,6 +148,23 @@ export const insider: Doors = {
   ),
   key: await key("مفتاح التاجر نفسه", "store_manager", ALL_POWERS, busiest),
 };
+
+/** موظف في كل دور ومكان، حيث يعمل أكثر التجار شحنات */
+export async function crew(): Promise<Visitor[]> {
+  const { rows } = await owner.query<{ role: string; label: string; scope: string }>(
+    `select r.key as role, r.label, s.scope from roles r join role_scopes s on s.role = r.key
+     where r.is_staff and r.key not like 'sweep%' order by r.key, s.scope`,
+  );
+  const branchId = await one("select branch_id as id from merchants where id = $1", [busiest]);
+  const regionId = await one("select region_id as id from branches where id = $1", [branchId]);
+  const all: Visitor[] = [];
+  for (const { role, label, scope } of rows) {
+    const inBranch = scope === "branch" ? branchId : null;
+    const id = await hire(role, scope, inBranch, scope === "region" ? regionId : null);
+    all.push(await staff(label, id));
+  }
+  return all;
+}
 
 export interface Asked {
   method: Operation["method"];
