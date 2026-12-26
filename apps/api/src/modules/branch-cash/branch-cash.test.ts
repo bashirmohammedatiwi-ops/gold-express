@@ -155,10 +155,10 @@ describe("إقفال يوم الفرع", () => {
   test("فرع عمل أمس ولم يُقفل يظهر في رئيسية الإدارة، وفرع في عطلة لا يظهر", async () => {
     const unclosed = async (cookie: string) =>
       (await w.must<Overview>(cookie, "GET", "/api/overview")).unclosed;
+    const board = async () =>
+      (await w.must<BranchBoard>(treasurerCookie, "GET", "/api/overview/branches")).items;
     const ofBasra = async () =>
-      (await w.must<BranchBoard>(treasurerCookie, "GET", "/api/overview/branches")).items.find(
-        ({ id }) => id === w.basra.id,
-      )?.isYesterdayClosed;
+      (await board()).find(({ id }) => id === w.basra.id)?.isYesterdayClosed;
     await w.owner.query("delete from branch_days");
     expect(await unclosed(treasurerCookie)).toEqual({ count: 0, first: null });
     expect(await ofBasra()).toBeNull();
@@ -173,6 +173,8 @@ describe("إقفال يوم الفرع", () => {
       first: { id: w.basra.id, name: w.basra.name },
     });
     expect(await ofBasra()).toBe(false);
+    // ويسبق في اللوحة من عنده شحنات متأخرة
+    expect((await board())[0]?.id).toBe(w.basra.id);
     expect(await unclosed(w.cookies.store)).toBeNull();
 
     // من أقفل اليوم أقفل معه ما قبله

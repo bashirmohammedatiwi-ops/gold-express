@@ -178,7 +178,13 @@ export class DashboardService {
             isYesterdayClosed: isUnclosed === undefined ? null : !isUnclosed,
           };
         })
-        .sort((a, b) => b.late - a.late || a.name.localeCompare(b.name, "ar"));
+        // نقد أمس الذي لم يُجرد يسبق الشحنات المتأخرة
+        .sort(
+          (a, b) =>
+            Number(b.isYesterdayClosed === false) - Number(a.isYesterdayClosed === false) ||
+            b.late - a.late ||
+            a.name.localeCompare(b.name, "ar"),
+        );
       type Item = (typeof items)[number];
       const belongs: Record<BranchFilter, (item: Item) => boolean> = {
         all: () => true,
