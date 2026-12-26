@@ -1,5 +1,6 @@
 /** صاحب الحساب ومن ينوب عنه يضيفون موظفيهم ويغيّرون عملهم ويوقفونهم */
 import {
+  AUDIT_ACTIONS,
   coversAccount,
   DISCOUNT_PER_DAY,
   DISCOUNT_PER_SHIPMENT,
@@ -173,7 +174,7 @@ export class TeamService {
     });
   }
 
-  log(member: Member, { cursor }: z.output<typeof teamLogQuery>, size = PAGE) {
+  log(member: Member, { cursor, memberId }: z.output<typeof teamLogQuery>, size = PAGE) {
     return this.#db.asMember(member, async (tx) => {
       const rows = await tx
         .select()
@@ -182,6 +183,7 @@ export class TeamService {
           and(
             eq(auditLog.merchantId, member.merchantId),
             cursor ? lt(auditLog.id, cursor) : undefined,
+            memberId ? eq(auditLog.memberId, memberId) : undefined,
           ),
         )
         .orderBy(desc(auditLog.id))
@@ -189,8 +191,9 @@ export class TeamService {
       const page = pageOf(rows, (row) => row.id, size);
       return {
         ...page,
-        items: page.items.map(({ id, at, actorName, action, entityLabel, before, after }) => ({
-          ...{ id, at: at.toISOString(), actorName, action, entityLabel, before, after },
+        items: page.items.map(({ id, at, actorName, action, entityLabel }) => ({
+          ...{ id, at: at.toISOString(), actorName, action, entityLabel },
+          title: AUDIT_ACTIONS[action],
         })),
       };
     });

@@ -14,6 +14,11 @@ const schema = z.object({
   /** اتصالات القاعدة لكل سيرفر. مجموعها مع عدد السيرفرات يبقى تحت حد القاعدة */
   DB_POOL_SIZE: z.coerce.number().int().min(1).max(200).default(20),
   WEB_ORIGIN: z.url().transform((v) => new URL(v).origin),
+  /** عنوان تطبيق التاجر في المتصفح. فارغ يعني أنه على الهاتف فقط */
+  MERCHANT_ORIGIN: z
+    .url()
+    .transform((v) => new URL(v).origin)
+    .optional(),
   PORT: z.coerce.number().int().default(4000),
   HOST: z.string().default("127.0.0.1"),
   /** ملفات تنتظر أصحابها. مجلد واحد تشترك به السيرفرات */

@@ -7,7 +7,15 @@ import { auditLog, userSecrets, users } from "../src/db/schema/index.ts";
 import type { Actor } from "../src/lib/actor.ts";
 import { totpCode, totpStep } from "../src/lib/crypto.ts";
 import { OWNER_URL } from "./env.ts";
-import { actorOf, createWorld, ORIGIN, PASSWORD, type Person, type World } from "./world.ts";
+import {
+  actorOf,
+  createWorld,
+  MERCHANT_ORIGIN,
+  ORIGIN,
+  PASSWORD,
+  type Person,
+  type World,
+} from "./world.ts";
 
 let w: World;
 let admin: Person;
@@ -315,6 +323,25 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
       }),
     ).rejects.toThrow(/limited dahab_app account/);
   });
+});
+
+test("صفحة التاجر لا تكتب في لوحتنا، ولوحتنا لا تكتب في تطبيقه، والهاتف بلا عنوان صفحة", async () => {
+  const from = async (url: string, origin?: string) =>
+    (
+      await w.app.inject({
+        method: "POST",
+        url,
+        payload: {},
+        headers: origin ? { origin } : {},
+      })
+    ).statusCode;
+  const [ours, theirs] = ["/api/auth/login", "/api/merchant-app/auth/login"];
+  expect(await from(ours, MERCHANT_ORIGIN)).toBe(403);
+  expect(await from(theirs, ORIGIN)).toBe(403);
+  // وصل إلى الفحص التالي: الطلب ناقص
+  expect(await from(ours, ORIGIN)).toBe(422);
+  expect(await from(theirs, MERCHANT_ORIGIN)).toBe(422);
+  expect(await from(theirs)).toBe(422);
 });
 
 describe("مدخلات غريبة", () => {

@@ -1,12 +1,5 @@
 /** ملفات فريق التاجر، عنده وعندنا، والأرقام المكررة */
-import {
-  AUDIT_ACTIONS,
-  idParam,
-  JOBS,
-  type PhoneClash,
-  type TeamLog,
-  type TeamMember,
-} from "@dahab/shared";
+import { idParam, JOBS, type PhoneClash, type TeamLog, type TeamMember } from "@dahab/shared";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { type Column, sheet } from "../../exports/document.ts";
@@ -53,7 +46,7 @@ const CLASHES: Column<PhoneClash>[] = [
 const LOG: Column<TeamLog>[] = [
   { label: "متى", kind: "moment", value: (l) => l.at },
   { label: "من", width: 26, value: (l) => l.actorName ?? "النظام" },
-  { label: "ماذا", width: 30, value: (l) => AUDIT_ACTIONS[l.action] },
+  { label: "ماذا", width: 30, value: (l) => l.title },
   { label: "على", width: 26, value: (l) => l.entityLabel },
 ];
 

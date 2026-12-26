@@ -23,6 +23,7 @@ import { APP_URL, OWNER_URL } from "./env.ts";
 export const PASSWORD = "correct-horse-battery";
 const KEY = Buffer.alloc(32, 7);
 export const ORIGIN = "http://localhost:3000";
+export const MERCHANT_ORIGIN = "http://localhost:3200";
 
 export interface Person {
   id: string;
@@ -57,6 +58,7 @@ export async function createWorld(modules?: readonly Module[]) {
     DATABASE_URL: APP_URL,
     SECRETS_KEYS: [KEY] as [Buffer],
     WEB_ORIGIN: ORIGIN,
+    MERCHANT_ORIGIN,
     PORT: 0,
     DB_POOL_SIZE: 20,
     HOST: "127.0.0.1",

@@ -351,6 +351,18 @@ describe("الإيقاف والعودة", () => {
       { action: "team.added", actorName: "زيد حسن" },
     ]);
   });
+
+  test("ما فعله موظف واحد وحده، من سجل الفريق", async () => {
+    await hire(owner);
+    const { id: managerId } = (await owner.must<Team>("GET", "team")).members.find(
+      ({ job }) => job === "store_manager",
+    ) as { id: number };
+    const { items } = await owner.must<{ items: { actorName: string }[] }>(
+      "GET",
+      `team-log?memberId=${managerId}`,
+    );
+    expect(new Set(items.map(({ actorName }) => actorName))).toEqual(new Set(["زيد حسن"]));
+  });
 });
 
 describe("القاعدة نفسها", () => {

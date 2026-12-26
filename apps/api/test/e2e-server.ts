@@ -26,6 +26,7 @@ Object.assign(process.env, {
   MIGRATION_DATABASE_URL: at(username, password, "/dahab_e2e"),
   SECRETS_KEY: randomBytes(32).toString("base64"),
   WEB_ORIGIN: "http://localhost:3100",
+  MERCHANT_ORIGIN: "http://localhost:3200",
   PORT: "4100",
   MESSAGES: "print",
 });

@@ -83,11 +83,14 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
     reply.status(404).send({ code: "not_found", message: "العنوان غير موجود" }),
   );
 
-  // الكوكي وحده لا يكفي للتعديل: نرفض أي طلب قادم من موقع آخر
+  // الكوكي وحده لا يكفي للتعديل: نرفض أي طلب قادم من موقع آخر. وتطبيق الهاتف لا يرسل origin
   app.addHook("onRequest", async (request) => {
     if (request.method === "GET" || request.method === "HEAD") return;
     const { origin } = request.headers;
-    if (origin !== undefined && origin !== config.WEB_ORIGIN) throw forbidden("مصدر الطلب مرفوض");
+    const ours = request.url.startsWith("/api/merchant-app/")
+      ? config.MERCHANT_ORIGIN
+      : config.WEB_ORIGIN;
+    if (origin !== undefined && origin !== ours) throw forbidden("مصدر الطلب مرفوض");
   });
 
   app.get("/api/health", { schema: { response: { 200: health } } }, async () => {
