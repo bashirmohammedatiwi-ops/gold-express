@@ -1,5 +1,6 @@
-import 'package:dahab_kit/dahab_kit.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'theme.dart';
 
 /// شكل شاشات ما قبل الدخول: الاسم فوق الأزرق، والعمل في بطاقة
 class Welcome extends StatelessWidget {

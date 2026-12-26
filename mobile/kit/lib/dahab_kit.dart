@@ -30,4 +30,5 @@ export 'src/ui/sheet.dart';
 export 'src/ui/steps.dart';
 export 'src/ui/tabs.dart';
 export 'src/ui/theme.dart';
+export 'src/ui/welcome.dart';
 export 'src/ui/yes_no_row.dart';

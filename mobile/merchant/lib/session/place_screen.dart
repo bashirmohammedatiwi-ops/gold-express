@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'me.dart';
 import 'sign_out.dart';
-import 'welcome.dart';
 
 /// أين يعمل الآن: من له أكثر من تاجر، ومن وصلته دعوة
 class PlaceScreen extends StatelessWidget {
