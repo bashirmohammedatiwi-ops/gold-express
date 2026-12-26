@@ -1,7 +1,10 @@
 /** تطبيق التاجر عند أكبر تاجر: كل قسم، وكل طريقة بحث، والأعداد، وفتح شحنة */
 import { OWN_VIEW_CODES, OWN_VIEWS } from "@dahab/shared";
+import { Events } from "../src/lib/events.ts";
 import type { Member } from "../src/lib/member.ts";
+import { OwnHandoversService } from "../src/modules/handovers/own-handovers.service.ts";
 import { OwnShipmentsReader } from "../src/modules/merchant-shipments/own-shipments.reader.ts";
+import { OperationsService } from "../src/modules/shipments/operations.service.ts";
 import { db, OPEN, owner, record, timed } from "./harness.ts";
 
 const ROUNDS = 8;
@@ -40,4 +43,7 @@ export async function measureMerchantApp() {
   }
   await each("الأعداد", () => reader.counts(member));
   await each("فتح شحنة", () => reader.get(member, big.number));
+  const handovers = new OwnHandoversService(db, new OperationsService(db, new Events()));
+  await each("ما ينتظر استلاماً", () => handovers.work(member));
+  await each("ما سلّمه واستلمه", () => handovers.list(member, {}));
 }

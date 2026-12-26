@@ -3,6 +3,7 @@
  * يمر كل طلب من السيرفر كاملاً: الجلسة والصلاحية والعزل ثم القاعدة.
  */
 import { measureAdvances } from "./advances.ts";
+import { measureHandovers } from "./handovers.ts";
 import { closeAll, owner, results } from "./harness.ts";
 import { measureMerchantApp } from "./merchant-app.ts";
 import { measureMoney } from "./money.ts";
@@ -15,6 +16,7 @@ await measureMerchantApp();
 await measureMoney();
 await measureProblems();
 await measureAdvances();
+await measureHandovers();
 await measureScanning();
 
 const { rows: size } = await owner.query<Record<string, string>>(
