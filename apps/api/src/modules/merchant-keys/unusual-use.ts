@@ -1,5 +1,5 @@
 /** قفزة مفاجئة في عدد الشحنات: خطأ في برنامج المتجر، أو مفتاح سُرق. يتوقف المفتاح حتى يعيده صاحبه */
-import { isoDayOf } from "@dahab/shared";
+import { counted, isoDayOf } from "@dahab/shared";
 import { eq, sql } from "drizzle-orm";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { merchantKeys } from "../../db/schema/index.ts";
@@ -37,7 +37,7 @@ export async function countCreated(db: Db, member: Member, count: number): Promi
       ...{ actor: null, merchantId: member.merchantId, branchId: member.branchId },
       action: "key.paused",
       entity: { id: member.id, label: member.fullName },
-      after: { reason: `أنشأ ${total} شحنة في يوم واحد` },
+      after: { reason: `أنشأ ${counted(total, "shipment", "object")} في يوم واحد` },
     });
   });
 }

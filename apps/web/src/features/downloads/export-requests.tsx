@@ -1,6 +1,7 @@
 "use client";
 
 import type { ExportRecord } from "@dahab/shared";
+import { counted } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
@@ -67,7 +68,7 @@ function Request({ request }: { request: ExportRecord }) {
 
 const whyAsked = ({ rows, usedRows, filters, hasPhones, reason }: ExportRecord): string =>
   [
-    rows !== null && `${formatNumber(rows)} سطر`,
+    rows !== null && counted(rows, "line"),
     `نزّل قبله اليوم ${formatNumber(usedRows ?? 0)}`,
     filters,
     hasPhones && `هواتف كاملة: ${reason}`,

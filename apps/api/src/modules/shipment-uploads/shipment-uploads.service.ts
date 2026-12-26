@@ -1,5 +1,6 @@
 /** ملف شحنات من التاجر: يُقرأ ويُعرض عليه ما فيه، ثم تُنشأ الصحيحة بقواعد تطبيقه نفسها */
 import {
+  counted,
   readTable,
   UPLOAD_LIMITS,
   type Upload,
@@ -44,7 +45,7 @@ export class ShipmentUploads {
     if (rows.length > UPLOAD_LIMITS.rows) {
       throw invalidField(
         "file",
-        `في الملف ${rows.length} سطراً، والحد ${UPLOAD_LIMITS.rows}. قسّمه إلى ملفين`,
+        `في الملف ${counted(rows.length, "line")}، والحد ${UPLOAD_LIMITS.rows}. قسّمه إلى ملفين`,
       );
     }
     return this.#db.asMember(member, async (tx) => {

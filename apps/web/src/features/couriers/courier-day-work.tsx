@@ -1,6 +1,6 @@
 "use client";
 
-import { type CourierDay, can } from "@dahab/shared";
+import { type CourierDay, can, counted } from "@dahab/shared";
 import { CircleCheck, ScanBarcode } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -71,7 +71,7 @@ function Offer({ day: { courierId, offer } }: { day: CourierDay }) {
     <Panel waiting className="flex flex-wrap items-center gap-4 p-5">
       <p className="flex-1">
         <span className="block text-lg font-bold">
-          تنتظر موافقته: {formatNumber(count)} شحنة، {formatMoney(offer.amount)}
+          تنتظر موافقته: {counted(count, "shipment")}، {formatMoney(offer.amount)}
         </span>
         <span className="text-muted">
           جديدة {formatNumber(offer.fresh)}، وباقية معه حل موعدها {formatNumber(offer.kept)}

@@ -3,7 +3,7 @@
  * القسم يعطي استعلام شاشته نفسه وأعمدتها، والباقي هنا: الصلاحية والحد والسجل ورسم الملف.
  * القصير يخرج في الجواب نفسه، والطويل يُجهَّز في الخلفية ويظهر في «ملفاتي».
  */
-import { can, EXPORT_FORMATS, exportQueuedSchema, formatNumber, optionalText } from "@dahab/shared";
+import { can, counted, EXPORT_FORMATS, exportQueuedSchema, optionalText } from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.ts";
@@ -112,7 +112,7 @@ export const tooLong = (label: string, maxRows: number) =>
   new AppError(
     422,
     "too_many_rows",
-    `ملف ${label} يتسع لـ ${formatNumber(maxRows)} سطر، وهذه القائمة أطول. ${
+    `ملف ${label} يتسع لـ ${counted(maxRows, "line")}، وهذه القائمة أطول. ${
       label === "PDF" ? "نزّلها Excel أو ضيّق الفلاتر" : "ضيّق الفلاتر ثم نزّلها"
     }`,
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { can, isTooManyMissing, type Opening } from "@dahab/shared";
+import { can, counted, isTooManyMissing, type Opening } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -70,7 +70,7 @@ export function ScansPanel({ opening }: { opening: Opening }) {
           path={`/openings/${id}/missing`}
           field="reason"
           title="يكمل النقل مع الغائب"
-          description={`${formatNumber(scans.missing)} شحنة لم تُمسح. تُفتح لكل واحدة قضية فقدان عند الموافقة.`}
+          description={`لم تُمسح ${counted(scans.missing, "shipment")}. تُفتح لكل واحدة قضية فقدان عند الموافقة.`}
           label="لماذا نكمل؟"
           action="يكمل"
           onClose={() => setAccepting(false)}

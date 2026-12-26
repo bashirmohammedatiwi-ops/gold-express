@@ -299,7 +299,7 @@ describe("ليلة النقل", () => {
     });
     expect(await refusal(n.cookies.approver, `${id}/approve`)).toEqual([
       409,
-      expect.stringContaining("2 شحنة"),
+      expect.stringContaining("شحنتان"),
     ]);
     await n.step("approver", id, "missing", { reason: "في مخزن مغلق، تُجرد غداً" });
     await n.approve(id);
@@ -368,7 +368,7 @@ describe("ليلة النقل", () => {
     await n.sign(id);
     expect(await refusal(n.cookies.approver, `${id}/approve`)).toEqual([
       409,
-      expect.stringContaining("2 فرق"),
+      expect.stringContaining("فرقان"),
     ]);
     await drop(id);
   });

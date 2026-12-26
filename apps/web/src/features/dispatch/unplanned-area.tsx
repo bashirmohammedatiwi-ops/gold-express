@@ -1,6 +1,7 @@
 "use client";
 
 import type { DispatchArea } from "@dahab/shared";
+import { counted } from "@dahab/shared";
 import { useState } from "react";
 import { Button, FormError, Panel, PanelTitle, Row, Rows } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -33,7 +34,7 @@ export function UnplannedArea({
   return (
     <Panel waiting>
       <PanelTitle>
-        {areaName}: {formatNumber(unplanned)} شحنة بلا مندوب
+        {areaName}: {counted(unplanned, "shipment")} بلا مندوب
       </PanelTitle>
       <Rows>
         {candidates.slice(0, all ? undefined : SHOWN).map((candidate, index) => {

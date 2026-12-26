@@ -1,5 +1,6 @@
 /** ما يسلّمه فريق التاجر ويستلمه، من تطبيقه */
 import {
+  counted,
   HANDOVER_KINDS,
   OBJECTION_HOURS,
   type OwnHandover,
@@ -188,5 +189,5 @@ const log = (
   writeAudit(tx, meta, {
     ...{ actor: null, member, action },
     ...{ merchantId: member.merchantId, branchId: member.branchId },
-    entity: { id, label: `${HANDOVER_KINDS[kind]}، ${count} شحنة` },
+    entity: { id, label: `${HANDOVER_KINDS[kind]}، ${counted(count, "shipment")}` },
   });

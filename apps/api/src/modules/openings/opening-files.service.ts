@@ -1,5 +1,6 @@
 /** ملفات النقل: كل رفع يُفحص مع بقية الدفعة ولا يدخل منه شيء، وحسابات التجار تُنشأ من ملفهم */
 import {
+  counted,
   OPENING_LIMITS,
   type OpeningFields,
   type OpeningFileKind,
@@ -218,8 +219,8 @@ function rowsIn(kind: OpeningFileKind, lines: string[][]): Row[] {
   }
   const { rows } = read;
   if (rows.length > OPENING_LIMITS.rows) {
-    const most = OPENING_LIMITS.rows.toLocaleString("en");
-    throw invalidField("file", `في الملف أكثر من ${most} سطر`);
+    const most = counted(OPENING_LIMITS.rows, "line", "object");
+    throw invalidField("file", `في الملف أكثر من ${most}`);
   }
   return rows;
 }

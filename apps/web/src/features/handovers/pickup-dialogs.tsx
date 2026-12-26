@@ -18,7 +18,7 @@ interface DialogProps {
   onClose: () => void;
 }
 const aboutOf = (pickup: Pickup): string =>
-  `${pickupTimeText(pickup, isoDate())}، ${formatNumber(pickup.count)} شحنة جاهزة`;
+  `${pickupTimeText(pickup, isoDate())}، الشحنات الجاهزة: ${formatNumber(pickup.count)}`;
 
 export function AssignDialog({ pickup, onClose }: DialogProps) {
   const save = useSave((body: object) =>

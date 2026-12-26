@@ -1,6 +1,6 @@
 "use client";
 
-import { type Handover, OBJECTION_HOURS } from "@dahab/shared";
+import { counted, type Handover, OBJECTION_HOURS } from "@dahab/shared";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
 import { Button, Dialog, FormActions, fieldErrors, TextField } from "@/components/ui";
@@ -69,7 +69,7 @@ function CourierDialog({ handover: { id, branchId, courierId, count }, onClose }
   return (
     <Dialog
       title="من يوصل الراجع؟"
-      description={`${count} شحنة تصير بعهدته حتى يؤكد التاجر استلامها`}
+      description={`تصير بعهدته ${counted(count, "shipment")} حتى يؤكد التاجر استلامها`}
       onClose={onClose}
     >
       <form
@@ -96,8 +96,8 @@ function ReceiverDialog({ handover: { id, count, kind }, onClose }: DialogProps)
       title="من عدّها من جهة التاجر؟"
       description={
         kind === "return"
-          ? `استلم ${count} شحنة. يرى صاحب الحساب الاسم في تطبيقه، وله ${OBJECTION_HOURS} ساعة ليعترض`
-          : `عدّا معاً ${count} شحنة. يبقى الاسم في الكشف، ويراه صاحب الحساب في تطبيقه`
+          ? `استلم ${counted(count, "shipment", "object")}. يرى صاحب الحساب الاسم في تطبيقه، وله ${OBJECTION_HOURS} ساعة ليعترض`
+          : `عدّا معاً ${counted(count, "shipment", "object")}. يبقى الاسم في الكشف، ويراه صاحب الحساب في تطبيقه`
       }
       onClose={onClose}
     >

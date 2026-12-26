@@ -1,13 +1,13 @@
 "use client";
 
-import { can, EXPORT_LIMITS, EXPORT_STATES, type ExportFile } from "@dahab/shared";
+import { can, counted, EXPORT_LIMITS, EXPORT_STATES, type ExportFile } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Page } from "@/components/page";
 import { Badge, ListState, LoadMore, Panel, Row, Rows } from "@/components/ui";
 import { ExportRequests } from "@/features/downloads/export-requests";
 import { FILE_TONES, FileAction } from "@/features/downloads/file-action";
 import { myFilesQuery } from "@/lib/file-queries";
-import { formatMoment, formatNumber } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 
 export default function FilesPage() {
@@ -50,7 +50,7 @@ export default function FilesPage() {
 
 const describe = ({ rows, filters, answer, state, expiresAt }: ExportFile): string =>
   [
-    rows !== null && `${formatNumber(rows)} سطر`,
+    rows !== null && counted(rows, "line"),
     filters,
     state === "over_limit" && "فوق حد اليوم",
     state === "ready" && expiresAt && `يُحذف ${formatMoment(expiresAt)}`,

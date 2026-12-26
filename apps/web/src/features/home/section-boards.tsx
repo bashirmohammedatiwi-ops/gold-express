@@ -1,6 +1,6 @@
 "use client";
 
-import { can, type Overview } from "@dahab/shared";
+import { type Counted, can, countedParts, type Overview } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
   Eye,
@@ -23,6 +23,7 @@ interface Board {
   icon: LucideIcon;
   href: string;
   value: string;
+  /** المعدود ومكانه. بلا وصف له، فالوصف يتغير مع العدد */
   unit?: string;
   /** أهم ما يقال عنه الآن */
   tone: DotTone;
@@ -61,6 +62,11 @@ export function SectionBoards({ data, branchId }: { data: Overview; branchId: st
   );
 }
 
+const counting = (count: number, noun: Counted, where: string): Pick<Board, "value" | "unit"> => {
+  const [value, counted] = countedParts(count, noun);
+  return { value, unit: `${counted} ${where}`.trim() };
+};
+
 /** متأخر بالأحمر مع عدده، وإلا فلا تأخير */
 const lateness = (count: number, late: string, none: string): Pick<Board, "tone" | "note"> =>
   count > 0
@@ -84,20 +90,17 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
   const boards: (Board | false | undefined)[] = [
     tasks && {
       ...{ name: "المتابعة", icon: Headset, href: `/follow-ups${at}` },
-      value: formatNumber(tasks.waiting),
-      unit: "مهام تنتظر",
+      ...counting(tasks.waiting, "task", "في الانتظار"),
       ...lateness(tasks.untaken, "لم يأخذها أحد", "كلها بيد موظف"),
     },
     cases && {
       ...{ name: "حل المشاكل", icon: ShieldAlert, href: `/cases${at}` },
-      value: formatNumber(openIn(cases.views)),
-      unit: "قضايا مفتوحة",
+      ...counting(openIn(cases.views), "case", "قيد الحل"),
       ...lateness(cases.late, "تجاوزت موعدها", "كلها في موعدها"),
     },
     tickets && {
       ...{ name: "دعم التجار والزبائن", icon: LifeBuoy, href: `/tickets${at}` },
-      value: formatNumber(tickets.views.open),
-      unit: "طلبات تنتظرنا",
+      ...counting(tickets.views.open, "request", "في انتظار ردنا"),
       ...lateness(tickets.late, "تجاوزت موعدها", "كلها في موعدها"),
     },
     {
@@ -106,14 +109,12 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
         icon: Warehouse,
         href: `/shipments?status=at_warehouse${branchId && `&atBranchId=${branchId}`}`,
       },
-      value: formatNumber(now.atWarehouse),
-      unit: "شحنات في المخازن",
+      ...counting(now.atWarehouse, "shipment", "في المخازن"),
       ...lateness(now.late, "بلا حركة منذ يوم", "لا شحنة متأخرة"),
     },
     {
       ...{ name: "التوزيع", icon: Route, href: `/dispatch${at}` },
-      value: formatNumber(now.outForDelivery),
-      unit: "شحنات خرجت للتوصيل",
+      ...counting(now.outForDelivery, "shipment", "مع المندوبين"),
       ...{ tone: "brand", note: "افتح توزيع كل فرع" },
     },
     nights?.[0] && {

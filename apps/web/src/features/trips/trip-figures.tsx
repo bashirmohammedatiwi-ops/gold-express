@@ -1,4 +1,5 @@
 import type { Trip } from "@dahab/shared";
+import { counted } from "@dahab/shared";
 import { type Figure, Headline } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 
@@ -17,7 +18,7 @@ export function TripFigures({ trip }: { trip: Trip }) {
   return (
     <Headline
       value={formatNumber(hasLeft ? trip.arrived : trip.loaded)}
-      label={hasLeft ? `وصلت من ${formatNumber(trip.loaded)} شحنة` : "شحنة حُمّلت فيها"}
+      label={hasLeft ? `وصلت من ${counted(trip.loaded, "shipment", "object")}` : "شحنة حُمّلت فيها"}
       figures={figures}
     />
   );

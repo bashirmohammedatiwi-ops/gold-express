@@ -1,6 +1,6 @@
 "use client";
 
-import { can, type Opening, type OpeningCheckCode } from "@dahab/shared";
+import { can, counted, type Opening, type OpeningCheckCode } from "@dahab/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
@@ -119,7 +119,7 @@ function ApprovePanel({ opening }: { opening: Opening }) {
             className="grid gap-4"
           >
             <p>
-              تدخل {formatNumber(scans.inFile)} شحنة، ويبدأ العمل عليها من الجديد. يمكن الإلغاء
+              تدخل {counted(scans.inFile, "shipment")}، ويبدأ العمل عليها من الجديد. يمكن الإلغاء
               لاحقاً ما دام لم يُسجل عمل أو نقد عليها.
             </p>
             <FormActions save={approve} label="أوافق" onCancel={() => setAsking(false)} />

@@ -1,4 +1,5 @@
 /** هل المندوب في عمله الآن، وما الذي يربطه بفرعه */
+import { counted } from "@dahab/shared";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import {
@@ -51,7 +52,11 @@ export async function assertHoldsNothing(tx: Tx, courierId: string): Promise<voi
   await assertNoOpenCount(tx, courierId, "ينهيه مع التاجر أو يعيده إلى المخزن أولاً");
   const held = await tx.$count(shipments, eq(shipments.holderUserId, courierId));
   if (held > 0) {
-    throw new AppError(409, "holds_shipments", `بعهدته ${held} شحنة. تُعاد أو تُنقل إلى غيره أولاً`);
+    throw new AppError(
+      409,
+      "holds_shipments",
+      `بعهدته ${counted(held, "shipment")}. تُعاد أو تُنقل إلى غيره أولاً`,
+    );
   }
   if ((await tx.$count(courierDays, isOpenDayOf(courierId))) > 0) {
     throw new AppError(409, "day_open", "يومه مفتوح. أقفله أولاً");

@@ -1,6 +1,12 @@
 "use client";
 
-import { type CourierRow, isoDayOf, type ScanSessionRow, type StoreWorkItem } from "@dahab/shared";
+import {
+  type CourierRow,
+  counted,
+  isoDayOf,
+  type ScanSessionRow,
+  type StoreWorkItem,
+} from "@dahab/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Dot, type DotTone, Panel } from "@/components/ui";
@@ -55,7 +61,7 @@ function incoming(work: StoreWorkItem[]): State {
   const waiting = trips.reduce((sum, trip) => sum + trip.waiting, 0);
   if (trips.length === 0) return { text: "لا رحلات قادمة", tone: "good" };
   return {
-    text: `${formatNumber(trips.length)} رحلات، ${formatNumber(waiting)} لم تُمسح`,
+    text: `${counted(trips.length, "trip")}، ${formatNumber(waiting)} لم تُمسح`,
     tone: trips.some(({ isLate }) => isLate) ? "bad" : "warn",
   };
 }

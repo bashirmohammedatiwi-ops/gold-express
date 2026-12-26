@@ -1,5 +1,6 @@
 "use client";
 
+import { counted } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ButtonLink, ListState, Panel, PanelTitle, Row, Rows } from "@/components/ui";
 import { awaitsClosing, CourierBadge, isOverdue } from "@/features/couriers/courier-state";
@@ -37,7 +38,7 @@ export function CouriersPanel({ branchId }: { branchId: number }) {
             key={courier.courierId}
             href={`/couriers/${courier.courierId}`}
             title={courier.courierName}
-            detail={`معه ${formatNumber(courier.held)} شحنة`}
+            detail={`معه ${counted(courier.held, "shipment")}`}
             aside={<CourierBadge courier={courier} />}
           />
         ))}

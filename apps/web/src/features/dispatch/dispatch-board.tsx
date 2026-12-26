@@ -1,6 +1,7 @@
 "use client";
 
 import type { DispatchArea } from "@dahab/shared";
+import { counted } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Page } from "@/components/page";
@@ -52,7 +53,7 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
     <Page
       narrow
       title={`توزيع ${dayName(day)}`}
-      description={data ? `${name}، ${formatNumber(data.total)} شحنة في المخزن` : name}
+      description={data ? `${name}، ${counted(data.total, "shipment")} في المخزن` : name}
       {...(back && { back })}
       download={{ name: "dispatch", filters: { branchId: id, day } }}
       actions={
@@ -141,7 +142,7 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
       )}
       <FormError error={suggest.error} />
       {mayPlan && suggestible.length > 0 && (
-        <div className="sticky bottom-0 bg-sand py-2 max-lg:bottom-15">
+        <div className="sticky bottom-0 bg-page py-2 max-lg:bg-sand max-lg:bottom-15">
           <Button
             size="main"
             variant="gold"

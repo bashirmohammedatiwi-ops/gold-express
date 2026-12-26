@@ -4,6 +4,7 @@ import {
   type CourierDay,
   can,
   type closeDayBody,
+  counted,
   isoDayOf,
 } from "@dahab/shared";
 import { asc, eq } from "drizzle-orm";
@@ -130,7 +131,11 @@ export class CourierDaysService {
       const rows = await allHeld(tx, courier);
       const left = rows.filter((held) => viewHeld(held, courier).needs !== null).length;
       if (left > 0) {
-        throw new AppError(409, "day_not_ready", `بقيت ${left} شحنة لم يُعرف مكانها أو نتيجتها`);
+        throw new AppError(
+          409,
+          "day_not_ready",
+          `بقيت ${counted(left, "shipment")} لم يُعرف مكانها أو نتيجتها`,
+        );
       }
       const unplaced = (await unplacedOf(tx, courierId, true)).length;
       if (unplaced > 0) {
@@ -140,7 +145,7 @@ export class CourierDaysService {
       await assertNoOpenCount(tx, courierId, "ينهيه أو يعيده إلى المخزن قبل الإقفال");
       const taken = await takenBy(tx, courierId);
       if (taken > 0) {
-        const text = `معه ${taken} شحنة من التجار. يمسحها المخزن قبل الإقفال`;
+        const text = `معه ${counted(taken, "shipment")} من التجار. يمسحها المخزن قبل الإقفال`;
         throw new AppError(409, "day_not_ready", text);
       }
       const kept = keptSoFar(rows, courier);

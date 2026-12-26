@@ -1,11 +1,11 @@
 "use client";
 
 import type { ExportFile } from "@dahab/shared";
+import { counted } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Notice, type Tone, textLink } from "@/components/ui";
 import { myFilesQuery } from "@/lib/file-queries";
-import { formatNumber } from "@/lib/format";
 import { APPROVERS, FileAction } from "./file-action";
 
 /** ملف لم يخرج في لحظته: يُجهَّز، أو تجاوز حد اليوم. يتابعه المستخدم هنا أو يغلق ويكمل عمله */
@@ -29,7 +29,7 @@ export function QueuedFile({ id }: { id: number }) {
 }
 
 function tell(file: ExportFile): { tone: Tone; title: string; detail: string } {
-  const rows = file.rows === null ? "" : `${formatNumber(file.rows)} سطر. `;
+  const rows = file.rows === null ? "" : `${counted(file.rows, "line")}. `;
   switch (file.state) {
     case "ready":
       return { tone: "good", title: "الملف جاهز", detail: `${file.title}، ${rows}` };

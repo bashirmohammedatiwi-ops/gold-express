@@ -108,7 +108,7 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
   await files
     .getByLabel("ملف التجار والمتاجر")
     .setInputFiles(file(MERCHANTS, "1042,متجر ليان,07811000042,,النجف"));
-  await expect(files.getByText("تاجر في الملف بلا حساب عندنا")).toBeVisible();
+  await expect(files.getByText("تاجر واحد في الملف بلا حساب عندنا")).toBeVisible();
   await manager.reload();
   await manager.getByRole("button", { name: "أنشئ حساباتهم" }).click();
   await expect(manager.getByText("بلا حساب عندنا")).toHaveCount(0);
@@ -123,7 +123,7 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
   await files
     .getByLabel("ملف الشحنات المفتوحة")
     .setInputFiles(file(SHIPMENTS, parcel("J-1", "أم حسين"), parcel("J-2", "زهراء")));
-  await expect(files.getByText("2 سطر من old.csv")).toBeVisible();
+  await expect(files.getByText("سطران من old.csv")).toBeVisible();
   await files.getByLabel("ملف ما للتاجر وما عليه").setInputFiles(file(MERCHANTS, "1042,ليان,,,"));
   await expect(files.getByRole("alert")).toBeVisible();
   await files.scrollIntoViewIfNeeded();
@@ -131,7 +131,7 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
   await files
     .getByLabel("ملف ما للتاجر وما عليه")
     .setInputFiles(file(DUES, "1042,J-0,,15/12/2026,205000,5000,200000,"));
-  await expect(files.getByText("1 سطر من old.csv")).toHaveCount(2);
+  await expect(files.getByText("سطر واحد من old.csv")).toHaveCount(2);
 
   // كشف لكل تاجر يراجعه قبل الليلة
   expect(await downloaded(accountant, "نزّل كشوف التجار")).toBe(`كشوف تجار ${BRANCH}.pdf`);
@@ -359,7 +359,7 @@ test("الملف يقول سُلّمت وهي في المخزن: يقررها م
   await dialog.getByLabel("المنطقة").selectOption({ label: "حي السلام" });
   await dialog.getByLabel("العنوان وأقرب نقطة دالة").fill("قرب الجسر");
   await shot(decider, "old-balance-decision");
-  await fill(decider, "السبب", "وُجدت في رف المعزول", "أؤكد");
+  await fill(decider, "السبب", "وُجدت في رف المعزول", "أدخلها المخزن");
   await expect(decider.getByText("لم تُسلَّم، ودخلت المخزن")).toBeVisible();
   await shot(decider, "old-balance-decided", true);
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { PAYOUT_METHOD_LABELS, type PayoutDetail } from "@dahab/shared";
+import { counted, PAYOUT_METHOD_LABELS, type PayoutDetail } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { BranchField, LabelOptions } from "@/components/choices";
@@ -71,7 +71,7 @@ function PayeeList({ branchId, onPick }: { branchId: number; onPick: (payee: Pay
             key={payee.merchantId}
             tone={READY}
             title={payee.merchantName}
-            detail={`${formatNumber(payee.shipments)} شحنة`}
+            detail={counted(payee.shipments, "shipment")}
             aside={<b className="text-sm text-ink">{formatNumber(payee.available)}</b>}
             chosen={false}
             onPick={() => onPick(payee)}

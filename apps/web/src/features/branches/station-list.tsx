@@ -1,6 +1,6 @@
 "use client";
 
-import { can, STATION_KIND_LABELS } from "@dahab/shared";
+import { can, counted, STATION_KIND_LABELS } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, ScanBarcode, Store } from "lucide-react";
 import Link from "next/link";
@@ -40,8 +40,9 @@ export function StationList({ branchId }: { branchId: number }) {
                   {station.name}
                 </Link>
                 <span className="block text-xs text-muted">
-                  {STATION_KIND_LABELS[station.kind]}، فيها {formatNumber(station.shipmentCount)}{" "}
-                  شحنة و{formatNumber(station.staffCount)} من الفريق
+                  {STATION_KIND_LABELS[station.kind]}، فيها{" "}
+                  {counted(station.shipmentCount, "shipment")} و{formatNumber(station.staffCount)}{" "}
+                  من الفريق
                 </span>
               </span>
               <Badge tone={station.isActive ? "good" : "bad"}>

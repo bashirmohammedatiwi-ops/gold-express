@@ -1,4 +1,5 @@
 import type { ScanKind, StoreWorkItem } from "@dahab/shared";
+import { counted } from "@dahab/shared";
 import type { DotTone } from "@/components/ui";
 import type { StartScan } from "@/features/scan/use-start-scan";
 import { formatMoment, formatNumber } from "@/lib/format";
@@ -21,7 +22,7 @@ export function detailOf({ kind, waiting, done, at, isLate, subjectId }: StoreWo
   if (kind === "receive" && waiting === 0) return "افتحه لما يجلبه التاجر بنفسه";
   const count =
     done === 0
-      ? `${formatNumber(waiting)} شحنة`
+      ? counted(waiting, "shipment")
       : waiting === 0
         ? kind === "arrive"
           ? `وصلت كلها: ${formatNumber(done)}. أغلق المطابقة`

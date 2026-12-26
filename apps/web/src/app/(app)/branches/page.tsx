@@ -6,6 +6,7 @@ import {
   type BranchFilter,
   branchStateLabel,
   can,
+  counted,
   type Overview,
 } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -62,7 +63,7 @@ export default function BranchesPage() {
   return (
     <Page
       title="الفروع"
-      description={data && `${formatNumber(data.counts.all)} فرعاً، مرتبة حسب الحاجة للتدخل`}
+      description={data && `${counted(data.counts.all, "branch")}، مرتبة حسب الحاجة للتدخل`}
       download={{
         name: "branches",
         filters: { regionId: filters.regionId, show: filters.show, q: search.settled },

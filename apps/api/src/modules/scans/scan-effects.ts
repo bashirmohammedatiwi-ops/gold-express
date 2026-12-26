@@ -1,5 +1,5 @@
 /** ما تفعله كل مسحة حسب العمل المفتوح. الرفض خطأ AppError، وتحفظه الخدمة مع المسحة */
-import { formatDate, isBagCode, type Scan, targetBranch } from "@dahab/shared";
+import { counted, formatDate, isBagCode, type Scan, targetBranch } from "@dahab/shared";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { areas, bags, scans, shipments } from "../../db/schema/index.ts";
@@ -199,7 +199,7 @@ async function bagEffect(scanning: Scanning, bag: BagRow): Promise<Accepted> {
   const accepted = { code: bag.code, shipmentId: null, bagId: bag.id, place: null };
   if (session.kind === "load") {
     const count = await loadBag(scanning, bag);
-    return { ...accepted, count, message: `كيس فيه ${count} شحنة` };
+    return { ...accepted, count, message: `كيس فيه ${counted(count, "shipment")}` };
   }
   if (session.kind !== "arrive") throw refuse("unknown_code", "امسح الشحنات، لا الكيس");
   if (bag.tripId !== session.tripId) throw refuse("not_on_trip");

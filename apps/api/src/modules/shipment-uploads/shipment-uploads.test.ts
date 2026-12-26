@@ -250,7 +250,7 @@ describe("الملف نفسه", () => {
     expect(await said(Buffer.from("PK\u0003\u0004 not a zip"))).toContain("لم نستطع فتح الملف");
     expect(await said(await xlsx([]))).toBe("الملف فارغ");
     const long = Array.from({ length: 1001 }, (_, i) => `${i},2`).join("\n");
-    expect(await said(Buffer.from(`الهاتف,العنوان\n${long}`))).toContain("1001 سطراً");
+    expect(await said(Buffer.from(`الهاتف,العنوان\n${long}`))).toContain("1,001 سطر");
   });
   test("المتجر من متاجره، ومن له أكثر من واحد يختاره", async () => {
     const file = await xlsx([line()]);

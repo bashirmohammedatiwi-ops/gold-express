@@ -1,6 +1,6 @@
 "use client";
 
-import { type CashClosing, CLOSING_ANSWER_LABELS } from "@dahab/shared";
+import { type CashClosing, CLOSING_ANSWER_LABELS, counted } from "@dahab/shared";
 import { type ReactNode, useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
 import { Button, FormError, Lines, Notice, WorkPanel } from "@/components/ui";
@@ -41,7 +41,10 @@ export function ClosingResult({
       <CountLines counts={closing.counts} />
       <Lines
         items={[
-          [`قبض من ${formatNumber(closing.shipments)} شحنة`, formatNumber(closing.owed)],
+          [
+            `قبض من ${counted(closing.shipments, "shipment", "object")}`,
+            formatNumber(closing.owed),
+          ],
           ["عمولته، يأخذها من نقده", formatNumber(-closing.commission)],
           ["المطلوب منه", formatNumber(closing.expected)],
         ]}

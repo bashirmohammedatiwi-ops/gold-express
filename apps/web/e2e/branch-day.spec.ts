@@ -90,7 +90,7 @@ test("رحلة جديدة تُحمّل بالمسح ثم تنطلق", async ({ p
   await expect(page).toHaveURL(/\/trips\/\d+$/);
   await expect(page.locator("tbody")).toContainText(first);
   await page.getByRole("button", { name: "انطلقت، ومعها 1" }).click();
-  await expect(page.getByText("وصلت من 1 شحنة")).toBeVisible();
+  await expect(page.getByText("وصلت من شحنة واحدة")).toBeVisible();
   await expect(page.getByRole("button", { name: /التحميل/ })).toHaveCount(0);
   await shot(page, "trip");
 });
