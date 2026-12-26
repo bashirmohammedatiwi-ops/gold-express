@@ -48,19 +48,18 @@ export const ownOpeningSchema = z.object({
   objections: z.array(ownObjectionSchema),
 });
 export type OwnOpening = z.infer<typeof ownOpeningSchema>;
+export const ownOpeningRequestSchema = z.object({
+  id,
+  amount: sum.nullable(),
+  reason: z.string(),
+  /** شحنة وُجدت: رقمها القديم، ومبلغها، وهل نقول إنه قبضه */
+  shipment: z.object({ oldNumber: z.string(), cash: amount, wasPaid: z.boolean() }).nullable(),
+});
 export const ownOpeningPageSchema = z.object({
   /** null لمن لم يُنقل له رصيد */
   statement: ownOpeningSchema.nullable(),
   /** تنتظر موافقته: تصحيح ينقص حقه، أو شحنة له لم تكن في الملف */
-  requests: z.array(
-    z.object({
-      id,
-      amount: sum.nullable(),
-      reason: z.string(),
-      /** شحنة وُجدت: رقمها القديم، ومبلغها، وهل نقول إنه قبضه */
-      shipment: z.object({ oldNumber: z.string(), cash: amount, wasPaid: z.boolean() }).nullable(),
-    }),
-  ),
+  requests: z.array(ownOpeningRequestSchema),
 });
 export type OwnOpeningPage = z.infer<typeof ownOpeningPageSchema>;
 

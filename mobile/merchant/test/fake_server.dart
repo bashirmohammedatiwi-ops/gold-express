@@ -406,6 +406,7 @@ final Map<String, Answer> firstReads = {
   'GET /handover-work': (_) => handoverWork(),
   'GET /money': (_) => money(),
   'GET /payouts': (_) => page([]),
+  'GET /opening': (_) => {'statement': null, 'requests': <Json>[]},
   'GET /help': (_) => help(),
   'GET /late-shipments': (_) => <Json>[],
   'GET /keys': (_) => {'keys': <Json>[], 'asks': <Json>[], 'guideUrl': ''},

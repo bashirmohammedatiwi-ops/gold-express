@@ -378,6 +378,15 @@ enum DuePlace {
   static DuePlace of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum OpeningAnswer {
+  agreed('agreed'),
+  objected('objected'),
+  unknown('');
+  const OpeningAnswer(this.code);
+  final String code;
+  static OpeningAnswer of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum LookupOutcome {
   own('own'),
   shared('shared'),
@@ -1706,6 +1715,84 @@ class OwnDue {
   final int fee;
   final int amount;
   final DuePlace place;
+}
+
+class OwnObjection {
+  const OwnObjection({required this.id, required this.label, required this.written, required this.said, required this.accepted});
+  factory OwnObjection.fromJson(Map<String, dynamic> json) => OwnObjection(
+    id: (json['id'] as num).toInt(),
+    label: json['label'] as String,
+    written: json['written'] == null ? null : (json['written'] as num).toInt(),
+    said: (json['said'] as num).toInt(),
+    accepted: json['accepted'] == null ? null : (json['accepted'] as num).toInt(),
+  );
+  final int id;
+  final String label;
+  final int? written;
+  final int said;
+  final int? accepted;
+}
+
+class OwnOpening {
+  const OwnOpening({required this.openedAt, required this.branchName, required this.balance, required this.lineCount, required this.shipmentCount, required this.isConfirmed, required this.answer, required this.answeredByName, required this.objectUntil, required this.objections});
+  factory OwnOpening.fromJson(Map<String, dynamic> json) => OwnOpening(
+    openedAt: json['openedAt'] as String,
+    branchName: json['branchName'] as String,
+    balance: (json['balance'] as num).toInt(),
+    lineCount: (json['lineCount'] as num).toInt(),
+    shipmentCount: (json['shipmentCount'] as num).toInt(),
+    isConfirmed: json['isConfirmed'] as bool,
+    answer: json['answer'] == null ? null : OpeningAnswer.of(json['answer'] as String),
+    answeredByName: json['answeredByName'] == null ? null : json['answeredByName'] as String,
+    objectUntil: json['objectUntil'] as String,
+    objections: [for (final one in json['objections'] as List<dynamic>) OwnObjection.fromJson(one as Map<String, dynamic>)],
+  );
+  final String openedAt;
+  final String branchName;
+  final int balance;
+  final int lineCount;
+  final int shipmentCount;
+  final bool isConfirmed;
+  final OpeningAnswer? answer;
+  final String? answeredByName;
+  final String objectUntil;
+  final List<OwnObjection> objections;
+}
+
+class OwnOpeningRequestShipment {
+  const OwnOpeningRequestShipment({required this.oldNumber, required this.cash, required this.wasPaid});
+  factory OwnOpeningRequestShipment.fromJson(Map<String, dynamic> json) => OwnOpeningRequestShipment(
+    oldNumber: json['oldNumber'] as String,
+    cash: (json['cash'] as num).toInt(),
+    wasPaid: json['wasPaid'] as bool,
+  );
+  final String oldNumber;
+  final int cash;
+  final bool wasPaid;
+}
+
+class OwnOpeningRequest {
+  const OwnOpeningRequest({required this.id, required this.amount, required this.reason, required this.shipment});
+  factory OwnOpeningRequest.fromJson(Map<String, dynamic> json) => OwnOpeningRequest(
+    id: (json['id'] as num).toInt(),
+    amount: json['amount'] == null ? null : (json['amount'] as num).toInt(),
+    reason: json['reason'] as String,
+    shipment: json['shipment'] == null ? null : OwnOpeningRequestShipment.fromJson(json['shipment'] as Map<String, dynamic>),
+  );
+  final int id;
+  final int? amount;
+  final String reason;
+  final OwnOpeningRequestShipment? shipment;
+}
+
+class OwnOpeningPage {
+  const OwnOpeningPage({required this.statement, required this.requests});
+  factory OwnOpeningPage.fromJson(Map<String, dynamic> json) => OwnOpeningPage(
+    statement: json['statement'] == null ? null : OwnOpening.fromJson(json['statement'] as Map<String, dynamic>),
+    requests: [for (final one in json['requests'] as List<dynamic>) OwnOpeningRequest.fromJson(one as Map<String, dynamic>)],
+  );
+  final OwnOpening? statement;
+  final List<OwnOpeningRequest> requests;
 }
 
 class PayoutOffer {

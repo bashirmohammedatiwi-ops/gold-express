@@ -14,6 +14,8 @@ import '../link/keys_screen.dart';
 import '../link/partner_cards.dart';
 import '../link/link_data.dart';
 import '../money/money_data.dart';
+import '../money/old_balance_card.dart';
+import '../money/old_balance_data.dart';
 import '../money/open_request.dart';
 import '../session/me.dart';
 import '../shipments/late_shipment_card.dart';
@@ -44,6 +46,8 @@ class HomeScreen extends ConsumerWidget {
         : const <OwnAmountAsk>[];
     // طلب مال خرج صاحبه من عمله، فينتظر صاحب الحساب
     final money = now.can(MemberPower.accountOwn) ? ref.watch(ownMoneyProvider).value : null;
+    final old = now.can(MemberPower.accountOwn) ? ref.watch(oldBalanceProvider).value : null;
+    final oldWaits = old != null && needsAnswer(old);
     final paused = money?.open?.ownerBy == null ? null : money!.open;
     final late = now.can(MemberPower.accountOwn)
         ? ref.watch(lateShipmentsProvider).value ?? const <LateShipment>[]
@@ -75,6 +79,7 @@ class HomeScreen extends ConsumerWidget {
           ..invalidate(countsProvider)
           ..invalidate(amountAsksProvider)
           ..invalidate(ownMoneyProvider)
+          ..invalidate(oldBalanceProvider)
           ..invalidate(helpProvider)
           ..invalidate(lateShipmentsProvider)
           ..invalidate(keysProvider)
@@ -96,6 +101,7 @@ class HomeScreen extends ConsumerWidget {
         const SectionTitle('تحتاجك'),
         if (paused != null)
           OpenRequest(paused, branchName: money!.branchName, key: ValueKey(paused.id)),
+        if (oldWaits) OldBalanceCard(old),
         for (final one in packing) PackingCard(one, key: ValueKey(('packing', one.id))),
         for (final (index, ask) in asks.take(_most).indexed)
           AmountAskCard(
@@ -122,6 +128,7 @@ class HomeScreen extends ConsumerWidget {
                       decisions.isEmpty &&
                       late.isEmpty &&
                       partnerAsks.isEmpty &&
+                      !oldWaits &&
                       paused == null
                   ? const AppCard(children: [Text('لا شيء ينتظرك الآن')])
                   : const SizedBox.shrink();

@@ -18,6 +18,10 @@ String formatMoment(String iso, {DateTime? now}) {
   return '${_dayOf(at, now)} $time';
 }
 
+/// يوم اللحظة وحده، لما لا تُعرف ساعته
+String formatDate(String iso, {DateTime? now}) =>
+    _dayOf(DateTime.parse(iso).toUtc().add(_baghdad), now);
+
 /// يوم بلا ساعة، كما يصل من السيرفر: 2026-01-31
 String formatDay(String isoDay, {DateTime? now}) => _dayOf(DateTime.parse('${isoDay}T00Z'), now);
 

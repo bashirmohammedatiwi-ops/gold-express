@@ -22,6 +22,7 @@ import 'link/key_screen.dart';
 import 'link/keys_screen.dart';
 import 'link/new_key_screen.dart';
 import 'money/money_screen.dart';
+import 'money/old_balance_screen.dart';
 import 'money/place_screen.dart';
 import 'money/statement_screen.dart';
 import 'money/statements_screen.dart';
@@ -131,6 +132,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
         path: 'places/:place',
         parentNavigatorKey: over,
         builder: (context, state) => PlaceScreen(DuePlace.of(state.pathParameters['place']!)),
+      ),
+      GoRoute(
+        path: 'old',
+        parentNavigatorKey: over,
+        builder: (context, state) => const OldBalanceScreen(),
       ),
       GoRoute(
         path: 'statements',

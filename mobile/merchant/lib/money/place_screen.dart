@@ -20,6 +20,6 @@ class PlaceScreen extends StatelessWidget {
   Widget build(BuildContext context) => AppScreen(
     title: placeTitles[place] ?? 'مالي',
     onBack: () => context.go('/money'),
-    children: [DueRows((payoutId: null, place: place))],
+    children: [DueRows((payoutId: null, place: place, kind: null))],
   );
 }

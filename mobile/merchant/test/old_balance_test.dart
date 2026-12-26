@@ -1,0 +1,145 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_server.dart';
+
+Json line(int id, String number, int amount) => {
+  ...{'id': id, 'at': '2026-12-15T09:00:00Z', 'kind': 'opening', 'number': number, 'note': null},
+  ...{'merchantId': 9, 'merchantName': null, 'recipientName': null},
+  ...{'cash': 0, 'fee': 0, 'amount': amount, 'place': 'held'},
+};
+
+Json opening({Json over = const {}, List<Json> requests = const []}) => {
+  'statement': {
+    ...{'openedAt': '2026-12-26T18:00:00Z', 'branchName': 'فرع النجف', 'balance': 160000},
+    ...{'lineCount': 2, 'shipmentCount': 1, 'isConfirmed': true},
+    ...{'answer': null, 'answeredByName': null, 'objections': <Json>[]},
+    'objectUntil': DateTime.now().add(const Duration(days: 20)).toUtc().toIso8601String(),
+    ...over,
+  },
+  'requests': requests,
+};
+
+void main() {
+  setUp(startEmptyPhone);
+
+  Future<void> open(WidgetTester tester, FakeServer server) async {
+    tester.view
+      ..physicalSize = const Size(400, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text).last);
+    await tester.tap(find.text(text).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> write(WidgetTester tester, String label, String text) async {
+    final field = find.descendant(
+      of: find.widgetWithText(AppField, label),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, text);
+    await tester.pumpAndSettle();
+  }
+
+  final lines = page([line(1, 'P-1', 200000), line(2, 'أجور راجع', -40000)]);
+
+  testWidgets('يجد كشفه القديم في الرئيسية ويوافق عليه', (tester) async {
+    Json now = opening();
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /opening': (_) => now,
+      'GET /dues': (_) => lines,
+      'POST /opening/answer': (_) =>
+          now = opening(over: {'answer': 'agreed', 'answeredByName': 'ليان سعد'}),
+    });
+    await open(tester, server);
+    expect(find.text('رصيدك من النظام القديم: 160,000'), findsOneWidget);
+    await tap(tester, 'افتح كشفك القديم');
+    expect(server.queries['GET /dues'], {'kind': 'opening'});
+    await tap(tester, 'أوافق على الكشف');
+    expect(server.lastTo('POST /opening/answer'), {'answer': 'agreed'});
+    expect(find.textContaining('جاهزاً للدفع'), findsOneWidget);
+    expect(find.text('أوافق على الكشف'), findsNothing);
+  });
+
+  testWidgets('يعترض على خصم وعلى شحنة ليست في كشفه، ويرسلهما معاً', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /opening': (_) => opening(),
+      'GET /dues': (_) => lines,
+      'POST /opening/answer': (_) => const Refusal(422, 'invalid', 'راجع ما كتبته', {
+        'objections.1': '«N-9» بين شحناتك برقم 1000000017',
+      }),
+    });
+    await open(tester, server);
+    await tap(tester, 'افتح كشفك القديم');
+    await tap(tester, 'أجور راجع');
+    expect(find.text('كتبنا أن عليك 40,000.'), findsOneWidget);
+    await write(tester, 'كم عليك فعلاً؟', '10000');
+    await write(tester, 'كيف تعرف ذلك؟', 'رجعت واحدة فقط');
+    await tap(tester, 'أضفه إلى اعتراضي');
+    expect(find.textContaining('تقول إن الصحيح 10,000'), findsOneWidget);
+
+    await tap(tester, 'لي شحنة ليست هنا');
+    await write(tester, 'رقمها على ملصقها أو وصلها القديم', 'N-9');
+    await write(tester, 'كم لك فعلاً؟', '55000');
+    await write(tester, 'كيف تعرف ذلك؟', 'عندي وصلها');
+    await tap(tester, 'أضفه إلى اعتراضي');
+    await tap(tester, 'أرسل اعتراضاتك (2)');
+    expect(server.lastTo('POST /opening/answer'), {
+      'answer': 'objected',
+      'objections': [
+        {'dueId': 2, 'oldNumber': null, 'said': -10000, 'note': 'رجعت واحدة فقط'},
+        {'dueId': null, 'oldNumber': 'N-9', 'said': 55000, 'note': 'عندي وصلها'},
+      ],
+    });
+    // يبقى ما كتبه، ويعرف أي سطر رُفض
+    expect(find.text('«N-9» بين شحناتك برقم 1000000017'), findsOneWidget);
+    expect(find.text('أرسل اعتراضاتك (2)'), findsOneWidget);
+  });
+
+  testWidgets('تصحيح ينقص رصيده ينتظر جوابه، واعتراضه القديم معه نتيجته', (tester) async {
+    Json now = opening(
+      over: {
+        'answer': 'objected',
+        'answeredByName': 'ليان سعد',
+        'objections': [
+          {'id': 1, 'label': 'P-1', 'written': 200000, 'said': 250000, 'accepted': 30000},
+          {'id': 2, 'label': 'N-9', 'written': null, 'said': 55000, 'accepted': null},
+        ],
+      },
+      requests: [
+        {'id': 7, 'amount': -20000, 'reason': 'سطر كُتب مرتين', 'shipment': null},
+      ],
+    );
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /opening': (_) => now,
+      'GET /dues': (_) => lines,
+      'POST /opening/requests/7': (_) => now = opening(over: {'answer': 'objected'}),
+    });
+    await open(tester, server);
+    await tap(tester, 'افتح كشفك القديم');
+    expect(find.text('نريد أن ننقص 20,000 من رصيدك'), findsOneWidget);
+    expect(find.text('قُبل 30,000'), findsOneWidget);
+    expect(find.text('نراجعه'), findsOneWidget);
+    await tap(tester, 'لا أوافق');
+    expect(server.lastTo('POST /opening/requests/7'), {'agree': false});
+    expect(find.text('نريد أن ننقص 20,000 من رصيدك'), findsNothing);
+  });
+
+  testWidgets('محاسب المتجر لا يُسأل عن الرصيد القديم', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(job: 'accountant', powers: const ['money.use', 'fee.read']),
+    });
+    await open(tester, server);
+    expect(server.received.where((one) => one.$1 == 'GET /opening'), isEmpty);
+  });
+}

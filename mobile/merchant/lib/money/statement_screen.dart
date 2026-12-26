@@ -16,7 +16,7 @@ class StatementScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statement = statementProvider(id);
-    final DueFilter lines = (payoutId: id, place: null);
+    final DueFilter lines = (payoutId: id, place: null, kind: null);
     final found = ref.watch(statement);
     return AppScreen(
       title: 'كشف $id',

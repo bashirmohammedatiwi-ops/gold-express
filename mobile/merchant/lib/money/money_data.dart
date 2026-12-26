@@ -35,8 +35,8 @@ final statementProvider = FutureProvider.autoDispose.family<OwnPayout, int>((ref
   return OwnPayout.fromJson(await ref.read(apiProvider).get('/merchant-app/payouts/$id'));
 });
 
-/// أسطر كشف واحد، أو ما في خانة واحدة من الرصيد
-typedef DueFilter = ({int? payoutId, DuePlace? place});
+/// أسطر كشف واحد، أو ما في خانة واحدة من الرصيد، أو ما نُقل من النظام القديم
+typedef DueFilter = ({int? payoutId, DuePlace? place, DueKind? kind});
 
 class DuePages extends PagedNotifier<OwnDue> {
   DuePages(this.filter);
@@ -53,6 +53,7 @@ class DuePages extends PagedNotifier<OwnDue> {
     await ref.read(apiProvider).get('/merchant-app/dues', {
       'payoutId': filter.payoutId,
       'place': filter.place?.code,
+      'kind': filter.kind?.code,
       'cursor': cursor,
     }),
     OwnDue.fromJson,

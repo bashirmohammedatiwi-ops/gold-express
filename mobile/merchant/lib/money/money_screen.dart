@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
 import 'money_data.dart';
+import 'old_balance_card.dart';
+import 'old_balance_data.dart';
 import 'open_request.dart';
 import 'place_screen.dart';
 import 'request_sheet.dart';
@@ -22,6 +24,7 @@ class MoneyScreen extends ConsumerWidget {
     final now = ref.watch(nowProvider);
     final found = ref.watch(ownMoneyProvider);
     final money = found.value;
+    final old = now.can(MemberPower.accountOwn) ? ref.watch(oldBalanceProvider).value : null;
     // المفتوح له بطاقته فوقها
     final statements = [
       ...?ref.watch(statementsProvider).value?.items.where((one) => one.id != money?.open?.id),
@@ -31,10 +34,13 @@ class MoneyScreen extends ConsumerWidget {
       actions: [if (now.can(MemberPower.exportsDownload)) const DownloadAction('my-money')],
       below: money == null ? null : _Available(money),
       onRefresh: () {
-        ref.invalidate(statementsProvider);
+        ref
+          ..invalidate(statementsProvider)
+          ..invalidate(oldBalanceProvider);
         return ref.refresh(ownMoneyProvider.future);
       },
       children: [
+        if (old != null && needsAnswer(old)) OldBalanceCard(old),
         Loaded(
           found,
           onRetry: () => ref.invalidate(ownMoneyProvider),
@@ -61,6 +67,7 @@ class MoneyScreen extends ConsumerWidget {
             if (statements.length > _most)
               LineRow(title: 'كل الكشوف', onTap: () => context.go('/money/statements')),
           ]),
+        if (old?.statement != null && !needsAnswer(old!)) OldBalanceCard(old),
       ],
     );
   }
@@ -128,7 +135,7 @@ class _Rest extends StatelessWidget {
       if (waiting != 0) _Place(DuePlace.waiting, waiting, 'سُلّمت، ويصل نقدها إلى الفرع'),
       if (reserved != 0)
         _Place(DuePlace.reserved, reserved, open == null ? null : 'الكشف ${open.id}'),
-      if (held != 0) _Place(DuePlace.held, held, 'عليها قضية لم تُحسم'),
+      if (held != 0) _Place(DuePlace.held, held, 'عليها قضية، أو رصيد قديم لم يُؤكد بعد'),
       if (owes != 0) LineRow(title: 'عليك', note: 'نخصمها من أول مال يصل', aside: _Amount(-owes)),
     ];
     final palette = context.palette;
