@@ -1,8 +1,11 @@
 /** ما ينتظر الناس في شاشات المال اليوم. يمر كله من الخدمات نفسها، فله سجله وقيوده */
 import { isoDayOf, notesOf } from "@dahab/shared";
+import { and, eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
+import { merchantMembers } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { balance } from "../../lib/ledger.ts";
+import type { Member } from "../../lib/member.ts";
 import { AdvancesService } from "../../modules/advances/advances.service.ts";
 import { BoxFlagsService } from "../../modules/branch-cash/box-flags.service.ts";
 import { ClosingsService } from "../../modules/cash/closings.service.ts";
@@ -10,6 +13,8 @@ import { cashDesk } from "../../modules/cash/desk.ts";
 import { EarlyPayService } from "../../modules/early-pay/early-pay.service.ts";
 import { ExpensesService } from "../../modules/expenses/expenses.service.ts";
 import { checkLedger } from "../../modules/ledger-checks/nightly.ts";
+import { OwnMoneyService } from "../../modules/merchant-money/own-money.service.ts";
+import { loadMember } from "../../modules/merchant-team/places.ts";
 import { PayoutsService } from "../../modules/payouts/payouts.service.ts";
 import { TransfersService } from "../../modules/transfers/transfers.service.ts";
 import { WorkRulesService } from "../../modules/work-rules/work-rules.service.ts";
@@ -98,20 +103,41 @@ async function addTransfers(scene: Scene): Promise<void> {
   await transfers.create(admin, { kind: "fund", branchId: otherBranchId, amount: 3_000_000 }, META);
 }
 
-/** دفعة في كل خطوة: تنتظر الموافقة، وجاهزة للتسليم، ومع المندوب */
+/** دفعة في كل خطوة: طلبها محاسب التاجر وتنتظر الموافقة، وجاهزة للتسليم، ومع المندوب، ومدفوعة */
 async function addPayouts(scene: Scene, merchantIds: number[]): Promise<void> {
   const { db, manager, cashier, courier } = scene;
   const payouts = new PayoutsService(db);
-  const [waiting, ready, out] = merchantIds;
-  if (!waiting || !ready || !out) throw new Error("demo needs three merchants");
-  const create = (merchantId: number, method: "at_branch" | "sent") =>
-    payouts.create(cashier, { merchantId, amount: null, method }, META);
-  await create(waiting, "at_branch");
+  const [mine, ready, out] = merchantIds;
+  if (!mine || !ready || !out) throw new Error("demo needs three merchants");
+  const create = (merchantId: number, method: "at_branch" | "sent", amount: number | null = null) =>
+    payouts.create(cashier, { merchantId, amount, method }, META);
+  const paid = await create(mine, "at_branch", 300_000);
+  await payouts.approve(manager, paid.id, META);
+  await payouts.handOver(cashier, paid.id, "سيف كاظم", META);
+  const asked = await new OwnMoneyService(db).ask(
+    await accountantOf(db, mine),
+    { requestId: crypto.randomUUID(), amount: null, method: "at_branch" },
+    META,
+  );
+  await payouts.review(cashier, asked.id, META);
   await payouts.approve(manager, (await create(ready, "at_branch")).id, META);
   const { id } = await create(out, "sent");
   await payouts.approve(manager, id, META);
   await payouts.send(cashier, id, courier.id, META);
 }
+
+const accountantOf = (db: Db, merchantId: number): Promise<Member> =>
+  db.asSystem(async (tx) => {
+    const [found] = await tx
+      .select({ id: merchantMembers.id })
+      .from(merchantMembers)
+      .where(
+        and(eq(merchantMembers.merchantId, merchantId), eq(merchantMembers.job, "accountant")),
+      );
+    const accountant = found && (await loadMember(tx, found.id));
+    if (!accountant) throw new Error("no accountant for the demo payouts");
+    return accountant;
+  });
 
 async function addExpenses({ db, manager, cashier, najafId }: Scene): Promise<void> {
   const expenses = new ExpensesService(db);

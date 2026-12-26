@@ -58,6 +58,17 @@ export function PayoutWork({ id, onDone }: { id: number; onDone: () => void }) {
       actions={payout.actions.length > 0 && <PayoutActions payout={payout} onDone={onDone} />}
     >
       <Lines items={steps(payout)} />
+      {payout.ownerBy && (
+        <Notice tone="warn">
+          خرج من طلبها من عمله عند التاجر. تنتظر تأكيد صاحب الحساب حتى{" "}
+          {formatMoment(payout.ownerBy)}، ثم تُلغى.
+        </Notice>
+      )}
+      {payout.heldUntil && payout.actions.length > 0 && (
+        <Notice tone="warn">
+          غيّر التاجر من يستلم ماله، فلا يخرج المبلغ قبل {formatMoment(payout.heldUntil)}.
+        </Notice>
+      )}
       {payout.needsSecond && payout.status === "reviewed" && (
         <Notice tone="warn">
           فوق حد الفرع. يوافق عليها مدير الفرع، ثم الإقليم أو الإدارة العامة.
@@ -76,7 +87,11 @@ const byWhom = (label: string, name: string | null): Line[] => (name ? [[label, 
 
 const steps = (payout: PayoutDetail): Line[] => [
   ["طريقة الاستلام", PAYOUT_METHOD_LABELS[payout.method]],
-  ["أعدّها", `${payout.preparedByName}، ${formatMoment(payout.createdAt)}`],
+  [
+    payout.isFromApp ? "طلبها من التطبيق" : "أعدّها",
+    `${payout.preparedByName}، ${formatMoment(payout.createdAt)}`,
+  ],
+  ...byWhom("من يستلم", payout.receiverName ? null : payout.receivers.join("، أو ")),
   ...byWhom("راجعها", payout.reviewedByName),
   ...byWhom("وافق أولاً", payout.firstApprovedByName),
   ...byWhom("وافق", payout.approvedByName),

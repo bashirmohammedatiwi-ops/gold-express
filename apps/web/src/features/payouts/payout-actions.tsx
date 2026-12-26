@@ -104,7 +104,7 @@ function Asking({ action, ...props }: StepProps & { action: Asked; onClose: () =
         <NoteDialog
           path={`/payouts/${payout.id}/cancel`}
           title="إلغاء الدفعة"
-          description="ترجع شحناتها جاهزة للدفع"
+          description="ترجع شحناتها جاهزة للدفع، ويرى التاجر السبب"
           label="السبب"
           action="ألغِها"
           onDone={onDone}
@@ -127,6 +127,7 @@ function ReceiverDialog({
   const save = useSave((body: object) =>
     api(`/payouts/${payout.id}/${step}`, { method: "POST", body }),
   );
+  const error = fieldErrors(save.error).receiverName;
   return (
     <Dialog
       title={title}
@@ -137,13 +138,29 @@ function ReceiverDialog({
         onSubmit={(event) => save.mutate(formObject(event), { onSuccess: onDone })}
         className="grid gap-4"
       >
-        <TextField
-          label="من استلم المبلغ؟"
-          hint="الاسم كما في هويته"
-          name="receiverName"
-          required
-          error={fieldErrors(save.error).receiverName}
-        />
+        {payout.receivers.length > 0 ? (
+          <SelectField
+            label="من استلم المبلغ؟"
+            hint="سجلهم التاجر. طابق الاسم مع هويته"
+            name="receiverName"
+            required
+            defaultValue=""
+            error={error}
+          >
+            <ChooseOption />
+            {payout.receivers.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </SelectField>
+        ) : (
+          <TextField
+            label="من استلم المبلغ؟"
+            hint="الاسم كما في هويته"
+            name="receiverName"
+            required
+            error={error}
+          />
+        )}
         <FormActions save={save} label={action} onCancel={onClose} />
       </form>
     </Dialog>
@@ -200,7 +217,7 @@ function RejectDialog({ payout, onDone, onClose }: DialogProps) {
   return (
     <Dialog
       title="رفض الدفعة"
-      description="ترجع شحناتها جاهزة للدفع. نقص النقد ليس سبباً للرفض"
+      description="ترجع شحناتها جاهزة للدفع، ويرى التاجر السبب. نقص النقد ليس سبباً للرفض"
       onClose={onClose}
     >
       <form

@@ -155,6 +155,8 @@ function detailOf(payout: Payout, withBranch: boolean): string {
     ? `${PAYOUT_STATUS_LABELS[status]}، ${formatMoment(paidAt ?? createdAt)}`
     : status === "out"
       ? `مع ${payout.carrierName}`
-      : formatDeadline(dueAt);
+      : payout.ownerBy
+        ? "تنتظر تأكيد التاجر"
+        : formatDeadline(dueAt);
   return withBranch ? `${payout.branchName}، ${state}` : state;
 }

@@ -70,6 +70,17 @@ test("المحاسب يعدّ قبل أن يرى المطلوب، والفرق �
   await shot(manager, "cash-closed");
 });
 
+test("طلب من تطبيق التاجر: يعرف الفرع من طلبه، ويوافق عليه المدير أولاً", async ({ browser }) => {
+  const manager = await openAs(browser, MANAGER.session, "/payouts?view=approve");
+  await manager.getByRole("button", { name: /أزياء ليان النجف/ }).click();
+  await expect(manager.getByText("طلبها من التطبيق")).toBeVisible();
+  await expect(manager.getByText(/^رنا سالم/)).toBeVisible();
+  await shot(manager, "payout-from-app");
+  await manager.getByRole("button", { name: /^وافق على دفع/ }).click();
+  // فوق حد الفرع، فيبقى لها الإقليم أو الإدارة
+  await expect(manager.getByText("وافق أولاً")).toBeVisible();
+});
+
 test("دفعة التاجر: يوافق المدير، ثم يسلّمها المحاسب باسم من استلم", async ({ page, browser }) => {
   await page.goto("/payouts");
   await page.getByRole("button", { name: "دفعة جديدة" }).click();
