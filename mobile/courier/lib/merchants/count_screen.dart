@@ -6,7 +6,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../day/while_shown.dart';
 import '../day/work_day.dart';
-import '../scan/label_reader.dart';
 import 'aside_cards.dart';
 import 'count.dart';
 import 'count_parts.dart';

@@ -1,14 +1,18 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
-  "ignore": ["mobile/courier/web/**", "integrations/woocommerce/dahab-express/**"],
+  "ignore": [
+    "mobile/courier/web/**",
+    "mobile/kit/scan/**",
+    "integrations/woocommerce/dahab-express/**"
+  ],
   "workspaces": {
     "packages/shared": { "includeEntryExports": true, "entry": ["scripts/to-dart.ts"] },
     "apps/api": {
       "entry": ["src/cli/*.ts", "bench/{fill,measure}.ts", "test/{setup,e2e-server}.ts"]
     },
     "integrations/woocommerce/e2e": { "entry": ["*.spec.ts"] },
-    "mobile/e2e": { "ignoreBinaries": ["flutter"], "ignoreDependencies": ["zxing-wasm"] },
+    "mobile/e2e": { "ignoreBinaries": ["flutter"] },
     "apps/web": { "entry": ["e2e/*.spec.ts", "public/theme.js"] }
   }
 }

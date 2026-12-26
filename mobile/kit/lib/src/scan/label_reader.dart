@@ -1,11 +1,18 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api.dart';
+import '../contracts.g.dart';
+import '../ui/button.dart';
+import '../ui/card.dart';
+import '../ui/feedback.dart';
+import '../ui/field.dart';
+import '../ui/sheet.dart';
+import '../ui/theme.dart';
 import 'camera.dart';
 
 /// الكاميرا تقرأ الملصقات واحداً بعد آخر، والجواب تحتها
@@ -55,7 +62,7 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     if (chosen != null) await _read(chosen);
   }
 
-  /// رقم على أكثر من شحنة: المندوب يعرف من الملصق أيها في يده
+  /// رقم على أكثر من شحنة: من أمامه الملصق يعرف أيها في يده
   Future<String?> _choose(ApiFailure problem) async => problem.choices.isEmpty || !mounted
       ? null
       : showSheet<String>(
@@ -67,7 +74,10 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
                   in problem.choices)
                 LineRow(
                   title: branchName == null ? recipientName ?? number : 'شحنة $branchName',
-                  note: branchName == null ? 'من $merchantName، $number' : number,
+                  note: [
+                    if (branchName == null && merchantName != null) 'من $merchantName',
+                    number,
+                  ].join('، '),
                   onTap: () => Navigator.pop(context, code),
                 ),
             ],
@@ -130,7 +140,7 @@ class _WrittenCodeState extends State<_WrittenCode> {
     spacing: 14,
     children: [
       AppField('رقم الشحنة', controller: _code, autofocus: true, onSubmitted: _done),
-      AppButton('أضفها', onPressed: _done),
+      AppButton('تم', onPressed: _done),
     ],
   );
 }

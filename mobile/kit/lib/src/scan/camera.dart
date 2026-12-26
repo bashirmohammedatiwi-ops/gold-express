@@ -1,7 +1,12 @@
-import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../ui/theme.dart';
+
+/// نسخة المتصفح بلا قارئ للخطوط في بعض الهواتف، فيُحمّل من خادمنا عندما تُفتح الكاميرا
+const _webReader = 'assets/packages/dahab_kit/scan/barcode_reader.js';
 
 /// الكاميرا الحقيقية. الاختبارات تضع مكانها زراً يقرأ رقماً
 final cameraProvider = Provider<Widget Function(ValueChanged<String> onCode)>((ref) => _Camera.new);
@@ -26,6 +31,12 @@ class _CameraState extends State<_Camera> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) MobileScannerPlatform.instance.setBarcodeLibraryScriptUrl(_webReader);
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -45,7 +56,7 @@ class _CameraState extends State<_Camera> {
           child: Text(
             problem.errorCode == MobileScannerErrorCode.permissionDenied
                 ? 'اسمح للتطبيق بالكاميرا من إعدادات هاتفك، ثم افتح هذه الشاشة من جديد.'
-                : 'لم تعمل الكاميرا. أغلق هذه الشاشة وافتحها، أو اطلب من المشرف أن يمسحها هو.',
+                : 'لم تعمل الكاميرا. أغلق هذه الشاشة وافتحها. إذا تكرر ذلك فاتصل بالفرع.',
             textAlign: TextAlign.center,
           ),
         ),

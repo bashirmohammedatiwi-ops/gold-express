@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/day_sync.dart';
-import '../scan/label_reader.dart';
 
 /// يمسح شحنات زميله أمامه. كل مسحة تنقل واحدة إلى عهدته هو
 class TakeScreen extends ConsumerStatefulWidget {

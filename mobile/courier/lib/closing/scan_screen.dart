@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../day/day_sync.dart';
 import '../day/work_day.dart';
-import '../scan/label_reader.dart';
 
 /// يمسح ما يبقى معه واحدة بعد أخرى
 class ScanScreen extends ConsumerWidget {

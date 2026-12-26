@@ -74,14 +74,20 @@ export class Phone {
   }
 
   /** جهاز عُرف في اختبار سابق، فلا يستنفد رموز صاحبه */
-  static async signedIn(browser: Browser, number: string): Promise<Phone> {
+  static async signedIn(
+    browser: Browser,
+    number: string,
+    { hasCamera = false } = {},
+  ): Promise<Phone> {
     const storageState = known.get(number);
     if (storageState) {
       const page = await (await browser.newContext({ storageState })).newPage();
+      const phone = new Phone(page, number);
+      if (hasCamera) await phone.#pointsAtLabels();
       await page.goto("/");
-      return new Phone(page, number);
+      return phone;
     }
-    const phone = await Phone.open(browser, number);
+    const phone = await Phone.open(browser, number, "/", { hasCamera });
     await phone.signIn();
     await expect(phone.page.getByRole("button", { name: "حسابي" }).first()).toBeVisible();
     known.set(number, await phone.page.context().storageState());
@@ -177,12 +183,8 @@ export class Phone {
 
   /** كاميرا الهاتف ترى ما نضعه أمامها. قارئ الملصقات الحقيقي هو من يقرأه */
   async #pointsAtLabels(): Promise<void> {
-    await this.page.route(/jsdelivr\.net/, (route) => {
-      const file = /zxing-wasm@[\d.]+\/(.+)$/.exec(route.request().url())?.[1];
-      return file
-        ? route.fulfill({ path: resolve("node_modules/zxing-wasm", file) })
-        : route.abort();
-    });
+    // القارئ من خادمنا وحده، ولو حُجبت خوادم غيرنا
+    await this.page.route(/jsdelivr\.net|unpkg\.com/, (route) => route.abort());
     await this.page.addInitScript(() => {
       const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 720 });
       const pen = canvas.getContext("2d");

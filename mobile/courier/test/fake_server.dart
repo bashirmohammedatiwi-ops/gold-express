@@ -4,7 +4,6 @@ library;
 import 'dart:convert';
 
 import 'package:courier/location.dart';
-import 'package:courier/scan/camera.dart';
 import 'package:courier/main.dart';
 import 'package:courier/store/phone_store.dart';
 import 'package:dahab_kit/dahab_kit.dart';

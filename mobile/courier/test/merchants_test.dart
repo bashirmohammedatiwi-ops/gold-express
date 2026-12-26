@@ -260,7 +260,7 @@ void main() {
     refused = false;
     await tap(tester, 'الملصق لا يُقرأ؟ اكتب رقمه');
     await tester.enterText(find.byType(EditableText), 'DX-1');
-    await tap(tester, 'أضفها');
+    await tap(tester, 'تم');
     expect(phone.lastTo('POST /handovers/by-label'), {'code': 'DX-1'});
     expect(find.text('استلمت 1، ويؤكدها التاجر'), findsOneWidget);
   });

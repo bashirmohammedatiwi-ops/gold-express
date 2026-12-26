@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/day_sync.dart';
-import '../scan/label_reader.dart';
 
 /// تاجر لم يطلب مندوباً: أول ملصق يعرّف مكانه، ثم يُفتح كشفه
 class FirstLabelScreen extends ConsumerWidget {

@@ -15,7 +15,6 @@
     "@playwright/test": "1.66.1",
     "@types/node": "catalog:",
     "bwip-js": "4.11.4",
-    "typescript": "catalog:",
-    "zxing-wasm": "3.1.8"
+    "typescript": "catalog:"
   }
 }
