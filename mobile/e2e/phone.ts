@@ -102,6 +102,12 @@ export class Phone {
     }).toPass({ timeout: 10_000 });
   }
 
+  /** الرقم الأخير ينقل الشاشة وحدها، فلا يبقى الحقل ليُقرأ ما فيه */
+  async writeToNext(label: string, digits: string): Promise<void> {
+    await this.write(label, digits.slice(0, -1));
+    await this.page.keyboard.type(digits.slice(-1));
+  }
+
   tap = (name: string | RegExp) => this.page.getByRole("button", { name }).first().click();
   /** عنوان الشاشة في نسخة المتصفح يغطي طرف الزر، ولا يمنع إصبعاً */
   back = () => this.page.getByRole("button", { name: "رجوع" }).first().click({ force: true });

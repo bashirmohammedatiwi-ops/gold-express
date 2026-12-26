@@ -86,7 +86,7 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   await courier.shot("courier-needs-code");
   await courier.tap("أرسل الرمز إلى هاتفه");
   await courier.sees("أُرسل إلى الرقم");
-  await courier.write("اكتب الرمز الذي وصله", deliveryCode());
+  await courier.writeToNext("اكتب الرمز الذي وصله", deliveryCode());
   await expect(courier.page.getByRole("button", { name: "استلمت 1,250,000" })).toBeEnabled();
   await courier.shot("courier-code-right");
   await courier.tap("استلمت 1,250,000");
@@ -171,7 +171,7 @@ test("تغيير يجيب عنه، ثم موافقة على السعر يأخذ 
   await courier.tap("أرسل للتاجر وأكمل غيرها");
   await courier.sees("بلا إنترنت؟ اسأل التاجر عن طريق الفرع");
   await courier.shot("courier-price-offline");
-  await courier.write("رمز الموافقة من الفرع", await approvalByPhone(number, 20_000));
+  await courier.writeToNext("رمز الموافقة من الفرع", await approvalByPhone(number, 20_000));
   await courier.sees("وافق التاجر على 20,000");
   await settle(courier);
   await courier.shot("courier-price-heard");
