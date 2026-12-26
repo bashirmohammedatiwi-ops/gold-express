@@ -1,5 +1,6 @@
 "use client";
 
+import clsx from "clsx";
 import { X } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
 import type { ReactNode } from "react";
@@ -11,6 +12,7 @@ export function Dialog({
   description,
   onClose,
   dismissable = true,
+  wide = false,
   children,
 }: {
   title: string;
@@ -18,6 +20,8 @@ export function Dialog({
   onClose: () => void;
   /** false للمعلومات التي تظهر مرة واحدة، حتى لا تضيع بضغطة خارج النافذة */
   dismissable?: boolean;
+  /** نموذج طويل بعمودين */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const keepOpen = (event: Event) => {
@@ -31,9 +35,12 @@ export function Dialog({
           onInteractOutside={keepOpen}
           onEscapeKeyDown={keepOpen}
           {...(description ? {} : { "aria-describedby": undefined })}
-          className="fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 overflow-y-auto rounded-panel bg-panel p-6 text-ink"
+          className={clsx(
+            "fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-[calc(100dvh-2rem)] -translate-y-1/2 flex-col overflow-hidden rounded-panel bg-panel text-ink",
+            wide ? "max-w-3xl" : "max-w-lg",
+          )}
         >
-          <div className="mb-5 flex items-start justify-between gap-4">
+          <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">
             <div>
               <RadixDialog.Title className="font-display text-lg font-bold">
                 {title}
@@ -53,7 +60,10 @@ export function Dialog({
               </RadixDialog.Close>
             )}
           </div>
-          {children}
+          {/* العنوان والأزرار ثابتة، وما بينهما ينزلق */}
+          <div data-dialog className="scroll-pb-24 overflow-y-auto px-6 pt-1 pb-6">
+            {children}
+          </div>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
@@ -71,7 +81,7 @@ export function FormActions({
   onCancel?: () => void;
 }) {
   return (
-    <div className="col-span-full flex flex-col gap-4">
+    <div className="col-span-full flex flex-col gap-4 in-data-dialog:sticky in-data-dialog:-bottom-6 in-data-dialog:z-10 in-data-dialog:-mx-6 in-data-dialog:-mb-6 in-data-dialog:bg-panel in-data-dialog:px-6 in-data-dialog:pt-3 in-data-dialog:pb-6">
       <FormError error={save.error} />
       <div className="flex justify-end gap-2">
         {onCancel && (

@@ -7,6 +7,7 @@ import {
   type OpeningDecision,
   objectionDifference,
 } from "@dahab/shared";
+import clsx from "clsx";
 import type { ReactNode } from "react";
 import { ChooseOption, NamedOptions } from "@/components/choices";
 import {
@@ -55,15 +56,21 @@ export function OpeningDecisionDialog({
     }),
   );
   const errors = fieldErrors(save.error);
+  // وحده يُكتب معه ملصق القطعة كاملاً
+  const entersStore = decision === "never_delivered";
   return (
-    <Dialog title={OPENING_DECISION_LABELS[decision]} onClose={onClose}>
+    <Dialog title={OPENING_DECISION_LABELS[decision]} onClose={onClose} wide={entersStore}>
       <form
         onSubmit={(event) => save.mutate(formObject(event), { onSuccess: onClose })}
-        className="grid gap-4"
+        className={clsx("grid gap-4", entersStore && "sm:grid-cols-2")}
       >
-        <Notice tone="neutral">{EFFECTS[decision]}</Notice>
+        <div className="col-span-full">
+          <Notice tone="neutral">{EFFECTS[decision]}</Notice>
+        </div>
         <Details decision={decision} opening={opening} errors={errors} />
-        <TextArea label="السبب" name="note" required error={errors.note} />
+        <div className="col-span-full">
+          <TextArea label="السبب" name="note" required error={errors.note} />
+        </div>
         <FormActions save={save} label="أؤكد" onCancel={onClose} />
       </form>
     </Dialog>

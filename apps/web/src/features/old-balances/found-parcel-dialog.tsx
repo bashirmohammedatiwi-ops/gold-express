@@ -33,6 +33,7 @@ export function FoundParcelDialog({
       title="شحنة ليست في الملف"
       description="تدخل المخزن برقمها القديم بعد موافقة المدير والإدارة، وبعد أن يقول التاجر إنها له من تطبيقه أو على ورقة"
       onClose={onClose}
+      wide
     >
       <form
         onSubmit={(event) => {
@@ -47,7 +48,7 @@ export function FoundParcelDialog({
             { onSuccess: onClose },
           );
         }}
-        className="grid gap-4"
+        className="grid gap-4 sm:grid-cols-2"
       >
         <TextField
           label="الرقم القديم على ملصقها"
@@ -78,12 +79,14 @@ export function FoundParcelDialog({
           <ChooseOption />
           <LabelOptions labels={WAS_PAID} />
         </SelectField>
-        <TextArea
-          label="من أين عرفت هذا؟"
-          name="evidence"
-          required
-          error={errors["shipment.evidence"]}
-        />
+        <div className="col-span-full">
+          <TextArea
+            label="من أين عرفت هذا؟"
+            name="evidence"
+            required
+            error={errors["shipment.evidence"]}
+          />
+        </div>
         <FormActions save={save} label="أرسلها للموافقة" onCancel={onClose} />
       </form>
     </Dialog>
