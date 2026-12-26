@@ -3,7 +3,7 @@
 import { SCAN_KIND_LABELS, type ScanSession } from "@dahab/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, Keyboard, ScanBarcode, WifiOff, X } from "lucide-react";
+import { Keyboard, WifiOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
@@ -11,6 +11,7 @@ import { Button, FormError } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { ParcelChoiceDialog } from "./parcel-choice-dialog";
+import { ResultText, surfaceOf } from "./scan-result";
 import { ScannerInput } from "./scanner-input";
 import { TypedCodeDialog } from "./typed-code-dialog";
 import { useScanner } from "./use-scanner";
@@ -46,12 +47,11 @@ export function ScanScreen({ session, back }: { session: ScanSession; back: stri
   });
   const { expected, scanned, missing } = counters;
   const isComplete = expected > 0 && missing === 0;
-  const surface = !last ? "bg-hero" : last.ok ? "bg-[#0f6b45]" : "bg-[#b0271d]";
   const finish = () =>
     session.kind === "stocktake" && missing > 0 ? setOverlay({ is: "missing" }) : end.mutate();
 
   return (
-    <main className={clsx("flex h-dvh flex-col on-blue", surface)}>
+    <main className={clsx("flex h-dvh flex-col on-blue", surfaceOf(last))}>
       <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <h1 className="text-xl">
           {SCAN_KIND_LABELS[session.kind]}
@@ -116,37 +116,5 @@ export function ScanScreen({ session, back }: { session: ScanSession; back: stri
         />
       )}
     </main>
-  );
-}
-
-function ResultText({
-  last,
-  isComplete,
-}: {
-  last: ReturnType<typeof useScanner>["last"];
-  isComplete: boolean;
-}) {
-  if (!last) {
-    return (
-      <>
-        <ScanBarcode aria-hidden className="size-24" />
-        <p className="figure text-3xl">امسح أول شحنة</p>
-      </>
-    );
-  }
-  const Icon = last.ok ? Check : X;
-  // مكان الشحنة هو ما يحتاجه الموظف. بلا مكان يكفي جواب واحد
-  const answer = last.place?.name ?? (last.ok ? (isComplete ? "اكتملت" : "تمام") : last.message);
-  return (
-    <>
-      <Icon aria-hidden className="size-24" strokeWidth={3} />
-      <p className="figure text-4xl leading-snug sm:text-6xl">{answer}</p>
-      <p className="text-xl">
-        {answer !== last.message && <span className="block">{last.message}</span>}
-        <bdi dir="ltr" className="text-on-brand-muted tabular-nums">
-          {last.code}
-        </bdi>
-      </p>
-    </>
   );
 }

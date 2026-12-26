@@ -18,6 +18,12 @@ export const SEES_PAYOUTS: readonly Permission[] = [
   "payouts.approve_large",
   "money.read",
 ];
+export const MOVES_BRANCHES: readonly Permission[] = [
+  "openings.prepare",
+  "openings.sign",
+  "openings.check",
+  "openings.approve",
+];
 /** ما يفعله المحاسب بصندوقه غير المندوبين والتجار */
 export const BOX_TABS: readonly Tab[] = [
   { href: "/remit", label: "التوريد", needsAny: SEES_CASH },
@@ -109,6 +115,12 @@ export const SETTINGS_TABS: readonly Tab[] = [
     label: "قياس أداء الفروع",
     needsAny: ["prices.read"],
     file: "fee-shares",
+  },
+  {
+    href: "/settings/openings",
+    label: "نقل الفروع",
+    needsAny: MOVES_BRANCHES,
+    isCompanyWide: true,
   },
   { href: "/settings/roles", label: "الأدوار", needsAny: ["users.read"], file: "roles" },
   { href: "/settings/audit", label: "سجل التغييرات", needsAny: ["audit.read"], file: "audit" },

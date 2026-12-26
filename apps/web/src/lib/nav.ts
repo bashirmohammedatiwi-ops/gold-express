@@ -8,6 +8,7 @@ import {
   LifeBuoy,
   type LucideIcon,
   Package,
+  PackageOpen,
   PhoneCall,
   Route,
   ScanBarcode,
@@ -18,7 +19,14 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { BOX_TABS, MONEY_TABS, SEES_CASH, SEES_PAYOUTS, type Tab } from "./nav-tabs";
+import {
+  BOX_TABS,
+  MONEY_TABS,
+  MOVES_BRANCHES,
+  SEES_CASH,
+  SEES_PAYOUTS,
+  type Tab,
+} from "./nav-tabs";
 
 export interface Section {
   href: string;
@@ -64,6 +72,13 @@ const settings: Section = {
   icon: SlidersHorizontal,
   needsAny: ["prices.read", "users.read", "audit.read"],
 };
+/** يظهر لفرع لم ينتقل بعد من النظام القديم، ويختفي بعد نقله */
+const moving: Section = {
+  href: "/openings",
+  label: "نقل الفرع",
+  icon: PackageOpen,
+  needsAny: [...MOVES_BRANCHES, "cash.receive", "couriers.witness", "shipments.store"],
+};
 
 const problems: Section = {
   href: "/cases",
@@ -105,7 +120,7 @@ const COMPANY: readonly Section[] = [
   money,
   merchants,
   team,
-  settings,
+  { ...settings, covers: ["/openings"] },
 ];
 const BRANCH: readonly Section[] = [
   {
@@ -217,7 +232,7 @@ function menuOf(me: Me["user"]): readonly Section[] {
 
 /** قسم المال يُفتح على أول شاشة يراها صاحبه: من يعدّ لا يرى «أين النقد» */
 export const sectionsOf = (me: Me["user"]): Section[] =>
-  permitted(me, menuOf(me)).map((section) =>
+  permitted(me, me.isMoving ? [moving, ...menuOf(me)] : menuOf(me)).map((section) =>
     section === money ? { ...money, href: tabsOf(me, MONEY_TABS)[0]?.href ?? money.href } : section,
   );
 

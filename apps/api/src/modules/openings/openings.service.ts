@@ -5,6 +5,7 @@ import {
   OPENING_PHONE_COLUMN,
   type Opening,
   type OpeningFileKind,
+  type OpeningPerson,
   type OpeningRowShown,
   type OpeningSummary,
   type openingRowsQuery,
@@ -28,6 +29,7 @@ import {
   uploadersOf,
 } from "./opening-store.ts";
 import { isBlind, summaryOf, viewFor } from "./opening-view.ts";
+import { staffOf } from "./opening-world.ts";
 
 const LIST = 100;
 const ROWS = 100;
@@ -87,6 +89,13 @@ export class Openings {
 
   get(actor: Actor, id: number): Promise<Opening> {
     return this.#db.asActor(actor, (tx) => viewOpening(tx, actor, id));
+  }
+
+  people(actor: Actor, id: number): Promise<OpeningPerson[]> {
+    return this.#db.asActor(actor, async (tx) => {
+      const { branchId } = await openingFor(tx, actor, id);
+      return elevated(tx, () => staffOf(tx, branchId));
+    });
   }
 
   start(actor: Actor, branchId: number, meta: RequestMeta): Promise<Opening> {

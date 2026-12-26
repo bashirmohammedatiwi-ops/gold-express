@@ -127,7 +127,7 @@ Json me({String stage = 'ready', List<String> permissions = const ['shipments.ca
     ...{'id': courierId, 'fullName': 'حسين كاظم', 'phone': '07700000006'},
     ...{'role': 'courier', 'roleLabel': 'مندوب', 'requiresMfa': false, 'scope': 'branch'},
     ...{'regionId': null, 'regionName': null, 'branchId': 1, 'branchName': 'فرع النجف'},
-    ...{'mfaEnabled': false, 'permissions': permissions},
+    ...{'mfaEnabled': false, 'permissions': permissions, 'isMoving': false},
   },
 };
 

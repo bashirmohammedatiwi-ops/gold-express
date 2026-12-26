@@ -20,8 +20,14 @@ const OFFLINE: ApiError = {
 
 export interface RequestOptions {
   method?: string;
+  /** ملف يُرسل كما هو، وغيره JSON */
   body?: unknown;
 }
+
+const encoded = (body: unknown): RequestInit =>
+  body instanceof Blob
+    ? { headers: { "Content-Type": "application/octet-stream" }, body }
+    : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 
 export async function request(
   path: string,
@@ -30,9 +36,7 @@ export async function request(
   try {
     return await fetch(`/api${path}`, {
       method,
-      ...(body === undefined
-        ? {}
-        : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : encoded(body)),
     });
   } catch {
     throw new RequestError(0, OFFLINE);

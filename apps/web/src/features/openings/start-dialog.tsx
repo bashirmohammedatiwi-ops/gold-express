@@ -1,0 +1,49 @@
+"use client";
+
+import type { Opening } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { ChooseOption, NamedOptions } from "@/components/choices";
+import { Dialog, FormActions, fieldErrors, SelectField } from "@/components/ui";
+import { api } from "@/lib/api";
+import { formObject } from "@/lib/form";
+import { branchesQuery, useSave } from "@/lib/queries";
+
+/** يُنقل فرع مفتوح «يستلم ويسلّم فقط»، أي لم يعمل على الجديد بعد */
+export function StartDialog({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const branches = (useQuery(branchesQuery).data ?? []).filter((one) => one.isHandoverOnly);
+  const save = useSave((branchId: number) =>
+    api<Opening>("/openings", { method: "POST", body: { branchId } }),
+  );
+  return (
+    <Dialog
+      title="بدء نقل فرع"
+      description="لا يدخل شيء في الدفتر قبل موافقتك آخر الليلة"
+      onClose={onClose}
+    >
+      <form
+        onSubmit={(event) =>
+          save.mutate(Number(formObject(event).branchId), {
+            onSuccess: ({ id }) => router.push(`/openings/${id}`),
+          })
+        }
+        className="grid gap-4"
+      >
+        <SelectField
+          key={branches.length}
+          label="الفرع"
+          name="branchId"
+          required
+          defaultValue=""
+          error={fieldErrors(save.error).branchId}
+          hint="تظهر الفروع التي فُتحت «يستلم ويسلّم فقط». ما يعمل على الجديد لا يُنقل."
+        >
+          <ChooseOption />
+          <NamedOptions items={branches} />
+        </SelectField>
+        <FormActions save={save} label="ابدأ" onCancel={onClose} />
+      </form>
+    </Dialog>
+  );
+}

@@ -33,7 +33,11 @@ export type Stage = (typeof STAGES)[number];
 
 export const meSchema = z.object({
   stage: z.enum(STAGES),
-  user: accountSchema.extend({ permissions: z.array(z.enum(PERMISSIONS)) }),
+  user: accountSchema.extend({
+    permissions: z.array(z.enum(PERMISSIONS)),
+    /** فرعه لم ينتقل بعد من النظام القديم، فتظهر له شاشة النقل */
+    isMoving: z.boolean(),
+  }),
 });
 export type Me = z.infer<typeof meSchema>;
 

@@ -16,6 +16,7 @@ import {
   openingKindParams,
   openingMerchantsSchema,
   openingPersonParams,
+  openingPersonSchema,
   openingReasonBody,
   openingRowSchema,
   openingRowsQuery,
@@ -149,6 +150,14 @@ export const openingsModule: Module = {
         schema: { params: idParam, response: { 200: openingSchema } },
       },
       async (request) => openings.get(actorOf(request), request.params.id),
+    );
+    app.get(
+      "/api/openings/:id/people",
+      {
+        onRequest: allow(...JOINS),
+        schema: { params: idParam, response: { 200: z.array(openingPersonSchema) } },
+      },
+      async (request) => openings.people(actorOf(request), request.params.id),
     );
     app.post(
       "/api/openings/:id/merchants",

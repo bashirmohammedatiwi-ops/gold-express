@@ -52,7 +52,8 @@ export function viewFor(
       const isCounted = c.isCourier || c.witnessId !== null;
       return {
         ...{ userId: c.userId, userName: c.userName, isCourier: c.isCourier },
-        ...{ witnessName: c.witnessName, isCounted, isBooked: c.booked !== null },
+        ...{ witnessName: c.witnessName, isWritten: c.counted !== null, isCounted },
+        isBooked: c.booked !== null,
         counted: seesCount(actor, state.opening, c) ? c.counted : null,
         booked: isOffice || isCounted ? c.booked : null,
         commission: c.commission,

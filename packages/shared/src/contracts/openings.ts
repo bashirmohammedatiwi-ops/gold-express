@@ -4,9 +4,29 @@ import { OFFICE_NUMBERS, type OfficeNumber } from "../opening.ts";
 import { OPENING_FILE_KINDS } from "../opening-files.ts";
 import { amount, id, idText, optionalText, text } from "./fields.ts";
 
-export const OPENING_STATUSES = ["draft", "signed", "approved", "cancelled"] as const;
+export const OPENING_STATUS_LABELS = {
+  draft: "تحت الإعداد",
+  signed: "وقّعها المدير",
+  approved: "انتقل",
+  cancelled: "أُلغي",
+} as const;
+export type OpeningStatus = keyof typeof OPENING_STATUS_LABELS;
+export const OPENING_STATUSES = Object.keys(OPENING_STATUS_LABELS) as [
+  OpeningStatus,
+  ...OpeningStatus[],
+];
 
-export const OPENING_CALL_RESULTS = ["confirmed", "denied", "no_answer", "no_phone"] as const;
+export const OPENING_CALL_LABELS = {
+  confirmed: "أكّد الرصيد",
+  denied: "قال إنه غير صحيح",
+  no_answer: "لم يرد",
+  no_phone: "الرقم لا يعمل",
+} as const;
+export type OpeningCallResult = keyof typeof OPENING_CALL_LABELS;
+export const OPENING_CALL_RESULTS = Object.keys(OPENING_CALL_LABELS) as [
+  OpeningCallResult,
+  ...OpeningCallResult[],
+];
 
 /** ما ظهر عند مسح القطعة أمام الملفات */
 export const OPENING_SCAN_RESULTS = ["in_file", "delivered", "unknown"] as const;
@@ -133,6 +153,8 @@ export const openingSchema = openingSummarySchema.extend({
       counted: amount.nullable(),
       booked: amount.nullable(),
       commission: amount,
+      /** كتب صاحبه عدّه، ولو لم يحق للقارئ أن يراه: ينتظر شاهداً أو عليه شاهد */
+      isWritten: z.boolean(),
       isCounted: z.boolean(),
       isBooked: z.boolean(),
       witnessName: z.string().nullable(),
@@ -188,6 +210,14 @@ export const openingSchema = openingSummarySchema.extend({
   ),
 });
 export type Opening = z.infer<typeof openingSchema>;
+
+/** من يعمل في الفرع: لاختيار من بقيت معه القطع، وصاحب الصندوق أو الدين */
+export const openingPersonSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  isCourier: z.boolean(),
+});
+export type OpeningPerson = z.infer<typeof openingPersonSchema>;
 
 export const openingRowSchema = z.object({
   line: count,

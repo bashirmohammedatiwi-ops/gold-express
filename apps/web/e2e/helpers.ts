@@ -79,3 +79,32 @@ export async function createShipment(page: Page): Promise<string> {
   await page.waitForURL(/\/shipments\/\d{10}$/);
   return page.url().slice(-10);
 }
+
+/** يدخل موظفاً من غير شاشات الدخول: يغيّر كلمته المؤقتة، ويفعّل رمزه إذا لزمه، ويعيد جلسته */
+export async function signedIn(
+  playwright: PlaywrightWorkerArgs["playwright"],
+  origin: string,
+  { phone, password }: { phone: string; password: string },
+): Promise<Awaited<ReturnType<APIRequestContext["storageState"]>>> {
+  const app = await playwright.request.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: { origin },
+  });
+  const post = async (path: string, data: object) => {
+    const response = await app.post(`/api/auth/${path}`, { data });
+    if (!response.ok()) throw new Error(`${path}: ${await response.text()}`);
+    return response.json();
+  };
+  const stage = async () => (await (await app.get("/api/auth/me")).json()).stage;
+  await post("login", { phone, password });
+  let current = password;
+  if ((await stage()) === "change_password") {
+    current = `${PASSWORD}-new`;
+    await post("password", { currentPassword: password, newPassword: current });
+  }
+  if ((await stage()) === "setup_mfa") {
+    const { secret } = await post("mfa/setup", { password: current });
+    await post("mfa/enable", { code: authenticatorCode(secret) });
+  }
+  return app.storageState();
+}

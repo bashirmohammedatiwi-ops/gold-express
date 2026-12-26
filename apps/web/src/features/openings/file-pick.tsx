@@ -1,0 +1,41 @@
+"use client";
+
+import { useRef } from "react";
+import { Button } from "@/components/ui";
+
+/** زر يفتح ملفات الجهاز. الحقل نفسه مخفي لأن المتصفح يرسمه بلغته */
+export function FilePick({
+  label,
+  name,
+  busy,
+  onPick,
+}: {
+  label: string;
+  /** اسم الحقل لقارئ الشاشة */
+  name: string;
+  busy: boolean;
+  onPick: (file: File) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept=".xlsx,.csv"
+        aria-label={name}
+        tabIndex={-1}
+        className="sr-only"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // ليُقبل الملف نفسه بعد تصحيحه
+          event.target.value = "";
+          if (file) onPick(file);
+        }}
+      />
+      <Button variant="secondary" busy={busy} onClick={() => input.current?.click()}>
+        {label}
+      </Button>
+    </>
+  );
+}

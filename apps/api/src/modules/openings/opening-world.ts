@@ -1,5 +1,5 @@
 /** ما يحتاجه فحص ملفات النقل من خارج الدفعة: أرقام استعملها غيرها، ومن يحمل الشحنات */
-import { normalizeIraqiMobile, placeKey } from "@dahab/shared";
+import { normalizeIraqiMobile, type OpeningPerson, placeKey } from "@dahab/shared";
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import {
@@ -62,6 +62,16 @@ export const carriersIn = (tx: Tx, branchId: number): Promise<Carrier[]> =>
     .where(
       and(eq(users.branchId, branchId), eq(users.isActive, true), holdersOf("shipments.carry")),
     );
+
+export const staffOf = (tx: Tx, branchId: number): Promise<OpeningPerson[]> =>
+  tx
+    .select({
+      ...{ id: users.id, name: users.fullName },
+      isCourier: sql<boolean>`${holdersOf("shipments.carry")}`,
+    })
+    .from(users)
+    .where(eq(users.branchId, branchId))
+    .orderBy(users.fullName);
 
 /** مندوبو الفرع بالاسم كما كُتب، أو بالهاتف إذا تشابهت الأسماء */
 export async function carriersOf(

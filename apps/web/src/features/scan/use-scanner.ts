@@ -5,7 +5,7 @@ import { useMe } from "@/lib/queries";
 import { playResult } from "@/lib/sound";
 import { forgetWaiting, keepWaiting, readWaiting, type WaitingScan } from "./waiting-scans";
 
-type Shown = Pick<Scan, "ok" | "message" | "place" | "count" | "code">;
+export type ScanShown = Pick<Scan, "ok" | "message" | "place" | "count" | "code">;
 
 const RETRY_AFTER = 2_000;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -16,7 +16,7 @@ const isTemporary = (error: unknown): boolean =>
 /** يرسل المسحات بالترتيب. الموظف يمسح أسرع من الشبكة، فلا ينتظر ولا تضيع مسحة */
 export function useScanner(sessionId: number) {
   const { id: userId } = useMe();
-  const [last, setLast] = useState<Shown>();
+  const [last, setLast] = useState<ScanShown>();
   const [choices, setChoices] = useState<ParcelChoice[]>();
   const [counters, setCounters] = useState<ScanCounters>();
   const [pending, setPending] = useState(0);

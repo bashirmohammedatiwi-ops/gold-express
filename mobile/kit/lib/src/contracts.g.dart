@@ -1935,7 +1935,7 @@ enum StaffMeUserScope {
 }
 
 class StaffMeUser {
-  const StaffMeUser({required this.id, required this.fullName, required this.phone, required this.role, required this.roleLabel, required this.requiresMfa, required this.scope, required this.regionId, required this.regionName, required this.branchId, required this.branchName, required this.mfaEnabled, required this.permissions});
+  const StaffMeUser({required this.id, required this.fullName, required this.phone, required this.role, required this.roleLabel, required this.requiresMfa, required this.scope, required this.regionId, required this.regionName, required this.branchId, required this.branchName, required this.mfaEnabled, required this.permissions, required this.isMoving});
   factory StaffMeUser.fromJson(Map<String, dynamic> json) => StaffMeUser(
     id: json['id'] as String,
     fullName: json['fullName'] as String,
@@ -1950,6 +1950,7 @@ class StaffMeUser {
     branchName: json['branchName'] == null ? null : json['branchName'] as String,
     mfaEnabled: json['mfaEnabled'] as bool,
     permissions: [for (final one in json['permissions'] as List<dynamic>) Permission.of(one as String)],
+    isMoving: json['isMoving'] as bool,
   );
   final String id;
   final String fullName;
@@ -1964,6 +1965,7 @@ class StaffMeUser {
   final String? branchName;
   final bool mfaEnabled;
   final List<Permission> permissions;
+  final bool isMoving;
 }
 
 class StaffMe {

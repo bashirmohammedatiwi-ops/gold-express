@@ -94,6 +94,7 @@ export class SessionsService {
             regionName: region?.name ?? null,
             branchId,
             branchName: branch?.name ?? null,
+            isMoving: branch?.isHandoverOnly ?? false,
             mfaEnabled: user.mfaEnabledAt !== null,
           },
         },
