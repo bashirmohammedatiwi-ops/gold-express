@@ -74,8 +74,8 @@ const agreed = { answer: "agreed" };
 
 beforeAll(async () => {
   n = await createNight();
-  await rows(`insert into roles (key, label, hint, permissions, grants, requires_mfa, is_staff)
-    select 'cases_desk', 'مكتب القضايا', hint, array_remove(permissions, 'system.manage'), '{}', true, true
+  await rows(`insert into roles (key, label, hint, permissions, grants, requires_mfa)
+    select 'cases_desk', 'مكتب القضايا', hint, array_remove(permissions, 'system.manage'), '{}', true
     from roles where key = 'hq_admin'`);
   await rows("insert into role_scopes (role, scope) values ('cases_desk', 'company')");
   decider = await n.b.signIn(await n.b.addPerson("cases_desk", "company"));

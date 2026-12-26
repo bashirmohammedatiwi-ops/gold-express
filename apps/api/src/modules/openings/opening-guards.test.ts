@@ -17,8 +17,8 @@ const cancel = (id: number) =>
 
 beforeAll(async () => {
   n = await createNight();
-  await rows(`insert into roles (key, label, hint, permissions, grants, requires_mfa, is_staff)
-    select 'moves_all', 'كل النقل', hint, permissions || '{openings.check,openings.prepare}', '{}', true, true
+  await rows(`insert into roles (key, label, hint, permissions, grants, requires_mfa)
+    select 'moves_all', 'كل النقل', hint, permissions || '{openings.check,openings.prepare}', '{}', true
     from roles where key = 'hq_admin'`);
   await rows("insert into role_scopes (role, scope) values ('moves_all', 'company')");
   const person = await n.b.addPerson("moves_all", "company");

@@ -95,8 +95,7 @@ export class UsersService {
       await this.#assertCanGrant(tx, actor, input);
       await assertPhoneFree(tx, "staff", asked(actor, input));
       const password = temporaryPassword();
-      const { isStaff } = await roleOf(tx, input);
-      const employerId = isStaff ? await employerAt(tx, input.branchId) : null;
+      const employerId = await employerAt(tx, input.branchId);
       const created = onlyRow(
         await tx
           .insert(users)

@@ -55,11 +55,11 @@ export const emptyBranch = await one(
 );
 /** له كل ما يُمنح في فرع، فلا يمنعه إلا نطاقه */
 await owner.query(
-  `insert into roles (key, label, hint, permissions, grants, requires_mfa, is_staff)
+  `insert into roles (key, label, hint, permissions, grants, requires_mfa)
      select 'sweep_all', 'كل شيء في فرعه', '', array(select distinct unnest(permissions) from roles),
-       '{}', false, true;
-   insert into roles (key, label, hint, permissions, grants, requires_mfa, is_staff)
-     values ('sweep_none', 'لا شيء', '', '{}', '{}', false, true);
+       '{}', false;
+   insert into roles (key, label, hint, permissions, grants, requires_mfa)
+     values ('sweep_none', 'لا شيء', '', '{}', '{}', false);
    insert into role_scopes (role, scope) values ('sweep_all', 'branch'), ('sweep_none', 'branch')`,
 );
 
@@ -153,7 +153,7 @@ export const insider: Doors = {
 export async function crew(): Promise<Visitor[]> {
   const { rows } = await owner.query<{ role: string; label: string; scope: string }>(
     `select r.key as role, r.label, s.scope from roles r join role_scopes s on s.role = r.key
-     where r.is_staff and r.key not like 'sweep%' order by r.key, s.scope`,
+     where r.key not like 'sweep%' order by r.key, s.scope`,
   );
   const branchId = await one("select branch_id as id from merchants where id = $1", [busiest]);
   const regionId = await one("select region_id as id from branches where id = $1", [branchId]);

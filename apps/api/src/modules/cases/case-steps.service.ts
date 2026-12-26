@@ -98,7 +98,7 @@ export class CaseStepsService {
       peopleWhere(
         tx,
         actor,
-        and(users.isActive, eq(roles.isStaff, true), ilike(users.fullName, `%${escapeLike(q)}%`)),
+        and(users.isActive, ilike(users.fullName, `%${escapeLike(q)}%`)),
         MOST_FOUND,
       ),
     );

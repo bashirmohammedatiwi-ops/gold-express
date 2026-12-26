@@ -9,7 +9,7 @@ import {
 import { and, asc, eq, gt, isNotNull, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
-import { cases, charges, roles } from "../../db/schema/index.ts";
+import { cases, charges } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
@@ -180,7 +180,7 @@ async function employeeFor(tx: Tx, actor: Actor, about: CaseRow, userId: string)
     throw invalidField("userId", "النقص مسجل على شخص آخر");
   }
   if (userId === actor.id) throw forbidden("لا تفتح إجراء على نفسك");
-  const person = await findPerson(tx, userId, eq(roles.isStaff, true));
+  const person = await findPerson(tx, userId, undefined);
   if (!person) throw invalidField("userId", "اختر موظفاً من فرعك");
   return person;
 }

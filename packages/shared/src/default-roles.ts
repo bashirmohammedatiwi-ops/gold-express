@@ -1,4 +1,4 @@
-/** الأدوار الأحد عشر التي تبدأ بها الشركة. تدخل القاعدة أول مرة فقط، ثم تُعدّل من شاشة الأدوار */
+/** الأدوار التسعة التي تبدأ بها الشركة. تدخل القاعدة أول مرة فقط، ثم تُعدّل من شاشة الأدوار */
 import { type Permission, type Scope, SYSTEM_PERMISSION } from "./access.ts";
 
 export interface RoleDefinition {
@@ -9,8 +9,6 @@ export interface RoleDefinition {
   permissions: readonly Permission[];
   grants: readonly string[];
   requiresMfa: boolean;
-  /** موظف في الشركة. التاجر والشريك طرفان خارجيان ولا يريان بياناتها الداخلية */
-  isStaff: boolean;
 }
 
 const EVERY_STAFF: readonly Permission[] = [
@@ -46,7 +44,7 @@ const REGION_MANAGER: readonly Permission[] = [
   "compensations.approve",
   "exports.approve",
 ];
-const BRANCH_TEAM = ["supervisor", "operations", "accountant", "support", "courier", "merchant"];
+const BRANCH_TEAM = ["supervisor", "operations", "accountant", "support", "courier"];
 
 export const DEFAULT_ROLES: readonly RoleDefinition[] = [
   {
@@ -71,7 +69,6 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     ],
     grants: [],
     requiresMfa: true,
-    isStaff: true,
   },
   {
     key: "region_manager",
@@ -81,7 +78,6 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     permissions: REGION_MANAGER,
     grants: ["branch_manager", ...BRANCH_TEAM],
     requiresMfa: true,
-    isStaff: true,
   },
   {
     key: "branch_manager",
@@ -100,7 +96,6 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     ],
     grants: BRANCH_TEAM,
     requiresMfa: true,
-    isStaff: true,
   },
   {
     key: "supervisor",
@@ -119,7 +114,6 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     ],
     grants: [],
     requiresMfa: false,
-    isStaff: true,
   },
   {
     key: "operations",
@@ -136,7 +130,6 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     ],
     grants: [],
     requiresMfa: false,
-    isStaff: true,
   },
   {
     key: "accountant",
@@ -156,7 +149,6 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     ],
     grants: [],
     requiresMfa: true,
-    isStaff: true,
   },
   {
     key: "support",
@@ -174,7 +166,6 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     ],
     grants: [],
     requiresMfa: false,
-    isStaff: true,
   },
   {
     key: "courier",
@@ -185,27 +176,6 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     permissions: ["shipments.carry"],
     grants: [],
     requiresMfa: false,
-    isStaff: true,
-  },
-  {
-    key: "merchant",
-    label: "تاجر",
-    hint: "يعمل من تطبيق التاجر وبوابته.",
-    scopes: ["branch"],
-    permissions: [],
-    grants: [],
-    requiresMfa: false,
-    isStaff: false,
-  },
-  {
-    key: "partner",
-    label: "شريك",
-    hint: "يرتبط بالمنظومة ويرى حسابه فقط.",
-    scopes: ["company"],
-    permissions: [],
-    grants: [],
-    requiresMfa: false,
-    isStaff: false,
   },
   {
     key: "auditor",
@@ -215,6 +185,5 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     permissions: [...EVERY_STAFF, "users.read", "audit.read", "prices.read", "money.read"],
     grants: [],
     requiresMfa: true,
-    isStaff: true,
   },
 ];

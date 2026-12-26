@@ -10,7 +10,6 @@ export const roles = pgTable("roles", {
   permissions: text("permissions").array().$type<Permission[]>().notNull(),
   grants: text("grants").array().notNull(),
   requiresMfa: boolean("requires_mfa").notNull(),
-  isStaff: boolean("is_staff").notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

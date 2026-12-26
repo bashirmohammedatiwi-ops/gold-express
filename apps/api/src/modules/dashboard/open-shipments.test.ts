@@ -22,7 +22,7 @@ const counted = async (as: Actor) =>
     )
   ).rows;
 
-test("كل فرع يعدّ ما عنده وحده، والإدارة تعدّ الكل، ومن لا يرى الشحنات لا يعدّ شيئاً", async () => {
+test("كل فرع يعدّ ما عنده وحده، والإدارة تعدّ الكل، ومن لا دور له لا يعدّ شيئاً", async () => {
   const { najaf, basra } = b;
   const there = { id: basra.id, fresh: 0, stored: 2, late: 0 };
   const here = { id: najaf.id, fresh: 1, stored: 0, late: 0 };
@@ -32,5 +32,6 @@ test("كل فرع يعدّ ما عنده وحده، والإدارة تعدّ ا
   const all = await counted(actorOf("hq_admin", b.people.courier.id, company));
   expect(all).toHaveLength(2);
   expect(all).toEqual(expect.arrayContaining([here, there]));
-  expect(await counted(actorOf("partner", b.people.courier.id, company))).toEqual([]);
+  const boss = actorOf("hq_admin", b.people.courier.id, company);
+  expect(await counted({ ...boss, role: "removed" })).toEqual([]);
 });

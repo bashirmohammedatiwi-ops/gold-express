@@ -265,12 +265,10 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
     expect(await w.db.asSystem((tx) => tx.select().from(userSecrets))).not.toHaveLength(0);
   });
 
-  test("الشريك والتاجر لا يريان الموظفين", async () => {
-    const partner = await w.addPerson("partner", "company");
-    const merchant = await w.addPerson("merchant", "branch", { branchId: w.najaf.id });
+  test("من ليس له دور عندنا لا يرى الموظفين، ولو قال إن نطاقه الشركة", async () => {
     for (const as of [
-      actor(partner, "partner", { scope: "company", branchId: null }),
-      actor(merchant, "merchant"),
+      { ...actor(admin, "hq_admin", { scope: "company", branchId: null }), role: "removed" },
+      { ...actor(courier, "courier"), role: "removed" },
     ]) {
       const seen = await w.db.asActor(as, (tx) => tx.select({ id: users.id }).from(users));
       expect(seen).toEqual([{ id: as.id }]);

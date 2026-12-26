@@ -41,7 +41,7 @@ export class RolesService {
       await this.#assertGrants(tx, input.grants);
       const { scopes, ...fields } = input;
       const key = `role_${randomBytes(6).toString("hex")}`;
-      await tx.insert(roles).values({ ...fields, key, isStaff: true });
+      await tx.insert(roles).values({ ...fields, key });
       await tx.insert(roleScopes).values(scopes.map((scope) => ({ role: key, scope })));
       await writeAudit(tx, meta, {
         actor,
@@ -58,7 +58,6 @@ export class RolesService {
       await tx.select({ key: roles.key }).from(roles).where(eq(roles.key, key)).for("update");
       const before = await this.#one(tx, actor, key);
       if (can(before, SYSTEM_PERMISSION)) throw forbidden("دور الإدارة العامة لا يُعدّل");
-      if (!before.isStaff) throw forbidden("دور التاجر والشريك ثابت، لأنهما ليسا من الموظفين");
       await this.#assertGrants(tx, input.grants);
       const diff = changes(await this.#describe(tx, before), await this.#describe(tx, input));
       if (!diff) return before;
@@ -172,7 +171,6 @@ export class RolesService {
       permissions: role.permissions,
       grants: role.grants,
       requiresMfa: role.requiresMfa,
-      isStaff: role.isStaff,
       holders: count,
       grantable: canGrantRole(actor, role.key),
     }));

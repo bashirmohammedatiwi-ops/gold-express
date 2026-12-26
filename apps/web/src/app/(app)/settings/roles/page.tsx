@@ -95,5 +95,5 @@ export default function RolesPage() {
   );
 }
 
-/** دور الإدارة العامة ودورا التاجر والشريك ثابتة */
-const isEditable = (role: Role) => role.isStaff && !can(role, SYSTEM_PERMISSION);
+/** دور الإدارة العامة ثابت */
+const isEditable = (role: Role) => !can(role, SYSTEM_PERMISSION);

@@ -41,7 +41,6 @@ export const roleSchema = z.object({
   permissions: z.array(z.enum(PERMISSIONS)),
   grants: z.array(z.string()),
   requiresMfa: z.boolean(),
-  isStaff: z.boolean(),
   /** عدد من يحملونه ضمن نطاق المستخدم الحالي */
   holders: z.number().int(),
   /** هل يستطيع المستخدم الحالي منح هذا الدور؟ */

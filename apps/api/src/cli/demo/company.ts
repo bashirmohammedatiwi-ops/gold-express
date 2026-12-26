@@ -47,8 +47,7 @@ export async function addDemoUser(
     ...person
   }: Omit<typeof users.$inferInsert, "employerId"> & { passwordHash: string },
 ): Promise<DemoUser> {
-  const employerId =
-    person.role === "partner" ? null : await employerAt(tx, person.branchId ?? null);
+  const employerId = await employerAt(tx, person.branchId ?? null);
   const [user] = await tx
     .insert(users)
     .values({ ...person, mustChangePassword: false, employerId })
@@ -114,7 +113,6 @@ export async function addCompany(tx: Tx, password: string) {
   const najafCashier = await addUser("accountant", "branch", najaf, "07700000007");
   const treasurer = await addUser("accountant", "company", {}, "07700000008");
   const najafSupervisor = await addUser("supervisor", "branch", najaf, "07700000009");
-  await addUser("partner", "company");
   await addUser("support", "company");
   let najafSupport: DemoUser | undefined;
   for (const branch of branchRows) {

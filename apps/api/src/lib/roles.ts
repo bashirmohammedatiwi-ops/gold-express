@@ -10,8 +10,6 @@ export const holdersOf = (permission: Permission): SQL =>
 
 export const mustUseMfa: SQL = sql`${users.role} in (select key from ${roles} where requires_mfa)`;
 
-export const isStaff: SQL = sql`${users.role} in (select key from ${roles} where is_staff)`;
-
 /** دور مستخدم موجود، فالمفتاح الأجنبي يضمن وجوده */
 export const roleOf = async (tx: Tx, user: { role: string }) =>
   onlyRow(await tx.select().from(roles).where(eq(roles.key, user.role)));
