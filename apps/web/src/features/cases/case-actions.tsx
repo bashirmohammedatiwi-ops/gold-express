@@ -46,7 +46,9 @@ function actionsOf(item: CaseDetail) {
   const isWaitingForMe = isOpen && (isMine || decisions.length > 0 || ownerName === null);
   // إغلاق ما قد يُعوّض تاجره ليس الجواب الأول
   const isPlain = actions[0] !== "close" || !problemOf(kind).compensates;
-  return { actions, isGold: isWaitingForMe && isPlain };
+  // من يتحمله: الشركة أم موظف؟ جوابان متساويان، فلا يُلوَّن أحدهما
+  const isEven = actions[0] === "decide" && actions[1] === "charge";
+  return { actions, isGold: isWaitingForMe && isPlain && !isEven };
 }
 
 /** أزرار القضية: زران لأسفل البطاقة، والبقية عند الطلب، والنافذة المفتوحة منها */

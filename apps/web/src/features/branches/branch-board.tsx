@@ -85,7 +85,7 @@ function BranchDay({ data, branchId, home }: { data: Overview; branchId: number;
           >
             {home ? "تحتاج قرارك" : "ما ينتظر قراراً في الفرع"}
           </PanelTitle>
-          <DecisionList items={decisions} />
+          <DecisionList items={decisions} withGold />
         </Panel>
         <CouriersPanel branchId={branchId} />
       </div>

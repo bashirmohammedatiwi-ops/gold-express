@@ -1,6 +1,6 @@
 "use client";
 
-import { ADVANCE_CONDITIONS, ADVANCE_STATUSES } from "@dahab/shared";
+import { ADVANCE_CONDITIONS, ADVANCE_STATUSES, type Advance } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ConditionList } from "@/components/condition-list";
@@ -21,7 +21,7 @@ import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { balanceQuery, merchantAdvanceQuery } from "@/lib/money-queries";
 import { useSave } from "@/lib/queries";
-import { AdvanceDecisions } from "./advance-decisions";
+import { useAdvanceDecisions } from "./advance-decisions";
 import { AdvanceEvents, AdvanceFacts, AdvanceNotices } from "./advance-facts";
 import { Quote } from "./quote";
 
@@ -66,11 +66,7 @@ export function MerchantAdvancePanel({ merchantId }: { merchantId: number }) {
               <Badge tone="warn">{ADVANCE_STATUSES[current.status]}</Badge>
             </p>
             <AdvanceNotices item={current} />
-            {current.actions.length > 0 && (
-              <div className="flex flex-wrap gap-2.5">
-                <AdvanceDecisions item={current} />
-              </div>
-            )}
+            <Decisions item={current} />
             <More label="تفاصيلها وما حدث فيها">
               <AdvanceFacts item={current} />
               <AdvanceEvents id={current.id} />
@@ -104,6 +100,17 @@ export function MerchantAdvancePanel({ merchantId }: { merchantId: number }) {
         <TermsDialog merchantId={merchantId} ceiling={ceiling} onClose={close} />
       )}
     </Panel>
+  );
+}
+
+function Decisions({ item }: { item: Advance }) {
+  const { main, more, dialog } = useAdvanceDecisions(item);
+  return (
+    <>
+      {main && <div className="flex flex-wrap gap-2.5">{main}</div>}
+      {more && <More label="أفعال أخرى">{more}</More>}
+      {dialog}
+    </>
   );
 }
 

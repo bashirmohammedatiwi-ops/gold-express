@@ -79,6 +79,8 @@ test("الشطب للإدارة وحدها، وبسبب مكتوب", async ({ pa
   // قد يُخصم من شحناته شيء بين فتح الصفحة والضغط، فيُرفض الشطب ويظهر الباقي الجديد
   await expect(async () => {
     await page.goto(`/advances?view=open&id=${id}`);
+    await page.getByText("أفعال أخرى").click({ timeout: 5_000 });
+    await shot(page, "advance-open");
     await page.getByRole("button", { name: "اشطب الباقي" }).click({ timeout: 5_000 });
     await page.getByRole("dialog").getByLabel("لماذا لا يُسترد؟").fill("أغلق متجره وسافر");
     await page.getByRole("dialog").getByRole("button", { name: "اشطبه" }).click();

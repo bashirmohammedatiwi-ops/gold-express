@@ -7,7 +7,7 @@ import { ConditionList } from "@/components/condition-list";
 import { BigAmount, More, textLink, WorkPanel } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { merchantAdvanceQuery } from "@/lib/money-queries";
-import { AdvanceDecisions } from "./advance-decisions";
+import { useAdvanceDecisions } from "./advance-decisions";
 import { AdvanceEvents, AdvanceFacts, AdvanceNotices } from "./advance-facts";
 import { Quote } from "./quote";
 
@@ -15,8 +15,9 @@ import { Quote } from "./quote";
 export function AdvanceWork({ item }: { item: Advance }) {
   const merchant = useQuery(merchantAdvanceQuery(item.merchantId)).data;
   const isUndecided = item.status === "requested" || item.status === "approved";
+  const { main, more, dialog } = useAdvanceDecisions(item);
   return (
-    <WorkPanel actions={item.actions.length > 0 && <AdvanceDecisions item={item} />}>
+    <WorkPanel actions={main} more={more}>
       <BigAmount
         label={
           <Link href={`/merchants/${item.merchantId}/money`} className={textLink}>
@@ -37,6 +38,7 @@ export function AdvanceWork({ item }: { item: Advance }) {
       <More label="ما حدث في السلفة">
         <AdvanceEvents id={item.id} />
       </More>
+      {dialog}
     </WorkPanel>
   );
 }

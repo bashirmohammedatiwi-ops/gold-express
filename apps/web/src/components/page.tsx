@@ -39,16 +39,16 @@ export function Page({
   /** كل شاشة فيها بيانات تُنزَّل. شاشات الإدخال والمسح بلا ملف */
   download?: DownloadProps;
   search?: boolean;
-  /** شاشة عمل واحد: عمود واحد فوق الرمل */
+  /** شاشة عمل واحد: عمود واحد */
   narrow?: boolean;
-  /** قائمة وبجانبها العمل المفتوح منها، فوق الرمل */
+  /** قائمة وبجانبها العمل المفتوح منها */
   work?: boolean;
   children: ReactNode;
 }) {
   const isWork = narrow || work;
   const lap = isWork ? LAP.always : LAP.phone;
   return (
-    <div className={clsx("min-h-full", isWork ? "bg-sand" : "max-lg:bg-sand")}>
+    <div className={"min-h-full max-lg:bg-sand"}>
       <header className={clsx("flex flex-col gap-5 bg-hero on-blue px-4 py-4.5 lg:px-7", lap.head)}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           {/* البحث يضيق أولاً، ثم ينزل تحت الاسم. والاسم لا يُكسر في عمود ضيق */}
@@ -64,7 +64,7 @@ export function Page({
             )}
             <div className="min-w-0">
               <h1 className="text-2xl leading-snug">{title}</h1>
-              {description && <p className="text-on-brand-muted">{description}</p>}
+              {description && <p className="mt-1 text-on-brand-muted">{description}</p>}
             </div>
           </div>
           {actions && (
