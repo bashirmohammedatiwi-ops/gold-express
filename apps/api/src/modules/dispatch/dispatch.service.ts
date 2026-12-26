@@ -225,7 +225,7 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Plan> {
   return { plan, waiting, cash };
 }
 
-/** من يعرف المنطقة أولاً، ثم الأوسع */
+/** من يتسع لها حمله ونقده أولاً، ثم من يعرف المنطقة، ثم الأوسع. والأول هو المقترح */
 const candidatesFor = (
   couriers: CourierRow[],
   areaId: number,
@@ -240,4 +240,11 @@ const candidatesFor = (
       cashFull: fitting([amounts[0] ?? 1], cash.get(courier.courierId) ?? 0) === 0,
       knowsArea: knows(courier, areaId),
     }))
-    .sort((a, b) => Number(b.knowsArea) - Number(a.knowsArea) || b.room - a.room);
+    .sort(
+      (a, b) =>
+        Number(fits(b)) - Number(fits(a)) ||
+        Number(b.knowsArea) - Number(a.knowsArea) ||
+        b.room - a.room,
+    );
+const fits = ({ room, cashFull }: DispatchArea["candidates"][number]): boolean =>
+  room > 0 && !cashFull;

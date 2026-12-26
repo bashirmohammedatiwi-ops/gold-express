@@ -44,7 +44,13 @@ test("الاقتراح لمن يعرف المنطقة ويتسع له، والب
     unplanned: 1,
     planned: [{ courierId: courier.id, count: 2 }],
   });
-  expect(area?.candidates[0]).toMatchObject({ courierId: courier.id, room: 0, knowsArea: true });
+  // من يعرفها امتلأ حمله، فالمقترح غيره وإن لم يعرفها
+  expect(area?.candidates[0]?.room).toBeGreaterThan(0);
+  expect(area?.candidates.at(-1)).toMatchObject({
+    courierId: courier.id,
+    room: 0,
+    knowsArea: true,
+  });
 
   expect((await assign({ count: 5 })).json().code).toBe("plan_changed");
   expect((await assign({})).json()).toEqual({ moved: 2 });
