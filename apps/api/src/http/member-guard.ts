@@ -15,6 +15,8 @@ declare module "fastify" {
 }
 
 export const MEMBER_COOKIE = "dahab_merchant";
+/** يبقى بعد الخروج، ويعرف هاتف من دخل منه سابقاً */
+export const DEVICE_COOKIE = "dahab_merchant_device";
 
 export function memberAuthOf({ memberAuth }: FastifyRequest): MemberAuth {
   if (!memberAuth) throw unauthenticated();

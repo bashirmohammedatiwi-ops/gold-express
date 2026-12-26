@@ -1124,6 +1124,34 @@ class MerchantRules {
   final int? minPercent;
 }
 
+class LateShipment {
+  const LateShipment({required this.id, required this.memberName, required this.writtenAt, required this.storeName, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.address, required this.codAmount, required this.pieces});
+  factory LateShipment.fromJson(Map<String, dynamic> json) => LateShipment(
+    id: (json['id'] as num).toInt(),
+    memberName: json['memberName'] as String,
+    writtenAt: json['writtenAt'] as String,
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    recipientName: json['recipientName'] as String,
+    recipientPhone: json['recipientPhone'] as String,
+    governorate: Governorate.of(json['governorate'] as String),
+    areaName: json['areaName'] as String,
+    address: json['address'] as String,
+    codAmount: (json['codAmount'] as num).toInt(),
+    pieces: (json['pieces'] as num).toInt(),
+  );
+  final int id;
+  final String memberName;
+  final String writtenAt;
+  final String? storeName;
+  final String recipientName;
+  final String recipientPhone;
+  final Governorate governorate;
+  final String areaName;
+  final String address;
+  final int codAmount;
+  final int pieces;
+}
+
 class OwnArea {
   const OwnArea({required this.id, required this.name, required this.governorate});
   factory OwnArea.fromJson(Map<String, dynamic> json) => OwnArea(

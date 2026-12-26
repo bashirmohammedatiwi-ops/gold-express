@@ -1,5 +1,8 @@
 /** شحنات التاجر من تطبيقه */
 import {
+  idParam,
+  lateShipmentBody,
+  lateShipmentSchema,
   messageBody,
   messageReadingSchema,
   numberParam,
@@ -19,9 +22,10 @@ import { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { areas } from "../../db/schema/index.ts";
 import { metaOf } from "../../http/guards.ts";
-import { allowMember, createsShipments, memberOf } from "../../http/member-guard.ts";
-import type { Module } from "../../http/module.ts";
+import { allowMember, createsShipments, DEVICE_COOKIE, memberOf } from "../../http/member-guard.ts";
+import { type App, done, type Module, ok } from "../../http/module.ts";
 import type { Member } from "../../lib/member.ts";
+import { LateShipments } from "./late-shipments.ts";
 import { ownShipmentExports } from "./merchant-shipments.exports.ts";
 import { OwnShipmentsReader } from "./own-shipments.reader.ts";
 import { OwnShipmentsWriter } from "./own-shipments.writer.ts";
@@ -35,12 +39,53 @@ const openAreas = (db: Db, member: Member) =>
       .orderBy(areas.governorate, areas.name),
   );
 
+/** يرسلها هاتف انتهت جلسة صاحبه، ويقرر فيها صاحب الحساب */
+function lateRoutes(app: App, late: LateShipments): void {
+  const owns = allowMember("account.own");
+  app.post(
+    "/api/merchant-app/late-shipments",
+    {
+      config: { rateLimit: { max: 300, timeWindow: "1 minute" } },
+      schema: { body: lateShipmentBody, response: { 200: ok } },
+    },
+    async (request) => {
+      await late.receive(request.cookies[DEVICE_COOKIE], request.body, metaOf(request));
+      return done;
+    },
+  );
+  app.get(
+    "/api/merchant-app/late-shipments",
+    { onRequest: owns, schema: { response: { 200: z.array(lateShipmentSchema) } } },
+    async (request) => late.list(memberOf(request)),
+  );
+  app.post(
+    "/api/merchant-app/late-shipments/:id/create",
+    {
+      onRequest: [...owns, ...createsShipments],
+      schema: { params: idParam, response: { 201: ownShipmentSchema } },
+    },
+    async (request, reply) =>
+      reply
+        .status(201)
+        .send(await late.create(memberOf(request), request.params.id, metaOf(request))),
+  );
+  app.post(
+    "/api/merchant-app/late-shipments/:id/delete",
+    { onRequest: owns, schema: { params: idParam, response: { 200: ok } } },
+    async (request) => {
+      await late.delete(memberOf(request), request.params.id, metaOf(request));
+      return done;
+    },
+  );
+}
+
 export const merchantShipmentsModule: Module = {
   name: "merchant-shipments",
   register(app, { db, events, memberExporter }) {
     const reader = new OwnShipmentsReader(db);
     const writer = new OwnShipmentsWriter(db, events);
     ownShipmentExports(app, memberExporter, reader);
+    lateRoutes(app, new LateShipments(db, writer));
     const reads = allowMember("shipments.read");
 
     app.get(

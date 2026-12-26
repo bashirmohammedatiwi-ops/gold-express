@@ -9,7 +9,15 @@ import {
   valueProblem,
 } from "../merchant-shipment.ts";
 import { ownAmountSchema } from "./amounts.ts";
-import { governorate, id, optionalText, phoneSchema, searchText, text } from "./fields.ts";
+import {
+  governorate,
+  id,
+  optionalText,
+  phoneClock,
+  phoneSchema,
+  searchText,
+  text,
+} from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
 import { shipmentCreateBody } from "./shipments.ts";
 
@@ -34,6 +42,27 @@ const checkAmounts = ({ codAmount, declaredValue }: Amounts, ctx: z.RefinementCt
 export const ownShipmentBody = z
   .object({ requestId: z.uuid(), reference: optionalText(60), ...ownFields })
   .superRefine(checkAmounts);
+/** كتبها بلا إنترنت، ولما وصل هاتفه كان قد خرج من عمله */
+export const lateShipmentBody = z.object({
+  memberId: id,
+  writtenAt: phoneClock,
+  shipment: ownShipmentBody,
+});
+/** ما ينتظر قرار صاحب الحساب منها */
+export const lateShipmentSchema = z.object({
+  id,
+  memberName: z.string(),
+  writtenAt: z.string(),
+  storeName: z.string().nullable(),
+  recipientName: z.string(),
+  recipientPhone: z.string(),
+  governorate,
+  areaName: z.string(),
+  address: z.string(),
+  codAmount: z.number().int(),
+  pieces: z.number().int(),
+});
+export type LateShipment = z.infer<typeof lateShipmentSchema>;
 /** قبل أن نستلمها. يُرسل النموذج كاملاً */
 export const ownShipmentEditBody = z
   .object({ reference: optionalText(60), ...ownFields })

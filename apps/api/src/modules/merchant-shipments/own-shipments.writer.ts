@@ -45,29 +45,36 @@ export class OwnShipmentsWriter {
 
   create(
     member: Member,
+    shipment: z.output<typeof ownShipmentBody>,
+    meta: RequestMeta,
+  ): Promise<OwnShipment> {
+    return this.#db.asMember(member, (tx) => this.createIn(tx, member, shipment, meta));
+  }
+
+  async createIn(
+    tx: Tx,
+    member: Member,
     { requestId, ...fields }: z.output<typeof ownShipmentBody>,
     meta: RequestMeta,
   ): Promise<OwnShipment> {
-    return this.#db.asMember(member, async (tx) => {
-      const existing = await claimRequest(
-        tx,
-        { memberId: member.id },
-        { id: requestId, operation: "create" },
-      );
-      if (existing) return viewOwnShipment(tx, member, existing);
-      const sender = await this.#sender(tx, member, fields.storeId);
-      const row = await inOwnWords(
-        insertShipment(tx, sender, fields, {
-          memberId: member.id,
-          actorName: member.fullName,
-          branchId: null,
-        }),
-      );
-      await this.#tell(tx, { type: "create", at: row.createdAt, before: null, after: row });
-      await completeRequest(tx, requestId, row.id);
-      await log(tx, meta, member, "own_shipment.created", row);
-      return viewOwnShipment(tx, member, row.number);
-    });
+    const existing = await claimRequest(
+      tx,
+      { memberId: member.id },
+      { id: requestId, operation: "create" },
+    );
+    if (existing) return viewOwnShipment(tx, member, existing);
+    const sender = await this.#sender(tx, member, fields.storeId);
+    const row = await inOwnWords(
+      insertShipment(tx, sender, fields, {
+        memberId: member.id,
+        actorName: member.fullName,
+        branchId: null,
+      }),
+    );
+    await this.#tell(tx, { type: "create", at: row.createdAt, before: null, after: row });
+    await completeRequest(tx, requestId, row.id);
+    await log(tx, meta, member, "own_shipment.created", row);
+    return viewOwnShipment(tx, member, row.number);
   }
 
   edit(

@@ -10,13 +10,17 @@ import {
 import type { FastifyReply } from "fastify";
 import type { Config } from "../../config.ts";
 import { metaOf } from "../../http/guards.ts";
-import { MEMBER_COOKIE, memberAuthOf, memberSignedIn } from "../../http/member-guard.ts";
+import {
+  DEVICE_COOKIE,
+  MEMBER_COOKIE,
+  memberAuthOf,
+  memberSignedIn,
+} from "../../http/member-guard.ts";
 import { type App, done, ok } from "../../http/module.ts";
 import { DEVICE_DAYS } from "../auth/devices.ts";
 import type { MemberLogin } from "./member-login.ts";
 import { MEMBER_SESSION_DAYS } from "./member-sessions.ts";
 
-const DEVICE_COOKIE = "dahab_merchant_device";
 const limited = { rateLimit: { max: 300, timeWindow: "1 minute" } };
 
 export function memberLoginRoutes(app: App, login: MemberLogin, config: Config): void {

@@ -117,6 +117,8 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/handover-work": "ما ينتظر الموظف الآن، ويتغير كل دقيقة",
   "/api/merchant-app/handovers": "كل كشف ينزل من صفحته سنداً",
   "/api/merchant-app/help": "ما ينتظر جوابه الآن، والتعويضات كلها في ملف my-compensations",
+  "/api/merchant-app/late-shipments":
+    "تنتظر قرار صاحب الحساب وتزول به، وما أُنشئ منها في ملف الشحنات",
   "/api/merchant-app/me": "حساب المستخدم نفسه",
   "/api/merchant-app/payout-offer": "حساب لحظته قبل أن يطلب، والكشف نفسه ينزل بعد طلبه",
   "/api/merchant-app/shipment-counts": "أرقام على أزرار القائمة",
