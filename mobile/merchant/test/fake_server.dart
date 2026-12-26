@@ -95,6 +95,8 @@ Json me({String job = 'owner', List<String> powers = _ownerPowers, List<Json> in
       'onlyOwn': false,
       'discountPerShipment': 0,
       'discountPerDay': 0,
+      'canText': 'التتبع',
+      'cannotText': 'رؤية الأجرة',
     },
   };
 }
@@ -176,6 +178,8 @@ Json member({
   'state': state,
   'stopReason': state == 'stopped' ? 'team' : null,
   'lastSeenAt': null,
+  'canText': 'التتبع',
+  'cannotText': 'رؤية الأجرة',
   'canManage': canManage,
 };
 

@@ -1,5 +1,5 @@
 /** جلسات تطبيق التاجر وأجهزته. تُقرأ مع كل طلب، فيسري الإيقاف وتغيير العمل فوراً */
-import { MEMBER_DEVICES, type MemberMe } from "@dahab/shared";
+import { MEMBER_DEVICES, type MemberMe, workSentences } from "@dahab/shared";
 import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
@@ -102,6 +102,7 @@ const describe = (member: Member) => ({
   onlyOwn: member.onlyOwn,
   discountPerShipment: member.discountPerShipment,
   discountPerDay: member.discountPerDay,
+  ...workSentences(member),
 });
 
 /** المتاجر التي يعمل فيها. من يرى الحساب كله يرى كل متجر، والجديد منها أيضاً */

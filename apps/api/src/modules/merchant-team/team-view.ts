@@ -1,5 +1,11 @@
 /** الفريق كما يراه التاجر ومن يعمل معه عندنا */
-import { type Membership, mayManage, memberCan, type TeamMember } from "@dahab/shared";
+import {
+  type Membership,
+  mayManage,
+  memberCan,
+  type TeamMember,
+  workSentences,
+} from "@dahab/shared";
 import { asc, eq } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { merchantMembers } from "../../db/schema/index.ts";
@@ -29,6 +35,7 @@ export const membershipOf = ({ row, stores }: TeamRow): Membership => ({
   powers: row.powers,
   allStores: row.allStores,
   storeIds: stores.map(({ id }) => id),
+  onlyOwn: row.onlyOwn,
 });
 
 function stateOf({ stoppedAt, joinedAt, inviteEndsAt, job }: MemberRow): TeamMember["state"] {
@@ -54,12 +61,14 @@ export const toTeamMember = (reader: Member | null, found: TeamRow): TeamMember 
   state: stateOf(found.row),
   stopReason: found.row.stopReason,
   lastSeenAt: found.row.lastSeenAt?.toISOString() ?? null,
+  ...workSentences(found.row),
   canManage:
     reader !== null && found.row.id !== reader.id && mayManage(reader, membershipOf(found)),
 });
 
-/** مدير المتجر يرى من يعمل في متاجره. الباقون شأن صاحب الحساب */
+/** مدير المتجر يرى من يعمل في متاجره. الباقون شأن صاحب الحساب. وتاجر بلا متاجر كله مكان واحد */
 export const isShownTo = (reader: Member, { row, stores }: TeamRow): boolean =>
   memberCan(reader, "account.own") ||
   row.id === reader.id ||
-  stores.some(({ id }) => reader.allStores || reader.storeIds.includes(id));
+  stores.some(({ id }) => reader.allStores || reader.storeIds.includes(id)) ||
+  (!reader.allStores && !row.allStores && reader.storeIds.length + stores.length === 0);

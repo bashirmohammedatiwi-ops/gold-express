@@ -40,6 +40,7 @@ import {
   teamMemberSchema,
   teamSchema,
   VALUE_NEEDED_ABOVE,
+  workSentences,
 } from "../../src/index.ts";
 import { type DartEnum, writeDart } from "./writer.ts";
 
@@ -68,6 +69,10 @@ const MODELS: Record<string, z.ZodType> = {
 const powerLabel = (power: MemberPower): string =>
   (POWER_LABELS as Partial<Record<MemberPower, string>>)[power] ?? "";
 
+/** كما يبدأ من يُضاف الآن، قبل أن يُفتح له شيء */
+const asHired = (job: string) =>
+  workSentences({ job: job as MemberJob, powers: JOBS[job as MemberJob].optional });
+
 const ENUMS: DartEnum[] = [
   {
     name: "MemberPower",
@@ -79,8 +84,8 @@ const ENUMS: DartEnum[] = [
     values: MEMBER_JOBS,
     fields: {
       label: (job) => JOBS[job as MemberJob].label,
-      can: (job) => JOBS[job as MemberJob].can,
-      cannot: (job) => JOBS[job as MemberJob].cannot,
+      can: (job) => asHired(job).canText,
+      cannot: (job) => asHired(job).cannotText,
       fixed: (job) => ({ list: "MemberPower", values: JOBS[job as MemberJob].fixed }),
       optional: (job) => ({ list: "MemberPower", values: JOBS[job as MemberJob].optional }),
     },

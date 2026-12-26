@@ -49,7 +49,7 @@ class AccountScreen extends ConsumerWidget {
         ]),
         if (!now.isMerchantActive)
           const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
-        if (now.job != MemberJob.owner) CanAndCannot(now.job),
+        if (now.job != MemberJob.owner) CanAndCannot(can: now.canText, cannot: now.cannotText),
         const SignOutButton(),
       ],
     );

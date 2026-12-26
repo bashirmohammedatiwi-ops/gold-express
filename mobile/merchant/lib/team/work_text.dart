@@ -7,17 +7,22 @@ String storesText(bool allStores, List<MemberStore> stores) => allStores
     ? 'شحنات الحساب'
     : stores.map((store) => store.name).join('، ');
 
-/// جملتان تكفيان أغلب التجار: ما يستطيعه هذا العمل، وما لا يستطيعه
+/// جملتان تكفيان أغلب التجار. لموظف موجود تأتيان من السيرفر، ففيهما ما فُتح له أو أُغلق عنه
 class CanAndCannot extends StatelessWidget {
-  const CanAndCannot(this.job, {super.key});
-  final MemberJob job;
+  const CanAndCannot({super.key, required this.can, required this.cannot});
+
+  /// عمل لم يُعطَ لأحد بعد
+  CanAndCannot.of(MemberJob job, {super.key}) : can = job.can, cannot = job.cannot;
+
+  final String can;
+  final String cannot;
 
   @override
   Widget build(BuildContext context) => AppCard(
     spacing: 14,
     children: [
-      _Sentence(LucideIcons.check, 'يستطيع', job.can, context.palette.good),
-      _Sentence(LucideIcons.x, 'لا يستطيع', job.cannot, context.palette.bad),
+      _Sentence(LucideIcons.check, 'يستطيع', can, context.palette.good),
+      if (cannot.isNotEmpty) _Sentence(LucideIcons.x, 'لا يستطيع', cannot, context.palette.bad),
     ],
   );
 }

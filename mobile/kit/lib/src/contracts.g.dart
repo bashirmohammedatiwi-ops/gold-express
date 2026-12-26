@@ -30,12 +30,12 @@ enum MemberPower {
 
 enum MemberJob {
   owner('owner', 'صاحب الحساب', 'كل شيء في الحساب', '', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen, MemberPower.accountOwn], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.exportsDownload, MemberPower.moneyUse, MemberPower.teamManage]),
-  storeManager('store_manager', 'مدير متجر', 'كل عمل الشحنات في متاجره، والموافقة على المبلغ ضمن حده، وإدارة موظفي متاجره', 'رؤية الكشوف والرصيد، وطلب المال، وقبول التعويض', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.teamManage]),
-  orderEntry('order_entry', 'إدخال الطلبات', 'إنشاء الشحنات، وتعديلها وإلغاؤها قبل الاستلام، والتتبع', 'الموافقة على مبلغ، ورؤية الأجرة والكشوف', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate], []),
-  packing('packing', 'تجهيز وتسليم', 'طباعة الملصقات، وطلب الاستلام، وتأكيد العدد مع المندوب، واستلام الرواجع', 'إنشاء شحنة أو تغييرها، ورؤية الكشوف', [MemberPower.shipmentsRead, MemberPower.shipmentsHandover], []),
-  customerService('customer_service', 'خدمة الزبائن', 'التتبع، وطلب تغيير الموعد أو العنوان، والتذاكر', 'تغيير المبلغ، ورؤية الأجرة والكشوف', [MemberPower.shipmentsRead, MemberPower.changesRequest, MemberPower.ticketsOpen], []),
-  accountant('accountant', 'محاسب', 'يرى مال كل المتاجر ويطلبه، ويعترض على سطر في الكشف، ويجيب على مبلغ التعويض', 'إنشاء شحنة، والموافقة على مبلغ، وتغيير جهة الدفع', [], [MemberPower.moneyUse, MemberPower.feeRead, MemberPower.exportsDownload]),
-  viewer('viewer', 'مطّلع', 'رؤية شحنات متاجره', 'أي تغيير', [MemberPower.shipmentsRead], []),
+  storeManager('store_manager', 'مدير متجر', 'كل عمل الشحنات في متاجره، ورؤية الأجرة، والموافقة على تخفيض المبلغ ضمن حده، وفتح المطالبات، وإدارة موظفي متاجره', 'رؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.teamManage]),
+  orderEntry('order_entry', 'إدخال الطلبات', 'إنشاء الشحنات، وتعديلها وإلغاؤها قبل الاستلام، والتتبع', 'الموافقة على تخفيض المبلغ ضمن حده، ورؤية الأجرة، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate], []),
+  packing('packing', 'تجهيز وتسليم', 'طباعة الملصقات، وطلب الاستلام، وتأكيد العدد مع المندوب، واستلام الرواجع', 'إنشاء شحنة أو تغييرها، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.shipmentsHandover], []),
+  customerService('customer_service', 'خدمة الزبائن', 'التتبع، وطلب تغيير الموعد أو العنوان، والتذاكر', 'الموافقة على تخفيض المبلغ ضمن حده، ورؤية الأجرة، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.changesRequest, MemberPower.ticketsOpen], []),
+  accountant('accountant', 'محاسب', 'الاعتراض على سطر في الكشف، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض، ورؤية الأجرة، وتنزيل الملفات', 'إنشاء شحنة، وتغيير جهة الدفع، والموافقة على تخفيض المبلغ ضمن حده', [], [MemberPower.moneyUse, MemberPower.feeRead, MemberPower.exportsDownload]),
+  viewer('viewer', 'مطّلع', 'رؤية شحنات متاجره', 'أي تغيير، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead], []),
   unknown('', '', '', '', [], []);
   const MemberJob(this.code, this.label, this.can, this.cannot, this.fixed, this.optional);
   final String code;
@@ -168,11 +168,13 @@ class MemberInvite {
 }
 
 class MemberNow {
-  const MemberNow({required this.memberId, required this.merchantName, required this.job, required this.fullName, required this.merchantId, required this.isMerchantActive, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.discountPerShipment, required this.discountPerDay});
+  const MemberNow({required this.memberId, required this.merchantName, required this.job, required this.canText, required this.cannotText, required this.fullName, required this.merchantId, required this.isMerchantActive, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.discountPerShipment, required this.discountPerDay});
   factory MemberNow.fromJson(Map<String, dynamic> json) => MemberNow(
     memberId: (json['memberId'] as num).toInt(),
     merchantName: json['merchantName'] as String,
     job: MemberJob.of(json['job'] as String),
+    canText: json['canText'] as String,
+    cannotText: json['cannotText'] as String,
     fullName: json['fullName'] as String,
     merchantId: (json['merchantId'] as num).toInt(),
     isMerchantActive: json['isMerchantActive'] as bool,
@@ -186,6 +188,8 @@ class MemberNow {
   final int memberId;
   final String merchantName;
   final MemberJob job;
+  final String canText;
+  final String cannotText;
   final String fullName;
   final int merchantId;
   final bool isMerchantActive;
@@ -233,7 +237,7 @@ enum TeamMemberStopReason {
 }
 
 class TeamMember {
-  const TeamMember({required this.id, required this.fullName, required this.phone, required this.job, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.discountPerShipment, required this.discountPerDay, required this.state, required this.stopReason, required this.lastSeenAt, required this.canManage});
+  const TeamMember({required this.id, required this.fullName, required this.phone, required this.job, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.discountPerShipment, required this.discountPerDay, required this.state, required this.stopReason, required this.lastSeenAt, required this.canText, required this.cannotText, required this.canManage});
   factory TeamMember.fromJson(Map<String, dynamic> json) => TeamMember(
     id: (json['id'] as num).toInt(),
     fullName: json['fullName'] as String,
@@ -248,6 +252,8 @@ class TeamMember {
     state: TeamMemberState.of(json['state'] as String),
     stopReason: json['stopReason'] == null ? null : TeamMemberStopReason.of(json['stopReason'] as String),
     lastSeenAt: json['lastSeenAt'] == null ? null : json['lastSeenAt'] as String,
+    canText: json['canText'] as String,
+    cannotText: json['cannotText'] as String,
     canManage: json['canManage'] as bool,
   );
   final int id;
@@ -263,6 +269,8 @@ class TeamMember {
   final TeamMemberState state;
   final TeamMemberStopReason? stopReason;
   final String? lastSeenAt;
+  final String canText;
+  final String cannotText;
   final bool canManage;
 }
 

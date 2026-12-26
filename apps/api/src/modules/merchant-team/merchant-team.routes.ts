@@ -28,7 +28,9 @@ import { TeamService } from "./team.service.ts";
 export const merchantTeamModule: Module = {
   name: "merchant-team",
   register(app, { db, config, exporter, memberExporter }) {
-    const codes = new PhoneCodes(db, createMessages(config), config.SECRETS_KEYS[0]);
+    const codes = new PhoneCodes(db, createMessages(config), config.SECRETS_KEYS[0], (error) =>
+      app.log.error(error, "message not sent"),
+    );
     memberLoginRoutes(app, new MemberLogin(db, codes), config);
     const team = new TeamService(db, codes);
     teamRoutes(app, team);
@@ -47,7 +49,7 @@ export const merchantTeamModule: Module = {
     app.post(
       "/api/merchants/:id/team/:memberId/stop",
       {
-        onRequest: allow("tickets.work"),
+        onRequest: allow("merchant_teams.stop"),
         schema: { params: one, body: supportStopBody, response: { 200: ok } },
       },
       async (request) => {

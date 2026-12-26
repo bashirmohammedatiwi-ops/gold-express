@@ -183,7 +183,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
           Text(_phone.text, style: TextStyle(color: context.palette.muted)),
         ],
       ),
-      CanAndCannot(_job!),
+      CanAndCannot.of(_job!),
       ?failureNotice,
     ],
     _Step.sent => [

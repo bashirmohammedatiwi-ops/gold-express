@@ -34,7 +34,10 @@ export const memberPlaceSchema = z.object({
   job: z.enum(MEMBER_JOBS),
 });
 export const memberInviteSchema = memberPlaceSchema.extend({ endsAt: z.string() });
+/** ما يستطيعه وما لا يستطيعه بجملتين، من عمله ومما فُتح له */
+const sentences = { canText: z.string(), cannotText: z.string() };
 export const memberNowSchema = memberPlaceSchema.extend({
+  ...sentences,
   fullName: z.string(),
   merchantId: id,
   isMerchantActive: z.boolean(),
@@ -89,6 +92,7 @@ export const teamMemberSchema = z.object({
   state: z.enum(["active", "invited", "invite_ended", "stopped"]),
   stopReason: z.enum(["team", "support", "idle"]).nullable(),
   lastSeenAt: z.string().nullable(),
+  ...sentences,
   /** هل يديره من يقرأ القائمة؟ */
   canManage: z.boolean(),
 });

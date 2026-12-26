@@ -50,8 +50,11 @@ export type MemberPower = (typeof MEMBER_POWERS)[number];
 
 interface Job {
   label: string;
-  can: string;
-  cannot: string;
+  /** عمله، وما لا يفعله صاحب هذا العمل مهما فُتح له */
+  work: readonly string[];
+  never: readonly string[];
+  /** صلاحيات يُقال له إنها ليست عنده ما دامت مغلقة. الباقي يُذكر إذا فُتح فقط */
+  saidWhenClosed: readonly OptionalPower[];
   fixed: readonly MemberPower[];
   /** المفتوح منها عند اختيار العمل */
   optional: readonly OptionalPower[];
@@ -67,54 +70,88 @@ const ALL_WORK = [
 export const JOBS: Record<MemberJob, Job> = {
   owner: {
     label: "صاحب الحساب",
-    can: "كل شيء في الحساب",
-    cannot: "",
+    work: ["كل شيء في الحساب"],
+    never: [],
+    saidWhenClosed: [],
     fixed: [...ALL_WORK, "account.own"],
     optional: OPTIONAL_POWERS,
   },
   store_manager: {
     label: "مدير متجر",
-    can: "كل عمل الشحنات في متاجره، والموافقة على المبلغ ضمن حده، وإدارة موظفي متاجره",
-    cannot: "رؤية الكشوف والرصيد، وطلب المال، وقبول التعويض",
+    work: ["كل عمل الشحنات في متاجره"],
+    never: [],
+    saidWhenClosed: ["fee.read", "amount.approve", "team.manage", "money.use"],
     fixed: ALL_WORK,
     optional: ["fee.read", "amount.approve", "claims.open", "team.manage"],
   },
   order_entry: {
     label: "إدخال الطلبات",
-    can: "إنشاء الشحنات، وتعديلها وإلغاؤها قبل الاستلام، والتتبع",
-    cannot: "الموافقة على مبلغ، ورؤية الأجرة والكشوف",
+    work: ["إنشاء الشحنات", "تعديلها وإلغاؤها قبل الاستلام", "التتبع"],
+    never: [],
+    saidWhenClosed: ["amount.approve", "fee.read", "money.use"],
     fixed: ["shipments.read", "shipments.create"],
     optional: [],
   },
   packing: {
     label: "تجهيز وتسليم",
-    can: "طباعة الملصقات، وطلب الاستلام، وتأكيد العدد مع المندوب، واستلام الرواجع",
-    cannot: "إنشاء شحنة أو تغييرها، ورؤية الكشوف",
+    work: ["طباعة الملصقات", "طلب الاستلام", "تأكيد العدد مع المندوب", "استلام الرواجع"],
+    never: ["إنشاء شحنة أو تغييرها"],
+    saidWhenClosed: ["money.use"],
     fixed: ["shipments.read", "shipments.handover"],
     optional: [],
   },
   customer_service: {
     label: "خدمة الزبائن",
-    can: "التتبع، وطلب تغيير الموعد أو العنوان، والتذاكر",
-    cannot: "تغيير المبلغ، ورؤية الأجرة والكشوف",
+    work: ["التتبع", "طلب تغيير الموعد أو العنوان", "التذاكر"],
+    never: [],
+    saidWhenClosed: ["amount.approve", "fee.read", "money.use"],
     fixed: ["shipments.read", "changes.request", "tickets.open"],
     optional: [],
   },
   accountant: {
     label: "محاسب",
-    can: "يرى مال كل المتاجر ويطلبه، ويعترض على سطر في الكشف، ويجيب على مبلغ التعويض",
-    cannot: "إنشاء شحنة، والموافقة على مبلغ، وتغيير جهة الدفع",
+    work: ["الاعتراض على سطر في الكشف"],
+    never: ["إنشاء شحنة", "تغيير جهة الدفع"],
+    saidWhenClosed: ["amount.approve"],
     fixed: [],
     optional: ["money.use", "fee.read", "exports.download"],
   },
   viewer: {
     label: "مطّلع",
-    can: "رؤية شحنات متاجره",
-    cannot: "أي تغيير",
+    work: ["رؤية شحنات متاجره"],
+    never: ["أي تغيير"],
+    saidWhenClosed: ["money.use"],
     fixed: ["shipments.read"],
     optional: [],
   },
 };
+
+/** الصلاحية المفتوحة في جملة «يستطيع»، والمغلقة في جملة «لا يستطيع» */
+const POWER_SENTENCES: Record<OptionalPower, string> = {
+  "money.use": "رؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض",
+  "fee.read": "رؤية الأجرة",
+  "amount.approve": "الموافقة على تخفيض المبلغ ضمن حده",
+  "claims.open": "فتح المطالبات",
+  "exports.download": "تنزيل الملفات",
+  "team.manage": "إدارة موظفي متاجره",
+};
+const inOrder = Object.keys(POWER_SENTENCES) as OptionalPower[];
+
+/** جملتان عما يستطيعه الموظف فعلاً: عمله، وما فُتح له أو أُغلق عنه */
+export function workSentences({ job, powers }: Pick<Membership, "job" | "powers">): {
+  canText: string;
+  cannotText: string;
+} {
+  const { work, never, saidWhenClosed } = JOBS[job];
+  if (job === "owner") return { canText: work.join(""), cannotText: "" };
+  const say = (list: readonly OptionalPower[]) => list.map((power) => POWER_SENTENCES[power]);
+  return {
+    canText: [...work, ...say(inOrder.filter((power) => powers.includes(power)))].join("، و"),
+    cannotText: [...never, ...say(saidWhenClosed.filter((power) => !powers.includes(power)))].join(
+      "، و",
+    ),
+  };
+}
 
 export const POWER_LABELS: Record<OptionalPower, string> = {
   "fee.read": "رؤية الأجرة",
@@ -133,6 +170,8 @@ export interface Membership {
   /** المال للحساب كله، فمن يملكه يرى كل المتاجر */
   allStores: boolean;
   storeIds: readonly number[];
+  /** قيد يضعه صاحب الحساب وحده: يرى شحناته هو، لا شحنات زملائه */
+  onlyOwn: boolean;
 }
 
 export const memberCan = (
@@ -165,7 +204,7 @@ export const jobsToGive = (actor: Membership): readonly HiredJob[] =>
 
 /**
  * هل يضيف هذا الشخص الموظف أو يعدّله أو يوقفه؟ يُسأل عن حال الموظف قبل التغيير وبعده.
- * مدير متجر لا يمس من فُتحت له صلاحية اختيارية، ولا من له متجر خارج متاجره.
+ * مدير متجر لا يمس من فُتحت له صلاحية اختيارية أو قُيّد بشحناته، ولا من له متجر خارج متاجره.
  */
 export function mayManage(actor: Membership, target: Membership): boolean {
   if (target.job === "owner") return false;
@@ -174,6 +213,7 @@ export function mayManage(actor: Membership, target: Membership): boolean {
     memberCan(actor, "team.manage") &&
     MANAGED_JOBS.includes(target.job) &&
     target.powers.length === 0 &&
+    !target.onlyOwn &&
     !target.allStores &&
     (actor.allStores || target.storeIds.every((id) => actor.storeIds.includes(id)))
   );

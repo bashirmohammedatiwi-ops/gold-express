@@ -56,6 +56,7 @@ export const PERMISSION_LABELS = {
   "advances.decide": "قرار سلف التجار وحدها للشركة كلها",
   "differences.decide": "قرار النقص والزيادة في النقد",
   "tickets.work": "الرد على تذاكر الدعم",
+  "merchant_teams.stop": "إيقاف موظف تاجر بطلب صاحب الحساب",
   "cases.work": "فتح القضايا والعمل عليها",
   "cases.decide": "قرار القضايا وإغلاقها",
   "compensations.propose": "اقتراح تعويض تاجر",

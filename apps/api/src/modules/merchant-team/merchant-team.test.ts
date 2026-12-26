@@ -4,6 +4,9 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
 import { createWorld, type World } from "../../../test/world.ts";
 import type { Member } from "../../lib/member.ts";
+import { createMessages } from "../../lib/messages.ts";
+import { MemberLogin } from "./member-login.ts";
+import { PhoneCodes } from "./phone-codes.ts";
 
 let w: World;
 let app: ReturnType<typeof createMerchantApp>;
@@ -129,6 +132,69 @@ describe("الدخول", () => {
     await w.owner.query("delete from login_throttle where key like 'code:%'");
   });
 
+  test("عشرة رموز لرقم في اليوم، ولا يقفل طالبها الدخول على صاحبه", async () => {
+    const { phone: his } = await hire(owner);
+    await app.join(his);
+    const anyone = app.device();
+    const quarterLater = () =>
+      w.owner.query("update login_throttle set since = since - interval '16 minutes'");
+    let sent = 0;
+    for (let i = 0; i < 15; i++) {
+      if (i % 5 === 0) await quarterLater();
+      const res = await anyone.call("POST", "auth/code", { phone: his });
+      if (res.statusCode === 200) sent++;
+      else expect(res.json()).toMatchObject({ code: "day_limit" });
+    }
+    expect(sent).toBe(10);
+    const login = { phone: his, password: app.PASSWORD };
+    expect(await app.device().must("POST", "auth/login", login)).toEqual({ needsCode: true });
+    await w.owner.query("delete from login_throttle where key like 'code:%'");
+  });
+
+  test("المحاولات الخاطئة تُعد على الرقم، فلا يفيد رمز جديد من يخمّن", async () => {
+    const { phone: his } = await hire(owner);
+    const guesser = app.device();
+    const guess = async (code: string) =>
+      (
+        await guesser.call("POST", "auth/password", { phone: his, code, password: app.PASSWORD })
+      ).json().code;
+    let real = "";
+    for (let i = 0; i < 15; i++) {
+      if (i % 5 === 0) {
+        await guesser.must("POST", "auth/code", { phone: his });
+        real = app.codeOf(his);
+      }
+      expect(await guess(real === "111111" ? "222222" : "111111")).toBe("invalid");
+    }
+    await guesser.must("POST", "auth/code", { phone: his });
+    expect(await guess(app.codeOf(his))).toBe("day_limit");
+    await w.owner.query("delete from login_throttle where key like 'code:%'");
+  });
+
+  test("تعطل الإرسال لا يكشف من له حساب", async () => {
+    const { phone: his } = await hire(owner);
+    const meta = { ip: "10.0.0.9", userAgent: null };
+    const key = Buffer.alloc(32, 1);
+    const failed = vi.fn();
+    const send = vi.fn().mockRejectedValue(new Error("provider is down"));
+    const down = new MemberLogin(
+      w.db,
+      new PhoneCodes(w.db, { assertOn: () => undefined, send }, key, failed),
+    );
+    await down.askForPassword(his, meta);
+    await down.askForPassword("07899999998", meta);
+    expect(send).toHaveBeenCalledOnce();
+    expect(failed).toHaveBeenCalledOnce();
+
+    const off = new MemberLogin(
+      w.db,
+      new PhoneCodes(w.db, createMessages({ MESSAGES: "off" }), key, failed),
+    );
+    for (const phone of [his, "07899999998"]) {
+      await expect(off.askForPassword(phone, meta)).rejects.toMatchObject({ code: "messages_off" });
+    }
+  });
+
   test("جهازان لكل موظف: الثالث ينهي أقدمها", async () => {
     const { phone: his } = await hire(owner);
     const first = await app.join(his);
@@ -189,6 +255,38 @@ describe("من يضيف من", () => {
       expect((await manager.call("POST", `team/${id}/stop`)).statusCode).toBe(403);
       await owner.must("POST", `team/${id}/stop`);
     }
+  });
+
+  test("ولا يفك قيداً وضعه صاحب الحساب، ولا يعيد من أوقفه", async () => {
+    const { id } = await hire(owner, { job: "order_entry", onlyOwn: true });
+    const work = { fullName: "زيد حسن", job: "order_entry", storeIds: [karrada], onlyOwn: false };
+    expect((await manager.call("PUT", `team/${id}`, work)).statusCode).toBe(403);
+    expect(await inTeam(id)).toMatchObject({ onlyOwn: true });
+
+    const { id: stopped } = await hire(owner);
+    await owner.must("POST", `team/${stopped}/stop`);
+    expect((await manager.call("POST", `team/${stopped}/resume`)).statusCode).toBe(403);
+    await owner.must("POST", `team/${stopped}/resume`);
+    await manager.must("POST", `team/${stopped}/stop`);
+    await manager.must("POST", `team/${stopped}/resume`);
+  });
+
+  test("تاجر بلا متاجر: مديره يرى فريقه ويضيف ويوقف، ولا يرى المحاسب", async () => {
+    const number = phone();
+    await merchant("بلا متاجر", number);
+    const boss = await app.join(number);
+    const code = async () => {
+      await boss.must("POST", "owner-code");
+      return app.codeOf(number);
+    };
+    const alone = { storeIds: [] };
+    const hired = await hire(boss, { ...alone, job: "store_manager", code: await code() });
+    await hire(boss, { ...alone, job: "accountant", code: await code() });
+    const his = await app.join(hired.phone);
+    const { id } = await hire(his, alone);
+    const { members } = await his.must<Team>("GET", "team");
+    expect(members.map(({ job }) => job)).toEqual(["store_manager", "packing"]);
+    await his.must("POST", `team/${id}/stop`);
   });
 
   test("لا يغيّر أحد عمل نفسه، ولا صاحب الحساب", async () => {
@@ -328,6 +426,11 @@ describe("الإيقاف والعودة", () => {
     const { id } = await hire(owner);
     const url = `/api/merchants/${shop}/team`;
     const note = "اتصل من رقمه المثبت وأكد اسمه";
+    const branch = await w.signIn(
+      await w.addPerson("branch_manager", "branch", { branchId: w.najaf.id }),
+    );
+    await w.must(branch, "GET", url);
+    expect((await w.call(branch, "POST", `${url}/${id}/stop`, { note })).statusCode).toBe(403);
     await w.must(support, "POST", `${url}/${id}/stop`, { note });
     expect(await inTeam(id)).toMatchObject({ state: "stopped", stopReason: "support" });
     const team = await w.must<Team["members"]>(support, "GET", url);
@@ -428,6 +531,13 @@ describe("تنزيل الفريق", () => {
 });
 
 describe("رقم عندنا وعند تاجر", () => {
+  // الفريق امتلأ من الاختبارات قبله
+  beforeAll(() =>
+    w.owner.query(
+      "update merchant_members set stopped_at = now(), stop_reason = 'team' where stopped_at is null and merchant_id = $1 and job in ('packing', 'viewer', 'order_entry')",
+      [shop],
+    ),
+  );
   const clashes = () => w.must<PhoneClash[]>(admin, "GET", "/api/phone-clashes");
 
   test("رقم مندوبنا لا يدخل فريق تاجر حتى تسمح الإدارة، ولا نخبر التاجر بالسبب", async () => {
@@ -444,6 +554,38 @@ describe("رقم عندنا وعند تاجر", () => {
     );
     await w.must(admin, "POST", url, { approve: true, note: null });
     await owner.must("POST", "team", { ...body, ...LIMITS });
+
+    const number = phone();
+    await merchant("تاجر آخر", number);
+    const other = await app.join(number);
+    const same = { ...body, storeIds: [], ...LIMITS };
+    expect((await other.call("POST", "team", same)).statusCode).toBe(409);
+    const his = (await clashes()).find((one) => one.merchantName === "تاجر آخر");
+    const decide = (approve: boolean) =>
+      w.must(admin, "POST", `/api/phone-clashes/${his?.id}/decision`, {
+        ...{ approve, note: approve ? null : "مندوب عندنا" },
+      });
+    await decide(false);
+    expect((await other.call("POST", "team", same)).statusCode).toBe(409);
+    await decide(true);
+    await other.must("POST", "team", same);
+  });
+
+  test("أُضيف عندنا وعند تاجر في اللحظة نفسها: يمر واحد", async () => {
+    for (let i = 0; i < 4; i++) {
+      const number = phone();
+      const sides = await Promise.all([
+        owner.call("POST", "team", {
+          ...{ fullName: "كرار", phone: number, job: "viewer", storeIds: [karrada], ...LIMITS },
+        }),
+        w.call(admin, "POST", "/api/users", {
+          ...{ fullName: "كرار", phone: number, role: "courier", scope: "branch" },
+          ...{ regionId: null, branchId: w.najaf.id, stationId: null },
+        }),
+      ]);
+      expect(sides.filter((res) => res.statusCode === 409)).toHaveLength(1);
+      expect(sides.filter((res) => res.statusCode < 300)).toHaveLength(1);
+    }
   });
 
   test("ومن الجهة الثانية: مندوب جديد رقمه في فريق تاجر", async () => {

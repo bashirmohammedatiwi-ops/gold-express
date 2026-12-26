@@ -34,7 +34,6 @@ import { isShownTo, membershipOf, readTeam, type TeamRow, toTeamMember } from ".
 
 type Work = Omit<z.output<typeof teamChangeBody>, "fullName" | "code">;
 type Planned = Membership & {
-  onlyOwn: boolean;
   discountPerShipment: number;
   discountPerDay: number;
 };
@@ -61,7 +60,7 @@ export class TeamService {
   }
 
   async askForCode(member: Member, meta: RequestMeta): Promise<void> {
-    await this.#codes.reserve(member.phone, meta.ip);
+    await this.#codes.reserve(member.phone, "owner_action", meta.ip);
     await this.#codes.send(member.phone, "owner_action");
   }
 
@@ -128,20 +127,20 @@ export class TeamService {
       if (target.row.stoppedAt) return;
       await tx
         .update(merchantMembers)
-        .set({ stoppedAt: new Date(), stopReason: "team" })
+        .set({ stoppedAt: new Date(), stopReason: "team", stoppedBy: member.id })
         .where(eq(merchantMembers.id, id));
       await endMemberSessions(tx, id);
       await log(tx, meta, member, target, "team.stopped");
     });
   }
 
-  /** من أوقفناه نحن أو توقف لطول غيابه يعيده صاحب الحساب وحده */
+  /** يعيده من أوقفه أو صاحب الحساب. ومن أوقفناه نحن أو توقف لطول غيابه يعيده صاحب الحساب وحده */
   resume(member: Member, id: number, meta: RequestMeta): Promise<void> {
     const run = async (tx: Tx) => {
       const target = await findManaged(tx, member, id);
-      const { stoppedAt, stopReason, joinedAt } = target.row;
+      const { stoppedAt, stoppedBy, joinedAt } = target.row;
       if (!stoppedAt) return;
-      if (stopReason !== "team" && !memberCan(member, "account.own")) throw forbidden(NOT_YOURS);
+      if (stoppedBy !== member.id && !memberCan(member, "account.own")) throw forbidden(NOT_YOURS);
       await assertRoom(tx, member.merchantId);
       // قد يكون صار موظفاً عندنا وهو موقوف
       await assertPhoneFree(tx, "merchant", asked(member, target.row));
@@ -150,6 +149,7 @@ export class TeamService {
         .set({
           stoppedAt: null,
           stopReason: null,
+          stoppedBy: null,
           // يبدأ عدّ الغياب من جديد
           lastSeenAt: joinedAt ? new Date() : null,
           inviteEndsAt: joinedAt ? null : inviteEnd(),

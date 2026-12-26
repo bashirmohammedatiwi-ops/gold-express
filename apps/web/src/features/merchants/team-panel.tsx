@@ -23,7 +23,7 @@ const STOPPED_BY: Record<NonNullable<TeamMember["stopReason"]>, string> = {
 
 /** من يعمل بحساب التاجر. يديرهم هو من تطبيقه، ونحن نطّلع ونوقف إذا طلب */
 export function TeamPanel({ merchant }: { merchant: MerchantFile }) {
-  const mayStop = can(useMe(), "tickets.work");
+  const mayStop = can(useMe(), "merchant_teams.stop");
   const query = useQuery(merchantTeamQuery(merchant.id));
   const [stopping, setStopping] = useState<TeamMember>();
   const members = query.data ?? [];

@@ -193,7 +193,7 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
             LineRow(title: 'ما فعله', onTap: () => context.go('/account/team/${_member.id}/log')),
         ]),
         ?failureNotice,
-        if (!isStopped) CanAndCannot(_member.job),
+        if (!isStopped) CanAndCannot(can: _member.canText, cannot: _member.cannotText),
         if (!isStopped && isOwner) _powers(),
       ],
     );
