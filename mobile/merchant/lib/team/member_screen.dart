@@ -1,0 +1,279 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../session/me.dart';
+import 'choices.dart';
+import 'discount_limits.dart';
+import 'owner_code.dart';
+import 'team_data.dart';
+import 'team_screen.dart';
+import 'work_text.dart';
+
+/// ملف موظف: حاله، وعمله، وما فُتح له. الصلاحيات مطوية لأن العمل الجاهز يكفي أغلب التجار
+class MemberScreen extends ConsumerWidget {
+  const MemberScreen(this.id, {super.key});
+  final int id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final team = ref.watch(teamProvider);
+    final member = team.value?.members.where((one) => one.id == id).firstOrNull;
+    if (member != null && member.canManage) return _MemberFile(member, team.value!);
+    return AppScreen(
+      title: 'موظف',
+      onBack: () => context.go('/team'),
+      children: [
+        Loaded(
+          team,
+          onRetry: () => ref.invalidate(teamProvider),
+          builder: (_) => const AppCard(children: [Text('هذا الموظف ليس في الفريق الذي تديره.')]),
+        ),
+      ],
+    );
+  }
+}
+
+class _MemberFile extends ConsumerStatefulWidget {
+  const _MemberFile(this.member, this.team);
+  final TeamMember member;
+  final Team team;
+
+  @override
+  ConsumerState<_MemberFile> createState() => _MemberFileState();
+}
+
+class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
+  TeamMember get _member => widget.member;
+  String get _first => firstName(_member.fullName);
+
+  /// عمله كما هو الآن، وما يتغير منه يوضع فوقه
+  Map<String, Object?> get _same => workBody(
+    job: _member.job,
+    storeIds: _member.stores.map((store) => store.id),
+    powers: _member.powers,
+    onlyOwn: _member.onlyOwn,
+    discountPerShipment: _member.discountPerShipment,
+    discountPerDay: _member.discountPerDay,
+  );
+
+  Future<void> _change(Map<String, Object?> work, {required String why, String? said}) async {
+    var isSaved = false;
+    await submit(() async {
+      isSaved = await saveWithCode(
+        context,
+        ref,
+        why: why,
+        save: (code) => ref.read(apiProvider).put('/merchant-app/team/${_member.id}', {
+          'fullName': _member.fullName,
+          ...work,
+          'code': ?code,
+        }),
+      );
+    });
+    if (isSaved) _done(said ?? 'حُفظ');
+  }
+
+  Future<void> _step(String path, String said) async {
+    final isDone = await submit(
+      () => ref.read(apiProvider).post('/merchant-app/team/${_member.id}/$path'),
+    );
+    if (isDone) _done(said);
+  }
+
+  void _done(String said) {
+    if (!mounted) return;
+    ref.invalidate(teamProvider);
+    showToast(context, said);
+  }
+
+  void _pickJob() => showSheet<void>(
+    context,
+    title: 'غيّر العمل',
+    child: JobChoice(
+      jobs: widget.team.jobs,
+      chosen: _member.job,
+      onChoose: (job) {
+        Navigator.pop(context);
+        if (job == _member.job) return;
+        // الصلاحيات والحدود تعود إلى أصل العمل الجديد
+        final stores = _member.allStores ? widget.team.stores : _member.stores;
+        _change(
+          workBody(job: job, storeIds: stores.map((store) => store.id)),
+          why: 'يصير $_first: ${job.label}',
+          said: 'صار $_first: ${job.label}',
+        );
+      },
+    ),
+  );
+
+  void _pickStores() => showSheet<void>(
+    context,
+    title: 'متاجره',
+    child: _StoresForm(
+      stores: widget.team.stores,
+      chosen: {for (final store in _member.stores) store.id},
+      onSave: (stores) => _change({..._same, 'storeIds': stores}, why: 'متاجر $_first'),
+    ),
+  );
+
+  void _flip(MemberPower power, bool isOn) {
+    final powers = {..._member.powers};
+    isOn ? powers.add(power) : powers.remove(power);
+    // من فُتح له المال يرى كل المتاجر، ومن أُغلق عنه يعود إلى ما يختاره له صاحب الحساب
+    final stores = _member.allStores ? widget.team.stores : _member.stores;
+    _change({
+      ..._same,
+      'powers': [for (final one in powers) one.code],
+      'storeIds': [for (final store in stores) store.id],
+    }, why: 'تفتح لـ$_first: ${power.label}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (tone, state) = stateOf(_member);
+    final isStopped = _member.state == TeamMemberState.stopped;
+    final isOwner = ref.watch(nowProvider).can(MemberPower.accountOwn);
+    final isWaiting =
+        _member.state == TeamMemberState.invited || _member.state == TeamMemberState.inviteEnded;
+    return AppScreen(
+      title: _member.fullName,
+      subtitle: _member.phone,
+      onBack: () => context.go('/team'),
+      onRefresh: () => ref.refresh(teamProvider.future),
+      footer: [
+        if (isStopped)
+          AppButton(
+            'أعد $_first للعمل',
+            icon: LucideIcons.userCheck,
+            isBusy: isBusy,
+            onPressed: () => _step('resume', 'يدخل $_first من جديد'),
+          )
+        else
+          AppButton(
+            isWaiting ? 'ألغِ الدعوة' : 'أوقف $_first الآن',
+            icon: LucideIcons.ban,
+            kind: ButtonKind.danger,
+            isBusy: isBusy,
+            onPressed: () =>
+                _step('stop', isWaiting ? 'أُلغيت الدعوة' : 'خرج $_first من كل أجهزته'),
+          ),
+      ],
+      children: [
+        AppCard.rows([
+          LineRow(
+            title: state,
+            mark: Dot(tone),
+            aside: isWaiting
+                ? AppButton(
+                    'أعد الدعوة',
+                    kind: ButtonKind.quiet,
+                    isSmall: true,
+                    onPressed: () => _step('invite', 'الدعوة صالحة $inviteHours ساعة أخرى'),
+                  )
+                : null,
+          ),
+          if (!isStopped) ...[
+            LineRow(
+              label: 'العمل',
+              title: _member.job.label,
+              aside: const Icon(LucideIcons.pencil, size: 21),
+              onTap: _pickJob,
+            ),
+            if (widget.team.stores.length > 1 && !_member.allStores)
+              LineRow(
+                label: 'المتجر',
+                title: storesText(false, _member.stores),
+                aside: const Icon(LucideIcons.pencil, size: 21),
+                onTap: _pickStores,
+              ),
+          ],
+          if (isOwner)
+            LineRow(title: 'ما فعله', onTap: () => context.go('/team/${_member.id}/log')),
+        ]),
+        ?failureNotice,
+        if (!isStopped) CanAndCannot(_member.job),
+        if (!isStopped && isOwner) _powers(),
+      ],
+    );
+  }
+
+  Widget _powers() => ExpansionTile(
+    title: const Text('صلاحيات أخرى', style: Texts.strong),
+    shape: const Border(),
+    tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+    childrenPadding: const EdgeInsets.only(bottom: 8),
+    children: [
+      AppCard(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        spacing: 0,
+        children: [
+          for (final power in MemberJob.owner.optional)
+            SwitchListTile(
+              title: Text(power.label),
+              value: _member.powers.contains(power),
+              onChanged: isBusy ? null : (isOn) => _flip(power, isOn),
+            ),
+          SwitchListTile(
+            title: const Text('يرى شحناته هو فقط'),
+            subtitle: const Text('ولا يرى شحنات زملائه'),
+            value: _member.onlyOwn,
+            onChanged: isBusy
+                ? null
+                : (isOn) => _change({..._same, 'onlyOwn': isOn}, why: 'شحنات $_first'),
+          ),
+        ],
+      ),
+      if (_member.powers.contains(MemberPower.amountApprove)) ...[
+        const SizedBox(height: 14),
+        DiscountLimits(
+          key: ValueKey((_member.discountPerShipment, _member.discountPerDay)),
+          member: _member,
+          isBusy: isBusy,
+          onSave: (perShipment, perDay) => _change({
+            ..._same,
+            'discountPerShipment': perShipment,
+            'discountPerDay': perDay,
+          }, why: 'ترفع حد $_first'),
+        ),
+      ],
+    ],
+  );
+}
+
+class _StoresForm extends StatefulWidget {
+  const _StoresForm({required this.stores, required this.chosen, required this.onSave});
+  final List<MemberStore> stores;
+  final Set<int> chosen;
+  final ValueChanged<List<int>> onSave;
+
+  @override
+  State<_StoresForm> createState() => _StoresFormState();
+}
+
+class _StoresFormState extends State<_StoresForm> {
+  late Set<int> _chosen = widget.chosen;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 14,
+    children: [
+      StoreChoice(
+        stores: widget.stores,
+        chosen: _chosen,
+        onChanged: (stores) => setState(() => _chosen = stores),
+      ),
+      AppButton(
+        'احفظ',
+        onPressed: _chosen.isEmpty
+            ? null
+            : () {
+                Navigator.pop(context);
+                widget.onSave([..._chosen]);
+              },
+      ),
+    ],
+  );
+}

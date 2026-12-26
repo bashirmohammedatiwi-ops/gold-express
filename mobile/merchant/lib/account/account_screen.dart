@@ -1,0 +1,57 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../session/me.dart';
+import '../session/place_screen.dart';
+import '../session/sign_out.dart';
+import '../team/work_text.dart';
+
+/// حسابي: من أنا، وما أستطيع، وفريقي
+class AccountScreen extends ConsumerWidget {
+  const AccountScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(meProvider).value;
+    if (me == null) return const SizedBox.shrink();
+    final now = ref.watch(nowProvider);
+    final hasOtherPlaces = me.places.length + me.invites.length > 1;
+    return AppScreen(
+      title: now.fullName,
+      subtitle: now.job == MemberJob.owner
+          ? now.job.label
+          : '${now.job.label} عند ${now.merchantName}',
+      children: [
+        AppCard.rows([
+          LineRow(label: 'هاتفك', title: me.phone),
+          if (now.job != MemberJob.owner)
+            LineRow(label: 'متاجرك', title: storesText(now.allStores, now.stores)),
+          if (now.can(MemberPower.teamManage))
+            LineRow(
+              title: 'فريقي',
+              note: 'أضف موظفيك، ولكل واحد عمله',
+              mark: const Icon(LucideIcons.users),
+              onTap: () => context.go('/team'),
+            ),
+          if (hasOtherPlaces)
+            LineRow(
+              title: 'بدّل مكان العمل',
+              note: 'لك أكثر من مكان',
+              mark: const Icon(LucideIcons.store),
+              onTap: () => showSheet<void>(
+                context,
+                title: 'أين تعمل الآن؟',
+                child: Places(onChosen: () => Navigator.pop(context)),
+              ),
+            ),
+        ]),
+        if (!now.isMerchantActive)
+          const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
+        if (now.job != MemberJob.owner) CanAndCannot(now.job),
+        const SignOutButton(),
+      ],
+    );
+  }
+}

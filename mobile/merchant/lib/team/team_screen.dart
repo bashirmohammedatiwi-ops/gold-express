@@ -1,0 +1,88 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../session/me.dart';
+import 'team_data.dart';
+import 'work_text.dart';
+
+/// حال الموظف بجملة، ولونها
+(Tone, String) stateOf(TeamMember member) => switch (member.state) {
+  TeamMemberState.active => (
+    Tone.good,
+    member.lastSeenAt == null ? 'لم يدخل بعد' : 'دخل ${formatMoment(member.lastSeenAt!)}',
+  ),
+  TeamMemberState.invited => (Tone.warn, 'لم يقبل الدعوة بعد'),
+  TeamMemberState.inviteEnded => (Tone.neutral, 'انتهت دعوته ولم يدخل'),
+  TeamMemberState.stopped => (
+    Tone.bad,
+    switch (member.stopReason) {
+      TeamMemberStopReason.idle => 'توقف وحده: لم يدخل 60 يوماً',
+      TeamMemberStopReason.support => 'أوقفناه بطلبك',
+      _ => 'موقوف',
+    },
+  ),
+  TeamMemberState.unknown => (Tone.neutral, ''),
+};
+
+class TeamScreen extends ConsumerWidget {
+  const TeamScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final team = ref.watch(teamProvider);
+    final now = ref.watch(nowProvider);
+    final working = team.value?.members.where((one) => one.state == TeamMemberState.active).length;
+    return AppScreen(
+      title: 'فريقي',
+      subtitle: working == null ? null : 'يعمل الآن: $working',
+      onBack: () => context.go('/'),
+      actions: [if (now.can(MemberPower.exportsDownload)) const DownloadAction('my-team')],
+      onRefresh: () => ref.refresh(teamProvider.future),
+      footer: [
+        AppButton(
+          'أضف موظفاً',
+          icon: LucideIcons.userPlus,
+          kind: ButtonKind.gold,
+          onPressed: () => context.go('/team/add'),
+        ),
+      ],
+      children: [
+        Loaded(
+          team,
+          onRetry: () => ref.invalidate(teamProvider),
+          builder: (team) => AppCard.rows([for (final member in team.members) _MemberRow(member)]),
+        ),
+        if (now.can(MemberPower.accountOwn))
+          AppCard.rows([
+            LineRow(
+              title: 'من فعل ماذا',
+              note: 'كل فعل في حسابك باسم صاحبه',
+              onTap: () => context.go('/team/log'),
+            ),
+          ]),
+      ],
+    );
+  }
+}
+
+class _MemberRow extends StatelessWidget {
+  const _MemberRow(this.member);
+  final TeamMember member;
+
+  @override
+  Widget build(BuildContext context) {
+    final (tone, state) = stateOf(member);
+    final stores = member.job == MemberJob.owner
+        ? ''
+        : '، ${storesText(member.allStores, member.stores)}';
+    return LineRow(
+      title: member.fullName,
+      detail: '${member.job.label}$stores',
+      note: state,
+      mark: Dot(tone),
+      onTap: member.canManage ? () => context.go('/team/${member.id}') : null,
+    );
+  }
+}
