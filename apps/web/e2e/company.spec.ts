@@ -14,7 +14,7 @@ test.describe("الإدارة العامة", () => {
     await shot(page, "branches");
     await page.getByRole("button", { name: "فرع جديد" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("اسم الفرع").fill("فرع الكوفة");
+    await dialog.getByLabel("اسم الفرع").fill("فرع المشخاب");
     await dialog.getByLabel("الرمز").fill("njf");
     await dialog.getByLabel("المحافظة").selectOption("najaf");
     await dialog.getByLabel("الإقليم").selectOption({ label: "إقليم الفرات الأوسط" });
@@ -26,7 +26,7 @@ test.describe("الإدارة العامة", () => {
     await expect(dialog).toBeHidden();
 
     await page.goto("/settings/audit");
-    await expect(page.locator("ol").getByText("فرع الكوفة").first()).toBeVisible();
+    await expect(page.locator("ol").getByText("فرع المشخاب").first()).toBeVisible();
     await shot(page, "settings-audit");
   });
 });

@@ -1,4 +1,11 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import {
+  type APIResponse,
+  type Browser,
+  expect,
+  type Page,
+  type Response,
+  test,
+} from "@playwright/test";
 import { ADMIN, PASSWORD, shot, signedIn } from "./helpers.ts";
 
 /** فرع كوفة وهمي ينتقل من النظام القديم. الأسماء والأرقام كلها مخترعة */
@@ -41,6 +48,12 @@ const downloaded = async (page: Page, button: string): Promise<string> => {
   return file.suggestedFilename();
 };
 
+/** ما أُنشئ، أو سبب رفضه */
+async function madeBy(response: Response | APIResponse) {
+  if (!response.ok()) throw new Error(`${response.url()}: ${await response.text()}`);
+  return response.json();
+}
+
 /** يبقون مفتوحين من ليلة النقل إلى ما بعدها */
 interface Night {
   branchId: number;
@@ -63,14 +76,14 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
   await shot(admin, "opening-branch-new");
   const created = admin.waitForResponse((r) => r.request().method() === "POST");
   await admin.getByRole("button", { name: "فتح الفرع" }).click();
-  const { id: branchId } = await (await created).json();
+  const { id: branchId } = await madeBy(await created);
 
   const hire = async (role: string, fullName: string, phone: string) => {
     const response = await admin.request.post("/api/users", {
       data: { role, fullName, phone, scope: "branch", regionId: null, branchId, stationId: null },
       headers: { origin },
     });
-    const { temporaryPassword } = await response.json();
+    const { temporaryPassword } = await madeBy(response);
     return signedIn(playwright, origin, { phone, password: temporaryPassword });
   };
   const accountant = await openAs(
