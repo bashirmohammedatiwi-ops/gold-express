@@ -56,7 +56,7 @@ flowchart LR
 
 ## الشحنة
 
-ثلاثة أشياء منفصلة: **حالتها** (`status`)، و**من هي بعهدته** (`holderType` و`holderUserId`)، و**أين هي** (`currentBranchId`). العملية الواحدة تغيرها معاً. جدول `OPERATIONS` في `packages/shared/src/shipment.ts` هو المرجع الوحيد لما يُسمح به، ومنه تعرف الواجهة أزرارها أيضاً.
+ثلاثة أشياء منفصلة: **حالتها** (`status`)، و**من هي بعهدته** (`holderType` و`holderUserId`)، و**أين هي** (`currentBranchId`). العملية الواحدة تغيرها معاً. جدول `OPERATIONS` في `packages/shared/src/operations.ts` هو المرجع الوحيد لما يُسمح به، ومنه تعرف الواجهة أزرارها أيضاً.
 
 `shipment_events` تاريخها الكامل ولا يُعدّل. و`branch_days` أرقام كل فرع في كل يوم، تتحدث مع كل حدث بدل جمعها عند فتح الصفحة.
 

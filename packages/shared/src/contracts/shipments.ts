@@ -1,14 +1,8 @@
 /** الشحنات */
 import { z } from "zod";
 import { geoPointSchema } from "../delivery-place.ts";
-import {
-  DIRECT_OPERATIONS,
-  DIRECTIONS,
-  FAILURE_REASON_CODES,
-  HOLDER_TYPES,
-  OPERATION_CODES,
-  STATUSES,
-} from "../shipment.ts";
+import { DIRECT_OPERATIONS, OPERATION_CODES } from "../operations.ts";
+import { DIRECTIONS, FAILURE_REASON_CODES, HOLDER_TYPES, STATUSES } from "../shipment.ts";
 import { isShipmentNumber } from "../shipment-number.ts";
 import {
   amount,

@@ -5,7 +5,7 @@ import type { ShipmentEvent, ShipmentSummary } from "./contracts/shipments.ts";
 import { CALL_RESULTS, type CallParty, type CallResult } from "./follow-ups.ts";
 import { formatDate, formatDateTime, formatNumber } from "./format.ts";
 import { GOVERNORATES, type Governorate } from "./governorates.ts";
-import { OPERATIONS } from "./shipment.ts";
+import { OPERATIONS } from "./operations.ts";
 
 /** بعهدة من هي الآن */
 export function shipmentHolder(
