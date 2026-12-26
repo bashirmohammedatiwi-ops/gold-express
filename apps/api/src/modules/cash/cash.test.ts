@@ -120,7 +120,12 @@ describe("قيد التسليم", () => {
       w.call(cookie, "PUT", pay, { commission, takesAtClosing: true });
     expect((await change(w.cookies.supervisor, 9000)).statusCode).toBe(403);
     expect((await change(w.cookies.mosulManager, 9000)).statusCode).toBe(404);
-    expect((await change(w.cookies.manager, 3000)).statusCode).toBe(200);
+    const { regionId } = w.najaf;
+    if (regionId === null) throw new Error("no region");
+    const region = await w.signIn(await w.addPerson("region_manager", "region", { regionId }));
+    for (const cookie of [w.cookies.admin, region, w.cookies.manager]) {
+      expect((await change(cookie, 3000)).statusCode).toBe(200);
+    }
     await delivered();
     expect(await balances(w)).toMatchObject({ courier_commission: 3000 });
     await change(w.cookies.manager, 0);
