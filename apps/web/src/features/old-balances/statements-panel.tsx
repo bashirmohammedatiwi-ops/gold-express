@@ -2,6 +2,7 @@
 
 import {
   can,
+  OPENING_CALL_LABELS,
   type OpeningStatement,
   STATEMENT_VIEW_LABELS,
   type StatementView,
@@ -64,7 +65,7 @@ export function StatementsPanel({ openingId }: { openingId: number }) {
       </PanelTitle>
       <Rows>
         {statements.map((statement) => {
-          const { merchantId, merchantName, balance, isConfirmed, answer } = statement;
+          const { merchantId, merchantName, balance, isConfirmed, answer, call } = statement;
           return (
             <Row
               key={merchantId}
@@ -73,12 +74,13 @@ export function StatementsPanel({ openingId }: { openingId: number }) {
                   {merchantName}
                 </Link>
               }
-              detail={stateOf(statement)}
+              detail={[calledHim(statement), stateOf(statement)].filter(Boolean).join("، ")}
               aside={
                 <span className="flex flex-wrap items-center justify-end gap-2">
                   <b dir="ltr" className="tabular-nums">
                     {formatNumber(balance)}
                   </b>
+                  {call?.result === "denied" && !isConfirmed && <Badge tone="bad">نفى رصيده</Badge>}
                   {answer && (
                     <Badge tone={answer === "agreed" ? "good" : "bad"}>
                       {answer === "agreed" ? "وافق" : "اعترض"}
@@ -113,6 +115,14 @@ export function StatementsPanel({ openingId }: { openingId: number }) {
   );
 }
 
+/** ما قاله حين اتصلت به الإدارة، وعن أي مبلغ سُئل إذا تغير بعدها */
+function calledHim({ call, balance }: OpeningStatement): string | null {
+  if (!call) return null;
+  const about = call.amount === balance ? "" : ` عن ${formatNumber(call.amount)}`;
+  const said = call.note ? `: ${call.note}` : "";
+  return `ليلة النقل ${OPENING_CALL_LABELS[call.result]}${about}${said}`;
+}
+
 function stateOf({
   isConfirmed,
   confirmedByName,
@@ -129,6 +139,7 @@ function stateOf({
 
 const AskedDialog = ({
   is,
+  statement,
   statement: { merchantId, merchantName, balance },
   onClose,
 }: Asked & { onClose: () => void }) =>
@@ -136,7 +147,7 @@ const AskedDialog = ({
     <NoteDialog
       path={`/opening-statements/${merchantId}/confirm`}
       title={`رصيد ${merchantName}`}
-      description={`في الكشف ${formatNumber(balance)} د.ع. اتصل به على رقم تعرفه، لا على رقم جاء من الفرع`}
+      description={`في الكشف ${formatNumber(balance)} د.ع. اتصل به على رقم تعرفه، لا على رقم جاء من الفرع${calledHim(statement) ? `. ${calledHim(statement)}` : ""}`}
       label="كيف تأكدت، وماذا قال؟"
       action="تأكدت"
       onClose={onClose}

@@ -138,6 +138,8 @@ async function assertUntouched(tx: Tx, opening: Approved, merchantIds: number[])
           and (l.branch_id = ${branchId} or l.merchant_id = ${his}
             or l.entity_id = any(array(select s.number from shipments s join moved m on m.id = s.id))))
         then 'تغيّر شيء في الفرع أو عند أحد تجاره'
+      when exists (select 1 from opening_moves where opening_id = ${id} and status = 'done')
+        then 'أُضيفت شحنة أو صُحح رصيد بعد النقل'
       when exists (select 1 from shipment_changes c join moved m on m.id = c.shipment_id)
         then 'طُلب تغيير شحنة من الدفعة'
     end as what`);
