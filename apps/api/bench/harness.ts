@@ -26,7 +26,7 @@ const MS_FOR_EACH = 3000;
 export const owner = new Client({ connectionString: OWNER_URL });
 await owner.connect();
 export const db = new Db(APP_URL);
-const app = await buildApp({
+export const app = await buildApp({
   NODE_ENV: "test",
   DATABASE_URL: APP_URL,
   SECRETS_KEYS: [KEY],
@@ -35,7 +35,7 @@ const app = await buildApp({
   DB_POOL_SIZE: 20,
   HOST: "127.0.0.1",
   TRUST_PROXY: "",
-  WEBHOOKS_LOCAL: false,
+  WEBHOOKS_LOCAL: true,
   FILES_DIR: join(tmpdir(), "dahab-bench-files"),
   PHOTOS_DIR: join(tmpdir(), "dahab-bench-files"),
   MESSAGES: "off",
@@ -76,6 +76,9 @@ export async function signIn(where: string): Promise<string> {
   await call(cookie, "POST", "/api/auth/mfa", { code: totpCode(secret, totpStep()) });
   return cookie;
 }
+
+/** كما يُحفظ السر في القاعدة */
+export const lock = (secret: string) => encryptSecret(secret, KEY);
 
 export const results: { name: string; typical: number; slowest: number; target: number }[] = [];
 export function record(name: string, target: number, times: number[]) {
