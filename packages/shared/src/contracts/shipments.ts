@@ -148,6 +148,10 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   description: z.string().nullable(),
   notes: z.string().nullable(),
   allowOpen: z.boolean(),
+  /** آخر رابط الزبون. لمن يرى المبلغ، لأن الصفحة تعرضه */
+  trackingToken: z.string().nullable(),
+  /** كُتب آخر الهاتف خطأ مرات، فتوقف البلاغ والإيصال على رابطه */
+  isLinkStopped: z.boolean(),
   fee: z.number().int().nullable(),
   /** لمن يحق له رؤية الأسعار فقط */
   pricing: pricingSchema.nullable(),

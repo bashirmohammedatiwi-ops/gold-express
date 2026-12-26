@@ -164,6 +164,7 @@ export const shipments = pgTable(
       sql`coalesce(${t.storeId}, 0)`,
       t.reference,
     ),
+    uniqueIndex("shipments_tracking_token").on(t.trackingToken),
     index("shipments_reference_idx").on(t.reference),
     index("shipments_phone_idx").on(t.recipientPhone),
     index("shipments_phone2_idx")

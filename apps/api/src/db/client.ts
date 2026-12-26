@@ -17,6 +17,7 @@ interface Identity {
   branchId?: number | null;
   merchantId?: number;
   memberId?: number;
+  trackingToken?: string;
 }
 
 export class Db {
@@ -40,6 +41,11 @@ export class Db {
   /** موظف عند تاجر. بلا دور في الشركة، فلا تفتح له القاعدة إلا ما يخص تاجره */
   asMember<T>({ id, merchantId }: Member, run: (tx: Tx) => Promise<T>): Promise<T> {
     return this.#scoped({ scope: "merchant", memberId: id, merchantId }, run);
+  }
+
+  /** زبون فتح رابط شحنته. القاعدة تريه هذه الشحنة وحدها */
+  asCustomer<T>(trackingToken: string, run: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.#scoped({ scope: "customer", trackingToken }, run);
   }
 
   /** للدخول والمهام الداخلية فقط، حيث لا يوجد مستخدم معروف بعد */
@@ -73,7 +79,7 @@ export class Db {
   }
 
   #scoped<T>(
-    { scope, role, userId, regionId, branchId, merchantId, memberId }: Identity,
+    { scope, role, userId, regionId, branchId, merchantId, memberId, trackingToken }: Identity,
     run: (tx: Tx) => Promise<T>,
   ): Promise<T> {
     return this.#db.transaction(async (tx) => {
@@ -84,7 +90,8 @@ export class Db {
         set_config('app.region_id', ${regionId?.toString() ?? ""}, true),
         set_config('app.branch_id', ${branchId?.toString() ?? ""}, true),
         set_config('app.merchant_id', ${merchantId?.toString() ?? ""}, true),
-        set_config('app.member_id', ${memberId?.toString() ?? ""}, true)`);
+        set_config('app.member_id', ${memberId?.toString() ?? ""}, true),
+        set_config('app.tracking_token', ${trackingToken ?? ""}, true)`);
       return run(tx);
     });
   }

@@ -45,7 +45,7 @@ export const shipmentChanges = pgTable(
     byOwner: boolean("by_owner").notNull().default(false),
     status: text("status", { enum: CHANGE_STATUS_CODES }).notNull(),
     askedAt: createdAt(),
-    /** موظف عندنا سجله بعد اتصال. null إذا طلبه موظف التاجر من تطبيقه */
+    /** موظف عندنا سجله بعد اتصال. فارغ إذا طلبه موظف التاجر من تطبيقه، أو الزبون من صفحته */
     askedBy: uuid("asked_by").references(() => users.id),
     askedByMember: integer("asked_by_member").references(() => merchantMembers.id),
     askedByName: text("asked_by_name").notNull(),
@@ -83,7 +83,11 @@ export const shipmentChanges = pgTable(
     index("shipment_changes_due_idx")
       .on(t.dueAt)
       .where(sql`${t.status} = 'waiting' and ${t.lateAt} is null`),
-    check("shipment_changes_one_asker", sql`num_nonnulls(${t.askedBy}, ${t.askedByMember}) = 1`),
+    check(
+      "shipment_changes_one_asker",
+      sql`num_nonnulls(${t.askedBy}, ${t.askedByMember}) = 1
+        or (${t.asker} = 'customer' and num_nonnulls(${t.askedBy}, ${t.askedByMember}) = 0)`,
+    ),
     check("shipment_changes_trouble", sql`${t.status} <> 'stuck' or ${t.trouble} is not null`),
   ],
 );

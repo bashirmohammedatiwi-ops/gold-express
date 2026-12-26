@@ -23,6 +23,7 @@ import { branchNameOf, shipmentsInScope } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { isDaySettled } from "../courier-days/duty.ts";
 import { placeOf } from "../delivery-proof/delivery-place.ts";
+import { isLinkStopped } from "../tracking/tracked.ts";
 import { operatorOf } from "./operator.ts";
 import type { ShipmentRow } from "./shipment-row.ts";
 
@@ -170,6 +171,8 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
     description: row.description,
     notes: row.notes,
     allowOpen: row.allowOpen,
+    trackingToken: summary.codAmount === null ? null : row.trackingToken,
+    isLinkStopped: await isLinkStopped(tx, row.id),
     fee: row.fee,
     pricing: pricingOf(actor, row),
     events: events.map(
