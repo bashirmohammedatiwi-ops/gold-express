@@ -15,9 +15,16 @@ import {
   trackState,
   type Workplace,
 } from "@dahab/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
-import { branches, shipmentChanges, trackingLinks, users } from "../../db/schema/index.ts";
+import {
+  branches,
+  movedShipments,
+  openings,
+  shipmentChanges,
+  trackingLinks,
+  users,
+} from "../../db/schema/index.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
 import { type Situation, situationOf } from "../changes/change-facts.ts";
@@ -51,6 +58,7 @@ export async function viewTracked(
     ...trackState({
       ...{ status: row.status, direction: row.direction, isMissing, comesOn, today },
       returnDecided: row.returnDecidedAt !== null,
+      isUnmoved: await wasUnmoved(tx, row),
       hasFailed: row.attemptFailedAt !== null && row.failureReason !== null,
     }),
     comesOn,
@@ -69,6 +77,19 @@ export async function viewTracked(
     reports: await reportsOf(tx, row, keys),
   };
 }
+
+/** إلغاء نقل الفرع يلغي شحناته هنا، والقطعة ما زالت تصل صاحبها من النظام القديم */
+const wasUnmoved = async (tx: Tx, { id, status, oldNumber }: ShipmentRow): Promise<boolean> =>
+  status === "cancelled" &&
+  oldNumber !== null &&
+  (await tx.$count(
+    movedShipments,
+    and(
+      eq(movedShipments.shipmentId, id),
+      sql`${movedShipments.openingId} in (select ${openings.id} from ${openings}
+        where ${openings.status} = 'cancelled')`,
+    ),
+  )) > 0;
 
 /** مندوب يومه مفتوح والشحنة في قائمته. رقمه لا يظهر في غير هذا اليوم */
 async function courierToday(tx: Tx, row: ShipmentRow): Promise<CourierAtWork | null> {

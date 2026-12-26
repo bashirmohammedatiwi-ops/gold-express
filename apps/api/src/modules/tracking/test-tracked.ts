@@ -24,6 +24,7 @@ export const viewTest = (db: Db, number: string): Promise<Tracking> =>
       ...{ number, isTest: true, shopName: found.storeName ?? found.merchantName },
       ...trackState({
         ...{ status: shipment.status, direction: "forward", isMissing: false, today },
+        isUnmoved: false,
         returnDecided: shipment.is_returning,
         hasFailed: shipment.failure_reason !== null,
         comesOn: isOut ? today : null,

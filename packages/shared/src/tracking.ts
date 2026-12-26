@@ -10,6 +10,8 @@ export interface TrackFacts {
   status: Status;
   direction: Direction;
   returnDecided: boolean;
+  /** أُلغي نقل فرعها من النظام القديم، فرجعت إليه وبطل رقمها هنا */
+  isUnmoved: boolean;
   /** نبحث عنها الآن */
   isMissing: boolean;
   /** مررنا به ولم يستلمها، في زيارتها الأخيرة */
@@ -25,6 +27,9 @@ export interface TrackState {
 
 /** بكلام الزبون: لا يقرأ ما بيننا وبين المتجر، ولا أسماء الفروع والمخازن */
 export function trackState(s: TrackFacts): TrackState {
+  if (s.isUnmoved) {
+    return { title: "طلبك ما زال في طريقه", note: "تغيّر رقم متابعته. اسأل المتجر عن موعده" };
+  }
   const ended = ENDED[s.status];
   if (ended) return ended;
   if (s.direction === "return" || s.returnDecided) {

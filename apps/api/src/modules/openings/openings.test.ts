@@ -172,6 +172,9 @@ describe("فرع كامل", () => {
     expect(await rows("select status from trips where id = $1", [road.trip_id])).toEqual([
       { status: "cancelled" },
     ]);
+    // ملصقها الجديد عليها، والقطعة ما زالت تصل صاحبها من القديم
+    const link = await n.b.app.inject({ url: `/api/track/${road.tracking_token}` });
+    expect(link.json().title).toBe("طلبك ما زال في طريقه");
     expect(await failures()).toEqual([]);
   });
 });
