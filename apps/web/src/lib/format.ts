@@ -43,6 +43,19 @@ export function formatMoment(iso: string): string {
   return formatDateTime(iso);
 }
 
+const dayAndMonth = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "long",
+});
+/** «اليوم» أو «أمس» أو «غداً»، وغيرها «27 كانون الأول». لأيام بصيغة 2026-01-31 */
+export function namedDay(on: string): string {
+  if (on === isoDate()) return "اليوم";
+  if (on === isoDate(-1)) return "أمس";
+  if (on === isoDate(1)) return "غداً";
+  return dayAndMonth.format(new Date(on));
+}
+
 const duration = (hours: number): string =>
   hours < 48 ? formatUnit(hours, "hour") : formatUnit(Math.round(hours / 24), "day");
 const formatUnit = (value: number, unit: "minute" | "hour" | "day"): string =>

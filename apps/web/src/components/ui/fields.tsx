@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Search } from "lucide-react";
+import { CalendarDays, Search } from "lucide-react";
 import {
   type InputHTMLAttributes,
   type ReactNode,
@@ -9,6 +9,7 @@ import {
   type TextareaHTMLAttributes,
   useId,
 } from "react";
+import { namedDay } from "@/lib/format";
 
 const CONTROL =
   "h-11 w-full rounded-control border bg-panel px-3 text-ink placeholder:text-muted disabled:bg-sand over-blue:border-white/30 over-blue:bg-brand-deep over-blue:text-white over-blue:scheme-dark";
@@ -139,21 +140,36 @@ export function FilterSelect({
   );
 }
 
-/** يوم يُختار في رأس الشاشة أو بين الفلاتر */
+/**
+ * يوم يُختار في رأس الشاشة أو بين الفلاتر. المتصفح يكتب التاريخ بترتيب بلده هو، فيُغطى باسم اليوم
+ * حتى يدخله من يكتب فيه.
+ */
 export function FilterDate({
   label,
+  value,
   ...props
-}: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
+}: { label: string; value: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <input
-      {...props}
-      type="date"
-      aria-label={label}
-      className={clsx(
-        CONTROL,
-        "border-control-line max-sm:w-auto max-sm:min-w-36 max-sm:flex-1 sm:w-44",
-      )}
-    />
+    <span className="relative max-sm:min-w-36 max-sm:flex-1 sm:w-44">
+      <input
+        {...props}
+        value={value}
+        type="date"
+        aria-label={label}
+        // الضغط في أي مكان منه يفتح التقويم، لا على أيقونته وحدها
+        className={clsx(
+          CONTROL,
+          "peer border-control-line [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:opacity-0",
+        )}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-px flex items-center justify-between rounded-control bg-panel px-3 peer-focus:hidden over-blue:bg-brand-deep"
+      >
+        {value && namedDay(value)}
+        <CalendarDays className="size-4.5" />
+      </span>
+    </span>
   );
 }
 
