@@ -103,12 +103,11 @@ export function onlyRow<T>(rows: T[]): T {
  */
 export async function elevated<T>(tx: Tx, run: () => Promise<T>): Promise<T> {
   const { rows } = await tx.execute<{ scope: string }>(
-    sql`select current_setting('app.scope') as scope`,
+    sql`with before as materialized (select current_setting('app.scope') as scope)
+      select scope, set_config('app.scope', 'system', true) from before`,
   );
-  const setScope = (scope: string) =>
-    tx.execute(sql`select set_config('app.scope', ${scope}, true)`);
-  await setScope("system");
+  const { scope } = onlyRow(rows);
   const result = await run();
-  await setScope(onlyRow(rows).scope);
+  if (scope !== "system") await tx.execute(sql`select set_config('app.scope', ${scope}, true)`);
   return result;
 }
