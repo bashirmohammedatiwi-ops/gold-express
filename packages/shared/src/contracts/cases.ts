@@ -1,12 +1,7 @@
 /** القضايا: ملف واحد لكل مشكلة، فيه صاحبها ومهلتها وما حدث فيها وقرارها */
 import { z } from "zod";
-import {
-  CASE_KINDS,
-  CASE_STAGE_CODES,
-  type CaseKind,
-  REPORTABLE_KINDS,
-  WAITING_FOR_CODES,
-} from "../problems.ts";
+import { CASE_STAGE_CODES, WAITING_FOR_CODES } from "../case-stages.ts";
+import { CASE_KINDS, type CaseKind, REPORTABLE_KINDS } from "../problems.ts";
 import { DIRECTIONS, STATUSES } from "../shipment.ts";
 import { chargeSchema } from "./charges.ts";
 import { compensationSchema } from "./compensations.ts";

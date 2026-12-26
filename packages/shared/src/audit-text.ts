@@ -1,5 +1,5 @@
 /** سطر السجل مكتوباً للقارئ */
-import { AUDIT_FIELD_LABELS } from "./audit-actions.ts";
+import { AUDIT_FIELD_LABELS } from "./audit-fields.ts";
 import type { AuditEntry } from "./contracts/audit.ts";
 import { formatDateTime } from "./format.ts";
 

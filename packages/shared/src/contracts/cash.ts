@@ -1,6 +1,6 @@
 /** إقفال نقد المندوب: العدّ أولاً، ثم يظهر المطلوب والفرق */
 import { z } from "zod";
-import { NOTES } from "../money.ts";
+import { NOTES } from "../notes.ts";
 import { id, idText, optionalText } from "./fields.ts";
 
 /** المال المطلوب لا يظهر قبل تثبيت العدّ، فلا يكتب أحد الرقم الذي يتوقعه النظام */

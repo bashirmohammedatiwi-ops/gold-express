@@ -9,7 +9,6 @@ import {
   isBalanced,
   type Line,
   reversed,
-  totalOf,
 } from "./money.ts";
 
 const COURIER = "ali";
@@ -101,11 +100,4 @@ test("العمولة لا تزيد على ما بذمته، فلا ندفع له
   expect(commissionNow(0, 2000)).toBe(0);
   expect(commissionNow(1500, 2000)).toBe(1500);
   expect(commissionNow(50_000, 2000)).toBe(2000);
-});
-
-test("مجموع العدّ من فئاته، والفارغ صفر", () => {
-  expect(totalOf({ "50000": 72, "25000": 40, "10000": 21, "5000": 4, "1000": 1, "500": 2 })).toBe(
-    4_832_000,
-  );
-  expect(totalOf({})).toBe(0);
 });
