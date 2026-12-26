@@ -29,6 +29,7 @@ import { shipmentRoutes } from "./shipment.routes.ts";
 import { statementRoutes } from "./statement.routes.ts";
 import { testRoutes } from "./test.routes.ts";
 import { deleteOldTests, TestShipments } from "./test-shipments.ts";
+import { tryRoute } from "./try-key.ts";
 
 const HOUR = 3_600_000;
 
@@ -53,6 +54,7 @@ export const publicApiModule: Module = {
     );
     const cases = { db, tickets: new OwnTicketsService(db), photos: new PhotosService(db, store) };
     const shipmentsOf = ({ mode }: KeyAuth) => (mode === "live" ? live : tests);
+    tryRoute(app, db, tests);
     app.register(
       async (v1: App) => {
         v1.setErrorHandler(sendProblem);

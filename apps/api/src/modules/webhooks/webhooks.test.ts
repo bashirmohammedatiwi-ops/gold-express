@@ -340,3 +340,19 @@ describe("العنوان والمفتاح", () => {
     expect(rowCount).toBe(0);
   });
 });
+
+test("«جرّب الآن» يمر بشحنة تجريبية حتى التسليم، فيصل كل حال إلى نظامه", async () => {
+  await a.owner.must("PUT", path(trial, "webhook"), { url: address() });
+  received.length = 0;
+  const { number } = await a.owner.must<{ number: string }>("POST", path(trial, "try"));
+  await send();
+  const his = received.filter(({ event }) => event.data.number === number);
+  expect(his.map(({ event }) => event.type).sort()).toEqual([
+    "shipment.arrived",
+    "shipment.delivered",
+    "shipment.out_for_delivery",
+    "shipment.picked_up",
+  ]);
+  const refused = await a.owner.call("POST", path(live, "try"));
+  expect(refused.json().code).toBe("not_a_test_key");
+});

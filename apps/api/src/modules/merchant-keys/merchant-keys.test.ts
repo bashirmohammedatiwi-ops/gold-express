@@ -1,4 +1,4 @@
-import type { MerchantKey, NewKey } from "@dahab/shared";
+import type { KeyList, MerchantKey, NewKey } from "@dahab/shared";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
@@ -22,7 +22,7 @@ const create = (over: object = {}) => owner.must<NewKey>("POST", "keys", body(ov
 const createLive = async (over: object = {}) =>
   create({ mode: "live", code: await freshCode(), ...over });
 const open = (secret: string, ip = "203.0.113.9") => keyOwner(b.db, secret, ip);
-const list = () => owner.must<MerchantKey[]>("GET", "keys");
+const list = async (): Promise<MerchantKey[]> => (await owner.must<KeyList>("GET", "keys")).keys;
 
 beforeAll(async () => {
   b = await createBranchWork();

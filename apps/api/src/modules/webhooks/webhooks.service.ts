@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import {
   type AuditAction,
+  type DELIVERY_STATUSES,
   type KeyLog,
   MEMBER_POWERS,
   type MerchantKey,
@@ -17,7 +18,6 @@ import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
   apiEvents,
   apiRequests,
-  type DELIVERY_STATUSES,
   merchantMembers,
   webhookDeliveries,
   webhooks,

@@ -1,12 +1,5 @@
 /** مفاتيح الربط في تطبيق التاجر، لصاحب الحساب وحده */
-import {
-  idParam,
-  keyCreateBody,
-  keyReplaceBody,
-  merchantKeySchema,
-  newKeySchema,
-} from "@dahab/shared";
-import { z } from "zod";
+import { idParam, keyCreateBody, keyListSchema, keyReplaceBody, newKeySchema } from "@dahab/shared";
 import { metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { done, type Module, ok } from "../../http/module.ts";
@@ -21,8 +14,11 @@ export const merchantKeysModule: Module = {
 
     app.get(
       "/api/merchant-app/keys",
-      { onRequest, schema: { response: { 200: z.array(merchantKeySchema) } } },
-      async (request) => keys.list(memberOf(request)),
+      { onRequest, schema: { response: { 200: keyListSchema } } },
+      async (request) => ({
+        keys: await keys.list(memberOf(request)),
+        guideUrl: `${config.WEB_ORIGIN}/developers`,
+      }),
     );
     app.post(
       "/api/merchant-app/keys",

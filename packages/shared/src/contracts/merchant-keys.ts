@@ -27,7 +27,10 @@ export const keyCreateBody = z
     /** وصل هاتف صاحب الحساب. للحقيقي وحده */
     code: phoneCode.optional(),
   })
-  .superRefine(({ work, powers, storeIds }, ctx) => {
+  .superRefine(({ mode, work, powers, storeIds }, ctx) => {
+    if (mode === "test" && work === "accounts") {
+      ctx.addIssue({ code: "custom", path: ["work"], message: "الكشوف للمفتاح الحقيقي وحده" });
+    }
     if (!powers.every((power) => mayOpen(work, power))) {
       ctx.addIssue({ code: "custom", path: ["powers"], message: "ليست من عمل هذا المفتاح" });
     }
@@ -56,11 +59,19 @@ export const merchantKeySchema = z.object({
   pausedAt: z.string().nullable(),
 });
 export type MerchantKey = z.infer<typeof merchantKeySchema>;
+export const keyListSchema = z.object({
+  keys: z.array(merchantKeySchema),
+  /** صفحة المبرمج. يرسلها صاحب الحساب إليه */
+  guideUrl: z.string(),
+});
+export type KeyList = z.infer<typeof keyListSchema>;
 /** المفتاح كاملاً. يظهر في هذا الجواب وحده، ولا نحفظ إلا بصمته */
 export const newKeySchema = z.object({ key: merchantKeySchema, secret: z.string() });
 export type NewKey = z.infer<typeof newKeySchema>;
 
 export const webhookBody = z.object({ url: text(300) });
+/** «جرّب الآن»: رقم الشحنة التجريبية التي مرت حتى التسليم */
+export const tryResultSchema = z.object({ number: z.string() });
 /** السر كاملاً مرة واحدة. null إذا تغيّر العنوان وبقي السر الأول */
 export const webhookSecretSchema = z.object({ secret: z.string().nullable() });
 export type WebhookSecret = z.infer<typeof webhookSecretSchema>;
@@ -71,9 +82,11 @@ export const WEBHOOK_STATES = {
   down: "سيرفرك لا يستقبل، ونحاول كل مدة",
   paused: "متوقف. أصلح سيرفرك ثم أعده",
 } as const;
+export type WebhookState = keyof typeof WEBHOOK_STATES;
+export const WEBHOOK_STATE_CODES = Object.keys(WEBHOOK_STATES) as [WebhookState, ...WebhookState[]];
 export const webhookSchema = z.object({
   url: z.string(),
-  state: z.enum(Object.keys(WEBHOOK_STATES) as [keyof typeof WEBHOOK_STATES]),
+  state: z.enum(WEBHOOK_STATE_CODES),
   /** ما ينتظر الإرسال */
   waiting: z.number().int(),
   lastOkAt: z.string().nullable(),
@@ -83,27 +96,26 @@ export const webhookSchema = z.object({
 });
 export type Webhook = z.infer<typeof webhookSchema>;
 
+export const DELIVERY_STATUSES = ["waiting", "sent", "failed"] as const;
+export const keyRequestSchema = z.object({
+  ...{ id: z.number().int(), at: z.string(), method: z.string(), path: z.string() },
+  ...{ status: z.number().int(), code: z.string().nullable(), note: z.string().nullable() },
+  ms: z.number().int(),
+});
+export const keyDeliverySchema = z.object({
+  ...{ id: z.number().int(), at: z.string(), type: z.enum(API_EVENT_TYPES) },
+  status: z.enum(DELIVERY_STATUSES),
+  attempts: z.number().int(),
+  /** رقم الشحنة التي يخصها */
+  number: z.string().nullable(),
+  httpStatus: z.number().int().nullable(),
+  error: z.string().nullable(),
+  ms: z.number().int().nullable(),
+  nextAt: z.string().nullable(),
+});
 /** ما أرسله نظام التاجر وما أرسلناه إليه، الأحدث أولاً */
 export const keyLogSchema = z.object({
-  requests: z.array(
-    z.object({
-      ...{ id: z.number().int(), at: z.string(), method: z.string(), path: z.string() },
-      ...{ status: z.number().int(), code: z.string().nullable(), note: z.string().nullable() },
-      ms: z.number().int(),
-    }),
-  ),
-  deliveries: z.array(
-    z.object({
-      ...{ id: z.number().int(), at: z.string(), type: z.enum(API_EVENT_TYPES) },
-      status: z.enum(["waiting", "sent", "failed"]),
-      attempts: z.number().int(),
-      /** رقم الشحنة التي يخصها */
-      number: z.string().nullable(),
-      httpStatus: z.number().int().nullable(),
-      error: z.string().nullable(),
-      ms: z.number().int().nullable(),
-      nextAt: z.string().nullable(),
-    }),
-  ),
+  requests: z.array(keyRequestSchema),
+  deliveries: z.array(keyDeliverySchema),
 });
 export type KeyLog = z.infer<typeof keyLogSchema>;

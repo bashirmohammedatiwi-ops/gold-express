@@ -1,5 +1,5 @@
 /** ما نخبر به أنظمة التجار، وأين نرسله، وما وصل منه */
-import { API_EVENT_TYPES, KEY_MODES, MEMBER_POWERS } from "@dahab/shared";
+import { API_EVENT_TYPES, DELIVERY_STATUSES, KEY_MODES, MEMBER_POWERS } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -66,7 +66,6 @@ export const webhooks = pgTable("webhooks", {
   createdAt: createdAt(),
 });
 
-export const DELIVERY_STATUSES = ["waiting", "sent", "failed"] as const;
 export const webhookDeliveries = pgTable(
   "webhook_deliveries",
   {
