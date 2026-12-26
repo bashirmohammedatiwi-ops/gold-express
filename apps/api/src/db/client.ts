@@ -3,6 +3,7 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { Actor } from "../lib/actor.ts";
 import type { Member } from "../lib/member.ts";
+import { RememberingClient } from "./remembering-client.ts";
 import * as schema from "./schema/index.ts";
 
 type Database = NodePgDatabase<typeof schema>;
@@ -25,7 +26,7 @@ export class Db {
   readonly #db: Database;
 
   constructor(url: string, poolSize = 5) {
-    this.#pool = new Pool({ connectionString: url, max: poolSize });
+    this.#pool = new Pool({ connectionString: url, max: poolSize, Client: RememberingClient });
     // اتصال خامل ينقطع لا يجب أن يوقف السيرفر، فالمجمّع يفتح غيره
     this.#pool.on("error", (error) => console.error("idle database connection failed", error));
     this.#db = drizzle(this.#pool, { schema });

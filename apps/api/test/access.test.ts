@@ -1,4 +1,5 @@
 import type { AuditEntry, Branch, Overview, Region, User } from "@dahab/shared";
+import { gt, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { Db } from "../src/db/client.ts";
 import { branches, users } from "../src/db/schema/index.ts";
@@ -144,6 +145,24 @@ describe("القاعدة تعزل وحدها، حتى لو نسي الكود ا�
       single.asActor(actor({}), () => Promise.reject(new Error("failed"))),
     ).rejects.toThrow("failed");
     expect(await branchesSeen({ branchId: w.basra.id })).toEqual(["BSR"]);
+    await single.close();
+  });
+
+  test("خطة محفوظة لاستعلام تكرر لا تحمل نطاق من سأله قبلها", async () => {
+    const single = new Db(APP_URL, 1);
+    const seenBy = (branchId: number) =>
+      single.asActor(actor({ branchId }), (tx) =>
+        tx.select({ id: branches.id }).from(branches).where(gt(branches.id, 0)),
+      );
+    for (let turn = 0; turn < 40; turn++) {
+      for (const { id } of [w.najaf, w.mosul]) expect(await seenBy(id)).toEqual([{ id }]);
+    }
+    const { rows } = await single.asSystem((tx) =>
+      tx.execute(
+        sql`select 1 from pg_prepared_statements where statement like '%from "branches"%'`,
+      ),
+    );
+    expect(rows).not.toHaveLength(0);
     await single.close();
   });
 
