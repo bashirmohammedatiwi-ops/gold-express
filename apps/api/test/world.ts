@@ -78,6 +78,8 @@ export async function createWorld(modules?: readonly Module[]) {
     BACKGROUND: true,
   };
   const app = await buildApp(config, modules);
+  // ما يعمل وحده كل مدة يشغّله الاختبار بـ runNow، فلا يسبقه موعده في منتصف خطوة
+  await app.background.stop();
   const db = new Db(APP_URL);
   const owner = new Client({ connectionString: OWNER_URL });
   await owner.connect();

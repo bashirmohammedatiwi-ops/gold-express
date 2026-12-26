@@ -150,18 +150,19 @@ const dueKeys = (db: Db, busy: number[], most: number): Promise<number[]> =>
     return rows.map(({ key_id }) => key_id);
   });
 
-/** null إذا لم يبق ما يُرسل الآن */
+/** null إذا لم يبق ما يُرسل الآن. materialized: بدونها قد تعيد القاعدة قراءة الدفعة، فتأخذ أكثر منها */
 const take = (db: Db, keyId: number): Promise<{ webhook: Webhook; jobs: Job[] } | null> =>
   db.asSystem(async (tx) => {
     const { rows } = await tx.execute<{ id: string }>(sql`
-      update webhook_deliveries set next_at = now() + ${LEASE} where id in (
+      with due as materialized (
         select d.id from webhook_deliveries d join webhooks w on w.key_id = d.key_id
         where d.key_id = ${keyId} and ${CAN_SEND} and d.status = 'waiting' and d.next_at <= now()
         order by d.next_at, d.id
         limit (select case when failures >= ${OUTAGE_FAILURES} then 1 else ${AT_ONCE} end
           from webhooks where key_id = ${keyId})
         for update of d skip locked)
-      returning id`);
+      update webhook_deliveries set next_at = now() + ${LEASE}
+      where id in (select id from due) returning id`);
     if (rows.length === 0) return null;
     const webhook = onlyRow(await tx.select().from(webhooks).where(eq(webhooks.keyId, keyId)));
     const jobs = await tx
