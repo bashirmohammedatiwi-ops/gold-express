@@ -9,6 +9,11 @@ import { notFound } from "../../lib/errors.ts";
 const isOpenOf = (courierId: string) =>
   and(eq(unplacedResults.courierId, courierId), isNull(unplacedResults.settledAt));
 
+/** أكثر من قائمة يوم كاملة: هاتف يعيد ما لا يخصه، والمشرف لا يقرأ آلاف السطور */
+const MOST_UNPLACED = 100;
+export const hasTooManyUnplaced = async (tx: Tx, courierId: string): Promise<boolean> =>
+  (await tx.$count(unplacedResults, isOpenOf(courierId))) >= MOST_UNPLACED;
+
 /** hidden: القارئ يعدّ نقد المندوب، فلا يرى ما قبضه */
 export async function unplacedOf(
   tx: Tx,

@@ -51,12 +51,13 @@ const send = (
 ) => w.must<CourierResultAnswer[]>(cookie, "POST", "/api/courier-app/results", { sentAt, results });
 const outcomes = (answers: CourierResultAnswer[]) => answers.map(({ outcome }) => outcome);
 
-/** في الشارع، ووافق على قائمته */
+/** في الشارع منذ ساعة، ووافق على قائمته */
 async function out(count = 1): Promise<string[]> {
   const numbers = [];
   for (let i = 0; i < count; i++) numbers.push(await w.stored());
   await w.goOut(courier, ...numbers);
   await w.accept(courier);
+  await w.owner.query("update shipments set went_out_at = went_out_at - interval '1 hour'");
   return numbers;
 }
 const one = async () => (await out())[0] as string;
@@ -142,6 +143,14 @@ describe("نتائج تصل بعد انقطاع", () => {
     expect(Math.abs(Date.now() - 40 * MINUTE - happened)).toBeLessThan(MINUTE);
   });
 
+  test("ولا تُكتب قبل أن تخرج الشحنة معه", async () => {
+    const number = await one();
+    await send([record({ number, at: "2025-01-01T08:00:00.000Z" })]);
+    const { events } = await w.get(number);
+    const happened = events.find(({ type }) => type === "deliver")?.details?.happenedAt;
+    expect(Date.parse(String(happened))).toBeGreaterThan(Date.now() - 61 * MINUTE);
+  });
+
   test("مرفوضة واحدة لا توقف ما بعدها، ويسجلها من جديد", async () => {
     const [a, b] = (await out(2)) as [string, string];
     const answers = await send([
@@ -210,6 +219,17 @@ describe("ما لا تقبله حال الشحنة", () => {
   test("من يعدّ نقده لا يرى ما قبضه، حتى هنا", async () => {
     await deliveredElsewhere();
     expect((await witnessDay(w.cookies.witness)).unplaced).toMatchObject([{ collected: null }]);
+  });
+
+  test("هاتف يعيد ما لا يخصه لا يملأ شاشة المشرف", async () => {
+    const { number } = await deliveredElsewhere();
+    await w.owner.query(
+      `insert into unplaced_results (request_id, courier_id, branch_id, shipment_id, result, happened_at, message)
+       select gen_random_uuid(), courier_id, branch_id, shipment_id, result, happened_at, message
+       from unplaced_results, generate_series(1, 99)`,
+    );
+    expect(outcomes(await send([record({ number })]))).toEqual(["again"]);
+    expect((await witnessDay(w.cookies.supervisor)).unplaced).toHaveLength(100);
   });
 
   test("رقم لا نعرفه يعود إليه، ولا يُحفظ", async () => {

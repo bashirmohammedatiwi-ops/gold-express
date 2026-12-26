@@ -16,7 +16,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import { keepExtra, settleCollected } from "../amounts/late-amount.ts";
 import type { ChangeWriter } from "../changes/change-writer.ts";
-import { keepUnplaced, unplacedMessage } from "../courier-days/unplaced.ts";
+import { hasTooManyUnplaced, keepUnplaced, unplacedMessage } from "../courier-days/unplaced.ts";
 import { expectPhotos } from "../delivery-proof/shipment-photos.service.ts";
 import type { OfflineRecord } from "../shipments/operation-effects.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
@@ -96,7 +96,7 @@ export class CourierResultsService {
       knownAt: _known,
       ...rest
     }: CourierResultBody,
-    offline: OfflineRecord,
+    received: OfflineRecord,
   ): Promise<string | null> {
     const before = await unplacedMessage(tx, requestId);
     if (before !== null) return before;
@@ -108,6 +108,11 @@ export class CourierResultsService {
     }
     const row = await lockShipment(tx, actor, number);
     await expectPhotos(tx, actor, row, photos);
+    // ساعة هاتف متأخرة لا تجعل النتيجة قبل أن تخرج الشحنة معه
+    const happenedAt = new Date(
+      Math.max(received.happenedAt.getTime(), (row.wentOutAt ?? row.createdAt).getTime()),
+    );
+    const offline = { ...received, happenedAt };
     const input = { ...rest, operation, offline };
     if (collected === undefined) {
       await this.#operations.apply(tx, actor, row, input);
@@ -122,7 +127,7 @@ export class CourierResultsService {
   }
 }
 
-/** الشحنة قد تكون الآن في فرع لا يراه، فتُقرأ بصلاحية النظام. false لرقم لا نعرفه */
+/** الشحنة قد تكون الآن في فرع لا يراه، فتُقرأ بصلاحية النظام. false لرقم لا نعرفه، ولمن تراكمت عنده */
 async function keepForSupervisor(
   tx: Tx,
   actor: Actor,
@@ -133,7 +138,8 @@ async function keepForSupervisor(
   const [shipment] = await elevated(tx, () =>
     tx.select({ id: shipments.id }).from(shipments).where(eq(shipments.number, number)),
   );
-  if (!shipment || actor.branchId === null) return false;
+  if (!shipment || actor.branchId === null || (await hasTooManyUnplaced(tx, actor.id)))
+    return false;
   // ملفاتها تصل بعدها، والشحنة قد لا تكون معه الآن
   await elevated(tx, () => expectPhotos(tx, actor, shipment, photos));
   await keepUnplaced(tx, actor, actor.branchId, {
