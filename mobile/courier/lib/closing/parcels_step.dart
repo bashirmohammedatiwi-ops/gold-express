@@ -230,7 +230,15 @@ class _Unanswered extends StatelessWidget {
       for (final stop in stops)
         LineRow(title: stop.name, note: stop.area, onTap: () => context.go('/day/${stop.number}')),
       const Text('إذا زرتها افتحها وسجّل ما حدث. وما لم تزره لا يُحسب زيارة.'),
-      AppButton('لم أصل إليها', kind: ButtonKind.brand, onPressed: onNotReached),
+      AppButton(
+        switch (stops.length) {
+          1 => 'لم أصل إليها',
+          2 => 'لم أصل إلى الاثنتين',
+          final count => 'لم أصل إلى الـ$count كلها',
+        },
+        kind: ButtonKind.brand,
+        onPressed: onNotReached,
+      ),
     ],
   );
 }

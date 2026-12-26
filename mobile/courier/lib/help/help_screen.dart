@@ -133,6 +133,8 @@ class _Urgent extends ConsumerStatefulWidget {
 }
 
 class _UrgentState extends ConsumerState<_Urgent> with Submitting {
+  String get _emergency => widget.day.server.emergencyPhone;
+
   @override
   Widget build(BuildContext context) {
     final isDanger = widget.kind == CourierReportKind.danger;
@@ -146,6 +148,13 @@ class _UrgentState extends ConsumerState<_Urgent> with Submitting {
               ? 'ابتعد عن الخطر. لا تدافع عن النقد أو الشحنات. إذا كنت مصاباً اتصل بالإسعاف أولاً.'
               : 'يأتيك مندوب آخر ويمسح شحناتك واحدة واحدة. تبقى بعهدتك حتى يمسحها، والنقد تسلّمه أنت.',
         ),
+        if (isDanger)
+          AppButton(
+            'اتصل بالإسعاف $_emergency',
+            icon: LucideIcons.phone,
+            kind: ButtonKind.danger,
+            onPressed: () => launchUrl(Uri(scheme: 'tel', path: _emergency)),
+          ),
         if (!isWaiting)
           AppButton(
             isDanger ? 'أرسل موقعي الآن' : 'أبلغ الفرع بمكاني',

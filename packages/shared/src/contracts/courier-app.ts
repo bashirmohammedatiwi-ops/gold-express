@@ -119,6 +119,8 @@ export const courierAppDaySchema = z.object({
   courierName: z.string(),
   branchName: z.string(),
   branchPhone: z.string().nullable(),
+  /** للإسعاف في محافظة فرعه */
+  emergencyPhone: z.string(),
   day: z.string(),
   state: z.enum(DAY_STATES),
   offer: z.object({ fresh: z.number().int(), kept: z.number().int(), amount: z.number().int() }),

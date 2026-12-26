@@ -16,7 +16,7 @@ class ClosedDay extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppScreen(
-    title: 'أُقفل يومك',
+    title: _owesCash ? 'بقي تسليم النقد' : 'أُقفل يومك',
     subtitle: 'سُلّمت ${day.delivered}',
     actions: [DayDownload(day.server.courierId)],
     onRefresh: ref.read(daySyncProvider.notifier).now,
@@ -35,11 +35,13 @@ class ClosedDay extends ConsumerWidget {
     ],
   );
 
+  bool get _owesCash => day.server.cashClosing == null && day.server.cash != 0;
+
   /// يومه في التوصيل انتهى، ونقده لم ينتهِ بعد
   Widget? _cash(BuildContext context) {
     final CourierDay(:cashClosing, :cash, :commission) = day.server;
     final (title, note) = switch (cashClosing) {
-      null when cash != 0 => (
+      null when _owesCash => (
         'سلّم نقدك للمحاسب',
         commission > 0
             ? '${formatNumber(cash - commission)} بعد أن تأخذ عمولتك'

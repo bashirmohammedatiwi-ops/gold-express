@@ -157,7 +157,12 @@ Json stop(
 Json day(List<Json> stops, {String state = 'working', Json over = const {}}) => {
   ...{'at': '2026-12-26T07:00:00.000Z', 'courierId': courierId, 'courierName': 'حسين كاظم'},
   'approvalKey': approvalKey,
-  ...{'branchName': 'فرع النجف', 'branchPhone': '07700001000', 'day': '2026-12-26'},
+  ...{
+    'branchName': 'فرع النجف',
+    'branchPhone': '07700001000',
+    'emergencyPhone': '911',
+    'day': '2026-12-26',
+  },
   ...{'state': state, 'delivered': 0, 'cash': 0, 'commission': 0, 'maxVisits': 3},
   'offer': {'fresh': 0, 'kept': 0, 'amount': 0},
   'stops': stops,

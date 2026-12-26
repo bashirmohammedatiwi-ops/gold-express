@@ -4,6 +4,7 @@ import {
   type CourierAppDay,
   type CourierStop,
   commissionNow,
+  emergencyPhoneOf,
   isDueToday,
   mustReturn,
   postponeUntil,
@@ -265,10 +266,9 @@ async function deliveredSince(tx: Tx, courierId: string, since: Date): Promise<n
   return delivered;
 }
 
-const branchOf = async (tx: Tx, id: number) =>
-  onlyRow(
-    await tx
-      .select({ branchName: branches.name, branchPhone: branches.phone })
-      .from(branches)
-      .where(eq(branches.id, id)),
+async function branchOf(tx: Tx, id: number) {
+  const { name, phone, governorate } = onlyRow(
+    await tx.select().from(branches).where(eq(branches.id, id)),
   );
+  return { branchName: name, branchPhone: phone, emergencyPhone: emergencyPhoneOf(governorate) };
+}

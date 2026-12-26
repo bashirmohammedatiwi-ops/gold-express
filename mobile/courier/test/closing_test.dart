@@ -53,7 +53,7 @@ void main() {
     await tester.tap(find.text('الكاميرا'));
     await tester.pumpAndSettle();
     expect(phone.countTo('POST /courier-app/shown'), 1);
-    await tester.tap(find.text('مُسحت كلها'));
+    await tester.tap(find.text('تم، أكمل الإقفال'));
     await tester.pumpAndSettle();
     expect(find.text('1 تبقى معك'), findsOneWidget);
     expect(find.textContaining('المشرف يعدّها أمامك'), findsOneWidget);
@@ -100,14 +100,16 @@ void main() {
     ]);
   });
 
-  testWidgets('بلا نتيجة: «لم أصل إليها» تُسجل لكلها، ثم يبدأ المسح بعد وصولها', (tester) async {
+  testWidgets('بلا نتيجة: «لم أصل إلى الاثنتين» تُسجل لكلها، ثم يبدأ المسح بعد وصولها', (
+    tester,
+  ) async {
     final phone = await openClosing(
       tester,
       day([stop('DX-1', 'زهراء محمد'), stop('DX-2', 'مروة كريم')]),
     );
     expect(find.text('2 بلا نتيجة اليوم'), findsOneWidget);
     expect(find.textContaining('امسح ('), findsNothing);
-    await tester.tap(find.text('لم أصل إليها'));
+    await tester.tap(find.text('لم أصل إلى الاثنتين'));
     await tester.pumpAndSettle();
     expect(find.text('2 من نتائجك لم تصل السيرفر بعد'), findsOneWidget);
     phone.day = day([
