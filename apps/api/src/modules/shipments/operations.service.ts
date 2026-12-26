@@ -18,7 +18,13 @@ import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { agreedBack, comesBackOf } from "../amounts/comes-back.ts";
 import { holdCourier, isAtWork } from "../courier-days/duty.ts";
-import { assertCodeMissing, assertProven } from "../delivery-proof/proof.ts";
+import { forgetPlace, recordPlace } from "../delivery-proof/delivery-place.ts";
+import {
+  assertCodeMissing,
+  assertProven,
+  type DoorProof,
+  proofText,
+} from "../delivery-proof/proof.ts";
 import { assertMayReceive } from "../handovers/pickup-checks.ts";
 import { tripFor } from "../trips/trip-rules.ts";
 import { dateDetails, detailsOf } from "./operation-details.ts";
@@ -54,6 +60,14 @@ const resultOf = ({ number, status, direction, holderName }: ShipmentRow) => ({
   direction,
   holderName,
 });
+
+/** مكان التسليم لا يعرفه إلا هاتف المندوب. من اللوحة لا يثبت شيء */
+async function placeProof(tx: Tx, { actor, input }: Step, row: ShipmentRow, door: DoorProof) {
+  const { offline, lat, lng } = input;
+  if (!offline) return null;
+  const place = lat === undefined || lng === undefined ? null : { lat, lng };
+  return recordPlace(tx, actor.id, row, { place, at: offline.happenedAt, door });
+}
 
 /** مندوب يعمل في هذا الفرع الآن */
 export async function courierAt(tx: Tx, id: string, branchId: number) {
@@ -129,6 +143,7 @@ export class OperationsService {
     const agreed = DELIVERS.includes(operation)
       ? await agreedBack(tx, row.id, input.offline?.knownAt)
       : null;
+    const door = operation === "deliver" ? await assertProven(tx, row) : null;
     const step: Step = {
       actor,
       courier: await this.#courierFor(tx, actor, row, input, carrierId),
@@ -137,7 +152,7 @@ export class OperationsService {
       trip,
       place: NEEDS_PLACE.includes(operation) ? await workplaceOf(tx, row.currentBranchId) : null,
       isOffHours: operation === "deliver" && !(await isAtWork(tx, actor.id)),
-      proof: operation === "deliver" ? await assertProven(tx, row) : null,
+      proof: door && proofText(door),
       back: agreed && comesBackOf(agreed),
     };
     assertInput(row, step);
@@ -158,12 +173,16 @@ export class OperationsService {
     });
     const happening = { at: step.now, actor, before: row };
     if (agreed) await splitOff(tx, happening, agreed);
-    if (UNDOES_DELIVERY.includes(operation)) await rejoin(tx, happening);
+    if (UNDOES_DELIVERY.includes(operation)) {
+      await rejoin(tx, happening);
+      await forgetPlace(tx, row.id);
+    }
     await this.#events.shipment(tx, {
       ...happening,
       type: operation,
       note: input.note ?? null,
       knownAt: input.offline?.knownAt,
+      proof: door && (await placeProof(tx, step, row, door)),
       after,
     });
     return after;

@@ -76,31 +76,47 @@ export async function proofOf(tx: Tx, row: ShipmentRow): Promise<StopProof> {
   return (await proofsOf(tx, [row], rules)).get(row.id) ?? { need: "none", code: null };
 }
 
-const hasPhotoOf = async (tx: Tx, row: ShipmentRow): Promise<boolean> => {
-  if (row.holderUserId === null) return false;
-  const his = and(
-    eq(shipmentPhotos.shipmentId, row.id),
-    eq(shipmentPhotos.courierId, row.holderUserId),
-    gte(shipmentPhotos.createdAt, visitStart(row)),
-  );
-  return (await tx.$count(shipmentPhotos, his)) > 0;
-};
+/** ما عند المندوب لإثبات تسليمها في هذه الزيارة */
+export interface DoorProof extends StopProof {
+  photos: { id: string; hasArrived: boolean }[];
+}
+
+async function photosOf(tx: Tx, row: ShipmentRow): Promise<DoorProof["photos"]> {
+  if (row.holderUserId === null) return [];
+  return tx
+    .select({
+      id: shipmentPhotos.id,
+      hasArrived: sql<boolean>`${shipmentPhotos.photoId} is not null`,
+    })
+    .from(shipmentPhotos)
+    .where(
+      and(
+        eq(shipmentPhotos.shipmentId, row.id),
+        eq(shipmentPhotos.courierId, row.holderUserId),
+        gte(shipmentPhotos.createdAt, visitStart(row)),
+      ),
+    );
+}
 
 const MISSING: Record<Exclude<ProofNeed, "none">, string> = {
   code: "لا تُسلَّم بلا رمز الزبون. إذا كتبت رمزاً بديلاً فمعه صورة",
   code_or_photo: "تحتاج رمز الزبون أو صورة التسليم",
 };
 
-/** بماذا ثبت التسليم، لخطها الزمني. null لما لا يحتاج إثباتاً */
-export async function assertProven(tx: Tx, row: ShipmentRow): Promise<string | null> {
-  const { need, code } = await proofOf(tx, row);
-  if (need === "none") return null;
-  const hasPhoto = await hasPhotoOf(tx, row);
-  if (!isProven(need, { code, hasPhoto })) {
+export async function assertProven(tx: Tx, row: ShipmentRow): Promise<DoorProof> {
+  const door = { ...(await proofOf(tx, row)), photos: await photosOf(tx, row) };
+  const { need, code, photos } = door;
+  if (need !== "none" && !isProven(need, { code, hasPhoto: photos.length > 0 })) {
     throw new AppError(409, "needs_proof", MISSING[need]);
   }
-  return [code && CODE_WAYS[code], hasPhoto && "صورة"].filter(Boolean).join("، ");
+  return door;
 }
+
+/** بماذا ثبت التسليم، لخطها الزمني. null لما لا يحتاج إثباتاً */
+export const proofText = ({ need, code, photos }: DoorProof): string | null =>
+  need === "none"
+    ? null
+    : [code && CODE_WAYS[code], photos.length > 0 && "صورة"].filter(Boolean).join("، ");
 
 /** «لم يصل الرمز» لا تُحسب زيارة، فلا تُقبل لما يُسلَّم بلا رمز */
 export async function assertCodeMissing(tx: Tx, row: ShipmentRow): Promise<void> {

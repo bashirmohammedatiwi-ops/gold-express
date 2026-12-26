@@ -61,6 +61,7 @@ async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<voi
     fee: delivery.fee,
     commission: delivery.commission,
     courierId,
+    ...happening.proof,
     // بلا نقد لا شيء ينتظر وصوله
     cashAt: delivery.cash === 0 ? happening.at : null,
   });

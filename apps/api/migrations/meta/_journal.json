@@ -351,6 +351,13 @@
       "when": 1798274025622,
       "tag": "0049_courier_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798275864651,
+      "tag": "0050_delivery_places",
+      "breakpoints": true
     }
   ]
 }

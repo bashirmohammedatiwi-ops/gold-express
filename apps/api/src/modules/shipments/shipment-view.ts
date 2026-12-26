@@ -22,6 +22,7 @@ import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { branchNameOf, shipmentsInScope } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { isDaySettled } from "../courier-days/duty.ts";
+import { placeOf } from "../delivery-proof/delivery-place.ts";
 import { operatorOf } from "./operator.ts";
 import type { ShipmentRow } from "./shipment-row.ts";
 
@@ -181,6 +182,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
         branchName,
         reason: event.reason,
         note: event.note,
+        place: placeOf(event),
         details: summary.codAmount === null ? withoutAmount(event.details) : event.details,
       }),
     ),

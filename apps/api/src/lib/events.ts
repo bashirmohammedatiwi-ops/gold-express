@@ -10,6 +10,12 @@ import type { Actor } from "./actor.ts";
 
 type ShipmentRow = typeof shipments.$inferSelect;
 
+/** إثبات التسليم كما يحتاجه حق التاجر */
+export interface DueProof {
+  isProven: boolean;
+  proofPhoto: string | null;
+}
+
 export interface ShipmentHappening {
   type: ShipmentEvent["type"];
   at: Date;
@@ -19,6 +25,8 @@ export interface ShipmentHappening {
   note?: string | null;
   /** لما سجله المندوب بلا إنترنت: ساعة آخر قائمة كانت في هاتفه. ما تغيّر بعدها لم يره */
   knownAt?: Date | undefined;
+  /** لتسليم سجله المندوب من هاتفه */
+  proof?: DueProof | null;
   /** null عند الإنشاء */
   before: ShipmentRow | null;
   after: ShipmentRow;

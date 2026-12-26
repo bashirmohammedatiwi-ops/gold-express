@@ -94,6 +94,8 @@ export const courierDaySchema = z.object({
     /** أخذها من التجار ولم يمسحها المخزن بعد */
     taken: z.number().int(),
   }),
+  /** تسليماته اليوم التي لم يصل معها موقعه. لا تمنع الإقفال، ويسأله عنها المشرف */
+  withoutPlace: z.number().int(),
   held: z.array(heldShipmentSchema),
   /** نتائج من هاتفه لم تقبلها حال الشحنة، وتنتظر المشرف */
   unplaced: z.array(unplacedResultSchema),

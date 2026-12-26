@@ -1,5 +1,6 @@
 /** الشحنات */
 import { z } from "zod";
+import { geoPointSchema } from "../delivery-place.ts";
 import {
   DIRECT_OPERATIONS,
   DIRECTIONS,
@@ -127,6 +128,8 @@ export const shipmentEventSchema = z.object({
   branchName: z.string().nullable(),
   reason: z.enum(FAILURE_REASON_CODES).nullable(),
   note: z.string().nullable(),
+  /** أين كان المندوب، لما سجله من هاتفه */
+  place: geoPointSchema.nullable(),
   details: z.record(z.string(), z.unknown()).nullable(),
 });
 export type ShipmentEvent = z.infer<typeof shipmentEventSchema>;

@@ -1,5 +1,6 @@
 /** إثبات تسليم شحنة: ما يحتاجه المندوب عند الباب، وما يراه موظف المتابعة وصفحة الشحنة */
 import { z } from "zod";
+import { geoPointSchema } from "../delivery-place.ts";
 import { CODE_WAY_CODES, DELIVERY_CODE, PROOF_NEEDS } from "../delivery-proof.ts";
 import { toLatinDigits } from "../phone.ts";
 import { id, instant } from "./fields.ts";
@@ -30,6 +31,16 @@ export const proofSchema = stopProofSchema.extend({
       sentAt: instant,
     }),
   ),
+  /** أين سُلّمت. null لما لم يُسلَّم من هاتف المندوب */
+  delivered: z
+    .object({
+      /** null: لم يعطِ الهاتف موقعه */
+      place: geoPointSchema.nullable(),
+      /** عن آخر مكان استلم فيه الزبون برمزه. null إذا لم نعرفه */
+      meters: z.number().int().nullable(),
+      isFar: z.boolean(),
+    })
+    .nullable(),
   /** مع مندوب غير القارئ، وتحتاج رمزاً، ويحق له أن يساعده */
   mayHelp: z.boolean(),
 });

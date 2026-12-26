@@ -108,6 +108,14 @@ export const WORK_RULES = {
     min: 0,
     max: 1_000_000_000,
   },
+  nearMeters: {
+    group: "work",
+    label: "التسليم بعيد عن الزبون، لمسافة فوق",
+    unit: "متر",
+    initial: 300,
+    min: 50,
+    max: 10_000,
+  },
   approveFrom: {
     group: "work",
     label: "لا تُستلم بلا موافقة المدير، لقيمة فوق",

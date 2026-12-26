@@ -6,6 +6,7 @@ import { deliveryCodes, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
+import { viewPlace } from "./delivery-place.ts";
 import { proofOf } from "./proof.ts";
 import { shipmentPhotosOf } from "./shipment-photos.service.ts";
 
@@ -31,6 +32,7 @@ export async function viewProof(tx: Tx, actor: Actor, number: string): Promise<D
       issuedByName: way === "substitute" ? issuedByName : null,
     })),
     photos: await shipmentPhotosOf(tx, row.id),
+    delivered: await viewPlace(tx, row),
     mayHelp:
       proof.need !== "none" && row.holderUserId !== actor.id && can(actor, "shipments.follow_up"),
   };

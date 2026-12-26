@@ -15,6 +15,7 @@ import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { countsCash } from "../../lib/hidden-cash.ts";
+import { withoutPlace } from "../delivery-proof/delivery-place.ts";
 import { takenBy } from "../handovers/courier-work.ts";
 import { branchName } from "../organization/branches.service.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
@@ -271,6 +272,7 @@ async function view(tx: Tx, actor: Actor, courier: CourierAtWork): Promise<Couri
       unplaced: unplaced.length,
       taken: await takenBy(tx, courier.id),
     },
+    withoutPlace: await withoutPlace(tx, courier.id, place.today),
     held,
     unplaced,
   };

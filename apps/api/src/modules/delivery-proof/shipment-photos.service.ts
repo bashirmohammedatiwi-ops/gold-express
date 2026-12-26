@@ -9,6 +9,7 @@ import type { FileStore } from "../../lib/file-store.ts";
 import { assertCourierRoom, keepPhoto, photoHash } from "../photos/photo-files.ts";
 import { photoOf } from "../photos/photo-links.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { photoArrived } from "./delivery-place.ts";
 
 /** الملف قد يكون سبق النتيجة، فلا يتكرر سطره */
 export async function expectPhotos(
@@ -91,6 +92,7 @@ export class ShipmentPhotosService {
             set: { photoId: photo.id },
             setWhere: isNull(shipmentPhotos.photoId),
           });
+        await photoArrived(tx, shipment.id, id);
         return photoOf(photo);
       });
     });

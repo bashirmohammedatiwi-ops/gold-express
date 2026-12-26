@@ -351,3 +351,98 @@ describe("شحنة فيها عيب", () => {
     expect(shown).toHaveLength(2);
   });
 });
+
+describe("مكان التسليم", () => {
+  const HOME = { lat: 30.5, lng: 47.8 };
+  const NEXT_DOOR = { lat: 30.5005, lng: 47.8 };
+  const FAR = { lat: 30.52, lng: 47.8 };
+  const due = async (number: string) =>
+    (
+      await w.owner.query(
+        `select is_proven from merchant_dues d join shipments s on s.id = d.shipment_id
+         where s.number = $1 and void_at is null`,
+        [number],
+      )
+    ).rows[0].is_proven;
+  /** زبون لكل اختبار، فلا يعرفه غيره */
+  const customer = () => ({
+    recipientPhone: `0771${String(Math.random()).slice(2, 9)}`,
+    ...PREPAID,
+  });
+  const withPlace = async (number: string, place: object, over: object = {}) =>
+    expect(await record(number, 0, { ...place, ...over })).toMatchObject({ outcome: "saved" });
+  const byCode = async (whose: object, place: object) => {
+    const number = await out(whose);
+    await w.proveDoor(number);
+    await withPlace(number, place);
+    return number;
+  };
+
+  beforeEach(() => w.owner.query("truncate delivery_places"));
+
+  test("أول تسليم للزبون يثبته رمزه مع الموقع. بلا موقع ينتظر مالها النقد", async () => {
+    const known = await byCode(customer(), HOME);
+    expect(await due(known)).toBe(true);
+    expect((await seen(known)).delivered).toEqual({ place: HOME, meters: null, isFar: false });
+    const nowhere = await byCode(customer(), {});
+    expect(await due(nowhere)).toBe(false);
+    expect((await seen(nowhere)).delivered).toEqual({ place: null, meters: null, isFar: false });
+    const day = await w.day(courier);
+    expect(day.withoutPlace).toBe(1);
+  });
+
+  test("الصورة تكفي عند مكانه المعروف، ولا يُدفع قبل أن يصل ملفها", async () => {
+    const whose = customer();
+    await byCode(whose, HOME);
+    const number = await out(whose);
+    const id = randomUUID();
+    await withPlace(number, NEXT_DOOR, { photos: [id] });
+    expect((await seen(number)).delivered).toMatchObject({ meters: 56, isFar: false });
+    expect(await due(number)).toBe(false);
+    expect((await upload(number, { id, bytes: await newPhoto() })).statusCode).toBe(200);
+    expect(await due(number)).toBe(true);
+  });
+
+  test("الصورة وحدها لا تكفي لزبون لا نعرف مكانه، ولا تعرّفنا به", async () => {
+    const whose = customer();
+    for (let i = 0; i < 2; i++) {
+      const number = await out(whose);
+      const id = randomUUID();
+      await withPlace(number, HOME, { photos: [id] });
+      await upload(number, { id, bytes: await newPhoto() });
+      expect(await due(number)).toBe(false);
+      expect((await seen(number)).delivered?.meters).toBeNull();
+    }
+  });
+
+  test("بعيد عن مكانه ينتظر النقد ولو كُتب الرمز، ثم يصير هو مكانه المعروف", async () => {
+    const whose = customer();
+    await byCode(whose, HOME);
+    const moved = await byCode(whose, FAR);
+    expect(await due(moved)).toBe(false);
+    expect((await seen(moved)).delivered).toMatchObject({ isFar: true, meters: 2224 });
+    expect(await due(await byCode(whose, FAR))).toBe(true);
+  });
+
+  test("تسليم أُلغي لا يعرّفنا بمكان الزبون", async () => {
+    const whose = customer();
+    const number = await byCode(whose, HOME);
+    await w.mustAct(w.cookies.manager, number, "correct_delivery", { note: "لم يستلمها" });
+    const next = await byCode(whose, FAR);
+    expect((await seen(next)).delivered?.meters).toBeNull();
+  });
+
+  test("من اللوحة لا يثبت شيء. والمكان في خط الشحنة لما سُجل من الهاتف", async () => {
+    const number = await out(customer());
+    await w.proveDoor(number);
+    await w.mustAct(w.cookies.courier, number, "deliver");
+    expect(await due(number)).toBe(false);
+    expect((await seen(number)).delivered).toBeNull();
+    const failed = await out(customer());
+    await record(failed, 0, {
+      ...{ result: "fail_attempt", collected: undefined, reason: "no_answer", ...HOME },
+    });
+    const event = (await w.get(failed)).events.find(({ type }) => type === "fail_attempt");
+    expect(event?.place).toEqual(HOME);
+  });
+});

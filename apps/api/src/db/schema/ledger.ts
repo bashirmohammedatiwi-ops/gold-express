@@ -125,9 +125,11 @@ export const merchantDues = pgTable(
     cashAt: instant("cash_at"),
     /**
      * سجل المندوب تسليمها من هاتفه قرب العنوان، ومعه رمز الزبون أو صورة.
-     * وحدها تُدفع قبل وصول نقدها. يكتبه تطبيق المندوب
+     * وحدها تُدفع قبل وصول نقدها
      */
     isProven: boolean("is_proven").notNull().default(false),
+    /** لا ينقص إثباتها إلا أن يصل ملف هذه الصورة من هاتفه */
+    proofPhoto: uuid("proof_photo"),
     /** الدفعة التي حُجزت فيها. سطر واحد في دفعة واحدة، فلا تُدفع شحنة مرتين */
     payoutId: integer("payout_id").references(() => payouts.id),
     paidAt: instant("paid_at"),

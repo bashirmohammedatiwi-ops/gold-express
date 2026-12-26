@@ -64,6 +64,7 @@ export * from "./customer-score.ts";
 export * from "./deadlines.ts";
 export * from "./default-roles.ts";
 export * from "./delivery-figures.ts";
+export * from "./delivery-place.ts";
 export * from "./delivery-proof.ts";
 export * from "./early-pay.ts";
 export * from "./follow-ups.ts";
