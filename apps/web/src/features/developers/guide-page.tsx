@@ -2,26 +2,26 @@ import { apiGuide, type GuideBlock, type GuideLanguage } from "@dahab/shared";
 import { headers } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Brand } from "@/components/brand";
 import { Panel, Table, textLink } from "@/components/ui";
 import { CodeExamples } from "./code-examples";
+import { DeveloperFrame } from "./developer-frame";
 
 const WORDS = {
   ar: {
     title: "دليل المبرمج",
     text: "اربط متجرك أو نظامك مع ذهب اكسبرس: أنشئ الشحنات وتابعها من عندك.",
     contents: "في هذا الدليل",
-    other: { href: "/developers/en", label: "English" },
     forTools: "لأدواتك",
     asText: "الدليل نصاً لمساعدك الذكي",
+    status: { href: "/developers/status", label: "حال الخدمة الآن" },
   },
   en: {
     title: "Developer guide",
     text: "Connect your store or system to Dahab Express: create and follow shipments from your side.",
     contents: "In this guide",
-    other: { href: "/developers", label: "العربية" },
     forTools: "For your tools",
     asText: "This guide as text for your AI assistant",
+    status: { href: "/developers/en/status", label: "API status now" },
   },
 };
 
@@ -31,24 +31,7 @@ export async function GuidePage({ language }: { language: GuideLanguage }) {
   const sections = apiGuide(language, origin);
   const words = WORDS[language];
   return (
-    <div lang={language} dir={language === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-sand">
-      <header className="on-blue bg-hero">
-        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-5 lg:px-7">
-          <div className="flex items-center justify-between gap-4">
-            <Brand onBrand className="self-center" />
-            <Link
-              href={words.other.href}
-              className="grid h-11 place-items-center rounded-control border border-white/50 px-4 font-bold hover:bg-white/10"
-            >
-              {words.other.label}
-            </Link>
-          </div>
-          <div>
-            <h1 className="text-2xl leading-snug">{words.title}</h1>
-            <p className="text-on-brand-muted">{words.text}</p>
-          </div>
-        </div>
-      </header>
+    <DeveloperFrame language={language} title={words.title} text={words.text}>
       <div className="mx-auto grid max-w-6xl gap-5 px-4 py-5 lg:grid-cols-[14rem_minmax(0,1fr)] lg:px-7">
         <nav aria-label={words.contents} className="lg:sticky lg:top-5 lg:self-start">
           <Links title={words.contents}>
@@ -65,6 +48,9 @@ export async function GuidePage({ language }: { language: GuideLanguage }) {
             <a href={`${origin}/v1/guide.md?lang=${language}`} className={textLink}>
               {words.asText}
             </a>
+            <Link href={words.status.href} className={textLink}>
+              {words.status.label}
+            </Link>
           </Links>
         </nav>
         <main className="flex min-w-0 flex-col gap-5">
@@ -85,7 +71,7 @@ export async function GuidePage({ language }: { language: GuideLanguage }) {
           ))}
         </main>
       </div>
-    </div>
+    </DeveloperFrame>
   );
 }
 
