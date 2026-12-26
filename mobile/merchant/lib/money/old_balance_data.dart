@@ -18,6 +18,11 @@ const DueFilter oldLines = (payoutId: null, place: null, kind: DueKind.opening);
 bool needsAnswer(OwnOpeningPage page) =>
     page.requests.isNotEmpty || (page.statement != null && page.statement!.answer == null);
 
+extension BalanceNow on OwnOpening {
+  /// بعد ما صُحح يوم النقل وبعده، كجمع الأسطر التي يراها
+  int get now => balance + correctedBy;
+}
+
 /// جوابه يحرر مالاً أو يوقفه
 void refreshOldBalance(WidgetRef ref) {
   ref.invalidate(oldBalanceProvider);

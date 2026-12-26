@@ -61,7 +61,9 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
     }
     if (statement.answer != null) return null;
     return AppButton(
-      'أوافق على الكشف',
+      statement.now < 0
+          ? 'أوافق، وعليّ ${formatNumber(statement.now.abs())}'
+          : 'أوافق على ${formatNumber(statement.now)}',
       kind: ButtonKind.gold,
       isBusy: isBusy,
       onPressed: () => _answer({'answer': OpeningAnswer.agreed.code}, 'سجّلنا موافقتك'),
@@ -96,7 +98,14 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 14,
             children: [
-              for (final one in page.requests) OldRequestCard(one, key: ValueKey(one.id)),
+              for (final (index, one) in page.requests.indexed)
+                OldRequestCard(
+                  one,
+                  key: ValueKey(one.id),
+                  balance: page.statement?.now ?? 0,
+                  // زر أسفل الشاشة هو الذهبي إن وُجد
+                  isFirst: index == 0 && (statement == null || _next(statement) == null),
+                ),
               if (page.statement case final statement?) ..._aboutStatement(statement),
               if (page.statement == null && page.requests.isEmpty)
                 const AppCard(children: [Text('لا رصيد لك من النظام القديم')]),
@@ -165,33 +174,29 @@ String _stateOf(OwnOpening statement, {required bool isOpen}) => switch (stateme
 
 String _nameOf(OwnDue due) => due.number.isEmpty ? due.note ?? due.kind.label : due.number;
 
+String _side(int balance) => balance < 0 ? 'عليك' : 'لك';
+
 class _Balance extends StatelessWidget {
   const _Balance(this.statement);
   final OwnOpening statement;
-
-  /// الأسطر تحته فيها ما زيد بعد النقل، فلا يساوي جمعها الرقم الكبير
-  String get _afterCorrection {
-    final now = statement.balance + statement.correctedBy;
-    return 'هذا رصيدك يوم النقل. صُحح بعدها، فصار ${now < 0 ? 'عليك' : 'لك'} ${formatNumber(now.abs())}';
-  }
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          statement.balance < 0 ? 'عليك' : 'لك',
-          style: Texts.body.copyWith(color: Palette.onHeroMuted),
-        ),
+        Text(_side(statement.now), style: Texts.body.copyWith(color: Palette.onHeroMuted)),
         FittedBox(
           child: Text(
-            formatNumber(statement.balance.abs()),
+            formatNumber(statement.now.abs()),
             style: Texts.figure.copyWith(fontSize: 46, color: Palette.onHero),
           ),
         ),
         if (statement.correctedBy != 0)
-          Text(_afterCorrection, style: Texts.body.copyWith(color: Palette.onHeroMuted)),
+          Text(
+            'كان يوم النقل ${_side(statement.balance)} ${formatNumber(statement.balance.abs())}، وصُحح بعده',
+            style: Texts.body.copyWith(color: Palette.onHeroMuted),
+          ),
       ],
     ),
   );
@@ -227,14 +232,19 @@ class _SentObjection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final OwnObjection(:label, :written, :said, :accepted) = objection;
-    final before = written == null ? 'ليست في كشفك' : 'في الكشف ${formatNumber(written.abs())}';
+    final before = written == null
+        ? 'لم تكن في كشفك'
+        : 'كان في الكشف ${formatNumber(written.abs())}';
     return LineRow(
       title: label,
       detail: '$before، وقلت ${formatNumber(said.abs())}',
       aside: switch (accepted) {
         null => const Pill('نراجعه', tone: PillTone.moving),
         0 => const Pill('لم يُقبل'),
-        final amount => Pill('قُبل ${formatNumber(amount.abs())}', tone: PillTone.good),
+        final change => Pill(
+          'صار ${formatNumber(((written ?? 0) + change).abs())}',
+          tone: PillTone.good,
+        ),
       },
     );
   }

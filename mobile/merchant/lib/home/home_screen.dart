@@ -99,17 +99,18 @@ class HomeScreen extends ConsumerWidget {
         if (stoppedLinks.isNotEmpty)
           AppCard.rows([for (final key in stoppedLinks) KeyRow(key, key: ValueKey(key.id))]),
         const SectionTitle('تحتاجك'),
-        if (paused != null)
-          OpenRequest(paused, branchName: money!.branchName, key: ValueKey(paused.id)),
-        if (oldWaits) OldBalanceCard(old),
-        for (final one in packing) PackingCard(one, key: ValueKey(('packing', one.id))),
+        // المندوب واقف ينتظر، ثم ما مهلته أيام
         for (final (index, ask) in asks.take(_most).indexed)
-          AmountAskCard(
-            ask,
-            key: ValueKey(ask.id),
-            isFirst: index == 0 && paused == null,
-            opensShipment: true,
+          AmountAskCard(ask, key: ValueKey(ask.id), isFirst: index == 0, opensShipment: true),
+        for (final one in packing) PackingCard(one, key: ValueKey(('packing', one.id))),
+        if (paused != null)
+          OpenRequest(
+            paused,
+            branchName: money!.branchName,
+            isFirst: asks.isEmpty && packing.isEmpty,
+            key: ValueKey(paused.id),
           ),
+        if (oldWaits) OldBalanceCard(old),
         for (final one in late.take(_most)) LateShipmentCard(one, key: ValueKey(('late', one.id))),
         for (final one in partnerAsks) PartnerAskCard(one, key: ValueKey(('partner', one.id))),
         for (final one in decisions.take(_most))

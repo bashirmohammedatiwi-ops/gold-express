@@ -41,7 +41,8 @@ test("تاجر انتقل فرعه: يرى كشفه، ويعترض على سطر
   };
   await decideObjection(moved.decider, 30_000);
   await openAgain();
-  await owner.sees("قُبل 30,000");
+  await owner.sees("صار 10,000");
+  await owner.sees("190,000");
   await owner.sees("راجعنا اعتراضك، وما قبلناه منه دخل رصيدك.");
   await owner.shot("real-old-decided");
 

@@ -22,9 +22,9 @@ class OldBalanceCard extends StatelessWidget {
         Text(
           statement == null || page.requests.isNotEmpty
               ? 'رصيدك القديم فيه طلب ينتظر موافقتك'
-              : statement.balance < 0
-              ? 'عليك من النظام القديم: ${formatNumber(statement.balance.abs())}'
-              : 'رصيدك من النظام القديم: ${formatNumber(statement.balance)}',
+              : statement.now < 0
+              ? 'عليك من النظام القديم: ${formatNumber(statement.now.abs())}'
+              : 'رصيدك من النظام القديم: ${formatNumber(statement.now)}',
           style: Texts.strong,
         ),
         const Text('راجعه ووافق عليه، أو قل لنا ما الخطأ.'),

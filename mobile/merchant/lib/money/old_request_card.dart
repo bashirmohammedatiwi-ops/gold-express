@@ -6,8 +6,12 @@ import 'old_balance_data.dart';
 
 /// تصحيح ينقص رصيده القديم، أو شحنة وُجدت ونقول إنها له. لا يُكتب شيء قبل جوابه
 class OldRequestCard extends ConsumerStatefulWidget {
-  const OldRequestCard(this.request, {super.key});
+  const OldRequestCard(this.request, {super.key, required this.balance, required this.isFirst});
   final OwnOpeningRequest request;
+
+  /// رصيده القديم الآن، ليعرف ماذا يبقى منه إذا وافق
+  final int balance;
+  final bool isFirst;
 
   @override
   ConsumerState<OldRequestCard> createState() => _OldRequestCardState();
@@ -45,13 +49,20 @@ class _OldRequestCardState extends ConsumerState<OldRequestCard> with Submitting
                 : 'وجدناها بعد النقل، ومبلغها ${formatNumber(shipment.cash)}. إذا وافقت نوصلها '
                       'وتأخذ حقك منها.',
           ),
-        Text(reason, style: Texts.small),
+        Text(reason),
+        if (amount != null)
+          Text('إذا وافقت يصير رصيدك القديم ${_balanceText(widget.balance + amount)}.'),
         ?failureNotice,
         Row(
           spacing: 10,
           children: [
             Expanded(
-              child: AppButton('أوافق', isBusy: isBusy, onPressed: () => _answer(agree: true)),
+              child: AppButton(
+                'أوافق',
+                kind: widget.isFirst ? ButtonKind.gold : ButtonKind.brand,
+                isBusy: isBusy,
+                onPressed: () => _answer(agree: true),
+              ),
             ),
             Expanded(
               child: AppButton(
@@ -67,3 +78,6 @@ class _OldRequestCardState extends ConsumerState<OldRequestCard> with Submitting
     );
   }
 }
+
+String _balanceText(int balance) =>
+    balance < 0 ? '${formatNumber(-balance)} عليك' : formatNumber(balance);

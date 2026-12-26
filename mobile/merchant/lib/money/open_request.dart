@@ -6,9 +6,12 @@ import 'money_data.dart';
 
 /// الدفعة التي لم تنتهِ: أين صارت، ومن طلبها. وما أوقفناه ينتظر جواب صاحب الحساب
 class OpenRequest extends ConsumerStatefulWidget {
-  const OpenRequest(this.payout, {super.key, required this.branchName});
+  const OpenRequest(this.payout, {super.key, required this.branchName, this.isFirst = true});
   final OwnPayout payout;
   final String branchName;
+
+  /// لا شيء أعجل منه في الشاشة، فله الزر الذهبي
+  final bool isFirst;
 
   @override
   ConsumerState<OpenRequest> createState() => _OpenRequestState();
@@ -77,7 +80,7 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
             Expanded(
               child: AppButton(
                 'أكّده',
-                kind: ButtonKind.gold,
+                kind: widget.isFirst ? ButtonKind.gold : ButtonKind.brand,
                 isBusy: isBusy,
                 onPressed: () => _answer('confirm', 'أكّدت الطلب'),
               ),

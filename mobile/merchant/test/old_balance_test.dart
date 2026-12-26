@@ -63,10 +63,10 @@ void main() {
     expect(find.text('رصيدك من النظام القديم: 160,000'), findsOneWidget);
     await tap(tester, 'افتح كشفك القديم');
     expect(server.queries['GET /dues'], {'kind': 'opening'});
-    await tap(tester, 'أوافق على الكشف');
+    await tap(tester, 'أوافق على 160,000');
     expect(server.lastTo('POST /opening/answer'), {'answer': 'agreed'});
     expect(find.textContaining('جاهزاً للدفع'), findsOneWidget);
-    expect(find.text('أوافق على الكشف'), findsNothing);
+    expect(find.text('أوافق على 160,000'), findsNothing);
   });
 
   testWidgets('يعترض على خصم وعلى شحنة ليست في كشفه، ويرسلهما معاً', (tester) async {
@@ -143,7 +143,8 @@ void main() {
     await open(tester, server);
     await tap(tester, 'افتح كشفك القديم');
     expect(find.text('نريد أن ننقص 20,000 من رصيدك'), findsOneWidget);
-    expect(find.text('قُبل 30,000'), findsOneWidget);
+    expect(find.text('صار 230,000'), findsOneWidget);
+    expect(find.text('إذا وافقت يصير رصيدك القديم 140,000.'), findsOneWidget);
     expect(find.textContaining('والباقي بعد أن نراجعه'), findsOneWidget);
     expect(find.text('نراجعه'), findsOneWidget);
     // السطر المعترض عليه لا يُعترض عليه ثانية
@@ -153,7 +154,8 @@ void main() {
     await tap(tester, 'لا أوافق');
     expect(server.lastTo('POST /opening/requests/7'), {'agree': false});
     expect(find.text('نريد أن ننقص 20,000 من رصيدك'), findsNothing);
-    expect(find.textContaining('صُحح بعدها، فصار لك 140,000'), findsOneWidget);
+    expect(find.text('140,000'), findsOneWidget);
+    expect(find.textContaining('كان يوم النقل لك 160,000'), findsOneWidget);
   });
 
   testWidgets('محاسب المتجر لا يُسأل عن الرصيد القديم', (tester) async {
