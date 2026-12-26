@@ -1,4 +1,4 @@
-import { type CashClosing, type DeskRow, notesOf } from "@dahab/shared";
+import { type CashClosing, type CourierDay, type DeskRow, notesOf } from "@dahab/shared";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { ADMIN, CASHIER, MANAGER, shot } from "./helpers.ts";
 
@@ -21,20 +21,53 @@ async function writeNotes(page: Page, amount: number): Promise<void> {
   }
 }
 
-/** مندوب أُكدت شحناته وينتظر عدّ نقده. إن لم يوجد يُقفل يوم من لا شيء معه */
+/**
+ * ما معه عند الإقفال يختلف باختلاف الساعة التي بدأت فيها بيانات التجربة: بلا نتيجة صباحاً،
+ * وتنتظر المسح مساءً. فيُسلَّم ما لا يحتاج إثباتاً، ويُمسح الباقي كما يفعل الشاهد
+ */
+async function closeDay({ request }: Page, courierId: string): Promise<void> {
+  const post = (path: string, data: object) => request.post(`/api${path}`, { data });
+  const held = async (needs: string): Promise<CourierDay["held"]> => {
+    const day: CourierDay = await (await request.get(`/api/couriers/${courierId}/day`)).json();
+    // لم يوافق على قائمته بعد
+    if (day.state !== "working") return [];
+    return day.held.filter((row) => row.needs === needs);
+  };
+  for (const { number } of await held("result")) {
+    const record = (operation: string) => {
+      const data = { requestId: crypto.randomUUID(), operation, courierId };
+      return post(`/shipments/${number}/operations`, data);
+    };
+    const delivered = await record("deliver");
+    if (!delivered.ok()) await record("not_reached");
+  }
+  for (const [needs, kind] of [
+    ["return", "back"],
+    ["scan", "keep"],
+  ] as const) {
+    const parcels = await held(needs);
+    if (parcels.length === 0) continue;
+    const opened = await post("/scan-sessions", { kind, branchId: NAJAF, courierId });
+    const { id } = await opened.json();
+    for (const { number: code } of parcels) {
+      await post(`/scan-sessions/${id}/scans`, { requestId: crypto.randomUUID(), code });
+    }
+  }
+  await post(`/couriers/${courierId}/day/close`, { note: null });
+}
+
+/** مندوب أُكدت شحناته وينتظر عدّ نقده. إن لم يوجد تُقفل الأيام واحداً بعد واحد حتى يوجد */
 async function waitingCourier(cashier: Page, manager: Page): Promise<DeskRow> {
   const desk = async (): Promise<DeskRow[]> =>
     (await cashier.request.get(`/api/cash-desk?branchId=${NAJAF}`)).json();
-  const isWaiting = ({ state }: DeskRow) => state === "waiting";
-  const ready = (await desk()).find(isWaiting);
-  if (ready) return ready;
+  const waiting = async () => (await desk()).find(({ state }) => state === "waiting");
+  let row = await waiting();
   for (const { courierId, state } of await desk()) {
+    if (row) break;
     if (state !== "out") continue;
-    const data = { note: null };
-    const closed = await manager.request.post(`/api/couriers/${courierId}/day/close`, { data });
-    if (closed.ok()) break;
+    await closeDay(manager, courierId);
+    row = await waiting();
   }
-  const row = (await desk()).find(isWaiting);
   if (!row) throw new Error("no courier brought cash");
   return row;
 }
