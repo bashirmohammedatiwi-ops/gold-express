@@ -4,7 +4,7 @@ import type { Db } from "../../db/client.ts";
 import { shipmentUploadRows } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { batchTurns } from "../../lib/batch-turns.ts";
-import { AppError, fromDatabase } from "../../lib/errors.ts";
+import { AppError, fromUniqueViolation } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import { opensBeforePaying } from "../merchants/opening-rule.ts";
@@ -100,7 +100,7 @@ export class UploadCreator {
       });
     } catch (error) {
       // تغيّر شيء بعد القراءة: مبلغ لا سعر لمنطقته، أو رقم طلب استُعمل
-      const refused = error instanceof AppError ? error : fromDatabase(error);
+      const refused = error instanceof AppError ? error : fromUniqueViolation(error);
       if (!refused) throw error;
       await this.#db.asMember(member, (tx) =>
         tx

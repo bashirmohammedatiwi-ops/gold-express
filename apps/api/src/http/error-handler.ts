@@ -4,7 +4,7 @@ import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 import { AppError, fromDatabase } from "../lib/errors.ts";
 
 export function handleError(error: unknown, request: FastifyRequest, reply: FastifyReply) {
-  const known = error instanceof AppError ? error : fromDatabase(error);
+  const known = error instanceof AppError ? error : fromDatabase(error, request.log);
   if (known) {
     return reply
       .status(known.status)

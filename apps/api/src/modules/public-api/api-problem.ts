@@ -115,7 +115,7 @@ function fromService({ status, code, fields = {} }: AppError): ApiProblem {
 /** أي خطأ حدث، بالشكل الذي يُرسل */
 export function asProblem(error: unknown, request: FastifyRequest): ApiProblem {
   if (error instanceof ApiProblem) return error;
-  const ours = error instanceof AppError ? error : fromDatabase(error);
+  const ours = error instanceof AppError ? error : fromDatabase(error, request.log);
   if (ours) return fromService(ours);
   if (hasZodFastifySchemaValidationErrors(error)) {
     if (error.validationContext === "params") return new ApiProblem(404, "not_found");

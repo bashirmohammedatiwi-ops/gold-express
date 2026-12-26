@@ -45,11 +45,16 @@ const refusalIn = (error: unknown): { code?: string; constraint?: string } =>
   ((error instanceof Error && error.cause) || error || {}) as object;
 
 /** ما رفضته القاعدة لأن ما أُرسل لا يصح. غيره عطل عندنا */
-export const fromDatabase = (error: unknown): AppError | null =>
-  fromUniqueViolation(error) ??
-  (refusalIn(error).code === "23503"
-    ? new AppError(422, "invalid", "اخترت شيئاً غير موجود. حدّث الصفحة واختر ثانية")
-    : null);
+export function fromDatabase(
+  error: unknown,
+  log: { warn: (error: unknown, message: string) => void },
+): AppError | null {
+  const taken = fromUniqueViolation(error);
+  if (taken || refusalIn(error).code !== "23503") return taken;
+  // قد يكون الرقم الناقص مما نكتبه نحن لا مما اختاره، فيبقى له أثر
+  log.warn(error, "a row that does not exist was referenced");
+  return new AppError(422, "invalid", "اخترت شيئاً غير موجود. حدّث الصفحة واختر ثانية");
+}
 
 /** يحوّل تعارض القيم الفريدة إلى رسالة على الحقل الصحيح */
 export function fromUniqueViolation(error: unknown): AppError | null {
