@@ -1,6 +1,6 @@
 /** بين التجار والفرع: طلبات تنتظر مندوباً، وعدّ عند التاجر ينتظر تأكيده، وراجع خرج إليه */
 import { ownShipmentBody, pickupTimes } from "@dahab/shared";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import {
   areas,
@@ -22,6 +22,7 @@ import { loadMember } from "../../modules/merchant-team/places.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import type { DemoParcels } from "./parcels.ts";
 
 /** أدخلها موظف المتجر الليلة. الأولى لا يجدها المندوب، فتبقى عنده */
 const TONIGHT: [name: string, phone: string, amount: number][] = [
@@ -41,6 +42,7 @@ const HANDED = 2;
 export async function addHandoverScenes(
   db: Db,
   { people, najaf }: DemoCompany,
+  parcels: DemoParcels,
   /** الأول يستعمل فريقه التطبيق، والباقون يتصلون بنا */
   [mine, ...others]: number[],
 ): Promise<void> {
@@ -75,14 +77,13 @@ export async function addHandoverScenes(
   await handovers.send(courier, id);
 
   const manager = actorFrom(people.najafManager);
+  const numbers = await parcels.stored(HANDED + RETURNED, place);
   const shelf = await db.asSystem(async (tx) => {
     const rows = await tx
       .select({ id: shipments.id })
       .from(shipments)
-      .where(and(eq(shipments.storeId, storeId), eq(shipments.status, "at_warehouse")))
-      .orderBy(asc(shipments.id))
-      .limit(HANDED + RETURNED);
-    if (rows.length < HANDED + RETURNED) throw new Error("no stored shipments for a demo return");
+      .where(inArray(shipments.number, numbers))
+      .orderBy(asc(shipments.id));
     return rows.map(({ id }) => id);
   });
   // استلمها أحد من المتجر في الفرع بلا تطبيق، ولصاحبها أن يعترض

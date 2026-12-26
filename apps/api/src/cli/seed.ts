@@ -18,6 +18,7 @@ import { addHelpScenes } from "./demo/help-scenes.ts";
 import { addMerchantTeams } from "./demo/merchant-teams.ts";
 import { addMoneyHistory } from "./demo/money-history.ts";
 import { addMoneyScenes } from "./demo/money-scenes.ts";
+import { DemoParcels } from "./demo/parcels.ts";
 import { addProblemScenes } from "./demo/problem-scenes.ts";
 import { addShipmentDays } from "./demo/shipment-days.ts";
 import { addTicketScenes } from "./demo/ticket-scenes.ts";
@@ -48,38 +49,30 @@ await addShipmentDays(owner, DAYS, PER_DAY);
 const [first, agreed, pending] = najafMerchants;
 const [mainStore] = stores;
 if (!first || !agreed || !pending || !mainStore) throw new Error("demo data is incomplete");
+const merchantIds = najafMerchants.map(({ id }) => id);
+const mine = { merchantId: first.id, storeId: mainStore.id };
+const parcels = await DemoParcels.in(db, company, merchantIds.slice(1), PASSWORD);
 await addAgreements(db, company.people, { agreed: agreed.id, pending: pending.id });
 await addMoneyHistory(owner);
-await addMoneyScenes(
-  db,
-  company,
-  najafMerchants.map(({ id }) => id),
-);
+await addMoneyScenes(db, company, merchantIds);
 await addDownloadScenes(db, company);
 await addProblemScenes(db, company);
-await addFollowUpScenes(db, company);
-await addTicketScenes(db, company);
-await addChangeScenes(db, company);
-await addAmountScenes(db);
+await addFollowUpScenes(db, company, parcels);
+await addTicketScenes(db, company, parcels);
+await addChangeScenes(db, company, parcels, mine);
+await addAmountScenes(db, parcels, mine);
 await addChargeScenes(db, company);
-await addHandoverScenes(
-  db,
-  company,
-  najafMerchants.map(({ id }) => id),
-);
-await addHelpScenes(
-  db,
-  new FileStore(loadConfig().PHOTOS_DIR),
-  company,
-  najafMerchants.map(({ id }) => id),
-);
+await addHandoverScenes(db, company, parcels, merchantIds);
+const photos = new FileStore(loadConfig().PHOTOS_DIR);
+await addHelpScenes(db, photos, company, merchantIds);
 await addCustomerScenes(db, first.id, mainStore.id, company);
 // ثلاثة الأخيرة لها طلبات استلام في المشهد السابق
-const [asking] = najafMerchants.slice(1, -3);
+const [asking] = merchantIds.slice(1, -3);
 await addCourierScene(
   db,
   company,
-  { delivering: najafMerchants.at(-1)?.id ?? first.id, asking: asking?.id ?? first.id },
+  parcels,
+  { delivering: merchantIds.at(-1) ?? first.id, asking: asking ?? first.id },
   PASSWORD,
 );
 

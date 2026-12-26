@@ -1,5 +1,6 @@
 /** ما يجده صاحب المتجر في «المساعدة»: تعويض ينتظر رده، وطلب من فريقه أجبنا عنه */
-import { and, asc, desc, eq, notExists, type SQL } from "drizzle-orm";
+import type { Status } from "@dahab/shared";
+import { and, asc, desc, eq, inArray, notExists, type SQL } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { cases, merchantMembers, shipments } from "../../db/schema/index.ts";
 import { Events } from "../../lib/events.ts";
@@ -14,6 +15,8 @@ import { TicketStepsService } from "../../modules/tickets/ticket-steps.service.t
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
 import { brokenBox } from "./photos.ts";
+
+const ON_WAY: Status[] = ["at_warehouse", "in_transit", "out_for_delivery"];
 
 export async function addHelpScenes(
   db: Db,
@@ -31,26 +34,27 @@ export async function addHelpScenes(
     const member = asker && (await loadMember(tx, asker.id));
     const [storeId] = member?.storeIds ?? [];
     if (!member || storeId === undefined) throw new Error("no customer service for the demo help");
-    const numberIn = async (status: "returned" | "out_for_delivery", place: SQL) => {
+    const latest = async (where: SQL | undefined) => {
       const [row] = await tx
         .select({ number: shipments.number })
         .from(shipments)
         .where(
           and(
             eq(shipments.merchantId, mine),
-            place,
-            eq(shipments.status, status),
+            where,
             notExists(tx.select().from(cases).where(eq(cases.shipmentId, shipments.id))),
           ),
         )
         .orderBy(desc(shipments.id))
         .limit(1);
-      if (!row) throw new Error(`no ${status} shipment for the demo help`);
+      if (!row) throw new Error("no shipment for the demo help");
       return row.number;
     };
+    const here = eq(shipments.currentBranchId, najaf.id);
     return {
-      returned: await numberIn("returned", eq(shipments.currentBranchId, najaf.id)),
-      late: await numberIn("out_for_delivery", eq(shipments.storeId, storeId)),
+      returned: await latest(and(here, eq(shipments.status, "returned"))),
+      // في أي مرحلة، فما عند المندوبين عدده من ساعة التشغيل
+      late: await latest(and(eq(shipments.storeId, storeId), inArray(shipments.status, ON_WAY))),
       member,
     };
   });
@@ -86,7 +90,7 @@ export async function addHelpScenes(
     },
     META,
   );
-  const answer = "مع المندوب الآن، وتصل قبل المساء.";
+  const answer = "نتابعها مع الفرع، وتصل قبل المساء.";
   await new TicketStepsService(db).step(support, ticket.id, { step: "solve", note: answer }, META);
   await reportDamaged(db, photoStore, { merchantId: mine, branchId: najaf.id });
 }

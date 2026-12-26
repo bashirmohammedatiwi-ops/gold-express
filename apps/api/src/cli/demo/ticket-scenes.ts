@@ -1,42 +1,40 @@
 /** تذاكر من كل حال: تنتظر الجواب، وتنتظر صاحبها، وصارت قضية، وأُغلقت بتقييم */
-import type { Status, TicketBody, TicketStepBody } from "@dahab/shared";
+import type { TicketBody, TicketStepBody } from "@dahab/shared";
 import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { merchants, shipments } from "../../db/schema/index.ts";
 import { TicketStepsService } from "../../modules/tickets/ticket-steps.service.ts";
 import { actorFrom } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import type { DemoParcels } from "./parcels.ts";
 
 const META = { ip: "127.0.0.1", userAgent: null };
 
-export async function addTicketScenes(db: Db, { people, najaf }: DemoCompany): Promise<void> {
-  const { numbers, merchantId } = await db.asSystem(async (tx) => {
-    const numbersIn = async (status: Status, count: number) => {
-      const found = await tx
-        .select({ number: shipments.number })
-        .from(shipments)
-        .where(
-          and(
-            eq(shipments.status, status),
-            eq(shipments.destinationBranchId, najaf.id),
-            eq(shipments.currentBranchId, najaf.id),
-            eq(shipments.direction, "forward"),
-          ),
-        )
-        .orderBy(asc(shipments.id))
-        .limit(count);
-      return found.map(({ number }) => number);
-    };
-    const delivered = await numbersIn("delivered", 2);
-    const outside = await numbersIn("out_for_delivery", 3);
-    const stored = await numbersIn("at_warehouse", 1);
+export async function addTicketScenes(
+  db: Db,
+  { people, najaf }: DemoCompany,
+  parcels: DemoParcels,
+): Promise<void> {
+  const { delivered, merchantId } = await db.asSystem(async (tx) => {
+    const rows = await tx
+      .select({ number: shipments.number })
+      .from(shipments)
+      .where(
+        and(
+          eq(shipments.status, "delivered"),
+          eq(shipments.destinationBranchId, najaf.id),
+          eq(shipments.currentBranchId, najaf.id),
+        ),
+      )
+      .orderBy(asc(shipments.id))
+      .limit(2);
     const [merchant] = await tx
       .select({ id: merchants.id })
       .from(merchants)
       .where(eq(merchants.branchId, najaf.id))
       .orderBy(asc(merchants.id))
       .limit(1);
-    return { numbers: { delivered, outside, stored }, merchantId: merchant?.id ?? null };
+    return { delivered: rows.map(({ number }) => number), merchantId: merchant?.id ?? null };
   });
   const support = actorFrom(people.najafSupport);
   const tickets = new TicketStepsService(db);
@@ -60,9 +58,9 @@ export async function addTicketScenes(db: Db, { people, najaf }: DemoCompany): P
     );
     for (const step of steps) await tickets.step(support, id, step, META);
   };
-  const [broken, half] = numbers.delivered;
-  const [late, later, atDoor] = numbers.outside;
-  const [stored] = numbers.stored;
+  const [broken, half] = delivered;
+  const [late, later, atDoor] = await parcels.out(3);
+  const [stored] = await parcels.stored(1);
   if (!broken || !half || !late || !later || !atDoor || !stored || merchantId === null) {
     throw new Error("no shipments for demo tickets");
   }

@@ -8,10 +8,15 @@ import { CallsService } from "../../modules/follow-ups/calls.service.ts";
 import { followShipments, needFollowUp } from "../../modules/follow-ups/follow-up-file.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom } from "./actors.ts";
-import type { DemoCompany, DemoUser } from "./company.ts";
+import type { DemoCompany } from "./company.ts";
+import type { DemoParcels } from "./parcels.ts";
 
-export async function addFollowUpScenes(db: Db, { people, najaf }: DemoCompany): Promise<void> {
-  await failVisits(db, najaf.id, people.najafCourier);
+export async function addFollowUpScenes(
+  db: Db,
+  { people, najaf }: DemoCompany,
+  parcels: DemoParcels,
+): Promise<void> {
+  await failVisits(db, parcels);
   const waiting = await openForFailed(db, najaf.id);
   const events = new Events();
   events.onShipment(followShipments);
@@ -42,7 +47,7 @@ export async function addFollowUpScenes(db: Db, { people, najaf }: DemoCompany):
   }
 }
 
-/** زيارات أمس في النجف: عادت إلى المخزن، ويتصل بها الموظف اليوم */
+/** زيارات أمس في النجف. عادت إلى المخزن إلا الأخيرة، ويتصل الموظف بأصحابها اليوم */
 const FAILED_YESTERDAY = [
   ["no_answer", 2],
   ["refused", 1],
@@ -52,35 +57,22 @@ const FAILED_YESTERDAY = [
   ["phone_off", 1],
   ["not_available", 2],
   ["refused", 2],
+  ["no_answer", 1],
 ] as const;
-const failVisits = (db: Db, branchId: number, courier: DemoUser) =>
-  db.asSystem(async (tx) => {
-    const stored = await tx
-      .select({ id: shipments.id })
-      .from(shipments)
-      .where(
-        and(
-          eq(shipments.status, "at_warehouse"),
-          eq(shipments.direction, "forward"),
-          eq(shipments.currentBranchId, branchId),
-          eq(shipments.destinationBranchId, branchId),
-          isNull(shipments.failureReason),
-        ),
-      )
-      .orderBy(asc(shipments.id))
-      .limit(FAILED_YESTERDAY.length);
-    for (const [index, { id }] of stored.entries()) {
-      const [failureReason, attempts] = FAILED_YESTERDAY[index] ?? ["no_answer", 1];
-      const visit = {
-        attempts,
-        failureReason,
-        attemptFailedAt: new Date(Date.now() - (20 + index) * 3_600_000),
-        courierId: courier.id,
-        courierName: courier.fullName,
-      };
-      await tx.update(shipments).set(visit).where(eq(shipments.id, id));
+async function failVisits(db: Db, parcels: DemoParcels): Promise<void> {
+  const stored = await parcels.stored(FAILED_YESTERDAY.length - 1);
+  const numbers = [...stored, ...(await parcels.out(1))];
+  const { id: courierId, fullName: courierName } = parcels.courier;
+  await db.asSystem(async (tx) => {
+    for (const [index, [failureReason, attempts]] of FAILED_YESTERDAY.entries()) {
+      const attemptFailedAt = new Date(Date.now() - (20 + index) * 3_600_000);
+      await tx
+        .update(shipments)
+        .set({ attempts, failureReason, attemptFailedAt, courierId, courierName })
+        .where(eq(shipments.number, numbers[index] ?? ""));
     }
   });
+}
 
 /** البيانات التجريبية تُكتب في القاعدة مباشرة، فلم تفتح زياراتها الفاشلة مهامها */
 async function openForFailed(db: Db, branchId: number): Promise<string[]> {
