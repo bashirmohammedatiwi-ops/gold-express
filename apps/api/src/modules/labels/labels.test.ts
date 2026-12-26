@@ -40,10 +40,11 @@ test("التاجر يطبع كل الجاهز، أو شحنة بعينها، و�
   expect(isPdf(await b.call(b.cookies.admin, "GET", `/api/labels?numbers=${number}`))).toBe(true);
 });
 
-test("شحنة تاجر آخر لا تُطبع، والهاتف على الملصق مخفي", async () => {
+test("شحنة تاجر آخر لا تُطبع، ولا رقم من الهاتف على الملصق", async () => {
   const theirs = await b.stored({ merchantId: b.shop2 });
   expect((await owner.call("GET", `labels?numbers=${theirs}`)).statusCode).toBe(404);
   const { number } = await create();
   const [label] = await b.db.asSystem((tx) => readLabels(tx, eq(shipments.number, number), 1));
-  expect(label?.phone).toBe("0770•••0121");
+  expect(label).toMatchObject({ number });
+  expect(JSON.stringify(label)).not.toContain("0121");
 });

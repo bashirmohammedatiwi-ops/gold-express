@@ -12,7 +12,6 @@ const printed = (label: Label, trackingBase: string) => ({
   barcode: bwipjs.toSVG({ bcid: "code128", text: label.number, height: 14, includetext: false }),
   amount: label.codAmount === 0 ? "مدفوعة، لا تقبض" : `${formatNumber(label.codAmount)} د.ع`,
   recipient: label.recipientName ?? "",
-  phone: label.phone,
   address: label.address,
   from: label.reference ? `${label.merchantName} · وصل ${label.reference}` : label.merchantName,
   notes: label.notes,

@@ -47,7 +47,7 @@
     column-gutter: 3mm,
     layout(place => {
       let known = {
-        fact("إلى", [#it.recipient #ltr(it.phone)])
+        fact("إلى", [#it.recipient])
         fitting("العنوان", it.address, place.width, 30mm)
         fact("من", it.from)
       }

@@ -1,5 +1,8 @@
-/** ما يُكتب على ملصق الشحنة. يُقرأ بنطاق من يطبعه: موظف عندنا أو موظف التاجر */
-import { FINAL_STATUSES, GOVERNORATES, maskPhone } from "@dahab/shared";
+/**
+ * ما يُكتب على ملصق الشحنة. يُقرأ بنطاق من يطبعه: موظف عندنا أو موظف التاجر. ولا هاتف عليه
+ * ولو مخفياً: بجانبه رابط صفحة الزبون، وهي تتأكد منه بآخر أربعة أرقام
+ */
+import { FINAL_STATUSES, GOVERNORATES } from "@dahab/shared";
 import { asc, eq, type SQL } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
@@ -11,7 +14,6 @@ export interface Label {
   merchantName: string;
   reference: string | null;
   recipientName: string | null;
-  phone: string;
   governorate: string;
   areaName: string | null;
   destinationCode: string | null;
@@ -44,7 +46,6 @@ export async function readLabels(tx: Tx, where: SQL | undefined, most: number): 
     merchantName: row.merchantName,
     reference: row.reference,
     recipientName: row.recipientName,
-    phone: maskPhone(row.recipientPhone),
     governorate: GOVERNORATES[row.governorate],
     areaName,
     destinationCode,
