@@ -1,10 +1,16 @@
 /** ملف التاجر يصير أسطراً من النصوص. Excel الحديث أو CSV، ومن أي برنامج خرج */
 import { UPLOAD_LIMITS } from "@dahab/shared";
-import { unzipSync, zipSync } from "fflate";
-import { type CellValue, readSheet } from "read-excel-file/node";
+import { strFromU8, unzipSync, zipSync } from "fflate";
+// نسخته الأخرى تفتح خيطاً من عندها، فلا يصل إليه حد ذاكرة خيطنا
+import { type CellValue, readSheet } from "read-excel-file/universal-single-thread";
 
 /** ملف صغير مضغوط قد يصير أضعاف ذاكرة السيرفر */
 const MOST_UNPACKED = 30 * 1024 * 1024;
+/** خانات الجدول من أوله إلى أبعد خانة مكتوبة. ملف بألف سطر وستين عموداً فيه 60 ألفاً */
+const MOST_CELLS = 2_000_000;
+
+/** سببه يقرؤه التاجر ويستطيع أن يصلحه */
+export class TableRefused extends Error {}
 
 const startsWith = (bytes: Uint8Array, ...start: number[]) =>
   start.every((byte, i) => bytes[i] === byte);
@@ -22,8 +28,29 @@ function safely(bytes: Uint8Array): Buffer {
       return true;
     },
   });
+  for (const [path, bytes] of Object.entries(parts)) {
+    if (path.startsWith("xl/worksheets/")) assertClose(strFromU8(bytes));
+  }
   return Buffer.from(zipSync(parts, { level: 0 }));
 }
+
+/** المكتبة تملأ كل ما بين أول الجدول وآخر خانة، فخانة واحدة في آخر الورقة تملأ الذاكرة */
+function assertClose(sheet: string): void {
+  let [lastRow, lastColumn] = [0, 0];
+  // المنسقة بلا كتابة لا تُحسب. تتركها البرامج في آخر الورقة كثيراً
+  for (const [, letters = "", row] of sheet.matchAll(
+    /<c\s[^>]*?\br=["']([A-Z]+)(\d+)["'][^>]*(?<!\/)>(?!<\/c>)/g,
+  )) {
+    lastRow = Math.max(lastRow, Number(row));
+    lastColumn = Math.max(lastColumn, columnOf(letters));
+    if (lastRow * lastColumn > MOST_CELLS) {
+      throw new TableRefused(`الخانة ${letters}${row} مكتوبة بعيداً عن الجدول. امسحها ثم ارفعه`);
+    }
+  }
+}
+
+const columnOf = (letters: string): number =>
+  [...letters].reduce((column, letter) => column * 26 + letter.charCodeAt(0) - 64, 0);
 
 const textOf = (value: CellValue | null): string => {
   if (value === null) return "";
@@ -42,8 +69,9 @@ export async function readTableFile(bytes: Uint8Array): Promise<string[][]> {
   return lines.map((cells) => kept(cells.map(textOf)));
 }
 
-/** Excel العربي يحفظ CSV بترميز ويندوز، وغيره بـUTF-8 */
+/** Excel العربي يحفظ CSV بترميز ويندوز، و«Unicode Text» بـUTF-16، وغيره بـUTF-8 */
 function decode(bytes: Uint8Array): string {
+  if (startsWith(bytes, 0xff, 0xfe)) return new TextDecoder("utf-16le").decode(bytes);
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {

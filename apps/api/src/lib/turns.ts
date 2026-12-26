@@ -27,12 +27,33 @@ export class Turns {
   }
 }
 
+/** لما يأتي من خارج الشركة: من يتجاوزه يتوقف خيطه وحده */
+export interface WorkerLimits {
+  memoryMb: number;
+  ms: number;
+}
+
 /** خيط لعمل واحد ثم ينتهي، فتعود ذاكرته كلها */
-export function inWorker(file: URL, workerData: unknown): Promise<Buffer> {
+export function inWorker(file: URL, workerData: unknown, limits?: WorkerLimits): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(file, { workerData });
+    const watch = limits && watchOver(worker, limits);
     worker.once("message", (bytes: Uint8Array) => resolve(Buffer.from(bytes)));
     worker.once("error", reject);
-    worker.once("exit", (code) => reject(new Error(`worker stopped with code ${code}`)));
+    worker.once("exit", (code) => {
+      clearInterval(watch);
+      reject(new Error(`worker stopped with code ${code}`));
+    });
   });
+}
+
+/** ‏resourceLimits لا يوقف خيطاً في Node 26، فيُقاس الخيط وهو يعمل */
+function watchOver(worker: Worker, { memoryMb, ms }: WorkerLimits): NodeJS.Timeout {
+  const endsAt = Date.now() + ms;
+  return setInterval(async () => {
+    // ينتهي الخيط أحياناً قبل أن يجيب
+    const heap = await worker.getHeapStatistics().catch(() => null);
+    const isHeavy = heap !== null && heap.used_heap_size > memoryMb * 1024 * 1024;
+    if (isHeavy || Date.now() > endsAt) await worker.terminate();
+  }, 100);
 }

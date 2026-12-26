@@ -19,6 +19,7 @@ import type { Member } from "../../lib/member.ts";
 import { inWorker, Turns } from "../../lib/turns.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import { opensBeforePaying } from "../merchants/opening-rule.ts";
+import type { FileRead } from "./read-file.worker.ts";
 import { isOldExcel } from "./table-file.ts";
 import { readRows } from "./upload-reading.ts";
 import {
@@ -32,6 +33,8 @@ import {
 
 /** ملفات تنتظر دورها في السيرفر الواحد */
 const MOST_READING = 20;
+/** أكبر ملف مقبول يأخذ أقل من نصفها */
+const READING_LIMITS = { memoryMb: 512, ms: 15_000 };
 /** لحساب واحد في أيام الحفظ */
 const MOST_KEPT = 200;
 /** يُنشأ من الملف في الطلب الواحد، ثم يطلب التطبيق ما بعدها فيرى صاحبه أين وصل */
@@ -216,7 +219,10 @@ export class ShipmentUploads {
     }
     const file = new URL("./read-file.worker.ts", import.meta.url);
     try {
-      return JSON.parse((await this.#turns.take(() => inWorker(file, bytes))).toString());
+      const answer = await this.#turns.take(() => inWorker(file, bytes, READING_LIMITS));
+      const read: FileRead = JSON.parse(answer.toString());
+      if ("refused" in read) throw invalidField("file", read.refused);
+      return read.lines;
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw invalidField("file", "لم نستطع فتح الملف. احفظه بصيغة xlsx أو CSV وارفعه من جديد");
