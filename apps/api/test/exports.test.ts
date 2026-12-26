@@ -40,6 +40,8 @@ const FILES: Record<string, string> = {
   "/api/price-requests": "price-requests",
   "/api/regions": "regions",
   "/api/openings/{id}/rows": "opening-rows",
+  "/api/opening-statements": "opening-statements",
+  "/api/opening-moves": "opening-moves",
   "/api/roles": "roles",
   "/api/shipments": "shipments",
   "/api/shipments/{number}": "shipment",
@@ -163,6 +165,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/openings": "سطر لكل فرع انتقل، وكل خطوة فيه في سجل التدقيق",
   "/api/openings/{id}": "خطوات ليلة واحدة تتغير كل دقيقة، وأسطرها في ملف opening-rows",
   "/api/openings/templates/{kind}": "هو ملف",
+  "/api/merchant-app/opening": "رقم رصيده وجوابه، وأسطره في ملف my-dues",
   "/api/health": "فحص للسيرفر",
   "/api/auth/me": "حساب المستخدم نفسه",
   "/api/auth/sessions": "أجهزة المستخدم نفسه",
@@ -475,7 +478,9 @@ describe("لكل مكان ملفاه", () => {
     );
     queries["cash-closing"] = `&id=${closingId}`;
     queries.payout = `&id=${await openPayout()}`;
-    queries["opening-rows"] = `&kind=shipments&id=${await openOpening()}`;
+    const openingId = await openOpening();
+    queries["opening-rows"] = `&kind=shipments&id=${openingId}`;
+    queries["opening-statements"] = `&openingId=${openingId}`;
     queries["cash-transfer"] = `&id=${await openTransfer()}`;
     queries.handover = `&id=${await openHandover()}`;
     queries["box-moves"] = `&branchId=${branchId}`;

@@ -27,7 +27,8 @@ export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void>
       locked.map(([table, name]) => `alter table ${table} ${action} trigger ${name}`).join(";"),
     );
   await each("disable");
-  await owner.query(`delete from advance_events; delete from advances; delete from advance_terms;
+  await owner.query(`delete from opening_objections; delete from opening_moves;
+    delete from advance_events; delete from advances; delete from advance_terms;
     delete from charge_events; delete from charges; delete from compensation_steps; delete from compensations;
     delete from ticket_events; delete from photo_links; delete from tickets; delete from case_events; delete from cases; delete from cash_counts; delete from merchant_dues;
     delete from payouts; delete from early_pays; delete from company_limits;

@@ -118,6 +118,8 @@ export const ownDueSchema = z.object({
 export type OwnDue = z.infer<typeof ownDueSchema>;
 export const ownDueListQuery = z.object({
   place: z.enum(DUE_PLACES).optional(),
+  /** opening لكشف رصيده القديم وحده */
+  kind: z.enum(DUE_KINDS).optional(),
   /** أسطر كشف واحد */
   payoutId: idText.optional(),
   cursor: idText.optional(),

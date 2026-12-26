@@ -1,16 +1,10 @@
 /** نقل فرع من النظام القديم، بحالات قاعدته (ن1 إلى ن27) كما كُتبت في المستند */
 import type { LedgerCheckResult } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { resetMoney } from "../../../test/money.ts";
-import { createNight, type Night } from "../../../test/opening-night.ts";
+import { createNight, LINE, type Night, SHOPS } from "../../../test/opening-night.ts";
 import { checkLedger } from "../ledger-checks/nightly.ts";
 
 let n: Night;
-const SHOPS = [
-  { oldNumber: "101", name: "تاجر أ", phone: "07811000001" },
-  { oldNumber: "102", name: "تاجر ب", phone: "07811000002" },
-  { oldNumber: "103", name: "تاجر ج", phone: "07811000003" },
-];
 const failures = async (): Promise<LedgerCheckResult[]> =>
   (await n.b.db.asSystem((tx) => checkLedger(tx, "2026-12-26"))).filter((r) => r.failures > 0);
 const rows = async (sql: string, values: unknown[] = []) =>
@@ -181,46 +175,9 @@ describe("فرع كامل", () => {
   });
 });
 
-/** دفعة صغيرة لما بعدها: تاجر أ وحده، وصندوق مطابق للدفتر */
-interface Small {
-  shipments?: Parameters<Night["upload"]>[2];
-  dues?: Parameters<Night["upload"]>[2];
-  disputes?: Parameters<Night["upload"]>[2];
-  box?: { counted: number; booked: number };
-  scanned?: string[];
-  /** بقيت مع المندوب بعد مسحها */
-  isCarried?: boolean;
-}
-const LINE = { merchant: "101", oldNumber: "P-1", cash: 205_000, fee: 5_000, net: 200_000 };
-async function prepare({
-  shipments = [],
-  dues = [LINE],
-  disputes = [],
-  box,
-  scanned,
-  isCarried,
-}: Small) {
-  const id = await n.start();
-  await n.upload(id, "merchants", SHOPS);
-  await n.upload(id, "shipments", shipments);
-  if (disputes.length > 0) await n.upload(id, "disputes", disputes);
-  await n.upload(id, "dues", dues);
-  const { counted, booked } = box ?? { counted: 0, booked: 0 };
-  await n.countBox(id, counted, booked);
-  for (const code of scanned ?? shipments.map((one) => String(one.oldNumber)))
-    await n.scan(code, isCarried ? n.people.courier.id : null);
-  return id;
-}
-const netOf = (lines: Small["dues"] = []) => lines.reduce((sum, { net }) => sum + Number(net), 0);
-async function open(small: Small): Promise<number> {
-  const id = await prepare(small);
-  const merchants = netOf(small.dues ?? [LINE]);
-  const booked = small.box?.booked ?? 0;
-  await n.agree(id, { merchants: merchants + netOf(small.disputes), held: merchants - booked });
-  await n.sign(id);
-  await n.approve(id);
-  return id;
-}
+type Small = Parameters<Night["open"]>[0];
+const prepare = (small: Small) => n.prepare(small);
+const open = (small: Small) => n.open(small);
 const cancel = (id: number) => n.step("approver", id, "cancel", { reason: "اختبار الإلغاء" });
 const drop = (id: number) => n.b.must(n.cookies.approver, "DELETE", `/api/openings/${id}`);
 
@@ -454,14 +411,7 @@ describe("ليلة النقل", () => {
 });
 
 describe("بعد الفتح", () => {
-  /** كأن الفرع لم ينتقل بعد */
-  const startOver = async () => {
-    await resetMoney(n.b);
-    await n.b.owner.query(`update openings set status = 'cancelled', cancelled_at = now()`);
-    await n.b.owner.query("update branches set is_handover_only = true where id = $1", [
-      n.branchId,
-    ]);
-  };
+  const startOver = () => n.startOver();
   const onlyDue = async (old: string) =>
     (await rows("select * from merchant_dues where old_number = $1 and void_at is null", [old]))[0];
   const deliver = (number: string) => n.b.act(n.cookies.courier, number, "deliver");

@@ -438,6 +438,16 @@ export const PROBLEMS = {
     holdsDue: true,
     automatic: true,
   },
+  opening_objection: {
+    label: "اعتراض تاجر على رصيده القديم",
+    group: "outside",
+    desk: "company",
+    allowance: { clock: "days", days: 5 },
+    about: "merchant",
+    guide:
+      "ما نعترف به يُدفع له الآن، والخلاف وحده هنا. اجمع الوثائق من الفرع. إذا لا وثيقة عند الطرفين فالشك لصالح التاجر.",
+    automatic: true,
+  },
   old_debt: {
     label: "دين موظف من النظام القديم",
     group: "outside",

@@ -133,12 +133,15 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
         select carrier_id, amount from payouts where status = 'out'
       ) moving group by owner`,
   ),
-  // لا يُكتب في هذا الحساب إلا من دفعة النقل
+  // لا يُكتب في هذا الحساب إلا من دفعة النقل، وما صُحح بعدها بموافقة
   openings: explained(
     "opening_balance",
     sql`a.branch_id`,
-    sql`select branch_id as owner, -sum(balance) as amount from openings
-      where status = 'approved' group by branch_id`,
+    sql`select owner, sum(amount) as amount from (
+        select branch_id as owner, -balance as amount from openings where status = 'approved'
+        union all
+        select branch_id, -change from opening_moves where status = 'done'
+      ) entered group by owner`,
   ),
   // بعد الجرد يساوي الصندوق ما عُدّ، وقيد الفرق داخل في آخر قيده
   boxes: sql`

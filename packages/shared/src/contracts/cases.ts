@@ -30,6 +30,12 @@ export const CASE_OUTCOMES = {
   compensated: "عُوّض التاجر",
   debt_paid: "سُدد الدين",
   move_cancelled: "أُلغي نقل الفرع",
+  accepted: "قُبل الاعتراض، كله أو بعضه",
+  refused: "رُفض الاعتراض",
+  was_delivered: "سُلّمت فعلاً",
+  never_delivered: "لم تُسلَّم، ودخلت المخزن",
+  was_paid: "دُفعت للتاجر من قبل",
+  not_paid: "لم تُدفع له من قبل",
 } as const;
 export type CaseOutcome = keyof typeof CASE_OUTCOMES;
 export const CASE_OUTCOME_CODES = Object.keys(CASE_OUTCOMES) as [CaseOutcome, ...CaseOutcome[]];

@@ -70,12 +70,13 @@ export class OwnMoneyService {
 
   dues(
     member: Member,
-    { place, payoutId, cursor }: z.output<typeof ownDueListQuery>,
+    { place, kind, payoutId, cursor }: z.output<typeof ownDueListQuery>,
     size = PAGE,
   ): Promise<OwnDueList> {
     const where = and(
       IS_SHOWN,
       place && IN_PLACE[place],
+      kind && eq(merchantDues.kind, kind),
       payoutId === undefined ? undefined : eq(merchantDues.payoutId, payoutId),
     );
     return this.#db.asMember(member, async (tx) =>

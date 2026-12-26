@@ -9,7 +9,7 @@ import {
 } from "@dahab/shared";
 import { and, eq } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
-import { merchantDues, openingScans } from "../../db/schema/index.ts";
+import { merchantDues, openingScans, openingStatements } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { postEntry } from "../../lib/ledger.ts";
 import { closeCase, openCase } from "../cases/case-file.ts";
@@ -67,10 +67,9 @@ async function enterDues(
     // ما دُفع قبل تسليمه ينتظر شحنته، فلا يلتقي ببقية القديم
     const settled = his.filter(({ isPrepaid }) => !isPrepaid);
     const call = calls.find((one) => one.merchantId === merchantId);
-    const waits = openingWait(sumOf(settled), {
-      isConfirmed: call === undefined || call.result === "confirmed",
-      hasAnswered: false,
-    });
+    // من لم يُطلب الاتصال به لا يتوقف رصيده على تأكيد
+    const isConfirmed = call === undefined || call.result === "confirmed";
+    const waits = openingWait(sumOf(settled), { isConfirmed, hasAnswered: false });
     const entered = await tx
       .insert(merchantDues)
       .values(
@@ -85,6 +84,10 @@ async function enterDues(
       )
       .returning();
     const total = sumOf(his);
+    await tx.insert(openingStatements).values({
+      ...{ openingId: opening.id, merchantId, balance: total },
+      ...(isConfirmed ? { confirmedAt: at, confirmedByName: actor.fullName } : {}),
+    });
     if (total !== 0) await post(openingDue(opening.branchId, merchantId, total));
     for (const due of entered) {
       if (due.amount < 0 || due.oldNumber === null || !stillHere.has(due.oldNumber)) continue;

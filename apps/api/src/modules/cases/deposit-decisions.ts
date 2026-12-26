@@ -82,10 +82,7 @@ async function neverCollected(tx: Tx, actor: Actor, row: CaseRow, part: number, 
     );
   }
   if (shortage && fromShortage > 0) {
-    if (shortage.closedAt) {
-      await reopenShortage(tx, actor, shortage, fromShortage, note);
-      await addEvent(tx, shortage.id, "decided", actor, note);
-    } else await cutShortage(tx, actor, shortage, fromShortage, note);
+    await coverShortage(tx, actor, shortage, fromShortage, note);
     await post(tx, actor, row, note, "never_collected", [
       { account: "customer_deposit", branchId: row.branchId, change: -fromShortage },
       { account: "difference", userId: ownerOf(shortage), change: -fromShortage },
@@ -97,6 +94,19 @@ async function neverCollected(tx: Tx, actor: Actor, row: CaseRow, part: number, 
       { account: "commission_expense", branchId: row.branchId, change: -fromCommission },
     ]);
   }
+}
+
+/** جزء من النقص عُرف سببه، فلا يبقى على صاحبه ولو أُغلقت قضيته */
+export async function coverShortage(
+  tx: Tx,
+  actor: Actor,
+  row: CaseRow,
+  part: number,
+  note: string,
+): Promise<void> {
+  if (!row.closedAt) return cutShortage(tx, actor, row, part, note);
+  await reopenShortage(tx, actor, row, part, note);
+  await addEvent(tx, row.id, "decided", actor, note);
 }
 
 /** قضية نقص ما زالت مفتوحة تصغر، وتُغلق إذا لم يبق منها شيء */
@@ -171,7 +181,7 @@ async function shortageOf(tx: Tx, closingId: number | null): Promise<CaseRow | u
 }
 
 /** ما لم يصل من نقدها ولم يُفسَّر بعد */
-const missingFrom = ({ closedAt, outcome, value, lateCash }: CaseRow): number => {
+export const missingFrom = ({ closedAt, outcome, value, lateCash }: CaseRow): number => {
   if (closedAt === null) return value;
   return outcome === "company_bears" || outcome === "employee_bears" ? value - lateCash : 0;
 };

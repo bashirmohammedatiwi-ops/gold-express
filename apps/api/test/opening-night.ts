@@ -7,10 +7,31 @@ import {
 } from "@dahab/shared";
 import writeXlsxFile from "write-excel-file/node";
 import { createBranchWork } from "./branch-work.ts";
+import { resetMoney } from "./money.ts";
 import { ORIGIN } from "./world.ts";
 
 export type Night = Awaited<ReturnType<typeof createNight>>;
 type Line = Record<string, string | number>;
+
+/** تجار الفرع في الاختبارات */
+export const SHOPS = [
+  { oldNumber: "101", name: "تاجر أ", phone: "07811000001" },
+  { oldNumber: "102", name: "تاجر ب", phone: "07811000002" },
+  { oldNumber: "103", name: "تاجر ج", phone: "07811000003" },
+];
+
+/** دفعة صغيرة لما بعدها: تاجر أ وحده، وصندوق مطابق للدفتر */
+interface Small {
+  shipments?: Line[];
+  dues?: Line[];
+  disputes?: Line[];
+  box?: { counted: number; booked: number };
+  scanned?: string[];
+  /** بقيت مع المندوب بعد مسحها */
+  isCarried?: boolean;
+}
+export const LINE = { merchant: "101", oldNumber: "P-1", cash: 205_000, fee: 5_000, net: 200_000 };
+const netOf = (lines: Small["dues"] = []) => lines.reduce((sum, { net }) => sum + Number(net), 0);
 
 /** قيمة كل عمود في كل ملف، ويُكتب في الاختبار ما يهمه وحده */
 const FIELDS = {
@@ -79,10 +100,13 @@ export async function createNight() {
       rows.map((cells) => cells.map((value) => ({ value, type: String }))),
     ).toBuffer();
   };
+  let uploads = 0;
   const send = async (id: number, kind: OpeningFileKind, lines: Line[], by = cookies.accountant) =>
     b.app.inject({
       ...{ method: "PUT", url: `/api/openings/${id}/files/${kind}?name=x.xlsx` },
       ...{ payload: await fileOf(kind, lines), cookies: { dahab_session: by } },
+      // حد الرفع لكل عنوان، والاختبارات كلها من جهاز واحد
+      remoteAddress: `10.0.0.${uploads++ % 250}`,
       headers: { origin: ORIGIN, "content-type": "application/octet-stream" },
     });
   const upload = async (id: number, kind: OpeningFileKind, lines: Line[]): Promise<Opening> => {
@@ -122,6 +146,45 @@ export async function createNight() {
   const sign = (id: number) => step("manager", id, "sign", { nothingOnTheWay: true });
   const approve = (id: number) => step("approver", id, "approve");
 
+  const prepare = async ({
+    shipments = [],
+    dues = [LINE],
+    disputes = [],
+    box,
+    scanned,
+    isCarried,
+  }: Small) => {
+    const id = await start();
+    await upload(id, "merchants", SHOPS);
+    await upload(id, "shipments", shipments);
+    if (disputes.length > 0) await upload(id, "disputes", disputes);
+    await upload(id, "dues", dues);
+    const { counted, booked } = box ?? { counted: 0, booked: 0 };
+    await countBox(id, counted, booked);
+    for (const code of scanned ?? shipments.map((one) => String(one.oldNumber)))
+      await scan(code, isCarried ? people.courier.id : null);
+    return id;
+  };
+  const open = async (small: Small): Promise<number> => {
+    const id = await prepare(small);
+    const merchants = netOf(small.dues ?? [LINE]);
+    const booked = small.box?.booked ?? 0;
+    await agree(id, { merchants: merchants + netOf(small.disputes), held: merchants - booked });
+    await sign(id);
+    await approve(id);
+    return id;
+  };
+  /** كأن الفرع لم ينتقل بعد */
+  const startOver = async () => {
+    await resetMoney(b);
+    // الأرصدة صُفّرت والقيود باقية، فيبدأ الفحص الليلي من هنا
+    await b.owner.query(`insert into account_checkpoints (account_id, balance, last_entry_id)
+      select id, 0, (select coalesce(max(id), 0) from ledger_entries) from accounts
+      on conflict (account_id) do update set balance = 0, last_entry_id = excluded.last_entry_id`);
+    await b.owner.query(`update openings set status = 'cancelled', cancelled_at = now()`);
+    await b.owner.query("update branches set is_handover_only = true where id = $1", [branchId]);
+  };
+
   /** دفتر الفرع كما يقرؤه الناس */
   const ledgerOf = async (
     kind: string,
@@ -141,6 +204,6 @@ export async function createNight() {
 
   return {
     ...{ b, branchId, people, cookies, start, send, upload, step, get, scan },
-    ...{ countBox, agree, sign, approve, ledgerOf, merchantAt },
+    ...{ countBox, agree, sign, approve, prepare, open, startOver, ledgerOf, merchantAt },
   };
 }

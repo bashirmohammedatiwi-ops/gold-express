@@ -5,7 +5,15 @@
 import type { Opening } from "@dahab/shared";
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { branches, cases, charges, merchantDues, shipments, trips } from "../../db/schema/index.ts";
+import {
+  branches,
+  cases,
+  charges,
+  merchantDues,
+  openingMoves,
+  shipments,
+  trips,
+} from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
@@ -42,6 +50,7 @@ export class OpeningCancel {
         await assertUntouched(tx, opening, merchantIds);
         await reverseMoney(tx, opening, actor, reason);
         await closeAll(tx, opening, actor, reason);
+        await dropMoves(tx, opening, actor);
         await cancelShipments(tx, opening, actor, reason);
         await tx
           .update(branches)
@@ -176,6 +185,13 @@ async function closeAll(tx: Tx, opening: Approved, actor: Actor, reason: string)
     await closeCase(tx, row, { outcome: "move_cancelled", actor, note: reason });
   }
 }
+
+/** ما ينتظر موافقة عن هذه الدفعة سقط معها */
+const dropMoves = (tx: Tx, { id }: Approved, actor: Actor) =>
+  tx
+    .update(openingMoves)
+    .set({ status: "refused", refusedByName: actor.fullName, refuseReason: REASON })
+    .where(and(eq(openingMoves.openingId, id), eq(openingMoves.status, "waiting")));
 
 async function cancelShipments(tx: Tx, opening: Approved, actor: Actor, reason: string) {
   const at = new Date();
