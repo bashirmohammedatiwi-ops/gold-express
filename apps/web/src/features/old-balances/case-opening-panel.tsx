@@ -29,11 +29,12 @@ export function CaseOpeningPanel({ caseId }: { caseId: number }) {
     <WorkPanel
       actions={
         decisions.length > 0 &&
-        decisions.map((decision, i) => (
+        decisions.map((decision) => (
           <Button
             key={decision}
             size="main"
-            variant={i === 0 ? "gold" : "secondary"}
+            // جوابان متساويان يُختار بينهما بعد السؤال، فلا يدفع الزر إلى أحدهما
+            variant={decisions.length === 1 ? "gold" : "secondary"}
             onClick={() => setAsked(decision)}
           >
             {OPENING_DECISION_LABELS[decision]}
