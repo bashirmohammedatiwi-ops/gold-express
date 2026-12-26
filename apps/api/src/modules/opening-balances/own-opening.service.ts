@@ -130,6 +130,9 @@ async function object(tx: Tx, member: Member, { opening }: Opened, objections: O
     if (due?.heldByCaseId) {
       throw new AppError(409, "in_case", "هذا السطر تراجعه الإدارة، وتخبرك بنتيجته");
     }
+    if (due && due.cashAt?.getTime() !== opening.approvedAt.getTime()) {
+      throw new AppError(409, "after_opening", "كُتب هذا السطر بعد النقل. افتح طلب مساعدة ونراجعه");
+    }
     const problem = objectionProblem(due?.amount ?? null, one.said);
     if (problem) throw invalidField(`objections.${index}`, problem);
     const label = due ? (due.oldNumber ?? due.reason ?? "") : (one.oldNumber ?? "رصيد سابق");

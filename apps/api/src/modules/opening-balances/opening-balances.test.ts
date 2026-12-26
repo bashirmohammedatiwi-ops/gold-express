@@ -147,6 +147,11 @@ describe("جواب التاجر", () => {
     expect(await due()).toBe(900_000);
     expect((await opening()) - before).toBe(-50_000);
     expect(await money()).toMatchObject({ available: 900_000 });
+    // ما كتبناه بعد النقل ليس من كشفه، فلا يدور الاعتراض على نفسه
+    const added = (await dues()).find(({ amount }) => amount === 50_000);
+    const onAdded = { dueId: added?.id, oldNumber: null, said: 60_000, note: "أريد أكثر" };
+    const loop = await answer({ answer: "objected", objections: [onAdded] });
+    expect([loop.statusCode, loop.json().code]).toEqual([409, "after_opening"]);
     expect(await objectionsNow()).toMatchObject([{ said: 70_000, accepted: 50_000 }]);
     expect((await decide(decider, caseId, accept(50_000))).statusCode).toBe(409);
     expect(await failures()).toEqual([]);

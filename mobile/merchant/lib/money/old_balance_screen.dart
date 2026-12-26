@@ -155,6 +155,9 @@ String _stateOf(OwnOpening statement, {required bool isOpen}) => switch (stateme
     'راجع الأسطر. إذا كانت صحيحة وافق عليها، وإذا وجدت خطأ اضغط السطر واكتب الصحيح.',
   OwnOpening(answer: null) => 'انتهت مدة الاعتراض. وافق على الكشف ليُدفع لك، أو افتح طلب مساعدة.',
   OwnOpening(isConfirmed: false) => 'وصل جوابك. نتصل بك لنتأكد من الرصيد، ثم يُدفع لك.',
+  OwnOpening(answer: OpeningAnswer.objected, :final objections)
+      when objections.every((one) => one.accepted != null) =>
+    'راجعنا اعتراضك، وما قبلناه منه دخل رصيدك.',
   OwnOpening(answer: OpeningAnswer.objected) =>
     'وصل اعتراضك. ما لا خلاف عليه يُدفع لك الآن، والباقي بعد أن نراجعه.',
   _ => 'وافق ${statement.answeredByName} على الكشف، وصار رصيدك جاهزاً للدفع.',

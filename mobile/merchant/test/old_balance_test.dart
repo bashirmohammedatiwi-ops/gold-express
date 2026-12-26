@@ -143,6 +143,7 @@ void main() {
     await tap(tester, 'افتح كشفك القديم');
     expect(find.text('نريد أن ننقص 20,000 من رصيدك'), findsOneWidget);
     expect(find.text('قُبل 30,000'), findsOneWidget);
+    expect(find.textContaining('والباقي بعد أن نراجعه'), findsOneWidget);
     expect(find.text('نراجعه'), findsOneWidget);
     // السطر المعترض عليه لا يُعترض عليه ثانية
     await tester.tap(find.text('P-1').last, warnIfMissed: false);
