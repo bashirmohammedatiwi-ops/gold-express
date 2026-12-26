@@ -7,7 +7,7 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError } from "../../lib/errors.ts";
 import { balance, postEntry } from "../../lib/ledger.ts";
-import { closeAbsence, openCashCase } from "../cases/cash-cases.ts";
+import { closeAbsence, closeLostCash, openCashCase } from "../cases/cash-cases.ts";
 import { holdCourier, holdDesk } from "../courier-days/duty.ts";
 import type { CourierAtWork } from "../courier-days/held.ts";
 import { type ClosingRecord, expectedOf } from "./closing-view.ts";
@@ -143,6 +143,7 @@ export async function endClosing(
     actor,
     note: note ?? "فرق في إقفال النقد",
   });
+  await closeLostCash(tx, actor, courierId, difference < 0);
   await closeAbsence(tx, actor, courierId, "came_back");
   await writeAudit(tx, meta, {
     actor,

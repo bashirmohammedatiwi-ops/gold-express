@@ -15,6 +15,7 @@ import { PhotoStrip } from "@/components/photo-strip";
 import { ListState, More, Panel, WorkPanel } from "@/components/ui";
 import { ChargePanel } from "@/features/charges/charge-panel";
 import { CompensationWork } from "@/features/compensations/compensation-work";
+import { CaseReports } from "@/features/couriers/courier-reports";
 import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-checks";
 import { useMe } from "@/lib/queries";
 import { caseQuery } from "@/lib/work-queries";
@@ -57,6 +58,7 @@ export function CaseWork({ id }: { id: number }) {
     >
       {claimFirst && claims}
       <CasePanel item={item} withGold={!claimFirst} />
+      <CaseReports caseId={item.id} />
       {item.shipment && <ShipmentPickupChecks number={item.shipment.number} />}
       {!claimFirst && claims}
       {item.charge && <ChargePanel charge={item.charge} isMine={item.charge.userId === me.id} />}

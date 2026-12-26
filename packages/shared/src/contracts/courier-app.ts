@@ -6,6 +6,7 @@ import { RETURN_REASON_CODES } from "../custody.ts";
 import { PHOTO_LIMITS } from "../photos.ts";
 import { FAILURE_REASON_CODES } from "../shipment.ts";
 import { cashClosingSchema } from "./cash.ts";
+import { ownReportSchema } from "./courier-reports.ts";
 import { CLOSING_NEED_CODES, COURIER_RESULTS, DAY_STATES } from "./couriers.ts";
 import { stopProofSchema } from "./delivery-proof.ts";
 import { amount, governorate, id, instant, optionalText } from "./fields.ts";
@@ -83,7 +84,8 @@ export const courierStopSchema = z.object({
 });
 export type CourierStop = z.infer<typeof courierStopSchema>;
 
-export const missingStopSchema = z.object({
+/** شحنة ليست في قائمته: بُلّغ عن فقدانها، أو أخذها الآن من زميله */
+export const namedStopSchema = z.object({
   number: z.string(),
   recipientName: z.string().nullable(),
 });
@@ -121,10 +123,12 @@ export const courierAppDaySchema = z.object({
   maxVisits: z.number().int(),
   stops: z.array(courierStopSchema),
   /** بُلّغ عن فقدانها ويُبحث عنها. إذا وجدها مسحها */
-  missing: z.array(missingStopSchema),
+  missing: z.array(namedStopSchema),
   /** عدّ نقد هذا اليوم. null قبل أن يعدّه المحاسب */
   cashClosing: ownCashClosingSchema.nullable(),
   errands: courierErrandsSchema,
+  /** بلاغات هذا اليوم، وما لم يُرد عليه من قبله */
+  reports: z.array(ownReportSchema),
 });
 export type CourierAppDay = z.infer<typeof courierAppDaySchema>;
 

@@ -92,6 +92,29 @@ test.describe("المدير", () => {
   });
 });
 
+test.describe("المشرف", () => {
+  test.use({ storageState: MANAGER.session });
+
+  test("مندوب تعطلت مركبته: يرى مكانه ويرد عليه", async ({ page }) => {
+    await page.goto("/couriers");
+    const waiting = page.locator("section").filter({ hasText: "ينتظرون ردك الآن" });
+    await expect(waiting).toContainText("المركبة تعطلت");
+    await expect(waiting.getByRole("link", { name: "موقعه على الخريطة" })).toBeVisible();
+    await shot(page, "courier-reports", true);
+    const file = waiting.getByRole("link", { name: /^القضية/ });
+    const path = await file.getAttribute("href");
+    await waiting.getByRole("button", { name: "اكتب الرد" }).click();
+    await page.getByRole("dialog").getByRole("textbox").fill("يأتيك حسين خلال نصف ساعة");
+    await shot(page, "courier-report-answer");
+    await page.getByRole("button", { name: "أرسل الرد" }).click();
+    await expect(waiting).toHaveCount(0);
+    await page.goto(String(path));
+    const told = page.locator("section").filter({ hasText: "بلاغ المندوب من هاتفه" });
+    await expect(told).toContainText("يأتيك حسين خلال نصف ساعة");
+    await shot(page, "case-courier-report", true);
+  });
+});
+
 test("الزبون لم يصله الرمز: رمز بديل في المكالمة، يكتبه المندوب في هاتفه", async ({
   page,
   playwright,

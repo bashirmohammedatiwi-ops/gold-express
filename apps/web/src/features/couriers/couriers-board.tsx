@@ -9,6 +9,7 @@ import type { WorkBranch } from "@/components/with-branch";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { couriersQuery, useMe } from "@/lib/queries";
 import { courierRowsQuery } from "@/lib/work-queries";
+import { WaitingReports } from "./courier-reports";
 import { CourierBadge } from "./courier-state";
 import { LeavesPanel } from "./leaves-panel";
 import { PayDialog } from "./pay-dialog";
@@ -47,6 +48,7 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
         )
       }
     >
+      {(mayManage || can(me, "cases.decide")) && <WaitingReports branchId={id} />}
       <Panel>
         <div className="p-4">
           <SearchInput label="اسم المندوب" value={search} onChange={setSearch} />

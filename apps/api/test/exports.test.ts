@@ -111,6 +111,7 @@ const MEMBER_FILES: Record<string, string> = {
 };
 const WITHOUT_FILE: Record<string, string> = {
   "/api/pickup-checks": "تنتظر المدير دقائق والمندوب واقف، ثم تبقى في صفحة الشحنة",
+  "/api/courier-reports": "تنتظر رداً الآن وتزول به، وكل بلاغ في سجل قضيته في ملف case",
   "/api/shipments/{number}/pickup-checks": "جزء من صفحة الشحنة، وفيه صورة",
   "/api/merchant-app/handover-work": "ما ينتظر الموظف الآن، ويتغير كل دقيقة",
   "/api/merchant-app/handovers": "كل كشف ينزل من صفحته سنداً",

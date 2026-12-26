@@ -9,6 +9,7 @@ export * from "./changes.ts";
 export * from "./charges.ts";
 export * from "./company-limits.ts";
 export * from "./compensations.ts";
+export * from "./courier-reports.ts";
 export * from "./couriers.ts";
 export * from "./customers.ts";
 export * from "./delivery-codes.ts";

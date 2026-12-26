@@ -518,6 +518,18 @@ enum ClosingNeed {
   static ClosingNeed of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum CourierReportKind {
+  danger('danger', 'حادث أو خطر عليّ'),
+  lost('lost', 'فقدت شحنة'),
+  cash('cash', 'فقدت نقداً'),
+  vehicle('vehicle', 'المركبة تعطلت'),
+  unknown('', '');
+  const CourierReportKind(this.code, this.label);
+  final String code;
+  final String label;
+  static CourierReportKind of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum ClosingAnswer {
   agreed('agreed'),
   recount('recount'),
@@ -1703,7 +1715,7 @@ class CourierDayOffer {
 }
 
 class CourierDay {
-  const CourierDay({required this.at, required this.courierId, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing, required this.errands});
+  const CourierDay({required this.at, required this.courierId, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing, required this.errands, required this.reports});
   factory CourierDay.fromJson(Map<String, dynamic> json) => CourierDay(
     at: json['at'] as String,
     courierId: json['courierId'] as String,
@@ -1718,9 +1730,10 @@ class CourierDay {
     commission: (json['commission'] as num).toInt(),
     maxVisits: (json['maxVisits'] as num).toInt(),
     stops: [for (final one in json['stops'] as List<dynamic>) CourierStop.fromJson(one as Map<String, dynamic>)],
-    missing: [for (final one in json['missing'] as List<dynamic>) MissingStop.fromJson(one as Map<String, dynamic>)],
+    missing: [for (final one in json['missing'] as List<dynamic>) NamedStop.fromJson(one as Map<String, dynamic>)],
     cashClosing: json['cashClosing'] == null ? null : OwnCashClosing.fromJson(json['cashClosing'] as Map<String, dynamic>),
     errands: CourierErrands.fromJson(json['errands'] as Map<String, dynamic>),
+    reports: [for (final one in json['reports'] as List<dynamic>) OwnReport.fromJson(one as Map<String, dynamic>)],
   );
   final String at;
   final String courierId;
@@ -1735,9 +1748,10 @@ class CourierDay {
   final int commission;
   final int maxVisits;
   final List<CourierStop> stops;
-  final List<MissingStop> missing;
+  final List<NamedStop> missing;
   final OwnCashClosing? cashClosing;
   final CourierErrands errands;
+  final List<OwnReport> reports;
 }
 
 class CourierStopAskedAmount {
@@ -1818,9 +1832,9 @@ class CourierStop {
   final CourierStopAskedAmount? askedAmount;
 }
 
-class MissingStop {
-  const MissingStop({required this.number, required this.recipientName});
-  factory MissingStop.fromJson(Map<String, dynamic> json) => MissingStop(
+class NamedStop {
+  const NamedStop({required this.number, required this.recipientName});
+  factory NamedStop.fromJson(Map<String, dynamic> json) => NamedStop(
     number: json['number'] as String,
     recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
   );
@@ -1918,6 +1932,30 @@ class CourierErrands {
   final List<CourierPickup> pickups;
   final List<CourierCount> counts;
   final int taken;
+}
+
+class OwnReport {
+  const OwnReport({required this.requestId, required this.kind, required this.at, required this.number, required this.amount, required this.caseId, required this.hasLocation, required this.answer, required this.answeredByName});
+  factory OwnReport.fromJson(Map<String, dynamic> json) => OwnReport(
+    requestId: json['requestId'] as String,
+    kind: CourierReportKind.of(json['kind'] as String),
+    at: json['at'] as String,
+    number: json['number'] == null ? null : json['number'] as String,
+    amount: json['amount'] == null ? null : (json['amount'] as num).toInt(),
+    caseId: json['caseId'] == null ? null : (json['caseId'] as num).toInt(),
+    hasLocation: json['hasLocation'] as bool,
+    answer: json['answer'] == null ? null : json['answer'] as String,
+    answeredByName: json['answeredByName'] == null ? null : json['answeredByName'] as String,
+  );
+  final String requestId;
+  final CourierReportKind kind;
+  final String at;
+  final String? number;
+  final int? amount;
+  final int? caseId;
+  final bool hasLocation;
+  final String? answer;
+  final String? answeredByName;
 }
 
 class HandoverItem {

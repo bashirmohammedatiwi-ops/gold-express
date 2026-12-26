@@ -18,6 +18,7 @@ import { type CashAlertKind, cashAlerts } from "./cash-alerts.ts";
 import { counted, type Finding, hoursAgo, listed, SHOWN, TOTAL } from "./finding.ts";
 import { lateCounts, latePickups, valueChecks } from "./merchant-alerts.ts";
 import { latePhotos, substituteCodes } from "./proof-alerts.ts";
+import { waitingReports } from "./report-alerts.ts";
 
 /** يومان متتاليان بلا وصول يعنيان خللاً في التوزيع، لا تأخراً عابراً */
 const NOT_REACHED_DAYS = 2;
@@ -113,6 +114,7 @@ export class BranchAlertsService {
       );
 
       const work: Record<Exclude<BranchAlertKind, CashAlertKind>, Finding> = {
+        courier_reports: await waitingReports(tx, branchId),
         day_not_closed: listed(open.filter((row) => (row.day?.day ?? today) < today).map(day)),
         late_trips: await tripsWhere(
           tx,

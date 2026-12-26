@@ -37,6 +37,7 @@ import {
   isShown,
   viewHeld,
 } from "../courier-days/held.ts";
+import { reportsOf } from "../courier-reports/reports.service.ts";
 import { proofsOf } from "../delivery-proof/proof.ts";
 import { errandsOf } from "../handovers/courier-work.ts";
 import { hasResult, type ShipmentRow } from "../shipments/shipment-row.ts";
@@ -93,6 +94,7 @@ export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
     missing: missing.map(({ row: { number, recipientName } }) => ({ number, recipientName })),
     cashClosing: await cashClosingOf(tx, actor, day),
     errands: await errandsOf(tx, courier.id, place.today),
+    reports: await reportsOf(tx, courier.id, day?.startedAt ?? null),
   };
 }
 

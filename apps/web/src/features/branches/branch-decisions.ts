@@ -23,6 +23,7 @@ import {
   Pencil,
   Route,
   Scale,
+  Siren,
   Truck,
   UserRoundX,
   Warehouse,
@@ -50,6 +51,7 @@ const trip = (id: string) => `/trips/${id}`;
 const shipment = (number: string) => `/shipments/${number}`;
 
 const LOOKS: Record<BranchAlertKind, AlertLook> = {
+  courier_reports: { icon: Siren, tone: "bad", action: "ردّ الآن", href: couriers },
   day_not_closed: {
     icon: CalendarX,
     tone: "bad",

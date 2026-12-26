@@ -18,6 +18,7 @@ import { chargesModule } from "./charges/charges.routes.ts";
 import { compensationsModule } from "./compensations/compensations.routes.ts";
 import { courierAppModule } from "./courier-app/courier-app.routes.ts";
 import { courierDaysModule } from "./courier-days/courier-days.routes.ts";
+import { courierReportsModule } from "./courier-reports/courier-reports.routes.ts";
 import { customersModule } from "./customers/customers.routes.ts";
 import { dashboardModule } from "./dashboard/dashboard.routes.ts";
 import { deliveryProofModule } from "./delivery-proof/delivery-proof.routes.ts";
@@ -87,6 +88,7 @@ export const MODULES: readonly Module[] = [
   ledgerChecksModule,
   courierDaysModule,
   courierAppModule,
+  courierReportsModule,
   deliveryProofModule,
   dispatchModule,
   scansModule,

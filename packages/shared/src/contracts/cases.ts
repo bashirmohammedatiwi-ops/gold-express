@@ -20,6 +20,7 @@ export const CASE_OUTCOMES = {
   company_bears: "تحملته الشركة",
   employee_bears: "تحمله الموظف",
   cash_found: "وُجد النقد",
+  counted_short: "عُدّ نقده ناقصاً، وانتقلت إلى قضية النقص",
   cash_returned: "عاد لصاحبه",
   never_collected: "لم يُقبض أصلاً",
   kept_goods: "احتفظ بها من دفع",

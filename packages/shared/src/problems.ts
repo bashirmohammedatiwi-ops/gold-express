@@ -242,6 +242,15 @@ export const PROBLEMS = {
     guide: "سلامة المندوب أولاً، ثم بلاغ رسمي. الشركة تتحمل حتى نتيجة التحقيق.",
     compensates: true,
   },
+  vehicle_broken: {
+    label: "مركبة المندوب تعطلت",
+    group: "customer",
+    desk: "supervisor",
+    allowance: NOW,
+    about: "courier",
+    guide:
+      "أرسل مندوباً آخر يمسح شحناته واحدة واحدة. تبقى بعهدة الأول حتى تُمسح، والنقد يسلّمه بنفسه.",
+  },
   courier_absent: {
     label: "مندوب انقطع", // 26
     group: "customer",
@@ -249,6 +258,16 @@ export const PROBLEMS = {
     allowance: work(2),
     about: "courier",
     guide: "أوقف حسابه واطلبه. بعد 24 ساعة يُقفل حسابه إدارياً، ولا ينتظره التجار.",
+    automatic: true,
+  },
+  cash_lost: {
+    label: "مندوب فقد نقداً",
+    group: "money",
+    desk: "manager",
+    allowance: work(1),
+    about: "courier",
+    guide:
+      "اسمعه وابحث في آخر مكان. الناقص يُعرف عند عدّ نقده، فتنتقل إلى قضية نقص، أو تُغلق إذا وُجد.",
     automatic: true,
   },
   cash_shortage: {

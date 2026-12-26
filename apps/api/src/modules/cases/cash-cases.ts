@@ -1,9 +1,10 @@
 /** فتح قضية بفرق ظهر عند عدّ النقد، وقضية المندوب الذي انقطع */
+import type { CaseKind } from "@dahab/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { cases } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { closeCase, openCase, type Who } from "./case-file.ts";
+import { type CaseRow, closeCase, openCase, type Who } from "./case-file.ts";
 
 interface CashDifference {
   /** ما ظهر فيه الفرق */
@@ -31,6 +32,33 @@ export async function openCashCase(tx: Tx, about: CashDifference): Promise<void>
     value: Math.abs(difference),
   });
 }
+
+/** بلّغ أنه فقد نقداً، ثم عُدّ ما معه: الناقص له قضيته، والمطابق يعني أنه وجده */
+export async function closeLostCash(
+  tx: Tx,
+  actor: Actor,
+  courierId: string,
+  isShort: boolean,
+): Promise<void> {
+  const [row] = await openAbout(tx, courierId, "cash_lost");
+  if (!row) return;
+  await closeCase(tx, row, {
+    outcome: isShort ? "counted_short" : "cash_found",
+    actor,
+    note: null,
+  });
+}
+
+/** قضيته المفتوحة من هذا النوع، مقفلة */
+export const openAbout = (tx: Tx, courierId: string, kind: CaseKind): Promise<CaseRow[]> =>
+  elevated(tx, () =>
+    tx
+      .select()
+      .from(cases)
+      .where(and(eq(cases.kind, kind), eq(cases.heldById, courierId), isNull(cases.closedAt)))
+      .orderBy(cases.id)
+      .for("update"),
+  );
 
 export const isAbsenceOf = (courierId: string) =>
   and(eq(cases.kind, "courier_absent"), eq(cases.heldById, courierId), isNull(cases.closedAt));
