@@ -116,7 +116,8 @@ describe("الشحنة في المخزن", () => {
     await mustAnswer(w.cookies.store, asked.id);
     expect(await latest(number)).toMatchObject({ status: "seen", dueAt: null, mayAnswer: null });
     expect((await answer(w.cookies.store, asked.id)).statusCode).toBe(409);
-    expect((await w.goOut(w.people.courier, number)).ok).toBe(true);
+    // زال المانع، وبقي أن موعدها غداً
+    expect((await w.goOut(w.people.courier, number)).reason).toBe("before_its_date");
   });
 
   test("الطلب المكرر لا يُسجل مرتين، والقيمة نفسها ليست تغييراً", async () => {
@@ -150,7 +151,7 @@ describe("الشحنة في المخزن", () => {
     expect((await ask(number, "note", "شيء")).json().code).toBe("change_not_allowed");
   });
 
-  test("يحتاج سؤال التاجر: تصل الدعم، وتخرج بعد أن يجيب", async () => {
+  test("يحتاج سؤال التاجر: تصل الدعم، ولا يمنعها التغيير بعد أن يجيب", async () => {
     const number = await w.stored();
     const asked = await change(number, "date", tomorrow);
     await mustAnswer(w.cookies.store, asked.id, "holiday");
@@ -159,7 +160,7 @@ describe("الشحنة في المخزن", () => {
     expect((await answer(w.cookies.store, asked.id)).statusCode).toBe(403);
     expect((await answer(support, asked.id)).json().fields.note).toBeDefined();
     await mustAnswer(support, asked.id, null, "قال التاجر: الموعد صحيح، والمحل مفتوح");
-    expect((await w.goOut(w.people.courier, number)).ok).toBe(true);
+    expect((await w.goOut(w.people.courier, number)).reason).toBe("before_its_date");
   });
 
   test("تجاوز المخزن ساعته: يراه مدير الفرع، ولا تُفتح تذكرة", async () => {

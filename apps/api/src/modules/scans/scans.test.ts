@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { MissingItem, ScanSession, TripDetail } from "@dahab/shared";
+import {
+  addDays,
+  isoDayOf,
+  type MissingItem,
+  type ScanSession,
+  type TripDetail,
+} from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 
@@ -311,4 +317,25 @@ test("مفقودة ظهرت في فرع آخر: يعرف من مسحها أنه�
     reason: "other_branch",
     message: expect.stringContaining("مفقودة"),
   });
+});
+
+test("مؤجلة تُمسح قبل موعدها: يُسأل عنها، وتخرج إذا مُسحت ثانية قصداً", async () => {
+  const number = await w.stored();
+  const tomorrow = addDays(isoDayOf(new Date()), 1);
+  await w.owner.query("update shipments set postponed_to = $2 where number = $1", [
+    ...[number, tomorrow],
+  ]);
+  const id = await w.openSession(w.cookies.store, "go_out", { courierId: w.people.courier.id });
+  const scan = async () => (await w.scan(w.cookies.store, id, number)).scan;
+  expect(await scan()).toMatchObject({
+    reason: "before_its_date",
+    message: expect.stringContaining("امسحها ثانية"),
+  });
+  // قرأها القارئ مرتين في لحظتها
+  expect((await scan()).reason).toBe("before_its_date");
+  expect((await w.get(number)).postponedTo).toBe(tomorrow);
+  await w.owner.query("update scans set at = at - interval '5 seconds' where session_id = $1", [
+    id,
+  ]);
+  expect((await scan()).ok).toBe(true);
 });

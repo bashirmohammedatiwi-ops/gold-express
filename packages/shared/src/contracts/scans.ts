@@ -52,6 +52,7 @@ export const SCAN_REFUSALS = {
   day_closed: "أقفل المندوب يومه",
   previous_day_open: "لم يُقفل يوم المندوب السابق",
   elsewhere: "ليست في هذا المخزن حسب السجل",
+  before_its_date: "موعدها لم يأتِ بعد",
   other_store: "لمتجر آخر من متاجر هذا التاجر",
   in_handover: "في كشف آخر ينتظر تأكيد التاجر",
 } as const;
