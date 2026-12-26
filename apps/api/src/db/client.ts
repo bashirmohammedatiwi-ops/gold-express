@@ -75,6 +75,19 @@ export class Db {
     }
   }
 
+  /** متدرب يسلّم شحنة حقيقية، أو موظف يعمل يومه على بيانات وهمية: كلاهما لا يُصلح بعده */
+  async assertTraining(isExpected: boolean): Promise<void> {
+    const { rows } = await this.#pool.query<{ is_training: boolean }>(
+      "select exists (select 1 from training_database) as is_training",
+    );
+    if (onlyRow(rows).is_training === isExpected) return;
+    throw new Error(
+      isExpected
+        ? "TRAINING needs a database made by training:reset, and this is not one"
+        : "this is the training database. Set TRAINING=true, or point DATABASE_URL at the real one",
+    );
+  }
+
   /** يفحص الاتصال أيضاً، فيفشل إذا كانت القاعدة لا ترد */
   async partitionMonthsLeft(): Promise<number> {
     const { rows } = await this.#pool.query<{ months: number }>(

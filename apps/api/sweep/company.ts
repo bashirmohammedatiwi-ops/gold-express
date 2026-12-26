@@ -48,6 +48,7 @@ export const app = await buildApp({
   HOST: "127.0.0.1",
   TRUST_PROXY: "",
   WEBHOOKS_LOCAL: false,
+  TRAINING: false,
   FILES_DIR: FILES,
   PHOTOS_DIR: FILES,
   MESSAGES: "off",

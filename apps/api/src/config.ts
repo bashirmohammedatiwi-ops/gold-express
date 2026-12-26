@@ -36,6 +36,8 @@ const schema = z.object({
   MESSAGES: z.enum(["off", "print"]).default("off"),
   /** للتجربة فقط: يقبل إرسال الإشعارات إلى http://localhost */
   WEBHOOKS_LOCAL: z.stringbool().default(false),
+  /** نسخة التدريب: لا تعمل إلا على قاعدة تدريب، ورسائلها تظهر على الشاشة ولا تُرسل */
+  TRAINING: z.stringbool().default(false),
   /** عنوان الوكيل العكسي وحده. فارغ يعني أن ترويسة X-Forwarded-For تُهمل */
   TRUST_PROXY: z.string().default(""),
 });

@@ -72,6 +72,7 @@ export async function createWorld(modules?: readonly Module[]) {
     HOST: "127.0.0.1",
     TRUST_PROXY: "",
     WEBHOOKS_LOCAL: true,
+    TRAINING: false,
     FILES_DIR: filesDir,
     PHOTOS_DIR: photosDir,
     MESSAGES: "print" as const,

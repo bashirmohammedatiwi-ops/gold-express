@@ -41,6 +41,7 @@ export * from "./shipment-uploads.ts";
 export * from "./shipments.ts";
 export * from "./tickets.ts";
 export * from "./tracking.ts";
+export * from "./training.ts";
 export * from "./transfers.ts";
 export * from "./trips.ts";
 export * from "./users.ts";

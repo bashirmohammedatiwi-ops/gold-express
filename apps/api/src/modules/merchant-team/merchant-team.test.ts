@@ -292,7 +292,7 @@ describe("الدخول", () => {
 
     const off = new MemberLogin(
       w.db,
-      new PhoneCodes(w.db, createMessages({ MESSAGES: "off" }), key, failed),
+      new PhoneCodes(w.db, createMessages({ MESSAGES: "off", TRAINING: false }), key, failed),
     );
     for (const phone of [his, "07899999998"]) {
       await expect(off.askForPassword(phone, meta)).rejects.toMatchObject({ code: "messages_off" });

@@ -29,11 +29,14 @@ import { addShipmentDays } from "./demo/shipment-days.ts";
 import { addTicketScenes } from "./demo/ticket-scenes.ts";
 import { requireEnv } from "./env.ts";
 
-if (process.env.NODE_ENV === "production") throw new Error("seed is for development only");
-
-const PASSWORD = "dahab-demo-2026";
+/** نسخة التدريب على الإنترنت، فكلمة سرها ليست المكتوبة هنا */
+const PASSWORD = process.env.TRAINING_PASSWORD ?? "dahab-demo-2026";
 const DAYS = 10;
 const PER_DAY = 600;
+
+if (process.env.NODE_ENV === "production" && !loadConfig().TRAINING) {
+  throw new Error("seed is for development and training only");
+}
 
 const db = new Db(requireEnv("DATABASE_URL"));
 const owner = new Client({ connectionString: requireEnv("MIGRATION_DATABASE_URL") });

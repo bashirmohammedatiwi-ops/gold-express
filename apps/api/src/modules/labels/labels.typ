@@ -1,5 +1,5 @@
 // ملصق الشحنة 100×150 ملم، ملصق في كل صفحة. البيانات من print-labels.ts
-#let labels = json(bytes(sys.inputs.data))
+#let (brand, labels) = json(bytes(sys.inputs.data))
 
 #set document(title: "ملصقات")
 #set page(width: 100mm, height: 150mm, margin: 4mm)
@@ -60,7 +60,7 @@
     drawing(it.qr, width: 28mm),
   )),
   block(width: 100%, stroke: (top: 0.3mm), inset: (top: 2mm), text(10pt)[
-    ذهب اكسبرس #h(1fr) القطع: #it.pieces #h(1fr) #it.opening
+    #brand #h(1fr) القطع: #it.pieces #h(1fr) #it.opening
   ]),
 )
 

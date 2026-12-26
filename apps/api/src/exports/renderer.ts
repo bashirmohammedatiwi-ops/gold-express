@@ -14,10 +14,19 @@ export interface RenderedFile {
 }
 
 export class Renderer {
+  readonly #isTraining: boolean;
   readonly #turns = new Turns(MAX_WAITING, "تنزيلات كثيرة الآن. حاول بعد دقيقة");
 
+  constructor(isTraining = false) {
+    this.#isTraining = isTraining;
+  }
+
   render(document: ExportDocument, format: ExportFormat): Promise<RenderedFile> {
-    return this.#turns.take(() => renderAll(document, format));
+    // سند من نسخة التدريب لا يُظن حقيقياً بعد طباعته
+    const shown = this.#isTraining
+      ? { ...document, title: `تدريب، بلا قيمة: ${document.title}` }
+      : document;
+    return this.#turns.take(() => renderAll(shown, format));
   }
 }
 

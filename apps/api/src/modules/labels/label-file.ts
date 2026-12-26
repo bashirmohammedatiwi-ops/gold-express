@@ -13,6 +13,7 @@ export async function sendLabels(reply: FastifyReply, labels: readonly Label[], 
     inWorker(new URL("./labels.worker.ts", import.meta.url), {
       labels,
       trackingBase: trackingBase(config),
+      isTraining: config.TRAINING,
     }),
   );
   return reply

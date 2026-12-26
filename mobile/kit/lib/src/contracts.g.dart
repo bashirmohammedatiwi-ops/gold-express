@@ -2447,6 +2447,18 @@ class PartnerAsk {
   final String askedAt;
 }
 
+class TrainingMessage {
+  const TrainingMessage({required this.phone, required this.text, required this.at});
+  factory TrainingMessage.fromJson(Map<String, dynamic> json) => TrainingMessage(
+    phone: json['phone'] as String,
+    text: json['text'] as String,
+    at: json['at'] as String,
+  );
+  final String phone;
+  final String text;
+  final String at;
+}
+
 class KeyList {
   const KeyList({required this.keys, required this.asks, required this.guideUrl});
   factory KeyList.fromJson(Map<String, dynamic> json) => KeyList(

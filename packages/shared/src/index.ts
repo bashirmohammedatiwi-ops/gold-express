@@ -70,6 +70,7 @@ export * from "./contracts/shipments.ts";
 export * from "./contracts/store-work.ts";
 export * from "./contracts/tickets.ts";
 export * from "./contracts/tracking.ts";
+export * from "./contracts/training.ts";
 export * from "./contracts/transfers.ts";
 export * from "./contracts/trips.ts";
 export * from "./contracts/users.ts";

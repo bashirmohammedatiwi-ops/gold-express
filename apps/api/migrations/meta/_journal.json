@@ -484,6 +484,13 @@
       "when": 1798304193960,
       "tag": "0068_fresh_big_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798310648491,
+      "tag": "0069_training_database",
+      "breakpoints": true
     }
   ]
 }

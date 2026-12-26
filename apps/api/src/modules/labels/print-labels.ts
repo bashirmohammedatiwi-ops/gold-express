@@ -20,8 +20,13 @@ const printed = (label: Label, trackingBase: string) => ({
   opening: label.allowOpen ? "يُسمح بالفتح" : "بلا فتح",
 });
 
-export const printLabels = (labels: readonly Label[], trackingBase: string): Buffer =>
-  compileTypst(
-    new URL("./labels.typ", import.meta.url),
-    labels.map((label) => printed(label, trackingBase)),
-  );
+export interface LabelSheet {
+  labels: readonly Label[];
+  trackingBase: string;
+  isTraining: boolean;
+}
+export const printLabels = ({ labels, trackingBase, isTraining }: LabelSheet): Buffer =>
+  compileTypst(new URL("./labels.typ", import.meta.url), {
+    brand: isTraining ? "تدريب، لا تُوصّل" : "ذهب اكسبرس",
+    labels: labels.map((label) => printed(label, trackingBase)),
+  });

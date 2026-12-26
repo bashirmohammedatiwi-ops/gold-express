@@ -50,6 +50,7 @@ async function registerPlugins(app: App) {
 export async function buildApp(config: Config, modules: readonly Module[] = MODULES) {
   const db = new Db(config.DATABASE_URL, config.DB_POOL_SIZE);
   await db.assertLimitedAccount();
+  await db.assertTraining(config.TRAINING);
   const sessions = new SessionsService(db);
   const app = createServer(config);
   app.decorate("sessions", sessions);
@@ -58,7 +59,7 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   app.decorateRequest("memberAuth", null);
 
   const files = new FileStore(config.FILES_DIR);
-  const renderer = new Renderer();
+  const renderer = new Renderer(config.TRAINING);
   const exporter = new Exporter(db, renderer);
   const preparer = new Preparer(db, exporter, renderer, files);
   const background = new Background();
