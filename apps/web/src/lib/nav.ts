@@ -12,6 +12,7 @@ import {
   PhoneCall,
   Route,
   ScanBarcode,
+  ShieldAlert,
   SlidersHorizontal,
   Store,
   Truck,
@@ -21,8 +22,11 @@ import {
 } from "lucide-react";
 import {
   BOX_TABS,
+  CASE_TABS,
+  FOLLOW_TABS,
   MONEY_TABS,
   MOVES_BRANCHES,
+  PROBLEM_TABS,
   SEES_CASH,
   SEES_PAYOUTS,
   type Tab,
@@ -95,6 +99,21 @@ const money: Section = {
   covers: paths(MONEY_TABS),
 };
 
+const followUp: Section = {
+  href: "/follow-ups",
+  label: "المتابعة",
+  icon: Headset,
+  needsAny: ["shipments.follow_up", "tickets.work", "audit.read"],
+  covers: [...paths(FOLLOW_TABS), "/support"],
+};
+const cases: Section = {
+  href: "/cases",
+  label: "القضايا",
+  icon: ShieldAlert,
+  needsAny: ["shipments.read"],
+  covers: paths(CASE_TABS),
+};
+
 /**
  * أربع قوائم بترتيب التصميم، وفيها الأقسام المبنية فقط. قسم جديد يعني سطراً هنا.
  * هذا للترتيب لا للحماية: المنع الحقيقي في السيرفر.
@@ -116,7 +135,8 @@ const COMPANY: readonly Section[] = [
     needsAny: ["shipments.read"],
     covers: IN_STORE,
   },
-  problems,
+  followUp,
+  cases,
   money,
   merchants,
   team,
@@ -230,11 +250,27 @@ function menuOf(me: Me["user"]): readonly Section[] {
   return worksInStore(me) ? STORE : BRANCH;
 }
 
-/** قسم المال يُفتح على أول شاشة يراها صاحبه: من يعدّ لا يرى «أين النقد» */
+/** يُفتح القسم على أول شاشة يراها صاحبه: من يعدّ لا يرى «أين النقد»، والمدقق لا يأخذ مهمة متابعة */
+const FIRST_OF = new Map([
+  [money, MONEY_TABS],
+  [followUp, FOLLOW_TABS],
+]);
 export const sectionsOf = (me: Me["user"]): Section[] =>
-  permitted(me, me.isMoving ? [moving, ...menuOf(me)] : menuOf(me)).map((section) =>
-    section === money ? { ...money, href: tabsOf(me, MONEY_TABS)[0]?.href ?? money.href } : section,
-  );
+  permitted(me, me.isMoving ? [moving, ...menuOf(me)] : menuOf(me)).map((section) => ({
+    ...section,
+    href: tabsOf(me, FIRST_OF.get(section) ?? [])[0]?.href ?? section.href,
+  }));
+
+/** القسم المفتوح من قسمَي المشاكل، باسمه في قائمة القارئ */
+export function problemsAt(
+  me: Me["user"],
+  pathname: string,
+): { title: string; tabs: readonly Tab[] } {
+  if (menuOf(me) !== COMPANY) return { title: problems.label, tabs: PROBLEM_TABS };
+  return isInSection(pathname, cases)
+    ? { title: cases.label, tabs: CASE_TABS }
+    : { title: followUp.label, tabs: FOLLOW_TABS };
+}
 
 const isUnder = (pathname: string, href: string): boolean =>
   pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));

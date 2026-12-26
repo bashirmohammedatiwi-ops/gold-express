@@ -12,7 +12,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import { Dot, FilterSelect, ListState, LoadMore, Panel, Row, Rows, Toggle } from "@/components/ui";
-import { ProblemTabs } from "@/features/cases/problem-tabs";
+import { ProblemTabs, useProblems } from "@/features/cases/problem-tabs";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
 import { ticketCountsQuery, ticketsQuery } from "@/lib/work-queries";
@@ -30,6 +30,7 @@ const EMPTY: Record<TicketView, string> = {
 
 /** كل التذاكر بحسب على من الدور. الأقرب موعداً أولاً */
 export function TicketList() {
+  const { title } = useProblems();
   const [filters, setFilters] = useFilters("view", "branchId", "topic");
   const { branchId, topic } = filters;
   const { data: counts } = useQuery(ticketCountsQuery(branchId));
@@ -40,7 +41,7 @@ export function TicketList() {
   return (
     <Page
       work
-      title="المشاكل"
+      title={title}
       description={counts && summaryOf(counts)}
       header={<ProblemTabs />}
       download={{ name: "tickets", filters: shown }}

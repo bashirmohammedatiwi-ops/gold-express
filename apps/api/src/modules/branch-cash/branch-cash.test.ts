@@ -160,7 +160,7 @@ describe("إقفال يوم الفرع", () => {
     const ofBasra = async () =>
       (await board()).find(({ id }) => id === w.basra.id)?.isYesterdayClosed;
     await w.owner.query("delete from branch_days");
-    expect(await unclosed(treasurerCookie)).toEqual({ count: 0, first: null });
+    expect(await unclosed(treasurerCookie)).toMatchObject({ count: 0, first: [] });
     expect(await ofBasra()).toBeNull();
 
     const yesterday = dayBefore(workingDay());
@@ -169,10 +169,14 @@ describe("إقفال يوم الفرع", () => {
       [yesterday, w.basra.id],
     );
     expect(await unclosed(treasurerCookie)).toEqual({
-      count: 1,
-      first: { id: w.basra.id, name: w.basra.name },
+      ...{ day: yesterday, count: 1 },
+      first: [{ id: w.basra.id, name: w.basra.name }],
     });
     expect(await ofBasra()).toBe(false);
+    const alone = await w.must<BranchBoard>(
+      ...([treasurerCookie, "GET", "/api/overview/branches?show=unclosed"] as const),
+    );
+    expect(alone.items.map(({ id }) => id)).toEqual([w.basra.id]);
     // ويسبق في اللوحة من عنده شحنات متأخرة
     expect((await board())[0]?.id).toBe(w.basra.id);
     expect(await unclosed(w.cookies.store)).toBeNull();
@@ -181,7 +185,7 @@ describe("إقفال يوم الفرع", () => {
     await putInBox(w, cashier.id, w.basra.id, 100_000);
     await check(100_000);
     expect((await closeDay()).statusCode).toBe(200);
-    expect(await unclosed(treasurerCookie)).toEqual({ count: 0, first: null });
+    expect(await unclosed(treasurerCookie)).toMatchObject({ count: 0, first: [] });
     expect(await ofBasra()).toBe(true);
   });
 

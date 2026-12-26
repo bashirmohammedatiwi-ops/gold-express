@@ -35,6 +35,7 @@ import { branchBoardQuery, overviewQuery, useMe } from "@/lib/queries";
 
 const SHOW: Record<BranchFilter, string> = {
   all: "الكل",
+  unclosed: "لم تُقفل",
   late: "فيها متأخر",
   headless: "بلا مدير",
   stopped: "متوقفة",
@@ -107,7 +108,10 @@ export default function BranchesPage() {
             if (filters.page) setFilters({ page: "" });
           }}
         />
-        {BRANCH_FILTERS.map((key) => (
+        {/* من لا يرى نقد الفروع لا يعرف ما أُقفل، فلا يُعرض له صفر */}
+        {BRANCH_FILTERS.filter(
+          (key) => key !== "unclosed" || show === key || (data?.counts.unclosed ?? 0) > 0,
+        ).map((key) => (
           <Toggle
             key={key}
             pressed={show === key}

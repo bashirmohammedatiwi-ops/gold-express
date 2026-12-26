@@ -24,6 +24,7 @@ import type { DashboardService } from "./dashboard.service.ts";
 const SHOWN = {
   all: undefined,
   late: "فيها شحنات متأخرة",
+  unclosed: "لم تُقفل",
   headless: "بلا مدير",
   stopped: "متوقفة",
 };

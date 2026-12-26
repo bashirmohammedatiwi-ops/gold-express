@@ -72,7 +72,8 @@ export const STORE_TABS: readonly Tab[] = [
   { href: "/scans", label: "سجل المسح", needsAny: ["branches.read"] },
   { href: "/stations", label: "المحطات", needsAny: ["branches.read"] },
 ];
-export const PROBLEM_TABS: readonly Tab[] = [
+/** عند الإدارة قسمان، وفي الفرع قسم واحد اسمه «المشاكل» */
+export const FOLLOW_TABS: readonly Tab[] = [
   { href: "/follow-ups", label: "المتابعة", needsAny: ["shipments.follow_up"] },
   { href: "/tickets", label: "الدعم", needsAny: ["tickets.work", "audit.read"] },
   {
@@ -80,6 +81,8 @@ export const PROBLEM_TABS: readonly Tab[] = [
     label: "التغييرات",
     needsAny: ["shipments.follow_up", "shipments.store", "audit.read"],
   },
+];
+export const CASE_TABS: readonly Tab[] = [
   { href: "/cases", label: "القضايا", needsAny: ["shipments.read"] },
   {
     href: "/compensations",
@@ -92,6 +95,7 @@ export const PROBLEM_TABS: readonly Tab[] = [
     needsAny: ["differences.decide", "cash.receive", "money.read"],
   },
 ];
+export const PROBLEM_TABS: readonly Tab[] = [...FOLLOW_TABS, ...CASE_TABS];
 export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants", label: "التجار", needsAny: ["merchants.read"] },
   { href: "/agreements", label: "الأسعار المتفق عليها", needsAny: ["prices.read"] },

@@ -83,6 +83,9 @@ function regionRates(active: Branch[], days: Awaited<ReturnType<typeof daysOf>>)
   return [...rates.values()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
 }
 
+/** ما يتسع له سطر القرار من أسماء الفروع */
+const NAMED = 3;
+
 export class DashboardService {
   readonly #db: Db;
 
@@ -110,7 +113,9 @@ export class DashboardService {
         .map((b) => ({ id: b.id, name: b.name, late: standings.get(b.id)?.late ?? 0 }))
         .reduce((a, b) => (b.late > a.late ? b : a), { id: 0, name: "", late: 0 });
       const headless = active.filter((b) => b.managerName === null);
-      const unclosed = await unclosedOf(tx, actor, days, dayToClose(day));
+      const closingDay = dayToClose(day);
+      const unclosed = await unclosedOf(tx, actor, days, closingDay);
+      const open = active.filter(({ id }) => unclosed?.get(id));
       const level: Actor = branchId
         ? { ...actor, scope: "branch", branchId }
         : regionId
@@ -129,7 +134,11 @@ export class DashboardService {
         regions: regionRates(active, onDay(days, day)),
         mostLate: worst.late > 0 ? worst : null,
         withoutManager: countOf(headless),
-        unclosed: unclosed && countOf(active.filter(({ id }) => unclosed.get(id))),
+        unclosed: unclosed && {
+          day: closingDay,
+          count: open.length,
+          first: open.slice(0, NAMED).map(({ id, name }) => ({ id, name })),
+        },
         team: can(actor, "users.read") ? await this.#team(tx, actor, level) : null,
       };
     });
@@ -189,6 +198,7 @@ export class DashboardService {
       type Item = (typeof items)[number];
       const belongs: Record<BranchFilter, (item: Item) => boolean> = {
         all: () => true,
+        unclosed: (item) => item.isActive && item.isYesterdayClosed === false,
         late: (item) => item.late > 0,
         headless: (item) => item.isActive && item.managerName === null,
         stopped: (item) => !item.isActive,
@@ -201,6 +211,7 @@ export class DashboardService {
         total: shown.length,
         counts: {
           all: count("all"),
+          unclosed: count("unclosed"),
           late: count("late"),
           headless: count("headless"),
           stopped: count("stopped"),

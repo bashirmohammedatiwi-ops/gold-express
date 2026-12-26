@@ -1,4 +1,13 @@
-import { SectionTabs } from "@/components/section-tabs";
-import { PROBLEM_TABS } from "@/lib/nav-tabs";
+"use client";
 
-export const ProblemTabs = () => <SectionTabs label="شاشات المشاكل" tabs={PROBLEM_TABS} />;
+import { usePathname } from "next/navigation";
+import { SectionTabs } from "@/components/section-tabs";
+import { problemsAt } from "@/lib/nav";
+import { useMe } from "@/lib/queries";
+
+export const useProblems = () => problemsAt(useMe(), usePathname());
+
+export function ProblemTabs() {
+  const { title, tabs } = useProblems();
+  return <SectionTabs label={`شاشات ${title}`} tabs={tabs} />;
+}

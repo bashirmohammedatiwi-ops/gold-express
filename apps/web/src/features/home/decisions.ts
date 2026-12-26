@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { TileTone } from "@/components/ui";
 import { exportRequestsQuery } from "@/lib/file-queries";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, isoDate, namedDay } from "@/lib/format";
 import { agreementCountsQuery, useMe } from "@/lib/queries";
 import { useMoneyDecisions } from "./money-decisions";
 import { useWaiting } from "./use-waiting";
@@ -44,17 +44,28 @@ export function useDecisions(data: Overview, branchId: string | number): Decisio
 
 /** نقد يوم انتهى ولم يُجرد ولم يعتمده أحد */
 function aboutClosing({ unclosed }: Overview): Decision[] {
-  if (!unclosed?.first) return [];
-  const { count, first } = unclosed;
+  const [branch] = unclosed?.first ?? [];
+  if (!unclosed || !branch) return [];
+  const { count, first, day } = unclosed;
+  // قبل السادسة صباحاً لم ينتهِ يوم أمس بعد، فالسؤال عن الذي قبله
+  const when = day === isoDate(-1) ? "أمس" : `يوم ${namedDay(day)}`;
+  const names = first.map(({ name }) => name).join("، ");
   return [
     {
       key: "unclosed",
       icon: LockOpen,
       tone: "bad",
-      title: count === 1 ? `${first.name} لم يُقفل أمس` : `فروع لم تُقفل أمس: ${formatNumber(count)}`,
-      detail: "عمل فيها المندوبون، ونقدها لم يُجرد ولم يُعتمد",
+      ...(count === 1
+        ? {
+            title: `${branch.name} لم يُقفل ${when}`,
+            detail: "عمل فيه المندوبون، ونقده لم يُجرد ولم يُعتمد",
+          }
+        : {
+            title: `فروع لم تُقفل ${when}: ${formatNumber(count)}`,
+            detail: count > first.length ? `${names}، وغيرها` : names,
+          }),
       action: "راجعها",
-      href: count === 1 ? `/branch-days?branchId=${first.id}` : "/branch-days",
+      href: count === 1 ? `/branch-days?branchId=${branch.id}` : "/branches?show=unclosed",
     },
   ];
 }

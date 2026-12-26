@@ -61,8 +61,10 @@ export const overviewSchema = z.object({
   ),
   mostLate: named.extend({ late: z.number().int() }).nullable(),
   withoutManager: z.object({ count: z.number().int(), first: named.nullable() }),
-  /** عملت أمس ولم تُقفل يومها. null لمن لا يرى نقد الفروع */
-  unclosed: z.object({ count: z.number().int(), first: named.nullable() }).nullable(),
+  /** عملت في day ولم تُقفله، وأسماء أولها. null لمن لا يرى نقد الفروع */
+  unclosed: z
+    .object({ day: z.string(), count: z.number().int(), first: z.array(named) })
+    .nullable(),
   /** لمن يحق له رؤية الفريق فقط */
   team: z
     .object({
@@ -77,7 +79,7 @@ export const overviewSchema = z.object({
 });
 export type Overview = z.infer<typeof overviewSchema>;
 
-export const BRANCH_FILTERS = ["all", "late", "headless", "stopped"] as const;
+export const BRANCH_FILTERS = ["all", "unclosed", "late", "headless", "stopped"] as const;
 export type BranchFilter = (typeof BRANCH_FILTERS)[number];
 export const branchBoardQuery = z.object({
   ...dayFilters,

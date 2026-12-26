@@ -11,8 +11,21 @@ test.describe("الإدارة العامة", () => {
     await expect(page.getByRole("region", { name: "لوحات الأقسام" })).toContainText("المتابعة");
     await shot(page, "home-company", true);
 
+    // المتابعة والقضايا قسمان عند الإدارة، ولكل واحد شاشاته
+    await openSection(page, "المتابعة");
+    await expect(page.getByRole("heading", { name: "المتابعة", level: 1 })).toBeVisible();
+    await openSection(page, "القضايا");
+    await expect(page.getByRole("heading", { name: "القضايا", level: 1 })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "شاشات القضايا" })).not.toContainText(
+      "الدعم",
+    );
+    await shot(page, "cases-company");
+
     await openSection(page, "الفروع");
     await expect(page.locator("tbody tr")).toHaveCount(18);
+    await page.getByRole("button", { name: /^لم تُقفل/ }).click();
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await page.getByRole("button", { name: /^الكل/ }).click();
     await shot(page, "branches");
     await page.getByRole("button", { name: "فرع جديد" }).click();
     const dialog = page.getByRole("dialog");
