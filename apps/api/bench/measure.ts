@@ -11,6 +11,7 @@ import { measureMoney } from "./money.ts";
 import { measureProblems } from "./problems.ts";
 import { measureScanning } from "./scanning.ts";
 import { measureScreens } from "./screens.ts";
+import { measureTracking } from "./tracking.ts";
 
 await measureScreens();
 await measureMerchantApp();
@@ -19,6 +20,7 @@ await measureProblems();
 await measureAdvances();
 await measureHandovers();
 await measureLink();
+await measureTracking();
 await measureScanning();
 
 const { rows: size } = await owner.query<Record<string, string>>(
