@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CUSTOMER_SERVICE, OWNER, Phone } from "./phone.ts";
+import { CUSTOMER_SERVICE, OWNER, Phone, storedFor } from "./phone.ts";
 
 test("خدمة الزبائن تقيّم الجواب وتبلّغ عن شحنة، ولا ترى مبلغ التعويض", async ({ browser }) => {
   const service = await Phone.signedIn(browser, CUSTOMER_SERVICE);
@@ -29,7 +29,7 @@ test("صاحب الحساب يصوّر بضاعة وصلت تالفة، وتظه
   const owner = await Phone.signedIn(browser, OWNER);
   await owner.tap("المساعدة");
   await owner.tap(/^شحنة/);
-  await owner.tap(/مع المندوب|في المخزن/);
+  await owner.tap(storedFor("أم علي"));
   await owner.tap("وصلت تالفة");
   await owner.shot("problem-photos");
   await owner.choosesPhoto("صوّر", "box.jpg");

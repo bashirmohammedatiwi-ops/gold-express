@@ -14,6 +14,9 @@ export const ACCOUNTANT = "07700000024";
 export const CUSTOMER_SERVICE = "07700000025";
 const PASSWORD = "dahab-demo-2026";
 
+/** شحنة في المخزن باسم زبونها. لكل اختبار زبون، فلا يفتح واحد ما غيّره غيره */
+export const storedFor = (name: string) => new RegExp(`${name}[\\s\\S]*في المخزن`);
+
 const codesTo = (phone: string): string[] =>
   readFileSync(MESSAGES_FILE, "utf8")
     .split("\n")
