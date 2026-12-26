@@ -66,15 +66,7 @@ await addHandoverScenes(db, company, parcels, merchantIds);
 const photos = new FileStore(loadConfig().PHOTOS_DIR);
 await addHelpScenes(db, photos, company, merchantIds);
 await addCustomerScenes(db, first.id, mainStore.id, company);
-// ثلاثة الأخيرة لها طلبات استلام في المشهد السابق
-const [asking] = merchantIds.slice(1, -3);
-await addCourierScene(
-  db,
-  company,
-  parcels,
-  { delivering: merchantIds.at(-1) ?? first.id, asking: asking ?? first.id },
-  PASSWORD,
-);
+await addCourierScene(db, company, parcels, merchantIds.at(-1) ?? first.id, PASSWORD);
 
 await owner.end();
 await db.close();

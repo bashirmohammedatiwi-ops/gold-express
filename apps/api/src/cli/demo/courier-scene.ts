@@ -1,6 +1,7 @@
 /** مندوب خرج المخزن قائمته ولم يوافق عليها بعد، ليُجرَّب به تطبيقه من أول اليوم */
 import { pickupTimes } from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
+import { merchants } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { hashPassword } from "../../lib/crypto.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
@@ -21,33 +22,34 @@ const LIST: Omit<ParcelLine, "phone">[] = [
   { name: "سجاد ماجد", area: "حي الجامعة", address: "الفرع الأول", amount: 47_000 },
   { name: "تبارك علي", area: "حي الجامعة", address: "خلف السوق", amount: 30_000 },
 ];
-/** جهّزها تاجر آخر وطلب مندوباً، والطلب عنده */
+/** جهّزها تاجر يتصل بنا وطلب مندوباً، والطلب عنده */
 const READY: Pick<ParcelLine, "name" | "amount">[] = [
   { name: "نبأ حسن", amount: 35_000 },
   { name: "علي رعد", amount: 28_000 },
   { name: "شهد باسم", amount: 61_000 },
 ];
 
-interface Merchants {
-  /** صاحب القائمة التي معه */
-  delivering: number;
-  asking: number;
-}
-
 export async function addCourierScene(
   db: Db,
   { people, najaf }: DemoCompany,
   parcels: DemoParcels,
-  { delivering, asking }: Merchants,
+  /** صاحب القائمة التي معه */
+  delivering: number,
   password: string,
 ): Promise<void> {
   const passwordHash = await hashPassword(password);
-  const courier = await db.asSystem((tx) =>
-    addDemoUser(tx, {
+  const { courier, asking } = await db.asSystem(async (tx) => {
+    const courier = await addDemoUser(tx, {
       ...{ fullName: "حسين كاظم الجبوري", phone: PHONE, role: "courier" },
       ...{ scope: "branch", branchId: najaf.id, passwordHash },
-    }),
-  );
+    });
+    const [asking] = await tx
+      .insert(merchants)
+      .values({ name: "خياطة الكوفة", phone: "07829000001", branchId: najaf.id, allowOpen: true })
+      .returning();
+    if (!asking) throw new Error("no merchant for the demo pickup");
+    return { courier, asking: asking.id };
+  });
   for (const [index, line] of LIST.entries()) {
     const phone = `0770555040${index}`;
     const number = await parcels.create(

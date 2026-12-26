@@ -58,6 +58,7 @@ export async function addMoneyScenes(
   await addDifference(scene);
   await addTransfers(scene);
   await addPayouts(scene, merchantIds);
+  await setRules(scene);
   await addExpenses(scene);
   await addFlag(scene);
   await addEarlyPay(scene, merchantIds);
@@ -145,6 +146,12 @@ const accountantOf = (db: Db, merchantId: number): Promise<Member> =>
     return accountant;
   });
 
+/** أرقام النجف تناسب أياماً عشرة: لا يبلغ تاجر مئة شحنة، ولا يبلغ حقه مليونين في كل ساعة */
+async function setRules({ db, admin, najafId }: Scene): Promise<void> {
+  const rules = { advanceHistory: 30, payoutLimit: 1_000_000 };
+  await new WorkRulesService(db).set(admin, { branchId: najafId, rules, daysOff: null }, META);
+}
+
 async function addExpenses({ db, manager, cashier, najafId }: Scene): Promise<void> {
   const expenses = new ExpensesService(db);
   const spend = (category: "fuel" | "supplies" | "hospitality", amount: number, text: string) =>
@@ -184,16 +191,10 @@ async function addEarlyPay(scene: Scene, merchantIds: number[]): Promise<void> {
 
 /** مفتوحة هنا للتجربة وحدها: تاجر يسدد سلفته، وآخر ينتظر طلبه الإدارة */
 async function addAdvances(scene: Scene, merchantIds: number[]): Promise<void> {
-  const { db, admin, manager, cashier, najafId } = scene;
+  const { db, admin, manager, cashier } = scene;
   const advances = new AdvancesService(db);
   const [, , , open, requested] = merchantIds;
   if (!open || !requested) throw new Error("demo needs five merchants");
-  // في التجربة عشرة أيام فقط، فلا يبلغ تاجر مئة شحنة
-  await new WorkRulesService(db).set(
-    admin,
-    { branchId: najafId, rules: { advanceHistory: 30 }, daysOff: null },
-    META,
-  );
   await advances.setLimit(admin, COMPANY_LIMIT, META);
   const ask = async (merchantId: number) => {
     await advances.setTerms(admin, merchantId, { ceiling: 3_000_000, note: "تاجر معروف" }, META);
