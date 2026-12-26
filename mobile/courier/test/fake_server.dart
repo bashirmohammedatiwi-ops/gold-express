@@ -15,6 +15,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// صورة حقيقية من نقطة واحدة
+const _pixel =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
 typedef Answer = Object Function(Json body);
 
 class Refusal {
@@ -39,6 +43,9 @@ class Phone {
   /// ما يرسله السيرفر الآن من قائمته
   Json day;
   bool isOffline = false;
+
+  /// null: تُحفظ كل صورة
+  Refusal? photoAnswer;
   final List<(String, Json)> received = [];
 
   final store = PhoneStore(
@@ -57,7 +64,10 @@ class Phone {
   Future<http.Response> _answer(http.Request request) async {
     if (isOffline) throw http.ClientException('no network');
     final call = '${request.method} ${request.url.path.replaceFirst('/api', '')}';
-    final body = request.bodyBytes.isEmpty ? <String, dynamic>{} : jsonDecode(request.body) as Json;
+    final isFile = request.headers['content-type']?.startsWith('image/') ?? false;
+    final body = request.bodyBytes.isEmpty || isFile
+        ? {...request.url.queryParameters}
+        : jsonDecode(request.body) as Json;
     received.add((call, body));
     final answer = answers[call]?.call(body) ?? _usual(call, body);
     if (answer == null) fail('no answer for $call');
@@ -73,12 +83,14 @@ class Phone {
       for (final one in (body['results'] as List).cast<Json>())
         {'requestId': one['requestId'], 'outcome': 'saved', 'message': null},
     ],
+    _ when call.startsWith('PUT /courier-app/photos/') => photoAnswer ?? <String, Object?>{},
     _ => null,
   };
 
   Widget get app => ProviderScope(
     overrides: [
       storeProvider.overrideWithValue(store),
+      takePhotoProvider.overrideWithValue((_) async => TakenPhoto(base64Decode(_pixel))),
       apiProvider.overrideWith(
         (ref) => Api(
           address: 'https://server.test',
@@ -116,7 +128,10 @@ Json stop(
   ...{'pieces': 1, 'allowOpen': true, 'codAmount': amount, 'value': amount, 'visit': 1},
   ...{'isFromBefore': false, 'dayNumber': 1, 'failureReason': null, 'postponedTo': null},
   ...{'postponeUntil': '2026-12-29', 'returnReason': null, 'changes': <Json>[]},
-  'askedAmount': null,
+  ...{
+    'askedAmount': null,
+    'proof': {'need': 'none', 'code': null},
+  },
   ...over,
 };
 

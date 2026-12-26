@@ -20,6 +20,7 @@ class AppField extends StatelessWidget {
     this.isNew = false,
     this.autofocus = false,
     this.lines = 1,
+    this.digits = 6,
     this.onChanged,
     this.onSubmitted,
   });
@@ -36,6 +37,9 @@ class AppField extends StatelessWidget {
 
   /// أكثر من سطر لنص طويل يُلصق أو يُكتب
   final int lines;
+
+  /// طول الرمز
+  final int digits;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmitted;
 
@@ -76,7 +80,7 @@ class AppField extends StatelessWidget {
             },
             inputFormatters: switch (kind) {
               FieldKind.phone => const [DigitsOnly(11)],
-              FieldKind.code => const [DigitsOnly(6)],
+              FieldKind.code => [DigitsOnly(digits)],
               FieldKind.amount => const [DigitsOnly(9, isGrouped: true)],
               FieldKind.count => const [DigitsOnly(3)],
               _ => null,

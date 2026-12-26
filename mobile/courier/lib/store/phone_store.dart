@@ -53,8 +53,27 @@ class Results extends Table {
   TextColumn get message => text().nullable()();
 }
 
+/// ما صوّره عند الزبون. النتيجة تُرسل قبلها، والملف بعدها عندما يسمح الاتصال
+@DataClassName('KeptPhoto')
+class Photos extends Table {
+  TextColumn get id => text()();
+  TextColumn get courierId => text()();
+  TextColumn get number => text()();
+
+  /// النتيجة التي صُورت معها
+  TextColumn get requestId => text()();
+  BlobColumn get content => blob()();
+  DateTimeColumn get takenAt => dateTime()();
+
+  /// وصلت نتيجتها السيرفر، فتُرفع
+  BoolColumn get isDue => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// كل ما يحمله الهاتف. النتيجة تُحفظ هنا أولاً، فلا تضيع مهما حدث للاتصال
-@DriftDatabase(tables: [Accounts, Days, Results])
+@DriftDatabase(tables: [Accounts, Days, Results, Photos])
 class PhoneStore extends _$PhoneStore {
   PhoneStore([QueryExecutor? opened]) : super(opened ?? openPhoneStore());
 
@@ -100,25 +119,45 @@ class PhoneStore extends _$PhoneStore {
           .watch();
 
   /// يسجلها مكان ما رُفض منها قبلها
-  Future<void> record(ResultsCompanion result) => transaction(() async {
-    await (delete(results)..where(
-          (one) =>
-              one.courierId.equalsNullable(result.courierId.value) &
-              one.number.equalsNullable(result.number.value) &
-              one.outcome.equalsValue(ResultOutcome.again),
-        ))
-        .go();
-    await into(results).insert(result.copyWith(requestId: Value(const Uuid().v4())));
-  });
+  Future<void> record(ResultsCompanion result, {List<TakenPhoto> photos = const []}) =>
+      transaction(() async {
+        await (delete(results)..where(
+              (one) =>
+                  one.courierId.equalsNullable(result.courierId.value) &
+                  one.number.equalsNullable(result.number.value) &
+                  one.outcome.equalsValue(ResultOutcome.again),
+            ))
+            .go();
+        final requestId = const Uuid().v4();
+        await into(results).insert(result.copyWith(requestId: Value(requestId)));
+        for (final photo in photos) {
+          await into(this.photos).insert(
+            PhotosCompanion.insert(
+              id: const Uuid().v4(),
+              courierId: result.courierId.value,
+              number: result.number.value,
+              requestId: requestId,
+              content: photo.bytes,
+              takenAt: photo.takenAt ?? result.at.value,
+            ),
+          );
+        }
+      });
 
   /// false إذا انتهت مهلتها
   Future<bool> undo(RecordedResult result, DateTime now) async {
     if (!result.mayUndo(now)) return false;
-    final removed = await (delete(
-      results,
-    )..where((one) => one.id.equals(result.id) & one.outcome.isNull())).go();
-    return removed > 0;
+    return transaction(() async {
+      final removed = await (delete(
+        results,
+      )..where((one) => one.id.equals(result.id) & one.outcome.isNull())).go();
+      if (removed > 0) await _dropPhotosOf(result.requestId);
+      return removed > 0;
+    });
   }
+
+  Future<void> _dropPhotosOf(String requestId) =>
+      (delete(photos)..where((photo) => photo.requestId.equals(requestId))).go();
 
   /// ما انتهت مهلة تراجعه ولم يصل السيرفر، الأقدم أولاً
   Future<List<RecordedResult>> toSend(String courierId, DateTime now) async {
@@ -130,15 +169,45 @@ class PhoneStore extends _$PhoneStore {
     return waiting.takeWhile((one) => !one.mayUndo(now)).take(resultsAtOnce).toList();
   }
 
-  Future<void> keepAnswers(List<CourierResultAnswer> answers) => batch((batch) {
+  Future<void> keepAnswers(List<CourierResultAnswer> answers) => transaction(() async {
     for (final CourierResultAnswer(:requestId, :outcome, :message) in answers) {
-      batch.update(
-        results,
+      await (update(results)..where((one) => one.requestId.equals(requestId))).write(
         ResultsCompanion(outcome: Value(outcome), message: Value(message)),
-        where: (one) => one.requestId.equals(requestId),
+      );
+      // ما يسجله من جديد يصوّره من جديد
+      if (outcome == ResultOutcome.again) await _dropPhotosOf(requestId);
+      await (update(photos)..where((photo) => photo.requestId.equals(requestId))).write(
+        const PhotosCompanion(isDue: Value(true)),
       );
     }
   });
+
+  /// أرقام صور كل نتيجة، تُرسل معها قبل ملفاتها
+  Future<Map<String, List<String>>> photosOf(Iterable<RecordedResult> sent) async {
+    final id = photos.id;
+    final request = photos.requestId;
+    final rows =
+        await (selectOnly(photos)
+              ..addColumns([id, request])
+              ..where(photos.requestId.isIn([for (final one in sent) one.requestId])))
+            .get();
+    final found = <String, List<String>>{};
+    for (final row in rows) {
+      (found[row.read<String>(request)!] ??= []).add(row.read(id)!);
+    }
+    return found;
+  }
+
+  /// التالية وحدها، فلا تُحمل كلها في الذاكرة معاً
+  Future<KeptPhoto?> photoToSend(String courierId) =>
+      (select(photos)
+            ..where((photo) => photo.courierId.equals(courierId) & photo.isDue)
+            ..orderBy([(photo) => OrderingTerm(expression: photo.takenAt)])
+            ..limit(1))
+          .getSingleOrNull();
+
+  Future<void> forgetPhoto(String id) =>
+      (delete(photos)..where((photo) => photo.id.equals(id))).go();
 
   /// قرأ صاحبها ما قيل عنها
   Future<void> dismiss(RecordedResult result) =>

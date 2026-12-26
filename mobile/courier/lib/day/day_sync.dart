@@ -16,6 +16,7 @@ class DaySync extends Notifier<ApiFailure?> {
   late String _courierId;
   Timer? _release;
   Future<void>? _running;
+  Future<void>? _photos;
   bool _isWantedAgain = false;
 
   @override
@@ -49,6 +50,7 @@ class DaySync extends Notifier<ApiFailure?> {
         await _sendResults();
         final day = await _api.get('/courier-app/day');
         if (ref.mounted) await _store.keepDay(_courierId, day);
+        unawaited(_photos ??= _sendPhotos().whenComplete(() => _photos = null));
       } on ApiFailure catch (problem) {
         failure = problem;
       }
@@ -64,12 +66,37 @@ class DaySync extends Notifier<ApiFailure?> {
     }
   }
 
+  /// وحدها إلى جانب غيرها، فصورة تأخرت لا تؤخر نتيجة ولا قائمة
+  Future<void> _sendPhotos() async {
+    while (ref.mounted) {
+      final photo = await _store.photoToSend(_courierId);
+      if (photo == null) return;
+      final KeptPhoto(:id, :number, :content, :takenAt) = photo;
+      try {
+        await _api.upload(
+          '/courier-app/photos/$id',
+          content,
+          mimeType: TakenPhoto(content).mimeType,
+          method: 'PUT',
+          query: {'number': number, 'takenAt': _instant(takenAt)},
+        );
+      } on ApiFailure catch (problem) {
+        // رفضها نهائياً، فلا تنفع إعادتها. وغير ذلك تُعاد في الدورة القادمة
+        if (!const [404, 409, 413, 415, 422].contains(problem.status)) return;
+      }
+      await _store.forgetPhoto(id);
+    }
+  }
+
   /// نتيجة لا يفهمها السيرفر لا توقف ما بعدها: تُرسل كل واحدة وحدها، وترجع إليه وحدها
   Future<List<CourierResultAnswer>> _send(List<RecordedResult> results) async {
+    final photos = await _store.photosOf(results);
     try {
       final answers = await _api.postList('/courier-app/results', {
         'sentAt': _instant(clock.now()),
-        'results': [for (final one in results) one.body],
+        'results': [
+          for (final one in results) {...one.body, 'photos': ?photos[one.requestId]},
+        ],
       });
       return answers.map(CourierResultAnswer.fromJson).toList();
     } on ApiFailure catch (problem) {

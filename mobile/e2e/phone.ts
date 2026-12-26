@@ -25,6 +25,12 @@ const codesTo = (phone: string): string[] =>
     .filter((line) => line.startsWith(`[message to ${phone}]`))
     .map((line) => line.slice(line.indexOf("]")).match(/\d{6}/)?.[0] ?? "");
 
+/** آخر رمز استلام وصل زبوناً، ليقرأه للمندوب */
+export const deliveryCode = (): string =>
+  readFileSync(MESSAGES_FILE, "utf8")
+    .match(/\d{4}(?= رمز استلام)/g)
+    ?.at(-1) ?? "";
+
 type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
 const known = new Map<string, Session>();
 

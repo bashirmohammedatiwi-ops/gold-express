@@ -9,6 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../day/stop_rows.dart';
 import '../day/work_day.dart';
 import 'change_card.dart';
+import 'proof_card.dart';
+import 'proofing.dart';
 import 'record.dart';
 
 /// عند باب الزبون: كم يأخذ منه، ومن هو وأين، وزر واحد باسم المبلغ
@@ -39,10 +41,14 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
     super.dispose();
   }
 
-  void _deliver(WorkStop stop) {
+  Future<void> _deliver(WorkStop stop, TakenPhoto? photo) async {
     if (!_isSettled) return;
-    record(stop, CourierResult.deliver, collected: stop.stop.codAmount);
+    await record(stop, CourierResult.deliver, collected: stop.stop.codAmount, photos: [?photo]);
   }
+
+  /// لا تُحسب محاولة، وتعود الليلة إلى المخزن
+  void _giveUp(WorkStop stop) =>
+      record(stop, CourierResult.failAttempt, reason: FailureReason.noCode);
 
   void _open(String path) => context.go('/day/${widget.number}/$path');
 
@@ -53,18 +59,29 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
       final amount = stop.stop.codAmount;
       final isFree = !stop.isChanged;
       final isOpen = stop.state == StopState.toVisit;
+      final proofing = ref.watch(proofingProvider(stop.number));
+      final missing = proofing.missing(stop.stop.proof.need, stop.stop.proof.code);
+      final wantsPhoto = missing == Missing.codeOrPhoto || missing == Missing.photoToo;
       return AppScreen(
         title: stop.area,
         subtitle: 'بقيت ${day.toVisit.length}',
         onBack: () => context.go('/day'),
         below: _ToTake(amount),
         footer: [
-          if (stop.mayDeliver)
+          if (stop.mayDeliver && wantsPhoto)
+            AppButton(
+              'صوّر التسليم أولاً',
+              icon: LucideIcons.camera,
+              onPressed: isFree ? ref.read(proofingProvider(stop.number).notifier).take : null,
+            )
+          else if (stop.mayDeliver)
             AppButton(
               amount == 0 ? 'سلّمتها، بلا نقد' : 'استلمت ${formatNumber(amount)}',
               kind: ButtonKind.gold,
               icon: LucideIcons.check,
-              onPressed: isFree ? () => _deliver(stop) : null,
+              onPressed: isFree && missing == Missing.nothing
+                  ? () => _deliver(stop, proofing.photo)
+                  : null,
             ),
           if (stop.mayDeliver)
             Row(
@@ -92,10 +109,43 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
           if (!isOpen) _WhyNotOpen(stop),
           if (stop.isChanged) ChangeCard(stop),
           _Customer(stop, maxVisits: day.server.maxVisits),
+          if (proofing.photo case final photo?)
+            _Taken(photo, onRetake: ref.read(proofingProvider(stop.number).notifier).take),
+          if (stop.stop.proof.need != ProofNeed.none &&
+              missing == Missing.nothing &&
+              (proofing.code ?? stop.stop.proof.code) != null)
+            const Notice('الرمز صحيح', tone: Tone.good),
+          if (stop.mayDeliver && isFree && missing != Missing.nothing)
+            ProofCard(
+              stop.number,
+              missing: missing,
+              branchPhone: day.server.branchPhone,
+              onGiveUp: () => _giveUp(stop),
+            ),
           _About(stop.stop, maxVisits: day.server.maxVisits),
         ],
       );
     },
+  );
+}
+
+class _Taken extends StatelessWidget {
+  const _Taken(this.photo, {required this.onRetake});
+  final TakenPhoto photo;
+  final VoidCallback onRetake;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    children: [
+      Row(
+        spacing: 14,
+        children: [
+          PhotoTile(AsyncData(photo.bytes), label: 'صورة التسليم'),
+          const Expanded(child: Text('صورة التسليم', style: Texts.strong)),
+          AppButton('أعدها', kind: ButtonKind.quiet, isSmall: true, onPressed: onRetake),
+        ],
+      ),
+    ],
   );
 }
 

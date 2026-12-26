@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../day/work_day.dart';
 import '../store/phone_store.dart';
+import 'proofing.dart';
 
 /// شاشة تسجل نتيجة: تُحفظ في الهاتف مرة واحدة، ثم يُفتح الزبون التالي وحده
 mixin Recording<W extends ConsumerStatefulWidget> on ConsumerState<W> {
@@ -19,11 +20,13 @@ mixin Recording<W extends ConsumerStatefulWidget> on ConsumerState<W> {
     FailureReason? reason,
     String? postponedTo,
     String? note,
+    List<TakenPhoto> photos = const [],
   }) async {
     if (_isRecorded) return;
     _isRecorded = true;
     final day = ref.read(workDayProvider)!;
     final router = GoRouter.of(context);
+    final scope = ProviderScope.containerOf(context, listen: false);
     await ref
         .read(storeProvider)
         .record(
@@ -40,9 +43,12 @@ mixin Recording<W extends ConsumerStatefulWidget> on ConsumerState<W> {
             postponedTo: Value(postponedTo),
             note: Value(note),
           ),
+          photos: photos,
         );
     final next = day.nextAfter(stop.area, except: stop.number);
+    // انتهى هذا الباب. الرمز الصحيح يعرفه السيرفر إذا تراجع عنها
     router.go(next == null ? '/day' : '/day/${next.number}');
+    scope.invalidate(proofingProvider(stop.number));
   }
 }
 

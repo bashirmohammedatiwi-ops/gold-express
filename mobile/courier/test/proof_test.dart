@@ -1,0 +1,169 @@
+/// ما يثبت التسليم عند الباب: صورة أو رمز، وما يفعله إذا لم يصل الرمز
+library;
+
+import 'package:courier/store/phone_store.dart';
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_server.dart';
+
+Json _needs(String need, {String? code, int amount = 1200000}) => stop(
+  'DX-1',
+  'مصطفى عادل',
+  amount: amount,
+  over: {
+    'proof': {'need': need, 'code': code},
+  },
+);
+
+const _code = 'POST /courier-app/stops/DX-1/code';
+
+void main() {
+  Future<Phone> atDoor(
+    WidgetTester tester,
+    Json one, {
+    Map<String, Answer> answers = const {},
+  }) async {
+    final phone = await openDay(
+      tester,
+      day([one]),
+      answers: {
+        _code: (body) => {'tail': '67'},
+        '$_code/help': (_) => {'ok': true},
+        '$_code/check': (body) => body['code'] == '1234'
+            ? {'need': 'code', 'code': 'customer'}
+            : const Refusal(422, 'invalid', 'راجع ما كتبته', {'code': 'الرمز غير صحيح'}),
+        ...answers,
+      },
+    );
+    await tester.tap(find.text('التالي: مصطفى عادل'));
+    await tester.pumpAndSettle();
+    return phone;
+  }
+
+  Future<void> passUndoTime(WidgetTester tester) async {
+    await tester.pump(undoTime + const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> type(WidgetTester tester, String code) async {
+    await tester.enterText(find.byType(TextField), code);
+    await tester.pumpAndSettle();
+  }
+
+  int photosSent(Phone phone) =>
+      phone.received.where((one) => one.$1.startsWith('PUT /courier-app/photos/')).length;
+  bool isOff(WidgetTester tester, String label) =>
+      tester.widget<AppButton>(find.widgetWithText(AppButton, label)).onPressed == null;
+
+  testWidgets('بلا نقد: الصورة أولاً، وتصل بعد نتيجتها', (tester) async {
+    final phone = await atDoor(tester, _needs('code_or_photo', amount: 0));
+    expect(find.text('سلّمتها، بلا نقد'), findsNothing);
+    await press(tester, 'صوّر التسليم أولاً');
+    expect(find.bySemanticsLabel('صورة التسليم'), findsWidgets);
+    await press(tester, 'سلّمتها، بلا نقد');
+    expect(phone.results, isEmpty);
+    expect(photosSent(phone), 0);
+    await passUndoTime(tester);
+    final [id as String] = phone.results.single['photos'] as List;
+    expect(phone.lastTo('PUT /courier-app/photos/$id')['number'], 'DX-1');
+    expect(await phone.store.photoToSend(courierId), null);
+  });
+
+  testWidgets('صورة لم تُرفع لا تعيد نتيجتها، وتُعاد وحدها في الدورة القادمة', (tester) async {
+    final phone = await atDoor(tester, _needs('code_or_photo', amount: 0));
+    phone.photoAnswer = const Refusal(500, 'internal', 'تعطل السيرفر');
+    await press(tester, 'صوّر التسليم أولاً');
+    await press(tester, 'سلّمتها، بلا نقد');
+    await passUndoTime(tester);
+    expect(photosSent(phone), 1);
+    phone.photoAnswer = null;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(photosSent(phone), 2);
+    expect(phone.results, hasLength(1));
+    expect(await phone.store.photoToSend(courierId), null);
+  });
+
+  testWidgets('تراجع عن التسليم: تذهب صورته معه', (tester) async {
+    final phone = await atDoor(tester, _needs('code_or_photo', amount: 0));
+    await press(tester, 'صوّر التسليم أولاً');
+    await press(tester, 'سلّمتها، بلا نقد');
+    await tester.tap(find.text('تراجع'));
+    await tester.pumpAndSettle();
+    expect(find.text('صوّر التسليم أولاً'), findsOneWidget);
+    await passUndoTime(tester);
+    expect(phone.results, isEmpty);
+    expect(await phone.store.select(phone.store.photos).get(), isEmpty);
+  });
+
+  testWidgets('غالية: لا تُسلَّم قبل الرمز، والخطأ يُكتب تحته', (tester) async {
+    final phone = await atDoor(tester, _needs('code'));
+    expect(find.text('قيمتها عالية، فلا تُسلَّم بلا رمز الزبون'), findsOneWidget);
+    expect(isOff(tester, 'استلمت 1,200,000'), true);
+    await press(tester, 'أرسل الرمز إلى هاتفه');
+    expect(find.text('أُرسل إلى الرقم الذي آخره 67'), findsOneWidget);
+    await type(tester, '9999');
+    expect(find.text('الرمز غير صحيح'), findsOneWidget);
+    await type(tester, '1234');
+    expect(find.text('قيمتها عالية، فلا تُسلَّم بلا رمز الزبون'), findsNothing);
+    expect(find.text('الرمز صحيح'), findsOneWidget);
+    await press(tester, 'استلمت 1,200,000');
+    await passUndoTime(tester);
+    expect(phone.results.single['collected'], 1200000);
+    expect(phone.results.single.containsKey('photos'), false);
+  });
+
+  testWidgets('لم يصل الرمز: مرة ثانية، ثم المتابعة، ثم صاحب المتجر، ثم تعود معه', (tester) async {
+    final phone = await atDoor(tester, _needs('code'));
+    await press(tester, 'أرسل الرمز إلى هاتفه');
+    await press(tester, 'لم يصل؟ أرسله مرة ثانية');
+    expect(phone.countTo(_code), 2);
+    await press(tester, 'ما زال لم يصل، أخبر المتابعة');
+    expect(phone.countTo('$_code/help'), 1);
+    await press(tester, 'هاتفه مغلق، اطلب موافقة التاجر');
+    expect(phone.lastTo(_code), {'to': 'owner'});
+    await press(tester, 'لم ينجح شيء، أعيدها');
+    await passUndoTime(tester);
+    expect(phone.results.single, containsPair('reason', 'no_code'));
+    expect(phone.results.single, containsPair('result', 'fail_attempt'));
+  });
+
+  testWidgets('الرمز البديل وحده لا يكفي، فمعه صورة', (tester) async {
+    await atDoor(
+      tester,
+      _needs('code'),
+      answers: {
+        '$_code/check': (_) => {'need': 'code', 'code': 'substitute'},
+      },
+    );
+    await press(tester, 'أرسل الرمز إلى هاتفه');
+    await type(tester, '5678');
+    expect(find.text('الرمز البديل صحيح. صوّر التسليم معه.'), findsOneWidget);
+    await press(tester, 'صوّر التسليم أولاً');
+    expect(isOff(tester, 'استلمت 1,200,000'), false);
+  });
+
+  testWidgets('بلا إنترنت: تتحقق المتابعة من الرمز بالهاتف، ويحكم السيرفر عند رجوعه', (
+    tester,
+  ) async {
+    final phone = await atDoor(tester, _needs('code'));
+    phone.isOffline = true;
+    await press(tester, 'أرسل الرمز إلى هاتفه');
+    expect(find.text('اتصل بالفرع'), findsOneWidget);
+    await press(tester, 'قالت المتابعة: الرمز صحيح');
+    await press(tester, 'استلمت 1,200,000');
+    phone
+      ..isOffline = false
+      ..answers['POST /courier-app/results'] = (body) => [
+        for (final one in (body['results'] as List).cast<Json>())
+          {
+            ...{'requestId': one['requestId'], 'outcome': 'again'},
+            'message': 'لا تُسلَّم بلا رمز الزبون',
+          },
+      ];
+    await passUndoTime(tester);
+    expect(find.text('سجّل مصطفى عادل من جديد'), findsOneWidget);
+  });
+}

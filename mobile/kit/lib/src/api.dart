@@ -71,15 +71,17 @@ class Api {
   Future<List<Json>> postList(String path, Object body) async =>
       _list(await _send('POST', path, body: body));
 
-  /// الصورة وحدها في الطلب. ومدتها أطول، فالإنترنت قد يكون ضعيفاً
+  /// الصورة وحدها في الطلب. ومدتها أطول، فالإنترنت قد يكون ضعيفاً.
+  /// PUT لصورة اختار الهاتف رقمها، فإعادتها لا تكررها
   Future<Json> upload(
     String path,
     Uint8List bytes, {
     required String mimeType,
+    String method = 'POST',
     Map<String, Object?> query = const {},
   }) async => _object(
     await _send(
-      'POST',
+      method,
       path,
       query: query,
       bytes: bytes,

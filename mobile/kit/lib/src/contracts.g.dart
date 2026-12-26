@@ -13,6 +13,7 @@ const valueNeededAbove = 250000;
 const mostPhotos = 8;
 const photoSide = 1600;
 const resultsAtOnce = 50;
+const codeDigits = 4;
 const passwordMin = 10;
 
 enum MemberPower {
@@ -494,6 +495,27 @@ enum ResultOutcome {
   static ResultOutcome of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum ProofNeed {
+  none('none'),
+  codeOrPhoto('code_or_photo'),
+  codeValue('code'),
+  unknown('');
+  const ProofNeed(this.code);
+  final String code;
+  static ProofNeed of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum CodeWay {
+  customer('customer', 'رمز الزبون'),
+  substitute('substitute', 'رمز بديل من المتابعة'),
+  owner('owner', 'رمز صاحب حساب التاجر'),
+  unknown('', '');
+  const CodeWay(this.code, this.label);
+  final String code;
+  final String label;
+  static CodeWay of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum FailureReason {
   noAnswer('no_answer', 'لا يرد'),
   phoneOff('phone_off', 'الهاتف لا يعمل'),
@@ -507,6 +529,7 @@ enum FailureReason {
   notAvailable('not_available', 'غير متواجد'),
   courierProblem('courier_problem', 'مشكلة مع المندوب'),
   stoppedByMerchant('stopped_by_merchant', 'أوقفها التاجر'),
+  noCode('no_code', 'لم يصل رمز التسليم'),
   unknown('', '');
   const FailureReason(this.code, this.label);
   final String code;
@@ -517,6 +540,7 @@ enum FailureReason {
 enum ReturnReason {
   returnDecided('return_decided', 'تأكد راجعها'),
   needsCase('needs_case', 'تالفة أو محتواها خطأ، ولها قضية'),
+  noCode('no_code', 'لم يصل رمزها، وقيمتها لا تبيت مع المندوب'),
   visitsUsed('visits_used', 'انتهت زياراتها، وتنتظر تأكيد الراجع'),
   highValue('high_value', 'قيمتها فوق ما يبيت مع المندوب'),
   timeOver('time_over', 'انتهت مدة بقائها معه'),
@@ -1621,7 +1645,7 @@ class CourierStopAskedAmount {
 }
 
 class CourierStop {
-  const CourierStop({required this.number, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.changes, required this.askedAmount});
+  const CourierStop({required this.number, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.changes, required this.askedAmount});
   factory CourierStop.fromJson(Map<String, dynamic> json) => CourierStop(
     number: json['number'] as String,
     state: StopState.of(json['state'] as String),
@@ -1639,6 +1663,7 @@ class CourierStop {
     allowOpen: json['allowOpen'] as bool,
     codAmount: (json['codAmount'] as num).toInt(),
     value: (json['value'] as num).toInt(),
+    proof: StopProof.fromJson(json['proof'] as Map<String, dynamic>),
     visit: (json['visit'] as num).toInt(),
     isFromBefore: json['isFromBefore'] as bool,
     dayNumber: (json['dayNumber'] as num).toInt(),
@@ -1665,6 +1690,7 @@ class CourierStop {
   final bool allowOpen;
   final int codAmount;
   final int value;
+  final StopProof proof;
   final int visit;
   final bool isFromBefore;
   final int dayNumber;
@@ -1690,6 +1716,16 @@ class StopChange {
   final String? before;
   final String? after;
   final String? dueAt;
+}
+
+class StopProof {
+  const StopProof({required this.need, required this.code});
+  factory StopProof.fromJson(Map<String, dynamic> json) => StopProof(
+    need: ProofNeed.of(json['need'] as String),
+    code: json['code'] == null ? null : CodeWay.of(json['code'] as String),
+  );
+  final ProofNeed need;
+  final CodeWay? code;
 }
 
 class CourierResultAnswer {

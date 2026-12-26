@@ -1109,17 +1109,446 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
   }
 }
 
+class $PhotosTable extends Photos with TableInfo<$PhotosTable, KeptPhoto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PhotosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _courierIdMeta = const VerificationMeta('courierId');
+  @override
+  late final GeneratedColumn<String> courierId = GeneratedColumn<String>(
+    'courier_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _numberMeta = const VerificationMeta('number');
+  @override
+  late final GeneratedColumn<String> number = GeneratedColumn<String>(
+    'number',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _requestIdMeta = const VerificationMeta('requestId');
+  @override
+  late final GeneratedColumn<String> requestId = GeneratedColumn<String>(
+    'request_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta('content');
+  @override
+  late final GeneratedColumn<Uint8List> content = GeneratedColumn<Uint8List>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _takenAtMeta = const VerificationMeta('takenAt');
+  @override
+  late final GeneratedColumn<DateTime> takenAt = GeneratedColumn<DateTime>(
+    'taken_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isDueMeta = const VerificationMeta('isDue');
+  @override
+  late final GeneratedColumn<bool> isDue = GeneratedColumn<bool>(
+    'is_due',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("is_due" IN (0, 1))'),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, courierId, number, requestId, content, takenAt, isDue];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'photos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<KeptPhoto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('courier_id')) {
+      context.handle(
+        _courierIdMeta,
+        courierId.isAcceptableOrUnknown(data['courier_id']!, _courierIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_courierIdMeta);
+    }
+    if (data.containsKey('number')) {
+      context.handle(_numberMeta, number.isAcceptableOrUnknown(data['number']!, _numberMeta));
+    } else if (isInserting) {
+      context.missing(_numberMeta);
+    }
+    if (data.containsKey('request_id')) {
+      context.handle(
+        _requestIdMeta,
+        requestId.isAcceptableOrUnknown(data['request_id']!, _requestIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_requestIdMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(_contentMeta, content.isAcceptableOrUnknown(data['content']!, _contentMeta));
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('taken_at')) {
+      context.handle(_takenAtMeta, takenAt.isAcceptableOrUnknown(data['taken_at']!, _takenAtMeta));
+    } else if (isInserting) {
+      context.missing(_takenAtMeta);
+    }
+    if (data.containsKey('is_due')) {
+      context.handle(_isDueMeta, isDue.isAcceptableOrUnknown(data['is_due']!, _isDueMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  KeptPhoto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return KeptPhoto(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      courierId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}courier_id'],
+      )!,
+      number: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}number'],
+      )!,
+      requestId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}request_id'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}content'],
+      )!,
+      takenAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}taken_at'],
+      )!,
+      isDue: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_due'],
+      )!,
+    );
+  }
+
+  @override
+  $PhotosTable createAlias(String alias) {
+    return $PhotosTable(attachedDatabase, alias);
+  }
+}
+
+class KeptPhoto extends DataClass implements Insertable<KeptPhoto> {
+  final String id;
+  final String courierId;
+  final String number;
+
+  /// النتيجة التي صُورت معها
+  final String requestId;
+  final Uint8List content;
+  final DateTime takenAt;
+
+  /// وصلت نتيجتها السيرفر، فتُرفع
+  final bool isDue;
+  const KeptPhoto({
+    required this.id,
+    required this.courierId,
+    required this.number,
+    required this.requestId,
+    required this.content,
+    required this.takenAt,
+    required this.isDue,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['courier_id'] = Variable<String>(courierId);
+    map['number'] = Variable<String>(number);
+    map['request_id'] = Variable<String>(requestId);
+    map['content'] = Variable<Uint8List>(content);
+    map['taken_at'] = Variable<DateTime>(takenAt);
+    map['is_due'] = Variable<bool>(isDue);
+    return map;
+  }
+
+  PhotosCompanion toCompanion(bool nullToAbsent) {
+    return PhotosCompanion(
+      id: Value(id),
+      courierId: Value(courierId),
+      number: Value(number),
+      requestId: Value(requestId),
+      content: Value(content),
+      takenAt: Value(takenAt),
+      isDue: Value(isDue),
+    );
+  }
+
+  factory KeptPhoto.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return KeptPhoto(
+      id: serializer.fromJson<String>(json['id']),
+      courierId: serializer.fromJson<String>(json['courierId']),
+      number: serializer.fromJson<String>(json['number']),
+      requestId: serializer.fromJson<String>(json['requestId']),
+      content: serializer.fromJson<Uint8List>(json['content']),
+      takenAt: serializer.fromJson<DateTime>(json['takenAt']),
+      isDue: serializer.fromJson<bool>(json['isDue']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'courierId': serializer.toJson<String>(courierId),
+      'number': serializer.toJson<String>(number),
+      'requestId': serializer.toJson<String>(requestId),
+      'content': serializer.toJson<Uint8List>(content),
+      'takenAt': serializer.toJson<DateTime>(takenAt),
+      'isDue': serializer.toJson<bool>(isDue),
+    };
+  }
+
+  KeptPhoto copyWith({
+    String? id,
+    String? courierId,
+    String? number,
+    String? requestId,
+    Uint8List? content,
+    DateTime? takenAt,
+    bool? isDue,
+  }) => KeptPhoto(
+    id: id ?? this.id,
+    courierId: courierId ?? this.courierId,
+    number: number ?? this.number,
+    requestId: requestId ?? this.requestId,
+    content: content ?? this.content,
+    takenAt: takenAt ?? this.takenAt,
+    isDue: isDue ?? this.isDue,
+  );
+  KeptPhoto copyWithCompanion(PhotosCompanion data) {
+    return KeptPhoto(
+      id: data.id.present ? data.id.value : this.id,
+      courierId: data.courierId.present ? data.courierId.value : this.courierId,
+      number: data.number.present ? data.number.value : this.number,
+      requestId: data.requestId.present ? data.requestId.value : this.requestId,
+      content: data.content.present ? data.content.value : this.content,
+      takenAt: data.takenAt.present ? data.takenAt.value : this.takenAt,
+      isDue: data.isDue.present ? data.isDue.value : this.isDue,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KeptPhoto(')
+          ..write('id: $id, ')
+          ..write('courierId: $courierId, ')
+          ..write('number: $number, ')
+          ..write('requestId: $requestId, ')
+          ..write('content: $content, ')
+          ..write('takenAt: $takenAt, ')
+          ..write('isDue: $isDue')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    courierId,
+    number,
+    requestId,
+    $driftBlobEquality.hash(content),
+    takenAt,
+    isDue,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is KeptPhoto &&
+          other.id == this.id &&
+          other.courierId == this.courierId &&
+          other.number == this.number &&
+          other.requestId == this.requestId &&
+          $driftBlobEquality.equals(other.content, this.content) &&
+          other.takenAt == this.takenAt &&
+          other.isDue == this.isDue);
+}
+
+class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
+  final Value<String> id;
+  final Value<String> courierId;
+  final Value<String> number;
+  final Value<String> requestId;
+  final Value<Uint8List> content;
+  final Value<DateTime> takenAt;
+  final Value<bool> isDue;
+  final Value<int> rowid;
+  const PhotosCompanion({
+    this.id = const Value.absent(),
+    this.courierId = const Value.absent(),
+    this.number = const Value.absent(),
+    this.requestId = const Value.absent(),
+    this.content = const Value.absent(),
+    this.takenAt = const Value.absent(),
+    this.isDue = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PhotosCompanion.insert({
+    required String id,
+    required String courierId,
+    required String number,
+    required String requestId,
+    required Uint8List content,
+    required DateTime takenAt,
+    this.isDue = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       courierId = Value(courierId),
+       number = Value(number),
+       requestId = Value(requestId),
+       content = Value(content),
+       takenAt = Value(takenAt);
+  static Insertable<KeptPhoto> custom({
+    Expression<String>? id,
+    Expression<String>? courierId,
+    Expression<String>? number,
+    Expression<String>? requestId,
+    Expression<Uint8List>? content,
+    Expression<DateTime>? takenAt,
+    Expression<bool>? isDue,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (courierId != null) 'courier_id': courierId,
+      if (number != null) 'number': number,
+      if (requestId != null) 'request_id': requestId,
+      if (content != null) 'content': content,
+      if (takenAt != null) 'taken_at': takenAt,
+      if (isDue != null) 'is_due': isDue,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PhotosCompanion copyWith({
+    Value<String>? id,
+    Value<String>? courierId,
+    Value<String>? number,
+    Value<String>? requestId,
+    Value<Uint8List>? content,
+    Value<DateTime>? takenAt,
+    Value<bool>? isDue,
+    Value<int>? rowid,
+  }) {
+    return PhotosCompanion(
+      id: id ?? this.id,
+      courierId: courierId ?? this.courierId,
+      number: number ?? this.number,
+      requestId: requestId ?? this.requestId,
+      content: content ?? this.content,
+      takenAt: takenAt ?? this.takenAt,
+      isDue: isDue ?? this.isDue,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (courierId.present) {
+      map['courier_id'] = Variable<String>(courierId.value);
+    }
+    if (number.present) {
+      map['number'] = Variable<String>(number.value);
+    }
+    if (requestId.present) {
+      map['request_id'] = Variable<String>(requestId.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<Uint8List>(content.value);
+    }
+    if (takenAt.present) {
+      map['taken_at'] = Variable<DateTime>(takenAt.value);
+    }
+    if (isDue.present) {
+      map['is_due'] = Variable<bool>(isDue.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PhotosCompanion(')
+          ..write('id: $id, ')
+          ..write('courierId: $courierId, ')
+          ..write('number: $number, ')
+          ..write('requestId: $requestId, ')
+          ..write('content: $content, ')
+          ..write('takenAt: $takenAt, ')
+          ..write('isDue: $isDue, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$PhoneStore extends GeneratedDatabase {
   _$PhoneStore(QueryExecutor e) : super(e);
   $PhoneStoreManager get managers => $PhoneStoreManager(this);
   late final $AccountsTable accounts = $AccountsTable(this);
   late final $DaysTable days = $DaysTable(this);
   late final $ResultsTable results = $ResultsTable(this);
+  late final $PhotosTable photos = $PhotosTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [accounts, days, results];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [accounts, days, results, photos];
   @override
   DriftDatabaseOptions get options => const DriftDatabaseOptions(storeDateTimeAsText: true);
 }
@@ -1668,6 +2097,208 @@ typedef $$ResultsTableProcessedTableManager =
       RecordedResult,
       PrefetchHooks Function()
     >;
+typedef $$PhotosTableCreateCompanionBuilder = PhotosCompanion Function({
+  required String id,
+  required String courierId,
+  required String number,
+  required String requestId,
+  required Uint8List content,
+  required DateTime takenAt,
+  Value<bool> isDue,
+  Value<int> rowid,
+});
+typedef $$PhotosTableUpdateCompanionBuilder = PhotosCompanion Function({
+  Value<String> id,
+  Value<String> courierId,
+  Value<String> number,
+  Value<String> requestId,
+  Value<Uint8List> content,
+  Value<DateTime> takenAt,
+  Value<bool> isDue,
+  Value<int> rowid,
+});
+
+class $$PhotosTableFilterComposer extends Composer<_$PhoneStore, $PhotosTable> {
+  $$PhotosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<Uint8List> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get takenAt =>
+      $composableBuilder(column: $table.takenAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDue =>
+      $composableBuilder(column: $table.isDue, builder: (column) => ColumnFilters(column));
+}
+
+class $$PhotosTableOrderingComposer extends Composer<_$PhoneStore, $PhotosTable> {
+  $$PhotosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<Uint8List> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get takenAt =>
+      $composableBuilder(column: $table.takenAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isDue =>
+      $composableBuilder(column: $table.isDue, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PhotosTableAnnotationComposer extends Composer<_$PhoneStore, $PhotosTable> {
+  $$PhotosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => column);
+
+  GeneratedColumn<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => column);
+
+  GeneratedColumn<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get takenAt =>
+      $composableBuilder(column: $table.takenAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDue =>
+      $composableBuilder(column: $table.isDue, builder: (column) => column);
+}
+
+class $$PhotosTableTableManager
+    extends
+        RootTableManager<
+          _$PhoneStore,
+          $PhotosTable,
+          KeptPhoto,
+          $$PhotosTableFilterComposer,
+          $$PhotosTableOrderingComposer,
+          $$PhotosTableAnnotationComposer,
+          $$PhotosTableCreateCompanionBuilder,
+          $$PhotosTableUpdateCompanionBuilder,
+          (KeptPhoto, BaseReferences<_$PhoneStore, $PhotosTable, KeptPhoto>),
+          KeptPhoto,
+          PrefetchHooks Function()
+        > {
+  $$PhotosTableTableManager(_$PhoneStore db, $PhotosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$PhotosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$PhotosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PhotosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> courierId = const Value.absent(),
+                Value<String> number = const Value.absent(),
+                Value<String> requestId = const Value.absent(),
+                Value<Uint8List> content = const Value.absent(),
+                Value<DateTime> takenAt = const Value.absent(),
+                Value<bool> isDue = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PhotosCompanion(
+                id: id,
+                courierId: courierId,
+                number: number,
+                requestId: requestId,
+                content: content,
+                takenAt: takenAt,
+                isDue: isDue,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String courierId,
+                required String number,
+                required String requestId,
+                required Uint8List content,
+                required DateTime takenAt,
+                Value<bool> isDue = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PhotosCompanion.insert(
+                id: id,
+                courierId: courierId,
+                number: number,
+                requestId: requestId,
+                content: content,
+                takenAt: takenAt,
+                isDue: isDue,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PhotosTable, KeptPhoto>(table),
+                  BaseReferences<_$PhoneStore, $PhotosTable, KeptPhoto>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PhotosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PhoneStore,
+      $PhotosTable,
+      KeptPhoto,
+      $$PhotosTableFilterComposer,
+      $$PhotosTableOrderingComposer,
+      $$PhotosTableAnnotationComposer,
+      $$PhotosTableCreateCompanionBuilder,
+      $$PhotosTableUpdateCompanionBuilder,
+      (KeptPhoto, BaseReferences<_$PhoneStore, $PhotosTable, KeptPhoto>),
+      KeptPhoto,
+      PrefetchHooks Function()
+    >;
 
 class $PhoneStoreManager {
   final _$PhoneStore _db;
@@ -1675,4 +2306,5 @@ class $PhoneStoreManager {
   $$AccountsTableTableManager get accounts => $$AccountsTableTableManager(_db, _db.accounts);
   $$DaysTableTableManager get days => $$DaysTableTableManager(_db, _db.days);
   $$ResultsTableTableManager get results => $$ResultsTableTableManager(_db, _db.results);
+  $$PhotosTableTableManager get photos => $$PhotosTableTableManager(_db, _db.photos);
 }

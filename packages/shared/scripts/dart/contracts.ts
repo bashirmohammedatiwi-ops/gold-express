@@ -11,9 +11,12 @@ import {
   CHANGES,
   type ChangeKind,
   type ChangeTrouble,
+  CODE_WAY_CODES,
+  CODE_WAYS,
   COMPENSATION_BASIS_CODES,
   COMPENSATION_REASON_CODES,
   COURIER_RESULTS,
+  type CodeWay,
   type CompensationBasis,
   type CompensationReason,
   changeTrouble,
@@ -24,6 +27,7 @@ import {
   customerAddressSchema,
   customerLookupSchema,
   DAY_STATES,
+  DELIVERY_CODE,
   DISCOUNT_PER_DAY,
   DISCOUNT_PER_SHIPMENT,
   DUE_KINDS,
@@ -117,6 +121,7 @@ import {
   PHOTO_LIMITS,
   PICKUP_PART_CODES,
   POWER_LABELS,
+  PROOF_NEEDS,
   payoutDestinationSchema,
   payoutOfferSchema,
   photoSchema,
@@ -134,6 +139,7 @@ import {
   STAGES,
   STOP_STATE_CODES,
   stopChangeSchema,
+  stopProofSchema,
   TICKET_RATING_CODES,
   TICKET_RATINGS,
   TICKET_STATUS_CODES,
@@ -198,6 +204,7 @@ const MODELS: Record<string, z.ZodType> = {
   CourierDay: courierAppDaySchema,
   CourierStop: courierStopSchema,
   StopChange: stopChangeSchema,
+  StopProof: stopProofSchema,
   CourierResultAnswer: courierResultAnswerSchema,
 };
 
@@ -324,6 +331,12 @@ const ENUMS: DartEnum[] = [
   { name: "StopState", values: STOP_STATE_CODES, fields: {} },
   { name: "CourierResult", values: COURIER_RESULTS, fields: {} },
   { name: "ResultOutcome", values: RESULT_OUTCOMES, fields: {} },
+  { name: "ProofNeed", values: PROOF_NEEDS, fields: {} },
+  {
+    name: "CodeWay",
+    values: CODE_WAY_CODES,
+    fields: { label: (way) => CODE_WAYS[way as CodeWay] },
+  },
   {
     name: "FailureReason",
     values: FAILURE_REASON_CODES,
@@ -360,6 +373,7 @@ const CONSTANTS = {
   mostPhotos: PHOTO_LIMITS.perMessage,
   photoSide: PHOTO_LIMITS.longestSide,
   resultsAtOnce: RESULTS_AT_ONCE,
+  codeDigits: DELIVERY_CODE.digits,
   passwordMin: PASSWORD_MIN,
 };
 

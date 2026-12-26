@@ -44,6 +44,8 @@ const valueName = (value: string): string => {
   const name = camel(value);
   return RESERVED.has(name) ? `${name}Value` : name;
 };
+/** code حقل في كل قائمة نكتبها، فلا تحمل قيمة منها اسمه */
+const enumValue = (value: string): string => (value === "code" ? "codeValue" : valueName(value));
 const quoted = (text: string): string => `'${text.replace(/[\\'$]/g, "\\$&")}'`;
 
 export function writeDart({ models, enums, constants }: Source): string {
@@ -152,7 +154,7 @@ function enumText({ name, values, fields }: DartEnum): string {
     return typeof sample === "number" ? "int" : "String";
   });
   const line = (value: string) =>
-    `  ${valueName(value)}(${[quoted(value), ...keys.map((key) => literal(fields[key]?.(value) ?? ""))].join(", ")}),`;
+    `  ${enumValue(value)}(${[quoted(value), ...keys.map((key) => literal(fields[key]?.(value) ?? ""))].join(", ")}),`;
   const blank = types.map((type) => BLANK[type] ?? "[]");
   return [
     `enum ${name} {`,
@@ -171,5 +173,5 @@ const BLANK: Record<string, string> = { String: "''", int: "0" };
 function literal(value: FieldValue): string {
   if (typeof value === "string") return quoted(value);
   if (typeof value === "number") return String(value);
-  return `[${value.values.map((one) => `${value.list}.${valueName(one)}`).join(", ")}]`;
+  return `[${value.values.map((one) => `${value.list}.${enumValue(one)}`).join(", ")}]`;
 }

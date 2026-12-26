@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { COURIER, Phone } from "./phone.ts";
+import { COURIER, deliveryCode, Phone } from "./phone.ts";
 
 const COURIER_APP = "http://localhost:3100/";
 /** الزر الجديد لا يعمل في ثانيته الأولى */
@@ -30,7 +30,11 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
 
   await courier.page.context().setOffline(true);
   const sent = courier.page.waitForResponse(/courier-app\/results/, { timeout: 20_000 });
-  await courier.tap(/^استلمت|^سلّمتها/);
+  // قد تتأخر الشاشة بعد التراجع، فتسقط ضغطة في ثانيتها الأولى كما يجب
+  await expect(async () => {
+    await courier.tap(/^استلمت|^سلّمتها/);
+    await expect(courier.page.getByText("تراجع")).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await settle(courier);
   await courier.tap("لم تُسلَّم");
   await courier.tap("لا يرد أو غير موجود");
@@ -41,9 +45,34 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   const answers = await (await sent).json();
   expect(answers[0]).toMatchObject({ outcome: "saved" });
   await courier.back();
-  await expect(courier.page.getByText(/^سُلّمت \d+، لم تُسلَّم [1-9]/)).toBeVisible();
+  await expect(courier.page.getByText(/^سُلّمت 1، لم تُسلَّم 1/)).toBeVisible();
   await expect(courier.page.getByText("تراجع")).toHaveCount(0, { timeout: 15_000 });
   await courier.shot("courier-after");
+
+  await courier.tap(/رسل عباس/);
+  await settle(courier);
+  await courier.shot("courier-needs-photo");
+  await courier.choosesPhoto("صوّر التسليم أولاً", "box.jpg");
+  await courier.sees("أعدها");
+  await courier.shot("courier-photo-ready");
+  const photo = courier.page.waitForResponse(/courier-app\/photos/, { timeout: 20_000 });
+  await courier.tap("سلّمتها، بلا نقد");
+  expect((await photo).status()).toBe(200);
+  await courier.back();
+
+  await courier.tap(/^حي الجامعة/);
+  await courier.tap(/مصطفى عادل/);
+  await settle(courier);
+  await courier.shot("courier-needs-code");
+  await courier.tap("أرسل الرمز إلى هاتفه");
+  await courier.sees("أُرسل إلى الرقم");
+  await courier.write("اكتب الرمز الذي وصله", deliveryCode());
+  await expect(courier.page.getByRole("button", { name: "استلمت 1,250,000" })).toBeEnabled();
+  await courier.shot("courier-code-right");
+  await courier.tap("استلمت 1,250,000");
+  await settle(courier);
+  await courier.back();
+  await courier.sees(/^سُلّمت 3/);
   await courier.tap("حسابي");
   await courier.shot("courier-account");
 });
