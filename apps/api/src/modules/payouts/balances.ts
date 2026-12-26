@@ -22,10 +22,12 @@ import {
   IS_EARLY,
   IS_HELD,
   IS_PAYABLE,
-  isInAccount,
+  isOneOf,
+  membersOf,
   PAYOUT_IS_OPEN,
   payeeOf,
   UNPAID,
+  unpaidOf,
   WITH_EARLY,
 } from "./dues.ts";
 import { duesWhere } from "./payout-view.ts";
@@ -63,7 +65,7 @@ export async function sumsOf(tx: Tx, merchantId: number) {
       })
       .from(merchantDues)
       .leftJoin(earlyDues, WITH_EARLY)
-      .where(and(isInAccount(merchantId), UNPAID)),
+      .where(await unpaidOf(tx, merchantId)),
   );
 }
 
@@ -76,10 +78,7 @@ export async function expectedOf(tx: Tx, merchantId: number): Promise<number> {
       .from(shipments)
       .where(
         and(
-          or(
-            eq(shipments.merchantId, merchantId),
-            sql`${shipments.merchantId} in (select id from merchants where payee_id = ${merchantId})`,
-          ),
+          isOneOf(shipments.merchantId, await membersOf(tx, merchantId)),
           IS_OPEN,
           eq(shipments.direction, "forward"),
         ),
@@ -88,16 +87,14 @@ export async function expectedOf(tx: Tx, merchantId: number): Promise<number> {
   return expected;
 }
 
-/** لقائمة طويلة تُقرأ صفحة صفحة: بلا شريك يكفي فهرس التاجر وحده، وهو بترتيبها */
+/**
+ * كل ما في حسابه، ومنه ما دُفع في كشفه لتاجر خرج منه بعدها. قائمة طويلة تُقرأ صفحة صفحة:
+ * بلا شريك يكفي فهرس التاجر وحده، وهو بترتيبها
+ */
 export async function accountOf(tx: Tx, merchantId: number): Promise<SQL | undefined> {
-  const [other] = await elevated(tx, () =>
-    tx
-      .select({ id: merchants.id })
-      .from(merchants)
-      .where(eq(merchants.payeeId, merchantId))
-      .limit(1),
-  );
-  return other ? isInAccount(merchantId) : eq(merchantDues.merchantId, merchantId);
+  const isHis = eq(merchantDues.merchantId, merchantId);
+  const { length } = await membersOf(tx, merchantId);
+  return length > 1 ? or(isHis, eq(merchantDues.payeeId, merchantId)) : isHis;
 }
 
 /** من يستلم مال هذا التاجر عنه. null يستلمه هو */

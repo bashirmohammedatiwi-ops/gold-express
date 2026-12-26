@@ -13,8 +13,9 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { earlyDues, merchantDues, payouts } from "../../db/schema/index.ts";
+import { earlyDues, merchantDues, merchants, payouts } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 
 export const UNPAID = and(isNull(merchantDues.paidAt), isNull(merchantDues.voidAt));
@@ -54,15 +55,28 @@ export const paidToPartner = () =>
 /** يُكتب مع كل سطر جديد: من يستلمه */
 export const payeeOf = (merchantId: number) =>
   sql<number | null>`(select payee_id from merchants where id = ${merchantId})`;
-/** ما يخرج لهذا الحساب: له، ولمن يستلم عنهم */
-export const isPaidTo = (merchantId: number) =>
-  or(
-    and(eq(merchantDues.merchantId, merchantId), isNull(merchantDues.payeeId)),
-    eq(merchantDues.payeeId, merchantId),
+/**
+ * هو ومن يستلم عنهم. تُعرف أرقامهم أولاً، فيقرأ الاستعلام بعدها فهرس التاجر وحده: شرط
+ * «له أو لمن يستلم عنهم» في الاستعلام نفسه يقرأ مال الشركة كلها.
+ */
+export async function membersOf(tx: Tx, merchantId: number): Promise<number[]> {
+  const others = await elevated(tx, () =>
+    tx.select({ id: merchants.id }).from(merchants).where(eq(merchants.payeeId, merchantId)),
   );
-/** كل ما في حسابه، ولو خرج في كشف شريكه */
-export const isInAccount = (merchantId: number) =>
-  or(eq(merchantDues.merchantId, merchantId), eq(merchantDues.payeeId, merchantId));
+  return [merchantId, ...others.map(({ id }) => id)];
+}
+/** مصفوفة واحدة مهما كثروا، فيبقى نص الاستعلام نفسه وتُحفظ خطته */
+export const isOneOf = (column: PgColumn, ids: readonly number[]) =>
+  sql`${column} = any(${sql.param(ids)}::int[])`;
+/** ما لم يُدفع يتبع مستلم تاجره دائماً، فأصحاب الحساب يكفون لإيجاده */
+export const unpaidOf = async (tx: Tx, merchantId: number) =>
+  and(isOneOf(merchantDues.merchantId, await membersOf(tx, merchantId)), UNPAID);
+/** ومن استلم عنه شريكه لا يخرج له هو شيء */
+const payableTo = async (tx: Tx, merchantId: number) =>
+  and(
+    await unpaidOf(tx, merchantId),
+    or(isNull(merchantDues.payeeId), eq(merchantDues.payeeId, merchantId)),
+  );
 
 /** ما يدخل الدفعة معاً: سطر واحد، أو شحنة وما أخذته السلفة منها */
 export interface ReadyLine {
@@ -96,6 +110,7 @@ export function pick(ready: readonly ReadyLine[], wanted: number | null): Picked
 }
 
 export async function readyOf(tx: Tx, merchantId: number): Promise<ReadyLine[]> {
+  const isTheirs = await payableTo(tx, merchantId);
   const lines = await elevated(tx, () =>
     tx
       .select({
@@ -106,7 +121,7 @@ export async function readyOf(tx: Tx, merchantId: number): Promise<ReadyLine[]> 
       })
       .from(merchantDues)
       .leftJoin(earlyDues, WITH_EARLY)
-      .where(and(isPaidTo(merchantId), UNPAID, IS_PAYABLE))
+      .where(and(isTheirs, IS_PAYABLE))
       .orderBy(asc(merchantDues.at), asc(merchantDues.id)),
   );
   const shared = new Map<number, ReadyLine>();
@@ -173,13 +188,14 @@ export const openInBox = (tx: Tx, merchantId: number) =>
 export async function recountOpenPayout(tx: Tx, merchantId: number): Promise<void> {
   const open = await openInBox(tx, merchantId);
   if (!open) return;
+  const isTheirs = await payableTo(tx, open.merchantId);
   await elevated(tx, async () => {
     await tx
       .update(merchantDues)
       .set({ payoutId: open.id })
       .where(
         and(
-          isPaidTo(open.merchantId),
+          isTheirs,
           IS_READY,
           lt(merchantDues.amount, 0),
           ne(merchantDues.kind, "advance_repaid"),

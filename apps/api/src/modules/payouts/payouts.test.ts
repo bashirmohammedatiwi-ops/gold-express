@@ -2,8 +2,11 @@ import type { MerchantBalance, Payable, Payout, PayoutDetail } from "@dahab/shar
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { resetMoney } from "../../../test/money.ts";
-import type { Person } from "../../../test/world.ts";
+import { rowsRead } from "../../../test/rows-read.ts";
+import { actorOf, type Person } from "../../../test/world.ts";
 import { cleanUp } from "../../cleanup.ts";
+import { expectedOf, sumsOf } from "./balances.ts";
+import { readyOf } from "./dues.ts";
 
 let w: BranchWork;
 let courier: Person;
@@ -361,5 +364,41 @@ describe("خروج النقد", () => {
     await stepped(cashier, payout, "send", { carrierId: courier.id });
     await undo(number);
     expect(await balance()).toMatchObject({ reserved: 90_000, owes: 45_000, due: 45_000 });
+  });
+});
+
+test("رصيد التاجر يُقرأ من شحناته وحدها، مهما كثرت شحنات غيره", async () => {
+  const OTHERS = 400;
+  const [delivered] = await deliver(2);
+  await w.stored({ merchantId: shop, storeId });
+  const his = shop;
+  await openShop();
+  const values = [delivered, his, shop, OTHERS];
+  await w.owner.query(
+    `insert into shipments overriding system value
+     select r.* from (select * from shipments where merchant_id = $2 and number <> $1 limit 1) s,
+       generate_series(1, $4::int) n,
+       jsonb_populate_record(null::shipments, to_jsonb(s) || jsonb_build_object('id', 1000000 + n, 'number', 'other' || n,
+         'tracking_token', 'other' || n, 'merchant_id', $3::int, 'store_id', null,
+         'status', 'at_warehouse', 'holder_user_id', null)) r`,
+    values,
+  );
+  await w.owner.query(
+    `insert into merchant_dues overriding system value
+     select r.* from (select d.* from merchant_dues d join shipments s on s.id = d.shipment_id
+         where s.number = $1 and s.merchant_id = $2) d,
+       generate_series(1, $4::int) n,
+       jsonb_populate_record(null::merchant_dues, to_jsonb(d) || jsonb_build_object('id', 1000000 + n,
+         'shipment_id', 1000000 + n, 'merchant_id', $3::int)) r`,
+    values,
+  );
+  await w.owner.query("analyze shipments, merchant_dues");
+
+  const accountant = actorOf("accountant", courier.id, { branchId: w.basra.id });
+  await w.db.asActor(accountant, async (tx) => {
+    expect(await rowsRead(tx, "shipments", () => expectedOf(tx, his))).toBeLessThan(20);
+    expect(await rowsRead(tx, "merchant_dues", () => sumsOf(tx, his))).toBeLessThan(20);
+    expect(await rowsRead(tx, "merchant_dues", () => readyOf(tx, his))).toBeLessThan(20);
+    expect(await rowsRead(tx, "merchant_dues", () => sumsOf(tx, shop))).toBeGreaterThan(OTHERS - 1);
   });
 });
