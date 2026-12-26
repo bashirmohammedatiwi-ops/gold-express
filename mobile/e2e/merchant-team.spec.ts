@@ -44,8 +44,7 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
 });
 
 test("مدير المتجر يضيف لمتجره أعمال الشحنات فقط، وملف الفريق لصاحب الحساب", async ({ browser }) => {
-  const manager = await Phone.open(browser, STORE_MANAGER);
-  await manager.signIn();
+  const manager = await Phone.signedIn(browser, STORE_MANAGER);
   await manager.tap("حسابي");
   await manager.tap(/فريقي/);
   await manager.sees("كرار عادل");
@@ -64,8 +63,7 @@ test("مدير المتجر يضيف لمتجره أعمال الشحنات فق
 });
 
 test("تنزيل الفريق من التطبيق", async ({ browser }) => {
-  const owner = await Phone.open(browser, OWNER);
-  await owner.signIn();
+  const owner = await Phone.signedIn(browser, OWNER);
   await owner.tap("حسابي");
   await owner.tap(/فريقي/);
   await owner.tap("تنزيل");

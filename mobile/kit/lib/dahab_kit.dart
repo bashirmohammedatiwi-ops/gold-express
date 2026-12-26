@@ -15,6 +15,7 @@ export 'src/ui/button.dart';
 export 'src/ui/card.dart';
 export 'src/ui/choice.dart';
 export 'src/ui/count_card.dart';
+export 'src/ui/day.dart';
 export 'src/ui/disclosure.dart';
 export 'src/ui/feedback.dart';
 export 'src/ui/field.dart';

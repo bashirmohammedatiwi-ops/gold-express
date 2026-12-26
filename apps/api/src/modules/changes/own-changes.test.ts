@@ -155,7 +155,7 @@ describe("رمز صاحب الحساب", () => {
     const paid = { codAmount: 0, declaredValue: 60_000 };
     const number = await b.stored(paid);
     const other = await b.stored(paid);
-    expect(wayOf(await read(number), "address")).toBe("code");
+    expect(wayOf(await read(number), "address")).toBe("owner_code");
     const bare = await send(service, number, "address", "قرب السوق الكبير");
     expect(bare.json()).toMatchObject({ code: "code_needed" });
 

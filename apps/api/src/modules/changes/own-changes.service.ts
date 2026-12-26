@@ -104,7 +104,7 @@ export class OwnChangesService {
     });
     const { way, why } = changeWay(kind, facts);
     if (way === "no") throw new AppError(409, "change_not_allowed", why);
-    if (way !== "code") return { way, why };
+    if (way !== "owner_code") return { way, why };
     if (toStaff) return { way: "staff", why: null };
     throw new AppError(409, "code_needed", why);
   }

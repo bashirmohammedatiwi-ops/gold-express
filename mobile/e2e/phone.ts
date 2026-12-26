@@ -1,7 +1,7 @@
 /** هاتف في يد شخص: يفتح التطبيق، ويقرأ ما وصله من رموز */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { type Browser, expect, type Page } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page } from "@playwright/test";
 
 /** السيرفر التجريبي يطبع الرسائل بدل إرسالها */
 export const MESSAGES_FILE = resolve("test-results/messages.log");
@@ -16,6 +16,9 @@ const codesTo = (phone: string): string[] =>
     .split("\n")
     .filter((line) => line.startsWith(`[message to ${phone}]`))
     .map((line) => line.slice(line.indexOf("]")).match(/\d{6}/)?.[0] ?? "");
+
+type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
+const known = new Map<string, Session>();
 
 export class Phone {
   readonly page: Page;
@@ -33,6 +36,21 @@ export class Phone {
     const page = await context.newPage();
     await page.goto("/");
     return new Phone(page, number);
+  }
+
+  /** جهاز عُرف في اختبار سابق، فلا يستنفد رموز صاحبه */
+  static async signedIn(browser: Browser, number: string): Promise<Phone> {
+    const storageState = known.get(number);
+    if (storageState) {
+      const page = await (await browser.newContext({ storageState })).newPage();
+      await page.goto("/");
+      return new Phone(page, number);
+    }
+    const phone = await Phone.open(browser, number);
+    await phone.signIn();
+    await phone.sees("حسابي");
+    known.set(number, await phone.page.context().storageState());
+    return phone;
   }
 
   /** الرمز الذي وصل بعد آخر رمز قُرئ */

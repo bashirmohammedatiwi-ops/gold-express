@@ -213,14 +213,15 @@ export function changeVerdict(kind: ChangeKind, facts: ChangeFacts): ChangeVerdi
 }
 
 /** طريق التغيير لمن يطلبه من تطبيق التاجر: الآن، أو برمز صاحب الحساب، أو بقرار موظف */
-export const CHANGE_WAYS = ["now", "code", "staff", "no"] as const;
+export const CHANGE_WAYS = ["now", "owner_code", "staff", "no"] as const;
 export type ChangeWay =
   { way: "now"; why: null } | { way: Exclude<(typeof CHANGE_WAYS)[number], "now">; why: string };
 export function changeWay(kind: ChangeKind, facts: ChangeFacts): ChangeWay {
   const asIs = rulingOn(kind, facts);
   if (asIs.allow === "direct") return { way: "now", why: null };
   const withCode = rulingOn(kind, { ...facts, isOwnerConfirmed: true });
-  if (withCode.allow === "direct") return { way: "code", why: REASONS[asIs.because].merchant };
+  if (withCode.allow === "direct")
+    return { way: "owner_code", why: REASONS[asIs.because].merchant };
   const { allow, because } = withCode;
   return { way: allow === "no" ? "no" : "staff", why: REASONS[because].merchant };
 }

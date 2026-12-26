@@ -123,7 +123,7 @@ export async function tellSupport(
   tx: Tx,
   row: ShipmentRow,
   change: ChangeRow,
-  { why, actor, from }: { why: string; actor: Who; from?: Member },
+  { why, actor, from }: { why: string; actor: Who; from?: Pick<Member, "fullName"> },
 ): Promise<void> {
   const text = `${why}. ${changeText(change)}`;
   await elevated(tx, async () => {

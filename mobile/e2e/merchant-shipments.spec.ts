@@ -7,8 +7,7 @@ const MESSAGE =
 test("موظف الإدخال يلصق رسالة زبون، فيراها مديره، ويعدّل المدير عنوانها ثم يلغيها", async ({
   browser,
 }) => {
-  const clerk = await Phone.open(browser, ORDER_ENTRY);
-  await clerk.signIn();
+  const clerk = await Phone.signedIn(browser, ORDER_ENTRY);
   await clerk.sees("شحنة جديدة");
   await clerk.write("أو الصق رسالة الزبون", MESSAGE);
   await clerk.shot("new-phone");
@@ -20,8 +19,7 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
   await clerk.sees("أدخلت الآن: 1");
   await clerk.shot("new-saved");
 
-  const manager = await Phone.open(browser, STORE_MANAGER);
-  await manager.signIn();
+  const manager = await Phone.signedIn(browser, STORE_MANAGER);
   await manager.sees("تحتاجك");
   await manager.shot("home");
   await manager.page.getByLabel("ابحث باسم الزبون أو هاتفه").click();
@@ -41,8 +39,7 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
 });
 
 test("صاحب الحساب: الأقسام، والأجرة قبل الحفظ، وتنزيل ما يراه", async ({ browser }) => {
-  const owner = await Phone.open(browser, OWNER);
-  await owner.signIn();
+  const owner = await Phone.signedIn(browser, OWNER);
   await owner.sees("تحتاجك");
   await owner.shot("home-owner");
   await owner.tap("شحناتي");
@@ -54,4 +51,26 @@ test("صاحب الحساب: الأقسام، والأجرة قبل الحفظ،
   await owner.tap("جديدة");
   await owner.write("أو الصق رسالة الزبون", MESSAGE);
   await owner.shot("new-owner");
+});
+
+test("بعد الاستلام: يغيّر العنوان في مكانه ويتراجع، ويطلب إيقافها", async ({ browser }) => {
+  const owner = await Phone.signedIn(browser, OWNER);
+  await owner.tap("شحناتي");
+  await owner.tap(/في المخزن/);
+  await owner.shot("order-stored");
+  await owner.tap("غيّر العنوان");
+  await owner.write("العنوان", "، الباب الأزرق ");
+  await owner.shot("change-edit");
+  await owner.tap("أكد التغيير");
+  await owner.sees(/ينتظر تأكيد الفرع/);
+  await owner.shot("change-waiting");
+  await owner.tap("ألغِ التغيير");
+  await expect(owner.page.getByRole("button", { name: "غيّر العنوان" })).toBeVisible();
+  await owner.tap(/إيقاف الشحنة/);
+  await owner.shot("change-more");
+  await owner.tap("أوقف الشحنة");
+  await owner.shot("change-stop");
+  await owner.tap("نعم، أوقفها");
+  await owner.sees(/عند موظف المتابعة/);
+  await owner.shot("change-asked");
 });

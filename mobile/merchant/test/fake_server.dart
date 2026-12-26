@@ -144,7 +144,45 @@ Json shipmentFile({String number = '260000001', Json over = const {}}) => {
   ],
   'customerText': 'طلبك من أزياء ليان جاهز',
   'mayEdit': true,
+  'changes': <Json>[],
+  'options': <Json>[],
+  'dates': {'from': '2026-12-27', 'until': '2027-01-02'},
   ...over,
+};
+
+/// استلمناها، فكل تغيير طلب
+Json pickedUp({
+  List<Json> changes = const [],
+  Map<String, String> ways = const {},
+  Json over = const {},
+}) => shipmentFile(
+  over: {
+    ...{'mayEdit': false, 'title': 'في المخزن', 'changes': changes},
+    'options': [
+      for (final kind in ['date', 'address', 'phone', 'phone2', 'note', 'cancel'])
+        {
+          'kind': kind,
+          'way': ways[kind] ?? 'now',
+          'why': (ways[kind] ?? 'now') == 'now' ? null : 'سبب $kind',
+        },
+    ],
+    ...over,
+  },
+);
+Json change(
+  String kind, {
+  String? before,
+  String? after,
+  String text = 'ينتظر تأكيد الفرع',
+  String tone = 'waiting',
+}) => {
+  'id': 7,
+  'kind': kind,
+  'before': before,
+  'after': after,
+  'text': text,
+  'tone': tone,
+  'mayWithdraw': tone == 'waiting',
 };
 
 Json page(List<Json> items) => {'items': items, 'nextCursor': null};

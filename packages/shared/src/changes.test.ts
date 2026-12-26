@@ -73,7 +73,7 @@ describe("من تطبيق التاجر", () => {
     changeWay(kind, { ...stored, ...over });
   test("المدفوعة تحتاج رمز صاحب الحساب، وبعد خروجها لا يكفي الرمز لتبديل الرقم", () => {
     expect(way("address").way).toBe("now");
-    expect(way("address", { codAmount: 0 }).way).toBe("code");
+    expect(way("address", { codAmount: 0 }).way).toBe("owner_code");
     expect(way("address", { codAmount: 0, isOwnerConfirmed: true }).way).toBe("now");
     expect(way("phone", { codAmount: 0, wentOut: true })).toEqual({
       way: "staff",

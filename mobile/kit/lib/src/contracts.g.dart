@@ -103,7 +103,7 @@ enum ChangeKind {
 
 enum ChangeWay {
   now('now'),
-  code('code'),
+  ownerCode('owner_code'),
   staff('staff'),
   no('no'),
   unknown('');

@@ -171,6 +171,78 @@ void main() {
     expect(find.text('أرسل الحالة للزبون'), findsNothing);
   });
 
+  Future<void> openOrder(WidgetTester tester, FakeServer server) async {
+    await open(tester, server);
+    await tap(tester, 'مريم حسن');
+  }
+
+  testWidgets('بعد الاستلام: يغيّر العنوان في مكانه، ويرى من يؤكده، ويتراجع', (tester) async {
+    Json file = pickedUp();
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /shipments/260000001': (_) => file,
+      'POST /shipments/260000001/changes': (_) => file = pickedUp(
+        changes: [change('address', before: 'قرب جامع الرشيد', after: 'قرب مدرسة الفرات')],
+        over: {'address': 'قرب مدرسة الفرات'},
+      ),
+      'POST /shipments/260000001/changes/7/withdraw': (_) => file = pickedUp(),
+    });
+    await openOrder(tester, server);
+    await tester.tap(find.byTooltip('غيّر العنوان'));
+    await tester.pumpAndSettle();
+    await write(tester, 'العنوان', 'قرب مدرسة الفرات');
+    await tap(tester, 'أكد التغيير');
+    expect(server.lastTo('POST /shipments/260000001/changes'), containsPair('kind', 'address'));
+    expect(find.text('ينتظر تأكيد الفرع. كان: قرب جامع الرشيد'), findsOneWidget);
+    expect(find.byTooltip('غيّر العنوان'), findsNothing);
+    await tap(tester, 'ألغِ التغيير');
+    expect(find.byTooltip('غيّر العنوان'), findsOneWidget);
+  });
+
+  testWidgets('المدفوعة: لا يُحفظ العنوان إلا برمز صاحب الحساب، أو يُحوّل لموظف', (tester) async {
+    final file = pickedUp(ways: {'address': 'owner_code'});
+    final server = FakeServer({
+      'GET /me': (_) => me(job: 'customer_service', powers: []),
+      'GET /shipments/260000001': (_) => file,
+      'POST /shipments/260000001/change-code': (_) => {'tail': '47'},
+      'POST /shipments/260000001/changes': (_) => file,
+    });
+    await openOrder(tester, server);
+    await tester.tap(find.byTooltip('غيّر العنوان'));
+    await tester.pumpAndSettle();
+    AppButton save() => tester.widget<AppButton>(find.widgetWithText(AppButton, 'أكد التغيير'));
+    expect(save().onPressed, isNull);
+    await tap(tester, 'أرسل الرمز');
+    await write(tester, 'الرمز الذي وصل هاتف صاحب الحساب، وآخره 47', '123456');
+    expect(save().onPressed, isNotNull);
+    await tap(tester, 'لا يصلني الرمز، حوّله لموظف');
+    final sent = server.lastTo('POST /shipments/260000001/changes');
+    expect(sent, containsPair('toStaff', true));
+    expect(sent, isNot(contains('code')));
+  });
+
+  testWidgets('زيارة أخرى بيوم من التقويم، والإيقاف بعد سؤال', (tester) async {
+    final file = pickedUp(ways: {'cancel': 'staff'});
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /shipments/260000001': (_) => file,
+      'POST /shipments/260000001/changes': (_) => file,
+    });
+    await openOrder(tester, server);
+    await tap(tester, 'زيارة أخرى، أو إيقاف الشحنة');
+    await tap(tester, 'اطلب زيارة أخرى');
+    await tap(tester, '30');
+    await tap(tester, 'حسنًا');
+    expect(
+      server.lastTo('POST /shipments/260000001/changes'),
+      allOf(containsPair('kind', 'date'), containsPair('value', '2026-12-30')),
+    );
+    await tap(tester, 'أوقف الشحنة');
+    expect(find.text('سبب cancel'), findsOneWidget);
+    await tap(tester, 'نعم، أوقفها');
+    expect(server.lastTo('POST /shipments/260000001/changes'), containsPair('kind', 'cancel'));
+  });
+
   for (final (name, brightness, scale) in [
     ('نهاراً بخط 130%', Brightness.light, 1.3),
     ('ليلاً', Brightness.dark, 1.0),
@@ -180,6 +252,10 @@ void main() {
         ..platformBrightnessTestValue = brightness
         ..textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearAllTestValues);
+      Json file = pickedUp(
+        changes: [change('note', after: 'الباب الأسود', text: 'لم يُقبل', tone: 'bad')],
+        ways: {'address': 'owner_code'},
+      );
       await open(
         tester,
         FakeServer({
@@ -188,7 +264,7 @@ void main() {
             shipment(over: {'title': 'العنوان ناقص', 'tone': 'waiting', 'need': 'address'}),
             shipment(over: {'title': 'خرجت للتوصيل', 'tone': 'moving', 'courierName': 'حسين علي'}),
           ]),
-          'GET /shipments/260000001': (_) => shipmentFile(),
+          'GET /shipments/260000001': (_) => file,
         }),
       );
       tester.view.physicalSize = const Size(360, 1800);
@@ -205,6 +281,13 @@ void main() {
       await check();
       await tap(tester, 'مريم حسن');
       await check();
+      await tester.tap(find.byTooltip('غيّر العنوان'));
+      await tester.pumpAndSettle();
+      await check();
+      await tester.tap(find.byTooltip('رجوع').last);
+      await tester.pumpAndSettle();
+      file = shipmentFile();
+      await tap(tester, 'مريم حسن');
       await tap(tester, 'عدّلها');
       await tap(tester, 'تفاصيل أكثر');
       await check();

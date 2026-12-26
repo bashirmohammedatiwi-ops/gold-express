@@ -85,7 +85,6 @@ export const ownChangeOptionSchema = z.object({
   way: z.enum(CHANGE_WAYS),
   why: z.string().nullable(),
 });
-export type OwnChangeOption = z.infer<typeof ownChangeOptionSchema>;
 
 /** حدود الموعد. until يكون null إذا انتهت أيام التأجيل */
 export const ownChangeDatesSchema = z.object({

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../session/me.dart';
 import 'order_row.dart';
+import 'shipment_changes.dart';
 import 'shipment_data.dart';
 
 /// من فُتحت له من قائمة يعود إليها، ومن فتحها برابط يعود إلى شحناته
@@ -60,14 +61,40 @@ class _Details extends StatelessWidget {
     spacing: 14,
     children: [
       _Now(shipment),
+      if (shipment.changeOf(ChangeKind.cancel) case final stop?) ChangeNote(shipment, stop),
       AppCard.rows([
-        LineRow(
+        ChangeableRow(
+          shipment,
+          ChangeKind.address,
           label: 'العنوان',
           title: placeText(shipment.governorate, shipment.areaName),
           detail: shipment.address,
         ),
-        _PhoneRow('الهاتف', shipment.recipientPhone),
-        if (shipment.recipientPhone2 case final phone?) _PhoneRow('رقم بديل', phone),
+        ChangeableRow(
+          shipment,
+          ChangeKind.phone,
+          label: 'الهاتف',
+          title: formatPhone(shipment.recipientPhone),
+          action: _CallButton(shipment.recipientPhone),
+        ),
+        if (shipment.recipientPhone2 case final phone?)
+          ChangeableRow(
+            shipment,
+            ChangeKind.phone2,
+            label: 'رقم بديل',
+            title: formatPhone(phone),
+            action: _CallButton(phone),
+          ),
+        if (shipment.postponedTo != null || shipment.optionOf(ChangeKind.date) != null)
+          ChangeableRow(
+            shipment,
+            ChangeKind.date,
+            label: 'الموعد',
+            title: switch (shipment.postponedTo) {
+              final day? => formatDay(day),
+              null => 'أقرب يوم عمل',
+            },
+          ),
         LineRow(
           label: 'المبلغ من الزبون',
           title: shipment.codAmount == 0 ? 'مدفوعة مسبقاً' : formatNumber(shipment.codAmount),
@@ -81,11 +108,17 @@ class _Details extends StatelessWidget {
             },
           ),
           ('المحتوى', shipment.description),
-          ('ملاحظة للمندوب', shipment.notes),
           ('المتجر', shipment.storeName),
           ('رقم الوصل عندك', shipment.reference),
         ])
           if (text != null) LineRow(label: label, title: text),
+        if (shipment.notes != null || shipment.optionOf(ChangeKind.note) != null)
+          ChangeableRow(
+            shipment,
+            ChangeKind.note,
+            label: 'ملاحظة للمندوب',
+            title: shipment.notes ?? 'لا توجد',
+          ),
       ]),
       if ((shipment.fee, shipment.net) case (final fee?, final net?))
         AppCard(
@@ -96,6 +129,7 @@ class _Details extends StatelessWidget {
           ],
         ),
       if (shipment.mayEdit) _BeforePickup(shipment),
+      MoreVisits(shipment),
       Disclosure(
         'الحركات ورقم الشحنة',
         children: [
@@ -128,20 +162,15 @@ class _Now extends StatelessWidget {
   );
 }
 
-class _PhoneRow extends StatelessWidget {
-  const _PhoneRow(this.label, this.phone);
-  final String label;
+class _CallButton extends StatelessWidget {
+  const _CallButton(this.phone);
   final String phone;
 
   @override
-  Widget build(BuildContext context) => LineRow(
-    label: label,
-    title: formatPhone(phone),
-    aside: Semantics(
-      label: 'اتصل',
-      child: Icon(LucideIcons.phone, size: 21, color: context.palette.link),
-    ),
-    onTap: () => launchUrl(Uri(scheme: 'tel', path: phone)),
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'اتصل',
+    icon: Icon(LucideIcons.phone, size: 21, color: context.palette.link),
+    onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
   );
 }
 
