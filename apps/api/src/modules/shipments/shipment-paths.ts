@@ -114,6 +114,15 @@ export function latestAt(places: Place[], where: SQL | undefined, slice: Slice):
   return sql`(${sql.join(paths, sql` union `)})`;
 }
 
+/**
+ * المرور من فروعه يسبق غيره حين لا يضيّق الفلتر شيئاً: لا فلتر سوى المكان، أو «سُلّمت» وهي أكثر الشحنات.
+ * ما سواهما نادر في الفرع وله فهرسه، فالمرور من كل فرع يقرأ شحناته كلها بحثاً عن القليل.
+ */
+export function isBroad({ atBranchId, branchId, regionId, status, ...narrow }: Filters): boolean {
+  if (status !== undefined && status !== "delivered") return false;
+  return Object.values(narrow).every((value) => value === undefined);
+}
+
 /** ما اختاره في الفلاتر */
 export const wanted = (query: Filters): (SQL | undefined)[] => {
   const { status, direction, merchantId, branchId, atBranchId, regionId } = query;

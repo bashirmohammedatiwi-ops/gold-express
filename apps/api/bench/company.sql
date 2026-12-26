@@ -18,6 +18,9 @@ insert into users (full_name, phone, must_change_password, role, scope, employer
 select n.name, n.phone, false, n.role, 'company', p.id
 from parties p, (values ('المدير العام', '07700000001', 'hq_admin'),
   ('محاسب الإدارة', '07700000008', 'accountant')) n (name, phone, role);
+insert into users (full_name, phone, must_change_password, role, scope, region_id, employer_id)
+select 'مدير الإقليم', '07700000002', false, 'region_manager', 'region', min(r.id), min(p.id)
+from regions r, parties p;
 
 insert into areas (governorate, name, is_center, branch_id)
 select b.governorate, 'منطقة ' || b.id || ' ' || i, i <= 3, b.id

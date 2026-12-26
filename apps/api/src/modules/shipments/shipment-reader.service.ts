@@ -9,7 +9,7 @@ import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
-import { FILTERED_DEPTH, latestAt, matching, placesOf, wanted } from "./shipment-paths.ts";
+import { FILTERED_DEPTH, isBroad, latestAt, matching, placesOf, wanted } from "./shipment-paths.ts";
 import { summaryFor, toSummary, viewShipment } from "./shipment-view.ts";
 
 export class ShipmentReader {
@@ -32,7 +32,8 @@ export class ShipmentReader {
       const isFiltered = Object.values(filters).some((value) => value !== undefined);
       const depth = q && isFiltered ? Math.max(FILTERED_DEPTH, size + 1) : size + 1;
       const slice = { depth, before: cursor };
-      const ids = q ? matching(actor, q, slice) : latestAt(placesOf(actor, filters), where, slice);
+      const places = isBroad(filters) ? placesOf(actor, filters) : [];
+      const ids = q ? matching(actor, q, slice) : latestAt(places, where, slice);
 
       const rows = await tx
         .select({ id: shipments.id, ...summaryFor(actor) })

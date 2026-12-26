@@ -3,6 +3,7 @@ import { measure, OPEN, owner, PAGE, signIn } from "./harness.ts";
 
 export async function measureScreens() {
   const company = await signIn("role = 'hq_admin'");
+  const region = await signIn("role = 'region_manager'");
   const manager = await signIn("role = 'branch_manager' and branch_id = 100");
 
   type Sample = { number: string; phone: string; name: string; merchantId: number };
@@ -40,6 +41,18 @@ export async function measureScreens() {
   await measure("رحلات الفرع", PAGE, manager, ["/api/trips?branchId=100"]);
   await measure("آخر الشحنات، كل الشركة", PAGE, company, ["/api/shipments"]);
   await measure("آخر الشحنات، فرع واحد", PAGE, manager, ["/api/shipments"]);
+  await measure("آخر الشحنات، إقليم", PAGE, region, ["/api/shipments"]);
+  await measure(
+    "إقليم مع فلتر نادر",
+    PAGE,
+    region,
+    [
+      "status=lost",
+      "status=returned",
+      "needsArea=true",
+      `merchantId=${samples[0]?.merchantId}`,
+    ].map((filter) => `/api/shipments?${filter}`),
+  );
   // لا شحنة له بعد، فلا نمر على شحنات الشركة كلها لنعرف ذلك
   await measure("آخر الشحنات، فرع جديد", PAGE, company, ["/api/shipments?branchId=999999"]);
   await measure("المتأخرة، كل الشركة", PAGE, company, ["/api/shipments?late=true"]);

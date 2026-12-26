@@ -1,0 +1,1 @@
+CREATE INDEX "shipments_return_idx" ON "shipments" USING btree ("id") WHERE "shipments"."direction" = 'return';

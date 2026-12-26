@@ -221,6 +221,8 @@ export const shipments = pgTable(
       .on(t.currentBranchId, t.statusChangedAt)
       .where(sql`${t.status} in ('delivered', 'partially_delivered')`),
     index("shipments_split_idx").on(t.splitFromId).where(sql`${t.splitFromId} is not null`),
+    /** «الراجعة» لفرع أو إقليم: عُشر الشحنات، فلا نمر على كلها */
+    index("shipments_return_idx").on(t.id).where(sql`${t.direction} = 'return'`),
     index("shipments_needs_area_idx").on(t.id).where(sql`${t.areaId} is null`),
     check("shipments_cod_positive", sql`${t.codAmount} >= 0 and ${t.declaredValue} >= 0`),
     check(
