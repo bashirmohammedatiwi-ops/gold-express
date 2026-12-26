@@ -127,6 +127,7 @@ final class FakeServer {
 		++$this->made;
 		return array(
 			'number'       => $number ?: sprintf( 'DX-%05d', $this->made ),
+			'store_id'     => $sent['store_id'] ?? 7,
 			'status'       => 'new',
 			'status_text'  => 'جاهزة للاستلام',
 			'is_returning' => false,

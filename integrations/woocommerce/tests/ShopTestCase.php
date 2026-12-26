@@ -26,6 +26,8 @@ abstract class ShopTestCase extends TestCase {
 		update_option( 'woocommerce_currency', 'IQD' );
 		update_option( 'home', 'https://shop.example.com' );
 		add_filter( 'pre_wp_mail', '__return_true' );
+		// ما اختاره من جرّب المتجر قبلنا، كالرحلة في المتصفح
+		delete_option( Settings::OPTION );
 		$this->server = new FakeServer();
 		$this->connect();
 	}
