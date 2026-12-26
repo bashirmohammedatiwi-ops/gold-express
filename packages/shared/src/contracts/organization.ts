@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { STATION_KINDS } from "../access.ts";
 import { GOVERNORATE_CODES } from "../governorates.ts";
-import { contactPhone, id, optionalText, text } from "./fields.ts";
+import { contactPhone, emergencyNumber, id, optionalText, text } from "./fields.ts";
 
 export const regionCreateBody = z.object({ name: text(80, 2) });
 export const regionUpdateBody = regionCreateBody.extend({ isActive: z.boolean() }).partial();
@@ -24,6 +24,8 @@ export const branchCreateBody = z.object({
   governorate: z.enum(GOVERNORATE_CODES, "اختر المحافظة"),
   regionId: id.nullable(),
   phone: contactPhone,
+  /** ما جرّبه مدير الفرع واتصل به. null قبل ذلك */
+  emergencyPhone: emergencyNumber.optional(),
   address: optionalText(300),
   /** ما زال على النظام القديم: يستلم هنا ما يأتيه من فرع انتقل، ويسلّمه */
   isHandoverOnly: z.boolean().default(false),
@@ -42,6 +44,7 @@ export const branchSchema = z.object({
   regionId: id.nullable(),
   regionName: z.string().nullable(),
   phone: z.string().nullable(),
+  emergencyPhone: z.string().nullable(),
   address: z.string().nullable(),
   isActive: z.boolean(),
   isHandoverOnly: z.boolean(),

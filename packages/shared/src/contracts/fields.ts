@@ -34,6 +34,15 @@ export const contactPhone = z
   .transform((v) => (v === "" ? null : v))
   .nullable();
 
+/** رقم طوارئ قصير، ولا يُطلب كهاتف كامل */
+export const emergencyNumber = z
+  .string()
+  .trim()
+  .transform(toLatinDigits)
+  .refine((v) => v === "" || /^\d{3,5}$/.test(v), "رقم الطوارئ من 3 إلى 5 أرقام")
+  .transform((v) => v || null)
+  .nullable();
+
 export const optionalText = (max: number) =>
   writtenText()
     .max(max, `أقصى طول ${max} حرفاً`)

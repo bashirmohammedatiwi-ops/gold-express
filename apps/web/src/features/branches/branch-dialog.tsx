@@ -1,6 +1,6 @@
 "use client";
 
-import type { Branch } from "@dahab/shared";
+import { type Branch, emergencyPhoneOf } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { GovernorateField, NamedOptions } from "@/components/choices";
@@ -71,11 +71,26 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
           error={errors.phone}
         />
         <TextField
-          label="العنوان (اختياري)"
-          name="address"
-          defaultValue={branch?.address ?? ""}
-          error={errors.address}
+          label="رقم الإسعاف (اختياري)"
+          name="emergencyPhone"
+          dir="ltr"
+          inputMode="numeric"
+          defaultValue={branch?.emergencyPhone ?? ""}
+          hint={
+            branch
+              ? `يؤكده مدير الفرع بمكالمة. وإذا بقي فارغاً يظهر للمندوب ${emergencyPhoneOf(branch.governorate)}`
+              : "يؤكده مدير الفرع بمكالمة قبل أن يبدأ العمل"
+          }
+          error={errors.emergencyPhone}
         />
+        <div className="sm:col-span-2">
+          <TextField
+            label="العنوان (اختياري)"
+            name="address"
+            defaultValue={branch?.address ?? ""}
+            error={errors.address}
+          />
+        </div>
         <div className="sm:col-span-2">
           {branch ? (
             <SelectField

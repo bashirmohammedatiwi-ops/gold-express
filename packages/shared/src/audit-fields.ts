@@ -6,6 +6,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   region: "الإقليم",
   branch: "الفرع",
   phone: "الهاتف",
+  emergencyPhone: "رقم الإسعاف",
   address: "العنوان",
   isActive: "الحالة",
   fullName: "الاسم",

@@ -267,8 +267,12 @@ async function deliveredSince(tx: Tx, courierId: string, since: Date): Promise<n
 }
 
 async function branchOf(tx: Tx, id: number) {
-  const { name, phone, governorate } = onlyRow(
+  const { name, phone, emergencyPhone, governorate } = onlyRow(
     await tx.select().from(branches).where(eq(branches.id, id)),
   );
-  return { branchName: name, branchPhone: phone, emergencyPhone: emergencyPhoneOf(governorate) };
+  return {
+    branchName: name,
+    branchPhone: phone,
+    emergencyPhone: emergencyPhone ?? emergencyPhoneOf(governorate),
+  };
 }

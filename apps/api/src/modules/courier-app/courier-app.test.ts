@@ -89,6 +89,17 @@ describe("قائمة اليوم", () => {
     });
   });
 
+  test("رقم الإسعاف الذي أكده الفرع، وقبله رقم المحافظة المعروف", async () => {
+    expect((await myDay()).emergencyPhone).toBe("911");
+    const confirm = (emergencyPhone: string) =>
+      w.call(w.cookies.admin, "PATCH", `/api/branches/${w.basra.id}`, { emergencyPhone });
+    expect((await confirm("12")).statusCode).toBe(422);
+    expect((await confirm("122")).statusCode).toBe(200);
+    expect((await myDay()).emergencyPhone).toBe("122");
+    await confirm("");
+    expect((await myDay()).emergencyPhone).toBe("911");
+  });
+
   test("كل مندوب يرى يومه وحده، ومن ليس مندوباً لا يفتحه", async () => {
     await one();
     expect((await myDay(w.cookies.courier2)).stops).toEqual([]);

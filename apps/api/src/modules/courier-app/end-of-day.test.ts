@@ -67,7 +67,7 @@ describe("المندوب يمسح ما يبقى معه بهاتفه", () => {
     );
     expect((await myDay()).errands.taken).toBe(1);
     expect((await w.day(courier)).blockers.taken).toBe(1);
-    expect((await close(1)).json().message).toContain("معه 1 شحنة من التجار");
+    expect((await close(1)).json().message).toContain("معه شحنة واحدة من التجار");
     await w.mustAct(w.cookies.manager, taken, "warehouse_in");
     expect((await close(1)).statusCode).toBe(200);
   });

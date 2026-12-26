@@ -24,6 +24,6 @@ export type Governorate = keyof typeof GOVERNORATES;
 export const GOVERNORATE_CODES = Object.keys(GOVERNORATES) as [Governorate, ...Governorate[]];
 
 const KURDISTAN: readonly Governorate[] = ["erbil", "sulaymaniyah", "duhok", "halabja"];
-/** الطوارئ من هاتف المندوب: رقم موحد في الاتحاد، والإسعاف في الإقليم له رقمه */
+/** الإسعاف حتى يؤكد مدير الفرع رقم محافظته بمكالمة. المصادر لا تتفق على رقم واحد */
 export const emergencyPhoneOf = (governorate: Governorate): string =>
   KURDISTAN.includes(governorate) ? "112" : "911";

@@ -20,6 +20,8 @@ export const branches = pgTable(
     governorate: text("governorate", { enum: GOVERNORATE_CODES }).notNull(),
     regionId: integer("region_id").references(() => regions.id),
     phone: text("phone"),
+    /** جرّبه مدير الفرع. null يعني لم يُجرَّب، فيظهر للمندوب رقم المحافظة المعروف */
+    emergencyPhone: text("emergency_phone"),
     address: text("address"),
     isActive: boolean("is_active").notNull().default(true),
     /** لا يزال على النظام القديم: يستلم ويسلّم هنا ما طرفه الآخر فرع انتقل، لا غيره */
