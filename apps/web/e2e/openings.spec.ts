@@ -212,6 +212,12 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
   await admin.goto(treasurer.url());
   await expect(admin.getByText("7 من 7")).toBeVisible();
   await shot(admin, "opening-approve", true);
+  await admin.evaluate(() => localStorage.setItem("theme", "dark"));
+  await admin.reload();
+  await expect(admin.getByText("7 من 7")).toBeVisible();
+  await shot(admin, "opening-approve-night", true);
+  await admin.evaluate(() => localStorage.setItem("theme", "light"));
+  await admin.reload();
   await admin.getByRole("button", { name: /^وافق، وينقل/ }).click();
   await admin.getByRole("button", { name: "أوافق" }).click();
   await expect(admin.getByText(`انتقل ${BRANCH} إلى النظام الجديد`)).toBeVisible();
