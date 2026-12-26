@@ -25,6 +25,26 @@ test("خدمة الزبائن تقيّم الجواب وتبلّغ عن شحنة
   await service.shot("ticket-sent");
 });
 
+test("صاحب الحساب يصوّر بضاعة وصلت تالفة، وتظهر صوره في طلبه", async ({ browser }) => {
+  const owner = await Phone.signedIn(browser, OWNER);
+  await owner.tap("المساعدة");
+  await owner.tap(/^شحنة/);
+  await owner.tap(/مع المندوب|في المخزن/);
+  await owner.tap("وصلت تالفة");
+  await owner.shot("problem-photos");
+  await owner.choosesPhoto("صوّر", "box.jpg");
+  await owner.sees("1 من 2");
+  await owner.choosesPhoto("اختر من صور الهاتف", "piece.jpg");
+  await owner.sees("2 من 2");
+  await owner.shot("problem-photos-ready");
+  await owner.tap("أرسل المشكلة");
+  await owner.sees("فتحنا له قضية");
+  await owner.shot("ticket-photos");
+  await owner.page.getByRole("button", { name: "الصورة 1" }).click();
+  await expect(owner.page.getByRole("button", { name: "إغلاق" })).toBeVisible();
+  await owner.shot("photo-open");
+});
+
 test("صاحب الحساب يقبل التعويض، ويسأل عن كشف، ويشتكي", async ({ browser }) => {
   const owner = await Phone.signedIn(browser, OWNER);
   await owner.sees("قررنا تعويضك 180,000");

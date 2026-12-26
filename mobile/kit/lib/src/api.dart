@@ -71,6 +71,23 @@ class Api {
   Future<List<Json>> postList(String path, Object body) async =>
       _list(await _send('POST', path, body: body));
 
+  /// الصورة وحدها في الطلب. ومدتها أطول، فالإنترنت قد يكون ضعيفاً
+  Future<Json> upload(
+    String path,
+    Uint8List bytes, {
+    required String mimeType,
+    Map<String, Object?> query = const {},
+  }) async => _object(
+    await _send(
+      'POST',
+      path,
+      query: query,
+      bytes: bytes,
+      mimeType: mimeType,
+      timeout: const Duration(minutes: 2),
+    ),
+  );
+
   Future<Json> put(String path, Object body) async => _object(await _send('PUT', path, body: body));
 
   Future<DownloadedFile> download(String path, Map<String, Object?> query) async {
@@ -87,6 +104,9 @@ class Api {
     String path, {
     Map<String, Object?> query = const {},
     Object? body,
+    Uint8List? bytes,
+    String mimeType = 'application/json',
+    Duration timeout = _timeout,
     bool asksWho = false,
   }) async {
     final filters = {
@@ -99,13 +119,14 @@ class Api {
       filters.isEmpty ? url : url.replace(queryParameters: filters),
     );
     request.headers.addAll(await _cookies.headers());
-    if (body != null) {
-      request.headers['content-type'] = 'application/json';
-      request.body = jsonEncode(body);
+    final content = bytes ?? (body == null ? null : utf8.encode(jsonEncode(body)));
+    if (content != null) {
+      request.headers['content-type'] = mimeType;
+      request.bodyBytes = content;
     }
     final http.Response response;
     try {
-      response = await _client.send(request).then(http.Response.fromStream).timeout(_timeout);
+      response = await _client.send(request).then(http.Response.fromStream).timeout(timeout);
     } on Exception {
       throw ApiFailure.offline;
     }

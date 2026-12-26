@@ -83,6 +83,7 @@ import {
   ownPickupPlaceSchema,
   ownPickupSchema,
   ownPickupTimeSchema,
+  ownProblemOf,
   ownProblemSentSchema,
   ownQuoteSchema,
   ownShipmentCountsSchema,
@@ -96,10 +97,12 @@ import {
   PAYOUT_STATUSES,
   type PayoutMethod,
   type PayoutStatus,
+  PHOTO_LIMITS,
   PICKUP_PART_CODES,
   POWER_LABELS,
   payoutDestinationSchema,
   payoutOfferSchema,
+  photoSchema,
   RETURN_FLAW_CODES,
   RETURN_FLAWS,
   type ReturnFlaw,
@@ -157,6 +160,7 @@ const MODELS: Record<string, z.ZodType> = {
   OwnDue: ownDueSchema,
   PayoutOffer: payoutOfferSchema,
   OwnHelp: ownHelpSchema,
+  Photo: photoSchema,
   OwnTicketRow: ownTicketRowSchema,
   OwnTicketLine: ownTicketLineSchema,
   OwnTicket: ownTicketSchema,
@@ -247,6 +251,8 @@ const ENUMS: DartEnum[] = [
         list: "MemberPower",
         values: OWN_PROBLEMS[kind as OwnProblemKind].powers,
       }),
+      photosNeeded: (kind) => ownProblemOf(kind as OwnProblemKind).photos?.atLeast ?? 0,
+      photosLabel: (kind) => ownProblemOf(kind as OwnProblemKind).photos?.label ?? "",
     },
   },
   {
@@ -293,6 +299,8 @@ const CONSTANTS = {
   mostPercent: MOST_PERCENT,
   mostReceivers: MOST_RECEIVERS,
   valueNeededAbove: VALUE_NEEDED_ABOVE,
+  mostPhotos: PHOTO_LIMITS.perMessage,
+  photoSide: PHOTO_LIMITS.longestSide,
 };
 
 export function dartContracts(): string {

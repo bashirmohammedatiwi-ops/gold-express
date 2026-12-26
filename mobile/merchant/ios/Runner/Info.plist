@@ -47,6 +47,10 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>لتصوير بضاعة وصلت تالفة أو ناقصة وإرسالها مع مشكلتك</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>لاختيار صورة صوّرتها من قبل وإرسالها مع مشكلتك</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

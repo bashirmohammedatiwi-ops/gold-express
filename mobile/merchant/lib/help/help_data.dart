@@ -96,6 +96,7 @@ mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submittin
     int? payoutId,
     bool isCourier = false,
     String text = '',
+    List<int> photoIds = const [],
   }) async {
     OwnProblemSent? sent;
     await submit(() async {
@@ -107,6 +108,7 @@ mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submittin
           'payoutId': payoutId,
           'isCourier': isCourier,
           'text': text.trim().isEmpty ? null : text.trim(),
+          'photoIds': photoIds,
         }),
       );
     });

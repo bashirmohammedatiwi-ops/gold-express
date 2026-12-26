@@ -10,7 +10,7 @@ interface Schema {
   required?: string[];
   additionalProperties?: Schema | boolean;
 }
-type FieldValue = string | { list: string; values: readonly string[] };
+type FieldValue = string | number | { list: string; values: readonly string[] };
 export interface DartEnum {
   name: string;
   values: readonly string[];
@@ -148,11 +148,12 @@ function enumText({ name, values, fields }: DartEnum): string {
   const keys = Object.keys(fields);
   const types = keys.map((key) => {
     const sample = values[0] === undefined ? "" : fields[key]?.(values[0]);
-    return typeof sample === "object" ? `List<${sample.list}>` : "String";
+    if (typeof sample === "object") return `List<${sample.list}>`;
+    return typeof sample === "number" ? "int" : "String";
   });
   const line = (value: string) =>
     `  ${valueName(value)}(${[quoted(value), ...keys.map((key) => literal(fields[key]?.(value) ?? ""))].join(", ")}),`;
-  const blank = types.map((type) => (type === "String" ? "''" : "[]"));
+  const blank = types.map((type) => BLANK[type] ?? "[]");
   return [
     `enum ${name} {`,
     ...values.map(line),
@@ -165,7 +166,10 @@ function enumText({ name, values, fields }: DartEnum): string {
   ].join("\n");
 }
 
-const literal = (value: FieldValue): string =>
-  typeof value === "string"
-    ? quoted(value)
-    : `[${value.values.map((one) => `${value.list}.${valueName(one)}`).join(", ")}]`;
+const BLANK: Record<string, string> = { String: "''", int: "0" };
+
+function literal(value: FieldValue): string {
+  if (typeof value === "string") return quoted(value);
+  if (typeof value === "number") return String(value);
+  return `[${value.values.map((one) => `${value.list}.${valueName(one)}`).join(", ")}]`;
+}

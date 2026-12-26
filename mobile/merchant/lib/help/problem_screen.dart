@@ -8,6 +8,7 @@ import '../shipments/order_screen.dart';
 import '../shipments/shipment_data.dart';
 import 'help_data.dart';
 import 'open_sent.dart';
+import 'photo_card.dart';
 import 'writing.dart';
 
 const _kinds = [
@@ -29,6 +30,7 @@ class ProblemScreen extends ConsumerStatefulWidget {
 class _ProblemScreenState extends ConsumerState<ProblemScreen> with Submitting, Reporting {
   final _text = TextEditingController();
   OwnProblem? _kind;
+  List<int> _photos = const [];
 
   @override
   void dispose() {
@@ -37,7 +39,12 @@ class _ProblemScreenState extends ConsumerState<ProblemScreen> with Submitting, 
   }
 
   Future<void> _send(OwnProblem kind) async {
-    final sent = await report(kind, number: widget.number, text: _text.text);
+    final sent = await report(
+      kind,
+      number: widget.number,
+      text: _text.text,
+      photoIds: kind.photosNeeded > 0 ? _photos : const [],
+    );
     if (mounted && sent != null) openSent(context, sent);
   }
 
@@ -57,7 +64,9 @@ class _ProblemScreenState extends ConsumerState<ProblemScreen> with Submitting, 
             'أرسل المشكلة',
             kind: ButtonKind.gold,
             isBusy: isBusy,
-            onPressed: kind == null ? null : () => _send(kind),
+            onPressed: kind == null || _photos.length < kind.photosNeeded
+                ? null
+                : () => _send(kind),
           ),
       ],
       children: [
@@ -100,6 +109,15 @@ class _ProblemScreenState extends ConsumerState<ProblemScreen> with Submitting, 
               ],
             ),
           ),
+        // تبقى إذا غيّر رأيه في نوع المشكلة
+        Offstage(
+          offstage: (_kind?.photosNeeded ?? 0) == 0,
+          child: PhotoCard(
+            _kind?.photosLabel ?? '',
+            needed: _kind?.photosNeeded ?? 0,
+            onChanged: (photos) => setState(() => _photos = photos),
+          ),
+        ),
         if (now.mayReport(OwnProblem.wrongLine) || now.mayReport(OwnProblem.person))
           AppCard.rows([
             if (now.mayReport(OwnProblem.wrongLine))

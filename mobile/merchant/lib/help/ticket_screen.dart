@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../session/me.dart';
 import 'help_data.dart';
 import 'open_sent.dart';
+import 'photo_card.dart';
 import 'ticket_row.dart';
 import 'writing.dart';
 
@@ -53,6 +54,13 @@ class TicketScreen extends ConsumerWidget {
                     onTap: () => context.push('/money/statements/$payout'),
                   ),
               ]),
+              if (ticket.photos.isNotEmpty)
+                AppCard(
+                  children: [
+                    const Text('الصور', style: Texts.strong),
+                    PhotoStrip([for (final photo in ticket.photos) photoPath(photo.id)]),
+                  ],
+                ),
               _Answers(ticket),
             ],
           ),
@@ -113,6 +121,7 @@ class _Answers extends ConsumerStatefulWidget {
 }
 
 class _AnswersState extends ConsumerState<_Answers> with Submitting {
+  List<int> _photos = const [];
   Future<bool> _step(OwnTicketStep step, Json said, String done) async {
     final isDone = await submit(
       () => ref.read(apiProvider).post('/merchant-app/tickets/${widget.ticket.id}/steps', {
@@ -129,14 +138,6 @@ class _AnswersState extends ConsumerState<_Answers> with Submitting {
   Future<void> _rate(TicketRating rating) =>
       _step(OwnTicketStep.confirm, {'rating': rating.code, 'note': null}, 'شكراً لك. انتهى الطلب');
 
-  Widget _write(OwnTicketStep step, String label, String action, String done) => Writing(
-    label: label,
-    action: action,
-    isBusy: isBusy,
-    error: errorOf('note') ?? failure?.message,
-    onSend: (text) => _step(step, {'note': text}, done),
-  );
-
   @override
   Widget build(BuildContext context) {
     final steps = widget.ticket.steps;
@@ -144,12 +145,37 @@ class _AnswersState extends ConsumerState<_Answers> with Submitting {
       return Disclosure(
         'لم تُحل؟ افتحه من جديد',
         children: [
-          _write(OwnTicketStep.reopen, 'ما الذي بقي؟', 'افتحه من جديد', 'وصلنا، ونرد عليك'),
+          Writing(
+            label: 'ما الذي بقي؟',
+            action: 'افتحه من جديد',
+            isBusy: isBusy,
+            error: errorOf('note') ?? failure?.message,
+            onSend: (text) => _step(OwnTicketStep.reopen, {'note': text}, 'وصلنا، ونرد عليك'),
+          ),
         ],
       );
     }
     if (!steps.contains(OwnTicketStep.answer)) return const SizedBox.shrink();
-    final answer = _write(OwnTicketStep.answer, 'ردك', 'أرسل ردك', 'وصلنا ردك');
+    final answer = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        PhotoCard(
+          'صورة، إذا كانت تفيد',
+          // بطاقة فارغة بعد كل رد وصل
+          key: ValueKey(widget.ticket.photos.length),
+          onChanged: (photos) => _photos = photos,
+        ),
+        Writing(
+          label: 'ردك',
+          action: 'أرسل ردك',
+          isBusy: isBusy,
+          error: errorOf('note') ?? errorOf('photoIds') ?? failure?.message,
+          onSend: (text) =>
+              _step(OwnTicketStep.answer, {'note': text, 'photoIds': _photos}, 'وصلنا ردك'),
+        ),
+      ],
+    );
     if (!steps.contains(OwnTicketStep.confirm)) {
       return widget.ticket.status == TicketStatus.waiting
           ? answer

@@ -10,6 +10,8 @@ const leastPercent = 50;
 const mostPercent = 99;
 const mostReceivers = 3;
 const valueNeededAbove = 250000;
+const mostPhotos = 8;
+const photoSide = 1600;
 
 enum MemberPower {
   feeRead('fee.read', 'رؤية الأجرة'),
@@ -263,18 +265,20 @@ enum OwnNeed {
 }
 
 enum OwnProblem {
-  late('late', 'ضاعت أو تأخرت', [MemberPower.ticketsOpen, MemberPower.claimsOpen]),
-  damaged('damaged', 'وصلت تالفة', [MemberPower.claimsOpen]),
-  missingPiece('missing_piece', 'قطعة ناقصة', [MemberPower.claimsOpen]),
-  wrongGoods('wrong_goods', 'ليست بضاعتي', [MemberPower.claimsOpen]),
-  wrongLine('wrong_line', 'مبلغ الشحنة غير صحيح', [MemberPower.moneyUse]),
-  payout('payout', 'سؤال عن كشف', [MemberPower.moneyUse]),
-  person('person', 'شكوى على شخص', [MemberPower.ticketsOpen]),
-  unknown('', '', []);
-  const OwnProblem(this.code, this.label, this.powers);
+  late('late', 'ضاعت أو تأخرت', [MemberPower.ticketsOpen, MemberPower.claimsOpen], 0, ''),
+  damaged('damaged', 'وصلت تالفة', [MemberPower.claimsOpen], 2, 'صورة العلبة، وصورة القطعة'),
+  missingPiece('missing_piece', 'قطعة ناقصة', [MemberPower.claimsOpen], 2, 'صورة العلبة، وصورة القطعة'),
+  wrongGoods('wrong_goods', 'ليست بضاعتي', [MemberPower.claimsOpen], 1, 'صورة ما وصلك'),
+  wrongLine('wrong_line', 'مبلغ الشحنة غير صحيح', [MemberPower.moneyUse], 0, ''),
+  payout('payout', 'سؤال عن كشف', [MemberPower.moneyUse], 0, ''),
+  person('person', 'شكوى على شخص', [MemberPower.ticketsOpen], 0, ''),
+  unknown('', '', [], 0, '');
+  const OwnProblem(this.code, this.label, this.powers, this.photosNeeded, this.photosLabel);
   final String code;
   final String label;
   final List<MemberPower> powers;
+  final int photosNeeded;
+  final String photosLabel;
   static OwnProblem of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
@@ -1144,6 +1148,18 @@ class OwnHelp {
   final List<OwnCompensation> decisions;
 }
 
+class Photo {
+  const Photo({required this.id, required this.takenAt, required this.sentAt});
+  factory Photo.fromJson(Map<String, dynamic> json) => Photo(
+    id: (json['id'] as num).toInt(),
+    takenAt: json['takenAt'] == null ? null : json['takenAt'] as String,
+    sentAt: json['sentAt'] as String,
+  );
+  final int id;
+  final String? takenAt;
+  final String sentAt;
+}
+
 class OwnTicketRow {
   const OwnTicketRow({required this.id, required this.title, required this.status, required this.number, required this.recipientName, required this.payoutId, required this.openedAt, required this.byName});
   factory OwnTicketRow.fromJson(Map<String, dynamic> json) => OwnTicketRow(
@@ -1183,7 +1199,7 @@ class OwnTicketLine {
 }
 
 class OwnTicket {
-  const OwnTicket({required this.id, required this.title, required this.status, required this.number, required this.recipientName, required this.payoutId, required this.openedAt, required this.byName, required this.replyBy, required this.isReplied, required this.rating, required this.lines, required this.steps});
+  const OwnTicket({required this.id, required this.title, required this.status, required this.number, required this.recipientName, required this.payoutId, required this.openedAt, required this.byName, required this.replyBy, required this.isReplied, required this.rating, required this.lines, required this.photos, required this.steps});
   factory OwnTicket.fromJson(Map<String, dynamic> json) => OwnTicket(
     id: (json['id'] as num).toInt(),
     title: json['title'] as String,
@@ -1197,6 +1213,7 @@ class OwnTicket {
     isReplied: json['isReplied'] as bool,
     rating: json['rating'] == null ? null : TicketRating.of(json['rating'] as String),
     lines: [for (final one in json['lines'] as List<dynamic>) OwnTicketLine.fromJson(one as Map<String, dynamic>)],
+    photos: [for (final one in json['photos'] as List<dynamic>) Photo.fromJson(one as Map<String, dynamic>)],
     steps: [for (final one in json['steps'] as List<dynamic>) OwnTicketStep.of(one as String)],
   );
   final int id;
@@ -1211,6 +1228,7 @@ class OwnTicket {
   final bool isReplied;
   final TicketRating? rating;
   final List<OwnTicketLine> lines;
+  final List<Photo> photos;
   final List<OwnTicketStep> steps;
 }
 

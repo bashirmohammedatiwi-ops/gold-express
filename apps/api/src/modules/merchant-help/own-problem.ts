@@ -147,7 +147,8 @@ export async function openFor(
         shipmentId: shipment?.id ?? null,
         merchantId: merchant.id,
         branchId: merchant.branchId,
-        askerName: `${member.fullName}، ${merchant.name}`,
+        // صاحب المتجر قد يكون اسمه اسم متجره
+        askerName: [...new Set([member.fullName, merchant.name])].join("، "),
         phone: member.phone,
       },
       openedBy: signerOf(member),

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,16 +36,25 @@ class FakeServer {
   /// ما بعد «?» في آخر قراءة لكل مسار
   final Map<String, Map<String, String>> queries = {};
 
+  /// ما تلتقطه الكاميرا بالترتيب
+  final List<TakenPhoto> camera = [];
+
   Json lastTo(String call) => received.lastWhere((one) => one.$1 == call).$2;
 
   Future<http.Response> _answer(http.Request request) async {
     final path = request.url.path.replaceFirst('/api/merchant-app', '');
     final call = '${request.method} $path';
-    final body = request.body.isEmpty ? <String, dynamic>{} : jsonDecode(request.body) as Json;
+    final body = switch (request) {
+      http.Request(bodyBytes: []) => <String, dynamic>{},
+      http.Request(headers: {'content-type': 'application/json'}) =>
+        jsonDecode(request.body) as Json,
+      _ => {'bytes': request.bodyBytes},
+    };
     received.add((call, body));
     queries[call] = request.url.queryParameters;
     final answer = (answers[call] ?? firstReads[call])?.call(body);
     if (answer == null) fail('no answer for $call');
+    if (answer is Uint8List) return http.Response.bytes(answer, 200);
     final (status, content) = answer is Refusal
         ? (answer.status, {'code': answer.code, 'message': answer.message, 'fields': answer.fields})
         : (200, answer);
@@ -60,6 +70,7 @@ class FakeServer {
           onSignedOut: ref.read(signedOutProvider.notifier).again,
         ),
       ),
+      takePhotoProvider.overrideWithValue((_) async => camera.removeAt(0)),
     ],
     child: const MerchantApp(),
   );
@@ -189,9 +200,17 @@ Json ticket({String status = 'open', Json over = const {}}) => {
       'note': 'ضاعت أو تأخرت',
     },
   ],
+  'photos': <Json>[],
   'steps': ['answer'],
   ...over,
 };
+
+Json photo(int id) => {'id': id, 'takenAt': null, 'sentAt': '2026-12-26T07:00:00Z'};
+
+/// أصغر صورة صحيحة
+final pixel = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);
 
 Json shipment({String number = '260000001', Json over = const {}}) => {
   'number': number,

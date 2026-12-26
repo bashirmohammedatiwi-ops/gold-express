@@ -1,5 +1,6 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_server.dart';
@@ -117,27 +118,73 @@ void main() {
     expect(find.text('أعترض'), findsNothing);
   });
 
-  testWidgets('مشكلة من ملف الشحنة: يختار ما حدث، ويرى طلبه بعد الإرسال', (tester) async {
+  testWidgets('وصلت تالفة: يصوّر صورتين، ثم تصل المشكلة ومعها صورتاها', (tester) async {
+    var saved = 0;
     final server = FakeServer({
       'GET /me': (_) => me(),
       'GET /shipments/260000001': (_) => shipmentFile(over: {'mayReport': true}),
+      'POST /photos': (_) => photo(++saved),
+      'GET /photos/1': (_) => pixel,
+      'GET /photos/2': (_) => pixel,
       'POST /tickets': (_) => {'isNew': true, 'ticket': ticket()},
-      'GET /tickets/31': (_) => ticket(),
-    });
+      'GET /tickets/31': (_) => ticket(
+        over: {
+          'photos': [photo(1), photo(2)],
+        },
+      ),
+    })..camera.addAll([TakenPhoto(pixel, takenAt: DateTime(2026, 12, 26)), TakenPhoto(pixel)]);
     await open(tester, server);
     await tap(tester, 'مريم حسن');
     await tap(tester, 'عندي مشكلة');
     expect(button(tester, 'أرسل المشكلة').onPressed, isNull);
     await tap(tester, 'وصلت تالفة');
+    expect(find.text('0 من 2'), findsOneWidget);
+    await tap(tester, 'صوّر');
+    expect(server.queries['POST /photos'], contains('takenAt'));
+    expect(button(tester, 'أرسل المشكلة').onPressed, isNull);
+    await tap(tester, 'اختر من صور الهاتف');
+    expect(server.queries['POST /photos'], isEmpty);
+    expect(server.lastTo('POST /photos')['bytes'], pixel);
+    expect(find.text('2 من 2'), findsOneWidget);
     await tap(tester, 'أضف شرحاً، اختياري');
     await tester.enterText(find.byType(TextField), 'الشاشة مكسورة');
     await tap(tester, 'أرسل المشكلة');
     final sent = server.lastTo('POST /tickets');
     expect(sent, containsPair('problem', 'damaged'));
     expect(sent, containsPair('text', 'الشاشة مكسورة'));
+    expect(sent, containsPair('photoIds', [1, 2]));
     expect(sent['requestId'], hasLength(36));
     expect(find.text('وصلنا طلبك'), findsOneWidget);
     expect(find.textContaining('نرد عليك حتى'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('الصورة 2'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(server.queries['GET /photos/2'], {'size': 'full'});
+  });
+
+  testWidgets('صورة لم تصل تُرسل من جديد بلا تصوير، والمكررة لا تُعد', (tester) async {
+    var tries = 0;
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /shipments/260000001': (_) => shipmentFile(over: {'mayReport': true}),
+      'POST /photos': (_) => ++tries == 1 ? throw http.ClientException('no network') : photo(1),
+    })..camera.addAll([TakenPhoto(pixel), TakenPhoto(pixel)]);
+    await open(tester, server);
+    await tap(tester, 'مريم حسن');
+    await tap(tester, 'عندي مشكلة');
+    await tap(tester, 'قطعة ناقصة');
+    await tap(tester, 'صوّر');
+    expect(find.textContaining('تعذر الاتصال'), findsOneWidget);
+    await tap(tester, 'أعد إرسال الصورة');
+    expect(find.text('1 من 2'), findsOneWidget);
+    await tap(tester, 'صوّر');
+    expect(find.text('هذه الصورة نفسها. صوّر غيرها.'), findsOneWidget);
+    expect(find.text('1 من 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('احذف الصورة 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 من 2'), findsOneWidget);
+    await tap(tester, 'ضاعت أو تأخرت');
+    expect(button(tester, 'أرسل المشكلة').onPressed, isNotNull);
   });
 
   testWidgets('خدمة الزبائن: من المساعدة تختار الشحنة، ولا تطالب بما لم يُفتح لها', (tester) async {
@@ -220,7 +267,11 @@ void main() {
     await tester.enterText(find.byType(TextField), 'لم تصل بعد');
     await tester.pump();
     await tap(tester, 'أرسل ردك');
-    expect(server.lastTo('POST /tickets/31/steps'), {'step': 'answer', 'note': 'لم تصل بعد'});
+    expect(server.lastTo('POST /tickets/31/steps'), {
+      'step': 'answer',
+      'note': 'لم تصل بعد',
+      'photoIds': <int>[],
+    });
   });
 
   testWidgets('طلب انتهى قبل أيام يُفتح من جديد', (tester) async {
@@ -270,7 +321,8 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, 'شحنة');
     await tap(tester, 'مريم حسن');
-    expect(find.text('ليست بضاعتي'), findsOneWidget);
+    await tap(tester, 'ليست بضاعتي');
+    expect(find.text('صورة ما وصلك'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

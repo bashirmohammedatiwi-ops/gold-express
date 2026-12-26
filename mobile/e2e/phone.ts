@@ -104,6 +104,13 @@ export class Phone {
     await this.tap("احفظ وادخل");
   }
 
+  /** المتصفح يفتح اختيار ملف مكان الكاميرا */
+  async choosesPhoto(button: string, file: string): Promise<void> {
+    const choosing = this.page.waitForEvent("filechooser");
+    await this.tap(button);
+    await (await choosing).setFiles(resolve("photos", file));
+  }
+
   /** صورة للمراجعة، عند التشغيل مع SHOTS=مجلد */
   async shot(name: string): Promise<void> {
     if (!process.env.SHOTS) return;
