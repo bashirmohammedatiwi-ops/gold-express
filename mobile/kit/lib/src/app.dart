@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'training.dart';
 import 'ui/theme.dart';
 
 /// غلاف التطبيقين: العربية من اليمين، والنهار والليل كما في الهاتف
@@ -19,5 +20,6 @@ class DahabApp extends StatelessWidget {
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: themeOf(Brightness.light),
     darkTheme: themeOf(Brightness.dark),
+    builder: isTraining ? (_, child) => TrainingFrame(child: child!) : null,
   );
 }

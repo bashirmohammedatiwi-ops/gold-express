@@ -12,6 +12,7 @@ export 'src/live.dart';
 export 'src/pages.dart';
 export 'src/photos.dart';
 export 'src/submit.dart';
+export 'src/training.dart';
 export 'src/ui/amount_line.dart';
 export 'src/ui/button.dart';
 export 'src/ui/card.dart';

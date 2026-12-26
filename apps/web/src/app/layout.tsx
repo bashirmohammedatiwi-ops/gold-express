@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { Providers } from "@/components/providers";
+import { TrainingBar } from "@/components/training-bar";
 
 export const metadata: Metadata = {
   title: { default: "ذهب اكسبرس", template: "%s · ذهب اكسبرس" },
@@ -23,7 +24,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <script src="/theme.js" />
       </head>
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          {process.env.TRAINING === "true" && <TrainingBar />}
+          {children}
+        </Providers>
       </body>
     </html>
   );
