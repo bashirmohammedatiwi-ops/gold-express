@@ -27,6 +27,7 @@ import { pickupRoutes } from "./pickup.routes.ts";
 import { placeRoutes } from "./place.routes.ts";
 import { deleteOldRequests, logRequest } from "./request-log.ts";
 import { shipmentRoutes } from "./shipment.routes.ts";
+import { pluginRoutes } from "./shop-plugin.ts";
 import { statementRoutes } from "./statement.routes.ts";
 import { systemRoutes } from "./system.routes.ts";
 import { testRoutes } from "./test.routes.ts";
@@ -69,6 +70,7 @@ export const publicApiModule: Module = {
           ),
         );
         docsRoutes(v1, links.api);
+        pluginRoutes(v1, links.api);
         shipmentRoutes(v1, guard, { db, config, shipmentsOf });
         testRoutes(v1, guard, tests);
         eventRoutes(v1, guard, db);
