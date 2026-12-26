@@ -1,12 +1,11 @@
 /** ما يطلب التاجر تغييره من تطبيقه بعد أن صارت الشحنة عندنا، وتراجعه عنه */
 import { changeWay, mayAskChange, namesElsewhere, type OwnChangeBody } from "@dahab/shared";
-import { eq } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { areas } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
+import { openAreas } from "../areas/open-areas.ts";
 import { assertOwn, lockOwn } from "../merchant-shipments/own-shipment-row.ts";
 import { mayEdit } from "../merchant-shipments/own-shipment-view.ts";
 import { ownerOf } from "../merchant-team/owner-account.ts";
@@ -122,12 +121,6 @@ export class OwnChangesService {
     return (tx: Tx) => this.#codes.spend(tx, phone, "shipment_change", code, number);
   }
 }
-
-const openAreas = (tx: Tx) =>
-  tx
-    .select({ id: areas.id, name: areas.name, governorate: areas.governorate })
-    .from(areas)
-    .where(eq(areas.isActive, true));
 
 const wantedOf = ({ kind, value, reason }: OwnChangeBody) => ({
   asker: "merchant" as const,

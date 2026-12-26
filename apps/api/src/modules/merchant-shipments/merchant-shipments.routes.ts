@@ -17,27 +17,19 @@ import {
   ownShipmentSchema,
   readCustomerMessage,
 } from "@dahab/shared";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
-import { areas } from "../../db/schema/index.ts";
 import { metaOf } from "../../http/guards.ts";
 import { allowMember, createsShipments, DEVICE_COOKIE, memberOf } from "../../http/member-guard.ts";
 import { type App, done, type Module, ok } from "../../http/module.ts";
 import type { Member } from "../../lib/member.ts";
+import { openAreas } from "../areas/open-areas.ts";
 import { LateShipments } from "./late-shipments.ts";
 import { ownShipmentExports } from "./merchant-shipments.exports.ts";
 import { OwnShipmentsReader } from "./own-shipments.reader.ts";
 import { OwnShipmentsWriter } from "./own-shipments.writer.ts";
 
-const openAreas = (db: Db, member: Member) =>
-  db.asMember(member, (tx) =>
-    tx
-      .select({ id: areas.id, name: areas.name, governorate: areas.governorate })
-      .from(areas)
-      .where(eq(areas.isActive, true))
-      .orderBy(areas.governorate, areas.name),
-  );
+const areasFor = (db: Db, member: Member) => db.asMember(member, openAreas);
 
 /** يرسلها هاتف انتهت جلسة صاحبه، ويقرر فيها صاحب الحساب */
 function lateRoutes(app: App, late: LateShipments): void {
@@ -152,7 +144,7 @@ export const merchantShipmentsModule: Module = {
         onRequest: allowMember("shipments.create"),
         schema: { response: { 200: z.array(ownAreaSchema) } },
       },
-      async (request) => openAreas(db, memberOf(request)),
+      async (request) => areasFor(db, memberOf(request)),
     );
     app.post(
       "/api/merchant-app/message-reading",
@@ -161,7 +153,7 @@ export const merchantShipmentsModule: Module = {
         schema: { body: messageBody, response: { 200: messageReadingSchema } },
       },
       async (request) =>
-        readCustomerMessage(request.body.text, await openAreas(db, memberOf(request))),
+        readCustomerMessage(request.body.text, await areasFor(db, memberOf(request))),
     );
   },
 };
