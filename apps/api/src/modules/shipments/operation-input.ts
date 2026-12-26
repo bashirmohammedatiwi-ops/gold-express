@@ -12,7 +12,10 @@ import type { OperationInput, Step } from "./operation-effects.ts";
 import { hasResult, needsResult, type ShipmentRow } from "./shipment-row.ts";
 
 /** ما كتبه المنفذ، وما سبق تسجيله للزيارة نفسها */
-export function assertInput(row: ShipmentRow, { input, place }: Step): void {
+export function assertInput(
+  row: ShipmentRow,
+  { input, place }: Pick<Step, "input" | "place">,
+): void {
   const { needs } = OPERATIONS[input.operation];
   if (needs === "note" && !input.note) throw invalidField("note", "اكتب السبب");
   if (needs === "reason" && !input.reason) throw invalidField("reason", "اختر سبب عدم التسليم");

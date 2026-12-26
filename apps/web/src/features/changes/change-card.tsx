@@ -5,6 +5,7 @@ import {
   CHANGE_STATUSES,
   CHANGE_TROUBLES,
   CHANGES,
+  OPEN_CHANGES,
   type ShipmentChange,
   TICKET_ASKERS,
 } from "@dahab/shared";
@@ -16,8 +17,10 @@ import { api } from "@/lib/api";
 import { formatDate, formatDeadline, formatMoment } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 import { AnswerDialog, type AnswerQuestion } from "./change-answer";
+import { DecisionDialog } from "./change-decision";
 
 const TONES: Partial<Record<ShipmentChange["status"], DotTone>> = {
+  asked: "warn",
   stuck: "bad",
   seen: "good",
   done: "good",
@@ -65,6 +68,14 @@ export function ChangeCard({
               <b>تعذر:</b> {CHANGE_TROUBLES[trouble].label}
             </p>
           )}
+          {change.decidedByName && (
+            <p className="text-sm wrap-anywhere">
+              <b>
+                {status === "refused" ? "رفضه" : "قبله"} {change.decidedByName}:
+              </b>{" "}
+              {change.decisionNote}
+            </p>
+          )}
           {answerNote && <p className="text-sm wrap-anywhere">{answerNote}</p>}
           {status !== "waiting" && change.answeredByName && change.answeredAt && (
             <p className="text-xs text-muted">
@@ -74,6 +85,7 @@ export function ChangeCard({
         </div>
       </div>
       {change.mayAnswer && <Answers change={change} />}
+      {change.mayDecide && <Decision change={change} />}
     </li>
   );
 }
@@ -112,15 +124,35 @@ function stateOf({ status, dueAt, place }: ShipmentChange): string {
   return place === "road" ? "يُؤكد عند وصولها" : "يُؤكد عندما يبدأ يومه";
 }
 
+export const isOpenChange = ({ status }: ShipmentChange): boolean =>
+  (OPEN_CHANGES as readonly ShipmentChange["status"][]).includes(status);
+
 const whereOf = (change: ShipmentChange): string =>
   [
     `طلبه ${TICKET_ASKERS[change.asker]} ${formatMoment(change.askedAt)}`,
     change.asker === "merchant" ? change.merchantName : change.recipientName,
-    (change.status === "waiting" || change.status === "stuck") &&
+    isOpenChange(change) &&
       [CHANGE_PLACES[change.place], change.holderName ?? change.branchName].join("، "),
   ]
     .filter(Boolean)
     .join("، ");
+
+function Decision({ change }: { change: ShipmentChange }) {
+  const [accept, setAccept] = useState<boolean>();
+  return (
+    <div className="flex flex-wrap gap-2.5 ps-7">
+      <Button variant="secondary" onClick={() => setAccept(true)}>
+        اقبله
+      </Button>
+      <Button variant="secondary" onClick={() => setAccept(false)}>
+        لا يُقبل
+      </Button>
+      {accept !== undefined && (
+        <DecisionDialog change={change} accept={accept} onClose={() => setAccept(undefined)} />
+      )}
+    </div>
+  );
+}
 
 function Answers({ change }: { change: ShipmentChange }) {
   const [asked, setAsked] = useState<AnswerQuestion>();

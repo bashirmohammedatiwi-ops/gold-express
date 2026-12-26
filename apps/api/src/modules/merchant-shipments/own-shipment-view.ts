@@ -16,6 +16,7 @@ import { areas, merchantMembers, shipmentEvents, shipments } from "../../db/sche
 import { notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { branchNameOf, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
+import { ownChangesOf } from "../changes/own-change-view.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
 export const IS_COMING_BACK = sql`(${shipments.direction} = 'return'
@@ -31,7 +32,8 @@ export const needOf = (member: Member): SQL<OwnNeed | null> => sql<OwnNeed | nul
     and c.status = 'stuck' and c.asker = 'merchant') then 'answer'
   when ${shipments.failureReason} = 'wrong_number' and not exists (
     select 1 from shipment_changes c where c.shipment_id = "shipments"."id"
-      and c.kind in ('phone', 'phone2') and c.created_at > ${shipments.attemptFailedAt}) then 'phone'
+      and c.kind in ('phone', 'phone2') and c.status not in ('refused', 'withdrawn')
+      and c.created_at > ${shipments.attemptFailedAt}) then 'phone'
   when ${shipments.addressFailedAt} is not null then 'address'
   when ${memberCan(member, "fee.read")} and ${shipments.status} = 'new'
     and ${shipments.codAmount} > 0 and ${shipments.codAmount} < ${shipments.fee} then 'below_fee'
@@ -162,5 +164,6 @@ export async function viewOwnShipment(
       day: row.postponedTo && formatDate(row.postponedTo),
     }),
     mayEdit: mayEdit(member, row),
+    ...(await ownChangesOf(tx, member, row, mayEdit(member, row))),
   };
 }

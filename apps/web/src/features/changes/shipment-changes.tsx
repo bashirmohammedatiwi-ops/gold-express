@@ -1,16 +1,13 @@
 "use client";
 
-import { can, OPEN_CHANGES, type ShipmentChange } from "@dahab/shared";
+import { can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, More, Panel, PanelTitle } from "@/components/ui";
 import { useMe } from "@/lib/queries";
 import { shipmentChangesQuery } from "@/lib/work-queries";
 import { AskChangeDialog } from "./ask-change-dialog";
-import { ChangeCard, ChangeCards } from "./change-card";
-
-const isOpen = ({ status }: ShipmentChange) =>
-  (OPEN_CHANGES as readonly ShipmentChange["status"][]).includes(status);
+import { ChangeCard, ChangeCards, isOpenChange } from "./change-card";
 
 /** ما طُلب تغييره في شحنة واحدة، وما ينتظر التأكيد منه أولاً */
 export function ShipmentChangesPanel({ number }: { number: string }) {
@@ -18,8 +15,8 @@ export function ShipmentChangesPanel({ number }: { number: string }) {
   const [asking, setAsking] = useState(false);
   const { data } = useQuery(shipmentChangesQuery(number));
   if (!data || (data.items.length === 0 && !asks)) return null;
-  const open = data.items.filter(isOpen);
-  const past = data.items.filter((change) => !isOpen(change));
+  const open = data.items.filter(isOpenChange);
+  const past = data.items.filter((change) => !isOpenChange(change));
   return (
     <Panel waiting={open.length > 0}>
       <PanelTitle
@@ -34,13 +31,13 @@ export function ShipmentChangesPanel({ number }: { number: string }) {
         التغييرات
       </PanelTitle>
       {open.length > 0 && (
-        <ChangeCards label="تنتظر التأكيد">
+        <ChangeCards label="لم تنتهِ">
           {open.map((change) => (
             <ChangeCard key={change.id} change={change} />
           ))}
         </ChangeCards>
       )}
-      {open.length === 0 && <p className="px-5 pb-5 text-muted">لا تغيير ينتظر التأكيد.</p>}
+      {open.length === 0 && <p className="px-5 pb-5 text-muted">لا تغيير ينتظر شيئاً.</p>}
       {past.length > 0 && (
         <div className="px-5 pb-3">
           <More label="ما سبقها">

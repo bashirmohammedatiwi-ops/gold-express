@@ -13,15 +13,31 @@ import { shipments, users } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
+import type { Member } from "../../lib/member.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { holdCourier, isAtWork } from "../courier-days/duty.ts";
 import { tripFor } from "../trips/trip-rules.ts";
-import { detailsOf, LOST, type OperationInput, patchFor, type Step } from "./operation-effects.ts";
+import {
+  type DateStep,
+  dateDetails,
+  detailsOf,
+  LOST,
+  newDate,
+  type OperationInput,
+  patchFor,
+  type Step,
+} from "./operation-effects.ts";
 import { assertInput } from "./operation-input.ts";
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
-import { lockShipment, recordEvent, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";
+import {
+  lockShipment,
+  recordEvent,
+  type ShipmentPatch,
+  type ShipmentRow,
+  signedBy,
+} from "./shipment-row.ts";
 
 const NEEDS_PLACE: readonly Operation[] = ["postpone", "set_date", "confirm_return"];
 
@@ -125,6 +141,30 @@ export class OperationsService {
       before: row,
       after,
     });
+    return after;
+  }
+
+  /** موعد اختاره التاجر من تطبيقه. من يناديها فحص حقه فيه، وأقفل الشحنة */
+  async setDateFor(
+    tx: Tx,
+    member: Member,
+    row: ShipmentRow,
+    { postponedTo, note }: { postponedTo: string; note: string },
+  ): Promise<ShipmentRow> {
+    const step: DateStep = {
+      input: { operation: "set_date", postponedTo, note },
+      now: new Date(),
+      place: await workplaceOf(tx, row.currentBranchId),
+    };
+    assertInput(row, step);
+    const after = await this.#save(tx, row, newDate(row, step), step.now);
+    const happening = { type: "set_date", at: step.now, note } as const;
+    await recordEvent(tx, after, {
+      ...happening,
+      ...signedBy({ member }, row),
+      details: dateDetails(row, after),
+    });
+    await this.#events.shipment(tx, { ...happening, actor: null, before: row, after });
     return after;
   }
 

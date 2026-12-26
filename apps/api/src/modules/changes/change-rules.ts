@@ -11,6 +11,10 @@ export const CHANGE_READERS = [
   "audit.read",
 ] as const;
 
+/** قرار ما طلبه التاجر من تطبيقه للمتابعة وحدها، أينما كانت الشحنة */
+export const mayDecide = (actor: Actor, { status }: Pick<ChangeRow, "status">): boolean =>
+  status === "asked" && can(actor, "shipments.follow_up");
+
 type Held = Pick<typeof shipments.$inferSelect, "holderUserId">;
 
 /** self بيده الشحنة. call اتصل به أو يقف أمامه، ويكتب ما قاله */

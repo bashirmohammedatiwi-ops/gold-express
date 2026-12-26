@@ -19,6 +19,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, instant } from "./columns.ts";
+import { merchantMembers } from "./merchant-team.ts";
 import { branches } from "./organization.ts";
 import { shipments } from "./shipments.ts";
 import { users } from "./users.ts";
@@ -39,9 +40,9 @@ export const shipmentChanges = pgTable(
     reason: text("reason"),
     status: text("status", { enum: CHANGE_STATUS_CODES }).notNull(),
     askedAt: createdAt(),
-    askedBy: uuid("asked_by")
-      .notNull()
-      .references(() => users.id),
+    /** موظف عندنا سجله بعد اتصال. null إذا طلبه موظف التاجر من تطبيقه */
+    askedBy: uuid("asked_by").references(() => users.id),
+    askedByMember: integer("asked_by_member").references(() => merchantMembers.id),
     askedByName: text("asked_by_name").notNull(),
     /** أين الشحنة ومن يؤكد. تتبع العهدة حتى يُؤكد التغيير */
     place: text("place", { enum: CHANGE_PLACE_CODES }).notNull(),
@@ -57,6 +58,11 @@ export const shipmentChanges = pgTable(
     answeredByName: text("answered_by_name"),
     trouble: text("trouble", { enum: CHANGE_TROUBLE_CODES }),
     answerNote: text("answer_note"),
+    /** قرار المتابعة فيما لا يُنفذ بطلب التاجر وحده */
+    decidedAt: instant("decided_at"),
+    decidedBy: uuid("decided_by").references(() => users.id),
+    decidedByName: text("decided_by_name"),
+    decisionNote: text("decision_note"),
   },
   (t) => [
     unique("shipment_changes_request").on(t.requestId),
@@ -65,13 +71,14 @@ export const shipmentChanges = pgTable(
     /** تغيير واحد مفتوح من كل نوع */
     uniqueIndex("shipment_changes_open")
       .on(t.shipmentId, t.kind)
-      .where(sql`${t.status} in ('waiting', 'stuck')`),
+      .where(sql`${t.status} in ('asked', 'waiting', 'stuck')`),
     index("shipment_changes_live_idx")
       .on(t.status, t.branchId, t.id)
-      .where(sql`${t.status} in ('waiting', 'stuck')`),
+      .where(sql`${t.status} in ('asked', 'waiting', 'stuck')`),
     index("shipment_changes_due_idx")
       .on(t.dueAt)
       .where(sql`${t.status} = 'waiting' and ${t.lateAt} is null`),
+    check("shipment_changes_one_asker", sql`num_nonnulls(${t.askedBy}, ${t.askedByMember}) = 1`),
     check("shipment_changes_trouble", sql`${t.status} <> 'stuck' or ${t.trouble} is not null`),
   ],
 );

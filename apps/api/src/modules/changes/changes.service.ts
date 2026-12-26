@@ -3,91 +3,86 @@ import {
   CHANGE_TROUBLES,
   type ChangeAnswerBody,
   type ChangeBody,
+  type ChangeDecisionBody,
   type ChangeTrouble,
   changeTrouble,
   changeVerdict,
   troublesAt,
 } from "@dahab/shared";
 import { eq } from "drizzle-orm";
-import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { shipmentChanges, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
-import type { Events } from "../../lib/events.ts";
 import { openCasesOf, openShipmentCase } from "../cases/shipment-cases.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import {
-  forTimeline,
   hasResult,
   lockShipment,
   recordEvent,
-  type ShipmentPatch,
   type ShipmentRow,
 } from "../shipments/shipment-row.ts";
 import { currentValue, situationOf } from "./change-facts.ts";
 import {
   type ChangeRow,
   changeText,
-  custodyOf,
-  endChange,
+  isField,
   openChangesOf,
   saveChange,
+  tellDecision,
   tellSupport,
 } from "./change-file.ts";
 import { mayAnswer } from "./change-rules.ts";
-
-/** ما تكتبه القيمة في الشحنة. الموعد والإلغاء عمليتان لهما قواعدهما */
-const FIELDS = {
-  address: "address",
-  phone: "recipientPhone",
-  phone2: "recipientPhone2",
-  note: "notes",
-} as const;
-type FieldKind = keyof typeof FIELDS;
-const isField = (kind: string): kind is FieldKind => kind in FIELDS;
-
-const patchOf = (kind: FieldKind, value: string | null): ShipmentPatch => ({
-  [FIELDS[kind]]: value,
-  // العنوان الجديد لم يفشل بعد
-  ...(kind === "address" && { addressFailedAt: null }),
-});
+import { type ChangeWriter, stateAfter, type Wanted } from "./change-writer.ts";
 
 export class ChangesService {
   readonly #db: Db;
-  readonly #events: Pick<Events, "shipment">;
   readonly #operations: OperationsService;
+  readonly #writer: ChangeWriter;
 
-  constructor(db: Db, events: Pick<Events, "shipment">, operations: OperationsService) {
+  constructor(db: Db, operations: OperationsService, writer: ChangeWriter) {
     this.#db = db;
-    this.#events = events;
     this.#operations = operations;
+    this.#writer = writer;
   }
 
   /** يُنفذ الآن، وينتظر أن يؤكده من بيده الشحنة */
   ask(actor: Actor, number: string, body: ChangeBody): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       const row = await lockShipment(tx, actor, number);
-      if (await wasAsked(tx, actor, row, body)) return;
+      if (await wasAsked(tx, { askedBy: actor.id }, row, body)) return;
       const before = currentValue(body.kind, row);
       await assertAllowed(tx, row, body, before);
-      for (const open of await openChangesOf(tx, row.id)) {
-        if (open.kind === body.kind) await endChange(tx, open.id, "replaced");
+      const after = await this.#writer.apply(tx, { actor }, row, body);
+      await this.#writer.record(tx, { actor }, row, { ...body, before }, after);
+    });
+  }
+
+  /** ما طلبه التاجر من تطبيقه ولا يُنفذ بطلبه وحده */
+  decide(actor: Actor, id: number, { accept, note }: ChangeDecisionBody): Promise<void> {
+    return this.#db.asActor(actor, async (tx) => {
+      const { row, change } = await lockChange(tx, actor, id);
+      if (change.status !== "asked") {
+        throw new AppError(409, "already_answered", "لا ينتظر هذا التغيير قراراً");
       }
-      const after = await this.#apply(tx, actor, row, body);
-      const isOver = after.status === "cancelled";
-      await elevated(tx, async () => {
-        const { requestId, kind, asker, value, reason } = body;
-        const custody = await custodyOf(tx, after);
-        await tx.insert(shipmentChanges).values({
-          ...{ requestId, kind, asker, reason, before, after: value },
-          ...custody,
-          dueAt: isOver ? null : custody.dueAt,
-          shipmentId: row.id,
-          status: isOver ? "done" : "waiting",
-          askedBy: actor.id,
-          askedByName: actor.fullName,
-        });
-      });
+      const decision = {
+        decidedAt: new Date(),
+        decidedBy: actor.id,
+        decidedByName: actor.fullName,
+        decisionNote: note,
+      };
+      if (accept) {
+        const { kind, asker, after: value } = change;
+        const wanted = { kind, asker, value, reason: note };
+        const before = currentValue(kind, row);
+        await assertAllowed(tx, row, wanted, before);
+        const after = await this.#writer.apply(tx, { actor }, row, wanted);
+        // تنفيذه يغلق ما قبله من نوعه، ومنه هذا الصف نفسه، فتُكتب حاله بعده
+        await saveChange(tx, id, { ...decision, ...(await stateAfter(tx, after)), before });
+      } else {
+        await saveChange(tx, id, { ...decision, status: "refused", dueAt: null });
+      }
+      await tellDecision(tx, change, { actor, note, accept });
     });
   }
 
@@ -121,57 +116,6 @@ export class ChangesService {
     });
   }
 
-  async #apply(tx: Tx, actor: Actor, row: ShipmentRow, body: ChangeBody): Promise<ShipmentRow> {
-    const note = body.reason ?? `بطلب ${body.asker === "merchant" ? "التاجر" : "الزبون"}`;
-    switch (body.kind) {
-      case "date":
-        return this.#operations.apply(tx, actor, row, {
-          operation: "set_date",
-          postponedTo: body.value,
-          note,
-        });
-      case "cancel":
-        return this.#operations.apply(tx, actor, row, {
-          operation: row.status === "new" ? "cancel" : "confirm_return",
-          isAnswered: true,
-          note,
-        });
-      default:
-        return this.#write(tx, actor, row, patchOf(body.kind, body.value), body.reason);
-    }
-  }
-
-  async #write(
-    tx: Tx,
-    actor: Actor,
-    row: ShipmentRow,
-    patch: ShipmentPatch,
-    note: string | null,
-  ): Promise<ShipmentRow> {
-    // من يجيب عنها قد لا يملك تعديل بياناتها، ومن يطلبها فُحص في القواعد
-    const after = onlyRow(
-      await elevated(tx, () =>
-        tx.update(shipments).set(patch).where(eq(shipments.id, row.id)).returning(),
-      ),
-    );
-    const { addressFailedAt: _, ...told } = patch;
-    const old = Object.fromEntries(
-      Object.keys(told).map((key) => [key, row[key as keyof ShipmentRow]]),
-    );
-    const at = new Date();
-    await recordEvent(tx, after, {
-      at,
-      type: "change",
-      actorId: actor.id,
-      actorName: actor.fullName,
-      branchId: actor.branchId ?? row.currentBranchId,
-      note,
-      details: forTimeline({ before: old, after: told }),
-    });
-    await this.#events.shipment(tx, { type: "change", at, actor, note, before: row, after });
-    return after;
-  }
-
   async #handle(
     tx: Tx,
     actor: Actor,
@@ -182,7 +126,8 @@ export class ChangesService {
     const { label, next } = changeTrouble(trouble);
     if (next === "keep_old") {
       if (isField(change.kind)) {
-        await this.#write(tx, actor, row, patchOf(change.kind, change.before), label);
+        const old = { kind: change.kind, value: change.before, note: label };
+        await this.#writer.write(tx, { actor }, row, old);
       }
       return;
     }
@@ -207,13 +152,20 @@ export class ChangesService {
 
 const AFTER = { keep_old: "kept_old", ask: "stuck", case: "stuck" } as const;
 
-/** وصل الطلب نفسه قبلها */
-async function wasAsked(tx: Tx, actor: Actor, row: ShipmentRow, { requestId, kind }: ChangeBody) {
+/** وصل الطلب نفسه قبلها، من الشخص نفسه */
+export async function wasAsked(
+  tx: Tx,
+  by: { askedBy: string } | { askedByMember: number },
+  row: ShipmentRow,
+  { requestId, kind }: Pick<ChangeBody, "requestId" | "kind">,
+): Promise<boolean> {
   const [before] = await elevated(tx, () =>
     tx.select().from(shipmentChanges).where(eq(shipmentChanges.requestId, requestId)),
   );
   if (!before) return false;
-  if (before.askedBy !== actor.id || before.shipmentId !== row.id || before.kind !== kind) {
+  const isSame =
+    "askedBy" in by ? before.askedBy === by.askedBy : before.askedByMember === by.askedByMember;
+  if (!isSame || before.shipmentId !== row.id || before.kind !== kind) {
     throw new AppError(409, "request_reused", "رقم العملية مستعمل لعملية أخرى");
   }
   return true;
@@ -222,7 +174,7 @@ async function wasAsked(tx: Tx, actor: Actor, row: ShipmentRow, { requestId, kin
 async function assertAllowed(
   tx: Tx,
   row: ShipmentRow,
-  { kind, value, reason }: ChangeBody,
+  { kind, value, reason }: Wanted,
   current: string | null,
 ): Promise<void> {
   const { facts } = await situationOf(tx, row);
@@ -230,6 +182,9 @@ async function assertAllowed(
   if (allow === "no") throw new AppError(409, "change_not_allowed", why);
   if (allow === "decision" && !reason) throw invalidField("reason", `${why}. اكتب ما تأكدت منه`);
   if (kind === "cancel" && !reason) throw invalidField("reason", "اكتب سبب الإلغاء");
+  assertNew(value, current);
+}
+export function assertNew(value: string | null, current: string | null): void {
   if (value !== null && value === current) throw invalidField("value", "هذه قيمتها الآن");
 }
 

@@ -16,21 +16,18 @@ import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { type App, created, done, type Module, ok } from "../../http/module.ts";
-import { createMessages } from "../../lib/messages.ts";
 import { memberLoginRoutes } from "./member-login.routes.ts";
 import { MemberLogin } from "./member-login.ts";
 import { merchantTeamExports, ownTeamExports } from "./merchant-team.exports.ts";
 import { stopForOwner, teamOfMerchant } from "./our-side.ts";
 import { decideClash, listClashes } from "./phone-clash.ts";
-import { PhoneCodes } from "./phone-codes.ts";
+import { phoneCodesFor } from "./phone-codes.ts";
 import { TeamService } from "./team.service.ts";
 
 export const merchantTeamModule: Module = {
   name: "merchant-team",
   register(app, { db, config, exporter, memberExporter }) {
-    const codes = new PhoneCodes(db, createMessages(config), config.SECRETS_KEYS[0], (error) =>
-      app.log.error(error, "message not sent"),
-    );
+    const codes = phoneCodesFor(app, db, config);
     memberLoginRoutes(app, new MemberLogin(db, codes), config);
     const team = new TeamService(db, codes);
     teamRoutes(app, team);

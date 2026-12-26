@@ -19,13 +19,22 @@ export interface Situation {
   dateFrom: string;
 }
 
-export async function situationOf(tx: Tx, row: ShipmentRow): Promise<Situation> {
+/** ما لا يُعرف قبل أن يُطلب التغيير */
+type Asked = Partial<Pick<ChangeFacts, "isOwnerConfirmed" | "isElsewhere">>;
+
+export async function situationOf(
+  tx: Tx,
+  row: ShipmentRow,
+  { isOwnerConfirmed = false, isElsewhere = false }: Asked = {},
+): Promise<Situation> {
   const place = await workplaceOf(tx, row.currentBranchId);
   const { today, rules } = place;
   const isPromised = row.postponedTo !== null && row.postponedTo >= today;
   return {
     dateFrom: row.status === "out_for_delivery" && row.attemptFailedAt ? addDays(today, 1) : today,
     facts: {
+      isOwnerConfirmed,
+      isElsewhere,
       status: row.status,
       direction: row.direction,
       returnDecided: row.returnDecidedAt !== null,

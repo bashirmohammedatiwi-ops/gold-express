@@ -2,6 +2,7 @@
  * تغيير يطلبه التاجر أو الزبون في شحنة لم تُسلَّم: ما يُنفذ فوراً، وما يقرره موظف المتابعة،
  * وما يفعله من بيده الشحنة حتى لا يعمل على القيمة القديمة. القواعد هنا، ويقرؤها النموذج والخادم معاً.
  */
+import { type Membership, memberCan } from "./merchant-team.ts";
 import type { Direction, HolderType, Status } from "./shipment.ts";
 import { FINAL_STATUSES } from "./shipment.ts";
 
@@ -17,6 +18,7 @@ export type ChangeKind = keyof typeof CHANGES;
 export const CHANGE_KINDS = Object.keys(CHANGES) as [ChangeKind, ...ChangeKind[]];
 
 export const CHANGE_STATUSES = {
+  asked: "ينتظر قرار المتابعة",
   waiting: "ينتظر التأكيد",
   stuck: "تعذر، وينتظر جواباً",
   seen: "مؤكد",
@@ -24,6 +26,8 @@ export const CHANGE_STATUSES = {
   replaced: "استُبدل بتغيير أحدث",
   dropped: "انتهت الشحنة قبله",
   done: "نُفذ",
+  refused: "لم تقبله المتابعة",
+  withdrawn: "ألغاه من طلبه",
 } as const;
 export type ChangeStatus = keyof typeof CHANGE_STATUSES;
 export const CHANGE_STATUS_CODES = Object.keys(CHANGE_STATUSES) as [
@@ -31,7 +35,11 @@ export const CHANGE_STATUS_CODES = Object.keys(CHANGE_STATUSES) as [
   ...ChangeStatus[],
 ];
 /** لم ينتهِ بعد، وقد يوقف الشحنة */
-export const OPEN_CHANGES = ["waiting", "stuck"] as const satisfies readonly ChangeStatus[];
+export const OPEN_CHANGES = [
+  "asked",
+  "waiting",
+  "stuck",
+] as const satisfies readonly ChangeStatus[];
 
 /** أين الشحنة، فمن يؤكد */
 export const CHANGE_PLACES = {
@@ -84,10 +92,14 @@ export const FREE_CHANGES_A_DAY = 2;
 
 /** ما تُبنى عليه القاعدة من حال الشحنة الآن */
 export interface ChangeFacts {
+  /** أثبت صاحب الحساب أنه هو، برمز وصل هاتفه */
+  isOwnerConfirmed: boolean;
   status: Status;
   direction: Direction;
   returnDecided: boolean;
   hasOpenCase: boolean;
+  /** العنوان المطلوب يذكر منطقة أخرى، وللأخرى فرعها وأجرتها */
+  isElsewhere: boolean;
   /** خرجت مع مندوب ولو مرة */
   wentOut: boolean;
   codAmount: number;
@@ -101,50 +113,123 @@ export interface ChangeFacts {
   changesToday: number;
 }
 
-/** direct يُنفذ فوراً، وdecision يحتاج موظفاً يكتب سببه، وno لا يُنفذ من هنا */
-export type ChangeVerdict =
-  { allow: "direct"; why: null } | { allow: "decision" | "no"; why: string };
-const DIRECT: ChangeVerdict = { allow: "direct", why: null };
-const decision = (why: string): ChangeVerdict => ({ allow: "decision", why });
-const no = (why: string): ChangeVerdict => ({ allow: "no", why });
+/** لماذا لا يُنفذ فوراً: لموظف المتابعة ما يفعله، وللتاجر ما سيحدث */
+const REASONS = {
+  over: { staff: "انتهت هذه الشحنة", merchant: "انتهت هذه الشحنة" },
+  returning: {
+    staff: "راجعها مؤكد، فلا يتغير شيء فيها",
+    merchant: "هي راجعة إليك، فلا يتغير شيء فيها",
+  },
+  has_case: {
+    staff: "عليها قضية مفتوحة. تُحسم القضية أولاً",
+    merchant: "نحقق في مشكلة عليها. لا يتغير شيء حتى ننتهي",
+  },
+  many_today: {
+    staff: "تغيرت مرتين اليوم. تأكد من التاجر قبل الثالثة",
+    merchant: "تغيرت مرتين اليوم، فيراجع هذا التغيير موظف",
+  },
+  no_days: {
+    staff: "انتهت أيام تأجيلها. تُسلَّم أو تعود",
+    merchant: "انتهت أيام تأجيلها. تُسلَّم أو تعود",
+  },
+  customers_date: {
+    staff: "الزبون حدد موعدها بنفسه. أخبره قبل تغييره",
+    merchant: "الزبون حدد هذا الموعد بنفسه، فنخبره قبل تغييره",
+  },
+  extra_visit: {
+    staff: "انتهت زياراتها، وهذه زيارة إضافية",
+    merchant: "انتهت زياراتها، فيقرر الزيارة الإضافية موظف",
+  },
+  unknown_caller: {
+    staff: "مدفوعة مسبقاً أو غالية. اتصل بالرقم المثبت في حساب التاجر، لا برقم من طلب",
+    merchant: "لحمايتك، يحتاج هذا التغيير رمزاً يصل هاتف صاحب الحساب",
+  },
+  elsewhere: {
+    staff: "العنوان يذكر منطقة أخرى. عدّل المنطقة من بيانات الشحنة، فقد تتغير الأجرة",
+    merchant: "العنوان الجديد يذكر منطقة أخرى، فيتأكد موظف من المنطقة والأجرة",
+  },
+  went_out: {
+    staff: "خرجت بالرقم القديم. تأكد أن الرقم الجديد للزبون نفسه",
+    merchant: "خرجت بالرقم القديم، فيتأكد موظف من الرقم الجديد",
+  },
+  on_road: {
+    staff: "هي في الطريق الآن. تُلغى بعد دخولها المخزن",
+    merchant: "هي في الطريق الآن. تستطيع إيقافها بعد وصولها المخزن",
+  },
+  has_return: {
+    staff: "استلمناها، فتعود إلى التاجر راجعة وعليها أجرة الراجع",
+    merchant: "استلمناها منك، فترجع إليك وقد تُحسب أجرة الراجع",
+  },
+} as const;
+type Reason = keyof typeof REASONS;
 
-export function changeVerdict(kind: ChangeKind, s: ChangeFacts): ChangeVerdict {
-  if (FINAL_STATUSES.includes(s.status)) return no("انتهت هذه الشحنة");
-  if (s.direction === "return" || s.returnDecided) return no("راجعها مؤكد، فلا يتغير شيء فيها");
-  if (s.hasOpenCase) return no("عليها قضية مفتوحة. تُحسم القضية أولاً");
+type Ruling = { allow: "direct"; because: null } | { allow: "decision" | "no"; because: Reason };
+const DIRECT: Ruling = { allow: "direct", because: null };
+const decision = (because: Reason): Ruling => ({ allow: "decision", because });
+const no = (because: Reason): Ruling => ({ allow: "no", because });
+
+function rulingOn(kind: ChangeKind, s: ChangeFacts): Ruling {
+  if (FINAL_STATUSES.includes(s.status)) return no("over");
+  if (s.direction === "return" || s.returnDecided) return no("returning");
+  if (s.hasOpenCase) return no("has_case");
   const own = ruleOf(kind, s);
-  if (own.allow === "direct" && s.changesToday >= FREE_CHANGES_A_DAY) {
-    return decision("تغيرت مرتين اليوم. تأكد من التاجر قبل الثالثة");
-  }
+  if (own.allow === "direct" && s.changesToday >= FREE_CHANGES_A_DAY) return decision("many_today");
   return own;
 }
 
-function ruleOf(kind: ChangeKind, s: ChangeFacts): ChangeVerdict {
+function ruleOf(kind: ChangeKind, s: ChangeFacts): Ruling {
   switch (kind) {
     case "date":
-      if (s.dateUntil === null) return no("انتهت أيام تأجيلها. تُسلَّم أو تعود");
-      if (s.isCustomersDate) return decision("الزبون حدد موعدها بنفسه. أخبره قبل تغييره");
-      return s.visitsOver ? decision("انتهت زياراتها، وهذه زيارة إضافية") : DIRECT;
+      if (s.dateUntil === null) return no("no_days");
+      if (s.isCustomersDate) return decision("customers_date");
+      return s.visitsOver ? decision("extra_visit") : DIRECT;
     case "address":
+      if (!isKnownCaller(s)) return decision("unknown_caller");
+      return s.isElsewhere ? decision("elsewhere") : DIRECT;
     case "phone2":
-      return needsKnownCaller(s) ?? DIRECT;
+      return isKnownCaller(s) ? DIRECT : decision("unknown_caller");
     case "phone":
-      return (
-        needsKnownCaller(s) ??
-        (s.wentOut ? decision("خرجت بالرقم القديم. تأكد أن الرقم الجديد للزبون نفسه") : DIRECT)
-      );
+      if (!isKnownCaller(s)) return decision("unknown_caller");
+      return s.wentOut ? decision("went_out") : DIRECT;
     case "note":
       return DIRECT;
     case "cancel":
       if (s.status === "new") return DIRECT;
-      if (s.status === "picked_up" || s.status === "in_transit") {
-        return no("هي في الطريق الآن. تُلغى بعد دخولها المخزن");
-      }
-      return decision("استلمناها، فتعود إلى التاجر راجعة وعليها أجرة الراجع");
+      return s.status === "picked_up" || s.status === "in_transit"
+        ? no("on_road")
+        : decision("has_return");
   }
 }
 
-const needsKnownCaller = ({ codAmount, value }: ChangeFacts): ChangeVerdict | null =>
-  codAmount === 0 || value > CHANGE_CHECK_VALUE
-    ? decision("مدفوعة مسبقاً أو غالية. اتصل بالرقم المثبت في حساب التاجر، لا برقم من طلب")
-    : null;
+const isKnownCaller = ({ isOwnerConfirmed, codAmount, value }: ChangeFacts): boolean =>
+  isOwnerConfirmed || (codAmount > 0 && value <= CHANGE_CHECK_VALUE);
+
+/** direct يُنفذ فوراً، وdecision يحتاج موظفاً يكتب سببه، وno لا يُنفذ من هنا */
+export type ChangeVerdict =
+  { allow: "direct"; why: null } | { allow: "decision" | "no"; why: string };
+export function changeVerdict(kind: ChangeKind, facts: ChangeFacts): ChangeVerdict {
+  const { allow, because } = rulingOn(kind, facts);
+  return allow === "direct" ? { allow, why: null } : { allow, why: REASONS[because].staff };
+}
+
+/** طريق التغيير لمن يطلبه من تطبيق التاجر: الآن، أو برمز صاحب الحساب، أو بقرار موظف */
+export const CHANGE_WAYS = ["now", "code", "staff", "no"] as const;
+export type ChangeWay =
+  { way: "now"; why: null } | { way: Exclude<(typeof CHANGE_WAYS)[number], "now">; why: string };
+export function changeWay(kind: ChangeKind, facts: ChangeFacts): ChangeWay {
+  const asIs = rulingOn(kind, facts);
+  if (asIs.allow === "direct") return { way: "now", why: null };
+  const withCode = rulingOn(kind, { ...facts, isOwnerConfirmed: true });
+  if (withCode.allow === "direct") return { way: "code", why: REASONS[asIs.because].merchant };
+  const { allow, because } = withCode;
+  return { way: allow === "no" ? "no" : "staff", why: REASONS[because].merchant };
+}
+
+/** ما يطلبه كل عمل عند التاجر. الرقم والإيقاف لمن ينشئ الشحنات ويتابعها معاً */
+const FOR_ANY_ASKER: readonly ChangeKind[] = ["date", "address", "note"];
+export const mayAskChange = (
+  member: Pick<Membership, "job" | "powers">,
+  kind: ChangeKind,
+): boolean =>
+  memberCan(member, "changes.request") &&
+  (FOR_ANY_ASKER.includes(kind) || memberCan(member, "shipments.create"));

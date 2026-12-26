@@ -22,7 +22,7 @@ import { branchNameOf, inBranches, shipmentsInScope } from "../../lib/scope.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { currentValue, situationOf } from "./change-facts.ts";
 import { isPhone } from "./change-file.ts";
-import { mayAnswer } from "./change-rules.ts";
+import { mayAnswer, mayDecide } from "./change-rules.ts";
 
 const SHOWN = 20;
 
@@ -136,5 +136,8 @@ function toChange(actor: Actor, { change, shipment, branchName }: Read): Shipmen
     answeredAt: change.answeredAt?.toISOString() ?? null,
     answeredByName: change.answeredByName,
     mayAnswer: mayAnswer(actor, { holderUserId }, change),
+    decidedByName: change.decidedByName,
+    decisionNote: change.decisionNote,
+    mayDecide: mayDecide(actor, change),
   };
 }

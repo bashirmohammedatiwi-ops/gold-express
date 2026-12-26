@@ -17,10 +17,21 @@ import {
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { shipmentChanges, tickets } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import type { Member } from "../../lib/member.ts";
 import { dueAt } from "../../lib/workplace.ts";
 import { isAtWork } from "../courier-days/duty.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
-import { addEvent, backToUs, lockTicket, openTicket, type Who } from "../tickets/ticket-file.ts";
+import {
+  addEvent,
+  backToUs,
+  lockTicket,
+  openTicket,
+  saveTicket,
+  type TicketRow,
+  type Who,
+} from "../tickets/ticket-file.ts";
+import { reply, theirTurn } from "../tickets/ticket-moves.ts";
 import { aboutShipment } from "../tickets/ticket-subject.ts";
 
 export type ChangeRow = typeof shipmentChanges.$inferSelect;
@@ -68,32 +79,57 @@ export function changeText({ kind, after }: Pick<ChangeRow, "kind" | "after">): 
   const value = kind === "date" ? formatDate(after) : isPhone(kind) ? maskPhone(after) : after;
   return `${CHANGES[kind]}: ${value}`;
 }
+/** ما هو حقل في الشحنة، وترجع قيمته القديمة كما كانت. الموعد والإلغاء عمليتان */
+export const FIELD_KINDS = ["address", "phone", "phone2", "note"] as const satisfies ChangeKind[];
+export type FieldKind = (typeof FIELD_KINDS)[number];
+export const isField = (kind: ChangeKind): kind is FieldKind =>
+  (FIELD_KINDS as readonly ChangeKind[]).includes(kind);
 export const isPhone = (kind: ChangeKind): boolean => kind === "phone" || kind === "phone2";
+
+/** يقفلها */
+async function openTicketOf(tx: Tx, { shipmentId, asker }: ChangeRow): Promise<TicketRow | null> {
+  const [open] = await tx
+    .select({ id: tickets.id })
+    .from(tickets)
+    .where(
+      and(
+        eq(tickets.shipmentId, shipmentId),
+        eq(tickets.topic, "change"),
+        isNull(tickets.closedAt),
+        eq(tickets.asker, asker),
+      ),
+    )
+    .orderBy(desc(tickets.id))
+    .limit(1);
+  return open ? lockTicket(tx, open.id) : null;
+}
+
+/** القرار جواب تذكرته أيضاً، ولا يبقى فيها عمل علينا */
+export const tellDecision = (
+  tx: Tx,
+  change: ChangeRow,
+  { actor, note, accept }: { actor: Actor; note: string; accept: boolean },
+): Promise<void> =>
+  elevated(tx, async () => {
+    const open = await openTicketOf(tx, change);
+    if (!open) return;
+    const said = `${accept ? "قُبل" : "لم يُقبل"}: ${changeText(change)}. ${note}`;
+    await reply(tx, actor, open, said);
+    await saveTicket(tx, open.id, theirTurn("solved"));
+  });
 
 /** يصل الدعم في تذكرة الشحنة نفسها إن كانت مفتوحة، وإلا في تذكرة جديدة عاجلة */
 export async function tellSupport(
   tx: Tx,
   row: ShipmentRow,
   change: ChangeRow,
-  { why, actor }: { why: string; actor: Who },
+  { why, actor, from }: { why: string; actor: Who; from?: Member },
 ): Promise<void> {
   const text = `${why}. ${changeText(change)}`;
   await elevated(tx, async () => {
-    const [open] = await tx
-      .select({ id: tickets.id })
-      .from(tickets)
-      .where(
-        and(
-          eq(tickets.shipmentId, row.id),
-          eq(tickets.topic, "change"),
-          isNull(tickets.closedAt),
-          eq(tickets.asker, change.asker),
-        ),
-      )
-      .orderBy(desc(tickets.id))
-      .limit(1);
+    const open = await openTicketOf(tx, change);
     if (open) {
-      await backToUs(tx, await lockTicket(tx, open.id));
+      await backToUs(tx, open);
       await addEvent(tx, open.id, "answer", actor, text);
       return;
     }
@@ -102,8 +138,13 @@ export async function tellSupport(
       asker: change.asker,
       topic: "change",
       text,
-      channel: "system",
-      subject: await aboutShipment(tx, row, { asker: change.asker, name: null, phone: null }),
+      channel: from ? "app" : "system",
+      // الهاتف هو المثبت في الحساب دائماً، فلا يتصل الموظف برقم من طلب
+      subject: await aboutShipment(tx, row, {
+        asker: change.asker,
+        name: from?.fullName ?? null,
+        phone: null,
+      }),
       chosen: "urgent",
       openedBy: actor,
     });

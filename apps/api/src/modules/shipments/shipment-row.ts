@@ -5,10 +5,25 @@ import type { Tx } from "../../db/client.ts";
 import { shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
+import type { Member } from "../../lib/member.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
 
 export type ShipmentRow = typeof shipments.$inferSelect;
 export type ShipmentPatch = Partial<typeof shipments.$inferInsert>;
+/** من يُكتب الحدث باسمه: موظف عندنا، أو موظف التاجر من تطبيقه */
+export type Author = { actor: Actor } | { member: Member };
+export const signedBy = (author: Author, { currentBranchId }: ShipmentRow) =>
+  "member" in author
+    ? {
+        memberId: author.member.id,
+        actorName: author.member.fullName,
+        branchId: currentBranchId,
+      }
+    : {
+        actorId: author.actor.id,
+        actorName: author.actor.fullName,
+        branchId: author.actor.branchId ?? currentBranchId,
+      };
 type EventInput = Omit<typeof shipmentEvents.$inferInsert, "shipmentId" | "status">;
 
 /** سُجلت نتيجة زيارتها الحالية، أو أُوقفت قبلها */

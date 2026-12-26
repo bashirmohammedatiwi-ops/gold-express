@@ -141,6 +141,8 @@ export const AUDIT_ACTIONS = {
   "own_shipment.created": "أنشأ شحنة",
   "own_shipment.edited": "عدّل شحنة",
   "own_shipment.cancelled": "ألغى شحنة",
+  "own_shipment.change_asked": "طلب تغييراً في شحنة",
+  "own_shipment.change_withdrawn": "تراجع عن تغيير في شحنة",
   "export.downloaded": "نزّل ملفاً",
   "export.asked": "طلب تنزيلاً فوق حد اليوم",
   "export.approved": "وافق على تنزيل فوق الحد",

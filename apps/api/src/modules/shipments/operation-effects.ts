@@ -39,6 +39,9 @@ export interface Step {
   isOffHours: boolean;
 }
 
+/** ما يحتاجه الموعد وحده، ولا يهم من طلبه */
+export type DateStep = Pick<Step, "input" | "now" | "place">;
+
 /** ما يُنسى عندما تخرج الشحنة من عهدة المندوب أو تبدأ خروجاً جديداً */
 const NOTHING_KEPT = {
   notReachedAt: null,
@@ -162,9 +165,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
     case "set_date":
-      return row.status === "out_for_delivery"
-        ? { ...dateOf(row, step), ...withoutVisit(row, step) }
-        : { ...dateOf(row, step), plannedCourierId: null };
+      return newDate(row, step);
     case "not_reached":
       return {
         attempts: Math.max(0, row.attempts - 1),
@@ -205,22 +206,28 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
   }
 }
 
-function postponedDaysWith(row: ShipmentRow, { input: { postponedTo }, place }: Step): number {
+function postponedDaysWith(row: ShipmentRow, { input: { postponedTo }, place }: DateStep): number {
   if (!place || !postponedTo) throw new Error(`${row.number} is postponed with no date or branch`);
   return postponedSoFar(row, place.today) + daysBetween(place.today, postponedTo);
 }
 
-/** المتابعة تقبل اليوم نفسه أيضاً، لمن قال إنه ينتظر المندوب الآن */
-const dateOf = (row: ShipmentRow, step: Step): ShipmentPatch => ({
+/** موعد من المتابعة أو من التاجر. يُقبل اليوم نفسه أيضاً، لمن قال إنه ينتظر المندوب الآن */
+export const newDate = (row: ShipmentRow, step: DateStep): ShipmentPatch => ({
   postponedTo: step.input.postponedTo,
   postponedDays: postponedDaysWith(row, step),
   failureReason: null,
+  ...(row.status === "out_for_delivery" ? withoutVisit(row, step) : { plannedCourierId: null }),
 });
 /** موعد بعد اليوم قبل أن يصل إليها المندوب: لا زيارة له اليوم، ولا تُحسب عليها */
-const withoutVisit = (row: ShipmentRow, { input, now, place }: Step): ShipmentPatch =>
+const withoutVisit = (row: ShipmentRow, { input, now, place }: DateStep): ShipmentPatch =>
   hasResult(row) || input.postponedTo === place?.today
     ? {}
     : { attempts: Math.max(0, row.attempts - 1), attemptFailedAt: now };
+
+export const dateDetails = (before: ShipmentRow, after: ShipmentRow) => ({
+  postponedTo: after.postponedTo,
+  courier: before.holderName,
+});
 
 /** تفاصيل الحدث في الخط الزمني */
 export function detailsOf(
@@ -248,7 +255,7 @@ export function detailsOf(
       };
     case "postpone":
     case "set_date":
-      return { postponedTo: after.postponedTo, courier: before.holderName };
+      return dateDetails(before, after);
     case "load_transfer":
     case "unload":
     case "arrive":

@@ -4,6 +4,7 @@ import { and, desc, eq, gt, isNull, notExists } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
 import { cases, shipmentChanges, shipments } from "../../db/schema/index.ts";
 import { Events } from "../../lib/events.ts";
+import { ChangeWriter } from "../../modules/changes/change-writer.ts";
 import { ChangesService } from "../../modules/changes/changes.service.ts";
 import { followCustody } from "../../modules/changes/follow-custody.ts";
 import { followShipments } from "../../modules/follow-ups/follow-up-file.ts";
@@ -33,7 +34,8 @@ export async function addChangeScenes(db: Db, { people, najaf }: DemoCompany): P
   const events = new Events();
   events.onShipment(followShipments);
   events.onShipment(followCustody);
-  const changes = new ChangesService(db, events, new OperationsService(db, events));
+  const operations = new OperationsService(db, events);
+  const changes = new ChangesService(db, operations, new ChangeWriter(events, operations));
   const support = actorFrom(people.najafSupport);
   const manager = actorFrom(people.najafManager);
   for (const [status, scenes] of [

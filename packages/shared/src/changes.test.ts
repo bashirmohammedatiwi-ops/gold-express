@@ -5,14 +5,18 @@ import {
   type ChangeKind,
   changePlace,
   changeVerdict,
+  changeWay,
+  mayAskChange,
   troublesAt,
 } from "./changes.ts";
 
 const stored: ChangeFacts = {
+  isOwnerConfirmed: false,
   status: "at_warehouse",
   direction: "forward",
   returnDecided: false,
   hasOpenCase: false,
+  isElsewhere: false,
   wentOut: false,
   codAmount: 50_000,
   value: 50_000,
@@ -61,6 +65,34 @@ describe("ما يُنفذ فوراً وما يحتاج موظفاً", () => {
   test("التغيير الثالث في اليوم يقرره موظف", () => {
     expect(allow("address", { changesToday: 1 })).toBe("direct");
     expect(allow("address", { changesToday: 2 })).toBe("decision");
+  });
+});
+
+describe("من تطبيق التاجر", () => {
+  const way = (kind: ChangeKind, over: Partial<ChangeFacts> = {}) =>
+    changeWay(kind, { ...stored, ...over });
+  test("المدفوعة تحتاج رمز صاحب الحساب، وبعد خروجها لا يكفي الرمز لتبديل الرقم", () => {
+    expect(way("address").way).toBe("now");
+    expect(way("address", { codAmount: 0 }).way).toBe("code");
+    expect(way("address", { codAmount: 0, isOwnerConfirmed: true }).way).toBe("now");
+    expect(way("phone", { codAmount: 0, wentOut: true })).toEqual({
+      way: "staff",
+      why: way("phone", { wentOut: true }).why,
+    });
+    expect(way("address", { codAmount: 0, changesToday: 2 }).way).toBe("staff");
+    expect(way("address", { codAmount: 0, isElsewhere: true }).way).toBe("staff");
+  });
+  test("الإيقاف بعد الاستلام يقرره موظف، وفي الطريق ينتظر وصولها", () => {
+    expect(way("cancel").way).toBe("staff");
+    expect(way("cancel", { status: "in_transit" }).way).toBe("no");
+  });
+  test("خدمة الزبائن للموعد والعنوان والملاحظة، والإدخال والتجهيز لا يطلبون", () => {
+    const kinds = (job: "store_manager" | "customer_service" | "order_entry" | "packing") =>
+      CHANGE_KINDS.filter((kind) => mayAskChange({ job, powers: [] }, kind));
+    expect(kinds("store_manager")).toEqual(CHANGE_KINDS);
+    expect(kinds("customer_service")).toEqual(["date", "address", "note"]);
+    expect(kinds("order_entry")).toEqual([]);
+    expect(kinds("packing")).toEqual([]);
   });
 });
 

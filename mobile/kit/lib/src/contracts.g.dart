@@ -87,6 +87,31 @@ enum OwnView {
   static OwnView of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum ChangeKind {
+  date('date', 'موعد التوصيل'),
+  address('address', 'العنوان'),
+  phone('phone', 'رقم الزبون'),
+  phone2('phone2', 'رقم ثانٍ للزبون'),
+  note('note', 'ملاحظة للمندوب'),
+  cancel('cancel', 'إلغاء الشحنة'),
+  unknown('', '');
+  const ChangeKind(this.code, this.label);
+  final String code;
+  final String label;
+  static ChangeKind of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum ChangeWay {
+  now('now'),
+  code('code'),
+  staff('staff'),
+  no('no'),
+  unknown('');
+  const ChangeWay(this.code);
+  final String code;
+  static ChangeWay of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum OwnTone {
   plain('plain'),
   moving('moving'),
@@ -386,8 +411,58 @@ class OwnShipmentStep {
   final String? by;
 }
 
+class OwnChange {
+  const OwnChange({required this.id, required this.kind, required this.before, required this.after, required this.text, required this.tone, required this.mayWithdraw});
+  factory OwnChange.fromJson(Map<String, dynamic> json) => OwnChange(
+    id: (json['id'] as num).toInt(),
+    kind: ChangeKind.of(json['kind'] as String),
+    before: json['before'] == null ? null : json['before'] as String,
+    after: json['after'] == null ? null : json['after'] as String,
+    text: json['text'] as String,
+    tone: OwnTone.of(json['tone'] as String),
+    mayWithdraw: json['mayWithdraw'] as bool,
+  );
+  final int id;
+  final ChangeKind kind;
+  final String? before;
+  final String? after;
+  final String text;
+  final OwnTone tone;
+  final bool mayWithdraw;
+}
+
+class OwnChangeOption {
+  const OwnChangeOption({required this.kind, required this.way, required this.why});
+  factory OwnChangeOption.fromJson(Map<String, dynamic> json) => OwnChangeOption(
+    kind: ChangeKind.of(json['kind'] as String),
+    way: ChangeWay.of(json['way'] as String),
+    why: json['why'] == null ? null : json['why'] as String,
+  );
+  final ChangeKind kind;
+  final ChangeWay way;
+  final String? why;
+}
+
+class OwnChangeDates {
+  const OwnChangeDates({required this.from, required this.until});
+  factory OwnChangeDates.fromJson(Map<String, dynamic> json) => OwnChangeDates(
+    from: json['from'] as String,
+    until: json['until'] == null ? null : json['until'] as String,
+  );
+  final String from;
+  final String? until;
+}
+
+class CodeSent {
+  const CodeSent({required this.tail});
+  factory CodeSent.fromJson(Map<String, dynamic> json) => CodeSent(
+    tail: json['tail'] as String,
+  );
+  final String tail;
+}
+
 class OwnShipment {
-  const OwnShipment({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit});
+  const OwnShipment({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.changes, required this.options, required this.dates});
   factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -418,6 +493,9 @@ class OwnShipment {
     steps: [for (final one in json['steps'] as List<dynamic>) OwnShipmentStep.fromJson(one as Map<String, dynamic>)],
     customerText: json['customerText'] == null ? null : json['customerText'] as String,
     mayEdit: json['mayEdit'] as bool,
+    changes: [for (final one in json['changes'] as List<dynamic>) OwnChange.fromJson(one as Map<String, dynamic>)],
+    options: [for (final one in json['options'] as List<dynamic>) OwnChangeOption.fromJson(one as Map<String, dynamic>)],
+    dates: OwnChangeDates.fromJson(json['dates'] as Map<String, dynamic>),
   );
   final String number;
   final String? reference;
@@ -448,6 +526,9 @@ class OwnShipment {
   final List<OwnShipmentStep> steps;
   final String? customerText;
   final bool mayEdit;
+  final List<OwnChange> changes;
+  final List<OwnChangeOption> options;
+  final OwnChangeDates dates;
 }
 
 class OwnArea {

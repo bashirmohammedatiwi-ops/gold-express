@@ -19,7 +19,7 @@ test("الدعم يغير العنوان من التذكرة، ويبقى ينت
   await shot(page, "change-ask");
   await dialog.getByRole("button", { name: "غيّرها" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const waiting = page.getByRole("list", { name: "تنتظر التأكيد" });
+  const waiting = page.getByRole("list", { name: "لم تنتهِ" });
   await expect(waiting).toContainText("مجمع الأطباء");
   await shot(page, "change-ticket");
 });
@@ -71,6 +71,6 @@ test.describe("المدير والمخزن", () => {
     await dialog.getByLabel("سبب الإلغاء").fill("المحل مغلق، والتاجر يريدها");
     await dialog.getByRole("button", { name: "أعدها إلى التاجر" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("list", { name: "تنتظر التأكيد" })).toContainText("إلغاء الشحنة");
+    await expect(page.getByRole("list", { name: "لم تنتهِ" })).toContainText("إلغاء الشحنة");
   });
 });

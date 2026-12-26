@@ -1,11 +1,13 @@
 /** رموز على الهاتف: إصدارها، وفحصها، ومن أين لا يُطلب المزيد منها */
 import { randomInt } from "node:crypto";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
+import type { Config } from "../../config.ts";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { phoneCodes } from "../../db/schema/index.ts";
+import type { App } from "../../http/module.ts";
 import { fingerprint } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
-import type { Messages } from "../../lib/messages.ts";
+import { createMessages, type Messages } from "../../lib/messages.ts";
 import { forgiveAttempt, reserveAttempt, tooMany } from "../auth/throttle.ts";
 
 export type CodePurpose = (typeof phoneCodes.$inferSelect)["purpose"];
@@ -20,7 +22,12 @@ const DAY_MINUTES = 24 * 60;
  * في اليوم للرقم الواحد. كل غرض وحده: من لا يعرف كلمة السر يستنفد رموز اختيارها فقط،
  * ويبقى صاحب الرقم يدخل ويدير حسابه.
  */
-const MOST_PER_DAY: Record<CodePurpose, number> = { password: 10, device: 10, owner_action: 20 };
+const MOST_PER_DAY: Record<CodePurpose, number> = {
+  password: 10,
+  device: 10,
+  owner_action: 20,
+  shipment_change: 20,
+};
 /** محاولات خاطئة في اليوم على الرقم، مهما تبدلت رموزه */
 const MOST_WRONG_PER_DAY = 15;
 
@@ -31,6 +38,12 @@ const TEXTS: Record<CodePurpose, string> = {
   password: "رمز اختيار كلمة السر",
   device: "رمز الدخول من جهاز جديد",
   owner_action: "رمز تأكيد تغيير في حسابك",
+  shipment_change: "رمز تغيير عنوان أو هاتف زبون الشحنة",
+};
+/** رمز الشحنة قد يطلبه موظف التاجر، وصاحب الحساب يعطيه له إذا عرف التغيير */
+const CARE = "لا تعطه لأحد، ولن نطلبه منك";
+const CARE_FOR: Partial<Record<CodePurpose, string>> = {
+  shipment_change: "أعطه لموظفك فقط إذا كنت تعرف هذا التغيير. نحن لا نطلبه منك",
 };
 
 export class PhoneCodes {
@@ -58,8 +71,9 @@ export class PhoneCodes {
     if (today > MOST_PER_DAY[purpose]) throw dayIsOver();
   }
 
-  async send(phone: string, purpose: CodePurpose): Promise<void> {
-    await this.#deliver(phone, purpose, await this.#issue(phone, purpose));
+  /** about ما يخصه الرمز، كرقم الشحنة. يُكتب في الرسالة، ولا يصلح الرمز لغيره */
+  async send(phone: string, purpose: CodePurpose, about = ""): Promise<void> {
+    await this.#deliver(phone, purpose, await this.#issue(phone, purpose, about), about);
   }
 
   /**
@@ -71,10 +85,10 @@ export class PhoneCodes {
     if (isKnown) this.#deliver(phone, purpose, code).catch(this.#onError);
   }
 
-  async #issue(phone: string, purpose: CodePurpose): Promise<string> {
+  async #issue(phone: string, purpose: CodePurpose, about = ""): Promise<string> {
     const code = String(randomInt(1_000_000)).padStart(6, "0");
     const values = {
-      codeHash: this.#hash(phone, code),
+      codeHash: this.#hash(phone, code, about),
       tries: 0,
       expiresAt: new Date(Date.now() + LIFE_MINUTES * 60_000),
     };
@@ -87,15 +101,17 @@ export class PhoneCodes {
     return code;
   }
 
-  #deliver(phone: string, purpose: CodePurpose, code: string): Promise<void> {
+  #deliver(phone: string, purpose: CodePurpose, code: string, about = ""): Promise<void> {
+    const what = [TEXTS[purpose], about].filter(Boolean).join(" ");
+    const care = CARE_FOR[purpose] ?? CARE;
     return this.#messages.send(
       phone,
-      `ذهب اكسبرس: ${TEXTS[purpose]} ${code}. صالح ${LIFE_MINUTES} دقائق. لا تعطه لأحد، ولن نطلبه منك.`,
+      `ذهب اكسبرس: ${code} ${what}. صالح ${LIFE_MINUTES} دقائق. ${care}.`,
     );
   }
 
   /** يُحسب قبل فحصه وفي معاملة وحده، فلا تنفع المحاولات المتوازية ولا يمحوها رفض الطلب */
-  async assertRight(phone: string, purpose: CodePurpose, code: string): Promise<void> {
+  async assertRight(phone: string, purpose: CodePurpose, code: string, about = ""): Promise<void> {
     const wrongKey = `code:wrong:${purpose}:${phone}`;
     const { wrong, row } = await this.#db.asSystem(async (tx) => {
       const wrong = await reserveAttempt(tx, wrongKey, DAY_MINUTES);
@@ -107,28 +123,40 @@ export class PhoneCodes {
       return { wrong, row };
     });
     if (wrong > MOST_WRONG_PER_DAY) throw dayIsOver();
-    if (row?.codeHash !== this.#hash(phone, code)) {
+    if (row?.codeHash !== this.#hash(phone, code, about)) {
       throw invalidField("code", "الرمز غير صحيح أو انتهى وقته. اطلب رمزاً جديداً");
     }
     await this.#db.asSystem((tx) => forgiveAttempt(tx, wrongKey));
   }
 
   /** مع الفعل نفسه في معاملته: إذا رُفض الفعل بقي الرمز، وإذا تم لا يُستعمل ثانية */
-  async spend(tx: Tx, phone: string, purpose: CodePurpose, code: string): Promise<void> {
+  async spend(
+    tx: Tx,
+    phone: string,
+    purpose: CodePurpose,
+    code: string,
+    about = "",
+  ): Promise<void> {
     const spent = await elevated(tx, () =>
       tx
         .delete(phoneCodes)
-        .where(and(isFor(phone, purpose), eq(phoneCodes.codeHash, this.#hash(phone, code))))
+        .where(and(isFor(phone, purpose), eq(phoneCodes.codeHash, this.#hash(phone, code, about))))
         .returning({ phone: phoneCodes.phone }),
     );
     if (spent.length === 0) throw new AppError(409, "code_used", "استُعمل هذا الرمز. اطلب غيره");
   }
 
   /** ستة أرقام تُخمَّن من بصمتها، فتدخل فيها قيمة سرية لا توجد في القاعدة */
-  #hash(phone: string, code: string): string {
-    return fingerprint(`${phone}:${code}`, this.#key);
+  #hash(phone: string, code: string, about: string): string {
+    return fingerprint(`${phone}:${about}:${code}`, this.#key);
   }
 }
+
+/** لكل قسم يطلب رمزاً. الحدود في القاعدة، فتُعدّ معاً */
+export const phoneCodesFor = (app: Pick<App, "log">, db: Db, config: Config): PhoneCodes =>
+  new PhoneCodes(db, createMessages(config), config.SECRETS_KEYS[0], (error) =>
+    app.log.error(error, "message not sent"),
+  );
 
 const isFor = (phone: string, purpose: CodePurpose) =>
   and(

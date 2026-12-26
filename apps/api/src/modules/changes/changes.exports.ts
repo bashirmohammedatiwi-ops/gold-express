@@ -33,6 +33,8 @@ const COLUMNS: Column<ShipmentChange>[] = [
   { label: "سبب التعذر", value: (c) => c.trouble && CHANGE_TROUBLES[c.trouble].label },
   { label: "سبب الطلب", value: (c) => c.reason, excelOnly: true },
   { label: "سجله", value: (c) => c.askedByName, excelOnly: true },
+  { label: "قرره", value: (c) => c.decidedByName, excelOnly: true },
+  { label: "القرار", value: (c) => c.decisionNote, excelOnly: true },
   { label: "ما قاله", value: (c) => c.answerNote, excelOnly: true },
 ];
 

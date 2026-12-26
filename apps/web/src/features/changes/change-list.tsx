@@ -16,6 +16,7 @@ const BACK = { href: "/store", label: "رجوع إلى عمل المخزن" };
 const VIEWS = Object.keys(CHANGE_VIEWS) as ChangeView[];
 const EMPTY: Record<ChangeView, string> = {
   waiting: "لا تغيير ينتظر التأكيد.",
+  asked: "لا طلب من التجار ينتظر قراراً.",
   stuck: "لا تغيير متعذر الآن.",
   all: "لم يُطلب تغيير بعد.",
 };

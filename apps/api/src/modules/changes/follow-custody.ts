@@ -1,5 +1,5 @@
 /** التغيير يتبع الشحنة: لا تخرج ولا تُسجل نتيجتها قبل جوابه، وينتقل السؤال مع من استلمها */
-
+import type { OPEN_CHANGES } from "@dahab/shared";
 import type { Tx } from "../../db/client.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
@@ -60,9 +60,13 @@ async function drop(tx: Tx, changes: ChangeRow[]): Promise<void> {
   for (const { id } of changes) await endChange(tx, id, "dropped");
 }
 
+const REFUSALS = {
+  asked: ["change_asked", "تنتظر قرار المتابعة"],
+  waiting: ["change_waiting", "فيها تغيير لم تؤكده"],
+  stuck: ["change_stuck", "تنتظر جواب صاحبها"],
+} as const satisfies Record<(typeof OPEN_CHANGES)[number], [string, string]>;
 function refuseWith([first]: ChangeRow[]): void {
   if (!first) return;
-  throw first.status === "stuck"
-    ? new AppError(409, "change_stuck", `تنتظر جواب صاحبها. ${changeText(first)}`)
-    : new AppError(409, "change_waiting", `فيها تغيير لم تؤكده. ${changeText(first)}`);
+  const [code, why] = REFUSALS[first.status as (typeof OPEN_CHANGES)[number]];
+  throw new AppError(409, code, `${why}. ${changeText(first)}`);
 }

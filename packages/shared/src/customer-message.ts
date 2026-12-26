@@ -86,12 +86,11 @@ function amountIn(text: string): number | null {
   return amount >= 1000 && amount < 1_000_000 && amount % 250 === 0 ? amount : null;
 }
 
-/** منطقة واحدة معروفة، ومحافظتها. اسم مكرر في محافظتين يحتاج ذكر المحافظة */
-function placeIn(text: string, areas: readonly KnownArea[]) {
+/** كل ما يذكره نص مر على simplify من محافظات ومناطق */
+function placesNamed(text: string, areas: readonly KnownArea[]) {
   const named = GOVERNORATE_CODES.filter((code) =>
     words(simplify(GOVERNORATES[code]).replace(/^ال/, "")).test(text),
   );
-  const [governorate] = named.length === 1 ? named : [];
   const written = areas
     .map((area) => ({ area, name: simplify(area.name) }))
     .filter(({ name }) => text.split(name).length > 1 && words(name).test(text));
@@ -100,6 +99,24 @@ function placeIn(text: string, areas: readonly KnownArea[]) {
     .filter(({ name }) => !written.some((w) => w.name !== name && w.name.includes(name)))
     .map(({ area }) => area)
     .filter((area) => named.length === 0 || named.includes(area.governorate));
+  return { named, written, exact };
+}
+
+/** عنوان جديد يذكر منطقة أو محافظة غير التي حُسبت أجرتها */
+export function namesElsewhere(
+  address: string,
+  here: { areaId: number | null; governorate: Area["governorate"] },
+  areas: readonly KnownArea[],
+): boolean {
+  const { named, exact } = placesNamed(simplify(address), areas);
+  const isOtherArea = exact.length > 0 && !exact.some(({ id }) => id === here.areaId);
+  return isOtherArea || (named.length > 0 && !named.includes(here.governorate));
+}
+
+/** منطقة واحدة معروفة، ومحافظتها. اسم مكرر في محافظتين يحتاج ذكر المحافظة */
+function placeIn(text: string, areas: readonly KnownArea[]) {
+  const { named, written, exact } = placesNamed(text, areas);
+  const [governorate] = named.length === 1 ? named : [];
   const [only] = exact.length === 1 ? exact : [];
   return {
     areaId: only?.id ?? null,

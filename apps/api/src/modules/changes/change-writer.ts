@@ -1,0 +1,148 @@
+/** تنفيذ التغيير على الشحنة وحفظ صفه. الطريق واحد، سواء طلبه موظفنا بعد اتصال أو موظف التاجر */
+import type { ChangeBody } from "@dahab/shared";
+import { eq } from "drizzle-orm";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { shipmentChanges, shipments } from "../../db/schema/index.ts";
+import { AppError } from "../../lib/errors.ts";
+import type { Events } from "../../lib/events.ts";
+import type { OperationsService } from "../shipments/operations.service.ts";
+import {
+  type Author,
+  forTimeline,
+  recordEvent,
+  type ShipmentPatch,
+  type ShipmentRow,
+  signedBy,
+} from "../shipments/shipment-row.ts";
+import {
+  type ChangeRow,
+  custodyOf,
+  endChange,
+  type FieldKind,
+  openChangesOf,
+} from "./change-file.ts";
+
+/** ما تكتبه القيمة في الشحنة. الموعد والإلغاء عمليتان لهما قواعدهما */
+const FIELDS: Record<FieldKind, keyof ShipmentPatch> = {
+  address: "address",
+  phone: "recipientPhone",
+  phone2: "recipientPhone2",
+  note: "notes",
+};
+const patchOf = (kind: FieldKind, value: string | null): ShipmentPatch => ({
+  [FIELDS[kind]]: value,
+  // العنوان الجديد لم يفشل بعد
+  ...(kind === "address" && { addressFailedAt: null }),
+});
+
+export type Wanted = Pick<ChangeBody, "asker" | "kind" | "value" | "reason">;
+type NewChange = Wanted & { requestId: string; before: string | null };
+
+export class ChangeWriter {
+  readonly #events: Pick<Events, "shipment">;
+  readonly #operations: OperationsService;
+
+  constructor(events: Pick<Events, "shipment">, operations: OperationsService) {
+    this.#events = events;
+    this.#operations = operations;
+  }
+
+  /** الرفض خطأ AppError قبل أي تغيير */
+  apply(tx: Tx, author: Author, row: ShipmentRow, wanted: Wanted): Promise<ShipmentRow> {
+    const { kind, value, asker, reason } = wanted;
+    const note = reason ?? `بطلب ${asker === "merchant" ? "التاجر" : "الزبون"}`;
+    if (kind === "date") return this.#setDate(tx, author, row, { postponedTo: value ?? "", note });
+    if (kind === "cancel") return this.#cancel(tx, author, row, note);
+    return this.write(tx, author, row, { kind, value, note: reason });
+  }
+
+  /** من يطلب التغيير قد لا يملك تعديل بيانات الشحنة، وحقه فيه فُحص في القواعد */
+  async write(
+    tx: Tx,
+    author: Author,
+    row: ShipmentRow,
+    { kind, value, note }: { kind: FieldKind; value: string | null; note: string | null },
+  ): Promise<ShipmentRow> {
+    const patch = patchOf(kind, value);
+    const after = onlyRow(
+      await elevated(tx, () =>
+        tx.update(shipments).set(patch).where(eq(shipments.id, row.id)).returning(),
+      ),
+    );
+    const field = FIELDS[kind] as keyof ShipmentRow;
+    const happening = { type: "change", at: new Date(), note } as const;
+    await recordEvent(tx, after, {
+      ...happening,
+      ...signedBy(author, row),
+      details: forTimeline({ before: { [field]: row[field] }, after: { [field]: value } }),
+    });
+    const actor = "actor" in author ? author.actor : null;
+    await this.#events.shipment(tx, { ...happening, actor, before: row, after });
+    return after;
+  }
+
+  /** يحل محل ما لم ينتهِ من نوعه. after الشحنة بعد تنفيذه، وغيابها يعني أنه ينتظر قرار المتابعة */
+  async record(
+    tx: Tx,
+    author: Author,
+    row: ShipmentRow,
+    { value, ...change }: NewChange,
+    after?: ShipmentRow,
+  ): Promise<ChangeRow> {
+    return elevated(tx, async () => {
+      for (const open of await openChangesOf(tx, row.id)) {
+        if (open.kind === change.kind) await endChange(tx, open.id, "replaced");
+      }
+      const [saved] = await tx
+        .insert(shipmentChanges)
+        .values({
+          ...change,
+          ...(after ? await stateAfter(tx, after) : await stateAsked(tx, row)),
+          ...askedBy(author),
+          after: value,
+          shipmentId: row.id,
+        })
+        .returning();
+      return onlyRow(saved ? [saved] : []);
+    });
+  }
+
+  #setDate(
+    tx: Tx,
+    author: Author,
+    row: ShipmentRow,
+    date: { postponedTo: string; note: string },
+  ): Promise<ShipmentRow> {
+    return "member" in author
+      ? this.#operations.setDateFor(tx, author.member, row, date)
+      : this.#operations.apply(tx, author.actor, row, { operation: "set_date", ...date });
+  }
+
+  async #cancel(tx: Tx, author: Author, row: ShipmentRow, note: string): Promise<ShipmentRow> {
+    // التاجر يلغي ما لم نستلمه من صفحة شحنته، وبعده يقرر موظف
+    if ("member" in author) throw new AppError(409, "needs_staff", "يقرر الإيقاف موظف المتابعة");
+    return this.#operations.apply(tx, author.actor, row, {
+      operation: row.status === "new" ? "cancel" : "confirm_return",
+      isAnswered: true,
+      note,
+    });
+  }
+}
+
+/** ينتظر أن يؤكده من بيده الشحنة، إلا إذا انتهت به */
+export async function stateAfter(tx: Tx, after: ShipmentRow) {
+  const custody = await custodyOf(tx, after);
+  return after.status === "cancelled"
+    ? { ...custody, status: "done" as const, dueAt: null }
+    : { ...custody, status: "waiting" as const };
+}
+const stateAsked = async (tx: Tx, row: ShipmentRow) => ({
+  ...(await custodyOf(tx, row)),
+  status: "asked" as const,
+  dueAt: null,
+});
+
+const askedBy = (author: Author) =>
+  "member" in author
+    ? { askedByMember: author.member.id, askedByName: author.member.fullName }
+    : { askedBy: author.actor.id, askedByName: author.actor.fullName };

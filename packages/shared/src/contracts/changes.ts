@@ -36,6 +36,16 @@ export const changeAnswerBody = z
   .strict();
 export type ChangeAnswerBody = z.infer<typeof changeAnswerBody>;
 
+/** قرار المتابعة فيما طلبه التاجر من تطبيقه */
+export const changeDecisionBody = z
+  .object({
+    accept: z.boolean(),
+    /** ما تأكد منه، أو لماذا لا يُقبل. الثاني يقرؤه التاجر */
+    note: text(400),
+  })
+  .strict();
+export type ChangeDecisionBody = z.infer<typeof changeDecisionBody>;
+
 export const shipmentChangeSchema = z.object({
   id,
   number: z.string(),
@@ -61,6 +71,9 @@ export const shipmentChangeSchema = z.object({
   answeredByName: z.string().nullable(),
   trouble: z.enum(CHANGE_TROUBLE_CODES).nullable(),
   answerNote: z.string().nullable(),
+  decidedByName: z.string().nullable(),
+  decisionNote: z.string().nullable(),
+  mayDecide: z.boolean(),
   /** self بيده الشحنة، وcall يجيب عنه بعد مكالمة ويكتب ما قاله */
   mayAnswer: z.enum(["self", "call"]).nullable(),
 });
@@ -86,6 +99,7 @@ export type ShipmentChanges = z.infer<typeof shipmentChangesSchema>;
 
 export const CHANGE_VIEWS = {
   waiting: "تنتظر التأكيد",
+  asked: "تنتظر قراراً",
   stuck: "تعذرت",
   all: "كلها",
 } as const;

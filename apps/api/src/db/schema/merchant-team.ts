@@ -136,12 +136,15 @@ export const merchantSessions = pgTable(
   ],
 );
 
+/** ما يُطلب له رمز. لكل غرض رمزه، فلا يفتح أحدها باب الآخر */
+export const CODE_PURPOSES = ["password", "device", "owner_action", "shipment_change"] as const;
+
 /** رموز تصل الهاتف برسالة. آخر رمز لكل غرض هو الصالح وحده */
 export const phoneCodes = pgTable(
   "phone_codes",
   {
     phone: text("phone").notNull(),
-    purpose: text("purpose", { enum: ["password", "device", "owner_action"] }).notNull(),
+    purpose: text("purpose", { enum: CODE_PURPOSES }).notNull(),
     codeHash: text("code_hash").notNull(),
     tries: integer("tries").notNull().default(0),
     expiresAt: instant("expires_at").notNull(),
