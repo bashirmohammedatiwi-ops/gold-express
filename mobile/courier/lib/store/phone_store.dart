@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../location.dart';
+import 'heard_approvals.dart';
 import 'kept_reports.dart';
 import 'open_store.dart';
 
@@ -47,6 +48,9 @@ class Results extends Table {
   /// ساعة القائمة التي كان يراها
   TextColumn get knownAt => text()();
   IntColumn get collected => integer().nullable()();
+
+  /// الرمز الذي سمعه إذا قبض ما وافق عليه التاجر وهو بلا إنترنت
+  TextColumn get approvalCode => text().nullable()();
   TextColumn get reason => textEnum<FailureReason>().nullable()();
   TextColumn get postponedTo => text().nullable()();
   TextColumn get note => text().nullable()();
@@ -83,7 +87,7 @@ class Photos extends Table {
 }
 
 /// كل ما يحمله الهاتف. النتيجة تُحفظ هنا أولاً، فلا تضيع مهما حدث للاتصال
-@DriftDatabase(tables: [Accounts, Days, Results, Photos, Reports])
+@DriftDatabase(tables: [Accounts, Days, Results, Photos, Reports, Approvals])
 class PhoneStore extends _$PhoneStore {
   PhoneStore([QueryExecutor? opened]) : super(opened ?? openPhoneStore());
 
@@ -104,6 +108,7 @@ class PhoneStore extends _$PhoneStore {
   Future<void> signOut() => transaction(() async {
     await delete(accounts).go();
     await delete(days).go();
+    await delete(approvals).go();
   });
 
   Stream<CourierDay?> watchDay(String courierId) =>
@@ -116,6 +121,7 @@ class PhoneStore extends _$PhoneStore {
     await into(days).insertOnConflictUpdate(
       DaysCompanion.insert(courierId: courierId, content: jsonEncode(content)),
     );
+    await (delete(approvals)..where((one) => one.courierId.equals(courierId))).go();
     await (delete(results)..where(
           (one) => one.courierId.equals(courierId) & one.outcome.equalsValue(ResultOutcome.saved),
         ))

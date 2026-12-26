@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/work_day.dart';
+import '../store/heard_approvals.dart';
 import 'asks_merchant.dart';
 import 'record.dart';
 
@@ -35,7 +36,7 @@ class _AmountScreenState extends ConsumerState<AmountScreen> with Submitting, As
       OfStop(widget.number, builder: (context, day, stop) => _form(stop));
 
   Widget _form(WorkStop stop) {
-    final current = stop.stop.codAmount;
+    final current = stop.amount;
     if (_typed.text.isEmpty) _typed.text = formatNumber(max(0, current - _firstCut));
     final amount = amountIn(_typed);
     final isReady = _reason != null && amount < current;
@@ -69,6 +70,7 @@ class _AmountScreenState extends ConsumerState<AmountScreen> with Submitting, As
               kind: reason == _reason ? ButtonKind.brand : ButtonKind.plain,
               onPressed: () => setState(() => _reason = reason),
             ),
+        ?byPhone(stop, Wish(kind: AmountKind.amount, amount: amount)),
         Text(
           'المبلغ لا يتغير قبل موافقة التاجر. قل للزبون إنك قد تعود.',
           style: Texts.small.copyWith(color: context.palette.muted),

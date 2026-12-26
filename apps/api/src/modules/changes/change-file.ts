@@ -57,6 +57,17 @@ export const saveChange = (tx: Tx, id: number, values: Partial<Values>) =>
 export const endChange = (tx: Tx, id: number, status: ChangeStatus) =>
   saveChange(tx, id, { status, dueAt: null });
 
+/** عرفه من بيده الشحنة بطريق آخر، فلا يُسأل عنه */
+export const answerForHolder = (
+  tx: Tx,
+  id: number,
+  holder: { id: string | null; fullName: string },
+) =>
+  saveChange(tx, id, {
+    ...{ status: "seen", dueAt: null, answeredAt: new Date() },
+    ...{ answeredBy: holder.id, answeredByName: holder.fullName },
+  });
+
 /** ما يُطلب منه التأكيد، ومتى تنتهي مهلته. بلا مهلة خارج دوام المندوب وفي الطريق */
 export async function custodyOf(tx: Tx, row: ShipmentRow) {
   const place = changePlace(row);

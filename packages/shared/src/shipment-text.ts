@@ -35,6 +35,7 @@ export function shipmentEventLabel({
   if (type === "call") return callLabel(details);
   if (type === "change") return "تغيير بطلب صاحبها";
   if (type === "change_answer") return "جواب من بيده الشحنة";
+  if (type === "approval_code") return "أُعطي المندوب رمز موافقة التاجر بالهاتف";
   const { label } = OPERATIONS[type];
   const done = details?.offHours ? `${label} خارج الدوام` : label;
   const text = [

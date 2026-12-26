@@ -43,6 +43,7 @@ mixin Recording<W extends ConsumerStatefulWidget> on ConsumerState<W> {
         at: clock.now(),
         knownAt: day.server.at,
         collected: Value(collected),
+        approvalCode: Value(collected == null ? null : stop.heard?.code),
         reason: Value(reason),
         postponedTo: Value(postponedTo),
         note: Value(note),

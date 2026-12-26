@@ -470,6 +470,15 @@ class $ResultsTable extends Results with TableInfo<$ResultsTable, RecordedResult
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _approvalCodeMeta = const VerificationMeta('approvalCode');
+  @override
+  late final GeneratedColumn<String> approvalCode = GeneratedColumn<String>(
+    'approval_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<FailureReason?, String> reason =
       GeneratedColumn<String>(
@@ -544,6 +553,7 @@ class $ResultsTable extends Results with TableInfo<$ResultsTable, RecordedResult
     at,
     knownAt,
     collected,
+    approvalCode,
     reason,
     postponedTo,
     note,
@@ -610,6 +620,12 @@ class $ResultsTable extends Results with TableInfo<$ResultsTable, RecordedResult
         collected.isAcceptableOrUnknown(data['collected']!, _collectedMeta),
       );
     }
+    if (data.containsKey('approval_code')) {
+      context.handle(
+        _approvalCodeMeta,
+        approvalCode.isAcceptableOrUnknown(data['approval_code']!, _approvalCodeMeta),
+      );
+    }
     if (data.containsKey('postponed_to')) {
       context.handle(
         _postponedToMeta,
@@ -666,6 +682,10 @@ class $ResultsTable extends Results with TableInfo<$ResultsTable, RecordedResult
         DriftSqlType.int,
         data['${effectivePrefix}collected'],
       ),
+      approvalCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}approval_code'],
+      ),
       reason: $ResultsTable.$converterreasonn.fromSql(
         attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}reason']),
       ),
@@ -715,6 +735,9 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
   /// ساعة القائمة التي كان يراها
   final String knownAt;
   final int? collected;
+
+  /// الرمز الذي سمعه إذا قبض ما وافق عليه التاجر وهو بلا إنترنت
+  final String? approvalCode;
   final FailureReason? reason;
   final String? postponedTo;
   final String? note;
@@ -736,6 +759,7 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
     required this.at,
     required this.knownAt,
     this.collected,
+    this.approvalCode,
     this.reason,
     this.postponedTo,
     this.note,
@@ -761,6 +785,9 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
     map['known_at'] = Variable<String>(knownAt);
     if (!nullToAbsent || collected != null) {
       map['collected'] = Variable<int>(collected);
+    }
+    if (!nullToAbsent || approvalCode != null) {
+      map['approval_code'] = Variable<String>(approvalCode);
     }
     if (!nullToAbsent || reason != null) {
       map['reason'] = Variable<String>($ResultsTable.$converterreasonn.toSql(reason));
@@ -799,6 +826,9 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
       at: Value(at),
       knownAt: Value(knownAt),
       collected: collected == null && nullToAbsent ? const Value.absent() : Value(collected),
+      approvalCode: approvalCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(approvalCode),
       reason: reason == null && nullToAbsent ? const Value.absent() : Value(reason),
       postponedTo: postponedTo == null && nullToAbsent ? const Value.absent() : Value(postponedTo),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
@@ -821,6 +851,7 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
       at: serializer.fromJson<DateTime>(json['at']),
       knownAt: serializer.fromJson<String>(json['knownAt']),
       collected: serializer.fromJson<int?>(json['collected']),
+      approvalCode: serializer.fromJson<String?>(json['approvalCode']),
       reason: $ResultsTable.$converterreasonn.fromJson(
         serializer.fromJson<String?>(json['reason']),
       ),
@@ -847,6 +878,7 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
       'at': serializer.toJson<DateTime>(at),
       'knownAt': serializer.toJson<String>(knownAt),
       'collected': serializer.toJson<int?>(collected),
+      'approvalCode': serializer.toJson<String?>(approvalCode),
       'reason': serializer.toJson<String?>($ResultsTable.$converterreasonn.toJson(reason)),
       'postponedTo': serializer.toJson<String?>(postponedTo),
       'note': serializer.toJson<String?>(note),
@@ -867,6 +899,7 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
     DateTime? at,
     String? knownAt,
     Value<int?> collected = const Value.absent(),
+    Value<String?> approvalCode = const Value.absent(),
     Value<FailureReason?> reason = const Value.absent(),
     Value<String?> postponedTo = const Value.absent(),
     Value<String?> note = const Value.absent(),
@@ -884,6 +917,7 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
     at: at ?? this.at,
     knownAt: knownAt ?? this.knownAt,
     collected: collected.present ? collected.value : this.collected,
+    approvalCode: approvalCode.present ? approvalCode.value : this.approvalCode,
     reason: reason.present ? reason.value : this.reason,
     postponedTo: postponedTo.present ? postponedTo.value : this.postponedTo,
     note: note.present ? note.value : this.note,
@@ -903,6 +937,7 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
       at: data.at.present ? data.at.value : this.at,
       knownAt: data.knownAt.present ? data.knownAt.value : this.knownAt,
       collected: data.collected.present ? data.collected.value : this.collected,
+      approvalCode: data.approvalCode.present ? data.approvalCode.value : this.approvalCode,
       reason: data.reason.present ? data.reason.value : this.reason,
       postponedTo: data.postponedTo.present ? data.postponedTo.value : this.postponedTo,
       note: data.note.present ? data.note.value : this.note,
@@ -925,6 +960,7 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
           ..write('at: $at, ')
           ..write('knownAt: $knownAt, ')
           ..write('collected: $collected, ')
+          ..write('approvalCode: $approvalCode, ')
           ..write('reason: $reason, ')
           ..write('postponedTo: $postponedTo, ')
           ..write('note: $note, ')
@@ -947,6 +983,7 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
     at,
     knownAt,
     collected,
+    approvalCode,
     reason,
     postponedTo,
     note,
@@ -968,6 +1005,7 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
           other.at == this.at &&
           other.knownAt == this.knownAt &&
           other.collected == this.collected &&
+          other.approvalCode == this.approvalCode &&
           other.reason == this.reason &&
           other.postponedTo == this.postponedTo &&
           other.note == this.note &&
@@ -987,6 +1025,7 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
   final Value<DateTime> at;
   final Value<String> knownAt;
   final Value<int?> collected;
+  final Value<String?> approvalCode;
   final Value<FailureReason?> reason;
   final Value<String?> postponedTo;
   final Value<String?> note;
@@ -1004,6 +1043,7 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
     this.at = const Value.absent(),
     this.knownAt = const Value.absent(),
     this.collected = const Value.absent(),
+    this.approvalCode = const Value.absent(),
     this.reason = const Value.absent(),
     this.postponedTo = const Value.absent(),
     this.note = const Value.absent(),
@@ -1022,6 +1062,7 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
     required DateTime at,
     required String knownAt,
     this.collected = const Value.absent(),
+    this.approvalCode = const Value.absent(),
     this.reason = const Value.absent(),
     this.postponedTo = const Value.absent(),
     this.note = const Value.absent(),
@@ -1045,6 +1086,7 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
     Expression<DateTime>? at,
     Expression<String>? knownAt,
     Expression<int>? collected,
+    Expression<String>? approvalCode,
     Expression<String>? reason,
     Expression<String>? postponedTo,
     Expression<String>? note,
@@ -1063,6 +1105,7 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
       if (at != null) 'at': at,
       if (knownAt != null) 'known_at': knownAt,
       if (collected != null) 'collected': collected,
+      if (approvalCode != null) 'approval_code': approvalCode,
       if (reason != null) 'reason': reason,
       if (postponedTo != null) 'postponed_to': postponedTo,
       if (note != null) 'note': note,
@@ -1083,6 +1126,7 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
     Value<DateTime>? at,
     Value<String>? knownAt,
     Value<int?>? collected,
+    Value<String?>? approvalCode,
     Value<FailureReason?>? reason,
     Value<String?>? postponedTo,
     Value<String?>? note,
@@ -1101,6 +1145,7 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
       at: at ?? this.at,
       knownAt: knownAt ?? this.knownAt,
       collected: collected ?? this.collected,
+      approvalCode: approvalCode ?? this.approvalCode,
       reason: reason ?? this.reason,
       postponedTo: postponedTo ?? this.postponedTo,
       note: note ?? this.note,
@@ -1141,6 +1186,9 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
     if (collected.present) {
       map['collected'] = Variable<int>(collected.value);
     }
+    if (approvalCode.present) {
+      map['approval_code'] = Variable<String>(approvalCode.value);
+    }
     if (reason.present) {
       map['reason'] = Variable<String>($ResultsTable.$converterreasonn.toSql(reason.value));
     }
@@ -1177,6 +1225,7 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
           ..write('at: $at, ')
           ..write('knownAt: $knownAt, ')
           ..write('collected: $collected, ')
+          ..write('approvalCode: $approvalCode, ')
           ..write('reason: $reason, ')
           ..write('postponedTo: $postponedTo, ')
           ..write('note: $note, ')
@@ -2248,6 +2297,336 @@ class ReportsCompanion extends UpdateCompanion<KeptReport> {
   }
 }
 
+class $ApprovalsTable extends Approvals with TableInfo<$ApprovalsTable, HeardApproval> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ApprovalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _courierIdMeta = const VerificationMeta('courierId');
+  @override
+  late final GeneratedColumn<String> courierId = GeneratedColumn<String>(
+    'courier_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _numberMeta = const VerificationMeta('number');
+  @override
+  late final GeneratedColumn<String> number = GeneratedColumn<String>(
+    'number',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _backMeta = const VerificationMeta('back');
+  @override
+  late final GeneratedColumn<String> back = GeneratedColumn<String>(
+    'back',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<String> code = GeneratedColumn<String>(
+    'code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [courierId, number, amount, back, code];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'approvals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeardApproval> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('courier_id')) {
+      context.handle(
+        _courierIdMeta,
+        courierId.isAcceptableOrUnknown(data['courier_id']!, _courierIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_courierIdMeta);
+    }
+    if (data.containsKey('number')) {
+      context.handle(_numberMeta, number.isAcceptableOrUnknown(data['number']!, _numberMeta));
+    } else if (isInserting) {
+      context.missing(_numberMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(_amountMeta, amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('back')) {
+      context.handle(_backMeta, back.isAcceptableOrUnknown(data['back']!, _backMeta));
+    }
+    if (data.containsKey('code')) {
+      context.handle(_codeMeta, code.isAcceptableOrUnknown(data['code']!, _codeMeta));
+    } else if (isInserting) {
+      context.missing(_codeMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {courierId, number};
+  @override
+  HeardApproval map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeardApproval(
+      courierId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}courier_id'],
+      )!,
+      number: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}number'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      back: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}back']),
+      code: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}code'])!,
+    );
+  }
+
+  @override
+  $ApprovalsTable createAlias(String alias) {
+    return $ApprovalsTable(attachedDatabase, alias);
+  }
+}
+
+class HeardApproval extends DataClass implements Insertable<HeardApproval> {
+  final String courierId;
+  final String number;
+  final int amount;
+
+  /// ما يستلمه من الزبون مع النقد
+  final String? back;
+  final String code;
+  const HeardApproval({
+    required this.courierId,
+    required this.number,
+    required this.amount,
+    this.back,
+    required this.code,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['courier_id'] = Variable<String>(courierId);
+    map['number'] = Variable<String>(number);
+    map['amount'] = Variable<int>(amount);
+    if (!nullToAbsent || back != null) {
+      map['back'] = Variable<String>(back);
+    }
+    map['code'] = Variable<String>(code);
+    return map;
+  }
+
+  ApprovalsCompanion toCompanion(bool nullToAbsent) {
+    return ApprovalsCompanion(
+      courierId: Value(courierId),
+      number: Value(number),
+      amount: Value(amount),
+      back: back == null && nullToAbsent ? const Value.absent() : Value(back),
+      code: Value(code),
+    );
+  }
+
+  factory HeardApproval.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeardApproval(
+      courierId: serializer.fromJson<String>(json['courierId']),
+      number: serializer.fromJson<String>(json['number']),
+      amount: serializer.fromJson<int>(json['amount']),
+      back: serializer.fromJson<String?>(json['back']),
+      code: serializer.fromJson<String>(json['code']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'courierId': serializer.toJson<String>(courierId),
+      'number': serializer.toJson<String>(number),
+      'amount': serializer.toJson<int>(amount),
+      'back': serializer.toJson<String?>(back),
+      'code': serializer.toJson<String>(code),
+    };
+  }
+
+  HeardApproval copyWith({
+    String? courierId,
+    String? number,
+    int? amount,
+    Value<String?> back = const Value.absent(),
+    String? code,
+  }) => HeardApproval(
+    courierId: courierId ?? this.courierId,
+    number: number ?? this.number,
+    amount: amount ?? this.amount,
+    back: back.present ? back.value : this.back,
+    code: code ?? this.code,
+  );
+  HeardApproval copyWithCompanion(ApprovalsCompanion data) {
+    return HeardApproval(
+      courierId: data.courierId.present ? data.courierId.value : this.courierId,
+      number: data.number.present ? data.number.value : this.number,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      back: data.back.present ? data.back.value : this.back,
+      code: data.code.present ? data.code.value : this.code,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeardApproval(')
+          ..write('courierId: $courierId, ')
+          ..write('number: $number, ')
+          ..write('amount: $amount, ')
+          ..write('back: $back, ')
+          ..write('code: $code')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(courierId, number, amount, back, code);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeardApproval &&
+          other.courierId == this.courierId &&
+          other.number == this.number &&
+          other.amount == this.amount &&
+          other.back == this.back &&
+          other.code == this.code);
+}
+
+class ApprovalsCompanion extends UpdateCompanion<HeardApproval> {
+  final Value<String> courierId;
+  final Value<String> number;
+  final Value<int> amount;
+  final Value<String?> back;
+  final Value<String> code;
+  final Value<int> rowid;
+  const ApprovalsCompanion({
+    this.courierId = const Value.absent(),
+    this.number = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.back = const Value.absent(),
+    this.code = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ApprovalsCompanion.insert({
+    required String courierId,
+    required String number,
+    required int amount,
+    this.back = const Value.absent(),
+    required String code,
+    this.rowid = const Value.absent(),
+  }) : courierId = Value(courierId),
+       number = Value(number),
+       amount = Value(amount),
+       code = Value(code);
+  static Insertable<HeardApproval> custom({
+    Expression<String>? courierId,
+    Expression<String>? number,
+    Expression<int>? amount,
+    Expression<String>? back,
+    Expression<String>? code,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (courierId != null) 'courier_id': courierId,
+      if (number != null) 'number': number,
+      if (amount != null) 'amount': amount,
+      if (back != null) 'back': back,
+      if (code != null) 'code': code,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ApprovalsCompanion copyWith({
+    Value<String>? courierId,
+    Value<String>? number,
+    Value<int>? amount,
+    Value<String?>? back,
+    Value<String>? code,
+    Value<int>? rowid,
+  }) {
+    return ApprovalsCompanion(
+      courierId: courierId ?? this.courierId,
+      number: number ?? this.number,
+      amount: amount ?? this.amount,
+      back: back ?? this.back,
+      code: code ?? this.code,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (courierId.present) {
+      map['courier_id'] = Variable<String>(courierId.value);
+    }
+    if (number.present) {
+      map['number'] = Variable<String>(number.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (back.present) {
+      map['back'] = Variable<String>(back.value);
+    }
+    if (code.present) {
+      map['code'] = Variable<String>(code.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ApprovalsCompanion(')
+          ..write('courierId: $courierId, ')
+          ..write('number: $number, ')
+          ..write('amount: $amount, ')
+          ..write('back: $back, ')
+          ..write('code: $code, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$PhoneStore extends GeneratedDatabase {
   _$PhoneStore(QueryExecutor e) : super(e);
   $PhoneStoreManager get managers => $PhoneStoreManager(this);
@@ -2256,11 +2635,19 @@ abstract class _$PhoneStore extends GeneratedDatabase {
   late final $ResultsTable results = $ResultsTable(this);
   late final $PhotosTable photos = $PhotosTable(this);
   late final $ReportsTable reports = $ReportsTable(this);
+  late final $ApprovalsTable approvals = $ApprovalsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [accounts, days, results, photos, reports];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    accounts,
+    days,
+    results,
+    photos,
+    reports,
+    approvals,
+  ];
   @override
   DriftDatabaseOptions get options => const DriftDatabaseOptions(storeDateTimeAsText: true);
 }
@@ -2508,6 +2895,7 @@ typedef $$ResultsTableCreateCompanionBuilder = ResultsCompanion Function({
   required DateTime at,
   required String knownAt,
   Value<int?> collected,
+  Value<String?> approvalCode,
   Value<FailureReason?> reason,
   Value<String?> postponedTo,
   Value<String?> note,
@@ -2526,6 +2914,7 @@ typedef $$ResultsTableUpdateCompanionBuilder = ResultsCompanion Function({
   Value<DateTime> at,
   Value<String> knownAt,
   Value<int?> collected,
+  Value<String?> approvalCode,
   Value<FailureReason?> reason,
   Value<String?> postponedTo,
   Value<String?> note,
@@ -2572,6 +2961,9 @@ class $$ResultsTableFilterComposer extends Composer<_$PhoneStore, $ResultsTable>
 
   ColumnFilters<int> get collected =>
       $composableBuilder(column: $table.collected, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get approvalCode =>
+      $composableBuilder(column: $table.approvalCode, builder: (column) => ColumnFilters(column));
 
   ColumnWithTypeConverterFilters<FailureReason?, FailureReason, String> get reason =>
       $composableBuilder(
@@ -2638,6 +3030,9 @@ class $$ResultsTableOrderingComposer extends Composer<_$PhoneStore, $ResultsTabl
   ColumnOrderings<int> get collected =>
       $composableBuilder(column: $table.collected, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get approvalCode =>
+      $composableBuilder(column: $table.approvalCode, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get reason =>
       $composableBuilder(column: $table.reason, builder: (column) => ColumnOrderings(column));
 
@@ -2693,6 +3088,9 @@ class $$ResultsTableAnnotationComposer extends Composer<_$PhoneStore, $ResultsTa
 
   GeneratedColumn<int> get collected =>
       $composableBuilder(column: $table.collected, builder: (column) => column);
+
+  GeneratedColumn<String> get approvalCode =>
+      $composableBuilder(column: $table.approvalCode, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<FailureReason?, String> get reason =>
       $composableBuilder(column: $table.reason, builder: (column) => column);
@@ -2751,6 +3149,7 @@ class $$ResultsTableTableManager
                 Value<DateTime> at = const Value.absent(),
                 Value<String> knownAt = const Value.absent(),
                 Value<int?> collected = const Value.absent(),
+                Value<String?> approvalCode = const Value.absent(),
                 Value<FailureReason?> reason = const Value.absent(),
                 Value<String?> postponedTo = const Value.absent(),
                 Value<String?> note = const Value.absent(),
@@ -2768,6 +3167,7 @@ class $$ResultsTableTableManager
                 at: at,
                 knownAt: knownAt,
                 collected: collected,
+                approvalCode: approvalCode,
                 reason: reason,
                 postponedTo: postponedTo,
                 note: note,
@@ -2787,6 +3187,7 @@ class $$ResultsTableTableManager
                 required DateTime at,
                 required String knownAt,
                 Value<int?> collected = const Value.absent(),
+                Value<String?> approvalCode = const Value.absent(),
                 Value<FailureReason?> reason = const Value.absent(),
                 Value<String?> postponedTo = const Value.absent(),
                 Value<String?> note = const Value.absent(),
@@ -2804,6 +3205,7 @@ class $$ResultsTableTableManager
                 at: at,
                 knownAt: knownAt,
                 collected: collected,
+                approvalCode: approvalCode,
                 reason: reason,
                 postponedTo: postponedTo,
                 note: note,
@@ -3321,6 +3723,178 @@ typedef $$ReportsTableProcessedTableManager =
       KeptReport,
       PrefetchHooks Function()
     >;
+typedef $$ApprovalsTableCreateCompanionBuilder = ApprovalsCompanion Function({
+  required String courierId,
+  required String number,
+  required int amount,
+  Value<String?> back,
+  required String code,
+  Value<int> rowid,
+});
+typedef $$ApprovalsTableUpdateCompanionBuilder = ApprovalsCompanion Function({
+  Value<String> courierId,
+  Value<String> number,
+  Value<int> amount,
+  Value<String?> back,
+  Value<String> code,
+  Value<int> rowid,
+});
+
+class $$ApprovalsTableFilterComposer extends Composer<_$PhoneStore, $ApprovalsTable> {
+  $$ApprovalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get back =>
+      $composableBuilder(column: $table.back, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => ColumnFilters(column));
+}
+
+class $$ApprovalsTableOrderingComposer extends Composer<_$PhoneStore, $ApprovalsTable> {
+  $$ApprovalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get back =>
+      $composableBuilder(column: $table.back, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ApprovalsTableAnnotationComposer extends Composer<_$PhoneStore, $ApprovalsTable> {
+  $$ApprovalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => column);
+
+  GeneratedColumn<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get back =>
+      $composableBuilder(column: $table.back, builder: (column) => column);
+
+  GeneratedColumn<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+}
+
+class $$ApprovalsTableTableManager
+    extends
+        RootTableManager<
+          _$PhoneStore,
+          $ApprovalsTable,
+          HeardApproval,
+          $$ApprovalsTableFilterComposer,
+          $$ApprovalsTableOrderingComposer,
+          $$ApprovalsTableAnnotationComposer,
+          $$ApprovalsTableCreateCompanionBuilder,
+          $$ApprovalsTableUpdateCompanionBuilder,
+          (HeardApproval, BaseReferences<_$PhoneStore, $ApprovalsTable, HeardApproval>),
+          HeardApproval,
+          PrefetchHooks Function()
+        > {
+  $$ApprovalsTableTableManager(_$PhoneStore db, $ApprovalsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$ApprovalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$ApprovalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ApprovalsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> courierId = const Value.absent(),
+                Value<String> number = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String?> back = const Value.absent(),
+                Value<String> code = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ApprovalsCompanion(
+                courierId: courierId,
+                number: number,
+                amount: amount,
+                back: back,
+                code: code,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String courierId,
+                required String number,
+                required int amount,
+                Value<String?> back = const Value.absent(),
+                required String code,
+                Value<int> rowid = const Value.absent(),
+              }) => ApprovalsCompanion.insert(
+                courierId: courierId,
+                number: number,
+                amount: amount,
+                back: back,
+                code: code,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ApprovalsTable, HeardApproval>(table),
+                  BaseReferences<_$PhoneStore, $ApprovalsTable, HeardApproval>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ApprovalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PhoneStore,
+      $ApprovalsTable,
+      HeardApproval,
+      $$ApprovalsTableFilterComposer,
+      $$ApprovalsTableOrderingComposer,
+      $$ApprovalsTableAnnotationComposer,
+      $$ApprovalsTableCreateCompanionBuilder,
+      $$ApprovalsTableUpdateCompanionBuilder,
+      (HeardApproval, BaseReferences<_$PhoneStore, $ApprovalsTable, HeardApproval>),
+      HeardApproval,
+      PrefetchHooks Function()
+    >;
 
 class $PhoneStoreManager {
   final _$PhoneStore _db;
@@ -3330,4 +3904,5 @@ class $PhoneStoreManager {
   $$ResultsTableTableManager get results => $$ResultsTableTableManager(_db, _db.results);
   $$PhotosTableTableManager get photos => $$PhotosTableTableManager(_db, _db.photos);
   $$ReportsTableTableManager get reports => $$ReportsTableTableManager(_db, _db.reports);
+  $$ApprovalsTableTableManager get approvals => $$ApprovalsTableTableManager(_db, _db.approvals);
 }

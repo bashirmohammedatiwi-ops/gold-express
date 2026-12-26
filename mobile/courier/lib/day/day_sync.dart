@@ -186,6 +186,7 @@ extension on RecordedResult {
     'at': _instant(at),
     'knownAt': knownAt,
     'collected': ?collected,
+    'approvalCode': ?approvalCode,
     'reason': ?reason?.code,
     'postponedTo': ?postponedTo,
     'note': ?note,

@@ -7,12 +7,14 @@ import type {
   OwnAmountAsk,
   OwnShipment,
   ShipmentAmounts,
+  ShipmentChanges,
 } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
 import { balances, resetMoney } from "../../../test/money.ts";
 import { checkLedger } from "../ledger-checks/nightly.ts";
+import { approvalCode } from "./offline-approval.ts";
 
 /** يأخذ الزبون قسماً أو يبدّل، والباقي يرجع شحنة مرتبطة حتى تصل التاجر */
 
@@ -185,6 +187,78 @@ describe("عند التسليم", () => {
     }
     expect((await stopOf(`${number}-R1`))?.state).toBe("returning");
     expect((await partOf(number)).operations).not.toContain("deliver");
+  });
+});
+
+describe("بلا إنترنت، والموافقة برمز من الفرع", () => {
+  const before = new Date(Date.now() - 3_600_000).toISOString();
+  const codeFor = (number: string, by = support) =>
+    w.call(by, "POST", `/api/shipments/${number}/amounts/approval-code`);
+  const mustCode = async (number: string): Promise<string> => {
+    const res = await codeFor(number);
+    if (res.statusCode !== 200) throw new Error(res.body);
+    return res.json().code;
+  };
+  /** طلبتها المتابعة نقلاً عن المندوب، ووافق التاجر */
+  const askedForHim = async (amount: number, back: object | null = PARTIAL) => {
+    const number = await atDoor();
+    const wish = back ? { back } : { reason: "cannot_pay" };
+    await w.must(support, "POST", `/api/shipments/${number}/amounts`, {
+      ...{ requestId: randomUUID(), amount, note: null, ...wish },
+    });
+    await approve(number);
+    return number;
+  };
+
+  test("لا رمز قبل موافقة التاجر، ولا لغير المتابعة والمشرف", async () => {
+    const number = await atDoor();
+    await ask(number, 30_000);
+    expect((await codeFor(number)).json().code).toBe("not_approved");
+    await approve(number);
+    expect((await codeFor(number, w.cookies.courier)).statusCode).toBe(403);
+    expect((await codeFor(number, w.cookies.store)).statusCode).toBe(403);
+    expect(await mustCode(number)).toMatch(/^\d{6}$/);
+    expect((await w.get(number)).events.some(({ type }) => type === "approval_code")).toBe(true);
+  });
+
+  test("يحسبه هاتفه من مفتاحه هو والشحنة والمبلغ وما يرجع", async () => {
+    const number = await askedForHim(30_000);
+    const day = await w.must<CourierAppDay>(w.cookies.courier, "GET", "/api/courier-app/day");
+    const approved = { kind: "partial", after: 30_000, backPieces: 2 } as const;
+    const code = await mustCode(number);
+    expect(approvalCode(day.approvalKey, number, approved)).toBe(code);
+    expect(approvalCode(day.approvalKey, number, { ...approved, after: 29_000 })).not.toBe(code);
+  });
+
+  test("الرمز نفسه في الهاتف: هذه القيم مكتوبة أيضاً في approval_code_test.dart", () => {
+    const partial = { kind: "partial", after: 30_000, backPieces: 2 } as const;
+    const less = { kind: "amount", after: 45_000, backPieces: null } as const;
+    expect(approvalCode("dGVzdC1rZXk", "DX-1", partial)).toBe("989153");
+    expect(approvalCode("dGVzdC1rZXk", "DX-1", less)).toBe("791903");
+  });
+
+  test("سمع الرمز فاستلم ما يرجع: تُحفظ جزئية، ولو لم تصله الموافقة", async () => {
+    const number = await askedForHim(30_000);
+    const over = { knownAt: before, approvalCode: await mustCode(number) };
+    expect((await deliver(number, 30_000, over))?.outcome).toBe("saved");
+    expect(await w.get(number)).toMatchObject({ status: "partially_delivered", codAmount: 30_000 });
+    expect((await partOf(number)).direction).toBe("return");
+  });
+
+  test("سعر أقل: يُحفظ، ولا يُطلب منه تأكيد ما سمعه", async () => {
+    const number = await askedForHim(45_000, null);
+    const over = { knownAt: before, approvalCode: await mustCode(number) };
+    expect((await deliver(number, 45_000, over))?.outcome).toBe("saved");
+    const { items } = await w.must<ShipmentChanges>(
+      ...([support, "GET", `/api/shipments/${number}/changes`] as const),
+    );
+    expect(items[0]).toMatchObject({ kind: "amount", status: "seen" });
+  });
+
+  test("رمز لا يطابق ما وافق عليه التاجر: يحكم المشرف", async () => {
+    const number = await atDoor();
+    const over = { knownAt: before, approvalCode: "123456" };
+    expect((await deliver(number, 30_000, over))?.outcome).toBe("supervisor");
   });
 });
 

@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/day_sync.dart';
+import '../day/work_day.dart';
+import '../store/heard_approvals.dart';
+import '../store/phone_store.dart';
 
 /// وافق التاجر: ما يستلمه من الزبون مع النقد. وإذا غيّر الزبون رأيه أخذها كلها
 class BackCard extends ConsumerStatefulWidget {
-  const BackCard(this.number, this.back, {super.key});
-  final String number;
+  const BackCard(this.stop, this.back, {super.key});
+  final WorkStop stop;
   final String back;
 
   @override
@@ -16,8 +19,10 @@ class BackCard extends ConsumerStatefulWidget {
 
 class _BackCardState extends ConsumerState<BackCard> with Submitting {
   Future<void> _takesWhole() async {
+    // لم يعرف السيرفر أنه سمعها، فيكفي أن ينساها هاتفه
+    if (widget.stop.heard case final heard?) return ref.read(storeProvider).forgetApproval(heard);
     final isDone = await submit(
-      () => ref.read(apiProvider).post('/shipments/${widget.number}/amounts/whole'),
+      () => ref.read(apiProvider).post('/shipments/${widget.stop.number}/amounts/whole'),
     );
     if (isDone && mounted) await ref.read(daySyncProvider.notifier).now();
   }

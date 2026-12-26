@@ -141,7 +141,7 @@ export class OperationsService {
       await assertMayReceive(tx, actor, row);
     }
     const agreed = DELIVERS.includes(operation)
-      ? await agreedBack(tx, row.id, input.offline?.knownAt)
+      ? await agreedBack(tx, row.id, input.offline?.heardAt ?? input.offline?.knownAt)
       : null;
     const door = operation === "deliver" ? await assertProven(tx, row) : null;
     const step: Step = {

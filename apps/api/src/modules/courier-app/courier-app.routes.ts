@@ -24,17 +24,23 @@ import { CourierResultsService } from "./results.service.ts";
 
 export const courierAppModule: Module = {
   name: "courier-app",
-  register(app, { db, events, exporter }) {
+  register(app, { db, config, events, exporter }) {
     courierAccountExports(app, exporter, db);
+    const secret = config.SECRETS_KEYS[0];
     const operations = new OperationsService(db, events);
-    const results = new CourierResultsService(db, operations, new ChangeWriter(events, operations));
+    const results = new CourierResultsService(
+      db,
+      operations,
+      new ChangeWriter(events, operations),
+      secret,
+    );
 
     app.get(
       "/api/courier-app/day",
       { onRequest: allow("shipments.carry"), schema: { response: { 200: courierAppDaySchema } } },
       async (request) => {
         const actor = actorOf(request);
-        return db.asActor(actor, (tx) => viewOwnDay(tx, actor));
+        return db.asActor(actor, (tx) => viewOwnDay(tx, actor, secret));
       },
     );
     app.get(

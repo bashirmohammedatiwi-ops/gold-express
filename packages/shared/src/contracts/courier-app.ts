@@ -1,6 +1,6 @@
 /** تطبيق المندوب: قائمة يومه كاملة ليعمل بها بلا إنترنت، ونتائجه عندما يعود الاتصال */
 import { z } from "zod";
-import { AMOUNT_KIND_CODES, AMOUNT_STATUS_CODES } from "../amounts.ts";
+import { AMOUNT_KIND_CODES, AMOUNT_STATUS_CODES, APPROVAL_CODE_DIGITS } from "../amounts.ts";
 import { CHANGE_KINDS } from "../changes.ts";
 import { RETURN_REASON_CODES } from "../custody.ts";
 import { PHOTO_LIMITS } from "../photos.ts";
@@ -109,6 +109,8 @@ export const courierAppDaySchema = z.object({
   /** ساعة السيرفر عند القراءة. تعود مع كل نتيجة، فيُعرف ما كان في الهاتف لحظتها */
   at: z.string(),
   courierId: z.uuid(),
+  /** يفحص به رمز الموافقة بلا إنترنت */
+  approvalKey: z.string(),
   courierName: z.string(),
   branchName: z.string(),
   branchPhone: z.string().nullable(),
@@ -149,6 +151,8 @@ const resultBody = z
     knownAt: instant,
     /** ما قبضه من الزبون، للتسليم */
     collected: amount.optional(),
+    /** رمز سمعه من الفرع، والتاجر وافق على هذا المبلغ */
+    approvalCode: z.string().max(APPROVAL_CODE_DIGITS).optional(),
     reason: z.enum(FAILURE_REASON_CODES).optional(),
     postponedTo: z.iso.date().optional(),
     note: optionalText(400).optional(),

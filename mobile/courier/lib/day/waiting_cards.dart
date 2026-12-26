@@ -27,7 +27,8 @@ List<Widget> waitingCards(WorkDay day, {required bool isLocationBlocked}) => [
         dueAt: stop.stop.changes.first.dueAt,
       ),
   for (final stop in day.toVisit)
-    if (stop.stop.askedAmount case final asked? when !stop.isChanged) _amountCard(stop, asked),
+    if (stop.stop.askedAmount case final asked? when !stop.isChanged && stop.heard == null)
+      _amountCard(stop, asked),
 ];
 
 Widget _amountCard(WorkStop stop, CourierStopAskedAmount asked) {

@@ -29,6 +29,8 @@ export interface OfflineRecord {
   happenedAt: Date;
   /** ساعة آخر قائمة كانت في هاتفه */
   knownAt: Date;
+  /** سمع موافقة التاجر بالهاتف بعد تلك القائمة */
+  heardAt?: Date | null;
 }
 
 /** كل ما تحتاجه العملية غير الشحنة نفسها */

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../day/work_day.dart';
+import '../store/heard_approvals.dart';
 import 'asks_merchant.dart';
 import 'record.dart';
 
@@ -49,7 +50,7 @@ class _BackScreenState extends ConsumerState<BackScreen> with Submitting, AsksMe
       OfStop(widget.number, builder: (context, day, stop) => _form(stop));
 
   Widget _form(WorkStop stop) {
-    final current = stop.stop.codAmount;
+    final current = stop.amount;
     final isPrepaid = current == 0;
     // في التبديل غالباً لا يتغير المبلغ
     if (_typed.text.isEmpty && _isSwap) _typed.text = formatNumber(current);
@@ -105,6 +106,11 @@ class _BackScreenState extends ConsumerState<BackScreen> with Submitting, AsksMe
             error: errorOf('amount'),
             onChanged: () => setState(() {}),
           ),
+        ?byPhone(
+          stop,
+          Wish(kind: widget.kind, amount: amount, pieces: _pieces),
+          back: '${_what.text.trim()} (عدد القطع: $_pieces)',
+        ),
         Text(
           'لا تسلّم قبل موافقة التاجر. ما يرجع يبقى معك حتى المخزن.',
           style: Texts.small.copyWith(color: context.palette.muted),

@@ -48,7 +48,7 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
 
   Future<void> _deliver(WorkStop stop, TakenPhoto? photo) async {
     if (!_isSettled) return;
-    await record(stop, CourierResult.deliver, collected: stop.stop.codAmount, photos: [?photo]);
+    await record(stop, CourierResult.deliver, collected: stop.amount, photos: [?photo]);
   }
 
   /// لا تُحسب محاولة، وتعود الليلة إلى المخزن
@@ -61,7 +61,7 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
   Widget build(BuildContext context) => OfStop(
     widget.number,
     builder: (context, day, stop) {
-      final amount = stop.stop.codAmount;
+      final amount = stop.amount;
       final isFree = !stop.isChanged;
       final isOpen = stop.state == StopState.toVisit;
       final proofing = ref.watch(proofingProvider(stop.number));
@@ -113,8 +113,9 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
         children: [
           if (!isOpen) _WhyNotOpen(stop),
           if (stop.isChanged) ChangeCard(stop),
-          if (stop.stop.back case final back? when stop.mayDeliver && isFree)
-            BackCard(stop.number, back),
+          if (stop.heard case final heard? when heard.back == null && isFree)
+            Notice('وافق التاجر على ${formatNumber(heard.amount)}', tone: Tone.good),
+          if (stop.back case final back? when stop.mayDeliver && isFree) BackCard(stop, back),
           _Customer(stop, maxVisits: day.server.maxVisits),
           if (proofing.photo case final photo?)
             _Taken(photo, onRetake: ref.read(proofingProvider(stop.number).notifier).take),

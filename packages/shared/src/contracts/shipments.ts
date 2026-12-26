@@ -117,6 +117,8 @@ export const EVENT_TYPES = [
   "call",
   "change",
   "change_answer",
+  /** قُرئت موافقة التاجر للمندوب بالهاتف */
+  "approval_code",
   ...OPERATION_CODES,
 ] as const;
 export const shipmentEventSchema = z.object({

@@ -15,6 +15,7 @@ import { Button, Dot, type DotTone, More, Panel, PanelTitle } from "@/components
 import { formatDeadline, formatMoment, formatNumber } from "@/lib/format";
 import { shipmentAmountsQuery } from "@/lib/work-queries";
 import { AskAmountDialog } from "./ask-amount-dialog";
+import { CourierCode } from "./courier-code";
 import { OwnerCode } from "./owner-code";
 
 /** المبلغ الذي يطلبه الزبون، وأين وصلت موافقة التاجر عليه */
@@ -22,7 +23,7 @@ export function ShipmentAmountsPanel({ number }: { number: string }) {
   const [asking, setAsking] = useState(false);
   const { data } = useQuery(shipmentAmountsQuery(number));
   if (!data) return null;
-  const { items, asks, confirms } = data;
+  const { items, asks, confirms, givesCode } = data;
   const [last, ...past] = items;
   const isWaiting = last?.status === "waiting";
   const mayAsk = asks && !asks.stopped && !isWaiting;
@@ -44,6 +45,7 @@ export function ShipmentAmountsPanel({ number }: { number: string }) {
         <div className="grid gap-4 px-5 pb-5">
           <Request request={last} />
           {isWaiting && confirms && <OwnerCode id={last.id} />}
+          {givesCode && <CourierCode number={number} />}
         </div>
       ) : (
         <p className="px-5 pb-5 text-muted">لم يطلب الزبون شيئاً غير المكتوب.</p>

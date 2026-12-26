@@ -19,6 +19,7 @@ import { AppError } from "../../lib/errors.ts";
 import type { AmountRow } from "../amounts/amount-file.ts";
 import { comesBackOf } from "../amounts/comes-back.ts";
 import { keepExtra, settleCollected } from "../amounts/late-amount.ts";
+import { heardApproval } from "../amounts/offline-approval.ts";
 import type { ChangeWriter } from "../changes/change-writer.ts";
 import { hasTooManyUnplaced, keepUnplaced, unplacedMessage } from "../courier-days/unplaced.ts";
 import { expectPhotos } from "../delivery-proof/shipment-photos.service.ts";
@@ -36,11 +37,13 @@ export class CourierResultsService {
   readonly #db: Db;
   readonly #operations: OperationsService;
   readonly #changes: ChangeWriter;
+  readonly #secret: Buffer;
 
-  constructor(db: Db, operations: OperationsService, changes: ChangeWriter) {
+  constructor(db: Db, operations: OperationsService, changes: ChangeWriter, secret: Buffer) {
     this.#db = db;
     this.#operations = operations;
     this.#changes = changes;
+    this.#secret = secret;
   }
 
   async receive(
@@ -95,6 +98,7 @@ export class CourierResultsService {
       number,
       result: operation,
       collected,
+      approvalCode,
       photos = [],
       at: _at,
       knownAt: _known,
@@ -117,12 +121,16 @@ export class CourierResultsService {
     const happenedAt = new Date(
       Math.max(received.happenedAt.getTime(), (row.wentOutAt ?? row.createdAt).getTime()),
     );
-    const offline = { ...received, happenedAt };
+    const heardAt =
+      approvalCode === undefined
+        ? null
+        : await heardApproval(tx, actor, row, approvalCode, this.#secret);
+    const offline = { ...received, happenedAt, heardAt };
     const input = { ...rest, operation, offline };
     if (collected === undefined) {
       await this.#operations.apply(tx, actor, row, input);
     } else {
-      const money = { amount: collected, ...offline };
+      const money = { amount: collected, happenedAt, knownAt: heardAt ?? received.knownAt };
       const settled = await settleCollected(tx, actor, row, money, this.#changes);
       const after = await this.#operations.apply(tx, actor, settled.row, input);
       await keepExtra(tx, actor, after, settled.extra);

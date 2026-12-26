@@ -284,6 +284,35 @@ void main() {
     expect(find.text('التالي: مروة كريم'), findsOneWidget);
   });
 
+  testWidgets('بلا إنترنت: يأخذ رمز الموافقة من الفرع، فيقبض المبلغ الجديد ويرسل الرمز معه', (
+    tester,
+  ) async {
+    final phone = await openDay(tester, day(two));
+    phone.isOffline = true;
+    await tester.tap(find.text('التالي: زهراء محمد'));
+    await tester.pumpAndSettle();
+    await press(tester, 'شيء مختلف');
+    await press(tester, 'يريد سعراً آخر');
+    await press(tester, 'لا يملك المبلغ');
+    expect(find.text('رمز الموافقة من الفرع'), findsNothing);
+    await press(tester, 'أرسل للتاجر وأكمل غيرها');
+    final code = find.byType(TextField).last;
+    await tester.ensureVisible(code);
+    await tester.enterText(code, '000000');
+    await tester.pumpAndSettle();
+    expect(find.text('ليس لهذا الطلب. تأكد معهم من الرمز والمبلغ'), findsOneWidget);
+    await tester.enterText(code, '791903');
+    await tester.pumpAndSettle();
+    expect(find.text('وافق التاجر على 45,000'), findsOneWidget);
+    await press(tester, 'استلمت 45,000');
+    phone.isOffline = false;
+    await passUndoTime(tester);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(phone.results.single, containsPair('collected', 45000));
+    expect(phone.results.single, containsPair('approvalCode', '791903'));
+  });
+
   testWidgets('يأخذ قسماً: يُسأل التاجر، ثم يرى المندوب ما يستلمه مع النقد', (tester) async {
     late final Phone phone;
     phone = await openDay(

@@ -24,6 +24,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { balance } from "../../lib/ledger.ts";
 import { isLate } from "../amounts/amount-file.ts";
 import { agreedBacks, comesBackOf } from "../amounts/comes-back.ts";
+import { approvalKeyOf } from "../amounts/offline-approval.ts";
 import { commissionAtClosing } from "../cash/closing-steps.ts";
 import { viewClosing } from "../cash/closing-view.ts";
 import {
@@ -46,7 +47,7 @@ const NO_PROOF = { need: "none", code: null } as const;
 
 type ByShipment<T> = Map<number, T[]>;
 
-export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
+export async function viewOwnDay(tx: Tx, actor: Actor, secret: Buffer): Promise<CourierAppDay> {
   // قبل القراءة: ما يتغير أثناءها يُعد مما لم يصل الهاتف
   const at = new Date();
   const courier = await courierNow(tx, actor.id);
@@ -77,6 +78,7 @@ export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
   return {
     at: at.toISOString(),
     courierId: courier.id,
+    approvalKey: approvalKeyOf(courier.id, secret),
     courierName: courier.fullName,
     ...(await branchOf(tx, courier.branchId)),
     day: place.today,

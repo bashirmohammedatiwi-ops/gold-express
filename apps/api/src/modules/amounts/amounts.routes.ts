@@ -2,6 +2,7 @@
 import {
   amountCodeBody,
   amountRequestBody,
+  approvalCodeSchema,
   codeSentSchema,
   idParam,
   merchantRulesBody,
@@ -30,6 +31,7 @@ import { endAmount, IS_WAITING_AMOUNT, waitingAmountOf } from "./amount-file.ts"
 import { AmountRequestsService } from "./amount-requests.service.ts";
 import { AmountWriter } from "./amount-writer.ts";
 import { MerchantRulesService } from "./merchant-rules.service.ts";
+import { GIVES_APPROVAL_CODE, issueApprovalCode } from "./offline-approval.ts";
 import { OwnAmountsService } from "./own-amounts.service.ts";
 
 const MINUTE = 60_000;
@@ -39,6 +41,7 @@ export const amountsModule: Module = {
   register(app, { db, config, events, background }) {
     const writer = new AmountWriter(new ChangeWriter(events, new OperationsService(db, events)));
     staffRoutes(app, new AmountRequestsService(db, writer, phoneCodesFor(app, db, config)));
+    offlineRoutes(app, db, config.SECRETS_KEYS[0]);
     ownRoutes(app, db, new OwnAmountsService(db, writer));
     rulesRoutes(app, new MerchantRulesService(db));
     events.onShipment(dropWithShipment);
@@ -94,6 +97,21 @@ function staffRoutes(app: App, amounts: AmountRequestsService): void {
     async (request) => {
       await amounts.confirm(actorOf(request), request.params.id, request.body.code);
       return done;
+    },
+  );
+}
+
+function offlineRoutes(app: App, db: Db, secret: Buffer): void {
+  app.post(
+    "/api/shipments/:number/amounts/approval-code",
+    {
+      onRequest: allow(...GIVES_APPROVAL_CODE),
+      schema: { params: numberParam, response: { 200: approvalCodeSchema } },
+    },
+    async (request) => {
+      const actor = actorOf(request);
+      const { number } = request.params;
+      return db.asActor(actor, (tx) => issueApprovalCode(tx, actor, number, secret));
     },
   );
 }

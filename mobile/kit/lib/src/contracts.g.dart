@@ -13,6 +13,7 @@ const valueNeededAbove = 250000;
 const mostPhotos = 8;
 const photoSide = 1600;
 const resultsAtOnce = 50;
+const approvalCodeDigits = 6;
 const courierReminderMinutes = 5;
 const codeDigits = 4;
 const passwordMin = 10;
@@ -1717,10 +1718,11 @@ class CourierDayOffer {
 }
 
 class CourierDay {
-  const CourierDay({required this.at, required this.courierId, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing, required this.errands, required this.reports});
+  const CourierDay({required this.at, required this.courierId, required this.approvalKey, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing, required this.errands, required this.reports});
   factory CourierDay.fromJson(Map<String, dynamic> json) => CourierDay(
     at: json['at'] as String,
     courierId: json['courierId'] as String,
+    approvalKey: json['approvalKey'] as String,
     courierName: json['courierName'] as String,
     branchName: json['branchName'] as String,
     branchPhone: json['branchPhone'] == null ? null : json['branchPhone'] as String,
@@ -1739,6 +1741,7 @@ class CourierDay {
   );
   final String at;
   final String courierId;
+  final String approvalKey;
   final String courierName;
   final String branchName;
   final String? branchPhone;

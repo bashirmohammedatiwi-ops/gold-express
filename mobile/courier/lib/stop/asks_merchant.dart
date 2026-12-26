@@ -5,6 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../day/day_sync.dart';
+import '../day/work_day.dart';
+import '../store/heard_approvals.dart';
+import '../store/phone_store.dart';
+import 'by_phone_card.dart';
 
 int amountIn(TextEditingController typed) => int.tryParse(digitsOf(typed.text)) ?? 0;
 
@@ -25,6 +29,32 @@ mixin AsksMerchant<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submit
     if (!isSent || !mounted) return;
     await ref.read(daySyncProvider.notifier).now();
     if (mounted) context.go('/day');
+  }
+
+  /// يظهر بعد أن لا يصل الطلب. الرمز الصحيح يغيّر مبلغها في هاتفه، ويحكم السيرفر عندما تصله النتيجة
+  Widget? byPhone(WorkStop stop, Wish wish, {String? back}) {
+    if (failure?.status != 0) return null;
+    final CourierDay(:courierId, :approvalKey, :branchPhone) = ref.read(workDayProvider)!.server;
+    return ByPhoneCard(
+      branchPhone: branchPhone,
+      onCode: (code) {
+        if (code != approvalCode(approvalKey, stop.number, wish)) return false;
+        final CourierStop(:number) = stop.stop;
+        ref
+            .read(storeProvider)
+            .hear(
+              HeardApproval(
+                courierId: courierId,
+                number: number,
+                amount: wish.amount,
+                back: back,
+                code: code,
+              ),
+            );
+        context.go('/day/$number');
+        return true;
+      },
+    );
   }
 }
 

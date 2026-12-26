@@ -121,7 +121,7 @@ class _StopRow extends StatelessWidget {
               ],
             ),
           ),
-          Text(moneyText(stop.stop.codAmount), style: Texts.strong),
+          Text(moneyText(stop.amount), style: Texts.strong),
         ],
       ),
     ),
@@ -180,7 +180,7 @@ class VisitedRows extends StatelessWidget {
         title: stop.name,
         detail: stop.stop.returnReason?.label ?? stop.resultText,
         note: stop.area,
-        aside: Text(moneyText(stop.stop.codAmount), style: Texts.strong),
+        aside: Text(moneyText(stop.amount), style: Texts.strong),
         onTap: () => context.go('/day/${stop.number}'),
       ),
   ]);

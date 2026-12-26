@@ -3,14 +3,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../help/my_report.dart';
 import '../session/session.dart';
+import '../store/heard_approvals.dart';
 import '../store/kept_reports.dart';
 import '../store/phone_store.dart';
 
 /// شحنة من قائمته، ومعها ما سجله عليها ولم يصل السيرفر بعد
 class WorkStop {
-  const WorkStop(this.stop, this.recorded);
+  const WorkStop(this.stop, this.recorded, [this.heard]);
   final CourierStop stop;
   final RecordedResult? recorded;
+
+  /// وافق التاجر وهو بلا إنترنت، فمبلغها وما يرجع منها هنا
+  final HeardApproval? heard;
+
+  int get amount => heard?.amount ?? stop.codAmount;
+  String? get back => heard == null ? stop.back : heard?.back;
 
   String get number => stop.number;
   String get name => stop.recipientName ?? 'زبون بلا اسم';
@@ -33,7 +40,8 @@ class WorkStop {
       );
 
   /// طلب من التاجر مبلغاً آخر ويكمل غيرها حتى يرد
-  bool get isAsked => recorded == null && stop.askedAmount?.status == AmountStatus.waiting;
+  bool get isAsked =>
+      recorded == null && heard == null && stop.askedAmount?.status == AmountStatus.waiting;
 
   StopState get state => recorded == null ? stop.state : StopState.visited;
 
@@ -54,14 +62,22 @@ class WorkStop {
 
 /// يومه كما هو الآن: ما أرسله السيرفر، وفوقه ما سجله في الهاتف بعده
 class WorkDay {
-  WorkDay(this.server, this.results, {this.refusedPhotos = const [], this.reports = const []})
-    : _latest = _latestOf(results);
+  WorkDay(
+    this.server,
+    this.results, {
+    this.refusedPhotos = const [],
+    this.reports = const [],
+    this.heard = const [],
+  }) : _latest = _latestOf(results);
 
   final CourierDay server;
   final List<RecordedResult> results;
 
   /// صور لم يقبلها السيرفر، ولا يعرف بها بعد
   final List<KeptPhoto> refusedPhotos;
+
+  /// موافقات سمعها بالهاتف
+  final List<HeardApproval> heard;
 
   /// بلاغاته، الأحدث أولاً
   final List<MyReport> reports;
@@ -83,7 +99,7 @@ class WorkDay {
       if (_latest[stop.number] case final recorded
           when recorded?.result != CourierResult.deliver ||
               recorded?.outcome == ResultOutcome.supervisor)
-        WorkStop(stop, recorded),
+        WorkStop(stop, recorded, heard.where((one) => one.number == stop.number).firstOrNull),
   ];
 
   List<WorkStop> inState(StopState state) => stops.where((stop) => stop.state == state).toList();
@@ -136,18 +152,39 @@ final _refusedPhotosProvider = StreamProvider<List<KeptPhoto>>(
   dependencies: [courierProvider],
 );
 
+final _heardProvider = StreamProvider<List<HeardApproval>>(
+  (ref) => ref.watch(storeProvider).watchApprovals(ref.watch(courierProvider).id),
+  dependencies: [courierProvider],
+);
+
 final _reportsProvider = StreamProvider<List<KeptReport>>(
   (ref) => ref.watch(storeProvider).watchReports(ref.watch(courierProvider).id),
   dependencies: [courierProvider],
 );
 
 /// null قبل أن تصل أول قائمة
-final workDayProvider = Provider<WorkDay?>((ref) {
-  final day = ref.watch(_savedDayProvider).value;
-  final results = ref.watch(_resultsProvider).value;
-  final refusedPhotos = ref.watch(_refusedPhotosProvider).value ?? const [];
-  final kept = ref.watch(_reportsProvider).value ?? const [];
-  return day == null || results == null
-      ? null
-      : WorkDay(day, results, refusedPhotos: refusedPhotos, reports: reportsOf(day, kept));
-}, dependencies: [_savedDayProvider, _resultsProvider, _refusedPhotosProvider, _reportsProvider]);
+final workDayProvider = Provider<WorkDay?>(
+  (ref) {
+    final day = ref.watch(_savedDayProvider).value;
+    final results = ref.watch(_resultsProvider).value;
+    final refusedPhotos = ref.watch(_refusedPhotosProvider).value ?? const [];
+    final kept = ref.watch(_reportsProvider).value ?? const [];
+    final heard = ref.watch(_heardProvider).value ?? const [];
+    return day == null || results == null
+        ? null
+        : WorkDay(
+            day,
+            results,
+            refusedPhotos: refusedPhotos,
+            reports: reportsOf(day, kept),
+            heard: heard,
+          );
+  },
+  dependencies: [
+    _savedDayProvider,
+    _resultsProvider,
+    _refusedPhotosProvider,
+    _reportsProvider,
+    _heardProvider,
+  ],
+);

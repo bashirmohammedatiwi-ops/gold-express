@@ -53,6 +53,13 @@ export const AMOUNT_WAYS = {
 export type AmountWay = keyof typeof AMOUNT_WAYS;
 export const AMOUNT_WAY_CODES = Object.keys(AMOUNT_WAYS) as [AmountWay, ...AmountWay[]];
 
+/** ما يُقرأ للمندوب بالهاتف وهو بلا إنترنت. وما يُحسب منه، ويحسبه هاتفه بالطريقة نفسها */
+export const APPROVAL_CODE_DIGITS = 6;
+export const approvalText = (
+  number: string,
+  { kind, after, backPieces }: { kind: AmountKind; after: number; backPieces: number | null },
+): string => [number, kind, after, backPieces ?? 0].join(":");
+
 /** بعدها يصل الطلب صاحب الحساب أيضاً، وبعد الثانية تنتهي المهلة كلها ولا يتغير شيء */
 export const OWNER_JOINS_MINUTES = 5;
 export const AMOUNT_ANSWER_MINUTES = 15;

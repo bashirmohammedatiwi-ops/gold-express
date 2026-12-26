@@ -15,7 +15,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { hasOpenCase } from "../changes/change-facts.ts";
-import { saveChange } from "../changes/change-file.ts";
+import { answerForHolder } from "../changes/change-file.ts";
 import type { ChangeWriter } from "../changes/change-writer.ts";
 import { closeFollowUp, needFollowUp } from "../follow-ups/follow-up-file.ts";
 import type { Author, ShipmentRow } from "../shipments/shipment-row.ts";
@@ -152,9 +152,9 @@ export class AmountWriter {
     );
     if (!isHolder(row, request)) return;
     // هو من طلبه وينتظره، فلا يُسأل عنه ثانية
-    await saveChange(tx, change.id, {
-      ...{ status: "seen", dueAt: null, answeredAt: new Date() },
-      ...{ answeredBy: request.askedBy, answeredByName: request.askedByName },
+    await answerForHolder(tx, change.id, {
+      id: request.askedBy,
+      fullName: request.askedByName,
     });
   }
 

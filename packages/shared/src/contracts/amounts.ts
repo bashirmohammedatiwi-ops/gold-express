@@ -76,8 +76,13 @@ export const shipmentAmountsSchema = z.object({
   asks: z.object({ current: z.number().int(), stopped: z.string().nullable() }).nullable(),
   /** يستطيع إرسال الرمز وكتابته */
   confirms: z.boolean(),
+  /** وافق التاجر وهي مع مندوب، فيعطيه رمز الموافقة إذا انقطع إنترنته */
+  givesCode: z.boolean(),
 });
 export type ShipmentAmounts = z.infer<typeof shipmentAmountsSchema>;
+
+/** يقرؤه الموظف للمندوب، ويفحصه هاتفه بلا إنترنت */
+export const approvalCodeSchema = z.object({ code: z.string() });
 
 /** ما ينتظر رد هذا الموظف من فريق التاجر */
 export const ownAmountAskSchema = z.object({

@@ -30,6 +30,7 @@ import {
 } from "./amount-file.ts";
 import { type AmountWriter, amountStopped, isHolder } from "./amount-writer.ts";
 import { comesBackOf } from "./comes-back.ts";
+import { approvedWithCourier, GIVES_APPROVAL_CODE } from "./offline-approval.ts";
 
 const SHOWN = 10;
 
@@ -129,6 +130,9 @@ export class AmountRequestsService {
             ? { current: amount, stopped: await stoppedText(tx, row) }
             : null,
         confirms: can(actor, "shipments.follow_up"),
+        givesCode:
+          GIVES_APPROVAL_CODE.some((permission) => can(actor, permission)) &&
+          (await approvedWithCourier(tx, row)) !== null,
       };
     });
   }
