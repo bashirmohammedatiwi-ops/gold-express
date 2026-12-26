@@ -56,6 +56,7 @@ class _AmountScreenState extends ConsumerState<AmountScreen> with Submitting, As
         ),
       ],
       children: [
+        ?byPhone(stop, Wish(kind: AmountKind.amount, amount: amount)),
         PaysCard(
           _typed,
           current: current,
@@ -70,7 +71,6 @@ class _AmountScreenState extends ConsumerState<AmountScreen> with Submitting, As
               kind: reason == _reason ? ButtonKind.brand : ButtonKind.plain,
               onPressed: () => setState(() => _reason = reason),
             ),
-        ?byPhone(stop, Wish(kind: AmountKind.amount, amount: amount)),
         Text(
           'المبلغ لا يتغير قبل موافقة التاجر. قل للزبون إنك قد تعود.',
           style: Texts.small.copyWith(color: context.palette.muted),

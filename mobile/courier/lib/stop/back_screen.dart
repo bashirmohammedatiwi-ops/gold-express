@@ -71,6 +71,11 @@ class _BackScreenState extends ConsumerState<BackScreen> with Submitting, AsksMe
         ),
       ],
       children: [
+        ?byPhone(
+          stop,
+          Wish(kind: widget.kind, amount: amount, pieces: _pieces),
+          back: '${_what.text.trim()} (عدد القطع: $_pieces)',
+        ),
         AppCard(
           spacing: 14,
           children: [
@@ -106,11 +111,6 @@ class _BackScreenState extends ConsumerState<BackScreen> with Submitting, AsksMe
             error: errorOf('amount'),
             onChanged: () => setState(() {}),
           ),
-        ?byPhone(
-          stop,
-          Wish(kind: widget.kind, amount: amount, pieces: _pieces),
-          back: '${_what.text.trim()} (عدد القطع: $_pieces)',
-        ),
         Text(
           'لا تسلّم قبل موافقة التاجر. ما يرجع يبقى معك حتى المخزن.',
           style: Texts.small.copyWith(color: context.palette.muted),

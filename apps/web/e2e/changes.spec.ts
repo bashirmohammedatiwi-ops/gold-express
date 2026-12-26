@@ -112,3 +112,34 @@ test("المتابعة تطلب مبلغاً أقل، ولا يتغير قبل �
   await expect(page.getByRole("button", { name: /أرسل رمز الموافقة/ })).toBeVisible();
   await shot(page, "amount-waiting", true);
 });
+
+test("وافق التاجر والمندوب بلا إنترنت: يقرأ له الموظف الرمز كبيراً", async ({ page }) => {
+  // الموافقة تصل من هاتف التاجر، وطريقها كله مجرَّب في courier-day.spec.ts. هنا الشاشة وحدها
+  await page.route("**/api/shipments/*/amounts", async (route) => {
+    const response = await route.fetch();
+    const answer = await response.json();
+    const [last, ...past] = answer.items;
+    const approved = { ...last, status: "approved", way: "app", answeredByName: "ليث" };
+    await route.fulfill({
+      response,
+      json: { ...answer, items: [approved, ...past], givesCode: true },
+    });
+  });
+  await page.route("**/amounts/approval-code", (route) =>
+    route.fulfill({ json: { code: "048213" } }),
+  );
+  await enterPassword(page, SUPPORT_PHONE);
+  await expect(page).toHaveURL(/follow-ups\/task$/);
+  await page.goto("/changes");
+  await page.getByRole("button", { name: "كلها" }).click();
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "اتصل قبل الوصول بنصف ساعة" })
+    .getByRole("link")
+    .click();
+  await page.getByRole("button", { name: /المندوب بلا إنترنت/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "اقرأه للمندوب" })).toContainText(
+    "048213",
+  );
+  await shot(page, "approval-code", true);
+});

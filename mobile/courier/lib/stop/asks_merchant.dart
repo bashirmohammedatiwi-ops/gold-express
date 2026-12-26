@@ -36,22 +36,22 @@ mixin AsksMerchant<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submit
     if (failure?.status != 0) return null;
     final CourierDay(:courierId, :approvalKey, :branchPhone) = ref.read(workDayProvider)!.server;
     return ByPhoneCard(
+      stop.number,
       branchPhone: branchPhone,
       onCode: (code) {
         if (code != approvalCode(approvalKey, stop.number, wish)) return false;
-        final CourierStop(:number) = stop.stop;
         ref
             .read(storeProvider)
             .hear(
               HeardApproval(
                 courierId: courierId,
-                number: number,
+                number: stop.number,
                 amount: wish.amount,
                 back: back,
                 code: code,
               ),
             );
-        context.go('/day/$number');
+        context.go('/day/${stop.number}');
         return true;
       },
     );

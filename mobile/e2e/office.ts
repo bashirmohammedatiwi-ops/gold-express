@@ -75,6 +75,26 @@ export async function merchantAgrees(number: string): Promise<void> {
   await support.post(`/amounts/${id}/confirm`, { code });
 }
 
+/** يغيّر التاجر عنوانها في مكالمة، والشحنة مع المندوب */
+export async function addressChanges(number: string, address: string): Promise<void> {
+  const support = await Desk.of(SUPPORT);
+  await support.post(`/shipments/${number}/changes`, {
+    ...{ requestId: crypto.randomUUID(), asker: "merchant", kind: "address", value: address },
+    reason: null,
+  });
+}
+
+/** اتصل المندوب بلا إنترنت: تطلب المتابعة عنه، ويوافق التاجر، وتقرأ له الرمز */
+export async function approvalByPhone(number: string, amount: number): Promise<string> {
+  const support = await Desk.of(SUPPORT);
+  await support.post(`/shipments/${number}/amounts`, {
+    ...{ requestId: crypto.randomUUID(), amount, reason: "cannot_pay", note: null },
+  });
+  await merchantAgrees(number);
+  return (await support.post<{ code: string }>(`/shipments/${number}/amounts/approval-code`, {}))
+    .code;
+}
+
 /** المشرف يستلم ما يعود، ثم يعدّ ما بقي أمامه ويؤكده */
 export async function supervisorCloses(courierId: string): Promise<void> {
   const supervisor = await Desk.of(SUPERVISOR);

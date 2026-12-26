@@ -296,7 +296,7 @@ void main() {
     await press(tester, 'لا يملك المبلغ');
     expect(find.text('رمز الموافقة من الفرع'), findsNothing);
     await press(tester, 'أرسل للتاجر وأكمل غيرها');
-    final code = find.byType(TextField).last;
+    final code = find.byType(TextField).first;
     await tester.ensureVisible(code);
     await tester.enterText(code, '000000');
     await tester.pumpAndSettle();

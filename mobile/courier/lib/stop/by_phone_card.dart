@@ -4,7 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// انقطع إنترنته: يسأل الفرع التاجر عنه، ثم يقرأ له رمز الموافقة
 class ByPhoneCard extends StatefulWidget {
-  const ByPhoneCard({super.key, required this.branchPhone, required this.onCode});
+  const ByPhoneCard(this.number, {super.key, required this.branchPhone, required this.onCode});
+  final String number;
   final String? branchPhone;
 
   /// false إذا لم يكن الرمز لهذا الطلب
@@ -35,7 +36,7 @@ class _ByPhoneCardState extends State<ByPhoneCard> {
     spacing: 14,
     children: [
       const Text('بلا إنترنت؟ اسأل التاجر عن طريق الفرع', style: Texts.strong),
-      const Text('اقرأ لهم رقم الشحنة وما كتبته هنا. إذا وافق التاجر يعطونك رمزاً.'),
+      Text('اقرأ لهم رقم الشحنة ${widget.number} وما كتبته هنا. إذا وافق التاجر يعطونك رمزاً.'),
       if (widget.branchPhone case final phone?)
         AppButton(
           'اتصل بالفرع',

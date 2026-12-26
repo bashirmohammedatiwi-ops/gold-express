@@ -1,6 +1,8 @@
 import type { CourierAppDay, Handover } from "@dahab/shared";
 import { expect, test } from "@playwright/test";
 import {
+  addressChanges,
+  approvalByPhone,
   cashierCountsShort,
   managerApproves,
   merchantAgrees,
@@ -137,6 +139,43 @@ test("شيء مختلف: قسم منها بموافقة التاجر، ثم تا
   await settle(courier);
   await courier.back();
   await courier.sees(/لم تُسلَّم 2$/);
+});
+
+test("تغيير يجيب عنه، ثم موافقة على السعر يأخذ رمزها من الفرع وهو بلا إنترنت", async ({
+  browser,
+}) => {
+  const courier = await Phone.open(browser, COURIER, COURIER_APP);
+  await courier.enter();
+  await courier.sees("لم تصلها بعد");
+  await courier.tap(/^التالي/);
+  await settle(courier);
+  const number = /\d{10}/.exec(courier.page.url())?.[0] ?? "";
+  await addressChanges(number, "قرب الصيدلية المركزية، الباب الأخضر");
+  await courier.page.reload();
+  await courier.sees("تغيّر العنوان");
+  await courier.tap("تعذر");
+  await courier.sees("الشحنة ليست معي");
+  await courier.shot("courier-change-trouble");
+  await courier.page.reload();
+  await courier.tap("شاهدته");
+  await settle(courier);
+
+  await courier.page.context().setOffline(true);
+  await courier.tap("شيء مختلف");
+  await courier.tap("يريد سعراً آخر");
+  await courier.write("الزبون يدفع", "20000");
+  await courier.tap("لا يملك المبلغ");
+  await courier.tap("أرسل للتاجر وأكمل غيرها");
+  await courier.sees("بلا إنترنت؟ اسأل التاجر عن طريق الفرع");
+  await courier.shot("courier-price-offline");
+  await courier.write("رمز الموافقة من الفرع", await approvalByPhone(number, 20_000));
+  await courier.sees("وافق التاجر على 20,000");
+  await settle(courier);
+  await courier.shot("courier-price-heard");
+  const sent = courier.page.waitForResponse(/courier-app\/results/, { timeout: 30_000 });
+  await courier.tap("استلمت 20,000");
+  await courier.page.context().setOffline(false);
+  expect(await (await sent).json()).toMatchObject([{ outcome: "saved" }]);
 });
 
 test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويصوّر الضعيفة والغالية، ثم يستلمها المخزن", async ({
