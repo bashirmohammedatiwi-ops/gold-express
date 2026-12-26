@@ -38,6 +38,8 @@ export const AMOUNT_WAY_CODES = Object.keys(AMOUNT_WAYS) as [AmountWay, ...Amoun
 /** بعدها يصل الطلب صاحب الحساب أيضاً، وبعد الثانية تنتهي المهلة كلها ولا يتغير شيء */
 export const OWNER_JOINS_MINUTES = 5;
 export const AMOUNT_ANSWER_MINUTES = 15;
+/** ما نطلبه نحن من التاجر في الشحنة الواحدة */
+export const MOST_AMOUNT_ASKS = 5;
 
 /** أقل نسبة يقبلها التاجر بلا سؤال، من مبلغ الشحنة الأول */
 export const LEAST_PERCENT = 50;

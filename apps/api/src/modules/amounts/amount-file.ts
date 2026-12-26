@@ -39,7 +39,11 @@ export const cutsBefore = async (
   today: await cutsToday(tx, memberId),
 });
 
-/** يقفله */
+/** انتهت مهلته، ولم تمر عليه المهمة بعد */
+export const isLate = ({ status, dueAt }: Pick<AmountRow, "status" | "dueAt">): boolean =>
+  status === "waiting" && dueAt !== null && dueAt < new Date();
+
+/** يقفله. ما انتهت مهلته لا ينتظر */
 export async function waitingAmountOf(tx: Tx, shipmentId: number): Promise<AmountRow | null> {
   const [row] = await elevated(tx, () =>
     tx
@@ -48,7 +52,9 @@ export async function waitingAmountOf(tx: Tx, shipmentId: number): Promise<Amoun
       .where(and(eq(amountRequests.shipmentId, shipmentId), IS_WAITING_AMOUNT))
       .for("update"),
   );
-  return row ?? null;
+  if (!row || !isLate(row)) return row ?? null;
+  await endAmount(tx, row.id, { status: "expired" });
+  return null;
 }
 
 export async function lastAmountOf(tx: Tx, shipmentId: number): Promise<AmountRow | null> {
@@ -68,8 +74,7 @@ export async function assertWaiting(tx: Tx, { id }: Pick<AmountRow, "id">): Prom
       tx.select().from(amountRequests).where(eq(amountRequests.id, id)).for("update"),
     ),
   );
-  const isLate = row.dueAt !== null && row.dueAt < new Date();
-  if (row.status === "waiting" && !isLate) return row;
+  if (row.status === "waiting" && !isLate(row)) return row;
   throw new AppError(409, "already_answered", endedText(row));
 }
 function endedText({ status, answeredByName, after }: AmountRow): string {

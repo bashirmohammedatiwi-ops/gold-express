@@ -15,7 +15,13 @@ import type { Member } from "../../lib/member.ts";
 import { shipmentsOfMember } from "../../lib/scope.ts";
 import { ownerOf } from "../merchant-team/owner-account.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
-import { type AmountRow, cutsBefore, IS_WAITING_AMOUNT, lastAmountOf } from "./amount-file.ts";
+import {
+  type AmountRow,
+  cutsBefore,
+  IS_WAITING_AMOUNT,
+  isLate,
+  lastAmountOf,
+} from "./amount-file.ts";
 import { amountStopped } from "./amount-writer.ts";
 
 const isOwner = (member: Member): boolean => member.job === "owner";
@@ -109,7 +115,7 @@ export const mayAskAmount = (member: Member): boolean =>
 
 export async function ownAmountOf(tx: Tx, member: Member, row: ShipmentRow): Promise<OwnAmount> {
   const last = await lastAmountOf(tx, row.id);
-  const isWaiting = last?.status === "waiting" && (last.dueAt === null || last.dueAt > new Date());
+  const isWaiting = last?.status === "waiting" && !isLate(last);
   // من ملف الشحنة يجيب صاحب الحساب قبل أن يصله التنبيه
   const answers =
     isWaiting && memberCan(member, "amount.approve") && (isOwner(member) || !last.ownerOnly);

@@ -177,6 +177,36 @@ describe("المندوب عند الزبون ويطلب مبلغاً أقل", ()
     await request(b.cookies.courier, number, 46_000);
     expect((await ours(number)).items.map(({ status }) => status)).toEqual(["waiting", "replaced"]);
   });
+
+  test("لا نطلب من التاجر أكثر من خمس مرات في الشحنة", async () => {
+    const number = await b.stored();
+    for (let amount = 41_000; amount <= 45_000; amount += 1000) {
+      await request(support, number, amount);
+    }
+    const sixth = await send(b.cookies.admin, number, 46_000);
+    expect(sixth.json().code).toBe("amount_waiting");
+    expect((await send(support, number, 46_000)).json().code).toBe("asked_too_often");
+    expect((await own(owner, number, 46_000)).json().codAmount).toBe(46_000);
+  });
+
+  test("انتهت مهلة الأول قبل دقيقة: يظهر منتهياً، ويطلب غيره", async () => {
+    const number = await b.stored();
+    const id = await request(b.cookies.admin, number, 45_000);
+    await b.owner.query("update amount_requests set due_at = now() where id = $1", [id]);
+    expect((await ours(number)).items[0]?.status).toBe("expired");
+    await request(support, number, 45_000);
+    expect((await ours(number)).items.map(({ status }) => status)).toEqual(["waiting", "expired"]);
+  });
+
+  test("بعد التسليم لا يرى المبلغ من يشهد على عدّ النقد", async () => {
+    const number = await atDoor();
+    const id = await request(b.cookies.courier, number, 45_000);
+    await answer(manager, id, "approve");
+    await b.mustAct(b.cookies.courier, number, "deliver");
+    const seen = await b.call(b.cookies.manager, "GET", `/api/shipments/${number}/amounts`);
+    expect(seen.json()).toMatchObject({ items: [{ before: null, after: null }], asks: null });
+    expect(seen.body).not.toMatch(/45.?000|50.?000/);
+  });
 });
 
 describe("حدود الموظف", () => {
@@ -254,6 +284,28 @@ describe("التاجر يغيّر المبلغ بنفسه", () => {
     expect((await b.get(number)).codAmount).toBe(45_000);
   });
 
+  test("المندوب ينتظر عند الباب: لا يحل محل طلبه إلا مبلغ ممن يوافق وفي حده", async () => {
+    const number = await atDoor();
+    const id = await request(b.cookies.courier, number, 45_000);
+    expect((await own(service, number, 90_000)).json().code).toBe("amount_waiting");
+    expect((await own(manager, number, 30_000)).json().code).toBe("amount_waiting");
+    expect((await ours(number)).items).toMatchObject([{ id, status: "waiting" }]);
+    expect((await own(manager, number, 44_000)).json().codAmount).toBe(44_000);
+    expect((await ours(number)).items[1]).toMatchObject({ id, status: "replaced" });
+  });
+
+  test("تقرر راجعها وطلب الموظف ينتظر، فلا يُوافق عليه", async () => {
+    const number = await b.stored();
+    await own(service, number, 45_000);
+    await b.owner.query("update shipments set return_decided_at = now() where number = $1", [
+      number,
+    ]);
+    const ask = await waitingFor(manager, number);
+    const late = await answer(manager, ask?.id ?? 0, "approve");
+    expect(late.json().code).toBe("change_not_allowed");
+    expect((await b.get(number)).codAmount).toBe(50_000);
+  });
+
   test("قبل استلامها يعدّلها من بياناتها، وبعد انتهائها لا تتغير", async () => {
     expect((await own(owner, await b.create(), 45_000)).json().code).toBe("edit_it");
     const number = await atDoor();
@@ -311,6 +363,9 @@ describe("قاعدة صاحب الحساب", () => {
 
     const under = await atDoor();
     await request(b.cookies.courier, under, 44_750);
+    expect((await ours(under)).items[0]?.status).toBe("waiting");
+    // صعد إلى ما تقبله القاعدة، فلا يعرف أنه بلغه
+    await request(b.cookies.courier, under, 45_000);
     expect((await ours(under)).items[0]?.status).toBe("waiting");
 
     expect((await manager.call("GET", "rules")).statusCode).toBe(403);

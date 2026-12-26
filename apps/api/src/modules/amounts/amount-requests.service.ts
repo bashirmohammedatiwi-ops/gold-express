@@ -4,10 +4,11 @@ import {
   type AmountRequestBody,
   can,
   formatMoney,
+  MOST_AMOUNT_ASKS,
   passesRule,
   type ShipmentAmounts,
 } from "@dahab/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { amountRequests, merchantRules, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
@@ -21,6 +22,7 @@ import {
   type AmountRow,
   assertWaiting,
   cutsOn,
+  isLate,
   waitingAmountOf,
   wasAmountAsked,
 } from "./amount-file.ts";
@@ -54,6 +56,7 @@ export class AmountRequestsService {
         const who = `طلب ${waiting.askedByName} ${formatMoney(waiting.after)}`;
         throw new AppError(409, "amount_waiting", `${who}، وننتظر رد التاجر`);
       }
+      await assertAskedFew(tx, row);
       const { requestId, amount: after, reason, note } = body;
       const request = await this.#writer.open(tx, { actor }, row, {
         requestId,
@@ -108,9 +111,10 @@ export class AmountRequestsService {
         .limit(SHOWN);
       return {
         items: items.map((item) => toRequest(item, amount === null)),
-        asks: mayAsk(actor, row)
-          ? { current: row.codAmount, stopped: await stoppedText(tx, row) }
-          : null,
+        asks:
+          amount !== null && mayAsk(actor, row)
+            ? { current: amount, stopped: await stoppedText(tx, row) }
+            : null,
         confirms: can(actor, "shipments.follow_up"),
       };
     });
@@ -127,7 +131,19 @@ async function stoppedText(tx: Tx, row: ShipmentRow): Promise<string | null> {
   return (await amountStopped(tx, row))?.staff ?? null;
 }
 
-/** قاعدة التاجر توافق مرة واحدة في الشحنة، وما بعدها يذهب إليه */
+/** كل طلب يصل التاجر، فلا يُساوَم به */
+async function assertAskedFew(tx: Tx, row: ShipmentRow): Promise<void> {
+  const ours = and(eq(amountRequests.shipmentId, row.id), isNotNull(amountRequests.askedBy));
+  const asked = await elevated(tx, () => tx.$count(amountRequests, ours));
+  if (asked < MOST_AMOUNT_ASKS) return;
+  const text = `طُلب تغيير مبلغها ${MOST_AMOUNT_ASKS} مرات. الباقي يغيّره التاجر من تطبيقه`;
+  throw new AppError(409, "asked_too_often", text);
+}
+
+/**
+ * تُسأل قاعدة التاجر في أول طلب للشحنة وحده، وافقت أو لم توافق. لو سُئلت كل مرة لصعد من يطلب
+ * قليلاً قليلاً حتى يعرف أقل ما يقبله التاجر.
+ */
 const isAcceptedAhead = (tx: Tx, row: ShipmentRow, after: number): Promise<boolean> =>
   elevated(tx, async () => {
     const [rules] = await tx
@@ -136,8 +152,7 @@ const isAcceptedAhead = (tx: Tx, row: ShipmentRow, after: number): Promise<boole
       .where(eq(merchantRules.merchantId, row.merchantId));
     const original = row.codAmount + (await cutsOn(tx, row.id));
     if (!rules || !passesRule(rules.minPercent, original, after)) return false;
-    const used = and(eq(amountRequests.shipmentId, row.id), eq(amountRequests.way, "rule"));
-    return (await tx.$count(amountRequests, used)) === 0;
+    return (await tx.$count(amountRequests, eq(amountRequests.shipmentId, row.id))) === 1;
   });
 
 async function findRequest(tx: Tx, actor: Actor, id: number) {
@@ -166,7 +181,7 @@ const toRequest = (row: AmountRow, isHidden: boolean): AmountRequest => ({
   after: isHidden ? null : row.after,
   reason: row.reason,
   note: row.note,
-  status: row.status,
+  status: isLate(row) ? "expired" : row.status,
   askedAt: row.askedAt.toISOString(),
   askedByName: row.askedByName,
   dueAt: row.dueAt?.toISOString() ?? null,

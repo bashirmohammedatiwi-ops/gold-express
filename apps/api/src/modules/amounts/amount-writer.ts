@@ -11,6 +11,7 @@ import {
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { amountRequests } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { AppError } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { hasOpenCase } from "../changes/change-facts.ts";
 import { saveChange } from "../changes/change-file.ts";
@@ -101,6 +102,12 @@ export class AmountWriter {
     request: AmountRow,
     { way, author, member, confirmedBy }: Approval,
   ): Promise<void> {
+    // قد يبقى الطلب أياماً، وتُفتح قضية أو يتقرر الراجع قبل الرد
+    const stopped = await amountStopped(tx, row);
+    if (stopped) {
+      const text = "member" in author ? stopped.merchant : stopped.staff;
+      throw new AppError(409, "change_not_allowed", text);
+    }
     const value = String(request.after);
     const field = { kind: "amount", value } as const;
     const after = await this.#changes.write(tx, author, row, {
