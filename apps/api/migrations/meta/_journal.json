@@ -477,6 +477,13 @@
       "when": 1798302571861,
       "tag": "0067_courier_pay",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798304193960,
+      "tag": "0068_fresh_big_tables",
+      "breakpoints": true
     }
   ]
 }
