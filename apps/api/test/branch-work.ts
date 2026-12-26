@@ -163,8 +163,12 @@ export async function createBranchWork() {
       amount: offer.amount,
     });
   };
-  const closeDay = (person: Person, cookie = witness) =>
-    w.call(cookie, "POST", `/api/couriers/${person.id}/day/close`, { note: null });
+  /** يؤكد العدد كما يراه أمامه */
+  const closeDay = async (person: Person, cookie = witness) => {
+    const { held } = await day(person);
+    const kept = held.filter(({ isKept, isShown }) => isKept || isShown).length;
+    return w.call(cookie, "POST", `/api/couriers/${person.id}/day/close`, { note: null, kept });
+  };
   const rowOf = async (person: Person) => {
     const rows = await w.must<CourierRow[]>(witness, "GET", `/api/couriers?branchId=${w.basra.id}`);
     const row = rows.find(({ courierId }) => courierId === person.id);

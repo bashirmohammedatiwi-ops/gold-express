@@ -5,7 +5,8 @@ import { CHANGE_KINDS } from "../changes.ts";
 import { RETURN_REASON_CODES } from "../custody.ts";
 import { PHOTO_LIMITS } from "../photos.ts";
 import { FAILURE_REASON_CODES } from "../shipment.ts";
-import { COURIER_RESULTS, DAY_STATES } from "./couriers.ts";
+import { cashClosingSchema } from "./cash.ts";
+import { CLOSING_NEED_CODES, COURIER_RESULTS, DAY_STATES } from "./couriers.ts";
 import { stopProofSchema } from "./delivery-proof.ts";
 import { amount, governorate, id, instant, optionalText } from "./fields.ts";
 
@@ -62,6 +63,10 @@ export const courierStopSchema = z.object({
   postponeUntil: z.string().nullable(),
   /** لماذا تعود إلى المخزن */
   returnReason: z.enum(RETURN_REASON_CODES).nullable(),
+  /** ما ينقصها حتى يُقفل يومه */
+  needs: z.enum(CLOSING_NEED_CODES).nullable(),
+  /** مُسحت في إقفال اليوم، وتبقى معه */
+  isShown: z.boolean(),
   changes: z.array(stopChangeSchema),
   /** ما يستلمه من الزبون عند التسليم بموافقة التاجر، بكلام جاهز */
   back: z.string().nullable(),
@@ -76,6 +81,26 @@ export const courierStopSchema = z.object({
     .nullable(),
 });
 export type CourierStop = z.infer<typeof courierStopSchema>;
+
+export const missingStopSchema = z.object({
+  number: z.string(),
+  recipientName: z.string().nullable(),
+});
+
+/** عدّ نقده كما يراه هو، بلا فئات الورق */
+export const ownCashClosingSchema = cashClosingSchema.pick({
+  id: true,
+  cashierName: true,
+  shipments: true,
+  owed: true,
+  commission: true,
+  expected: true,
+  counted: true,
+  difference: true,
+  answer: true,
+  canAnswer: true,
+  closedAt: true,
+});
 
 export const courierAppDaySchema = z.object({
   /** ساعة السيرفر عند القراءة. تعود مع كل نتيجة، فيُعرف ما كان في الهاتف لحظتها */
@@ -92,8 +117,17 @@ export const courierAppDaySchema = z.object({
   cash: z.number().int(),
   maxVisits: z.number().int(),
   stops: z.array(courierStopSchema),
+  /** بُلّغ عن فقدانها ويُبحث عنها. إذا وجدها مسحها */
+  missing: z.array(missingStopSchema),
+  /** عدّ نقد هذا اليوم. null قبل أن يعدّه المحاسب */
+  cashClosing: ownCashClosingSchema.nullable(),
 });
 export type CourierAppDay = z.infer<typeof courierAppDaySchema>;
+
+/** ما قرأته الكاميرا من الملصق */
+export const shownBody = z.object({ code: z.string().trim().min(1).max(80) });
+export const shownParam = z.object({ number: z.string().max(40) });
+export const shownSchema = z.object({ number: z.string() });
 
 const resultBody = z
   .object({

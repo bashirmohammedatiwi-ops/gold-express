@@ -3,11 +3,8 @@ import {
   type acceptDayBody,
   type CourierDay,
   can,
+  type closeDayBody,
   isoDayOf,
-  mustReturn,
-  overKeepLimit,
-  RETURN_REASONS,
-  shipmentValue,
 } from "@dahab/shared";
 import { asc, eq } from "drizzle-orm";
 import type { z } from "zod";
@@ -20,18 +17,19 @@ import type { ShipmentHappening } from "../../lib/events.ts";
 import { countsCash } from "../../lib/hidden-cash.ts";
 import { branchName } from "../organization/branches.service.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
-import { hasResult, needsResult, type ShipmentRow } from "../shipments/shipment-row.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { assertDayNotSettled, assertNoOpenCount, holdCourier } from "./duty.ts";
 import {
   type CourierAtWork,
-  heldBy,
-  heldOf,
+  isKept,
   isListed,
   isOffered,
+  isShown,
   keptSoFar,
   lockCourier,
   viewHeld,
 } from "./held.ts";
+import { allHeld, assertMayStay, dayClosed } from "./staying.ts";
 import { settleUnplaced, unplacedOf } from "./unplaced.ts";
 
 const stateOf = ({ day }: CourierAtWork): CourierDay["state"] => {
@@ -49,9 +47,6 @@ async function lockWithHeld(tx: Tx, courierId: string): Promise<CourierAtWork> {
     .for("update");
   return lockCourier(tx, courierId);
 }
-
-const allHeld = (tx: Tx, courier: CourierAtWork) =>
-  heldBy(tx, eq(shipments.holderUserId, courier.id));
 
 export class CourierDaysService {
   readonly #db: Db;
@@ -112,22 +107,18 @@ export class CourierDaysService {
   /** مسحة الإقفال: تثبت أن الشحنة أمام الشاهد وتبقى مع المندوب. يستدعيها قسم المسح */
   async keep(tx: Tx, actor: Actor, row: ShipmentRow, courierId: string): Promise<ShipmentRow> {
     const courier = await lockCourier(tx, courierId);
-    if (courier.day?.closedAt) throw dayClosed();
     if (actor.id === courierId) throw forbidden("لا يشهد المندوب لنفسه");
-    if (isListed(row, courier) && !hasResult(row)) throw needsResult();
-    const reason = mustReturn(heldOf(row), courier, courier.place);
-    if (reason)
-      throw new AppError(409, "must_return", `تعود إلى المخزن: ${RETURN_REASONS[reason]}`);
-    const kept = keptSoFar(
-      (await allHeld(tx, courier)).filter((held) => held.row.id !== row.id),
-      courier,
-    );
-    const over = overKeepLimit(kept, shipmentValue(row), courier.place.rules);
-    if (over) throw new AppError(409, "over_limit", over);
+    await assertMayStay(tx, courier, row);
     return this.#operations.apply(tx, actor, row, { operation: "keep" });
   }
 
-  close(actor: Actor, courierId: string, note: string | null, meta: RequestMeta): Promise<void> {
+  /** الشاهد يعدّ ما أمامه ويؤكده باسمه، وفيه ما مسحه المندوب بهاتفه */
+  close(
+    actor: Actor,
+    courierId: string,
+    { note, kept: seen }: z.output<typeof closeDayBody>,
+    meta: RequestMeta,
+  ): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       if (actor.id === courierId) throw forbidden("لا يشهد المندوب لنفسه");
       const courier = await lockWithHeld(tx, courierId);
@@ -146,6 +137,16 @@ export class CourierDaysService {
       }
       await assertNoOpenCount(tx, courierId, "ينهيه أو يعيده إلى المخزن قبل الإقفال");
       const kept = keptSoFar(rows, courier);
+      if (kept.count !== seen) {
+        throw new AppError(409, "kept_changed", `تبقى معه الآن ${kept.count}. عدّها أمامك من جديد`);
+      }
+      for (const { row } of rows) {
+        if (isKept(row, courier)) continue;
+        if (isShown(row, courier)) {
+          const input = { operation: "keep", note: "مسحها المندوب بهاتفه" } as const;
+          await this.#operations.apply(tx, actor, row, input);
+        }
+      }
       await tx
         .update(courierDays)
         .set({
@@ -216,7 +217,6 @@ export class CourierDaysService {
 }
 
 const today = () => isoDayOf(new Date());
-const dayClosed = () => new AppError(409, "day_closed", "أقفل المندوب يومه");
 const previousDayOpen = (day: string) =>
   new AppError(409, "previous_day_open", `لم يُقفل يومه السابق (${day}). أقفله أولاً`);
 

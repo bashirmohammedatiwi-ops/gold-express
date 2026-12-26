@@ -115,6 +115,8 @@ export const shipments = pgTable(
     notReachedDays: integer("not_reached_days").notNull().default(0),
     /** آخر إقفال ثُبّت فيه بقاؤها معه أمام شاهد */
     keptAt: instant("kept_at"),
+    /** مسحها المندوب بهاتفه في إقفال يومه. لا تكفي حتى يؤكد الشاهد أنها أمامه */
+    shownAt: instant("shown_at"),
     keepExtendedAt: instant("keep_extended_at"),
     /** تأكد راجعها وهي مع المندوب. يصير الاتجاه رجوعاً عندما تدخل المخزن */
     returnDecidedAt: instant("return_decided_at"),

@@ -21,6 +21,7 @@ export const CLOSING_NEEDS = {
   scan: "تُمسح أمام الشاهد",
 } as const;
 export type ClosingNeed = keyof typeof CLOSING_NEEDS;
+export const CLOSING_NEED_CODES = Object.keys(CLOSING_NEEDS) as [ClosingNeed, ...ClosingNeed[]];
 
 export const heldShipmentSchema = z.object({
   number: z.string(),
@@ -43,9 +44,11 @@ export const heldShipmentSchema = z.object({
   mustReturn: z.enum(RETURN_REASON_CODES).nullable(),
   /** مُسحت في إقفال اليوم أمام شاهد */
   isKept: z.boolean(),
+  /** مسحها المندوب بهاتفه، ويؤكدها الشاهد عند الإقفال */
+  isShown: z.boolean(),
   /** بُلّغ عن فقدانها وما زال البحث جارياً */
   isMissing: z.boolean(),
-  needs: z.enum(["result", "return", "scan"]).nullable(),
+  needs: z.enum(CLOSING_NEED_CODES).nullable(),
 });
 export type HeldShipmentRow = z.infer<typeof heldShipmentSchema>;
 
@@ -99,6 +102,11 @@ export const acceptDayBody = z.object({
   /** العدد والمبلغ كما رآهما المندوب. إذا تغيرا بعدها تُعرض القائمة من جديد */
   count: z.number().int().min(0),
   amount,
+});
+export const closeDayBody = z.object({
+  note: optionalText(400),
+  /** كم شحنة عدّها الشاهد أمامه. إذا تغيرت بعدها لا يُقفل اليوم */
+  kept: z.number().int().min(0),
 });
 export const dayNoteBody = z.object({ note: optionalText(400) });
 

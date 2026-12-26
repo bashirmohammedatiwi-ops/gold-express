@@ -90,10 +90,11 @@ function Closing({ day }: { day: CourierDay }) {
   const { courierId, branchId, blockers, held } = day;
   const scan = useStartScan(`/couriers/${courierId}`);
   const [closedDay, setClosedDay] = useState<string>();
+  const shown = held.filter(({ isShown, isKept }) => isShown && !isKept).length;
+  const kept = held.filter(({ isKept }) => isKept).length + shown;
   const close = useSave(() =>
-    api(`/couriers/${courierId}/day/close`, { method: "POST", body: { note: null } }),
+    api(`/couriers/${courierId}/day/close`, { method: "POST", body: { note: null, kept } }),
   );
-  const kept = held.filter(({ isKept }) => isKept).length;
   const isReady = Object.values(blockers).every((count) => count === 0);
   const start = (kind: "back" | "keep") => scan.start({ kind, branchId, courierId });
   // ما بلا نتيجة يُسجل من القائمة أولاً، ثم يُعرف أين يذهب
@@ -115,6 +116,11 @@ function Closing({ day }: { day: CourierDay }) {
       {blockers.result > 0 && (
         <Notice tone="warn">
           {formatNumber(blockers.result)} بلا نتيجة اليوم. سجّل نتيجة كل واحدة من القائمة.
+        </Notice>
+      )}
+      {shown > 0 && (
+        <Notice tone="warn">
+          مسح المندوب {formatNumber(shown)} بهاتفه. عدّها أمامك قبل أن تؤكد، والتأكيد باسمك.
         </Notice>
       )}
       <div className="flex flex-wrap gap-3">

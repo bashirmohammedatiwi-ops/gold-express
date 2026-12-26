@@ -58,6 +58,7 @@ const NOTHING_KEPT = {
   notReachedAt: null,
   notReachedDays: 0,
   keptAt: null,
+  shownAt: null,
   keepExtendedAt: null,
   returnDecidedAt: null,
 } as const;
@@ -150,7 +151,13 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     case "start_visit":
       return freshVisit;
     case "hand_over":
-      return { ...held, courierId: courier.id, courierName: courier.fullName, keptAt: null };
+      return {
+        ...held,
+        courierId: courier.id,
+        courierName: courier.fullName,
+        keptAt: null,
+        shownAt: null,
+      };
     case "deliver":
     case "force_deliver":
       return {
@@ -197,7 +204,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     case "extend_keep":
       return { keepExtendedAt: now };
     case "report_missing":
-      return {};
+      return { shownAt: null };
     case "confirm_return":
       return row.status === "out_for_delivery" ? { returnDecidedAt: now } : RETURNING;
     case "resend":

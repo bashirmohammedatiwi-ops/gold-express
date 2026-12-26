@@ -1,6 +1,7 @@
 /** يوم المندوب، وإعداد المندوبين وإجازاتهم */
 import {
   acceptDayBody,
+  closeDayBody,
   courierDaySchema,
   courierParam,
   courierPayBody,
@@ -144,22 +145,29 @@ export const courierDaysModule: Module = {
         return done;
       },
     );
-    for (const [path, permission] of [
-      ["close", "couriers.witness"],
-      ["reopen", "couriers.supervise"],
-    ] as const) {
-      app.post(
-        `/api/couriers/:courierId/day/${path}`,
-        {
-          onRequest: allow(permission),
-          schema: { params: courierParam, body: dayNoteBody, response: { 200: ok } },
-        },
-        async (request) => {
-          const { params, body } = request;
-          await days[path](actorOf(request), params.courierId, body.note, metaOf(request));
-          return done;
-        },
-      );
-    }
+    app.post(
+      "/api/couriers/:courierId/day/close",
+      {
+        onRequest: allow("couriers.witness"),
+        schema: { params: courierParam, body: closeDayBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        await days.close(actorOf(request), params.courierId, body, metaOf(request));
+        return done;
+      },
+    );
+    app.post(
+      "/api/couriers/:courierId/day/reopen",
+      {
+        onRequest: allow("couriers.supervise"),
+        schema: { params: courierParam, body: dayNoteBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        await days.reopen(actorOf(request), params.courierId, body.note, metaOf(request));
+        return done;
+      },
+    );
   },
 };

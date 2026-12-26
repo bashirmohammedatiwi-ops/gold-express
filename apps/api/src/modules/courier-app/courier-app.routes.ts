@@ -1,8 +1,16 @@
 /** ما يخص تطبيق المندوب وحده. موافقته وطلب المبلغ وجوابه عن التغيير في أقسامها */
-import { courierAppDaySchema, courierResultsBody, courierResultsSchema } from "@dahab/shared";
+import {
+  courierAppDaySchema,
+  courierResultsBody,
+  courierResultsSchema,
+  shownBody,
+  shownParam,
+  shownSchema,
+} from "@dahab/shared";
 import { actorOf, allow } from "../../http/guards.ts";
-import type { Module } from "../../http/module.ts";
+import { done, type Module, ok } from "../../http/module.ts";
 import { ChangeWriter } from "../changes/change-writer.ts";
+import { hideParcel, showParcel } from "../courier-days/staying.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { viewOwnDay } from "./own-day.ts";
 import { CourierResultsService } from "./results.service.ts";
@@ -28,6 +36,25 @@ export const courierAppModule: Module = {
         schema: { body: courierResultsBody, response: { 200: courierResultsSchema } },
       },
       async (request) => results.receive(actorOf(request), request.body),
+    );
+    app.post(
+      "/api/courier-app/shown",
+      {
+        onRequest: allow("shipments.carry"),
+        schema: { body: shownBody, response: { 200: shownSchema } },
+      },
+      async (request) => showParcel(db, actorOf(request), request.body.code),
+    );
+    app.delete(
+      "/api/courier-app/shown/:number",
+      {
+        onRequest: allow("shipments.carry"),
+        schema: { params: shownParam, response: { 200: ok } },
+      },
+      async (request) => {
+        await hideParcel(db, actorOf(request), request.params.number);
+        return done;
+      },
     );
   },
 };

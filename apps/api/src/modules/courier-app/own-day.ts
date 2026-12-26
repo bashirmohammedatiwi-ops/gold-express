@@ -14,6 +14,7 @@ import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
   amountRequests,
   branches,
+  cashClosings,
   merchantDues,
   shipmentChanges,
   shipments,
@@ -22,6 +23,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { balance } from "../../lib/ledger.ts";
 import { isLate } from "../amounts/amount-file.ts";
 import { agreedBacks, comesBackOf } from "../amounts/comes-back.ts";
+import { viewClosing } from "../cash/closing-view.ts";
 import {
   type CourierAtWork,
   courierNow,
@@ -30,6 +32,7 @@ import {
   heldOf,
   isListed,
   isOffered,
+  isShown,
   viewHeld,
 } from "../courier-days/held.ts";
 import { proofsOf } from "../delivery-proof/proof.ts";
@@ -44,8 +47,9 @@ export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
   const at = new Date();
   const courier = await courierNow(tx, actor.id);
   const { day, place } = courier;
-  const rows = (await heldBy(tx, eq(shipments.holderUserId, actor.id))).filter(
-    ({ isMissing }) => !isMissing,
+  const { missing = [], here: rows = [] } = Object.groupBy(
+    await heldBy(tx, eq(shipments.holderUserId, actor.id)),
+    ({ row, isMissing }) => (isMissing && !isShown(row, courier) ? "missing" : "here"),
   );
   const ids = rows.map(({ row }) => row.id);
   const changes = await changesOf(tx, ids);
@@ -81,6 +85,8 @@ export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
     cash: await balance(tx, "courier_cash", { userId: courier.id }),
     maxVisits: place.rules.maxVisits,
     stops,
+    missing: missing.map(({ row: { number, recipientName } }) => ({ number, recipientName })),
+    cashClosing: await cashClosingOf(tx, actor, day),
   };
 }
 
@@ -97,7 +103,7 @@ function stopOf(
   courier: CourierAtWork,
 ): Omit<CourierStop, "proof" | "changes" | "askedAmount" | "back"> {
   const { row, areaName } = held;
-  const { dayNumber } = viewHeld(held, courier);
+  const { dayNumber, needs, isKept, isShown } = viewHeld(held, courier);
   const state = stateOf(row, courier);
   return {
     number: row.number,
@@ -123,6 +129,8 @@ function stopOf(
     failureReason: row.failureReason,
     postponedTo: row.postponedTo,
     postponeUntil: postponeUntil(row, courier.place),
+    needs,
+    isShown: isKept || isShown,
     returnReason: hasResult(row) ? mustReturn(heldOf(row), courier, courier.place) : null,
   };
 }
@@ -180,6 +188,27 @@ function viewAsked(
     status: isLate(request) ? "expired" : request.status,
     dueAt: request.dueAt?.toISOString() ?? null,
   };
+}
+
+/** المفتوح الآن، أو آخر ما أُقفل في هذا اليوم */
+async function cashClosingOf(
+  tx: Tx,
+  actor: Actor,
+  day: CourierAtWork["day"],
+): Promise<CourierAppDay["cashClosing"]> {
+  const [last] = await tx
+    .select({
+      id: cashClosings.id,
+      startedAt: cashClosings.startedAt,
+      closedAt: cashClosings.closedAt,
+    })
+    .from(cashClosings)
+    .where(eq(cashClosings.courierId, actor.id))
+    .orderBy(desc(cashClosings.id))
+    .limit(1);
+  if (!last) return null;
+  const isOfToday = day !== null && last.startedAt >= day.startedAt;
+  return last.closedAt === null || isOfToday ? viewClosing(tx, actor, last.id) : null;
 }
 
 async function deliveredSince(tx: Tx, courierId: string, since: Date): Promise<number> {

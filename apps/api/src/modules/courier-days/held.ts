@@ -118,6 +118,9 @@ export const isListed = (row: ShipmentRow, courier: CourierAtWork): boolean =>
 /** ثُبّت بقاؤها في إقفال هذا اليوم، لا في إقفال سابق */
 export const isKept = (row: ShipmentRow, courier: CourierAtWork): boolean =>
   sinceStart(row.keptAt, courier);
+/** مسحها بهاتفه في هذا اليوم، وما زال جائزاً أن تبقى معه */
+export const isShown = (row: ShipmentRow, courier: CourierAtWork): boolean =>
+  sinceStart(row.shownAt, courier) && mustReturn(heldOf(row), courier, courier.place) === null;
 
 export interface HeldRow {
   row: ShipmentRow;
@@ -142,7 +145,7 @@ export const isOffered = (row: ShipmentRow, courier: CourierAtWork): boolean => 
 };
 
 function needOf(row: ShipmentRow, courier: CourierAtWork, isMissing: boolean): ClosingNeed | null {
-  if (isMissing || isKept(row, courier)) return null;
+  if (isMissing || isKept(row, courier) || isShown(row, courier)) return null;
   if (isListed(row, courier) && !hasResult(row)) return "result";
   return mustReturn(heldOf(row), courier, courier.place) ? "return" : "scan";
 }
@@ -168,13 +171,15 @@ export function viewHeld(
     onTodayList: isListed(row, courier),
     mustReturn: mustReturn(held, courier, courier.place),
     isKept: isKept(row, courier),
+    isShown: isShown(row, courier),
     isMissing,
     needs: needOf(row, courier, isMissing),
   };
 }
 
+/** ما ثُبّت بقاؤه، وما مسحه المندوب وينتظر الشاهد */
 export function keptSoFar(rows: readonly HeldRow[], courier: CourierAtWork): KeptSoFar {
-  const kept = rows.filter(({ row }) => isKept(row, courier));
+  const kept = rows.filter(({ row }) => isKept(row, courier) || isShown(row, courier));
   return {
     count: kept.length,
     total: kept.reduce((sum, { row }) => sum + shipmentValue(row), 0),

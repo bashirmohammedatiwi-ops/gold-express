@@ -474,6 +474,26 @@ enum StopState {
   static StopState of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum ClosingNeed {
+  result('result', 'بلا نتيجة اليوم'),
+  returnValue('return', 'تعود إلى المخزن'),
+  scan('scan', 'تُمسح أمام الشاهد'),
+  unknown('', '');
+  const ClosingNeed(this.code, this.label);
+  final String code;
+  final String label;
+  static ClosingNeed of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum ClosingAnswer {
+  agreed('agreed'),
+  recount('recount'),
+  unknown('');
+  const ClosingAnswer(this.code);
+  final String code;
+  static ClosingAnswer of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum CourierResult {
   deliver('deliver'),
   failAttempt('fail_attempt'),
@@ -1630,7 +1650,7 @@ class CourierDayOffer {
 }
 
 class CourierDay {
-  const CourierDay({required this.at, required this.courierId, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.maxVisits, required this.stops});
+  const CourierDay({required this.at, required this.courierId, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing});
   factory CourierDay.fromJson(Map<String, dynamic> json) => CourierDay(
     at: json['at'] as String,
     courierId: json['courierId'] as String,
@@ -1644,6 +1664,8 @@ class CourierDay {
     cash: (json['cash'] as num).toInt(),
     maxVisits: (json['maxVisits'] as num).toInt(),
     stops: [for (final one in json['stops'] as List<dynamic>) CourierStop.fromJson(one as Map<String, dynamic>)],
+    missing: [for (final one in json['missing'] as List<dynamic>) MissingStop.fromJson(one as Map<String, dynamic>)],
+    cashClosing: json['cashClosing'] == null ? null : OwnCashClosing.fromJson(json['cashClosing'] as Map<String, dynamic>),
   );
   final String at;
   final String courierId;
@@ -1657,6 +1679,8 @@ class CourierDay {
   final int cash;
   final int maxVisits;
   final List<CourierStop> stops;
+  final List<MissingStop> missing;
+  final OwnCashClosing? cashClosing;
 }
 
 class CourierStopAskedAmount {
@@ -1674,7 +1698,7 @@ class CourierStopAskedAmount {
 }
 
 class CourierStop {
-  const CourierStop({required this.number, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.changes, required this.back, required this.askedAmount});
+  const CourierStop({required this.number, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.needs, required this.isShown, required this.changes, required this.back, required this.askedAmount});
   factory CourierStop.fromJson(Map<String, dynamic> json) => CourierStop(
     number: json['number'] as String,
     state: StopState.of(json['state'] as String),
@@ -1700,6 +1724,8 @@ class CourierStop {
     postponedTo: json['postponedTo'] == null ? null : json['postponedTo'] as String,
     postponeUntil: json['postponeUntil'] == null ? null : json['postponeUntil'] as String,
     returnReason: json['returnReason'] == null ? null : ReturnReason.of(json['returnReason'] as String),
+    needs: json['needs'] == null ? null : ClosingNeed.of(json['needs'] as String),
+    isShown: json['isShown'] as bool,
     changes: [for (final one in json['changes'] as List<dynamic>) StopChange.fromJson(one as Map<String, dynamic>)],
     back: json['back'] == null ? null : json['back'] as String,
     askedAmount: json['askedAmount'] == null ? null : CourierStopAskedAmount.fromJson(json['askedAmount'] as Map<String, dynamic>),
@@ -1728,9 +1754,49 @@ class CourierStop {
   final String? postponedTo;
   final String? postponeUntil;
   final ReturnReason? returnReason;
+  final ClosingNeed? needs;
+  final bool isShown;
   final List<StopChange> changes;
   final String? back;
   final CourierStopAskedAmount? askedAmount;
+}
+
+class MissingStop {
+  const MissingStop({required this.number, required this.recipientName});
+  factory MissingStop.fromJson(Map<String, dynamic> json) => MissingStop(
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+  );
+  final String number;
+  final String? recipientName;
+}
+
+class OwnCashClosing {
+  const OwnCashClosing({required this.id, required this.cashierName, required this.shipments, required this.owed, required this.commission, required this.expected, required this.counted, required this.difference, required this.answer, required this.canAnswer, required this.closedAt});
+  factory OwnCashClosing.fromJson(Map<String, dynamic> json) => OwnCashClosing(
+    id: (json['id'] as num).toInt(),
+    cashierName: json['cashierName'] as String,
+    shipments: (json['shipments'] as num).toInt(),
+    owed: (json['owed'] as num).toInt(),
+    commission: (json['commission'] as num).toInt(),
+    expected: (json['expected'] as num).toInt(),
+    counted: (json['counted'] as num).toInt(),
+    difference: (json['difference'] as num).toInt(),
+    answer: json['answer'] == null ? null : ClosingAnswer.of(json['answer'] as String),
+    canAnswer: json['canAnswer'] as bool,
+    closedAt: json['closedAt'] == null ? null : json['closedAt'] as String,
+  );
+  final int id;
+  final String cashierName;
+  final int shipments;
+  final int owed;
+  final int commission;
+  final int expected;
+  final int counted;
+  final int difference;
+  final ClosingAnswer? answer;
+  final bool canAnswer;
+  final String? closedAt;
 }
 
 class StopChange {

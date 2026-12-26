@@ -23,10 +23,10 @@ const RESULTS: readonly Operation[] = ["fail_attempt", "postpone", "not_reached"
 
 /** ما يستطيع الشاهد فعله على شحنة واحدة أمامه */
 function actionsFor(
-  { needs, mustReturn, isExtended, isMissing, isKept, postponeUntil }: HeldShipmentRow,
+  { needs, mustReturn, isExtended, isMissing, isKept, isShown, postponeUntil }: HeldShipmentRow,
   maySupervise: boolean,
 ): Operation[] {
-  if (isMissing) return [];
+  if (isMissing && !isShown) return [];
   if (needs === "result") {
     return RESULTS.filter((operation) => operation !== "postpone" || postponeUntil !== null);
   }
@@ -34,7 +34,7 @@ function actionsFor(
     // المدة وحدها تُمدد. بقية الأسباب تعيد الشحنة مهما كان
     return mustReturn === "time_over" && !isExtended && maySupervise ? ["extend_keep"] : [];
   }
-  return needs === "scan" || isKept ? ["report_missing"] : [];
+  return needs === "scan" || isKept || isShown ? ["report_missing"] : [];
 }
 
 export function HeldPanel({ day }: { day: CourierDay }) {
@@ -108,7 +108,9 @@ const detailOf = (s: HeldShipmentRow): string =>
     .filter(Boolean)
     .join("، ");
 
-function HeldBadge({ shipment: { isMissing, isKept, needs } }: { shipment: HeldShipmentRow }) {
+function HeldBadge({ shipment }: { shipment: HeldShipmentRow }) {
+  const { isMissing, isKept, isShown, needs } = shipment;
+  if (isShown && !isKept) return <Badge tone="good">مسحها بهاتفه</Badge>;
   if (isMissing) return <Badge tone="bad">يُبحث عنها</Badge>;
   if (isKept) return <Badge tone="good">مُسحت، تبقى معه</Badge>;
   return (

@@ -53,7 +53,9 @@ async function closeDay({ request }: Page, courierId: string): Promise<void> {
       await post(`/scan-sessions/${id}/scans`, { requestId: crypto.randomUUID(), code });
     }
   }
-  await post(`/couriers/${courierId}/day/close`, { note: null });
+  const day: CourierDay = await (await request.get(`/api/couriers/${courierId}/day`)).json();
+  const kept = day.held.filter(({ isKept }) => isKept).length;
+  await post(`/couriers/${courierId}/day/close`, { note: null, kept });
 }
 
 /** مندوب أُكدت شحناته وينتظر عدّ نقده. إن لم يوجد تُقفل الأيام واحداً بعد واحد حتى يوجد */

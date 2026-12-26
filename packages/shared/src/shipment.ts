@@ -225,7 +225,7 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
   },
   report_missing: {
     label: "لم تُعثر عليها",
-    permissions: ["shipments.store", "couriers.witness"],
+    permissions: ["shipments.store", "couriers.witness", "shipments.carry"],
     from: ["at_warehouse", "in_transit", "out_for_delivery"],
     needs: "note",
   },
@@ -421,8 +421,11 @@ export function refusal(
     case "hand_over":
       return s.holderUserId === courierId ? "already_holder" : null;
     case "report_missing":
-      // الشاهد يبلّغ عما مع المندوب أمامه، وما في المخزن والرحلات يبلّغ عنه موظف المخزن
-      if (s.status !== "out_for_delivery" && !can(actor, "shipments.store")) return "not_your_role";
+      // المندوب يبلّغ عما معه، والشاهد عما مع المندوب أمامه، وموظف المخزن عن كل شيء
+      if (!can(actor, "shipments.store")) {
+        if (s.status !== "out_for_delivery") return "not_your_role";
+        if (!can(actor, "couriers.witness") && s.holderUserId !== actor.id) return "not_holder";
+      }
       // الناقص من رحلة يبلّغ عنه فرع الوصول، وهي ما زالت على ذمة الطريق
       return worksIn(actor, s.currentBranchId) || worksIn(actor, s.nextBranchId)
         ? null
