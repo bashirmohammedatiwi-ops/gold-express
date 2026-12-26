@@ -55,3 +55,14 @@ test("فحص السيرفر يحذر قبل أن تنتهي أقسام السج�
   expect(await warnings()).toEqual(["log_partitions_ending"]);
   await w.owner.query(`alter table not_ready rename to ${part}`);
 });
+
+test("كل قسم من السجلات يُنظف بعد تغيّر واحد من المئة، ومنه ما يُنشأ كل شهر", async () => {
+  const { rows } = await w.owner.query<{ late: string[]; parts: number }>(
+    `select count(*)::int as parts, coalesce(array_agg(relname::text) filter (
+       where reloptions is null or not 'autovacuum_vacuum_scale_factor=0.01' = any(reloptions)), '{}') as late
+     from pg_inherits join pg_class on oid = inhrelid
+     where inhparent = any (partitioned_logs()::regclass[])`,
+  );
+  expect(rows[0]?.late).toEqual([]);
+  expect(rows[0]?.parts).toBeGreaterThan(90);
+});
