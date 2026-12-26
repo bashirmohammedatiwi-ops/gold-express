@@ -279,6 +279,12 @@ describe("جواب التاجر", () => {
     ]);
   });
 
+  test("ينزّل كشفه القديم وحده ملفاً", async () => {
+    await n.open({ dues: [LINE] });
+    const file = await owner.call("GET", "../exports/my-money?format=xlsx&kind=opening");
+    expect(file.statusCode, file.body).toBe(200);
+  });
+
   test("«لم أجدها» لرقم في كشفه أو بين شحناته: نقول له أين هو", async () => {
     await n.open({ dues: [LINE], shipments: [{ oldNumber: "N-7", merchant: "101" }] });
     const missing = (oldNumber: string) =>

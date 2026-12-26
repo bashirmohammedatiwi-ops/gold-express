@@ -167,7 +167,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/openings/templates/{kind}": "هو ملف",
   "/api/cases/{id}/opening": "ما يُقرر منه، وكل قرار سطر في ملف opening-moves",
   "/api/openings/{id}/people": "أسماء للاختيار، وملفها في شاشة الفريق",
-  "/api/merchant-app/opening": "رقم رصيده وجوابه، وأسطره في ملف my-dues",
+  "/api/merchant-app/opening": "رقم رصيده وجوابه، وأسطره في ملف my-money بنوع opening",
   "/api/health": "فحص للسيرفر",
   "/api/auth/me": "حساب المستخدم نفسه",
   "/api/auth/sessions": "أجهزة المستخدم نفسه",

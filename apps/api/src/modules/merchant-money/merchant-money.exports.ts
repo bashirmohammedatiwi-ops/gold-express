@@ -48,12 +48,12 @@ export function ownMoneyExports(app: App, exporter: MemberExporter, money: OwnMo
     name: "my-money",
     powers: ["money.use"],
     hasCustomers: true,
-    query: ownDueListQuery.pick({ place: true }),
-    read: async (member, { place }, maxRows) => {
+    query: ownDueListQuery.pick({ place: true, kind: true }),
+    read: async (member, { place, kind }, maxRows) => {
       const now = await money.get(member);
-      const { items, nextCursor } = await money.dues(member, { place }, maxRows);
+      const { items, nextCursor } = await money.dues(member, { place, kind }, maxRows);
       return {
-        title: "حسابي",
+        title: kind === "opening" ? "رصيدك من النظام القديم" : "حسابي",
         sheets: [
           facts("الرصيد", [
             ["يمكن سحبه الآن (د.ع)", now.available],
