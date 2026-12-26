@@ -40,6 +40,24 @@ export type DemoUser = typeof users.$inferSelect;
 
 export type DemoCompany = Awaited<ReturnType<typeof addCompany>>;
 
+export async function addDemoUser(
+  tx: Tx,
+  {
+    passwordHash,
+    ...person
+  }: Omit<typeof users.$inferInsert, "employerId"> & { passwordHash: string },
+): Promise<DemoUser> {
+  const employerId =
+    person.role === "partner" ? null : await employerAt(tx, person.branchId ?? null);
+  const [user] = await tx
+    .insert(users)
+    .values({ ...person, mustChangePassword: false, employerId })
+    .returning();
+  if (!user) throw new Error("no user row");
+  await createSecrets(tx, { userId: user.id, passwordHash });
+  return user;
+}
+
 export async function addCompany(tx: Tx, password: string) {
   const regionRows = await tx
     .insert(regions)
@@ -79,21 +97,11 @@ export async function addCompany(tx: Tx, password: string) {
     phone?: string,
   ): Promise<DemoUser> => {
     const n = count++;
-    const [user] = await tx
-      .insert(users)
-      .values({
-        fullName: `${FIRST[n % FIRST.length]} ${MIDDLE[n % MIDDLE.length]} ${LAST[n % LAST.length]}`,
-        phone: phone ?? `0779${String(1_000_000 + n)}`,
-        mustChangePassword: false,
-        role,
-        scope,
-        employerId: role === "partner" ? null : await employerAt(tx, place.branchId ?? null),
-        ...place,
-      })
-      .returning();
-    if (!user) throw new Error("no user row");
-    await createSecrets(tx, { userId: user.id, passwordHash });
-    return user;
+    return addDemoUser(tx, {
+      fullName: `${FIRST[n % FIRST.length]} ${MIDDLE[n % MIDDLE.length]} ${LAST[n % LAST.length]}`,
+      phone: phone ?? `0779${String(1_000_000 + n)}`,
+      ...{ role, scope, passwordHash, ...place },
+    });
   };
 
   const admin = await addUser("hq_admin", "company", {}, "07700000001");

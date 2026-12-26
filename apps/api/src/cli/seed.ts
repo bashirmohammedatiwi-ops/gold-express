@@ -9,6 +9,7 @@ import { addCatalog, addStores } from "./demo/catalog.ts";
 import { addChangeScenes } from "./demo/change-scenes.ts";
 import { addChargeScenes } from "./demo/charge-scenes.ts";
 import { addCompany } from "./demo/company.ts";
+import { addCourierScene } from "./demo/courier-scene.ts";
 import { addCustomerScenes } from "./demo/customer-scenes.ts";
 import { addDownloadScenes } from "./demo/download-scenes.ts";
 import { addFollowUpScenes } from "./demo/follow-up-scenes.ts";
@@ -73,7 +74,8 @@ await addHelpScenes(
   najafMerchants.map(({ id }) => id),
 );
 await addCustomerScenes(db, first.id, mainStore.id, company);
+await addCourierScene(db, company, first.id, PASSWORD);
 
 await owner.end();
 await db.close();
-console.log(`demo accounts 07700000001 to 07700000010, password: ${PASSWORD}`);
+console.log(`demo accounts 07700000001 to 07700000011, password: ${PASSWORD}`);
