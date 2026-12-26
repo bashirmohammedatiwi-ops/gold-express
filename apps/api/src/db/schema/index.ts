@@ -25,6 +25,7 @@ export * from "./organization.ts";
 export * from "./parties.ts";
 export * from "./payouts.ts";
 export * from "./photos.ts";
+export * from "./pickup-checks.ts";
 export * from "./prices.ts";
 export * from "./roles.ts";
 export * from "./scans.ts";

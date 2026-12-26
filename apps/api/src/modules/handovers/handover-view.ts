@@ -15,6 +15,7 @@ import {
   handoverItems,
   handovers,
   merchants,
+  pickupChecks,
   shipments,
   stores,
 } from "../../db/schema/index.ts";
@@ -23,6 +24,7 @@ import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches, sameStore } from "../../lib/scope.ts";
 import { IS_OPEN_FILE } from "./handover-file.ts";
+import { asideOf } from "./pickup-checks.ts";
 
 const counted = (condition: SQL) =>
   sql<number>`(select count(*)::int from ${handoverItems}
@@ -126,6 +128,10 @@ async function leftBehind(
   tx: Tx,
   { merchantId, storeId }: { merchantId: number; storeId: number | null },
 ): Promise<OwnHandoverItem[]> {
+  const isAside = tx
+    .select({ one: sql`1` })
+    .from(pickupChecks)
+    .where(and(eq(pickupChecks.shipmentId, shipments.id), pickupChecks.isOpen));
   const inOpenFile = tx
     .select({ one: sql`1` })
     .from(handoverItems)
@@ -141,6 +147,7 @@ async function leftBehind(
           eq(shipments.status, "new"),
           sameStore(shipments.storeId, storeId),
           notExists(inOpenFile),
+          notExists(isAside),
         ),
       )
       .orderBy(asc(shipments.id))
@@ -157,6 +164,7 @@ const leftIn = async (tx: Tx, row: HandoverRow) =>
 export const itemsFor = async (tx: Tx, actor: Actor, row: HandoverRow) => ({
   items: (await itemsOf(tx, row.id, visibleAmount(actor))) satisfies HandoverItem[],
   left: await leftIn(tx, row),
+  aside: await asideOf(tx, row.id),
 });
 export const ownHandover = async (tx: Tx, row: HandoverRow): Promise<OwnHandover> => ({
   ...ownRow(row),

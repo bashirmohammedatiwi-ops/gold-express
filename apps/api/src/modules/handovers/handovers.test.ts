@@ -171,7 +171,9 @@ describe("طلب المندوب", () => {
   test("من يرى شحناته وحدها لا يؤكد عدداً فيه شحنات غيره", async () => {
     const own = await hire("packing", [karrada], { onlyOwn: true });
     const id = await counted(await create());
-    expect(await work(own)).toEqual({ places: [], confirms: [], toCheck: [], returning: 0 });
+    expect(await work(own)).toEqual({
+      ...{ places: [], confirms: [], packing: [], toCheck: [], returning: 0 },
+    });
     expect((await own.call("GET", `handovers/${id}`)).statusCode).toBe(404);
     expect((await answer(own, id, 1)).statusCode).toBe(404);
   });

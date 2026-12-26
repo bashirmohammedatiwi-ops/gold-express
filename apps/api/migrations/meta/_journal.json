@@ -337,6 +337,13 @@
       "when": 1798270218889,
       "tag": "0047_whole_amount",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798272161927,
+      "tag": "0048_pickup_checks",
+      "breakpoints": true
     }
   ]
 }

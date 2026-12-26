@@ -29,6 +29,7 @@ const REGION_MANAGER: readonly Permission[] = [
   "prices.read",
   "shipments.write",
   "shipments.cancel",
+  "pickups.approve",
   "shipments.follow_up",
   "shipments.resolve",
   "money.read",

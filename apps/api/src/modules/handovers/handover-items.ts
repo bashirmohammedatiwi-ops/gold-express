@@ -3,14 +3,21 @@ import { type HandoverKind, REFUSAL_LABELS, refusal } from "@dahab/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { handoverItems, type handovers, shipments } from "../../db/schema/index.ts";
+import { accountActor } from "../../lib/accounts.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
-import type { ShipmentHappening } from "../../lib/events.ts";
 import { refuse } from "../scans/find-parcel.ts";
 import { operatorOf } from "../shipments/operator.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 
 export type HandoverFile = typeof handovers.$inferSelect;
+
+/** بصفته يوم العد: قد يُنقل أو يتوقف قبل أن يؤكد التاجر، والعد صحيح */
+export const courierOf = async (tx: Tx, file: HandoverFile): Promise<Actor> => ({
+  ...(await accountActor(tx, file.courierId ?? file.openedBy)),
+  ...{ scope: "branch", branchId: file.branchId },
+  permissions: ["shipments.carry", "shipments.store"],
+});
 
 /** ما يُنفذ على كل شحنة عندما يؤكد التاجر العدد */
 export const OPERATION_OF = {
@@ -35,11 +42,24 @@ export async function assertMayMove(
   if (refused) throw new AppError(409, refused, REFUSAL_LABELS[refused]);
 }
 
-/** الشحنة مقفلة. تُفحص شروط انتقالها الآن، فلا يؤكد التاجر عدداً يُرفض بعده */
-export async function addItem(tx: Tx, actor: Actor, file: HandoverFile, row: ShipmentRow) {
+/** شروط انتقالها تُفحص الآن، فلا يؤكد التاجر عدداً يُرفض بعده */
+export async function assertBelongs(
+  tx: Tx,
+  actor: Actor,
+  file: HandoverFile,
+  row: ShipmentRow,
+): Promise<void> {
   if (row.merchantId !== file.merchantId) throw refuse("other_merchant");
   if (row.storeId !== file.storeId) throw refuse("other_store");
   await assertMayMove(tx, actor, file.kind, row);
+}
+
+export const hasOpenItem = async (tx: Tx, shipmentId: number): Promise<boolean> =>
+  (await tx.$count(handoverItems, openItem(shipmentId))) > 0;
+
+/** الشحنة مقفلة */
+export async function addItem(tx: Tx, actor: Actor, file: HandoverFile, row: ShipmentRow) {
+  await assertBelongs(tx, actor, file, row);
   await elevated(tx, async () => {
     const [open] = await tx.select().from(handoverItems).where(openItem(row.id));
     if (open) throw refuse(open.handoverId === file.id ? "already_scanned" : "in_handover");
@@ -58,7 +78,7 @@ export async function takeOut(tx: Tx, handoverId: number, shipmentId: number): P
 }
 
 /** تحركت الشحنة بغير طريق كشفها. ما انتهى كشفه لا يتغير */
-const removeItem = (tx: Tx, shipmentId: number) =>
+export const removeItem = (tx: Tx, shipmentId: number) =>
   elevated(tx, () => tx.delete(handoverItems).where(openItem(shipmentId)));
 
 /** بترتيب القفل المعتمد، لتنفيذ العملية عليها كلها */
@@ -72,10 +92,3 @@ export const lockItems = (tx: Tx, handoverId: number) =>
       .orderBy(asc(shipments.id))
       .for(SHIPMENT_LOCK, { of: shipments }),
   );
-
-/** ألغاها التاجر، أو أدخلها المخزن، أو أُعيد إرسالها قبل أن يُؤكد الكشف */
-export async function followHandover(tx: Tx, { type, before, after }: ShipmentHappening) {
-  if (before === null || type === "pick_up" || type === "return_to_merchant") return;
-  const hasMoved = before.status !== after.status || before.direction !== after.direction;
-  if (hasMoved) await removeItem(tx, after.id);
-}

@@ -1,8 +1,8 @@
 /** صور المندوب عند الزبون: يُسجل رقمها مع النتيجة، ويصل ملفها بعدها */
 import type { Photo } from "@dahab/shared";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notExists } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { photos, shipmentPhotos, shipments } from "../../db/schema/index.ts";
+import { photos, pickupChecks, shipmentPhotos, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import type { FileStore } from "../../lib/file-store.ts";
@@ -29,7 +29,14 @@ export async function shipmentPhotosOf(tx: Tx, shipmentId: number) {
     .select({ id: photos.id, takenAt: photos.takenAt, sentAt: shipmentPhotos.createdAt })
     .from(shipmentPhotos)
     .leftJoin(photos, eq(photos.id, shipmentPhotos.photoId))
-    .where(and(eq(shipmentPhotos.shipmentId, shipmentId), isNull(photos.removedAt)))
+    .where(
+      and(
+        eq(shipmentPhotos.shipmentId, shipmentId),
+        isNull(photos.removedAt),
+        // صُورت عند التاجر قبل أن تخرج إلى الزبون
+        notExists(tx.select().from(pickupChecks).where(eq(pickupChecks.photo, shipmentPhotos.id))),
+      ),
+    )
     .orderBy(asc(shipmentPhotos.createdAt));
   return rows.map(({ id, takenAt, sentAt }) => ({
     id,

@@ -19,6 +19,7 @@ import { workplaceOf } from "../../lib/workplace.ts";
 import { agreedBack, comesBackOf } from "../amounts/comes-back.ts";
 import { holdCourier, isAtWork } from "../courier-days/duty.ts";
 import { assertCodeMissing, assertProven } from "../delivery-proof/proof.ts";
+import { assertMayReceive } from "../handovers/pickup-checks.ts";
 import { tripFor } from "../trips/trip-rules.ts";
 import { dateDetails, detailsOf } from "./operation-details.ts";
 import {
@@ -121,6 +122,9 @@ export class OperationsService {
     const refused = refusal(operation, await operatorOf(tx, actor), row, carrierId);
     if (refused) {
       throw new AppError(refused === "not_your_role" ? 403 : 409, refused, REFUSAL_LABELS[refused]);
+    }
+    if (operation === "warehouse_in" && row.status === "new") {
+      await assertMayReceive(tx, actor, row);
     }
     const agreed = DELIVERS.includes(operation)
       ? await agreedBack(tx, row.id, input.offline?.knownAt)

@@ -108,6 +108,14 @@ export const WORK_RULES = {
     min: 0,
     max: 1_000_000_000,
   },
+  approveFrom: {
+    group: "work",
+    label: "لا تُستلم بلا موافقة المدير، لقيمة فوق",
+    unit: "د.ع",
+    initial: 1_000_000,
+    min: 0,
+    max: 1_000_000_000,
+  },
   courierLoad: {
     group: "work",
     label: "حمولة المندوب في اليوم",

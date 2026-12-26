@@ -17,6 +17,7 @@ import {
   KeyRound,
   type LucideIcon,
   MapPinOff,
+  PackageCheck,
   PackageOpen,
   PackageSearch,
   Pencil,
@@ -115,6 +116,12 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     action: "تتبّعه",
     href: (branchId) => `/remit?branchId=${branchId}`,
     one: (id) => `/remit/${id}`,
+  },
+  value_checks: {
+    icon: PackageCheck,
+    tone: "warn",
+    action: "قرّر",
+    href: (branchId) => `/pickups?branchId=${branchId}`,
   },
   late_pickups: {
     icon: PackageOpen,

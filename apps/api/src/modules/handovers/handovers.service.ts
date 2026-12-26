@@ -1,6 +1,7 @@
 /** كشف العد من جهتنا: المندوب يعد عند التاجر، والمخزن يخرج الرواجع ويتابعها حتى تُؤكد */
-import { can, type Handover } from "@dahab/shared";
+import { can, type Handover, type packingCheckBody, type valueCheckBody } from "@dahab/shared";
 import { and, eq, isNull, ne } from "drizzle-orm";
+import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { handovers, pickups } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
@@ -9,10 +10,17 @@ import { AppError, forbidden, notFound } from "../../lib/errors.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { findParcel, normalizeCode } from "../scans/find-parcel.ts";
 import { courierAt, type OperationsService } from "../shipments/operations.service.ts";
-import { lockShipment } from "../shipments/shipment-row.ts";
+import { lockShipment, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { callOff, finish, giveTo, IS_OPEN_FILE, openFile, sendFile } from "./handover-file.ts";
 import { addItem, assertMayMove, type HandoverFile, takeOut } from "./handover-items.ts";
 import { itemsFor, readHandovers } from "./handover-view.ts";
+import {
+  agreedInPerson,
+  askManager,
+  askPacking,
+  leaveAside,
+  standsAside,
+} from "./pickup-checks.ts";
 import { findPlace, isAt, type MerchantPlace, type Place } from "./places.ts";
 import { HANDOVER_READERS, HANDOVER_WORKERS } from "./readers.ts";
 
@@ -71,16 +79,43 @@ export class HandoversService {
   scan(courier: Actor, id: number, code: string): Promise<Handover> {
     return this.#byCourier(courier, id, async (tx, file) => {
       if (file.status !== "counting") throw waitsForMerchant();
-      await addItem(tx, courier, file, await findParcel(tx, courier, normalizeCode(code)));
+      const row = await findParcel(tx, courier, normalizeCode(code));
+      if (!(await standsAside(tx, courier, file, row))) await addItem(tx, courier, file, row);
     });
   }
 
+  /** تغليفها ضعيف: تخرج من العدد حتى يجيب التاجر */
+  askPacking(courier: Actor, id: number, { number, photoId }: z.output<typeof packingCheckBody>) {
+    return this.#onParcel(courier, id, number, (tx, file, row) =>
+      askPacking(tx, courier, file, row, photoId),
+    );
+  }
+
+  askManager(
+    courier: Actor,
+    id: number,
+    { number, photoId, seal }: z.output<typeof valueCheckBody>,
+  ) {
+    return this.#onParcel(courier, id, number, (tx, file, row) =>
+      askManager(tx, courier, file, row, { photo: photoId, seal }),
+    );
+  }
+
+  /** التاجر بلا تطبيق، ووافق أن تُرسل بتغليفها */
+  packingAgreed(courier: Actor, id: number, number: string, name: string) {
+    return this.#onParcel(courier, id, number, (tx, file, row) =>
+      agreedInPerson(tx, file, row, name),
+    );
+  }
+
+  leave(courier: Actor, id: number, number: string): Promise<Handover> {
+    return this.#onParcel(courier, id, number, (tx, file, row) =>
+      leaveAside(tx, file, row, courier),
+    );
+  }
+
   unscan(courier: Actor, id: number, number: string): Promise<Handover> {
-    return this.#byCourier(courier, id, async (tx, file) => {
-      if (file.status !== "counting") throw waitsForMerchant();
-      const row = await lockShipment(tx, courier, number);
-      await takeOut(tx, file.id, row.id);
-    });
+    return this.#onParcel(courier, id, number, (tx, file, row) => takeOut(tx, file.id, row.id));
   }
 
   send(courier: Actor, id: number): Promise<Handover> {
@@ -115,6 +150,19 @@ export class HandoversService {
       if (file.kind === "return" && !can(actor, "shipments.store")) throw forbidden();
       await callOff(tx, file, note);
       await log(tx, meta, actor, "handover.called_off", file, { reason: note });
+    });
+  }
+
+  /** شحنة أمامه وهو يعدّ */
+  #onParcel(
+    courier: Actor,
+    id: number,
+    number: string,
+    run: (tx: Tx, file: HandoverFile, row: ShipmentRow) => Promise<unknown>,
+  ): Promise<Handover> {
+    return this.#byCourier(courier, id, async (tx, file) => {
+      if (file.status !== "counting") throw waitsForMerchant();
+      await run(tx, file, await lockShipment(tx, courier, number));
     });
   }
 

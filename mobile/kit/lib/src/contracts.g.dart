@@ -142,6 +142,27 @@ enum ReturnFlaw {
   static ReturnFlaw of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum PickupCheckKind {
+  packing('packing'),
+  value('value'),
+  unknown('');
+  const PickupCheckKind(this.code);
+  final String code;
+  static PickupCheckKind of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum PickupCheckAnswer {
+  agreed('agreed'),
+  repacks('repacks'),
+  repacked('repacked'),
+  refused('refused'),
+  left('left'),
+  unknown('');
+  const PickupCheckAnswer(this.code);
+  final String code;
+  static PickupCheckAnswer of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum HandoverStatus {
   counting('counting'),
   confirming('confirming'),
@@ -431,6 +452,7 @@ enum Permission {
   shipmentsCancel('shipments.cancel'),
   shipmentsCarry('shipments.carry'),
   shipmentsStore('shipments.store'),
+  pickupsApprove('pickups.approve'),
   shipmentsFollowUp('shipments.follow_up'),
   shipmentsResolve('shipments.resolve'),
   shipmentsForceDeliver('shipments.force_deliver'),
@@ -1200,16 +1222,36 @@ class OwnHandoverRow {
   final String? objectBy;
 }
 
+class OwnPackingCheck {
+  const OwnPackingCheck({required this.id, required this.number, required this.recipientName, required this.storeName, required this.courierName, required this.photoId});
+  factory OwnPackingCheck.fromJson(Map<String, dynamic> json) => OwnPackingCheck(
+    id: (json['id'] as num).toInt(),
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    courierName: json['courierName'] as String,
+    photoId: json['photoId'] == null ? null : (json['photoId'] as num).toInt(),
+  );
+  final int id;
+  final String number;
+  final String? recipientName;
+  final String? storeName;
+  final String courierName;
+  final int? photoId;
+}
+
 class OwnHandoverWork {
-  const OwnHandoverWork({required this.places, required this.confirms, required this.toCheck, required this.returning});
+  const OwnHandoverWork({required this.places, required this.confirms, required this.packing, required this.toCheck, required this.returning});
   factory OwnHandoverWork.fromJson(Map<String, dynamic> json) => OwnHandoverWork(
     places: [for (final one in json['places'] as List<dynamic>) OwnPickupPlace.fromJson(one as Map<String, dynamic>)],
     confirms: [for (final one in json['confirms'] as List<dynamic>) OwnHandoverRow.fromJson(one as Map<String, dynamic>)],
+    packing: [for (final one in json['packing'] as List<dynamic>) OwnPackingCheck.fromJson(one as Map<String, dynamic>)],
     toCheck: [for (final one in json['toCheck'] as List<dynamic>) OwnHandoverRow.fromJson(one as Map<String, dynamic>)],
     returning: (json['returning'] as num).toInt(),
   );
   final List<OwnPickupPlace> places;
   final List<OwnHandoverRow> confirms;
+  final List<OwnPackingCheck> packing;
   final List<OwnHandoverRow> toCheck;
   final int returning;
 }
@@ -1896,8 +1938,30 @@ class HandoverItem {
   final String? note;
 }
 
+class PickupCheck {
+  const PickupCheck({required this.number, required this.recipientName, required this.areaName, required this.kind, required this.value, required this.seal, required this.needsPhoto, required this.answer});
+  factory PickupCheck.fromJson(Map<String, dynamic> json) => PickupCheck(
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    kind: PickupCheckKind.of(json['kind'] as String),
+    value: json['value'] == null ? null : (json['value'] as num).toInt(),
+    seal: json['seal'] == null ? null : json['seal'] as String,
+    needsPhoto: json['needsPhoto'] as bool,
+    answer: json['answer'] == null ? null : PickupCheckAnswer.of(json['answer'] as String),
+  );
+  final String number;
+  final String? recipientName;
+  final String? areaName;
+  final PickupCheckKind kind;
+  final int? value;
+  final String? seal;
+  final bool needsPhoto;
+  final PickupCheckAnswer? answer;
+}
+
 class Handover {
-  const Handover({required this.id, required this.kind, required this.status, required this.merchantId, required this.merchantName, required this.storeId, required this.storeName, required this.branchId, required this.branchName, required this.courierId, required this.courierName, required this.openedByName, required this.openedAt, required this.endedAt, required this.confirmedByName, required this.byApp, required this.note, required this.count, required this.notReceived, required this.flawed, required this.items, required this.left});
+  const Handover({required this.id, required this.kind, required this.status, required this.merchantId, required this.merchantName, required this.storeId, required this.storeName, required this.branchId, required this.branchName, required this.courierId, required this.courierName, required this.openedByName, required this.openedAt, required this.endedAt, required this.confirmedByName, required this.byApp, required this.note, required this.count, required this.notReceived, required this.flawed, required this.items, required this.left, required this.aside});
   factory Handover.fromJson(Map<String, dynamic> json) => Handover(
     id: (json['id'] as num).toInt(),
     kind: HandoverKind.of(json['kind'] as String),
@@ -1921,6 +1985,7 @@ class Handover {
     flawed: (json['flawed'] as num).toInt(),
     items: [for (final one in json['items'] as List<dynamic>) HandoverItem.fromJson(one as Map<String, dynamic>)],
     left: [for (final one in json['left'] as List<dynamic>) HandoverItem.fromJson(one as Map<String, dynamic>)],
+    aside: [for (final one in json['aside'] as List<dynamic>) PickupCheck.fromJson(one as Map<String, dynamic>)],
   );
   final int id;
   final HandoverKind kind;
@@ -1944,6 +2009,7 @@ class Handover {
   final int flawed;
   final List<HandoverItem> items;
   final List<HandoverItem> left;
+  final List<PickupCheck> aside;
 }
 
 class StopChange {

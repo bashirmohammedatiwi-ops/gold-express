@@ -160,6 +160,8 @@ export const AUDIT_ACTIONS = {
   "handover.differs": "قال إن العدد مختلف",
   "handover.without_app": "أنهى كشفاً عدّه التاجر بلا تطبيق",
   "handover.called_off": "ألغى كشف عد",
+  "pickup_check.agreed": "وافق أن نستلم شحنة وقفت خارج العدد",
+  "pickup_check.refused": "لم يوافق أن نستلمها كما هي",
   "merchant.rules_updated": "غيّر قواعد متجره",
   "export.downloaded": "نزّل ملفاً",
   "export.asked": "طلب تنزيلاً فوق حد اليوم",
@@ -280,6 +282,7 @@ export const AUDIT_GROUP_LABELS = {
   own_shipment: "شحنات أدخلها التجار",
   pickup: "طلبات الاستلام",
   handover: "كشوف العد مع التجار",
+  pickup_check: "الموافقة عند الاستلام",
   customer: "البحث عن الزبائن",
   export: "تنزيل الملفات",
 } as const;

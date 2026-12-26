@@ -52,7 +52,7 @@ export const photosModule: Module = {
     app.get(
       "/api/merchant-app/photos/:id",
       {
-        onRequest: allowMember("tickets.open", "claims.open", "money.use"),
+        onRequest: allowMember("tickets.open", "claims.open", "money.use", "shipments.handover"),
         schema: { params: idParam, querystring: photoFileQuery },
       },
       async (request, reply) =>

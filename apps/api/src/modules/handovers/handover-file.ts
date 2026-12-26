@@ -3,13 +3,19 @@ import type { HandoverKind } from "@dahab/shared";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { handoverItems, handovers, pickups } from "../../db/schema/index.ts";
-import { accountActor } from "../../lib/accounts.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
-import { addItem, type HandoverFile, lockItems, OPERATION_OF } from "./handover-items.ts";
+import {
+  addItem,
+  courierOf,
+  type HandoverFile,
+  lockItems,
+  OPERATION_OF,
+} from "./handover-items.ts";
 import { type Flaw, reportFlaw } from "./objections.ts";
+import { closeChecks } from "./pickup-checks.ts";
 import { isAt, type Place } from "./places.ts";
 
 /** من عدّ من جهة التاجر. memberId فارغ لمن لا يستعمل التطبيق، فيُكتب اسمه */
@@ -66,7 +72,10 @@ export async function sendFile(tx: Tx, file: HandoverFile): Promise<void> {
   if ((await countOf(tx, file.id)) === 0)
     throw new AppError(409, "nothing_scanned", "لم تُمسح شحنة");
   await save(tx, file.id, { status: "confirming", sentAt: new Date() });
+  // اكتفى بما في عدده، فما وقف خارجه بقي عند التاجر ولا يُسأل عنه أحد
+  await elevated(tx, () => closeChecks(tx, { handoverId: file.id }));
 }
+
 /** مسحة راجع في المخزن. لكل متجر كشفه، فيؤكده من يعمل فيه. يعيد رقمه */
 export async function addReturn(
   tx: Tx,
@@ -113,9 +122,13 @@ export const giveTo = (tx: Tx, file: HandoverFile, courier: { id: string; fullNa
   save(tx, file.id, { courierId: courier.id, courierName: courier.fullName });
 
 const closeItems = (tx: Tx, file: HandoverFile) =>
-  elevated(tx, () =>
-    tx.update(handoverItems).set({ isOpen: false }).where(eq(handoverItems.handoverId, file.id)),
-  );
+  elevated(tx, async () => {
+    await tx
+      .update(handoverItems)
+      .set({ isOpen: false })
+      .where(eq(handoverItems.handoverId, file.id));
+    await closeChecks(tx, { handoverId: file.id });
+  });
 
 /** لم يتم. ما فيه يبقى حيث كان: عند التاجر، أو يرجع إلى المخزن */
 export async function callOff(tx: Tx, file: HandoverFile, note: string): Promise<void> {
@@ -136,12 +149,7 @@ export async function finish(
   await elevated(tx, async () => {
     const items = await lockItems(tx, file.id);
     if (items.length === 0) throw new AppError(409, "nothing_scanned", "لم يبق في الكشف شيء");
-    // بصفته يوم العد: قد يُنقل أو يتوقف قبل أن يؤكد التاجر، والعد صحيح
-    const courier: Actor = {
-      ...(await accountActor(tx, file.courierId ?? file.openedBy)),
-      ...{ scope: "branch", branchId: file.branchId },
-      permissions: ["shipments.carry", "shipments.store"],
-    };
+    const courier = await courierOf(tx, file);
     await closeItems(tx, file);
     const found = new Map(flaws.map((flaw) => [flaw.number, flaw]));
     for (const { row } of items) {

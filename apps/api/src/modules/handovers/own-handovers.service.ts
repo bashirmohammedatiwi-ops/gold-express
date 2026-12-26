@@ -25,6 +25,7 @@ import type { HandoverFile } from "./handover-items.ts";
 import { ownHandover, ownItemsOf, ownRow, readHandovers } from "./handover-view.ts";
 import { objectTo } from "./objections.ts";
 import { placesOf, worksAtAll } from "./own-places.ts";
+import { packingOf } from "./pickup-checks.service.ts";
 import { pickupPlaces } from "./pickup-places.ts";
 
 /** أكثر ما ينتظره فريق واحد. متاجر أكثر منها لا تُعرض دفعة واحدة على هاتف */
@@ -52,12 +53,13 @@ export class OwnHandoversService {
   work(member: Member): Promise<OwnHandoverWork> {
     return this.#db.asMember(member, async (tx) => {
       if (!worksAtAll(member)) {
-        return { places: [], confirms: [], toCheck: [], returning: 0 };
+        return { places: [], confirms: [], packing: [], toCheck: [], returning: 0 };
       }
       const confirming = and(placesOf(member, handovers), eq(handovers.status, "confirming"));
       return {
         places: await pickupPlaces(tx, member),
         confirms: (await readHandovers(tx, confirming, MOST)).map(ownRow),
+        packing: await packingOf(tx, member),
         toCheck: (await readHandovers(tx, and(placesOf(member, handovers), MAY_OBJECT), MOST)).map(
           ownRow,
         ),

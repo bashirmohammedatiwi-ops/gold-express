@@ -10,6 +10,7 @@ import {
 } from "../handovers.ts";
 import { isShipmentNumber } from "../shipment-number.ts";
 import { id, idText, optionalText, text } from "./fields.ts";
+import { ownPackingCheckSchema, pickupCheckSchema } from "./pickup-checks.ts";
 
 const time = { day: z.iso.date("اختر اليوم"), part: z.enum(PICKUP_PART_CODES, "اختر الوقت") };
 const shipmentNumber = z.string().refine(isShipmentNumber, "رقم شحنة غير صحيح");
@@ -130,6 +131,8 @@ export const handoverSchema = z.object({
   items: z.array(handoverItemSchema),
   /** جاهزة عند التاجر ولم يمسحها المندوب، فتبقى عنده */
   left: z.array(handoverItemSchema),
+  /** مُسحت ووقفت خارج العدد حتى يجيب التاجر أو المدير */
+  aside: z.array(pickupCheckSchema),
 });
 export type Handover = z.infer<typeof handoverSchema>;
 
@@ -241,6 +244,8 @@ export const ownHandoverWorkSchema = z.object({
   places: z.array(ownPickupPlaceSchema),
   /** تنتظر تأكيده الآن */
   confirms: z.array(ownHandoverRowSchema),
+  /** أمام المندوب الآن، ويسأل عن تغليفها */
+  packing: z.array(ownPackingCheckSchema),
   /** رواجع أُكدت بلا تطبيق، وما زال له أن يعترض */
   toCheck: z.array(ownHandoverRowSchema),
   returning: count,
