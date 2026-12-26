@@ -1,0 +1,87 @@
+/** ما يجده صاحب المتجر في «المساعدة»: تعويض ينتظر رده، وطلب من فريقه أجبنا عنه */
+import { and, asc, desc, eq, notExists, type SQL } from "drizzle-orm";
+import type { Db } from "../../db/client.ts";
+import { cases, merchantMembers, shipments } from "../../db/schema/index.ts";
+import { Events } from "../../lib/events.ts";
+import { CaseStepsService } from "../../modules/cases/case-steps.service.ts";
+import { CompensationsService } from "../../modules/compensations/compensations.service.ts";
+import { OwnTicketsService } from "../../modules/merchant-help/own-tickets.service.ts";
+import { loadMember } from "../../modules/merchant-team/places.ts";
+import { OperationsService } from "../../modules/shipments/operations.service.ts";
+import { TicketStepsService } from "../../modules/tickets/ticket-steps.service.ts";
+import { actorFrom, META } from "./actors.ts";
+import type { DemoCompany } from "./company.ts";
+
+export async function addHelpScenes(
+  db: Db,
+  { people, najaf }: DemoCompany,
+  [mine]: number[],
+): Promise<void> {
+  if (mine === undefined) throw new Error("no merchant for the demo help");
+  const { returned, late, member } = await db.asSystem(async (tx) => {
+    const [asker] = await tx
+      .select({ id: merchantMembers.id })
+      .from(merchantMembers)
+      .where(and(eq(merchantMembers.merchantId, mine), eq(merchantMembers.job, "customer_service")))
+      .orderBy(asc(merchantMembers.id));
+    const member = asker && (await loadMember(tx, asker.id));
+    const [storeId] = member?.storeIds ?? [];
+    if (!member || storeId === undefined) throw new Error("no customer service for the demo help");
+    const numberIn = async (status: "returned" | "out_for_delivery", place: SQL) => {
+      const [row] = await tx
+        .select({ number: shipments.number })
+        .from(shipments)
+        .where(
+          and(
+            eq(shipments.merchantId, mine),
+            place,
+            eq(shipments.status, status),
+            notExists(tx.select().from(cases).where(eq(cases.shipmentId, shipments.id))),
+          ),
+        )
+        .orderBy(desc(shipments.id))
+        .limit(1);
+      if (!row) throw new Error(`no ${status} shipment for the demo help`);
+      return row.number;
+    };
+    return {
+      returned: await numberIn("returned", eq(shipments.currentBranchId, najaf.id)),
+      late: await numberIn("out_for_delivery", eq(shipments.storeId, storeId)),
+      member,
+    };
+  });
+  const support = actorFrom(people.najafSupport);
+  const admin = actorFrom(people.admin);
+
+  const caseId = await new CaseStepsService(db).report(
+    support,
+    {
+      ...{ kind: "return_damaged", number: returned, note: "قال التاجر إن الجهاز عاد مكسوراً" },
+      ...{ courierId: null, merchantId: null, branchId: null, value: 0 },
+    },
+    META,
+  );
+  const compensations = new CompensationsService(db, new OperationsService(db, new Events()));
+  const claim = await compensations.propose(
+    support,
+    caseId,
+    {
+      ...{ reason: "partial", basis: "invoice", amount: 180_000, isMass: false },
+      note: "قيمة الجهاز في فاتورة الشراء",
+    },
+    META,
+  );
+  const note = "كانت سليمة عند الاستلام، والتلف حدث عندنا.";
+  await compensations.step(admin, claim, { step: "approve", note }, META);
+
+  const { ticket } = await new OwnTicketsService(db).report(
+    member,
+    {
+      ...{ requestId: crypto.randomUUID(), problem: "late", number: late },
+      ...{ payoutId: null, isCourier: false, text: "الزبون يسأل عنها كل يوم" },
+    },
+    META,
+  );
+  const answer = "مع المندوب الآن، وتصل قبل المساء.";
+  await new TicketStepsService(db).step(support, ticket.id, { step: "solve", note: answer }, META);
+}
