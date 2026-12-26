@@ -9,7 +9,12 @@ const config: NextConfig = {
   devIndicators: false,
   // الواجهة والسيرفر على عنوان واحد، فتبقى جلسة الدخول محصورة به
   rewrites: async () =>
-    apiUrl ? [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }] : [],
+    apiUrl
+      ? ["api", "v1"].map((path) => ({
+          source: `/${path}/:path*`,
+          destination: `${apiUrl}/${path}/:path*`,
+        }))
+      : [],
   headers: async () => [
     {
       source: "/:path*",

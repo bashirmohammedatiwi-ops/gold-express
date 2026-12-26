@@ -58,7 +58,8 @@ export function ButtonLink({
   return <Link {...props} className={clsx(BUTTON, SIZES[size], BUTTONS[variant], className)} />;
 }
 
-export function CopyButton({ text }: { text: string }) {
+const COPY_LABELS = { idle: "نسخ", copied: "تم النسخ", failed: "انسخه يدوياً" };
+export function CopyButton({ text, labels = COPY_LABELS }: CopyButtonProps) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copy = () =>
     navigator.clipboard.writeText(text).then(
@@ -72,9 +73,15 @@ export function CopyButton({ text }: { text: string }) {
       ) : (
         <Copy aria-hidden className="size-4" />
       )}
-      {{ idle: "نسخ", copied: "تم النسخ", failed: "انسخه يدوياً" }[state]}
+      {labels[state]}
     </Button>
   );
+}
+
+interface CopyButtonProps {
+  text: string;
+  /** لصفحة بلغة أخرى */
+  labels?: typeof COPY_LABELS | undefined;
 }
 
 /** زر اختيار ضمن فلتر، يبقى مضغوطاً عند تفعيله */

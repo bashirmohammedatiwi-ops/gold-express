@@ -88,8 +88,8 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
       blocks: [
         list(
           [
-            "صاحب الحساب ينشئ مفتاحاً تجريبياً من تطبيق التاجر: حسابي، ثم «الربط».",
-            "The account owner creates a test key in the merchant app: My account, then Integration.",
+            "صاحب الحساب ينشئ مفتاحاً تجريبياً من تطبيق التاجر: حسابي، ثم «الربط مع أنظمتك».",
+            "The account owner creates a test key in the merchant app: My account, then «الربط مع أنظمتك» (Integration).",
           ],
           [
             `كل المسارات على ${origin}، والجسم والجواب JSON.`,
@@ -158,7 +158,7 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
       title: say("الإشعارات", "Webhooks"),
       blocks: [
         text(
-          "سجّل عنوان https في صفحة «الربط»، ويصلك كل تغيّر بعد ثوانٍ: {id, type, created_at, data}. أجب بـ200 خلال عشر ثوانٍ، ثم اعمل عليه.",
+          "سجّل عنوان https في صفحة «الربط مع أنظمتك»، ويصلك كل تغيّر بعد ثوانٍ: {id, type, created_at, data}. أجب بـ200 خلال عشر ثوانٍ، ثم اعمل عليه.",
           "Set an https address on the Integration page and every change reaches you within seconds: {id, type, created_at, data}. Answer 200 within ten seconds, then do your work.",
         ),
         examplesOf(VERIFY_EXAMPLE),
@@ -248,7 +248,7 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
             `${KEY_REQUESTS_PER_MINUTE} requests a minute for the whole account. After that you get 429: wait for Retry-After. For many shipments send a batch.`,
           ],
           [
-            "عدد غير معتاد من الشحنات يوقف المفتاح مؤقتاً، ويعيده صاحب الحساب من صفحة «الربط».",
+            "عدد غير معتاد من الشحنات يوقف المفتاح مؤقتاً، ويعيده صاحب الحساب من صفحة «الربط مع أنظمتك».",
             "An unusual number of shipments pauses the key until the account owner resumes it on the Integration page.",
           ],
           [
