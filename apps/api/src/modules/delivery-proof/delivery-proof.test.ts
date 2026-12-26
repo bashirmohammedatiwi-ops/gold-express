@@ -173,8 +173,13 @@ describe("رمز الزبون", () => {
 
   test("للشحنة حد في اليوم، ولا يطلبه من ليست معه، ولا لما يُسلَّم بلا رمز", async () => {
     const number = await out({ codAmount: DEAR });
-    for (let i = 0; i < DELIVERY_CODE.perDay; i++) await withCode(number);
+    for (let i = 0; i < DELIVERY_CODE.perDay.customer; i++) await withCode(number);
     expect((await sendCode(number)).statusCode).toBe(429);
+    // يبقى أمامه من لم يصله رمزه: البديل، ثم صاحب المتجر
+    for (let i = 0; i < DELIVERY_CODE.perDay.substitute; i++) await substitute(number);
+    const over = await w.call(helper, "POST", helps(number, "/substitute"));
+    expect(over.json().message).toContain("صاحب المتجر");
+    await w.must(helper, "POST", helps(number, "/code"), { to: "owner" });
     const other = await w.call(w.cookies.courier2, "POST", url(number, ""), { to: "customer" });
     expect(other.statusCode).toBeGreaterThanOrEqual(404);
     expect((await sendCode(await out({}))).json().code).toBe("code_not_needed");

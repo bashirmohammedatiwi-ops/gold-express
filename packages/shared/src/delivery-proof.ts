@@ -21,8 +21,11 @@ export const DELIVERY_CODE = {
   minutes: { customer: 15, substitute: 15, owner: 15 } satisfies Record<CodeWay, number>,
   /** تخمينات خاطئة لكل رمز */
   tries: 5,
-  /** لكل شحنة في اليوم: رسائلها تكلف مالاً، وكثرتها تخمين */
-  perDay: 8,
+  /**
+   * لكل شحنة في اليوم: رسائلها تكلف مالاً، وكثرتها تخمين. ولكل نوع حده، فمن لم يصله رمزه
+   * يبقى أمامه البديل ثم صاحب المتجر
+   */
+  perDay: { customer: 8, substitute: 5, owner: 3 } satisfies Record<CodeWay, number>,
 } as const;
 
 /** القيمة هي الأكبر من مبلغها وقيمتها المعلنة */

@@ -112,10 +112,11 @@ export class DeliveryCodesService {
   async #issue(tx: Tx, actor: Actor, row: ShipmentRow, way: CodeWay): Promise<string> {
     const today = and(
       eq(deliveryCodes.shipmentId, row.id),
+      eq(deliveryCodes.way, way),
       gt(deliveryCodes.createdAt, sql`now() - interval '24 hours'`),
     );
-    if ((await tx.$count(deliveryCodes, today)) >= DELIVERY_CODE.perDay) {
-      throw new AppError(429, "day_limit", "وصلت هذه الشحنة حد اليوم من الرموز. اتصل بالمتابعة");
+    if ((await tx.$count(deliveryCodes, today)) >= DELIVERY_CODE.perDay[way]) {
+      throw new AppError(429, "day_limit", OVER_LIMIT[way]);
     }
     await endOpen(tx, row, way);
     const code = String(randomInt(10 ** DELIVERY_CODE.digits)).padStart(DELIVERY_CODE.digits, "0");
@@ -135,6 +136,12 @@ export class DeliveryCodesService {
   }
 }
 
+/** ماذا بقي بعده */
+const OVER_LIMIT: Record<CodeWay, string> = {
+  customer: "وصلت هذه الشحنة حد اليوم من الرموز. اتصل بالمتابعة",
+  substitute: "وصلت حد اليوم من الرموز البديلة. أرسل الرمز لصاحب المتجر",
+  owner: "وصل صاحب المتجر حد اليوم من الرموز. تعود الشحنة مع المندوب، وتُسلَّم غداً",
+};
 const expiryOf = (way: CodeWay) => new Date(Date.now() + DELIVERY_CODE.minutes[way] * 60_000);
 const isOpen = ({ usedAt, expiresAt, tries }: CodeRow): boolean =>
   usedAt === null && expiresAt > new Date() && tries < DELIVERY_CODE.tries;
