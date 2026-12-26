@@ -21,12 +21,20 @@ interface Identity {
   trackingToken?: string;
 }
 
+/** اتصال جديد يبدأ بلا خطط ولا وصف الجداول، فأول طلباته أبطأ أضعافاً. المكتبة تقفله بعد 10 ثوانٍ هدوء */
+const KEEP_OPEN_MS = 10 * 60_000;
+
 export class Db {
   readonly #pool: Pool;
   readonly #db: Database;
 
   constructor(url: string, poolSize = 5) {
-    this.#pool = new Pool({ connectionString: url, max: poolSize, Client: RememberingClient });
+    this.#pool = new Pool({
+      connectionString: url,
+      max: poolSize,
+      idleTimeoutMillis: KEEP_OPEN_MS,
+      Client: RememberingClient,
+    });
     // اتصال خامل ينقطع لا يجب أن يوقف السيرفر، فالمجمّع يفتح غيره
     this.#pool.on("error", (error) => console.error("idle database connection failed", error));
     this.#db = drizzle(this.#pool, { schema });
