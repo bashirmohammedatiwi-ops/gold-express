@@ -90,7 +90,7 @@ class _BatchScreenState extends ConsumerState<BatchScreen> with Submitting {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 14,
                   children: [
-                    BigCount(place.ready, 'جاهزة للاستلام'),
+                    CountedCard(place.ready, 'جاهزة للاستلام'),
                     if (place.pickup case final pickup?)
                       PickupCard(pickup, place.times, key: ValueKey(pickup.id))
                     else if (place.ready > 0)
@@ -110,28 +110,6 @@ class _BatchScreenState extends ConsumerState<BatchScreen> with Submitting {
   }
 }
 
-/// الرقم الذي يُعدّ عليه، يُقرأ من بعيد
-class BigCount extends StatelessWidget {
-  const BigCount(this.count, this.label, {super.key});
-  final int count;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: AppCard(
-      spacing: 0,
-      children: [
-        Text(
-          formatNumber(count),
-          textAlign: TextAlign.center,
-          style: Texts.figure.copyWith(fontSize: 58),
-        ),
-        Text(label, textAlign: TextAlign.center, style: Texts.strong),
-      ],
-    ),
-  );
-}
-
 class _Times extends StatelessWidget {
   const _Times(this.times, {required this.chosen, required this.onChoose});
   final List<OwnPickupTime> times;
@@ -143,7 +121,7 @@ class _Times extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 8,
     children: [
-      Semantics(header: true, child: const Text('متى نأخذها؟', style: Texts.title)),
+      const SectionTitle('متى نأخذها؟'),
       TimeRows(times, chosen: chosen, onChoose: onChoose),
     ],
   );

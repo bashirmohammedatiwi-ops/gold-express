@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../merchants/errands.dart';
 import '../stop/change_card.dart';
 import 'day_header.dart';
 import 'day_sync.dart';
@@ -88,6 +89,7 @@ class _MorningState extends ConsumerState<Morning> with Submitting {
         for (final stop in changed) ChangeCard(stop),
         if (_count == 0)
           const AppCard(children: [Text('لا شحنات لك الآن. تظهر هنا بعد أن يمسحها المخزن باسمك.')]),
+        ErrandsCard(_server.errands),
         if (kept.isNotEmpty)
           Disclosure(
             'الباقية معك (${kept.length})',

@@ -48,10 +48,7 @@ class _Tasks extends StatelessWidget {
           )
         else
           _First(tasks.first),
-        if (tasks.length > 1) ...[
-          Semantics(header: true, child: const Text('بعدها', style: Texts.title)),
-          TaskRows(tasks.skip(1)),
-        ],
+        if (tasks.length > 1) ...[const SectionTitle('بعدها'), TaskRows(tasks.skip(1))],
         ToCheckRows(work.toCheck),
         AwaitingRows(awaitingIn(work)),
       ],

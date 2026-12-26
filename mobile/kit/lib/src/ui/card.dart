@@ -140,3 +140,13 @@ class LineRow extends StatelessWidget {
     );
   }
 }
+
+/// اسم ما تحته من البطاقات
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(header: true, child: Text(text, style: Texts.title));
+}

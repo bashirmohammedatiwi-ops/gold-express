@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../format.dart';
+import 'card.dart';
 import 'theme.dart';
 
 /// عدد باسمه، ويفتح ما وراءه
@@ -32,6 +33,28 @@ class CountCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
+  );
+}
+
+/// الرقم الذي يُعدّ عليه، يُقرأ من بعيد
+class CountedCard extends StatelessWidget {
+  const CountedCard(this.count, this.label, {super.key});
+  final int count;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: AppCard(
+      spacing: 0,
+      children: [
+        Text(
+          formatNumber(count),
+          textAlign: TextAlign.center,
+          style: Texts.figure.copyWith(fontSize: 58),
+        ),
+        Text(label, textAlign: TextAlign.center, style: Texts.strong),
+      ],
     ),
   );
 }

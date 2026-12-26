@@ -72,6 +72,15 @@ export async function supervisorCloses(courierId: string): Promise<void> {
   await supervisor.post(`/couriers/${courierId}/day/close`, { note: null, kept });
 }
 
+/** ما جاء به المندوب من تاجر يدخل المخزن */
+export async function storeReceives(numbers: string[]): Promise<void> {
+  const supervisor = await Desk.of(SUPERVISOR);
+  for (const number of numbers) {
+    const entry = { requestId: crypto.randomUUID(), operation: "warehouse_in" };
+    await supervisor.post(`/shipments/${number}/operations`, entry);
+  }
+}
+
 /** المحاسب يعدّ أقل مما على المندوب */
 export async function cashierCountsShort(courierId: string, cash: number, short: number) {
   const cashier = await Desk.withCode(CASHIER);

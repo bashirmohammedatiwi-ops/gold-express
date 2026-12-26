@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/day_sync.dart';
+import '../day/while_shown.dart';
 import '../day/work_day.dart';
 import 'cash_step.dart';
 import 'parcels_step.dart';
@@ -17,29 +16,12 @@ class ClosingScreen extends ConsumerStatefulWidget {
   ConsumerState<ClosingScreen> createState() => _ClosingScreenState();
 }
 
-class _ClosingScreenState extends ConsumerState<ClosingScreen> {
-  /// الشاهد والمحاسب يعملان على شاشاتهم والمندوب واقف أمامهم
-  static const _every = Duration(seconds: 15);
-  Timer? _timer;
+class _ClosingScreenState extends ConsumerState<ClosingScreen> with WhileShown {
+  @override
+  Duration get every => const Duration(seconds: 15);
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // القسم المخفي يبقى حياً، ولا يسأل السيرفر
-    final isShown = TickerMode.valuesOf(context).enabled;
-    if (!isShown) {
-      _timer?.cancel();
-      _timer = null;
-    } else {
-      _timer ??= Timer.periodic(_every, (_) => ref.read(daySyncProvider.notifier).now());
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
+  void onEach() => ref.read(daySyncProvider.notifier).now();
 
   @override
   Widget build(BuildContext context) {

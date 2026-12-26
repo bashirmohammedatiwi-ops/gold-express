@@ -110,6 +110,17 @@ enum ChangeKind {
   static ChangeKind of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum PickupMiss {
+  closed('closed', 'المكان مغلق'),
+  nobody('nobody', 'لم يجد من يسلّمه'),
+  notReady('not_ready', 'الشحنات غير جاهزة'),
+  unknown('', '');
+  const PickupMiss(this.code, this.label);
+  final String code;
+  final String label;
+  static PickupMiss of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum HandoverKind {
   pickup('pickup'),
   returnValue('return'),
@@ -1650,7 +1661,7 @@ class CourierDayOffer {
 }
 
 class CourierDay {
-  const CourierDay({required this.at, required this.courierId, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing});
+  const CourierDay({required this.at, required this.courierId, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing, required this.errands});
   factory CourierDay.fromJson(Map<String, dynamic> json) => CourierDay(
     at: json['at'] as String,
     courierId: json['courierId'] as String,
@@ -1667,6 +1678,7 @@ class CourierDay {
     stops: [for (final one in json['stops'] as List<dynamic>) CourierStop.fromJson(one as Map<String, dynamic>)],
     missing: [for (final one in json['missing'] as List<dynamic>) MissingStop.fromJson(one as Map<String, dynamic>)],
     cashClosing: json['cashClosing'] == null ? null : OwnCashClosing.fromJson(json['cashClosing'] as Map<String, dynamic>),
+    errands: CourierErrands.fromJson(json['errands'] as Map<String, dynamic>),
   );
   final String at;
   final String courierId;
@@ -1683,6 +1695,7 @@ class CourierDay {
   final List<CourierStop> stops;
   final List<MissingStop> missing;
   final OwnCashClosing? cashClosing;
+  final CourierErrands errands;
 }
 
 class CourierStopAskedAmount {
@@ -1799,6 +1812,138 @@ class OwnCashClosing {
   final ClosingAnswer? answer;
   final bool canAnswer;
   final String? closedAt;
+}
+
+class CourierPickup {
+  const CourierPickup({required this.id, required this.merchantId, required this.storeId, required this.merchantName, required this.storeName, required this.phone, required this.address, required this.when, required this.isLate, required this.isOnWay, required this.count, required this.note});
+  factory CourierPickup.fromJson(Map<String, dynamic> json) => CourierPickup(
+    id: (json['id'] as num).toInt(),
+    merchantId: (json['merchantId'] as num).toInt(),
+    storeId: json['storeId'] == null ? null : (json['storeId'] as num).toInt(),
+    merchantName: json['merchantName'] as String,
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    phone: json['phone'] as String,
+    address: json['address'] == null ? null : json['address'] as String,
+    when: json['when'] as String,
+    isLate: json['isLate'] as bool,
+    isOnWay: json['isOnWay'] as bool,
+    count: (json['count'] as num).toInt(),
+    note: json['note'] == null ? null : json['note'] as String,
+  );
+  final int id;
+  final int merchantId;
+  final int? storeId;
+  final String merchantName;
+  final String? storeName;
+  final String phone;
+  final String? address;
+  final String when;
+  final bool isLate;
+  final bool isOnWay;
+  final int count;
+  final String? note;
+}
+
+class CourierCount {
+  const CourierCount({required this.id, required this.kind, required this.status, required this.merchantName, required this.storeName, required this.phone, required this.address, required this.count});
+  factory CourierCount.fromJson(Map<String, dynamic> json) => CourierCount(
+    id: (json['id'] as num).toInt(),
+    kind: HandoverKind.of(json['kind'] as String),
+    status: HandoverStatus.of(json['status'] as String),
+    merchantName: json['merchantName'] as String,
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    phone: json['phone'] as String,
+    address: json['address'] == null ? null : json['address'] as String,
+    count: (json['count'] as num).toInt(),
+  );
+  final int id;
+  final HandoverKind kind;
+  final HandoverStatus status;
+  final String merchantName;
+  final String? storeName;
+  final String phone;
+  final String? address;
+  final int count;
+}
+
+class CourierErrands {
+  const CourierErrands({required this.pickups, required this.counts, required this.taken});
+  factory CourierErrands.fromJson(Map<String, dynamic> json) => CourierErrands(
+    pickups: [for (final one in json['pickups'] as List<dynamic>) CourierPickup.fromJson(one as Map<String, dynamic>)],
+    counts: [for (final one in json['counts'] as List<dynamic>) CourierCount.fromJson(one as Map<String, dynamic>)],
+    taken: (json['taken'] as num).toInt(),
+  );
+  final List<CourierPickup> pickups;
+  final List<CourierCount> counts;
+  final int taken;
+}
+
+class HandoverItem {
+  const HandoverItem({required this.number, required this.recipientName, required this.areaName, required this.codAmount, required this.flaw, required this.note});
+  factory HandoverItem.fromJson(Map<String, dynamic> json) => HandoverItem(
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    codAmount: json['codAmount'] == null ? null : (json['codAmount'] as num).toInt(),
+    flaw: json['flaw'] == null ? null : ReturnFlaw.of(json['flaw'] as String),
+    note: json['note'] == null ? null : json['note'] as String,
+  );
+  final String number;
+  final String? recipientName;
+  final String? areaName;
+  final int? codAmount;
+  final ReturnFlaw? flaw;
+  final String? note;
+}
+
+class Handover {
+  const Handover({required this.id, required this.kind, required this.status, required this.merchantId, required this.merchantName, required this.storeId, required this.storeName, required this.branchId, required this.branchName, required this.courierId, required this.courierName, required this.openedByName, required this.openedAt, required this.endedAt, required this.confirmedByName, required this.byApp, required this.note, required this.count, required this.notReceived, required this.flawed, required this.items, required this.left});
+  factory Handover.fromJson(Map<String, dynamic> json) => Handover(
+    id: (json['id'] as num).toInt(),
+    kind: HandoverKind.of(json['kind'] as String),
+    status: HandoverStatus.of(json['status'] as String),
+    merchantId: (json['merchantId'] as num).toInt(),
+    merchantName: json['merchantName'] as String,
+    storeId: json['storeId'] == null ? null : (json['storeId'] as num).toInt(),
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    branchId: (json['branchId'] as num).toInt(),
+    branchName: json['branchName'] as String,
+    courierId: json['courierId'] == null ? null : json['courierId'] as String,
+    courierName: json['courierName'] == null ? null : json['courierName'] as String,
+    openedByName: json['openedByName'] as String,
+    openedAt: json['openedAt'] as String,
+    endedAt: json['endedAt'] == null ? null : json['endedAt'] as String,
+    confirmedByName: json['confirmedByName'] == null ? null : json['confirmedByName'] as String,
+    byApp: json['byApp'] == null ? null : json['byApp'] as bool,
+    note: json['note'] == null ? null : json['note'] as String,
+    count: (json['count'] as num).toInt(),
+    notReceived: (json['notReceived'] as num).toInt(),
+    flawed: (json['flawed'] as num).toInt(),
+    items: [for (final one in json['items'] as List<dynamic>) HandoverItem.fromJson(one as Map<String, dynamic>)],
+    left: [for (final one in json['left'] as List<dynamic>) HandoverItem.fromJson(one as Map<String, dynamic>)],
+  );
+  final int id;
+  final HandoverKind kind;
+  final HandoverStatus status;
+  final int merchantId;
+  final String merchantName;
+  final int? storeId;
+  final String? storeName;
+  final int branchId;
+  final String branchName;
+  final String? courierId;
+  final String? courierName;
+  final String openedByName;
+  final String openedAt;
+  final String? endedAt;
+  final String? confirmedByName;
+  final bool? byApp;
+  final String? note;
+  final int count;
+  final int notReceived;
+  final int flawed;
+  final List<HandoverItem> items;
+  final List<HandoverItem> left;
 }
 
 class StopChange {

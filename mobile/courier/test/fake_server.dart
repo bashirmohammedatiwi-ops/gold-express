@@ -3,7 +3,7 @@ library;
 
 import 'dart:convert';
 
-import 'package:courier/closing/camera.dart';
+import 'package:courier/scan/camera.dart';
 import 'package:courier/main.dart';
 import 'package:courier/store/phone_store.dart';
 import 'package:dahab_kit/dahab_kit.dart';
@@ -150,8 +150,12 @@ Json day(List<Json> stops, {String state = 'working', Json over = const {}}) => 
   ...{'state': state, 'delivered': 0, 'cash': 0, 'commission': 0, 'maxVisits': 3},
   'offer': {'fresh': 0, 'kept': 0, 'amount': 0},
   'stops': stops,
-  ...{'missing': <Json>[], 'cashClosing': null},
+  ...{'missing': <Json>[], 'cashClosing': null, 'errands': errands()},
   ...over,
+};
+
+Json errands({List<Json> pickups = const [], List<Json> counts = const [], int taken = 0}) => {
+  ...{'pickups': pickups, 'counts': counts, 'taken': taken},
 };
 
 /// التطبيق مفتوح على قائمته، ومن دخل من قبل

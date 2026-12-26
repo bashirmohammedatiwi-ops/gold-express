@@ -77,7 +77,7 @@ class HomeScreen extends ConsumerWidget {
       children: [
         if (!now.isMerchantActive)
           const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
-        Semantics(header: true, child: const Text('تحتاجك', style: Texts.title)),
+        const SectionTitle('تحتاجك'),
         if (paused != null)
           OpenRequest(paused, branchName: money!.branchName, key: ValueKey(paused.id)),
         for (final (index, ask) in asks.take(_most).indexed)

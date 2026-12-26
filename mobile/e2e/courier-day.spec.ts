@@ -1,11 +1,14 @@
-import type { CourierAppDay } from "@dahab/shared";
+import type { CourierAppDay, Handover } from "@dahab/shared";
 import { expect, test } from "@playwright/test";
-import { cashierCountsShort, merchantAgrees, supervisorCloses } from "./office.ts";
+import { cashierCountsShort, merchantAgrees, storeReceives, supervisorCloses } from "./office.ts";
 import { COURIER, deliveryCode, Phone } from "./phone.ts";
 
 const COURIER_APP = "http://localhost:3100/";
 /** الزر الجديد لا يعمل في ثانيته الأولى */
 const settle = (phone: Phone) => phone.page.waitForTimeout(1100);
+
+const readyAt = async (phone: Phone, id: number): Promise<Handover["left"]> =>
+  (await (await phone.page.request.get(`${COURIER_APP}api/handovers/${id}`)).json()).left;
 
 // كل واحد يكمل يوم المندوب نفسه
 test.describe.configure({ mode: "serial" });
@@ -125,6 +128,44 @@ test("شيء مختلف: قسم منها بموافقة التاجر، ثم تا
   await settle(courier);
   await courier.back();
   await courier.sees(/لم تُسلَّم 2$/);
+});
+
+test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويؤكده من عدّ معه، ثم يستلمه المخزن", async ({
+  browser,
+}) => {
+  const courier = await Phone.open(browser, COURIER, COURIER_APP, { hasCamera: true });
+  await courier.enter();
+  await courier.sees("استلام: 1");
+  await courier.shot("courier-list-merchants");
+  await courier.tap(/^التجار/);
+  await courier.sees("تستلم منهم");
+  await courier.shot("courier-merchants");
+  await courier.tap(/جاهزة/);
+  await courier.sees("الباب الخلفي");
+  await courier.shot("courier-pickup-asked");
+  await courier.tap("وصلت، ابدأ المسح");
+  await courier.sees(/من \d+ مسحتها/);
+
+  const id = Number(courier.page.url().split("/").at(-1));
+  const taken: string[] = [];
+  for (const { number, recipientName } of (await readyAt(courier, id)).slice(0, 2)) {
+    await courier.seesLabel(number);
+    await courier.sees(`${taken.push(number)}: ${recipientName}`);
+  }
+  await courier.shot("courier-pickup-count");
+  await courier.tap(/^اكتفِ بـ2/);
+  await courier.sees("ننتظر تأكيد التاجر");
+  await courier.shot("courier-pickup-waits");
+  await courier.tap("التاجر لا يستعمل التطبيق");
+  await courier.write("اسم من عدّ معك", "أبو ليث");
+  await courier.shot("courier-pickup-name");
+  await courier.tap("عدّ معي ووافق");
+  await courier.sees("أكد أبو ليث 2");
+  await courier.shot("courier-pickup-done");
+  await courier.tap("تم");
+  await courier.sees("معك 2 من التجار");
+  await courier.shot("courier-merchants-taken");
+  await storeReceives(taken);
 });
 
 test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، ويؤكده المشرف، ثم يجيب عن فرق نقده", async ({

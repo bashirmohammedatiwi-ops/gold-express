@@ -100,6 +100,22 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
           )
         else
           _Summary(toShow: toShow.length, shown: shown.length, toReturn: toReturn.length),
+        if (_day.server.errands case final errands
+            when errands.taken > 0 || errands.counts.isNotEmpty)
+          AppCard(
+            tone: CardTone.waiting,
+            children: [
+              const Text('أكمل عملك مع التجار أولاً', style: Texts.strong),
+              if (errands.taken > 0) Text('معك ${errands.taken} من التجار. سلّمها لموظف المخزن.'),
+              if (errands.counts.isNotEmpty)
+                const Text('عدّ أو راجع لم يؤكده التاجر. افتحه وأنهه.'),
+              AppButton(
+                'افتح التجار',
+                kind: ButtonKind.plain,
+                onPressed: () => context.go('/merchants'),
+              ),
+            ],
+          ),
         for (final one in missing)
           AppCard(
             tone: CardTone.waiting,

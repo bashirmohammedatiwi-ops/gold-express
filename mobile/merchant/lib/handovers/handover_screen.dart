@@ -115,7 +115,7 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
   }
 
   List<Widget> _pickup(OwnHandover handover) => [
-    BigCount(handover.count, 'مسحها المندوب'),
+    CountedCard(handover.count, 'مسحها المندوب'),
     if (handover.left.isNotEmpty) _Left(handover.left),
     const Text('عدّها معه قبل أن تؤكد. بعد التأكيد تصير الشحنات بعهدتنا.'),
     Disclosure('أسماء ما مسحه', children: [_Items(handover.items)]),
