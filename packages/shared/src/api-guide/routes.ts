@@ -1,0 +1,96 @@
+/** مسارات واجهة الربط بلغتين. منها دليل المبرمج، ومنها وصف كل مسار في OpenAPI */
+import type { MemberPower } from "../merchant-team.ts";
+
+export type GuideLanguage = "ar" | "en";
+export type Both = Record<GuideLanguage, string>;
+
+interface GuideRoute extends Both {
+  /** null: يعمل بالتجريبي والحقيقي */
+  mode: "live" | "test" | null;
+  /** ما يُفتح للمفتاح من تطبيق التاجر */
+  opens?: MemberPower;
+}
+const live = (ar: string, en: string, opens?: MemberPower): GuideRoute => ({
+  ...{ ar, en, mode: "live" },
+  ...(opens && { opens }),
+});
+const both = (ar: string, en: string): GuideRoute => ({ ar, en, mode: null });
+
+export const API_ROUTES = {
+  "POST /v1/shipments": both(
+    "شحنة جديدة، أو حتى 100 معاً في shipments",
+    "Create a shipment, or up to 100 at once in shipments",
+  ),
+  "GET /v1/shipments": both(
+    "ابحث برقم طلبك: ?reference=1001",
+    "Find by your order number: ?reference=1001",
+  ),
+  "GET /v1/shipments/{number}": both("الشحنة وما مرت به", "Read a shipment with its timeline"),
+  "PATCH /v1/shipments/{number}": both(
+    "عدّلها قبل أن نستلمها. أرسل ما تغير وحده",
+    "Change it before pickup. Send only what changed",
+  ),
+  "POST /v1/shipments/{number}/cancel": both("ألغِها قبل أن نستلمها", "Cancel it before pickup"),
+  "GET /v1/shipments/{number}/label": both("الملصق PDF للطباعة", "Get the label as a PDF"),
+  "POST /v1/quotes": both("أجرة التوصيل قبل الإنشاء", "Get the delivery fee before creating"),
+  "GET /v1/areas": both("المحافظات والمناطق التي نصلها", "List the provinces and areas we serve"),
+  "GET /v1/events": both(
+    "ما حدث منذ آخر قراءة، لمن لا يستقبل الإشعارات",
+    "Read what happened since last time, if you do not use webhooks",
+  ),
+  "POST /v1/test/shipments/{number}/move": {
+    ar: "حرّك شحنتك التجريبية خطوة",
+    en: "Move your test shipment one step",
+    mode: "test",
+  },
+  "GET /v1/pickups": live(
+    "شحناتك الجاهزة، والمواعيد المتاحة، والطلب المفتوح",
+    "See what is ready, the open times and your open pickup",
+  ),
+  "POST /v1/pickups": live(
+    "اطلب مندوباً. بلا time يأتي في أقرب موعد",
+    "Ask for a pickup. Without time you get the nearest one",
+  ),
+  "POST /v1/photos": live(
+    "ارفع صورة قبل فتح قضية. جسم الطلب هو الصورة نفسها",
+    "Upload a photo before opening a case. The body is the photo itself",
+  ),
+  "POST /v1/cases": live(
+    "بلّغ عن شحنة متأخرة أو تالفة أو ناقصة أو ليست بضاعتك",
+    "Report a shipment that is late, damaged, incomplete or not yours",
+  ),
+  "GET /v1/cases": live("قضاياك، والأحدث أولاً", "List your cases, newest first"),
+  "GET /v1/cases/{id}": live(
+    "ردودنا وقرار التعويض",
+    "Read our replies and the compensation decision",
+  ),
+  "GET /v1/approvals": live(
+    "زبائن يطلبون مبلغاً أقل وينتظرون جوابك",
+    "List customers who want another amount and wait for you",
+    "amount.approve",
+  ),
+  "POST /v1/approvals/{id}": live(
+    "وافق أو ارفض أو أرسله إلى صاحب الحساب",
+    "Approve, refuse, or pass it to the account owner",
+    "amount.approve",
+  ),
+  "GET /v1/balance": live(
+    "رصيدك الآن وأين الباقي",
+    "Read your balance and where the rest is",
+    "money.use",
+  ),
+  "GET /v1/statements": live(
+    "كشوفك، والأحدث أولاً",
+    "List your statements, newest first",
+    "money.use",
+  ),
+  "GET /v1/statements/{id}": live("كشف واحد", "Read one statement", "money.use"),
+  "GET /v1/statements/{id}/lines": live(
+    "شحنات الكشف برقم طلبك",
+    "List the shipments in it with your order numbers",
+    "money.use",
+  ),
+} as const satisfies Record<string, GuideRoute>;
+export type ApiRouteName = keyof typeof API_ROUTES;
+export const apiRouteOf = (name: string): GuideRoute | undefined =>
+  Object.hasOwn(API_ROUTES, name) ? API_ROUTES[name as ApiRouteName] : undefined;

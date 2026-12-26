@@ -11,7 +11,9 @@ import {
   apiPhotoSchema,
   idParam,
   PHOTO_LIMITS,
+  PHOTO_TYPES,
 } from "@dahab/shared";
+import { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { metaOf } from "../../http/guards.ts";
 import type { App } from "../../http/module.ts";
@@ -33,7 +35,7 @@ export function caseRoutes(v1: App, liveOnly: ApiGuard, { db, tickets, photos }:
     {
       onRequest: reports,
       bodyLimit: PHOTO_LIMITS.bytes,
-      schema: { response: { 201: apiPhotoSchema } },
+      schema: { consumes: [...PHOTO_TYPES], body: z.unknown(), response: { 201: apiPhotoSchema } },
     },
     async (request, reply) => {
       if (!Buffer.isBuffer(request.body)) throw new ApiProblem(415, "not_a_photo");

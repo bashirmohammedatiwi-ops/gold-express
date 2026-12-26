@@ -19,6 +19,7 @@ import { learnAreaName } from "./api-place.ts";
 import { ApiProblem, bodyOf, sendProblem } from "./api-problem.ts";
 import { approvalRoutes } from "./approval.routes.ts";
 import { caseRoutes } from "./case.routes.ts";
+import { docsRoutes } from "./docs.routes.ts";
 import { eventRoutes } from "./event.routes.ts";
 import { LiveShipments } from "./live-shipments.ts";
 import { pickupRoutes } from "./pickup.routes.ts";
@@ -63,6 +64,7 @@ export const publicApiModule: Module = {
             app.log.error(error, "api request not logged"),
           ),
         );
+        docsRoutes(v1, links.api);
         shipmentRoutes(v1, guard, { db, config, shipmentsOf });
         testRoutes(v1, guard, tests);
         eventRoutes(v1, guard, db);

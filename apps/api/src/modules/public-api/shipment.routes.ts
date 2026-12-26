@@ -154,7 +154,7 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     "/shipments/:number/label",
     {
       onRequest: guard("shipments.create", "shipments.handover"),
-      schema: { params: numberParam },
+      schema: { params: numberParam, produces: ["application/pdf"] },
     },
     async (request, reply) => {
       const auth = keyOf(request);
