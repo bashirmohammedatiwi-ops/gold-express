@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:drift/drift.dart' show Value;
@@ -6,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/work_day.dart';
+import '../location.dart';
 import '../store/phone_store.dart';
 import 'proofing.dart';
 
@@ -27,24 +30,31 @@ mixin Recording<W extends ConsumerStatefulWidget> on ConsumerState<W> {
     final day = ref.read(workDayProvider)!;
     final router = GoRouter.of(context);
     final scope = ProviderScope.containerOf(context, listen: false);
-    await ref
-        .read(storeProvider)
-        .record(
-          ResultsCompanion.insert(
-            requestId: '',
-            courierId: day.server.courierId,
-            number: stop.number,
-            recipientName: Value(stop.name),
-            result: result,
-            at: clock.now(),
-            knownAt: day.server.at,
-            collected: Value(collected),
-            reason: Value(reason),
-            postponedTo: Value(postponedTo),
-            note: Value(note),
-          ),
-          photos: photos,
-        );
+    final store = ref.read(storeProvider);
+    final locate = ref.read(locateProvider);
+    // النتيجة لا تنتظر الموقع. يلحقها قبل أن تنتهي مهلة التراجع وتُرسل
+    final requestId = await store.record(
+      ResultsCompanion.insert(
+        requestId: '',
+        courierId: day.server.courierId,
+        number: stop.number,
+        recipientName: Value(stop.name),
+        result: result,
+        at: clock.now(),
+        knownAt: day.server.at,
+        collected: Value(collected),
+        reason: Value(reason),
+        postponedTo: Value(postponedTo),
+        note: Value(note),
+      ),
+      photos: photos,
+    );
+    unawaited(
+      locate(undoTime).then((here) async {
+        if (here != null) return store.locateResult(requestId, here);
+        scope.invalidate(locationBlockedProvider);
+      }),
+    );
     final next = day.nextAfter(stop.area, except: stop.number);
     // انتهى هذا الباب. الرمز الصحيح يعرفه السيرفر إذا تراجع عنها
     router.go(next == null ? '/day' : '/day/${next.number}');

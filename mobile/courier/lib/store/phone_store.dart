@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../location.dart';
 import 'kept_reports.dart';
 import 'open_store.dart';
 
@@ -49,6 +50,10 @@ class Results extends Table {
   TextColumn get reason => textEnum<FailureReason>().nullable()();
   TextColumn get postponedTo => text().nullable()();
   TextColumn get note => text().nullable()();
+
+  /// أين كان عندما سجلها. يلحقها بلحظات، وقد لا يُعرف
+  RealColumn get lat => real().nullable()();
+  RealColumn get lng => real().nullable()();
 
   /// جواب السيرفر، أو null إذا لم تصله بعد
   TextColumn get outcome => textEnum<ResultOutcome>().nullable()();
@@ -123,8 +128,8 @@ class PhoneStore extends _$PhoneStore {
             ..orderBy([(one) => OrderingTerm(expression: one.id)]))
           .watch();
 
-  /// يسجلها مكان ما رُفض منها قبلها
-  Future<void> record(ResultsCompanion result, {List<TakenPhoto> photos = const []}) =>
+  /// يسجلها مكان ما رُفض منها قبلها، ويعيد رقمها
+  Future<String> record(ResultsCompanion result, {List<TakenPhoto> photos = const []}) =>
       transaction(() async {
         await (delete(results)..where(
               (one) =>
@@ -147,7 +152,13 @@ class PhoneStore extends _$PhoneStore {
             ),
           );
         }
+        return requestId;
       });
+
+  Future<void> locateResult(String requestId, Place place) =>
+      (update(results)..where((one) => one.requestId.equals(requestId))).write(
+        ResultsCompanion(lat: Value(place.lat), lng: Value(place.lng)),
+      );
 
   /// صورة عرف السيرفر رقمها ولا نتيجة معها، فتُرفع الآن
   Future<void> keepPhoto(String courierId, String number, String id, TakenPhoto photo) =>

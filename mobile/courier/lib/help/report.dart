@@ -8,7 +8,7 @@ import '../day/day_sync.dart';
 import '../session/session.dart';
 import '../store/kept_reports.dart';
 import '../store/phone_store.dart';
-import 'location.dart';
+import '../location.dart';
 import 'my_report.dart';
 
 /// يُحفظ ويُرسل فوراً، والموقع يلحقه عندما يُعرف
@@ -33,7 +33,7 @@ class Reporter {
     );
     final sent = sync.now();
     if (isUrgentReport(kind)) {
-      final here = await _ref.read(locateProvider)();
+      final here = await _ref.read(locateProvider)(const Duration(seconds: 15));
       if (here != null) {
         await store.locateReport(requestId, lat: here.lat, lng: here.lng);
         if (_ref.mounted) await sync.now();

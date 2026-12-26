@@ -5,13 +5,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../help/my_report.dart';
 import '../help/report_status.dart';
+import '../location.dart';
 import '../store/phone_store.dart';
 import 'day_sync.dart';
 import 'work_day.dart';
 
 /// ما يحتاجه الآن فوق القائمة: ما رُفض، ثم ما تغير، ثم طلبات المبلغ
-List<Widget> waitingCards(WorkDay day) => [
+List<Widget> waitingCards(WorkDay day, {required bool isLocationBlocked}) => [
   if (day.reports.where((one) => one.isUrgent).firstOrNull case final report?) _ReportCard(report),
+  if (isLocationBlocked) const _LocationCard(),
   for (final result in day.results)
     if (result.outcome == ResultOutcome.again || result.outcome == ResultOutcome.supervisor)
       _RefusedCard(result),
@@ -63,6 +65,42 @@ class _ReportCard extends StatelessWidget {
     children: [
       Text(report.kind.label, style: Texts.small),
       ReportStatus(report),
+    ],
+  );
+}
+
+/// بلا موقع يُسأل عن كل تسليم، ومال بعض التجار ينتظر نقده
+class _LocationCard extends ConsumerStatefulWidget {
+  const _LocationCard();
+
+  @override
+  ConsumerState<_LocationCard> createState() => _LocationCardState();
+}
+
+class _LocationCardState extends ConsumerState<_LocationCard> {
+  late final AppLifecycleListener _back = AppLifecycleListener(
+    onResume: () => ref.invalidate(locationBlockedProvider),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _back;
+  }
+
+  @override
+  void dispose() {
+    _back.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const AppCard(
+    tone: CardTone.waiting,
+    children: [
+      Text('الموقع مغلق في هاتفك', style: Texts.strong),
+      Text('كل تسليم يُسجل معه مكانه. بلا موقع يسألك المشرف عنه عند الإقفال.'),
+      AppButton('افتح الموقع', kind: ButtonKind.plain, onPressed: openLocationSettings),
     ],
   );
 }

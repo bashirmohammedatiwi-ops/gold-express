@@ -189,5 +189,7 @@ extension on RecordedResult {
     'reason': ?reason?.code,
     'postponedTo': ?postponedTo,
     'note': ?note,
+    'lat': ?lat,
+    'lng': ?lng,
   };
 }

@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../day/stop_rows.dart';
 import '../day/work_day.dart';
+import '../location.dart';
+import '../store/phone_store.dart';
 import 'back_card.dart';
 import 'change_card.dart';
 import 'proof_card.dart';
@@ -34,6 +36,8 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
   void initState() {
     super.initState();
     _settling;
+    // يبدأ البحث عن القمر عند الباب، فيكون جاهزاً عندما يسجل
+    unawaited(ref.read(locateProvider)(undoTime));
   }
 
   @override

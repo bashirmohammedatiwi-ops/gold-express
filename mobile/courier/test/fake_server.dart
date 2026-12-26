@@ -3,7 +3,7 @@ library;
 
 import 'dart:convert';
 
-import 'package:courier/help/location.dart';
+import 'package:courier/location.dart';
 import 'package:courier/scan/camera.dart';
 import 'package:courier/main.dart';
 import 'package:courier/store/phone_store.dart';
@@ -52,6 +52,7 @@ class Phone {
 
   /// null: لم يسمح بموقعه
   ({double lat, double lng})? here;
+  bool isLocationBlocked = false;
 
   /// ما أمام الكاميرا الآن
   String label = '';
@@ -101,7 +102,8 @@ class Phone {
       cameraProvider.overrideWithValue(
         (onCode) => TextButton(onPressed: () => onCode(label), child: const Text('الكاميرا')),
       ),
-      locateProvider.overrideWithValue(() async => here),
+      locateProvider.overrideWithValue((_) async => here),
+      locationBlockedProvider.overrideWith((ref) async => isLocationBlocked),
       takePhotoProvider.overrideWithValue((_) async => TakenPhoto(base64Decode(_pixel))),
       apiProvider.overrideWith(
         (ref) => Api(

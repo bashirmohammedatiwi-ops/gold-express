@@ -497,6 +497,24 @@ class $ResultsTable extends Results with TableInfo<$ResultsTable, RecordedResult
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _latMeta = const VerificationMeta('lat');
+  @override
+  late final GeneratedColumn<double> lat = GeneratedColumn<double>(
+    'lat',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lngMeta = const VerificationMeta('lng');
+  @override
+  late final GeneratedColumn<double> lng = GeneratedColumn<double>(
+    'lng',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<ResultOutcome?, String> outcome =
       GeneratedColumn<String>(
@@ -529,6 +547,8 @@ class $ResultsTable extends Results with TableInfo<$ResultsTable, RecordedResult
     reason,
     postponedTo,
     note,
+    lat,
+    lng,
     outcome,
     message,
   ];
@@ -599,6 +619,12 @@ class $ResultsTable extends Results with TableInfo<$ResultsTable, RecordedResult
     if (data.containsKey('note')) {
       context.handle(_noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
     }
+    if (data.containsKey('lat')) {
+      context.handle(_latMeta, lat.isAcceptableOrUnknown(data['lat']!, _latMeta));
+    }
+    if (data.containsKey('lng')) {
+      context.handle(_lngMeta, lng.isAcceptableOrUnknown(data['lng']!, _lngMeta));
+    }
     if (data.containsKey('message')) {
       context.handle(_messageMeta, message.isAcceptableOrUnknown(data['message']!, _messageMeta));
     }
@@ -648,6 +674,8 @@ class $ResultsTable extends Results with TableInfo<$ResultsTable, RecordedResult
         data['${effectivePrefix}postponed_to'],
       ),
       note: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}note']),
+      lat: attachedDatabase.typeMapping.read(DriftSqlType.double, data['${effectivePrefix}lat']),
+      lng: attachedDatabase.typeMapping.read(DriftSqlType.double, data['${effectivePrefix}lng']),
       outcome: $ResultsTable.$converteroutcomen.fromSql(
         attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}outcome']),
       ),
@@ -691,6 +719,10 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
   final String? postponedTo;
   final String? note;
 
+  /// أين كان عندما سجلها. يلحقها بلحظات، وقد لا يُعرف
+  final double? lat;
+  final double? lng;
+
   /// جواب السيرفر، أو null إذا لم تصله بعد
   final ResultOutcome? outcome;
   final String? message;
@@ -707,6 +739,8 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
     this.reason,
     this.postponedTo,
     this.note,
+    this.lat,
+    this.lng,
     this.outcome,
     this.message,
   });
@@ -737,6 +771,12 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    if (!nullToAbsent || lat != null) {
+      map['lat'] = Variable<double>(lat);
+    }
+    if (!nullToAbsent || lng != null) {
+      map['lng'] = Variable<double>(lng);
+    }
     if (!nullToAbsent || outcome != null) {
       map['outcome'] = Variable<String>($ResultsTable.$converteroutcomen.toSql(outcome));
     }
@@ -762,6 +802,8 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
       reason: reason == null && nullToAbsent ? const Value.absent() : Value(reason),
       postponedTo: postponedTo == null && nullToAbsent ? const Value.absent() : Value(postponedTo),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      lat: lat == null && nullToAbsent ? const Value.absent() : Value(lat),
+      lng: lng == null && nullToAbsent ? const Value.absent() : Value(lng),
       outcome: outcome == null && nullToAbsent ? const Value.absent() : Value(outcome),
       message: message == null && nullToAbsent ? const Value.absent() : Value(message),
     );
@@ -784,6 +826,8 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
       ),
       postponedTo: serializer.fromJson<String?>(json['postponedTo']),
       note: serializer.fromJson<String?>(json['note']),
+      lat: serializer.fromJson<double?>(json['lat']),
+      lng: serializer.fromJson<double?>(json['lng']),
       outcome: $ResultsTable.$converteroutcomen.fromJson(
         serializer.fromJson<String?>(json['outcome']),
       ),
@@ -806,6 +850,8 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
       'reason': serializer.toJson<String?>($ResultsTable.$converterreasonn.toJson(reason)),
       'postponedTo': serializer.toJson<String?>(postponedTo),
       'note': serializer.toJson<String?>(note),
+      'lat': serializer.toJson<double?>(lat),
+      'lng': serializer.toJson<double?>(lng),
       'outcome': serializer.toJson<String?>($ResultsTable.$converteroutcomen.toJson(outcome)),
       'message': serializer.toJson<String?>(message),
     };
@@ -824,6 +870,8 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
     Value<FailureReason?> reason = const Value.absent(),
     Value<String?> postponedTo = const Value.absent(),
     Value<String?> note = const Value.absent(),
+    Value<double?> lat = const Value.absent(),
+    Value<double?> lng = const Value.absent(),
     Value<ResultOutcome?> outcome = const Value.absent(),
     Value<String?> message = const Value.absent(),
   }) => RecordedResult(
@@ -839,6 +887,8 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
     reason: reason.present ? reason.value : this.reason,
     postponedTo: postponedTo.present ? postponedTo.value : this.postponedTo,
     note: note.present ? note.value : this.note,
+    lat: lat.present ? lat.value : this.lat,
+    lng: lng.present ? lng.value : this.lng,
     outcome: outcome.present ? outcome.value : this.outcome,
     message: message.present ? message.value : this.message,
   );
@@ -856,6 +906,8 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
       reason: data.reason.present ? data.reason.value : this.reason,
       postponedTo: data.postponedTo.present ? data.postponedTo.value : this.postponedTo,
       note: data.note.present ? data.note.value : this.note,
+      lat: data.lat.present ? data.lat.value : this.lat,
+      lng: data.lng.present ? data.lng.value : this.lng,
       outcome: data.outcome.present ? data.outcome.value : this.outcome,
       message: data.message.present ? data.message.value : this.message,
     );
@@ -876,6 +928,8 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
           ..write('reason: $reason, ')
           ..write('postponedTo: $postponedTo, ')
           ..write('note: $note, ')
+          ..write('lat: $lat, ')
+          ..write('lng: $lng, ')
           ..write('outcome: $outcome, ')
           ..write('message: $message')
           ..write(')'))
@@ -896,6 +950,8 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
     reason,
     postponedTo,
     note,
+    lat,
+    lng,
     outcome,
     message,
   );
@@ -915,6 +971,8 @@ class RecordedResult extends DataClass implements Insertable<RecordedResult> {
           other.reason == this.reason &&
           other.postponedTo == this.postponedTo &&
           other.note == this.note &&
+          other.lat == this.lat &&
+          other.lng == this.lng &&
           other.outcome == this.outcome &&
           other.message == this.message);
 }
@@ -932,6 +990,8 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
   final Value<FailureReason?> reason;
   final Value<String?> postponedTo;
   final Value<String?> note;
+  final Value<double?> lat;
+  final Value<double?> lng;
   final Value<ResultOutcome?> outcome;
   final Value<String?> message;
   const ResultsCompanion({
@@ -947,6 +1007,8 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
     this.reason = const Value.absent(),
     this.postponedTo = const Value.absent(),
     this.note = const Value.absent(),
+    this.lat = const Value.absent(),
+    this.lng = const Value.absent(),
     this.outcome = const Value.absent(),
     this.message = const Value.absent(),
   });
@@ -963,6 +1025,8 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
     this.reason = const Value.absent(),
     this.postponedTo = const Value.absent(),
     this.note = const Value.absent(),
+    this.lat = const Value.absent(),
+    this.lng = const Value.absent(),
     this.outcome = const Value.absent(),
     this.message = const Value.absent(),
   }) : requestId = Value(requestId),
@@ -984,6 +1048,8 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
     Expression<String>? reason,
     Expression<String>? postponedTo,
     Expression<String>? note,
+    Expression<double>? lat,
+    Expression<double>? lng,
     Expression<String>? outcome,
     Expression<String>? message,
   }) {
@@ -1000,6 +1066,8 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
       if (reason != null) 'reason': reason,
       if (postponedTo != null) 'postponed_to': postponedTo,
       if (note != null) 'note': note,
+      if (lat != null) 'lat': lat,
+      if (lng != null) 'lng': lng,
       if (outcome != null) 'outcome': outcome,
       if (message != null) 'message': message,
     });
@@ -1018,6 +1086,8 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
     Value<FailureReason?>? reason,
     Value<String?>? postponedTo,
     Value<String?>? note,
+    Value<double?>? lat,
+    Value<double?>? lng,
     Value<ResultOutcome?>? outcome,
     Value<String?>? message,
   }) {
@@ -1034,6 +1104,8 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
       reason: reason ?? this.reason,
       postponedTo: postponedTo ?? this.postponedTo,
       note: note ?? this.note,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
       outcome: outcome ?? this.outcome,
       message: message ?? this.message,
     );
@@ -1078,6 +1150,12 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (lat.present) {
+      map['lat'] = Variable<double>(lat.value);
+    }
+    if (lng.present) {
+      map['lng'] = Variable<double>(lng.value);
+    }
     if (outcome.present) {
       map['outcome'] = Variable<String>($ResultsTable.$converteroutcomen.toSql(outcome.value));
     }
@@ -1102,6 +1180,8 @@ class ResultsCompanion extends UpdateCompanion<RecordedResult> {
           ..write('reason: $reason, ')
           ..write('postponedTo: $postponedTo, ')
           ..write('note: $note, ')
+          ..write('lat: $lat, ')
+          ..write('lng: $lng, ')
           ..write('outcome: $outcome, ')
           ..write('message: $message')
           ..write(')'))
@@ -2431,6 +2511,8 @@ typedef $$ResultsTableCreateCompanionBuilder = ResultsCompanion Function({
   Value<FailureReason?> reason,
   Value<String?> postponedTo,
   Value<String?> note,
+  Value<double?> lat,
+  Value<double?> lng,
   Value<ResultOutcome?> outcome,
   Value<String?> message,
 });
@@ -2447,6 +2529,8 @@ typedef $$ResultsTableUpdateCompanionBuilder = ResultsCompanion Function({
   Value<FailureReason?> reason,
   Value<String?> postponedTo,
   Value<String?> note,
+  Value<double?> lat,
+  Value<double?> lng,
   Value<ResultOutcome?> outcome,
   Value<String?> message,
 });
@@ -2500,6 +2584,12 @@ class $$ResultsTableFilterComposer extends Composer<_$PhoneStore, $ResultsTable>
 
   ColumnFilters<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get lat =>
+      $composableBuilder(column: $table.lat, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get lng =>
+      $composableBuilder(column: $table.lng, builder: (column) => ColumnFilters(column));
 
   ColumnWithTypeConverterFilters<ResultOutcome?, ResultOutcome, String> get outcome =>
       $composableBuilder(
@@ -2557,6 +2647,12 @@ class $$ResultsTableOrderingComposer extends Composer<_$PhoneStore, $ResultsTabl
   ColumnOrderings<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<double> get lat =>
+      $composableBuilder(column: $table.lat, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get lng =>
+      $composableBuilder(column: $table.lng, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get outcome =>
       $composableBuilder(column: $table.outcome, builder: (column) => ColumnOrderings(column));
 
@@ -2607,6 +2703,12 @@ class $$ResultsTableAnnotationComposer extends Composer<_$PhoneStore, $ResultsTa
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
 
+  GeneratedColumn<double> get lat =>
+      $composableBuilder(column: $table.lat, builder: (column) => column);
+
+  GeneratedColumn<double> get lng =>
+      $composableBuilder(column: $table.lng, builder: (column) => column);
+
   GeneratedColumnWithTypeConverter<ResultOutcome?, String> get outcome =>
       $composableBuilder(column: $table.outcome, builder: (column) => column);
 
@@ -2652,6 +2754,8 @@ class $$ResultsTableTableManager
                 Value<FailureReason?> reason = const Value.absent(),
                 Value<String?> postponedTo = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<double?> lat = const Value.absent(),
+                Value<double?> lng = const Value.absent(),
                 Value<ResultOutcome?> outcome = const Value.absent(),
                 Value<String?> message = const Value.absent(),
               }) => ResultsCompanion(
@@ -2667,6 +2771,8 @@ class $$ResultsTableTableManager
                 reason: reason,
                 postponedTo: postponedTo,
                 note: note,
+                lat: lat,
+                lng: lng,
                 outcome: outcome,
                 message: message,
               ),
@@ -2684,6 +2790,8 @@ class $$ResultsTableTableManager
                 Value<FailureReason?> reason = const Value.absent(),
                 Value<String?> postponedTo = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<double?> lat = const Value.absent(),
+                Value<double?> lng = const Value.absent(),
                 Value<ResultOutcome?> outcome = const Value.absent(),
                 Value<String?> message = const Value.absent(),
               }) => ResultsCompanion.insert(
@@ -2699,6 +2807,8 @@ class $$ResultsTableTableManager
                 reason: reason,
                 postponedTo: postponedTo,
                 note: note,
+                lat: lat,
+                lng: lng,
                 outcome: outcome,
                 message: message,
               ),

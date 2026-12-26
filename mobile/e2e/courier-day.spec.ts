@@ -8,7 +8,7 @@ import {
   supervisorAnswers,
   supervisorCloses,
 } from "./office.ts";
-import { COURIER, deliveryCode, Phone } from "./phone.ts";
+import { COURIER, deliveryCode, HERE, Phone } from "./phone.ts";
 
 const COURIER_APP = "http://localhost:3100/";
 /** الزر الجديد لا يعمل في ثانيته الأولى */
@@ -57,7 +57,10 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   await courier.tap(/^لا يرد$/);
   await expect(courier.page.getByLabel(/^لا يرد، /)).toBeVisible();
   await courier.page.context().setOffline(false);
-  const answers = await (await sent).json();
+  const response = await sent;
+  const where = { lat: HERE.latitude, lng: HERE.longitude };
+  expect(response.request().postDataJSON().results[0]).toMatchObject(where);
+  const answers = await response.json();
   expect(answers[0]).toMatchObject({ outcome: "saved" });
   await courier.back();
   await expect(courier.page.getByText(/^سُلّمت 1، لم تُسلَّم 1/)).toBeVisible();
@@ -201,8 +204,6 @@ test("المساعدة: بلاغ خطر بموقعه، ورد المشرف في 
 }) => {
   const courier = await Phone.open(browser, COURIER, COURIER_APP);
   await courier.enter();
-  await courier.page.context().grantPermissions(["geolocation"]);
-  await courier.page.context().setGeolocation({ latitude: 32.02, longitude: 44.33 });
   await courier.tap("المساعدة");
   await courier.shot("courier-help");
   await courier.tap("حادث أو خطر عليّ");

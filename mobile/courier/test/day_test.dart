@@ -103,6 +103,26 @@ void main() {
     expect(find.text('50,000'), findsOneWidget);
   });
 
+  testWidgets('مع كل نتيجة مكانها، ومن أغلق الموقع يسجل ويعرف ما ينقصه', (tester) async {
+    final phone = await openDay(tester, day(two));
+    expect(find.text('الموقع مغلق في هاتفك'), findsNothing);
+    phone.here = (lat: 32.0, lng: 44.3);
+    await tester.tap(find.text('التالي: زهراء محمد'));
+    await tester.pumpAndSettle();
+    await press(tester, 'استلمت 50,000');
+    await passUndoTime(tester);
+    expect(phone.results.single, allOf(containsPair('lat', 32.0), containsPair('lng', 44.3)));
+    phone
+      ..here = null
+      ..isLocationBlocked = true;
+    await press(tester, 'استلمت 25,000');
+    await passUndoTime(tester);
+    expect(phone.results.last, isNot(contains('lat')));
+    await tester.tap(find.byTooltip('رجوع'));
+    await tester.pumpAndSettle();
+    expect(find.text('الموقع مغلق في هاتفك'), findsOneWidget);
+  });
+
   testWidgets('ضغطة سريعة على زر ظهر الآن لا تسجل شيئاً', (tester) async {
     final phone = await openDay(tester, day(two));
     await tester.tap(find.text('التالي: زهراء محمد'));

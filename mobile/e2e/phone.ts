@@ -32,6 +32,9 @@ export const deliveryCode = (): string =>
     .match(/\d{4}(?= رمز استلام)/g)
     ?.at(-1) ?? "";
 
+/** أين يقف حامل الهاتف */
+export const HERE = { latitude: 32.02, longitude: 44.33 };
+
 type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
 const known = new Map<string, Session>();
 
@@ -52,7 +55,7 @@ export class Phone {
     address = "/",
     { hasCamera = false } = {},
   ): Promise<Phone> {
-    const context = await browser.newContext();
+    const context = await browser.newContext({ geolocation: HERE, permissions: ["geolocation"] });
     const phone = new Phone(await context.newPage(), number);
     if (hasCamera) await phone.#pointsAtLabels();
     await phone.page.goto(address);

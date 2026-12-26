@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../location.dart';
 import '../merchants/errands.dart';
 import 'day_header.dart';
 import 'day_sync.dart';
@@ -59,7 +60,7 @@ class _VisitListState extends ConsumerState<VisitList> {
           ),
       ],
       children: [
-        ...waitingCards(day),
+        ...waitingCards(day, isLocationBlocked: ref.watch(locationBlockedProvider).value ?? false),
         ErrandsCard(day.server.errands),
         for (final MapEntry(key: name, value: stops) in areas.entries)
           AreaCard(
