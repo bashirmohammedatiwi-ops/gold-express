@@ -66,7 +66,8 @@ export function PayoutWork({ id, onDone }: { id: number; onDone: () => void }) {
       )}
       {payout.heldUntil && payout.actions.length > 0 && (
         <Notice tone="warn">
-          غيّر التاجر من يستلم ماله، فلا يخرج المبلغ قبل {formatMoment(payout.heldUntil)}.
+          غيّر التاجر من يستلم ماله أو رقم حسابه، فلا يخرج المبلغ قبل{" "}
+          {formatMoment(payout.heldUntil)}.
         </Notice>
       )}
       {payout.needsSecond && payout.status === "reviewed" && (

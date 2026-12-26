@@ -3,7 +3,9 @@ import {
   decisionBody,
   idParam,
   idText,
+  memberCodeBody,
   merchantMemberSchema,
+  newOwnerPhoneBody,
   phoneClashSchema,
   supportNoteBody,
   teamAddBody,
@@ -21,6 +23,7 @@ import { memberLoginRoutes } from "./member-login.routes.ts";
 import { MemberLogin } from "./member-login.ts";
 import { merchantTeamExports, ownTeamExports } from "./merchant-team.exports.ts";
 import { openCodesFor, stopForOwner, teamOfMerchant } from "./our-side.ts";
+import { OwnerPhone } from "./owner-phone.ts";
 import { decideClash, listClashes } from "./phone-clash.ts";
 import { phoneCodesFor } from "./phone-codes.ts";
 import { TeamService } from "./team.service.ts";
@@ -35,6 +38,7 @@ export const merchantTeamModule: Module = {
     const team = new TeamService(db, codes, events);
     background.add({ name: "idle_members", everyMs: HOUR, run: () => stopIdleMembers(db, events) });
     teamRoutes(app, team);
+    ownerPhoneRoutes(app, new OwnerPhone(db, codes));
     ownTeamExports(app, memberExporter, team);
     merchantTeamExports(app, exporter, db);
 
@@ -136,6 +140,26 @@ function teamRoutes(app: App, team: TeamService): void {
     { onRequest: owner, schema: { response: { 200: ok } } },
     async (request) => {
       await team.askForCode(memberOf(request), metaOf(request));
+      return done;
+    },
+  );
+}
+
+function ownerPhoneRoutes(app: App, phones: OwnerPhone): void {
+  const owner = allowMember("account.own");
+  app.post(
+    "/api/merchant-app/owner-phone/code",
+    { onRequest: owner, schema: { body: memberCodeBody, response: { 200: ok } } },
+    async (request) => {
+      await phones.askNew(memberOf(request), request.body.phone, metaOf(request));
+      return done;
+    },
+  );
+  app.put(
+    "/api/merchant-app/owner-phone",
+    { onRequest: owner, schema: { body: newOwnerPhoneBody, response: { 200: ok } } },
+    async (request) => {
+      await phones.change(memberOf(request), request.body, metaOf(request));
       return done;
     },
   );

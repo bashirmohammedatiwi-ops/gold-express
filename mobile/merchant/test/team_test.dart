@@ -165,4 +165,43 @@ void main() {
       await check();
     });
   }
+
+  testWidgets('صاحب الحساب ينقله إلى رقم آخر برمزين، والرمز الخطأ يُصحح في مكانه', (tester) async {
+    var isMoved = false;
+    final server = FakeServer({
+      'GET /me': (_) => isMoved ? const Refusal(401, 'unauthenticated', 'انتهت الجلسة') : me(),
+      'POST /owner-phone/code': (_) => {'ok': true},
+      'POST /owner-code': (_) => {'ok': true},
+      'PUT /owner-phone': (body) {
+        if (body['newCode'] != '222222') {
+          return const Refusal(422, 'invalid', 'خطأ', {'newCode': 'الرمز غير صحيح'});
+        }
+        isMoved = true;
+        return {'ok': true};
+      },
+    });
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('حسابي'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'انقل حسابك إلى رقم آخر');
+    await tester.enterText(find.byType(TextField), '07715550199');
+    await tap(tester, 'أرسل رمزاً إليه');
+    Future<void> confirm(String newCode) async {
+      await tester.enterText(find.byType(TextField), newCode);
+      await tap(tester, 'التالي');
+      await tester.enterText(find.byType(TextField).last, '333333');
+      await tap(tester, 'أوافق');
+    }
+
+    await confirm('111111');
+    expect(find.text('الرمز غير صحيح'), findsOneWidget);
+    await confirm('222222');
+    expect(server.lastTo('PUT /owner-phone'), {
+      'phone': '07715550199',
+      'newCode': '222222',
+      'code': '333333',
+    });
+    expect(find.text('كلمة السر'), findsOneWidget);
+  });
 }

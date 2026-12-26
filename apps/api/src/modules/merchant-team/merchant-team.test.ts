@@ -1,4 +1,4 @@
-import type { MemberMe, MerchantMember, PhoneClash, Team } from "@dahab/shared";
+import type { MemberMe, MerchantFile, MerchantMember, PhoneClash, Team } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
@@ -113,6 +113,77 @@ describe("الدخول", () => {
     const wrong = second === "123456" ? "654321" : "123456";
     for (let i = 0; i < 5; i++) expect((await set(wrong)).statusCode).toBe(422);
     expect((await set(second)).statusCode).toBe(422);
+  });
+
+  test("صاحب الحساب ينقله إلى رقم جديد برمزين، ويتوقف خروج ماله يوماً", async () => {
+    const old = phone();
+    const id = await merchant("متجر ينتقل", old);
+    const his = await app.join(old);
+    const fresh = phone();
+    const move = (over: object = {}, by = his) =>
+      by.call("PUT", "owner-phone", { phone: fresh, newCode: "000000", code: "000000", ...over });
+    await his.must("POST", "owner-phone/code", { phone: fresh });
+    expect(app.received.get(fresh)).toContain("متجر ينتقل");
+    const newCode = app.codeOf(fresh);
+    await his.must("POST", "owner-code");
+    const code = app.codeOf(old);
+    const other = (right: string) => (right === "111111" ? "222222" : "111111");
+    expect((await move({ newCode: other(newCode), code })).json().fields).toHaveProperty("newCode");
+    expect((await move({ newCode, code: other(code) })).json().fields).toHaveProperty("code");
+    // رمز طلبه غيره للرقم نفسه لا ينقل هذا الحساب، ورقم آخر لا يُثبته هذا الرمز
+    expect((await move({ phone: phone(), newCode, code })).statusCode).toBe(422);
+
+    expect((await move({ newCode, code })).statusCode).toBe(200);
+    expect((await his.call("GET", "me")).statusCode).toBe(401);
+    const file = await w.must<MerchantFile>(admin, "GET", `/api/merchants/${id}`);
+    expect(file.phone).toBe(fresh);
+    const held = await w.owner.query(
+      "select payouts_held_until > now() + interval '23 hours' as held from merchants where id = $1",
+      [id],
+    );
+    expect(held.rows).toEqual([{ held: true }]);
+
+    // بكلمته نفسها ورمز للجهاز، والرقم القديم لم يعد يفتحه
+    const login = { phone: fresh, password: app.PASSWORD };
+    const next = app.device();
+    expect(await next.must("POST", "auth/login", login)).toEqual({ needsCode: true });
+    await next.must("POST", "auth/login", { ...login, code: app.codeOf(fresh) });
+    expect((await next.must<MemberMe>("GET", "me")).current).toMatchObject({
+      ...{ merchantId: id, job: "owner" },
+    });
+    const before = app.device();
+    await before.must("POST", "auth/login", { phone: old, password: app.PASSWORD });
+    await before.must("POST", "auth/login", {
+      ...{ phone: old, password: app.PASSWORD, code: app.codeOf(old) },
+    });
+    expect((await before.must<MemberMe>("GET", "me")).places).toEqual([]);
+    await w.owner.query("delete from login_throttle where key like 'code:%'");
+  });
+
+  test("لا ينتقل الحساب إلى رقم تاجر آخر أو موظف عندنا، ولا ينقله موظفه", async () => {
+    const staff = await w.addPerson("courier", "branch", { branchId: w.najaf.id });
+    const [old, taken] = [phone(), phone()];
+    await merchant("متجر ثابت", old);
+    await merchant("متجر جاره", taken);
+    const his = await app.join(old);
+    for (const [to, status] of [
+      [taken, 409],
+      [staff.phone, 409],
+      [old, 422],
+    ] as const) {
+      await his.call("POST", "owner-phone/code", { phone: to });
+      const newCode = to === old ? "111111" : app.codeOf(to);
+      await his.must("POST", "owner-code");
+      const res = await his.call("PUT", "owner-phone", {
+        ...{ phone: to, newCode, code: app.codeOf(old) },
+      });
+      expect(res.statusCode).toBe(status);
+    }
+    expect((await his.must<MemberMe>("GET", "me")).phone).toBe(old);
+    expect((await manager.call("POST", "owner-phone/code", { phone: phone() })).statusCode).toBe(
+      403,
+    );
+    await w.owner.query("delete from login_throttle where key like 'code:%'");
   });
 
   test("كلمة جديدة تُخرجه من كل أجهزته", async () => {

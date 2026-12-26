@@ -46,7 +46,7 @@ class MoneyScreen extends ConsumerWidget {
                 OpenRequest(open, branchName: money.branchName, key: ValueKey(open.id)),
               if (money.destination.heldUntil case final until?)
                 Notice(
-                  'تغيّرت جهة الاستلام، فلا يخرج مال قبل ${formatMoment(until)}.',
+                  'تغيّرت جهة الاستلام أو رقم الحساب، فلا يخرج مال قبل ${formatMoment(until)}.',
                   tone: Tone.warn,
                 ),
               _Rest(money),

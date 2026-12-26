@@ -8,6 +8,7 @@ import '../session/place_screen.dart';
 import '../session/sign_out.dart';
 import '../tabs.dart';
 import '../team/work_text.dart';
+import 'new_phone_sheet.dart';
 
 /// حسابي: من أنا، وما أستطيع، وفريقي
 class AccountScreen extends ConsumerWidget {
@@ -27,7 +28,16 @@ class AccountScreen extends ConsumerWidget {
       onBack: Section.home.isFor(now) ? () => context.go(Section.home.path) : null,
       children: [
         AppCard.rows([
-          LineRow(label: 'هاتفك', title: me.phone),
+          if (now.can(MemberPower.accountOwn))
+            LineRow(
+              label: 'هاتفك',
+              title: me.phone,
+              note: 'انقل حسابك إلى رقم آخر',
+              onTap: () =>
+                  showSheet<void>(context, title: 'رقم جديد لحسابك', child: const NewPhoneSheet()),
+            )
+          else
+            LineRow(label: 'هاتفك', title: me.phone),
           if (now.job != MemberJob.owner)
             LineRow(label: 'متاجرك', title: storesText(now.allStores, now.stores)),
           if (now.can(MemberPower.teamManage))

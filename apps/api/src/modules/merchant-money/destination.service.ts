@@ -9,10 +9,7 @@ import { writeAudit } from "../../lib/audit.ts";
 import type { Member } from "../../lib/member.ts";
 import type { PhoneCodes } from "../merchant-team/phone-codes.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
-import { destinationOf } from "../payouts/payout-destination.ts";
-
-/** إذا غيّرها من سرق هاتفه، يبقى له يوم لينتبه */
-const HOLD_HOURS = 24;
+import { destinationOf, heldFromNow } from "../payouts/payout-destination.ts";
 
 export class DestinationService {
   readonly #db: Db;
@@ -42,7 +39,7 @@ export class DestinationService {
           .set({
             payoutMethod: method,
             payoutReceivers: names,
-            payoutsHeldUntil: new Date(Date.now() + HOLD_HOURS * 3_600_000),
+            payoutsHeldUntil: heldFromNow(),
           })
           .where(eq(merchants.id, merchantId)),
       );

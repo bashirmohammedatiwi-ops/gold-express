@@ -143,6 +143,7 @@ export const CODE_PURPOSES = [
   "owner_action",
   "shipment_change",
   "amount_change",
+  "new_phone",
 ] as const;
 
 /** رموز تصل الهاتف برسالة. آخر رمز لكل غرض هو الصالح وحده */

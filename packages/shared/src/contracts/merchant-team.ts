@@ -72,6 +72,12 @@ const work = {
 };
 /** رمز جديد على هاتف صاحب الحساب، لما لا يكفي له هاتف مفتوح */
 const ownerCode = phoneCode.optional();
+/** رقم جديد لصاحب الحساب: رمز وصل الجديد، ورمز وصل رقمه الآن */
+export const newOwnerPhoneBody = z.object({
+  phone: phoneSchema,
+  newCode: phoneCode,
+  code: phoneCode,
+});
 export const teamAddBody = z.object({
   ...work,
   fullName: text(120, 2),

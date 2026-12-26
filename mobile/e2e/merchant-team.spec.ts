@@ -73,3 +73,24 @@ test("تنزيل الفريق من التطبيق", async ({ browser }) => {
   await owner.tap(/^Excel/);
   expect((await file).suggestedFilename()).toMatch(/^الفريق.*\.xlsx$/);
 });
+
+// آخر اختبار: بعده لا يدخل صاحب الحساب برقمه الأول
+test("صاحب الحساب ينقله إلى رقم جديد، فيخرج ويدخل به", async ({ browser }) => {
+  const owner = await Phone.signedIn(browser, OWNER);
+  const fresh = "07821000099";
+  const next = await Phone.open(browser, fresh);
+  await owner.tap("حسابي");
+  await owner.tap(/انقل حسابك/);
+  await owner.write("رقمك الجديد", fresh);
+  await owner.shot("account-new-phone");
+  await owner.tap("أرسل رمزاً إليه");
+  await owner.write(`الرمز الذي وصل ${fresh}`, await next.nextCode());
+  await owner.shot("account-new-phone-code");
+  await owner.tap("التالي");
+  await owner.write("الرمز الذي وصل هاتفك الآن", await owner.nextCode());
+  await owner.shot("account-new-phone-confirm");
+  await owner.tap("أوافق");
+  await owner.sees("كلمة السر");
+  await next.signIn();
+  await next.sees("أزياء ليان النجف");
+});

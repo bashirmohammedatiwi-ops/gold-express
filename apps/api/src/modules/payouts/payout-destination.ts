@@ -6,6 +6,10 @@ import { merchants } from "../../db/schema/index.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 
+/** إذا غيّر جهة المال أو رقم الحساب من سرق هاتفه، يبقى لصاحبه يوم لينتبه */
+const HOLD_HOURS = 24;
+export const heldFromNow = () => new Date(Date.now() + HOLD_HOURS * 3_600_000);
+
 type Payee = { merchantId: number };
 
 /** من يستلم، ومتى يُسمح بخروج المال. يقرؤه من لا يرى ملف التاجر كله */
@@ -55,7 +59,7 @@ export async function assertMayLeave(tx: Tx, payee: Payee, receiverName?: string
     throw new AppError(
       409,
       "destination_new",
-      `غيّر التاجر جهة الاستلام، فلا يخرج مال قبل ${formatDateTime(heldUntil)}`,
+      `غيّر التاجر جهة الاستلام أو رقم حسابه، فلا يخرج مال قبل ${formatDateTime(heldUntil)}`,
     );
   }
   if (receiverName !== undefined) assertRegistered(receivers, receiverName);
