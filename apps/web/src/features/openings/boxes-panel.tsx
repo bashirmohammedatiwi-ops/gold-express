@@ -23,7 +23,7 @@ export function BoxesPanel({ opening }: { opening: Opening }) {
   const mayBook = me.scope === "company" && can(me, "openings.check");
   const mine = counts.find(({ userId }) => userId === me.id);
   return (
-    <Panel>
+    <Panel id="boxes">
       <PanelTitle
         aside={
           <>

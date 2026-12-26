@@ -41,7 +41,7 @@ export function FilesPanel({ opening }: { opening: Opening }) {
   const mayUpload = can(useMe(), "openings.prepare");
   const [shown, setShown] = useState<Shown>();
   return (
-    <Panel>
+    <Panel id="files">
       <PanelTitle>الملفات من النظام القديم</PanelTitle>
       <Rows>
         {OPENING_FILE_KINDS.map((kind) => {

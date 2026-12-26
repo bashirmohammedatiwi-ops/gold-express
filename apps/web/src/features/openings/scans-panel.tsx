@@ -24,7 +24,7 @@ export function ScansPanel({ opening }: { opening: Opening }) {
     (me.scope === "company" || can(me, "openings.prepare"));
   const isTooMany = isTooManyMissing(scans.missing, scans.inFile) && scans.scanned > 0;
   return (
-    <Panel>
+    <Panel id="scans">
       <PanelTitle>مسح القطع</PanelTitle>
       <div className="grid gap-4 px-5 pb-5">
         <Lines

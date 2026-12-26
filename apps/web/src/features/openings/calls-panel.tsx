@@ -38,7 +38,7 @@ export function CallsPanel({ opening: { id, calls } }: { opening: Opening }) {
   const [calling, setCalling] = useState<Call>();
   if (calls.length === 0) return null;
   return (
-    <Panel>
+    <Panel id="calls">
       <PanelTitle>اتصل بهؤلاء التجار</PanelTitle>
       <Rows>
         {calls.map((call) => (

@@ -1,7 +1,9 @@
 "use client";
 
 import { can, OFFICE_NUMBERS, type OfficeNumber, type Opening } from "@dahab/shared";
+import clsx from "clsx";
 import { useState } from "react";
+import { ChooseOption } from "@/components/choices";
 import {
   Badge,
   Button,
@@ -13,6 +15,7 @@ import {
   Notice,
   Panel,
   PanelTitle,
+  SelectField,
   TextArea,
   TextField,
 } from "@/components/ui";
@@ -24,20 +27,25 @@ import { AmountField } from "./amount-dialog";
 
 const CODES = Object.keys(OFFICE_NUMBERS) as OfficeNumber[];
 
+/** لمن المبلغ إذا كان الرقم موجباً، ثم إذا كان سالباً. فلا يكتب الموظف إشارة ولا يقرؤها */
+const SIDES: Record<OfficeNumber, readonly [plus: string, minus: string]> = {
+  merchants: ["للتجار عندنا", "لنا عند التجار"],
+  held: ["للفرع عند الإدارة", "للإدارة عند الفرع"],
+};
+export const directed = (code: OfficeNumber, amount: number): string =>
+  amount === 0 ? "صفر" : `${SIDES[code][amount > 0 ? 0 : 1]} ${formatNumber(Math.abs(amount))}`;
+
 /** رقمان من سجلات الإدارة يُقارنان بملفات الفرع. لولاهما لصدّقنا الملف وحده */
 export function FiguresPanel({ opening: { id, figures } }: { opening: Opening }) {
   const mayEnter = can(useMe(), "openings.check");
   const [entering, setEntering] = useState(false);
   const [explaining, setExplaining] = useState<OfficeNumber>();
   return (
-    <Panel>
+    <Panel id="figures">
       <PanelTitle
         aside={
-          mayEnter && (
-            <Button variant={figures ? "secondary" : "primary"} onClick={() => setEntering(true)}>
-              {figures ? "عدّل الأرقام" : "أدخل الأرقام"}
-            </Button>
-          )
+          // تُدخل مرة واحدة قبل أن تُرى أرقام الفرع، فلا تُعدّل بعدها
+          mayEnter && !figures && <Button onClick={() => setEntering(true)}>أدخل الأرقام</Button>
         }
       >
         أرقام الإدارة
@@ -51,7 +59,7 @@ export function FiguresPanel({ opening: { id, figures } }: { opening: Opening })
         {figures && (
           <>
             <Lines
-              items={CODES.map((code) => [OFFICE_NUMBERS[code], formatNumber(figures[code])])}
+              items={CODES.map((code) => [OFFICE_NUMBERS[code], directed(code, figures[code])])}
             />
             {!figures.hasOwnRecords && (
               <Notice tone="warn">
@@ -60,16 +68,22 @@ export function FiguresPanel({ opening: { id, figures } }: { opening: Opening })
             )}
             {figures.gaps.length === 0 && <Notice tone="good">مطابقة لملفات الفرع.</Notice>}
             {figures.gaps.map(({ code, batch, office, reason, document }) => (
-              <div key={code} className="grid gap-2 rounded-control border border-bad p-4">
+              <div
+                key={code}
+                className={clsx(
+                  "grid gap-2 rounded-control border p-4",
+                  reason ? "border-line" : "border-bad",
+                )}
+              >
                 <p className="flex flex-wrap items-center justify-between gap-2">
                   <b>{OFFICE_NUMBERS[code]}</b>
-                  <Badge tone={reason ? "warn" : "bad"}>
-                    الفرق {formatNumber(Math.abs(batch - office))}
+                  <Badge tone={reason ? "good" : "bad"}>
+                    {reason ? "مشروح، " : ""}الفرق {formatNumber(Math.abs(batch - office))}
                   </Badge>
                 </p>
                 <p className="text-muted">
-                  في ملفات الفرع <bdi dir="ltr">{formatNumber(batch)}</bdi>، وعند الإدارة{" "}
-                  <bdi dir="ltr">{formatNumber(office)}</bdi>
+                  في ملفات الفرع: {directed(code, batch)}. في سجلات الإدارة:{" "}
+                  {directed(code, office)}
                 </p>
                 {reason && (
                   <p className="wrap-anywhere">
@@ -90,7 +104,7 @@ export function FiguresPanel({ opening: { id, figures } }: { opening: Opening })
           </>
         )}
       </div>
-      {entering && <FiguresDialog id={id} figures={figures} onClose={() => setEntering(false)} />}
+      {entering && <FiguresDialog id={id} onClose={() => setEntering(false)} />}
       {explaining && (
         <GapDialog id={id} code={explaining} onClose={() => setExplaining(undefined)} />
       )}
@@ -98,22 +112,18 @@ export function FiguresPanel({ opening: { id, figures } }: { opening: Opening })
   );
 }
 
-function FiguresDialog({
-  id,
-  figures,
-  onClose,
-}: {
-  id: number;
-  figures: Opening["figures"];
-  onClose: () => void;
-}) {
-  const [hasOwnRecords, setOwnRecords] = useState(figures?.hasOwnRecords ?? true);
-  const save = useSave(({ merchants, held }: Record<string, string>) =>
-    api(`/openings/${id}/figures`, {
+const sideName = (code: OfficeNumber) => `${code}-side`;
+
+function FiguresDialog({ id, onClose }: { id: number; onClose: () => void }) {
+  const [hasOwnRecords, setOwnRecords] = useState(true);
+  const save = useSave((fields: Record<string, string>) => {
+    const signed = (code: OfficeNumber) =>
+      fields[sideName(code)] === "minus" ? 0 - Number(fields[code]) : Number(fields[code]);
+    return api(`/openings/${id}/figures`, {
       method: "PUT",
-      body: { merchants: Number(merchants), held: Number(held), hasOwnRecords },
-    }),
-  );
+      body: { merchants: signed("merchants"), held: signed("held"), hasOwnRecords },
+    });
+  });
   const errors = fieldErrors(save.error);
   return (
     <Dialog
@@ -126,14 +136,15 @@ function FiguresDialog({
         className="grid gap-4"
       >
         {CODES.map((code) => (
-          <AmountField
-            key={code}
-            label={`${OFFICE_NUMBERS[code]}، د.ع`}
-            name={code}
-            defaultValue={figures?.[code]}
-            error={errors[code]}
-            hint="اكتبه سالباً إذا كان بالعكس"
-          />
+          <fieldset key={code} className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+            <legend className="mb-2 font-bold">{OFFICE_NUMBERS[code]}</legend>
+            <SelectField label="لمن المبلغ؟" name={sideName(code)} required defaultValue="">
+              <ChooseOption />
+              <option value="plus">{SIDES[code][0]}</option>
+              <option value="minus">{SIDES[code][1]}</option>
+            </SelectField>
+            <AmountField label="المبلغ، د.ع" name={code} min={0} error={errors[code]} />
+          </fieldset>
         ))}
         <CheckLine checked={hasOwnRecords} onChange={setOwnRecords}>
           هذه الأرقام من سجل عندنا، لا من الفرع

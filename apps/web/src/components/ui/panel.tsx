@@ -2,17 +2,23 @@ import clsx from "clsx";
 import type { ReactNode } from "react";
 
 export function Panel({
+  id,
   className,
   waiting = false,
   children,
 }: {
+  /** يُنزل إليها من رابط في الصفحة نفسها */
+  id?: string;
   className?: string | undefined;
   /** إطار ذهبي للبطاقة التي تنتظر فعلاً الآن */
   waiting?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className={clsx("card min-w-0", waiting && "border-gold!", className)}>
+    <section
+      id={id}
+      className={clsx("card min-w-0", id && "scroll-mt-5", waiting && "border-gold!", className)}
+    >
       {children}
     </section>
   );

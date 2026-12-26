@@ -4,10 +4,19 @@ import { can, type Opening, type OpeningCheckCode } from "@dahab/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
-import { Button, CheckLine, Dialog, FormActions, FormError, WorkPanel } from "@/components/ui";
+import {
+  Button,
+  CheckLine,
+  Dialog,
+  FormActions,
+  FormError,
+  Lines,
+  WorkPanel,
+} from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
+import { directed } from "./figures-panel";
 
 /** ما يصح قبل توقيع المدير. أرقام الإدارة واتصالاتها تأتي بعده */
 const BEFORE_SIGNING: readonly OpeningCheckCode[] = ["files", "merchants"];
@@ -67,15 +76,16 @@ function SignPanel({ opening: { id, checks, counts } }: { opening: Opening }) {
 }
 
 function ApprovePanel({ opening }: { opening: Opening }) {
-  const { id, checks, branchName, scans } = opening;
+  const { id, checks, branchName, scans, files, figures } = opening;
   const [asking, setAsking] = useState(false);
   const approve = useSave(() => api(`/openings/${id}/approve`, { method: "POST" }));
   const left = checks.filter(({ isOk }) => !isOk).length;
+  const merchants = files.find(({ kind }) => kind === "merchants")?.rows ?? 0;
   return (
     <WorkPanel
       actions={
         <Button size="main" variant="gold" disabled={left > 0} onClick={() => setAsking(true)}>
-          وافق على النقل
+          {`وافق، وينقل ${branchName} الآن`}
         </Button>
       }
       more={<RemoveButton opening={opening} />}
@@ -83,9 +93,18 @@ function ApprovePanel({ opening }: { opening: Opening }) {
       <h2 className="text-lg">موافقة الإدارة</h2>
       <p>
         {left > 0
-          ? `بقي ${formatNumber(left)} من الخطوات أعلاه. الزر يعمل حين تتم كلها.`
-          : "تمت كل الخطوات. بعد موافقتك تدخل الأرصدة في الدفتر، ويعمل الفرع على الجديد."}
+          ? `بقي ${formatNumber(left)} من الخطوات. الزر يعمل حين تتم كلها.`
+          : "بعد موافقتك تدخل الأرصدة في الدفتر، ويعمل الفرع على الجديد."}
       </p>
+      {figures && (
+        <Lines
+          items={[
+            ["الشحنات", formatNumber(scans.inFile)],
+            ["التجار", formatNumber(merchants)],
+            ["مجموع الأرصدة", directed("merchants", movedOf(figures))],
+          ]}
+        />
+      )}
       {asking && (
         <Dialog
           title={`نقل ${branchName} إلى الجديد`}
@@ -110,6 +129,10 @@ function ApprovePanel({ opening }: { opening: Opening }) {
     </WorkPanel>
   );
 }
+
+/** ما يدخل الدفتر هو رقم الملفات. ورقم الإدارة هو نفسه إذا لم يكن بينهما فرق */
+const movedOf = ({ merchants, gaps }: NonNullable<Opening["figures"]>): number =>
+  gaps.find(({ code }) => code === "merchants")?.batch ?? merchants;
 
 /** قبل الموافقة لا أثر لها في الدفتر، فتُمحى ليُبدأ من جديد */
 function RemoveButton({ opening: { id, branchName } }: { opening: Opening }) {

@@ -182,8 +182,12 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
 
   await treasurer.getByRole("button", { name: "أدخل الأرقام" }).click();
   const figures = treasurer.getByRole("dialog");
-  await figures.getByLabel(/^ما لتجار الفرع/).fill("200000");
-  await figures.getByLabel(/^مال تجار الفرع الموجود/).fill("-90000");
+  const merchants = figures.getByRole("group", { name: /^ما لتجار الفرع/ });
+  await merchants.getByLabel("لمن المبلغ؟").selectOption({ label: "للتجار عندنا" });
+  await merchants.getByLabel("المبلغ، د.ع").fill("200000");
+  const held = figures.getByRole("group", { name: /^مال تجار الفرع الموجود/ });
+  await held.getByLabel("لمن المبلغ؟").selectOption({ label: "للإدارة عند الفرع" });
+  await held.getByLabel("المبلغ، د.ع").fill("90000");
   await shot(treasurer, "opening-figures");
   await figures.getByRole("button", { name: "احفظ الأرقام" }).click();
   await treasurer.getByRole("button", { name: "اكتب سبب الفرق" }).click();
@@ -208,7 +212,7 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
   await admin.goto(treasurer.url());
   await expect(admin.getByText("7 من 7")).toBeVisible();
   await shot(admin, "opening-approve", true);
-  await admin.getByRole("button", { name: "وافق على النقل" }).click();
+  await admin.getByRole("button", { name: /^وافق، وينقل/ }).click();
   await admin.getByRole("button", { name: "أوافق" }).click();
   await expect(admin.getByText(`انتقل ${BRANCH} إلى النظام الجديد`)).toBeVisible();
   await shot(admin, "opening-done");
