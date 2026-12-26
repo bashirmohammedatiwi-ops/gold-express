@@ -109,7 +109,7 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
                 title={`${area.areaName} ${formatNumber(area.count - area.unplanned)}`}
                 detail={area.planned
                   .map(({ courierName, count, overCash }) =>
-                    [`${courierName} ${formatNumber(count)}`, overCash && "فوق حد نقده"]
+                    [`${courierName} ${formatNumber(count)}`, overCash && "(فوق حد نقده)"]
                       .filter(Boolean)
                       .join(" "),
                   )

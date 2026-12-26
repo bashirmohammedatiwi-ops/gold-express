@@ -111,6 +111,25 @@ test("المشرف يوزع بضغطة، ثم يغيّر المندوب", async 
   await shot(page, "dispatch-move");
 });
 
+test("مندوب وصل حد نقده: يراه المشرف قبل أن يعطيه", async ({ page }) => {
+  // الوصول إلى الحد يحتاج مئة تسليم، فيُكتب في جواب السيرفر نفسه
+  await page.route("**/api/dispatch?*", async (route) => {
+    const board = await (await route.fetch()).json();
+    const [area] = board.areas;
+    const [courier] = area.candidates;
+    courier.cashFull = true;
+    area.unplanned = Math.max(1, area.unplanned);
+    area.count += 2;
+    area.planned = [{ ...courier, count: 2, overCash: true }];
+    board.unplanned = Math.max(1, board.unplanned);
+    await route.fulfill({ json: board });
+  });
+  await page.goto("/dispatch");
+  await expect(page.getByText("وصل حد نقده").first()).toBeVisible();
+  await expect(page.getByText("فوق حد نقده").first()).toBeVisible();
+  await shot(page, "dispatch-cash-limit");
+});
+
 test("تسليم وصل من هاتف المندوب ولم تقبله الشحنة، يحسمه المشرف بما عرفه", async ({
   page,
   playwright,
