@@ -2,6 +2,7 @@
 
 import {
   can,
+  counted,
   OPENING_CHECKS,
   OPENING_STATUS_LABELS,
   type Opening,
@@ -21,7 +22,7 @@ import {
   Row,
   Rows,
 } from "@/components/ui";
-import { formatMoment, formatNumber } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
 import { MOVES_BRANCHES } from "@/lib/nav-tabs";
 import { openingQuery } from "@/lib/opening-queries";
 import { useMe } from "@/lib/queries";
@@ -127,7 +128,7 @@ function StepsPanel({ opening: { checks }, places }: { opening: Opening; places:
           <Row
             key={code}
             mark={<Dot tone="warn" />}
-            title={OPENING_CHECKS[code]}
+            title={OPENING_CHECKS[code].todo}
             detail={detail}
             href={places[code]}
           />
@@ -139,7 +140,7 @@ function StepsPanel({ opening: { checks }, places }: { opening: Opening; places:
             {done.map(({ code }) => (
               <p key={code} className="flex items-center gap-3">
                 <Dot tone="good" />
-                {OPENING_CHECKS[code]}
+                {OPENING_CHECKS[code].done}
               </p>
             ))}
           </More>
@@ -161,7 +162,7 @@ function Ended({ opening }: { opening: Opening }) {
       <Panel className="flex flex-col items-start gap-4 p-5">
         <p className="text-lg">
           انتقل {branchName} إلى النظام الجديد{approvedAt && `، ${formatMoment(approvedAt)}`}. دخلت
-          معه {formatNumber(scans.inFile)} شحنة. وافق عليه {approvedByName}.
+          معه {counted(scans.inFile, "shipment")}. وافق عليه {approvedByName}.
         </p>
         <ButtonLink href={`/old-balances?branchId=${branchId}`}>
           كشوف التجار وتصحيح الأرصدة

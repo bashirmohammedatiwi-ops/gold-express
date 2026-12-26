@@ -72,7 +72,7 @@ function assertReady(state: OpeningState): void {
   const checks = checksOf(state);
   const codes = Object.keys(OPENING_CHECKS) as OpeningCheckCode[];
   const left = codes.find((code) => !checks[code].isOk);
-  if (left) throw notReady(`${OPENING_CHECKS[left]}: ${checks[left].detail}`);
+  if (left) throw notReady(`${OPENING_CHECKS[left].todo}: ${checks[left].detail}`);
 }
 
 interface Entered {

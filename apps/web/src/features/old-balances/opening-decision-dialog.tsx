@@ -38,6 +38,15 @@ const EFFECTS: Record<OpeningDecision, string> = {
   was_paid: "يُخصم ثمنها من رصيده، فلا يُدفع له مرتين. وتُغلق القضية.",
 };
 
+/** الزر يقول ما سيحدث بعده */
+const CONFIRM: Record<OpeningDecision, string> = {
+  objection: "سجّل ما قبلته",
+  delivered: "أثبت تسليمها",
+  never_delivered: "أدخلها المخزن",
+  not_paid: "ادفع ثمنها له",
+  was_paid: "اخصمها من رصيده",
+};
+
 export function OpeningDecisionDialog({
   caseId,
   opening,
@@ -71,7 +80,7 @@ export function OpeningDecisionDialog({
         <div className="col-span-full">
           <TextArea label="السبب" name="note" required error={errors.note} />
         </div>
-        <FormActions save={save} label="أؤكد" onCancel={onClose} />
+        <FormActions save={save} label={CONFIRM[decision]} onCancel={onClose} />
       </form>
     </Dialog>
   );

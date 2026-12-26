@@ -1,5 +1,11 @@
 /** أين وصلت الدفعة: مجاميعها، والغائب، ومن تتصل بهم الإدارة، وما بقي قبل الموافقة. يُقرأ بصلاحية النظام */
-import { isTooManyMissing, type OpeningCheckCode, officeGaps } from "@dahab/shared";
+import {
+  counted,
+  isTooManyMissing,
+  OPENING_NEEDED_FILES,
+  type OpeningCheckCode,
+  officeGaps,
+} from "@dahab/shared";
 import { asc, eq, sql } from "drizzle-orm";
 import { onlyRow, type Tx } from "../../db/client.ts";
 import { openingCounts, openingDebts, openingFiles } from "../../db/schema/index.ts";
@@ -150,14 +156,13 @@ async function callsOf(tx: Tx, opening: OpeningRecord): Promise<SampleCall[]> {
   return rows.map((row) => ({ ...row, amount: Number(row.amount) }));
 }
 
-const NEEDED = ["merchants", "shipments", "dues"] as const;
 const FINE = { isOk: true, detail: null };
 const wrong = (detail: string) => ({ isOk: false, detail });
 
 /** أسطر ما قبل الموافقة. كلها يجب أن تصح، والتفصيل يقول ما بقي */
 export function checksOf(state: OpeningState) {
   const { opening, files, counts, scans, gaps, calls } = state;
-  const isUploaded = NEEDED.every((kind) => files.some((file) => file.kind === kind));
+  const isUploaded = OPENING_NEEDED_FILES.every((kind) => files.some((file) => file.kind === kind));
   const refused = files.reduce((sum, file) => sum + file.refused, 0);
   const uncounted = counts.filter(
     (c) => !c.isCourier && (c.witnessId === null || c.booked === null),
@@ -170,11 +175,11 @@ export function checksOf(state: OpeningState) {
     files: !isUploaded
       ? wrong("ارفع ملف التجار، والشحنات المفتوحة، وما للتاجر وما عليه")
       : refused > 0
-        ? wrong(`${refused} سطر مرفوض`)
+        ? wrong(`المرفوض: ${counted(refused, "line")}`)
         : FINE,
     merchants: state.newMerchants > 0 ? wrong(`${state.newMerchants} بلا حساب`) : FINE,
     scanned: isStopped
-      ? wrong(`لم تُمسح ${scans.missing} شحنة. الإدارة تقرر أن يكمل النقل أو يتأجل`)
+      ? wrong(`لم تُمسح ${counted(scans.missing, "shipment")}. الإدارة تقرر أن يكمل النقل أو يتأجل`)
       : { isOk: true, detail: scans.missing > 0 ? `${scans.missing} تُفتح لها قضية فقدان` : null },
     counted:
       counts.every(({ isCourier }) => isCourier) || uncounted.length > 0
@@ -184,10 +189,10 @@ export function checksOf(state: OpeningState) {
       opening.figuresBy === null
         ? wrong("لم تدخل الإدارة أرقامها")
         : unexplained.length > 0
-          ? wrong(`${unexplained.length} فرق بلا سبب ووثيقة`)
+          ? wrong(`${counted(unexplained.length, "gap")} بلا سبب ووثيقة`)
           : FINE,
-    calls: uncalled.length > 0 ? wrong(`بقي ${uncalled.length} اتصال`) : FINE,
-    signed: opening.signedBy === null ? wrong("لم يوقّعها مدير الفرع") : FINE,
+    calls: uncalled.length > 0 ? wrong(`بقي ${counted(uncalled.length, "call")}`) : FINE,
+    signed: opening.signedBy === null ? wrong("يؤكد أن لا نقد في الطريق، ثم يوقّع") : FINE,
   };
   return checks;
 }

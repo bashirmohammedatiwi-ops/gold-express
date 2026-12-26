@@ -96,15 +96,21 @@ export const openingSignBody = z.object({
   nothingOnTheWay: z.literal(true, "أكّد أن لا نقد في الطريق"),
 });
 
-/** ما يجب أن يصح قبل زر الموافقة */
+/** ما يجب أن يصح قبل زر الموافقة: كعمل مطلوب ما دام باقياً، ثم كما صار بعد أن تم */
 export const OPENING_CHECKS = {
-  files: "كل سطر في الملفات صحيح",
-  merchants: "كل تاجر في الملف له حساب",
-  scanned: "كل شحنة مُسحت، أو لها قضية فقدان",
-  counted: "كل صندوق عُدّ أمام شاهد، ومعه رقم الدفتر القديم",
-  figures: "أرقام الإدارة مطابقة، أو لكل فرق سبب ووثيقة",
-  calls: "اتصالات الإدارة بالتجار مسجلة",
-  signed: "وقّعها مدير الفرع",
+  files: { todo: "رفع الملفات وتصحيح أسطرها", done: "كل سطر في الملفات صحيح" },
+  merchants: { todo: "فتح حسابات التجار الذين في الملف", done: "كل تاجر في الملف له حساب" },
+  scanned: { todo: "قرار الإدارة في ما لم يُمسح", done: "كل شحنة مُسحت، أو لها قضية فقدان" },
+  counted: {
+    todo: "عدّ كل صندوق أمام شاهد، وكتابة رقم الدفتر القديم",
+    done: "كل صندوق عُدّ أمام شاهد، ومعه رقم الدفتر القديم",
+  },
+  figures: {
+    todo: "إدخال أرقام الإدارة، وسبب كل فرق ووثيقته",
+    done: "أرقام الإدارة مطابقة، أو لكل فرق سبب ووثيقة",
+  },
+  calls: { todo: "تسجيل اتصال الإدارة بالتجار", done: "اتصالات الإدارة بالتجار مسجلة" },
+  signed: { todo: "توقيع مدير الفرع", done: "وقّعها مدير الفرع" },
 } as const;
 export type OpeningCheckCode = keyof typeof OPENING_CHECKS;
 const CHECK_CODES = Object.keys(OPENING_CHECKS) as [OpeningCheckCode, ...OpeningCheckCode[]];

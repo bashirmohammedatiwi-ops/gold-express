@@ -2,8 +2,10 @@
 
 import {
   can,
+  counted,
   OPENING_FILE_KINDS,
   OPENING_FILE_LABELS,
+  OPENING_NEEDED_FILES,
   type Opening,
   type OpeningFileKind,
   type OpeningMerchants,
@@ -51,7 +53,11 @@ export function FilesPanel({ opening }: { opening: Opening }) {
               key={kind}
               mark={<Dot tone={toneOf(file)} />}
               title={OPENING_FILE_LABELS[kind]}
-              detail={file ? stateOf(file) : "لم يُرفع"}
+              detail={
+                file
+                  ? stateOf(file)
+                  : ABSENT[OPENING_NEEDED_FILES.includes(kind) ? "needed" : "optional"]
+              }
               aside={
                 <span className="flex flex-wrap justify-end gap-2">
                   {file && file.refused > 0 && (
@@ -72,6 +78,8 @@ export function FilesPanel({ opening }: { opening: Opening }) {
     </Panel>
   );
 }
+
+const ABSENT = { needed: "لم يُرفع", optional: "لا يوجد، والملف اختياري" };
 
 const isReadyForMerchants = ({ status, files }: Opening) =>
   status === "draft" &&
@@ -102,7 +110,7 @@ function ReviewPapers({ id }: { id: number }) {
 const toneOf = (file: OpeningFile | undefined) =>
   file ? (file.refused > 0 ? "bad" : "good") : "none";
 const stateOf = ({ rows, name, uploadedByName, uploadedAt }: OpeningFile) =>
-  `${formatNumber(rows)} سطر من ${name}. رفعه ${uploadedByName}، ${formatMoment(uploadedAt)}`;
+  `${counted(rows, "line")} من ${name}. رفعه ${uploadedByName}، ${formatMoment(uploadedAt)}`;
 
 function FileActions({
   id,
@@ -157,12 +165,12 @@ function NewMerchants({ opening: { id, newMerchants } }: { opening: Opening }) {
     <div className="grid gap-3 border-t border-line p-5">
       {newMerchants > 0 && (
         <p>
-          {formatNumber(newMerchants)} تاجر في الملف بلا حساب عندنا.
+          {counted(newMerchants, "merchant")} في الملف بلا حساب عندنا.
           {!mayCreate && " ينشئها مدير الفرع."}
         </p>
       )}
       {done && done.created > 0 && (
-        <Notice tone="good">أُنشئت {formatNumber(done.created)} حسابات.</Notice>
+        <Notice tone="good">الحسابات التي أُنشئت: {formatNumber(done.created)}.</Notice>
       )}
       {done && done.refused.length > 0 && (
         <Notice tone="bad">

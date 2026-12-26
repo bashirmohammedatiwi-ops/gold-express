@@ -177,6 +177,8 @@ const FILES = {
 
 export type OpeningFileKind = keyof typeof FILES;
 export const OPENING_FILE_KINDS = Object.keys(FILES) as [OpeningFileKind, ...OpeningFileKind[]];
+/** لا موافقة قبلها. الباقي قد لا يوجد عند الفرع أصلاً */
+export const OPENING_NEEDED_FILES: readonly OpeningFileKind[] = ["merchants", "shipments", "dues"];
 export const OPENING_FILE_LABELS = Object.fromEntries(
   OPENING_FILE_KINDS.map((kind) => [kind, FILES[kind].label]),
 ) as Record<OpeningFileKind, string>;
