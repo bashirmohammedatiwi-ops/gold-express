@@ -10,8 +10,8 @@ import { openCashCase } from "../cases/cash-cases.ts";
 import { saveChange } from "../changes/change-file.ts";
 import type { ChangeWriter } from "../changes/change-writer.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
-import { endAmount } from "./amount-file.ts";
-import { agreedBack } from "./comes-back.ts";
+import { type AmountRow, endAmount } from "./amount-file.ts";
+import { dropAgreements } from "./comes-back.ts";
 
 interface Collected {
   amount: number;
@@ -21,7 +21,8 @@ interface Collected {
 }
 
 /**
- * يُنادى قبل التسليم، والشحنة مقفلة. يرجعها بمبلغها الصحيح، ومعه ما زاد عند المندوب.
+ * يُنادى قبل التسليم، والشحنة مقفلة. يرجعها بمبلغها الصحيح، ومعه ما زاد عند المندوب،
+ * واتفاق سقط لأنه قال إنه لم يعلم به.
  * سلّم قبل التغيير: يعود المبلغ كما كان. سلّم بعده: حق التاجر على الجديد، والزيادة للزبون.
  */
 export async function settleCollected(
@@ -30,15 +31,15 @@ export async function settleCollected(
   row: ShipmentRow,
   { amount, happenedAt, knownAt }: Collected,
   changes: ChangeWriter,
-): Promise<{ row: ShipmentRow; extra: number }> {
-  if (amount === row.codAmount) return { row, extra: 0 };
+): Promise<{ row: ShipmentRow; extra: number; unheard: AmountRow | null }> {
+  const unheard = await dropAgreements(tx, row.id, knownAt);
+  if (amount === row.codAmount) return { row, extra: 0, unheard };
   const change = await lastAmountChange(tx, row.id);
   if (!change || Number(change.before) !== amount) throw differs();
   // وُوفق أن يأخذ الزبون قسماً، ولم يصل ذلك المندوب فسلّمها كلها: لا زيادة عنده لأحد
-  const tookWhole = (await agreedBack(tx, row.id)) && !(await agreedBack(tx, row.id, knownAt));
-  if (change.askedAt <= happenedAt && !tookWhole) {
+  if (change.askedAt <= happenedAt && !unheard) {
     if (amount < row.codAmount) throw differs();
-    return { row, extra: amount - row.codAmount };
+    return { row, extra: amount - row.codAmount, unheard };
   }
   const before = await changes.write(tx, { actor }, row, {
     kind: "amount",
@@ -53,7 +54,7 @@ export async function settleCollected(
     answeredByName: actor.fullName,
   });
   await dropApproval(tx, row, change.askedAt);
-  return { row: before, extra: 0 };
+  return { row: before, extra: 0, unheard };
 }
 
 /** بعد التسليم. الأمانة لا تبقى بلا قضية تنتهي بإعادتها للزبون */

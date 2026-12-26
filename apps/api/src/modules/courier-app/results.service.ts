@@ -2,7 +2,9 @@
  * نتائج المندوب من هاتفه، بترتيب ما سجلها. كل واحدة في معاملتها، فلا توقف مرفوضة ما بعدها.
  * ما لا تقبله حال الشحنة يُحفظ أمام المشرف ولا يضيع، وأهمه التسليم: فيه مال قُبض فعلاً.
  */
+import { randomUUID } from "node:crypto";
 import {
+  backText,
   type CourierResultAnswer,
   type CourierResultBody,
   type courierResultsBody,
@@ -14,6 +16,8 @@ import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
+import type { AmountRow } from "../amounts/amount-file.ts";
+import { comesBackOf } from "../amounts/comes-back.ts";
 import { keepExtra, settleCollected } from "../amounts/late-amount.ts";
 import type { ChangeWriter } from "../changes/change-writer.ts";
 import { hasTooManyUnplaced, keepUnplaced, unplacedMessage } from "../courier-days/unplaced.ts";
@@ -21,7 +25,7 @@ import { expectPhotos } from "../delivery-proof/shipment-photos.service.ts";
 import type { OfflineRecord } from "../shipments/operation-effects.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
-import { lockShipment } from "../shipments/shipment-row.ts";
+import { lockShipment, type ShipmentRow } from "../shipments/shipment-row.ts";
 
 /** لم تعد معه، أو انتهت. لا يصلحها هو من هاتفه */
 const NOT_HIS = new Set(["not_found", "not_holder", "wrong_status", "other_branch"]);
@@ -103,7 +107,8 @@ export class CourierResultsService {
     if (await claimRequest(tx, { actorId: actor.id }, { id: requestId, operation, number })) {
       return null;
     }
-    if (photos.length < shotsFor(rest.reason).length) {
+    // الصورة نفسها لا تُعد مرتين
+    if (new Set(photos).size < shotsFor(rest.reason).length) {
       throw new AppError(409, "needs_photos", "صوّرها أولاً، فقضيتها تُفتح على هذه الصور");
     }
     const row = await lockShipment(tx, actor, number);
@@ -121,10 +126,33 @@ export class CourierResultsService {
       const settled = await settleCollected(tx, actor, row, money, this.#changes);
       const after = await this.#operations.apply(tx, actor, settled.row, input);
       await keepExtra(tx, actor, after, settled.extra);
+      if (settled.unheard)
+        await tellUnheard(tx, actor, after, settled.unheard, collected, happenedAt);
     }
     await completeRequest(tx, requestId, row.id);
     return null;
   }
+}
+
+/**
+ * الهاتف وحده يقول إن الموافقة لم تصله، وقد يكون هو من طلبها. النتيجة محفوظة، ويسأل المشرف عنها
+ * قبل أن يُقفل يومه. بلا أرقام: يقرؤه أيضاً من سيعدّ نقده.
+ */
+async function tellUnheard(
+  tx: Tx,
+  actor: Actor,
+  row: ShipmentRow,
+  unheard: AmountRow,
+  collected: number,
+  happenedAt: Date,
+): Promise<void> {
+  const back = comesBackOf(unheard);
+  if (!back || actor.branchId === null) return;
+  await keepUnplaced(tx, actor, actor.branchId, {
+    ...{ requestId: randomUUID(), shipmentId: row.id, result: "deliver", collected },
+    ...{ note: null, happenedAt },
+    message: `وافق التاجر أن يرجع منها ${backText(back)}، وقال المندوب إنه لم يعلم فسلّمها كلها. اسأل الزبون ماذا أخذ وكم دفع`,
+  });
 }
 
 /** الشحنة قد تكون الآن في فرع لا يراه، فتُقرأ بصلاحية النظام. false لرقم لا نعرفه، ولمن تراكمت عنده */
