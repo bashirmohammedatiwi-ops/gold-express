@@ -49,6 +49,8 @@ export async function viewTracked(
   const [link] = await tx.select().from(trackingLinks).where(eq(trackingLinks.shipmentId, row.id));
   const daysOver = isOver ? daysBetween(isoDayOf(row.statusChangedAt), today) : null;
   const askedDay = isOnWay ? await waitingDay(tx, row.id) : null;
+  // موعد بعد اليوم له مندوبه، ومن معه الشحنة الآن لا يُتصل به عنه
+  const isPutOff = row.postponedTo !== null && row.postponedTo > today;
   const mayChoose = comesOn !== null && askedDay === null;
   const isHere = isDelivered(row.status);
   return {
@@ -66,7 +68,7 @@ export async function viewTracked(
     amount: row.codAmount,
     deliveredAt: isHere ? row.statusChangedAt.toISOString() : null,
     mayOpen: isOnWay ? row.allowOpen : null,
-    courier: courier && (await contactOf(tx, courier)),
+    courier: courier && !isPutOff ? await contactOf(tx, courier) : null,
     place: isOnWay ? (link?.placedAt ? "sent" : "ask") : null,
     days: mayChoose ? daysToChoose(await situationOf(tx, row), place, comesOn) : [],
     askedDay,

@@ -210,7 +210,8 @@ describe("ما يطلبه قبل الوصول", () => {
     await w.must(support, "POST", `/api/changes/${asked?.id}/decision`, {
       ...{ accept: true, note: "اتصلنا به" },
     });
-    expect(await open(number)).toMatchObject({ askedDay: null });
+    // مندوب اليوم لن يوصلها، فلا يتصل به
+    expect(await open(number)).toMatchObject({ askedDay: null, courier: null });
     expect((await w.get(number)).postponedTo).toBe(day);
   });
 
