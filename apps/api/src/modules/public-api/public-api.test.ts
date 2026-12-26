@@ -113,15 +113,15 @@ describe("الإنشاء", () => {
   });
 
   test("الدفعة: تُحفظ الصحيحة ويعود سبب كل مرفوضة بترتيبها", async () => {
-    const shipments = [order(), order({ phone: "1" }), order(), order({ province: "س" })];
+    const shipments = [order(), order({ phone: "1" }), order(), order({ province: "س" }), null];
     const { status, body } = await call<ApiBatch>("POST", "shipments", { shipments });
     expect(status).toBe(200);
-    expect(body).toMatchObject({ created: 2, refused: 2 });
+    expect(body).toMatchObject({ created: 2, refused: 3 });
     expect(body.results.map(({ error }) => error?.code ?? null)).toEqual([
-      ...[null, "invalid_phone", null, "unknown_province"],
+      ...[null, "invalid_phone", null, "unknown_province", "wrong_type"],
     ]);
     expect(body.results.map(({ reference }) => reference)).toEqual(
-      shipments.map(({ reference }) => reference),
+      shipments.map((one) => one?.reference ?? null),
     );
     const many = { shipments: Array.from({ length: 101 }, () => order()) };
     expect((await call<ApiErrorBody>("POST", "shipments", many)).body.error.code).toBe(

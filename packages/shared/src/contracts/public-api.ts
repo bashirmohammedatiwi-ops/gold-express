@@ -86,8 +86,9 @@ export type ApiShipmentInput = z.output<typeof apiShipmentBody>;
 export const API_BATCH = 100;
 /** كل شحنة تُفحص وحدها، فلا تفشل الدفعة كلها */
 export const apiBatchBody = z.object({
-  shipments: z.array(z.record(z.string(), z.unknown())).min(1).max(API_BATCH),
+  shipments: z.array(z.unknown()).min(1).max(API_BATCH),
 });
+export const apiBatchReference = z.object({ reference: z.string() });
 /** ما لا يُرسل لا يتغير */
 export const apiShipmentEditBody = z.object(changeable).partial();
 export type ApiShipmentEdit = z.output<typeof apiShipmentEditBody>;

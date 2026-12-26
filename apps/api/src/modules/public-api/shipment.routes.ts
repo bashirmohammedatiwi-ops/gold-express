@@ -3,6 +3,7 @@ import {
   type ApiBatch,
   type ApiShipmentInput,
   apiBatchBody,
+  apiBatchReference,
   apiBatchSchema,
   apiSearchQuery,
   apiSearchSchema,
@@ -24,6 +25,7 @@ import { type ApiGuard, keyOf } from "./api-guard.ts";
 import { ApiProblem, asProblem, bodyOf, problemOf } from "./api-problem.ts";
 import { warningsOf } from "./api-shipment-view.ts";
 import type { ApiShipments } from "./api-shipments.ts";
+import { BatchTurns } from "./batch-turns.ts";
 import { noteOf } from "./request-log.ts";
 
 interface Needs {
@@ -38,6 +40,7 @@ const AT_ONCE = 4;
 const BATCH_BYTES = 512 * 1024;
 
 export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipmentsOf }: Needs): void {
+  const turns = new BatchTurns();
   v1.post(
     "/shipments",
     {
@@ -77,13 +80,21 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
   async function createBatch(request: FastifyRequest, sent: object): Promise<ApiBatch> {
     const list = apiBatchBody.safeParse(sent);
     if (!list.success) throw new ApiProblem(422, "batch_size", "shipments");
+    const { shipments } = list.data;
+    return turns.run(keyOf(request).member.merchantId, () => saveBatch(request, shipments));
+  }
+
+  async function saveBatch(
+    request: FastifyRequest,
+    shipments: readonly unknown[],
+  ): Promise<ApiBatch> {
     const results: ApiBatch["results"] = [];
     let created = 0;
-    const waiting = [...list.data.shipments.entries()];
+    const waiting = [...shipments.entries()];
     const work = async () => {
       for (let next = waiting.shift(); next; next = waiting.shift()) {
         const [index, one] = next;
-        const reference = typeof one.reference === "string" ? one.reference : null;
+        const reference = referenceOf(one);
         try {
           const { isNew, shipment } = await createOne(request, one);
           if (isNew) created += 1;
@@ -171,9 +182,16 @@ const labelFile = {
 };
 
 function readShipment(sent: unknown): ApiShipmentInput {
+  if (typeof sent !== "object" || sent === null) throw new ApiProblem(422, "wrong_type");
   const read = apiShipmentBody.safeParse(sent);
   if (!read.success) throw problemOf(read.error.issues, sent);
   return read.data;
+}
+
+/** ليعرف أيها رُفضت، ولو كان ما أرسله غير صحيح */
+function referenceOf(sent: unknown): string | null {
+  const reference = apiBatchReference.safeParse(sent);
+  return reference.success ? reference.data.reference : null;
 }
 
 const KNOWN = new Set(Object.keys(apiShipmentBody.shape));
