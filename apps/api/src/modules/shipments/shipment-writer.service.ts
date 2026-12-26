@@ -2,14 +2,14 @@
 import type { quoteBody, Shipment, shipmentCreateBody, shipmentUpdateBody } from "@dahab/shared";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
-import { type Db, onlyRow } from "../../db/client.ts";
+import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { branches, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { changes } from "../../lib/audit.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { branchesInScope, merchantsInScope } from "../../lib/scope.ts";
-import { insertShipment, placeOf, senderOf } from "./new-shipment.ts";
+import { insertShipment, placeOf, type Sender, senderOf } from "./new-shipment.ts";
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
@@ -64,6 +64,10 @@ const movesTo = (row: ShipmentRow, to: ShipmentPatch): boolean =>
     (key) => to[key] !== undefined && to[key] !== row[key],
   );
 
+async function isInScope(tx: Tx, actor: Actor, branchId: number): Promise<boolean> {
+  return (await tx.$count(branches, and(eq(branches.id, branchId), branchesInScope(actor)))) > 0;
+}
+
 export class ShipmentWriter {
   readonly #db: Db;
   readonly #events: Pick<Events, "shipment">;
@@ -73,9 +77,19 @@ export class ShipmentWriter {
     this.#events = events;
   }
 
+  /** من يضيف شحنة يعمل في الفرع الذي تخرج منه. وللتاجر متجر في فرع آخر يراه ولا يضيف له */
+  async #sender(tx: Tx, actor: Actor, of: Pick<Sender, "merchantId" | "storeId">) {
+    const sender = await senderOf(tx, merchantsInScope(actor), of);
+    if (await isInScope(tx, actor, sender.originBranchId)) return sender;
+    throw invalidField(
+      sender.storeId === null ? "merchantId" : "storeId",
+      "شحناته تخرج من فرع آخر، ويضيفها ذلك الفرع أو الإدارة العامة",
+    );
+  }
+
   quote(actor: Actor, { merchantId, storeId, areaId }: z.output<typeof quoteBody>) {
     return this.#db.asActor(actor, async (tx) => {
-      const sender = await senderOf(tx, merchantsInScope(actor), { merchantId, storeId });
+      const sender = await this.#sender(tx, actor, { merchantId, storeId });
       const priced = await placeOf(tx, sender, areaId, null, new Date());
       return { fee: priced.fee, pricing: pricingOf(actor, priced) };
     });
@@ -91,7 +105,7 @@ export class ShipmentWriter {
       );
       if (existing) return viewShipment(tx, actor, existing);
 
-      const sender = await senderOf(tx, merchantsInScope(actor), fields);
+      const sender = await this.#sender(tx, actor, fields);
       const row = await insertShipment(tx, sender, fields, {
         actorId: actor.id,
         actorName: actor.fullName,
@@ -131,11 +145,7 @@ export class ShipmentWriter {
         if (mode !== "all" && row.areaId !== null) throw invalidField("areaId", "اختر المنطقة");
         Object.assign(patch, UNPRICED);
       } else if (areaId !== row.areaId || governorate !== row.governorate) {
-        const [origin] = await tx
-          .select({ id: branches.id })
-          .from(branches)
-          .where(and(eq(branches.id, row.originBranchId), branchesInScope(actor)));
-        if (!origin) {
+        if (!(await isInScope(tx, actor, row.originBranchId))) {
           throw new AppError(
             403,
             "origin_only",

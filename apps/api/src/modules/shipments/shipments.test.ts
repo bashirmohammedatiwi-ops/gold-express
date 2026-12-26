@@ -608,3 +608,29 @@ describe("المحطات", () => {
     expect(await ok(mosulManager, "GET", "/api/stations")).toEqual([]);
   });
 });
+
+test("متجر تاجره في فرع آخر: رسالة على الحقل لمن لا يعمل هناك، وفرعه والإدارة يضيفان له", async () => {
+  const merchant = await ok(admin, "POST", "/api/merchants", {
+    ...{ name: "تاجر بمتجرين", phone: "07804444444", branchId: w.najaf.id },
+    ...{ address: null, goodsType: null, allowOpen: false },
+  });
+  const inBasra = { name: "متجر البصرة", branchId: w.basra.id, address: null };
+  const store = await ok(admin, "POST", `/api/merchants/${merchant.id}/stores`, inBasra);
+  const sent = { merchantId: merchant.id, storeId: store.id };
+  const add = (cookie: string, over: object) =>
+    w.call(cookie, "POST", "/api/shipments", body({ ...sent, ...over }));
+
+  const refused = await add(najafOps, {});
+  expect(refused.statusCode).toBe(422);
+  expect(refused.json().fields).toHaveProperty("storeId");
+  const asked = { ...sent, areaId: basraArea };
+  expect((await w.call(najafOps, "POST", "/api/quotes", asked)).statusCode).toBe(422);
+  expect((await add(basraOps, {})).statusCode).toBe(201);
+  expect((await add(admin, {})).statusCode).toBe(201);
+
+  // توقف المتجر، فتخرج شحناته من فرع التاجر. فرع البصرة لا يضيفها
+  await ok(admin, "PATCH", `/api/stores/${store.id}`, { isActive: false });
+  const late = await add(basraOps, { storeId: null });
+  expect(late.statusCode).toBe(422);
+  expect(late.json().fields).toHaveProperty("merchantId");
+});

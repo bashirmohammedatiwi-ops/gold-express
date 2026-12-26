@@ -28,7 +28,7 @@ import { RecipientFields } from "@/features/shipments/recipient-fields";
 import { parcelOf, recipientOf, valuesOf } from "@/features/shipments/shipment-input";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
-import { merchantQuery, useSave } from "@/lib/queries";
+import { branchesQuery, merchantQuery, useSave } from "@/lib/queries";
 
 export default function NewShipmentPage() {
   const router = useRouter();
@@ -39,7 +39,10 @@ export default function NewShipmentPage() {
     ...merchantQuery(merchantId ?? 0),
     enabled: merchantId !== null,
   }).data;
-  const stores = merchant?.stores.filter((store) => store.isActive) ?? [];
+  const branches = useQuery(branchesQuery).data ?? [];
+  const active = merchant?.stores.filter((store) => store.isActive) ?? [];
+  // متجر في فرع آخر يضيف له ذلك الفرع
+  const stores = active.filter(({ branchId }) => branches.some(({ id }) => id === branchId));
   const [storeId, setStoreId] = useState("");
   const chooseMerchant = (next: Merchant | undefined) => {
     setMerchantId(next?.id ?? null);
@@ -113,7 +116,7 @@ export default function NewShipmentPage() {
               onChange={chooseMerchant}
               error={errors.merchantId && "اختر التاجر"}
             />
-            {stores.length > 0 && (
+            {active.length > 0 && (
               <SelectField
                 label="المتجر"
                 value={storeId}
@@ -124,6 +127,11 @@ export default function NewShipmentPage() {
                 <ChooseOption />
                 <NamedOptions items={stores} />
               </SelectField>
+            )}
+            {active.length > stores.length && branches.length > 0 && (
+              <p className="self-center text-muted">
+                له متاجر في فروع أخرى، وتلك الفروع تضيف شحناتها.
+              </p>
             )}
             <TextField
               label="رقم الوصل عند التاجر (اختياري)"
@@ -145,7 +153,7 @@ export default function NewShipmentPage() {
               errors={errors}
               customerOf={merchantId ?? undefined}
               sender={
-                merchantId === null || (stores.length > 0 && !storeId)
+                merchantId === null || (active.length > 0 && !storeId)
                   ? undefined
                   : { merchantId, storeId: numberOrNull(storeId) }
               }
