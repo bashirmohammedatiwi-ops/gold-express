@@ -131,7 +131,26 @@ export class Phone {
   async choosesPhoto(button: string | RegExp, file: string): Promise<void> {
     const choosing = this.page.waitForEvent("filechooser");
     await this.tap(button);
-    await (await choosing).setFiles(resolve("photos", file));
+    const buffer = await this.#shotOf(resolve("photos", file));
+    await (await choosing).setFiles({ name: file, mimeType: "image/jpeg", buffer });
+  }
+
+  /** السيرفر يرفض الصورة نفسها مرتين، فكل لقطة فيها نقطة بلون آخر */
+  async #shotOf(path: string): Promise<Buffer> {
+    const taken = await this.page.evaluate(
+      async (content) => {
+        const image = await createImageBitmap(await (await fetch(content)).blob());
+        const canvas = new OffscreenCanvas(image.width, image.height);
+        const paper = canvas.getContext("2d");
+        paper?.drawImage(image, 0, 0);
+        if (paper) paper.fillStyle = `hsl(${Math.random() * 360} 80% 50%)`;
+        paper?.fillRect(0, 0, 24, 24);
+        const bytes = await (await canvas.convertToBlob({ type: "image/jpeg" })).arrayBuffer();
+        return Array.from(new Uint8Array(bytes));
+      },
+      `data:image/jpeg;base64,${readFileSync(path, "base64")}`,
+    );
+    return Buffer.from(taken);
   }
 
   /** كاميرا الهاتف ترى ما نضعه أمامها. قارئ الملصقات الحقيقي هو من يقرأه */
