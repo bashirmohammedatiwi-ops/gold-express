@@ -35,12 +35,28 @@ const FIELDS = {
   address: {
     label: "العنوان",
     names: ["عنوان الزبون", "العنوان الكامل", "عنوان المستلم", "تفاصيل العنوان", "نقطة دالة"],
-    foreign: ["address", "shipping address", "address 1", "shipping address1", "street"],
+    foreign: [
+      "address",
+      "shipping address",
+      "address 1",
+      "shipping address1",
+      "address1",
+      "street",
+    ],
   },
   amount: {
     label: "المبلغ",
     names: ["المبلغ الكلي", "مبلغ الطلب", "السعر", "السعر الكلي", "المجموع", "المبلغ مع التوصيل"],
-    foreign: ["amount", "total", "cod", "cod amount", "price", "order total"],
+    foreign: [
+      "amount",
+      "total",
+      "cod",
+      "cod amount",
+      "price",
+      "order total",
+      "grand total",
+      "total price",
+    ],
   },
   reference: {
     label: "رقم الطلب",
@@ -110,11 +126,13 @@ const BY_NAME = new Map<string, UploadField>(
   }),
 );
 
+export const fieldNamed = (name: string): UploadField | undefined => BY_NAME.get(keyOf(name));
+
 /** أول عمود يحمل اسم الحقل هو له */
 function columnsOf(headers: readonly string[]): UploadColumns {
   const columns: UploadColumns = {};
   for (const [index, header] of headers.entries()) {
-    const field = BY_NAME.get(keyOf(header));
+    const field = fieldNamed(header);
     if (field) columns[field] ??= index;
   }
   return columns;

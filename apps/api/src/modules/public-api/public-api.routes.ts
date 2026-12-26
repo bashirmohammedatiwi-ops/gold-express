@@ -22,6 +22,9 @@ import { approvalRoutes } from "./approval.routes.ts";
 import { caseRoutes } from "./case.routes.ts";
 import { docsRoutes } from "./docs.routes.ts";
 import { eventRoutes } from "./event.routes.ts";
+import { deleteOldOrders, intakeRoutes, takeRoute } from "./intake/intake.routes.ts";
+import { IntakesService } from "./intake/intakes.service.ts";
+import { OrderTaker } from "./intake/order-taker.ts";
 import { LiveShipments } from "./live-shipments.ts";
 import { pickupRoutes } from "./pickup.routes.ts";
 import { placeRoutes } from "./place.routes.ts";
@@ -42,6 +45,7 @@ export const publicApiModule: Module = {
     events.onShipment(learnAreaName);
     background.add({ name: "api_log", everyMs: HOUR, run: () => deleteOldRequests(db) });
     background.add({ name: "api_tests", everyMs: HOUR, run: () => deleteOldTests(db) });
+    background.add({ name: "intake_orders", everyMs: HOUR, run: () => deleteOldOrders(db) });
     app.decorateRequest("keyAuth", null);
     app.decorateRequest("apiCode", null);
     app.decorateRequest("apiNote", null);
@@ -58,6 +62,8 @@ export const publicApiModule: Module = {
     const cases = { db, tickets: new OwnTicketsService(db), photos: new PhotosService(db, store) };
     const shipmentsOf = ({ mode }: KeyAuth) => (mode === "live" ? live : tests);
     tryRoute(app, db, tests);
+    const taker = new OrderTaker(db, shipmentsOf);
+    intakeRoutes(app, new IntakesService(db, taker, links.api));
     app.register(
       async (v1: App) => {
         v1.setErrorHandler(sendProblem);
@@ -71,6 +77,7 @@ export const publicApiModule: Module = {
           ),
         );
         docsRoutes(v1, links.api);
+        takeRoute(v1, db, taker);
         pluginRoutes(v1, links.api);
         shipmentRoutes(v1, guard, { db, config, shipmentsOf });
         testRoutes(v1, guard, tests);

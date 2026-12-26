@@ -4,6 +4,7 @@ import { lt } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Db } from "../../db/client.ts";
 import { apiRequests } from "../../db/schema/index.ts";
+import { hideTokens } from "../../http/hide-tokens.ts";
 
 export const LOG_DAYS = 7;
 
@@ -20,7 +21,7 @@ export async function logRequest(
   await db.asSystem((tx) =>
     tx.insert(apiRequests).values({
       ...{ keyId: keyAuth.member.id, method, code: apiCode, note: apiNote },
-      path: request.url.split("?")[0]?.slice(0, 200) ?? "",
+      path: hideTokens(request.url.split("?")[0] ?? "").slice(0, 200),
       status: reply.statusCode,
       ms: Math.round(reply.elapsedTime),
     }),

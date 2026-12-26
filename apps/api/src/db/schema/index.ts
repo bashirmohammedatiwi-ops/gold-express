@@ -18,6 +18,7 @@ export * from "./early-pay.ts";
 export * from "./export-files.ts";
 export * from "./follow-ups.ts";
 export * from "./handovers.ts";
+export * from "./intakes.ts";
 export * from "./late-shipments.ts";
 export * from "./ledger.ts";
 export * from "./ledger-checks.ts";

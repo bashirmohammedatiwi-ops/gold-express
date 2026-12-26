@@ -125,6 +125,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/shipment-uploads/template": "هو ملف",
   "/api/track/{token}": "صفحة الزبون، وملفه إيصال التسليم من /api/track/{token}/receipt",
   "/api/merchant-app/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل الفريق",
+  "/api/merchant-app/keys/{id}/intake": "إعداد المفتاح نفسه، وطلبات تُصحح في نظام صاحبها",
   "/api/merchant-app/keys/{id}/webhook": "إعداد المفتاح نفسه وحالة وصله الآن",
   "/api/merchant-app/keys/{id}/log": "آخر ما أُرسل واستُلم ليصلح المبرمج نظامه، ويُحذف بعد أيام",
   "/api/merchant-app/me": "حساب المستخدم نفسه",

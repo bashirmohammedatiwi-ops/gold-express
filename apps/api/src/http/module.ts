@@ -18,6 +18,7 @@ import type { FileStore } from "../lib/file-store.ts";
 import { isModuleOnAt, isModuleOnFor } from "../lib/switches.ts";
 import type { SessionsService } from "../modules/auth/sessions.service.ts";
 import { actorOf } from "./guards.ts";
+import { hideTokens } from "./hide-tokens.ts";
 import { memberOf } from "./member-guard.ts";
 
 export function createServer(config: Config) {
@@ -27,7 +28,12 @@ export function createServer(config: Config) {
     logger:
       config.NODE_ENV === "test"
         ? false
-        : { redact: ["req.headers.cookie", "req.headers.authorization"] },
+        : {
+            redact: ["req.headers.cookie", "req.headers.authorization"],
+            serializers: {
+              req: ({ method, url, ip }) => ({ method, url: hideTokens(url), remoteAddress: ip }),
+            },
+          },
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
