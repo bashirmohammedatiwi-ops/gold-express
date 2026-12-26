@@ -5,6 +5,7 @@ import { Db } from "../db/client.ts";
 import { FileStore } from "../lib/file-store.ts";
 import { addAgreements } from "./demo/agreements.ts";
 import { addAmountScenes } from "./demo/amount-scenes.ts";
+import { addAppScene } from "./demo/app-scene.ts";
 import { addCatalog, addStores } from "./demo/catalog.ts";
 import { addChangeScenes } from "./demo/change-scenes.ts";
 import { addChargeScenes } from "./demo/charge-scenes.ts";
@@ -66,6 +67,7 @@ await addHandoverScenes(db, company, parcels, merchantIds);
 const photos = new FileStore(loadConfig().PHOTOS_DIR);
 await addHelpScenes(db, photos, company, merchantIds);
 await addCustomerScenes(db, first.id, mainStore.id, company);
+await addAppScene(parcels, mine);
 await addCourierScene(db, company, parcels, merchantIds.at(-1) ?? first.id, PASSWORD);
 
 await owner.end();

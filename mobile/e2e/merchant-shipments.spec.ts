@@ -85,7 +85,7 @@ test("صاحب الحساب: الأقسام، والأجرة قبل الحفظ،
 test("بعد الاستلام: يغيّر العنوان في مكانه ويتراجع، ويطلب إيقافها", async ({ browser }) => {
   const owner = await Phone.signedIn(browser, OWNER);
   await owner.tap("شحناتي");
-  await owner.tap(storedFor("هبة"));
+  await owner.tap(storedFor("لمى سعد"));
   await owner.shot("order-stored");
   await owner.tap("غيّر العنوان");
   await owner.write("العنوان", "، الباب الأزرق ");
@@ -114,7 +114,7 @@ test("مندوب عند زبون يدفع أقل: يوافق صاحب الحسا
   await owner.sees(/^وافقت على/);
   await owner.shot("amount-approved");
   await owner.tap("شحناتي");
-  await owner.tap(storedFor("سيف"));
+  await owner.tap(storedFor("وسام نجم"));
   await owner.tap("غيّر المبلغ");
   await owner.write("المبلغ الجديد", "20000");
   await owner.shot("amount-edit");

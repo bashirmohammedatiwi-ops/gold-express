@@ -8,7 +8,7 @@ test("خدمة الزبائن تقيّم الجواب وتبلّغ عن شحنة
   await service.shot("help-service");
   await expect(service.page.getByText(/180,000/)).toHaveCount(0);
   await service.tap(/أجبنا عنه/);
-  await service.sees("مع المندوب الآن، وتصل قبل المساء.");
+  await service.sees("نتابعها مع الفرع، وتصل قبل المساء.");
   await service.shot("ticket-solved");
   await service.tap("جيد");
   await service.sees("انتهى الطلب");
@@ -29,7 +29,7 @@ test("صاحب الحساب يصوّر بضاعة وصلت تالفة، وتظه
   const owner = await Phone.signedIn(browser, OWNER);
   await owner.tap("المساعدة");
   await owner.tap(/^شحنة/);
-  await owner.tap(storedFor("أم علي"));
+  await owner.tap(storedFor("أسماء طارق"));
   await owner.tap("وصلت تالفة");
   await owner.shot("problem-photos");
   await owner.choosesPhoto("صوّر", "box.jpg");
