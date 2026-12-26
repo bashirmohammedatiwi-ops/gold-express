@@ -24,6 +24,7 @@ import { earlyPayModule } from "./early-pay/early-pay.routes.ts";
 import { expensesModule } from "./expenses/expenses.routes.ts";
 import { exportFilesModule } from "./export-files/export-files.routes.ts";
 import { followUpsModule } from "./follow-ups/follow-ups.routes.ts";
+import { handoversModule } from "./handovers/handovers.routes.ts";
 import { labelsModule } from "./labels/labels.routes.ts";
 import { ledgerChecksModule } from "./ledger-checks/ledger-checks.routes.ts";
 import { merchantShipmentsModule } from "./merchant-shipments/merchant-shipments.routes.ts";
@@ -79,6 +80,7 @@ export const MODULES: readonly Module[] = [
   courierDaysModule,
   dispatchModule,
   scansModule,
+  handoversModule,
   storeWorkModule,
   branchAlertsModule,
   customersModule,

@@ -1,0 +1,205 @@
+/** حياة كشف العد: يُفتح، ويُعد من جهتنا، ثم يؤكده التاجر فتنتقل العهدة، أو يعود */
+import { type HandoverKind, RETURN_FLAWS, type ReturnFlaw } from "@dahab/shared";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { handoverItems, handovers, pickups } from "../../db/schema/index.ts";
+import { accountActor } from "../../lib/accounts.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { AppError } from "../../lib/errors.ts";
+import { sameStore } from "../../lib/scope.ts";
+import { openCasesOf, openShipmentCase } from "../cases/shipment-cases.ts";
+import type { OperationsService } from "../shipments/operations.service.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { addItem, type HandoverFile, lockItems, OPERATION_OF } from "./handover-items.ts";
+
+export interface Place {
+  merchantId: number;
+  storeId: number | null;
+  branchId: number;
+}
+/** من عدّ من جهة التاجر. memberId فارغ لمن لا يستعمل التطبيق، فيُكتب اسمه */
+export interface Counter {
+  memberId: number | null;
+  name: string;
+}
+export interface Flaw {
+  number: string;
+  flaw: ReturnFlaw;
+  note: string | null;
+}
+
+export const isAt = (table: typeof handovers | typeof pickups, place: Omit<Place, "branchId">) =>
+  and(eq(table.merchantId, place.merchantId), sameStore(table.storeId, place.storeId));
+
+/** يفتح كشفاً، أو يكمل المفتوح للمكان نفسه */
+export async function openFile(
+  tx: Tx,
+  actor: Actor,
+  kind: HandoverKind,
+  { merchantId, storeId, branchId }: Place,
+): Promise<HandoverFile> {
+  const place = { merchantId, storeId, branchId };
+  return elevated(tx, async () => {
+    const [created] = await tx
+      .insert(handovers)
+      .values({
+        ...{ ...place, kind, openedBy: actor.id, openedByName: actor.fullName },
+        ...(kind === "pickup" ? { courierId: actor.id, courierName: actor.fullName } : {}),
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (created) return created;
+    return onlyRow(
+      await tx
+        .select()
+        .from(handovers)
+        .where(
+          and(
+            isAt(handovers, place),
+            eq(handovers.branchId, branchId),
+            eq(handovers.kind, kind),
+            eq(handovers.status, "counting"),
+          ),
+        )
+        .for("update"),
+    );
+  });
+}
+
+const save = (tx: Tx, id: number, values: Partial<typeof handovers.$inferInsert>) =>
+  elevated(tx, () => tx.update(handovers).set(values).where(eq(handovers.id, id)));
+
+/** انتهى العد من جهتنا */
+export async function sendFile(tx: Tx, file: HandoverFile): Promise<void> {
+  if (file.status !== "counting") throw notCounting();
+  if ((await countOf(tx, file.id)) === 0)
+    throw new AppError(409, "nothing_scanned", "لم تُمسح شحنة");
+  await save(tx, file.id, { status: "confirming", sentAt: new Date() });
+}
+/** مسحة راجع في المخزن. لكل متجر كشفه، فيؤكده من يعمل فيه */
+export async function addReturn(tx: Tx, actor: Actor, branchId: number, row: ShipmentRow) {
+  const { merchantId, storeId } = row;
+  const file = await openFile(tx, actor, "return", { merchantId, storeId, branchId });
+  await addItem(tx, actor, file, row);
+}
+
+/** الرواجع التي مُسحت لتاجر واحد، ولكل متجر كشفه. الفارغ منها لا يبقى */
+export async function sendReturns(tx: Tx, merchantId: number, branchId: number): Promise<void> {
+  const files = await elevated(tx, () =>
+    tx
+      .select()
+      .from(handovers)
+      .where(
+        and(
+          eq(handovers.merchantId, merchantId),
+          eq(handovers.branchId, branchId),
+          eq(handovers.kind, "return"),
+          eq(handovers.status, "counting"),
+        ),
+      )
+      .orderBy(handovers.id)
+      .for("update"),
+  );
+  for (const file of files) {
+    if ((await countOf(tx, file.id)) > 0) await sendFile(tx, file);
+    else await save(tx, file.id, { status: "cancelled", endedAt: new Date() });
+  }
+}
+
+/** عدّ التاجر غير ما عددناه. يعيد المندوب العد أمامه */
+export async function countAgain(tx: Tx, file: HandoverFile, note: string): Promise<void> {
+  await save(tx, file.id, { status: "counting", sentAt: null, note });
+}
+
+/** من سيوصل الراجع. بعهدته ما فيه حتى يؤكده التاجر أو يعود */
+export const giveTo = (tx: Tx, file: HandoverFile, courier: { id: string; fullName: string }) =>
+  save(tx, file.id, { courierId: courier.id, courierName: courier.fullName });
+
+/** لم يتم. ما فيه يبقى حيث كان: عند التاجر، أو يرجع إلى المخزن */
+export async function callOff(tx: Tx, file: HandoverFile, note: string): Promise<void> {
+  assertOpen(file);
+  await elevated(tx, () =>
+    tx.update(handoverItems).set({ isOpen: false }).where(eq(handoverItems.handoverId, file.id)),
+  );
+  await save(tx, file.id, { status: "cancelled", endedAt: new Date(), note });
+}
+
+/** أكد التاجر. من هنا تنتقل العهدة، وما قال إنه لم يستلمه يبقى بعهدتنا */
+export async function finish(
+  tx: Tx,
+  operations: OperationsService,
+  file: HandoverFile,
+  counter: Counter,
+  flaws: readonly Flaw[] = [],
+): Promise<void> {
+  assertOpen(file);
+  await elevated(tx, async () => {
+    const items = await lockItems(tx, file.id);
+    if (items.length === 0) throw new AppError(409, "nothing_scanned", "لم يبق في الكشف شيء");
+    // بصفته يوم العد: قد يُنقل أو يتوقف قبل أن يؤكد التاجر، والعد صحيح
+    const courier: Actor = {
+      ...(await accountActor(tx, file.courierId ?? file.openedBy)),
+      ...{ scope: "branch", branchId: file.branchId },
+      permissions: ["shipments.carry", "shipments.store"],
+    };
+    const found = new Map(flaws.map((flaw) => [flaw.number, flaw]));
+    for (const { row } of items) {
+      const said = found.get(row.number);
+      const isHere = said?.flaw !== "not_received";
+      const after = isHere
+        ? await operations.apply(tx, courier, row, { operation: OPERATION_OF[file.kind] })
+        : row;
+      if (said && isHere) await reportFlaw(tx, after, said, counter.name);
+      await tx
+        .update(handoverItems)
+        .set({ isOpen: false, flaw: said?.flaw ?? null, note: said?.note ?? null })
+        .where(and(eq(handoverItems.handoverId, file.id), eq(handoverItems.shipmentId, row.id)));
+    }
+    const now = new Date();
+    await save(tx, file.id, {
+      ...{ status: "done", sentAt: file.sentAt ?? now, endedAt: now },
+      ...{ confirmedByMember: counter.memberId, confirmedByName: counter.name },
+    });
+    if (file.kind === "pickup") await endPickup(tx, file);
+  });
+}
+
+async function reportFlaw(
+  tx: Tx,
+  row: ShipmentRow,
+  { flaw, note }: Flaw,
+  by: string,
+): Promise<void> {
+  if ((await openCasesOf(tx, row.id, ["return_damaged"])).length > 0) return;
+  const text = [`قال ${by} عند استلام الراجع: ${RETURN_FLAWS[flaw]}`, note];
+  await openShipmentCase(tx, row, {
+    ...{ kind: "return_damaged", actor: null, branchId: row.originBranchId },
+    note: text.filter(Boolean).join("، "),
+  });
+}
+
+/** طلب المكان نفسه انتهى، ولو جاءه المندوب بلا أن يُسند إليه */
+const endPickup = (tx: Tx, file: HandoverFile) =>
+  tx
+    .update(pickups)
+    .set({
+      ...{ status: "done", endedAt: new Date(), handoverId: file.id },
+      ...{ courierId: file.courierId, courierName: file.courierName },
+    })
+    .where(and(isAt(pickups, file), isNull(pickups.endedAt)));
+
+const countOf = (tx: Tx, handoverId: number) =>
+  elevated(tx, () =>
+    tx.$count(
+      handoverItems,
+      and(eq(handoverItems.handoverId, handoverId), eq(handoverItems.isOpen, true)),
+    ),
+  );
+
+export const IS_OPEN_FILE = inArray(handovers.status, ["counting", "confirming"]);
+export function assertOpen({ status }: HandoverFile): void {
+  if (status === "done" || status === "cancelled") {
+    throw new AppError(409, "handover_ended", "انتهى هذا الكشف");
+  }
+}
+const notCounting = () => new AppError(409, "already_sent", "أُرسل العدد وينتظر تأكيد التاجر");

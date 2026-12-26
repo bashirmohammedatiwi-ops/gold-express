@@ -14,6 +14,7 @@ export * from "./customers.ts";
 export * from "./early-pay.ts";
 export * from "./export-files.ts";
 export * from "./follow-ups.ts";
+export * from "./handovers.ts";
 export * from "./ledger.ts";
 export * from "./ledger-checks.ts";
 export * from "./merchant-team.ts";

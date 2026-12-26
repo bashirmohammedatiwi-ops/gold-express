@@ -25,6 +25,7 @@ import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts
 import { branchesInScope, inBranches } from "../../lib/scope.ts";
 import { IS_MISSING } from "../cases/shipment-cases.ts";
 import { type HeldRow, heldBy, lockCourier, viewHeld } from "../courier-days/held.ts";
+import { IS_ON_ITS_WAY_BACK } from "../handovers/handover-items.ts";
 import { HEADED_TO, SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
 
 export type SessionRow = typeof scanSessions.$inferSelect;
@@ -160,6 +161,7 @@ function waitingIn(tx: Tx, session: SessionRow): SQL | undefined | null {
         eq(shipments.originBranchId, branchId),
         eq(shipments.direction, "return"),
         sql`${shipments.merchantId} = ${session.merchantId}`,
+        sql`not ${IS_ON_ITS_WAY_BACK}`,
       );
     case "stocktake":
       return and(
@@ -167,6 +169,7 @@ function waitingIn(tx: Tx, session: SessionRow): SQL | undefined | null {
         // ما دخل المخزن أثناء الجرد لا يُحسب ناقصاً
         lte(shipments.statusChangedAt, session.openedAt),
         sql`not ${IS_MISSING}`,
+        sql`not ${IS_ON_ITS_WAY_BACK}`,
         notExists(
           tx
             .select({ one: sql`1` })

@@ -140,7 +140,7 @@ describe("قيد التسليم", () => {
     });
     const number = await w.stored({}, w.najaf);
     await w.owner.query(`update shipments set direction = 'return' where number = $1`, [number]);
-    await w.mustAct(w.cookies.najafStore, number, "return_to_merchant");
+    await w.returnToMerchant(w.cookies.najafStore, number, w.najaf);
     expect(await balances(w)).toEqual({ merchant_due: -1000, fee_revenue: 1000 });
   });
 });

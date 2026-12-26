@@ -17,7 +17,9 @@ import type { Actor } from "../../lib/actor.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { PAGE } from "../../lib/page.ts";
 import { CourierDaysService } from "../courier-days/courier-days.service.ts";
+import { sendReturns } from "../handovers/handover-file.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
+import { normalizeCode } from "./find-parcel.ts";
 import { type Accepted, effectOf } from "./scan-effects.ts";
 import { listSessions, readSession, toScan, viewSession } from "./scan-view.ts";
 import {
@@ -34,13 +36,6 @@ import {
 /** آخر ما يظهر على شاشة المسح، وما يُعرض من الناقص */
 const LAST_SCANS = 50;
 const WAITING_SHOWN = 200;
-
-/** أرقام عربية ومسافات تأتي مع الكتابة باليد أو من بعض الماسحات */
-const normalizeCode = (code: string): string =>
-  code
-    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660))
-    .replace(/\s/g, "")
-    .toUpperCase();
 
 export class ScansService {
   readonly #db: Db;
@@ -186,6 +181,9 @@ export class ScansService {
         for (const row of missing) {
           await this.#operations.apply(tx, actor, row, { operation: "report_missing", note });
         }
+      }
+      if (session.kind === "to_merchant" && session.merchantId !== null) {
+        await sendReturns(tx, session.merchantId, session.branchId);
       }
       if (session.kind === "bag" && session.bagId !== null) await sealBag(tx, session.bagId);
       await tx

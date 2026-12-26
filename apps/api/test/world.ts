@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_ROLES, type Scan, type ScanResult, type Scope } from "@dahab/shared";
+import {
+  DEFAULT_ROLES,
+  type HandoverList,
+  type Scan,
+  type ScanResult,
+  type Scope,
+  type Shipment,
+} from "@dahab/shared";
 import type { InjectOptions } from "fastify";
 import { Client } from "pg";
 import { buildApp } from "../src/app.ts";
@@ -204,10 +211,48 @@ export async function createWorld(modules?: readonly Module[]) {
     return (await scan(cookie, session.id, number)).scan;
   };
 
+  /** المندوب يستلمها من تاجر لا يستعمل التطبيق */
+  const pickUp = async (courier: string, number: string): Promise<void> => {
+    const { merchantId, storeId } = await must<Shipment>(
+      courier,
+      "GET",
+      `/api/shipments/${number}`,
+    );
+    const body = { merchantId, storeId };
+    const { id } = await must<{ id: number }>(courier, "POST", "/api/handovers", body);
+    await must(courier, "POST", `/api/handovers/${id}/items`, { code: number });
+    await must(courier, "POST", `/api/handovers/${id}/without-app`, { receiverName: "أبو علي" });
+  };
+  /** راجع وصل مخزن فرعه، ويستلمه تاجره هناك */
+  const returnToMerchant = async (
+    cookie: string,
+    number: string,
+    branch: { id: number },
+  ): Promise<void> => {
+    const { merchantId } = await must<Shipment>(cookie, "GET", `/api/shipments/${number}`);
+    const session = await must<{ id: number }>(cookie, "POST", "/api/scan-sessions", {
+      ...{ kind: "to_merchant", branchId: branch.id, merchantId },
+    });
+    const { scan: result } = await scan(cookie, session.id, number);
+    if (!result.ok) throw new Error(`return of ${number}: ${result.reason}`);
+    const end = { reportMissing: false, note: null };
+    await must(cookie, "POST", `/api/scan-sessions/${session.id}/close`, end);
+    const open = await must<HandoverList>(
+      cookie,
+      "GET",
+      `/api/handovers?kind=return&merchantId=${merchantId}&branchId=${branch.id}`,
+    );
+    for (const { id } of open.items) {
+      await must(cookie, "POST", `/api/handovers/${id}/without-app`, { receiverName: "أبو علي" });
+    }
+  };
+
   return {
     must,
     scan,
     loadOnTrip,
+    pickUp,
+    returnToMerchant,
     app,
     filesDir,
     db,

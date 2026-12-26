@@ -296,7 +296,9 @@ describe("تسليم الراجع", () => {
     expect(await waiting(id, najafStore)).toEqual([mine]);
     expect((await w.scan(najafStore, id, other)).scan.reason).toBe("other_merchant");
     expect((await w.scan(najafStore, id, mine)).scan.ok).toBe(true);
-    expect((await w.get(mine)).status).toBe("returned");
+    // خرجت من الرف، ولا تصير عنده إلا بعد أن يؤكدها
+    expect(await waiting(id, najafStore)).toEqual([]);
+    expect((await w.get(mine)).status).toBe("at_warehouse");
   });
 });
 

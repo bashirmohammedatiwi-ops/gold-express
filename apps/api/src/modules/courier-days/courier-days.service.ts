@@ -21,7 +21,7 @@ import { countsCash } from "../../lib/hidden-cash.ts";
 import { branchName } from "../organization/branches.service.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { hasResult, needsResult, type ShipmentRow } from "../shipments/shipment-row.ts";
-import { assertDayNotSettled, holdCourier } from "./duty.ts";
+import { assertDayNotSettled, assertNoOpenCount, holdCourier } from "./duty.ts";
 import {
   type CourierAtWork,
   heldBy,
@@ -138,6 +138,7 @@ export class CourierDaysService {
       if (left > 0) {
         throw new AppError(409, "day_not_ready", `بقيت ${left} شحنة لم يُعرف مكانها أو نتيجتها`);
       }
+      await assertNoOpenCount(tx, courierId, "ينهيه أو يعيده إلى المخزن قبل الإقفال");
       const kept = keptSoFar(rows, courier);
       await tx
         .update(courierDays)

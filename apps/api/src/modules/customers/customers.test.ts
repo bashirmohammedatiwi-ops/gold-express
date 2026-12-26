@@ -219,7 +219,6 @@ describe("أي عنوان يُقترح", () => {
     await delivered(phone, { address: "بيت جديد" }, 10);
     const failed = await ship(phone, { address: "بيت جديد", recipientName: "أبو علي" });
     for (const [operation, over] of [
-      ["pick_up"],
       ["warehouse_in"],
       ["go_out"],
       ["fail_attempt", { reason: "address_problem" }],

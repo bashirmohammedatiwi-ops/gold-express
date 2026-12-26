@@ -10,7 +10,6 @@ let w: World;
 let admin: string;
 let najafManager: string;
 let najafOps: string;
-let najafCourier: string;
 let najafCourierPerson: Person;
 let basraOps: string;
 let basraCourier: string;
@@ -41,7 +40,6 @@ beforeAll(async () => {
   najafManager = await w.signIn(await add("branch_manager", w.najaf));
   najafOps = await w.signIn(await add("operations", w.najaf));
   najafCourierPerson = await add("courier", w.najaf);
-  najafCourier = await w.signIn(najafCourierPerson);
   basraOps = await w.signIn(await add("operations", w.basra));
   basraCourierPerson = await add("courier", w.basra);
   basraCourier = await w.signIn(basraCourierPerson);
@@ -228,12 +226,12 @@ describe("رحلة الشحنة", () => {
   test("رقم عملية استُعمل لا يصلح لعملية أخرى، وإعادة إرسالها لا تكررها", async () => {
     const { number } = await create();
     const requestId = randomUUID();
-    expect((await act(najafCourier, number, "pick_up", { requestId })).statusCode).toBe(200);
-    expect((await act(najafCourier, number, "pick_up", { requestId })).statusCode).toBe(200);
-    const other = await act(najafOps, number, "warehouse_in", { requestId });
+    expect((await act(najafOps, number, "warehouse_in", { requestId })).statusCode).toBe(200);
+    expect((await act(najafOps, number, "warehouse_in", { requestId })).statusCode).toBe(200);
+    const other = await act(najafOps, number, "report_missing", { requestId, note: "بحثنا" });
     expect(other.json().code).toBe("request_reused");
     const events = (await get(najafOps, number)).events.map(({ type }) => type);
-    expect(events).toEqual(["create", "pick_up"]);
+    expect(events).toEqual(["create", "warehouse_in"]);
   });
 
   test("مدير إقليم المصدر يرى شحنته في إقليم آخر ولا يغيّر حالتها ولا يعلن فقدانها", async () => {
@@ -351,10 +349,8 @@ describe("رحلة الشحنة", () => {
       to: w.najaf,
       driver: basraCourierPerson,
     });
-    await run(number, [
-      [najafOps, "arrive"],
-      [najafCourier, "return_to_merchant"],
-    ]);
+    await run(number, [[najafOps, "arrive"]]);
+    await w.returnToMerchant(najafOps, number, w.najaf);
     const done = await get(admin, number);
     expect(done).toMatchObject({ status: "returned", direction: "return", holderType: "merchant" });
     expect(done.operations).toEqual([]);

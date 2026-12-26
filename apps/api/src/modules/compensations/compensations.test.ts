@@ -322,10 +322,12 @@ describe("أجرة وبضاعة في قضية واحدة", () => {
     );
     await run("case_days");
     const fee = await askFee((await caseOf(number)).id);
-    await w.mustAct(w.cookies.store, number, "return_to_merchant", {
-      note: "استلمها",
-      receivedBy: "أبو علي",
-    });
+    // متجره في النجف، فمنها يستلمه
+    await w.owner.query(
+      "update shipments set origin_branch_id = $2, current_branch_id = $2 where number = $1",
+      [number, w.najaf.id],
+    );
+    await w.returnToMerchant(w.cookies.najafStore, number, w.najaf);
     expect(await moved(number)).toMatchObject({ stage: "deciding" });
     await mustStep(region, fee, "reject");
   });

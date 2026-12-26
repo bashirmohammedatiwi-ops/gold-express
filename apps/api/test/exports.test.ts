@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 import type { AuditEntry, Merchant, Shipment } from "@dahab/shared";
 import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { advances, cashClosings, cashTransfers, charges, payouts } from "../src/db/schema/index.ts";
+import {
+  advances,
+  cashClosings,
+  cashTransfers,
+  charges,
+  handovers,
+  payouts,
+} from "../src/db/schema/index.ts";
 import { type Cell, sheet, UNTIL_COUNTED } from "../src/exports/document.ts";
 import { toXlsx } from "../src/exports/xlsx.ts";
 import { createWorld, type Person, type World } from "./world.ts";
@@ -76,6 +83,9 @@ const FILES: Record<string, string> = {
   "/api/courier-leaves": "couriers",
   "/api/couriers/{courierId}/day": "courier-day",
   "/api/dispatch": "dispatch",
+  "/api/pickups": "pickups",
+  "/api/handovers": "handovers",
+  "/api/handovers/{id}": "handover",
   "/api/scan-sessions": "scan-sessions",
   "/api/scan-sessions/{id}": "scan-session",
   "/api/scan-sessions/{id}/waiting": "scan-session",
@@ -88,8 +98,12 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/team-log": "my-team-log",
   "/api/merchant-app/shipments": "my-shipments",
   "/api/merchant-app/shipments/{number}": "my-shipment",
+  "/api/merchant-app/handovers/{id}": "my-handover",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/my-pickups": "عمل المندوب الآن في تطبيقه، وكشفه ينزل من صفحته",
+  "/api/merchant-app/handover-work": "ما ينتظر الموظف الآن، ويتغير كل دقيقة",
+  "/api/merchant-app/handovers": "كل كشف ينزل من صفحته سنداً",
   "/api/merchant-app/me": "حساب المستخدم نفسه",
   "/api/merchant-app/shipment-counts": "أرقام على أزرار القائمة",
   "/api/merchant-app/areas": "أسماء للاختيار",
@@ -194,6 +208,21 @@ const openTransfer = () =>
     const [row] = await tx
       .insert(cashTransfers)
       .values({ kind: "remit", branchId: w.najaf.id, status: "approved" })
+      .returning();
+    return row?.id;
+  });
+
+const openHandover = () =>
+  w.db.asSystem(async (tx) => {
+    const [row] = await tx
+      .insert(handovers)
+      .values({
+        kind: "return",
+        merchantId: merchant.id,
+        branchId: w.najaf.id,
+        openedBy: najafManager.id,
+        openedByName: "مخزن",
+      })
       .returning();
     return row?.id;
   });
@@ -391,6 +420,7 @@ describe("لكل مكان ملفاه", () => {
     queries["cash-closing"] = `&id=${closingId}`;
     queries.payout = `&id=${await openPayout()}`;
     queries["cash-transfer"] = `&id=${await openTransfer()}`;
+    queries.handover = `&id=${await openHandover()}`;
     queries["box-moves"] = `&branchId=${branchId}`;
     for (const name of [...new Set(Object.values(FILES)), "merchant-prices"]) {
       const pdf = await download(admin, name, queries[name], "pdf");

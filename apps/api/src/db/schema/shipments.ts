@@ -167,6 +167,8 @@ export const shipments = pgTable(
       t.storeId,
       t.originBranchId,
     ),
+    // الجاهز للاستلام عند تاجر واحد
+    index("shipments_ready_idx").on(t.merchantId, t.storeId).where(sql`${t.status} = 'new'`),
     index("shipments_status_idx").on(t.status, t.id),
     index("shipments_origin_idx").on(t.originBranchId, t.id),
     index("shipments_destination_idx").on(t.destinationBranchId, t.id),

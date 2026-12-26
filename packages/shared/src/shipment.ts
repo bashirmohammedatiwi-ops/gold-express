@@ -112,8 +112,8 @@ export interface OperationRule {
   holderOnly?: boolean;
   /** يسجلها موظف الفرع أيضاً باسم مندوب واقف أمامه، بإحدى هذه الصلاحيات */
   onBehalf?: readonly Permission[];
-  /** لا تُطلب وحدها على شحنة، بل ينفذها قسمها بعد فحوصه: يوم المندوب، أو الرحلة، أو تعويضها */
-  within?: "courier_day" | "trip" | "compensation" | "follow_up";
+  /** لا تُطلب وحدها على شحنة، بل ينفذها قسمها بعد فحوصه: يوم المندوب، أو الرحلة، أو العد مع التاجر، أو تعويضها */
+  within?: "courier_day" | "trip" | "handover" | "compensation" | "follow_up";
   /** ما يجب أن يرسله المنفذ */
   needs?: "note" | "reason" | "date";
 }
@@ -131,6 +131,7 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
     permissions: ["shipments.carry"],
     from: ["new"],
     position: "origin",
+    within: "handover",
   },
   warehouse_in: {
     label: "إدخال المخزن",
@@ -264,6 +265,7 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
     from: ["at_warehouse"],
     direction: "return",
     position: "origin",
+    within: "handover",
   },
   declare_lost: {
     label: "إعلان فقدان أو تلف",

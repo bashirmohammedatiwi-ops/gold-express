@@ -1,17 +1,18 @@
 /** ما تفعله كل مسحة حسب العمل المفتوح. الرفض خطأ AppError، وتحفظه الخدمة مع المسحة */
-import { isBagCode, SCAN_REFUSALS, type Scan, targetBranch } from "@dahab/shared";
+import { isBagCode, type Scan, targetBranch } from "@dahab/shared";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { elevated, type Tx } from "../../db/client.ts";
+import type { Tx } from "../../db/client.ts";
 import { areas, bags, scans, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
-import { shipmentsInScope } from "../../lib/scope.ts";
 import { closeMissing } from "../cases/shipment-cases.ts";
 import { receiveLost } from "../compensations/follow-loss.ts";
 import type { CourierDaysService } from "../courier-days/courier-days.service.ts";
+import { addReturn } from "../handovers/handover-file.ts";
 import type { OperationInput } from "../shipments/operation-effects.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
+import { findParcel, refuse } from "./find-parcel.ts";
 import type { SessionRow } from "./session.ts";
 
 export interface Accepted {
@@ -24,9 +25,6 @@ export interface Accepted {
   place: Scan["place"];
 }
 type BagRow = typeof bags.$inferSelect;
-
-export const refuse = (code: keyof typeof SCAN_REFUSALS, message: string = SCAN_REFUSALS[code]) =>
-  new AppError(409, code, message);
 
 export interface Scanning {
   tx: Tx;
@@ -46,7 +44,7 @@ export async function effectOf(
   if (isBagCode(code)) return bagEffect(scanning, await lockBag(tx, code));
   // الكيس قبل ما فيه، كما عند تحميله، فلا ينتظر أحدهما الآخر
   if (session.kind === "unbag") await assertBagOpen(tx, session);
-  const row = await findShipment(tx, actor, code);
+  const row = await findParcel(tx, actor, code);
   const after = await shipmentEffect(scanning, row);
   return {
     code: row.number,
@@ -59,44 +57,6 @@ export async function effectOf(
         : (after.recipientName ?? after.merchantName),
     place: after.status === "at_warehouse" ? await placeOf(tx, after) : null,
   };
-}
-
-async function findShipment(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow> {
-  const inScope = shipmentsInScope(actor);
-  const [row] = await tx
-    .select()
-    .from(shipments)
-    .where(and(eq(shipments.number, code), inScope))
-    .for(SHIPMENT_LOCK);
-  if (row) return row;
-  // ملصق التاجر عليه رقم وصله هو، وقد يتكرر بين تاجرين
-  const [found, another] = await tx
-    .select()
-    .from(shipments)
-    .where(and(eq(shipments.reference, code), inScope))
-    .orderBy(asc(shipments.id))
-    .limit(2)
-    .for(SHIPMENT_LOCK);
-  if (another) throw refuse("many_matches");
-  if (found) return found;
-  const { rows } = await tx.execute<{ branch: string | null }>(
-    sql`select parcel_branch(${code}) as branch`,
-  );
-  const branch = rows[0]?.branch;
-  if (!branch) throw refuse("unknown_code");
-  const [lost] = await elevated(tx, () =>
-    tx
-      .select({ id: shipments.id })
-      .from(shipments)
-      .where(and(eq(shipments.number, code), eq(shipments.status, "lost"))),
-  );
-  throw new AppError(
-    409,
-    "other_branch",
-    lost
-      ? `شحنة ${branch}، ومسجلة مفقودة ويبحثون عنها. احتفظ بها وأخبر مديرك`
-      : `شحنة ${branch}، ولا تخص هذا الفرع`,
-  );
 }
 
 /** قُبلت قبل قليل في العمل نفسه */
@@ -156,9 +116,9 @@ async function shipmentEffect(scanning: Scanning, row: ShipmentRow): Promise<Shi
       await tx.update(shipments).set({ bagId: null }).where(eq(shipments.id, row.id));
       return { ...row, bagId: null };
     case "to_merchant":
-      await again(row.status === "returned");
       if (row.merchantId !== session.merchantId) throw refuse("other_merchant");
-      return apply({ operation: "return_to_merchant" });
+      await addReturn(tx, actor, session.branchId, row);
+      return row;
     case "stocktake":
       await again(true);
       if (row.status !== "at_warehouse" || row.currentBranchId !== session.branchId) {

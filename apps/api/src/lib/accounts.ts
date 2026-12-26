@@ -30,8 +30,7 @@ export const toActor = ({ user, role, branch }: Account): Actor => ({
   stationId: user.stationId,
 });
 
-/** لعمل بدأه المستخدم ويكمله السيرفر بعد انتهاء طلبه. null إذا لم يعد يعمل */
-export async function loadActor(tx: Tx, id: string): Promise<Actor | null> {
+async function accountOf(tx: Tx, id: string): Promise<Account | undefined> {
   const [account] = await tx
     .select({ user: users, role: roles, branch: branches, region: regions })
     .from(users)
@@ -39,5 +38,18 @@ export async function loadActor(tx: Tx, id: string): Promise<Actor | null> {
     .leftJoin(branches, eq(branches.id, users.branchId))
     .leftJoin(regions, eq(regions.id, users.regionId))
     .where(eq(users.id, id));
+  return account;
+}
+
+/** لعمل بدأه المستخدم ويكمله السيرفر بعد انتهاء طلبه. null إذا لم يعد يعمل */
+export async function loadActor(tx: Tx, id: string): Promise<Actor | null> {
+  const account = await accountOf(tx, id);
   return account && isActive(account) ? toActor(account) : null;
+}
+
+/** ليُكتب باسمه ما فعله وهو يعمل، ولو توقف بعده */
+export async function accountActor(tx: Tx, id: string): Promise<Actor> {
+  const account = await accountOf(tx, id);
+  if (!account) throw new Error(`no user ${id}`);
+  return toActor(account);
 }

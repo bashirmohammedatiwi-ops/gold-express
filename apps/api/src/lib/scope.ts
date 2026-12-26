@@ -89,6 +89,10 @@ export const shipmentsOfMember = (member: Member): SQL | undefined =>
     member.onlyOwn ? eq(shipments.createdByMember, member.id) : undefined,
   );
 
+/** المتجر نفسه، أو كلاهما بلا متجر */
+export const sameStore = (column: PgColumn, storeId: number | null): SQL =>
+  storeId === null ? isNull(column) : eq(column, storeId);
+
 /** اسم أي فرع، حتى خارج النطاق. لا يكشف غير الاسم. null إذا كان العمود فارغاً */
 export const branchNameOf = <C extends PgColumn>(column: C) =>
   sql<

@@ -6,6 +6,7 @@ import { branches, shipments, tripShipments, trips, users } from "../../db/schem
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { branchesInScope, branchNameOf } from "../../lib/scope.ts";
+import { IS_ON_ITS_WAY_BACK } from "../handovers/handover-items.ts";
 import { HEADED_TO } from "../shipments/shipment-row.ts";
 
 const COUNT = sql<number>`count(*)::int`;
@@ -170,6 +171,7 @@ async function returns(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
         inStore(branchId),
         eq(shipments.direction, "return"),
         eq(shipments.originBranchId, branchId),
+        sql`not ${IS_ON_ITS_WAY_BACK}`,
       ),
     )
     .groupBy(shipments.merchantId, shipments.merchantName)
