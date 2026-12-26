@@ -2,6 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../day/day_header.dart';
 import '../day/day_sync.dart';
 
 /// نقده عند المحاسب: إذا طابق أُقفل وحده، وإذا بقي فرق أجاب هنا
@@ -29,6 +30,12 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
     return AppScreen(
       title: 'إقفال اليوم',
       subtitle: '2 من 2: النقد',
+      actions: [
+        if (closing == null)
+          DayDownload(widget.day.courierId)
+        else
+          DownloadAction('cash-closing', filters: {'id': closing.id}),
+      ],
       onRefresh: ref.read(daySyncProvider.notifier).now,
       footer: [
         ?failureNotice,

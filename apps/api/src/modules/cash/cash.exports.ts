@@ -68,7 +68,8 @@ export function cashExports(app: App, exporter: Exporter, db: Db, closings: Clos
   exporter.route(app, {
     name: "cash-closing",
     kind: "document",
-    permissions: ["cash.receive", "couriers.supervise", "money.read"],
+    // المندوب ينزّل إقفاله هو، والسيرفر يفحص ذلك
+    permissions: ["cash.receive", "couriers.supervise", "money.read", "shipments.carry"],
     query: idParam,
     filters: () => [],
     read: async (actor, { id }) => {
