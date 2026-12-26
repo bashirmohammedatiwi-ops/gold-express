@@ -9,8 +9,10 @@ import type {
   PayoutDetail,
   PayoutOffer,
 } from "@dahab/shared";
+import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { OWNER_URL } from "../../../test/env.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
 import { resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
@@ -64,6 +66,14 @@ const hire = async (job: string) => {
     ...{ storeIds: job === "accountant" ? [] : [storeId], code: await freshCode() },
   });
   return { id, device: await app.join(number) };
+};
+/** كم طلباً ينتظر قفلاً عند غيره الآن */
+const waitingForLock = async () => {
+  const { rows } = await w.owner.query<{ count: number }>(
+    `select count(*)::int as count from pg_stat_activity
+     where datname = current_database() and wait_event_type = 'Lock'`,
+  );
+  return rows[0]?.count;
 };
 /** شحنات صافي كل منها 48,000 أو أقل بأجرتها، ونقدها في الصندوق */
 const ready = async (count: number) => {
@@ -386,12 +396,24 @@ describe("موظف طلب ثم خرج من عمله", () => {
     await ready(1);
     await register("علي حسن");
     const { id: memberId, device } = await hire("accountant");
-    await Promise.all([
-      device.call("POST", "payouts", request()),
-      owner.must("POST", `team/${memberId}/stop`),
-    ]);
-    const { open } = await money();
-    if (open) expect(open.ownerBy).not.toBeNull();
+    const holder = new Client({ connectionString: OWNER_URL });
+    await holder.connect();
+    try {
+      // يوقف الطلب بعد أن فُحصت صلاحيته وقبل أن يُحفظ، وهي أضيق لحظة بينهما
+      await holder.query("begin");
+      await holder.query("select 1 from merchants where id = $1 for update", [shop]);
+      const asking = device.call("POST", "payouts", request());
+      await expect.poll(waitingForLock).toBe(1);
+      const stopping = owner.must("POST", `team/${memberId}/stop`);
+      // إما أن ينتظر الإيقاف الطلب، أو ينتهي قبله كما كان الخطأ
+      await Promise.race([stopping, expect.poll(waitingForLock).toBe(2)]);
+      await holder.query("commit");
+      expect((await asking).statusCode).toBe(200);
+      await stopping;
+    } finally {
+      await holder.end();
+    }
+    expect((await money()).open?.ownerBy).toEqual(expect.any(String));
   });
 });
 
