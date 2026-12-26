@@ -4,7 +4,7 @@ import { compensationLines, isBalanced } from "./money.ts";
 import { INITIAL_WORK_RULES } from "./work-rules.ts";
 
 describe("كم ندفع", () => {
-  const parcel = { codAmount: 50_000, declaredValue: 60_000, fee: 5000 };
+  const parcel = { codAmount: 50_000, declaredValue: 60_000, wholeAmount: null, fee: 5000 };
   it("في الذهاب ما كان التاجر سيستلمه", () => {
     expect(suggestFor(parcel, false)).toEqual({
       reason: "lost",

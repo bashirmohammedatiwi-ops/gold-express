@@ -14,7 +14,9 @@ describe("ما يُطلب عند التسليم", () => {
     ["مدفوعة مسبقاً وقيمتها فوق المليون", 0, 1_500_000, false, "code"],
     ["مبلغها 300,000 وقيمتها 700,000: الأكبر", 300_000, 700_000, false, "code_or_photo"],
   ])("%s", (_name, codAmount, declaredValue, isPaidEarly, need) => {
-    expect(proofNeed({ codAmount, declaredValue, isPaidEarly }, INITIAL_WORK_RULES)).toBe(need);
+    expect(
+      proofNeed({ codAmount, declaredValue, wholeAmount: null, isPaidEarly }, INITIAL_WORK_RULES),
+    ).toBe(need);
   });
 
   test.each<[ProofNeed, CodeWay | null, boolean, boolean]>([

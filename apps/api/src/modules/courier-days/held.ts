@@ -98,6 +98,7 @@ async function couriersWhere(tx: Tx, where: SQL): Promise<CourierAtWork[]> {
 export const heldOf = (row: ShipmentRow): HeldShipment => ({
   codAmount: row.codAmount,
   declaredValue: row.declaredValue,
+  wholeAmount: row.wholeAmount,
   direction: row.direction,
   returnDecided: row.returnDecidedAt !== null,
   failureReason: row.failureReason,

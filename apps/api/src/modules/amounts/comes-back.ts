@@ -1,8 +1,8 @@
 /** ما وافق التاجر أن يرجع إليه عند التسليم. يبقى الاتفاق حتى تُسلَّم، أو يأخذها الزبون كلها */
 import type { AmountKind, ComesBack } from "@dahab/shared";
-import { and, asc, eq, inArray, lte, ne } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte, ne } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { amountRequests } from "../../db/schema/index.ts";
+import { amountRequests, shipments } from "../../db/schema/index.ts";
 import type { AmountRow } from "./amount-file.ts";
 
 export function comesBackOf({
@@ -19,6 +19,47 @@ export const backColumns = (back: ComesBack | null) => ({
   backWhat: back?.what ?? null,
 });
 
+const isAgreed = and(eq(amountRequests.status, "approved"), ne(amountRequests.kind, "amount"));
+
+/** مبلغها قبل أول اتفاق ما زال قائماً */
+export const wholeBefore = (tx: Tx, shipmentId: number): Promise<number | null> =>
+  elevated(tx, async () => {
+    const [first] = await tx
+      .select({ before: amountRequests.before })
+      .from(amountRequests)
+      .where(and(eq(amountRequests.shipmentId, shipmentId), isAgreed))
+      .orderBy(asc(amountRequests.id))
+      .limit(1);
+    return first?.before ?? null;
+  });
+
+/** أُلغيت الاتفاقات: كلها، أو ما لم يعلم به المندوب عندما سلّم. يعيد آخرها */
+export async function dropAgreements(
+  tx: Tx,
+  shipmentId: number,
+  since?: Date,
+): Promise<AmountRow | null> {
+  const dropped = await elevated(tx, () =>
+    tx
+      .update(amountRequests)
+      .set({ status: "dropped", way: null })
+      .where(
+        and(
+          eq(amountRequests.shipmentId, shipmentId),
+          isAgreed,
+          since && gt(amountRequests.answeredAt, since),
+        ),
+      )
+      .returning(),
+  );
+  if (dropped.length === 0) return null;
+  const wholeAmount = await wholeBefore(tx, shipmentId);
+  await elevated(tx, () =>
+    tx.update(shipments).set({ wholeAmount }).where(eq(shipments.id, shipmentId)),
+  );
+  return dropped.sort((a, b) => a.id - b.id).at(-1) ?? null;
+}
+
 /** آخر اتفاق لكل شحنة. knownAt لما سجله المندوب بلا إنترنت: ما وُوفق عليه بعدها لم يعرفه */
 export async function agreedBacks(
   tx: Tx,
@@ -33,8 +74,7 @@ export async function agreedBacks(
       .where(
         and(
           inArray(amountRequests.shipmentId, shipmentIds),
-          eq(amountRequests.status, "approved"),
-          ne(amountRequests.kind, "amount"),
+          isAgreed,
           knownAt && lte(amountRequests.answeredAt, knownAt),
         ),
       )

@@ -165,6 +165,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         ...NO_ONE,
         ...NOTHING_KEPT,
         status: step.back ? "partially_delivered" : "delivered",
+        wholeAmount: null,
         holderType: "customer",
         failureReason: null,
         postponedTo: null,

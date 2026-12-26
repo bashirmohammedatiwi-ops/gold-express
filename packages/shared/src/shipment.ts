@@ -188,6 +188,8 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
   fail_attempt: {
     label: "لم تُسلَّم",
     permissions: ["shipments.carry"],
+    // ما أخذه من الزبون راجع إلى التاجر، ولا زيارة له
+    direction: "forward",
     from: ["out_for_delivery"],
     holderOnly: true,
     onBehalf: ["couriers.witness"],
@@ -196,6 +198,7 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
   postpone: {
     label: "تأجيل",
     permissions: ["shipments.carry"],
+    direction: "forward",
     from: ["out_for_delivery"],
     holderOnly: true,
     onBehalf: ["couriers.witness"],
@@ -206,6 +209,7 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
     permissions: ["shipments.carry"],
     // المتابعة تسجلها عنه بعد مكالمة، إذا لم يستطع العمل بما تغير
     onBehalf: ["couriers.witness", "shipments.follow_up"],
+    direction: "forward",
     from: ["out_for_delivery"],
     holderOnly: true,
   },

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type {
   CourierAppDay,
+  CourierDay,
   CourierResultAnswer,
   FollowUp,
   OwnAmountAsk,
@@ -120,6 +121,8 @@ describe("الموافقة", () => {
     ["تاجر لا يقبل التجزئة", 30_000, PARTIAL, 409, false],
     ["قسم بثمنها كله", 50_000, PARTIAL, 422, true],
     ["بلا ما يرجع", 30_000, { ...PARTIAL, what: " " }, 422, true],
+    ["أكثر من قطعها", 30_000, { ...PARTIAL, pieces: 99 }, 422, true],
+    ["كل قطعها على أنها قسم", 30_000, { ...PARTIAL, pieces: 3 }, 422, true],
     ["تبديل بثمن أعلى", 60_000, SWAP, 200, true],
     ["تبديل عند من لا يقبل التجزئة", 50_000, SWAP, 200, false],
   ])("%s", async (_, amount, wanted, status, allowsPartial) => {
@@ -176,9 +179,68 @@ describe("عند التسليم", () => {
   test("لا نتيجة تُسجل على الراجع، ولا يُسأل الزبون عنه", async () => {
     const number = await agreed();
     await deliver(number, 30_000);
-    const answer = await deliver(`${number}-R1`, 0);
-    expect(answer?.outcome).not.toBe("saved");
+    const visit = { result: "fail_attempt", collected: undefined, reason: "no_answer" };
+    for (const over of [{ collected: 0 }, visit, { ...visit, result: "not_reached" }]) {
+      expect((await deliver(`${number}-R1`, 0, over))?.outcome).not.toBe("saved");
+    }
+    expect((await stopOf(`${number}-R1`))?.state).toBe("returning");
     expect((await partOf(number)).operations).not.toContain("deliver");
+  });
+});
+
+describe("قيمتها بعد الاتفاق", () => {
+  const EARLIER = () => new Date(Date.now() - 60_000).toISOString();
+
+  test("ضاعت قبل التسليم: يُعوَّض التاجر عنها كلها، لا عن القسم المتفق عليه", async () => {
+    const number = await agreed(10_000);
+    await w.mustAct(w.cookies.manager, number, "declare_lost", { note: "ضاعت من المندوب" });
+    const { rows } = await w.owner.query(
+      `select basis, amount::int from compensations
+       where shipment_id = (select id from shipments where number = $1)`,
+      [number],
+    );
+    expect(rows).toEqual([{ basis: "collected", amount: 45_000 }]);
+  });
+
+  test("اتفاقان: قيمة الراجع من مبلغها الأول، و«أخذها كلها» تلغي الاثنين", async () => {
+    const twice = async () => {
+      const number = await agreed(30_000);
+      await ask(number, 20_000, { ...PARTIAL, what: "كلها عدا القميص" });
+      await approve(number);
+      return number;
+    };
+    const number = await twice();
+    await deliver(number, 20_000);
+    expect(await partOf(number)).toMatchObject({ declaredValue: 30_000 });
+
+    const whole = await twice();
+    await w.must(w.cookies.courier, "POST", `/api/shipments/${whole}/amounts/whole`);
+    expect(await stopOf(whole)).toMatchObject({ codAmount: 50_000, value: 50_000, back: null });
+  });
+
+  test("تبديل غالية بمبلغ صغير لا يسقط رمز التسليم، ويبقى بعد تصحيحه", async () => {
+    const number = await atDoor({ codAmount: 1_200_000 });
+    await ask(number, 100_000, SWAP);
+    await approve(number);
+    expect(await stopOf(number)).toMatchObject({ value: 1_200_000, proof: { need: "code" } });
+    await w.mustAct(w.cookies.manager, number, "force_deliver", { note: "أكد الزبون" });
+    await undo(number);
+    expect(await stopOf(number)).toMatchObject({ value: 1_200_000, proof: { need: "code" } });
+  });
+
+  test.each([
+    ["بالمبلغ نفسه", 50_000],
+    ["بمبلغ أعلى", 60_000],
+  ])("قال إنه لم يعلم بتبديل %s: تُحفظ، ويسأل المشرف الزبون قبل إقفال يومه", async (_, amount) => {
+    const number = await agreed(amount, SWAP);
+    expect((await deliver(number, 50_000, { knownAt: EARLIER() }))?.outcome).toBe("saved");
+    expect(await w.get(number)).toMatchObject({ status: "delivered", codAmount: 50_000 });
+    const { unplaced } = await w.must<CourierDay>(
+      ...([w.cookies.manager, "GET", `/api/couriers/${w.people.courier.id}/day`] as const),
+    );
+    expect(unplaced).toMatchObject([{ number, message: expect.stringContaining("حذاء قياس 41") }]);
+    const own = await owner.must<OwnShipment>("GET", `shipments/${number}`);
+    expect(stringify(own)).not.toContain("يرجع إليك");
   });
 });
 
@@ -199,6 +261,13 @@ describe("رجوعه إلى التاجر", () => {
     const { scan } = await w.scan(w.cookies.najafStore, session, `${number}-R1`);
     expect(scan).toMatchObject({ ok: true });
     expect(await balances(w)).toEqual(due);
+  });
+
+  test("يُقبل بملصق التاجر أيضاً، وعليه رقم وصله", async () => {
+    const number = await agreed(30_000, PARTIAL, { reference: "ABC-77" });
+    await deliver(number, 30_000);
+    expect(await back(number, "ABC-77")).toMatchObject({ ok: true });
+    expect((await partOf(number)).status).toBe("at_warehouse");
   });
 
   test("يراه التاجر راجعاً إليه، ومعه أصله", async () => {
@@ -225,6 +294,19 @@ describe("تصحيح التسليم", () => {
       "out_for_delivery",
     ]);
     expect((await w.get(`${number}-R2`)).splitFrom).toBe(number);
+  });
+
+  test("وكان الراجع مبلّغاً عنه: تُغلق قضيته معه", async () => {
+    const number = await agreed();
+    await deliver(number, 30_000);
+    await w.mustAct(w.cookies.manager, `${number}-R1`, "report_missing", { note: "ضاع" });
+    expect((await undo(number)).statusCode).toBe(200);
+    const { rows } = await w.owner.query(
+      `select closed_at is not null as closed from cases
+       where shipment_id = (select id from shipments where number = $1)`,
+      [`${number}-R1`],
+    );
+    expect(rows).toEqual([{ closed: true }]);
   });
 
   test("غادر الراجع الفرع، فلا يُلغى التسليم وحده", async () => {

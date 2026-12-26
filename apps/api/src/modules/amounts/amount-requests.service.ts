@@ -29,7 +29,7 @@ import {
   wishOf,
 } from "./amount-file.ts";
 import { type AmountWriter, amountStopped, isHolder } from "./amount-writer.ts";
-import { agreedBack, comesBackOf } from "./comes-back.ts";
+import { comesBackOf } from "./comes-back.ts";
 
 const SHOWN = 10;
 
@@ -83,8 +83,7 @@ export class AmountRequestsService {
       if (!mayAsk(actor, row)) throw forbidden("يغيّره من بيده الشحنة، أو المتابعة");
       const stopped = await amountStopped(tx, row);
       if (stopped) throw new AppError(409, "change_not_allowed", stopped.staff);
-      const agreed = await agreedBack(tx, row.id);
-      if (agreed) await this.#writer.takeWhole(tx, actor, row, agreed);
+      await this.#writer.takeWhole(tx, actor, row);
     });
   }
 
@@ -157,6 +156,11 @@ async function assertMakesSense(
   // ثمن البديل قد يزيد. ومن أخذ قسماً من مدفوعة لا يدفع شيئاً
   if (back?.kind !== "swap" && after >= row.codAmount && !(isPrepaid && after === 0)) {
     throw invalidField("amount", `اكتب أقل من ${formatMoney(row.codAmount)}`);
+  }
+  // عدد القطع غير مكتوب في كثير من الشحنات، فيبقى 1 ولا يُقاس عليه
+  const most = back?.kind === "partial" ? row.pieces - 1 : row.pieces;
+  if (back && row.pieces > 1 && back.pieces > most) {
+    throw invalidField("back.pieces", `فيها ${row.pieces} قطع، فأكثر ما يرجع ${most}`);
   }
   if (back?.kind === "partial" && !(await allowsPartial(tx, row))) {
     const text = "لا يقبل هذا التاجر أن يأخذ الزبون قسماً منها. إما كلها، أو تُسجل «رفض الطلب»";

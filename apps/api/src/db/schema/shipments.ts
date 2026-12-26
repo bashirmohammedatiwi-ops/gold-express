@@ -64,6 +64,8 @@ export const shipments = pgTable(
 
     codAmount: amount("cod_amount").notNull(),
     declaredValue: amount("declared_value"),
+    /** مبلغها قبل أول اتفاق أن يرجع منها شيء عند التسليم. فارغ إذا لا اتفاق */
+    wholeAmount: amount("whole_amount"),
     pieces: integer("pieces").notNull(),
     description: text("description"),
     notes: text("notes"),

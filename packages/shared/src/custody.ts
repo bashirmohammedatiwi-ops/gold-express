@@ -17,6 +17,8 @@ import type { WorkRules } from "./work-rules.ts";
 export interface HeldShipment {
   codAmount: number;
   declaredValue: number | null;
+  /** مبلغها قبل أول اتفاق أن يرجع منها شيء. البضاعة كلها ما زالت معنا حتى تُسلَّم */
+  wholeAmount: number | null;
   direction: Direction;
   /** تأكد راجعها أو أوقفها التاجر وهي مع المندوب */
   returnDecided: boolean;
@@ -57,9 +59,10 @@ export const RETURN_REASONS = {
 export type ReturnReason = keyof typeof RETURN_REASONS;
 export const RETURN_REASON_CODES = Object.keys(RETURN_REASONS) as [ReturnReason, ...ReturnReason[]];
 
+export type Priced = Pick<HeldShipment, "codAmount" | "declaredValue" | "wholeAmount">;
 /** ما نعوضه إذا ضاعت: الأكبر من مبلغها وقيمتها المعلنة */
-export const shipmentValue = (s: Pick<HeldShipment, "codAmount" | "declaredValue">): number =>
-  Math.max(s.codAmount, s.declaredValue ?? 0);
+export const shipmentValue = (s: Priced): number =>
+  Math.max(s.codAmount, s.declaredValue ?? 0, s.wholeAmount ?? 0);
 
 export const isOnLeave = ({ leaves }: CourierPresence, day: string): boolean =>
   leaves.some(({ from, to }) => from <= day && day <= to);

@@ -23,6 +23,7 @@ const works: CourierPresence = { isActive: true, leaves: [] };
 const parcel = (over: Partial<HeldShipment> = {}): HeldShipment => ({
   codAmount: 50_000,
   declaredValue: null,
+  wholeAmount: null,
   direction: "forward",
   returnDecided: false,
   failureReason: "no_answer",

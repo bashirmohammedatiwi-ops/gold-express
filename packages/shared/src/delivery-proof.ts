@@ -1,5 +1,5 @@
 /** إثبات التسليم: ما يُطلب من المندوب قبل أن تُسجل الشحنة مسلّمة، ومتى يكفي ما عنده */
-import { type HeldShipment, shipmentValue } from "./custody.ts";
+import { type Priced, shipmentValue } from "./custody.ts";
 import type { WorkRules } from "./work-rules.ts";
 
 export const PROOF_NEEDS = ["none", "code_or_photo", "code"] as const;
@@ -30,7 +30,7 @@ export const DELIVERY_CODE = {
 
 /** القيمة هي الأكبر من مبلغها وقيمتها المعلنة */
 export function proofNeed(
-  s: Pick<HeldShipment, "codAmount" | "declaredValue"> & {
+  s: Priced & {
     /** يُدفع لتاجرها عند التسليم، قبل أن يصل نقدها */
     isPaidEarly: boolean;
   },

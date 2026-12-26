@@ -330,6 +330,13 @@
       "when": 1798268124154,
       "tag": "0046_shown_by_courier",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798270218889,
+      "tag": "0047_whole_amount",
+      "breakpoints": true
     }
   ]
 }

@@ -204,6 +204,7 @@ async function shipmentOf(
       recipientName: shipments.recipientName,
       codAmount: visibleAmount(actor),
       declaredValue: shipments.declaredValue,
+      wholeAmount: shipments.wholeAmount,
       fee: shipments.fee,
       currentBranchName: branchNameOf(shipments.currentBranchId),
       holderName: shipments.holderName,

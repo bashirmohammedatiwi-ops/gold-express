@@ -10,7 +10,8 @@ import { newToken } from "../../lib/crypto.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import type { AmountRow } from "../amounts/amount-file.ts";
-import { comesBackOf } from "../amounts/comes-back.ts";
+import { comesBackOf, wholeBefore } from "../amounts/comes-back.ts";
+import { closeMissing } from "../cases/shipment-cases.ts";
 import { recordEvent, type ShipmentRow, signedBy } from "./shipment-row.ts";
 
 type Delivered = Pick<ShipmentHappening, "at"> & {
@@ -39,6 +40,7 @@ export async function splitOff(
           splitFromId: id,
           reference: null,
           description: back.what,
+          wholeAmount: null,
           pieces: back.pieces,
           notes: null,
           codAmount: 0,
@@ -61,17 +63,22 @@ export async function splitOff(
 
 /** لتعويضه إذا ضاع في طريقه: ثمن ما لم يأخذه الزبون، وفي التبديل قيمة ما أخذه بدله */
 function worthOf(back: ComesBack, agreed: AmountRow, row: ShipmentRow): number | null {
-  const unpaid = agreed.before - agreed.after;
+  const unpaid = (row.wholeAmount ?? agreed.before) - agreed.after;
   return back.kind === "partial" && unpaid > 0 ? unpaid : shipmentValue(row) || null;
 }
 
 /** أُلغي تسليم الأصل، فيعود إليها ما رجع منها. بعد أن غادر الفرع لا يعود وحده */
 export async function rejoin(tx: Tx, { at, actor, before }: Delivered): Promise<void> {
+  const wholeAmount = await wholeBefore(tx, before.id);
+  await elevated(tx, () =>
+    tx.update(shipments).set({ wholeAmount }).where(eq(shipments.id, before.id)),
+  );
   const parts = await elevated(tx, () =>
     tx.select().from(shipments).where(eq(shipments.splitFromId, before.id)).for("no key update"),
   );
   for (const part of parts) {
     if (part.status === "cancelled") continue;
+    await closeMissing(tx, part.id);
     const isHere =
       part.status === "out_for_delivery" ||
       (part.status === "at_warehouse" && part.currentBranchId === before.currentBranchId);

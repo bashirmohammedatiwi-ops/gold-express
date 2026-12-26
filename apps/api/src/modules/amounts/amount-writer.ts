@@ -8,8 +8,9 @@ import {
   changeStopped,
   OWNER_JOINS_MINUTES,
 } from "@dahab/shared";
+import { eq } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { amountRequests } from "../../db/schema/index.ts";
+import { amountRequests, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
@@ -19,7 +20,7 @@ import type { ChangeWriter } from "../changes/change-writer.ts";
 import { closeFollowUp, needFollowUp } from "../follow-ups/follow-up-file.ts";
 import type { Author, ShipmentRow } from "../shipments/shipment-row.ts";
 import { type AmountRow, endAmount, hasApprover, waitingAmountOf, wishOf } from "./amount-file.ts";
-import { backColumns } from "./comes-back.ts";
+import { backColumns, dropAgreements } from "./comes-back.ts";
 
 type NewRequest = Pick<AmountRow, "requestId" | "after"> &
   Partial<Pick<AmountRow, "reason" | "note">> & { back?: ComesBack | null };
@@ -113,6 +114,12 @@ export class AmountWriter {
       throw new AppError(409, "change_not_allowed", text);
     }
     const now = new Date();
+    // البضاعة كلها ما زالت معنا، فقيمتها لا تنزل مع المبلغ
+    if (request.kind !== "amount" && row.wholeAmount === null) {
+      await elevated(tx, () =>
+        tx.update(shipments).set({ wholeAmount: row.codAmount }).where(eq(shipments.id, row.id)),
+      );
+    }
     if (request.after !== row.codAmount)
       await this.#write(tx, row, request, { author, way, member });
     await endAmount(tx, request.id, {
@@ -151,13 +158,14 @@ export class AmountWriter {
     });
   }
 
-  /** غيّر الزبون رأيه وأخذها كلها: يعود مبلغها قبل الاتفاق، ولا يحتاج موافقة أحد */
-  async takeWhole(tx: Tx, actor: Actor, row: ShipmentRow, agreed: AmountRow): Promise<ShipmentRow> {
-    await endAmount(tx, agreed.id, { status: "dropped", way: null });
-    if (agreed.before === row.codAmount) return row;
-    return this.#changes.write(tx, { actor }, row, {
+  /** غيّر الزبون رأيه وأخذها كلها: يعود مبلغها قبل أول اتفاق، ولا يحتاج موافقة أحد */
+  async takeWhole(tx: Tx, actor: Actor, row: ShipmentRow): Promise<void> {
+    const { wholeAmount } = row;
+    await dropAgreements(tx, row.id);
+    if (wholeAmount === null || wholeAmount === row.codAmount) return;
+    await this.#changes.write(tx, { actor }, row, {
       kind: "amount",
-      value: String(agreed.before),
+      value: String(wholeAmount),
       note: "أخذها الزبون كلها",
     });
   }

@@ -19,13 +19,14 @@ export const normalizeCode = (code: string): string =>
     .toUpperCase();
 
 /** ما رجع منها عليه ملصقها القديم، حتى يُطبع ملصقه */
-async function partInHand(tx: Tx, { id }: ShipmentRow): Promise<ShipmentRow | undefined> {
+async function inHand(tx: Tx, row: ShipmentRow): Promise<ShipmentRow> {
+  if (row.status !== "partially_delivered") return row;
   const [part] = await tx
     .select()
     .from(shipments)
-    .where(and(eq(shipments.splitFromId, id), IS_OPEN))
+    .where(and(eq(shipments.splitFromId, row.id), IS_OPEN))
     .for(SHIPMENT_LOCK);
-  return part;
+  return part ?? row;
 }
 
 export async function findParcel(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow> {
@@ -35,8 +36,7 @@ export async function findParcel(tx: Tx, actor: Actor, code: string): Promise<Sh
     .from(shipments)
     .where(and(eq(shipments.number, code), inScope))
     .for(SHIPMENT_LOCK);
-  if (row?.status === "partially_delivered") return (await partInHand(tx, row)) ?? row;
-  if (row) return row;
+  if (row) return inHand(tx, row);
   // ملصق التاجر عليه رقم وصله هو، وقد يتكرر بين تاجرين
   const [found, another] = await tx
     .select()
@@ -46,7 +46,7 @@ export async function findParcel(tx: Tx, actor: Actor, code: string): Promise<Sh
     .limit(2)
     .for(SHIPMENT_LOCK);
   if (another) throw refuse("many_matches");
-  if (found) return found;
+  if (found) return inHand(tx, found);
   const { rows } = await tx.execute<{ branch: string | null }>(
     sql`select parcel_branch(${code}) as branch`,
   );

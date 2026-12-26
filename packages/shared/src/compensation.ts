@@ -2,7 +2,9 @@
  * التعويض: كم ندفع، ومن يوافق. الشركة تدفع للتاجر أولاً ثم تبحث عمن أخطأ.
  * الأرقام هنا قيم أولية، والحدود من أرقام العمل.
  */
+
 import type { Scope } from "./access.ts";
+import type { Priced } from "./custody.ts";
 import type { WorkRules } from "./work-rules.ts";
 
 export const COMPENSATION_REASONS = {
@@ -32,11 +34,11 @@ export const COMPENSATION_BASIS_CODES = Object.keys(COMPENSATION_BASES) as [
   ...CompensationBasis[],
 ];
 
-export interface Compensated {
-  codAmount: number;
-  declaredValue: number | null;
-  fee: number | null;
-}
+export type Compensated = Priced & { fee: number | null };
+
+/** ما كان التاجر سيستلمه عنها كلها. مبلغ القسم الذي اتُفق عليه لا يكفي إذا ضاعت قبل تسليمه */
+export const merchantNet = ({ codAmount, wholeAmount, fee }: Compensated): number =>
+  (wholeAmount ?? codAmount) - (fee ?? 0);
 
 export interface Suggestion {
   reason: CompensationReason;
@@ -48,7 +50,7 @@ export interface Suggestion {
 /** في الذهاب ما كان سيستلمه التاجر. وفي الرجوع، أو بلا مبلغ، ما أعلنه من قيمتها */
 export function suggestFor(s: Compensated, isReturning: boolean): Suggestion {
   const reason = isReturning ? "lost_return" : "lost";
-  const net = s.codAmount - (s.fee ?? 0);
+  const net = merchantNet(s);
   if (!isReturning && net > 0) return { reason, basis: "collected", amount: net };
   if (s.declaredValue) return { reason, basis: "declared", amount: s.declaredValue };
   return { reason, basis: "invoice", amount: null };

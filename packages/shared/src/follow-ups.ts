@@ -2,7 +2,7 @@
  * المتابعة: مهمة واحدة مفتوحة لكل شحنة تعثرت، وترتيبها بين المهام، وما يحدث بعد كل اتصال.
  * الاتصال مكالمة من موظف، والزيارة ذهاب المندوب. لكل منهما عدّاد.
  */
-import { shipmentValue } from "./custody.ts";
+import { type Priced, shipmentValue } from "./custody.ts";
 import type { FailureReason } from "./shipment.ts";
 import type { WorkRules } from "./work-rules.ts";
 
@@ -113,12 +113,7 @@ const BY_REASON: Record<FailureReason, FollowUpKind | null> = {
 
 /** ما تفتحه زيارة فشلت، أو null إذا لا اتصال بعدها */
 export function followUpAfter(
-  s: {
-    failureReason: FailureReason | null;
-    attempts: number;
-    codAmount: number;
-    declaredValue: number | null;
-  },
+  s: Priced & { failureReason: FailureReason | null; attempts: number },
   rules: Pick<WorkRules, "keepValue" | "maxVisits">,
 ): FollowUpKind | null {
   const kind = s.failureReason && BY_REASON[s.failureReason];

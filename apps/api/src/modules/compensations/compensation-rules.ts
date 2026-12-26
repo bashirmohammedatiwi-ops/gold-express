@@ -4,6 +4,7 @@ import {
   can,
   higher,
   isFeeReason,
+  merchantNet,
   OBJECTION_DAYS,
   OBJECTION_ROUNDS,
   type Permission,
@@ -63,13 +64,13 @@ const mayJudge = (actor: Actor, file: File): boolean =>
 
 /** المبلغ من أساسه. ما زاد عليه يحتاج فاتورة أو سعر سوق أو اتفاقاً */
 export function assertBasis(
-  { codAmount, fee, declaredValue }: ShipmentRow,
+  row: ShipmentRow,
   { reason, basis, amount }: Pick<CompensationRow, "reason" | "basis"> & { amount: number },
 ): void {
   if (isFeeReason(reason) !== (basis === "fee")) {
     throw invalidField("basis", "الأجرة وحدها تُعاد عند التأخير أو الخطأ فيها");
   }
-  const most = { collected: codAmount - (fee ?? 0), declared: declaredValue ?? 0, fee: fee ?? 0 };
+  const most = { collected: merchantNet(row), declared: row.declaredValue ?? 0, fee: row.fee ?? 0 };
   if (basis in most && amount > most[basis as keyof typeof most]) {
     throw invalidField("amount", "أكبر من أساسه. اختر الفاتورة أو سعر السوق إذا كان له دليل");
   }

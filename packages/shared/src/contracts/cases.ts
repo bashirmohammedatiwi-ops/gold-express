@@ -201,6 +201,8 @@ export const caseDetailSchema = caseSchema.extend({
       recipientName: z.string().nullable(),
       codAmount: z.number().int().nullable(),
       declaredValue: z.number().int().nullable(),
+      /** قبل الاتفاق أن يرجع منها شيء، وهي لم تُسلَّم */
+      wholeAmount: z.number().int().nullable(),
       fee: z.number().int().nullable(),
       currentBranchName: z.string(),
       holderName: z.string().nullable(),
