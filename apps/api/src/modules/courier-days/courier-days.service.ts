@@ -269,6 +269,7 @@ async function view(tx: Tx, actor: Actor, courier: CourierAtWork): Promise<Couri
       return: needing("return"),
       scan: needing("scan"),
       unplaced: unplaced.length,
+      taken: await takenBy(tx, courier.id),
     },
     held,
     unplaced,

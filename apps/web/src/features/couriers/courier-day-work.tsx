@@ -118,6 +118,11 @@ function Closing({ day }: { day: CourierDay }) {
           {formatNumber(blockers.result)} بلا نتيجة اليوم. سجّل نتيجة كل واحدة من القائمة.
         </Notice>
       )}
+      {blockers.taken > 0 && (
+        <Notice tone="warn">
+          معه {formatNumber(blockers.taken)} من التجار. يمسحها المخزن قبل أن يُقفل يومه.
+        </Notice>
+      )}
       {shown > 0 && (
         <Notice tone="warn">
           مسح المندوب {formatNumber(shown)} بهاتفه. عدّها أمامك قبل أن تؤكد، والتأكيد باسمك.
