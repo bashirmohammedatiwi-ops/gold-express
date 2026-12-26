@@ -9,6 +9,18 @@ void main() {
     expect(formatNumber(2150000), '2,150,000');
   });
 
+  test('الهاتف يُقرأ مجموعات، والبحث لا تعنيه الهمزات والتاء المربوطة', () {
+    expect(formatPhone('07705550121'), contains('0770 555 0121'));
+    expect(foldArabic('حيّ الأُمّة'), foldArabic('حي الامه'));
+  });
+
+  test('اليوم بلا ساعة: قرب منتصف الليل بتوقيت بغداد', () {
+    final now = DateTime.utc(2026, 12, 25, 22);
+    expect(formatDay('2026-12-26', now: now), 'اليوم');
+    expect(formatDay('2026-12-27', now: now), 'غداً');
+    expect(formatDay('2027-01-03', now: now), '3 كانون الثاني 2027');
+  });
+
   test('الوقت بتوقيت بغداد، ولو كان اليوم في لندن غيره', () {
     final now = DateTime.utc(2026, 12, 25, 22);
     expect(formatMoment('2026-12-25T21:05:00Z', now: now), 'اليوم 12:05 ص');

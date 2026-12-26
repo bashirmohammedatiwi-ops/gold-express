@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../format.dart';
 import 'theme.dart';
 
-enum FieldKind { text, phone, password, code, amount }
+enum FieldKind { text, phone, password, code, amount, count }
 
 /// حقل باسمه فوقه وخطئه تحته. الأرقام تُقبل بلوحة عربية وتُكتب من اليسار
 class AppField extends StatelessWidget {
@@ -19,6 +19,7 @@ class AppField extends StatelessWidget {
     this.hint,
     this.isNew = false,
     this.autofocus = false,
+    this.lines = 1,
     this.onChanged,
     this.onSubmitted,
   });
@@ -32,6 +33,9 @@ class AppField extends StatelessWidget {
   /// كلمة سر تُختار الآن، فيقترح الهاتف حفظها
   final bool isNew;
   final bool autofocus;
+
+  /// أكثر من سطر لنص طويل يُلصق أو يُكتب
+  final int lines;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmitted;
 
@@ -54,14 +58,15 @@ class AppField extends StatelessWidget {
           child: TextField(
             controller: controller,
             autofocus: autofocus,
+            maxLines: lines,
             onChanged: onChanged,
             onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
             obscureText: kind == FieldKind.password,
             keyboardType: switch (kind) {
-              FieldKind.text => TextInputType.text,
+              FieldKind.text => lines > 1 ? TextInputType.multiline : TextInputType.text,
               FieldKind.password => TextInputType.visiblePassword,
               FieldKind.phone => TextInputType.phone,
-              FieldKind.code || FieldKind.amount => TextInputType.number,
+              FieldKind.code || FieldKind.amount || FieldKind.count => TextInputType.number,
             },
             autofillHints: switch (kind) {
               FieldKind.phone => const [AutofillHints.telephoneNumber, AutofillHints.username],
@@ -73,6 +78,7 @@ class AppField extends StatelessWidget {
               FieldKind.phone => const [DigitsOnly(11)],
               FieldKind.code => const [DigitsOnly(6)],
               FieldKind.amount => const [DigitsOnly(9, isGrouped: true)],
+              FieldKind.count => const [DigitsOnly(3)],
               _ => null,
             },
             textDirection: kind == FieldKind.text ? null : TextDirection.ltr,

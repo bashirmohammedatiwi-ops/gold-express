@@ -9,6 +9,8 @@ class AppScreen extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.heading,
+    this.below,
     this.onBack,
     this.actions = const [],
     this.startsWithCard = true,
@@ -19,6 +21,12 @@ class AppScreen extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+
+  /// بدل الاسم في الرأس، كخانة البحث. الاسم يبقى لقارئ الشاشة
+  final Widget? heading;
+
+  /// تحت الاسم وفي الرأس نفسه
+  final Widget? below;
   final VoidCallback? onBack;
   final List<Widget> actions;
   final bool startsWithCard;
@@ -67,7 +75,7 @@ class AppScreen extends StatelessWidget {
       bottomNavigationBar: footer.isEmpty ? null : _Footer(footer),
       body: Column(
         children: [
-          _Header(title: title, subtitle: subtitle, onBack: onBack, actions: actions),
+          _Header(this),
           Expanded(child: body),
         ],
       ),
@@ -91,46 +99,75 @@ class _Centered extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.title,
-    required this.subtitle,
-    required this.onBack,
-    required this.actions,
-  });
-  final String title;
-  final String? subtitle;
-  final VoidCallback? onBack;
-  final List<Widget> actions;
+  const _Header(this.screen);
+  final AppScreen screen;
+
+  /// الزر فيه فراغه، فيقترب من الحافة
+  static double _edge({required bool hasButton}) => hasButton ? 10 : 18;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: context.palette.hero,
-    child: SafeArea(
-      bottom: false,
-      child: _Centered(
-        padding: EdgeInsets.fromLTRB(10, 12, onBack == null ? 20 : 10, 10),
-        child: Row(
-          spacing: 4,
-          children: [
-            if (onBack != null) HeaderAction(LucideIcons.arrowRight, 'رجوع', onBack),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final onBack = screen.onBack;
+    return ColoredBox(
+      color: context.palette.hero,
+      child: SafeArea(
+        bottom: false,
+        child: _Centered(
+          padding: EdgeInsets.fromLTRB(
+            _edge(hasButton: screen.actions.isNotEmpty),
+            12,
+            _edge(hasButton: onBack != null),
+            10,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              Row(
+                spacing: 4,
                 children: [
-                  Semantics(
-                    header: true,
-                    child: Text(title, style: Texts.title.copyWith(color: Palette.onHero)),
+                  if (onBack != null) HeaderAction(LucideIcons.arrowRight, 'رجوع', onBack),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      label: screen.heading == null ? null : screen.title,
+                      explicitChildNodes: screen.heading != null,
+                      child: screen.heading ?? _Name(screen.title, screen.subtitle),
+                    ),
                   ),
-                  if (subtitle case final subtitle?)
-                    Text(subtitle, style: Texts.small.copyWith(color: Palette.onHeroMuted)),
+                  ...screen.actions,
                 ],
               ),
-            ),
-            ...actions,
-          ],
+              if (screen.below case final below?)
+                // بعرض المحتوى تحته
+                Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: onBack == null ? 0 : 8,
+                    end: screen.actions.isEmpty ? 0 : 8,
+                  ),
+                  child: below,
+                ),
+            ],
+          ),
         ),
       ),
-    ),
+    );
+  }
+}
+
+class _Name extends StatelessWidget {
+  const _Name(this.title, this.subtitle);
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title, style: Texts.title.copyWith(color: Palette.onHero)),
+      if (subtitle case final subtitle?)
+        Text(subtitle, style: Texts.small.copyWith(color: Palette.onHeroMuted)),
+    ],
   );
 }
 

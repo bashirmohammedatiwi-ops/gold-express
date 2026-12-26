@@ -53,6 +53,11 @@ class Api {
   Future<Json> get(String path, [Map<String, Object?> query = const {}]) async =>
       _object(await _send('GET', path, query: query));
 
+  Future<List<Json>> getList(String path) async {
+    final response = await _send('GET', path);
+    return (jsonDecode(utf8.decode(response.bodyBytes)) as List).cast<Json>();
+  }
+
   /// من دخل الآن؟ null لمن لم يدخل، ولا يُعد ذلك خروجاً
   Future<Json?> whoAmI(String path) async {
     try {

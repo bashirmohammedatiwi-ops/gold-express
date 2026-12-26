@@ -1,0 +1,37 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../format.dart';
+import 'theme.dart';
+
+/// عدد باسمه، ويفتح ما وراءه
+class CountCard extends StatelessWidget {
+  const CountCard(this.label, this.count, {super.key, required this.onTap});
+  final String label;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      button: true,
+      child: Material(
+        color: context.palette.panel,
+        borderRadius: Corners.card,
+        child: InkWell(
+          borderRadius: Corners.card,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(formatNumber(count), style: Texts.figure.copyWith(fontSize: 25)),
+                Text(label, style: Texts.small.copyWith(color: context.palette.muted)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

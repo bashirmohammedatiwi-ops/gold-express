@@ -13,24 +13,44 @@ String formatNumber(int value) =>
 /// «اليوم 9:15 م» أو «أمس 6:05 ص»، وغيرهما بالتاريخ. now للاختبار
 String formatMoment(String iso, {DateTime? now}) {
   final at = DateTime.parse(iso).toUtc().add(_baghdad);
+  final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
+  final time = '$hour:${'${at.minute}'.padLeft(2, '0')} ${at.hour < 12 ? 'ص' : 'م'}';
+  return '${_dayOf(at, now)} $time';
+}
+
+/// يوم بلا ساعة، كما يصل من السيرفر: 2026-01-31
+String formatDay(String isoDay, {DateTime? now}) => _dayOf(DateTime.parse('${isoDay}T00Z'), now);
+
+/// at بتوقيت بغداد
+String _dayOf(DateTime at, DateTime? now) {
   final today = (now ?? DateTime.now()).toUtc().add(_baghdad);
   final days = DateTime.utc(
     today.year,
     today.month,
     today.day,
   ).difference(DateTime.utc(at.year, at.month, at.day)).inDays;
-  final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
-  final time = '$hour:${'${at.minute}'.padLeft(2, '0')} ${at.hour < 12 ? 'ص' : 'م'}';
-  final day = switch (days) {
+  return switch (days) {
     0 => 'اليوم',
     1 => 'أمس',
     -1 => 'غداً',
     _ => '${at.day} ${_months[at.month - 1]}${at.year == today.year ? '' : ' ${at.year}'}',
   };
-  return '$day $time';
 }
 
 String firstName(String fullName) => fullName.trim().split(RegExp(r'\s+')).first;
+
+/// للبحث: الهمزات والتاء المربوطة والتشكيل لا تفرق بين اسمين
+String foldArabic(String text) => text
+    .replaceAll(RegExp('[ًٌٍَُِّْـ]'), '')
+    .replaceAll(RegExp('[أإآ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ى', 'ي')
+    .trim();
+
+/// 0770 555 0121، أسهل للقراءة. يُكتب من اليسار
+String formatPhone(String phone) => phone.length == 11
+    ? '\u200E${phone.substring(0, 4)} ${phone.substring(4, 7)} ${phone.substring(7)}'
+    : phone;
 
 const _eastern = '٠١٢٣٤٥٦٧٨٩';
 
