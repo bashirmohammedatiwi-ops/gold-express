@@ -1,5 +1,14 @@
+import type { CourierStop } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
-import { enterPassword, MANAGER, openSection, SUPPORT_PHONE, shot } from "./helpers.ts";
+import {
+  enterPassword,
+  MANAGER,
+  openSection,
+  phoneOf,
+  SUPPORT_PHONE,
+  shot,
+  WAITING_COURIER_PHONE,
+} from "./helpers.ts";
 
 // المدير يفتح ما بقي في القائمة بعد أن أعادها الموظف
 test.describe.configure({ mode: "serial" });
@@ -61,4 +70,38 @@ test.describe("المدير", () => {
     await dialog.getByRole("button", { name: "احفظ" }).click();
     await expect(page.getByText("اتصال بالزبون: أوضح العنوان")).toBeVisible();
   });
+});
+
+test("الزبون لم يصله الرمز: رمز بديل في المكالمة، يكتبه المندوب في هاتفه", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const phone = await phoneOf(playwright, String(baseURL), WAITING_COURIER_PHONE);
+  const { courierId, offer, stops } = await (await phone.get("/api/courier-app/day")).json();
+  const count = offer.fresh + offer.kept;
+  await phone.post(`/api/couriers/${courierId}/day/accept`, {
+    data: { count, amount: offer.amount },
+  });
+  const { number } = stops.find((stop: CourierStop) => stop.proof.need === "code");
+  const code = `/api/courier-app/stops/${number}/code`;
+  await phone.post(code, { data: { to: "customer" } });
+  expect((await phone.post(`${code}/help`)).status()).toBe(200);
+
+  await enterPassword(page, SUPPORT_PHONE);
+  await say(page, "خذ المهمة التالية");
+  const proof = page.locator("section").filter({ hasText: "إثبات التسليم" });
+  await expect(proof).toContainText("لا تُسلَّم بلا رمز");
+  await shot(page, "follow-code", true);
+  await say(page, "تأكدت منه، أصدر رمزاً بديلاً");
+  const substitute = proof.getByText(/^\d{4}$/);
+  await expect(substitute).toBeVisible();
+  await shot(page, "follow-code-issued", true);
+  const typed = await phone.post(`${code}/check`, {
+    data: { code: await substitute.textContent() },
+  });
+  expect(await typed.json()).toEqual({ need: "code", code: "substitute" });
+  await page.goto(`/shipments/${number}`);
+  await expect(proof).toContainText("أصدره");
+  await shot(page, "shipment-proof", true);
 });

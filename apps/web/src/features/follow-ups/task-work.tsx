@@ -14,6 +14,7 @@ import { useState } from "react";
 import { Page } from "@/components/page";
 import { Button, ButtonLink, FormError, ListState, Panel, WorkPanel } from "@/components/ui";
 import { ShipmentAmountsPanel } from "@/features/amounts/shipment-amounts";
+import { DeliveryProofPanel } from "@/features/delivery-proof/delivery-proof-panel";
 import { OperationDialog } from "@/features/shipments/operation-dialog";
 import { api } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
@@ -69,7 +70,12 @@ export function TaskWork() {
           onConfirmed={() => next.mutate()}
         />
       )}
-      {task?.kind === "courier_waiting" && <ShipmentAmountsPanel number={task.number} />}
+      {task?.kind === "courier_waiting" && (
+        <>
+          <DeliveryProofPanel number={task.number} />
+          <ShipmentAmountsPanel number={task.number} />
+        </>
+      )}
       {data && !task && (
         <NoTask
           state={data}

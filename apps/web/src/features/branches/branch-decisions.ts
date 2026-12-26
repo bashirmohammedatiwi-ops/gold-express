@@ -13,6 +13,8 @@ import {
   Clock,
   Flag,
   HandCoins,
+  ImageOff,
+  KeyRound,
   type LucideIcon,
   MapPinOff,
   PackageOpen,
@@ -63,6 +65,14 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     href: (branchId) => `/cases?branchId=${branchId}`,
     one: shipment,
   },
+  substitute_codes: {
+    icon: KeyRound,
+    tone: "warn",
+    action: "راجعها",
+    href: couriers,
+    one: shipment,
+  },
+  late_photos: { icon: ImageOff, tone: "warn", action: "راجعها", href: couriers, one: shipment },
   off_hours: {
     icon: Clock,
     tone: "bad",

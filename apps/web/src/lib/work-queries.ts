@@ -13,6 +13,7 @@ import type {
   CourierDay,
   CourierLeave,
   CourierRow,
+  DeliveryProof,
   Dispatch,
   FollowUp,
   FollowUpBoard,
@@ -120,6 +121,12 @@ export const shipmentAmountsQuery = (number: string) =>
   queryOptions({
     queryKey: ["shipment", number, "amounts"],
     queryFn: () => api<ShipmentAmounts>(`/shipments/${number}/amounts`),
+    ...LIVE,
+  });
+export const deliveryProofQuery = (number: string) =>
+  queryOptions({
+    queryKey: ["shipment", number, "proof"],
+    queryFn: () => api<DeliveryProof>(`/shipments/${number}/proof`),
     ...LIVE,
   });
 export const pickupsQuery = (filters: Filters) => ({
