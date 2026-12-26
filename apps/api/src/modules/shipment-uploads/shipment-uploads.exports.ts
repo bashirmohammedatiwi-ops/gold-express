@@ -14,7 +14,7 @@ export function uploadExports(app: App, exporter: MemberExporter, uploads: Shipm
   exporter.route(app, {
     name: "my-upload",
     powers: ["shipments.create"],
-    hasCustomers: true,
+    isReturned: true,
     query: idParam,
     read: async (member, { id }) => {
       const { upload, refused } = await uploads.refusedOf(member, id);

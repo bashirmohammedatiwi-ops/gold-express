@@ -21,6 +21,8 @@ interface MemberFile<Q extends z.ZodObject> {
   powers: readonly [MemberPower, ...MemberPower[]];
   /** فيه بيانات زبائن، فيدخل في حد اليوم للتاجر كله */
   hasCustomers?: boolean;
+  /** رفعه هو ويعود إليه، فلا يخرج به جديد ولا يحتاج صلاحية التنزيل */
+  isReturned?: true;
   query: Q;
   read: (member: Member, query: z.output<Q>, maxRows: number) => Promise<Content>;
 }
@@ -61,11 +63,11 @@ export class MemberExporter {
   }
 
   route<Q extends z.ZodObject>(app: App, file: MemberFile<Q>): void {
-    const { name, powers, hasCustomers = false } = file;
+    const { name, powers, hasCustomers = false, isReturned = false } = file;
     app.get(
       `/api/exports/${name}`,
       {
-        onRequest: allowMember("exports.download"),
+        onRequest: isReturned ? allowMember(...powers) : allowMember("exports.download"),
         schema: { querystring: file.query.extend({ format }) },
       },
       async (request, reply) => {

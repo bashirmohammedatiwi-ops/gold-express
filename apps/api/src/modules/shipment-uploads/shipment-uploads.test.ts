@@ -255,7 +255,7 @@ describe("من يراه", () => {
     const wrong = line({ 6: "مجاناً" });
     const { id } = await upload(entry, [line(), wrong]);
     const res = await b.app.inject({
-      ...{ url: `/api/exports/my-upload?id=${id}&format=xlsx`, cookies: owner.cookies },
+      ...{ url: `/api/exports/my-upload?id=${id}&format=xlsx`, cookies: entry.cookies },
     });
     expect(res.statusCode).toBe(200);
     const [headers, refused, ...rest] = await readTableFile(res.rawPayload);
