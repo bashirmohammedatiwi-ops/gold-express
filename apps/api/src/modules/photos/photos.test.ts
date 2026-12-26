@@ -205,6 +205,55 @@ describe("مع البلاغ", () => {
     expect(file.photos).toHaveLength(2);
   });
 
+  test("صورة وصلت مع طلب لا تُقبل مع غيره، ولو أُرسل الطلبان معاً", async () => {
+    const { photoIds } = await damaged();
+    const again = problem({ number: await shipped(), photoIds });
+    expect((await owner.call("POST", "tickets", again)).json()).toMatchObject({
+      fields: { photoIds: expect.stringContaining("مع طلب آخر") },
+    });
+    const fresh = [await owner.photo(), await owner.photo()];
+    const both = [await shipped(), await shipped()].map((number) =>
+      problem({ number, photoIds: fresh }),
+    );
+    const sent = await Promise.all(both.map((body) => owner.call("POST", "tickets", body)));
+    expect(sent.map(({ statusCode }) => statusCode).sort()).toEqual([200, 422]);
+  });
+
+  test("الطلب نفسه مرتين بصوره نفسها مقبول", async () => {
+    const photoIds = [await owner.photo(), await owner.photo()];
+    const body = problem({ number: await shipped(), photoIds });
+    const first = await owner.must<OwnProblemSent>("POST", "tickets", body);
+    const second = await owner.must<OwnProblemSent>("POST", "tickets", body);
+    expect(second.ticket.id).toBe(first.ticket.id);
+    const more = { ...body, requestId: randomUUID() };
+    expect(await owner.must<OwnProblemSent>("POST", "tickets", more)).toMatchObject({
+      ticket: { id: first.ticket.id },
+    });
+  });
+
+  test("الملف نفسه بعد يوم في بلاغ آخر: يُقبل، ويراه موظفنا في الطلبين والقضية", async () => {
+    const files = [await newPhoto(), await newPhoto()];
+    const damagedWith = async () => {
+      const photoIds = [await owner.photo(files[0]), await owner.photo(files[1])];
+      return report({ number: await shipped(), photoIds });
+    };
+    const first = await damagedWith();
+    await w.owner.query("update photos set created_at = created_at - interval '25 hours'");
+    const second = await damagedWith();
+    const twins = (photos: { alsoInTicket: number | null }[]) =>
+      photos.map(({ alsoInTicket }) => alsoInTicket);
+    const seen = await ticketSeen(support, second.id);
+    expect(twins(seen.photos)).toEqual([first.id, first.id]);
+    expect(twins((await ticketSeen(support, first.id)).photos)).toEqual([second.id, second.id]);
+    const file = await w.must<CaseDetail>(w.cookies.admin, "GET", `/api/cases/${seen.caseId}`);
+    expect(twins(file.photos)).toEqual([first.id, first.id]);
+    expect(second.photos[0]).not.toHaveProperty("alsoInTicket");
+    expect(twins((await ticketSeen(support, (await damaged()).ticket.id)).photos)).toEqual([
+      null,
+      null,
+    ]);
+  });
+
   test("صورة غيره، وصورة انتهت مدتها، لا تُربط", async () => {
     const number = await shipped();
     const status = async (photoIds: number[]) =>

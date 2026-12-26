@@ -1,23 +1,26 @@
 "use client";
 
-import type { Photo } from "@dahab/shared";
+import type { EvidencePhoto } from "@dahab/shared";
+import Link from "next/link";
 import { useState } from "react";
 import { formatMoment } from "@/lib/format";
-import { Dialog } from "./ui";
+import { Dialog, Notice } from "./ui";
 
-const addressOf = ({ id }: Photo, size: "small" | "full") => `/api/photos/${id}?size=${size}`;
+const addressOf = ({ id }: EvidencePhoto, size: "small" | "full") =>
+  `/api/photos/${id}?size=${size}`;
 
 /** متى التُقطت، فصورة قديمة ليست دليلاً على اليوم */
-const whenOf = ({ takenAt, sentAt }: Photo) =>
+const whenOf = ({ takenAt, sentAt }: EvidencePhoto) =>
   takenAt
     ? `التُقطت ${formatMoment(takenAt)}`
     : `من صور الهاتف، ولا يُعرف متى التُقطت. وصلت ${formatMoment(sentAt)}`;
 
 /** صور صغيرة في صف، والضغط على واحدة يفتحها كبيرة */
-export function PhotoStrip({ photos }: { photos: Photo[] }) {
+export function PhotoStrip({ photos }: { photos: EvidencePhoto[] }) {
   const [opened, setOpened] = useState<number>();
   const photo = opened === undefined ? undefined : photos[opened];
   if (photos.length === 0) return null;
+  const others = [...new Set(photos.flatMap(({ alsoInTicket }) => alsoInTicket ?? []))];
   return (
     <>
       <ul aria-label="الصور" className="flex flex-wrap gap-3">
@@ -38,6 +41,16 @@ export function PhotoStrip({ photos }: { photos: Photo[] }) {
           </li>
         ))}
       </ul>
+      {others.length > 0 && (
+        <Notice tone="warn">
+          وصلت الصورة نفسها من التاجر مع طلب آخر. قارن بينهما قبل القرار:
+          {others.map((id) => (
+            <Link key={id} href={`/tickets/${id}`} className="ms-2 font-bold text-link underline">
+              الطلب {id}
+            </Link>
+          ))}
+        </Notice>
+      )}
       {photo && opened !== undefined && (
         <Dialog
           title={`الصورة ${opened + 1} من ${photos.length}`}

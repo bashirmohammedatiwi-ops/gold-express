@@ -41,6 +41,8 @@ export const photos = pgTable(
   },
   (t) => [
     index("photos_member_idx").on(t.memberId, t.sentAt),
+    // هل وصل الملف نفسه من التاجر نفسه من قبل
+    index("photos_hash_idx").on(t.merchantId, t.hash),
     index("photos_kept_idx").on(t.sentAt).where(sql`${t.removedAt} is null`),
   ],
 );

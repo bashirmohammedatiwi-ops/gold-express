@@ -16,6 +16,13 @@ export const photoSchema = z.object({
 });
 export type Photo = z.infer<typeof photoSchema>;
 
+/** كما يراها موظفنا: الملف نفسه قد يصل مع بلاغين، ويقرر هو ماذا يعني ذلك */
+export const evidencePhotoSchema = photoSchema.extend({
+  /** طلب آخر للتاجر نفسه وصل معه الملف نفسه */
+  alsoInTicket: id.nullable(),
+});
+export type EvidencePhoto = z.infer<typeof evidencePhotoSchema>;
+
 export const PHOTO_SIZES = ["small", "full"] as const;
 export type PhotoSize = (typeof PHOTO_SIZES)[number];
 export const photoFileQuery = z.object({ size: z.enum(PHOTO_SIZES).default("full") });

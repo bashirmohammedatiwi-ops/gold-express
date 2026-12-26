@@ -1,0 +1,1 @@
+CREATE INDEX "photos_hash_idx" ON "photos" USING btree ("merchant_id","hash");

@@ -30,6 +30,13 @@ export class PhotosService {
 
   async receive(member: Member, sent: Buffer, takenAt: string | undefined): Promise<Photo> {
     const hash = createHash("sha256").update(sent).digest("hex");
+    // قبل التصغير أيضاً: من تجاوز حده لا يشغل السيرفر بصور كبيرة
+    const before = await this.#db.asMember(member, async (tx) => {
+      const known = await sentToday(tx, member, hash);
+      if (!known) await assertRoom(tx, member);
+      return known;
+    });
+    if (before) return photoOf(before);
     // خارج المعاملة: التصغير يأخذ وقتاً، ولا نحجز له اتصالاً بالقاعدة
     const { full, small, ...size } = await preparePhoto(sent);
     return this.#db.asMember(member, async (tx) => {

@@ -22,7 +22,7 @@ import { chargesWhere } from "../charges/charge-view.ts";
 import { chargeableOf } from "../charges/chargeable.ts";
 import { claimsOf } from "../compensations/claims.ts";
 import { compensationsWhere, seesCompensations } from "../compensations/compensation-view.ts";
-import { photosOf } from "../photos/photo-links.ts";
+import { evidenceOf } from "../photos/photo-links.ts";
 import type { CaseRow } from "./case-file.ts";
 import { afterCursor, type Found, filtersOf, IS_LATE, rowsWhere, viewOf } from "./case-query.ts";
 import { casesInScope, lateCashLeft, mayPropose, stepsFor } from "./case-rules.ts";
@@ -74,7 +74,7 @@ export class CaseViewService {
         ...caseOf(actor, found, await rulesOf(tx, [found])),
         shipment: await shipmentOf(tx, actor, row.shipmentId),
         events: await eventsOf(tx, id),
-        photos: await photosOf(tx, { caseId: id }),
+        photos: await evidenceOf(tx, { caseId: id }),
         compensations: seesCompensations(actor)
           ? await compensationsWhere(tx, actor, eq(compensations.caseId, id))
           : [],
