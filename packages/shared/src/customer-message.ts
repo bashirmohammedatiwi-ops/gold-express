@@ -50,7 +50,7 @@ const NAME_LABEL = /^(?:ال)?اسم(?: ?ال(?:زبون|مستلم))?\s*[:：]?
 const NAME = /^\p{Script=Arabic}+(?: \p{Script=Arabic}+){0,3}$/u;
 
 /** يقرأ «45,000» و«45.000» و«45 الف» و«35.5 الف»، ويرجع NaN إذا احتملت أكثر من معنى */
-function amountOf(written: string): number {
+export function writtenAmount(written: string): number {
   const inThousands = /الا?ف$/.test(written);
   const digits = written.replace(/\s*الا?ف$/, "").replace(/[.,]+$/, "");
   if (/^\d{1,3}([.,]\d{3})+$/.test(digits)) {
@@ -69,7 +69,7 @@ function amountIn(text: string): number | null {
     const after = text.slice(index + written.length).match(/^\s*(\p{L}+)/u)?.[1] ?? "";
     if (DELIVERY.test(before) || DELIVERY.test(after)) return null;
     if (NUMBERED_PLACE.test(before)) continue;
-    const value = amountOf(written);
+    const value = writtenAmount(written);
     // رقم صغير بلا «ألف» قد يكون عدداً أو قياساً، فلا يُحسب مبلغاً
     if (value >= 10_000 || Number.isNaN(value) || /ف$/.test(written)) amounts.add(value);
   }

@@ -101,7 +101,17 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
 
   const memberExporter = new MemberExporter(db, renderer);
   const photos = new FileStore(config.PHOTOS_DIR);
-  const services = { db, config, sessions, exporter, memberExporter, files, photos, background };
+  const services = {
+    db,
+    config,
+    sessions,
+    exporter,
+    memberExporter,
+    renderer,
+    files,
+    photos,
+    background,
+  };
   await registerModules(app, modules, services);
   if (config.BACKGROUND) {
     preparer.start((error) => app.log.error(error, "preparing files failed"));

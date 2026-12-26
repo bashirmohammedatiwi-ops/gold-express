@@ -6,6 +6,8 @@ const lateDays = 30;
 const discountPerShipment = 10000;
 const discountPerDay = 100000;
 const cashStep = 250;
+const uploadDays = 7;
+const uploadRows = 1000;
 const leastAmount = 1000;
 const leastPercent = 50;
 const mostPercent = 99;
@@ -18,6 +20,26 @@ const approvalCodeDigits = 6;
 const courierReminderMinutes = 5;
 const codeDigits = 4;
 const passwordMin = 10;
+
+enum UploadField {
+  phone('phone', 'هاتف الزبون'),
+  name('name', 'اسم الزبون'),
+  province('province', 'المحافظة'),
+  area('area', 'المنطقة'),
+  address('address', 'العنوان'),
+  amount('amount', 'المبلغ'),
+  reference('reference', 'رقم الطلب'),
+  phone2('phone2', 'هاتف ثانٍ'),
+  value('value', 'قيمة البضاعة'),
+  pieces('pieces', 'عدد القطع'),
+  description('description', 'البضاعة'),
+  notes('notes', 'ملاحظة للمندوب'),
+  unknown('', '');
+  const UploadField(this.code, this.label);
+  final String code;
+  final String label;
+  static UploadField of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
 
 enum KeyMode {
   test('test', 'تجريبي'),
@@ -1240,6 +1262,112 @@ class LateShipment {
   final String address;
   final int codAmount;
   final int pieces;
+}
+
+class UploadSummary {
+  const UploadSummary({required this.id, required this.name, required this.storeId, required this.storeName, required this.byName, required this.createdAt, required this.rows, required this.ready, required this.doubtful, required this.refused, required this.created});
+  factory UploadSummary.fromJson(Map<String, dynamic> json) => UploadSummary(
+    id: (json['id'] as num).toInt(),
+    name: json['name'] as String,
+    storeId: json['storeId'] == null ? null : (json['storeId'] as num).toInt(),
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    byName: json['byName'] as String,
+    createdAt: json['createdAt'] as String,
+    rows: (json['rows'] as num).toInt(),
+    ready: (json['ready'] as num).toInt(),
+    doubtful: (json['doubtful'] as num).toInt(),
+    refused: (json['refused'] as num).toInt(),
+    created: (json['created'] as num).toInt(),
+  );
+  final int id;
+  final String name;
+  final int? storeId;
+  final String? storeName;
+  final String byName;
+  final String createdAt;
+  final int rows;
+  final int ready;
+  final int doubtful;
+  final int refused;
+  final int created;
+}
+
+class UploadRow {
+  const UploadRow({required this.line, required this.name, required this.phone, required this.text});
+  factory UploadRow.fromJson(Map<String, dynamic> json) => UploadRow(
+    line: (json['line'] as num).toInt(),
+    name: json['name'] == null ? null : json['name'] as String,
+    phone: json['phone'] == null ? null : json['phone'] as String,
+    text: json['text'] as String,
+  );
+  final int line;
+  final String? name;
+  final String? phone;
+  final String text;
+}
+
+class UploadColumn {
+  const UploadColumn({required this.field, required this.column});
+  factory UploadColumn.fromJson(Map<String, dynamic> json) => UploadColumn(
+    field: UploadField.of(json['field'] as String),
+    column: (json['column'] as num).toInt(),
+  );
+  final UploadField field;
+  final int column;
+}
+
+class Upload {
+  const Upload({required this.id, required this.name, required this.storeId, required this.storeName, required this.byName, required this.createdAt, required this.rows, required this.ready, required this.doubtful, required this.refused, required this.created, required this.headers, required this.columns, required this.missing, required this.inThousands, required this.asksThousands, required this.withoutArea, required this.refusedRows, required this.doubtfulRows});
+  factory Upload.fromJson(Map<String, dynamic> json) => Upload(
+    id: (json['id'] as num).toInt(),
+    name: json['name'] as String,
+    storeId: json['storeId'] == null ? null : (json['storeId'] as num).toInt(),
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    byName: json['byName'] as String,
+    createdAt: json['createdAt'] as String,
+    rows: (json['rows'] as num).toInt(),
+    ready: (json['ready'] as num).toInt(),
+    doubtful: (json['doubtful'] as num).toInt(),
+    refused: (json['refused'] as num).toInt(),
+    created: (json['created'] as num).toInt(),
+    headers: [for (final one in json['headers'] as List<dynamic>) one as String],
+    columns: [for (final one in json['columns'] as List<dynamic>) UploadColumn.fromJson(one as Map<String, dynamic>)],
+    missing: [for (final one in json['missing'] as List<dynamic>) UploadField.of(one as String)],
+    inThousands: json['inThousands'] as bool,
+    asksThousands: json['asksThousands'] as bool,
+    withoutArea: (json['withoutArea'] as num).toInt(),
+    refusedRows: [for (final one in json['refusedRows'] as List<dynamic>) UploadRow.fromJson(one as Map<String, dynamic>)],
+    doubtfulRows: [for (final one in json['doubtfulRows'] as List<dynamic>) UploadRow.fromJson(one as Map<String, dynamic>)],
+  );
+  final int id;
+  final String name;
+  final int? storeId;
+  final String? storeName;
+  final String byName;
+  final String createdAt;
+  final int rows;
+  final int ready;
+  final int doubtful;
+  final int refused;
+  final int created;
+  final List<String> headers;
+  final List<UploadColumn> columns;
+  final List<UploadField> missing;
+  final bool inThousands;
+  final bool asksThousands;
+  final int withoutArea;
+  final List<UploadRow> refusedRows;
+  final List<UploadRow> doubtfulRows;
+}
+
+class UploadProgress {
+  const UploadProgress({required this.created, required this.left});
+  factory UploadProgress.fromJson(Map<String, dynamic> json) => UploadProgress(
+    created: (json['created'] as num).toInt(),
+    left: (json['left'] as num).toInt(),
+  );
+  final int created;
+  final int left;
 }
 
 class OwnArea {

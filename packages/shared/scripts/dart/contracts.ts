@@ -203,6 +203,14 @@ import {
   teamMemberSchema,
   teamSchema,
   troublesAt,
+  UPLOAD_FIELD_CODES,
+  UPLOAD_FIELDS,
+  UPLOAD_LIMITS,
+  type UploadField,
+  uploadProgressSchema,
+  uploadRowSchema,
+  uploadSchema,
+  uploadSummarySchema,
   VALUE_NEEDED_ABOVE,
   WEBHOOK_STATE_CODES,
   WEBHOOK_STATES,
@@ -236,6 +244,10 @@ const MODELS: Record<string, z.ZodType> = {
   OwnAmount: ownAmountSchema,
   MerchantRules: merchantRulesSchema,
   LateShipment: lateShipmentSchema,
+  UploadSummary: uploadSummarySchema,
+  UploadRow: uploadRowSchema,
+  Upload: uploadSchema,
+  UploadProgress: uploadProgressSchema,
   OwnArea: ownAreaSchema,
   OwnQuote: ownQuoteSchema,
   MessageReading: messageReadingSchema,
@@ -296,6 +308,11 @@ const asHired = (job: string) =>
   workSentences({ job: job as MemberJob, powers: JOBS[job as MemberJob].optional });
 
 const ENUMS: DartEnum[] = [
+  {
+    name: "UploadField",
+    values: UPLOAD_FIELD_CODES,
+    fields: { label: (field) => UPLOAD_FIELDS[field as UploadField] },
+  },
   {
     name: "KeyMode",
     values: KEY_MODES,
@@ -507,6 +524,8 @@ const CONSTANTS = {
   discountPerShipment: DISCOUNT_PER_SHIPMENT,
   discountPerDay: DISCOUNT_PER_DAY,
   cashStep: CASH_STEP,
+  uploadDays: UPLOAD_LIMITS.days,
+  uploadRows: UPLOAD_LIMITS.rows,
   leastAmount: LEAST_AMOUNT,
   leastPercent: LEAST_PERCENT,
   mostPercent: MOST_PERCENT,

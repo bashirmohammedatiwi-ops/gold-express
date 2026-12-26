@@ -251,6 +251,9 @@ importers:
       pg:
         specifier: 8.23.1
         version: 8.23.1
+      read-excel-file:
+        specifier: 9.3.32
+        version: 9.3.32
       sharp:
         specifier: 0.35.6
         version: 0.35.6(@types/node@26.6.12)
@@ -270,9 +273,6 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
-      read-excel-file:
-        specifier: 9.3.32
-        version: 9.3.32
       typescript:
         specifier: 'catalog:'
         version: 7.1.2

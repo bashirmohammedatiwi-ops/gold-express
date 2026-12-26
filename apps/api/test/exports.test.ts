@@ -100,6 +100,7 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/team-log": "my-team-log",
   "/api/merchant-app/shipments": "my-shipments",
   "/api/merchant-app/shipments/{number}": "my-shipment",
+  "/api/merchant-app/shipment-uploads/{id}": "my-upload",
   "/api/merchant-app/handovers/{id}": "my-handover",
   "/api/merchant-app/money": "my-money",
   "/api/merchant-app/dues": "my-money",
@@ -120,6 +121,8 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/late-shipments":
     "تنتظر قرار صاحب الحساب وتزول به، وما أُنشئ منها في ملف الشحنات",
   "/api/merchants/{id}/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل التدقيق",
+  "/api/merchant-app/shipment-uploads": "ملفات أيام قليلة، وكل واحد تنزل نتيجته من صفحته",
+  "/api/merchant-app/shipment-uploads/template": "هو ملف",
   "/api/merchant-app/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل الفريق",
   "/api/merchant-app/keys/{id}/webhook": "إعداد المفتاح نفسه وحالة وصله الآن",
   "/api/merchant-app/keys/{id}/log": "آخر ما أُرسل واستُلم ليصلح المبرمج نظامه، ويُحذف بعد أيام",

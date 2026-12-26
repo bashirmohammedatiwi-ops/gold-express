@@ -10,6 +10,7 @@ import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import type { Exporter } from "../exports/exporter.ts";
 import type { MemberExporter } from "../exports/member-exporter.ts";
+import type { Renderer } from "../exports/renderer.ts";
 import type { Background } from "../lib/background.ts";
 import { notFound } from "../lib/errors.ts";
 import { Events } from "../lib/events.ts";
@@ -42,6 +43,8 @@ interface Services {
   exporter: Exporter;
   /** مثله لتطبيق التاجر */
   memberExporter: MemberExporter;
+  /** لملف لا يخص بيانات أحد، كنموذج فارغ */
+  renderer: Pick<Renderer, "render">;
   /** ملفات التنزيل، وتُحذف بعد أيام */
   files: FileStore;
   /** الصور أدلة تبقى أشهراً، فمجلدها غير مجلد التنزيل ويدخل في النسخ الاحتياطي */

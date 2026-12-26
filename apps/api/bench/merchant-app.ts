@@ -1,6 +1,6 @@
 /** تطبيق التاجر عند أكبر تاجر: كل قسم، وكل طريقة بحث، والأعداد، وفتح شحنة */
-import { randomBytes } from "node:crypto";
-import { OWN_VIEW_CODES, OWN_VIEWS } from "@dahab/shared";
+import { randomBytes, randomUUID } from "node:crypto";
+import { OWN_VIEW_CODES, OWN_VIEWS, UPLOAD_LIMITS } from "@dahab/shared";
 import { onlyRow } from "../src/db/client.ts";
 import { NO_REQUEST } from "../src/lib/audit.ts";
 import { Events } from "../src/lib/events.ts";
@@ -12,12 +12,16 @@ import { OwnCompensationsReader } from "../src/modules/merchant-help/own-compens
 import { OwnTicketsService } from "../src/modules/merchant-help/own-tickets.service.ts";
 import { OwnMoneyService } from "../src/modules/merchant-money/own-money.service.ts";
 import { OwnShipmentsReader } from "../src/modules/merchant-shipments/own-shipments.reader.ts";
+import { OwnShipmentsWriter } from "../src/modules/merchant-shipments/own-shipments.writer.ts";
+import { ShipmentUploads } from "../src/modules/shipment-uploads/shipment-uploads.service.ts";
 import { OperationsService } from "../src/modules/shipments/operations.service.ts";
 import { db, OPEN, owner, record, timed } from "./harness.ts";
 
 const ROUNDS = 8;
 /** البطاقة تظهر والموظف يكتب */
 const CARD = 150;
+const READ_FILE = 3000;
+const BATCH = 3000;
 
 async function each(name: string, run: () => Promise<unknown>, most = OPEN) {
   const times: number[] = [];
@@ -54,6 +58,7 @@ export async function measureMerchantApp() {
   }
   await each("الأعداد", () => reader.counts(member));
   await each("فتح شحنة", () => reader.get(member, big.number));
+  await measureUpload(member);
   const handovers = new OwnHandoversService(db, new OperationsService(db, new Events()));
   await each("ما ينتظر استلاماً", () => handovers.work(member));
   await each("ما سلّمه واستلمه", () => handovers.list(member, {}));
@@ -85,4 +90,27 @@ async function measureCard(member: SignedMember) {
   const asked = { merchantId: member.merchantId, phone: onlyRow(rows).phone };
   const look = () => card.look(memberAsker(member), asked, NO_REQUEST);
   await each("بطاقة الزبون ودرجته", look, CARD);
+}
+
+/** ملف بأقصى حجم، وأسطره مختلفة في كل مرة فلا تُحسب مكررة */
+async function measureUpload(member: SignedMember) {
+  const uploads = new ShipmentUploads(db, new OwnShipmentsWriter(db, new Events()));
+  let phone = Date.now() % 1_000_000_000;
+  const file = () => {
+    const rows = Array.from({ length: UPLOAD_LIMITS.rows }, (_, i) =>
+      [randomUUID(), `07${++phone}`, "البصرة", "حي لا نعرفه", `شارع ${i}`, 45_000].join(","),
+    );
+    return Buffer.from(["رقم الطلب,الهاتف,المحافظة,المنطقة,العنوان,المبلغ", ...rows].join("\n"));
+  };
+  const read: number[] = [];
+  let id = 0;
+  for (let round = 0; round < ROUNDS; round++) {
+    read.push(
+      await timed(async () => {
+        ({ id } = await uploads.receive(member, file(), { name: "x" }, NO_REQUEST));
+      }),
+    );
+  }
+  record("تطبيق التاجر: قراءة ملف فيه 1,000 شحنة", READ_FILE, read);
+  await each("إنشاء 100 شحنة من ملف", () => uploads.create(member, id, false, NO_REQUEST), BATCH);
 }

@@ -30,6 +30,7 @@
     "fastify-type-provider-zod": "7.0.0",
     "fflate": "0.8.4",
     "pg": "8.23.1",
+    "read-excel-file": "9.3.32",
     "sharp": "0.35.6",
     "write-excel-file": "4.1.23",
     "zod": "catalog:"
@@ -38,7 +39,6 @@
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "0.31.11",
-    "read-excel-file": "9.3.32",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

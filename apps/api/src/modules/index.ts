@@ -45,6 +45,7 @@ import { pricesModule } from "./prices/prices.routes.ts";
 import { publicApiModule } from "./public-api/public-api.routes.ts";
 import { rolesModule } from "./roles/roles.routes.ts";
 import { scansModule } from "./scans/scans.routes.ts";
+import { shipmentUploadsModule } from "./shipment-uploads/shipment-uploads.routes.ts";
 import { shipmentsModule } from "./shipments/shipments.routes.ts";
 import { storeWorkModule } from "./store-work/store-work.routes.ts";
 import { ticketsModule } from "./tickets/tickets.routes.ts";
@@ -70,6 +71,7 @@ export const MODULES: readonly Module[] = [
   shipmentsModule,
   labelsModule,
   merchantShipmentsModule,
+  shipmentUploadsModule,
   publicApiModule,
   webhooksModule,
   workRulesModule,

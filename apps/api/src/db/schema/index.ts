@@ -34,6 +34,7 @@ export * from "./prices.ts";
 export * from "./public-api.ts";
 export * from "./roles.ts";
 export * from "./scans.ts";
+export * from "./shipment-uploads.ts";
 export * from "./shipments.ts";
 export * from "./tickets.ts";
 export * from "./transfers.ts";

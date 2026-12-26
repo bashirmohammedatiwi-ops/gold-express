@@ -163,6 +163,7 @@ export const AUDIT_ACTIONS = {
   "own_shipment.late": "شحنة كتبها بلا إنترنت وصلت بعد خروجه من عمله",
   "own_shipment.late_created": "أنشأ شحنة كتبها موظف خرج من عمله",
   "own_shipment.late_deleted": "حذف شحنة كتبها موظف خرج من عمله",
+  "own_shipment.uploaded": "رفع ملف شحنات",
   "own_shipment.change_asked": "طلب تغييراً في شحنة",
   "own_shipment.change_withdrawn": "تراجع عن تغيير في شحنة",
   "own_shipment.amount_asked": "طلب تغيير مبلغ شحنة",
