@@ -45,8 +45,8 @@ export const memberNowSchema = memberPlaceSchema.extend({
   allStores: z.boolean(),
   stores: z.array(memberStoreSchema),
   onlyOwn: z.boolean(),
-  discountPerShipment: z.number(),
-  discountPerDay: z.number(),
+  discountPerShipment: z.number().int(),
+  discountPerDay: z.number().int(),
   /** قاعدة المتجر للشحنة الجديدة: يفتحها الزبون قبل الدفع */
   allowOpen: z.boolean(),
   /** تُحفظ مع ما يُكتب بلا إنترنت، فيُعرف كاتبه ولو خرج من عمله قبل أن يصل */
@@ -97,8 +97,8 @@ export const teamMemberSchema = z.object({
   allStores: z.boolean(),
   stores: z.array(memberStoreSchema),
   onlyOwn: z.boolean(),
-  discountPerShipment: z.number(),
-  discountPerDay: z.number(),
+  discountPerShipment: z.number().int(),
+  discountPerDay: z.number().int(),
   state: z.enum(["active", "invited", "invite_ended", "stopped"]),
   stopReason: z.enum(["team", "support", "idle"]).nullable(),
   lastSeenAt: z.string().nullable(),
@@ -127,7 +127,7 @@ export const teamLogQuery = z.object({
   memberId: idText.optional(),
 });
 export const teamLogEntry = z.object({
-  id: z.number(),
+  id: z.number().int(),
   at: z.string(),
   actorName: z.string().nullable(),
   action: z.string(),

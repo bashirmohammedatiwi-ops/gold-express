@@ -83,8 +83,9 @@ export function writeDart({ models, enums, constants }: Source): string {
       case "boolean":
         return plain("bool");
       case "integer":
-      case "number":
         return { name: "int", read: (json) => `(${json} as num).toInt()` };
+      case "number":
+        return { name: "double", read: (json) => `(${json} as num).toDouble()` };
       case "array": {
         const { name, read } = typeOf(schema.items ?? {}, suggested.replace(/s$/, ""));
         return {

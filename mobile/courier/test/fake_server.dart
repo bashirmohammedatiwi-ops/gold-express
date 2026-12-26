@@ -144,6 +144,7 @@ Json stop(
   ...{'pieces': 1, 'allowOpen': true, 'codAmount': amount, 'value': amount, 'visit': 1},
   ...{'isFromBefore': false, 'dayNumber': 1, 'failureReason': null, 'postponedTo': null},
   ...{'postponeUntil': '2026-12-29', 'returnReason': null, 'changes': <Json>[]},
+  ...{'customerPlace': null, 'trackingUrl': 'https://dahab.test/t/abc'},
   ...{
     ...{'needs': 'result', 'isShown': false},
     'askedAmount': null,

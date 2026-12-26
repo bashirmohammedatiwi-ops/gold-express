@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../day/stop_rows.dart';
 import '../day/work_day.dart';
+import 'customer_links.dart';
 
 /// من هو الزبون وأين، وكيف يصله
 class StopCustomer extends StatelessWidget {
@@ -13,13 +14,7 @@ class StopCustomer extends StatelessWidget {
 
   void _call() => launchUrl(Uri(scheme: 'tel', path: stop.stop.phone));
 
-  void _map() => launchUrl(
-    Uri.https('www.google.com', '/maps/search/', {
-      'api': '1',
-      'query': [stop.stop.address, stop.area, stop.stop.governorate.label].join('، '),
-    }),
-    mode: LaunchMode.externalApplication,
-  );
+  void _map() => launchUrl(mapTo(stop.stop), mode: LaunchMode.externalApplication);
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +46,8 @@ class StopCustomer extends StatelessWidget {
             ),
           ],
         ),
+        if (stop.stop.customerPlace != null)
+          const _Remark(LucideIcons.locateFixed, 'أرسل موقعه، والخريطة تفتح عليه'),
         if (notes != null) _Remark(LucideIcons.stickyNote, notes),
         _Remark(
           allowOpen ? LucideIcons.packageOpen : LucideIcons.package,
@@ -83,12 +80,7 @@ class StopParcel extends StatelessWidget {
   final CourierStop stop;
   final int maxVisits;
 
-  static const _iraq = '964';
-
-  void _whatsApp() => launchUrl(
-    Uri.https('wa.me', '/$_iraq${stop.phone.substring(1)}'),
-    mode: LaunchMode.externalApplication,
-  );
+  void _whatsApp() => launchUrl(whatsAppTo(stop), mode: LaunchMode.externalApplication);
 
   @override
   Widget build(BuildContext context) => Disclosure(
@@ -111,7 +103,12 @@ class StopParcel extends StatelessWidget {
             aside: const Icon(LucideIcons.phone, size: 20),
             onTap: () => launchUrl(Uri(scheme: 'tel', path: phone2)),
           ),
-        LineRow(title: 'واتساب', mark: const Icon(LucideIcons.messageCircle), onTap: _whatsApp),
+        LineRow(
+          title: 'واتساب',
+          note: 'ومعه رابط صفحته',
+          mark: const Icon(LucideIcons.messageCircle),
+          onTap: _whatsApp,
+        ),
       ]),
     ],
   );

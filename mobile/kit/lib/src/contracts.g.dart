@@ -2006,6 +2006,18 @@ class CourierDay {
   final List<OwnReport> reports;
 }
 
+class CourierStopCustomerPlace {
+  const CourierStopCustomerPlace({required this.lat, required this.lng, required this.accuracy});
+  factory CourierStopCustomerPlace.fromJson(Map<String, dynamic> json) => CourierStopCustomerPlace(
+    lat: (json['lat'] as num).toDouble(),
+    lng: (json['lng'] as num).toDouble(),
+    accuracy: (json['accuracy'] as num).toInt(),
+  );
+  final double lat;
+  final double lng;
+  final int accuracy;
+}
+
 class CourierStopAskedAmount {
   const CourierStopAskedAmount({required this.kind, required this.amount, required this.status, required this.dueAt});
   factory CourierStopAskedAmount.fromJson(Map<String, dynamic> json) => CourierStopAskedAmount(
@@ -2021,7 +2033,7 @@ class CourierStopAskedAmount {
 }
 
 class CourierStop {
-  const CourierStop({required this.number, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.needs, required this.isShown, required this.changes, required this.back, required this.askedAmount});
+  const CourierStop({required this.number, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.customerPlace, required this.trackingUrl, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.needs, required this.isShown, required this.changes, required this.back, required this.askedAmount});
   factory CourierStop.fromJson(Map<String, dynamic> json) => CourierStop(
     number: json['number'] as String,
     state: StopState.of(json['state'] as String),
@@ -2033,6 +2045,8 @@ class CourierStop {
     governorate: Governorate.of(json['governorate'] as String),
     areaName: json['areaName'] == null ? null : json['areaName'] as String,
     address: json['address'] as String,
+    customerPlace: json['customerPlace'] == null ? null : CourierStopCustomerPlace.fromJson(json['customerPlace'] as Map<String, dynamic>),
+    trackingUrl: json['trackingUrl'] as String,
     notes: json['notes'] == null ? null : json['notes'] as String,
     description: json['description'] == null ? null : json['description'] as String,
     pieces: (json['pieces'] as num).toInt(),
@@ -2063,6 +2077,8 @@ class CourierStop {
   final Governorate governorate;
   final String? areaName;
   final String address;
+  final CourierStopCustomerPlace? customerPlace;
+  final String trackingUrl;
   final String? notes;
   final String? description;
   final int pieces;
