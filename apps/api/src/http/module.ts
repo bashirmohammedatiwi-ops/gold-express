@@ -9,11 +9,11 @@ import { z } from "zod";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import type { Exporter } from "../exports/exporter.ts";
-import type { FileStore } from "../exports/file-store.ts";
 import type { MemberExporter } from "../exports/member-exporter.ts";
 import type { Background } from "../lib/background.ts";
 import { notFound } from "../lib/errors.ts";
 import { Events } from "../lib/events.ts";
+import type { FileStore } from "../lib/file-store.ts";
 import { isModuleOnAt, isModuleOnFor } from "../lib/switches.ts";
 import type { SessionsService } from "../modules/auth/sessions.service.ts";
 import { actorOf } from "./guards.ts";
@@ -42,7 +42,10 @@ interface Services {
   exporter: Exporter;
   /** مثله لتطبيق التاجر */
   memberExporter: MemberExporter;
+  /** ملفات التنزيل، وتُحذف بعد أيام */
   files: FileStore;
+  /** الصور أدلة تبقى أشهراً، فمجلدها غير مجلد التنزيل ويدخل في النسخ الاحتياطي */
+  photos: FileStore;
   /** ما يعمل وحده كل مدة */
   background: Pick<Background, "add">;
 }

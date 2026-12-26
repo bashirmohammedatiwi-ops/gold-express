@@ -23,6 +23,7 @@ export * from "./modules.ts";
 export * from "./organization.ts";
 export * from "./parties.ts";
 export * from "./payouts.ts";
+export * from "./photos.ts";
 export * from "./prices.ts";
 export * from "./roles.ts";
 export * from "./scans.ts";

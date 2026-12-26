@@ -10,7 +10,6 @@ import type { Config } from "./config.ts";
 import { Db } from "./db/client.ts";
 import { expireFiles } from "./exports/expiry.ts";
 import { Exporter } from "./exports/exporter.ts";
-import { FileStore } from "./exports/file-store.ts";
 import { MemberExporter } from "./exports/member-exporter.ts";
 import { Preparer } from "./exports/preparer.ts";
 import { Renderer } from "./exports/renderer.ts";
@@ -18,6 +17,7 @@ import { handleError } from "./http/error-handler.ts";
 import { type App, createServer, type Module, registerModules } from "./http/module.ts";
 import { Background } from "./lib/background.ts";
 import { forbidden } from "./lib/errors.ts";
+import { FileStore } from "./lib/file-store.ts";
 import { allOf } from "./lib/in-turn.ts";
 import { SessionsService } from "./modules/auth/sessions.service.ts";
 import { MODULES } from "./modules/index.ts";
@@ -99,7 +99,8 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   });
 
   const memberExporter = new MemberExporter(db, renderer);
-  const services = { db, config, sessions, exporter, memberExporter, files, background };
+  const photos = new FileStore(config.PHOTOS_DIR);
+  const services = { db, config, sessions, exporter, memberExporter, files, photos, background };
   await registerModules(app, modules, services);
   if (config.BACKGROUND) {
     preparer.start((error) => app.log.error(error, "preparing files failed"));

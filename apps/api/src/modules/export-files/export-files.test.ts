@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import type { Person } from "../../../test/world.ts";
 import { expireFiles } from "../../exports/expiry.ts";
-import { FileStore } from "../../exports/file-store.ts";
+import { FileStore } from "../../lib/file-store.ts";
 
 /** الحالات من قاعدة «تنزيل Excel وPDF من كل مكان»، بأرقامها */
 let w: BranchWork;

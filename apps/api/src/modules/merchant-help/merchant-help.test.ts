@@ -4,12 +4,14 @@ import type {
   CaseDetail,
   OwnCompensation,
   OwnHelp,
+  OwnProblemKind,
   OwnProblemSent,
   OwnShipment,
   OwnTicket,
   OwnTicketList,
   TicketDetail,
 } from "@dahab/shared";
+import { ownProblemOf } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
@@ -72,10 +74,16 @@ const hire = async (job: string, over: object = {}) => {
 const shipped = (over: object = {}) => w.stored({ merchantId: shop, storeId, ...over });
 const problem = (over: object) => ({
   ...{ requestId: randomUUID(), number: null, payoutId: null, isCourier: false, text: null },
+  photoIds: [],
   ...over,
 });
-const report = (his: Device, over: object) =>
-  his.must<OwnProblemSent>("POST", "tickets", problem(over));
+/** ومعه الصور التي تحتاجها مشكلته */
+const report = async (his: Device, over: { problem: OwnProblemKind; [field: string]: unknown }) => {
+  const photoIds: number[] = [];
+  const needed = ownProblemOf(over.problem).photos?.atLeast ?? 0;
+  while (photoIds.length < needed) photoIds.push(await his.photo());
+  return his.must<OwnProblemSent>("POST", "tickets", problem({ photoIds, ...over }));
+};
 const refused = async (his: Device, over: object) =>
   (await his.call("POST", "tickets", problem(over))).statusCode;
 const step = (his: Device, id: number, body: object) =>
@@ -129,7 +137,7 @@ describe("يبلّغ عن مشكلة", () => {
     const first = await report(owner, { problem: "person", text: "تأخر الرد" });
     for (let sent = 1; sent < 20; sent++) expect(await complain()).toBe(200);
     expect(await complain()).toBe(429);
-    await step(owner, first.ticket.id, { step: "answer", note: "ما زلت أنتظر" });
+    await step(owner, first.ticket.id, { step: "answer", note: "ما زلت أنتظر", photoIds: [] });
     await w.owner.query("update tickets set created_at = created_at - interval '25 hours'");
     expect(await complain()).toBe(200);
   });
@@ -249,7 +257,7 @@ describe("الرد والإغلاق", () => {
     ]);
     expect(JSON.stringify(asked)).not.toContain("كثير السؤال");
 
-    const said = { step: "answer", note: "نعم صحيح" };
+    const said = { step: "answer", note: "نعم صحيح", photoIds: [] };
     await step(owner, id, said);
     const twice = await step(owner, id, said);
     expect(twice.lines.filter(({ kind }) => kind === "answer")).toHaveLength(1);
@@ -283,7 +291,7 @@ describe("الرد والإغلاق", () => {
   test("ما يضيفه والقضية مفتوحة يصل من يعمل عليها", async () => {
     const number = await shipped();
     const { id } = (await report(owner, { problem: "damaged", number })).ticket;
-    await step(owner, id, { step: "answer", note: "عندي فاتورة الشراء" });
+    await step(owner, id, { step: "answer", note: "عندي فاتورة الشراء", photoIds: [] });
     const { events } = await caseOf(id);
     expect(events.at(-1)).toMatchObject({ kind: "note", note: "عندي فاتورة الشراء" });
   });

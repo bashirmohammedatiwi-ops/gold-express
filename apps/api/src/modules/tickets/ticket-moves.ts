@@ -17,6 +17,7 @@ import { openReported } from "../cases/case-steps.service.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
 import { isFollowable } from "../follow-ups/calls.service.ts";
 import { needFollowUp } from "../follow-ups/follow-up-file.ts";
+import { sharePhotosWithCase } from "../photos/photo-links.ts";
 import { lockShipment } from "../shipments/shipment-row.ts";
 import {
   addEvent,
@@ -96,6 +97,7 @@ export async function toCase(
     status: "in_case",
     caseId,
   });
+  await elevated(tx, () => sharePhotosWithCase(tx, row.id, caseId));
   await addEvent(tx, row.id, "to_case", actor, note);
 }
 

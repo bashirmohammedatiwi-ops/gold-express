@@ -18,6 +18,7 @@ import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { findPerson } from "../../lib/people.ts";
 import { branchNameOf } from "../../lib/scope.ts";
+import { photosOf } from "../photos/photo-links.ts";
 import type { TicketRow } from "./ticket-file.ts";
 import { stepsFor, ticketsInScope } from "./ticket-rules.ts";
 
@@ -220,6 +221,7 @@ async function detailOf(tx: Tx, actor: Actor, id: number): Promise<TicketDetail>
     phone: maskPhone(row.phone),
     shipment: await shipmentOf(tx, row),
     events: await eventsOf(tx, id),
+    photos: await photosOf(tx, { ticketId: id }),
     steps: stepsFor(actor, row),
   };
 }

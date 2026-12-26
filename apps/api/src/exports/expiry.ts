@@ -3,7 +3,7 @@ import { EXPORT_LIMITS } from "@dahab/shared";
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { exportFiles } from "../db/schema/index.ts";
-import type { FileStore } from "./file-store.ts";
+import type { FileStore } from "../lib/file-store.ts";
 
 export async function expireFiles(db: Db, store: FileStore): Promise<void> {
   const expired = await db.asSystem(async (tx) => {

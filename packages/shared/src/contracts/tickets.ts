@@ -13,6 +13,7 @@ import {
 } from "../tickets.ts";
 import { casePersonSchema } from "./cases.ts";
 import { id, idText, optionalText, phoneSchema, text } from "./fields.ts";
+import { photoSchema } from "./photos.ts";
 import { numberParam } from "./shipments.ts";
 
 const why = text(1000, 3);
@@ -169,6 +170,7 @@ export const ticketDetailSchema = ticketSchema.extend({
     })
     .nullable(),
   events: z.array(ticketEventSchema),
+  photos: z.array(photoSchema),
   /** ما يستطيع هذا المستخدم أن يفعله الآن */
   steps: z.array(z.enum(TICKET_STEP_CODES)),
 });

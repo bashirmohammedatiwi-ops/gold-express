@@ -318,6 +318,7 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
         HOST: "127.0.0.1",
         TRUST_PROXY: "",
         FILES_DIR: "",
+        PHOTOS_DIR: "",
         MESSAGES: "off",
         BACKGROUND: false,
       }),

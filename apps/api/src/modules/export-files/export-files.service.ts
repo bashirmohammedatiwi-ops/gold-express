@@ -11,12 +11,12 @@ import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { exportFiles, regions, roles, users } from "../../db/schema/index.ts";
 import type { Exporter } from "../../exports/exporter.ts";
-import type { FileStore } from "../../exports/file-store.ts";
 import { isStillHis } from "../../exports/preparer.ts";
 import { logDownload } from "../../exports/records.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, notFound } from "../../lib/errors.ts";
+import type { FileStore } from "../../lib/file-store.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, exportFilesInScope } from "../../lib/scope.ts";
 

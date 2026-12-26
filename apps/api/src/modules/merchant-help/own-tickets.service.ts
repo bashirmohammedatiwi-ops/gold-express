@@ -21,6 +21,7 @@ import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { addEvent as addCaseEvent } from "../cases/case-file.ts";
 import { loadMember } from "../merchant-team/places.ts";
+import { attachPhotos } from "../photos/photo-links.ts";
 import { noticeRepeated } from "../tickets/repeated.ts";
 import { addEvent, backToUs, lockTicket, type TicketRow } from "../tickets/ticket-file.ts";
 import { confirm, reopen } from "../tickets/ticket-moves.ts";
@@ -74,12 +75,16 @@ export class OwnTicketsService {
       const sent = await sentAs(tx, member, body.requestId);
       if (sent) return { isNew: true, ticket: await find(tx, member, sent) };
       const same = await sameOpen(tx, member, topic, report);
-      if (same) return { isNew: false, ticket: await find(tx, member, same) };
+      if (same) {
+        await attachPhotos(tx, member, same, body.photoIds);
+        return { isNew: false, ticket: await find(tx, member, same) };
+      }
       await assertNotFlooding(tx, member);
       const opened = await openFor(tx, member, body, report);
       if (!opened) {
         throw new AppError(409, "request_reused", "وصلنا هذا الطلب. افتح طلباتك لتراه");
       }
+      await attachPhotos(tx, member, opened.id, body.photoIds);
       await noticeRepeated(tx, opened);
       await writeAudit(tx, meta, {
         ...bySelf(member, opened),
@@ -111,6 +116,8 @@ export class OwnTicketsService {
           });
         }
       }
+      // خارج الشرط: كتب النص نفسه مرتين، ومع الثانية صورة جديدة
+      if (body.step === "answer") await attachPhotos(tx, member, id, body.photoIds);
       return find(tx, member, id);
     });
   }

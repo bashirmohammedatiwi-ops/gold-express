@@ -33,8 +33,11 @@ export interface Report {
 }
 
 export async function readReport(tx: Tx, member: Member, body: OwnProblemBody): Promise<Report> {
-  const { about, label, needsText } = ownProblemOf(body.problem);
+  const { about, label, needsText, photos } = ownProblemOf(body.problem);
   if (needsText && !body.text) throw invalidField("text", "اكتب ماذا حدث");
+  if (photos && new Set(body.photoIds).size < photos.atLeast) {
+    throw invalidField("photoIds", `نحتاج ${photos.label}`);
+  }
   const text = body.text ? `${label}: ${body.text}` : label;
   if (about === "payout") {
     return { shipment: null, payoutId: await payoutOf(tx, member, body.payoutId), text };

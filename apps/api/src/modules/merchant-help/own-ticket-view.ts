@@ -15,6 +15,7 @@ import { and, asc, desc, eq, inArray, notInArray, or, type SQL } from "drizzle-o
 import { elevated, type Tx } from "../../db/client.ts";
 import { shipments, ticketEvents, tickets } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
+import { photosOf } from "../photos/photo-links.ts";
 import type { TicketRow } from "../tickets/ticket-file.ts";
 import { titleOf } from "./own-problem.ts";
 
@@ -91,6 +92,7 @@ export async function toOwnTicket(tx: Tx, found: Found): Promise<OwnTicket> {
     isReplied: row.repliedAt !== null,
     rating: row.rating,
     lines: await linesOf(tx, row.id),
+    photos: await photosOf(tx, { ticketId: row.id }),
     steps: ownStepsFor(row),
   };
 }

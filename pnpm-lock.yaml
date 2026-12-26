@@ -251,6 +251,9 @@ importers:
       pg:
         specifier: 8.23.1
         version: 8.23.1
+      sharp:
+        specifier: 0.35.6
+        version: 0.35.6(@types/node@26.6.12)
       write-excel-file:
         specifier: 4.1.23
         version: 4.1.23(bare-buffer@3.7.4)
@@ -4290,8 +4293,7 @@ snapshots:
 
   '@fontsource/ibm-plex-sans-arabic@5.3.1': {}
 
-  '@img/colour@1.1.0':
-    optional: true
+  '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.6':
     optionalDependencies:
@@ -6637,7 +6639,6 @@ snapshots:
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
       '@types/node': 26.6.12
-    optional: true
 
   smol-toml@1.9.1: {}
 

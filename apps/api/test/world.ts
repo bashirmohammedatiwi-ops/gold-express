@@ -60,6 +60,7 @@ export function actorOf(role: string, id: string, place: Partial<Actor>): Actor 
 /** شركة صغيرة: إقليمان وثلاثة فروع، ومستخدم لكل دور نحتاجه */
 export async function createWorld(modules?: readonly Module[]) {
   const filesDir = join(tmpdir(), "dahab-test-files");
+  const photosDir = join(tmpdir(), "dahab-test-photos");
   const config = {
     NODE_ENV: "test" as const,
     DATABASE_URL: APP_URL,
@@ -71,6 +72,7 @@ export async function createWorld(modules?: readonly Module[]) {
     HOST: "127.0.0.1",
     TRUST_PROXY: "",
     FILES_DIR: filesDir,
+    PHOTOS_DIR: photosDir,
     MESSAGES: "print" as const,
     BACKGROUND: true,
   };

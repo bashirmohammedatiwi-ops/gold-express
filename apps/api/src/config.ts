@@ -23,6 +23,8 @@ const schema = z.object({
   HOST: z.string().default("127.0.0.1"),
   /** ملفات تنتظر أصحابها. مجلد واحد تشترك به السيرفرات */
   FILES_DIR: z.string().min(1).default("data/files"),
+  /** صور البلاغات. تشترك به السيرفرات، ويدخل في النسخ الاحتياطي */
+  PHOTOS_DIR: z.string().min(1).default("data/photos"),
   /** ينفذ مهام الخلفية. سيرفر واحد يكفي، ومن يخدم الشاشات يعطيه false عند الضغط */
   BACKGROUND: z.stringbool().default(true),
   /** رموز الدخول إلى تطبيق التاجر. print للتجربة فقط: تُطبع في سجل السيرفر */

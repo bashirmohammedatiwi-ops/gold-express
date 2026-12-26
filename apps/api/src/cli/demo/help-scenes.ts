@@ -78,7 +78,7 @@ export async function addHelpScenes(
     member,
     {
       ...{ requestId: crypto.randomUUID(), problem: "late", number: late },
-      ...{ payoutId: null, isCourier: false, text: "الزبون يسأل عنها كل يوم" },
+      ...{ payoutId: null, isCourier: false, text: "الزبون يسأل عنها كل يوم", photoIds: [] },
     },
     META,
   );

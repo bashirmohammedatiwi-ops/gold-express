@@ -20,7 +20,11 @@ interface OwnProblem {
   priority?: TicketPriority;
   /** مطالبة: تُفتح قضيتها في اللحظة نفسها. نوعها حسب اتجاه الشحنة */
   claims?: { onTheWay: CaseKind; comingBack: CaseKind };
+  /** لا تُقبل بلا صور، وهذا أقلها */
+  photos?: { atLeast: number; label: string };
 }
+const BOX_AND_PIECE = { atLeast: 2, label: "صورة العلبة، وصورة القطعة" };
+
 export const OWN_PROBLEMS = {
   // الضياع الفعلي يعلنه النظام بعد مدة البحث، ويُنشئ تعويضه بلا طلب
   late: {
@@ -36,6 +40,7 @@ export const OWN_PROBLEMS = {
     powers: ["claims.open"],
     about: "shipment",
     claims: { onTheWay: "damaged_at_door", comingBack: "return_damaged" },
+    photos: BOX_AND_PIECE,
   },
   missing_piece: {
     label: "قطعة ناقصة",
@@ -43,6 +48,7 @@ export const OWN_PROBLEMS = {
     powers: ["claims.open"],
     about: "shipment",
     claims: { onTheWay: "damaged_at_door", comingBack: "return_damaged" },
+    photos: BOX_AND_PIECE,
   },
   wrong_goods: {
     label: "ليست بضاعتي",
@@ -50,6 +56,7 @@ export const OWN_PROBLEMS = {
     powers: ["claims.open"],
     about: "shipment",
     claims: { onTheWay: "wrong_content", comingBack: "return_damaged" },
+    photos: { atLeast: 1, label: "صورة ما وصلك" },
   },
   wrong_line: {
     label: "مبلغ الشحنة غير صحيح",

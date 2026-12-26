@@ -9,6 +9,7 @@ import {
 import { OWN_PROBLEM_KINDS } from "../merchant-help.ts";
 import { TICKET_RATING_CODES, TICKET_STATUS_CODES, type TicketStatus } from "../tickets.ts";
 import { id, idText, instant, optionalText, text } from "./fields.ts";
+import { photoIds, photoSchema } from "./photos.ts";
 import { numberParam } from "./shipments.ts";
 
 const sum = z.number().int();
@@ -23,6 +24,7 @@ export const ownProblemBody = z
     /** الشكوى على المندوب الذي معه هذه الشحنة. غيره تعرفه الإدارة من الشرح */
     isCourier: z.boolean(),
     text: optionalText(1000),
+    photoIds,
   })
   .strict();
 export type OwnProblemBody = z.infer<typeof ownProblemBody>;
@@ -39,7 +41,7 @@ export const OWN_TICKET_LABELS: Record<TicketStatus, string> = {
 export const OWN_TICKET_STEPS = ["answer", "confirm", "reopen"] as const;
 export type OwnTicketStep = (typeof OWN_TICKET_STEPS)[number];
 export const ownTicketStepBody = z.discriminatedUnion("step", [
-  z.object({ step: z.literal("answer"), note: text(1000, 1) }).strict(),
+  z.object({ step: z.literal("answer"), note: text(1000, 1), photoIds }).strict(),
   z.object({ step: z.literal("reopen"), note: text(1000, 3) }).strict(),
   z
     .object({
@@ -100,6 +102,7 @@ export const ownTicketSchema = ownTicketRowSchema.extend({
   isReplied: z.boolean(),
   rating: z.enum(TICKET_RATING_CODES).nullable(),
   lines: z.array(ownTicketLineSchema),
+  photos: z.array(photoSchema),
   steps: z.array(z.enum(OWN_TICKET_STEPS)),
 });
 export type OwnTicket = z.infer<typeof ownTicketSchema>;

@@ -36,6 +36,7 @@ import { moduleSwitchesModule } from "./module-switches/module-switches.routes.t
 import { moneyModule } from "./money/money.routes.ts";
 import { organizationModule } from "./organization/organization.routes.ts";
 import { payoutsModule } from "./payouts/payouts.routes.ts";
+import { photosModule } from "./photos/photos.routes.ts";
 import { pricesModule } from "./prices/prices.routes.ts";
 import { rolesModule } from "./roles/roles.routes.ts";
 import { scansModule } from "./scans/scans.routes.ts";
@@ -56,6 +57,7 @@ export const MODULES: readonly Module[] = [
   areasModule,
   merchantsModule,
   merchantTeamModule,
+  photosModule,
   pricesModule,
   agreementsModule,
   shipmentsModule,

@@ -1,4 +1,6 @@
+import type { Photo } from "@dahab/shared";
 import { vi } from "vitest";
+import { newPhoto } from "./photo.ts";
 import type { World } from "./world.ts";
 
 /** تطبيق التاجر في الاختبار: هواتف تستلم رسائلها، وأجهزة تحفظ كوكيها */
@@ -33,7 +35,16 @@ export function createMerchantApp(w: World) {
       if (res.statusCode >= 300) throw new Error(`${method} ${path}: ${res.body}`);
       return res.json() as T;
     };
-    return { cookies, call, must };
+    /** يرفع صورة جديدة، ويعيد رقمها */
+    const photo = async (bytes?: Buffer): Promise<number> => {
+      const res = await w.app.inject({
+        ...{ method: "POST", url: "/api/merchant-app/photos", cookies },
+        ...{ payload: bytes ?? (await newPhoto()), headers: { "content-type": "image/jpeg" } },
+      });
+      if (res.statusCode !== 200) throw new Error(`photo: ${res.body}`);
+      return (res.json() as Photo).id;
+    };
+    return { cookies, call, must, photo };
   };
 
   const PASSWORD = "merchant-pass-2026";

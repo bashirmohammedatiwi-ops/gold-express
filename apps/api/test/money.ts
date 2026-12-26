@@ -22,7 +22,7 @@ export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void>
   await each("disable");
   await owner.query(`delete from advance_events; delete from advances; delete from advance_terms;
     delete from charge_events; delete from charges; delete from compensation_steps; delete from compensations;
-    delete from ticket_events; delete from tickets; delete from case_events; delete from cases; delete from cash_counts; delete from merchant_dues;
+    delete from ticket_events; delete from photo_links; delete from tickets; delete from case_events; delete from cases; delete from cash_counts; delete from merchant_dues;
     delete from payouts; delete from early_pays; delete from company_limits;
     delete from merchant_debts; delete from cash_closings; delete from cash_transfer_witnesses;
     delete from cash_transfers; delete from box_checks; delete from box_flags;
