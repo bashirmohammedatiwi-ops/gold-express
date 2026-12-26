@@ -1,13 +1,8 @@
 /** هاتف في يد شخص: يفتح التطبيق، ويقرأ ما وصله من رموز */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-  type APIRequestContext,
-  type Browser,
-  type BrowserContext,
-  expect,
-  type Page,
-} from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page } from "@playwright/test";
+import bwipjs from "bwip-js/node";
 
 /** السيرفر التجريبي يطبع الرسائل بدل إرسالها */
 export const MESSAGES_FILE = resolve("test-results/messages.log");
@@ -20,8 +15,7 @@ export const ACCOUNTANT = "07700000024";
 export const CUSTOMER_SERVICE = "07700000025";
 /** راجع apps/api/src/cli/demo/courier-scene.ts */
 export const COURIER = "07700000011";
-const SUPPORT = "07700000010";
-const PASSWORD = "dahab-demo-2026";
+export const PASSWORD = "dahab-demo-2026";
 
 /** شحنة في المخزن باسم زبونها. لكل اختبار زبون، فلا يفتح واحد ما غيّره غيره */
 export const storedFor = (name: string) => new RegExp(`${name}[\\s\\S]*في المخزن`);
@@ -38,24 +32,6 @@ export const deliveryCode = (): string =>
     .match(/\d{4}(?= رمز استلام)/g)
     ?.at(-1) ?? "";
 
-const API = "http://localhost:4100/api";
-/** تقرأ المتابعة طلب المندوب لصاحب المتجر، فيقول لها الرمز الذي وصله */
-export async function merchantAgrees(request: APIRequestContext, number: string): Promise<void> {
-  const must = async (path: string, data?: object) => {
-    const url = `${API}${path}`;
-    const response = await (data ? request.post(url, { data }) : request.get(url));
-    expect(response.ok(), await response.text()).toBe(true);
-    return response.json();
-  };
-  await must("/auth/login", { phone: SUPPORT, password: PASSWORD });
-  const { items } = await must(`/shipments/${number}/amounts`);
-  await must(`/amounts/${items[0].id}/code`, {});
-  const code = readFileSync(MESSAGES_FILE, "utf8")
-    .match(/\d{6}(?= رمز موافقتك)/g)
-    ?.at(-1);
-  await must(`/amounts/${items[0].id}/confirm`, { code });
-}
-
 type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
 const known = new Map<string, Session>();
 
@@ -70,11 +46,17 @@ export class Phone {
     this.#read = codesTo(number).length;
   }
 
-  static async open(browser: Browser, number: string, address = "/"): Promise<Phone> {
+  static async open(
+    browser: Browser,
+    number: string,
+    address = "/",
+    { hasCamera = false } = {},
+  ): Promise<Phone> {
     const context = await browser.newContext();
-    const page = await context.newPage();
-    await page.goto(address);
-    return new Phone(page, number);
+    const phone = new Phone(await context.newPage(), number);
+    if (hasCamera) await phone.#pointsAtLabels();
+    await phone.page.goto(address);
+    return phone;
   }
 
   /** جهاز عُرف في اختبار سابق، فلا يستنفد رموز صاحبه */
@@ -150,6 +132,42 @@ export class Phone {
     const choosing = this.page.waitForEvent("filechooser");
     await this.tap(button);
     await (await choosing).setFiles(resolve("photos", file));
+  }
+
+  /** كاميرا الهاتف ترى ما نضعه أمامها. قارئ الملصقات الحقيقي هو من يقرأه */
+  async #pointsAtLabels(): Promise<void> {
+    await this.page.route(/jsdelivr\.net/, (route) => {
+      const file = /zxing-wasm@[\d.]+\/(.+)$/.exec(route.request().url())?.[1];
+      return file
+        ? route.fulfill({ path: resolve("node_modules/zxing-wasm", file) })
+        : route.abort();
+    });
+    await this.page.addInitScript(() => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 720 });
+      const pen = canvas.getContext("2d");
+      const label = new Image();
+      setInterval(() => {
+        if (!pen) return;
+        pen.fillStyle = "white";
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+        if (label.src) pen.drawImage(label, 240, 260, 800, 200);
+      }, 100);
+      Object.assign(window, {
+        showLabel: (svg: string) => {
+          label.src = svg;
+        },
+      });
+      navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(10);
+    });
+  }
+
+  /** ملصقنا نفسه، كما تطبعه الطابعة */
+  async seesLabel(number: string): Promise<void> {
+    const svg = bwipjs.toSVG({ bcid: "code128", text: number, height: 14, includetext: false });
+    const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+    await this.page.evaluate((shown) => {
+      (window as unknown as { showLabel: (svg: string) => void }).showLabel(shown);
+    }, source);
   }
 
   /** صورة للمراجعة، عند التشغيل مع SHOTS=مجلد */

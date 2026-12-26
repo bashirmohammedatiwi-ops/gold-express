@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:courier/closing/camera.dart';
 import 'package:courier/main.dart';
 import 'package:courier/store/phone_store.dart';
 import 'package:dahab_kit/dahab_kit.dart';
@@ -48,6 +49,9 @@ class Phone {
   Refusal? photoAnswer;
   final List<(String, Json)> received = [];
 
+  /// ما أمام الكاميرا الآن
+  String label = '';
+
   final store = PhoneStore(
     DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
   );
@@ -90,6 +94,9 @@ class Phone {
   Widget get app => ProviderScope(
     overrides: [
       storeProvider.overrideWithValue(store),
+      cameraProvider.overrideWithValue(
+        (onCode) => TextButton(onPressed: () => onCode(label), child: const Text('الكاميرا')),
+      ),
       takePhotoProvider.overrideWithValue((_) async => TakenPhoto(base64Decode(_pixel))),
       apiProvider.overrideWith(
         (ref) => Api(
@@ -129,6 +136,7 @@ Json stop(
   ...{'isFromBefore': false, 'dayNumber': 1, 'failureReason': null, 'postponedTo': null},
   ...{'postponeUntil': '2026-12-29', 'returnReason': null, 'changes': <Json>[]},
   ...{
+    ...{'needs': 'result', 'isShown': false},
     'askedAmount': null,
     'back': null,
     'proof': {'need': 'none', 'code': null},
@@ -139,9 +147,10 @@ Json stop(
 Json day(List<Json> stops, {String state = 'working', Json over = const {}}) => {
   ...{'at': '2026-12-26T07:00:00.000Z', 'courierId': courierId, 'courierName': 'حسين كاظم'},
   ...{'branchName': 'فرع النجف', 'branchPhone': '07700001000', 'day': '2026-12-26'},
-  ...{'state': state, 'delivered': 0, 'cash': 0, 'maxVisits': 3},
+  ...{'state': state, 'delivered': 0, 'cash': 0, 'commission': 0, 'maxVisits': 3},
   'offer': {'fresh': 0, 'kept': 0, 'amount': 0},
   'stops': stops,
+  ...{'missing': <Json>[], 'cashClosing': null},
   ...over,
 };
 

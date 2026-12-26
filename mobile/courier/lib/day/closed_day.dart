@@ -1,5 +1,6 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'day_header.dart';
@@ -19,6 +20,18 @@ class ClosedDay extends ConsumerWidget {
     actions: [DayDownload(day.server.courierId)],
     onRefresh: ref.read(daySyncProvider.notifier).now,
     children: [
+      if (day.server.cashClosing?.canAnswer ?? false)
+        AppCard(
+          tone: CardTone.waiting,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          children: [
+            LineRow(
+              title: 'في نقدك فرق ينتظر جوابك',
+              note: 'أجب قبل أن يُقفل بحضور المشرف',
+              onTap: () => context.go('/closing'),
+            ),
+          ],
+        ),
       AppCard(
         children: [
           Text(

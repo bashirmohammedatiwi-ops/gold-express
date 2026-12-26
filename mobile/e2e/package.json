@@ -11,8 +11,11 @@
     "test:e2e": "pnpm build && playwright test"
   },
   "devDependencies": {
+    "@dahab/shared": "workspace:*",
     "@playwright/test": "1.66.1",
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "bwip-js": "4.11.4",
+    "typescript": "catalog:",
+    "zxing-wasm": "3.1.8"
   }
 }

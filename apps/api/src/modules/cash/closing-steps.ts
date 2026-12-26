@@ -96,7 +96,7 @@ async function insertClosing(
 }
 
 /** ما يأخذه من عمولته من نقده الآن. صفر لمن تُدفع له وحدها لاحقاً */
-async function commissionAtClosing(tx: Tx, courierId: string): Promise<number> {
+export async function commissionAtClosing(tx: Tx, courierId: string): Promise<number> {
   const [setup] = await tx
     .select({ takesAtClosing: courierSetups.takesCommissionAtClosing })
     .from(courierSetups)

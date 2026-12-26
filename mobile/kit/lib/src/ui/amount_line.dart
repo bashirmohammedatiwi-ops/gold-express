@@ -5,10 +5,19 @@ import 'theme.dart';
 
 /// مبلغ باسمه على سطر. isMain لما ينظر إليه صاحبه أولاً
 class AmountLine extends StatelessWidget {
-  const AmountLine(this.label, this.amount, {super.key, this.isMain = false});
+  const AmountLine(
+    this.label,
+    this.amount, {
+    super.key,
+    this.isMain = false,
+    this.isDifference = false,
+  });
   final String label;
   final int amount;
   final bool isMain;
+
+  /// فرق عن المطلوب، ناقصاً أو زائداً
+  final bool isDifference;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +32,12 @@ class AmountLine extends StatelessWidget {
         Text(
           formatNumber(amount),
           textDirection: TextDirection.ltr,
-          style: isMain ? Texts.figure.copyWith(fontSize: 26, color: palette.good) : Texts.strong,
+          style: isMain
+              ? Texts.figure.copyWith(
+                  fontSize: 26,
+                  color: isDifference ? palette.bad : palette.good,
+                )
+              : Texts.strong,
         ),
       ],
     );

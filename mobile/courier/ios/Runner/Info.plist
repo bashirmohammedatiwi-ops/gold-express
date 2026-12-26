@@ -48,7 +48,7 @@
 		</dict>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>لتصوير الشحنة عند تسليمها أو إذا كانت تالفة</string>
+	<string>لتصوير الشحنة عند تسليمها أو إذا كانت تالفة، ولمسح ملصقها</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

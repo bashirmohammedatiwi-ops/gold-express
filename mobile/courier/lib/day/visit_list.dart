@@ -48,6 +48,13 @@ class _VisitListState extends ConsumerState<VisitList> {
             kind: ButtonKind.gold,
             icon: LucideIcons.navigation,
             onPressed: () => context.go('/day/${next.number}'),
+          )
+        else if (day.toVisit.isEmpty)
+          AppButton(
+            'إلى إقفال اليوم',
+            kind: ButtonKind.gold,
+            icon: LucideIcons.moon,
+            onPressed: () => context.go('/closing'),
           ),
       ],
       children: [

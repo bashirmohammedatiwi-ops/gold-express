@@ -3,6 +3,7 @@ import {
   backText,
   type CourierAppDay,
   type CourierStop,
+  commissionNow,
   isDueToday,
   mustReturn,
   postponeUntil,
@@ -23,6 +24,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { balance } from "../../lib/ledger.ts";
 import { isLate } from "../amounts/amount-file.ts";
 import { agreedBacks, comesBackOf } from "../amounts/comes-back.ts";
+import { commissionAtClosing } from "../cash/closing-steps.ts";
 import { viewClosing } from "../cash/closing-view.ts";
 import {
   type CourierAtWork,
@@ -60,6 +62,7 @@ export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
     rows.map(({ row }) => row),
     place.rules,
   );
+  const cash = await balance(tx, "courier_cash", { userId: courier.id });
   const offered = day?.closedAt ? [] : rows.filter(({ row }) => isOffered(row, courier));
   const fresh = offered.filter(({ row }) => isListed(row, courier)).length;
   const stops = rows.map((held) => ({
@@ -82,7 +85,8 @@ export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
       amount: offered.reduce((sum, { row }) => sum + row.codAmount, 0),
     },
     delivered: day ? await deliveredSince(tx, courier.id, day.startedAt) : 0,
-    cash: await balance(tx, "courier_cash", { userId: courier.id }),
+    cash,
+    commission: commissionNow(cash, await commissionAtClosing(tx, courier.id)),
     maxVisits: place.rules.maxVisits,
     stops,
     missing: missing.map(({ row: { number, recipientName } }) => ({ number, recipientName })),

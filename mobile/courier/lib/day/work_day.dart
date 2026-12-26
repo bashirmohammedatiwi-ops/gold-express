@@ -74,6 +74,14 @@ class WorkDay {
 
   late final List<WorkStop> toVisit = inState(StopState.toVisit);
 
+  /// في الإقفال. ما سُجل في الهاتف ينتظر وصوله، فالسيرفر هو من يعرف أين يذهب
+  late final List<WorkStop> unanswered = _needing(ClosingNeed.result);
+  late final List<WorkStop> toShow = _needing(ClosingNeed.scan);
+  late final List<WorkStop> toReturn = _needing(ClosingNeed.returnValue);
+  late final List<WorkStop> shown = stops.where((stop) => stop.stop.isShown).toList();
+  List<WorkStop> _needing(ClosingNeed need) =>
+      stops.where((stop) => stop.recorded == null && stop.stop.needs == need).toList();
+
   int get delivered => server.delivered + _delivered.length;
   int get notDelivered => inState(StopState.visited).length;
   int get cash => _delivered.fold(server.cash, (sum, one) => sum + (one.collected ?? 0));

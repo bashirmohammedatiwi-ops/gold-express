@@ -7,7 +7,7 @@
     "apps/api": {
       "entry": ["src/cli/*.ts", "bench/{fill,measure}.ts", "test/{setup,e2e-server}.ts"]
     },
-    "mobile/e2e": { "ignoreBinaries": ["flutter"] },
+    "mobile/e2e": { "ignoreBinaries": ["flutter"], "ignoreDependencies": ["zxing-wasm"] },
     "apps/web": { "entry": ["e2e/*.spec.ts", "public/theme.js"] }
   }
 }

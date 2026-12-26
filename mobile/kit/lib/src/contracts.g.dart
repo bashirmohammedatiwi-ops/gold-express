@@ -1650,7 +1650,7 @@ class CourierDayOffer {
 }
 
 class CourierDay {
-  const CourierDay({required this.at, required this.courierId, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing});
+  const CourierDay({required this.at, required this.courierId, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing});
   factory CourierDay.fromJson(Map<String, dynamic> json) => CourierDay(
     at: json['at'] as String,
     courierId: json['courierId'] as String,
@@ -1662,6 +1662,7 @@ class CourierDay {
     offer: CourierDayOffer.fromJson(json['offer'] as Map<String, dynamic>),
     delivered: (json['delivered'] as num).toInt(),
     cash: (json['cash'] as num).toInt(),
+    commission: (json['commission'] as num).toInt(),
     maxVisits: (json['maxVisits'] as num).toInt(),
     stops: [for (final one in json['stops'] as List<dynamic>) CourierStop.fromJson(one as Map<String, dynamic>)],
     missing: [for (final one in json['missing'] as List<dynamic>) MissingStop.fromJson(one as Map<String, dynamic>)],
@@ -1677,6 +1678,7 @@ class CourierDay {
   final CourierDayOffer offer;
   final int delivered;
   final int cash;
+  final int commission;
   final int maxVisits;
   final List<CourierStop> stops;
   final List<MissingStop> missing;

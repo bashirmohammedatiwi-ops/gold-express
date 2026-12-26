@@ -166,8 +166,11 @@ describe("نقده", () => {
 
   test("يرى العدّ والفرق في هاتفه ويجيب، ويبقى أمامه بعد الإقفال", async () => {
     await delivered();
-    expect((await myDay()).cashClosing).toBeNull();
+    const before = await myDay();
+    expect(before.cashClosing).toBeNull();
     const { id, expected } = await count(40_000);
+    // ما قيل له أن يسلّمه هو ما يُطلب منه
+    expect(before.cash - before.commission).toBe(expected);
     expect((await myDay()).cashClosing).toMatchObject({
       ...{ id, counted: 40_000, difference: 40_000 - expected, canAnswer: true },
     });

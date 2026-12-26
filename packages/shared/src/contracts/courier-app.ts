@@ -115,6 +115,8 @@ export const courierAppDaySchema = z.object({
   delivered: z.number().int(),
   /** ما قبضه ولم يسلّمه بعد */
   cash: z.number().int(),
+  /** ما يأخذه من عمولته من هذا النقد، ويسلّم الباقي */
+  commission: z.number().int(),
   maxVisits: z.number().int(),
   stops: z.array(courierStopSchema),
   /** بُلّغ عن فقدانها ويُبحث عنها. إذا وجدها مسحها */

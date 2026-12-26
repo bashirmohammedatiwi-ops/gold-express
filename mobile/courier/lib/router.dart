@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'account/account_screen.dart';
+import 'closing/closing_screen.dart';
+import 'closing/scan_screen.dart';
 import 'day/day_bars.dart';
 import 'day/day_screen.dart';
 import 'session/gate.dart';
@@ -17,6 +19,7 @@ import 'stop/stop_screen.dart';
 /// الأقسام أسفل الشاشة، بترتيبها
 const _tabs = [
   AppTab(LucideIcons.listOrdered, 'التوصيل'),
+  AppTab(LucideIcons.moon, 'إقفال اليوم'),
   AppTab(LucideIcons.circleUserRound, 'حسابي'),
 ];
 
@@ -40,6 +43,21 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
             branches: [
               StatefulShellBranch(routes: [_day(over: behindGate)]),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/closing',
+                    builder: (context, state) => const ClosingScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'scan',
+                        parentNavigatorKey: behindGate,
+                        builder: (context, state) => const ScanScreen(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
               StatefulShellBranch(
                 routes: [
                   GoRoute(path: '/account', builder: (context, state) => const AccountScreen()),
