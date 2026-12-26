@@ -85,6 +85,7 @@ const copies = async (count: number, over: Record<string, string | number>): Pro
   );
   const columns = rows.map(({ name }) => name);
   const values = columns.map((name) => {
+    if (name === "tracking_token") return "left(md5(random()::text), 24)";
     const value = over[name];
     return value === undefined ? name : typeof value === "number" ? `${value}` : `'${value}'`;
   });
