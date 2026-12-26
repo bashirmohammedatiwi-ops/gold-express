@@ -79,12 +79,12 @@ describe("قائمة اليوم", () => {
     expect((await stopOf(number))?.state).toBe("to_visit");
 
     await send([record({ number, result: "fail_attempt", reason: "no_answer" })]);
-    expect(await myDay()).toMatchObject({ delivered: 0, notDelivered: 1, cash: 0 });
+    expect(await myDay()).toMatchObject({ delivered: 0, cash: 0 });
     expect(await stopOf(number)).toMatchObject({ state: "visited", failureReason: "no_answer" });
 
     await send([record({ number })]);
     expect(await myDay()).toMatchObject({
-      ...{ delivered: 1, notDelivered: 0, cash: 50_000, stops: [] },
+      ...{ delivered: 1, cash: 50_000, stops: [] },
     });
   });
 

@@ -82,7 +82,6 @@ export const courierAppDaySchema = z.object({
   state: z.enum(DAY_STATES),
   offer: z.object({ fresh: z.number().int(), kept: z.number().int(), amount: z.number().int() }),
   delivered: z.number().int(),
-  notDelivered: z.number().int(),
   /** ما قبضه ولم يسلّمه بعد */
   cash: z.number().int(),
   maxVisits: z.number().int(),
@@ -132,12 +131,11 @@ export const RESULT_OUTCOMES = [
   /** حُفظت كما كتبها، وينظر فيها المشرف قبل الإقفال */
   "supervisor",
 ] as const;
-export const courierResultsSchema = z.array(
-  z.object({
-    requestId: z.uuid(),
-    outcome: z.enum(RESULT_OUTCOMES),
-    /** لماذا لم تُحفظ */
-    message: z.string().nullable(),
-  }),
-);
-export type CourierResultAnswer = z.infer<typeof courierResultsSchema>[number];
+export const courierResultAnswerSchema = z.object({
+  requestId: z.uuid(),
+  outcome: z.enum(RESULT_OUTCOMES),
+  /** لماذا لم تُحفظ */
+  message: z.string().nullable(),
+});
+export type CourierResultAnswer = z.infer<typeof courierResultAnswerSchema>;
+export const courierResultsSchema = z.array(courierResultAnswerSchema);

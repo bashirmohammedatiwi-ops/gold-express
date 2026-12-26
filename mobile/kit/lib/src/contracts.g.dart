@@ -12,6 +12,8 @@ const mostReceivers = 3;
 const valueNeededAbove = 250000;
 const mostPhotos = 8;
 const photoSide = 1600;
+const resultsAtOnce = 50;
+const passwordMin = 10;
 
 enum MemberPower {
   feeRead('fee.read', 'رؤية الأجرة'),
@@ -385,6 +387,182 @@ enum CompensationBasis {
   final String code;
   final String label;
   static CompensationBasis of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum SignInStage {
+  mfa('mfa'),
+  changePassword('change_password'),
+  setupMfa('setup_mfa'),
+  ready('ready'),
+  unknown('');
+  const SignInStage(this.code);
+  final String code;
+  static SignInStage of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum Permission {
+  dashboardUse('dashboard.use'),
+  branchesRead('branches.read'),
+  branchesWrite('branches.write'),
+  stationsWrite('stations.write'),
+  usersRead('users.read'),
+  usersWrite('users.write'),
+  auditRead('audit.read'),
+  merchantsRead('merchants.read'),
+  merchantsWrite('merchants.write'),
+  pricesRead('prices.read'),
+  pricesWrite('prices.write'),
+  agreementsPropose('agreements.propose'),
+  agreementsApprove('agreements.approve'),
+  shipmentsRead('shipments.read'),
+  shipmentsWrite('shipments.write'),
+  shipmentsCancel('shipments.cancel'),
+  shipmentsCarry('shipments.carry'),
+  shipmentsStore('shipments.store'),
+  shipmentsFollowUp('shipments.follow_up'),
+  shipmentsResolve('shipments.resolve'),
+  shipmentsForceDeliver('shipments.force_deliver'),
+  couriersWitness('couriers.witness'),
+  couriersSupervise('couriers.supervise'),
+  workRulesWrite('work_rules.write'),
+  moneyRead('money.read'),
+  cashReceive('cash.receive'),
+  cashApprove('cash.approve'),
+  payoutsPrepare('payouts.prepare'),
+  payoutsApprove('payouts.approve'),
+  payoutsApproveLarge('payouts.approve_large'),
+  earlyPayRequest('early_pay.request'),
+  earlyPayDecide('early_pay.decide'),
+  advancesRequest('advances.request'),
+  advancesDecide('advances.decide'),
+  differencesDecide('differences.decide'),
+  ticketsWork('tickets.work'),
+  merchantTeamsStop('merchant_teams.stop'),
+  casesWork('cases.work'),
+  casesDecide('cases.decide'),
+  compensationsPropose('compensations.propose'),
+  compensationsApprove('compensations.approve'),
+  exportsApprove('exports.approve'),
+  exportsPhones('exports.phones'),
+  systemManage('system.manage'),
+  unknown('');
+  const Permission(this.code);
+  final String code;
+  static Permission of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum DayState {
+  notStarted('not_started'),
+  working('working'),
+  closed('closed'),
+  unknown('');
+  const DayState(this.code);
+  final String code;
+  static DayState of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum StopState {
+  offered('offered'),
+  toVisit('to_visit'),
+  visited('visited'),
+  later('later'),
+  returning('returning'),
+  unknown('');
+  const StopState(this.code);
+  final String code;
+  static StopState of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum CourierResult {
+  deliver('deliver'),
+  failAttempt('fail_attempt'),
+  postpone('postpone'),
+  notReached('not_reached'),
+  unknown('');
+  const CourierResult(this.code);
+  final String code;
+  static CourierResult of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum ResultOutcome {
+  saved('saved'),
+  again('again'),
+  supervisor('supervisor'),
+  unknown('');
+  const ResultOutcome(this.code);
+  final String code;
+  static ResultOutcome of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum FailureReason {
+  noAnswer('no_answer', 'لا يرد'),
+  phoneOff('phone_off', 'الهاتف لا يعمل'),
+  wrongNumber('wrong_number', 'رقم خطأ'),
+  refused('refused', 'رفض الطلب'),
+  unsuitableProduct('unsuitable_product', 'المنتج غير مناسب'),
+  damagedOrMissing('damaged_or_missing', 'تالفة أو ناقصة'),
+  wrongContent('wrong_content', 'المحتوى غير المطلوب'),
+  priceDifference('price_difference', 'اختلاف السعر'),
+  addressProblem('address_problem', 'مشكلة عنوان'),
+  notAvailable('not_available', 'غير متواجد'),
+  courierProblem('courier_problem', 'مشكلة مع المندوب'),
+  stoppedByMerchant('stopped_by_merchant', 'أوقفها التاجر'),
+  unknown('', '');
+  const FailureReason(this.code, this.label);
+  final String code;
+  final String label;
+  static FailureReason of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum ReturnReason {
+  returnDecided('return_decided', 'تأكد راجعها'),
+  needsCase('needs_case', 'تالفة أو محتواها خطأ، ولها قضية'),
+  visitsUsed('visits_used', 'انتهت زياراتها، وتنتظر تأكيد الراجع'),
+  highValue('high_value', 'قيمتها فوق ما يبيت مع المندوب'),
+  timeOver('time_over', 'انتهت مدة بقائها معه'),
+  postponedTooFar('postponed_too_far', 'موعدها بعد مدة بقائها معه'),
+  courierLeaves('courier_leaves', 'المندوب لا يعمل في اليوم القادم'),
+  longHoliday('long_holiday', 'أمامها عطلة أطول من يوم'),
+  unknown('', '');
+  const ReturnReason(this.code, this.label);
+  final String code;
+  final String label;
+  static ReturnReason of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum CourierTrouble {
+  atCustomer('at_customer', 'أنا عند الزبون الآن'),
+  offRoute('off_route', 'خارج طريقي اليوم'),
+  incomplete('incomplete', 'العنوان ناقص'),
+  unknown('', '');
+  const CourierTrouble(this.code, this.label);
+  final String code;
+  final String label;
+  static CourierTrouble of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum AmountStatus {
+  waiting('waiting'),
+  approved('approved'),
+  refused('refused'),
+  expired('expired'),
+  replaced('replaced'),
+  dropped('dropped'),
+  unknown('');
+  const AmountStatus(this.code);
+  final String code;
+  static AmountStatus of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum AmountReason {
+  agreedLess('agreed_less', 'السعر المتفق أقل'),
+  cannotPay('cannot_pay', 'لا يملك المبلغ'),
+  refusesFee('refuses_fee', 'رفض الأجرة'),
+  unknown('', '');
+  const AmountReason(this.code, this.label);
+  final String code;
+  final String label;
+  static AmountReason of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
 class ErrorBody {
@@ -1334,4 +1512,194 @@ class CustomerAddress {
   final int? areaId;
   final String address;
   final bool wasDelivered;
+}
+
+enum StaffMeUserScope {
+  company('company'),
+  region('region'),
+  branch('branch'),
+  unknown('');
+  const StaffMeUserScope(this.code);
+  final String code;
+  static StaffMeUserScope of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+class StaffMeUser {
+  const StaffMeUser({required this.id, required this.fullName, required this.phone, required this.role, required this.roleLabel, required this.requiresMfa, required this.scope, required this.regionId, required this.regionName, required this.branchId, required this.branchName, required this.mfaEnabled, required this.permissions});
+  factory StaffMeUser.fromJson(Map<String, dynamic> json) => StaffMeUser(
+    id: json['id'] as String,
+    fullName: json['fullName'] as String,
+    phone: json['phone'] as String,
+    role: json['role'] as String,
+    roleLabel: json['roleLabel'] as String,
+    requiresMfa: json['requiresMfa'] as bool,
+    scope: StaffMeUserScope.of(json['scope'] as String),
+    regionId: json['regionId'] == null ? null : (json['regionId'] as num).toInt(),
+    regionName: json['regionName'] == null ? null : json['regionName'] as String,
+    branchId: json['branchId'] == null ? null : (json['branchId'] as num).toInt(),
+    branchName: json['branchName'] == null ? null : json['branchName'] as String,
+    mfaEnabled: json['mfaEnabled'] as bool,
+    permissions: [for (final one in json['permissions'] as List<dynamic>) Permission.of(one as String)],
+  );
+  final String id;
+  final String fullName;
+  final String phone;
+  final String role;
+  final String roleLabel;
+  final bool requiresMfa;
+  final StaffMeUserScope scope;
+  final int? regionId;
+  final String? regionName;
+  final int? branchId;
+  final String? branchName;
+  final bool mfaEnabled;
+  final List<Permission> permissions;
+}
+
+class StaffMe {
+  const StaffMe({required this.stage, required this.user});
+  factory StaffMe.fromJson(Map<String, dynamic> json) => StaffMe(
+    stage: SignInStage.of(json['stage'] as String),
+    user: StaffMeUser.fromJson(json['user'] as Map<String, dynamic>),
+  );
+  final SignInStage stage;
+  final StaffMeUser user;
+}
+
+class CourierDayOffer {
+  const CourierDayOffer({required this.fresh, required this.kept, required this.amount});
+  factory CourierDayOffer.fromJson(Map<String, dynamic> json) => CourierDayOffer(
+    fresh: (json['fresh'] as num).toInt(),
+    kept: (json['kept'] as num).toInt(),
+    amount: (json['amount'] as num).toInt(),
+  );
+  final int fresh;
+  final int kept;
+  final int amount;
+}
+
+class CourierDay {
+  const CourierDay({required this.at, required this.courierId, required this.courierName, required this.branchName, required this.branchPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.maxVisits, required this.stops});
+  factory CourierDay.fromJson(Map<String, dynamic> json) => CourierDay(
+    at: json['at'] as String,
+    courierId: json['courierId'] as String,
+    courierName: json['courierName'] as String,
+    branchName: json['branchName'] as String,
+    branchPhone: json['branchPhone'] == null ? null : json['branchPhone'] as String,
+    day: json['day'] as String,
+    state: DayState.of(json['state'] as String),
+    offer: CourierDayOffer.fromJson(json['offer'] as Map<String, dynamic>),
+    delivered: (json['delivered'] as num).toInt(),
+    cash: (json['cash'] as num).toInt(),
+    maxVisits: (json['maxVisits'] as num).toInt(),
+    stops: [for (final one in json['stops'] as List<dynamic>) CourierStop.fromJson(one as Map<String, dynamic>)],
+  );
+  final String at;
+  final String courierId;
+  final String courierName;
+  final String branchName;
+  final String? branchPhone;
+  final String day;
+  final DayState state;
+  final CourierDayOffer offer;
+  final int delivered;
+  final int cash;
+  final int maxVisits;
+  final List<CourierStop> stops;
+}
+
+class CourierStopAskedAmount {
+  const CourierStopAskedAmount({required this.amount, required this.status, required this.dueAt});
+  factory CourierStopAskedAmount.fromJson(Map<String, dynamic> json) => CourierStopAskedAmount(
+    amount: (json['amount'] as num).toInt(),
+    status: AmountStatus.of(json['status'] as String),
+    dueAt: json['dueAt'] == null ? null : json['dueAt'] as String,
+  );
+  final int amount;
+  final AmountStatus status;
+  final String? dueAt;
+}
+
+class CourierStop {
+  const CourierStop({required this.number, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.changes, required this.askedAmount});
+  factory CourierStop.fromJson(Map<String, dynamic> json) => CourierStop(
+    number: json['number'] as String,
+    state: StopState.of(json['state'] as String),
+    merchantName: json['merchantName'] as String,
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    phone: json['phone'] as String,
+    phone2: json['phone2'] == null ? null : json['phone2'] as String,
+    governorate: Governorate.of(json['governorate'] as String),
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    address: json['address'] as String,
+    notes: json['notes'] == null ? null : json['notes'] as String,
+    description: json['description'] == null ? null : json['description'] as String,
+    pieces: (json['pieces'] as num).toInt(),
+    allowOpen: json['allowOpen'] as bool,
+    codAmount: (json['codAmount'] as num).toInt(),
+    value: (json['value'] as num).toInt(),
+    visit: (json['visit'] as num).toInt(),
+    isFromBefore: json['isFromBefore'] as bool,
+    dayNumber: (json['dayNumber'] as num).toInt(),
+    failureReason: json['failureReason'] == null ? null : FailureReason.of(json['failureReason'] as String),
+    postponedTo: json['postponedTo'] == null ? null : json['postponedTo'] as String,
+    postponeUntil: json['postponeUntil'] == null ? null : json['postponeUntil'] as String,
+    returnReason: json['returnReason'] == null ? null : ReturnReason.of(json['returnReason'] as String),
+    changes: [for (final one in json['changes'] as List<dynamic>) StopChange.fromJson(one as Map<String, dynamic>)],
+    askedAmount: json['askedAmount'] == null ? null : CourierStopAskedAmount.fromJson(json['askedAmount'] as Map<String, dynamic>),
+  );
+  final String number;
+  final StopState state;
+  final String merchantName;
+  final String? storeName;
+  final String? recipientName;
+  final String phone;
+  final String? phone2;
+  final Governorate governorate;
+  final String? areaName;
+  final String address;
+  final String? notes;
+  final String? description;
+  final int pieces;
+  final bool allowOpen;
+  final int codAmount;
+  final int value;
+  final int visit;
+  final bool isFromBefore;
+  final int dayNumber;
+  final FailureReason? failureReason;
+  final String? postponedTo;
+  final String? postponeUntil;
+  final ReturnReason? returnReason;
+  final List<StopChange> changes;
+  final CourierStopAskedAmount? askedAmount;
+}
+
+class StopChange {
+  const StopChange({required this.id, required this.kind, required this.before, required this.after, required this.dueAt});
+  factory StopChange.fromJson(Map<String, dynamic> json) => StopChange(
+    id: (json['id'] as num).toInt(),
+    kind: ChangeKind.of(json['kind'] as String),
+    before: json['before'] == null ? null : json['before'] as String,
+    after: json['after'] == null ? null : json['after'] as String,
+    dueAt: json['dueAt'] == null ? null : json['dueAt'] as String,
+  );
+  final int id;
+  final ChangeKind kind;
+  final String? before;
+  final String? after;
+  final String? dueAt;
+}
+
+class CourierResultAnswer {
+  const CourierResultAnswer({required this.requestId, required this.outcome, required this.message});
+  factory CourierResultAnswer.fromJson(Map<String, dynamic> json) => CourierResultAnswer(
+    requestId: json['requestId'] as String,
+    outcome: ResultOutcome.of(json['outcome'] as String),
+    message: json['message'] == null ? null : json['message'] as String,
+  );
+  final String requestId;
+  final ResultOutcome outcome;
+  final String? message;
 }

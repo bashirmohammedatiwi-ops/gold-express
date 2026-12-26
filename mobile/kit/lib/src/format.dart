@@ -21,6 +21,15 @@ String formatMoment(String iso, {DateTime? now}) {
 /// يوم بلا ساعة، كما يصل من السيرفر: 2026-01-31
 String formatDay(String isoDay, {DateTime? now}) => _dayOf(DateTime.parse('${isoDay}T00Z'), now);
 
+const _weekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+
+/// «السبت» ليوم بلا ساعة
+String formatWeekday(String isoDay) => _weekdays[DateTime.parse('${isoDay}T00Z').weekday - 1];
+
+/// اليوم بعد عدد من الأيام
+String addDays(String isoDay, int days) =>
+    DateTime.parse('${isoDay}T00Z').add(Duration(days: days)).toIso8601String().substring(0, 10);
+
 /// at بتوقيت بغداد
 String _dayOf(DateTime at, DateTime? now) {
   final today = (now ?? DateTime.now()).toUtc().add(_baghdad);

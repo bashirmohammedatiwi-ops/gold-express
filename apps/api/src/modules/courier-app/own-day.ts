@@ -65,14 +65,11 @@ export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
       amount: offered.reduce((sum, { row }) => sum + row.codAmount, 0),
     },
     delivered: day ? await deliveredSince(tx, courier.id, day.startedAt) : 0,
-    notDelivered: rows.filter(({ row }) => isListed(row, courier) && hasFailedVisit(row)).length,
     cash: await balance(tx, "courier_cash", { userId: courier.id }),
     maxVisits: place.rules.maxVisits,
     stops,
   };
 }
-
-const hasFailedVisit = (row: ShipmentRow): boolean => row.attemptFailedAt !== null;
 
 function stateOf(row: ShipmentRow, courier: CourierAtWork): StopState {
   if (courier.day?.closedAt) return isDueToday(heldOf(row), courier.place) ? "visited" : "later";
