@@ -9,6 +9,7 @@ import {
   openingStatementsQuery,
   type Permission,
   STATEMENT_VIEW_LABELS,
+  WAS_PAID,
 } from "@dahab/shared";
 import { type Column, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
@@ -37,6 +38,18 @@ const MOVES: Column<OpeningMove>[] = [
   { label: "التاجر", value: (m) => m.merchantName },
   { label: "المبلغ (د.ع)", kind: "number", value: (m) => m.amount },
   { label: "الرقم القديم", kind: "code", value: (m) => m.oldNumber },
+  {
+    label: "مبلغ الشحنة (د.ع)",
+    kind: "number",
+    value: (m) => m.shipment?.cash ?? null,
+    excelOnly: true,
+  },
+  {
+    label: "هل دُفع ثمنها",
+    value: ({ shipment }) => shipment && WAS_PAID[shipment.wasPaid],
+    excelOnly: true,
+  },
+  { label: "أين النقد", value: (m) => m.cashPlace, excelOnly: true },
   { label: "السبب", width: 30, value: (m) => m.reason },
   { label: "رقم الورقة", value: (m) => m.paper, excelOnly: true },
   { label: "حضّره", value: (m) => m.preparedByName },

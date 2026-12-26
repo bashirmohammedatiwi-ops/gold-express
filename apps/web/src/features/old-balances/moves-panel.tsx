@@ -6,6 +6,7 @@ import {
   OPENING_MOVE_STATUS_LABELS,
   type OpeningMove,
   type OpeningMoveStatus,
+  WAS_PAID,
 } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -136,16 +137,25 @@ const titleOf = ({ kind, merchantName, branchName, oldNumber }: OpeningMove): st
 /** السبب، ثم من وافق ومن بقي */
 function Story({ move }: { move: OpeningMove }) {
   const { reason, paper, at, preparedByName, branchByName, officeByName, merchantByName } = move;
-  const signed = [branchByName, officeByName, merchantByName].filter(Boolean).join("، ");
+  const { shipment, cashPlace } = move;
+  const signed = [branchByName, officeByName].filter(Boolean).join("، ");
   return (
     <>
       <span className="block wrap-anywhere">
         {reason}
         {paper && ` (الورقة ${paper})`}
+        {cashPlace && `. في ${cashPlace}`}
       </span>
+      {shipment && (
+        <span className="block">
+          مبلغها {formatNumber(shipment.cash)}، وأجرتها {formatNumber(shipment.fee)}،{" "}
+          {WAS_PAID[shipment.wasPaid]}
+        </span>
+      )}
       <span className="block">
         حضّره {preparedByName}، {formatMoment(at)}
         {signed && `. وافق ${signed}`}
+        {merchantByName && `. وافق التاجر: ${merchantByName}`}
         {move.needsMerchant && move.status === "waiting" && ". ينتظر جواب التاجر من تطبيقه"}
         {move.refusedByName && `. رفضه ${move.refusedByName}: ${move.refuseReason}`}
       </span>

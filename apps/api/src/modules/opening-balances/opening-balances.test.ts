@@ -486,7 +486,10 @@ describe("شحنة ليست في الملف", () => {
     await n.open({ dues: [] });
     const { id } = (await add("yes")).json();
     expect((await add("yes")).statusCode).toBe(422);
-    expect(await approveBoth(id)).toMatchObject({ status: "done", amount: -55_000 });
+    expect(await approveBoth(id)).toMatchObject({
+      ...{ status: "done", amount: -55_000 },
+      shipment: { cash: 60_000, fee: 5_000, wasPaid: "yes" },
+    });
     expect(await due()).toBe(-55_000);
     // لا يُخصم من ماله قبل أن تنتهي شحنتها
     expect(await money()).toMatchObject({ owes: 0 });
@@ -581,7 +584,9 @@ describe("نقد الإدارة العامة", () => {
     await rows("update branches set is_handover_only = true where id = $1", [n.b.basra.id]);
     const { id } = (await cash({})).json();
     expect((await sign(n.cookies.office, id)).statusCode).toBe(403);
-    expect((await sign(n.cookies.approver, id)).json()).toMatchObject({ status: "done" });
+    expect((await sign(n.cookies.approver, id)).json()).toMatchObject({
+      ...{ status: "done", cashPlace: expect.stringContaining("صندوق") },
+    });
     expect(await total("cash_box")).toBe(2_000_000);
     expect(0 - (await total("opening_balance"))).toBe(2_000_000);
     const bank = await cash({ account: "bank", userId: null, fromBranchId: null, amount: 900_000 });

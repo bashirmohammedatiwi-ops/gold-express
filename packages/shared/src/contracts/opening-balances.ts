@@ -271,6 +271,10 @@ export const openingMoveSchema = z.object({
   /** لصالح التاجر، أو زيادة في نقد الإدارة. null لشحنة لا مال معها */
   amount: sum.nullable(),
   oldNumber: shown,
+  /** شحنة لم تكن في الملف: من يوافق يعرف مبلغها وهل دُفع */
+  shipment: z.object({ cash: amount, fee: amount, wasPaid: z.enum(WAS_PAID_CODES) }).nullable(),
+  /** أين نقد الإدارة: البنك، أو صندوق فلان */
+  cashPlace: shown,
   reason: z.string(),
   paper: shown,
   preparedByName: z.string(),

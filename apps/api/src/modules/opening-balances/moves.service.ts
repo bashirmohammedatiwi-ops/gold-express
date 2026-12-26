@@ -224,6 +224,15 @@ async function openingOf(tx: Tx, branchId: number) {
   return opening;
 }
 
+function placeOrParcel({ details }: MoveRow): Pick<OpeningMove, "shipment" | "cashPlace"> {
+  if (!details) return { shipment: null, cashPlace: null };
+  if ("shipment" in details) {
+    const { cash, fee, wasPaid } = details.shipment;
+    return { shipment: { cash, fee, wasPaid }, cashPlace: null };
+  }
+  return { shipment: null, cashPlace: details.userName ? `صندوق ${details.userName}` : "البنك" };
+}
+
 async function find(tx: Tx, actor: Actor, id: number) {
   const where = and(eq(openingMoves.id, id), inBranches(actor, openingMoves.branchId));
   const [move] = await read(tx, actor, where, 1);
@@ -261,6 +270,7 @@ async function read(
     ...{ id: move.id, kind: move.kind, status: move.status, at: move.at.toISOString() },
     ...{ branchName: branchName ?? fromName, merchantId: move.merchantId, merchantName },
     ...{ amount: move.amount || null, oldNumber: move.oldNumber, reason: move.reason },
+    ...placeOrParcel(move),
     ...{ paper: move.paper, preparedByName: move.preparedByName },
     ...{ branchByName: move.branchByName, officeByName: move.officeByName },
     ...{ merchantByName: move.merchantByName },
