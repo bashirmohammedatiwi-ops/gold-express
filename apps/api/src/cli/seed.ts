@@ -69,7 +69,7 @@ await addHelpScenes(
   company,
   najafMerchants.map(({ id }) => id),
 );
-await addCustomerScenes(db, first.id, mainStore.id);
+await addCustomerScenes(db, first.id, mainStore.id, company);
 
 await owner.end();
 await db.close();

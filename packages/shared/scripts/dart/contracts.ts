@@ -103,6 +103,9 @@ import {
   RETURN_FLAW_CODES,
   RETURN_FLAWS,
   type ReturnFlaw,
+  SCORE_LEVEL_CODES,
+  SCORE_LEVELS,
+  type ScoreLevel,
   TICKET_RATING_CODES,
   TICKET_RATINGS,
   TICKET_STATUS_CODES,
@@ -229,6 +232,11 @@ const ENUMS: DartEnum[] = [
   },
   { name: "DuePlace", values: DUE_PLACES, fields: {} },
   { name: "LookupOutcome", values: LOOKUP_OUTCOMES, fields: {} },
+  {
+    name: "ScoreLevel",
+    values: SCORE_LEVEL_CODES,
+    fields: { label: (level) => SCORE_LEVELS[level as ScoreLevel] },
+  },
   { name: "OwnNeed", values: OWN_NEED_CODES, fields: {} },
   {
     name: "OwnProblem",

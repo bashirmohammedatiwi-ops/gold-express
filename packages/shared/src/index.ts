@@ -54,6 +54,7 @@ export * from "./contracts/users.ts";
 export * from "./contracts/work-rules.ts";
 export * from "./custody.ts";
 export * from "./customer-message.ts";
+export * from "./customer-score.ts";
 export * from "./deadlines.ts";
 export * from "./default-roles.ts";
 export * from "./delivery-figures.ts";

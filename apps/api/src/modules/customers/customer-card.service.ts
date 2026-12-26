@@ -1,10 +1,13 @@
 /** بطاقة الزبون: البحث يعيد المنطقة فقط، والموافقة عليه تعيد العنوان مرة واحدة */
 import {
   type CustomerAddress,
+  type CustomerHistory,
   type CustomerLookup,
+  type CustomerScore,
   type customerLookupBody,
   type Governorate,
   maskPhone,
+  scoreOf,
   withoutPhones,
 } from "@dahab/shared";
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
@@ -41,7 +44,7 @@ export class CustomerCardService {
     return asker.run(this.#db, async (tx) => {
       const merchantName = await asker.merchantName(tx, merchantId);
       const limits = await readLimits(tx, asker, merchantId);
-      const limited = { id: null, outcome: "limited", suggestion: null } as const;
+      const limited = { id: null, outcome: "limited", suggestion: null, score: null } as const;
       if (!limits.canSearch) return limited;
       const [own] = await this.#ownAddresses(tx, merchantId, phone);
       if (!own && !limits.canSearchStrangers) return limited;
@@ -78,6 +81,7 @@ export class CustomerCardService {
               wasDelivered: found.wasDelivered,
             }
           : null,
+        score: await this.#score(tx, merchantId, phone, limits),
       };
     });
   }
@@ -157,6 +161,15 @@ export class CustomerCardService {
       left join ${areas} a on a.id = c.area_id and a.is_active and a.governorate = c.governorate
       limit ${MOST_ADDRESSES}`);
     return rows;
+  }
+
+  /** من كل التجار، إلا إذا حُصرت البطاقة بشحنات التاجر نفسه */
+  async #score(tx: Tx, merchantId: number, phone: string, limits: Limits): Promise<CustomerScore> {
+    const { rows } = await tx.execute<{ [K in keyof CustomerHistory]: CustomerHistory[K] }>(sql`
+      select h.received, h.refused, h.unreached, h.received_weight::float8 as "receivedWeight",
+        h.all_weight::float8 as "allWeight", h.is_one_sided as "isOneSided"
+      from customer_history(${phone}, ${merchantId}::int, ${!limits.sharesAddresses}::boolean) h`);
+    return scoreOf(onlyRow(rows));
   }
 
   /** زبون مسجل عند تاجر آخر: العنوان وحده */

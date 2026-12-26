@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../session/me.dart';
 import 'customer_card.dart';
+import 'customer_score.dart';
 import 'form_fields.dart';
 import 'message_box.dart';
 import 'order_row.dart';
@@ -128,7 +129,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     child: AppScreen(
       title: 'شحنة جديدة',
       subtitle: _saved.isEmpty ? null : 'أدخلت الآن: ${_saved.length}',
-      startsWithCard: _step == _Step.customer,
+      startsWithCard: _step != _Step.phone,
       onBack: _step == _Step.phone ? null : _back,
       below: StepsLine(const ['الهاتف', 'الزبون', 'المبلغ'], at: _step.index),
       footer: _footer(),
@@ -138,6 +139,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
           _Step.customer => [
             CustomerCard(_form, key: ValueKey(_form.phone.text), onFilled: _redraw),
             CustomerFields(_form, errorOf: errorOf, onChanged: _redraw),
+            CustomerScoreCard(_form),
           ],
           _Step.amount => _amount(),
         },
@@ -195,6 +197,9 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
         aside: const Icon(LucideIcons.pencil, size: 21),
         onTap: () => _go(_Step.customer),
       ),
+      if (ref.watch(customerLookupProvider(_form.phone.text)).value?.score case final score?
+          when score.orders > 0)
+        CustomerScoreLine(score),
     ]),
     AmountFields(_form, errorOf: errorOf, onChanged: _redraw),
   ];

@@ -4,6 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'fake_server.dart';
 
+const _noOrders = {
+  ...{'received': 0, 'refused': 0, 'unreached': 0, 'grade': null, 'level': 'none'},
+};
+
 void main() {
   setUp(startEmptyPhone);
 
@@ -111,14 +115,19 @@ void main() {
       ...{'address': 'قرب جامع الرشيد', 'wasDelivered': true},
     };
     const suggestion = {'governorate': 'basra', 'areaName': 'الزبير', 'wasDelivered': true};
-    FakeServer lookups({String outcome = 'own', List<Json> addresses = const [known]}) =>
-        FakeServer({
-          'GET /me': (_) => me(job: 'order_entry', powers: []),
-          'POST /customer-lookups': (body) => body['phone'] == '07705550121'
-              ? {'id': 'a1', 'outcome': outcome, 'suggestion': suggestion}
-              : {'id': 'a2', 'outcome': 'none', 'suggestion': null},
-          'POST /customer-lookups/a1/acceptance': (_) => addresses,
-        });
+    FakeServer lookups({
+      String outcome = 'own',
+      List<Json> addresses = const [known],
+      Json score = const {
+        ...{'received': 5, 'refused': 2, 'unreached': 1, 'grade': 71, 'level': 'fair'},
+      },
+    }) => FakeServer({
+      'GET /me': (_) => me(job: 'order_entry', powers: []),
+      'POST /customer-lookups': (body) => body['phone'] == '07705550121'
+          ? {'id': 'a1', 'outcome': outcome, 'suggestion': suggestion, 'score': score}
+          : {'id': 'a2', 'outcome': 'none', 'suggestion': null, 'score': _noOrders},
+      'POST /customer-lookups/a1/acceptance': (_) => addresses,
+    });
     String written(WidgetTester tester, String label) =>
         tester.widget<TextField>(field(label)).controller!.text;
 
@@ -144,6 +153,33 @@ void main() {
       expect(written(tester, 'اسم الزبون'), 'أم علي');
       expect(written(tester, 'أقرب نقطة دالة'), isEmpty);
       expect(find.text('اختر من القائمة'), findsOneWidget);
+    });
+
+    testWidgets('الدرجة قبل الموافقة، ثم تحت الحقول، ثم سطر في خطوة المبلغ', (tester) async {
+      await open(tester, lookups());
+      await write(tester, 'هاتف الزبون', '07705550121');
+      for (final text in ['71%', 'زبون متوسط', '8 طلبات سابقة', 'أكّد الموعد معه قبل الإرسال']) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      await tap(tester, 'استعمل بياناته');
+      expect(
+        tester.getTopLeft(find.text('71%')).dy,
+        greaterThan(tester.getTopLeft(find.text('أقرب نقطة دالة')).dy),
+      );
+      await tap(tester, 'التالي: المبلغ');
+      expect(find.text('استلم 5 من 8'), findsOneWidget);
+    });
+
+    testWidgets('ما لا يكفي لدرجة أعداد وحدها، وبلا طلبات سطر واحد', (tester) async {
+      const level = {'received': 1, 'refused': 4, 'unreached': 0, 'grade': null};
+      await open(tester, lookups(score: {...level, 'level': 'one_sided'}));
+      await write(tester, 'هاتف الزبون', '07705550121');
+      expect(find.text('السجل غير كافٍ للدرجة'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+      await tester.tap(find.byTooltip('رجوع'));
+      await tester.pumpAndSettle();
+      await write(tester, 'هاتف الزبون', '07705550122');
+      expect(find.text('لا طلبات سابقة'), findsOneWidget);
     });
 
     testWidgets('اثنان على رقم واحد: يختار أحدهما، والتبديل يغيّر ما امتلأ', (tester) async {

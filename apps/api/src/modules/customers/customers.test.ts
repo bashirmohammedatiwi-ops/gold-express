@@ -1,4 +1,4 @@
-/** حالات بطاقة الزبون كما في جدولها في وثيقة العمليات. التقييم يأتي مع نتائج المتابعة */
+/** حالات بطاقة الزبون كما في جدولها في وثيقة العمليات. والدرجة في customer-score.test.ts */
 import { randomUUID } from "node:crypto";
 import type { AuditEntry, CustomerAddress, CustomerLookup } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
@@ -131,6 +131,7 @@ describe("من يرى ماذا", () => {
       id: expect.any(String),
       outcome: "own",
       suggestion: { governorate: "najaf", areaName: "حي السعد", wasDelivered: true },
+      score: { received: 1, refused: 0, unreached: 0, grade: null, level: "new" },
     });
     const accepted = await acceptRaw(najaf, lookup.id, phone);
     expect(accepted.json()).toEqual([
@@ -327,6 +328,7 @@ describe("حدود البحث", () => {
       id: null,
       outcome: "limited",
       suggestion: null,
+      score: null,
     });
     expect((await look(najaf, mine)).outcome).toBe("own");
     // الحد على التاجر، فموظف آخر لا يفتحه

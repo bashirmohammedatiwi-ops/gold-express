@@ -235,6 +235,21 @@ enum LookupOutcome {
   static LookupOutcome of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum ScoreLevel {
+  excellent('excellent', 'ممتاز'),
+  good('good', 'جيد'),
+  fair('fair', 'متوسط'),
+  callFirst('call_first', 'يُنصح بالاتصال قبل الإرسال'),
+  newValue('new', 'زبون جديد'),
+  oneSided('one_sided', 'السجل غير كافٍ للدرجة'),
+  none('none', 'لا طلبات سابقة'),
+  unknown('', '');
+  const ScoreLevel(this.code, this.label);
+  final String code;
+  final String label;
+  static ScoreLevel of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum OwnNeed {
   phone('phone'),
   address('address'),
@@ -1255,16 +1270,34 @@ class CustomerLookupSuggestion {
   final bool wasDelivered;
 }
 
+class CustomerLookupScore {
+  const CustomerLookupScore({required this.received, required this.refused, required this.unreached, required this.grade, required this.level});
+  factory CustomerLookupScore.fromJson(Map<String, dynamic> json) => CustomerLookupScore(
+    received: (json['received'] as num).toInt(),
+    refused: (json['refused'] as num).toInt(),
+    unreached: (json['unreached'] as num).toInt(),
+    grade: json['grade'] == null ? null : (json['grade'] as num).toInt(),
+    level: ScoreLevel.of(json['level'] as String),
+  );
+  final int received;
+  final int refused;
+  final int unreached;
+  final int? grade;
+  final ScoreLevel level;
+}
+
 class CustomerLookup {
-  const CustomerLookup({required this.id, required this.outcome, required this.suggestion});
+  const CustomerLookup({required this.id, required this.outcome, required this.suggestion, required this.score});
   factory CustomerLookup.fromJson(Map<String, dynamic> json) => CustomerLookup(
     id: json['id'] == null ? null : json['id'] as String,
     outcome: LookupOutcome.of(json['outcome'] as String),
     suggestion: json['suggestion'] == null ? null : CustomerLookupSuggestion.fromJson(json['suggestion'] as Map<String, dynamic>),
+    score: json['score'] == null ? null : CustomerLookupScore.fromJson(json['score'] as Map<String, dynamic>),
   );
   final String? id;
   final LookupOutcome outcome;
   final CustomerLookupSuggestion? suggestion;
+  final CustomerLookupScore? score;
 }
 
 class CustomerAddress {

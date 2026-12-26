@@ -90,6 +90,7 @@ describe("من يرى ماذا", () => {
     expect(lookup).toMatchObject({
       outcome: "own",
       suggestion: { governorate: "basra", areaName: "العشار", wasDelivered: true },
+      score: { received: 1, level: "new" },
     });
     const accepted = await accept(entry, lookup.id, phone);
     expect(accepted.json()).toMatchObject([

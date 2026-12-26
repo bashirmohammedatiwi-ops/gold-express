@@ -274,6 +274,13 @@
       "when": 1798258059144,
       "tag": "0038_member_customer_lookups",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798258611076,
+      "tag": "0039_customer_history",
+      "breakpoints": true
     }
   ]
 }

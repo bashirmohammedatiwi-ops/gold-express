@@ -48,11 +48,17 @@ test("زبونة تعرفها المنظومة: يمتلئ عنوانها بضغ
   const clerk = await Phone.signedIn(browser, ORDER_ENTRY);
   await writePhone(clerk, "07705550121");
   await clerk.sees("من زبائنك");
+  await clerk.sees("8 طلبات سابقة");
   await clerk.shot("customer-suggested");
   await clerk.tap("استعمل بياناته");
-  await clerk.sees(/امتلأت من طلباته السابقة/);
+  await clerk.shot("customer-choices");
+  await clerk.tap(/مريم حسن/);
   await expect(clerk.page.getByText("اكتب اسم الزبون")).toHaveCount(0);
   await clerk.shot("customer-filled");
+  await clerk.tap("التالي: المبلغ");
+  await clerk.sees(/استلم 5 من 8/);
+  await clerk.shot("customer-amount");
+  await clerk.back();
   await clerk.back();
   await writePhone(clerk, "07705550122");
   await clerk.sees("زبون مسجل عندنا");

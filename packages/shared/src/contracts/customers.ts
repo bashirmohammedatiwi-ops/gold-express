@@ -1,5 +1,6 @@
 /** بطاقة الزبون: بحث بالهاتف يعيد المنطقة فقط، ثم موافقة تعيد العنوان */
 import { z } from "zod";
+import { SCORE_LEVEL_CODES } from "../customer-score.ts";
 import { governorate, id, phoneSchema } from "./fields.ts";
 
 /** الموافقة تعيد الرقم والتاجر معها، حتى يتأكد السيرفر أنها للبحث نفسه */
@@ -25,6 +26,16 @@ export const customerLookupSchema = z.object({
   outcome: z.enum(LOOKUP_OUTCOMES),
   suggestion: z
     .object({ governorate, areaName: z.string().nullable(), wasDelivered: z.boolean() })
+    .nullable(),
+  /** null إذا لم يُنفذ البحث. الأعداد من كل التجار، بلا اسم أي منهم */
+  score: z
+    .object({
+      received: z.number().int(),
+      refused: z.number().int(),
+      unreached: z.number().int(),
+      grade: z.number().int().nullable(),
+      level: z.enum(SCORE_LEVEL_CODES),
+    })
     .nullable(),
 });
 export type CustomerLookup = z.infer<typeof customerLookupSchema>;

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
+import 'customer_score.dart';
 import 'order_row.dart';
 import 'shipment_data.dart';
 import 'shipment_form.dart';
@@ -24,7 +25,26 @@ final customerLookupProvider = FutureProvider.autoDispose.family<CustomerLookup?
   }
 });
 
-/// اقتراح العنوان: المنطقة ظاهرة والباقي مغطى، ولا يمتلئ شيء قبل الضغطة
+/// فوق الحقول ما دام ينتظر جواباً، ثم تحتها
+extension on CustomerLookup? {
+  bool isWaiting(ShipmentForm form) => this?.suggestion != null && form.known == null;
+}
+
+/// درجته وحدها، تحت الحقول
+class CustomerScoreCard extends ConsumerWidget {
+  const CustomerScoreCard(this.form, {super.key});
+  final ShipmentForm form;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lookup = ref.watch(customerLookupProvider(form.phone.text)).value;
+    final score = lookup?.score;
+    if (score == null || lookup.isWaiting(form)) return const SizedBox.shrink();
+    return AppCard(children: [CustomerScore(score)]);
+  }
+}
+
+/// درجته واقتراح عنوانه: المنطقة ظاهرة والباقي مغطى، ولا يمتلئ شيء قبل الضغطة
 class CustomerCard extends ConsumerStatefulWidget {
   const CustomerCard(this.form, {super.key, required this.onFilled});
   final ShipmentForm form;
@@ -57,6 +77,7 @@ class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
       (_, []) => const Notice('لم يعد عنوانه متوفراً. اكتبه بيدك'),
       (CustomerLookup(:final id?, :final suggestion?, :final outcome), null) => _suggestion(
         suggestion,
+        lookup?.score,
         isMine: outcome == LookupOutcome.own,
         onAccept: () => _accept(id),
       ),
@@ -65,12 +86,14 @@ class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
   }
 
   Widget _suggestion(
-    CustomerLookupSuggestion found, {
+    CustomerLookupSuggestion found,
+    CustomerLookupScore? score, {
     required bool isMine,
     required VoidCallback onAccept,
   }) => AppCard(
     spacing: 14,
     children: [
+      if (score != null) ...[CustomerScore(score), const Divider(height: 1)],
       Row(
         spacing: 10,
         children: [
@@ -102,7 +125,13 @@ class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
       for (final address in addresses)
         LineRow(
           title: address.name ?? 'بلا اسم',
-          detail: address.address,
+          detail: [
+            switch (areas.where((one) => one.id == address.areaId).firstOrNull) {
+              final area? => placeText(address.governorate, area.name),
+              null => address.governorate.label,
+            },
+            address.address,
+          ].join('، '),
           note: address.wasDelivered ? null : 'لم يُسلَّم إليه بعد',
           aside: Icon(
             address == widget.form.used ? LucideIcons.circleCheck : LucideIcons.circle,
