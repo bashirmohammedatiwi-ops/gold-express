@@ -81,6 +81,7 @@ import {
   keyListSchema,
   keyLogSchema,
   keyRequestSchema,
+  LATE_DAYS,
   LEAST_AMOUNT,
   LEAST_PERCENT,
   LOOKUP_OUTCOMES,
@@ -502,6 +503,7 @@ const ENUMS: DartEnum[] = [
 
 const CONSTANTS = {
   inviteHours: INVITE_HOURS,
+  lateDays: LATE_DAYS,
   discountPerShipment: DISCOUNT_PER_SHIPMENT,
   discountPerDay: DISCOUNT_PER_DAY,
   cashStep: CASH_STEP,

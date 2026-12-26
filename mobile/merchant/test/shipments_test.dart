@@ -350,6 +350,26 @@ void main() {
     expect(server.lastTo('POST /late-shipments')['pass'], '7.20000.mark');
     expect(find.text('كتبها علي حسن ولم تُرسل: 1'), findsOneWidget);
     expect(find.text('مريم حسن'), findsNothing);
+    // أوقفه صاحب الحساب بعد ذلك، وزميله باقٍ في التطبيق
+    await tester.pump(const Duration(minutes: 61));
+    await tester.pumpAndSettle();
+    expect(server.received.where((one) => one.$1 == 'POST /late-shipments').length, greaterThan(1));
+  });
+
+  testWidgets('رُفضت ولم يصححها أحد شهراً: لا يبقى زبونها في الهاتف', (tester) async {
+    Json refused(String id, int days) => {
+      ...{'memberId': 1, 'writerName': 'ليان سعد', 'pass': '1.20000.mark'},
+      'writtenAt': DateTime.now().toUtc().subtract(Duration(days: days)).toIso8601String(),
+      'shipment': {'requestId': id, 'recipientName': id},
+      'problem': 'لا نوصل إليها بعد',
+    };
+    FlutterSecureStorage.setMockInitialValues({
+      'kept_shipments': jsonEncode([refused('قديمة', 31), refused('حديثة', 29)]),
+    });
+    await open(tester, FakeServer({'GET /me': (_) => me(job: 'order_entry', powers: [])}));
+    final saved = await const FlutterSecureStorage().read(key: 'kept_shipments');
+    expect(saved, isNot(contains('قديمة')));
+    expect(saved, contains('حديثة'));
   });
 
   testWidgets('شحنة كتبها من أُوقف: يقرر فيها صاحب الحساب من رئيسيته', (tester) async {

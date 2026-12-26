@@ -4,11 +4,9 @@
  * لا تفتح شيئاً: ما يصل بها ينتظر قرار صاحب الحساب.
  */
 import { timingSafeEqual } from "node:crypto";
+import { LATE_DAYS } from "@dahab/shared";
 import { fingerprint } from "../../lib/crypto.ts";
 import { AppError } from "../../lib/errors.ts";
-
-/** بعدها طلب الزبون لم يعد طلباً، ولا يبقى باب مفتوح لمن خرج من عمله */
-export const LATE_DAYS = 30;
 
 const today = () => Math.floor(Date.now() / 86_400_000);
 const sign = (memberId: number, day: number, key: Buffer) =>

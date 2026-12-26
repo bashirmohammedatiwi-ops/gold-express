@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dahab_kit/dahab_kit.dart';
@@ -48,6 +49,11 @@ class KeptShipment {
   /// رفضها السيرفر، فتنتظر من يصححها
   final String? problem;
 
+  /// رُفضت ولم يصححها أحد شهراً، فلا يبقى هاتف الزبون هنا
+  bool get isForgotten =>
+      problem != null &&
+      DateTime.now().difference(DateTime.parse(writtenAt)) > const Duration(days: lateDays);
+
   String get requestId => shipment['requestId'] as String;
   String get recipientName => shipment['recipientName'] as String;
 
@@ -86,15 +92,20 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
   static const _key = 'kept_shipments';
   bool _isSending = false;
 
-  /// ليست له جلسة تُرسل بها، ولم يخرج من عمله. تنتظر دخوله، فلا نسأل عنها كل مرة
+  /// ليست له جلسة تُرسل بها، ولم يخرج من عمله. تنتظر دخوله، ونسأل كل ساعة: قد يوقفه صاحب
+  /// الحساب وزميله باقٍ على هذا الهاتف
   final _waitForSignIn = <String>{};
+  static const _askAgainAfter = Duration(hours: 1);
+  Timer? _askAgain;
 
   /// آخر كتابة في الهاتف. التي بعدها تنتظرها، فلا تكتب واحدة فوق ما حفظته الأخرى
   Future<void> _lastWrite = Future.value();
 
   @override
   Future<List<KeptShipment>> build() async {
-    ref.listen(meProvider, (_, _) => _waitForSignIn.clear());
+    ref
+      ..listen(meProvider, (_, _) => _waitForSignIn.clear())
+      ..onDispose(() => _askAgain?.cancel());
     final saved = await _storage.read(key: _key);
     if (saved == null) return const [];
     return [for (final one in jsonDecode(saved) as List) KeptShipment.fromJson(one as Json)];
@@ -111,6 +122,7 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
     var isAnySent = false;
     try {
       for (final one in await future) {
+        if (one.isForgotten) await drop(one.requestId);
         if (one.problem != null) continue;
         switch (await _send(one)) {
           case _Sent.done:
@@ -161,6 +173,8 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
       // مر عليها شهر، فلا يقبلها أحد. ولا يبقى هاتف الزبون هنا
       if (failure.code == 'too_late') return _Sent.done;
       _waitForSignIn.add(one.requestId);
+      _askAgain?.cancel();
+      _askAgain = Timer(_askAgainAfter, _waitForSignIn.clear);
       if (why != null) await keep(one.refused(why));
       return _Sent.stays;
     }

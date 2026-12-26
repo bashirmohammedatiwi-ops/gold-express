@@ -188,6 +188,8 @@ export const DISCOUNT_PER_SHIPMENT = 10_000;
 export const DISCOUNT_PER_DAY = 100_000;
 export const MOST_MEMBERS = 20;
 export const INVITE_HOURS = 48;
+/** شحنة كُتبت بلا إنترنت: بعدها طلب الزبون لم يعد طلباً، ولا يبقى باب مفتوح لمن خرج من عمله */
+export const LATE_DAYS = 30;
 export const IDLE_DAYS = 60;
 export const MEMBER_DEVICES = 2;
 

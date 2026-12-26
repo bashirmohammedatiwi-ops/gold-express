@@ -3,6 +3,7 @@
  * الحساب. جلسته انتهت، فيُعرف من الورقة التي حفظها هاتفه معها
  */
 import {
+  LATE_DAYS,
   type LateShipment,
   type lateShipmentBody,
   memberCan,
@@ -25,7 +26,7 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { countRequest } from "../auth/request-rate.ts";
 import { loadMember } from "../merchant-team/places.ts";
-import { LATE_DAYS, writerFrom } from "../merchant-team/writer-pass.ts";
+import { writerFrom } from "../merchant-team/writer-pass.ts";
 import type { OwnShipmentsWriter } from "./own-shipments.writer.ts";
 
 /** من موظف واحد. أكثر منها ليس عمل يوم انقطع فيه الإنترنت */

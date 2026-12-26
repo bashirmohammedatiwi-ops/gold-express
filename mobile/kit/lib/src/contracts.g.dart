@@ -2,6 +2,7 @@
 // ignore_for_file: type=lint
 // يكتبه packages/shared/scripts/to-dart.ts من عقود السيرفر. لا يُعدّل باليد.
 const inviteHours = 48;
+const lateDays = 30;
 const discountPerShipment = 10000;
 const discountPerDay = 100000;
 const cashStep = 250;
