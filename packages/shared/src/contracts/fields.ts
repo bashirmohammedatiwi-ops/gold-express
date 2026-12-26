@@ -64,3 +64,10 @@ export const decisionBody = z.object({
 });
 
 export const instant = z.iso.datetime({ offset: true, message: "التاريخ غير صحيح" });
+
+const CLOCK_ENDS = Date.UTC(2100, 0, 1);
+/** ساعة هاتف: قد ترجع إلى 1970 إذا فرغت بطاريته، وما خارج هذا المدى ليس ساعة */
+export const phoneClock = instant.refine(
+  (at) => Date.parse(at) >= 0 && Date.parse(at) < CLOCK_ENDS,
+  { message: "ساعة الهاتف غير صحيحة" },
+);

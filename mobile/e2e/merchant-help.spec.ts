@@ -51,13 +51,13 @@ test("صاحب الحساب يقبل التعويض، ويسأل عن كشف، �
   await owner.shot("home-decision");
   await owner.tap("المساعدة");
   await owner.shot("help");
-  await owner.tap(/قررنا تعويضك/);
+  await owner.tap(/قررنا تعويضك 180,000/);
   await owner.sees("كانت سليمة عند الاستلام، والتلف حدث عندنا.");
   await owner.shot("compensation");
   await owner.tap("أقبل 180,000");
   await owner.sees(/دخل حسابك/);
   await owner.back();
-  await expect(owner.page.getByText(/قررنا تعويضك/)).toHaveCount(0);
+  await expect(owner.page.getByText(/قررنا تعويضك 180,000/)).toHaveCount(0);
 
   await owner.tap(/^شكوى على شخص/);
   await owner.write("ماذا حدث؟", "تأخر ولم يرد على الهاتف");

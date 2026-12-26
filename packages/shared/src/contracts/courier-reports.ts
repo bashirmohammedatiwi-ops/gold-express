@@ -1,7 +1,7 @@
 /** بلاغات المندوب من هاتفه، والرد عليها */
 import { z } from "zod";
 import { COURIER_REPORT_KINDS } from "../courier-reports.ts";
-import { amount, id, idText, instant, optionalText } from "./fields.ts";
+import { amount, id, idText, optionalText, phoneClock } from "./fields.ts";
 
 const lat = z.number().min(-90).max(90);
 const lng = z.number().min(-180).max(180);
@@ -12,9 +12,9 @@ export const courierReportBody = z
     /** يولده الهاتف عند الضغط، فلا يُفتح مرتين إذا أُرسل مرتين */
     requestId: z.uuid(),
     kind: z.enum(COURIER_REPORT_KINDS),
-    at: instant,
+    at: phoneClock,
     /** ساعة الهاتف الآن. فرقها عن ساعة السيرفر يصحح `at` */
-    sentAt: instant,
+    sentAt: phoneClock,
     number: z.string().max(40).optional(),
     amount: amount.optional(),
     place: optionalText(200).optional(),

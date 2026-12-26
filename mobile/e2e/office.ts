@@ -116,7 +116,10 @@ export async function managerApproves(number: string): Promise<void> {
   const check = async () =>
     (await manager.get<ValueCheck[]>("/pickup-checks")).find((one) => one.number === number);
   await expect.poll(async () => (await check())?.photo, { timeout: 20_000 }).toBeTruthy();
-  await manager.post(`/pickup-checks/${(await check())?.id}`, { agrees: true });
+  await manager.post(`/pickup-checks/${(await check())?.id}`, {
+    agrees: true,
+    value: (await check())?.value,
+  });
 }
 
 /** يرى المشرف بلاغه وموقعه على شاشته، ويرد عليه */
@@ -160,8 +163,8 @@ export async function storeReceives(numbers: string[]): Promise<void> {
 }
 
 /** المحاسب يعدّ أقل مما على المندوب */
-export async function cashierCountsShort(courierId: string, cash: number, short: number) {
+export async function cashierCountsShort(courierId: string, due: number, short: number) {
   const cashier = await Desk.withCode(CASHIER);
   const path = `/couriers/${courierId}/cash-counts`;
-  return cashier.post<CashClosing>(path, { notes: notesOf(cash - short) });
+  return cashier.post<CashClosing>(path, { notes: notesOf(due - short) });
 }

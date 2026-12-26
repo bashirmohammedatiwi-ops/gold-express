@@ -9,7 +9,7 @@ import { cashClosingSchema } from "./cash.ts";
 import { ownReportSchema } from "./courier-reports.ts";
 import { CLOSING_NEED_CODES, COURIER_RESULTS, DAY_STATES } from "./couriers.ts";
 import { stopProofSchema } from "./delivery-proof.ts";
-import { amount, governorate, id, instant, optionalText } from "./fields.ts";
+import { amount, governorate, id, optionalText, phoneClock } from "./fields.ts";
 import { courierErrandsSchema } from "./handovers.ts";
 
 /** أين الشحنة من يومه */
@@ -146,9 +146,9 @@ const resultBody = z
     number: z.string().max(40),
     result: z.enum(COURIER_RESULTS),
     /** بساعة الهاتف. تُصحح بفرقها عن ساعة السيرفر */
-    at: instant,
+    at: phoneClock,
     /** ساعة آخر قائمة وصلت الهاتف قبلها */
-    knownAt: instant,
+    knownAt: phoneClock,
     /** ما قبضه من الزبون، للتسليم */
     collected: amount.optional(),
     /** رمز سمعه من الفرع، والتاجر وافق على هذا المبلغ */
@@ -173,7 +173,7 @@ export const RESULTS_AT_ONCE = 50;
 export const courierResultsBody = z
   .object({
     /** ساعة الهاتف الآن */
-    sentAt: instant,
+    sentAt: phoneClock,
     results: z.array(resultBody).min(1).max(RESULTS_AT_ONCE),
   })
   .strict();

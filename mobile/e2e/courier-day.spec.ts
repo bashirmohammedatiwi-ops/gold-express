@@ -135,10 +135,13 @@ test("شيء مختلف: قسم منها بموافقة التاجر، ثم تا
   await courier.choosesPhoto("صوّر المحتوى", "piece.jpg");
   await courier.shot("courier-flaw");
   await courier.choosesPhoto("صوّر الملصق", "label.jpg");
+  const flawed = courier.page.waitForResponse(/courier-app\/results/, { timeout: 20_000 });
   await courier.tap("سجّلها وأكمل غيرها");
   await settle(courier);
   await courier.back();
   await courier.sees(/لم تُسلَّم 2$/);
+  // الاختبار التالي يقرأ اليوم من الخادم في هاتف جديد
+  expect(await (await flawed).json()).toMatchObject([{ outcome: "saved" }]);
 });
 
 test("تغيير يجيب عنه، ثم موافقة على السعر يأخذ رمزها من الفرع وهو بلا إنترنت", async ({
@@ -290,11 +293,11 @@ test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، 
   await courier.sees(/^\d+ تبقى معك/);
   await courier.shot("courier-end-shown");
 
-  const { courierId, cash } = await day();
+  const { courierId, cash, commission } = await day();
   await supervisorCloses(courierId);
   await expect(courier.page.getByText("سلّم للمحاسب")).toBeVisible({ timeout: 20_000 });
   await courier.shot("courier-cash-before");
-  await cashierCountsShort(courierId, cash, 10_000);
+  await cashierCountsShort(courierId, cash - commission, 10_000);
   await expect(courier.page.getByText("ناقص")).toBeVisible({ timeout: 20_000 });
   await courier.shot("courier-cash");
   await courier.tap("العدّ صحيح");

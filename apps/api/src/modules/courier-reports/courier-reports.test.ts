@@ -165,3 +165,9 @@ test("من يرد: مشرف فرعه ومديره فقط، ولا يرد أحد 
   expect((await answer(report?.id ?? 0, w.cookies.store)).statusCode).toBe(403);
   expect(await waiting(w.cookies.mosulManager)).toEqual([]);
 });
+
+test("ساعة هاتف في سنة 9999 تُرفض بسببها، ولا تكسر شيئاً", async () => {
+  const body = { ...bodyOf("danger"), sentAt: "9999-12-31T00:00:00Z" };
+  const answered = await w.call(w.cookies.courier, "POST", "/api/courier-app/reports", body);
+  expect(answered.statusCode).toBe(422);
+});
