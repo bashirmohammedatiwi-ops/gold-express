@@ -1,6 +1,7 @@
 /** ما يحتاجه الهاتف من العقود. شاشة جديدة تعني سطراً هنا */
 import { z } from "zod";
 import {
+  CASH_STEP,
   DISCOUNT_PER_DAY,
   DISCOUNT_PER_SHIPMENT,
   errorSchema,
@@ -9,6 +10,7 @@ import {
   type Governorate,
   INVITE_HOURS,
   JOBS,
+  LEAST_AMOUNT,
   MEMBER_JOBS,
   MEMBER_POWERS,
   type MemberJob,
@@ -37,6 +39,7 @@ import {
   teamLogSchema,
   teamMemberSchema,
   teamSchema,
+  VALUE_NEEDED_ABOVE,
 } from "../../src/index.ts";
 import { type DartEnum, writeDart } from "./writer.ts";
 
@@ -100,6 +103,9 @@ const CONSTANTS = {
   inviteHours: INVITE_HOURS,
   discountPerShipment: DISCOUNT_PER_SHIPMENT,
   discountPerDay: DISCOUNT_PER_DAY,
+  cashStep: CASH_STEP,
+  leastAmount: LEAST_AMOUNT,
+  valueNeededAbove: VALUE_NEEDED_ABOVE,
 };
 
 export function dartContracts(): string {

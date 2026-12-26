@@ -1,5 +1,6 @@
 /** الشحنة كما يراها التاجر. ما يجري بيننا في الفرع لا يظهر له، والأجرة لمن يحق له */
 import {
+  customerText,
   FAILURE_REASONS,
   formatDate,
   memberCan,
@@ -137,9 +138,10 @@ export async function viewOwnShipment(
     .where(and(eq(shipments.number, number), shipmentsOfMember(member)));
   if (!found) throw notFound("الشحنة");
   const { row } = found;
+  const summary = toOwnSummary(found);
   const fee = memberCan(member, "fee.read") ? row.fee : null;
   return {
-    ...toOwnSummary(found),
+    ...summary,
     storeId: row.storeId,
     areaId: row.areaId,
     address: row.address,
@@ -152,6 +154,13 @@ export async function viewOwnShipment(
     fee,
     net: fee === null ? null : row.codAmount - fee,
     steps: await stepsOf(tx, row),
+    customerText: customerText({
+      ...summary,
+      merchantName: member.merchantName,
+      status: row.status,
+      isComingBack: row.direction === "return" || row.returnDecidedAt !== null,
+      day: row.postponedTo && formatDate(row.postponedTo),
+    }),
     mayEdit: mayEdit(member, row),
   };
 }

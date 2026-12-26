@@ -80,6 +80,8 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
   fee: z.number().int().nullable(),
   net: z.number().int().nullable(),
   steps: z.array(ownShipmentStepSchema),
+  /** رسالة جاهزة لزبونه بحال شحنته */
+  customerText: z.string().nullable(),
   /** يعدّلها ويلغيها هو الآن، بلا سؤال أحد */
   mayEdit: z.boolean(),
 });

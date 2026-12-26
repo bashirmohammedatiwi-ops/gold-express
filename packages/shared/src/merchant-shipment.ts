@@ -70,9 +70,39 @@ const STATES: Record<Status, { title: string; tone: OwnTone }> = {
   cancelled: { title: "ملغاة", tone: "bad" },
 };
 
+interface ForCustomer {
+  number: string;
+  merchantName: string;
+  status: Status;
+  isComingBack: boolean;
+  codAmount: number;
+  courierName: string | null;
+  /** يومها المتفق عليه، مكتوباً */
+  day: string | null;
+}
+
+/** ما يرسله التاجر إلى زبونه. null عندما لا خبر ينفعه، فلا يصله ما هو بيننا وبين التاجر */
+export function customerText(s: ForCustomer): string | null {
+  const line = s.isComingBack ? null : lineFor(s);
+  if (!line) return null;
+  const due =
+    s.codAmount === 0 ? "مدفوع مسبقاً" : `المبلغ ${s.codAmount.toLocaleString("en")} دينار`;
+  return `طلبك من ${s.merchantName} ${line}. ${due}. رقم الشحنة ${s.number}`;
+}
+function lineFor({ status, courierName, day }: ForCustomer): string | null {
+  if (status === "new") return "جاهز، ويستلمه مندوب التوصيل قريباً";
+  if (day && (status === "at_warehouse" || status === "out_for_delivery")) {
+    return `موعد توصيله ${day}`;
+  }
+  if (status === "out_for_delivery") {
+    return `خرج للتوصيل${courierName ? ` مع المندوب ${courierName}` : ""}`;
+  }
+  return ["picked_up", "at_warehouse", "in_transit"].includes(status) ? "في الطريق إليك" : null;
+}
+
 /** أصغر ورقة نقد متداولة */
-const CASH_STEP = 250;
-const LEAST_AMOUNT = 1000;
+export const CASH_STEP = 250;
+export const LEAST_AMOUNT = 1000;
 /** فوقها يُعوَّض التاجر بقيمتها المعلنة، فلا تمر بلا قيمة */
 export const VALUE_NEEDED_ABOVE = 250_000;
 

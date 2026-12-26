@@ -4,6 +4,9 @@
 const inviteHours = 48;
 const discountPerShipment = 10000;
 const discountPerDay = 100000;
+const cashStep = 250;
+const leastAmount = 1000;
+const valueNeededAbove = 250000;
 
 enum MemberPower {
   feeRead('fee.read', 'رؤية الأجرة'),
@@ -376,7 +379,7 @@ class OwnShipmentStep {
 }
 
 class OwnShipment {
-  const OwnShipment({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.mayEdit});
+  const OwnShipment({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit});
   factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -405,6 +408,7 @@ class OwnShipment {
     fee: json['fee'] == null ? null : (json['fee'] as num).toInt(),
     net: json['net'] == null ? null : (json['net'] as num).toInt(),
     steps: [for (final one in json['steps'] as List<dynamic>) OwnShipmentStep.fromJson(one as Map<String, dynamic>)],
+    customerText: json['customerText'] == null ? null : json['customerText'] as String,
     mayEdit: json['mayEdit'] as bool,
   );
   final String number;
@@ -434,6 +438,7 @@ class OwnShipment {
   final int? fee;
   final int? net;
   final List<OwnShipmentStep> steps;
+  final String? customerText;
   final bool mayEdit;
 }
 
