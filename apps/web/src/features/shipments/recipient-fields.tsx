@@ -1,19 +1,21 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { GovernorateField, NamedOptions } from "@/components/choices";
 import { SelectField, TextField } from "@/components/ui";
+import { CustomerCard } from "@/features/customers/customer-card";
 import { numberOrNull } from "@/lib/form";
 import { areasQuery } from "@/lib/queries";
 import { FeeHint, type Sender } from "./fee-hint";
 import type { RecipientValues } from "./shipment-input";
+import { type RecipientFieldName, useRecipient } from "./use-recipient";
 
 /** الزبون والعنوان */
 export function RecipientFields({
   values = {},
   errors,
   sender,
+  customerOf,
   onAreaChange,
 }: {
   /** ما يُعرف قبل الكتابة: شحنة تُعدّل، أو رسالة قُرئت */
@@ -21,57 +23,55 @@ export function RecipientFields({
   errors: Record<string, string>;
   /** لعرض الأجرة قبل الحفظ */
   sender: Sender | undefined;
+  /** تاجر الشحنة الجديدة، فتظهر بطاقة زبونه عندما يكتمل الرقم */
+  customerOf?: number | undefined;
   onAreaChange?: (areaId: number | null) => void;
 }) {
   const areas = useQuery(areasQuery).data ?? [];
-  const [governorate, setGovernorate] = useState<string>(values.governorate ?? "");
-  const [areaId, setAreaId] = useState(values.areaId?.toString() ?? "");
+  const { texts, write, fill } = useRecipient(values, customerOf);
+  const { governorate, areaId } = texts;
   const choices = areas.filter(
     (area) => area.governorate === governorate && (area.isActive || String(area.id) === areaId),
   );
-  const chooseArea = (next: string) => {
-    setAreaId(next);
-    onAreaChange?.(numberOrNull(next));
-  };
+  const field = (name: RecipientFieldName) => ({
+    name,
+    value: texts[name],
+    onChange: (event: { target: { value: string } }) => write({ [name]: event.target.value }),
+    error: errors[name],
+  });
   return (
     <>
       <TextField
         label="هاتف الزبون"
-        name="recipientPhone"
+        {...field("recipientPhone")}
         type="tel"
         dir="ltr"
-        defaultValue={values.phone ?? ""}
         placeholder="0770 123 4567"
         required
-        error={errors.recipientPhone}
       />
-      <TextField
-        label="هاتف ثانٍ (اختياري)"
-        name="recipientPhone2"
-        type="tel"
-        dir="ltr"
-        defaultValue={values.phone2 ?? ""}
-        error={errors.recipientPhone2}
+      <CustomerCard
+        merchantId={customerOf}
+        phone={texts.recipientPhone}
+        areas={areas}
+        onUse={fill}
       />
-      <TextField
-        label="اسم الزبون (اختياري)"
-        name="recipientName"
-        defaultValue={values.recipientName ?? ""}
-        error={errors.recipientName}
-      />
+      <TextField label="هاتف ثانٍ (اختياري)" {...field("recipientPhone2")} type="tel" dir="ltr" />
+      <TextField label="اسم الزبون (اختياري)" {...field("recipientName")} />
       <GovernorateField
         value={governorate}
         onChange={(event) => {
-          setGovernorate(event.target.value);
-          chooseArea("");
+          write({ governorate: event.target.value, areaId: "" });
+          onAreaChange?.(null);
         }}
         error={errors.governorate}
       />
       <SelectField
         label="المنطقة"
-        name="areaId"
-        value={areaId}
-        onChange={(event) => chooseArea(event.target.value)}
+        {...field("areaId")}
+        onChange={(event) => {
+          write({ areaId: event.target.value });
+          onAreaChange?.(numberOrNull(event.target.value));
+        }}
         disabled={!governorate}
         hint={
           areaId ? (
@@ -80,18 +80,11 @@ export function RecipientFields({
             "إذا لم تعرفها اتركها، وتُحدد لاحقاً قبل التوزيع"
           )
         }
-        error={errors.areaId}
       >
         <option value="">غير معروفة الآن</option>
         <NamedOptions items={choices} />
       </SelectField>
-      <TextField
-        label="العنوان وأقرب نقطة دالة"
-        name="address"
-        defaultValue={values.address ?? ""}
-        required
-        error={errors.address}
-      />
+      <TextField label="العنوان وأقرب نقطة دالة" {...field("address")} required />
     </>
   );
 }

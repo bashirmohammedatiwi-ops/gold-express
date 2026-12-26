@@ -18,6 +18,31 @@ test("رسالة الزبون تملأ الحقول، وما لم يُفهم ي�
   await shot(page, "shipment-message", true);
 });
 
+test("زبونة سبق أن اشترت: درجتها، ثم عنوانها بعد الموافقة، ورقم آخر يمسح ما امتلأ", async ({
+  page,
+}) => {
+  await page.goto("/shipments/new");
+  await page.getByLabel("التاجر", { exact: true }).fill("أزياء ليان");
+  await page.getByRole("button", { name: "أزياء ليان النجف" }).click();
+  const phone = page.getByLabel("هاتف الزبون");
+  const name = page.getByLabel("اسم الزبون (اختياري)");
+  await phone.fill("0770 555 0121");
+  await expect(page.getByText("8 طلبات سابقة")).toBeVisible();
+  await expect(name).toHaveValue("");
+  await shot(page, "customer-score", true);
+  await page.getByRole("button", { name: "استعمل بياناته" }).click();
+  await page.getByRole("radio").first().check();
+  await expect(name).toHaveValue("مريم حسن");
+  await expect(page.getByLabel("المنطقة")).not.toHaveValue("");
+  await shot(page, "customer-filled", true);
+
+  await page.getByLabel("العنوان وأقرب نقطة دالة").fill("الباب الأزرق");
+  await phone.fill("0770 555 0122");
+  await expect(page.getByText("زبون مسجل عندنا")).toBeVisible();
+  await expect(name).toHaveValue("");
+  await expect(page.getByLabel("العنوان وأقرب نقطة دالة")).toHaveValue("");
+});
+
 test("شحنة من الإنشاء إلى الإلغاء، ورقم الزبون لا يظهر إلا بطلب", async ({ page }) => {
   await page.goto("/");
   await openSection(page, "الشحنات");

@@ -143,6 +143,7 @@ export default function NewShipmentPage() {
               key={read?.at}
               {...(known && { values: known.recipient })}
               errors={errors}
+              customerOf={merchantId ?? undefined}
               sender={
                 merchantId === null || (stores.length > 0 && !storeId)
                   ? undefined

@@ -1,0 +1,134 @@
+"use client";
+
+import {
+  type Area,
+  type CustomerAddress,
+  type CustomerLookup,
+  GOVERNORATES,
+  normalizeIraqiMobile,
+} from "@dahab/shared";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Check, EyeOff } from "lucide-react";
+import { useState } from "react";
+import { Button, FormError, Notice } from "@/components/ui";
+import { api } from "@/lib/api";
+import { CustomerScore } from "./customer-score";
+
+interface Customer {
+  merchantId: number;
+  phone: string;
+}
+
+/** تحت رقم الهاتف عندما يكتمل. النموذج لا ينتظرها، والقسم المطفأ لا يظهر منه شيء */
+export function CustomerCard({
+  merchantId,
+  phone: typed,
+  areas,
+  onUse,
+}: {
+  merchantId: number | undefined;
+  phone: string;
+  areas: readonly Area[];
+  onUse: (address: CustomerAddress) => void;
+}) {
+  const phone = normalizeIraqiMobile(typed);
+  if (merchantId === undefined || !phone) return null;
+  const customer = { merchantId, phone };
+  // زبون آخر بطاقة أخرى، فلا يصل إليها جواب متأخر عن الأول
+  return <Known key={`${merchantId}:${phone}`} customer={customer} areas={areas} onUse={onUse} />;
+}
+
+function Known({
+  customer,
+  areas,
+  onUse,
+}: {
+  customer: Customer;
+  areas: readonly Area[];
+  onUse: (address: CustomerAddress) => void;
+}) {
+  const lookup = useQuery({
+    queryKey: ["customer-lookup", customer],
+    queryFn: () => api<CustomerLookup>("/customer-lookups", { method: "POST", body: customer }),
+    // كل بحث محسوب على التاجر، فلا يُعاد من نفسه
+    staleTime: "static",
+    retry: false,
+  }).data;
+  const accept = useMutation({
+    mutationFn: () =>
+      api<CustomerAddress[]>(`/customer-lookups/${lookup?.id}/acceptance`, {
+        method: "POST",
+        body: customer,
+      }),
+    onSuccess: ([first, ...others]) => {
+      if (first && others.length === 0) onUse(first);
+    },
+  });
+  const [used, setUsed] = useState<CustomerAddress>();
+  if (!lookup?.score) return null;
+  const { suggestion, score, outcome } = lookup;
+  const found = accept.data;
+  return (
+    <div className="col-span-full grid gap-6 rounded-panel border border-line bg-field p-5 lg:grid-cols-2">
+      <CustomerScore score={score} />
+      {suggestion && !found && (
+        <div className="flex flex-col items-start gap-3">
+          <p className="flex flex-wrap items-center gap-3 text-lg font-bold">
+            {GOVERNORATES[suggestion.governorate]}
+            {suggestion.areaName && `، ${suggestion.areaName}`}
+            <span className="rounded-md bg-brand-tint px-2.5 py-0.5 text-sm text-link">
+              {outcome === "own" ? "من زبائن التاجر" : "زبون مسجل عندنا"}
+            </span>
+          </p>
+          <p className="flex items-center gap-2 text-sm text-muted">
+            <EyeOff aria-hidden className="size-4" />
+            باقي العنوان مخفي حتى توافق
+          </p>
+          {!suggestion.wasDelivered && <p className="text-sm">لم يُسلَّم إليه بعد</p>}
+          <FormError error={accept.error} />
+          <Button variant="gold" busy={accept.isPending} onClick={() => accept.mutate()}>
+            <Check aria-hidden className="size-5" />
+            {outcome === "own" ? "استعمل بياناته" : "استعمل عنوانه"}
+          </Button>
+        </div>
+      )}
+      {found?.length === 0 && <Notice tone="neutral">لم يعد عنوانه متوفراً. اكتبه بيدك</Notice>}
+      {found?.length === 1 && (
+        <Notice tone="good">امتلأت من طلباته السابقة. راجعها معه قبل الحفظ</Notice>
+      )}
+      {found && found.length > 1 && (
+        <fieldset className="flex flex-col">
+          <legend className="font-semibold">أي عنوان؟</legend>
+          {found.map((address) => (
+            <label
+              key={`${address.name}:${address.areaId}:${address.address}`}
+              className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-line py-2 last:border-0"
+            >
+              <input
+                type="radio"
+                name="customer-address"
+                checked={address === used}
+                onChange={() => {
+                  setUsed(address);
+                  onUse(address);
+                }}
+              />
+              <span>
+                <b className="block">{address.name ?? "بلا اسم"}</b>
+                {placeOf(address, areas)}، {address.address}
+                {!address.wasDelivered && (
+                  <span className="block text-sm text-muted">لم يُسلَّم إليه بعد</span>
+                )}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
+function placeOf({ governorate, areaId }: CustomerAddress, areas: readonly Area[]): string {
+  const area = areas.find(({ id }) => id === areaId);
+  return [GOVERNORATES[governorate], ...(area ? [area.name] : [])].join("، ");
+}
