@@ -1,11 +1,12 @@
 /** ما ينتظره التجار من الفرع: مندوب لم يصل، أو كشف خرج به ولم يعد جوابه */
-import { and, asc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lt, notExists, or, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import {
   handovers,
   merchantKeys,
   merchantMembers,
   merchants,
+  partnerLinks,
   pickupChecks,
   pickups,
   shipments,
@@ -88,6 +89,35 @@ export const stoppedLinks = (tx: Tx, branchId: number): Promise<Finding> =>
         .limit(SHOWN),
     ),
   );
+
+/** اختفى الشريك من عمله وبقي ماله يخرج له. هل يُدفع له مباشرة؟ تقرره الإدارة من صفحة ماله */
+export const leftPartners = (tx: Tx, branchId: number): Promise<Finding> =>
+  elevated(tx, async () => {
+    const isStillHis = tx
+      .select({ one: sql`1` })
+      .from(partnerLinks)
+      .where(
+        and(
+          eq(partnerLinks.partnerId, merchants.payeeId),
+          eq(partnerLinks.merchantId, merchants.id),
+          eq(partnerLinks.status, "active"),
+        ),
+      );
+    return counted(
+      await tx
+        .select({ id: sql<string>`${merchants.id}::text`, label: merchants.name, total: TOTAL })
+        .from(merchants)
+        .where(
+          and(
+            eq(merchants.branchId, branchId),
+            isNotNull(merchants.payeeId),
+            notExists(isStillHis),
+          ),
+        )
+        .orderBy(asc(merchants.id))
+        .limit(SHOWN),
+    );
+  });
 
 export const lateCounts = (tx: Tx, branchId: number): Promise<Finding> =>
   elevated(tx, async () =>

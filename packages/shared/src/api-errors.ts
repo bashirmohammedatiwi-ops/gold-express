@@ -1,4 +1,6 @@
 /** أخطاء واجهة الربط: رمز ثابت لا يتغير بعد نشره، وشرح بلغتين لمن يبرمج في الطرف الآخر */
+import { PARTNER_LIMITS } from "./partners.ts";
+
 interface ErrorText {
   ar: string;
   en: string;
@@ -143,6 +145,10 @@ export const API_ERRORS = {
   merchant_linked: {
     ar: "هذا التاجر مضاف عندك برقم آخر",
     en: "You already added this merchant with another reference",
+  },
+  merchant_said_no: {
+    ar: `رفض صاحب هذا الحساب أو خرج منك. يمكن سؤاله ثانية بعد ${PARTNER_LIMITS.askAgainDays} أيام من جوابه`,
+    en: `This account's owner refused or left you. You can ask again ${PARTNER_LIMITS.askAgainDays} days after that`,
   },
   phone_not_allowed: {
     ar: "لا يمكن فتح حساب بهذا الهاتف. تواصل معنا",

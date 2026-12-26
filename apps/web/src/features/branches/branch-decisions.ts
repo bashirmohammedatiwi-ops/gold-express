@@ -13,6 +13,7 @@ import {
   Clock,
   Flag,
   HandCoins,
+  Handshake,
   ImageOff,
   KeyRound,
   type LucideIcon,
@@ -147,6 +148,13 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     action: "اتصل بالتاجر",
     href: () => "/merchants",
     one: (id) => `/merchants/${id}`,
+  },
+  left_partners: {
+    icon: Handshake,
+    tone: "warn",
+    action: "قرّر",
+    href: () => "/merchants",
+    one: (id) => `/merchants/${id}/money`,
   },
   late_changes: {
     icon: Pencil,

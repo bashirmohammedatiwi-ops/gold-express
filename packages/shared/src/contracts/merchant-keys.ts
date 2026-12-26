@@ -60,6 +60,8 @@ export const merchantKeySchema = z.object({
   powers: z.array(z.enum(KEY_POWERS)),
   /** يعمل به شريك باسم هذا الحساب. لا سر له، وإيقافه خروج من الشريك */
   isPartner: z.boolean(),
+  /** مال الحساب يخرج لهذا الشريك. لا ينتهي ذلك بخروجه منه، بل بقرار الإدارة */
+  takesMoney: z.boolean(),
   /** null لكل المتاجر */
   stores: z.array(memberStoreSchema).nullable(),
   addresses: z.array(z.string()),

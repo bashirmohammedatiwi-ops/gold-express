@@ -1,4 +1,11 @@
-import type { ApiErrorBody, ApiEvents, ApiMerchant, ApiShipment, KeyList } from "@dahab/shared";
+import type {
+  ApiAccount,
+  ApiErrorBody,
+  ApiEvents,
+  ApiMerchant,
+  ApiShipment,
+  KeyList,
+} from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type ApiWorld, createApiWorld } from "../../../test/api-world.ts";
 
@@ -100,6 +107,19 @@ describe("تجار الشريك", () => {
     expect((await ship(oldMerchant)).body.error.code).toBe("unknown_merchant");
   });
 
+  test("ما لا يستطيعه مفتاح الشريك لا يستطيعه باسم تاجره", async () => {
+    const id = await added();
+    const { body } = await ship(id);
+    const view = (await a.newKey({ work: "view" })).secret;
+    const read = (by: string) =>
+      a.call<ApiShipment>("GET", `shipments/${body.number}`, undefined, by, id);
+    expect((await read(view)).body.fee).toBeNull();
+    expect((await read(key)).body.fee).toEqual(expect.any(Number));
+    expect((await ship(id, view)).status).toBe(403);
+    const { body: account } = await a.call<ApiAccount>("GET", "account", undefined, view, id);
+    expect(account.can).toEqual({ create_shipments: false, see_fees: false });
+  });
+
   test("لحساب شريك وبمفتاح حقيقي لكل متاجره", async () => {
     const id = await added();
     const trial = (await a.newKey({ mode: "test" })).secret;
@@ -182,6 +202,9 @@ describe("تاجر له حساب عندنا", () => {
     const [ask] = await asksOf(owner);
     await owner.must("POST", `partner-asks/${ask?.id}/answer`, { agree: false });
     expect(await askOld()).toMatchObject({ status: "refused" });
+    // ولا برقم آخر عند الشريك
+    const again = await add({ reference: "OLD-2", phone: OLD_OWNER });
+    expect(again).toMatchObject({ status: 409, body: { error: { code: "merchant_said_no" } } });
     expect(await asksOf(owner)).toEqual([]);
   });
 });

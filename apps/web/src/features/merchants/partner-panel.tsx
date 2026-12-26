@@ -130,7 +130,12 @@ const LinkRow = ({ link }: { link: PartnerLink }) => (
     <td>
       <bdi>{link.reference}</bdi>
     </td>
-    <td>{link.isPaidToPartner ? "الشريك" : "التاجر نفسه"}</td>
+    <td>
+      {link.isPaidToPartner ? "الشريك" : "التاجر نفسه"}
+      {link.isPaidToPartner && link.status === "ended" && (
+        <span className="block text-xs text-bad">خرج منه وما زال يستلم ماله</span>
+      )}
+    </td>
     <td className="whitespace-nowrap text-xs text-muted">{formatMoment(link.askedAt)}</td>
     <td>
       <Badge tone={TONES[link.status]}>{PARTNER_LINK_LABELS[link.status]}</Badge>

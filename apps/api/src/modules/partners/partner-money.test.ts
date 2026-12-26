@@ -1,6 +1,8 @@
 import {
   type ApiMerchant,
   type ApiStatementLines,
+  type BranchAlert,
+  type KeyList,
   type MerchantBalance,
   type MerchantPartner,
   type NewKey,
@@ -172,6 +174,43 @@ describe("مال تجار الشريك مجمعاً", () => {
       ["متجر SHOP-2", true],
       ["متجر SHOP-1", false],
     ]);
+  });
+});
+
+describe("تاجر يخرج من شريك يستلم ماله", () => {
+  test("يعرف أن ماله ما زال للشريك، وفرعه يُنبَّه حتى تفصله الإدارة", async () => {
+    const third = await open("SHOP-3", "07824000003");
+    const owner = await a.app.join("07824000003");
+    const { keys } = await owner.must<KeyList>("GET", "keys");
+    expect(keys).toMatchObject([{ isPartner: true, takesMoney: true }]);
+    const left = async () => {
+      const path = `/api/branch-alerts?branchId=${a.b.najaf.id}`;
+      const alerts = await a.b.must<BranchAlert[]>(manager, "GET", path);
+      return alerts.find(({ kind }) => kind === "left_partners")?.first ?? [];
+    };
+    expect(await left()).toEqual([]);
+    await owner.must("POST", `keys/${keys[0]?.id}/stop`);
+    expect(await left()).toEqual([{ id: String(third), label: "متجر SHOP-3" }]);
+    await a.b.must(a.b.cookies.admin, "POST", `/api/merchants/${third}/pay-directly`, {
+      note: "خرج من الشريك",
+    });
+    expect(await left()).toEqual([]);
+  });
+
+  test("حسابهم مع حساب الشريك: ينتقلون معه، ولا ينتقل أحدهم وحده", async () => {
+    await deliver(second);
+    const move = (id: number, branchId: number) =>
+      a.b.call(a.b.cookies.admin, "PATCH", `/api/merchants/${id}`, { branchId });
+    expect((await move(second, a.b.basra.id)).statusCode).toBe(422);
+    const res = await move(partner, a.b.basra.id);
+    expect(res.statusCode, res.body).toBe(200);
+    const payable = await a.b.must<Payable[]>(
+      a.b.cookies.admin,
+      "GET",
+      `/api/payable-merchants?branchId=${a.b.basra.id}`,
+    );
+    expect(payable).toMatchObject([{ merchantId: partner, available: 45_000 }]);
+    expect((await move(partner, a.b.najaf.id)).statusCode).toBe(200);
   });
 });
 

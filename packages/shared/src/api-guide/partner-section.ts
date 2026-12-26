@@ -25,8 +25,8 @@ export function partnerSection({ say, text, list }: GuideWriter, origin: string)
           `From then on send its id with every request made for it: ${MERCHANT_HEADER}: 5021. Every path in this guide works as it is.`,
         ],
         [
-          "بلا هذه الترويسة يعمل الطلب باسم حسابك أنت.",
-          "Without that header the request works for your own account.",
+          "بلا هذه الترويسة يعمل الطلب باسم حسابك أنت. ورقم حسابك فيها يعود unknown_merchant.",
+          "Without that header the request works for your own account. Your own id in it answers unknown_merchant.",
         ],
         [
           "إشعارات كل تجارك تصل عنوانك الواحد، وفي كل منها merchant_id.",
@@ -35,6 +35,10 @@ export function partnerSection({ say, text, list }: GuideWriter, origin: string)
         [
           "إذا خرج التاجر منك يصلك merchant.updated، ويعود طلبك باسمه unknown_merchant.",
           "When a merchant leaves you get merchant.updated, and requests made for it answer unknown_merchant.",
+        ],
+        [
+          "ما لا يستطيعه مفتاحك لا يستطيعه باسمهم. مفتاح بلا «رؤية الأجرة» لا يرى أجورهم أيضاً.",
+          "What your key cannot do for you, it cannot do for them. A key that does not see fees does not see theirs either.",
         ],
         [
           `حدّك ${PARTNER_LIMITS.requestsPerMinute} طلب في الدقيقة لكل تجارك معاً، ويزيد بالاتفاق.`,

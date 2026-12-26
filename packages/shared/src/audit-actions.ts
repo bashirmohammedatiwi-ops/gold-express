@@ -228,6 +228,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   kind: "النوع",
   center: "الموقع",
   goodsType: "نوع البضاعة",
+  partnerMerchants: "انتقل معه من يستلم عنهم",
   allowOpen: "فتح الطرد قبل الدفع",
   stopReason: "سبب الإيقاف",
   priceList: "قائمة الأسعار",

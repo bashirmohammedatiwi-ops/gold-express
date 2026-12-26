@@ -5,7 +5,7 @@ import {
   type Governorate,
   PARTNER_LIMITS,
 } from "@dahab/shared";
-import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import {
@@ -78,8 +78,9 @@ export class PartnerLinks {
       const partner = await partnerOf(tx, member);
       // طلبان لشريك واحد في لحظة: الثاني يرى ما كتبه الأول
       await tx.select().from(partners).where(isPartner(partner)).for("update");
-      const before = await latestLink(tx, partner, input.reference);
-      if (before && !mayAskAgain(before)) return { isNew: false, link: before };
+      const isSame = eq(partnerLinks.reference, input.reference);
+      const before = await latestLink(tx, partner, and(isSame, IS_LINKED));
+      if (before) return { isNew: false, link: before };
       // شريكان يضيفان الرقم نفسه في لحظة: الثاني يجد حساباً ويطلب الانضمام
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtext('phone'), hashtext(${input.phone}))`,
@@ -88,6 +89,11 @@ export class PartnerLinks {
         .select({ id: merchants.id, branchId: merchants.branchId })
         .from(merchants)
         .where(eq(merchants.phone, input.phone));
+      const last = known && (await latestLink(tx, partner, eq(partnerLinks.merchantId, known.id)));
+      if (last && isTooSoon(last)) {
+        if (last.reference === input.reference) return { isNew: false, link: last };
+        throw askedLately();
+      }
       const link = known
         ? await askToJoin(tx, partner, known.id, input)
         : await this.#open(tx, partner, member, input);
@@ -138,23 +144,24 @@ export class PartnerLinks {
 
 const isPartner = ({ merchantId }: PartnerRow) => eq(partners.merchantId, merchantId);
 
-async function latestLink(tx: Tx, partner: PartnerRow, reference: string) {
+const IS_LINKED = inArray(partnerLinks.status, ["waiting", "active"]);
+async function latestLink(tx: Tx, partner: PartnerRow, which: SQL | undefined) {
   const [link] = await tx
     .select()
     .from(partnerLinks)
-    .where(
-      and(eq(partnerLinks.partnerId, partner.merchantId), eq(partnerLinks.reference, reference)),
-    )
+    .where(and(eq(partnerLinks.partnerId, partner.merchantId), which))
     .orderBy(desc(partnerLinks.id))
     .limit(1);
   return link;
 }
 
-const isOver = ({ status }: Link): boolean => status === "refused" || status === "ended";
-const mayAskAgain = (link: Link): boolean =>
-  isOver(link) &&
-  link.decidedAt !== null &&
-  Date.now() - link.decidedAt.getTime() > PARTNER_LIMITS.askAgainDays * 86_400_000;
+/** رفض أو خرج قبل أيام. يُحسب على حسابه، فلا يُسأل ثانية برقم آخر عند الشريك */
+const isTooSoon = ({ status, decidedAt }: Link): boolean =>
+  (status === "refused" || status === "ended") &&
+  decidedAt !== null &&
+  Date.now() - decidedAt.getTime() < PARTNER_LIMITS.askAgainDays * 86_400_000;
+const askedLately = () =>
+  new AppError(409, "merchant_said_no", "رفض صاحبه أو خرج قبل أيام", { phone: "رفض أو خرج" });
 
 async function askToJoin(tx: Tx, partner: PartnerRow, merchantId: number, input: Input) {
   const partnerId = partner.merchantId;

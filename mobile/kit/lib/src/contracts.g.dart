@@ -2400,7 +2400,7 @@ class CourierResultAnswer {
 }
 
 class MerchantKey {
-  const MerchantKey({required this.id, required this.name, required this.mode, required this.work, required this.powers, required this.isPartner, required this.stores, required this.addresses, required this.tail, required this.createdAt, required this.lastUsedAt, required this.oldWorksUntil, required this.pausedAt, required this.webhook});
+  const MerchantKey({required this.id, required this.name, required this.mode, required this.work, required this.powers, required this.isPartner, required this.takesMoney, required this.stores, required this.addresses, required this.tail, required this.createdAt, required this.lastUsedAt, required this.oldWorksUntil, required this.pausedAt, required this.webhook});
   factory MerchantKey.fromJson(Map<String, dynamic> json) => MerchantKey(
     id: (json['id'] as num).toInt(),
     name: json['name'] as String,
@@ -2408,6 +2408,7 @@ class MerchantKey {
     work: KeyWork.of(json['work'] as String),
     powers: [for (final one in json['powers'] as List<dynamic>) KeyPower.of(one as String)],
     isPartner: json['isPartner'] as bool,
+    takesMoney: json['takesMoney'] as bool,
     stores: json['stores'] == null ? null : [for (final one in json['stores'] as List<dynamic>) MemberStore.fromJson(one as Map<String, dynamic>)],
     addresses: [for (final one in json['addresses'] as List<dynamic>) one as String],
     tail: json['tail'] as String,
@@ -2423,6 +2424,7 @@ class MerchantKey {
   final KeyWork work;
   final List<KeyPower> powers;
   final bool isPartner;
+  final bool takesMoney;
   final List<MemberStore>? stores;
   final List<String> addresses;
   final String tail;
@@ -2603,9 +2605,9 @@ class Intake {
     waiting: (json['waiting'] as num).toInt(),
     refused: (json['refused'] as num).toInt(),
     problems: [for (final one in json['problems'] as List<dynamic>) IntakeProblem.fromJson(one as Map<String, dynamic>)],
+    changed: [for (final one in json['changed'] as List<dynamic>) IntakeProblem.fromJson(one as Map<String, dynamic>)],
   );
   final String? lastAt;
-    changed: [for (final one in json['changed'] as List<dynamic>) IntakeProblem.fromJson(one as Map<String, dynamic>)],
   final List<IntakePath> paths;
   final List<IntakeField> fields;
   final bool isSaved;
@@ -2616,5 +2618,5 @@ class Intake {
   final int waiting;
   final int refused;
   final List<IntakeProblem> problems;
-}
   final List<IntakeProblem> changed;
+}

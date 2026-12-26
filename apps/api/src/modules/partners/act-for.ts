@@ -1,4 +1,7 @@
-/** طلب من نظام الشريك باسم أحد تجاره: يعمل بالصف الذي أعطاه إياه هذا التاجر، وبصلاحيته */
+/**
+ * طلب من نظام الشريك باسم أحد تجاره: يعمل بالصف الذي أعطاه إياه هذا التاجر، وبما يستطيعه مفتاحاه
+ * معاً. الصف مدير متجر، وعمل كل مفتاح بعض عمله، فيكفي عمل مفتاح الشريك.
+ */
 import { and, eq, isNull } from "drizzle-orm";
 import { type Db, elevated } from "../../db/client.ts";
 import { merchantKeys, partnerLinks, partners } from "../../db/schema/index.ts";
@@ -32,5 +35,6 @@ export const actFor = (db: Db, partner: Member, merchantId: number): Promise<Mem
     if (link.pausedAt) {
       throw new AppError(403, "key_paused", "توقف الربط مع هذا التاجر لاستعمال غريب. يعيده صاحبه");
     }
-    return member;
+    const powers = member.powers.filter((power) => partner.powers.includes(power));
+    return { ...member, job: partner.job, powers };
   });

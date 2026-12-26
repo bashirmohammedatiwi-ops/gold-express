@@ -86,7 +86,7 @@ class _PartnerScreenState extends ConsumerState<PartnerScreen> with Submitting {
     final isSure = await showSheet<bool>(
       context,
       title: 'تخرج من ${_item.name}؟',
-      child: const _LeaveQuestion(),
+      child: _LeaveQuestion(_item),
     );
     if (isSure != true) return;
     if (!await submit(() => ref.read(apiProvider).post(keyPath(_item.id, 'stop')))) return;
@@ -122,16 +122,24 @@ class _PartnerScreenState extends ConsumerState<PartnerScreen> with Submitting {
 }
 
 class _LeaveQuestion extends StatelessWidget {
-  const _LeaveQuestion();
+  const _LeaveQuestion(this.item);
+  final MerchantKey item;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
-      const Text(
-        'لا يرسل باسمك ولا يرى شحناتك بعد الآن. حسابك ومالك يبقيان لك، وشحناتك الجارية تكمل طريقها.',
+      Text(
+        'لا يرسل باسمك ولا يرى شحناتك بعد الآن. حسابك يبقى لك، وشحناتك الجارية تكمل طريقها.'
+        '${item.takesMoney ? '' : ' ومالك يخرج لك كما كان.'}',
       ),
+      if (item.takesMoney)
+        Notice(
+          'مالك يستلمه ${item.name} حسب اتفاقنا معه، ويبقى كذلك بعد خروجك حتى تفصله الإدارة. '
+          'سنخبرها بخروجك، وتستطيع أن تتصل بفرعك.',
+          tone: Tone.warn,
+        ),
       AppButton(
         'اخرج منه',
         icon: LucideIcons.logOut,

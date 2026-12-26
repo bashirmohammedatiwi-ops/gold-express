@@ -19,7 +19,7 @@ import {
 import { and, asc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { merchantKeys, merchantMembers, webhooks } from "../../db/schema/index.ts";
+import { merchantKeys, merchantMembers, merchants, webhooks } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { type AuditEvent, writeAudit } from "../../lib/audit.ts";
 import { sha256 } from "../../lib/crypto.ts";
@@ -189,9 +189,13 @@ const isWorking = (merchantId: number, more?: SQL) =>
 /** ما يعمل منها. الموقوف يبقى في سجل الفريق */
 export async function readKeys(tx: Tx, merchantId: number, only?: SQL): Promise<MerchantKey[]> {
   const rows = await tx
-    .select({ key: merchantKeys, member: merchantMembers, webhook: webhooks })
+    .select({
+      ...{ key: merchantKeys, member: merchantMembers, webhook: webhooks },
+      takesMoney: sql<boolean>`${merchantKeys.partnerId} is not distinct from ${merchants.payeeId}`,
+    })
     .from(merchantKeys)
     .innerJoin(merchantMembers, eq(merchantMembers.id, merchantKeys.memberId))
+    .innerJoin(merchants, eq(merchants.id, merchantKeys.merchantId))
     .leftJoin(webhooks, eq(webhooks.keyId, merchantKeys.memberId))
     .where(isWorking(merchantId, only))
     .orderBy(asc(merchantKeys.memberId));
@@ -199,10 +203,11 @@ export async function readKeys(tx: Tx, merchantId: number, only?: SQL): Promise<
     tx,
     rows.map(({ key }) => key.memberId),
   );
-  return rows.map(({ key, member, webhook }) => ({
+  return rows.map(({ key, member, webhook, takesMoney }) => ({
     id: key.memberId,
     ...{ name: key.name, mode: key.mode, work: key.work, tail: key.tail },
     isPartner: key.partnerId !== null,
+    takesMoney: key.partnerId !== null && takesMoney,
     powers: KEY_POWERS.filter((power) => member.powers.includes(power)),
     stores: member.allStores ? null : (stores.get(key.memberId) ?? []),
     addresses: key.addresses,

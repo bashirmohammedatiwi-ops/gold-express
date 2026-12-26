@@ -133,6 +133,22 @@ async function activityOf(tx: Tx, merchantId: number): Promise<MerchantFile["act
   return { ...recent, open, lastShipmentAt: last?.at.toISOString() ?? null };
 }
 
+/**
+ * دفعة الشريك تخرج من صندوق واحد، فمن يستلم عنهم حسابهم حيث حسابه: ينتقلون معه، ولا ينتقل
+ * أحدهم وحده.
+ */
+async function movePaidThrough(tx: Tx, { id, payeeId }: typeof merchants.$inferSelect, to: number) {
+  if (payeeId !== null) {
+    throw invalidField("branchId", "مال هذا التاجر يستلمه شريكه، فحسابه في فرع الشريك");
+  }
+  const moved = await tx
+    .update(merchants)
+    .set({ branchId: to })
+    .where(eq(merchants.payeeId, id))
+    .returning({ id: merchants.id });
+  return moved.length;
+}
+
 /** رقم التاجر هو رقم صاحب حسابه، فيُفحص كما تُفحص أرقام فريقه */
 const ownerOf = (
   { fullName }: Actor,
@@ -250,7 +266,8 @@ export class MerchantsService {
         await repayAll(tx, id);
       }
       const after = await getMerchant(tx, id);
-      if (after.branchId !== before.branchId && (await raisesOn(tx, before, after))) {
+      const isMoved = after.branchId !== before.branchId;
+      if (isMoved && (await raisesOn(tx, before, after))) {
         throw invalidField(
           "branchId",
           "أسعار هذا الفرع أعلى. أعدّ للتاجر سعراً متفقاً عليه من الفرع الجديد أولاً",
@@ -258,6 +275,8 @@ export class MerchantsService {
       }
       const diff = changes(describeMerchant(before), describeMerchant(after));
       if (!diff) return;
+      const movedWithHim = isMoved ? await movePaidThrough(tx, locked, after.branchId) : 0;
+      if (movedWithHim > 0) diff.after.partnerMerchants = movedWithHim;
       await writeAudit(tx, meta, {
         actor,
         action: "merchant.updated",

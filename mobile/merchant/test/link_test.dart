@@ -20,6 +20,7 @@ Json apiKey({int id = 5, String mode = 'test', Json over = const {}}) => {
   'pausedAt': null,
   'webhook': null,
   'isPartner': false,
+  'takesMoney': false,
   ...over,
 };
 
@@ -261,8 +262,8 @@ void main() {
       'waiting': 1,
       'refused': 0,
       'problems': <Json>[],
-      ...over,
       'changed': <Json>[],
+      ...over,
     };
     final server = serverWith(() => [apiKey()], {
       'GET /keys/5/webhook': (_) => null,
@@ -374,7 +375,9 @@ void main() {
       'POST /owner-code': (_) => {'ok': true},
       'POST /partner-asks/9/answer': (_) {
         asks.clear();
-        keys.add(apiKey(mode: 'live', over: {'name': 'سوق النجف', 'isPartner': true}));
+        keys.add(
+          apiKey(mode: 'live', over: {'name': 'سوق النجف', 'isPartner': true, 'takesMoney': true}),
+        );
         return {'ok': true};
       },
       'POST /keys/5/stop': (_) {
@@ -397,6 +400,7 @@ void main() {
     await tap(tester, 'سوق النجف');
     expect(find.text('بدّل المفتاح'), findsNothing);
     await tap(tester, 'اخرج منه');
+    expect(find.textContaining('مالك يستلمه سوق النجف'), findsOneWidget);
     await tap(tester, 'اخرج منه');
     expect(server.received.where((one) => one.$1 == 'POST /keys/5/stop'), hasLength(1));
     expect(find.text('كيف تبدأ؟'), findsOneWidget);
