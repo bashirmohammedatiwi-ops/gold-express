@@ -33,12 +33,16 @@ import { deleteOldRequests, logRequest } from "./request-log.ts";
 import { shipmentRoutes } from "./shipment.routes.ts";
 import { pluginRoutes } from "./shop-plugin.ts";
 import { statementRoutes } from "./statement.routes.ts";
+import { deleteOldMinutes, LinkCounter } from "./status/link-counter.ts";
+import { statusRoutes } from "./status/link-status.routes.ts";
 import { systemRoutes } from "./system.routes.ts";
 import { testRoutes } from "./test.routes.ts";
 import { deleteOldTests, TestShipments } from "./test-shipments.ts";
 import { tryRoute } from "./try-key.ts";
 
 const HOUR = 3_600_000;
+/** مرات في كل دقيقة، فلا تغيب دقيقة لأن مهمة تأخرت */
+const COUNT_EVERY = 20_000;
 
 export const publicApiModule: Module = {
   name: "public-api",
@@ -47,6 +51,9 @@ export const publicApiModule: Module = {
     background.add({ name: "api_log", everyMs: HOUR, run: () => deleteOldRequests(db) });
     background.add({ name: "api_tests", everyMs: HOUR, run: () => deleteOldTests(db) });
     background.add({ name: "intake_orders", everyMs: HOUR, run: () => deleteOldOrders(db) });
+    const counter = new LinkCounter(db);
+    background.add({ name: "link_minutes", everyMs: COUNT_EVERY, run: () => counter.write() });
+    background.add({ name: "link_history", everyMs: HOUR, run: () => deleteOldMinutes(db) });
     app.decorateRequest("keyAuth", null);
     app.decorateRequest("apiCode", null);
     app.decorateRequest("apiNote", null);
@@ -72,12 +79,14 @@ export const publicApiModule: Module = {
         v1.setNotFoundHandler((_request, reply) =>
           reply.status(404).send(bodyOf(new ApiProblem(404, "not_found"))),
         );
-        v1.addHook("onResponse", (request, reply) =>
-          logRequest(db, request, reply).catch((error) =>
+        v1.addHook("onResponse", (request, reply) => {
+          counter.add(request, reply);
+          return logRequest(db, request, reply).catch((error) =>
             app.log.error(error, "api request not logged"),
-          ),
-        );
+          );
+        });
         docsRoutes(v1, links.api);
+        statusRoutes(v1, db);
         takeRoute(v1, db, taker);
         pluginRoutes(v1, links.api);
         shipmentRoutes(v1, guard, { db, config, shipmentsOf });

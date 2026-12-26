@@ -220,6 +220,10 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
           "A warning in warnings does not stop the shipment, but is worth a look:",
         ),
         codes(API_WARNINGS),
+        text(
+          `إذا عاد لك 5xx أو لم يعد جواب فالعطل عندنا: أعد الطلب بعد قليل. و${origin}/v1/status يقول ما حالنا الآن.`,
+          `A 5xx or no answer means the problem is ours: try again shortly. ${origin}/v1/status tells how we are doing now.`,
+        ),
       ],
     },
     partnerSection(write, origin),
@@ -249,7 +253,8 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
     },
   ];
 
-  function keyText(mode: "live" | "test" | null, isOpened: boolean): string {
+  function keyText(mode: "live" | "test" | "open" | null, isOpened: boolean): string {
+    if (mode === "open") return say("بلا مفتاح", "No key");
     if (mode === "test") return say("التجريبي", "Test");
     if (mode === null) return say("كلاهما", "Both");
     return isOpened

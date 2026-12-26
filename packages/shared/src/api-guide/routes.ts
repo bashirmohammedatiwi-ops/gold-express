@@ -6,7 +6,7 @@ export type Both = Record<GuideLanguage, string>;
 
 interface GuideRoute extends Both {
   /** null: يعمل بالتجريبي والحقيقي */
-  mode: "live" | "test" | null;
+  mode: "live" | "test" | "open" | null;
   /** ما يُفتح للمفتاح من تطبيق التاجر */
   opens?: MemberPower;
 }
@@ -115,6 +115,11 @@ export const API_ROUTES = {
     "List the shipments in it with your order numbers",
     "money.use",
   ),
+  "GET /v1/status": {
+    ar: "هل خدمتنا تعمل الآن، وما حدث في آخر شهر",
+    en: "See if our service works now and what happened last month",
+    mode: "open",
+  },
 } as const satisfies Record<string, GuideRoute>;
 export type ApiRouteName = keyof typeof API_ROUTES;
 export const apiRouteOf = (name: string): GuideRoute | undefined =>
