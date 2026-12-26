@@ -136,11 +136,15 @@ final class Sender {
 		if ( ! $asked ) {
 			return $shipment;
 		}
-		$found = Api::saved()->get( 'shipments', array( 'reference' => $asked['sent']['reference'] ) )['items'][0] ?? null;
+		$sent = $asked['sent'];
+		$same = Api::saved()->get( 'shipments', array( 'reference' => $sent['reference'] ) )['items'] ?? array();
+		// لمتجر آخر في الحساب نفسه أن يكون له الرقم ذاته.
+		$here  = static fn( array $one ): bool => ! isset( $sent['store_id'] ) || $one['store_id'] === $sent['store_id'];
+		$found = current( array_filter( $same, $here ) );
 		if ( ! $found ) {
 			return $shipment;
 		}
-		self::assert_ours( $found, $asked['sent'] );
+		self::assert_ours( $found, $sent );
 		$shipment->save( $found, $asked['print'] );
 		$order->add_order_note( self::said( self::sent_note( $found ) ) );
 		return $shipment;

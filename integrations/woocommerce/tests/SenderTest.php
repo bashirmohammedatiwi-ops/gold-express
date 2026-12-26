@@ -236,6 +236,26 @@ final class SenderTest extends ShopTestCase {
 		$this->assertFalse( $this->shipment( $order )->is_behind() );
 	}
 
+	public function test_a_lost_answer_is_not_mistaken_for_another_store_of_the_account(): void {
+		$this->choose( array( 'store_id' => '7' ) );
+		$order = $this->lose_the_answer( $this->order() );
+		$other = $this->server->shipment( array( 'cod_amount' => 99000 ), 'DX-5' );
+		$ours  = $this->server->shipment( $this->server->sent( 'POST', 'shipments' )[0], 'DX-7' );
+		$items = array(
+			array(
+				...$other,
+				'store_id' => 8,
+			),
+			array(
+				...$ours,
+				'store_id' => 7,
+			),
+		);
+		$this->server->answer( 'GET shipments', 200, array( 'items' => $items ) );
+		Sender::send_waiting( $order->get_id(), 1 );
+		$this->assertSame( 'DX-7', $this->shipment( $order )->number() );
+	}
+
 	public function test_an_answer_lost_before_we_made_anything_is_sent_once_more(): void {
 		$order = $this->lose_the_answer( $this->order() );
 		$this->server->answer( 'GET shipments', 200, array( 'items' => array() ) );
