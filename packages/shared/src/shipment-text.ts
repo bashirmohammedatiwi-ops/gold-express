@@ -34,7 +34,8 @@ export function shipmentEventLabel({
   if (type === "change") return "تغيير بطلب صاحبها";
   if (type === "change_answer") return "جواب من بيده الشحنة";
   const { label } = OPERATIONS[type];
-  const text = details?.offHours ? `${label} خارج الدوام` : label;
+  const done = details?.offHours ? `${label} خارج الدوام` : label;
+  const text = details?.proof ? `${done}، ومعه ${details.proof}` : done;
   // سجلها المندوب بلا إنترنت، ووصلت بعد ذلك
   return details?.happenedAt ? `${text}، حدث ${formatDateTime(String(details.happenedAt))}` : text;
 }

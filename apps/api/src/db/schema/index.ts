@@ -11,6 +11,7 @@ export * from "./company-limits.ts";
 export * from "./compensations.ts";
 export * from "./couriers.ts";
 export * from "./customers.ts";
+export * from "./delivery-codes.ts";
 export * from "./early-pay.ts";
 export * from "./export-files.ts";
 export * from "./follow-ups.ts";

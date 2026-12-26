@@ -6,7 +6,7 @@ import { photos } from "../../db/schema/index.ts";
 import type { FileStore } from "../../lib/file-store.ts";
 
 const BATCH = 500;
-const { unusedDays, ticketDays, caseDays } = PHOTO_LIMITS;
+const { unusedDays, ticketDays, caseDays, shipmentDays } = PHOTO_LIMITS;
 
 type Old = { id: number; stored_as: string; small_as: string };
 
@@ -39,4 +39,13 @@ const OLD = sql`
         coalesce(t.closed_at, c.closed_at) is null
         or t.closed_at > now() - make_interval(days => ${ticketDays})
         or c.closed_at > now() - make_interval(days => ${caseDays})))
+    and not exists (
+      select 1 from shipment_photos sp
+      join shipments s on s.id = sp.shipment_id
+      where sp.photo_id = p.id and (
+        s.status not in ('delivered', 'partially_delivered', 'returned', 'lost', 'cancelled')
+        or s.status_changed_at > now() - make_interval(days => ${shipmentDays})
+        or exists (
+          select 1 from cases k where k.shipment_id = s.id and (
+            k.closed_at is null or k.closed_at > now() - make_interval(days => ${caseDays})))))
   limit ${BATCH}`;

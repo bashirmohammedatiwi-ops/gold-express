@@ -92,6 +92,22 @@ export const WORK_RULES = {
     min: 0,
     max: 1_000_000_000,
   },
+  proofFrom: {
+    group: "work",
+    label: "رمز الزبون أو صورة، لقيمة فوق",
+    unit: "د.ع",
+    initial: 500_000,
+    min: 0,
+    max: 1_000_000_000,
+  },
+  codeFrom: {
+    group: "work",
+    label: "رمز ولا تكفي الصورة، لقيمة فوق",
+    unit: "د.ع",
+    initial: 1_000_000,
+    min: 0,
+    max: 1_000_000_000,
+  },
   courierLoad: {
     group: "work",
     label: "حمولة المندوب في اليوم",

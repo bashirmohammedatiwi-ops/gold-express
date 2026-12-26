@@ -3,8 +3,10 @@ import { z } from "zod";
 import { AMOUNT_STATUS_CODES } from "../amounts.ts";
 import { CHANGE_KINDS } from "../changes.ts";
 import { RETURN_REASON_CODES } from "../custody.ts";
+import { PHOTO_LIMITS } from "../photos.ts";
 import { FAILURE_REASON_CODES } from "../shipment.ts";
 import { COURIER_RESULTS, DAY_STATES } from "./couriers.ts";
+import { stopProofSchema } from "./delivery-proof.ts";
 import { amount, governorate, id, instant, optionalText } from "./fields.ts";
 
 /** أين الشحنة من يومه */
@@ -48,6 +50,7 @@ export const courierStopSchema = z.object({
   codAmount: z.number().int(),
   /** الأكبر من مبلغها وقيمتها المعلنة */
   value: z.number().int(),
+  proof: stopProofSchema,
   /** ترتيب هذه الزيارة */
   visit: z.number().int(),
   /** بقيت معه من يوم سابق */
@@ -104,6 +107,8 @@ const resultBody = z
     reason: z.enum(FAILURE_REASON_CODES).optional(),
     postponedTo: z.iso.date().optional(),
     note: optionalText(400).optional(),
+    /** ما صُوّر عند الباب. ملفاتها تصل بعدها عندما يسمح الاتصال */
+    photos: z.array(z.uuid()).max(PHOTO_LIMITS.perVisit).optional(),
     lat: z.number().min(-90).max(90).optional(),
     lng: z.number().min(-180).max(180).optional(),
   })

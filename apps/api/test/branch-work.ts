@@ -103,6 +103,16 @@ export async function createBranchWork() {
     if (res.statusCode !== 200) throw new Error(`${operation}: ${res.body}`);
   };
   /** التاجر طلبها راجعة في اتصال مسجل */
+  /** كتب المندوب الرمز الذي وصل الزبون، فيُقبل تسليم الغالية وما لا نقد فيها */
+  const proveDoor = (...numbers: string[]) =>
+    w.owner.query(
+      `insert into delivery_codes
+         (shipment_id, courier_id, way, code_hash, issued_by, issued_by_name, expires_at, used_at)
+       select id, holder_user_id, 'customer', 'x', holder_user_id, 'مندوب', now(), now()
+       from shipments where number = any($1)`,
+      [numbers],
+    );
+
   const confirmReturn = (cookie: string, number: string) =>
     w.must(cookie, "POST", `/api/shipments/${number}/calls`, {
       requestId: randomUUID(),
@@ -196,6 +206,7 @@ export async function createBranchWork() {
     stored,
     act,
     mustAct,
+    proveDoor,
     confirmReturn,
     get,
     openSession,

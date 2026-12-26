@@ -12,6 +12,7 @@ import { AppError } from "../../lib/errors.ts";
 import { keepExtra, settleCollected } from "../amounts/late-amount.ts";
 import type { ChangeWriter } from "../changes/change-writer.ts";
 import { keepUnplaced, unplacedMessage } from "../courier-days/unplaced.ts";
+import { expectPhotos } from "../delivery-proof/shipment-photos.service.ts";
 import type { OfflineRecord } from "../shipments/operation-effects.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
@@ -85,6 +86,7 @@ export class CourierResultsService {
       number,
       result: operation,
       collected,
+      photos = [],
       at: _at,
       knownAt: _known,
       ...rest
@@ -97,6 +99,7 @@ export class CourierResultsService {
       return null;
     }
     const row = await lockShipment(tx, actor, number);
+    await expectPhotos(tx, actor, row, photos);
     const input = { ...rest, operation, offline };
     if (collected === undefined) {
       await this.#operations.apply(tx, actor, row, input);

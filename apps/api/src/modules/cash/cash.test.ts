@@ -34,6 +34,7 @@ afterAll(() => w.close());
 async function delivered(over: object = {}): Promise<string> {
   const number = await w.stored(over);
   await w.goOut(courier, number);
+  await w.proveDoor(number);
   await w.mustAct(w.cookies.courier, number, "deliver");
   return number;
 }

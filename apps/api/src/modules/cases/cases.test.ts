@@ -251,6 +251,7 @@ describe("ما يفتحه العمل نفسه", () => {
   test("الزبون ينكر التسليم: مبلغها موقوف حتى تُحسم", async () => {
     const number = await w.stored({ codAmount: 0, declaredValue: 50_000 });
     await w.goOut(w.people.courier, number);
+    await w.proveDoor(number);
     await w.mustAct(w.cookies.courier, number, "deliver");
     await w.owner.query("update merchant_dues set amount = 45000");
     const balance = () =>

@@ -30,7 +30,10 @@ import {
   isOffered,
   viewHeld,
 } from "../courier-days/held.ts";
+import { proofsOf } from "../delivery-proof/proof.ts";
 import { hasResult, type ShipmentRow } from "../shipments/shipment-row.ts";
+
+const NO_PROOF = { need: "none", code: null } as const;
 
 type ByShipment<T> = Map<number, T[]>;
 
@@ -45,10 +48,16 @@ export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
   const ids = rows.map(({ row }) => row.id);
   const changes = await changesOf(tx, ids);
   const asked = await askedAmountsOf(tx, actor, ids);
+  const proofs = await proofsOf(
+    tx,
+    rows.map(({ row }) => row),
+    place.rules,
+  );
   const offered = day?.closedAt ? [] : rows.filter(({ row }) => isOffered(row, courier));
   const fresh = offered.filter(({ row }) => isListed(row, courier)).length;
   const stops = rows.map((held) => ({
     ...stopOf(held, courier),
+    proof: proofs.get(held.row.id) ?? NO_PROOF,
     changes: (changes.get(held.row.id) ?? []).map(viewChange),
     askedAmount: viewAsked(held.row, asked.get(held.row.id)?.[0]),
   }));
@@ -82,7 +91,7 @@ function stateOf(row: ShipmentRow, courier: CourierAtWork): StopState {
 function stopOf(
   held: HeldRow,
   courier: CourierAtWork,
-): Omit<CourierStop, "changes" | "askedAmount"> {
+): Omit<CourierStop, "proof" | "changes" | "askedAmount"> {
   const { row, areaName } = held;
   const { dayNumber } = viewHeld(held, courier);
   const state = stateOf(row, courier);

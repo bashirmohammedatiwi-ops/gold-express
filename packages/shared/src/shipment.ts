@@ -60,6 +60,8 @@ export const FAILURE_REASONS = {
   not_available: "غير متواجد",
   courier_problem: "مشكلة مع المندوب",
   stopped_by_merchant: "أوقفها التاجر",
+  /** عند الزبون، ولم يصل رمز شحنة لا تُسلَّم بلا رمز. لا تُحسب زيارة عليه */
+  no_code: "لم يصل رمز التسليم",
 } as const;
 export type FailureReason = keyof typeof FAILURE_REASONS;
 export const FAILURE_REASON_CODES = Object.keys(FAILURE_REASONS) as [

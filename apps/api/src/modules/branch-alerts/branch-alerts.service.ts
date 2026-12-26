@@ -17,6 +17,7 @@ import { couriersOfBranch, heldBy, heldOf } from "../courier-days/held.ts";
 import { type CashAlertKind, cashAlerts } from "./cash-alerts.ts";
 import { counted, type Finding, hoursAgo, listed, SHOWN, TOTAL } from "./finding.ts";
 import { lateCounts, latePickups } from "./merchant-alerts.ts";
+import { latePhotos, substituteCodes } from "./proof-alerts.ts";
 
 /** يومان متتاليان بلا وصول يعنيان خللاً في التوزيع، لا تأخراً عابراً */
 const NOT_REACHED_DAYS = 2;
@@ -130,6 +131,8 @@ export class BranchAlertsService {
           and(eq(shipments.currentBranchId, branchId), isNotNull(shipments.offHoursAt)),
           shipments.offHoursAt,
         ),
+        substitute_codes: await substituteCodes(tx, branchId),
+        late_photos: await latePhotos(tx, branchId),
         missing: await missingIn(tx, branchId),
         late_changes: await lateChanges(tx, branchId),
         late_pickups: await latePickups(tx, branchId),

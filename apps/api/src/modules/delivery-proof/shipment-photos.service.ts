@@ -1,0 +1,129 @@
+/** صور المندوب عند الزبون: يُسجل رقمها مع النتيجة، ويصل ملفها بعدها */
+import type { Photo } from "@dahab/shared";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
+import { photos, shipmentPhotos, shipments } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { AppError, notFound } from "../../lib/errors.ts";
+import type { FileStore } from "../../lib/file-store.ts";
+import { assertCourierRoom, keepPhoto, photoHash } from "../photos/photo-files.ts";
+import { photoOf } from "../photos/photo-links.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
+
+/** الملف قد يكون سبق النتيجة، فلا يتكرر سطره */
+export async function expectPhotos(
+  tx: Tx,
+  courier: Actor,
+  row: Pick<ShipmentRow, "id">,
+  ids: readonly string[],
+): Promise<void> {
+  if (ids.length === 0) return;
+  await tx
+    .insert(shipmentPhotos)
+    .values(ids.map((id) => ({ id, shipmentId: row.id, courierId: courier.id })))
+    .onConflictDoNothing();
+}
+
+export async function shipmentPhotosOf(tx: Tx, shipmentId: number) {
+  const rows = await tx
+    .select({ id: photos.id, takenAt: photos.takenAt, sentAt: shipmentPhotos.createdAt })
+    .from(shipmentPhotos)
+    .leftJoin(photos, eq(photos.id, shipmentPhotos.photoId))
+    .where(and(eq(shipmentPhotos.shipmentId, shipmentId), isNull(photos.removedAt)))
+    .orderBy(asc(shipmentPhotos.createdAt));
+  return rows.map(({ id, takenAt, sentAt }) => ({
+    id,
+    takenAt: takenAt?.toISOString() ?? null,
+    sentAt: sentAt.toISOString(),
+  }));
+}
+
+interface Sent {
+  id: string;
+  number: string;
+  takenAt: string;
+  bytes: Buffer;
+}
+
+export class ShipmentPhotosService {
+  readonly #db: Db;
+  readonly #store: FileStore;
+
+  constructor(db: Db, store: FileStore) {
+    this.#db = db;
+    this.#store = store;
+  }
+
+  /** بعد التسليم قد لا يرى المندوب الشحنة، فتُقرأ بصلاحية النظام: كانت معه هو */
+  async receive(courier: Actor, { id, number, takenAt, bytes }: Sent): Promise<Photo> {
+    const hash = photoHash(bytes);
+    const before = await this.#db.asActor(courier, async (tx) => {
+      const { known } = await placeFor(tx, courier, { id, number, hash });
+      if (!known) await assertCourierRoom(tx, courier.id);
+      return known;
+    });
+    if (before) return photoOf(before);
+    const files = await keepPhoto(this.#store, bytes);
+    return this.#db.asActor(courier, async (tx) => {
+      const { known, shipment } = await placeFor(tx, courier, { id, number, hash });
+      if (known) return photoOf(known);
+      return elevated(tx, async () => {
+        const [photo] = await tx
+          .insert(photos)
+          .values({
+            ...{ merchantId: shipment.merchantId, userId: courier.id, hash, ...files },
+            takenAt: new Date(Math.min(Date.parse(takenAt), Date.now())),
+          })
+          .returning();
+        if (!photo) throw notFound("الصورة");
+        await tx
+          .insert(shipmentPhotos)
+          .values({ id, shipmentId: shipment.id, courierId: courier.id, photoId: photo.id })
+          .onConflictDoUpdate({
+            target: shipmentPhotos.id,
+            set: { photoId: photo.id },
+            setWhere: isNull(shipmentPhotos.photoId),
+          });
+        return photoOf(photo);
+      });
+    });
+  }
+}
+
+/** الشحنة التي صُورت لها، والصورة نفسها إذا وصلت من قبل. يقفل الشحنة، فلا تُحفظ مرتين معاً */
+function placeFor(
+  tx: Tx,
+  courier: Actor,
+  { id, number, hash }: Pick<Sent, "id" | "number"> & { hash: string },
+) {
+  return elevated(tx, async () => {
+    const [shipment] = await tx
+      .select({
+        id: shipments.id,
+        merchantId: shipments.merchantId,
+        courierId: shipments.courierId,
+      })
+      .from(shipments)
+      .where(eq(shipments.number, number))
+      .for("no key update");
+    if (!shipment) throw notFound("الشحنة");
+    const same = await tx
+      .select({ of: shipmentPhotos.id, shipmentId: shipmentPhotos.shipmentId, photo: photos })
+      .from(photos)
+      .innerJoin(shipmentPhotos, eq(shipmentPhotos.photoId, photos.id))
+      .where(and(eq(photos.userId, courier.id), eq(photos.hash, hash)));
+    const known = same.find((row) => row.of === id);
+    if (known) return { shipment, known: known.photo };
+    if (same.length > 0) {
+      throw new AppError(409, "photo_used", "هذه الصورة لشحنة أخرى. صوّر هذه الشحنة");
+    }
+    const [awaited] = await tx
+      .select({ courierId: shipmentPhotos.courierId })
+      .from(shipmentPhotos)
+      .where(and(inArray(shipmentPhotos.id, [id]), eq(shipmentPhotos.shipmentId, shipment.id)));
+    if ((awaited?.courierId ?? shipment.courierId) !== courier.id) {
+      throw new AppError(409, "not_holder", "لم تكن هذه الشحنة معك");
+    }
+    return { shipment, known: undefined };
+  });
+}

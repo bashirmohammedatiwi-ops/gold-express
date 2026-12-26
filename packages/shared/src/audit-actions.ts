@@ -142,6 +142,7 @@ export const AUDIT_ACTIONS = {
   "customer.many_unused_lookups": "بحث كثيراً عن زبائن بلا شحنات",
   "customer.address_refused": "طلب عنوان زبون بلا بحث سابق",
   "shipment.phone_revealed": "كشف رقم الزبون",
+  "shipment.substitute_code": "أصدر رمز تسليم بديلاً",
   "own_shipment.created": "أنشأ شحنة",
   "own_shipment.edited": "عدّل شحنة",
   "own_shipment.cancelled": "ألغى شحنة",

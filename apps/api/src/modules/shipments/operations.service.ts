@@ -17,6 +17,7 @@ import type { Member } from "../../lib/member.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { holdCourier, isAtWork } from "../courier-days/duty.ts";
+import { assertCodeMissing, assertProven } from "../delivery-proof/proof.ts";
 import { tripFor } from "../trips/trip-rules.ts";
 import {
   type DateStep,
@@ -126,8 +127,10 @@ export class OperationsService {
       trip,
       place: NEEDS_PLACE.includes(operation) ? await workplaceOf(tx, row.currentBranchId) : null,
       isOffHours: operation === "deliver" && !(await isAtWork(tx, actor.id)),
+      proof: operation === "deliver" ? await assertProven(tx, row) : null,
     };
     assertInput(row, step);
+    if (input.reason === "no_code") await assertCodeMissing(tx, row);
     const after = await this.#save(tx, row, patchFor(row, step), step.now);
     await recordEvent(tx, after, {
       at: step.now,

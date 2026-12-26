@@ -107,6 +107,8 @@ const BY_REASON: Record<FailureReason, FollowUpKind | null> = {
   damaged_or_missing: null,
   wrong_content: null,
   stopped_by_merchant: null,
+  // نتفق معه على موعد يكون هاتفه فيه معه
+  no_code: "high_value",
 };
 
 /** ما تفتحه زيارة فشلت، أو null إذا لا اتصال بعدها */

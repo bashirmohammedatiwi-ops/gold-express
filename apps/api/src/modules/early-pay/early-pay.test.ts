@@ -76,6 +76,7 @@ const deliver = async (count = 1, { isProven = true, codAmount = 50_000 } = {}) 
     numbers.push(await w.stored({ merchantId: shop, storeId, codAmount }));
   await w.owner.query("delete from courier_days");
   await w.goOut(courier, ...numbers);
+  await w.proveDoor(...numbers);
   for (const number of numbers) await w.mustAct(w.cookies.courier, number, "deliver");
   await prove(isProven);
   return numbers;

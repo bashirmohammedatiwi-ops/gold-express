@@ -44,6 +44,8 @@ export interface Step {
   place: Workplace | null;
   /** للتسليم فقط: يوم المندوب لم يبدأ أو أُقفل. يُقبل ويصل المشرف */
   isOffHours: boolean;
+  /** بماذا ثبت التسليم. null لما لا يحتاج إثباتاً */
+  proof: string | null;
 }
 
 /** ما يحتاجه الموعد وحده، ولا يهم من طلبه */
@@ -91,9 +93,9 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     stationId: null,
   } as const;
   const stored = { ...FOUND, stationId: actor.stationId };
-  /** زيارة قيل إنه لم يصل إليها ثم جاءت نتيجتها، فتُحسب من جديد */
+  /** زيارة لم تُحسب، لأنه لم يصل إليها أو لم يصل رمزها، ثم جاءت نتيجتها */
   const visited = {
-    attempts: row.attempts + (row.notReachedAt ? 1 : 0),
+    attempts: row.attempts + (row.notReachedAt || row.failureReason === "no_code" ? 1 : 0),
     notReachedAt: null,
     notReachedDays: 0,
   };
@@ -164,6 +166,8 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     case "fail_attempt":
       return {
         ...visited,
+        // لم يفشل الزبون ولا المندوب، فلا تُحسب زيارة
+        ...(input.reason === "no_code" && { attempts: Math.max(0, visited.attempts - 1) }),
         failureReason: input.reason,
         ...(input.reason === "address_problem" ? { addressFailedAt: now } : {}),
         ...(input.reason === "stopped_by_merchant" ? { returnDecidedAt: now } : {}),
@@ -257,7 +261,7 @@ export function detailsOf(before: ShipmentRow, after: ShipmentRow, step: Step): 
 function ownDetails(
   before: ShipmentRow,
   after: ShipmentRow,
-  { actor, courier, input, trip, isOffHours }: Step,
+  { actor, courier, input, trip, isOffHours, proof }: Step,
 ): Details {
   switch (input.operation) {
     case "deliver":
@@ -266,6 +270,7 @@ function ownDetails(
         collected: after.codAmount,
         courier: before.holderName,
         ...(isOffHours && { offHours: true }),
+        ...(proof && { proof }),
       };
     case "correct_delivery":
     case "cancel_delivery":

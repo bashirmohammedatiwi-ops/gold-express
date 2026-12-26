@@ -1,16 +1,23 @@
 /** استلام الصور وفتحها */
-import { createHash } from "node:crypto";
 import { can, PHOTO_LIMITS, type Photo, type PhotoSize } from "@dahab/shared";
-import { and, eq, exists, gt, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, exists, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { cases, photoLinks, photos, tickets } from "../../db/schema/index.ts";
+import {
+  cases,
+  photoLinks,
+  photos,
+  shipmentPhotos,
+  shipments,
+  tickets,
+} from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { AppError, notFound } from "../../lib/errors.ts";
+import { notFound } from "../../lib/errors.ts";
 import type { FileStore } from "../../lib/file-store.ts";
 import type { Member } from "../../lib/member.ts";
+import { shipmentsInScope } from "../../lib/scope.ts";
 import { casesInScope } from "../cases/case-rules.ts";
 import { ticketsInScope } from "../tickets/ticket-rules.ts";
-import { preparePhoto } from "./photo-image.ts";
+import { assertRoom, isRecent, keepPhoto, photoHash } from "./photo-files.ts";
 import { photoOf } from "./photo-links.ts";
 
 /** ساعة الهاتف قد تسبق ساعتنا */
@@ -29,16 +36,15 @@ export class PhotosService {
   }
 
   async receive(member: Member, sent: Buffer, takenAt: string | undefined): Promise<Photo> {
-    const hash = createHash("sha256").update(sent).digest("hex");
+    const hash = photoHash(sent);
     // قبل التصغير أيضاً: من تجاوز حده لا يشغل السيرفر بصور كبيرة
     const before = await this.#db.asMember(member, async (tx) => {
       const known = await sentToday(tx, member, hash);
-      if (!known) await assertRoom(tx, member);
+      if (!known) await assertRoom(tx, isBy(member), PHOTO_LIMITS.perDay);
       return known;
     });
     if (before) return photoOf(before);
-    // خارج المعاملة: التصغير يأخذ وقتاً، ولا نحجز له اتصالاً بالقاعدة
-    const { full, small, ...size } = await preparePhoto(sent);
+    const files = await keepPhoto(this.#store, sent);
     return this.#db.asMember(member, async (tx) => {
       // صوره واحدة بعد أخرى، فلا يتجاوز الحد اثنتان معاً
       await tx.execute(
@@ -46,14 +52,11 @@ export class PhotosService {
       );
       const known = await sentToday(tx, member, hash);
       if (known) return photoOf(known);
-      await assertRoom(tx, member);
+      await assertRoom(tx, isBy(member), PHOTO_LIMITS.perDay);
       const [row] = await tx
         .insert(photos)
         .values({
-          ...{ merchantId: member.merchantId, memberId: member.id, hash, ...size },
-          storedAs: await this.#store.save(full),
-          smallAs: await this.#store.save(small),
-          bytes: full.length + small.length,
+          ...{ merchantId: member.merchantId, memberId: member.id, hash, ...files },
           takenAt: readTakenAt(takenAt),
         })
         .returning();
@@ -92,42 +95,39 @@ async function find(tx: Tx, id: number, where?: SQL) {
   return row;
 }
 
-function opensFor(tx: Tx, actor: Actor): SQL {
+function opensFor(tx: Tx, actor: Actor): SQL | undefined {
   const seesTickets = can(actor, "tickets.work") || can(actor, "audit.read");
-  return exists(
-    tx
-      .select({ id: photoLinks.id })
-      .from(photoLinks)
-      .leftJoin(tickets, eq(tickets.id, photoLinks.ticketId))
-      .leftJoin(cases, eq(cases.id, photoLinks.caseId))
-      .where(
-        and(
-          eq(photoLinks.photoId, photos.id),
-          or(
-            seesTickets ? and(isNotNull(tickets.id), ticketsInScope(actor)) : undefined,
-            can(actor, "shipments.read")
-              ? and(isNotNull(cases.id), casesInScope(actor))
-              : undefined,
-          ),
+  const seesShipments = can(actor, "shipments.read");
+  const inCase = tx
+    .select({ id: photoLinks.id })
+    .from(photoLinks)
+    .leftJoin(tickets, eq(tickets.id, photoLinks.ticketId))
+    .leftJoin(cases, eq(cases.id, photoLinks.caseId))
+    .where(
+      and(
+        eq(photoLinks.photoId, photos.id),
+        or(
+          seesTickets ? and(isNotNull(tickets.id), ticketsInScope(actor)) : undefined,
+          seesShipments ? and(isNotNull(cases.id), casesInScope(actor)) : undefined,
         ),
       ),
-  );
+    );
+  const atDoor = tx
+    .select({ id: shipmentPhotos.id })
+    .from(shipmentPhotos)
+    .innerJoin(shipments, eq(shipments.id, shipmentPhotos.shipmentId))
+    .where(and(eq(shipmentPhotos.photoId, photos.id), shipmentsInScope(actor)));
+  return or(exists(inCase), seesShipments ? exists(atDoor) : undefined);
 }
 
-const today = (member: Member) =>
-  and(eq(photos.memberId, member.id), gt(photos.sentAt, sql`now() - interval '24 hours'`));
+const isBy = ({ id }: Member) => eq(photos.memberId, id);
 
 /** أُرسلت مرتين لأن الاتصال انقطع، أو اختارها مرتين */
 async function sentToday(tx: Tx, member: Member, hash: string) {
   const [row] = await tx
     .select()
     .from(photos)
-    .where(and(today(member), eq(photos.hash, hash)))
+    .where(and(isBy(member), isRecent, eq(photos.hash, hash)))
     .limit(1);
   return row;
-}
-
-async function assertRoom(tx: Tx, member: Member): Promise<void> {
-  if ((await tx.$count(photos, today(member))) < PHOTO_LIMITS.perDay) return;
-  throw new AppError(429, "many_photos", `أرسلت ${PHOTO_LIMITS.perDay} صورة اليوم. اتصل بنا`);
 }

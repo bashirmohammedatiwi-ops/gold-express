@@ -46,6 +46,7 @@ export interface CourierPresence {
 export const RETURN_REASONS = {
   return_decided: "تأكد راجعها",
   needs_case: "تالفة أو محتواها خطأ، ولها قضية",
+  no_code: "لم يصل رمزها، وقيمتها لا تبيت مع المندوب",
   visits_used: "انتهت زياراتها، وتنتظر تأكيد الراجع",
   high_value: "قيمتها فوق ما يبيت مع المندوب",
   time_over: "انتهت مدة بقائها معه",
@@ -78,6 +79,7 @@ export function blockedFromVisit(
   if (s.failureReason === "damaged_or_missing" || s.failureReason === "wrong_content") {
     return "needs_case";
   }
+  if (s.failureReason === "no_code") return "no_code";
   // التأجيل موعد طلبه الزبون، لا زيارة فشلت
   if (s.hasFailed && s.postponedTo === null && s.attempts >= rules.maxVisits) return "visits_used";
   return null;

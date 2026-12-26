@@ -32,6 +32,8 @@ export async function measureScreens() {
     manager,
     busiest.map(({ id }) => `/api/couriers/${id}/day`),
   );
+  const courier = await signIn(`id = '${busiest[0]?.id}'`);
+  await measure("قائمة المندوب في هاتفه", OPEN, courier, ["/api/courier-app/day"]);
   await measure("توزيع مخزن الفرع", PAGE, manager, [`/api/dispatch?branchId=100&day=${today}`]);
   await measure("تنبيهات الفرع", PAGE, manager, ["/api/branch-alerts?branchId=100"]);
   await measure("عمل المخزن", PAGE, manager, ["/api/store-work?branchId=100"]);
@@ -69,6 +71,12 @@ export async function measureScreens() {
     OPEN,
     company,
     of(({ number }) => `/api/shipments/${number}`),
+  );
+  await measure(
+    "إثبات تسليم شحنة",
+    OPEN,
+    company,
+    of(({ number }) => `/api/shipments/${number}/proof`),
   );
   await measure("التجار", PAGE, company, ["/api/merchants"]);
   await measure("ملف تاجر", PAGE, company, ["/api/merchants/1000", "/api/merchants/2000"]);
