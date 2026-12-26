@@ -19,6 +19,9 @@ const settle = (phone: Phone) => phone.page.waitForTimeout(1100);
 const readyAt = async (phone: Phone, id: number): Promise<Handover["left"]> =>
   (await (await phone.page.request.get(`${COURIER_APP}api/handovers/${id}`)).json()).left;
 
+const dayOf = async (phone: Phone): Promise<CourierAppDay> =>
+  (await phone.page.request.get(`${COURIER_APP}api/courier-app/day`)).json();
+
 // كل واحد يكمل يوم المندوب نفسه
 test.describe.configure({ mode: "serial" });
 
@@ -265,9 +268,7 @@ test("المساعدة: بلاغ خطر بموقعه، ورد المشرف في 
   await courier.shot("courier-help-take");
 });
 
-test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، ويؤكده المشرف، ثم يجيب عن فرق نقده", async ({
-  browser,
-}) => {
+test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، ويؤكده المشرف", async ({ browser }) => {
   const courier = await Phone.open(browser, COURIER, COURIER_APP, { hasCamera: true });
   await courier.enter();
   await courier.sees("لم تصلها بعد");
@@ -279,10 +280,8 @@ test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، 
   await expect(scan).toBeVisible({ timeout: 25_000 });
   await courier.shot("courier-end");
 
-  const day = async (): Promise<CourierAppDay> =>
-    (await courier.page.request.get(`${COURIER_APP}api/courier-app/day`)).json();
   await scan.click();
-  for (const { number, recipientName } of (await day()).stops.filter(
+  for (const { number, recipientName } of (await dayOf(courier)).stops.filter(
     ({ needs }) => needs === "scan",
   )) {
     await courier.seesLabel(number);
@@ -293,10 +292,19 @@ test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، 
   await courier.sees(/^\d+ تبقى معك/);
   await courier.shot("courier-end-shown");
 
-  const { courierId, cash, commission } = await day();
-  await supervisorCloses(courierId);
+  await supervisorCloses((await dayOf(courier)).courierId);
   await expect(courier.page.getByText("سلّم للمحاسب")).toBeVisible({ timeout: 20_000 });
+});
+
+test("بعد الإقفال: عُدّ نقده ناقصاً، فيجيب عن الفرق ثم يعترض عليه", async ({ browser }) => {
+  const courier = await Phone.open(browser, COURIER, COURIER_APP);
+  await courier.enter();
+  await courier.sees("سلّم نقدك للمحاسب");
+  await courier.shot("courier-day-closed-owing");
+  await courier.tap(/^سلّم نقدك/);
+  await courier.sees("سلّم للمحاسب");
   await courier.shot("courier-cash-before");
+  const { courierId, cash, commission } = await dayOf(courier);
   await cashierCountsShort(courierId, cash - commission, 10_000);
   await expect(courier.page.getByText("ناقص")).toBeVisible({ timeout: 20_000 });
   await courier.shot("courier-cash");
