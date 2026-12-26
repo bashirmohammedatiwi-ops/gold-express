@@ -1,5 +1,6 @@
 /**
- * دقيقة من ساعة الذروة وضعفها على سيرفرين، ويسقط أحدهما وسطها: pnpm --filter @dahab/api bench:rush
+ * دقيقة من ساعة الذروة على سيرفرين، ويسقط أحدهما وسطها: pnpm --filter @dahab/api bench:rush
+ * بعده عدد الثواني وكم ضعفاً من الذروة: bench:rush 60 2
  * RUSH_DATABASE_URL عنوان PgBouncer أمام قاعدة القياس. بدونه يتصل السيرفران بالقاعدة مباشرة.
  */
 import { setTimeout as pause } from "node:timers/promises";
@@ -10,10 +11,11 @@ import { Servers } from "./rush/servers.ts";
 import { type Job, plan, type Saved } from "./rush/work.ts";
 
 const SECONDS = Number(process.argv[2] ?? 60);
+const LOAD = Number(process.argv[3] ?? 1);
 const BRANCHES = 100;
 /** لكل فرع، وفيه زيادة عما تحتاجه الدقيقة */
-const SCANS = Math.ceil(SECONDS * 0.55);
-const VISITS = Math.ceil(SECONDS * 0.15);
+const SCANS = Math.ceil(SECONDS * LOAD * 0.275);
+const VISITS = Math.ceil(SECONDS * LOAD * 0.075);
 /** يبدأ السيرفر بارداً كبعد كل نشر، فلا نقيس ثوانيه الأولى */
 const WARM_UP = 5;
 /** الجهاز ينطفئ بعد ثلث المدة، ويعود بعد عشر ثوانٍ */
@@ -55,7 +57,7 @@ const startedAt = new Date();
 const servers = new Servers();
 await servers.start();
 const saved: Saved = { orders: [], scans: [], delivered: [] };
-const jobs = await plan(servers, people, saved);
+const jobs = await plan(servers, people, saved, LOAD);
 const startAt = performance.now() + 500;
 const crash = pause(500 + CRASH_AT * 1000).then(() => servers.crash(RETURN_AFTER));
 await Promise.all(jobs.map((job) => repeat(job, startAt)));

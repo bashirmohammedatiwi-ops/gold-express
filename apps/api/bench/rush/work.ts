@@ -19,9 +19,9 @@ export interface Job {
   run: () => Promise<string | null>;
 }
 
-/** 150,000 شحنة في اليوم، سُبعها في ساعة الذروة: 6 في الثانية. ونضاعفها */
-const SHIPMENTS = 12;
-const SCANS = 50;
+/** 150,000 شحنة في اليوم، سُبعها في ساعة الذروة */
+const SHIPMENTS = 6;
+const SCANS = 25;
 const WRITE = 300;
 const SCAN = 200;
 
@@ -31,6 +31,7 @@ export async function plan(
   servers: Servers,
   { company, branches, tracked }: People,
   saved: Saved,
+  load: number,
 ): Promise<Job[]> {
   const read = (ask: () => Ask) => async () => {
     const { status, body } = await servers.ask(ask());
@@ -95,46 +96,47 @@ export async function plan(
     return null;
   };
 
-  return [
+  const jobs: Job[] = [
     { name: "نظام تاجر ينشئ شحنة", perSecond: SHIPMENTS, target: WRITE, run: create },
     { name: "مسح في المخزن", perSecond: SCANS, target: SCAN, run: scan },
     { name: "المندوب يسلّم ويقبض", perSecond: SHIPMENTS, target: WRITE, run: deliver },
     {
-      ...{ name: "الزبون يفتح صفحته", perSecond: 30, target: OPEN },
+      ...{ name: "الزبون يفتح صفحته", perSecond: 15, target: OPEN },
       run: read(() => ({
         ...{ method: "GET", path: `/api/track/${anyOf(tracked)}`, headers: {} },
       })),
     },
     {
-      ...{ name: "بحث برقم شحنة", perSecond: 15, target: OPEN },
+      ...{ name: "بحث برقم شحنة", perSecond: 7.5, target: OPEN },
       run: read(() => screen(`/api/shipments?q=${anyOf(numbers)}`, anyOf(branches).manager)),
     },
     {
-      ...{ name: "آخر شحنات الفرع", perSecond: 10, target: PAGE },
+      ...{ name: "آخر شحنات الفرع", perSecond: 5, target: PAGE },
       run: read(() => screen("/api/shipments", anyOf(branches).manager)),
     },
     {
-      ...{ name: "نظام تاجر يقرأ ما حدث", perSecond: 10, target: WRITE },
+      ...{ name: "نظام تاجر يقرأ ما حدث", perSecond: 5, target: WRITE },
       run: read(() => ({
         ...{ method: "GET", path: "/v1/events", headers: withKey(anyOf(branches)) },
       })),
     },
     {
-      ...{ name: "الرئيسية، فرع", perSecond: 5, target: PAGE },
+      ...{ name: "الرئيسية، فرع", perSecond: 2.5, target: PAGE },
       run: read(() => {
         const { id, manager } = anyOf(branches);
         return screen(`/api/overview?branchId=${id}`, manager);
       }),
     },
     {
-      ...{ name: "قائمة المندوب", perSecond: 5, target: OPEN },
+      ...{ name: "قائمة المندوب", perSecond: 2.5, target: OPEN },
       run: read(() => screen("/api/courier-app/day", anyOf(branches).courier.cookie)),
     },
     {
-      ...{ name: "الرئيسية، كل الشركة", perSecond: 0.5, target: PAGE },
+      ...{ name: "الرئيسية، كل الشركة", perSecond: 0.25, target: PAGE },
       run: read(() => screen("/api/overview", company)),
     },
   ];
+  return jobs.map((job) => ({ ...job, perSecond: job.perSecond * load }));
 }
 
 /** عمل إدخال مفتوح في كل مخزن */

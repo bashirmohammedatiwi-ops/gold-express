@@ -37,6 +37,10 @@ export async function gather(count: number, scans: number, visits: number): Prom
   return { company: await signIn("role = 'hq_admin'"), branches, tracked };
 }
 
+/** كل تشغيل يُدخل شحنات ويسلّمها، فتنفد بعد تشغيلات كثيرة */
+const outOfWork = (branchId: number, what: string) =>
+  new Error(`نفد عمل الفرع ${branchId}: ${what}. املأ القاعدة من جديد: pnpm bench:fill`);
+
 async function gatherBranch(id: number, scans: number, visits: number): Promise<Branch> {
   const at = `branch_id = ${id}`;
   // يعود بعض ما في المخزن إلى أصحابه ليُستلم من جديد
@@ -53,6 +57,7 @@ async function gatherBranch(id: number, scans: number, visits: number): Promise<
      where u.${at} and u.role = 'courier' group by u.id order by count(*) desc limit 1`,
   );
   const courierId = couriers[0]?.id;
+  if (!courierId) throw outOfWork(id, "لا مندوب معه شحنات");
   // يحمل في قياسنا ما يحمله زملاؤه، فلا يدخل ألف مندوب
   const carried = await parcelsOf(
     `update shipments set holder_user_id = $2
@@ -61,6 +66,12 @@ async function gatherBranch(id: number, scans: number, visits: number): Promise<
      returning number, cod_amount::int as amount`,
     [id, courierId, visits],
   );
+  if (received.length < scans || carried.length < visits) {
+    throw outOfWork(
+      id,
+      `في مخزنه ${received.length} من ${scans}، ومع مندوبه ${carried.length} من ${visits}`,
+    );
+  }
   const { rows: merchants } = await owner.query<{ id: number }>(
     `select id from merchants where ${at} and is_active order by id limit 1`,
   );
