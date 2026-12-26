@@ -9,9 +9,9 @@ import {
   type ownShipmentListQuery,
   toLatinDigits,
 } from "@dahab/shared";
-import { and, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, gt, ilike, inArray, like, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { type Db, onlyRow } from "../../db/client.ts";
+import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
@@ -25,7 +25,17 @@ import {
 } from "./own-shipment-view.ts";
 
 /** الاسم وجزء الرقم بلا فهرس، فيُبحث بهما في شحنات التاجر الأخيرة وحدها */
-const RECENT = sql`${shipments.createdAt} > now() - interval '90 days'`;
+const IS_OLD = sql`${shipments.createdAt} < now() - interval '90 days'`;
+/** يُقرأ قبل البحث، فبرقم معروف تختار القاعدة فهرسها */
+async function lastOldId(tx: Tx, member: Member): Promise<number> {
+  const [old] = await tx
+    .select({ id: shipments.id })
+    .from(shipments)
+    .where(and(eq(shipments.merchantId, member.merchantId), IS_OLD))
+    .orderBy(desc(shipments.createdAt))
+    .limit(1);
+  return old?.id ?? 0;
+}
 const LEAST_DIGITS = 4;
 
 const inView = (member: Member): Record<OwnView, SQL | undefined> => ({
@@ -36,20 +46,20 @@ const inView = (member: Member): Record<OwnView, SQL | undefined> => ({
   ended: inArray(shipments.status, ["returned", "lost", "cancelled"]),
 });
 
-function matching(q: string): SQL {
+/** طرق البحث، ولكل واحد فهرسه. تُقرأ منفصلة، فشرط «أو» بينها يقرأ كل شحنات التاجر */
+async function pathsTo(tx: Tx, member: Member, q: string): Promise<(SQL | undefined)[]> {
   const text = toLatinDigits(q);
   const compact = text.replace(/[\s-]/g, "");
-  if (isShipmentNumber(compact)) return eq(shipments.number, compact);
+  if (isShipmentNumber(compact)) return [eq(shipments.number, compact)];
   const phone = normalizeIraqiMobile(q);
-  if (phone)
-    return sql`(${shipments.recipientPhone} = ${phone} or ${shipments.recipientPhone2} = ${phone})`;
-  const paths = [eq(shipments.reference, text)];
-  if (!/^\d+$/.test(compact)) {
-    paths.push(sql`(${shipments.recipientName} ilike ${`%${escapeLike(text)}%`} and ${RECENT})`);
-  } else if (compact.length >= LEAST_DIGITS) {
-    paths.push(sql`(${shipments.recipientPhone} like ${`%${compact}%`} and ${RECENT})`);
-  }
-  return sql`(${sql.join(paths, sql` or `)})`;
+  if (phone) return [eq(shipments.recipientPhone, phone), eq(shipments.recipientPhone2, phone)];
+  const byReference = eq(shipments.reference, text);
+  const isName = !/^\d+$/.test(compact);
+  if (!isName && compact.length < LEAST_DIGITS) return [byReference];
+  const bySome = isName
+    ? ilike(shipments.recipientName, `%${escapeLike(text)}%`)
+    : like(shipments.recipientPhone, `%${compact}%`);
+  return [byReference, and(bySome, gt(shipments.id, await lastOldId(tx, member)))];
 }
 
 export class OwnShipmentsReader {
@@ -71,17 +81,23 @@ export class OwnShipmentsReader {
     size = PAGE,
   ): Promise<OwnShipmentList> {
     return this.#db.asMember(member, async (tx) => {
+      const after = cursor ? lt(shipments.id, cursor) : undefined;
+      const paths = q ? await pathsTo(tx, member, q) : [inView(member)[view]];
+      // تُختار الصفحة أولاً، ثم تُقرأ تفاصيل شحناتها وحدها
+      const found = paths.map(
+        (path) =>
+          sql`(${tx
+            .select({ id: shipments.id })
+            .from(shipments)
+            .where(and(shipmentsOfMember(member), path, after))
+            .orderBy(desc(shipments.id))
+            .limit(size + 1)})`,
+      );
       const rows = await tx
         .select(summaryFor(member))
         .from(shipments)
         .leftJoin(areas, eq(areas.id, shipments.areaId))
-        .where(
-          and(
-            shipmentsOfMember(member),
-            q ? matching(q) : inView(member)[view],
-            cursor ? lt(shipments.id, cursor) : undefined,
-          ),
-        )
+        .where(sql`${shipments.id} in (${sql.join(found, sql` union all `)})`)
         .orderBy(desc(shipments.id))
         .limit(size + 1);
       const page = pageOf(rows, ({ row }) => row.id, size);

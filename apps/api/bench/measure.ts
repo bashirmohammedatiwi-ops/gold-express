@@ -4,12 +4,14 @@
  */
 import { measureAdvances } from "./advances.ts";
 import { closeAll, owner, results } from "./harness.ts";
+import { measureMerchantApp } from "./merchant-app.ts";
 import { measureMoney } from "./money.ts";
 import { measureProblems } from "./problems.ts";
 import { measureScanning } from "./scanning.ts";
 import { measureScreens } from "./screens.ts";
 
 await measureScreens();
+await measureMerchantApp();
 await measureMoney();
 await measureProblems();
 await measureAdvances();

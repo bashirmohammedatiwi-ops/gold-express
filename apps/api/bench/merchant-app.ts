@@ -1,0 +1,43 @@
+/** تطبيق التاجر عند أكبر تاجر: كل قسم، وكل طريقة بحث، والأعداد، وفتح شحنة */
+import { OWN_VIEW_CODES, OWN_VIEWS } from "@dahab/shared";
+import type { Member } from "../src/lib/member.ts";
+import { OwnShipmentsReader } from "../src/modules/merchant-shipments/own-shipments.reader.ts";
+import { db, OPEN, owner, record, timed } from "./harness.ts";
+
+const ROUNDS = 8;
+
+export async function measureMerchantApp() {
+  const { rows } = await owner.query<{ id: number; merchantId: number; number: string }>(
+    `select mm.id, m.id as "merchantId", (select s.number from shipments s
+       where s.merchant_id = m.id order by s.id desc limit 1) as number
+     from merchants m join merchant_members mm on mm.merchant_id = m.id and mm.job = 'owner'
+     where m.phone = '07999999999'`,
+  );
+  const [big] = rows;
+  if (!big) throw new Error("the big merchant has no owner");
+  const member: Member = {
+    ...{ id: big.id, merchantId: big.merchantId, personId: "", phone: "", fullName: "" },
+    ...{ merchantName: "", branchId: 100, isMerchantActive: true, job: "owner", powers: [] },
+    ...{ allStores: true, storeIds: [], onlyOwn: false },
+    ...{ discountPerShipment: 0, discountPerDay: 0 },
+  };
+  const reader = new OwnShipmentsReader(db);
+  const each = async (name: string, run: () => Promise<unknown>) => {
+    const times: number[] = [];
+    for (let round = 0; round < ROUNDS; round++) times.push(await timed(run));
+    record(`تطبيق التاجر: ${name}`, OPEN, times);
+  };
+  for (const view of OWN_VIEW_CODES)
+    await each(OWN_VIEWS[view], () => reader.list(member, { view }));
+  for (const [name, q] of [
+    ["بحث باسم متكرر", "زبون"],
+    ["بحث باسم غير موجود", "شمخي"],
+    ["بحث بأربعة أرقام غير موجودة", "0000000"],
+    ["بحث بهاتف كامل", "07820000500"],
+    ["بحث برقم الوصل", "REF-1"],
+  ] as const) {
+    await each(name, () => reader.list(member, { view: "running", q }));
+  }
+  await each("الأعداد", () => reader.counts(member));
+  await each("فتح شحنة", () => reader.get(member, big.number));
+}
