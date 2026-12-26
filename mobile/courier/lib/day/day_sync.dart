@@ -6,12 +6,17 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../session/session.dart';
+import '../help/my_report.dart';
+import '../store/kept_reports.dart';
 import '../store/phone_store.dart';
 import 'work_day.dart';
 
 /// null: وصلنا السيرفر في آخر مرة. وإلا لماذا لم نصله
 class DaySync extends Notifier<ApiFailure?> {
-  static const _every = Duration(minutes: 1);
+  static const _beat = Duration(seconds: 10);
+
+  /// قراءة كل دقيقة تكفي، ومن ينتظر رداً على خطر يُقرأ له مع كل دقة
+  static const _calmBeats = 6;
 
   late String _courierId;
   Timer? _release;
@@ -22,7 +27,10 @@ class DaySync extends Notifier<ApiFailure?> {
   @override
   ApiFailure? build() {
     _courierId = ref.watch(courierProvider).id;
-    final timer = Timer.periodic(_every, (_) => now());
+    final timer = Timer.periodic(_beat, (timer) {
+      final waits = ref.read(workDayProvider)?.reports.any((one) => one.isAwaited) ?? false;
+      if (waits || timer.tick % _calmBeats == 0) now();
+    });
     final life = AppLifecycleListener(onResume: now);
     ref
       ..listen(workDayProvider, (_, day) => _sendWhenReleased(day))
@@ -47,7 +55,9 @@ class DaySync extends Notifier<ApiFailure?> {
       _isWantedAgain = false;
       ApiFailure? failure;
       try {
+        await _sendReports(urgent: true);
         await _sendResults();
+        await _sendReports(urgent: false);
         final day = await _api.get('/courier-app/day');
         if (ref.mounted) await _store.keepDay(_courierId, day);
         unawaited(_photos ??= _sendPhotos().whenComplete(() => _photos = null));
@@ -55,6 +65,21 @@ class DaySync extends Notifier<ApiFailure?> {
         failure = problem;
       }
       if (ref.mounted) state = failure;
+    }
+  }
+
+  /// الخطر قبل كل شيء. والمفقودة بعد النتائج، فقد تكون نتيجتها سُجلت قبلها
+  Future<void> _sendReports({required bool urgent}) async {
+    final waiting = await _store.reportsToSend(_courierId);
+    for (final report in waiting.where((one) => isUrgentReport(one.kind) == urgent)) {
+      if (!ref.mounted) return;
+      try {
+        await _api.post('/courier-app/reports', report.body);
+        await _store.reportSent(report);
+      } on ApiFailure catch (problem) {
+        if (!const [403, 409, 422].contains(problem.status)) rethrow;
+        await _store.refuseReport(report.requestId, problem.message);
+      }
     }
   }
 
@@ -138,6 +163,20 @@ final daySyncProvider = NotifierProvider<DaySync, ApiFailure?>(
 );
 
 String _instant(DateTime at) => at.toUtc().toIso8601String();
+
+extension on KeptReport {
+  Json get body => {
+    'requestId': requestId,
+    'kind': kind.code,
+    'at': _instant(at),
+    'sentAt': _instant(clock.now()),
+    'number': ?number,
+    'amount': ?amount,
+    'place': ?place,
+    'lat': ?lat,
+    'lng': ?lng,
+  };
+}
 
 extension on RecordedResult {
   Json get body => {

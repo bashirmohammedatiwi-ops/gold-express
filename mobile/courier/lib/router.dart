@@ -8,6 +8,8 @@ import 'closing/closing_screen.dart';
 import 'closing/scan_screen.dart';
 import 'day/day_bars.dart';
 import 'day/day_screen.dart';
+import 'help/help_screen.dart';
+import 'help/take_screen.dart';
 import 'merchants/count_screen.dart';
 import 'merchants/first_label_screen.dart';
 import 'merchants/merchants_screen.dart';
@@ -25,6 +27,7 @@ const _tabs = [
   AppTab(LucideIcons.listOrdered, 'التوصيل'),
   AppTab(LucideIcons.moon, 'إقفال اليوم'),
   AppTab(LucideIcons.circleUserRound, 'حسابي'),
+  AppTab(LucideIcons.lifeBuoy, 'المساعدة'),
 ];
 
 /// كل الشاشات خلف البوابة، وفوقها كلها ما ينتظر «تراجع»
@@ -66,6 +69,21 @@ final routerProvider = Provider<GoRouter>((ref) {
               StatefulShellBranch(
                 routes: [
                   GoRoute(path: '/account', builder: (context, state) => const AccountScreen()),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/help',
+                    builder: (context, state) => const HelpScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'take',
+                        parentNavigatorKey: behindGate,
+                        builder: (context, state) => const TakeScreen(),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ],

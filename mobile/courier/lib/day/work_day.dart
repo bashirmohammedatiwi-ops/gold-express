@@ -1,7 +1,9 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../help/my_report.dart';
 import '../session/session.dart';
+import '../store/kept_reports.dart';
 import '../store/phone_store.dart';
 
 /// شحنة من قائمته، ومعها ما سجله عليها ولم يصل السيرفر بعد
@@ -41,7 +43,7 @@ class WorkStop {
 
 /// يومه كما هو الآن: ما أرسله السيرفر، وفوقه ما سجله في الهاتف بعده
 class WorkDay {
-  WorkDay(this.server, this.results, {this.refusedPhotos = const []})
+  WorkDay(this.server, this.results, {this.refusedPhotos = const [], this.reports = const []})
     : _latest = _latestOf(results);
 
   final CourierDay server;
@@ -49,6 +51,9 @@ class WorkDay {
 
   /// صور لم يقبلها السيرفر، ولا يعرف بها بعد
   final List<KeptPhoto> refusedPhotos;
+
+  /// بلاغاته، الأحدث أولاً
+  final List<MyReport> reports;
   final Map<String, RecordedResult> _latest;
 
   /// المرفوضة ترجع شحنتها إلى القائمة ليسجلها من جديد
@@ -114,12 +119,18 @@ final _refusedPhotosProvider = StreamProvider<List<KeptPhoto>>(
   dependencies: [courierProvider],
 );
 
+final _reportsProvider = StreamProvider<List<KeptReport>>(
+  (ref) => ref.watch(storeProvider).watchReports(ref.watch(courierProvider).id),
+  dependencies: [courierProvider],
+);
+
 /// null قبل أن تصل أول قائمة
 final workDayProvider = Provider<WorkDay?>((ref) {
   final day = ref.watch(_savedDayProvider).value;
   final results = ref.watch(_resultsProvider).value;
   final refusedPhotos = ref.watch(_refusedPhotosProvider).value ?? const [];
+  final kept = ref.watch(_reportsProvider).value ?? const [];
   return day == null || results == null
       ? null
-      : WorkDay(day, results, refusedPhotos: refusedPhotos);
-}, dependencies: [_savedDayProvider, _resultsProvider, _refusedPhotosProvider]);
+      : WorkDay(day, results, refusedPhotos: refusedPhotos, reports: reportsOf(day, kept));
+}, dependencies: [_savedDayProvider, _resultsProvider, _refusedPhotosProvider, _reportsProvider]);

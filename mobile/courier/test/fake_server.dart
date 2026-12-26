@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:courier/help/location.dart';
 import 'package:courier/scan/camera.dart';
 import 'package:courier/main.dart';
 import 'package:courier/store/phone_store.dart';
@@ -48,6 +49,9 @@ class Phone {
   /// null: تُحفظ كل صورة
   Refusal? photoAnswer;
   final List<(String, Json)> received = [];
+
+  /// null: لم يسمح بموقعه
+  ({double lat, double lng})? here;
 
   /// ما أمام الكاميرا الآن
   String label = '';
@@ -97,6 +101,7 @@ class Phone {
       cameraProvider.overrideWithValue(
         (onCode) => TextButton(onPressed: () => onCode(label), child: const Text('الكاميرا')),
       ),
+      locateProvider.overrideWithValue(() async => here),
       takePhotoProvider.overrideWithValue((_) async => TakenPhoto(base64Decode(_pixel))),
       apiProvider.overrideWith(
         (ref) => Api(
@@ -151,6 +156,7 @@ Json day(List<Json> stops, {String state = 'working', Json over = const {}}) => 
   'offer': {'fresh': 0, 'kept': 0, 'amount': 0},
   'stops': stops,
   ...{'missing': <Json>[], 'cashClosing': null, 'errands': errands()},
+  'reports': <Json>[],
   ...over,
 };
 

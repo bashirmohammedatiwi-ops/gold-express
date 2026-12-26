@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   type CashClosing,
   type CourierDay,
+  type CourierReport,
   type Handover,
   notesOf,
   type Pickup,
@@ -96,6 +97,17 @@ export async function managerApproves(number: string): Promise<void> {
     (await manager.get<ValueCheck[]>("/pickup-checks")).find((one) => one.number === number);
   await expect.poll(async () => (await check())?.photo, { timeout: 20_000 }).toBeTruthy();
   await manager.post(`/pickup-checks/${(await check())?.id}`, { agrees: true });
+}
+
+/** يرى المشرف بلاغه وموقعه على شاشته، ويرد عليه */
+export async function supervisorAnswers(courierName: string, answer: string): Promise<void> {
+  const supervisor = await Desk.of(SUPERVISOR);
+  const mine = async () =>
+    (await supervisor.get<CourierReport[]>(`/courier-reports?branchId=${NAJAF}`)).find(
+      (one) => one.courierName === courierName,
+    );
+  await expect.poll(async () => (await mine())?.lat, { timeout: 20_000 }).toBeCloseTo(32.02);
+  await supervisor.post(`/courier-reports/${(await mine())?.id}/answer`, { answer });
 }
 
 /** مندوب وصل المتجر الذي طلبه من تطبيقه، ومسح واحدة ورأى تغليفها ضعيفاً */

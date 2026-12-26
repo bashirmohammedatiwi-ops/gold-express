@@ -1589,6 +1589,585 @@ class PhotosCompanion extends UpdateCompanion<KeptPhoto> {
   }
 }
 
+class $ReportsTable extends Reports with TableInfo<$ReportsTable, KeptReport> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReportsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _requestIdMeta = const VerificationMeta('requestId');
+  @override
+  late final GeneratedColumn<String> requestId = GeneratedColumn<String>(
+    'request_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _courierIdMeta = const VerificationMeta('courierId');
+  @override
+  late final GeneratedColumn<String> courierId = GeneratedColumn<String>(
+    'courier_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<CourierReportKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<CourierReportKind>($ReportsTable.$converterkind);
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _numberMeta = const VerificationMeta('number');
+  @override
+  late final GeneratedColumn<String> number = GeneratedColumn<String>(
+    'number',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _placeMeta = const VerificationMeta('place');
+  @override
+  late final GeneratedColumn<String> place = GeneratedColumn<String>(
+    'place',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _latMeta = const VerificationMeta('lat');
+  @override
+  late final GeneratedColumn<double> lat = GeneratedColumn<double>(
+    'lat',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lngMeta = const VerificationMeta('lng');
+  @override
+  late final GeneratedColumn<double> lng = GeneratedColumn<double>(
+    'lng',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isSentMeta = const VerificationMeta('isSent');
+  @override
+  late final GeneratedColumn<bool> isSent = GeneratedColumn<bool>(
+    'is_sent',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("is_sent" IN (0, 1))'),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _refusalMeta = const VerificationMeta('refusal');
+  @override
+  late final GeneratedColumn<String> refusal = GeneratedColumn<String>(
+    'refusal',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    requestId,
+    courierId,
+    kind,
+    at,
+    number,
+    amount,
+    place,
+    lat,
+    lng,
+    isSent,
+    refusal,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reports';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<KeptReport> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('request_id')) {
+      context.handle(
+        _requestIdMeta,
+        requestId.isAcceptableOrUnknown(data['request_id']!, _requestIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_requestIdMeta);
+    }
+    if (data.containsKey('courier_id')) {
+      context.handle(
+        _courierIdMeta,
+        courierId.isAcceptableOrUnknown(data['courier_id']!, _courierIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_courierIdMeta);
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('number')) {
+      context.handle(_numberMeta, number.isAcceptableOrUnknown(data['number']!, _numberMeta));
+    }
+    if (data.containsKey('amount')) {
+      context.handle(_amountMeta, amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
+    }
+    if (data.containsKey('place')) {
+      context.handle(_placeMeta, place.isAcceptableOrUnknown(data['place']!, _placeMeta));
+    }
+    if (data.containsKey('lat')) {
+      context.handle(_latMeta, lat.isAcceptableOrUnknown(data['lat']!, _latMeta));
+    }
+    if (data.containsKey('lng')) {
+      context.handle(_lngMeta, lng.isAcceptableOrUnknown(data['lng']!, _lngMeta));
+    }
+    if (data.containsKey('is_sent')) {
+      context.handle(_isSentMeta, isSent.isAcceptableOrUnknown(data['is_sent']!, _isSentMeta));
+    }
+    if (data.containsKey('refusal')) {
+      context.handle(_refusalMeta, refusal.isAcceptableOrUnknown(data['refusal']!, _refusalMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {requestId};
+  @override
+  KeptReport map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return KeptReport(
+      requestId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}request_id'],
+      )!,
+      courierId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}courier_id'],
+      )!,
+      kind: $ReportsTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      ),
+      at: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}at'])!,
+      number: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}number'],
+      ),
+      amount: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}amount']),
+      place: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}place'],
+      ),
+      lat: attachedDatabase.typeMapping.read(DriftSqlType.double, data['${effectivePrefix}lat']),
+      lng: attachedDatabase.typeMapping.read(DriftSqlType.double, data['${effectivePrefix}lng']),
+      isSent: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_sent'],
+      )!,
+      refusal: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}refusal'],
+      ),
+    );
+  }
+
+  @override
+  $ReportsTable createAlias(String alias) {
+    return $ReportsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<CourierReportKind, String, String> $converterkind =
+      const EnumNameConverter<CourierReportKind>(CourierReportKind.values);
+}
+
+class KeptReport extends DataClass implements Insertable<KeptReport> {
+  final String requestId;
+  final String courierId;
+  final CourierReportKind kind;
+  final DateTime at;
+  final String? number;
+  final int? amount;
+  final String? place;
+  final double? lat;
+  final double? lng;
+  final bool isSent;
+
+  /// لماذا لم يقبله السيرفر
+  final String? refusal;
+  const KeptReport({
+    required this.requestId,
+    required this.courierId,
+    required this.kind,
+    required this.at,
+    this.number,
+    this.amount,
+    this.place,
+    this.lat,
+    this.lng,
+    required this.isSent,
+    this.refusal,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['request_id'] = Variable<String>(requestId);
+    map['courier_id'] = Variable<String>(courierId);
+    {
+      map['kind'] = Variable<String>($ReportsTable.$converterkind.toSql(kind));
+    }
+    map['at'] = Variable<DateTime>(at);
+    if (!nullToAbsent || number != null) {
+      map['number'] = Variable<String>(number);
+    }
+    if (!nullToAbsent || amount != null) {
+      map['amount'] = Variable<int>(amount);
+    }
+    if (!nullToAbsent || place != null) {
+      map['place'] = Variable<String>(place);
+    }
+    if (!nullToAbsent || lat != null) {
+      map['lat'] = Variable<double>(lat);
+    }
+    if (!nullToAbsent || lng != null) {
+      map['lng'] = Variable<double>(lng);
+    }
+    map['is_sent'] = Variable<bool>(isSent);
+    if (!nullToAbsent || refusal != null) {
+      map['refusal'] = Variable<String>(refusal);
+    }
+    return map;
+  }
+
+  ReportsCompanion toCompanion(bool nullToAbsent) {
+    return ReportsCompanion(
+      requestId: Value(requestId),
+      courierId: Value(courierId),
+      kind: Value(kind),
+      at: Value(at),
+      number: number == null && nullToAbsent ? const Value.absent() : Value(number),
+      amount: amount == null && nullToAbsent ? const Value.absent() : Value(amount),
+      place: place == null && nullToAbsent ? const Value.absent() : Value(place),
+      lat: lat == null && nullToAbsent ? const Value.absent() : Value(lat),
+      lng: lng == null && nullToAbsent ? const Value.absent() : Value(lng),
+      isSent: Value(isSent),
+      refusal: refusal == null && nullToAbsent ? const Value.absent() : Value(refusal),
+    );
+  }
+
+  factory KeptReport.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return KeptReport(
+      requestId: serializer.fromJson<String>(json['requestId']),
+      courierId: serializer.fromJson<String>(json['courierId']),
+      kind: $ReportsTable.$converterkind.fromJson(serializer.fromJson<String>(json['kind'])),
+      at: serializer.fromJson<DateTime>(json['at']),
+      number: serializer.fromJson<String?>(json['number']),
+      amount: serializer.fromJson<int?>(json['amount']),
+      place: serializer.fromJson<String?>(json['place']),
+      lat: serializer.fromJson<double?>(json['lat']),
+      lng: serializer.fromJson<double?>(json['lng']),
+      isSent: serializer.fromJson<bool>(json['isSent']),
+      refusal: serializer.fromJson<String?>(json['refusal']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'requestId': serializer.toJson<String>(requestId),
+      'courierId': serializer.toJson<String>(courierId),
+      'kind': serializer.toJson<String>($ReportsTable.$converterkind.toJson(kind)),
+      'at': serializer.toJson<DateTime>(at),
+      'number': serializer.toJson<String?>(number),
+      'amount': serializer.toJson<int?>(amount),
+      'place': serializer.toJson<String?>(place),
+      'lat': serializer.toJson<double?>(lat),
+      'lng': serializer.toJson<double?>(lng),
+      'isSent': serializer.toJson<bool>(isSent),
+      'refusal': serializer.toJson<String?>(refusal),
+    };
+  }
+
+  KeptReport copyWith({
+    String? requestId,
+    String? courierId,
+    CourierReportKind? kind,
+    DateTime? at,
+    Value<String?> number = const Value.absent(),
+    Value<int?> amount = const Value.absent(),
+    Value<String?> place = const Value.absent(),
+    Value<double?> lat = const Value.absent(),
+    Value<double?> lng = const Value.absent(),
+    bool? isSent,
+    Value<String?> refusal = const Value.absent(),
+  }) => KeptReport(
+    requestId: requestId ?? this.requestId,
+    courierId: courierId ?? this.courierId,
+    kind: kind ?? this.kind,
+    at: at ?? this.at,
+    number: number.present ? number.value : this.number,
+    amount: amount.present ? amount.value : this.amount,
+    place: place.present ? place.value : this.place,
+    lat: lat.present ? lat.value : this.lat,
+    lng: lng.present ? lng.value : this.lng,
+    isSent: isSent ?? this.isSent,
+    refusal: refusal.present ? refusal.value : this.refusal,
+  );
+  KeptReport copyWithCompanion(ReportsCompanion data) {
+    return KeptReport(
+      requestId: data.requestId.present ? data.requestId.value : this.requestId,
+      courierId: data.courierId.present ? data.courierId.value : this.courierId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      at: data.at.present ? data.at.value : this.at,
+      number: data.number.present ? data.number.value : this.number,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      place: data.place.present ? data.place.value : this.place,
+      lat: data.lat.present ? data.lat.value : this.lat,
+      lng: data.lng.present ? data.lng.value : this.lng,
+      isSent: data.isSent.present ? data.isSent.value : this.isSent,
+      refusal: data.refusal.present ? data.refusal.value : this.refusal,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KeptReport(')
+          ..write('requestId: $requestId, ')
+          ..write('courierId: $courierId, ')
+          ..write('kind: $kind, ')
+          ..write('at: $at, ')
+          ..write('number: $number, ')
+          ..write('amount: $amount, ')
+          ..write('place: $place, ')
+          ..write('lat: $lat, ')
+          ..write('lng: $lng, ')
+          ..write('isSent: $isSent, ')
+          ..write('refusal: $refusal')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(requestId, courierId, kind, at, number, amount, place, lat, lng, isSent, refusal);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is KeptReport &&
+          other.requestId == this.requestId &&
+          other.courierId == this.courierId &&
+          other.kind == this.kind &&
+          other.at == this.at &&
+          other.number == this.number &&
+          other.amount == this.amount &&
+          other.place == this.place &&
+          other.lat == this.lat &&
+          other.lng == this.lng &&
+          other.isSent == this.isSent &&
+          other.refusal == this.refusal);
+}
+
+class ReportsCompanion extends UpdateCompanion<KeptReport> {
+  final Value<String> requestId;
+  final Value<String> courierId;
+  final Value<CourierReportKind> kind;
+  final Value<DateTime> at;
+  final Value<String?> number;
+  final Value<int?> amount;
+  final Value<String?> place;
+  final Value<double?> lat;
+  final Value<double?> lng;
+  final Value<bool> isSent;
+  final Value<String?> refusal;
+  final Value<int> rowid;
+  const ReportsCompanion({
+    this.requestId = const Value.absent(),
+    this.courierId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.at = const Value.absent(),
+    this.number = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.place = const Value.absent(),
+    this.lat = const Value.absent(),
+    this.lng = const Value.absent(),
+    this.isSent = const Value.absent(),
+    this.refusal = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReportsCompanion.insert({
+    required String requestId,
+    required String courierId,
+    required CourierReportKind kind,
+    required DateTime at,
+    this.number = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.place = const Value.absent(),
+    this.lat = const Value.absent(),
+    this.lng = const Value.absent(),
+    this.isSent = const Value.absent(),
+    this.refusal = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : requestId = Value(requestId),
+       courierId = Value(courierId),
+       kind = Value(kind),
+       at = Value(at);
+  static Insertable<KeptReport> custom({
+    Expression<String>? requestId,
+    Expression<String>? courierId,
+    Expression<String>? kind,
+    Expression<DateTime>? at,
+    Expression<String>? number,
+    Expression<int>? amount,
+    Expression<String>? place,
+    Expression<double>? lat,
+    Expression<double>? lng,
+    Expression<bool>? isSent,
+    Expression<String>? refusal,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (requestId != null) 'request_id': requestId,
+      if (courierId != null) 'courier_id': courierId,
+      if (kind != null) 'kind': kind,
+      if (at != null) 'at': at,
+      if (number != null) 'number': number,
+      if (amount != null) 'amount': amount,
+      if (place != null) 'place': place,
+      if (lat != null) 'lat': lat,
+      if (lng != null) 'lng': lng,
+      if (isSent != null) 'is_sent': isSent,
+      if (refusal != null) 'refusal': refusal,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReportsCompanion copyWith({
+    Value<String>? requestId,
+    Value<String>? courierId,
+    Value<CourierReportKind>? kind,
+    Value<DateTime>? at,
+    Value<String?>? number,
+    Value<int?>? amount,
+    Value<String?>? place,
+    Value<double?>? lat,
+    Value<double?>? lng,
+    Value<bool>? isSent,
+    Value<String?>? refusal,
+    Value<int>? rowid,
+  }) {
+    return ReportsCompanion(
+      requestId: requestId ?? this.requestId,
+      courierId: courierId ?? this.courierId,
+      kind: kind ?? this.kind,
+      at: at ?? this.at,
+      number: number ?? this.number,
+      amount: amount ?? this.amount,
+      place: place ?? this.place,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
+      isSent: isSent ?? this.isSent,
+      refusal: refusal ?? this.refusal,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (requestId.present) {
+      map['request_id'] = Variable<String>(requestId.value);
+    }
+    if (courierId.present) {
+      map['courier_id'] = Variable<String>(courierId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>($ReportsTable.$converterkind.toSql(kind.value));
+    }
+    if (at.present) {
+      map['at'] = Variable<DateTime>(at.value);
+    }
+    if (number.present) {
+      map['number'] = Variable<String>(number.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (place.present) {
+      map['place'] = Variable<String>(place.value);
+    }
+    if (lat.present) {
+      map['lat'] = Variable<double>(lat.value);
+    }
+    if (lng.present) {
+      map['lng'] = Variable<double>(lng.value);
+    }
+    if (isSent.present) {
+      map['is_sent'] = Variable<bool>(isSent.value);
+    }
+    if (refusal.present) {
+      map['refusal'] = Variable<String>(refusal.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReportsCompanion(')
+          ..write('requestId: $requestId, ')
+          ..write('courierId: $courierId, ')
+          ..write('kind: $kind, ')
+          ..write('at: $at, ')
+          ..write('number: $number, ')
+          ..write('amount: $amount, ')
+          ..write('place: $place, ')
+          ..write('lat: $lat, ')
+          ..write('lng: $lng, ')
+          ..write('isSent: $isSent, ')
+          ..write('refusal: $refusal, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$PhoneStore extends GeneratedDatabase {
   _$PhoneStore(QueryExecutor e) : super(e);
   $PhoneStoreManager get managers => $PhoneStoreManager(this);
@@ -1596,11 +2175,12 @@ abstract class _$PhoneStore extends GeneratedDatabase {
   late final $DaysTable days = $DaysTable(this);
   late final $ResultsTable results = $ResultsTable(this);
   late final $PhotosTable photos = $PhotosTable(this);
+  late final $ReportsTable reports = $ReportsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [accounts, days, results, photos];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [accounts, days, results, photos, reports];
   @override
   DriftDatabaseOptions get options => const DriftDatabaseOptions(storeDateTimeAsText: true);
 }
@@ -2366,6 +2946,271 @@ typedef $$PhotosTableProcessedTableManager =
       KeptPhoto,
       PrefetchHooks Function()
     >;
+typedef $$ReportsTableCreateCompanionBuilder = ReportsCompanion Function({
+  required String requestId,
+  required String courierId,
+  required CourierReportKind kind,
+  required DateTime at,
+  Value<String?> number,
+  Value<int?> amount,
+  Value<String?> place,
+  Value<double?> lat,
+  Value<double?> lng,
+  Value<bool> isSent,
+  Value<String?> refusal,
+  Value<int> rowid,
+});
+typedef $$ReportsTableUpdateCompanionBuilder = ReportsCompanion Function({
+  Value<String> requestId,
+  Value<String> courierId,
+  Value<CourierReportKind> kind,
+  Value<DateTime> at,
+  Value<String?> number,
+  Value<int?> amount,
+  Value<String?> place,
+  Value<double?> lat,
+  Value<double?> lng,
+  Value<bool> isSent,
+  Value<String?> refusal,
+  Value<int> rowid,
+});
+
+class $$ReportsTableFilterComposer extends Composer<_$PhoneStore, $ReportsTable> {
+  $$ReportsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<CourierReportKind, CourierReportKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get lat =>
+      $composableBuilder(column: $table.lat, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get lng =>
+      $composableBuilder(column: $table.lng, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isSent =>
+      $composableBuilder(column: $table.isSent, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get refusal =>
+      $composableBuilder(column: $table.refusal, builder: (column) => ColumnFilters(column));
+}
+
+class $$ReportsTableOrderingComposer extends Composer<_$PhoneStore, $ReportsTable> {
+  $$ReportsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get lat =>
+      $composableBuilder(column: $table.lat, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get lng =>
+      $composableBuilder(column: $table.lng, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isSent =>
+      $composableBuilder(column: $table.isSent, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get refusal =>
+      $composableBuilder(column: $table.refusal, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ReportsTableAnnotationComposer extends Composer<_$PhoneStore, $ReportsTable> {
+  $$ReportsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => column);
+
+  GeneratedColumn<String> get courierId =>
+      $composableBuilder(column: $table.courierId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<CourierReportKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => column);
+
+  GeneratedColumn<double> get lat =>
+      $composableBuilder(column: $table.lat, builder: (column) => column);
+
+  GeneratedColumn<double> get lng =>
+      $composableBuilder(column: $table.lng, builder: (column) => column);
+
+  GeneratedColumn<bool> get isSent =>
+      $composableBuilder(column: $table.isSent, builder: (column) => column);
+
+  GeneratedColumn<String> get refusal =>
+      $composableBuilder(column: $table.refusal, builder: (column) => column);
+}
+
+class $$ReportsTableTableManager
+    extends
+        RootTableManager<
+          _$PhoneStore,
+          $ReportsTable,
+          KeptReport,
+          $$ReportsTableFilterComposer,
+          $$ReportsTableOrderingComposer,
+          $$ReportsTableAnnotationComposer,
+          $$ReportsTableCreateCompanionBuilder,
+          $$ReportsTableUpdateCompanionBuilder,
+          (KeptReport, BaseReferences<_$PhoneStore, $ReportsTable, KeptReport>),
+          KeptReport,
+          PrefetchHooks Function()
+        > {
+  $$ReportsTableTableManager(_$PhoneStore db, $ReportsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$ReportsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$ReportsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReportsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> requestId = const Value.absent(),
+                Value<String> courierId = const Value.absent(),
+                Value<CourierReportKind> kind = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+                Value<String?> number = const Value.absent(),
+                Value<int?> amount = const Value.absent(),
+                Value<String?> place = const Value.absent(),
+                Value<double?> lat = const Value.absent(),
+                Value<double?> lng = const Value.absent(),
+                Value<bool> isSent = const Value.absent(),
+                Value<String?> refusal = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReportsCompanion(
+                requestId: requestId,
+                courierId: courierId,
+                kind: kind,
+                at: at,
+                number: number,
+                amount: amount,
+                place: place,
+                lat: lat,
+                lng: lng,
+                isSent: isSent,
+                refusal: refusal,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String requestId,
+                required String courierId,
+                required CourierReportKind kind,
+                required DateTime at,
+                Value<String?> number = const Value.absent(),
+                Value<int?> amount = const Value.absent(),
+                Value<String?> place = const Value.absent(),
+                Value<double?> lat = const Value.absent(),
+                Value<double?> lng = const Value.absent(),
+                Value<bool> isSent = const Value.absent(),
+                Value<String?> refusal = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReportsCompanion.insert(
+                requestId: requestId,
+                courierId: courierId,
+                kind: kind,
+                at: at,
+                number: number,
+                amount: amount,
+                place: place,
+                lat: lat,
+                lng: lng,
+                isSent: isSent,
+                refusal: refusal,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ReportsTable, KeptReport>(table),
+                  BaseReferences<_$PhoneStore, $ReportsTable, KeptReport>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReportsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PhoneStore,
+      $ReportsTable,
+      KeptReport,
+      $$ReportsTableFilterComposer,
+      $$ReportsTableOrderingComposer,
+      $$ReportsTableAnnotationComposer,
+      $$ReportsTableCreateCompanionBuilder,
+      $$ReportsTableUpdateCompanionBuilder,
+      (KeptReport, BaseReferences<_$PhoneStore, $ReportsTable, KeptReport>),
+      KeptReport,
+      PrefetchHooks Function()
+    >;
 
 class $PhoneStoreManager {
   final _$PhoneStore _db;
@@ -2374,4 +3219,5 @@ class $PhoneStoreManager {
   $$DaysTableTableManager get days => $$DaysTableTableManager(_db, _db.days);
   $$ResultsTableTableManager get results => $$ResultsTableTableManager(_db, _db.results);
   $$PhotosTableTableManager get photos => $$PhotosTableTableManager(_db, _db.photos);
+  $$ReportsTableTableManager get reports => $$ReportsTableTableManager(_db, _db.reports);
 }

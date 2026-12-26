@@ -5,6 +5,7 @@ import {
   managerApproves,
   merchantAgrees,
   storeReceives,
+  supervisorAnswers,
   supervisorCloses,
 } from "./office.ts";
 import { COURIER, deliveryCode, Phone } from "./phone.ts";
@@ -195,6 +196,33 @@ test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويصو
   await storeReceives(taken);
 });
 
+test("المساعدة: بلاغ خطر بموقعه، ورد المشرف في هاتفه، وشحنات زميل تعطلت مركبته", async ({
+  browser,
+}) => {
+  const courier = await Phone.open(browser, COURIER, COURIER_APP);
+  await courier.enter();
+  await courier.page.context().grantPermissions(["geolocation"]);
+  await courier.page.context().setGeolocation({ latitude: 32.02, longitude: 44.33 });
+  await courier.tap("المساعدة");
+  await courier.shot("courier-help");
+  await courier.tap("حادث أو خطر عليّ");
+  await courier.shot("courier-help-danger");
+  await courier.tap("أرسل موقعي الآن");
+  await courier.sees(/ومعه موقعك/);
+  await courier.shot("courier-help-sent");
+  await supervisorAnswers("حسين كاظم الجبوري", "أنا قادم إليك، ابقَ في مكانك");
+  await courier.tap("التوصيل");
+  // يقرأ الهاتف كل عشر ثوانٍ وهو ينتظر
+  await expect(courier.page.getByText(/أنا قادم إليك/).first()).toBeVisible({ timeout: 20_000 });
+  await courier.shot("courier-help-answered");
+  await courier.tap("المساعدة");
+  await courier.tap("فقدت نقداً");
+  await courier.shot("courier-help-cash");
+  await courier.tap(/^آخذ شحنات زميل/);
+  await courier.sees("أخذت 0");
+  await courier.shot("courier-help-take");
+});
+
 test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، ويؤكده المشرف، ثم يجيب عن فرق نقده", async ({
   browser,
 }) => {
@@ -220,7 +248,7 @@ test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، 
   }
   await courier.shot("courier-scan");
   await courier.tap("مُسحت كلها");
-  await courier.sees(/تبقى معك$/);
+  await courier.sees(/^\d+ تبقى معك/);
   await courier.shot("courier-end-shown");
 
   const { courierId, cash } = await day();

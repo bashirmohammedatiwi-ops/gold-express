@@ -47,6 +47,8 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>لنعرف أين أنت إذا طلبت المساعدة، وأين سُلّمت الشحنة</string>
 	<key>NSCameraUsageDescription</key>
 	<string>لتصوير الشحنة عند تسليمها أو إذا كانت تالفة، ولمسح ملصقها</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

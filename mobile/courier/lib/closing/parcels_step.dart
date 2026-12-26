@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../day/day_header.dart';
 import '../day/day_sync.dart';
 import '../day/work_day.dart';
+import '../help/which_stop.dart';
 import '../store/phone_store.dart';
 
 /// كل شحنة معه: مسحها فتبقى، أو تعود إلى المخزن، أو لا يجدها
@@ -31,7 +33,7 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
     final number = await showSheet<String>(
       context,
       title: 'أي شحنة لا تجدها؟',
-      child: _WhichIsMissing(_day.toShow),
+      child: WhichStop(_day.toShow),
     );
     if (number == null) return;
     await _change(
@@ -69,6 +71,7 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
     return AppScreen(
       title: 'إقفال اليوم',
       subtitle: '1 من 2: الشحنات',
+      actions: [DayDownload(widget.day.server.courierId)],
       onRefresh: ref.read(daySyncProvider.notifier).now,
       footer: [
         ?failureNotice,
@@ -221,26 +224,6 @@ class _Unanswered extends StatelessWidget {
         LineRow(title: stop.name, note: stop.area, onTap: () => context.go('/day/${stop.number}')),
       const Text('إذا زرتها افتحها وسجّل ما حدث. وما لم تزره لا يُحسب زيارة.'),
       AppButton('لم أصل إليها', kind: ButtonKind.brand, onPressed: onNotReached),
-    ],
-  );
-}
-
-class _WhichIsMissing extends StatelessWidget {
-  const _WhichIsMissing(this.stops);
-  final List<WorkStop> stops;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 10,
-    children: [
-      const Text('تُفتح لها قضية بحث باسمك. ابحث في المركبة أولاً.'),
-      for (final stop in stops)
-        AppButton(
-          [stop.name, stop.area].join('، '),
-          kind: ButtonKind.plain,
-          onPressed: () => Navigator.of(context).pop(stop.number),
-        ),
     ],
   );
 }

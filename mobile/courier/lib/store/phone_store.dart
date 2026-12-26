@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import 'kept_reports.dart';
 import 'open_store.dart';
 
 part 'phone_store.g.dart';
@@ -77,7 +78,7 @@ class Photos extends Table {
 }
 
 /// كل ما يحمله الهاتف. النتيجة تُحفظ هنا أولاً، فلا تضيع مهما حدث للاتصال
-@DriftDatabase(tables: [Accounts, Days, Results, Photos])
+@DriftDatabase(tables: [Accounts, Days, Results, Photos, Reports])
 class PhoneStore extends _$PhoneStore {
   PhoneStore([QueryExecutor? opened]) : super(opened ?? openPhoneStore());
 

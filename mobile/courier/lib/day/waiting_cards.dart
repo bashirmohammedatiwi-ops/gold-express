@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../help/my_report.dart';
+import '../help/report_status.dart';
 import '../store/phone_store.dart';
 import 'day_sync.dart';
 import 'work_day.dart';
 
 /// ما يحتاجه الآن فوق القائمة: ما رُفض، ثم ما تغير، ثم طلبات المبلغ
 List<Widget> waitingCards(WorkDay day) => [
+  if (day.reports.where((one) => one.isUrgent).firstOrNull case final report?) _ReportCard(report),
   for (final result in day.results)
     if (result.outcome == ResultOutcome.again || result.outcome == ResultOutcome.supervisor)
       _RefusedCard(result),
@@ -46,6 +49,21 @@ Widget _amountCard(WorkStop stop, CourierStopAskedAmount asked) {
         : '${stop.name}، ${stop.area}. اضغط لتكمل الزيارة نفسها',
     tone: tone,
     dueAt: isWaiting ? asked.dueAt : null,
+  );
+}
+
+/// آخر خطر أو عطل بلّغ عنه، ورد الفرع عليه
+class _ReportCard extends StatelessWidget {
+  const _ReportCard(this.report);
+  final MyReport report;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    tone: report.answer == null ? CardTone.waiting : CardTone.good,
+    children: [
+      Text(report.kind.label, style: Texts.small),
+      ReportStatus(report),
+    ],
   );
 }
 
