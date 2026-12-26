@@ -32,6 +32,7 @@ jobs:
       - run: pnpm unused
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm --filter @dahab/api sweep
       - run: pnpm --filter @dahab/web exec playwright install --with-deps chromium-headless-shell
       - run: pnpm test:e2e
 

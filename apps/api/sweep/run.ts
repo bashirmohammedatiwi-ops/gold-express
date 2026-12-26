@@ -1,0 +1,29 @@
+/**
+ * يطرق كل مسار في السيرفر كما يطرقه غريب، ومن لا يملك صلاحيته، ومن يعمل في مكان آخر، ومن يريد
+ * إسقاطه. يبني شركة تجريبية على قاعدة وحدها، فلا يمس غيرها. يفشل إذا وجد باباً مفتوحاً.
+ */
+import { app, owner } from "./company.ts";
+import { hostile, lists, outsiders, type Result, strangers, withoutPermission } from "./probes.ts";
+
+const PROBES: Record<string, () => Promise<Result>> = {
+  "بلا دخول أو من باب آخر": strangers,
+  "بلا صلاحية": withoutPermission,
+  "قوائم من مكان آخر": lists,
+  "رقم ليس له": outsiders,
+  "طلب مؤذٍ": hostile,
+};
+const only = process.argv[2];
+let isClean = true;
+for (const [name, probe] of Object.entries(PROBES)) {
+  if (only && !name.includes(only)) continue;
+  const started = performance.now();
+  const { tried, findings, unclear } = await probe();
+  const seconds = Math.round((performance.now() - started) / 1000);
+  console.log(`\n${name}: جُرّب ${tried}، وُجد ${findings.length}، في ${seconds} ث`);
+  for (const { probe: who, path, what } of findings) console.log(`  ✗ ${who} | ${path} | ${what}`);
+  for (const one of unclear) console.log(`  ? ${one}`);
+  if (findings.length > 0) isClean = false;
+}
+await app.close();
+await owner.end();
+process.exit(isClean ? 0 : 1);
