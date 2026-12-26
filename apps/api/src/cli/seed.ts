@@ -20,6 +20,7 @@ import { addMerchantTeams } from "./demo/merchant-teams.ts";
 import { addMoneyHistory } from "./demo/money-history.ts";
 import { addMoneyScenes } from "./demo/money-scenes.ts";
 import { DemoParcels } from "./demo/parcels.ts";
+import { addPartnerScene } from "./demo/partner-scene.ts";
 import { addPickupCheckScene } from "./demo/pickup-check-scene.ts";
 import { addProblemScenes } from "./demo/problem-scenes.ts";
 import { addReportScene } from "./demo/report-scene.ts";
@@ -71,6 +72,7 @@ await addHelpScenes(db, photos, company, merchantIds);
 await addCustomerScenes(db, first.id, mainStore.id, company);
 await addAppScene(parcels, mine);
 await addPickupCheckScene(db, photos, company, parcels);
+await addPartnerScene(db, company, agreed);
 await addReportScene(db, parcels.courier);
 await addCourierScene(db, company, parcels, merchantIds.at(-1) ?? first.id, PASSWORD);
 

@@ -30,7 +30,7 @@ export function MerchantAgreements({ merchant }: { merchant: Merchant }) {
       <ListState
         query={query}
         empty={agreements.length === 0}
-        emptyText="لا اتفاق معه، فشحناته على قائمته أو السعر العام."
+        emptyText="لا اتفاق معه، فشحناته على قائمته أو السعر العام. ومن فتح شريك حسابه فعلى سعر الشريك."
       />
       <LoadMore query={query} />
     </Panel>

@@ -49,6 +49,7 @@ export const dueSchema = z.object({
   at: z.string(),
   kind: z.enum(DUE_KINDS),
   number: z.string(),
+  merchantId: z.number().int(),
   /** لمن هي في كشف شريك. null لمن يستلم ماله بنفسه */
   merchantName: z.string().nullable(),
   recipientName: z.string().nullable(),

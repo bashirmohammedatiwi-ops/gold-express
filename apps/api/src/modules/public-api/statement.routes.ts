@@ -84,9 +84,10 @@ export function statementRoutes(v1: App, liveOnly: ApiGuard, db: Db, money: OwnM
     const numbers = items.map(({ number }) => number);
     const references = await db.asMember(member, (tx) => referencesOf(tx, numbers));
     return {
-      items: items.map(({ id: line, at, kind, number, cash, fee, amount }) => ({
+      items: items.map(({ id: line, merchantId, at, kind, number, cash, fee, amount }) => ({
         ...{ id: line, at, kind, number, fee, amount },
         kind_text: OWN_DUE_LABELS[kind],
+        merchant_id: merchantId,
         reference: references.get(number) ?? null,
         collected: cash,
       })),

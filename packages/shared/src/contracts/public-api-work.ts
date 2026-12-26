@@ -171,6 +171,8 @@ export const apiStatementLinesSchema = pageOf(
     at: moment,
     kind: z.enum(DUE_KINDS),
     kind_text: z.string(),
+    /** صاحب الشحنة. في كشف الشريك شحنات تجاره */
+    merchant_id: id,
     number: z.string(),
     reference: z.string().nullable(),
     collected: sum,

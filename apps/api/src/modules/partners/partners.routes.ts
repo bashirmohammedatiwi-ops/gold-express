@@ -1,11 +1,11 @@
 /** الشركاء: الإدارة تتفق معهم، وصاحب الحساب يجيب من يطلب العمل باسمه */
 import {
   idParam,
+  merchantPartnerSchema,
   partnerAnswerBody,
   partnerBody,
   partnerLinksQuery,
   partnerLinksSchema,
-  partnerSchema,
   payDirectlyBody,
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
@@ -26,18 +26,20 @@ export const partnersModule: Module = {
       "/api/merchants/:id/partner",
       {
         onRequest: allow("merchants.read"),
-        schema: { params: idParam, response: { 200: partnerSchema.nullable() } },
+        schema: { params: idParam, response: { 200: merchantPartnerSchema } },
       },
-      async (request) => partners.get(actorOf(request), request.params.id),
+      async (request) => ({ partner: await partners.get(actorOf(request), request.params.id) }),
     );
     app.put(
       "/api/merchants/:id/partner",
       {
         onRequest: manages,
-        schema: { params: idParam, body: partnerBody, response: { 200: partnerSchema.nullable() } },
+        schema: { params: idParam, body: partnerBody, response: { 200: merchantPartnerSchema } },
       },
-      async (request) =>
-        partners.save(actorOf(request), request.params.id, request.body, metaOf(request)),
+      async (request) => {
+        const { params, body } = request;
+        return { partner: await partners.save(actorOf(request), params.id, body, metaOf(request)) };
+      },
     );
     app.get(
       "/api/merchants/:id/partner/merchants",

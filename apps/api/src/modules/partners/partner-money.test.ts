@@ -1,11 +1,12 @@
 import {
   type ApiMerchant,
+  type ApiStatementLines,
   type MerchantBalance,
+  type MerchantPartner,
   type NewKey,
   type OwnDueList,
   type OwnMoney,
   PARTNER_LIMITS,
-  type Partner,
   type PartnerLink,
   type Payable,
   type PayoutDetail,
@@ -47,7 +48,7 @@ beforeEach(async () => {
 afterAll(() => a.b.close());
 
 const save = (over: object = {}) =>
-  a.b.must<Partner>(a.b.cookies.admin, "PUT", `/api/merchants/${partner}/partner`, {
+  a.b.must<MerchantPartner>(a.b.cookies.admin, "PUT", `/api/merchants/${partner}/partner`, {
     ...{ pays: "partner", requestsPerMinute: PARTNER_LIMITS.requestsPerMinute, isActive: true },
     ...over,
   });
@@ -142,6 +143,12 @@ describe("مال تجار الشريك مجمعاً", () => {
     });
     const { items } = await a.owner.must<OwnDueList>("GET", "dues");
     expect(items.map(({ merchantName }) => merchantName)).toEqual(["متجر SHOP-2", "متجر SHOP-1"]);
+    // ونظامه يوزع الكشف على تجاره
+    const payout = (await ask(partner)).json<PayoutDetail>();
+    const path = `statements/${payout.id}/lines`;
+    const books = (await a.newKey({ work: "accounts" })).secret;
+    const lines = await a.call<ApiStatementLines>("GET", path, undefined, books);
+    expect(lines.body.items).toMatchObject([{ merchant_id: second }, { merchant_id: first }]);
   });
 
   test("الإدارة تعيد لتاجر ماله مباشرة، ما لم يُدفع وما يأتي. ولا وللشريك كشف مفتوح", async () => {
@@ -173,9 +180,11 @@ describe("إعداد الشريك", () => {
     const path = `/api/merchants/${partner}/partner`;
     const body = { pays: "merchant", requestsPerMinute: 600, isActive: true };
     expect((await a.b.call(a.b.cookies.manager, "PUT", path, body)).statusCode).toBe(403);
-    expect(await save({ isActive: false })).toMatchObject({ isActive: false, merchants: 2 });
+    expect(await save({ isActive: false })).toMatchObject({
+      partner: { isActive: false, merchants: 2 },
+    });
     expect((await a.call("GET", "merchants", undefined, key)).status).toBe(403);
-    expect(await save()).toMatchObject({ isActive: true, waiting: 0 });
+    expect(await save()).toMatchObject({ partner: { isActive: true, waiting: 0 } });
     expect((await a.call("GET", "merchants", undefined, key)).status).toBe(200);
   });
 

@@ -65,6 +65,9 @@ export const partnerSchema = partnerBody.extend({
   waiting: z.number().int(),
 });
 export type Partner = z.infer<typeof partnerSchema>;
+/** null لتاجر ليس شريكاً، وهم الأغلب */
+export const merchantPartnerSchema = z.object({ partner: partnerSchema.nullable() });
+export type MerchantPartner = z.infer<typeof merchantPartnerSchema>;
 
 export const partnerLinksQuery = z.object({ cursor: idText.optional() });
 export const partnerLinksSchema = z.object({

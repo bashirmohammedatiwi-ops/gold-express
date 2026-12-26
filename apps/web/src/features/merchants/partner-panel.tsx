@@ -39,7 +39,7 @@ const TONES: Record<PartnerLinkStatus, Tone> = {
 /** حساب منصة يعمل نظامها باسم تجارها. أغلب التجار ليسوا كذلك، فلا يظهر إلا لمن يفتحه */
 export function PartnerPanel({ merchant }: { merchant: MerchantFile }) {
   const manages = can(useMe(), "partners.write");
-  const { data: partner } = useQuery(partnerQuery(merchant.id));
+  const partner = useQuery(partnerQuery(merchant.id)).data?.partner;
   const [editing, setEditing] = useState(false);
   if (partner === undefined || (partner === null && !manages)) return null;
   const dialog = editing && (
@@ -105,7 +105,9 @@ function PartnerMerchants({ partnerId }: { partnerId: number }) {
   const links = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <>
-      <DownloadButton name="partner-merchants" filters={{ id: partnerId }} />
+      <div>
+        <DownloadButton name="partner-merchants" filters={{ id: partnerId }} />
+      </div>
       {links.length > 0 && (
         <Table head={["التاجر", "رقمه عند الشريك", "يستلم ماله", "منذ", "الحالة"]}>
           {links.map((link) => (

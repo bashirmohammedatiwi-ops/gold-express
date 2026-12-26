@@ -1668,12 +1668,13 @@ class OwnMoney {
 }
 
 class OwnDue {
-  const OwnDue({required this.id, required this.at, required this.kind, required this.number, required this.merchantName, required this.recipientName, required this.cash, required this.fee, required this.amount, required this.place});
+  const OwnDue({required this.id, required this.at, required this.kind, required this.number, required this.merchantId, required this.merchantName, required this.recipientName, required this.cash, required this.fee, required this.amount, required this.place});
   factory OwnDue.fromJson(Map<String, dynamic> json) => OwnDue(
     id: (json['id'] as num).toInt(),
     at: json['at'] as String,
     kind: DueKind.of(json['kind'] as String),
     number: json['number'] as String,
+    merchantId: (json['merchantId'] as num).toInt(),
     merchantName: json['merchantName'] == null ? null : json['merchantName'] as String,
     recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
     cash: (json['cash'] as num).toInt(),
@@ -1685,6 +1686,7 @@ class OwnDue {
   final String at;
   final DueKind kind;
   final String number;
+  final int merchantId;
   final String? merchantName;
   final String? recipientName;
   final int cash;

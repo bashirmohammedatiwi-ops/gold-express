@@ -13,8 +13,8 @@ import type {
   MerchantKey,
   MerchantList,
   MerchantMember,
+  MerchantPartner,
   Overview,
-  Partner,
   PartnerLink,
   PhoneClash,
   Price,
@@ -157,7 +157,7 @@ export const merchantKeysQuery = (id: number) =>
 export const partnerQuery = (merchantId: number) =>
   queryOptions({
     queryKey: ["merchant", merchantId, "partner"],
-    queryFn: () => api<Partner | null>(`/merchants/${merchantId}/partner`),
+    queryFn: () => api<MerchantPartner>(`/merchants/${merchantId}/partner`),
   });
 export const partnerLinksQuery = (merchantId: number) =>
   listQuery<PartnerLink>(`merchants/${merchantId}/partner/merchants`, {});

@@ -121,6 +121,7 @@ export async function duesWhere(
       at: due.at.toISOString(),
       kind: due.kind,
       number: numbers.get(due.shipmentId) ?? "",
+      merchantId: due.merchantId,
       merchantName: names.get(due.merchantId) ?? null,
       recipientName,
       cash: hidden ? null : due.cash,

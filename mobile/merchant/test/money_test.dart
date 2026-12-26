@@ -108,7 +108,7 @@ void main() {
         {
           ...{'id': 1, 'at': '2026-12-25T09:00:00Z', 'kind': 'delivery', 'number': '260000001'},
           ...{'recipientName': 'مريم حسن', 'cash': 50000, 'fee': 5000, 'amount': 45000},
-          ...{'place': 'paid', 'merchantName': 'متجر الياسمين'},
+          ...{'place': 'paid', 'merchantId': 8, 'merchantName': 'متجر الياسمين'},
         },
       ]),
     });
@@ -184,7 +184,7 @@ void main() {
           ...{'id': 1, 'at': '2026-12-25T09:00:00Z', 'kind': 'delivery', 'number': '260000001'},
           ...{'recipientName': 'مريم حسن', 'cash': 50000, 'fee': 5000, 'amount': 45000},
           'place': 'paid',
-          'merchantName': null,
+          ...{'merchantId': 1, 'merchantName': null},
         },
       ]),
     });
