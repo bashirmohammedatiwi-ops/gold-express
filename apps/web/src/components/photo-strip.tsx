@@ -1,0 +1,57 @@
+"use client";
+
+import type { Photo } from "@dahab/shared";
+import { useState } from "react";
+import { formatMoment } from "@/lib/format";
+import { Dialog } from "./ui";
+
+const addressOf = ({ id }: Photo, size: "small" | "full") => `/api/photos/${id}?size=${size}`;
+
+/** متى التُقطت، فصورة قديمة ليست دليلاً على اليوم */
+const whenOf = ({ takenAt, sentAt }: Photo) =>
+  takenAt
+    ? `التُقطت ${formatMoment(takenAt)}`
+    : `من صور الهاتف، ولا يُعرف متى التُقطت. وصلت ${formatMoment(sentAt)}`;
+
+/** صور صغيرة في صف، والضغط على واحدة يفتحها كبيرة */
+export function PhotoStrip({ photos }: { photos: Photo[] }) {
+  const [opened, setOpened] = useState<number>();
+  const photo = opened === undefined ? undefined : photos[opened];
+  if (photos.length === 0) return null;
+  return (
+    <>
+      <ul aria-label="الصور" className="flex flex-wrap gap-3">
+        {photos.map((one, index) => (
+          <li key={one.id}>
+            <button
+              type="button"
+              className="block size-24 overflow-hidden rounded-control border border-line bg-sand"
+              onClick={() => setOpened(index)}
+            >
+              {/* biome-ignore lint/performance/noImgElement: صورة خاصة تحتاج الجلسة، ومصغّرة من السيرفر */}
+              <img
+                src={addressOf(one, "small")}
+                alt={`الصورة ${index + 1}`}
+                className="size-full object-cover"
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {photo && opened !== undefined && (
+        <Dialog
+          title={`الصورة ${opened + 1} من ${photos.length}`}
+          description={whenOf(photo)}
+          onClose={() => setOpened(undefined)}
+        >
+          {/* biome-ignore lint/performance/noImgElement: صورة خاصة تحتاج الجلسة */}
+          <img
+            src={addressOf(photo, "full")}
+            alt={`الصورة ${opened + 1}`}
+            className="h-[60dvh] w-full rounded-control bg-sand object-contain"
+          />
+        </Dialog>
+      )}
+    </>
+  );
+}

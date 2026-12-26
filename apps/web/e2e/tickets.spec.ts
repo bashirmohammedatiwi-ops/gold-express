@@ -1,7 +1,31 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { enterPassword, MANAGER, SUPPORT_PHONE, shot } from "./helpers.ts";
 
 test.describe.configure({ mode: "serial" });
+
+test("بلاغ التاجر عن بضاعة تالفة تظهر صوره في التذكرة وفي قضيتها", async ({ page }) => {
+  await enterPassword(page, SUPPORT_PHONE);
+  await expect(page).toHaveURL(/follow-ups\/task$/);
+  await page.goto("/tickets?view=in_case");
+  await page.getByRole("link", { name: /تالفة.*أزياء ليان/ }).click();
+  await expect(page.getByText(/العلبة مفتوحة/).first()).toBeVisible();
+  const thumbs = page.getByRole("list", { name: "الصور" }).getByRole("img");
+  await expect(thumbs).toHaveCount(2);
+  const isShown = (image: Locator) =>
+    image.evaluate((one) => (one as HTMLImageElement).naturalWidth > 0);
+  await expect.poll(() => isShown(thumbs.first())).toBe(true);
+  await shot(page, "ticket-photos");
+  await page.getByRole("button", { name: "الصورة 1" }).click();
+  await expect(page.getByRole("dialog")).toContainText(/التُقطت/);
+  await expect.poll(() => isShown(page.getByRole("dialog").getByRole("img"))).toBe(true);
+  await shot(page, "ticket-photo-open");
+  await page.getByRole("button", { name: "إغلاق" }).click();
+  await page.getByText("التفاصيل وما قيل").click();
+  await page.getByRole("link", { name: /^\d+$/ }).last().click();
+  await expect(page).toHaveURL(/\/cases\/\d+$/);
+  await expect(page.getByRole("list", { name: "الصور" }).getByRole("img")).toHaveCount(2);
+  await shot(page, "case-photos");
+});
 
 test.describe("موظف الدعم", () => {
   test.beforeEach(async ({ page }) => {

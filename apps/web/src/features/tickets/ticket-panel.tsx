@@ -4,6 +4,7 @@ import { TICKET_ASKERS, type TicketDetail, type TicketStep } from "@dahab/shared
 import clsx from "clsx";
 import { Clock, Phone } from "lucide-react";
 import { useState } from "react";
+import { PhotoStrip } from "@/components/photo-strip";
 import { Button, ButtonLink, FormError, More, TextArea, WorkPanel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatMoment } from "@/lib/format";
@@ -84,6 +85,7 @@ export function TicketPanel({
     >
       <Heading ticket={ticket} />
       <p className="text-lg wrap-anywhere sm:text-xl">«{ticket.text}»</p>
+      <PhotoStrip photos={ticket.photos} />
       <LastWord ticket={ticket} />
       {!ticket.closedAt && steps.length > 0 && <AskerPhone id={id} masked={ticket.phone} />}
       {answers && (

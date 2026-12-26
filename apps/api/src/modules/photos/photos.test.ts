@@ -170,8 +170,22 @@ describe("مع البلاغ", () => {
     expect(ticket.photos.map(({ id }) => id)).toEqual(photoIds);
     const seen = await ticketSeen(support, ticket.id);
     expect(seen.photos.map(({ id }) => id)).toEqual(photoIds);
+    expect(seen.opensCase).toBe(true);
     const file = await w.must<CaseDetail>(w.cookies.admin, "GET", `/api/cases/${seen.caseId}`);
     expect(file.photos.map(({ id }) => id)).toEqual(photoIds);
+  });
+
+  test("قضية في فرع آخر: يعرف رقمها ولا يفتحها، وصور تذكرته تبقى له", async () => {
+    const { ticket, photoIds } = await damaged();
+    const { caseId } = await ticketSeen(support, ticket.id);
+    await w.owner.query("update cases set branch_id = $1, other_branch_id = null where id = $2", [
+      w.mosul.id,
+      caseId,
+    ]);
+    expect(await ticketSeen(support, ticket.id)).toMatchObject({ caseId, opensCase: false });
+    expect((await ticketSeen(w.cookies.admin, ticket.id)).opensCase).toBe(true);
+    expect(await seenBy(support, photoIds[0] ?? 0)).toBe(200);
+    expect(await seenBy(elsewhere, photoIds[0] ?? 0)).toBe(200);
   });
 
   test("طلب سألناه عنه: يرد بصورة، ثم يصير قضية ومعه صورته", async () => {

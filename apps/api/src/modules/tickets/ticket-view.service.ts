@@ -12,12 +12,13 @@ import {
 import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { merchants, shipments, ticketEvents, tickets } from "../../db/schema/index.ts";
+import { cases, merchants, shipments, ticketEvents, tickets } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { findPerson } from "../../lib/people.ts";
 import { branchNameOf } from "../../lib/scope.ts";
+import { casesInScope } from "../cases/case-rules.ts";
 import { photosOf } from "../photos/photo-links.ts";
 import type { TicketRow } from "./ticket-file.ts";
 import { stepsFor, ticketsInScope } from "./ticket-rules.ts";
@@ -216,6 +217,7 @@ async function detailOf(tx: Tx, actor: Actor, id: number): Promise<TicketDetail>
     merchantName: await merchantName(tx, row),
     about: await personIn(tx, row),
     openedByName: row.openedByName,
+    opensCase: await opensCase(tx, actor, row),
     payoutId: row.payoutId,
     outcome: row.outcome,
     phone: maskPhone(row.phone),
@@ -225,6 +227,9 @@ async function detailOf(tx: Tx, actor: Actor, id: number): Promise<TicketDetail>
     steps: stepsFor(actor, row),
   };
 }
+
+const opensCase = async (tx: Tx, actor: Actor, { caseId }: TicketRow): Promise<boolean> =>
+  caseId !== null && (await tx.$count(cases, and(casesInScope(actor), eq(cases.id, caseId)))) > 0;
 
 async function personIn(tx: Tx, { aboutId }: TicketRow): Promise<TicketDetail["about"]> {
   if (aboutId === null) return null;

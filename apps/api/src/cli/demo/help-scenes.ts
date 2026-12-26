@@ -3,17 +3,21 @@ import { and, asc, desc, eq, notExists, type SQL } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { cases, merchantMembers, shipments } from "../../db/schema/index.ts";
 import { Events } from "../../lib/events.ts";
+import type { FileStore } from "../../lib/file-store.ts";
 import { CaseStepsService } from "../../modules/cases/case-steps.service.ts";
 import { CompensationsService } from "../../modules/compensations/compensations.service.ts";
 import { OwnTicketsService } from "../../modules/merchant-help/own-tickets.service.ts";
 import { loadMember } from "../../modules/merchant-team/places.ts";
+import { PhotosService } from "../../modules/photos/photos.service.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { TicketStepsService } from "../../modules/tickets/ticket-steps.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import { brokenBox } from "./photos.ts";
 
 export async function addHelpScenes(
   db: Db,
+  photoStore: FileStore,
   { people, najaf }: DemoCompany,
   [mine]: number[],
 ): Promise<void> {
@@ -84,4 +88,47 @@ export async function addHelpScenes(
   );
   const answer = "مع المندوب الآن، وتصل قبل المساء.";
   await new TicketStepsService(db).step(support, ticket.id, { step: "solve", note: answer }, META);
+  await reportDamaged(db, photoStore, { merchantId: mine, branchId: najaf.id });
+}
+
+/** مطالبة من صاحب المتجر ومعها صورتاها */
+async function reportDamaged(
+  db: Db,
+  store: FileStore,
+  { merchantId, branchId }: { merchantId: number; branchId: number },
+): Promise<void> {
+  const { owner, number } = await db.asSystem(async (tx) => {
+    const [first] = await tx
+      .select({ id: merchantMembers.id })
+      .from(merchantMembers)
+      .where(and(eq(merchantMembers.merchantId, merchantId), eq(merchantMembers.job, "owner")));
+    const owner = first && (await loadMember(tx, first.id));
+    const [shipment] = await tx
+      .select({ number: shipments.number })
+      .from(shipments)
+      .where(
+        and(
+          eq(shipments.merchantId, merchantId),
+          eq(shipments.status, "delivered"),
+          eq(shipments.currentBranchId, branchId),
+          notExists(tx.select().from(cases).where(eq(cases.shipmentId, shipments.id))),
+        ),
+      )
+      .orderBy(desc(shipments.id))
+      .limit(1);
+    if (!owner || !shipment) throw new Error("no shipment for the demo photos");
+    return { owner, number: shipment.number };
+  });
+  const photos = new PhotosService(db, store);
+  const box = await photos.receive(owner, await brokenBox("#e8e2d0"), new Date().toISOString());
+  const piece = await photos.receive(owner, await brokenBox("#8a5f36"), undefined);
+  await new OwnTicketsService(db).report(
+    owner,
+    {
+      ...{ requestId: crypto.randomUUID(), problem: "damaged", number, payoutId: null },
+      ...{ isCourier: false, text: "العلبة مفتوحة والجهاز مكسور من طرفه" },
+      photoIds: [box.id, piece.id],
+    },
+    META,
+  );
 }

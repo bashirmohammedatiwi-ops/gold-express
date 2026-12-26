@@ -37,7 +37,11 @@ export function TicketFacts({ ticket }: { ticket: TicketDetail }) {
         ...line("الشكوى على", ticket.about?.name),
         ...line("الفرع", ticket.branchName ?? ESCALATION_LEVELS.at(-1)),
         ...line("الكشف", payoutId && link(`/payouts?id=${payoutId}`, payoutId)),
-        ...line("القضية", caseId && link(`/cases/${caseId}`, caseId)),
+        ...line(
+          "القضية",
+          caseId &&
+            (ticket.opensCase ? link(`/cases/${caseId}`, caseId) : `${caseId}، يعمل عليها فرع آخر`),
+        ),
         ...line("وصلت من", `${TICKET_CHANNELS[ticket.channel]}، ${formatMoment(ticket.openedAt)}`),
         ...line("سجلها", ticket.openedByName),
         ...line("تقييمه", rating && TICKET_RATINGS[rating]),

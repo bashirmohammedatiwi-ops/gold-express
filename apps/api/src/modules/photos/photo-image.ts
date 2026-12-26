@@ -23,15 +23,15 @@ export interface PreparedPhoto {
 }
 
 export async function preparePhoto(sent: Buffer): Promise<PreparedPhoto> {
-  const fit = async (side: number) =>
-    sharp(sent, { limitInputPixels: MOST_PIXELS })
+  const fit = async (from: Buffer, side: number) =>
+    sharp(from, { limitInputPixels: MOST_PIXELS })
       .autoOrient()
       .resize({ width: side, height: side, fit: "inside", withoutEnlargement: true })
       .webp({ quality: QUALITY })
       .toBuffer({ resolveWithObject: true });
   try {
-    const full = await fit(PHOTO_LIMITS.longestSide);
-    const small = await fit(PHOTO_LIMITS.smallSide);
+    const full = await fit(sent, PHOTO_LIMITS.longestSide);
+    const small = await fit(full.data, PHOTO_LIMITS.smallSide);
     const { width, height } = full.info;
     return { full: full.data, small: small.data, width, height };
   } catch {

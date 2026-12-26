@@ -152,6 +152,8 @@ export const ticketDetailSchema = ticketSchema.extend({
   /** من عليه الشكوى */
   about: casePersonSchema.nullable(),
   openedByName: z.string().nullable(),
+  /** القضية قد تكون في فرع آخر، فيعرف رقمها ولا يفتحها */
+  opensCase: z.boolean(),
   /** الكشف الذي يسأل عنه التاجر */
   payoutId: id.nullable(),
   outcome: z.enum(TICKET_OUTCOME_CODES).nullable(),

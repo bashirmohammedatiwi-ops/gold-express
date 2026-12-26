@@ -1,6 +1,8 @@
 /** بيانات وهمية للتجربة فقط. الأسماء والأرقام مخترعة */
 import { Client } from "pg";
+import { loadConfig } from "../config.ts";
 import { Db } from "../db/client.ts";
+import { FileStore } from "../lib/file-store.ts";
 import { addAgreements } from "./demo/agreements.ts";
 import { addAmountScenes } from "./demo/amount-scenes.ts";
 import { addCatalog, addStores } from "./demo/catalog.ts";
@@ -66,6 +68,7 @@ await addHandoverScenes(
 );
 await addHelpScenes(
   db,
+  new FileStore(loadConfig().PHOTOS_DIR),
   company,
   najafMerchants.map(({ id }) => id),
 );
