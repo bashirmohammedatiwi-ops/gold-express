@@ -1,0 +1,147 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+
+import 'contracts.g.dart';
+import 'session_cookies.dart';
+
+/// خطأ يفهمه المستخدم: رسالة السيرفر نفسها، أو أن الاتصال انقطع
+class ApiFailure implements Exception {
+  const ApiFailure(this.status, this.code, this.message, [this.fields = const {}]);
+
+  static const offline = ApiFailure(0, 'offline', 'تعذر الاتصال. تأكد من الإنترنت وحاول مرة ثانية');
+
+  final int status;
+  final String code;
+  final String message;
+
+  /// خطأ كل حقل باسمه، ويظهر تحته
+  final Map<String, String> fields;
+
+  @override
+  String toString() => message;
+}
+
+typedef Json = Map<String, dynamic>;
+
+class DownloadedFile {
+  const DownloadedFile(this.name, this.mimeType, this.bytes);
+  final String name;
+  final String mimeType;
+  final Uint8List bytes;
+}
+
+class Api {
+  Api({required this.address, http.Client? client, SessionCookies? cookies, this.onSignedOut})
+    : _client = client ?? http.Client(),
+      _cookies = cookies ?? SessionCookies();
+
+  static const _sessionEnded = 'unauthenticated';
+  static const _timeout = Duration(seconds: 25);
+
+  /// فارغ في المتصفح: السيرفر على العنوان نفسه
+  final String address;
+
+  /// السيرفر أنهى الجلسة: أُوقف الموظف، أو خرج من جهاز آخر
+  final void Function()? onSignedOut;
+  final http.Client _client;
+  final SessionCookies _cookies;
+
+  Future<Json> get(String path, [Map<String, Object?> query = const {}]) async =>
+      _object(await _send('GET', path, query: query));
+
+  /// من دخل الآن؟ null لمن لم يدخل، ولا يُعد ذلك خروجاً
+  Future<Json?> whoAmI(String path) async {
+    try {
+      return _object(await _send('GET', path, asksWho: true));
+    } on ApiFailure catch (failure) {
+      if (failure.code == _sessionEnded) return null;
+      rethrow;
+    }
+  }
+
+  Future<Json> post(String path, [Object body = const <String, Object?>{}]) async =>
+      _object(await _send('POST', path, body: body));
+
+  Future<Json> put(String path, Object body) async => _object(await _send('PUT', path, body: body));
+
+  Future<DownloadedFile> download(String path, Map<String, Object?> query) async {
+    final response = await _send('GET', path, query: query);
+    return DownloadedFile(
+      _fileName(response.headers['content-disposition'] ?? ''),
+      response.headers['content-type'] ?? 'application/octet-stream',
+      response.bodyBytes,
+    );
+  }
+
+  Future<http.Response> _send(
+    String method,
+    String path, {
+    Map<String, Object?> query = const {},
+    Object? body,
+    bool asksWho = false,
+  }) async {
+    final filters = {
+      for (final MapEntry(:key, :value) in query.entries)
+        if (value != null) key: '$value',
+    };
+    final url = Uri.parse('$address/api$path');
+    final request = http.Request(
+      method,
+      filters.isEmpty ? url : url.replace(queryParameters: filters),
+    );
+    request.headers.addAll(await _cookies.headers());
+    if (body != null) {
+      request.headers['content-type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    final http.Response response;
+    try {
+      response = await _client.send(request).then(http.Response.fromStream).timeout(_timeout);
+    } on Exception {
+      throw ApiFailure.offline;
+    }
+    await _cookies.keep(response.headersSplitValues['set-cookie'] ?? const []);
+    if (response.statusCode < 300) return response;
+    final failure = _failure(response);
+    if (failure.code == _sessionEnded && !asksWho) onSignedOut?.call();
+    throw failure;
+  }
+
+  static Json _object(http.Response response) =>
+      jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+
+  /// الوكيل أمام السيرفر قد يرد بصفحة ليست JSON عندما يتوقف السيرفر
+  static ApiFailure _failure(http.Response response) {
+    try {
+      final body = ErrorBody.fromJson(_object(response));
+      return ApiFailure(response.statusCode, body.code, body.message, body.fields ?? const {});
+    } on Object {
+      return ApiFailure.offline;
+    }
+  }
+
+  static String _fileName(String disposition) {
+    final encoded = RegExp(r"filename\*=UTF-8''([^;]+)").firstMatch(disposition)?.group(1);
+    return encoded == null ? 'file' : Uri.decodeComponent(encoded);
+  }
+}
+
+/// عنوان السيرفر يُحدد عند البناء: --dart-define=API=https://...
+const _address = String.fromEnvironment('API');
+
+/// يزيد كلما قال السيرفر إن الجلسة انتهت، فيسأل التطبيق من جديد من الداخل
+class SignedOut extends Notifier<int> {
+  @override
+  int build() => 0;
+  void again() => state++;
+}
+
+final signedOutProvider = NotifierProvider<SignedOut, int>(SignedOut.new);
+
+final apiProvider = Provider<Api>(
+  (ref) => Api(address: _address, onSignedOut: ref.read(signedOutProvider.notifier).again),
+);

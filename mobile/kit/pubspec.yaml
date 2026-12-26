@@ -1,0 +1,35 @@
+name: dahab_kit
+description: ما يشترك به تطبيق التاجر وتطبيق المندوب. الاتصال بالسيرفر، والشكل، والأجزاء.
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  flutter_secure_storage: ^11.2.0
+  http: ^1.7.0
+  lucide_icons_flutter: ^4.0.5
+  material_ui: ^1.14.0
+  share_plus: ^13.3.1
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+flutter:
+  assets:
+    - images/
+  fonts:
+    - family: IBM Plex Sans Arabic
+      fonts:
+        - asset: fonts/IBMPlexSansArabic-Regular.ttf
+        - asset: fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
+    - family: Alexandria
+      fonts:
+        - asset: fonts/Alexandria.ttf

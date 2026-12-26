@@ -1,0 +1,142 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'theme.dart';
+
+enum CardTone { plain, waiting, good }
+
+class AppCard extends StatelessWidget {
+  const AppCard({
+    super.key,
+    required this.children,
+    this.tone = CardTone.plain,
+    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+    this.spacing = 10,
+  });
+
+  /// أسطر بينها خط رفيع، كل سطر [LineRow]
+  factory AppCard.rows(List<Widget> rows, {Key? key}) => AppCard(
+    key: key,
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    spacing: 0,
+    children: [
+      for (final (index, row) in rows.indexed) ...[if (index > 0) const _Line(), row],
+    ],
+  );
+
+  final List<Widget> children;
+  final CardTone tone;
+  final EdgeInsets padding;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final (fill, edge) = switch (tone) {
+      CardTone.plain => (palette.panel, palette.panel),
+      CardTone.waiting => (palette.goldWash, Palette.gold),
+      CardTone.good => (palette.goodWash, palette.good),
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: Corners.card,
+        boxShadow: const [
+          BoxShadow(color: Color(0x14000000), offset: Offset(0, 1), blurRadius: 2),
+          BoxShadow(
+            color: Color(0x33000000),
+            offset: Offset(0, 12),
+            blurRadius: 24,
+            spreadRadius: -16,
+          ),
+        ],
+      ),
+      // Material هنا ليظهر أثر الضغط على الأسطر داخل البطاقة
+      child: Material(
+        color: fill,
+        shape: RoundedRectangleBorder(
+          borderRadius: Corners.card,
+          side: BorderSide(color: edge),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: spacing,
+            children: children,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Line extends StatelessWidget {
+  const _Line();
+  @override
+  Widget build(BuildContext context) =>
+      ColoredBox(color: context.palette.line, child: const SizedBox(height: 1));
+}
+
+/// سطر في بطاقة: علامته، ثم ما هو، ثم ما بجانبه. مع onTap يُفتح كله بضغطة
+class LineRow extends StatelessWidget {
+  const LineRow({
+    super.key,
+    required this.title,
+    this.label,
+    this.detail,
+    this.note,
+    this.mark,
+    this.aside,
+    this.onTap,
+  });
+
+  final String title;
+
+  /// اسم القيمة فوقها
+  final String? label;
+  final String? detail;
+  final String? note;
+  final Widget? mark;
+
+  /// غائب مع onTap يعني سهم الفتح
+  final Widget? aside;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Texts.small.copyWith(color: context.palette.muted);
+    final small = [
+      if (detail case final detail?) Text(detail, style: Texts.small),
+      if (note case final note?) Text(note, style: muted),
+    ];
+    final aside =
+        this.aside ?? (onTap == null ? null : const Icon(LucideIcons.chevronLeft, size: 22));
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          child: Row(
+            spacing: 13,
+            children: [
+              ?mark,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (label case final label?) Text(label, style: muted),
+                    Text(title, style: Texts.strong),
+                    ...small,
+                  ],
+                ),
+              ),
+              ?aside,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

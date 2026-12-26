@@ -1,0 +1,91 @@
+import 'dart:math';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../api.dart';
+import 'button.dart';
+import 'theme.dart';
+
+enum Tone { neutral, good, warn, bad }
+
+/// معيّن الحالة الصغير. بجانبه دائماً نص يقول الحالة نفسها
+class Dot extends StatelessWidget {
+  const Dot(this.tone, {super.key});
+  final Tone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final color = switch (tone) {
+      Tone.good => palette.good,
+      Tone.warn => Palette.gold,
+      Tone.bad => palette.bad,
+      Tone.neutral => palette.controlLine,
+    };
+    return Transform.rotate(
+      angle: pi / 4,
+      child: ColoredBox(color: color, child: const SizedBox.square(dimension: 9)),
+    );
+  }
+}
+
+class Notice extends StatelessWidget {
+  const Notice(this.text, {super.key, this.tone = Tone.neutral});
+  final String text;
+  final Tone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final (fill, color) = switch (tone) {
+      Tone.neutral => (palette.tint, palette.link),
+      Tone.good => (palette.goodWash, palette.good),
+      Tone.warn => (palette.goldWash, palette.goldText),
+      Tone.bad => (palette.badWash, palette.bad),
+    };
+    return Semantics(
+      liveRegion: tone == Tone.bad,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: fill, borderRadius: Corners.control),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Text(text, style: Texts.body.copyWith(color: color)),
+        ),
+      ),
+    );
+  }
+}
+
+/// ما يُقرأ من السيرفر: انتظار، أو خطأ معه إعادة، أو المحتوى
+class Loaded<T> extends StatelessWidget {
+  const Loaded(this.value, {super.key, required this.onRetry, required this.builder});
+
+  final AsyncValue<T> value;
+  final VoidCallback onRetry;
+  final Widget Function(T data) builder;
+
+  @override
+  Widget build(BuildContext context) => switch (value) {
+    // ما قُرئ من قبل يبقى ظاهراً أثناء التجديد
+    AsyncValue(:final value?) => builder(value),
+    AsyncValue(:final error?) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Column(
+        spacing: 14,
+        children: [
+          Text(error is ApiFailure ? error.message : 'حدث خطأ', textAlign: TextAlign.center),
+          AppButton('حاول مرة ثانية', kind: ButtonKind.plain, isSmall: true, onPressed: onRetry),
+        ],
+      ),
+    ),
+    _ => const Padding(
+      padding: EdgeInsets.symmetric(vertical: 64),
+      child: Center(child: CircularProgressIndicator()),
+    ),
+  };
+}
+
+void showToast(BuildContext context, String text) => ScaffoldMessenger.of(context)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(text, textAlign: TextAlign.center)));

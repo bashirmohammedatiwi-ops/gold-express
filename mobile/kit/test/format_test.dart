@@ -1,0 +1,40 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('الأرقام بفواصل', () {
+    expect(formatNumber(0), '0');
+    expect(formatNumber(999), '999');
+    expect(formatNumber(2150000), '2,150,000');
+  });
+
+  test('الوقت بتوقيت بغداد، ولو كان اليوم في لندن غيره', () {
+    final now = DateTime.utc(2026, 12, 25, 22);
+    expect(formatMoment('2026-12-25T21:05:00Z', now: now), 'اليوم 12:05 ص');
+    expect(formatMoment('2026-12-25T20:59:00Z', now: now), 'أمس 11:59 م');
+    expect(formatMoment('2026-12-26T21:00:00Z', now: now), 'غداً 12:00 ص');
+    expect(formatMoment('2025-01-02T09:00:00Z', now: now), '2 كانون الثاني 2025 12:00 م');
+  });
+
+  group('حقل الأرقام', () {
+    TextEditingValue type(String text, DigitsOnly rule, [int? at]) => rule.formatEditUpdate(
+      TextEditingValue.empty,
+      TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: at ?? text.length),
+      ),
+    );
+
+    test('يقبل اللوحة العربية وما نُسخ بفراغات، ولا يزيد على العدد', () {
+      expect(type('٠٧٧٠ ٥٥٥-٠١٤٢', const DigitsOnly(11)).text, '07705550142');
+      expect(type('077055501429', const DigitsOnly(11)).text, '07705550142');
+    });
+
+    test('المؤشر يبقى بعد الرقم نفسه حين تزيد الفواصل', () {
+      final typed = type('12500', const DigitsOnly(9, isGrouped: true), 3);
+      expect(typed.text, '12,500');
+      expect(typed.selection.end, 4);
+    });
+  });
+}
