@@ -22,11 +22,12 @@ const LIST: Omit<ParcelLine, "phone">[] = [
   { name: "سجاد ماجد", area: "حي الجامعة", address: "الفرع الأول", amount: 47_000 },
   { name: "تبارك علي", area: "حي الجامعة", address: "خلف السوق", amount: 30_000 },
 ];
-/** جهّزها تاجر يتصل بنا وطلب مندوباً، والطلب عنده */
+/** جهّزها تاجر يتصل بنا وطلب مندوباً، والطلب عنده. والأخيرة لا تُؤخذ بلا موافقة المدير */
 const READY: Pick<ParcelLine, "name" | "amount">[] = [
   { name: "نبأ حسن", amount: 35_000 },
   { name: "علي رعد", amount: 28_000 },
   { name: "شهد باسم", amount: 61_000 },
+  { name: "زينب وسام", amount: 1_350_000 },
 ];
 
 export async function addCourierScene(

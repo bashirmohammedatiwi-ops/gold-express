@@ -1,6 +1,12 @@
 import type { CourierAppDay, Handover } from "@dahab/shared";
 import { expect, test } from "@playwright/test";
-import { cashierCountsShort, merchantAgrees, storeReceives, supervisorCloses } from "./office.ts";
+import {
+  cashierCountsShort,
+  managerApproves,
+  merchantAgrees,
+  storeReceives,
+  supervisorCloses,
+} from "./office.ts";
 import { COURIER, deliveryCode, Phone } from "./phone.ts";
 
 const COURIER_APP = "http://localhost:3100/";
@@ -130,7 +136,7 @@ test("شيء مختلف: قسم منها بموافقة التاجر، ثم تا
   await courier.sees(/لم تُسلَّم 2$/);
 });
 
-test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويؤكده من عدّ معه، ثم يستلمه المخزن", async ({
+test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويصوّر الضعيفة والغالية، ثم يستلمها المخزن", async ({
   browser,
 }) => {
   const courier = await Phone.open(browser, COURIER, COURIER_APP, { hasCamera: true });
@@ -148,22 +154,43 @@ test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويؤك
 
   const id = Number(courier.page.url().split("/").at(-1));
   const taken: string[] = [];
-  for (const { number, recipientName } of (await readyAt(courier, id)).slice(0, 2)) {
+  const ready = await readyAt(courier, id);
+  for (const { number, recipientName } of ready.slice(0, 2)) {
     await courier.seesLabel(number);
     await courier.sees(`${taken.push(number)}: ${recipientName}`);
   }
   await courier.shot("courier-pickup-count");
-  await courier.tap(/^اكتفِ بـ2/);
+
+  await courier.choosesPhoto(/ضعيف؟ صوّره$/, "box.jpg");
+  await courier.sees(/^خارج العدد/);
+  await courier.shot("courier-pickup-weak");
+  await courier.tap("التاجر لا يستعمل التطبيق");
+  await courier.write("اسم من وافق", "أبو ليث");
+  await courier.tap("وافق أن تُرسل كما هي");
+  await courier.sees(/^اكتفِ بـ2/);
+
+  const dear = ready.at(-1)?.number ?? "";
+  await courier.seesLabel(dear);
+  await courier.sees("قيمتها 1,350,000");
+  await courier.choosesPhoto("صوّرها", "piece.jpg");
+  await courier.write("رقم الختم على الكيس", "004813");
+  await courier.shot("courier-pickup-value");
+  await courier.tap("أرسلها للمدير");
+  await courier.sees(/^ننتظر موافقة المدير/);
+  await courier.shot("courier-pickup-value-waits");
+  await managerApproves(dear);
+  taken.push(dear);
+  await courier.tap(/^اكتفِ بـ3/);
   await courier.sees("ننتظر تأكيد التاجر");
   await courier.shot("courier-pickup-waits");
   await courier.tap("التاجر لا يستعمل التطبيق");
   await courier.write("اسم من عدّ معك", "أبو ليث");
   await courier.shot("courier-pickup-name");
   await courier.tap("عدّ معي ووافق");
-  await courier.sees("أكد أبو ليث 2");
+  await courier.sees("أكد أبو ليث 3");
   await courier.shot("courier-pickup-done");
   await courier.tap("تم");
-  await courier.sees("معك 2 من التجار");
+  await courier.sees("معك 3 من التجار");
   await courier.shot("courier-merchants-taken");
   await storeReceives(taken);
 });

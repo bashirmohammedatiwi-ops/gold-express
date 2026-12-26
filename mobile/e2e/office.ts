@@ -1,6 +1,13 @@
 /** زميل المندوب أو التاجر على شاشة المكتب: يفعل ما ينتظره الهاتف، بلا متصفح ثانٍ */
 import { readFileSync } from "node:fs";
-import { type CashClosing, type CourierDay, notesOf } from "@dahab/shared";
+import {
+  type CashClosing,
+  type CourierDay,
+  type Handover,
+  notesOf,
+  type Pickup,
+  type ValueCheck,
+} from "@dahab/shared";
 import { type APIRequestContext, expect, request } from "@playwright/test";
 import { authenticatorCode } from "../../apps/web/e2e/totp.ts";
 import { MESSAGES_FILE, PASSWORD } from "./phone.ts";
@@ -9,6 +16,8 @@ const API = "http://localhost:4100/api";
 const SUPPORT = "07700000010";
 const SUPERVISOR = "07700000009";
 const CASHIER = "07700000007";
+const MANAGER = "07700000003";
+const OTHER_COURIER = "07790009001";
 const NAJAF = 7;
 
 class Desk {
@@ -23,7 +32,7 @@ class Desk {
     return desk;
   }
 
-  /** من يعدّ النقد يدخل برمز أيضاً */
+  /** المدير ومن يعدّ النقد يدخلان برمز أيضاً */
   static async withCode(phone: string): Promise<Desk> {
     const desk = await Desk.of(phone);
     const { secret } = await desk.post<{ secret: string }>("/auth/mfa/setup", {
@@ -37,6 +46,14 @@ class Desk {
     const response = await this.#request.post(`${API}${path}`, { data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
+  }
+  async sendPhoto(id: string, number: string): Promise<void> {
+    const response = await this.#request.put(`${API}/courier-app/photos/${id}`, {
+      params: { number, takenAt: new Date().toISOString() },
+      headers: { "content-type": "image/jpeg" },
+      data: readFileSync(new URL("photos/box.jpg", import.meta.url)),
+    });
+    expect(response.ok(), await response.text()).toBe(true);
   }
   async get<T>(path: string): Promise<T> {
     const response = await this.#request.get(`${API}${path}`);
@@ -70,6 +87,35 @@ export async function supervisorCloses(courierId: string): Promise<void> {
   }
   const kept = (await day()).held.filter(({ isShown, isKept }) => isShown || isKept).length;
   await supervisor.post(`/couriers/${courierId}/day/close`, { note: null, kept });
+}
+
+/** تصل صورة الغالية المدير، فيوافق أن يأخذها المندوب */
+export async function managerApproves(number: string): Promise<void> {
+  const manager = await Desk.withCode(MANAGER);
+  const check = async () =>
+    (await manager.get<ValueCheck[]>("/pickup-checks")).find((one) => one.number === number);
+  await expect.poll(async () => (await check())?.photo, { timeout: 20_000 }).toBeTruthy();
+  await manager.post(`/pickup-checks/${(await check())?.id}`, { agrees: true });
+}
+
+/** مندوب وصل المتجر الذي طلبه من تطبيقه، ومسح واحدة ورأى تغليفها ضعيفاً */
+export async function courierDoubtsPacking() {
+  const supervisor = await Desk.of(SUPERVISOR);
+  const { items } = await supervisor.get<{ items: Pickup[] }>("/pickups?view=open");
+  const asked = items.find(({ storeId }) => storeId !== null);
+  if (!asked) throw new Error("no pickup asked from a store");
+  const { merchantId, storeId } = asked;
+  const courier = await Desk.of(OTHER_COURIER);
+  const { id } = await courier.post<{ id: number }>("/handovers", { merchantId, storeId });
+  const [first] = (await courier.get<Handover>(`/handovers/${id}`)).left;
+  if (!first) throw new Error("nothing is ready in the store");
+  const { number } = first;
+  const scan = () => courier.post<Handover>(`/handovers/${id}/items`, { code: number });
+  await scan();
+  const photoId = crypto.randomUUID();
+  await courier.post(`/handovers/${id}/packing`, { number, photoId });
+  await courier.sendPhoto(photoId, number);
+  return { name: first.recipientName ?? number, scanAgain: scan };
 }
 
 /** ما جاء به المندوب من تاجر يدخل المخزن */

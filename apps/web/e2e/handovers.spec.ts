@@ -50,3 +50,20 @@ test("الراجع يخرج مع مندوب، ثم يستلمه تاجر بلا 
   await expect(page.getByText("أبو حسن، بلا تطبيق")).toBeVisible();
   await expect(page.getByRole("button", { name: "استلمه التاجر بلا تطبيق" })).toHaveCount(0);
 });
+
+test("شحنة غالية عند التاجر: يرى المدير صورتها وختمها، ويبقى قراره في صفحتها", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText(/قيمتها عالية|عالية القيمة/).first()).toBeVisible();
+  await page.goto("/pickups");
+  const waiting = page.getByRole("listitem").filter({ hasText: "ساعات الغري" });
+  await expect(waiting).toContainText("1,600,000");
+  await expect(waiting.getByRole("img")).toBeVisible();
+  await shot(page, "value-check");
+  const number = (await waiting.getByRole("link").textContent()) ?? "";
+  await waiting.getByRole("button", { name: "وافق على أخذها" }).click();
+  await expect(waiting).toHaveCount(0);
+  await page.goto(`/shipments/${number}`);
+  await expect(page.getByText("عند استلامها من التاجر")).toBeVisible();
+  await expect(page.getByText(/^وافق،/)).toBeVisible();
+  await shot(page, "shipment-pickup-check");
+});

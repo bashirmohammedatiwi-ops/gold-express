@@ -20,6 +20,7 @@ import { addMerchantTeams } from "./demo/merchant-teams.ts";
 import { addMoneyHistory } from "./demo/money-history.ts";
 import { addMoneyScenes } from "./demo/money-scenes.ts";
 import { DemoParcels } from "./demo/parcels.ts";
+import { addPickupCheckScene } from "./demo/pickup-check-scene.ts";
 import { addProblemScenes } from "./demo/problem-scenes.ts";
 import { addShipmentDays } from "./demo/shipment-days.ts";
 import { addTicketScenes } from "./demo/ticket-scenes.ts";
@@ -68,6 +69,7 @@ const photos = new FileStore(loadConfig().PHOTOS_DIR);
 await addHelpScenes(db, photos, company, merchantIds);
 await addCustomerScenes(db, first.id, mainStore.id, company);
 await addAppScene(parcels, mine);
+await addPickupCheckScene(db, photos, company, parcels);
 await addCourierScene(db, company, parcels, merchantIds.at(-1) ?? first.id, PASSWORD);
 
 await owner.end();

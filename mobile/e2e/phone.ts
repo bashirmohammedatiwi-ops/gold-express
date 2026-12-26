@@ -128,7 +128,7 @@ export class Phone {
   }
 
   /** المتصفح يفتح اختيار ملف مكان الكاميرا */
-  async choosesPhoto(button: string, file: string): Promise<void> {
+  async choosesPhoto(button: string | RegExp, file: string): Promise<void> {
     const choosing = this.page.waitForEvent("filechooser");
     await this.tap(button);
     await (await choosing).setFiles(resolve("photos", file));

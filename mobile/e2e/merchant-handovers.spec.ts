@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { courierDoubtsPacking } from "./office.ts";
 import { PACKER, Phone, STORE_MANAGER } from "./phone.ts";
 
 test("موظف التجهيز يؤكد العدد، ويستلم راجعاً فيه تالفة، ويطلب المندوب لما بقي", async ({
@@ -58,4 +59,15 @@ test("مدير المتجر يجد طلب المندوب في الرئيسية،
   await manager.tap(/الاستلام والتسليم/);
   await manager.sees(/ما أخذه المندوب: 6/);
   await manager.shot("handovers");
+});
+
+test("يسأله المندوب عن تغليف ضعيف، فيعيد تغليفها وتدخل عدده", async ({ browser }) => {
+  const { name, scanAgain } = await courierDoubtsPacking();
+  const packer = await Phone.signedIn(browser, PACKER);
+  await packer.sees("تغليف ضعيف");
+  await expect(packer.page.getByText(new RegExp(name))).toBeVisible();
+  await packer.shot("packing-asked");
+  await packer.tap("أعيد تغليفها");
+  await packer.sees("لا شيء ينتظرك الآن");
+  expect(await scanAgain()).toMatchObject({ count: 1, aside: [] });
 });
