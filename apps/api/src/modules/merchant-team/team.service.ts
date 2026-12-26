@@ -1,13 +1,8 @@
 /** صاحب الحساب ومن ينوب عنه يضيفون موظفيهم ويغيّرون عملهم ويوقفونهم */
 import {
   AUDIT_ACTIONS,
-  coversAccount,
-  DISCOUNT_PER_DAY,
-  DISCOUNT_PER_SHIPMENT,
   JOBS,
   jobsToGive,
-  type Membership,
-  MOST_MEMBERS,
   mayManage,
   memberCan,
   needsFreshCode,
@@ -17,27 +12,22 @@ import {
   type teamChangeBody,
   type teamLogQuery,
 } from "@dahab/shared";
-import { and, desc, eq, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { auditLog, merchantMemberStores, merchantMembers } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
-import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { AppError, forbidden, notFound } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
+import { assertRoom, type Planned, planFor, putStores } from "./member-plan.ts";
 import { endMemberSessions, storesSeenBy } from "./member-sessions.ts";
 import { askOnClash, assertPhoneFree } from "./phone-clash.ts";
 import type { PhoneCodes } from "./phone-codes.ts";
 import { inviteEnd } from "./places.ts";
 import { isShownTo, membershipOf, readTeam, type TeamRow, toTeamMember } from "./team-view.ts";
-
-type Work = Omit<z.output<typeof teamChangeBody>, "fullName" | "code">;
-type Planned = Membership & {
-  discountPerShipment: number;
-  discountPerDay: number;
-};
 
 const NOT_YOURS = "هذا الموظف يديره صاحب الحساب";
 
@@ -240,83 +230,6 @@ const asked = (member: Member, { phone, fullName }: { phone: string; fullName: s
   branchId: member.branchId,
   askedByName: member.fullName,
 });
-
-/** العمل المطلوب كما سيُحفظ، بعد التأكد أن هذا الشخص يستطيع أن يعطيه */
-async function planFor(
-  tx: Tx,
-  member: Member,
-  { job, powers, storeIds, onlyOwn, ...limits }: Work,
-  before: TeamRow | null,
-): Promise<Planned> {
-  const isSameJob = before?.row.job === job;
-  // تبديل العمل يعيد الصلاحيات والحدين إلى أصل العمل الجديد
-  const kept = isSameJob ? before.row : null;
-  const plan = {
-    job,
-    powers: [...new Set(powers ?? kept?.powers ?? JOBS[job].optional)],
-    onlyOwn,
-    discountPerShipment:
-      limits.discountPerShipment ?? kept?.discountPerShipment ?? DISCOUNT_PER_SHIPMENT,
-    discountPerDay: limits.discountPerDay ?? kept?.discountPerDay ?? DISCOUNT_PER_DAY,
-  };
-  const allStores = coversAccount(plan);
-  const planned: Planned = {
-    ...plan,
-    allStores,
-    storeIds: allStores ? [] : [...new Set(storeIds)],
-  };
-  const isOwner = memberCan(member, "account.own");
-  const isRaised =
-    plan.discountPerShipment !== (kept?.discountPerShipment ?? DISCOUNT_PER_SHIPMENT) ||
-    plan.discountPerDay !== (kept?.discountPerDay ?? DISCOUNT_PER_DAY);
-  if (!mayManage(member, planned) || (!isOwner && isRaised)) {
-    throw forbidden("هذا العمل أو هذه المتاجر يعطيها صاحب الحساب");
-  }
-  if (job === "accountant" && !plan.powers.includes("money.use")) {
-    throw invalidField("powers", "عمل المحاسب هو صلاحية المال نفسها");
-  }
-  if (!allStores) await assertStores(tx, member, planned.storeIds);
-  return planned;
-}
-
-/** تاجر بلا متاجر يعمل موظفوه على شحنات الحساب التي لا متجر لها */
-async function assertStores(tx: Tx, member: Member, storeIds: readonly number[]): Promise<void> {
-  const known = await storesSeenBy(tx, member);
-  if (known.length > 0 && storeIds.length === 0) throw invalidField("storeIds", "اختر متجراً");
-  if (!storeIds.every((id) => known.some((store) => store.id === id))) {
-    throw invalidField("storeIds", "المتجر غير موجود");
-  }
-}
-
-async function assertRoom(tx: Tx, merchantId: number): Promise<void> {
-  const count = await tx.$count(
-    merchantMembers,
-    and(
-      eq(merchantMembers.merchantId, merchantId),
-      ne(merchantMembers.job, "owner"),
-      isNull(merchantMembers.stoppedAt),
-    ),
-  );
-  if (count >= MOST_MEMBERS) {
-    throw new AppError(
-      409,
-      "team_full",
-      `وصل الفريق إلى ${MOST_MEMBERS} موظفاً. تواصل معنا لزيادته`,
-    );
-  }
-}
-
-async function putStores(
-  tx: Tx,
-  merchantId: number,
-  memberId: number,
-  storeIds: readonly number[],
-): Promise<void> {
-  if (storeIds.length === 0) return;
-  await tx
-    .insert(merchantMemberStores)
-    .values(storeIds.map((storeId) => ({ merchantId, memberId, storeId })));
-}
 
 async function find(tx: Tx, member: Member, id: number): Promise<TeamRow> {
   const found = (await readTeam(tx, member.merchantId)).find(({ row }) => row.id === id);
