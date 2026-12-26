@@ -20,12 +20,15 @@ import { useSave } from "@/lib/queries";
 export function OperationDialog({
   number,
   operation,
+  courierId,
   postponeUntil,
   onDone,
   onClose,
 }: {
   number: string;
   operation: Operation;
+  /** المندوب الذي تُسجل عنه. بدونه هي من عمل المستخدم نفسه */
+  courierId?: string | undefined;
   /** أبعد موعد يقبله الفرع، حيث يُعرف قبل الإرسال */
   postponeUntil?: string | null;
   onDone?: () => void;
@@ -44,7 +47,7 @@ export function OperationDialog({
         onSubmit={(event) => {
           const { note, ...fields } = formObject(event);
           save.mutate(
-            { requestId, operation, ...fields, ...(note ? { note } : {}) },
+            { requestId, operation, courierId, ...fields, ...(note ? { note } : {}) },
             {
               onSuccess: () => {
                 onDone?.();

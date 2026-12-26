@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { COURIER_PHONE, createShipment, MANAGER, openSection, PASSWORD, shot } from "./helpers.ts";
+import { COURIER_PHONE, createShipment, MANAGER, openSection, phoneOf, shot } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 
@@ -117,12 +117,7 @@ test("تسليم وصل من هاتف المندوب ولم تقبله الشح�
   baseURL,
 }) => {
   const number = await createShipment(page);
-  const origin = String(baseURL);
-  const phone = await playwright.request.newContext({
-    baseURL: origin,
-    extraHTTPHeaders: { origin },
-  });
-  await phone.post("/api/auth/login", { data: { phone: COURIER_PHONE, password: PASSWORD } });
+  const phone = await phoneOf(playwright, String(baseURL), COURIER_PHONE);
   const { courierId } = await (await phone.get("/api/courier-app/day")).json();
   const now = new Date().toISOString();
   const result = { requestId: crypto.randomUUID(), number, result: "deliver", collected: 25_000 };
@@ -146,11 +141,21 @@ test("يوم المندوب يُقفل بعد مسح ما يبقى معه", asyn
   await openSection(page, "تأكيد الإقفال");
   await page
     .getByRole("link", { name: /معه [1-9]/ })
+    // لم يوافق على قائمته بعد، فلا يُقفل يومه
+    .filter({ hasNotText: "حسين كاظم الجبوري" })
     .first()
     .click();
   await expect(page.getByText("ما معه الآن")).toBeVisible();
   await shot(page, "courier-day", true);
 
+  // بعض ما معه بلا نتيجة إذا بدأت بيانات التجربة صباحاً
+  const unreached = page.getByRole("button", { name: "لم يصل إليها" });
+  for (let left = await unreached.count(); left > 0; left--) {
+    await unreached.first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "لم يصل إليها" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(unreached).toHaveCount(left - 1);
+  }
   await page.getByRole("button", { name: /^امسح ما يبقى معه/ }).click();
   for (const number of await waitingNumbers(page)) await scan(page, number);
   await expect(page.getByRole("status")).toContainText("اكتملت");

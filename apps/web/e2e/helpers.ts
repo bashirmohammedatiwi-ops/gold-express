@@ -1,4 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  type PlaywrightWorkerArgs,
+} from "@playwright/test";
 import { authenticatorCode } from "./totp.ts";
 
 /** حسابات بيانات التجربة، راجع apps/api/src/cli/seed.ts */
@@ -6,6 +11,8 @@ export const ADMIN = { phone: "07700000001", session: "e2e/.auth/admin.json" };
 export const MANAGER = { phone: "07700000003", session: "e2e/.auth/manager.json" };
 export const CASHIER = { phone: "07700000007", session: "e2e/.auth/cashier.json" };
 export const COURIER_PHONE = "07700000006";
+/** خرج المخزن قائمته ولم يوافق عليها بعد */
+export const WAITING_COURIER_PHONE = "07700000011";
 export const SUPPORT_PHONE = "07700000010";
 export const PASSWORD = "dahab-demo-2026";
 
@@ -14,6 +21,20 @@ export async function shot(page: Page, name: string, fullPage = false): Promise<
   if (!process.env.SHOTS) return;
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage });
+}
+
+/** هاتف مندوب دخل تطبيقه، بلا شاشته */
+export async function phoneOf(
+  playwright: PlaywrightWorkerArgs["playwright"],
+  origin: string,
+  phone: string,
+): Promise<APIRequestContext> {
+  const app = await playwright.request.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: { origin },
+  });
+  await app.post("/api/auth/login", { data: { phone, password: PASSWORD } });
+  return app;
 }
 
 export async function enterPassword(page: Page, phone: string, password = PASSWORD) {

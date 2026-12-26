@@ -81,6 +81,7 @@ export function HeldPanel({ day }: { day: CourierDay }) {
         <OperationDialog
           number={open.shipment.number}
           operation={open.operation}
+          courierId={RESULTS.includes(open.operation) ? day.courierId : undefined}
           postponeUntil={open.shipment.postponeUntil}
           onClose={() => setOpen(undefined)}
         />
