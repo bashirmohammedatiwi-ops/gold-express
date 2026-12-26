@@ -9,6 +9,7 @@ import { addChargeScenes } from "./demo/charge-scenes.ts";
 import { addCompany } from "./demo/company.ts";
 import { addDownloadScenes } from "./demo/download-scenes.ts";
 import { addFollowUpScenes } from "./demo/follow-up-scenes.ts";
+import { addHandoverScenes } from "./demo/handover-scenes.ts";
 import { addMerchantTeams } from "./demo/merchant-teams.ts";
 import { addMoneyHistory } from "./demo/money-history.ts";
 import { addMoneyScenes } from "./demo/money-scenes.ts";
@@ -55,6 +56,11 @@ await addTicketScenes(db, company);
 await addChangeScenes(db, company);
 await addAmountScenes(db);
 await addChargeScenes(db, company);
+await addHandoverScenes(
+  db,
+  company,
+  najafMerchants.map(({ id }) => id),
+);
 
 await owner.end();
 await db.close();

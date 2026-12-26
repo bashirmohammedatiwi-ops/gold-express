@@ -2,7 +2,7 @@ import { Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui";
 
-/** صفحة الملصقات يبنيها السيرفر وتُفتح في نافذة منفصلة للطباعة */
+/** ملف الملصقات يبنيه السيرفر ويُفتح في نافذة منفصلة للطباعة */
 export function LabelsLink({
   numbers,
   variant = "primary",

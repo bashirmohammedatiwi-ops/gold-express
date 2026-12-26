@@ -60,5 +60,7 @@ export function stepOf(item: StoreWorkItem, branchId: number): WorkStep {
       : kind === "go_out"
         ? { courierId: subjectId }
         : { merchantId: Number(subjectId) };
-  return { is: "scan", body: { ...base, ...subject }, back: "/store" };
+  // المسح يفتح كشفاً لكل متجر، ومنه يُسلّم للتاجر أو يُرسل مع مندوب
+  const back = kind === "to_merchant" ? `/handovers?kind=return&merchantId=${subjectId}` : "/store";
+  return { is: "scan", body: { ...base, ...subject }, back };
 }

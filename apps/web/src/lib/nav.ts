@@ -81,7 +81,7 @@ const MONEY_TABS: readonly Tab[] = [
 ];
 const paths = (tabs: readonly Tab[]) => tabs.map(({ href }) => href);
 
-const IN_STORE = ["/store", "/trips", "/bags", "/scans", "/stations"];
+const IN_STORE = ["/store", "/pickups", "/handovers", "/trips", "/bags", "/scans", "/stations"];
 
 const shipments: Section = {
   href: "/shipments",
@@ -284,8 +284,15 @@ export function moneyTabsAt(me: Me["user"], pathname: string): readonly Tab[] {
   return paths(BOX_TABS).includes(pathname) ? BOX_TABS : [];
 }
 
+const SEES_PICKUPS: readonly Permission[] = [
+  "shipments.store",
+  "couriers.supervise",
+  "branches.read",
+];
 export const STORE_TABS: readonly Tab[] = [
   { href: "/store", label: "عمل المخزن", needsAny: ["branches.read"] },
+  { href: "/pickups", label: "طلبات الاستلام", needsAny: SEES_PICKUPS },
+  { href: "/handovers", label: "العد مع التجار", needsAny: SEES_PICKUPS },
   { href: "/trips", label: "الرحلات", needsAny: ["shipments.read"] },
   { href: "/bags", label: "الأكياس", needsAny: ["shipments.read"] },
   { href: "/scans", label: "سجل المسح", needsAny: ["branches.read"] },

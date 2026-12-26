@@ -1,0 +1,111 @@
+"use client";
+
+import type { Handover } from "@dahab/shared";
+import { useState } from "react";
+import { NoteDialog } from "@/components/note-dialog";
+import { Button, Dialog, FormActions, fieldErrors, TextField } from "@/components/ui";
+import { api } from "@/lib/api";
+import { formObject } from "@/lib/form";
+import { useMe, useSave } from "@/lib/queries";
+import { worksAt } from "@/lib/work";
+import { CourierField } from "./courier-field";
+
+type Asked = "courier" | "receiver" | "call_off";
+
+/** ما يفعله المخزن بكشف مفتوح: يسلّمه للتاجر في الفرع، أو يرسله مع مندوب، أو يلغيه */
+export function HandoverActions({ handover }: { handover: Handover }) {
+  const me = useMe();
+  const [asked, setAsked] = useState<Asked>();
+  const { id, kind, status, branchId, courierName } = handover;
+  const isOpen = status === "counting" || status === "confirming";
+  if (!isOpen || !worksAt(me, branchId, "shipments.store")) return null;
+  const close = () => setAsked(undefined);
+  const isReturn = kind === "return";
+  return (
+    <div className="flex flex-wrap gap-2.5">
+      <Button variant="gold" onClick={() => setAsked("receiver")}>
+        {isReturn ? "استلمه التاجر بلا تطبيق" : "أكده التاجر بلا تطبيق"}
+      </Button>
+      {isReturn && (
+        <Button variant="secondary" onClick={() => setAsked("courier")}>
+          {courierName ? "غيّر المندوب" : "أرسله مع مندوب"}
+        </Button>
+      )}
+      <Button variant="secondary" onClick={() => setAsked("call_off")}>
+        {isReturn ? "أعده إلى المخزن" : "ألغِ العد"}
+      </Button>
+      {asked === "courier" && <CourierDialog handover={handover} onClose={close} />}
+      {asked === "receiver" && <ReceiverDialog handover={handover} onClose={close} />}
+      {asked === "call_off" && (
+        <NoteDialog
+          path={`/handovers/${id}/call-off`}
+          title={isReturn ? "إعادة الراجع إلى المخزن" : "إلغاء العد"}
+          description={
+            isReturn
+              ? "تعود شحناته إلى قائمة رواجع هذا التاجر"
+              : "تبقى الشحنات عند التاجر، ويُعاد العد من أوله"
+          }
+          label="لماذا؟"
+          action={isReturn ? "أعده" : "ألغِ العد"}
+          onClose={close}
+        />
+      )}
+    </div>
+  );
+}
+
+interface DialogProps {
+  handover: Handover;
+  onClose: () => void;
+}
+
+function CourierDialog({ handover: { id, branchId, courierId, count }, onClose }: DialogProps) {
+  const save = useSave((body: object) =>
+    api(`/handovers/${id}/courier`, { method: "PUT", body: { ...body } }),
+  );
+  return (
+    <Dialog
+      title="من يوصل الراجع؟"
+      description={`${count} شحنة تصير بعهدته حتى يؤكد التاجر استلامها`}
+      onClose={onClose}
+    >
+      <form
+        onSubmit={(event) => save.mutate(formObject(event), { onSuccess: onClose })}
+        className="grid gap-4"
+      >
+        <CourierField
+          branchId={branchId}
+          defaultValue={courierId}
+          error={fieldErrors(save.error).courierId}
+        />
+        <FormActions save={save} label="أعطه له" onCancel={onClose} />
+      </form>
+    </Dialog>
+  );
+}
+
+function ReceiverDialog({ handover: { id, count }, onClose }: DialogProps) {
+  const save = useSave((body: object) =>
+    api(`/handovers/${id}/without-app`, { method: "POST", body }),
+  );
+  return (
+    <Dialog
+      title="من عدّها من جهة التاجر؟"
+      description={`عدّا معاً ${count} شحنة. يبقى الاسم في الكشف، ويراه صاحب الحساب في تطبيقه`}
+      onClose={onClose}
+    >
+      <form
+        onSubmit={(event) => save.mutate(formObject(event), { onSuccess: onClose })}
+        className="grid gap-4"
+      >
+        <TextField
+          label="اسمه"
+          name="receiverName"
+          required
+          error={fieldErrors(save.error).receiverName}
+        />
+        <FormActions save={save} label={`أؤكد ${count}`} onCancel={onClose} />
+      </form>
+    </Dialog>
+  );
+}

@@ -16,9 +16,12 @@ import type {
   Dispatch,
   FollowUp,
   FollowUpBoard,
+  Handover,
+  HandoverRow,
   MissingItem,
   NextFollowUp,
   NextTicket,
+  Pickup,
   ScanSession,
   ScanSessionRow,
   ShipmentAmounts,
@@ -117,6 +120,20 @@ export const shipmentAmountsQuery = (number: string) =>
   queryOptions({
     queryKey: ["shipment", number, "amounts"],
     queryFn: () => api<ShipmentAmounts>(`/shipments/${number}/amounts`),
+    ...LIVE,
+  });
+export const pickupsQuery = (filters: Filters) => ({
+  ...listQuery<Pickup>("pickups", filters),
+  ...LIVE,
+});
+export const handoversQuery = (filters: Filters) => ({
+  ...listQuery<HandoverRow>("handovers", filters),
+  ...LIVE,
+});
+export const handoverQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["handover", id],
+    queryFn: () => api<Handover>(`/handovers/${id}`),
     ...LIVE,
   });
 export const casesQuery = (filters: Filters) => listQuery<Case, string>("cases", filters);

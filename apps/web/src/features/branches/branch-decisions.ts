@@ -9,11 +9,13 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Banknote,
   CalendarX,
+  ClipboardList,
   Clock,
   Flag,
   HandCoins,
   type LucideIcon,
   MapPinOff,
+  PackageOpen,
   PackageSearch,
   Pencil,
   Route,
@@ -103,6 +105,19 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     action: "تتبّعه",
     href: (branchId) => `/remit?branchId=${branchId}`,
     one: (id) => `/remit/${id}`,
+  },
+  late_pickups: {
+    icon: PackageOpen,
+    tone: "bad",
+    action: "أسندها",
+    href: (branchId) => `/pickups?view=late&branchId=${branchId}`,
+  },
+  late_counts: {
+    icon: ClipboardList,
+    tone: "bad",
+    action: "راجعها",
+    href: (branchId) => `/handovers?branchId=${branchId}`,
+    one: (id) => `/handovers/${id}`,
   },
   late_changes: {
     icon: Pencil,
