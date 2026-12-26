@@ -43,7 +43,7 @@ export class ShipmentUploads {
     { name, store }: z.output<typeof uploadSentQuery>,
     meta: RequestMeta,
   ): Promise<Upload> {
-    const { headers, columns, rows } = readTable(await this.#linesOf(bytes));
+    const { headers, columns, rows } = readTable(await this.#linesOf(member.merchantId, bytes));
     if (rows.length === 0) throw invalidField("file", "الملف فارغ");
     if (rows.length > UPLOAD_LIMITS.rows) {
       throw invalidField(
@@ -129,13 +129,16 @@ export class ShipmentUploads {
     });
   }
 
-  async #linesOf(bytes: Buffer): Promise<string[][]> {
+  async #linesOf(merchantId: number, bytes: Buffer): Promise<string[][]> {
     if (isOldExcel(bytes)) {
       throw invalidField("file", "هذه نسخة Excel قديمة. افتحها واحفظها بصيغة xlsx");
     }
     const file = new URL("./read-file.worker.ts", import.meta.url);
     try {
-      const answer = await this.#turns.take(() => inWorker(file, bytes, READING_LIMITS));
+      const answer = await this.#turns.take(
+        () => inWorker(file, bytes, READING_LIMITS),
+        merchantId,
+      );
       const read: FileRead = JSON.parse(answer.toString());
       if ("refused" in read) throw invalidField("file", read.refused);
       return read.lines;

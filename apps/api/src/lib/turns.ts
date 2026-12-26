@@ -2,10 +2,13 @@
 import { Worker } from "node:worker_threads";
 import { AppError } from "./errors.ts";
 
+const MOST_OF_ONE = 3;
+
 export class Turns {
   readonly #most: number;
   readonly #busyMessage: string;
-  #waiting = 0;
+  /** لكل عمل ينتظر أو يجري رقم صاحبه */
+  readonly #waiting: (number | null)[] = [];
   #last: Promise<unknown> = Promise.resolve();
 
   /** بعد most ينتظرون في السيرفر الواحد نطلب من المستخدم أن يعيد المحاولة */
@@ -14,15 +17,19 @@ export class Turns {
     this.#busyMessage = busyMessage;
   }
 
-  async take<T>(run: () => Promise<T>): Promise<T> {
-    if (this.#waiting >= this.#most) throw new AppError(503, "exports_busy", this.#busyMessage);
-    this.#waiting += 1;
+  /** owner لما يصل من خارج الشركة: لا يملأ واحد الدور على غيره */
+  async take<T>(run: () => Promise<T>, owner: number | null = null): Promise<T> {
+    const his = owner === null ? [] : this.#waiting.filter((id) => id === owner);
+    if (this.#waiting.length >= this.#most || his.length >= MOST_OF_ONE) {
+      throw new AppError(503, "exports_busy", this.#busyMessage);
+    }
+    this.#waiting.push(owner);
     const turn = this.#last.then(run);
     this.#last = turn.catch(() => undefined);
     try {
       return await turn;
     } finally {
-      this.#waiting -= 1;
+      this.#waiting.splice(this.#waiting.indexOf(owner), 1);
     }
   }
 }

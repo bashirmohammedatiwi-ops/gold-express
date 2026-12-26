@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { inWorker } from "./turns.ts";
+import { inWorker, Turns } from "./turns.ts";
 
 const script = (code: string) => new URL(`data:text/javascript,${encodeURIComponent(code)}`);
 const FILLING = script("const all = []; while (true) all.push([]);");
@@ -21,4 +21,16 @@ test("خيط يملأ الذاكرة يتوقف قبل أن يأخذ ذاكرة 
 
 test("خيط لا ينتهي يتوقف بعد مدته", async () => {
   await expect(inWorker(ENDLESS, null, { memoryMb: 100, ms: 300 })).rejects.toThrow("stopped");
+});
+
+test("من يرسل أعمالاً كثيرة لا يأخذ أدوار غيره", async () => {
+  const turns = new Turns(10, "حاول بعد دقيقة");
+  const held = Promise.withResolvers<void>();
+  const his = [1, 2, 3].map(() => turns.take(() => held.promise, 7));
+  await expect(turns.take(async () => "رابع", 7)).rejects.toThrow("حاول");
+  const other = turns.take(async () => "غيره", 8);
+  held.resolve();
+  await Promise.all(his);
+  expect(await other).toBe("غيره");
+  expect(await turns.take(async () => "بعدها", 7)).toBe("بعدها");
 });

@@ -113,7 +113,7 @@ export async function report(
       return null;
     }
     if (!(await saidBefore(tx, signer, same.id, { step: "answer", note }))) {
-      await assertNotFilling(tx, row);
+      await assertNotFilling(tx, row, ["answer", "reopen"]);
       await takeOwnerStep(tx, signer, same, { step: "answer", note });
     }
     return same.requestId;
@@ -160,7 +160,7 @@ export async function takeStep(
   if (!ownStepsFor(ticket).includes(step.step)) {
     throw new AppError(409, "ticket_moved", "تغيّر هذا البلاغ. حدّث الصفحة لترى أين وصل");
   }
-  await assertNotFilling(tx, row);
+  await assertNotFilling(tx, row, ["answer", "reopen"]);
   await takeOwnerStep(tx, signer, ticket, step);
   if (step.step !== "reopen") return;
   await writeAudit(tx, meta, {
@@ -202,7 +202,7 @@ async function addFromOutside(
     .orderBy(desc(ticketEvents.id))
     .limit(1);
   if (last?.kind === "outsider" && last.note === note) return;
-  await assertNotFilling(tx, row);
+  await assertNotFilling(tx, row, ["outsider"]);
   const outsider = { id: null, fullName: "هاتف آخر" };
   // أجبنا عنه أو سألنا صاحبه، وعاد من يقول غير ذلك
   if (ticket.status === "waiting" || ticket.status === "solved") await backToUs(tx, ticket);
@@ -212,7 +212,12 @@ async function addFromOutside(
   }
 }
 
-async function assertNotFilling(tx: Tx, row: ShipmentRow): Promise<void> {
+/** لمن أبلغ حد، ولمن يكتب من هاتف آخر حد، فلا يُسكت الثاني الأول */
+async function assertNotFilling(
+  tx: Tx,
+  row: ShipmentRow,
+  kinds: ("answer" | "reopen" | "outsider")[],
+): Promise<void> {
   const [written] = await tx
     .select({ count: count() })
     .from(ticketEvents)
@@ -220,7 +225,7 @@ async function assertNotFilling(tx: Tx, row: ShipmentRow): Promise<void> {
     .where(
       and(
         ofCustomer(row),
-        inArray(ticketEvents.kind, ["answer", "reopen", "outsider"]),
+        inArray(ticketEvents.kind, kinds),
         isNull(ticketEvents.actorId),
         gt(ticketEvents.at, LAST_DAY),
       ),

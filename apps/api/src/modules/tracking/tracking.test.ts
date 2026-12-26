@@ -292,9 +292,12 @@ describe("البلاغ", () => {
     const number = await delivered();
     const key = await reported(number, "damaged");
     const say = (i: number) => stepOn(number, key, { step: "answer", note: `رد ${i}` });
+    const other = (i: number) => report(number, "damaged", { text: `وأنا ${i}` });
+    for (let i = 0; i < TRACK_NOTES_PER_DAY; i++) expect((await other(i)).statusCode).toBe(200);
+    expect((await other(99)).statusCode).toBe(429);
+    // ومن أبلغ يبقى يكتب، وله حده
     for (let i = 0; i < TRACK_NOTES_PER_DAY; i++) expect((await say(i)).statusCode).toBe(200);
     expect((await say(99)).statusCode).toBe(429);
-    expect((await report(number, "damaged", { text: "وأنا" })).statusCode).toBe(429);
   });
 
   test("بلاغ ثانٍ عن الشيء نفسه يدخل الأول، والمعاد لا يتكرر", async () => {
