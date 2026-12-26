@@ -51,6 +51,7 @@ import { ticketsModule } from "./tickets/tickets.routes.ts";
 import { transfersModule } from "./transfers/transfers.routes.ts";
 import { tripsModule } from "./trips/trips.routes.ts";
 import { usersModule } from "./users/users.routes.ts";
+import { webhooksModule } from "./webhooks/webhooks.routes.ts";
 import { workRulesModule } from "./work-rules/work-rules.routes.ts";
 
 export const MODULES: readonly Module[] = [
@@ -70,6 +71,7 @@ export const MODULES: readonly Module[] = [
   labelsModule,
   merchantShipmentsModule,
   publicApiModule,
+  webhooksModule,
   workRulesModule,
   tripsModule,
   moneyModule,

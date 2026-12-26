@@ -1,5 +1,6 @@
 /** إدارة مفاتيح الربط من تطبيق التاجر */
 import { z } from "zod";
+import { API_EVENT_TYPES } from "../api-events.ts";
 import {
   KEY_MODES,
   KEY_POWERS,
@@ -58,3 +59,51 @@ export type MerchantKey = z.infer<typeof merchantKeySchema>;
 /** المفتاح كاملاً. يظهر في هذا الجواب وحده، ولا نحفظ إلا بصمته */
 export const newKeySchema = z.object({ key: merchantKeySchema, secret: z.string() });
 export type NewKey = z.infer<typeof newKeySchema>;
+
+export const webhookBody = z.object({ url: text(300) });
+/** السر كاملاً مرة واحدة. null إذا تغيّر العنوان وبقي السر الأول */
+export const webhookSecretSchema = z.object({ secret: z.string().nullable() });
+export type WebhookSecret = z.infer<typeof webhookSecretSchema>;
+
+export const WEBHOOK_STATES = {
+  new: "لم يصل شيء بعد",
+  works: "يعمل",
+  down: "سيرفرك لا يستقبل، ونحاول كل مدة",
+  paused: "متوقف. أصلح سيرفرك ثم أعده",
+} as const;
+export const webhookSchema = z.object({
+  url: z.string(),
+  state: z.enum(Object.keys(WEBHOOK_STATES) as [keyof typeof WEBHOOK_STATES]),
+  /** ما ينتظر الإرسال */
+  waiting: z.number().int(),
+  lastOkAt: z.string().nullable(),
+  failingSince: z.string().nullable(),
+  /** السر القديم نوقع به أيضاً حتى هذا الوقت */
+  oldSecretUntil: z.string().nullable(),
+});
+export type Webhook = z.infer<typeof webhookSchema>;
+
+/** ما أرسله نظام التاجر وما أرسلناه إليه، الأحدث أولاً */
+export const keyLogSchema = z.object({
+  requests: z.array(
+    z.object({
+      ...{ id: z.number().int(), at: z.string(), method: z.string(), path: z.string() },
+      ...{ status: z.number().int(), code: z.string().nullable(), note: z.string().nullable() },
+      ms: z.number().int(),
+    }),
+  ),
+  deliveries: z.array(
+    z.object({
+      ...{ id: z.number().int(), at: z.string(), type: z.enum(API_EVENT_TYPES) },
+      status: z.enum(["waiting", "sent", "failed"]),
+      attempts: z.number().int(),
+      /** رقم الشحنة التي يخصها */
+      number: z.string().nullable(),
+      httpStatus: z.number().int().nullable(),
+      error: z.string().nullable(),
+      ms: z.number().int().nullable(),
+      nextAt: z.string().nullable(),
+    }),
+  ),
+});
+export type KeyLog = z.infer<typeof keyLogSchema>;

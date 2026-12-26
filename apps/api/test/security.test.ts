@@ -317,6 +317,7 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
         DB_POOL_SIZE: 2,
         HOST: "127.0.0.1",
         TRUST_PROXY: "",
+        WEBHOOKS_LOCAL: false,
         FILES_DIR: "",
         PHOTOS_DIR: "",
         MESSAGES: "off",

@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import type { ApiErrorCode } from "../api-errors.ts";
+import { API_EVENT_TYPES } from "../api-events.ts";
 import { TEST_STEP_NAMES } from "../api-test-life.ts";
 import { GOVERNORATE_CODES } from "../governorates.ts";
 import { amountProblem, OWN_NEED_CODES, valueProblem } from "../merchant-shipment.ts";
@@ -178,3 +179,42 @@ export const apiTestStepBody = z.object({ step: z.enum(TEST_STEP_NAMES) });
 
 export const apiSearchQuery = z.object({ reference: text(60) });
 export const apiSearchSchema = z.object({ items: z.array(apiShipmentSchema) });
+
+/** ما يصل عن الشحنة مع حدثها. بلا هاتف زبون ولا عنوانه */
+export const apiEventShipmentSchema = apiShipmentSchema
+  .pick({
+    ...{ number: true, reference: true, store_id: true, status: true, status_text: true },
+    ...{ is_returning: true, cod_amount: true, failure_reason: true, failure_text: true },
+    postponed_to: true,
+  })
+  .extend({
+    /** لما أعاده الزبون عند التسليم: رقم الشحنة التي أخذ منها الباقي */
+    part_of: z.string().nullable(),
+  });
+export type ApiEventShipment = z.infer<typeof apiEventShipmentSchema>;
+
+export const apiEventSchema = z.object({
+  /** يزيد دائماً. الأكبر أحدث، ومن وصله الرقم من قبل يتجاهله */
+  id: z.number().int(),
+  type: z.enum(API_EVENT_TYPES),
+  created_at: z.string(),
+  data: z.record(z.string(), z.unknown()),
+});
+export type ApiEvent = z.infer<typeof apiEventSchema>;
+
+export const API_EVENTS_PAGE = 100;
+export const apiEventsQuery = z.object({
+  /** next من القراءة السابقة. غيابه: من أقدم ما نحفظ */
+  after: z
+    .string()
+    .regex(/^\d{1,19}\.\d{1,15}$/)
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(API_EVENTS_PAGE).default(API_EVENTS_PAGE),
+});
+export const apiEventsSchema = z.object({
+  items: z.array(apiEventSchema),
+  /** يُرسل في after المرة القادمة. يبقى كما هو إذا لم يحدث شيء */
+  next: z.string().nullable(),
+  has_more: z.boolean(),
+});
+export type ApiEvents = z.infer<typeof apiEventsSchema>;

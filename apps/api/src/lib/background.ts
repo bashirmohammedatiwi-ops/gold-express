@@ -3,6 +3,8 @@ interface Task {
   name: string;
   everyMs: number;
   run: () => Promise<void>;
+  /** لما يبدأ عملاً ولا ينتظره: ينتظره قبل أن يُغلق السيرفر */
+  finish?: () => Promise<void>;
 }
 
 export class Background {
@@ -32,6 +34,7 @@ export class Background {
   async stop(): Promise<void> {
     for (const timer of this.#timers) clearInterval(timer);
     await Promise.all(this.#running.values());
+    await Promise.all(this.#tasks.map((task) => task.finish?.()));
   }
 
   /** الآن وليس في موعدها. للاختبارات */
@@ -39,5 +42,6 @@ export class Background {
     const task = this.#tasks.find((one) => one.name === name);
     if (!task) throw new Error(`no background task ${name}`);
     await task.run();
+    await task.finish?.();
   }
 }

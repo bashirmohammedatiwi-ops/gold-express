@@ -9,6 +9,7 @@ import { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.t
 import { createApiGuard } from "./api-guard.ts";
 import { learnAreaName } from "./api-place.ts";
 import { ApiProblem, bodyOf, sendProblem } from "./api-problem.ts";
+import { eventRoutes } from "./event.routes.ts";
 import { LiveShipments } from "./live-shipments.ts";
 import { placeRoutes } from "./place.routes.ts";
 import { deleteOldRequests, logRequest } from "./request-log.ts";
@@ -47,6 +48,7 @@ export const publicApiModule: Module = {
         );
         shipmentRoutes(v1, guard, { db, config, shipmentsOf });
         testRoutes(v1, guard, tests);
+        eventRoutes(v1, guard, db);
         placeRoutes(v1, guard, db, writer);
       },
       { prefix: "/v1" },

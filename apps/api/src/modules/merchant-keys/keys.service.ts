@@ -189,7 +189,7 @@ async function readKeys(tx: Tx, merchantId: number, only?: SQL): Promise<Merchan
   }));
 }
 
-async function findKey(tx: Tx, merchantId: number, id: number): Promise<MerchantKey> {
+export async function findKey(tx: Tx, merchantId: number, id: number): Promise<MerchantKey> {
   const [key] = await readKeys(tx, merchantId, eq(merchantKeys.memberId, id));
   if (!key) throw notFound("المفتاح");
   return key;

@@ -34,6 +34,8 @@ const schema = z.object({
   BACKGROUND: z.stringbool().default(true),
   /** رموز الدخول إلى تطبيق التاجر. print للتجربة فقط: تُطبع في سجل السيرفر */
   MESSAGES: z.enum(["off", "print"]).default("off"),
+  /** للتجربة فقط: يقبل إرسال الإشعارات إلى http://localhost */
+  WEBHOOKS_LOCAL: z.stringbool().default(false),
   /** عنوان الوكيل العكسي وحده. فارغ يعني أن ترويسة X-Forwarded-For تُهمل */
   TRUST_PROXY: z.string().default(""),
 });
@@ -50,6 +52,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (parsed.data.NODE_ENV === "production" && parsed.data.MESSAGES === "print") {
     throw new Error("MESSAGES=print writes sign-in codes to the log. Never use it in production");
+  }
+  if (parsed.data.NODE_ENV === "production" && parsed.data.WEBHOOKS_LOCAL) {
+    throw new Error("WEBHOOKS_LOCAL lets a merchant's webhook reach our own network");
   }
   const { SECRETS_KEY, SECRETS_KEY_OLD, ...config } = parsed.data;
   return {

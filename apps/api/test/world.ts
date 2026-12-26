@@ -71,6 +71,7 @@ export async function createWorld(modules?: readonly Module[]) {
     DB_POOL_SIZE: 20,
     HOST: "127.0.0.1",
     TRUST_PROXY: "",
+    WEBHOOKS_LOCAL: true,
     FILES_DIR: filesDir,
     PHOTOS_DIR: photosDir,
     MESSAGES: "print" as const,
@@ -89,7 +90,7 @@ export async function createWorld(modules?: readonly Module[]) {
   await owner.query(
     `truncate regions, branches, users, sessions, recovery_codes, login_throttle, audit_log,
        export_files, issued_documents, price_lists, module_switches, work_rules, holidays,
-       merchant_people, phone_codes
+       merchant_people, phone_codes, rate_counters
      restart identity cascade`,
   );
   await protect("enable");

@@ -39,4 +39,5 @@ export * from "./tickets.ts";
 export * from "./transfers.ts";
 export * from "./trips.ts";
 export * from "./users.ts";
+export * from "./webhooks.ts";
 export * from "./work-rules.ts";

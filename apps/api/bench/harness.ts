@@ -35,6 +35,7 @@ const app = await buildApp({
   DB_POOL_SIZE: 20,
   HOST: "127.0.0.1",
   TRUST_PROXY: "",
+  WEBHOOKS_LOCAL: false,
   FILES_DIR: join(tmpdir(), "dahab-bench-files"),
   PHOTOS_DIR: join(tmpdir(), "dahab-bench-files"),
   MESSAGES: "off",

@@ -28,6 +28,8 @@ export async function createApiWorld() {
       payload: object | undefined,
       key: string,
     ) {
+      // حد الدقيقة له اختباره، ولا يقف في طريق غيره
+      await b.owner.query("delete from rate_counters");
       const res = await b.app.inject({
         ...{ method, url: `/v1/${path}`, headers: { authorization: `Bearer ${key}` } },
         ...(payload && { payload }),

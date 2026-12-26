@@ -3,6 +3,7 @@ export * from "./advances.ts";
 export * from "./agreement-text.ts";
 export * from "./amounts.ts";
 export * from "./api-errors.ts";
+export * from "./api-events.ts";
 export * from "./api-test-life.ts";
 export * from "./audit-actions.ts";
 export * from "./audit-text.ts";

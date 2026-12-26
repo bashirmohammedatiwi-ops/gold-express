@@ -3,15 +3,18 @@
  * تُفحص وتُسعّر كالحقيقية، ثم يحركها المبرمج بنفسه خطوة خطوة.
  */
 import {
+  type ApiEventShipment,
   type ApiShipment,
   type ApiShipmentEdit,
   type ApiShipmentInput,
   type ApiShipmentPage,
   type ApiWarningCode,
   apiAmountsProblem,
+  FAILURE_REASONS,
   GOVERNORATES,
   INITIAL_WORK_RULES,
   memberCan,
+  TEST_STEP_EVENTS,
   type TestStepName,
   testStateAfter,
   testStateText,
@@ -27,6 +30,7 @@ import { sameStore } from "../../lib/scope.ts";
 import { type OpenArea, openAreas } from "../areas/open-areas.ts";
 import type { Label } from "../labels/label-data.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
+import { tellMerchant } from "../webhooks/tell.ts";
 import { areaAfter, areaFor, storeFor } from "./api-place.ts";
 import { ApiProblem } from "./api-problem.ts";
 import { type Links, warningsOf } from "./api-shipment-view.ts";
@@ -110,10 +114,21 @@ export class TestShipments implements ApiShipments {
 
   /** الخطوة التالية في حياتها. وأولها يعني أن مدير الفرع وافق على العالية القيمة */
   move(member: Member, number: string, step: TestStepName): Promise<ApiShipment> {
-    return this.#change(member, number, async (_tx, { shipment }) => {
-      const after = testStateAfter(shipment, step);
-      if (!after) throw new ApiProblem(409, "not_its_turn", "step");
-      return { ...shipment, ...after, status_text: testStateText(after), pending_approval: false };
+    return this.#change(member, number, async (tx, { reference, storeId, shipment }) => {
+      const state = testStateAfter(shipment, step);
+      if (!state) throw new ApiProblem(409, "not_its_turn", "step");
+      const { failure_reason } = state;
+      const after = {
+        ...{ ...shipment, ...state, status_text: testStateText(state), pending_approval: false },
+        failure_text: failure_reason && FAILURE_REASONS[failure_reason],
+      };
+      const told = { merchantId: member.merchantId, storeId, mode: "test" } as const;
+      await tellMerchant(tx, told, TEST_STEP_EVENTS[step], {
+        ...{ number, reference, store_id: storeId, part_of: null, cod_amount: after.cod_amount },
+        ...{ ...state, status_text: after.status_text, failure_text: after.failure_text },
+        postponed_to: null,
+      } satisfies ApiEventShipment);
+      return after;
     });
   }
 
