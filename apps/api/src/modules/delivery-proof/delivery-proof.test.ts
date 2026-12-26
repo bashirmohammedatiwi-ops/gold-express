@@ -2,6 +2,8 @@
 import { randomUUID } from "node:crypto";
 import {
   type BranchAlert,
+  type Case,
+  type CaseDetail,
   type CourierAppDay,
   type CourierResultAnswer,
   DELIVERY_CODE,
@@ -324,5 +326,23 @@ describe("صورة التسليم", () => {
     expect(await record(number, DEAR, { photos: [randomUUID()] })).toMatchObject({
       outcome: "supervisor",
     });
+  });
+});
+
+describe("شحنة فيها عيب", () => {
+  test("لا تُقبل من هاتفه بلا صورها، وتظهر الصور في قضيتها", async () => {
+    const number = await out({});
+    const flaw = { result: "fail_attempt", collected: undefined, reason: "wrong_content" };
+    const photos = [randomUUID(), randomUUID()];
+    expect(await record(number, 0, { ...flaw, photos: [photos[0]] })).toMatchObject({
+      outcome: "again",
+    });
+    expect(await record(number, 0, { ...flaw, photos })).toMatchObject({ outcome: "saved" });
+    for (const id of photos) {
+      expect((await upload(number, { id, bytes: await newPhoto() })).statusCode).toBe(200);
+    }
+    const { items } = await w.must<{ items: Case[] }>(helper, "GET", `/api/cases?number=${number}`);
+    const { photos: shown } = await w.must<CaseDetail>(helper, "GET", `/api/cases/${items[0]?.id}`);
+    expect(shown).toHaveLength(2);
   });
 });

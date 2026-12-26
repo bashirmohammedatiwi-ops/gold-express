@@ -170,19 +170,23 @@ void main() {
     expect(phone.results.single, containsPair('postponedTo', '2026-12-29'));
   });
 
-  testWidgets('تالفة: لا تُسجل بلا ما رآه', (tester) async {
+  testWidgets('تالفة: لا تُسجل قبل صورها الثلاث', (tester) async {
     final phone = await openDay(tester, day(two));
     await tester.tap(find.text('التالي: زهراء محمد'));
     await tester.pumpAndSettle();
     await press(tester, 'شيء مختلف');
     await press(tester, 'تالفة أو ناقصة');
-    expect(tester.widget<AppButton>(find.byType(AppButton).last).onPressed, isNull);
+    for (final shot in FailureReason.damagedOrMissing.shots) {
+      expect(find.text('سجّلها وأكمل غيرها'), findsNothing);
+      await press(tester, 'صوّر ${shot.label}');
+    }
     await tester.enterText(find.byType(TextField), 'العلبة مكسورة');
     await tester.pumpAndSettle();
     await press(tester, 'سجّلها وأكمل غيرها');
     await passUndoTime(tester);
     expect(phone.results.single, containsPair('reason', 'damaged_or_missing'));
     expect(phone.results.single, containsPair('note', 'العلبة مكسورة'));
+    expect(phone.results.single['photos'], hasLength(3));
   });
 
   testWidgets('سعر آخر: يصل التاجر، وتنتظر الشحنة فوق القائمة', (tester) async {

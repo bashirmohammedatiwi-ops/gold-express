@@ -73,6 +73,19 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   await settle(courier);
   await courier.back();
   await courier.sees(/^سُلّمت 3/);
+
+  await courier.tap(/^التالي/);
+  await settle(courier);
+  await courier.tap("شيء مختلف");
+  await courier.tap("تالفة أو ناقصة");
+  await courier.choosesPhoto("صوّر العلبة", "box.jpg");
+  await courier.choosesPhoto("صوّر المحتوى", "piece.jpg");
+  await courier.shot("courier-flaw");
+  await courier.choosesPhoto("صوّر الملصق", "label.jpg");
+  await courier.tap("سجّلها وأكمل غيرها");
+  await settle(courier);
+  await courier.back();
+  await courier.sees(/لم تُسلَّم 2$/);
   await courier.tap("حسابي");
   await courier.shot("courier-account");
 });

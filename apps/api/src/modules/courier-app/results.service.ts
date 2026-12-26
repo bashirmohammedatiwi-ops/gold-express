@@ -2,7 +2,12 @@
  * نتائج المندوب من هاتفه، بترتيب ما سجلها. كل واحدة في معاملتها، فلا توقف مرفوضة ما بعدها.
  * ما لا تقبله حال الشحنة يُحفظ أمام المشرف ولا يضيع، وأهمه التسليم: فيه مال قُبض فعلاً.
  */
-import type { CourierResultAnswer, CourierResultBody, courierResultsBody } from "@dahab/shared";
+import {
+  type CourierResultAnswer,
+  type CourierResultBody,
+  type courierResultsBody,
+  shotsFor,
+} from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
@@ -98,6 +103,9 @@ export class CourierResultsService {
     if (await claimRequest(tx, { actorId: actor.id }, { id: requestId, operation, number })) {
       return null;
     }
+    if (photos.length < shotsFor(rest.reason).length) {
+      throw new AppError(409, "needs_photos", "صوّرها أولاً، فقضيتها تُفتح على هذه الصور");
+    }
     const row = await lockShipment(tx, actor, number);
     await expectPhotos(tx, actor, row, photos);
     const input = { ...rest, operation, offline };
@@ -118,7 +126,7 @@ export class CourierResultsService {
 async function keepForSupervisor(
   tx: Tx,
   actor: Actor,
-  { requestId, number, result, collected, note = null }: CourierResultBody,
+  { requestId, number, result, collected, note = null, photos = [] }: CourierResultBody,
   { happenedAt }: OfflineRecord,
   message: string,
 ): Promise<boolean> {
@@ -126,6 +134,8 @@ async function keepForSupervisor(
     tx.select({ id: shipments.id }).from(shipments).where(eq(shipments.number, number)),
   );
   if (!shipment || actor.branchId === null) return false;
+  // ملفاتها تصل بعدها، والشحنة قد لا تكون معه الآن
+  await elevated(tx, () => expectPhotos(tx, actor, shipment, photos));
   await keepUnplaced(tx, actor, actor.branchId, {
     ...{ requestId, result, collected: collected ?? null, note, happenedAt, message },
     shipmentId: shipment.id,

@@ -1,4 +1,6 @@
 /** الصور: ما نقبله منها، وكم تبقى عندنا. أرقام أولية من عندنا */
+import type { FailureReason } from "./shipment.ts";
+
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 export const PHOTO_LIMITS = {
@@ -21,3 +23,16 @@ export const PHOTO_LIMITS = {
   /** صورة المندوب، بعد انتهاء شحنتها */
   shipmentDays: 180,
 } as const;
+
+/** ما يصوّره المندوب عند الباب من شحنة فيها عيب */
+export const FLAW_SHOTS = { box: "العلبة", content: "المحتوى", sticker: "الملصق" } as const;
+export type FlawShot = keyof typeof FLAW_SHOTS;
+export const FLAW_SHOT_CODES = Object.keys(FLAW_SHOTS) as [FlawShot, ...FlawShot[]];
+
+const SHOTS_OF: Partial<Record<FailureReason, readonly FlawShot[]>> = {
+  damaged_or_missing: ["box", "content", "sticker"],
+  wrong_content: ["content", "sticker"],
+};
+/** بلا هذه الصور لا تُقبل النتيجة من هاتفه، لأن قضيتها تُفتح عليها */
+export const shotsFor = (reason: FailureReason | undefined): readonly FlawShot[] =>
+  (reason && SHOTS_OF[reason]) ?? [];

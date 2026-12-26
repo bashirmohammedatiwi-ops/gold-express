@@ -5,6 +5,7 @@ import {
   type CaseCounts,
   type CaseDetail,
   type caseListQuery,
+  type EvidencePhoto,
   INITIAL_WORK_RULES,
   type WorkRules,
 } from "@dahab/shared";
@@ -22,6 +23,7 @@ import { chargesWhere } from "../charges/charge-view.ts";
 import { chargeableOf } from "../charges/chargeable.ts";
 import { claimsOf } from "../compensations/claims.ts";
 import { compensationsWhere, seesCompensations } from "../compensations/compensation-view.ts";
+import { shipmentPhotosOf } from "../delivery-proof/shipment-photos.service.ts";
 import { evidenceOf } from "../photos/photo-links.ts";
 import type { CaseRow } from "./case-file.ts";
 import { afterCursor, type Found, filtersOf, IS_LATE, rowsWhere, viewOf } from "./case-query.ts";
@@ -74,7 +76,10 @@ export class CaseViewService {
         ...caseOf(actor, found, await rulesOf(tx, [found])),
         shipment: await shipmentOf(tx, actor, row.shipmentId),
         events: await eventsOf(tx, id),
-        photos: await evidenceOf(tx, { caseId: id }),
+        photos: [
+          ...(await evidenceOf(tx, { caseId: id })),
+          ...(await doorPhotosOf(tx, row.shipmentId)),
+        ],
         compensations: seesCompensations(actor)
           ? await compensationsWhere(tx, actor, eq(compensations.caseId, id))
           : [],
@@ -175,6 +180,14 @@ const caseOf = (
   decisionNote: row.decisionNote,
   decisions: decisionsFor(actor, row, rules.get(row.branchId) ?? INITIAL_WORK_RULES),
 });
+
+/** ما صوّره المندوب عند الزبون دليل في كل قضية على الشحنة */
+const doorPhotosOf = async (tx: Tx, shipmentId: number | null): Promise<EvidencePhoto[]> =>
+  shipmentId === null
+    ? []
+    : (await shipmentPhotosOf(tx, shipmentId)).flatMap(({ id, ...photo }) =>
+        id === null ? [] : { ...photo, id, alsoInTicket: null },
+      );
 
 async function shipmentOf(
   tx: Tx,

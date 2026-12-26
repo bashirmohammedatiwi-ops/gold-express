@@ -516,24 +516,36 @@ enum CodeWay {
   static CodeWay of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
-enum FailureReason {
-  noAnswer('no_answer', 'لا يرد'),
-  phoneOff('phone_off', 'الهاتف لا يعمل'),
-  wrongNumber('wrong_number', 'رقم خطأ'),
-  refused('refused', 'رفض الطلب'),
-  unsuitableProduct('unsuitable_product', 'المنتج غير مناسب'),
-  damagedOrMissing('damaged_or_missing', 'تالفة أو ناقصة'),
-  wrongContent('wrong_content', 'المحتوى غير المطلوب'),
-  priceDifference('price_difference', 'اختلاف السعر'),
-  addressProblem('address_problem', 'مشكلة عنوان'),
-  notAvailable('not_available', 'غير متواجد'),
-  courierProblem('courier_problem', 'مشكلة مع المندوب'),
-  stoppedByMerchant('stopped_by_merchant', 'أوقفها التاجر'),
-  noCode('no_code', 'لم يصل رمز التسليم'),
+enum FlawShot {
+  box('box', 'العلبة'),
+  content('content', 'المحتوى'),
+  sticker('sticker', 'الملصق'),
   unknown('', '');
-  const FailureReason(this.code, this.label);
+  const FlawShot(this.code, this.label);
   final String code;
   final String label;
+  static FlawShot of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum FailureReason {
+  noAnswer('no_answer', 'لا يرد', []),
+  phoneOff('phone_off', 'الهاتف لا يعمل', []),
+  wrongNumber('wrong_number', 'رقم خطأ', []),
+  refused('refused', 'رفض الطلب', []),
+  unsuitableProduct('unsuitable_product', 'المنتج غير مناسب', []),
+  damagedOrMissing('damaged_or_missing', 'تالفة أو ناقصة', [FlawShot.box, FlawShot.content, FlawShot.sticker]),
+  wrongContent('wrong_content', 'المحتوى غير المطلوب', [FlawShot.content, FlawShot.sticker]),
+  priceDifference('price_difference', 'اختلاف السعر', []),
+  addressProblem('address_problem', 'مشكلة عنوان', []),
+  notAvailable('not_available', 'غير متواجد', []),
+  courierProblem('courier_problem', 'مشكلة مع المندوب', []),
+  stoppedByMerchant('stopped_by_merchant', 'أوقفها التاجر', []),
+  noCode('no_code', 'لم يصل رمز التسليم', []),
+  unknown('', '', []);
+  const FailureReason(this.code, this.label, this.shots);
+  final String code;
+  final String label;
+  final List<FlawShot> shots;
   static FailureReason of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 

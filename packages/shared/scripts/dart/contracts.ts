@@ -37,6 +37,9 @@ import {
   FAILURE_REASON_CODES,
   FAILURE_REASONS,
   type FailureReason,
+  FLAW_SHOT_CODES,
+  FLAW_SHOTS,
+  type FlawShot,
   GOVERNORATE_CODES,
   GOVERNORATES,
   type Governorate,
@@ -138,6 +141,7 @@ import {
   type ScoreLevel,
   STAGES,
   STOP_STATE_CODES,
+  shotsFor,
   stopChangeSchema,
   stopProofSchema,
   TICKET_RATING_CODES,
@@ -338,9 +342,17 @@ const ENUMS: DartEnum[] = [
     fields: { label: (way) => CODE_WAYS[way as CodeWay] },
   },
   {
+    name: "FlawShot",
+    values: FLAW_SHOT_CODES,
+    fields: { label: (shot) => FLAW_SHOTS[shot as FlawShot] },
+  },
+  {
     name: "FailureReason",
     values: FAILURE_REASON_CODES,
-    fields: { label: (reason) => FAILURE_REASONS[reason as FailureReason] },
+    fields: {
+      label: (reason) => FAILURE_REASONS[reason as FailureReason],
+      shots: (reason) => ({ list: "FlawShot", values: shotsFor(reason as FailureReason) }),
+    },
   },
   {
     name: "ReturnReason",

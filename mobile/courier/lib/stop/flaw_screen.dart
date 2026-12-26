@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../day/work_day.dart';
 import 'record.dart';
 
-/// تالفة أو محتواها خطأ: لا يأخذ مالاً، ويكتب ما رآه لتُفتح قضيتها
+/// تالفة أو محتواها خطأ: لا يأخذ مالاً، ويصوّر ما رآه لتُفتح عليه قضيتها
 class FlawScreen extends ConsumerStatefulWidget {
   const FlawScreen(this.number, {super.key});
   final String number;
@@ -20,6 +21,7 @@ class _FlawScreenState extends ConsumerState<FlawScreen> with Recording {
     ('محتوى خطأ', FailureReason.wrongContent),
   ];
 
+  final _taken = <FlawShot, TakenPhoto>{};
   final _seen = TextEditingController();
   late FailureReason _reason = FailureReason.damagedOrMissing;
 
@@ -36,6 +38,21 @@ class _FlawScreenState extends ConsumerState<FlawScreen> with Recording {
     super.dispose();
   }
 
+  Future<void> _take(FlawShot shot) async {
+    final photo = await ref.read(takePhotoProvider)(PhotoSource.camera);
+    if (photo != null && mounted) setState(() => _taken[shot] = photo);
+  }
+
+  Future<void> _record(WorkStop stop) => record(
+    stop,
+    CourierResult.failAttempt,
+    reason: _reason,
+    note: _seen.text.trim().isEmpty ? null : _seen.text.trim(),
+    photos: [for (final shot in _reason.shots) _taken[shot]!],
+  );
+
+  FlawShot? get _next => _reason.shots.where((shot) => !_taken.containsKey(shot)).firstOrNull;
+
   @override
   Widget build(BuildContext context) => OfStop(
     widget.number,
@@ -44,18 +61,15 @@ class _FlawScreenState extends ConsumerState<FlawScreen> with Recording {
       subtitle: stop.name,
       onBack: () => context.go('/day/${stop.number}'),
       footer: [
-        AppButton(
-          'سجّلها وأكمل غيرها',
-          kind: ButtonKind.gold,
-          onPressed: _seen.text.trim().isEmpty
-              ? null
-              : () => record(
-                  stop,
-                  CourierResult.failAttempt,
-                  reason: _reason,
-                  note: _seen.text.trim(),
-                ),
-        ),
+        if (_next case final shot?)
+          AppButton(
+            'صوّر ${shot.label}',
+            kind: ButtonKind.gold,
+            icon: LucideIcons.camera,
+            onPressed: () => _take(shot),
+          )
+        else
+          AppButton('سجّلها وأكمل غيرها', kind: ButtonKind.gold, onPressed: () => _record(stop)),
       ],
       children: [
         const Notice('لا تأخذ المبلغ. تعود معك إلى الفرع، ونفتح قضيتها.', tone: Tone.bad),
@@ -73,17 +87,44 @@ class _FlawScreenState extends ConsumerState<FlawScreen> with Recording {
           ],
         ),
         AppCard(
+          spacing: 14,
           children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (final shot in _reason.shots)
+                  _Shot(shot, photo: _taken[shot], onTap: () => _take(shot)),
+              ],
+            ),
             AppField(
-              'ماذا رأيت؟',
+              'ماذا رأيت؟ (اختياري)',
               controller: _seen,
-              lines: 3,
+              lines: 2,
               hint: 'مثال: العلبة مفتوحة، والكوب مكسور',
-              onChanged: (_) => setState(() {}),
             ),
           ],
         ),
       ],
     ),
+  );
+}
+
+class _Shot extends StatelessWidget {
+  const _Shot(this.shot, {required this.photo, required this.onTap});
+  final FlawShot shot;
+  final TakenPhoto? photo;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 6,
+    children: [
+      PhotoTile(
+        photo == null ? const AsyncLoading() : AsyncData(photo!.bytes),
+        label: shot.label,
+        onTap: onTap,
+      ),
+      ExcludeSemantics(child: Text(shot.label, style: Texts.small)),
+    ],
   );
 }
