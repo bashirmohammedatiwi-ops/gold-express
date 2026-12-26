@@ -66,9 +66,34 @@ describe("المندوب يمسح ما يبقى معه بهاتفه", () => {
       [courier.id, taken],
     );
     expect((await myDay()).errands.taken).toBe(1);
+    expect((await w.day(courier)).blockers.taken).toBe(1);
     expect((await close(1)).json().message).toContain("معه 1 شحنة من التجار");
     await w.mustAct(w.cookies.manager, taken, "warehouse_in");
     expect((await close(1)).statusCode).toBe(200);
+  });
+
+  test("مسحها صباحاً قبل أن يوافق على قائمته: الموافقة تطلب لها نتيجة جديدة", async () => {
+    const [a] = (await failed(1)) as [string];
+    await show(a);
+    expect((await close(1)).statusCode).toBe(200);
+    await w.owner.query(`update courier_days set day = day - 1 where courier_id = $1`, [
+      courier.id,
+    ]);
+    await w.owner.query(
+      `update shipments set kept_at = kept_at - interval '1 day',
+      attempt_failed_at = attempt_failed_at - interval '1 day',
+      listed_at = listed_at - interval '1 day' where number = $1`,
+      [a],
+    );
+    // أول ما يُمسح له اليوم يبدأ يومه، قبل أن يوافق
+    const fresh = await w.stored();
+    await w.goOut(courier, fresh);
+    expect((await myDay()).offer).toMatchObject({ fresh: 1, kept: 1 });
+    await show(a);
+    await w.accept(courier);
+    expect(await stopOf(a)).toMatchObject({ needs: "result", isShown: false });
+    await w.mustAct(w.cookies.courier, fresh, "deliver", { collected: 50_000 });
+    expect((await close(1)).json().code).toBe("day_not_ready");
   });
 
   test("ما يجب أن يعود يُرفض بسببه، وما بلا نتيجة أيضاً", async () => {

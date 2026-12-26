@@ -109,6 +109,8 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     attemptFailedAt: null,
     failureReason: null,
     postponedTo: null,
+    // مسحها ليبقيها معه أمس، واليوم لها نتيجة جديدة
+    shownAt: null,
   } as const;
 
   switch (input.operation) {
