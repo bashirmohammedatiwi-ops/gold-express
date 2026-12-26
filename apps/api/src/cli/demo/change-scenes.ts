@@ -1,8 +1,8 @@
 /** تغييرات من كل حال: تنتظر المخزن، وتنتظر المندوب، وتعذرت، وأُكدت */
 import type { ChangeAnswerBody, ChangeBody } from "@dahab/shared";
-import { and, desc, eq, gt, isNull, notExists } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, notExists } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
-import { cases, shipmentChanges, shipments } from "../../db/schema/index.ts";
+import { cases, merchantMembers, shipmentChanges, shipments } from "../../db/schema/index.ts";
 import { Events } from "../../lib/events.ts";
 import { ChangeWriter } from "../../modules/changes/change-writer.ts";
 import { ChangesService } from "../../modules/changes/changes.service.ts";
@@ -35,7 +35,8 @@ export async function addChangeScenes(db: Db, { people, najaf }: DemoCompany): P
   events.onShipment(followShipments);
   events.onShipment(followCustody);
   const operations = new OperationsService(db, events);
-  const changes = new ChangesService(db, operations, new ChangeWriter(events, operations));
+  const writer = new ChangeWriter(events, operations);
+  const changes = new ChangesService(db, operations, writer);
   const support = actorFrom(people.najafSupport);
   const manager = actorFrom(people.najafManager);
   for (const [status, scenes] of [
@@ -54,7 +55,44 @@ export async function addChangeScenes(db: Db, { people, najaf }: DemoCompany): P
       await changes.answer(manager, id, answer);
     }
   }
+  await addAskedByOwner(db, writer, najaf.id);
 }
+
+/** طلبه صاحب الحساب من تطبيقه، وينتظر قرار المتابعة. بلا تذكرته، فلتذاكر العرض ترتيبها */
+const addAskedByOwner = (db: Db, writer: ChangeWriter, branchId: number): Promise<void> =>
+  db.asSystem(async (tx) => {
+    const [found] = await tx
+      .select({ row: shipments, owner: merchantMembers })
+      .from(shipments)
+      .innerJoin(
+        merchantMembers,
+        and(
+          eq(merchantMembers.merchantId, shipments.merchantId),
+          eq(merchantMembers.job, "owner"),
+          isNotNull(merchantMembers.joinedAt),
+        ),
+      )
+      .where(
+        and(
+          eq(shipments.status, "at_warehouse"),
+          eq(shipments.currentBranchId, branchId),
+          eq(shipments.direction, "forward"),
+          isNull(shipments.returnDecidedAt),
+          notExists(tx.select().from(cases).where(eq(cases.shipmentId, shipments.id))),
+          notExists(
+            tx.select().from(shipmentChanges).where(eq(shipmentChanges.shipmentId, shipments.id)),
+          ),
+        ),
+      )
+      .orderBy(asc(shipments.id))
+      .limit(1);
+    if (!found) throw new Error("no stored shipment of a merchant who uses the app");
+    const { row, owner } = found;
+    await writer.record(tx, { member: owner }, row, {
+      ...{ requestId: crypto.randomUUID(), kind: "cancel", asker: "merchant" },
+      ...{ value: null, before: null, reason: "الزبون اشترى من مكان آخر" },
+    });
+  });
 
 const idOf = async (tx: Tx, requestId: string) => {
   const [row] = await tx

@@ -74,3 +74,19 @@ test.describe("المدير والمخزن", () => {
     await expect(page.getByRole("list", { name: "لم تنتهِ" })).toContainText("إلغاء الشحنة");
   });
 });
+
+test("التاجر طلب إيقاف شحنته من تطبيقه: المتابعة ترفضه بسبب يقرؤه", async ({ page }) => {
+  await enterPassword(page, SUPPORT_PHONE);
+  await expect(page).toHaveURL(/follow-ups\/task$/);
+  await page.goto("/changes?view=asked");
+  const card = page.getByRole("listitem").filter({ hasText: "الزبون اشترى من مكان آخر" });
+  await shot(page, "change-asked");
+  await card.getByRole("button", { name: "لا يُقبل" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("لماذا؟ يقرؤه التاجر").fill("الزبون يؤكد أنه يريدها اليوم");
+  await shot(page, "change-refuse");
+  await dialog.getByRole("button", { name: "أخبر التاجر" }).click();
+  await expect(card).toHaveCount(0);
+  await page.getByRole("button", { name: "كلها" }).click();
+  await expect(card).toContainText("لم تقبله المتابعة");
+});

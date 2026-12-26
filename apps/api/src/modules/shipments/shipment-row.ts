@@ -11,7 +11,7 @@ import { shipmentsInScope } from "../../lib/scope.ts";
 export type ShipmentRow = typeof shipments.$inferSelect;
 export type ShipmentPatch = Partial<typeof shipments.$inferInsert>;
 /** من يُكتب الحدث باسمه: موظف عندنا، أو موظف التاجر من تطبيقه */
-export type Author = { actor: Actor } | { member: Member };
+export type Author = { actor: Actor } | { member: Pick<Member, "id" | "fullName"> };
 export const signedBy = (author: Author, { currentBranchId }: ShipmentRow) =>
   "member" in author
     ? {

@@ -147,7 +147,7 @@ export class OperationsService {
   /** موعد اختاره التاجر من تطبيقه. من يناديها فحص حقه فيه، وأقفل الشحنة */
   async setDateFor(
     tx: Tx,
-    member: Member,
+    member: Pick<Member, "id" | "fullName">,
     row: ShipmentRow,
     { postponedTo, note }: { postponedTo: string; note: string },
   ): Promise<ShipmentRow> {
