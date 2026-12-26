@@ -120,6 +120,8 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/late-shipments":
     "تنتظر قرار صاحب الحساب وتزول به، وما أُنشئ منها في ملف الشحنات",
   "/api/merchant-app/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل الفريق",
+  "/api/merchant-app/keys/{id}/webhook": "إعداد المفتاح نفسه وحالة وصله الآن",
+  "/api/merchant-app/keys/{id}/log": "آخر ما أُرسل واستُلم ليصلح المبرمج نظامه، ويُحذف بعد أيام",
   "/api/merchant-app/me": "حساب المستخدم نفسه",
   "/api/merchant-app/payout-offer": "حساب لحظته قبل أن يطلب، والكشف نفسه ينزل بعد طلبه",
   "/api/merchant-app/shipment-counts": "أرقام على أزرار القائمة",
