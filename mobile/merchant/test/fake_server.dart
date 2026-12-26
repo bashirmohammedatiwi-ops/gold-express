@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:merchant/main.dart';
+import 'package:merchant/uploads/upload_data.dart';
 
 /// هاتف لم يُحفظ فيه شيء
 void startEmptyPhone() => FlutterSecureStorage.setMockInitialValues({});
@@ -38,6 +39,9 @@ class FakeServer {
 
   /// ما تلتقطه الكاميرا بالترتيب
   final List<TakenPhoto> camera = [];
+
+  /// ما يختاره من ملفات هاتفه بالترتيب
+  final List<ChosenFile> files = [];
 
   Json lastTo(String call) => received.lastWhere((one) => one.$1 == call).$2;
 
@@ -71,6 +75,7 @@ class FakeServer {
           onSignedOut: ref.read(signedOutProvider.notifier).again,
         ),
       ),
+      chooseFileProvider.overrideWithValue(() async => files.removeAt(0)),
       takePhotoProvider.overrideWithValue((_) async => camera.removeAt(0)),
     ],
     child: const MerchantApp(),

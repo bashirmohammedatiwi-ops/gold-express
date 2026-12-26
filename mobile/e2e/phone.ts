@@ -37,6 +37,11 @@ export const deliveryCode = (): string =>
 /** أين يقف حامل الهاتف */
 export const HERE = { latitude: 32.02, longitude: 44.33 };
 
+const isAllSelected = (field: Element): boolean => {
+  const { value, selectionStart, selectionEnd } = field as HTMLInputElement;
+  return selectionStart === 0 && selectionEnd === value.length;
+};
+
 type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
 const known = new Map<string, Session>();
 
@@ -97,6 +102,8 @@ export class Phone {
       await field.click();
       await expect(field).toBeFocused();
       await this.page.keyboard.press("ControlOrMeta+a");
+      // رقم كامل يُضاف إليه رقم ينقل الشاشة، فلا يبقى حقل نعيد فيه
+      expect(await field.evaluate(isAllSelected)).toBe(true);
       await this.page.keyboard.type(text);
       expect((await field.inputValue()).replaceAll(",", "")).toBe(text);
     }).toPass({ timeout: 10_000 });

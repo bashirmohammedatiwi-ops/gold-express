@@ -8,6 +8,7 @@ import '../session/me.dart';
 import 'customer_card.dart';
 import 'customer_score.dart';
 import 'form_fields.dart';
+import 'from_store.dart';
 import 'kept_card.dart';
 import 'kept_shipments.dart';
 import 'message_box.dart';
@@ -177,20 +178,8 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   void _back() => _go(_Step.values[_step.index - 1]);
 
   List<Widget> _phone() => [
-    if (widget.stores.length > 1) ...[
-      const Text('من أي متجر؟', style: Texts.strong),
-      AppCard.rows([
-        for (final store in widget.stores)
-          LineRow(
-            title: store.name,
-            aside: Icon(
-              store.id == _storeId ? LucideIcons.circleCheck : LucideIcons.circle,
-              color: context.palette.link,
-            ),
-            onTap: () => _chooseStore(store.id),
-          ),
-      ]),
-    ],
+    if (widget.stores.length > 1)
+      FromStore(widget.stores, chosen: _storeId, onChoose: _chooseStore),
     AppField(
       'هاتف الزبون',
       controller: _form.phone,
@@ -199,6 +188,13 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
       onChanged: (_) => _phoneTyped(),
     ),
     MessageBox(onRead: _read),
+    AppCard.rows([
+      LineRow(
+        title: 'شحنات كثيرة؟ ارفعها من Excel',
+        mark: const Icon(LucideIcons.fileSpreadsheet, size: 24),
+        onTap: () => context.go('/uploads'),
+      ),
+    ]),
     KeptCard(onFix: _fix),
     if (_saved.isNotEmpty)
       AppCard.rows([

@@ -35,6 +35,8 @@ import 'team/add_member_screen.dart';
 import 'team/member_screen.dart';
 import 'team/team_log_screen.dart';
 import 'team/team_screen.dart';
+import 'uploads/upload_screen.dart';
+import 'uploads/uploads_screen.dart';
 
 /// كل الشاشات خلف البوابة: من لم يدخل أو لم يختر مكان عمله لا يصل أياً منها
 final routerProvider = Provider<GoRouter>((ref) {
@@ -62,6 +64,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const HandoversScreen(),
             routes: [
               GoRoute(path: ':id', builder: (context, state) => HandoverScreen(_id(state) ?? 0)),
+            ],
+          ),
+          // من «شحنة جديدة»، وتغطي أقسام الأسفل
+          GoRoute(
+            path: '/uploads',
+            builder: (context, state) => const UploadsScreen(),
+            routes: [
+              GoRoute(path: ':id', builder: (context, state) => UploadScreen(_id(state) ?? 0)),
             ],
           ),
           StatefulShellRoute.indexedStack(
