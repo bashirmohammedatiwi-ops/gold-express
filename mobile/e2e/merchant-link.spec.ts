@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { OWNER, Phone } from "./phone.ts";
+import { Phone, UNLINKED_OWNER } from "./phone.ts";
 
 test("صاحب الحساب يربط متجره: مفتاح تجريبي، وتجربة، ثم مفتاح حقيقي برمز", async ({ browser }) => {
-  const owner = await Phone.signedIn(browser, OWNER);
+  const owner = await Phone.open(browser, UNLINKED_OWNER);
+  await owner.signUp();
   await owner.tap("حسابي");
   await owner.tap(/الربط مع أنظمتك/);
   await owner.sees("كيف تبدأ؟");

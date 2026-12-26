@@ -19,6 +19,8 @@ export const COURIER = "07700000011";
 export const OLD_COURIER = "07700000006";
 /** له حساب عندنا، وتطلب منصة أن تعمل باسمه. راجع apps/api/src/cli/demo/partner-scene.ts */
 export const ASKED_BY_PARTNER = "07821000031";
+/** تاجر في الفرع نفسه لم يربط شيئاً بعد. راجع apps/api/src/cli/demo/catalog.ts */
+export const UNLINKED_OWNER = "07821000032";
 export const PASSWORD = "dahab-demo-2026";
 
 /** شحنة في المخزن باسم زبونها. لكل اختبار زبون، فلا يفتح واحد ما غيّره غيره */
