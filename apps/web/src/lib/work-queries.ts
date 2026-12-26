@@ -28,12 +28,14 @@ import type {
   ShipmentAmounts,
   ShipmentChange,
   ShipmentChanges,
+  ShipmentPickupCheck,
   StoreWorkItem,
   Ticket,
   TicketCounts,
   TicketDetail,
   Trip,
   TripDetail,
+  ValueCheck,
   WorkRulesView,
 } from "@dahab/shared";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
@@ -127,6 +129,17 @@ export const deliveryProofQuery = (number: string) =>
   queryOptions({
     queryKey: ["shipment", number, "proof"],
     queryFn: () => api<DeliveryProof>(`/shipments/${number}/proof`),
+    ...LIVE,
+  });
+export const valueChecksQuery = queryOptions({
+  queryKey: ["pickup-checks"],
+  queryFn: () => api<ValueCheck[]>("/pickup-checks"),
+  ...LIVE,
+});
+export const shipmentPickupChecksQuery = (number: string) =>
+  queryOptions({
+    queryKey: ["shipment", number, "pickup-checks"],
+    queryFn: () => api<ShipmentPickupCheck[]>(`/shipments/${number}/pickup-checks`),
     ...LIVE,
   });
 export const pickupsQuery = (filters: Filters) => ({

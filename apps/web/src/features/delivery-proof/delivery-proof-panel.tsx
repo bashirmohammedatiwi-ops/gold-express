@@ -48,9 +48,7 @@ function Used({ used }: { used: DeliveryProof["codes"] }) {
 }
 
 function Photos({ photos }: { photos: DeliveryProof["photos"] }) {
-  const arrived = photos.flatMap(({ id, ...photo }) =>
-    id === null ? [] : { ...photo, id, alsoInTicket: null },
-  );
+  const arrived = photos.flatMap(({ id, ...photo }) => (id === null ? [] : { ...photo, id }));
   const awaited = photos.length - arrived.length;
   return (
     <>

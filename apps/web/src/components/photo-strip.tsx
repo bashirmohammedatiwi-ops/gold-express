@@ -1,22 +1,24 @@
 "use client";
 
-import type { EvidencePhoto } from "@dahab/shared";
+import type { EvidencePhoto, Photo } from "@dahab/shared";
 import Link from "next/link";
 import { useState } from "react";
 import { formatMoment } from "@/lib/format";
 import { Dialog, Notice } from "./ui";
 
-const addressOf = ({ id }: EvidencePhoto, size: "small" | "full") =>
-  `/api/photos/${id}?size=${size}`;
+const addressOf = ({ id }: Photo, size: "small" | "full") => `/api/photos/${id}?size=${size}`;
 
 /** متى التُقطت، فصورة قديمة ليست دليلاً على اليوم */
-const whenOf = ({ takenAt, sentAt }: EvidencePhoto) =>
+const whenOf = ({ takenAt, sentAt }: Photo) =>
   takenAt
     ? `التُقطت ${formatMoment(takenAt)}`
     : `من صور الهاتف، ولا يُعرف متى التُقطت. وصلت ${formatMoment(sentAt)}`;
 
+/** صورة التاجر وحدها قد تتكرر في طلب آخر، وما يصوّره المندوب لا */
+type Shown = Photo & Partial<Pick<EvidencePhoto, "alsoInTicket">>;
+
 /** صور صغيرة في صف، والضغط على واحدة يفتحها كبيرة */
-export function PhotoStrip({ photos }: { photos: EvidencePhoto[] }) {
+export function PhotoStrip({ photos }: { photos: Shown[] }) {
   const [opened, setOpened] = useState<number>();
   const photo = opened === undefined ? undefined : photos[opened];
   if (photos.length === 0) return null;

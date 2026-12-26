@@ -10,6 +10,7 @@ import { ShipmentAmountsPanel } from "@/features/amounts/shipment-amounts";
 import { ShipmentCases } from "@/features/cases/shipment-cases";
 import { ShipmentChangesPanel } from "@/features/changes/shipment-changes";
 import { DeliveryProofPanel } from "@/features/delivery-proof/delivery-proof-panel";
+import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-checks";
 import { DetailsPanel } from "@/features/shipments/details-panel";
 import { EditDialog } from "@/features/shipments/edit-dialog";
 import { Headlines } from "@/features/shipments/headlines";
@@ -83,6 +84,7 @@ export default function ShipmentPage() {
           <ShipmentChangesPanel number={shipment.number} />
           <OperationsPanel shipment={shipment} />
           <MoneyPanel shipment={shipment} />
+          <ShipmentPickupChecks number={shipment.number} />
           <ShipmentCases number={shipment.number} />
         </div>
       </div>

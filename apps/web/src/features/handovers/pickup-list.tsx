@@ -23,6 +23,7 @@ import { worksAt } from "@/lib/work";
 import { pickupsQuery } from "@/lib/work-queries";
 import { PickupBadge } from "./handover-status";
 import { AskPickupDialog, AssignDialog, CancelDialog, MoveDialog } from "./pickup-dialogs";
+import { ValueChecks } from "./value-checks";
 
 const VIEWS = Object.keys(PICKUP_VIEWS) as PickupView[];
 const EMPTY: Record<PickupView, string> = {
@@ -64,6 +65,7 @@ export function PickupListPage() {
         )
       }
     >
+      <ValueChecks branchId={branchId} />
       <div className="flex flex-wrap gap-2.5">
         {VIEWS.map((code) => (
           <Toggle key={code} pressed={code === view} onChange={() => setFilters({ view: code })}>
