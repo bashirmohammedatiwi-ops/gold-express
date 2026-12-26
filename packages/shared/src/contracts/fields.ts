@@ -3,14 +3,18 @@ import { z } from "zod";
 import { GOVERNORATE_CODES } from "../governorates.ts";
 import { normalizeIraqiMobile, toLatinDigits } from "../phone.ts";
 
-/** محارف التحكم لا تقبلها القاعدة، والمحارف المخفية تنتج أسماء تبدو فارغة أو مكررة */
+/** محارف التحكم والمحارف الناقصة لا تقبلها القاعدة، والمخفية تنتج أسماء تبدو فارغة أو مكررة */
 const HIDDEN = /[\p{Cc}\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/gu;
 const clean = (value: string) =>
-  value.replace(HIDDEN, (char) => (/[\n\t]/.test(char) ? char : "")).trim();
-const cleanString = () => z.string().overwrite(clean);
+  value
+    .toWellFormed()
+    .replace(HIDDEN, (char) => (/[\n\t]/.test(char) ? char : ""))
+    .trim();
+/** نص يكتبه أحد ويُحفظ. من يريد رسالة غير المعتادة يضيف حدوده */
+export const writtenText = () => z.string().overwrite(clean);
 
 export const text = (max: number, min = 1) =>
-  cleanString()
+  writtenText()
     .min(min, min === 1 ? "هذا الحقل مطلوب" : `أقل طول ${min} أحرف`)
     .max(max, `أقصى طول ${max} حرفاً`);
 
@@ -31,13 +35,13 @@ export const contactPhone = z
   .nullable();
 
 export const optionalText = (max: number) =>
-  cleanString()
+  writtenText()
     .max(max, `أقصى طول ${max} حرفاً`)
     .transform((v) => (v === "" ? null : v))
     .nullable();
 
 /** نص بحث حر */
-export const searchText = cleanString().max(80).optional();
+export const searchText = writtenText().max(80).optional();
 
 /** أكبر رقم يقبله عمود integer في القاعدة */
 const MAX_ID = 2_147_483_647;

@@ -9,7 +9,7 @@ import {
   MOST_PERCENT,
 } from "../amounts.ts";
 import { amountProblem } from "../merchant-shipment.ts";
-import { id, optionalText } from "./fields.ts";
+import { id, optionalText, writtenText } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
 
 const newAmount = z
@@ -31,7 +31,7 @@ export const comesBackSchema = z.object({
   kind: z.enum(["partial", "swap"]),
   pieces: z.number().int().min(1).max(99),
   /** بكلام المندوب: «قميص أزرق وحذاء» */
-  what: z.string().trim().min(2, "اكتب ما الذي يرجع").max(200),
+  what: writtenText().min(2, "اكتب ما الذي يرجع").max(200),
 });
 
 /** من موظف عندنا، نقلاً عن الزبون. لماذا ينقص المبلغ، أو ما الذي يرجع بدله */

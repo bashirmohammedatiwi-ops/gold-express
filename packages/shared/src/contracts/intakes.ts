@@ -26,7 +26,7 @@ export const intakeFieldsBody = z.object({
   inThousands: z.boolean(),
 });
 
-/** طلب وصل ولم تُنشأ شحنته. يُحذف بعد أيام */
+/** طلب وصل ويحتاج عين صاحبه. يُحذف بعد أيام */
 export const intakeProblemSchema = z.object({
   id: z.number().int(),
   at: instant,
@@ -55,8 +55,10 @@ export const intakeSchema = z.object({
   /** وصلت قبل أن يطابق الحقول */
   waiting: z.number().int(),
   refused: z.number().int(),
-  /** أحدثها */
+  /** لم تُنشأ. أحدثها */
   problems: z.array(intakeProblemSchema),
+  /** أُعيدت بعد إنشائها بمبلغ آخر، والشحنة باقية بالأول */
+  changed: z.array(intakeProblemSchema),
 });
 export type Intake = z.infer<typeof intakeSchema>;
 

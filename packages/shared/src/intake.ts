@@ -15,6 +15,9 @@ import {
 
 /** مسار الحقل في الطلب وقيمته، مثل ‎"billing.phone": "0770…"‎ */
 export type SentOrder = Record<string, string>;
+/** المسار من كتابة غيرنا، مثل constructor، فلا يُقرأ إلا ما وصل */
+export const valueAt = (order: SentOrder, path: string | undefined): string | undefined =>
+  path !== undefined && Object.hasOwn(order, path) ? order[path] : undefined;
 /** أين حقلنا في طلباته */
 export type OrderPaths = Partial<Record<UploadField, string>>;
 
@@ -31,6 +34,10 @@ export const INTAKE_LIMITS = {
 /** ما داخل القائمة يُكتب معاً: ‎"items[].name": "قميص، بنطلون"‎ */
 const LIST = "[]";
 const BETWEEN = "، ";
+
+/** القاعدة لا تحفظ محرفاً ناقصاً، والقص قد يترك نصف محرف */
+const whole = (text: string, most: number): string =>
+  text.replaceAll("\0", "").trim().slice(0, most).toWellFormed();
 
 /** الطلب مهما كان شكله، صفاً واحداً من الحقول المملوءة */
 export function flatOrder(sent: unknown): SentOrder {
@@ -57,8 +64,8 @@ export function flatOrder(sent: unknown): SentOrder {
   add("", sent, 0);
   return Object.fromEntries(
     [...order].map(([path, values]) => [
-      path,
-      values.join(BETWEEN).replaceAll("\0", "").trim().slice(0, UPLOAD_LIMITS.cell),
+      whole(path, INTAKE_LIMITS.path),
+      whole(values.join(BETWEEN), UPLOAD_LIMITS.cell),
     ]),
   );
 }
@@ -96,7 +103,7 @@ export function guessPaths(paths: readonly string[]): OrderPaths {
 const asRow = (order: SentOrder, paths: OrderPaths) => {
   const fields = Object.keys(paths) as UploadField[];
   return {
-    cells: fields.map((field) => order[paths[field] ?? ""] ?? ""),
+    cells: fields.map((field) => valueAt(order, paths[field]) ?? ""),
     columns: Object.fromEntries(fields.map((field, i) => [field, i])) as UploadColumns,
   };
 };
@@ -107,13 +114,13 @@ export function readOrder(
   inThousands: boolean,
 ): UploadRowReading {
   const { cells, columns } = asRow(order, paths);
-  if (!order[paths.reference ?? ""]) return { shipment: null, problem: "رقم الطلب فارغ" };
+  if (!valueAt(order, paths.reference)) return { shipment: null, problem: "رقم الطلب فارغ" };
   return readUploadRow(cells, columns, inThousands);
 }
 
 /** كل ما وصل من مبالغ أقل من ألف، فنسأله هل يكتبها بالألف */
 export function ordersInThousands(orders: readonly SentOrder[], { amount }: OrderPaths): boolean {
   if (amount === undefined) return false;
-  const rows = orders.map((order, line) => ({ line, cells: [order[amount] ?? ""] }));
+  const rows = orders.map((order, line) => ({ line, cells: [valueAt(order, amount) ?? ""] }));
   return looksInThousands(rows, { amount: 0 });
 }

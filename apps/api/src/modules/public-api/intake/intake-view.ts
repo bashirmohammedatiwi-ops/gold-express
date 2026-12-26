@@ -7,8 +7,9 @@ import {
   ordersInThousands,
   type SentOrder,
   type UploadField,
+  valueAt,
 } from "@dahab/shared";
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { onlyRow, type Tx } from "../../../db/client.ts";
 import { intakeOrders, keyIntakes } from "../../../db/schema/index.ts";
 
@@ -46,7 +47,8 @@ export async function viewIntake(tx: Tx, keyId: number): Promise<Intake | null> 
     inThousands: intake.inThousands,
     asksThousands: ordersInThousands(orders, paths),
     ...(await countsOf(tx, keyId)),
-    problems: await problemsOf(tx, keyId, paths),
+    problems: await problemsOf(tx, keyId, paths, isNull(intakeOrders.number)),
+    changed: await problemsOf(tx, keyId, paths, isNotNull(intakeOrders.number)),
   };
 }
 
@@ -66,18 +68,18 @@ async function countsOf(tx: Tx, keyId: number) {
   );
 }
 
-async function problemsOf(tx: Tx, keyId: number, paths: OrderPaths) {
+async function problemsOf(tx: Tx, keyId: number, paths: OrderPaths, which: SQL) {
   const { id, at, reference, sent, problem } = intakeOrders;
   const rows = await tx
     .select({ id, at, reference, sent, text: sql<string>`${problem}` })
     .from(intakeOrders)
-    .where(and(eq(intakeOrders.keyId, keyId), isNull(intakeOrders.number), isNotNull(problem)))
+    .where(and(eq(intakeOrders.keyId, keyId), which, isNotNull(problem)))
     .orderBy(desc(id))
     .limit(SHOWN);
   return rows.map(({ sent: order, at: when, ...row }) => ({
     ...row,
     at: when.toISOString(),
-    name: order[paths.name ?? ""] ?? null,
-    phone: order[paths.phone ?? ""] ?? null,
+    name: valueAt(order, paths.name) ?? null,
+    phone: valueAt(order, paths.phone) ?? null,
   }));
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { flatOrder, guessPaths, INTAKE_LIMITS, readOrder } from "./intake.ts";
+import { flatOrder, guessPaths, INTAKE_LIMITS, readOrder, valueAt } from "./intake.ts";
 
 const ORDER = {
   event: "order.created",
@@ -42,6 +42,18 @@ test("طلب بلا رقم لا يُنشأ، فقد يصل مرتين", () => {
   const order = flatOrder({ phone: "07701234567", address: "البصرة، العشار", total: 5000 });
   const paths = { phone: "phone", address: "address", amount: "total", reference: "id" };
   expect(readOrder(order, paths, false).problem).toBe("رقم الطلب فارغ");
+});
+
+test("محرف ناقص أو مقصوص لا يصل القاعدة، واسم من أسماء اللغة ليس حقلاً", () => {
+  const order = flatOrder({ "na\ud800me": "مر\ud800يم\0", note: `${"x".repeat(499)}😀` });
+  for (const text of Object.entries(order).flat()) {
+    expect(text.isWellFormed()).toBe(true);
+    expect(text).not.toContain("\0");
+  }
+  for (const path of ["constructor", "toString", "__proto__"]) {
+    expect(valueAt(order, path)).toBeUndefined();
+    expect(readOrder(order, { reference: path }, false).problem).toBe("رقم الطلب فارغ");
+  }
 });
 
 test("طلب مُعدّ للإثقال يبقى صغيراً", () => {

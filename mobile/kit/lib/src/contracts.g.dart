@@ -2590,7 +2590,7 @@ class IntakeProblem {
 }
 
 class Intake {
-  const Intake({required this.lastAt, required this.paths, required this.fields, required this.isSaved, required this.needed, required this.inThousands, required this.asksThousands, required this.created, required this.waiting, required this.refused, required this.problems});
+  const Intake({required this.lastAt, required this.paths, required this.fields, required this.isSaved, required this.needed, required this.inThousands, required this.asksThousands, required this.created, required this.waiting, required this.refused, required this.problems, required this.changed});
   factory Intake.fromJson(Map<String, dynamic> json) => Intake(
     lastAt: json['lastAt'] == null ? null : json['lastAt'] as String,
     paths: [for (final one in json['paths'] as List<dynamic>) IntakePath.fromJson(one as Map<String, dynamic>)],
@@ -2605,6 +2605,7 @@ class Intake {
     problems: [for (final one in json['problems'] as List<dynamic>) IntakeProblem.fromJson(one as Map<String, dynamic>)],
   );
   final String? lastAt;
+    changed: [for (final one in json['changed'] as List<dynamic>) IntakeProblem.fromJson(one as Map<String, dynamic>)],
   final List<IntakePath> paths;
   final List<IntakeField> fields;
   final bool isSaved;
@@ -2616,3 +2617,4 @@ class Intake {
   final int refused;
   final List<IntakeProblem> problems;
 }
+  final List<IntakeProblem> changed;

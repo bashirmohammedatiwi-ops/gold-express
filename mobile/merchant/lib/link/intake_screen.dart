@@ -176,6 +176,13 @@ class _IntakeScreenState extends ConsumerState<IntakeScreen> with Submitting {
           ),
         ]),
       if (intake.isSaved && intake.refused > 0) ..._problems(intake),
+      if (intake.changed.isNotEmpty) ...[
+        const SectionTitle('أُعيدت بمبلغ آخر'),
+        _orders(intake.changed),
+        const Text(
+          'الشحنة لا تتغير بإعادة الطلب. إذا كان المبلغ الجديد هو الصحيح فغيّره من صفحتها.',
+        ),
+      ],
       if (intake.isSaved) Disclosure('أين كل حقل في طلباتك', children: [card]) else card,
       manage,
     ];
@@ -183,14 +190,7 @@ class _IntakeScreenState extends ConsumerState<IntakeScreen> with Submitting {
 
   List<Widget> _problems(Intake intake) => [
     SectionTitle('لم تُنشأ: ${formatNumber(intake.refused)}'),
-    AppCard.rows([
-      for (final IntakeProblem(:reference, :name, :phone, :text, :at) in intake.problems)
-        LineRow(
-          title: reference == null ? 'طلب بلا رقم' : 'الطلب $reference',
-          detail: text,
-          note: [?name, ?phone, formatMoment(at)].join('، '),
-        ),
-    ]),
+    _orders(intake.problems),
     const Text('صحح الطلب في نظامك وأرسله ثانية. وإذا كان السبب عندنا فأعد المحاولة.'),
     AppButton(
       'أعد المحاولة',
@@ -200,6 +200,15 @@ class _IntakeScreenState extends ConsumerState<IntakeScreen> with Submitting {
       onPressed: () => _create(() => ref.read(apiProvider).post('$_path/retry')),
     ),
   ];
+
+  Widget _orders(List<IntakeProblem> orders) => AppCard.rows([
+    for (final IntakeProblem(:reference, :name, :phone, :text, :at) in orders)
+      LineRow(
+        title: reference == null ? 'طلب بلا رقم' : 'الطلب $reference',
+        detail: text,
+        note: [?name, ?phone, formatMoment(at)].join('، '),
+      ),
+  ]);
 }
 
 class _HowItWorks extends StatelessWidget {

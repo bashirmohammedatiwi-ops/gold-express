@@ -127,6 +127,37 @@ test("الحقول اللازمة لا تُحفظ المطابقة بغيرها�
   expect(await put([...FIELDS, { field: "phone", path: "x" }])).toBe(422);
 });
 
+test("ما نرفضه لا يحجب ما بعده ولو كثر", async () => {
+  const key = await a.newKey({ mode: "test" });
+  const url = await open(key);
+  const wrong = Array.from({ length: 100 }, (_, i) =>
+    foreign(100 + i, { shipping: { city: "قمر", address: "شارع" } }),
+  );
+  await post(url, wrong);
+  await post(url, [foreign(300), foreign(301), foreign(302)]);
+  expect(await save(key)).toMatchObject({ created: 3, refused: 100, waiting: 0 });
+});
+
+test("نص ناقص يُحفظ، وحقل لم يصل لا يُختار", async () => {
+  const broken = foreign(20, { note: "\ud800" });
+  expect((await post(link, broken)).body.orders[0].status).toBe("created");
+  for (const path of ["constructor", "__proto__", "order.nothing"]) {
+    const fields = [...FIELDS, { field: "notes", path }];
+    const res = await a.owner.call("PUT", at(live), { fields, inThousands: false });
+    expect(res.statusCode).toBe(422);
+  }
+});
+
+test("طلب أُعيد بمبلغ آخر: شحنته كما هي، وصاحبه يعرف", async () => {
+  await post(link, foreign(21));
+  const { body } = await post(link, foreign(21, { total: "50,000" }));
+  expect(body.orders[0].status).toBe("created");
+  const { changed } = await view();
+  expect(changed).toMatchObject([{ reference: "21", text: expect.stringContaining("50,000") }]);
+  await post(link, foreign(21));
+  expect((await view()).changed).toEqual([]);
+});
+
 test("المبالغ بالألف: نسأله، ثم تُقرأ كما قصد", async () => {
   const key = await a.newKey({ mode: "test" });
   const url = await open(key);
@@ -134,7 +165,7 @@ test("المبالغ بالألف: نسأله، ثم تُقرأ كما قصد", 
   expect(await view(key)).toMatchObject({ asksThousands: true, inThousands: false });
   await save(key, FIELDS, true);
   const { rows } = await a.b.owner.query(
-    "select shipment->'cod_amount' as amount from test_shipments",
+    "select shipment->'cod_amount' as amount from test_shipments where reference = '8'",
   );
   expect(rows).toEqual([{ amount: 45_000 }]);
   expect(await countOf("8")).toBe(0);

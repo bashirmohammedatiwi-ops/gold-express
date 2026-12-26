@@ -1,6 +1,6 @@
 /** «حسابي» في هاتف المندوب: كل يوم وعمولته، وما نقص فيه، واعتراضه عليه */
 import { z } from "zod";
-import { id, instant } from "./fields.ts";
+import { id, instant, writtenText } from "./fields.ts";
 
 /** شهر كامل برقم واحد: 202612 هو الشهر 12 من 2026 */
 const month = z.coerce
@@ -43,5 +43,5 @@ export const ownDaysSchema = z.object({
 export type OwnDays = z.infer<typeof ownDaysSchema>;
 
 export const objectionBody = z
-  .object({ note: z.string().trim().min(3, "اكتب ما حدث").max(400) })
+  .object({ note: writtenText().min(3, "اكتب ما حدث").max(400) })
   .strict();

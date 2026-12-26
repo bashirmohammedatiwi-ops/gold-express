@@ -262,6 +262,7 @@ void main() {
       'refused': 0,
       'problems': <Json>[],
       ...over,
+      'changed': <Json>[],
     };
     final server = serverWith(() => [apiKey()], {
       'GET /keys/5/webhook': (_) => null,
@@ -281,8 +282,17 @@ void main() {
           ],
         },
       ),
-      'POST /keys/5/intake/retry': (_) =>
-          intake = seen(over: {'isSaved': true, 'waiting': 0, 'created': 1}),
+      'POST /keys/5/intake/retry': (_) => intake = seen(
+        over: {
+          ...{'isSaved': true, 'waiting': 0, 'created': 1},
+          'changed': [
+            {
+              ...{'id': 1, 'at': '2026-12-26T07:00:00Z', 'reference': '1001', 'name': null},
+              ...{'phone': null, 'text': 'أُعيد بمبلغ 50,000 د.ع'},
+            },
+          ],
+        },
+      ),
     });
     await open(tester, server);
     await tap(tester, 'متجر الموقع');
@@ -305,7 +315,8 @@ void main() {
 
     expect(find.text('الطلب 1001'), findsOneWidget);
     await tap(tester, 'أعد المحاولة');
-    expect(find.text('الطلب 1001'), findsNothing);
+    expect(find.text('المبلغ فارغ'), findsNothing);
+    expect(find.text('أُعيدت بمبلغ آخر'), findsOneWidget);
     expect(find.textContaining('أُنشئت في آخر 7 أيام: 1'), findsOneWidget);
   });
 

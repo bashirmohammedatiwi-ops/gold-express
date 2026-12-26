@@ -1,7 +1,7 @@
 /** بلاغات المندوب من هاتفه، والرد عليها */
 import { z } from "zod";
 import { COURIER_REPORT_KINDS } from "../courier-reports.ts";
-import { amount, id, idText, optionalText, phoneClock } from "./fields.ts";
+import { amount, id, idText, optionalText, phoneClock, writtenText } from "./fields.ts";
 
 const lat = z.number().min(-90).max(90);
 const lng = z.number().min(-180).max(180);
@@ -70,5 +70,5 @@ export const courierReportsQuery = z.object({
   caseId: idText.optional(),
 });
 export const reportAnswerBody = z
-  .object({ answer: z.string().trim().min(1, "اكتب الرد").max(400) })
+  .object({ answer: writtenText().min(1, "اكتب الرد").max(400) })
   .strict();

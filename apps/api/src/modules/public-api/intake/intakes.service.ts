@@ -7,7 +7,7 @@ import {
   memberCan,
   UPLOAD_FIELDS,
 } from "@dahab/shared";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../../db/client.ts";
@@ -17,13 +17,13 @@ import type { RequestMeta } from "../../../lib/actor.ts";
 import { type AuditEvent, writeAudit } from "../../../lib/audit.ts";
 import { batchTurns } from "../../../lib/batch-turns.ts";
 import { newToken, sha256 } from "../../../lib/crypto.ts";
-import { AppError, notFound } from "../../../lib/errors.ts";
+import { AppError, invalidField, notFound } from "../../../lib/errors.ts";
 import type { Member } from "../../../lib/member.ts";
 import type { KeyAuth } from "../../merchant-keys/key-auth.ts";
 import { findKey, findOwnKey } from "../../merchant-keys/keys.service.ts";
 import { loadWorker } from "../../merchant-team/places.ts";
 import { openStores } from "../api-place.ts";
-import { viewIntake } from "./intake-view.ts";
+import { findIntake, viewIntake } from "./intake-view.ts";
 import type { OrderTaker } from "./order-taker.ts";
 
 export class IntakesService {
@@ -75,6 +75,7 @@ export class IntakesService {
     await this.#db.asMember(owner, async (tx) => {
       const key = await findKey(tx, owner.merchantId, keyId);
       const paths = Object.fromEntries(fields.map(({ field, path }) => [field, path]));
+      await assertArrived(tx, keyId, Object.values(paths));
       const saved = await tx
         .update(keyIntakes)
         .set({ paths, inThousands })
@@ -109,6 +110,18 @@ export class IntakesService {
       if (gone.length > 0) await log(tx, meta, owner, key, "intake.removed");
     });
   }
+}
+
+/** ما اختاره من حقول وصلت. وما حفظه من قبل يبقى له ولو حُذفت طلباته */
+async function assertArrived(tx: Tx, keyId: number, paths: readonly string[]): Promise<void> {
+  const known = Object.values((await findIntake(tx, keyId))?.paths ?? {});
+  const fresh = paths.filter((path) => !known.includes(path));
+  const { rows } = await tx.execute<{ path: string }>(sql`
+    select path from unnest(${sql.param(fresh)}::text[]) path
+    where not exists (
+      select 1 from intake_orders o where o.key_id = ${keyId} and jsonb_exists(o.sent, path))`);
+  const [missing] = rows;
+  if (missing) throw invalidField("fields", `لم يصل حقل باسم «${missing.path}»`);
 }
 
 async function workerOf(tx: Tx, owner: Member, keyId: number) {
