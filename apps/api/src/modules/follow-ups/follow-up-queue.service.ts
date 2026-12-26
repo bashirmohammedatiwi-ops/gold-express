@@ -16,6 +16,7 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { TODAY } from "../../lib/today.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { NOT_HELD } from "./follow-up-file.ts";
 
@@ -25,8 +26,6 @@ export const IS_WAITING = and(
   lte(followUps.nextAt, sql`now()`),
   IS_FREE,
 );
-/** بداية اليوم في بغداد */
-export const TODAY = sql`date_trunc('day', now(), 'Asia/Baghdad')`;
 
 const heldBy = (actor: Actor): SQL | undefined =>
   and(

@@ -44,6 +44,7 @@ export async function needFollowUp(
   row: ShipmentRow,
   kind: FollowUpKind,
   note: string | null = null,
+  first: Partial<Pick<Values, "party" | "nextAt">> = {},
 ): Promise<void> {
   const open = await openFollowUpOf(tx, row.id);
   const values = {
@@ -54,6 +55,7 @@ export async function needFollowUp(
     party: "customer" as CallParty,
     merchantDecides: false,
     nextAt: new Date(),
+    ...first,
   };
   if (open) await saveFollowUp(tx, open.id, values);
   else await elevated(tx, () => tx.insert(followUps).values({ ...values, shipmentId: row.id }));

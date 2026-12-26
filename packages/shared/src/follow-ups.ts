@@ -137,6 +137,7 @@ export const FOLLOW_UP_OUTCOMES = {
   return: "تأكد الراجع",
   unreached: "لم يصل إليه أحد",
   delivered: "سُلّمت",
+  answered: "رد التاجر",
   stopped: "توقفت لسبب آخر",
 } as const;
 export type FollowUpOutcome = keyof typeof FOLLOW_UP_OUTCOMES;

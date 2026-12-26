@@ -19,6 +19,7 @@ import { notFound } from "../../lib/errors.ts";
 import { countsCash, hidesTodayTotal } from "../../lib/hidden-cash.ts";
 import { holdersOf, mustUseMfa } from "../../lib/roles.ts";
 import { auditInScope, branchesInScope, escapeLike, usersInScope } from "../../lib/scope.ts";
+import { TODAY } from "../../lib/today.ts";
 import { selectBranches } from "../organization/branches.service.ts";
 import {
   DAY_FIELDS,
@@ -192,7 +193,6 @@ export class DashboardService {
         .from(branches)
         .where(and(eq(branches.id, branchId), branchesInScope(actor)));
       if (!branch) throw notFound("الفرع");
-      const midnight = sql`date_trunc('day', now(), 'Asia/Baghdad')`;
       const today = tx
         .select({
           courierId: shipments.courierId,
@@ -204,7 +204,7 @@ export class DashboardService {
           and(
             eq(shipments.currentBranchId, branchId),
             eq(shipments.status, "delivered"),
-            sql`${shipments.statusChangedAt} >= ${midnight}`,
+            sql`${shipments.statusChangedAt} >= ${TODAY}`,
           ),
         )
         .groupBy(shipments.courierId)

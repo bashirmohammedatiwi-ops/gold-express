@@ -51,7 +51,7 @@ export async function situationOf(
 }
 
 /** قد تكون القضية لفرع آخر أو خاصة، فلا يراها من يطلب التغيير */
-const hasOpenCase = async (tx: Tx, shipmentId: number): Promise<boolean> =>
+export const hasOpenCase = async (tx: Tx, shipmentId: number): Promise<boolean> =>
   (await elevated(tx, () =>
     tx.$count(cases, and(eq(cases.shipmentId, shipmentId), isNull(cases.closedAt))),
   )) > 0;
@@ -89,6 +89,8 @@ export function currentValue(kind: ChangeKind, row: ShipmentRow): string | null 
       return row.recipientPhone2;
     case "note":
       return row.notes;
+    case "amount":
+      return String(row.codAmount);
     case "cancel":
       return null;
   }

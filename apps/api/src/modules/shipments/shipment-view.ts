@@ -88,10 +88,18 @@ export function pricingOf(
 }
 
 /** ما قبضه المندوب مكتوب في حدث التسليم أيضاً */
+const hidden = (values: unknown): unknown => {
+  if (typeof values !== "object" || values === null) return values;
+  const { codAmount: _, ...rest } = values as Record<string, unknown>;
+  return rest;
+};
 function withoutAmount(details: ShipmentEvent["details"]): ShipmentEvent["details"] {
   if (!details) return null;
-  const { collected: _, ...rest } = details;
-  return rest;
+  const { collected: _, before, after, ...rest } = details;
+  return {
+    ...rest,
+    ...(before !== undefined && { before: hidden(before), after: hidden(after) }),
+  };
 }
 
 /**

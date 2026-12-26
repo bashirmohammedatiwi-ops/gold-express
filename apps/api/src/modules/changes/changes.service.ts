@@ -62,7 +62,8 @@ export class ChangesService {
   decide(actor: Actor, id: number, { accept, note }: ChangeDecisionBody): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       const { row, change } = await lockChange(tx, actor, id);
-      if (change.status !== "asked") {
+      const { kind, asker, after: value } = change;
+      if (change.status !== "asked" || kind === "amount") {
         throw new AppError(409, "already_answered", "لا ينتظر هذا التغيير قراراً");
       }
       const decision = {
@@ -72,7 +73,6 @@ export class ChangesService {
         decisionNote: note,
       };
       if (accept) {
-        const { kind, asker, after: value } = change;
         const wanted = { kind, asker, value, reason: note };
         const before = currentValue(kind, row);
         await assertAllowed(tx, row, wanted, before);

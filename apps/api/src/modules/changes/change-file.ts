@@ -10,6 +10,7 @@ import {
   COURIER_ANSWER_MINUTES,
   changePlace,
   formatDate,
+  formatMoney,
   maskPhone,
   OPEN_CHANGES,
   STORE_ANSWER_MINUTES,
@@ -76,11 +77,21 @@ export async function custodyOf(tx: Tx, row: ShipmentRow) {
 /** التغيير في سطر، لمن يقرأ التذكرة أو رسالة الرفض. الرقم الكامل لا يُكتب في نص */
 export function changeText({ kind, after }: Pick<ChangeRow, "kind" | "after">): string {
   if (after === null) return CHANGES[kind];
-  const value = kind === "date" ? formatDate(after) : isPhone(kind) ? maskPhone(after) : after;
-  return `${CHANGES[kind]}: ${value}`;
+  return `${CHANGES[kind]}: ${shownValue(kind, after)}`;
+}
+function shownValue(kind: ChangeKind, value: string): string {
+  if (kind === "date") return formatDate(value);
+  if (kind === "amount") return formatMoney(Number(value));
+  return isPhone(kind) ? maskPhone(value) : value;
 }
 /** ما هو حقل في الشحنة، وترجع قيمته القديمة كما كانت. الموعد والإلغاء عمليتان */
-export const FIELD_KINDS = ["address", "phone", "phone2", "note"] as const satisfies ChangeKind[];
+export const FIELD_KINDS = [
+  "address",
+  "phone",
+  "phone2",
+  "note",
+  "amount",
+] as const satisfies ChangeKind[];
 export type FieldKind = (typeof FIELD_KINDS)[number];
 export const isField = (kind: ChangeKind): kind is FieldKind =>
   (FIELD_KINDS as readonly ChangeKind[]).includes(kind);

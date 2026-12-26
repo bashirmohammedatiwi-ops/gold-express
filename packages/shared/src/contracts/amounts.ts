@@ -1,0 +1,113 @@
+/** طلبات تغيير المبلغ عندنا وفي تطبيق التاجر، وقواعد التاجر الثابتة */
+import { z } from "zod";
+import {
+  AMOUNT_REASON_CODES,
+  AMOUNT_STATUS_CODES,
+  AMOUNT_WAY_CODES,
+  LEAST_PERCENT,
+  MOST_PERCENT,
+} from "../amounts.ts";
+import { amountProblem } from "../merchant-shipment.ts";
+import { id, optionalText } from "./fields.ts";
+import { phoneCode } from "./merchant-team.ts";
+
+const newAmount = z
+  .number()
+  .int()
+  .min(0)
+  .max(100_000_000)
+  .superRefine((amount, ctx) => {
+    const message = amountProblem(amount);
+    if (message) ctx.addIssue({ code: "custom", message });
+  });
+const requested = {
+  /** يولده التطبيق، فإذا أُرسل مرتين لا يُسجل طلبان */
+  requestId: z.uuid(),
+  amount: newAmount,
+};
+
+/** من موظف عندنا، نقلاً عن الزبون */
+export const amountRequestBody = z
+  .object({ ...requested, reason: z.enum(AMOUNT_REASON_CODES), note: optionalText(400) })
+  .strict();
+export type AmountRequestBody = z.output<typeof amountRequestBody>;
+export const amountCodeBody = z.object({ code: phoneCode }).strict();
+
+export const amountRequestSchema = z.object({
+  id,
+  /** null مخفي عمّن يعدّ نقد هذه الشحنة، حتى يُعدّ */
+  before: z.number().int().nullable(),
+  after: z.number().int().nullable(),
+  reason: z.enum(AMOUNT_REASON_CODES).nullable(),
+  note: z.string().nullable(),
+  status: z.enum(AMOUNT_STATUS_CODES),
+  askedAt: z.string(),
+  askedByName: z.string(),
+  /** null لما طلبه التاجر نفسه، فلا أحد ينتظره عند الزبون */
+  dueAt: z.string().nullable(),
+  way: z.enum(AMOUNT_WAY_CODES).nullable(),
+  answeredAt: z.string().nullable(),
+  answeredByName: z.string().nullable(),
+});
+export type AmountRequest = z.infer<typeof amountRequestSchema>;
+
+export const shipmentAmountsSchema = z.object({
+  items: z.array(amountRequestSchema),
+  /** null لمن لا يطلب. وstopped لماذا لا يُطلب الآن */
+  asks: z.object({ current: z.number().int(), stopped: z.string().nullable() }).nullable(),
+  /** يستطيع إرسال الرمز وكتابته */
+  confirms: z.boolean(),
+});
+export type ShipmentAmounts = z.infer<typeof shipmentAmountsSchema>;
+
+/** ما ينتظر رد هذا الموظف من فريق التاجر */
+export const ownAmountAskSchema = z.object({
+  id,
+  number: z.string(),
+  recipientName: z.string().nullable(),
+  description: z.string().nullable(),
+  before: z.number().int(),
+  after: z.number().int(),
+  /** null لمن لا يرى الأجرة */
+  net: z.number().int().nullable(),
+  /** من يسأل ولماذا، بكلام جاهز */
+  text: z.string(),
+  askedAt: z.string(),
+  dueAt: z.string().nullable(),
+  /** null إذا كان ضمن حده. وإلا فلماذا يذهب إلى صاحب الحساب */
+  overLimit: z.string().nullable(),
+  ownerName: z.string(),
+});
+export type OwnAmountAsk = z.infer<typeof ownAmountAskSchema>;
+
+export const AMOUNT_ANSWERS = ["approve", "refuse", "to_owner"] as const;
+export const ownAmountAnswerBody = z.object({ answer: z.enum(AMOUNT_ANSWERS) }).strict();
+export type OwnAmountAnswer = (typeof AMOUNT_ANSWERS)[number];
+
+/** يغيّره التاجر بنفسه بعد أن استلمناها */
+export const ownAmountBody = z.object(requested).strict();
+export type OwnAmountBody = z.output<typeof ownAmountBody>;
+
+/** المبلغ في ملف الشحنة عند التاجر */
+export const ownAmountSchema = z.object({
+  /** يطلب تغييره من هنا */
+  mayAsk: z.boolean(),
+  /** آخر ما جرى فيه، بكلام جاهز */
+  text: z.string().nullable(),
+  tone: z.enum(["plain", "waiting", "bad"]),
+  /** ينتظر رده هو */
+  ask: ownAmountAskSchema.nullable(),
+});
+export type OwnAmount = z.infer<typeof ownAmountSchema>;
+
+/** يكتبها صاحب الحساب مرة، فلا تتوقف الشحنة على مكالمة */
+export const merchantRulesSchema = z.object({
+  /** يفتح الزبون الطرد قبل الدفع. لكل شحنة جديدة */
+  allowOpen: z.boolean(),
+  /** يأخذ الزبون قسماً ويعيد الباقي */
+  allowPartial: z.boolean(),
+  /** نوافق عنه على ما لا ينزل عن هذه النسبة. null يسأله دائماً، ولا يراها غيره */
+  minPercent: z.number().int().min(LEAST_PERCENT).max(MOST_PERCENT).nullable(),
+});
+export const merchantRulesBody = merchantRulesSchema.strict();
+export type MerchantRules = z.infer<typeof merchantRulesSchema>;

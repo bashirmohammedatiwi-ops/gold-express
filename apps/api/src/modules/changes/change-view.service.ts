@@ -1,6 +1,6 @@
 /** التغييرات كما تُعرض: على شحنتها، وفي قائمة ما ينتظر التأكيد */
 import {
-  CHANGE_KINDS,
+  ASKED_KINDS,
   type ChangeKind,
   type ChangeList,
   type ChangeOption,
@@ -11,12 +11,13 @@ import {
   type ShipmentChange,
   type ShipmentChanges,
 } from "@dahab/shared";
-import { and, asc, desc, eq, gt, lt, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
 import { shipmentChanges, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
+import { CASH_NOT_COUNTED, countsCash } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches, shipmentsInScope } from "../../lib/scope.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
@@ -43,6 +44,7 @@ export class ChangeViewService {
       const newestFirst = view === "all";
       const after = newestFirst ? lt : gt;
       const rows = await read(
+        actor,
         tx,
         and(
           inBranches(actor, shipmentChanges.branchId),
@@ -66,6 +68,7 @@ export class ChangeViewService {
         .where(and(eq(shipments.number, number), shipmentsInScope(actor)));
       if (!row) throw notFound("الشحنة");
       const items = await read(
+        actor,
         tx,
         eq(shipmentChanges.shipmentId, row.id),
         desc(shipmentChanges.id),
@@ -75,7 +78,7 @@ export class ChangeViewService {
       return {
         items: items.map((item) => toChange(actor, item)),
         options: can(actor, "shipments.follow_up")
-          ? CHANGE_KINDS.map(
+          ? ASKED_KINDS.map(
               (kind): ChangeOption => ({
                 kind,
                 ...changeVerdict(kind, facts),
@@ -96,8 +99,15 @@ interface Read {
     "number" | "merchantName" | "recipientName" | "holderName" | "holderUserId"
   >;
   branchName: string;
+  isAmountHidden: boolean;
 }
-const read = (tx: Tx, where: SQL | undefined, order: SQL, limit: number): Promise<Read[]> =>
+const read = (
+  actor: Actor,
+  tx: Tx,
+  where: SQL | undefined,
+  order: SQL,
+  limit: number,
+): Promise<Read[]> =>
   tx
     .select({
       change: shipmentChanges,
@@ -109,6 +119,7 @@ const read = (tx: Tx, where: SQL | undefined, order: SQL, limit: number): Promis
         holderUserId: shipments.holderUserId,
       },
       branchName: branchNameOf(shipmentChanges.branchId),
+      isAmountHidden: countsCash(actor) ? CASH_NOT_COUNTED : sql<boolean>`false`,
     })
     .from(shipmentChanges)
     .innerJoin(shipments, eq(shipments.id, shipmentChanges.shipmentId))
@@ -119,15 +130,19 @@ const read = (tx: Tx, where: SQL | undefined, order: SQL, limit: number): Promis
 const hidePhone = (actor: Actor, kind: ChangeKind, value: string | null): string | null =>
   value !== null && isPhone(kind) && !actor.seesPhones ? maskPhone(value) : value;
 
-function toChange(actor: Actor, { change, shipment, branchName }: Read): ShipmentChange {
+function toChange(
+  actor: Actor,
+  { change, shipment, branchName, isAmountHidden }: Read,
+): ShipmentChange {
+  const isHidden = change.kind === "amount" && isAmountHidden;
   const { id, kind, asker, reason, status, place, dueAt, trouble, answerNote } = change;
   const { holderUserId, holderName, ...parcel } = shipment;
   const isWaiting = status === "waiting";
   return {
     ...{ id, kind, asker, reason, status, place, trouble, answerNote, branchName },
     ...parcel,
-    before: hidePhone(actor, kind, change.before),
-    after: hidePhone(actor, kind, change.after),
+    before: isHidden ? null : hidePhone(actor, kind, change.before),
+    after: isHidden ? null : hidePhone(actor, kind, change.after),
     askedAt: change.askedAt.toISOString(),
     askedByName: change.askedByName,
     holderName: place === "courier" || place === "road" ? holderName : null,

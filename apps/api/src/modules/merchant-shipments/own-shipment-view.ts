@@ -3,6 +3,7 @@ import {
   customerText,
   FAILURE_REASONS,
   formatDate,
+  formatMoney,
   memberCan,
   type OwnNeed,
   type OwnShipment,
@@ -16,6 +17,7 @@ import { areas, merchantMembers, shipmentEvents, shipments } from "../../db/sche
 import { notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { branchNameOf, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
+import { needsAmountAnswer, ownAmountOf } from "../amounts/own-amount-view.ts";
 import { ownChangesOf } from "../changes/own-change-view.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
@@ -28,6 +30,7 @@ export const IS_COMING_BACK = sql`(${shipments.direction} = 'return'
  */
 export const needOf = (member: Member): SQL<OwnNeed | null> => sql<OwnNeed | null>`case
   when not ${IS_OPEN} or ${IS_COMING_BACK} then null
+  when ${needsAmountAnswer(member)} then 'amount'
   when exists (select 1 from shipment_changes c where c.shipment_id = "shipments"."id"
     and c.status = 'stuck' and c.asker = 'merchant') then 'answer'
   when ${shipments.failureReason} = 'wrong_number' and not exists (
@@ -84,7 +87,7 @@ type EventRow = typeof shipmentEvents.$inferSelect;
 const STEPS: Partial<Record<EventRow["type"], (event: EventRow) => string>> = {
   create: () => "أُنشئت",
   edit: () => "عُدّلت بياناتها",
-  change: () => "تغيرت بطلب",
+  change: ({ details }) => changed(details),
   cancel: () => "أُلغيت",
   pick_up: () => "استلمناها منك",
   warehouse_in: () => "دخلت المخزن",
@@ -105,6 +108,10 @@ const STEPS: Partial<Record<EventRow["type"], (event: EventRow) => string>> = {
   declare_lost: () => "أُعلنت مفقودة أو تالفة",
   recover: () => "وُجدت",
 };
+function changed(details: EventRow["details"]): string {
+  const { codAmount } = (details?.after ?? {}) as { codAmount?: number };
+  return codAmount === undefined ? "تغيرت بطلب" : `صار مبلغها ${formatMoney(codAmount)}`;
+}
 const postponedTo = ({ details }: EventRow): string =>
   typeof details?.postponedTo === "string"
     ? `موعدها ${formatDate(details.postponedTo)}`
@@ -165,5 +172,6 @@ export async function viewOwnShipment(
     }),
     mayEdit: mayEdit(member, row),
     ...(await ownChangesOf(tx, member, row, mayEdit(member, row))),
+    amount: await ownAmountOf(tx, member, row),
   };
 }

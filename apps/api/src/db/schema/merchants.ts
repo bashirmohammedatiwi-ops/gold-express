@@ -37,6 +37,8 @@ export const merchants = pgTable(
     address: text("address"),
     goodsType: text("goods_type"),
     allowOpen: boolean("allow_open").notNull().default(false),
+    /** يأخذ الزبون قسماً ويعيد الباقي، بعد موافقة على المبلغ */
+    allowPartial: boolean("allow_partial").notNull().default(true),
     isActive: boolean("is_active").notNull().default(true),
     stopReason: text("stop_reason"),
     createdAt: createdAt(),

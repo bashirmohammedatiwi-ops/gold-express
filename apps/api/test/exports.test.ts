@@ -93,6 +93,10 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/me": "حساب المستخدم نفسه",
   "/api/merchant-app/shipment-counts": "أرقام على أزرار القائمة",
   "/api/merchant-app/areas": "أسماء للاختيار",
+  "/api/merchant-app/amounts": "ما ينتظر رد الموظف الآن، ويزول خلال دقائق",
+  "/api/merchant-app/rules": "إعداد التاجر نفسه، وتغييراته في سجل الفريق",
+  "/api/shipments/{number}/amounts":
+    "خطوات قليلة لشحنة واحدة، والتغيير نفسه في حركاتها في ملف shipment",
   "/api/couriers/{courierId}/pay": "إعداد مندوب واحد، وتغييراته في سجل التغييرات",
   "/api/cash-handovers/receivers": "أسماء للاختيار",
   "/api/merchants/{id}/early-pay": "إعداد تاجر واحد واقتراح لحظته، والقائمة في ملف early-pays",

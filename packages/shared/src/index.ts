@@ -1,6 +1,7 @@
 export * from "./access.ts";
 export * from "./advances.ts";
 export * from "./agreement-text.ts";
+export * from "./amounts.ts";
 export * from "./audit-actions.ts";
 export * from "./audit-text.ts";
 export * from "./changes.ts";
@@ -8,6 +9,7 @@ export * from "./charges.ts";
 export * from "./compensation.ts";
 export * from "./contracts/advances.ts";
 export * from "./contracts/agreements.ts";
+export * from "./contracts/amounts.ts";
 export * from "./contracts/areas.ts";
 export * from "./contracts/audit.ts";
 export * from "./contracts/auth.ts";

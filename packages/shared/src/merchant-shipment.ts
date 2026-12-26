@@ -23,6 +23,7 @@ export const OWN_NEEDS = {
   phone: "رقم الهاتف خطأ",
   address: "العنوان ناقص",
   answer: "تنتظر جوابك",
+  amount: "تنتظر موافقتك على المبلغ",
   below_fee: "المبلغ أقل من الأجرة",
 } as const;
 export type OwnNeed = keyof typeof OWN_NEEDS;

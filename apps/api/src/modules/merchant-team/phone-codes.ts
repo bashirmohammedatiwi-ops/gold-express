@@ -27,6 +27,7 @@ const MOST_PER_DAY: Record<CodePurpose, number> = {
   device: 10,
   owner_action: 20,
   shipment_change: 20,
+  amount_change: 20,
 };
 /** محاولات خاطئة في اليوم على الرقم، مهما تبدلت رموزه */
 const MOST_WRONG_PER_DAY = 15;
@@ -39,11 +40,13 @@ const TEXTS: Record<CodePurpose, string> = {
   device: "رمز الدخول من جهاز جديد",
   owner_action: "رمز تأكيد تغيير في حسابك",
   shipment_change: "رمز تغيير عنوان أو هاتف زبون الشحنة",
+  amount_change: "رمز موافقتك على مبلغ الشحنة",
 };
-/** رمز الشحنة قد يطلبه موظف التاجر، وصاحب الحساب يعطيه له إذا عرف التغيير */
+/** رمز العنوان قد يطلبه موظف التاجر، ورمز المبلغ يقرؤه صاحب الحساب لموظف المتابعة */
 const CARE = "لا تعطه لأحد، ولن نطلبه منك";
 const CARE_FOR: Partial<Record<CodePurpose, string>> = {
   shipment_change: "أعطه لموظفك فقط إذا كنت تعرف هذا التغيير. نحن لا نطلبه منك",
+  amount_change: "إذا وافقت اقرأه لموظف المتابعة الذي يكلمك، ولا تعطه لغيره",
 };
 
 export class PhoneCodes {

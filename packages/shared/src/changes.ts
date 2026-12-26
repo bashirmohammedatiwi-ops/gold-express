@@ -13,9 +13,13 @@ export const CHANGES = {
   phone2: "رقم ثانٍ للزبون",
   note: "ملاحظة للمندوب",
   cancel: "إلغاء الشحنة",
+  amount: "المبلغ",
 } as const;
 export type ChangeKind = keyof typeof CHANGES;
 export const CHANGE_KINDS = Object.keys(CHANGES) as [ChangeKind, ...ChangeKind[]];
+/** ما يُطلب بهذه القواعد. للمبلغ موافقته في amounts.ts، ويؤكده بعدها من بيده الشحنة كغيره */
+export type AskedKind = Exclude<ChangeKind, "amount">;
+export const ASKED_KINDS = CHANGE_KINDS.filter((kind) => kind !== "amount");
 
 export const CHANGE_STATUSES = {
   asked: "ينتظر قرار المتابعة",
@@ -168,16 +172,28 @@ const DIRECT: Ruling = { allow: "direct", because: null };
 const decision = (because: Reason): Ruling => ({ allow: "decision", because });
 const no = (because: Reason): Ruling => ({ allow: "no", because });
 
-function rulingOn(kind: ChangeKind, s: ChangeFacts): Ruling {
-  if (FINAL_STATUSES.includes(s.status)) return no("over");
-  if (s.direction === "return" || s.returnDecided) return no("returning");
-  if (s.hasOpenCase) return no("has_case");
+/** لا يتغير فيها شيء الآن، مهما كان المطلوب */
+function stopOf(s: Pick<ChangeFacts, "status" | "direction" | "returnDecided" | "hasOpenCase">) {
+  if (FINAL_STATUSES.includes(s.status)) return "over";
+  if (s.direction === "return" || s.returnDecided) return "returning";
+  return s.hasOpenCase ? "has_case" : null;
+}
+export function changeStopped(
+  facts: Parameters<typeof stopOf>[0],
+): (typeof REASONS)[Reason] | null {
+  const stop = stopOf(facts);
+  return stop && REASONS[stop];
+}
+
+function rulingOn(kind: AskedKind, s: ChangeFacts): Ruling {
+  const stop = stopOf(s);
+  if (stop) return no(stop);
   const own = ruleOf(kind, s);
   if (own.allow === "direct" && s.changesToday >= FREE_CHANGES_A_DAY) return decision("many_today");
   return own;
 }
 
-function ruleOf(kind: ChangeKind, s: ChangeFacts): Ruling {
+function ruleOf(kind: AskedKind, s: ChangeFacts): Ruling {
   switch (kind) {
     case "date":
       if (s.dateUntil === null) return no("no_days");
@@ -207,7 +223,7 @@ const isKnownCaller = ({ isOwnerConfirmed, codAmount, value }: ChangeFacts): boo
 /** direct يُنفذ فوراً، وdecision يحتاج موظفاً يكتب سببه، وno لا يُنفذ من هنا */
 export type ChangeVerdict =
   { allow: "direct"; why: null } | { allow: "decision" | "no"; why: string };
-export function changeVerdict(kind: ChangeKind, facts: ChangeFacts): ChangeVerdict {
+export function changeVerdict(kind: AskedKind, facts: ChangeFacts): ChangeVerdict {
   const { allow, because } = rulingOn(kind, facts);
   return allow === "direct" ? { allow, why: null } : { allow, why: REASONS[because].staff };
 }
@@ -216,7 +232,7 @@ export function changeVerdict(kind: ChangeKind, facts: ChangeFacts): ChangeVerdi
 export const CHANGE_WAYS = ["now", "owner_code", "staff", "no"] as const;
 export type ChangeWay =
   { way: "now"; why: null } | { way: Exclude<(typeof CHANGE_WAYS)[number], "now">; why: string };
-export function changeWay(kind: ChangeKind, facts: ChangeFacts): ChangeWay {
+export function changeWay(kind: AskedKind, facts: ChangeFacts): ChangeWay {
   const asIs = rulingOn(kind, facts);
   if (asIs.allow === "direct") return { way: "now", why: null };
   const withCode = rulingOn(kind, { ...facts, isOwnerConfirmed: true });
@@ -227,10 +243,10 @@ export function changeWay(kind: ChangeKind, facts: ChangeFacts): ChangeWay {
 }
 
 /** ما يطلبه كل عمل عند التاجر. الرقم والإيقاف لمن ينشئ الشحنات ويتابعها معاً */
-const FOR_ANY_ASKER: readonly ChangeKind[] = ["date", "address", "note"];
+const FOR_ANY_ASKER: readonly AskedKind[] = ["date", "address", "note"];
 export const mayAskChange = (
   member: Pick<Membership, "job" | "powers">,
-  kind: ChangeKind,
+  kind: AskedKind,
 ): boolean =>
   memberCan(member, "changes.request") &&
   (FOR_ANY_ASKER.includes(kind) || memberCan(member, "shipments.create"));

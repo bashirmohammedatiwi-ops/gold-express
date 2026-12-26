@@ -1,0 +1,163 @@
+/** مبلغ الشحنة بعد استلامها: يطلب تغييره المندوب أو المتابعة، ويوافق عليه التاجر */
+import {
+  amountCodeBody,
+  amountRequestBody,
+  codeSentSchema,
+  idParam,
+  merchantRulesBody,
+  merchantRulesSchema,
+  numberParam,
+  ownAmountAnswerBody,
+  ownAmountAskSchema,
+  ownAmountBody,
+  ownShipmentSchema,
+  shipmentAmountsSchema,
+} from "@dahab/shared";
+import { and, lt, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Db, Tx } from "../../db/client.ts";
+import { amountRequests } from "../../db/schema/index.ts";
+import { actorOf, allow, metaOf } from "../../http/guards.ts";
+import { allowMember, memberOf } from "../../http/member-guard.ts";
+import { type App, done, type Module, ok } from "../../http/module.ts";
+import type { ShipmentHappening } from "../../lib/events.ts";
+import type { Member } from "../../lib/member.ts";
+import { ChangeWriter } from "../changes/change-writer.ts";
+import { viewOwnShipment } from "../merchant-shipments/own-shipment-view.ts";
+import { phoneCodesFor } from "../merchant-team/phone-codes.ts";
+import { OperationsService } from "../shipments/operations.service.ts";
+import { endAmount, IS_WAITING_AMOUNT, waitingAmountOf } from "./amount-file.ts";
+import { AmountRequestsService } from "./amount-requests.service.ts";
+import { AmountWriter } from "./amount-writer.ts";
+import { MerchantRulesService } from "./merchant-rules.service.ts";
+import { OwnAmountsService } from "./own-amounts.service.ts";
+
+const MINUTE = 60_000;
+
+export const amountsModule: Module = {
+  name: "amounts",
+  register(app, { db, config, events, background }) {
+    const writer = new AmountWriter(new ChangeWriter(events, new OperationsService(db, events)));
+    staffRoutes(app, new AmountRequestsService(db, writer, phoneCodesFor(app, db, config)));
+    ownRoutes(app, db, new OwnAmountsService(db, writer));
+    rulesRoutes(app, new MerchantRulesService(db));
+    events.onShipment(dropWithShipment);
+    background.add({ name: "amount_deadlines", everyMs: MINUTE, run: () => expireAmounts(db) });
+  },
+};
+
+function staffRoutes(app: App, amounts: AmountRequestsService): void {
+  app.get(
+    "/api/shipments/:number/amounts",
+    {
+      onRequest: allow("shipments.read"),
+      schema: { params: numberParam, response: { 200: shipmentAmountsSchema } },
+    },
+    async (request) => amounts.ofShipment(actorOf(request), request.params.number),
+  );
+  app.post(
+    "/api/shipments/:number/amounts",
+    {
+      onRequest: allow("shipments.carry", "shipments.follow_up"),
+      schema: { params: numberParam, body: amountRequestBody, response: { 200: ok } },
+    },
+    async (request) => {
+      await amounts.ask(actorOf(request), request.params.number, request.body);
+      return done;
+    },
+  );
+  app.post(
+    "/api/amounts/:id/code",
+    {
+      onRequest: allow("shipments.follow_up"),
+      schema: { params: idParam, response: { 200: codeSentSchema } },
+    },
+    async (request) => amounts.sendCode(actorOf(request), request.params.id, metaOf(request)),
+  );
+  app.post(
+    "/api/amounts/:id/confirm",
+    {
+      onRequest: allow("shipments.follow_up"),
+      schema: { params: idParam, body: amountCodeBody, response: { 200: ok } },
+    },
+    async (request) => {
+      await amounts.confirm(actorOf(request), request.params.id, request.body.code);
+      return done;
+    },
+  );
+}
+
+/** كل جواب هو الشحنة كما صارت */
+function ownRoutes(app: App, db: Db, amounts: OwnAmountsService): void {
+  const now = (member: Member, number: string) =>
+    db.asMember(member, (tx) => viewOwnShipment(tx, member, number));
+  app.get(
+    "/api/merchant-app/amounts",
+    {
+      onRequest: allowMember("amount.approve"),
+      schema: { response: { 200: z.array(ownAmountAskSchema) } },
+    },
+    async (request) => amounts.waiting(memberOf(request)),
+  );
+  app.post(
+    "/api/merchant-app/amounts/:id/answer",
+    {
+      onRequest: allowMember("amount.approve"),
+      schema: { params: idParam, body: ownAmountAnswerBody, response: { 200: ownShipmentSchema } },
+    },
+    async (request) => {
+      const member = memberOf(request);
+      const { params, body } = request;
+      return now(member, await amounts.answer(member, params.id, body.answer, metaOf(request)));
+    },
+  );
+  app.post(
+    "/api/merchant-app/shipments/:number/amount",
+    {
+      onRequest: allowMember("shipments.read"),
+      schema: { params: numberParam, body: ownAmountBody, response: { 200: ownShipmentSchema } },
+    },
+    async (request) => {
+      const member = memberOf(request);
+      const { number } = request.params;
+      await amounts.ask(member, number, request.body, metaOf(request));
+      return now(member, number);
+    },
+  );
+}
+
+function rulesRoutes(app: App, rules: MerchantRulesService): void {
+  const onRequest = allowMember("account.own");
+  app.get(
+    "/api/merchant-app/rules",
+    { onRequest, schema: { response: { 200: merchantRulesSchema } } },
+    async (request) => rules.get(memberOf(request)),
+  );
+  app.put(
+    "/api/merchant-app/rules",
+    { onRequest, schema: { body: merchantRulesBody, response: { 200: merchantRulesSchema } } },
+    async (request) => rules.save(memberOf(request), request.body, metaOf(request)),
+  );
+}
+
+const ENDS: readonly ShipmentHappening["type"][] = [
+  "deliver",
+  "force_deliver",
+  "cancel",
+  "confirm_return",
+  "return_to_merchant",
+  "declare_lost",
+];
+/** سُلّمت بمبلغها القديم، أو لم يبق ما يُدفع */
+async function dropWithShipment(tx: Tx, { type, after }: ShipmentHappening): Promise<void> {
+  if (!ENDS.includes(type)) return;
+  const waiting = await waitingAmountOf(tx, after.id);
+  if (waiting) await endAmount(tx, waiting.id, { status: "dropped" });
+}
+
+/** لم يرد أحد، فلا يتغير شيء. المتابعة عندها مهمتها منذ دقائق */
+const expireAmounts = (db: Db): Promise<void> =>
+  db.asSystem(async (tx) => {
+    const isLate = and(IS_WAITING_AMOUNT, lt(amountRequests.dueAt, sql`now()`));
+    await tx.update(amountRequests).set({ status: "expired" }).where(isLate);
+  });

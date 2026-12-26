@@ -225,6 +225,13 @@
       "when": 1798247124727,
       "tag": "0031_merchant_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798248640874,
+      "tag": "0032_merchant_amounts",
+      "breakpoints": true
     }
   ]
 }

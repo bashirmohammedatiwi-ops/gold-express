@@ -1,16 +1,17 @@
 /** ما يطلب التاجر تغييره من تطبيقه بعد أن صارت الشحنة عندنا، وتراجعه عنه */
 import { changeWay, mayAskChange, namesElsewhere, type OwnChangeBody } from "@dahab/shared";
-import { and, eq, isNull } from "drizzle-orm";
-import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { areas, merchantMembers, shipments } from "../../db/schema/index.ts";
+import { eq } from "drizzle-orm";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
+import { areas } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { AppError, forbidden, notFound } from "../../lib/errors.ts";
+import { AppError, forbidden } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
-import { shipmentsOfMember } from "../../lib/scope.ts";
+import { assertOwn, lockOwn } from "../merchant-shipments/own-shipment-row.ts";
 import { mayEdit } from "../merchant-shipments/own-shipment-view.ts";
+import { ownerOf } from "../merchant-team/owner-account.ts";
 import type { PhoneCodes } from "../merchant-team/phone-codes.ts";
-import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { currentValue, situationOf } from "./change-facts.ts";
 import { endChange, isField, openChangesOf, tellSupport } from "./change-file.ts";
 import type { ChangeWriter } from "./change-writer.ts";
@@ -31,7 +32,7 @@ export class OwnChangesService {
   /** يصل هاتف صاحب الحساب، ولو طلبه موظف. يُرجع آخر رقمين منه */
   async sendCode(member: Member, number: string, meta: RequestMeta): Promise<{ tail: string }> {
     const phone = await this.#db.asMember(member, async (tx) => {
-      await assertSees(tx, member, number);
+      await assertOwn(tx, member, number);
       return ownerPhoneOf(tx, member);
     });
     await this.#codes.reserve(phone, "shipment_change", meta.ip);
@@ -131,37 +132,8 @@ const wantedOf = ({ kind, value, reason }: OwnChangeBody) => ({
   reason,
 });
 
-const ownerPhoneOf = async (tx: Tx, { merchantId }: Member): Promise<string> => {
-  const [owner] = await elevated(tx, () =>
-    tx
-      .select({ phone: merchantMembers.phone })
-      .from(merchantMembers)
-      .where(
-        and(
-          eq(merchantMembers.merchantId, merchantId),
-          eq(merchantMembers.job, "owner"),
-          isNull(merchantMembers.stoppedAt),
-        ),
-      ),
-  );
-  if (!owner) throw new AppError(409, "no_owner", "حساب المالك متوقف. تواصل معنا");
-  return owner.phone;
-};
-
-const ownBy = (member: Member, number: string) =>
-  and(eq(shipments.number, number), shipmentsOfMember(member));
-async function assertSees(tx: Tx, member: Member, number: string): Promise<void> {
-  if ((await tx.$count(shipments, ownBy(member, number))) === 0) throw notFound("الشحنة");
-}
-/** القاعدة لا تقفل للتاجر ما استلمناه، فيُفحص حقه فيها أولاً ثم تُقفل بصلاحية النظام */
-async function lockOwn(tx: Tx, member: Member, number: string): Promise<ShipmentRow> {
-  await assertSees(tx, member, number);
-  return onlyRow(
-    await elevated(tx, () =>
-      tx.select().from(shipments).where(ownBy(member, number)).for(SHIPMENT_LOCK),
-    ),
-  );
-}
+const ownerPhoneOf = async (tx: Tx, { merchantId }: Member): Promise<string> =>
+  (await ownerOf(tx, merchantId)).phone;
 
 const log = (
   tx: Tx,

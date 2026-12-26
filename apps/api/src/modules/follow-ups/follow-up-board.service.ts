@@ -5,7 +5,8 @@ import type { Db, Tx } from "../../db/client.ts";
 import { followUpCalls, followUps, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { inBranches } from "../../lib/scope.ts";
-import { IS_WAITING, TODAY } from "./follow-up-queue.service.ts";
+import { TODAY } from "../../lib/today.ts";
+import { IS_WAITING } from "./follow-up-queue.service.ts";
 
 /** حان وقتها ولم يأخذها أحد بعد هذه الدقائق */
 const UNTAKEN_MINUTES = 30;

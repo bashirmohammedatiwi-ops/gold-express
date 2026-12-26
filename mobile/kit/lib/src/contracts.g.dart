@@ -6,6 +6,8 @@ const discountPerShipment = 10000;
 const discountPerDay = 100000;
 const cashStep = 250;
 const leastAmount = 1000;
+const leastPercent = 50;
+const mostPercent = 99;
 const valueNeededAbove = 250000;
 
 enum MemberPower {
@@ -94,6 +96,7 @@ enum ChangeKind {
   phone2('phone2', 'رقم ثانٍ للزبون'),
   note('note', 'ملاحظة للمندوب'),
   cancel('cancel', 'إلغاء الشحنة'),
+  amount('amount', 'المبلغ'),
   unknown('', '');
   const ChangeKind(this.code, this.label);
   final String code;
@@ -129,6 +132,7 @@ enum OwnNeed {
   phone('phone'),
   address('address'),
   answer('answer'),
+  amount('amount'),
   belowFee('below_fee'),
   unknown('');
   const OwnNeed(this.code);
@@ -462,7 +466,7 @@ class CodeSent {
 }
 
 class OwnShipment {
-  const OwnShipment({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.changes, required this.options, required this.dates});
+  const OwnShipment({required this.number, required this.reference, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.changes, required this.options, required this.dates, required this.amount});
   factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -496,6 +500,7 @@ class OwnShipment {
     changes: [for (final one in json['changes'] as List<dynamic>) OwnChange.fromJson(one as Map<String, dynamic>)],
     options: [for (final one in json['options'] as List<dynamic>) OwnChangeOption.fromJson(one as Map<String, dynamic>)],
     dates: OwnChangeDates.fromJson(json['dates'] as Map<String, dynamic>),
+    amount: OwnAmount.fromJson(json['amount'] as Map<String, dynamic>),
   );
   final String number;
   final String? reference;
@@ -529,6 +534,63 @@ class OwnShipment {
   final List<OwnChange> changes;
   final List<OwnChangeOption> options;
   final OwnChangeDates dates;
+  final OwnAmount amount;
+}
+
+class OwnAmountAsk {
+  const OwnAmountAsk({required this.id, required this.number, required this.recipientName, required this.description, required this.before, required this.after, required this.net, required this.text, required this.askedAt, required this.dueAt, required this.overLimit, required this.ownerName});
+  factory OwnAmountAsk.fromJson(Map<String, dynamic> json) => OwnAmountAsk(
+    id: (json['id'] as num).toInt(),
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    description: json['description'] == null ? null : json['description'] as String,
+    before: (json['before'] as num).toInt(),
+    after: (json['after'] as num).toInt(),
+    net: json['net'] == null ? null : (json['net'] as num).toInt(),
+    text: json['text'] as String,
+    askedAt: json['askedAt'] as String,
+    dueAt: json['dueAt'] == null ? null : json['dueAt'] as String,
+    overLimit: json['overLimit'] == null ? null : json['overLimit'] as String,
+    ownerName: json['ownerName'] as String,
+  );
+  final int id;
+  final String number;
+  final String? recipientName;
+  final String? description;
+  final int before;
+  final int after;
+  final int? net;
+  final String text;
+  final String askedAt;
+  final String? dueAt;
+  final String? overLimit;
+  final String ownerName;
+}
+
+class OwnAmount {
+  const OwnAmount({required this.mayAsk, required this.text, required this.tone, required this.ask});
+  factory OwnAmount.fromJson(Map<String, dynamic> json) => OwnAmount(
+    mayAsk: json['mayAsk'] as bool,
+    text: json['text'] == null ? null : json['text'] as String,
+    tone: OwnTone.of(json['tone'] as String),
+    ask: json['ask'] == null ? null : OwnAmountAsk.fromJson(json['ask'] as Map<String, dynamic>),
+  );
+  final bool mayAsk;
+  final String? text;
+  final OwnTone tone;
+  final OwnAmountAsk? ask;
+}
+
+class MerchantRules {
+  const MerchantRules({required this.allowOpen, required this.allowPartial, required this.minPercent});
+  factory MerchantRules.fromJson(Map<String, dynamic> json) => MerchantRules(
+    allowOpen: json['allowOpen'] as bool,
+    allowPartial: json['allowPartial'] as bool,
+    minPercent: json['minPercent'] == null ? null : (json['minPercent'] as num).toInt(),
+  );
+  final bool allowOpen;
+  final bool allowPartial;
+  final int? minPercent;
 }
 
 class OwnArea {

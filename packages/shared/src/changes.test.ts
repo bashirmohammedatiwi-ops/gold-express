@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import {
-  CHANGE_KINDS,
+  ASKED_KINDS,
+  type AskedKind,
   type ChangeFacts,
-  type ChangeKind,
   changePlace,
   changeVerdict,
   changeWay,
@@ -25,7 +25,7 @@ const stored: ChangeFacts = {
   visitsOver: false,
   changesToday: 0,
 };
-const allow = (kind: ChangeKind, over: Partial<ChangeFacts> = {}) =>
+const allow = (kind: AskedKind, over: Partial<ChangeFacts> = {}) =>
   changeVerdict(kind, { ...stored, ...over }).allow;
 
 describe("ما يُنفذ فوراً وما يحتاج موظفاً", () => {
@@ -38,7 +38,7 @@ describe("ما يُنفذ فوراً وما يحتاج موظفاً", () => {
     expect(allow("cancel", { status: "in_transit" })).toBe("no");
   });
   test("لا يتغير شيء بعد نهايتها، أو تأكيد راجعها، أو وعليها قضية", () => {
-    for (const kind of CHANGE_KINDS) {
+    for (const kind of ASKED_KINDS) {
       expect(allow(kind, { status: "delivered" })).toBe("no");
       expect(allow(kind, { returnDecided: true })).toBe("no");
       expect(allow(kind, { direction: "return" })).toBe("no");
@@ -69,7 +69,7 @@ describe("ما يُنفذ فوراً وما يحتاج موظفاً", () => {
 });
 
 describe("من تطبيق التاجر", () => {
-  const way = (kind: ChangeKind, over: Partial<ChangeFacts> = {}) =>
+  const way = (kind: AskedKind, over: Partial<ChangeFacts> = {}) =>
     changeWay(kind, { ...stored, ...over });
   test("المدفوعة تحتاج رمز صاحب الحساب، وبعد خروجها لا يكفي الرمز لتبديل الرقم", () => {
     expect(way("address").way).toBe("now");
@@ -88,8 +88,8 @@ describe("من تطبيق التاجر", () => {
   });
   test("خدمة الزبائن للموعد والعنوان والملاحظة، والإدخال والتجهيز لا يطلبون", () => {
     const kinds = (job: "store_manager" | "customer_service" | "order_entry" | "packing") =>
-      CHANGE_KINDS.filter((kind) => mayAskChange({ job, powers: [] }, kind));
-    expect(kinds("store_manager")).toEqual(CHANGE_KINDS);
+      ASKED_KINDS.filter((kind) => mayAskChange({ job, powers: [] }, kind));
+    expect(kinds("store_manager")).toEqual(ASKED_KINDS);
     expect(kinds("customer_service")).toEqual(["date", "address", "note"]);
     expect(kinds("order_entry")).toEqual([]);
     expect(kinds("packing")).toEqual([]);

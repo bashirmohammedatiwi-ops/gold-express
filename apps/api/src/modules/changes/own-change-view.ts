@@ -1,6 +1,6 @@
 /** التغييرات كما يراها التاجر: أين وصل ما طلبه، وما يستطيع طلبه الآن */
 import {
-  CHANGE_KINDS,
+  ASKED_KINDS,
   CHANGE_TROUBLES,
   type ChangePlace,
   changeTrouble,
@@ -25,6 +25,8 @@ const isOpen = ({ status }: ChangeRow): boolean =>
 /** يتراجع عنه قبل أن يعمل به أحد. الموعد والإيقاف بعد تنفيذهما تغيير جديد لا تراجع */
 export const mayWithdraw = (member: Member, change: ChangeRow): boolean =>
   change.asker === "merchant" &&
+  // المبلغ رجوعه مبلغ جديد بموافقته
+  change.kind !== "amount" &&
   mayAskChange(member, change.kind) &&
   isOpen(change) &&
   (change.status === "asked" || isField(change.kind));
@@ -92,7 +94,7 @@ export async function ownChangesOf(
   return {
     changes,
     options: asks
-      ? CHANGE_KINDS.filter((kind) => mayAskChange(member, kind)).map((kind) => ({
+      ? ASKED_KINDS.filter((kind) => mayAskChange(member, kind)).map((kind) => ({
           kind,
           ...changeWay(kind, facts),
         }))

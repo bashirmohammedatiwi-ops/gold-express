@@ -8,6 +8,7 @@ import {
   OWN_VIEW_CODES,
   valueProblem,
 } from "../merchant-shipment.ts";
+import { ownAmountSchema } from "./amounts.ts";
 import { governorate, id, optionalText, phoneSchema, searchText, text } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
 import { shipmentCreateBody } from "./shipments.ts";
@@ -136,6 +137,7 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
   /** ما يستطيع طلبه الآن. فارغة لمن لا يطلب، ولمن يعدّلها بنفسه */
   options: z.array(ownChangeOptionSchema),
   dates: ownChangeDatesSchema,
+  amount: ownAmountSchema,
 });
 export type OwnShipment = z.infer<typeof ownShipmentSchema>;
 

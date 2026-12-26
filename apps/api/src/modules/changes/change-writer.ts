@@ -1,5 +1,5 @@
 /** تنفيذ التغيير على الشحنة وحفظ صفه. الطريق واحد، سواء طلبه موظفنا بعد اتصال أو موظف التاجر */
-import type { ChangeBody } from "@dahab/shared";
+import { type ChangeBody, type ChangeKind, needsValue } from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipmentChanges, shipments } from "../../db/schema/index.ts";
@@ -28,15 +28,25 @@ const FIELDS: Record<FieldKind, keyof ShipmentPatch> = {
   phone: "recipientPhone",
   phone2: "recipientPhone2",
   note: "notes",
+  amount: "codAmount",
 };
-const patchOf = (kind: FieldKind, value: string | null): ShipmentPatch => ({
-  [FIELDS[kind]]: value,
+const patchOf = (kind: FieldKind, value: string | null, row: ShipmentRow): ShipmentPatch => ({
+  ...(kind === "amount" ? amountPatch(Number(value), row) : { [FIELDS[kind]]: value }),
   // العنوان الجديد لم يفشل بعد
   ...(kind === "address" && { addressFailedAt: null }),
 });
 
+/** القيمة المعلنة لا تقل عن المبلغ، ولا تضيع إذا صار المبلغ صفراً */
+function amountPatch(codAmount: number, { codAmount: before, declaredValue }: ShipmentRow) {
+  const value = declaredValue ?? (needsValue(codAmount) ? before : null);
+  return { codAmount, declaredValue: value && Math.max(value, codAmount) };
+}
+
 export type Wanted = Pick<ChangeBody, "asker" | "kind" | "value" | "reason">;
-type NewChange = Wanted & { requestId: string; before: string | null };
+type NewChange = Omit<Wanted, "kind"> & { kind: ChangeKind } & {
+  requestId: string;
+  before: string | null;
+};
 
 export class ChangeWriter {
   readonly #events: Pick<Events, "shipment">;
@@ -63,18 +73,18 @@ export class ChangeWriter {
     row: ShipmentRow,
     { kind, value, note }: { kind: FieldKind; value: string | null; note: string | null },
   ): Promise<ShipmentRow> {
-    const patch = patchOf(kind, value);
+    const patch = patchOf(kind, value, row);
     const after = onlyRow(
       await elevated(tx, () =>
         tx.update(shipments).set(patch).where(eq(shipments.id, row.id)).returning(),
       ),
     );
-    const field = FIELDS[kind] as keyof ShipmentRow;
+    const field = FIELDS[kind] as keyof ShipmentRow & keyof ShipmentPatch;
     const happening = { type: "change", at: new Date(), note } as const;
     await recordEvent(tx, after, {
       ...happening,
       ...signedBy(author, row),
-      details: forTimeline({ before: { [field]: row[field] }, after: { [field]: value } }),
+      details: forTimeline({ before: { [field]: row[field] }, after: { [field]: patch[field] } }),
     });
     const actor = "actor" in author ? author.actor : null;
     await this.#events.shipment(tx, { ...happening, actor, before: row, after });

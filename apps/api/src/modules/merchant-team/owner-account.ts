@@ -1,11 +1,12 @@
 /** صاحب الحساب: يولد مع التاجر عندنا، ويفعّله هو برمز على هاتفه */
 import { OPTIONAL_POWERS } from "@dahab/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { merchantMembers } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 
 interface Account {
+  /** رقم التاجر */
   id: number;
   name: string;
   phone: string;
@@ -24,6 +25,31 @@ export const openOwnerAccount = (tx: Tx, { id, name, phone }: Account) =>
       discountPerDay: 0,
     }),
   );
+
+/** من يصله الرمز، ومن تُنسب إليه الموافقة به */
+export async function ownerOf(
+  tx: Tx,
+  merchantId: number,
+): Promise<Pick<Account, "name" | "phone"> & { id: number }> {
+  const [owner] = await elevated(tx, () =>
+    tx
+      .select({
+        id: merchantMembers.id,
+        name: merchantMembers.fullName,
+        phone: merchantMembers.phone,
+      })
+      .from(merchantMembers)
+      .where(
+        and(
+          eq(merchantMembers.merchantId, merchantId),
+          eq(merchantMembers.job, "owner"),
+          isNull(merchantMembers.stoppedAt),
+        ),
+      ),
+  );
+  if (!owner) throw new AppError(409, "no_owner", "حساب المالك متوقف");
+  return owner;
+}
 
 /** بعد أن يفعّل حسابه، من يغيّر رقمه من عندنا يستولي عليه */
 export const moveOwnerPhone = (tx: Tx, { id, phone }: Omit<Account, "name">): Promise<void> =>
