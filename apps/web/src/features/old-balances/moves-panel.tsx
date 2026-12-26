@@ -184,7 +184,7 @@ function Story({ move }: { move: OpeningMove }) {
     <>
       <span className="block wrap-anywhere">
         {reason}
-        {paper && ` (الورقة ${paper})`}
+        {paper && !merchantByName && ` (الورقة ${paper})`}
         {cashPlace && `. في ${cashPlace}`}
       </span>
       {shipment && (
