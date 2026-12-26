@@ -124,6 +124,7 @@ const Shipments = ({ payout }: { payout: PayoutDetail }) => (
           <DueNumber due={line} />
           <span className="block text-xs text-muted">
             {line.recipientName}
+            {line.merchantName && ` من ${line.merchantName}`}
             {line.isEarly && "، لم يصل نقدها"}
           </span>
         </span>

@@ -54,6 +54,7 @@ export function DuesPanel({ merchantId }: { merchantId: number }) {
                 <DueNumber due={due} />
                 <span className="block text-xs text-muted">
                   {due.kind === "delivery" ? due.recipientName : DUE_KIND_LABELS[due.kind]}
+                  {due.merchantName && ` من ${due.merchantName}`}
                 </span>
               </td>
               <td className="tabular-nums">{amountText(due.cash)}</td>

@@ -38,7 +38,13 @@ export function KeysPanel({ merchant }: { merchant: MerchantFile }) {
             <td>
               <span className="block font-semibold">{key.name}</span>
               <span className="text-xs text-muted">
-                {KEY_MODE_LABELS[key.mode]}، ينتهي بـ<bdi dir="ltr">{key.tail}</bdi>
+                {key.isPartner ? (
+                  "شريك يعمل باسمه"
+                ) : (
+                  <>
+                    {KEY_MODE_LABELS[key.mode]}، ينتهي بـ<bdi dir="ltr">{key.tail}</bdi>
+                  </>
+                )}
               </span>
             </td>
             <td>{KEY_WORKS[key.work].label}</td>
@@ -56,6 +62,8 @@ export function KeysPanel({ merchant }: { merchant: MerchantFile }) {
             <td>
               {key.webhook ? (
                 <Badge tone={LINK_TONES[key.webhook]}>{WEBHOOK_STATES[key.webhook]}</Badge>
+              ) : key.isPartner ? (
+                "تصل عنوان الشريك"
               ) : (
                 "بلا عنوان"
               )}
@@ -64,7 +72,7 @@ export function KeysPanel({ merchant }: { merchant: MerchantFile }) {
               {mayStop && (
                 <Button
                   variant="quiet"
-                  aria-label={`إيقاف مفتاح ${key.name}`}
+                  aria-label={`إيقاف ${key.isPartner ? "الشريك" : "مفتاح"} ${key.name}`}
                   onClick={() => setStopping(key)}
                 >
                   إيقاف
@@ -77,8 +85,12 @@ export function KeysPanel({ merchant }: { merchant: MerchantFile }) {
       {stopping && (
         <NoteDialog
           path={`/merchants/${merchant.id}/keys/${stopping.id}/stop`}
-          title={`إيقاف مفتاح ${stopping.name}`}
-          description="يتوقف نظامه عن العمل معنا الآن ولا يعود هذا المفتاح. ينشئ صاحب الحساب غيره من تطبيقه."
+          title={`إيقاف ${stopping.isPartner ? "الشريك" : "مفتاح"} ${stopping.name}`}
+          description={
+            stopping.isPartner
+              ? "يتوقف الشريك عن العمل باسم هذا التاجر الآن. شحناته السابقة تبقى كما هي."
+              : "يتوقف نظامه عن العمل معنا الآن ولا يعود هذا المفتاح. ينشئ صاحب الحساب غيره من تطبيقه."
+          }
           label="لماذا؟ ومن طلب ذلك؟"
           action="أوقفه الآن"
           onClose={() => setStopping(undefined)}

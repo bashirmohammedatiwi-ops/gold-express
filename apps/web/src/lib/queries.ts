@@ -14,6 +14,8 @@ import type {
   MerchantList,
   MerchantMember,
   Overview,
+  Partner,
+  PartnerLink,
   PhoneClash,
   Price,
   PriceFloor,
@@ -37,6 +39,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { api, queryString } from "./api";
+import { listQuery } from "./work-queries";
 
 export const meQuery = queryOptions({
   queryKey: ["me"],
@@ -151,6 +154,13 @@ export const merchantKeysQuery = (id: number) =>
     queryKey: ["merchant", id, "keys"],
     queryFn: () => api<MerchantKey[]>(`/merchants/${id}/keys`),
   });
+export const partnerQuery = (merchantId: number) =>
+  queryOptions({
+    queryKey: ["merchant", merchantId, "partner"],
+    queryFn: () => api<Partner | null>(`/merchants/${merchantId}/partner`),
+  });
+export const partnerLinksQuery = (merchantId: number) =>
+  listQuery<PartnerLink>(`merchants/${merchantId}/partner/merchants`, {});
 export const phoneClashesQuery = queryOptions({
   queryKey: ["phone-clashes"],
   queryFn: () => api<PhoneClash[]>("/phone-clashes"),

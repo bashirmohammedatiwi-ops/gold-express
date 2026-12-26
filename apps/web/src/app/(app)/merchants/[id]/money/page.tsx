@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { MerchantAdvancePanel } from "@/features/advances/merchant-advance";
 import { MerchantEarlyPay } from "@/features/early-pay/merchant-early-pay";
+import { PaidToPartner } from "@/features/merchants/paid-to-partner";
 import { DuesPanel } from "@/features/payouts/dues-panel";
 import { NewPayoutDialog } from "@/features/payouts/new-payout-dialog";
 import { amountText, formatMoment, formatNumber } from "@/lib/format";
@@ -42,7 +43,8 @@ export default function MerchantMoneyPage() {
         openPayoutId !== null ? (
           <ButtonLink href={openPayout(openPayoutId)}>دفعته المفتوحة</ButtonLink>
         ) : (
-          can(me, "payouts.prepare") && (
+          can(me, "payouts.prepare") &&
+          !balance?.payeeName && (
             <Button variant="gold" disabled={!balance?.available} onClick={() => setPaying(true)}>
               جهّز دفعة
             </Button>
@@ -69,8 +71,14 @@ export default function MerchantMoneyPage() {
       }
     >
       <MerchantPayouts merchantId={id} />
-      <MerchantEarlyPay merchantId={id} />
-      <MerchantAdvancePanel merchantId={id} />
+      {balance?.payeeName ? (
+        <PaidToPartner merchantId={id} payeeName={balance.payeeName} />
+      ) : (
+        <>
+          <MerchantEarlyPay merchantId={id} />
+          <MerchantAdvancePanel merchantId={id} />
+        </>
+      )}
       <DuesPanel merchantId={id} />
       {paying && balance && (
         <NewPayoutDialog
