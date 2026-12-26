@@ -271,6 +271,15 @@ async function view(tx: Tx, merchantId: number): Promise<OwnOpening | null> {
       .from(branches)
       .where(eq(branches.id, opening.branchId)),
   );
+  const [corrected] = await tx
+    .select({ sum: sql<number>`coalesce(sum(${merchantDues.amount}), 0)::int` })
+    .from(merchantDues)
+    .where(
+      and(
+        ...[eq(merchantDues.merchantId, merchantId), eq(merchantDues.kind, "opening")],
+        ...[ne(merchantDues.cashAt, opening.approvedAt), isNull(merchantDues.voidAt)],
+      ),
+    );
   const objections = await tx
     .select()
     .from(openingObjections)
@@ -283,7 +292,8 @@ async function view(tx: Tx, merchantId: number): Promise<OwnOpening | null> {
     .orderBy(asc(openingObjections.id));
   return {
     ...{ openedAt: opening.approvedAt.toISOString(), branchName, balance: statement.balance },
-    // ما دخل بالدفعة نفسها. التصحيح يظهر مع بقية ماله
+    correctedBy: corrected?.sum ?? 0,
+    // ما دخل بالدفعة نفسها
     lineCount: await tx.$count(
       merchantDues,
       and(

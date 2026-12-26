@@ -13,7 +13,7 @@ Json line(int id, String number, int amount) => {
 Json opening({Json over = const {}, List<Json> requests = const []}) => {
   'statement': {
     ...{'openedAt': '2026-12-26T18:00:00Z', 'branchName': 'فرع النجف', 'balance': 160000},
-    ...{'lineCount': 2, 'shipmentCount': 1, 'isConfirmed': true},
+    ...{'correctedBy': 0, 'lineCount': 2, 'shipmentCount': 1, 'isConfirmed': true},
     ...{'answer': null, 'answeredByName': null, 'objections': <Json>[]},
     'objectUntil': DateTime.now().add(const Duration(days: 20)).toUtc().toIso8601String(),
     ...over,
@@ -137,7 +137,8 @@ void main() {
       'GET /me': (_) => me(),
       'GET /opening': (_) => now,
       'GET /dues': (_) => lines,
-      'POST /opening/requests/7': (_) => now = opening(over: {'answer': 'objected'}),
+      'POST /opening/requests/7': (_) =>
+          now = opening(over: {'answer': 'objected', 'correctedBy': -20000}),
     });
     await open(tester, server);
     await tap(tester, 'افتح كشفك القديم');
@@ -152,6 +153,7 @@ void main() {
     await tap(tester, 'لا أوافق');
     expect(server.lastTo('POST /opening/requests/7'), {'agree': false});
     expect(find.text('نريد أن ننقص 20,000 من رصيدك'), findsNothing);
+    expect(find.textContaining('صُحح بعدها، فصار لك 140,000'), findsOneWidget);
   });
 
   testWidgets('محاسب المتجر لا يُسأل عن الرصيد القديم', (tester) async {

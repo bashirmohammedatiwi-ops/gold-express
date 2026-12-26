@@ -428,6 +428,9 @@ describe("التصحيح", () => {
     expect(request).toMatchObject({ id, amount: -50_000, shipment: null });
     await owner.must("POST", `opening/requests/${id}`, { agree: true });
     expect(await due()).toBe(650_000);
+    // الرقم الكبير يوم النقل، ومعه الفرق، فيساويان جمع أسطره
+    expect(await statement()).toMatchObject({ balance: 700_000, correctedBy: -50_000 });
+    expect((await dues()).reduce((sum, { amount }) => sum + amount, 0)).toBe(650_000);
     expect((await opening()) - before).toBe(50_000);
     expect(await failures()).toEqual([]);
 

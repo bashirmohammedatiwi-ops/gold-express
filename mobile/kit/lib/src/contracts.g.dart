@@ -1736,11 +1736,12 @@ class OwnObjection {
 }
 
 class OwnOpening {
-  const OwnOpening({required this.openedAt, required this.branchName, required this.balance, required this.lineCount, required this.shipmentCount, required this.isConfirmed, required this.answer, required this.answeredByName, required this.objectUntil, required this.objections});
+  const OwnOpening({required this.openedAt, required this.branchName, required this.balance, required this.correctedBy, required this.lineCount, required this.shipmentCount, required this.isConfirmed, required this.answer, required this.answeredByName, required this.objectUntil, required this.objections});
   factory OwnOpening.fromJson(Map<String, dynamic> json) => OwnOpening(
     openedAt: json['openedAt'] as String,
     branchName: json['branchName'] as String,
     balance: (json['balance'] as num).toInt(),
+    correctedBy: (json['correctedBy'] as num).toInt(),
     lineCount: (json['lineCount'] as num).toInt(),
     shipmentCount: (json['shipmentCount'] as num).toInt(),
     isConfirmed: json['isConfirmed'] as bool,
@@ -1752,6 +1753,7 @@ class OwnOpening {
   final String openedAt;
   final String branchName;
   final int balance;
+  final int correctedBy;
   final int lineCount;
   final int shipmentCount;
   final bool isConfirmed;

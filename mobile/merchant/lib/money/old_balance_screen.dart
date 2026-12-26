@@ -169,6 +169,12 @@ class _Balance extends StatelessWidget {
   const _Balance(this.statement);
   final OwnOpening statement;
 
+  /// الأسطر تحته فيها ما زيد بعد النقل، فلا يساوي جمعها الرقم الكبير
+  String get _afterCorrection {
+    final now = statement.balance + statement.correctedBy;
+    return 'هذا رصيدك يوم النقل. صُحح بعدها، فصار ${now < 0 ? 'عليك' : 'لك'} ${formatNumber(now.abs())}';
+  }
+
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: Column(
@@ -184,6 +190,8 @@ class _Balance extends StatelessWidget {
             style: Texts.figure.copyWith(fontSize: 46, color: Palette.onHero),
           ),
         ),
+        if (statement.correctedBy != 0)
+          Text(_afterCorrection, style: Texts.body.copyWith(color: Palette.onHeroMuted)),
       ],
     ),
   );

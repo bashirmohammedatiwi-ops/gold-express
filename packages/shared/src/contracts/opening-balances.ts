@@ -41,6 +41,8 @@ export const ownOpeningSchema = z.object({
   branchName: z.string(),
   /** مجموع ما نُقل له، وعدد أسطره */
   balance: sum,
+  /** ما زاد أو نقص بعد النقل: تصحيح، أو اعتراض قُبل. أسطره مع أسطر كشفه */
+  correctedBy: sum,
   lineCount: sum,
   shipmentCount: sum,
   /** اتصلت به الإدارة وتأكدت. قبله لا يكفي جوابه وحده */
