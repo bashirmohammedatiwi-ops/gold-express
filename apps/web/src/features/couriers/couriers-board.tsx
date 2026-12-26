@@ -2,9 +2,20 @@
 
 import { type CourierRow, can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
 import { useState } from "react";
 import { Page } from "@/components/page";
-import { Button, Headline, ListState, OpenLink, Panel, SearchInput, Table } from "@/components/ui";
+import {
+  Headline,
+  ListState,
+  Menu,
+  MenuButton,
+  OpenLink,
+  Panel,
+  SearchInput,
+  Table,
+  textLink,
+} from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { couriersQuery, useMe } from "@/lib/queries";
@@ -78,20 +89,25 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
                 </td>
                 <td>
                   <span className="tabular-nums">{formatNumber(row.load)} في اليوم</span>
-                  <span className="block max-w-64 truncate text-xs text-muted">
+                  <span className="block max-w-52 truncate text-xs text-muted">
                     {row.areas.map((area) => area.name).join("، ") || "بلا مناطق محددة"}
                   </span>
                 </td>
                 <td className="text-end whitespace-nowrap">
-                  {mayManage && (
-                    <Button variant="quiet" onClick={() => setEditing(row)}>
-                      حمولته ومناطقه
-                    </Button>
-                  )}
-                  {setsPay && (
-                    <Button variant="quiet" onClick={() => setPaying(row)}>
-                      أجره
-                    </Button>
+                  {(mayManage || setsPay) && (
+                    <Menu
+                      label={
+                        <>
+                          تعديل<span className="sr-only"> {row.courierName}</span>
+                        </>
+                      }
+                      className={clsx("inline-flex h-11 items-center gap-1 px-3", textLink)}
+                    >
+                      {mayManage && (
+                        <MenuButton onPick={() => setEditing(row)}>حمولته ومناطقه</MenuButton>
+                      )}
+                      {setsPay && <MenuButton onPick={() => setPaying(row)}>أجره</MenuButton>}
+                    </Menu>
                   )}
                   <OpenLink href={`/couriers/${row.courierId}`} label={`يوم ${row.courierName}`} />
                 </td>

@@ -3,6 +3,8 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { formatNumber } from "@/lib/format";
+import { useMenuCounts } from "@/lib/menu-counts";
 import { isInSection, sectionsOf } from "@/lib/nav";
 import { useMe } from "@/lib/queries";
 import { AccountBar } from "./account-bar";
@@ -11,6 +13,7 @@ import { Brand } from "./brand";
 /** قائمة الحاسوب. على الهاتف مكانها PhoneTabs */
 export function SideMenu() {
   const pathname = usePathname();
+  const counts = useMenuCounts();
   return (
     <aside className="sticky top-0 flex h-dvh flex-col border-e border-white/20 bg-side on-blue max-lg:hidden">
       <Link href="/" aria-label="ذهب اكسبرس، الرئيسية" className="px-6 py-5">
@@ -20,6 +23,7 @@ export function SideMenu() {
         {sectionsOf(useMe()).map((section) => {
           const { href, label, icon: Icon } = section;
           const active = isInSection(pathname, section);
+          const waiting = counts[href] ?? 0;
           return (
             <Link
               key={href}
@@ -37,6 +41,12 @@ export function SideMenu() {
               )}
               <Icon aria-hidden className="size-5" />
               {label}
+              {waiting > 0 && (
+                <span className="ms-auto rounded-sm bg-gold px-1.5 text-xs font-bold text-[#12163a] tabular-nums">
+                  <span className="sr-only">ينتظرك </span>
+                  {formatNumber(waiting)}
+                </span>
+              )}
             </Link>
           );
         })}

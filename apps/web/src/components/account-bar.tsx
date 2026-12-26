@@ -10,12 +10,12 @@ import { ThemeToggle } from "./theme-toggle";
 export function AccountBar({ onOpen }: { onOpen?: () => void }) {
   const me = useMe();
   return (
-    <div className="flex items-center gap-1 border-t border-white/20 py-3.5">
+    <div className="border-t border-white/20 py-3">
       <Link
         href="/account"
         aria-label="حسابي"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control p-1 hover:bg-white/10"
+        className="flex items-center gap-2.5 rounded-control p-1 hover:bg-white/10"
       >
         <span
           aria-hidden
@@ -23,18 +23,18 @@ export function AccountBar({ onOpen }: { onOpen?: () => void }) {
         >
           {me.fullName[0]}
         </span>
-        <span className="min-w-0">
-          <span className="block truncate font-semibold">{me.fullName}</span>
-          <span className="block text-xs text-on-brand-muted">
-            {me.roleLabel}، {me.branchName ?? me.regionName ?? "كل الفروع"}
-          </span>
-        </span>
+        <span className="min-w-0 font-semibold wrap-anywhere">{me.fullName}</span>
       </Link>
-      <ThemeToggle className="grid size-11 place-items-center rounded-control hover:bg-white/10" />
-      <SignOutButton className="w-11 px-0!">
-        <LogOut aria-hidden className="size-5" />
-        <span className="sr-only">خروج</span>
-      </SignOutButton>
+      <div className="flex items-center gap-1 ps-1">
+        <p className="min-w-0 flex-1 text-xs text-on-brand-muted">
+          {me.roleLabel}، {me.branchName ?? me.regionName ?? "كل الفروع"}
+        </p>
+        <ThemeToggle className="grid size-11 place-items-center rounded-control hover:bg-white/10" />
+        <SignOutButton className="w-11 px-0!">
+          <LogOut aria-hidden className="size-5" />
+          <span className="sr-only">خروج</span>
+        </SignOutButton>
+      </div>
     </div>
   );
 }

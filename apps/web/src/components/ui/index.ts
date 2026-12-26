@@ -5,6 +5,7 @@ export * from "./dialog";
 export * from "./feedback";
 export * from "./fields";
 export * from "./headline";
+export * from "./menu";
 export * from "./panel";
 export * from "./rows";
 export * from "./table";

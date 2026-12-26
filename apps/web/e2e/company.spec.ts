@@ -7,6 +7,8 @@ test.describe("الإدارة العامة", () => {
   test("ترى كل الفروع وتفتح فرعاً جديداً", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByText("فرع ميسان بلا مدير")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "أين النقد الآن (د.ع)" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "لوحات الأقسام" })).toContainText("المتابعة");
     await shot(page, "home-company", true);
 
     await openSection(page, "الفروع");
@@ -33,6 +35,23 @@ test.describe("الإدارة العامة", () => {
 
 test.describe("مدير الفرع", () => {
   test.use({ storageState: MANAGER.session });
+
+  test("يصل إلى الشاشات والأفعال القليلة من قوائمها", async ({ page }) => {
+    await page.goto("/money");
+    await page.getByRole("button", { name: "المزيد" }).click();
+    await page.getByRole("menuitem", { name: "إقفال اليوم" }).click();
+    await expect(page).toHaveURL(/\/branch-days$/);
+    await expect(page.getByRole("button", { name: "إقفال اليوم" })).toBeVisible();
+
+    await page.goto("/couriers");
+    await page
+      .getByRole("button", { name: /^تعديل/ })
+      .first()
+      .click();
+    await shot(page, "courier-menu");
+    await page.getByRole("menuitem", { name: "حمولته ومناطقه" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
 
   test("يرى فرعه فقط، ويضيف موظفة ثم يوقفها فتخرج فوراً", async ({ page, browser }) => {
     await page.goto("/");
