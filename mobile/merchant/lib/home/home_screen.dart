@@ -11,6 +11,7 @@ import '../handovers/work_screen.dart';
 import '../help/compensation_row.dart';
 import '../help/help_data.dart';
 import '../link/keys_screen.dart';
+import '../link/partner_cards.dart';
 import '../link/link_data.dart';
 import '../money/money_data.dart';
 import '../money/open_request.dart';
@@ -47,9 +48,9 @@ class HomeScreen extends ConsumerWidget {
     final late = now.can(MemberPower.accountOwn)
         ? ref.watch(lateShipmentsProvider).value ?? const <LateShipment>[]
         : const <LateShipment>[];
-    final stoppedLinks = now.can(MemberPower.accountOwn)
-        ? (ref.watch(keysProvider).value?.keys ?? const <MerchantKey>[]).where(isStoppedLink)
-        : const <MerchantKey>[];
+    final links = now.can(MemberPower.accountOwn) ? ref.watch(keysProvider).value : null;
+    final stoppedLinks = (links?.keys ?? const <MerchantKey>[]).where(isStoppedLink);
+    final partnerAsks = links?.asks ?? const <PartnerAsk>[];
     final decisions = now.can(MemberPower.moneyUse)
         ? ref.watch(helpProvider).value?.decisions ?? const <OwnCompensation>[]
         : const <OwnCompensation>[];
@@ -104,6 +105,7 @@ class HomeScreen extends ConsumerWidget {
             opensShipment: true,
           ),
         for (final one in late.take(_most)) LateShipmentCard(one, key: ValueKey(('late', one.id))),
+        for (final one in partnerAsks) PartnerAskCard(one, key: ValueKey(('partner', one.id))),
         for (final one in decisions.take(_most))
           DecisionCard(one, key: ValueKey(('decision', one.id))),
         if (tasks.isNotEmpty) TaskRows(tasks),
@@ -119,6 +121,7 @@ class HomeScreen extends ConsumerWidget {
                       tasks.isEmpty &&
                       decisions.isEmpty &&
                       late.isEmpty &&
+                      partnerAsks.isEmpty &&
                       paused == null
                   ? const AppCard(children: [Text('لا شيء ينتظرك الآن')])
                   : const SizedBox.shrink();

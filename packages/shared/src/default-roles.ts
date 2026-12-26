@@ -58,6 +58,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
       ...REGION_MANAGER,
       "agreements.propose",
       "agreements.approve",
+      "partners.write",
       "branches.write",
       "work_rules.write",
       "prices.write",

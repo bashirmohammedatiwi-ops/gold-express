@@ -22,7 +22,7 @@ import { encryptSecret } from "../../lib/crypto.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { MemberListener } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
-import { findKey } from "../merchant-keys/keys.service.ts";
+import { findKey, findOwnKey } from "../merchant-keys/keys.service.ts";
 import { stateOfWebhook } from "../merchant-keys/webhook-state.ts";
 import { urlProblem } from "./safe-post.ts";
 import { newSigningSecret } from "./signing.ts";
@@ -50,7 +50,7 @@ export class WebhooksService {
   async put(member: Member, keyId: number, url: string, meta: RequestMeta): Promise<WebhookSecret> {
     this.#checkUrl(url);
     return this.#db.asMember(member, async (tx) => {
-      const key = await findKey(tx, member.merchantId, keyId);
+      const key = await findOwnKey(tx, member.merchantId, keyId);
       const [moved] = await tx
         .update(webhooks)
         .set({ url, ...FRESH })
@@ -166,7 +166,7 @@ export class WebhooksService {
   ): Promise<T> {
     return this.#db.asMember(member, (tx) =>
       elevated(tx, async () => {
-        const key = await findKey(tx, member.merchantId, member.id);
+        const key = await findOwnKey(tx, member.merchantId, member.id);
         const mine = eq(webhooks.keyId, member.id);
         const [row] = await tx.select().from(webhooks).where(mine).for("update");
         return run(tx, key, row);

@@ -3,7 +3,13 @@ import { BlockList, isIPv6 } from "node:net";
 import { KEY_REQUESTS_PER_MINUTE, type KeyMode } from "@dahab/shared";
 import { and, eq, gt, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
-import { keyIntakes, merchantKeys, merchantMembers, merchants } from "../../db/schema/index.ts";
+import {
+  keyIntakes,
+  merchantKeys,
+  merchantMembers,
+  merchants,
+  partners,
+} from "../../db/schema/index.ts";
 import { newToken, sha256 } from "../../lib/crypto.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
@@ -13,6 +19,8 @@ import { memberFrom } from "../merchant-team/places.ts";
 
 export interface KeyAuth {
   mode: KeyMode;
+  /** المفتاح الذي وصل. member غيره إذا عمل الشريك باسم أحد تجاره */
+  keyId: number;
   member: Member;
 }
 
@@ -39,10 +47,17 @@ export function intakeOwner(db: Db, token: string, ip: string): Promise<KeyAuth>
 const authOf = (db: Db, isHis: SQL | undefined, ip: string): Promise<KeyAuth> =>
   db.asSystem(async (tx) => {
     const [row] = await tx
-      .select({ key: merchantKeys, member: merchantMembers, merchant: merchants })
+      .select({
+        ...{ key: merchantKeys, member: merchantMembers, merchant: merchants },
+        most: partners.requestsPerMinute,
+      })
       .from(merchantKeys)
       .innerJoin(merchantMembers, eq(merchantMembers.id, merchantKeys.memberId))
       .innerJoin(merchants, eq(merchants.id, merchantKeys.merchantId))
+      .leftJoin(
+        partners,
+        and(eq(partners.merchantId, merchantKeys.merchantId), isNull(partners.stoppedAt)),
+      )
       .where(and(isHis, isNull(merchantMembers.stoppedAt)));
     if (!row) throw badKey();
     const { key, merchant } = row;
@@ -52,10 +67,10 @@ const authOf = (db: Db, isHis: SQL | undefined, ip: string): Promise<KeyAuth> =>
     if (key.pausedAt) {
       throw new AppError(403, "key_paused", "توقف المفتاح مؤقتاً لاستعمال غريب. يعيده صاحب الحساب");
     }
-    await countRequest(tx, counterOf(merchant.id), KEY_REQUESTS_PER_MINUTE);
+    await countRequest(tx, counterOf(merchant.id), row.most ?? KEY_REQUESTS_PER_MINUTE);
     await seen(tx, key);
     const { phone } = await ownerOf(tx, merchant.id);
-    return { mode: key.mode, member: await memberFrom(tx, row, phone) };
+    return { mode: key.mode, keyId: key.memberId, member: await memberFrom(tx, row, phone) };
   });
 
 /** عدّاد الحساب كله، فلا يتضاعف الحد بكثرة المفاتيح. جدول العدّادات مفتاحه uuid */

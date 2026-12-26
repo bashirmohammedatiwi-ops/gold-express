@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'link_data.dart';
+import 'partner_cards.dart';
 import 'secret_screen.dart';
 
 /// أنظمة التاجر التي تعمل معنا وحدها، ولكل واحد مفتاحه
@@ -34,6 +35,7 @@ class KeysScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 14,
             children: [
+              for (final ask in list.asks) PartnerAskCard(ask, key: ValueKey(ask.id)),
               if (list.keys.isEmpty)
                 const _HowItStarts()
               else
@@ -70,7 +72,7 @@ class KeyRow extends StatelessWidget {
     final (tone, state) = stateOfKey(item);
     return LineRow(
       title: item.name,
-      detail: '${item.mode.label}، ${item.work.label}',
+      detail: item.isPartner ? 'شريك يعمل باسمك' : '${item.mode.label}، ${item.work.label}',
       note: state,
       mark: Dot(tone),
       onTap: () => context.go('/account/link/${item.id}'),

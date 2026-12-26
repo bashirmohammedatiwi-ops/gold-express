@@ -19,6 +19,7 @@ Json apiKey({int id = 5, String mode = 'test', Json over = const {}}) => {
   'oldWorksUntil': null,
   'pausedAt': null,
   'webhook': null,
+  'isPartner': false,
   ...over,
 };
 
@@ -51,7 +52,11 @@ void main() {
   FakeServer serverWith(List<Json> Function() keys, [Map<String, Answer> more = const {}]) =>
       FakeServer({
         'GET /me': (_) => me(),
-        'GET /keys': (_) => {'keys': keys(), 'guideUrl': 'https://dahab.test/developers'},
+        'GET /keys': (_) => {
+          'keys': keys(),
+          'asks': <Json>[],
+          'guideUrl': 'https://dahab.test/developers',
+        },
         ...more,
       });
 
@@ -345,6 +350,44 @@ void main() {
     expect(find.text('جرّب الآن'), findsNothing);
     await tap(tester, 'أوقفه نهائياً');
     await tap(tester, 'أوقفه');
+    expect(find.text('كيف تبدأ؟'), findsOneWidget);
+  });
+
+  testWidgets('منصة تريد أن تعمل باسمه: يوافق برمز من الرئيسية، ثم يخرج منها', (tester) async {
+    final asks = <Json>[
+      {'id': 9, 'partnerName': 'سوق النجف', 'askedAt': '2026-12-26T07:00:00Z'},
+    ];
+    final keys = <Json>[];
+    final server = serverWith(() => keys, {
+      'GET /keys': (_) => {'keys': keys, 'asks': asks, 'guideUrl': ''},
+      'POST /owner-code': (_) => {'ok': true},
+      'POST /partner-asks/9/answer': (_) {
+        asks.clear();
+        keys.add(apiKey(mode: 'live', over: {'name': 'سوق النجف', 'isPartner': true}));
+        return {'ok': true};
+      },
+      'POST /keys/5/stop': (_) {
+        keys.clear();
+        return {'ok': true};
+      },
+    });
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+    expect(find.text('سوق النجف يريد أن يعمل باسمك'), findsOneWidget);
+    await tap(tester, 'أوافق');
+    await tester.enterText(find.byType(TextField).last, '123456');
+    await tap(tester, 'أوافق');
+    expect(server.lastTo('POST /partner-asks/9/answer'), {'agree': true, 'code': '123456'});
+    expect(find.text('سوق النجف يريد أن يعمل باسمك'), findsNothing);
+
+    await tester.tap(find.byTooltip('حسابي'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'الربط مع أنظمتك');
+    await tap(tester, 'سوق النجف');
+    expect(find.text('بدّل المفتاح'), findsNothing);
+    await tap(tester, 'اخرج منه');
+    await tap(tester, 'اخرج منه');
+    expect(server.received.where((one) => one.$1 == 'POST /keys/5/stop'), hasLength(1));
     expect(find.text('كيف تبدأ؟'), findsOneWidget);
   });
 }

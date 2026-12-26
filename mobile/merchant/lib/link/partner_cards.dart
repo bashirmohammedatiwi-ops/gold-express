@@ -1,0 +1,144 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../team/owner_code.dart';
+import 'link_data.dart';
+
+const _whatItDoes =
+    'يرسل الشحنات باسمك ويطلب المندوب، ويرى شحناتك وزبائنك وكشوفك ويفتح القضايا. '
+    'لا يطلب مالك ولا يوافق على تخفيض.';
+
+/// منصة تريد أن تعمل باسم هذا الحساب، وتنتظر صاحبه
+class PartnerAskCard extends ConsumerStatefulWidget {
+  const PartnerAskCard(this.ask, {super.key});
+  final PartnerAsk ask;
+
+  @override
+  ConsumerState<PartnerAskCard> createState() => _PartnerAskCardState();
+}
+
+class _PartnerAskCardState extends ConsumerState<PartnerAskCard> with Submitting {
+  String get _name => widget.ask.partnerName;
+
+  Future<void> _send(Map<String, Object?> answer, String said) async {
+    await ref.read(apiProvider).post('/merchant-app/partner-asks/${widget.ask.id}/answer', answer);
+    ref.invalidate(keysProvider);
+    if (mounted) showToast(context, said);
+  }
+
+  Future<void> _agree() => submit(
+    () => confirmWithCode(
+      context,
+      ref,
+      why: 'توافق أن يعمل $_name باسمك',
+      save: (code) => _send({'agree': true, 'code': code}, 'صار $_name يعمل باسمك'),
+    ),
+  );
+
+  Future<void> _refuse() => submit(() => _send({'agree': false}, 'لم توافق'));
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    children: [
+      Text('$_name يريد أن يعمل باسمك', style: Texts.title),
+      const Text('$_whatItDoes تخرج منه متى شئت.'),
+      ?failureNotice,
+      Row(
+        spacing: 10,
+        children: [
+          Expanded(
+            child: AppButton('أوافق', isBusy: isBusy, onPressed: _agree),
+          ),
+          Expanded(
+            child: AppButton(
+              'لا أوافق',
+              kind: ButtonKind.plain,
+              onPressed: isBusy ? null : _refuse,
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+/// الشريك بعد الموافقة. مفتاحه وإعداداته في نظامه، ولصاحب الحساب أن يخرج منه
+class PartnerScreen extends ConsumerStatefulWidget {
+  const PartnerScreen(this.item, {super.key});
+  final MerchantKey item;
+
+  @override
+  ConsumerState<PartnerScreen> createState() => _PartnerScreenState();
+}
+
+class _PartnerScreenState extends ConsumerState<PartnerScreen> with Submitting {
+  MerchantKey get _item => widget.item;
+
+  Future<void> _resume() async {
+    if (!await submit(() => ref.read(apiProvider).post(keyPath(_item.id, 'resume')))) return;
+    ref.invalidate(keysProvider);
+    if (mounted) showToast(context, 'عاد للعمل باسمك');
+  }
+
+  Future<void> _leave() async {
+    final isSure = await showSheet<bool>(
+      context,
+      title: 'تخرج من ${_item.name}؟',
+      child: const _LeaveQuestion(),
+    );
+    if (isSure != true) return;
+    if (!await submit(() => ref.read(apiProvider).post(keyPath(_item.id, 'stop')))) return;
+    ref.invalidate(keysProvider);
+    if (!mounted) return;
+    showToast(context, 'خرجت من ${_item.name}');
+    context.go('/account/link');
+  }
+
+  @override
+  Widget build(BuildContext context) => AppScreen(
+    title: _item.name,
+    subtitle: 'شريك يعمل باسمك',
+    onBack: () => context.go('/account/link'),
+    onRefresh: () => ref.refresh(keysProvider.future),
+    footer: [
+      if (_item.pausedAt != null)
+        AppButton('أعده للعمل', kind: ButtonKind.gold, isBusy: isBusy, onPressed: _resume),
+    ],
+    children: [
+      if (_item.pausedAt != null)
+        const Notice(
+          'أرسل باسمك أكثر من المعتاد بكثير، فأوقفناه حتى تتأكد. إذا لم تكن شحناتك، اخرج منه.',
+          tone: Tone.bad,
+        ),
+      ?failureNotice,
+      AppCard.rows([
+        LineRow(title: 'يعمل باسمك منذ ${formatMoment(_item.createdAt)}', note: _whatItDoes),
+        LineRow(title: 'اخرج منه', onTap: isBusy ? null : _leave),
+      ]),
+    ],
+  );
+}
+
+class _LeaveQuestion extends StatelessWidget {
+  const _LeaveQuestion();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 14,
+    children: [
+      const Text(
+        'لا يرسل باسمك ولا يرى شحناتك بعد الآن. حسابك ومالك يبقيان لك، وشحناتك الجارية تكمل طريقها.',
+      ),
+      AppButton(
+        'اخرج منه',
+        icon: LucideIcons.logOut,
+        kind: ButtonKind.danger,
+        onPressed: () => Navigator.pop(context, true),
+      ),
+      AppButton('إلغاء', kind: ButtonKind.quiet, onPressed: () => Navigator.pop(context, false)),
+    ],
+  );
+}

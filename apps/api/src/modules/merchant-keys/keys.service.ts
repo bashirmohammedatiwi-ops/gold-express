@@ -7,6 +7,7 @@ import {
   KEY_POWER_LABELS,
   KEY_POWERS,
   KEY_WORKS,
+  type KeyList,
   type KeyMode,
   type keyCreateBody,
   type keyReplaceBody,
@@ -29,6 +30,8 @@ import { putStores } from "../merchant-team/member-plan.ts";
 import { storesSeenBy } from "../merchant-team/member-sessions.ts";
 import type { PhoneCodes } from "../merchant-team/phone-codes.ts";
 import { storesOfMembers } from "../merchant-team/places.ts";
+import { endLinkOf } from "../partners/link-end.ts";
+import { waitingAsks } from "../partners/partner-asks.ts";
 import { newSecret } from "./key-auth.ts";
 import { stateOfWebhook } from "./webhook-state.ts";
 
@@ -45,8 +48,11 @@ export class KeysService {
     this.#events = events;
   }
 
-  list(member: Member): Promise<MerchantKey[]> {
-    return this.#db.asMember(member, (tx) => readKeys(tx, member.merchantId));
+  list(member: Member): Promise<Omit<KeyList, "guideUrl">> {
+    return this.#db.asMember(member, async (tx) => ({
+      keys: await readKeys(tx, member.merchantId),
+      asks: await waitingAsks(tx, member),
+    }));
   }
 
   async create(
@@ -92,7 +98,7 @@ export class KeysService {
     { code, isExposed }: z.output<typeof keyReplaceBody>,
     meta: RequestMeta,
   ): Promise<NewKey> {
-    const { mode } = await this.#db.asMember(member, (tx) => findKey(tx, member.merchantId, id));
+    const { mode } = await this.#db.asMember(member, (tx) => findOwnKey(tx, member.merchantId, id));
     await this.#checkCode(member, mode, code);
     return this.#change(member, async (tx) => {
       const row = await lockKey(tx, member.merchantId, id);
@@ -196,6 +202,7 @@ export async function readKeys(tx: Tx, merchantId: number, only?: SQL): Promise<
   return rows.map(({ key, member, webhook }) => ({
     id: key.memberId,
     ...{ name: key.name, mode: key.mode, work: key.work, tail: key.tail },
+    isPartner: key.partnerId !== null,
     powers: KEY_POWERS.filter((power) => member.powers.includes(power)),
     stores: member.allStores ? null : (stores.get(key.memberId) ?? []),
     addresses: key.addresses,
@@ -213,6 +220,15 @@ export async function findKey(tx: Tx, merchantId: number, id: number): Promise<M
   return key;
 }
 
+/** لما يحتاج سر المفتاح أو عنوانه. وهما للشريك عنده */
+export async function findOwnKey(tx: Tx, merchantId: number, id: number): Promise<MerchantKey> {
+  const key = await findKey(tx, merchantId, id);
+  if (key.isPartner) {
+    throw new AppError(409, "partner_key", "هذا ربط شريك، وإعداداته في نظامه. تستطيع إيقافه");
+  }
+  return key;
+}
+
 async function lockKey(tx: Tx, merchantId: number, id: number): Promise<KeyRow> {
   await findKey(tx, merchantId, id);
   return onlyRow(
@@ -220,14 +236,21 @@ async function lockKey(tx: Tx, merchantId: number, id: number): Promise<KeyRow> 
   );
 }
 
-export const endKey = (tx: Tx, id: number, stopReason: "team" | "support", by: number | null) =>
-  tx
+export async function endKey(
+  tx: Tx,
+  id: number,
+  stopReason: "team" | "support",
+  by: number | null,
+): Promise<void> {
+  await tx
     .update(merchantMembers)
     .set({ stoppedAt: new Date(), stopReason, stoppedBy: by })
     .where(eq(merchantMembers.id, id));
+  await endLinkOf(tx, id);
+}
 
 async function assertRoom(tx: Tx, merchantId: number): Promise<void> {
-  if ((await readKeys(tx, merchantId)).length >= MOST_KEYS) {
+  if ((await readKeys(tx, merchantId, isNull(merchantKeys.partnerId))).length >= MOST_KEYS) {
     throw new AppError(409, "too_many_keys", `عندك ${MOST_KEYS} مفاتيح تعمل. أوقف ما لا تحتاجه`);
   }
 }

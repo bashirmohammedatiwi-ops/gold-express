@@ -67,6 +67,11 @@ export const API_EVENTS = {
     powers: ["money.use"],
   },
   "statement.paid": { ar: "دُفع الكشف", en: "A statement was paid", powers: ["money.use"] },
+  "merchant.updated": {
+    ar: "وافق تاجر على الانضمام إليك أو رفض أو خرج. للشركاء",
+    en: "A merchant agreed to join you, refused or left. For partners",
+    powers: ["shipments.create"],
+  },
   /** لا يحدث وحده: يرسله صاحب الحساب إلى عنوان واحد ليجرب الوصول */
   ping: { ar: "تجربة الوصول", en: "A test of the link", powers: [] },
 } as const satisfies Record<string, ApiEventRule>;

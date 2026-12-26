@@ -26,12 +26,13 @@ const province = z.string().transform((name, ctx) => {
 });
 
 const sent = shipmentCreateBody.shape;
-const place = { province, area: optionalText(120), area_id: id.nullable() };
+/** المكان كما يكتبه أي نظام */
+export const apiPlace = { province, area: optionalText(120), area_id: id.nullable() };
 const changeable = {
   name: sent.recipientName,
   phone: sent.recipientPhone,
   phone2: sent.recipientPhone2,
-  ...place,
+  ...apiPlace,
   address: sent.address,
   cod_amount: sent.codAmount,
   declared_value: sent.declaredValue,
@@ -69,8 +70,8 @@ export const apiShipmentBody = z
     ...changeable,
     name: changeable.name.default(null),
     phone2: changeable.phone2.default(null),
-    area: place.area.default(null),
-    area_id: place.area_id.default(null),
+    area: apiPlace.area.default(null),
+    area_id: apiPlace.area_id.default(null),
     declared_value: changeable.declared_value.default(null),
     pieces: changeable.pieces.default(1),
     description: changeable.description.default(null),
@@ -97,8 +98,8 @@ export type ApiShipmentEdit = z.output<typeof apiShipmentEditBody>;
 export const apiQuoteBody = z.object({
   store_id: id.nullable().default(null),
   province,
-  area: place.area.default(null),
-  area_id: place.area_id.default(null),
+  area: apiPlace.area.default(null),
+  area_id: apiPlace.area_id.default(null),
 });
 
 const texts = { message: z.string(), message_en: z.string() };
@@ -239,6 +240,8 @@ export const apiEventSchema = z.object({
   id: z.number().int(),
   type: z.enum(API_EVENT_TYPES),
   created_at: z.string(),
+  /** لمن هو. يهم الشريك الذي يصله ما يحدث عند كل تجاره */
+  merchant_id: id,
   data: z.record(z.string(), z.unknown()),
 });
 export type ApiEvent = z.infer<typeof apiEventSchema>;

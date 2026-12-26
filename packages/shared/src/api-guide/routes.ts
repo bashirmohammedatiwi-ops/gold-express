@@ -60,6 +60,14 @@ export const API_ROUTES = {
     en: "Move your test shipment one step",
     mode: "test",
   },
+  "GET /v1/merchants": live(
+    "تجارك وحال كل منهم. لحساب شريك",
+    "List your merchants and where each one stands. For partner accounts",
+  ),
+  "POST /v1/merchants": live(
+    "أضف تاجراً من منصتك. من له حساب عندنا ينتظر موافقته",
+    "Add a merchant from your platform. One who already has an account must agree first",
+  ),
   "GET /v1/pickups": live(
     "شحناتك الجاهزة، والمواعيد المتاحة، والطلب المفتوح",
     "See what is ready, the open times and your open pickup",

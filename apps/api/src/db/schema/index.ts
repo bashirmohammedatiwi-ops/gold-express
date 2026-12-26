@@ -28,6 +28,7 @@ export * from "./merchants.ts";
 export * from "./modules.ts";
 export * from "./organization.ts";
 export * from "./parties.ts";
+export * from "./partners.ts";
 export * from "./payouts.ts";
 export * from "./photos.ts";
 export * from "./pickup-checks.ts";

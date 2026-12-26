@@ -5,6 +5,7 @@ import { check, date, foreignKey, index, integer, pgTable, text } from "drizzle-
 import { createdAt, instant } from "./columns.ts";
 import { merchantMembers } from "./merchant-team.ts";
 import { merchants } from "./merchants.ts";
+import { partners } from "./partners.ts";
 
 export const merchantKeys = pgTable(
   "merchant_keys",
@@ -17,6 +18,8 @@ export const merchantKeys = pgTable(
     name: text("name").notNull(),
     mode: text("mode", { enum: KEY_MODES }).notNull(),
     work: text("work", { enum: KEY_WORK_NAMES }).notNull(),
+    /** يعمل به الشريك باسم هذا التاجر. لا سر له، ويوقفه صاحب الحساب كأي مفتاح */
+    partnerId: integer("partner_id").references(() => partners.merchantId),
     keyHash: text("key_hash").notNull().unique(),
     tail: text("tail").notNull(),
     /** المفتاح الذي قبله، يعمل معه حتى ينتهي وقته */

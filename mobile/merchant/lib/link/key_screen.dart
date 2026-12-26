@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../team/owner_code.dart';
 import 'link_data.dart';
+import 'partner_cards.dart';
 import 'replace_sheet.dart';
 import 'secret_screen.dart';
 import 'webhook_card.dart';
@@ -17,6 +18,7 @@ class KeyScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final list = ref.watch(keysProvider);
     final key = list.value?.keys.where((one) => one.id == id).firstOrNull;
+    if (key != null && key.isPartner) return PartnerScreen(key);
     if (key != null) return _KeyFile(key, guideUrl: list.value!.guideUrl);
     return AppScreen(
       title: 'مفتاح',

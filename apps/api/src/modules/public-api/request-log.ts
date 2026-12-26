@@ -20,7 +20,7 @@ export async function logRequest(
   if (!keyAuth || (method === "GET" && reply.statusCode < 400)) return;
   await db.asSystem((tx) =>
     tx.insert(apiRequests).values({
-      ...{ keyId: keyAuth.member.id, method, code: apiCode, note: apiNote },
+      ...{ keyId: keyAuth.keyId, method, code: apiCode, note: apiNote },
       path: hideTokens(request.url.split("?")[0] ?? "").slice(0, 200),
       status: reply.statusCode,
       ms: Math.round(reply.elapsedTime),

@@ -13,6 +13,7 @@ export const PRICE_NOTICE_DAYS = 14;
 export const FEE_SOURCES = [
   "store_agreement",
   "merchant_agreement",
+  "partner_agreement",
   "price_list",
   "general",
 ] as const;
@@ -20,6 +21,7 @@ export type FeeSource = (typeof FEE_SOURCES)[number];
 export const FEE_SOURCE_LABELS: Record<FeeSource, string> = {
   store_agreement: "سعر متفق عليه مع المتجر",
   merchant_agreement: "سعر متفق عليه مع التاجر",
+  partner_agreement: "سعر متفق عليه مع شريكه",
   price_list: "قائمة أسعار",
   general: "السعر العام",
 };

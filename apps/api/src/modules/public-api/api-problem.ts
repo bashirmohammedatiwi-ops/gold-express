@@ -92,6 +92,8 @@ const FIELD_CODES: Record<string, ApiErrorCode> = {
 };
 /** رموز خدماتنا التي لها اسم آخر عنده */
 const PUBLIC_CODES: Record<string, ApiErrorCode> = {
+  partner_key: "key_not_allowed",
+  phone_clash: "phone_not_allowed",
   exports_busy: "busy",
   unauthenticated: "bad_key",
   many_photos: "daily_limit",

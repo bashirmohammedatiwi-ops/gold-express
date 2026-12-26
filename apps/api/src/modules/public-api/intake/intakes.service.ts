@@ -20,7 +20,7 @@ import { newToken, sha256 } from "../../../lib/crypto.ts";
 import { AppError, notFound } from "../../../lib/errors.ts";
 import type { Member } from "../../../lib/member.ts";
 import type { KeyAuth } from "../../merchant-keys/key-auth.ts";
-import { findKey } from "../../merchant-keys/keys.service.ts";
+import { findKey, findOwnKey } from "../../merchant-keys/keys.service.ts";
 import { loadWorker } from "../../merchant-team/places.ts";
 import { openStores } from "../api-place.ts";
 import { viewIntake } from "./intake-view.ts";
@@ -96,7 +96,7 @@ export class IntakesService {
       if (key.pausedAt !== null) {
         throw new AppError(409, "key_paused", "المفتاح متوقف مؤقتاً. أعده إلى العمل أولاً");
       }
-      return { mode: key.mode, member };
+      return { mode: key.mode, keyId, member };
     });
     await batchTurns.run(owner.merchantId, () => this.#taker.takeWaiting(auth, request));
     return this.get(owner, keyId);
@@ -112,7 +112,7 @@ export class IntakesService {
 }
 
 async function workerOf(tx: Tx, owner: Member, keyId: number) {
-  const key = await findKey(tx, owner.merchantId, keyId);
+  const key = await findOwnKey(tx, owner.merchantId, keyId);
   const member = await elevated(tx, () => loadWorker(tx, keyId));
   if (!member) throw notFound("المفتاح");
   return { key, member };

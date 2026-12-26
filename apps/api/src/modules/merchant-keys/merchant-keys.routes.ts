@@ -27,7 +27,7 @@ export const merchantKeysModule: Module = {
       "/api/merchant-app/keys",
       { onRequest, schema: { response: { 200: keyListSchema } } },
       async (request) => ({
-        keys: await keys.list(memberOf(request)),
+        ...(await keys.list(memberOf(request))),
         guideUrl: `${config.WEB_ORIGIN}/developers`,
       }),
     );

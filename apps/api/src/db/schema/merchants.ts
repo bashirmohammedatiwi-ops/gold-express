@@ -1,9 +1,19 @@
 /** المناطق والتجار ومتاجرهم */
 import { GOVERNORATE_CODES, PAYOUT_METHODS } from "@dahab/shared";
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, pgTable, text, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+  type AnyPgColumn,
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  unique,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 import { createdAt, instant, updatedAt } from "./columns.ts";
 import { branches } from "./organization.ts";
+import { partners } from "./partners.ts";
 import { priceLists } from "./prices.ts";
 
 export const areas = pgTable(
@@ -35,6 +45,8 @@ export const merchants = pgTable(
       .notNull()
       .references(() => branches.id),
     priceListId: integer("price_list_id").references(() => priceLists.id),
+    /** الشريك الذي فتح حسابه: له سعره المتفق عليه، ومعه حسابه إذا اتفقنا. من انضم إليه لاحقاً لا يتغير */
+    partnerId: integer("partner_id").references((): AnyPgColumn => partners.merchantId),
     address: text("address"),
     goodsType: text("goods_type"),
     allowOpen: boolean("allow_open").notNull().default(false),
@@ -50,7 +62,10 @@ export const merchants = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("merchants_branch_idx").on(t.branchId)],
+  (t) => [
+    index("merchants_branch_idx").on(t.branchId),
+    index("merchants_partner_idx").on(t.partnerId).where(sql`${t.partnerId} is not null`),
+  ],
 );
 
 export const stores = pgTable(

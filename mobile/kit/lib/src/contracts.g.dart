@@ -113,6 +113,7 @@ enum ApiEventType {
   statementChanged('statement.changed', 'نقص مبلغ الكشف قبل دفعه'),
   statementCancelled('statement.cancelled', 'أُلغي كشف كان جاهزاً، وقد يأتي بعده بديله'),
   statementPaid('statement.paid', 'دُفع الكشف'),
+  merchantUpdated('merchant.updated', 'وافق تاجر على الانضمام إليك أو رفض أو خرج. للشركاء'),
   ping('ping', 'تجربة الوصول'),
   unknown('', '');
   const ApiEventType(this.code, this.label);
@@ -559,6 +560,7 @@ enum Permission {
   auditRead('audit.read'),
   merchantsRead('merchants.read'),
   merchantsWrite('merchants.write'),
+  partnersWrite('partners.write'),
   pricesRead('prices.read'),
   pricesWrite('prices.write'),
   agreementsPropose('agreements.propose'),
@@ -2392,13 +2394,14 @@ class CourierResultAnswer {
 }
 
 class MerchantKey {
-  const MerchantKey({required this.id, required this.name, required this.mode, required this.work, required this.powers, required this.stores, required this.addresses, required this.tail, required this.createdAt, required this.lastUsedAt, required this.oldWorksUntil, required this.pausedAt, required this.webhook});
+  const MerchantKey({required this.id, required this.name, required this.mode, required this.work, required this.powers, required this.isPartner, required this.stores, required this.addresses, required this.tail, required this.createdAt, required this.lastUsedAt, required this.oldWorksUntil, required this.pausedAt, required this.webhook});
   factory MerchantKey.fromJson(Map<String, dynamic> json) => MerchantKey(
     id: (json['id'] as num).toInt(),
     name: json['name'] as String,
     mode: KeyMode.of(json['mode'] as String),
     work: KeyWork.of(json['work'] as String),
     powers: [for (final one in json['powers'] as List<dynamic>) KeyPower.of(one as String)],
+    isPartner: json['isPartner'] as bool,
     stores: json['stores'] == null ? null : [for (final one in json['stores'] as List<dynamic>) MemberStore.fromJson(one as Map<String, dynamic>)],
     addresses: [for (final one in json['addresses'] as List<dynamic>) one as String],
     tail: json['tail'] as String,
@@ -2413,6 +2416,7 @@ class MerchantKey {
   final KeyMode mode;
   final KeyWork work;
   final List<KeyPower> powers;
+  final bool isPartner;
   final List<MemberStore>? stores;
   final List<String> addresses;
   final String tail;
@@ -2423,13 +2427,27 @@ class MerchantKey {
   final WebhookState? webhook;
 }
 
+class PartnerAsk {
+  const PartnerAsk({required this.id, required this.partnerName, required this.askedAt});
+  factory PartnerAsk.fromJson(Map<String, dynamic> json) => PartnerAsk(
+    id: (json['id'] as num).toInt(),
+    partnerName: json['partnerName'] as String,
+    askedAt: json['askedAt'] as String,
+  );
+  final int id;
+  final String partnerName;
+  final String askedAt;
+}
+
 class KeyList {
-  const KeyList({required this.keys, required this.guideUrl});
+  const KeyList({required this.keys, required this.asks, required this.guideUrl});
   factory KeyList.fromJson(Map<String, dynamic> json) => KeyList(
     keys: [for (final one in json['keys'] as List<dynamic>) MerchantKey.fromJson(one as Map<String, dynamic>)],
+    asks: [for (final one in json['asks'] as List<dynamic>) PartnerAsk.fromJson(one as Map<String, dynamic>)],
     guideUrl: json['guideUrl'] as String,
   );
   final List<MerchantKey> keys;
+  final List<PartnerAsk> asks;
   final String guideUrl;
 }
 

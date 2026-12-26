@@ -23,10 +23,11 @@ export const IS_SETTLED = sql`${apiEvents.xact} < pg_snapshot_xmin(pg_current_sn
 const typesFor = (can: (power: MemberPower) => boolean): ApiEventType[] =>
   API_EVENT_TYPES.filter((type) => API_EVENTS[type].powers.some(can));
 
-type EventRow = Pick<typeof apiEvents.$inferSelect, "id" | "type" | "at" | "data">;
-export const toApiEvent = ({ id, type, at, data }: EventRow): ApiEvent => ({
+type EventRow = Pick<typeof apiEvents.$inferSelect, "id" | "type" | "at" | "data" | "merchantId">;
+export const toApiEvent = ({ id, type, at, data, merchantId }: EventRow): ApiEvent => ({
   ...{ id, type, data },
   created_at: at.toISOString(),
+  merchant_id: merchantId,
 });
 
 export function readEvents(
@@ -37,13 +38,13 @@ export function readEvents(
 ): Promise<ApiEvents> {
   const [xact, id] = after?.split(".") ?? [];
   const types = typesFor((power) => memberCan(member, power));
-  return db.asMember(member, async (tx) => {
+  return db.asSystem(async (tx) => {
     const rows = await tx
       .select()
       .from(apiEvents)
       .where(
         and(
-          eq(apiEvents.merchantId, member.merchantId),
+          sql`${apiEvents.merchantId} in (select merchant_id from event_sources(${member.id}))`,
           eq(apiEvents.mode, mode),
           inArray(apiEvents.type, types),
           member.allStores ? undefined : inArray(apiEvents.storeId, [...member.storeIds]),

@@ -136,11 +136,15 @@ export const distribute = (db: Db): Promise<void> =>
         join merchant_keys k on k.member_id = w.key_id
         join merchant_members m on m.id = w.key_id and m.stopped_at is null
         cross join lateral (
-          select e.* from api_events e
-          where e.merchant_id = k.merchant_id
-            and (e.xact, e.id) > (w.cursor_xact, w.cursor_id)
-            and e.xact < pg_snapshot_xmin(pg_current_snapshot())
-          order by e.xact, e.id limit ${DISTRIBUTE_AT_ONCE}
+          select n.* from event_sources(w.key_id) source
+          cross join lateral (
+            select e.* from api_events e
+            where e.merchant_id = source.merchant_id
+              and (e.xact, e.id) > (w.cursor_xact, w.cursor_id)
+              and e.xact < pg_snapshot_xmin(pg_current_snapshot())
+            order by e.xact, e.id limit ${DISTRIBUTE_AT_ONCE}
+          ) n
+          order by n.xact, n.id limit ${DISTRIBUTE_AT_ONCE}
         ) e
         where w.paused_at is null
       ), given as (

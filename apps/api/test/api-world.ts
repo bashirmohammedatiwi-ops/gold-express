@@ -13,6 +13,7 @@ export async function createApiWorld() {
 
   return {
     b,
+    app,
     owner,
     async newKey(over: object = {}): Promise<NewKey> {
       await owner.must("POST", "owner-code");
@@ -27,11 +28,17 @@ export async function createApiWorld() {
       path: string,
       payload: object | undefined,
       key: string,
+      /** باسم أي تاجر، لمفتاح الشريك */
+      forMerchant?: number,
     ) {
       // حد الدقيقة له اختباره، ولا يقف في طريق غيره
       await b.owner.query("delete from rate_counters");
       const res = await b.app.inject({
-        ...{ method, url: `/v1/${path}`, headers: { authorization: `Bearer ${key}` } },
+        ...{ method, url: `/v1/${path}` },
+        headers: {
+          authorization: `Bearer ${key}`,
+          ...(forMerchant !== undefined && { "dahab-merchant": String(forMerchant) }),
+        },
         ...(payload && { payload }),
       });
       const isJson = String(res.headers["content-type"]).startsWith("application/json");

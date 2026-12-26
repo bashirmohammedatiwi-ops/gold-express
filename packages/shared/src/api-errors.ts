@@ -132,6 +132,22 @@ export const API_ERRORS = {
     ar: "الحساب متوقف، فلا تُنشأ شحنات جديدة. تواصل معنا",
     en: "The account is stopped, so no new shipments can be created. Please contact us",
   },
+  not_a_partner: {
+    ar: "إدارة التجار لحساب شريك. تواصل معنا لفتحه",
+    en: "Only partner accounts can manage merchants. Please contact us to open one",
+  },
+  unknown_merchant: {
+    ar: "ليس من تجارك، أو لم يوافق صاحبه بعد. راجع /v1/merchants",
+    en: "Not one of your merchants, or its owner has not agreed yet. See /v1/merchants",
+  },
+  merchant_linked: {
+    ar: "هذا التاجر مضاف عندك برقم آخر",
+    en: "You already added this merchant with another reference",
+  },
+  phone_not_allowed: {
+    ar: "لا يمكن فتح حساب بهذا الهاتف. تواصل معنا",
+    en: "An account cannot be opened with this phone. Please contact us",
+  },
   forbidden: {
     ar: "الطلب مرفوض. المفتاح يُستعمل من سيرفر، لا من صفحة يراها الزبون",
     en: "Refused. Use the key from a server, never from a page customers can open",

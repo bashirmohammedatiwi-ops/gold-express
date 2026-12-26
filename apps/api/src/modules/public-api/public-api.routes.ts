@@ -26,6 +26,7 @@ import { deleteOldOrders, intakeRoutes, takeRoute } from "./intake/intake.routes
 import { IntakesService } from "./intake/intakes.service.ts";
 import { OrderTaker } from "./intake/order-taker.ts";
 import { LiveShipments } from "./live-shipments.ts";
+import { merchantRoutes } from "./merchant.routes.ts";
 import { pickupRoutes } from "./pickup.routes.ts";
 import { placeRoutes } from "./place.routes.ts";
 import { deleteOldRequests, logRequest } from "./request-log.ts";
@@ -85,6 +86,7 @@ export const publicApiModule: Module = {
         placeRoutes(v1, guard, db, writer);
         systemRoutes(v1, guard, db, new WebhooksService(db, config));
         const liveOnly = forLiveKeys(guard);
+        merchantRoutes(v1, liveOnly, db);
         pickupRoutes(v1, liveOnly, db, new PickupsService(db));
         caseRoutes(v1, liveOnly, cases);
         approvalRoutes(v1, liveOnly, { db, amounts, live });

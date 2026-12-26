@@ -8,7 +8,7 @@ import {
   MOST_KEY_ADDRESSES,
   mayOpen,
 } from "../merchant-keys.ts";
-import { id, text } from "./fields.ts";
+import { id, instant, text } from "./fields.ts";
 import { memberStoreSchema, phoneCode } from "./merchant-team.ts";
 
 /** عنوان سيرفر واحد، أو مجموعة عناوين مثل 203.0.113.0/24 */
@@ -58,6 +58,8 @@ export const merchantKeySchema = z.object({
   mode: z.enum(KEY_MODES),
   work: z.enum(KEY_WORK_NAMES),
   powers: z.array(z.enum(KEY_POWERS)),
+  /** يعمل به شريك باسم هذا الحساب. لا سر له، وإيقافه خروج من الشريك */
+  isPartner: z.boolean(),
   /** null لكل المتاجر */
   stores: z.array(memberStoreSchema).nullable(),
   addresses: z.array(z.string()),
@@ -73,8 +75,16 @@ export const merchantKeySchema = z.object({
   webhook: z.enum(WEBHOOK_STATE_CODES).nullable(),
 });
 export type MerchantKey = z.infer<typeof merchantKeySchema>;
+/** شريك يريد أن يعمل باسم هذا الحساب، وينتظر جواب صاحبه */
+export const partnerAskSchema = z.object({
+  id,
+  partnerName: z.string(),
+  askedAt: instant,
+});
+export type PartnerAsk = z.infer<typeof partnerAskSchema>;
 export const keyListSchema = z.object({
   keys: z.array(merchantKeySchema),
+  asks: z.array(partnerAskSchema),
   /** صفحة المبرمج. يرسلها صاحب الحساب إليه */
   guideUrl: z.string(),
 });

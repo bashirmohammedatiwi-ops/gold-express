@@ -1,8 +1,10 @@
 /** من صاحب الطلب في واجهة الربط، وما يستطيعه مفتاحه */
-import { type MemberPower, memberCan } from "@dahab/shared";
+import { idText, MERCHANT_HEADER, type MemberPower, memberCan } from "@dahab/shared";
 import type { FastifyRequest } from "fastify";
 import type { Db } from "../../db/client.ts";
+import type { Member } from "../../lib/member.ts";
 import { type KeyAuth, keyOwner } from "../merchant-keys/key-auth.ts";
+import { actFor } from "../partners/act-for.ts";
 import { ApiProblem } from "./api-problem.ts";
 
 declare module "fastify" {
@@ -24,12 +26,25 @@ export const createApiGuard =
   (...anyOf: [MemberPower, ...MemberPower[]]) =>
   async (request: FastifyRequest): Promise<void> => {
     const [, secret] = /^Bearer (\S+)$/i.exec(request.headers.authorization ?? "") ?? [];
-    request.keyAuth = await keyOwner(db, secret, request.ip);
-    const { member } = request.keyAuth;
-    if (!anyOf.some((power) => memberCan(member, power))) {
-      throw new ApiProblem(403, "key_not_allowed");
-    }
+    const auth = await keyOwner(db, secret, request.ip);
+    request.keyAuth = auth;
+    const isAllowed = (member: Member) => anyOf.some((power) => memberCan(member, power));
+    if (!isAllowed(auth.member)) throw new ApiProblem(403, "key_not_allowed");
+    const merchantId = merchantIn(request);
+    if (merchantId === null) return;
+    if (auth.mode !== "live") throw new ApiProblem(403, "live_key_only");
+    request.keyAuth = { ...auth, member: await actFor(db, auth.member, merchantId) };
+    if (!isAllowed(request.keyAuth.member)) throw new ApiProblem(403, "key_not_allowed");
   };
+
+/** الشريك يقول باسم أي تاجر. مفتاح لمتجر واحد لا يعمل باسم غيره */
+function merchantIn({ headers }: FastifyRequest): number | null {
+  const said = headers[MERCHANT_HEADER.toLowerCase()];
+  if (said === undefined) return null;
+  const merchantId = idText.safeParse(said);
+  if (!merchantId.success) throw new ApiProblem(404, "unknown_merchant");
+  return merchantId.data;
+}
 export type ApiGuard = ReturnType<typeof createApiGuard>;
 
 /** ما يحرك عملنا الحقيقي: مندوب يخرج، وقضية تُفتح، ومال يُقرأ */
