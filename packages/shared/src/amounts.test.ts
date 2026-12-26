@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { limitPassed, passesRule } from "./amounts.ts";
+import { backText, limitPassed, passesRule } from "./amounts.ts";
 
 const limits = { discountPerShipment: 10_000, discountPerDay: 100_000 };
 const over = (onShipment: number, today: number, cut: number) =>
@@ -25,4 +25,13 @@ describe("موافقة سابقة من التاجر", () => {
     expect(passesRule(90, 50_000, 44_750)).toBe(false);
     expect(passesRule(null, 50_000, 49_000)).toBe(false);
   });
+});
+
+test.each([
+  [1, "قطعة واحدة: حذاء"],
+  [2, "قطعتان: حذاء"],
+  [3, "3 قطع: حذاء"],
+  [11, "11 قطعة: حذاء"],
+])("ما يرجع، والعدد %i", (pieces, text) => {
+  expect(backText({ kind: "partial", pieces, what: "حذاء" })).toBe(text);
 });

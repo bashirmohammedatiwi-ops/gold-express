@@ -2,6 +2,7 @@
 import {
   type AmountRequest,
   type AmountRequestBody,
+  type ComesBack,
   can,
   formatMoney,
   MOST_AMOUNT_ASKS,
@@ -9,8 +10,8 @@ import {
   type ShipmentAmounts,
 } from "@dahab/shared";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
-import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { amountRequests, merchantRules, shipments } from "../../db/schema/index.ts";
+import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { amountRequests, merchantRules, merchants, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
@@ -25,8 +26,10 @@ import {
   isLate,
   waitingAmountOf,
   wasAmountAsked,
+  wishOf,
 } from "./amount-file.ts";
 import { type AmountWriter, amountStopped, isHolder } from "./amount-writer.ts";
+import { agreedBack, comesBackOf } from "./comes-back.ts";
 
 const SHOWN = 10;
 
@@ -48,29 +51,40 @@ export class AmountRequestsService {
       if (await wasAmountAsked(tx, { askedBy: actor.id }, row, body.requestId)) return;
       const stopped = await stoppedText(tx, row);
       if (stopped) throw new AppError(409, "change_not_allowed", stopped);
-      if (body.amount >= row.codAmount) {
-        throw invalidField("amount", `اكتب أقل من ${formatMoney(row.codAmount)}`);
-      }
+      const { requestId, amount: after, reason, note, back } = body;
+      await assertMakesSense(tx, row, after, back);
       const waiting = await waitingAmountOf(tx, row.id);
       if (waiting && waiting.askedBy !== actor.id) {
         const who = `طلب ${waiting.askedByName} ${formatMoney(waiting.after)}`;
         throw new AppError(409, "amount_waiting", `${who}، وننتظر رد التاجر`);
       }
       await assertAskedFew(tx, row);
-      const { requestId, amount: after, reason, note } = body;
       const request = await this.#writer.open(tx, { actor }, row, {
         requestId,
         after,
         reason,
         note,
+        back,
       });
-      if (await isAcceptedAhead(tx, row, after)) {
+      if (!back && (await isAcceptedAhead(tx, row, after))) {
         await this.#writer.approve(tx, row, request, {
           ...{ way: "rule", author: { actor }, member: null },
         });
       } else if (isHolder(row, request)) {
         await this.#writer.callMerchantLater(tx, row, request);
       }
+    });
+  }
+
+  /** اتفقوا أن يرجع شيء، ثم أخذها الزبون كلها بمبلغها الأول */
+  takeWhole(actor: Actor, number: string): Promise<void> {
+    return this.#db.asActor(actor, async (tx) => {
+      const row = await lockShipment(tx, actor, number);
+      if (!mayAsk(actor, row)) throw forbidden("يغيّره من بيده الشحنة، أو المتابعة");
+      const stopped = await amountStopped(tx, row);
+      if (stopped) throw new AppError(409, "change_not_allowed", stopped.staff);
+      const agreed = await agreedBack(tx, row.id);
+      if (agreed) await this.#writer.takeWhole(tx, actor, row, agreed);
     });
   }
 
@@ -127,9 +141,37 @@ const mayAsk = (actor: Actor, row: ShipmentRow): boolean =>
 
 async function stoppedText(tx: Tx, row: ShipmentRow): Promise<string | null> {
   if (row.status === "new") return "لم نستلمها بعد. يُعدّل مبلغها من بياناتها";
-  if (row.codAmount === 0) return "مدفوعة مسبقاً، فلا مبلغ يُخفَّض";
   return (await amountStopped(tx, row))?.staff ?? null;
 }
+
+async function assertMakesSense(
+  tx: Tx,
+  row: ShipmentRow,
+  after: number,
+  back: ComesBack | null,
+): Promise<void> {
+  const isPrepaid = row.codAmount === 0;
+  if (!back && isPrepaid) {
+    throw new AppError(409, "change_not_allowed", "مدفوعة مسبقاً، فلا مبلغ يُخفَّض");
+  }
+  // ثمن البديل قد يزيد. ومن أخذ قسماً من مدفوعة لا يدفع شيئاً
+  if (back?.kind !== "swap" && after >= row.codAmount && !(isPrepaid && after === 0)) {
+    throw invalidField("amount", `اكتب أقل من ${formatMoney(row.codAmount)}`);
+  }
+  if (back?.kind === "partial" && !(await allowsPartial(tx, row))) {
+    const text = "لا يقبل هذا التاجر أن يأخذ الزبون قسماً منها. إما كلها، أو تُسجل «رفض الطلب»";
+    throw new AppError(409, "partial_not_allowed", text);
+  }
+}
+const allowsPartial = async (tx: Tx, { merchantId }: ShipmentRow): Promise<boolean> =>
+  onlyRow(
+    await elevated(tx, () =>
+      tx
+        .select({ allowPartial: merchants.allowPartial })
+        .from(merchants)
+        .where(eq(merchants.id, merchantId)),
+    ),
+  ).allowPartial;
 
 /** كل طلب يصل التاجر، فلا يُساوَم به */
 async function assertAskedFew(tx: Tx, row: ShipmentRow): Promise<void> {
@@ -168,10 +210,10 @@ async function findRequest(tx: Tx, actor: Actor, id: number) {
 /** من يصله الرمز، وما يخصه. لا يصلح لشحنة أو مبلغ غيرهما */
 async function codeFor(tx: Tx, actor: Actor, id: number) {
   const { request, number, merchantId } = await findRequest(tx, actor, id);
-  const { before, after } = await assertWaiting(tx, request);
+  const waiting = await assertWaiting(tx, request);
   return {
     owner: await ownerOf(tx, merchantId),
-    about: `${number}: ${formatMoney(after)} بدل ${formatMoney(before)}`,
+    about: `${number}: ${wishOf(waiting)}`,
   };
 }
 
@@ -179,6 +221,8 @@ const toRequest = (row: AmountRow, isHidden: boolean): AmountRequest => ({
   id: row.id,
   before: isHidden ? null : row.before,
   after: isHidden ? null : row.after,
+  kind: row.kind,
+  back: comesBackOf(row),
   reason: row.reason,
   note: row.note,
   status: isLate(row) ? "expired" : row.status,

@@ -7,13 +7,13 @@ import { and, isNull, type SQL, sql } from "drizzle-orm";
 import type { Tx } from "../db/client.ts";
 import { merchantDues, shipments } from "../db/schema/index.ts";
 import type { Actor } from "./actor.ts";
-import { inBranches } from "./scope.ts";
+import { IS_DELIVERED, inBranches } from "./scope.ts";
 
 export const countsCash = (actor: Actor): boolean =>
   can(actor, "cash.receive") || can(actor, "couriers.witness");
 
 /** نقد هذه الشحنة ما زال بذمة المندوب. لاستعلام فيه جدول الشحنات */
-export const CASH_NOT_COUNTED = sql<boolean>`(${shipments.status} = 'delivered' and exists (
+export const CASH_NOT_COUNTED = sql<boolean>`(${IS_DELIVERED} and exists (
   select 1 from ${merchantDues} where ${merchantDues.shipmentId} = ${shipments.id}
     and ${merchantDues.cashAt} is null and ${merchantDues.voidAt} is null))`;
 

@@ -112,7 +112,7 @@ export class CourierResultsService {
     if (collected === undefined) {
       await this.#operations.apply(tx, actor, row, input);
     } else {
-      const money = { amount: collected, happenedAt: offline.happenedAt };
+      const money = { amount: collected, ...offline };
       const settled = await settleCollected(tx, actor, row, money, this.#changes);
       const after = await this.#operations.apply(tx, actor, settled.row, input);
       await keepExtra(tx, actor, after, settled.extra);

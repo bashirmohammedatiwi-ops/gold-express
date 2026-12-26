@@ -4,7 +4,7 @@ import { and, count, desc, eq, gte, inArray, isNull, type SQL, sql } from "drizz
 import type { Db, Tx } from "../../db/client.ts";
 import { followUpCalls, followUps, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { inBranches } from "../../lib/scope.ts";
+import { IS_DELIVERED, inBranches } from "../../lib/scope.ts";
 import { TODAY } from "../../lib/today.ts";
 import { IS_WAITING } from "./follow-up-queue.service.ts";
 
@@ -107,7 +107,7 @@ async function promisesOf(tx: Tx, callsHere: SQL | undefined) {
     .with(last)
     .select({
       total: count(),
-      kept: number(sql`count(*) filter (where ${shipments.status} = 'delivered'
+      kept: number(sql`count(*) filter (where ${IS_DELIVERED}
         and (${shipments.statusChangedAt} at time zone 'Asia/Baghdad')::date <= ${last.date})`),
     })
     .from(last)

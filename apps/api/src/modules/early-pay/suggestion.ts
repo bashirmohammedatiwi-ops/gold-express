@@ -9,6 +9,7 @@ import {
 import { and, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { merchantDebts, type merchants, shipments } from "../../db/schema/index.ts";
+import { IS_DELIVERED } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 
 const DAY = 86_400_000;
@@ -29,8 +30,7 @@ export async function historyOf(tx: Tx, merchantId: number) {
   const now = Date.now();
   const historyFrom = new Date(now - HISTORY_DAYS * DAY);
   const recentFrom = new Date(now - RECENT_DAYS * DAY).toISOString();
-  const isDelivered = sql`${shipments.status} in ('delivered', 'partially_delivered')`;
-  const isRecent = sql`${isDelivered} and ${shipments.statusChangedAt} >= ${recentFrom}`;
+  const isRecent = sql`${IS_DELIVERED} and ${shipments.statusChangedAt} >= ${recentFrom}`;
   return onlyRow(
     await tx
       .select({
@@ -38,7 +38,7 @@ export async function historyOf(tx: Tx, merchantId: number) {
         net: sql<number>`coalesce(sum(${shipments.codAmount} - coalesce(${shipments.fee}, 0))
           filter (where ${isRecent}), 0)`.mapWith(Number),
         gross: sql<number>`coalesce(sum(${shipments.codAmount})
-          filter (where ${isDelivered}), 0)`.mapWith(Number),
+          filter (where ${IS_DELIVERED}), 0)`.mapWith(Number),
         finished: sql<number>`count(*)::int`,
         returned: sql<number>`count(*) filter (where ${shipments.status} = 'returned')::int`,
       })
@@ -49,6 +49,8 @@ export async function historyOf(tx: Tx, merchantId: number) {
           gte(shipments.createdAt, new Date(historyFrom.getTime() - LONGEST_LIFE_DAYS * DAY)),
           gte(shipments.statusChangedAt, historyFrom),
           inArray(shipments.status, ["delivered", "partially_delivered", "returned"]),
+          // القسم الراجع نتيجة تسليم لا شحنة رُفضت
+          isNull(shipments.splitFromId),
         ),
       ),
   );

@@ -577,6 +577,17 @@ enum CourierTrouble {
   static CourierTrouble of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum AmountKind {
+  amount('amount', 'دفع مبلغاً آخر'),
+  partial('partial', 'أخذ قسماً منها'),
+  swap('swap', 'تبديل'),
+  unknown('', '');
+  const AmountKind(this.code, this.label);
+  final String code;
+  final String label;
+  static AmountKind of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum AmountStatus {
   waiting('waiting'),
   approved('approved'),
@@ -985,7 +996,7 @@ class OwnShipment {
 }
 
 class OwnAmountAsk {
-  const OwnAmountAsk({required this.id, required this.number, required this.recipientName, required this.description, required this.before, required this.after, required this.net, required this.text, required this.askedAt, required this.dueAt, required this.overLimit, required this.ownerName});
+  const OwnAmountAsk({required this.id, required this.number, required this.recipientName, required this.description, required this.before, required this.after, required this.kind, required this.back, required this.net, required this.text, required this.askedAt, required this.dueAt, required this.overLimit, required this.ownerName});
   factory OwnAmountAsk.fromJson(Map<String, dynamic> json) => OwnAmountAsk(
     id: (json['id'] as num).toInt(),
     number: json['number'] as String,
@@ -993,6 +1004,8 @@ class OwnAmountAsk {
     description: json['description'] == null ? null : json['description'] as String,
     before: (json['before'] as num).toInt(),
     after: (json['after'] as num).toInt(),
+    kind: AmountKind.of(json['kind'] as String),
+    back: json['back'] == null ? null : json['back'] as String,
     net: json['net'] == null ? null : (json['net'] as num).toInt(),
     text: json['text'] as String,
     askedAt: json['askedAt'] as String,
@@ -1006,6 +1019,8 @@ class OwnAmountAsk {
   final String? description;
   final int before;
   final int after;
+  final AmountKind kind;
+  final String? back;
   final int? net;
   final String text;
   final String askedAt;
@@ -1645,19 +1660,21 @@ class CourierDay {
 }
 
 class CourierStopAskedAmount {
-  const CourierStopAskedAmount({required this.amount, required this.status, required this.dueAt});
+  const CourierStopAskedAmount({required this.kind, required this.amount, required this.status, required this.dueAt});
   factory CourierStopAskedAmount.fromJson(Map<String, dynamic> json) => CourierStopAskedAmount(
+    kind: AmountKind.of(json['kind'] as String),
     amount: (json['amount'] as num).toInt(),
     status: AmountStatus.of(json['status'] as String),
     dueAt: json['dueAt'] == null ? null : json['dueAt'] as String,
   );
+  final AmountKind kind;
   final int amount;
   final AmountStatus status;
   final String? dueAt;
 }
 
 class CourierStop {
-  const CourierStop({required this.number, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.changes, required this.askedAmount});
+  const CourierStop({required this.number, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.changes, required this.back, required this.askedAmount});
   factory CourierStop.fromJson(Map<String, dynamic> json) => CourierStop(
     number: json['number'] as String,
     state: StopState.of(json['state'] as String),
@@ -1684,6 +1701,7 @@ class CourierStop {
     postponeUntil: json['postponeUntil'] == null ? null : json['postponeUntil'] as String,
     returnReason: json['returnReason'] == null ? null : ReturnReason.of(json['returnReason'] as String),
     changes: [for (final one in json['changes'] as List<dynamic>) StopChange.fromJson(one as Map<String, dynamic>)],
+    back: json['back'] == null ? null : json['back'] as String,
     askedAmount: json['askedAmount'] == null ? null : CourierStopAskedAmount.fromJson(json['askedAmount'] as Map<String, dynamic>),
   );
   final String number;
@@ -1711,6 +1729,7 @@ class CourierStop {
   final String? postponeUntil;
   final ReturnReason? returnReason;
   final List<StopChange> changes;
+  final String? back;
   final CourierStopAskedAmount? askedAmount;
 }
 

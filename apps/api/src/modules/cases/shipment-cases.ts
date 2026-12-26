@@ -1,5 +1,5 @@
 /** قضايا تفتحها الشحنة نفسها وتغلقها: بلاغ فقدان، أو تلف عند الباب، أو ظهورها بعد البحث */
-import { type CaseKind, shipmentValue } from "@dahab/shared";
+import { type CaseKind, DELIVERED_STATUSES, shipmentValue } from "@dahab/shared";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cases, shipments } from "../../db/schema/index.ts";
@@ -71,7 +71,7 @@ export async function openShipmentCase(
 /** من نفّذ العملية قد يكون المندوب الذي بعهدته، ومن سلّمها يبقى طرفاً فيها */
 function holderOf(row: ShipmentRow): Holder {
   if (row.holderUserId) return { id: row.holderUserId, name: row.holderName ?? "" };
-  if (row.status === "delivered" && row.courierId) {
+  if (DELIVERED_STATUSES.some((status) => status === row.status) && row.courierId) {
     return { id: row.courierId, name: row.courierName ?? "" };
   }
   return { id: null, name: "مخزن الفرع" };

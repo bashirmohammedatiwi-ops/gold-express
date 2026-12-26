@@ -1,5 +1,7 @@
 /** الشحنة كما يراها التاجر. ما يجري بيننا في الفرع لا يظهر له، والأجرة لمن يحق له */
 import {
+  backText,
+  type ComesBack,
   customerText,
   FAILURE_REASONS,
   formatDate,
@@ -102,7 +104,11 @@ const STEPS: Partial<Record<EventRow["type"], (event: EventRow) => string>> = {
   fail_attempt: ({ reason }) => `لم تُسلَّم: ${reason ? FAILURE_REASONS[reason] : ""}`,
   postpone: (event) => postponedTo(event),
   set_date: (event) => postponedTo(event),
-  deliver: ({ status }) => (status === "partially_delivered" ? "سُلّم جزء منها" : "سُلّمت"),
+  split: ({ details }) => `رجعت من شحنتك ${details?.from}`,
+  deliver: ({ status, details }) =>
+    status === "partially_delivered"
+      ? `سُلّمت، ويرجع إليك ${backText(details?.back as ComesBack)}`
+      : "سُلّمت",
   force_deliver: () => "سُلّمت",
   correct_delivery: () => "صُحّح تسليمها، ولم تُسلَّم بعد",
   cancel_delivery: () => "أُلغي تسليمها، ورجعت إلى المخزن",

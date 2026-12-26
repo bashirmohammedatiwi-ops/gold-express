@@ -321,7 +321,7 @@ describe("رمز على هاتف صاحب الحساب", () => {
     const id = await request(support, number, 30_000);
     const { tail } = await b.must<{ tail: string }>(support, "POST", `/api/amounts/${id}/code`);
     expect(tail).toBe(OWNER.slice(-2));
-    expect(app.received.get(OWNER)).toContain(`${number}: 30,000 د.ع بدل 50,000 د.ع`);
+    expect(app.received.get(OWNER)).toContain(`${number}: يدفع 30,000 د.ع بدل 50,000 د.ع`);
     const code = app.codeOf(OWNER);
     const confirm = (which: number) =>
       b.call(support, "POST", `/api/amounts/${which}/confirm`, { code });

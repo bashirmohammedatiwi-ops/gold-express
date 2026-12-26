@@ -2,10 +2,12 @@ import { describe, expect, test } from "vitest";
 import {
   availableOperations,
   DEFAULT_ROLES,
+  DELIVERED_STATUSES,
   FINAL_STATUSES,
   isShipmentNumber,
   maskPhone,
   OPERATION_CODES,
+  partNumber,
   refusal,
   type ShipmentState,
   shipmentNumber,
@@ -51,6 +53,21 @@ describe("رقم الشحنة", () => {
         const text = swapped.join("");
         if (text !== number) expect(isShipmentNumber(text)).toBe(false);
       }
+    }
+  });
+  test("ما رجع من شحنة يحمل رقمها، والخطأ في الأصل يُكشف فيه أيضاً", () => {
+    const number = shipmentNumber(97);
+    expect(isShipmentNumber(partNumber(number, 1))).toBe(true);
+    expect(
+      isShipmentNumber(
+        partNumber(
+          number.replace(/.$/, (d) => `${9 - Number(d)}`),
+          1,
+        ),
+      ),
+    ).toBe(false);
+    for (const wrong of ["-R0", "-R", "-r1", "-R1x"]) {
+      expect(isShipmentNumber(number + wrong)).toBe(false);
     }
   });
 });
@@ -114,8 +131,9 @@ describe("من يفعل ماذا ومتى", () => {
   test("الحالة النهائية لا يخرج منها إلا تصحيح التسليم", () => {
     const manager = at("branch_manager", NAJAF);
     for (const status of FINAL_STATUSES) {
+      const isDelivered = DELIVERED_STATUSES.some((one) => one === status);
       expect(availableOperations(manager, parcel({ status }))).toEqual(
-        status === "delivered" ? ["correct_delivery", "cancel_delivery"] : [],
+        isDelivered ? ["correct_delivery", "cancel_delivery"] : [],
       );
     }
     for (const role of ["merchant", "partner", "auditor", "accountant"]) {

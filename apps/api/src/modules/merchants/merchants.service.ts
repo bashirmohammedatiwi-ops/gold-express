@@ -9,7 +9,7 @@ import {
   normalizeIraqiMobile,
   scopeContains,
 } from "@dahab/shared";
-import { and, desc, eq, ilike, lt, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { branches, merchants, priceLists, shipments } from "../../db/schema/index.ts";
@@ -17,7 +17,13 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { branchNameOf, escapeLike, IS_OPEN, merchantsInScope } from "../../lib/scope.ts";
+import {
+  branchNameOf,
+  escapeLike,
+  IS_DELIVERED,
+  IS_OPEN,
+  merchantsInScope,
+} from "../../lib/scope.ts";
 import { repayAll } from "../advances/repay.ts";
 import { pauseEarlyPay } from "../early-pay/pause.ts";
 import { moveOwnerPhone, openOwnerAccount } from "../merchant-team/owner-account.ts";
@@ -105,11 +111,17 @@ async function activityOf(tx: Tx, merchantId: number): Promise<MerchantFile["act
     await tx
       .select({
         sent: sql<number>`count(*)::int`,
-        delivered: count(sql`${shipments.status} in ('delivered', 'partially_delivered')`),
+        delivered: count(IS_DELIVERED),
         returned: count(sql`${shipments.status} = 'returned'`),
       })
       .from(shipments)
-      .where(and(isHis, sql`${shipments.createdAt} > now() - interval '30 days'`)),
+      .where(
+        and(
+          isHis,
+          isNull(shipments.splitFromId),
+          sql`${shipments.createdAt} > now() - interval '30 days'`,
+        ),
+      ),
   );
   const open = await tx.$count(shipments, and(isHis, IS_OPEN));
   const [last] = await tx

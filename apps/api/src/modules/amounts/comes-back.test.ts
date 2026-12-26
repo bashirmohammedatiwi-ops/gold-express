@@ -1,0 +1,250 @@
+import { randomUUID } from "node:crypto";
+import type {
+  CourierAppDay,
+  CourierResultAnswer,
+  FollowUp,
+  OwnAmountAsk,
+  OwnShipment,
+  ShipmentAmounts,
+} from "@dahab/shared";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
+import { balances, resetMoney } from "../../../test/money.ts";
+import { checkLedger } from "../ledger-checks/nightly.ts";
+
+/** يأخذ الزبون قسماً أو يبدّل، والباقي يرجع شحنة مرتبطة حتى تصل التاجر */
+
+let w: BranchWork;
+let owner: Device;
+let clerk: Device;
+let support: string;
+const OWNER = "07801111111";
+
+beforeAll(async () => {
+  w = await createBranchWork();
+  const app = createMerchantApp(w);
+  owner = await app.join(OWNER);
+  await owner.must("POST", "owner-code");
+  const person = { fullName: "حيدر", phone: "07825000001", job: "store_manager" };
+  await owner.must("POST", "team", {
+    ...{ ...person, storeIds: [], onlyOwn: false, code: app.codeOf(OWNER) },
+  });
+  clerk = await app.join(person.phone);
+  support = await w.signIn(await w.addPerson("support", "branch", { branchId: w.basra.id }));
+});
+beforeEach(async () => {
+  await w.owner.query("truncate unplaced_results, amount_requests, shipment_changes cascade");
+  await resetMoney(w);
+  await setPartial(true);
+});
+afterAll(() => w.close());
+
+const { stringify } = JSON;
+const setPartial = (allowPartial: boolean) =>
+  owner.must("PUT", "rules", { allowOpen: false, allowPartial, minPercent: null });
+const atDoor = async (over: object = {}): Promise<string> => {
+  const number = await w.stored({ pieces: 3, ...over });
+  await w.goOut(w.people.courier, number);
+  await w.accept(w.people.courier);
+  return number;
+};
+const PARTIAL = { kind: "partial", pieces: 2, what: "قميص أزرق وحذاء" };
+const SWAP = { kind: "swap", pieces: 1, what: "حذاء قياس 41" };
+const ask = (number: string, amount: number, back: object = PARTIAL, by = w.cookies.courier) =>
+  w.call(by, "POST", `/api/shipments/${number}/amounts`, {
+    ...{ requestId: randomUUID(), amount, back, note: null },
+  });
+const lastOf = async (number: string) =>
+  (await w.must<ShipmentAmounts>(support, "GET", `/api/shipments/${number}/amounts`)).items[0];
+const approve = async (number: string, by = clerk) => {
+  const { id } = (await lastOf(number)) ?? {};
+  return by.must<OwnShipment>("POST", `amounts/${id}/answer`, { answer: "approve" });
+};
+const agreed = async (amount = 30_000, back: object = PARTIAL, over: object = {}) => {
+  const number = await atDoor(over);
+  const res = await ask(number, amount, back);
+  if (res.statusCode !== 200) throw new Error(res.body);
+  await approve(number);
+  return number;
+};
+const stopOf = async (number: string) =>
+  (await w.must<CourierAppDay>(w.cookies.courier, "GET", "/api/courier-app/day")).stops.find(
+    (stop) => stop.number === number,
+  );
+const deliver = async (number: string, collected: number, over: object = {}) => {
+  const now = new Date().toISOString();
+  const record = { requestId: randomUUID(), number, result: "deliver", collected };
+  const [answer] = await w.must<CourierResultAnswer[]>(
+    w.cookies.courier,
+    "POST",
+    "/api/courier-app/results",
+    { sentAt: now, results: [{ ...record, at: now, knownAt: now, ...over }] },
+  );
+  return answer;
+};
+const partOf = (number: string) => w.get(`${number}-R1`);
+const back = (number: string, code = number) =>
+  w.scanAll(w.cookies.store, "back", [code], { courierId: w.people.courier.id });
+const undo = (number: string, operation = "correct_delivery") =>
+  w.act(w.cookies.manager, number, operation, { note: "لم يستلمها" });
+
+describe("الموافقة", () => {
+  test("يرى موظف التاجر ما يرجع، وليس تخفيضاً فلا يُحسب من حده", async () => {
+    const number = await atDoor({ codAmount: 200_000 });
+    expect((await ask(number, 30_000)).statusCode).toBe(200);
+    const [waiting] = await clerk.must<OwnAmountAsk[]>("GET", "amounts");
+    // حده 10,000، والفرق هنا 170,000
+    expect(waiting).toMatchObject({
+      ...{ number, kind: "partial", before: 200_000, after: 30_000, overLimit: null },
+      back: "قطعتان: قميص أزرق وحذاء",
+    });
+    expect((await approve(number)).amount.text).toContain("يرجع إليك قطعتان: قميص أزرق وحذاء");
+    expect(await stopOf(number)).toMatchObject({
+      ...{ codAmount: 30_000, back: "قطعتان: قميص أزرق وحذاء" },
+      askedAmount: { kind: "partial", status: "approved" },
+    });
+  });
+
+  test("المتابعة تقرأ للتاجر ما يريده الزبون كله", async () => {
+    const number = await atDoor();
+    await ask(number, 30_000);
+    await w.owner.query("update follow_ups set next_at = now()");
+    const { items } = await w.must<{ items: FollowUp[] }>(support, "GET", "/api/follow-ups");
+    expect(stringify(items)).toContain(
+      "الزبون يأخذ قسماً منها ويدفع 30,000 د.ع بدل 50,000 د.ع، ويرجع قطعتان",
+    );
+  });
+
+  test.each([
+    ["تاجر لا يقبل التجزئة", 30_000, PARTIAL, 409, false],
+    ["قسم بثمنها كله", 50_000, PARTIAL, 422, true],
+    ["بلا ما يرجع", 30_000, { ...PARTIAL, what: " " }, 422, true],
+    ["تبديل بثمن أعلى", 60_000, SWAP, 200, true],
+    ["تبديل عند من لا يقبل التجزئة", 50_000, SWAP, 200, false],
+  ])("%s", async (_, amount, wanted, status, allowsPartial) => {
+    await setPartial(allowsPartial);
+    expect((await ask(await atDoor(), amount, wanted)).statusCode).toBe(status);
+  });
+
+  test("غيّر الزبون رأيه وأخذها كلها: يعود مبلغها بلا سؤال التاجر", async () => {
+    const number = await agreed();
+    const whole = `/api/shipments/${number}/amounts/whole`;
+    expect((await w.call(w.cookies.courier2, "POST", whole)).statusCode).toBe(403);
+    await w.must(w.cookies.courier, "POST", whole);
+    expect(await stopOf(number)).toMatchObject({ codAmount: 50_000, back: null });
+    expect((await deliver(number, 50_000))?.outcome).toBe("saved");
+    expect(await w.get(number)).toMatchObject({ status: "delivered", parts: [] });
+  });
+});
+
+describe("عند التسليم", () => {
+  test("يُقبض المتفق عليه، والباقي شحنة راجعة بعهدة المندوب وبلا مبلغ ولا أجرة", async () => {
+    const number = await agreed();
+    expect((await deliver(number, 30_000))?.outcome).toBe("saved");
+    expect(await w.get(number)).toMatchObject({
+      ...{ status: "partially_delivered", codAmount: 30_000 },
+      parts: [{ number: `${number}-R1`, status: "out_for_delivery" }],
+    });
+    expect(await partOf(number)).toMatchObject({
+      ...{ splitFrom: number, direction: "return", status: "out_for_delivery" },
+      ...{ codAmount: 0, fee: 0, pieces: 2, description: "قميص أزرق وحذاء", reference: null },
+      // ثمن ما لم يأخذه، لتعويضه إذا ضاع
+      declaredValue: 20_000,
+    });
+    expect(await stopOf(`${number}-R1`)).toMatchObject({ state: "returning" });
+    expect(await balances(w)).toMatchObject({ courier_cash: 30_000, merchant_due: 25_000 });
+  });
+
+  test("في التبديل قيمة الراجع قيمة ما أخذه الزبون، ولو لم يتغير المبلغ", async () => {
+    const number = await agreed(50_000, SWAP);
+    await deliver(number, 50_000);
+    expect((await w.get(number)).status).toBe("partially_delivered");
+    expect(await partOf(number)).toMatchObject({ declaredValue: 50_000, pieces: 1 });
+  });
+
+  test("لم تصله الموافقة فسلّمها كلها بمبلغها الأول: مسلّمة كلها ولا زيادة عنده", async () => {
+    const number = await agreed();
+    const before = new Date(Date.now() - 60_000).toISOString();
+    expect((await deliver(number, 50_000, { knownAt: before }))?.outcome).toBe("saved");
+    expect(await w.get(number)).toMatchObject({
+      ...{ status: "delivered", codAmount: 50_000, parts: [] },
+    });
+    expect(await balances(w)).toMatchObject({ courier_cash: 50_000, merchant_due: 45_000 });
+  });
+
+  test("لا نتيجة تُسجل على الراجع، ولا يُسأل الزبون عنه", async () => {
+    const number = await agreed();
+    await deliver(number, 30_000);
+    const answer = await deliver(`${number}-R1`, 0);
+    expect(answer?.outcome).not.toBe("saved");
+    expect((await partOf(number)).operations).not.toContain("deliver");
+  });
+});
+
+describe("رجوعه إلى التاجر", () => {
+  test("يُقبل بملصق الأصل أو ملصقه، ويمشي طريق كل راجع بلا أجرة", async () => {
+    const number = await agreed();
+    await deliver(number, 30_000);
+    expect(await back(number)).toMatchObject({ ok: true });
+    expect(await partOf(number)).toMatchObject({ status: "at_warehouse", direction: "return" });
+    const due = await balances(w);
+    await w.owner.query(
+      "update shipments set current_branch_id = origin_branch_id where number = $1",
+      [`${number}-R1`],
+    );
+    const session = await w.openSession(
+      ...([w.cookies.najafStore, "to_merchant", { merchantId: w.shop }, w.najaf] as const),
+    );
+    const { scan } = await w.scan(w.cookies.najafStore, session, `${number}-R1`);
+    expect(scan).toMatchObject({ ok: true });
+    expect(await balances(w)).toEqual(due);
+  });
+
+  test("يراه التاجر راجعاً إليه، ومعه أصله", async () => {
+    const number = await agreed();
+    await deliver(number, 30_000);
+    const part = await owner.must<OwnShipment>("GET", `shipments/${number}-R1`);
+    expect(part).toMatchObject({ title: "راجعة إليك", codAmount: 0 });
+    expect(part.steps[0]?.title).toBe(`رجعت من شحنتك ${number}`);
+    const whole = await owner.must<OwnShipment>("GET", `shipments/${number}`);
+    expect(whole.steps.at(-1)?.title).toBe("سُلّمت، ويرجع إليك قطعتان: قميص أزرق وحذاء");
+  });
+});
+
+describe("تصحيح التسليم", () => {
+  test("يعود الراجع إلى أصله، ثم يُسلَّم القسم من جديد برقم آخر", async () => {
+    const number = await agreed();
+    await deliver(number, 30_000);
+    expect((await undo(number)).statusCode).toBe(200);
+    expect((await partOf(number)).status).toBe("cancelled");
+    expect(await balances(w)).toEqual({});
+    await deliver(number, 30_000);
+    expect((await w.get(number)).parts.map(({ status }) => status)).toEqual([
+      "cancelled",
+      "out_for_delivery",
+    ]);
+    expect((await w.get(`${number}-R2`)).splitFrom).toBe(number);
+  });
+
+  test("غادر الراجع الفرع، فلا يُلغى التسليم وحده", async () => {
+    const number = await agreed();
+    await deliver(number, 30_000);
+    await back(number);
+    await w.owner.query(
+      "update shipments set current_branch_id = origin_branch_id where number = $1",
+      [`${number}-R1`],
+    );
+    expect((await undo(number)).json()).toMatchObject({ code: "part_has_left" });
+    expect((await w.get(number)).status).toBe("partially_delivered");
+  });
+});
+
+test("فحص الدفتر يعدّ التسليم الجزئي تسليماً", async () => {
+  await deliver(await agreed(), 30_000);
+  const failed = (await w.db.asSystem((tx) => checkLedger(tx, "2026-01-01"))).filter(
+    // مسح المال بين الاختبارات يصفّر الأرصدة وحدها
+    ({ code, failures }) => failures > 0 && code !== "account_moves",
+  );
+  expect(failed).toEqual([]);
+});

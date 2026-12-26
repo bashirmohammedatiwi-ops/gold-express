@@ -1,9 +1,12 @@
 /** ما يحتاجه الهاتف من العقود. شاشة جديدة تعني سطراً هنا */
 import { z } from "zod";
 import {
+  AMOUNT_KIND_CODES,
+  AMOUNT_KINDS,
   AMOUNT_REASON_CODES,
   AMOUNT_REASONS,
   AMOUNT_STATUS_CODES,
+  type AmountKind,
   type AmountReason,
   CASH_STEP,
   CHANGE_KINDS,
@@ -363,6 +366,11 @@ const ENUMS: DartEnum[] = [
     name: "CourierTrouble",
     values: troublesAt("courier"),
     fields: { label: (trouble) => changeTrouble(trouble as ChangeTrouble).label },
+  },
+  {
+    name: "AmountKind",
+    values: AMOUNT_KIND_CODES,
+    fields: { label: (kind) => AMOUNT_KINDS[kind as AmountKind] },
   },
   { name: "AmountStatus", values: AMOUNT_STATUS_CODES, fields: {} },
   {

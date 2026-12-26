@@ -1,6 +1,7 @@
 /** طلبات تغيير المبلغ عندنا وفي تطبيق التاجر، وقواعد التاجر الثابتة */
 import { z } from "zod";
 import {
+  AMOUNT_KIND_CODES,
   AMOUNT_REASON_CODES,
   AMOUNT_STATUS_CODES,
   AMOUNT_WAY_CODES,
@@ -26,10 +27,26 @@ const requested = {
   amount: newAmount,
 };
 
-/** من موظف عندنا، نقلاً عن الزبون */
+export const comesBackSchema = z.object({
+  kind: z.enum(["partial", "swap"]),
+  pieces: z.number().int().min(1).max(99),
+  /** بكلام المندوب: «قميص أزرق وحذاء» */
+  what: z.string().trim().min(2, "اكتب ما الذي يرجع").max(200),
+});
+
+/** من موظف عندنا، نقلاً عن الزبون. لماذا ينقص المبلغ، أو ما الذي يرجع بدله */
 export const amountRequestBody = z
-  .object({ ...requested, reason: z.enum(AMOUNT_REASON_CODES), note: optionalText(400) })
-  .strict();
+  .object({
+    ...requested,
+    reason: z.enum(AMOUNT_REASON_CODES).nullable().default(null),
+    back: comesBackSchema.strict().nullable().default(null),
+    note: optionalText(400),
+  })
+  .strict()
+  .refine(({ reason, back }) => (reason === null) !== (back === null), {
+    path: ["reason"],
+    message: "اختر السبب، أو اكتب ما الذي يرجع",
+  });
 export type AmountRequestBody = z.output<typeof amountRequestBody>;
 export const amountCodeBody = z.object({ code: phoneCode }).strict();
 
@@ -38,6 +55,8 @@ export const amountRequestSchema = z.object({
   /** null مخفي عمّن يعدّ نقد هذه الشحنة، حتى يُعدّ */
   before: z.number().int().nullable(),
   after: z.number().int().nullable(),
+  kind: z.enum(AMOUNT_KIND_CODES),
+  back: comesBackSchema.nullable(),
   reason: z.enum(AMOUNT_REASON_CODES).nullable(),
   note: z.string().nullable(),
   status: z.enum(AMOUNT_STATUS_CODES),
@@ -68,6 +87,9 @@ export const ownAmountAskSchema = z.object({
   description: z.string().nullable(),
   before: z.number().int(),
   after: z.number().int(),
+  kind: z.enum(AMOUNT_KIND_CODES),
+  /** ما يرجع إليه، بكلام جاهز. null إذا تغير المبلغ وحده */
+  back: z.string().nullable(),
   /** null لمن لا يرى الأجرة */
   net: z.number().int().nullable(),
   /** من يسأل ولماذا، بكلام جاهز */

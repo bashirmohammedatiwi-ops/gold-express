@@ -117,6 +117,9 @@ export const qualified = (column: PgColumn) =>
 
 export const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
+/** سُلّمت كلها أو قسم منها. كما كُتب في الفهرس، فيُستعمل */
+export const IS_DELIVERED = sql`${shipments.status} in ('delivered', 'partially_delivered')`;
+
 /** مكتوبة بالحرف حتى تطابق فهرس الشحنات المفتوحة */
 export const IS_OPEN = sql`${shipments.status} in
   ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery')`;

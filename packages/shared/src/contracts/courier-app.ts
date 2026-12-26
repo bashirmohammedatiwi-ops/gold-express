@@ -1,6 +1,6 @@
 /** تطبيق المندوب: قائمة يومه كاملة ليعمل بها بلا إنترنت، ونتائجه عندما يعود الاتصال */
 import { z } from "zod";
-import { AMOUNT_STATUS_CODES } from "../amounts.ts";
+import { AMOUNT_KIND_CODES, AMOUNT_STATUS_CODES } from "../amounts.ts";
 import { CHANGE_KINDS } from "../changes.ts";
 import { RETURN_REASON_CODES } from "../custody.ts";
 import { PHOTO_LIMITS } from "../photos.ts";
@@ -63,9 +63,12 @@ export const courierStopSchema = z.object({
   /** لماذا تعود إلى المخزن */
   returnReason: z.enum(RETURN_REASON_CODES).nullable(),
   changes: z.array(stopChangeSchema),
+  /** ما يستلمه من الزبون عند التسليم بموافقة التاجر، بكلام جاهز */
+  back: z.string().nullable(),
   /** آخر مبلغ طلبه المندوب في هذه الزيارة */
   askedAmount: z
     .object({
+      kind: z.enum(AMOUNT_KIND_CODES),
       amount: z.number().int(),
       status: z.enum(AMOUNT_STATUS_CODES),
       dueAt: z.string().nullable(),

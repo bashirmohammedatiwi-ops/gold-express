@@ -226,6 +226,8 @@ const voidDue = (tx: Tx, id: number, values: { voidAt: Date; payoutId?: null }) 
 /** أجرة الراجع من اتفاق التاجر، ثم من أرقام الفرع. الأصل أنها صفر */
 async function chargeReturn(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { after, at } = happening;
+  // قسم من شحنة سُلّمت، وأجرتها دُفعت
+  if (after.splitFromId !== null) return;
   const fee = await returnFeeOf(tx, after);
   if (fee === 0) return;
   await lockMerchantMoney(tx, after.merchantId);

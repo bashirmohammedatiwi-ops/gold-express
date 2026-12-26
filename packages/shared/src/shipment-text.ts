@@ -1,4 +1,5 @@
 /** الشحنة وتاريخها مكتوبين للقارئ */
+import { backText, type ComesBack } from "./amounts.ts";
 import type { Change } from "./audit-text.ts";
 import type { ShipmentEvent, ShipmentSummary } from "./contracts/shipments.ts";
 import { CALL_RESULTS, type CallParty, type CallResult } from "./follow-ups.ts";
@@ -29,13 +30,19 @@ export function shipmentEventLabel({
   details,
 }: Pick<ShipmentEvent, "type" | "details">): string {
   if (type === "create") return "أُنشئت الشحنة";
+  if (type === "split") return `رجعت من الشحنة ${details?.from}`;
   if (type === "edit") return "عُدّلت بياناتها";
   if (type === "call") return callLabel(details);
   if (type === "change") return "تغيير بطلب صاحبها";
   if (type === "change_answer") return "جواب من بيده الشحنة";
   const { label } = OPERATIONS[type];
   const done = details?.offHours ? `${label} خارج الدوام` : label;
-  const text = details?.proof ? `${done}، ومعه ${details.proof}` : done;
+  const text = [
+    details?.proof ? `${done}، ومعه ${details.proof}` : done,
+    details?.back && `استلم المندوب ${backText(details.back as ComesBack)}`,
+  ]
+    .filter(Boolean)
+    .join("، و");
   // سجلها المندوب بلا إنترنت، ووصلت بعد ذلك
   return details?.happenedAt ? `${text}، حدث ${formatDateTime(String(details.happenedAt))}` : text;
 }

@@ -67,6 +67,17 @@ function staffRoutes(app: App, amounts: AmountRequestsService): void {
     },
   );
   app.post(
+    "/api/shipments/:number/amounts/whole",
+    {
+      onRequest: allow("shipments.carry", "shipments.follow_up"),
+      schema: { params: numberParam, response: { 200: ok } },
+    },
+    async (request) => {
+      await amounts.takeWhole(actorOf(request), request.params.number);
+      return done;
+    },
+  );
+  app.post(
     "/api/amounts/:id/code",
     {
       onRequest: allow("shipments.follow_up"),

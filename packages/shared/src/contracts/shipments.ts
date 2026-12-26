@@ -110,6 +110,8 @@ export type ShipmentSummary = z.infer<typeof shipmentSummarySchema>;
 
 export const EVENT_TYPES = [
   "create",
+  /** ما أعاده الزبون عند تسليم شحنة أخرى */
+  "split",
   "edit",
   "call",
   "change",
@@ -129,6 +131,14 @@ export const shipmentEventSchema = z.object({
 });
 export type ShipmentEvent = z.infer<typeof shipmentEventSchema>;
 
+/** ما أعاده الزبون عند التسليم، وأين هو الآن */
+export const shipmentPartSchema = z.object({
+  number: z.string(),
+  status: z.enum(STATUSES),
+  description: z.string().nullable(),
+});
+export type ShipmentPart = z.infer<typeof shipmentPartSchema>;
+
 export const shipmentSchema = shipmentSummarySchema.extend({
   storeId: id.nullable(),
   areaId: id.nullable(),
@@ -146,6 +156,9 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   /** ما يستطيع هذا المستخدم فعله الآن */
   operations: z.array(z.enum(OPERATION_CODES)),
   editable: z.enum(["all", "address", "none"]),
+  /** الشحنة التي رجعت هذه منها، وما رجع من هذه */
+  splitFrom: z.string().nullable(),
+  parts: z.array(shipmentPartSchema),
 });
 export type Shipment = z.infer<typeof shipmentSchema>;
 

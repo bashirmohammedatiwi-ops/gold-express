@@ -50,12 +50,12 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
     select s.number as label, 1 as expected, count(d.id) as actual
     from shipments s left join merchant_dues d
       on d.shipment_id = s.id and d.kind = 'delivery' and d.void_at is null
-    where s.status = 'delivered' and s.status_changed_at >= ${since.toISOString()}
+    where s.status in ('delivered', 'partially_delivered') and s.status_changed_at >= ${since.toISOString()}
     group by s.id having count(d.id) <> 1
     union all
     select s.number, 0, count(*) from merchant_dues d join shipments s on s.id = d.shipment_id
     where d.kind = 'delivery' and d.void_at is null and d.paid_at is null
-      and s.status <> 'delivered'
+      and s.status not in ('delivered', 'partially_delivered')
     group by s.id`,
   payout_lines: sql`
     select 'دفعة رقم ' || p.id as label, coalesce(d.amount, 0) as expected, p.amount as actual

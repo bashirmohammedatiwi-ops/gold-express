@@ -24,8 +24,13 @@ export function shipmentNumber(sequence: number): string {
   return body + dammDigit(body);
 }
 
-export const isShipmentNumber = (text: string): boolean =>
-  /^\d{10,}$/.test(text) && dammDigit(text) === "0";
+/** ما رجع من شحنة يحمل رقمها وترتيبه، فيُعرف أصله من ملصقه */
+export const partNumber = (number: string, order: number): string => `${number}-R${order}`;
+
+export function isShipmentNumber(text: string): boolean {
+  const digits = /^(\d{10,})(-R[1-9]\d?)?$/.exec(text)?.[1];
+  return digits !== undefined && dammDigit(digits) === "0";
+}
 
 /** رمز الكيس. يبدأ بحرف، فلا يختلط برقم شحنة عند المسح */
 export function bagCode(sequence: number): string {

@@ -8,11 +8,12 @@ import {
   type Pricing,
   type Shipment,
   type ShipmentEvent,
+  type ShipmentPart,
   type ShipmentSummary,
   visitsProven,
   worksIn,
 } from "@dahab/shared";
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { areas, shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -120,14 +121,30 @@ async function operationsOn(tx: Tx, operator: Operator, row: ShipmentRow): Promi
   return available.filter((operation) => operation !== notNow);
 }
 
+const partsOf = (tx: Tx, { id }: ShipmentRow): Promise<ShipmentPart[]> =>
+  tx
+    .select({
+      number: shipments.number,
+      status: shipments.status,
+      description: shipments.description,
+    })
+    .from(shipments)
+    .where(eq(shipments.splitFromId, id))
+    .orderBy(asc(shipments.id));
+
 export async function viewShipment(tx: Tx, actor: Actor, number: string): Promise<Shipment> {
   const [found] = await tx
-    .select({ summary: summaryFor(actor), row: shipments })
+    .select({
+      summary: summaryFor(actor),
+      row: shipments,
+      splitFrom: sql<string | null>`(select origin.number from shipments origin
+        where origin.id = "shipments"."split_from_id")`,
+    })
     .from(shipments)
     .leftJoin(areas, eq(areas.id, shipments.areaId))
     .where(and(eq(shipments.number, number), shipmentsInScope(actor)));
   if (!found) throw notFound("الشحنة");
-  const { summary, row } = found;
+  const { summary, row, splitFrom } = found;
   const operator = await operatorOf(tx, actor);
   const events = await tx
     .select({ event: shipmentEvents, branchName: branchNameOf(shipmentEvents.branchId) })
@@ -169,5 +186,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
     ),
     operations: await operationsOn(tx, operator, row),
     editable: editable(operator, row),
+    splitFrom,
+    parts: await partsOf(tx, row),
   };
 }

@@ -1,6 +1,7 @@
 /** المبلغ كما يراه فريق التاجر: ما ينتظر رده، وأين وصل ما طلبه */
 import {
   AMOUNT_REASONS,
+  backText,
   formatMoney,
   formatNumber,
   limitPassed,
@@ -21,8 +22,10 @@ import {
   IS_WAITING_AMOUNT,
   isLate,
   lastAmountOf,
+  wishOf,
 } from "./amount-file.ts";
 import { amountStopped } from "./amount-writer.ts";
+import { comesBackOf } from "./comes-back.ts";
 
 const isOwner = (member: Member): boolean => member.job === "owner";
 
@@ -48,9 +51,10 @@ export const needsAmountAnswer = (member: Member): SQL => sql`exists (
 export async function overLimit(
   tx: Tx,
   member: Member,
-  { shipmentId, before, after }: Pick<AmountRow, "shipmentId" | "before" | "after">,
+  { shipmentId, before, after, kind }: Pick<AmountRow, "shipmentId" | "before" | "after" | "kind">,
 ): Promise<string | null> {
-  if (isOwner(member)) return null;
+  // ما يرجع إليه ليس تخفيضاً
+  if (isOwner(member) || kind !== "amount") return null;
   const cut = before - after;
   const done = await cutsBefore(tx, shipmentId, member.id);
   switch (limitPassed(member, done, cut)) {
@@ -71,10 +75,11 @@ async function toAsk(
   row: ShipmentRow,
   request: AmountRow,
 ): Promise<OwnAmountAsk> {
-  const { id, before, after, askedAt, dueAt } = request;
+  const { id, before, after, kind, askedAt, dueAt } = request;
+  const back = comesBackOf(request);
   const seesFee = memberCan(member, "fee.read") && row.fee !== null;
   return {
-    ...{ id, before, after },
+    ...{ id, before, after, kind, back: back && backText(back) },
     number: row.number,
     recipientName: row.recipientName,
     description: row.description,
@@ -86,13 +91,21 @@ async function toAsk(
     ownerName: (await ownerOf(tx, member.merchantId)).name,
   };
 }
-function whoAsks(row: ShipmentRow, { askedBy, askedByName, reason, note }: AmountRow): string {
+const WISHES: Record<AmountRow["kind"], string | null> = {
+  amount: null,
+  partial: "يأخذ قسماً منها",
+  swap: "يريد تبديلها",
+};
+function whoAsks(
+  row: ShipmentRow,
+  { askedBy, askedByName, kind, reason, note }: AmountRow,
+): string {
   const who = !askedBy
     ? `يطلبه ${askedByName} من فريقك`
     : askedBy === row.holderUserId
       ? `المندوب ${askedByName} عند الزبون الآن`
       : "كلّمنا الزبون";
-  return [who, reason && AMOUNT_REASONS[reason], note].filter(Boolean).join("، ");
+  return [who, WISHES[kind], reason && AMOUNT_REASONS[reason], note].filter(Boolean).join("، ");
 }
 
 /** ما يُعرض منها في الرئيسية. ما زاد يصل من قائمة ما يحتاجه */
@@ -128,11 +141,14 @@ export async function ownAmountOf(tx: Tx, member: Member, row: ShipmentRow): Pro
 
 function stateOf(
   member: Member,
-  { status, before, after, way, answeredByName }: AmountRow,
+  request: AmountRow,
   isWaiting: boolean,
 ): Pick<OwnAmount, "text" | "tone"> {
+  const { status, before, after, way, answeredByName } = request;
+  const back = comesBackOf(request);
   if (isWaiting) {
-    return { text: `ينتظر الموافقة على ${formatMoney(after)}`, tone: "waiting" };
+    const what = back ? `: ${wishOf(request)}` : ` على ${formatMoney(after)}`;
+    return { text: `ينتظر الموافقة${what}`, tone: "waiting" };
   }
   switch (status) {
     case "approved": {
@@ -142,10 +158,20 @@ function stateOf(
           : isOwner(member)
             ? "وافقنا عليه عنك حسب قاعدتك"
             : "وافق عليه المتجر مسبقاً";
-      return { text: `كان ${formatMoney(before)}، و${who}`, tone: "plain" };
+      return {
+        text: [`كان ${formatMoney(before)}، و${who}`, back && `يرجع إليك ${backText(back)}`]
+          .filter(Boolean)
+          .join(". "),
+        tone: "plain",
+      };
     }
     case "refused":
-      return { text: `رفض ${answeredByName} أن يصير ${formatMoney(after)}`, tone: "plain" };
+      return {
+        text: back
+          ? `رفض ${answeredByName} أن يرجع إليك شيء منها`
+          : `رفض ${answeredByName} أن يصير ${formatMoney(after)}`,
+        tone: "plain",
+      };
     case "waiting":
     case "expired":
       return { text: `لم يرد أحد على طلب ${formatMoney(after)}، فبقي كما هو`, tone: "bad" };

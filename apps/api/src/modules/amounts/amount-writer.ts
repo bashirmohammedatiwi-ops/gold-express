@@ -4,8 +4,8 @@ import {
   AMOUNT_ANSWER_MINUTES,
   AMOUNT_REASONS,
   type AmountWay,
+  type ComesBack,
   changeStopped,
-  formatMoney,
   OWNER_JOINS_MINUTES,
 } from "@dahab/shared";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
@@ -18,10 +18,11 @@ import { saveChange } from "../changes/change-file.ts";
 import type { ChangeWriter } from "../changes/change-writer.ts";
 import { closeFollowUp, needFollowUp } from "../follow-ups/follow-up-file.ts";
 import type { Author, ShipmentRow } from "../shipments/shipment-row.ts";
-import { type AmountRow, endAmount, hasApprover, waitingAmountOf } from "./amount-file.ts";
+import { type AmountRow, endAmount, hasApprover, waitingAmountOf, wishOf } from "./amount-file.ts";
+import { backColumns } from "./comes-back.ts";
 
 type NewRequest = Pick<AmountRow, "requestId" | "after"> &
-  Partial<Pick<AmountRow, "reason" | "note">>;
+  Partial<Pick<AmountRow, "reason" | "note">> & { back?: ComesBack | null };
 type Asker =
   { actor: Pick<Actor, "id" | "fullName"> } | { member: Pick<Member, "id" | "fullName"> };
 interface Approval {
@@ -60,17 +61,19 @@ export class AmountWriter {
     tx: Tx,
     author: Asker,
     row: ShipmentRow,
-    { reason = null, note = null, ...request }: NewRequest,
+    { reason = null, note = null, back = null, ...request }: NewRequest,
   ): Promise<AmountRow> {
     const waiting = await waitingAmountOf(tx, row.id);
     if (waiting) await endAmount(tx, waiting.id, { status: "replaced" });
-    const ownerOnly = !(await hasApprover(tx, row, row.codAmount - request.after));
+    // ما يرجع إلى التاجر ليس تخفيضاً، فلا يُحسب من حد أحد
+    const cut = back ? 0 : row.codAmount - request.after;
+    const ownerOnly = !(await hasApprover(tx, row, cut));
     const isOurs = "actor" in author;
     const saved = await elevated(tx, () =>
       tx
         .insert(amountRequests)
         .values({
-          ...{ ...request, reason, note, ownerOnly },
+          ...{ ...request, ...backColumns(back), reason, note, ownerOnly },
           ...(isOurs
             ? { askedBy: author.actor.id, askedByName: author.actor.fullName }
             : { askedByMember: author.member.id, askedByName: author.member.fullName }),
@@ -87,9 +90,10 @@ export class AmountWriter {
 
   /** يعطي فريق التاجر وقته، ثم تتصل به المتابعة والمندوب ما زال ينتظر */
   async callMerchantLater(tx: Tx, row: ShipmentRow, request: AmountRow): Promise<void> {
-    const { reason, note, after, before } = request;
-    const what = `الزبون يدفع ${formatMoney(after)} بدل ${formatMoney(before)}`;
-    const text = [what, reason && AMOUNT_REASONS[reason], note].filter(Boolean).join("، ");
+    const { reason, note } = request;
+    const text = [`الزبون ${wishOf(request)}`, reason && AMOUNT_REASONS[reason], note]
+      .filter(Boolean)
+      .join("، ");
     await needFollowUp(tx, row, "courier_waiting", text, {
       party: "merchant",
       nextAt: inMinutes(OWNER_JOINS_MINUTES),
@@ -108,8 +112,23 @@ export class AmountWriter {
       const text = "member" in author ? stopped.merchant : stopped.staff;
       throw new AppError(409, "change_not_allowed", text);
     }
-    const value = String(request.after);
-    const field = { kind: "amount", value } as const;
+    const now = new Date();
+    if (request.after !== row.codAmount)
+      await this.#write(tx, row, request, { author, way, member });
+    await endAmount(tx, request.id, {
+      ...{ status: "approved", way, answeredAt: now, confirmedBy },
+      ...(member && { answeredByMember: member.id, answeredByName: member.name }),
+    });
+    await stopCalling(tx, row);
+  }
+
+  async #write(
+    tx: Tx,
+    row: ShipmentRow,
+    request: AmountRow,
+    { author, way, member }: Approval,
+  ): Promise<void> {
+    const field = { kind: "amount", value: String(request.after) } as const;
     const after = await this.#changes.write(tx, author, row, {
       ...field,
       note: noteOf(way, member),
@@ -124,19 +143,23 @@ export class AmountWriter {
       },
       after,
     );
-    const now = new Date();
-    if (isHolder(row, request)) {
-      // هو من طلبه وينتظره، فلا يُسأل عنه ثانية
-      await saveChange(tx, change.id, {
-        ...{ status: "seen", dueAt: null, answeredAt: now },
-        ...{ answeredBy: request.askedBy, answeredByName: request.askedByName },
-      });
-    }
-    await endAmount(tx, request.id, {
-      ...{ status: "approved", way, answeredAt: now, confirmedBy },
-      ...(member && { answeredByMember: member.id, answeredByName: member.name }),
+    if (!isHolder(row, request)) return;
+    // هو من طلبه وينتظره، فلا يُسأل عنه ثانية
+    await saveChange(tx, change.id, {
+      ...{ status: "seen", dueAt: null, answeredAt: new Date() },
+      ...{ answeredBy: request.askedBy, answeredByName: request.askedByName },
     });
-    await stopCalling(tx, row);
+  }
+
+  /** غيّر الزبون رأيه وأخذها كلها: يعود مبلغها قبل الاتفاق، ولا يحتاج موافقة أحد */
+  async takeWhole(tx: Tx, actor: Actor, row: ShipmentRow, agreed: AmountRow): Promise<ShipmentRow> {
+    await endAmount(tx, agreed.id, { status: "dropped", way: null });
+    if (agreed.before === row.codAmount) return row;
+    return this.#changes.write(tx, { actor }, row, {
+      kind: "amount",
+      value: String(agreed.before),
+      note: "أخذها الزبون كلها",
+    });
   }
 
   async refuse(

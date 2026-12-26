@@ -12,6 +12,24 @@ export const AMOUNT_REASONS = {
 export type AmountReason = keyof typeof AMOUNT_REASONS;
 export const AMOUNT_REASON_CODES = Object.keys(AMOUNT_REASONS) as [AmountReason, ...AmountReason[]];
 
+/** ما يطلبه الزبون: السعر وحده، أو يأخذ قسماً، أو يبدّلها. الأخيران يرجع معهما شيء إلى التاجر */
+export const AMOUNT_KINDS = {
+  amount: "دفع مبلغاً آخر",
+  partial: "أخذ قسماً منها",
+  swap: "تبديل",
+} as const;
+export type AmountKind = keyof typeof AMOUNT_KINDS;
+export const AMOUNT_KIND_CODES = Object.keys(AMOUNT_KINDS) as [AmountKind, ...AmountKind[]];
+
+/** ما يستلمه المندوب من الزبون عند التسليم، ويرجع شحنة مرتبطة بها حتى تصل التاجر */
+export interface ComesBack {
+  kind: Exclude<AmountKind, "amount">;
+  pieces: number;
+  what: string;
+}
+export const backText = ({ pieces, what }: ComesBack): string =>
+  `${pieces === 1 ? "قطعة واحدة" : pieces === 2 ? "قطعتان" : `${pieces} ${pieces > 10 ? "قطعة" : "قطع"}`}: ${what}`;
+
 export const AMOUNT_STATUSES = {
   waiting: "ينتظر رد التاجر",
   approved: "وافق التاجر",

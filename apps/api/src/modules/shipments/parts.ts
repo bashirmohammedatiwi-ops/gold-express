@@ -1,0 +1,97 @@
+/**
+ * ما أعاده الزبون عند التسليم: قسم لم يأخذه، أو ما بدّله. يصير شحنة راجعة برقم الأصل وترتيبها،
+ * بعهدة المندوب نفسه، وتمشي طريق كل راجع حتى يستلمها التاجر. لا أجرة عليها ولا مبلغ فيها.
+ */
+import { type ComesBack, partNumber, shipmentValue } from "@dahab/shared";
+import { eq } from "drizzle-orm";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { shipments } from "../../db/schema/index.ts";
+import { newToken } from "../../lib/crypto.ts";
+import { AppError } from "../../lib/errors.ts";
+import type { ShipmentHappening } from "../../lib/events.ts";
+import type { AmountRow } from "../amounts/amount-file.ts";
+import { comesBackOf } from "../amounts/comes-back.ts";
+import { recordEvent, type ShipmentRow, signedBy } from "./shipment-row.ts";
+
+type Delivered = Pick<ShipmentHappening, "at"> & {
+  actor: NonNullable<ShipmentHappening["actor"]>;
+  /** قبل تسليمها، وهي بعهدة المندوب */
+  before: ShipmentRow;
+};
+
+export async function splitOff(
+  tx: Tx,
+  { at, actor, before }: Delivered,
+  agreed: AmountRow,
+): Promise<void> {
+  const back = comesBackOf(agreed);
+  if (!back) throw new Error(`${before.number} has nothing to bring back`);
+  const { id, createdAt: _, statusChangedAt: _changed, ...row } = before;
+  const part = await elevated(tx, async () => {
+    const order = (await tx.$count(shipments, eq(shipments.splitFromId, id))) + 1;
+    return onlyRow(
+      await tx
+        .insert(shipments)
+        .values({
+          ...row,
+          number: partNumber(row.number, order),
+          trackingToken: newToken().slice(0, 24),
+          splitFromId: id,
+          reference: null,
+          description: back.what,
+          pieces: back.pieces,
+          notes: null,
+          codAmount: 0,
+          declaredValue: worthOf(back, agreed, before),
+          ...(row.fee !== null && { fee: 0, destinationShare: 0 }),
+          direction: "return",
+          returnDecidedAt: at,
+          ...{ attemptFailedAt: null, notReachedAt: null, notReachedDays: 0 },
+          ...{ failureReason: null, postponedTo: null, addressFailedAt: null },
+          createdAt: at,
+        })
+        .returning(),
+    );
+  });
+  await recordEvent(tx, part, {
+    ...{ at, type: "split", ...signedBy({ actor }, before) },
+    details: { from: row.number, courier: row.holderName },
+  });
+}
+
+/** لتعويضه إذا ضاع في طريقه: ثمن ما لم يأخذه الزبون، وفي التبديل قيمة ما أخذه بدله */
+function worthOf(back: ComesBack, agreed: AmountRow, row: ShipmentRow): number | null {
+  const unpaid = agreed.before - agreed.after;
+  return back.kind === "partial" && unpaid > 0 ? unpaid : shipmentValue(row) || null;
+}
+
+/** أُلغي تسليم الأصل، فيعود إليها ما رجع منها. بعد أن غادر الفرع لا يعود وحده */
+export async function rejoin(tx: Tx, { at, actor, before }: Delivered): Promise<void> {
+  const parts = await elevated(tx, () =>
+    tx.select().from(shipments).where(eq(shipments.splitFromId, before.id)).for("no key update"),
+  );
+  for (const part of parts) {
+    if (part.status === "cancelled") continue;
+    const isHere =
+      part.status === "out_for_delivery" ||
+      (part.status === "at_warehouse" && part.currentBranchId === before.currentBranchId);
+    if (!isHere) {
+      const text = `ما رجع منها (${part.number}) غادر الفرع. افتح تذكرة لتصحيح المبلغ وحده`;
+      throw new AppError(409, "part_has_left", text);
+    }
+    const [cancelled] = await elevated(tx, () =>
+      tx
+        .update(shipments)
+        .set({
+          ...{ status: "cancelled", statusChangedAt: at, holderType: "none" },
+          ...{ holderUserId: null, holderName: null, stationId: null, returnDecidedAt: null },
+        })
+        .where(eq(shipments.id, part.id))
+        .returning(),
+    );
+    await recordEvent(tx, onlyRow(cancelled ? [cancelled] : []), {
+      ...{ at, type: "cancel", ...signedBy({ actor }, before) },
+      note: `أُلغي تسليم ${before.number}، فعادت معها`,
+    });
+  }
+}

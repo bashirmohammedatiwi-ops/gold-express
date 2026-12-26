@@ -131,6 +131,11 @@ export const shipments = pgTable(
     /** سُلّمت ويوم المندوب غير مفتوح. يُمسح عندما يوضح المشرف السبب، ويبقى في الخط الزمني */
     offHoursAt: instant("off_hours_at"),
 
+    /** رجعت من هذه الشحنة عند تسليمها: قسم لم يأخذه الزبون، أو ما بدّله */
+    splitFromId: bigint("split_from_id", { mode: "number" }).references(
+      (): AnyPgColumn => shipments.id,
+    ),
+
     /** موظف التاجر الذي أنشأها من تطبيقه. فارغ لما أنشأناه نحن */
     createdByMember: integer("created_by_member"),
     createdAt: createdAt(),
@@ -193,7 +198,8 @@ export const shipments = pgTable(
     // مسلّمات اليوم لكل فرع ومندوب
     index("shipments_delivered_idx")
       .on(t.currentBranchId, t.statusChangedAt)
-      .where(sql`${t.status} = 'delivered'`),
+      .where(sql`${t.status} in ('delivered', 'partially_delivered')`),
+    index("shipments_split_idx").on(t.splitFromId).where(sql`${t.splitFromId} is not null`),
     index("shipments_needs_area_idx").on(t.id).where(sql`${t.areaId} is null`),
     check("shipments_cod_positive", sql`${t.codAmount} >= 0 and ${t.declaredValue} >= 0`),
     check(

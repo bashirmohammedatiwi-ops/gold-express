@@ -1,5 +1,6 @@
 /** طلبات تغيير مبلغ الشحنة، ومن وافق عليها وكيف، وما كتبه التاجر سابقاً */
 import {
+  AMOUNT_KIND_CODES,
   AMOUNT_REASON_CODES,
   AMOUNT_STATUS_CODES,
   AMOUNT_WAY_CODES,
@@ -34,6 +35,10 @@ export const amountRequests = pgTable(
     shipmentId: bigint("shipment_id", { mode: "number" })
       .notNull()
       .references(() => shipments.id),
+    kind: text("kind", { enum: AMOUNT_KIND_CODES }).notNull().default("amount"),
+    /** ما يستلمه المندوب من الزبون ويرجع إلى التاجر */
+    backPieces: integer("back_pieces"),
+    backWhat: text("back_what"),
     before: amount("before").notNull(),
     after: amount("after").notNull(),
     reason: text("reason", { enum: AMOUNT_REASON_CODES }),
@@ -68,7 +73,14 @@ export const amountRequests = pgTable(
     index("amount_requests_member_idx")
       .on(t.answeredByMember, t.answeredAt)
       .where(sql`${t.status} = 'approved'`),
-    check("amount_requests_amounts", sql`${t.after} >= 0 and ${t.before} <> ${t.after}`),
+    check(
+      "amount_requests_amounts",
+      sql`${t.after} >= 0 and (${t.kind} <> 'amount' or ${t.before} <> ${t.after})`,
+    ),
+    check(
+      "amount_requests_back",
+      sql`num_nonnulls(${t.backPieces}, ${t.backWhat}) = case ${t.kind} when 'amount' then 0 else 2 end`,
+    ),
     check("amount_requests_one_asker", sql`num_nonnulls(${t.askedBy}, ${t.askedByMember}) = 1`),
     check(
       "amount_requests_approval",

@@ -16,13 +16,13 @@ import type { Events } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { agreedBack, comesBackOf } from "../amounts/comes-back.ts";
 import { holdCourier, isAtWork } from "../courier-days/duty.ts";
 import { assertCodeMissing, assertProven } from "../delivery-proof/proof.ts";
 import { tripFor } from "../trips/trip-rules.ts";
+import { dateDetails, detailsOf } from "./operation-details.ts";
 import {
   type DateStep,
-  dateDetails,
-  detailsOf,
   FOUND,
   LOST,
   newDate,
@@ -33,6 +33,7 @@ import {
 } from "./operation-effects.ts";
 import { assertInput } from "./operation-input.ts";
 import { operatorOf } from "./operator.ts";
+import { rejoin, splitOff } from "./parts.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
   lockShipment,
@@ -42,6 +43,8 @@ import {
   signedBy,
 } from "./shipment-row.ts";
 
+const DELIVERS: readonly Operation[] = ["deliver", "force_deliver"];
+const UNDOES_DELIVERY: readonly Operation[] = ["correct_delivery", "cancel_delivery"];
 const NEEDS_PLACE: readonly Operation[] = ["postpone", "set_date", "confirm_return"];
 
 const resultOf = ({ number, status, direction, holderName }: ShipmentRow) => ({
@@ -119,6 +122,9 @@ export class OperationsService {
     if (refused) {
       throw new AppError(refused === "not_your_role" ? 403 : 409, refused, REFUSAL_LABELS[refused]);
     }
+    const agreed = DELIVERS.includes(operation)
+      ? await agreedBack(tx, row.id, input.offline?.knownAt)
+      : null;
     const step: Step = {
       actor,
       courier: await this.#courierFor(tx, actor, row, input, carrierId),
@@ -128,6 +134,7 @@ export class OperationsService {
       place: NEEDS_PLACE.includes(operation) ? await workplaceOf(tx, row.currentBranchId) : null,
       isOffHours: operation === "deliver" && !(await isAtWork(tx, actor.id)),
       proof: operation === "deliver" ? await assertProven(tx, row) : null,
+      back: agreed && comesBackOf(agreed),
     };
     assertInput(row, step);
     if (input.reason === "no_code") await assertCodeMissing(tx, row);
@@ -145,13 +152,14 @@ export class OperationsService {
       lng: input.lng ?? null,
       details: detailsOf(row, after, step),
     });
+    const happening = { at: step.now, actor, before: row };
+    if (agreed) await splitOff(tx, happening, agreed);
+    if (UNDOES_DELIVERY.includes(operation)) await rejoin(tx, happening);
     await this.#events.shipment(tx, {
+      ...happening,
       type: operation,
-      at: step.now,
-      actor,
       note: input.note ?? null,
       knownAt: input.offline?.knownAt,
-      before: row,
       after,
     });
     return after;

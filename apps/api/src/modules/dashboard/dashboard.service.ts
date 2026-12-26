@@ -18,7 +18,13 @@ import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { countsCash, hidesTodayTotal } from "../../lib/hidden-cash.ts";
 import { holdersOf, mustUseMfa } from "../../lib/roles.ts";
-import { auditInScope, branchesInScope, escapeLike, usersInScope } from "../../lib/scope.ts";
+import {
+  auditInScope,
+  branchesInScope,
+  escapeLike,
+  IS_DELIVERED,
+  usersInScope,
+} from "../../lib/scope.ts";
 import { TODAY } from "../../lib/today.ts";
 import { selectBranches } from "../organization/branches.service.ts";
 import {
@@ -203,7 +209,7 @@ export class DashboardService {
         .where(
           and(
             eq(shipments.currentBranchId, branchId),
-            eq(shipments.status, "delivered"),
+            IS_DELIVERED,
             sql`${shipments.statusChangedAt} >= ${TODAY}`,
           ),
         )

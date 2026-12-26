@@ -1,6 +1,5 @@
 /** رد فريق التاجر على طلب المبلغ، وتغييره من عنده. ما يتجاوز حد الموظف يذهب إلى صاحب الحساب */
 import {
-  formatMoney,
   memberCan,
   type OwnAmountAnswer,
   type OwnAmountAsk,
@@ -22,6 +21,7 @@ import {
   endAmount,
   waitingAmountOf,
   wasAmountAsked,
+  wishOf,
 } from "./amount-file.ts";
 import { type AmountWriter, amountStopped } from "./amount-writer.ts";
 import { asksWaitingFor, mayAskAmount, overLimit } from "./own-amount-view.ts";
@@ -80,7 +80,7 @@ export class OwnAmountsService {
       const stopped = await amountStopped(tx, row);
       if (stopped) throw new AppError(409, "change_not_allowed", stopped.merchant);
       if (after === row.codAmount) throw invalidField("amount", "هذا مبلغها الآن");
-      const change = { shipmentId: row.id, before: row.codAmount, after };
+      const change = { shipmentId: row.id, before: row.codAmount, after, kind: "amount" as const };
       const approves = await mayApprove(tx, member, change);
       if (!approves) await assertNoneOfOurs(tx, row);
       const request = await this.#writer.open(tx, { member }, row, { requestId, after });
@@ -118,7 +118,7 @@ const holdLimits = (tx: Tx, { id }: Member) =>
       .for("no key update"),
   );
 
-type Cut = Pick<AmountRow, "shipmentId" | "before" | "after">;
+type Cut = Parameters<typeof overLimit>[2];
 async function mayApprove(tx: Tx, member: Member, cut: Cut): Promise<boolean> {
   if (!memberCan(member, "amount.approve")) return false;
   await holdLimits(tx, member);
@@ -129,7 +129,7 @@ async function mayApprove(tx: Tx, member: Member, cut: Cut): Promise<boolean> {
 async function assertNoneOfOurs(tx: Tx, row: ShipmentRow): Promise<void> {
   const waiting = await waitingAmountOf(tx, row.id);
   if (!waiting?.askedBy) return;
-  const text = `طلب ${waiting.askedByName} ${formatMoney(waiting.after)} وينتظر الرد. يُرد عليه أولاً`;
+  const text = `طلب ${waiting.askedByName}: ${wishOf(waiting)}. ينتظر الرد، ويُرد عليه أولاً`;
   throw new AppError(409, "amount_waiting", text);
 }
 

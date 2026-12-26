@@ -1,5 +1,6 @@
 /** يوم المندوب كما يحمله هاتفه: كل ما بعهدته وما يحتاجه عند كل باب */
 import {
+  backText,
   type CourierAppDay,
   type CourierStop,
   isDueToday,
@@ -20,6 +21,7 @@ import {
 import type { Actor } from "../../lib/actor.ts";
 import { balance } from "../../lib/ledger.ts";
 import { isLate } from "../amounts/amount-file.ts";
+import { agreedBacks, comesBackOf } from "../amounts/comes-back.ts";
 import {
   type CourierAtWork,
   courierNow,
@@ -48,6 +50,7 @@ export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
   const ids = rows.map(({ row }) => row.id);
   const changes = await changesOf(tx, ids);
   const asked = await askedAmountsOf(tx, actor, ids);
+  const backs = await agreedBacks(tx, ids);
   const proofs = await proofsOf(
     tx,
     rows.map(({ row }) => row),
@@ -59,6 +62,7 @@ export async function viewOwnDay(tx: Tx, actor: Actor): Promise<CourierAppDay> {
     ...stopOf(held, courier),
     proof: proofs.get(held.row.id) ?? NO_PROOF,
     changes: (changes.get(held.row.id) ?? []).map(viewChange),
+    back: viewBack(backs.get(held.row.id)),
     askedAmount: viewAsked(held.row, asked.get(held.row.id)?.[0]),
   }));
   return {
@@ -91,7 +95,7 @@ function stateOf(row: ShipmentRow, courier: CourierAtWork): StopState {
 function stopOf(
   held: HeldRow,
   courier: CourierAtWork,
-): Omit<CourierStop, "proof" | "changes" | "askedAmount"> {
+): Omit<CourierStop, "proof" | "changes" | "askedAmount" | "back"> {
   const { row, areaName } = held;
   const { dayNumber } = viewHeld(held, courier);
   const state = stateOf(row, courier);
@@ -159,6 +163,11 @@ async function askedAmountsOf(tx: Tx, { id }: Actor, ids: number[]) {
   return Map.groupBy(rows, ({ shipmentId }) => shipmentId);
 }
 
+function viewBack(agreed: typeof amountRequests.$inferSelect | undefined): CourierStop["back"] {
+  const back = agreed && comesBackOf(agreed);
+  return back ? backText(back) : null;
+}
+
 /** طلب زيارة سابقة لا يخص هذه */
 function viewAsked(
   { listedAt }: ShipmentRow,
@@ -166,6 +175,7 @@ function viewAsked(
 ): CourierStop["askedAmount"] {
   if (!request || (listedAt && request.askedAt < listedAt)) return null;
   return {
+    kind: request.kind,
     amount: request.after,
     status: isLate(request) ? "expired" : request.status,
     dueAt: request.dueAt?.toISOString() ?? null,

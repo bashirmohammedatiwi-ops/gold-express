@@ -11,10 +11,13 @@ import { saveChange } from "../changes/change-file.ts";
 import type { ChangeWriter } from "../changes/change-writer.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { endAmount } from "./amount-file.ts";
+import { agreedBack } from "./comes-back.ts";
 
 interface Collected {
   amount: number;
   happenedAt: Date;
+  /** ساعة آخر قائمة كانت في هاتفه */
+  knownAt: Date;
 }
 
 /**
@@ -25,13 +28,15 @@ export async function settleCollected(
   tx: Tx,
   actor: Actor,
   row: ShipmentRow,
-  { amount, happenedAt }: Collected,
+  { amount, happenedAt, knownAt }: Collected,
   changes: ChangeWriter,
 ): Promise<{ row: ShipmentRow; extra: number }> {
   if (amount === row.codAmount) return { row, extra: 0 };
   const change = await lastAmountChange(tx, row.id);
   if (!change || Number(change.before) !== amount) throw differs();
-  if (change.askedAt <= happenedAt) {
+  // وُوفق أن يأخذ الزبون قسماً، ولم يصل ذلك المندوب فسلّمها كلها: لا زيادة عنده لأحد
+  const tookWhole = (await agreedBack(tx, row.id)) && !(await agreedBack(tx, row.id, knownAt));
+  if (change.askedAt <= happenedAt && !tookWhole) {
     if (amount < row.codAmount) throw differs();
     return { row, extra: amount - row.codAmount };
   }

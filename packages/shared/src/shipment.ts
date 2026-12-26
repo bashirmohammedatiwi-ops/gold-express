@@ -38,6 +38,8 @@ export const FINAL_STATUSES: readonly Status[] = [
   "lost",
   "cancelled",
 ];
+/** أخذها الزبون كلها أو قسماً منها، وقُبض مبلغها */
+export const DELIVERED_STATUSES = ["delivered", "partially_delivered"] as const satisfies Status[];
 export const OPEN_STATUSES = STATUSES.filter((s) => !FINAL_STATUSES.includes(s));
 
 export const DIRECTIONS = ["forward", "return"] as const;
@@ -286,21 +288,21 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
   correct_delivery: {
     label: "تصحيح تسليم",
     permissions: ["shipments.resolve"],
-    from: ["delivered"],
+    from: DELIVERED_STATUSES,
     position: "current",
     needs: "note",
   },
   cancel_delivery: {
     label: "إلغاء تسليم بعد الإقفال",
     permissions: ["shipments.resolve"],
-    from: ["delivered"],
+    from: DELIVERED_STATUSES,
     position: "current",
     needs: "note",
   },
   explain_off_hours: {
     label: "توضيح تسليم خارج الدوام",
     permissions: ["couriers.supervise"],
-    from: ["delivered"],
+    from: DELIVERED_STATUSES,
     position: "current",
     needs: "note",
   },

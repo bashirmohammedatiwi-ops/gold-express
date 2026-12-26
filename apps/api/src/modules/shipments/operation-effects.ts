@@ -1,7 +1,7 @@
 /** أثر كل عملية: على الشحنة، وعلى خطها الزمني */
 import {
+  type ComesBack,
   daysBetween,
-  FAILURE_REASONS,
   type Operation,
   type operationBody,
   postponedSoFar,
@@ -46,6 +46,8 @@ export interface Step {
   isOffHours: boolean;
   /** بماذا ثبت التسليم. null لما لا يحتاج إثباتاً */
   proof: string | null;
+  /** للتسليم فقط: ما يستلمه المندوب من الزبون، بموافقة التاجر */
+  back: ComesBack | null;
 }
 
 /** ما يحتاجه الموعد وحده، ولا يهم من طلبه */
@@ -155,7 +157,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         ...visited,
         ...NO_ONE,
         ...NOTHING_KEPT,
-        status: "delivered",
+        status: step.back ? "partially_delivered" : "delivered",
         holderType: "customer",
         failureReason: null,
         postponedTo: null,
@@ -239,62 +241,3 @@ const withoutVisit = (row: ShipmentRow, { input, now, place }: DateStep): Shipme
   hasResult(row) || input.postponedTo === place?.today
     ? {}
     : { attempts: Math.max(0, row.attempts - 1), attemptFailedAt: now };
-
-export const dateDetails = (before: ShipmentRow, after: ShipmentRow) => ({
-  postponedTo: after.postponedTo,
-  courier: before.holderName,
-});
-
-type Details = Record<string, unknown> | null;
-
-/** تأخر الشبكة العادي ليس عملاً بلا إنترنت */
-const LATE_MS = 2 * 60_000;
-
-/** تفاصيل الحدث في الخط الزمني. وما وصل متأخراً يُكتب متى حدث فعلاً */
-export function detailsOf(before: ShipmentRow, after: ShipmentRow, step: Step): Details {
-  const details = ownDetails(before, after, step);
-  const happenedAt = step.input.offline?.happenedAt;
-  if (!happenedAt || step.now.getTime() - happenedAt.getTime() < LATE_MS) return details;
-  return { ...details, happenedAt: happenedAt.toISOString() };
-}
-
-function ownDetails(
-  before: ShipmentRow,
-  after: ShipmentRow,
-  { actor, courier, input, trip, isOffHours, proof }: Step,
-): Details {
-  switch (input.operation) {
-    case "deliver":
-    case "force_deliver":
-      return {
-        collected: after.codAmount,
-        courier: before.holderName,
-        ...(isOffHours && { offHours: true }),
-        ...(proof && { proof }),
-      };
-    case "correct_delivery":
-    case "cancel_delivery":
-      return { reversed: after.codAmount, courier: before.courierName };
-    case "hand_over":
-      return { from: before.holderName, courier: after.holderName };
-    case "back_to_warehouse":
-      return {
-        from: before.holderName,
-        reason: before.failureReason && FAILURE_REASONS[before.failureReason],
-      };
-    case "postpone":
-    case "set_date":
-      return dateDetails(before, after);
-    case "load_transfer":
-    case "unload":
-    case "arrive":
-      return trip && { trip: trip.id, courier: trip.driverName };
-    case "keep":
-    case "start_visit":
-    case "extend_keep":
-    case "report_missing":
-      return { courier: before.holderName };
-    default:
-      return courier.id === actor.id ? null : { courier: courier.fullName };
-  }
-}

@@ -1,5 +1,5 @@
 /** صف طلب المبلغ: ما ينتظر، وما خُفّض قبله، ومن يوافق عليه. من يكتبه أقفل الشحنة قبله */
-import { type CutsBefore, formatMoney, limitPassed, memberCan } from "@dahab/shared";
+import { backText, type CutsBefore, formatMoney, limitPassed, memberCan } from "@dahab/shared";
 import { and, desc, eq, gte, ne, type SQL, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { amountRequests, merchantMembers } from "../../db/schema/index.ts";
@@ -8,6 +8,7 @@ import type { Member } from "../../lib/member.ts";
 import { TODAY } from "../../lib/today.ts";
 import { IS_WORKING, loadMember } from "../merchant-team/places.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { comesBackOf } from "./comes-back.ts";
 
 export type AmountRow = typeof amountRequests.$inferSelect;
 
@@ -26,7 +27,15 @@ async function sumOfCuts(tx: Tx, where: SQL | undefined): Promise<number> {
     tx
       .select({ total: sql`coalesce(sum(${cut}), 0)`.mapWith(Number) })
       .from(amountRequests)
-      .where(and(eq(amountRequests.status, "approved"), sql`${cut} > 0`, where)),
+      .where(
+        and(
+          eq(amountRequests.status, "approved"),
+          // ما رجع إلى التاجر ليس تخفيضاً
+          eq(amountRequests.kind, "amount"),
+          sql`${cut} > 0`,
+          where,
+        ),
+      ),
   );
   return onlyRow(found ? [found] : []).total;
 }
@@ -38,6 +47,20 @@ export const cutsBefore = async (
   onShipment: await cutsOn(tx, shipmentId),
   today: await cutsToday(tx, memberId),
 });
+
+/** ما يريده الزبون، بكلام يقرؤه من يوافق */
+export function wishOf(
+  request: Pick<AmountRow, "kind" | "before" | "after" | "backPieces" | "backWhat">,
+): string {
+  const { before, after } = request;
+  const pays =
+    before === after
+      ? `يدفع ${formatMoney(after)}`
+      : `يدفع ${formatMoney(after)} بدل ${formatMoney(before)}`;
+  const back = comesBackOf(request);
+  if (!back) return pays;
+  return `${back.kind === "swap" ? "يبدّلها" : "يأخذ قسماً منها"} و${pays}، ويرجع ${backText(back)}`;
+}
 
 /** انتهت مهلته، ولم تمر عليه المهمة بعد */
 export const isLate = ({ status, dueAt }: Pick<AmountRow, "status" | "dueAt">): boolean =>
