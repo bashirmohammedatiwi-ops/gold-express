@@ -27,6 +27,6 @@ export interface LabelSheet {
 }
 export const printLabels = ({ labels, trackingBase, isTraining }: LabelSheet): Buffer =>
   compileTypst(new URL("./labels.typ", import.meta.url), {
-    brand: isTraining ? "تدريب، لا تُوصّل" : "ذهب اكسبرس",
+    notice: isTraining ? "تدريب، لا تُوصّل" : null,
     labels: labels.map((label) => printed(label, trackingBase)),
   });

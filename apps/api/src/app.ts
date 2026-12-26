@@ -27,7 +27,12 @@ const CLEAN_UP_EVERY = 3_600_000;
 /** وقت كافٍ لتشغيل الترحيل قبل أن تنتهي أقسام السجلات */
 const MONTHS_AHEAD = 3;
 
-const health = z.object({ ok: z.literal(true), warnings: z.array(z.string()) });
+const health = z.object({
+  ok: z.literal(true),
+  /** تعرف منه الشاشات أي نسخة خلفها */
+  isTraining: z.boolean(),
+  warnings: z.array(z.string()),
+});
 
 async function registerPlugins(app: App) {
   await app.register(helmet);
@@ -97,7 +102,12 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
 
   app.get("/api/health", { schema: { response: { 200: health } } }, async () => {
     const months = await db.partitionMonthsLeft();
-    return { ok: true as const, warnings: months < MONTHS_AHEAD ? ["log_partitions_ending"] : [] };
+    const isTraining = config.TRAINING;
+    return {
+      ok: true as const,
+      isTraining,
+      warnings: months < MONTHS_AHEAD ? ["log_partitions_ending"] : [],
+    };
   });
 
   const memberExporter = new MemberExporter(db, renderer);

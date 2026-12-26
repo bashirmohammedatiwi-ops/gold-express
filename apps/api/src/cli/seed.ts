@@ -29,16 +29,16 @@ import { addShipmentDays } from "./demo/shipment-days.ts";
 import { addTicketScenes } from "./demo/ticket-scenes.ts";
 import { requireEnv } from "./env.ts";
 
-/** نسخة التدريب على الإنترنت، فكلمة سرها ليست المكتوبة هنا */
-const PASSWORD = process.env.TRAINING_PASSWORD ?? "dahab-demo-2026";
 const DAYS = 10;
 const PER_DAY = 600;
 
-if (process.env.NODE_ENV === "production" && !loadConfig().TRAINING) {
-  throw new Error("seed is for development and training only");
-}
-
-const db = new Db(requireEnv("DATABASE_URL"));
+const config = loadConfig();
+const isDevelopment = config.NODE_ENV !== "production" && !config.TRAINING;
+/** نسخة التدريب على الإنترنت، فكلمة سرها ليست المكتوبة هنا */
+const PASSWORD = isDevelopment ? "dahab-demo-2026" : requireEnv("TRAINING_PASSWORD");
+const db = new Db(config.DATABASE_URL);
+// الإعداد وحده لا يكفي: قد يُكتب بالخطأ أمام القاعدة الحقيقية
+await db.assertTraining(!isDevelopment);
 const owner = new Client({ connectionString: requireEnv("MIGRATION_DATABASE_URL") });
 await owner.connect();
 
@@ -71,7 +71,7 @@ await addChangeScenes(db, company, parcels, mine);
 await addAmountScenes(db, parcels, mine);
 await addChargeScenes(db, company);
 await addHandoverScenes(db, company, parcels, merchantIds);
-const photos = new FileStore(loadConfig().PHOTOS_DIR);
+const photos = new FileStore(config.PHOTOS_DIR);
 await addHelpScenes(db, photos, company, merchantIds);
 await addCustomerScenes(db, first.id, mainStore.id, company);
 await addAppScene(parcels, mine);

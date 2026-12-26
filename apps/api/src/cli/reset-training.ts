@@ -3,8 +3,10 @@
  * القاعدة الجديدة تُبنى بجانب القديمة ثم تحل محلها، فلا يتوقف المتدربون إلا لحظة.
  */
 import { Client, escapeIdentifier } from "pg";
+import { loadConfig } from "../config.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import { requireEnv } from "./env.ts";
+import { claimFolder, clearOlder } from "./training-folder.ts";
 
 /** أرقام شحناتها تبدأ بتسعة والحقيقية بواحد، فملصق تدريب لا يُمسح مكان شحنة حقيقية */
 const FIRST_SHIPMENT = 800_000_000;
@@ -26,13 +28,19 @@ async function connected<T>(address: string, run: (client: Client) => Promise<T>
   }
 }
 
+/** على القاعدة التي تُبنى، قبل أن يصل جدول العلامة إليها. إذا توقف الأمر وسطه يعرفها بعده */
+const BUILDING = "training copy being built";
+
 /** ما بعد هذا الفحص حذف قاعدة كاملة */
 async function assertTraining(name: string): Promise<void> {
-  const exists = await connected(withName(ownerUrl, "postgres"), async (client) => {
-    const { rowCount } = await client.query("select 1 from pg_database where datname = $1", [name]);
-    return rowCount !== 0;
+  const [found] = await connected(withName(ownerUrl, "postgres"), async (client) => {
+    const { rows } = await client.query<{ note: string | null }>(
+      `select shobj_description(oid, 'pg_database') as note from pg_database where datname = $1`,
+      [name],
+    );
+    return rows;
   });
-  if (!exists) return;
+  if (!found || found.note === BUILDING) return;
   const isTraining = await connected(withName(ownerUrl, name), async (client) => {
     const { rows } = await client.query<{ found: string | null }>(
       "select to_regclass('training_database') as found",
@@ -52,10 +60,16 @@ const name = nameOf(ownerUrl);
 if (nameOf(appUrl) !== name) throw new Error("both addresses must name the same database");
 const next = `${name}_next`;
 await assertTraining(name);
+await assertTraining(next);
+const { FILES_DIR, PHOTOS_DIR } = loadConfig();
+const folders = [FILES_DIR, PHOTOS_DIR];
+for (const folder of folders) await claimFolder(folder);
+const startedAt = new Date();
 
 await connected(withName(ownerUrl, "postgres"), async (client) => {
   await client.query(`drop database if exists ${escapeIdentifier(next)} with (force)`);
   await client.query(`create database ${escapeIdentifier(next)}`);
+  await client.query(`comment on database ${escapeIdentifier(next)} is '${BUILDING}'`);
 });
 const nextOwner = withName(ownerUrl, next);
 await migrateDatabase(nextOwner, withName(appUrl, next));
@@ -76,5 +90,7 @@ await connected(withName(ownerUrl, "postgres"), async (client) => {
   await client.query(
     `alter database ${escapeIdentifier(next)} rename to ${escapeIdentifier(name)}`,
   );
+  await client.query(`comment on database ${escapeIdentifier(name)} is null`);
 });
+for (const folder of folders) await clearOlder(folder, startedAt);
 console.log(`${name} is new again`);

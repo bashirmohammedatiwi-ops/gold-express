@@ -12,7 +12,7 @@ void main() {
   testWidgets('شريط التدريب يعرض ما كان سيصل الهاتف، والشاشة تبقى تحته', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     final messages = [
-      {'phone': '07821000030', 'text': 'رمز الدخول 482913', 'at': '2026-12-26T18:00:00.000Z'},
+      {'to': '07821000030', 'text': 'رمز الدخول 482913', 'at': '2026-12-26T18:00:00.000Z'},
     ];
     final api = Api(
       address: 'https://server.test',
@@ -35,5 +35,35 @@ void main() {
     await tester.tap(find.text('إخفاء الرسائل'));
     await tester.pumpAndSettle();
     expect(find.text('رمز الدخول 482913'), findsNothing);
+  });
+
+  testWidgets('تطبيق حقيقي أمام سيرفر التدريب يقف، وأمام سيرفره يعمل', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    Future<void> open({required bool isTraining}) => tester.pumpWidget(
+      ProviderScope(
+        key: ValueKey(isTraining),
+        overrides: [
+          apiProvider.overrideWithValue(
+            Api(
+              address: 'https://server.test',
+              client: MockClient(
+                (_) async => http.Response(jsonEncode({'ok': true, 'isTraining': isTraining}), 200),
+              ),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: themeOf(Brightness.light),
+          home: const SameServer(child: Text('الشاشة')),
+        ),
+      ),
+    );
+    await open(isTraining: false);
+    await tester.pumpAndSettle();
+    expect(find.text('الشاشة'), findsOneWidget);
+    await open(isTraining: true);
+    await tester.pumpAndSettle();
+    expect(find.text('الشاشة'), findsNothing);
+    expect(find.textContaining('نسخة التدريب'), findsOneWidget);
   });
 }

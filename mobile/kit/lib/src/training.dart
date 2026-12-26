@@ -88,10 +88,10 @@ class _Messages extends ConsumerWidget {
           padding: EdgeInsets.zero,
           children: [
             if (messages.isEmpty) const ListTile(title: Text('لا رسائل بعد', style: Texts.body)),
-            for (final TrainingMessage(:phone, :text, :at) in messages)
+            for (final TrainingMessage(:to, :text, :at) in messages)
               ListTile(
-                title: Text(text, style: Texts.body),
-                subtitle: Text('$phone، ${formatMoment(at)}', style: Texts.small),
+                title: Text(text, style: Texts.body, maxLines: 6, overflow: TextOverflow.ellipsis),
+                subtitle: Text('$to، ${formatMoment(at)}', style: Texts.small),
               ),
           ],
         ),

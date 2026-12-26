@@ -2,7 +2,8 @@
 import { z } from "zod";
 
 export const trainingMessageSchema = z.object({
-  phone: z.string(),
+  /** هاتف، أو عنوان نظام التاجر */
+  to: z.string(),
   text: z.string(),
   at: z.iso.datetime(),
 });

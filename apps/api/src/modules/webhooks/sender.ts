@@ -17,6 +17,7 @@ import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { apiEvents, merchantKeys, webhookDeliveries, webhooks } from "../../db/schema/index.ts";
 import { NO_REQUEST, writeAudit } from "../../lib/audit.ts";
 import { decryptSecret } from "../../lib/crypto.ts";
+import { trainingInbox } from "../../lib/training-inbox.ts";
 import { toApiEvent } from "./event-reader.ts";
 import { type PostResult, safePost } from "./safe-post.ts";
 import { signedHeaders } from "./signing.ts";
@@ -45,15 +46,17 @@ const WHO_SEES = API_EVENT_TYPES.flatMap((type) =>
   API_EVENTS[type].powers.map((power) => `${type} ${power}`),
 );
 
+type SenderConfig = Pick<Config, "SECRETS_KEYS" | "WEBHOOKS_LOCAL" | "TRAINING">;
+
 export class WebhookSender {
   readonly #db: Db;
-  readonly #config: Pick<Config, "SECRETS_KEYS" | "WEBHOOKS_LOCAL">;
+  readonly #config: SenderConfig;
   /** من له ما يُرسل، بالدور. دفعة لكل عنوان ثم يعود إلى آخره، فلا يحجز البطيء مكان غيره */
   readonly #queue: number[] = [];
   readonly #inHand = new Set<number>();
   readonly #lanes = new Set<Promise<void>>();
 
-  constructor(db: Db, config: Pick<Config, "SECRETS_KEYS" | "WEBHOOKS_LOCAL">) {
+  constructor(db: Db, config: SenderConfig) {
     this.#db = db;
     this.#config = config;
   }
@@ -102,8 +105,17 @@ export class WebhookSender {
     const body = JSON.stringify(toApiEvent(job.event));
     const headers = signedHeaders({ id: `evt_${job.event.id}`, at: new Date(), body }, secrets);
     const start = performance.now();
-    const result = await safePost(url, body, headers, this.#config.WEBHOOKS_LOCAL);
+    const result = await this.#post(url, body, headers);
     return { ...result, job, ms: Math.round(performance.now() - start) };
+  }
+
+  /** نظام تاجر حقيقي رُبط بالتدريب لا تصله شحنات وهمية. يراها المتدرب في رسائله */
+  async #post(url: string, body: string, headers: Record<string, string>): Promise<PostResult> {
+    if (!this.#config.TRAINING) {
+      return safePost(url, body, headers, this.#config.WEBHOOKS_LOCAL);
+    }
+    await trainingInbox.send(url, body);
+    return { error: null, httpStatus: 200 };
   }
 
   #secretsOf({ secret, oldSecret, oldEndsAt }: Webhook): string[] {

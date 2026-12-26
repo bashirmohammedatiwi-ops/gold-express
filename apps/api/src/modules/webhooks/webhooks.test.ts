@@ -7,6 +7,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest"
 import { type ApiWorld, createApiWorld } from "../../../test/api-world.ts";
 import type { BranchWork } from "../../../test/branch-work.ts";
 import type { Tx } from "../../db/client.ts";
+import { trainingInbox } from "../../lib/training-inbox.ts";
+import { WebhookSender } from "./sender.ts";
 
 let a: ApiWorld;
 let b: BranchWork;
@@ -114,6 +116,17 @@ describe("ما يصل نظام التاجر", () => {
     await a.owner.must("POST", path(live, "webhook/ping"));
     await send();
     expect(String(received[0]?.headers["webhook-signature"]).split(" ")).toHaveLength(1);
+  });
+
+  test("من نسخة التدريب لا يخرج إشعار، ويظهر في رسائلها", async () => {
+    await a.owner.must("POST", path(live, "webhook/ping"));
+    const sender = new WebhookSender(b.db, { ...b.config, TRAINING: true });
+    await sender.tick((error) => {
+      throw error;
+    });
+    await sender.idle();
+    expect(received).toEqual([]);
+    expect(trainingInbox.read()[0]?.text).toContain('"type":"ping"');
   });
 
   test("تغيير قيمة أو عنوان خبر، والنقل بين مخازننا ليس خبراً", async () => {

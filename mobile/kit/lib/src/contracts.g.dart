@@ -2471,13 +2471,13 @@ class ParcelChoice {
 }
 
 class TrainingMessage {
-  const TrainingMessage({required this.phone, required this.text, required this.at});
+  const TrainingMessage({required this.to, required this.text, required this.at});
   factory TrainingMessage.fromJson(Map<String, dynamic> json) => TrainingMessage(
-    phone: json['phone'] as String,
+    to: json['to'] as String,
     text: json['text'] as String,
     at: json['at'] as String,
   );
-  final String phone;
+  final String to;
   final String text;
   final String at;
 }

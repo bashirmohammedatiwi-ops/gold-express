@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body>
         <Providers>
-          {process.env.TRAINING === "true" && <TrainingBar />}
+          <TrainingBar />
           {children}
         </Providers>
       </body>

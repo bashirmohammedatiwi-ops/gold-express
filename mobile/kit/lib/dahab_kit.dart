@@ -11,6 +11,7 @@ export 'src/format.dart';
 export 'src/live.dart';
 export 'src/pages.dart';
 export 'src/photos.dart';
+export 'src/same_server.dart';
 export 'src/submit.dart';
 export 'src/training.dart';
 export 'src/ui/amount_line.dart';
