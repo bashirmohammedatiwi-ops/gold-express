@@ -10,6 +10,7 @@ import {
 } from "@dahab/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { FilePick } from "@/components/file-pick";
 import {
   Button,
   Dot,
@@ -26,7 +27,6 @@ import { downloadFile } from "@/lib/download";
 import { formatMoment, formatNumber } from "@/lib/format";
 import type { RowsShown } from "@/lib/opening-queries";
 import { useMe, useSave } from "@/lib/queries";
-import { FilePick } from "./file-pick";
 import { RowsDialog } from "./rows-dialog";
 
 type OpeningFile = Opening["files"][number];
@@ -137,6 +137,7 @@ function FileActions({
       <FilePick
         label={isThere ? "ارفعه من جديد" : "ارفع الملف"}
         name={`ملف ${label}`}
+        accept=".xlsx,.csv"
         busy={upload.isPending}
         onPick={(file) => upload.mutate(file)}
       />

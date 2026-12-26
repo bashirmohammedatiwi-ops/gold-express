@@ -1,9 +1,11 @@
 /** استلام الصور وفتحها */
-import { can, PHOTO_LIMITS, type Photo, type PhotoSize } from "@dahab/shared";
+import { can, OPENING_STAFF, PHOTO_LIMITS, type Photo, type PhotoSize } from "@dahab/shared";
 import { and, eq, exists, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import {
   cases,
+  openingStatements,
+  openings,
   photoLinks,
   photos,
   shipmentPhotos,
@@ -14,7 +16,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import type { FileStore } from "../../lib/file-store.ts";
 import type { Member } from "../../lib/member.ts";
-import { shipmentsInScope } from "../../lib/scope.ts";
+import { inBranches, shipmentsInScope } from "../../lib/scope.ts";
 import { casesInScope } from "../cases/case-rules.ts";
 import { ticketsInScope } from "../tickets/ticket-rules.ts";
 import { assertRoom, isRecent, keepPhoto, photoHash } from "./photo-files.ts";
@@ -117,7 +119,18 @@ function opensFor(tx: Tx, actor: Actor): SQL | undefined {
     .from(shipmentPhotos)
     .innerJoin(shipments, eq(shipments.id, shipmentPhotos.shipmentId))
     .where(and(eq(shipmentPhotos.photoId, photos.id), shipmentsInScope(actor)));
-  return or(exists(inCase), seesShipments ? exists(atDoor) : undefined);
+  const onPaper = tx
+    .select({ id: openings.id })
+    .from(openingStatements)
+    .innerJoin(openings, eq(openings.id, openingStatements.openingId))
+    .where(
+      and(eq(openingStatements.paperPhotoId, photos.id), inBranches(actor, openings.branchId)),
+    );
+  return or(
+    exists(inCase),
+    seesShipments ? exists(atDoor) : undefined,
+    OPENING_STAFF.some((permission) => can(actor, permission)) ? exists(onPaper) : undefined,
+  );
 }
 
 const isBy = ({ id }: Member) => eq(photos.memberId, id);

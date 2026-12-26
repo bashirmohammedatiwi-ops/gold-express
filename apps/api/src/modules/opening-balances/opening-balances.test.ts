@@ -11,6 +11,7 @@ import type {
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
 import { createNight, LINE, type Night, SHOPS } from "../../../test/opening-night.ts";
+import { newPhoto } from "../../../test/photo.ts";
 import { checkLedger } from "../ledger-checks/nightly.ts";
 
 let n: Night;
@@ -62,6 +63,8 @@ const confirm = () =>
   n.b.must(n.cookies.office, "POST", `/api/opening-statements/${merchantId}/confirm`, {
     note: "اتصلنا به وأكد رصيده",
   });
+const signed = async (by: string, paper: string) =>
+  n.signPaper(by, merchantId, paper, await newPhoto());
 const parcel = async () => ({
   ...{ storeId: null, recipientName: "أم حسين", recipientPhone: "07701234567" },
   ...{ areaId: (await rows("select id from areas where name = 'العشار'"))[0].id },
@@ -243,9 +246,11 @@ describe("جواب التاجر", () => {
     expect(await rows("select 1 from opening_rows where opening_id = $1", [id])).toEqual([]);
 
     const act = (by: string, what: "confirm" | "paper") =>
-      n.b.call(by, "POST", `/api/opening-statements/${merchantId}/${what}`, {
-        ...(what === "paper" ? { paper: "12" } : { note: "اتصلت به وأكد" }),
-      });
+      what === "paper"
+        ? signed(by, "12")
+        : n.b.call(by, "POST", `/api/opening-statements/${merchantId}/confirm`, {
+            note: "اتصلت به وأكد",
+          });
     const { items } = await n.b.must<OpeningStatementList>(
       ...([n.cookies.office, "GET", `/api/opening-statements?openingId=${id}`] as const),
     );
@@ -267,7 +272,7 @@ describe("جواب التاجر", () => {
     const id = await n.open({ dues: [OLD] });
     await rows("update opening_statements set confirmed_at = null, confirmed_by = null");
     const path = `/api/opening-statements/${merchantId}`;
-    await n.b.must(n.cookies.office, "POST", `${path}/paper`, { paper: "12" });
+    expect((await signed(n.cookies.office, "12")).statusCode).toBe(200);
     const alone = await n.b.call(n.cookies.office, "POST", `${path}/confirm`, { note: "أكد لي" });
     expect(alone.statusCode).toBe(403);
     const objections = [{ dueId: null, oldNumber: "X-1", said: 10_000, note: "لم تُكتب لي" }];
@@ -313,15 +318,8 @@ describe("جواب التاجر", () => {
   test("وقّع على ورقة في الفرع، ومدة الاعتراض 30 يوماً", async () => {
     await n.open({ dues: [OLD] });
     // رفع الملف، فلا يشهد على توقيع صاحبه
-    const byUploader = await n.b.call(
-      ...([n.cookies.accountant, "POST", `/api/opening-statements/${merchantId}/paper`] as const),
-      { paper: "331" },
-    );
-    expect(byUploader.statusCode).toBe(403);
-    await n.b.must(
-      ...([n.cookies.manager, "POST", `/api/opening-statements/${merchantId}/paper`] as const),
-      { paper: "331" },
-    );
+    expect((await signed(n.cookies.accountant, "331")).statusCode).toBe(403);
+    expect((await signed(n.cookies.manager, "331")).statusCode).toBe(200);
     expect(await money()).toMatchObject({ available: 850_000 });
     const objections = [{ dueId: null, oldNumber: "Z-1", said: 10_000, note: "نسيتها يومها" }];
     await rows(

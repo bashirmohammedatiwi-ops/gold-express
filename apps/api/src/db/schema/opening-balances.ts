@@ -26,6 +26,7 @@ import { merchantDues } from "./ledger.ts";
 import { merchants } from "./merchants.ts";
 import { openings } from "./openings.ts";
 import { branches } from "./organization.ts";
+import { photos } from "./photos.ts";
 import { shipments } from "./shipments.ts";
 import { users } from "./users.ts";
 
@@ -49,10 +50,14 @@ export const openingStatements = pgTable(
     answeredByName: text("answered_by_name"),
     paper: text("paper"),
     paperBy: uuid("paper_by").references(() => users.id),
+    /** صورة الورقة وعليها توقيعه. تبقى ما بقي كشفه */
+    paperPhotoId: integer("paper_photo_id").references(() => photos.id),
   },
   (t) => [
     primaryKey({ columns: [t.openingId, t.merchantId] }),
     index("opening_statements_merchant_idx").on(t.merchantId),
+    // صورة واحدة لكشف واحد
+    uniqueIndex("opening_statements_photo").on(t.paperPhotoId),
     check("opening_statements_answer", sql`(${t.answer} is null) = (${t.answeredAt} is null)`),
   ],
 );

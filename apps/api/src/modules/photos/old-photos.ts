@@ -48,4 +48,6 @@ const OLD = sql`
         or exists (
           select 1 from cases k where k.shipment_id = s.id and (
             k.closed_at is null or k.closed_at > now() - make_interval(days => ${caseDays})))))
+    -- ورقة وقّعها التاجر على رصيده تبقى ما بقي كشفه
+    and not exists (select 1 from opening_statements o where o.paper_photo_id = p.id)
   limit ${BATCH}`;

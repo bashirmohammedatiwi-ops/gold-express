@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { LabelOptions } from "@/components/choices";
 import { NoteDialog } from "@/components/note-dialog";
+import { PhotoDialog } from "@/components/photo-strip";
 import {
   Badge,
   Button,
@@ -30,9 +31,10 @@ import { downloadFile } from "@/lib/download";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { statementsQuery } from "@/lib/opening-queries";
 import { useMe } from "@/lib/queries";
+import { PaperDialog } from "./paper-dialog";
 
 interface Asked {
-  is: "confirm" | "paper";
+  is: "confirm" | "paper" | "photo";
   statement: OpeningStatement;
 }
 
@@ -87,6 +89,15 @@ export function StatementsPanel({ openingId }: { openingId: number }) {
                     <Badge tone={answer === "agreed" ? "good" : "bad"}>
                       {answer === "agreed" ? "وافق" : "اعترض"}
                     </Badge>
+                  )}
+                  {statement.paperPhoto && (
+                    <Button
+                      variant="quiet"
+                      aria-label={`صورة ورقة ${merchantName}`}
+                      onClick={() => setAsked({ is: "photo", statement })}
+                    >
+                      صورة الورقة
+                    </Button>
                   )}
                   {mayConfirm && !isConfirmed && (
                     <Button
@@ -166,7 +177,14 @@ const AskedDialog = ({
   statement: { merchantId, merchantName, balance },
   onClose,
 }: Asked & { onClose: () => void }) =>
-  is === "confirm" ? (
+  is === "photo" && statement.paperPhoto ? (
+    <PhotoDialog
+      title={`ورقة ${merchantName}`}
+      description={`رقمها ${statement.paper}، سجّلها ${statement.answeredByName}`}
+      photo={statement.paperPhoto}
+      onClose={onClose}
+    />
+  ) : is === "confirm" ? (
     <NoteDialog
       path={`/opening-statements/${merchantId}/confirm`}
       title={`رصيد ${merchantName}`}
@@ -176,13 +194,5 @@ const AskedDialog = ({
       onClose={onClose}
     />
   ) : (
-    <NoteDialog
-      path={`/opening-statements/${merchantId}/paper`}
-      field="paper"
-      title={`${merchantName} وقّع على كشفه`}
-      description="يغني توقيعه عن جوابه من التطبيق"
-      label="رقم الورقة"
-      action="احفظ الرقم"
-      onClose={onClose}
-    />
+    <PaperDialog statement={statement} onClose={onClose} />
   );

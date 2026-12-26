@@ -7,13 +7,16 @@ import { Button } from "@/components/ui";
 export function FilePick({
   label,
   name,
-  busy,
+  accept,
+  busy = false,
   onPick,
 }: {
   label: string;
   /** اسم الحقل لقارئ الشاشة */
   name: string;
-  busy: boolean;
+  /** امتدادات أو أنواع، كما يكتبها المتصفح */
+  accept: string;
+  busy?: boolean;
   onPick: (file: File) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -22,7 +25,7 @@ export function FilePick({
       <input
         ref={input}
         type="file"
-        accept=".xlsx,.csv"
+        accept={accept}
         aria-label={name}
         tabIndex={-1}
         className="sr-only"

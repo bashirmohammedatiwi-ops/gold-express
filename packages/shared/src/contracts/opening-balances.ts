@@ -12,6 +12,7 @@ import {
   text,
 } from "./fields.ts";
 import { OPENING_CALL_RESULTS } from "./openings.ts";
+import { photoSchema } from "./photos.ts";
 
 const sum = z.number().int();
 const signed = z
@@ -115,6 +116,7 @@ export const openingStatementSchema = z.object({
   answeredByName: shown,
   /** رقم الورقة التي وقّعها، إذا لم يجب من تطبيقه */
   paper: shown,
+  paperPhoto: photoSchema.nullable(),
 });
 export type OpeningStatement = z.infer<typeof openingStatementSchema>;
 export const openingStatementListSchema = z.object({
@@ -123,7 +125,8 @@ export const openingStatementListSchema = z.object({
 });
 export type OpeningStatementList = z.infer<typeof openingStatementListSchema>;
 export const openingConfirmBody = z.object({ note: text(400, 5) });
-export const openingPaperBody = z.object({ paper: text(60) });
+/** رقم الورقة، والصورة هي جسم الطلب */
+export const openingPaperQuery = z.object({ paper: text(60) });
 
 /** ما يُقرأ من ملصق القطعة */
 export const openingParcelFields = z.object({

@@ -2,6 +2,7 @@
 import {
   caseOpeningSchema,
   idParam,
+  OPENING_STAFF,
   openingAnswerBody,
   openingConfirmBody,
   openingConsentBody,
@@ -10,19 +11,20 @@ import {
   openingMoveListSchema,
   openingMoveSchema,
   openingMovesQuery,
-  openingPaperBody,
+  openingPaperQuery,
   openingRefuseBody,
   openingStatementListSchema,
   openingStatementSchema,
   openingStatementsQuery,
   ownOpeningPageSchema,
-  type Permission,
+  PHOTO_LIMITS,
 } from "@dahab/shared";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import type { App, Module } from "../../http/module.ts";
+import { invalidField } from "../../lib/errors.ts";
 import { sendPapers } from "../openings/papers/send-papers.ts";
 import { CaseOpenings } from "./case-opening.service.ts";
 import { OpeningDecisions } from "./decisions.service.ts";
@@ -32,23 +34,17 @@ import { OwnOpeningService } from "./own-opening.service.ts";
 import { statementPaper } from "./statement-paper.ts";
 import { OpeningStatements } from "./statements.service.ts";
 
-const SEES: [Permission, ...Permission[]] = [
-  "openings.prepare",
-  "openings.sign",
-  "openings.check",
-  "openings.approve",
-];
 const BASE = "/api/merchant-app/opening";
 
 export const openingBalancesModule: Module = {
   name: "opening-balances",
-  register(app, { db, exporter }) {
-    const statements = new OpeningStatements(db);
+  register(app, { db, exporter, photos }) {
+    const statements = new OpeningStatements(db, photos);
     const moves = new OpeningMoves(db);
     ownRoutes(app, new OwnOpeningService(db));
     statementRoutes(app, db, statements);
     moveRoutes(app, moves);
-    openingBalanceExports(app, exporter, { statements, moves }, SEES);
+    openingBalanceExports(app, exporter, { statements, moves }, OPENING_STAFF);
 
     const files = new CaseOpenings(db);
     app.get(
@@ -101,7 +97,7 @@ function ownRoutes(app: App, own: OwnOpeningService): void {
 function statementRoutes(app: App, db: Db, statements: OpeningStatements): void {
   app.get(
     "/api/opening-statements/:id/paper",
-    { onRequest: allow(...SEES), schema: { params: idParam } },
+    { onRequest: allow(...OPENING_STAFF), schema: { params: idParam } },
     async (request, reply) => {
       const paper = await statementPaper(db, actorOf(request), request.params.id);
       return sendPapers(reply, [paper], `كشف ${paper.merchantName}`);
@@ -110,7 +106,7 @@ function statementRoutes(app: App, db: Db, statements: OpeningStatements): void 
   app.get(
     "/api/opening-statements",
     {
-      onRequest: allow(...SEES),
+      onRequest: allow(...OPENING_STAFF),
       schema: {
         querystring: openingStatementsQuery,
         response: { 200: openingStatementListSchema },
@@ -136,14 +132,17 @@ function statementRoutes(app: App, db: Db, statements: OpeningStatements): void 
     "/api/opening-statements/:id/paper",
     {
       onRequest: allow("openings.prepare", "openings.sign"),
+      bodyLimit: PHOTO_LIMITS.paperBytes,
       schema: {
-        ...{ params: idParam, body: openingPaperBody },
+        ...{ params: idParam, querystring: openingPaperQuery },
         response: { 200: openingStatementSchema },
       },
     },
     async (request) => {
-      const { params, body } = request;
-      return statements.sign(actorOf(request), params.id, body.paper, metaOf(request));
+      const { params, query, body: photo } = request;
+      if (!Buffer.isBuffer(photo)) throw invalidField("photo", "أرفق صورة الورقة وعليها توقيعه");
+      const paper = { number: query.paper, photo };
+      return statements.sign(actorOf(request), params.id, paper, metaOf(request));
     },
   );
 }
@@ -153,7 +152,7 @@ function moveRoutes(app: App, moves: OpeningMoves): void {
   app.get(
     "/api/opening-moves",
     {
-      onRequest: allow(...SEES),
+      onRequest: allow(...OPENING_STAFF),
       schema: { querystring: openingMovesQuery, response: { 200: openingMoveListSchema } },
     },
     async (request) => moves.list(actorOf(request), request.query),
@@ -174,7 +173,7 @@ function moveRoutes(app: App, moves: OpeningMoves): void {
   app.post(
     "/api/opening-moves/:id/refuse",
     {
-      onRequest: allow(...SEES),
+      onRequest: allow(...OPENING_STAFF),
       schema: { params: idParam, body: openingRefuseBody, response },
     },
     async (request) => {

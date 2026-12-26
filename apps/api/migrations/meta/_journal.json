@@ -547,6 +547,13 @@
       "when": 1798318828265,
       "tag": "0077_opening_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798320558250,
+      "tag": "0078_opening_paper_photo",
+      "breakpoints": true
     }
   ]
 }

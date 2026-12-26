@@ -2,6 +2,8 @@
  * نقل فرع من النظام القديم: ما يُكتب في الدفتر عن كل رصيد، ومتى تصح أرقامه.
  * كل قيد يقابله «أرصدة افتتاحية» للفرع نفسه، أو للإدارة العامة إذا كان الفرع null.
  */
+
+import type { Permission } from "./access.ts";
 import {
   type Box,
   boxLine,
@@ -10,6 +12,14 @@ import {
   type PostedLines,
   surplusOf,
 } from "./money.ts";
+
+/** لكل من له يد في نقل فرع: يرى الدفعة وكشوف تجارها */
+export const OPENING_STAFF: [Permission, ...Permission[]] = [
+  "openings.prepare",
+  "openings.sign",
+  "openings.check",
+  "openings.approve",
+];
 
 type Side = Pick<Line, "branchId">;
 const against = (branchId: number | null, change: number): Line => ({

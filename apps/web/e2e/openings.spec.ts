@@ -210,16 +210,30 @@ test("ما بعد النقل: ورقة التاجر، وتصحيح رصيده، 
   const { admin, accountant, manager, branchId } = night;
   for (const page of [accountant, manager]) await page.goto("/old-balances");
   const statements = panel(accountant, "كشوف التجار");
+  const photo = { name: "p.png", mimeType: "image/png", buffer: await manager.screenshot() };
   await statements.getByRole("button", { name: "وقّع على ورقة" }).click();
   await accountant.getByRole("dialog").getByLabel("رقم الورقة").fill("331");
-  await accountant.getByRole("dialog").getByRole("button", { name: "احفظ الرقم" }).click();
+  await accountant.getByRole("dialog").getByRole("button", { name: "احفظ الورقة" }).click();
+  await expect(accountant.getByText("أرفق صورة الورقة")).toBeVisible();
+  await accountant.getByLabel("صورة الورقة", { exact: true }).setInputFiles(photo);
+  await accountant.getByRole("dialog").getByRole("button", { name: "احفظ الورقة" }).click();
   await expect(accountant.getByRole("dialog").getByRole("alert")).toContainText("رفعت ملفات");
   await accountant.keyboard.press("Escape");
   expect(await downloaded(manager, "كشف متجر ليان للتوقيع")).toBe("كشف متجر ليان.pdf");
   await shot(manager, "old-balance-papers", true);
   await manager.getByRole("button", { name: "وقّع على ورقة" }).click();
-  await fill(manager, "رقم الورقة", "331", "احفظ الرقم");
+  await manager.getByLabel("صورة الورقة", { exact: true }).setInputFiles(photo);
+  await expect(manager.getByRole("img", { name: "الورقة التي اخترتها" })).toBeVisible();
+  await manager.getByRole("dialog").getByLabel("رقم الورقة").fill("331");
+  await shot(manager, "old-balance-signed-paper");
+  await manager.getByRole("dialog").getByRole("button", { name: "احفظ الورقة" }).click();
   await expect(manager.getByText("لا أحد هنا.")).toBeVisible();
+  await manager.getByLabel("كشوف التجار").selectOption("");
+  await manager.getByRole("button", { name: "صورة ورقة متجر ليان" }).click();
+  const kept = manager.getByRole("img", { name: "ورقة متجر ليان" });
+  await expect(kept).toHaveJSProperty("complete", true);
+  expect(await kept.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await manager.keyboard.press("Escape");
 
   const chooseMerchant = async () => {
     await accountant.getByRole("dialog").getByLabel("التاجر", { exact: true }).fill("متجر ليان");

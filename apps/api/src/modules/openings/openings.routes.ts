@@ -4,6 +4,7 @@ import {
   labelsQuery,
   OPENING_FILE_LABELS,
   OPENING_LIMITS,
+  OPENING_STAFF,
   openingBookedBody,
   openingCallBody,
   openingCallParams,
@@ -47,14 +48,8 @@ import { Openings } from "./openings.service.ts";
 import { reviewPapers } from "./papers/review-papers.ts";
 import { sendPapers } from "./papers/send-papers.ts";
 
-const SEES: [Permission, ...Permission[]] = [
-  "openings.prepare",
-  "openings.sign",
-  "openings.check",
-  "openings.approve",
-];
 /** ومن يعدّ صندوقه أو يشهد عليه يرى حالها، لا ملفاتها */
-const JOINS: [Permission, ...Permission[]] = [...SEES, "cash.receive", "couriers.witness"];
+const JOINS: [Permission, ...Permission[]] = [...OPENING_STAFF, "cash.receive", "couriers.witness"];
 const HOUR = 3_600_000;
 
 export const openingsModule: Module = {
@@ -67,7 +62,7 @@ export const openingsModule: Module = {
     const office = new OpeningOffice(db);
     const approval = new OpeningApproval(db);
     const cancelling = new OpeningCancel(db);
-    openingExports(app, exporter, openings, SEES);
+    openingExports(app, exporter, openings, OPENING_STAFF);
     background.add({ name: "old_opening_files", everyMs: HOUR, run: () => deleteOldFiles(db) });
 
     app.get(
@@ -90,7 +85,7 @@ export const openingsModule: Module = {
     );
     app.get(
       "/api/openings/templates/:kind",
-      { onRequest: allow(...SEES), schema: { params: openingKindParams } },
+      { onRequest: allow(...OPENING_STAFF), schema: { params: openingKindParams } },
       async (request, reply) => {
         const { kind } = request.params;
         const { bytes } = await renderer.render(templateOf(kind), "xlsx");
@@ -131,7 +126,7 @@ export const openingsModule: Module = {
     app.get(
       "/api/openings/:id/rows",
       {
-        onRequest: allow(...SEES),
+        onRequest: allow(...OPENING_STAFF),
         schema: {
           params: idParam,
           querystring: openingRowsQuery,
@@ -142,7 +137,7 @@ export const openingsModule: Module = {
     );
     app.get(
       "/api/openings/:id/papers",
-      { onRequest: allow(...SEES), schema: { params: idParam } },
+      { onRequest: allow(...OPENING_STAFF), schema: { params: idParam } },
       async (request, reply) => {
         const { params } = request;
         const pile = await reviewPapers(db, actorOf(request), params.id, metaOf(request));

@@ -6,6 +6,8 @@ export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const PHOTO_LIMITS = {
   /** بعد أن يصغّرها الهاتف */
   bytes: 5 * 1024 * 1024,
+  /** صورة ورقة من جهاز المكتب، ولا يصغّرها أحد قبلنا */
+  paperBytes: 15 * 1024 * 1024,
   perMessage: 8,
   /** لكل موظف خلال 24 ساعة */
   perDay: 60,

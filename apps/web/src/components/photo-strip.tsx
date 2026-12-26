@@ -17,6 +17,28 @@ const whenOf = ({ takenAt, sentAt }: Photo) =>
 /** صورة التاجر وحدها قد تتكرر في طلب آخر، وما يصوّره المندوب لا */
 type Shown = Photo & Partial<Pick<EvidencePhoto, "alsoInTicket">>;
 
+/** صورة واحدة كبيرة */
+export const PhotoDialog = ({
+  title,
+  description,
+  photo,
+  onClose,
+}: {
+  title: string;
+  description: string;
+  photo: Photo;
+  onClose: () => void;
+}) => (
+  <Dialog title={title} description={description} onClose={onClose}>
+    {/* biome-ignore lint/performance/noImgElement: صورة خاصة تحتاج الجلسة */}
+    <img
+      src={addressOf(photo, "full")}
+      alt={title}
+      className="h-[60dvh] w-full rounded-control bg-sand object-contain"
+    />
+  </Dialog>
+);
+
 /** صور صغيرة في صف، والضغط على واحدة يفتحها كبيرة */
 export function PhotoStrip({ photos }: { photos: Shown[] }) {
   const [opened, setOpened] = useState<number>();
@@ -54,18 +76,12 @@ export function PhotoStrip({ photos }: { photos: Shown[] }) {
         </Notice>
       )}
       {photo && opened !== undefined && (
-        <Dialog
+        <PhotoDialog
           title={`الصورة ${opened + 1} من ${photos.length}`}
           description={whenOf(photo)}
+          photo={photo}
           onClose={() => setOpened(undefined)}
-        >
-          {/* biome-ignore lint/performance/noImgElement: صورة خاصة تحتاج الجلسة */}
-          <img
-            src={addressOf(photo, "full")}
-            alt={`الصورة ${opened + 1}`}
-            className="h-[60dvh] w-full rounded-control bg-sand object-contain"
-          />
-        </Dialog>
+        />
       )}
     </>
   );
