@@ -1,0 +1,1 @@
+CREATE INDEX "merchant_dues_courier_day_idx" ON "merchant_dues" USING btree ("courier_id","at") WHERE "merchant_dues"."kind" = 'delivery' and "merchant_dues"."void_at" is null;

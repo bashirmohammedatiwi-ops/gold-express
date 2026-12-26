@@ -575,6 +575,13 @@
       "when": 1798321512205,
       "tag": "0081_opening_papers",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798322075031,
+      "tag": "0082_courier_days_index",
+      "breakpoints": true
     }
   ]
 }

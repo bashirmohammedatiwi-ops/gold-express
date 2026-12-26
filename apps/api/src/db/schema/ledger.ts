@@ -179,5 +179,9 @@ export const merchantDues = pgTable(
     index("merchant_dues_merchant_idx").on(t.merchantId, t.id),
     // تصحيح التسليم يقرأ تسليمات المندوب التي بعده
     index("merchant_dues_courier_idx").on(t.courierId, t.id),
+    // تطبيقه يعدّ ما سلّمه اليوم مع كل فتح، ويعرض أيامه شهراً شهراً
+    index("merchant_dues_courier_day_idx")
+      .on(t.courierId, t.at)
+      .where(sql`${t.kind} = 'delivery' and ${t.voidAt} is null`),
   ],
 );
