@@ -4,6 +4,7 @@ import {
   CASE_DECISION_LABELS,
   CASE_STEPS,
   type CaseDetail,
+  type CaseEventKind,
   type CaseStep,
   problemOf,
 } from "@dahab/shared";
@@ -19,9 +20,14 @@ import { LateCashDialog } from "./late-cash-dialog";
 type Asked = Exclude<CaseStep, "take"> | "decide" | "propose" | "charge" | "late_cash";
 type Action = Asked | "take";
 
+/** بعدها صار للقضية جواب، فإغلاقها هو الأقرب */
+const ANSWERED: readonly CaseEventKind[] = ["resume", "waited_long", "decided"];
+
 /** الأقرب إلى الحل أولاً: أول المتاح زر ذهبي، والثاني بجانبه، والبقية عند الطلب */
 function actionsOf(item: CaseDetail) {
   const { steps, decisions, canPropose, isMine, ownerName, kind } = item;
+  // قبل أن يُسأل أحد، السؤال جواب مساوٍ للإغلاق
+  const isUnasked = item.events.every((event) => !ANSWERED.includes(event.kind));
   const has = (step: CaseStep) => steps.includes(step);
   const ordered: [Action, boolean][] = [
     ["decide", decisions.length > 0],
@@ -29,12 +35,13 @@ function actionsOf(item: CaseDetail) {
     ["take", has("take") && ownerName === null],
     ["resume", has("resume")],
     ["propose", canPropose && isMine],
+    ["wait", has("wait") && isUnasked],
     ["close", has("close")],
     ["ask_decision", has("ask_decision")],
     ["propose", canPropose && !isMine],
     ["reopen", has("reopen")],
     ["take", has("take") && ownerName !== null],
-    ["wait", has("wait")],
+    ["wait", has("wait") && !isUnasked],
     ["assign", has("assign")],
     ["note", has("note")],
     // بعد إغلاقها ممكنان، لا منتظران
@@ -46,8 +53,10 @@ function actionsOf(item: CaseDetail) {
   const isWaitingForMe = isOpen && (isMine || decisions.length > 0 || ownerName === null);
   // إغلاق ما قد يُعوّض تاجره ليس الجواب الأول
   const isPlain = actions[0] !== "close" || !problemOf(kind).compensates;
-  // من يتحمله: الشركة أم موظف؟ جوابان متساويان، فلا يُلوَّن أحدهما
-  const isEven = actions[0] === "decide" && actions[1] === "charge";
+  // نسأل أم نغلق؟ ومن يتحمله: الشركة أم موظف؟ جوابان متساويان، فلا يُلوَّن أحدهما
+  const isEven =
+    (actions[0] === "decide" && actions[1] === "charge") ||
+    (actions[0] === "wait" && actions[1] === "close");
   return { actions, isGold: isWaitingForMe && isPlain && !isEven };
 }
 

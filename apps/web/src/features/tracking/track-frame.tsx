@@ -24,7 +24,7 @@ export function TrackFrame({
       <header className="on-blue bg-hero">
         <div className="mx-auto flex max-w-md flex-col gap-3 px-5 pt-5 pb-6">
           <Brand onBrand className="h-7" />
-          <div>
+          <div className="flex flex-col gap-1">
             {eyebrow && <p className="text-on-brand-muted">{eyebrow}</p>}
             <h1 className="text-3xl leading-snug text-balance">{title}</h1>
             {below}

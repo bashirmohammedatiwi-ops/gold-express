@@ -49,6 +49,7 @@ class AppScreen extends StatelessWidget {
     final onRefresh = this.onRefresh;
     Widget body = SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
+      clipBehavior: Clip.none,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -82,11 +83,24 @@ class AppScreen extends StatelessWidget {
       body: Column(
         children: [
           _Header(this),
-          Expanded(child: body),
+          Expanded(
+            child: ClipRect(clipper: const _BesideOnly(), child: body),
+          ),
         ],
       ),
     );
   }
+}
+
+/// يقص ما فوق المحتوى وتحته، ويترك بكسلاً على جانبيه، فلا يبقى خط فاتح على حافة الأزرق
+class _BesideOnly extends CustomClipper<Rect> {
+  const _BesideOnly();
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-1, 0, size.width + 1, size.height);
+
+  @override
+  bool shouldReclip(_BesideOnly oldClipper) => false;
 }
 
 /// قطعة من أزرق الرأس. تزيد عن حافتها قليلاً، فلا يظهر خط فاتح بينها وبين القطعة التي بعدها

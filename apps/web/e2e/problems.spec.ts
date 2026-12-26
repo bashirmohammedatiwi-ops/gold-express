@@ -25,7 +25,6 @@ test("قضية: سؤال المندوب يوقف مهلتها، وجوابه ي�
   await expect(page.getByText(/^باقي/)).toBeVisible();
   await shot(page, "case-open");
 
-  await page.getByText("أفعال أخرى").click();
   await page.getByRole("button", { name: "ننتظر غيرنا" }).click();
   await dialog(page).getByLabel("من ننتظر؟").selectOption({ label: "المندوب" });
   await dialog(page).getByLabel("ماذا ننتظر منه؟").fill("كم قبض من الزبون");
