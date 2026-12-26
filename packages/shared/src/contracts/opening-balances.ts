@@ -302,3 +302,12 @@ export const openingMoveListSchema = z.object({
   nextCursor: id.nullable(),
 });
 export type OpeningMoveList = z.infer<typeof openingMoveListSchema>;
+
+/** نقد القديم عند صاحبه. مبلغه لا يُعرض: يُعدّ مع صندوقه بلا أن يعرف الدفتر */
+export const oldCashParam = z.object({ ownerId: z.uuid() });
+export const oldCashSchema = z.object({
+  ownerId: z.uuid(),
+  ownerName: z.string(),
+  canMerge: z.boolean(),
+});
+export type OldCash = z.infer<typeof oldCashSchema>;

@@ -2,8 +2,14 @@
  * موافقة الإدارة: تدخل الدفعة كلها في معاملة واحدة ويُفتح الفرع، أو لا يدخل منها شيء.
  * يعيد كل فحص هنا، لأن ما صح عند التوقيع قد يتغير قبلها.
  */
-import { OPENING_CHECKS, type Opening, type OpeningCheckCode } from "@dahab/shared";
-import { and, eq } from "drizzle-orm";
+import {
+  type BranchStage,
+  OPENING_CHECKS,
+  type Opening,
+  type OpeningCheckCode,
+  usesOldSystem,
+} from "@dahab/shared";
+import { eq } from "drizzle-orm";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { branches } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
@@ -36,14 +42,15 @@ export class OpeningApproval {
         throw notReady("تغيّر شيء بعد التوقيع فصار في الملفات سطر مرفوض. افتحها وراجعها");
       }
       const at = new Date();
-      const about = { opening, actor, at };
+      const stageBefore = await oldStageOf(tx, opening.branchId);
+      const about = { opening, actor, at, stageBefore };
       const before = await balance(tx, "opening_balance", { branchId: opening.branchId });
       const entered = await enterMoney(tx, about, { dues: checked.dues, state });
       const pieces = await enterShipments(tx, about, checked);
       await assertAllEntered(tx, opening, { state, entered, before, pieces: pieces.entered });
-      await openBranch(tx, opening.branchId);
+      await tx.update(branches).set({ stage: "working" }).where(eq(branches.id, opening.branchId));
       await saveOpening(tx, id, {
-        ...{ status: "approved", balance: entered, approvedAt: at },
+        ...{ status: "approved", balance: entered, approvedAt: at, stageBefore },
         ...{ approvedBy: actor.id, approvedByName: actor.fullName },
       });
       return { action: "opening.approved", after: { ...pieces, balance: entered } };
@@ -94,12 +101,9 @@ async function assertAllEntered(
   }
 }
 
-async function openBranch(tx: Tx, id: number): Promise<void> {
-  onlyRow(
-    await tx
-      .update(branches)
-      .set({ stage: "working" })
-      .where(and(eq(branches.id, id), eq(branches.stage, "handover")))
-      .returning({ id: branches.id }),
-  );
+/** حاله قبل النقل. حفظ الفرع لا يغيّرها ما دامت له دفعة، فغير ذلك خطأ عندنا */
+async function oldStageOf(tx: Tx, branchId: number): Promise<BranchStage> {
+  const { stage } = onlyRow(await tx.select().from(branches).where(eq(branches.id, branchId)));
+  if (!usesOldSystem(stage)) throw new Error(`branch ${branchId} is ${stage}, so nothing moves`);
+  return stage;
 }

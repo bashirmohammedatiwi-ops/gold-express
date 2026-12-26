@@ -9,6 +9,7 @@ import {
   type OpeningRowShown,
   type OpeningSummary,
   type openingRowsQuery,
+  usesOldSystem,
 } from "@dahab/shared";
 import { and, asc, desc, eq, gt, isNotNull, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -100,13 +101,17 @@ export class Openings {
 
   start(actor: Actor, branchId: number, meta: RequestMeta): Promise<Opening> {
     return this.#db.asActor(actor, async (tx) => {
-      const [branch] = await tx
-        .select()
-        .from(branches)
-        .where(and(eq(branches.id, branchId), branchesInScope(actor)));
+      // يقفله، فلا تتغير حاله وهي تبدأ
+      const [branch] = await elevated(tx, () =>
+        tx
+          .select()
+          .from(branches)
+          .where(and(eq(branches.id, branchId), branchesInScope(actor)))
+          .for("share"),
+      );
       if (!branch?.isActive) throw invalidField("branchId", "الفرع غير موجود أو متوقف");
-      if (branch.stage !== "handover") {
-        throw invalidField("branchId", "هذا الفرع يعمل على الجديد. النقل لفرع «يستلم ويسلّم فقط»");
+      if (!usesOldSystem(branch.stage)) {
+        throw invalidField("branchId", "هذا الفرع لا يعمل على النظام القديم، فلا شيء يُنقل منه");
       }
       const { id } = await elevated(tx, async () => {
         const [row] = await tx

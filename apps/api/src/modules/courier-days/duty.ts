@@ -100,6 +100,7 @@ export async function holdDesk(tx: Tx, { id, role, branchId }: Actor): Promise<v
 const HOLDS_CASH = {
   courier_cash: "عليه نقد لم يُعدّ. أقفل نقده أولاً",
   cash_box: "في صندوقه نقد. يسلّمه لزميل، أو يورّده أولاً",
+  old_cash: "عنده نقد من النظام القديم. يُضم إلى صندوقه أولاً",
   cash_in_transit: "باسمه نقد في الطريق. ينتظر وصوله أولاً",
 } as const;
 

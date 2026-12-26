@@ -18,7 +18,7 @@ import {
 const NAJAF = 1;
 const [A, B, C] = [11, 12, 13];
 const CASHIER = "cashier";
-const box = { branchId: NAJAF, userId: CASHIER };
+const box = { account: "cash_box", branchId: NAJAF, userId: CASHIER } as const;
 
 /** مجموع كل حساب بعد القيود، بلا ما بقي صفراً */
 function sums(entries: PostedLines[]): Partial<Record<AccountKind, number>> {
@@ -56,6 +56,10 @@ describe("حالات تبويب «نقل البيانات»", () => {
   });
 
   test("ن3: صندوق زائد", () => {
+    const drawer = { ...box, account: "old_cash" } as const;
+    expect(sums(openingBox(drawer, 1_530_000, 1_500_000))).toEqual({
+      ...{ old_cash: 1_530_000, customer_deposit: 30_000, opening_balance: 1_500_000 },
+    });
     expect(sums(openingBox(box, 1_530_000, 1_500_000))).toEqual({
       cash_box: 1_530_000,
       customer_deposit: 30_000,

@@ -19,6 +19,7 @@ import type {
   MerchantAdvance,
   MerchantBalance,
   MerchantEarlyPay,
+  OldCash,
   Payable,
   Payout,
   PayoutDetail,
@@ -137,6 +138,10 @@ export const boxWitnessQuery = queryOptions({
   queryKey: ["box-checks", "witness"],
   queryFn: () => api<BoxCheck[]>("/box-witness"),
   ...LIVE,
+});
+export const oldCashQuery = queryOptions({
+  queryKey: ["box-checks", "old-cash"],
+  queryFn: () => api<OldCash[]>("/old-cash"),
 });
 export const boxFlagsQuery = (filters: Filters) => listQuery<BoxFlag>("box-flags", filters);
 export const boxMovesQuery = (filters: Filters) => listQuery<BoxMove>("box-moves", filters);

@@ -3,6 +3,7 @@
  * الإدارة، ثم تدخل الدفتر والشحنات دفعة واحدة. والملفات تُحذف بعد مدتها لأن فيها هواتف زبائن.
  */
 import {
+  BRANCH_STAGES,
   OPENING_CALL_RESULTS,
   OPENING_FILE_KINDS,
   OPENING_SCAN_RESULTS,
@@ -66,6 +67,8 @@ export const openings = pgTable(
     approvedAt: instant("approved_at"),
     /** ما كتبته الدفعة في «أرصدة افتتاحية» للفرع. يعيد الفحص الليلي مقارنته */
     balance: amount("balance"),
+    /** حال الفرع قبلها، ليعود إليها إذا أُلغيت */
+    stageBefore: text("stage_before", { enum: BRANCH_STAGES }),
     cancelledBy: uuid("cancelled_by").references(() => users.id),
     cancelledAt: instant("cancelled_at"),
     cancelReason: text("cancel_reason"),
@@ -78,6 +81,7 @@ export const openings = pgTable(
       sql`(${t.status} <> 'signed' or ${t.signedAt} is not null)
         and (${t.status} not in ('draft', 'signed') or ${t.approvedAt} is null)
         and (${t.approvedAt} is null) = (${t.balance} is null)
+        and (${t.approvedAt} is null) = (${t.stageBefore} is null)
         and (${t.status} = 'cancelled') = (${t.cancelledAt} is not null)`,
     ),
   ],

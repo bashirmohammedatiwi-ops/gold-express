@@ -8,11 +8,12 @@ import {
   type branchCreateBody,
   type branchUpdateBody,
   GOVERNORATES,
+  usesOldSystem,
 } from "@dahab/shared";
-import { asc, eq, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { branches, regions, shipments, users } from "../../db/schema/index.ts";
+import { branches, openings, regions, shipments, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { invalidField, notFound } from "../../lib/errors.ts";
@@ -35,6 +36,7 @@ async function assertRegionOpen(tx: Tx, id: number | null): Promise<void> {
  */
 async function assertStageMoves(tx: Tx, { id, stage }: BranchRow, next = stage): Promise<void> {
   if (next === stage) return;
+  if (!usesOldSystem(next)) await assertNotMoving(tx, id);
   const isForward = BRANCH_STAGES.indexOf(next) > BRANCH_STAGES.indexOf(stage);
   if (isForward && !(stage === "handover" && next === "working")) return;
   const [used] = await tx
@@ -49,6 +51,13 @@ async function assertStageMoves(tx: Tx, { id, stage }: BranchRow, next = stage):
       ? "ينتقل هذا الفرع كاملاً بدفعة نقل توافق عليها الإدارة. قبلها يعمل مع القديم"
       : `بدأ العمل في هذا الفرع، فلا يعود إلى «${BRANCH_STAGE_LABELS[next as BranchStage]}»`,
   );
+}
+
+/** دفعة بدأت تُنقل بها أرصدته، فلا يُعلن قبلها أنه ترك القديم */
+async function assertNotMoving(tx: Tx, branchId: number): Promise<void> {
+  const live = and(eq(openings.branchId, branchId), inArray(openings.status, ["draft", "signed"]));
+  if ((await tx.$count(openings, live)) === 0) return;
+  throw invalidField("stage", "له دفعة نقل لم تنتهِ. أكملها أو احذفها أولاً");
 }
 
 async function regionName(tx: Tx, id: number | null): Promise<string | null> {

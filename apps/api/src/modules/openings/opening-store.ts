@@ -1,7 +1,7 @@
 /** دفعة النقل نفسها: من يراها، وقفلها قبل تغييرها، وما يمحوه التغيير */
 import { and, eq, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { branches, openingFiles, openings } from "../../db/schema/index.ts";
+import { branches, merchantDues, openingFiles, openings } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import { inBranches } from "../../lib/scope.ts";
@@ -66,6 +66,22 @@ export async function matchersOf(tx: Tx, { id, figuresBy }: OpeningRecord): Prom
   );
   return [...rows.map(({ by }) => by), ...(figuresBy === null ? [] : [figuresBy])];
 }
+
+/** دفعة وافقت عليها الإدارة: متى دخلت، وكيف كان فرعها قبلها */
+export type Approved = OpeningRecord & {
+  approvedAt: Date;
+  stageBefore: NonNullable<OpeningRecord["stageBefore"]>;
+};
+/** سطور الدفعة تحمل فرعها ووقت دخولها نفسه */
+export const isDueOf = ({ branchId, approvedAt }: Approved) =>
+  and(
+    eq(merchantDues.kind, "opening"),
+    eq(merchantDues.branchId, branchId),
+    eq(merchantDues.cashAt, approvedAt),
+  );
+/** برقمها ولحظتها لا بنوع القيد: زيادة الصندوق قيد من نوع آخر */
+export const isEntryOf = ({ id, branchId, approvedAt }: Approved) =>
+  sql`e.branch_id = ${branchId} and e.document_id = ${id} and e.at = ${approvedAt.toISOString()}`;
 
 /** الدفعة تُعرف باسم فرعها، في السجل وفي رؤوس ملفاتها */
 export async function labelOf(tx: Tx, { id, branchId }: Pick<OpeningRecord, "id" | "branchId">) {

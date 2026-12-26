@@ -1,10 +1,10 @@
 /**
  * الرجوع عن نقل وافقت عليه الإدارة: قيد معاكس لكل قيد، وشحناته تُلغى، والفرع يعود كما كان.
- * لا يصح إلا قبل أول عملية، فيُقفل ما دخل بالدفعة أولاً ثم يُفحص: من سبقنا يظهر أثره، ومن بعدنا ينتظر.
+ * متى يصح في opening-untouched.ts، فيُقفل ما دخل بالدفعة أولاً ثم يُفحص: من سبقنا يظهر أثره، ومن بعدنا ينتظر.
  */
 import type { Opening } from "@dahab/shared";
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
-import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
 import {
   branches,
   cases,
@@ -21,12 +21,20 @@ import { closeCase } from "../cases/case-file.ts";
 import { relieve } from "../charges/charge-debt.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import type { OpeningRecord } from "./opening-rows.ts";
-import { labelOf, lockOpening, oneAtATime, openingFor, saveOpening } from "./opening-store.ts";
+import {
+  type Approved,
+  isDueOf,
+  isEntryOf,
+  labelOf,
+  lockOpening,
+  oneAtATime,
+  openingFor,
+  saveOpening,
+} from "./opening-store.ts";
+import { assertUntouched } from "./opening-untouched.ts";
 import { viewOpening } from "./openings.service.ts";
 
 const REASON = "دفعة نقل ملغاة";
-
-type Approved = OpeningRecord & { approvedAt: Date };
 
 export class OpeningCancel {
   readonly #db: Db;
@@ -41,10 +49,11 @@ export class OpeningCancel {
       await openingFor(tx, actor, id);
       await oneAtATime(tx);
       const row = await lockOpening(tx, id);
-      if (row.status !== "approved" || row.approvedAt === null) {
+      if (row.status !== "approved" || row.approvedAt === null || row.stageBefore === null) {
         throw new AppError(409, "not_approved", "تُلغى الدفعة بعد الموافقة عليها. قبلها احذفها");
       }
-      const opening = { ...row, approvedAt: row.approvedAt };
+      const { approvedAt, stageBefore } = row;
+      const opening = { ...row, approvedAt, stageBefore };
       await elevated(tx, async () => {
         const merchantIds = await lockAll(tx, opening);
         await assertUntouched(tx, opening, merchantIds);
@@ -54,7 +63,7 @@ export class OpeningCancel {
         await cancelShipments(tx, opening, actor, reason);
         await tx
           .update(branches)
-          .set({ stage: "handover" })
+          .set({ stage: stageBefore })
           .where(eq(branches.id, opening.branchId));
       });
       await saveOpening(tx, id, {
@@ -73,7 +82,13 @@ export class OpeningCancel {
 const isFromIt = ({ id }: OpeningRecord) =>
   sql`${shipments.id} in (select shipment_id from moved_shipments where opening_id = ${id})`;
 
-/** بالترتيب نفسه في كل مكان: الشحنات، ثم مال التجار، ثم الفرع، فلا يُضاف له شيء ونحن نفحص */
+const isCaseOf = ({ id }: OpeningRecord) =>
+  or(
+    eq(cases.openingId, id),
+    sql`${cases.shipmentId} in (select shipment_id from moved_shipments where opening_id = ${id})`,
+  );
+
+/** بالترتيب نفسه في كل مكان: الشحنات، ثم مال التجار، ثم القضايا، ثم الفرع، فلا يُضاف له شيء ونحن نفحص */
 async function lockAll(tx: Tx, opening: Approved): Promise<number[]> {
   await tx
     .select({ id: shipments.id })
@@ -87,66 +102,14 @@ async function lockAll(tx: Tx, opening: Approved): Promise<number[]> {
     .where(isDueOf(opening))
     .orderBy(asc(merchantDues.merchantId));
   for (const { id } of owed) await lockMerchantMoney(tx, id);
+  await tx
+    .select({ id: cases.id })
+    .from(cases)
+    .where(isCaseOf(opening))
+    .orderBy(asc(cases.id))
+    .for("update");
   await tx.select().from(branches).where(eq(branches.id, opening.branchId)).for("update");
   return owed.map(({ id }) => id);
-}
-
-/** سطور الدفعة تحمل فرعها ووقت دخولها نفسه */
-const isDueOf = ({ branchId, approvedAt }: Approved) =>
-  and(
-    eq(merchantDues.kind, "opening"),
-    eq(merchantDues.branchId, branchId),
-    eq(merchantDues.cashAt, approvedAt),
-  );
-
-/** برقمها ولحظتها لا بنوع القيد: زيادة الصندوق قيد من نوع آخر */
-const isEntryOf = ({ id, branchId, approvedAt }: Approved) =>
-  sql`e.branch_id = ${branchId} and e.document_id = ${id} and e.at = ${approvedAt.toISOString()}`;
-
-/** ما لا يغير شيئاً دخل بالدفعة: دخول وخروج، وتنزيل، وحسابات الموظفين، وجواب التاجر عن كشفه */
-const HARMLESS = "^(auth|export|opening|user|team|courier\\.setup|agreement|customer)";
-
-async function assertUntouched(tx: Tx, opening: Approved, merchantIds: number[]): Promise<void> {
-  const { id, branchId } = opening;
-  const since = sql`${opening.approvedAt.toISOString()}::timestamptz`;
-  const his = sql`any(${sql.param(merchantIds)}::int[])`;
-  const { rows } = await tx.execute<{ what: string | null }>(sql`
-    with moved as materialized (
-      select shipment_id as id from moved_shipments where opening_id = ${id}
-    ), events as materialized (
-      select e.id, e.shipment_id from shipment_events e join moved m on m.id = e.shipment_id
-      where e.at >= ${since}
-    ), entries as materialized (
-      select max(e.id) as last from ledger_entries e where ${isEntryOf(opening)}
-    )
-    select case
-      when (select count(*) from events) > (select count(*) from moved)
-        then 'تغيّرت شحنة من الدفعة'
-      when exists (select 1 from merchant_dues where ${isDueOf(opening)}
-        and (payout_id is not null or paid_at is not null or void_at is not null))
-        then 'طلب تاجر ماله أو استلمه'
-      when exists (select 1 from ledger_entries e where e.branch_id = ${branchId}
-          and e.id > (select coalesce(last, 0) from entries) and e.at >= ${since})
-        or exists (select 1 from ledger_lines l join accounts a on a.id = l.account_id
-          where a.merchant_id = ${his} and l.at >= ${since}
-            and l.entry_id > (select coalesce(last, 0) from entries))
-        then 'تحرك مال في الفرع أو عند أحد تجاره'
-      when exists (select 1 from shipment_events e where e.branch_id = ${branchId}
-          and e.at > ${since} and e.id > (select coalesce(max(id), 0) from events))
-        then 'عمل الفرع على شحنة بعد الفتح'
-      when exists (select 1 from audit_log l where l.at > ${since} and l.action !~ ${HARMLESS}
-          and (l.branch_id = ${branchId} or l.merchant_id = ${his}
-            or l.entity_id = any(array(select s.number from shipments s join moved m on m.id = s.id))))
-        then 'تغيّر شيء في الفرع أو عند أحد تجاره'
-      when exists (select 1 from opening_moves where opening_id = ${id} and status = 'done')
-        then 'أُضيفت شحنة أو صُحح رصيد بعد النقل'
-      when exists (select 1 from shipment_changes c join moved m on m.id = c.shipment_id)
-        then 'طُلب تغيير شحنة من الدفعة'
-    end as what`);
-  const { what } = onlyRow(rows);
-  if (what === null) return;
-  const text = `بدأ العمل بعد النقل، فلا يُلغى: ${what}. كل خطأ يُصحح وحده`;
-  throw new AppError(409, "work_started", text);
 }
 
 async function reverseMoney(tx: Tx, opening: Approved, actor: Actor, reason: string) {
@@ -176,16 +139,7 @@ async function closeAll(tx: Tx, opening: Approved, actor: Actor, reason: string)
   const open = await tx
     .select({ id: cases.id, merchantId: cases.merchantId })
     .from(cases)
-    .where(
-      and(
-        isNull(cases.closedAt),
-        or(
-          eq(cases.openingId, opening.id),
-          sql`${cases.shipmentId} in (select shipment_id from moved_shipments
-            where opening_id = ${opening.id})`,
-        ),
-      ),
-    )
+    .where(and(isNull(cases.closedAt), isCaseOf(opening)))
     .orderBy(asc(cases.id));
   for (const row of open) {
     await closeCase(tx, row, { outcome: "move_cancelled", actor, note: reason });

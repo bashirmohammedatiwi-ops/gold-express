@@ -7,7 +7,7 @@ import {
   cashLineQuery,
   cashStopSchema,
 } from "@dahab/shared";
-import { and, asc, desc, eq, isNotNull, isNull, ne, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { accounts, users } from "../../db/schema/index.ts";
@@ -35,7 +35,8 @@ const sentSince = sql<Date | null>`least(
 const STOPS: Record<CashStopCode, { where: SQL | undefined; since: SQL<Date | null> }> = {
   couriers: { where: eq(accounts.kind, "courier_cash"), since: heldSince },
   branches: {
-    where: and(eq(accounts.kind, "cash_box"), isNotNull(accounts.branchId)),
+    // نقد القديم في درج وحده، ويُعرض مع صندوق صاحبه
+    where: and(inArray(accounts.kind, ["cash_box", "old_cash"]), isNotNull(accounts.branchId)),
     since: sql`null::timestamptz`,
   },
   on_the_way: { where: eq(accounts.kind, "cash_in_transit"), since: sentSince },
@@ -90,15 +91,16 @@ async function stopOf(
       userId: users.id,
       name: users.fullName,
       branchName: branchNameOf(users.branchId).as("branch_name"),
-      amount: accounts.balance,
+      amount: sql<number>`sum(${accounts.balance})`.mapWith(Number).as("amount"),
       since: since.as("since"),
       // مجموع المحطة كلها، لا ما ظهر منها فقط
-      sum: sql<number>`sum(${accounts.balance}) over ()`.mapWith(Number).as("sum"),
+      sum: sql<number>`sum(sum(${accounts.balance})) over ()`.mapWith(Number).as("sum"),
       count: sql<number>`count(*) over ()`.mapWith(Number).as("count"),
     })
     .from(accounts)
     .innerJoin(users, eq(users.id, accounts.userId))
     .where(held)
+    .groupBy(users.id, accounts.userId)
     .as("holders");
   const rows = await tx
     .select()

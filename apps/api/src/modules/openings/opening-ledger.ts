@@ -1,5 +1,6 @@
 /** دخول أرصدة الدفعة: لكل تاجر سطوره وقيده، ولكل صندوق ومندوب ودين قيده وقضيته. يرجع ما صار للفرع */
 import {
+  type BranchStage,
   openingBox,
   openingCourier,
   openingDebt,
@@ -25,6 +26,7 @@ interface Entering {
   opening: OpeningRecord;
   actor: Actor;
   at: Date;
+  stageBefore: BranchStage;
 }
 type Post = (posted: PostedLines, note?: string) => Promise<void>;
 
@@ -108,11 +110,13 @@ const sumOf = (dues: MovedDue[]) => dues.reduce((sum, { row }) => sum + row.fiel
 
 async function enterCash(
   tx: Tx,
-  { opening, actor }: Entering,
+  { opening, actor, stageBefore }: Entering,
   counts: OpeningState["counts"],
   post: Post,
 ): Promise<void> {
   const { branchId, id: openingId } = opening;
+  // من يعمل بالنظامين في صندوقه نقد الجديد، فالقديم في درج وحده حتى يُعرف أن النقل ثبت
+  const drawer = stageBefore === "alongside" ? "old_cash" : "cash_box";
   for (const { userId, userName, isCourier, counted, booked, commission } of counts) {
     if (booked === null) throw new Error(`opening ${openingId} has a box with no old figure`);
     const about = {
@@ -129,7 +133,8 @@ async function enterCash(
       continue;
     }
     if (counted === null) throw new Error(`opening ${openingId} has a box nobody counted`);
-    for (const entry of openingBox({ branchId, userId }, counted, booked)) await post(entry);
+    const box = { account: drawer, branchId, userId } as const;
+    for (const entry of openingBox(box, counted, booked)) await post(entry);
     const note = "فرق بين العدّ ليلة النقل والدفتر القديم";
     await openCashCase(tx, { ...about, difference: counted - booked, note });
   }

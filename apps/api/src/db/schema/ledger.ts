@@ -48,7 +48,10 @@ export const accounts = pgTable(
     index("accounts_merchant_idx").on(t.merchantId).where(sql`${t.merchantId} is not null`),
     index("accounts_branch_idx").on(t.branchId, t.kind),
     // لا يخرج من صندوق ما ليس فيه
-    check("accounts_box_not_negative", sql`${t.kind} <> 'cash_box' or ${t.balance} >= 0`),
+    check(
+      "accounts_box_not_negative",
+      sql`${t.kind} not in ('cash_box', 'old_cash') or ${t.balance} >= 0`,
+    ),
   ],
 );
 

@@ -4,14 +4,7 @@
  */
 
 import type { Permission } from "./access.ts";
-import {
-  type Box,
-  boxLine,
-  type Line,
-  type OpeningWait,
-  type PostedLines,
-  surplusOf,
-} from "./money.ts";
+import type { Box, Line, OpeningWait, PostedLines } from "./money.ts";
 
 /** لكل من له يد في نقل فرع: يرى الدفعة وكشوف تجارها */
 export const OPENING_STAFF: [Permission, ...Permission[]] = [
@@ -36,17 +29,30 @@ const opening = (lines: Line[]): PostedLines => ({
 export const openingDue = (branchId: number, merchantId: number, net: number): PostedLines =>
   opening([{ account: "merchant_due", merchantId, change: net }, against(branchId, -net)]);
 
+/** صندوقه، أو درج القديم وحده في فرع يعمل بالنظامين */
+export interface OpeningDrawer extends Box {
+  account: "cash_box" | "old_cash";
+}
 /** المعدود يدخل الصندوق. وفرقه عن الدفتر القديم باسم صاحبه، أو أمانة حتى يُعرف صاحبها */
-export function openingBox(box: Box, counted: number, booked: number): PostedLines[] {
+export function openingBox(box: OpeningDrawer, counted: number, booked: number): PostedLines[] {
   const { branchId, userId } = box;
   const entries = [
     opening([
-      boxLine(box, Math.min(counted, booked)),
+      { ...box, change: Math.min(counted, booked) },
       { account: "difference", userId, change: Math.max(0, booked - counted) },
       against(branchId, booked),
     ]),
   ];
-  if (counted > booked) entries.push(surplusOf(branchId, box, counted - booked));
+  const surplus = counted - booked;
+  if (surplus > 0) {
+    entries.push({
+      kind: "surplus",
+      lines: [
+        { ...box, change: surplus },
+        { account: "customer_deposit", branchId, change: surplus },
+      ],
+    });
+  }
   return entries.filter(({ lines }) => lines.length > 0);
 }
 

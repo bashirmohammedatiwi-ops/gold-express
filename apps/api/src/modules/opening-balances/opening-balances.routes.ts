@@ -3,6 +3,8 @@ import {
   caseOpeningSchema,
   idParam,
   OPENING_STAFF,
+  oldCashParam,
+  oldCashSchema,
   openingAnswerBody,
   openingConfirmBody,
   openingConsentBody,
@@ -23,12 +25,13 @@ import { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
-import type { App, Module } from "../../http/module.ts";
+import { type App, done, type Module, ok } from "../../http/module.ts";
 import { invalidField } from "../../lib/errors.ts";
 import { sendPapers } from "../openings/papers/send-papers.ts";
 import { CaseOpenings } from "./case-opening.service.ts";
 import { OpeningDecisions } from "./decisions.service.ts";
 import { OpeningMoves } from "./moves.service.ts";
+import { OldCashService } from "./old-cash.service.ts";
 import { openingBalanceExports } from "./opening-balances.exports.ts";
 import { OwnOpeningService } from "./own-opening.service.ts";
 import type { SentPaper } from "./signed-papers.ts";
@@ -46,6 +49,8 @@ export const openingBalancesModule: Module = {
     statementRoutes(app, db, statements);
     moveRoutes(app, moves);
     openingBalanceExports(app, exporter, { statements, moves }, OPENING_STAFF);
+
+    oldCashRoutes(app, new OldCashService(db));
 
     const files = new CaseOpenings(db);
     app.get(
@@ -197,6 +202,23 @@ function moveRoutes(app: App, moves: OpeningMoves): void {
     async (request) => {
       const { params, body } = request;
       return moves.refuse(actorOf(request), params.id, body.reason, metaOf(request));
+    },
+  );
+}
+
+function oldCashRoutes(app: App, drawers: OldCashService): void {
+  const onRequest = allow("cash.receive", "cash.approve");
+  app.get(
+    "/api/old-cash",
+    { onRequest, schema: { response: { 200: z.array(oldCashSchema) } } },
+    async (request) => drawers.list(actorOf(request)),
+  );
+  app.post(
+    "/api/old-cash/:ownerId/merge",
+    { onRequest, schema: { params: oldCashParam, response: { 200: ok } } },
+    async (request) => {
+      await drawers.merge(actorOf(request), request.params.ownerId, metaOf(request));
+      return done;
     },
   );
 }

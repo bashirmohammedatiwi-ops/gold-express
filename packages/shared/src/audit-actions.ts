@@ -73,6 +73,7 @@ export const AUDIT_ACTIONS = {
   "cash.flagged": "أشّر على حركة نقد",
   "cash.flag_explained": "وضّح حركة نقد",
   "cash.flag_cleared": "أغلق ملاحظة على حركة نقد",
+  "cash.old_merged": "ضم نقد القديم إلى الصندوق",
   "cash.day_closed": "أقفل يوم الفرع",
   "cash.courier_absent": "سجّل انقطاع مندوب",
   "expense.requested": "سجّل مصروفاً",

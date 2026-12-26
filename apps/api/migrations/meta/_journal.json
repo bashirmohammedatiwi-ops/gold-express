@@ -610,6 +610,13 @@
       "when": 1798327747966,
       "tag": "0086_parcel_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798329034594,
+      "tag": "0087_old_cash",
+      "breakpoints": true
     }
   ]
 }

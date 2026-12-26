@@ -9,6 +9,7 @@ import { BoxesToWitness } from "@/features/cash/absent-box";
 import { BoxMoves } from "@/features/cash/box-moves";
 import { FlagsPanel } from "@/features/cash/flags-panel";
 import { MoneyTabs } from "@/features/cash/money-tabs";
+import { OldCashPanel } from "@/features/cash/old-cash";
 import { OwnBox } from "@/features/cash/own-box";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
@@ -40,6 +41,7 @@ export default function BoxPage() {
       {can(me, "cash.receive") && query.data && (
         <OwnBox open={mine.find(({ closedAt }) => closedAt === null)} last={mine[0]} />
       )}
+      {(can(me, "cash.receive") || can(me, "cash.approve")) && <OldCashPanel />}
       <BoxesToWitness />
       {branchId !== null && <FlagsPanel branchId={branchId} />}
       <Panel>

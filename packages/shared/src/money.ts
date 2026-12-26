@@ -17,6 +17,8 @@ export const ACCOUNTS = {
   courier_cash: { label: "ذمة المندوب", side: "debit", owner: "user" },
   courier_commission: { label: "عمولة مستحقة", side: "credit", owner: "user" },
   cash_box: { label: "صندوق", side: "debit", owner: "box" },
+  /** نقد القديم في فرع يعمل بالنظامين، حتى يُضم إلى صندوق صاحبه */
+  old_cash: { label: "نقد النظام القديم", side: "debit", owner: "box" },
   bank: { label: "مصرف أو محفظة", side: "debit", owner: "company" },
   cash_in_transit: { label: "نقد في الطريق", side: "debit", owner: "user" },
   /** ما بقي على التجار من سلفهم. منفصل عن مستحقهم */
@@ -99,6 +101,7 @@ export const ENTRY_KINDS = {
   opening_cancelled: "إلغاء دفعة نقل",
   opening_corrected: "تصحيح رصيد افتتاحي",
   old_branch_cash: "نقد من عمل النظام القديم",
+  old_cash_merged: "ضُم نقد القديم إلى الصندوق",
 } as const;
 export type EntryKind = keyof typeof ENTRY_KINDS;
 export const ENTRY_KIND_CODES = Object.keys(ENTRY_KINDS) as [EntryKind, ...EntryKind[]];

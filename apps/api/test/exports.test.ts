@@ -118,6 +118,7 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/old-cash": "من عنده نقد قديم لم يُضم بعد، ويزول بعد أول إقفال. ومبلغه في ملف cash-line",
   "/api/pickup-checks": "تنتظر المدير دقائق والمندوب واقف، ثم تبقى في صفحة الشحنة",
   "/api/courier-reports": "تنتظر رداً الآن وتزول به، وكل بلاغ في سجل قضيته في ملف case",
   "/api/shipments/{number}/pickup-checks": "جزء من صفحة الشحنة، وفيه صورة",
