@@ -8,8 +8,9 @@ import {
   type OwnTicketStepBody,
   ownProblemOf,
   type ownTicketListQuery,
+  REPORTS_PER_DAY,
 } from "@dahab/shared";
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { shipments, ticketEvents, tickets } from "../../db/schema/index.ts";
@@ -64,12 +65,17 @@ export class OwnTicketsService {
       if (!now || !mayReport(now, body.problem)) {
         throw forbidden("هذه المشكلة يبلّغ عنها صاحب الحساب أو من فُتحت له");
       }
+      // بلاغاته واحداً بعد آخر، فالطلب المعاد في اللحظة نفسها يجد الأول
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext('own_reports'), ${member.id}::int)`,
+      );
       const report = await readReport(tx, member, body);
       const { topic } = ownProblemOf(body.problem);
       const sent = await sentAs(tx, member, body.requestId);
       if (sent) return { isNew: true, ticket: await find(tx, member, sent) };
       const same = await sameOpen(tx, member, topic, report);
       if (same) return { isNew: false, ticket: await find(tx, member, same) };
+      await assertNotFlooding(tx, member);
       const opened = await openFor(tx, member, body, report);
       if (!opened) {
         throw new AppError(409, "request_reused", "وصلنا هذا الطلب. افتح طلباتك لتراه");
@@ -148,6 +154,19 @@ async function sentAs(tx: Tx, member: Member, requestId: string): Promise<number
     .from(tickets)
     .where(and(eq(tickets.requestId, requestId), eq(tickets.openedByMember, member.id)));
   return row?.id;
+}
+
+async function assertNotFlooding(tx: Tx, member: Member): Promise<void> {
+  const today = and(
+    eq(tickets.openedByMember, member.id),
+    gt(tickets.openedAt, sql`now() - interval '24 hours'`),
+  );
+  if ((await tx.$count(tickets, today)) < REPORTS_PER_DAY) return;
+  throw new AppError(
+    429,
+    "many_reports",
+    `أرسلت ${REPORTS_PER_DAY} بلاغاً اليوم. اكتب الجديد داخل طلب مفتوح، أو اتصل بنا`,
+  );
 }
 
 const shipmentIdOf = async (tx: Tx, number: string): Promise<number> => {

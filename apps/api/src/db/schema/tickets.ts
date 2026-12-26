@@ -96,6 +96,9 @@ export const tickets = pgTable(
       .where(sql`${t.causeCaseId} is null`),
     index("tickets_cause_idx").on(t.causeCaseId).where(sql`${t.causeCaseId} is not null`),
     index("tickets_merchant_idx").on(t.merchantId, t.id).where(sql`${t.asker} = 'merchant'`),
+    index("tickets_member_idx")
+      .on(t.openedByMember, t.openedAt)
+      .where(sql`${t.openedByMember} is not null`),
     index("tickets_shipment_idx").on(t.shipmentId).where(sql`${t.shipmentId} is not null`),
     index("tickets_case_idx").on(t.caseId).where(sql`${t.caseId} is not null`),
     check(

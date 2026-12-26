@@ -1,0 +1,1 @@
+CREATE INDEX "tickets_member_idx" ON "tickets" USING btree ("opened_by_member","created_at") WHERE "tickets"."opened_by_member" is not null;

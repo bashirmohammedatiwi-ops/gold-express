@@ -102,6 +102,9 @@ export const PERSONAL_TOPICS = [
   "account",
 ] as const satisfies readonly TicketTopic[];
 
+/** بلاغات الموظف الواحد خلال 24 ساعة. أبعد من عمل يوم، ويكفي ليمنع إغراق الدعم */
+export const REPORTS_PER_DAY = 20;
+
 /** بعد هذه المدة يُنظر في المطالبة في الإدارة، ولا تُرفض وحدها */
 export const CLAIM_DAYS = 30;
 export const RETURN_CLAIM_HOURS = 48;

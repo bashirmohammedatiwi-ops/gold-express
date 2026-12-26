@@ -281,6 +281,13 @@
       "when": 1798258611076,
       "tag": "0039_customer_history",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798259258333,
+      "tag": "0040_ticket_member_index",
+      "breakpoints": true
     }
   ]
 }

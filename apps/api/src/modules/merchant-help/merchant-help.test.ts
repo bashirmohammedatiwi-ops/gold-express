@@ -116,6 +116,24 @@ describe("يبلّغ عن مشكلة", () => {
     expect(await ticketsOf(owner)).toHaveLength(1);
   });
 
+  test("الطلب نفسه ثلاث مرات في اللحظة نفسها يعيد الطلب المسجل", async () => {
+    const body = problem({ problem: "late", number: await shipped() });
+    const sent = await Promise.all(
+      Array.from({ length: 3 }, () => owner.must<OwnProblemSent>("POST", "tickets", body)),
+    );
+    expect(new Set(sent.map(({ ticket }) => ticket.id)).size).toBe(1);
+  });
+
+  test("20 بلاغاً للموظف في اليوم، وما بعدها يُكتب في طلب مفتوح", async () => {
+    const complain = () => refused(owner, { problem: "person", text: "تأخر الرد" });
+    const first = await report(owner, { problem: "person", text: "تأخر الرد" });
+    for (let sent = 1; sent < 20; sent++) expect(await complain()).toBe(200);
+    expect(await complain()).toBe(429);
+    await step(owner, first.ticket.id, { step: "answer", note: "ما زلت أنتظر" });
+    await w.owner.query("update tickets set created_at = created_at - interval '25 hours'");
+    expect(await complain()).toBe(200);
+  });
+
   test("التالفة مطالبة: تُفتح قضيتها في اللحظة نفسها، ونوعها حسب اتجاهها", async () => {
     const going = await shipped();
     const { ticket } = await report(owner, { problem: "damaged", number: going, text: "مكسورة" });
