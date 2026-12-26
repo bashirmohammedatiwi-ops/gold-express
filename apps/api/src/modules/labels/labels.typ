@@ -13,6 +13,19 @@
   block(above: 0mm, below: 0mm, text(13pt, value))
 }
 
+/// النص كله إذا وسعه المكان، وإلا ما يسعه منه وبعده نقاط
+#let fitting(name, value, width, height) = {
+  let fits(text) = measure(fact(name, text), width: width).height <= height
+  if fits(value) { return fact(name, value) }
+  let letters = value.clusters()
+  let (low, high) = (0, letters.len())
+  while high - low > 1 {
+    let middle = calc.quo(low + high, 2)
+    if fits(letters.slice(0, middle).join() + "…") { low = middle } else { high = middle }
+  }
+  if low > 0 { fact(name, letters.slice(0, low).join() + "…") }
+}
+
 #let label(it) = grid(
   rows: (auto, auto, auto, 1fr, auto),
   row-gutter: 3mm,
@@ -32,12 +45,18 @@
   block(height: 100%, clip: true, grid(
     columns: (1fr, 28mm),
     column-gutter: 3mm,
-    {
-      fact("إلى", [#it.recipient #ltr(it.phone)])
-      fact("العنوان", it.address)
-      fact("من", it.from)
-      if it.notes != none { fact("ملاحظة", it.notes) }
-    },
+    layout(place => {
+      let known = {
+        fact("إلى", [#it.recipient #ltr(it.phone)])
+        fitting("العنوان", it.address, place.width, 30mm)
+        fact("من", it.from)
+      }
+      known
+      if it.notes != none {
+        let left = place.height - measure(known, width: place.width).height - 4mm
+        fitting("ملاحظة", it.notes, place.width, left)
+      }
+    }),
     drawing(it.qr, width: 28mm),
   )),
   block(width: 100%, stroke: (top: 0.3mm), inset: (top: 2mm), text(10pt)[
