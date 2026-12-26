@@ -458,7 +458,7 @@ describe("كل فرع يرى شحناته", () => {
     );
   });
 
-  test("القاعدة تعزل وحدها: فرع آخر، وتاجر، وشريك، واتصال بلا نطاق", async () => {
+  test("القاعدة تعزل وحدها: فرع آخر، ومن لا دور له، واتصال بلا نطاق", async () => {
     const { number } = await create();
     const actor = (place: Partial<Actor>, role = "branch_manager"): Actor =>
       actorOf(role, basraCourierPerson.id, {
@@ -474,8 +474,10 @@ describe("كل فرع يرى شحناته", () => {
     expect((await seen(actor({ branchId: w.basra.id }))).numbers).toContain(number);
     expect((await seen(actor({}))).numbers).not.toContain(number);
     const nothing = { numbers: [], events: 0 };
-    expect(await seen(actor({ branchId: w.najaf.id }, "merchant"))).toEqual(nothing);
-    expect(await seen(actor({ scope: "company", branchId: null }, "partner"))).toEqual(nothing);
+    const removed = { role: "removed" };
+    expect(await seen({ ...actor({ branchId: w.najaf.id }), ...removed })).toEqual(nothing);
+    const company = actor({ scope: "company", branchId: null }, "hq_admin");
+    expect(await seen({ ...company, ...removed })).toEqual(nothing);
     await expect(w.owner.query("delete from shipment_events")).rejects.toThrow(/append-only/);
   });
 
@@ -512,6 +514,28 @@ describe("كل فرع يرى شحناته", () => {
     expect(await has("status=new")).toBe(true);
     expect(await has("status=delivered")).toBe(false);
     expect(await has(`atBranchId=${w.basra.id}`)).toBe(false);
+  });
+
+  test("قائمة الفرع: كل ما يمر به مرة واحدة، من أي باب", async () => {
+    const inside = await create({ areaId: najafArea, governorate: "najaf" });
+    const passing = await create();
+    const coming = await create();
+    const elsewhere = await create();
+    const put = (number: string, column: string) =>
+      w.owner.query(`update shipments set ${column} = $1 where number = $2`, [w.mosul.id, number]);
+    await put(passing.number, "current_branch_id");
+    await put(coming.number, "next_branch_id");
+    const seen = await find(mosulManager, "status=new");
+    expect(seen).toEqual(expect.arrayContaining([passing.number, coming.number]));
+    expect(seen).not.toContain(elsewhere.number);
+    // مصدرها ووجهتها ومكانها فرع واحد
+    const mine = await find(najafManager, `branchId=${w.najaf.id}`);
+    expect(mine.filter((number) => number === inside.number)).toHaveLength(1);
+    expect(mine.slice(0, 4)).toEqual(
+      [elsewhere, coming, passing, inside].map(({ number }) => number),
+    );
+    expect(await find(admin, `atBranchId=${w.mosul.id}`)).toContain(passing.number);
+    expect(await find(admin, `regionId=${w.north.id}`)).toContain(passing.number);
   });
 
   test("ملف التاجر يجمع شحناته، ولا يفتحه فرع آخر", async () => {

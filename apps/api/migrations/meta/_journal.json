@@ -561,6 +561,13 @@
       "when": 1798320865975,
       "tag": "0079_staff_roles_only",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798321131658,
+      "tag": "0080_shipments_by_place",
+      "breakpoints": true
     }
   ]
 }

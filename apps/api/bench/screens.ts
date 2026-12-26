@@ -40,6 +40,8 @@ export async function measureScreens() {
   await measure("رحلات الفرع", PAGE, manager, ["/api/trips?branchId=100"]);
   await measure("آخر الشحنات، كل الشركة", PAGE, company, ["/api/shipments"]);
   await measure("آخر الشحنات، فرع واحد", PAGE, manager, ["/api/shipments"]);
+  // لا شحنة له بعد، فلا نمر على شحنات الشركة كلها لنعرف ذلك
+  await measure("آخر الشحنات، فرع جديد", PAGE, company, ["/api/shipments?branchId=999999"]);
   await measure("المتأخرة، كل الشركة", PAGE, company, ["/api/shipments?late=true"]);
   await measure("في المخزن، فرع واحد", PAGE, manager, ["/api/shipments?status=at_warehouse"]);
   await measure(

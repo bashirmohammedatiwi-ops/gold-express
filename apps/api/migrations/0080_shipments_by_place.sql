@@ -1,0 +1,2 @@
+CREATE INDEX "shipments_current_idx" ON "shipments" USING btree ("current_branch_id","id");--> statement-breakpoint
+CREATE INDEX "shipments_next_idx" ON "shipments" USING btree ("next_branch_id","id") WHERE "shipments"."next_branch_id" is not null;

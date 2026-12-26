@@ -1,14 +1,6 @@
 /** قراءة الشحنات: البحث والملف والهاتف */
-import {
-  isShipmentNumber,
-  normalizeCode,
-  normalizeIraqiMobile,
-  type Shipment,
-  type ShipmentList,
-  type shipmentListQuery,
-  toLatinDigits,
-} from "@dahab/shared";
-import { and, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import type { Shipment, ShipmentList, shipmentListQuery } from "@dahab/shared";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
@@ -16,76 +8,9 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import {
-  branchIdsOfRegion,
-  escapeLike,
-  IS_LATE,
-  IS_OPEN,
-  shipmentsInScope,
-} from "../../lib/scope.ts";
+import { shipmentsInScope } from "../../lib/scope.ts";
+import { FILTERED_DEPTH, latestAt, matching, placesOf, wanted } from "./shipment-paths.ts";
 import { summaryFor, toSummary, viewShipment } from "./shipment-view.ts";
-
-/** مع فلتر آخر قد تسقط أحدث الشحنات، فنأخذ من كل طريق أكثر مما يُعرض */
-const FILTERED_DEPTH = 500;
-
-/** كم نأخذ من كل طريق بحث، وقبل أي شحنة */
-interface Slice {
-  depth: number;
-  before: number | undefined;
-}
-const latestFirst = ({ depth, before }: Slice, id: SQL) => ({
-  where: before === undefined ? sql`true` : sql`${id} < ${before}`,
-  end: sql`order by ${id} desc limit ${depth}`,
-});
-
-/**
- * كل طريق بحث له فهرسه، ونجمعها بـ union بدل or،
- * لأن or يدفع القاعدة أحياناً إلى المرور على ملايين الشحنات.
- */
-function matching(actor: Actor, q: string, slice: Slice): SQL {
-  const text = toLatinDigits(q);
-  const compact = text.replace(/[\s-]/g, "");
-  const phone = normalizeIraqiMobile(q);
-  const paths = [
-    sql`select id from shipments where reference = ${text}`,
-    sql`select id from shipments where old_number = ${normalizeCode(q)}`,
-  ];
-  if (isShipmentNumber(compact)) {
-    paths.push(sql`select id from shipments where number = ${compact}`);
-  }
-  if (phone) {
-    const { where, end } = latestFirst(slice, sql`id`);
-    for (const column of [sql`recipient_phone`, sql`recipient_phone2`]) {
-      paths.push(sql`(select id from shipments where ${column} = ${phone} and ${where} ${end})`);
-    }
-  }
-  if (!/^\d+$/.test(compact) && text.length >= 2) {
-    paths.push(...ofMerchantNamed(actor, `%${escapeLike(text)}%`, slice));
-  }
-  return sql`(${sql.join(paths, sql` union `)})`;
-}
-
-/**
- * آخر شحنات كل تاجر يطابق اسمه. لمن نطاقه أضيق من الشركة نبدأ من فروعه،
- * وإلا مررنا على كل شحنات التاجر في الفروع الأخرى بحثاً عن القليل الذي يراه.
- */
-function ofMerchantNamed(actor: Actor, name: string, slice: Slice): SQL[] {
-  const { where: inSlice, end } = latestFirst(slice, sql`s.id`);
-  const latest = (merchantIds: SQL, where: SQL) => sql`select recent.id
-    from (${merchantIds}) as m(id)
-    cross join lateral (select s.id from shipments s
-      where s.merchant_id = m.id and ${where} and ${inSlice} ${end}) recent`;
-  const named = sql`select * from merchant_ids_named(${name})`;
-  if (actor.scope === "company") return [latest(named, sql`true`)];
-  const mine = sql`select id from merchants where name ilike ${name} order by id desc limit 100`;
-  const branchIds = sql`any ((select app_branch_ids())::integer[])`;
-  return [
-    latest(mine, sql`s.origin_branch_id = ${branchIds}`),
-    latest(named, sql`s.destination_branch_id = ${branchIds}`),
-    sql`select id from shipments where current_branch_id = ${branchIds} and ${IS_OPEN}
-      and merchant_id in (${named})`,
-  ];
-}
 
 export class ShipmentReader {
   readonly #db: Db;
@@ -101,39 +26,19 @@ export class ShipmentReader {
   ): Promise<ShipmentList> {
     return this.#db.asActor(actor, async (tx) => {
       const { q, cursor, ...filters } = query;
-      const conditions: (SQL | undefined)[] = [shipmentsInScope(actor)];
-      if (q) {
-        const isFiltered = Object.values(filters).some((value) => value !== undefined);
-        const depth = isFiltered ? Math.max(FILTERED_DEPTH, size + 1) : size + 1;
-        conditions.push(inArray(shipments.id, matching(actor, q, { depth, before: cursor })));
-      }
-      if (query.status) conditions.push(eq(shipments.status, query.status));
-      if (query.direction) conditions.push(eq(shipments.direction, query.direction));
-      if (query.merchantId) conditions.push(eq(shipments.merchantId, query.merchantId));
-      if (query.needsArea) conditions.push(isNull(shipments.areaId));
-      if (query.offHours) conditions.push(isNotNull(shipments.offHoursAt));
-      if (query.branchId) {
-        conditions.push(
-          or(
-            eq(shipments.originBranchId, query.branchId),
-            eq(shipments.destinationBranchId, query.branchId),
-          ),
-        );
-      }
-      if (query.atBranchId) conditions.push(eq(shipments.currentBranchId, query.atBranchId));
-      if (query.regionId) {
-        conditions.push(inArray(shipments.currentBranchId, branchIdsOfRegion(query.regionId)));
-      }
-      if (query.stationId) conditions.push(eq(shipments.stationId, query.stationId));
-      if (query.courierId) conditions.push(eq(shipments.holderUserId, query.courierId));
-      if (query.late) conditions.push(IS_LATE);
+      const conditions = [shipmentsInScope(actor), ...wanted(filters)];
       if (cursor) conditions.push(lt(shipments.id, cursor));
+      const where = and(...conditions);
+      const isFiltered = Object.values(filters).some((value) => value !== undefined);
+      const depth = q && isFiltered ? Math.max(FILTERED_DEPTH, size + 1) : size + 1;
+      const slice = { depth, before: cursor };
+      const ids = q ? matching(actor, q, slice) : latestAt(placesOf(actor, filters), where, slice);
 
       const rows = await tx
         .select({ id: shipments.id, ...summaryFor(actor) })
         .from(shipments)
         .leftJoin(areas, eq(areas.id, shipments.areaId))
-        .where(and(...conditions))
+        .where(and(where, ids && inArray(shipments.id, ids)))
         .orderBy(desc(shipments.id))
         .limit(size + 1);
       const page = pageOf(rows, (row) => row.id, size);

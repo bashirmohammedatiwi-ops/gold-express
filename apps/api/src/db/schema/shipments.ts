@@ -196,6 +196,8 @@ export const shipments = pgTable(
     index("shipments_status_idx").on(t.status, t.id),
     index("shipments_origin_idx").on(t.originBranchId, t.id),
     index("shipments_destination_idx").on(t.destinationBranchId, t.id),
+    index("shipments_current_idx").on(t.currentBranchId, t.id),
+    index("shipments_next_idx").on(t.nextBranchId, t.id).where(sql`${t.nextBranchId} is not null`),
     // البحث باسم التاجر في فرع الوجهة
     index("shipments_destination_merchant_idx").on(t.destinationBranchId, t.merchantId, t.id),
     index("shipments_holder_idx").on(t.holderUserId).where(sql`${t.holderUserId} is not null`),
