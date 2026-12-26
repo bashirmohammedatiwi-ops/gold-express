@@ -43,6 +43,29 @@ final class ConnectionTest extends ShopTestCase {
 		$this->assertSame( 5000, Fees::fee( 'basra', 'العشار' ) );
 	}
 
+	public function test_a_shop_without_iraq_can_deliver_there_at_once(): void {
+		foreach ( \WC_Shipping_Zones::get_zones() as $zone ) {
+			\WC_Shipping_Zones::delete_zone( $zone['zone_id'] );
+		}
+		Connection::open( self::KEY );
+		Connection::open( self::KEY );
+		$zones = array_values( \WC_Shipping_Zones::get_zones() );
+		$this->assertCount( 1, $zones );
+		$this->assertSame( array( 'dahab_express' ), array_column( $zones[0]['shipping_methods'], 'id' ) );
+
+		// من رتب توصيله بنفسه يبقى كما رتبه.
+		$zone = new \WC_Shipping_Zone( $zones[0]['zone_id'] );
+		foreach ( $zone->get_shipping_methods() as $method ) {
+			$zone->delete_shipping_method( $method->get_instance_id() );
+		}
+		$zone->clear_locations();
+		$zone->add_location( 'IQ:BASRA', 'state' );
+		$zone->save();
+		Connection::open( self::KEY );
+		$this->assertCount( 1, \WC_Shipping_Zones::get_zones() );
+		$this->assertSame( array(), ( new \WC_Shipping_Zone( $zones[0]['zone_id'] ) )->get_shipping_methods() );
+	}
+
 	public function test_a_wrong_key_changes_nothing(): void {
 		$this->server->refuse( 'GET account', 401, 'bad_key' );
 		$page = $this->save_page( array( 'key' => self::OTHER ) );

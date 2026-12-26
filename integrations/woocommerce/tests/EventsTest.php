@@ -137,11 +137,9 @@ final class EventsTest extends ShopTestCase {
 
 	public function test_a_shop_without_https_asks_by_itself(): void {
 		$this->assertSame( self::SECRET, Connection::secret() );
-		update_option( 'home', 'http://localhost:8090' );
-		$this->server->calls = array();
+		$this->server->refuse( 'PUT webhook', 422, 'invalid_url' );
 		Connection::open( self::KEY );
 		$this->assertSame( '', Connection::secret() );
-		$this->assertSame( array(), $this->server->sent( 'PUT', 'webhook' ) );
 		$this->assertSame( 401, $this->tell( $this->event( 10, 'shipment.delivered' ), 'whsec_' ) );
 	}
 }

@@ -80,18 +80,15 @@ final class Connection {
 		}
 		self::save( array_intersect_key( $account, array_flip( array( 'name', 'mode', 'stores' ) ) ) );
 		self::listen( $api );
+		ShippingMethod::offer();
 	}
 
-	/** متجر على جهاز صاحبه، أو بلا https، لا تصله الإشعارات: نسأل عنها كل خمس دقائق. */
+	/** متجر على جهاز صاحبه، أو بلا https، يرفض السيرفر عنوانه: نسأل نحن كل خمس دقائق. */
 	private static function listen( Api $api ): void {
-		$secret = '';
-		$url    = Events::url();
-		if ( 'https' === wp_parse_url( $url, PHP_URL_SCHEME ) ) {
-			try {
-				$secret = $api->call( 'PUT', 'webhook', array( 'url' => $url ) )['secret'];
-			} catch ( ApiError ) {
-				$secret = '';
-			}
+		try {
+			$secret = $api->call( 'PUT', 'webhook', array( 'url' => Events::url() ) )['secret'];
+		} catch ( ApiError ) {
+			$secret = '';
 		}
 		self::save(
 			array(

@@ -45,6 +45,23 @@ final class ShippingMethod extends \WC_Shipping_Method {
 		);
 	}
 
+	/** متجر لا يوصل إلى العراق بعد تُضاف له المنطقة وطريقتنا. وما رتبه صاحبه بنفسه لا يُمس. */
+	public static function offer(): void {
+		foreach ( \WC_Shipping_Zones::get_zones() as $zone ) {
+			foreach ( $zone['zone_locations'] as $known ) {
+				// محافظة منه تُكتب IQ:BAGHDAD.
+				if ( str_starts_with( $known->code, Provinces::COUNTRY ) ) {
+					return;
+				}
+			}
+		}
+		$zone = new \WC_Shipping_Zone();
+		$zone->set_zone_name( __( 'Iraq', 'dahab-express' ) );
+		$zone->add_location( Provinces::COUNTRY, 'country' );
+		$zone->save();
+		$zone->add_shipping_method( self::ID );
+	}
+
 	/** @param array<string, mixed> $package السلة وعنوانها. */
 	public function calculate_shipping( $package = array() ): void {
 		$to       = $package['destination'];
