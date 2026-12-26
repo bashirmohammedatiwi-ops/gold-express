@@ -3,6 +3,7 @@ import {
   type closeSessionBody,
   isoDayOf,
   type MissingItem,
+  normalizeCode,
   type ParcelChoice,
   type ScanResult,
   type ScanSession,
@@ -17,7 +18,6 @@ import { bags, scanSessions, scans, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { PAGE } from "../../lib/page.ts";
-import { normalizeCode } from "../../lib/parcel-code.ts";
 import { CourierDaysService } from "../courier-days/courier-days.service.ts";
 import { sendReturns } from "../handovers/handover-file.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";

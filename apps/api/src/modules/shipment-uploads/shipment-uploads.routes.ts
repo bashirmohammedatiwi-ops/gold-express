@@ -22,7 +22,6 @@ import { deleteOldUploads, ShipmentUploads } from "./shipment-uploads.service.ts
 import { UploadCreator } from "./upload-creator.ts";
 
 const HOUR = 3_600_000;
-const FILE_TYPE = "application/octet-stream";
 
 export const shipmentUploadsModule: Module = {
   name: "shipment-uploads",
@@ -31,10 +30,6 @@ export const shipmentUploadsModule: Module = {
     const creator = new UploadCreator(db, new OwnShipmentsWriter(db, events, trackingBase(config)));
     background.add({ name: "old_uploads", everyMs: HOUR, run: () => deleteOldUploads(db) });
     uploadExports(app, memberExporter, uploads);
-    // الحد العام صغير، ومسار الرفع وحده يقبل حجم الملف
-    app.addContentTypeParser(FILE_TYPE, { parseAs: "buffer" }, (_request, body, done) =>
-      done(null, body),
-    );
     const onRequest = allowMember("shipments.create");
 
     app.post(

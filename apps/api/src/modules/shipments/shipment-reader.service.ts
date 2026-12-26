@@ -1,6 +1,7 @@
 /** قراءة الشحنات: البحث والملف والهاتف */
 import {
   isShipmentNumber,
+  normalizeCode,
   normalizeIraqiMobile,
   type Shipment,
   type ShipmentList,
@@ -15,7 +16,6 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { normalizeCode } from "../../lib/parcel-code.ts";
 import {
   branchIdsOfRegion,
   escapeLike,

@@ -35,6 +35,12 @@ export function createServer(config: Config) {
             },
           },
   }).withTypeProvider<ZodTypeProvider>();
+  // ملف جدول كما هو. الحد العام صغير، ومسار الرفع وحده يقبل حجمه
+  app.addContentTypeParser(
+    "application/octet-stream",
+    { parseAs: "buffer" },
+    (_request, body, done) => done(null, body),
+  );
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   return app;

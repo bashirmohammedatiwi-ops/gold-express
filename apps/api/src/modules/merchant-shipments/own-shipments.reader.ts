@@ -1,6 +1,7 @@
 /** قراءة التاجر لشحناته: الأقسام والبحث والأعداد */
 import {
   isShipmentNumber,
+  normalizeCode,
   normalizeIraqiMobile,
   type OwnShipment,
   type OwnShipmentCounts,
@@ -15,7 +16,6 @@ import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { normalizeCode } from "../../lib/parcel-code.ts";
 import { escapeLike, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
 import {
   IS_COMING_BACK,

@@ -1,5 +1,11 @@
 /** كشف العد من جهتنا: المندوب يعد عند التاجر، والمخزن يخرج الرواجع ويتابعها حتى تُؤكد */
-import { can, type Handover, type packingCheckBody, type valueCheckBody } from "@dahab/shared";
+import {
+  can,
+  type Handover,
+  normalizeCode,
+  type packingCheckBody,
+  type valueCheckBody,
+} from "@dahab/shared";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
@@ -7,7 +13,6 @@ import { handovers, pickups } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, notFound } from "../../lib/errors.ts";
-import { normalizeCode } from "../../lib/parcel-code.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { findParcel } from "../scans/find-parcel.ts";
 import { courierAt, type OperationsService } from "../shipments/operations.service.ts";

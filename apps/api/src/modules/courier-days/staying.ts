@@ -1,11 +1,16 @@
 /** ما يبقى مع المندوب بعد يومه: يمسحه بهاتفه، ثم يعدّه الشاهد ويؤكده */
-import { mustReturn, overKeepLimit, RETURN_REASONS, shipmentValue } from "@dahab/shared";
+import {
+  mustReturn,
+  normalizeCode,
+  overKeepLimit,
+  RETURN_REASONS,
+  shipmentValue,
+} from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
-import { normalizeCode } from "../../lib/parcel-code.ts";
 import { findParcel } from "../scans/find-parcel.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import {

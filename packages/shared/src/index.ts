@@ -99,6 +99,7 @@ export * from "./money.ts";
 export * from "./notes.ts";
 export * from "./opening.ts";
 export * from "./operations.ts";
+export * from "./parcel-code.ts";
 export * from "./partners.ts";
 export * from "./phone.ts";
 export * from "./photos.ts";
