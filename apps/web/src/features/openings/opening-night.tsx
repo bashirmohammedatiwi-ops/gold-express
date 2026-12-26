@@ -76,7 +76,10 @@ function Night({ opening }: { opening: Opening }) {
   return (
     <div className="lap grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex min-w-0 flex-col gap-5 xl:sticky xl:top-5 xl:order-last">
-        <StepsPanel opening={opening} places={placesOf(seesFiles, isOffice, opening.calls.length > 0)} />
+        <StepsPanel
+          opening={opening}
+          places={placesOf(seesFiles, isOffice, opening.calls.length > 0)}
+        />
         {removedBefore && (
           <Notice tone="warn">
             قبل هذه حُذفت دفعة للفرع نفسه بعد أن دخلت أرقام الإدارة. حذفها {removedBefore.byName}،{" "}

@@ -1,0 +1,129 @@
+"use client";
+
+import { can, type Overview } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Eye,
+  Headset,
+  LifeBuoy,
+  type LucideIcon,
+  Route,
+  ShieldAlert,
+  Warehouse,
+} from "lucide-react";
+import Link from "next/link";
+import { Dot, type DotTone, IconTile } from "@/components/ui";
+import { formatNumber } from "@/lib/format";
+import { ledgerChecksQuery } from "@/lib/money-queries";
+import { useMe } from "@/lib/queries";
+import { caseCountsQuery, followUpBoardQuery, ticketCountsQuery } from "@/lib/work-queries";
+
+interface Board {
+  name: string;
+  icon: LucideIcon;
+  href: string;
+  value: string;
+  unit?: string;
+  /** أهم ما يقال عنه الآن */
+  tone: DotTone;
+  note: string;
+}
+
+/** لوحة كل قسم على مستوى الشركة: كم فيه الآن، وهل تأخر منه شيء. وتُفتح من هنا */
+export function SectionBoards({ data, branchId }: { data: Overview; branchId: string }) {
+  const boards = useBoards(data, branchId);
+  return (
+    <section aria-labelledby="boards" className="grid gap-3">
+      <h2 id="boards" className="text-lg">
+        لوحات الأقسام
+      </h2>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {boards.map(({ name, icon, href, value, unit, tone, note }) => (
+          <li key={name}>
+            <Link href={href} className="flex items-center gap-3.5 card p-4 hover:border-link">
+              <IconTile icon={icon} tone="brand" />
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold">{name}</span>
+                <span className="flex items-baseline gap-2">
+                  <span className="figure text-xl">{value}</span>
+                  {unit && <span className="text-xs">{unit}</span>}
+                </span>
+                <span className="flex items-center gap-1.5 text-xs text-muted">
+                  <Dot tone={tone} />
+                  {note}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** متأخر بالأحمر مع عدده، وإلا فلا تأخير */
+const lateness = (count: number, late: string, none: string): Pick<Board, "tone" | "note"> =>
+  count > 0
+    ? { tone: "bad", note: `${late}: ${formatNumber(count)}` }
+    : { tone: "good", note: none };
+
+function useBoards({ now }: Overview, branchId: string): Board[] {
+  const me = useMe();
+  const isWhole = branchId === "" && me.scope === "company";
+  const at = branchId && `?branchId=${branchId}`;
+  const tasks = useQuery({
+    ...followUpBoardQuery(branchId),
+    enabled: can(me, "shipments.follow_up"),
+  }).data;
+  const cases = useQuery(caseCountsQuery(branchId)).data;
+  const tickets = useQuery({
+    ...ticketCountsQuery(branchId),
+    enabled: can(me, "tickets.work") || can(me, "audit.read"),
+  }).data;
+  const nights = useQuery({ ...ledgerChecksQuery, enabled: isWhole && can(me, "money.read") }).data;
+  const boards: (Board | false | undefined)[] = [
+    tasks && {
+      ...{ name: "المتابعة", icon: Headset, href: `/follow-ups${at}` },
+      value: formatNumber(tasks.waiting),
+      unit: "مهام تنتظر",
+      ...lateness(tasks.untaken, "لم يأخذها أحد", "كلها بيد موظف"),
+    },
+    cases && {
+      ...{ name: "حل المشاكل", icon: ShieldAlert, href: `/cases${at}` },
+      value: formatNumber(openIn(cases.views)),
+      unit: "قضايا مفتوحة",
+      ...lateness(cases.late, "تجاوزت موعدها", "كلها في موعدها"),
+    },
+    tickets && {
+      ...{ name: "دعم التجار والزبائن", icon: LifeBuoy, href: `/tickets${at}` },
+      value: formatNumber(tickets.views.open),
+      unit: "طلبات تنتظرنا",
+      ...lateness(tickets.late, "تجاوزت موعدها", "كلها في موعدها"),
+    },
+    {
+      ...{
+        name: "المخزن",
+        icon: Warehouse,
+        href: `/shipments?status=at_warehouse${branchId && `&atBranchId=${branchId}`}`,
+      },
+      value: formatNumber(now.atWarehouse),
+      unit: "شحنات في المخازن",
+      ...lateness(now.late, "بلا حركة منذ يوم", "لا شحنة متأخرة"),
+    },
+    {
+      ...{ name: "التوزيع", icon: Route, href: `/dispatch${at}` },
+      value: formatNumber(now.outForDelivery),
+      unit: "شحنات خرجت للتوصيل",
+      ...{ tone: "brand", note: "افتح توزيع كل فرع" },
+    },
+    nights?.[0] && {
+      ...{ name: "التدقيق", icon: Eye, href: "/ledger-checks" },
+      value: nights[0].failures === 0 ? "القيود متوازنة" : "خلل في القيود",
+      ...lateness(nights[0].failures, "فحوص لم تنجح", "في فحص الليلة الماضية"),
+    },
+  ];
+  return boards.filter((board) => !!board);
+}
+
+const openIn = ({ closed: _, ...open }: Record<string, number>): number =>
+  Object.values(open).reduce((sum, count) => sum + count, 0);

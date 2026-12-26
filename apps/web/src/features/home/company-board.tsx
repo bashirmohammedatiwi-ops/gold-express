@@ -1,6 +1,6 @@
 "use client";
 
-import type { Overview } from "@dahab/shared";
+import { can, type Overview } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { NamedOptions } from "@/components/choices";
@@ -9,11 +9,13 @@ import { Badge, FilterDate, FilterSelect, ListState, Panel, PanelTitle } from "@
 import { useFilters } from "@/lib/filters";
 import { formatDay, formatNumber, isoDate } from "@/lib/format";
 import { branchesQuery, overviewQuery, regionsQuery, useMe } from "@/lib/queries";
+import { CashPanel } from "./cash-panel";
 import { DayTable } from "./day-table";
 import { DecisionList } from "./decision-list";
 import { useDecisions } from "./decisions";
 import { NeedyBranches } from "./needy-branches";
 import { RegionFigures } from "./region-figures";
+import { SectionBoards } from "./section-boards";
 import { type HomeFilters, StageStrip } from "./stage-strip";
 import { WeekChart } from "./week-chart";
 
@@ -94,6 +96,9 @@ function Board({
   isToday: boolean;
 }) {
   const decisions = useDecisions(data, filters.branchId);
+  // أرقام «الآن» هذه للشركة أو لفرع، لا لإقليم اختير ولا ليوم مضى
+  const isNow = isToday && !filters.regionId;
+  const seesCash = can(useMe(), "money.read") && isNow;
   return (
     <>
       <div className="grid items-start gap-6 xl:grid-cols-[1.7fr_1fr]">
@@ -107,10 +112,14 @@ function Board({
           >
             تحتاج قرارك
           </PanelTitle>
-          <DecisionList items={decisions} />
+          <DecisionList items={decisions} withGold />
         </Panel>
-        <DayTable data={data} isToday={isToday} />
+        <div className="grid gap-6">
+          {seesCash && <CashPanel branchId={filters.branchId} />}
+          <DayTable data={data} isToday={isToday} />
+        </div>
       </div>
+      {isNow && <SectionBoards data={data} branchId={filters.branchId} />}
       <div
         className={clsx(
           "grid items-start gap-6",

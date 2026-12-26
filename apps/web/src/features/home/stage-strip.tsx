@@ -71,7 +71,7 @@ export function StageStrip({
               key={key}
               // الجذر يقرّب الأحجام، فتبقى أصغر مرحلة مقروءة
               style={{ flexGrow: Math.sqrt(now[key]) + Math.sqrt(open) * 0.35 + 1 }}
-              className="min-w-0 basis-0"
+              className="min-w-0 basis-0 xl:min-w-fit"
             >
               <Link
                 href={`/shipments?status=${status}${inPlace}`}
@@ -83,11 +83,14 @@ export function StageStrip({
                   waiting ? "bg-gold text-[#12163a]" : "bg-white/15 hover:bg-white/25",
                 )}
               >
-                <span className="flex items-center gap-2 font-semibold whitespace-nowrap">
+                <span className="flex items-center gap-2 font-semibold xl:whitespace-nowrap">
                   <Icon aria-hidden className="size-4.5 shrink-0" />
                   {label}
                 </span>
-                <span className="figure text-xl lg:text-3xl">{formatNumber(now[key])}</span>
+                <span className="flex items-baseline gap-2">
+                  <span className="figure text-xl lg:text-3xl">{formatNumber(now[key])}</span>
+                  {open > 0 && <span className="text-xs">{formatShare(now[key] / open)}</span>}
+                </span>
               </Link>
             </li>
           );
