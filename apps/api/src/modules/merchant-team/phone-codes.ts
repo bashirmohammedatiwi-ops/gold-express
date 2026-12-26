@@ -8,33 +8,11 @@ import type { App } from "../../http/module.ts";
 import { fingerprint } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { createMessages, type Messages } from "../../lib/messages.ts";
-import { forgiveAttempt, reserveAttempt, tooMany } from "../auth/throttle.ts";
-
-export type CodePurpose = (typeof phoneCodes.$inferSelect)["purpose"];
+import { forgiveAttempt } from "../auth/throttle.ts";
+import { type CodePurpose, countCode, countTry, wrongKey } from "./code-limits.ts";
 
 const LIFE_MINUTES = 10;
 const MOST_TRIES = 5;
-/** في ربع ساعة. الرسالة تكلف مالاً، وكثرتها تزعج صاحب الرقم */
-const MOST_PER_PHONE = 5;
-const MOST_PER_ADDRESS = 30;
-const DAY_MINUTES = 24 * 60;
-/**
- * في اليوم للرقم الواحد. كل غرض وحده: من لا يعرف كلمة السر يستنفد رموز اختيارها فقط،
- * ويبقى صاحب الرقم يدخل ويدير حسابه.
- */
-const MOST_PER_DAY: Record<CodePurpose, number> = {
-  password: 10,
-  device: 10,
-  owner_action: 20,
-  shipment_change: 20,
-  amount_change: 20,
-};
-/** محاولات خاطئة في اليوم على الرقم، مهما تبدلت رموزه */
-const MOST_WRONG_PER_DAY = 15;
-
-const dayIsOver = () =>
-  new AppError(429, "day_limit", "وصل هذا الرقم حد اليوم من الرموز. حاول غداً أو تواصل معنا");
-
 const TEXTS: Record<CodePurpose, string> = {
   password: "رمز اختيار كلمة السر",
   device: "رمز الدخول من جهاز جديد",
@@ -65,13 +43,8 @@ export class PhoneCodes {
   /** يُحسب على الرقم وعلى العنوان، ولو لم يكن للرقم حساب، فلا يعرف السائل الفرق */
   async reserve(phone: string, purpose: CodePurpose, ip: string): Promise<void> {
     this.#messages.assertOn();
-    const [byPhone, byAddress, today] = await this.#db.asSystem(async (tx) => [
-      await reserveAttempt(tx, `code:${purpose}:${phone}`),
-      await reserveAttempt(tx, `code:address:${ip}`),
-      await reserveAttempt(tx, `code:day:${purpose}:${phone}`, DAY_MINUTES),
-    ]);
-    if (byPhone > MOST_PER_PHONE || byAddress > MOST_PER_ADDRESS) throw tooMany();
-    if (today > MOST_PER_DAY[purpose]) throw dayIsOver();
+    const assertAllowed = await this.#db.asSystem((tx) => countCode(tx, phone, purpose, ip));
+    assertAllowed();
   }
 
   /** about ما يخصه الرمز، كرقم الشحنة. يُكتب في الرسالة، ولا يصلح الرمز لغيره */
@@ -115,21 +88,20 @@ export class PhoneCodes {
 
   /** يُحسب قبل فحصه وفي معاملة وحده، فلا تنفع المحاولات المتوازية ولا يمحوها رفض الطلب */
   async assertRight(phone: string, purpose: CodePurpose, code: string, about = ""): Promise<void> {
-    const wrongKey = `code:wrong:${purpose}:${phone}`;
-    const { wrong, row } = await this.#db.asSystem(async (tx) => {
-      const wrong = await reserveAttempt(tx, wrongKey, DAY_MINUTES);
+    const { assertAllowed, row } = await this.#db.asSystem(async (tx) => {
+      const assertAllowed = await countTry(tx, phone, purpose);
       const [row] = await tx
         .update(phoneCodes)
         .set({ tries: sql`${phoneCodes.tries} + 1` })
         .where(and(isFor(phone, purpose), lt(phoneCodes.tries, MOST_TRIES)))
         .returning();
-      return { wrong, row };
+      return { assertAllowed, row };
     });
-    if (wrong > MOST_WRONG_PER_DAY) throw dayIsOver();
+    assertAllowed();
     if (row?.codeHash !== this.#hash(phone, code, about)) {
       throw invalidField("code", "الرمز غير صحيح أو انتهى وقته. اطلب رمزاً جديداً");
     }
-    await this.#db.asSystem((tx) => forgiveAttempt(tx, wrongKey));
+    await this.#db.asSystem((tx) => forgiveAttempt(tx, wrongKey(purpose, phone)));
   }
 
   /** مع الفعل نفسه في معاملته: إذا رُفض الفعل بقي الرمز، وإذا تم لا يُستعمل ثانية */

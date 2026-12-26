@@ -99,6 +99,12 @@ export const teamMemberSchema = z.object({
   canManage: z.boolean(),
 });
 export type TeamMember = z.infer<typeof teamMemberSchema>;
+/** كما يراه موظفنا */
+export const merchantMemberSchema = teamMemberSchema.extend({
+  /** وصل رقمه حد اليوم، فلا يصله رمز حتى يفتحه الدعم أو يأتي الغد */
+  codesBlocked: z.boolean(),
+});
+export type MerchantMember = z.infer<typeof merchantMemberSchema>;
 export const teamSchema = z.object({
   members: z.array(teamMemberSchema),
   /** ما يستطيع القارئ أن يعطيه، ومن أي متاجر */
@@ -142,4 +148,5 @@ export const phoneClashSchema = z.object({
 });
 export type PhoneClash = z.infer<typeof phoneClashSchema>;
 /** من طلب الإيقاف وكيف تأكدنا منه */
-export const supportStopBody = z.object({ note: text(300, 3) });
+/** سبب ما نفعله في فريق التاجر، وكيف عرفنا أنه صاحبه */
+export const supportNoteBody = z.object({ note: text(300, 3) });

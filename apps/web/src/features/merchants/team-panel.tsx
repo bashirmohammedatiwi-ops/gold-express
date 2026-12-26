@@ -1,6 +1,6 @@
 "use client";
 
-import { can, JOBS, type MerchantFile, type TeamMember } from "@dahab/shared";
+import { can, JOBS, type MerchantFile, type MerchantMember } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
@@ -9,13 +9,13 @@ import { DownloadButton } from "@/features/downloads/download-button";
 import { formatMoment } from "@/lib/format";
 import { merchantTeamQuery, useMe } from "@/lib/queries";
 
-const STATES: Record<TeamMember["state"], [Tone, string]> = {
+const STATES: Record<MerchantMember["state"], [Tone, string]> = {
   active: ["good", "يعمل"],
   invited: ["warn", "لم يدخل بعد"],
   invite_ended: ["neutral", "انتهت دعوته"],
   stopped: ["bad", "موقوف"],
 };
-const STOPPED_BY: Record<NonNullable<TeamMember["stopReason"]>, string> = {
+const STOPPED_BY: Record<NonNullable<MerchantMember["stopReason"]>, string> = {
   team: "أوقفه التاجر",
   support: "أوقفناه بطلب التاجر",
   idle: "لم يدخل 60 يوماً",
@@ -25,7 +25,8 @@ const STOPPED_BY: Record<NonNullable<TeamMember["stopReason"]>, string> = {
 export function TeamPanel({ merchant }: { merchant: MerchantFile }) {
   const mayStop = can(useMe(), "merchant_teams.stop");
   const query = useQuery(merchantTeamQuery(merchant.id));
-  const [stopping, setStopping] = useState<TeamMember>();
+  const [stopping, setStopping] = useState<MerchantMember>();
+  const [opening, setOpening] = useState<MerchantMember>();
   const members = query.data ?? [];
   return (
     <Panel>
@@ -43,6 +44,7 @@ export function TeamPanel({ merchant }: { merchant: MerchantFile }) {
                   ? () => setStopping(member)
                   : undefined
               }
+              onOpenCodes={mayStop && member.codesBlocked ? () => setOpening(member) : undefined}
             />
           ))}
         </Table>
@@ -58,11 +60,29 @@ export function TeamPanel({ merchant }: { merchant: MerchantFile }) {
           onClose={() => setStopping(undefined)}
         />
       )}
+      {opening && (
+        <NoteDialog
+          path={`/merchants/${merchant.id}/team/${opening.id}/codes`}
+          title={`فتح رموز ${opening.fullName}`}
+          description="وصل رقمه حد اليوم من الرموز. بعد الفتح يطلب رمزاً جديداً من هاتفه، ولا يقرؤه لأحد."
+          label="كيف تأكدت أنه صاحب الرقم؟"
+          action="افتح الرموز"
+          onClose={() => setOpening(undefined)}
+        />
+      )}
     </Panel>
   );
 }
 
-function MemberRow({ member, onStop }: { member: TeamMember; onStop: (() => void) | undefined }) {
+function MemberRow({
+  member,
+  onStop,
+  onOpenCodes,
+}: {
+  member: MerchantMember;
+  onStop: (() => void) | undefined;
+  onOpenCodes: (() => void) | undefined;
+}) {
   const [tone, state] = STATES[member.state];
   return (
     <tr>
@@ -86,8 +106,16 @@ function MemberRow({ member, onStop }: { member: TeamMember; onStop: (() => void
         {member.stopReason && (
           <span className="block text-xs text-muted">{STOPPED_BY[member.stopReason]}</span>
         )}
+        {member.codesBlocked && (
+          <span className="block text-xs text-bad">توقفت عنه الرموز اليوم</span>
+        )}
       </td>
       <td className="text-end">
+        {onOpenCodes && (
+          <Button variant="quiet" onClick={onOpenCodes}>
+            افتح الرموز
+          </Button>
+        )}
         {onStop && (
           <Button variant="quiet" aria-label={`إيقاف ${member.fullName}`} onClick={onStop}>
             إيقاف

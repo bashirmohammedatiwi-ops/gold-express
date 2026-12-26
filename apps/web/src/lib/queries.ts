@@ -11,6 +11,7 @@ import type {
   Me,
   MerchantFile,
   MerchantList,
+  MerchantMember,
   Overview,
   PhoneClash,
   Price,
@@ -25,7 +26,6 @@ import type {
   Shipment,
   ShipmentList,
   Station,
-  TeamMember,
   UserList,
 } from "@dahab/shared";
 import {
@@ -143,7 +143,7 @@ export const merchantQuery = (id: number) =>
 export const merchantTeamQuery = (id: number) =>
   queryOptions({
     queryKey: ["merchant", id, "team"],
-    queryFn: () => api<TeamMember[]>(`/merchants/${id}/team`),
+    queryFn: () => api<MerchantMember[]>(`/merchants/${id}/team`),
   });
 export const phoneClashesQuery = queryOptions({
   queryKey: ["phone-clashes"],

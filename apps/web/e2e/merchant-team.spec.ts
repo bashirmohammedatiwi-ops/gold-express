@@ -20,6 +20,28 @@ test("الدعم يوقف موظف تاجر بطلب صاحبه، ولا يوق�
   await expect(team.getByText("أوقفناه بطلب التاجر")).toBeVisible();
 });
 
+test("توقفت الرموز عن صاحب حساب: يفتحها له الدعم من صفحة التاجر", async ({ page }) => {
+  for (let i = 0; i < 11; i++) {
+    // الرفض بعد الخامسة يُحسب أيضاً، فيصل حد اليوم
+    await page.request.post("/api/merchant-app/auth/code", { data: { phone: "07821000030" } });
+  }
+  await enterPassword(page, SUPPORT_PHONE);
+  await openSection(page, "التجار");
+  await page.getByRole("searchbox").first().fill("أزياء ليان النجف");
+  await page
+    .getByRole("link", { name: /أزياء ليان النجف/ })
+    .first()
+    .click();
+  const team = page.locator("section", { hasText: "من يعمل بحسابه" });
+  await expect(team.getByText("توقفت عنه الرموز اليوم")).toBeVisible();
+  await shot(page, "merchant-team-codes", true);
+  await team.getByRole("button", { name: "افتح الرموز" }).click();
+  await page.getByLabel(/كيف تأكدت/).fill("اتصل من رقمه المسجل عندنا");
+  await shot(page, "merchant-team-codes-open");
+  await page.getByRole("dialog").getByRole("button", { name: "افتح الرموز" }).click();
+  await expect(team.getByText("توقفت عنه الرموز اليوم")).toHaveCount(0);
+});
+
 test("رقم موظف عندنا طُلب في فريق تاجر ينتظر الإدارة", async ({ browser }) => {
   const context = await browser.newContext({ storageState: ADMIN.session });
   const page = await context.newPage();

@@ -1,4 +1,4 @@
-import type { MemberMe, PhoneClash, Team } from "@dahab/shared";
+import type { MemberMe, MerchantMember, PhoneClash, Team } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
@@ -120,6 +120,39 @@ describe("الدخول", () => {
     const old = await app.join(his);
     await app.join(his);
     expect((await old.call("GET", "me")).statusCode).toBe(401);
+  });
+
+  test("رقم وصل حد اليوم: يراه الدعم ويفتحه بسبب، ثلاث مرات في اليوم لا أكثر", async () => {
+    const url = `/api/merchants/${shop}/team`;
+    const find = async () =>
+      (await w.must<MerchantMember[]>(support, "GET", url)).find((one) => one.phone === OWNER);
+    const isBlocked = async () => (await find())?.codesBlocked;
+    const id = (await find())?.id;
+    const ask = async () =>
+      (await app.device().call("POST", "auth/code", { phone: OWNER })).statusCode;
+    const open = (cookie: string) =>
+      w.call(cookie, "POST", `${url}/${id}/codes`, { note: "اتصل من رقمه المسجل" });
+    const reachLimit = () =>
+      w.owner.query(
+        `insert into login_throttle (key, failures) values ('code:day:password:${OWNER}', 10)
+         on conflict (key) do update set failures = 10`,
+      );
+    await reachLimit();
+    expect(await isBlocked()).toBe(true);
+    expect(await ask()).toBe(429);
+    for (let i = 0; i < 3; i++) {
+      await reachLimit();
+      expect((await open(support)).statusCode).toBe(200);
+    }
+    expect(await isBlocked()).toBe(false);
+    expect(await ask()).toBe(200);
+    expect((await open(support)).json().code).toBe("opened_often");
+    const courier = await w.signIn(
+      await w.addPerson("courier", "branch", { branchId: w.najaf.id }),
+    );
+    expect((await open(courier)).statusCode).toBe(403);
+    const far = await w.signIn(await w.addPerson("support", "branch", { branchId: w.basra.id }));
+    expect((await open(far)).statusCode).toBe(404);
   });
 
   test("كثرة طلب الرموز لرقم واحد تتوقف", async () => {

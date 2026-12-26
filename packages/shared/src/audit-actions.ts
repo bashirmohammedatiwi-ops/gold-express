@@ -119,6 +119,7 @@ export const AUDIT_ACTIONS = {
   "team.added": "دعا موظفاً إلى فريق التاجر",
   "team.invited_again": "أعاد دعوة موظف إلى فريق التاجر",
   "team.changed": "غيّر عمل موظف في فريق التاجر",
+  "team.codes_opened": "فتح رموز رقم في فريق التاجر",
   "team.stopped": "أوقف موظفاً في فريق التاجر",
   "team.resumed": "أعاد موظفاً إلى فريق التاجر",
   "phone_clash.asked": "طلب إضافة رقم موجود في الجهة الأخرى",

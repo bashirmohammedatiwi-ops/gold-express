@@ -3,13 +3,13 @@ import {
   decisionBody,
   idParam,
   idText,
+  merchantMemberSchema,
   phoneClashSchema,
-  supportStopBody,
+  supportNoteBody,
   teamAddBody,
   teamChangeBody,
   teamLogQuery,
   teamLogSchema,
-  teamMemberSchema,
   teamSchema,
 } from "@dahab/shared";
 import { z } from "zod";
@@ -20,7 +20,7 @@ import { stopIdleMembers } from "./idle.ts";
 import { memberLoginRoutes } from "./member-login.routes.ts";
 import { MemberLogin } from "./member-login.ts";
 import { merchantTeamExports, ownTeamExports } from "./merchant-team.exports.ts";
-import { stopForOwner, teamOfMerchant } from "./our-side.ts";
+import { openCodesFor, stopForOwner, teamOfMerchant } from "./our-side.ts";
 import { decideClash, listClashes } from "./phone-clash.ts";
 import { phoneCodesFor } from "./phone-codes.ts";
 import { TeamService } from "./team.service.ts";
@@ -43,22 +43,24 @@ export const merchantTeamModule: Module = {
       "/api/merchants/:id/team",
       {
         onRequest: allow("merchants.read"),
-        schema: { params: idParam, response: { 200: z.array(teamMemberSchema) } },
+        schema: { params: idParam, response: { 200: z.array(merchantMemberSchema) } },
       },
       async (request) => (await teamOfMerchant(db, actorOf(request), request.params.id)).members,
     );
-    app.post(
-      "/api/merchants/:id/team/:memberId/stop",
-      {
-        onRequest: allow("merchant_teams.stop"),
-        schema: { params: one, body: supportStopBody, response: { 200: ok } },
-      },
-      async (request) => {
-        const { params, body } = request;
-        await stopForOwner(db, events, actorOf(request), { ...params, ...body }, metaOf(request));
-        return done;
-      },
-    );
+    const helps = {
+      onRequest: allow("merchant_teams.stop"),
+      schema: { params: one, body: supportNoteBody, response: { 200: ok } },
+    };
+    app.post("/api/merchants/:id/team/:memberId/codes", helps, async (request) => {
+      const { params, body } = request;
+      await openCodesFor(db, actorOf(request), { ...params, ...body }, metaOf(request));
+      return done;
+    });
+    app.post("/api/merchants/:id/team/:memberId/stop", helps, async (request) => {
+      const { params, body } = request;
+      await stopForOwner(db, events, actorOf(request), { ...params, ...body }, metaOf(request));
+      return done;
+    });
     app.get(
       "/api/phone-clashes",
       {
