@@ -199,6 +199,11 @@ export const openingTemplate = (kind: OpeningFileKind) => ({
   sample: columnsOf(kind).map(([, { sample }]) => sample),
 });
 
+/** هاتف الزبون في ملف الشحنات. يُخفى عمن لم يرفع الملف */
+export const OPENING_PHONE_COLUMN = columnsOf("shipments").findIndex(
+  ([field]) => field === "phone",
+);
+
 export const OPENING_LIMITS = { bytes: 5 * 1024 * 1024, rows: 10_000 } as const;
 
 export interface OpeningRow<K extends OpeningFileKind = OpeningFileKind> {

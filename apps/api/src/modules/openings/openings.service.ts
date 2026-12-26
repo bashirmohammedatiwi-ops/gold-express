@@ -1,22 +1,32 @@
 /** نقل فرع من النظام القديم: بدؤه، وحاله، وأسطر ملفاته، وتوقيع مديره */
-import type {
-  Opening,
-  OpeningFileKind,
-  OpeningRowShown,
-  OpeningSummary,
-  openingRowsQuery,
+import {
+  can,
+  maskPhone,
+  OPENING_PHONE_COLUMN,
+  type Opening,
+  type OpeningFileKind,
+  type OpeningRowShown,
+  type OpeningSummary,
+  type openingRowsQuery,
 } from "@dahab/shared";
 import { and, asc, desc, eq, gt, isNotNull, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { branches, openingFiles, openingRows, openings } from "../../db/schema/index.ts";
+import { auditLog, branches, openingFiles, openingRows, openings } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { branchesInScope, inBranches } from "../../lib/scope.ts";
 import type { OpeningRecord } from "./opening-rows.ts";
 import { checksOf, IS_ABSENT, readState } from "./opening-state.ts";
-import { labelOf, lockDraft, openingFor, saveOpening, uploadersOf } from "./opening-store.ts";
+import {
+  labelOf,
+  lockDraft,
+  matchersOf,
+  openingFor,
+  saveOpening,
+  uploadersOf,
+} from "./opening-store.ts";
 import { isBlind, summaryOf, viewFor } from "./opening-view.ts";
 
 const LIST = 100;
@@ -27,7 +37,32 @@ const MONEY_FILES = ["dues", "disputes"];
 export async function viewOpening(tx: Tx, actor: Actor, id: number): Promise<Opening> {
   const row = await openingFor(tx, actor, id);
   const { label } = await labelOf(tx, row);
-  return viewFor(actor, await elevated(tx, () => readState(tx, row)), label);
+  return elevated(tx, async () =>
+    viewFor(actor, await readState(tx, row), {
+      branchName: label,
+      removedBefore: await removedBefore(tx, row),
+    }),
+  );
+}
+
+/** دفعة قبلها حُذفت بعد أن ظهر الفرق: يراها من يوافق قبل أن يصدّق المطابقة */
+async function removedBefore(
+  tx: Tx,
+  { branchId }: OpeningRecord,
+): Promise<Opening["removedBefore"]> {
+  const [row] = await tx
+    .select({ at: auditLog.at, byName: auditLog.actorName })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.branchId, branchId),
+        eq(auditLog.action, "opening.deleted"),
+        sql`(${auditLog.after} ->> 'hadFigures')::boolean`,
+      ),
+    )
+    .orderBy(desc(auditLog.at))
+    .limit(1);
+  return row ? { at: row.at.toISOString(), byName: row.byName ?? "" } : null;
 }
 
 export class Openings {
@@ -85,10 +120,16 @@ export class Openings {
   remove(actor: Actor, id: number, meta: RequestMeta): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       const row = await lockDraft(tx, actor, id);
+      const hadFigures = row.figuresBy !== null;
+      // من رأى الفرق لا يمحوه ليبدأ بأرقام مطابقة
+      if (hadFigures && !can(actor, "openings.approve")) {
+        throw forbidden("دخلت أرقام الإدارة، فيحذفها من يوافق على النقل");
+      }
       const entity = await labelOf(tx, row);
       await elevated(tx, () => tx.delete(openings).where(eq(openings.id, id)));
       await writeAudit(tx, meta, {
         ...{ actor, action: "opening.deleted", entity, branchId: row.branchId },
+        after: { hadFigures },
       });
     });
   }
@@ -98,7 +139,8 @@ export class Openings {
     return this.#db.asActor(actor, async (tx): Promise<OpeningRowShown[]> => {
       const { kind, only, after } = query;
       const row = await openingFor(tx, actor, id);
-      await assertReads(tx, actor, row, kind);
+      const isUploader = await assertReads(tx, actor, row, kind);
+      const hides = kind === "shipments" && !isUploader && !actor.seesPhones;
       const wanted: Record<NonNullable<typeof only>, SQL | undefined> = {
         refused: isNotNull(openingRows.problem),
         missing: sql`exists (select 1 from opening_rows r where r.opening_id = ${openingRows.openingId}
@@ -111,7 +153,7 @@ export class Openings {
         staff: sql<boolean>`exists (select 1 from users u
           where u.phone = opening_rows.fields ->> 'phone')`,
       };
-      return elevated(tx, () =>
+      const rows = await elevated(tx, () =>
         tx
           .select({
             line: openingRows.line,
@@ -133,6 +175,7 @@ export class Openings {
           .orderBy(asc(openingRows.line))
           .limit(size),
       );
+      return hides ? rows.map(hidePhone) : rows;
     });
   }
 
@@ -141,8 +184,8 @@ export class Openings {
     return this.#db.asActor(actor, async (tx) => {
       const row = await lockDraft(tx, actor, id);
       if (row.branchId !== actor.branchId) throw forbidden("يوقّعها مدير الفرع نفسه");
-      if (row.figuresBy === actor.id || (await uploadersOf(tx, id)).includes(actor.id)) {
-        throw forbidden("من رفع ملفاتها لا يوقّعها");
+      if ([...(await matchersOf(tx, row)), ...(await uploadersOf(tx, id))].includes(actor.id)) {
+        throw forbidden("من رفع ملفاتها أو أدخل أرقام مطابقتها لا يوقّعها");
       }
       const state = await elevated(tx, () => readState(tx, row));
       const { files, merchants } = checksOf(state);
@@ -168,7 +211,18 @@ export class Openings {
   }
 }
 
-async function assertReads(tx: Tx, actor: Actor, row: OpeningRecord, kind: OpeningFileKind) {
+const hidePhone = ({ cells, ...row }: OpeningRowShown): OpeningRowShown => ({
+  ...row,
+  cells: cells.map((cell, i) => (i === OPENING_PHONE_COLUMN ? maskPhone(cell) : cell)),
+});
+
+/** يرجع هل هو من رفعه: ملفه عنده، فلا يُخفى عنه منه شيء */
+async function assertReads(
+  tx: Tx,
+  actor: Actor,
+  row: OpeningRecord,
+  kind: OpeningFileKind,
+): Promise<boolean> {
   const [file] = await tx
     .select()
     .from(openingFiles)
@@ -180,4 +234,5 @@ async function assertReads(tx: Tx, actor: Actor, row: OpeningRecord, kind: Openi
   if (isBlind(actor, row) && MONEY_FILES.includes(kind) && file.uploadedBy !== actor.id) {
     throw forbidden("تُدخل الإدارة أرقامها أولاً، ثم ترى أرصدة الفرع");
   }
+  return file.uploadedBy === actor.id;
 }

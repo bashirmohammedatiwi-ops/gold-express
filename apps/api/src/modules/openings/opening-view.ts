@@ -1,5 +1,6 @@
 /** ما يراه كل طرف: الفرع لا يرى رقم الدفتر قبل عدّه ولا أرقام الإدارة، والإدارة لا ترى أرقامه قبل أرقامها */
 import {
+  can,
   OPENING_CHECKS,
   type Opening,
   type OpeningCheckCode,
@@ -31,7 +32,11 @@ export const seesCount = (
 
 const detailed = ["scanned", "files", "merchants", "counted", "signed"];
 
-export function viewFor(actor: Actor, state: OpeningState, branchName: string): Opening {
+export function viewFor(
+  actor: Actor,
+  state: OpeningState,
+  { branchName, removedBefore }: Pick<Opening, "branchName" | "removedBefore">,
+): Opening {
   const { opening, scans, newMerchants } = state;
   const isOffice = actor.scope === "company";
   const blind = isBlind(actor, opening);
@@ -53,9 +58,13 @@ export function viewFor(actor: Actor, state: OpeningState, branchName: string): 
         commission: c.commission,
       };
     }),
-    debts: state.debts.map(({ id, userName, amount, instalment, reason, paper }) => ({
-      ...{ id, userName, amount, instalment, reason, paper },
-    })),
+    removedBefore: isOffice ? removedBefore : null,
+    // من يعدّ أو يشهد لا يرى ديون زملائه
+    debts: (isOffice || can(actor, "openings.sign") ? state.debts : []).map(
+      ({ id, userName, amount, instalment, reason, paper }) => ({
+        ...{ id, userName, amount, instalment, reason, paper },
+      }),
+    ),
     figures: isOffice ? figuresOf(state) : null,
     calls: isOffice && !blind ? state.calls : [],
     missingDecision: opening.missingDecision,

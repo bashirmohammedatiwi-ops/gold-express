@@ -526,6 +526,13 @@
       "when": 1798315153517,
       "tag": "0074_opening_balances",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798316094960,
+      "tag": "0075_opening_call_amounts",
+      "breakpoints": true
     }
   ]
 }

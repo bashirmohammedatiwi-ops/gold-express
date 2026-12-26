@@ -15,7 +15,7 @@ import { enterMoney } from "./opening-ledger.ts";
 import { type OpeningRecord, readableRows } from "./opening-rows.ts";
 import { enterShipments } from "./opening-shipments.ts";
 import { balanceOf, checksOf, type OpeningState, readState } from "./opening-state.ts";
-import { oneAtATime, saveOpening } from "./opening-store.ts";
+import { matchersOf, oneAtATime, saveOpening } from "./opening-store.ts";
 
 export class OpeningApproval {
   readonly #db: Db;
@@ -27,7 +27,7 @@ export class OpeningApproval {
   approve(actor: Actor, id: number, meta: RequestMeta): Promise<Opening> {
     return changeOpening(this.#db, { actor, id, meta, before: oneAtATime }, async (tx, opening) => {
       const state = await readState(tx, opening);
-      assertFourth(actor, state);
+      await assertFourth(tx, actor, state);
       assertReady(state);
       const checked = await checkOpening(tx, opening, await readableRows(tx, id));
       if (
@@ -54,13 +54,14 @@ export class OpeningApproval {
 const notReady = (message: string) => new AppError(409, "opening_not_ready", message);
 
 /** من يرفع ومن يوقّع ومن يطابق ومن يوافق أربعة. ومن عدّ صندوقاً أو شهد عليه لا يوافق */
-function assertFourth(actor: Actor, { opening, files, counts }: OpeningState): void {
+async function assertFourth(tx: Tx, actor: Actor, state: OpeningState): Promise<void> {
+  const { opening, files, counts } = state;
   if (actor.scope !== "company") throw forbidden("الموافقة للإدارة العامة");
   const others = [
     ...files.map(({ uploadedBy }) => uploadedBy),
     ...counts.flatMap(({ userId, witnessId }) => [userId, witnessId]),
     opening.signedBy,
-    opening.figuresBy,
+    ...(await matchersOf(tx, opening)),
   ];
   if (others.includes(actor.id)) {
     throw forbidden("شاركت في تحضير هذه الدفعة، فيوافق عليها غيرك");

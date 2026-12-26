@@ -93,6 +93,8 @@ const count = z.number().int();
 export const openingMerchantsSchema = z.object({
   created: count,
   refused: z.array(z.object({ line: count, message: z.string() })),
+  /** أسطر لم يصلها بعد: يكمل بضغطة ثانية من حيث وقف */
+  left: count,
 });
 export type OpeningMerchants = z.infer<typeof openingMerchantsSchema>;
 
@@ -107,6 +109,8 @@ export const openingSummarySchema = z.object({
 export type OpeningSummary = z.infer<typeof openingSummarySchema>;
 
 export const openingSchema = openingSummarySchema.extend({
+  /** دفعة قبلها حُذفت بعد أن دخلت أرقام الإدارة. للإدارة وحدها */
+  removedBefore: z.object({ at: z.string(), byName: z.string() }).nullable(),
   files: z.array(
     z.object({
       kind: z.enum(OPENING_FILE_KINDS),

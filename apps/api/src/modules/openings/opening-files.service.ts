@@ -11,7 +11,13 @@ import {
 } from "@dahab/shared";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { merchants, openingFiles, openingRows, type openings } from "../../db/schema/index.ts";
+import {
+  merchants,
+  openingFiles,
+  openingRows,
+  type openings,
+  stores,
+} from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField } from "../../lib/errors.ts";
@@ -24,6 +30,7 @@ import { rejudgeScans } from "./opening-scans.ts";
 import {
   labelOf,
   lockDraft,
+  matchersOf,
   oneAtATime,
   openingFor,
   saveOpening,
@@ -56,7 +63,7 @@ export class OpeningFiles {
     await this.#db.asActor(actor, async (tx) => {
       await oneAtATime(tx);
       const opening = await lockDraft(tx, actor, id);
-      if (opening.figuresBy === actor.id) {
+      if ((await matchersOf(tx, opening)).includes(actor.id)) {
         throw forbidden("أدخلت أرقام المطابقة لهذا الفرع، فيرفع ملفاته غيرك");
       }
       await elevated(tx, async () => {
@@ -92,7 +99,11 @@ export class OpeningFiles {
     });
     const refused: OpeningMerchants["refused"] = [];
     const isNew = new Set<number>();
-    for (const row of rows) {
+    const waiting = await this.#db.asSystem((tx) => withoutAccounts(tx, branchId, rows));
+    let left = waiting.length;
+    for (const row of waiting) {
+      if (isNew.size === AT_ONCE) break;
+      left -= 1;
       try {
         const merchant = await this.#merchantOf(actor, branchId, row, meta);
         if (merchant.isNew) isNew.add(merchant.id);
@@ -112,7 +123,7 @@ export class OpeningFiles {
         after: { created: isNew.size, refused: refused.length },
       });
     });
-    return { created: isNew.size, refused };
+    return { created: isNew.size, refused, left };
   }
 
   async #merchantOf(
@@ -171,6 +182,32 @@ export class OpeningFiles {
     if (his.some((store) => placeKey(store.name) === placeKey(name))) return;
     await this.#stores.create(actor, merchantId, { name, branchId, address }, meta);
   }
+}
+
+/** حسابات كل ضغطة، حتى لا ينقطع الطلب في ملف فيه آلاف التجار */
+const AT_ONCE = 300;
+
+/** من بقي بلا حساب أو بلا متجر، فلا تُعاد الأسطر التي انتهت */
+async function withoutAccounts(tx: Tx, branchId: number, rows: FileRow<"merchants">[]) {
+  const made = await tx
+    .select({ oldNumber: merchants.oldNumber, store: stores.name })
+    .from(merchants)
+    .leftJoin(stores, eq(stores.merchantId, merchants.id))
+    .where(
+      and(
+        eq(merchants.branchId, branchId),
+        eq(
+          merchants.oldNumber,
+          sql`any(${sql.param(rows.map((r) => r.fields.oldNumber))}::text[])`,
+        ),
+      ),
+    );
+  const keyOf = (oldNumber: string | null, store: string | null) =>
+    `${oldNumber} ${store === null ? "" : placeKey(store)}`;
+  const done = new Set(
+    made.flatMap(({ oldNumber, store }) => [keyOf(oldNumber, null), keyOf(oldNumber, store)]),
+  );
+  return rows.filter(({ fields }) => !done.has(keyOf(fields.oldNumber, fields.store)));
 }
 
 function rowsIn(kind: OpeningFileKind, lines: string[][]): Row[] {

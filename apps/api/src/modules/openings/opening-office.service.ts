@@ -69,7 +69,13 @@ export class OpeningOffice {
       const wanted = (await readState(tx, row)).calls.find((one) => one.merchantId === merchantId);
       if (!wanted) throw notFound("الاتصال");
       const values = {
-        ...{ result, note, calledBy: actor.id, calledByName: actor.fullName },
+        ...{
+          result,
+          note,
+          amount: wanted.amount,
+          calledBy: actor.id,
+          calledByName: actor.fullName,
+        },
         calledAt: new Date(),
       };
       await tx
@@ -79,7 +85,10 @@ export class OpeningOffice {
           target: [openingCalls.openingId, openingCalls.merchantId],
           set: values,
         });
-      return { action: "opening.called", after: { merchant: wanted.name, result } };
+      return {
+        action: "opening.called",
+        after: { merchant: wanted.name, amount: wanted.amount, result },
+      };
     });
   }
 

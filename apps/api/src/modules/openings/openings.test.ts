@@ -32,8 +32,8 @@ describe("فرع كامل", () => {
     expect(early.files[0]).toMatchObject({ rows: 1, refused: 1 });
     expect(await n.upload(id, "merchants", SHOPS)).toMatchObject({ newMerchants: 3 });
     const made = () => n.b.must(n.cookies.manager, "POST", `/api/openings/${id}/merchants`);
-    expect(await made()).toEqual({ created: 3, refused: [] });
-    expect(await made()).toEqual({ created: 0, refused: [] });
+    expect(await made()).toEqual({ created: 3, refused: [], left: 0 });
+    expect(await made()).toEqual({ created: 0, refused: [], left: 0 });
     // صار للتاجر حساب، فصح السطر الذي رُفض لغيابه
     expect((await n.get(id)).files.find(({ kind }) => kind === "dues")?.refused).toBe(0);
     expect(await rows("select 1 from merchant_dues")).toEqual([]);

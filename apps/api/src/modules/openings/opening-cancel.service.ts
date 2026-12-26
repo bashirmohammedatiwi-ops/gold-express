@@ -99,8 +99,9 @@ const isDueOf = ({ branchId, approvedAt }: Approved) =>
     eq(merchantDues.cashAt, approvedAt),
   );
 
-const isEntryOf = ({ id, branchId, approvedAt }: Approved) => sql`e.kind = 'opening'
-  and e.branch_id = ${branchId} and e.document_id = ${id} and e.at = ${approvedAt.toISOString()}`;
+/** برقمها ولحظتها لا بنوع القيد: زيادة الصندوق قيد من نوع آخر */
+const isEntryOf = ({ id, branchId, approvedAt }: Approved) =>
+  sql`e.branch_id = ${branchId} and e.document_id = ${id} and e.at = ${approvedAt.toISOString()}`;
 
 /** ما لا يغير شيئاً دخل بالدفعة: دخول وخروج، وتنزيل، وحسابات الموظفين، وجواب التاجر عن كشفه */
 const HARMLESS = "^(auth|export|opening|user|team|courier\\.setup|agreement|customer)";
@@ -134,8 +135,11 @@ async function assertUntouched(tx: Tx, opening: Approved, merchantIds: number[])
           and e.at > ${since} and e.id > (select coalesce(max(id), 0) from events))
         then 'عمل الفرع على شحنة بعد الفتح'
       when exists (select 1 from audit_log l where l.at > ${since} and l.action !~ ${HARMLESS}
-          and (l.branch_id = ${branchId} or l.merchant_id = ${his}))
+          and (l.branch_id = ${branchId} or l.merchant_id = ${his}
+            or l.entity_id = any(array(select s.number from shipments s join moved m on m.id = s.id))))
         then 'تغيّر شيء في الفرع أو عند أحد تجاره'
+      when exists (select 1 from shipment_changes c join moved m on m.id = c.shipment_id)
+        then 'طُلب تغيير شحنة من الدفعة'
     end as what`);
   const { what } = onlyRow(rows);
   if (what === null) return;

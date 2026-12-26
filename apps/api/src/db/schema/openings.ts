@@ -197,6 +197,8 @@ export const openingCalls = pgTable(
       .notNull()
       .references(() => merchants.id),
     result: text("result", { enum: OPENING_CALL_RESULTS }).notNull(),
+    /** ما سُئل عنه. إذا تغير بعد ملف جديد يُتصل به من جديد */
+    amount: amount("amount").notNull(),
     note: text("note"),
     calledBy: uuid("called_by")
       .notNull()

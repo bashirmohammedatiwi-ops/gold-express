@@ -56,6 +56,17 @@ export const uploadersOf = async (tx: Tx, id: number): Promise<string[]> =>
       .where(eq(openingFiles.openingId, id))
   ).map(({ by }) => by);
 
+/** من أدخل رقماً من أرقام المطابقة: الذمم والمقبوض، ودفتر الصناديق، وديون الموظفين، والاتصالات */
+export async function matchersOf(tx: Tx, { id, figuresBy }: OpeningRecord): Promise<string[]> {
+  const { rows } = await elevated(tx, () =>
+    tx.execute<{ by: string }>(sql`
+      select booked_by as by from opening_counts where opening_id = ${id} and booked_by is not null
+      union select added_by from opening_debts where opening_id = ${id}
+      union select called_by from opening_calls where opening_id = ${id}`),
+  );
+  return [...rows.map(({ by }) => by), ...(figuresBy === null ? [] : [figuresBy])];
+}
+
 /** الدفعة تُعرف باسم فرعها، في السجل وفي رؤوس ملفاتها */
 export async function labelOf(tx: Tx, { id, branchId }: Pick<OpeningRecord, "id" | "branchId">) {
   const [branch] = await tx

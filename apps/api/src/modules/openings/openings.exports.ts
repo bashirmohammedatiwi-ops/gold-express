@@ -30,6 +30,7 @@ export function openingExports(
   exporter.route(app, {
     name: "opening-rows",
     permissions: sees,
+    hasPhones: true,
     query: openingRowsQuery.omit({ after: true }).extend({ id: z.coerce.number().int() }),
     filters: ({ only }) => (only ? [["المعروض", ONLY_LABELS[only]]] : []),
     read: async (actor, { id, kind, only }, limit) => {
