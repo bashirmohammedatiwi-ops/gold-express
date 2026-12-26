@@ -9,6 +9,7 @@ import {
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -38,6 +39,10 @@ export const shipmentChanges = pgTable(
     before: text("before"),
     after: text("after"),
     reason: text("reason"),
+    /** كان عنوانها متعثراً قبل هذا التغيير، فيعود متعثراً إذا تراجع عنه صاحبه */
+    addressFailedAt: instant("address_failed_at"),
+    /** أكده صاحب الحساب برمز، فلا يتراجع عنه غيره */
+    byOwner: boolean("by_owner").notNull().default(false),
     status: text("status", { enum: CHANGE_STATUS_CODES }).notNull(),
     askedAt: createdAt(),
     /** موظف عندنا سجله بعد اتصال. null إذا طلبه موظف التاجر من تطبيقه */

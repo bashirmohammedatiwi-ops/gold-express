@@ -30,10 +30,19 @@ const FIELDS: Record<FieldKind, keyof ShipmentPatch> = {
   note: "notes",
   amount: "codAmount",
 };
-const patchOf = (kind: FieldKind, value: string | null, row: ShipmentRow): ShipmentPatch => ({
+interface NewValue {
+  kind: FieldKind;
+  value: string | null;
+  note: string | null;
+  /** عنوان قديم يعود ومعه تعثره. الجديد لم يفشل بعد */
+  addressFailedAt?: Date | null;
+}
+const patchOf = (
+  { kind, value, addressFailedAt = null }: NewValue,
+  row: ShipmentRow,
+): ShipmentPatch => ({
   ...(kind === "amount" ? amountPatch(Number(value), row) : { [FIELDS[kind]]: value }),
-  // العنوان الجديد لم يفشل بعد
-  ...(kind === "address" && { addressFailedAt: null }),
+  ...(kind === "address" && { addressFailedAt }),
 });
 
 /** القيمة المعلنة لا تقل عن المبلغ، ولا تضيع إذا صار المبلغ صفراً */
@@ -46,6 +55,7 @@ export type Wanted = Pick<ChangeBody, "asker" | "kind" | "value" | "reason">;
 type NewChange = Omit<Wanted, "kind"> & { kind: ChangeKind } & {
   requestId: string;
   before: string | null;
+  byOwner?: boolean;
 };
 
 export class ChangeWriter {
@@ -67,13 +77,9 @@ export class ChangeWriter {
   }
 
   /** من يطلب التغيير قد لا يملك تعديل بيانات الشحنة، وحقه فيه فُحص في القواعد */
-  async write(
-    tx: Tx,
-    author: Author,
-    row: ShipmentRow,
-    { kind, value, note }: { kind: FieldKind; value: string | null; note: string | null },
-  ): Promise<ShipmentRow> {
-    const patch = patchOf(kind, value, row);
+  async write(tx: Tx, author: Author, row: ShipmentRow, wanted: NewValue): Promise<ShipmentRow> {
+    const { kind, note } = wanted;
+    const patch = patchOf(wanted, row);
     const after = onlyRow(
       await elevated(tx, () =>
         tx.update(shipments).set(patch).where(eq(shipments.id, row.id)).returning(),
@@ -110,6 +116,7 @@ export class ChangeWriter {
           ...(after ? await stateAfter(tx, after) : await stateAsked(tx, row)),
           ...askedBy(author),
           after: value,
+          addressFailedAt: change.kind === "address" ? row.addressFailedAt : null,
           shipmentId: row.id,
         })
         .returning();

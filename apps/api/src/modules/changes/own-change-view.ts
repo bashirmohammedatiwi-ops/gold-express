@@ -29,6 +29,7 @@ export const mayWithdraw = (member: Member, change: ChangeRow): boolean =>
   change.kind !== "amount" &&
   mayAskChange(member, change.kind) &&
   isOpen(change) &&
+  (!change.byOwner || member.job === "owner") &&
   (change.status === "asked" || isField(change.kind));
 
 const CONFIRMERS: Record<ChangePlace, (holder: string | null) => string> = {

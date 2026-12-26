@@ -53,6 +53,7 @@ export class OwnChangesService {
       assertNew(body.value, before);
       const { way, why } = await this.#wayOf(tx, row, body, proof !== undefined);
       const change = { ...wantedOf(body), requestId: body.requestId, before };
+      const byOwner = proof !== undefined;
       if (way === "staff") {
         const saved = await this.#writer.record(tx, { member }, row, change);
         await elevated(tx, () =>
@@ -65,7 +66,7 @@ export class OwnChangesService {
       } else {
         await proof?.(tx);
         const after = await elevated(tx, () => this.#writer.apply(tx, { member }, row, change));
-        await this.#writer.record(tx, { member }, row, change, after);
+        await this.#writer.record(tx, { member }, row, { ...change, byOwner }, after);
       }
       await log(tx, meta, member, "own_shipment.change_asked", row);
     });
@@ -82,9 +83,12 @@ export class OwnChangesService {
       if (!change || !mayWithdraw(member, change)) {
         throw new AppError(409, "already_answered", "عُمل بهذا التغيير أو انتهى. اطلب تغييراً جديداً");
       }
-      const { kind, status, before } = change;
+      const { kind, status, before, after, addressFailedAt } = change;
       if (status !== "asked" && isField(kind)) {
-        const old = { kind, value: before, note: "تراجع التاجر عن التغيير" };
+        if (currentValue(kind, row) !== after) {
+          throw new AppError(409, "changed_since", "تغيرت القيمة بعد طلبك. اطلب تغييراً جديداً");
+        }
+        const old = { kind, value: before, note: "تراجع التاجر عن التغيير", addressFailedAt };
         await elevated(tx, () => this.#writer.write(tx, { member }, row, old));
       }
       await endChange(tx, id, "withdrawn");

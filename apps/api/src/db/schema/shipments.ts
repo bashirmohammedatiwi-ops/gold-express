@@ -158,7 +158,7 @@ export const shipments = pgTable(
     index("shipments_store_idx").on(t.storeId, t.id).where(sql`${t.storeId} is not null`),
     // ملف التاجر: آخر 30 يوماً وحدها، والمفتوح وحده
     index("shipments_merchant_created_idx").on(t.merchantId, t.createdAt),
-    index("shipments_merchant_open_idx").on(t.merchantId).where(isOpen(t.status)),
+    index("shipments_merchant_open_idx").on(t.merchantId, t.id).where(isOpen(t.status)),
     // أثر سعر جديد على شحنات مناطقه في آخر 30 يوماً. فيه كل ما تحتاجه fees_to_zone
     index("shipments_area_created_idx").on(
       t.areaId,

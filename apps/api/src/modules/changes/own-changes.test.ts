@@ -148,6 +148,33 @@ describe("ما يُنفذ بطلب التاجر", () => {
     expect(await service.must("POST", path)).toMatchObject({ address: "قرب الجسر", changes: [] });
     expect((await service.call("POST", path)).statusCode).toBe(409);
   });
+
+  test("صححه موظفنا بعده: ينتهي التغيير، ولا يعود التاجر عن التصحيح", async () => {
+    const number = await b.stored();
+    const { changes } = await ask(service, number, "address", "عنوان ثانٍ");
+    await ask(service, number, "note", "اتصل قبل الوصول");
+    await b.must(b.cookies.admin, "PATCH", `/api/shipments/${number}`, {
+      address: "عنوان صححه موظف",
+    });
+    const path = `shipments/${number}/changes/${changes[0]?.id}/withdraw`;
+    expect((await service.call("POST", path)).statusCode).toBe(409);
+    expect(await read(number)).toMatchObject({
+      address: "عنوان صححه موظف",
+      changes: [{ kind: "note" }],
+    });
+  });
+
+  test("عنوان ناقص تراجع عن تغييره يبقى ناقصاً ويحتاج التاجر", async () => {
+    const number = await b.stored();
+    await b.goOut(b.people.courier, number);
+    await b.accept(b.people.courier);
+    await b.mustAct(b.cookies.courier, number, "fail_attempt", { reason: "address_problem" });
+    expect((await read(number)).need).toBe("address");
+    const { changes, need } = await ask(service, number, "address", "قرب السوق");
+    expect(need).toBeNull();
+    await service.must("POST", `shipments/${number}/changes/${changes[0]?.id}/withdraw`);
+    expect(await read(number)).toMatchObject({ address: "قرب الجسر", need: "address" });
+  });
 });
 
 describe("رمز صاحب الحساب", () => {
@@ -163,6 +190,9 @@ describe("رمز صاحب الحساب", () => {
     expect((await send(service, other, "address", "قرب السوق", { code })).statusCode).toBe(422);
     const done = await ask(service, number, "address", "قرب السوق الكبير", { code });
     expect(done.address).toBe("قرب السوق الكبير");
+    // أكده صاحب الحساب، فلا يتراجع عنه غيره
+    expect(done.changes[0]?.mayWithdraw).toBe(false);
+    expect((await read(number)).changes[0]?.mayWithdraw).toBe(true);
     expect((await send(service, number, "address", "مكان ثالث", { code })).statusCode).not.toBe(
       200,
     );
