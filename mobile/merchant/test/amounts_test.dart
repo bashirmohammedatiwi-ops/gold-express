@@ -59,7 +59,12 @@ void main() {
 
   testWidgets('فوق حده يرسلها إلى صاحب الحساب، ومن سبقه زميله يعرف من هو', (tester) async {
     var asks = [
-      amountAsk(over: {'net': null, 'overLimit': 'التخفيض 5,000، وحدك 3,000'}),
+      amountAsk(
+        over: {
+          ...{'kind': 'partial', 'back': 'قطعتان: قميص وحذاء'},
+          ...{'net': null, 'overLimit': 'التخفيض 5,000، وحدك 3,000'},
+        },
+      ),
     ];
     final server = FakeServer({
       'GET /me': (_) => me(job: 'store_manager', powers: ['amount.approve']),

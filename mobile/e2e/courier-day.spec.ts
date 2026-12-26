@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { COURIER, deliveryCode, Phone } from "./phone.ts";
+import { COURIER, deliveryCode, merchantAgrees, Phone } from "./phone.ts";
 
 const COURIER_APP = "http://localhost:3100/";
 /** الزر الجديد لا يعمل في ثانيته الأولى */
 const settle = (phone: Phone) => phone.page.waitForTimeout(1100);
+
+// الثاني يكمل يوم المندوب نفسه
+test.describe.configure({ mode: "serial" });
 
 test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكمل بلا إنترنت، ثم يصل كل شيء مرة واحدة", async ({
   browser,
@@ -74,6 +77,40 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   await courier.back();
   await courier.sees(/^سُلّمت 3/);
 
+  await courier.tap("حسابي");
+  await courier.shot("courier-account");
+  // وصل كل شيء السيرفر
+  await expect(courier.page.getByText("تراجع")).toHaveCount(0, { timeout: 15_000 });
+});
+
+test("شيء مختلف: قسم منها بموافقة التاجر، ثم تالفة بصورها", async ({ browser, request }) => {
+  const courier = await Phone.open(browser, COURIER, COURIER_APP);
+  await courier.enter();
+  await courier.sees("لم تصلها بعد");
+  await courier.tap(/^التالي/);
+  await settle(courier);
+  const number = /\d{10}/.exec(courier.page.url())?.[0] ?? "";
+  await courier.tap("شيء مختلف");
+  await courier.shot("courier-diff");
+  await courier.tap("أخذ قسماً منها");
+  await courier.write("ما الذي لم يأخذه؟", "قميص أزرق");
+  await courier.write("الزبون يدفع", "15000");
+  await courier.shot("courier-partial");
+  await courier.tap("أرسل للتاجر وأكمل غيرها");
+  await courier.sees(/^ننتظر رد/);
+  await courier.shot("courier-partial-waiting");
+  await merchantAgrees(request, number);
+  await courier.page.reload();
+  await courier.tap(/استلم 15,000/);
+  await settle(courier);
+  await courier.sees("قطعة واحدة: قميص أزرق");
+  await courier.shot("courier-partial-agreed");
+  const partial = courier.page.waitForResponse(/courier-app\/results/, { timeout: 20_000 });
+  await courier.tap("استلمت 15,000");
+  expect(await (await partial).json()).toMatchObject([{ outcome: "saved" }]);
+  await courier.back();
+  await courier.shot("courier-partial-after");
+
   await courier.tap(/^التالي/);
   await settle(courier);
   await courier.tap("شيء مختلف");
@@ -86,6 +123,4 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   await settle(courier);
   await courier.back();
   await courier.sees(/لم تُسلَّم 2$/);
-  await courier.tap("حسابي");
-  await courier.shot("courier-account");
 });

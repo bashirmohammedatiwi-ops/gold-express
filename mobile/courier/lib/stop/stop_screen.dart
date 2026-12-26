@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../day/stop_rows.dart';
 import '../day/work_day.dart';
+import 'back_card.dart';
 import 'change_card.dart';
 import 'proof_card.dart';
 import 'proofing.dart';
@@ -108,6 +109,8 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
         children: [
           if (!isOpen) _WhyNotOpen(stop),
           if (stop.isChanged) ChangeCard(stop),
+          if (stop.stop.back case final back? when stop.mayDeliver && isFree)
+            BackCard(stop.number, back),
           _Customer(stop, maxVisits: day.server.maxVisits),
           if (proofing.photo case final photo?)
             _Taken(photo, onRetake: ref.read(proofingProvider(stop.number).notifier).take),

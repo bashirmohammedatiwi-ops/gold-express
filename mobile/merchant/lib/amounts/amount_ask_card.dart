@@ -33,7 +33,7 @@ class _AmountAskCardState extends ConsumerState<AmountAskCard> with Submitting {
 
   @override
   Widget build(BuildContext context) {
-    final OwnAmountAsk(:number, :before, :after, :net, :dueAt, :overLimit) = widget.ask;
+    final OwnAmountAsk(:number, :before, :after, :net, :back, :dueAt, :overLimit) = widget.ask;
     final palette = context.palette;
     final muted = Texts.body.copyWith(color: palette.muted);
     final customer = Text(
@@ -62,11 +62,14 @@ class _AmountAskCardState extends ConsumerState<AmountAskCard> with Submitting {
           ],
         ),
         Text(widget.ask.text, style: Texts.body.copyWith(color: palette.goldText)),
+        if (back != null) Text('يرجع إليك $back', style: Texts.strong),
         Text.rich(
           TextSpan(
             text: formatNumber(after),
             style: Texts.figure.copyWith(fontSize: 32),
-            children: [TextSpan(text: '  بدل ${formatNumber(before)}', style: muted)],
+            children: [
+              if (after != before) TextSpan(text: '  بدل ${formatNumber(before)}', style: muted),
+            ],
           ),
         ),
         if (net != null) Text(_netText(net), style: Texts.body),

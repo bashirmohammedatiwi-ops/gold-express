@@ -8,6 +8,7 @@ import 'day/day_bars.dart';
 import 'day/day_screen.dart';
 import 'session/gate.dart';
 import 'stop/amount_screen.dart';
+import 'stop/back_screen.dart';
 import 'stop/different_screen.dart';
 import 'stop/fail_screen.dart';
 import 'stop/flaw_screen.dart';
@@ -76,6 +77,8 @@ GoRoute _day({required GlobalKey<NavigatorState> over}) {
           aboutStop('fail', FailScreen.new),
           aboutStop('different', DifferentScreen.new),
           aboutStop('amount', AmountScreen.new),
+          for (final kind in const [AmountKind.partial, AmountKind.swap])
+            aboutStop(kind.code, (number) => BackScreen(number, kind)),
           aboutStop('flaw', FlawScreen.new),
         ],
       ),

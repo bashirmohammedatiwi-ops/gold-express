@@ -314,6 +314,8 @@ Json amountAsk({Json over = const {}}) => {
   'description': 'قميص أزرق',
   'before': 45000,
   'after': 40000,
+  'kind': 'amount',
+  'back': null,
   'net': 35000,
   'text': 'المندوب حسين عند الزبون الآن، السعر المتفق أقل',
   'askedAt': '2026-12-26T07:00:00Z',

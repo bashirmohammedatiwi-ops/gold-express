@@ -34,11 +34,14 @@ Widget _amountCard(WorkStop stop, CourierStopAskedAmount asked) {
     _ => ('رفض $shop: يبقى $before', CardTone.plain),
   };
   final isWaiting = asked.status == AmountStatus.waiting;
+  final wish = asked.amount == stop.stop.codAmount
+      ? asked.kind.label
+      : '${formatNumber(asked.amount)} بدل $before';
   return _StopCard(
     stop,
     title: title,
     note: isWaiting
-        ? '${formatNumber(asked.amount)} بدل $before لـ${stop.name}. أكمل غيرها، والرد يظهر هنا'
+        ? '$wish لـ${stop.name}. أكمل غيرها، والرد يظهر هنا'
         : '${stop.name}، ${stop.area}. اضغط لتكمل الزيارة نفسها',
     tone: tone,
     dueAt: isWaiting ? asked.dueAt : null,

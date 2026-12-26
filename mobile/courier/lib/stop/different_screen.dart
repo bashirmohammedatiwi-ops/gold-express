@@ -24,10 +24,31 @@ class DifferentScreen extends StatelessWidget {
           children: [
             Expanded(
               child: BigChoice(
+                AmountKind.partial.label,
+                icon: LucideIcons.scissors,
+                isChosen: false,
+                onTap: () => context.go('/day/$number/partial'),
+              ),
+            ),
+            Expanded(
+              child: BigChoice(
                 'يريد سعراً آخر',
                 icon: LucideIcons.badgePercent,
                 isChosen: false,
                 onTap: () => context.go('/day/$number/amount'),
+              ),
+            ),
+          ],
+        ),
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: BigChoice(
+                AmountKind.swap.label,
+                icon: LucideIcons.repeat,
+                isChosen: false,
+                onTap: () => context.go('/day/$number/swap'),
               ),
             ),
             Expanded(

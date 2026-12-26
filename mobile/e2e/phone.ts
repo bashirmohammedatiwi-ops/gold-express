@@ -1,7 +1,13 @@
 /** هاتف في يد شخص: يفتح التطبيق، ويقرأ ما وصله من رموز */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { type Browser, type BrowserContext, expect, type Page } from "@playwright/test";
+import {
+  type APIRequestContext,
+  type Browser,
+  type BrowserContext,
+  expect,
+  type Page,
+} from "@playwright/test";
 
 /** السيرفر التجريبي يطبع الرسائل بدل إرسالها */
 export const MESSAGES_FILE = resolve("test-results/messages.log");
@@ -14,6 +20,7 @@ export const ACCOUNTANT = "07700000024";
 export const CUSTOMER_SERVICE = "07700000025";
 /** راجع apps/api/src/cli/demo/courier-scene.ts */
 export const COURIER = "07700000011";
+const SUPPORT = "07700000010";
 const PASSWORD = "dahab-demo-2026";
 
 /** شحنة في المخزن باسم زبونها. لكل اختبار زبون، فلا يفتح واحد ما غيّره غيره */
@@ -30,6 +37,24 @@ export const deliveryCode = (): string =>
   readFileSync(MESSAGES_FILE, "utf8")
     .match(/\d{4}(?= رمز استلام)/g)
     ?.at(-1) ?? "";
+
+const API = "http://localhost:4100/api";
+/** تقرأ المتابعة طلب المندوب لصاحب المتجر، فيقول لها الرمز الذي وصله */
+export async function merchantAgrees(request: APIRequestContext, number: string): Promise<void> {
+  const must = async (path: string, data?: object) => {
+    const url = `${API}${path}`;
+    const response = await (data ? request.post(url, { data }) : request.get(url));
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await must("/auth/login", { phone: SUPPORT, password: PASSWORD });
+  const { items } = await must(`/shipments/${number}/amounts`);
+  await must(`/amounts/${items[0].id}/code`, {});
+  const code = readFileSync(MESSAGES_FILE, "utf8")
+    .match(/\d{6}(?= رمز موافقتك)/g)
+    ?.at(-1);
+  await must(`/amounts/${items[0].id}/confirm`, { code });
+}
 
 type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
 const known = new Map<string, Session>();

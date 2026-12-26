@@ -130,6 +130,7 @@ Json stop(
   ...{'postponeUntil': '2026-12-29', 'returnReason': null, 'changes': <Json>[]},
   ...{
     'askedAmount': null,
+    'back': null,
     'proof': {'need': 'none', 'code': null},
   },
   ...over,

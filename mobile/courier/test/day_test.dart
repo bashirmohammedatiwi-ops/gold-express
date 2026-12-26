@@ -199,7 +199,12 @@ void main() {
           phone.day = day([
             {
               ...two.first,
-              'askedAmount': {'amount': 45000, 'status': 'waiting', 'dueAt': null},
+              'askedAmount': {
+                'kind': 'amount',
+                'amount': 45000,
+                'status': 'waiting',
+                'dueAt': null,
+              },
             },
             two.last,
           ]);
@@ -216,6 +221,47 @@ void main() {
     expect(phone.lastTo('POST /shipments/DX-1/amounts'), containsPair('amount', 45000));
     expect(find.text('ننتظر رد أزياء ليان'), findsOneWidget);
     expect(find.text('التالي: مروة كريم'), findsOneWidget);
+  });
+
+  testWidgets('يأخذ قسماً: يُسأل التاجر، ثم يرى المندوب ما يستلمه مع النقد', (tester) async {
+    late final Phone phone;
+    phone = await openDay(
+      tester,
+      day(two),
+      answers: {
+        'POST /shipments/DX-1/amounts': (_) {
+          phone.day = day([
+            {...two.first, 'codAmount': 30000, 'back': 'قطعتان: قميص وحذاء'},
+            two.last,
+          ]);
+          return <String, Object?>{};
+        },
+        'POST /shipments/DX-1/amounts/whole': (_) {
+          phone.day = day(two);
+          return <String, Object?>{};
+        },
+      },
+    );
+    await tester.tap(find.text('التالي: زهراء محمد'));
+    await tester.pumpAndSettle();
+    await press(tester, 'شيء مختلف');
+    await press(tester, 'أخذ قسماً منها');
+    await tester.enterText(find.byType(TextField).first, 'قميص وحذاء');
+    await tester.tap(find.byTooltip('زد قطعة'));
+    await tester.enterText(find.byType(TextField).last, '30000');
+    await tester.pumpAndSettle();
+    await press(tester, 'أرسل للتاجر وأكمل غيرها');
+    final sent = phone.lastTo('POST /shipments/DX-1/amounts');
+    expect(sent, containsPair('amount', 30000));
+    expect(sent['back'], {'kind': 'partial', 'pieces': 2, 'what': 'قميص وحذاء'});
+
+    await tester.tap(find.text('التالي: زهراء محمد'));
+    await tester.pumpAndSettle();
+    expect(find.text('قطعتان: قميص وحذاء'), findsOneWidget);
+    expect(find.text('استلمت 30,000'), findsOneWidget);
+    await press(tester, 'غيّر رأيه وأخذها كلها');
+    expect(find.text('قطعتان: قميص وحذاء'), findsNothing);
+    expect(find.text('استلمت 50,000'), findsOneWidget);
   });
 
   testWidgets('ما لم يُقبل: يسجله من جديد، أو يعرف أنه عند المشرف', (tester) async {
