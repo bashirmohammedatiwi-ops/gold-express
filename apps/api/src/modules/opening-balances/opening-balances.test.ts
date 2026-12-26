@@ -90,13 +90,15 @@ afterAll(() => n.b.close());
 const OLD = { merchant: "101", reason: "رصيد سابق", net: 850_000 };
 
 describe("جواب التاجر", () => {
-  test("ن24: لم يجب، فيقف القديم وحده ويُدفع له الجديد. وموافقته تفتح الباقي", async () => {
+  test("ن18 ون24: لم يجب، فيقف القديم وحده ويُدفع له الجديد. وموافقته تفتح الباقي", async () => {
     await n.open({
       dues: [OLD],
       shipments: [{ oldNumber: "N-1", merchant: "101", cash: 50_000 }],
       isCarried: true,
     });
     expect(await money()).toMatchObject({ available: 0 });
+    const payout = { requestId: randomUUID(), amount: null, method: "at_branch" };
+    expect((await owner.call("POST", "payouts", payout)).statusCode).toBe(409);
     const { number } = (await rows("select number from shipments where old_number = 'N-1'"))[0];
     await n.b.mustAct(n.cookies.courier, number, "deliver");
     await rows("update merchant_dues set cash_at = now() where kind = 'delivery'");

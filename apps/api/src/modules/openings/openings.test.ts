@@ -1,6 +1,7 @@
 /** نقل فرع من النظام القديم، بحالات قاعدته (ن1 إلى ن27) كما كُتبت في المستند */
 import type { LedgerCheckResult } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { putInBox } from "../../../test/money.ts";
 import { createNight, LINE, type Night, SHOPS } from "../../../test/opening-night.ts";
 import { checkLedger } from "../ledger-checks/nightly.ts";
 
@@ -564,6 +565,43 @@ describe("بعد الفتح", () => {
     expect(await rows("select amount::int from merchant_dues where kind = 'return_fee'")).toEqual([
       { amount: -1000 },
     ]);
+  });
+
+  test("ن6: المنقولة تُسلّم بأجرتها القديمة، ولو تغيّر سعر التاجر", async () => {
+    await startOver();
+    const id = await open({
+      dues: [],
+      shipments: [{ oldNumber: "R-1", merchant: "101", cash: 60_000, fee: 4_000 }],
+      isCarried: true,
+    });
+    const [{ price }] = await rows("select price::int from opening_rows where old_number = 'R-1'");
+    expect(price).toBe(5_000);
+    expect(await n.ledgerOf("opening_balance")).toBe(0);
+    const { number } = await shipmentAt("R-1");
+    expect((await deliver(number)).statusCode).toBe(200);
+    const [{ commission }] = await rows(
+      "select commission::int from merchant_dues where old_number = 'R-1' or shipment_id = (select id from shipments where number = $1)",
+      [number],
+    );
+    const { id: courier } = n.people.courier;
+    const merchant = await n.merchantAt("101");
+    expect(commission).toBeGreaterThan(0);
+    expect(await n.ledgerOf("courier_cash", { user: courier })).toBe(60_000);
+    expect(await n.ledgerOf("merchant_due", { merchant })).toBe(-56_000);
+    expect(await n.ledgerOf("courier_commission", { user: courier })).toBe(-commission);
+    expect(await n.ledgerOf("fee_revenue")).toBe(-4_000);
+    expect(await failures()).toEqual([]);
+    expect((await n.get(id)).status).toBe("approved");
+  });
+
+  test("ن25: فرع عنده نقد من النظام الجديد لا يدخل منه في الدفعة شيء", async () => {
+    await startOver();
+    const { id: user } = n.people.accountant;
+    await putInBox(n.b, user, n.branchId, 300_000);
+    await open({ dues: [], box: { counted: 1_000_000, booked: 1_000_000 } });
+    expect(await n.ledgerOf("cash_box", { user })).toBe(1_300_000);
+    expect(await n.ledgerOf("opening_balance")).toBe(-1_000_000);
+    expect(await failures()).toEqual([]);
   });
 
   test("ن14: التسليم والإلغاء معاً، ينجح واحد منهما وحده", async () => {
