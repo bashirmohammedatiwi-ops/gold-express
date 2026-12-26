@@ -6,6 +6,7 @@ const lateDays = 30;
 const discountPerShipment = 10000;
 const discountPerDay = 100000;
 const cashStep = 250;
+const intakeDays = 7;
 const uploadDays = 7;
 const uploadRows = 1000;
 const leastAmount = 1000;
@@ -2524,4 +2525,70 @@ class KeyLog {
   );
   final List<KeyRequest> requests;
   final List<KeyDelivery> deliveries;
+}
+
+class IntakePath {
+  const IntakePath({required this.path, required this.sample});
+  factory IntakePath.fromJson(Map<String, dynamic> json) => IntakePath(
+    path: json['path'] as String,
+    sample: json['sample'] as String,
+  );
+  final String path;
+  final String sample;
+}
+
+class IntakeField {
+  const IntakeField({required this.field, required this.path});
+  factory IntakeField.fromJson(Map<String, dynamic> json) => IntakeField(
+    field: UploadField.of(json['field'] as String),
+    path: json['path'] as String,
+  );
+  final UploadField field;
+  final String path;
+}
+
+class IntakeProblem {
+  const IntakeProblem({required this.id, required this.at, required this.reference, required this.name, required this.phone, required this.text});
+  factory IntakeProblem.fromJson(Map<String, dynamic> json) => IntakeProblem(
+    id: (json['id'] as num).toInt(),
+    at: json['at'] as String,
+    reference: json['reference'] == null ? null : json['reference'] as String,
+    name: json['name'] == null ? null : json['name'] as String,
+    phone: json['phone'] == null ? null : json['phone'] as String,
+    text: json['text'] as String,
+  );
+  final int id;
+  final String at;
+  final String? reference;
+  final String? name;
+  final String? phone;
+  final String text;
+}
+
+class Intake {
+  const Intake({required this.lastAt, required this.paths, required this.fields, required this.isSaved, required this.needed, required this.inThousands, required this.asksThousands, required this.created, required this.waiting, required this.refused, required this.problems});
+  factory Intake.fromJson(Map<String, dynamic> json) => Intake(
+    lastAt: json['lastAt'] == null ? null : json['lastAt'] as String,
+    paths: [for (final one in json['paths'] as List<dynamic>) IntakePath.fromJson(one as Map<String, dynamic>)],
+    fields: [for (final one in json['fields'] as List<dynamic>) IntakeField.fromJson(one as Map<String, dynamic>)],
+    isSaved: json['isSaved'] as bool,
+    needed: [for (final one in json['needed'] as List<dynamic>) UploadField.of(one as String)],
+    inThousands: json['inThousands'] as bool,
+    asksThousands: json['asksThousands'] as bool,
+    created: (json['created'] as num).toInt(),
+    waiting: (json['waiting'] as num).toInt(),
+    refused: (json['refused'] as num).toInt(),
+    problems: [for (final one in json['problems'] as List<dynamic>) IntakeProblem.fromJson(one as Map<String, dynamic>)],
+  );
+  final String? lastAt;
+  final List<IntakePath> paths;
+  final List<IntakeField> fields;
+  final bool isSaved;
+  final List<UploadField> needed;
+  final bool inThousands;
+  final bool asksThousands;
+  final int created;
+  final int waiting;
+  final int refused;
+  final List<IntakeProblem> problems;
 }

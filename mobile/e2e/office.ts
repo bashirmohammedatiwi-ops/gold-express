@@ -13,7 +13,7 @@ import { type APIRequestContext, expect, request } from "@playwright/test";
 import { authenticatorCode } from "../../apps/web/e2e/totp.ts";
 import { MESSAGES_FILE, PASSWORD } from "./phone.ts";
 
-const API = "http://localhost:4100/api";
+export const API = "http://localhost:4100/api";
 const SUPPORT = "07700000010";
 const SUPERVISOR = "07700000009";
 const CASHIER = "07700000007";

@@ -66,7 +66,12 @@ import {
   HANDOVER_STATUS_CODES,
   handoverItemSchema,
   handoverSchema,
+  INTAKE_LIMITS,
   INVITE_HOURS,
+  intakePathSchema,
+  intakePlaceSchema,
+  intakeProblemSchema,
+  intakeSchema,
   JOBS,
   KEY_MODE_LABELS,
   KEY_MODES,
@@ -298,6 +303,10 @@ const MODELS: Record<string, z.ZodType> = {
   KeyRequest: keyRequestSchema,
   KeyDelivery: keyDeliverySchema,
   KeyLog: keyLogSchema,
+  IntakePath: intakePathSchema,
+  IntakeField: intakePlaceSchema,
+  IntakeProblem: intakeProblemSchema,
+  Intake: intakeSchema,
 };
 
 const powerLabel = (power: MemberPower): string =>
@@ -524,6 +533,7 @@ const CONSTANTS = {
   discountPerShipment: DISCOUNT_PER_SHIPMENT,
   discountPerDay: DISCOUNT_PER_DAY,
   cashStep: CASH_STEP,
+  intakeDays: INTAKE_LIMITS.days,
   uploadDays: UPLOAD_LIMITS.days,
   uploadRows: UPLOAD_LIMITS.rows,
   leastAmount: LEAST_AMOUNT,

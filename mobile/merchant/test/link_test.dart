@@ -233,6 +233,77 @@ void main() {
     expect(server.lastTo('POST /keys/5/webhook/secret'), {'isExposed': true});
   });
 
+  testWidgets('نظام لا يعرف واجهتنا: رابط، ثم أول طلب، ثم مطابقة حقوله', (tester) async {
+    Json? intake;
+    Json seen({Json over = const {}}) => {
+      'lastAt': '2026-12-26T07:00:00Z',
+      'paths': [
+        {'path': 'customer.mobile', 'sample': '07701234567'},
+        {'path': 'order.sum', 'sample': '45'},
+        {'path': 'order.where', 'sample': 'البصرة، العشار'},
+        {'path': 'order.no', 'sample': '1001'},
+      ],
+      'fields': [
+        {'field': 'phone', 'path': 'customer.mobile'},
+        {'field': 'address', 'path': 'order.where'},
+        {'field': 'reference', 'path': 'order.no'},
+      ],
+      'isSaved': false,
+      'needed': ['phone', 'address', 'amount', 'reference'],
+      'inThousands': false,
+      'asksThousands': true,
+      'created': 0,
+      'waiting': 1,
+      'refused': 0,
+      'problems': <Json>[],
+      ...over,
+    };
+    final server = serverWith(() => [apiKey()], {
+      'GET /keys/5/webhook': (_) => null,
+      'GET /keys/5/intake': (_) => intake,
+      'POST /keys/5/intake': (_) {
+        intake = seen();
+        return {'url': 'https://api.test/v1/in/token'};
+      },
+      'PUT /keys/5/intake': (_) => intake = seen(
+        over: {
+          ...{'isSaved': true, 'waiting': 0, 'refused': 1},
+          'problems': [
+            {
+              ...{'id': 1, 'at': '2026-12-26T07:00:00Z', 'reference': '1001', 'name': null},
+              ...{'phone': '07701234567', 'text': 'المبلغ فارغ'},
+            },
+          ],
+        },
+      ),
+      'POST /keys/5/intake/retry': (_) =>
+          intake = seen(over: {'isSaved': true, 'waiting': 0, 'created': 1}),
+    });
+    await open(tester, server);
+    await tap(tester, 'متجر الموقع');
+    await tap(tester, 'نظامك لا يعرف واجهتنا؟');
+    expect(find.text('كيف يعمل؟'), findsOneWidget);
+    await tap(tester, 'أنشئ الرابط');
+    expect(find.text('https://api.test/v1/in/token'), findsOneWidget);
+    await tap(tester, 'حفظته');
+
+    // المبلغ لم نعرفه، فلا يُحفظ قبل اختياره
+    await tap(tester, 'احفظ وأنشئ الشحنات');
+    expect(server.allTo('PUT /keys/5/intake'), isEmpty);
+    await tap(tester, 'اختر مكانه');
+    await tap(tester, '45');
+    await tap(tester, 'المبالغ مكتوبة بالألف');
+    await tap(tester, 'احفظ وأنشئ الشحنات');
+    final sent = server.lastTo('PUT /keys/5/intake');
+    expect(sent['inThousands'], true);
+    expect((sent['fields'] as List).last, {'field': 'amount', 'path': 'order.sum'});
+
+    expect(find.text('الطلب 1001'), findsOneWidget);
+    await tap(tester, 'أعد المحاولة');
+    expect(find.text('الطلب 1001'), findsNothing);
+    expect(find.textContaining('أُنشئت في آخر 7 أيام: 1'), findsOneWidget);
+  });
+
   testWidgets('ربط حقيقي توقف: يعرف من الرئيسية، ويفتحه', (tester) async {
     final server = serverWith(
       () => [

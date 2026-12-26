@@ -16,6 +16,14 @@ final webhookProvider = FutureProvider.autoDispose.family<Webhook?, int>((ref, i
   return webhook == null ? null : Webhook.fromJson(webhook);
 });
 
+/// رابط يستقبل طلبات نظام لا يعرف واجهتنا. null إذا لم يُنشأ
+final intakeProvider = FutureProvider.autoDispose.family<Intake?, int>((ref, id) async {
+  // وضع الرابط في نظامه وينتظر أول طلب
+  ref.refreshWhileShown(every: const Duration(seconds: 5));
+  final intake = await ref.read(apiProvider).getIfAny(keyPath(id, 'intake'));
+  return intake == null ? null : Intake.fromJson(intake);
+});
+
 final keyLogProvider = FutureProvider.autoDispose.family<KeyLog, int>((ref, id) async {
   // من يجرّب ينتظر أمامه أن يصل
   ref.refreshWhileShown(every: const Duration(seconds: 4));

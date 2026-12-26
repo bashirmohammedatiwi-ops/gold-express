@@ -164,6 +164,15 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
             );
           }),
         ),
+        if (_item.work == KeyWork.store)
+          AppCard.rows([
+            LineRow(
+              title: 'نظامك لا يعرف واجهتنا؟',
+              note: 'خذ رابطاً يرسل إليه طلباته، بلا مبرمج',
+              mark: const Icon(LucideIcons.inbox),
+              onTap: () => context.go('/account/link/${_item.id}/intake'),
+            ),
+          ]),
         AppCard.rows([
           LineRow(
             title: 'بدّل المفتاح',

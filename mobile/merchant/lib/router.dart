@@ -16,6 +16,7 @@ import 'help/help_screen.dart';
 import 'help/problem_screen.dart';
 import 'help/ticket_screen.dart';
 import 'home/home_screen.dart';
+import 'link/intake_screen.dart';
 import 'link/key_log_screen.dart';
 import 'link/key_screen.dart';
 import 'link/keys_screen.dart';
@@ -213,6 +214,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
                 path: 'log',
                 parentNavigatorKey: over,
                 builder: (context, state) => KeyLogScreen(_id(state) ?? 0),
+              ),
+              GoRoute(
+                path: 'intake',
+                parentNavigatorKey: over,
+                builder: (context, state) => IntakeScreen(_id(state) ?? 0),
               ),
             ],
           ),
