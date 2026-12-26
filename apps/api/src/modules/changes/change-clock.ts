@@ -7,7 +7,12 @@ import { allOf, BATCH, drain } from "../../lib/in-turn.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { type ChangeRow, custodyOf, saveChange, tellSupport } from "./change-file.ts";
 
-const WAITING = and(eq(shipmentChanges.status, "waiting"), isNull(shipmentChanges.lateAt));
+/** ما له سبب نبحث عن شحنته، ولا مهلة حتى تظهر */
+const WAITING = and(
+  eq(shipmentChanges.status, "waiting"),
+  isNull(shipmentChanges.lateAt),
+  isNull(shipmentChanges.trouble),
+);
 const DAY_STARTED = and(
   WAITING,
   eq(shipmentChanges.place, "courier"),

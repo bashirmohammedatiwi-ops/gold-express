@@ -1,5 +1,6 @@
 import 'package:courier/store/phone_store.dart';
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -79,6 +80,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(phone.lastTo('POST /changes/7/answer')['trouble'], null);
     expect(find.text('موافق على 1'), findsOneWidget);
+  });
+
+  testWidgets('تغيير لم يره: يهتز هاتفه مرة ويفتحه الشريط، والشحنة ليست معه', (tester) async {
+    final buzzes = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
+      call,
+    ) async {
+      if (call.method == 'HapticFeedback.vibrate') buzzes.add(call.arguments);
+      return null;
+    });
+    Json due(int minute) => {
+      ...two.last,
+      'changes': [
+        {..._change, 'dueAt': '2026-12-26T07:${minute.toString().padLeft(2, '0')}:00.000Z'},
+      ],
+    };
+    late final Phone phone;
+    phone = await openDay(
+      tester,
+      day([two.first, due(6)]),
+      answers: {
+        'POST /changes/7/answer': (_) {
+          phone.day = day([two.first]);
+          return <String, Object?>{};
+        },
+      },
+    );
+    expect(find.text('افتحه'), findsNothing);
+    expect(buzzes, isEmpty);
+    phone.day = day([two.first, due(5)]);
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('تغيير لم تجب عنه، مروة كريم'), findsOneWidget);
+    expect(buzzes, hasLength(1));
+    await tester.tap(find.text('افتحه'));
+    await tester.pumpAndSettle();
+    await press(tester, 'تعذر');
+    await press(tester, 'الشحنة ليست معي');
+    expect(phone.lastTo('POST /changes/7/answer')['trouble'], 'not_with_me');
+    expect(find.text('افتحه'), findsNothing);
   });
 
   testWidgets('التسليم: التالي يُفتح وحده، والنقد يزيد، ولا يُرسل قبل انتهاء المهلة', (

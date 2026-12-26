@@ -101,6 +101,6 @@ test("مكان الشحنة يحدد من يؤكد، وأسباب التعذر �
   expect(changePlace({ status: "out_for_delivery", holderType: "courier" })).toBe("courier");
   expect(changePlace({ status: "at_warehouse", holderType: "branch" })).toBe("store");
   expect(changePlace({ status: "new", holderType: "merchant" })).toBe("merchant");
-  expect(troublesAt("courier")).toEqual(["at_customer", "off_route", "incomplete"]);
+  expect(troublesAt("courier")).toEqual(["at_customer", "off_route", "incomplete", "not_with_me"]);
   expect(troublesAt("road")).toEqual([]);
 });

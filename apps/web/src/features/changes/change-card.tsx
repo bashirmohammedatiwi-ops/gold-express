@@ -25,8 +25,8 @@ const TONES: Partial<Record<ShipmentChange["status"], DotTone>> = {
   seen: "good",
   done: "good",
 };
-const toneOf = ({ status, isLate }: ShipmentChange): DotTone =>
-  status === "waiting" ? (isLate ? "bad" : "warn") : (TONES[status] ?? "none");
+const toneOf = ({ status, isLate, trouble }: ShipmentChange): DotTone =>
+  status === "waiting" ? (isLate || trouble ? "bad" : "warn") : (TONES[status] ?? "none");
 
 /** ما تغيّر ومن ماذا، وعند من الشحنة، وزرا من يجيب */
 export function ChangeCard({
@@ -121,8 +121,9 @@ function Values({ change: { kind, before, after } }: { change: ShipmentChange })
   );
 }
 
-function stateOf({ status, dueAt, place }: ShipmentChange): string {
+function stateOf({ status, dueAt, place, trouble }: ShipmentChange): string {
   if (status !== "waiting") return CHANGE_STATUSES[status];
+  if (trouble) return "نبحث عن الشحنة، ويؤكده من يجدها";
   if (dueAt) return formatDeadline(dueAt, "تأخر التأكيد");
   return place === "road" ? "يُؤكد عند وصولها" : "يُؤكد عندما يبدأ يومه";
 }

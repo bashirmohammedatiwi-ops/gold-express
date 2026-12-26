@@ -136,21 +136,24 @@ export class ChangesService {
       await openShipmentCase(tx, row, { kind: "damaged", actor, note: label });
       return;
     }
+    const holderId = row.holderUserId ?? undefined;
     // تتوقف زيارتها اليوم ولا تُحسب محاولة
     if (change.place === "courier" && !hasResult(row)) {
-      await this.#operations.apply(
-        tx,
-        actor,
-        row,
-        { operation: "not_reached", note: label },
-        row.holderUserId ?? undefined,
-      );
+      const stop = { operation: "not_reached", note: label } as const;
+      row = await this.#operations.apply(tx, actor, row, stop, holderId);
+    }
+    if (next === "search") {
+      if ((await openCasesOf(tx, row.id, ["missing"])).length > 0) return;
+      const missing = { operation: "report_missing", note: label } as const;
+      await this.#operations.apply(tx, actor, row, missing, holderId);
+      return;
     }
     await tellSupport(tx, row, change, { why: `تعذر التغيير، ${label}`, actor });
   }
 }
 
-const AFTER = { keep_old: "kept_old", ask: "stuck", case: "stuck" } as const;
+/** ما نبحث عنها يبقى تغييرها لمن يجدها */
+const AFTER = { keep_old: "kept_old", ask: "stuck", case: "stuck", search: "waiting" } as const;
 
 /** وصل الطلب نفسه قبلها، من الشخص نفسه */
 export async function wasAsked(

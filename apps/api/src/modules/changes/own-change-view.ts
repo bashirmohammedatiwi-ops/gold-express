@@ -50,6 +50,7 @@ function stateOf(
     case "asked":
       return { text: "عند موظف المتابعة ليقرره", tone: "waiting" };
     case "waiting":
+      if (trouble) return { text: "يتأخر تأكيده، نتحقق من مكان الشحنة", tone: "waiting" };
       return { text: `ينتظر تأكيد ${CONFIRMERS[place](holderName)}`, tone: "waiting" };
     case "stuck":
       return {

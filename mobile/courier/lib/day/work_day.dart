@@ -21,6 +21,17 @@ class WorkStop {
   /// غيّرها التاجر أو الزبون، فيجيب قبل أن يسجل شيئاً
   bool get isChanged => recorded == null && stop.changes.isNotEmpty;
 
+  /// بقي القليل من مهلة جوابه. الساعة ساعة السيرفر، فساعة الهاتف قد تكون خطأ
+  bool isAnswerNear(DateTime now) =>
+      isChanged &&
+      stop.changes.any(
+        (change) => switch (change.dueAt) {
+          final due? =>
+            DateTime.parse(due).difference(now) <= const Duration(minutes: courierReminderMinutes),
+          null => false,
+        },
+      );
+
   /// طلب من التاجر مبلغاً آخر ويكمل غيرها حتى يرد
   bool get isAsked => recorded == null && stop.askedAmount?.status == AmountStatus.waiting;
 
@@ -78,6 +89,12 @@ class WorkDay {
   List<WorkStop> inState(StopState state) => stops.where((stop) => stop.state == state).toList();
 
   late final List<WorkStop> toVisit = inState(StopState.toVisit);
+
+  /// تغيّرت ولم يرها بعد، ومهلته تنتهي
+  late final List<WorkStop> toAnswer = [
+    for (final stop in stops)
+      if (stop.isAnswerNear(DateTime.parse(server.at))) stop,
+  ];
 
   /// في الإقفال. ما سُجل في الهاتف ينتظر وصوله، فالسيرفر هو من يعرف أين يذهب
   late final List<WorkStop> unanswered = _needing(ClosingNeed.result);

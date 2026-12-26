@@ -50,7 +50,7 @@ export function AnswerDialog({
           name="trouble"
           required
           defaultValue=""
-          hint="إذا كان عند الزبون الآن تبقى القيمة القديمة. وغير ذلك تنتظر الشحنة جواباً"
+          hint="إذا كان عند الزبون الآن تبقى القيمة القديمة. وإذا لم تكن معه تُفتح قضية فقدان. وغير ذلك تنتظر الشحنة جواباً"
           error={errors.trouble}
         >
           <ChooseOption />

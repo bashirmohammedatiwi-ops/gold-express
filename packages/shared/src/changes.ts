@@ -64,14 +64,15 @@ export function changePlace(s: { status: Status; holderType: HolderType }): Chan
 interface Trouble {
   label: string;
   places: readonly ChangePlace[];
-  /** يكمل على القيمة القديمة، أو تنتظر الشحنة جواباً، أو تُفتح قضيتها */
-  next: "keep_old" | "ask" | "case";
+  /** يكمل على القيمة القديمة، أو تنتظر الشحنة جواباً، أو تُفتح قضيتها، أو نبحث عنها */
+  next: "keep_old" | "ask" | "case" | "search";
 }
 /** لماذا تعذر */
 export const CHANGE_TROUBLES = {
   at_customer: { label: "أنا عند الزبون الآن", places: ["courier"], next: "keep_old" },
   off_route: { label: "خارج طريقي اليوم", places: ["courier"], next: "ask" },
   incomplete: { label: "العنوان ناقص", places: ["courier"], next: "ask" },
+  not_with_me: { label: "الشحنة ليست معي", places: ["courier"], next: "search" },
   damaged: { label: "وجدتها تالفة", places: ["store"], next: "case" },
   holiday: { label: "الموعد الجديد عطلة", places: ["store"], next: "ask" },
   unclear: { label: "تحتاج سؤال التاجر", places: ["store", "merchant"], next: "ask" },
@@ -87,6 +88,8 @@ export const troublesAt = (place: ChangePlace): ChangeTrouble[] =>
 
 /** مهلة من بيده الشحنة، بدقائق الدوام. الطريق بلا مهلة، ويبدأ عدّها عند الوصول */
 export const COURIER_ANSWER_MINUTES = 10;
+/** يذكّره هاتفه إذا بقي من مهلته هذا */
+export const COURIER_REMINDER_MINUTES = 5;
 export const STORE_ANSWER_MINUTES = 60;
 
 /** فوقها لا يتغير العنوان أو الهاتف بكلمة في مكالمة */

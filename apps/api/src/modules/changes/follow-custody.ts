@@ -3,6 +3,7 @@ import type { OPEN_CHANGES } from "@dahab/shared";
 import type { Tx } from "../../db/client.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
+import { isInHand } from "../cases/shipment-cases.ts";
 import { currentValue } from "./change-facts.ts";
 import {
   type ChangeRow,
@@ -40,12 +41,19 @@ export async function followCustody(tx: Tx, happening: ShipmentHappening): Promi
     case "return_to_merchant":
     case "declare_lost":
       return drop(tx, open);
+    // لا يُسأل عنه أحد حتى تظهر، ومن وجدها يؤكده
+    case "report_missing":
+      for (const { id } of open.filter(isWaiting)) {
+        await saveChange(tx, id, { trouble: "not_with_me", dueAt: null });
+      }
+      return;
     default: {
-      if (before && !hasMoved(before, after)) return;
+      if (before && !hasMoved(before, after) && !isInHand(type)) return;
       const { dueAt, ...place } = await custodyOf(tx, after);
-      for (const { id, status } of open) {
+      for (const change of open) {
+        const asked = { ...place, dueAt, lateAt: null, trouble: null };
         // ما تعذر ينتظر صاحبه أينما كانت
-        await saveChange(tx, id, status === "waiting" ? { ...place, dueAt, lateAt: null } : place);
+        await saveChange(tx, change.id, isWaiting(change) ? asked : place);
       }
     }
   }
@@ -57,6 +65,7 @@ const hasMoved = (before: Row, after: Row): boolean =>
   before.holderUserId !== after.holderUserId ||
   before.currentBranchId !== after.currentBranchId;
 
+const isWaiting = ({ status }: ChangeRow): boolean => status === "waiting";
 const isDate = ({ kind }: ChangeRow): boolean => kind === "date";
 
 /** صحح موظفنا الحقل نفسه بعد التغيير، فقيمته هي الأخيرة ولا يعود عنها أحد */
@@ -75,9 +84,15 @@ async function drop(tx: Tx, changes: ChangeRow[]): Promise<void> {
   for (const { id } of changes) await endChange(tx, id, "dropped");
 }
 
-/** ما ينتظر جوابه قبل النتيجة. ما طُلب وهاتفه بلا إنترنت لم يصله، فلا يُطالَب به */
+/**
+ * ما ينتظر جوابه قبل النتيجة. ما طُلب وهاتفه بلا إنترنت لم يصله، فلا يُطالَب به،
+ * وما قال إنها ليست معه ثم وجدها فقد شاهده
+ */
 const unanswered = (open: ChangeRow[], knownAt: Date | undefined): ChangeRow[] =>
-  open.filter(({ status, askedAt }) => status === "waiting" && (!knownAt || askedAt <= knownAt));
+  open.filter(
+    (change) =>
+      isWaiting(change) && change.trouble === null && (!knownAt || change.askedAt <= knownAt),
+  );
 
 const REFUSALS = {
   asked: ["change_asked", "تنتظر قرار المتابعة"],

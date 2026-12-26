@@ -92,6 +92,14 @@ const ticketsOf = async (number: string) =>
       [number],
     )
   ).rows;
+const openCases = async (number: string) =>
+  (
+    await w.owner.query(
+      `select c.kind from cases c join shipments s on s.id = c.shipment_id
+       where s.number = $1 and c.closed_at is null`,
+      [number],
+    )
+  ).rows;
 const minutesTo = (iso: string | null) => (Date.parse(iso ?? "") - Date.now()) / 60_000;
 
 describe("الشحنة في المخزن", () => {
@@ -137,12 +145,7 @@ describe("الشحنة في المخزن", () => {
       "هذا السبب ليس لمن بيده الشحنة الآن",
     );
     await mustAnswer(w.cookies.store, asked.id, "damaged");
-    const { rows } = await w.owner.query(
-      `select c.kind from cases c join shipments s on s.id = c.shipment_id
-       where s.number = $1 and c.closed_at is null`,
-      [number],
-    );
-    expect(rows).toEqual([{ kind: "damaged" }]);
+    expect(await openCases(number)).toEqual([{ kind: "damaged" }]);
     expect((await w.goOut(w.people.courier, number)).reason).toBe("change_stuck");
     expect((await ask(number, "note", "شيء")).json().code).toBe("change_not_allowed");
   });
@@ -177,6 +180,37 @@ describe("الشحنة في المخزن", () => {
 });
 
 describe("الشحنة مع المندوب", () => {
+  test("ليست مع المندوب: يُبحث عنها ولا تُحسب محاولة، ومن وجدها يؤكد التغيير", async () => {
+    const number = await withCourier();
+    const { attempts } = await w.get(number);
+    const asked = await change(number, "address", "خلف المركز الصحي");
+    await mustAnswer(w.cookies.courier, asked.id, "not_with_me");
+    expect(await openCases(number)).toEqual([{ kind: "missing" }]);
+    expect((await w.get(number)).attempts).toBe(attempts - 1);
+    expect(await latest(number)).toMatchObject({ status: "waiting", dueAt: null, isLate: false });
+    await tick();
+    expect((await latest(number)).dueAt).toBeNull();
+    expect(await ticketsOf(number)).toHaveLength(0);
+
+    await w.mustAct(w.cookies.store, number, "back_to_warehouse");
+    expect(await openCases(number)).toEqual([]);
+    expect(await latest(number)).toMatchObject({
+      ...{ status: "waiting", place: "store", trouble: null, mayAnswer: "call" },
+    });
+    await mustAnswer(w.cookies.store, asked.id);
+    expect((await w.goOut(w.people.courier, number)).ok).toBe(true);
+  });
+
+  test("قالها المندوب للمتابعة في مكالمة، ثم وجدها وسلّمها", async () => {
+    const number = await withCourier();
+    const asked = await change(number, "address", "خلف المركز الصحي");
+    await mustAnswer(support, asked.id, "not_with_me", "قال إنه لم يجدها في سيارته");
+    expect(await openCases(number)).toEqual([{ kind: "missing" }]);
+    await w.mustAct(w.cookies.courier, number, "deliver", { codAmount: 50_000 });
+    expect(await openCases(number)).toEqual([]);
+    expect((await latest(number)).status).toBe("dropped");
+  });
+
   test("يؤكد خلال عشر دقائق، ولا يسجل نتيجتها قبل جوابه", async () => {
     const number = await withCourier();
     const asked = await change(number, "address", "قرب الجسر الثاني");

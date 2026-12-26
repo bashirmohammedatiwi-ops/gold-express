@@ -22,6 +22,7 @@ import {
   CODE_WAYS,
   COMPENSATION_BASIS_CODES,
   COMPENSATION_REASON_CODES,
+  COURIER_REMINDER_MINUTES,
   COURIER_REPORT_KINDS,
   COURIER_REPORT_LABELS,
   COURIER_RESULTS,
@@ -447,6 +448,7 @@ const CONSTANTS = {
   mostPhotos: PHOTO_LIMITS.perMessage,
   photoSide: PHOTO_LIMITS.longestSide,
   resultsAtOnce: RESULTS_AT_ONCE,
+  courierReminderMinutes: COURIER_REMINDER_MINUTES,
   codeDigits: DELIVERY_CODE.digits,
   passwordMin: PASSWORD_MIN,
 };

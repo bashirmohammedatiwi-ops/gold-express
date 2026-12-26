@@ -13,6 +13,7 @@ const valueNeededAbove = 250000;
 const mostPhotos = 8;
 const photoSide = 1600;
 const resultsAtOnce = 50;
+const courierReminderMinutes = 5;
 const codeDigits = 4;
 const passwordMin = 10;
 
@@ -635,6 +636,7 @@ enum CourierTrouble {
   atCustomer('at_customer', 'أنا عند الزبون الآن'),
   offRoute('off_route', 'خارج طريقي اليوم'),
   incomplete('incomplete', 'العنوان ناقص'),
+  notWithMe('not_with_me', 'الشحنة ليست معي'),
   unknown('', '');
   const CourierTrouble(this.code, this.label);
   final String code;

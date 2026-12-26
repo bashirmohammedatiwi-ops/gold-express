@@ -93,6 +93,20 @@ const AT_THE_DOOR: Partial<Record<string, CaseKind>> = {
   wrong_content: "wrong_content",
 };
 
+/** أمسكها أحد بيده أمام الماسح، أو استلمها صاحبها */
+const IN_HAND: readonly ShipmentHappening["type"][] = [
+  "warehouse_in",
+  "back_to_warehouse",
+  "load_transfer",
+  "arrive",
+  "go_out",
+  "hand_over",
+  "keep",
+  "deliver",
+  "force_deliver",
+];
+export const isInHand = (type: ShipmentHappening["type"]): boolean => IN_HAND.includes(type);
+
 export async function followCases(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { type, actor, after, before, note } = happening;
   switch (type) {
@@ -110,23 +124,11 @@ export async function followCases(tx: Tx, happening: ShipmentHappening): Promise
       await openShipmentCase(tx, before ?? after, { kind, actor, note: note ?? "سجلها المندوب" });
       return;
     }
-    // أمسكها أحد بيده أمام الماسح، أو استلمها صاحبها
-    case "warehouse_in":
-    case "back_to_warehouse":
-    case "load_transfer":
-    case "arrive":
-    case "go_out":
-    case "hand_over":
-    case "keep":
-    case "deliver":
-    case "force_deliver":
-      await closeMissing(tx, after.id);
-      return;
     case "return_to_merchant":
       await closeMissing(tx, after.id);
       await closeFound(tx, after.id, "late_return");
       return;
     default:
-      return;
+      if (isInHand(type)) await closeMissing(tx, after.id);
   }
 }

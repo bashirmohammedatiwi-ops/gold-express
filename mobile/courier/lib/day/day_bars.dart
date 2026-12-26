@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +11,7 @@ import '../store/phone_store.dart';
 import 'day_sync.dart';
 import 'work_day.dart';
 
-/// فوق كل شاشة: «تراجع» لكل نتيجة سُجلت الآن، وأن الإنترنت انقطع
+/// فوق كل شاشة: «تراجع» لكل نتيجة سُجلت الآن، وتغيير لم يجب عنه، وأن الإنترنت انقطع
 class DayBars extends ConsumerStatefulWidget {
   const DayBars({super.key, required this.child});
   final Widget child;
@@ -39,8 +40,17 @@ class _DayBarsState extends ConsumerState<DayBars> {
         : showToast(context, 'انتهت مهلة التراجع. كلّم المشرف ليصححها');
   }
 
+  /// قد يكون الهاتف في جيبه، فيهتز لكل شحنة مرة
+  void _nudge(WorkDay? before, WorkDay? day) {
+    final known = {...?before?.toAnswer.map((stop) => stop.number)};
+    if (day?.toAnswer.any((stop) => !known.contains(stop.number)) ?? false) {
+      unawaited(HapticFeedback.vibrate());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<WorkDay?>(workDayProvider, _nudge);
     final failure = ref.watch(daySyncProvider);
     final day = ref.watch(workDayProvider);
     final now = clock.now();
@@ -51,6 +61,7 @@ class _DayBarsState extends ConsumerState<DayBars> {
     }
     final bars = [
       if (failure != null) _LinkBar(failure, unsent: day?.unsent ?? 0),
+      if (day?.toAnswer.firstOrNull case final stop?) _AnswerBar(stop),
       for (final result in undoable.reversed.take(_most))
         _UndoBar(result, key: ValueKey(result.id), onUndo: () => _undo(result)),
     ];
@@ -121,6 +132,35 @@ class _UndoBar extends StatelessWidget {
   };
 
   @override
+  Widget build(BuildContext context) => _ActionBar(
+    LucideIcons.check,
+    [_what, ?result.recipientName].join('، '),
+    action: 'تراجع',
+    onPressed: onUndo,
+  );
+}
+
+class _AnswerBar extends StatelessWidget {
+  const _AnswerBar(this.stop);
+  final WorkStop stop;
+
+  @override
+  Widget build(BuildContext context) => _ActionBar(
+    LucideIcons.bellRing,
+    'تغيير لم تجب عنه، ${stop.name}',
+    action: 'افتحه',
+    onPressed: () => GoRouter.of(context).go('/day/${stop.number}'),
+  );
+}
+
+class _ActionBar extends StatelessWidget {
+  const _ActionBar(this.icon, this.text, {required this.action, required this.onPressed});
+  final IconData icon;
+  final String text;
+  final String action;
+  final VoidCallback onPressed;
+
+  @override
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
     child: Padding(
@@ -128,21 +168,18 @@ class _UndoBar extends StatelessWidget {
       child: Row(
         spacing: 10,
         children: [
-          const Icon(LucideIcons.check, size: 20, color: Palette.gold),
+          Icon(icon, size: 20, color: Palette.gold),
           Expanded(
-            child: Text(
-              [_what, ?result.recipientName].join('، '),
-              style: Texts.body.copyWith(color: Palette.onHero),
-            ),
+            child: Text(text, style: Texts.body.copyWith(color: Palette.onHero)),
           ),
           TextButton(
-            onPressed: onUndo,
+            onPressed: onPressed,
             style: TextButton.styleFrom(
               foregroundColor: Palette.gold,
               minimumSize: const Size(84, 52),
               textStyle: Texts.strong,
             ),
-            child: const Text('تراجع'),
+            child: Text(action),
           ),
         ],
       ),
