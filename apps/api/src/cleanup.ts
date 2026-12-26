@@ -16,7 +16,6 @@ import { allOf } from "./lib/in-turn.ts";
 import { DEVICE_DAYS } from "./modules/auth/devices.ts";
 import { followDebts } from "./modules/early-pay/debts.ts";
 import { checkLedgerNightly } from "./modules/ledger-checks/nightly.ts";
-import { stopIdleMembers } from "./modules/merchant-team/idle.ts";
 import { deleteOldMemberSessions } from "./modules/merchant-team/member-sessions.ts";
 import { expireUnclaimed } from "./modules/payouts/expiry.ts";
 
@@ -33,7 +32,6 @@ export async function cleanUp(db: Db): Promise<void> {
     () => expireUnclaimed(db),
     () => followDebts(db),
     () => checkLedgerNightly(db),
-    () => stopIdleMembers(db),
     () => deleteOld(db),
   );
 }

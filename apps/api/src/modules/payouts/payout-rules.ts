@@ -15,6 +15,9 @@ function canApprove(actor: Actor, row: PayoutRow, limit: number): boolean {
   return row.firstApprovedBy === null || actor.scope !== "branch";
 }
 
+/** ما يبقى ممكناً وهي تنتظر صاحب الحساب */
+const WHILE_PAUSED: readonly PayoutAction[] = ["reject", "cancel"];
+
 export function actionsFor(actor: Actor, row: PayoutRow, limit: number): PayoutAction[] {
   const prepares = can(actor, "payouts.prepare");
   const pays = prepares && can(actor, "cash.receive");
@@ -44,5 +47,7 @@ export function actionsFor(actor: Actor, row: PayoutRow, limit: number): PayoutA
     rejected: [],
     cancelled: [],
   }[row.status] as [PayoutAction, boolean][];
-  return allowed.filter(([, isAllowed]) => isAllowed).map(([action]) => action);
+  return allowed
+    .filter(([action, isAllowed]) => isAllowed && (!row.ownerBy || WHILE_PAUSED.includes(action)))
+    .map(([action]) => action);
 }

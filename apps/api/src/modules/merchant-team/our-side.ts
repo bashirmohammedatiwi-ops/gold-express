@@ -6,6 +6,7 @@ import { merchantMembers, merchants } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { forbidden, notFound } from "../../lib/errors.ts";
+import type { Events } from "../../lib/events.ts";
 import { merchantsInScope } from "../../lib/scope.ts";
 import { endMemberSessions } from "./member-sessions.ts";
 import { readTeam, toTeamMember } from "./team-view.ts";
@@ -32,6 +33,7 @@ export const teamOfMerchant = (
 
 export const stopForOwner = (
   db: Db,
+  events: Pick<Events, "member">,
   actor: Actor,
   { id: merchantId, memberId, note }: { id: number; memberId: number; note: string },
   meta: RequestMeta,
@@ -60,4 +62,5 @@ export const stopForOwner = (
       entity: { id: memberId, label: member.fullName },
       after: { reason: `بطلب صاحب الحساب: ${note}` },
     });
+    await events.member(tx, memberId);
   });

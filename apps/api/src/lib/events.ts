@@ -23,8 +23,12 @@ export interface ShipmentHappening {
 }
 export type ShipmentListener = (tx: Tx, happening: ShipmentHappening) => Promise<void>;
 
+/** تغير عمل موظف التاجر أو صلاحياته أو أُوقف. حاله الجديدة محفوظة، فيقرؤها المستمع */
+export type MemberListener = (tx: Tx, memberId: number) => Promise<void>;
+
 export class Events {
   readonly #shipment: ShipmentListener[] = [];
+  readonly #member: MemberListener[] = [];
 
   onShipment(listener: ShipmentListener): void {
     this.#shipment.push(listener);
@@ -32,5 +36,13 @@ export class Events {
 
   async shipment(tx: Tx, happening: ShipmentHappening): Promise<void> {
     for (const listener of this.#shipment) await listener(tx, happening);
+  }
+
+  onMember(listener: MemberListener): void {
+    this.#member.push(listener);
+  }
+
+  async member(tx: Tx, memberId: number): Promise<void> {
+    for (const listener of this.#member) await listener(tx, memberId);
   }
 }

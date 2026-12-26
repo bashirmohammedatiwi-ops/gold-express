@@ -413,12 +413,12 @@ describe("الإيقاف والعودة", () => {
       "update merchant_members set last_seen_at = now() - interval '61 days' where id = $1",
       [id],
     );
-    await w.app.background.runNow("clean_up");
+    await w.app.background.runNow("idle_members");
     expect(await inTeam(id)).toMatchObject({ state: "stopped", stopReason: "idle" });
     expect((await open.call("GET", "me")).statusCode).toBe(401);
     expect((await manager.call("POST", `team/${id}/resume`)).statusCode).toBe(403);
     await owner.must("POST", `team/${id}/resume`);
-    await w.app.background.runNow("clean_up");
+    await w.app.background.runNow("idle_members");
     expect(await inTeam(id)).toMatchObject({ state: "active" });
   });
 

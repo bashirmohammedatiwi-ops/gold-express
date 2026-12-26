@@ -4,11 +4,12 @@ import { and, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { merchantMembers, merchantSessions } from "../../db/schema/index.ts";
 import { NO_REQUEST, writeAudit } from "../../lib/audit.ts";
+import type { Events } from "../../lib/events.ts";
 import { BATCH } from "../../lib/in-turn.ts";
 import { IS_WORKING } from "./places.ts";
 
 /** كل ساعة. ما زاد عن الدفعة يأتي دوره في الساعة التالية */
-export function stopIdleMembers(db: Db): Promise<void> {
+export function stopIdleMembers(db: Db, events: Pick<Events, "member">): Promise<void> {
   return db.asSystem(async (tx) => {
     const idle = await tx
       .select()
@@ -38,6 +39,7 @@ export function stopIdleMembers(db: Db): Promise<void> {
         entity: { id, label: fullName },
         after: { reason: `لم يدخل ${IDLE_DAYS} يوماً` },
       });
+      await events.member(tx, id);
     }
   });
 }

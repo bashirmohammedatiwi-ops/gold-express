@@ -1,7 +1,8 @@
 /** المناطق والتجار ومتاجرهم */
-import { GOVERNORATE_CODES } from "@dahab/shared";
+import { GOVERNORATE_CODES, PAYOUT_METHODS } from "@dahab/shared";
+import { sql } from "drizzle-orm";
 import { boolean, index, integer, pgTable, text, unique, uniqueIndex } from "drizzle-orm/pg-core";
-import { createdAt, updatedAt } from "./columns.ts";
+import { createdAt, instant, updatedAt } from "./columns.ts";
 import { branches } from "./organization.ts";
 import { priceLists } from "./prices.ts";
 
@@ -39,6 +40,11 @@ export const merchants = pgTable(
     allowOpen: boolean("allow_open").notNull().default(false),
     /** يأخذ الزبون قسماً ويعيد الباقي، بعد موافقة على المبلغ */
     allowPartial: boolean("allow_partial").notNull().default(true),
+    /** إلى من يخرج ماله. يسجلها صاحب الحساب من تطبيقه */
+    payoutMethod: text("payout_method", { enum: PAYOUT_METHODS }).notNull().default("at_branch"),
+    payoutReceivers: text("payout_receivers").array().notNull().default(sql`'{}'`),
+    /** تغيرت قبل قليل، فلا يخرج مال قبل هذا الوقت */
+    payoutsHeldUntil: instant("payouts_held_until"),
     isActive: boolean("is_active").notNull().default(true),
     stopReason: text("stop_reason"),
     createdAt: createdAt(),

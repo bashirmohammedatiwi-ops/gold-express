@@ -9,6 +9,7 @@ import { countsCash } from "../../lib/hidden-cash.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { IS_EARLY, WITH_EARLY } from "./dues.ts";
+import { destinationOf } from "./payout-destination.ts";
 import { actionsFor, isAboveLimit, type PayoutRow } from "./payout-rules.ts";
 
 const iso = (moment: Date | null) => moment?.toISOString() ?? null;
@@ -51,6 +52,8 @@ export const toPayout = (
   replacesId: row.replacesId,
   note: row.note,
   needsSecond: isAboveLimit(row, limit),
+  isFromApp: row.askedByMember !== null,
+  ownerBy: iso(row.ownerBy),
   actions: actionsFor(actor, row, limit),
 });
 
@@ -61,15 +64,21 @@ export async function viewPayout(tx: Tx, actor: Actor, id: number): Promise<Payo
     .where(and(eq(payouts.id, id), inBranches(actor, payouts.branchId)));
   if (!found) throw notFound("الدفعة");
   const { rules } = await workplaceOf(tx, found.row.branchId);
+  const { receivers, heldUntil } = await destinationOf(tx, found.row.merchantId);
   return {
     ...toPayout(actor, found, rules.payoutLimit),
-    lines: await duesWhere(tx, actor, eq(merchantDues.payoutId, id), { oldestFirst: true }),
+    receivers,
+    heldUntil,
+    lines: await duesWhere(tx, countsCash(actor), eq(merchantDues.payoutId, id), {
+      oldestFirst: true,
+    }),
   };
 }
 
+/** hidesUncounted: لمن يعدّ نقد المندوب، فلا يعرف المبلغ قبل عدّه */
 export async function duesWhere(
   tx: Tx,
-  actor: Actor,
+  hidesUncounted: boolean,
   where: SQL | undefined,
   {
     oldestFirst = false,
@@ -99,7 +108,7 @@ export async function duesWhere(
     rows.map(({ due }) => due.shipmentId),
   );
   return rows.map(({ due, canPayEarly, recipientName }) => {
-    const hidden = due.cashAt === null && countsCash(actor);
+    const hidden = due.cashAt === null && hidesUncounted;
     return {
       id: due.id,
       at: due.at.toISOString(),

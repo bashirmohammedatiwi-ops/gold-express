@@ -12,6 +12,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { amount, createdAt, instant } from "./columns.ts";
+import { merchantMembers } from "./merchant-team.ts";
 import { merchants } from "./merchants.ts";
 import { branches } from "./organization.ts";
 import { users } from "./users.ts";
@@ -36,10 +37,16 @@ export const payouts = pgTable(
     /** آخر موعد للرد على الطلب */
     dueAt: instant("due_at").notNull(),
     createdAt: createdAt(),
-    preparedBy: uuid("prepared_by")
-      .notNull()
-      .references(() => users.id),
+    /** موظف عندنا، أو موظف التاجر من تطبيقه */
+    preparedBy: uuid("prepared_by").references(() => users.id),
+    askedByMember: integer("asked_by_member").references(() => merchantMembers.id),
     preparedByName: text("prepared_by_name").notNull(),
+    /** رقم يولّده الهاتف، فلا يصير الطلب طلبين إذا انقطع الاتصال */
+    requestId: uuid("request_id"),
+    /** خرج طالبها من عمله قبل خروج المال، فتنتظر تأكيد صاحب الحساب حتى هذا الوقت */
+    ownerBy: instant("owner_by"),
+    /** أكدها، فلا يوقفها خروج طالبها بعد ذلك */
+    confirmedByMember: integer("confirmed_by_member").references(() => merchantMembers.id),
     reviewedBy: uuid("reviewed_by").references(() => users.id),
     reviewedByName: text("reviewed_by_name"),
     /** فوق حد الفرع تلزم موافقتان من شخصين */
@@ -69,6 +76,10 @@ export const payouts = pgTable(
     uniqueIndex("payouts_one_open")
       .on(t.merchantId)
       .where(sql`${t.status} in ('requested', 'reviewed', 'approved', 'out')`),
+    index("payouts_asker_idx").on(t.askedByMember).where(sql`${t.askedByMember} is not null`),
+    index("payouts_owner_by_idx").on(t.ownerBy).where(sql`${t.ownerBy} is not null`),
+    uniqueIndex("payouts_request").on(t.merchantId, t.requestId),
+    check("payouts_one_asker", sql`num_nonnulls(${t.preparedBy}, ${t.askedByMember}) = 1`),
     check("payouts_positive", sql`${t.amount} > 0 or ${t.status} in ('cancelled', 'rejected')`),
     // من أعدّها أو راجعها لا يوافق عليها
     check(

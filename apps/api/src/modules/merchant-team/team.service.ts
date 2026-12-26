@@ -24,6 +24,7 @@ import { auditLog, merchantMemberStores, merchantMembers } from "../../db/schema
 import type { RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import type { Events } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { endMemberSessions, storesSeenBy } from "./member-sessions.ts";
@@ -43,10 +44,12 @@ const NOT_YOURS = "هذا الموظف يديره صاحب الحساب";
 export class TeamService {
   readonly #db: Db;
   readonly #codes: PhoneCodes;
+  readonly #events: Pick<Events, "member">;
 
-  constructor(db: Db, codes: PhoneCodes) {
+  constructor(db: Db, codes: PhoneCodes, events: Pick<Events, "member">) {
     this.#db = db;
     this.#codes = codes;
+    this.#events = events;
   }
 
   read(member: Member): Promise<Team> {
@@ -117,6 +120,7 @@ export class TeamService {
       const after = await find(tx, member, id);
       const diff = changes(describe(before), describe(after));
       if (diff) await log(tx, meta, member, after, "team.changed", diff);
+      await this.#events.member(tx, id);
     });
   }
 
@@ -131,6 +135,7 @@ export class TeamService {
         .where(eq(merchantMembers.id, id));
       await endMemberSessions(tx, id);
       await log(tx, meta, member, target, "team.stopped");
+      await this.#events.member(tx, id);
     });
   }
 

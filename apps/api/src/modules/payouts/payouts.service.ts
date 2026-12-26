@@ -2,27 +2,27 @@
 import {
   boxLine,
   can,
-  nextWorkDay,
   type PayoutAction,
   type PayoutDetail,
   type payoutCreateBody,
   type payoutListQuery,
   type payoutRejectBody,
 } from "@dahab/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
-import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { merchants, payouts } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
-import { AppError, forbidden, notFound } from "../../lib/errors.ts";
+import { forbidden, notFound } from "../../lib/errors.ts";
 import { postEntry } from "../../lib/ledger.ts";
 import { PAGE } from "../../lib/page.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
-import { repayFromShipments } from "../advances/repay.ts";
 import { courierAt } from "../shipments/operations.service.ts";
-import { lockMerchantMoney, PAYOUT_IS_OPEN, pick, readyOf, release, reserve } from "./dues.ts";
+import { lockMerchantMoney, release } from "./dues.ts";
 import { dropEarlyIfPaused, fitToCeiling } from "./early-dues.ts";
+import { openPayout } from "./open-payout.ts";
+import { assertMayLeave, assertRegistered } from "./payout-destination.ts";
 import { countPayouts, listPayouts } from "./payout-list.ts";
 import { actionsFor, isAboveLimit, type PayoutRow } from "./payout-rules.ts";
 import { assertInBox, boxOf, carrierOf, log, save, settle } from "./payout-store.ts";
@@ -38,6 +38,8 @@ const NOT_NOW: Record<PayoutAction, string> = {
   bring_back: "لم تخرج من الصندوق",
   cancel: "لا تُلغى الآن",
 };
+
+const WAITS_FOR_OWNER = "طلبها موظف خرج من عمله، فتنتظر تأكيد صاحب الحساب";
 
 export class PayoutsService {
   readonly #db: Db;
@@ -66,37 +68,11 @@ export class PayoutsService {
         .from(merchants)
         .where(and(eq(merchants.id, input.merchantId), inBranches(actor, merchants.branchId)));
       if (!merchant) throw notFound("التاجر");
-      await lockMerchantMoney(tx, merchant.id);
-      const { rules, calendar, today } = await workplaceOf(tx, merchant.branchId);
-      await assertNoneOpen(tx, merchant.id);
-      await repayFromShipments(tx, merchant.id);
-      const picked = pick(await readyOf(tx, merchant.id), input.amount);
-      if (picked.total <= 0) throw nothingToPay(picked.smallest);
-      if (picked.total < rules.payoutMinimum && merchant.isActive) {
-        throw new AppError(409, "below_minimum", "المبلغ أقل من أقل دفعة مسموحة");
-      }
-      const isReviewed = can(actor, "payouts.prepare");
-      const row = await elevated(tx, async () =>
-        onlyRow(
-          await tx
-            .insert(payouts)
-            .values({
-              merchantId: merchant.id,
-              merchantName: merchant.name,
-              branchId: merchant.branchId,
-              status: isReviewed ? "reviewed" : "requested",
-              method: input.method,
-              amount: picked.total,
-              lineCount: picked.ids.length,
-              dueAt: sql`((${nextWorkDay(today, calendar)}::date
-                + (now() at time zone 'Asia/Baghdad')::time) at time zone 'Asia/Baghdad')`,
-              preparedBy: actor.id,
-              preparedByName: actor.fullName,
-            })
-            .returning(),
-        ),
-      );
-      await reserve(tx, row.id, picked.ids);
+      const row = await openPayout(tx, merchant, input, {
+        status: can(actor, "payouts.prepare") ? "reviewed" : "requested",
+        preparedBy: actor.id,
+        preparedByName: actor.fullName,
+      });
       await log(tx, actor, meta, "payout.requested", row, { amount: row.amount });
       return viewPayout(tx, actor, row.id);
     });
@@ -159,6 +135,7 @@ export class PayoutsService {
   /** التاجر أمام المحاسب، فيُدفع له ويُغلق في خطوة واحدة */
   handOver(actor: Actor, id: number, receiverName: string, meta: RequestMeta) {
     return this.#step(actor, id, "hand_over", async (tx, row) => {
+      await assertMayLeave(tx, row, receiverName);
       await assertInBox(tx, actor, row);
       await settle(tx, actor, row, receiverName, boxOf(actor, row), {
         paidBy: actor.id,
@@ -174,6 +151,7 @@ export class PayoutsService {
   /** يخرج النقد من الصندوق باسم من يحمله، منفصلاً عن نقد شحناته */
   send(actor: Actor, id: number, carrierId: string, meta: RequestMeta): Promise<PayoutDetail> {
     return this.#step(actor, id, "send", async (tx, row) => {
+      await assertMayLeave(tx, row);
       const carrier = await courierAt(tx, carrierId, row.branchId);
       await assertInBox(tx, actor, row);
       const now = new Date();
@@ -205,6 +183,7 @@ export class PayoutsService {
 
   confirm(actor: Actor, id: number, receiverName: string, meta: RequestMeta) {
     return this.#step(actor, id, "confirm", async (tx, row) => {
+      await assertRegistered(tx, row, receiverName);
       await settle(tx, actor, row, receiverName, null, {});
       await log(tx, actor, meta, "payout.paid", row, {
         amount: row.amount,
@@ -256,24 +235,11 @@ export class PayoutsService {
       await lockMerchantMoney(tx, seen.merchantId);
       const row = onlyRow(await tx.select().from(payouts).where(here));
       const limit = (await workplaceOf(tx, row.branchId)).rules.payoutLimit;
-      if (!actionsFor(actor, row, limit).includes(action)) throw forbidden(NOT_NOW[action]);
+      if (!actionsFor(actor, row, limit).includes(action)) {
+        throw forbidden(row.ownerBy ? WAITS_FOR_OWNER : NOT_NOW[action]);
+      }
       await run(tx, row, limit);
       return viewPayout(tx, actor, id);
     });
   }
 }
-
-async function assertNoneOpen(tx: Tx, merchantId: number): Promise<void> {
-  const [open] = await elevated(tx, () =>
-    tx
-      .select({ id: payouts.id })
-      .from(payouts)
-      .where(and(eq(payouts.merchantId, merchantId), PAYOUT_IS_OPEN)),
-  );
-  if (open) throw new AppError(409, "payout_open", `للتاجر دفعة لم تنتهِ، رقمها ${open.id}`);
-}
-
-const nothingToPay = (smallest: number) =>
-  smallest > 0
-    ? new AppError(409, "amount_too_small", `أقل مبلغ ممكن ${smallest.toLocaleString("en")} د.ع`)
-    : new AppError(409, "nothing_ready", "لا مال جاهز لهذا التاجر الآن");

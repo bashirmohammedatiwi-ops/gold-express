@@ -47,7 +47,7 @@ interface Services {
 }
 export interface ModuleContext extends Services {
   /** لإصدار الأحداث والاستماع إليها */
-  events: Pick<Events, "onShipment" | "shipment">;
+  events: Pick<Events, "onShipment" | "shipment" | "onMember" | "member">;
   /** الأقسام الاختيارية المسجلة في هذا السيرفر */
   optionalModules: readonly { name: string; label: string }[];
 }
@@ -88,6 +88,9 @@ export async function registerModules(
         ...context,
         events: {
           shipment: (tx, happening) => events.shipment(tx, happening),
+          // فريق التاجر ليس في فرع واحد، فمن يسمعه يفحص تشغيل قسمه بنفسه
+          member: (tx, memberId) => events.member(tx, memberId),
+          onMember: (listener) => events.onMember(listener),
           onShipment: (listener) =>
             events.onShipment(async (tx, happening) => {
               const isOn = await isModuleOnAt(tx, name, happening.after.currentBranchId);

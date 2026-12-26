@@ -1,5 +1,12 @@
 /** حساب التاجر الآن: أين كل دينار له، وما يمكن دفعه */
-import type { Due, dueListQuery, MerchantBalance, Payable, payableQuery } from "@dahab/shared";
+import type {
+  Due,
+  DuePlace,
+  dueListQuery,
+  MerchantBalance,
+  Payable,
+  payableQuery,
+} from "@dahab/shared";
 import { and, desc, eq, ilike, isNotNull, isNull, not, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
@@ -21,8 +28,48 @@ const IS_WAITING = and(
   not(IS_HELD),
 );
 
+/** ما دُفع ثم صُحح يبقى ظاهراً، ومعه خصمه */
+export const IS_SHOWN = or(isNull(merchantDues.voidAt), isNotNull(merchantDues.paidAt));
+export const IN_PLACE: Record<DuePlace, SQL | undefined> = {
+  waiting: and(UNPAID, IS_WAITING),
+  held: and(UNPAID, IS_HELD),
+  available: and(UNPAID, IS_PAYABLE),
+  reserved: and(UNPAID, isNotNull(merchantDues.payoutId)),
+  paid: isNotNull(merchantDues.paidAt),
+};
+
 const sumWhere = (condition: SQL | undefined) =>
   sql<number>`coalesce(sum(${merchantDues.amount}) filter (where ${condition}), 0)`.mapWith(Number);
+
+/** كل ما لم يُدفع له في خاناته. ready سالب إذا زاد ما عليه على الجاهز */
+export async function sumsOf(tx: Tx, merchantId: number) {
+  return onlyRow(
+    await tx
+      .select({
+        waiting: sumWhere(IS_WAITING),
+        held: sumWhere(IS_HELD),
+        reserved: sumWhere(isNotNull(merchantDues.payoutId)),
+        ready: sumWhere(IS_PAYABLE),
+      })
+      .from(merchantDues)
+      .leftJoin(earlyDues, WITH_EARLY)
+      .where(and(eq(merchantDues.merchantId, merchantId), UNPAID)),
+  );
+}
+
+/** صافي ما لم يُسلَّم بعد */
+export async function expectedOf(tx: Tx, merchantId: number): Promise<number> {
+  const net = sql<number>`coalesce(sum(${shipments.codAmount} - coalesce(${shipments.fee}, 0)), 0)`;
+  const { expected } = onlyRow(
+    await tx
+      .select({ expected: net.mapWith(Number) })
+      .from(shipments)
+      .where(
+        and(eq(shipments.merchantId, merchantId), IS_OPEN, eq(shipments.direction, "forward")),
+      ),
+  );
+  return expected;
+}
 
 /** حساب التاجر في فرع محاسبته. فرع متجره الآخر لا يراه */
 async function assertAccountsHere(tx: Tx, actor: Actor, merchantId: number): Promise<void> {
@@ -43,34 +90,9 @@ export class BalancesService {
   get(actor: Actor, merchantId: number): Promise<MerchantBalance> {
     return this.#db.asActor(actor, async (tx) => {
       await assertAccountsHere(tx, actor, merchantId);
-      const sums = onlyRow(
-        await tx
-          .select({
-            waiting: sumWhere(IS_WAITING),
-            held: sumWhere(IS_HELD),
-            reserved: sumWhere(isNotNull(merchantDues.payoutId)),
-            ready: sumWhere(IS_PAYABLE),
-          })
-          .from(merchantDues)
-          .leftJoin(earlyDues, WITH_EARLY)
-          .where(and(eq(merchantDues.merchantId, merchantId), UNPAID)),
-      );
-      const open = onlyRow(
-        await tx
-          .select({
-            expected:
-              sql<number>`coalesce(sum(${shipments.codAmount} - coalesce(${shipments.fee}, 0)), 0)`.mapWith(
-                Number,
-              ),
-          })
-          .from(shipments)
-          .where(
-            and(eq(shipments.merchantId, merchantId), IS_OPEN, eq(shipments.direction, "forward")),
-          ),
-      );
+      const { waiting, held, reserved, ready } = await sumsOf(tx, merchantId);
       // المنتظر مجموع نقد لم يُعدّ، فلا يراه من يعدّ
       const hidden = countsCash(actor);
-      const { waiting, held, reserved, ready } = sums;
       return {
         due: hidden ? null : waiting + held + reserved + ready,
         waiting: hidden ? null : waiting,
@@ -78,7 +100,7 @@ export class BalancesService {
         reserved,
         available: Math.max(0, ready),
         owes: Math.max(0, -ready),
-        expected: open.expected,
+        expected: await expectedOf(tx, merchantId),
         openPayoutId: (await openPayoutOf(tx, merchantId)) ?? null,
       };
     });
@@ -92,22 +114,10 @@ export class BalancesService {
   ): Promise<{ items: Due[]; nextCursor: number | null }> {
     return this.#db.asActor(actor, async (tx) => {
       await assertAccountsHere(tx, actor, merchantId);
-      const places = {
-        waiting: and(UNPAID, IS_WAITING),
-        held: and(UNPAID, IS_HELD),
-        available: and(UNPAID, IS_PAYABLE),
-        reserved: and(UNPAID, isNotNull(merchantDues.payoutId)),
-        paid: isNotNull(merchantDues.paidAt),
-      };
       const rows = await duesWhere(
         tx,
-        actor,
-        and(
-          eq(merchantDues.merchantId, merchantId),
-          // ما دُفع ثم صُحح يبقى ظاهراً، ومعه خصمه
-          or(isNull(merchantDues.voidAt), isNotNull(merchantDues.paidAt)),
-          place && places[place],
-        ),
+        countsCash(actor),
+        and(eq(merchantDues.merchantId, merchantId), IS_SHOWN, place && IN_PLACE[place]),
         { limit: size + 1, before: cursor },
       );
       return pageOf(rows, ({ id }) => id, size);

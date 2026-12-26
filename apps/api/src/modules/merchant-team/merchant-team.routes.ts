@@ -16,6 +16,7 @@ import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { type App, created, done, type Module, ok } from "../../http/module.ts";
+import { stopIdleMembers } from "./idle.ts";
 import { memberLoginRoutes } from "./member-login.routes.ts";
 import { MemberLogin } from "./member-login.ts";
 import { merchantTeamExports, ownTeamExports } from "./merchant-team.exports.ts";
@@ -24,12 +25,15 @@ import { decideClash, listClashes } from "./phone-clash.ts";
 import { phoneCodesFor } from "./phone-codes.ts";
 import { TeamService } from "./team.service.ts";
 
+const HOUR = 3_600_000;
+
 export const merchantTeamModule: Module = {
   name: "merchant-team",
-  register(app, { db, config, exporter, memberExporter }) {
+  register(app, { db, config, events, background, exporter, memberExporter }) {
     const codes = phoneCodesFor(app, db, config);
     memberLoginRoutes(app, new MemberLogin(db, codes), config);
-    const team = new TeamService(db, codes);
+    const team = new TeamService(db, codes, events);
+    background.add({ name: "idle_members", everyMs: HOUR, run: () => stopIdleMembers(db, events) });
     teamRoutes(app, team);
     ownTeamExports(app, memberExporter, team);
     merchantTeamExports(app, exporter, db);
@@ -51,7 +55,7 @@ export const merchantTeamModule: Module = {
       },
       async (request) => {
         const { params, body } = request;
-        await stopForOwner(db, actorOf(request), { ...params, ...body }, metaOf(request));
+        await stopForOwner(db, events, actorOf(request), { ...params, ...body }, metaOf(request));
         return done;
       },
     );

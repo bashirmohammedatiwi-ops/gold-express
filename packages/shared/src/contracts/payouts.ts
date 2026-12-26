@@ -147,10 +147,20 @@ export const payoutSchema = z.object({
   replacesId: id.nullable(),
   /** فوق حد الفرع، فتلزمها موافقة ثانية من الإقليم أو الإدارة */
   needsSecond: z.boolean(),
+  /** طلبها موظف التاجر من تطبيقه */
+  isFromApp: z.boolean(),
+  /** خرج طالبها من عمله، فلا تتقدم حتى يؤكدها صاحب الحساب قبل هذا الوقت */
+  ownerBy: z.string().nullable(),
   actions: z.array(z.enum(PAYOUT_ACTIONS)),
 });
 export type Payout = z.infer<typeof payoutSchema>;
-export const payoutDetailSchema = payoutSchema.extend({ lines: z.array(dueSchema) });
+export const payoutDetailSchema = payoutSchema.extend({
+  lines: z.array(dueSchema),
+  /** من سجله التاجر ليستلم. فارغة لمن لم يسجل أحداً */
+  receivers: z.array(z.string()),
+  /** غيّر جهة الاستلام قبل قليل، فلا يخرج مال قبل هذا الوقت */
+  heldUntil: z.string().nullable(),
+});
 export type PayoutDetail = z.infer<typeof payoutDetailSchema>;
 
 export const PAYOUT_VIEWS = {

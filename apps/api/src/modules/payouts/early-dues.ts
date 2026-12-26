@@ -107,7 +107,7 @@ async function replace(tx: Tx, old: PayoutRow): Promise<void> {
         note: "توقف الدفع عند التسليم، وصدرت دفعة بدلها بما وصل نقده",
       })
       .where(eq(payouts.id, old.id));
-    const { id: _, ...copied } = old;
+    const { id: _, requestId: __, ...copied } = old;
     const fresh = onlyRow(
       await tx
         .insert(payouts)
