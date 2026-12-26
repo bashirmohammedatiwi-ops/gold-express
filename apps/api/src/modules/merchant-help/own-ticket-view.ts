@@ -7,15 +7,14 @@ import {
   type OwnTicketLine,
   type OwnTicketLineKind,
   type OwnTicketRow,
-  type OwnTicketStep,
   PERSONAL_TOPICS,
-  TICKET_REOPEN_DAYS,
 } from "@dahab/shared";
 import { and, asc, desc, eq, inArray, notInArray, or, type SQL } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { shipments, ticketEvents, tickets } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 import { photosOf } from "../photos/photo-links.ts";
+import { ownStepsFor } from "../tickets/owner-steps.ts";
 import type { TicketRow } from "../tickets/ticket-file.ts";
 import { titleOf } from "./own-problem.ts";
 
@@ -97,14 +96,6 @@ export async function toOwnTicket(tx: Tx, found: Found): Promise<OwnTicket> {
   };
 }
 
-const isRecent = ({ closedAt }: TicketRow): boolean =>
-  closedAt !== null && Date.now() - closedAt.getTime() < TICKET_REOPEN_DAYS * 86_400_000;
-
-export function ownStepsFor(row: TicketRow): OwnTicketStep[] {
-  if (row.status === "closed") return isRecent(row) ? ["reopen"] : [];
-  return row.status === "solved" ? ["confirm", "answer"] : ["answer"];
-}
-
 /** ما كُتب ليقرأه. البقية تصل بلا ما كتبه الموظف عنها */
 const SAID_TO_HIM: readonly OwnTicketLineKind[] = ["reply", "ask", "solve"];
 
@@ -119,9 +110,10 @@ export async function linesOf(tx: Tx, ticketId: number): Promise<OwnTicketLine[]
       ),
     )
     .orderBy(asc(ticketEvents.id));
-  return rows.map(({ id, at, memberId, actorName, note, ...row }) => {
+  return rows.map(({ id, at, actorId, actorName, note, ...row }) => {
     const kind = row.kind as OwnTicketLineKind;
-    const isHis = memberId !== null;
+    // لموظفنا حساب، والنظام بلا اسم. والباقي صاحب الطلب
+    const isHis = actorId === null && actorName !== null;
     return {
       id,
       at: at.toISOString(),

@@ -11,6 +11,8 @@ export interface AuditEvent {
   actor: { id: string; fullName: string } | null;
   /** موظف تاجر فعل هذا، بدل actor */
   member?: Pick<Member, "id" | "fullName">;
+  /** الزبون من صفحة شحنته، ولا حساب له */
+  customerName?: string;
   /** يظهر في سجل فريق هذا التاجر */
   merchantId?: number;
   action: AuditAction;
@@ -27,7 +29,7 @@ export interface AuditEvent {
 export async function writeAudit(tx: Tx, meta: RequestMeta, event: AuditEvent): Promise<void> {
   const values = {
     actorId: event.actor?.id ?? null,
-    actorName: (event.actor ?? event.member)?.fullName ?? null,
+    actorName: (event.actor ?? event.member)?.fullName ?? event.customerName ?? null,
     memberId: event.member?.id ?? null,
     merchantId: event.merchantId ?? null,
     action: event.action,

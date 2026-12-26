@@ -14,12 +14,12 @@ import {
   maskPhone,
   OPEN_CHANGES,
   STORE_ANSWER_MINUTES,
+  type TicketChannel,
 } from "@dahab/shared";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { shipmentChanges, tickets } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import type { Member } from "../../lib/member.ts";
 import { dueAt } from "../../lib/workplace.ts";
 import { isAtWork } from "../courier-days/duty.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
@@ -140,12 +140,20 @@ export const tellDecision = (
     await saveTicket(tx, open.id, theirTurn("solved"));
   });
 
+/** من كتبه بنفسه، ومن أين */
+interface FromOutside {
+  channel: TicketChannel;
+  name: string | null;
+  /** رقم الطلب الذي يحمله هاتفه */
+  requestId?: string;
+}
+
 /** يصل الدعم في تذكرة الشحنة نفسها إن كانت مفتوحة، وإلا في تذكرة جديدة عاجلة */
 export async function tellSupport(
   tx: Tx,
   row: ShipmentRow,
   change: ChangeRow,
-  { why, actor, from }: { why: string; actor: Who; from?: Pick<Member, "fullName"> },
+  { why, actor, from }: { why: string; actor: Who; from?: FromOutside },
 ): Promise<void> {
   const text = `${why}. ${changeText(change)}`;
   await elevated(tx, async () => {
@@ -156,15 +164,15 @@ export async function tellSupport(
       return;
     }
     await openTicket(tx, {
-      requestId: randomUUID(),
+      requestId: from?.requestId ?? randomUUID(),
       asker: change.asker,
       topic: "change",
       text,
-      channel: from ? "app" : "system",
+      channel: from?.channel ?? "system",
       // الهاتف هو المثبت في الحساب دائماً، فلا يتصل الموظف برقم من طلب
       subject: await aboutShipment(tx, row, {
         asker: change.asker,
-        name: from?.fullName ?? null,
+        name: from?.name ?? null,
         phone: null,
       }),
       chosen: "urgent",

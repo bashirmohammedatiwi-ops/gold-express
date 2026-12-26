@@ -1,13 +1,14 @@
-/** تنفيذ التغيير على الشحنة وحفظ صفه. الطريق واحد، سواء طلبه موظفنا بعد اتصال أو موظف التاجر */
+/** تنفيذ التغيير على الشحنة وحفظ صفه. الطريق واحد، سواء طلبه موظفنا بعد اتصال أو موظف التاجر أو الزبون */
 import { type ChangeBody, type ChangeKind, needsValue } from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipmentChanges, shipments } from "../../db/schema/index.ts";
+import { signerOf } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import {
-  type Author,
+  type AnyAuthor,
   forTimeline,
   recordEvent,
   type ShipmentPatch,
@@ -68,7 +69,7 @@ export class ChangeWriter {
   }
 
   /** الرفض خطأ AppError قبل أي تغيير */
-  apply(tx: Tx, author: Author, row: ShipmentRow, wanted: Wanted): Promise<ShipmentRow> {
+  apply(tx: Tx, author: AnyAuthor, row: ShipmentRow, wanted: Wanted): Promise<ShipmentRow> {
     const { kind, value, asker, reason } = wanted;
     const note = reason ?? `بطلب ${asker === "merchant" ? "التاجر" : "الزبون"}`;
     if (kind === "date") return this.#setDate(tx, author, row, { postponedTo: value ?? "", note });
@@ -77,7 +78,7 @@ export class ChangeWriter {
   }
 
   /** من يطلب التغيير قد لا يملك تعديل بيانات الشحنة، وحقه فيه فُحص في القواعد */
-  async write(tx: Tx, author: Author, row: ShipmentRow, wanted: NewValue): Promise<ShipmentRow> {
+  async write(tx: Tx, author: AnyAuthor, row: ShipmentRow, wanted: NewValue): Promise<ShipmentRow> {
     const { kind, note } = wanted;
     const patch = patchOf(wanted, row);
     const after = onlyRow(
@@ -100,7 +101,7 @@ export class ChangeWriter {
   /** يحل محل ما لم ينتهِ من نوعه. after الشحنة بعد تنفيذه، وغيابها يعني أنه ينتظر قرار المتابعة */
   async record(
     tx: Tx,
-    author: Author,
+    author: AnyAuthor,
     row: ShipmentRow,
     { value, ...change }: NewChange,
     after?: ShipmentRow,
@@ -126,18 +127,18 @@ export class ChangeWriter {
 
   #setDate(
     tx: Tx,
-    author: Author,
+    author: AnyAuthor,
     row: ShipmentRow,
     date: { postponedTo: string; note: string },
   ): Promise<ShipmentRow> {
-    return "member" in author
-      ? this.#operations.setDateFor(tx, author.member, row, date)
-      : this.#operations.apply(tx, author.actor, row, { operation: "set_date", ...date });
+    return "actor" in author
+      ? this.#operations.apply(tx, author.actor, row, { operation: "set_date", ...date })
+      : this.#operations.setDateFor(tx, author, row, date);
   }
 
-  async #cancel(tx: Tx, author: Author, row: ShipmentRow, note: string): Promise<ShipmentRow> {
+  async #cancel(tx: Tx, author: AnyAuthor, row: ShipmentRow, note: string): Promise<ShipmentRow> {
     // التاجر يلغي ما لم نستلمه من صفحة شحنته، وبعده يقرر موظف
-    if ("member" in author) throw new AppError(409, "needs_staff", "يقرر الإيقاف موظف المتابعة");
+    if (!("actor" in author)) throw new AppError(409, "needs_staff", "يقرر الإيقاف موظف المتابعة");
     return this.#operations.apply(tx, author.actor, row, {
       operation: row.status === "new" ? "cancel" : "confirm_return",
       isAnswered: true,
@@ -159,7 +160,8 @@ const stateAsked = async (tx: Tx, row: ShipmentRow) => ({
   dueAt: null,
 });
 
-const askedBy = (author: Author) =>
-  "member" in author
-    ? { askedByMember: author.member.id, askedByName: author.member.fullName }
-    : { askedBy: author.actor.id, askedByName: author.actor.fullName };
+function askedBy(author: AnyAuthor) {
+  if ("actor" in author) return { askedBy: author.actor.id, askedByName: author.actor.fullName };
+  const { memberId, fullName } = "member" in author ? signerOf(author.member) : author.customer;
+  return { askedByMember: memberId, askedByName: fullName };
+}

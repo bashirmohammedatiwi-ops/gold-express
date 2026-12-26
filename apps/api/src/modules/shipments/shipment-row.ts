@@ -3,7 +3,7 @@ import { maskPhone } from "@dahab/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { shipmentEvents, shipments } from "../../db/schema/index.ts";
-import type { Actor } from "../../lib/actor.ts";
+import { type Actor, type Signer, signerOf } from "../../lib/actor.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
@@ -12,18 +12,17 @@ export type ShipmentRow = typeof shipments.$inferSelect;
 export type ShipmentPatch = Partial<typeof shipments.$inferInsert>;
 /** من يُكتب الحدث باسمه: موظف عندنا، أو موظف التاجر من تطبيقه */
 export type Author = { actor: Actor } | { member: Pick<Member, "id" | "fullName"> };
-export const signedBy = (author: Author, { currentBranchId }: ShipmentRow) =>
-  "member" in author
-    ? {
-        memberId: author.member.id,
-        actorName: author.member.fullName,
-        branchId: currentBranchId,
-      }
-    : {
-        actorId: author.actor.id,
-        actorName: author.actor.fullName,
-        branchId: author.actor.branchId ?? currentBranchId,
-      };
+/** ومنهم الزبون من صفحة شحنته. لا حساب له، فيُكتب اسمه وحده */
+export type OutsideAuthor = Extract<Author, { member: unknown }> | { customer: Signer };
+export type AnyAuthor = Author | OutsideAuthor;
+export function signedBy(author: AnyAuthor, { currentBranchId }: ShipmentRow) {
+  if ("actor" in author) {
+    const { id, fullName, branchId } = author.actor;
+    return { actorId: id, actorName: fullName, branchId: branchId ?? currentBranchId };
+  }
+  const signer = "member" in author ? signerOf(author.member) : author.customer;
+  return { memberId: signer.memberId, actorName: signer.fullName, branchId: currentBranchId };
+}
 type EventInput = Omit<typeof shipmentEvents.$inferInsert, "shipmentId" | "status">;
 
 /** سُجلت نتيجة زيارتها الحالية، أو أُوقفت قبلها */

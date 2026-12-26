@@ -10,29 +10,22 @@ import {
   type ownTicketListQuery,
   REPORTS_PER_DAY,
 } from "@dahab/shared";
-import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { shipments, ticketEvents, tickets } from "../../db/schema/index.ts";
-import { type RequestMeta, type Signer, signerOf } from "../../lib/actor.ts";
+import { shipments, tickets } from "../../db/schema/index.ts";
+import { type RequestMeta, signerOf } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { addEvent as addCaseEvent } from "../cases/case-file.ts";
 import { loadWorker } from "../merchant-team/places.ts";
 import { attachPhotos } from "../photos/photo-links.ts";
+import { ownStepsFor, saidBefore, takeOwnerStep } from "../tickets/owner-steps.ts";
 import { noticeRepeated } from "../tickets/repeated.ts";
-import { addEvent, backToUs, lockTicket, type TicketRow } from "../tickets/ticket-file.ts";
-import { confirm, reopen } from "../tickets/ticket-moves.ts";
+import { lockTicket, type TicketRow } from "../tickets/ticket-file.ts";
 import { isPersonal, openFor, readReport, sameOpen, titleOf } from "./own-problem.ts";
-import {
-  ownStepsFor,
-  ticketsOfMember,
-  ticketsWhere,
-  toOwnRow,
-  toOwnTicket,
-} from "./own-ticket-view.ts";
+import { ticketsOfMember, ticketsWhere, toOwnRow, toOwnTicket } from "./own-ticket-view.ts";
 
 export class OwnTicketsService {
   readonly #db: Db;
@@ -103,11 +96,11 @@ export class OwnTicketsService {
         .where(and(eq(tickets.id, id), ticketsOfMember(member)));
       if (!seen) throw notFound("الطلب");
       const row = await lockTicket(tx, id);
-      if (!(await saidBefore(tx, member, id, body))) {
+      if (!(await saidBefore(tx, signerOf(member), id, body))) {
         if (!ownStepsFor(row).includes(body.step)) {
           throw new AppError(409, "ticket_moved", "تغيّر هذا الطلب. افتحه من جديد لترى أين وصل");
         }
-        await take(tx, signerOf(member), row, body);
+        await takeOwnerStep(tx, signerOf(member), row, body);
         if (body.step === "reopen") {
           await writeAudit(tx, meta, {
             ...bySelf(member, row),
@@ -121,38 +114,6 @@ export class OwnTicketsService {
       return find(tx, member, id);
     });
   }
-}
-
-async function take(
-  tx: Tx,
-  signer: Signer,
-  row: TicketRow,
-  body: OwnTicketStepBody,
-): Promise<void> {
-  switch (body.step) {
-    case "confirm":
-      return confirm(tx, signer, row, body);
-    case "reopen":
-      return reopen(tx, signer, row, body.note);
-    case "answer":
-      if (row.status === "waiting" || row.status === "solved") await backToUs(tx, row);
-      await addEvent(tx, row.id, "answer", signer, body.note);
-      // يقرؤه من يعمل على القضية، فهو لا يفتح التذكرة
-      if (row.status === "in_case" && row.caseId !== null) {
-        await addCaseEvent(tx, row.caseId, "note", signer, body.note);
-      }
-  }
-}
-
-/** ضغط الزر مرتين: آخر ما في الطلب هو كلامه نفسه */
-async function saidBefore(tx: Tx, member: Member, id: number, body: OwnTicketStepBody) {
-  const [last] = await tx
-    .select()
-    .from(ticketEvents)
-    .where(eq(ticketEvents.ticketId, id))
-    .orderBy(desc(ticketEvents.id))
-    .limit(1);
-  return last?.memberId === member.id && last.kind === body.step && last.note === body.note;
 }
 
 async function sentAs(tx: Tx, member: Member, requestId: string): Promise<number | undefined> {

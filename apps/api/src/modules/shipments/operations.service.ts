@@ -45,6 +45,7 @@ import { rejoin, splitOff } from "./parts.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
   lockShipment,
+  type OutsideAuthor,
   recordEvent,
   type ShipmentPatch,
   type ShipmentRow,
@@ -90,7 +91,7 @@ export async function courierAt(tx: Tx, id: string, branchId: number) {
   return courier;
 }
 
-interface MemberHappening {
+interface OutsideHappening {
   type: Operation;
   at: Date;
   note: string;
@@ -192,10 +193,10 @@ export class OperationsService {
     return after;
   }
 
-  /** موعد اختاره التاجر من تطبيقه. من يناديها فحص حقه فيه، وأقفل الشحنة */
+  /** موعد اختاره التاجر من تطبيقه أو الزبون من صفحته. من يناديها فحص حقه فيه، وأقفل الشحنة */
   async setDateFor(
     tx: Tx,
-    member: Pick<Member, "id" | "fullName">,
+    author: OutsideAuthor,
     row: ShipmentRow,
     { postponedTo, note }: { postponedTo: string; note: string },
   ): Promise<ShipmentRow> {
@@ -206,7 +207,7 @@ export class OperationsService {
     };
     assertInput(row, step);
     const after = await this.#save(tx, row, newDate(row, step), step.now);
-    await this.#recordFor(tx, member, row, after, {
+    await this.#recordFor(tx, author, row, after, {
       ...{ type: "set_date", at: step.now, note },
       details: dateDetails(row, after),
     });
@@ -222,20 +223,20 @@ export class OperationsService {
   ): Promise<void> {
     const at = new Date();
     const found = await this.#save(tx, row, FOUND, at);
-    await this.#recordFor(tx, member, row, found, { type: "recover", at, note });
+    await this.#recordFor(tx, { member }, row, found, { type: "recover", at, note });
     if (found.direction === "return") return;
     const returning = await this.#save(tx, found, RETURNING, at);
-    await this.#recordFor(tx, member, found, returning, { type: "confirm_return", at, note });
+    await this.#recordFor(tx, { member }, found, returning, { type: "confirm_return", at, note });
   }
 
   async #recordFor(
     tx: Tx,
-    member: Pick<Member, "id" | "fullName">,
+    author: OutsideAuthor,
     before: ShipmentRow,
     after: ShipmentRow,
-    { details, ...happening }: MemberHappening,
+    { details, ...happening }: OutsideHappening,
   ): Promise<void> {
-    await recordEvent(tx, after, { ...happening, ...signedBy({ member }, before), details });
+    await recordEvent(tx, after, { ...happening, ...signedBy(author, before), details });
     await this.#events.shipment(tx, { ...happening, actor: null, before, after });
   }
 

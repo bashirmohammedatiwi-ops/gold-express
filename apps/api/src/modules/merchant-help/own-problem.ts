@@ -1,12 +1,10 @@
 /** ما يبلّغ عنه التاجر: عمّ يسأل، وعلى من الشكوى، والقضية التي تُفتح مع المطالبة */
 import {
-  isLateClaim,
   isWithUs,
   type OwnProblemBody,
   ownProblemOf,
   PERSONAL_TOPICS,
   TICKET_TOPICS,
-  TOP_LEVEL,
 } from "@dahab/shared";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
@@ -16,11 +14,9 @@ import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { findPerson } from "../../lib/people.ts";
 import { shipmentsOfMember } from "../../lib/scope.ts";
-import { addEvent, handOver, lockCase } from "../cases/case-file.ts";
-import { postFor } from "../cases/case-owner.ts";
-import { openCasesOf, openShipmentCase } from "../cases/shipment-cases.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
-import { openTicket, saveTicket, type TicketRow } from "../tickets/ticket-file.ts";
+import { openClaim } from "../tickets/owner-steps.ts";
+import { openTicket, type TicketRow } from "../tickets/ticket-file.ts";
 
 export const isPersonal = (topic: TicketRow["topic"]): boolean =>
   (PERSONAL_TOPICS as readonly string[]).includes(topic);
@@ -153,41 +149,13 @@ export async function openFor(
       },
       openedBy: signerOf(member),
     });
-    if (opened && shipment && ownProblemOf(problem).claims) {
-      await openClaim(tx, member, opened, shipment, problem, text);
+    const { claims } = ownProblemOf(problem);
+    if (opened && shipment && claims) {
+      const kind = shipment.direction === "return" ? claims.comingBack : claims.onTheWay;
+      await openClaim(tx, opened, shipment, { kind, signer: signerOf(member), text });
     }
     return opened;
   });
-}
-
-/** المطالبة قضية من أول لحظة، لها صاحب ومهلة. وإذا كانت للشحنة قضية من نوعها تُربط بها */
-async function openClaim(
-  tx: Tx,
-  member: Member,
-  ticket: TicketRow,
-  shipment: ShipmentRow,
-  problem: OwnProblemBody["problem"],
-  text: string,
-): Promise<void> {
-  const { claims } = ownProblemOf(problem);
-  if (!claims) return;
-  const kind = shipment.direction === "return" ? claims.comingBack : claims.onTheWay;
-  const [known] = await openCasesOf(tx, shipment.id, [kind]);
-  const isLate = isLateClaim(shipment.status, shipment.statusChangedAt, new Date());
-  const said = isLate ? `${text}. وصلت المطالبة بعد مدتها، فتقررها الإدارة` : text;
-  const caseId =
-    known?.id ??
-    (await openShipmentCase(tx, shipment, { kind, actor: signerOf(member), note: said }));
-  if (known) await addEvent(tx, known.id, "note", signerOf(member), said);
-  if (isLate && !known) await toHeadOffice(tx, caseId);
-  await saveTicket(tx, ticket.id, { status: "in_case", caseId });
-}
-
-async function toHeadOffice(tx: Tx, caseId: number): Promise<void> {
-  const row = await lockCase(tx, caseId);
-  const { kind, branchId, heldById } = row;
-  const post = await postFor(tx, { kind, branchId, level: TOP_LEVEL, except: [heldById] });
-  await handOver(tx, row, post);
 }
 
 export const titleOf = (topic: TicketRow["topic"]): string => TICKET_TOPICS[topic].label;

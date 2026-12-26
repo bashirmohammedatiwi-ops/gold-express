@@ -11,7 +11,7 @@ export interface Actor extends Place, RoleGiver {
   seesPhones?: true;
 }
 
-/** من يُكتب السطر باسمه. موظف التاجر لا حساب له عندنا، فرقمه من فريقه */
+/** من يُكتب السطر باسمه. موظف التاجر لا حساب له عندنا، فرقمه من فريقه، والزبون بلا رقم */
 export interface Signer {
   id: string | null;
   fullName: string;

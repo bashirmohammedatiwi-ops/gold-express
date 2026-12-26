@@ -102,7 +102,6 @@ export async function createBranchWork() {
     const res = await act(cookie, number, operation, over);
     if (res.statusCode !== 200) throw new Error(`${operation}: ${res.body}`);
   };
-  /** التاجر طلبها راجعة في اتصال مسجل */
   /** كتب المندوب الرمز الذي وصل الزبون، فيُقبل تسليم الغالية وما لا نقد فيها */
   const proveDoor = (...numbers: string[]) =>
     w.owner.query(
@@ -113,6 +112,7 @@ export async function createBranchWork() {
       [numbers],
     );
 
+  /** التاجر طلبها راجعة في اتصال مسجل */
   const confirmReturn = (cookie: string, number: string) =>
     w.must(cookie, "POST", `/api/shipments/${number}/calls`, {
       requestId: randomUUID(),

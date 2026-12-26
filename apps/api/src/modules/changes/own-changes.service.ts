@@ -59,7 +59,7 @@ export class OwnChangesService {
           tellSupport(tx, row, saved, {
             why: why ?? "لم يصل الرمز صاحب الحساب",
             actor: null,
-            from: member,
+            from: { channel: "app", name: member.fullName },
           }),
         );
       } else {
