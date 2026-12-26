@@ -1,4 +1,4 @@
-/** ملف التاجر يصير أسطراً من النصوص. Excel الحديث أو CSV، ومن أي برنامج خرج */
+/** ملف جدول يصير أسطراً من النصوص. Excel الحديث أو CSV، ومن أي برنامج خرج */
 import { UPLOAD_LIMITS } from "@dahab/shared";
 import { strFromU8, unzipSync, zipSync } from "fflate";
 // نسخته الأخرى تفتح خيطاً من عندها، فلا يصل إليه حد ذاكرة خيطنا
@@ -9,7 +9,7 @@ const MOST_UNPACKED = 30 * 1024 * 1024;
 /** خانات الجدول من أوله إلى أبعد خانة مكتوبة. ملف بألف سطر وستين عموداً فيه 60 ألفاً */
 const MOST_CELLS = 2_000_000;
 
-/** سببه يقرؤه التاجر ويستطيع أن يصلحه */
+/** سببه يقرؤه من رفعه ويستطيع أن يصلحه */
 export class TableRefused extends Error {}
 
 const startsWith = (bytes: Uint8Array, ...start: number[]) =>

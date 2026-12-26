@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import writeXlsxFile from "write-excel-file/node";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
-import { readTableFile } from "./table-file.ts";
+import { readTableFile } from "../../lib/tables/table-file.ts";
 
 const OWNER = "07801111111";
 const HEADERS = ["رقم الطلب", "الاسم", "الهاتف", "المحافظة", "المنطقة", "العنوان", "المبلغ"];

@@ -16,22 +16,16 @@ import type { RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
-import { inWorker, Turns } from "../../lib/turns.ts";
-import type { FileRead } from "./read-file.worker.ts";
-import { isOldExcel } from "./table-file.ts";
+import { TableReader } from "../../lib/tables/table-reader.ts";
 import { readRows } from "./upload-reading.ts";
 import { findUpload, missingIn, summaries, type Uploaded, viewUpload } from "./upload-view.ts";
 
-/** ملفات تنتظر دورها في السيرفر الواحد */
-const MOST_READING = 20;
-/** أكبر ملف مقبول يأخذ أقل من نصفها */
-const READING_LIMITS = { memoryMb: 512, ms: 15_000 };
 /** لحساب واحد في أيام الحفظ */
 const MOST_KEPT = 200;
 
 export class ShipmentUploads {
   readonly #db: Db;
-  readonly #turns = new Turns(MOST_READING, "ملفات كثيرة الآن. حاول بعد دقيقة");
+  readonly #reader = new TableReader();
 
   constructor(db: Db) {
     this.#db = db;
@@ -43,7 +37,9 @@ export class ShipmentUploads {
     { name, store }: z.output<typeof uploadSentQuery>,
     meta: RequestMeta,
   ): Promise<Upload> {
-    const { headers, columns, rows } = readTable(await this.#linesOf(member.merchantId, bytes));
+    const { headers, columns, rows } = readTable(
+      await this.#reader.lines(bytes, member.merchantId),
+    );
     if (rows.length === 0) throw invalidField("file", "الملف فارغ");
     if (rows.length > UPLOAD_LIMITS.rows) {
       throw invalidField(
@@ -127,25 +123,6 @@ export class ShipmentUploads {
       if (upload) await readAgain(tx, upload);
       return viewUpload(tx, id);
     });
-  }
-
-  async #linesOf(merchantId: number, bytes: Buffer): Promise<string[][]> {
-    if (isOldExcel(bytes)) {
-      throw invalidField("file", "هذه نسخة Excel قديمة. افتحها واحفظها بصيغة xlsx");
-    }
-    const file = new URL("./read-file.worker.ts", import.meta.url);
-    try {
-      const answer = await this.#turns.take(
-        () => inWorker(file, bytes, READING_LIMITS),
-        merchantId,
-      );
-      const read: FileRead = JSON.parse(answer.toString());
-      if ("refused" in read) throw invalidField("file", read.refused);
-      return read.lines;
-    } catch (error) {
-      if (error instanceof AppError) throw error;
-      throw invalidField("file", "لم نستطع فتح الملف. احفظه بصيغة xlsx أو CSV وارفعه من جديد");
-    }
   }
 }
 

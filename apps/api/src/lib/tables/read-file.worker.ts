@@ -1,4 +1,4 @@
-/** يقرأ ملف التاجر في خيط مستقل، فملف ثقيل أو تالف لا يوقف السيرفر */
+/** يقرأ ملف جدول في خيط مستقل، فملف ثقيل أو تالف لا يوقف السيرفر */
 import { parentPort, workerData } from "node:worker_threads";
 import { readTableFile, TableRefused } from "./table-file.ts";
 
