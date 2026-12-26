@@ -35,6 +35,7 @@ export const AUDIT_ACTIONS = {
   "courier.day_reopened": "أعاد فتح يوم مندوب",
   "courier.result_settled": "حسم نتيجة لم تُقبل من هاتف مندوب",
   "courier.report_answered": "رد على بلاغ مندوب",
+  "courier.shortage_objected": "اعترض على نقص في نقده",
   "cash.courier_closed": "أقفل نقد مندوب",
   "cash.difference_decided": "قرر في فرق نقد",
   "ticket.opened": "سجل تذكرة دعم",

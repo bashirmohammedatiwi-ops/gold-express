@@ -2,15 +2,13 @@ import { randomUUID } from "node:crypto";
 import type {
   BranchAlert,
   CaseDetail,
-  CashClosing,
   CourierAppDay,
   CourierReport,
   OwnReport,
 } from "@dahab/shared";
-import { notesOf } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
-import { resetMoney } from "../../../test/money.ts";
+import { deliverAndCount, resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
 
 let w: BranchWork;
@@ -123,25 +121,6 @@ describe("شحنة مفقودة", () => {
 });
 
 describe("نقد مفقود", () => {
-  /** سلّم شحنة بخمسين ألفاً، ثم عُدّ نقده وأُقفل يومه */
-  async function deliverAndCount(short: number): Promise<void> {
-    const number = await w.stored();
-    await w.goOut(courier, number);
-    await w.accept(courier);
-    await w.mustAct(w.cookies.courier, number, "deliver", { collected: 50_000 });
-    const { cash, commission } = await myDay();
-    expect((await w.closeDay(courier)).statusCode).toBe(200);
-    const { id, closedAt } = await w.must<CashClosing>(
-      w.cookies.witness,
-      "POST",
-      `/api/couriers/${courier.id}/cash-counts`,
-      { notes: notesOf(cash - commission - short) },
-    );
-    if (closedAt) return;
-    const path = `/api/cash-closings/${id}/answer`;
-    await w.must(w.cookies.courier, "POST", path, { answer: "agreed" });
-  }
-
   test("قضية بالمبلغ التقريبي، وتنتقل إلى قضية النقص عندما يُعدّ ناقصاً", async () => {
     const sent = await send(bodyOf("cash", { amount: 40_000, place: "سوق العشار" }));
     expect(await caseOf(sent)).toMatchObject({ kind: "cash_lost", value: 40_000 });
@@ -150,7 +129,7 @@ describe("نقد مفقود", () => {
     expect(await caseOf(sent)).toMatchObject({ value: 50_000 });
     expect(await waiting()).toEqual([]);
 
-    await deliverAndCount(20_000);
+    await deliverAndCount(w, courier, 20_000);
     expect(await caseOf(sent)).toMatchObject({ stage: "closed", outcome: "counted_short" });
     const { rows } = await w.owner.query<{ kind: string }>(
       "select kind from cases where closed_at is null and held_by_id = $1",
@@ -161,7 +140,7 @@ describe("نقد مفقود", () => {
 
   test("وجد النقد وسلّمه كاملاً: تُغلق وحدها", async () => {
     const sent = await send(bodyOf("cash", { amount: 40_000 }));
-    await deliverAndCount(0);
+    await deliverAndCount(w, courier, 0);
     expect(await caseOf(sent)).toMatchObject({ stage: "closed", outcome: "cash_found" });
   });
 

@@ -83,6 +83,7 @@ const FILES: Record<string, string> = {
   "/api/courier-leaves": "couriers",
   "/api/couriers/{courierId}/day": "courier-day",
   "/api/courier-app/day": "courier-day",
+  "/api/courier-app/days": "my-days",
   "/api/dispatch": "dispatch",
   "/api/pickups": "pickups",
   "/api/handovers": "handovers",
@@ -440,10 +441,12 @@ describe("لكل مكان ملفاه", () => {
     queries.handover = `&id=${await openHandover()}`;
     queries["box-moves"] = `&branchId=${branchId}`;
     for (const name of [...new Set(Object.values(FILES)), "merchant-prices"]) {
-      const pdf = await download(admin, name, queries[name], "pdf");
+      // كشف المندوب له وحده
+      const reader = name === "my-days" ? await w.signIn(courierPerson) : admin;
+      const pdf = await download(reader, name, queries[name], "pdf");
       expect([name, pdf.statusCode]).toEqual([name, 200]);
       expect(pdf.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
-      expect((await rowsOf(admin, name, queries[name])).length).toBeGreaterThan(1);
+      expect((await rowsOf(reader, name, queries[name])).length).toBeGreaterThan(1);
     }
   }, 90_000);
 });

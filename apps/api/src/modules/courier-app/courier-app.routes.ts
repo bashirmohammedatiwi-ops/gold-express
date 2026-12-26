@@ -3,22 +3,29 @@ import {
   courierAppDaySchema,
   courierResultsBody,
   courierResultsSchema,
+  idParam,
   namedStopSchema,
+  objectionBody,
+  ownDaysQuery,
+  ownDaysSchema,
   shownBody,
   shownParam,
   shownSchema,
 } from "@dahab/shared";
-import { actorOf, allow } from "../../http/guards.ts";
+import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { ChangeWriter } from "../changes/change-writer.ts";
 import { hideParcel, showParcel, takeOver } from "../courier-days/staying.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
+import { courierAccountExports } from "./courier-app.exports.ts";
+import { objectToShortage, ownDays } from "./own-account.ts";
 import { viewOwnDay } from "./own-day.ts";
 import { CourierResultsService } from "./results.service.ts";
 
 export const courierAppModule: Module = {
   name: "courier-app",
-  register(app, { db, events }) {
+  register(app, { db, events, exporter }) {
+    courierAccountExports(app, exporter, db);
     const operations = new OperationsService(db, events);
     const results = new CourierResultsService(db, operations, new ChangeWriter(events, operations));
 
@@ -28,6 +35,32 @@ export const courierAppModule: Module = {
       async (request) => {
         const actor = actorOf(request);
         return db.asActor(actor, (tx) => viewOwnDay(tx, actor));
+      },
+    );
+    app.get(
+      "/api/courier-app/days",
+      {
+        onRequest: allow("shipments.carry"),
+        schema: { querystring: ownDaysQuery, response: { 200: ownDaysSchema } },
+      },
+      async (request) => {
+        const actor = actorOf(request);
+        return db.asActor(actor, (tx) => ownDays(tx, actor, request.query.cursor));
+      },
+    );
+    app.post(
+      "/api/courier-app/closings/:id/objection",
+      {
+        onRequest: allow("shipments.carry"),
+        schema: { params: idParam, body: objectionBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const actor = actorOf(request);
+        const { params, body } = request;
+        await db.asActor(actor, (tx) =>
+          objectToShortage(tx, actor, params.id, body.note, metaOf(request)),
+        );
+        return done;
       },
     );
     app.post(

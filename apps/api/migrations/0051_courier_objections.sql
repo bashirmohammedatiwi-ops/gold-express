@@ -1,0 +1,1 @@
+ALTER TABLE "cash_closings" ADD COLUMN "objected_at" timestamp with time zone;

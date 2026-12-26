@@ -140,6 +140,7 @@ export const CASE_EVENTS = {
   decided: "صدر قرار",
   compensation: "تعويض",
   charge: "تحميل موظف",
+  objected: "اعترض المندوب على العدّ",
   late_cash: "وصل نقدها بعد حسمها",
   closed: "أُغلقت",
   ...CASE_STEPS,

@@ -1958,6 +1958,38 @@ class OwnReport {
   final String? answeredByName;
 }
 
+class OwnDayClosing {
+  const OwnDayClosing({required this.id, required this.counted, required this.difference, required this.isSettled, required this.objectedAt, required this.canObject});
+  factory OwnDayClosing.fromJson(Map<String, dynamic> json) => OwnDayClosing(
+    id: (json['id'] as num).toInt(),
+    counted: (json['counted'] as num).toInt(),
+    difference: (json['difference'] as num).toInt(),
+    isSettled: json['isSettled'] as bool,
+    objectedAt: json['objectedAt'] == null ? null : json['objectedAt'] as String,
+    canObject: json['canObject'] as bool,
+  );
+  final int id;
+  final int counted;
+  final int difference;
+  final bool isSettled;
+  final String? objectedAt;
+  final bool canObject;
+}
+
+class OwnPastDay {
+  const OwnPastDay({required this.day, required this.delivered, required this.commission, required this.closings});
+  factory OwnPastDay.fromJson(Map<String, dynamic> json) => OwnPastDay(
+    day: json['day'] as String,
+    delivered: (json['delivered'] as num).toInt(),
+    commission: (json['commission'] as num).toInt(),
+    closings: [for (final one in json['closings'] as List<dynamic>) OwnDayClosing.fromJson(one as Map<String, dynamic>)],
+  );
+  final String day;
+  final int delivered;
+  final int commission;
+  final List<OwnDayClosing> closings;
+}
+
 class HandoverItem {
   const HandoverItem({required this.number, required this.recipientName, required this.areaName, required this.codAmount, required this.flaw, required this.note});
   factory HandoverItem.fromJson(Map<String, dynamic> json) => HandoverItem(

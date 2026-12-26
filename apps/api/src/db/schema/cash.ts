@@ -44,6 +44,8 @@ export const cashClosings = pgTable(
     counted: amount("counted"),
     answer: text("answer", { enum: CLOSING_ANSWERS }),
     answeredAt: instant("answered_at"),
+    /** اعترض المندوب على النقص بعد الإقفال. كلماته في القضية */
+    objectedAt: instant("objected_at"),
     closedAt: instant("closed_at"),
     /** من حضر الإقفال أو أعاد العدّ، إذا بقي فرق */
     witnessId: uuid("witness_id").references(() => users.id),

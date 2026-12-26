@@ -1,7 +1,14 @@
 /** ما تحتاجه اختبارات المال: دفتر نظيف، ونقد في صندوق، وأرصدة تُقرأ كما يقرؤها الناس */
-import { type AccountKind, balanceOf } from "@dahab/shared";
+import {
+  type AccountKind,
+  balanceOf,
+  type CashClosing,
+  type CourierAppDay,
+  notesOf,
+} from "@dahab/shared";
 import { expect } from "vitest";
-import type { World } from "./world.ts";
+import type { BranchWork } from "./branch-work.ts";
+import type { Person, World } from "./world.ts";
 
 /** يمسح مال الاختبار السابق كله. الجداول التي لا تُمسح يُرفع قفلها هنا فقط */
 export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void> {
@@ -67,4 +74,34 @@ export async function balances({
   const sums = rows.map(({ kind, sum }) => [kind, Number(sum)] as const);
   expect(sums.reduce((total, [, sum]) => total + sum, 0)).toBe(0);
   return Object.fromEntries(sums.map(([kind, sum]) => [kind, balanceOf(kind, sum)]));
+}
+
+/** سلّم المندوب شحنة بخمسين ألفاً، ثم عُدّ نقده ناقصاً هذا القدر وأُقفل. يعيد رقم الإقفال */
+export async function deliverAndCount(
+  w: BranchWork,
+  courier: Person,
+  short: number,
+): Promise<number> {
+  const number = await w.stored();
+  await w.goOut(courier, number);
+  await w.accept(courier);
+  await w.mustAct(w.cookies.courier, number, "deliver", { collected: 50_000 });
+  const { cash, commission } = await w.must<CourierAppDay>(
+    w.cookies.courier,
+    "GET",
+    "/api/courier-app/day",
+  );
+  expect((await w.closeDay(courier)).statusCode).toBe(200);
+  const { id, closedAt } = await w.must<CashClosing>(
+    w.cookies.witness,
+    "POST",
+    `/api/couriers/${courier.id}/cash-counts`,
+    { notes: notesOf(cash - commission - short) },
+  );
+  if (!closedAt) {
+    await w.must(w.cookies.courier, "POST", `/api/cash-closings/${id}/answer`, {
+      answer: "agreed",
+    });
+  }
+  return id;
 }
