@@ -284,6 +284,7 @@ Json handoverRow({String kind = 'pickup', String status = 'confirming', Json ove
   'at': '2026-12-26T10:40:00Z',
   'confirmedByName': null,
   'byApp': null,
+  'objectBy': null,
   ...over,
 };
 Json handoverItem(String number, String name, {String? flaw}) => {
@@ -294,11 +295,11 @@ Json handoverItem(String number, String name, {String? flaw}) => {
   'flaw': flaw,
   'note': null,
 };
-Json handoverWork({List<Json> places = const [], List<Json> confirms = const []}) => {
-  'places': places,
-  'confirms': confirms,
-  'returning': 0,
-};
+Json handoverWork({
+  List<Json> places = const [],
+  List<Json> confirms = const [],
+  List<Json> toCheck = const [],
+}) => {'places': places, 'confirms': confirms, 'toCheck': toCheck, 'returning': 0};
 
 final Map<String, Answer> firstReads = {
   'GET /shipments': (_) => page([shipment()]),

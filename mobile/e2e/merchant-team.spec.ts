@@ -29,6 +29,8 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   await employee.sees("دعوة من أزياء ليان النجف");
   await employee.shot("invite");
   await employee.tap("أقبل وأبدأ");
+  await employee.sees("تقدر تسحب الآن");
+  await employee.tap("حسابي");
   await employee.sees("محاسب عند أزياء ليان النجف");
   await employee.shot("account");
   await expect(employee.page.getByRole("button", { name: /فريقي/ })).toHaveCount(0);

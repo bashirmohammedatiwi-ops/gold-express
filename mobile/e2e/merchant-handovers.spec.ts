@@ -45,6 +45,15 @@ test("مدير المتجر يجد طلب المندوب في الرئيسية،
   const manager = await Phone.signedIn(browser, STORE_MANAGER);
   await manager.sees(/المندوب يأتيك/);
   await manager.shot("home-pickup");
+  await manager.tap(/رواجع استلمها أبو ليث: 2/);
+  await manager.sees(/بلا تطبيق/);
+  await manager.shot("return-to-check");
+  await manager.tap(/\d{6,}/);
+  await manager.tap(/^لم أستلمها/);
+  await manager.tap("سجّل المشكلة");
+  await manager.sees("سلّمنا 1 سليمة");
+  await manager.shot("return-objected");
+  await manager.back();
   await manager.tap("حسابي");
   await manager.tap(/الاستلام والتسليم/);
   await manager.sees(/ما أخذه المندوب: 6/);

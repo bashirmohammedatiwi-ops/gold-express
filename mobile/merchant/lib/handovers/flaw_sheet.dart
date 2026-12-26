@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 typedef Flaw = ({ReturnFlaw kind, String? note});
 
 /// يرجع null إذا أُغلقت بلا جواب، وflaw فارغة إذا قال إنها سليمة
-Future<({Flaw? flaw})?> askFlaw(BuildContext context, HandoverItem item, Flaw? before) =>
+Future<({Flaw? flaw})?> askFlaw(BuildContext context, OwnHandoverItem item, Flaw? before) =>
     showSheet<({Flaw? flaw})>(
       context,
       title: item.recipientName ?? item.number,

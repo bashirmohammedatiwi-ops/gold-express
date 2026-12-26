@@ -52,6 +52,7 @@ class _Tasks extends StatelessWidget {
           Semantics(header: true, child: const Text('بعدها', style: Texts.title)),
           TaskRows(tasks.skip(1)),
         ],
+        ToCheckRows(work.toCheck),
         AwaitingRows(awaitingIn(work)),
       ],
     );
@@ -101,6 +102,28 @@ class TaskRows extends StatelessWidget {
         onTap: () => context.push(task.path),
       ),
   ]);
+}
+
+/// رواجع كتب موظفنا اسم من استلمها. يراجعها صاحبها ما دام له أن يعترض
+class ToCheckRows extends StatelessWidget {
+  const ToCheckRows(this.returns, {super.key});
+  final List<OwnHandoverRow> returns;
+
+  @override
+  Widget build(BuildContext context) => returns.isEmpty
+      ? const SizedBox.shrink()
+      : AppCard.rows([
+          for (final one in returns)
+            LineRow(
+              title: 'رواجع استلمها ${one.confirmedByName}: ${formatNumber(one.count)}',
+              note: [
+                'بلا تطبيق. راجعها قبل ${formatMoment(one.objectBy!)}',
+                ?one.storeName,
+              ].join('، '),
+              mark: const Dot(Tone.warn),
+              onTap: () => context.push('/handovers/${one.id}'),
+            ),
+        ]);
 }
 
 /// طُلب المندوب، ولا شيء عليه حتى يصل

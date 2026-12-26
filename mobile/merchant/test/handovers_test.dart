@@ -145,6 +145,44 @@ void main() {
     });
   });
 
+  testWidgets('راجع أُكد بلا تطبيق: يعترض على واحدة قبل أن تنتهي مدته', (tester) async {
+    final row = handoverRow(
+      kind: 'return',
+      status: 'done',
+      over: {'confirmedByName': 'أبو ليث', 'byApp': false, 'objectBy': '2026-12-28T10:40:00Z'},
+    );
+    var flaw = <String, String?>{};
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /handover-work': (_) => handoverWork(toCheck: [row]),
+      'GET /handovers/9': (_) => {
+        ...row,
+        'items': [handoverItem('1', 'رنا جبار', flaw: flaw['1']), handoverItem('2', 'سجى عادل')],
+        'left': <Json>[],
+      },
+      'POST /handovers/9/objections': (_) {
+        flaw = {'1': 'not_received'};
+        return {
+          ...row,
+          'items': [handoverItem('1', 'رنا جبار', flaw: 'not_received')],
+          'left': <Json>[],
+        };
+      },
+    });
+    await open(tester, server);
+    await tap(tester, 'رواجع استلمها أبو ليث: 2');
+    expect(find.textContaining('عدّها معنا أبو ليث، بلا تطبيق'), findsOneWidget);
+    await tap(tester, 'رنا جبار');
+    await tap(tester, 'لم أستلمها');
+    await tap(tester, 'سجّل المشكلة');
+    expect(server.lastTo('POST /handovers/9/objections'), {
+      'number': '1',
+      'flaw': 'not_received',
+      'note': null,
+    });
+    expect(find.text('سلّمنا 1 سليمة'), findsOneWidget);
+  });
+
   testWidgets('متجران: يختار الموعد لكل متجر، ثم يغيّره أو يلغيه', (tester) async {
     Json? asked;
     final server = FakeServer({

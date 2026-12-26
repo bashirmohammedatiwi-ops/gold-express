@@ -35,7 +35,7 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
     if (mounted) refreshHandovers(ref);
   }
 
-  Future<void> _mark(HandoverItem item) async {
+  Future<void> _mark(OwnHandoverItem item) async {
     final marked = await askFlaw(context, item, _flaws[item.number]);
     if (marked == null) return;
     setState(() {
@@ -46,6 +46,22 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
           _flaws.remove(item.number);
       }
     });
+  }
+
+  /// أُكد بلا تطبيق، وصاحبه يقول غير ذلك
+  Future<void> _object(OwnHandoverItem item) async {
+    final flaw = (await askFlaw(context, item, null))?.flaw;
+    if (flaw == null) return;
+    final isDone = await submit(
+      () => ref.read(apiProvider).post('/merchant-app/handovers/${widget.id}/objections', {
+        'number': item.number,
+        'flaw': flaw.kind.code,
+        'note': flaw.note,
+      }),
+    );
+    if (!mounted) return;
+    refreshHandovers(ref);
+    if (isDone) showToast(context, 'فتحنا قضية، والفرع يتابعها');
   }
 
   @override
@@ -87,7 +103,10 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
               (HandoverStatus.counting, _) => const [_CountsAgain()],
               (HandoverStatus.confirming, HandoverKind.pickup) => _pickup(handover),
               (HandoverStatus.confirming, _) => _returns(handover),
-              _ => [_Done(handover), _Items(handover.items)],
+              _ => [
+                _Done(handover),
+                _Items(handover.items, onObject: handover.objectBy == null ? null : _object),
+              ],
             },
           ),
         ),
@@ -165,7 +184,7 @@ class _CountsAgain extends StatelessWidget {
 /// جاهزة عنده ولم يمسحها المندوب
 class _Left extends StatelessWidget {
   const _Left(this.items);
-  final List<HandoverItem> items;
+  final List<OwnHandoverItem> items;
 
   static const _named = 3;
 
@@ -195,27 +214,33 @@ class _Done extends StatelessWidget {
     final flawed = handover.items.where((item) => item.flaw != null).length;
     final count = formatNumber(handover.count - flawed);
     return AppCard(
-      tone: CardTone.good,
+      tone: handover.objectBy == null ? CardTone.good : CardTone.waiting,
       spacing: 4,
       children: [
-        Text(
-          handover.kind == HandoverKind.pickup ? 'صارت $count بعهدتنا' : 'استلمت $count سليمة',
-          style: Texts.strong,
-        ),
+        Text(switch (handover.kind) {
+          HandoverKind.pickup => 'صارت $count بعهدتنا',
+          _ when handover.byApp == false => 'سلّمنا $count سليمة',
+          _ => 'استلمت $count سليمة',
+        }, style: Texts.strong),
         if (flawed > 0) Text('فتحنا قضية لكل واحدة فيها مشكلة: ${formatNumber(flawed)}.'),
         Text(
           handover.byApp ?? true
               ? 'أكدها ${handover.confirmedByName}'
               : 'عدّها معنا ${handover.confirmedByName}، بلا تطبيق',
         ),
+        if (handover.objectBy case final end?)
+          Text('إذا لم تصلك واحدة أو فيها مشكلة، فاضغط عليها قبل ${formatMoment(end)}.'),
       ],
     );
   }
 }
 
 class _Items extends StatelessWidget {
-  const _Items(this.items);
-  final List<HandoverItem> items;
+  const _Items(this.items, {this.onObject});
+  final List<OwnHandoverItem> items;
+
+  /// ما زال له أن يعترض. ما اعترض عليه مرة له قضيته
+  final ValueChanged<OwnHandoverItem>? onObject;
 
   @override
   Widget build(BuildContext context) => AppCard.rows([
@@ -229,6 +254,7 @@ class _Items extends StatelessWidget {
           item.codAmount == 0 ? 'مدفوعة' : formatNumber(item.codAmount),
           style: Texts.strong,
         ),
+        onTap: onObject == null || item.flaw != null ? null : () => onObject!(item),
       ),
   ]);
 }

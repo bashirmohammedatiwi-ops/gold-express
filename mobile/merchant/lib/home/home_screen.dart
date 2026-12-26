@@ -99,7 +99,7 @@ class HomeScreen extends ConsumerWidget {
             ]);
           },
         ),
-        if (work != null) AwaitingRows(awaitingIn(work)),
+        if (work != null) ...[ToCheckRows(work.toCheck), AwaitingRows(awaitingIn(work))],
         Loaded(
           counts,
           onRetry: () => ref.invalidate(countsProvider),
