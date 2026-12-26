@@ -4,7 +4,7 @@ import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, branches, merchants, shipments, stores } from "../../db/schema/index.ts";
-import { newToken } from "../../lib/crypto.ts";
+import { newTrackingToken } from "../../lib/crypto.ts";
 import { invalidField } from "../../lib/errors.ts";
 import { priceShipment } from "../prices/pricing.ts";
 import { recordEvent, type ShipmentRow } from "./shipment-row.ts";
@@ -116,7 +116,7 @@ export async function insertShipment(
         ...placed,
         ...sender,
         number: shipmentNumber(Number(onlyRow(sequence.rows).n)),
-        trackingToken: newToken().slice(0, 24),
+        trackingToken: newTrackingToken(),
         currentBranchId: sender.originBranchId,
         createdByMember: by.memberId ?? null,
         createdAt,

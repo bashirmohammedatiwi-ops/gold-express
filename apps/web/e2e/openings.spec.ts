@@ -128,6 +128,13 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
     await expect(store.getByRole("status")).toContainText(code);
     if (code !== "J-2") await shot(store, `opening-scan-${code}`);
   }
+  // ملصقا القطعتين المعروفتين بضغطة، ثم ينتظر الزر ما يُمسح بعدهما
+  const labels = store.getByRole("link", { name: "اطبع ملصقاتها (2)" });
+  await shot(store, "opening-labels");
+  const pdf = await store.request.get((await labels.getAttribute("href")) ?? "");
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  await labels.click();
+  await expect(labels).toHaveCount(0);
   await store.getByRole("button", { name: "إنهاء" }).click();
 
   // صندوق المحاسب: يعدّه، ويشهد المخزن، والإدارة تكتب رقم الدفتر دون أن ترى العدّ

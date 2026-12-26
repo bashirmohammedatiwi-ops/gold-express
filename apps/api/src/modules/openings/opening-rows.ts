@@ -9,11 +9,23 @@ export interface FileRow<K extends OpeningFileKind> {
   line: number;
   fields: OpeningFields[K];
   number: string | null;
+  trackingToken: string | null;
   /** يُملأ عند الفحص، ويُحفظ مع السطر */
   problem: string | null;
   price: number | null;
 }
 export type FileRows = { [K in OpeningFileKind]: FileRow<K>[] };
+
+/** سطر من القاعدة بنوع ملفه. نتيجة فحصه السابقة لا تُقرأ، فالفحص يعيدها */
+export const readable = <K extends OpeningFileKind>({
+  line,
+  fields,
+  number,
+  trackingToken,
+}: typeof openingRows.$inferSelect): FileRow<K> => ({
+  ...{ line, number, trackingToken, problem: null, price: null },
+  fields: fields as OpeningFields[K],
+});
 
 /** ما قُرئت خاناته. وما لم تُقرأ مرفوض من رفعه، ولا يتغير حتى يُرفع غيره */
 export async function readableRows(tx: Tx, openingId: number): Promise<FileRows> {
@@ -23,12 +35,7 @@ export async function readableRows(tx: Tx, openingId: number): Promise<FileRows>
     .where(and(eq(openingRows.openingId, openingId), sql`${openingRows.fields} is not null`))
     .orderBy(asc(openingRows.line));
   const of = <K extends OpeningFileKind>(kind: K): FileRow<K>[] =>
-    rows
-      .filter((row) => row.kind === kind)
-      .map(({ line, fields, number }) => ({
-        ...{ line, number, problem: null, price: null },
-        fields: fields as OpeningFields[K],
-      }));
+    rows.filter((row) => row.kind === kind).map((row) => readable<K>(row));
   return {
     merchants: of("merchants"),
     staff: of("staff"),

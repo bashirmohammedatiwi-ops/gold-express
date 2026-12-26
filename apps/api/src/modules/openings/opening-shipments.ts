@@ -14,7 +14,6 @@ import {
   trips,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { newToken } from "../../lib/crypto.ts";
 import { openShipmentCase } from "../cases/shipment-cases.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import type { Checked, MovedShipment } from "./opening-check.ts";
@@ -110,10 +109,11 @@ export async function enterShipments(
 
 function valuesOf(one: MovedShipment, at: Date) {
   const { row, merchant, store, areaId, destinationBranchId, originBranchId } = one;
-  const { fields, number } = row;
-  if (number === null) throw new Error(`line ${row.line} has no reserved number`);
+  const { fields, number, trackingToken } = row;
+  if (number === null || trackingToken === null)
+    throw new Error(`line ${row.line} has no reserved number`);
   return {
-    ...{ number, oldNumber: fields.oldNumber, trackingToken: newToken().slice(0, 24) },
+    ...{ number, oldNumber: fields.oldNumber, trackingToken },
     ...{ merchantId: merchant.id, merchantName: merchant.name },
     ...{ storeId: store?.id ?? null, storeName: store?.name ?? null },
     ...{ recipientName: fields.name, recipientPhone: fields.phone },

@@ -1,4 +1,4 @@
-import type { OpeningScan } from "@dahab/shared";
+import { LABELS_BY_NUMBER, type OpeningScan } from "@dahab/shared";
 import { useRef, useState } from "react";
 import type { ScanShown } from "@/features/scan/use-scanner";
 import { api, RequestError } from "@/lib/api";
@@ -13,6 +13,8 @@ interface Place {
 export function useOpeningScanner({ branchId, courierId }: Place) {
   const [last, setLast] = useState<ScanShown>();
   const [count, setCount] = useState(0);
+  /** أرقام ما مُسح ولم يُطبع ملصقه، بترتيب الكومة. من يمسح القطعة ثانية يريد ملصقها ثانية */
+  const [unprinted, setUnprinted] = useState<string[]>([]);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const show = (code: string, ok: boolean, message: string) => {
     setLast({ ok, message, code, place: null, count: 0 });
@@ -26,6 +28,9 @@ export function useOpeningScanner({ branchId, courierId }: Place) {
       );
       const isKnown = result === "in_file";
       if (!isAgain) setCount((before) => before + 1);
+      if (isKnown && number) {
+        setUnprinted((before) => (before.includes(number) ? before : [...before, number]));
+      }
       show(
         number ? `${code} · ${number}` : code,
         isKnown,
@@ -41,5 +46,7 @@ export function useOpeningScanner({ branchId, courierId }: Place) {
   const scan = (code: string) => {
     queue.current = queue.current.then(() => send(code));
   };
-  return { last, count, scan };
+  const toPrint = unprinted.slice(0, LABELS_BY_NUMBER);
+  const printed = () => setUnprinted((before) => before.filter((one) => !toPrint.includes(one)));
+  return { last, count, scan, toPrint, printed };
 }

@@ -9,6 +9,7 @@ import { Button, ButtonLink, Dialog, FormActions, ListState, TextField } from "@
 import { useOpeningScanner } from "@/features/openings/use-opening-scanner";
 import { ResultText, surfaceOf } from "@/features/scan/scan-result";
 import { ScannerInput } from "@/features/scan/scanner-input";
+import { LabelsLink } from "@/features/shipments/labels-link";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { openingPeopleQuery, openingsQuery } from "@/lib/opening-queries";
@@ -53,7 +54,7 @@ function Scanning({
 }) {
   const router = useRouter();
   const client = useQueryClient();
-  const { last, count, scan } = useOpeningScanner(where);
+  const { last, count, scan, toPrint, printed } = useOpeningScanner(where);
   const [typing, setTyping] = useState(false);
   const leave = () => {
     client.invalidateQueries();
@@ -81,7 +82,13 @@ function Scanning({
           اكتب الرقم
         </Button>
         <p className="figure text-4xl">{formatNumber(count)}</p>
-        <span className="w-24" />
+        {toPrint.length > 0 ? (
+          <LabelsLink numbers={toPrint} source="opening-labels" variant="gold" onOpen={printed}>
+            {`اطبع ملصقاتها (${toPrint.length})`}
+          </LabelsLink>
+        ) : (
+          <span className="w-24" />
+        )}
       </footer>
       <ScannerInput paused={typing} onScan={scan} onTyped={scan} />
       {typing && (

@@ -10,7 +10,7 @@ import {
   shipments,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { newToken } from "../../lib/crypto.ts";
+import { newTrackingToken } from "../../lib/crypto.ts";
 import { invalidField } from "../../lib/errors.ts";
 import { placeOf, senderOf } from "../shipments/new-shipment.ts";
 import { recordEvent, type ShipmentRow } from "../shipments/shipment-row.ts";
@@ -70,7 +70,7 @@ export async function enterParcel(
     destinationShare: Math.min(placed.destinationShare, fee),
     ...{ number: shipmentNumber(Number(onlyRow(rows).n)), oldNumber },
     allowOpen,
-    trackingToken: newToken().slice(0, 24),
+    trackingToken: newTrackingToken(),
     ...{ recipientName: parcel.recipientName, recipientPhone: parcel.recipientPhone },
     ...{ address: parcel.address, pieces: parcel.pieces, attempts: parcel.visits },
     status: "at_warehouse",

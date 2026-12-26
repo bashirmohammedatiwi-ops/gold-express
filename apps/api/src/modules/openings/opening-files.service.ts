@@ -20,6 +20,7 @@ import {
 } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
+import { newTrackingToken } from "../../lib/crypto.ts";
 import { AppError, forbidden, invalidField } from "../../lib/errors.ts";
 import { TableReader } from "../../lib/tables/table-reader.ts";
 import { MerchantsService } from "../merchants/merchants.service.ts";
@@ -67,7 +68,7 @@ export class OpeningFiles {
         throw forbidden("أدخلت أرقام المطابقة لهذا الفرع، فيرفع ملفاته غيرك");
       }
       await elevated(tx, async () => {
-        const numbers = await numbersOf(tx, id, kind);
+        const reserved = await reservedIn(tx, id, kind);
         await tx
           .delete(openingFiles)
           .where(and(eq(openingFiles.openingId, id), eq(openingFiles.kind, kind)));
@@ -75,7 +76,7 @@ export class OpeningFiles {
           ...{ openingId: id, kind, name },
           ...{ uploadedBy: actor.id, uploadedByName: actor.fullName },
         });
-        await insertRows(tx, { openingId: id, kind, rows, numbers });
+        await insertRows(tx, { openingId: id, kind, rows, reserved });
         await recheck(tx, opening);
       });
       await saveOpening(tx, id, { ...UNSIGNED, missingDecision: null, missingDecidedBy: null });
@@ -223,45 +224,52 @@ function rowsIn(kind: OpeningFileKind, lines: string[][]): Row[] {
   return rows;
 }
 
-/** رقم كل شحنة عندنا، ليبقى لها إذا رُفع الملف مرة أخرى: قد يكون ملصقها طُبع */
-async function numbersOf(tx: Tx, openingId: number, kind: OpeningFileKind) {
-  if (kind !== "shipments") return new Map<string, string>();
+/** ما على ملصق الشحنة عندنا، بالرقم القديم */
+type Reserved = Map<string, Pick<FileRow<"shipments">, "number" | "trackingToken">>;
+
+/** يبقى للشحنة إذا رُفع الملف مرة أخرى: قد يكون ملصقها طُبع */
+async function reservedIn(tx: Tx, openingId: number, kind: OpeningFileKind): Promise<Reserved> {
+  if (kind !== "shipments") return new Map();
   const rows = await tx
-    .select({ old: openingRows.oldNumber, number: openingRows.number })
+    .select()
     .from(openingRows)
     .where(and(eq(openingRows.openingId, openingId), eq(openingRows.kind, kind)));
-  return new Map(rows.flatMap(({ old, number }) => (old && number ? [[old, number]] : [])));
+  return new Map(rows.flatMap((row) => (row.oldNumber ? [[row.oldNumber, row]] : [])));
 }
 
 interface NewRows {
   openingId: number;
   kind: OpeningFileKind;
   rows: Row[];
-  numbers: Map<string, string>;
+  reserved: Reserved;
 }
-async function insertRows(tx: Tx, { openingId, kind, rows, numbers }: NewRows): Promise<void> {
+async function insertRows(tx: Tx, { openingId, kind, rows, reserved }: NewRows): Promise<void> {
   const oldNumber = ({ fields }: Row) =>
     kind === "shipments" || kind === "dues" || kind === "disputes"
       ? ((fields as OpeningFields["dues"] | null)?.oldNumber ?? null)
       : null;
   const wanted = kind === "shipments" ? rows.filter((row) => oldNumber(row) !== null) : [];
-  const unnamed = wanted.filter((row) => !numbers.has(oldNumber(row) ?? ""));
+  const unnamed = wanted.filter((row) => !reserved.has(oldNumber(row) ?? ""));
   const { rows: next } = await tx.execute<{ n: string }>(
     sql`select nextval('shipment_number_seq') as n from generate_series(1, ${unnamed.length}::int)`,
   );
   for (const [index, row] of unnamed.entries()) {
-    numbers.set(oldNumber(row) ?? "", shipmentNumber(Number(next[index]?.n)));
+    const number = shipmentNumber(Number(next[index]?.n));
+    reserved.set(oldNumber(row) ?? "", { number, trackingToken: newTrackingToken() });
   }
   const values = rows.map((row) => ({
     ...{ line: row.line, cells: row.cells, fields: row.fields, problem: row.problem },
     old_number: oldNumber(row),
-    number: numbers.get(oldNumber(row) ?? "") ?? null,
+    number: reserved.get(oldNumber(row) ?? "")?.number ?? null,
+    tracking_token: reserved.get(oldNumber(row) ?? "")?.trackingToken ?? null,
   }));
   await tx.execute(sql`
-    insert into opening_rows (opening_id, kind, line, cells, fields, problem, old_number, number)
-    select ${openingId}, ${kind}, line, cells, fields, problem, old_number, number
+    insert into opening_rows (opening_id, kind, line, cells, fields, problem, old_number, number,
+      tracking_token)
+    select ${openingId}, ${kind}, line, cells, fields, problem, old_number, number,
+      tracking_token
     from jsonb_to_recordset(${JSON.stringify(values)}::jsonb) as v (line integer, cells jsonb,
-      fields jsonb, problem text, old_number text, number text)`);
+      fields jsonb, problem text, old_number text, number text, tracking_token text)`);
 }
 
 /** كل تغيير في ملف قد يصلح سطراً في غيره أو يفسده، فتُفحص الدفعة كلها */

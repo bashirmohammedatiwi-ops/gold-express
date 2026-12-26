@@ -1,6 +1,7 @@
 /** نقل فرع من النظام القديم: ملفاته، وليلته، وأرقام الإدارة، والموافقة عليه وإلغاؤه */
 import {
   idParam,
+  labelsQuery,
   OPENING_FILE_LABELS,
   OPENING_LIMITS,
   openingBookedBody,
@@ -33,10 +34,12 @@ import { sendFile } from "../../exports/exporter.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { invalidField } from "../../lib/errors.ts";
+import { sendLabels } from "../labels/label-file.ts";
 import { OpeningApproval } from "./opening-approval.service.ts";
 import { OpeningCancel } from "./opening-cancel.service.ts";
 import { OpeningCounts } from "./opening-counts.service.ts";
 import { deleteOldFiles, OpeningFiles } from "./opening-files.service.ts";
+import { openingLabels } from "./opening-labels.ts";
 import { OpeningOffice } from "./opening-office.service.ts";
 import { OpeningScans } from "./opening-scans.ts";
 import { openingExports, templateOf } from "./openings.exports.ts";
@@ -54,7 +57,7 @@ const HOUR = 3_600_000;
 
 export const openingsModule: Module = {
   name: "openings",
-  register(app, { db, exporter, renderer, background }) {
+  register(app, { db, config, exporter, renderer, background }) {
     const openings = new Openings(db);
     const files = new OpeningFiles(db);
     const scans = new OpeningScans(db);
@@ -142,6 +145,14 @@ export const openingsModule: Module = {
         schema: { body: openingScanBody, response: { 200: openingScanSchema } },
       },
       async (request) => scans.scan(actorOf(request), request.body),
+    );
+    app.get(
+      "/api/opening-labels",
+      { onRequest: allow("shipments.store"), schema: { querystring: labelsQuery } },
+      async (request, reply) => {
+        const { numbers } = request.query;
+        return sendLabels(reply, await openingLabels(db, actorOf(request), numbers), config);
+      },
     );
     app.get(
       "/api/openings/:id",

@@ -117,6 +117,8 @@ export const openingRows = pgTable(
     oldNumber: text("old_number"),
     /** رقمها عندنا. يُحجز قبل النقل ليُطبع ملصقها ليلته */
     number: text("number"),
+    /** رابط تتبعها على ملصق ليلة النقل، ويبقى لها بعد الموافقة */
+    trackingToken: text("tracking_token"),
     /** أجرتها بسعر التاجر الجديد، لتراها الإدارة بجانب أجرة الملف */
     price: amount("price"),
   },

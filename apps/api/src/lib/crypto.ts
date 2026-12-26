@@ -32,6 +32,8 @@ export function temporaryPassword(): string {
 
 // ─── رموز الجلسات ───
 export const newToken = (): string => randomBytes(32).toString("base64url");
+/** رمز صفحة الزبون. يُطبع في رمز QR على الملصق، فيبقى قصيراً */
+export const newTrackingToken = (): string => randomBytes(18).toString("base64url");
 export const sha256 = (value: string): string => createHash("sha256").update(value).digest("hex");
 
 /** بصمة يمكن مطابقتها ولا يمكن رجوعها إلى الأصل بلا المفتاح */

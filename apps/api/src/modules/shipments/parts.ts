@@ -6,7 +6,7 @@ import { type ComesBack, partNumber, shipmentValue } from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
-import { newToken } from "../../lib/crypto.ts";
+import { newTrackingToken } from "../../lib/crypto.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import type { AmountRow } from "../amounts/amount-file.ts";
@@ -36,7 +36,7 @@ export async function splitOff(
         .values({
           ...row,
           number: partNumber(row.number, order),
-          trackingToken: newToken().slice(0, 24),
+          trackingToken: newTrackingToken(),
           splitFromId: id,
           reference: null,
           description: back.what,
