@@ -201,4 +201,63 @@ final class SenderTest extends ShopTestCase {
 		$this->assertSame( $order->get_id(), Shipment::order_of( 'DX-00001' )?->get_id() );
 		$this->assertNull( Shipment::order_of( 'DX-404' ) );
 	}
+
+	/** شحنة وصلتنا وانقطع الاتصال قبل أن يعرف المتجر. */
+	private function lose_the_answer( \WC_Order $order ): \WC_Order {
+		$this->server->answer( 'POST shipments', 0, null );
+		$order = $this->confirm( $order );
+		$sent  = $this->server->sent( 'POST', 'shipments' )[0];
+		$this->server->answer( 'GET shipments', 200, array( 'items' => array( $this->server->shipment( $sent, 'DX-7' ) ) ) );
+		return $order;
+	}
+
+	public function test_cancelling_after_a_lost_answer_cancels_the_shipment_we_made(): void {
+		$order     = $this->lose_the_answer( $this->order() );
+		$cancelled = array(
+			...$this->server->shipment( array(), 'DX-7' ),
+			'status' => 'cancelled',
+		);
+		$this->server->answer( 'POST shipments/DX-7/cancel', 200, $cancelled );
+		$order->update_status( 'cancelled' );
+		$order = $this->in_background( $order );
+		$this->assertCount( 1, $this->server->sent( 'POST', 'shipments/DX-7/cancel' ) );
+		$this->assertSame( 'cancelled', $this->shipment( $order )->status() );
+	}
+
+	public function test_an_order_changed_after_a_lost_answer_updates_its_shipment(): void {
+		$order = $this->lose_the_answer( $this->order() );
+		$order->set_billing_phone( '07709998877' );
+		$order->save();
+		$this->server->answer( 'PATCH shipments/DX-7', 200, $this->server->shipment( array( 'phone' => '07709998877' ), 'DX-7' ) );
+		Sender::send_waiting( $order->get_id(), 1 );
+		$this->assertSame( '07709998877', $this->server->sent( 'PATCH', 'shipments/DX-7' )[0]['phone'] );
+		$this->assertCount( 1, $this->server->sent( 'POST', 'shipments' ) );
+		$this->assertSame( 'DX-7', $this->shipment( $order )->number() );
+		$this->assertFalse( $this->shipment( $order )->is_behind() );
+	}
+
+	public function test_an_answer_lost_before_we_made_anything_is_sent_once_more(): void {
+		$order = $this->lose_the_answer( $this->order() );
+		$this->server->answer( 'GET shipments', 200, array( 'items' => array() ) );
+		$this->server->answer( 'POST shipments', 201, $this->server->shipment( array(), 'DX-9' ) );
+		Sender::send_waiting( $order->get_id(), 1 );
+		$this->assertSame( 'DX-9', $this->shipment( $order )->number() );
+		$this->assertNull( $this->shipment( $order )->unanswered() );
+	}
+
+	public function test_an_order_sent_for_testing_waits_for_its_owner_after_the_live_key(): void {
+		$this->server->answer( 'POST shipments', 201, $this->server->shipment( array(), 'TEST-AB12CD34' ) );
+		$order = $this->confirm( $this->order() );
+		$left  = static fn(): array => array_map( static fn( \WC_Order $one ): int => $one->get_id(), OrdersList::left_from_test() );
+		$this->assertContains( $order->get_id(), $left() );
+		$this->assertFalse( $this->shipment( $order )->exists() );
+		$this->assertCount( 1, $this->server->sent( 'POST', 'shipments' ) );
+
+		$this->server->answer( 'POST shipments', 201, $this->server->shipment( array(), 'DX-9' ) );
+		Sender::send( wc_get_order( $order->get_id() ) );
+		$sent = $this->server->sent( 'POST', 'shipments' );
+		$this->assertSame( (string) $order->get_id(), end( $sent )['reference'] );
+		$this->assertTrue( $this->shipment( $order )->exists() );
+		$this->assertNotContains( $order->get_id(), $left() );
+	}
 }

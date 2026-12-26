@@ -27,7 +27,7 @@ DB_HOST=127.0.0.1:3306 DB_USER=root DB_PASSWORD=devpass e2e/make-shop.sh /tmp/da
 SHOP_DIR=/tmp/dahab-shop pnpm --filter @dahab/woocommerce-e2e test:e2e
 ```
 
-`make-shop.sh` يمسح مجلد المتجر وقاعدته `dahab_shop` ويبنيهما من جديد، والرحلة تحتاج متجراً جديداً في كل مرة. وPHPUnit يحتاج الإضافة نفسها في المتجر لا نسخة منها:
+`make-shop.sh` يمسح مجلد المتجر وقاعدته `dahab_shop` ويبنيهما من جديد، والرحلة تحتاج متجراً جديداً في كل مرة. ثم PHPUnit بعدها لا قبلها: الرحلة هي التي ترفع الإضافة وتفعّلها، وينتهي معها طابور ووكومرس الأول. وهو يحتاج الإضافة نفسها في المتجر لا نسخة منها:
 
 ```bash
 ln -s "$PWD/dahab-express" /tmp/dahab-shop/wp-content/plugins/dahab-express

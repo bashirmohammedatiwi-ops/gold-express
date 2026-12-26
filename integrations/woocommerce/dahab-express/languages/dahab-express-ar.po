@@ -101,6 +101,18 @@ msgstr "نرسلها الآن. حدّث الصفحة بعد دقيقة."
 msgid "These orders did not reach Dahab Express:"
 msgstr "هذه الطلبات لم تصل إلى ذهب اكسبرس:"
 
+msgid "These orders were sent with the test key, so nobody will deliver them:"
+msgstr "هذه الطلبات أُرسلت بالمفتاح التجريبي، فلن يوصلها أحد:"
+
+msgid "Select the real ones and send them, and cancel the ones you only tried."
+msgstr "حدّد الحقيقية وأرسلها، وألغِ ما جرّبت به."
+
+msgid "This order was sent with the test key, so nobody will deliver it."
+msgstr "أُرسل هذا الطلب بالمفتاح التجريبي، فلن يوصله أحد."
+
+msgid "Sent for testing only"
+msgstr "أُرسل للتجربة فقط"
+
 msgid "Send again"
 msgstr "أرسلها من جديد"
 

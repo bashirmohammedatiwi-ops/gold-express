@@ -48,7 +48,9 @@ final class OrdersList {
 			return;
 		}
 		$shipment = new Shipment( $order );
-		if ( $shipment->problem() ) {
+		if ( $shipment->is_left_from_test() ) {
+			printf( '<span style="color:#996800">%s</span>', esc_html__( 'Sent for testing only', 'dahab-express' ) );
+		} elseif ( $shipment->problem() ) {
 			printf( '<span style="color:#b32d2e" title="%s">%s</span>', esc_attr( $shipment->problem() ), esc_html__( 'Not sent', 'dahab-express' ) );
 		} elseif ( '' !== $shipment->number() ) {
 			printf( '<span dir="ltr">%s</span><br>%s', esc_html( $shipment->number() ), esc_html( $shipment->status_text() ) );
@@ -103,28 +105,61 @@ final class OrdersList {
 		);
 	}
 
+	/**
+	 * أُرسلت للتجربة قبل المفتاح الحقيقي وما زالت تنتظر. لا تُرسل وحدها، فقد يكون بينها طلب جرّب به صاحبه.
+	 *
+	 * @return \WC_Order[]
+	 */
+	public static function left_from_test(): array {
+		if ( ! Connection::exists() || Connection::is_test() ) {
+			return array();
+		}
+		return wc_get_orders(
+			array(
+				'limit'        => self::MOST_UNSENT,
+				'status'       => array( 'processing', 'on-hold' ),
+				'meta_key'     => Shipment::NUMBER, // phpcs:ignore WordPress.DB.SlowDBQuery -- في صفحة الطلبات وحدها.
+				'meta_value'   => '^' . Shipment::TEST, // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_compare' => 'REGEXP',
+			)
+		);
+	}
+
 	public static function warn_unsent(): void {
 		$screen = get_current_screen();
 		if ( ! $screen || ! in_array( $screen->id, array( 'woocommerce_page_wc-orders', 'edit-shop_order' ), true ) || isset( $_GET['id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- قراءة فقط.
 			return;
 		}
-		$unsent = self::unsent();
-		if ( ! $unsent ) {
+		$again = sprintf( '<a href="%s">%s</a>', esc_url( OrderActions::retry_url() ), esc_html__( 'Send again', 'dahab-express' ) );
+		self::warn( 'error', __( 'These orders did not reach Dahab Express:', 'dahab-express' ), self::unsent(), $again );
+		self::warn(
+			'warning',
+			__( 'These orders were sent with the test key, so nobody will deliver them:', 'dahab-express' ),
+			self::left_from_test(),
+			esc_html__( 'Select the real ones and send them, and cancel the ones you only tried.', 'dahab-express' )
+		);
+	}
+
+	/**
+	 * @param \WC_Order[] $orders لا تنبيه بلا طلبات.
+	 * @param string      $next   ما يفعله بها، HTML.
+	 */
+	private static function warn( string $type, string $title, array $orders, string $next ): void {
+		if ( ! $orders ) {
 			return;
 		}
 		$links = array_map(
 			static fn( \WC_Order $order ): string => sprintf( '<a href="%s">%s</a>', esc_url( $order->get_edit_order_url() ), esc_html( '#' . $order->get_order_number() ) ),
-			array_slice( $unsent, 0, 10 )
+			array_slice( $orders, 0, 10 )
 		);
 		wp_admin_notice(
 			sprintf(
-				'<strong>%s</strong> %s <a href="%s">%s</a>',
-				esc_html__( 'These orders did not reach Dahab Express:', 'dahab-express' ),
-				implode( ' ', $links ) . ( count( $unsent ) > count( $links ) ? ' …' : '' ),
-				esc_url( OrderActions::retry_url() ),
-				esc_html__( 'Send again', 'dahab-express' )
+				'<strong>%s</strong> %s <br>%s',
+				esc_html( $title ),
+				implode( ' ', $links ) . ( count( $orders ) > count( $links ) ? ' …' : '' ),
+				$next
 			),
-			array( 'type' => 'error' )
+			array( 'type' => $type )
 		);
 	}
 }

@@ -12,7 +12,9 @@ defined( 'ABSPATH' ) || exit;
 final class Shipment {
 	/** وحده ليُبحث به عن الطلب عندما يصل خبر عن شحنته. */
 	public const NUMBER = '_dahab_express_number';
-	private const DATA  = '_dahab_express_shipment';
+	/** بداية رقم كل شحنة أنشأها مفتاح تجريبي. */
+	public const TEST  = 'TEST-';
+	private const DATA = '_dahab_express_shipment';
 	/** سبب عدم الإرسال، حتى يُرسل. */
 	public const PROBLEM = '_dahab_express_problem';
 
@@ -39,9 +41,14 @@ final class Shipment {
 		return $found[0] ?? null;
 	}
 
-	/** طلب أُلغيت شحنته يستطيع أن يُرسل من جديد. */
+	/** طلب أُلغيت شحنته يستطيع أن يُرسل من جديد، وكذلك ما أُرسل للتجربة بعد وضع المفتاح الحقيقي. */
 	public function exists(): bool {
-		return '' !== $this->number() && 'cancelled' !== $this->status();
+		return '' !== $this->number() && 'cancelled' !== $this->status() && ! $this->is_left_from_test();
+	}
+
+	/** أُرسل بمفتاح تجريبي ثم وُضع الحقيقي: لا شحنة له في الحقيقة. */
+	public function is_left_from_test(): bool {
+		return $this->is_test() && ! Connection::is_test();
 	}
 
 	public function number(): string {
@@ -62,7 +69,7 @@ final class Shipment {
 	}
 
 	public function is_test(): bool {
-		return str_starts_with( $this->number(), 'TEST-' );
+		return str_starts_with( $this->number(), self::TEST );
 	}
 
 	public function tracking_url(): string {
@@ -107,7 +114,35 @@ final class Shipment {
 
 	/** كم شحنة سبقت لهذا الطلب وأُلغيت. */
 	public function sent_before(): int {
-		return (int) ( $this->data['times'] ?? 0 );
+		return $this->is_left_from_test() ? 0 : (int) ( $this->data['times'] ?? 0 );
+	}
+
+	/**
+	 * يُكتب قبل الإرسال، ويُمحى عندما يصل الجواب. ما بقي منه شحنة ربما أُنشئت ولم نعرف بها.
+	 *
+	 * @param array<string, mixed> $sent ما نرسله الآن.
+	 */
+	public function ask( array $sent ): void {
+		$this->write(
+			array(
+				'asked' => array(
+					'sent'  => $sent,
+					'print' => self::print_of( $this->order ),
+				),
+			)
+		);
+		$this->order->save();
+	}
+
+	/** @return array{sent: array<string, mixed>, print: string}|null */
+	public function unanswered(): ?array {
+		return $this->data['asked'] ?? null;
+	}
+
+	/** رُفضت، فلا شحنة نبحث عنها. */
+	public function forget_ask(): void {
+		$this->write( array( 'asked' => null ) );
+		$this->order->save();
 	}
 
 	/** آخر حدث عرفناه. حدث أقدم منه وصل متأخراً، فلا يرجع بالحالة إلى الوراء. */
@@ -128,14 +163,16 @@ final class Shipment {
 	 * شحنة عادت من السيرفر بعد إنشائها أو تعديلها أو إلغائها.
 	 *
 	 * @param array<string, mixed> $answer كما وصلت.
+	 * @param ?string              $sent_as  الطلب كما كان عند إرسالها، إذا تغيّر بعده.
 	 */
-	public function save( array $answer ): void {
+	public function save( array $answer, ?string $sent_as = null ): void {
 		$is_another = $answer['number'] !== $this->number();
 		$kept       = array( 'status', 'status_text', 'is_returning', 'tracking_url', 'cod_amount', 'fee' );
 		$this->write(
 			array(
 				...array_intersect_key( $answer, array_flip( $kept ) ),
-				'print' => self::print_of( $this->order ),
+				'print' => $sent_as ?? self::print_of( $this->order ),
+				'asked' => null,
 				'times' => $this->sent_before() + ( $is_another ? 1 : 0 ),
 			)
 		);

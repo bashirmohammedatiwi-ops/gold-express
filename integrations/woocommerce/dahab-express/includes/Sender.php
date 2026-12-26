@@ -34,7 +34,11 @@ final class Sender {
 
 	public static function on_cancelled( int $id ): void {
 		$order = wc_get_order( $id );
-		if ( $order instanceof \WC_Order && ( new Shipment( $order ) )->is_open() ) {
+		if ( ! $order instanceof \WC_Order ) {
+			return;
+		}
+		$shipment = new Shipment( $order );
+		if ( $shipment->is_open() || $shipment->unanswered() ) {
 			as_enqueue_async_action( self::CANCEL, array( $id, 0 ), Plugin::GROUP, true );
 		}
 	}
@@ -47,9 +51,16 @@ final class Sender {
 
 	public static function send_waiting( int $id, int $tried ): void {
 		$order = wc_get_order( $id );
-		if ( $order instanceof \WC_Order && ! $order->has_status( self::GIVEN_UP ) ) {
-			self::or_later( self::SEND, $order, $tried, array( self::class, 'send' ) );
+		if ( ! $order instanceof \WC_Order ) {
+			return;
 		}
+		$work = match ( true ) {
+			! $order->has_status( self::GIVEN_UP ) => 'send',
+			// ربما أُنشئت شحنته قبل أن يتراجع.
+			$order->has_status( 'cancelled' ) => 'cancel',
+			default => 'find_lost',
+		};
+		self::or_later( self::SEND, $order, $tried, array( self::class, $work ) );
 	}
 
 	public static function cancel_waiting( int $id, int $tried ): void {
@@ -60,7 +71,7 @@ final class Sender {
 		}
 	}
 
-	/** @param callable(\WC_Order): void $work ما يُعاد إذا لم يصل. */
+	/** @param callable(\WC_Order): mixed $work ما يُعاد إذا لم يصل. */
 	private static function or_later( string $action, \WC_Order $order, int $tried, callable $work ): void {
 		try {
 			$work( $order );
@@ -77,14 +88,20 @@ final class Sender {
 
 	/** @throws ApiError إذا رُفضت أو لم تصل. */
 	public static function send( \WC_Order $order ): void {
-		$shipment = new Shipment( $order );
+		if ( ( new Shipment( $order ) )->exists() ) {
+			return;
+		}
+		$shipment = self::find_lost( $order );
 		if ( $shipment->exists() ) {
+			if ( $shipment->is_behind() ) {
+				self::update( $order );
+			}
 			return;
 		}
 		if ( 'IQD' !== $order->get_currency() ) {
 			throw new ApiError( 'currency', __( 'We collect in Iraqi dinars, and this order is in another currency.', 'dahab-express' ), 422 );
 		}
-		$sent   = array_filter(
+		$sent = array_filter(
 			array(
 				...OrderData::changeable( $order ),
 				'reference' => OrderData::reference( $order, $shipment->sent_before() ),
@@ -92,10 +109,41 @@ final class Sender {
 			),
 			static fn( mixed $value ): bool => null !== $value
 		);
-		$answer = Api::saved()->call( 'POST', 'shipments', $sent );
-		self::assert_ours( $answer, $sent );
+		$shipment->ask( $sent );
+		try {
+			$answer = Api::saved()->call( 'POST', 'shipments', $sent );
+			if ( in_array( 'already_exists', array_column( $answer['warnings'], 'code' ), true ) ) {
+				self::assert_ours( $answer, $sent );
+			}
+		} catch ( ApiError $error ) {
+			if ( ! $error->may_pass() ) {
+				$shipment->forget_ask();
+			}
+			throw $error;
+		}
 		$shipment->save( $answer );
 		$order->add_order_note( self::said( self::sent_note( $answer ) ) );
+	}
+
+	/**
+	 * انقطع الاتصال قبل أن يصلنا جواب الإرسال: نبحث عن شحنته برقمه ونربطها بالطلب، ولو تغيّر بعدها أو أُلغي.
+	 *
+	 * @throws ApiError إذا لم يصل السؤال، أو كان الرقم لطلب آخر.
+	 */
+	public static function find_lost( \WC_Order $order ): Shipment {
+		$shipment = new Shipment( $order );
+		$asked    = $shipment->unanswered();
+		if ( ! $asked ) {
+			return $shipment;
+		}
+		$found = Api::saved()->get( 'shipments', array( 'reference' => $asked['sent']['reference'] ) )['items'][0] ?? null;
+		if ( ! $found ) {
+			return $shipment;
+		}
+		self::assert_ours( $found, $asked['sent'] );
+		$shipment->save( $found, $asked['print'] );
+		$order->add_order_note( self::said( self::sent_note( $found ) ) );
+		return $shipment;
 	}
 
 	/**
@@ -107,9 +155,8 @@ final class Sender {
 	 * @throws ApiError إذا كانت لطلب آخر.
 	 */
 	private static function assert_ours( array $answer, array $sent ): void {
-		$is_old = in_array( 'already_exists', array_column( $answer['warnings'], 'code' ), true );
-		$tail   = static fn( string $phone ): string => substr( (string) preg_replace( '/\D/', '', $phone ), -9 );
-		if ( $is_old && ( $answer['cod_amount'] !== $sent['cod_amount'] || $tail( $answer['phone'] ) !== $tail( $sent['phone'] ) ) ) {
+		$tail = static fn( string $phone ): string => substr( (string) preg_replace( '/\D/', '', $phone ), -9 );
+		if ( $answer['cod_amount'] !== $sent['cod_amount'] || $tail( $answer['phone'] ) !== $tail( $sent['phone'] ) ) {
 			throw new ApiError(
 				'reference_used',
 				/* translators: %s: order number */
@@ -143,7 +190,7 @@ final class Sender {
 
 	/** @throws ApiError إذا استلمناها قبل الإلغاء. */
 	public static function cancel( \WC_Order $order ): void {
-		$shipment = new Shipment( $order );
+		$shipment = self::find_lost( $order );
 		if ( ! $shipment->is_open() ) {
 			return;
 		}

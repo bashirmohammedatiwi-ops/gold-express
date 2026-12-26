@@ -34,6 +34,9 @@ final class OrderPanel {
 		if ( $shipment->problem() ) {
 			self::line( $shipment->problem(), 'color:#b32d2e' );
 		}
+		if ( $shipment->is_left_from_test() ) {
+			self::line( __( 'This order was sent with the test key, so nobody will deliver it.', 'dahab-express' ), 'color:#996800' );
+		}
 		if ( ! $shipment->exists() ) {
 			self::line( self::before_sending( $order ) );
 			self::button( 'send', $order, __( 'Send to Dahab Express', 'dahab-express' ), true );
