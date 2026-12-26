@@ -181,7 +181,13 @@ export const dispatchAreaSchema = z.object({
   unplanned: z.number().int(),
   /** من وُزعت عليهم، وكم لكل منهم */
   planned: z.array(
-    z.object({ courierId: z.uuid(), courierName: z.string(), count: z.number().int() }),
+    z.object({
+      courierId: z.uuid(),
+      courierName: z.string(),
+      count: z.number().int(),
+      /** نقده مع كل ما وُزع عليه فوق حده */
+      overCash: z.boolean(),
+    }),
   ),
   /** من يستطيع أخذ الباقي، والأنسب أولاً */
   candidates: z.array(
@@ -189,6 +195,8 @@ export const dispatchAreaSchema = z.object({
       courierId: z.uuid(),
       courierName: z.string(),
       room: z.number().int(),
+      /** لا يتسع نقده لأول شحنة هنا. بلا مبلغ، لأن من يوزع يشهد على عدّ نقده */
+      cashFull: z.boolean(),
       knowsArea: z.boolean(),
     }),
   ),

@@ -86,3 +86,23 @@ test("المندوب لا تُسند إليه منطقة فرع آخر", async (
   });
   expect(res.statusCode).toBe(422);
 });
+
+test("الاقتراح يقف قبل حد نقد المندوب، والمشرف يتجاوزه بقراره ولا يرى مبلغاً", async () => {
+  const { courier } = w.people;
+  await setUp(courier.id, 40, [w.areas.ashar]);
+  const suggest = { branchId: w.basra.id, day };
+  const ashar = async () => (await plan()).areas.find(({ areaId }) => areaId === w.areas.ashar);
+  const his = async () =>
+    (await ashar())?.candidates.find(({ courierId }) => courierId === courier.id);
+  // معه مما سبق أقل من مئتي ألف، فتتسع له واحدة من المليونين لا اثنتان
+  for (let i = 0; i < 2; i++) await w.stored({ codAmount: 2_000_000 });
+  expect(await w.must(supervisor, "POST", "/api/dispatch/suggest", suggest)).toMatchObject({
+    planned: 1,
+  });
+  expect(await his()).toMatchObject({ cashFull: true, knowsArea: true });
+  expect((await ashar())?.planned).toMatchObject([{ courierId: courier.id, overCash: false }]);
+
+  const over = await assign({ areaId: w.areas.ashar, courierId: courier.id, count: 1 });
+  expect(over.json()).toEqual({ moved: 1 });
+  expect((await ashar())?.planned).toMatchObject([{ courierId: courier.id, overCash: true }]);
+});

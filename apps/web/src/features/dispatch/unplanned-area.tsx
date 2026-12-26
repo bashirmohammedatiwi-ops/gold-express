@@ -6,6 +6,7 @@ import { Button, FormError, Panel, PanelTitle, Row, Rows } from "@/components/ui
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
+import { hasRoom, roomText } from "./room-text";
 
 /** الأنسب يكفي غالباً، والبقية عند الطلب */
 const SHOWN = 3;
@@ -38,15 +39,12 @@ export function UnplannedArea({
         {candidates.slice(0, all ? undefined : SHOWN).map((candidate, index) => {
           const { courierId, courierName, room, knowsArea } = candidate;
           // من له مكان يأخذ ما يتسع له، والممتلئ يأخذها كلها بقرار المشرف
-          const count = room > 0 ? Math.min(room, unplanned) : unplanned;
+          const count = hasRoom(candidate) ? Math.min(room, unplanned) : unplanned;
           return (
             <Row
               key={courierId}
               title={courierName}
-              detail={[
-                room > 0 ? `له مكان لـ ${formatNumber(room)}` : "وصل حمولته",
-                knowsArea && `يعرف ${areaName}`,
-              ]
+              detail={[roomText(candidate), knowsArea && `يعرف ${areaName}`]
                 .filter(Boolean)
                 .join("، ")}
               aside={

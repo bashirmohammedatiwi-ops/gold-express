@@ -23,7 +23,10 @@ const AREAS: Column<DispatchArea>[] = [
   {
     label: "موزعة على",
     width: 40,
-    value: (a) => a.planned.map((p) => `${p.courierName} (${p.count})`).join("، "),
+    value: (a) =>
+      a.planned
+        .map((p) => `${p.courierName} (${p.count})${p.overCash ? " فوق حد نقده" : ""}`)
+        .join("، "),
   },
 ];
 

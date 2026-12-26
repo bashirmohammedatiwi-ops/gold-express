@@ -16,6 +16,7 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import { branchesInScope } from "../../lib/scope.ts";
 import { courierRows } from "../courier-days/couriers.service.ts";
 import { SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
+import { cashRooms, fitting } from "./cash-room.ts";
 
 /** كم يتسع له المندوب بعد ما يبقى معه وما وُزع عليه */
 const roomOf = ({ load, held, mustReturn, planned }: CourierRow): number =>
@@ -50,32 +51,34 @@ export class DispatchService {
   get(actor: Actor, branchId: number, day: string): Promise<Dispatch> {
     return this.#db.asActor(actor, async (tx) => {
       await assertBranch(tx, actor, branchId);
-      return read(tx, branchId, day);
+      return (await read(tx, branchId, day)).plan;
     });
   }
 
-  /** يوزع غير الموزع على من يعرف منطقته ويتسع له. الباقي يقرره المدير */
+  /** يوزع غير الموزع على من يعرف منطقته، وتتسع له حمولته ونقده. الباقي يقرره المدير */
   suggest(actor: Actor, { branchId, day }: z.output<typeof suggestBody>) {
     return this.#db.asActor(actor, async (tx) => {
       assertNotPast(day);
       await lockPlan(tx, branchId);
       await assertBranch(tx, actor, branchId);
-      const plan = await read(tx, branchId, day);
+      const { plan, waiting, cash } = await read(tx, branchId, day);
       const room = new Map(
         plan.areas.flatMap(({ candidates }) => candidates).map((c) => [c.courierId, c.room]),
       );
       let planned = 0;
-      for (const { areaId, unplanned, candidates } of plan.areas) {
-        let left = unplanned;
+      for (const { areaId, candidates } of plan.areas) {
+        let left = waiting.get(areaId) ?? [];
         const able = candidates
           .filter(({ knowsArea }) => knowsArea)
           .sort((a, b) => (room.get(b.courierId) ?? 0) - (room.get(a.courierId) ?? 0));
         for (const { courierId } of able) {
-          const count = Math.min(left, room.get(courierId) ?? 0);
+          const cashRoom = cash.get(courierId) ?? 0;
+          const count = Math.min(fitting(left, cashRoom), room.get(courierId) ?? 0);
           if (count === 0) continue;
           await move(tx, { branchId, day, areaId, from: null, to: courierId, count });
           room.set(courierId, (room.get(courierId) ?? 0) - count);
-          left -= count;
+          cash.set(courierId, cashRoom - total(left.slice(0, count)));
+          left = left.slice(count);
           planned += count;
         }
       }
@@ -83,7 +86,7 @@ export class DispatchService {
     });
   }
 
-  /** المدير قد يتجاوز حمولة المندوب، ولا يوزع على مجاز أو متوقف */
+  /** المدير قد يتجاوز حمولة المندوب وحد نقده، ولا يوزع على مجاز أو متوقف */
   assign(actor: Actor, input: z.output<typeof assignBody>): Promise<{ moved: number }> {
     return this.#db.asActor(actor, async (tx) => {
       const { branchId, areaId, courierId, fromCourierId, count, day } = input;
@@ -151,14 +154,23 @@ async function move(tx: Tx, { branchId, day, areaId, from, to, count }: Move): P
   return ids.length;
 }
 
-async function read(tx: Tx, branchId: number, day: string): Promise<Dispatch> {
+const total = (amounts: readonly number[]) => amounts.reduce((sum, amount) => sum + amount, 0);
+
+interface Plan {
+  plan: Dispatch;
+  /** مبالغ ما بلا مندوب في كل منطقة، الأقدم أولاً كما يوزعها move */
+  waiting: Map<number, number[]>;
+  /** ما بقي لكل مندوب حتى حد نقده */
+  cash: Map<string, number>;
+}
+async function read(tx: Tx, branchId: number, day: string): Promise<Plan> {
   const groups = await tx
     .select({
       areaId: areas.id,
       areaName: areas.name,
       courierId: shipments.plannedCourierId,
       count: sql<number>`count(*)::int`,
-      amount: sql<number>`sum(${shipments.codAmount})::float8`,
+      amounts: sql<number[]>`array_agg(${shipments.codAmount}::float8 order by ${shipments.id})`,
     })
     .from(shipments)
     .innerJoin(areas, eq(areas.id, shipments.areaId))
@@ -169,8 +181,17 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Dispatch> {
   const names = new Map(couriers.map((row) => [row.courierId, row.courierName]));
   const working = couriers.filter(isWorking);
 
+  const cash = await cashRooms(
+    tx,
+    branchId,
+    couriers.map((row) => row.courierId),
+  );
+  const waiting = new Map(
+    groups.filter((group) => group.courierId === null).map((g) => [g.areaId, g.amounts]),
+  );
+
   const byArea = new Map<number, DispatchArea>();
-  for (const { areaId, areaName, courierId, count, amount } of groups) {
+  for (const { areaId, areaName, courierId, count, amounts } of groups) {
     const area = byArea.get(areaId) ?? {
       areaId,
       areaName,
@@ -178,29 +199,45 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Dispatch> {
       amount: 0,
       unplanned: 0,
       planned: [],
-      candidates: candidatesFor(working, areaId),
+      candidates: candidatesFor(working, areaId, waiting.get(areaId) ?? [], cash),
     };
     area.count += count;
-    area.amount += amount;
+    area.amount += total(amounts);
     if (courierId === null) area.unplanned += count;
     else {
-      area.planned.push({ courierId, courierName: names.get(courierId) ?? "مندوب سابق", count });
+      const courierName = names.get(courierId) ?? "مندوب سابق";
+      area.planned.push({
+        courierId,
+        courierName,
+        count,
+        overCash: (cash.get(courierId) ?? 0) < 0,
+      });
     }
     byArea.set(areaId, area);
   }
   const list = [...byArea.values()].sort((a, b) => b.unplanned - a.unplanned || b.count - a.count);
-  const sum = (pick: (area: DispatchArea) => number) =>
-    list.reduce((total, area) => total + pick(area), 0);
-  return { total: sum(({ count }) => count), unplanned: sum((a) => a.unplanned), areas: list };
+  const sum = (pick: (area: DispatchArea) => number) => total(list.map(pick));
+  const plan = {
+    total: sum(({ count }) => count),
+    unplanned: sum((a) => a.unplanned),
+    areas: list,
+  };
+  return { plan, waiting, cash };
 }
 
 /** من يعرف المنطقة أولاً، ثم الأوسع */
-const candidatesFor = (couriers: CourierRow[], areaId: number): DispatchArea["candidates"] =>
+const candidatesFor = (
+  couriers: CourierRow[],
+  areaId: number,
+  amounts: number[],
+  cash: Map<string, number>,
+): DispatchArea["candidates"] =>
   couriers
     .map((courier) => ({
       courierId: courier.courierId,
       courierName: courier.courierName,
       room: roomOf(courier),
+      cashFull: fitting([amounts[0] ?? 1], cash.get(courier.courierId) ?? 0) === 0,
       knowsArea: knows(courier, areaId),
     }))
     .sort((a, b) => Number(b.knowsArea) - Number(a.knowsArea) || b.room - a.room);

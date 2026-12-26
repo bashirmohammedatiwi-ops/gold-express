@@ -24,6 +24,7 @@ import { worksAt } from "@/lib/work";
 import { dispatchQuery, workRulesQuery } from "@/lib/work-queries";
 import { dayName, defaultDay } from "./dispatch-day";
 import { MoveDialog } from "./move-dialog";
+import { hasRoom } from "./room-text";
 import { UnplannedArea } from "./unplanned-area";
 
 /** ما في المخزن حسب منطقته: غير الموزع أولاً ومعه من يستطيع أخذه، ثم الموزع */
@@ -45,7 +46,7 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
   const planned = data?.areas.filter((area) => area.planned.length > 0) ?? [];
   // ما له مندوب يعرف منطقته يوزعه النظام، والباقي يقرره المشرف
   const suggestible = unplanned.filter((area) =>
-    area.candidates.some(({ knowsArea, room }) => knowsArea && room > 0),
+    area.candidates.some((one) => one.knowsArea && hasRoom(one)),
   );
   return (
     <Page
@@ -107,7 +108,11 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
                 mark={<Dot tone="good" />}
                 title={`${area.areaName} ${formatNumber(area.count - area.unplanned)}`}
                 detail={area.planned
-                  .map(({ courierName, count }) => `${courierName} ${formatNumber(count)}`)
+                  .map(({ courierName, count, overCash }) =>
+                    [`${courierName} ${formatNumber(count)}`, overCash && "فوق حد نقده"]
+                      .filter(Boolean)
+                      .join(" "),
+                  )
                   .join("، ")}
                 aside={
                   mayPlan && (

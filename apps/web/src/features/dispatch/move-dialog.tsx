@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
+import { roomText } from "./room-text";
 
 /** نقل بعض شحنات المنطقة من مندوب إلى آخر، أو إلغاء توزيعها */
 export function MoveDialog({
@@ -58,9 +59,9 @@ export function MoveDialog({
         <SelectField label="إلى" name="courierId" error={errors.courierId}>
           {candidates
             .filter(({ courierId }) => courierId !== from)
-            .map(({ courierId, courierName, room }) => (
-              <option key={courierId} value={courierId}>
-                {courierName}، {room > 0 ? `له مكان لـ ${formatNumber(room)}` : "وصل حمولته"}
+            .map((candidate) => (
+              <option key={candidate.courierId} value={candidate.courierId}>
+                {candidate.courierName}، {roomText(candidate)}
               </option>
             ))}
           <option value="">بلا مندوب</option>

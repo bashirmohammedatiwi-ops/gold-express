@@ -164,6 +164,15 @@ export const WORK_RULES = {
     min: 0,
     max: 100_000,
   },
+  /** نقده مع مبالغ ما معه وما يُوزع عليه */
+  courierCashLimit: {
+    group: "cash",
+    label: "نقد لا يُوزع على المندوب فوقه",
+    unit: "د.ع",
+    initial: 3_000_000,
+    min: 0,
+    max: 1_000_000_000,
+  },
   cashAnswerMinutes: {
     group: "cash",
     label: "انتظار جواب المندوب عن فرق نقده",
