@@ -53,7 +53,7 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   const sessions = new SessionsService(db);
   const app = createServer(config);
   app.decorate("sessions", sessions);
-  app.decorate("memberSessions", new MemberSessions(db));
+  app.decorate("memberSessions", new MemberSessions(db, config.SECRETS_KEYS[0]));
   app.decorateRequest("auth", null);
   app.decorateRequest("memberAuth", null);
 

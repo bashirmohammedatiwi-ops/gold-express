@@ -12,13 +12,20 @@ class KeptCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kept = ref.watch(keptHereProvider);
-    if (kept.isEmpty) return const SizedBox.shrink();
+    final byOthers = ref.watch(keptByOthersProvider);
+    if (kept.isEmpty && byOthers.isEmpty) return const SizedBox.shrink();
     final waiting = kept.where((one) => one.problem == null).toList();
     return AppCard.rows([
       if (waiting.isNotEmpty)
         LineRow(
           title: 'تنتظر الإنترنت: ${waiting.length}',
           note: 'محفوظة في هاتفك، وتُرسل وحدها.',
+          aside: const Icon(LucideIcons.cloudOff, size: 21),
+        ),
+      for (final MapEntry(key: name, value: count) in byOthers.entries)
+        LineRow(
+          title: 'كتبها $name ولم تُرسل: $count',
+          note: 'محفوظة في هذا الهاتف، وتُرسل عندما يدخل.',
           aside: const Icon(LucideIcons.cloudOff, size: 21),
         ),
       for (final one in kept)

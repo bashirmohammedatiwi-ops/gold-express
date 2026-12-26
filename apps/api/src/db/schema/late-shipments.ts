@@ -29,7 +29,7 @@ export const lateShipments = pgTable(
     /** بساعة هاتفه */
     writtenAt: instant("written_at").notNull(),
     arrivedAt: instant("arrived_at").notNull().defaultNow(),
-    decision: text("decision", { enum: ["created", "deleted"] }),
+    decision: text("decision", { enum: ["created", "deleted", "expired"] }),
     decidedAt: instant("decided_at"),
   },
   (t) => [

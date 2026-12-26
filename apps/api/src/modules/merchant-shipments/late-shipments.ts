@@ -1,31 +1,31 @@
 /**
  * شحنة كتبها موظف بلا إنترنت، ثم خرج من عمله قبل أن تصل: لا تُنشأ وحدها، وينتظر فيها صاحب
- * الحساب. جلسته انتهت، فيُعرف من هاتفه المسجل
+ * الحساب. جلسته انتهت، فيُعرف من الورقة التي حفظها هاتفه معها
  */
 import {
   type LateShipment,
   type lateShipmentBody,
   memberCan,
   type OwnShipment,
+  type ownShipmentBody,
 } from "@dahab/shared";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
-import type { Db, Tx } from "../../db/client.ts";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
 import {
   areas,
   lateShipments,
-  merchantDevices,
   merchantMembers,
   processedRequests,
   stores,
 } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { sha256 } from "../../lib/crypto.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { countRequest } from "../auth/request-rate.ts";
 import { loadMember } from "../merchant-team/places.ts";
+import { LATE_DAYS, writerFrom } from "../merchant-team/writer-pass.ts";
 import type { OwnShipmentsWriter } from "./own-shipments.writer.ts";
 
 /** من موظف واحد. أكثر منها ليس عمل يوم انقطع فيه الإنترنت */
@@ -34,21 +34,22 @@ const MOST_WAITING = 200;
 export class LateShipments {
   readonly #db: Db;
   readonly #writer: OwnShipmentsWriter;
+  readonly #keys: readonly Buffer[];
 
-  constructor(db: Db, writer: OwnShipmentsWriter) {
+  constructor(db: Db, writer: OwnShipmentsWriter, keys: readonly Buffer[]) {
     this.#db = db;
     this.#writer = writer;
+    this.#keys = keys;
   }
 
   /** الهاتف يمسح نسخته بعد جوابنا، فتُحفظ في معاملة وحدها لا تتبع عدّاد الطلبات السريع */
   async receive(
-    device: string | undefined,
-    { memberId, writtenAt, shipment }: z.output<typeof lateShipmentBody>,
+    { pass, writtenAt, shipment }: z.output<typeof lateShipmentBody>,
     meta: RequestMeta,
   ): Promise<void> {
-    const { merchantId, fullName } = await this.#db.asSystem((tx) =>
-      writerOn(tx, device, memberId),
-    );
+    const memberId = writerFrom(pass, this.#keys);
+    if (memberId === null) throw notFound("مكان عملك");
+    const { merchantId, fullName } = await this.#db.asSystem((tx) => writerNow(tx, memberId));
     await this.#db.asSystem(async (tx) => {
       const { requestId, ...fields } = shipment;
       // وصلت وهو يعمل، ولم يصله الجواب
@@ -116,22 +117,68 @@ export class LateShipments {
       await writeAudit(tx, meta, { ...about, action: "own_shipment.late_deleted" });
     });
   }
+
+  /**
+   * شحنة من يعمل. وقد تكون وصلت صاحب الحساب حين كان موقوفاً ثم عاد: ما قُرر فيه لا يُنشأ ثانية،
+   * وما لم يُقرر فيه يُنشأ من هنا ولا يبقى عنده
+   */
+  createOwn(
+    member: Member,
+    body: z.output<typeof ownShipmentBody>,
+    meta: RequestMeta,
+  ): Promise<OwnShipment> {
+    const { merchantId } = member;
+    const isIt = and(
+      eq(lateShipments.requestId, body.requestId),
+      eq(lateShipments.merchantId, merchantId),
+    );
+    return this.#db.asMember(member, async (tx) => {
+      await elevated(tx, async () => {
+        const [late] = await tx.select().from(lateShipments).where(isIt).for("update");
+        if (late?.decision) await assertHis(tx, body.requestId, member);
+        if (late?.decision === null)
+          await tx.update(lateShipments).set(endedAs("created")).where(isIt);
+      });
+      return this.#writer.createIn(tx, member, body, meta);
+    });
+  }
 }
 
-/** من كتبها على هذا الهاتف، بعد أن خرج من عمله أو سُحب منه إدخال الشحنات */
-async function writerOn(tx: Tx, device: string | undefined, memberId: number) {
+/** الهاتف أعاد ما أنشأه هو ولم يصله الجواب، فيمر. وما قرره صاحب الحساب لا يعود */
+async function assertHis(tx: Tx, requestId: string, { id }: Member): Promise<void> {
+  const his = and(eq(processedRequests.id, requestId), eq(processedRequests.memberId, id));
+  if ((await tx.$count(processedRequests, his)) === 0) {
+    throw decided("قرر صاحب الحساب في هذه الشحنة");
+  }
+}
+
+/** ما لم يُقرر فيه خلال شهر لا يبقى عندنا هاتف زبونه */
+export const expireLate = (db: Db): Promise<void> =>
+  db.asSystem(async (tx) => {
+    const before = new Date(Date.now() - LATE_DAYS * 86_400_000);
+    await tx
+      .update(lateShipments)
+      .set(endedAs("expired"))
+      .where(and(isNull(lateShipments.decision), lt(lateShipments.arrivedAt, before)));
+  });
+
+const decided = (text: string) => new AppError(409, "already_decided", text);
+
+/** بيانات الزبون تُمسح مع القرار */
+const endedAs = (decision: "created" | "deleted" | "expired") =>
+  ({ decision, decidedAt: new Date(), fields: null }) as const;
+
+/** بعد أن خرج من عمله أو سُحب منه إدخال الشحنات */
+async function writerNow(tx: Tx, memberId: number) {
   const [writer] = await tx
     .select({
-      personId: merchantDevices.personId,
+      personId: merchantMembers.personId,
       merchantId: merchantMembers.merchantId,
       fullName: merchantMembers.fullName,
     })
-    .from(merchantDevices)
-    .innerJoin(merchantMembers, eq(merchantMembers.personId, merchantDevices.personId))
-    .where(
-      and(eq(merchantDevices.tokenHash, sha256(device ?? "")), eq(merchantMembers.id, memberId)),
-    );
-  if (!writer) throw notFound("مكان عملك");
+    .from(merchantMembers)
+    .where(eq(merchantMembers.id, memberId));
+  if (!writer?.personId) throw notFound("مكان عملك");
   await countRequest(tx, writer.personId);
   const now = await loadMember(tx, memberId);
   if (now && memberCan(now, "shipments.create")) {
@@ -162,12 +209,9 @@ async function decide(tx: Tx, owner: Member, id: number, decision: "created" | "
     .for("update", { of: lateShipments });
   const fields = row?.late.fields;
   // القاعدة لا تقفل ما قرر فيه من هاتفه الثاني
-  if (!row || !fields) throw new AppError(409, "already_decided", "قررت فيها من قبل");
+  if (!row || !fields) throw decided("قررت فيها من قبل");
   const { requestId } = row.late;
-  await tx
-    .update(lateShipments)
-    .set({ decision, decidedAt: new Date(), fields: null })
-    .where(eq(lateShipments.id, id));
+  await tx.update(lateShipments).set(endedAs(decision)).where(eq(lateShipments.id, id));
   const about = {
     ...{ actor: null, member: owner, merchantId: owner.merchantId, branchId: owner.branchId },
     entity: { id: requestId, label: fields.recipientName },

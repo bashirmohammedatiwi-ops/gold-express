@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { LateShipment, OwnShipment, Team } from "@dahab/shared";
+import type { LateShipment, MemberMe, OwnShipment, Team } from "@dahab/shared";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
+import { newWriterPass } from "../merchant-team/writer-pass.ts";
 
 let b: BranchWork;
 let app: ReturnType<typeof createMerchantApp>;
@@ -18,8 +19,11 @@ const hire = async (job: string) => {
     ...{ fullName: `${job} ${next}`, phone, job, storeIds: [], onlyOwn: false },
     code: app.codeOf(OWNER),
   });
-  return { id, phone, device: await app.join(phone) };
+  const device = await app.join(phone);
+  return { id, phone, device, pass: await passOf(device) };
 };
+const passOf = async (device: Device) =>
+  (await device.must<MemberMe>("GET", "me")).current?.writerPass ?? "";
 const stop = (id: number) => owner.must("POST", `team/${id}/stop`);
 const shipment = (over: object = {}) => ({
   ...{ requestId: randomUUID(), storeId: null, reference: null, recipientName: "مريم حسن" },
@@ -28,8 +32,10 @@ const shipment = (over: object = {}) => ({
   ...{ declaredValue: null, description: null, notes: null, allowOpen: false },
   ...over,
 });
-const send = (by: Device, memberId: number, one: object) =>
-  by.call("POST", "late-shipments", { memberId, writtenAt: "2026-12-26T09:10:00Z", shipment: one });
+const send = (by: Device, pass: string, one: object) =>
+  by.call("POST", "late-shipments", { pass, writtenAt: "2026-12-26T09:10:00Z", shipment: one });
+const nameOf = async (id: number) =>
+  (await owner.must<Team>("GET", "team")).members.find((one) => one.id === id)?.fullName;
 const waiting = () => owner.must<LateShipment[]>("GET", "late-shipments");
 
 beforeAll(async () => {
@@ -43,13 +49,13 @@ afterAll(async () => {
 });
 
 test("أُوقف قبل أن تصل: لا تُنشأ، وينشئها صاحب الحساب كما كُتبت", async () => {
-  const { id, device } = await hire("order_entry");
+  const { id, device, pass } = await hire("order_entry");
   const one = shipment();
-  expect((await send(device, id, one)).json().code).toBe("still_working");
+  expect((await send(device, pass, one)).json().code).toBe("still_working");
   await stop(id);
   expect((await device.call("POST", "shipments", one)).statusCode).toBe(401);
   // الهاتف لم يصله الجواب فأعادها
-  for (const _ of [1, 2]) expect((await send(device, id, one)).statusCode).toBe(200);
+  for (const _ of [1, 2]) expect((await send(device, pass, one)).statusCode).toBe(200);
 
   const [late, ...others] = await waiting();
   expect(others).toEqual([]);
@@ -62,18 +68,18 @@ test("أُوقف قبل أن تصل: لا تُنشأ، وينشئها صاحب �
   expect(await waiting()).toEqual([]);
   expect((await owner.call("POST", `late-shipments/${late?.id}/create`)).statusCode).toBe(409);
 
-  await send(device, id, one);
+  await send(device, pass, one);
   expect(await waiting()).toEqual([]);
 });
 
 test("ما حذفه لا يعود، ولا يبقى عندنا هاتف الزبون", async () => {
-  const { id, device } = await hire("order_entry");
+  const { id, device, pass } = await hire("order_entry");
   await stop(id);
   const one = shipment();
-  await send(device, id, one);
+  await send(device, pass, one);
   const [late] = await waiting();
   await owner.must("POST", `late-shipments/${late?.id}/delete`);
-  await send(device, id, one);
+  await send(device, pass, one);
   expect(await waiting()).toEqual([]);
   const { rows } = await b.owner.query("select fields from late_shipments where id = $1", [
     late?.id,
@@ -82,44 +88,89 @@ test("ما حذفه لا يعود، ولا يبقى عندنا هاتف الزب
 });
 
 test("وصلت وهو يعمل ثم أُوقف قبل أن يصله الجواب: لا تنتظر أحداً", async () => {
-  const { id, device } = await hire("order_entry");
+  const { id, device, pass } = await hire("order_entry");
   const one = shipment();
   await device.must("POST", "shipments", one);
   await stop(id);
-  expect((await send(device, id, one)).statusCode).toBe(200);
+  expect((await send(device, pass, one)).statusCode).toBe(200);
   expect(await waiting()).toEqual([]);
 });
 
 test("سُحب منه إدخال الشحنات وهو داخل: تنتظر كذلك", async () => {
-  const { id, device } = await hire("order_entry");
+  const { id, device, pass } = await hire("order_entry");
   await owner.must("PUT", `team/${id}`, {
     ...{ fullName: "علي", job: "packing", storeIds: [], onlyOwn: false },
     ...{ powers: [], discountPerShipment: 0, discountPerDay: 0 },
   });
   const one = shipment();
   expect((await device.call("POST", "shipments", one)).statusCode).toBe(403);
-  expect((await send(device, id, one)).statusCode).toBe(200);
+  expect((await send(device, pass, one)).statusCode).toBe(200);
   const [late] = await waiting();
   await owner.must("POST", `late-shipments/${late?.id}/delete`);
 });
 
-test("هاتف لا نعرفه لا يرسل باسم أحد، ولا زميل باسم زميله", async () => {
+test("زميله داخل الآن من الهاتف نفسه: تصل صاحب الحساب باسم كاتبها", async () => {
   const left = await hire("order_entry");
   const colleague = await hire("order_entry");
   await stop(left.id);
-  for (const by of [app.device(), colleague.device]) {
-    expect((await send(by, left.id, shipment())).statusCode).toBe(404);
+  await send(colleague.device, left.pass, shipment());
+  const [late] = await waiting();
+  expect(late?.memberName).toBe((await nameOf(left.id)) ?? "");
+  await owner.must("POST", `late-shipments/${late?.id}/delete`);
+});
+
+test("ورقة مزورة أو معدّلة أو قديمة لا تُقبل", async () => {
+  const { id, device, pass } = await hire("order_entry");
+  const other = await hire("order_entry");
+  await stop(id);
+  const [, day, mark] = pass.split(".");
+  for (const wrong of ["", "x", `${other.id}.${day}.${mark}`, `${id}.${Number(day) + 1}.${mark}`]) {
+    expect((await send(device, wrong, shipment())).statusCode).toBe(404);
   }
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() - 31 * 86_400_000 });
+  const old = newWriterPass(id, b.config.SECRETS_KEYS[0]);
+  vi.useRealTimers();
+  expect((await send(device, old, shipment())).json().code).toBe("too_late");
   expect(await waiting()).toEqual([]);
 });
 
-test("منطقة أو متجر لا يصلح يُرفض قبل أن يصل صاحب الحساب", async () => {
-  const { id, device } = await hire("order_entry");
+test("عاد إلى عمله وهي تنتظر: ينشئها هاتفه، ولا تبقى عند صاحب الحساب", async () => {
+  const { id, device, pass, phone } = await hire("order_entry");
+  const [one, two] = [shipment(), shipment()];
   await stop(id);
-  expect((await send(device, id, shipment({ areaId: 999_999 }))).json().fields).toHaveProperty(
+  await send(device, pass, one);
+  await send(device, pass, two);
+  const [first] = await waiting();
+  await owner.must("POST", `late-shipments/${first?.id}/create`);
+  await owner.must("POST", `team/${id}/resume`);
+  await device.must("POST", "auth/login", { phone, password: app.PASSWORD });
+
+  const decided = await device.call("POST", "shipments", one);
+  expect([decided.statusCode, decided.json().code]).toEqual([409, "already_decided"]);
+  const made = await device.must<OwnShipment>("POST", "shipments", two);
+  expect(await waiting()).toEqual([]);
+  // لم يصله الجواب فأعادها
+  expect((await device.must<OwnShipment>("POST", "shipments", two)).number).toBe(made.number);
+});
+
+test("ما لم يُقرر فيه خلال شهر تُمسح بيانات زبونه", async () => {
+  const { id, device, pass } = await hire("order_entry");
+  await stop(id);
+  await send(device, pass, shipment());
+  await b.owner.query("update late_shipments set arrived_at = now() - interval '31 days'");
+  await b.app.background.runNow("late_shipments");
+  expect(await waiting()).toEqual([]);
+  const { rows } = await b.owner.query("select 1 from late_shipments where fields is not null");
+  expect(rows).toEqual([]);
+});
+
+test("منطقة أو متجر لا يصلح يُرفض قبل أن يصل صاحب الحساب", async () => {
+  const { id, device, pass } = await hire("order_entry");
+  await stop(id);
+  expect((await send(device, pass, shipment({ areaId: 999_999 }))).json().fields).toHaveProperty(
     "areaId",
   );
-  expect((await send(device, id, shipment({ storeId: 999_999 }))).json().fields).toHaveProperty(
+  expect((await send(device, pass, shipment({ storeId: 999_999 }))).json().fields).toHaveProperty(
     "storeId",
   );
 });
@@ -128,7 +179,7 @@ test("القرار لصاحب الحساب وحده، ولا يراها مدير
   const left = await hire("order_entry");
   const manager = await hire("store_manager");
   await stop(left.id);
-  await send(left.device, left.id, shipment());
+  await send(left.device, left.pass, shipment());
   const [late] = await waiting();
   expect((await manager.device.call("GET", "late-shipments")).statusCode).toBe(403);
   for (const answer of ["create", "delete"]) {

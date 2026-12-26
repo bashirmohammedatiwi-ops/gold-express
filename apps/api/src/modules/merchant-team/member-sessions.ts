@@ -16,6 +16,7 @@ import { notFound } from "../../lib/errors.ts";
 import type { Member, SignedMember } from "../../lib/member.ts";
 import { countRequest } from "../auth/request-rate.ts";
 import { IS_INVITED, IS_WORKING, loadMember, placesOf } from "./places.ts";
+import { newWriterPass } from "./writer-pass.ts";
 
 /** التطبيق على هاتف صاحبه، والجهاز الجديد يحتاج رمزاً */
 export const MEMBER_SESSION_DAYS = 30;
@@ -30,9 +31,11 @@ export interface MemberAuth {
 
 export class MemberSessions {
   readonly #db: Db;
+  readonly #key: Buffer;
 
-  constructor(db: Db) {
+  constructor(db: Db, key: Buffer) {
     this.#db = db;
+    this.#key = key;
   }
 
   resolve(token: string): Promise<MemberAuth | null> {
@@ -71,6 +74,7 @@ export class MemberSessions {
           ...describe(member),
           stores: await storesSeenBy(tx, member),
           allowOpen: await opensBeforePaying(tx, member),
+          writerPass: newWriterPass(member.id, this.#key),
         },
       };
     });

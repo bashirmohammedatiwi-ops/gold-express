@@ -10,13 +10,25 @@ import '../session/me.dart';
 class KeptShipment {
   const KeptShipment({
     required this.memberId,
+    required this.writerName,
+    required this.pass,
     required this.writtenAt,
     required this.shipment,
     this.problem,
   });
 
+  /// يكتبها [writer] الآن
+  KeptShipment.by(MemberNow writer, this.shipment)
+    : memberId = writer.memberId,
+      writerName = writer.fullName,
+      pass = writer.writerPass,
+      writtenAt = DateTime.now().toUtc().toIso8601String(),
+      problem = null;
+
   factory KeptShipment.fromJson(Json json) => KeptShipment(
     memberId: json['memberId'] as int,
+    writerName: json['writerName'] as String,
+    pass: json['pass'] as String,
     writtenAt: json['writtenAt'] as String,
     shipment: json['shipment'] as Json,
     problem: json['problem'] as String?,
@@ -24,6 +36,10 @@ class KeptShipment {
 
   /// أين كان يعمل من كتبها
   final int memberId;
+  final String writerName;
+
+  /// تقول للسيرفر من كتبها، ولو خرج من عمله ودخل زميله من هذا الهاتف
+  final String pass;
   final String writtenAt;
 
   /// كما تُرسل، ومعها رقم الطلب
@@ -35,11 +51,19 @@ class KeptShipment {
   String get requestId => shipment['requestId'] as String;
   String get recipientName => shipment['recipientName'] as String;
 
-  KeptShipment refused(String why) =>
-      KeptShipment(memberId: memberId, writtenAt: writtenAt, shipment: shipment, problem: why);
+  KeptShipment refused(String why) => KeptShipment(
+    memberId: memberId,
+    writerName: writerName,
+    pass: pass,
+    writtenAt: writtenAt,
+    shipment: shipment,
+    problem: why,
+  );
 
   Json toJson() => {
     'memberId': memberId,
+    'writerName': writerName,
+    'pass': pass,
     'writtenAt': writtenAt,
     'shipment': shipment,
     'problem': problem,
@@ -65,6 +89,9 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
   /// ليست له جلسة تُرسل بها، ولم يخرج من عمله. تنتظر دخوله، فلا نسأل عنها كل مرة
   final _waitForSignIn = <String>{};
 
+  /// آخر كتابة في الهاتف. التي بعدها تنتظرها، فلا تكتب واحدة فوق ما حفظته الأخرى
+  Future<void> _lastWrite = Future.value();
+
   @override
   Future<List<KeptShipment>> build() async {
     ref.listen(meProvider, (_, _) => _waitForSignIn.clear());
@@ -75,10 +102,7 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
 
   /// المصححة تحل محل نفسها
   Future<void> keep(KeptShipment kept) => _write((all) => [..._without(all, kept.requestId), kept]);
-  Future<void> drop(String requestId) async {
-    if (!(await future).any((one) => one.requestId == requestId)) return;
-    await _write((all) => _without(all, requestId).toList());
-  }
+  Future<void> drop(String requestId) => _write((all) => _without(all, requestId).toList());
 
   /// ترسل ما ينتظر بترتيب كتابته. ترجع true إذا وصل شيء منها
   Future<bool> send() async {
@@ -114,6 +138,8 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
       return _Sent.done;
     } on ApiFailure catch (failure) {
       return switch (failure.status) {
+        // وصلت صاحب الحساب حين كان كاتبها موقوفاً، وقرر فيها
+        409 when failure.code == 'already_decided' => _Sent.done,
         401 || 403 => _toOwner(one, failure.status == 403 ? failure.message : null),
         _ => _refused(one, failure),
       };
@@ -125,13 +151,15 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
     if (_waitForSignIn.contains(one.requestId)) return _Sent.stays;
     try {
       await ref.read(apiProvider).post('/merchant-app/late-shipments', {
-        'memberId': one.memberId,
+        'pass': one.pass,
         'writtenAt': one.writtenAt,
         'shipment': one.shipment,
       });
       return _Sent.done;
     } on ApiFailure catch (failure) {
       if (_isPassing(failure)) return _Sent.noConnection;
+      // مر عليها شهر، فلا يقبلها أحد. ولا يبقى هاتف الزبون هنا
+      if (failure.code == 'too_late') return _Sent.done;
       _waitForSignIn.add(one.requestId);
       if (why != null) await keep(one.refused(why));
       return _Sent.stays;
@@ -151,10 +179,14 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
   static Iterable<KeptShipment> _without(List<KeptShipment> all, String requestId) =>
       all.where((one) => one.requestId != requestId);
 
-  Future<void> _write(List<KeptShipment> Function(List<KeptShipment> all) change) async {
-    final all = change(await future);
-    await _storage.write(key: _key, value: jsonEncode(all));
-    state = AsyncData(all);
+  Future<void> _write(List<KeptShipment> Function(List<KeptShipment> all) change) {
+    final turn = _lastWrite.then((_) async {
+      final all = change(await future);
+      await _storage.write(key: _key, value: jsonEncode(all));
+      state = AsyncData(all);
+    });
+    _lastWrite = turn.catchError((_) {});
+    return turn;
   }
 }
 
@@ -170,4 +202,15 @@ final keptHereProvider = Provider<List<KeptShipment>>((ref) {
     for (final one in all)
       if (one.memberId == memberId) one,
   ];
+});
+
+/// ما كتبه غيره على هذا الهاتف ولم يُرسل، وعدده باسم كاتبه. لا يُرسل حتى يدخل صاحبه
+final keptByOthersProvider = Provider<Map<String, int>>((ref) {
+  final memberId = ref.watch(workplaceProvider);
+  final counts = <String, int>{};
+  for (final one in ref.watch(keptShipmentsProvider).value ?? const <KeptShipment>[]) {
+    if (one.memberId == memberId) continue;
+    counts.update(one.writerName, (count) => count + 1, ifAbsent: () => 1);
+  }
+  return counts;
 });

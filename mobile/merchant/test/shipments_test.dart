@@ -1,5 +1,8 @@
-import 'package:flutter_test/flutter_test.dart';
+import 'dart:convert';
+
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
@@ -304,7 +307,7 @@ void main() {
       await wait(tester);
       expect(find.text('كلمة السر'), findsOneWidget);
       final sent = server.lastTo('POST /late-shipments');
-      expect(sent['memberId'], 1);
+      expect(sent['pass'], '1.20000.mark');
       expect(sent['shipment'], server.lastTo('POST /shipments'));
       await wait(tester);
       expect(server.received.where((one) => one.$1 == 'POST /late-shipments'), hasLength(1));
@@ -328,6 +331,25 @@ void main() {
       await wait(tester);
       expect(server.received.where((one) => one.$1 == 'POST /late-shipments'), hasLength(1));
     });
+  });
+
+  testWidgets('كتبها زميله على الهاتف نفسه ولم تُرسل: يعرف من يستعمله الآن', (tester) async {
+    const written = {
+      ...{'memberId': 7, 'writerName': 'علي حسن', 'pass': '7.20000.mark'},
+      'writtenAt': '2026-12-26T09:10:00Z',
+      'shipment': {'requestId': 'a', 'recipientName': 'مريم حسن'},
+    };
+    FlutterSecureStorage.setMockInitialValues({
+      'kept_shipments': jsonEncode([written]),
+    });
+    final server = FakeServer({
+      'GET /me': (_) => me(job: 'order_entry', powers: []),
+      'POST /late-shipments': (_) => const Refusal(409, 'still_working', 'ادخل'),
+    });
+    await open(tester, server);
+    expect(server.lastTo('POST /late-shipments')['pass'], '7.20000.mark');
+    expect(find.text('كتبها علي حسن ولم تُرسل: 1'), findsOneWidget);
+    expect(find.text('مريم حسن'), findsNothing);
   });
 
   testWidgets('شحنة كتبها من أُوقف: يقرر فيها صاحب الحساب من رئيسيته', (tester) async {

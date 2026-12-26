@@ -49,6 +49,8 @@ export const memberNowSchema = memberPlaceSchema.extend({
   discountPerDay: z.number(),
   /** قاعدة المتجر للشحنة الجديدة: يفتحها الزبون قبل الدفع */
   allowOpen: z.boolean(),
+  /** تُحفظ مع ما يُكتب بلا إنترنت، فيُعرف كاتبه ولو خرج من عمله قبل أن يصل */
+  writerPass: z.string(),
 });
 export const memberMeSchema = z.object({
   phone: z.string(),

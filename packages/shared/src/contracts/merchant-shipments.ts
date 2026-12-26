@@ -44,7 +44,8 @@ export const ownShipmentBody = z
   .superRefine(checkAmounts);
 /** كتبها بلا إنترنت، ولما وصل هاتفه كان قد خرج من عمله */
 export const lateShipmentBody = z.object({
-  memberId: id,
+  /** writerPass من حساب كاتبها، كما كانت حين كتبها */
+  pass: z.string().max(80),
   writtenAt: phoneClock,
   shipment: ownShipmentBody,
 });

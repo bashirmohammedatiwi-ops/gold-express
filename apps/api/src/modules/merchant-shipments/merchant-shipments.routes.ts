@@ -20,15 +20,16 @@ import {
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { metaOf } from "../../http/guards.ts";
-import { allowMember, createsShipments, DEVICE_COOKIE, memberOf } from "../../http/member-guard.ts";
+import { allowMember, createsShipments, memberOf } from "../../http/member-guard.ts";
 import { type App, done, type Module, ok } from "../../http/module.ts";
 import type { Member } from "../../lib/member.ts";
 import { openAreas } from "../areas/open-areas.ts";
-import { LateShipments } from "./late-shipments.ts";
+import { expireLate, LateShipments } from "./late-shipments.ts";
 import { ownShipmentExports } from "./merchant-shipments.exports.ts";
 import { OwnShipmentsReader } from "./own-shipments.reader.ts";
 import { OwnShipmentsWriter } from "./own-shipments.writer.ts";
 
+const HOUR = 3_600_000;
 const areasFor = (db: Db, member: Member) => db.asMember(member, openAreas);
 
 /** يرسلها هاتف انتهت جلسة صاحبه، ويقرر فيها صاحب الحساب */
@@ -41,7 +42,7 @@ function lateRoutes(app: App, late: LateShipments): void {
       schema: { body: lateShipmentBody, response: { 200: ok } },
     },
     async (request) => {
-      await late.receive(request.cookies[DEVICE_COOKIE], request.body, metaOf(request));
+      await late.receive(request.body, metaOf(request));
       return done;
     },
   );
@@ -73,11 +74,13 @@ function lateRoutes(app: App, late: LateShipments): void {
 
 export const merchantShipmentsModule: Module = {
   name: "merchant-shipments",
-  register(app, { db, events, memberExporter }) {
+  register(app, { db, config, events, background, memberExporter }) {
     const reader = new OwnShipmentsReader(db);
     const writer = new OwnShipmentsWriter(db, events);
     ownShipmentExports(app, memberExporter, reader);
-    lateRoutes(app, new LateShipments(db, writer));
+    const late = new LateShipments(db, writer, config.SECRETS_KEYS);
+    lateRoutes(app, late);
+    background.add({ name: "late_shipments", everyMs: HOUR, run: () => expireLate(db) });
     const reads = allowMember("shipments.read");
 
     app.get(
@@ -107,7 +110,7 @@ export const merchantShipmentsModule: Module = {
       async (request, reply) =>
         reply
           .status(201)
-          .send(await writer.create(memberOf(request), request.body, metaOf(request))),
+          .send(await late.createOwn(memberOf(request), request.body, metaOf(request))),
     );
     app.put(
       "/api/merchant-app/shipments/:number",

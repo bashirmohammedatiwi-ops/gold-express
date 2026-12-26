@@ -107,6 +107,7 @@ Json me({String job = 'owner', List<String> powers = _ownerPowers, List<Json> in
       'discountPerShipment': 0,
       'discountPerDay': 0,
       'allowOpen': false,
+      'writerPass': '1.20000.mark',
       'canText': 'التتبع',
       'cannotText': 'رؤية الأجرة',
     },

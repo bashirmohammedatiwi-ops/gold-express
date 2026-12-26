@@ -251,6 +251,7 @@ export async function createWorld(modules?: readonly Module[]) {
   };
 
   return {
+    config,
     must,
     scan,
     loadOnTrip,

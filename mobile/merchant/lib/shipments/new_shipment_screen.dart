@@ -100,13 +100,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
       } on ApiFailure catch (failure) {
         if (failure.status != 0) rethrow;
         isKept = true;
-        await kept.keep(
-          KeptShipment(
-            memberId: ref.read(nowProvider).memberId,
-            writtenAt: DateTime.now().toUtc().toIso8601String(),
-            shipment: shipment,
-          ),
-        );
+        await kept.keep(KeptShipment.by(ref.read(nowProvider), shipment));
       }
     });
     if (!mounted) return;
