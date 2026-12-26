@@ -20,9 +20,10 @@ import type { Db, Tx } from "../../db/client.ts";
 import { amountRequests } from "../../db/schema/index.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
-import { type App, done, type Module, ok } from "../../http/module.ts";
+import { type App, done, type Module, type ModuleContext, ok } from "../../http/module.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
+import { trackingBase } from "../../lib/tracking-link.ts";
 import { ChangeWriter } from "../changes/change-writer.ts";
 import { viewOwnShipment } from "../merchant-shipments/own-shipment-view.ts";
 import { phoneCodesFor } from "../merchant-team/phone-codes.ts";
@@ -42,7 +43,7 @@ export const amountsModule: Module = {
     const writer = new AmountWriter(new ChangeWriter(events, new OperationsService(db, events)));
     staffRoutes(app, new AmountRequestsService(db, writer, phoneCodesFor(app, db, config)));
     offlineRoutes(app, db, config.SECRETS_KEYS[0]);
-    ownRoutes(app, db, new OwnAmountsService(db, writer));
+    ownRoutes(app, { db, config }, new OwnAmountsService(db, writer));
     rulesRoutes(app, new MerchantRulesService(db));
     events.onShipment(dropWithShipment);
     background.add({ name: "amount_deadlines", everyMs: MINUTE, run: () => expireAmounts(db) });
@@ -117,9 +118,13 @@ function offlineRoutes(app: App, db: Db, secret: Buffer): void {
 }
 
 /** كل جواب هو الشحنة كما صارت */
-function ownRoutes(app: App, db: Db, amounts: OwnAmountsService): void {
+function ownRoutes(
+  app: App,
+  { db, config }: Pick<ModuleContext, "db" | "config">,
+  amounts: OwnAmountsService,
+): void {
   const now = (member: Member, number: string) =>
-    db.asMember(member, (tx) => viewOwnShipment(tx, member, number));
+    db.asMember(member, (tx) => viewOwnShipment(tx, member, number, trackingBase(config)));
   app.get(
     "/api/merchant-app/amounts",
     {

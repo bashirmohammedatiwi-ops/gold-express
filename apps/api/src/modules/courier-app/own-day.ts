@@ -10,7 +10,7 @@ import {
   type StopState,
   shipmentValue,
 } from "@dahab/shared";
-import { and, count, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
   amountRequests,
@@ -19,6 +19,7 @@ import {
   merchantDues,
   shipmentChanges,
   shipments,
+  trackingLinks,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { balance } from "../../lib/ledger.ts";
@@ -47,7 +48,11 @@ const NO_PROOF = { need: "none", code: null } as const;
 
 type ByShipment<T> = Map<number, T[]>;
 
-export async function viewOwnDay(tx: Tx, actor: Actor, secret: Buffer): Promise<CourierAppDay> {
+export async function viewOwnDay(
+  tx: Tx,
+  actor: Actor,
+  { secret, trackingBase }: { secret: Buffer; trackingBase: string },
+): Promise<CourierAppDay> {
   // قبل القراءة: ما يتغير أثناءها يُعد مما لم يصل الهاتف
   const at = new Date();
   const courier = await courierNow(tx, actor.id);
@@ -68,8 +73,11 @@ export async function viewOwnDay(tx: Tx, actor: Actor, secret: Buffer): Promise<
   const cash = await balance(tx, "courier_cash", { userId: courier.id });
   const offered = day?.closedAt ? [] : rows.filter(({ row }) => isOffered(row, courier));
   const fresh = offered.filter(({ row }) => isListed(row, courier)).length;
+  const places = await customerPlacesOf(tx, ids);
   const stops = rows.map((held) => ({
     ...stopOf(held, courier),
+    customerPlace: places.get(held.row.id) ?? null,
+    trackingUrl: `${trackingBase}${held.row.trackingToken}`,
     proof: proofs.get(held.row.id) ?? NO_PROOF,
     changes: (changes.get(held.row.id) ?? []).map(viewChange),
     back: viewBack(backs.get(held.row.id)),
@@ -108,10 +116,10 @@ function stateOf(row: ShipmentRow, courier: CourierAtWork): StopState {
   return "to_visit";
 }
 
-function stopOf(
-  held: HeldRow,
-  courier: CourierAtWork,
-): Omit<CourierStop, "proof" | "changes" | "askedAmount" | "back"> {
+/** ما يُقرأ لكل شحناته معاً */
+type Around = "proof" | "changes" | "askedAmount" | "back" | "customerPlace" | "trackingUrl";
+
+function stopOf(held: HeldRow, courier: CourierAtWork): Omit<CourierStop, Around> {
   const { row, areaName } = held;
   const { dayNumber, needs, isKept, isShown } = viewHeld(held, courier);
   const state = stateOf(row, courier);
@@ -143,6 +151,21 @@ function stopOf(
     isShown: isKept || isShown,
     returnReason: hasResult(row) ? mustReturn(heldOf(row), courier, courier.place) : null,
   };
+}
+
+async function customerPlacesOf(tx: Tx, ids: number[]) {
+  const rows = await elevated(tx, () =>
+    tx
+      .select()
+      .from(trackingLinks)
+      .where(and(inArray(trackingLinks.shipmentId, ids), isNotNull(trackingLinks.placedAt))),
+  );
+  return new Map(
+    rows.map(({ shipmentId, lat, lng, accuracy }) => [
+      shipmentId,
+      lat === null || lng === null || accuracy === null ? null : { lat, lng, accuracy },
+    ]),
+  );
 }
 
 /** ما ينتظر جوابه هو. ما ينتظر المتابعة يصله عندما يُنفذ */

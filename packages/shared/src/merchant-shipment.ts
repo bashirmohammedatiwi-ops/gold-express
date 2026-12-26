@@ -80,6 +80,8 @@ interface ForCustomer {
   courierName: string | null;
   /** يومها المتفق عليه، مكتوباً */
   day: string | null;
+  /** صفحته: يتابع منها ويختار يومه ويبلّغ */
+  link: string;
 }
 
 /** ما يرسله التاجر إلى زبونه. null عندما لا خبر ينفعه، فلا يصله ما هو بيننا وبين التاجر */
@@ -88,7 +90,7 @@ export function customerText(s: ForCustomer): string | null {
   if (!line) return null;
   const due =
     s.codAmount === 0 ? "مدفوع مسبقاً" : `المبلغ ${s.codAmount.toLocaleString("en")} دينار`;
-  return `طلبك من ${s.merchantName} ${line}. ${due}. رقم الشحنة ${s.number}`;
+  return `طلبك من ${s.merchantName} ${line}. ${due}. رقم الشحنة ${s.number}. تابعه من هنا: ${s.link}`;
 }
 function lineFor({ status, courierName, day }: ForCustomer): string | null {
   if (status === "new") return "جاهز، ويستلمه مندوب التوصيل قريباً";

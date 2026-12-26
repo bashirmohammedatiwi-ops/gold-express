@@ -164,7 +164,7 @@ async function addTonight(db: Db, { storeId }: { storeId: number }): Promise<str
     if (!clerk || !area) throw new Error("no clerk or area for the demo handovers");
     return { clerk, areaId: area.id };
   });
-  const writer = new OwnShipmentsWriter(db, new Events());
+  const writer = new OwnShipmentsWriter(db, new Events(), "");
   const numbers: string[] = [];
   for (const [recipientName, recipientPhone, codAmount] of TONIGHT) {
     const body = ownShipmentBody.parse({

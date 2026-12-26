@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AMOUNT_KIND_CODES, AMOUNT_STATUS_CODES, APPROVAL_CODE_DIGITS } from "../amounts.ts";
 import { CHANGE_KINDS } from "../changes.ts";
 import { RETURN_REASON_CODES } from "../custody.ts";
+import { geoPointSchema } from "../delivery-place.ts";
 import { PHOTO_LIMITS } from "../photos.ts";
 import { FAILURE_REASON_CODES } from "../shipment.ts";
 import { cashClosingSchema } from "./cash.ts";
@@ -46,6 +47,10 @@ export const courierStopSchema = z.object({
   governorate,
   areaName: z.string().nullable(),
   address: z.string(),
+  /** أرسله الزبون من صفحته. accuracy دقته بالأمتار */
+  customerPlace: geoPointSchema.extend({ accuracy: z.number().int() }).nullable(),
+  /** صفحة الزبون، يرسلها إليه ليصحح موعده أو يرسل موقعه */
+  trackingUrl: z.string(),
   notes: z.string().nullable(),
   description: z.string().nullable(),
   pieces: z.number().int(),

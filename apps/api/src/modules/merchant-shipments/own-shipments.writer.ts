@@ -30,10 +30,12 @@ import { viewOwnShipment } from "./own-shipment-view.ts";
 export class OwnShipmentsWriter {
   readonly #db: Db;
   readonly #events: Pick<Events, "shipment">;
+  readonly #trackingBase: string;
 
-  constructor(db: Db, events: Pick<Events, "shipment">) {
+  constructor(db: Db, events: Pick<Events, "shipment">, trackingBase: string) {
     this.#db = db;
     this.#events = events;
+    this.#trackingBase = trackingBase;
   }
 
   quote(member: Member, place: z.output<typeof ownQuoteBody>) {
@@ -65,10 +67,10 @@ export class OwnShipmentsWriter {
       { memberId: member.id },
       { id: requestId, operation: "create" },
     );
-    if (existing) return viewOwnShipment(tx, member, existing);
+    if (existing) return viewOwnShipment(tx, member, existing, this.#trackingBase);
     const row = await this.insertIn(tx, member, fields, meta);
     await completeRequest(tx, requestId, row.id);
-    return viewOwnShipment(tx, member, row.number);
+    return viewOwnShipment(tx, member, row.number, this.#trackingBase);
   }
 
   async insertIn(
@@ -98,7 +100,7 @@ export class OwnShipmentsWriter {
   ): Promise<OwnShipment> {
     return this.#db.asMember(member, async (tx) => {
       await this.editIn(tx, member, number, () => fields, meta);
-      return viewOwnShipment(tx, member, number);
+      return viewOwnShipment(tx, member, number, this.#trackingBase);
     });
   }
 
@@ -122,7 +124,7 @@ export class OwnShipmentsWriter {
   cancel(member: Member, number: string, meta: RequestMeta): Promise<OwnShipment> {
     return this.#db.asMember(member, async (tx) => {
       await this.cancelIn(tx, member, number, meta);
-      return viewOwnShipment(tx, member, number);
+      return viewOwnShipment(tx, member, number, this.#trackingBase);
     });
   }
 

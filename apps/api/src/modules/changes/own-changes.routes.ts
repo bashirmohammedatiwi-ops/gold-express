@@ -6,18 +6,22 @@ import {
   ownChangeBody,
   ownShipmentSchema,
 } from "@dahab/shared";
-import type { Db } from "../../db/client.ts";
 import { metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
-import type { App } from "../../http/module.ts";
+import type { App, ModuleContext } from "../../http/module.ts";
 import type { Member } from "../../lib/member.ts";
+import { trackingBase } from "../../lib/tracking-link.ts";
 import { viewOwnShipment } from "../merchant-shipments/own-shipment-view.ts";
 import type { OwnChangesService } from "./own-changes.service.ts";
 
-export function ownChangeRoutes(app: App, db: Db, changes: OwnChangesService): void {
+export function ownChangeRoutes(
+  app: App,
+  { db, config }: Pick<ModuleContext, "db" | "config">,
+  changes: OwnChangesService,
+): void {
   const onRequest = allowMember("changes.request");
   const now = (member: Member, number: string) =>
-    db.asMember(member, (tx) => viewOwnShipment(tx, member, number));
+    db.asMember(member, (tx) => viewOwnShipment(tx, member, number, trackingBase(config)));
 
   app.post(
     "/api/merchant-app/shipments/:number/changes",

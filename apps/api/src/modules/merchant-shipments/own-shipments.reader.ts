@@ -64,9 +64,11 @@ async function pathsTo(tx: Tx, member: Member, q: string): Promise<(SQL | undefi
 
 export class OwnShipmentsReader {
   readonly #db: Db;
+  readonly #trackingBase: string;
 
-  constructor(db: Db) {
+  constructor(db: Db, trackingBase: string) {
     this.#db = db;
+    this.#trackingBase = trackingBase;
   }
 
   list(
@@ -136,6 +138,8 @@ export class OwnShipmentsReader {
   }
 
   get(member: Member, number: string): Promise<OwnShipment> {
-    return this.#db.asMember(member, (tx) => viewOwnShipment(tx, member, number));
+    return this.#db.asMember(member, (tx) =>
+      viewOwnShipment(tx, member, number, this.#trackingBase),
+    );
   }
 }

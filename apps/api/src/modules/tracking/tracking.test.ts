@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   addDays,
   type CaseDetail,
+  type CourierAppDay,
   isoDayOf,
   type ShipmentChanges,
   type Ticket,
@@ -12,6 +13,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import type { Person } from "../../../test/world.ts";
+import { cleanUp } from "../../cleanup.ts";
 
 let w: BranchWork;
 let courier: Person;
@@ -371,5 +373,23 @@ describe("آخر أربعة أرقام والإيصال", () => {
       [number],
     );
     expect(rows).toEqual([{ entity_label: number }]);
+  });
+});
+
+describe("عند المندوب", () => {
+  test("يرى موقع الزبون ورابطه، ويُمحى الموقع بعد ثلاثين يوماً", async () => {
+    const number = await out();
+    const stop = async () => {
+      const day = await w.must<CourierAppDay>(w.cookies.courier, "GET", "/api/courier-app/day");
+      return day.stops.find((held) => held.number === number);
+    };
+    const token = await tokenOf(number);
+    expect(await stop()).toMatchObject({ customerPlace: null });
+    expect((await stop())?.trackingUrl).toMatch(new RegExp(`/t/${token}$`));
+    await send("PUT", `${token}/place`, { lat: 32.01, lng: 44.33, accuracy: 12 });
+    expect((await stop())?.customerPlace).toEqual({ lat: 32.01, lng: 44.33, accuracy: 12 });
+    await w.owner.query("update tracking_links set placed_at = now() - interval '31 days'");
+    await cleanUp(w.db);
+    expect((await stop())?.customerPlace).toBeNull();
   });
 });

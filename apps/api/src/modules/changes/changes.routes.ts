@@ -32,7 +32,11 @@ export const changesModule: Module = {
     const operations = new OperationsService(db, events);
     const writer = new ChangeWriter(events, operations);
     const changes = new ChangesService(db, operations, writer);
-    ownChangeRoutes(app, db, new OwnChangesService(db, writer, phoneCodesFor(app, db, config)));
+    ownChangeRoutes(
+      app,
+      { db, config },
+      new OwnChangesService(db, writer, phoneCodesFor(app, db, config)),
+    );
     events.onShipment(followCustody);
     changeExports(app, exporter, view);
     background.add({ name: "change_deadlines", everyMs: MINUTE, run: () => changeClock(db) });

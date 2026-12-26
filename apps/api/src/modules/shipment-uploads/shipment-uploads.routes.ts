@@ -15,6 +15,7 @@ import { metaOf } from "../../http/guards.ts";
 import { allowMember, createsShipments, memberOf } from "../../http/member-guard.ts";
 import type { Module } from "../../http/module.ts";
 import { invalidField } from "../../lib/errors.ts";
+import { trackingBase } from "../../lib/tracking-link.ts";
 import { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import { uploadExports, uploadTemplate } from "./shipment-uploads.exports.ts";
 import { deleteOldUploads, ShipmentUploads } from "./shipment-uploads.service.ts";
@@ -24,8 +25,11 @@ const FILE_TYPE = "application/octet-stream";
 
 export const shipmentUploadsModule: Module = {
   name: "shipment-uploads",
-  register(app, { db, events, background, memberExporter, renderer }) {
-    const uploads = new ShipmentUploads(db, new OwnShipmentsWriter(db, events));
+  register(app, { db, config, events, background, memberExporter, renderer }) {
+    const uploads = new ShipmentUploads(
+      db,
+      new OwnShipmentsWriter(db, events, trackingBase(config)),
+    );
     background.add({ name: "old_uploads", everyMs: HOUR, run: () => deleteOldUploads(db) });
     uploadExports(app, memberExporter, uploads);
     // الحد العام صغير، ومسار الرفع وحده يقبل حجم الملف

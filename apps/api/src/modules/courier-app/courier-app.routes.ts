@@ -14,6 +14,7 @@ import {
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
+import { trackingBase } from "../../lib/tracking-link.ts";
 import { ChangeWriter } from "../changes/change-writer.ts";
 import { hideParcel, showParcel, takeOver } from "../courier-days/staying.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
@@ -27,6 +28,7 @@ export const courierAppModule: Module = {
   register(app, { db, config, events, exporter }) {
     courierAccountExports(app, exporter, db);
     const secret = config.SECRETS_KEYS[0];
+    const links = { secret, trackingBase: trackingBase(config) };
     const operations = new OperationsService(db, events);
     const results = new CourierResultsService(
       db,
@@ -40,7 +42,7 @@ export const courierAppModule: Module = {
       { onRequest: allow("shipments.carry"), schema: { response: { 200: courierAppDaySchema } } },
       async (request) => {
         const actor = actorOf(request);
-        return db.asActor(actor, (tx) => viewOwnDay(tx, actor, secret));
+        return db.asActor(actor, (tx) => viewOwnDay(tx, actor, links));
       },
     );
     app.get(

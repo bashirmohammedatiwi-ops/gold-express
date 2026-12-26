@@ -3,12 +3,12 @@
  * الأسماء بالإنجليزية وبشرطة سفلية، والأخطاء برموز ثابتة: انظر api-errors.ts
  */
 import type { App, Module } from "../../http/module.ts";
+import { trackingBase } from "../../lib/tracking-link.ts";
 import { AmountWriter } from "../amounts/amount-writer.ts";
 import { OwnAmountsService } from "../amounts/own-amounts.service.ts";
 import { learnAreaName } from "../areas/written-area.ts";
 import { ChangeWriter } from "../changes/change-writer.ts";
 import { PickupsService } from "../handovers/pickups.service.ts";
-import { trackingBase } from "../labels/label-file.ts";
 import { OwnTicketsService } from "../merchant-help/own-tickets.service.ts";
 import type { KeyAuth } from "../merchant-keys/key-auth.ts";
 import { OwnMoneyService } from "../merchant-money/own-money.service.ts";
@@ -43,7 +43,7 @@ export const publicApiModule: Module = {
     app.decorateRequest("apiCode", null);
     app.decorateRequest("apiNote", null);
 
-    const writer = new OwnShipmentsWriter(db, events);
+    const writer = new OwnShipmentsWriter(db, events, trackingBase(config));
     const links = { tracking: trackingBase(config), api: config.API_ORIGIN ?? config.WEB_ORIGIN };
     const guard = createApiGuard(db);
     const live = new LiveShipments(db, writer, links);

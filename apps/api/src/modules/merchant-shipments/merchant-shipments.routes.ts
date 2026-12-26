@@ -23,6 +23,7 @@ import { metaOf } from "../../http/guards.ts";
 import { allowMember, createsShipments, memberOf } from "../../http/member-guard.ts";
 import { type App, done, type Module, ok } from "../../http/module.ts";
 import type { Member } from "../../lib/member.ts";
+import { trackingBase } from "../../lib/tracking-link.ts";
 import { openAreas } from "../areas/open-areas.ts";
 import { expireLate, LateShipments } from "./late-shipments.ts";
 import { ownShipmentExports } from "./merchant-shipments.exports.ts";
@@ -75,8 +76,8 @@ function lateRoutes(app: App, late: LateShipments): void {
 export const merchantShipmentsModule: Module = {
   name: "merchant-shipments",
   register(app, { db, config, events, background, memberExporter }) {
-    const reader = new OwnShipmentsReader(db);
-    const writer = new OwnShipmentsWriter(db, events);
+    const reader = new OwnShipmentsReader(db, trackingBase(config));
+    const writer = new OwnShipmentsWriter(db, events, trackingBase(config));
     ownShipmentExports(app, memberExporter, reader);
     const late = new LateShipments(db, writer, config.SECRETS_KEYS);
     lateRoutes(app, late);

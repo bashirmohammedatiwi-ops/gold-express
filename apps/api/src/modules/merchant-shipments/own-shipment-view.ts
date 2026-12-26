@@ -150,6 +150,7 @@ export async function viewOwnShipment(
   tx: Tx,
   member: Member,
   number: string,
+  trackingBase: string,
 ): Promise<OwnShipment> {
   const [found] = await tx
     .select(summaryFor(member))
@@ -180,6 +181,7 @@ export async function viewOwnShipment(
       status: row.status,
       isComingBack: row.direction === "return" || row.returnDecidedAt !== null,
       day: row.postponedTo && formatDate(row.postponedTo),
+      link: `${trackingBase}${row.trackingToken}`,
     }),
     mayEdit: mayEdit(member, row),
     mayReport: isWithUs(row.status) && mayReportShipment(member),

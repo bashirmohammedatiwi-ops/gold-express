@@ -11,6 +11,7 @@ import {
   rateCounters,
   scans,
   sessions,
+  trackingLinks,
 } from "./db/schema/index.ts";
 import { allOf } from "./lib/in-turn.ts";
 import { DEVICE_DAYS } from "./modules/auth/devices.ts";
@@ -26,6 +27,8 @@ const LOOKUP_DAYS = 90;
 
 /** بعدها يبقى كل تنزيل في سجل التغييرات */
 const DOWNLOAD_DAYS = 365;
+/** أين يسكن الزبون يخص شحنته هذه، ولا نحتفظ به بعدها */
+const PLACE_DAYS = 30;
 
 export async function cleanUp(db: Db): Promise<void> {
   await allOf(
@@ -53,6 +56,10 @@ function deleteOld(db: Db): Promise<void> {
     await tx.delete(scans).where(lt(scans.at, before(SCAN_DAYS)));
     await deleteOldMemberSessions(tx);
     await tx.delete(phoneCodes).where(lt(phoneCodes.expiresAt, before(1)));
+    await tx
+      .update(trackingLinks)
+      .set({ lat: null, lng: null, accuracy: null, placedAt: null })
+      .where(lt(trackingLinks.placedAt, before(PLACE_DAYS)));
     await tx.delete(processedRequests).where(lt(processedRequests.at, before(30)));
   });
 }

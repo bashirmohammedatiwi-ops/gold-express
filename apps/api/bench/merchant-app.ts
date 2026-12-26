@@ -44,7 +44,7 @@ export async function measureMerchantApp() {
     ...{ allStores: true, storeIds: [], onlyOwn: false },
     ...{ discountPerShipment: 0, discountPerDay: 0 },
   };
-  const reader = new OwnShipmentsReader(db);
+  const reader = new OwnShipmentsReader(db, "");
   for (const view of OWN_VIEW_CODES)
     await each(OWN_VIEWS[view], () => reader.list(member, { view }));
   for (const [name, q] of [
@@ -94,7 +94,7 @@ async function measureCard(member: SignedMember) {
 
 /** ملف بأقصى حجم، وأسطره مختلفة في كل مرة فلا تُحسب مكررة */
 async function measureUpload(member: SignedMember) {
-  const uploads = new ShipmentUploads(db, new OwnShipmentsWriter(db, new Events()));
+  const uploads = new ShipmentUploads(db, new OwnShipmentsWriter(db, new Events(), ""));
   let phone = Date.now() % 1_000_000_000;
   const file = () => {
     const rows = Array.from({ length: UPLOAD_LIMITS.rows }, (_, i) =>
