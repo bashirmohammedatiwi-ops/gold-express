@@ -1,0 +1,72 @@
+import { expect, test } from "@playwright/test";
+import { OWNER, Phone, STORE_MANAGER } from "./phone.ts";
+
+test("صاحب الحساب يضيف محاسباً برمز، فيقبل من هاتفه، ثم يوقفه فيخرج فوراً", async ({ browser }) => {
+  const owner = await Phone.open(browser, OWNER);
+  await owner.shot("login");
+  await owner.signIn();
+  await owner.tap(/فريقي/);
+  await owner.sees("علي ماجد");
+  await owner.shot("team");
+
+  const his = "07715550173";
+  await owner.tap("أضف موظفاً");
+  await owner.write("الاسم", "هدى كريم");
+  await owner.write("هاتفه", his);
+  await owner.tap("التالي");
+  await owner.shot("add-job");
+  await owner.tap(/^محاسب/);
+  await owner.shot("add-review");
+  await owner.tap("أضف هدى");
+  await owner.write(/الرمز الذي وصل هاتفك/, await owner.nextCode());
+  await owner.shot("owner-code");
+  await owner.tap("أوافق");
+  await owner.sees("الدعوة تنتظر هدى");
+
+  const employee = await Phone.open(browser, his);
+  await employee.signUp();
+  await employee.sees("دعوة من أزياء ليان النجف");
+  await employee.shot("invite");
+  await employee.tap("أقبل وأبدأ");
+  await employee.sees("محاسب عند أزياء ليان النجف");
+  await employee.shot("account");
+  await expect(employee.page.getByRole("button", { name: /فريقي/ })).toHaveCount(0);
+
+  await owner.tap("تم");
+  await owner.tap(/هدى كريم/);
+  await owner.tap("صلاحيات أخرى");
+  await owner.shot("member");
+  await owner.tap("أوقف هدى الآن");
+  await owner.sees("أعد هدى للعمل");
+  await employee.page.reload();
+  await employee.sees("أهلاً بك");
+});
+
+test("مدير المتجر يضيف لمتجره أعمال الشحنات فقط، وملف الفريق لصاحب الحساب", async ({ browser }) => {
+  const manager = await Phone.open(browser, STORE_MANAGER);
+  await manager.signIn();
+  await manager.tap(/فريقي/);
+  await manager.sees("كرار عادل");
+  await expect(manager.page.getByText("سيف رائد")).toHaveCount(0);
+  await expect(manager.page.getByText("من فعل ماذا")).toHaveCount(0);
+  await expect(manager.page.getByRole("button", { name: "تنزيل" })).toHaveCount(0);
+  await manager.tap("أضف موظفاً");
+  await manager.write("الاسم", "حيدر علي");
+  await manager.write("هاتفه", "07715550174");
+  await manager.tap("التالي");
+  await manager.sees("مطّلع");
+  await expect(manager.page.getByText("محاسب")).toHaveCount(0);
+  await manager.tap(/^تجهيز وتسليم/);
+  await manager.tap("أضف حيدر");
+  await manager.sees("الدعوة تنتظر حيدر");
+});
+
+test("تنزيل الفريق من التطبيق", async ({ browser }) => {
+  const owner = await Phone.open(browser, OWNER);
+  await owner.signIn();
+  await owner.tap(/فريقي/);
+  await owner.tap("تنزيل");
+  const file = owner.page.waitForEvent("download");
+  await owner.tap(/^Excel/);
+  expect((await file).suggestedFilename()).toMatch(/^الفريق.*\.xlsx$/);
+});

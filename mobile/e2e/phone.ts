@@ -1,0 +1,82 @@
+/** هاتف في يد شخص: يفتح التطبيق، ويقرأ ما وصله من رموز */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { type Browser, expect, type Page } from "@playwright/test";
+
+/** السيرفر التجريبي يطبع الرسائل بدل إرسالها */
+export const MESSAGES_FILE = resolve("test-results/messages.log");
+/** راجع apps/api/src/cli/demo/merchant-teams.ts */
+export const OWNER = "07821000030";
+export const STORE_MANAGER = "07700000021";
+const PASSWORD = "dahab-demo-2026";
+
+const codesTo = (phone: string): string[] =>
+  readFileSync(MESSAGES_FILE, "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith(`[message to ${phone}]`))
+    .map((line) => line.slice(line.indexOf("]")).match(/\d{6}/)?.[0] ?? "");
+
+export class Phone {
+  readonly page: Page;
+  readonly number: string;
+  #read = 0;
+
+  constructor(page: Page, number: string) {
+    this.page = page;
+    this.number = number;
+    this.#read = codesTo(number).length;
+  }
+
+  static async open(browser: Browser, number: string): Promise<Phone> {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto("/");
+    return new Phone(page, number);
+  }
+
+  /** الرمز الذي وصل بعد آخر رمز قُرئ */
+  async nextCode(): Promise<string> {
+    await expect.poll(() => codesTo(this.number).length).toBeGreaterThan(this.#read);
+    const codes = codesTo(this.number);
+    this.#read = codes.length;
+    return codes.at(-1) ?? "";
+  }
+
+  /** حقول Flutter تأخذ ما يُكتب بلوحة المفاتيح، لا ما يوضع فيها */
+  async write(label: string | RegExp, text: string): Promise<void> {
+    const field = this.page.getByLabel(label, { exact: true });
+    await field.click();
+    await expect(field).toBeFocused();
+    await this.page.keyboard.type(text);
+  }
+
+  tap = (name: string | RegExp) => this.page.getByRole("button", { name }).first().click();
+  sees = (text: string | RegExp) => expect(this.page.getByText(text).first()).toBeVisible();
+
+  async signIn(): Promise<void> {
+    await this.write("رقم الموبايل", this.number);
+    await this.write("كلمة السر", PASSWORD);
+    await this.tap("دخول");
+    await this.sees("هذا جهاز جديد");
+    await this.write("الرمز", await this.nextCode());
+    await this.tap("تأكيد");
+  }
+
+  /** أول مرة: يثبت هاتفه ويختار كلمة سره */
+  async signUp(): Promise<void> {
+    await this.tap(/أول مرة/);
+    await this.write("رقم الموبايل", this.number);
+    await this.tap("أرسل الرمز");
+    await this.sees(/وصله رمز الآن/);
+    await this.write("الرمز", await this.nextCode());
+    await this.write("كلمة السر الجديدة", "a-new-word-2026");
+    await this.tap("احفظ وادخل");
+  }
+
+  /** صورة للمراجعة، عند التشغيل مع SHOTS=مجلد */
+  async shot(name: string): Promise<void> {
+    if (!process.env.SHOTS) return;
+    await this.page.waitForTimeout(400);
+    await this.page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+  }
+}

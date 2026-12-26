@@ -2,10 +2,11 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
   "workspaces": {
-    "packages/shared": { "includeEntryExports": true },
+    "packages/shared": { "includeEntryExports": true, "entry": ["scripts/to-dart.ts"] },
     "apps/api": {
       "entry": ["src/cli/*.ts", "bench/{fill,measure}.ts", "test/{setup,e2e-server}.ts"]
     },
+    "mobile/e2e": { "ignoreBinaries": ["flutter"] },
     "apps/web": { "entry": ["e2e/*.spec.ts", "public/theme.js"] }
   }
 }

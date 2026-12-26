@@ -1,0 +1,16 @@
+{
+  "name": "@dahab/mobile-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cd ../merchant && flutter build web --no-web-resources-cdn --no-wasm-dry-run",
+    "typecheck": "tsc -p .",
+    "test:e2e": "pnpm build && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}
