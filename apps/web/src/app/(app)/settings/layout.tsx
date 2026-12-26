@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { Page } from "@/components/page";
 import { SectionTabs } from "@/components/section-tabs";
-import { SETTINGS_TABS } from "@/lib/nav";
+import { SETTINGS_TABS } from "@/lib/nav-tabs";
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();

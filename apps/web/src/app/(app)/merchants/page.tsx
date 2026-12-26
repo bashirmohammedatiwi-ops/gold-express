@@ -20,7 +20,7 @@ import {
 } from "@/components/ui";
 import { MerchantDialog } from "@/features/merchants/merchant-dialog";
 import { useFilters, useSearchText } from "@/lib/filters";
-import { MERCHANT_TABS } from "@/lib/nav";
+import { MERCHANT_TABS } from "@/lib/nav-tabs";
 import { merchantsQuery, useMe } from "@/lib/queries";
 
 const STATUS = { "": "الكل", active: "الفعالون", inactive: "المتوقفون" };

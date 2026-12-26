@@ -12,7 +12,7 @@ import { Badge, Button, ListState, Panel, SearchInput, Table, textLink } from "@
 import { StationDialog } from "@/features/branches/station-dialog";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
-import { STORE_TABS } from "@/lib/nav";
+import { STORE_TABS } from "@/lib/nav-tabs";
 import { stationsQuery, useMe } from "@/lib/queries";
 
 export default function StationsPage() {

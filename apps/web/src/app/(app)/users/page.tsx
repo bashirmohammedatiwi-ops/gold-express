@@ -22,7 +22,7 @@ import { PasswordDialog } from "@/features/users/password-dialog";
 import { UserDialog } from "@/features/users/user-dialog";
 import { useFilters, useSearchText } from "@/lib/filters";
 import { formatDateTime } from "@/lib/format";
-import { TEAM_TABS } from "@/lib/nav";
+import { TEAM_TABS } from "@/lib/nav-tabs";
 import { rolesQuery, useMe, usersQuery } from "@/lib/queries";
 
 const PENDING = { mfa: "بلا تحقق بخطوتين", first_login: "لم يدخلوا بعد" };

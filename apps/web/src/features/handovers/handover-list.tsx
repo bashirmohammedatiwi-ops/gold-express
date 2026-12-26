@@ -14,7 +14,7 @@ import { SectionTabs } from "@/components/section-tabs";
 import { FilterSelect, ListState, LoadMore, OpenLink, Panel, Table, Toggle } from "@/components/ui";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
-import { STORE_TABS } from "@/lib/nav";
+import { STORE_TABS } from "@/lib/nav-tabs";
 import { handoversQuery } from "@/lib/work-queries";
 import { confirmerOf, HandoverBadge } from "./handover-status";
 

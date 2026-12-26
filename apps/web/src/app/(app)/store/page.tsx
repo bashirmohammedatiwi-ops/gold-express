@@ -6,7 +6,7 @@ import { WithBranch } from "@/components/with-branch";
 import { WaitingChanges } from "@/features/changes/waiting-changes";
 import { StoreWorkList } from "@/features/store/store-work-list";
 import { WaitingTransfers } from "@/features/transfers/waiting-transfers";
-import { STORE_TABS } from "@/lib/nav";
+import { STORE_TABS } from "@/lib/nav-tabs";
 
 const TABS = <SectionTabs label="شاشات العمليات" tabs={STORE_TABS} />;
 

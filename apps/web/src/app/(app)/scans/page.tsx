@@ -17,7 +17,7 @@ import {
 } from "@/components/ui";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
-import { STORE_TABS } from "@/lib/nav";
+import { STORE_TABS } from "@/lib/nav-tabs";
 import { scanSessionsQuery } from "@/lib/work-queries";
 
 export default function ScansPage() {

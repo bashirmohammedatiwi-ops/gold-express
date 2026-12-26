@@ -8,7 +8,7 @@ import { Page } from "@/components/page";
 import { SectionTabs } from "@/components/section-tabs";
 import { Badge, Button, ListState, Panel, Table } from "@/components/ui";
 import { formatMoment } from "@/lib/format";
-import { TEAM_TABS } from "@/lib/nav";
+import { TEAM_TABS } from "@/lib/nav-tabs";
 import { phoneClashesQuery } from "@/lib/queries";
 
 /** أين أُريد إضافة الرقم، والجهة التي هو فيها الآن */

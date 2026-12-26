@@ -34,7 +34,7 @@
 ## 4. الشاشات
 
 - الصفحة في `apps/web/src/app/(app)/ratings/page.tsx`، وقطعها في `features/ratings/`.
-- طلباتها في `lib/queries.ts`، وسطر في `lib/nav.ts` ليظهر القسم لمن يملك صلاحيته.
+- طلباتها في `lib/queries.ts`، وسطر في `lib/nav.ts` ليظهر القسم لمن يملك صلاحيته، وشاشاته في `lib/nav-tabs.ts`.
 - الألوان من أسماء `globals.css` فقط، واللبنات من `components/ui`.
 - أضف الصفحة إلى `e2e/layout.spec.ts`، فيفحصها نهاراً وليلاً وعلى هاتف بعرض 360.
 

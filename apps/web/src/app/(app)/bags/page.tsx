@@ -23,7 +23,7 @@ import { BagDialog } from "@/features/trips/bag-dialog";
 import { api } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
-import { STORE_TABS } from "@/lib/nav";
+import { STORE_TABS } from "@/lib/nav-tabs";
 import { useMe, useSave } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { bagsQuery } from "@/lib/work-queries";

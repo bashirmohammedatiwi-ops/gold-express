@@ -11,7 +11,7 @@ import { Button, FilterSelect, ListState, LoadMore, Panel } from "@/components/u
 import { TripDialog } from "@/features/trips/trip-dialog";
 import { TripTable } from "@/features/trips/trip-table";
 import { useFilters } from "@/lib/filters";
-import { STORE_TABS } from "@/lib/nav";
+import { STORE_TABS } from "@/lib/nav-tabs";
 import { useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { tripsQuery } from "@/lib/work-queries";

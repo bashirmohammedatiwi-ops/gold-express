@@ -9,7 +9,7 @@ import { ButtonLink, ListState, LoadMore, Panel, Toggle } from "@/components/ui"
 import { AgreementTable } from "@/features/agreements/agreement-table";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
-import { MERCHANT_TABS } from "@/lib/nav";
+import { MERCHANT_TABS } from "@/lib/nav-tabs";
 import { agreementCountsQuery, agreementsQuery, useMe } from "@/lib/queries";
 
 const SHOW: { key: string; label: string; count?: keyof AgreementCounts }[] = [

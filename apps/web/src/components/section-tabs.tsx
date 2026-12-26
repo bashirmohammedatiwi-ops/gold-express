@@ -3,7 +3,8 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type Tab, tabsOf } from "@/lib/nav";
+import { tabsOf } from "@/lib/nav";
+import type { Tab } from "@/lib/nav-tabs";
 import { useMe } from "@/lib/queries";
 
 /** على الهاتف قد تكون الشاشة المفتوحة آخر الشريط، فيُسحب إليها */
