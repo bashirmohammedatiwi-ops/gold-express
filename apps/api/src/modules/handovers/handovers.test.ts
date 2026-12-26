@@ -10,8 +10,10 @@ import type {
   OwnShipment,
   PickupList,
 } from "@dahab/shared";
+import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { OWNER_URL } from "../../../test/env.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
 
 let b: BranchWork;
@@ -24,6 +26,7 @@ let entry: Device;
 let courier: string;
 let courier2: string;
 let courierId: string;
+let supervisor: string;
 const OWNER = "07801111111";
 let next = 0;
 
@@ -104,6 +107,14 @@ const sendBack = async (...numbers: string[]) => {
   const url = `/api/handovers?kind=return&branchId=${b.najaf.id}`;
   return (await b.must<HandoverList>(najafStore, "GET", url)).items;
 };
+/** من تسأله القضية التي فُتحت على هذه الشحنة */
+const heldBy = async (number: string): Promise<string> => {
+  const { rows } = await b.owner.query(
+    "select held_by_id from cases where shipment_id = (select id from shipments where number = $1)",
+    [number],
+  );
+  return only(rows).held_by_id;
+};
 const only = <T>(items: T[]): T => {
   expect(items).toHaveLength(1);
   return items[0] as T;
@@ -121,6 +132,7 @@ beforeAll(async () => {
   courierId = person.id;
   courier = await b.signIn(person);
   courier2 = await b.signIn(b.people.najafDriver);
+  supervisor = await b.signIn(await b.addPerson("supervisor", "branch", { branchId: b.najaf.id }));
 });
 beforeEach(async () => {
   await b.owner.query("delete from handover_items");
@@ -156,7 +168,7 @@ describe("طلب المندوب", () => {
   test("من يرى شحناته وحدها لا يؤكد عدداً فيه شحنات غيره", async () => {
     const own = await hire("packing", [karrada], { onlyOwn: true });
     const id = await counted(await create());
-    expect(await work(own)).toEqual({ places: [], confirms: [], returning: 0 });
+    expect(await work(own)).toEqual({ places: [], confirms: [], toCheck: [], returning: 0 });
     expect((await own.call("GET", `handovers/${id}`)).statusCode).toBe(404);
     expect((await answer(own, id, 1)).statusCode).toBe(404);
   });
@@ -275,6 +287,33 @@ describe("العد عند التاجر", () => {
     expect((await b.act(courier, number, "pick_up")).statusCode).toBe(422);
   });
 
+  test("مندوب فرع آخر لا يعدّ عند تاجرنا، ولا يأخذ طلبه ممن أُسند إليه", async () => {
+    await create();
+    await ask(packing);
+    const place = { merchantId: b.shop, storeId: karrada };
+    expect((await b.call(b.cookies.courier, "POST", "/api/handovers", place)).statusCode).toBe(404);
+    expect((await placeOf(packing, karrada))?.pickup).toMatchObject({ isOnWay: false });
+    const nobody = { merchantId: 99_999, storeId: null };
+    expect((await b.call(courier, "POST", "/api/handovers", nobody)).statusCode).toBe(404);
+  });
+
+  test("من يعدّ النقد لا يرى في الكشف القديم مبلغ ما سُلّم ولم يُعدّ، ولا في ملفه", async () => {
+    const number = await create();
+    const id = await counted(number);
+    expect((await answer(packing, id, 1)).statusCode).toBe(200);
+    await b.owner.query(
+      `with s as (update shipments set status = 'delivered', cod_amount = 45000 where number = $1
+         returning id, merchant_id, cod_amount)
+       insert into merchant_dues (merchant_id, shipment_id, branch_id, kind, amount)
+       select merchant_id, id, $2, 'delivery', cod_amount from s`,
+      [number, b.najaf.id],
+    );
+    const seen = await b.must<Handover>(supervisor, "GET", `/api/handovers/${id}`);
+    expect(only(seen.items)).toMatchObject({ number, codAmount: null });
+    const own = await packing.must<OwnHandover>("GET", `handovers/${id}`);
+    expect(only(own.items).codAmount).toBe(45_000);
+  });
+
   test("لا يُنقل مندوب وعنده كشف مفتوح", async () => {
     await counted(await create());
     const moved = await b.call(b.cookies.admin, "PATCH", `/api/users/${courierId}`, {
@@ -322,7 +361,9 @@ describe("تسليم الراجع", () => {
       "GET",
       "/api/cases?open=true",
     );
-    expect(only(items)).toMatchObject({ kind: "return_damaged", number: broken });
+    expect(items.map(({ kind, number }) => [kind, number]).sort()).toEqual(
+      [broken, missing].map((number) => ["return_damaged", number]).sort(),
+    );
     // وتعود التي لم تصله إلى ما ينتظر التسليم
     expect(only(await sendBack(missing)).count).toBe(1);
   });
@@ -339,6 +380,71 @@ describe("تسليم الراجع", () => {
     expect((await step(id, "call-off", note)).statusCode).toBe(403);
     expect((await step(id, "call-off", note, najafStore)).statusCode).toBe(200);
     expect(only(await sendBack(number)).id).not.toBe(id);
+  });
+
+  test("«لم أستلمها» تفتح قضية على المندوب الذي كانت معه", async () => {
+    const number = await returning();
+    const { id } = only(await sendBack(number));
+    await b.must(b.cookies.najafStore, "PUT", `/api/handovers/${id}/courier`, { courierId });
+    const flaws = [{ number, flaw: "not_received", note: "لم تصل" }];
+    expect((await answer(packing, id, 1, { flaws })).statusCode).toBe(200);
+    expect(await heldBy(number)).toBe(courierId);
+  });
+
+  test("من حمل الراجع لا يؤكده وحده، والمشرف يؤكده، ولصاحبه 48 ساعة ليعترض", async () => {
+    const [good, missing] = [await returning(), await returning()];
+    const { id } = only(await sendBack(good, missing));
+    await b.must(b.cookies.najafStore, "PUT", `/api/handovers/${id}/courier`, { courierId });
+    const receiver = { receiverName: "أبو ليث" };
+    expect((await step(id, "without-app", receiver)).statusCode).toBe(403);
+    expect(await statusOf(good)).toBe("at_warehouse");
+    expect((await step(id, "without-app", receiver, supervisor)).statusCode).toBe(200);
+    expect(only((await work(packing)).toCheck)).toMatchObject({ id, byApp: false });
+
+    const said = { number: missing, flaw: "not_received", note: null };
+    const object = (body: object) => packing.call("POST", `handovers/${id}/objections`, body);
+    expect((await object(said)).statusCode).toBe(200);
+    expect((await object(said)).statusCode).toBe(404);
+    expect(await heldBy(missing)).toBe(courierId);
+
+    await b.owner.query("update handovers set ended_at = ended_at - interval '49 hours'");
+    expect((await object({ ...said, number: good })).json().code).toBe("objection_closed");
+    expect((await work(packing)).toCheck).toEqual([]);
+  });
+
+  test("ما أكده التاجر من تطبيقه لا يُعترض عليه بعده", async () => {
+    const number = await returning();
+    const { id } = only(await sendBack(number));
+    expect((await answer(packing, id, 1)).statusCode).toBe(200);
+    const said = { number, flaw: "damaged", note: null };
+    const late = await packing.call("POST", `handovers/${id}/objections`, said);
+    expect(late.json().code).toBe("objection_closed");
+  });
+
+  test("المندوب لا يُخرج من كشفه شحنة في كشف غيره", async () => {
+    const back = await returning();
+    const { id } = only(await sendBack(back));
+    await create();
+    const mine = await count();
+    expect((await step(mine, "items/remove", { code: back })).json().code).toBe("not_in_handover");
+    expect((await answer(packing, id, 1)).statusCode).toBe(200);
+  });
+
+  test("مسحة راجع في لحظة إنهاء كشفه تدخل كشفاً جديداً، بلا خطأ", async () => {
+    const [first, second] = [await returning(), await returning()];
+    const { najafStore } = b.cookies;
+    const session = await b.openSession(najafStore, "to_merchant", { merchantId: b.shop }, b.najaf);
+    await b.scan(najafStore, session, first);
+    // يُنهي الكشف غيرنا وهو مقفل، والمسحة تنتظره
+    const other = new Client({ connectionString: OWNER_URL });
+    await other.connect();
+    await other.query("begin");
+    await other.query("update handovers set status = 'confirming', sent_at = now()");
+    const scanning = b.scan(najafStore, session, second);
+    await new Promise((done) => setTimeout(done, 200));
+    await other.query("commit");
+    await other.end();
+    expect((await scanning).scan).toMatchObject({ ok: true });
   });
 
   test("أُعيد إرسالها قبل أن يستلمها تاجرها: تخرج من الكشف", async () => {

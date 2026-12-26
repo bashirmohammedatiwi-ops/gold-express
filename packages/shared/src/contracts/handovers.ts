@@ -119,7 +119,8 @@ export const handoverItemSchema = z.object({
   number: z.string(),
   recipientName: z.string().nullable(),
   areaName: z.string().nullable(),
-  codAmount: count,
+  /** null مخفي حتى يُعدّ نقد المندوب */
+  codAmount: count.nullable(),
   flaw: z.enum(RETURN_FLAW_CODES).nullable(),
   note: z.string().nullable(),
 });
@@ -182,6 +183,8 @@ export const ownPickupPlaceSchema = z.object({
 });
 export type OwnPickupPlace = z.infer<typeof ownPickupPlaceSchema>;
 
+export const ownHandoverItemSchema = z.object({ ...handoverItemSchema.shape, codAmount: count });
+export type OwnHandoverItem = z.infer<typeof ownHandoverItemSchema>;
 export const ownHandoverRowSchema = z.object({
   id,
   kind: z.enum(HANDOVER_KIND_CODES),
@@ -193,12 +196,14 @@ export const ownHandoverRowSchema = z.object({
   confirmedByName: z.string().nullable(),
   /** أكده أحد من فريقه، لا اسم كُتب بلا تطبيق */
   byApp: z.boolean().nullable(),
+  /** أُكد بلا تطبيق، وله أن يعترض حتى هذا الوقت */
+  objectBy: z.string().nullable(),
 });
 export type OwnHandoverRow = z.infer<typeof ownHandoverRowSchema>;
 export const ownHandoverSchema = z.object({
   ...ownHandoverRowSchema.shape,
-  items: z.array(handoverItemSchema),
-  left: z.array(handoverItemSchema),
+  items: z.array(ownHandoverItemSchema),
+  left: z.array(ownHandoverItemSchema),
 });
 export type OwnHandover = z.infer<typeof ownHandoverSchema>;
 
@@ -207,25 +212,27 @@ export const ownHandoverWorkSchema = z.object({
   places: z.array(ownPickupPlaceSchema),
   /** تنتظر تأكيده الآن */
   confirms: z.array(ownHandoverRowSchema),
+  /** رواجع أُكدت بلا تطبيق، وما زال له أن يعترض */
+  toCheck: z.array(ownHandoverRowSchema),
   returning: count,
 });
 export type OwnHandoverWork = z.infer<typeof ownHandoverWorkSchema>;
 
+export const ownHandoverFlawBody = z
+  .object({
+    number: shipmentNumber,
+    flaw: z.enum(RETURN_FLAW_CODES),
+    note: optionalText(300),
+  })
+  .strict();
+export type OwnHandoverFlaw = z.output<typeof ownHandoverFlawBody>;
 export const ownHandoverAnswerBody = z
   .object({
     /** false: العدد مختلف، فيعيد المندوب العد. للاستلام وحده */
     agrees: z.boolean(),
     /** العدد الذي رآه على شاشته. إذا تغير بعدها يراجعه من جديد */
     count,
-    flaws: z
-      .array(
-        z.object({
-          number: shipmentNumber,
-          flaw: z.enum(RETURN_FLAW_CODES),
-          note: optionalText(300),
-        }),
-      )
-      .max(500),
+    flaws: z.array(ownHandoverFlawBody).max(500),
   })
   .strict();
 export type OwnHandoverAnswer = z.output<typeof ownHandoverAnswerBody>;

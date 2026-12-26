@@ -36,12 +36,18 @@ interface AboutShipment {
   note: string;
   /** null إذا كان موظف إدارة أو إقليم، فتُفتح في الفرع الذي هي فيه */
   branchId?: number | null;
+  /** من كانت معه، إذا لم تعد الشحنة نفسها تقوله */
+  holder?: Holder;
+}
+interface Holder {
+  id: string | null;
+  name: string;
 }
 
 export async function openShipmentCase(
   tx: Tx,
   row: ShipmentRow,
-  { kind, actor, note, branchId }: AboutShipment,
+  { kind, actor, note, branchId, holder = holderOf(row) }: AboutShipment,
 ): Promise<number> {
   const [open] = await openCasesOf(tx, row.id, [kind]);
   if (open) throw new AppError(409, "already_reported", `لها قضية مفتوحة رقمها ${open.id}`);
@@ -49,12 +55,6 @@ export async function openShipmentCase(
   const other = [row.currentBranchId, row.originBranchId, row.destinationBranchId].find(
     (id) => id !== null && id !== here,
   );
-  // من نفّذ العملية قد يكون المندوب الذي بعهدته، ومن سلّمها يبقى طرفاً فيها
-  const holder = row.holderUserId
-    ? { id: row.holderUserId, name: row.holderName ?? "" }
-    : row.status === "delivered" && row.courierId
-      ? { id: row.courierId, name: row.courierName ?? "" }
-      : { id: null, name: "مخزن الفرع" };
   return openCase(tx, {
     kind,
     shipmentId: row.id,
@@ -66,6 +66,15 @@ export async function openShipmentCase(
     note,
     actor,
   });
+}
+
+/** من نفّذ العملية قد يكون المندوب الذي بعهدته، ومن سلّمها يبقى طرفاً فيها */
+function holderOf(row: ShipmentRow): Holder {
+  if (row.holderUserId) return { id: row.holderUserId, name: row.holderName ?? "" };
+  if (row.status === "delivered" && row.courierId) {
+    return { id: row.courierId, name: row.courierName ?? "" };
+  }
+  return { id: null, name: "مخزن الفرع" };
 }
 
 /** ظهرت أمام الماسح. لا أثر له إذا لم تكن لها قضية */

@@ -1,13 +1,15 @@
 /** ما يسلّمه فريق التاجر ويستلمه، من تطبيقه */
 import {
   HANDOVER_KINDS,
+  OBJECTION_HOURS,
   type OwnHandover,
   type OwnHandoverAnswer,
+  type OwnHandoverFlaw,
   type OwnHandoverList,
   type OwnHandoverWork,
   type ownHandoverListQuery,
 } from "@dahab/shared";
-import { and, eq, inArray, lt } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { handovers, shipments } from "../../db/schema/index.ts";
@@ -20,7 +22,8 @@ import { IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { countAgain, finish } from "./handover-file.ts";
 import type { HandoverFile } from "./handover-items.ts";
-import { fullHandover, itemsOf, ownRow, readHandovers } from "./handover-view.ts";
+import { ownHandover, ownItemsOf, ownRow, readHandovers } from "./handover-view.ts";
+import { objectTo } from "./objections.ts";
 import { placesOf, worksAtAll } from "./own-places.ts";
 import { pickupPlaces } from "./pickup-places.ts";
 
@@ -28,6 +31,14 @@ import { pickupPlaces } from "./pickup-places.ts";
 const MOST = 200;
 /** ما لم نرسله إليه بعد لا يراه: عدّ المندوب قبل أن ينهيه، وراجع لم يخرج */
 const REACHED_HIM = inArray(handovers.status, ["confirming", "done"]);
+
+/** رواجع أُكدت باسم كُتب، ولم تنته مدة الاعتراض عليها */
+const MAY_OBJECT = and(
+  eq(handovers.kind, "return"),
+  eq(handovers.status, "done"),
+  isNull(handovers.confirmedByMember),
+  sql`${handovers.endedAt} > now() - make_interval(hours => ${OBJECTION_HOURS})`,
+);
 
 export class OwnHandoversService {
   readonly #db: Db;
@@ -40,11 +51,16 @@ export class OwnHandoversService {
 
   work(member: Member): Promise<OwnHandoverWork> {
     return this.#db.asMember(member, async (tx) => {
-      if (!worksAtAll(member)) return { places: [], confirms: [], returning: 0 };
+      if (!worksAtAll(member)) {
+        return { places: [], confirms: [], toCheck: [], returning: 0 };
+      }
       const confirming = and(placesOf(member, handovers), eq(handovers.status, "confirming"));
       return {
         places: await pickupPlaces(tx, member),
         confirms: (await readHandovers(tx, confirming, MOST)).map(ownRow),
+        toCheck: (await readHandovers(tx, and(placesOf(member, handovers), MAY_OBJECT), MOST)).map(
+          ownRow,
+        ),
         returning: await tx.$count(
           shipments,
           and(shipmentsOfMember(member), IS_OPEN, eq(shipments.direction, "return")),
@@ -94,7 +110,7 @@ export class OwnHandoversService {
         await log(tx, meta, member, "handover.differs", file, count);
         return ownView(tx, member, id);
       }
-      const items = await itemsOf(tx, id);
+      const items = await ownItemsOf(tx, id);
       if (items.length !== count) {
         throw new AppError(409, "count_changed", `صار العدد ${items.length}. راجعه قبل أن تؤكد`);
       }
@@ -112,14 +128,23 @@ export class OwnHandoversService {
       return ownView(tx, member, id);
     });
   }
+
+  /** راجع قال موظفنا إنه سلّمه، وصاحبه يقول غير ذلك */
+  object(member: Member, id: number, said: OwnHandoverFlaw, meta: RequestMeta) {
+    return this.#db.asMember(member, async (tx) => {
+      const file = await lockOwn(tx, member, id);
+      await objectTo(tx, file, said, member.fullName);
+      await log(tx, meta, member, "handover.objected", file, 1);
+      return ownView(tx, member, id);
+    });
+  }
 }
 
 /** بعد «العدد مختلف» يعود الكشف إلى المندوب، ويبقى جوابه أمام من أجاب */
 async function ownView(tx: Tx, member: Member, id: number): Promise<OwnHandover> {
   const [row] = await readHandovers(tx, and(eq(handovers.id, id), placesOf(member, handovers)), 1);
   if (!row) throw notFound("كشف العد");
-  const { items, left } = await fullHandover(tx, row);
-  return { ...ownRow(row), items, left };
+  return ownHandover(tx, row);
 }
 async function read(tx: Tx, member: Member, id: number): Promise<OwnHandover> {
   const view = await ownView(tx, member, id);
@@ -127,7 +152,7 @@ async function read(tx: Tx, member: Member, id: number): Promise<OwnHandover> {
   return view.status === "counting" ? { ...view, items: [], count: 0, left: [] } : view;
 }
 
-async function lockOwnFile(tx: Tx, member: Member, id: number): Promise<HandoverFile> {
+async function lockOwn(tx: Tx, member: Member, id: number): Promise<HandoverFile> {
   const [file] = await elevated(tx, () =>
     tx
       .select()
@@ -136,6 +161,10 @@ async function lockOwnFile(tx: Tx, member: Member, id: number): Promise<Handover
       .for("update"),
   );
   if (!file) throw notFound("كشف العد");
+  return file;
+}
+async function lockOwnFile(tx: Tx, member: Member, id: number): Promise<HandoverFile> {
+  const file = await lockOwn(tx, member, id);
   if (file.status === "done") {
     throw new AppError(409, "already_answered", `أكده ${file.confirmedByName}`);
   }
@@ -149,7 +178,7 @@ const log = (
   tx: Tx,
   meta: RequestMeta,
   member: Member,
-  action: "handover.confirmed" | "handover.differs",
+  action: "handover.confirmed" | "handover.differs" | "handover.objected",
   { id, kind }: HandoverFile,
   count: number,
 ) =>

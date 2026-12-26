@@ -11,6 +11,7 @@ import {
   stores,
   users,
 } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
 import { Events } from "../../lib/events.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { addReturn, sendReturns } from "../../modules/handovers/handover-file.ts";
@@ -35,6 +36,7 @@ const TONIGHT: [name: string, phone: string, amount: number][] = [
 ];
 const LEFT = 2;
 const RETURNED = 3;
+const HANDED = 2;
 
 export async function addHandoverScenes(
   db: Db,
@@ -68,25 +70,43 @@ export async function addHandoverScenes(
   await handovers.send(courier, id);
 
   const manager = actorFrom(people.najafManager);
-  await db.asSystem(async (tx) => {
-    const shelf = await tx
+  const shelf = await db.asSystem(async (tx) => {
+    const rows = await tx
       .select({ id: shipments.id })
       .from(shipments)
       .where(and(eq(shipments.storeId, storeId), eq(shipments.status, "at_warehouse")))
       .orderBy(asc(shipments.id))
-      .limit(RETURNED);
-    if (shelf.length < RETURNED) throw new Error("no stored shipments for a demo return");
-    for (const { id } of shelf) {
+      .limit(HANDED + RETURNED);
+    if (rows.length < HANDED + RETURNED) throw new Error("no stored shipments for a demo return");
+    return rows.map(({ id }) => id);
+  });
+  // استلمها أحد من المتجر في الفرع بلا تطبيق، ولصاحبها أن يعترض
+  const back = await sendBack(db, manager, mine, najaf.id, shelf.slice(0, HANDED));
+  await handovers.withoutApp(manager, back, "أبو ليث", META);
+  await sendBack(db, manager, mine, najaf.id, shelf.slice(HANDED));
+}
+
+/** رواجع مسحها المخزن وأنهى مسحها. يعيد رقم كشفها */
+const sendBack = (
+  db: Db,
+  manager: Actor,
+  merchantId: number,
+  branchId: number,
+  ids: number[],
+): Promise<number> =>
+  db.asSystem(async (tx) => {
+    let file = 0;
+    for (const id of ids) {
       const [row] = await tx
         .update(shipments)
-        .set({ direction: "return", currentBranchId: najaf.id, returnDecidedAt: new Date() })
+        .set({ direction: "return", currentBranchId: branchId, returnDecidedAt: new Date() })
         .where(eq(shipments.id, id))
         .returning();
-      if (row) await addReturn(tx, manager, najaf.id, row);
+      if (row) file = await addReturn(tx, manager, branchId, row);
     }
-    await sendReturns(tx, mine, najaf.id);
+    await sendReturns(tx, merchantId, branchId);
+    return file;
   });
-}
 
 /** واحد بلا مندوب، وواحد أُسند، وواحد فات موعده */
 async function addRequests(

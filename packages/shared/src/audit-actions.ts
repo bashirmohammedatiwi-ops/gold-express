@@ -154,6 +154,7 @@ export const AUDIT_ACTIONS = {
   "pickup.moved": "غيّر موعد استلام",
   "pickup.cancelled": "ألغى طلب استلام",
   "handover.confirmed": "أكد عدداً مع المندوب",
+  "handover.objected": "اعترض على راجع أُكد بلا تطبيق",
   "handover.differs": "قال إن العدد مختلف",
   "handover.without_app": "أنهى كشفاً عدّه التاجر بلا تطبيق",
   "handover.called_off": "ألغى كشف عد",

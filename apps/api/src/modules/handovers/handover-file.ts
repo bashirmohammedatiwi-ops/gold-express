@@ -1,35 +1,24 @@
 /** حياة كشف العد: يُفتح، ويُعد من جهتنا، ثم يؤكده التاجر فتنتقل العهدة، أو يعود */
-import { type HandoverKind, RETURN_FLAWS, type ReturnFlaw } from "@dahab/shared";
+import type { HandoverKind } from "@dahab/shared";
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { elevated, type Tx } from "../../db/client.ts";
 import { handoverItems, handovers, pickups } from "../../db/schema/index.ts";
 import { accountActor } from "../../lib/accounts.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
-import { sameStore } from "../../lib/scope.ts";
-import { openCasesOf, openShipmentCase } from "../cases/shipment-cases.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { addItem, type HandoverFile, lockItems, OPERATION_OF } from "./handover-items.ts";
+import { type Flaw, reportFlaw } from "./objections.ts";
+import { isAt, type Place } from "./places.ts";
 
-export interface Place {
-  merchantId: number;
-  storeId: number | null;
-  branchId: number;
-}
 /** من عدّ من جهة التاجر. memberId فارغ لمن لا يستعمل التطبيق، فيُكتب اسمه */
 export interface Counter {
   memberId: number | null;
   name: string;
 }
-export interface Flaw {
-  number: string;
-  flaw: ReturnFlaw;
-  note: string | null;
-}
-
-export const isAt = (table: typeof handovers | typeof pickups, place: Omit<Place, "branchId">) =>
-  and(eq(table.merchantId, place.merchantId), sameStore(table.storeId, place.storeId));
+/** ينتهي الكشف بين رفض الفتح وقراءته، فيُفتح غيره في المحاولة التالية */
+const TRIES = 5;
 
 /** يفتح كشفاً، أو يكمل المفتوح للمكان نفسه */
 export async function openFile(
@@ -40,17 +29,17 @@ export async function openFile(
 ): Promise<HandoverFile> {
   const place = { merchantId, storeId, branchId };
   return elevated(tx, async () => {
-    const [created] = await tx
-      .insert(handovers)
-      .values({
-        ...{ ...place, kind, openedBy: actor.id, openedByName: actor.fullName },
-        ...(kind === "pickup" ? { courierId: actor.id, courierName: actor.fullName } : {}),
-      })
-      .onConflictDoNothing()
-      .returning();
-    if (created) return created;
-    return onlyRow(
-      await tx
+    for (let tried = 0; tried < TRIES; tried++) {
+      const [created] = await tx
+        .insert(handovers)
+        .values({
+          ...{ ...place, kind, openedBy: actor.id, openedByName: actor.fullName },
+          ...(kind === "pickup" ? { courierId: actor.id, courierName: actor.fullName } : {}),
+        })
+        .onConflictDoNothing()
+        .returning();
+      if (created) return created;
+      const [open] = await tx
         .select()
         .from(handovers)
         .where(
@@ -61,8 +50,10 @@ export async function openFile(
             eq(handovers.status, "counting"),
           ),
         )
-        .for("update"),
-    );
+        .for("update");
+      if (open) return open;
+    }
+    throw new AppError(409, "try_again", "يعمل غيرك على هذا الكشف الآن. أعد المحاولة");
   });
 }
 
@@ -76,11 +67,17 @@ export async function sendFile(tx: Tx, file: HandoverFile): Promise<void> {
     throw new AppError(409, "nothing_scanned", "لم تُمسح شحنة");
   await save(tx, file.id, { status: "confirming", sentAt: new Date() });
 }
-/** مسحة راجع في المخزن. لكل متجر كشفه، فيؤكده من يعمل فيه */
-export async function addReturn(tx: Tx, actor: Actor, branchId: number, row: ShipmentRow) {
+/** مسحة راجع في المخزن. لكل متجر كشفه، فيؤكده من يعمل فيه. يعيد رقمه */
+export async function addReturn(
+  tx: Tx,
+  actor: Actor,
+  branchId: number,
+  row: ShipmentRow,
+): Promise<number> {
   const { merchantId, storeId } = row;
   const file = await openFile(tx, actor, "return", { merchantId, storeId, branchId });
   await addItem(tx, actor, file, row);
+  return file.id;
 }
 
 /** الرواجع التي مُسحت لتاجر واحد، ولكل متجر كشفه. الفارغ منها لا يبقى */
@@ -115,12 +112,15 @@ export async function countAgain(tx: Tx, file: HandoverFile, note: string): Prom
 export const giveTo = (tx: Tx, file: HandoverFile, courier: { id: string; fullName: string }) =>
   save(tx, file.id, { courierId: courier.id, courierName: courier.fullName });
 
+const closeItems = (tx: Tx, file: HandoverFile) =>
+  elevated(tx, () =>
+    tx.update(handoverItems).set({ isOpen: false }).where(eq(handoverItems.handoverId, file.id)),
+  );
+
 /** لم يتم. ما فيه يبقى حيث كان: عند التاجر، أو يرجع إلى المخزن */
 export async function callOff(tx: Tx, file: HandoverFile, note: string): Promise<void> {
   assertOpen(file);
-  await elevated(tx, () =>
-    tx.update(handoverItems).set({ isOpen: false }).where(eq(handoverItems.handoverId, file.id)),
-  );
+  await closeItems(tx, file);
   await save(tx, file.id, { status: "cancelled", endedAt: new Date(), note });
 }
 
@@ -142,18 +142,15 @@ export async function finish(
       ...{ scope: "branch", branchId: file.branchId },
       permissions: ["shipments.carry", "shipments.store"],
     };
+    await closeItems(tx, file);
     const found = new Map(flaws.map((flaw) => [flaw.number, flaw]));
     for (const { row } of items) {
       const said = found.get(row.number);
-      const isHere = said?.flaw !== "not_received";
-      const after = isHere
-        ? await operations.apply(tx, courier, row, { operation: OPERATION_OF[file.kind] })
-        : row;
-      if (said && isHere) await reportFlaw(tx, after, said, counter.name);
-      await tx
-        .update(handoverItems)
-        .set({ isOpen: false, flaw: said?.flaw ?? null, note: said?.note ?? null })
-        .where(and(eq(handoverItems.handoverId, file.id), eq(handoverItems.shipmentId, row.id)));
+      const after =
+        said?.flaw === "not_received"
+          ? row
+          : await operations.apply(tx, courier, row, { operation: OPERATION_OF[file.kind] });
+      if (said) await reportFlaw(tx, file, after, said, counter.name);
     }
     const now = new Date();
     await save(tx, file.id, {
@@ -161,20 +158,6 @@ export async function finish(
       ...{ confirmedByMember: counter.memberId, confirmedByName: counter.name },
     });
     if (file.kind === "pickup") await endPickup(tx, file);
-  });
-}
-
-async function reportFlaw(
-  tx: Tx,
-  row: ShipmentRow,
-  { flaw, note }: Flaw,
-  by: string,
-): Promise<void> {
-  if ((await openCasesOf(tx, row.id, ["return_damaged"])).length > 0) return;
-  const text = [`قال ${by} عند استلام الراجع: ${RETURN_FLAWS[flaw]}`, note];
-  await openShipmentCase(tx, row, {
-    ...{ kind: "return_damaged", actor: null, branchId: row.originBranchId },
-    note: text.filter(Boolean).join("، "),
   });
 }
 

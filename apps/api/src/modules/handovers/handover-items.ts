@@ -38,8 +38,18 @@ export async function addItem(tx: Tx, actor: Actor, file: HandoverFile, row: Shi
   });
 }
 
-/** مُسحت بالخطأ، أو تحركت الشحنة. ما انتهى كشفه لا يتغير */
-export const removeItem = (tx: Tx, shipmentId: number) =>
+/** مُسحت بالخطأ. يخرجها من كشفه هو، لا من كشف غيره */
+export async function takeOut(tx: Tx, handoverId: number, shipmentId: number): Promise<void> {
+  const { rowCount } = await elevated(tx, () =>
+    tx
+      .delete(handoverItems)
+      .where(and(openItem(shipmentId), eq(handoverItems.handoverId, handoverId))),
+  );
+  if (!rowCount) throw new AppError(409, "not_in_handover", "هذه الشحنة ليست في كشفك");
+}
+
+/** تحركت الشحنة بغير طريق كشفها. ما انتهى كشفه لا يتغير */
+const removeItem = (tx: Tx, shipmentId: number) =>
   elevated(tx, () => tx.delete(handoverItems).where(openItem(shipmentId)));
 
 /** بترتيب القفل المعتمد، لتنفيذ العملية عليها كلها */

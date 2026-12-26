@@ -83,6 +83,11 @@ export const HANDOVER_STATUS_CODES = Object.keys(HANDOVER_STATUSES) as [
   ...HandoverStatus[],
 ];
 
+/** راجع أُكد باسم كُتب بلا تطبيق: مدة اعتراض صاحبه عليه */
+export const OBJECTION_HOURS = 48;
+export const objectionEnds = (confirmedAt: Date): Date =>
+  new Date(confirmedAt.getTime() + OBJECTION_HOURS * 3_600_000);
+
 /** ما وجده التاجر في راجع واحد. غير المذكورة استلمها سليمة */
 export const RETURN_FLAWS = {
   not_received: "لم أستلمها",

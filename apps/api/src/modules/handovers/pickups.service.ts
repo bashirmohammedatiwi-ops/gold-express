@@ -12,7 +12,7 @@ import {
 } from "@dahab/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { merchants, pickups, stores } from "../../db/schema/index.ts";
+import { merchants, pickups } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
@@ -20,8 +20,8 @@ import type { Member } from "../../lib/member.ts";
 import { inBranches, merchantsInScope } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { courierAt } from "../shipments/operations.service.ts";
-import { isAt } from "./handover-file.ts";
 import { assertAt, worksAtAll } from "./own-places.ts";
+import { findPlace, isAt, type MerchantPlace } from "./places.ts";
 
 type PickupRow = typeof pickups.$inferSelect;
 type Values = Partial<typeof pickups.$inferInsert>;
@@ -152,20 +152,10 @@ const save = (tx: Tx, id: number, values: Values) =>
   elevated(tx, () => tx.update(pickups).set(values).where(eq(pickups.id, id)));
 
 /** فرع المتجر، أو فرع التاجر إذا لا متاجر له */
-async function branchOf(
-  tx: Tx,
-  { merchantId, storeId }: { merchantId: number; storeId: number | null },
-): Promise<number> {
-  const [place] = await elevated(tx, () =>
-    storeId === null
-      ? tx.select({ id: merchants.branchId }).from(merchants).where(eq(merchants.id, merchantId))
-      : tx
-          .select({ id: stores.branchId })
-          .from(stores)
-          .where(and(eq(stores.id, storeId), eq(stores.merchantId, merchantId), stores.isActive)),
-  );
-  if (!place) throw invalidField("storeId", "اختر متجراً يعمل");
-  return place.id;
+async function branchOf(tx: Tx, where: MerchantPlace): Promise<number> {
+  const place = await findPlace(tx, where);
+  if (!place?.isActive) throw invalidField("storeId", "اختر متجراً يعمل");
+  return place.branchId;
 }
 
 /** المواعيد التي نعرضها وحدها. موعد غيرها مضى، أو في عطلة الفرع */

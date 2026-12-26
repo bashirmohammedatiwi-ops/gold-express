@@ -1,6 +1,6 @@
 "use client";
 
-import type { Handover } from "@dahab/shared";
+import { type Handover, OBJECTION_HOURS } from "@dahab/shared";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
 import { Button, Dialog, FormActions, fieldErrors, TextField } from "@/components/ui";
@@ -12,13 +12,14 @@ import { CourierField } from "./courier-field";
 
 type Asked = "courier" | "receiver" | "call_off";
 
-/** ما يفعله المخزن بكشف مفتوح: يسلّمه للتاجر في الفرع، أو يرسله مع مندوب، أو يلغيه */
+/** كشف مفتوح: يسلّمه المخزن للتاجر في الفرع، أو يرسله مع مندوب، أو يلغيه. والمشرف يؤكد فقط */
 export function HandoverActions({ handover }: { handover: Handover }) {
   const me = useMe();
   const [asked, setAsked] = useState<Asked>();
   const { id, kind, status, branchId, courierName } = handover;
   const isOpen = status === "counting" || status === "confirming";
-  if (!isOpen || !worksAt(me, branchId, "shipments.store")) return null;
+  const stores = worksAt(me, branchId, "shipments.store");
+  if (!isOpen || !(stores || worksAt(me, branchId, "couriers.supervise"))) return null;
   const close = () => setAsked(undefined);
   const isReturn = kind === "return";
   return (
@@ -26,14 +27,16 @@ export function HandoverActions({ handover }: { handover: Handover }) {
       <Button variant="gold" onClick={() => setAsked("receiver")}>
         {isReturn ? "استلمه التاجر بلا تطبيق" : "أكده التاجر بلا تطبيق"}
       </Button>
-      {isReturn && (
+      {stores && isReturn && (
         <Button variant="secondary" onClick={() => setAsked("courier")}>
           {courierName ? "غيّر المندوب" : "أرسله مع مندوب"}
         </Button>
       )}
-      <Button variant="secondary" onClick={() => setAsked("call_off")}>
-        {isReturn ? "أعده إلى المخزن" : "ألغِ العد"}
-      </Button>
+      {stores && (
+        <Button variant="secondary" onClick={() => setAsked("call_off")}>
+          {isReturn ? "أعده إلى المخزن" : "ألغِ العد"}
+        </Button>
+      )}
       {asked === "courier" && <CourierDialog handover={handover} onClose={close} />}
       {asked === "receiver" && <ReceiverDialog handover={handover} onClose={close} />}
       {asked === "call_off" && (
@@ -84,14 +87,18 @@ function CourierDialog({ handover: { id, branchId, courierId, count }, onClose }
   );
 }
 
-function ReceiverDialog({ handover: { id, count }, onClose }: DialogProps) {
+function ReceiverDialog({ handover: { id, count, kind }, onClose }: DialogProps) {
   const save = useSave((body: object) =>
     api(`/handovers/${id}/without-app`, { method: "POST", body }),
   );
   return (
     <Dialog
       title="من عدّها من جهة التاجر؟"
-      description={`عدّا معاً ${count} شحنة. يبقى الاسم في الكشف، ويراه صاحب الحساب في تطبيقه`}
+      description={
+        kind === "return"
+          ? `استلم ${count} شحنة. يرى صاحب الحساب الاسم في تطبيقه، وله ${OBJECTION_HOURS} ساعة ليعترض`
+          : `عدّا معاً ${count} شحنة. يبقى الاسم في الكشف، ويراه صاحب الحساب في تطبيقه`
+      }
       onClose={onClose}
     >
       <form

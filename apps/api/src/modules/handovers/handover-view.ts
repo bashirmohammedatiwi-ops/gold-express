@@ -1,10 +1,12 @@
 /** كشوف العد كما يراها الفرع والمندوب والتاجر */
-import type {
-  Handover,
-  HandoverItem,
-  HandoverListQuery,
-  HandoverRow,
-  OwnHandoverRow,
+import {
+  type HandoverItem,
+  type HandoverListQuery,
+  type HandoverRow,
+  type OwnHandover,
+  type OwnHandoverItem,
+  type OwnHandoverRow,
+  objectionEnds,
 } from "@dahab/shared";
 import { and, asc, desc, eq, inArray, lt, notExists, type SQL, sql } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
@@ -17,6 +19,7 @@ import {
   stores,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches, sameStore } from "../../lib/scope.ts";
 import { IS_OPEN_FILE } from "./handover-file.ts";
@@ -90,37 +93,46 @@ export function listHandovers(
   );
 }
 
+const WRITTEN = sql`${shipments.codAmount}`.mapWith(Number) as SQL<number>;
 const ITEM = {
   number: shipments.number,
   recipientName: shipments.recipientName,
   areaName: areas.name,
-  codAmount: shipments.codAmount,
 };
 
-export const itemsOf = (tx: Tx, handoverId: number): Promise<HandoverItem[]> =>
+const itemsOf = async <Amount extends number | null>(
+  tx: Tx,
+  handoverId: number,
+  amount: SQL<Amount>,
+) =>
   elevated(tx, () =>
     tx
-      .select({ ...ITEM, flaw: handoverItems.flaw, note: handoverItems.note })
+      .select({
+        ...{ ...ITEM, codAmount: amount },
+        ...{ flaw: handoverItems.flaw, note: handoverItems.note },
+      })
       .from(handoverItems)
       .innerJoin(shipments, eq(shipments.id, handoverItems.shipmentId))
       .leftJoin(areas, eq(areas.id, shipments.areaId))
       .where(eq(handoverItems.handoverId, handoverId))
       .orderBy(asc(shipments.id)),
   );
+export const ownItemsOf = (tx: Tx, handoverId: number): Promise<OwnHandoverItem[]> =>
+  itemsOf(tx, handoverId, WRITTEN);
 
 /** جاهزة في المكان نفسه ولم تُمسح */
 const LEFT_MOST = 200;
-export async function leftBehind(
+async function leftBehind(
   tx: Tx,
   { merchantId, storeId }: { merchantId: number; storeId: number | null },
-): Promise<HandoverItem[]> {
+): Promise<OwnHandoverItem[]> {
   const inOpenFile = tx
     .select({ one: sql`1` })
     .from(handoverItems)
     .where(and(eq(handoverItems.shipmentId, shipments.id), eq(handoverItems.isOpen, true)));
   const rows = await elevated(tx, () =>
     tx
-      .select(ITEM)
+      .select({ ...ITEM, codAmount: WRITTEN })
       .from(shipments)
       .leftJoin(areas, eq(areas.id, shipments.areaId))
       .where(
@@ -138,14 +150,19 @@ export async function leftBehind(
 }
 
 /** ما لم يُمسح يهم المندوب والتاجر وهما يعدّان، لا بعد أن ينتهيا */
-export async function fullHandover(tx: Tx, row: HandoverRow): Promise<Handover> {
-  const isCounting = row.kind === "pickup" && row.endedAt === null;
-  return {
-    ...row,
-    items: await itemsOf(tx, row.id),
-    left: isCounting ? await leftBehind(tx, row) : [],
-  };
-}
+const leftIn = async (tx: Tx, row: HandoverRow) =>
+  row.kind === "pickup" && row.endedAt === null ? leftBehind(tx, row) : [];
+
+/** الموظف لا يرى مبلغ ما سُلّم من الكشف ولم يُعدّ نقده */
+export const itemsFor = async (tx: Tx, actor: Actor, row: HandoverRow) => ({
+  items: (await itemsOf(tx, row.id, visibleAmount(actor))) satisfies HandoverItem[],
+  left: await leftIn(tx, row),
+});
+export const ownHandover = async (tx: Tx, row: HandoverRow): Promise<OwnHandover> => ({
+  ...ownRow(row),
+  items: await ownItemsOf(tx, row.id),
+  left: await leftIn(tx, row),
+});
 
 export const ownRow = (row: HandoverRow): OwnHandoverRow => ({
   id: row.id,
@@ -157,4 +174,12 @@ export const ownRow = (row: HandoverRow): OwnHandoverRow => ({
   at: row.endedAt ?? row.openedAt,
   confirmedByName: row.confirmedByName,
   byApp: row.byApp,
+  objectBy: objectBy(row),
 });
+
+/** راجع أُكد باسم كُتب، وما زال لصاحبه أن يعترض عليه */
+function objectBy({ kind, byApp, endedAt }: HandoverRow): string | null {
+  if (kind !== "return" || byApp !== false || endedAt === null) return null;
+  const ends = objectionEnds(new Date(endedAt));
+  return ends > new Date() ? ends.toISOString() : null;
+}

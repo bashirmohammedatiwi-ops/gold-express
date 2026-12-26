@@ -9,6 +9,7 @@ import {
   handoverSchema,
   idParam,
   ownHandoverAnswerBody,
+  ownHandoverFlawBody,
   ownHandoverListQuery,
   ownHandoverListSchema,
   ownHandoverSchema,
@@ -122,6 +123,7 @@ function branchRoutes(app: App, db: Db, pickups: PickupsService, handovers: Hand
 function courierRoutes(app: App, pickups: PickupsService, handovers: HandoversService) {
   const carries = allow("shipments.carry");
   const either = allow("shipments.carry", "shipments.store");
+  const confirms = allow("shipments.carry", ...HANDOVER_WORKERS);
   app.get(
     "/api/my-pickups",
     { onRequest: carries, schema: { response: { 200: courierPickupsSchema } } },
@@ -174,7 +176,7 @@ function courierRoutes(app: App, pickups: PickupsService, handovers: HandoversSe
   );
   app.post(
     "/api/handovers/:id/without-app",
-    { onRequest: either, schema: { ...byId, body: handoverReceiverBody, response: one } },
+    { onRequest: confirms, schema: { ...byId, body: handoverReceiverBody, response: one } },
     async (request) =>
       handovers.withoutApp(
         actorOf(request),
@@ -244,5 +246,14 @@ function ownRoutes(app: App, pickups: PickupsService, own: OwnHandoversService) 
     },
     async (request) =>
       own.answer(memberOf(request), request.params.id, request.body, metaOf(request)),
+  );
+  app.post(
+    `${base}/handovers/:id/objections`,
+    {
+      onRequest: hands,
+      schema: { ...byId, body: ownHandoverFlawBody, response: { 200: ownHandoverSchema } },
+    },
+    async (request) =>
+      own.object(memberOf(request), request.params.id, request.body, metaOf(request)),
   );
 }

@@ -761,7 +761,7 @@ class OwnPickupPlace {
 }
 
 class OwnHandoverRow {
-  const OwnHandoverRow({required this.id, required this.kind, required this.status, required this.storeName, required this.courierName, required this.count, required this.at, required this.confirmedByName, required this.byApp});
+  const OwnHandoverRow({required this.id, required this.kind, required this.status, required this.storeName, required this.courierName, required this.count, required this.at, required this.confirmedByName, required this.byApp, required this.objectBy});
   factory OwnHandoverRow.fromJson(Map<String, dynamic> json) => OwnHandoverRow(
     id: (json['id'] as num).toInt(),
     kind: HandoverKind.of(json['kind'] as String),
@@ -772,6 +772,7 @@ class OwnHandoverRow {
     at: json['at'] as String,
     confirmedByName: json['confirmedByName'] == null ? null : json['confirmedByName'] as String,
     byApp: json['byApp'] == null ? null : json['byApp'] as bool,
+    objectBy: json['objectBy'] == null ? null : json['objectBy'] as String,
   );
   final int id;
   final HandoverKind kind;
@@ -782,23 +783,26 @@ class OwnHandoverRow {
   final String at;
   final String? confirmedByName;
   final bool? byApp;
+  final String? objectBy;
 }
 
 class OwnHandoverWork {
-  const OwnHandoverWork({required this.places, required this.confirms, required this.returning});
+  const OwnHandoverWork({required this.places, required this.confirms, required this.toCheck, required this.returning});
   factory OwnHandoverWork.fromJson(Map<String, dynamic> json) => OwnHandoverWork(
     places: [for (final one in json['places'] as List<dynamic>) OwnPickupPlace.fromJson(one as Map<String, dynamic>)],
     confirms: [for (final one in json['confirms'] as List<dynamic>) OwnHandoverRow.fromJson(one as Map<String, dynamic>)],
+    toCheck: [for (final one in json['toCheck'] as List<dynamic>) OwnHandoverRow.fromJson(one as Map<String, dynamic>)],
     returning: (json['returning'] as num).toInt(),
   );
   final List<OwnPickupPlace> places;
   final List<OwnHandoverRow> confirms;
+  final List<OwnHandoverRow> toCheck;
   final int returning;
 }
 
-class HandoverItem {
-  const HandoverItem({required this.number, required this.recipientName, required this.areaName, required this.codAmount, required this.flaw, required this.note});
-  factory HandoverItem.fromJson(Map<String, dynamic> json) => HandoverItem(
+class OwnHandoverItem {
+  const OwnHandoverItem({required this.number, required this.recipientName, required this.areaName, required this.codAmount, required this.flaw, required this.note});
+  factory OwnHandoverItem.fromJson(Map<String, dynamic> json) => OwnHandoverItem(
     number: json['number'] as String,
     recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
     areaName: json['areaName'] == null ? null : json['areaName'] as String,
@@ -815,7 +819,7 @@ class HandoverItem {
 }
 
 class OwnHandover {
-  const OwnHandover({required this.id, required this.kind, required this.status, required this.storeName, required this.courierName, required this.count, required this.at, required this.confirmedByName, required this.byApp, required this.items, required this.left});
+  const OwnHandover({required this.id, required this.kind, required this.status, required this.storeName, required this.courierName, required this.count, required this.at, required this.confirmedByName, required this.byApp, required this.objectBy, required this.items, required this.left});
   factory OwnHandover.fromJson(Map<String, dynamic> json) => OwnHandover(
     id: (json['id'] as num).toInt(),
     kind: HandoverKind.of(json['kind'] as String),
@@ -826,8 +830,9 @@ class OwnHandover {
     at: json['at'] as String,
     confirmedByName: json['confirmedByName'] == null ? null : json['confirmedByName'] as String,
     byApp: json['byApp'] == null ? null : json['byApp'] as bool,
-    items: [for (final one in json['items'] as List<dynamic>) HandoverItem.fromJson(one as Map<String, dynamic>)],
-    left: [for (final one in json['left'] as List<dynamic>) HandoverItem.fromJson(one as Map<String, dynamic>)],
+    objectBy: json['objectBy'] == null ? null : json['objectBy'] as String,
+    items: [for (final one in json['items'] as List<dynamic>) OwnHandoverItem.fromJson(one as Map<String, dynamic>)],
+    left: [for (final one in json['left'] as List<dynamic>) OwnHandoverItem.fromJson(one as Map<String, dynamic>)],
   );
   final int id;
   final HandoverKind kind;
@@ -838,8 +843,9 @@ class OwnHandover {
   final String at;
   final String? confirmedByName;
   final bool? byApp;
-  final List<HandoverItem> items;
-  final List<HandoverItem> left;
+  final String? objectBy;
+  final List<OwnHandoverItem> items;
+  final List<OwnHandoverItem> left;
 }
 
 class OwnPayout {
