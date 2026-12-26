@@ -5,6 +5,7 @@
 import type { App, Module } from "../../http/module.ts";
 import { AmountWriter } from "../amounts/amount-writer.ts";
 import { OwnAmountsService } from "../amounts/own-amounts.service.ts";
+import { learnAreaName } from "../areas/written-area.ts";
 import { ChangeWriter } from "../changes/change-writer.ts";
 import { PickupsService } from "../handovers/pickups.service.ts";
 import { trackingBase } from "../labels/label-file.ts";
@@ -15,7 +16,6 @@ import { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.t
 import { PhotosService } from "../photos/photos.service.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { createApiGuard, forLiveKeys } from "./api-guard.ts";
-import { learnAreaName } from "./api-place.ts";
 import { ApiProblem, bodyOf, sendProblem } from "./api-problem.ts";
 import { approvalRoutes } from "./approval.routes.ts";
 import { caseRoutes } from "./case.routes.ts";

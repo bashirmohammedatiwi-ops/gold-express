@@ -1,4 +1,5 @@
 /** جلسات تطبيق التاجر وأجهزته. تُقرأ مع كل طلب، فيسري الإيقاف وتغيير العمل فوراً */
+
 import { MEMBER_DEVICES, type MemberMe, workSentences } from "@dahab/shared";
 import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
@@ -7,7 +8,6 @@ import {
   merchantMembers,
   merchantPeople,
   merchantSessions,
-  merchants,
   stores,
 } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
@@ -15,6 +15,7 @@ import { newToken, sha256 } from "../../lib/crypto.ts";
 import { notFound } from "../../lib/errors.ts";
 import type { Member, SignedMember } from "../../lib/member.ts";
 import { countRequest } from "../auth/request-rate.ts";
+import { opensBeforePaying } from "../merchants/opening-rule.ts";
 import { IS_INVITED, IS_WORKING, loadMember, placesOf } from "./places.ts";
 import { newWriterPass } from "./writer-pass.ts";
 
@@ -73,7 +74,7 @@ export class MemberSessions {
         current: member && {
           ...describe(member),
           stores: await storesSeenBy(tx, member),
-          allowOpen: await opensBeforePaying(tx, member),
+          allowOpen: await opensBeforePaying(tx, member.merchantId),
           writerPass: newWriterPass(member.id, this.#key),
         },
       };
@@ -113,14 +114,6 @@ const describe = (member: Member) => ({
   discountPerDay: member.discountPerDay,
   ...workSentences(member),
 });
-
-const opensBeforePaying = async (tx: Tx, { merchantId }: Member): Promise<boolean> =>
-  onlyRow(
-    await tx
-      .select({ allowOpen: merchants.allowOpen })
-      .from(merchants)
-      .where(eq(merchants.id, merchantId)),
-  ).allowOpen;
 
 /** المتاجر التي يعمل فيها. من يرى الحساب كله يرى كل متجر، والجديد منها أيضاً */
 export const storesSeenBy = (tx: Tx, member: Member): Promise<{ id: number; name: string }[]> =>

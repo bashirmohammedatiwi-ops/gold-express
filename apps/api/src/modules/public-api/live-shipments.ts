@@ -9,7 +9,7 @@ import {
 } from "@dahab/shared";
 import { and, eq, gt, or, type SQL, sql } from "drizzle-orm";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { merchants, shipments } from "../../db/schema/index.ts";
+import { shipments } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { fromUniqueViolation } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
@@ -18,6 +18,7 @@ import { openAreas } from "../areas/open-areas.ts";
 import { type Label, readLabels } from "../labels/label-data.ts";
 import { stepsOf } from "../merchant-shipments/own-shipment-view.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
+import { opensBeforePaying } from "../merchants/opening-rule.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { areaAfter, areaFor, storeFor } from "./api-place.ts";
 import { ApiProblem } from "./api-problem.ts";
@@ -114,7 +115,7 @@ export class LiveShipments implements ApiShipments {
         ...{ recipientPhone2: input.phone2, address: input.address, pieces: input.pieces },
         ...{ codAmount: input.cod_amount, declaredValue: input.declared_value },
         ...{ description: input.description, notes: input.notes },
-        allowOpen: input.allow_open ?? (await opensByRule(tx, member)),
+        allowOpen: input.allow_open ?? (await opensBeforePaying(tx, member.merchantId)),
       },
       meta,
     );
@@ -148,14 +149,6 @@ export class LiveShipments implements ApiShipments {
     return findApiShipment(tx, member, where, this.#links, warnings);
   }
 }
-
-const opensByRule = async (tx: Tx, { merchantId }: Member): Promise<boolean> =>
-  onlyRow(
-    await tx
-      .select({ allowOpen: merchants.allowOpen })
-      .from(merchants)
-      .where(eq(merchants.id, merchantId)),
-  ).allowOpen;
 
 /** أقل من هذا لا يكفي لمعرفة معتاده */
 const ENOUGH_TO_COMPARE = 20;
