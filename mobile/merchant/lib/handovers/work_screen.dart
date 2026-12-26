@@ -139,7 +139,7 @@ class AwaitingRows extends StatelessWidget {
               title: pickupText(place.pickup!),
               note: [?place.storeName, 'جاهزة: ${formatNumber(place.ready)}'].join('، '),
               mark: Dot(place.pickup!.isLate ? Tone.bad : Tone.good),
-              onTap: () => context.push(batchPath(place)),
+              onTap: () => context.push(batchPath(place.storeId)),
             ),
         ]);
 }

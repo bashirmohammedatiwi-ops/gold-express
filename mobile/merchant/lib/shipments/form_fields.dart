@@ -66,8 +66,17 @@ class CustomerFields extends StatelessWidget {
 
 /// كم يدفع الزبون، وكم يصل التاجر، وما يُكتب أحياناً
 class AmountFields extends StatelessWidget {
-  const AmountFields(this.form, {super.key, required this.errorOf, required this.onChanged});
+  const AmountFields(
+    this.form, {
+    super.key,
+    this.isNew = false,
+    required this.errorOf,
+    required this.onChanged,
+  });
   final ShipmentForm form;
+
+  /// المبلغ آخر ما يُكتب في الشحنة الجديدة، فيُكتب فوراً وبرقم كبير
+  final bool isNew;
   final ErrorOf errorOf;
   final VoidCallback onChanged;
 
@@ -82,9 +91,11 @@ class AmountFields extends StatelessWidget {
     spacing: 14,
     children: [
       AppField(
-        'المبلغ من الزبون، بالدينار',
+        'المبلغ من الزبون',
         controller: form.amount,
         kind: FieldKind.amount,
+        isMain: isNew,
+        autofocus: isNew && form.amount.text.isEmpty,
         error: errorOf('codAmount'),
         hint: 'مع أجرة التوصيل. اكتب 0 إذا كانت مدفوعة',
         onChanged: (_) => onChanged(),

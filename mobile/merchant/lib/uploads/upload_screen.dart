@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../handovers/tasks.dart';
 import '../session/me.dart';
 import '../shipments/form_fields.dart';
 import '../shipments/shipment_data.dart';
@@ -110,8 +111,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> with Submitting {
         AppButton(
           'اطبعها واطلب المندوب',
           icon: LucideIcons.printer,
-          onPressed: () =>
-              context.push(upload.storeId == null ? '/batch' : '/batch?store=${upload.storeId}'),
+          onPressed: () => context.push(batchPath(upload.storeId)),
         ),
     ];
   }

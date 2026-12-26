@@ -75,11 +75,11 @@ void main() {
     await tap(tester, 'كربلاء');
     await write(tester, 'أقرب نقطة دالة', 'قرب جامع الرشيد');
     await tap(tester, 'التالي: المبلغ');
-    await write(tester, 'المبلغ من الزبون، بالدينار', '45');
+    await write(tester, 'المبلغ من الزبون', '45');
     await tap(tester, 'تقصد 45,000؟');
     expect(find.textContaining('أجرة'), findsOneWidget, reason: 'التلميح وحده، والأجرة ليست له');
     await tap(tester, 'احفظ بـ45,000، والتالية');
-    expect(find.text('أدخلت الآن: 1'), findsOneWidget);
+    expect(find.text('الكرادة، أدخلت الآن: 1'), findsOneWidget);
     final sent = server.lastTo('POST /shipments');
     expect(sent, containsPair('areaId', 13));
     expect(sent, containsPair('governorate', 'karbala'));
@@ -107,9 +107,9 @@ void main() {
     expect(find.text('احفظ بـ45,000، والتالية'), findsOneWidget);
     expect(find.text('يصلك بعد التسليم'), findsOneWidget);
     expect(find.text('40,000'), findsOneWidget);
-    await write(tester, 'المبلغ من الزبون، بالدينار', '3000');
+    await write(tester, 'المبلغ من الزبون', '3000');
     expect(find.textContaining('يُسجل عليك 2,000'), findsOneWidget);
-    await write(tester, 'المبلغ من الزبون، بالدينار', '0');
+    await write(tester, 'المبلغ من الزبون', '0');
     expect(find.text('اكتب قيمة البضاعة'), findsOneWidget);
   });
 
@@ -143,9 +143,13 @@ void main() {
       await write(tester, 'هاتف الزبون', '07705550121');
       expect(find.text('البصرة، الزبير'), findsOneWidget);
       expect(find.text('من زبائنك'), findsOneWidget);
+      expect(field('اسم الزبون'), findsNothing, reason: 'قراره أولاً، ثم الحقول');
+      await tap(tester, 'أكتب عنواناً آخر');
       expect(written(tester, 'أقرب نقطة دالة'), isEmpty);
       await write(tester, 'اسم الزبون', 'أم علي');
       await tap(tester, 'استعمل بياناته');
+      expect(find.text('المبلغ من الزبون'), findsOneWidget, reason: 'اكتملت بياناته');
+      await tap(tester, 'عدّل');
       expect(written(tester, 'اسم الزبون'), 'أم علي');
       expect(written(tester, 'أقرب نقطة دالة'), 'قرب جامع الرشيد');
       await write(tester, 'أقرب نقطة دالة', 'قرب جامع الرشيد، الدار الثانية');
@@ -159,19 +163,21 @@ void main() {
       expect(find.text('اختر من القائمة'), findsOneWidget);
     });
 
-    testWidgets('الدرجة قبل الموافقة، ثم تحت الحقول، ثم سطر في خطوة المبلغ', (tester) async {
+    testWidgets('الدرجة قبل الموافقة، ثم سطر في خطوة المبلغ، وتحت الحقول إذا عاد إليها', (
+      tester,
+    ) async {
       await open(tester, lookups());
       await write(tester, 'هاتف الزبون', '07705550121');
       for (final text in ['71%', 'زبون متوسط', '8 طلبات سابقة', 'أكّد الموعد معه قبل الإرسال']) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
       await tap(tester, 'استعمل بياناته');
+      expect(find.text('استلم 5 من 8'), findsOneWidget);
+      await tap(tester, 'عدّل');
       expect(
         tester.getTopLeft(find.text('71%')).dy,
         greaterThan(tester.getTopLeft(find.text('أقرب نقطة دالة')).dy),
       );
-      await tap(tester, 'التالي: المبلغ');
-      expect(find.text('استلم 5 من 8'), findsOneWidget);
     });
 
     testWidgets('ما لا يكفي لدرجة أعداد وحدها، وبلا طلبات سطر واحد', (tester) async {
@@ -198,11 +204,12 @@ void main() {
       );
       await write(tester, 'هاتف الزبون', '07705550121');
       await tap(tester, 'استعمل بياناته');
-      expect(written(tester, 'اسم الزبون'), isEmpty);
+      expect(field('اسم الزبون'), findsNothing);
       await tap(tester, 'علي حسن');
+      await tap(tester, 'عدّل');
       expect(written(tester, 'أقرب نقطة دالة'), 'خلف المستشفى');
-      await tester.tap(find.text('مريم حسن'));
-      await tester.pumpAndSettle();
+      await tap(tester, 'مريم حسن');
+      await tap(tester, 'عدّل');
       expect(written(tester, 'اسم الزبون'), 'مريم حسن');
       expect(written(tester, 'أقرب نقطة دالة'), 'قرب جامع الرشيد');
     });
@@ -223,7 +230,7 @@ void main() {
       await tester.tap(find.byTooltip('رجوع'));
       await tester.pumpAndSettle();
       await tap(tester, 'التالي: الزبون');
-      expect(find.textContaining('امتلأت'), findsOneWidget);
+      expect(find.text('امتلأ عنوانه من طلباته السابقة. اكتب اسم الزبون'), findsOneWidget);
       expect(server.received.where((one) => one.$1 == 'POST /customer-lookups'), hasLength(1));
     });
   });
@@ -293,7 +300,7 @@ void main() {
       await tap(tester, 'احفظ بـ45,000، والتالية');
       expect(server.lastTo('POST /shipments')['requestId'], id);
       expect(find.textContaining('لم تُقبل'), findsNothing);
-      expect(find.text('أدخلت الآن: 1'), findsOneWidget);
+      expect(find.text('الكرادة، أدخلت الآن: 1'), findsOneWidget);
     });
 
     testWidgets('أُوقف قبل أن تصل: تذهب إلى صاحب الحساب، ولا تبقى في هاتفه', (tester) async {

@@ -59,6 +59,15 @@ class ShipmentForm {
   List<CustomerAddress>? known;
   String? _knownPhone;
 
+  /// اختار أن يكتب بنفسه، فلا ينتظر الاقتراح
+  bool isByHand = false;
+
+  bool get _hasCustomer =>
+      area != null || name.text.trim().isNotEmpty || address.text.trim().isNotEmpty;
+
+  /// ما ينتظر قراره في بطاقة الزبون لا تظهر تحته حقول فارغة
+  bool get showsFields => isByHand || used != null || _hasCustomer;
+
   /// ما امتلأ من [used] وحده
   CustomerAddress? used;
   final _filled = <TextEditingController>[];
@@ -91,6 +100,7 @@ class ShipmentForm {
 
   /// رقم آخر يعني زبوناً آخر، فيُمسح ما امتلأ للأول ولو عُدّل بعدها
   void dropOldCustomer() {
+    isByHand = false;
     if (_knownPhone == phone.text) return;
     _empty();
     known = null;

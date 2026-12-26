@@ -16,7 +16,7 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
   await expect(clerk.page.getByText("أجرة التوصيل إلى")).toHaveCount(0);
   await clerk.shot("new-amount");
   await clerk.tap(/^احفظ بـ/);
-  await clerk.sees("أدخلت الآن: 1");
+  await clerk.sees(/أدخلت الآن: 1/);
   await clerk.shot("new-saved");
 
   const manager = await Phone.signedIn(browser, STORE_MANAGER);
@@ -48,17 +48,16 @@ test("زبونة تعرفها المنظومة: يمتلئ عنوانها بضغ
   await clerk.shot("customer-choices");
   await clerk.tap(/مريم حسن/);
   await expect(clerk.page.getByText("اكتب اسم الزبون")).toHaveCount(0);
-  await clerk.shot("customer-filled");
-  await clerk.tap("التالي: المبلغ");
   await clerk.sees(/استلم 5 من 8/);
   await clerk.shot("customer-amount");
   await clerk.back();
   await clerk.sees("التالي: المبلغ");
+  await clerk.shot("customer-filled");
   await clerk.back();
   await clerk.writeToNext("هاتف الزبون", "07705550122");
   await clerk.sees("زبون مسجل عندنا");
   await clerk.tap("استعمل عنوانه");
-  await clerk.sees("اكتب اسم الزبون");
+  await clerk.sees(/اكتب اسم الزبون/);
   await clerk.shot("customer-of-others");
 });
 

@@ -55,7 +55,7 @@ List<HandoverTask> tasksIn(OwnHandoverWork work) => [
         title: 'جاهزة للاستلام: ${formatNumber(place.ready)}',
         detail: ['اطبعها واطلب المندوب', ?place.storeName].join('، '),
         action: 'جهّزها',
-        path: batchPath(place),
+        path: batchPath(place.storeId),
       ),
 ];
 
@@ -63,8 +63,7 @@ List<HandoverTask> tasksIn(OwnHandoverWork work) => [
 List<OwnPickupPlace> awaitingIn(OwnHandoverWork work) =>
     work.places.where((place) => place.pickup != null).toList();
 
-String batchPath(OwnPickupPlace place) =>
-    place.storeId == null ? '/batch' : '/batch?store=${place.storeId}';
+String batchPath(int? storeId) => storeId == null ? '/batch' : '/batch?store=$storeId';
 
 /// «غداً صباحاً، مع علي حميد»
 String pickupText(OwnPickup pickup) => switch (pickup) {

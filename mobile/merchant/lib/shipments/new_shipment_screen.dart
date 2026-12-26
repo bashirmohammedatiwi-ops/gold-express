@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../handovers/tasks.dart';
 import '../session/me.dart';
+import 'chosen_phone.dart';
 import 'customer_card.dart';
 import 'customer_score.dart';
 import 'form_fields.dart';
@@ -48,8 +50,17 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   String _requestId = const Uuid().v4();
   final List<OwnShipment> _saved = [];
 
+  late final TabbedScreensState? _tabs;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabbedScreens.of(context);
+  }
+
   @override
   void dispose() {
+    _tabs?.hideBar(isHidden: false);
     _form.dispose();
     super.dispose();
   }
@@ -59,8 +70,12 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   void _redraw() => setState(() {});
   void _go(_Step step) => setState(() {
     failure = null;
-    _step = step;
+    _show(step);
   });
+  void _show(_Step step) {
+    _step = step;
+    _tabs?.hideBar(isHidden: step != _Step.phone);
+  }
 
   bool get _asksStore => widget.stores.length > 1 && _storeId == null;
 
@@ -121,7 +136,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
       failure = null;
       _form = form;
       _requestId = requestId;
-      _step = form.isPhoneReady ? _nextMissing : _Step.phone;
+      _show(form.isPhoneReady ? _nextMissing : _Step.phone);
     });
     // حقولها ما زالت على الشاشة حتى تُرسم الجديدة
     WidgetsBinding.instance.addPostFrameCallback((_) => done.dispose());
@@ -135,9 +150,9 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
 
   /// خطأ في حقل من خطوة سابقة يعيد إليها
   void _showFault() {
-    if (errorOf('recipientPhone') != null) return setState(() => _step = _Step.phone);
+    if (errorOf('recipientPhone') != null) return setState(() => _show(_Step.phone));
     if (['recipientName', 'areaId', 'address', 'recipientPhone2'].any((f) => errorOf(f) != null)) {
-      setState(() => _step = _Step.customer);
+      setState(() => _show(_Step.customer));
     }
   }
 
@@ -155,17 +170,31 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     onPopInvokedWithResult: (didPop, _) => didPop ? null : _back(),
     child: AppScreen(
       title: 'شحنة جديدة',
-      subtitle: _saved.isEmpty ? null : 'أدخلت الآن: ${_saved.length}',
-      startsWithCard: _step != _Step.phone,
+      subtitle: switch ((widget.stores, _saved.length)) {
+        ([final only], 0) => only.name,
+        ([final only], final count) => '${only.name}، أدخلت الآن: $count',
+        (_, 0) => null,
+        (_, final count) => 'أدخلت الآن: $count',
+      },
       onBack: _step == _Step.phone ? null : _back,
       below: StepsLine(const ['الهاتف', 'الزبون', 'المبلغ'], at: _step.index),
+      hero: switch (_step) {
+        _Step.phone => _phoneField(),
+        _Step.customer => ChosenPhone(_form.phone.text, onChange: () => _go(_Step.phone)),
+        _Step.amount => null,
+      },
       footer: _footer(),
       children: [
         ...switch (_step) {
           _Step.phone => _phone(),
           _Step.customer => [
-            CustomerCard(_form, key: ValueKey(_form.phone.text), onFilled: _redraw),
-            CustomerFields(_form, errorOf: errorOf, onChanged: _redraw),
+            CustomerCard(
+              _form,
+              key: ValueKey(_form.phone.text),
+              onFilled: () => _go(_nextMissing),
+              onWrite: _redraw,
+            ),
+            if (_showsFields) CustomerFields(_form, errorOf: errorOf, onChanged: _redraw),
             CustomerScoreCard(_form),
           ],
           _Step.amount => _amount(),
@@ -177,16 +206,21 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
 
   void _back() => _go(_Step.values[_step.index - 1]);
 
+  bool get _showsFields => _form.showsFields || !isCustomerAsked(ref, _form);
+
+  Widget _phoneField() => AppField(
+    'هاتف الزبون',
+    controller: _form.phone,
+    kind: FieldKind.phone,
+    isMain: true,
+    isOnHero: true,
+    error: errorOf('recipientPhone') ?? _form.phoneProblem,
+    onChanged: (_) => _phoneTyped(),
+  );
+
   List<Widget> _phone() => [
     if (widget.stores.length > 1)
       FromStore(widget.stores, chosen: _storeId, onChoose: _chooseStore),
-    AppField(
-      'هاتف الزبون',
-      controller: _form.phone,
-      kind: FieldKind.phone,
-      error: errorOf('recipientPhone') ?? _form.phoneProblem,
-      onChanged: (_) => _phoneTyped(),
-    ),
     MessageBox(onRead: _read),
     AppCard.rows([
       LineRow(
@@ -198,6 +232,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     KeptCard(onFix: _fix),
     if (_saved.isNotEmpty)
       AppCard.rows([
+        LineRow(title: 'أدخلتها الآن', aside: Text(formatNumber(_saved.length))),
         for (final shipment in _saved.take(3))
           LineRow(
             title: shipment.recipientName ?? shipment.number,
@@ -217,14 +252,14 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
         title: _form.name.text,
         detail: placeText(_form.area!.governorate, _form.area!.name),
         note: '${_form.address.text}\n${formatPhone(_form.phone.text)}',
-        aside: const Icon(LucideIcons.pencil, size: 21),
+        aside: Text('عدّل', style: Texts.strong.copyWith(color: context.palette.link)),
         onTap: () => _go(_Step.customer),
       ),
       if (ref.watch(customerLookupProvider(_form.phone.text)).value?.score case final score?
           when score.orders > 0)
         CustomerScoreLine(score),
     ]),
-    AmountFields(_form, errorOf: errorOf, onChanged: _redraw),
+    AmountFields(_form, isNew: true, errorOf: errorOf, onChanged: _redraw),
   ];
 
   List<Widget> _footer() => switch (_step) {
@@ -232,7 +267,15 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
       if (_form.isPhoneReady && _asksStore) const Missing('اختر المتجر'),
       if (_form.isPhoneReady && !_asksStore)
         AppButton('التالي: الزبون', onPressed: () => _go(_Step.customer)),
+      if (_saved.isNotEmpty && ref.watch(nowProvider).can(MemberPower.shipmentsHandover))
+        AppButton(
+          'أنهيت (${_saved.length})',
+          kind: ButtonKind.plain,
+          onPressed: () => context.push(batchPath(_storeId)),
+        ),
     ],
+    // قراره في البطاقة نفسها
+    _Step.customer when !_showsFields => const [],
     _Step.customer => [
       if (_form.customerProblem case final problem?) Missing(problem),
       AppButton(

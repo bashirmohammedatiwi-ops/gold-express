@@ -25,9 +25,14 @@ final customerLookupProvider = FutureProvider.autoDispose.family<CustomerLookup?
   }
 });
 
-/// فوق الحقول ما دام ينتظر جواباً، ثم تحتها
-extension on CustomerLookup? {
-  bool isWaiting(ShipmentForm form) => this?.suggestion != null && form.known == null;
+/// ينتظر قرار الموظف في اقتراحه، أو ينتظر الجواب نفسه
+bool isCustomerAsked(WidgetRef ref, ShipmentForm form) {
+  final answer = ref.watch(customerLookupProvider(form.phone.text));
+  return answer.isLoading ||
+      switch (form.known) {
+        null => answer.value?.suggestion != null,
+        final many => many.length > 1 && form.used == null,
+      };
 }
 
 /// درجته وحدها، تحت الحقول
@@ -39,16 +44,23 @@ class CustomerScoreCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lookup = ref.watch(customerLookupProvider(form.phone.text)).value;
     final score = lookup?.score;
-    if (score == null || lookup.isWaiting(form)) return const SizedBox.shrink();
+    // قبل قراره هي في بطاقة الاقتراح
+    final isAbove = lookup?.suggestion != null && form.known == null;
+    if (score == null || isAbove) return const SizedBox.shrink();
     return AppCard(children: [CustomerScore(score)]);
   }
 }
 
 /// درجته واقتراح عنوانه: المنطقة ظاهرة والباقي مغطى، ولا يمتلئ شيء قبل الضغطة
 class CustomerCard extends ConsumerStatefulWidget {
-  const CustomerCard(this.form, {super.key, required this.onFilled});
+  const CustomerCard(this.form, {super.key, required this.onFilled, required this.onWrite});
   final ShipmentForm form;
+
+  /// امتلأت بياناته بموافقة الموظف
   final VoidCallback onFilled;
+
+  /// يكتبها بيده
+  final VoidCallback onWrite;
 
   @override
   ConsumerState<CustomerCard> createState() => _CustomerCardState();
@@ -68,12 +80,29 @@ class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
     if (mounted && isAccepted) widget.onFilled();
   }
 
+  void _writeByHand() {
+    widget.form.isByHand = true;
+    widget.onWrite();
+  }
+
+  Widget get _byHand => AppButton(
+    'أكتب عنواناً آخر',
+    icon: LucideIcons.pencil,
+    kind: ButtonKind.plain,
+    onPressed: isBusy ? null : _writeByHand,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final lookup = ref.watch(customerLookupProvider(widget.form.phone.text)).value;
+    final answer = ref.watch(customerLookupProvider(widget.form.phone.text));
+    if (answer.isLoading && !widget.form.showsFields) return _asking();
+    final lookup = answer.value;
     return switch ((lookup, widget.form.known)) {
       (_, final many?) when many.length > 1 => _choices(many),
-      (_, [_]) => const Notice('امتلأت من طلباته السابقة. راجعها معه قبل الحفظ', tone: Tone.good),
+      (_, [_]) => Notice(switch (widget.form.customerProblem) {
+        null => 'امتلأت من طلباته السابقة. راجعها معه قبل الحفظ',
+        final missing => 'امتلأ عنوانه من طلباته السابقة. $missing',
+      }, tone: Tone.good),
       (_, []) => const Notice('لم يعد عنوانه متوفراً. اكتبه بيدك'),
       (CustomerLookup(:final id?, :final suggestion?, :final outcome), null) => _suggestion(
         suggestion,
@@ -84,6 +113,15 @@ class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
       _ => const SizedBox.shrink(),
     };
   }
+
+  /// لا ينتظر الجواب من يريد أن يكتب
+  Widget _asking() => AppCard(
+    spacing: 14,
+    children: [
+      Text('نبحث عن طلباته السابقة…', style: TextStyle(color: context.palette.muted)),
+      _byHand,
+    ],
+  );
 
   Widget _suggestion(
     CustomerLookupSuggestion found,
@@ -116,12 +154,13 @@ class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
         isBusy: isBusy,
         onPressed: onAccept,
       ),
+      if (!widget.form.showsFields) _byHand,
     ],
   );
 
   Widget _choices(List<CustomerAddress> addresses) {
     final areas = ref.watch(areasProvider).value ?? const [];
-    return AppCard.rows([
+    final rows = AppCard.rows([
       for (final address in addresses)
         LineRow(
           title: address.name ?? 'بلا اسم',
@@ -143,6 +182,12 @@ class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
           },
         ),
     ]);
+    if (widget.form.showsFields) return rows;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [rows, _byHand],
+    );
   }
 }
 

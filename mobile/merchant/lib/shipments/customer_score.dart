@@ -91,11 +91,7 @@ class _Counts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final parts = [
-      (score.received, palette.good, 'استلم'),
-      (score.refused, palette.bad, 'رفض'),
-      (score.unreached, palette.goldText, 'لم يرد'),
-    ];
+    final parts = _partsOf(score, palette);
     return Row(
       spacing: 22,
       children: [
@@ -200,8 +196,8 @@ class CustomerScoreLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LineRow(
+    mark: ExcludeSemantics(child: _Bar(score)),
     title: 'استلم ${score.received} من ${score.orders}',
-    note: score.level.label,
     aside: score.grade == null
         ? const SizedBox.shrink()
         : Text(
@@ -212,6 +208,38 @@ class CustomerScoreLine extends StatelessWidget {
           ),
   );
 }
+
+/// الحلقة نفسها على سطر
+class _Bar extends StatelessWidget {
+  const _Bar(this.score);
+  final CustomerLookupScore score;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 76,
+    height: 8,
+    child: Row(
+      spacing: 2,
+      children: [
+        for (final (count, color, _) in _partsOf(score, context.palette))
+          if (count > 0)
+            Expanded(
+              flex: count,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: color, borderRadius: Corners.pill),
+                child: const SizedBox.expand(),
+              ),
+            ),
+      ],
+    ),
+  );
+}
+
+List<(int, Color, String)> _partsOf(CustomerLookupScore score, Palette palette) => [
+  (score.received, palette.good, 'استلم'),
+  (score.refused, palette.bad, 'رفض'),
+  (score.unreached, palette.goldText, 'لم يرد'),
+];
 
 String _ordersText(int count) => switch (count) {
   1 => 'طلب سابق واحد',
