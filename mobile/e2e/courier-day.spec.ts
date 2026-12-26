@@ -275,7 +275,7 @@ test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، 
   await courier.tap("إقفال اليوم");
   await courier.sees(/بلا نتيجة اليوم$/);
   await courier.shot("courier-end-unanswered");
-  await courier.tap(/^لم أصل إلى/);
+  await courier.tap(/^لم أصل إل/);
   const scan = courier.page.getByRole("button", { name: /^امسح \(0 من/ });
   await expect(scan).toBeVisible({ timeout: 25_000 });
   await courier.shot("courier-end");
