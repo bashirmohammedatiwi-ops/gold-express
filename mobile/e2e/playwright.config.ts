@@ -32,5 +32,10 @@ export default defineConfig({
       command: "node serve.ts ../merchant/build/web 3200 http://127.0.0.1:4100",
       url: "http://localhost:3200/",
     },
+    {
+      // مكان اللوحة: المندوب يدخل بحساب الموظفين، وتطبيقه لا يُنشر في متصفح
+      command: "node serve.ts ../courier/build/web 3100 http://127.0.0.1:4100",
+      url: "http://localhost:3100/",
+    },
   ],
 });

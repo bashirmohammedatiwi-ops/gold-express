@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "cd ../merchant && flutter build web --no-web-resources-cdn --no-wasm-dry-run",
+    "build": "pnpm build:merchant && pnpm build:courier",
+    "build:merchant": "cd ../merchant && flutter build web --no-web-resources-cdn --no-wasm-dry-run",
+    "build:courier": "cd ../courier && flutter build web --no-web-resources-cdn --no-wasm-dry-run",
     "typecheck": "tsc -p .",
     "test:e2e": "pnpm build && playwright test"
   },

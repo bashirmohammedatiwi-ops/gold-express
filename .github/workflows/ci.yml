@@ -69,5 +69,7 @@ jobs:
         working-directory: mobile/kit
       - run: flutter test
         working-directory: mobile/merchant
+      - run: flutter test
+        working-directory: mobile/courier
       - run: pnpm --filter @dahab/mobile-e2e exec playwright install --with-deps chromium-headless-shell
       - run: pnpm --filter @dahab/mobile-e2e test:e2e

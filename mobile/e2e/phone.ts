@@ -12,6 +12,8 @@ export const ORDER_ENTRY = "07700000022";
 export const PACKER = "07700000023";
 export const ACCOUNTANT = "07700000024";
 export const CUSTOMER_SERVICE = "07700000025";
+/** راجع apps/api/src/cli/demo/courier-scene.ts */
+export const COURIER = "07700000011";
 const PASSWORD = "dahab-demo-2026";
 
 /** شحنة في المخزن باسم زبونها. لكل اختبار زبون، فلا يفتح واحد ما غيّره غيره */
@@ -37,10 +39,10 @@ export class Phone {
     this.#read = codesTo(number).length;
   }
 
-  static async open(browser: Browser, number: string): Promise<Phone> {
+  static async open(browser: Browser, number: string, address = "/"): Promise<Phone> {
     const context = await browser.newContext();
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto(address);
     return new Phone(page, number);
   }
 
@@ -87,10 +89,15 @@ export class Phone {
   back = () => this.page.getByRole("button", { name: "رجوع" }).first().click({ force: true });
   sees = (text: string | RegExp) => expect(this.page.getByText(text).first()).toBeVisible();
 
-  async signIn(): Promise<void> {
+  /** الرقم وكلمة السر */
+  async enter(): Promise<void> {
     await this.write("رقم الموبايل", this.number);
     await this.write("كلمة السر", PASSWORD);
     await this.tap("دخول");
+  }
+
+  async signIn(): Promise<void> {
+    await this.enter();
     await this.sees("هذا جهاز جديد");
     await this.write("الرمز", await this.nextCode());
     await this.tap("تأكيد");
