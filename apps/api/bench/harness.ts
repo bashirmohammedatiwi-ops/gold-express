@@ -1,5 +1,5 @@
 /** ما يحتاجه كل قياس: سيرفر كامل على قاعدة القياس، ودخول بأي دور، وتوقيت الطلبات */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
@@ -17,7 +17,9 @@ import { APP_URL, OWNER_URL } from "./env.ts";
 
 const PASSWORD = "bench-only-password";
 const KEY = randomBytes(32);
-const ORIGIN = "http://localhost:3000";
+/** لسيرفر منفصل يعرف من دخل من هنا */
+export const SECRETS_KEY = KEY.toString("base64");
+export const ORIGIN = "http://localhost:3000";
 const ROUNDS = 40;
 /** ما كان بطيئاً يكفيه عدد أقل، حتى ينتهي القياس كله في نحو دقيقة */
 const FEWEST_ROUNDS = 5;
@@ -42,10 +44,14 @@ export const app = await buildApp({
   BACKGROUND: false,
 });
 
+/** الناس في شبكات كثيرة، وحد الشبكة الواحدة ليس ما نقيسه */
+export const someAddress = () => `10.0.${randomInt(256)}.${randomInt(256)}`;
+
 export async function call(cookie: string, method: "GET" | "POST", url: string, payload?: object) {
   const response = await app.inject({
     method,
     url,
+    remoteAddress: someAddress(),
     headers: { origin: ORIGIN },
     cookies: { dahab_session: cookie },
     ...(payload ? { payload } : {}),

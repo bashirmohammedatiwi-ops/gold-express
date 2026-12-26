@@ -13,7 +13,8 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "bench:fill": "node bench/fill.ts",
-    "bench": "node bench/measure.ts"
+    "bench": "node bench/measure.ts",
+    "bench:rush": "node bench/rush.ts"
   },
   "dependencies": {
     "@dahab/shared": "workspace:*",
