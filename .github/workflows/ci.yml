@@ -35,6 +35,57 @@ jobs:
       - run: pnpm --filter @dahab/web exec playwright install --with-deps chromium-headless-shell
       - run: pnpm test:e2e
 
+  woocommerce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SHOP_DIR: /tmp/dahab-shop
+      DB_PASSWORD: devpass
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: devpass
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+      shop:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: devpass
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mysqli
+      - run: npm install --global pnpm@12.30.1
+      - run: pnpm install --frozen-lockfile
+      - run: composer install --no-interaction
+        working-directory: integrations/woocommerce
+      - run: composer check
+        working-directory: integrations/woocommerce
+      - run: pnpm --filter @dahab/woocommerce-e2e exec playwright install --with-deps chromium-headless-shell
+      - run: e2e/make-shop.sh "$SHOP_DIR"
+        working-directory: integrations/woocommerce
+      - run: pnpm --filter @dahab/woocommerce-e2e test:e2e
+      # الرحلة ركّبت الإضافة من ملفها، والاختبارات تعمل على الكود نفسه
+      - run: |
+          rm -rf "$SHOP_DIR/wp-content/plugins/dahab-express"
+          ln -s "$PWD/dahab-express" "$SHOP_DIR/wp-content/plugins/dahab-express"
+          composer test
+        working-directory: integrations/woocommerce
+
   mobile:
     runs-on: ubuntu-latest
     timeout-minutes: 20

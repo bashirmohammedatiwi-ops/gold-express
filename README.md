@@ -75,11 +75,12 @@ pnpm --filter @dahab/mobile-e2e test:e2e    # التطبيقان أمام الس
 
 ## اقرأ بعدها
 
-| الملف                                              | لمن                                                       |
-| -------------------------------------------------- | --------------------------------------------------------- |
-| [docs/architecture.md](docs/architecture.md)       | لفهم النظام: أين كل شيء، وكيف يمر الطلب، وكيف تُعزل الفروع |
-| [docs/adding-a-module.md](docs/adding-a-module.md) | لإضافة قسم أو جدول أو شاشة                                 |
-| [docs/decisions.md](docs/decisions.md)             | لماذا اخترنا ما اخترنا، وما أُجّل عمداً                      |
-| [docs/deployment.md](docs/deployment.md)           | للخادم الحقيقي: الإعدادات والمفاتيح والنسخ الاحتياطي        |
-| [docs/performance.md](docs/performance.md)         | أرقام السرعة على حجم الهدف، وكيف تعاد                     |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                 | قواعد الكود والأسماء والتغييرات                            |
+| الملف                                                          | لمن                                                       |
+| -------------------------------------------------------------- | --------------------------------------------------------- |
+| [docs/architecture.md](docs/architecture.md)                   | لفهم النظام: أين كل شيء، وكيف يمر الطلب، وكيف تُعزل الفروع |
+| [docs/adding-a-module.md](docs/adding-a-module.md)             | لإضافة قسم أو جدول أو شاشة                                 |
+| [docs/decisions.md](docs/decisions.md)                         | لماذا اخترنا ما اخترنا، وما أُجّل عمداً                      |
+| [docs/deployment.md](docs/deployment.md)                       | للخادم الحقيقي: الإعدادات والمفاتيح والنسخ الاحتياطي        |
+| [docs/performance.md](docs/performance.md)                     | أرقام السرعة على حجم الهدف، وكيف تعاد                     |
+| [integrations/woocommerce](integrations/woocommerce/README.md) | لإضافة متاجر WooCommerce: كيف تعمل وكيف تُفحص               |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                             | قواعد الكود والأسماء والتغييرات                            |
