@@ -1,6 +1,6 @@
 /** هل بقي للشخص والتاجر بحث، وهل بقي لهما كشف عناوين زبائن غيرهما؟ */
 import { sql } from "drizzle-orm";
-import { onlyRow, type Tx } from "../../db/client.ts";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { customerCardSettings } from "../../db/schema/index.ts";
 import type { Asker } from "./asker.ts";
 
@@ -37,7 +37,8 @@ export async function readLimits(
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtext('customer_lookups'), ${merchantId}::int)`,
   );
-  const most = onlyRow(await tx.select().from(customerCardSettings));
+  // حدودنا لا يقرؤها التاجر
+  const most = onlyRow(await elevated(tx, () => tx.select().from(customerCardSettings)));
   const usage = await tx.execute<Usage>(
     sql`select * from customer_lookup_usage(
       ${by.actorId}::uuid, ${by.memberId}::int, ${merchantId}::int)`,

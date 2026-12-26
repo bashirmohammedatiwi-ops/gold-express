@@ -11,9 +11,6 @@ create function app_member_creates() returns boolean language sql stable as $$
 $$;
 --> statement-breakpoint
 -- موظف التاجر يبحث عن زبون من تطبيقه، بالحدود نفسها
-create policy customer_card_settings_read_own on customer_card_settings for select
-  using ((select app_member_creates()));
---> statement-breakpoint
 create policy customer_lookups_read_own on customer_lookups for select
   using (member_id = (select app_member_id()));
 --> statement-breakpoint
