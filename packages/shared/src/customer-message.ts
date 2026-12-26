@@ -2,7 +2,7 @@
  * يرتب رسالة الزبون في حقول الشحنة بقواعد ثابتة. ما فيه شك يبقى null ليكتبه المستخدم،
  * لأن حقلاً فارغاً يُرى، ومبلغاً خطأ يمر بصمت.
  */
-import { simplify } from "./arabic-text.ts";
+import { literal, simplify } from "./arabic-text.ts";
 import type { Area } from "./contracts/areas.ts";
 import { GOVERNORATE_CODES, GOVERNORATES, type Governorate } from "./governorates.ts";
 import { normalizeIraqiMobile } from "./phone.ts";
@@ -22,7 +22,7 @@ export interface CustomerMessage {
 
 /** كلمات كاملة، ولو سبقتها واو أو باء أو أل التعريف */
 const words = (...list: string[]) =>
-  new RegExp(`(?<!\\p{L})[وبل]?(?:ال)?(?:${list.join("|")})(?!\\p{L})`, "u");
+  new RegExp(`(?<!\\p{L})[وبل]?(?:ال)?(?:${list.map(literal).join("|")})(?!\\p{L})`, "u");
 
 /** بعد simplify: بلا همزات ولا تاء مربوطة */
 const LANDMARK = words("قرب", "مقابل", "خلف", "شارع");

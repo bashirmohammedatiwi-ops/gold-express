@@ -2,6 +2,7 @@
  * الدعم: كل طلب من تاجر أو زبون تذكرة، لها موضوع وأولوية ومهلة.
  * موضوع جديد سطر هنا وحده. ما فيه خسارة أو مال أو شخص لا يُحل بالتذكرة، ويصير قضية.
  */
+import { literal } from "./arabic-text.ts";
 import type { Allowance } from "./deadlines.ts";
 import type { CaseKind } from "./problems.ts";
 
@@ -198,9 +199,7 @@ const PREFIX = "(?:[وف]?(?:ال|لل|[بكل](?:ال)?)?)";
 export function urgentWordIn(text: string, words: readonly string[]): string | null {
   const written = plain(text);
   const found = words.find((word) => {
-    const root = plain(word)
-      .replace(/ه$/, "")
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const root = literal(plain(word).replace(/ه$/, ""));
     return new RegExp(`(?<!\\p{L})${PREFIX}${root}`, "u").test(written);
   });
   return found ?? null;

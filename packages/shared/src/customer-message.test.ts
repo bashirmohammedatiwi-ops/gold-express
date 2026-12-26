@@ -105,6 +105,17 @@ describe("رسالة الزبون", () => {
     expect(read(message).codAmount).toBeNull();
   });
 
+  test("اسم منطقة فيه قوس أو رمز يُقرأ كما كُتب، ولا يعطل قراءة غيره", () => {
+    const names = ["المنصور (الجديدة", "حي [7]", "شارع 40*", "بين الجسرين \\", "الحي+"];
+    const areas = names.map((name, id) => ({ id, governorate: "baghdad" as const, name }));
+    for (const [id, name] of names.entries()) {
+      expect(readCustomerMessage(`علي حسن 07705550121\n${name}\n45 الف`, areas)).toMatchObject({
+        areaId: id,
+        codAmount: 45_000,
+      });
+    }
+  });
+
   test("المنطقة المكررة تحتاج ذكر المحافظة", () => {
     expect(read("حي الحسين قرب الفرن")).toMatchObject({ governorate: null, areaId: null });
     expect(read("كربلاء حي الحسين")).toMatchObject({ governorate: "karbala", areaId: 3 });
