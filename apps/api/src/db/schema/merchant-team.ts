@@ -2,6 +2,7 @@
 import { MEMBER_JOBS, type OptionalPower } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   foreignKey,
@@ -50,6 +51,8 @@ export const merchantMembers = pgTable(
     lastSeenAt: instant("last_seen_at"),
     stoppedAt: instant("stopped_at"),
     stopReason: text("stop_reason", { enum: ["team", "support", "idle"] }),
+    /** من فريق التاجر. غيره لا يعيد من أوقفه، إلا صاحب الحساب */
+    stoppedBy: integer("stopped_by").references((): AnyPgColumn => merchantMembers.id),
     createdAt: createdAt(),
   },
   (t) => [
@@ -166,7 +169,8 @@ export const phoneClashes = pgTable(
     decidedAt: instant("decided_at"),
   },
   (t) => [
-    uniqueIndex("phone_clashes_phone_side").on(t.phone, t.side),
+    // القرار للتاجر الذي طلب وحده. ومن جهتنا طلب واحد للرقم
+    unique("phone_clashes_asker").on(t.phone, t.side, t.merchantId).nullsNotDistinct(),
     index("phone_clashes_waiting_idx").on(t.id).where(sql`${t.isAllowed} is null`),
   ],
 );

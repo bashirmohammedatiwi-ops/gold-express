@@ -1,6 +1,6 @@
 /**
  * رقم موظف عندنا لا يدخل فريق تاجر، ورقم في فريق تاجر لا يصير موظفاً عندنا، حتى تقرر الإدارة العامة.
- * كل إضافة تمر من هنا قبل حفظها، من الجهتين.
+ * كل إضافة تمر من هنا قبل حفظها، من الجهتين. السماح لتاجر لا يفتح الرقم لغيره.
  */
 import type { PhoneClash } from "@dahab/shared";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
@@ -46,6 +46,8 @@ const isInTeam = (phone: string) =>
 export const assertPhoneFree = (tx: Tx, side: Side, wanted: Wanted): Promise<void> =>
   elevated(tx, async () => {
     const { phone } = wanted;
+    // إضافتان في لحظة واحدة، عندنا وعند تاجر: الثانية تنتظر الأولى ثم تراها
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('phone'), hashtext(${phone}))`);
     const isTaken =
       side === "merchant"
         ? (await tx.$count(users, eq(users.phone, phone))) > 0
@@ -54,7 +56,13 @@ export const assertPhoneFree = (tx: Tx, side: Side, wanted: Wanted): Promise<voi
     const [asked] = await tx
       .select({ isAllowed: phoneClashes.isAllowed })
       .from(phoneClashes)
-      .where(and(eq(phoneClashes.phone, phone), eq(phoneClashes.side, side)));
+      .where(
+        and(
+          eq(phoneClashes.phone, phone),
+          eq(phoneClashes.side, side),
+          side === "merchant" ? eq(phoneClashes.merchantId, wanted.merchantId ?? 0) : undefined,
+        ),
+      );
     if (asked?.isAllowed) return;
     throw new PhoneTaken(side, wanted);
   });
@@ -109,7 +117,9 @@ export const listClashes = (db: Db, actor: Actor, limit = MOST_SHOWN): Promise<P
     }));
   });
 
-/** القرار لهذا الرقم في هذه الجهة. ومن طلب الإضافة يعيدها بعد السماح */
+const decisionText = (isAllowed: boolean) => (isAllowed ? "مسموح" : "مرفوض");
+
+/** ومن طلب الإضافة يعيدها بعد السماح. القرار يتغير إذا تغير الحال، ولا يُخرج من أُضيف */
 export const decideClash = (
   db: Db,
   actor: Actor,
@@ -119,6 +129,12 @@ export const decideClash = (
 ): Promise<void> =>
   db.asActor(actor, async (tx) => {
     if (!approve && note === null) throw invalidField("note", "اكتب سبب الرفض");
+    const [before] = await tx
+      .select({ isAllowed: phoneClashes.isAllowed, note: phoneClashes.note })
+      .from(phoneClashes)
+      .where(eq(phoneClashes.id, id))
+      .for("update");
+    if (!before) throw notFound("الطلب");
     const [decided] = await tx
       .update(phoneClashes)
       .set({
@@ -128,13 +144,16 @@ export const decideClash = (
         decidedByName: actor.fullName,
         decidedAt: new Date(),
       })
-      .where(and(eq(phoneClashes.id, id), isNull(phoneClashes.isAllowed)))
+      .where(eq(phoneClashes.id, id))
       .returning();
-    if (!decided) throw notFound("طلب لم يُقرر بعد");
+    if (!decided) return;
     await writeAudit(tx, meta, {
       actor,
       action: "phone_clash.decided",
       entity: { id, label: decided.fullName },
-      after: { phone: decided.phone, decision: approve ? "مسموح" : "مرفوض", note },
+      ...(before.isAllowed !== null && {
+        before: { decision: decisionText(before.isAllowed), note: before.note },
+      }),
+      after: { phone: decided.phone, decision: decisionText(approve), note },
     });
   });

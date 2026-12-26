@@ -32,5 +32,8 @@ test("رقم موظف عندنا طُلب في فريق تاجر ينتظر ال
   await page.getByLabel("سبب الرفض").fill("مندوبه يستلم من هذا التاجر");
   await page.getByRole("dialog").getByRole("button", { name: "رفض" }).click();
   await expect(page.getByText("مرفوض")).toBeVisible();
+  await page.getByRole("button", { name: "اسمح به الآن" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "أوافق" }).click();
+  await expect(page.getByText("مسموح")).toBeVisible();
   await context.close();
 });

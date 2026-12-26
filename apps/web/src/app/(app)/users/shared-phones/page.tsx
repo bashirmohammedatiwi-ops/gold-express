@@ -18,7 +18,7 @@ const describe = ({ side, merchantName, branchName }: PhoneClash) =>
     : { wanted: `فريق التاجر ${merchantName}`, now: "موظف عندنا" };
 const EFFECTS: Record<PhoneClash["side"], string> = {
   staff: "يستطيع مديره إضافته الآن، ويبقى في فريق التاجر أيضاً.",
-  merchant: "يستطيع التاجر إضافته الآن، ويبقى موظفاً عندنا أيضاً.",
+  merchant: "يستطيع هذا التاجر وحده إضافته الآن، ويبقى موظفاً عندنا أيضاً.",
 };
 
 /** موظف عندنا وعند تاجر في وقت واحد: لا يحدث بلا علم الإدارة العامة */
@@ -104,13 +104,17 @@ function ClashRow({
         )}
       </td>
       <td className="text-end">
-        {isWaiting && (
+        {isWaiting ? (
           <span className="flex justify-end gap-2">
             <Button onClick={() => onDecide(true)}>السماح</Button>
             <Button variant="secondary" onClick={() => onDecide(false)}>
               رفض
             </Button>
           </span>
+        ) : (
+          <Button variant="quiet" onClick={() => onDecide(!clash.isAllowed)}>
+            {clash.isAllowed ? "ارفضه الآن" : "اسمح به الآن"}
+          </Button>
         )}
       </td>
     </tr>
