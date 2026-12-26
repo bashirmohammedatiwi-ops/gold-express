@@ -56,6 +56,16 @@ export const API_EVENTS = {
     en: "A statement is ready to be paid",
     powers: ["money.use"],
   },
+  "statement.changed": {
+    ar: "نقص مبلغ الكشف قبل دفعه",
+    en: "The amount of a statement went down before it was paid",
+    powers: ["money.use"],
+  },
+  "statement.cancelled": {
+    ar: "أُلغي كشف كان جاهزاً، وقد يأتي بعده بديله",
+    en: "A ready statement was cancelled. Another may replace it",
+    powers: ["money.use"],
+  },
   "statement.paid": { ar: "دُفع الكشف", en: "A statement was paid", powers: ["money.use"] },
   /** لا يحدث وحده: يرسله صاحب الحساب إلى عنوان واحد ليجرب الوصول */
   ping: { ar: "تجربة الوصول", en: "A test of the link", powers: [] },

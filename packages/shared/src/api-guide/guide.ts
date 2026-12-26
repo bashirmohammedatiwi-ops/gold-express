@@ -125,6 +125,10 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
             "reference is your order number. If the connection drops, send the same request again: you get the first shipment back, not a second one.",
           ],
           [
+            "شحنة ألغيتها تبقى محجوزة برقم طلبها. لإرسال الطلب من جديد اكتب reference آخر، مثل A-1001-2.",
+            "A cancelled shipment keeps its order number. To send that order again use another reference, such as A-1001-2.",
+          ],
+          [
             "إذا لم نعرف المنطقة قُبلت الشحنة ومعها تنبيه area_unknown، ويحددها موظفنا.",
             "If we cannot tell the area, the shipment is accepted with the warning area_unknown and our staff set it.",
           ],
@@ -180,8 +184,8 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
             `We retry what fails ten times over three days. If your server stays down for ${OUTAGE_DAYS} days we stop and tell the account owner.`,
           ],
           [
-            `عند تبديل السر نوقّع بالقديم والجديد معاً ${OLD_SIGNING_HOURS} ساعة.`,
-            `When the secret is replaced we sign with both for ${OLD_SIGNING_HOURS} hours.`,
+            `عند تبديل السر نوقّع بالقديم والجديد معاً ${OLD_SIGNING_HOURS} ساعة، إلا إذا قلت إن غيرك عرفه فينتهي القديم فوراً.`,
+            `When the secret is replaced we sign with both for ${OLD_SIGNING_HOURS} hours, unless you say someone else learned it: then the old one ends at once.`,
           ],
           [
             `بلا إشعارات: اقرأ GET /v1/events كل دقيقة، وأرسل next السابق في after. نحفظها ${EVENT_DAYS} يوماً.`,

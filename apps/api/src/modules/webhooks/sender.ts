@@ -123,7 +123,8 @@ export const distribute = (db: Db): Promise<void> =>
     if (!onlyRow(rows).mine) return;
     await tx.execute(sql`
       with fresh as materialized (
-        select w.key_id, e.id, e.xact, (
+        select w.key_id, e.id, e.xact, 
+          coalesce(e.data ->> 'number', e.data ->> 'id') as subject, (
           e.mode = k.mode
           and exists (select 1 from unnest(w.powers) p
             where e.type || ' ' || p = any (${sql.param(WHO_SEES)}::text[]))
@@ -143,8 +144,8 @@ export const distribute = (db: Db): Promise<void> =>
         ) e
         where w.paused_at is null
       ), given as (
-        insert into webhook_deliveries (key_id, event_id)
-        select key_id, id from fresh where is_for_it order by xact, id
+        insert into webhook_deliveries (key_id, event_id, subject)
+        select key_id, id, subject from fresh where is_for_it order by xact, id
       ), latest as (
         select distinct on (key_id) key_id, xact, id from fresh order by key_id, xact desc, id desc
       )
@@ -166,8 +167,9 @@ const dueKeys = (db: Db, busy: number[]): Promise<number[]> =>
   });
 
 /**
- * null إذا لم يبق ما يُرسل الآن. ما بعد الأول من أحداث الشحنة ينتظر حتى نجرّب إرسال الأول، فتصل
+ * null إذا لم يبق ما يُرسل الآن. ما بعد الأول من أحداث الشيء الواحد ينتظر حتى نجرّب إرسال الأول، فتصل
  * بترتيبها ما دام السيرفر يستقبل. materialized: بدونها قد تعيد القاعدة قراءة الدفعة، فتأخذ أكثر منها.
+ * والبحث عن الأول بـ limit لا not exists، فلا تحوله القاعدة إلى قراءة كل ما ينتظر عندما تخطئ في عدده.
  */
 const take = (db: Db, keyId: number): Promise<{ webhook: Webhook; jobs: Job[] } | null> =>
   db.asSystem(async (tx) => {
@@ -175,12 +177,11 @@ const take = (db: Db, keyId: number): Promise<{ webhook: Webhook; jobs: Job[] } 
       with due as materialized (
         select d.id from webhook_deliveries d
         join webhooks w on w.key_id = d.key_id
-        join api_events e on e.id = d.event_id
         where d.key_id = ${keyId} and ${CAN_SEND} and d.status = 'waiting' and d.next_at <= now()
-          and not exists (
-            select 1 from webhook_deliveries p join api_events before on before.id = p.event_id
-            where p.key_id = d.key_id and p.status = 'waiting' and p.error is null
-              and p.id < d.id and before.data ->> 'number' = e.data ->> 'number')
+          and (select p.id from webhook_deliveries p
+            where p.key_id = d.key_id and p.subject = d.subject and p.status = 'waiting'
+              and p.error is null and p.id < d.id
+            order by p.id limit 1) is null
         order by d.next_at, d.id
         limit (select case when failures >= ${OUTAGE_FAILURES} then 1 else ${AT_ONCE} end
           from webhooks where key_id = ${keyId})

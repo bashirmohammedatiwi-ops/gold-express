@@ -76,6 +76,8 @@ export const webhookDeliveries = pgTable(
     eventId: bigint("event_id", { mode: "number" })
       .notNull()
       .references(() => apiEvents.id, { onDelete: "cascade" }),
+    /** عمّ يخبر: رقم الشحنة، أو رقم الكشف. أحداث الشيء الواحد تصل بترتيبها */
+    subject: text("subject"),
     status: text("status", { enum: DELIVERY_STATUSES }).notNull().default("waiting"),
     attempts: smallint("attempts").notNull().default(0),
     nextAt: instant("next_at").notNull().defaultNow(),
@@ -89,6 +91,9 @@ export const webhookDeliveries = pgTable(
     index("webhook_deliveries_due_idx")
       .on(t.keyId, t.nextAt, t.id)
       .where(sql`${t.status} = 'waiting'`),
+    index("webhook_deliveries_order_idx")
+      .on(t.keyId, t.subject, t.id)
+      .where(sql`${t.status} = 'waiting' and ${t.error} is null`),
     index("webhook_deliveries_log_idx").on(t.keyId, t.id),
     index("webhook_deliveries_event_idx").on(t.eventId),
   ],

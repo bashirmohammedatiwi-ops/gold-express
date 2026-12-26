@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { sha256 } from "../src/lib/crypto.ts";
 import { newSecret } from "../src/modules/merchant-keys/key-auth.ts";
 import { newSigningSecret } from "../src/modules/webhooks/signing.ts";
-import { app, lock, owner, record } from "./harness.ts";
+import { app, lock, OPEN, owner, record } from "./harness.ts";
 
 const CREATE = 300;
 const BATCH = 3000;
@@ -15,6 +15,10 @@ const ROUNDS = 40;
 const SYSTEMS = 200;
 const EVENTS_FOR_EACH = 10;
 const ANSWER_AFTER = 100;
+const BATCHES = 30;
+/** ما ينتظر سيرفراً عاد بعد عطل، وكم نرسله قبل أن نقيس */
+const PILED_UP = 20_000;
+const RETURN = 10_000;
 
 /** مفاتيح لأول التجار، وأكبرهم أولها */
 async function addKeys(count: number): Promise<{ id: number; secret: string }[]> {
@@ -80,7 +84,37 @@ export async function measureLink() {
     ask("GET", `shipments?reference=${first.reference}`),
   );
   await each("ما حدث منذ آخر قراءة", CREATE, ROUNDS, () => ask("GET", "events"));
+  await measureOthers(keys[1]?.secret ?? "", big.secret);
   await measureArrival(keys.map(({ id }) => id));
+  await measureReturn(big.id);
+}
+
+/** نظام يرسل دفعات كثيرة معاً: كم تنتظر قراءة تاجر آخر */
+async function measureOthers(other: string, busy: string) {
+  const send = (secret: string, method: "GET" | "POST", payload?: object) =>
+    app.inject({
+      ...{ method, url: "/v1/shipments?reference=x" },
+      headers: { authorization: `Bearer ${secret}` },
+      ...(payload && { payload }),
+    });
+  let isOver = false;
+  const batches = Promise.all(
+    Array.from({ length: BATCHES }, () =>
+      send(busy, "POST", { shipments: Array.from({ length: 100 }, order) }),
+    ),
+  ).finally(() => {
+    isOver = true;
+  });
+  const times: number[] = [];
+  while (!isOver) {
+    await owner.query("delete from rate_counters");
+    const start = performance.now();
+    const answer = await send(other, "GET");
+    if (answer.statusCode !== 200) throw new Error(answer.body);
+    times.push(performance.now() - start);
+  }
+  await batches;
+  record(`الربط: قراءة تاجر أثناء ${BATCHES} دفعة من غيره`, OPEN, times);
 }
 
 /** من لحظة كتابة الحدث إلى وصوله، والمرسل يدور كل ثانيتين كما في السيرفر */
@@ -118,4 +152,51 @@ async function measureArrival(keyIds: number[]) {
   }
   shop.close();
   record(`الربط: وصول ${times.length} إشعار إلى ${SYSTEMS} نظام`, ARRIVE, times);
+}
+
+/**
+ * سيرفر عاد بعد عطل طويل. القاعدة تعرف الجدول فارغاً كما كان قبله، فلا يجوز أن تختار بسببه قراءة
+ * كل ما ينتظر في كل دفعة.
+ */
+async function measureReturn(keyId: number) {
+  const shop = http.createServer((request, response) => {
+    request.resume();
+    request.on("end", () => response.writeHead(200).end());
+  });
+  await new Promise<void>((ready) => shop.listen(0, "localhost", ready));
+  const url = `http://localhost:${(shop.address() as AddressInfo).port}/`;
+  await owner.query("delete from webhooks");
+  await owner.query("vacuum analyze webhook_deliveries");
+  await owner.query("alter table webhook_deliveries set (autovacuum_enabled = false)");
+  await owner.query(
+    `insert into webhooks (key_id, url, secret, powers, cursor_xact)
+     values ($1, $2, $3, '{shipments.read}', pg_snapshot_xmin(pg_current_snapshot()))`,
+    [keyId, url, lock(newSigningSecret())],
+  );
+  await owner.query(
+    `with told as (
+       insert into api_events (merchant_id, mode, type, data)
+       select k.merchant_id, 'live', 'shipment.updated', jsonb_build_object('number', 'R' || n / 3)
+       from merchant_keys k, generate_series(1, $2) n where k.member_id = $1 order by n
+       returning id, data)
+     insert into webhook_deliveries (key_id, event_id, subject)
+     select $1, id, data ->> 'number' from told order by id`,
+    [keyId, PILED_UP],
+  );
+  const sentOf = async () => {
+    const { rows } = await owner.query<{ sent: number }>(
+      "select count(*)::int as sent from webhook_deliveries where key_id = $1 and status = 'sent'",
+      [keyId],
+    );
+    return rows[0]?.sent ?? 0;
+  };
+  const start = performance.now();
+  await app.background.runNow("webhooks");
+  await new Promise((next) => setTimeout(next, 8000));
+  const each = ((performance.now() - start) * 1000) / Math.max(1, await sentOf());
+  await owner.query("update webhooks set paused_at = now()");
+  await app.background.runNow("webhooks");
+  await owner.query("alter table webhook_deliveries reset (autovacuum_enabled)");
+  shop.close();
+  record(`الربط: ألف إشعار لسيرفر عاد وينتظره ${PILED_UP}`, RETURN, [each]);
 }

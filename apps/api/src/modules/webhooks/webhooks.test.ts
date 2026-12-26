@@ -98,7 +98,7 @@ describe("ما يصل نظام التاجر", () => {
   });
 
   test("تبديل السر: يوم كامل بالتوقيعين", async () => {
-    const fresh = await a.owner.must<{ secret: string }>("POST", path(live, "webhook/secret"));
+    const fresh = await a.owner.must<{ secret: string }>("POST", path(live, "webhook/secret"), {});
     expect(fresh.secret).not.toBe(secret);
     await a.owner.must("POST", path(live, "webhook/ping"));
     await send();
@@ -107,6 +107,13 @@ describe("ما يصل نظام التاجر", () => {
     await a.owner.must("POST", path(live, "webhook/ping"));
     await send();
     expect(String(received[1]?.headers["webhook-signature"]).split(" ")).toHaveLength(1);
+  });
+
+  test("سر عرفه غيره: لا نوقع بالقديم بعدها", async () => {
+    await a.owner.must("POST", path(live, "webhook/secret"), { isExposed: true });
+    await a.owner.must("POST", path(live, "webhook/ping"));
+    await send();
+    expect(String(received[0]?.headers["webhook-signature"]).split(" ")).toHaveLength(1);
   });
 
   test("تغيير قيمة أو عنوان خبر، والنقل بين مخازننا ليس خبراً", async () => {
@@ -170,11 +177,27 @@ describe("ما يصل نظام التاجر", () => {
       [b.shop, b.najaf.id, b.people.courier.id],
     );
     await b.owner.query("update payouts set status = 'approved'");
-    await b.owner.query("update payouts set status = 'paid'");
+    await b.owner.query("update payouts set amount = 70000");
+    await b.owner.query("update payouts set status = 'out'");
+    // عاد من الطريق إلى الصندوق: لم يتغير عند التاجر شيء
+    await b.owner.query("update payouts set status = 'approved'");
+    await b.owner.query("update payouts set status = 'cancelled', amount = 0");
+    // بديل يُكتب معتمداً من أوله
+    const { rows } = await b.owner.query<{ id: number; replaces: number }>(
+      `insert into payouts (merchant_id, merchant_name, branch_id, status, method, amount,
+         line_count, due_at, prepared_by, prepared_by_name, replaces_id)
+       select merchant_id, merchant_name, branch_id, 'approved', method, 40000, 1, due_at,
+         prepared_by, prepared_by_name, id from payouts returning id, replaces_id as replaces`,
+    );
+    const [fresh] = rows;
+    await b.owner.query("update payouts set status = 'paid' where id = $1", [fresh?.id]);
     const mine = await events("", books.secret);
-    expect(mine.items.map(({ type, data }) => [type, data.amount])).toEqual([
-      ["statement.ready", 90_000],
-      ["statement.paid", 90_000],
+    expect(mine.items.map(({ type, data }) => [type, data])).toEqual([
+      ["statement.ready", { id: fresh?.replaces, amount: 90_000 }],
+      ["statement.changed", { id: fresh?.replaces, amount: 70_000 }],
+      ["statement.cancelled", { id: fresh?.replaces, amount: 70_000 }],
+      ["statement.ready", { id: fresh?.id, amount: 40_000, replaces: fresh?.replaces }],
+      ["statement.paid", { id: fresh?.id, amount: 40_000 }],
     ]);
     await send();
     expect(received).toEqual([]);
