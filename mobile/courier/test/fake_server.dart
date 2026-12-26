@@ -88,6 +88,7 @@ class Phone {
 
   Object? _usual(String call, Json body) => switch (call) {
     'GET /courier-app/day' => day,
+    'GET /courier-app/days' => {'items': <Json>[], 'nextCursor': null},
     'POST /courier-app/results' => [
       for (final one in (body['results'] as List).cast<Json>())
         {'requestId': one['requestId'], 'outcome': 'saved', 'message': null},

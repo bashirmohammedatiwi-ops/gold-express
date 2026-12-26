@@ -15,6 +15,8 @@ export const ACCOUNTANT = "07700000024";
 export const CUSTOMER_SERVICE = "07700000025";
 /** راجع apps/api/src/cli/demo/courier-scene.ts */
 export const COURIER = "07700000011";
+/** سلّم في أيام سابقة */
+export const OLD_COURIER = "07700000006";
 export const PASSWORD = "dahab-demo-2026";
 
 /** شحنة في المخزن باسم زبونها. لكل اختبار زبون، فلا يفتح واحد ما غيّره غيره */

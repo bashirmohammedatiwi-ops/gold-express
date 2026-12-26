@@ -8,7 +8,7 @@ import {
   supervisorAnswers,
   supervisorCloses,
 } from "./office.ts";
-import { COURIER, deliveryCode, HERE, Phone } from "./phone.ts";
+import { COURIER, deliveryCode, HERE, OLD_COURIER, Phone } from "./phone.ts";
 
 const COURIER_APP = "http://localhost:3100/";
 /** الزر الجديد لا يعمل في ثانيته الأولى */
@@ -93,7 +93,6 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   await courier.sees(/^سُلّمت 3/);
 
   await courier.tap("حسابي");
-  await courier.shot("courier-account");
   // وصل كل شيء السيرفر
   await expect(courier.page.getByText("تراجع")).toHaveCount(0, { timeout: 15_000 });
 });
@@ -262,4 +261,23 @@ test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، 
   await courier.tap("العدّ صحيح");
   await courier.sees("أُقفل يومك");
   await courier.shot("courier-cash-closed");
+
+  await courier.tap("حسابي");
+  await courier.sees(/ناقص [\d,]+$/);
+  await courier.tap(/ناقص [\d,]+$/);
+  await courier.shot("courier-account-short");
+  await courier.tap("أعترض");
+  await courier.write("ماذا حدث؟", "سلّمتها كاملة، وعُدّت مرتين أمامي");
+  await courier.shot("courier-objection");
+  await courier.tap("أرسل الاعتراض");
+  await courier.sees(/^وصل اعتراضك/);
+  await courier.shot("courier-objected");
+});
+
+test("حسابي: أيام مندوب يعمل منذ مدة", async ({ browser }) => {
+  const courier = await Phone.open(browser, OLD_COURIER, COURIER_APP);
+  await courier.enter();
+  await courier.tap("حسابي");
+  await courier.sees("عمولة");
+  await courier.shot("courier-account");
 });
