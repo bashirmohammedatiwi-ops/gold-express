@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { type ComponentProps, useRef } from "react";
 import { Button } from "@/components/ui";
 
 /** زر يفتح ملفات الجهاز. الحقل نفسه مخفي لأن المتصفح يرسمه بلغته */
@@ -9,6 +9,8 @@ export function FilePick({
   name,
   accept,
   busy = false,
+  variant = "secondary",
+  size,
   onPick,
 }: {
   label: string;
@@ -18,7 +20,7 @@ export function FilePick({
   accept: string;
   busy?: boolean;
   onPick: (file: File) => void;
-}) {
+} & Pick<ComponentProps<typeof Button>, "variant" | "size">) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -36,7 +38,7 @@ export function FilePick({
           if (file) onPick(file);
         }}
       />
-      <Button variant="secondary" busy={busy} onClick={() => input.current?.click()}>
+      <Button variant={variant} size={size} busy={busy} onClick={() => input.current?.click()}>
         {label}
       </Button>
     </>

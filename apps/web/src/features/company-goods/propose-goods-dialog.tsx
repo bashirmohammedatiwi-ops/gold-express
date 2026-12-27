@@ -35,14 +35,14 @@ export function ProposeGoodsDialog({
   onClose: () => void;
 }) {
   const [action, setAction] = useState<GoodsAction>();
-  const [isIntact, setIsIntact] = useState(false);
+  const [state, setState] = useState<"intact" | "damaged">();
   const [isPerishable, setIsPerishable] = useState(false);
   const [quotes, setQuotes] = useState<string[]>(Array(GOODS_QUOTES).fill(""));
   const [price, setPrice] = useState("");
   const isSale = action === "sell";
   const known = quotes.filter(Boolean).map(Number);
   const proposal = {
-    ...{ isIntact, isPerishable },
+    ...{ isIntact: state === "intact", isPerishable },
     quotes: isSale ? known : [],
     price: isSale && price ? Number(price) : null,
   };
@@ -50,7 +50,9 @@ export function ProposeGoodsDialog({
     api(`/company-goods/${id}/decisions`, { method: "POST", body: { action, note, ...proposal } }),
   );
   const errors = fieldErrors(save.error);
-  const isReady = action === "destroy" || (isSale && known.length === GOODS_QUOTES && price !== "");
+  const isReady =
+    state !== undefined &&
+    (action === "destroy" || (isSale && known.length === GOODS_QUOTES && price !== ""));
   return (
     <Dialog
       title={GOODS_STEPS.propose}
@@ -99,16 +101,22 @@ export function ProposeGoodsDialog({
             />
           </>
         )}
-        <div>
-          <CheckLine checked={isIntact} onChange={setIsIntact}>
-            سليمة، لا ضرر فيها
-          </CheckLine>
-          <CheckLine checked={isPerishable} onChange={setIsPerishable}>
-            تفسد إذا انتظرت
-          </CheckLine>
-        </div>
+        <RadioCards
+          title="كيف حالتها الآن؟"
+          name="state"
+          options={[
+            { value: "intact", label: "سليمة", about: "تُباع كما هي، وإتلافها يحتاج شخصين" },
+            { value: "damaged", label: "متضررة" },
+          ]}
+          chosen={state}
+          onChoose={setState}
+          error={errors.isIntact}
+        />
+        <CheckLine checked={isPerishable} onChange={setIsPerishable}>
+          تفسد إذا انتظرت
+        </CheckLine>
         <TextArea
-          label="السبب، وحالتها الآن"
+          label="السبب، وما فيها من ضرر"
           hint={isSale ? "ومن أين الأسعار الثلاثة" : undefined}
           name="note"
           required

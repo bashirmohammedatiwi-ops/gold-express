@@ -23,9 +23,7 @@ test("تُصوّر ثم يُقترح بيعها، والسعر القليل يح
     .first()
     .click();
   await expect(page.getByRole("button", { name: "اقترح بيعها أو إتلافها" })).toHaveCount(0);
-  await page.locator('input[type="file"]').setInputFiles({
-    ...{ name: "p.png", mimeType: "image/png", buffer: await page.screenshot() },
-  });
+  await page.locator('input[type="file"]').setInputFiles("../../mobile/e2e/photos/box.jpg");
   await expect(page.getByRole("list", { name: "صور البضاعة" })).toBeVisible();
   await page.getByRole("button", { name: "اقترح بيعها أو إتلافها" }).click();
   await dialog(page).getByText("نبيعها", { exact: true }).click();
@@ -37,16 +35,17 @@ test("تُصوّر ثم يُقترح بيعها، والسعر القليل يح
   ] as const) {
     await dialog(page).getByLabel(name).fill(value);
   }
+  await dialog(page).getByText("متضررة", { exact: true }).click();
   await expect(dialog(page).getByText(/شخصان في الإدارة العامة/)).toBeVisible();
   await dialog(page).getByLabel("نبيعها بـ، د.ع").fill("9000");
   await expect(dialog(page).getByText(/يوافق عليه شخص في الإدارة/)).toBeVisible();
-  await dialog(page).getByLabel("السبب، وحالتها الآن").fill("نصف القطع سليم، والأسعار من السوق");
+  await dialog(page).getByLabel("السبب، وما فيها من ضرر").fill("نصف القطع سليم، والأسعار من السوق");
   await shot(page, "goods-propose");
   await dialog(page).getByRole("button", { name: "أرسله للموافقة" }).click();
   await expect(dialog(page)).toHaveCount(0);
   await page.getByRole("button", { name: "تنتظر الموافقة" }).click();
   await expect(page.getByText("بيع، ينتظر الموافقة").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "وافق", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^وافق على/ })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -57,8 +56,18 @@ test("توافق الإدارة، ويبيعها المحاسب لغير من ي
     .first()
     .click();
   await expect(office.getByText("14,000", { exact: true })).toBeVisible();
+  await expect(office.getByText("نخسر بعد البيع")).toBeVisible();
   await shot(office, "goods-decide");
-  await office.getByRole("button", { name: "وافق", exact: true }).click();
+  // على الهاتف تُفتح في صفحتها
+  await office.setViewportSize({ width: 390, height: 844 });
+  await office
+    .getByRole("link", { name: /تنتظر موافقتك.*/ })
+    .first()
+    .click();
+  await office.waitForURL(/\/company-goods\/\d+$/);
+  await expect(office.getByText("نخسر بعد البيع")).toBeVisible();
+  await shot(office, "goods-decide-phone", true);
+  await office.getByRole("button", { name: /^وافق على بيعها بـ/ }).click();
   await confirm(office, "السعر قريب من السوق");
   await office.context().close();
 

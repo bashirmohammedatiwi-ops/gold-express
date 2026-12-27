@@ -4,11 +4,8 @@ import {
   type CompanyGoodsFile,
   can,
   formatDate,
-  GOODS_ACTIONS,
-  GOODS_DECISION_STATUSES,
   GOODS_STATUSES,
   GOODS_STEPS,
-  type GoodsDecision,
   type GoodsStatus,
   type GoodsStep,
   PHOTO_TYPES,
@@ -30,6 +27,7 @@ import { DownloadButton } from "@/features/downloads/download-button";
 import { api } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
+import { DecisionLines } from "./goods-decision";
 import { GoodsStepDialog } from "./goods-dialogs";
 
 const TONES: Record<GoodsStatus, Tone> = {
@@ -58,17 +56,17 @@ export function GoodsWork({ goods, details }: { goods: CompanyGoodsFile; details
   const me = useMe();
   const [asked, setAsked] = useState<GoodsStep>();
   const { id, status, cost, decision, photos, waitsFor } = goods;
-  const keepsPhotos =
+  const takesPhotos =
     status === "stored" && (can(me, "compensations.propose") || can(me, "shipments.store"));
-  const isDestroying =
-    decision?.action === "destroy" && decision.status === "approved" && decision.doneAt === null;
-  // لا قرار ولا محضر بلا صورة، فلا يُعرض زر سيُرفض
-  const steps = goods.steps.filter(
-    (step) =>
-      !(step === "propose" && photos.length === 0) &&
-      !(step === "destroy" && decision?.recordPhotos.length === 0),
+  const needed = takesPhotos ? neededPhoto(goods) : undefined;
+  const addPhoto = useSave(({ file, isRecord }: { file: File; isRecord: boolean }) =>
+    api(`/company-goods/${id}/photos?record=${isRecord}`, { method: "POST", body: file }),
   );
-  const [first, second, ...others] = steps;
+  // الصورة تأخذ مكان الخطوة التي سترفض بدونها
+  const steps = goods.steps.filter((step) => step !== needed?.step);
+  // زران في البطاقة، والصورة أحدهما
+  const shown = steps.slice(0, needed ? 1 : 2);
+  const others = steps.slice(shown.length);
   const button = (step: GoodsStep, size: "main" | "normal", isFirst = false) => (
     <Button
       key={step}
@@ -76,17 +74,30 @@ export function GoodsWork({ goods, details }: { goods: CompanyGoodsFile; details
       variant={isFirst && PRESSING.includes(step) ? "gold" : "secondary"}
       onClick={() => setAsked(step)}
     >
-      {GOODS_STEPS[step]}
+      {labelOf(step, goods)}
     </Button>
   );
   return (
     <WorkPanel
       readFirst
       actions={
-        first && (
+        (needed || shown.length > 0) && (
           <>
-            {button(first, "main", true)}
-            {second && button(second, "main")}
+            {needed && (
+              <div className="grid">
+                <FilePick
+                  label={needed.label}
+                  name={needed.label}
+                  accept={PHOTO_TYPES.join()}
+                  variant="gold"
+                  size="main"
+                  busy={addPhoto.isPending}
+                  onPick={(file) => addPhoto.mutate({ file, isRecord: needed.step === "destroy" })}
+                />
+              </div>
+            )}
+            {shown.map((step, index) => button(step, "main", !needed && index === 0))}
+            <FormError error={addPhoto.error} />
           </>
         )
       }
@@ -98,111 +109,67 @@ export function GoodsWork({ goods, details }: { goods: CompanyGoodsFile; details
       </div>
       {goods.description && <p className="text-lg wrap-anywhere">{goods.description}</p>}
       <PhotoStrip photos={photos} label="صور البضاعة" />
-      {keepsPhotos && (
-        <AddPhoto
-          path={`/company-goods/${id}/photos`}
-          label={photos.length === 0 ? "صوّرها" : "أضف صورة"}
-          hint={photos.length === 0 ? "لا يُقترح بيعها ولا إتلافها قبل صورتها" : undefined}
-        />
+      {takesPhotos && photos.length > 0 && (
+        <div>
+          <FilePick
+            label="أضف صورة"
+            name="أضف صورة"
+            accept={PHOTO_TYPES.join()}
+            busy={addPhoto.isPending}
+            onPick={(file) => addPhoto.mutate({ file, isRecord: false })}
+          />
+        </div>
       )}
       {waitsFor && <Notice tone="warn">لا تُباع ولا تُتلف الآن: {waitsFor}.</Notice>}
       <Lines items={placeLines(goods)} />
-      {decision && <DecisionLines decision={decision} />}
-      {keepsPhotos && isDestroying && (
-        <AddPhoto
-          path={`/company-goods/${id}/photos?record=true`}
-          label="صوّر محضر الإتلاف"
-          hint="نزّل ملف البضاعة واطبعه، ووقّعه، ثم صوّره"
-        />
-      )}
+      {decision && <DecisionLines goods={goods} decision={decision} />}
       {decision?.soldFor && (
         <div>
           <DownloadButton name="goods-sale" filters={{ id }} label="وصل المشتري" />
         </div>
       )}
+      {needed && <Notice tone="neutral">{needed.hint}</Notice>}
       {details}
       {asked && <GoodsStepDialog step={asked} goods={goods} onClose={() => setAsked(undefined)} />}
     </WorkPanel>
   );
 }
 
-function AddPhoto({
-  path,
-  label,
-  hint,
-}: {
-  path: string;
-  label: string;
-  hint?: string | undefined;
-}) {
-  const save = useSave((file: File) => api(path, { method: "POST", body: file }));
-  return (
-    <div className="grid justify-items-start gap-2">
-      <FilePick
-        label={label}
-        name={label}
-        accept={PHOTO_TYPES.join()}
-        busy={save.isPending}
-        onPick={(file) => save.mutate(file)}
-      />
-      {hint && <p className="text-sm text-muted">{hint}</p>}
-      <FormError error={save.error} />
-    </div>
-  );
+/** بلا صورة لا يُقترح شيء، ولا يُسجَّل إتلاف. فالصورة هي الخطوة التالية */
+function neededPhoto({ steps, photos, decision }: CompanyGoodsFile) {
+  if (photos.length === 0) {
+    return { step: "propose", label: "صوّرها", hint: "لا يُقترح بيعها ولا إتلافها قبل صورتها." };
+  }
+  if (steps.includes("destroy") && decision?.recordPhotos.length === 0) {
+    return {
+      step: "destroy",
+      label: "صوّر محضر الإتلاف",
+      hint: "نزّل ملف البضاعة واطبعه، ووقّعه، ثم صوّره.",
+    };
+  }
+  return undefined;
+}
+
+/** الموافقة على مال، فالزر يقول على ماذا */
+function labelOf(step: GoodsStep, { decision }: CompanyGoodsFile): string {
+  if (step !== "approve" || !decision) return GOODS_STEPS[step];
+  return decision.action === "sell"
+    ? `وافق على بيعها بـ${formatNumber(decision.price ?? 0)}`
+    : "وافق على إتلافها";
 }
 
 function placeLines(goods: CompanyGoodsFile): [string, string][] {
-  const { status, storeName, keeperName, carrierName, arriveBy, storedAt, freeAt } = goods;
+  const { status, storeName, keeperName, carrierName, arriveBy, storedAt, freeAt, waitsFor } =
+    goods;
   const lines: [string, string][] = [];
   if (storeName) lines.push(["المخزن", storeName]);
   if (keeperName) lines.push(["بعهدة", keeperName]);
   if (carrierName) lines.push(["شركة التوصيل", carrierName]);
   if (status === "awaited" && arriveBy) lines.push(["تصل قبل", formatDate(arriveBy)]);
   if (storedAt) lines.push(["في المخزن منذ", formatMoment(storedAt)]);
-  if (status === "stored" && freeAt) lines.push(["يمكن بيعها من", formatDate(freeAt)]);
-  return lines;
-}
-
-/** القرار كما كُتب، مع أسعاره ومن وافق ومن نفذ */
-function DecisionLines({ decision }: { decision: GoodsDecision }) {
-  const { action, status, note, recordPhotos } = decision;
-  return (
-    <section className="grid gap-3 rounded-panel bg-sand p-4">
-      <h3 className="font-semibold">
-        {GOODS_ACTIONS[action]}، {GOODS_DECISION_STATUSES[status]}
-      </h3>
-      <p className="wrap-anywhere">{note}</p>
-      <Lines items={linesOf(decision)} />
-      <PhotoStrip photos={recordPhotos} label="محضر الإتلاف" isPaper />
-    </section>
-  );
-}
-
-function linesOf(decision: GoodsDecision): [string, string][] {
-  const { action, price, quotes, approvedBy, neededPeople, status } = decision;
-  const { buyerName, buyerPhone, soldFor, doneByName, doneAt, witnessedByName } = decision;
-  const lines: [string, string][] = [];
-  if (action === "sell" && price !== null) {
-    lines.push(["السعر", formatNumber(price)]);
-    lines.push(["أسعار السوق", quotes.map(formatNumber).join("، ")]);
-  }
-  lines.push(["حالتها", decision.isIntact ? "سليمة" : "متضررة"]);
-  if (decision.isPerishable) lines.push(["تفسد", "نعم، فلا تنتظر"]);
-  lines.push(["اقترحه", `${decision.proposedByName}، ${formatMoment(decision.proposedAt)}`]);
-  if (approvedBy.length > 0) lines.push(["وافق", approvedBy.join("، ")]);
-  if (status === "waiting" && neededPeople > approvedBy.length) {
-    lines.push(["يوافق عليه", neededPeople > 1 ? "شخصان في الإدارة العامة" : "الإدارة العامة"]);
-  }
-  if (soldFor !== null) lines.push(["بيعت بـ", formatNumber(soldFor)]);
-  if (buyerName) lines.push(["المشتري", `${buyerName}، ${buyerPhone ?? ""}`]);
-  if (doneByName && doneAt) {
-    lines.push([
-      action === "sell" ? "استلم ثمنها" : "أتلفها",
-      `${doneByName}، ${formatMoment(doneAt)}`,
-    ]);
-  }
-  if (action === "destroy" && doneByName) {
-    lines.push(["شهد عليه", witnessedByName ?? "ينتظر شخصاً من خارج الفرع"]);
+  if (status === "stored" && freeAt && !waitsFor) {
+    const isFree = Date.parse(freeAt) <= Date.now();
+    lines.push(["يمكن بيعها", isFree ? "الآن" : `من ${formatDate(freeAt)}`]);
   }
   return lines;
 }
