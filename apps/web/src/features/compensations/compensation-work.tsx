@@ -80,6 +80,7 @@ export function CompensationWork({ compensation }: { compensation: Compensation 
   );
   return (
     <WorkPanel
+      readFirst
       actions={
         first && (
           <>

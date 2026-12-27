@@ -21,6 +21,7 @@ export function EarlyPayWork({ item }: { item: EarlyPay }) {
   const merchant = useQuery(merchantEarlyPayQuery(item.merchantId)).data;
   return (
     <WorkPanel
+      readFirst
       actions={
         item.actions.length > 0 && (
           <Decisions item={item} isSuitable={merchant?.suggestion.verdict === "suitable"} />
@@ -84,7 +85,7 @@ function Decisions({ item, isSuitable }: { item: EarlyPay; isSuitable: boolean }
           variant={isSuitable ? "gold" : "primary"}
           onClick={() => setAsked("approve")}
         >
-          وافق
+          وافق على {formatNumber(item.ceiling)}
         </Button>
       )}
       {has("resume") && (

@@ -127,7 +127,7 @@ export function WorkPanel({
   head?: ReactNode;
   actions?: ReactNode;
   more?: ReactNode;
-  /** قرار على شخص: تبقى الأزرار في آخر البطاقة، فيُقرأ كل شيء قبلها */
+  /** موافقة على مال أو قرار على شخص: الأزرار آخر البطاقة لا ثابتة، فيُقرأ كل شيء قبلها */
   readFirst?: boolean;
   children: ReactNode;
 }) {

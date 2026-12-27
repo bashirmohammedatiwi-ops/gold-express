@@ -17,7 +17,7 @@ export function AdvanceWork({ item }: { item: Advance }) {
   const isUndecided = item.status === "requested" || item.status === "approved";
   const { main, more, dialog } = useAdvanceDecisions(item);
   return (
-    <WorkPanel actions={main} more={more}>
+    <WorkPanel readFirst actions={main} more={more}>
       <BigAmount
         label={
           <Link href={`/merchants/${item.merchantId}/money`} className={textLink}>

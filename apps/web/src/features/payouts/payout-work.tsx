@@ -40,6 +40,7 @@ export function PayoutWork({ id, onDone }: { id: number; onDone: () => void }) {
   }
   return (
     <WorkPanel
+      readFirst
       head={
         <div className="flex flex-wrap items-start justify-between gap-3">
           <BigAmount
