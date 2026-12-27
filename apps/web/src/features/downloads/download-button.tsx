@@ -34,21 +34,23 @@ export interface DownloadProps {
   filters?: Record<string, string | number | null | undefined>;
   /** فيها هواتف زبائن، ومن له الصلاحية يستطيع طلبها كاملة */
   hasPhones?: boolean;
+  /** اسمه إذا كان في الشاشة ملف غير ملفها */
+  label?: string;
 }
 
 /** زر التنزيل الواحد، في المكان نفسه من كل شاشة */
-export function DownloadButton({ name, filters = {}, hasPhones = false }: DownloadProps) {
+export function DownloadButton({ name, filters = {}, hasPhones = false, label }: DownloadProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button
         variant="secondary"
-        aria-label="تنزيل Excel أو PDF"
+        aria-label={label ?? "تنزيل Excel أو PDF"}
         onClick={() => setOpen(true)}
-        className="max-lg:w-11 max-lg:px-0!"
+        className={label ? "" : "max-lg:w-11 max-lg:px-0!"}
       >
         <Download aria-hidden className="size-5" />
-        <span className="max-lg:hidden">تنزيل</span>
+        <span className={label ? "" : "max-lg:hidden"}>{label ?? "تنزيل"}</span>
       </Button>
       {open && (
         <DownloadDialog
@@ -67,7 +69,7 @@ function DownloadDialog({
   filters,
   hasPhones,
   onClose,
-}: Required<DownloadProps> & { onClose: () => void }) {
+}: Required<Omit<DownloadProps, "label">> & { onClose: () => void }) {
   const me = useMe();
   const client = useQueryClient();
   const [queuedId, setQueuedId] = useState<number>();

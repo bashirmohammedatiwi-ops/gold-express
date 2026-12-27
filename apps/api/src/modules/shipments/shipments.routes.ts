@@ -16,6 +16,7 @@ import {
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
 import { OperationsService } from "./operations.service.ts";
+import { paperListExport } from "./paper-list.ts";
 import { ShipmentReader } from "./shipment-reader.service.ts";
 import { ShipmentWriter } from "./shipment-writer.service.ts";
 import { shipmentExports } from "./shipments.exports.ts";
@@ -27,6 +28,7 @@ export const shipmentsModule: Module = {
     const writer = new ShipmentWriter(db, events);
     const operations = new OperationsService(db, events);
     shipmentExports(app, exporter, reader);
+    paperListExport(app, exporter, db);
 
     app.get(
       "/api/shipments",

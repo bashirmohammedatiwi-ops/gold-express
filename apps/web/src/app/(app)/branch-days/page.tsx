@@ -1,12 +1,13 @@
 "use client";
 
-import { type BranchDay, DAY_SUM_LABELS, type DaySums } from "@dahab/shared";
+import { type BranchDay, can, DAY_SUM_LABELS, type DaySums } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import { Lines, ListState, LoadMore, More, Panel, PanelTitle } from "@/components/ui";
 import { DayClose } from "@/features/cash/day-close";
 import { MoneyTabs } from "@/features/cash/money-tabs";
+import { PaperList } from "@/features/cash/paper-list";
 import { useFilters } from "@/lib/filters";
 import { formatDate, formatMoment, formatNumber } from "@/lib/format";
 import { branchDaysQuery } from "@/lib/money-queries";
@@ -33,6 +34,7 @@ export default function BranchDaysPage() {
       }
     >
       {branchId !== null && <DayClose branchId={branchId} />}
+      {branchId !== null && can(me, "shipments.read") && <PaperList branchId={branchId} />}
       <Panel>
         <PanelTitle>أيام أُقفلت</PanelTitle>
         <div className="divide-y divide-line px-5 pb-2">
