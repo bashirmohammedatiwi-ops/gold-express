@@ -24,11 +24,12 @@ mixin _Urgent<T extends ConsumerStatefulWidget> on ConsumerState<T>, Submitting<
 
   void back() => context.go('/help');
 
-  Widget sendButton(String label) => AppButton(
+  Widget sendButton(String label, {ButtonKind kind = ButtonKind.gold}) => AppButton(
     label,
+    kind: kind,
     icon: LucideIcons.mapPin,
     isBusy: isBusy,
-    onPressed: () => submit(() => ref.read(reporterProvider).send(kind)),
+    onPressed: () => submit(() => ref.read(reporterProvider).send(this.kind)),
   );
 
   Widget? get callBranch => switch (day?.server.branchPhone) {
@@ -49,28 +50,36 @@ class _DangerScreenState extends ConsumerState<DangerScreen> with Submitting, _U
   CourierReportKind get kind => CourierReportKind.danger;
 
   @override
-  Widget build(BuildContext context) => AppScreen(
-    title: 'ابتعد عن الخطر أولاً',
-    isAlarm: true,
-    onBack: back,
-    below: Text(
-      'لا تدافع عن النقد أو الشحنات. إذا كنت مصاباً اتصل بالإسعاف قبل كل شيء.',
-      style: Texts.body.copyWith(fontSize: 18, color: Palette.onHero),
-    ),
-    children: [
-      if (day?.server.emergencyPhone case final phone?)
-        CallButton('اتصل بالإسعاف $phone', phone, kind: ButtonKind.danger),
-      if (!isWaiting) sendButton('أرسل موقعي للفرع الآن'),
-      ?callBranch,
-      ?failureNotice,
-      for (final report in reports) ReportCard(report),
-      if (reports.isEmpty)
-        Text(
-          'لا تكمل دربك حتى يكلمك أحدهم.',
-          style: Texts.body.copyWith(color: context.palette.muted),
-        ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final ambulance = day?.server.emergencyPhone;
+    return AppScreen(
+      title: 'ابتعد عن الخطر أولاً',
+      isAlarm: true,
+      onBack: back,
+      below: Text(
+        'لا تدافع عن النقد أو الشحنات. إذا كنت مصاباً اتصل بالإسعاف قبل كل شيء.',
+        style: Texts.body.copyWith(fontSize: 18, color: Palette.onHero),
+      ),
+      children: [
+        // حياته قبل كل شيء، فالذهبي للإسعاف متى كان رقمه معروفاً
+        if (ambulance != null)
+          CallButton('اتصل بالإسعاف $ambulance', ambulance, kind: ButtonKind.gold),
+        if (!isWaiting)
+          sendButton(
+            'أرسل موقعي للفرع الآن',
+            kind: ambulance == null ? ButtonKind.gold : ButtonKind.brand,
+          ),
+        ?callBranch,
+        ?failureNotice,
+        for (final report in reports) ReportCard(report),
+        if (reports.isEmpty)
+          Text(
+            'لا تكمل دربك حتى يكلمك أحدهم.',
+            style: Texts.body.copyWith(color: context.palette.muted),
+          ),
+      ],
+    );
+  }
 }
 
 class BrokenVehicleScreen extends ConsumerStatefulWidget {
