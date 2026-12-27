@@ -3,7 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { ApiEvent, ApiEvents, ApiShipment, KeyLog, NewKey, Webhook } from "@dahab/shared";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { type ApiWorld, createApiWorld } from "../../../test/api-world.ts";
 import type { BranchWork } from "../../../test/branch-work.ts";
 import type { Tx } from "../../db/client.ts";
@@ -33,7 +33,24 @@ const shopServer = http.createServer(async (request, response) => {
 });
 const address = () => `http://localhost:${(shopServer.address() as AddressInfo).port}/hook`;
 
-const send = () => b.app.background.runNow("webhooks");
+/**
+ * الحدث لا يُقرأ وفي السيرفر كتابة أقدم منه لم تنتهِ، ولو في قاعدة أخرى: اختبارات المتصفح بجانبنا
+ * تؤخره لحظة. في العمل يصل في الدورة التالية، وهنا ننتظرها قبل أن نقرأ
+ */
+const settled = () =>
+  vi.waitFor(
+    async () => {
+      const { rows } = await b.owner.query(
+        "select coalesce(max(xact) < pg_snapshot_xmin(pg_current_snapshot()), true) as ok from api_events",
+      );
+      expect(rows[0].ok).toBe(true);
+    },
+    { timeout: 10_000, interval: 20 },
+  );
+const send = async () => {
+  await settled();
+  await b.app.background.runNow("webhooks");
+};
 const types = () => received.map(({ event }) => event.type);
 const path = (key: NewKey, rest: string) => `keys/${key.key.id}/${rest}`;
 const hook = () => a.owner.must<Webhook>("GET", path(live, "webhook"));
@@ -43,8 +60,12 @@ const passWait = () =>
     b.owner.query("update webhooks set wait_until = null"),
     b.owner.query("update webhook_deliveries set next_at = now() where status = 'waiting'"),
   ]);
-const events = async (query = "", key = live.secret) =>
+const eventsNow = async (query = "", key = live.secret) =>
   (await a.call<ApiEvents>("GET", `events${query}`, undefined, key)).body;
+const events = async (query?: string, key?: string) => {
+  await settled();
+  return eventsNow(query, key);
+};
 
 beforeAll(async () => {
   await new Promise<void>((ready) => shopServer.listen(0, "localhost", ready));
@@ -318,7 +339,7 @@ describe("القراءة بلا إشعارات", () => {
     const during = await b.db.asSystem(async (long) => {
       await tell(long, 1);
       await b.db.asSystem((tx) => tell(tx, 2));
-      return events(`?after=${start}`);
+      return eventsNow(`?after=${start}`);
     });
     expect(during.items).toEqual([]);
     const after = await events(`?after=${during.next}`);
