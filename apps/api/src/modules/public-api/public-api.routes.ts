@@ -17,7 +17,7 @@ import { PhotosService } from "../photos/photos.service.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { WebhooksService } from "../webhooks/webhooks.service.ts";
 import { createApiGuard, forLiveKeys } from "./api-guard.ts";
-import { ApiProblem, bodyOf, sendProblem } from "./api-problem.ts";
+import { ApiProblem, bodyOf } from "./api-problem.ts";
 import { approvalRoutes } from "./approval.routes.ts";
 import { caseRoutes } from "./case.routes.ts";
 import { docsRoutes } from "./docs.routes.ts";
@@ -25,11 +25,12 @@ import { eventRoutes } from "./event.routes.ts";
 import { deleteOldOrders, intakeRoutes, takeRoute } from "./intake/intake.routes.ts";
 import { IntakesService } from "./intake/intakes.service.ts";
 import { OrderTaker } from "./intake/order-taker.ts";
+import { linkScope } from "./link-scope.ts";
 import { LiveShipments } from "./live-shipments.ts";
 import { merchantRoutes } from "./merchant.routes.ts";
 import { pickupRoutes } from "./pickup.routes.ts";
 import { placeRoutes } from "./place.routes.ts";
-import { deleteOldRequests, logRequest } from "./request-log.ts";
+import { deleteOldRequests } from "./request-log.ts";
 import { shipmentRoutes } from "./shipment.routes.ts";
 import { pluginRoutes } from "./shop-plugin.ts";
 import { statementRoutes } from "./statement.routes.ts";
@@ -75,18 +76,12 @@ export const publicApiModule: Module = {
     intakeRoutes(app, new IntakesService(db, taker, links.api));
     app.register(
       async (v1: App) => {
-        v1.setErrorHandler(sendProblem);
-        acceptEmptyJson(v1);
+        linkScope(v1, db);
         v1.setNotFoundHandler((_request, reply) =>
           reply.status(404).send(bodyOf(new ApiProblem(404, "not_found"))),
         );
         timeAnswers(v1, (request, status, ms) =>
           counter.add({ accountId: request.keyAuth?.accountId ?? null, status, ms }),
-        );
-        v1.addHook("onResponse", (request, reply) =>
-          logRequest(db, request, reply).catch((error) =>
-            app.log.error(error, "api request not logged"),
-          ),
         );
         docsRoutes(v1, links.api);
         statusRoutes(v1, db);
@@ -108,12 +103,3 @@ export const publicApiModule: Module = {
     );
   },
 };
-
-/** مكتبات كثيرة ترسل نوع JSON مع كل طلب، ولو كان إلغاءً بلا جسم */
-function acceptEmptyJson(v1: App): void {
-  const parse = v1.getDefaultJsonParser("error", "error");
-  v1.removeContentTypeParser("application/json");
-  v1.addContentTypeParser("application/json", { parseAs: "string" }, (request, body, done) =>
-    body === "" ? done(null, undefined) : parse(request, body as string, done),
-  );
-}
