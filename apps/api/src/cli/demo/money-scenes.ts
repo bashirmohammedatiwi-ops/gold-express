@@ -15,6 +15,7 @@ import { ExpensesService } from "../../modules/expenses/expenses.service.ts";
 import { checkLedger } from "../../modules/ledger-checks/nightly.ts";
 import { OwnMoneyService } from "../../modules/merchant-money/own-money.service.ts";
 import { loadMember } from "../../modules/merchant-team/places.ts";
+import { OfficialFeesService } from "../../modules/official-fees/official-fees.service.ts";
 import { PayoutsService } from "../../modules/payouts/payouts.service.ts";
 import { TransfersService } from "../../modules/transfers/transfers.service.ts";
 import { WorkRulesService } from "../../modules/work-rules/work-rules.service.ts";
@@ -60,6 +61,7 @@ export async function addMoneyScenes(
   await addPayouts(scene, merchantIds);
   await setRules(scene);
   await addExpenses(scene);
+  await addOfficialFees(scene);
   await addFlag(scene);
   await addEarlyPay(scene, merchantIds);
   await addAdvances(scene, merchantIds);
@@ -166,6 +168,13 @@ async function addExpenses({ db, manager, cashier, najafId }: Scene): Promise<vo
   const refused = await spend("hospitality", 60_000, "ضيافة اجتماع التجار");
   await expenses.reject(manager, refused.id, "تُدفع من حصة الشهر القادم", META);
   await spend("fuel", 75_000, "وقود سيارة التوزيع");
+}
+
+/** أسماء وأرقام للتجربة، لا الرسوم الحقيقية */
+async function addOfficialFees({ db, admin }: Scene): Promise<void> {
+  const fees = new OfficialFeesService(db);
+  const startsOn = "2026-01-01";
+  await fees.add(admin, { name: "رسم الشحنة", kind: "per_shipment", value: 250, startsOn }, META);
 }
 
 async function addFlag({ db, manager, najafId }: Scene): Promise<void> {

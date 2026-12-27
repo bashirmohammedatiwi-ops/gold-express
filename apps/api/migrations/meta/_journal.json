@@ -645,6 +645,13 @@
       "when": 1798336661993,
       "tag": "0091_courier_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798338517130,
+      "tag": "0092_official_fees",
+      "breakpoints": true
     }
   ]
 }

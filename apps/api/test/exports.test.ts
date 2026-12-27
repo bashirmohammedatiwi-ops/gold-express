@@ -73,6 +73,7 @@ const FILES: Record<string, string> = {
   "/api/payouts": "payouts",
   "/api/payouts/{id}": "payout",
   "/api/ledger-checks": "ledger-checks",
+  "/api/official-fees": "official-fees",
   "/api/cash-line": "cash-line",
   "/api/early-pays": "early-pays",
   "/api/advances": "advances",

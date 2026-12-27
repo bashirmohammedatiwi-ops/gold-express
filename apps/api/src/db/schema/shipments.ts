@@ -299,6 +299,8 @@ export const branchDays = pgTable(
     failed: integer("failed").notNull().default(0),
     returned: integer("returned").notNull().default(0),
     collected: amount("collected").notNull().default(0),
+    /** أجور تسليم المسلّم */
+    fees: amount("fees").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.day, t.branchId] })],
 );

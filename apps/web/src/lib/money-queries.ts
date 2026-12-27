@@ -19,6 +19,7 @@ import type {
   MerchantAdvance,
   MerchantBalance,
   MerchantEarlyPay,
+  OfficialFees,
   OldCash,
   Payable,
   Payout,
@@ -153,6 +154,10 @@ export const branchDayQuery = (branchId: number) =>
   });
 export const branchDaysQuery = (filters: Filters) => listQuery<BranchDay>("branch-days", filters);
 export const expensesQuery = (filters: Filters) => listQuery<Expense>("expenses", filters);
+export const officialFeesQuery = queryOptions({
+  queryKey: ["official-fees"],
+  queryFn: () => api<OfficialFees>("/official-fees"),
+});
 export const ledgerChecksQuery = queryOptions({
   queryKey: ["ledger-checks"],
   queryFn: () => api<LedgerCheck[]>("/ledger-checks"),

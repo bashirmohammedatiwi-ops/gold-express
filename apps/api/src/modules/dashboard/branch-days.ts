@@ -12,13 +12,14 @@ interface DayChange {
   failed?: number;
   returned?: number;
   collected?: number;
+  fees?: number;
 }
 
 async function bump(tx: Tx, at: Date, branchId: number, n: DayChange): Promise<void> {
   await tx.execute(sql`select bump_branch_day(${at.toISOString()}::timestamptz, ${branchId}::int,
     ${n.created ?? 0}::int, ${n.out ?? 0}::int, ${n.delivered ?? 0}::int,
     ${n.deliveredOfOut ?? 0}::int, ${n.forced ?? 0}::int, ${n.failed ?? 0}::int,
-    ${n.returned ?? 0}::int, ${n.collected ?? 0}::bigint)`);
+    ${n.returned ?? 0}::int, ${n.collected ?? 0}::bigint, ${n.fees ?? 0}::bigint)`);
 }
 
 const known = (at: Date | null): Date => {
@@ -47,6 +48,7 @@ export async function countShipment(tx: Tx, happening: ShipmentHappening): Promi
         delivered: 1,
         forced: type === "force_deliver" ? 1 : 0,
         collected: before.codAmount,
+        fees: before.fee ?? 0,
       });
     case "correct_delivery":
     case "cancel_delivery":
@@ -56,6 +58,7 @@ export async function countShipment(tx: Tx, happening: ShipmentHappening): Promi
         delivered: -1,
         forced: before.wasForced ? -1 : 0,
         collected: -before.codAmount,
+        fees: -(before.fee ?? 0),
       });
     case "return_to_merchant":
       return bump(tx, at, branch, { returned: 1 });

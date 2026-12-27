@@ -48,6 +48,14 @@ const dayAndMonth = new Intl.DateTimeFormat(LOCALE, {
   day: "numeric",
   month: "long",
 });
+const monthAndYear = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: "UTC",
+  month: "long",
+  year: "numeric",
+});
+/** «كانون الثاني 2026». لأول يوم في الشهر */
+export const formatMonth = (firstDay: string): string => monthAndYear.format(new Date(firstDay));
+
 /** «اليوم» أو «أمس» أو «غداً»، وغيرها «27 كانون الأول». لأيام بصيغة 2026-01-31 */
 export function namedDay(on: string): string {
   if (on === isoDate()) return "اليوم";

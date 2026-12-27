@@ -40,6 +40,7 @@ const COMPANY_PAGES = {
   advances: "/advances",
   "advances-open": "/advances?view=open",
   "ledger-checks": "/ledger-checks",
+  "official-fees": "/official-fees",
   "merchant-money": "/merchants/31/money",
   "merchant-advance": "/merchants/34/money",
   account: "/account",

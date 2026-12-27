@@ -53,6 +53,12 @@ export const MONEY_TABS: readonly Tab[] = [
     needsAny: ["money.read"],
     isCompanyWide: true,
   },
+  {
+    href: "/official-fees",
+    label: "الرسوم الرسمية",
+    needsAny: ["money.read", "cash.receive"],
+    isCompanyWide: true,
+  },
 ];
 export const TEAM_TABS: readonly Tab[] = [
   { href: "/users", label: "الموظفون", needsAny: ["users.read"] },

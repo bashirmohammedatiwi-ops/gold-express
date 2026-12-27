@@ -57,6 +57,7 @@ export * from "./contracts/merchant-shipments.ts";
 export * from "./contracts/merchant-team.ts";
 export * from "./contracts/merchants.ts";
 export * from "./contracts/modules.ts";
+export * from "./contracts/official-fees.ts";
 export * from "./contracts/opening-balances.ts";
 export * from "./contracts/openings.ts";
 export * from "./contracts/organization.ts";

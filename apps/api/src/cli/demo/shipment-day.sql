@@ -180,14 +180,15 @@ order by e.at;
 -- كبر الجدول في لحظة، ولا تعرف القاعدة ذلك حتى نخبرها
 analyze shipments;
 insert into branch_days as d (day, branch_id, created, out_for_delivery, delivered,
-  delivered_of_out, failed, returned, collected)
+  delivered_of_out, failed, returned, collected, fees)
 select (e.at at time zone 'Asia/Baghdad')::date, e.branch_id,
   count(*) filter (where e.type = 'create'), count(*) filter (where e.type in ('go_out', 'start_visit')),
   count(*) filter (where e.type = 'deliver'),
   count(*) filter (where e.type in ('go_out', 'start_visit') and s.status = 'delivered' and e.at = s.listed_at),
   count(*) filter (where e.type = 'fail_attempt'),
   count(*) filter (where e.type = 'return_to_merchant'),
-  coalesce(sum(s.cod_amount) filter (where e.type = 'deliver'), 0)
+  coalesce(sum(s.cod_amount) filter (where e.type = 'deliver'), 0),
+  coalesce(sum(s.fee) filter (where e.type = 'deliver'), 0)
 from demo_events e join shipments s on s.id = e.shipment_id
 group by 1, 2
 on conflict (day, branch_id) do update set
@@ -196,4 +197,4 @@ on conflict (day, branch_id) do update set
   delivered = d.delivered + excluded.delivered,
   delivered_of_out = d.delivered_of_out + excluded.delivered_of_out,
   failed = d.failed + excluded.failed, returned = d.returned + excluded.returned,
-  collected = d.collected + excluded.collected;
+  collected = d.collected + excluded.collected, fees = d.fees + excluded.fees;
