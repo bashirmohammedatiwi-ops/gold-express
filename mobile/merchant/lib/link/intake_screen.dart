@@ -140,9 +140,14 @@ class _IntakeScreenState extends ConsumerState<IntakeScreen> with Submitting {
       LineRow(
         title: 'رابط جديد',
         note: 'إذا ضاع الرابط أو عرفه غيرك',
+        mark: const DiamondIcon(LucideIcons.refreshCw),
         onTap: isBusy ? null : _replace,
       ),
-      LineRow(title: 'أوقف الاستقبال', onTap: isBusy ? null : _remove),
+      LineRow(
+        title: 'أوقف الاستقبال',
+        mark: const DiamondIcon(LucideIcons.ban, tone: Tone.bad),
+        onTap: isBusy ? null : _remove,
+      ),
     ]);
     if (intake.lastAt == null) {
       return [

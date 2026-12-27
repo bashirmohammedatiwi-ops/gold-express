@@ -16,7 +16,7 @@ test("نظام لا يعرف واجهتنا: رابط، ثم طلب، ثم مط�
 }) => {
   const owner = await Phone.signedIn(browser, OWNER);
   await owner.tap("حسابي");
-  await owner.tap(/الربط مع أنظمتك/);
+  await owner.tap(/ربط متجرك/);
   await owner.tap("مفتاح جديد");
   await owner.write("اسمه", "نظام المبيعات");
   await owner.tap("إعدادات أخرى");

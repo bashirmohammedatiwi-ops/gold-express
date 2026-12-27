@@ -214,7 +214,7 @@ void main() {
     await tester.tap(find.byTooltip('حسابي'));
     await tester.pumpAndSettle();
     expect(find.text('يُنقل إلى رقم آخر في فرعك، ومعك هويتك'), findsOneWidget);
-    await tap(tester, 'الربط مع أنظمتك');
+    await tap(tester, 'ربط متجرك');
     await tap(tester, 'مفتاح جديد');
     expect(find.textContaining('مفاتيح تجريبية فقط'), findsOneWidget);
     expect(find.text('حقيقي'), findsNothing);

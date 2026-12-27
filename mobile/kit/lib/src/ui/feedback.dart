@@ -9,7 +9,20 @@ import 'diamond.dart';
 import 'ground.dart';
 import 'theme.dart';
 
-enum Tone { neutral, good, warn, bad }
+enum Tone {
+  neutral,
+  good,
+  warn,
+  bad;
+
+  /// أرضيته، وما يُكتب عليها
+  (Color, Color) colors(Palette palette) => switch (this) {
+    neutral => (palette.tint, palette.link),
+    good => (palette.goodWash, palette.good),
+    warn => (palette.goldWash, palette.goldText),
+    bad => (palette.badWash, palette.bad),
+  };
+}
 
 /// معيّن الحالة الصغير. بجانبه دائماً نص يقول الحالة نفسها
 class Dot extends StatelessWidget {
@@ -45,10 +58,7 @@ class Notice extends StatelessWidget {
     final palette = context.palette;
     final (fill, color) = switch (tone) {
       Tone.neutral when Ground.of(context).isBlue => (Ground.veil, Palette.onHero),
-      Tone.neutral => (palette.tint, palette.link),
-      Tone.good => (palette.goodWash, palette.good),
-      Tone.warn => (palette.goldWash, palette.goldText),
-      Tone.bad => (palette.badWash, palette.bad),
+      _ => tone.colors(palette),
     };
     return Semantics(
       liveRegion: tone == Tone.bad,

@@ -8,7 +8,7 @@ import 'link_data.dart';
 import 'partner_cards.dart';
 import 'replace_sheet.dart';
 import 'secret_screen.dart';
-import 'webhook_card.dart';
+import 'webhook_screen.dart';
 
 class KeyScreen extends ConsumerWidget {
   const KeyScreen(this.id, {super.key});
@@ -35,7 +35,7 @@ class KeyScreen extends ConsumerWidget {
 }
 
 /// ما ينتظر أن ينسخه صاحبه قبل أن يعود إلى المفتاح
-typedef _Secret = ({String title, String value, String use});
+typedef _Secret = ({String value, String use});
 
 class _KeyFile extends ConsumerStatefulWidget {
   const _KeyFile(this.item, {required this.guideUrl});
@@ -62,9 +62,9 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
   });
 
   Future<void> _resume() async {
-    if (!await submit(() => ref.read(apiProvider).post(_path('resume'))) || !mounted) return;
-    ref.invalidate(keysProvider);
-    showToast(context, 'عاد المفتاح للعمل');
+    if (await submit(() => ref.read(apiProvider).post(_path('resume')))) {
+      ref.invalidate(keysProvider);
+    }
   }
 
   Future<void> _replace() async {
@@ -85,7 +85,6 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
       if (!mounted) return;
       setState(
         () => _secret = (
-          title: 'المفتاح الجديد',
           value: made.secret,
           use: isExposed
               ? 'ضعه في نظامك الآن. القديم انتهى، ونظامك متوقف حتى تضعه.'
@@ -96,9 +95,9 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
   );
 
   Future<void> _endOld() async {
-    if (!await submit(() => ref.read(apiProvider).post(_path('end-old'))) || !mounted) return;
-    ref.invalidate(keysProvider);
-    showToast(context, 'انتهى المفتاح القديم');
+    if (await submit(() => ref.read(apiProvider).post(_path('end-old')))) {
+      ref.invalidate(keysProvider);
+    }
   }
 
   Future<void> _stop() async {
@@ -118,12 +117,17 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
   Widget build(BuildContext context) {
     if (_secret case final secret?) {
       return SecretScreen(
-        title: secret.title,
+        title: 'المفتاح الجديد',
         secret: secret.value,
         use: secret.use,
         onDone: () => setState(() => _secret = null),
       );
     }
+    // تجربة سبقت هذا العنوان لم يصله منها شيء
+    ref.listen(webhookProvider(_item.id), (before, now) {
+      if (before?.value?.url != now.value?.url) setState(() => _tried = null);
+    });
+    final webhook = ref.watch(webhookProvider(_item.id)).value;
     final isPaused = _item.pausedAt != null;
     return AppScreen(
       title: _item.name,
@@ -151,39 +155,38 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
             'أرسل أكثر من المعتاد بكثير، فأوقفناه حتى تتأكد. إذا لم تكن أنت، بدّله واختر «عرفه غيري»، أو أوقفه.',
             tone: Tone.bad,
           ),
-        if (_tried case final number?) _Tried(number, keyId: _item.id),
+        if (_tried case final number?) _Tried(number, keyId: _item.id, hasAddress: webhook != null),
         _about(),
         ?failureNotice,
-        WebhookCard(
-          _item.id,
-          onSecret: (secret) => setState(() {
-            // تجربة سبقت هذا العنوان لم يصله منها شيء
-            _tried = null;
-            _secret = (
-              title: 'سر التوقيع',
-              value: secret,
-              use: 'يتأكد به نظامك أن الإشعار منا. طريقته في دليل المبرمج.',
-            );
-          }),
-        ),
-        if (_item.work == KeyWork.store)
-          AppCard.rows([
+        AppCard.rows([
+          _webhook(webhook),
+          if (_item.work == KeyWork.store)
             LineRow(
               title: 'نظامك لا يعرف واجهتنا؟',
               note: 'خذ رابطاً يرسل إليه طلباته، بلا مبرمج',
-              mark: const Icon(LucideIcons.inbox),
+              mark: const DiamondIcon(LucideIcons.link),
               onTap: () => context.go('/account/link/${_item.id}/intake'),
             ),
-          ]),
-        AppCard.rows([
+          LineRow(
+            title: 'السجل',
+            note: 'ما أرسله نظامك وما أرسلناه إليه',
+            mark: const DiamondIcon(LucideIcons.history),
+            onTap: () => context.go('/account/link/${_item.id}/log'),
+          ),
           LineRow(
             title: 'بدّل المفتاح',
             note: 'بمفتاح جديد له العمل نفسه',
+            mark: const DiamondIcon(LucideIcons.refreshCw),
             onTap: isBusy ? null : _replace,
           ),
-          LineRow(title: 'أوقفه نهائياً', onTap: isBusy ? null : _stop),
           GuideRow(widget.guideUrl),
         ]),
+        AppButton(
+          'أوقفه نهائياً',
+          icon: LucideIcons.ban,
+          kind: ButtonKind.danger,
+          onPressed: isBusy ? null : _stop,
+        ),
       ],
     );
   }
@@ -221,25 +224,26 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
         LineRow(label: 'متاجره', title: stores.map((store) => store.name).join('، ')),
       if (_item.addresses.isNotEmpty)
         LineRow(label: 'يعمل من هذه العناوين فقط', title: _item.addresses.join('، ')),
-      LineRow(
-        title: 'السجل',
-        note: 'ما أرسله نظامك وما أرسلناه إليه',
-        mark: const Icon(LucideIcons.history),
-        onTap: () => context.go('/account/link/${_item.id}/log'),
-      ),
     ]);
   }
+
+  Widget _webhook(Webhook? webhook) => LineRow(
+    title: webhook == null ? 'أضف عنوان الإشعارات' : 'الإشعارات',
+    note: webhook?.state.label ?? 'يصل سيرفرك كل تغيير لحظة حدوثه',
+    mark: DiamondIcon(LucideIcons.webhook, tone: webhook?.state.tone ?? Tone.warn),
+    onTap: () => context.go('/account/link/${_item.id}/webhook'),
+  );
 }
 
 /// ما فعلته «جرّب الآن»، وأين يُرى أثره
-class _Tried extends ConsumerWidget {
-  const _Tried(this.number, {required this.keyId});
+class _Tried extends StatelessWidget {
+  const _Tried(this.number, {required this.keyId, required this.hasAddress});
   final String number;
   final int keyId;
+  final bool hasAddress;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final hasAddress = ref.watch(webhookProvider(keyId)).value != null;
+  Widget build(BuildContext context) {
     return AppCard(
       tone: CardTone.good,
       children: [
@@ -277,7 +281,7 @@ class _StopQuestion extends StatelessWidget {
         kind: ButtonKind.danger,
         onPressed: () => Navigator.pop(context, true),
       ),
-      AppButton('إلغاء', kind: ButtonKind.quiet, onPressed: () => Navigator.pop(context, false)),
+      AppButton('رجوع', kind: ButtonKind.plain, onPressed: () => Navigator.pop(context, false)),
     ],
   );
 }

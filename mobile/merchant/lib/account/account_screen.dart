@@ -8,7 +8,6 @@ import '../session/place_screen.dart';
 import '../session/sign_out.dart';
 import '../tabs.dart';
 import '../team/work_text.dart';
-import 'new_phone_sheet.dart';
 
 /// حسابي: من أنا، وما أستطيع، وفريقي
 class AccountScreen extends ConsumerWidget {
@@ -21,6 +20,37 @@ class AccountScreen extends ConsumerWidget {
     final now = ref.watch(nowProvider);
     final isFromApp = ref.watch(codeSourceProvider).value == CodeSource.app;
     final hasOtherPlaces = me.places.length + me.invites.length > 1;
+    final movesPhone = now.can(MemberPower.accountOwn) && !isFromApp;
+    final sections = [
+      if (now.can(MemberPower.teamManage))
+        ChoiceTile(
+          'فريقي',
+          note: 'لكل موظف عمله',
+          icon: LucideIcons.users,
+          onTap: () => context.go('/account/team'),
+        ),
+      if (now.can(MemberPower.accountOwn)) ...[
+        ChoiceTile(
+          'قواعد متجري',
+          note: 'السعر، والفتح، ومن يستلم مالك',
+          icon: LucideIcons.slidersHorizontal,
+          onTap: () => context.go('/account/rules'),
+        ),
+        ChoiceTile(
+          'ربط متجرك',
+          note: 'يرسل شحناته وحده',
+          icon: LucideIcons.plug,
+          onTap: () => context.go('/account/link'),
+        ),
+      ],
+      if (now.can(MemberPower.shipmentsHandover))
+        ChoiceTile(
+          'الاستلام والتسليم',
+          note: 'ما أخذه المندوب، ورواجعك',
+          icon: LucideIcons.history,
+          onTap: () => context.push('/handovers'),
+        ),
+    ];
     return AppScreen(
       title: now.fullName,
       subtitle: now.job == MemberJob.owner
@@ -28,58 +58,30 @@ class AccountScreen extends ConsumerWidget {
           : '${now.job.label} عند ${now.merchantName}',
       onBack: Section.home.isFor(now) ? () => context.go(Section.home.path) : null,
       children: [
+        if (sections.isNotEmpty) TileGrid(sections),
         AppCard.rows([
-          if (now.can(MemberPower.accountOwn) && !isFromApp)
-            LineRow(
-              label: 'هاتفك',
-              title: formatPhone(me.phone),
-              note: 'انقل حسابك إلى رقم آخر',
-              onTap: () =>
-                  showSheet<void>(context, title: 'رقم جديد لحسابك', child: const NewPhoneSheet()),
-            )
-          else
-            LineRow(
-              label: 'هاتفك',
-              title: formatPhone(me.phone),
-              note: now.job == MemberJob.owner && isFromApp
-                  ? 'يُنقل إلى رقم آخر في فرعك، ومعك هويتك'
-                  : null,
-            ),
+          LineRow(
+            label: 'هاتفك',
+            title: formatPhone(me.phone),
+            note: movesPhone
+                ? 'انقل حسابك إلى رقم آخر'
+                : now.job == MemberJob.owner && isFromApp
+                ? 'يُنقل إلى رقم آخر في فرعك، ومعك هويتك'
+                : null,
+            mark: const DiamondIcon(LucideIcons.smartphone),
+            onTap: movesPhone ? () => context.go('/account/phone') : null,
+          ),
           if (now.job != MemberJob.owner)
-            LineRow(label: 'متاجرك', title: storesText(now.allStores, now.stores)),
-          if (now.can(MemberPower.teamManage))
             LineRow(
-              title: 'فريقي',
-              note: 'أضف موظفيك، ولكل واحد عمله',
-              mark: const Icon(LucideIcons.users),
-              onTap: () => context.go('/account/team'),
-            ),
-          if (now.can(MemberPower.accountOwn))
-            LineRow(
-              title: 'قواعد متجري',
-              note: 'السعر، والفتح، ومن يستلم مالك',
-              mark: const Icon(LucideIcons.listChecks),
-              onTap: () => context.go('/account/rules'),
-            ),
-          if (now.can(MemberPower.accountOwn))
-            LineRow(
-              title: 'الربط مع أنظمتك',
-              note: 'متجرك الإلكتروني يرسل الشحنات وحده',
-              mark: const Icon(LucideIcons.plug),
-              onTap: () => context.go('/account/link'),
-            ),
-          if (now.can(MemberPower.shipmentsHandover))
-            LineRow(
-              title: 'الاستلام والتسليم',
-              note: 'ما أخذه المندوب، والرواجع التي وصلتك',
-              mark: const Icon(LucideIcons.history),
-              onTap: () => context.push('/handovers'),
+              label: 'متاجرك',
+              title: storesText(now.allStores, now.stores),
+              mark: const DiamondIcon(LucideIcons.store),
             ),
           if (hasOtherPlaces)
             LineRow(
               title: 'بدّل مكان العمل',
               note: 'لك أكثر من مكان',
-              mark: const Icon(LucideIcons.store),
+              mark: const DiamondIcon(LucideIcons.arrowLeftRight),
               onTap: () => showSheet<void>(
                 context,
                 title: 'أين تعمل الآن؟',

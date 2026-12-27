@@ -111,7 +111,7 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
 
   void _pickJob() => showSheet<void>(
     context,
-    title: 'غيّر العمل',
+    title: 'ما عمل $_first؟',
     child: JobChoice(
       jobs: widget.team.jobs,
       chosen: _member.job,
@@ -160,7 +160,7 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
         _member.state == TeamMemberState.invited || _member.state == TeamMemberState.inviteEnded;
     return AppScreen(
       title: _member.fullName,
-      subtitle: _member.phone,
+      subtitle: '${_member.job.label}، ${formatPhone(_member.phone)}',
       onBack: () => context.go('/account/team'),
       onRefresh: () => ref.refresh(teamProvider.future),
       footer: [
@@ -199,16 +199,16 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
           ),
           if (!isStopped) ...[
             LineRow(
-              label: 'العمل',
-              title: _member.job.label,
-              aside: const Icon(LucideIcons.pencil, size: 21),
+              title: 'غيّر العمل',
+              note: _member.job.label,
+              mark: const DiamondIcon(LucideIcons.briefcase),
               onTap: _pickJob,
             ),
             if (widget.team.stores.length > 1 && !_member.allStores)
               LineRow(
-                label: 'المتجر',
-                title: storesText(false, _member.stores),
-                aside: const Icon(LucideIcons.pencil, size: 21),
+                title: 'غيّر متاجره',
+                note: storesText(false, _member.stores),
+                mark: const DiamondIcon(LucideIcons.store),
                 onTap: _pickStores,
               ),
           ],
@@ -216,10 +216,15 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
             LineRow(
               title: 'أعطه كلمة جديدة',
               note: isWaiting ? 'ومعها دعوة ليوم آخر' : 'إذا نسي كلمته. ويخرج من أجهزته',
+              mark: const DiamondIcon(LucideIcons.keyRound),
               onTap: isBusy ? null : _givePassword,
             ),
           if (isOwner)
-            LineRow(title: 'ما فعله', onTap: () => context.go('/account/team/${_member.id}/log')),
+            LineRow(
+              title: 'ما فعله',
+              mark: const DiamondIcon(LucideIcons.history),
+              onTap: () => context.go('/account/team/${_member.id}/log'),
+            ),
         ]),
         ?failureNotice,
         if (!isStopped) CanAndCannot(can: _member.canText, cannot: _member.cannotText),

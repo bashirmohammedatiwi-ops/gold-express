@@ -32,7 +32,8 @@ class SecretScreen extends StatelessWidget {
     canPop: false,
     child: AppScreen(
       title: title,
-      subtitle: 'يظهر الآن فقط',
+      subtitle: 'انسخه الآن، فلا نعرضه مرة ثانية',
+      isBlue: true,
       footer: [
         AppButton(
           'انسخه',
@@ -43,14 +44,19 @@ class SecretScreen extends StatelessWidget {
         AppButton('حفظته', kind: ButtonKind.quiet, onPressed: onDone),
       ],
       children: [
-        AppCard(
+        Ticket(
+          stub: Text(use),
           children: [
-            Text(secret, textDirection: TextDirection.ltr, style: Texts.strong),
-            Text(use),
+            Text(
+              secret,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              style: Texts.strong.copyWith(fontSize: 18),
+            ),
           ],
         ),
         const Notice(
-          'انسخه الآن وضعه في سيرفرك. من يعرفه يعمل باسمك، فلا ترسله في مجموعة ولا تضعه في صفحة متجرك.',
+          'من يعرفه يعمل باسمك، فلا ترسله في مجموعة ولا تضعه في صفحة متجرك.',
           tone: Tone.warn,
         ),
         if (guideUrl case final guideUrl?) AppCard.rows([GuideRow(guideUrl)]),
@@ -68,7 +74,7 @@ class ShopPluginRow extends StatelessWidget {
   Widget build(BuildContext context) => LineRow(
     title: 'متجرك على WooCommerce؟',
     note: 'اربطه بنفسك بلا مبرمج. افتح الرابط من حاسبتك',
-    mark: const Icon(LucideIcons.store),
+    mark: const DiamondIcon(LucideIcons.store),
     aside: const Icon(LucideIcons.share2, size: 21),
     onTap: () => SharePlus.instance.share(ShareParams(text: '$guideUrl#woocommerce')),
   );
@@ -83,7 +89,7 @@ class GuideRow extends StatelessWidget {
   Widget build(BuildContext context) => LineRow(
     title: 'دليل المبرمج',
     note: 'أرسله إلى من يربط نظامك',
-    mark: const Icon(LucideIcons.bookOpen),
+    mark: const DiamondIcon(LucideIcons.bookOpen),
     aside: const Icon(LucideIcons.share2, size: 21),
     onTap: () => SharePlus.instance.share(ShareParams(text: url)),
   );

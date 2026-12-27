@@ -5,7 +5,7 @@ test("صاحب الحساب يربط متجره: مفتاح تجريبي، وت�
   const owner = await Phone.open(browser, UNLINKED_OWNER);
   await owner.signUp();
   await owner.tap("حسابي");
-  await owner.tap(/الربط مع أنظمتك/);
+  await owner.tap(/ربط متجرك/);
   await owner.sees("كيف تبدأ؟");
   await owner.shot("link-empty");
   await owner.tap("مفتاح جديد");
@@ -27,9 +27,11 @@ test("صاحب الحساب يربط متجره: مفتاح تجريبي، وت�
   await owner.write("العنوان من مبرمجك", "https://shop.example/dahab");
   await owner.tap("احفظ");
   await owner.sees(/^whsec_/);
+  await owner.shot("link-webhook-secret");
   await owner.tap("حفظته");
-  await expect(owner.page.getByLabel(/لم يصل شيء بعد/).first()).toBeVisible();
+  await owner.sees("جرّب الوصول");
   await owner.shot("link-webhook");
+  await owner.back();
   await owner.tap("جرّب الآن");
   await owner.tap("افتح السجل");
   await expect(owner.page.getByText(/وصلت الفرع الذي يوصلها/).first()).toBeVisible({

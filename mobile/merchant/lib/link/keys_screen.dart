@@ -15,7 +15,7 @@ class KeysScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final list = ref.watch(keysProvider);
     return AppScreen(
-      title: 'الربط مع أنظمتك',
+      title: 'ربط متجرك',
       subtitle: 'متجرك يرسل الشحنات وحده',
       onBack: () => context.go('/account'),
       onRefresh: () => ref.refresh(keysProvider.future),

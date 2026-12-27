@@ -36,7 +36,7 @@ class RulesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppScreen(
     title: 'قواعد متجري',
-    subtitle: 'فتح الطرد لكل شحنة جديدة، والباقي لكل شحناتك',
+    subtitle: 'كل جواب يُحفظ وحده',
     onBack: () => context.go('/account'),
     children: [
       Loaded(
@@ -62,7 +62,7 @@ class _QuestionsState extends ConsumerState<_Questions> with Submitting {
   static const _usual = 90;
 
   Future<void> _save({bool? allowOpen, bool? allowPartial, int? Function()? minPercent}) async {
-    final isSaved = await submit(
+    await submit(
       () => ref
           .read(rulesProvider.notifier)
           .save(
@@ -71,7 +71,6 @@ class _QuestionsState extends ConsumerState<_Questions> with Submitting {
             minPercent: minPercent == null ? widget.rules.minPercent : minPercent(),
           ),
     );
-    if (isSaved && mounted) showToast(context, 'حُفظت');
   }
 
   @override
@@ -85,7 +84,7 @@ class _QuestionsState extends ConsumerState<_Questions> with Submitting {
         AppCard.rows([
           YesNoRow(
             'يفتح الزبون الطرد قبل الدفع',
-            note: 'ويمكن تغييرها في الشحنة نفسها',
+            note: 'لكل شحنة جديدة، وتغيّره في الشحنة نفسها',
             isOn: allowOpen,
             onChange: unlessBusy((isOn) => _save(allowOpen: isOn)),
           ),
@@ -148,6 +147,17 @@ class _LeastState extends State<_Least> {
           kind: FieldKind.count,
           error: isRight ? null : 'اكتب نسبة من $leastPercent إلى $mostPercent',
           onChanged: (_) => setState(() {}),
+        ),
+        // للتقريب السريع، والخانة لمن يريد رقماً بعينه
+        Slider(
+          value: typed.clamp(leastPercent, mostPercent).toDouble(),
+          min: leastPercent.toDouble(),
+          max: mostPercent.toDouble(),
+          divisions: mostPercent - leastPercent,
+          semanticFormatterCallback: (percent) => '${percent.round()}%',
+          onChanged: widget.isBusy
+              ? null
+              : (percent) => setState(() => _field.text = '${percent.round()}'),
         ),
         if (isRight)
           Text(

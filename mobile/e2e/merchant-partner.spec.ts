@@ -14,7 +14,7 @@ test("منصة تطلب العمل باسم تاجر: يوافق برمز من �
 
   await owner.page.goto("/");
   await owner.tap("حسابي");
-  await owner.tap(/الربط مع أنظمتك/);
+  await owner.tap(/ربط متجرك/);
   await owner.tap(/منصة سوق دجلة/);
   await owner.shot("partner-screen");
   await owner.tap("اخرج منه");

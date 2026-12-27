@@ -6,6 +6,7 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   await owner.shot("login");
   await owner.signIn();
   await owner.tap("حسابي");
+  await owner.shot("account-owner");
   await owner.tap(/فريقي/);
   await owner.sees("علي ماجد");
   await owner.shot("team");
@@ -28,7 +29,7 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   await employee.sees("دعوة من أزياء ليان النجف");
   await employee.shot("invite");
   await employee.tap("أقبل وأبدأ");
-  await employee.sees("تقدر تسحب الآن");
+  await employee.sees("يبقى لك بعد هذا الطلب");
   await employee.tap("حسابي");
   await employee.sees("محاسب عند أزياء ليان النجف");
   await employee.shot("account");
@@ -38,6 +39,9 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   await owner.tap(/هدى كريم/);
   await owner.tap("صلاحيات أخرى");
   await owner.shot("member");
+  await owner.tap(/^ما فعله/);
+  await owner.shot("member-log");
+  await owner.back();
   await owner.tap("أوقف هدى الآن");
   await owner.sees("أعد هدى للعمل");
   await employee.page.reload();
@@ -95,7 +99,7 @@ test("شحنة كتبها موظف بلا إنترنت ثم أُوقف: ينشئ
 
   await owner.page.goto("/");
   await owner.tap("كلها");
-  await owner.sees(/شحنة هناء كاظم/);
+  await owner.sees(/هناء كاظم: 30,000/);
   await owner.shot("late-shipment");
   await owner.tap("أنشئها");
   await owner.sees("أُنشئت شحنة هناء كاظم");
@@ -111,9 +115,8 @@ test("صاحب الحساب ينقله إلى رقم جديد، فيخرج وي�
   await owner.write("رقمك الجديد", fresh);
   await owner.shot("account-new-phone");
   await owner.tap("أرسل رمزاً إليه");
-  await owner.write(`الرمز الذي وصل ${fresh}`, await next.nextCode());
   await owner.shot("account-new-phone-code");
-  await owner.tap("التالي");
+  await owner.writeToNext(`الرمز الذي وصل ${fresh}`, await next.nextCode());
   await owner.shot("account-new-phone-confirm");
   await owner.writeToNext("رمز التأكيد", await owner.nextCode());
   await owner.sees("كلمة السر");

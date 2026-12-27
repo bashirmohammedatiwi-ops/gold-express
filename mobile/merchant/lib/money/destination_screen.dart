@@ -20,6 +20,7 @@ class DestinationRow extends ConsumerWidget {
     return AppCard.rows([
       LineRow(
         label: 'تستلم مالك',
+        mark: const DiamondIcon(LucideIcons.handCoins),
         title: [
           payoutWay(method, money.branchName),
           if (receivers.isNotEmpty) 'باسم ${receivers.join('، أو ')}',

@@ -18,33 +18,28 @@ class CanAndCannot extends StatelessWidget {
   final String cannot;
 
   @override
-  Widget build(BuildContext context) => AppCard(
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
-      _Sentence(LucideIcons.check, 'مسموح', can, context.palette.good),
-      if (cannot.isNotEmpty) _Sentence(LucideIcons.x, 'غير مسموح', cannot, context.palette.bad),
+      _Sentence('مسموح', can, CardTone.good),
+      if (cannot.isNotEmpty) _Sentence('غير مسموح', cannot, CardTone.bad),
     ],
   );
 }
 
 class _Sentence extends StatelessWidget {
-  const _Sentence(this.icon, this.title, this.text, this.color);
-  final IconData icon;
+  const _Sentence(this.title, this.text, this.tone);
   final String title;
   final String text;
-  final Color color;
+  final CardTone tone;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => AppCard(
+    tone: tone,
+    spacing: 4,
     children: [
-      Row(
-        spacing: 10,
-        children: [
-          Icon(icon, size: 21, color: color),
-          Text(title, style: Texts.strong.copyWith(color: color)),
-        ],
-      ),
+      Text(title, style: Texts.strong),
       Text('$text.'),
     ],
   );

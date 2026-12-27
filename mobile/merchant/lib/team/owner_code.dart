@@ -90,7 +90,7 @@ class _CodeFormState extends State<_CodeForm> with Submitting {
           style: Texts.small.copyWith(color: context.palette.muted),
         ),
       ?failureNotice,
-      AppButton('أكد', kind: ButtonKind.gold, isBusy: isBusy, onPressed: _confirm),
+      AppButton('أكد', isBusy: isBusy, onPressed: _confirm),
       AppButton('رجوع', kind: ButtonKind.quiet, onPressed: () => Navigator.pop(context, false)),
     ],
   );

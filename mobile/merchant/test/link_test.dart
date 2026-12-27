@@ -50,12 +50,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> back(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('رجوع'));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> open(WidgetTester tester, FakeServer server) async {
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('حسابي'));
     await tester.pumpAndSettle();
-    await tap(tester, 'الربط مع أنظمتك');
+    await tap(tester, 'ربط متجرك');
   }
 
   testWidgets('أول مفتاح تجريبي: بلا رمز، ويظهر مرة واحدة ويُنسخ', (tester) async {
@@ -175,6 +180,8 @@ void main() {
     expect(find.text('whsec_abc'), findsOneWidget);
     await tap(tester, 'حفظته');
     expect(find.text('يعمل'), findsOneWidget);
+    expect(find.text('جرّب الوصول'), findsOneWidget);
+    await back(tester);
     await tap(tester, 'جرّب الآن');
     expect(find.text('سُلّمت الشحنة التجريبية'), findsOneWidget);
     await tap(tester, 'افتح السجل');
@@ -215,6 +222,7 @@ void main() {
     await tap(tester, 'حفظته');
     await tap(tester, 'أنهِ القديم');
     expect(find.text('أنهِ القديم'), findsNothing);
+    await tap(tester, 'الإشعارات');
     await tap(tester, 'سر جديد للتوقيع');
     await tap(tester, 'عرفه غيري');
     expect(server.lastTo('POST /keys/5/webhook/secret'), {'isExposed': true});
@@ -336,8 +344,11 @@ void main() {
     });
     await open(tester, server);
     await tap(tester, 'متجر الموقع');
+    await tap(tester, 'الإشعارات');
     expect(find.textContaining('وينتظر 40'), findsOneWidget);
-    await tap(tester, 'أعده');
+    await tap(tester, 'أعد الإشعارات');
+    expect(server.allTo('POST /keys/5/webhook/resume'), hasLength(1));
+    await back(tester);
     await tap(tester, 'أعده للعمل');
     expect(find.text('أعده للعمل'), findsNothing);
     expect(find.text('جرّب الآن'), findsNothing);
@@ -376,7 +387,7 @@ void main() {
 
     await tester.tap(find.byTooltip('حسابي'));
     await tester.pumpAndSettle();
-    await tap(tester, 'الربط مع أنظمتك');
+    await tap(tester, 'ربط متجرك');
     await tap(tester, 'سوق النجف');
     expect(find.text('بدّل المفتاح'), findsNothing);
     await tap(tester, 'اخرج منه');

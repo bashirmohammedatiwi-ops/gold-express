@@ -112,11 +112,14 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
           _Step.person => 'من هو؟',
           _Step.job => 'ما عمل $_first؟',
           _Step.stores => 'في أي متجر؟',
-          _Step.review => 'راجع وأضف',
+          _Step.review => _name.text.trim(),
           _Step.sent => 'أُضيف إلى الفريق',
         },
-        subtitle: _step == _Step.sent ? null : '$at من $last',
-        startsWithCard: _step != _Step.person,
+        subtitle: switch (_step) {
+          _Step.sent => null,
+          _Step.review => '$at من $last، ${_job!.label}',
+          _ => '$at من $last',
+        },
         onBack: () => _back(team.value),
         footer: _footer(),
         children: [
@@ -143,13 +146,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
       AppButton('التالي', onPressed: _stores.isEmpty ? null : () => _go(_Step.review)),
     ],
     _Step.review => [
-      AppButton(
-        'أضف $_first',
-        icon: LucideIcons.userPlus,
-        kind: ButtonKind.gold,
-        isBusy: isBusy,
-        onPressed: _add,
-      ),
+      AppButton('أضف $_first', icon: LucideIcons.userPlus, isBusy: isBusy, onPressed: _add),
     ],
     _Step.sent => [
       AppButton('تم', onPressed: _finish),
@@ -174,7 +171,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
         onChanged: (_) => setState(() => failure = null),
       ),
     ],
-    _Step.job => [JobChoice(jobs: team.jobs, chosen: _job, onChoose: (job) => _choose(team, job))],
+    _Step.job => [JobChoice(jobs: team.jobs, onChoose: (job) => _choose(team, job))],
     _Step.stores => [
       StoreChoice(
         stores: team.stores,
@@ -186,12 +183,13 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
       AppCard(
         spacing: 2,
         children: [
-          Text(_name.text.trim(), style: Texts.title),
-          Text('${_job!.label}، ${_chosenStores(team)}'),
-          Text(_phone.text, style: TextStyle(color: context.palette.muted)),
+          FactRow('هاتفه', formatPhone(_phone.text)),
+          FactRow('متاجره', _chosenStores(team)),
         ],
       ),
       CanAndCannot.of(_job!),
+      if (coversAccount(_job!, _job!.optional))
+        const Notice('يصل إلى مالك، فنطلب رمزك أنت قبل إضافته.'),
       ?failureNotice,
     ],
     _Step.sent => [

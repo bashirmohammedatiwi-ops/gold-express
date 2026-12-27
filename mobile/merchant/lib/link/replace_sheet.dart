@@ -14,13 +14,13 @@ Future<bool?> askIfExposed(BuildContext context, {required String what}) => show
           LineRow(
             title: 'عرفه غيري',
             note: 'ينتهي القديم الآن. يتوقف نظامك حتى تضع الجديد فيه',
-            mark: const Icon(LucideIcons.shieldAlert),
+            mark: const DiamondIcon(LucideIcons.shieldAlert, tone: Tone.bad),
             onTap: () => Navigator.pop(context, true),
           ),
           LineRow(
             title: 'تبديل عادي',
             note: 'يعمل القديم معه 24 ساعة، فلا يتوقف نظامك',
-            mark: const Icon(LucideIcons.refreshCw),
+            mark: const DiamondIcon(LucideIcons.refreshCw),
             onTap: () => Navigator.pop(context, false),
           ),
         ]),

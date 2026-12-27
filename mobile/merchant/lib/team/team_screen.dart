@@ -38,7 +38,11 @@ class TeamScreen extends ConsumerWidget {
       title: 'فريقي',
       subtitle: working == null ? null : 'يعمل الآن: $working',
       onBack: () => context.go('/account'),
-      actions: [if (now.can(MemberPower.exportsDownload)) const DownloadAction('my-team')],
+      actions: [
+        if (now.can(MemberPower.accountOwn))
+          HeaderAction(LucideIcons.history, 'من فعل ماذا', () => context.go('/account/team/log')),
+        if (now.can(MemberPower.exportsDownload)) const DownloadAction('my-team'),
+      ],
       onRefresh: () => ref.refresh(teamProvider.future),
       footer: [
         AppButton(
@@ -54,14 +58,6 @@ class TeamScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(teamProvider),
           builder: (team) => AppCard.rows([for (final member in team.members) _MemberRow(member)]),
         ),
-        if (now.can(MemberPower.accountOwn))
-          AppCard.rows([
-            LineRow(
-              title: 'من فعل ماذا',
-              note: 'كل فعل في حسابك باسم صاحبه',
-              onTap: () => context.go('/account/team/log'),
-            ),
-          ]),
       ],
     );
   }
@@ -81,8 +77,34 @@ class _MemberRow extends StatelessWidget {
       title: member.fullName,
       detail: '${member.job.label}$stores',
       note: state,
-      mark: Dot(tone),
+      mark: _Letter(member.fullName, tone),
       onTap: member.canManage ? () => context.go('/account/team/${member.id}') : null,
+    );
+  }
+}
+
+/// أول حرف من اسمه بلون حاله. والحال مكتوبة بجانبه
+class _Letter extends StatelessWidget {
+  const _Letter(this.name, this.tone);
+  final String name;
+  final Tone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    // من يعمل بلون التطبيق، فلا يلفت إلا من ينتظر أو توقف
+    final (ground, ink) = (tone == Tone.good ? Tone.neutral : tone).colors(context.palette);
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: ground, borderRadius: context.shape.control),
+        child: SizedBox.square(
+          dimension: 44,
+          child: Center(
+            child: FittedBox(
+              child: Text(name.characters.first, style: Texts.title.copyWith(color: ink)),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

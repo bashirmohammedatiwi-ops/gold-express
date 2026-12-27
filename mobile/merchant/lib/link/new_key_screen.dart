@@ -9,11 +9,7 @@ import '../team/owner_code.dart';
 import 'link_data.dart';
 import 'secret_screen.dart';
 
-const _icons = {
-  KeyWork.store: LucideIcons.store,
-  KeyWork.accounts: LucideIcons.wallet,
-  KeyWork.view: LucideIcons.eye,
-};
+const _allWorks = [KeyWork.store, KeyWork.accounts, KeyWork.view];
 
 /// مفتاح جديد: اسمه، وتجريبي أو حقيقي، وعمله. وما يطلبه القليل مطوي تحتها
 class NewKeyScreen extends ConsumerStatefulWidget {
@@ -46,7 +42,7 @@ class _NewKeyScreenState extends ConsumerState<NewKeyScreen> with Submitting {
 
   /// الشحنة التجريبية لا تدخل كشفاً ولا يُطلب فيها مبلغ آخر
   List<KeyWork> get _works => [
-    for (final work in _icons.keys)
+    for (final work in _allWorks)
       if (_isLive || work != KeyWork.accounts) work,
   ];
   List<KeyPower> get _openable => [
@@ -111,12 +107,10 @@ class _NewKeyScreenState extends ConsumerState<NewKeyScreen> with Submitting {
     return AppScreen(
       title: 'مفتاح جديد',
       onBack: () => context.go('/account/link'),
-      startsWithCard: false,
       footer: [
         AppButton(
           'أنشئ المفتاح',
           icon: LucideIcons.keyRound,
-          kind: ButtonKind.gold,
           isBusy: isBusy,
           onPressed: _isReady ? _create : null,
         ),
@@ -132,39 +126,24 @@ class _NewKeyScreenState extends ConsumerState<NewKeyScreen> with Submitting {
         if (_isLiveClosed)
           const Notice('الآن مفاتيح تجريبية فقط. الحقيقي يُفتح عندما تصل رموزنا إلى هاتفك.')
         else
-          Row(
-            spacing: 12,
-            children: [
-              for (final (mode, icon) in const [
-                (KeyMode.test, LucideIcons.flaskConical),
-                (KeyMode.live, LucideIcons.zap),
-              ])
-                Expanded(
-                  child: BigChoice(
-                    mode.label,
-                    icon: icon,
-                    isChosen: _mode == mode,
-                    onTap: () => _choose(mode: mode),
-                  ),
-                ),
-            ],
-          ),
-        Text(
-          _isLive
-              ? 'ينشئ شحنات يستلمها المندوب. نرسل رمزاً إلى هاتفك قبل إنشائه.'
-              : 'ابدأ به. شحناته لا يراها أحد عندنا، ولا تدخل حسابك.',
-        ),
-        AppCard.rows([
-          for (final work in _works)
-            LineRow(
-              title: work.label,
-              note: work.text,
-              mark: Icon(_icons[work], size: 26),
-              // المكان محجوز، فلا يتحرك النص ولا يظهر سهم فتح
-              aside: Icon(work == _work ? LucideIcons.check : null, color: context.palette.good),
-              onTap: () => _choose(work: work),
+          for (final (mode, note) in const [
+            (KeyMode.test, 'ابدأ به. شحناته لا يراها أحد عندنا، ولا تدخل حسابك'),
+            (KeyMode.live, 'شحنات يستلمها المندوب. نطلب رمزك قبل إنشائه'),
+          ])
+            ChoiceRow(
+              mode.label,
+              note: note,
+              isChosen: _mode == mode,
+              onTap: () => _choose(mode: mode),
             ),
-        ]),
+        const SectionTitle('ماذا يفعل؟'),
+        for (final work in _works)
+          ChoiceRow(
+            work.label,
+            note: work.text,
+            isChosen: work == _work,
+            onTap: () => _choose(work: work),
+          ),
         Disclosure('إعدادات أخرى', children: [_more()]),
         ?failureNotice,
       ],

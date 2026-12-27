@@ -124,7 +124,7 @@ void main() {
       'GET /team': (_) => team([member(canManage: false)]),
     });
     await openTeam(tester, server);
-    expect(find.text('من فعل ماذا'), findsNothing);
+    expect(find.byTooltip('من فعل ماذا'), findsNothing);
     await tap(tester, 'كرار عادل');
     expect(find.text('فريقي'), findsOneWidget);
   });
@@ -184,10 +184,11 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, 'انقل حسابك إلى رقم آخر');
     await tester.enterText(find.byType(TextField), '07715550199');
+    await tester.pump();
     await tap(tester, 'أرسل رمزاً إليه');
     Future<void> confirm(String newCode) async {
       await tester.enterText(find.byType(TextField), newCode);
-      await tap(tester, 'التالي');
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, '333333');
       await tester.pumpAndSettle();
     }

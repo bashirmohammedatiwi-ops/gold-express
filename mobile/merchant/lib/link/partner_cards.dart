@@ -4,11 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../team/owner_code.dart';
+import '../team/work_text.dart';
 import 'link_data.dart';
 
-const _whatItDoes =
-    'يرسل الشحنات باسمك ويطلب المندوب، ويرى شحناتك وزبائنك وكشوفك ويفتح القضايا. '
-    'لا يطلب مالك ولا يوافق على تخفيض.';
+const _does = 'يرسل الشحنات باسمك ويطلب المندوب، ويرى شحناتك وزبائنك وكشوفك ويفتح القضايا';
+const _doesNot = 'يطلب مالك، أو يوافق على تخفيض';
 
 /// منصة تريد أن تعمل باسم هذا الحساب، وتنتظر صاحبه
 class PartnerAskCard extends ConsumerStatefulWidget {
@@ -44,7 +44,7 @@ class _PartnerAskCardState extends ConsumerState<PartnerAskCard> with Submitting
     children: [
       const Text('شريك يطلب العمل باسمك', style: Texts.title),
       Text(_name, style: Texts.strong),
-      const Text('$_whatItDoes تخرج منه متى شئت.'),
+      const Text('$_does. ولا $_doesNot. تخرج منه متى شئت.'),
       ?failureNotice,
       Row(
         spacing: 10,
@@ -78,9 +78,9 @@ class _PartnerScreenState extends ConsumerState<PartnerScreen> with Submitting {
   MerchantKey get _item => widget.item;
 
   Future<void> _resume() async {
-    if (!await submit(() => ref.read(apiProvider).post(keyPath(_item.id, 'resume')))) return;
-    ref.invalidate(keysProvider);
-    if (mounted) showToast(context, 'عاد للعمل باسمك');
+    if (await submit(() => ref.read(apiProvider).post(keyPath(_item.id, 'resume')))) {
+      ref.invalidate(keysProvider);
+    }
   }
 
   Future<void> _leave() async {
@@ -100,7 +100,7 @@ class _PartnerScreenState extends ConsumerState<PartnerScreen> with Submitting {
   @override
   Widget build(BuildContext context) => AppScreen(
     title: _item.name,
-    subtitle: 'شريك يعمل باسمك',
+    subtitle: 'شريك يعمل باسمك منذ ${formatMoment(_item.createdAt)}',
     onBack: () => context.go('/account/link'),
     onRefresh: () => ref.refresh(keysProvider.future),
     footer: [
@@ -114,10 +114,14 @@ class _PartnerScreenState extends ConsumerState<PartnerScreen> with Submitting {
           tone: Tone.bad,
         ),
       ?failureNotice,
-      AppCard.rows([
-        LineRow(title: 'يعمل باسمك منذ ${formatMoment(_item.createdAt)}', note: _whatItDoes),
-        LineRow(title: 'اخرج منه', onTap: isBusy ? null : _leave),
-      ]),
+      const CanAndCannot(can: _does, cannot: _doesNot),
+      AppButton(
+        'اخرج منه',
+        icon: LucideIcons.logOut,
+        kind: ButtonKind.danger,
+        isBusy: isBusy,
+        onPressed: _leave,
+      ),
     ],
   );
 }

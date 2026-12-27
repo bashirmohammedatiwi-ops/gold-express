@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'account/account_screen.dart';
+import 'account/new_phone_screen.dart';
 import 'amounts/rules_screen.dart';
 import 'changes/change_screen.dart';
 import 'changes/what_changes_screen.dart';
@@ -25,6 +26,7 @@ import 'link/key_log_screen.dart';
 import 'link/key_screen.dart';
 import 'link/keys_screen.dart';
 import 'link/new_key_screen.dart';
+import 'link/webhook_screen.dart';
 import 'money/destination_screen.dart';
 import 'money/money_screen.dart';
 import 'money/old_balance_screen.dart';
@@ -270,6 +272,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
     builder: (context, state) => const AccountScreen(),
     routes: [
       GoRoute(
+        path: 'phone',
+        parentNavigatorKey: over,
+        builder: (context, state) => const NewPhoneScreen(),
+      ),
+      GoRoute(
         path: 'rules',
         parentNavigatorKey: over,
         builder: (context, state) => const RulesScreen(),
@@ -300,6 +307,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
                 path: 'log',
                 parentNavigatorKey: over,
                 builder: (context, state) => KeyLogScreen(_id(state) ?? 0),
+              ),
+              GoRoute(
+                path: 'webhook',
+                parentNavigatorKey: over,
+                builder: (context, state) => WebhookScreen(_id(state) ?? 0),
               ),
               GoRoute(
                 path: 'intake',

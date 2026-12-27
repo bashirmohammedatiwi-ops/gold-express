@@ -1,19 +1,20 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
 import '../team/owner_code.dart';
 
 /// ينقل صاحب الحساب حسابه إلى رقم آخر: رمز يصل الجديد، ثم رمز يصل رقمه الآن
-class NewPhoneSheet extends ConsumerStatefulWidget {
-  const NewPhoneSheet({super.key});
+class NewPhoneScreen extends ConsumerStatefulWidget {
+  const NewPhoneScreen({super.key});
 
   @override
-  ConsumerState<NewPhoneSheet> createState() => _NewPhoneSheetState();
+  ConsumerState<NewPhoneScreen> createState() => _NewPhoneScreenState();
 }
 
-class _NewPhoneSheetState extends ConsumerState<NewPhoneSheet> with Submitting {
+class _NewPhoneScreenState extends ConsumerState<NewPhoneScreen> with Submitting {
   final _phone = TextEditingController();
   final _code = TextEditingController();
   bool _isCodeSent = false;
@@ -65,29 +66,47 @@ class _NewPhoneSheetState extends ConsumerState<NewPhoneSheet> with Submitting {
     });
     if (!mounted || !isMoved) return;
     showToast(context, 'انتقل حسابك. ادخل برقمك الجديد');
-    Navigator.pop(context);
+    context.go('/account');
     // خرج من كل أجهزته، وهذا منها
     ref.invalidate(meProvider);
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 14,
+  Widget build(BuildContext context) => AppScreen(
+    title: 'رقم جديد لحسابك',
+    subtitle: 'رمز إلى الجديد، ثم رمز إلى رقمك الآن',
+    onBack: () => context.go('/account'),
+    footer: [
+      ?failureNotice,
+      _isCodeSent
+          ? AppButton('التالي', isBusy: isBusy, onPressed: _move)
+          : AppButton(
+              'أرسل رمزاً إليه',
+              isBusy: isBusy,
+              onPressed: _phone.text.length == 11 ? _sendCode : null,
+            ),
+    ],
     children: _isCodeSent
         ? [
-            AppField(
+            AppCard.rows([
+              LineRow(
+                label: 'رقمك الجديد',
+                title: formatPhone(_phone.text),
+                aside: AppButton(
+                  'غيّره',
+                  kind: ButtonKind.quiet,
+                  isSmall: true,
+                  onPressed: isBusy ? null : _anotherPhone,
+                ),
+              ),
+            ]),
+            const Text('الرمز الذي وصل الرقم الجديد', style: Texts.strong),
+            CodeField(
               'الرمز الذي وصل ${_phone.text}',
               controller: _code,
-              kind: FieldKind.code,
-              autofocus: true,
+              onFull: _move,
               error: errorOf('newCode'),
-              onSubmitted: _move,
             ),
-            const Text('بعدها نرسل رمزاً إلى رقمك الآن.'),
-            ?failureNotice,
-            AppButton('التالي', kind: ButtonKind.gold, isBusy: isBusy, onPressed: _move),
-            AppButton('رقم آخر', kind: ButtonKind.quiet, onPressed: _anotherPhone),
           ]
         : [
             AppField(
@@ -96,19 +115,14 @@ class _NewPhoneSheetState extends ConsumerState<NewPhoneSheet> with Submitting {
               kind: FieldKind.phone,
               autofocus: true,
               error: errorOf('phone'),
+              onChanged: (_) => setState(() => failure = null),
               onSubmitted: _sendCode,
             ),
-            const Text(
-              'تحتاج الرقمين معك الآن. بعد النقل تدخل برقمك الجديد، ولا يخرج مالك يوماً كاملاً لحمايتك. '
-              'ضاع رقمك القديم؟ اتصل بنا.',
+            const Notice(
+              'تحتاج الرقمين معك الآن. بعد النقل لا يخرج مالك يوماً كاملاً لحمايتك.',
+              tone: Tone.warn,
             ),
-            ?failureNotice,
-            AppButton(
-              'أرسل رمزاً إليه',
-              kind: ButtonKind.gold,
-              isBusy: isBusy,
-              onPressed: _sendCode,
-            ),
+            const Text('ضاع رقمك القديم؟ اتصل بنا.'),
           ],
   );
 }

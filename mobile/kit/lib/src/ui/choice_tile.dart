@@ -81,13 +81,7 @@ class DiamondIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final (fill, color) = switch (tone) {
-      _ when _isBack => (palette.backWash, palette.back),
-      Tone.neutral => (palette.tint, palette.link),
-      Tone.good => (palette.goodWash, palette.good),
-      Tone.warn => (palette.goldWash, palette.goldText),
-      Tone.bad => (palette.badWash, palette.bad),
-    };
+    final (fill, color) = _isBack ? (palette.backWash, palette.back) : tone.colors(palette);
     return SizedBox.square(
       dimension: 46,
       child: Diamond(

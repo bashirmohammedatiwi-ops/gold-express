@@ -45,14 +45,19 @@ class IntakeFieldsCard extends StatelessWidget {
           if (field != UploadField.unknown && !missing.contains(field)) field,
       ])
         LineRow(
-          label: field.label,
           title: switch (chosen[field]) {
             final path? => _sampleOf(path) ?? 'فارغ في آخر الطلبات',
             null when missing.contains(field) => 'اختر مكانه',
             null => 'ليس في طلباتك',
           },
-          note: chosen[field],
-          mark: missing.contains(field) ? const Dot(Tone.bad) : null,
+          note: [field.label, ?chosen[field]].join('، '),
+          mark: Dot(
+            missing.contains(field)
+                ? Tone.bad
+                : chosen.containsKey(field)
+                ? Tone.good
+                : Tone.neutral,
+          ),
           onTap: onChange == null ? null : () => _choose(context, field),
         ),
     ]);

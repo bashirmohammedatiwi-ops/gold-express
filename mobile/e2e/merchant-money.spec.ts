@@ -20,7 +20,7 @@ test("المحاسب طلب المال ثم أُوقف: يلغيه صاحب ال
   await owner.tap(/رنا سالم/);
   await owner.tap(/^أوقف/);
   await owner.back();
-  await owner.sees(/من فعل ماذا/);
+  await owner.sees("فريقي");
   await owner.back();
   await owner.tap("الرئيسية");
   await owner.sees(/أوقفنا طلب/);
