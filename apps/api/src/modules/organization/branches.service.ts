@@ -31,14 +31,14 @@ async function assertRegionOpen(tx: Tx, id: number | null): Promise<void> {
 }
 
 /**
- * الفرع الذي بدأ لا يرجع: شحناته ونقده هنا. وانتقاله الكامل بعد «يستلم ويسلّم فقط» يكون بدفعة نقل
- * توافق عليها الإدارة، لا بضغطة. وقبل أول شحنة تُصحح حالته كما يلزم.
+ * الفرع الذي بدأ لا يرجع: شحناته ونقده هنا. ومن يعمل بالقديم لا يتركه إلا بدفعة نقل يوافق عليها
+ * شخص ثانٍ، ولو كانت كلها أصفاراً: بها يُثبت أن القديم انتهى. وقبل أول شحنة تُصحح حالته كما يلزم.
  */
 async function assertStageMoves(tx: Tx, { id, stage }: BranchRow, next = stage): Promise<void> {
   if (next === stage) return;
-  if (!usesOldSystem(next)) await assertNotMoving(tx, id);
+  await assertNotMoving(tx, id);
   const isForward = BRANCH_STAGES.indexOf(next) > BRANCH_STAGES.indexOf(stage);
-  if (isForward && !(stage === "handover" && next === "working")) return;
+  if (isForward && !(usesOldSystem(stage) && !usesOldSystem(next))) return;
   const [used] = await tx
     .select({ id: shipments.id })
     .from(shipments)
@@ -48,12 +48,12 @@ async function assertStageMoves(tx: Tx, { id, stage }: BranchRow, next = stage):
   throw invalidField(
     "stage",
     isForward
-      ? "ينتقل هذا الفرع كاملاً بدفعة نقل توافق عليها الإدارة. قبلها يعمل مع القديم"
+      ? "يترك هذا الفرع القديم بدفعة نقل توافق عليها الإدارة، ولو لم يبقَ فيه شيء"
       : `بدأ العمل في هذا الفرع، فلا يعود إلى «${BRANCH_STAGE_LABELS[next as BranchStage]}»`,
   );
 }
 
-/** دفعة بدأت تُنقل بها أرصدته، فلا يُعلن قبلها أنه ترك القديم */
+/** دفعة بدأت تُنقل بها أرصدته، وهي تغيّر حالته عند الموافقة، فلا تتغير تحتها */
 async function assertNotMoving(tx: Tx, branchId: number): Promise<void> {
   const live = and(eq(openings.branchId, branchId), inArray(openings.status, ["draft", "signed"]));
   if ((await tx.$count(openings, live)) === 0) return;

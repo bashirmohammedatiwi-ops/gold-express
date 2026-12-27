@@ -5,7 +5,7 @@ import type { z } from "zod";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, branches, merchants, shipments, stores } from "../../db/schema/index.ts";
 import { newTrackingToken } from "../../lib/crypto.ts";
-import { invalidField } from "../../lib/errors.ts";
+import { AppError, invalidField } from "../../lib/errors.ts";
 import { NOT_SERVED } from "../areas/open-areas.ts";
 import { priceShipment } from "../prices/pricing.ts";
 import { recordEvent, type ShipmentRow } from "./shipment-row.ts";
@@ -49,6 +49,7 @@ export async function senderOf(
 type PlacedFrom = Pick<Sender, "merchantId" | "storeId" | "priceListId" | "originBranchId"> & {
   /** لشحنة موجودة تتغير منطقتها. وجهتها الحالية تبقى مقبولة ولو توقف فرعها عن الجديد */
   destinationBranchId?: number | null;
+  status?: ShipmentRow["status"];
 };
 
 /** منطقتها وفرع توصيلها وأجرتها. governorate تكون null في المعاينة */
@@ -74,22 +75,57 @@ export async function placeOf(
   return { ...priced, areaId, destinationBranchId: area.branchId };
 }
 
+/** السبب في فرعه لا في المنطقة التي اختارها، فلا يُكتب على حقلها */
+const originClosed = (message: string) => new AppError(422, "origin_not_accepting", message);
+
 /** الفرعان يستقبلان شحنة جديدة، وأحدهما على الأقل يعمل هنا. غير ذلك تبقى الشحنة في النظام القديم */
 async function assertRoute(tx: Tx, from: PlacedFrom, to: number): Promise<void> {
   const ends = await elevated(tx, () =>
     tx
-      .select({ id: branches.id, isOpen: branches.isOpen, stage: branches.stage })
+      .select({
+        id: branches.id,
+        isOpen: branches.isOpen,
+        isActive: branches.isActive,
+        stage: branches.stage,
+      })
       .from(branches)
       .where(inArray(branches.id, [from.originBranchId, to])),
   );
+  const find = (id: number) => ends.find((one) => one.id === id);
   const isNew = from.destinationBranchId === undefined;
-  const isOpen = (id: number) => ends.some((one) => one.id === id && one.isOpen);
-  if (isNew && !isOpen(from.originBranchId)) {
-    throw invalidField("areaId", "الفرع الذي تخرج منه لا يستقبل شحنات جديدة الآن");
+  if (isNew) assertSends(find(from.originBranchId));
+  if (from.destinationBranchId !== to && !mayReceive(find(to), from)) {
+    throw invalidField("areaId", NOT_SERVED);
   }
-  if (from.destinationBranchId !== to && !isOpen(to)) throw invalidField("areaId", NOT_SERVED);
   if (ends.every(({ stage }) => stage === "handover")) {
-    throw invalidField("areaId", "الفرعان لم ينتقلا بعد. تُسجل هذه الشحنة في نظامهما القديم");
+    throw originClosed("الفرعان لم ينتقلا بعد. تُسجل هذه الشحنة في نظامهما القديم");
+  }
+}
+
+type End = Pick<typeof branches.$inferSelect, "isOpen" | "isActive" | "stage">;
+
+function assertSends(origin: Pick<End, "isOpen"> | undefined): void {
+  if (!origin?.isOpen) throw originClosed("الفرع الذي تخرج منه لا يستقبل شحنات جديدة الآن");
+}
+
+/** شحنة استلمناها ولم تُعرف منطقتها تكتمل، ولو أوقف فرعها الجديد بعد ذلك */
+function mayReceive(to: End | undefined, { destinationBranchId, status = "new" }: PlacedFrom) {
+  if (!to) return false;
+  const isHeld = destinationBranchId === null && status !== "new";
+  return to.isOpen || (isHeld && to.isActive && to.stage !== "not_started");
+}
+
+/** منطقتها لم تُعرف بعد. يُفحص فرعها وحده، والذي لم ينتقل لا يُدخل شحنة لا نعرف وجهتها */
+async function assertOrigin(tx: Tx, branchId: number): Promise<void> {
+  const [origin] = await elevated(tx, () =>
+    tx
+      .select({ isOpen: branches.isOpen, stage: branches.stage })
+      .from(branches)
+      .where(eq(branches.id, branchId)),
+  );
+  assertSends(origin);
+  if (origin?.stage === "handover") {
+    throw originClosed("هذا الفرع لم ينتقل بعد، فلا تُسجل شحنته قبل أن تُعرف منطقتها");
   }
 }
 
@@ -115,6 +151,7 @@ export async function insertShipment(
   { branchId, ...by }: Creator,
 ): Promise<ShipmentRow> {
   const createdAt = new Date();
+  if (fields.areaId === null) await assertOrigin(tx, sender.originBranchId);
   const placed =
     fields.areaId === null
       ? {}

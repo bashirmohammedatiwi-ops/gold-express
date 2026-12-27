@@ -82,6 +82,43 @@ test("فرع أوقف الجديد لا تخرج منه شحنة جديدة، و
   expect(JSON.parse(await send()) as OwnShipment).toHaveProperty("fee");
 });
 
+describe("فرع الانطلاق لا يستقبل، والمنطقة لم تُعرف", () => {
+  const UNKNOWN = { area: "حي لا نعرفه" };
+  test.each([
+    ["لم يبدأ", "stage = 'not_started'"],
+    ["أوقف الجديد", "paused_reason = 'عطل'"],
+    ["يستلم ويسلّم فقط", "stage = 'handover'"],
+    ["متوقف كله", "is_active = false"],
+  ])("فرع %s: لا تدخل من الربط ولا من الموظف، والسبب فرعه لا منطقته", async (_, set) => {
+    expect((await viaApi(UNKNOWN)).status).toBe(201);
+    await b.owner.query(`update branches set ${set} where id = $1`, [b.najaf.id]);
+    const { status, body } = await viaApi(UNKNOWN);
+    expect([status, body.error]).toEqual([
+      422,
+      expect.objectContaining({ code: "origin_not_accepting", fields: [] }),
+    ]);
+    await expect(b.create({ areaId: null })).rejects.toThrow(
+      /origin_not_accepting|unauthenticated/,
+    );
+  });
+
+  test("استلمناها قبل أن تُعرف منطقتها، ثم أوقف فرع المنطقة الجديد: تُحدد وتكتمل", async () => {
+    const fresh = await b.create({ areaId: null });
+    const held = await b.stored({ areaId: null });
+    await change(b.basra.id, PAUSED);
+    const place = async (number: string) => {
+      const over = { governorate: "basra", areaId: b.areas.ashar };
+      const path = `/api/shipments/${number}`;
+      return (await b.call(b.cookies.najafStore, "PATCH", path, over)).statusCode;
+    };
+    expect(await place(fresh)).toBe(422);
+    await b.owner.query("update branches set stage = 'not_started' where id = $1", [b.basra.id]);
+    expect(await place(held)).toBe(422);
+    await b.owner.query("update branches set stage = 'working' where id = $1", [b.basra.id]);
+    expect(await place(held)).toBe(200);
+  });
+});
+
 describe("مراحل الفرع", () => {
   const stage = async (from: string, to: string) => {
     await b.owner.query("update branches set stage = $1 where id = $2", [from, b.basra.id]);
@@ -92,8 +129,9 @@ describe("مراحل الفرع", () => {
     await b.create();
     expect(await stage("not_started", "alongside")).toEqual([200, expect.anything()]);
     expect(await stage("handover", "alongside")).toEqual([200, expect.anything()]);
-    expect(await stage("alongside", "working")).toEqual([200, expect.anything()]);
-    expect(await stage("handover", "working")).toEqual([422, expect.stringMatching(/بدفعة نقل/)]);
+    for (const old of ["handover", "alongside"]) {
+      expect(await stage(old, "working")).toEqual([422, expect.stringMatching(/بدفعة نقل/)]);
+    }
     expect(await stage("alongside", "handover")).toEqual([
       422,
       expect.stringMatching(/بدأ العمل في هذا الفرع/),

@@ -24,6 +24,10 @@ export const API_ERRORS = {
     ar: "لا نوصل إلى هذه المنطقة الآن",
     en: "We do not deliver to this area at the moment",
   },
+  origin_not_accepting: {
+    ar: "الفرع الذي يستلم منك لا يستقبل هذه الشحنة الآن. المنطقة صحيحة، فتواصل معنا",
+    en: "The branch that collects from you cannot take this order now. Your area is fine. Please contact us",
+  },
   unknown_area: {
     ar: "المنطقة غير معروفة في هذه المحافظة. الأسماء في /v1/areas",
     en: "Unknown area in this province. See /v1/areas for the names",
