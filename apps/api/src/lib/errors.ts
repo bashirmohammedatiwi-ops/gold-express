@@ -54,7 +54,13 @@ export function fromDatabase(
   log: { warn: (error: unknown, message: string) => void },
 ): AppError | null {
   const taken = fromUniqueViolation(error);
-  if (taken || refusalIn(error).code !== "23503") return taken;
+  const { code } = refusalIn(error);
+  // عملان معاً على الشيء نفسه، أوقفت القاعدة أحدهما. إعادته تنجح
+  if (code === "40P01") {
+    log.warn(error, "a deadlock was broken");
+    return new AppError(503, "busy", "شخص آخر يغيّر الشيء نفسه الآن. أعد المحاولة");
+  }
+  if (taken || code !== "23503") return taken;
   // قد يكون الرقم الناقص مما نكتبه نحن لا مما اختاره، فيبقى له أثر
   log.warn(error, "a row that does not exist was referenced");
   return new AppError(422, "invalid", "اخترت شيئاً غير موجود. حدّث الصفحة واختر ثانية");

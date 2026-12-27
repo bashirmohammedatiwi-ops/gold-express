@@ -33,8 +33,15 @@ export class Desk {
     return desk;
   }
 
-  /** المدير ومن يعدّ النقد يدخلان برمز أيضاً */
-  static async withCode(phone: string): Promise<Desk> {
+  static readonly #entered = new Map<string, Promise<Desk>>();
+
+  /** المدير ومن يعدّ النقد يدخلان برمز أيضاً، مرة واحدة لكل الملفات */
+  static withCode(phone: string): Promise<Desk> {
+    const desk = Desk.#entered.get(phone) ?? Desk.#withCode(phone);
+    Desk.#entered.set(phone, desk);
+    return desk;
+  }
+  static async #withCode(phone: string): Promise<Desk> {
     const desk = await Desk.of(phone);
     await desk.#setUpCode();
     return desk;

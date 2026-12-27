@@ -51,13 +51,13 @@ export class LoginService {
   async login(
     phone: string,
     password: string,
-    deviceToken: string | undefined,
+    deviceTokens: string[],
     meta: RequestMeta,
   ): Promise<{ token: string; device: string | null }> {
     const keys = loginKeys(phone, meta.ip);
     const { user, secrets, failures, key, known } = await this.#db.asSystem(async (tx) => {
       const [user] = await tx.select().from(users).where(eq(users.phone, phone));
-      const known = user && deviceToken ? await findDevice(tx, user.id, deviceToken) : null;
+      const known = user ? await findDevice(tx, user.id, deviceTokens) : null;
       const key = known ? `login:device:${known}` : keys.address;
       if (!known) await reserveAcrossAddresses(tx, keys.phone);
       return {
@@ -100,7 +100,7 @@ export class LoginService {
       const isUnproven = this.#managersApprove && !known && !user.mfaEnabledAt && !requiresMfa;
       const waits =
         isUnproven && permissions.includes("shipments.carry")
-          ? await askForDevice(tx, user.id, deviceToken, meta.userAgent)
+          ? await askForDevice(tx, user.id, deviceTokens, meta.userAgent)
           : null;
       const token = await this.#openSession(tx, user.id, meta, waits?.requestId);
       await audit(tx, waits?.device ? "auth.device_asked" : "auth.login");

@@ -80,12 +80,26 @@ export async function createShipment(page: Page): Promise<string> {
   return page.url().slice(-10);
 }
 
+type StoredSession = Awaited<ReturnType<APIRequestContext["storageState"]>>;
+const entered = new Map<string, Promise<StoredSession>>();
+
+/** يدخل بالكلمة المعروفة مرة واحدة لكل الملفات، فرمز التحقق يُربط أول مرة وحدها */
+export function signedInOnce(
+  playwright: PlaywrightWorkerArgs["playwright"],
+  origin: string,
+  phone: string,
+): Promise<StoredSession> {
+  const session = entered.get(phone) ?? signedIn(playwright, origin, { phone, password: PASSWORD });
+  entered.set(phone, session);
+  return session;
+}
+
 /** يدخل موظفاً من غير شاشات الدخول: يغيّر كلمته المؤقتة، ويفعّل رمزه إذا لزمه، ويعيد جلسته */
 export async function signedIn(
   playwright: PlaywrightWorkerArgs["playwright"],
   origin: string,
   { phone, password }: { phone: string; password: string },
-): Promise<Awaited<ReturnType<APIRequestContext["storageState"]>>> {
+): Promise<StoredSession> {
   const app = await playwright.request.newContext({
     baseURL: origin,
     extraHTTPHeaders: { origin },

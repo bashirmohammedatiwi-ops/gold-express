@@ -9,5 +9,7 @@ export default defineConfig({
   ...withMessages,
   testDir: "./without-messages",
   testIgnore: [],
+  // الهاتف يسأل عن قرار مديره كل 5 ثوانٍ
+  expect: { timeout: 15_000 },
   webServer: [{ ...api, env: { MESSAGES: "off" } }, ...apps],
 });

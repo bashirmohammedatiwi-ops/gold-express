@@ -1,5 +1,5 @@
 /** أجهزة أكمل أصحابها الدخول منها. رمز الجهاز في متصفحه، وفي القاعدة بصمته فقط */
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { onlyRow, type Tx } from "../../db/client.ts";
 import { deviceRequests, knownDevices } from "../../db/schema/index.ts";
 import { newToken, sha256 } from "../../lib/crypto.ts";
@@ -8,11 +8,20 @@ import { AppError } from "../../lib/errors.ts";
 /** يعرف الجهاز سنة كاملة بعد آخر دخول منه */
 export const DEVICE_DAYS = 365;
 
-export async function findDevice(tx: Tx, userId: string, token: string): Promise<string | null> {
+/** هاتف يتناوب عليه أكثر من واحد يحفظ رمزاً لكل منهم، آخرهم أولاً */
+const MOST_ON_ONE_PHONE = 5;
+export const tokensOf = (cookie: string | undefined): string[] =>
+  cookie ? cookie.split(".").slice(0, MOST_ON_ONE_PHONE) : [];
+export const withToken = (cookie: string | undefined, token: string): string =>
+  [token, ...tokensOf(cookie)].slice(0, MOST_ON_ONE_PHONE).join(".");
+
+export async function findDevice(tx: Tx, userId: string, tokens: string[]): Promise<string | null> {
   const [row] = await tx
     .update(knownDevices)
     .set({ lastUsedAt: new Date() })
-    .where(and(eq(knownDevices.userId, userId), eq(knownDevices.tokenHash, sha256(token))))
+    .where(
+      and(eq(knownDevices.userId, userId), inArray(knownDevices.tokenHash, tokens.map(sha256))),
+    )
     .returning({ id: knownDevices.id });
   return row?.id ?? null;
 }
@@ -33,16 +42,16 @@ const MOST_WAITING = 5;
 export async function askForDevice(
   tx: Tx,
   userId: string,
-  token: string | undefined,
+  tokens: string[],
   userAgent: string | null,
 ): Promise<{ requestId: string; device: string | null }> {
-  if (token) {
-    const [asked] = await tx
-      .select({ id: deviceRequests.id })
-      .from(deviceRequests)
-      .where(and(eq(deviceRequests.userId, userId), eq(deviceRequests.tokenHash, sha256(token))));
-    if (asked) return { requestId: asked.id, device: null };
-  }
+  const [before] = await tx
+    .select({ id: deviceRequests.id })
+    .from(deviceRequests)
+    .where(
+      and(eq(deviceRequests.userId, userId), inArray(deviceRequests.tokenHash, tokens.map(sha256))),
+    );
+  if (before) return { requestId: before.id, device: null };
   const waiting = and(
     eq(deviceRequests.userId, userId),
     isNull(deviceRequests.decidedAt),

@@ -12,13 +12,13 @@ import {
   sessionSchema,
   uuidParam,
 } from "@dahab/shared";
-import type { FastifyReply } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { atStage, authOf, metaOf, ready, SESSION_COOKIE } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { messagesReach } from "../../lib/messages.ts";
 import { AccountService } from "./account.service.ts";
-import { DEVICE_DAYS } from "./devices.ts";
+import { DEVICE_DAYS, tokensOf, withToken } from "./devices.ts";
 import { LoginService } from "./login.service.ts";
 import { SESSION_HOURS } from "./sessions.service.ts";
 
@@ -39,9 +39,10 @@ export const authModule: Module = {
       sameSite: "strict",
       secure: config.NODE_ENV === "production",
     } as const;
-    const remember = (reply: FastifyReply, device: string | null) => {
+    const remember = (request: FastifyRequest, reply: FastifyReply, device: string | null) => {
       if (device === null) return;
-      reply.setCookie(DEVICE_COOKIE, device, { ...cookieOptions, maxAge: DEVICE_DAYS * 86_400 });
+      const tokens = withToken(request.cookies[DEVICE_COOKIE], device);
+      reply.setCookie(DEVICE_COOKIE, tokens, { ...cookieOptions, maxAge: DEVICE_DAYS * 86_400 });
     };
     const signOut = (reply: FastifyReply) => reply.clearCookie(SESSION_COOKIE, cookieOptions);
 
@@ -53,9 +54,9 @@ export const authModule: Module = {
       },
       async (request, reply) => {
         const { phone, password } = request.body;
-        const known = request.cookies[DEVICE_COOKIE];
+        const known = tokensOf(request.cookies[DEVICE_COOKIE]);
         const { token, device } = await login.login(phone, password, known, metaOf(request));
-        remember(reply, device);
+        remember(request, reply, device);
         reply.setCookie(SESSION_COOKIE, token, { ...cookieOptions, maxAge: SESSION_HOURS * 3600 });
         return done;
       },
@@ -69,7 +70,10 @@ export const authModule: Module = {
       "/api/auth/mfa",
       { onRequest: signedIn, schema: { body: mfaBody, response: { 200: ok } } },
       async (request, reply) => {
-        remember(reply, await login.verifyMfa(authOf(request), request.body.code, metaOf(request)));
+        const device = await login.verifyMfa(
+          ...([authOf(request), request.body.code, metaOf(request)] as const),
+        );
+        remember(request, reply, device);
         return done;
       },
     );
@@ -107,7 +111,7 @@ export const authModule: Module = {
       },
       async (request, reply) => {
         const result = await account.enableMfa(authOf(request), request.body.code, metaOf(request));
-        remember(reply, result.device);
+        remember(request, reply, result.device);
         return { recoveryCodes: result.recoveryCodes };
       },
     );

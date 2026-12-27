@@ -1,6 +1,6 @@
 /** يحضر التاجر إلى الفرع، وتتصل به الإدارة العامة على رقم عقده */
 import { type APIRequestContext, expect, test } from "@playwright/test";
-import { ADMIN, MANAGER, openSection, PASSWORD, shot, signedIn } from "../helpers.ts";
+import { ADMIN, MANAGER, openSection, shot, signedInOnce } from "../helpers.ts";
 import { authenticatorCode } from "../totp.ts";
 
 const SHOP = "عطور الشرق النجف";
@@ -23,7 +23,7 @@ async function setUpPhone(phone: APIRequestContext, number: string, temporary: s
 test("تفعيل حساب تاجر من الفرع حتى موافقة الإدارة", async ({ browser, playwright, baseURL }) => {
   const origin = baseURL ?? "";
   const enter = async (phone: string) => {
-    const storageState = await signedIn(playwright, origin, { phone, password: PASSWORD });
+    const storageState = await signedInOnce(playwright, origin, phone);
     return (await browser.newContext({ storageState })).newPage();
   };
   const branch = await enter(MANAGER.phone);

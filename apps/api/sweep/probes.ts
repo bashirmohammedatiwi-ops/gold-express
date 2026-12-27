@@ -19,7 +19,7 @@ export interface Result {
 
 /** مفتوحة عمداً: دخول، وصفحة زبون يحمل رمزها، ووثيقة، وفحص السيرفر */
 const OPEN =
-  /^GET \/(api\/health|v1\/status)$|^\w+ \/api\/((merchant-app\/)?auth\/(log|code$|password$)|track\/)/;
+  /^GET \/(api\/health|api\/merchant-app\/auth|v1\/status)$|^\w+ \/api\/((merchant-app\/)?auth\/(log|code$|password$)|track\/)/;
 /** ما كتبه هاتف التاجر بلا إنترنت ثم انتهت جلسته: يصل بإثبات الجلسة القديمة في جسمه */
 const PROVES_ITSELF = "POST /api/merchant-app/late-shipments";
 const isOpen = (operation: Operation) =>

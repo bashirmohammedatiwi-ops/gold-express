@@ -114,6 +114,42 @@ describe("هاتف المندوب الجديد", () => {
     expect((await decide(request?.id, true)).statusCode).toBe(409);
   });
 
+  test("هاتف يتناوب عليه مندوبان: لكل منهما موافقة واحدة", async () => {
+    const [first, second] = [await newCourier(), await newCourier()];
+    const phone = phoneOf(first.phone);
+    const login = (who: { phone: string }) =>
+      phone.call("POST", "/auth/login", { phone: who.phone, password: PASSWORD });
+    for (const who of [first, second]) {
+      await login(who);
+      await decide((await requestOf(who.id))?.id, true);
+    }
+    for (const who of [first, second, first]) {
+      await login(who);
+      expect(await phone.stage()).toBe("ready");
+    }
+  });
+
+  test("من أُوقف حسابه يخرج من قائمة المدير", async () => {
+    const courier = await newCourier();
+    await phoneOf(courier.phone).enter();
+    await w.owner.query("update users set is_active = false where id = $1", [courier.id]);
+    expect(await requestOf(courier.id)).toBeUndefined();
+  });
+
+  test("موافقة وكلمة جديدة في اللحظة نفسها: لا يتعطل أحدهما", async () => {
+    for (let round = 0; round < 5; round++) {
+      const courier = await newCourier();
+      await phoneOf(courier.phone).enter();
+      const id = (await requestOf(courier.id))?.id;
+      const [decided, reset] = await Promise.all([
+        decide(id, true),
+        w.call(w.cookies.manager, "POST", `/api/users/${courier.id}/reset-password`),
+      ]);
+      expect([200, 409]).toContain(decided.statusCode);
+      expect(reset.statusCode).toBe(200);
+    }
+  });
+
   test("لا يقرر إلا من يدير حسابه، ولا يراه غيره", async () => {
     const courier = await newCourier();
     await phoneOf(courier.phone).enter();

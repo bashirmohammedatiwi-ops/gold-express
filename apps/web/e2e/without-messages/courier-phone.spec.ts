@@ -1,6 +1,6 @@
 /** مندوب يدخل من هاتف جديد، فيُسأل عنه مدير فرعه */
 import { expect, test } from "@playwright/test";
-import { MANAGER, PASSWORD, shot, signedIn } from "../helpers.ts";
+import { MANAGER, PASSWORD, shot, signedInOnce } from "../helpers.ts";
 
 const COURIER = "07700000011";
 
@@ -18,9 +18,7 @@ test("المدير يوافق على هاتف المندوب، ويرفض آخر
     expect((await phone.post("/api/auth/login", { data })).ok()).toBe(true);
     return async () => (await (await phone.get("/api/auth/me")).json()).stage as string;
   };
-  const storageState = await signedIn(playwright, baseURL ?? "", {
-    ...{ phone: MANAGER.phone, password: PASSWORD },
-  });
+  const storageState = await signedInOnce(playwright, baseURL ?? "", MANAGER.phone);
   const page = await (await browser.newContext({ storageState })).newPage();
   const his = await enters();
   await page.goto("/");

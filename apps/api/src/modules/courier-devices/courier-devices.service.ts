@@ -18,8 +18,9 @@ import { usersInScope } from "../../lib/scope.ts";
 import type { Auth } from "../auth/sessions.service.ts";
 import { canManage, selectUsers } from "../users/user-record.ts";
 
-/** من بُدلت كلمته بعد أن طلب لم يعد ينتظر: هاتفه نُسي */
+/** مع users. من أُوقف، أو بُدلت كلمته بعد أن طلب، لم يعد ينتظر */
 export const AWAITS_MANAGER = and(
+  eq(users.isActive, true),
   isNull(deviceRequests.decidedAt),
   isNotNull(deviceRequests.tokenHash),
 );
@@ -73,9 +74,13 @@ export class CourierDevices {
 
   decide(actor: Actor, id: string, approve: boolean, meta: RequestMeta): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
-      const [request] = await elevated(tx, () =>
-        tx.select().from(deviceRequests).where(eq(deviceRequests.id, id)).for("update"),
-      );
+      const [request] = await elevated(tx, async () => {
+        const its = eq(deviceRequests.id, id);
+        const asker = tx.select({ id: deviceRequests.userId }).from(deviceRequests).where(its);
+        // الحساب قبل الطلب، كما يقفلهما من يعطيه كلمة جديدة في اللحظة نفسها
+        await tx.select().from(users).where(inArray(users.id, asker)).for("key share");
+        return tx.select().from(deviceRequests).where(its).for("update");
+      });
       const [person] = request
         ? await selectUsers(tx, and(eq(users.id, request.userId), usersInScope(actor)))
         : [];
