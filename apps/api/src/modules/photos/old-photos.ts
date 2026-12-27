@@ -52,4 +52,6 @@ const OLD = sql`
     -- ورقة وقّعها التاجر في الفرع دليل على ماله، فتبقى
     and not exists (select 1 from opening_papers o where o.photo_id = p.id)
     and not exists (select 1 from merchant_activations a where a.photo_id = p.id)
+    -- دليل على بيع بضاعة الشركة أو إتلافها
+    and not exists (select 1 from goods_photos g where g.photo_id = p.id)
   limit ${BATCH}`;

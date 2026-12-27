@@ -84,6 +84,8 @@ export const CARRIER_LINE_KINDS = {
   return_fee: "أجرة راجع",
   lost: "ضاعت عندها",
   lost_relieved: "وُجدت بعد أن حُسبت عليها",
+  goods_lost: "قطع باقية لم ترجعها",
+  goods_sold: "نصيبها من ثمن بضاعة بيعت",
 } as const;
 export type CarrierLineKind = keyof typeof CARRIER_LINE_KINDS;
 export const CARRIER_LINE_KIND_CODES = Object.keys(CARRIER_LINE_KINDS) as [

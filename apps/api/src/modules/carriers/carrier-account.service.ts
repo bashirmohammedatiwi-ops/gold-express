@@ -15,6 +15,7 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
+import { assertChargeable, followCarrierCharge } from "../company-goods/goods-sources.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { carrierOf, parcelOf } from "./carrier-file.ts";
 import {
@@ -146,6 +147,7 @@ export class CarrierAccountService {
       if (known && (!relieved || relieved.id < known.id)) {
         throw new AppError(409, "already_charged", "حُسبت عليها من قبل");
       }
+      await assertChargeable(tx, row.id, amount);
       const at = new Date();
       await addLine(tx, row, { kind: "lost", carrierId, amount, at });
       await postCarrier(
@@ -155,6 +157,7 @@ export class CarrierAccountService {
         { account: "compensation_recovery", change: amount },
         note,
       );
+      await followCarrierCharge(tx, row.id, actor);
       await writeAudit(tx, meta, {
         ...{ actor, action: "carrier.loss_charged" },
         entity: { id: carrierId, label: carrier.name },

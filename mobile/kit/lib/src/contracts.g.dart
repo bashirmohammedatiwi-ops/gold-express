@@ -394,6 +394,7 @@ enum DueKind {
   compensation('compensation', 'تعويض'),
   feeRefund('fee_refund', 'إعادة أجرة'),
   compensationReturned('compensation_returned', 'تعويض أعدته إلينا'),
+  differenceReturned('difference_returned', 'فرق أعدته إلينا'),
   advanceRepaid('advance_repaid', 'تسديد السلفة'),
   opening('opening', 'من النظام القديم'),
   carrierSettled('carrier_settled', 'تسوية بالصافي مع الشركة'),

@@ -270,6 +270,28 @@ export async function relieve(
   return amount;
 }
 
+/** عاد جزء من القيمة قبل أن يصير المبلغ ديناً: لا يُحمّل أكثر مما بقي منها */
+export async function lowerClaim(
+  tx: Tx,
+  caseId: number,
+  left: number,
+  actor: Who,
+  note: string,
+): Promise<void> {
+  const row = await lockCharge(tx, eq(charges.caseId, caseId));
+  if (!row || !isBeforeDebt(row.stage)) return;
+  if (left === 0) {
+    await relieve(tx, caseId, 0, actor, note);
+    return;
+  }
+  await saveCharge(tx, row.id, {
+    value: left,
+    amount: row.amount && Math.min(row.amount, left),
+    instalment: row.instalment && Math.min(row.instalment, left),
+  });
+  await addChargeEvent(tx, row.id, "relieved", actor, { note });
+}
+
 async function settle(tx: Tx, row: ChargeRow, change: { paid: number } | { relieved: number }) {
   const debt = { ...row, ...change };
   const stage: ChargeStage = stageOfDebt(debt);

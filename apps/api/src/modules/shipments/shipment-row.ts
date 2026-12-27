@@ -1,7 +1,7 @@
 /** صف الشحنة وأحداثها: القفل والتسجيل */
 import { maskPhone } from "@dahab/shared";
 import { and, eq, sql } from "drizzle-orm";
-import type { Tx } from "../../db/client.ts";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipmentEvents, shipments } from "../../db/schema/index.ts";
 import { type Actor, type Signer, signerOf } from "../../lib/actor.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
@@ -38,6 +38,12 @@ export const needsResult = () =>
  * فينتظر كل منهما الآخر.
  */
 export const SHIPMENT_LOCK = "no key update";
+
+/** بصلاحية النظام، لمن رأى في نطاقه ما يخصها */
+export const holdShipment = (tx: Tx, id: number): Promise<ShipmentRow> =>
+  elevated(tx, async () =>
+    onlyRow(await tx.select().from(shipments).where(eq(shipments.id, id)).for(SHIPMENT_LOCK)),
+  );
 
 export async function lockShipment(tx: Tx, actor: Actor, number: string): Promise<ShipmentRow> {
   const [row] = await tx

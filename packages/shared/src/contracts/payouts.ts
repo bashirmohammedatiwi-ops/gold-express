@@ -42,6 +42,7 @@ export const DUE_KIND_LABELS: Record<(typeof DUE_KINDS)[number], string> = {
   compensation: "تعويض",
   fee_refund: "إعادة أجرة",
   compensation_returned: "تعويض أعاده التاجر",
+  difference_returned: "فرق أعاده التاجر",
   advance_repaid: "تسديد السلفة",
   opening: "من النظام القديم",
   carrier_settled: "تسوية بالصافي مع الشركة",

@@ -12,7 +12,7 @@ import {
 import { and, eq, type SQL } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { cases, compensations, shipments } from "../../db/schema/index.ts";
+import { cases, compensations } from "../../db/schema/index.ts";
 import { type Actor, type RequestMeta, signerOf } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
@@ -22,7 +22,7 @@ import { casesInScope } from "../cases/case-rules.ts";
 import { stillCan } from "../merchant-team/places.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
-import { type Author, SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
+import { type Author, holdShipment, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { addStep, assertFirst, propose, readFile, settleCase } from "./compensation-file.ts";
 import { payOut, takeBack } from "./compensation-money.ts";
 import {
@@ -65,7 +65,7 @@ export class CompensationsService {
         .where(and(eq(cases.id, caseId), casesInScope(actor)));
       if (!seen) throw notFound("القضية");
       if (seen.shipmentId === null) throw notForThis();
-      const shipment = await lockById(tx, seen.shipmentId);
+      const shipment = await holdShipment(tx, seen.shipmentId);
       const about = await lockCase(tx, caseId);
       if (about.closedAt) throw caseClosed();
       if (!problemOf(about.kind).compensates) throw notForThis();
@@ -139,7 +139,7 @@ export class CompensationsService {
     const { step, note } = body;
     switch (step) {
       case "revise":
-        return revise(tx, actor, file, await lockById(tx, row.shipmentId), body);
+        return revise(tx, actor, file, await holdShipment(tx, row.shipmentId), body);
       case "approve":
         return approve(tx, actor, file, note);
       case "reject":
@@ -173,7 +173,7 @@ export class CompensationsService {
       case "take_back":
         await addStep(tx, row, answer, signer, note);
         await takeBack(tx, row, signer);
-        await this.#giveBack(tx, author, await lockById(tx, row.shipmentId), note);
+        await this.#giveBack(tx, author, await holdShipment(tx, row.shipmentId), note);
         await closeFound(tx, signer, row, note);
         await settleCase(tx, row, signer, note);
         return row;
@@ -183,7 +183,7 @@ export class CompensationsService {
   /** البضاعة تعود للتاجر كأي راجع */
   async #giveBack(tx: Tx, author: Author, lost: ShipmentRow, note: string): Promise<void> {
     if ("member" in author) {
-      return this.#operations.returnFoundTo(tx, author.member, lost, note);
+      return this.#operations.returnFoundTo(tx, author, lost, note);
     }
     const { actor } = author;
     const found = await this.#operations.apply(tx, actor, lost, { operation: "recover" });
@@ -224,14 +224,6 @@ const sentBefore = ({ history }: File, member: Member, answer: MerchantAnswer): 
 const NO_ANSWER = "لم يجب التاجر ضمن المهلة";
 const notForThis = () => new AppError(409, "not_compensated", "هذه القضية لا تنتهي بتعويض تاجر");
 
-async function lockById(tx: Tx, id: number): Promise<ShipmentRow> {
-  const [row] = await elevated(tx, () =>
-    tx.select().from(shipments).where(eq(shipments.id, id)).for(SHIPMENT_LOCK),
-  );
-  if (!row) throw notFound("الشحنة");
-  return row;
-}
-
 /** الشحنة ثم مال التاجر ثم القضية ثم التعويض، كما في بقية الأقسام */
 async function lockFile(tx: Tx, which: SQL, visible?: SQL) {
   const [seen] = await tx
@@ -246,7 +238,7 @@ async function lockFile(tx: Tx, which: SQL, visible?: SQL) {
     .leftJoin(cases, eq(cases.id, compensations.caseId))
     .where(and(which, visible));
   if (!seen) throw notFound("التعويض");
-  await lockById(tx, seen.shipmentId);
+  await holdShipment(tx, seen.shipmentId);
   await lockMerchantMoney(tx, seen.merchantId);
   await lockCase(tx, seen.caseId);
   const row = onlyRow(

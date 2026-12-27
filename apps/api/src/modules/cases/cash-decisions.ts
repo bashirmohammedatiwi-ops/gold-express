@@ -26,11 +26,12 @@ import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { boxOf, boxTooSmall, lockBox, postEntry } from "../../lib/ledger.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
-import { decidePart, holdShipment, isPartVerdict } from "../carriers/partial-refusal.ts";
+import { decidePart, isPartVerdict } from "../carriers/partial-refusal.ts";
 import { settleAbsent } from "../cash/absence.ts";
 import { relieve } from "../charges/charge-debt.ts";
 import { holdCourier } from "../courier-days/duty.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
+import { holdShipment } from "../shipments/shipment-row.ts";
 import {
   addEvent,
   type CaseRow,

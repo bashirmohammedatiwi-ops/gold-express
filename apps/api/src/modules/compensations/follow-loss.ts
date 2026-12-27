@@ -16,6 +16,7 @@ import type { ShipmentHappening } from "../../lib/events.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { closeCase, lockCase } from "../cases/case-file.ts";
 import { openCasesOf, openShipmentCase } from "../cases/shipment-cases.ts";
+import { goodsOf } from "../company-goods/goods-sources.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { addStep, propose, saveCompensation } from "./compensation-file.ts";
@@ -92,6 +93,9 @@ export async function receiveLost(
   row: ShipmentRow,
   operations: OperationsService,
 ): Promise<ShipmentRow> {
+  if (await goodsOf(tx, row.id)) {
+    throw new AppError(409, "wrong_status", "صارت للشركة. مكانها صفحة «بضاعة الشركة»");
+  }
   const claim = await liveGoodsClaim(tx, row.id);
   if (claim && !SEARCHED.includes((await lockCase(tx, claim.caseId)).kind)) {
     throw new AppError(409, "wrong_status", "أُعلن تلفها، ومكانها مخزن التالف");

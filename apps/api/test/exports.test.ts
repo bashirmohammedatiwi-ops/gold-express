@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type { AuditEntry, Merchant, Shipment } from "@dahab/shared";
+import { eq } from "drizzle-orm";
 import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   advances,
   carrierBatches,
+  cases,
   cashClosings,
   cashTransfers,
   charges,
+  companyGoods,
   handovers,
   openingFiles,
   openings,
@@ -56,6 +59,8 @@ const FILES: Record<string, string> = {
   "/api/cases": "cases",
   "/api/cases/{id}": "case",
   "/api/compensations": "compensations",
+  "/api/company-goods": "company-goods",
+  "/api/company-goods/{id}": "goods-file",
   "/api/follow-ups": "follow-ups",
   "/api/follow-up-board": "follow-up-board",
   "/api/changes": "changes",
@@ -357,6 +362,26 @@ const openCharge = (caseId: number) =>
     return row?.id;
   });
 
+const openGoods = (caseId: number) =>
+  w.db.asSystem(async (tx) => {
+    const [about] = await tx.select().from(cases).where(eq(cases.id, caseId));
+    const [row] = await tx
+      .insert(companyGoods)
+      .values({
+        ...{
+          kind: "leftover",
+          status: "stored",
+          caseId,
+          cost: 45_000,
+          shipmentId: about?.shipmentId ?? 0,
+        },
+        ...{ merchantId: merchant.id, merchantName: merchant.name, branchId: w.najaf.id },
+        ...{ heldAtId: w.najaf.id, storedAt: new Date() },
+      })
+      .returning();
+    return row?.id;
+  });
+
 const openAdvance = () =>
   w.db.asSystem(async (tx) => {
     const [row] = await tx
@@ -466,6 +491,8 @@ describe("لكل مكان ملفاه", () => {
     const queries: Record<string, string> = {
       case: `&id=${caseId}`,
       compensations: "&view=waiting",
+      "company-goods": "&view=stored",
+      "goods-file": `&id=${await openGoods(caseId)}`,
       shipment: `&number=${shipment.number}`,
       merchant: `&id=${merchant.id}`,
       "merchant-prices": `&id=${merchant.id}`,

@@ -15,7 +15,7 @@ const HARMLESS = "^(auth|export|opening|user|team|courier\\.setup|agreement|cust
 const DELIVERIES = sql`('delivery', 'delivery_undone', 'delivery_cancelled', 'collected_extra')`;
 /** سطر جديد للتاجر عن شحنة جديدة، لا يأخذ من قديمه شيئاً */
 const NEW_DUES = sql`('delivery', 'delivery_undone', 'delivery_cancelled', 'return_fee',
-  'compensation', 'fee_refund', 'compensation_returned')`;
+  'compensation', 'fee_refund', 'compensation_returned', 'difference_returned')`;
 
 export async function assertUntouched(
   tx: Tx,

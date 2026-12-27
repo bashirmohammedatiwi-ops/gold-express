@@ -4,6 +4,8 @@ import { and, eq, exists, isNotNull, or, type SQL } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import {
   cases,
+  companyGoods,
+  goodsPhotos,
   merchantActivations,
   merchants,
   openingPapers,
@@ -17,6 +19,7 @@ import {
 import type { Actor } from "../../lib/actor.ts";
 import { inBranches, merchantsInScope, shipmentsInScope } from "../../lib/scope.ts";
 import { casesInScope } from "../cases/case-rules.ts";
+import { goodsInScope } from "../company-goods/goods-file.ts";
 import { ticketsInScope } from "../tickets/ticket-rules.ts";
 
 export function opensFor(tx: Tx, actor: Actor): SQL | undefined {
@@ -55,9 +58,15 @@ export function opensFor(tx: Tx, actor: Actor): SQL | undefined {
     .from(merchantActivations)
     .innerJoin(merchants, eq(merchants.id, merchantActivations.merchantId))
     .where(and(eq(merchantActivations.photoId, photos.id), merchantsInScope(actor)));
+  const ofGoods = tx
+    .select({ id: goodsPhotos.photoId })
+    .from(goodsPhotos)
+    .innerJoin(companyGoods, eq(companyGoods.id, goodsPhotos.goodsId))
+    .where(and(eq(goodsPhotos.photoId, photos.id), goodsInScope(actor)));
   return or(
     exists(inCase),
     seesShipments ? or(exists(atDoor), exists(ofParcel)) : undefined,
+    seesShipments ? exists(ofGoods) : undefined,
     OPENING_STAFF.some((permission) => can(actor, permission)) ? exists(onPaper) : undefined,
     // فيها توقيعه ورقم هويته
     can(actor, "merchants.write") ? exists(onActivation) : undefined,

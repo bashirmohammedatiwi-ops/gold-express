@@ -7,7 +7,8 @@ import { cases } from "../../db/schema/index.ts";
 import type { Actor, Signer } from "../../lib/actor.ts";
 import { forbidden, invalidField } from "../../lib/errors.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
-import { addEvent, closeCase, lockCase, saveCase } from "../cases/case-file.ts";
+import { addEvent, type CaseRow, closeCase, lockCase, saveCase } from "../cases/case-file.ts";
+import { keepFound } from "../company-goods/goods-sources.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import {
   addStep,
@@ -144,16 +145,24 @@ export async function object(tx: Tx, actor: Signer, file: File, note: string) {
 export async function keep(tx: Tx, actor: Signer | null, { row }: File, note: string) {
   await addStep(tx, row, "keep", actor, note);
   const paid = await payOut(tx, row, actor);
-  await closeFound(tx, actor, row, note);
+  const found = await closeFound(tx, actor, row, note);
+  if (found) await keepFound(tx, paid, found);
   await settleCase(tx, paid, actor, note);
   return paid;
 }
 
-export async function closeFound(tx: Tx, actor: Signer | null, row: CompensationRow, note: string) {
+/** يعيد القضية التي فُتحت حين وُجدت */
+export async function closeFound(
+  tx: Tx,
+  actor: Signer | null,
+  row: CompensationRow,
+  note: string,
+): Promise<CaseRow | null> {
   const [found] = await elevated(tx, () =>
     tx.select({ id: cases.id }).from(cases).where(isFoundCase(row)),
   );
-  if (found) {
-    await closeCase(tx, await lockCase(tx, found.id), { outcome: "solved", actor, note });
-  }
+  if (!found) return null;
+  const about = await lockCase(tx, found.id);
+  await closeCase(tx, about, { outcome: "solved", actor, note });
+  return about;
 }

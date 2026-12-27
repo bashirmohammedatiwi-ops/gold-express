@@ -76,7 +76,7 @@ export function sheet<Row>(title: string, columns: readonly Column<Row>[], rows:
   };
 }
 
-type Fact = readonly [label: string, value: Cell];
+export type Fact = readonly [label: string, value: Cell];
 /** ورقة من عمودين: البيان وقيمته. لملف شحنة أو تاجر، ولأرقام اليوم. ما لا قيمة له لا يُكتب */
 export const facts = (title: string, rows: Fact[]): Sheet =>
   sheet(

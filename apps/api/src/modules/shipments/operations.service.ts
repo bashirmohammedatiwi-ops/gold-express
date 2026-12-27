@@ -13,7 +13,6 @@ import { shipments, users } from "../../db/schema/index.ts";
 import type { Actor, Signer } from "../../lib/actor.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
-import type { Member } from "../../lib/member.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { isPromised } from "../amounts/amount-file.ts";
@@ -48,6 +47,8 @@ import { operatorOf } from "./operator.ts";
 import { rejoin, splitOff } from "./parts.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
+  type AnyAuthor,
+  type Author,
   lockShipment,
   type OutsideAuthor,
   recordEvent,
@@ -233,18 +234,13 @@ export class OperationsService {
   }
 
   /** وُجدت بعد تعويضها واختار التاجر أن يسترجعها. من يناديها فحص حقه، وأقفل الشحنة */
-  async returnFoundTo(
-    tx: Tx,
-    member: Pick<Member, "id" | "fullName">,
-    row: ShipmentRow,
-    note: string,
-  ): Promise<void> {
+  async returnFoundTo(tx: Tx, author: Author, row: ShipmentRow, note: string): Promise<void> {
     const at = new Date();
     const found = await this.#save(tx, row, FOUND, at);
-    await this.#recordFor(tx, { member }, row, found, { type: "recover", at, note });
+    await this.#recordFor(tx, author, row, found, { type: "recover", at, note });
     if (found.direction === "return") return;
     const returning = await this.#save(tx, found, RETURNING, at);
-    await this.#recordFor(tx, { member }, found, returning, { type: "confirm_return", at, note });
+    await this.#recordFor(tx, author, found, returning, { type: "confirm_return", at, note });
   }
 
   /** أكدت شركة التوصيل أنها استلمتها. من يناديها أقفل الشحنة وفحص أنها في قائمتها */
@@ -314,13 +310,14 @@ export class OperationsService {
 
   async #recordFor(
     tx: Tx,
-    author: OutsideAuthor,
+    author: AnyAuthor,
     before: ShipmentRow,
     after: ShipmentRow,
     { details, ...happening }: OutsideHappening,
   ): Promise<void> {
     await recordEvent(tx, after, { ...happening, ...signedBy(author, before), details });
-    await this.#events.shipment(tx, { ...happening, actor: null, before, after });
+    const actor = "actor" in author ? author.actor : null;
+    await this.#events.shipment(tx, { ...happening, actor, before, after });
   }
 
   /** انتهت مدة البحث، فيعلنها النظام ولا ينتظر أحداً. من يناديها أقفل الشحنة وفحص حالتها */

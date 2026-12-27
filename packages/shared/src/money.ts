@@ -96,6 +96,8 @@ export const ENTRY_KINDS = {
   compensation: "تعويض تاجر",
   fee_refund: "إعادة أجرة لتاجر",
   compensation_returned: "تاجر أعاد تعويضه",
+  difference_returned: "تاجر أعاد فرق قطع استرجعها",
+  goods_sold: "بيع بضاعة صارت للشركة",
   advance_paid: "صرف سلفة لتاجر",
   advance_repaid: "تسديد سلفة من مستحق التاجر",
   advance_cash: "تسديد سلفة نقداً",
@@ -107,6 +109,7 @@ export const ENTRY_KINDS = {
   old_cash_merged: "ضُم نقد القديم إلى الصندوق",
   carrier_return: "أجرة شركة توصيل عن راجع",
   carrier_charged: "شحنة ضاعت عند شركة توصيل",
+  carrier_shared: "نصيب شركة توصيل من ثمن بضاعة بيعت",
   carrier_relieved: "سقط عن شركة توصيل ما ضاع عندها",
   carrier_difference: "فرق مبلغ مع شركة توصيل",
   carrier_settled: "تسوية مع شركة توصيل",
@@ -123,6 +126,7 @@ export const DUE_KINDS = [
   "compensation",
   "fee_refund",
   "compensation_returned",
+  "difference_returned",
   "advance_repaid",
   "opening",
   "carrier_settled",
@@ -215,6 +219,39 @@ export interface Box {
 }
 const boxAccount = (box: Box) => ({ account: "cash_box", ...box }) as const;
 export const boxLine = (box: Box, change: number): Line => ({ ...boxAccount(box), change });
+
+/** نقداً في صندوق من استلمه، أو من مستحق التاجر */
+export type RepaidFrom = { box: Box } | { merchantId: number };
+const repaidLine = (from: RepaidFrom, amount: number): Line =>
+  "box" in from
+    ? boxLine(from.box, amount)
+    : { account: "merchant_due", merchantId: from.merchantId, change: -amount };
+
+/** ت6: وُجدت واسترجعها التاجر، فيعيد تعويضه */
+export const compensationReturnedLines = (
+  from: RepaidFrom,
+  branchId: number,
+  amount: number,
+): Line[] => [
+  repaidLine(from, amount),
+  { account: "compensation_expense", branchId, change: -amount },
+];
+
+/** ت6 ب: استرجع قطعاً باقية من تسليم جزئي، فيعيد الفرق الذي دفعناه وحده */
+export const differenceReturnedLines = (
+  from: RepaidFrom,
+  branchId: number,
+  amount: number,
+): Line[] => [
+  repaidLine(from, amount),
+  { account: "difference_expense", branchId, change: -amount },
+];
+
+/** ت11: ثمنها باسم الفرع الذي حمل مصروفها */
+export const goodsSaleLines = (box: Box, branchId: number, price: number): Line[] => [
+  boxLine(box, price),
+  { account: "compensation_recovery", branchId, change: price },
+];
 
 export interface CourierClosing {
   courierId: string;

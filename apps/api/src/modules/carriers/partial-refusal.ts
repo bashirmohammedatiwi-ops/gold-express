@@ -3,18 +3,17 @@
  * قضية بيننا وبينها وتقرر الإدارة من يدفع الفرق. وحتى يُعرف، لا خبر ولا مسح يغيّر الشحنة.
  */
 import { type CarrierMeaning, formatMoney } from "@dahab/shared";
-import { eq } from "drizzle-orm";
-import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { shipments } from "../../db/schema/index.ts";
+import type { Tx } from "../../db/client.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { agreedBack } from "../amounts/comes-back.ts";
 import { type CaseRow, closeCase, openCase } from "../cases/case-file.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
+import { expectLeftover } from "../company-goods/goods-sources.ts";
 import { closeFollowUp, openFollowUpOf } from "../follow-ups/follow-up-file.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
-import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
+import { holdShipment, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { carrierOf, type ParcelRow, parcelOf, saveParcel } from "./carrier-file.ts";
 import { lineOf } from "./carrier-money.ts";
 import { judgeLine } from "./carrier-verdict.ts";
@@ -43,11 +42,6 @@ export async function whyPartWaits(tx: Tx, shipmentId: number): Promise<string |
   if (!(await isAskingMerchant(tx, shipmentId))) return null;
   return "قالت الشركة إنها سلّمت قسماً منها. اسألوا التاجر أولاً";
 }
-
-export const holdShipment = (tx: Tx, id: number): Promise<ShipmentRow> =>
-  elevated(tx, async () =>
-    onlyRow(await tx.select().from(shipments).where(eq(shipments.id, id)).for(SHIPMENT_LOCK)),
-  );
 
 /** ما لا يحدث لها والقسم ينتظر جوابه */
 const MOVES_IT: readonly ShipmentHappening["type"][] = [
@@ -126,8 +120,8 @@ export async function openPartRefusal(
 }
 
 /**
- * قرار الإدارة. عليها أو علينا: تُسجل سُلّمت كلها، فيأخذ التاجر حقه كاملاً، ولا يرجع منها شيء لأن ثمن
- * القطع الباقية دُفع. ولم يُسلَّم منها شيء: تبقى بعهدة الشركة كما كانت.
+ * قرار الإدارة. عليها أو علينا: تُسجل سُلّمت كلها، فيأخذ التاجر حقه كاملاً، ولا يرجع إليه منها شيء لأن
+ * ثمن القطع الباقية دُفع. إذا دفعناه نحن فهي لنا. ولم يُسلَّم منها شيء: تبقى بعهدة الشركة كما كانت.
  */
 export async function decidePart(
   tx: Tx,
@@ -157,6 +151,9 @@ export async function decidePart(
   const carrier = await carrierOf(tx, parcel.carrierId);
   const isTheirs = verdict === "company_bears";
   await judgeLine(tx, actor, { row: after, line, carrier }, { said, isTheirs, note });
+  if (!isTheirs) return;
+  const { carrierId } = parcel;
+  await expectLeftover(tx, after, { caseId: file.id, carrierId, cost: row.codAmount - said });
 }
 const NOT_REFUSED = { refusedCash: null } as const;
 

@@ -12,6 +12,7 @@ import { numberParam } from "./shipments.ts";
 export const CASE_OUTCOMES = {
   found: "عُثر عليها",
   lost: "أُعلن فقدانها",
+  arrived: "وصلت المخزن",
   company_bears: "تحملته الشركة",
   carrier_bears: "تحملته شركة التوصيل",
   employee_bears: "تحمله الموظف",

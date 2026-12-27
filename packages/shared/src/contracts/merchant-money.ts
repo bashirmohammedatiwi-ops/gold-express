@@ -31,6 +31,7 @@ export const OWN_METHOD_LABELS: Record<PayoutMethod, string> = {
 export const OWN_DUE_LABELS: typeof DUE_KIND_LABELS = {
   ...DUE_KIND_LABELS,
   compensation_returned: "تعويض أعدته إلينا",
+  difference_returned: "فرق أعدته إلينا",
 };
 
 /** ما يقوله الرفض للتاجر. الشك فيه لا يصله من شاشة */

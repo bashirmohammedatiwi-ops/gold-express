@@ -708,6 +708,13 @@
       "when": 1798360938203,
       "tag": "0100_carrier_refused_cash",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798367884467,
+      "tag": "0101_company_goods",
+      "breakpoints": true
     }
   ]
 }

@@ -20,6 +20,7 @@ export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void>
     ["charge_events", "charge_events_no_change"],
     ["case_events", "case_events_no_change"],
     ["compensation_steps", "compensation_steps_no_change"],
+    ["goods_events", "goods_events_no_change"],
     ["ticket_events", "ticket_events_no_change"],
   ];
   const each = (action: "enable" | "disable") =>
@@ -29,7 +30,9 @@ export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void>
   await each("disable");
   await owner.query(`delete from opening_objections; delete from opening_moves;
     delete from advance_events; delete from advances; delete from advance_terms;
-    delete from charge_events; delete from charges; delete from compensation_steps; delete from compensations;
+    delete from charge_events; delete from charges;
+    delete from goods_photos; delete from goods_events; delete from goods_decisions;
+    delete from company_goods; delete from compensation_steps; delete from compensations;
     delete from ticket_events; delete from photo_links; delete from tickets; delete from case_events; delete from cases; delete from cash_counts; delete from merchant_dues;
     delete from payouts; delete from early_pays; delete from company_limits;
     delete from merchant_debts; delete from cash_closings; delete from cash_transfer_witnesses;
