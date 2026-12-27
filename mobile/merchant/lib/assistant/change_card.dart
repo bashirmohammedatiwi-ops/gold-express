@@ -123,10 +123,17 @@ class _ChangeCardState extends ConsumerState<ChangeCard> with Submitting {
       ChangeKind.phone || ChangeKind.phone2 => formatPhone(value),
       _ => value,
     };
+    // ما ينتظر المندوب أو موظفاً لم يتغير بعد
+    final name = isOpen
+        ? 'يصير'
+        : change.isPending
+        ? 'المطلوب'
+        : 'صار';
+    final isStill = isOpen || change.isPending;
     return [
       if (after != null && (before != null || kind == ChangeKind.date))
-        FactRow(isOpen ? 'الآن' : 'كان', before == null ? 'بلا موعد محدد' : shown(before)),
-      if (after != null) FactRow(isOpen ? 'يصير' : 'صار', shown(after)),
+        FactRow(isStill ? 'الآن' : 'كان', before == null ? 'بلا موعد محدد' : shown(before)),
+      if (after != null) FactRow(name, shown(after)),
     ];
   }
 }

@@ -35,7 +35,11 @@ class MoneyPath extends ConsumerWidget {
       ),
       _Station(
         'جاهز في الفرع',
-        note: money.payeeName == null ? 'تسحبه متى شئت' : 'يخرج لشريكك',
+        note: switch (money) {
+          OwnMoney(payeeName: _?) => 'يخرج لشريكك',
+          OwnMoney(open: _?) => 'تسحبه بعد أن ينتهي طلبك',
+          _ => 'تسحبه متى شئت',
+        },
         amount: money.available,
         tone: Tone.good,
         isLast: true,
