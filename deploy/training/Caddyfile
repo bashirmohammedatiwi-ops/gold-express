@@ -5,6 +5,8 @@
 	servers {
 		# عنوان الزائر يكتبه خادم الويب الذي أمامنا
 		trusted_proxies static private_ranges
+		# الأقرب إلينا هو الصحيح. ما كتبه الزائر بنفسه يأتي قبله في السطر
+		trusted_proxies_strict
 	}
 }
 

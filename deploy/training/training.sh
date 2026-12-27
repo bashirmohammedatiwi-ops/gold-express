@@ -5,7 +5,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 readonly BUILDER=dahab-training-builder
-readonly IMAGES=(dahab-training-api dahab-training-web dahab-training-gateway)
+readonly PROJECT=dahab-training
+readonly SETTINGS=(DASHBOARD MERCHANT COURIER PORT OWNER_PASSWORD APP_PASSWORD SECRETS_KEY TRAINING_PASSWORD)
+
+# ما في جلسة صاحب الخادم يغلب ملفاتنا عند Docker: مشروع آخر، أو منفذ غير الذي في .env
+unset "${!COMPOSE_@}" "${SETTINGS[@]}"
 
 fail() {
   echo "error: $*" >&2
@@ -22,6 +26,11 @@ value() {
 
 random() {
   openssl rand -hex "$1"
+}
+
+# كل أمر يسمي مشروعه وملفيه، فلا يصل مشروعاً غيره
+compose() {
+  docker compose --project-name "$PROJECT" --file compose.yml --env-file .env "$@"
 }
 
 check_server() {
@@ -44,11 +53,11 @@ build() {
     --driver docker-container \
     --driver-opt memory=4g --driver-opt cpu-period=100000 --driver-opt cpu-quota=200000 \
     --buildkitd-flags "--oci-max-parallelism 1" >/dev/null
-  docker compose build --builder "$BUILDER"
+  compose build --builder "$BUILDER"
 }
 
 start() {
-  docker compose up --detach --wait --wait-timeout 180
+  compose up --detach --wait --wait-timeout 180
   curl --fail --silent --show-error --header "Host: $(value DASHBOARD)" \
     "http://127.0.0.1:$(value PORT)/api/health" >/dev/null
 }
@@ -63,12 +72,11 @@ install() {
   [[ $dashboard != "$merchant" && $dashboard != "$courier" && $merchant != "$courier" ]] ||
     fail "each of the three needs a name of its own"
   [[ $port =~ ^[0-9]+$ ]] && ((port >= 1024 && port <= 65535)) || fail "$port is not a free port"
-  [[ ! -f .env ]] || fail "already installed. Use: ./training.sh update"
+  [[ ! -f .env ]] || fail "already installed, or stopped halfway. Use: ./training.sh update"
   if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
     fail "port $port is taken. Give another one after the three names"
   fi
   check_server
-  build
   (
     umask 077
     cat >.env <<SETTINGS
@@ -82,6 +90,7 @@ SECRETS_KEY=$(openssl rand -base64 32)
 TRAINING_PASSWORD=train-$(random 5)
 SETTINGS
   )
+  build
   reset
   start
   cat <<DONE
@@ -96,26 +105,37 @@ Next: point your web server at it, as README.md shows.
 DONE
 }
 
+# بوسم المشروع الذي يضعه Compose. أمر Docker العام للتنظيف يحذف صور غيرنا
+drop_images() {
+  local ids
+  mapfile -t ids < <(
+    docker image ls --quiet --no-trunc --filter "label=com.docker.compose.project=$PROJECT" "$@" |
+      sort --unique
+  )
+  ((${#ids[@]} == 0)) || docker image rm "${ids[@]}" >/dev/null || true
+}
+
 update() {
   installed
   check_server
   build
   reset
   start
+  drop_images --filter dangling=true
   echo "updated, and the training data is new"
 }
 
 reset() {
-  docker compose run --rm api node src/cli/reset-training.ts
+  compose run --rm api node src/cli/reset-training.ts
 }
 
 remove() {
   installed
   echo "This deletes the training copy: its containers, database, photos and images."
   read -r -p "Type dahab-training to go on: " answer
-  [[ $answer == dahab-training ]] || fail "nothing was deleted"
-  docker compose down --volumes
-  docker image rm "${IMAGES[@]}" || true
+  [[ $answer == "$PROJECT" ]] || fail "nothing was deleted"
+  compose down --volumes
+  drop_images
   rm .env
   echo "removed. Now take its lines out of your web server, then delete this folder"
 }
@@ -125,7 +145,7 @@ case ${1:-} in
   update) update ;;
   reset) installed && reset ;;
   password) installed && value TRAINING_PASSWORD ;;
-  status) installed && docker compose ps --all && docker stats --no-stream $(docker compose ps --quiet) ;;
+  status) installed && compose ps --all && docker stats --no-stream $(compose ps --quiet) ;;
   remove) remove ;;
   *) fail "usage: ./training.sh install | update | reset | password | status | remove" ;;
 esac
