@@ -182,7 +182,7 @@ class _Step extends StatelessWidget {
     style: IconButton.styleFrom(
       foregroundColor: context.palette.link,
       backgroundColor: context.palette.tint,
-      shape: RoundedRectangleBorder(borderRadius: context.shape.control),
+      shape: RoundedRectangleBorder(borderRadius: Shape.control),
     ),
     icon: Icon(icon),
   );

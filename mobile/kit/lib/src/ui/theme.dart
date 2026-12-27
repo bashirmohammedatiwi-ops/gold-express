@@ -26,50 +26,6 @@ class Palette extends ThemeExtension<Palette> {
   });
 
   static const day = Palette(
-    sand: Color(0xFFF6F3EC),
-    panel: Color(0xFFFFFFFF),
-    field: Color(0xFFF6F4EE),
-    line: Color(0xFFE9E5DB),
-    controlLine: Color(0xFF857F72),
-    ink: Color(0xFF12163A),
-    muted: Color(0xFF4E5270),
-    brand: Color(0xFF1F2E9E),
-    hero: Color(0xFF1F2E9E),
-    tint: Color(0xFFE8EBFC),
-    link: Color(0xFF1F2E9E),
-    goldText: Color(0xFF7A4E00),
-    goldWash: Color(0xFFFDF0CC),
-    good: Color(0xFF0F6B45),
-    goodWash: Color(0xFFDFF2E8),
-    bad: Color(0xFFB0271D),
-    badWash: Color(0xFFFBE6E3),
-    wash: Color(0xFFFFFFFF),
-    back: Color(0xFF7A4E00),
-    backWash: Color(0xFFFDF0CC),
-  );
-  static const night = Palette(
-    sand: Color(0xFF101540),
-    panel: Color(0xFF161C4C),
-    field: Color(0xFF10163F),
-    line: Color(0xFF2B3370),
-    controlLine: Color(0xFF7780C4),
-    ink: Color(0xFFF0F2FD),
-    muted: Color(0xFFB6BCE2),
-    brand: Color(0xFF4557D6),
-    hero: Color(0xFF1A2580),
-    tint: Color(0xFF252E75),
-    link: Color(0xFFB4BEFF),
-    goldText: Color(0xFFFFD070),
-    goldWash: Color(0xFF3B3322),
-    good: Color(0xFF7ADBAD),
-    goodWash: Color(0xFF143A3B),
-    bad: Color(0xFFFFA79E),
-    badWash: Color(0xFF472343),
-    wash: Color(0xFF161C4C),
-    back: Color(0xFFFFD070),
-    backWash: Color(0xFF3B3322),
-  );
-  static const routeDay = Palette(
     sand: Color(0xFFFFFFFF),
     panel: Color(0xFFFFFFFF),
     field: Color(0xFFFFFFFF),
@@ -91,7 +47,7 @@ class Palette extends ThemeExtension<Palette> {
     back: Color(0xFF95400A),
     backWash: Color(0xFFFDEADB),
   );
-  static const routeNight = Palette(
+  static const night = Palette(
     sand: Color(0xFF0B0F2E),
     panel: Color(0xFF182058),
     field: Color(0xFF182058),
@@ -153,65 +109,18 @@ class Palette extends ThemeExtension<Palette> {
   Palette lerp(Palette? other, double t) => t < 0.5 ? this : other ?? this;
 }
 
-/// زوايا القطع، وهل البطاقات ألواح بلا ظل تحت رأس حافته مثقبة
-class Shape extends ThemeExtension<Shape> {
-  const Shape({
-    required this.control,
-    required this.card,
-    required this.pill,
-    required this.action,
-    required this.side,
-    this.sheet,
-    this.isFlat = false,
-  });
-
-  static const cards = Shape(
-    control: BorderRadius.all(Radius.circular(11)),
-    card: BorderRadius.all(Radius.circular(16)),
-    pill: BorderRadius.all(Radius.circular(7)),
-    action: BorderRadius.all(Radius.circular(11)),
-    side: 18,
-  );
-  static const route = Shape(
-    control: BorderRadius.all(Radius.circular(14)),
-    card: BorderRadius.all(Radius.circular(20)),
-    pill: BorderRadius.all(Radius.circular(8)),
-    action: BorderRadius.all(Radius.circular(18)),
-    sheet: BorderRadius.vertical(top: Radius.circular(28)),
-    side: 16,
-    isFlat: true,
-  );
-
-  final BorderRadius control;
-  final BorderRadius card;
-  final BorderRadius pill;
+/// زوايا القطع وحافة المحتوى
+abstract final class Shape {
+  static const control = BorderRadius.all(Radius.circular(14));
+  static const card = BorderRadius.all(Radius.circular(20));
+  static const pill = BorderRadius.all(Radius.circular(8));
 
   /// الزر الثابت أسفل الشاشة
-  final BorderRadius action;
-
-  /// غائبة تعني زوايا فلاتر
-  final BorderRadius? sheet;
+  static const action = BorderRadius.all(Radius.circular(18));
+  static const sheet = BorderRadius.vertical(top: Radius.circular(28));
 
   /// بين المحتوى وحافة الشاشة
-  final double side;
-  final bool isFlat;
-
-  @override
-  Shape copyWith() => this;
-
-  @override
-  Shape lerp(Shape? other, double t) => t < 0.5 ? this : other ?? this;
-}
-
-/// شكل التطبيق كله. route في تطبيق المندوب وحده، وعندما يأخذه تطبيق التاجر يُحذف الأول
-enum Look {
-  cards(Palette.day, Palette.night, Shape.cards),
-  route(Palette.routeDay, Palette.routeNight, Shape.route);
-
-  const Look(this.day, this.night, this.shape);
-  final Palette day;
-  final Palette night;
-  final Shape shape;
+  static const side = 16.0;
 }
 
 /// لا نص أصغر من 13. والخط مذكور في كل واحد، لأن الزر لا يرثه من الشاشة
@@ -243,15 +152,13 @@ const _sans = 'packages/dahab_kit/IBM Plex Sans Arabic';
 
 extension PaletteOf on BuildContext {
   Palette get palette => Theme.of(this).extension<Palette>()!;
-  Shape get shape => Theme.of(this).extension<Shape>()!;
 }
 
-ThemeData themeOf(Brightness brightness, [Look look = Look.cards]) {
-  final isDay = brightness == Brightness.light;
-  final palette = isDay ? look.day : look.night;
+ThemeData themeOf(Brightness brightness) {
+  final palette = brightness == Brightness.light ? Palette.day : Palette.night;
   final base = ThemeData(brightness: brightness, fontFamily: _sans);
   return base.copyWith(
-    extensions: [palette, look.shape],
+    extensions: [palette],
     scaffoldBackgroundColor: palette.sand,
     highlightColor: palette.tint,
     splashColor: palette.tint,
@@ -281,7 +188,7 @@ ThemeData themeOf(Brightness brightness, [Look look = Look.cards]) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: Palette.day.ink,
       contentTextStyle: Texts.body.copyWith(color: Palette.onHero),
-      shape: RoundedRectangleBorder(borderRadius: look.shape.control),
+      shape: RoundedRectangleBorder(borderRadius: Shape.control),
     ),
   );
 }

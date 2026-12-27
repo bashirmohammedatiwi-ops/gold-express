@@ -101,7 +101,7 @@ class OrderCard extends StatelessWidget {
       child: Semantics(
         button: true,
         child: InkWell(
-          borderRadius: context.shape.card,
+          borderRadius: Shape.card,
           onTap: () => context.push('/orders/${shipment.number}'),
           child: AppCard(
             spacing: 6,

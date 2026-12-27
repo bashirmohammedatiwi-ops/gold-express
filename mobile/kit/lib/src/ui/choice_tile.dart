@@ -156,7 +156,7 @@ class _Plate extends StatelessWidget {
         child: Material(
           color: isLit ? palette.tint : palette.wash,
           shape: RoundedRectangleBorder(
-            borderRadius: context.shape.card,
+            borderRadius: Shape.card,
             side: isLit ? BorderSide(color: palette.brand, width: 2) : BorderSide.none,
           ),
           clipBehavior: Clip.antiAlias,

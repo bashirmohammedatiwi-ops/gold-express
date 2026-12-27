@@ -63,7 +63,7 @@ class Notice extends StatelessWidget {
     return Semantics(
       liveRegion: tone == Tone.bad,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: fill, borderRadius: context.shape.control),
+        decoration: BoxDecoration(color: fill, borderRadius: Shape.control),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(

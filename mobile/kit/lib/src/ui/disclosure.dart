@@ -14,7 +14,7 @@ class Disclosure extends StatelessWidget {
     final color = Ground.of(context).isBlue ? Palette.onHero : null;
     return ListTileTheme.merge(
       // أثر الضغط بزوايا البطاقات
-      shape: RoundedRectangleBorder(borderRadius: context.shape.control),
+      shape: RoundedRectangleBorder(borderRadius: Shape.control),
       child: ExpansionTile(
         title: Text(title, style: Texts.strong),
         shape: const Border(),

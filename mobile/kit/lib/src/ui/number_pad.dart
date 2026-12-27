@@ -69,7 +69,7 @@ class _Key extends StatelessWidget {
         label: label,
         child: Material(
           color: isBlue ? Ground.veil : context.palette.tint,
-          borderRadius: context.shape.control,
+          borderRadius: Shape.control,
           clipBehavior: Clip.antiAlias,
           textStyle: TextStyle(color: color),
           child: IconTheme.merge(

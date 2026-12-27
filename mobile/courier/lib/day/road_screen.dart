@@ -126,7 +126,7 @@ class _Parts extends StatelessWidget {
               selected: state == shown,
               child: Material(
                 color: state == shown ? palette.brand : palette.wash,
-                borderRadius: context.shape.control,
+                borderRadius: Shape.control,
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => onShow(state),

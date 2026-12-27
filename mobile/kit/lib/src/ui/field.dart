@@ -53,7 +53,7 @@ class AppField extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     OutlineInputBorder edge(Color color, [double width = 1]) => OutlineInputBorder(
-      borderRadius: context.shape.control,
+      borderRadius: Shape.control,
       borderSide: BorderSide(color: color, width: width),
     );
     return Column(

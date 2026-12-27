@@ -171,7 +171,7 @@ class _PasteRow extends StatelessWidget {
       button: true,
       child: Material(
         color: Ground.veil,
-        borderRadius: context.shape.card,
+        borderRadius: Shape.card,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

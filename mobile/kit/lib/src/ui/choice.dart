@@ -55,72 +55,15 @@ class _Chip extends StatelessWidget {
       selected: isChosen,
       child: Material(
         color: fill,
-        borderRadius: context.shape.control,
+        borderRadius: Shape.control,
         child: InkWell(
-          borderRadius: context.shape.control,
+          borderRadius: Shape.control,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
             child: Text(
               label,
               style: Texts.body.copyWith(fontWeight: FontWeight.w700, color: color),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// اختيار كبير بأيقونته، بجانب غيره في صفين
-class BigChoice extends StatelessWidget {
-  const BigChoice(
-    this.label, {
-    super.key,
-    required this.icon,
-    required this.isChosen,
-    required this.onTap,
-  });
-  final String label;
-  final IconData icon;
-  final bool isChosen;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final color = isChosen ? palette.link : palette.ink;
-    return Semantics(
-      button: true,
-      selected: isChosen,
-      child: Material(
-        color: isChosen ? palette.tint : palette.panel,
-        shape: RoundedRectangleBorder(
-          borderRadius: context.shape.control,
-          side: BorderSide(
-            color: isChosen ? palette.link : palette.controlLine,
-            width: isChosen ? 2 : 1,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 96),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 8,
-                children: [
-                  Icon(icon, size: 26, color: color),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: Texts.strong.copyWith(color: color),
-                  ),
-                ],
-              ),
             ),
           ),
         ),

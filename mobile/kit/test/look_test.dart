@@ -9,7 +9,7 @@ void main() {
     return (light + 0.05) / (dark + 0.05);
   }
 
-  for (final (name, palette) in [('النهار', Look.route.day), ('الليل', Look.route.night)]) {
+  for (final (name, palette) in [('النهار', Palette.day), ('الليل', Palette.night)]) {
     test('الشكل الثاني، $name: النص مقروء على ما تحته', () {
       final pairs = {
         for (final under in [palette.sand, palette.panel, palette.wash]) ...{

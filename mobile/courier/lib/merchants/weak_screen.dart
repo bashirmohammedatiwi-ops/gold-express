@@ -51,7 +51,7 @@ class _WeakScreenState extends State<WeakScreen> with Submitting {
         if (photo != null)
           Center(
             child: ClipRRect(
-              borderRadius: context.shape.card,
+              borderRadius: Shape.card,
               child: Image.memory(
                 photo.bytes,
                 height: 190,

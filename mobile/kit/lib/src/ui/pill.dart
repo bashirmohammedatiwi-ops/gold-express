@@ -21,7 +21,7 @@ class Pill extends StatelessWidget {
       PillTone.bad => (palette.badWash, palette.bad),
     };
     return DecoratedBox(
-      decoration: BoxDecoration(color: fill, borderRadius: context.shape.pill),
+      decoration: BoxDecoration(color: fill, borderRadius: Shape.pill),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         child: Text(

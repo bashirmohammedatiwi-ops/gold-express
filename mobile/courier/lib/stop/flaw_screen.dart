@@ -136,7 +136,7 @@ class _Shot extends StatelessWidget {
             aspectRatio: 1,
             child: Material(
               color: isNext ? palette.goldWash : palette.wash,
-              borderRadius: context.shape.control,
+              borderRadius: Shape.control,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onTap,

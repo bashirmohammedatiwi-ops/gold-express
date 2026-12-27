@@ -66,7 +66,7 @@ class DayField extends StatelessWidget {
             backgroundColor: palette.panel,
             foregroundColor: palette.ink,
             side: BorderSide(color: error == null ? palette.controlLine : palette.bad),
-            shape: RoundedRectangleBorder(borderRadius: context.shape.control),
+            shape: RoundedRectangleBorder(borderRadius: Shape.control),
           ),
           child: Row(
             children: [

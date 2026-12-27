@@ -121,7 +121,7 @@ class _Box extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: palette.wash,
-        borderRadius: context.shape.control,
+        borderRadius: Shape.control,
         border: Border.all(
           color: isNext
               ? Palette.gold

@@ -95,7 +95,7 @@ class _DetailsButton extends StatelessWidget {
       minimumSize: const Size(48, 48),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       textStyle: Texts.body.copyWith(fontWeight: FontWeight.w600),
-      shape: RoundedRectangleBorder(borderRadius: context.shape.control),
+      shape: RoundedRectangleBorder(borderRadius: Shape.control),
     ),
     child: const Text('تفاصيلها'),
   );

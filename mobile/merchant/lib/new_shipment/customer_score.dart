@@ -199,7 +199,7 @@ class _Bar extends StatelessWidget {
             Expanded(
               flex: count,
               child: DecoratedBox(
-                decoration: BoxDecoration(color: color, borderRadius: context.shape.pill),
+                decoration: BoxDecoration(color: color, borderRadius: Shape.pill),
                 child: const SizedBox.expand(),
               ),
             ),

@@ -123,7 +123,7 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     spacing: 14,
     children: [
       ClipRRect(
-        borderRadius: context.shape.card,
+        borderRadius: Shape.card,
         child: ConstrainedBox(
           // متوقفة: نصها وزرها يأخذان ما يحتاجان، ولا يُقصان
           constraints: _isStopped

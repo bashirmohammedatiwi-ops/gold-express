@@ -50,7 +50,7 @@ class PhotoTile extends StatelessWidget {
     label: label,
     child: Material(
       color: context.palette.sand,
-      borderRadius: context.shape.control,
+      borderRadius: Shape.control,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

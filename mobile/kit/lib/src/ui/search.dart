@@ -88,11 +88,11 @@ class _SearchBoxState extends State<SearchBox> {
                 ),
           contentPadding: const EdgeInsets.symmetric(vertical: 13),
           enabledBorder: OutlineInputBorder(
-            borderRadius: context.shape.control,
+            borderRadius: Shape.control,
             borderSide: BorderSide(color: palette.controlLine),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: context.shape.control,
+            borderRadius: Shape.control,
             borderSide: const BorderSide(color: Palette.gold, width: 2),
           ),
         ),

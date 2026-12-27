@@ -69,7 +69,7 @@ class _Way extends StatelessWidget {
     final isLow = isShortPhone(context) && MediaQuery.textScalerOf(context).scale(1) <= 1.15;
     return Material(
       color: isBlue ? Ground.veil : context.palette.tint,
-      borderRadius: context.shape.control,
+      borderRadius: Shape.control,
       clipBehavior: Clip.antiAlias,
       child: MergeSemantics(
         child: Semantics(

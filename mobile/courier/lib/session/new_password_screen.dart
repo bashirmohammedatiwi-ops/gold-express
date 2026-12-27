@@ -33,7 +33,6 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> with Subm
   Widget build(BuildContext context) => AppScreen(
     title: 'اختر كلمة سر لك',
     subtitle: 'الكلمة التي أعطاها المدير مؤقتة',
-    startsWithCard: false,
     footer: [
       AppButton('احفظ وابدأ', isBusy: isBusy, onPressed: _save),
       const SignOutButton(),

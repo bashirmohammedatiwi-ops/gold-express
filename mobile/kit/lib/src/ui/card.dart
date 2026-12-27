@@ -44,9 +44,8 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final shape = context.shape;
     // اللوح على البياض بلا ظل. وعلى الأزرق يرتفع عنه كالبطاقة
-    final isRaised = this.isRaised || !shape.isFlat || Ground.of(context).isBlue;
+    final isRaised = this.isRaised || Ground.of(context).isBlue;
     final (fill, edge) = switch (tone) {
       CardTone.plain when !isRaised => (palette.wash, palette.wash),
       CardTone.plain => (palette.panel, palette.panel),
@@ -55,12 +54,12 @@ class AppCard extends StatelessWidget {
       CardTone.bad => (palette.badWash, palette.badWash),
     };
     return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: shape.card, boxShadow: isRaised ? _shade : null),
+      decoration: BoxDecoration(borderRadius: Shape.card, boxShadow: isRaised ? _shade : null),
       // Material هنا ليظهر أثر الضغط على الأسطر داخل البطاقة
       child: Material(
         color: fill,
         shape: RoundedRectangleBorder(
-          borderRadius: shape.card,
+          borderRadius: Shape.card,
           side: BorderSide(color: edge),
         ),
         clipBehavior: Clip.antiAlias,

@@ -31,22 +31,19 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final shape = context.shape;
     final ground = Ground.of(context);
-    final isAlone = shape.isFlat && !ground.isFooter;
-    final (Color fill, Color text, Color? edge) = switch (kind) {
-      ButtonKind.gold => (Palette.gold, Palette.onGold, null),
-      ButtonKind.brand => (palette.brand, Palette.onHero, null),
-      ButtonKind.plain when ground.isBlue => (Ground.veil, Palette.onHero, null),
-      ButtonKind.plain when shape.isFlat => (palette.tint, palette.link, null),
-      ButtonKind.plain => (palette.panel, palette.link, palette.controlLine),
-      ButtonKind.danger when shape.isFlat => (palette.badWash, palette.bad, null),
-      ButtonKind.danger => (palette.panel, palette.bad, palette.bad),
-      ButtonKind.quiet => (Colors.transparent, ground.isBlue ? Palette.onHero : palette.link, null),
+    final isAlone = !ground.isFooter;
+    final (Color fill, Color text) = switch (kind) {
+      ButtonKind.gold => (Palette.gold, Palette.onGold),
+      ButtonKind.brand => (palette.brand, Palette.onHero),
+      ButtonKind.plain when ground.isBlue => (Ground.veil, Palette.onHero),
+      ButtonKind.plain => (palette.tint, palette.link),
+      ButtonKind.danger => (palette.badWash, palette.bad),
+      ButtonKind.quiet => (Colors.transparent, ground.isBlue ? Palette.onHero : palette.link),
     };
     final (Color offFill, Color offText) = ground.isBlue
         ? (Ground.veil, Palette.onHeroMuted)
-        : (shape.isFlat ? palette.wash : palette.sand, palette.muted);
+        : (palette.wash, palette.muted);
     final icon = this.icon;
     return TextButton(
       onPressed: isBusy ? null : onPressed,
@@ -58,10 +55,7 @@ class AppButton extends StatelessWidget {
         minimumSize: Size(isSmall ? 48 : double.infinity, isSmall ? 46 : (isAlone ? 50 : 58)),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         textStyle: (isSmall ? Texts.body : Texts.strong).copyWith(fontWeight: FontWeight.w700),
-        shape: RoundedRectangleBorder(
-          borderRadius: isAlone ? shape.control : shape.action,
-          side: edge == null ? BorderSide.none : BorderSide(color: edge),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: isAlone ? Shape.control : Shape.action),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

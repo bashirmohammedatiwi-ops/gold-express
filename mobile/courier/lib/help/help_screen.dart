@@ -65,7 +65,7 @@ class _Danger extends StatelessWidget {
         button: true,
         child: Material(
           color: palette.badWash,
-          borderRadius: context.shape.card,
+          borderRadius: Shape.card,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,

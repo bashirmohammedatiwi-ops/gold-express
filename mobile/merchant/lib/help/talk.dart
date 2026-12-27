@@ -86,7 +86,7 @@ class MessageBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     OutlineInputBorder edge(Color color, [double width = 1]) => OutlineInputBorder(
-      borderRadius: context.shape.control,
+      borderRadius: Shape.control,
       borderSide: BorderSide(color: color, width: width),
     );
     return Column(
@@ -161,7 +161,7 @@ class MessageBox extends StatelessWidget {
     disabledBackgroundColor: context.palette.wash,
     disabledForegroundColor: context.palette.muted,
     minimumSize: const Size.square(54),
-    shape: RoundedRectangleBorder(borderRadius: context.shape.control),
+    shape: RoundedRectangleBorder(borderRadius: Shape.control),
   );
 }
 

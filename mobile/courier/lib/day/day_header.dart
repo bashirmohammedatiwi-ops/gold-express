@@ -72,7 +72,7 @@ class _CashPeekState extends State<CashPeek> {
     child: Semantics(
       button: true,
       child: InkWell(
-        borderRadius: context.shape.control,
+        borderRadius: Shape.control,
         onTap: _press,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 74),

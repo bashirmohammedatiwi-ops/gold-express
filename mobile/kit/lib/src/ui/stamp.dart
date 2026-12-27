@@ -18,8 +18,8 @@ class Stamp extends StatelessWidget {
   Widget build(BuildContext context) {
     // الألوان الغامقة في الليل أيضاً، فالعلامة عليها بيضاء
     final (fill, color) = switch (tone) {
-      Tone.good => (Look.route.day.good, Palette.onHero),
-      Tone.bad => (Look.route.day.bad, Palette.onHero),
+      Tone.good => (Palette.day.good, Palette.onHero),
+      Tone.bad => (Palette.day.bad, Palette.onHero),
       Tone.warn || Tone.neutral => (Palette.gold, Palette.onGold),
     };
     return SizedBox.square(

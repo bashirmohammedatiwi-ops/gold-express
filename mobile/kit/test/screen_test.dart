@@ -14,7 +14,7 @@ void main() {
     addTearDown(note.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        theme: themeOf(Brightness.light, Look.route),
+        theme: themeOf(Brightness.light),
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: AppScreen(

@@ -25,7 +25,6 @@ class MerchantsScreen extends ConsumerWidget {
     return AppScreen(
       title: 'التجار',
       subtitle: errands.inWords,
-      startsWithCard: (pickups.isEmpty && counts.isEmpty),
       onRefresh: ref.read(daySyncProvider.notifier).now,
       footer: [
         AppButton(

@@ -62,7 +62,7 @@ class _Waiting extends StatelessWidget {
     final palette = context.palette;
     return MergeSemantics(
       child: DecoratedBox(
-        decoration: BoxDecoration(color: palette.goldWash, borderRadius: context.shape.card),
+        decoration: BoxDecoration(color: palette.goldWash, borderRadius: Shape.card),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(

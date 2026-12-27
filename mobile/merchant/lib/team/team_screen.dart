@@ -95,7 +95,7 @@ class _Letter extends StatelessWidget {
     final (ground, ink) = (tone == Tone.good ? Tone.neutral : tone).colors(context.palette);
     return ExcludeSemantics(
       child: DecoratedBox(
-        decoration: BoxDecoration(color: ground, borderRadius: context.shape.control),
+        decoration: BoxDecoration(color: ground, borderRadius: Shape.control),
         child: SizedBox.square(
           dimension: 44,
           child: Center(

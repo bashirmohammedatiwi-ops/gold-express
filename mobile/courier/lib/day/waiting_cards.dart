@@ -148,7 +148,7 @@ class _StopBar extends ConsumerWidget {
         button: true,
         child: Material(
           color: fill,
-          borderRadius: context.shape.action,
+          borderRadius: Shape.action,
           clipBehavior: Clip.antiAlias,
           textStyle: Texts.body.copyWith(color: color),
           child: InkWell(

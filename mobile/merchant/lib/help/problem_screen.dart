@@ -206,7 +206,7 @@ class _NextPhoto extends StatelessWidget {
       label: 'صورة مطلوبة',
       child: Material(
         color: palette.goldWash,
-        borderRadius: context.shape.control,
+        borderRadius: Shape.control,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

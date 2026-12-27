@@ -10,19 +10,15 @@ class ScreenHeader extends StatelessWidget {
   const ScreenHeader(this.screen, {super.key});
   final AppScreen screen;
 
-  /// الزر فيه فراغه، فيقترب من الحافة
-  double _edge({required bool hasButton}) => hasButton ? 10 : 18;
-
   @override
-  Widget build(BuildContext context) => switch (context.shape) {
-    Shape(isFlat: true) when screen.isBlue => BluePiece(child: _content(context, edge: 16)),
-    Shape(isFlat: true) => PerforatedEdge(
-      // غامق في الليل أيضاً، فالكلام عليه أبيض
-      color: screen.isAlarm ? Look.route.day.bad : context.palette.hero,
-      child: _content(context, edge: 16),
-    ),
-    _ => BluePiece(child: _content(context)),
-  };
+  Widget build(BuildContext context) => screen.isBlue
+      // الشاشة كلها بلونه، فلا حافة بينهما
+      ? _content(context)
+      : PerforatedEdge(
+          // غامق في الليل أيضاً، فالكلام عليه أبيض
+          color: screen.isAlarm ? Palette.day.bad : context.palette.hero,
+          child: _content(context),
+        );
 
   /// اسم طويل أو خط كبير بين زرين أو أكثر يتقطع في أسطر كثيرة، فينزل تحتها بعرض الشاشة
   bool _isNameBelow(BuildContext context) =>
@@ -32,8 +28,7 @@ class ScreenHeader extends StatelessWidget {
 
   static const _longName = 24;
 
-  /// edge غائبة: يقترب الزر من الحافة بمقدار فراغه
-  Widget _content(BuildContext context, {double? edge}) {
+  Widget _content(BuildContext context) {
     final onBack = screen.onBack;
     final isBelow = _isNameBelow(context);
     final name = Semantics(
@@ -47,18 +42,13 @@ class ScreenHeader extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: ReadingColumn(
-          padding: EdgeInsets.fromLTRB(
-            edge ?? _edge(hasButton: screen.actions.isNotEmpty),
-            12,
-            edge ?? _edge(hasButton: onBack != null),
-            10,
-          ),
+          padding: const EdgeInsets.fromLTRB(Shape.side, 12, Shape.side, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
               Row(
-                spacing: edge == null ? 4 : 12,
+                spacing: 12,
                 children: [
                   if (onBack != null) HeaderAction(LucideIcons.arrowRight, 'رجوع', onBack),
                   isBelow ? const Spacer() : Expanded(child: name),
@@ -66,15 +56,7 @@ class ScreenHeader extends StatelessWidget {
                 ],
               ),
               if (isBelow) name,
-              if (screen.below case final below?)
-                // بعرض المحتوى تحته
-                Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    start: onBack == null || edge != null ? 0 : 8,
-                    end: screen.actions.isEmpty || edge != null ? 0 : 8,
-                  ),
-                  child: below,
-                ),
+              ?screen.below,
             ],
           ),
         ),
@@ -112,12 +94,10 @@ class HeaderAction extends StatelessWidget {
     onPressed: onPressed,
     tooltip: label,
     constraints: const BoxConstraints.tightFor(width: 46, height: 46),
-    style: context.shape.isFlat
-        ? IconButton.styleFrom(
-            backgroundColor: Ground.veil,
-            shape: RoundedRectangleBorder(borderRadius: context.shape.control),
-          )
-        : null,
+    style: IconButton.styleFrom(
+      backgroundColor: Ground.veil,
+      shape: const RoundedRectangleBorder(borderRadius: Shape.control),
+    ),
     icon: Icon(icon, size: 23, color: Palette.onHero),
   );
 }
@@ -134,29 +114,11 @@ class HeaderWord extends StatelessWidget {
       backgroundColor: Ground.veil,
       foregroundColor: Palette.onHero,
       minimumSize: const Size(46, 46),
-      shape: RoundedRectangleBorder(borderRadius: context.shape.control),
+      shape: RoundedRectangleBorder(borderRadius: Shape.control),
     ),
     onPressed: onPressed,
     child: Text(label, style: Texts.strong),
   );
-}
-
-/// قطعة من أزرق الرأس. تزيد عن حافتها قليلاً، فلا يظهر خط فاتح بينها وبين القطعة التي بعدها
-class BluePiece extends StatelessWidget {
-  const BluePiece({super.key, this.child});
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = context.palette.hero;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: color,
-        boxShadow: [BoxShadow(color: color, spreadRadius: 1)],
-      ),
-      child: child,
-    );
-  }
 }
 
 /// على شاشة عريضة يبقى المحتوى عموداً يُقرأ
@@ -193,12 +155,7 @@ class ScreenFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return DecoratedBox(
-      decoration: context.shape.isFlat
-          ? BoxDecoration(color: isBlue ? palette.hero : palette.sand)
-          : BoxDecoration(
-              color: palette.panel,
-              border: Border(top: BorderSide(color: palette.line)),
-            ),
+      decoration: BoxDecoration(color: isBlue ? palette.hero : palette.sand),
       child: SafeArea(
         top: false,
         child: ReadingColumn(

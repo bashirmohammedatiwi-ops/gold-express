@@ -33,7 +33,7 @@ Future<void> open(WidgetTester tester, {int oldest = appBuild, int newest = appB
         ),
       ],
       child: MaterialApp(
-        theme: themeOf(Brightness.light, Look.route),
+        theme: themeOf(Brightness.light),
         home: UpToDate(
           child: Consumer(
             builder: (_, ref, _) => TextButton(

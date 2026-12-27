@@ -102,7 +102,7 @@ class _Withdraw extends ConsumerWidget {
       Expanded(
         child: MergeSemantics(
           child: InkWell(
-            borderRadius: context.shape.control,
+            borderRadius: Shape.control,
             onTap: () => context.go('/money'),
             child: Align(
               alignment: AlignmentDirectional.centerStart,

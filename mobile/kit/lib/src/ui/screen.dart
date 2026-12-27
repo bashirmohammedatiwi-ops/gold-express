@@ -7,7 +7,7 @@ import 'theme.dart';
 /// هاتف قصير: يُطوى فيه ما ليس قراراً، ليبقى ما يقرره المستخدم وزره ظاهرين معاً
 bool isShortPhone(BuildContext context) => MediaQuery.sizeOf(context).height < 700;
 
-/// شاشة كاملة: رأس أزرق فيه اسمها، ومحتوى تدخل أول بطاقة منه تحت الرأس، وزرها ثابت أسفلها
+/// شاشة كاملة: رأس أزرق فيه اسمها، ومحتوى تحته، وزرها ثابت أسفلها
 class AppScreen extends StatelessWidget {
   const AppScreen({
     super.key,
@@ -15,10 +15,8 @@ class AppScreen extends StatelessWidget {
     this.subtitle,
     this.heading,
     this.below,
-    this.hero,
     this.onBack,
     this.actions = const [],
-    this.startsWithCard = true,
     this.onRefresh,
     this.footer = const [],
     this.footerWhileTyping,
@@ -37,11 +35,8 @@ class AppScreen extends StatelessWidget {
   /// تحت الاسم وفي الرأس نفسه
   final Widget? below;
 
-  /// أهم ما في الشاشة، على أزرق الرأس. ينزلق مع المحتوى فلا يضيق المكان عند الكتابة
-  final Widget? hero;
   final VoidCallback? onBack;
   final List<Widget> actions;
-  final bool startsWithCard;
   final Future<void> Function()? onRefresh;
   final List<Widget> footer;
 
@@ -58,28 +53,23 @@ class AppScreen extends StatelessWidget {
   final bool fills;
   final List<Widget> children;
 
-  /// مقدار دخول أول بطاقة تحت الرأس
-  static const _lap = 40.0;
-
   /// خط أكبر من هذا يأخذ معه الرأس نصف الشاشة، فينزلق مع المحتوى بدل أن يثبت فوقه
   static const _largeText = 1.5;
 
   @override
   Widget build(BuildContext context) {
-    final shape = context.shape;
-    final isLarge = MediaQuery.textScalerOf(context).scale(1) > _largeText;
+    final movesHeader = MediaQuery.textScalerOf(context).scale(1) > _largeText;
     final header = ScreenHeader(this);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final footer = keyboard > 0 ? footerWhileTyping ?? this.footer : this.footer;
-    final movesHeader = shape.isFlat && isLarge;
-    Widget body = fills ? _filled(shape) : _scrolled(context);
+    Widget body = fills ? _filled() : _scrolled();
     if (movesHeader) {
       body = SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         child: Column(
           children: [
             header,
-            _content(shape, minHeight: fills ? 0 : null),
+            _content(minHeight: fills ? 0 : null),
           ],
         ),
       );
@@ -108,64 +98,25 @@ class AppScreen extends StatelessWidget {
       body: Column(
         children: [
           if (!movesHeader) header,
-          Expanded(
-            child: ClipRect(clipper: const _BesideOnly(), child: body),
-          ),
+          Expanded(child: body),
         ],
       ),
     );
   }
 
-  Widget _scrolled(BuildContext context) {
-    final shape = context.shape;
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      clipBehavior: Clip.none,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (hero case final hero?)
-            BluePiece(
-              child: ReadingColumn(
-                padding: EdgeInsets.fromLTRB(shape.side, 4, shape.side, 12),
-                child: hero,
-              ),
-            ),
-          Stack(
-            children: [
-              if (_isLapped(shape))
-                Positioned(top: 0, left: 0, right: 0, height: _lap, child: BluePiece()),
-              _content(shape),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _scrolled() =>
+      SingleChildScrollView(physics: const AlwaysScrollableScrollPhysics(), child: _content());
 
-  Widget _filled(Shape shape) => LayoutBuilder(
+  Widget _filled() => LayoutBuilder(
     builder: (context, room) => SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      child: _content(shape, minHeight: room.maxHeight),
+      child: _content(minHeight: room.maxHeight),
     ),
   );
 
-  bool _isLapped(Shape shape) => startsWithCard && !shape.isFlat;
-
-  Widget _content(Shape shape, {double? minHeight}) => ReadingColumn(
-    padding: EdgeInsets.fromLTRB(shape.side, _isLapped(shape) ? 8 : shape.side, shape.side, 24),
+  Widget _content({double? minHeight}) => ReadingColumn(
+    padding: const EdgeInsets.fromLTRB(Shape.side, Shape.side, Shape.side, 24),
     minHeight: minHeight,
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 14, children: children),
   );
-}
-
-/// يقص ما فوق المحتوى وتحته، ويترك بكسلاً على جانبيه، فلا يبقى خط فاتح على حافة الأزرق
-class _BesideOnly extends CustomClipper<Rect> {
-  const _BesideOnly();
-
-  @override
-  Rect getClip(Size size) => Rect.fromLTRB(-1, 0, size.width + 1, size.height);
-
-  @override
-  bool shouldReclip(_BesideOnly oldClipper) => false;
 }

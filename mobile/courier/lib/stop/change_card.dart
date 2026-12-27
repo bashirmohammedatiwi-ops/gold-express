@@ -59,7 +59,7 @@ class ChangeCard extends StatelessWidget {
         ),
         if (before != null || after != null)
           DecoratedBox(
-            decoration: BoxDecoration(color: palette.wash, borderRadius: context.shape.control),
+            decoration: BoxDecoration(color: palette.wash, borderRadius: Shape.control),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(

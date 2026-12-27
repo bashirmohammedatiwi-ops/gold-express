@@ -76,7 +76,7 @@ class _First extends StatelessWidget {
       button: true,
       child: Material(
         color: Palette.gold,
-        borderRadius: context.shape.card,
+        borderRadius: Shape.card,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           // لون المرور يُبهت الذهبي

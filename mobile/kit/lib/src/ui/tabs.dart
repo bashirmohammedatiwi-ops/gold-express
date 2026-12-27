@@ -152,7 +152,7 @@ class _TabButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: EdgeInsets.only(top: 9, bottom: context.shape.isFlat ? 10 : 6),
+            padding: const EdgeInsets.only(top: 9, bottom: 10),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 2,
@@ -174,15 +174,6 @@ class _TabButton extends StatelessWidget {
                     fontWeight: isShown ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
-                // مع زر ذهبي في الوسط يكفي لون الاسم
-                if (!context.shape.isFlat)
-                  Transform.rotate(
-                    angle: 0.785,
-                    child: ColoredBox(
-                      color: isShown ? Palette.gold : Colors.transparent,
-                      child: const SizedBox.square(dimension: 6),
-                    ),
-                  ),
               ],
             ),
           ),
