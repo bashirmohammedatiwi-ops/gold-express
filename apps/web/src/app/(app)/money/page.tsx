@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import { ListState, Panel, PanelTitle, Row, Rows } from "@/components/ui";
-import { CashLine } from "@/features/cash/cash-line";
+import { CashLine, CashTotal } from "@/features/cash/cash-line";
 import { useFilters } from "@/lib/filters";
 import { amountText, formatMoment, formatNumber } from "@/lib/format";
 import { cashLineQuery } from "@/lib/money-queries";
@@ -18,19 +18,21 @@ export default function MoneyPage() {
   return (
     <Page
       title="أين النقد"
-      description={query.data && totalText(stops)}
       download={{ name: "cash-line", filters }}
       actions={
         <BranchFilter value={filters.branchId} onChange={(branchId) => setFilters({ branchId })} />
       }
-      header={query.data && <CashLine stops={stops} />}
+      header={query.data && <CashTotal stops={stops} />}
     >
       {query.data ? (
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-          {stops.map((stop) => (
-            <Holders key={stop.code} stop={stop} />
-          ))}
-        </div>
+        <>
+          <CashLine stops={stops} />
+          <div className="grid items-start gap-4.5 lg:grid-cols-2">
+            {stops.map((stop) => (
+              <Holders key={stop.code} stop={stop} />
+            ))}
+          </div>
+        </>
       ) : (
         <Panel>
           <ListState query={query} empty={false} emptyText="" />
@@ -38,13 +40,6 @@ export default function MoneyPage() {
       )}
     </Page>
   );
-}
-
-/** المجموع يكشف ما أُخفي منه، فلا يظهر معه */
-function totalText(stops: CashStop[]): string {
-  if (stops.some(({ amount }) => amount === null)) return "نقد المندوبين يظهر بعد عدّه";
-  const total = stops.reduce((sum, { amount }) => sum + (amount ?? 0), 0);
-  return `${formatNumber(total)} د.ع بيد موظفينا الآن`;
 }
 
 function Holders({ stop: { code, count, holders } }: { stop: CashStop }) {

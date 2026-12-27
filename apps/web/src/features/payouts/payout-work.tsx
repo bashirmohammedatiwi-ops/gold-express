@@ -7,6 +7,8 @@ import {
   type PayoutDetail,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
+import { Check, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import {
   Badge,
@@ -75,7 +77,7 @@ export function PayoutWork({ id, onDone }: { id: number; onDone: () => void }) {
           فوق حد الفرع. يوافق عليها مدير الفرع، ثم الإقليم أو الإدارة العامة.
         </Notice>
       )}
-      <p className="text-base">{contentsOf(payout)}</p>
+      <Checks payout={payout} />
       <More label={`الشحنات: ${formatNumber(payout.lineCount)}`}>
         <Shipments payout={payout} />
         {payout.lines.length > 0 && payout.lines.length < payout.lineCount && (
@@ -107,16 +109,46 @@ const steps = (payout: PayoutDetail): Line[] => [
   ...byWhom("ملاحظة", payout.note),
 ];
 
-/** جملة واحدة تكفي للسليمة، وما يخالف يُذكر بعدده */
-function contentsOf({ earlyCount: early, takenCount: taken, replacesId }: PayoutDetail): string {
-  const parts = [
+/** ما يُسأل عنه قبل دفع أي مبلغ. السليم أخضر، وما يخالف يُذكر بعدده */
+function Checks({
+  payout: { earlyCount: early, takenCount: taken, heldUntil, replacesId },
+}: {
+  payout: PayoutDetail;
+}) {
+  const checks = [
     early === 0
-      ? "وصل مال شحناتها كلها إلى الصندوق"
-      : `لم يصل بعد مال ${formatNumber(early)} منها، وتُدفع عند التسليم`,
-    taken === 0 ? "ولا دين على التاجر" : `وخُصم منها ${formatNumber(taken)} على التاجر`,
+      ? { isGood: true, text: "وصل مال شحناتها كلها" }
+      : { isGood: false, text: `لم يصل مال ${formatNumber(early)}، وتُدفع عند التسليم` },
+    taken === 0
+      ? { isGood: true, text: "لا دين على التاجر" }
+      : { isGood: false, text: `خُصم منها ${formatNumber(taken)} على التاجر` },
+    heldUntil === null
+      ? { isGood: true, text: "المستلم لم يتغير" }
+      : { isGood: false, text: "تغير المستلم" },
   ];
-  const replaced = replacesId === null ? "" : ` جاءت بدل الدفعة ${replacesId} الملغاة.`;
-  return `${parts.join("، ")}.${replaced}`;
+  return (
+    <>
+      <ul aria-label="فحوص الدفعة" className="flex flex-wrap gap-2.5 *:flex-1 *:basis-44">
+        {checks.map(({ isGood, text }) => (
+          <li
+            key={text}
+            className={clsx(
+              "flex items-center gap-2 rounded-control px-3.5 py-2.5 font-semibold",
+              isGood ? "bg-good-wash text-good" : "bg-gold-wash text-gold-text",
+            )}
+          >
+            {isGood ? (
+              <Check aria-hidden className="size-4.5 shrink-0" />
+            ) : (
+              <TriangleAlert aria-hidden className="size-4.5 shrink-0" />
+            )}
+            {text}
+          </li>
+        ))}
+      </ul>
+      {replacesId !== null && <p>جاءت بدل الدفعة {replacesId} الملغاة.</p>}
+    </>
+  );
 }
 
 const Shipments = ({ payout }: { payout: PayoutDetail }) => (

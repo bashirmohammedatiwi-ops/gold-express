@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   Badge,
+  Headline,
   ListState,
   OpenLink,
   Panel,
@@ -16,6 +17,25 @@ import {
 import { DownloadButton } from "@/features/downloads/download-button";
 import { amountText, formatMoment, formatNumber } from "@/lib/format";
 import { remitBranchesQuery } from "@/lib/money-queries";
+
+/** ما على الفروع كلها. ما أُخفي منه لا يدخل المجموع، فلا يُعرض معه */
+export function RemitTotals() {
+  const { data: branches } = useQuery(remitBranchesQuery);
+  if (!branches || branches.some(({ required }) => required === null)) return null;
+  const sum = (amounts: (number | null)[]) =>
+    formatNumber(amounts.reduce<number>((total, amount) => total + (amount ?? 0), 0));
+  const over = branches.filter(({ isOverLimit }) => isOverLimit).length;
+  return (
+    <Headline
+      value={sum(branches.map(({ required }) => required))}
+      label="المطلوب توريده، د.ع"
+      figures={[
+        { label: "في صناديق الفروع", value: sum(branches.map(({ boxes }) => boxes)) },
+        { label: "فروع فوق حد النقد", value: formatNumber(over), isAlert: over > 0 },
+      ]}
+    />
+  );
+}
 
 /** ما يظهر قبل البحث. ما فوق الحد أولاً، فلا يضيع بين مئات الفروع */
 const SHOWN = 20;

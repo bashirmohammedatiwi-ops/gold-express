@@ -8,7 +8,7 @@ import { Page } from "@/components/page";
 import { Button } from "@/components/ui";
 import { FlagsPanel } from "@/features/cash/flags-panel";
 import { FundDialog } from "@/features/transfers/fund-dialog";
-import { RemitBranches } from "@/features/transfers/remit-branches";
+import { RemitBranches, RemitTotals } from "@/features/transfers/remit-branches";
 import { RemitWork } from "@/features/transfers/remit-work";
 import { TransferList } from "@/features/transfers/transfer-list";
 import { useFilters } from "@/lib/filters";
@@ -30,6 +30,7 @@ export default function RemitPage() {
       narrow={branchId !== null}
       title="توريد اليوم"
       download={{ name: "cash-transfers", filters: inBranch }}
+      header={branchId === null && <RemitTotals />}
       actions={
         <>
           <BranchFilter

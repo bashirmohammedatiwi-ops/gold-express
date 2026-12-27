@@ -1,42 +1,69 @@
 import { CASH_STOPS, type CashStop, type CashStopCode } from "@dahab/shared";
 import clsx from "clsx";
 import { Bike, Building2, Landmark, type LucideIcon, Truck } from "lucide-react";
-import { amountText, formatMoment } from "@/lib/format";
+import { Headline, IconTile, Panel, PanelTitle, type TileTone } from "@/components/ui";
+import { amountText, formatMoment, formatNumber } from "@/lib/format";
 
-const ICONS: Record<CashStopCode, LucideIcon> = {
-  couriers: Bike,
-  branches: Building2,
-  on_the_way: Truck,
-  company: Landmark,
+const LOOKS: Record<CashStopCode, { icon: LucideIcon; tone: TileTone; bar: string }> = {
+  couriers: { icon: Bike, tone: "warn", bar: "bg-gold" },
+  branches: { icon: Building2, tone: "brand", bar: "bg-brand" },
+  on_the_way: { icon: Truck, tone: "brand", bar: "bg-return" },
+  company: { icon: Landmark, tone: "brand", bar: "bg-good" },
 };
 
-/** خط النقد في رأس الشاشة: من يد المندوب إلى الإدارة، وتحت كل محطة من يحمل الأقدم */
+/** كل النقد في رقم واحد. المجموع يكشف ما أُخفي منه، فلا يظهر معه */
+export function CashTotal({ stops }: { stops: readonly CashStop[] }) {
+  if (stops.some(({ amount }) => amount === null)) {
+    return <p className="text-lg font-semibold">نقد المندوبين يظهر بعد عدّه</p>;
+  }
+  return (
+    <Headline
+      value={formatNumber(stops.reduce((sum, { amount }) => sum + (amount ?? 0), 0))}
+      label="د.ع بيد موظفينا الآن"
+    />
+  );
+}
+
+/** خط النقد من يد المندوب إلى الإدارة، وتحت كل محطة من يحمل الأقدم، ثم حصة كل محطة */
 export function CashLine({ stops }: { stops: readonly CashStop[] }) {
   return (
-    <ol className="flex gap-1.5 max-lg:flex-col">
-      {stops.map(({ code, amount, holders: [oldest] }) => {
-        const Icon = ICONS[code];
-        return (
-          <li
-            key={code}
-            className={clsx(
-              "flex min-w-0 flex-1 gap-1 rounded-control px-4 py-3 max-lg:items-center max-lg:justify-between lg:flex-col",
-              code === "couriers" ? "bg-gold text-on-gold" : "bg-white/15",
-            )}
-          >
-            <span className="flex items-center gap-2 font-semibold whitespace-nowrap">
-              <Icon aria-hidden className="size-4.5 shrink-0" />
-              {CASH_STOPS[code]}
-            </span>
-            <span className="figure text-xl lg:text-3xl">{amountText(amount)}</span>
+    <>
+      <ol className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4.5">
+        {stops.map(({ code, amount, holders: [oldest] }) => (
+          <li key={code} className="card flex min-w-0 flex-col gap-2 p-4 sm:p-5">
+            <IconTile {...LOOKS[code]} />
+            <span className="text-muted">{CASH_STOPS[code]}</span>
+            <span className="figure text-xl sm:text-2xl">{amountText(amount)}</span>
             {oldest?.since && (
-              <span className="truncate text-xs max-lg:hidden">
+              <span className="text-xs text-muted">
                 الأقدم {oldest.name}، {formatMoment(oldest.since)}
               </span>
             )}
           </li>
-        );
-      })}
-    </ol>
+        ))}
+      </ol>
+      {stops.every(({ amount }) => amount !== null) && (
+        <Panel>
+          <PanelTitle>حصة كل مكان</PanelTitle>
+          <div aria-hidden className="mx-5 flex h-2.5 gap-0.5">
+            {stops.map(({ code, amount }) => (
+              <span
+                key={code}
+                className={clsx("rounded-sm", LOOKS[code].bar)}
+                style={{ flexGrow: amount ?? 0 }}
+              />
+            ))}
+          </div>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 px-5 pt-3 pb-5 text-xs text-muted">
+            {stops.map(({ code }) => (
+              <li key={code} className="flex items-center gap-1.5">
+                <span aria-hidden className={clsx("size-2 rotate-45", LOOKS[code].bar)} />
+                {CASH_STOPS[code]}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+    </>
   );
 }

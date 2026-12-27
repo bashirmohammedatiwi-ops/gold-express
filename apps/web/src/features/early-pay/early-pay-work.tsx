@@ -20,7 +20,13 @@ import { Suggestion } from "./suggestion";
 export function EarlyPayWork({ item }: { item: EarlyPay }) {
   const merchant = useQuery(merchantEarlyPayQuery(item.merchantId)).data;
   return (
-    <WorkPanel actions={item.actions.length > 0 && <Decisions item={item} />}>
+    <WorkPanel
+      actions={
+        item.actions.length > 0 && (
+          <Decisions item={item} isSuitable={merchant?.suggestion.verdict === "suitable"} />
+        )
+      }
+    >
       <BigAmount
         label={
           <Link href={`/merchants/${item.merchantId}/money`} className={textLink}>
@@ -64,7 +70,7 @@ const NOTES = {
   end: { title: "إنهاء الدفع عند التسليم", action: "أنهِه", description: "يُعلم التاجر أولاً" },
 };
 
-function Decisions({ item }: { item: EarlyPay }) {
+function Decisions({ item, isSuitable }: { item: EarlyPay; isSuitable: boolean }) {
   const [asked, setAsked] = useState<EarlyPayAction>();
   const has = (action: EarlyPayAction) => item.actions.includes(action);
   const close = () => setAsked(undefined);
@@ -72,7 +78,12 @@ function Decisions({ item }: { item: EarlyPay }) {
   return (
     <>
       {has("approve") && (
-        <Button size="main" variant="gold" onClick={() => setAsked("approve")}>
+        // الذهبي لما يراه النظام مناسباً. خلافه مسموح، والعين لا تُدفع إليه
+        <Button
+          size="main"
+          variant={isSuitable ? "gold" : "primary"}
+          onClick={() => setAsked("approve")}
+        >
           وافق
         </Button>
       )}

@@ -16,6 +16,7 @@ import {
   Badge,
   Button,
   FilterSelect,
+  Headline,
   ListState,
   LoadMore,
   Panel,
@@ -43,11 +44,22 @@ export default function ExpensesPage() {
   const [filters, setFilters] = useFilters("branchId", "status", "category");
   const [adding, setAdding] = useState(false);
   const query = useInfiniteQuery({ ...expensesQuery(filters), placeholderData: keepPreviousData });
+  const waiting = useInfiniteQuery(
+    expensesQuery({ branchId: filters.branchId, status: "requested", category: "" }),
+  ).data?.pages[0];
   const expenses = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Page
       title="المصروفات"
       download={{ name: "expenses", filters }}
+      header={
+        waiting && (
+          <Headline
+            value={`${formatNumber(waiting.items.length)}${waiting.nextCursor === null ? "" : "+"}`}
+            label="مصروف ينتظر الموافقة"
+          />
+        )
+      }
       actions={
         (can(me, "cash.receive") || can(me, "cash.approve")) && (
           <Button variant="gold" onClick={() => setAdding(true)}>
