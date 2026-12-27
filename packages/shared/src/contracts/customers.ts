@@ -7,6 +7,8 @@ import { governorate, id, phoneSchema } from "./fields.ts";
 export const customerLookupBody = z.object({ merchantId: id, phone: phoneSchema });
 /** من تطبيق التاجر، والتاجر معروف من حسابه */
 export const ownCustomerLookupBody = customerLookupBody.pick({ phone: true });
+/** رقم شحنة: زبونها وحده إن كان في سجل التاجر. ولا هاتف في الرابط */
+export const ownCustomersQuery = z.object({ number: z.string().max(40).optional() });
 
 export const LOOKUP_OUTCOMES = [
   /** من زبائن هذا التاجر */

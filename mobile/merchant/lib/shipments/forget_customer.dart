@@ -7,8 +7,8 @@ import 'known_customers.dart';
 
 /// يحذف زبون هذه الشحنة من سجل التاجر. يظهر لمن في سجله وحده
 class ForgetCustomer extends ConsumerStatefulWidget {
-  const ForgetCustomer(this.phone, {super.key});
-  final String phone;
+  const ForgetCustomer(this.shipment, {super.key});
+  final OwnShipment shipment;
 
   @override
   ConsumerState<ForgetCustomer> createState() => _ForgetCustomerState();
@@ -37,20 +37,23 @@ class _ForgetCustomerState extends ConsumerState<ForgetCustomer> with Submitting
   }
 
   Future<void> _forget() async {
+    final OwnShipment(:number, recipientPhone: phone) = widget.shipment;
     final isDone = await submit(
-      () => ref.read(apiProvider).post('/merchant-app/customer-removals', {'phone': widget.phone}),
+      () => ref.read(apiProvider).post('/merchant-app/customer-removals', {'phone': phone}),
     );
     if (!mounted || !isDone) return;
     showToast(context, 'حُذف من زبائنك');
     ref
-      ..invalidate(customerLookupProvider(widget.phone))
+      ..invalidate(isKnownProvider(number))
+      ..invalidate(customerLookupProvider(phone))
       ..invalidate(knownCustomersProvider);
   }
 
   @override
   Widget build(BuildContext context) {
-    final known = ref.watch(knownCustomersProvider).value ?? const [];
-    if (!known.any((one) => one.phone == widget.phone)) return const SizedBox.shrink();
+    // القسم المطفأ يجيب بخطأ، فلا يظهر الزر
+    final isKnown = ref.watch(isKnownProvider(widget.shipment.number)).value ?? false;
+    if (!isKnown) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

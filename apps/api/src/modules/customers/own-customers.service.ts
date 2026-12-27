@@ -21,8 +21,11 @@ export class OwnCustomersService {
     this.#marks = marks;
   }
 
-  /** عنوان فشل التوصيل بسببه لا يُقترح. ولا درجة هنا، فقد تتغير قبل أن يعود الاتصال */
-  recent(member: SignedMember): Promise<RecentCustomer[]> {
+  /**
+   * عنوان فشل التوصيل بسببه لا يُقترح. ولا درجة هنا، فقد تتغير قبل أن يعود الاتصال.
+   * ومع رقم شحنة: زبونها وحده، ولو لم يكن من آخر زبائنه.
+   */
+  recent(member: SignedMember, number?: string): Promise<RecentCustomer[]> {
     return this.#db.asMember(member, async (tx) => {
       const { merchantId } = member;
       if (await isStoppedFor(tx, merchantId)) return [];
@@ -32,6 +35,10 @@ export class OwnCustomersService {
         .where(
           and(
             eq(shipments.merchantId, merchantId),
+            number === undefined
+              ? undefined
+              : sql`${shipments.recipientPhone} = (select s.recipient_phone from shipments s
+                  where s.number = ${number} and s.merchant_id = ${merchantId})`,
             sql`${shipments.status} <> 'cancelled' and ${shipments.addressFailedAt} is null
               and ${shipments.createdAt} > now() - interval '24 months'`,
           ),

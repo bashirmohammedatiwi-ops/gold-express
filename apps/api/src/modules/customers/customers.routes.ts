@@ -4,6 +4,7 @@ import {
   customerLookupBody,
   customerLookupSchema,
   ownCustomerLookupBody,
+  ownCustomersQuery,
   recentCustomerSchema,
   uuidParam,
 } from "@dahab/shared";
@@ -83,9 +84,12 @@ export const customersModule: Module = {
       "/api/merchant-app/customers",
       {
         onRequest: createsShipments,
-        schema: { response: { 200: z.array(recentCustomerSchema) } },
+        schema: {
+          querystring: ownCustomersQuery,
+          response: { 200: z.array(recentCustomerSchema) },
+        },
       },
-      async (request) => own.recent(memberOf(request)),
+      async (request) => own.recent(memberOf(request), request.query.number),
     );
     app.post(
       "/api/merchant-app/customer-removals",

@@ -64,12 +64,12 @@ class OrderScreen extends ConsumerWidget {
   }
 }
 
-class _Details extends StatelessWidget {
+class _Details extends ConsumerWidget {
   const _Details(this.shipment);
   final OwnShipment shipment;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context, WidgetRef ref) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
@@ -131,6 +131,11 @@ class _Details extends StatelessWidget {
             label: 'ملاحظة للمندوب',
             title: shipment.notes ?? 'لا توجد',
           ),
+        if (ref.watch(nowProvider).can(MemberPower.changesRequest))
+          LineRow(
+            title: 'اطلب تغييراً بكلامك',
+            onTap: () => context.push('/help/write?number=${shipment.number}'),
+          ),
       ]),
       if ((shipment.fee, shipment.net) case (final fee?, final net?))
         AppCard(
@@ -152,7 +157,7 @@ class _Details extends StatelessWidget {
             for (final step in shipment.steps.reversed)
               LineRow(title: step.title, note: [formatMoment(step.at), ?step.by].join('، ')),
           ]),
-          ForgetCustomer(shipment.recipientPhone),
+          ForgetCustomer(shipment),
         ],
       ),
     ],

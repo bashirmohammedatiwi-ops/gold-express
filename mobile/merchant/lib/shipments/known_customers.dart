@@ -42,6 +42,12 @@ class KnownCustomers extends AsyncNotifier<List<RecentCustomer>> {
       _isOld ? null : (state.value ?? const []).where((one) => one.phone == phone).firstOrNull;
 }
 
+/// زبون هذه الشحنة في سجله، ولو كان قديماً ولم يعد بين آخر زبائنه
+final isKnownProvider = FutureProvider.autoDispose.family<bool, String>((ref, number) async {
+  final found = await ref.watch(apiProvider).getList('/merchant-app/customers', {'number': number});
+  return found.isNotEmpty;
+});
+
 final knownCustomersProvider = AsyncNotifierProvider<KnownCustomers, List<RecentCustomer>>(
   KnownCustomers.new,
 );
