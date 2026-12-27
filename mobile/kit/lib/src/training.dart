@@ -36,6 +36,8 @@ class _TrainingFrameState extends State<TrainingFrame> {
         child: SafeArea(
           bottom: false,
           child: InkWell(
+            // المتصفح يسأل أين يقع التركيز قبل أن تُرسم الشاشة تحته، فلا يدخل الشريط في الترتيب
+            canRequestFocus: false,
             onTap: () => setState(() => _isOpen = !_isOpen),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),

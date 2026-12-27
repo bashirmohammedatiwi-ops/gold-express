@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +36,29 @@ void main() {
     await tester.tap(find.text('إخفاء الرسائل'));
     await tester.pumpAndSettle();
     expect(find.text('رمز الدخول 482913'), findsNothing);
+  });
+
+  testWidgets('المتصفح يسأل عن التركيز قبل رسم الشاشة، فلا يقع خطأ', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: themeOf(Brightness.light),
+          builder: (_, child) => TrainingFrame(child: child!),
+          home: const Material(child: TextField()),
+        ),
+      ),
+      phase: EnginePhase.build,
+    );
+    tester.binding.handleViewFocusChanged(
+      ViewFocusEvent(
+        viewId: tester.view.viewId,
+        state: ViewFocusState.focused,
+        direction: ViewFocusDirection.forward,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('تطبيق حقيقي أمام سيرفر التدريب يقف، وأمام سيرفره يعمل', (tester) async {
