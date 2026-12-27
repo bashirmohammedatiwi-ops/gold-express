@@ -73,11 +73,11 @@ export function CaseList() {
   });
   const cases = query.data?.pages.flatMap((page) => page.items) ?? [];
   const isWide = useIsWide();
-  const chosen = useChosen(
-    filters.id,
-    JSON.stringify(shown),
-    query.isPlaceholderData ? undefined : cases[0]?.id,
-  );
+  const chosen = useChosen({
+    asked: Number(filters.id) || undefined,
+    list: JSON.stringify(shown),
+    first: query.isPlaceholderData ? undefined : cases[0]?.id,
+  });
   const list = (
     <div className="flex flex-col gap-5">
       <Panel>

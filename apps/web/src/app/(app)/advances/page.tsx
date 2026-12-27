@@ -18,6 +18,7 @@ import { AdvanceWork } from "@/features/advances/advance-work";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
 import { advancesQuery } from "@/lib/money-queries";
+import { useChosen } from "@/lib/use-chosen";
 
 const DOTS: Record<AdvanceView, DotTone> = {
   requested: "warn",
@@ -35,7 +36,13 @@ export default function AdvancesPage() {
     placeholderData: keepPreviousData,
   });
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const chosen = items.find(({ id }) => String(id) === filters.id) ?? items[0];
+  const open = useChosen({
+    asked: items.find(({ id }) => String(id) === filters.id)?.id,
+    list: view,
+    first: query.isPlaceholderData ? undefined : items[0]?.id,
+    isGone: (id) => !items.some((item) => item.id === id),
+  });
+  const chosen = items.find(({ id }) => id === open) ?? items[0];
   return (
     <Page title="سلف التجار" download={{ name: "advances", filters: { view } }}>
       <CompanyLimitPanel

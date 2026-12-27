@@ -28,6 +28,7 @@ import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { closingQuery, deskQuery } from "@/lib/money-queries";
 import { useMe, useSave } from "@/lib/queries";
+import { useChosen } from "@/lib/use-chosen";
 import { worksAt } from "@/lib/work";
 import { ClosingResult } from "./closing-result";
 import { CountPanel } from "./note-counter";
@@ -45,7 +46,15 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
   const query = useQuery(deskQuery(branchId));
   const [{ courierId }, setFilters] = useFilters("courierId", "branchId");
   const rows = query.data ?? [];
-  const row = rows.find((other) => other.courierId === courierId) ?? rows.find(isReady) ?? rows[0];
+  const has = (id: string) => rows.some((other) => other.courierId === id);
+  // ما كُتب من العدّ يضيع إذا فُتح غيره
+  const chosen = useChosen({
+    asked: has(courierId) ? courierId : undefined,
+    list: String(branchId),
+    first: (rows.find(isReady) ?? rows[0])?.courierId,
+    isGone: (id) => !has(id),
+  });
+  const row = rows.find((other) => other.courierId === chosen);
   const next = rows.find((other) => isReady(other) && other.courierId !== row?.courierId);
   const closed = rows.filter(({ state }) => state === "closed").length;
   const open = (id: string) => setFilters({ courierId: id });
@@ -80,7 +89,7 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
             </Panel>
           }
         >
-          <h2 className="text-xl">{row.courierName}</h2>
+          <h2 className="text-xl max-lg:sr-only">{row.courierName}</h2>
           <DeskWork
             key={`${row.courierId}-${row.closingId ?? row.state}`}
             row={row}

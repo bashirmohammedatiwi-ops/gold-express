@@ -18,6 +18,7 @@ import { Page } from "@/components/page";
 import {
   Button,
   type DotTone,
+  Headline,
   ListState,
   LoadMore,
   Panel,
@@ -31,6 +32,7 @@ import { useFilters } from "@/lib/filters";
 import { formatDeadline, formatMoment, formatNumber } from "@/lib/format";
 import { payoutCountsQuery, payoutsQuery } from "@/lib/money-queries";
 import { useMe } from "@/lib/queries";
+import { useChosen } from "@/lib/use-chosen";
 import { NewPayoutDialog } from "./new-payout-dialog";
 import { PayoutWork } from "./payout-work";
 
@@ -58,12 +60,19 @@ export function PayoutQueue() {
   const payouts = query.data?.pages.flatMap((page) => page.items) ?? [];
   // ما يستطيع الموافقة عليه الآن يُفتح قبل ما ينتظر غيره
   const [first] = payouts.toSorted((a, b) => isMine(b) - isMine(a));
-  const chosen = Number(filters.id) || first?.id;
+  const chosen = useChosen({
+    asked: Number(filters.id) || undefined,
+    list: JSON.stringify(shown),
+    first: query.isPlaceholderData ? undefined : first?.id,
+    // ما قُرر فيه يخرج من القائمة، ويُفتح التالي
+    isGone: (id) => !payouts.some((payout) => payout.id === id),
+  });
   const many = me.scope !== "branch";
   return (
     <Page
       title="دفع التجار"
       download={{ name: "payouts", filters: shown }}
+      header={counts && <Totals counts={counts} />}
       actions={
         can(me, "payouts.prepare") && (
           <Button variant="secondary" onClick={() => setAdding(true)}>
@@ -156,3 +165,14 @@ function detailOf(payout: Payout, withBranch: boolean): string {
         : formatDeadline(dueAt);
   return withBranch ? `${payout.branchName}، ${state}` : state;
 }
+
+const Totals = ({ counts }: { counts: PayoutCounts }) => (
+  <Headline
+    value={formatNumber(counts.approve)}
+    label="دفعة تنتظر الموافقة"
+    figures={(["review", "hand"] as const).map((code) => ({
+      label: PAYOUT_VIEW_LABELS[code],
+      value: formatNumber(counts[code]),
+    }))}
+  />
+);

@@ -18,6 +18,7 @@ import { EarlyPayWork } from "@/features/early-pay/early-pay-work";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
 import { earlyPaysQuery } from "@/lib/money-queries";
+import { useChosen } from "@/lib/use-chosen";
 
 const DOTS: Record<EarlyPayView, DotTone> = { requested: "warn", paused: "bad", active: "good" };
 
@@ -30,7 +31,13 @@ export default function EarlyPayPage() {
     placeholderData: keepPreviousData,
   });
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const chosen = items.find(({ id }) => String(id) === filters.id) ?? items[0];
+  const open = useChosen({
+    asked: items.find(({ id }) => String(id) === filters.id)?.id,
+    list: view,
+    first: query.isPlaceholderData ? undefined : items[0]?.id,
+    isGone: (id) => !items.some((item) => item.id === id),
+  });
+  const chosen = items.find(({ id }) => id === open) ?? items[0];
   return (
     <Page title="الدفع عند التسليم" download={{ name: "early-pays", filters: { view } }}>
       <CompanyLimitPanel

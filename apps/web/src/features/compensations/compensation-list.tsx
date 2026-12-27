@@ -48,11 +48,11 @@ export function CompensationList() {
     placeholderData: keepPreviousData,
   });
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const chosen = useChosen(
-    filters.id,
-    JSON.stringify(shown),
-    query.isPlaceholderData ? undefined : items[0]?.caseId,
-  );
+  const chosen = useChosen({
+    asked: Number(filters.id) || undefined,
+    list: JSON.stringify(shown),
+    first: query.isPlaceholderData ? undefined : items[0]?.caseId,
+  });
   const list = (
     <Panel>
       {items.length > 0 && (

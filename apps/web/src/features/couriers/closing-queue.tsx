@@ -9,6 +9,7 @@ import type { WorkBranch } from "@/components/with-branch";
 import { BoxesToWitness } from "@/features/cash/absent-box";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
+import { useChosen } from "@/lib/use-chosen";
 import { useIsWide } from "@/lib/use-is-wide";
 import { courierDayQuery, courierRowsQuery } from "@/lib/work-queries";
 import { CourierDayView } from "./courier-day-view";
@@ -35,7 +36,11 @@ export function ClosingQueue({ branch: { id, name, back } }: { branch: WorkBranc
     .toSorted((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)));
   const shown = open.filter(({ courierName }) => courierName.includes(search.trim()));
   // من أُقفل يومه الآن يخرج من القائمة، ويبقى جوابه أمام الشاهد حتى يفتح التالي
-  const chosen = courierId || shown[0]?.courierId;
+  const chosen = useChosen({
+    asked: courierId || undefined,
+    list: String(id),
+    first: open[0]?.courierId,
+  });
   const list = (
     <Panel>
       {open.length > FEW && (

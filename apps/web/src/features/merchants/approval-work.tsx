@@ -12,6 +12,7 @@ import { type ReactNode, useState } from "react";
 import { PhotoStrip } from "@/components/photo-strip";
 import { Lines, Notice, Pick, Picks, textLink, WorkColumns, WorkPanel } from "@/components/ui";
 import { formatMoment } from "@/lib/format";
+import { useChosen } from "@/lib/use-chosen";
 import { type AnswerTexts, CallForm } from "./call-form";
 
 const NO_ANSWER = {
@@ -72,8 +73,15 @@ export function ApprovalWork({
   mayDecide: boolean;
 }) {
   const items = inOrder(approvals);
-  const [chosen, setChosen] = useState<string>();
-  const open = items.find(({ key }) => key === chosen) ?? items[0];
+  const [picked, setPicked] = useState<string>();
+  const has = (key: string) => items.some((item) => item.key === key);
+  const chosen = useChosen({
+    asked: picked !== undefined && has(picked) ? picked : undefined,
+    list: "approvals",
+    first: items[0]?.key,
+    isGone: (key) => !has(key),
+  });
+  const open = items.find(({ key }) => key === chosen);
   if (!open) return null;
   return (
     <WorkColumns
@@ -89,7 +97,7 @@ export function ApprovalWork({
                 detail={triesOf(item) || formatMoment(sinceOf(item))}
                 aside={kindOf(item)}
                 chosen={item.key === open.key}
-                onPick={() => setChosen(item.key)}
+                onPick={() => setPicked(item.key)}
               />
             ))}
           </Picks>
