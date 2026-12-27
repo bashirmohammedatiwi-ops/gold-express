@@ -107,7 +107,7 @@ function Board({
   filters: HomeFilters;
   isToday: boolean;
 }) {
-  const decisions = useDecisions(data, filters.branchId);
+  const decisions = useDecisions(data, filters);
   // أرقام «الآن» هذه للشركة أو لفرع، لا لإقليم اختير ولا ليوم مضى
   const isNow = isToday && !filters.regionId;
   const seesCash = can(useMe(), "money.read") && isNow;

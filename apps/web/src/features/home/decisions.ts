@@ -24,6 +24,7 @@ import {
   UserX,
 } from "lucide-react";
 import type { TileTone } from "@/components/ui";
+import { queryString } from "@/lib/api";
 import { exportRequestsQuery } from "@/lib/file-queries";
 import { formatNumber, pastDay } from "@/lib/format";
 import { agreementCountsQuery, merchantApprovalsQuery, useMe } from "@/lib/queries";
@@ -43,21 +44,24 @@ export interface Decision {
   /** أو فلتر قائمة الشحنات التي يفتحها، فتُسأل حين يُختار السطر */
   shipments?: Record<string, string>;
   /** أو أي الفروع، وتُسأل كذلك */
-  branches?: BranchFilter;
+  branches?: { show: BranchFilter; regionId: string };
 }
 
 /** ما ينتظر فعلاً من صاحب الشاشة، الأثقل أولاً. كل سطر يفتح مكان الحل */
-export function useDecisions(data: Overview, branchId: string | number): Decision[] {
+export function useDecisions(
+  data: Overview,
+  { branchId, regionId }: { branchId: string; regionId: string },
+): Decision[] {
   return [
-    ...aboutClosing(data),
+    ...aboutClosing(data, regionId),
     ...useMoneyDecisions(branchId),
     ...aboutShipments(data, branchId),
-    ...usePeopleDecisions(data, branchId),
+    ...usePeopleDecisions(data, branchId, regionId),
   ];
 }
 
 /** نقد يوم انتهى ولم يُجرد ولم يعتمده أحد */
-function aboutClosing({ unclosed }: Overview): Decision[] {
+function aboutClosing({ unclosed }: Overview, regionId: string): Decision[] {
   const [branch] = unclosed?.first ?? [];
   if (!unclosed || !branch) return [];
   const { count, first, day } = unclosed;
@@ -76,16 +80,23 @@ function aboutClosing({ unclosed }: Overview): Decision[] {
         : {
             title: `فروع لم تُقفل ${when}: ${formatNumber(count)}`,
             detail: count > first.length ? `${names}، وغيرها` : names,
-            branches: "unclosed",
+            branches: { show: "unclosed", regionId },
           }),
       action: "راجعها",
-      href: count === 1 ? `/branch-days?branchId=${branch.id}` : "/branches?show=unclosed",
+      href:
+        count === 1
+          ? `/branch-days?branchId=${branch.id}`
+          : `/branches${queryString({ show: "unclosed", regionId })}`,
     },
   ];
 }
 
 /** الأسعار والفريق، وهي نفسها في الرئيسية وفي يوم الفرع */
-export function usePeopleDecisions(data: Overview, branchId: string | number): Decision[] {
+export function usePeopleDecisions(
+  data: Overview,
+  branchId: string | number,
+  regionId = "",
+): Decision[] {
   const me = useMe();
   const agreements = useQuery({ ...agreementCountsQuery, enabled: can(me, "prices.read") }).data;
   const downloads = useWaiting(exportRequestsQuery, can(me, "exports.approve"), () => true);
@@ -98,7 +109,7 @@ export function usePeopleDecisions(data: Overview, branchId: string | number): D
     ...(downloads ? [aboutDownloads(downloads.count)] : []),
     // أعداد الاتفاقات على كل نطاق المستخدم، فلا تظهر عند اختيار فرع واحد من فروعه
     ...(agreements && (!branchId || me.branchId !== null) ? aboutAgreements(agreements) : []),
-    ...aboutTeam(data, branchId),
+    ...aboutTeam(data, branchId, regionId),
   ];
 }
 
@@ -214,7 +225,11 @@ function aboutAgreements(counts: AgreementCounts): Decision[] {
 }
 
 /** لمن يحق له رؤية الفريق فقط */
-function aboutTeam({ team, withoutManager }: Overview, branchId: string | number): Decision[] {
+function aboutTeam(
+  { team, withoutManager }: Overview,
+  branchId: string | number,
+  regionId: string,
+): Decision[] {
   const items: Decision[] = [];
   if (!team) return items;
   const inBranch = branchId ? `&branchId=${branchId}` : "";
@@ -229,7 +244,10 @@ function aboutTeam({ team, withoutManager }: Overview, branchId: string | number
       action: "عيّن مديراً",
       ...(count === 1
         ? { href: `/users?branchId=${first.id}` }
-        : { href: "/branches?show=headless", branches: "headless" }),
+        : {
+            href: `/branches${queryString({ show: "headless", regionId })}`,
+            branches: { show: "headless", regionId },
+          }),
     });
   }
   if (team.mfaResets > 0) {

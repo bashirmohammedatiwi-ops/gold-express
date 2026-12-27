@@ -52,7 +52,7 @@ const Detail = ({
     <p className="mt-1 mb-3 text-muted">{detail}</p>
     {first && first.length > 0 && <Lines items={first} />}
     {shipments && <FirstShipments filters={shipments} />}
-    {branches && <FirstBranches show={branches} />}
+    {branches && <FirstBranches {...branches} />}
     <ButtonLink href={href} variant="gold" size="main" className="mt-4 w-full">
       {action}
     </ButtonLink>
@@ -78,8 +78,8 @@ function FirstShipments({ filters }: { filters: Record<string, string> }) {
   );
 }
 
-function FirstBranches({ show }: { show: BranchFilter }) {
-  const board = useQuery(branchBoardQuery({ show, page: 1, size: FIRST_BRANCHES })).data;
+function FirstBranches({ show, regionId }: { show: BranchFilter; regionId: string }) {
+  const board = useQuery(branchBoardQuery({ show, regionId, page: 1, size: FIRST_BRANCHES })).data;
   return (
     board && (
       <Lines
