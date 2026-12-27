@@ -5,8 +5,7 @@ test.use({ storageState: MANAGER.session });
 
 test("طلب متأخر يظهر في الرئيسية، فيُسند إلى مندوب، ويُسجل طلب لتاجر اتصل", async ({ page }) => {
   await page.goto("/");
-  const alert = page.getByRole("listitem").filter({ hasText: /مندوب/ });
-  await expect(alert.first()).toBeVisible();
+  await expect(page.getByText("طلبات استلام فات موعدها")).toBeVisible();
   await page.goto("/pickups");
   await shot(page, "pickups");
   await page.getByRole("button", { name: "متأخرة" }).click();

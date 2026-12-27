@@ -1,8 +1,10 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import {
   type APIRequestContext,
   expect,
   type Page,
   type PlaywrightWorkerArgs,
+  test,
 } from "@playwright/test";
 import { authenticatorCode } from "./totp.ts";
 
@@ -82,16 +84,22 @@ export async function createShipment(page: Page): Promise<string> {
 }
 
 type StoredSession = Awaited<ReturnType<APIRequestContext["storageState"]>>;
-const entered = new Map<string, Promise<StoredSession>>();
 
-/** يدخل بالكلمة المعروفة مرة واحدة لكل الملفات، فرمز التحقق يُربط أول مرة وحدها */
-export function signedInOnce(
+/**
+ * يدخل بالكلمة المعروفة مرة واحدة لكل الملفات، فرمز التحقق يُربط أول مرة وحدها.
+ * تُحفظ الجلسة في مجلد نتائج التشغيل، فبعد فشل اختبار يبدأ Playwright عملية جديدة بلا ذاكرة.
+ */
+export async function signedInOnce(
   playwright: PlaywrightWorkerArgs["playwright"],
   origin: string,
   phone: string,
 ): Promise<StoredSession> {
-  const session = entered.get(phone) ?? signedIn(playwright, origin, { phone, password: PASSWORD });
-  entered.set(phone, session);
+  const folder = `${test.info().project.outputDir}/sessions`;
+  const file = `${folder}/${phone}.json`;
+  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
+  const session = await signedIn(playwright, origin, { phone, password: PASSWORD });
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(file, JSON.stringify(session));
   return session;
 }
 
