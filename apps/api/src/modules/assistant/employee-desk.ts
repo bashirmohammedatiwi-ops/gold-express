@@ -26,16 +26,24 @@ export class EmployeeDesk {
     this.#db = db;
   }
 
-  /** طلب مفتوح عن الشيء نفسه يُكتب فيه الكلام الجديد، ولا يُفتح غيره */
+  /**
+   * طلب مفتوح عن الشيء نفسه يُكتب فيه الكلام الجديد، ولا يُفتح غيره.
+   * رقم لا يراه كاتبه لا يوقف طلبه: يصل الموظف مكتوباً بلا شحنة.
+   */
   tell(member: Member, { topic, number, summary, words }: Request): Promise<number> {
     const needsMoney = (MONEY_TOPICS as readonly TicketTopic[]).includes(topic);
     if (needsMoney && !memberCan(member, "money.use")) {
       throw forbidden("ليست لديه صلاحية المال. يسأل عنه صاحب الحساب");
     }
     return this.#db.asMember(member, async (tx) => {
-      const shipment = number ? await visibleShipment(tx, member, number) : null;
-      if (shipment === undefined) throw new AppError(404, "not_found", "لم نجد هذه الشحنة");
-      const text = summary ? `${summary}\n\nكما كتبها: ${words}` : words;
+      const shipment = (number && (await visibleShipment(tx, member, number))) || null;
+      const text = [
+        summary,
+        summary ? `كما كتبها: ${words}` : words,
+        number && !shipment && `ذكر الرقم ${number}، ولم نجده في شحناته`,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
       const report = { shipment, payoutId: null, text };
       const same = await sameOpen(tx, member, topic, report);
       if (same) {

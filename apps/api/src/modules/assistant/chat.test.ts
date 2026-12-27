@@ -71,7 +71,8 @@ const prepares = (number: string, kind: string, value: string | null) => async (
 const read = (number: string) => owner.must<OwnShipment>("GET", `shipments/${number}`);
 const confirm = (by: Device, id: string | undefined, over: object = {}) =>
   by.call("POST", `assistant/changes/${id}/confirm`, over);
-const ticketOf = (id: number | null | undefined) => owner.must<OwnTicket>("GET", `tickets/${id}`);
+const ticketOf = (id: number | null | undefined, by = owner) =>
+  by.must<OwnTicket>("GET", `tickets/${id}`);
 
 describe("بطاقة التغيير", () => {
   test("تُعرض بقيمها من الشحنة، ولا يتغير شيء قبل التأكيد، ثم تُنفذ مرة واحدة", async () => {
@@ -199,6 +200,14 @@ describe("حدود النموذج", () => {
     const { facts } = await talk(owner, "المندوب هددني");
     expect(facts[0]?.ticketId).toEqual(expect.any(Number));
     expect(script.seen).toEqual([]);
+  });
+
+  test("كلمة خطر مع رقم ليس من شحناته: تصل الموظف والرقم مكتوب فيها", async () => {
+    await b.owner.query("insert into urgent_words (word) values ('هددني') on conflict do nothing");
+    const number = await b.stored();
+    const { facts } = await talk(other, "المندوب هددني", number);
+    const { lines } = await ticketOf(facts[0]?.ticketId, other);
+    expect(lines[0]?.note).toContain(`ذكر الرقم ${number}، ولم نجده في شحناته`);
   });
 
   test("أريد موظفاً: تذكرة فيها كلامه كما كتبه", async () => {
