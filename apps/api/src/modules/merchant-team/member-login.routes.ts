@@ -1,5 +1,6 @@
 /** دخول تطبيق التاجر واختيار مكان العمل */
 import {
+  codeFromSchema,
   memberChoiceBody,
   memberCodeBody,
   memberLoginBody,
@@ -40,6 +41,11 @@ export function memberLoginRoutes(app: App, login: MemberLogin, config: Config):
       reply.setCookie(DEVICE_COOKIE, device, { ...options, maxAge: DEVICE_DAYS * 86_400 });
   };
 
+  app.get(
+    "/api/merchant-app/auth",
+    { config: limited, schema: { response: { 200: codeFromSchema } } },
+    async () => ({ from: login.codeFrom }),
+  );
   app.post(
     "/api/merchant-app/auth/code",
     { config: limited, schema: { body: memberCodeBody, response: { 200: ok } } },

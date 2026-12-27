@@ -21,6 +21,7 @@ import { claimAccounts, join } from "./joining.ts";
 import {
   appStep,
   type LoginStep,
+  linksApp,
   onDevice,
   onNewDevice,
   replaceTemporary,
@@ -30,6 +31,7 @@ import {
 import { enter, findMemberDevice, forgetDevices, type MemberAuth } from "./member-sessions.ts";
 import type { PhoneCodes } from "./phone-codes.ts";
 import { IS_INVITED, IS_WORKING } from "./places.ts";
+import { assertTemporaryWorks } from "./temporary-password.ts";
 
 export class MemberLogin {
   readonly #db: Db;
@@ -73,6 +75,11 @@ export class MemberLogin {
     });
   }
 
+  /** من أين يأتي رمزه. تطبيقه يسأل قبل الدخول، فيشرح لمن نسي كلمته ما يفعله */
+  get codeFrom() {
+    return this.#codes.from;
+  }
+
   /** دخل، ولم يبق عليه شيء */
   get done() {
     return stepOf(this.#codes).answer;
@@ -104,7 +111,11 @@ export class MemberLogin {
       if (!known) await forgiveAttempt(tx, keys.phone);
     });
     if (person.temporaryUntil) {
-      if (newPassword === undefined) return stepOf(this.#codes, { needsPassword: true });
+      assertTemporaryWorks(person.temporaryUntil);
+      if (newPassword === undefined) {
+        const links = await linksApp(this.#db, this.#codes, phone);
+        return stepOf(this.#codes, { needsPassword: true, linksApp: links });
+      }
       await replaceTemporary(this.#db, person, { password, newPassword });
     }
     if (this.#codes instanceof AppCodes) {

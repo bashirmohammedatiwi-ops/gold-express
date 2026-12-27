@@ -33,6 +33,8 @@ export const memberLoginSchema = z.object({
   codeFrom: z.enum(CODE_SOURCES),
   /** كلمته مؤقتة، فيختار غيرها */
   needsPassword: z.boolean(),
+  /** بعد كلمته يربط تطبيق المصادقة: هو صاحب الحساب والرسائل مغلقة */
+  linksApp: z.boolean(),
   /** يربط به تطبيق المصادقة، ثم يكتب أول رمز منه */
   setup: mfaSetupSchema.nullable(),
 });

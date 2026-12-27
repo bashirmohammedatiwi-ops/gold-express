@@ -7,6 +7,7 @@ import { clearAttempts, loginKeys } from "../auth/throttle.ts";
 import { forgetDevices } from "./member-sessions.ts";
 
 const LIFE_HOURS = 24;
+const LOCKED_OUT = new Date(0);
 /** سره القديم وأجهزته تسقط معها */
 const FRESH = { totpSecret: null, totpLastStep: null, totpConfirmedAt: null };
 
@@ -26,11 +27,19 @@ export async function giveTemporary(tx: Tx, phone: string, passwordHash: string)
   await clearAttempts(tx, loginKeys(`merchant:${phone}`, "").phone);
 }
 
+/** لا نسأله كلمة جديدة ثم نرفضها */
+export function assertTemporaryWorks(until: Date): void {
+  if (until > new Date()) return;
+  throw until.getTime() === LOCKED_OUT.getTime()
+    ? new AppError(403, "not_activated", "لم نستطع تأكيد حسابك. احضر إلى فرعك ومعك هويتك")
+    : new AppError(403, "temporary_ended", "انتهى وقت الكلمة المؤقتة. اطلب غيرها");
+}
+
 /** لا يدخل أحد بهذا الرقم حتى يُعطى كلمة جديدة */
 export async function lockOut(tx: Tx, phone: string): Promise<void> {
   const [person] = await tx
     .update(merchantPeople)
-    .set({ ...FRESH, temporaryUntil: new Date(0) })
+    .set({ ...FRESH, temporaryUntil: LOCKED_OUT })
     .where(eq(merchantPeople.phone, phone))
     .returning({ id: merchantPeople.id });
   if (person) await forgetDevices(tx, person.id);

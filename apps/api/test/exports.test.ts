@@ -121,6 +121,8 @@ const MEMBER_FILES: Record<string, string> = {
 const WITHOUT_FILE: Record<string, string> = {
   "/api/merchants/{id}/activation": "جزء من صفحة التاجر، وما ينتظرنا في ملف merchant-approvals",
   "/api/activations/{id}/paper": "ملف PDF بنفسه",
+  "/api/merchant-app/activation": "حال تفعيله الآن في سطرين، ويزول بالموافقة",
+  "/api/merchant-app/auth": "من أين يأتي الرمز، قبل الدخول",
   "/api/old-cash": "من عنده نقد قديم لم يُضم بعد، ويزول بعد أول إقفال. ومبلغه في ملف cash-line",
   "/api/pickup-checks": "تنتظر المدير دقائق والمندوب واقف، ثم تبقى في صفحة الشحنة",
   "/api/courier-reports": "تنتظر رداً الآن وتزول به، وكل بلاغ في سجل قضيته في ملف case",

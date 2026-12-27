@@ -5,6 +5,7 @@ import type {
   ActivationStarted,
   MemberLogin,
   MerchantApprovals,
+  OwnActivationPage,
   PayoutDestination,
   Team,
   TeamAdded,
@@ -64,7 +65,9 @@ async function setUp(number: string, temporary: string) {
   const his = app.device();
   const login = (body: object) =>
     his.must<MemberLogin>("POST", "auth/login", { phone: number, ...body });
-  expect(await login({ password: temporary })).toMatchObject({ needsPassword: true, setup: null });
+  expect(await login({ password: temporary })).toMatchObject({
+    ...{ needsPassword: true, linksApp: true, setup: null },
+  });
   const { setup } = await login({ password: temporary, newPassword: NEW_PASSWORD });
   const secret = setup?.secret ?? "";
   const code = totpCode(secret, totpStep());
@@ -115,6 +118,10 @@ describe("تفعيل حساب صاحب التاجر", () => {
     const { his } = await setUp(phone, temporaryPassword);
     expect((await page()).latest?.state).toBe("set_up");
     expect(await me(his)).toMatchObject({ isHeld: true });
+    const own = () => his.must<OwnActivationPage>("GET", "activation");
+    expect((await own()).now).toMatchObject({
+      ...{ signedAt: null, linkedAt: expect.any(String), callTail: phone.slice(-2) },
+    });
     expect((await his.call("GET", "money")).statusCode).toBe(403);
     expect((await his.call("GET", "team")).statusCode).toBe(403);
     expect((await his.call("GET", "shipments")).statusCode).toBe(200);
@@ -133,6 +140,7 @@ describe("تفعيل حساب صاحب التاجر", () => {
 
     expect((await decide(activation.id)).statusCode).toBe(200);
     expect(await me(his)).toMatchObject({ isHeld: false });
+    expect(await own()).toEqual({ now: null });
     expect((await his.call("GET", "money")).statusCode).toBe(200);
   });
 
@@ -231,9 +239,8 @@ describe("تفعيل حساب صاحب التاجر", () => {
     const login = await app.device().call("POST", "auth/login", {
       phone: newPhone,
       password: NEW_PASSWORD,
-      newPassword: "x-y-2026-ab",
     });
-    expect(login.json()).toMatchObject({ code: "temporary_ended" });
+    expect(login.json()).toMatchObject({ code: "not_activated" });
     const second = newNumber();
     await activate({ phone: second });
     expect((await contract()).phone).toBe(second);
@@ -373,6 +380,7 @@ describe("موظفو التاجر", () => {
     const first = { phone: number, password: temporaryPassword };
     expect(await hers.must<MemberLogin>("POST", "auth/login", first)).toMatchObject({
       needsPassword: true,
+      linksApp: false,
     });
     await hers.must("POST", "auth/login", { ...first, newPassword: NEW_PASSWORD });
     await hers.must("POST", "invites/accept", { memberId: id });

@@ -8,11 +8,13 @@ import {
   idParam,
   type MerchantApprovals,
   merchantApprovalsSchema,
+  ownActivationPageSchema,
   PHOTO_LIMITS,
 } from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
 import { merchantActivations } from "../../db/schema/index.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
+import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { type App, done, type Module, ok } from "../../http/module.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { invalidField } from "../../lib/errors.ts";
@@ -22,6 +24,7 @@ import { readActivations, WAITS_FOR_OFFICE } from "./activation-view.ts";
 import { Activations } from "./activations.service.ts";
 import { untriedFirst } from "./calls.ts";
 import { merchantApprovalExports } from "./merchant-approvals.exports.ts";
+import { ownActivation } from "./own-activation.ts";
 import { decidePayee, readPayeeRequests } from "./payee-requests.ts";
 
 const MOST_SHOWN = 200;
@@ -33,6 +36,14 @@ export const merchantApprovalsModule: Module = {
     paperRoutes(app, db, new ActivationPapers(db, photos));
     merchantApprovalExports(app, exporter, (actor, limit) => waiting(db, actor, limit));
 
+    app.get(
+      "/api/merchant-app/activation",
+      {
+        onRequest: allowMember("shipments.create"),
+        schema: { response: { 200: ownActivationPageSchema } },
+      },
+      async (request) => ({ now: await ownActivation(db, memberOf(request)) }),
+    );
     app.get(
       "/api/merchant-approvals",
       {

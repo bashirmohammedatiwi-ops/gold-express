@@ -19,7 +19,14 @@ export type LoginStep = { token: null; answer: MemberLogin };
 
 export const stepOf = ({ from }: PhoneCodes, left: Partial<MemberLogin> = {}): LoginStep => ({
   token: null,
-  answer: { needsCode: false, needsPassword: false, setup: null, codeFrom: from, ...left },
+  answer: {
+    needsCode: false,
+    needsPassword: false,
+    linksApp: false,
+    setup: null,
+    codeFrom: from,
+    ...left,
+  },
 });
 
 export const onDevice = async (tx: Tx, person: Person, device: string): Promise<SignedIn> => ({
@@ -38,12 +45,9 @@ export async function onNewDevice(
 /** عرفها غيره، فلا يدخل بها أحد مرتين */
 export async function replaceTemporary(
   db: Db,
-  { id, temporaryUntil, passwordHash: given }: Person,
+  { id, passwordHash: given }: Person,
   { password, newPassword }: { password: string; newPassword: string },
 ): Promise<void> {
-  if (!temporaryUntil || temporaryUntil < new Date()) {
-    throw new AppError(403, "temporary_ended", "انتهى وقت الكلمة المؤقتة. اطلب غيرها");
-  }
   if (newPassword === password) throw invalidField("newPassword", "اختر كلمة غير المؤقتة");
   const passwordHash = await hashPassword(newPassword);
   await db.asSystem(async (tx) => {
@@ -101,6 +105,10 @@ export async function appStep(
     return onNewDevice(tx, person, meta);
   });
 }
+
+/** بعد أن يبدّل كلمته المؤقتة يربط تطبيقه */
+export const linksApp = (db: Db, codes: PhoneCodes, phone: string): Promise<boolean> =>
+  codes.from === "app" ? db.asSystem((tx) => ownsAccount(tx, phone)) : Promise.resolve(false);
 
 const ownsAccount = async (tx: Tx, phone: string): Promise<boolean> =>
   (await tx.$count(

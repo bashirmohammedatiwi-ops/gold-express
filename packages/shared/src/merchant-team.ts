@@ -178,13 +178,17 @@ export interface Membership {
 const HELD_OWNER: readonly MemberPower[] = ["shipments.read", "shipments.create"];
 const HELD_FROM_TEAM: readonly MemberPower[] = ["money.use", "team.manage"];
 
+const closedWhileHeld = (job: MemberJob, power: MemberPower): boolean =>
+  job === "owner" ? !HELD_OWNER.includes(power) : HELD_FROM_TEAM.includes(power);
+
+export const heldPowers = (job: MemberJob): MemberPower[] =>
+  MEMBER_POWERS.filter((power) => closedWhileHeld(job, power));
+
 export function memberCan(
   { job, powers, isHeld = false }: Pick<Membership, "job" | "powers"> & { isHeld?: boolean },
   power: MemberPower,
 ): boolean {
-  if (isHeld && (job === "owner" ? !HELD_OWNER.includes(power) : HELD_FROM_TEAM.includes(power))) {
-    return false;
-  }
+  if (isHeld && closedWhileHeld(job, power)) return false;
   return JOBS[job].fixed.includes(power) || (powers as readonly MemberPower[]).includes(power);
 }
 

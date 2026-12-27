@@ -68,6 +68,19 @@ export const activationStartedSchema = z.object({
   temporaryPassword: z.string(),
 });
 export type ActivationStarted = z.infer<typeof activationStartedSchema>;
+/** ما يراه صاحب الحساب في تطبيقه ما دام موقوفاً. callTail آخر رقم عقده: نتصل به عليه */
+export const ownActivationSchema = z.object({
+  linkedAt: instant.nullable(),
+  signedAt: instant.nullable(),
+  callTail: z.string(),
+  branchName: z.string(),
+  branchPhone: z.string().nullable(),
+});
+export type OwnActivation = z.infer<typeof ownActivationSchema>;
+/** null: حسابه مفتوح */
+export const ownActivationPageSchema = z.object({ now: ownActivationSchema.nullable() });
+export type OwnActivationPage = z.infer<typeof ownActivationPageSchema>;
+
 export const CALL_ANSWERS = ["confirmed", "denied", "no_answer"] as const;
 export type CallAnswer = (typeof CALL_ANSWERS)[number];
 /** note ما قاله التاجر في الاتصال. من لم يرد لا يُكتب له شيء */
