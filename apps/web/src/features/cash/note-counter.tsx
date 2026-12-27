@@ -1,6 +1,7 @@
 "use client";
 
 import { type CountInput, NOTES, type NoteCounts, totalOf } from "@dahab/shared";
+import { type LucideIcon, Minus, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button, FormError, fieldErrors, WorkPanel } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
@@ -8,6 +9,33 @@ import { useMe } from "@/lib/queries";
 import { NOT_ANSWERED, OldSystemQuestion } from "./old-system-question";
 
 const digits = (text: string): string => text.replace(/\D/g, "").slice(0, 5);
+
+/** خمس خانات تكفي أي صندوق */
+const MOST_NOTES = 99_999;
+
+/** لمن يعدّ بالضغط. من يكتب ينتقل بـ Tab بين الخانات، فلا يقف عندهما */
+const Step = ({
+  icon: Icon,
+  label,
+  isDisabled,
+  onStep,
+}: {
+  icon: LucideIcon;
+  label: string;
+  isDisabled: boolean;
+  onStep: () => void;
+}) => (
+  <button
+    type="button"
+    tabIndex={-1}
+    aria-label={label}
+    disabled={isDisabled}
+    onClick={onStep}
+    className="grid size-11 place-items-center rounded-control bg-brand-tint text-link disabled:opacity-40"
+  >
+    <Icon aria-hidden className="size-5" />
+  </button>
+);
 
 export function NoteCounter({
   notes,
@@ -25,25 +53,39 @@ export function NoteCounter({
       {NOTES.map((note, index) => {
         const count = notes[`${note}`];
         return (
-          <label
+          <div
             key={note}
-            className="grid grid-cols-[minmax(4rem,1fr)_6.5rem_minmax(5.5rem,2fr)] items-center gap-3"
+            className="grid grid-cols-[minmax(3rem,1fr)_auto_minmax(4.5rem,1fr)] items-center gap-2 rounded-control bg-sand px-3 py-1.5 sm:gap-3 sm:px-4"
           >
             <span className="font-bold tabular-nums">{formatNumber(note)}</span>
-            <input
-              inputMode="numeric"
-              autoComplete="off"
-              // biome-ignore lint/a11y/noAutofocus: العدّ عمل الشاشة الوحيد، ويبدأ من أول خانة
-              autoFocus={index === 0}
-              aria-label={`عدد فئة ${formatNumber(note)}`}
-              value={count ?? ""}
-              onChange={(event) => write(`${note}`, digits(event.target.value))}
-              className="h-11.5 w-full rounded-control border border-control-line bg-field text-center text-base tabular-nums"
-            />
-            <span className="text-muted tabular-nums">
+            <span className="flex items-center gap-1.5">
+              <Step
+                icon={Minus}
+                label={`انقص ورقة من فئة ${formatNumber(note)}`}
+                isDisabled={!count}
+                onStep={() => write(`${note}`, count && count > 1 ? String(count - 1) : "")}
+              />
+              <input
+                inputMode="numeric"
+                autoComplete="off"
+                // biome-ignore lint/a11y/noAutofocus: العدّ عمل الشاشة الوحيد، ويبدأ من أول خانة
+                autoFocus={index === 0}
+                aria-label={`عدد فئة ${formatNumber(note)}`}
+                value={count ?? ""}
+                onChange={(event) => write(`${note}`, digits(event.target.value))}
+                className="h-11 w-16 rounded-control border border-control-line bg-field text-center text-base font-bold tabular-nums"
+              />
+              <Step
+                icon={Plus}
+                label={`زد ورقة من فئة ${formatNumber(note)}`}
+                isDisabled={count === MOST_NOTES}
+                onStep={() => write(`${note}`, String((count ?? 0) + 1))}
+              />
+            </span>
+            <span className="text-end text-muted tabular-nums">
               {count ? formatNumber(count * note) : ""}
             </span>
-          </label>
+          </div>
         );
       })}
     </div>
@@ -51,9 +93,9 @@ export function NoteCounter({
 }
 
 export const Counted = ({ label = "المعدود", total }: { label?: string; total: number }) => (
-  <p className="flex items-center justify-between gap-4 border-t-2 border-ink pt-3">
+  <p className="flex items-center justify-between gap-4 pt-1">
     <b>{label}</b>
-    <span className="figure text-3xl">{formatNumber(total)}</span>
+    <span className="figure text-4xl">{formatNumber(total)}</span>
   </p>
 );
 

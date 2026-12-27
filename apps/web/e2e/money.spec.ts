@@ -78,7 +78,7 @@ test("المحاسب يعدّ قبل أن يرى المطلوب، والفرق �
   const manager = await openAs(browser, MANAGER.session, "/");
   const { courierId, courierName } = await waitingCourier(page, manager);
   await page.goto(`/cash?courierId=${courierId}`);
-  await expect(page.getByRole("heading", { level: 1, name: courierName })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: courierName })).toBeVisible();
   await expect(page.getByText("المطلوب منه")).toHaveCount(0);
   await writeNotes(page, 10_000);
   await shot(page, "cash-count");

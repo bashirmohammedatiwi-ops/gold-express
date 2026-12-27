@@ -17,7 +17,6 @@ import {
   type DotTone,
   ListState,
   Panel,
-  PanelTitle,
   Pick,
   Picks,
   WorkColumns,
@@ -52,8 +51,12 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
   const open = (id: string) => setFilters({ courierId: id });
   return (
     <Page
-      title={row?.courierName ?? "نقد المندوبين"}
-      description={row ? `نقد المندوب، ${name}` : name}
+      title="نقد المندوبين"
+      description={
+        rows.length > 0
+          ? `${name}، أُقفل ${formatNumber(closed)} من ${formatNumber(rows.length)}`
+          : name
+      }
       {...(back && { back })}
       download={{ name: "cash-desk", filters: { branchId } }}
     >
@@ -61,9 +64,6 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
         <WorkColumns
           list={
             <Panel>
-              <PanelTitle>
-                أُقفل {formatNumber(closed)} من {formatNumber(rows.length)}
-              </PanelTitle>
               <Picks label="المندوبون">
                 {rows.map((other) => (
                   <Pick
@@ -79,6 +79,7 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
             </Panel>
           }
         >
+          <h2 className="text-xl">{row.courierName}</h2>
           <DeskWork
             key={`${row.courierId}-${row.closingId ?? row.state}`}
             row={row}
