@@ -8,7 +8,7 @@ import '../shipments/shipment_data.dart';
 
 /// يفتح «شحناتي» على قسم منها
 void openOrders(BuildContext context, WidgetRef ref, OwnView view) {
-  ref.read(ordersFilterProvider.notifier).view(view);
+  ref.read(ordersViewProvider.notifier).choose(view);
   context.go('/orders');
 }
 

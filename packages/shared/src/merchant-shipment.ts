@@ -71,6 +71,33 @@ const STATES: Record<Status, { title: string; tone: OwnTone }> = {
   cancelled: { title: "ملغاة", tone: "bad" },
 };
 
+/** خطواتها من يد التاجر إلى يد الزبون، بترتيبها */
+export const OWN_STAGES = {
+  yours: "عندك",
+  taken: "استلمناها",
+  stored: "المخزن",
+  courier: "المندوب",
+  done: "التسليم",
+} as const;
+export type OwnStage = keyof typeof OWN_STAGES;
+export const OWN_STAGE_CODES = Object.keys(OWN_STAGES) as [OwnStage, ...OwnStage[]];
+const STAGE_OF: Partial<Record<Status, OwnStage>> = {
+  new: "yours",
+  picked_up: "taken",
+  at_warehouse: "stored",
+  in_transit: "stored",
+  out_for_delivery: "courier",
+  delivered: "done",
+  partially_delivered: "done",
+};
+/** null لما لا يمشي إلى الزبون: راجعة أو ملغاة أو مفقودة */
+export function ownStage(
+  s: Pick<OwnFacts, "status" | "direction" | "returnDecided">,
+): OwnStage | null {
+  if (s.direction === "return" || s.returnDecided) return null;
+  return STAGE_OF[s.status] ?? null;
+}
+
 interface ForCustomer {
   number: string;
   merchantName: string;

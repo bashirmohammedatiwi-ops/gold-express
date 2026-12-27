@@ -61,7 +61,7 @@ class _BatchScreenState extends ConsumerState<BatchScreen> with Submitting {
       onBack: () => backFromHandovers(context),
       onRefresh: () => ref.refresh(handoverWorkProvider.future),
       below: places.length > 1
-          ? HeaderChoice(
+          ? ChoiceChips(
               options: [
                 for (final one in places)
                   (one.storeId, '${one.storeName ?? 'الحساب'} ${formatNumber(one.ready)}'),

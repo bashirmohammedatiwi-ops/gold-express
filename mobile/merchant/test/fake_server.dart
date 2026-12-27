@@ -253,6 +253,7 @@ Json shipment({String number = '260000001', Json over = const {}}) => {
   'title': 'جاهزة للاستلام',
   'tone': 'plain',
   'need': null,
+  'stage': 'yours',
   'postponedTo': null,
   'courierName': null,
   'createdAt': '2026-12-26T07:00:00Z',
@@ -301,6 +302,7 @@ Json pickedUp({
       'mayReport': true,
       'mayPrint': false,
       'title': 'في المخزن',
+      'stage': 'stored',
       'changes': changes,
     },
     'options': [

@@ -23,7 +23,7 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
   await clerk.tap(/^احفظ بـ/);
   await clerk.sees(/^حُفظت سارة جبار/);
   await clerk.shot("new-saved-glance");
-  await clerk.sees(/أدخلت الآن: 1/);
+  await clerk.sees(/أدخلت (الآن: )?1/);
   await clerk.shot("new-saved");
 
   const manager = await Phone.signedIn(browser, STORE_MANAGER);
@@ -33,16 +33,21 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
   await manager.write("اسم الزبون أو هاتفه", "سارة جبار");
   await manager.shot("orders-search");
   await manager.tap(/سارة جبار/);
-  await manager.sees("أرسل الحالة للزبون");
+  await manager.sees("الحركات ورقم الشحنة");
   await manager.shot("order");
+  await manager.tap("الحركات ورقم الشحنة");
+  await manager.sees("حركات الشحنة");
+  await manager.shot("order-moves");
+  await manager.back();
   await manager.tap("عدّلها");
   await manager.write("أقرب نقطة دالة", "، الدار الثالثة");
   await manager.shot("order-edit");
   await manager.tap("احفظ التعديل");
   await manager.sees(/الدار الثالثة/);
-  await manager.tap("ألغها");
+  await manager.tap("عدّلها");
+  await manager.tap("ألغِ الشحنة");
   await manager.tap("نعم، ألغها");
-  await manager.sees("ملغاة");
+  await manager.sees(/ملغاة/);
 });
 
 test("زبونة تعرفها المنظومة: يمتلئ عنوانها بضغطة، وزبون غيره بلا اسم", async ({ browser }) => {
@@ -86,22 +91,27 @@ test("صاحب الحساب: الأقسام، والأجرة قبل الحفظ،
   await owner.shot("new-owner");
 });
 
-test("بعد الاستلام: يغيّر العنوان في مكانه ويتراجع، ويطلب إيقافها", async ({ browser }) => {
+test("بعد الاستلام: يغيّر العنوان ويتراجع، ويختار موعداً، ويطلب إيقافها", async ({ browser }) => {
   const owner = await Phone.signedIn(browser, OWNER);
   await owner.tap("شحناتي");
   await owner.tap(storedFor("لمى سعد"));
   await owner.shot("order-stored");
-  await owner.tap("غيّر العنوان");
-  await owner.write("العنوان", "، الباب الأزرق ");
-  await owner.shot("change-edit");
+  await owner.tap("عدّلها");
+  await owner.sees("ماذا يتغير؟");
+  await owner.shot("changes");
+  await owner.tap(/^الموعد/);
+  await owner.shot("change-date");
+  await owner.back();
+  await owner.tap(/^العنوان/);
+  await owner.write("أقرب نقطة دالة", "، الباب الأزرق ");
+  await owner.shot("change-address");
   await owner.tap("أكد التغيير");
   await owner.sees(/ينتظر تأكيد الفرع/);
   await owner.shot("change-waiting");
   await owner.tap("ألغِ التغيير");
-  await expect(owner.page.getByRole("button", { name: "غيّر العنوان" })).toBeVisible();
-  await owner.tap(/إيقاف الشحنة/);
-  await owner.shot("change-more");
-  await owner.tap("أوقف الشحنة");
+  await expect(owner.page.getByRole("button", { name: "ألغِ التغيير" })).toHaveCount(0);
+  await owner.tap("عدّلها");
+  await owner.tap("أوقف الشحنة وأرجعها");
   await owner.shot("change-stop");
   await owner.tap("نعم، أوقفها");
   await owner.sees(/عند موظف المتابعة/);
@@ -112,17 +122,25 @@ test("مندوب عند زبون يدفع أقل: يوافق صاحب الحسا
   browser,
 }) => {
   const owner = await Phone.signedIn(browser, OWNER);
-  await owner.sees(/عند الزبون الآن/);
+  // نسخة التدريب تمهله يوماً ليجربها متى شاء. والصورة بمهلة العمل
+  await owner.page.route("**/merchant-app/amounts", async (route) => {
+    const asks: object[] = await (await route.fetch()).json();
+    const dueAt = new Date(Date.now() + 14 * 60_000).toISOString();
+    await route.fulfill({ json: asks.map((ask) => ({ ...ask, dueAt })) });
+  });
+  await owner.page.reload();
+  await owner.sees("الزبون يدفع أقل");
   await owner.shot("amount-ask");
   await owner.tap("وافق");
   await owner.sees(/^وافقت على/);
   await owner.shot("amount-approved");
   await owner.tap("شحناتي");
   await owner.tap(storedFor("وسام نجم"));
-  await owner.tap("غيّر المبلغ");
-  await owner.write("المبلغ الجديد", "20000");
+  await owner.tap("عدّلها");
+  await owner.tap(/^المبلغ/);
+  await owner.typesOnPad("20000");
   await owner.shot("amount-edit");
-  await owner.tap("أكد التغيير");
+  await owner.tap("غيّره إلى 20,000");
   await owner.sees(/ينتظر تأكيد/);
   await owner.shot("amount-changed");
   await owner.page.goto("/#/account/rules");

@@ -33,6 +33,7 @@ export 'src/ui/field.dart';
 export 'src/ui/ground.dart';
 export 'src/ui/perforated_edge.dart';
 export 'src/ui/photos.dart';
+export 'src/ui/journey_line.dart';
 export 'src/ui/number_pad.dart';
 export 'src/ui/pill.dart';
 export 'src/ui/screen.dart';

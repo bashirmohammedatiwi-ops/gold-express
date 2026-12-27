@@ -5,7 +5,8 @@ test("يكتب للمساعد من ملف الشحنة، ويؤكد ما جهز�
   const owner = await Phone.signedIn(browser, OWNER);
   await owner.tap("شحناتي");
   await owner.tap(storedFor("هدى قاسم"));
-  await owner.tap("اطلب تغييراً بكلامك");
+  await owner.tap("عدّلها");
+  await owner.tap(/^شيء آخر/);
   await owner.shot("assistant-empty");
   await owner.write("طلبك", "أجل الشحنة الى باجر");
   await owner.tap("أرسل");

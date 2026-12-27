@@ -77,7 +77,7 @@ class _AmountScreenState extends ConsumerState<AmountScreen> with Submitting, As
           ),
           card,
         ] else ...[
-          HeaderChoice(
+          ChoiceChips(
             options: _reasons,
             chosen: _reason,
             onChoose: (reason) => setState(() => _reason = reason),

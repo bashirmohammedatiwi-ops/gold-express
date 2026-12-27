@@ -313,6 +313,19 @@ enum ChangeWay {
   static ChangeWay of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum OwnStage {
+  yours('yours', 'عندك'),
+  taken('taken', 'استلمناها'),
+  stored('stored', 'المخزن'),
+  courier('courier', 'المندوب'),
+  done('done', 'التسليم'),
+  unknown('', '');
+  const OwnStage(this.code, this.label);
+  final String code;
+  final String label;
+  static OwnStage of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum OwnTone {
   plain('plain'),
   moving('moving'),
@@ -1126,7 +1139,7 @@ class TeamLog {
 }
 
 class OwnShipmentRow {
-  const OwnShipmentRow({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt});
+  const OwnShipmentRow({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt});
   factory OwnShipmentRow.fromJson(Map<String, dynamic> json) => OwnShipmentRow(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -1139,6 +1152,7 @@ class OwnShipmentRow {
     codAmount: (json['codAmount'] as num).toInt(),
     title: json['title'] as String,
     tone: OwnTone.of(json['tone'] as String),
+    stage: json['stage'] == null ? null : OwnStage.of(json['stage'] as String),
     need: json['need'] == null ? null : OwnNeed.of(json['need'] as String),
     postponedTo: json['postponedTo'] == null ? null : json['postponedTo'] as String,
     courierName: json['courierName'] == null ? null : json['courierName'] as String,
@@ -1156,6 +1170,7 @@ class OwnShipmentRow {
   final int codAmount;
   final String title;
   final OwnTone tone;
+  final OwnStage? stage;
   final OwnNeed? need;
   final String? postponedTo;
   final String? courierName;
@@ -1240,7 +1255,7 @@ class CodeSent {
 }
 
 class OwnShipment {
-  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.photos, required this.mayPhoto, required this.changes, required this.options, required this.dates, required this.amount});
+  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.photos, required this.mayPhoto, required this.changes, required this.options, required this.dates, required this.amount});
   factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -1253,6 +1268,7 @@ class OwnShipment {
     codAmount: (json['codAmount'] as num).toInt(),
     title: json['title'] as String,
     tone: OwnTone.of(json['tone'] as String),
+    stage: json['stage'] == null ? null : OwnStage.of(json['stage'] as String),
     need: json['need'] == null ? null : OwnNeed.of(json['need'] as String),
     postponedTo: json['postponedTo'] == null ? null : json['postponedTo'] as String,
     courierName: json['courierName'] == null ? null : json['courierName'] as String,
@@ -1292,6 +1308,7 @@ class OwnShipment {
   final int codAmount;
   final String title;
   final OwnTone tone;
+  final OwnStage? stage;
   final OwnNeed? need;
   final String? postponedTo;
   final String? courierName;

@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import 'account/account_screen.dart';
 import 'amounts/rules_screen.dart';
+import 'changes/change_screen.dart';
+import 'changes/what_changes_screen.dart';
 import 'handovers/batch_screen.dart';
 import 'handovers/handover_screen.dart';
 import 'handovers/handovers_screen.dart';
@@ -34,6 +36,7 @@ import 'scan/find_screen.dart';
 import 'session/gate.dart';
 import 'session/me.dart';
 import 'shipments/edit_shipment_screen.dart';
+import 'shipments/moves_screen.dart';
 import 'shipments/order_screen.dart';
 import 'shipments/orders_screen.dart';
 import 'tabs.dart';
@@ -138,6 +141,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
     builder: (context, state) => const OrdersScreen(),
     routes: [
       GoRoute(
+        path: 'search',
+        parentNavigatorKey: over,
+        builder: (context, state) => const SearchScreen(),
+      ),
+      GoRoute(
         path: ':number',
         parentNavigatorKey: over,
         builder: (context, state) => OrderScreen(state.pathParameters['number']!),
@@ -146,6 +154,26 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
             path: 'edit',
             parentNavigatorKey: over,
             builder: (context, state) => EditShipmentScreen(state.pathParameters['number']!),
+          ),
+          GoRoute(
+            path: 'moves',
+            parentNavigatorKey: over,
+            builder: (context, state) => MovesScreen(state.pathParameters['number']!),
+          ),
+          GoRoute(
+            path: 'changes',
+            parentNavigatorKey: over,
+            builder: (context, state) => WhatChangesScreen(state.pathParameters['number']!),
+            routes: [
+              GoRoute(
+                path: ':kind',
+                parentNavigatorKey: over,
+                builder: (context, state) => ChangeScreen(
+                  state.pathParameters['number']!,
+                  ChangeKind.of(state.pathParameters['kind']!),
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: 'problem',

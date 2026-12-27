@@ -11,6 +11,7 @@ import '../money/money_data.dart';
 import '../money/request_sheet.dart';
 import '../session/activation.dart';
 import '../session/me.dart';
+import '../shipments/orders_screen.dart';
 import '../shipments/shipment_data.dart';
 import '../team/work_text.dart';
 import 'needs.dart';
@@ -33,10 +34,11 @@ class HomeScreen extends ConsumerWidget {
       subtitle: storesText(now.allStores, now.stores),
       actions: [
         HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
-        HeaderAction(LucideIcons.search, 'ابحث باسم الزبون أو هاتفه', () {
-          context.go('/orders');
-          ref.read(ordersSearchFocusProvider).requestFocus();
-        }),
+        HeaderAction(
+          LucideIcons.search,
+          'ابحث باسم الزبون أو هاتفه',
+          () => context.push(searchPath),
+        ),
         HeaderAction(LucideIcons.circleUserRound, 'حسابي', () => context.go('/account')),
       ],
       below: money == null

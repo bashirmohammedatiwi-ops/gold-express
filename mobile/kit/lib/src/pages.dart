@@ -44,6 +44,7 @@ class PagedRows<T> extends StatefulWidget {
     required this.onRetry,
     required this.onMore,
     required this.row,
+    this.isApart = false,
   });
 
   final AsyncValue<Paged<T>> pages;
@@ -51,6 +52,9 @@ class PagedRows<T> extends StatefulWidget {
   final VoidCallback onRetry;
   final Future<void> Function() onMore;
   final Widget Function(T item) row;
+
+  /// كل واحد بطاقة وحده، لا سطراً في بطاقة واحدة
+  final bool isApart;
 
   @override
   State<PagedRows<T>> createState() => _PagedRowsState<T>();
@@ -67,6 +71,12 @@ class _PagedRowsState<T> extends State<PagedRows<T>> with Submitting {
       children: [
         page.items.isEmpty
             ? AppCard(children: [Text(widget.emptyText)])
+            : widget.isApart
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [for (final item in page.items) widget.row(item)],
+              )
             : AppCard.rows([for (final item in page.items) widget.row(item)]),
         ?failureNotice,
         if (page.nextCursor != null)

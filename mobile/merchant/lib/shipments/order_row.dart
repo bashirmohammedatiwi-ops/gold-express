@@ -10,23 +10,60 @@ extension ToneOf on OwnTone {
     OwnTone.bad => PillTone.bad,
     OwnTone.plain || OwnTone.returning || OwnTone.unknown => PillTone.plain,
   };
+
+  /// لون الحال إذا كُتبت كلاماً
+  Color textColor(Palette palette) => switch (this) {
+    OwnTone.moving || OwnTone.waiting => palette.goldText,
+    OwnTone.good => palette.good,
+    OwnTone.returning => palette.back,
+    OwnTone.bad => palette.bad,
+    OwnTone.plain || OwnTone.unknown => palette.ink,
+  };
 }
 
 String placeText(Governorate governorate, String? area) => [governorate.label, ?area].join('، ');
+String priceText(int codAmount) => codAmount == 0 ? 'مدفوعة' : formatNumber(codAmount);
 
-/// شحنة في قائمة: لمن، وأين، وحالها، ومتى تغير
+/// ما يهمه بعد الحال: موعدها، أو من يحملها، أو متى تغيرت
+String _whenOf({String? postponedTo, String? courier, required String changedAt}) => switch (null) {
+  _ when postponedTo != null => 'موعدها ${formatDay(postponedTo)}',
+  _ when courier != null => 'مع ${firstName(courier)}',
+  _ => formatMoment(changedAt),
+};
+
+/// «خرجت للتوصيل، مع حسين»
+String stateText(OwnShipment shipment) =>
+    '${shipment.title}، ${_whenOf(postponedTo: shipment.postponedTo, courier: shipment.courierName, changedAt: shipment.statusChangedAt)}';
+
+/// أين هي من يد التاجر إلى يد زبونه. لا شيء لما لم يعد يمشي إليه
+class StageLine extends StatelessWidget {
+  const StageLine(this.stage, {super.key, this.showsNames = false});
+  final OwnStage? stage;
+  final bool showsNames;
+
+  static final _all = [
+    for (final stage in OwnStage.values)
+      if (stage != OwnStage.unknown) stage,
+  ];
+
+  @override
+  Widget build(BuildContext context) => switch (stage) {
+    null || OwnStage.unknown => const SizedBox.shrink(),
+    final stage => JourneyLine(
+      names: [for (final one in _all) one.label],
+      at: _all.indexOf(stage),
+      showsNames: showsNames,
+    ),
+  };
+}
+
+/// شحنة في قائمة قصيرة بين غيرها: لمن، وأين، وحالها
 class OrderRow extends StatelessWidget {
   const OrderRow(this.shipment, {super.key, this.onTap});
   final OwnShipmentRow shipment;
 
   /// غائب يفتح ملفها
   final VoidCallback? onTap;
-
-  String get _when => switch (shipment) {
-    OwnShipmentRow(:final postponedTo?) => 'موعدها ${formatDay(postponedTo)}',
-    OwnShipmentRow(:final courierName?) => 'مع ${firstName(courierName)}',
-    _ => formatMoment(shipment.statusChangedAt),
-  };
 
   @override
   Widget build(BuildContext context) => LineRow(
@@ -42,7 +79,7 @@ class OrderRow extends StatelessWidget {
         children: [
           Pill(shipment.title, tone: shipment.tone.pill),
           Text(
-            _when,
+            _when(shipment),
             textAlign: TextAlign.end,
             style: Texts.small.copyWith(color: context.palette.muted),
           ),
@@ -51,3 +88,58 @@ class OrderRow extends StatelessWidget {
     ),
   );
 }
+
+/// شحنة في «شحناتي»: لمن وبكم، وأين هي من طريقها
+class OrderCard extends StatelessWidget {
+  const OrderCard(this.shipment, {super.key});
+  final OwnShipmentRow shipment;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          borderRadius: context.shape.card,
+          onTap: () => context.push('/orders/${shipment.number}'),
+          child: AppCard(
+            spacing: 6,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                children: [
+                  Text(
+                    shipment.recipientName ?? formatPhone(shipment.recipientPhone),
+                    style: Texts.strong,
+                  ),
+                  Text(priceText(shipment.codAmount), style: Texts.figure.copyWith(fontSize: 21)),
+                ],
+              ),
+              Text(
+                placeText(shipment.governorate, shipment.areaName),
+                style: Texts.small.copyWith(color: palette.muted),
+              ),
+              StageLine(shipment.stage),
+              Text(
+                '${shipment.title}، ${_when(shipment)}',
+                style: Texts.body.copyWith(
+                  color: shipment.tone.textColor(palette),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _when(OwnShipmentRow shipment) => _whenOf(
+  postponedTo: shipment.postponedTo,
+  courier: shipment.courierName,
+  changedAt: shipment.statusChangedAt,
+);

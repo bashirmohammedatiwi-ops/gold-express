@@ -27,44 +27,47 @@ class ScreenHeader extends StatelessWidget {
   /// edge غائبة: يقترب الزر من الحافة بمقدار فراغه
   Widget _content(BuildContext context, {double? edge}) {
     final onBack = screen.onBack;
-    return SafeArea(
-      bottom: false,
-      child: ReadingColumn(
-        padding: EdgeInsets.fromLTRB(
-          edge ?? _edge(hasButton: screen.actions.isNotEmpty),
-          12,
-          edge ?? _edge(hasButton: onBack != null),
-          10,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            Row(
-              spacing: edge == null ? 4 : 12,
-              children: [
-                if (onBack != null) HeaderAction(LucideIcons.arrowRight, 'رجوع', onBack),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    label: screen.heading == null ? null : screen.title,
-                    explicitChildNodes: screen.heading != null,
-                    child: screen.heading ?? _Name(screen.title, screen.subtitle),
+    return Ground(
+      isBlue: true,
+      child: SafeArea(
+        bottom: false,
+        child: ReadingColumn(
+          padding: EdgeInsets.fromLTRB(
+            edge ?? _edge(hasButton: screen.actions.isNotEmpty),
+            12,
+            edge ?? _edge(hasButton: onBack != null),
+            10,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              Row(
+                spacing: edge == null ? 4 : 12,
+                children: [
+                  if (onBack != null) HeaderAction(LucideIcons.arrowRight, 'رجوع', onBack),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      label: screen.heading == null ? null : screen.title,
+                      explicitChildNodes: screen.heading != null,
+                      child: screen.heading ?? _Name(screen.title, screen.subtitle),
+                    ),
                   ),
-                ),
-                ...screen.actions,
-              ],
-            ),
-            if (screen.below case final below?)
-              // بعرض المحتوى تحته
-              Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: onBack == null || edge != null ? 0 : 8,
-                  end: screen.actions.isEmpty || edge != null ? 0 : 8,
-                ),
-                child: below,
+                  ...screen.actions,
+                ],
               ),
-          ],
+              if (screen.below case final below?)
+                // بعرض المحتوى تحته
+                Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: onBack == null || edge != null ? 0 : 8,
+                    end: screen.actions.isEmpty || edge != null ? 0 : 8,
+                  ),
+                  child: below,
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -1,5 +1,4 @@
 import 'package:dahab_kit/dahab_kit.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../session/me.dart';
@@ -7,27 +6,18 @@ import '../session/me.dart';
 /// ما تعرضه القائمة. مع البحث لا يُنظر إلى القسم
 typedef OrdersFilter = ({OwnView view, String q});
 
-class OrdersFilterChoice extends Notifier<OrdersFilter> {
+/// القسم المفتوح من «شحناتي»
+class OrdersView extends Notifier<OwnView> {
   @override
-  OrdersFilter build() {
+  OwnView build() {
     ref.watch(workplaceProvider);
-    return (view: OwnView.running, q: '');
+    return OwnView.running;
   }
 
-  void view(OwnView view) => state = (view: view, q: '');
-  void search(String q) => state = (view: state.view, q: q);
+  void choose(OwnView view) => state = view;
 }
 
-final ordersFilterProvider = NotifierProvider<OrdersFilterChoice, OrdersFilter>(
-  OrdersFilterChoice.new,
-);
-
-/// خانة بحث القائمة، لتفتحها الرئيسية جاهزة للكتابة
-final ordersSearchFocusProvider = Provider<FocusNode>((ref) {
-  final node = FocusNode();
-  ref.onDispose(node.dispose);
-  return node;
-});
+final ordersViewProvider = NotifierProvider<OrdersView, OwnView>(OrdersView.new);
 
 class OrdersPages extends PagedNotifier<OwnShipmentRow> {
   OrdersPages(this.filter);

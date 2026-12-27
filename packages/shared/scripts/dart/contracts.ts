@@ -134,6 +134,8 @@ import {
   OWN_PAYOUT_LABELS,
   OWN_PROBLEM_KINDS,
   OWN_PROBLEMS,
+  OWN_STAGE_CODES,
+  OWN_STAGES,
   OWN_TICKET_LABELS,
   OWN_TICKET_LINE_KINDS,
   OWN_TICKET_LINES,
@@ -143,6 +145,7 @@ import {
   OWN_VIEWS,
   type OwnCompensationState,
   type OwnProblemKind,
+  type OwnStage,
   type OwnTicketLineKind,
   type OwnView,
   ownActivationPageSchema,
@@ -450,6 +453,11 @@ const ENUMS: DartEnum[] = [
   { name: "HandoverStatus", values: HANDOVER_STATUS_CODES, fields: {} },
   { name: "PickupPart", values: PICKUP_PART_CODES, fields: {} },
   { name: "ChangeWay", values: CHANGE_WAYS, fields: {} },
+  {
+    name: "OwnStage",
+    values: OWN_STAGE_CODES,
+    fields: { label: (stage) => OWN_STAGES[stage as OwnStage] },
+  },
   { name: "OwnTone", values: OWN_TONES, fields: {} },
   { name: "AssistantChangeState", values: ASSISTANT_CHANGE_STATES, fields: {} },
   {

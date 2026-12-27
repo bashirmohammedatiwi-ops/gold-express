@@ -7,51 +7,30 @@ import '../session/me.dart';
 import 'order_row.dart';
 import 'shipment_data.dart';
 
-/// شحناتي: بالأقسام، أو بالبحث في كلها
+/// شحناتي بأقسامها
 class OrdersScreen extends ConsumerWidget {
   const OrdersScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final filter = ref.watch(ordersFilterProvider);
-    final orders = ordersProvider(filter);
-    final choice = ref.read(ordersFilterProvider.notifier);
-    final isSearching = filter.q.isNotEmpty;
+    final view = ref.watch(ordersViewProvider);
+    final filter = (view: view, q: '');
     return AppScreen(
       title: 'شحناتي',
-      heading: SearchBox(
-        hint: 'اسم الزبون أو هاتفه',
-        query: filter.q,
-        focusNode: ref.watch(ordersSearchFocusProvider),
-        onSearch: choice.search,
-      ),
       actions: [
         HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
+        HeaderAction(LucideIcons.search, 'ابحث', () => context.push(searchPath)),
         if (ref.watch(nowProvider).can(MemberPower.exportsDownload))
-          DownloadAction(
-            'my-shipments',
-            filters: {'view': filter.view.code, if (isSearching) 'q': filter.q},
-          ),
+          DownloadAction('my-shipments', filters: {'view': view.code}),
       ],
-      below: HeaderChoice(
-        options: _views(ref.watch(countsProvider).value),
-        chosen: isSearching ? null : filter.view,
-        onChoose: choice.view,
-      ),
-      onRefresh: () async {
-        ref
-          ..invalidate(countsProvider)
-          ..invalidate(orders);
-        await ref.read(orders.future);
-      },
+      onRefresh: () => _refresh(ref, filter),
       children: [
-        PagedRows(
-          ref.watch(orders),
-          emptyText: isSearching ? 'لا شحنة بهذا الاسم أو الرقم' : 'لا شحنات هنا الآن',
-          onRetry: () => ref.invalidate(orders),
-          onMore: () => ref.read(orders.notifier).more(),
-          row: OrderRow.new,
+        ChoiceChips(
+          options: _views(ref.watch(countsProvider).value),
+          chosen: view,
+          onChoose: ref.read(ordersViewProvider.notifier).choose,
         ),
+        _Found(filter, emptyText: 'لا شحنات هنا الآن'),
       ],
     );
   }
@@ -72,4 +51,68 @@ class OrdersScreen extends ConsumerWidget {
           ].join(' '),
         ),
   ];
+}
+
+const searchPath = '/orders/search';
+
+/// البحث في كل شحناته، أياً كان قسمها
+class SearchScreen extends ConsumerStatefulWidget {
+  const SearchScreen({super.key});
+
+  @override
+  ConsumerState<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends ConsumerState<SearchScreen> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    // السيرفر لا ينظر إلى القسم مع البحث
+    final filter = (view: OwnView.running, q: _q);
+    return AppScreen(
+      title: 'ابحث',
+      onBack: () => context.canPop() ? context.pop() : context.go('/orders'),
+      actions: [
+        HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
+        if (_q.isNotEmpty && ref.watch(nowProvider).can(MemberPower.exportsDownload))
+          DownloadAction('my-shipments', filters: {'view': filter.view.code, 'q': _q}),
+      ],
+      below: SearchBox(
+        hint: 'اسم الزبون أو هاتفه',
+        autofocus: true,
+        onSearch: (q) => setState(() => _q = q),
+      ),
+      onRefresh: _q.isEmpty ? null : () => _refresh(ref, filter),
+      children: [
+        if (_q.isEmpty)
+          const Text('اكتب اسم الزبون، أو هاتفه، أو رقم الشحنة.')
+        else
+          _Found(filter, key: ValueKey(_q), emptyText: 'لا شحنة بهذا الاسم أو الرقم'),
+      ],
+    );
+  }
+}
+
+Future<void> _refresh(WidgetRef ref, OrdersFilter filter) async {
+  ref
+    ..invalidate(countsProvider)
+    ..invalidate(ordersProvider(filter));
+  await ref.read(ordersProvider(filter).future);
+}
+
+class _Found extends ConsumerWidget {
+  const _Found(this.filter, {super.key, required this.emptyText});
+  final OrdersFilter filter;
+  final String emptyText;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => PagedRows(
+    ref.watch(ordersProvider(filter)),
+    emptyText: emptyText,
+    isApart: true,
+    onRetry: () => ref.invalidate(ordersProvider(filter)),
+    onMore: () => ref.read(ordersProvider(filter).notifier).more(),
+    row: OrderCard.new,
+  );
 }

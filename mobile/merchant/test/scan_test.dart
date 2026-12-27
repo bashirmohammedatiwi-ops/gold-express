@@ -56,7 +56,7 @@ void main() {
     found = [shipment()];
     await tap(tester, 'مريم حسن');
     expect(server.queries['GET /shipments'], {'code': '260000001'});
-    expect(find.text('أرسل الحالة للزبون'), findsOneWidget);
+    expect(find.byTooltip('أرسل الحالة للزبون'), findsOneWidget);
     // يعود إلى قائمته، لا إلى كاميرا مفتوحة
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
@@ -81,7 +81,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, '260000001');
     await tap(tester, 'تم');
     expect(server.queries['GET /shipments'], {'code': '260000001'});
-    expect(find.text('أرسل الحالة للزبون'), findsOneWidget);
+    expect(find.byTooltip('أرسل الحالة للزبون'), findsOneWidget);
   });
 
   testWidgets('يعدّ الجاهز ويصوّر منه، ويعرف باسمه ما لم يمسحه', (tester) async {
@@ -227,7 +227,7 @@ void main() {
     expect(find.text('نعم، أخذ 2'), findsOneWidget);
   });
 
-  testWidgets('صورة الطرد في صفحة الشحنة: اختيارية، وتُعاد إذا انقطع الاتصال', (tester) async {
+  testWidgets('صورة الطرد مع حركات الشحنة: اختيارية، وتُعاد إذا انقطع الاتصال', (tester) async {
     var photos = <Json>[];
     var isOffline = true;
     final server = FakeServer({
@@ -249,6 +249,7 @@ void main() {
     await open(tester, server);
     await tap(tester, 'شحناتي');
     await tap(tester, 'مريم حسن');
+    await tap(tester, 'الحركات ورقم الشحنة');
     server.camera.add(photo());
     await tap(tester, 'صوّر الطرد');
     isOffline = false;

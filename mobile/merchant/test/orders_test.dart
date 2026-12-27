@@ -1,0 +1,225 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_server.dart';
+
+void main() {
+  setUp(startEmptyPhone);
+
+  Finder field(String label) =>
+      find.descendant(of: find.widgetWithText(AppField, label), matching: find.byType(TextField));
+
+  Future<void> open(WidgetTester tester, FakeServer server) async {
+    tester.view
+      ..physicalSize = const Size(400, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text).last);
+    await tester.tap(find.text(text).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> back(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('رجوع').last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> write(WidgetTester tester, String label, String text) async {
+    await tester.enterText(field(label), text);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('قائمة الشحنات: القسم والبحث يصلان السيرفر، والملف يعود إليها', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /shipments/260000001': (_) => shipmentFile(),
+    });
+    await open(tester, server);
+    await tap(tester, 'راجعة');
+    expect(server.queries['GET /shipments'], {'view': 'returning'});
+    await tester.tap(find.byTooltip('ابحث'));
+    await tester.pumpAndSettle();
+    expect(find.text('مريم حسن'), findsNothing, reason: 'لا نتائج قبل أن يكتب');
+    await tester.enterText(find.byType(TextField), 'مريم');
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(server.queries['GET /shipments'], containsPair('q', 'مريم'));
+    await tap(tester, 'مريم حسن');
+    expect(find.byTooltip('أرسل الحالة للزبون'), findsOneWidget);
+    await back(tester);
+    expect(find.text('مريم حسن'), findsOneWidget, reason: 'يعود إلى نتائجه');
+    await back(tester);
+    await tap(tester, 'سُلّمت');
+    expect(server.queries['GET /shipments'], {'view': 'delivered'});
+  });
+
+  testWidgets('قبل الاستلام: تُعدّل وتُلغى. وبعده لا', (tester) async {
+    var file = shipmentFile();
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /shipments/260000001': (_) => file,
+      'PUT /shipments/260000001': (_) => file,
+      'POST /shipments/260000001/cancel': (_) => file = shipmentFile(
+        over: {
+          'mayEdit': false,
+          'title': 'ملغاة',
+          'stage': null,
+          'tone': 'bad',
+          'customerText': null,
+        },
+      ),
+    });
+    await open(tester, server);
+    await tap(tester, 'مريم حسن');
+    await tap(tester, 'عدّلها');
+    await write(tester, 'أقرب نقطة دالة', 'مقابل المدرسة');
+    await tap(tester, 'احفظ التعديل');
+    expect(server.lastTo('PUT /shipments/260000001')['address'], 'مقابل المدرسة');
+    await tap(tester, 'عدّلها');
+    await tap(tester, 'ألغِ الشحنة');
+    await tap(tester, 'نعم، ألغها');
+    expect(find.textContaining('ملغاة'), findsOneWidget);
+    expect(find.text('عدّلها'), findsNothing);
+    expect(find.byTooltip('أرسل الحالة للزبون'), findsNothing);
+  });
+
+  Future<void> openOrder(WidgetTester tester, FakeServer server) async {
+    await open(tester, server);
+    await tap(tester, 'مريم حسن');
+  }
+
+  Future<void> openChange(WidgetTester tester, String what) async {
+    await tap(tester, 'عدّلها');
+    await tap(tester, what);
+  }
+
+  testWidgets('بعد الاستلام: يغيّر العنوان، ويرى من يؤكده، ويتراجع', (tester) async {
+    Json file = pickedUp();
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /shipments/260000001': (_) => file,
+      'POST /shipments/260000001/changes': (_) => file = pickedUp(
+        changes: [change('address', before: 'قرب جامع الرشيد', after: 'قرب مدرسة الفرات')],
+        over: {'address': 'قرب مدرسة الفرات'},
+      ),
+      'POST /shipments/260000001/changes/7/withdraw': (_) => file = pickedUp(),
+    });
+    await openOrder(tester, server);
+    await openChange(tester, 'العنوان');
+    await write(tester, 'أقرب نقطة دالة', 'قرب مدرسة الفرات');
+    await tap(tester, 'أكد التغيير');
+    expect(server.lastTo('POST /shipments/260000001/changes'), containsPair('kind', 'address'));
+    expect(find.textContaining('ينتظر تأكيد الفرع. كان: قرب جامع الرشيد'), findsOneWidget);
+    await tap(tester, 'عدّلها');
+    expect(find.text('ينتظر تأكيد الفرع'), findsWidgets, reason: 'لا يُطلب مرتين');
+    await back(tester);
+    await tap(tester, 'ألغِ التغيير');
+    expect(find.textContaining('ينتظر تأكيد الفرع'), findsNothing);
+  });
+
+  testWidgets('المدفوعة: لا يُحفظ العنوان إلا برمز صاحب الحساب، أو يُحوّل لموظف', (tester) async {
+    final file = pickedUp(ways: {'address': 'owner_code'});
+    final server = FakeServer({
+      'GET /me': (_) => me(job: 'customer_service', powers: []),
+      'GET /shipments/260000001': (_) => file,
+      'POST /shipments/260000001/change-code': (_) => {'from': 'message', 'tail': '47'},
+      'POST /shipments/260000001/changes': (_) => file,
+    });
+    await openOrder(tester, server);
+    await openChange(tester, 'العنوان');
+    expect(find.text('أكد التغيير'), findsNothing, reason: 'الرمز أولاً');
+    await tap(tester, 'أؤكده برمز');
+    await write(tester, 'الرمز الذي وصل هاتف صاحب الحساب، وآخره 47', '123456');
+    final save = tester.widget<AppButton>(find.widgetWithText(AppButton, 'أكد التغيير'));
+    expect(save.onPressed, isNotNull);
+    await tap(tester, 'بلا رمز، حوّله لموظف');
+    final sent = server.lastTo('POST /shipments/260000001/changes');
+    expect(sent, containsPair('toStaff', true));
+    expect(sent, isNot(contains('code')));
+  });
+
+  testWidgets('موعد جديد من أيامه، والإيقاف بعد سؤال', (tester) async {
+    final file = pickedUp(ways: {'cancel': 'staff'});
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /shipments/260000001': (_) => file,
+      'POST /shipments/260000001/changes': (_) => file,
+    });
+    await openOrder(tester, server);
+    await openChange(tester, 'الموعد');
+    await tap(tester, '30 كانون الأول، الأربعاء');
+    await tap(tester, 'أكد التغيير');
+    expect(
+      server.lastTo('POST /shipments/260000001/changes'),
+      allOf(containsPair('kind', 'date'), containsPair('value', '2026-12-30')),
+    );
+    await tap(tester, 'عدّلها');
+    await tap(tester, 'أوقف الشحنة وأرجعها');
+    expect(find.text('سبب cancel'), findsOneWidget);
+    await tap(tester, 'نعم، أوقفها');
+    expect(server.lastTo('POST /shipments/260000001/changes'), containsPair('kind', 'cancel'));
+  });
+
+  for (final (name, brightness, scale) in [
+    ('نهاراً بخط 130%', Brightness.light, 1.3),
+    ('ليلاً', Brightness.dark, 1.0),
+  ]) {
+    testWidgets('هاتف ضيق $name: كل شاشة تُقرأ وتُضغط', (tester) async {
+      tester.platformDispatcher
+        ..platformBrightnessTestValue = brightness
+        ..textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      Json file = pickedUp(
+        changes: [change('note', after: 'الباب الأسود', text: 'لم يُقبل', tone: 'bad')],
+        ways: {'address': 'owner_code'},
+      );
+      await open(
+        tester,
+        FakeServer({
+          'GET /me': (_) => me(),
+          'GET /shipments': (_) => page([
+            shipment(over: {'title': 'العنوان ناقص', 'tone': 'waiting', 'need': 'address'}),
+            shipment(over: {'title': 'خرجت للتوصيل', 'tone': 'moving', 'courierName': 'حسين علي'}),
+          ]),
+          'GET /shipments/260000001': (_) => file,
+        }),
+      );
+      tester.view.physicalSize = const Size(360, 1800);
+      await tester.pumpAndSettle();
+      Future<void> check() async {
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        expect(fontsShown(tester), everyElement(startsWith('packages/')));
+      }
+
+      await check();
+      await tap(tester, 'شحناتي');
+      await check();
+      await tap(tester, 'مريم حسن');
+      await check();
+      await tap(tester, 'الحركات ورقم الشحنة');
+      await check();
+      await back(tester);
+      await tap(tester, 'عدّلها');
+      await check();
+      for (final change in ['العنوان', 'الموعد']) {
+        await tap(tester, change);
+        await check();
+        await back(tester);
+      }
+      await back(tester);
+      await back(tester);
+      file = shipmentFile();
+      await tap(tester, 'مريم حسن');
+      await tap(tester, 'عدّلها');
+      await tap(tester, 'تفاصيل أكثر');
+      await check();
+    });
+  }
+}

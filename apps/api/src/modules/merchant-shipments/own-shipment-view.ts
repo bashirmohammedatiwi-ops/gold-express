@@ -13,6 +13,7 @@ import {
   type OwnShipment,
   type OwnShipmentStep,
   type OwnShipmentSummary,
+  ownStage,
   ownState,
   PHOTO_LIMITS,
 } from "@dahab/shared";
@@ -60,6 +61,11 @@ interface Found {
 }
 
 export function toOwnSummary({ row, areaName, need }: Found): OwnShipmentSummary {
+  const place = {
+    status: row.status,
+    direction: row.direction,
+    returnDecided: row.returnDecidedAt !== null,
+  };
   const isWithCourier = row.status === "out_for_delivery" && row.returnDecidedAt === null;
   return {
     number: row.number,
@@ -72,13 +78,12 @@ export function toOwnSummary({ row, areaName, need }: Found): OwnShipmentSummary
     storeName: row.storeName,
     codAmount: row.codAmount,
     ...ownState({
-      status: row.status,
-      direction: row.direction,
-      returnDecided: row.returnDecidedAt !== null,
+      ...place,
       failureReason: row.attemptFailedAt && row.failureReason,
       need,
       isPostponed: row.postponedTo !== null,
     }),
+    stage: ownStage(place),
     need,
     postponedTo: row.postponedTo,
     courierName: isWithCourier ? row.holderName : null,

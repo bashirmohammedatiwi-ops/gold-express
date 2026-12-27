@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'ground.dart';
 import 'theme.dart';
 
-/// واحد من قليل، على الأزرق: أقسام قائمة في الرأس، أو سبب. لا شيء مختار أثناء البحث
-class HeaderChoice<T> extends StatelessWidget {
-  const HeaderChoice({
+/// واحد من قليل: أقسام قائمة، أو سبب. لا شيء مختار أثناء البحث
+class ChoiceChips<T> extends StatelessWidget {
+  const ChoiceChips({
     super.key,
     required this.options,
     required this.chosen,
@@ -41,28 +42,34 @@ class _Chip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: isChosen,
-    child: Material(
-      color: isChosen ? Palette.onHero : Palette.onHero.withValues(alpha: 0.12),
-      borderRadius: context.shape.control,
-      child: InkWell(
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final (fill, color) = switch ((Ground.of(context).isBlue, isChosen)) {
+      (true, true) => (Palette.onHero, Palette.day.brand),
+      (true, false) => (Ground.veil, Palette.onHero),
+      (false, true) => (palette.brand, Palette.onHero),
+      (false, false) => (palette.wash, palette.ink),
+    };
+    return Semantics(
+      button: true,
+      selected: isChosen,
+      child: Material(
+        color: fill,
         borderRadius: context.shape.control,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-          child: Text(
-            label,
-            style: Texts.body.copyWith(
-              fontWeight: FontWeight.w700,
-              color: isChosen ? Palette.day.brand : Palette.onHero,
+        child: InkWell(
+          borderRadius: context.shape.control,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+            child: Text(
+              label,
+              style: Texts.body.copyWith(fontWeight: FontWeight.w700, color: color),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// اختيار كبير بأيقونته، بجانب غيره في صفين

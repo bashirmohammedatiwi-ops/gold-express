@@ -3,257 +3,164 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../amounts/amount_ask_card.dart';
-import '../amounts/amount_row.dart';
+import '../changes/asking_change.dart';
+import '../changes/change_note.dart';
+import '../changes/what_changes_screen.dart';
 import '../handovers/print_labels.dart';
-import '../scan/parcel_photo.dart';
 import '../session/me.dart';
-import 'asking_change.dart';
-import 'forget_customer.dart';
-import 'more_visits.dart';
+import 'order_facts.dart';
 import 'order_row.dart';
-import 'shipment_changes.dart';
 import 'shipment_data.dart';
 
 /// من فُتحت له من قائمة يعود إليها، ومن فتحها برابط يعود إلى شحناته
 void backToOrders(BuildContext context) => context.canPop() ? context.pop() : context.go('/orders');
 
-/// ملف الشحنة: أين هي الآن، وبياناتها، وما تستطيع فعله بها
+/// ملف الشحنة: وصل فيه أين هي وما يصل صاحبها، ثم بياناتها، وما يفعله بها أسفلها
 class OrderScreen extends ConsumerWidget {
   const OrderScreen(this.number, {super.key});
   final String number;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(nowProvider);
     final provider = shipmentProvider(number);
     final found = ref.watch(provider);
     final shipment = found.value;
-    final customerText = shipment?.customerText;
     return AppScreen(
       title: shipment?.recipientName ?? 'الشحنة',
+      subtitle: shipment == null ? null : placeText(shipment.governorate, shipment.areaName),
+      isBlue: true,
       onBack: () => backToOrders(context),
       actions: [
-        if (ref.watch(nowProvider).can(MemberPower.exportsDownload))
+        if (shipment?.customerText case final text?)
+          HeaderAction(
+            LucideIcons.share2,
+            'أرسل الحالة للزبون',
+            () => SharePlus.instance.share(ShareParams(text: text)),
+          ),
+        if (now.can(MemberPower.exportsDownload))
           DownloadAction('my-shipment', filters: {'number': number}),
       ],
       onRefresh: () => ref.refresh(provider.future),
-      footer: [
-        if (shipment?.mayReport ?? false)
-          AppButton(
-            'عندي مشكلة',
-            kind: ButtonKind.plain,
-            onPressed: () => context.push('/orders/$number/problem'),
-          ),
-        if (customerText != null)
-          AppButton(
-            'أرسل الحالة للزبون',
-            icon: LucideIcons.send,
-            onPressed: () => SharePlus.instance.share(ShareParams(text: customerText)),
-          ),
-      ],
+      footer: shipment == null
+          ? const []
+          : _buttons(context, shipment, mayWrite: now.can(MemberPower.changesRequest)),
       children: [
         Loaded(
           found,
           onRetry: () => ref.invalidate(provider),
-          builder: (shipment) => _Details(shipment),
+          builder: (shipment) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
+            children: [
+              if (shipment.amount.ask case final ask?) AmountAskCard(ask, isFirst: true),
+              _State(shipment),
+              for (final change in shipment.changes) ChangeNote(shipment, change),
+              OrderFacts(shipment),
+              AppButton(
+                'الحركات ورقم الشحنة',
+                icon: LucideIcons.history,
+                kind: ButtonKind.plain,
+                onPressed: () => context.push('/orders/$number/moves'),
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
-}
 
-class _Details extends ConsumerWidget {
-  const _Details(this.shipment);
-  final OwnShipment shipment;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 14,
-    children: [
-      _Now(shipment),
-      if (shipment.amount.ask case final ask?) AmountAskCard(ask, isFirst: true),
-      if (shipment.changeOf(ChangeKind.cancel) case final stop?) ChangeNote(shipment, stop),
-      AppCard.rows([
-        ChangeableRow(
-          shipment,
-          ChangeKind.address,
-          label: 'العنوان',
-          title: placeText(shipment.governorate, shipment.areaName),
-          detail: shipment.address,
+  /// زران متجاوران على الأكثر: التعديل، ثم ما يليق بحالها
+  List<Widget> _buttons(BuildContext context, OwnShipment shipment, {required bool mayWrite}) {
+    final edits = switch (shipment) {
+      OwnShipment(mayEdit: true) => '/orders/$number/edit',
+      _ when mayChange(shipment, mayWrite: mayWrite) => changesPath(number),
+      _ => null,
+    };
+    final buttons = [
+      if (edits != null)
+        AppButton(
+          'عدّلها',
+          icon: LucideIcons.pencil,
+          // الذهبي لبطاقة الموافقة إذا ظهرت
+          kind: shipment.amount.ask == null ? ButtonKind.gold : ButtonKind.plain,
+          onPressed: () => context.push(edits),
         ),
-        ChangeableRow(
-          shipment,
-          ChangeKind.phone,
-          label: 'الهاتف',
-          title: formatPhone(shipment.recipientPhone),
-          action: _CallButton(shipment.recipientPhone),
+      if (shipment.mayPrint)
+        PrintLabels({'numbers': number})
+      else if (shipment.mayReport)
+        AppButton(
+          'عندي مشكلة',
+          icon: LucideIcons.triangleAlert,
+          kind: ButtonKind.plain,
+          onPressed: () => context.push('/orders/$number/problem'),
         ),
-        if (shipment.recipientPhone2 case final phone?)
-          ChangeableRow(
-            shipment,
-            ChangeKind.phone2,
-            label: 'رقم بديل',
-            title: formatPhone(phone),
-            action: _CallButton(phone),
-          ),
-        if (shipment.postponedTo != null || shipment.optionOf(ChangeKind.date) != null)
-          ChangeableRow(
-            shipment,
-            ChangeKind.date,
-            label: 'الموعد',
-            title: switch (shipment.postponedTo) {
-              final day? => formatDay(day),
-              null => 'أقرب يوم عمل',
-            },
-          ),
-        AmountRow(shipment),
-        for (final (label, text) in [
-          (
-            'قيمة البضاعة',
-            switch (shipment.declaredValue) {
-              final value? => formatNumber(value),
-              null => null,
-            },
-          ),
-          ('المحتوى', shipment.description),
-          ('المتجر', shipment.storeName),
-          ('رقم الوصل عندك', shipment.reference),
-          ('رقمها القديم', shipment.oldNumber),
-        ])
-          if (text != null) LineRow(label: label, title: text),
-        if (shipment.notes != null || shipment.optionOf(ChangeKind.note) != null)
-          ChangeableRow(
-            shipment,
-            ChangeKind.note,
-            label: 'ملاحظة للمندوب',
-            title: shipment.notes ?? 'لا توجد',
-          ),
-        if (ref.watch(nowProvider).can(MemberPower.changesRequest))
-          LineRow(
-            title: 'اطلب تغييراً بكلامك',
-            onTap: () => context.push('/help/write?number=${shipment.number}'),
-          ),
-      ]),
-      if ((shipment.fee, shipment.net) case (final fee?, final net?))
-        AppCard(
-          spacing: 4,
-          children: [
-            AmountLine('أجرة التوصيل', fee),
-            if (net > 0) AmountLine('يصلك بعد التسليم', net, isMain: true),
-          ],
+    ];
+    return switch (buttons) {
+      [] => const [],
+      [final only] => [only],
+      // خط كبير يقطع الكلمات في نصف العرض
+      _ when MediaQuery.textScalerOf(context).scale(1) > 1.3 => buttons,
+      _ => [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: 10,
+          children: [for (final button in buttons) Expanded(child: button)],
         ),
-      if (shipment.mayPrint) PrintLabels({'numbers': shipment.number}),
-      ParcelPhotos(shipment),
-      if (shipment.mayEdit) _BeforePickup(shipment),
-      MoreVisits(shipment),
-      Disclosure(
-        'الحركات ورقم الشحنة',
-        children: [
-          AppCard.rows([
-            LineRow(label: 'رقمها', title: shipment.number),
-            for (final step in shipment.steps.reversed)
-              LineRow(title: step.title, note: [formatMoment(step.at), ?step.by].join('، ')),
-          ]),
-          ForgetCustomer(shipment),
-        ],
-      ),
-    ],
-  );
-}
-
-class _Now extends StatelessWidget {
-  const _Now(this.shipment);
-  final OwnShipment shipment;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-    children: [
-      Row(children: [Pill(shipment.title, tone: shipment.tone.pill)]),
-      Text(switch (shipment) {
-        OwnShipment(:final postponedTo?) => 'موعدها ${formatDay(postponedTo)}.',
-        OwnShipment(:final courierName?) =>
-          'عند المندوب $courierName، ${formatMoment(shipment.statusChangedAt)}.',
-        _ => '${formatMoment(shipment.statusChangedAt)}.',
-      }, style: Texts.strong),
-    ],
-  );
-}
-
-class _CallButton extends StatelessWidget {
-  const _CallButton(this.phone);
-  final String phone;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: 'اتصل',
-    icon: Icon(LucideIcons.phone, size: 21, color: context.palette.link),
-    onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
-  );
-}
-
-/// قبل أن نستلمها يعدّلها ويلغيها بنفسه، بلا سؤال أحد
-class _BeforePickup extends ConsumerStatefulWidget {
-  const _BeforePickup(this.shipment);
-  final OwnShipment shipment;
-
-  @override
-  ConsumerState<_BeforePickup> createState() => _BeforePickupState();
-}
-
-class _BeforePickupState extends ConsumerState<_BeforePickup> with Submitting {
-  Future<void> _ask() async {
-    final isSure = await showSheet<bool>(
-      context,
-      title: 'تلغي هذه الشحنة؟',
-      child: Column(
-        spacing: 10,
-        children: [
-          AppButton(
-            'نعم، ألغها',
-            kind: ButtonKind.danger,
-            onPressed: () => Navigator.pop(context, true),
-          ),
-          AppButton('لا', kind: ButtonKind.quiet, onPressed: () => Navigator.pop(context)),
-        ],
-      ),
-    );
-    if (isSure ?? false) await _cancel();
+      ],
+    };
   }
+}
 
-  Future<void> _cancel() async {
-    final isDone = await submit(
-      () => ref.read(apiProvider).post('/merchant-app/shipments/${widget.shipment.number}/cancel'),
-    );
-    if (!mounted) return;
-    refreshShipments(ref);
-    if (isDone) showToast(context, 'أُلغيت');
-  }
+/// أين هي الآن، وفي الكعب ما يصل صاحبها منها
+class _State extends StatelessWidget {
+  const _State(this.shipment);
+  final OwnShipment shipment;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 10,
-    children: [
-      ?failureNotice,
-      Row(
-        spacing: 10,
+  Widget build(BuildContext context) {
+    final OwnShipment(:stage, :codAmount, :fee, :net, :amount) = shipment;
+    final muted = Texts.small.copyWith(color: context.palette.muted);
+    // ما لم يعد يمشي إلى الزبون لا نعد صاحبه بمال منه
+    final getsMoney = stage != null && net != null && net > 0;
+    return Ticket(
+      stub: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: AppButton(
-              'عدّلها',
-              icon: LucideIcons.pencil,
-              kind: ButtonKind.plain,
-              onPressed: () => context.push('/orders/${widget.shipment.number}/edit'),
+          if (getsMoney)
+            StubAmount(stage == OwnStage.done ? 'يصلك' : 'يصلك بعد التسليم', formatNumber(net))
+          else
+            StubAmount('من الزبون', priceText(codAmount)),
+          if (fee != null)
+            Text(
+              [
+                if (getsMoney) 'من الزبون ${formatNumber(codAmount)}',
+                'أجرة التوصيل ${formatNumber(fee)}',
+              ].join('، و'),
+              style: muted,
             ),
-          ),
-          Expanded(
-            child: AppButton('ألغها', kind: ButtonKind.danger, isBusy: isBusy, onPressed: _ask),
-          ),
+          // البطاقة فوقه أو سطر التغيير تحته يقولان الطلب نفسه
+          if (amount.text case final text?
+              when amount.ask == null && shipment.changeOf(ChangeKind.amount) == null)
+            Text(
+              text,
+              style: Texts.body.copyWith(
+                color: amount.tone.textColor(context.palette),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
         ],
       ),
-    ],
-  );
+      children: [
+        Text(
+          stateText(shipment),
+          style: Texts.strong.copyWith(color: shipment.tone.textColor(context.palette)),
+        ),
+        const SizedBox(height: 10),
+        StageLine(stage, showsNames: true),
+      ],
+    );
+  }
 }

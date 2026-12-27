@@ -21,7 +21,6 @@ class EditShipmentScreen extends ConsumerWidget {
     }
     return AppScreen(
       title: 'تعديل الشحنة',
-      startsWithCard: false,
       onBack: () => backToOrders(context),
       children: [
         Loaded(
@@ -71,17 +70,51 @@ class _EditState extends ConsumerState<_Edit> with Submitting {
     backToOrders(context);
   }
 
+  Future<void> _askCancel() async {
+    final isSure = await showSheet<bool>(
+      context,
+      title: 'تلغي هذه الشحنة؟',
+      child: Column(
+        spacing: 10,
+        children: [
+          AppButton(
+            'نعم، ألغها',
+            kind: ButtonKind.danger,
+            onPressed: () => Navigator.pop(context, true),
+          ),
+          AppButton('لا', kind: ButtonKind.plain, onPressed: () => Navigator.pop(context)),
+        ],
+      ),
+    );
+    if (isSure ?? false) await _cancel();
+  }
+
+  Future<void> _cancel() async {
+    final isDone = await submit(
+      () => ref.read(apiProvider).post('/merchant-app/shipments/${widget.shipment.number}/cancel'),
+    );
+    if (!mounted) return;
+    refreshShipments(ref);
+    if (!isDone) return;
+    showToast(context, 'أُلغيت');
+    backToOrders(context);
+  }
+
   void _redraw() => setState(() {});
 
   @override
   Widget build(BuildContext context) => AppScreen(
     title: 'تعديل الشحنة',
-    subtitle: widget.shipment.number,
-    startsWithCard: false,
+    subtitle: widget.shipment.recipientName ?? widget.shipment.number,
     onBack: () => backToOrders(context),
     footer: [
       if (_problem case final problem?) Missing(problem),
-      AppButton('احفظ التعديل', isBusy: isBusy, onPressed: _problem == null ? _save : null),
+      AppButton(
+        'احفظ التعديل',
+        kind: ButtonKind.gold,
+        isBusy: isBusy,
+        onPressed: _problem == null ? _save : null,
+      ),
     ],
     children: [
       AppField(
@@ -94,6 +127,12 @@ class _EditState extends ConsumerState<_Edit> with Submitting {
       CustomerFields(_form, errorOf: errorOf, onChanged: _redraw),
       AmountFields(_form, errorOf: errorOf, onChanged: _redraw),
       ?failureNotice,
+      AppButton(
+        'ألغِ الشحنة',
+        icon: LucideIcons.x,
+        kind: ButtonKind.danger,
+        onPressed: isBusy ? null : _askCancel,
+      ),
     ],
   );
 }

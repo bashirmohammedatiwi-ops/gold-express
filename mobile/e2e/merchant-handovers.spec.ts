@@ -83,6 +83,7 @@ test("صاحب الحساب يمسح طرداً فتُفتح شحنته، ويص
   await expect(owner.page.locator("video")).toBeInViewport({ ratio: 0.5 });
   await owner.shot("scan-find");
   await owner.seesLabel(ready?.number ?? "");
+  await owner.tap("الحركات ورقم الشحنة");
   await owner.sees("صورة الطرد");
   await owner.choosesPhoto("صوّر الطرد", "box.jpg");
   await owner.sees("صورته قبل التسليم لنا");

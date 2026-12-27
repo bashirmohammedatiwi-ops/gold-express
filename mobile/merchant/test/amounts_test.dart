@@ -99,7 +99,9 @@ void main() {
     expect(server.received.map((one) => one.$1), isNot(contains('GET /amounts')));
   });
 
-  testWidgets('ملف الشحنة: يغيّر المبلغ في مكانه، ومن لا يوافق يعرف أنه طلب', (tester) async {
+  testWidgets('ملف الشحنة: يغيّر المبلغ من لوحة الأرقام، ومن لا يوافق يعرف أنه طلب', (
+    tester,
+  ) async {
     var file = pickedUp(over: {'amount': amount(mayAsk: true)});
     final server = FakeServer({
       'GET /me': (_) => me(job: 'customer_service', powers: []),
@@ -112,15 +114,20 @@ void main() {
     });
     await open(tester, server);
     await tap(tester, 'مريم حسن');
-    await tester.tap(find.byTooltip('غيّر المبلغ'));
-    await tester.pumpAndSettle();
-    expect(find.text('يتغير بعد موافقة مديرك أو صاحب الحساب'), findsOneWidget);
+    await tap(tester, 'عدّلها');
+    await tap(tester, 'المبلغ');
     expect(button(tester, 'اطلب الموافقة').onPressed, isNull);
-    await tester.enterText(find.byType(TextField), '40000');
-    await tester.pumpAndSettle();
-    await tap(tester, 'اطلب الموافقة');
+    await typeOnPad(tester, '40000');
+    expect(find.text('يتغير بعد موافقة مديرك أو صاحب الحساب'), findsOneWidget);
+    await tap(tester, 'اطلب الموافقة على 40,000');
     expect(server.lastTo('POST /shipments/260000001/amount'), containsPair('amount', 40000));
-    expect(find.widgetWithText(Notice, 'ينتظر الموافقة على 40,000 د.ع'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(Ticket),
+        matching: find.text('ينتظر الموافقة على 40,000 د.ع'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('ملف الشحنة: يجيب من البطاقة، وما وافق عليه يظهر بكلمته', (tester) async {
@@ -145,7 +152,7 @@ void main() {
     await tap(tester, 'مريم حسن');
     expect(find.text('ينتظر'), findsNothing);
     await tap(tester, 'وافق');
-    expect(find.text('ينتظر تأكيد الفرع. كان: 45,000'), findsOneWidget);
+    expect(find.textContaining('ينتظر تأكيد الفرع. كان: 45,000'), findsOneWidget);
     expect(find.text('ارفض'), findsNothing);
   });
 

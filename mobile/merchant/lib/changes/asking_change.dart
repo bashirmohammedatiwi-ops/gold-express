@@ -2,7 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import 'shipment_data.dart';
+import '../shipments/shipment_data.dart';
 
 extension Changing on OwnShipment {
   OwnChange? changeOf(ChangeKind kind) => changes.where((one) => one.kind == kind).firstOrNull;

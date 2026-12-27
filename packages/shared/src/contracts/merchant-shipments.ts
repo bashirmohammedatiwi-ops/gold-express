@@ -4,6 +4,7 @@ import { CHANGE_KINDS, CHANGE_WAYS } from "../changes.ts";
 import {
   amountProblem,
   OWN_NEED_CODES,
+  OWN_STAGE_CODES,
   OWN_TONES,
   OWN_VIEW_CODES,
   valueProblem,
@@ -84,6 +85,8 @@ export const ownShipmentSummarySchema = z.object({
   codAmount: z.number().int(),
   title: z.string(),
   tone: z.enum(OWN_TONES),
+  /** خطوتها بين التاجر والزبون. null إذا لم تعد تمشي إليه */
+  stage: z.enum(OWN_STAGE_CODES).nullable(),
   need: z.enum(OWN_NEED_CODES).nullable(),
   postponedTo: z.string().nullable(),
   /** المندوب الذي هي معه في الطريق إلى الزبون */

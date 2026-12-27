@@ -35,7 +35,7 @@ class _KeyLogScreenState extends ConsumerState<KeyLogScreen> with Submitting {
     title: 'السجل',
     onBack: () => context.go('/account/link/${widget.id}'),
     onRefresh: () => ref.refresh(keyLogProvider(widget.id).future),
-    below: HeaderChoice(
+    below: ChoiceChips(
       options: const [(_Side.ours, 'أرسلنا إليه'), (_Side.theirs, 'أرسل إلينا')],
       chosen: _side,
       onChoose: (side) => setState(() => _side = side),

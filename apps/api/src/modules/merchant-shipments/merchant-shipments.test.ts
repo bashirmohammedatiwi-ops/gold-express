@@ -99,7 +99,14 @@ describe("الإنشاء", () => {
   test("شحنة من التطبيق تصل فرع المتجر بسعرها، وفيها اسم من أنشأها", async () => {
     const made = await create(manager);
     expect(made).toMatchObject({
-      ...{ title: "جاهزة للاستلام", storeName: "الكرادة", fee: 5000, net: 40_000, mayEdit: true },
+      ...{
+        title: "جاهزة للاستلام",
+        stage: "yours",
+        storeName: "الكرادة",
+        fee: 5000,
+        net: 40_000,
+        mayEdit: true,
+      },
       steps: [{ title: "أُنشئت", by: "store_manager 1" }],
     });
     const ours = await b.must<Shipment>(
@@ -254,7 +261,7 @@ describe("قبل الاستلام وبعده", () => {
     });
     expect(edited).toMatchObject({ areaName: "الزبير", codAmount: 40_000 });
     expect(await entry.must("POST", `shipments/${number}/cancel`)).toMatchObject({
-      ...{ title: "ملغاة", mayEdit: false },
+      ...{ title: "ملغاة", stage: null, mayEdit: false },
     });
     const { items } = await owner.must<{ items: { title: string; actorName: string }[] }>(
       "GET",
@@ -274,7 +281,7 @@ describe("قبل الاستلام وبعده", () => {
     expect((await entry.call("PUT", `shipments/${number}`, form)).statusCode).toBe(409);
     expect((await owner.call("POST", `shipments/${number}/cancel`)).statusCode).toBe(409);
     expect(await entry.must("GET", `shipments/${number}`)).toMatchObject({
-      ...{ codAmount: 45_000, mayEdit: false, title: "في المخزن" },
+      ...{ codAmount: 45_000, mayEdit: false, title: "في المخزن", stage: "stored" },
       steps: [{ title: "أُنشئت" }, { title: "دخلت المخزن", by: "النجف" }],
     });
   });
