@@ -36,8 +36,13 @@ class _ProofCardState extends ConsumerState<ProofCard> with Submitting {
 
   ProofingOf get _proofing => ref.read(proofingProvider(widget.number).notifier);
 
-  /// يُفحص وحده عندما يكتمل
-  Future<void> _check() => submit(() => _proofing.check(_code.text));
+  /// يُفحص وحده عندما يكتمل. وإذا صح عاد إلى أول الوصل: لمن، وكم يأخذ
+  Future<void> _check() async {
+    final scroll = Scrollable.of(context).position;
+    if (await submit(() => _proofing.check(_code.text)) && scroll.hasPixels) {
+      await scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    }
+  }
 
   /// البطاقة تطول بحقل الرمز، والحقل هو ما يريده الآن
   void _showAll() => WidgetsBinding.instance.addPostFrameCallback((_) {
