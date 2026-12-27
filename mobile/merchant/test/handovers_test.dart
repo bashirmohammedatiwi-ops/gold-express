@@ -1,4 +1,5 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:dahab_kit/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,12 +41,10 @@ void main() {
     });
     await open(tester, server);
     expect(find.text('عملك اليوم'), findsOneWidget);
-    expect(find.text('المندوب وصل'), findsOneWidget);
+    expect(find.text('المندوب وصل، أكد العدد'), findsOneWidget);
     expect(find.text('عدّ علي حميد: 2، الكرادة'), findsOneWidget);
     expect(find.text('رواجع: 2'), findsOneWidget);
     expect(find.text('جاهزة للاستلام: 12'), findsOneWidget);
-    expect(find.byType(AppButton), findsOneWidget);
-    expect(button(tester, 'أكد العدد').kind, ButtonKind.gold);
     expect(find.byType(BarDiamond), findsNothing);
   });
 
@@ -99,18 +98,18 @@ void main() {
       },
     });
     await open(tester, server);
-    await tap(tester, 'أكد العدد');
+    await tap(tester, 'المندوب وصل، أكد العدد');
     expect(find.text('المندوب عندك'), findsOneWidget);
     expect(find.text('بقيت عندك: 1'), findsOneWidget);
     expect(find.text('عمر فائز'), findsOneWidget);
-    await tap(tester, 'نعم، أخذ 2');
+    await slide(tester, 'أخذ 2');
     expect(server.lastTo('POST /handovers/8/answer'), {
       'agrees': true,
       'count': 2,
       'flaws': <Json>[],
     });
     expect(find.text('صارت 2 بعهدتنا'), findsOneWidget);
-    expect(find.text('نعم، أخذ 2'), findsNothing);
+    expect(find.byType(SlideToConfirm), findsNothing);
   });
 
   testWidgets('العدد مختلف: ينتظر عداً جديداً، ومن سبقه زميله يعرف من هو', (tester) async {
@@ -132,8 +131,8 @@ void main() {
       },
     });
     await open(tester, server);
-    await tap(tester, 'أكد العدد');
-    await tap(tester, 'نعم، أخذ 2');
+    await tap(tester, 'المندوب وصل، أكد العدد');
+    await slide(tester, 'أخذ 2');
     expect(find.text('أكده حيدر علي'), findsOneWidget);
     await tap(tester, 'العدد مختلف');
     expect(find.text('المندوب يعدّها من جديد'), findsOneWidget);
@@ -152,7 +151,7 @@ void main() {
       'POST /handovers/9/answer': (_) => handoverRow(kind: 'return'),
     });
     await open(tester, server);
-    await tap(tester, 'استلمها');
+    await tap(tester, 'رواجع: 2، استلمها');
     expect(find.text('سليمة'), findsNWidgets(2));
     await tap(tester, 'نور كاظم');
     expect(button(tester, 'سجّل المشكلة').onPressed, isNull);

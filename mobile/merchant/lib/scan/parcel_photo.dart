@@ -77,7 +77,6 @@ class _TakeParcelPhotoState extends ConsumerState<TakeParcelPhoto> with Submitti
     if (!mounted || !isDone) return;
     setState(() => _saved = taken);
     ref.invalidate(shipmentProvider(taken.number));
-    showToast(context, 'حُفظت الصورة');
   }
 
   @override

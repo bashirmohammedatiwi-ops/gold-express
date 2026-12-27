@@ -110,6 +110,8 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
               formatMoment(handover.at),
               ?handover.storeName,
             ].join('، '),
+      // الرواجع تُفتح واحدة واحدة على الأبيض. وما عداها رقم واحد يُقرأ من بعيد
+      isBlue: handover != null && (isPickup || !isWaiting),
       onBack: () => backFromHandovers(context),
       actions: [
         if (ref.watch(nowProvider).can(MemberPower.exportsDownload))
@@ -126,7 +128,13 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 14,
             children: switch ((handover.status, handover.kind)) {
-              (HandoverStatus.counting, _) => const [_CountsAgain()],
+              (HandoverStatus.counting, _) => const [
+                Milestone(
+                  'المندوب يعدّها من جديد',
+                  stamp: Stamp.waiting(),
+                  text: 'عدّوها معاً. يظهر العدد هنا عندما يرسله.',
+                ),
+              ],
               (HandoverStatus.confirming, HandoverKind.pickup) => _pickup(handover),
               (HandoverStatus.confirming, _) => _returns(handover),
               _ => [
@@ -141,22 +149,41 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
   }
 
   List<Widget> _pickup(OwnHandover handover) => [
-    CountedCard(handover.count, 'مسحها المندوب'),
-    if (handover.left.isNotEmpty)
-      _Named(
-        'بقيت عندك: ${formatNumber(handover.left.length)}',
-        handover.left,
-        'لم يأخذها، وتبقى جاهزة للاستلام القادم.',
-      ),
+    Ticket(
+      stub: handover.left.isEmpty
+          ? const Text('عدّها معه قبل أن تؤكد. بعد التأكيد تصير بعهدتنا.')
+          : _Named(
+              'بقيت عندك: ${formatNumber(handover.left.length)}',
+              handover.left,
+              'لم يأخذها، وتبقى جاهزة للاستلام القادم.',
+            ),
+      children: [
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('مسحها المندوب', style: Texts.body.copyWith(color: context.palette.muted)),
+              Text(
+                formatNumber(handover.count),
+                style: Texts.figure.copyWith(fontSize: 80, height: 1.1),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
     if (_notFound.isNotEmpty)
-      _Named(
-        'لم تمسح: ${formatNumber(_notFound.length)}',
-        _notFound,
-        'راجعها مع المندوب قبل أن تؤكد.',
+      AppCard(
+        tone: CardTone.waiting,
+        children: [
+          _Named(
+            'لم تمسح: ${formatNumber(_notFound.length)}',
+            _notFound,
+            'راجعها مع المندوب قبل أن تؤكد.',
+          ),
+        ],
       ),
-    const Text('عدّها معه قبل أن تؤكد. بعد التأكيد تصير الشحنات بعهدتنا.'),
-    _countButton(handover),
-    Disclosure('أسماء ما مسحه', children: [_Items(handover.items)]),
+    _Items(handover.items),
   ];
 
   List<Widget> _returns(OwnHandover handover) => [
@@ -165,7 +192,9 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
         LineRow(
           title: item.recipientName ?? item.number,
           note: [?item.areaName, formatNumber(item.codAmount)].join('، '),
-          mark: Dot(_flaws.containsKey(item.number) ? Tone.bad : Tone.good),
+          mark: _flaws.containsKey(item.number)
+              ? const DiamondIcon(LucideIcons.triangleAlert, tone: Tone.bad)
+              : const DiamondIcon(LucideIcons.check, tone: Tone.good),
           aside: Text(
             _flaws[item.number]?.kind.label ?? 'سليمة',
             style: _flaws.containsKey(item.number)
@@ -191,40 +220,38 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
   );
 
   List<Widget> _footer(OwnHandover handover, {required bool isPickup}) {
+    if (isPickup) {
+      return [
+        SlideToConfirm(
+          'أخذ ${formatNumber(handover.count)}',
+          onConfirmed: () => _answer(handover, agrees: true),
+        ),
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(child: _countButton(handover)),
+            Expanded(
+              child: AppButton(
+                'العدد مختلف',
+                kind: ButtonKind.plain,
+                onPressed: isBusy ? null : () => _answer(handover, agrees: false),
+              ),
+            ),
+          ],
+        ),
+      ];
+    }
     final good = formatNumber(handover.count - _flaws.length);
     return [
       AppButton(
-        isPickup
-            ? 'نعم، أخذ ${formatNumber(handover.count)}'
-            : _flaws.isEmpty
-            ? 'استلمت $good سليمة'
-            : 'استلمت $good سليمة، و${_flaws.length} فيها مشكلة',
+        _flaws.isEmpty ? 'استلمت $good سليمة' : 'استلمت $good سليمة، و${_flaws.length} فيها مشكلة',
         icon: LucideIcons.check,
         kind: ButtonKind.gold,
         isBusy: isBusy,
         onPressed: () => _answer(handover, agrees: true),
       ),
-      if (isPickup)
-        AppButton(
-          'العدد مختلف',
-          kind: ButtonKind.plain,
-          onPressed: isBusy ? null : () => _answer(handover, agrees: false),
-        ),
     ];
   }
-}
-
-class _CountsAgain extends StatelessWidget {
-  const _CountsAgain();
-
-  @override
-  Widget build(BuildContext context) => const AppCard(
-    tone: CardTone.waiting,
-    children: [
-      Text('المندوب يعدّها من جديد', style: Texts.strong),
-      Text('عدّوها معاً. يظهر العدد هنا عندما يرسله.'),
-    ],
-  );
 }
 
 /// شحنات قليلة تحتاج نظرة، بأسمائها
@@ -237,11 +264,11 @@ class _Named extends StatelessWidget {
   static const _named = 3;
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    tone: CardTone.waiting,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 4,
     children: [
-      Text(title, style: Texts.strong),
+      Text(title, style: Texts.strong.copyWith(color: context.palette.goldText)),
       Text(
         [
           for (final item in items.take(_named)) item.recipientName ?? item.number,
@@ -261,24 +288,21 @@ class _Done extends StatelessWidget {
   Widget build(BuildContext context) {
     final flawed = handover.items.where((item) => item.flaw != null).length;
     final count = formatNumber(handover.count - flawed);
-    return AppCard(
-      tone: handover.objectBy == null ? CardTone.good : CardTone.waiting,
-      spacing: 4,
-      children: [
-        Text(switch (handover.kind) {
-          HandoverKind.pickup => 'صارت $count بعهدتنا',
-          _ when handover.byApp == false => 'سلّمنا $count سليمة',
-          _ => 'استلمت $count سليمة',
-        }, style: Texts.strong),
-        if (flawed > 0) Text('فتحنا قضية لكل واحدة فيها مشكلة: ${formatNumber(flawed)}.'),
-        Text(
-          handover.byApp ?? true
-              ? 'أكدها ${handover.confirmedByName}'
-              : 'عدّها معنا ${handover.confirmedByName}، بلا تطبيق',
-        ),
+    return Milestone(
+      switch (handover.kind) {
+        HandoverKind.pickup => 'صارت $count بعهدتنا',
+        _ when handover.byApp == false => 'سلّمنا $count سليمة',
+        _ => 'استلمت $count سليمة',
+      },
+      stamp: handover.objectBy == null ? const Stamp() : const Stamp.waiting(),
+      text: [
+        if (flawed > 0) 'فتحنا قضية لكل واحدة فيها مشكلة: ${formatNumber(flawed)}.',
+        handover.byApp ?? true
+            ? 'أكدها ${handover.confirmedByName}.'
+            : 'عدّها معنا ${handover.confirmedByName}، بلا تطبيق.',
         if (handover.objectBy case final end?)
-          Text('إذا لم تصلك واحدة أو فيها مشكلة، فاضغط عليها قبل ${formatMoment(end)}.'),
-      ],
+          'إذا لم تصلك واحدة أو فيها مشكلة، فاضغط عليها قبل ${formatMoment(end)}.',
+      ].join('\n'),
     );
   }
 }

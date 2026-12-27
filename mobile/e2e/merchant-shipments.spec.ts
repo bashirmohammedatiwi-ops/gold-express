@@ -40,7 +40,7 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
   await manager.shot("order-moves");
   await manager.back();
   await manager.tap("عدّلها");
-  await manager.write("أقرب نقطة دالة", "، الدار الثالثة");
+  await manager.write("أقرب نقطة دالة", "قرب جامع الرشيد، الدار الثالثة");
   await manager.shot("order-edit");
   await manager.tap("احفظ التعديل");
   await manager.sees(/الدار الثالثة/);
@@ -103,7 +103,7 @@ test("بعد الاستلام: يغيّر العنوان ويتراجع، ويخ
   await owner.shot("change-date");
   await owner.back();
   await owner.tap(/^العنوان/);
-  await owner.write("أقرب نقطة دالة", "، الباب الأزرق ");
+  await owner.write("أقرب نقطة دالة", "خلف الحديقة، الباب الأزرق");
   await owner.shot("change-address");
   await owner.tap("أكد التغيير");
   await owner.sees(/ينتظر تأكيد الفرع/);

@@ -77,6 +77,7 @@ class _CountScreenState extends State<CountScreen> {
     final left = _left;
     return AppScreen(
       title: widget.title,
+      isBlue: true,
       onBack: () => backFromHandovers(context),
       footer: [if (_parcels.isNotEmpty) ?widget.finish(left)],
       children: [
@@ -84,7 +85,7 @@ class _CountScreenState extends State<CountScreen> {
           widget.parcels,
           onRetry: widget.onRetry,
           builder: (parcels) => parcels.isEmpty
-              ? const AppCard(children: [Text('لا شحنات هنا الآن')])
+              ? const Milestone('لا شحنات هنا الآن', stamp: Stamp())
               : _counting(parcels, left),
         ),
       ],
@@ -97,14 +98,14 @@ class _CountScreenState extends State<CountScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
       children: [
-        CountedCard(_seen.length, 'من ${formatNumber(parcels.length)}'),
+        BigCount(_seen.length, 'من ${formatNumber(parcels.length)}'),
         if (widget.hidden > 0)
           Notice(
             'عندك أكثر مما يُعدّ مرة واحدة. بقيت ${formatNumber(widget.hidden)} لا تظهر هنا.',
             tone: Tone.warn,
           ),
         if (left.isEmpty && widget.hidden == 0)
-          const Notice('عددتها كلها، ولا ينقصك شيء.', tone: Tone.good)
+          const Milestone('عددتها كلها', stamp: Stamp(), text: 'ولا ينقصك شيء.')
         else if (left.isNotEmpty)
           LabelReader(
             key: const ValueKey('reader'),

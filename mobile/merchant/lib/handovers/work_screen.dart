@@ -44,13 +44,19 @@ class _Tasks extends StatelessWidget {
       children: [
         for (final one in work.packing) PackingCard(one, key: ValueKey(one.id)),
         if (tasks.isEmpty && work.packing.isEmpty)
-          const AppCard(
-            tone: CardTone.good,
-            children: [Text('لا شيء ينتظرك الآن', style: Texts.strong)],
-          )
+          const Milestone('لا شيء ينتظرك الآن', stamp: Stamp())
         else if (tasks.isNotEmpty)
           _First(tasks.first),
-        if (tasks.length > 1) ...[const SectionTitle('بعدها'), TaskRows(tasks.skip(1))],
+        if (tasks.length > 1)
+          TileGrid([
+            for (final task in tasks.skip(1))
+              ChoiceTile(
+                task.title,
+                note: task.detail,
+                icon: task.icon,
+                onTap: () => context.push(task.path),
+              ),
+          ]),
         ToCheckRows(work.toCheck),
         AwaitingRows(awaitingIn(work)),
       ],
@@ -58,49 +64,47 @@ class _Tasks extends StatelessWidget {
   }
 }
 
+/// شريط ذهبي كله زر: من يحمل كرتوناً لا يبحث عن زر داخله
 class _First extends StatelessWidget {
   const _First(this.task);
   final HandoverTask task;
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    tone: CardTone.waiting,
-    spacing: 14,
-    children: [
-      Row(
-        spacing: 14,
-        children: [
-          Icon(task.icon, size: 30),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      button: true,
+      child: Material(
+        color: Palette.gold,
+        borderRadius: context.shape.card,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push(task.path),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            child: Row(
+              spacing: 14,
               children: [
-                Text(task.title, style: Texts.title.copyWith(fontSize: 24)),
-                Text(task.detail),
+                Icon(task.icon, size: 30, color: Palette.onGold),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${task.title}، ${task.action}',
+                        style: Texts.strong.copyWith(fontSize: 19, color: Palette.onGold),
+                      ),
+                      Text(task.detail, style: Texts.body.copyWith(color: Palette.onGold)),
+                    ],
+                  ),
+                ),
+                const Icon(LucideIcons.chevronLeft, size: 24, color: Palette.onGold),
               ],
             ),
           ),
-        ],
+        ),
       ),
-      AppButton(task.action, kind: ButtonKind.gold, onPressed: () => context.push(task.path)),
-    ],
+    ),
   );
-}
-
-class TaskRows extends StatelessWidget {
-  const TaskRows(this.tasks, {super.key});
-  final Iterable<HandoverTask> tasks;
-
-  @override
-  Widget build(BuildContext context) => AppCard.rows([
-    for (final task in tasks)
-      LineRow(
-        title: task.title,
-        note: task.detail,
-        mark: Icon(task.icon, size: 26),
-        onTap: () => context.push(task.path),
-      ),
-  ]);
 }
 
 /// رواجع كتب موظفنا اسم من استلمها. يراجعها صاحبها ما دام له أن يعترض

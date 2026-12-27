@@ -10,16 +10,16 @@ test("موظف التجهيز يؤكد العدد، ويستلم راجعاً ف
   await packer.sees("عملك اليوم");
   await packer.shot("work");
 
-  await packer.tap("أكد العدد");
+  await packer.tap(/أكد العدد/);
   await packer.sees("المندوب عندك");
   await packer.sees("بقيت عندك: 2");
   await packer.shot("pickup-confirm");
-  await packer.tap("نعم، أخذ 6");
+  await (await packer.slideOf(/^أخذ 6/)).drag();
   await packer.sees("صارت 6 بعهدتنا");
   await packer.shot("pickup-done");
   await packer.back();
 
-  await packer.tap("استلمها");
+  await packer.tap(/استلمها/);
   await packer.shot("returns");
   await packer.tap(/سليمة/);
   await packer.tap(/^تالفة/);
@@ -31,7 +31,7 @@ test("موظف التجهيز يؤكد العدد، ويستلم راجعاً ف
   await packer.shot("returns-done");
   await packer.back();
 
-  await packer.tap("جهّزها");
+  await packer.tap(/جهّزها/);
   await packer.shot("batch");
   await countsReady(packer);
   await packer.tap(/صباحاً|بعد الظهر|مساءً/);
@@ -54,8 +54,6 @@ async function countsReady(packer: Phone): Promise<void> {
   await packer.sees("لم تُمسح (1)");
   await packer.shot("count-ready");
   await packer.choosesPhoto(/^صوّر طرد/, "box.jpg");
-  await packer.sees("حُفظت الصورة");
-  await expect(packer.page.locator("span", { hasText: "حُفظت الصورة" })).toBeHidden();
   await expect(packer.page.getByRole("img", { name: /^صورة طرد/ })).toBeVisible();
   await packer.shot("count-photo");
   await packer.seesLabel("999999");
@@ -66,7 +64,7 @@ async function countsReady(packer: Phone): Promise<void> {
   await packer.sees(/^مسحته من قبل/);
   await packer.shot("count-again");
   await packer.seesLabel(second?.number ?? "");
-  await packer.sees("عددتها كلها، ولا ينقصك شيء.");
+  await packer.sees("عددتها كلها");
   await packer.shot("count-ready-done");
   await packer.tap("اطلب المندوب");
 }
@@ -83,11 +81,14 @@ test("صاحب الحساب يمسح طرداً فتُفتح شحنته، ويص
   await expect(owner.page.locator("video")).toBeInViewport({ ratio: 0.5 });
   await owner.shot("scan-find");
   await owner.seesLabel(ready?.number ?? "");
+  await owner.sees("امسح غيرها");
+  await owner.shot("scan-found");
+  await owner.choosesPhoto(/^صوّر طرد/, "box.jpg");
+  await expect(owner.page.getByRole("img", { name: /^صورة طرد/ })).toBeVisible();
+  await owner.shot("scan-photo");
+  await owner.tap("افتحها");
   await owner.tap("الحركات ورقم الشحنة");
-  await owner.sees("صورة الطرد");
-  await owner.choosesPhoto("صوّر الطرد", "box.jpg");
   await owner.sees("صورته قبل التسليم لنا");
-  await expect(owner.page.locator("span", { hasText: "حُفظت الصورة" })).toBeHidden();
   await owner.shot("parcel-photo");
 });
 

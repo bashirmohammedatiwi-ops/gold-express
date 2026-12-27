@@ -143,13 +143,20 @@ class _ProblemScreenState extends ConsumerState<ProblemScreen>
                 sentPhotos,
                 side: side,
                 onRemove: removePhoto,
-                next: sentPhotos.length < mostPhotos && !isBusy
-                    ? _NextPhoto(side, isNeeded: missing > 0, onTap: takePhoto)
-                    : null,
+                next: missing > 0 && !isBusy ? _NextPhoto(side, onTap: takePhoto) : null,
               );
             },
           ),
-          if (missing > 0 && !isBusy) FromLibrary(takePhoto),
+          if (missing > 0 && !isBusy)
+            FromLibrary(takePhoto)
+          else if (sentPhotos.length < mostPhotos && !isBusy)
+            AppButton(
+              'أضف صورة أخرى',
+              icon: LucideIcons.camera,
+              kind: ButtonKind.quiet,
+              isSmall: true,
+              onPressed: takePhoto,
+            ),
           ...photoNotices,
         ] else
           ?failureNotice,
@@ -171,58 +178,41 @@ class _Choices extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider);
-    final mine = _kinds.where((one) => now.mayReport(one.$1)).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
-      children: [
-        for (var at = 0; at < mine.length; at += 2)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
-              children: [
-                for (final (kind, icon, tone) in mine.skip(at).take(2))
-                  Expanded(
-                    child: ChoiceTile(
-                      kind.label,
-                      note: _noteOf(kind),
-                      icon: icon,
-                      tone: tone,
-                      onTap: () => onChoose(kind),
-                    ),
-                  ),
-              ],
-            ),
+    return TileGrid([
+      for (final (kind, icon, tone) in _kinds)
+        if (now.mayReport(kind))
+          ChoiceTile(
+            kind.label,
+            note: _noteOf(kind),
+            icon: icon,
+            tone: tone,
+            onTap: () => onChoose(kind),
           ),
-      ],
-    );
+    ]);
   }
 }
 
-/// مكان الصورة التالية بين ما وصل. ذهبي ما دامت مطلوبة
+/// مكان الصورة المطلوبة بين ما وصل
 class _NextPhoto extends StatelessWidget {
-  const _NextPhoto(this.side, {required this.isNeeded, required this.onTap});
+  const _NextPhoto(this.side, {required this.onTap});
   final double side;
-  final bool isNeeded;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final color = isNeeded ? palette.goldText : palette.link;
     return Semantics(
       button: true,
-      label: isNeeded ? 'صورة مطلوبة' : 'أضف صورة أخرى',
+      label: 'صورة مطلوبة',
       child: Material(
-        color: isNeeded ? palette.goldWash : palette.tint,
+        color: palette.goldWash,
         borderRadius: context.shape.control,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: SizedBox.square(
             dimension: side,
-            child: Icon(LucideIcons.camera, size: 30, color: color),
+            child: Icon(LucideIcons.camera, size: 30, color: palette.goldText),
           ),
         ),
       ),

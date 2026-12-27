@@ -6,16 +6,16 @@ import 'handover_data.dart';
 import 'tasks.dart';
 
 /// طلب المندوب المفتوح. يغيّره صاحبه حتى يخرج المندوب إليه
-class PickupCard extends ConsumerStatefulWidget {
-  const PickupCard(this.pickup, this.times, {super.key});
+class AskedPickup extends ConsumerStatefulWidget {
+  const AskedPickup(this.pickup, this.times, {super.key});
   final OwnPickup pickup;
   final List<OwnPickupTime> times;
 
   @override
-  ConsumerState<PickupCard> createState() => _PickupCardState();
+  ConsumerState<AskedPickup> createState() => _AskedPickupState();
 }
 
-class _PickupCardState extends ConsumerState<PickupCard> with Submitting {
+class _AskedPickupState extends ConsumerState<AskedPickup> with Submitting {
   String get _path => '/merchant-app/pickups/${widget.pickup.id}';
 
   Future<void> _change(Future<void> Function(Api api) run, String done) async {
@@ -42,16 +42,21 @@ class _PickupCardState extends ConsumerState<PickupCard> with Submitting {
   Widget build(BuildContext context) {
     final pickup = widget.pickup;
     final needsCare = pickup.isLate || pickup.missed != null;
-    return AppCard(
-      tone: needsCare ? CardTone.waiting : CardTone.good,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
       children: [
-        Text(pickupText(pickup), style: Texts.strong),
-        if (pickup.missed case final missed?)
-          Text('زارك مندوب ولم يستلم: $missed. نرسله من جديد.')
-        else if (pickup.isLate)
-          const Text('الفرع يتابعه. وتستطيع أن تختار موعداً آخر.')
-        else
-          const Text('يعدّها معك ويمسحها، ثم تؤكد العدد من هنا.'),
+        Milestone(
+          pickupText(pickup),
+          stamp: needsCare
+              ? const Stamp.of(LucideIcons.clockAlert, tone: Tone.bad)
+              : const Stamp.of(LucideIcons.bike, tone: Tone.warn),
+          text: switch (pickup) {
+            OwnPickup(:final missed?) => 'زارك مندوب ولم يستلم: $missed. نرسله من جديد.',
+            OwnPickup(isLate: true) => 'الفرع يتابعه. وتستطيع أن تختار موعداً آخر.',
+            _ => 'يعدّها معك ويمسحها، ثم تؤكد العدد من هنا.',
+          },
+        ),
         ?failureNotice,
         if (pickup.mayChange)
           Row(
@@ -60,6 +65,7 @@ class _PickupCardState extends ConsumerState<PickupCard> with Submitting {
               Expanded(
                 child: AppButton(
                   'غيّر الموعد',
+                  icon: LucideIcons.calendarClock,
                   kind: ButtonKind.plain,
                   isBusy: isBusy,
                   onPressed: _move,
@@ -88,22 +94,13 @@ class TimeRows extends StatelessWidget {
   final OwnPickupTime? chosen;
   final ValueChanged<OwnPickupTime> onChoose;
 
-  bool _isChosen(OwnPickupTime time) => time.label == chosen?.label;
-
   @override
-  Widget build(BuildContext context) => AppCard.rows([
-    for (final time in times)
-      Semantics(
-        button: true,
-        selected: _isChosen(time),
-        child: LineRow(
-          title: time.label,
-          aside: Icon(
-            _isChosen(time) ? LucideIcons.circleCheck : LucideIcons.circle,
-            color: context.palette.link,
-          ),
-          onTap: () => onChoose(time),
-        ),
-      ),
-  ]);
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      for (final time in times)
+        ChoiceRow(time.label, isChosen: time.label == chosen?.label, onTap: () => onChoose(time)),
+    ],
+  );
 }

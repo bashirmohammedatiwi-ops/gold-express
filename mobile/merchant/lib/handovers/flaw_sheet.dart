@@ -7,7 +7,7 @@ typedef Flaw = ({ReturnFlaw kind, String? note});
 Future<({Flaw? flaw})?> askFlaw(BuildContext context, OwnHandoverItem item, Flaw? before) =>
     showSheet<({Flaw? flaw})>(
       context,
-      title: item.recipientName ?? item.number,
+      title: 'ماذا في شحنة ${item.recipientName ?? item.number}؟',
       child: _FlawChoice(before),
     );
 
@@ -37,21 +37,12 @@ class _FlawChoiceState extends State<_FlawChoice> {
     final note = _note.text.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
+      spacing: 9,
       children: [
-        AppCard.rows([
-          for (final one in ReturnFlaw.values)
-            if (one != ReturnFlaw.unknown)
-              LineRow(
-                title: one.label,
-                aside: Icon(
-                  one == kind ? LucideIcons.circleCheck : LucideIcons.circle,
-                  color: context.palette.link,
-                ),
-                onTap: () => setState(() => _kind = one),
-              ),
-        ]),
-        AppField('ماذا وجدت؟ (اختياري)', controller: _note, onChanged: (_) => setState(() {})),
+        for (final one in ReturnFlaw.values)
+          if (one != ReturnFlaw.unknown)
+            ChoiceRow(one.label, isChosen: one == kind, onTap: () => setState(() => _kind = one)),
+        AppField('ماذا وجدت؟ اختياري', controller: _note, onChanged: (_) => setState(() {})),
         AppButton(
           'سجّل المشكلة',
           onPressed: kind == null

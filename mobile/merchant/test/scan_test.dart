@@ -56,6 +56,8 @@ void main() {
     found = [shipment()];
     await tap(tester, 'مريم حسن');
     expect(server.queries['GET /shipments'], {'code': '260000001'});
+    expect(find.text('أمام الكاميرا'), findsOneWidget, reason: 'ورقة فوق الكاميرا');
+    await tap(tester, 'افتحها');
     expect(find.byTooltip('أرسل الحالة للزبون'), findsOneWidget);
     // يعود إلى قائمته، لا إلى كاميرا مفتوحة
     await tester.tap(find.byTooltip('رجوع'));
@@ -81,6 +83,8 @@ void main() {
     await tester.enterText(find.byType(TextField).last, '260000001');
     await tap(tester, 'تم');
     expect(server.queries['GET /shipments'], {'code': '260000001'});
+    expect(find.text('أمام الكاميرا'), findsOneWidget, reason: 'ورقة فوق الكاميرا');
+    await tap(tester, 'افتحها');
     expect(find.byTooltip('أرسل الحالة للزبون'), findsOneWidget);
   });
 
@@ -97,7 +101,7 @@ void main() {
       },
     });
     await open(tester, server);
-    await tap(tester, 'جهّزها');
+    await tap(tester, 'جاهزة للاستلام: 2، جهّزها');
     await tap(tester, 'عدّها بالكاميرا');
     expect(server.queries['GET /ready-parcels'], {'storeId': '1'});
     expect(find.text('من 2'), findsOneWidget);
@@ -122,7 +126,7 @@ void main() {
     await read(tester, server, '404');
     expect(find.text('ليس من الطرود التي تعدّها الآن'), findsOneWidget);
     await read(tester, server, 'inv 7');
-    expect(find.text('عددتها كلها، ولا ينقصك شيء.'), findsOneWidget);
+    expect(find.text('عددتها كلها'), findsOneWidget);
     expect(find.text('أمام الكاميرا'), findsNothing);
     await tap(tester, 'اطلب المندوب');
     expect(find.text('شحنات الليلة'), findsOneWidget);
@@ -138,7 +142,7 @@ void main() {
       ],
     });
     await open(tester, server);
-    await tap(tester, 'جهّزها');
+    await tap(tester, 'جاهزة للاستلام: 2، جهّزها');
     await tap(tester, 'عدّها بالكاميرا');
     await read(tester, server, '88');
     await tap(tester, 'سجى عادل');
@@ -146,7 +150,7 @@ void main() {
     await read(tester, server, '2');
     expect(find.text('مسحته من قبل: سجى عادل'), findsOneWidget);
     await read(tester, server, '88');
-    expect(find.text('عددتها كلها، ولا ينقصك شيء.'), findsOneWidget);
+    expect(find.text('عددتها كلها'), findsOneWidget);
   });
 
   Json file(String kind) => {
@@ -163,7 +167,7 @@ void main() {
       'POST /handovers/9/answer': (_) => handoverRow(kind: 'return'),
     });
     await open(tester, server);
-    await tap(tester, 'استلمها');
+    await tap(tester, 'رواجع: 2، استلمها');
     await tap(tester, 'عدّها بالكاميرا');
     await read(tester, server, '1');
     await tap(tester, 'لم أجد الباقي: 1');
@@ -182,7 +186,7 @@ void main() {
       'POST /handovers/9/answer': (_) => handoverRow(kind: 'return'),
     });
     await open(tester, server);
-    await tap(tester, 'استلمها');
+    await tap(tester, 'رواجع: 2، استلمها');
     await tap(tester, 'سجى عادل');
     await tap(tester, 'تالفة');
     await tester.enterText(find.byType(TextField), 'الملصق مبلل');
@@ -204,7 +208,7 @@ void main() {
       'GET /ready-parcels': (_) => [parcel('1', 'نور كاظم')],
     });
     await open(tester, server);
-    await tap(tester, 'جهّزها');
+    await tap(tester, 'جاهزة للاستلام: 1,200، جهّزها');
     await tap(tester, 'عدّها بالكاميرا');
     await read(tester, server, '1');
     expect(find.textContaining('بقيت 1,199 لا تظهر هنا'), findsOneWidget);
@@ -218,13 +222,13 @@ void main() {
       'GET /handovers/8': (_) => file('pickup'),
     });
     await open(tester, server);
-    await tap(tester, 'أكد العدد');
+    await tap(tester, 'المندوب وصل، أكد العدد');
     await tap(tester, 'عدّها بالكاميرا');
     await read(tester, server, '2');
     await tap(tester, 'لم أجد الباقي: 1');
     expect(find.text('لم تمسح: 1'), findsOneWidget);
-    expect(find.text('نور كاظم'), findsOneWidget);
-    expect(find.text('نعم، أخذ 2'), findsOneWidget);
+    expect(find.text('نور كاظم'), findsNWidgets(2), reason: 'في التنبيه، وبين ما مسحه');
+    expect(find.byType(SlideToConfirm), findsOneWidget);
   });
 
   testWidgets('صورة الطرد مع حركات الشحنة: اختيارية، وتُعاد إذا انقطع الاتصال', (tester) async {

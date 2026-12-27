@@ -19,7 +19,7 @@ class _PrintLabelsState extends ConsumerState<PrintLabels> with Submitting {
     children: [
       ?failureNotice,
       AppButton(
-        widget.which.containsKey('numbers') ? 'اطبع الملصق' : 'اطبع الملصقات كلها',
+        widget.which.containsKey('numbers') ? 'اطبع الملصق' : 'اطبعها كلها',
         icon: LucideIcons.printer,
         kind: ButtonKind.plain,
         isBusy: isBusy,

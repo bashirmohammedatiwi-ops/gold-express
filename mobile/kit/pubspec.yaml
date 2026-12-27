@@ -16,11 +16,12 @@ dependencies:
   material_ui: ^1.14.0
   mobile_scanner: ^7.5.1
   share_plus: ^13.3.1
-  url_launcher: ^6.3.3
-dev_dependencies:
-  flutter_lints: ^6.0.0
+  url_launcher: ^6.3.3  # لـlib/testing.dart وحده، ولا يستورده تطبيق
   flutter_test:
     sdk: flutter
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
 flutter:
   assets:
     - images/

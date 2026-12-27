@@ -57,6 +57,7 @@ class _BatchScreenState extends ConsumerState<BatchScreen> with Submitting {
     final time = _time;
     return AppScreen(
       title: 'شحنات الليلة',
+      isBlue: true,
       subtitle: places.length == 1 ? place?.storeName : null,
       onBack: () => backFromHandovers(context),
       onRefresh: () => ref.refresh(handoverWorkProvider.future),
@@ -85,22 +86,26 @@ class _BatchScreenState extends ConsumerState<BatchScreen> with Submitting {
           work,
           onRetry: () => ref.invalidate(handoverWorkProvider),
           builder: (_) => place == null
-              ? const AppCard(children: [Text('لا شحنات جاهزة الآن')])
+              ? const Milestone('لا شحنات جاهزة الآن', stamp: Stamp())
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 14,
                   children: [
-                    CountedCard(place.ready, 'جاهزة للاستلام'),
-                    if (place.pickup case final pickup?)
-                      PickupCard(pickup, place.times, key: ValueKey(pickup.id))
-                    else if (place.ready > 0)
-                      _Times(
-                        place.times,
-                        chosen: time,
-                        onChoose: (time) => setState(() => _time = time),
-                      ),
-                    if (place.ready > 0) ...[
-                      PrintLabels({'storeId': place.storeId}, key: ValueKey(place.storeId)),
+                    if (place.pickup case final pickup?) ...[
+                      AskedPickup(pickup, place.times, key: ValueKey(pickup.id)),
+                      if (place.ready > 0) AppCard(children: [_Ready(place)]),
+                    ] else if (place.ready > 0)
+                      Ticket(
+                        stub: _Times(
+                          place.times,
+                          chosen: time,
+                          onChoose: (time) => setState(() => _time = time),
+                        ),
+                        children: [_Ready(place)],
+                      )
+                    else
+                      const Milestone('لا شحنات جاهزة الآن', stamp: Stamp()),
+                    if (place.ready > 0)
                       AppButton(
                         'عدّها بالكاميرا',
                         icon: LucideIcons.scanBarcode,
@@ -111,7 +116,6 @@ class _BatchScreenState extends ConsumerState<BatchScreen> with Submitting {
                               : '/batch/count?store=${place.storeId}',
                         ),
                       ),
-                    ],
                   ],
                 ),
         ),
@@ -119,6 +123,34 @@ class _BatchScreenState extends ConsumerState<BatchScreen> with Submitting {
       ],
     );
   }
+}
+
+/// كم جُهز، وملصقاته كلها
+class _Ready extends StatelessWidget {
+  const _Ready(this.place);
+  final OwnPickupPlace place;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 12,
+    children: [
+      Expanded(
+        child: MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                formatNumber(place.ready),
+                style: Texts.figure.copyWith(fontSize: 56, height: 1.1),
+              ),
+              const Text('جاهزة للاستلام', style: Texts.strong),
+            ],
+          ),
+        ),
+      ),
+      Flexible(child: PrintLabels({'storeId': place.storeId}, key: ValueKey(place.storeId))),
+    ],
+  );
 }
 
 class _Times extends StatelessWidget {
@@ -132,7 +164,7 @@ class _Times extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 8,
     children: [
-      const SectionTitle('متى نأخذها؟'),
+      const Text('متى نأخذها؟', style: Texts.strong),
       TimeRows(times, chosen: chosen, onChoose: onChoose),
     ],
   );

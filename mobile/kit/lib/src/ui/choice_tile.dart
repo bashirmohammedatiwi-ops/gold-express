@@ -154,3 +154,27 @@ class _Plate extends StatelessWidget {
     );
   }
 }
+
+/// مربعات في صفين. الفردي الأخير يأخذ نصف العرض مثل غيره
+class TileGrid extends StatelessWidget {
+  const TileGrid(this.tiles, {super.key});
+  final List<ChoiceTile> tiles;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 10,
+    children: [
+      for (var at = 0; at < tiles.length; at += 2)
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              Expanded(child: tiles[at]),
+              Expanded(child: tiles.elementAtOrNull(at + 1) ?? const SizedBox.shrink()),
+            ],
+          ),
+        ),
+    ],
+  );
+}

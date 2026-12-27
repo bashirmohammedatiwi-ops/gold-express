@@ -3,7 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../handovers/tasks.dart';
+import '../session/me.dart';
+import '../shipments/order_row.dart';
 import '../shipments/order_screen.dart';
+import '../shipments/shipment_data.dart';
+import 'parcel_photo.dart';
 
 /// طرد في يده ويريد أن يعرف لمن هو وأين وصل: يمسحه بدل أن يكتب رقمه
 class FindScreen extends ConsumerWidget {
@@ -30,14 +35,35 @@ class FindScreen extends ConsumerWidget {
           ),
       ]);
     }
-    if (context.mounted) context.pushReplacement('/orders/${found.single.number}');
-    return found.single.recipientName ?? found.single.number;
+    final shipment = found.single;
+    if (!context.mounted) return '';
+    // الكاميرا تنتظر حتى يُغلقها، فلا تُفتح ورقة فوق ورقة
+    final opens = await showSheet<bool>(
+      context,
+      title: shipment.recipientName ?? shipment.number,
+      child: _Found(shipment),
+    );
+    if (context.mounted && (opens ?? false)) {
+      // يعود من ملفها إلى قائمته، لا إلى كاميرا مفتوحة
+      context.pushReplacement('/orders/${shipment.number}');
+    }
+    return shipment.recipientName ?? shipment.number;
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppScreen(
     title: 'امسح شحنة',
+    isBlue: true,
     onBack: () => backToOrders(context),
+    footer: [
+      if (ref.watch(nowProvider).can(MemberPower.shipmentsHandover))
+        AppButton(
+          'جهّز ما يأخذه المندوب',
+          icon: LucideIcons.packageCheck,
+          kind: ButtonKind.plain,
+          onPressed: () => context.push(batchPath(null)),
+        ),
+    ],
     children: [
       LabelReader(
         mayWrite: true,
@@ -46,4 +72,32 @@ class FindScreen extends ConsumerWidget {
       ),
     ],
   );
+}
+
+/// التي مسحها: أين هي، وصورتها قبل أن نستلمها بلا مرور بملفها
+class _Found extends ConsumerWidget {
+  const _Found(this.shipment);
+  final OwnShipmentRow shipment;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final OwnShipmentRow(:number, :recipientName, :governorate, :areaName) = shipment;
+    final palette = context.palette;
+    final file = ref.watch(shipmentProvider(number)).value;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Text(
+          '${placeText(governorate, areaName)}، ${priceText(shipment.codAmount)}',
+          style: Texts.body.copyWith(color: palette.muted),
+        ),
+        Text(shipment.title, style: Texts.strong.copyWith(color: shipment.tone.textColor(palette))),
+        StageLine(shipment.stage, showsNames: true),
+        AppButton('افتحها', kind: ButtonKind.gold, onPressed: () => Navigator.pop(context, true)),
+        if (file?.mayPhoto ?? false) TakeParcelPhoto(number, name: recipientName ?? number),
+        AppButton('امسح غيرها', kind: ButtonKind.quiet, onPressed: () => Navigator.pop(context)),
+      ],
+    );
+  }
 }

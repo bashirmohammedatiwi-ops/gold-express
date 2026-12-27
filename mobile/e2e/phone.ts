@@ -159,7 +159,14 @@ export class Phone {
   tap = (name: string | RegExp) => this.page.getByRole("button", { name }).first().click();
   /** عنوان الشاشة في نسخة المتصفح يغطي طرف الزر، ولا يمنع إصبعاً */
   back = () => this.page.getByRole("button", { name: "رجوع" }).first().click({ force: true });
-  sees = (text: string | RegExp) => expect(this.page.getByText(text).first()).toBeVisible();
+  /** نص معه زر يجمعه Flutter في اسم مجموعته */
+  sees = (text: string | RegExp) =>
+    expect(
+      this.page
+        .getByText(text)
+        .or(this.page.getByRole("group", { name: text }))
+        .first(),
+    ).toBeVisible();
 
   /** الرقم وكلمة السر */
   async enter(password = PASSWORD): Promise<void> {

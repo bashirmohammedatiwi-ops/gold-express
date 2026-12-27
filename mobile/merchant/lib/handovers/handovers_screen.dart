@@ -36,11 +36,18 @@ class _HandoverRow extends StatelessWidget {
   Widget build(BuildContext context) => LineRow(
     title: '${handover.kind.title}: ${formatNumber(handover.count)}',
     note: [?handover.storeName, formatMoment(handover.at)].join('، '),
-    mark: Dot(handover.confirmedByName == null ? Tone.warn : Tone.good),
-    aside: Text(switch (handover.confirmedByName) {
-      final name? => firstName(name),
-      null => 'ينتظرك',
-    }, style: Texts.small.copyWith(color: context.palette.muted)),
+    mark: handover.kind == HandoverKind.pickup
+        ? const DiamondIcon(LucideIcons.arrowUp)
+        : const DiamondIcon.back(LucideIcons.arrowDown),
+    aside: Text(
+      switch (handover.confirmedByName) {
+        final name? => firstName(name),
+        null => 'ينتظرك',
+      },
+      style: Texts.small.copyWith(
+        color: handover.confirmedByName == null ? context.palette.goldText : context.palette.muted,
+      ),
+    ),
     onTap: () => context.push('/handovers/${handover.id}'),
   );
 }

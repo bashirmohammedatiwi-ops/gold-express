@@ -60,7 +60,8 @@ class _Fact extends StatelessWidget {
       null => MergeSemantics(child: line),
       final phone => Semantics(
         button: true,
-        label: 'اتصل بـ$label',
+        label: '$label $value، اتصل به',
+        excludeSemantics: true,
         child: InkWell(
           onTap: () => launchUrl(Uri(scheme: 'tel', path: phone)),
           child: line,
