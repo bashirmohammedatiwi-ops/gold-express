@@ -24,13 +24,15 @@ import { branchesQuery, useSave } from "@/lib/queries";
 type Switch = OptionalModule["switches"][number];
 
 const useSwitch = (name: string) =>
-  useSave((body: Switch) => api(`/modules/${name}/switch`, { method: "PUT", body }));
+  useSave((body: Switch & { isReady?: boolean }) =>
+    api(`/modules/${name}/switch`, { method: "PUT", body }),
+  );
 
 /** الإطفاء بضغطة، والتشغيل بعد قراءة ما يسبقه */
 export function ModulePanel({ module }: { module: OptionalModule }) {
   const { name, label, about, before, switches } = module;
   const { data: branches = [] } = useQuery(branchesQuery);
-  const [opening, setOpening] = useState<"company" | "branch">();
+  const [opening, setOpening] = useState<"company" | "branch" | number>();
   const change = useSwitch(name);
   const isOn = switches.some(({ branchId, enabled }) => branchId === null && enabled);
   const different = switches.filter(
@@ -80,7 +82,7 @@ export function ModulePanel({ module }: { module: OptionalModule }) {
                 <Button
                   variant="quiet"
                   busy={change.isPending}
-                  onClick={() => change.mutate({ branchId, enabled: !enabled })}
+                  onClick={() => (enabled ? turnOff(branchId) : setOpening(branchId ?? "company"))}
                 >
                   {enabled ? "أطفئه" : "شغّله"}
                 </Button>
@@ -102,15 +104,16 @@ function TurnOnDialog({
   onClose,
 }: {
   module: OptionalModule;
-  at: "company" | "branch";
+  /** رقم الفرع الذي أُطفئ فيه وحده، فلا يُختار */
+  at: "company" | "branch" | number;
   onClose: () => void;
 }) {
-  const [branchId, setBranch] = useState("");
+  const [branchId, setBranch] = useState(typeof at === "number" ? String(at) : "");
   const [isReady, setReady] = useState(false);
   const save = useSwitch(name);
   return (
     <Dialog
-      title={at === "company" ? "تشغيله للشركة كلها" : "تجربته في فرع"}
+      title={at === "company" ? "تشغيله للشركة كلها" : "تشغيله في فرع"}
       description={label}
       onClose={onClose}
     >
@@ -118,7 +121,10 @@ function TurnOnDialog({
         className="grid gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          save.mutate({ branchId: numberOrNull(branchId), enabled: true }, { onSuccess: onClose });
+          save.mutate(
+            { branchId: numberOrNull(branchId), enabled: true, isReady },
+            { onSuccess: onClose },
+          );
         }}
       >
         {at === "branch" && (

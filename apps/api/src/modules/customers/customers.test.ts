@@ -83,7 +83,11 @@ beforeAll(async () => {
   najaf = await w.signIn(najafPerson);
   basra = await w.signIn(await w.addPerson("branch_manager", "branch", { branchId: w.basra.id }));
   courier = await w.signIn(await w.addPerson("courier", "branch", { branchId: w.najaf.id }));
-  await ok(admin, "PUT", "/api/modules/customers/switch", { branchId: null, enabled: true });
+  await ok(admin, "PUT", "/api/modules/customers/switch", {
+    branchId: null,
+    enabled: true,
+    isReady: true,
+  });
   najafArea = (
     await ok(admin, "POST", "/api/areas", {
       governorate: "najaf",
@@ -201,7 +205,11 @@ describe("من يرى ماذا", () => {
     expect(await status(basra, body)).toBe(200);
     expect(await status(courier, { ...body, merchantId: shop })).toBe(403);
     const flip = (enabled: boolean) =>
-      ok(admin, "PUT", "/api/modules/customers/switch", { branchId: null, enabled });
+      ok(admin, "PUT", "/api/modules/customers/switch", {
+        branchId: null,
+        enabled,
+        isReady: enabled,
+      });
     await flip(false);
     expect(await status(basra, body)).toBe(404);
     await flip(true);

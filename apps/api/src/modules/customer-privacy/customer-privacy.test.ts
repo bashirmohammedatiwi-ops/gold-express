@@ -45,7 +45,11 @@ beforeEach(async () => {
 afterAll(() => w.close());
 
 const turn = (enabled: boolean) =>
-  w.must(admin, "PUT", "/api/modules/customers/switch", { branchId: null, enabled });
+  w.must(admin, "PUT", "/api/modules/customers/switch", {
+    branchId: null,
+    enabled,
+    isReady: enabled,
+  });
 const delivered = async (recipientPhone: string, over: object = {}) => {
   const number = await w.create({ recipientPhone, ...over });
   await w.owner.query("update shipments set status = 'delivered' where number = $1", [number]);

@@ -7,7 +7,7 @@ import { moduleSwitches } from "../../db/schema/index.ts";
 import type { ModuleContext } from "../../http/module.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { notFound } from "../../lib/errors.ts";
+import { invalidField, notFound } from "../../lib/errors.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { isModuleOnFor } from "../../lib/switches.ts";
 import { branchName } from "../organization/branches.service.ts";
@@ -52,7 +52,7 @@ export class ModuleSwitchesService {
   set(
     actor: Actor,
     name: string,
-    { branchId, enabled }: z.output<typeof moduleSwitchBody>,
+    { branchId, enabled, isReady }: z.output<typeof moduleSwitchBody>,
     meta: RequestMeta,
   ): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
@@ -71,6 +71,7 @@ export class ModuleSwitchesService {
           ),
         );
       if (before?.enabled === enabled) return;
+      if (enabled && !isReady) throw invalidField("isReady", "أكد أن كل ما يسبق تشغيله تم");
       await tx
         .insert(moduleSwitches)
         .values({ module: name, branchId, enabled })
@@ -84,7 +85,7 @@ export class ModuleSwitchesService {
         entity: { id: name, label: module.label },
         branchId,
         before: before ? { branch, enabled: before.enabled } : null,
-        after: { branch, enabled },
+        after: { branch, enabled, ...(enabled && { confirmed: module.before }) },
       });
     });
   }

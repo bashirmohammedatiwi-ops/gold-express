@@ -58,7 +58,11 @@ const delivered = async (recipientPhone: string, over: object = {}) => {
 const setting = (name: string, value: number) =>
   w.owner.query(`update customer_card_settings set ${name} = $1`, [value]);
 const flip = (enabled: boolean) =>
-  w.must(w.cookies.admin, "PUT", "/api/modules/customers/switch", { branchId: null, enabled });
+  w.must(w.cookies.admin, "PUT", "/api/modules/customers/switch", {
+    branchId: null,
+    enabled,
+    isReady: enabled,
+  });
 
 beforeAll(async () => {
   w = await createBranchWork();

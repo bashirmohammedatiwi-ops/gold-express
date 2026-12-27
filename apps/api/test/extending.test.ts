@@ -109,8 +109,13 @@ describe("الأدوار بيانات تُضاف من الشاشة", () => {
 });
 
 describe("قسم اختياري لا يعرفه بقية الأقسام", () => {
+  test("لا يُشغّل قبل أن يؤكد من يشغّله ما يسبقه", async () => {
+    const body = { branchId: null, enabled: true };
+    const refused = await w.call(admin, "PUT", "/api/modules/trial/switch", body);
+    expect(refused.json().fields).toHaveProperty("isReady");
+  });
   const flip = (branchId: number | null, enabled: boolean) =>
-    w.call(admin, "PUT", "/api/modules/trial/switch", { branchId, enabled });
+    w.call(admin, "PUT", "/api/modules/trial/switch", { branchId, enabled, isReady: enabled });
   const isOn = async (cookie: string) =>
     ((await w.call(cookie, "GET", "/api/modules")).json() as OptionalModule[]).find(
       (m) => m.name === "trial",

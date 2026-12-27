@@ -16,7 +16,7 @@ beforeAll(async () => {
     `insert into work_rules (branch_id, rules) values (null, '{"opensAt": 0, "closesAt": 24}')`,
   );
   await w.must(w.cookies.admin, "PUT", "/api/modules/customers/switch", {
-    ...{ branchId: null, enabled: true },
+    ...{ branchId: null, enabled: true, isReady: true },
   });
 });
 beforeAll(() => w.owner.query("update customer_card_settings set shares_scores = true"));

@@ -40,6 +40,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   grants: "الأدوار التي يمنحها",
   requiresMfa: "التحقق بخطوتين إلزامي",
   enabled: "يعمل",
+  confirmed: "أكد أنه تم قبله",
   format: "الشكل",
   rows: "عدد الأسطر",
   filters: "الفلاتر",
