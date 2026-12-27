@@ -163,4 +163,52 @@ test("أُلغي التسليم: يعود ما رجع إلى أصله، ولا �
   const still = (await parcels("held")).map((one) => one.number);
   expect(still).toContain(number);
   expect(still).not.toContain(partOf(number));
+
+  // الشركة تكمل عملها، وأخبارها برقمها تصل الأصل
+  await agree(number, 25_000);
+  await hear(number, partial(25_000));
+  expect(await b.get(number)).toMatchObject({ status: "delivered", codAmount: 25_000 });
+  const again = await delivered();
+  await b.mustAct(b.cookies.manager, again, "correct_delivery", { note: "لم تُسلَّم" });
+  await hear(again, { status: "returned", cod_amount: 50_000 });
+  expect((await parcels("returning")).map((one) => one.number)).toContain(again);
+});
+
+test("قالت سُلّمت كلها ثم قالت قسم منها: يقف مالها ويظهر السبب", async () => {
+  const number = await held();
+  await hear(number, { status: "delivered", cod_amount: 50_000 });
+  const before = (await file()).disputedLines;
+  await hear(number, partial(30_000));
+  expect((await refused())[0]).toMatchObject({
+    number,
+    problem: expect.stringContaining("صحّحوا التسليم"),
+  });
+  expect((await file()).disputedLines).toBe(before + 1);
+  // لا يسجله موظف كأنه معروف، والتصحيح يفتح الطريق إلى التاجر
+  expect((await tell(number, "partial", 30_000)).statusCode).toBe(409);
+  await b.mustAct(b.cookies.manager, number, "correct_delivery", { note: "سُلّم قسم منها" });
+  await agree(number, 30_000);
+  const told = await tell(number, "partial", 30_000);
+  expect(told.statusCode, told.body).toBe(200);
+  expect(await b.get(number)).toMatchObject({ status: "delivered", codAmount: 30_000 });
+  expect((await file()).disputedLines).toBe(before);
+});
+
+test("غيّرت ما قبضته: يقف سطرها، وإذا رجعت إلى مبلغنا يُفك وحده", async () => {
+  const number = await delivered();
+  const before = (await file()).disputedLines;
+  await hear(number, partial(20_000));
+  expect((await file()).disputedLines).toBe(before + 1);
+  await hear(number, partial(30_000));
+  expect((await file()).disputedLines).toBe(before);
+});
+
+test("ما رجع لا يظهر في فروق الليل: لا مبلغ له عندنا، ونظامها يذكر مبلغ التسليم", async () => {
+  const number = await delivered();
+  await b.owner.query("delete from carrier_differences");
+  await b.owner.query("delete from carrier_checks");
+  await b.app.background.runNow("carrier_night");
+  const { check } = await file();
+  expect(check?.matched).toBeGreaterThan(0);
+  expect(check?.differences.map((one) => one.number)).not.toContain(partOf(number));
 });

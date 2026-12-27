@@ -164,7 +164,8 @@ export class CarrierLink {
         .where(
           and(eq(carrierParcels.carrierId, carrier.merchantId), eq(carrierParcels.number, number)),
         )
-        .orderBy(desc(carrierParcels.id))
+        // سطر أُخرج أو أُلغي لا يحجب الذي ما زال عندها
+        .orderBy(sql`${carrierParcels.status} = 'removed'`, desc(carrierParcels.id))
         .limit(1);
       if (parcel) await this.#news.hear(tx, carrier, parcel.id, news);
     });

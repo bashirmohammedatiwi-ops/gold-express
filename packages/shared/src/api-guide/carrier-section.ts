@@ -33,6 +33,10 @@ export function carrierSection({ say, text, list, codes }: GuideWriter): GuideSe
           "A returned shipment stays in your custody until our warehouse receives it, even after you send returned.",
         ],
         [
+          "إذا أخذ الزبون قسماً منها أرسلوا partial ومعه amount، واسألونا قبلها ليوافق صاحبها على المبلغ. وما رجع بعدها أرسلوا أخباره برقمها نفسه.",
+          "If the customer takes part of it, send partial with amount, and ask us first so its owner agrees to the price. News about what came back uses the same number.",
+        ],
+        [
           "return_it تعني أن صاحبها أوقفها: أعيدوها ولا تسلّموها.",
           "return_it means its owner stopped it: bring it back and do not deliver it.",
         ],
@@ -47,6 +51,7 @@ export function carrierSection({ say, text, list, codes }: GuideWriter): GuideSe
         },
         postponed: { ar: "تأجلت إلى postponed_to", en: "Postponed to postponed_to" },
         delivered: { ar: "سُلّمت", en: "Delivered" },
+        partial: { ar: "سُلّم قسم منها", en: "Part of it was delivered" },
         returning: { ar: "راجعة إلينا", en: "On its way back to us" },
         returned: { ar: "أعدتموها إلينا", en: "You brought it back to us" },
         lost: { ar: "ضاعت أو تلفت", en: "Lost or damaged" },

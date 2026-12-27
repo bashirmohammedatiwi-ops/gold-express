@@ -72,16 +72,15 @@ async function compareAll(
   return { matched, differences };
 }
 
-type Held = Pick<ShipmentRow, "codAmount">;
-/** null إذا تطابقا */
+/** null إذا تطابقا. ما رجع من تسليم جزئي لا مبلغ له عندنا، ونظامها يذكر ما قبضته من الأصل */
 function differenceIn(
-  { codAmount }: Held,
+  { codAmount, splitFromId }: Pick<ShipmentRow, "codAmount" | "splitFromId">,
   lastCode: string | null,
   said: Awaited<ReturnType<Connector["read"]>>,
 ): string | null {
   if (!said) return "لا يعرفها نظامها";
   const isKnown = lastCode === null || said.code === lastCode;
-  if (isKnown && said.expects === codAmount) return null;
+  if (isKnown && (splitFromId !== null || said.expects === codAmount)) return null;
   return `${said.code}، ${money(said.expects)}`;
 }
 
@@ -95,6 +94,7 @@ const heldAfter = (tx: Tx, carrierId: number, after: number) =>
       lastCode: carrierParcels.lastCode,
       status: shipments.status,
       codAmount: shipments.codAmount,
+      splitFromId: shipments.splitFromId,
     })
     .from(carrierParcels)
     .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))

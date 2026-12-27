@@ -1,5 +1,11 @@
 /** شركة نظامها يتصل بنا: تقرأ ما سلّمناها بمفتاحها، وترسل ما حدث له */
-import type { ApiCarrierParcels, ApiCarrierResults, CarrierStatuses } from "@dahab/shared";
+import { randomUUID } from "node:crypto";
+import type {
+  ApiCarrierParcels,
+  ApiCarrierResults,
+  CarrierStatuses,
+  ShipmentAmounts,
+} from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type ApiWorld, createApiWorld } from "../../../test/api-world.ts";
 import { startCarrier } from "../../../test/carrier.ts";
@@ -112,6 +118,32 @@ describe("تؤكد العدد من نظامها", () => {
     ]);
   });
 
+  test("سُلّم قسم منها، ثم أعادت الباقي برقم الأصل: الخبر لما رجع", async () => {
+    const number = await given();
+    await say(number, "out");
+    const owner = await a.app.join("07801111111");
+    await owner.must("PUT", "rules", { allowOpen: false, allowPartial: true, minPercent: null });
+    const support = await a.b.signIn(
+      await a.b.addPerson("support", "branch", { branchId: a.b.basra.id }),
+    );
+    const amounts = `/api/shipments/${number}/amounts`;
+    await a.b.must(support, "POST", amounts, {
+      ...{ requestId: randomUUID(), amount: 30_000, note: null },
+      back: { kind: "partial", pieces: 1, what: "قميص" },
+    });
+    const { items } = await a.b.must<ShipmentAmounts>(support, "GET", amounts);
+    await owner.must("POST", `amounts/${items[0]?.id}/answer`, { answer: "approve" });
+    expect(await say(number, "partial", { amount: 30_000 })).toMatchObject({
+      result: "applied",
+    });
+    expect((await say(number, "returned"))?.result).not.toBe("refused");
+    const { rows } = await a.b.owner.query(
+      "select said_returned_at from carrier_parcels where shipment_id = $1",
+      [(await rowOf(`${number}-R1`))?.id],
+    );
+    expect(rows[0]?.said_returned_at).not.toBeNull();
+  });
+
   test("يؤكد موظفنا ونظامها العدد معاً: لا يتعطل أحدهما", async () => {
     const numbers = [];
     for (let i = 0; i < 10; i++) numbers.push(await a.b.stored({ codAmount: 1000 }));
@@ -136,7 +168,7 @@ describe("تؤكد العدد من نظامها", () => {
   test("خبر خطأ لا يوقف ما بعده في الدفعة", async () => {
     const number = await given();
     const updates = [
-      { id: "B-1", number: "1000000018", status: "received", at: now() },
+      { id: "B-1", number: "9999999990", status: "received", at: now() },
       { id: "B-2", number, status: "received", at: now() },
     ];
     const { body } = await a.call<ApiCarrierResults>("POST", "carrier/updates", { updates }, key);
