@@ -138,6 +138,19 @@ describe("بطاقة التغيير", () => {
     expect((await read(number)).codAmount).toBe(50_000);
   });
 
+  test("رقمها كما كتبه النموذج: بعلامة أو فراغ أو أرقام عربية، والبطاقة المعادة واحدة", async () => {
+    const number = await b.stored();
+    const arabic = number.replace(/\d/g, (digit) => "٠١٢٣٤٥٦٧٨٩"[Number(digit)] ?? "");
+    script.talk = async ({ use }) => {
+      for (const written of [`#${number}`, ` ${number}`, arabic]) {
+        await use("prepare_change", { number: written, kind: "note", value: "اتصل قبلها" });
+      }
+      return "راجع التغيير، ثم أكده.";
+    };
+    const { changes } = await talk(owner, "ملاحظة", number);
+    expect(changes).toMatchObject([{ number, after: "اتصل قبلها" }]);
+  });
+
   test("لم نستلمها بعد: يفتح له شاشة تعديلها", async () => {
     const number = await b.create();
     script.talk = prepares(number, "address", "عنوان جديد");
@@ -218,6 +231,21 @@ describe("متى يفتح النموذج العادي", () => {
     expect((await say(owner, "مرحبا")).json()).toMatchObject({ code: "assistant_unavailable" });
     const { messages, isReady } = await owner.must<AssistantChat>("GET", "assistant");
     expect({ messages, isReady }).toEqual({ messages: [], isReady: true });
+  });
+
+  test("ما فشل جوابه يُحسب من رسائل يومه، ويُعاد بالرقم نفسه", async () => {
+    const body = { requestId: randomUUID(), text: "مرحبا", number: null };
+    script.talk = async () => Promise.reject(new Error("المزود لا يرد"));
+    expect((await owner.call("POST", "assistant/messages", body)).statusCode).toBe(503);
+    script.talk = async () => "أهلاً";
+    const { messages } = await owner.must<AssistantChat>("POST", "assistant/messages", body);
+    expect(messages.map(({ text }) => text)).toEqual(["مرحبا", "أهلاً"]);
+    await b.owner.query(
+      `insert into assistant_messages (chat_id, is_mine, text, is_unanswered)
+       select id, true, 'س', true from assistant_chats, generate_series(3, $1)`,
+      [ASSISTANT_MESSAGES_A_DAY],
+    );
+    expect(await isReady()).toBe(false);
   });
 
   test("الرسالة نفسها مرتين تُجاب مرة", async () => {

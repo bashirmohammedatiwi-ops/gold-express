@@ -19,6 +19,7 @@ import {
   ownChangeBody,
   TICKET_TOPIC_CODES,
   type TicketTopic,
+  toLatinDigits,
 } from "@dahab/shared";
 import { z } from "zod";
 import { AppError } from "../../lib/errors.ts";
@@ -148,8 +149,9 @@ export class ChatTools {
     return { ...described(shipment), ...whatMayChange(shipment) };
   }
 
-  async #prepare({ number, kind, value }: z.infer<typeof INPUTS.prepare_change>) {
-    const shipment = await this.#shipment(number);
+  async #prepare({ number: asked, kind, value }: z.infer<typeof INPUTS.prepare_change>) {
+    const shipment = await this.#shipment(asked);
+    const { number } = shipment;
     if (shipment.mayEdit) {
       this.#openFor("edit", number);
       return { problem: "لم نستلمها بعد، فيعدلها التاجر من شاشتها. فتحناها له" };
@@ -171,17 +173,20 @@ export class ChatTools {
     const before = valueNow(kind, shipment);
     if (after !== null && after === before) return { problem: "هذه قيمتها الآن" };
     const { way, why } = option;
+    // أعاد النموذج البطاقة نفسها: الأخيرة وحدها تظهر
+    const same = this.changes.findIndex((one) => one.number === number && one.kind === kind);
+    if (same >= 0) this.changes.splice(same, 1);
     this.changes.push({ number, kind, before, after, way, why });
     return { ready: true, way, why };
   }
 
-  async #open({ screen, number }: z.infer<typeof INPUTS.open_screen>) {
+  async #open({ screen, number: asked }: z.infer<typeof INPUTS.open_screen>) {
     if (screen === "money") {
       if (!memberCan(this.#member, "money.use")) return NO_MONEY;
       return this.#openFor(screen, null);
     }
-    if (number === null) return { problem: "أي شحنة؟" };
-    const { mayEdit, amount } = await this.#shipment(number);
+    if (asked === null) return { problem: "أي شحنة؟" };
+    const { number, mayEdit, amount } = await this.#shipment(asked);
     if (screen === "edit" && !mayEdit) return { problem: "صارت عندنا، فلا تُعدل من شاشتها" };
     // قبل أن نستلمها يُعدل مبلغها كبقية بياناتها
     if (screen === "amount" && !amount.mayAsk) {
@@ -214,7 +219,7 @@ export class ChatTools {
 
   #shipment(number: string): Promise<OwnShipment> {
     this.#assertReads();
-    return this.#services.shipments.get(this.#member, number.replace(/\D/g, ""));
+    return this.#services.shipments.get(this.#member, toLatinDigits(number).replace(/\D/g, ""));
   }
 
   #assertReads(): void {

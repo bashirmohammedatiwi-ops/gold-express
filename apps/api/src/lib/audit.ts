@@ -1,4 +1,5 @@
 import type { AuditAction } from "@dahab/shared";
+import { sql } from "drizzle-orm";
 import { elevated, type Tx } from "../db/client.ts";
 import { auditLog } from "../db/schema/index.ts";
 import type { Actor, RequestMeta } from "./actor.ts";
@@ -35,8 +36,7 @@ export async function writeAudit(tx: Tx, meta: RequestMeta, event: AuditEvent): 
     action: event.action,
     entityId: event.entity ? String(event.entity.id) : null,
     entityLabel: event.entity?.label ?? null,
-    regionId: event.regionId ?? null,
-    branchId: event.isPrivate ? null : (event.branchId ?? null),
+    ...placeOf(event),
     before: event.before ?? null,
     after: event.after ?? null,
     ip: meta.ip,
@@ -44,6 +44,14 @@ export async function writeAudit(tx: Tx, meta: RequestMeta, event: AuditEvent): 
   };
   const write = () => tx.insert(auditLog).values(values);
   await (event.isPrivate ? elevated(tx, write) : write());
+}
+
+/** قد يعمل الموظف على شحنة صارت خارج نطاقه، فيُكتب ما فعله في سجل فرعه أو إقليمه */
+function placeOf({ isPrivate, branchId, regionId = null }: AuditEvent) {
+  if (isPrivate || branchId == null) return { regionId, branchId: null };
+  const mine = sql<number | null>`app_log_branch(${branchId})`;
+  const region = sql<number | null>`case when ${mine} is null then app_region_id() end`;
+  return { branchId: mine, regionId: regionId ?? region };
 }
 
 /** يبقي الحقول المتغيرة فقط. يرجع null إذا لم يتغير شيء */

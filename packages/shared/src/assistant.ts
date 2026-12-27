@@ -2,6 +2,7 @@
  * المساعد الذكي: يفهم كلام التاجر والتذاكر، ويجهز التغيير، ولا ينفذ شيئاً بنفسه.
  * الحدود هنا، وما يتغير منها في شاشة الإعدادات قيمه الأولى هنا أيضاً.
  */
+import { toLatinDigits } from "./phone.ts";
 import type { TicketTopic } from "./tickets.ts";
 import { topicOf } from "./tickets.ts";
 
@@ -59,22 +60,34 @@ export const ASSISTANT_SCREEN_CODES = Object.keys(ASSISTANT_SCREENS) as [
   ...AssistantScreen[],
 ];
 
-/** لا يصل التاجر من المساعد رابط، ولا طلب رمز أو كلمة سر */
+/** لا يصل التاجر من المساعد رابط، ولا كلام عن رمز أو كلمة سر، ولا وعد باسم الشركة */
 const UNSAFE = [
-  /https?:|www\.|\.(com|net|org|iq|me)\b/i,
-  /كلمة\s*(ال)?(سر|مرور)|رمز\s*(ال)?(تحقق|دخول|تأكيد)/,
+  /https?:|www\.|[a-z0-9-]+\.[a-z]{2,}/i,
+  /كلمة\s*(ال)?(سر|مرور)|(?<!\p{L})(ال)?(كود|رمز)(ك|ه|ها)?(?!\p{L})/u,
+  /(?<!\p{L})[وف]?(س|راح\s+|رح\s+)?ن(عوض|ضمن|رجّ?ع\s+لك)|عوضنا|(?<!\p{L})(وافقنا|وافقت\s+(ال)?(إدارة|ادارة|شركة))/u,
 ];
-const latin = (text: string): string =>
-  text.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
-/** رقم من ثلاث خانات فأكثر، بلا فواصل الآلاف */
-const figuresIn = (text: string): string[] =>
-  latin(text)
+const THOUSANDS = "[أا]لف|آلاف|الاف";
+const MILLIONS = "مليون|ملايين";
+/** «25 ألف» تصير 25000، و«مليونين» وأمثالها بلا رقم تبقى كما كُتبت */
+const inFull = (text: string): string =>
+  toLatinDigits(text)
     .replace(/(?<=\d)[,٬،](?=\d{3})/g, "")
-    .match(/\d{3,}/g) ?? [];
+    .replace(
+      new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:(${THOUSANDS})|(${MILLIONS}))`, "g"),
+      (_, count, thousands) => String(Math.round(Number(count) * (thousands ? 1000 : 1_000_000))),
+    );
+/** رقم من ثلاث خانات فأكثر */
+export const figuresIn = (text: string): string[] => inFull(text).match(/\d{3,}/g) ?? [];
+const WRITTEN_AMOUNT = new RegExp(`\\p{L}+\\s+(?:${THOUSANDS}|${MILLIONS})(?!\\p{L})`, "gu");
 
 /** null إذا جاز إرساله. كل رقم فيه جاء من النظام أو كتبه التاجر، وإلا فقد اخترعه النموذج */
 export function flawInAnswer(answer: string, known: readonly string[]): string | null {
   if (UNSAFE.some((pattern) => pattern.test(answer))) return "unsafe";
   const said = new Set(known.flatMap(figuresIn));
-  return figuresIn(answer).every((figure) => said.has(figure)) ? null : "invented";
+  const isKnown =
+    figuresIn(answer).every((figure) => said.has(figure)) &&
+    (inFull(answer).match(WRITTEN_AMOUNT) ?? []).every((amount) =>
+      known.some((text) => text.includes(amount)),
+    );
+  return isKnown ? null : "invented";
 }

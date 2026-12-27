@@ -7,7 +7,9 @@ import { assistantMonths, assistantSettings } from "../../db/schema/index.ts";
 const MICROS = 1_000_000;
 const thisMonth = (): string => `${isoDayOf(new Date()).slice(0, 7)}-01`;
 
-export const settingsOf = async (tx: Tx) => onlyRow(await tx.select().from(assistantSettings));
+/** بصلاحية النظام: الحد وما يُرد عليه تلقائياً لا يقرؤهما التاجر */
+export const settingsOf = async (tx: Tx) =>
+  onlyRow(await elevated(tx, () => tx.select().from(assistantSettings)));
 
 /** بصلاحية النظام: التاجر لا يقرأ ما صُرف */
 export async function monthOf(tx: Tx, capUsd: number) {

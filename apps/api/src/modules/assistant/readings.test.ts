@@ -145,6 +145,14 @@ describe("ما لا يقرره النموذج", () => {
     expect(script.seen).toEqual([]);
   });
 
+  test("طارئ كُتب تحت «شيء آخر» لا يُرسل إلى المزود", async () => {
+    await open("other", { text: "المندوب هددني بسكين" });
+    await open("other", { text: "حسابي مخترق" });
+    await open("other", { priority: "emergency" });
+    await reads();
+    expect(script.seen).toEqual([]);
+  });
+
   test("لا تُقرأ مرتين، ولا بعد دقيقتها، ولا وهو مطفأ، ولا بعد حد الكلفة", async () => {
     await open("other");
     await Promise.all([reads(), reads()]);
@@ -190,9 +198,9 @@ describe("التغيير داخل التذكرة", () => {
 });
 
 describe("اقتراح الرد", () => {
-  const suggested = async (topic = "other") => {
-    const id = await open(topic);
-    script.read = { topic: "other", reply: "نعود إليك اليوم" };
+  const suggested = async (over: object = {}, read: object = {}) => {
+    const id = await open("other", over);
+    script.read = { topic: "other", reply: "نعود إليك اليوم", ...read };
     await reads();
     return id;
   };
@@ -254,6 +262,13 @@ describe("اقتراح الرد", () => {
     expect((await set(["other", "money"])).statusCode).toBe(422);
     const id = await suggested();
     expect((await his(id)).lines.at(-1)).toMatchObject({ kind: "assistant" });
+
+    // ما فوق العادي لموظف، سواء رفعه الموظف أو المساعد
+    const raised = [
+      await suggested({ priority: "urgent" }),
+      await suggested({}, { priority: "high" }),
+    ];
+    for (const one of raised) expect((await get(one)).status).toBe("open");
 
     await verdicts("rejected", 11);
     const after = await suggested();

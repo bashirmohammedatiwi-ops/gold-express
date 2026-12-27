@@ -157,7 +157,7 @@ async function chatsShown(tx: Tx, ids: number[]): Promise<AssistantReview[]> {
   const said = await tx
     .select()
     .from(assistantMessages)
-    .where(inArray(assistantMessages.chatId, ids))
+    .where(and(inArray(assistantMessages.chatId, ids), eq(assistantMessages.isUnanswered, false)))
     .orderBy(asc(assistantMessages.id));
   return chats.map(({ id, at, merchantName }) => ({
     ...{ id, merchantName, kind: "chat", at: at.toISOString() },

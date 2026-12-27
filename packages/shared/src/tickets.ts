@@ -182,7 +182,10 @@ export const TICKET_REOPEN_DAYS = 7;
 export const TICKET_REPEAT_DAYS = 7;
 
 /** قبل أن تغيّرها الإدارة من شاشة الإعدادات */
-export const INITIAL_URGENT_WORDS = ["تهديد", "سلاح", "حادث", "سرقة", "حريق", "ابتزاز"] as const;
+export const INITIAL_URGENT_WORDS = [
+  ...["تهديد", "هدد", "يهدد", "سلاح", "سكين", "مسدس", "ضرب"],
+  ...["حادث", "سرقة", "حريق", "ابتزاز", "مخترق", "اختراق"],
+] as const;
 
 const plain = (text: string): string =>
   text

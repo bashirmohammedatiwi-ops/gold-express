@@ -15,7 +15,7 @@ import {
   PERSONAL_TOPICS,
   TICKET_TOPICS,
 } from "@dahab/shared";
-import { and, asc, eq, gt, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, ne, notInArray, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
 import { assistantChanges, shipments, ticketReadings, tickets } from "../../db/schema/index.ts";
 import { isModuleOnAt } from "../../lib/switches.ts";
@@ -33,12 +33,13 @@ import { isAutomatic } from "./reply-trials.ts";
 const AT_ONCE = 10;
 const COMPANY = 0;
 
-/** ما لا يُرسل إلى مزود أصلاً: شكوى على مدير، وخطر على شخص، وحساب مخترق */
+/** ما لا يُرسل إلى مزود أصلاً: شكوى على مدير، وخطر على شخص، وحساب مخترق، وكل طارئ */
 const WAITING = and(
   eq(tickets.status, "open"),
   isNull(tickets.closedAt),
   eq(tickets.isPrivate, false),
   notInArray(tickets.topic, [...PERSONAL_TOPICS]),
+  ne(tickets.priority, "emergency"),
   isNull(tickets.repliedAt),
   gt(tickets.openedAt, sql`now() - make_interval(mins => ${ASSISTANT_READ_MINUTES})`),
   sql`not exists (select 1 from ${ticketReadings} where ${ticketReadings.ticketId} = ${tickets.id})`,
@@ -135,7 +136,10 @@ async function use(tx: Tx, id: number, raw: RawReading): Promise<void> {
     return;
   }
   if (!isForPerson && raw.path === "change" && isInApp && (await propose(tx, ticket, raw))) return;
-  if (reply && isInApp && (await isAutomatic(tx, ticket.topic))) await send(tx, ticket, reply);
+  const isUsual = !isAbove(ticket.priority, "normal");
+  if (reply && isInApp && isUsual && (await isAutomatic(tx, ticket.topic))) {
+    await send(tx, ticket, reply);
+  }
 }
 
 /** العاجل ليس سؤالاً، ويراه موظف */

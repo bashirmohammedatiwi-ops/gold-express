@@ -90,6 +90,8 @@ export const assistantMessages = pgTable(
     isMine: boolean("is_mine").notNull(),
     text: text("text").notNull(),
     facts: jsonb("facts").$type<AssistantFact[]>().notNull().default([]),
+    /** فشل جوابها، فلا تظهر له. تبقى لتُحسب من رسائل يومه، فالمزود يحسبها أيضاً */
+    isUnanswered: boolean("is_unanswered").notNull().default(false),
     at: instant("at").notNull().defaultNow(),
   },
   (t) => [

@@ -589,6 +589,26 @@ describe("البحث والهاتف والملصق", () => {
     expect(log[0]).toMatchObject({ action: "shipment.phone_revealed", entityLabel: number });
   });
 
+  test("شحنة صارت في إقليم آخر: كشفها في سجل إقليم من كشفه أو فرعه", async () => {
+    const { number } = await create();
+    await w.owner.query("update shipments set current_branch_id = $2 where number = $1", [
+      ...[number, w.mosul.id],
+    ]);
+    const region = { regionId: w.south.id };
+    const manager = await w.signIn(await w.addPerson("region_manager", "region", region));
+    await ok(manager, "POST", `/api/shipments/${number}/phones`);
+    await ok(najafOps, "POST", `/api/shipments/${number}/phones`);
+    const { rows } = await w.owner.query(
+      `select region_id, branch_id from audit_log
+       where action = 'shipment.phone_revealed' and entity_id = $1 order by id`,
+      [number],
+    );
+    expect(rows).toEqual([
+      { region_id: w.south.id, branch_id: null },
+      { region_id: null, branch_id: w.najaf.id },
+    ]);
+  });
+
   test("القائمة على دفعات بلا تكرار", async () => {
     const earlier = await find(mosulManager, `merchantId=${mosulShop}`);
     await Promise.all(

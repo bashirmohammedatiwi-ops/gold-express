@@ -78,7 +78,7 @@ export class AssistantChatService {
     if (started) {
       const answer = await this.#answer(member, body, started.said).catch(async (error) => {
         this.#services.onError(error);
-        await this.#forget(member, started.messageId);
+        await this.#giveUp(member, started.messageId);
         throw unavailable();
       });
       await this.#db.asMember(member, (tx) => save(tx, member, started.chatId, answer));
@@ -112,7 +112,7 @@ export class AssistantChatService {
       const latest = await tx
         .select({ isMine: assistantMessages.isMine, text: assistantMessages.text })
         .from(assistantMessages)
-        .where(eq(assistantMessages.chatId, chatId))
+        .where(shownIn(chatId))
         .orderBy(desc(assistantMessages.id))
         .limit(MOST_REMEMBERED);
       return { chatId, messageId: mine.id, said: startingWithHim(latest.reverse()) };
@@ -162,10 +162,13 @@ export class AssistantChatService {
     }
   }
 
-  /** لم يُجب عنها، فيعيد إرسالها أو يكتبها في النموذج */
-  async #forget(member: Member, messageId: number): Promise<void> {
+  /** لم يُجب عنها، فيعيد إرسالها بالرقم نفسه أو يكتبها في النموذج */
+  async #giveUp(member: Member, messageId: number): Promise<void> {
     await this.#db.asMember(member, (tx) =>
-      tx.delete(assistantMessages).where(eq(assistantMessages.id, messageId)),
+      tx
+        .update(assistantMessages)
+        .set({ isUnanswered: true, requestId: null })
+        .where(eq(assistantMessages.id, messageId)),
     );
   }
 }
@@ -182,6 +185,9 @@ export async function forgetOldChats(db: Db): Promise<void> {
 /** النموذج يقبل محادثة أولها كلام التاجر */
 const startingWithHim = (said: Said[]): Said[] =>
   said.slice(said.findIndex(({ isMine }) => isMine));
+
+const shownIn = (chatId: number) =>
+  and(eq(assistantMessages.chatId, chatId), eq(assistantMessages.isUnanswered, false));
 
 async function currentChat(tx: Tx, member: Member) {
   const [chat] = await tx
@@ -220,7 +226,7 @@ async function messagesOf(tx: Tx, chatId: number): Promise<AssistantChat["messag
   const rows = await tx
     .select()
     .from(assistantMessages)
-    .where(eq(assistantMessages.chatId, chatId))
+    .where(shownIn(chatId))
     .orderBy(asc(assistantMessages.id));
   const ids = rows.map(({ id }) => id);
   const prepared =
