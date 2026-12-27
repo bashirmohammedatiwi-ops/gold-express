@@ -32,6 +32,7 @@ void main() {
       'method': 'at_branch',
       'receivers': ['علي حسن'],
       'heldUntil': null,
+      'waiting': null,
     },
   };
   final paused = payout(over: {'ownerBy': '2026-12-28T15:00:00Z', 'mayConfirm': true});
@@ -208,11 +209,11 @@ void main() {
     final server = FakeServer({
       'GET /me': (_) => me(),
       'GET /rules': (_) => {'allowOpen': true, 'allowPartial': true, 'minPercent': null},
-      'POST /owner-code': (_) => {'ok': true},
       'PUT /payout-destination': (_) => {
         'method': 'at_branch',
         'receivers': ['علي حسن'],
         'heldUntil': '2026-12-27T09:00:00Z',
+        'waiting': null,
       },
     });
     await open(tester, server);
@@ -224,9 +225,9 @@ void main() {
     await tester.enterText(find.byType(TextField), 'علي حسن');
     await tester.pumpAndSettle();
     await tap(tester, 'احفظ');
-    expect(find.text('سيتغير من يستلم مالك'), findsOneWidget);
+    expect(find.textContaining('سيتغير من يستلم مالك'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, '123456');
-    await tap(tester, 'أوافق');
+    await tester.pumpAndSettle();
     expect(server.lastTo('PUT /payout-destination'), {
       'method': 'at_branch',
       'receivers': ['علي حسن'],

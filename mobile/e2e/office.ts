@@ -75,6 +75,13 @@ export class Desk {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   }
+  async sendImage(path: string, image: Buffer): Promise<void> {
+    const response = await this.#request.post(`${API}${path}`, {
+      headers: { "content-type": "image/jpeg" },
+      data: image,
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+  }
   async sendPhoto(id: string, number: string): Promise<void> {
     const response = await this.#request.put(`${API}/courier-app/photos/${id}`, {
       params: { number, takenAt: new Date().toISOString() },

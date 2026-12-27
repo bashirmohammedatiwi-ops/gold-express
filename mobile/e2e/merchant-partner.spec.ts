@@ -7,9 +7,8 @@ test("منصة تطلب العمل باسم تاجر: يوافق برمز من �
   await owner.sees("شريك يطلب العمل باسمك");
   await owner.shot("partner-ask");
   await owner.tap("أوافق");
-  await owner.write("الرمز الذي وصل هاتفك الآن", await owner.nextCode());
   await owner.shot("partner-code");
-  await owner.tap("أوافق");
+  await owner.writeToNext("رمز التأكيد", await owner.nextCode());
   await expect(owner.page.getByText("شريك يطلب العمل باسمك")).toHaveCount(0);
 
   await owner.tap("حسابي");

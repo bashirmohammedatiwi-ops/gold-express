@@ -315,9 +315,9 @@ void main() {
     await tap(tester, 'التعويضات');
     await tap(tester, 'مريم حسن');
     expect(find.text('أقبل 180,000'), findsOneWidget);
-    await tester.tap(find.byTooltip('رجوع').last);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('رجوع').last);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tap(tester, 'شحنة');
     await tap(tester, 'مريم حسن');

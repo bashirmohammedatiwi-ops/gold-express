@@ -78,7 +78,7 @@ void main() {
     isOver = true;
     await tester.pump(const Duration(seconds: 11));
     await tester.pumpAndSettle();
-    expect(find.text('أهلاً بك'), findsOneWidget);
+    expect(find.text('قائمة يومك، زبوناً بعد زبون.'), findsOneWidget);
     await enter(tester);
     expect(phone.results.last['number'], 'DX-1');
     expect(phone.countTo('POST /courier-app/results'), 2);
@@ -97,6 +97,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('1 لم تصل السيرفر بعد'), findsOneWidget);
     await press(tester, 'خروج');
-    expect(find.text('أهلاً بك'), findsOneWidget);
+    expect(find.text('قائمة يومك، زبوناً بعد زبون.'), findsOneWidget);
   });
 }

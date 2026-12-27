@@ -18,6 +18,10 @@ class MerchantApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => KeptSender(
-    child: DahabApp(title: 'ذهب اكسبرس للتجار', router: ref.watch(routerProvider)),
+    child: DahabApp(
+      title: 'ذهب اكسبرس للتجار',
+      look: Look.route,
+      router: ref.watch(routerProvider),
+    ),
   );
 }

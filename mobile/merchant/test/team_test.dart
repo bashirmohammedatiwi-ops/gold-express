@@ -55,11 +55,10 @@ void main() {
     final server = FakeServer({
       'GET /me': (_) => me(),
       'GET /team': (_) => team([member()]),
-      'POST /owner-code': (_) => {'ok': true},
       'POST /team': (body) => switch (body['code']) {
         null => const Refusal(409, 'code_needed', 'يحتاج رمزاً'),
         '111111' => const Refusal(422, 'invalid', 'خطأ', {'code': 'الرمز غير صحيح'}),
-        _ => {'id': 8},
+        _ => {'id': 8, 'temporaryPassword': null},
       },
     });
     await openTeam(tester, server);
@@ -67,10 +66,10 @@ void main() {
     await tap(tester, 'محاسب');
     await tap(tester, 'أضف هدى');
     await tester.enterText(find.byType(TextField), '111111');
-    await tap(tester, 'أوافق');
+    await tester.pumpAndSettle();
     expect(find.text('الرمز غير صحيح'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '222222');
-    await tap(tester, 'أوافق');
+    await tester.pumpAndSettle();
     expect(find.text('الدعوة تنتظر هدى'), findsOneWidget);
   });
 
@@ -171,7 +170,6 @@ void main() {
     final server = FakeServer({
       'GET /me': (_) => isMoved ? const Refusal(401, 'unauthenticated', 'انتهت الجلسة') : me(),
       'POST /owner-phone/code': (_) => {'ok': true},
-      'POST /owner-code': (_) => {'ok': true},
       'PUT /owner-phone': (body) {
         if (body['newCode'] != '222222') {
           return const Refusal(422, 'invalid', 'خطأ', {'newCode': 'الرمز غير صحيح'});
@@ -191,7 +189,7 @@ void main() {
       await tester.enterText(find.byType(TextField), newCode);
       await tap(tester, 'التالي');
       await tester.enterText(find.byType(TextField).last, '333333');
-      await tap(tester, 'أوافق');
+      await tester.pumpAndSettle();
     }
 
     await confirm('111111');

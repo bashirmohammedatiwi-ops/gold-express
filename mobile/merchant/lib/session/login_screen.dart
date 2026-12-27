@@ -2,135 +2,177 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'activation_steps.dart';
+import 'code_step.dart';
+import 'forgot_password.dart';
+import 'lost_app.dart';
 import 'me.dart';
-import 'password_form.dart';
 
-class LoginScreen extends StatefulWidget {
+enum _Step { enter, forgot, password, link, linkCode, linked, code, lostApp }
+
+/// الدخول خطوة بعد خطوة. السيرفر يقول ما بقي: كلمة بدل المؤقتة، أو ربط تطبيق المصادقة، أو رمز
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phone = TextEditingController();
-  bool _isChoosingPassword = false;
+  final _password = TextEditingController();
+  _Step _step = _Step.enter;
+
+  /// آخر ما قاله السيرفر. سر التطبيق يبقى حتى يُكتب أول رمز منه
+  MemberLogin? _left;
 
   @override
   void dispose() {
     _phone.dispose();
-    super.dispose();
-  }
-
-  void _switch() => setState(() => _isChoosingPassword = !_isChoosingPassword);
-
-  @override
-  Widget build(BuildContext context) => _isChoosingPassword
-      ? Welcome(
-          title: 'اختر كلمة سر',
-          text: 'نرسل رمزاً إلى هاتفك المسجل عندنا، ثم تختار كلمتك.',
-          children: [
-            PasswordForm(phone: _phone),
-            AppButton('رجوع إلى الدخول', kind: ButtonKind.quiet, onPressed: _switch),
-          ],
-        )
-      : Welcome(
-          title: 'أهلاً بك',
-          text: 'شحناتك ومالك في مكان واحد.',
-          children: [
-            _LoginForm(phone: _phone),
-            AppButton('أول مرة، أو نسيت كلمة السر', kind: ButtonKind.quiet, onPressed: _switch),
-          ],
-        );
-}
-
-class _LoginForm extends ConsumerStatefulWidget {
-  const _LoginForm({required this.phone});
-  final TextEditingController phone;
-
-  @override
-  ConsumerState<_LoginForm> createState() => _LoginFormState();
-}
-
-class _LoginFormState extends ConsumerState<_LoginForm> with Submitting {
-  final _password = TextEditingController();
-  final _code = TextEditingController();
-
-  /// الجهاز جديد، وصل رمز إلى الهاتف
-  bool _needsCode = false;
-
-  @override
-  void dispose() {
     _password.dispose();
-    _code.dispose();
     super.dispose();
   }
 
-  /// بلا رمز على جهاز جديد يعني: أرسل رمزاً
-  Future<bool> _send({String? code}) => submit(() async {
-    final answer = await ref.read(apiProvider).post('/merchant-app/auth/login', {
-      'phone': widget.phone.text,
-      'password': _password.text,
-      'code': ?code,
-    });
-    if (!mounted) return;
-    if (MemberLogin.fromJson(answer).needsCode) return setState(() => _needsCode = true);
-    ref.invalidate(meProvider);
+  void _go(_Step step) => setState(() => _step = step);
+
+  /// يخرج إلى أول شاشة، ويبقى رقمه مكتوباً
+  void _restart() => setState(() {
+    _password.clear();
+    _left = null;
+    _step = _Step.enter;
   });
 
-  void _enter() => _send(code: _needsCode ? _code.text : null);
-
-  Future<void> _sendAgain() async {
-    _code.clear();
-    if (await _send() && mounted) showToast(context, 'أرسلنا رمزاً جديداً');
+  Future<void> _send({String? code, String? newPassword}) async {
+    final left = MemberLogin.fromJson(
+      await ref.read(apiProvider).post('/merchant-app/auth/login', {
+        'phone': _phone.text,
+        'password': _password.text,
+        'code': ?code,
+        'newPassword': ?newPassword,
+      }),
+    );
+    if (!mounted) return;
+    if (newPassword != null) _password.text = newPassword;
+    if (left.needsPassword) return _next(left, _Step.password);
+    if (left.setup != null) return _next(left, _Step.link);
+    if (left.needsCode) return _next(left, _Step.code);
+    // دخل. من ربط تطبيقه الآن يعرف ما بقي عليه قبل أن يغادر الفرع
+    _step == _Step.linkCode ? _go(_Step.linked) : ref.invalidate(meProvider);
   }
 
-  void _back() => setState(() {
-    _code.clear();
-    failure = null;
-    _needsCode = false;
+  void _next(MemberLogin left, _Step step) => setState(() {
+    _left = left;
+    _step = step;
   });
 
+  void _back() => switch (_step) {
+    _Step.linkCode => _go(_Step.link),
+    _Step.lostApp => _go(_Step.code),
+    _ => _restart(),
+  };
+
   @override
-  Widget build(BuildContext context) => AppCard(
-    spacing: 16,
+  Widget build(BuildContext context) => PopScope(
+    canPop: _step == _Step.enter || _step == _Step.linked,
+    onPopInvokedWithResult: (didPop, _) => didPop ? null : _back(),
+    child: switch (_step) {
+      _Step.enter => _EnterScreen(
+        phone: _phone,
+        password: _password,
+        onSend: _send,
+        onForgot: () => _go(_Step.forgot),
+      ),
+      _Step.forgot => ForgotPassword(phone: _phone, onBack: _back),
+      _Step.password => NewPasswordStep(
+        linksApp: _left!.linksApp,
+        onSave: (password) => _send(newPassword: password),
+        onBack: _back,
+      ),
+      _Step.link => LinkAppStep(_left!.setup!, onLinked: () => _go(_Step.linkCode), onBack: _back),
+      _Step.linkCode => CodeStep(
+        title: 'اكتب الرمز من التطبيق',
+        subtitle: '3 من 3',
+        text: 'الأرقام الستة تحت «ذهب اكسبرس». إذا تغيّرت اكتب الجديدة.',
+        action: 'فعّل',
+        onSend: (code) => _send(code: code),
+        onBack: _back,
+      ),
+      _Step.linked => LinkedStep(onDone: () => ref.invalidate(meProvider)),
+      _Step.code => _codeStep(),
+      _Step.lostApp => LostApp(onBack: _back),
+    },
+  );
+
+  Widget _codeStep() {
+    final isFromApp = _left!.codeFrom == CodeSource.app;
+    return CodeStep(
+      title: 'اكتب الرمز',
+      subtitle: 'هذا الجهاز جديد على حسابك',
+      text: isFromApp
+          ? 'افتح تطبيق المصادقة، واكتب الرمز تحت «ذهب اكسبرس».'
+          : 'أرسلنا رمزاً إلى ${_phone.text}.',
+      action: 'ادخل',
+      onSend: (code) => _send(code: code),
+      onBack: _back,
+      other: isFromApp
+          ? (label: 'ضاع هاتفي، أو حذفت التطبيق', run: () async => _go(_Step.lostApp))
+          : (
+              label: 'أرسل رمزاً جديداً',
+              run: () async {
+                await _send();
+                if (mounted) showToast(context, 'أرسلنا رمزاً جديداً');
+              },
+            ),
+    );
+  }
+}
+
+class _EnterScreen extends StatefulWidget {
+  const _EnterScreen({
+    required this.phone,
+    required this.password,
+    required this.onSend,
+    required this.onForgot,
+  });
+  final TextEditingController phone;
+  final TextEditingController password;
+  final Future<void> Function() onSend;
+  final VoidCallback onForgot;
+
+  @override
+  State<_EnterScreen> createState() => _EnterScreenState();
+}
+
+class _EnterScreenState extends State<_EnterScreen> with Submitting {
+  void _enter() => submit(widget.onSend);
+
+  @override
+  Widget build(BuildContext context) => Welcome(
+    text: 'شحناتك ومالك في مكان واحد.',
+    footer: [
+      AppButton('دخول', kind: ButtonKind.gold, isBusy: isBusy, onPressed: _enter),
+      AppButton('أول مرة، أو نسيت كلمة السر', kind: ButtonKind.plain, onPressed: widget.onForgot),
+    ],
     children: [
-      if (_needsCode) ...[
-        Notice('هذا جهاز جديد. أرسلنا رمزاً إلى ${widget.phone.text}.'),
-        AppField(
-          'الرمز',
-          controller: _code,
-          kind: FieldKind.code,
-          autofocus: true,
-          error: errorOf('code'),
-          onSubmitted: _enter,
-        ),
-      ] else ...[
-        AppField(
-          'رقم الموبايل',
-          controller: widget.phone,
-          kind: FieldKind.phone,
-          error: errorOf('phone'),
-        ),
-        AppField(
-          'كلمة السر',
-          controller: _password,
-          kind: FieldKind.password,
-          error: errorOf('password'),
-          onSubmitted: _enter,
-        ),
-      ],
-      ?failureNotice,
-      AppButton(_needsCode ? 'تأكيد' : 'دخول', isBusy: isBusy, onPressed: _enter),
-      if (_needsCode) ...[
-        AppButton(
-          'أرسل رمزاً جديداً',
-          kind: ButtonKind.quiet,
-          isBusy: isBusy,
-          onPressed: _sendAgain,
-        ),
-        AppButton('رجوع', kind: ButtonKind.quiet, onPressed: _back),
-      ],
+      AppCard(
+        spacing: 16,
+        children: [
+          AppField(
+            'رقم الموبايل',
+            controller: widget.phone,
+            kind: FieldKind.phone,
+            error: errorOf('phone'),
+          ),
+          AppField(
+            'كلمة السر',
+            controller: widget.password,
+            kind: FieldKind.password,
+            error: errorOf('password'),
+            onSubmitted: _enter,
+          ),
+          ?failureNotice,
+        ],
+      ),
     ],
   );
 }

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
-/// أين نحن من خطوات قليلة، في الرأس الأزرق
+/// أين نحن من خطوات قليلة، في الرأس الأزرق. من كبّر خطه يرى اسم خطوته وحدها
 class StepsLine extends StatelessWidget {
   const StepsLine(this.names, {super.key, required this.at});
   final List<String> names;
@@ -20,16 +20,14 @@ class StepsLine extends StatelessWidget {
         for (final (index, name) in names.indexed) ...[
           if (index > 0) Expanded(child: _Path(isPast: index <= at)),
           _Diamond(isPast: index < at, isNow: index == at),
-          Flexible(
-            flex: 0,
-            child: Text(
+          if (index == at || MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+            Text(
               name,
               style: Texts.small.copyWith(
                 color: index <= at ? Palette.onHero : Palette.onHeroMuted,
                 fontWeight: index == at ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
-          ),
         ],
       ],
     ),

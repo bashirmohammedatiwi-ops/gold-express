@@ -7,6 +7,7 @@ mkdirSync("test-results", { recursive: true });
 /** التطبيق نفسه في متصفح بحجم هاتف، أمام سيرفر حقيقي ببيانات وهمية */
 export default defineConfig({
   testMatch: "*.spec.ts",
+  testIgnore: "without-messages/*",
   workers: 1,
   timeout: 60_000,
   // مجلد آخر، حتى لا يمسح Playwright سجل الرسائل عند بدايته

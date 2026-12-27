@@ -1,62 +1,53 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'ground.dart';
+import 'screen_parts.dart';
 import 'theme.dart';
 
-/// شكل شاشات ما قبل الدخول: الاسم فوق الأزرق، والعمل في بطاقة
+/// أول شاشة قبل الدخول: اسمنا على الأزرق، وتحته العمل في بطاقة، وزره أسفل الشاشة
 class Welcome extends StatelessWidget {
-  const Welcome({super.key, required this.title, required this.text, required this.children});
-  final String title;
+  const Welcome({super.key, required this.text, required this.children, this.footer = const []});
   final String text;
   final List<Widget> children;
+  final List<Widget> footer;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SingleChildScrollView(
-      child: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            color: context.palette.hero,
-            padding: EdgeInsets.fromLTRB(24, 44 + MediaQuery.paddingOf(context).top, 24, 78),
-            child: Column(
-              children: [
-                Image.asset(
-                  'images/wordmark-white.png',
-                  package: 'dahab_kit',
-                  height: 38,
-                  semanticLabel: 'ذهب اكسبرس',
-                ),
-                const SizedBox(height: 30),
-                Semantics(
-                  header: true,
-                  child: Text(title, style: Texts.title.copyWith(color: Palette.onHero)),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: Texts.body.copyWith(color: Palette.onHeroMuted),
-                ),
-              ],
-            ),
-          ),
-          Transform.translate(
-            offset: const Offset(0, -46),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 14,
-                    children: children,
+    backgroundColor: context.palette.hero,
+    bottomNavigationBar: footer.isEmpty ? null : ScreenFooter(footer, isBlue: true),
+    body: SafeArea(
+      bottom: false,
+      child: SingleChildScrollView(
+        child: ReadingColumn(
+          padding: const EdgeInsets.fromLTRB(16, 64, 16, 24),
+          child: Ground(
+            isBlue: true,
+            child: AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Image.asset(
+                      'images/wordmark-white.png',
+                      package: 'dahab_kit',
+                      height: 44,
+                      semanticLabel: 'ذهب اكسبرس',
+                    ),
                   ),
-                ),
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: Texts.body.copyWith(fontSize: 18, color: Palette.onHeroMuted),
+                  ),
+                  const SizedBox(height: 12),
+                  ...children,
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     ),
   );

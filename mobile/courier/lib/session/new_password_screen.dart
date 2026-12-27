@@ -30,33 +30,31 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> with Subm
   );
 
   @override
-  Widget build(BuildContext context) => Welcome(
+  Widget build(BuildContext context) => AppScreen(
     title: 'اختر كلمة سر لك',
-    text: 'الكلمة التي أعطاها المدير مؤقتة.',
-    children: [
-      AppCard(
-        spacing: 16,
-        children: [
-          AppField(
-            'الكلمة المؤقتة',
-            controller: _current,
-            kind: FieldKind.password,
-            error: errorOf('currentPassword'),
-          ),
-          AppField(
-            'كلمة السر الجديدة',
-            controller: _next,
-            kind: FieldKind.password,
-            isNew: true,
-            hint: '$passwordMin أحرف على الأقل',
-            error: errorOf('newPassword'),
-            onSubmitted: _save,
-          ),
-          ?failureNotice,
-          AppButton('احفظ وابدأ', isBusy: isBusy, onPressed: _save),
-        ],
-      ),
+    subtitle: 'الكلمة التي أعطاها المدير مؤقتة',
+    startsWithCard: false,
+    footer: [
+      AppButton('احفظ وابدأ', isBusy: isBusy, onPressed: _save),
       const SignOutButton(),
+    ],
+    children: [
+      AppField(
+        'الكلمة المؤقتة',
+        controller: _current,
+        kind: FieldKind.password,
+        error: errorOf('currentPassword'),
+      ),
+      AppField(
+        'كلمة السر الجديدة',
+        controller: _next,
+        kind: FieldKind.password,
+        isNew: true,
+        hint: '$passwordMin أحرف على الأقل',
+        error: errorOf('newPassword'),
+        onSubmitted: _save,
+      ),
+      ?failureNotice,
     ],
   );
 }

@@ -787,6 +787,15 @@ enum AmountKind {
   static AmountKind of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum CodeSource {
+  message('message'),
+  app('app'),
+  unknown('');
+  const CodeSource(this.code);
+  final String code;
+  static CodeSource of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum AmountStatus {
   waiting('waiting'),
   approved('approved'),
@@ -825,15 +834,6 @@ class ErrorBody {
   final List<ParcelChoice>? choices;
 }
 
-enum MemberLoginCodeFrom {
-  message('message'),
-  app('app'),
-  unknown('');
-  const MemberLoginCodeFrom(this.code);
-  final String code;
-  static MemberLoginCodeFrom of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
-}
-
 class MemberLoginSetup {
   const MemberLoginSetup({required this.secret, required this.uri});
   factory MemberLoginSetup.fromJson(Map<String, dynamic> json) => MemberLoginSetup(
@@ -848,13 +848,13 @@ class MemberLogin {
   const MemberLogin({required this.needsCode, required this.codeFrom, required this.needsPassword, required this.linksApp, required this.setup});
   factory MemberLogin.fromJson(Map<String, dynamic> json) => MemberLogin(
     needsCode: json['needsCode'] as bool,
-    codeFrom: MemberLoginCodeFrom.of(json['codeFrom'] as String),
+    codeFrom: CodeSource.of(json['codeFrom'] as String),
     needsPassword: json['needsPassword'] as bool,
     linksApp: json['linksApp'] as bool,
     setup: json['setup'] == null ? null : MemberLoginSetup.fromJson(json['setup'] as Map<String, dynamic>),
   );
   final bool needsCode;
-  final MemberLoginCodeFrom codeFrom;
+  final CodeSource codeFrom;
   final bool needsPassword;
   final bool linksApp;
   final MemberLoginSetup? setup;
@@ -863,9 +863,19 @@ class MemberLogin {
 class CodeFrom {
   const CodeFrom({required this.from});
   factory CodeFrom.fromJson(Map<String, dynamic> json) => CodeFrom(
-    from: MemberLoginCodeFrom.of(json['from'] as String),
+    from: CodeSource.of(json['from'] as String),
   );
-  final MemberLoginCodeFrom from;
+  final CodeSource from;
+}
+
+class OwnerCodeSent {
+  const OwnerCodeSent({required this.from, required this.tail});
+  factory OwnerCodeSent.fromJson(Map<String, dynamic> json) => OwnerCodeSent(
+    from: CodeSource.of(json['from'] as String),
+    tail: json['tail'] as String,
+  );
+  final CodeSource from;
+  final String tail;
 }
 
 class OwnActivationPageNow {
@@ -1047,12 +1057,12 @@ class Team {
     members: [for (final one in json['members'] as List<dynamic>) TeamMember.fromJson(one as Map<String, dynamic>)],
     jobs: [for (final one in json['jobs'] as List<dynamic>) MemberJob.of(one as String)],
     stores: [for (final one in json['stores'] as List<dynamic>) MemberStore.fromJson(one as Map<String, dynamic>)],
-    codeFrom: MemberLoginCodeFrom.of(json['codeFrom'] as String),
+    codeFrom: CodeSource.of(json['codeFrom'] as String),
   );
   final List<TeamMember> members;
   final List<MemberJob> jobs;
   final List<MemberStore> stores;
-  final MemberLoginCodeFrom codeFrom;
+  final CodeSource codeFrom;
 }
 
 class TeamLog {

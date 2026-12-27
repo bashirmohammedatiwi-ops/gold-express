@@ -40,6 +40,8 @@ class _NewKeyScreenState extends ConsumerState<NewKeyScreen> with Submitting {
     super.dispose();
   }
 
+  /// الرسائل مغلقة
+  bool get _isLiveClosed => ref.watch(keysProvider).value?.canGoLive == false;
   bool get _isLive => _mode == KeyMode.live;
 
   /// الشحنة التجريبية لا تدخل كشفاً ولا يُطلب فيها مبلغ آخر
@@ -127,23 +129,26 @@ class _NewKeyScreenState extends ConsumerState<NewKeyScreen> with Submitting {
           hint: 'مثل: متجر الموقع',
           onChanged: (_) => setState(() => failure = null),
         ),
-        Row(
-          spacing: 12,
-          children: [
-            for (final (mode, icon) in const [
-              (KeyMode.test, LucideIcons.flaskConical),
-              (KeyMode.live, LucideIcons.zap),
-            ])
-              Expanded(
-                child: BigChoice(
-                  mode.label,
-                  icon: icon,
-                  isChosen: _mode == mode,
-                  onTap: () => _choose(mode: mode),
+        if (_isLiveClosed)
+          const Notice('الآن مفاتيح تجريبية فقط. الحقيقي يُفتح عندما تصل رموزنا إلى هاتفك.')
+        else
+          Row(
+            spacing: 12,
+            children: [
+              for (final (mode, icon) in const [
+                (KeyMode.test, LucideIcons.flaskConical),
+                (KeyMode.live, LucideIcons.zap),
+              ])
+                Expanded(
+                  child: BigChoice(
+                    mode.label,
+                    icon: icon,
+                    isChosen: _mode == mode,
+                    onTap: () => _choose(mode: mode),
+                  ),
                 ),
-              ),
-          ],
-        ),
+            ],
+          ),
         Text(
           _isLive
               ? 'ينشئ شحنات يستلمها المندوب. نرسل رمزاً إلى هاتفك قبل إنشائه.'

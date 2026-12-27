@@ -56,6 +56,11 @@ class MoneyScreen extends ConsumerWidget {
                   'تغيّرت جهة الاستلام أو رقم الحساب، فلا يخرج مال قبل ${formatMoment(until)}.',
                   tone: Tone.warn,
                 ),
+              if (money.destination.waiting != null)
+                const Notice(
+                  'مستلم جديد ينتظر موافقتنا، فلا يخرج مال حتى نتصل بك على رقم عقدك.',
+                  tone: Tone.warn,
+                ),
               if (money.payeeName case final payee?)
                 Notice('يستلم مالك $payee مع مال تجاره، ويدفعه لك هو.'),
               _Rest(money),
@@ -80,24 +85,26 @@ class _Available extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final OwnMoney(:available, :minimum, :open) = money;
+    final OwnMoney(:available, :minimum, :open, :destination, :payeeName) = money;
+    // له شريك يستلم عنه، أو طلب مفتوح، أو مستلم لم نوافق عليه بعد
+    final mayAsk = payeeName == null && open == null && destination.waiting == null;
     // الحساب المتوقف يأخذ ما بقي له مهما قلّ
     final now = ref.watch(nowProvider);
     final isEnough = available >= minimum || !now.isMerchantActive;
     // الموظف يطلبه لمن سجله صاحب الحساب، ولا يستلمه هو
-    final hasReceiver = now.job == MemberJob.owner || money.destination.receivers.isNotEmpty;
+    final hasReceiver = now.job == MemberJob.owner || destination.receivers.isNotEmpty;
     final muted = Texts.body.copyWith(color: Palette.onHeroMuted);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
         AvailableAmount(money),
-        if (money.payeeName == null && open == null && available > 0 && !hasReceiver)
+        if (mayAsk && available > 0 && !hasReceiver)
           Text(
             'لم يُسجل من يستلم المال بعد. اطلب من صاحب الحساب أن يسجله من «قواعد متجري».',
             style: muted,
           )
-        else if (money.payeeName == null && open == null && available > 0)
+        else if (mayAsk && available > 0)
           isEnough
               ? AppButton(
                   'اطلبها',

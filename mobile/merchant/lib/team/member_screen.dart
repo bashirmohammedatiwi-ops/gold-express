@@ -10,6 +10,7 @@ import 'discount_limits.dart';
 import 'owner_code.dart';
 import 'team_data.dart';
 import 'team_screen.dart';
+import 'temporary_password.dart';
 import 'work_text.dart';
 
 /// ملف موظف: حاله، وعمله، وما فُتح له. الصلاحيات مطوية لأن العمل الجاهز يكفي أغلب التجار
@@ -47,6 +48,7 @@ class _MemberFile extends ConsumerStatefulWidget {
 
 class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
   TeamMember get _member => widget.member;
+  bool get _isGiven => widget.team.codeFrom == CodeSource.app;
   String get _first => firstName(_member.fullName);
 
   /// عمله كما هو الآن، وما يتغير منه يوضع فوقه
@@ -81,6 +83,22 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
       () => ref.read(apiProvider).post('/merchant-app/team/${_member.id}/$path'),
     );
     if (isDone) _done(said);
+  }
+
+  /// والرسائل مغلقة: كلمة جديدة لمن نسي كلمته أو لم يدخل بعد
+  Future<void> _givePassword() async {
+    late String password;
+    final isGiven = await submit(() async {
+      final given = await ref.read(apiProvider).post('/merchant-app/team/${_member.id}/password');
+      password = given['temporaryPassword'] as String;
+    });
+    if (!isGiven || !mounted) return;
+    ref.invalidate(teamProvider);
+    await showSheet<void>(
+      context,
+      title: 'كلمة $_first المؤقتة',
+      child: TemporaryPassword(password, name: _first),
+    );
   }
 
   void _done(String said) {
@@ -170,7 +188,7 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
           LineRow(
             title: state,
             mark: Dot(tone),
-            aside: isWaiting
+            aside: isWaiting && !_isGiven
                 ? AppButton(
                     'أعد الدعوة',
                     kind: ButtonKind.quiet,
@@ -194,6 +212,12 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
                 onTap: _pickStores,
               ),
           ],
+          if (_isGiven && !isStopped)
+            LineRow(
+              title: 'أعطه كلمة جديدة',
+              note: isWaiting ? 'ومعها دعوة ليوم آخر' : 'إذا نسي كلمته. ويخرج من أجهزته',
+              onTap: isBusy ? null : _givePassword,
+            ),
           if (isOwner)
             LineRow(title: 'ما فعله', onTap: () => context.go('/account/team/${_member.id}/log')),
         ]),

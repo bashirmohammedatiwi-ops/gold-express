@@ -22,6 +22,7 @@ export 'src/ui/button.dart';
 export 'src/ui/card.dart';
 export 'src/ui/choice.dart';
 export 'src/ui/choice_tile.dart';
+export 'src/ui/code_field.dart';
 export 'src/ui/count_card.dart';
 export 'src/ui/countdown.dart';
 export 'src/ui/day.dart';

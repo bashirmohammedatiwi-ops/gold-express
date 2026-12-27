@@ -32,12 +32,11 @@ class Gate extends ConsumerWidget {
         child: child,
       ),
       StaffMe(stage: SignInStage.changePassword) => const NewPasswordScreen(),
-      _ => const Welcome(
+      _ => const AppScreen(
         title: 'هذا الحساب ليس لمندوب',
-        text: 'عمله في لوحة التحكم.',
-        children: [
-          AppCard(children: [SignOutButton()]),
-        ],
+        subtitle: 'عمله في لوحة التحكم',
+        isBlue: true,
+        children: [SignOutButton()],
       ),
     };
   }

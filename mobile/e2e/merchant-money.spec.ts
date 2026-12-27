@@ -51,8 +51,7 @@ test("صاحب الحساب يسجل من يستلم ماله برمز، فيت�
   await owner.write("اسم من يستلم، كما في هويته", "علي حسن");
   await owner.shot("destination");
   await owner.tap("احفظ");
-  await owner.write("الرمز الذي وصل هاتفك الآن", await owner.nextCode());
-  await owner.tap("أوافق");
+  await owner.writeToNext("رمز التأكيد", await owner.nextCode());
   await owner.sees(/باسم علي حسن/);
   await owner.back();
   await owner.tap("مالي");

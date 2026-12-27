@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'choices.dart';
 import 'owner_code.dart';
 import 'team_data.dart';
+import 'temporary_password.dart';
 import 'work_text.dart';
 
 enum _Step { person, job, stores, review, sent }
@@ -24,6 +25,9 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
   _Step _step = _Step.person;
   MemberJob? _job;
   Set<int> _stores = {};
+
+  /// غائبة والرسائل تعمل: يختار كلمته برمز يصله
+  String? _password;
 
   @override
   void dispose() {
@@ -59,12 +63,15 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
         context,
         ref,
         why: 'تضيف $_first: ${_job!.label}',
-        save: (code) => ref.read(apiProvider).post('/merchant-app/team', {
-          'fullName': _name.text,
-          'phone': _phone.text,
-          ...workBody(job: _job!, storeIds: _stores),
-          'code': ?code,
-        }),
+        save: (code) async {
+          final added = await ref.read(apiProvider).post('/merchant-app/team', {
+            'fullName': _name.text,
+            'phone': _phone.text,
+            ...workBody(job: _job!, storeIds: _stores),
+            'code': ?code,
+          });
+          _password = added['temporaryPassword'] as String?;
+        },
       );
     });
     if (!mounted) return;
@@ -86,6 +93,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
     _name.clear();
     _phone.clear();
     _job = null;
+    _password = null;
     _stores = {};
     _step = _Step.person;
   });
@@ -191,10 +199,13 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
         tone: CardTone.good,
         children: [
           Text('الدعوة تنتظر $_first', style: Texts.title),
-          Text(
-            'يفتح التطبيق ويدخل برقمه ${_phone.text}، فيصله رمز ويختار كلمة سره بنفسه. '
-            'الدعوة صالحة $inviteHours ساعة.',
-          ),
+          if (_password case final password?)
+            TemporaryPassword(password, name: _first)
+          else
+            Text(
+              'يفتح التطبيق ويدخل برقمه ${_phone.text}، فيصله رمز ويختار كلمة سره بنفسه. '
+              'الدعوة صالحة $inviteHours ساعة.',
+            ),
         ],
       ),
     ],

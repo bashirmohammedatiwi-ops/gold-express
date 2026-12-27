@@ -37,7 +37,7 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   // ينتظر مهلة التراجع مرات
   test.setTimeout(120_000);
   const courier = await Phone.open(browser, COURIER, COURIER_APP);
-  await courier.sees("أهلاً بك");
+  await courier.sees("قائمة يومك، زبوناً بعد زبون.");
   await courier.shot("courier-sign-in");
   await courier.enter();
   await courier.sees("عندك اليوم");

@@ -18,7 +18,7 @@ void main() {
       'GET /me': (_) => isIn ? me() : _signedOut,
       'POST /auth/login': (body) {
         isIn = body['code'] == '123456';
-        return {'needsCode': !isIn};
+        return login(needsCode: !isIn);
       },
     });
     await tester.pumpWidget(server.app);
@@ -27,9 +27,8 @@ void main() {
     await tester.enterText(field('كلمة السر'), 'my-secret-word');
     await tester.tap(find.text('دخول'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('هذا جهاز جديد'), findsOneWidget);
-    await tester.enterText(field('الرمز'), '123456');
-    await tester.tap(find.text('تأكيد'));
+    expect(find.text('هذا الجهاز جديد على حسابك'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '123456');
     await tester.pumpAndSettle();
     expect(find.text('تحتاجك'), findsOneWidget);
     expect(server.lastTo('POST /auth/login')['phone'], '07700000001');
@@ -39,7 +38,7 @@ void main() {
     final server = FakeServer({
       'GET /me': (_) => _signedOut,
       'POST /auth/login': (body) => body['code'] == null
-          ? {'needsCode': true}
+          ? login(needsCode: true)
           : const Refusal(422, 'invalid', 'راجع الحقول', {'code': 'الرمز غير صحيح'}),
     });
     await tester.pumpWidget(server.app);
@@ -48,16 +47,14 @@ void main() {
     await tester.enterText(field('كلمة السر'), 'my-secret-word');
     await tester.tap(find.text('دخول'));
     await tester.pumpAndSettle();
-    await tester.enterText(field('الرمز'), '111111');
-    await tester.tap(find.text('تأكيد'));
+    await tester.enterText(find.byType(TextField), '111111');
     await tester.pumpAndSettle();
     expect(find.text('الرمز غير صحيح'), findsOneWidget);
     await tester.tap(find.text('أرسل رمزاً جديداً'));
     await tester.pumpAndSettle();
     expect(server.lastTo('POST /auth/login').containsKey('code'), false);
     expect(find.text('الرمز غير صحيح'), findsNothing);
-    await tester.ensureVisible(find.text('رجوع'));
-    await tester.tap(find.text('رجوع'));
+    await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
     expect(find.text('07700000001'), findsOneWidget);
   });
@@ -121,6 +118,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('فريقي'));
     await tester.pumpAndSettle();
-    expect(find.text('أهلاً بك'), findsOneWidget);
+    expect(find.text('شحناتك ومالك في مكان واحد.'), findsOneWidget);
   });
 }

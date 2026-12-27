@@ -26,8 +26,8 @@ class _ChangeEditorState extends ConsumerState<ChangeEditor> with Submitting, As
   final _code = TextEditingController();
   String? _day;
 
-  /// آخر رقمين من الهاتف الذي وصله الرمز. null قبل إرساله
-  String? _tail;
+  /// من أين الرمز، وآخر رقمين من الهاتف الذي وصله. null قبل طلبه
+  OwnerCodeSent? _sent;
 
   bool get _needsCode => widget.option.way == ChangeWay.ownerCode;
 
@@ -40,11 +40,11 @@ class _ChangeEditorState extends ConsumerState<ChangeEditor> with Submitting, As
 
   Future<void> _sendCode() async {
     final path = '/merchant-app/shipments/${widget.shipment.number}/change-code';
-    late CodeSent sent;
+    late OwnerCodeSent sent;
     final isSent = await submit(
-      () async => sent = CodeSent.fromJson(await ref.read(apiProvider).post(path)),
+      () async => sent = OwnerCodeSent.fromJson(await ref.read(apiProvider).post(path)),
     );
-    if (isSent && mounted) setState(() => _tail = sent.tail);
+    if (isSent && mounted) setState(() => _sent = sent);
   }
 
   Future<void> _save({bool toStaff = false}) async {
@@ -121,17 +121,19 @@ class _ChangeEditorState extends ConsumerState<ChangeEditor> with Submitting, As
   }
 
   List<Widget> _codeSteps({required bool isWritten}) => [
-    if (_tail case final tail?)
+    if (_sent case OwnerCodeSent(:final from, :final tail))
       AppField(
-        'الرمز الذي وصل هاتف صاحب الحساب، وآخره $tail',
+        from == CodeSource.app
+            ? 'الرمز من تطبيق المصادقة'
+            : 'الرمز الذي وصل هاتف صاحب الحساب، وآخره $tail',
         controller: _code,
         kind: FieldKind.code,
         error: errorOf('code'),
       )
     else
-      AppButton('أرسل الرمز', kind: ButtonKind.plain, isBusy: isBusy, onPressed: _sendCode),
+      AppButton('أؤكده برمز', kind: ButtonKind.plain, isBusy: isBusy, onPressed: _sendCode),
     AppButton(
-      'لا يصلني الرمز، حوّله لموظف',
+      'بلا رمز، حوّله لموظف',
       kind: ButtonKind.quiet,
       onPressed: isWritten && !isBusy ? () => _save(toStaff: true) : null,
     ),

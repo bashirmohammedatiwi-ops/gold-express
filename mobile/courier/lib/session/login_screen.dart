@@ -28,8 +28,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with Submitting {
 
   @override
   Widget build(BuildContext context) => Welcome(
-    title: 'أهلاً بك',
     text: 'قائمة يومك، زبوناً بعد زبون.',
+    footer: [AppButton('دخول', kind: ButtonKind.gold, isBusy: isBusy, onPressed: _enter)],
     children: [
       AppCard(
         spacing: 16,
@@ -48,13 +48,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with Submitting {
             onSubmitted: _enter,
           ),
           ?failureNotice,
-          AppButton('دخول', isBusy: isBusy, onPressed: _enter),
-          Text(
-            'أول مرة، أو نسيت كلمة السر؟ مدير فرعك يعطيك كلمة مؤقتة.',
-            textAlign: TextAlign.center,
-            style: Texts.small.copyWith(color: context.palette.muted),
-          ),
         ],
+      ),
+      Text(
+        'أول مرة، أو نسيت كلمة السر؟ مدير فرعك يعطيك كلمة مؤقتة.',
+        textAlign: TextAlign.center,
+        style: Texts.body.copyWith(color: Palette.onHeroMuted),
       ),
     ],
   );

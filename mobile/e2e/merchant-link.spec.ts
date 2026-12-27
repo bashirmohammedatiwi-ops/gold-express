@@ -51,8 +51,7 @@ test("صاحب الحساب يربط متجره: مفتاح تجريبي، وت�
   await owner.tap("إعدادات أخرى");
   await owner.shot("link-live");
   await owner.tap("أنشئ المفتاح");
-  await owner.write("الرمز الذي وصل هاتفك الآن", await owner.nextCode());
-  await owner.tap("أوافق");
+  await owner.writeToNext("رمز التأكيد", await owner.nextCode());
   await owner.sees(/_live_/);
   await owner.tap("حفظته");
   await expect(owner.page.getByText("جرّب الآن")).toHaveCount(0);

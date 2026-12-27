@@ -18,6 +18,7 @@ import '../money/money_data.dart';
 import '../money/old_balance_card.dart';
 import '../money/old_balance_data.dart';
 import '../money/open_request.dart';
+import '../session/activation.dart';
 import '../session/me.dart';
 import '../shipments/late_shipment_card.dart';
 import '../shipments/order_row.dart';
@@ -41,6 +42,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider);
+    if (now.isActivating) return const ActivationHome();
     final counts = ref.watch(countsProvider);
     final asks = now.can(MemberPower.amountApprove)
         ? ref.watch(amountAsksProvider).value ?? const <OwnAmountAsk>[]

@@ -150,17 +150,16 @@ export class Phone {
   sees = (text: string | RegExp) => expect(this.page.getByText(text).first()).toBeVisible();
 
   /** الرقم وكلمة السر */
-  async enter(): Promise<void> {
+  async enter(password = PASSWORD): Promise<void> {
     await this.write("رقم الموبايل", this.number);
-    await this.write("كلمة السر", PASSWORD);
+    await this.write("كلمة السر", password);
     await this.tap("دخول");
   }
 
   async signIn(): Promise<void> {
     await this.enter();
-    await this.sees("هذا جهاز جديد");
-    await this.write("الرمز", await this.nextCode());
-    await this.tap("تأكيد");
+    await this.sees("هذا الجهاز جديد على حسابك");
+    await this.writeToNext("الرمز", await this.nextCode());
   }
 
   /** أول مرة: يثبت هاتفه ويختار كلمة سره */

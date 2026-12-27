@@ -10,9 +10,10 @@ class PlaceScreen extends StatelessWidget {
   const PlaceScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const Welcome(
+  Widget build(BuildContext context) => const AppScreen(
     title: 'أين تعمل الآن؟',
-    text: 'تستطيع أن تبدّل لاحقاً من حسابك.',
+    subtitle: 'تستطيع أن تبدّل لاحقاً من حسابك',
+    isBlue: true,
     children: [Places(), SignOutButton()],
   );
 }

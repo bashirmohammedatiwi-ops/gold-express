@@ -19,9 +19,8 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   await owner.tap(/^محاسب/);
   await owner.shot("add-review");
   await owner.tap("أضف هدى");
-  await owner.write(/الرمز الذي وصل هاتفك/, await owner.nextCode());
   await owner.shot("owner-code");
-  await owner.tap("أوافق");
+  await owner.writeToNext("رمز التأكيد", await owner.nextCode());
   await owner.sees("الدعوة تنتظر هدى");
 
   const employee = await Phone.open(browser, his);
@@ -42,7 +41,7 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   await owner.tap("أوقف هدى الآن");
   await owner.sees("أعد هدى للعمل");
   await employee.page.reload();
-  await employee.sees("أهلاً بك");
+  await employee.sees("شحناتك ومالك في مكان واحد.");
 });
 
 test("مدير المتجر يضيف لمتجره أعمال الشحنات فقط، وملف الفريق لصاحب الحساب", async ({ browser }) => {
@@ -95,7 +94,7 @@ test("شحنة كتبها موظف بلا إنترنت ثم أُوقف: ينشئ
   await owner.sees("أعد كرار للعمل");
   await clerk.page.context().setOffline(false);
   // يحاول الهاتف كل 20 ثانية
-  await expect(clerk.page.getByText("أهلاً بك")).toBeVisible({ timeout: 25_000 });
+  await expect(clerk.page.getByText("شحناتك ومالك في مكان واحد.")).toBeVisible({ timeout: 25_000 });
 
   await owner.page.goto("/");
   await owner.sees(/شحنة هناء كاظم/);
@@ -117,9 +116,8 @@ test("صاحب الحساب ينقله إلى رقم جديد، فيخرج وي�
   await owner.write(`الرمز الذي وصل ${fresh}`, await next.nextCode());
   await owner.shot("account-new-phone-code");
   await owner.tap("التالي");
-  await owner.write("الرمز الذي وصل هاتفك الآن", await owner.nextCode());
   await owner.shot("account-new-phone-confirm");
-  await owner.tap("أوافق");
+  await owner.writeToNext("رمز التأكيد", await owner.nextCode());
   await owner.sees("كلمة السر");
   await next.signIn();
   await next.sees("أزياء ليان النجف");

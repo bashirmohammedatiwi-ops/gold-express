@@ -2,7 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// يحفظ، وإذا قال السيرفر إن التغيير يحتاج رمزاً أرسله إلى هاتف صاحب الحساب وطلبه منه.
+/// يحفظ، وإذا قال السيرفر إن التغيير يحتاج رمزاً طلبه من صاحب الحساب.
 /// يرجع false إذا تراجع.
 Future<bool> saveWithCode(
   BuildContext context,
@@ -27,18 +27,22 @@ Future<bool> confirmWithCode(
   required String why,
   required Future<void> Function(String code) save,
 }) async {
-  await ref.read(apiProvider).post('/merchant-app/owner-code');
+  final sent = CodeFrom.fromJson(await ref.read(apiProvider).post('/merchant-app/owner-code'));
   if (!context.mounted) return false;
   final isSaved = await showSheet<bool>(
     context,
-    title: why,
-    child: _CodeForm(save: save),
+    title: 'أكد أنك أنت',
+    child: _CodeForm(why: why, from: sent.from, save: save),
   );
   return isSaved ?? false;
 }
 
 class _CodeForm extends StatefulWidget {
-  const _CodeForm({required this.save});
+  const _CodeForm({required this.why, required this.from, required this.save});
+
+  /// ما الذي يؤكده
+  final String why;
+  final CodeSource from;
   final Future<void> Function(String code) save;
 
   @override
@@ -56,26 +60,30 @@ class _CodeFormState extends State<_CodeForm> with Submitting {
 
   Future<void> _confirm() async {
     final isSaved = await submit(() => widget.save(_code.text));
-    if (isSaved && mounted) Navigator.pop(context, true);
+    if (!mounted) return;
+    isSaved ? Navigator.pop(context, true) : _code.clear();
   }
+
+  bool get _isFromApp => widget.from == CodeSource.app;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
-      const Text('هذا يفتح مالك أو فريقك، فلا يكفي له هاتف مفتوح.'),
-      AppField(
-        'الرمز الذي وصل هاتفك الآن',
-        controller: _code,
-        kind: FieldKind.code,
-        autofocus: true,
-        error: errorOf('code'),
-        onSubmitted: _confirm,
+      Text(
+        '${widget.why}. '
+        '${_isFromApp ? 'اكتب الرمز من تطبيق المصادقة.' : 'اكتب الرمز الذي وصل هاتفك الآن.'}',
       ),
+      CodeField('رمز التأكيد', controller: _code, onFull: _confirm, error: errorOf('code')),
+      if (_isFromApp)
+        Text(
+          'استعملت هذا الرمز قبل قليل؟ انتظر الذي بعده، فكل رمز لمرة واحدة.',
+          style: Texts.small.copyWith(color: context.palette.muted),
+        ),
       ?failureNotice,
-      AppButton('أوافق', kind: ButtonKind.gold, isBusy: isBusy, onPressed: _confirm),
-      AppButton('إلغاء', kind: ButtonKind.quiet, onPressed: () => Navigator.pop(context, false)),
+      AppButton('أكد', kind: ButtonKind.gold, isBusy: isBusy, onPressed: _confirm),
+      AppButton('رجوع', kind: ButtonKind.quiet, onPressed: () => Navigator.pop(context, false)),
     ],
   );
 }

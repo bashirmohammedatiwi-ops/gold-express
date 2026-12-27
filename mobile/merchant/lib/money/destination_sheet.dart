@@ -2,6 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../session/me.dart';
 import '../team/owner_code.dart';
 import 'money_data.dart';
 
@@ -13,7 +14,7 @@ class DestinationRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final money = ref.watch(ownMoneyProvider).value;
     if (money == null) return const SizedBox.shrink();
-    final PayoutDestination(:method, :receivers) = money.destination;
+    final PayoutDestination(:method, :receivers, :waiting) = money.destination;
     return AppCard.rows([
       LineRow(
         label: 'تستلم مالك',
@@ -21,7 +22,10 @@ class DestinationRow extends ConsumerWidget {
           method == PayoutMethod.atBranch ? 'من ${money.branchName}، نقداً' : 'نرسله إليك نقداً',
           if (receivers.isNotEmpty) 'باسم ${receivers.join('، أو ')}',
         ].join('، '),
-        note: receivers.isEmpty ? 'سجّل من يستلم، فلا نعطيه لغيره' : null,
+        note: switch (waiting) {
+          final asked? => 'ينتظر موافقتنا: ${asked.receivers.join('، أو ')}. نتصل بك أولاً',
+          null => receivers.isEmpty ? 'سجّل من يستلم، فلا نعطيه لغيره' : null,
+        },
         onTap: () =>
             showSheet<void>(context, title: 'كيف تستلم مالك؟', child: _Editor(money.destination)),
       ),
@@ -52,6 +56,9 @@ class _EditorState extends ConsumerState<_Editor> with Submitting {
     super.dispose();
   }
 
+  /// والرسائل مغلقة تتصل به الإدارة وتوافق بنفسها
+  bool get _waits => ref.read(codeSourceProvider).value == CodeSource.app;
+
   List<String> get _receivers => [
     for (final name in _names)
       if (name.text.trim().isNotEmpty) name.text.trim(),
@@ -73,8 +80,15 @@ class _EditorState extends ConsumerState<_Editor> with Submitting {
     });
     if (!mounted || !isSaved) return;
     refreshMoney(ref);
+    final said = _waits ? 'وصلنا طلبك. نتصل بك قبل أن نوافق' : 'حُفظت. يخرج المال بعد يوم، لحمايتك';
     Navigator.pop(context);
-    showToast(context, 'حُفظت. يخرج المال بعد يوم، لحمايتك');
+    showToast(context, said);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(codeSourceProvider, (_, _) => setState(() {}));
   }
 
   @override
@@ -108,7 +122,11 @@ class _EditorState extends ConsumerState<_Editor> with Submitting {
           kind: ButtonKind.quiet,
           onPressed: () => setState(() => _names.add(TextEditingController())),
         ),
-      const Text('بعد التغيير لا يخرج مال يوماً كاملاً، حتى تنتبه إذا لم تكن أنت.'),
+      Text(
+        _waits
+            ? 'لا يخرج مال حتى نتصل بك على رقم عقدك ونوافق.'
+            : 'بعد التغيير لا يخرج مال يوماً كاملاً، حتى تنتبه إذا لم تكن أنت.',
+      ),
       ?failureNotice,
       AppButton(
         'احفظ',

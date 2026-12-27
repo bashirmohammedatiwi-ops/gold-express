@@ -105,7 +105,12 @@ const stores = [
   {'id': 2, 'name': 'المنصور'},
 ];
 
-Json me({String job = 'owner', List<String> powers = _ownerPowers, List<Json> invites = const []}) {
+Json me({
+  String job = 'owner',
+  List<String> powers = _ownerPowers,
+  List<Json> invites = const [],
+  bool isHeld = false,
+}) {
   final place = {'memberId': 1, 'merchantName': 'أزياء ليان', 'job': job};
   return {
     'phone': '07700000001',
@@ -116,6 +121,7 @@ Json me({String job = 'owner', List<String> powers = _ownerPowers, List<Json> in
       'fullName': 'ليان سعد',
       'merchantId': 9,
       'isMerchantActive': true,
+      'isHeld': isHeld,
       'powers': powers,
       'allStores': job == 'owner',
       'stores': job == 'owner' ? stores : [stores.first],
@@ -148,7 +154,12 @@ Json money({Json over = const {}}) => {
   'minimum': 50000,
   'replyBy': '2026-12-28T09:00:00Z',
   'open': null,
-  'destination': {'method': 'at_branch', 'receivers': <String>[], 'heldUntil': null},
+  'destination': {
+    'method': 'at_branch',
+    'receivers': <String>[],
+    'heldUntil': null,
+    'waiting': null,
+  },
   'early': null,
   'payeeName': null,
   ...over,
@@ -409,6 +420,8 @@ Json handoverWork({
 };
 
 final Map<String, Answer> firstReads = {
+  'GET /auth': (_) => {'from': 'message'},
+  'POST /owner-code': (_) => {'from': 'message'},
   'GET /shipments': (_) => page([shipment()]),
   'GET /shipment-counts': (_) => {'needs': 1, 'running': 4, 'returning': 2, 'deliveredToday': 3},
   'GET /areas': (_) => areas,
@@ -419,7 +432,7 @@ final Map<String, Answer> firstReads = {
   'GET /opening': (_) => {'statement': null, 'requests': <Json>[]},
   'GET /help': (_) => help(),
   'GET /late-shipments': (_) => <Json>[],
-  'GET /keys': (_) => {'keys': <Json>[], 'asks': <Json>[], 'guideUrl': ''},
+  'GET /keys': (_) => {'keys': <Json>[], 'asks': <Json>[], 'guideUrl': '', 'canGoLive': true},
   'GET /tickets': (_) => page([]),
   'POST /quote': (_) => {'fee': 5000},
   'POST /customer-lookups': (_) => const Refusal(404, 'not_found', 'القسم غير موجود'),
@@ -451,7 +464,23 @@ Json member({
   'canManage': canManage,
 };
 
-Json team(List<Json> members) => {
+/// ما بقي على من يدخل. لا شيء يعني أنه دخل
+Json login({
+  bool needsCode = false,
+  String codeFrom = 'message',
+  bool needsPassword = false,
+  bool linksApp = false,
+  Json? setup,
+}) => {
+  'needsCode': needsCode,
+  'codeFrom': codeFrom,
+  'needsPassword': needsPassword,
+  'linksApp': linksApp,
+  'setup': setup,
+};
+
+Json team(List<Json> members, {String codeFrom = 'message'}) => {
+  'codeFrom': codeFrom,
   'members': members,
   'jobs': ['store_manager', 'order_entry', 'packing', 'customer_service', 'accountant', 'viewer'],
   'stores': stores,

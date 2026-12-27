@@ -57,6 +57,7 @@ void main() {
           'keys': keys(),
           'asks': <Json>[],
           'guideUrl': 'https://dahab.test/developers',
+          'canGoLive': true,
         },
         ...more,
       });
@@ -117,7 +118,6 @@ void main() {
 
   testWidgets('الحقيقي: رمز على الهاتف، ومتجر واحد، وعنوان خاطئ يُقال تحته', (tester) async {
     final server = serverWith(() => [apiKey(mode: 'live')], {
-      'POST /owner-code': (_) => {'ok': true},
       'POST /keys': (body) => switch (body) {
         {'addresses': ['خطأ']} => const Refusal(422, 'invalid', 'خطأ', {
           'addresses.0': 'عنوان السيرفر غير صحيح',
@@ -141,7 +141,7 @@ void main() {
     await tester.pump();
     await tap(tester, 'أنشئ المفتاح');
     await tester.enterText(find.byType(TextField).last, '222222');
-    await tap(tester, 'أوافق');
+    await tester.pumpAndSettle();
     expect(find.text('dhb_live_secret'), findsOneWidget);
     final sent = server.lastTo('POST /keys');
     expect(sent['storeIds'], [2]);
@@ -371,8 +371,7 @@ void main() {
     ];
     final keys = <Json>[];
     final server = serverWith(() => keys, {
-      'GET /keys': (_) => {'keys': keys, 'asks': asks, 'guideUrl': ''},
-      'POST /owner-code': (_) => {'ok': true},
+      'GET /keys': (_) => {'keys': keys, 'asks': asks, 'guideUrl': '', 'canGoLive': true},
       'POST /partner-asks/9/answer': (_) {
         asks.clear();
         keys.add(
@@ -390,7 +389,7 @@ void main() {
     expect(find.text('شريك يطلب العمل باسمك'), findsOneWidget);
     await tap(tester, 'أوافق');
     await tester.enterText(find.byType(TextField).last, '123456');
-    await tap(tester, 'أوافق');
+    await tester.pumpAndSettle();
     expect(server.lastTo('POST /partner-asks/9/answer'), {'agree': true, 'code': '123456'});
     expect(find.text('شريك يطلب العمل باسمك'), findsNothing);
 

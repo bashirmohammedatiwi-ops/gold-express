@@ -479,7 +479,7 @@ void main() {
     final server = FakeServer({
       'GET /me': (_) => me(job: 'customer_service', powers: []),
       'GET /shipments/260000001': (_) => file,
-      'POST /shipments/260000001/change-code': (_) => {'tail': '47'},
+      'POST /shipments/260000001/change-code': (_) => {'from': 'message', 'tail': '47'},
       'POST /shipments/260000001/changes': (_) => file,
     });
     await openOrder(tester, server);
@@ -487,10 +487,10 @@ void main() {
     await tester.pumpAndSettle();
     AppButton save() => tester.widget<AppButton>(find.widgetWithText(AppButton, 'أكد التغيير'));
     expect(save().onPressed, isNull);
-    await tap(tester, 'أرسل الرمز');
+    await tap(tester, 'أؤكده برمز');
     await write(tester, 'الرمز الذي وصل هاتف صاحب الحساب، وآخره 47', '123456');
     expect(save().onPressed, isNotNull);
-    await tap(tester, 'لا يصلني الرمز، حوّله لموظف');
+    await tap(tester, 'بلا رمز، حوّله لموظف');
     final sent = server.lastTo('POST /shipments/260000001/changes');
     expect(sent, containsPair('toStaff', true));
     expect(sent, isNot(contains('code')));

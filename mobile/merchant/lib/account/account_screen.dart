@@ -19,6 +19,7 @@ class AccountScreen extends ConsumerWidget {
     final me = ref.watch(meProvider).value;
     if (me == null) return const SizedBox.shrink();
     final now = ref.watch(nowProvider);
+    final isFromApp = ref.watch(codeSourceProvider).value == CodeSource.app;
     final hasOtherPlaces = me.places.length + me.invites.length > 1;
     return AppScreen(
       title: now.fullName,
@@ -28,7 +29,7 @@ class AccountScreen extends ConsumerWidget {
       onBack: Section.home.isFor(now) ? () => context.go(Section.home.path) : null,
       children: [
         AppCard.rows([
-          if (now.can(MemberPower.accountOwn))
+          if (now.can(MemberPower.accountOwn) && !isFromApp)
             LineRow(
               label: 'هاتفك',
               title: me.phone,
@@ -37,7 +38,13 @@ class AccountScreen extends ConsumerWidget {
                   showSheet<void>(context, title: 'رقم جديد لحسابك', child: const NewPhoneSheet()),
             )
           else
-            LineRow(label: 'هاتفك', title: me.phone),
+            LineRow(
+              label: 'هاتفك',
+              title: me.phone,
+              note: now.job == MemberJob.owner && isFromApp
+                  ? 'يُنقل إلى رقم آخر في فرعك، ومعك هويتك'
+                  : null,
+            ),
           if (now.job != MemberJob.owner)
             LineRow(label: 'متاجرك', title: storesText(now.allStores, now.stores)),
           if (now.can(MemberPower.teamManage))
@@ -80,6 +87,11 @@ class AccountScreen extends ConsumerWidget {
               ),
             ),
         ]),
+        if (now.isActivating)
+          const Notice(
+            'سحب المال وفريقك وقواعد متجرك تُفتح بعد أن نتصل بك ونوافق.',
+            tone: Tone.warn,
+          ),
         if (!now.isMerchantActive)
           const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
         if (now.job != MemberJob.owner) CanAndCannot(can: now.canText, cannot: now.cannotText),
