@@ -41,7 +41,8 @@ mixin AskingChange<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submit
     if (!mounted || !isDone) return false;
     _requestId = const Uuid().v4();
     refreshShipments(ref);
-    if (after.changeOf(kind) case final change?) showToast(context, change.text);
+    // ما ينتظر أو رُفض يقوله ملف الشحنة نفسه
+    if (after.changeOf(kind) == null) showToast(context, 'تغيّر');
     return true;
   }
 }

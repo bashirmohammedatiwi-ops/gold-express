@@ -1,3 +1,5 @@
+import 'package:clock/clock.dart';
+
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,6 +101,49 @@ class Loaded<T> extends StatelessWidget {
   };
 }
 
-void showToast(BuildContext context, String text) => ScaffoldMessenger.of(context)
-  ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(text, textAlign: TextAlign.center)));
+/// ما ظهر مع الانتقال نفسه يبقى، كسطر حفظ يعود به إلى القائمة
+const _withTheMove = Duration(milliseconds: 500);
+DateTime? _toastShownAt;
+
+void showToast(BuildContext context, String text) {
+  _toastShownAt = clock.now();
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text, textAlign: TextAlign.center)));
+}
+
+/// سطر عن شاشة تركها يُقرأ على غيرها كأنه عنها، فيذهب معها
+class ToastsStayBehind extends StatefulWidget {
+  const ToastsStayBehind({super.key, required this.moves, required this.child});
+
+  /// تنبّه كلما انتقل إلى شاشة
+  final Listenable moves;
+  final Widget child;
+
+  @override
+  State<ToastsStayBehind> createState() => _ToastsStayBehindState();
+}
+
+class _ToastsStayBehindState extends State<ToastsStayBehind> {
+  @override
+  void initState() {
+    super.initState();
+    widget.moves.addListener(_moved);
+  }
+
+  @override
+  void dispose() {
+    widget.moves.removeListener(_moved);
+    super.dispose();
+  }
+
+  void _moved() {
+    final shownAt = _toastShownAt;
+    if (shownAt == null || clock.now().difference(shownAt) < _withTheMove) return;
+    _toastShownAt = null;
+    ScaffoldMessenger.of(context).clearSnackBars();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

@@ -36,18 +36,14 @@ class _AmountChangeState extends ConsumerState<AmountChange> with Submitting {
   void _redraw() => setState(() => failure = null);
 
   Future<void> _save(int amount) async {
-    late OwnShipment after;
-    final isDone = await submit(() async {
-      after = OwnShipment.fromJson(
-        await ref.read(apiProvider).post(
-          '/merchant-app/shipments/${widget.shipment.number}/amount',
-          {'requestId': _requestId, 'amount': amount},
-        ),
-      );
-    });
+    final isDone = await submit(
+      () => ref.read(apiProvider).post('/merchant-app/shipments/${widget.shipment.number}/amount', {
+        'requestId': _requestId,
+        'amount': amount,
+      }),
+    );
     if (!mounted || !isDone) return;
     refreshShipments(ref);
-    if (after.amount.text case final text?) showToast(context, text);
     context.pop(true);
   }
 
