@@ -186,9 +186,12 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
     return _Sent.stays;
   }
 
-  /// يزول وحده: لا اتصال، أو السيرفر مشغول
+  /// يزول وحده: لا اتصال، أو السيرفر مشغول، أو التطبيق ينتظر تحديثه
   static bool _isPassing(ApiFailure failure) =>
-      failure.status == 0 || failure.status == 429 || failure.status >= 500;
+      failure.status == 0 ||
+      failure.status == 426 ||
+      failure.status == 429 ||
+      failure.status >= 500;
 
   static Iterable<KeptShipment> _without(List<KeptShipment> all, String requestId) =>
       all.where((one) => one.requestId != requestId);

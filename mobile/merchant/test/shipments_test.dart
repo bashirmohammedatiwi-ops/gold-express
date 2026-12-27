@@ -346,6 +346,18 @@ void main() {
       expect(find.text('الكرادة، أدخلت الآن: 1'), findsOneWidget);
     });
 
+    testWidgets('عاد الإنترنت والتطبيق قديم: تبقى تنتظر، وتصل بعد التحديث', (tester) async {
+      final server = await saveOffline(tester);
+      send = (_) => const Refusal(426, 'app_too_old', 'حدّث التطبيق');
+      await wait(tester);
+      expect(find.textContaining('لم تُقبل'), findsNothing);
+      expect(find.textContaining('تنتظر الإنترنت'), findsOneWidget);
+      send = (_) => shipmentFile();
+      await wait(tester);
+      expect(find.textContaining('تنتظر الإنترنت'), findsNothing);
+      expect(server.lastTo('POST /shipments')['recipientName'], 'مريم حسن');
+    });
+
     testWidgets('أُوقف قبل أن تصل: تذهب إلى صاحب الحساب، ولا تبقى في هاتفه', (tester) async {
       var isStopped = false;
       const ended = Refusal(401, 'unauthenticated', 'انتهت الجلسة');
