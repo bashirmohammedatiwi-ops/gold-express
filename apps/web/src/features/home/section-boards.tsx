@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Dot, type DotTone, IconTile } from "@/components/ui";
+import { openCases } from "@/features/cases/case-state";
 import { formatNumber } from "@/lib/format";
 import { ledgerChecksQuery } from "@/lib/money-queries";
 import { useMe } from "@/lib/queries";
@@ -95,7 +96,7 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
     },
     cases && {
       ...{ name: "حل المشاكل", icon: ShieldAlert, href: `/cases${at}` },
-      ...counting(openIn(cases.views), "case", "قيد الحل"),
+      ...counting(openCases(cases.views), "case", "قيد الحل"),
       ...lateness(cases.late, "تجاوزت موعدها", "كلها في موعدها"),
     },
     tickets && {
@@ -125,6 +126,3 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
   ];
   return boards.filter((board) => !!board);
 }
-
-const openIn = ({ closed: _, ...open }: Record<string, number>): number =>
-  Object.values(open).reduce((sum, count) => sum + count, 0);

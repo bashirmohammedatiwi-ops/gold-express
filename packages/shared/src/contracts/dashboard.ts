@@ -118,6 +118,8 @@ export const branchBoardSchema = z.object({
   ),
   total: z.number().int(),
   counts: z.record(z.enum(BRANCH_FILTERS), z.number().int()),
+  /** اليوم الذي يُسأل هل أُقفل. ليس أمس دائماً: قبل السادسة صباحاً لم ينتهِ أمس */
+  closingDay: z.string(),
 });
 export type BranchBoard = z.infer<typeof branchBoardSchema>;
 

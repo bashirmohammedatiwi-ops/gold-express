@@ -56,6 +56,9 @@ export function namedDay(on: string): string {
   return dayAndMonth.format(new Date(on));
 }
 
+/** «أمس»، أو «يوم 25 كانون الأول». لجملة عن يوم مضى */
+export const pastDay = (on: string): string => (on === isoDate(-1) ? "أمس" : `يوم ${namedDay(on)}`);
+
 const duration = (hours: number): string =>
   hours < 48 ? formatUnit(hours, "hour") : formatUnit(Math.round(hours / 24), "day");
 const formatUnit = (value: number, unit: "minute" | "hour" | "day"): string =>

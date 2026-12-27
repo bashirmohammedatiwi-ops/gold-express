@@ -31,7 +31,7 @@ import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { caseCountsQuery, casesQuery } from "@/lib/work-queries";
-import { stateOf, toneOf } from "./case-state";
+import { openCases, stateOf, toneOf } from "./case-state";
 import { ProblemTabs, useProblems } from "./problem-tabs";
 import { ReportDialog } from "./report-dialog";
 
@@ -120,8 +120,13 @@ export function CaseList() {
 }
 
 function summaryOf({ views, late }: CaseCounts): string {
-  const open = `${formatNumber(views.working + views.waiting + views.deciding)} مفتوحة`;
-  return late === 0 ? open : `${open}، و${formatNumber(late)} تجاوزت مهلتها`;
+  return [
+    `${formatNumber(openCases(views))} مفتوحة`,
+    views.mine > 0 && `منها ${formatNumber(views.mine)} دورك`,
+    late > 0 && `و${formatNumber(late)} تجاوزت مهلتها`,
+  ]
+    .filter(Boolean)
+    .join("، ");
 }
 
 export const CaseRows = ({ cases, withOwner = true }: { cases: Case[]; withOwner?: boolean }) =>

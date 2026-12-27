@@ -1,6 +1,10 @@
-import { CASE_OUTCOMES, type Case, WAITING_FOR } from "@dahab/shared";
+import { CASE_OUTCOMES, type Case, type CaseCounts, WAITING_FOR } from "@dahab/shared";
 import type { DotTone } from "@/components/ui";
 import { formatDeadline, formatMoment } from "@/lib/format";
+
+/** «دورك» منها لا يزيد عليها، فلا يُجمع معها */
+export const openCases = ({ working, waiting, deciding }: CaseCounts["views"]): number =>
+  working + waiting + deciding;
 
 /** ما ينتظر غيرنا لا تمشي مهلته */
 export const isLate = ({ dueAt, stage }: Case): boolean =>

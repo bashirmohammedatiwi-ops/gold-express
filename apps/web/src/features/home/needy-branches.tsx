@@ -14,7 +14,7 @@ import {
   PanelTitle,
   Table,
 } from "@/components/ui";
-import { amountText, formatNumber } from "@/lib/format";
+import { amountText, formatNumber, pastDay } from "@/lib/format";
 import { branchBoardQuery } from "@/lib/queries";
 import { AttemptSuccess } from "./delivery-figures";
 import type { HomeFilters } from "./stage-strip";
@@ -45,7 +45,7 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
               "في المخزن",
               "عند المندوبين",
               "المقبوض (د.ع)",
-              "إقفال أمس",
+              `إقفال ${pastDay(data.closingDay)}`,
               "",
             ]}
           >

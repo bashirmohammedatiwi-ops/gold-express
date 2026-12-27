@@ -100,7 +100,7 @@ const COURIERS: Column<BranchCourier>[] = [
   },
 ];
 
-const BRANCHES: Column<BranchBoard["items"][number]>[] = [
+const branchesOf = (closingDay: string): Column<BranchBoard["items"][number]>[] => [
   { label: "الفرع", value: (branch) => branch.name },
   { label: "الرمز", kind: "code", width: 8, value: (branch) => branch.code },
   { label: "الإقليم", width: 14, value: (branch) => branch.regionName },
@@ -137,8 +137,8 @@ const BRANCHES: Column<BranchBoard["items"][number]>[] = [
     total: true,
   },
   {
-    label: "إقفال أمس",
-    width: 12,
+    label: `إقفال ${formatDate(closingDay)}`,
+    width: 14,
     value: ({ isYesterdayClosed }) =>
       isYesterdayClosed === null ? null : isYesterdayClosed ? "مقفل" : "لم يُقفل",
   },
@@ -191,14 +191,14 @@ export function dashboardExports(app: App, exporter: Exporter, dashboard: Dashbo
       ["المعروض", SHOWN[query.show]],
     ],
     read: async (actor, query, maxRows) => {
-      const { items, total } = await dashboard.branchBoard(actor, {
+      const { items, total, closingDay } = await dashboard.branchBoard(actor, {
         ...query,
         page: 1,
         size: maxRows,
       });
       return {
         title: "الفروع",
-        sheets: [sheet("الفروع", BRANCHES, items)],
+        sheets: [sheet("الفروع", branchesOf(closingDay), items)],
         complete: items.length === total,
       };
     },

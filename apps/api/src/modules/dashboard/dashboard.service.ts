@@ -158,7 +158,8 @@ export class DashboardService {
       const day = query.day ?? (await todayInBaghdad(tx));
       const all = await daysOf(tx, ids, day, DAYS_TO_CLOSE);
       const days = onDay(all, day);
-      const unclosed = await unclosedOf(tx, actor, all, dayToClose(day));
+      const closingDay = dayToClose(day);
+      const unclosed = await unclosedOf(tx, actor, all, closingDay);
       const standings = await standingsOf(tx, ids);
 
       const hidden = day === (await todayInBaghdad(tx)) && (await hidesTodayTotal(tx, actor));
@@ -216,6 +217,7 @@ export class DashboardService {
           headless: count("headless"),
           stopped: count("stopped"),
         },
+        closingDay,
       };
     });
   }

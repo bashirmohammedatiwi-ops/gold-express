@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { TileTone } from "@/components/ui";
 import { exportRequestsQuery } from "@/lib/file-queries";
-import { formatNumber, isoDate, namedDay } from "@/lib/format";
+import { formatNumber, pastDay } from "@/lib/format";
 import { agreementCountsQuery, useMe } from "@/lib/queries";
 import { useMoneyDecisions } from "./money-decisions";
 import { useWaiting } from "./use-waiting";
@@ -47,8 +47,7 @@ function aboutClosing({ unclosed }: Overview): Decision[] {
   const [branch] = unclosed?.first ?? [];
   if (!unclosed || !branch) return [];
   const { count, first, day } = unclosed;
-  // قبل السادسة صباحاً لم ينتهِ يوم أمس بعد، فالسؤال عن الذي قبله
-  const when = day === isoDate(-1) ? "أمس" : `يوم ${namedDay(day)}`;
+  const when = pastDay(day);
   const names = first.map(({ name }) => name).join("، ");
   return [
     {

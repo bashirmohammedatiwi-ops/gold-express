@@ -14,6 +14,9 @@ import { namedDay } from "@/lib/format";
 const CONTROL =
   "h-11 w-full rounded-control border bg-panel px-3 text-ink placeholder:text-muted disabled:bg-sand over-blue:border-white/30 over-blue:bg-brand-deep over-blue:text-white over-blue:scheme-dark";
 
+/** سهم المتصفح يلتصق بحافة القائمة، فنرسمه حيث تبدأ الكتابة في غيرها */
+const SELECT = clsx(CONTROL, "caret appearance-none pe-9");
+
 function Field({
   id,
   label,
@@ -111,7 +114,7 @@ export function SelectField({
       <select
         {...props}
         {...fieldAria(id, error, hint)}
-        className={clsx(CONTROL, error ? "border-bad" : "border-control-line")}
+        className={clsx(SELECT, error ? "border-bad" : "border-control-line")}
       >
         {children}
       </select>
@@ -130,7 +133,7 @@ export function FilterSelect({
       {...props}
       aria-label={label}
       className={clsx(
-        CONTROL,
+        SELECT,
         "border-control-line max-sm:w-auto max-sm:min-w-36 max-sm:flex-1 sm:w-44",
         className,
       )}
