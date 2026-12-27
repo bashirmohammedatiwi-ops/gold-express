@@ -173,6 +173,43 @@ void main() {
     ]);
   });
 
+  testWidgets('تالفة كتبها بيده ولا يُقرأ ملصقها تبقى تالفة بعد العدّ', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => packer(),
+      'GET /handover-work': (_) => handoverWork(confirms: [handoverRow(kind: 'return')]),
+      'GET /handovers/9': (_) => file('return'),
+      'POST /handovers/9/answer': (_) => handoverRow(kind: 'return'),
+    });
+    await open(tester, server);
+    await tap(tester, 'استلمها');
+    await tap(tester, 'سجى عادل');
+    await tap(tester, 'تالفة');
+    await tester.enterText(find.byType(TextField), 'الملصق مبلل');
+    await tester.pumpAndSettle();
+    await tap(tester, 'سجّل المشكلة');
+    await tap(tester, 'عدّها بالكاميرا');
+    await read(tester, server, '1');
+    await tap(tester, 'لم أجد الباقي: 1');
+    await tap(tester, 'استلمت 1 سليمة، و1 فيها مشكلة');
+    expect(server.lastTo('POST /handovers/9/answer')['flaws'], [
+      {'number': '2', 'flaw': 'damaged', 'note': 'الملصق مبلل'},
+    ]);
+  });
+
+  testWidgets('عنده أكثر مما يُعدّ مرة واحدة: لا يُقال له إنه عدّها كلها', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => packer(),
+      'GET /handover-work': (_) => handoverWork(places: [place(ready: 1200)]),
+      'GET /ready-parcels': (_) => [parcel('1', 'نور كاظم')],
+    });
+    await open(tester, server);
+    await tap(tester, 'جهّزها');
+    await tap(tester, 'عدّها بالكاميرا');
+    await read(tester, server, '1');
+    expect(find.textContaining('بقيت 1,199 لا تظهر هنا'), findsOneWidget);
+    expect(find.textContaining('عددتها كلها'), findsNothing);
+  });
+
   testWidgets('ما أخذه المندوب: يرى ما لم تجده الكاميرا قبل أن يؤكد', (tester) async {
     final server = FakeServer({
       'GET /me': (_) => packer(),

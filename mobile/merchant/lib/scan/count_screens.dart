@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,9 +32,12 @@ class ReadyCountScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ready = _readyParcelsProvider(storeId);
     final places = ref.watch(handoverWorkProvider).value?.places ?? const [];
-    final isAsked = places.any((one) => one.storeId == storeId && one.pickup != null);
+    final place = places.where((one) => one.storeId == storeId).firstOrNull;
+    final isAsked = place?.pickup != null;
+    final parcels = ref.watch(ready);
     return CountScreen(
-      ref.watch(ready),
+      parcels,
+      hidden: math.max(0, (place?.ready ?? 0) - (parcels.value?.length ?? place?.ready ?? 0)),
       title: 'عدّ الجاهز',
       onRetry: () => ref.invalidate(ready),
       beside: (last) => TakeParcelPhoto(last.number, name: last.recipientName),

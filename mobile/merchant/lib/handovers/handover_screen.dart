@@ -39,7 +39,8 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
     if (mounted) refreshHandovers(ref);
   }
 
-  /// عدّها بالكاميرا مع المندوب. ما لم يجده من الرواجع لم يصله، وما أخذه المندوب يراجعه معه
+  /// عدّها بالكاميرا مع المندوب. ما لم يجده من الرواجع لم يصله، إلا ما كتب بيده
+  /// أن فيه مشكلة: التالفة هي التي لا يُقرأ ملصقها. وما أخذه المندوب يراجعه معه
   Future<void> _count(OwnHandover handover) async {
     final missing = await context.push<Set<String>>('/handovers/${widget.id}/count');
     if (missing == null || !mounted) return;
@@ -54,7 +55,8 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
       _flaws
         ..removeWhere((_, flaw) => flaw.kind == ReturnFlaw.notReceived)
         ..addAll({
-          for (final number in missing) number: (kind: ReturnFlaw.notReceived, note: null),
+          for (final number in missing)
+            if (!_flaws.containsKey(number)) number: (kind: ReturnFlaw.notReceived, note: null),
         });
     });
   }

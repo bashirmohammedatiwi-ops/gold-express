@@ -13,6 +13,7 @@ class CountScreen extends StatefulWidget {
     required this.onRetry,
     required this.finish,
     this.beside,
+    this.hidden = 0,
   });
   final AsyncValue<List<OwnParcel>> parcels;
   final String title;
@@ -23,6 +24,9 @@ class CountScreen extends StatefulWidget {
 
   /// ما يُعمل بالطرد الذي مُسح الآن
   final Widget Function(OwnParcel last)? beside;
+
+  /// عنده أكثر مما يُعدّ في مرة واحدة
+  final int hidden;
 
   @override
   State<CountScreen> createState() => _CountScreenState();
@@ -94,9 +98,14 @@ class _CountScreenState extends State<CountScreen> {
       spacing: 14,
       children: [
         CountedCard(_seen.length, 'من ${formatNumber(parcels.length)}'),
-        if (left.isEmpty)
+        if (widget.hidden > 0)
+          Notice(
+            'عندك أكثر مما يُعدّ مرة واحدة. بقيت ${formatNumber(widget.hidden)} لا تظهر هنا.',
+            tone: Tone.warn,
+          ),
+        if (left.isEmpty && widget.hidden == 0)
           const Notice('عددتها كلها، ولا ينقصك شيء.', tone: Tone.good)
-        else
+        else if (left.isNotEmpty)
           LabelReader(
             key: const ValueKey('reader'),
             mayWrite: true,
