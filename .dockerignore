@@ -1,0 +1,12 @@
+# ما لا يدخل بناء deploy/Dockerfile
+.git
+**/.env
+**/.env.*
+**/node_modules
+**/.next
+**/.dart_tool
+**/build
+**/data
+**/test-results
+**/.auth
+**/*.tsbuildinfo

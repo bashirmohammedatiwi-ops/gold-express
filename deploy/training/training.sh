@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# نسخة التدريب على خادم فيه تطبيقات أخرى. الشرح في README.md بجانبه.
+# لا يفتح 80 ولا 443، ولا يلمس حاوية ولا قاعدة ولا ملفاً ليس اسمه dahab-training.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+readonly BUILDER=dahab-training-builder
+readonly IMAGES=(dahab-training-api dahab-training-web dahab-training-gateway)
+
+fail() {
+  echo "error: $*" >&2
+  exit 1
+}
+
+installed() {
+  [[ -f .env ]] || fail "not installed here yet. Start with: ./training.sh install"
+}
+
+value() {
+  sed --quiet "s/^$1=//p" .env
+}
+
+random() {
+  openssl rand -hex "$1"
+}
+
+check_server() {
+  [[ $(uname -m) == x86_64 ]] || fail "this package is built for x86_64 servers only"
+  command -v openssl >/dev/null || fail "openssl is missing"
+  docker info >/dev/null 2>&1 || fail "docker is not running, or this account may not use it"
+  docker compose version >/dev/null 2>&1 || fail "docker compose is missing"
+  docker buildx version >/dev/null 2>&1 || fail "docker buildx is missing"
+  local memory disk
+  memory=$(awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
+  disk=$(df --output=avail --block-size=1M "$(docker info --format '{{.DockerRootDir}}')" | tail -1)
+  ((memory >= 4500)) || fail "building needs 4.5 GB of free memory, and only $memory MB is free"
+  ((disk >= 17000)) || fail "building needs 17 GB of free disk, and only $disk MB is free"
+}
+
+# البناء في حاوية وحدها بحد للذاكرة والمعالج، فلا يبطئ التطبيقات الأخرى. تزول بعده ومعها ما خزنته
+build() {
+  trap 'docker buildx rm --force "$BUILDER" >/dev/null 2>&1 || true' EXIT
+  docker buildx inspect "$BUILDER" >/dev/null 2>&1 || docker buildx create --name "$BUILDER" \
+    --driver docker-container \
+    --driver-opt memory=4g --driver-opt cpu-period=100000 --driver-opt cpu-quota=200000 \
+    --buildkitd-flags "--oci-max-parallelism 1" >/dev/null
+  docker compose build --builder "$BUILDER"
+}
+
+start() {
+  docker compose up --detach --wait --wait-timeout 180
+  curl --fail --silent --show-error --header "Host: $(value DASHBOARD)" \
+    "http://127.0.0.1:$(value PORT)/api/health" >/dev/null
+}
+
+install() {
+  local name dashboard=${1:-} merchant=${2:-} courier=${3:-} port=${4:-8088}
+  [[ -n $courier ]] ||
+    fail "usage: ./training.sh install <dashboard name> <merchant name> <courier name> [port]"
+  for name in "$dashboard" "$merchant" "$courier"; do
+    [[ $name =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || fail "$name is not a name like training.example.com"
+  done
+  [[ $dashboard != "$merchant" && $dashboard != "$courier" && $merchant != "$courier" ]] ||
+    fail "each of the three needs a name of its own"
+  [[ $port =~ ^[0-9]+$ ]] && ((port >= 1024 && port <= 65535)) || fail "$port is not a free port"
+  [[ ! -f .env ]] || fail "already installed. Use: ./training.sh update"
+  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+    fail "port $port is taken. Give another one after the three names"
+  fi
+  check_server
+  build
+  (
+    umask 077
+    cat >.env <<SETTINGS
+DASHBOARD=$dashboard
+MERCHANT=$merchant
+COURIER=$courier
+PORT=$port
+OWNER_PASSWORD=$(random 24)
+APP_PASSWORD=$(random 24)
+SECRETS_KEY=$(openssl rand -base64 32)
+TRAINING_PASSWORD=train-$(random 5)
+SETTINGS
+  )
+  reset
+  start
+  cat <<DONE
+
+Running inside this server at http://127.0.0.1:$port
+Next: point your web server at it, as README.md shows.
+
+  Dashboard      https://$dashboard
+  Merchant app   https://$merchant
+  Courier app    https://$courier
+  Password of every training account: $(value TRAINING_PASSWORD)
+DONE
+}
+
+update() {
+  installed
+  check_server
+  build
+  reset
+  start
+  echo "updated, and the training data is new"
+}
+
+reset() {
+  docker compose run --rm api node src/cli/reset-training.ts
+}
+
+remove() {
+  installed
+  echo "This deletes the training copy: its containers, database, photos and images."
+  read -r -p "Type dahab-training to go on: " answer
+  [[ $answer == dahab-training ]] || fail "nothing was deleted"
+  docker compose down --volumes
+  docker image rm "${IMAGES[@]}" || true
+  rm .env
+  echo "removed. Now take its lines out of your web server, then delete this folder"
+}
+
+case ${1:-} in
+  install) install "${@:2}" ;;
+  update) update ;;
+  reset) installed && reset ;;
+  password) installed && value TRAINING_PASSWORD ;;
+  status) installed && docker compose ps --all && docker stats --no-stream $(docker compose ps --quiet) ;;
+  remove) remove ;;
+  *) fail "usage: ./training.sh install | update | reset | password | status | remove" ;;
+esac
