@@ -184,9 +184,10 @@ export class OperationsService {
       details: detailsOf(row, after, step),
     });
     const happening = { at: step.now, actor, before: row };
-    if (agreed) await splitOff(tx, happening, agreed);
+    const splitting = { at: step.now, signed: signedBy({ actor }, row), before: row };
+    if (agreed) await splitOff(tx, splitting, agreed);
     if (UNDOES_DELIVERY.includes(operation)) {
-      await rejoin(tx, happening);
+      await rejoin(tx, splitting);
       await forgetPlace(tx, row.id);
     }
     await this.#events.shipment(tx, {
@@ -267,6 +268,13 @@ export class OperationsService {
     const now = new Date();
     const place = said.type === "postpone" ? await workplaceOf(tx, row.currentBranchId) : null;
     const after = await this.#save(tx, row, patchSaid(row, said, { now, place }), now);
+    if (said.type === "deliver" && said.agreed) {
+      const signed = {
+        ...{ actorId: by?.id ?? null, actorName: by?.fullName ?? row.carrierName },
+        branchId: row.currentBranchId,
+      };
+      await splitOff(tx, { at: now, signed, before: row }, said.agreed);
+    }
     await this.#recordCarrier(tx, by, row, after, {
       ...{ type: said.type, at: now, note },
       details: carrierDetails(row, after, said, happenedAt),

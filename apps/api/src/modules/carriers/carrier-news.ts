@@ -8,15 +8,19 @@ import {
   type CarrierMeaning,
   type CarrierStatusMeaning,
   type CarrierUpdateStatus,
+  formatMoney,
   isoDayOf,
   STATUS_LABELS,
 } from "@dahab/shared";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq, isNull, max } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { carrierStatuses, carrierUpdates } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
+import type { AmountRow } from "../amounts/amount-file.ts";
+import { agreedBack } from "../amounts/comes-back.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
+import { needFollowUp } from "../follow-ups/follow-up-file.ts";
 import type { CarrierSaid } from "../shipments/operation-effects.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
@@ -56,6 +60,9 @@ interface About {
 /** تصف لحظة مضت، فإذا وصلت بعد ما هو أحدث منها لا تعيد الشحنة إليها */
 const PASSING: readonly CarrierMeaning[] = ["received", "moving", "out", "failed", "postponed"];
 /** لا يخالف أننا أخرجناها من قائمتها */
+const DELIVERS: readonly CarrierMeaning[] = ["delivered", "partial"];
+/** ما يحدث لقسم رجع من التسليم. وغيره كلام عن الأصل الذي سُلّم */
+const HAPPENS_TO_PART: readonly CarrierMeaning[] = ["returning", "returned", "lost"];
 const AGREES_REMOVED: readonly CarrierMeaning[] = ["returning", "returned"];
 
 const impossible = (why: string) => new AppError(409, "impossible", why);
@@ -130,6 +137,7 @@ export class NewsReader {
     if (!saved) return null;
     const outcome = await this.#apply(tx, { ...from, parcel, row }, saved, meaning);
     await saveOutcome(tx, saved.id, outcome);
+    if (from.by && outcome.status !== "refused") await settleRefused(tx, parcelId, from.by);
     const isOld = outcome.problem === OLD_NEWS;
     await saveParcel(tx, parcelId, {
       ...{ heardAt: new Date(), askedAt: null },
@@ -158,6 +166,9 @@ export class NewsReader {
       return { status: isNew ? "applied" : "ignored", problem: null };
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
+      if (said.meaning === "partial" && about.parcel.status === "held") {
+        await askMerchant(tx, about.row, update);
+      }
       return { status: "refused", problem: error.message };
     }
   }
@@ -177,7 +188,10 @@ export class NewsReader {
       const { parcel } = found;
       row = await confirmParcel(tx, this.#operations, { carrier, parcel, row, by, name: null });
     }
-    const said = sayingOf(row, update, meaning, reason);
+    const agreed = DELIVERS.includes(meaning)
+      ? await agreedPart(tx, row, meaning, update.amount)
+      : null;
+    const said = sayingOf(row, update, { meaning, reason, agreed });
     if (said === null) return true;
     if (said.type === "report_missing" && (await openCasesOf(tx, row.id, ["missing"])).length > 0) {
       return false;
@@ -187,7 +201,7 @@ export class NewsReader {
       note: update.note,
       happenedAt: update.saidAt,
     });
-    if (meaning === "delivered") await compareAmount(tx, row, update.amount);
+    if (said.type === "deliver") await compareAmount(tx, row, update.amount);
     if (meaning === "returned") {
       await saveParcel(tx, found.parcel.id, { saidReturnedAt: update.saidAt });
     }
@@ -212,6 +226,21 @@ async function isOlder(tx: Tx, { parcelId, saidAt }: UpdateRow): Promise<boolean
   return newest !== null && saidAt < newest;
 }
 
+/** سأل موظف وسجّل ما حدث، فما رُفض قبله عُرف جوابه ولا يبقى تنبيهاً */
+const settleRefused = (tx: Tx, parcelId: number, by: Actor) =>
+  elevated(tx, () =>
+    tx
+      .update(carrierUpdates)
+      .set({ seenBy: by.id, seenAt: new Date() })
+      .where(
+        and(
+          eq(carrierUpdates.parcelId, parcelId),
+          eq(carrierUpdates.status, "refused"),
+          isNull(carrierUpdates.seenAt),
+        ),
+      ),
+  );
+
 const saveOutcome = (tx: Tx, id: number, outcome: Outcome) =>
   elevated(tx, () => tx.update(carrierUpdates).set(outcome).where(eq(carrierUpdates.id, id)));
 
@@ -229,11 +258,13 @@ async function meaningOf(tx: Tx, carrierId: number, code: string) {
 type Found = Pick<About, "parcel" | "row">;
 
 /** سجلناه قبل أن تقوله: مسحنا الراجع بأيدينا، أو سُجل تسليمه بالهاتف */
-const isKnown = ({ parcel, row }: Found, meaning: CarrierMeaning): boolean =>
-  parcel.status === "ended" &&
-  (row.status === "delivered"
-    ? meaning === "delivered"
-    : meaning === "returned" || meaning === "returning");
+const isKnown = ({ parcel, row }: Found, meaning: CarrierMeaning): boolean => {
+  if (row.splitFromId !== null && !HAPPENS_TO_PART.includes(meaning)) return true;
+  if (parcel.status !== "ended") return false;
+  return row.status === "delivered"
+    ? DELIVERS.includes(meaning)
+    : meaning === "returned" || meaning === "returning";
+};
 
 function assertPossible({ parcel, row }: Found, meaning: CarrierMeaning, by: Actor | null): void {
   if (parcel.status === "listed") throw impossible("لم نسلّمها إليها بعد");
@@ -243,13 +274,34 @@ function assertPossible({ parcel, row }: Found, meaning: CarrierMeaning, by: Act
     throw impossible("قالت من قبل إنها أعادتها إلينا");
   }
   // الموظف الذي سألها يعرف ما حدث، ونظامها قد يخلط بين خبرين
-  if (row.returnDecidedAt && meaning === "delivered" && by === null) {
+  if (row.returnDecidedAt && DELIVERS.includes(meaning) && by === null) {
     throw impossible("سُلّمت بعد أن تأكد أنها راجعة");
   }
-  // لا نعرف ما أعاده الزبون ولا وافق التاجر على المبلغ، فلا يُسجل تسليماً كاملاً
+}
+
+/**
+ * ما وافق التاجر أن يرجع منها. بلا موافقته لا نعرف ما رجع ولا كم يصله، فلا يُسجل شيء.
+ * وإذا وافق على قسم وقالت سُلّمت كلها، لا نخمّن أيهما حدث إلا إذا قبضت المتفق عليه.
+ */
+async function agreedPart(
+  tx: Tx,
+  row: ShipmentRow,
+  meaning: CarrierMeaning,
+  said: number | null,
+): Promise<AmountRow | null> {
+  const agreed = await agreedBack(tx, row.id);
   if (meaning === "partial") {
-    throw impossible("سُلّم قسم منها. اتفقوا مع التاجر على المبلغ، ثم سجّلوا تسليمها");
+    if (agreed) return agreed;
+    throw impossible("سُلّم قسم منها. اتفقوا مع التاجر على المبلغ، ثم سجّلوا «سُلّم قسم منها»");
   }
+  if (!agreed || said === row.codAmount) return agreed;
+  throw impossible("وافق التاجر على قسم منها. اسألوا الشركة: سُلّم قسم منها أم كلها؟");
+}
+
+/** التاجر يقرر المبلغ، والشركة قبضت فعلاً: تتصل به المتابعة ولا تنتظر أن يفتح أحد ملف الشركة */
+async function askMerchant(tx: Tx, row: ShipmentRow, { amount, note }: UpdateRow): Promise<void> {
+  const text = [amount !== null && `قبضت ${formatMoney(amount)}`, note].filter(Boolean).join("، ");
+  await needFollowUp(tx, row, "carrier_partial", text || null, { party: "merchant" });
 }
 
 function postponeDay(saidAt: Date, day: string | null): string {
@@ -266,12 +318,12 @@ function postponeDay(saidAt: Date, day: string | null): string {
 function sayingOf(
   row: ShipmentRow,
   { saidAt, postponedTo }: UpdateRow,
-  meaning: CarrierMeaning,
-  reason: CarrierStatusMeaning["reason"],
+  { meaning, reason, agreed }: CarrierStatusMeaning & { agreed: AmountRow | null },
 ): CarrierSaid | null {
   switch (meaning) {
     case "delivered":
-      return { type: "deliver" };
+    case "partial":
+      return { type: "deliver", agreed };
     case "out":
       // أول خروج بدأ يوم استلمتها
       return row.attemptFailedAt === null ? null : { type: "start_visit" };

@@ -1,6 +1,6 @@
 /** قائمة التسليم: ما فيها، ومتى تنتهي، وانتقال العهدة بتأكيد الشركة */
 import type { CarrierBatch, CarrierBatchParcel } from "@dahab/shared";
-import { and, asc, eq, inArray, ne, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, type SQL } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { areas, carrierBatches, carrierParcels, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -102,7 +102,8 @@ export const parcelsWhere = (
     .from(carrierParcels)
     .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
     .leftJoin(areas, eq(areas.id, shipments.areaId))
-    .where(where)
+    // ما رجع من التسليم خرج داخل أصله، ولم يُسلَّم في القائمة
+    .where(and(where, isNull(shipments.splitFromId)))
     .orderBy(asc(carrierParcels.id));
 
 export const parcelsIn = async (tx: Tx, batchIds: number[]) =>

@@ -1,6 +1,6 @@
 /**
  * ما أعاده الزبون عند التسليم: قسم لم يأخذه، أو ما بدّله. يصير شحنة راجعة برقم الأصل وترتيبها،
- * بعهدة المندوب نفسه، وتمشي طريق كل راجع حتى يستلمها التاجر. لا أجرة عليها ولا مبلغ فيها.
+ * بعهدة من سلّمها، مندوباً أو شركة، وتمشي طريق كل راجع حتى يستلمها التاجر. لا أجرة عليها ولا مبلغ فيها.
  */
 import { type ComesBack, partNumber, shipmentValue } from "@dahab/shared";
 import { eq } from "drizzle-orm";
@@ -12,17 +12,17 @@ import type { ShipmentHappening } from "../../lib/events.ts";
 import type { AmountRow } from "../amounts/amount-file.ts";
 import { comesBackOf, wholeBefore } from "../amounts/comes-back.ts";
 import { closeMissing } from "../cases/shipment-cases.ts";
-import { recordEvent, type ShipmentRow, signedBy } from "./shipment-row.ts";
+import { recordEvent, type ShipmentRow, type Signature } from "./shipment-row.ts";
 
 type Delivered = Pick<ShipmentHappening, "at"> & {
-  actor: NonNullable<ShipmentHappening["actor"]>;
-  /** قبل تسليمها، وهي بعهدة المندوب */
+  signed: Signature;
+  /** قبل تسليمها، وهي بعهدة من سلّمها */
   before: ShipmentRow;
 };
 
 export async function splitOff(
   tx: Tx,
-  { at, actor, before }: Delivered,
+  { at, signed, before }: Delivered,
   agreed: AmountRow,
 ): Promise<void> {
   const back = comesBackOf(agreed);
@@ -56,8 +56,8 @@ export async function splitOff(
     );
   });
   await recordEvent(tx, part, {
-    ...{ at, type: "split", ...signedBy({ actor }, before) },
-    details: { from: row.number, courier: row.holderName },
+    ...{ at, type: "split", ...signed },
+    details: { from: row.number, courier: row.holderName ?? row.carrierName },
   });
 }
 
@@ -68,7 +68,7 @@ function worthOf(back: ComesBack, agreed: AmountRow, row: ShipmentRow): number |
 }
 
 /** أُلغي تسليم الأصل، فيعود إليها ما رجع منها. بعد أن غادر الفرع لا يعود وحده */
-export async function rejoin(tx: Tx, { at, actor, before }: Delivered): Promise<void> {
+export async function rejoin(tx: Tx, { at, signed, before }: Delivered): Promise<void> {
   const wholeAmount = await wholeBefore(tx, before.id);
   await elevated(tx, () =>
     tx.update(shipments).set({ wholeAmount }).where(eq(shipments.id, before.id)),
@@ -97,7 +97,7 @@ export async function rejoin(tx: Tx, { at, actor, before }: Delivered): Promise<
         .returning(),
     );
     await recordEvent(tx, onlyRow(cancelled ? [cancelled] : []), {
-      ...{ at, type: "cancel", ...signedBy({ actor }, before) },
+      ...{ at, type: "cancel", ...signed },
       note: `أُلغي تسليم ${before.number}، فعادت معها`,
     });
   }

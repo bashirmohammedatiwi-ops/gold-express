@@ -21,6 +21,7 @@ import { notFound } from "../../lib/errors.ts";
 import { branchesInScope } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { couriersOfBranch, heldBy, heldOf } from "../courier-days/held.ts";
+import { lateCarrierNews } from "./carrier-alerts.ts";
 import { type CashAlertKind, cashAlerts } from "./cash-alerts.ts";
 import { counted, type Finding, hoursAgo, listed, SHOWN, TOTAL } from "./finding.ts";
 import {
@@ -160,6 +161,7 @@ export class BranchAlertsService {
         late_pickups: await latePickups(tx, branchId),
         late_counts: await lateCounts(tx, branchId),
         stopped_links: await stoppedLinks(tx, branchId),
+        carrier_news: await lateCarrierNews(tx, branchId),
         left_partners: await leftPartners(tx, branchId),
         not_accepted: listed(
           open

@@ -16,6 +16,7 @@ export const FOLLOW_UPS = {
   refused: "رفض الطلب",
   kept_long: "باقية مع المندوب منذ أيام",
   asked: "طلبها الدعم",
+  carrier_partial: "الشركة سلّمت قسماً منها",
 } as const;
 export type FollowUpKind = keyof typeof FOLLOW_UPS;
 export const FOLLOW_UP_KINDS = Object.keys(FOLLOW_UPS) as [FollowUpKind, ...FollowUpKind[]];
@@ -81,6 +82,7 @@ export function rankOf(task: { kind: FollowUpKind; attempts: number; unanswered:
     case "courier_waiting":
       return 1;
     case "high_value":
+    case "carrier_partial":
       return 2;
     case "asked":
       return 3;

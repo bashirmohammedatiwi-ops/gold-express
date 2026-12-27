@@ -14,6 +14,7 @@ import {
   Dialog,
   FormActions,
   fieldErrors,
+  Notice,
   SelectField,
   TextArea,
   TextField,
@@ -24,7 +25,7 @@ import { formatNumber, isoDate } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 
 /** «وصلت مخزنها» و«تنقلها» لا تغيّر شيئاً عندنا، فلا يُسأل عنها من يسجل بيده */
-const { ignored: _, received: __, moving: ___, partial: ____, ...SAID } = CARRIER_MEANINGS;
+const { ignored: _, received: __, moving: ___, ...SAID } = CARRIER_MEANINGS;
 
 export function CarrierResultDialog({
   carrierId,
@@ -92,7 +93,13 @@ export function CarrierResultDialog({
             error={errors.postponedTo}
           />
         )}
-        {meaning === "delivered" && (
+        {meaning === "partial" && (
+          <Notice tone="neutral">
+            يُسجل بعد أن يوافق التاجر على المبلغ وما يرجع، من صفحة الشحنة. ما يرجع يبقى بعهدة الشركة
+            برقم الشحنة نفسه وبعده R1 حتى يصل المخزن.
+          </Notice>
+        )}
+        {(meaning === "delivered" || meaning === "partial") && (
           <AmountField
             label="كم قبضت؟"
             name="amount"

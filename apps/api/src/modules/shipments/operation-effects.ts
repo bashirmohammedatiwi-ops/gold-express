@@ -1,4 +1,5 @@
 /** أثر كل عملية: على الشحنة، وعلى خطها الزمني */
+
 import {
   type ComesBack,
   daysBetween,
@@ -12,6 +13,7 @@ import {
 import type { z } from "zod";
 import type { trips } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import type { AmountRow } from "../amounts/amount-file.ts";
 import { hasResult, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";
 
 /** الطلب الذي يصل من صفحة الشحنة أو من قسم آخر، مثل محطة المسح */
@@ -284,7 +286,9 @@ const deliveredNow = (row: ShipmentRow) =>
 
 /** ما قالته شركة التوصيل عن شحنة عندها */
 export type CarrierSaid =
-  | { type: "deliver" | "start_visit" | "report_missing" | "confirm_return" }
+  /** agreed ما وافق التاجر أن يرجع منها، إن سُلّم قسم */
+  | { type: "deliver"; agreed: AmountRow | null }
+  | { type: "start_visit" | "report_missing" | "confirm_return" }
   | { type: "fail_attempt"; reason: FailureReason }
   | { type: "postpone"; postponedTo: string };
 

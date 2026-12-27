@@ -85,7 +85,7 @@ export const carrierResultBody = z
   .object({
     requestId: z.uuid(),
     number: text(40),
-    meaning: z.enum(CARRIER_MEANING_CODES).exclude(["ignored", "received", "moving", "partial"]),
+    meaning: z.enum(CARRIER_MEANING_CODES).exclude(["ignored", "received", "moving"]),
     reason: z.enum(FAILURE_REASON_CODES).nullable(),
     postponedTo: z.iso.date().nullable(),
     /** ما قبضته كما تقول */

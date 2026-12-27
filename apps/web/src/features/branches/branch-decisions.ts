@@ -88,6 +88,13 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     one: shipment,
   },
   not_accepted: { icon: UserRoundX, tone: "warn", action: "راجعهم", href: couriers, one: courier },
+  carrier_news: {
+    icon: Handshake,
+    tone: "bad",
+    action: "احسمها",
+    href: () => "/carriers",
+    one: shipment,
+  },
   kept_long: { icon: Clock, tone: "warn", action: "راجعها", href: couriers, one: shipment },
   not_returned: { icon: Undo2, tone: "bad", action: "راجعها", href: couriers, one: shipment },
   not_reached: { icon: Clock, tone: "warn", action: "راجعها", href: couriers, one: shipment },

@@ -215,15 +215,6 @@ describe("الأخبار", () => {
     }
   });
 
-  test("سُلّم قسم منها: لا يُسجل تسليماً كاملاً، وينبه من يتابع", async () => {
-    const number = await held();
-    await hear(number, { status: "partially_delivered", cod_amount: 30_000 });
-    expect((await b.get(number)).status).toBe("out_for_delivery");
-    const [refused] = (await statuses()).refused;
-    expect(refused).toMatchObject({ number, problem: expect.stringContaining("قسم منها") });
-    await b.must(b.cookies.manager, "POST", `/api/carrier-updates/${refused?.id}/seen`);
-  });
-
   test("نوع حدث لا نعرفه لا يوقف ما بعده", async () => {
     const number = await held();
     company.addEvent("wallet.opened");

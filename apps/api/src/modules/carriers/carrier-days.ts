@@ -37,7 +37,7 @@ export async function countDaysOf(tx: Tx, carrierId: number): Promise<void> {
         coalesce(round(sum(extract(epoch from p.ended_at - p.confirmed_at) / 3600)
           filter (where s.status = 'delivered')), 0)
       from carrier_parcels p join shipments s on s.id = p.shipment_id
-      where p.carrier_id = ${carrierId} and p.status = 'ended'
+      where p.carrier_id = ${carrierId} and p.status = 'ended' and s.split_from_id is null
         and p.ended_at >= ${from}::date::timestamp at time zone 'Asia/Baghdad'
       group by 1, 2, 3`);
   });

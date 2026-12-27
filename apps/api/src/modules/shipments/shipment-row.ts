@@ -24,6 +24,8 @@ export function signedBy(author: AnyAuthor, { currentBranchId }: ShipmentRow) {
   return { memberId: signer.memberId, actorName: signer.fullName, branchId: currentBranchId };
 }
 type EventInput = Omit<typeof shipmentEvents.$inferInsert, "shipmentId" | "status">;
+/** باسم من يُكتب الحدث، وأين */
+export type Signature = Pick<EventInput, "actorId" | "memberId" | "actorName" | "branchId">;
 
 /** سُجلت نتيجة زيارتها الحالية، أو أُوقفت قبلها */
 export const hasResult = (row: ShipmentRow): boolean =>
