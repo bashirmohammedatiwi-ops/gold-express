@@ -65,6 +65,8 @@ export const overviewSchema = z.object({
   unclosed: z
     .object({ day: z.string(), count: z.number().int(), first: z.array(named) })
     .nullable(),
+  /** ما زالت تعمل بنظامين، فالأرقام هنا بعض عملها. وأسماء أولها */
+  twoSystems: z.object({ count: z.number().int(), first: z.array(named) }),
   /** لمن يحق له رؤية الفريق فقط */
   team: z
     .object({
@@ -78,6 +80,14 @@ export const overviewSchema = z.object({
     .nullable(),
 });
 export type Overview = z.infer<typeof overviewSchema>;
+
+/** تُكتب فوق الأرقام حتى لا تُقرأ كأنها كل عمل الشركة. null إذا انتقلت الفروع كلها */
+export function newSystemOnly({ count, first }: Overview["twoSystems"]): string | null {
+  if (count === 0) return null;
+  const names = first.map(({ name }) => name).join("، ");
+  const rest = count > first.length ? `، وغيرها (${count})` : "";
+  return `هذه أرقام النظام الجديد وحده. ما زال النظام القديم يعمل في: ${names}${rest}`;
+}
 
 export const BRANCH_FILTERS = ["all", "unclosed", "late", "headless", "stopped"] as const;
 export type BranchFilter = (typeof BRANCH_FILTERS)[number];

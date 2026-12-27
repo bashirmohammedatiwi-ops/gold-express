@@ -1,11 +1,18 @@
 "use client";
 
-import { type Branch, branchStateLabel, can, isPlainlyWorking, type Overview } from "@dahab/shared";
+import {
+  type Branch,
+  branchStateLabel,
+  can,
+  isPlainlyWorking,
+  newSystemOnly,
+  type Overview,
+} from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Route } from "lucide-react";
 import { useState } from "react";
 import { Page } from "@/components/page";
-import { Badge, Button, ButtonLink, ListState, Panel, PanelTitle } from "@/components/ui";
+import { Badge, Button, ButtonLink, ListState, Notice, Panel, PanelTitle } from "@/components/ui";
 import { DayTable } from "@/features/home/day-table";
 import { DecisionList } from "@/features/home/decision-list";
 import { formatDay, formatNumber } from "@/lib/format";
@@ -73,8 +80,10 @@ const describe = (b: Branch) =>
 
 function BranchDay({ data, branchId, home }: { data: Overview; branchId: number; home: boolean }) {
   const decisions = useBranchDecisions(data, branchId);
+  const partial = newSystemOnly(data.twoSystems);
   return (
     <>
+      {partial && <Notice tone="neutral">{partial}.</Notice>}
       <DaySteps branchId={branchId} />
       <div className="grid items-start gap-5 xl:grid-cols-[1.7fr_1fr]">
         <Panel>

@@ -8,6 +8,7 @@ import {
   can,
   type Overview,
   type overviewQuery,
+  usesOldSystem,
   WEEK_DAYS,
 } from "@dahab/shared";
 import { and, asc, desc, eq, ilike, or, type SQL, sql } from "drizzle-orm";
@@ -85,6 +86,10 @@ function regionRates(active: Branch[], days: Awaited<ReturnType<typeof daysOf>>)
 
 /** ما يتسع له سطر القرار من أسماء الفروع */
 const NAMED = 3;
+const namedOf = (list: Branch[]) => ({
+  count: list.length,
+  first: list.slice(0, NAMED).map(({ id, name }) => ({ id, name })),
+});
 
 export class DashboardService {
   readonly #db: Db;
@@ -134,11 +139,8 @@ export class DashboardService {
         regions: regionRates(active, onDay(days, day)),
         mostLate: worst.late > 0 ? worst : null,
         withoutManager: countOf(headless),
-        unclosed: unclosed && {
-          day: closingDay,
-          count: open.length,
-          first: open.slice(0, NAMED).map(({ id, name }) => ({ id, name })),
-        },
+        unclosed: unclosed && { day: closingDay, ...namedOf(open) },
+        twoSystems: namedOf(active.filter(({ stage }) => usesOldSystem(stage))),
         team: can(actor, "users.read") ? await this.#team(tx, actor, level) : null,
       };
     });

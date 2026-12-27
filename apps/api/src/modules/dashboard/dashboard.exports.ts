@@ -10,6 +10,7 @@ import {
   type DayFlow,
   formatDate,
   formatShare,
+  newSystemOnly,
   type Overview,
   overviewQuery,
   TODAY_PROGRESS_LABEL,
@@ -52,7 +53,7 @@ const dayOf = ({ flow, previous }: Overview) =>
     FLOW,
   );
 
-const nowOf = ({ now }: Overview) =>
+const nowOf = ({ now, twoSystems }: Overview) =>
   facts("أين الشحنات المفتوحة الآن", [
     ["بانتظار الاستلام", now.fresh],
     ["استُلمت من التاجر", now.pickedUp],
@@ -61,6 +62,7 @@ const nowOf = ({ now }: Overview) =>
     ["عند المندوبين", now.outForDelivery],
     ["متأخرة", now.late],
     ["بلا منطقة", now.needsArea],
+    ["تنبيه", newSystemOnly(twoSystems)],
   ]);
 
 const WEEK: Column<Overview["week"][number]>[] = [

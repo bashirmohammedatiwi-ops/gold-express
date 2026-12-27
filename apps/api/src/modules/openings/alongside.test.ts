@@ -1,6 +1,6 @@
 /** نقل فرع يعمل على الجديد منذ مدة: نقده القديم في درج وحده، والرجوع عنه لا يوقفه عمله الجديد */
 import { randomUUID } from "node:crypto";
-import { notesOf, type OldCash } from "@dahab/shared";
+import { newSystemOnly, notesOf, type OldCash, type Overview } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { putInBox } from "../../../test/money.ts";
 import { createNight, LINE, type Night, SHOPS } from "../../../test/opening-night.ts";
@@ -286,4 +286,11 @@ describe("ما دخل بالدفعة ثم تغيّر يمنع الرجوع", () 
     expect(await stage()).toBe(status === 200 ? "alongside" : "working");
     expect(await failures()).toEqual([]);
   });
+});
+
+test("الرئيسية تقول إن أرقامها للنظام الجديد وحده ما دام في فرع نظامان", async () => {
+  const { twoSystems } = await n.b.must<Overview>(n.b.cookies.admin, "GET", "/api/overview");
+  expect(twoSystems.count).toBe(1);
+  expect(newSystemOnly(twoSystems)).toContain(twoSystems.first[0]?.name);
+  expect(newSystemOnly({ count: 0, first: [] })).toBeNull();
 });

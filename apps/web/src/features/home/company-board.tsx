@@ -1,11 +1,19 @@
 "use client";
 
-import { can, type Overview } from "@dahab/shared";
+import { can, newSystemOnly, type Overview } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { NamedOptions } from "@/components/choices";
 import { Page } from "@/components/page";
-import { Badge, FilterDate, FilterSelect, ListState, Panel, PanelTitle } from "@/components/ui";
+import {
+  Badge,
+  FilterDate,
+  FilterSelect,
+  ListState,
+  Notice,
+  Panel,
+  PanelTitle,
+} from "@/components/ui";
 import { useFilters } from "@/lib/filters";
 import { formatDay, formatNumber, isoDate } from "@/lib/format";
 import { branchesQuery, overviewQuery, regionsQuery, useMe } from "@/lib/queries";
@@ -99,8 +107,10 @@ function Board({
   // أرقام «الآن» هذه للشركة أو لفرع، لا لإقليم اختير ولا ليوم مضى
   const isNow = isToday && !filters.regionId;
   const seesCash = can(useMe(), "money.read") && isNow;
+  const partial = newSystemOnly(data.twoSystems);
   return (
     <>
+      {partial && <Notice tone="neutral">{partial}.</Notice>}
       <div className="grid items-start gap-6 xl:grid-cols-[1.7fr_1fr]">
         <Panel>
           <PanelTitle
