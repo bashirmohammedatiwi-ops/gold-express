@@ -26,6 +26,7 @@ import { addEvent as addCaseEvent } from "../cases/case-file.ts";
 import { linesOf } from "../merchant-help/own-ticket-view.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { openClaim, ownStepsFor, saidBefore, takeOwnerStep } from "../tickets/owner-steps.ts";
+import { type CaseTime, promisedBy } from "../tickets/promised-by.ts";
 import { noticeRepeated } from "../tickets/repeated.ts";
 import {
   addEvent,
@@ -53,33 +54,32 @@ export async function reportsOf(
 ): Promise<TrackReport[]> {
   const isHis = inArray(tickets.requestId, [...keys]);
   const rows = await tx
-    .select({ ticket: tickets, caseDueAt: cases.dueAt })
+    .select({ ticket: tickets, about: { stage: cases.stage, dueAt: cases.dueAt } })
     .from(tickets)
     .leftJoin(cases, eq(cases.id, tickets.caseId))
     .where(and(ofCustomer(row), or(notInArray(tickets.topic, HIDDEN), isHis)))
     .orderBy(desc(tickets.id))
     .limit(MOST);
-  return Promise.all(rows.map(({ ticket, caseDueAt }) => viewReport(tx, ticket, caseDueAt, keys)));
+  return Promise.all(rows.map(({ ticket, about }) => viewReport(tx, ticket, about, keys)));
 }
 
 async function viewReport(
   tx: Tx,
   ticket: TicketRow,
-  caseDueAt: Date | null,
+  about: CaseTime | null,
   keys: readonly string[],
 ): Promise<TrackReport> {
   const { id, status, requestId } = ticket;
   const kind = CUSTOMER_PROBLEM_KINDS.find((one) => customerProblemOf(one).topic === ticket.topic);
   const isHis = keys.includes(requestId);
   const isOurTurn = status === "open" || status === "in_case";
-  const replyBy = status === "in_case" ? caseDueAt : ticket.dueAt;
   return {
     id,
     title: kind ? customerProblemOf(kind).label : "طلبك عن هذه الشحنة",
     status: TRACK_REPORT_LABELS[status],
     isOver: status === "closed",
     openedAt: ticket.openedAt.toISOString(),
-    replyBy: isOurTurn ? (replyBy?.toISOString() ?? null) : null,
+    ...promisedBy(ticket, about),
     key: isHis ? requestId : null,
     next: kind && isOurTurn ? customerProblemOf(kind).next : null,
     lines: isHis

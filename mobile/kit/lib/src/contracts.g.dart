@@ -2153,7 +2153,7 @@ class OwnTicketLine {
 }
 
 class OwnTicket {
-  const OwnTicket({required this.id, required this.title, required this.status, required this.number, required this.recipientName, required this.payoutId, required this.openedAt, required this.byName, required this.replyBy, required this.isReplied, required this.rating, required this.lines, required this.photos, required this.steps});
+  const OwnTicket({required this.id, required this.title, required this.status, required this.number, required this.recipientName, required this.payoutId, required this.openedAt, required this.byName, required this.replyBy, required this.isLate, required this.isReplied, required this.rating, required this.lines, required this.photos, required this.steps});
   factory OwnTicket.fromJson(Map<String, dynamic> json) => OwnTicket(
     id: (json['id'] as num).toInt(),
     title: json['title'] as String,
@@ -2164,6 +2164,7 @@ class OwnTicket {
     openedAt: json['openedAt'] as String,
     byName: json['byName'] == null ? null : json['byName'] as String,
     replyBy: json['replyBy'] == null ? null : json['replyBy'] as String,
+    isLate: json['isLate'] as bool,
     isReplied: json['isReplied'] as bool,
     rating: json['rating'] == null ? null : TicketRating.of(json['rating'] as String),
     lines: [for (final one in json['lines'] as List<dynamic>) OwnTicketLine.fromJson(one as Map<String, dynamic>)],
@@ -2179,6 +2180,7 @@ class OwnTicket {
   final String openedAt;
   final String? byName;
   final String? replyBy;
+  final bool isLate;
   final bool isReplied;
   final TicketRating? rating;
   final List<OwnTicketLine> lines;

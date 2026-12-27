@@ -15,6 +15,7 @@ import { cases, shipments, ticketEvents, tickets } from "../../db/schema/index.t
 import type { Member } from "../../lib/member.ts";
 import { photosOf } from "../photos/photo-links.ts";
 import { ownStepsFor } from "../tickets/owner-steps.ts";
+import { type CaseTime, promisedBy } from "../tickets/promised-by.ts";
 import type { TicketRow } from "../tickets/ticket-file.ts";
 import { titleOf } from "./own-problem.ts";
 
@@ -87,7 +88,7 @@ export async function toOwnTicket(tx: Tx, found: Found): Promise<OwnTicket> {
   const { row } = found;
   return {
     ...toOwnRow(found),
-    replyBy: (await dueOf(tx, row))?.toISOString() ?? null,
+    ...promisedBy(row, await caseTimeOf(tx, row.caseId)),
     isReplied: row.repliedAt !== null,
     rating: row.rating,
     lines: await linesOf(tx, row.id),
@@ -96,14 +97,12 @@ export async function toOwnTicket(tx: Tx, found: Found): Promise<OwnTicket> {
   };
 }
 
-/** متى الجواب ما دام عندنا. وبعد أن تُفتح القضية فموعدها هو الموعد */
-async function dueOf(tx: Tx, { status, dueAt, caseId }: TicketRow): Promise<Date | null> {
-  if (status === "open") return dueAt;
-  if (status !== "in_case" || caseId === null) return null;
+async function caseTimeOf(tx: Tx, caseId: number | null): Promise<CaseTime | null> {
+  if (caseId === null) return null;
   const [found] = await elevated(tx, () =>
-    tx.select({ dueAt: cases.dueAt }).from(cases).where(eq(cases.id, caseId)),
+    tx.select({ stage: cases.stage, dueAt: cases.dueAt }).from(cases).where(eq(cases.id, caseId)),
   );
-  return found?.dueAt ?? null;
+  return found ?? null;
 }
 
 /** ما كُتب ليقرأه. البقية تصل بلا ما كتبه الموظف عنها */

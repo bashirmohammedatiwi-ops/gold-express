@@ -149,6 +149,13 @@ describe("يبلّغ عن مشكلة", () => {
     expect(await caseOf(ticket.id)).toMatchObject({
       ...{ kind: "damaged_at_door", number: going, openedByName: expect.any(String) },
     });
+    const seen = () => owner.must<OwnTicket>("GET", `tickets/${ticket.id}`);
+    await w.owner.query("update cases set due_at = now() - interval '3 days'");
+    expect(await seen()).toMatchObject({ replyBy: null, isLate: true });
+    await w.owner.query(
+      "update cases set stage = 'waiting', waiting_for = 'merchant', waiting_since = now()",
+    );
+    expect(await seen()).toMatchObject({ replyBy: null, isLate: false });
     const back = await shipped();
     await w.confirmReturn(support, back);
     const returned = await report(owner, { problem: "missing_piece", number: back });

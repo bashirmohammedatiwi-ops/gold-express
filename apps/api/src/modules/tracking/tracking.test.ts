@@ -245,6 +245,9 @@ describe("البلاغ", () => {
     expect(detail).toMatchObject({ channel: "customer_page", asker: "customer", number });
     const opened = await w.must<CaseDetail>(support, "GET", `/api/cases/${detail.caseId}`);
     expect(opened.kind).toBe("denied_delivery");
+    await w.owner.query("update cases set due_at = now() - interval '3 days'");
+    const [late] = (await open(number, [key])).reports;
+    expect(late).toMatchObject({ replyBy: null, isLate: true });
   });
 
   test("هاتف آخر يرى أن البلاغ مفتوح، ولا يقرأ ما فيه ولا يرد عليه", async () => {

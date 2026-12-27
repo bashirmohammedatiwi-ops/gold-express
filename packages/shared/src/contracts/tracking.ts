@@ -25,8 +25,10 @@ export const trackReportSchema = z.object({
   status: z.string(),
   isOver: z.boolean(),
   openedAt: instant,
-  /** متى نرد. null إذا لم يكن الدور علينا */
+  /** متى نرد. null إذا لم يكن الدور علينا أو فات الموعد */
   replyBy: instant.nullable(),
+  /** فات الموعد وهو عندنا */
+  isLate: z.boolean(),
   /** null إذا كُتب من هاتف آخر، فلا تظهر رسائله ولا يُرد عليه */
   key: z.uuid().nullable(),
   /** ما نفعله الآن. null بعد جوابنا */

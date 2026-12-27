@@ -282,6 +282,19 @@ void main() {
     });
   });
 
+  testWidgets('تأخرنا عن موعد القضية: نقولها، ولا نعد بيوم مضى', (tester) async {
+    final late = ticket(status: 'in_case', over: {'isLate': true});
+    final server = FakeServer({
+      'GET /me': (_) => customerService(),
+      'GET /tickets': (_) => page([late]),
+      'GET /tickets/31': (_) => late,
+    });
+    await open(tester, server);
+    await tap(tester, 'المساعدة');
+    await tap(tester, 'أين شحنتي');
+    expect(find.text('تأخرنا عن الموعد، والإدارة تتابع طلبك'), findsOneWidget);
+  });
+
   testWidgets('طلب انتهى قبل أيام يُفتح من جديد', (tester) async {
     final closed = ticket(
       status: 'closed',

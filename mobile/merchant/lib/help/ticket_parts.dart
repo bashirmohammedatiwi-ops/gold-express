@@ -35,7 +35,7 @@ class WhereTicket extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final OwnTicket(:status, :replyBy, :isReplied) = ticket;
+    final OwnTicket(:status, :replyBy, :isLate, :isReplied) = ticket;
     if (status == TicketStatus.open && replyBy != null && !isReplied) {
       return AppCard.rows([
         LineRow(
@@ -48,7 +48,11 @@ class WhereTicket extends StatelessWidget {
     return AppCard.rows([
       LineRow(
         title: status.label,
-        note: replyBy == null ? null : 'النتيجة أو موعدها حتى ${formatMoment(replyBy)}',
+        note: isLate
+            ? 'تأخرنا عن الموعد، والإدارة تتابع طلبك'
+            : replyBy == null
+            ? null
+            : 'النتيجة أو موعدها حتى ${formatMoment(replyBy)}',
         mark: Dot(status.tone),
       ),
     ]);

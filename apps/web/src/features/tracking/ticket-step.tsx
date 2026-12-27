@@ -22,8 +22,12 @@ export function TicketStep({ token, ticket }: TrackProps & { ticket: Ticket }) {
       eyebrow={`${ticket.title}، بلاغ رقم ${formatNumber(ticket.id).replaceAll(",", "")}`}
       title={isNew ? "وصل بلاغك" : ticket.status}
       below={
-        ticket.replyBy && (
-          <p className="text-xl font-bold">نرد عليك قبل {formatMoment(ticket.replyBy)}</p>
+        (ticket.replyBy || ticket.isLate) && (
+          <p className="text-xl font-bold">
+            {ticket.replyBy
+              ? `نرد عليك قبل ${formatMoment(ticket.replyBy)}`
+              : "تأخرنا عن موعدنا، والإدارة تتابع بلاغك"}
+          </p>
         )
       }
       footer={

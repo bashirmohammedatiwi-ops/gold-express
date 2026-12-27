@@ -40,6 +40,7 @@ const Summary = ({ report }: { report: TrackReport }) => (
     <span className="block text-sm text-muted">
       {report.status}
       {report.replyBy && `، نرد قبل ${formatMoment(report.replyBy)}`}
+      {report.isLate && "، تأخرنا عن موعدنا"}
     </span>
   </span>
 );

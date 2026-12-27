@@ -98,8 +98,10 @@ export const ownTicketLineSchema = z.object({
 export type OwnTicketLine = z.infer<typeof ownTicketLineSchema>;
 
 export const ownTicketSchema = ownTicketRowSchema.extend({
-  /** موعد ردنا، أو موعد النتيجة بعد أول رد. null إذا لم يكن الدور علينا */
+  /** موعد ردنا، أو موعد النتيجة بعد أول رد. null إذا لم يكن الدور علينا أو فات الموعد */
   replyBy: instant.nullable(),
+  /** فات الموعد وهو عندنا */
+  isLate: z.boolean(),
   isReplied: z.boolean(),
   rating: z.enum(TICKET_RATING_CODES).nullable(),
   lines: z.array(ownTicketLineSchema),

@@ -221,6 +221,7 @@ Json ticket({String status = 'open', Json over = const {}}) => {
   'openedAt': '2026-12-26T07:00:00Z',
   'byName': 'سيف رائد',
   'replyBy': status == 'open' ? '2026-12-26T08:00:00Z' : null,
+  'isLate': false,
   'isReplied': status != 'open',
   'rating': null,
   'lines': [
