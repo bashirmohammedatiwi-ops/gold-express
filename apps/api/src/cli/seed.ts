@@ -89,4 +89,6 @@ await addAssistantScenes(db, first.id);
 
 await owner.end();
 await db.close();
-console.log(`demo accounts 07700000001 to 07700000011, password: ${PASSWORD}`);
+// كلمة سر التدريب لا تُطبع: الإعادة الليلية تكتب في سجل باقٍ
+const password = isDevelopment ? PASSWORD : "TRAINING_PASSWORD";
+console.log(`demo accounts 07700000001 to 07700000011, password: ${password}`);
