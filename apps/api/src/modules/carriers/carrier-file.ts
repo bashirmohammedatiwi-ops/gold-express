@@ -1,5 +1,5 @@
 /** صف الشركة وقفلها، والشحنة التي عندها أو في قائمتها */
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
   carrierBatches,
@@ -20,16 +20,21 @@ export const isWaiting = ({ status }: Pick<ParcelRow, "status">): boolean =>
   status === "listed" || status === "given";
 
 /** التاجر قد لا يراه فرع آخر، فيُقرأ اسمه بصلاحية النظام */
-export async function carrierOf(tx: Tx, id: number): Promise<CarrierRecord> {
-  const [row] = await elevated(tx, () =>
+export async function carriersOf(tx: Tx, ids: number[]): Promise<CarrierRecord[]> {
+  const rows = await elevated(tx, () =>
     tx
       .select({ carrier: carriers, name: merchants.name })
       .from(carriers)
       .innerJoin(merchants, eq(merchants.id, carriers.merchantId))
-      .where(eq(carriers.merchantId, id)),
+      .where(inArray(carriers.merchantId, ids))
+      .orderBy(asc(carriers.merchantId)),
   );
-  if (!row) throw notFound("الشركة");
-  return { ...row.carrier, name: row.name };
+  return rows.map(({ carrier, name }) => ({ ...carrier, name }));
+}
+export async function carrierOf(tx: Tx, id: number): Promise<CarrierRecord> {
+  const [carrier] = await carriersOf(tx, [id]);
+  if (!carrier) throw notFound("الشركة");
+  return carrier;
 }
 
 /** قفل واحد لكل ما يغير حسابها أو ما في طريقه إليها، فلا يتجاوز اثنان حدها معاً */

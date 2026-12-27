@@ -17,6 +17,7 @@ import {
   shipments,
 } from "../../db/schema/index.ts";
 import { Events } from "../../lib/events.ts";
+import { countCarrierDays } from "../../modules/carriers/carrier-days.ts";
 import { NewsReader } from "../../modules/carriers/carrier-news.ts";
 import { CarrierWorkService } from "../../modules/carriers/carrier-work.service.ts";
 import { CarriersService } from "../../modules/carriers/carriers.service.ts";
@@ -107,6 +108,7 @@ export async function addCarrierScene(
       .where(inArray(carrierParcels.shipmentId, isSilent));
   });
   await tellNews(db, north, new TheirLink(db, new NewsReader(operations)), held);
+  await countCarrierDays(db);
 }
 
 /** ما أرسله نظامها: تسليمات أحدها بمبلغ غير مبلغنا، وحالتان لا نعرفهما، وخبر لا يمكن أن يحدث */

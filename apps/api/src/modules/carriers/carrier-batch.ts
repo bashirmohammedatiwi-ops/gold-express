@@ -12,7 +12,7 @@ import {
   BATCH_LOCK,
   type BatchRow,
   type CarrierRecord,
-  carrierOf,
+  carriersOf,
   isWaiting,
   lockParcel,
   type ParcelRow,
@@ -128,12 +128,11 @@ export async function viewBatches(
     tx,
     rows.map(({ batch }) => batch.id),
   );
-  const names = new Map<number, string>();
-  for (const { batch } of rows) {
-    if (!names.has(batch.carrierId)) {
-      names.set(batch.carrierId, (await carrierOf(tx, batch.carrierId)).name);
-    }
-  }
+  const carriers = await carriersOf(
+    tx,
+    rows.map(({ batch }) => batch.carrierId),
+  );
+  const names = new Map(carriers.map(({ merchantId, name }) => [merchantId, name]));
   return rows.map(({ batch, branchName }) => ({
     ...{ id: batch.id, carrierId: batch.carrierId, branchId: batch.branchId, branchName },
     carrierName: names.get(batch.carrierId) ?? "",

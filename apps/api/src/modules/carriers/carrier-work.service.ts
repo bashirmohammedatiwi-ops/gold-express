@@ -32,6 +32,7 @@ import {
   type BatchRow,
   type CarrierRecord,
   carrierOf,
+  carriersOf,
   isWorking,
   lockCarrier,
   lockParcel,
@@ -72,12 +73,10 @@ export class CarrierWorkService {
         )
         .groupBy(carrierParcels.carrierId);
       const ids = [...new Set([...ready.keys(), ...listed.map(({ id }) => id)])];
-      const items = await Promise.all(
-        ids.map(async (id) => ({
-          ...{ id, name: (await carrierOf(tx, id)).name, ready: ready.get(id) ?? 0 },
-          ...(listed.find((one) => one.id === id) ?? { listed: 0, given: 0 }),
-        })),
-      );
+      const items = (await carriersOf(tx, ids)).map(({ merchantId: id, name }) => ({
+        ...{ id, name, ready: ready.get(id) ?? 0 },
+        ...(listed.find((one) => one.id === id) ?? { listed: 0, given: 0 }),
+      }));
       return { items: items.filter((one) => one.ready + one.listed + one.given > 0) };
     });
   }

@@ -11,6 +11,7 @@ import { decryptSecret } from "../../../lib/crypto.ts";
 import {
   type CarrierRecord,
   carrierOf,
+  carriersOf,
   lockParcel,
   saveCarrier,
   saveParcel,
@@ -65,9 +66,11 @@ export class CarrierLink {
       const rows = await tx
         .select({ id: carriers.merchantId })
         .from(carriers)
-        .where(and(eq(carriers.link, "api"), isNotNull(carriers.startedAt)))
-        .orderBy(carriers.merchantId);
-      return Promise.all(rows.map(({ id }) => carrierOf(tx, id)));
+        .where(and(eq(carriers.link, "api"), isNotNull(carriers.startedAt)));
+      return carriersOf(
+        tx,
+        rows.map(({ id }) => id),
+      );
     });
     return records.flatMap((carrier) => {
       const connector = this.connectorOf(carrier);
