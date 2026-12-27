@@ -5,11 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { use } from "react";
 import { Page } from "@/components/page";
 import { Headline, ListState, Panel } from "@/components/ui";
-import { CourierDayWork } from "@/features/couriers/courier-day-work";
-import { HeldPanel } from "@/features/couriers/held-panel";
-import { NewPhones } from "@/features/couriers/new-phones";
-import { UnplacedResults } from "@/features/couriers/unplaced-results";
-import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { CourierDayView } from "@/features/couriers/courier-day-view";
+import { formatDate, formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { courierDayQuery } from "@/lib/work-queries";
@@ -33,10 +30,9 @@ export default function CourierDayPage({ params }: { params: Promise<{ id: strin
       </Page>
     );
   }
-  const amount = day.held.reduce((sum, { codAmount }) => sum + codAmount, 0);
+  const returning = day.held.filter(({ mustReturn }) => mustReturn !== null).length;
   return (
     <Page
-      narrow
       title={day.courierName}
       back={back}
       description={`${day.branchName}، ${formatDate(day.day)}، ${DAY_STATE_LABELS[day.state]}`}
@@ -46,7 +42,7 @@ export default function CourierDayPage({ params }: { params: Promise<{ id: strin
           value={formatNumber(day.held.length)}
           label="شحنة معه الآن"
           figures={[
-            { label: "مبلغها", value: formatMoney(amount) },
+            { label: "تعود إلى المخزن", value: formatNumber(returning) },
             ...(day.acceptedCount === null
               ? []
               : [{ label: "وافق على", value: formatNumber(day.acceptedCount) }]),
@@ -54,10 +50,7 @@ export default function CourierDayPage({ params }: { params: Promise<{ id: strin
         />
       }
     >
-      <NewPhones courierId={id} />
-      <UnplacedResults day={day} />
-      <CourierDayWork day={day} />
-      <HeldPanel day={day} />
+      <CourierDayView day={day} back={`/couriers/${id}`} />
     </Page>
   );
 }

@@ -12,15 +12,21 @@ import { formatDay, formatMoment, formatMoney, formatNumber } from "@/lib/format
 import { useMe, useSave } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 
+interface Return {
+  /** أين يرجع بعد المسح */
+  back: string;
+  onClosed?: (() => void) | undefined;
+}
+
 /** الخطوة التالية في يومه: موافقة، ثم نتيجة، ثم ما يعود، ثم ما يبقى، ثم التأكيد */
-export function CourierDayWork({ day }: { day: CourierDay }) {
+export function CourierDayWork({ day, back, onClosed }: { day: CourierDay } & Return) {
   const me = useMe();
   if (day.state === "closed") return <Closed day={day} mayReopen={can(me, "couriers.supervise")} />;
   if (!worksAt(me, day.branchId, "couriers.witness") || day.courierId === me.id) return null;
   return (
     <>
       {day.offer.fresh + day.offer.kept > 0 && <Offer day={day} />}
-      <Closing day={day} />
+      <Closing day={day} back={back} onClosed={onClosed} />
     </>
   );
 }
@@ -85,10 +91,10 @@ function Offer({ day: { courierId, offer } }: { day: CourierDay }) {
   );
 }
 
-function Closing({ day }: { day: CourierDay }) {
+function Closing({ day, back, onClosed }: { day: CourierDay } & Return) {
   const me = useMe();
   const { courierId, branchId, blockers, held } = day;
-  const scan = useStartScan(`/couriers/${courierId}`);
+  const scan = useStartScan(back);
   const [closedDay, setClosedDay] = useState<string>();
   const shown = held.filter(({ isShown, isKept }) => isShown && !isKept).length;
   const kept = held.filter(({ isKept }) => isKept).length + shown;
@@ -157,9 +163,14 @@ function Closing({ day }: { day: CourierDay }) {
             variant="gold"
             busy={close.isPending}
             onClick={() =>
-              close.mutate(undefined, { onSuccess: () => setClosedDay(day.day ?? undefined) })
+              close.mutate(undefined, {
+                onSuccess: () => {
+                  setClosedDay(day.day);
+                  onClosed?.();
+                },
+              })
             }
-            className="max-sm:w-full"
+            className="grow"
           >
             {kept > 0 ? `أؤكد: ${formatNumber(kept)} أمامي` : "أؤكد: لا يبقى معه شيء"}
           </Button>
@@ -171,7 +182,7 @@ function Closing({ day }: { day: CourierDay }) {
 }
 
 const Count = ({ value, label, note }: { value: number; label: string; note: string }) => (
-  <p className="rounded-control bg-field px-4 py-3">
+  <p className="rounded-control bg-sand px-4 py-3">
     <span className="figure block text-4xl">{formatNumber(value)}</span>
     <span className="block font-semibold">{label}</span>
     <span className="text-xs text-muted">{note}</span>

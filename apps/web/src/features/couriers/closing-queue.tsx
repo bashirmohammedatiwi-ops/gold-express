@@ -4,12 +4,18 @@ import type { CourierRow } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Page } from "@/components/page";
-import { Headline, ListState, Panel, PanelTitle, Row, Rows, SearchInput } from "@/components/ui";
+import { Headline, ListState, Panel, Pick, Picks, SearchInput, WorkColumns } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
 import { BoxesToWitness } from "@/features/cash/absent-box";
+import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
-import { courierRowsQuery } from "@/lib/work-queries";
+import { useIsWide } from "@/lib/use-is-wide";
+import { courierDayQuery, courierRowsQuery } from "@/lib/work-queries";
+import { CourierDayView } from "./courier-day-view";
 import { awaitsClosing, CourierBadge, isOverdue } from "./courier-state";
+
+/** تُرى كلها بنظرة، فلا يلزم بحث */
+const FEW = 12;
 
 function heldText({ held, mustReturn }: CourierRow): string {
   if (held === 0) return "لا شيء معه";
@@ -17,62 +23,109 @@ function heldText({ held, mustReturn }: CourierRow): string {
   return mustReturn === 0 ? all : `${all}، منها ${formatNumber(mustReturn)} تعود إلى المخزن`;
 }
 
-/** من لم يُقفل يومه بعد. المتأخر من أمس أولاً، والواصل يُفتح باسمه */
+/** من لم يُقفل يومه بعد، المتأخر من أمس أولاً. يوم المختار بجانب القائمة، وعلى الهاتف في شاشته */
 export function ClosingQueue({ branch: { id, name, back } }: { branch: WorkBranch }) {
+  const isWide = useIsWide();
   const query = useQuery(courierRowsQuery(id));
+  const [{ courierId }, setFilters] = useFilters("courierId", "branchId");
   const [search, setSearch] = useState("");
   const couriers = query.data ?? [];
   const open = couriers
     .filter(awaitsClosing)
     .toSorted((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)));
-  const closed = couriers.filter(({ state }) => state === "closed").length;
   const shown = open.filter(({ courierName }) => courierName.includes(search.trim()));
+  // من أُقفل يومه الآن يخرج من القائمة، ويبقى جوابه أمام الشاهد حتى يفتح التالي
+  const chosen = courierId || shown[0]?.courierId;
+  const list = (
+    <Panel>
+      {open.length > FEW && (
+        <div className="p-3 pb-0">
+          <SearchInput label="اسم المندوب" value={search} onChange={setSearch} />
+        </div>
+      )}
+      {shown.length > 0 && (
+        <Picks label="لم يُقفل يومهم">
+          {shown.map((courier) => (
+            <Pick
+              key={courier.courierId}
+              tone={isOverdue(courier) ? "bad" : "warn"}
+              title={courier.courierName}
+              detail={heldText(courier)}
+              aside={isOverdue(courier) && <CourierBadge courier={courier} />}
+              chosen={isWide && courier.courierId === chosen}
+              {...(isWide
+                ? { onPick: () => setFilters({ courierId: courier.courierId }) }
+                : { href: `/couriers/${courier.courierId}` })}
+            />
+          ))}
+        </Picks>
+      )}
+      <ListState
+        query={query}
+        empty={shown.length === 0}
+        emptyText={search ? "لا يوجد مندوب بهذا الاسم هنا." : "أُقفل يوم كل المندوبين."}
+      />
+    </Panel>
+  );
   return (
     <Page
-      narrow
       title="تأكيد الإقفال"
       description={name}
       {...(back && { back })}
       download={{ name: "couriers", filters: { branchId: id } }}
-      header={
-        query.data && (
-          <Headline
-            value={formatNumber(open.length)}
-            label="لم يُقفل يومهم"
-            figures={[
-              { label: "أُقفل اليوم", value: formatNumber(closed) },
-              {
-                label: "من أمس وقبله",
-                value: formatNumber(open.filter(isOverdue).length),
-                isAlert: open.some(isOverdue),
-              },
-            ]}
-          />
-        )
-      }
+      header={query.data && <Totals couriers={couriers} open={open} />}
     >
       <BoxesToWitness />
-      <Panel>
-        <PanelTitle aside={<SearchInput label="اسم المندوب" value={search} onChange={setSearch} />}>
-          من وصل الآن؟
-        </PanelTitle>
-        <Rows>
-          {shown.map((courier) => (
-            <Row
-              key={courier.courierId}
-              href={`/couriers/${courier.courierId}`}
-              title={courier.courierName}
-              detail={heldText(courier)}
-              aside={<CourierBadge courier={courier} />}
-            />
-          ))}
-        </Rows>
-        <ListState
-          query={query}
-          empty={shown.length === 0}
-          emptyText={search ? "لا يوجد مندوب بهذا الاسم هنا." : "أُقفل يوم كل المندوبين."}
-        />
-      </Panel>
+      {isWide && chosen ? (
+        <WorkColumns list={list}>
+          <ChosenDay
+            key={chosen}
+            courierId={chosen}
+            onClosed={() => setFilters({ courierId: chosen })}
+          />
+        </WorkColumns>
+      ) : (
+        list
+      )}
     </Page>
   );
 }
+
+function ChosenDay({ courierId, onClosed }: { courierId: string; onClosed: () => void }) {
+  const query = useQuery(courierDayQuery(courierId));
+  if (!query.data) {
+    return (
+      <Panel>
+        <ListState query={query} empty={false} emptyText="" />
+      </Panel>
+    );
+  }
+  return (
+    <>
+      <h2 className="text-xl">{query.data.courierName}</h2>
+      <CourierDayView
+        day={query.data}
+        back={`/closing?courierId=${courierId}`}
+        onClosed={onClosed}
+      />
+    </>
+  );
+}
+
+const Totals = ({ couriers, open }: { couriers: CourierRow[]; open: CourierRow[] }) => (
+  <Headline
+    value={formatNumber(open.length)}
+    label="لم يُقفل يومهم"
+    figures={[
+      {
+        label: "أُقفل اليوم",
+        value: formatNumber(couriers.filter(({ state }) => state === "closed").length),
+      },
+      {
+        label: "من أمس وقبله",
+        value: formatNumber(open.filter(isOverdue).length),
+        isAlert: open.some(isOverdue),
+      },
+    ]}
+  />
+);

@@ -16,7 +16,7 @@ export function WaitingReports({ branchId }: { branchId: number }) {
   const { data = [] } = useQuery(waitingReportsQuery(branchId));
   if (data.length === 0) return null;
   return (
-    <Panel waiting>
+    <Panel waiting className="bg-gold-wash!">
       <PanelTitle>ينتظرون ردك الآن</PanelTitle>
       <Reports reports={data} showsCase />
     </Panel>

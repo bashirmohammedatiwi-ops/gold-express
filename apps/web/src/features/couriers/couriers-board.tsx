@@ -27,6 +27,9 @@ import { NewPhones } from "./new-phones";
 import { PayDialog } from "./pay-dialog";
 import { SetupDialog } from "./setup-dialog";
 
+/** تُرى كلها بنظرة، فلا يلزم بحث */
+const FEW = 12;
+
 /** مندوبو الفرع: ما مع كل واحد الآن وعمره، وحمولته ومناطقه، وإجازاتهم */
 export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBranch }) {
   const me = useMe();
@@ -63,9 +66,11 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
       {(mayManage || can(me, "cases.decide")) && <WaitingReports branchId={id} />}
       <NewPhones branchId={id} />
       <Panel>
-        <div className="p-4">
-          <SearchInput label="اسم المندوب" value={search} onChange={setSearch} />
-        </div>
+        {couriers.length > FEW && (
+          <div className="p-4">
+            <SearchInput label="اسم المندوب" value={search} onChange={setSearch} />
+          </div>
+        )}
         {shown.length > 0 && (
           <Table
             head={["المندوب", "الحالة", "معه", "سلّم اليوم", "أعمار ما معه", "الحمولة ومناطقه", ""]}

@@ -12,7 +12,7 @@ import {
 } from "@dahab/shared";
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, Button, Panel, PanelTitle, Row, Rows, textLink } from "@/components/ui";
+import { Badge, Button, Dot, type DotTone, Panel, PanelTitle, Row, Rows } from "@/components/ui";
 import { OperationDialog } from "@/features/shipments/operation-dialog";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
@@ -53,9 +53,14 @@ export function HeldPanel({ day }: { day: CourierDay }) {
         {held.map((shipment) => (
           <Row
             key={shipment.number}
+            mark={<Dot tone={toneOf(shipment)} />}
+            asideBelow
             title={
-              <Link href={`/shipments/${shipment.number}`} className={textLink}>
-                <bdi dir="ltr">{shipment.number}</bdi>
+              <Link href={`/shipments/${shipment.number}`} className="hover:text-link">
+                {shipment.recipientName ?? "بلا اسم"}{" "}
+                <bdi dir="ltr" className="font-normal text-muted tabular-nums">
+                  {shipment.number}
+                </bdi>
               </Link>
             }
             detail={detailOf(shipment)}
@@ -94,6 +99,13 @@ export function HeldPanel({ day }: { day: CourierDay }) {
 const ORDER = ["result", "return", "scan"];
 const rank = ({ needs }: HeldShipmentRow): number =>
   needs === null ? ORDER.length : ORDER.indexOf(needs);
+
+const toneOf = ({ needs, isMissing, isKept, isShown }: HeldShipmentRow): DotTone => {
+  if (isShown || isKept) return "good";
+  if (isMissing) return "bad";
+  if (needs === "return") return "return";
+  return needs === null ? "none" : "warn";
+};
 
 const detailOf = (s: HeldShipmentRow): string =>
   [
