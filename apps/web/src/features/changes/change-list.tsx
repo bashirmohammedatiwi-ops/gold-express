@@ -5,7 +5,6 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import { ListState, LoadMore, Panel, Toggle } from "@/components/ui";
-import { ProblemTabs } from "@/features/cases/problem-tabs";
 import { useFilters } from "@/lib/filters";
 import { worksInStore } from "@/lib/nav";
 import { useMe } from "@/lib/queries";
@@ -34,10 +33,9 @@ export function ChangeListPage() {
   const changes = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Page
-      work
       title="تغييرات الشحنات"
       description="طلبها التاجر أو الزبون، ولا تخرج الشحنة قبل تأكيدها"
-      {...(inStore ? { back: BACK } : { header: <ProblemTabs /> })}
+      {...(inStore && { back: BACK })}
       download={{ name: "changes", filters: { view, branchId } }}
     >
       <div className="flex flex-wrap gap-2.5">

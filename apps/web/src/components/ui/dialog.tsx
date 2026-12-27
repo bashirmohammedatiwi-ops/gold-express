@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Button } from "./button";
 import { FormError } from "./feedback";
 
+/** نافذة، وعلى الهاتف ورقة من أسفله بعرضه كله */
 export function Dialog({
   title,
   description,
@@ -36,8 +37,8 @@ export function Dialog({
           onEscapeKeyDown={keepOpen}
           {...(description ? {} : { "aria-describedby": undefined })}
           className={clsx(
-            "fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-[calc(100dvh-2rem)] -translate-y-1/2 flex-col overflow-hidden rounded-panel bg-panel text-ink",
-            wide ? "max-w-3xl" : "max-w-lg",
+            "fixed z-50 mx-auto flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-t-panel bg-panel text-ink max-sm:inset-x-0 max-sm:bottom-0 sm:inset-x-4 sm:top-1/2 sm:-translate-y-1/2 sm:rounded-b-panel",
+            wide ? "sm:max-w-3xl" : "sm:max-w-lg",
           )}
         >
           <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">

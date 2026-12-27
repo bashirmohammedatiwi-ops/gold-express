@@ -3,11 +3,12 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
 import { Dot, type DotTone } from "./rows";
+import { StickyBar } from "./sticky-bar";
 
 /** شاشة عمل: قائمة ما ينتظر، وبجانبها العمل المفتوح منها */
 export function WorkColumns({ list, children }: { list: ReactNode; children: ReactNode }) {
   return (
-    <div className="lap grid items-start gap-5 lg:grid-cols-[18.75rem_minmax(0,1fr)]">
+    <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
       {list}
       <div className="flex min-w-0 flex-col gap-5">{children}</div>
     </div>
@@ -16,13 +17,14 @@ export function WorkColumns({ list, children }: { list: ReactNode; children: Rea
 
 export function Picks({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul aria-label={label} className="flex max-h-[70dvh] flex-col gap-0.5 overflow-y-auto p-2">
+    <ul aria-label={label} className="flex max-h-[70dvh] flex-col gap-1.5 overflow-y-auto p-2.5">
       {children}
     </ul>
   );
 }
 
-/** سطر يُفتح بجانب القائمة. المفتوح منها بخلفية زرقاء خفيفة */
+const NOTE = "text-muted over-blue:text-on-brand-muted";
+/** سطر يُفتح بجانب القائمة. المفتوح منها لازوردي */
 export function Pick({
   tone,
   title,
@@ -45,16 +47,16 @@ export function Pick({
         aria-current={chosen || undefined}
         onClick={onPick}
         className={clsx(
-          "flex min-h-13 w-full items-center gap-3 rounded-control px-3 py-2.5 text-start",
-          chosen ? "bg-brand-tint" : "hover:bg-sand",
+          "flex min-h-15 w-full items-center gap-3 rounded-control px-3.5 py-2.5 text-start",
+          chosen ? "on-blue bg-hero" : "bg-sand hover:bg-brand-tint",
         )}
       >
         <Dot tone={tone} />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{title}</span>
-          {detail && <span className="block text-xs text-muted">{detail}</span>}
+          {detail && <span className={clsx("block text-xs", NOTE)}>{detail}</span>}
         </span>
-        {aside && <span className="shrink-0 text-xs text-muted tabular-nums">{aside}</span>}
+        {aside && <span className={clsx("shrink-0 text-xs tabular-nums", NOTE)}>{aside}</span>}
       </button>
     </li>
   );
@@ -88,9 +90,12 @@ export function WorkPanel({
           )}
         </div>
         {actions && (
-          <div className="sticky bottom-0 flex flex-wrap gap-2.5 rounded-b-panel border-t border-line bg-panel p-4 max-lg:bottom-15 *:min-w-40 *:flex-1 *:whitespace-normal! [&>[role=alert]]:basis-full">
+          <StickyBar
+            stick="sticky bottom-0 max-lg:bottom-15"
+            className="flex flex-wrap gap-2.5 rounded-b-panel border-t border-line bg-panel p-4 *:min-w-40 *:flex-1 *:whitespace-normal! [&>[role=alert]]:basis-full"
+          >
             {actions}
-          </div>
+          </StickyBar>
         )}
       </div>
     </section>

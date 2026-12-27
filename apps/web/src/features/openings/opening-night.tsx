@@ -75,7 +75,7 @@ function Night({ opening }: { opening: Opening }) {
   const seesFiles = MOVES_BRANCHES.some((permission) => can(me, permission));
   const { removedBefore } = opening;
   return (
-    <div className="lap grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex min-w-0 flex-col gap-5 xl:sticky xl:top-5 xl:order-last">
         <StepsPanel
           opening={opening}

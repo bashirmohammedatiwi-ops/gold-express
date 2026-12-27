@@ -10,7 +10,6 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import { Dot, type DotTone, ListState, LoadMore, Panel, Row, Rows, Toggle } from "@/components/ui";
-import { ProblemTabs } from "@/features/cases/problem-tabs";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { compensationsQuery } from "@/lib/work-queries";
@@ -32,12 +31,7 @@ export function CompensationList() {
   });
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
-    <Page
-      work
-      title="التعويضات"
-      header={<ProblemTabs />}
-      download={{ name: "compensations", filters: shown }}
-    >
+    <Page title="التعويضات" download={{ name: "compensations", filters: shown }}>
       <div className="flex flex-wrap gap-2.5">
         {COMPENSATION_VIEWS.map((code) => (
           <Toggle key={code} pressed={code === view} onChange={() => setFilters({ view: code })}>

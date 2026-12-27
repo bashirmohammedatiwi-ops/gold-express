@@ -1,59 +1,124 @@
 "use client";
 
 import clsx from "clsx";
+import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { formatNumber } from "@/lib/format";
 import { useMenuCounts } from "@/lib/menu-counts";
-import { isInSection, sectionsOf } from "@/lib/nav";
-import { useMe } from "@/lib/queries";
+import type { Section } from "@/lib/nav";
+import type { Tab } from "@/lib/nav-tabs";
+import { usePageSetting } from "@/lib/page-setting";
+import { useOpenSection, useSections } from "@/lib/use-sections";
 import { AccountBar } from "./account-bar";
 import { Brand } from "./brand";
 
-/** قائمة الحاسوب. على الهاتف مكانها PhoneTabs */
+/** قائمة الحاسوب. تُطوى إلى أيقونات لمن يريد جدولاً أعرض. على الهاتف مكانها PhoneTabs */
 export function SideMenu() {
-  const pathname = usePathname();
   const counts = useMenuCounts();
+  const sections = useSections();
+  const { section: open, screen } = useOpenSection(sections);
   return (
-    <aside className="sticky top-0 flex h-dvh flex-col border-e border-white/20 bg-side on-blue max-lg:hidden">
-      <Link href="/" aria-label="ذهب اكسبرس، الرئيسية" className="px-6 py-5">
-        <Brand onBrand />
-      </Link>
-      <nav aria-label="الأقسام" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3.5">
-        {sectionsOf(useMe()).map((section) => {
-          const { href, label, icon: Icon } = section;
-          const active = isInSection(pathname, section);
-          const waiting = counts[href] ?? 0;
-          return (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active ? "page" : undefined}
-              className={clsx(
-                "relative flex h-11.5 shrink-0 items-center gap-2.5 rounded-control px-3.5",
-                active
-                  ? "bg-brand-deep font-semibold ring-1 ring-white/10"
-                  : "text-white/85 hover:bg-white/10 hover:text-white",
-              )}
-            >
-              {active && (
-                <span aria-hidden className="absolute -start-1 size-2 rotate-45 bg-gold" />
-              )}
-              <Icon aria-hidden className="size-5" />
-              {label}
-              {waiting > 0 && (
-                <span className="ms-auto rounded-sm bg-gold px-1.5 text-xs font-bold text-on-gold tabular-nums">
-                  <span className="sr-only">ينتظرك </span>
-                  {formatNumber(waiting)}
-                </span>
-              )}
-            </Link>
-          );
-        })}
+    <aside className="sticky top-0 flex h-dvh w-58 flex-col bg-side on-blue folded:w-19 max-lg:hidden">
+      <div className="flex items-center justify-between gap-2 py-4 ps-5 pe-3 folded:justify-center folded:px-0">
+        <Link href="/" aria-label="ذهب اكسبرس، الرئيسية" className="folded:hidden">
+          <Brand onBrand />
+        </Link>
+        <FoldButton />
+      </div>
+      <nav aria-label="الأقسام" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3">
+        {sections.map((section) => (
+          <div key={section.href} className="shrink-0">
+            <SectionLink
+              section={section}
+              isOpen={section === open}
+              waiting={counts[section.href] ?? 0}
+            />
+            {section === open && section.screens.length > 1 && (
+              <Screens section={section} open={screen} />
+            )}
+          </div>
+        ))}
       </nav>
-      <div className="mx-3.5">
+      <div className="mx-3">
         <AccountBar />
       </div>
     </aside>
   );
 }
+
+function FoldButton() {
+  const [isFolded, toggle] = usePageSetting("menu", "folded", "open");
+  const Icon = isFolded ? PanelRightOpen : PanelRightClose;
+  const label = isFolded ? "افتح القائمة" : "اطوِ القائمة";
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={toggle}
+      className="grid size-11 place-items-center rounded-control text-on-brand-muted hover:bg-white/10 hover:text-white"
+    >
+      <Icon aria-hidden className="size-5" />
+    </button>
+  );
+}
+
+const SectionLink = ({
+  section: { href, label, icon: Icon },
+  isOpen,
+  waiting,
+}: {
+  section: Section;
+  isOpen: boolean;
+  waiting: number;
+}) => (
+  <Link
+    href={href}
+    title={label}
+    aria-current={isOpen ? "page" : undefined}
+    className={clsx(
+      "relative flex h-10.5 items-center gap-2.5 rounded-xl px-3 folded:justify-center",
+      isOpen
+        ? "bg-white/12 font-semibold"
+        : "text-on-brand-muted hover:bg-white/8 hover:text-white",
+    )}
+  >
+    <Icon aria-hidden className="size-5 shrink-0" />
+    <span className="folded:sr-only">{label}</span>
+    {waiting > 0 && (
+      <span className="ms-auto rounded-pill bg-gold px-1.5 text-xs font-bold text-on-gold tabular-nums folded:absolute folded:end-0.5 folded:top-0">
+        <span className="sr-only">ينتظرك </span>
+        {formatNumber(waiting)}
+      </span>
+    )}
+  </Link>
+);
+
+/** شاشات القسم المفتوح تحته، والمعيّن الذهبي عند المفتوحة منها */
+const Screens = ({ section, open }: { section: Section; open: Tab | undefined }) => (
+  <ul
+    aria-label={`شاشات ${section.label}`}
+    className="relative ms-5.5 mt-1 mb-2 before:absolute before:inset-y-1 before:-start-px before:w-0.5 before:bg-white/20 folded:hidden"
+  >
+    {section.screens.map((screen) => {
+      const { href, label } = screen;
+      const isOpen = screen === open;
+      return (
+        <li key={href}>
+          <Link
+            href={href}
+            aria-current={isOpen ? "page" : undefined}
+            className={clsx(
+              "relative flex min-h-8.5 items-center rounded-lg ps-5 pe-2",
+              isOpen
+                ? "font-semibold before:absolute before:-start-1.25 before:size-2.5 before:rotate-45 before:rounded-[2px] before:bg-gold"
+                : "text-on-brand-muted hover:bg-white/8 hover:text-white",
+            )}
+          >
+            {label}
+          </Link>
+        </li>
+      );
+    })}
+  </ul>
+);

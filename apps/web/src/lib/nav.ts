@@ -22,17 +22,25 @@ import {
 } from "lucide-react";
 import {
   BOX_TABS,
+  BRANCH_TABS,
   CASE_TABS,
+  CHANGE_TAB,
   FOLLOW_TABS,
+  FOLLOW_WORK_TABS,
+  MERCHANT_TABS,
   MONEY_TABS,
   MOVES_BRANCHES,
-  PROBLEM_TABS,
+  OPERATION_TABS,
   SEES_CASH,
   SEES_PAYOUTS,
+  SETTINGS_TABS,
+  STORE_TABS,
+  SUPPORT_WORK_TABS,
   type Tab,
+  TEAM_TABS,
 } from "./nav-tabs";
 
-export interface Section {
+interface MenuItem {
   href: string;
   label: string;
   /** تحت الإبهام في الهاتف، حيث لا يتسع الاسم كاملاً */
@@ -40,92 +48,106 @@ export interface Section {
   icon: LucideIcon;
   /** تكفي واحدة منها ليظهر القسم */
   needsAny: readonly Permission[];
-  /** شاشات أخرى داخل القسم نفسه */
+  /** شاشاته. تظهر تحته في القائمة، وشريطاً على الهاتف */
+  tabs?: readonly Tab[];
+  /** شاشات أخرى داخله لا اسم لها في القائمة */
   covers?: readonly string[];
+}
+
+/** قسم في قائمة أحدهم، وما يحق له من شاشاته */
+export interface Section extends MenuItem {
+  screens: readonly Tab[];
 }
 
 export const seesMerchantMoney = (me: Me["user"]): boolean =>
   SEES_PAYOUTS.some((permission) => can(me, permission));
-const paths = (tabs: readonly Tab[]) => tabs.map(({ href }) => href);
 
-const IN_STORE = ["/store", "/pickups", "/handovers", "/trips", "/bags", "/scans", "/stations"];
-
-const shipments: Section = {
+const shipments: MenuItem = {
   href: "/shipments",
   label: "الشحنات",
   icon: Package,
   needsAny: ["shipments.read"],
 };
-const closing: Section = {
+const closing: MenuItem = {
   href: "/closing",
   label: "تأكيد الإقفال",
   icon: UserCheck,
   needsAny: ["couriers.witness"],
 };
-const merchants: Section = {
+const merchants: MenuItem = {
   href: "/merchants",
   label: "التجار",
   icon: Store,
   needsAny: ["merchants.read"],
-  covers: ["/agreements"],
+  tabs: MERCHANT_TABS,
 };
-const team: Section = { href: "/users", label: "الفريق", icon: Users, needsAny: ["users.read"] };
-const settings: Section = {
+const team: MenuItem = {
+  href: "/users",
+  label: "الفريق",
+  icon: Users,
+  needsAny: ["users.read"],
+  tabs: TEAM_TABS,
+};
+const settings: MenuItem = {
   href: "/settings",
   label: "الإعدادات",
   icon: SlidersHorizontal,
   needsAny: ["prices.read", "users.read", "audit.read"],
+  tabs: SETTINGS_TABS,
 };
 /** يظهر لفرع لم ينتقل بعد من النظام القديم، ويختفي بعد نقله */
-const moving: Section = {
+const moving: MenuItem = {
   href: "/openings",
   label: "نقل الفرع",
   icon: PackageOpen,
   needsAny: [...MOVES_BRANCHES, "cash.receive", "couriers.witness", "shipments.store"],
 };
 
-const problems: Section = {
+const problems: MenuItem = {
   href: "/cases",
   label: "المشاكل",
   icon: Headset,
   needsAny: ["shipments.read"],
-  covers: ["/compensations", "/follow-ups", "/tickets", "/support", "/changes", "/charges"],
+  tabs: [...FOLLOW_TABS, ...CASE_TABS],
+  covers: ["/support"],
 };
-const money: Section = {
+const money: MenuItem = {
   href: "/money",
   label: "المال",
   icon: Wallet,
   needsAny: [...SEES_CASH, "couriers.supervise"],
-  covers: paths(MONEY_TABS),
+  tabs: MONEY_TABS,
 };
 
-const followUp: Section = {
+const followUp: MenuItem = {
   href: "/follow-ups",
   label: "المتابعة",
   icon: Headset,
   needsAny: ["shipments.follow_up", "tickets.work", "audit.read"],
-  covers: [...paths(FOLLOW_TABS), "/support"],
+  tabs: FOLLOW_TABS,
+  covers: ["/support"],
 };
-const cases: Section = {
+const cases: MenuItem = {
   href: "/cases",
   label: "القضايا",
   icon: ShieldAlert,
   needsAny: ["shipments.read"],
-  covers: paths(CASE_TABS),
+  tabs: CASE_TABS,
 };
 
 /**
  * أربع قوائم بترتيب التصميم، وفيها الأقسام المبنية فقط. قسم جديد يعني سطراً هنا.
  * هذا للترتيب لا للحماية: المنع الحقيقي في السيرفر.
  */
-const COMPANY: readonly Section[] = [
+const COMPANY: readonly MenuItem[] = [
   { href: "/", label: "الرئيسية", icon: House, needsAny: ["dashboard.use"] },
   {
     href: "/branches",
     label: "الفروع",
     icon: Building2,
     needsAny: ["branches.read"],
-    covers: ["/couriers", "/dispatch", "/carriers"],
+    tabs: BRANCH_TABS,
+    covers: ["/dispatch"],
   },
   shipments,
   {
@@ -133,7 +155,7 @@ const COMPANY: readonly Section[] = [
     label: "العمليات",
     icon: ScanBarcode,
     needsAny: ["shipments.read"],
-    covers: IN_STORE,
+    tabs: OPERATION_TABS,
   },
   followUp,
   cases,
@@ -142,7 +164,7 @@ const COMPANY: readonly Section[] = [
   team,
   { ...settings, covers: ["/openings"] },
 ];
-const BRANCH: readonly Section[] = [
+const BRANCH: readonly MenuItem[] = [
   {
     href: "/",
     label: "يوم الفرع",
@@ -157,7 +179,7 @@ const BRANCH: readonly Section[] = [
     label: "المخزن",
     icon: ScanBarcode,
     needsAny: ["shipments.store"],
-    covers: [...IN_STORE, "/carriers"],
+    tabs: STORE_TABS,
   },
   closing,
   money,
@@ -166,19 +188,20 @@ const BRANCH: readonly Section[] = [
   team,
   settings,
 ];
-const STORE: readonly Section[] = [
+const STORE: readonly MenuItem[] = [
   {
     href: "/store",
     label: "العمل",
     icon: ScanBarcode,
     needsAny: ["shipments.store"],
-    covers: [...IN_STORE, "/changes", "/carriers"],
+    tabs: STORE_TABS,
+    covers: ["/changes"],
   },
   { ...closing, covers: ["/couriers"] },
   shipments,
 ];
 
-const CASHIER: readonly Section[] = [
+const CASHIER: readonly MenuItem[] = [
   {
     href: "/cash",
     label: "إقفال المندوبين",
@@ -198,20 +221,20 @@ const CASHIER: readonly Section[] = [
     label: "توريد اليوم",
     icon: Truck,
     needsAny: ["cash.receive"],
-    covers: paths(BOX_TABS),
+    tabs: BOX_TABS,
   },
   shipments,
   problems,
 ];
 
 /** متابعة الشحنات المتعثرة: مهمة بعد مهمة */
-const FOLLOW: readonly Section[] = [
+const FOLLOW: readonly MenuItem[] = [
   {
     href: "/follow-ups/task",
     label: "المهمة الآن",
     icon: PhoneCall,
     needsAny: ["shipments.follow_up"],
-    covers: ["/follow-ups"],
+    tabs: FOLLOW_WORK_TABS,
   },
   shipments,
   {
@@ -220,9 +243,9 @@ const FOLLOW: readonly Section[] = [
     short: "الدعم",
     icon: LifeBuoy,
     needsAny: ["tickets.work"],
-    covers: ["/tickets"],
+    tabs: SUPPORT_WORK_TABS,
   },
-  { ...problems, covers: ["/compensations", "/changes"] },
+  { ...problems, tabs: [CHANGE_TAB, ...CASE_TABS], covers: [] },
   merchants,
 ];
 
@@ -243,7 +266,7 @@ const permitted = <T extends { needsAny: readonly Permission[] }>(
   all: readonly T[],
 ) => all.filter(({ needsAny }) => needsAny.some((permission) => can(me, permission)));
 
-function menuOf(me: Me["user"]): readonly Section[] {
+function menuOf(me: Me["user"]): readonly MenuItem[] {
   if (worksInFollowUp(me)) return FOLLOW;
   if (me.scope !== "branch") return COMPANY;
   if (worksAtCashDesk(me)) return CASHIER;
@@ -251,37 +274,22 @@ function menuOf(me: Me["user"]): readonly Section[] {
 }
 
 /** يُفتح القسم على أول شاشة يراها صاحبه: من يعدّ لا يرى «أين النقد»، والمدقق لا يأخذ مهمة متابعة */
-const FIRST_OF = new Map([
-  [money, MONEY_TABS],
-  [followUp, FOLLOW_TABS],
-]);
 export const sectionsOf = (me: Me["user"]): Section[] =>
-  permitted(me, me.isMoving ? [moving, ...menuOf(me)] : menuOf(me)).map((section) => ({
-    ...section,
-    href: tabsOf(me, FIRST_OF.get(section) ?? [])[0]?.href ?? section.href,
-  }));
-
-/** القسم المفتوح من قسمَي المشاكل، باسمه في قائمة القارئ */
-export function problemsAt(
-  me: Me["user"],
-  pathname: string,
-): { title: string; tabs: readonly Tab[] } {
-  if (menuOf(me) !== COMPANY) return { title: problems.label, tabs: PROBLEM_TABS };
-  return isInSection(pathname, cases)
-    ? { title: cases.label, tabs: CASE_TABS }
-    : { title: followUp.label, tabs: FOLLOW_TABS };
-}
+  permitted(me, me.isMoving ? [moving, ...menuOf(me)] : menuOf(me)).map((item) => {
+    const screens = permitted(me, item.tabs ?? []).filter(
+      ({ isCompanyWide }) => !isCompanyWide || me.scope === "company",
+    );
+    const opensItself = !item.tabs || screens.some(({ href }) => href === item.href);
+    return { ...item, screens, href: opensItself ? item.href : (screens[0]?.href ?? item.href) };
+  });
 
 const isUnder = (pathname: string, href: string): boolean =>
   pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
-export const isInSection = (pathname: string, { href, covers = [] }: Section): boolean =>
-  [href, ...covers].some((path) => isUnder(pathname, path));
+export const isInSection = (pathname: string, { href, tabs = [], covers = [] }: Section): boolean =>
+  [href, ...tabs.map((tab) => tab.href), ...covers].some((path) => isUnder(pathname, path));
 
-export const tabsOf = (me: Me["user"], tabs: readonly Tab[]): Tab[] =>
-  permitted(me, tabs).filter(({ isCompanyWide }) => !isCompanyWide || me.scope === "company");
-
-/** قائمة المحاسب فيها المندوبون والتجار، فلا يتكرران فوق الشاشة */
-export function moneyTabsAt(me: Me["user"], pathname: string): readonly Tab[] {
-  if (!worksAtCashDesk(me)) return MONEY_TABS;
-  return paths(BOX_TABS).includes(pathname) ? BOX_TABS : [];
-}
+/** الأطول أولاً: «ينتظرون اتصالنا» تحت مسار «التجار» وليست منها */
+export const screenAt = (pathname: string, screens: readonly Tab[]): Tab | undefined =>
+  screens
+    .filter(({ href }) => isUnder(pathname, href))
+    .sort((a, b) => b.href.length - a.href.length)[0];

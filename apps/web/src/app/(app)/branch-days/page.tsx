@@ -6,7 +6,6 @@ import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import { Lines, ListState, LoadMore, More, Panel, PanelTitle } from "@/components/ui";
 import { DayClose } from "@/features/cash/day-close";
-import { MoneyTabs } from "@/features/cash/money-tabs";
 import { PaperList } from "@/features/cash/paper-list";
 import { useFilters } from "@/lib/filters";
 import { formatDate, formatMoment, formatNumber } from "@/lib/format";
@@ -24,7 +23,6 @@ export default function BranchDaysPage() {
     <Page
       narrow
       title="إقفال اليوم"
-      header={<MoneyTabs />}
       download={{ name: "branch-days", filters: inBranch }}
       actions={
         <BranchFilter

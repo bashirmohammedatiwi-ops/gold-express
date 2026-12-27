@@ -13,17 +13,17 @@ const columnNames = (head: ReactNode[]): CSSProperties =>
     ]),
   );
 
-/** جدول، وعلى الهاتف كل صف بطاقة: العمود الأول عنوانها والباقي تحته بأسمائه */
+/** جدول، وعلى الهاتف كل صف بطاقة: العمود الأول عنوانها، وبجانبه ما عليه data-beside، والباقي تحتهما بأسمائه */
 export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
   return (
-    <div className="relative overflow-x-auto">
+    <div className="relative overflow-x-auto first:rounded-t-panel">
       <table
         className="table-or-cards w-full"
         style={columnNames(head)}
         data-actions={head.at(-1) === "" || undefined}
       >
         <thead>
-          <tr className="border-b border-line text-start text-xs text-muted">
+          <tr className="bg-sand text-start text-xs text-muted">
             {head.map((title, column) => (
               <th
                 // biome-ignore lint/suspicious/noArrayIndexKey: أعمدة الجدول ثابتة الترتيب

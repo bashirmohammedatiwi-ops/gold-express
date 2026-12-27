@@ -7,12 +7,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
-import { SectionTabs } from "@/components/section-tabs";
 import { Badge, Button, ListState, Panel, SearchInput, Table, textLink } from "@/components/ui";
 import { StationDialog } from "@/features/branches/station-dialog";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
-import { STORE_TABS } from "@/lib/nav-tabs";
 import { stationsQuery, useMe } from "@/lib/queries";
 
 export default function StationsPage() {
@@ -31,7 +29,6 @@ export default function StationsPage() {
       title="المحطات"
       description="نقاط الاستلام ومراكز الفرز داخل الفروع"
       download={{ name: "stations", filters: { branchId } }}
-      header={<SectionTabs label="شاشات العمليات" tabs={STORE_TABS} />}
       actions={
         canWrite && (
           <Button onClick={() => setOpen("new")}>

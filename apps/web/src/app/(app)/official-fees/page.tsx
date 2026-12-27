@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Page } from "@/components/page";
 import { ListState, Panel, Pick, Picks, WorkColumns } from "@/components/ui";
-import { MoneyTabs } from "@/features/cash/money-tabs";
 import { FeeMonth } from "@/features/official-fees/fee-month";
 import { FeesPanel } from "@/features/official-fees/fees-panel";
 import { formatMoney, formatMonth } from "@/lib/format";
@@ -21,10 +20,8 @@ export default function OfficialFeesPage() {
   const chosen = months.find(({ month }) => month === picked) ?? months[0];
   return (
     <Page
-      work
       title="الرسوم الرسمية"
       description="ما يبقى لنا من أجور التسليم بعدها، على الشركة كلها"
-      header={<MoneyTabs />}
       download={{ name: "official-fees" }}
     >
       {query.data && chosen ? (

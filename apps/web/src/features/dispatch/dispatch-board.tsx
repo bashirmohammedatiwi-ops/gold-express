@@ -15,6 +15,7 @@ import {
   PanelTitle,
   Row,
   Rows,
+  StickyBar,
 } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
 import { api } from "@/lib/api";
@@ -142,7 +143,7 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
       )}
       <FormError error={suggest.error} />
       {mayPlan && suggestible.length > 0 && (
-        <div className="sticky bottom-0 bg-page py-2 max-lg:bottom-15">
+        <StickyBar stick="sticky bottom-0 max-lg:bottom-15" className="bg-page py-2">
           <Button
             size="main"
             variant="gold"
@@ -152,7 +153,7 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
           >
             وزّعها على من يعرف مناطقها
           </Button>
-        </div>
+        </StickyBar>
       )}
       {moving && (
         <MoveDialog area={moving} branchId={id} day={day} onClose={() => setMoving(undefined)} />

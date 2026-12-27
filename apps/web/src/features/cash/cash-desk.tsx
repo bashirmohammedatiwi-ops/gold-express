@@ -31,7 +31,6 @@ import { closingQuery, deskQuery } from "@/lib/money-queries";
 import { useMe, useSave } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { ClosingResult } from "./closing-result";
-import { MoneyTabs } from "./money-tabs";
 import { CountPanel } from "./note-counter";
 
 const DOTS: Record<DeskState, DotTone> = {
@@ -53,11 +52,9 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
   const open = (id: string) => setFilters({ courierId: id });
   return (
     <Page
-      work
       title={row?.courierName ?? "نقد المندوبين"}
       description={row ? `نقد المندوب، ${name}` : name}
       {...(back && { back })}
-      header={<MoneyTabs />}
       download={{ name: "cash-desk", filters: { branchId } }}
     >
       {row ? (

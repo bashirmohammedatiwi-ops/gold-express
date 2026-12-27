@@ -15,7 +15,6 @@ import {
   WorkColumns,
 } from "@/components/ui";
 import { AdvanceWork } from "@/features/advances/advance-work";
-import { MoneyTabs } from "@/features/cash/money-tabs";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
 import { advancesQuery } from "@/lib/money-queries";
@@ -38,12 +37,7 @@ export default function AdvancesPage() {
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const chosen = items.find(({ id }) => String(id) === filters.id) ?? items[0];
   return (
-    <Page
-      work
-      title="سلف التجار"
-      header={<MoneyTabs />}
-      download={{ name: "advances", filters: { view } }}
-    >
+    <Page title="سلف التجار" download={{ name: "advances", filters: { view } }}>
       <CompanyLimitPanel
         path="advance-limit"
         permission="advances.decide"

@@ -96,15 +96,27 @@ export const STORE_TABS: readonly Tab[] = [
   { href: "/scans", label: "سجل المسح", needsAny: ["branches.read"] },
   { href: "/stations", label: "المحطات", needsAny: ["branches.read"] },
 ];
+/** الإدارة تفتح شركات التوصيل من الفروع */
+export const OPERATION_TABS = STORE_TABS.filter(({ href }) => href !== "/carriers");
+export const CHANGE_TAB: Tab = {
+  href: "/changes",
+  label: "التغييرات",
+  needsAny: ["shipments.follow_up", "shipments.store", "audit.read"],
+};
 /** عند الإدارة قسمان، وفي الفرع قسم واحد اسمه «المشاكل» */
 export const FOLLOW_TABS: readonly Tab[] = [
   { href: "/follow-ups", label: "المتابعة", needsAny: ["shipments.follow_up"] },
   { href: "/tickets", label: "الدعم", needsAny: ["tickets.work", "audit.read"] },
-  {
-    href: "/changes",
-    label: "التغييرات",
-    needsAny: ["shipments.follow_up", "shipments.store", "audit.read"],
-  },
+  CHANGE_TAB,
+];
+/** من عمله المتابعة وحدها: مهمة بعد مهمة، والقائمة لمن يريد غير التالية */
+export const FOLLOW_WORK_TABS: readonly Tab[] = [
+  { href: "/follow-ups/task", label: "المهمة الآن", needsAny: ["shipments.follow_up"] },
+  { href: "/follow-ups", label: "كل المهام", needsAny: ["shipments.follow_up"] },
+];
+export const SUPPORT_WORK_TABS: readonly Tab[] = [
+  { href: "/support", label: "الدعم الآن", needsAny: ["tickets.work"] },
+  { href: "/tickets", label: "كل التذاكر", needsAny: ["tickets.work"] },
 ];
 export const CASE_TABS: readonly Tab[] = [
   { href: "/cases", label: "القضايا", needsAny: ["shipments.read"] },
@@ -119,7 +131,6 @@ export const CASE_TABS: readonly Tab[] = [
     needsAny: ["differences.decide", "cash.receive", "money.read"],
   },
 ];
-export const PROBLEM_TABS: readonly Tab[] = [...FOLLOW_TABS, ...CASE_TABS];
 export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants", label: "التجار", needsAny: ["merchants.read"] },
   { href: "/agreements", label: "الأسعار المتفق عليها", needsAny: ["prices.read"] },

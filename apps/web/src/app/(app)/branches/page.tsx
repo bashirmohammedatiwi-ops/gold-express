@@ -27,7 +27,6 @@ import {
   Toggle,
 } from "@/components/ui";
 import { BranchDialog } from "@/features/branches/branch-dialog";
-import { BranchTabs } from "@/features/branches/branch-tabs";
 import { RegionsDialog } from "@/features/branches/regions-dialog";
 import { AttemptSuccess } from "@/features/home/delivery-figures";
 import { useFilters, useSearchText } from "@/lib/filters";
@@ -71,7 +70,6 @@ export default function BranchesPage() {
         name: "branches",
         filters: { regionId: filters.regionId, show: filters.show, q: search.settled },
       }}
-      header={<BranchTabs />}
       actions={
         can(me, "branches.write") && (
           <>

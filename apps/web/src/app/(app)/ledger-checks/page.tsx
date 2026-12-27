@@ -16,7 +16,6 @@ import {
   WorkColumns,
   WorkPanel,
 } from "@/components/ui";
-import { MoneyTabs } from "@/features/cash/money-tabs";
 import { formatDate, formatMoment, formatNumber } from "@/lib/format";
 import { ledgerChecksQuery } from "@/lib/money-queries";
 
@@ -33,10 +32,8 @@ export default function LedgerChecksPage() {
   const chosen = nights.find((night) => night.day === day) ?? nights[0];
   return (
     <Page
-      work
       title="الفحص الليلي"
       description="كل ليلة بعد الثالثة، على حسابات الشركة كلها"
-      header={<MoneyTabs />}
       download={{ name: "ledger-checks" }}
     >
       {chosen ? (

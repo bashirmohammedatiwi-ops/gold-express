@@ -5,7 +5,6 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import { Dot, ListState, LoadMore, Panel, Row, Rows, Toggle } from "@/components/ui";
-import { ProblemTabs } from "@/features/cases/problem-tabs";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
 import { chargesQuery } from "@/lib/work-queries";
@@ -27,10 +26,8 @@ export function ChargeList() {
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Page
-      work
       title="تحميل الموظفين"
       description="الأصل أن الشركة تتحمل. لا يُخصم شيء قبل موافقة مكتوبة"
-      header={<ProblemTabs />}
       download={{ name: "charges", filters: shown }}
     >
       <div className="flex flex-wrap gap-2.5">

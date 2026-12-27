@@ -20,11 +20,9 @@ export interface WorkBranch {
 /** شاشات تعمل على فرع واحد. موظف الفرع يدخلها مباشرة، ومن يرى أكثر من فرع يختار أولاً */
 export function WithBranch({
   title,
-  header,
   children,
 }: {
   title: string;
-  header?: ReactNode;
   children: (branch: WorkBranch) => ReactNode;
 }) {
   const me = useMe();
@@ -41,7 +39,7 @@ export function WithBranch({
     });
   }
   return (
-    <Page title={title} description="اختر الفرع أولاً" header={header}>
+    <Page title={title} description="اختر الفرع أولاً">
       <Panel className="max-w-xl p-5">
         <BranchField value="" onChange={(event) => setFilters({ branchId: event.target.value })} />
       </Panel>

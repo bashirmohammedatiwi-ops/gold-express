@@ -3,7 +3,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
-import { MoneyTabs } from "@/features/cash/money-tabs";
 import { MovesPanel } from "@/features/old-balances/moves-panel";
 import { StatementsPanel } from "@/features/old-balances/statements-panel";
 import { useFilters } from "@/lib/filters";
@@ -22,7 +21,6 @@ export default function OldBalancesPage() {
       narrow
       title="الرصيد القديم"
       description="ما نُقل من النظام القديم، وما يُصحح فيه"
-      header={<MoneyTabs />}
       download={{ name: "opening-moves", filters: { branchId } }}
       actions={
         <BranchFilter

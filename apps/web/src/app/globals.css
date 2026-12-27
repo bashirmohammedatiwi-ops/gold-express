@@ -4,6 +4,8 @@
 
 /* لما يقع على سطح أزرق، بلا خاصية تُمرر بين المكونات */
 @custom-variant over-blue (.on-blue &);
+/* قائمة الحاسوب مطوية إلى أيقونات */
+@custom-variant folded ([data-menu="folded"] &);
 
 @theme {
   --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
@@ -48,8 +50,6 @@
   --color-ring-silent: #8a5a00;
   /* لوصل على سطح أزرق. البطاقة على الأبيض بحدها وحده */
   --shadow-ticket: 0 1px 2px #0b104033, 0 18px 34px -18px #0b104080;
-  /* مقدار دخول أول بطاقة تحت الرأس الأزرق على الهاتف */
-  --spacing-lap: 34px;
 }
 
 :root[data-theme="dark"] {
@@ -110,7 +110,7 @@
   color: white;
 }
 
-/* البطاقة. الرأس الأزرق يعرفها، فتدخل تحته إذا كانت أول المحتوى */
+/* البطاقة بحدها، بلا ظل */
 @utility card {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-panel);
@@ -161,20 +161,29 @@
     thead {
       display: none;
     }
+    /* الاسم وما يُقرر عليه في سطر، ثم بقية القيم جارية تحته */
     tr {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.625rem 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 0.875rem;
       padding: 0.875rem 1rem;
+      &::after {
+        content: "";
+        order: 1;
+        flex-basis: 100%;
+      }
     }
     td,
     tbody th {
+      order: 2;
       padding: 0;
       white-space: normal;
     }
     td::before {
-      display: block;
+      margin-inline-end: 0.375rem;
       font-size: var(--text-xs);
+      font-weight: 400;
       color: var(--color-muted);
     }
     td:nth-child(1)::before {
@@ -208,14 +217,28 @@
     td:has(> input[type="checkbox"]) {
       display: none;
     }
-    /* عنوان البطاقة وأفعالها بعرضها كله وبلا اسم. والتحديد المتعدد للحاسوب */
+    /* عنوان البطاقة وأفعالها وما بجانب عنوانها بلا اسم. والتحديد المتعدد للحاسوب */
     :first-child:is(td, th),
     td:has(> input[type="checkbox"]) + td,
+    td[data-beside],
     &[data-actions] td:last-child {
-      grid-column: 1 / -1;
       &::before {
         content: none;
       }
+    }
+    :first-child:is(td, th),
+    td:has(> input[type="checkbox"]) + td {
+      order: 0;
+      flex: 1;
+      min-width: 50%;
+    }
+    td[data-beside],
+    &[data-actions] td:last-child:has(> a:only-child) {
+      order: 0;
+    }
+    &[data-actions] td:last-child:not(:has(> a:only-child)) {
+      order: 3;
+      flex-basis: 100%;
     }
   }
 }

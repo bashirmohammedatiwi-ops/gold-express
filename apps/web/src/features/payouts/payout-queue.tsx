@@ -27,7 +27,6 @@ import {
   WorkColumns,
 } from "@/components/ui";
 import { AdvancesToPay } from "@/features/advances/advances-to-pay";
-import { MoneyTabs } from "@/features/cash/money-tabs";
 import { useFilters } from "@/lib/filters";
 import { formatDeadline, formatMoment, formatNumber } from "@/lib/format";
 import { payoutCountsQuery, payoutsQuery } from "@/lib/money-queries";
@@ -63,9 +62,7 @@ export function PayoutQueue() {
   const many = me.scope !== "branch";
   return (
     <Page
-      work
       title="دفع التجار"
-      header={<MoneyTabs />}
       download={{ name: "payouts", filters: shown }}
       actions={
         can(me, "payouts.prepare") && (

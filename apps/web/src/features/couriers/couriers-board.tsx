@@ -17,7 +17,6 @@ import {
   textLink,
 } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
-import { BranchTabs } from "@/features/branches/branch-tabs";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { couriersQuery, useMe } from "@/lib/queries";
 import { courierRowsQuery } from "@/lib/work-queries";
@@ -49,19 +48,16 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
       {...(back && { back })}
       download={{ name: "couriers", filters: { branchId: id } }}
       header={
-        <>
-          {query.data && (
-            <Headline
-              value={formatNumber(total(({ held }) => held))}
-              label="شحنة مع المندوبين الآن"
-              figures={[
-                { label: "قيمتها (د.ع)", value: formatNumber(total(({ heldValue }) => heldValue)) },
-                { label: "تعود اليوم", value: formatNumber(total(({ mustReturn }) => mustReturn)) },
-              ]}
-            />
-          )}
-          <BranchTabs />
-        </>
+        query.data && (
+          <Headline
+            value={formatNumber(total(({ held }) => held))}
+            label="شحنة مع المندوبين الآن"
+            figures={[
+              { label: "قيمتها (د.ع)", value: formatNumber(total(({ heldValue }) => heldValue)) },
+              { label: "تعود اليوم", value: formatNumber(total(({ mustReturn }) => mustReturn)) },
+            ]}
+          />
+        )
       }
     >
       {(mayManage || can(me, "cases.decide")) && <WaitingReports branchId={id} />}

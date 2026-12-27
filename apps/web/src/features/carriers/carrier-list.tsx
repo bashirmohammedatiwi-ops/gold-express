@@ -4,7 +4,6 @@ import { type CarrierRow, can, counted } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleHelp, Plus } from "lucide-react";
 import { Page } from "@/components/page";
-import { SectionTabs } from "@/components/section-tabs";
 import {
   Badge,
   ButtonLink,
@@ -19,7 +18,6 @@ import {
 } from "@/components/ui";
 import { carriersQuery } from "@/lib/carrier-queries";
 import { formatNumber } from "@/lib/format";
-import { BRANCH_TABS, STORE_TABS } from "@/lib/nav-tabs";
 import { useMe } from "@/lib/queries";
 import { countedStatuses, linkBadge, netText } from "./carrier-words";
 import { LimitCell } from "./limit-bar";
@@ -27,7 +25,7 @@ import { LimitCell } from "./limit-bar";
 /** كل الشركات: من يدفع لمن، وكم بقي لها من حدها. ما يحتاج قراراً فوقها، وواحد فقط */
 export function CarrierList() {
   const me = useMe();
-  const isOffice = me.scope !== "branch";
+  const _isOffice = me.scope !== "branch";
   const query = useQuery(carriersQuery);
   const carriers = query.data?.items ?? [];
   const waiting = carriers.find(({ unknownCodes }) => unknownCodes > 0);
@@ -45,12 +43,7 @@ export function CarrierList() {
           </ButtonLink>
         )
       }
-      header={
-        <>
-          {carriers.length > 0 && <Totals carriers={carriers} />}
-          <SectionTabs label="شاشات القسم" tabs={isOffice ? BRANCH_TABS : STORE_TABS} />
-        </>
-      }
+      header={carriers.length > 0 && <Totals carriers={carriers} />}
     >
       {waiting && (
         <Panel waiting className="bg-gold-wash!">

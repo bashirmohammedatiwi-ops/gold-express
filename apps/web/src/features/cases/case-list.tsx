@@ -32,7 +32,6 @@ import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { caseCountsQuery, casesQuery } from "@/lib/work-queries";
 import { openCases, stateOf, toneOf } from "./case-state";
-import { ProblemTabs, useProblems } from "./problem-tabs";
 import { ReportDialog } from "./report-dialog";
 
 const EMPTY: Record<CaseView, string> = {
@@ -47,7 +46,6 @@ const EMPTY: Record<CaseView, string> = {
 export function CaseList() {
   const me = useMe();
   const router = useRouter();
-  const { title } = useProblems();
   const [filters, setFilters] = useFilters("view", "branchId", "kind");
   const [reporting, setReporting] = useState(false);
   const { branchId, kind } = filters;
@@ -65,10 +63,8 @@ export function CaseList() {
   const cases = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Page
-      work
-      title={title}
+      title="القضايا"
       description={counts && summaryOf(counts)}
-      header={<ProblemTabs />}
       download={{ name: "cases", filters: shown }}
       actions={
         can(me, "cases.work") && (

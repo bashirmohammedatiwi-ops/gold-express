@@ -5,10 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { DecisionDialog } from "@/components/decision-dialog";
 import { Page } from "@/components/page";
-import { SectionTabs } from "@/components/section-tabs";
 import { Badge, Button, ListState, Panel, Table } from "@/components/ui";
 import { formatMoment } from "@/lib/format";
-import { TEAM_TABS } from "@/lib/nav-tabs";
 import { phoneClashesQuery } from "@/lib/queries";
 
 /** أين أُريد إضافة الرقم، والجهة التي هو فيها الآن */
@@ -30,7 +28,6 @@ export default function SharedPhonesPage() {
     <Page
       title="أرقام عند التجار"
       description="شخص يعمل عندنا وعند تاجر قد يرى شحنات التاجر ويغيّر ما يخصه. القرار للإدارة العامة."
-      header={<SectionTabs label="الفريق" tabs={TEAM_TABS} />}
       download={{ name: "phone-clashes" }}
     >
       <Panel>

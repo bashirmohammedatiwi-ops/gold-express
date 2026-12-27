@@ -6,12 +6,10 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { BranchFilter, LabelOptions } from "@/components/choices";
 import { Page } from "@/components/page";
-import { SectionTabs } from "@/components/section-tabs";
 import { Button, FilterSelect, ListState, LoadMore, Panel } from "@/components/ui";
 import { TripDialog } from "@/features/trips/trip-dialog";
 import { TripTable } from "@/features/trips/trip-table";
 import { useFilters } from "@/lib/filters";
-import { STORE_TABS } from "@/lib/nav-tabs";
 import { useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { tripsQuery } from "@/lib/work-queries";
@@ -30,7 +28,6 @@ export default function TripsPage() {
     <Page
       title="الرحلات"
       description="ما ينتقل بين الفروع، ومع أي سائق"
-      header={<SectionTabs label="شاشات العمليات" tabs={STORE_TABS} />}
       download={{ name: "trips", filters: shown }}
       actions={
         me.branchId !== null &&

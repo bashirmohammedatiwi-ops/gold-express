@@ -16,9 +16,7 @@ test.describe("الإدارة العامة", () => {
     await expect(page.getByRole("heading", { name: "المتابعة", level: 1 })).toBeVisible();
     await openSection(page, "القضايا");
     await expect(page.getByRole("heading", { name: "القضايا", level: 1 })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "شاشات القضايا" })).not.toContainText(
-      "الدعم",
-    );
+    await expect(page.getByRole("list", { name: "شاشات القضايا" })).not.toContainText("الدعم");
     await shot(page, "cases-company");
 
     await openSection(page, "الفروع");
@@ -65,10 +63,9 @@ test.describe("مدير الفرع", () => {
 
   test("يصل إلى الشاشات والأفعال القليلة من قوائمها", async ({ page }) => {
     await page.goto("/money");
-    await page.getByRole("button", { name: "المزيد" }).click();
-    await page.getByRole("menuitem", { name: "إقفال اليوم" }).click();
+    await page.getByRole("link", { name: "إقفال اليوم" }).click();
     await expect(page).toHaveURL(/\/branch-days$/);
-    await expect(page.getByRole("button", { name: "إقفال اليوم" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "إقفال اليوم", level: 1 })).toBeVisible();
 
     await page.goto("/couriers");
     await page

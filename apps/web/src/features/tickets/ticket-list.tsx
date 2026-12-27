@@ -23,7 +23,6 @@ import {
   Rows,
   Toggle,
 } from "@/components/ui";
-import { ProblemTabs, useProblems } from "@/features/cases/problem-tabs";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
 import { useMe, useModuleIsOn } from "@/lib/queries";
@@ -42,7 +41,6 @@ const EMPTY: Record<TicketView, string> = {
 
 /** كل التذاكر بحسب على من الدور. الأقرب موعداً أولاً */
 export function TicketList() {
-  const { title } = useProblems();
   const me = useMe();
   const isAssisted = useModuleIsOn("assistant");
   const reviewsAssistant = isAssisted && me.scope === "company" && can(me, "tickets.work");
@@ -55,10 +53,8 @@ export function TicketList() {
   const tickets = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Page
-      work
-      title={title}
+      title="الدعم"
       description={counts && summaryOf(counts)}
-      header={<ProblemTabs />}
       download={{ name: "tickets", filters: shown }}
       actions={
         <>

@@ -10,11 +10,9 @@ import {
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
-import { SectionTabs } from "@/components/section-tabs";
 import { FilterSelect, ListState, LoadMore, OpenLink, Panel, Table, Toggle } from "@/components/ui";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
-import { STORE_TABS } from "@/lib/nav-tabs";
 import { handoversQuery } from "@/lib/work-queries";
 import { confirmerOf, HandoverBadge } from "./handover-status";
 
@@ -35,7 +33,6 @@ export function HandoverListPage() {
     <Page
       title="العد مع التجار"
       description="كل استلام وكل راجع بكشف يؤكده التاجر"
-      header={<SectionTabs label="شاشات العمليات" tabs={STORE_TABS} />}
       download={{ name: "handovers", filters: shown }}
     >
       <div className="flex flex-wrap gap-2.5">

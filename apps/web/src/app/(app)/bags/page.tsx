@@ -7,7 +7,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
-import { SectionTabs } from "@/components/section-tabs";
 import {
   Badge,
   Button,
@@ -23,7 +22,6 @@ import { BagDialog } from "@/features/trips/bag-dialog";
 import { api } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
-import { STORE_TABS } from "@/lib/nav-tabs";
 import { useMe, useSave } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { bagsQuery } from "@/lib/work-queries";
@@ -49,7 +47,6 @@ export default function BagsPage() {
     <Page
       title="الأكياس"
       description="كيس واحد يُمسح بدل كل شحنة فيه"
-      header={<SectionTabs label="شاشات العمليات" tabs={STORE_TABS} />}
       download={{ name: "bags", filters }}
       actions={
         myBranch !== null && (

@@ -23,7 +23,6 @@ import {
   Toggle,
   type Tone,
 } from "@/components/ui";
-import { MoneyTabs } from "@/features/cash/money-tabs";
 import { ExpenseActions } from "@/features/expenses/expense-actions";
 import { ExpenseDialog } from "@/features/expenses/expense-dialog";
 import { useFilters } from "@/lib/filters";
@@ -48,7 +47,6 @@ export default function ExpensesPage() {
   return (
     <Page
       title="المصروفات"
-      header={<MoneyTabs />}
       download={{ name: "expenses", filters }}
       actions={
         (can(me, "cash.receive") || can(me, "cash.approve")) && (

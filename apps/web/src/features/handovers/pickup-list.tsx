@@ -13,11 +13,9 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
-import { SectionTabs } from "@/components/section-tabs";
 import { Button, ListState, LoadMore, OpenLink, Panel, Table, Toggle } from "@/components/ui";
 import { useFilters } from "@/lib/filters";
 import { formatNumber, isoDate } from "@/lib/format";
-import { STORE_TABS } from "@/lib/nav-tabs";
 import { useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { pickupsQuery } from "@/lib/work-queries";
@@ -53,7 +51,6 @@ export function PickupListPage() {
     <Page
       title="طلبات الاستلام"
       description="تجار ينتظرون مندوباً يأخذ شحناتهم"
-      header={<SectionTabs label="شاشات العمليات" tabs={STORE_TABS} />}
       download={{ name: "pickups", filters: { view, branchId } }}
       actions={
         works &&

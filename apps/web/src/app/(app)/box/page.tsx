@@ -8,7 +8,6 @@ import { Dot, ListState, LoadMore, Panel, PanelTitle, Row, Rows } from "@/compon
 import { BoxesToWitness } from "@/features/cash/absent-box";
 import { BoxMoves } from "@/features/cash/box-moves";
 import { FlagsPanel } from "@/features/cash/flags-panel";
-import { MoneyTabs } from "@/features/cash/money-tabs";
 import { OldCashPanel } from "@/features/cash/old-cash";
 import { OwnBox } from "@/features/cash/own-box";
 import { useFilters } from "@/lib/filters";
@@ -29,7 +28,6 @@ export default function BoxPage() {
     <Page
       narrow
       title="جرد الصندوق"
-      header={<MoneyTabs />}
       download={{ name: "box-checks", filters: inBranch }}
       actions={
         <BranchFilter

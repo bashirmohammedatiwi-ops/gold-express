@@ -18,7 +18,6 @@ import {
   Toggle,
 } from "@/components/ui";
 import { SilentCarriers } from "@/features/carriers/silent-carriers";
-import { ProblemTabs } from "@/features/cases/problem-tabs";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
@@ -41,14 +40,8 @@ export function FollowUpBoardView() {
   const tasks = list.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Page
-      work
       title="المتابعة"
-      header={
-        <>
-          {board && <BoardHeadline board={board} />}
-          <ProblemTabs />
-        </>
-      }
+      header={board && <BoardHeadline board={board} />}
       download={{ name: "follow-ups", filters: { branchId, kind } }}
       actions={
         can(useMe(), "shipments.follow_up") && (
@@ -59,7 +52,7 @@ export function FollowUpBoardView() {
       }
     >
       <SilentCarriers />
-      <div className="lap grid items-start gap-5 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid items-start gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Panel>
           <PanelTitle
             aside={

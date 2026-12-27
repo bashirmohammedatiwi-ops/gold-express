@@ -60,8 +60,9 @@ export async function setUpMfa(page: Page): Promise<string[]> {
   return codes;
 }
 
+/** القسم أول ما في القائمة بهذا الاسم. شاشة تحته قد تحمل اسمه */
 export const openSection = (page: Page, name: string) =>
-  page.getByRole("navigation", { name: "الأقسام" }).getByRole("link", { name }).click();
+  page.getByRole("navigation", { name: "الأقسام" }).getByRole("link", { name }).first().click();
 
 /** يسجل شحنة لتاجر في النجف ويفتحها، ويعيد رقمها */
 export async function createShipment(page: Page): Promise<string> {

@@ -4,7 +4,6 @@ import { SCAN_KIND_LABELS } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter, LabelOptions } from "@/components/choices";
 import { Page } from "@/components/page";
-import { SectionTabs } from "@/components/section-tabs";
 import {
   Badge,
   FilterSelect,
@@ -17,7 +16,6 @@ import {
 } from "@/components/ui";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
-import { STORE_TABS } from "@/lib/nav-tabs";
 import { scanSessionsQuery } from "@/lib/work-queries";
 
 export default function ScansPage() {
@@ -31,7 +29,6 @@ export default function ScansPage() {
     <Page
       title="سجل المسح"
       description="كل عمل مسح، ومن فتحه، وما رُفض فيه"
-      header={<SectionTabs label="شاشات العمليات" tabs={STORE_TABS} />}
       download={{ name: "scan-sessions", filters }}
     >
       <div className="flex flex-wrap gap-2.5">

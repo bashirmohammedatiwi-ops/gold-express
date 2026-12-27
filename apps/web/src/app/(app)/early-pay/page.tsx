@@ -14,7 +14,6 @@ import {
   Toggle,
   WorkColumns,
 } from "@/components/ui";
-import { MoneyTabs } from "@/features/cash/money-tabs";
 import { EarlyPayWork } from "@/features/early-pay/early-pay-work";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
@@ -33,12 +32,7 @@ export default function EarlyPayPage() {
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const chosen = items.find(({ id }) => String(id) === filters.id) ?? items[0];
   return (
-    <Page
-      work
-      title="الدفع عند التسليم"
-      header={<MoneyTabs />}
-      download={{ name: "early-pays", filters: { view } }}
-    >
+    <Page title="الدفع عند التسليم" download={{ name: "early-pays", filters: { view } }}>
       <CompanyLimitPanel
         path="early-pay-limit"
         permission="early_pay.decide"
