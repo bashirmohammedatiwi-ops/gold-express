@@ -159,6 +159,21 @@ void main() {
     expect(phone.results.single, containsPair('result', 'fail_attempt'));
   });
 
+  testWidgets('الرسائل غير مفعّلة: المتابعة تعرف بضغطة واحدة، ورمزها يُكتب هنا', (tester) async {
+    final phone = await atDoor(
+      tester,
+      _needs('code'),
+      answers: {_code: (_) => const Refusal(503, 'messages_off', 'إرسال الرموز غير مفعّل بعد')},
+    );
+    await press(tester, 'أرسل الرمز إلى هاتفه');
+    expect(phone.countTo('$_code/help'), 1);
+    expect(find.text('المتابعة تتصل به وتقرأ له رمزاً'), findsOneWidget);
+    expect(find.text('هاتفه مغلق'), findsNothing);
+    expect(find.text('أعيدها'), findsOneWidget);
+    await type(tester, '1234');
+    expect(find.text('الرمز صحيح'), findsOneWidget);
+  });
+
   testWidgets('صورة لم يقبلها السيرفر: يعرف المندوب، ولا تُرسل مرة أخرى', (tester) async {
     final phone = await atDoor(tester, _needs('code_or_photo', amount: 0));
     phone.photoAnswer = const Refusal(422, 'invalid', 'الملف ليس صورة');

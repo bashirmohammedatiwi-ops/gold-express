@@ -120,12 +120,12 @@ class CodeHelp extends ConsumerWidget {
     final (label, onPressed) = switch (proofing.step) {
       CodeStep.start || CodeStep.sent => ('لم يصل الرمز', steps.sendAgain),
       CodeStep.resent => ('أخبر المتابعة', steps.askHelp),
-      CodeStep.helped => ('هاتفه مغلق', steps.askOwner),
-      CodeStep.owner => ('أعيدها', onGiveUp),
+      CodeStep.helped when !proofing.hasNoMessages => ('هاتفه مغلق', steps.askOwner),
+      CodeStep.helped || CodeStep.owner => ('أعيدها', onGiveUp),
     };
     return AppButton(
       label,
-      kind: proofing.step == CodeStep.owner ? ButtonKind.plain : ButtonKind.brand,
+      kind: onPressed == onGiveUp ? ButtonKind.plain : ButtonKind.brand,
       isBusy: proofing.isBusy,
       onPressed: onPressed,
     );

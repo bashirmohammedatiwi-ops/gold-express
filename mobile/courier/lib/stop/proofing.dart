@@ -13,6 +13,7 @@ class Proofing {
     this.code,
     this.photo,
     this.isVouched = false,
+    this.hasNoMessages = false,
     this.isBusy = false,
     this.failure,
   });
@@ -25,6 +26,9 @@ class Proofing {
 
   /// بلا إنترنت: قالت له المتابعة بالهاتف إنها تحققت. السيرفر يعرف إن كان ذلك صحيحاً
   final bool isVouched;
+
+  /// الشركة لا ترسل رسائل بعد: المتابعة تقرأ الرمز للزبون، ولا شيء بعدها
+  final bool hasNoMessages;
 
   /// طلب الرمز في الطريق، أو لماذا لم يصل. زره في البطاقة أو أسفل الشاشة، والسبب في البطاقة
   final bool isBusy;
@@ -40,6 +44,7 @@ class Proofing {
     CodeWay? code,
     TakenPhoto? photo,
     bool? isVouched,
+    bool? hasNoMessages,
     bool isBusy = false,
     ApiFailure? failure,
   }) => Proofing(
@@ -48,6 +53,7 @@ class Proofing {
     code: code ?? this.code,
     photo: photo ?? this.photo,
     isVouched: isVouched ?? this.isVouched,
+    hasNoMessages: hasNoMessages ?? this.hasNoMessages,
     isBusy: isBusy,
     failure: failure,
   );
@@ -99,7 +105,12 @@ class ProofingOf extends Notifier<Proofing> {
       final tail = await run();
       if (ref.mounted) state = state.copyWith(step: next, tail: tail);
     } on ApiFailure catch (failure) {
-      if (ref.mounted) state = state.copyWith(failure: failure);
+      if (!ref.mounted) return;
+      if (failure.code == 'messages_off') {
+        state = state.copyWith(hasNoMessages: true);
+        return askHelp();
+      }
+      state = state.copyWith(failure: failure);
     }
   }
 
