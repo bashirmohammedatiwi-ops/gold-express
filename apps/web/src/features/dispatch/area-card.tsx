@@ -25,38 +25,43 @@ export function AreaCard({
       </h2>
       {unplanned > 0 && <UnplannedPart area={area} place={place} />}
       {planned.length > 0 && (
-        <ul className="grid gap-3">
-          {planned.map(({ courierId, courierName, count: given, overCash }) => (
-            <li key={courierId}>
-              <p className="flex justify-between gap-3">
-                <span>
-                  {courierName}
-                  {overCash && <b className="block text-xs text-bad">فوق حد نقده</b>}
-                </span>
-                <b className="tabular-nums">{formatNumber(given)}</b>
-              </p>
-              <span aria-hidden className="mt-1.5 block h-1.5 rounded-sm bg-brand-tint">
-                <span
-                  className="block h-full rounded-sm bg-brand"
-                  style={{
-                    width: `${Math.min(1, given / (loads.get(courierId) ?? given)) * 100}%`,
-                  }}
-                />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {place && planned.length > 0 && (
-        <Button
-          variant="quiet"
-          aria-label={`غيّر توزيع ${areaName}`}
-          onClick={onChange}
-          className="mt-auto self-end"
-        >
-          غيّر
-        </Button>
+        <div className="flex items-start gap-3">
+          <ul className="grid min-w-0 flex-1 gap-3">
+            {planned.map((given) => (
+              <Share key={given.courierId} given={given} load={loads.get(given.courierId)} />
+            ))}
+          </ul>
+          {place && (
+            <Button variant="quiet" aria-label={`غيّر توزيع ${areaName}`} onClick={onChange}>
+              غيّر
+            </Button>
+          )}
+        </div>
       )}
     </Panel>
+  );
+}
+
+function Share({
+  given: { courierName, count, overCash },
+  load = count,
+}: {
+  given: DispatchArea["planned"][number];
+  load: number | undefined;
+}) {
+  return (
+    <li>
+      <p className="font-semibold">{courierName}</p>
+      {overCash && <b className="block text-xs text-bad">فوق حد نقده</b>}
+      <p className="text-xs text-muted tabular-nums">
+        {formatNumber(count)} هنا من {formatNumber(load)} في يومه
+      </p>
+      <span aria-hidden className="mt-1.5 block h-1.5 rounded-sm bg-brand-tint">
+        <span
+          className="block h-full rounded-sm bg-brand"
+          style={{ width: `${Math.min(1, count / load) * 100}%` }}
+        />
+      </span>
+    </li>
   );
 }
