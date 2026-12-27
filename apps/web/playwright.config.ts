@@ -20,7 +20,11 @@ export default defineConfig({
   // الدخول أولاً، ثم تستعمل بقية الاختبارات جلستي المدير العام ومدير الفرع
   projects: [
     { name: "sign-in", testMatch: "sign-in.spec.ts" },
-    { name: "screens", testIgnore: "sign-in.spec.ts", dependencies: ["sign-in"] },
+    {
+      name: "screens",
+      testIgnore: ["sign-in.spec.ts", "without-messages/**"],
+      dependencies: ["sign-in"],
+    },
   ],
   webServer: [
     {

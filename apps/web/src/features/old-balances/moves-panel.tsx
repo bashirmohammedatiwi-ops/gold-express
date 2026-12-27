@@ -11,6 +11,7 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
+import { PaperDialog } from "@/components/paper-dialog";
 import { PhotoDialog } from "@/components/photo-strip";
 import {
   Badge,
@@ -31,7 +32,6 @@ import { useMe, useSave } from "@/lib/queries";
 import { CorrectionDialog } from "./correction-dialog";
 import { FoundParcelDialog } from "./found-parcel-dialog";
 import { OfficeCashDialog } from "./office-cash-dialog";
-import { PaperDialog } from "./paper-dialog";
 
 const TONES: Record<OpeningMoveStatus, Tone> = {
   waiting: "warn",

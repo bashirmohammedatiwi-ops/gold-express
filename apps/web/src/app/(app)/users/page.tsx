@@ -6,6 +6,7 @@ import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
+import { PasswordDialog } from "@/components/password-dialog";
 import { SectionTabs } from "@/components/section-tabs";
 import {
   Badge,
@@ -18,7 +19,6 @@ import {
   Table,
   Toggle,
 } from "@/components/ui";
-import { PasswordDialog } from "@/features/users/password-dialog";
 import { UserDialog } from "@/features/users/user-dialog";
 import { useFilters, useSearchText } from "@/lib/filters";
 import { formatDateTime } from "@/lib/format";
@@ -169,7 +169,15 @@ export default function UsersPage() {
           }}
         />
       )}
-      {issued && <PasswordDialog issued={issued} onClose={() => setIssued(undefined)} />}
+      {issued && (
+        <PasswordDialog
+          name={issued.user.fullName}
+          phone={issued.user.phone}
+          password={issued.temporaryPassword}
+          afterwards={issued.user.requiresMfa ? "ثم يفعّل التحقق بخطوتين" : undefined}
+          onClose={() => setIssued(undefined)}
+        />
+      )}
     </Page>
   );
 }

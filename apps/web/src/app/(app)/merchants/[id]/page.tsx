@@ -19,6 +19,7 @@ import {
   textLink,
 } from "@/components/ui";
 import { MerchantAgreements } from "@/features/agreements/merchant-agreements";
+import { ActivationPanel } from "@/features/merchants/activation-panel";
 import { KeysPanel } from "@/features/merchants/keys-panel";
 import { MerchantDialog } from "@/features/merchants/merchant-dialog";
 import { PartnerPanel } from "@/features/merchants/partner-panel";
@@ -27,12 +28,13 @@ import { StoresPanel } from "@/features/merchants/stores-panel";
 import { TeamPanel } from "@/features/merchants/team-panel";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { seesMerchantMoney } from "@/lib/nav";
-import { merchantQuery, useMe } from "@/lib/queries";
+import { activationQuery, merchantQuery, useMe } from "@/lib/queries";
 
 export default function MerchantPage() {
   const me = useMe();
   const id = Number(useParams<{ id: string }>().id);
   const query = useQuery(merchantQuery(id));
+  const isActivated = useQuery(activationQuery(id)).data?.latest?.state === "approved";
   const [editing, setEditing] = useState(false);
   const { data: merchant } = query;
   const back = { href: "/merchants", label: "رجوع إلى التجار" };
@@ -89,6 +91,7 @@ export default function MerchantPage() {
       {!merchant.isActive && (
         <Notice tone="bad">متوقف، ولا تُقبل منه شحنات جديدة. السبب: {merchant.stopReason}</Notice>
       )}
+      {!isActivated && <ActivationPanel merchant={merchant} />}
       <Panel>
         <PanelTitle
           aside={
@@ -117,6 +120,7 @@ export default function MerchantPage() {
           ]}
         />
       </Panel>
+      {isActivated && <ActivationPanel merchant={merchant} />}
       <StoresPanel merchant={merchant} />
       <TeamPanel merchant={merchant} />
       <KeysPanel merchant={merchant} />

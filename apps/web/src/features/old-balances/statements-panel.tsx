@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { LabelOptions } from "@/components/choices";
 import { NoteDialog } from "@/components/note-dialog";
+import { PaperDialog } from "@/components/paper-dialog";
 import { PhotoDialog } from "@/components/photo-strip";
 import {
   Badge,
@@ -31,7 +32,6 @@ import { downloadFile } from "@/lib/download";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { statementsQuery } from "@/lib/opening-queries";
 import { useMe } from "@/lib/queries";
-import { PaperDialog } from "./paper-dialog";
 
 interface Asked {
   is: "confirm" | "paper" | "photo";

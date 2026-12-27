@@ -1,4 +1,5 @@
 import type {
+  ActivationPage,
   AgreementCounts,
   AgreementFile,
   AgreementList,
@@ -9,6 +10,7 @@ import type {
   BranchCourier,
   FloorRequest,
   Me,
+  MerchantApprovals,
   MerchantFile,
   MerchantKey,
   MerchantList,
@@ -161,6 +163,15 @@ export const partnerQuery = (merchantId: number) =>
   });
 export const partnerLinksQuery = (merchantId: number) =>
   listQuery<PartnerLink>(`merchants/${merchantId}/partner/merchants`, {});
+export const activationQuery = (merchantId: number) =>
+  queryOptions({
+    queryKey: ["merchant", merchantId, "activation"],
+    queryFn: () => api<ActivationPage>(`/merchants/${merchantId}/activation`),
+  });
+export const merchantApprovalsQuery = queryOptions({
+  queryKey: ["merchant-approvals"],
+  queryFn: () => api<MerchantApprovals>("/merchant-approvals"),
+});
 export const phoneClashesQuery = queryOptions({
   queryKey: ["phone-clashes"],
   queryFn: () => api<PhoneClash[]>("/phone-clashes"),

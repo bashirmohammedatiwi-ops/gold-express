@@ -1,4 +1,10 @@
-import { type AgreementCounts, can, type Overview, PRICE_NOTICE_DAYS } from "@dahab/shared";
+import {
+  type AgreementCounts,
+  can,
+  type MerchantApprovals,
+  type Overview,
+  PRICE_NOTICE_DAYS,
+} from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
   CalendarClock,
@@ -10,6 +16,7 @@ import {
   LockOpen,
   type LucideIcon,
   MapPinOff,
+  PhoneCall,
   ShieldAlert,
   TrendingDown,
   UserRoundX,
@@ -18,7 +25,7 @@ import {
 import type { TileTone } from "@/components/ui";
 import { exportRequestsQuery } from "@/lib/file-queries";
 import { formatNumber, pastDay } from "@/lib/format";
-import { agreementCountsQuery, useMe } from "@/lib/queries";
+import { agreementCountsQuery, merchantApprovalsQuery, useMe } from "@/lib/queries";
 import { useMoneyDecisions } from "./money-decisions";
 import { useWaiting } from "./use-waiting";
 
@@ -74,11 +81,33 @@ export function usePeopleDecisions(data: Overview, branchId: string | number): D
   const me = useMe();
   const agreements = useQuery({ ...agreementCountsQuery, enabled: can(me, "prices.read") }).data;
   const downloads = useWaiting(exportRequestsQuery, can(me, "exports.approve"), () => true);
+  const calls = useQuery({
+    ...merchantApprovalsQuery,
+    enabled: can(me, "merchants.write") && me.scope === "company",
+  }).data;
   return [
+    ...(calls ? aboutCalls(calls) : []),
     ...(downloads ? [aboutDownloads(downloads)] : []),
     // أعداد الاتفاقات على كل نطاق المستخدم، فلا تظهر عند اختيار فرع واحد من فروعه
     ...(agreements && (!branchId || me.branchId !== null) ? aboutAgreements(agreements) : []),
     ...aboutTeam(data, branchId),
+  ];
+}
+
+/** حساب التاجر وماله واقفان حتى نتصل به، والموافقة للإدارة العامة وحدها */
+function aboutCalls({ activations, payees }: MerchantApprovals): Decision[] {
+  const mine = activations.filter(({ isMine }) => !isMine).length + payees.length;
+  if (mine === 0) return [];
+  return [
+    {
+      key: "merchant-calls",
+      icon: PhoneCall,
+      tone: "warn",
+      title: `تجار ينتظرون اتصالنا: ${formatNumber(mine)}`,
+      detail: "لا يعمل حسابهم كاملاً ولا يخرج مالهم قبله",
+      action: "اتصل بهم",
+      href: "/merchants/approvals",
+    },
   ];
 }
 

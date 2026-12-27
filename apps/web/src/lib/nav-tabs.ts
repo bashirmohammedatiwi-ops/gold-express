@@ -99,6 +99,7 @@ export const PROBLEM_TABS: readonly Tab[] = [...FOLLOW_TABS, ...CASE_TABS];
 export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants", label: "التجار", needsAny: ["merchants.read"] },
   { href: "/agreements", label: "الأسعار المتفق عليها", needsAny: ["prices.read"] },
+  { href: "/merchants/approvals", label: "ينتظرون اتصالنا", needsAny: ["merchants.write"] },
 ];
 export const SETTINGS_TABS: readonly Tab[] = [
   { href: "/settings/prices", label: "الأسعار", needsAny: ["prices.read"], file: "prices" },

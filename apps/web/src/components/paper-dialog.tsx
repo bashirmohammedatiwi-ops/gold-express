@@ -2,28 +2,30 @@
 
 import { PHOTO_TYPES } from "@dahab/shared";
 import { useState } from "react";
-import { FilePick } from "@/components/file-pick";
-import { Dialog, FormActions, fieldErrors, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useSave } from "@/lib/queries";
+import { FilePick } from "./file-pick";
+import { Dialog, FormActions, fieldErrors, TextField } from "./ui";
 
-/** وقّع التاجر في الفرع: رقم الورقة وصورتها، ولا يُحفظ واحد منهما بلا الآخر */
+/** ورقة وقّعها التاجر في الفرع، وصورتها. ولها رقم إذا كان مطبوعاً في دفتر الفرع */
 export function PaperDialog({
   path,
   title,
   description,
+  isNumbered = true,
   onClose,
 }: {
-  /** ما وقّع عليه: كشفه، أو طلب ينتظر موافقته */
+  /** ما وقّع عليه: كشفه، أو طلب ينتظر موافقته، أو تفعيل حسابه */
   path: string;
   title: string;
   description: string;
+  isNumbered?: boolean;
   onClose: () => void;
 }) {
   const [photo, setPhoto] = useState<{ file: File; shownAs: string }>();
   const save = useSave((paper: string | undefined) =>
-    api(`${path}/paper?${new URLSearchParams({ paper: paper ?? "" })}`, {
+    api(`${path}/paper${paper ? `?${new URLSearchParams({ paper })}` : ""}`, {
       method: "POST",
       body: photo?.file,
     }),
@@ -39,7 +41,7 @@ export function PaperDialog({
         onSubmit={(event) => save.mutate(formObject(event).paper, { onSuccess: onClose })}
         className="grid gap-4"
       >
-        <TextField label="رقم الورقة" name="paper" required error={errors.paper} />
+        {isNumbered && <TextField label="رقم الورقة" name="paper" required error={errors.paper} />}
         <div className="grid justify-items-start gap-2">
           <FilePick
             label={photo ? "صورة غيرها" : "اختر صورة الورقة"}
