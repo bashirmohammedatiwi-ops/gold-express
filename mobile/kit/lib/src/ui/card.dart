@@ -13,6 +13,7 @@ class AppCard extends StatelessWidget {
     this.tone = CardTone.plain,
     this.padding = const EdgeInsets.symmetric(horizontal: side, vertical: 16),
     this.spacing = 10,
+    this.isRaised = false,
   });
 
   /// أسطر بينها خط رفيع، كل سطر [LineRow]
@@ -37,12 +38,15 @@ class AppCard extends StatelessWidget {
   final EdgeInsets padding;
   final double spacing;
 
+  /// ورقة فوق غيرها ولو كانت على البياض، لما ينتظره الآن
+  final bool isRaised;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final shape = context.shape;
     // اللوح على البياض بلا ظل. وعلى الأزرق يرتفع عنه كالبطاقة
-    final isRaised = !shape.isFlat || Ground.of(context).isBlue;
+    final isRaised = this.isRaised || !shape.isFlat || Ground.of(context).isBlue;
     final (fill, edge) = switch (tone) {
       CardTone.plain when !isRaised => (palette.wash, palette.wash),
       CardTone.plain => (palette.panel, palette.panel),

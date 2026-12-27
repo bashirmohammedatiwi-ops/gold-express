@@ -46,7 +46,7 @@ void main() {
     expect(find.text('جاهزة للاستلام: 12'), findsOneWidget);
     expect(find.byType(AppButton), findsOneWidget);
     expect(button(tester, 'أكد العدد').kind, ButtonKind.gold);
-    expect(find.text('جديدة'), findsNothing);
+    expect(find.byType(BarDiamond), findsNothing);
   });
 
   testWidgets('تغليف ضعيف والمندوب عنده: يعرف ما عليه قبل أن يجيب', (tester) async {
@@ -237,6 +237,7 @@ void main() {
       },
     });
     await open(tester, server);
+    await tap(tester, 'كلها');
     await tap(tester, 'اطبعها واطلب المندوب، المنصور');
     expect(find.text('5'), findsOneWidget);
     expect(button(tester, 'اطلب المندوب').onPressed, isNull);

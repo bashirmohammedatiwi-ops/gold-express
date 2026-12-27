@@ -41,7 +41,8 @@ class _AmountAskCardState extends ConsumerState<AmountAskCard> with Submitting {
       style: Texts.strong,
     );
     return AppCard(
-      tone: CardTone.waiting,
+      tone: widget.isFirst ? CardTone.plain : CardTone.waiting,
+      isRaised: widget.isFirst,
       spacing: 4,
       children: [
         Row(

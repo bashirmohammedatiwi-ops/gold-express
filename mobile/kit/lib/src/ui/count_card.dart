@@ -6,9 +6,10 @@ import 'theme.dart';
 
 /// عدد باسمه، ويفتح ما وراءه
 class CountCard extends StatelessWidget {
-  const CountCard(this.label, this.count, {super.key, required this.onTap});
+  const CountCard(this.label, this.count, {super.key, required this.mark, required this.onTap});
   final String label;
   final int count;
+  final Widget mark;
   final VoidCallback onTap;
 
   @override
@@ -16,7 +17,7 @@ class CountCard extends StatelessWidget {
     child: Semantics(
       button: true,
       child: Material(
-        color: context.palette.panel,
+        color: context.palette.wash,
         borderRadius: context.shape.card,
         child: InkWell(
           borderRadius: context.shape.card,
@@ -24,10 +25,12 @@ class CountCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(13),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(formatNumber(count), style: Texts.figure.copyWith(fontSize: 25)),
-                Text(label, style: Texts.small.copyWith(color: context.palette.muted)),
+                mark,
+                FittedBox(
+                  child: Text(formatNumber(count), style: Texts.figure.copyWith(fontSize: 28)),
+                ),
+                Text(label, textAlign: TextAlign.center, style: Texts.small),
               ],
             ),
           ),

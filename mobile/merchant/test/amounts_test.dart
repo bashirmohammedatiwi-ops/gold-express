@@ -42,13 +42,22 @@ void main() {
     await open(tester, server);
     expect(find.textContaining(RegExp(r'^1[34]:\d\d$')), findsOneWidget);
     expect(find.text('يصلك 35,000'), findsOneWidget);
-    expect(find.text('أجرة التوصيل أكبر منه بـ2,000، وتُحسب عليك'), findsOneWidget);
-    expect(find.text('تنتظر موافقتك على المبلغ'), findsNothing);
-    expect(find.text('زهراء'), findsOneWidget);
-    expect(
+    void hasOneGold() => expect(
       tester.widgetList<AppButton>(find.byType(AppButton)).where((b) => b.kind == ButtonKind.gold),
       hasLength(1),
     );
+    hasOneGold();
+    // ما بعدها سطر خلفها، والكل في شاشته
+    expect(find.widgetWithText(Pill, '3'), findsOneWidget);
+    await tester.tap(find.textContaining('وبعده: سارة'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 أمور'), findsOneWidget);
+    expect(find.text('أجرة التوصيل أكبر منه بـ2,000، وتُحسب عليك'), findsOneWidget);
+    expect(find.text('تنتظر موافقتك على المبلغ'), findsNothing);
+    expect(find.text('زهراء'), findsOneWidget);
+    hasOneGold();
+    await tester.tap(find.byTooltip('رجوع'));
+    await tester.pumpAndSettle();
     asks = [asks.last];
     await tester.tap(find.text('وافق').first);
     await tester.pumpAndSettle();

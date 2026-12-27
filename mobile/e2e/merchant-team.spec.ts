@@ -76,11 +76,8 @@ test("تنزيل الفريق من التطبيق", async ({ browser }) => {
 test("شحنة كتبها موظف بلا إنترنت ثم أُوقف: ينشئها صاحب الحساب", async ({ browser }) => {
   const clerk = await Phone.signedIn(browser, ORDER_ENTRY);
   const owner = await Phone.signedIn(browser, OWNER);
-  await clerk.write(
-    "أو الصق رسالة الزبون",
-    "هناء كاظم 07705550188\nالنجف حي الأمير قرب المدرسة\n30 الف",
-  );
-  await clerk.tap("رتّبها");
+  await clerk.pastesMessage("هناء كاظم 07705550188\nالنجف حي الأمير قرب المدرسة\n30 الف");
+  await clerk.tap("صحيح، التالي");
   await clerk.sees("احفظ بـ30,000، والتالية");
   await clerk.page.context().setOffline(true);
   await clerk.tap(/^احفظ بـ/);
@@ -97,6 +94,7 @@ test("شحنة كتبها موظف بلا إنترنت ثم أُوقف: ينشئ
   await expect(clerk.page.getByText("شحناتك ومالك في مكان واحد.")).toBeVisible({ timeout: 25_000 });
 
   await owner.page.goto("/");
+  await owner.tap("كلها");
   await owner.sees(/شحنة هناء كاظم/);
   await owner.shot("late-shipment");
   await owner.tap("أنشئها");

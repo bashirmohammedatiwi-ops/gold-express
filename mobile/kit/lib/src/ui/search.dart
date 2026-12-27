@@ -14,18 +14,9 @@ class SearchBox extends StatefulWidget {
     this.query = '',
     this.focusNode,
     this.autofocus = false,
-  }) : onOpen = null;
-
-  /// يشبهها ولا يُكتب فيه: يفتح الشاشة التي تبحث
-  const SearchBox.opens({super.key, required this.hint, required VoidCallback this.onOpen})
-    : onSearch = _nothing,
-      query = '',
-      focusNode = null,
-      autofocus = false;
-  static void _nothing(String _) {}
+  });
 
   final String hint;
-  final VoidCallback? onOpen;
   final ValueChanged<String> onSearch;
 
   /// ما يُبحث عنه الآن. إذا مُسح من خارجها مُسحت الخانة
@@ -77,8 +68,6 @@ class _SearchBoxState extends State<SearchBox> {
         controller: _text,
         focusNode: widget.focusNode,
         autofocus: widget.autofocus,
-        readOnly: widget.onOpen != null,
-        onTap: widget.onOpen,
         onChanged: _typed,
         textInputAction: TextInputAction.search,
         style: Texts.body,

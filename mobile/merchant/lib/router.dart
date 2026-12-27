@@ -17,6 +17,7 @@ import 'help/help_screen.dart';
 import 'help/problem_screen.dart';
 import 'help/ticket_screen.dart';
 import 'home/home_screen.dart';
+import 'home/needs_screen.dart';
 import 'link/intake_screen.dart';
 import 'link/key_log_screen.dart';
 import 'link/key_screen.dart';
@@ -116,7 +117,17 @@ final routerProvider = Provider<GoRouter>((ref) {
 });
 
 GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => switch (section) {
-  Section.home => GoRoute(path: section.path, builder: (context, state) => const HomeScreen()),
+  Section.home => GoRoute(
+    path: section.path,
+    builder: (context, state) => const HomeScreen(),
+    routes: [
+      GoRoute(
+        path: 'needs',
+        parentNavigatorKey: over,
+        builder: (context, state) => const NeedsScreen(),
+      ),
+    ],
+  ),
   Section.work => GoRoute(path: section.path, builder: (context, state) => const WorkScreen()),
   Section.add => GoRoute(
     path: section.path,

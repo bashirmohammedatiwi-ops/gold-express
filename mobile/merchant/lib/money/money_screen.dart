@@ -85,35 +85,25 @@ class _Available extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final OwnMoney(:available, :minimum, :open, :destination, :payeeName) = money;
-    // له شريك يستلم عنه، أو طلب مفتوح، أو مستلم لم نوافق عليه بعد
-    final mayAsk = payeeName == null && open == null && destination.waiting == null;
-    // الحساب المتوقف يأخذ ما بقي له مهما قلّ
-    final now = ref.watch(nowProvider);
-    final isEnough = available >= minimum || !now.isMerchantActive;
-    // الموظف يطلبه لمن سجله صاحب الحساب، ولا يستلمه هو
-    final hasReceiver = now.job == MemberJob.owner || destination.receivers.isNotEmpty;
     final muted = Texts.body.copyWith(color: Palette.onHeroMuted);
+    final next = switch (withdrawalOf(money, ref.watch(nowProvider))) {
+      Withdrawal.open => AppButton(
+        'اطلبها',
+        icon: LucideIcons.handCoins,
+        kind: ButtonKind.gold,
+        onPressed: () => askForMoney(context, money),
+      ),
+      Withdrawal.tooLittle => Text('أقل ما يُطلب ${formatNumber(money.minimum)}', style: muted),
+      Withdrawal.noReceiver => Text(
+        'لم يُسجل من يستلم المال بعد. اطلب من صاحب الحساب أن يسجله من «قواعد متجري».',
+        style: muted,
+      ),
+      Withdrawal.closed => null,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
-      children: [
-        AvailableAmount(money),
-        if (mayAsk && available > 0 && !hasReceiver)
-          Text(
-            'لم يُسجل من يستلم المال بعد. اطلب من صاحب الحساب أن يسجله من «قواعد متجري».',
-            style: muted,
-          )
-        else if (mayAsk && available > 0)
-          isEnough
-              ? AppButton(
-                  'اطلبها',
-                  icon: LucideIcons.handCoins,
-                  kind: ButtonKind.gold,
-                  onPressed: () => askForMoney(context, money),
-                )
-              : Text('أقل ما يُطلب ${formatNumber(minimum)}', style: muted),
-      ],
+      children: [AvailableAmount(money), ?next],
     );
   }
 }

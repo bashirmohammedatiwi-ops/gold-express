@@ -4,6 +4,7 @@ import { ASKED_BY_PARTNER, Phone } from "./phone.ts";
 test("منصة تطلب العمل باسم تاجر: يوافق برمز من رئيسيته، ثم يخرج منها", async ({ browser }) => {
   const owner = await Phone.open(browser, ASKED_BY_PARTNER);
   await owner.signUp();
+  await owner.tap("كلها");
   await owner.sees("شريك يطلب العمل باسمك");
   await owner.shot("partner-ask");
   await owner.tap("أوافق");
@@ -11,6 +12,7 @@ test("منصة تطلب العمل باسم تاجر: يوافق برمز من �
   await owner.writeToNext("رمز التأكيد", await owner.nextCode());
   await expect(owner.page.getByText("شريك يطلب العمل باسمك")).toHaveCount(0);
 
+  await owner.page.goto("/");
   await owner.tap("حسابي");
   await owner.tap(/الربط مع أنظمتك/);
   await owner.tap(/منصة سوق دجلة/);

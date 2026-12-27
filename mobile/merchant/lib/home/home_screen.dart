@@ -3,191 +3,169 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../amounts/amount_ask_card.dart';
 import '../handovers/handover_data.dart';
-import '../handovers/packing_card.dart';
 import '../handovers/tasks.dart';
 import '../handovers/work_screen.dart';
-import '../help/compensation_row.dart';
-import '../help/help_data.dart';
-import '../link/keys_screen.dart';
-import '../link/partner_cards.dart';
-import '../link/link_data.dart';
 import '../money/available_amount.dart';
 import '../money/money_data.dart';
-import '../money/old_balance_card.dart';
-import '../money/old_balance_data.dart';
-import '../money/open_request.dart';
+import '../money/request_sheet.dart';
 import '../session/activation.dart';
 import '../session/me.dart';
-import '../shipments/late_shipment_card.dart';
-import '../shipments/order_row.dart';
 import '../shipments/shipment_data.dart';
 import '../team/work_text.dart';
+import 'needs.dart';
+import 'where_now.dart';
 
-const OrdersFilter _needs = (view: OwnView.needs, q: '');
-
-/// رئيسية صاحب الحساب ومدير المتجر: ما ينتظر جوابه أولاً، ثم أين صارت شحناته
+/// رئيسية صاحب الحساب ومدير المتجر: ماله، ثم أول ما ينتظر جوابه، ثم أين صارت شحناته
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
-
-  /// يكفي لأول نظرة، والباقي في القائمة
-  static const _most = 3;
-
-  void _open(BuildContext context, WidgetRef ref, OwnView view) {
-    ref.read(ordersFilterProvider.notifier).view(view);
-    context.go('/orders');
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider);
     if (now.isActivating) return const ActivationHome();
-    final counts = ref.watch(countsProvider);
-    final asks = now.can(MemberPower.amountApprove)
-        ? ref.watch(amountAsksProvider).value ?? const <OwnAmountAsk>[]
-        : const <OwnAmountAsk>[];
     final money = now.can(MemberPower.moneyUse) ? ref.watch(ownMoneyProvider).value : null;
-    final old = now.can(MemberPower.accountOwn) ? ref.watch(oldBalanceProvider).value : null;
-    final oldWaits = old != null && needsAnswer(old);
-    // طلب مال خرج صاحبه من عمله، فينتظر صاحب الحساب
-    final isPaused = now.can(MemberPower.accountOwn) && money?.open?.ownerBy != null;
-    final paused = isPaused ? money!.open : null;
-    final late = now.can(MemberPower.accountOwn)
-        ? ref.watch(lateShipmentsProvider).value ?? const <LateShipment>[]
-        : const <LateShipment>[];
-    final links = now.can(MemberPower.accountOwn) ? ref.watch(keysProvider).value : null;
-    final stoppedLinks = (links?.keys ?? const <MerchantKey>[]).where(isStoppedLink);
-    final partnerAsks = links?.asks ?? const <PartnerAsk>[];
-    final decisions = now.can(MemberPower.moneyUse)
-        ? ref.watch(helpProvider).value?.decisions ?? const <OwnCompensation>[]
-        : const <OwnCompensation>[];
     final work = ref.watch(handoverWorkProvider).value;
-    final tasks = work == null ? const <HandoverTask>[] : tasksIn(work);
-    final packing = work?.packing ?? const <OwnPackingCheck>[];
+    final needs = needsOf(ref);
+    final orders = ref.watch(ordersProvider(neededOrders));
     return AppScreen(
       title: now.merchantName,
       subtitle: storesText(now.allStores, now.stores),
-      actions: [HeaderAction(LucideIcons.circleUserRound, 'حسابي', () => context.go('/account'))],
-      below: SearchBox.opens(
-        hint: 'ابحث باسم الزبون أو هاتفه',
-        onOpen: () {
+      actions: [
+        HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
+        HeaderAction(LucideIcons.search, 'ابحث باسم الزبون أو هاتفه', () {
           context.go('/orders');
           ref.read(ordersSearchFocusProvider).requestFocus();
-        },
-      ),
-      hero: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 14,
-        children: [
-          if (money != null) _Available(money),
-          const SectionTitle('تحتاجك', isOnHero: true),
-        ],
-      ),
+        }),
+        HeaderAction(LucideIcons.circleUserRound, 'حسابي', () => context.go('/account')),
+      ],
+      below: money == null
+          ? null
+          // ذهبي واحد في الشاشة: لمن ينتظره المندوب قبل السحب
+          : _Withdraw(money, isGold: needs.firstOrNull?.isUrgent != true),
       onRefresh: () async {
-        ref
-          ..invalidate(ordersProvider(_needs))
-          ..invalidate(countsProvider)
-          ..invalidate(amountAsksProvider)
-          ..invalidate(ownMoneyProvider)
-          ..invalidate(oldBalanceProvider)
-          ..invalidate(helpProvider)
-          ..invalidate(lateShipmentsProvider)
-          ..invalidate(keysProvider)
-          ..invalidate(handoverWorkProvider);
+        refreshNeeds(ref);
+        ref.invalidate(countsProvider);
         await ref.read(countsProvider.future);
       },
-      footer: [
-        AppButton(
-          'شحنة جديدة',
-          icon: LucideIcons.plus,
-          onPressed: now.isMerchantActive ? () => context.go('/new') : null,
-        ),
-      ],
       children: [
         if (!now.isMerchantActive)
           const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
-        if (stoppedLinks.isNotEmpty)
-          AppCard.rows([for (final key in stoppedLinks) KeyRow(key, key: ValueKey(key.id))]),
-        // المندوب واقف ينتظر، ثم ما مهلته أيام
-        for (final (index, ask) in asks.take(_most).indexed)
-          AmountAskCard(ask, key: ValueKey(ask.id), isFirst: index == 0, opensShipment: true),
-        for (final one in packing) PackingCard(one, key: ValueKey(('packing', one.id))),
-        if (paused != null)
-          OpenRequest(
-            paused,
-            branchName: money!.branchName,
-            isFirst: asks.isEmpty && packing.isEmpty,
-            key: ValueKey(paused.id),
+        if (needs.isNotEmpty)
+          ..._first(context, needs, hasMore: orders.value?.nextCursor != null)
+        else
+          Loaded(
+            orders,
+            onRetry: () => ref.invalidate(ordersProvider(neededOrders)),
+            builder: (_) => const Notice('لا شيء ينتظرك الآن', tone: Tone.good),
           ),
-        if (oldWaits) OldBalanceCard(old),
-        for (final one in late.take(_most)) LateShipmentCard(one, key: ValueKey(('late', one.id))),
-        for (final one in partnerAsks) PartnerAskCard(one, key: ValueKey(('partner', one.id))),
-        for (final one in decisions.take(_most))
-          DecisionCard(one, key: ValueKey(('decision', one.id))),
-        if (tasks.isNotEmpty) TaskRows(tasks),
-        Loaded(
-          ref.watch(ordersProvider(_needs)),
-          onRetry: () => ref.invalidate(ordersProvider(_needs)),
-          builder: (page) {
-            final shownAbove = {for (final ask in asks.take(_most)) ask.number};
-            final others = page.items.where((one) => !shownAbove.contains(one.number)).toList();
-            if (others.isEmpty) {
-              return shownAbove.isEmpty &&
-                      packing.isEmpty &&
-                      tasks.isEmpty &&
-                      decisions.isEmpty &&
-                      late.isEmpty &&
-                      partnerAsks.isEmpty &&
-                      !oldWaits &&
-                      paused == null
-                  ? const AppCard(children: [Text('لا شيء ينتظرك الآن')])
-                  : const SizedBox.shrink();
-            }
-            return AppCard.rows([
-              for (final shipment in others.take(_most)) OrderRow(shipment),
-              if (others.length > _most)
-                LineRow(title: 'كل ما يحتاجك', onTap: () => _open(context, ref, OwnView.needs)),
-            ]);
-          },
-        ),
+        const SectionTitle('أين شحناتك الآن'),
+        const WhereNow(),
         if (work != null) ...[ToCheckRows(work.toCheck), AwaitingRows(awaitingIn(work))],
-        Loaded(
-          counts,
-          onRetry: () => ref.invalidate(countsProvider),
-          builder: (counts) => Row(
-            spacing: 10,
-            children: [
-              for (final (view, label, count) in [
-                (OwnView.running, 'جارية', counts.running),
-                (OwnView.delivered, 'سُلّمت اليوم', counts.deliveredToday),
-                (OwnView.returning, 'راجعة', counts.returning),
-              ])
-                Expanded(child: CountCard(label, count, onTap: () => _open(context, ref, view))),
-            ],
-          ),
-        ),
+        if (needs.isEmpty) const NewestRunning(),
       ],
     );
   }
-}
 
-/// كم يسحب الآن. الطلب نفسه في «مالي»، وتُفتح من هنا
-class _Available extends StatelessWidget {
-  const _Available(this.money);
-  final OwnMoney money;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: InkWell(
-      borderRadius: context.shape.control,
-      onTap: () => context.go('/money'),
-      child: Row(
+  /// واحدة كاملة، وما بعدها سطر خلفها
+  List<Widget> _first(BuildContext context, List<Need> needs, {required bool hasMore}) {
+    void openAll() => context.go('/home/needs');
+    final next = needs.elementAtOrNull(1);
+    return [
+      TitleWithAll(
+        'تحتاجك',
+        count: '${needs.length}${hasMore ? '+' : ''}',
+        onAll: next == null ? null : openAll,
+      ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: AvailableAmount(money)),
-          const Icon(LucideIcons.chevronLeft, size: 24, color: Palette.onHero),
+          needs.first.card(isFirst: true),
+          if (next != null) _Behind('وبعده: ${next.brief}', onTap: openAll),
         ],
       ),
-    ),
+    ];
+  }
+}
+
+/// كم يسحب الآن، والسحب من مكانه
+class _Withdraw extends ConsumerWidget {
+  const _Withdraw(this.money, {required this.isGold});
+  final OwnMoney money;
+  final bool isGold;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Row(
+    spacing: 12,
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      Expanded(
+        child: MergeSemantics(
+          child: InkWell(
+            borderRadius: context.shape.control,
+            onTap: () => context.go('/money'),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AvailableAmount(money),
+            ),
+          ),
+        ),
+      ),
+      if (withdrawalOf(money, ref.watch(nowProvider)) == Withdrawal.open)
+        Ground(
+          isBlue: true,
+          child: AppButton(
+            'اسحب',
+            kind: isGold ? ButtonKind.gold : ButtonKind.plain,
+            isSmall: true,
+            onPressed: () => askForMoney(context, money),
+          ),
+        ),
+    ],
   );
+}
+
+/// حافة التي بعدها، تظهر من خلف الأولى
+class _Behind extends StatelessWidget {
+  const _Behind(this.text, {required this.onTap});
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: Material(
+            color: palette.tint,
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Texts.body.copyWith(color: palette.link),
+                      ),
+                    ),
+                    Icon(LucideIcons.chevronLeft, size: 21, color: palette.link),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

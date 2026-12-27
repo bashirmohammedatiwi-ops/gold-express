@@ -29,16 +29,16 @@ class CompensationRow extends StatelessWidget {
   }
 }
 
+String decisionTitle(OwnCompensation compensation) => switch (compensation) {
+  OwnCompensation(state: OwnCompensationState.found) => 'وجدنا شحنتك بعد تعويضها',
+  OwnCompensation(:final amount?) => 'قررنا تعويضك ${formatNumber(amount)}',
+  _ => 'قررنا تعويضكم',
+};
+
 /// قرار ينتظر جواب التاجر. من لا يجيب عنه يعرف ممن الجواب
 class DecisionCard extends StatelessWidget {
   const DecisionCard(this.compensation, {super.key});
   final OwnCompensation compensation;
-
-  String get _title => switch (compensation) {
-    OwnCompensation(state: OwnCompensationState.found) => 'وجدنا شحنتك بعد تعويضها',
-    OwnCompensation(:final amount?) => 'قررنا تعويضك ${formatNumber(amount)}',
-    _ => 'قررنا تعويضكم',
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +54,7 @@ class DecisionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(_title, style: Texts.strong)),
+              Expanded(child: Text(decisionTitle(compensation), style: Texts.strong)),
               const Icon(LucideIcons.chevronLeft, size: 22),
             ],
           ),
