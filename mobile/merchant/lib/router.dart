@@ -25,11 +25,13 @@ import 'link/key_log_screen.dart';
 import 'link/key_screen.dart';
 import 'link/keys_screen.dart';
 import 'link/new_key_screen.dart';
+import 'money/destination_screen.dart';
 import 'money/money_screen.dart';
 import 'money/old_balance_screen.dart';
 import 'money/place_screen.dart';
 import 'money/statement_screen.dart';
 import 'money/statements_screen.dart';
+import 'money/withdraw_screen.dart';
 import 'new_shipment/new_shipment_screen.dart';
 import 'scan/count_screens.dart';
 import 'scan/find_screen.dart';
@@ -194,6 +196,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
         builder: (context, state) => PlaceScreen(DuePlace.of(state.pathParameters['place']!)),
       ),
       GoRoute(
+        path: 'withdraw',
+        parentNavigatorKey: over,
+        builder: (context, state) => const WithdrawScreen(),
+      ),
+      GoRoute(
         path: 'old',
         parentNavigatorKey: over,
         builder: (context, state) => const OldBalanceScreen(),
@@ -266,6 +273,13 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
         path: 'rules',
         parentNavigatorKey: over,
         builder: (context, state) => const RulesScreen(),
+        routes: [
+          GoRoute(
+            path: 'receivers',
+            parentNavigatorKey: over,
+            builder: (context, state) => const DestinationScreen(),
+          ),
+        ],
       ),
       GoRoute(
         path: 'link',

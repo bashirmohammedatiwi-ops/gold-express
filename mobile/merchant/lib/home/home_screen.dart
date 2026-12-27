@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../handovers/handover_data.dart';
 import '../handovers/tasks.dart';
 import '../handovers/work_screen.dart';
-import '../money/available_amount.dart';
+import '../money/hero_amount.dart';
 import '../money/money_data.dart';
-import '../money/request_sheet.dart';
+import '../money/withdrawal.dart';
 import '../session/activation.dart';
 import '../session/me.dart';
 import '../shipments/orders_screen.dart';
@@ -106,7 +106,7 @@ class _Withdraw extends ConsumerWidget {
             onTap: () => context.go('/money'),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: AvailableAmount(money),
+              child: HeroAmount(money.available, label: availableLabel(money)),
             ),
           ),
         ),
@@ -118,7 +118,7 @@ class _Withdraw extends ConsumerWidget {
             'اسحب',
             kind: isGold ? ButtonKind.gold : ButtonKind.plain,
             isSmall: true,
-            onPressed: () => askForMoney(context, money),
+            onPressed: () => context.push(withdrawPath),
           ),
         ),
     ],

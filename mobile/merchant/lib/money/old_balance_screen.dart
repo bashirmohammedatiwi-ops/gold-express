@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
+import 'hero_amount.dart';
 import 'money_data.dart';
 import 'objection_sheet.dart';
 import 'old_balance_data.dart';
@@ -37,14 +38,13 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
     });
   }
 
-  Future<void> _answer(Json body, String done) async {
+  Future<void> _answer(Json body) async {
     final isDone = await submit(
       () => ref.read(apiProvider).post('/merchant-app/opening/answer', body),
     );
     if (!mounted || !isDone) return;
     setState(_written.clear);
     refreshOldBalance(ref);
-    showToast(context, done);
   }
 
   Widget? _next(OwnOpening statement) {
@@ -56,7 +56,7 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
         onPressed: () => _answer({
           'answer': OpeningAnswer.objected.code,
           'objections': [for (final one in _written) one.body],
-        }, 'وصل اعتراضك، ونراجعه'),
+        }),
       );
     }
     if (statement.answer != null) return null;
@@ -66,7 +66,7 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
           : 'أوافق على ${formatNumber(statement.now)}',
       kind: ButtonKind.gold,
       isBusy: isBusy,
-      onPressed: () => _answer({'answer': OpeningAnswer.agreed.code}, 'سجّلنا موافقتك'),
+      onPressed: () => _answer({'answer': OpeningAnswer.agreed.code}),
     );
   }
 
@@ -75,7 +75,7 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
     final found = ref.watch(oldBalanceProvider);
     final statement = found.value?.statement;
     return AppScreen(
-      title: 'رصيدك من النظام القديم',
+      title: 'رصيدك القديم',
       subtitle: statement == null
           ? null
           : 'نُقل من ${statement.branchName}، ${formatDate(statement.openedAt)}',
@@ -119,9 +119,10 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
   List<Widget> _aboutStatement(OwnOpening statement) {
     // السطر يُعترض عليه مرة واحدة
     final objected = {for (final one in statement.objections) one.dueId};
+    final added = _written.where((one) => one.dueId == null);
     final isOpen = DateTime.now().isBefore(DateTime.parse(statement.objectUntil));
     return [
-      Notice(_stateOf(statement, isOpen: isOpen)),
+      Text(_stateOf(statement, isOpen: isOpen)),
       if (_problem case final problem?) Notice(problem, tone: Tone.bad),
       if (statement.objections.isNotEmpty)
         AppCard.rows([for (final one in statement.objections) _SentObjection(one)]),
@@ -142,17 +143,23 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
           );
         },
       ),
-      if (isOpen)
+      if (isOpen && added.isNotEmpty)
         AppCard.rows([
-          for (final one in _written.where((one) => one.dueId == null))
+          for (final one in added)
             LineRow(
               title: one.oldNumber!,
               detail: 'ليست في كشفك، وتقول إن لك ${formatNumber(one.said)}. $_undoHint',
               aside: const Pill('لم يُرسل', tone: PillTone.waiting),
               onTap: () => _takeBack(one),
             ),
-          LineRow(title: 'لي شحنة ليست هنا', onTap: _write),
         ]),
+      if (isOpen)
+        AppButton(
+          'لي شحنة ليست هنا',
+          icon: LucideIcons.plus,
+          kind: ButtonKind.plain,
+          onPressed: _write,
+        ),
     ];
   }
 }
@@ -181,24 +188,12 @@ class _Balance extends StatelessWidget {
   final OwnOpening statement;
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(_side(statement.now), style: Texts.body.copyWith(color: Palette.onHeroMuted)),
-        FittedBox(
-          child: Text(
-            formatNumber(statement.now.abs()),
-            style: Texts.figure.copyWith(fontSize: 46, color: Palette.onHero),
-          ),
-        ),
-        if (statement.correctedBy != 0)
-          Text(
-            'كان يوم النقل ${_side(statement.balance)} ${formatNumber(statement.balance.abs())}، وصُحح بعده',
-            style: Texts.body.copyWith(color: Palette.onHeroMuted),
-          ),
-      ],
-    ),
+  Widget build(BuildContext context) => HeroAmount(
+    statement.now.abs(),
+    label: _side(statement.now),
+    note: statement.correctedBy == 0
+        ? null
+        : 'كان يوم النقل ${_side(statement.balance)} ${formatNumber(statement.balance.abs())}، وصُحح بعده',
   );
 }
 

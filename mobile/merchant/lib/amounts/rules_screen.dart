@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../money/destination_sheet.dart';
+import '../money/destination_screen.dart';
 import '../session/me.dart';
 
 class Rules extends AsyncNotifier<MerchantRules> {

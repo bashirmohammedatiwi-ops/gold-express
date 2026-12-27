@@ -5,18 +5,39 @@ import 'package:material_ui/material_ui.dart';
 import 'help_data.dart';
 import 'open_sent.dart';
 
-/// سؤال عن مال: سطر في الحساب، أو كشف كامل. يكتبه حيث يراه
+/// سؤال عن مال: سطر في الحساب، أو كشف كامل. يكتبه حيث يراه.
+/// about ما نقوله نحن عنه، وopenFile لمن له أن يرى ملف الشحنة
 Future<void> askAboutMoney(
   BuildContext context,
   OwnProblem problem, {
   required String title,
+  String? about,
   String? number,
   int? payoutId,
+  VoidCallback? openFile,
 }) async {
   final sent = await showSheet<OwnProblemSent>(
     context,
     title: title,
-    child: _Question(problem, number: number, payoutId: payoutId),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        if (about != null) Text(about),
+        _Question(problem, number: number, payoutId: payoutId),
+        if (openFile != null)
+          Builder(
+            builder: (sheet) => AppButton(
+              'افتح الشحنة',
+              kind: ButtonKind.plain,
+              onPressed: () {
+                Navigator.pop(sheet);
+                openFile();
+              },
+            ),
+          ),
+      ],
+    ),
   );
   if (context.mounted && sent != null) openSent(context, sent, replaces: false);
 }

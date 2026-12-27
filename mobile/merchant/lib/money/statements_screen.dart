@@ -13,7 +13,7 @@ class StatementsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppScreen(
-    title: 'الكشوف',
+    title: 'كل الكشوف',
     onBack: () => context.go('/money'),
     actions: [
       if (ref.watch(nowProvider).can(MemberPower.exportsDownload))

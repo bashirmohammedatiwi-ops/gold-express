@@ -1,14 +1,15 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'money_data.dart';
 
 /// الدفعة التي لم تنتهِ: أين صارت، ومن طلبها. وما أوقفناه ينتظر جواب صاحب الحساب
 class OpenRequest extends ConsumerStatefulWidget {
-  const OpenRequest(this.payout, {super.key, required this.branchName, this.isFirst = true});
+  const OpenRequest(this.payout, {super.key, required this.money, this.isFirst = true});
   final OwnPayout payout;
-  final String branchName;
+  final OwnMoney money;
 
   /// لا شيء أعجل منه في الشاشة، فله الزر الذهبي
   final bool isFirst;
@@ -18,13 +19,13 @@ class OpenRequest extends ConsumerStatefulWidget {
 }
 
 class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
-  Future<void> _answer(String step, String done) async {
+  Future<void> _answer(String step) async {
     final isDone = await submit(
       () => ref.read(apiProvider).post('/merchant-app/payouts/${widget.payout.id}/$step'),
     );
     if (!mounted) return;
     refreshMoney(ref);
-    showToast(context, isDone ? done : failure?.message ?? '');
+    if (!isDone) showToast(context, failure?.message ?? '');
   }
 
   @override
@@ -32,40 +33,62 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
     final payout = widget.payout;
     final amount = formatNumber(payout.amount);
     if (payout.ownerBy case final until?) return _paused(payout, amount, formatMoment(until));
-    return AppCard(
-      tone: payout.status == PayoutStatus.approved ? CardTone.good : CardTone.plain,
-      spacing: 4,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
       children: [
-        Row(
-          spacing: 12,
-          children: [
-            Expanded(child: Text('الكشف ${payout.id}: $amount', style: Texts.strong)),
-            Pill(payout.status.label, tone: PillTone.moving),
-          ],
-        ),
-        Text(_whatIsNext(payout)),
-        Text(switch (payout.askedByName) {
-          final name? => 'طلبه $name، ${formatMoment(payout.at)}',
-          null => 'أعددناه لك، ${formatMoment(payout.at)}',
-        }, style: Texts.small.copyWith(color: context.palette.muted)),
-        if (payout.mayCancel) ...[const SizedBox(height: 6), _cancel('ألغِ الطلب')],
+        AppCard.rows([
+          LineRow(
+            title: 'طلب $amount',
+            note: 'الكشف ${payout.id}',
+            onTap: () => context.push('/money/statements/${payout.id}'),
+          ),
+          for (final (index, step) in _steps(payout).indexed) _StepRow(step, at: _at, index: index),
+        ]),
+        if (payout.mayCancel) _cancel('ألغِ الطلب'),
       ],
     );
   }
 
-  String _whatIsNext(OwnPayout payout) => switch (payout) {
-    OwnPayout(:final replyBy?) => 'نرد عليك حتى ${formatMoment(replyBy)}.',
-    OwnPayout(status: PayoutStatus.out) => 'خرج به من يسلّمه إليك.',
-    OwnPayout(method: PayoutMethod.sent) => 'نرسله إليك من ${widget.branchName}.',
-    _ => 'استلمه من ${widget.branchName}.',
+  /// الخطوة التي نحن فيها. الأولى مضت بوصول طلبه
+  int get _at => switch (widget.payout.status) {
+    PayoutStatus.approved || PayoutStatus.out => 2,
+    _ => 1,
   };
 
-  Widget _cancel(String label) => AppButton(
-    label,
-    kind: ButtonKind.plain,
-    isBusy: isBusy,
-    onPressed: () => _answer('cancel', 'أُلغي، وعاد المبلغ متاحاً'),
-  );
+  List<_Step> _steps(OwnPayout payout) => [
+    switch (payout.askedByName) {
+      final name? => (
+        icon: LucideIcons.check,
+        title: 'وصل طلبك',
+        note: 'طلبه $name، ${formatMoment(payout.at)}',
+      ),
+      null => (icon: LucideIcons.check, title: 'أعددناه لك', note: formatMoment(payout.at)),
+    },
+    (
+      icon: LucideIcons.hourglass,
+      title: _at > 1 ? 'وافقنا عليه' : 'يراجعه الفرع',
+      note: switch (payout.replyBy) {
+        final until? when _at == 1 => 'نرد حتى ${formatMoment(until)}',
+        _ => null,
+      },
+    ),
+    (
+      icon: LucideIcons.handCoins,
+      title: switch (payout) {
+        OwnPayout(status: PayoutStatus.out) => 'خرج به من يسلّمه إليك',
+        OwnPayout(method: PayoutMethod.sent) => 'نرسله إليك من ${widget.money.branchName}',
+        _ => 'تستلمه من ${widget.money.branchName}',
+      },
+      note: switch (widget.money.destination.receivers) {
+        [] => 'لمن يحضر، باسمه في هويته',
+        final names => 'باسم ${names.join('، أو ')}',
+      },
+    ),
+  ];
+
+  Widget _cancel(String label) =>
+      AppButton(label, kind: ButtonKind.plain, isBusy: isBusy, onPressed: () => _answer('cancel'));
 
   Widget _paused(OwnPayout payout, String amount, String until) => AppCard(
     tone: CardTone.waiting,
@@ -84,12 +107,30 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
                 'أكّده',
                 kind: widget.isFirst ? ButtonKind.gold : ButtonKind.brand,
                 isBusy: isBusy,
-                onPressed: () => _answer('confirm', 'أكّدت الطلب'),
+                onPressed: () => _answer('confirm'),
               ),
             ),
             Expanded(child: _cancel('ألغِه')),
           ],
         ),
     ],
+  );
+}
+
+typedef _Step = ({IconData icon, String title, String? note});
+
+class _StepRow extends StatelessWidget {
+  const _StepRow(this.step, {required this.at, required this.index});
+  final _Step step;
+  final int at;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => LineRow(
+    title: step.title,
+    note: step.note,
+    mark: index < at
+        ? const DiamondIcon(LucideIcons.check, tone: Tone.good)
+        : DiamondIcon(step.icon, tone: index == at ? Tone.warn : Tone.neutral),
   );
 }

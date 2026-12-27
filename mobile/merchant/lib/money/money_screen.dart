@@ -3,17 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../home/where_now.dart';
 import '../session/me.dart';
-import 'available_amount.dart';
+import 'hero_amount.dart';
 import 'money_data.dart';
+import 'money_path.dart';
 import 'old_balance_card.dart';
 import 'old_balance_data.dart';
 import 'open_request.dart';
 import 'place_screen.dart';
-import 'request_sheet.dart';
 import 'statement_row.dart';
+import 'withdrawal.dart';
 
-/// مالي: كم يسحب الآن في الرأس، ثم أين الباقي، ثم آخر الكشوف
+/// مالي: كم يسحب الآن ومن كم، ثم أين الباقي، ثم آخر الكشوف
 class MoneyScreen extends ConsumerWidget {
   const MoneyScreen({super.key});
 
@@ -33,13 +35,30 @@ class MoneyScreen extends ConsumerWidget {
     return AppScreen(
       title: 'مالي',
       actions: [if (now.can(MemberPower.exportsDownload)) const DownloadAction('my-money')],
-      below: money == null ? null : _Available(money),
+      below: money == null
+          ? null
+          : HeroAmount(
+              money.available,
+              label: availableLabel(money),
+              note: money.due == money.available
+                  ? null
+                  : 'من كل المستحق لك: ${formatNumber(money.due)}',
+            ),
       onRefresh: () {
         ref
           ..invalidate(statementsProvider)
           ..invalidate(oldBalanceProvider);
         return ref.refresh(ownMoneyProvider.future);
       },
+      footer: [
+        if (money != null && withdrawalOf(money, now) == Withdrawal.open)
+          AppButton(
+            'اسحب ${formatNumber(money.available)}',
+            icon: LucideIcons.handCoins,
+            kind: ButtonKind.gold,
+            onPressed: () => context.go(withdrawPath),
+          ),
+      ],
       children: [
         if (old != null && needsAnswer(old)) OldBalanceCard(old),
         Loaded(
@@ -49,101 +68,103 @@ class MoneyScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 14,
             children: [
+              ?_whyNotNow(money, withdrawalOf(money, now)),
               if (money.open case final open?)
-                OpenRequest(open, branchName: money.branchName, key: ValueKey(open.id)),
-              if (money.destination.heldUntil case final until?)
-                Notice(
-                  'تغيّرت جهة الاستلام أو رقم الحساب، فلا يخرج مال قبل ${formatMoment(until)}.',
-                  tone: Tone.warn,
-                ),
-              if (money.destination.waiting != null)
-                const Notice(
-                  'مستلم جديد ينتظر موافقتنا، فلا يخرج مال حتى نتصل بك على رقم عقدك.',
-                  tone: Tone.warn,
-                ),
-              if (money.payeeName case final payee?)
-                Notice('يستلم مالك $payee مع مال تجاره، ويدفعه لك هو.'),
-              _Rest(money),
+                OpenRequest(open, money: money, key: ValueKey(open.id)),
+              MoneyPath(money),
+              _Aside(money),
+              if (money.early case final early?) _Early(early),
             ],
           ),
         ),
-        if (statements.isNotEmpty)
-          AppCard.rows([
-            for (final one in statements.take(_most)) StatementRow(one),
-            if (statements.length > _most)
-              LineRow(title: 'كل الكشوف', onTap: () => context.go('/money/statements')),
-          ]),
+        if (statements.isNotEmpty) ...[
+          TitleWithAll(
+            'كشوفك',
+            onAll: statements.length > _most ? () => context.go('/money/statements') : null,
+          ),
+          AppCard.rows([for (final one in statements.take(_most)) StatementRow(one)]),
+        ],
         if (old?.statement != null && !needsAnswer(old!)) OldBalanceCard(old),
       ],
     );
   }
 }
 
-class _Available extends ConsumerWidget {
-  const _Available(this.money);
-  final OwnMoney money;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final muted = Texts.body.copyWith(color: Palette.onHeroMuted);
-    final next = switch (withdrawalOf(money, ref.watch(nowProvider))) {
-      Withdrawal.open => AppButton(
-        'اطلبها',
-        icon: LucideIcons.handCoins,
-        kind: ButtonKind.gold,
-        onPressed: () => askForMoney(context, money),
-      ),
-      Withdrawal.tooLittle => Text('أقل ما يُطلب ${formatNumber(money.minimum)}', style: muted),
-      Withdrawal.noReceiver => Text(
-        'لم يُسجل من يستلم المال بعد. اطلب من صاحب الحساب أن يسجله من «قواعد متجري».',
-        style: muted,
-      ),
-      Withdrawal.closed => null,
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
-      children: [AvailableAmount(money), ?next],
+/// لماذا لا يخرج ماله الآن
+Widget? _whyNotNow(OwnMoney money, Withdrawal withdrawal) {
+  final OwnMoney(:destination, :payeeName, :minimum) = money;
+  if (payeeName != null) return Notice('يستلم مالك $payeeName مع مال تجاره، ويدفعه لك هو.');
+  if (destination.waiting != null) {
+    return const Notice(
+      'مستلم جديد ينتظر موافقتنا، فلا يخرج مال حتى نتصل بك على رقم عقدك.',
+      tone: Tone.warn,
     );
   }
+  if (destination.heldUntil case final until?) {
+    return Notice(
+      'تغيّرت جهة الاستلام أو رقم الحساب، فلا يخرج مال قبل ${formatMoment(until)}.',
+      tone: Tone.warn,
+    );
+  }
+  return switch (withdrawal) {
+    Withdrawal.tooLittle => Notice('أقل ما يُسحب ${formatNumber(minimum)}.'),
+    Withdrawal.noReceiver => const Notice(
+      'لم يُسجل من يستلم المال بعد. اطلب من صاحب الحساب أن يسجله من «قواعد متجري».',
+    ),
+    Withdrawal.open || Withdrawal.closed => null,
+  };
 }
 
-/// ما ليس في يده الآن، وأين هو. كل سطر يفتح شحناته
-class _Rest extends StatelessWidget {
-  const _Rest(this.money);
+/// ما خرج عن الطريق: محجوز، أو موقوف، أو عليه. ولا شيء إذا لم يكن منها شيء
+class _Aside extends StatelessWidget {
+  const _Aside(this.money);
   final OwnMoney money;
 
   @override
   Widget build(BuildContext context) {
-    final OwnMoney(:waiting, :reserved, :held, :owes, :open, :expected) = money;
+    final OwnMoney(:reserved, :held, :owes, :open) = money;
     final rows = [
-      if (waiting != 0) _Place(DuePlace.waiting, waiting, 'سُلّمت، ويصل نقدها إلى الفرع'),
       if (reserved != 0)
         _Place(DuePlace.reserved, reserved, open == null ? null : 'الكشف ${open.id}'),
       if (held != 0) _Place(DuePlace.held, held, 'عليها قضية، أو رصيد قديم لم يُؤكد بعد'),
-      if (owes != 0) LineRow(title: 'عليك', note: 'نخصمها من أول مال يصل', aside: _Amount(-owes)),
-    ];
-    final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
-      children: [
-        if (rows.isNotEmpty) AppCard.rows(rows),
-        if (money.early case final early?) _Early(early),
-        AppCard(
-          spacing: 4,
-          children: [
-            AmountLine('كل المستحق لك', money.due, isMain: true),
-            if (expected != 0)
-              Text(
-                'وشحنات لم تُسلَّم بعد، لك فيها ${formatNumber(expected)} إذا سُلّمت كلها.',
-                style: Texts.small.copyWith(color: palette.muted),
-              ),
-          ],
+      if (owes != 0)
+        LineRow(
+          title: 'عليك',
+          note: 'نخصمها من أول مال يصل',
+          mark: const Dot(Tone.bad),
+          aside: _Amount(-owes),
         ),
-      ],
-    );
+    ];
+    return rows.isEmpty ? const SizedBox.shrink() : AppCard.rows(rows);
   }
+}
+
+class _Place extends StatelessWidget {
+  const _Place(this.place, this.amount, this.note);
+  final DuePlace place;
+  final int amount;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) => LineRow(
+    title: placeTitles[place]!,
+    note: note,
+    mark: const Dot(Tone.neutral),
+    aside: _Amount(amount),
+    onTap: () => context.go('/money/places/${place.code}'),
+  );
+}
+
+class _Amount extends StatelessWidget {
+  const _Amount(this.amount);
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    formatNumber(amount),
+    textDirection: TextDirection.ltr,
+    style: Texts.figure.copyWith(fontSize: 20, color: amount < 0 ? context.palette.bad : null),
+  );
 }
 
 /// يُدفع له عند التسليم: كم بقي له من سقفه قبل أن يصل النقد
@@ -169,31 +190,4 @@ class _Early extends StatelessWidget {
       ],
     );
   }
-}
-
-class _Place extends StatelessWidget {
-  const _Place(this.place, this.amount, this.note);
-  final DuePlace place;
-  final int amount;
-  final String? note;
-
-  @override
-  Widget build(BuildContext context) => LineRow(
-    title: placeTitles[place]!,
-    note: note,
-    aside: _Amount(amount),
-    onTap: () => context.go('/money/places/${place.code}'),
-  );
-}
-
-class _Amount extends StatelessWidget {
-  const _Amount(this.amount);
-  final int amount;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    formatNumber(amount),
-    textDirection: TextDirection.ltr,
-    style: Texts.figure.copyWith(fontSize: 20, color: amount < 0 ? context.palette.bad : null),
-  );
 }

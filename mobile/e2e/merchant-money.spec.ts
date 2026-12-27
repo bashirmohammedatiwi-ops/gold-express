@@ -4,7 +4,7 @@ import { ACCOUNTANT, OWNER, Phone } from "./phone.ts";
 test("المحاسب طلب المال ثم أُوقف: يلغيه صاحب الحساب ويطلب جزءاً", async ({ browser }) => {
   const accountant = await Phone.signedIn(browser, ACCOUNTANT);
   await accountant.sees("تقدر تسحب الآن");
-  await accountant.sees("قيد الموافقة");
+  await accountant.sees("يراجعه الفرع");
   await accountant.shot("money-asked");
   await accountant.tap(/^كشف .*مدفوع/);
   await accountant.sees(/استلمه سيف كاظم/);
@@ -28,17 +28,21 @@ test("المحاسب طلب المال ثم أُوقف: يلغيه صاحب ال
   await owner.tap("مالي");
   await owner.shot("money-paused");
   await owner.tap("ألغِه");
-  await owner.sees(/عاد المبلغ متاحاً/);
+  await expect(owner.page.getByText(/أوقفنا طلب/)).toHaveCount(0);
   await owner.shot("money");
 
-  await owner.tap("اطلبها");
-  await owner.shot("money-request");
+  await owner.tap(/^اسحب \d/);
+  await owner.sees("نرد عليك");
+  await owner.shot("money-withdraw");
+  await owner.tap(/^كيف/);
+  await owner.shot("money-method");
+  await owner.tap(/^نرسله إليك/);
   await owner.tap("جزء منه");
-  await owner.write("كم تريد؟", "200000");
+  await owner.typesOnPad("200000");
   await owner.sees(/يصلك/);
   await owner.shot("money-part");
-  await owner.tap(/^اطلب \d/);
-  await owner.sees("أُرسل");
+  await (await owner.slideOf(/^اطلب \d/)).drag();
+  await owner.sees("وصل طلبك");
   await owner.shot("money-sent");
 });
 
@@ -48,7 +52,7 @@ test("صاحب الحساب يسجل من يستلم ماله برمز، فيت�
   await owner.tap(/قواعد متجري/);
   await owner.shot("rules-destination");
   await owner.tap(/تستلم مالك/);
-  await owner.write("اسم من يستلم، كما في هويته", "علي حسن");
+  await owner.write("الاسم كما في الهوية", "علي حسن");
   await owner.shot("destination");
   await owner.tap("احفظ");
   await owner.writeToNext("رمز التأكيد", await owner.nextCode());

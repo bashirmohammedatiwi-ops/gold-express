@@ -69,7 +69,7 @@ Needs needsOf(WidgetRef ref) {
       if (isStoppedLink(key)) _stoppedLink(key),
     // طلب مال خرج صاحبه من عمله، فينتظر صاحب الحساب
     if (money?.open case final open? when isOwner && open.ownerBy != null)
-      _stoppedPayout(open, money!.branchName),
+      _stoppedPayout(open, money!),
     if (old != null && needsAnswer(old))
       Need('رصيدك من النظام القديم', ({required isFirst}) => OldBalanceCard(old)),
     for (final one in late) _late(one),
@@ -100,10 +100,9 @@ Need _packing(OwnPackingCheck one) => Need(
   ({required isFirst}) => PackingCard(one, key: ValueKey(('packing', one.id))),
 );
 
-Need _stoppedPayout(OwnPayout open, String branchName) => Need(
+Need _stoppedPayout(OwnPayout open, OwnMoney money) => Need(
   'أوقفنا طلب ${formatNumber(open.amount)}',
-  ({required isFirst}) =>
-      OpenRequest(open, branchName: branchName, isFirst: isFirst, key: ValueKey(open.id)),
+  ({required isFirst}) => OpenRequest(open, money: money, isFirst: isFirst, key: ValueKey(open.id)),
 );
 
 Need _late(LateShipment one) => Need(

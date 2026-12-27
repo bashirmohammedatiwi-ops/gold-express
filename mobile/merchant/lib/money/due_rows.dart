@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,8 +11,14 @@ import 'money_data.dart';
 
 /// أسطر المال شحنة شحنة، في كشف أو في خانة من الرصيد
 class DueRows extends ConsumerWidget {
-  const DueRows(this.filter, {super.key});
+  const DueRows(this.filter, {super.key, this.mark, this.asksAboutLines = false});
   final DueFilter filter;
+
+  /// أين مال هذه الأسطر
+  final Tone? mark;
+
+  /// ضغطة السطر تسأل عن مبلغه، ومنها يُفتح ملف الشحنة. وفي غير الكشف تفتح الملف نفسه
+  final bool asksAboutLines;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,14 +28,16 @@ class DueRows extends ConsumerWidget {
       emptyText: 'لا شحنات هنا الآن',
       onRetry: () => ref.invalidate(dues),
       onMore: () => ref.read(dues.notifier).more(),
-      row: _DueRow.new,
+      row: (due) => _DueRow(due, mark: mark, asksFirst: asksAboutLines),
     );
   }
 }
 
 class _DueRow extends ConsumerWidget {
-  const _DueRow(this.due);
+  const _DueRow(this.due, {required this.mark, required this.asksFirst});
   final OwnDue due;
+  final Tone? mark;
+  final bool asksFirst;
 
   String? get _detail {
     final parts = [
@@ -41,7 +51,11 @@ class _DueRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => LineRow(
     title: due.recipientName ?? (due.number.isEmpty ? due.kind.label : due.number),
     detail: _detail,
-    note: [if (due.number.isNotEmpty) due.number, formatMoment(due.at)].join('، '),
+    note: [if (due.number.isNotEmpty) due.number, formatDate(due.at)].join('، '),
+    mark: switch (mark) {
+      final tone? => Dot(tone),
+      null => null,
+    },
     aside: Text(
       formatNumber(due.amount),
       textDirection: TextDirection.ltr,
@@ -51,13 +65,21 @@ class _DueRow extends ConsumerWidget {
     // وشحنة تاجر من تجار الشريك تُفتح من حساب صاحبها. والقديمة ليست عندنا
     onTap: due.merchantName != null || due.kind == DueKind.opening
         ? null
-        : () => ref.read(nowProvider).can(MemberPower.shipmentsRead)
-              ? context.push('/orders/${due.number}')
-              : askAboutMoney(
-                  context,
-                  OwnProblem.wrongLine,
-                  title: '${OwnProblem.wrongLine.label}، ${due.recipientName ?? due.number}',
-                  number: due.number,
-                ),
+        : () => _open(context, mayRead: ref.read(nowProvider).can(MemberPower.shipmentsRead)),
   );
+
+  void _open(BuildContext context, {required bool mayRead}) {
+    void openFile() => context.push('/orders/${due.number}');
+    if (mayRead && !asksFirst) return openFile();
+    unawaited(
+      askAboutMoney(
+        context,
+        OwnProblem.wrongLine,
+        title: 'مبلغ ${due.recipientName ?? due.number} غير صحيح؟',
+        about: 'في الحساب ${formatNumber(due.amount)}',
+        number: due.number,
+        openFile: mayRead ? openFile : null,
+      ),
+    );
+  }
 }

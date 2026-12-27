@@ -1,30 +1,4 @@
 import 'package:dahab_kit/dahab_kit.dart';
-import 'package:material_ui/material_ui.dart';
-
-/// ما يقدر أن يسحبه الآن، على أزرق الرأس: في «مالي» وفي الرئيسية
-class AvailableAmount extends StatelessWidget {
-  const AvailableAmount(this.money, {super.key});
-  final OwnMoney money;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          money.payeeName == null ? 'تقدر تسحب الآن' : 'وصل، ويخرج لشريكك',
-          style: Texts.body.copyWith(color: Palette.onHeroMuted),
-        ),
-        FittedBox(
-          child: Text(
-            formatNumber(money.available),
-            style: Texts.figure.copyWith(fontSize: 46, color: Palette.onHero),
-          ),
-        ),
-      ],
-    ),
-  );
-}
 
 /// هل يطلب ماله الآن. القاعدة نفسها في «مالي» وفي الرئيسية، والسيرفر يحكم بها أيضاً
 enum Withdrawal {
@@ -50,3 +24,15 @@ Withdrawal withdrawalOf(OwnMoney money, MemberNow now) {
   // الحساب المتوقف يأخذ ما بقي له مهما قلّ
   return available >= minimum || !now.isMerchantActive ? Withdrawal.open : Withdrawal.tooLittle;
 }
+
+/// اسم المبلغ الجاهز: يخرج لشريكه أو له
+String availableLabel(OwnMoney money) =>
+    money.payeeName == null ? 'تقدر تسحب الآن' : 'وصل، ويخرج لشريكك';
+
+/// السحب شاشة كاملة، من «مالي» ومن الرئيسية
+const withdrawPath = '/money/withdraw';
+
+const payoutMethods = [PayoutMethod.atBranch, PayoutMethod.sent];
+
+String payoutWay(PayoutMethod method, String branchName) =>
+    method == PayoutMethod.sent ? 'نرسله إليك نقداً' : 'من $branchName، نقداً';

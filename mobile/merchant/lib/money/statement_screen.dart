@@ -32,15 +32,19 @@ class StatementScreen extends ConsumerWidget {
         ref.invalidate(duesProvider(lines));
         return ref.refresh(statement.future);
       },
-      children: [
-        Loaded(found, onRetry: () => ref.invalidate(statement), builder: _Sums.new),
-        DueRows(lines),
+      footer: [
         AppButton(
           OwnProblem.payout.label,
-          kind: ButtonKind.quiet,
+          icon: LucideIcons.messageCircle,
+          kind: ButtonKind.plain,
           onPressed: () =>
               askAboutMoney(context, OwnProblem.payout, title: 'سؤال عن كشف $id', payoutId: id),
         ),
+      ],
+      children: [
+        Loaded(found, onRetry: () => ref.invalidate(statement), builder: _Sums.new),
+        if (found.value case OwnPayout(:final lineCount)) SectionTitle(countParcels(lineCount)),
+        DueRows(lines, asksAboutLines: true),
       ],
     );
   }
@@ -56,6 +60,7 @@ class _Sums extends StatelessWidget {
     // تعويض أو أجرة أعدناها، أو سلفة سُددت منه
     final other = amount - (cash - fee);
     return AppCard(
+      isRaised: true,
       spacing: 6,
       children: [
         AmountLine('من الزبائن', cash),

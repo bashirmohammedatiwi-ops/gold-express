@@ -1,10 +1,12 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
 import '../team/owner_code.dart';
 import 'money_data.dart';
+import 'withdrawal.dart';
 
 /// كيف يستلم ماله وباسم من. يغيّرها صاحب الحساب وحده، برمز
 class DestinationRow extends ConsumerWidget {
@@ -19,33 +21,59 @@ class DestinationRow extends ConsumerWidget {
       LineRow(
         label: 'تستلم مالك',
         title: [
-          method == PayoutMethod.atBranch ? 'من ${money.branchName}، نقداً' : 'نرسله إليك نقداً',
+          payoutWay(method, money.branchName),
           if (receivers.isNotEmpty) 'باسم ${receivers.join('، أو ')}',
         ].join('، '),
         note: switch (waiting) {
           final asked? => 'ينتظر موافقتنا: ${asked.receivers.join('، أو ')}. نتصل بك أولاً',
           null => receivers.isEmpty ? 'سجّل من يستلم، فلا نعطيه لغيره' : null,
         },
-        onTap: () =>
-            showSheet<void>(context, title: 'كيف تستلم مالك؟', child: _Editor(money.destination)),
+        onTap: () => context.go('/account/rules/receivers'),
       ),
     ]);
   }
 }
 
+/// يكتب من يستلم ماله وكيف. والرسائل مغلقة تتصل به الإدارة وتوافق بنفسها
+class DestinationScreen extends ConsumerWidget {
+  const DestinationScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final found = ref.watch(ownMoneyProvider);
+    if (found.value case final money?) return _Editor(money);
+    return AppScreen(
+      title: _title,
+      onBack: () => _leave(context),
+      children: [
+        Loaded(
+          found,
+          onRetry: () => ref.invalidate(ownMoneyProvider),
+          builder: (_) => const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+}
+
+const _title = 'كيف تستلم مالك؟';
+
+void _leave(BuildContext context) => context.go('/account/rules');
+
 class _Editor extends ConsumerStatefulWidget {
-  const _Editor(this.now);
-  final PayoutDestination now;
+  const _Editor(this.money);
+  final OwnMoney money;
 
   @override
   ConsumerState<_Editor> createState() => _EditorState();
 }
 
 class _EditorState extends ConsumerState<_Editor> with Submitting {
-  late PayoutMethod _method = widget.now.method;
+  PayoutDestination get _now => widget.money.destination;
+  late PayoutMethod _method = _now.method;
   late final _names = [
-    for (final name in widget.now.receivers) TextEditingController(text: name),
-    if (widget.now.receivers.isEmpty) TextEditingController(),
+    for (final name in _now.receivers) TextEditingController(text: name),
+    if (_now.receivers.isEmpty) TextEditingController(),
   ];
 
   @override
@@ -55,9 +83,6 @@ class _EditorState extends ConsumerState<_Editor> with Submitting {
     }
     super.dispose();
   }
-
-  /// والرسائل مغلقة تتصل به الإدارة وتوافق بنفسها
-  bool get _waits => ref.read(codeSourceProvider).value == CodeSource.app;
 
   List<String> get _receivers => [
     for (final name in _names)
@@ -80,60 +105,43 @@ class _EditorState extends ConsumerState<_Editor> with Submitting {
     });
     if (!mounted || !isSaved) return;
     refreshMoney(ref);
-    final said = _waits ? 'وصلنا طلبك. نتصل بك قبل أن نوافق' : 'حُفظت. يخرج المال بعد يوم، لحمايتك';
-    Navigator.pop(context);
-    showToast(context, said);
+    _leave(context);
   }
 
   @override
-  void initState() {
-    super.initState();
-    ref.listenManual(codeSourceProvider, (_, _) => setState(() {}));
+  Widget build(BuildContext context) {
+    final isCalled = ref.watch(codeSourceProvider).value == CodeSource.app;
+    return AppScreen(
+      title: _title,
+      onBack: () => _leave(context),
+      footer: [AppButton('احفظ', isBusy: isBusy, onPressed: _receivers.isEmpty ? null : _save)],
+      children: [
+        ?failureNotice,
+        for (final method in payoutMethods)
+          ChoiceRow(
+            payoutWay(method, widget.money.branchName),
+            isChosen: method == _method,
+            onTap: () => setState(() => _method = method),
+          ),
+        const SectionTitle('من يستلمه؟'),
+        for (final (index, name) in _names.indexed)
+          AppField(
+            index == 0 ? 'الاسم كما في الهوية' : 'أو اسم آخر',
+            controller: name,
+            onChanged: (_) => setState(() {}),
+          ),
+        if (_names.length < mostReceivers)
+          AppButton(
+            'أضف اسماً آخر',
+            icon: LucideIcons.plus,
+            kind: ButtonKind.plain,
+            onPressed: () => setState(() => _names.add(TextEditingController())),
+          ),
+        Notice(
+          isCalled ? 'لا يخرج مال حتى نتصل بك على رقم عقدك ونوافق.' : 'نطلب رمزاً أولاً. وبعد التغيير لا يخرج مال يوماً كاملاً، حتى تنتبه إذا لم تكن أنت.',
+          tone: Tone.warn,
+        ),
+      ],
+    );
   }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 14,
-    children: [
-      Column(
-        children: [
-          for (final method in PayoutMethod.values)
-            if (method != PayoutMethod.unknown)
-              LineRow(
-                title: method.label,
-                aside: method == _method
-                    ? Icon(LucideIcons.check, color: context.palette.good)
-                    : const SizedBox.shrink(),
-                onTap: () => setState(() => _method = method),
-              ),
-        ],
-      ),
-      for (final (index, name) in _names.indexed)
-        AppField(
-          index == 0 ? 'اسم من يستلم، كما في هويته' : 'أو اسم آخر',
-          controller: name,
-          onChanged: (_) => setState(() {}),
-        ),
-      if (_names.length < mostReceivers)
-        AppButton(
-          'أضف اسماً آخر',
-          icon: LucideIcons.plus,
-          kind: ButtonKind.quiet,
-          onPressed: () => setState(() => _names.add(TextEditingController())),
-        ),
-      Text(
-        _waits
-            ? 'لا يخرج مال حتى نتصل بك على رقم عقدك ونوافق.'
-            : 'بعد التغيير لا يخرج مال يوماً كاملاً، حتى تنتبه إذا لم تكن أنت.',
-      ),
-      ?failureNotice,
-      AppButton(
-        'احفظ',
-        kind: ButtonKind.gold,
-        isBusy: isBusy,
-        onPressed: _receivers.isEmpty ? null : _save,
-      ),
-    ],
-  );
 }
