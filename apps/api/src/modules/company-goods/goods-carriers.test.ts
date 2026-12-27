@@ -162,6 +162,36 @@ describe("ضاعت عندها ثم وُجدت", () => {
     expect(await change("carrier_due")).toBe(45_000);
   });
 
+  test("اقتُرح بيعها ثم حُسبت عليها كلها: يسقط الاقتراح، ولا تُباع قبل التسليم ولا بعده", async () => {
+    const claim = await lostThere(0);
+    await claimStep(b.cookies.manager, claim, "keep");
+    await g.settle(number);
+    await g.photograph(number);
+    expect((await g.propose(number)).statusCode).toBe(200);
+    expect((await charge(45_000)).statusCode).toBe(200);
+    expect(await g.read(number)).toMatchObject({
+      ...{ status: "theirs", decision: { status: "cancelled" }, steps: [] },
+    });
+    const refused = async () => {
+      expect((await g.step(g.judge, number, "approve")).statusCode).toBe(403);
+      expect((await g.sell(number, 12_000)).statusCode).toBe(403);
+    };
+    await refused();
+    // ولو بقي في القاعدة اقتراح مفتوح
+    await b.owner.query(
+      "update goods_decisions set status = 'waiting', ended_at = null where goods_id = $1",
+      [(await g.find(number)).id],
+    );
+    await refused();
+    await g.mustStep(b.cookies.store, number, "hand_over", { receiverName: "كرار" });
+    await refused();
+    expect(await change("cash_box")).toBe(0);
+    await b.owner.query(
+      "update goods_decisions set status = 'cancelled', ended_at = now() where goods_id = $1",
+      [(await g.find(number)).id],
+    );
+  });
+
   test("دفعت 30,000 وبيعت بـ 20,000: 15,000 تغطي كلفتنا، و5,000 تعود إليها", async () => {
     const claim = await lostThere(30_000);
     await claimStep(b.cookies.manager, claim, "keep");

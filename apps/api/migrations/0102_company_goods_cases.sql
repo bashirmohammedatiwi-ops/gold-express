@@ -1,0 +1,2 @@
+CREATE INDEX "company_goods_case_idx" ON "company_goods" USING btree ("case_id");--> statement-breakpoint
+CREATE INDEX "company_goods_late_case_idx" ON "company_goods" USING btree ("late_case_id") WHERE "company_goods"."late_case_id" is not null;

@@ -72,6 +72,8 @@ export const companyGoods = pgTable(
     uniqueIndex("company_goods_compensation").on(t.compensationId),
     uniqueIndex("company_goods_leftover").on(t.shipmentId).where(sql`${t.kind} = 'leftover'`),
     index("company_goods_shipment_idx").on(t.shipmentId),
+    index("company_goods_case_idx").on(t.caseId),
+    index("company_goods_late_case_idx").on(t.lateCaseId).where(sql`${t.lateCaseId} is not null`),
     index("company_goods_status_idx").on(t.status, t.id),
     index("company_goods_branch_idx").on(t.branchId, t.id),
     index("company_goods_held_at_idx").on(t.heldAtId, t.id),

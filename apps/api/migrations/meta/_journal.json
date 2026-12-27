@@ -715,6 +715,13 @@
       "when": 1798367884467,
       "tag": "0101_company_goods",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798372259401,
+      "tag": "0102_company_goods_cases",
+      "breakpoints": true
     }
   ]
 }

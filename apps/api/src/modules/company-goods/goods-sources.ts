@@ -115,10 +115,25 @@ export async function followCarrierCharge(tx: Tx, shipmentId: number, actor: Who
   if (!(await isPaidByCarrier(tx, goods))) return;
   if (goods.status === "stored") {
     await saveGoods(tx, goods.id, { status: "theirs" });
+    await cancelProposal(tx, goods.id, actor);
     return;
   }
   await saveGoods(tx, goods.id, { status: "given", endedAt: new Date() });
   await addGoodsEvent(tx, { goodsId: goods.id }, "hand_over", actor, "دفعت قيمتها وهي عندها");
+}
+
+/** ما اقتُرح قبل أن تصير لغيرنا. وما وُفق عليه منعه assertChargeable */
+async function cancelProposal(tx: Tx, goodsId: number, actor: Who): Promise<void> {
+  const [cancelled] = await elevated(tx, () =>
+    tx
+      .update(goodsDecisions)
+      .set({ status: "cancelled", endedAt: new Date() })
+      .where(and(eq(goodsDecisions.goodsId, goodsId), eq(goodsDecisions.status, "waiting")))
+      .returning({ id: goodsDecisions.id }),
+  );
+  if (!cancelled) return;
+  const about = { goodsId, decisionId: cancelled.id };
+  await addGoodsEvent(tx, about, "cancel", actor, "دفعت شركة التوصيل قيمتها، فصارت لها");
 }
 
 /** ما بيعت به، وهل صدر فيها قرار */

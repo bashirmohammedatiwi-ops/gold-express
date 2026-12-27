@@ -22,9 +22,11 @@ function mayJudge(actor: Actor, { row, decision, approvals, about }: GoodsFile):
 }
 
 export function goodsStepsFor(actor: Actor, file: GoodsFile): GoodsStep[] {
-  const { row, decision, approvals } = file;
+  const { row, approvals } = file;
   const { status, heldAtId, lateCaseId, carrierId } = row;
   const isStored = status === "stored";
+  // ما خرج من مخزننا أو صار لغيرنا لا يُنفذ فيه قرار، ولو بقي مفتوحاً
+  const decision = isStored ? file.decision : null;
   const isApproved = decision?.status === "approved";
   const isWaiting = decision?.status === "waiting";
   const isDone = decision?.doneBy != null;
