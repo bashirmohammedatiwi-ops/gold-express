@@ -24,7 +24,7 @@ class _ScanAnyScreenState extends ConsumerState<ScanAnyScreen> with Submitting {
     final stop = ref.read(workDayProvider)?.stopOf(code);
     if (stop == null) {
       setState(() => _foreign = code);
-      return 'ليست في قائمتك: $code';
+      return 'قرأنا $code';
     }
     context.go(ref.read(currentStopProvider)?.number == code ? '/day' : '/day/$code');
     return stop.name;

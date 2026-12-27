@@ -42,16 +42,16 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
       footer: [
         ?failureNotice,
         if (closing != null && closing.canAnswer) ...[
-          AppButton(
-            'العدّ صحيح',
-            kind: ButtonKind.gold,
-            isBusy: isBusy,
-            onPressed: () => _answer(closing, ClosingAnswer.agreed),
-          ),
+          // الخطأ في العدّ أكثر من النقص، فيُعاد أولاً. ولا ذهب على قبول الفرق
           AppButton(
             'عدّوا مرة ثانية',
+            isBusy: isBusy,
+            onPressed: () => _answer(closing, ClosingAnswer.recount),
+          ),
+          AppButton(
+            'العدّ صحيح',
             kind: ButtonKind.plain,
-            onPressed: isBusy ? null : () => _answer(closing, ClosingAnswer.recount),
+            onPressed: isBusy ? null : () => _answer(closing, ClosingAnswer.agreed),
           ),
         ],
       ],

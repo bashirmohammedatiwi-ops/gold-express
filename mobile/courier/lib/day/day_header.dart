@@ -36,7 +36,7 @@ extension DayInWords on WorkDay {
   int get total => visited + toVisit.length;
 
   String get leftOfAll => 'بقي ${toVisit.length} من $total';
-  String get soFar => 'سلّمت $delivered، ولم تُسلَّم $notDelivered';
+  String get soFar => visited == 0 ? 'لم تبدأ بعد' : 'سلّمت $delivered، ولم تُسلَّم $notDelivered';
 }
 
 /// النقد معه في رأس الشاشة، ويفتح حسابه

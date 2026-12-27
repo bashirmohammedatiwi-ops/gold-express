@@ -24,11 +24,17 @@ class _DayBarsState extends ConsumerState<DayBars> {
   /// آخر نتيجتين تكفيان: من يسجل ثالثة خلال عشر ثوانٍ لا يرجع إلى الأولى
   static const _most = 2;
 
+  /// يظهر الشريط أو يختفي فيتحرك ما تحته، وإصبعه في طريقه إلى زر. ضغطته لا تقع على جاره
+  static const _still = Duration(milliseconds: 500);
+
   Timer? _expiry;
+  Timer? _moving;
+  int _shown = 0;
 
   @override
   void dispose() {
     _expiry?.cancel();
+    _moving?.cancel();
     super.dispose();
   }
 
@@ -65,6 +71,11 @@ class _DayBarsState extends ConsumerState<DayBars> {
       for (final result in undoable.reversed.take(_most))
         _UndoBar(result, key: ValueKey(result.id), onUndo: () => _undo(result)),
     ];
+    if (bars.length != _shown) {
+      _shown = bars.length;
+      _moving?.cancel();
+      _moving = Timer(_still, () => setState(() => _moving = null));
+    }
     // العمق نفسه دائماً، فلا تُبنى الشاشات من جديد مع ظهور الشريط
     return Material(
       color: Palette.day.ink,
@@ -79,7 +90,7 @@ class _DayBarsState extends ConsumerState<DayBars> {
             child: MediaQuery.removePadding(
               context: context,
               removeTop: bars.isNotEmpty,
-              child: widget.child,
+              child: AbsorbPointer(absorbing: _moving != null, child: widget.child),
             ),
           ),
         ],

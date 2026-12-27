@@ -78,6 +78,25 @@ void main() {
     expect(find.text('سجى عادل'), findsOneWidget);
   });
 
+  testWidgets('اختفى شريط التراجع تحت إصبعه: ضغطته لا تقع على مربع آخر', (tester) async {
+    final phone = await openDay(tester, day(two));
+    await slide(tester, 'استلمت 50,000');
+    await tester.tap(find.text('لم تُسلَّم'));
+    await tester.pumpAndSettle();
+    final before = tester.getCenter(find.text('العنوان خطأ')).dy;
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+    expect(find.text('تراجع'), findsNothing);
+    expect(tester.getCenter(find.text('العنوان خطأ')).dy, isNot(before));
+    await tester.tap(find.text('العنوان خطأ'), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('لماذا لم تُسلَّم؟'), findsOneWidget);
+    expect(phone.results, hasLength(1));
+    await tester.tap(find.text('العنوان خطأ'));
+    await tester.pumpAndSettle();
+    expect(await recorded(phone), 1);
+  });
+
   testWidgets('أكثر من بطاقتين فوق الزبون: الأولى، والباقي في الدرب', (tester) async {
     Json asked(int id) => stop(
       'DX-1$id',

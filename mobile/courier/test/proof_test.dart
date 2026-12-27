@@ -105,6 +105,9 @@ void main() {
     expect(isLocked(tester, 'استلمت 1,200,000'), true);
     await press(tester, 'أرسل الرمز إلى هاتفه');
     expect(find.text('أُرسل إلى الرقم الذي آخره 67'), findsOneWidget);
+    // ينزلق الحقل إلى الظهور وحده، فوق أزرار الأسفل
+    final field = tester.getRect(find.byType(EditableText));
+    expect(field.bottom, lessThan(tester.getRect(find.byType(SlideToConfirm)).top));
     await type(tester, '9999');
     expect(find.text('الرمز غير صحيح'), findsOneWidget);
     await type(tester, '1234');

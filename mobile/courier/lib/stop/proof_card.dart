@@ -43,8 +43,19 @@ class _ProofCardState extends ConsumerState<ProofCard> with Submitting {
     if (!isRight && mounted && failure?.status != 0) _code.clear();
   }
 
+  /// البطاقة تطول بحقل الرمز، والحقل هو ما يريده الآن
+  void _showAll() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    Scrollable.ensureVisible(
+      context,
+      duration: const Duration(milliseconds: 250),
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  });
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(proofingProvider(widget.number).select((one) => one.step), (_, _) => _showAll());
     if (widget.missing == Missing.photoToo) {
       return const Notice('الرمز البديل صحيح. صوّر التسليم معه.', tone: Tone.good);
     }

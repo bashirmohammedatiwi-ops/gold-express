@@ -59,6 +59,10 @@ class AccountScreen extends ConsumerWidget {
             },
           ),
         ]),
+        Text(
+          'مكانك يُسجل مع كل نتيجة وكل بلاغ، ولا يُسجل بينها.',
+          style: Texts.small.copyWith(color: context.palette.muted),
+        ),
         if (unsent > 0)
           Notice(
             '$unsent لم تصل السيرفر بعد. إذا خرجت تبقى في هاتفك، وتُرسل عندما تدخل أنت من جديد.',
