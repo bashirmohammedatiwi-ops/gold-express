@@ -315,6 +315,9 @@ test("يأخذ شحنة زميل تعطلت مركبته: تدخل قائمته 
   const asked = (await ask(number)).json();
   expect(asked).toMatchObject({ number, holderName: expect.any(String) });
   expect(asked.areaName).toBeTruthy();
+  // أرقامنا متسلسلة، فلا يجمع بها أسماء زبائن زملائه
+  for (let again = 1; again < 40; again++) await ask(number);
+  expect((await ask(number)).json().code).toBe("asked_too_much");
   expect((await take(number)).json()).toMatchObject({ number });
   expect((await ask(number)).json().code).toBe("already_holder");
   expect((await take(visited)).statusCode).toBe(200);

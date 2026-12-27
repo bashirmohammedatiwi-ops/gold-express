@@ -13,6 +13,7 @@ import type { Db, Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
+import { reserveAttempt } from "../auth/throttle.ts";
 import { findParcel } from "../scans/find-parcel.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import {
@@ -75,6 +76,15 @@ export const takeOver = (
     return { number: row.number, recipientName: row.recipientName };
   });
 
+/** أرقامنا متسلسلة، فمن يجرّبها يجمع أسماء زبائن زملائه. وما لا يُقرأ ملصقه قليل في اليوم */
+const MOST_ASKED_PER_DAY = 40;
+const askedTooMuch = () =>
+  new AppError(
+    429,
+    "asked_too_much",
+    `سألت عن ${MOST_ASKED_PER_DAY} شحنة بأرقامها اليوم. امسح ملصقاتها، أو كلّم الفرع`,
+  );
+
 /** كتب رقمها ولم يمسحها. رقم واحد خطأ قد يكون شحنة أخرى عند زميل آخر، فيرى لمن هي وعند من */
 export const withColleague = (
   db: Db,
@@ -85,6 +95,8 @@ export const withColleague = (
   db.asActor(actor, async (tx) => {
     const row = await findParcel(tx, actor, normalizeCode(code));
     await operations.assertAllowed(tx, actor, row, "hand_over");
+    const asked = await reserveAttempt(tx, `with-colleague:${actor.id}`, 24 * 60);
+    if (asked > MOST_ASKED_PER_DAY) throw askedTooMuch();
     const [named] = await tx
       .select({ areaName: areas.name })
       .from(shipments)
