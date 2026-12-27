@@ -104,19 +104,19 @@ class _WithdrawState extends ConsumerState<_Withdraw> with Submitting {
         Ticket(
           stub: Column(
             children: [
-              _Fact(
+              FactRow(
                 'كيف',
                 payoutWay(_method, branchName),
                 // الموظف يطلبه كما سجله صاحب الحساب
                 onTap: ref.watch(nowProvider).job == MemberJob.owner ? _chooseMethod : null,
               ),
-              _Fact(
+              FactRow(
                 'المستلم',
                 destination.receivers.isEmpty
                     ? 'من يحضر، باسمه في هويته'
                     : destination.receivers.join('، أو '),
               ),
-              _Fact('نرد عليك', 'حتى ${formatMoment(replyBy)}'),
+              FactRow('نرد عليك', 'حتى ${formatMoment(replyBy)}'),
             ],
           ),
           children: [
@@ -156,38 +156,5 @@ class _Methods extends StatelessWidget {
           onTap: () => Navigator.pop(context, method),
         ),
     ],
-  );
-}
-
-class _Fact extends StatelessWidget {
-  const _Fact(this.name, this.value, {this.onTap});
-  final String name;
-  final String value;
-
-  /// له أن يغيّرها
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Semantics(
-      button: onTap != null,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: onTap == null ? 6 : 12),
-          child: Row(
-            spacing: 12,
-            children: [
-              Text(name, style: Texts.body.copyWith(color: context.palette.muted)),
-              Expanded(
-                child: Text(value, textAlign: TextAlign.end, style: Texts.strong),
-              ),
-              if (onTap != null)
-                Icon(LucideIcons.chevronLeft, size: 20, color: context.palette.muted),
-            ],
-          ),
-        ),
-      ),
-    ),
   );
 }

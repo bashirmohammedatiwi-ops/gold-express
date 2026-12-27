@@ -122,6 +122,25 @@ class HeaderAction extends StatelessWidget {
   );
 }
 
+/// فعل في الرأس بكلمته، لما لا تقوله أيقونة
+class HeaderWord extends StatelessWidget {
+  const HeaderWord(this.label, this.onPressed, {super.key});
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    style: TextButton.styleFrom(
+      backgroundColor: Ground.veil,
+      foregroundColor: Palette.onHero,
+      minimumSize: const Size(46, 46),
+      shape: RoundedRectangleBorder(borderRadius: context.shape.control),
+    ),
+    onPressed: onPressed,
+    child: Text(label, style: Texts.strong),
+  );
+}
+
 /// قطعة من أزرق الرأس. تزيد عن حافتها قليلاً، فلا يظهر خط فاتح بينها وبين القطعة التي بعدها
 class BluePiece extends StatelessWidget {
   const BluePiece({super.key, this.child});

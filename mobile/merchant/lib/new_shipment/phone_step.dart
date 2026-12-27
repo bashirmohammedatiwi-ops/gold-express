@@ -212,15 +212,9 @@ class _SavedCount extends StatelessWidget {
   final List<OwnShipment> saved;
 
   @override
-  Widget build(BuildContext context) => TextButton(
-    style: TextButton.styleFrom(
-      backgroundColor: Ground.veil,
-      foregroundColor: Palette.onHero,
-      minimumSize: const Size(46, 46),
-      shape: RoundedRectangleBorder(borderRadius: context.shape.control),
-    ),
-    onPressed: () => showSheet<void>(context, title: 'ما أدخلته الآن', child: _Saved(saved)),
-    child: Text('أدخلت ${saved.length}', style: Texts.strong),
+  Widget build(BuildContext context) => HeaderWord(
+    'أدخلت ${saved.length}',
+    () => showSheet<void>(context, title: 'ما أدخلته الآن', child: _Saved(saved)),
   );
 }
 

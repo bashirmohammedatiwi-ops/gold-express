@@ -59,6 +59,9 @@ void main() {
     expect(find.text('من كل المستحق لك: 2,770,000'), findsOneWidget);
     expect(find.text('مع المندوبين'), findsOneWidget);
     expect(find.text('محجوز لدفعة'), findsNothing);
+    // ليس له قسم الشحنات، فلا تأخذه إليه أول محطة
+    await tap(tester, 'شحنات لم تُسلَّم بعد');
+    expect(find.text('طريق مالك'), findsOneWidget);
     await tap(tester, 'اسحب 2,150,000');
     expect(find.text('علي حسن'), findsOneWidget);
     // الطريقة يغيرها صاحب الحساب وحده

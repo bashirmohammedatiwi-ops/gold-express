@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../home/where_now.dart';
+import '../session/me.dart';
 
 /// طريق المال إلى يده في ثلاث محطات. ولا تُجمع: شحنة لم تُسلَّم قد ترجع
 class MoneyPath extends ConsumerWidget {
@@ -21,7 +22,9 @@ class MoneyPath extends ConsumerWidget {
         amount: money.expected,
         tone: Tone.neutral,
         isFirst: true,
-        onTap: () => openOrders(context, ref, OwnView.running),
+        onTap: ref.watch(nowProvider).can(MemberPower.shipmentsRead)
+            ? () => openOrders(context, ref, OwnView.running)
+            : null,
       ),
       _Station(
         'مع المندوبين',

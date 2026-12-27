@@ -26,8 +26,12 @@ Withdrawal withdrawalOf(OwnMoney money, MemberNow now) {
 }
 
 /// اسم المبلغ الجاهز: يخرج لشريكه أو له
-String availableLabel(OwnMoney money) =>
-    money.payeeName == null ? 'تقدر تسحب الآن' : 'وصل، ويخرج لشريكك';
+String availableLabel(OwnMoney money) => switch (money) {
+  OwnMoney(payeeName: _?) => 'وصل، ويخرج لشريكك',
+  // طلب واحد في كل مرة، فلا نعده بما لا يُسحب
+  OwnMoney(open: _?) => 'يبقى لك بعد هذا الطلب',
+  _ => 'تقدر تسحب الآن',
+};
 
 /// السحب شاشة كاملة، من «مالي» ومن الرئيسية
 const withdrawPath = '/money/withdraw';

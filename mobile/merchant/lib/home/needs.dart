@@ -102,7 +102,7 @@ Need _packing(OwnPackingCheck one) => Need(
 
 Need _stoppedPayout(OwnPayout open, OwnMoney money) => Need(
   'أوقفنا طلب ${formatNumber(open.amount)}',
-  ({required isFirst}) => OpenRequest(open, money: money, isFirst: isFirst, key: ValueKey(open.id)),
+  ({required isFirst}) => OpenRequest(open, money: money, key: ValueKey(open.id)),
 );
 
 Need _late(LateShipment one) => Need(

@@ -7,12 +7,9 @@ import 'money_data.dart';
 
 /// الدفعة التي لم تنتهِ: أين صارت، ومن طلبها. وما أوقفناه ينتظر جواب صاحب الحساب
 class OpenRequest extends ConsumerStatefulWidget {
-  const OpenRequest(this.payout, {super.key, required this.money, this.isFirst = true});
+  const OpenRequest(this.payout, {super.key, required this.money});
   final OwnPayout payout;
   final OwnMoney money;
-
-  /// لا شيء أعجل منه في الشاشة، فله الزر الذهبي
-  final bool isFirst;
 
   @override
   ConsumerState<OpenRequest> createState() => _OpenRequestState();
@@ -46,8 +43,19 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
           for (final (index, step) in _steps(payout).indexed) _StepRow(step, at: _at, index: index),
         ]),
         if (payout.mayCancel) _cancel('ألغِ الطلب'),
+        Text(
+          payout.mayCancel ? 'تطلب غيره بعد أن يُدفع هذا أو تلغيه.' : 'تطلب غيره بعد أن يُدفع هذا.',
+          textAlign: TextAlign.center,
+          style: Texts.small.copyWith(color: context.palette.muted),
+        ),
       ],
     );
+  }
+
+  /// null: لم يسجل صاحب الحساب أحداً
+  String? get _receivers {
+    final names = widget.money.destination.receivers;
+    return names.isEmpty ? null : names.join('، أو ');
   }
 
   /// الخطوة التي نحن فيها. الأولى مضت بوصول طلبه
@@ -80,9 +88,9 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
         OwnPayout(method: PayoutMethod.sent) => 'نرسله إليك من ${widget.money.branchName}',
         _ => 'تستلمه من ${widget.money.branchName}',
       },
-      note: switch (widget.money.destination.receivers) {
-        [] => 'لمن يحضر، باسمه في هويته',
-        final names => 'باسم ${names.join('، أو ')}',
+      note: switch (_receivers) {
+        null => 'لمن يحضر، باسمه في هويته',
+        final names => 'باسم $names',
       },
     ),
   ];
@@ -97,7 +105,10 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
       Text(
         'طُلب من حساب ${payout.askedByName}، ولم تعد للحساب صلاحية المال. لا يُدفع قبل تأكيد صاحب الحساب.',
       ),
+      FactRow('المبلغ', amount),
+      FactRow('المستلم', _receivers ?? 'من يحضر، باسمه في هويته'),
       Text('بلا رد يُلغى وحده $until، ويعود المبلغ متاحاً.', style: Texts.small),
+      // قد يكون فيه سرقة، فلا يدفعه لون إلى أحد الزرين
       if (payout.mayConfirm)
         Row(
           spacing: 10,
@@ -105,7 +116,7 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
             Expanded(
               child: AppButton(
                 'أكّده',
-                kind: widget.isFirst ? ButtonKind.gold : ButtonKind.brand,
+                kind: ButtonKind.plain,
                 isBusy: isBusy,
                 onPressed: () => _answer('confirm'),
               ),

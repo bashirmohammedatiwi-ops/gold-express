@@ -3,7 +3,7 @@ import { ACCOUNTANT, OWNER, Phone } from "./phone.ts";
 
 test("المحاسب طلب المال ثم أُوقف: يلغيه صاحب الحساب ويطلب جزءاً", async ({ browser }) => {
   const accountant = await Phone.signedIn(browser, ACCOUNTANT);
-  await accountant.sees("تقدر تسحب الآن");
+  await accountant.sees("يبقى لك بعد هذا الطلب");
   await accountant.sees("يراجعه الفرع");
   await accountant.shot("money-asked");
   await accountant.tap(/^كشف .*مدفوع/);
