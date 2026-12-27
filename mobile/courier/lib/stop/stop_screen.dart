@@ -77,7 +77,8 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
           CashPeek(day.cash),
           HeaderAction(LucideIcons.listOrdered, 'درب اليوم', () => context.go('/day/road')),
         ],
-        below: Trail(done: day.visited, total: day.total),
+        // باتفاق جديد أمام الزبون، المكان للمبلغ لا لدرب اليوم
+        below: stop.back != null ? null : Trail(done: day.visited, total: day.total),
         onRefresh: ref.read(daySyncProvider.notifier).now,
         footer: stop.isChanged
             ? [ChangeAnswer(stop.stop.changes.first, key: ValueKey(stop.stop.changes.first.id))]
