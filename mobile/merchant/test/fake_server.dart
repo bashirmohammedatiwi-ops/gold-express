@@ -440,6 +440,25 @@ final Map<String, Answer> firstReads = {
   'POST /customer-lookups': (_) => const Refusal(404, 'not_found', 'القسم غير موجود'),
 };
 
+Json apiKey({int id = 5, String mode = 'test', Json over = const {}}) => {
+  'id': id,
+  'name': 'متجر الموقع',
+  'mode': mode,
+  'work': 'store',
+  'powers': ['fee.read'],
+  'stores': null,
+  'addresses': <String>[],
+  'tail': 'x7Qa',
+  'createdAt': '2026-12-26T07:00:00Z',
+  'lastUsedAt': null,
+  'oldWorksUntil': null,
+  'pausedAt': null,
+  'webhook': null,
+  'isPartner': false,
+  'takesMoney': false,
+  ...over,
+};
+
 Json member({
   int id = 5,
   String fullName = 'كرار عادل',

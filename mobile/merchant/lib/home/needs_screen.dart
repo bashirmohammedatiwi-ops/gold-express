@@ -12,7 +12,7 @@ class NeedsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final needs = needsOf(ref);
+    final (all: needs, :missing) = needsOf(ref);
     final orders = ref.watch(ordersProvider(neededOrders));
     final hasMore = orders.value?.nextCursor != null;
     return AppScreen(
@@ -31,12 +31,9 @@ class NeedsScreen extends ConsumerWidget {
             kind: ButtonKind.plain,
             onPressed: ref.read(ordersProvider(neededOrders).notifier).more,
           )
-        else if (needs.isEmpty)
-          Loaded(
-            orders,
-            onRetry: () => ref.invalidate(ordersProvider(neededOrders)),
-            builder: (_) => const Milestone('لا شيء ينتظرك الآن', stamp: Stamp()),
-          ),
+        else if (needs.isEmpty && missing == null)
+          const Milestone('لا شيء ينتظرك الآن', stamp: Stamp()),
+        if (missing != null && (needs.isEmpty || missing.hasError)) MissingNeeds(missing),
       ],
     );
   }

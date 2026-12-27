@@ -1,6 +1,7 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:go_router/go_router.dart';
 
 import '../amounts/amount_ask_card.dart';
@@ -35,40 +36,43 @@ class Need {
   final bool isUrgent;
 }
 
-/// كل ما ينتظره، من الأعجل إلى ما مهلته أيام. وما لا صلاحية له فيه لا يُسأل السيرفر عنه
-List<Need> needsOf(WidgetRef ref) {
+/// كل ما ينتظره، والمندوب الواقف قبل غيره. missing أول ما لم يصل بعد أو تعذر جلبه،
+/// فلا يُقال له «لا شيء ينتظرك» ونحن لا نعرف
+typedef Needs = ({List<Need> all, AsyncValue<Object?>? missing});
+
+/// ما لا صلاحية له فيه لا يُسأل السيرفر عنه
+Needs needsOf(WidgetRef ref) {
   final now = ref.watch(nowProvider);
   final isOwner = now.can(MemberPower.accountOwn);
-  final links = isOwner ? ref.watch(keysProvider).value : null;
-  final asks = now.can(MemberPower.amountApprove)
-      ? ref.watch(amountAsksProvider).value ?? const <OwnAmountAsk>[]
-      : const <OwnAmountAsk>[];
-  final money = now.can(MemberPower.moneyUse) ? ref.watch(ownMoneyProvider).value : null;
-  final old = isOwner ? ref.watch(oldBalanceProvider).value : null;
-  final late = isOwner ? ref.watch(lateShipmentsProvider).value : null;
-  final help = now.can(MemberPower.moneyUse) ? ref.watch(helpProvider).value : null;
-  final work = ref.watch(handoverWorkProvider).value;
-  final orders = ref.watch(ordersProvider(neededOrders)).value;
+  AsyncValue<Object?>? missing;
+  T? read<T>(ProviderListenable<AsyncValue<T>> source, {bool isHis = true}) {
+    if (!isHis) return null;
+    final value = ref.watch(source);
+    if (!value.hasValue && missing?.hasError != true) missing = value;
+    return value.value;
+  }
+
+  final usesMoney = now.can(MemberPower.moneyUse);
+  final asks = read(amountAsksProvider, isHis: now.can(MemberPower.amountApprove)) ?? const [];
+  final links = read(keysProvider, isHis: isOwner);
+  final money = read(ownMoneyProvider, isHis: usesMoney);
+  final old = read(oldBalanceProvider, isHis: isOwner);
+  final late = read(lateShipmentsProvider, isHis: isOwner) ?? const [];
+  final help = read(helpProvider, isHis: usesMoney);
+  final work = read(handoverWorkProvider);
+  final orders = read(ordersProvider(neededOrders));
   final asked = {for (final ask in asks) ask.number};
-  return [
-    for (final key in links?.keys ?? const <MerchantKey>[])
-      if (isStoppedLink(key)) _stoppedLink(key),
+  final all = [
     for (final ask in asks) _amount(ask),
     for (final one in work?.packing ?? const <OwnPackingCheck>[]) _packing(one),
+    for (final key in links?.keys ?? const <MerchantKey>[])
+      if (isStoppedLink(key)) _stoppedLink(key),
     // طلب مال خرج صاحبه من عمله، فينتظر صاحب الحساب
     if (money?.open case final open? when isOwner && open.ownerBy != null)
-      Need(
-        'أوقفنا طلب ${formatNumber(open.amount)}',
-        ({required isFirst}) => OpenRequest(
-          open,
-          branchName: money!.branchName,
-          isFirst: isFirst,
-          key: ValueKey(open.id),
-        ),
-      ),
+      _stoppedPayout(open, money!.branchName),
     if (old != null && needsAnswer(old))
       Need('رصيدك من النظام القديم', ({required isFirst}) => OldBalanceCard(old)),
-    for (final one in late ?? const <LateShipment>[]) _late(one),
+    for (final one in late) _late(one),
     for (final one in links?.asks ?? const <PartnerAsk>[]) _partner(one),
     for (final one in help?.decisions ?? const <OwnCompensation>[]) _decision(one),
     if (work != null)
@@ -76,6 +80,7 @@ List<Need> needsOf(WidgetRef ref) {
     for (final one in orders?.items ?? const <OwnShipmentRow>[])
       if (!asked.contains(one.number)) _shipment(one),
   ];
+  return (all: all, missing: missing);
 }
 
 Need _stoppedLink(MerchantKey key) => Need(
@@ -93,6 +98,12 @@ Need _amount(OwnAmountAsk ask) => Need(
 Need _packing(OwnPackingCheck one) => Need(
   'تغليف ضعيف لشحنة ${one.recipientName ?? one.number}',
   ({required isFirst}) => PackingCard(one, key: ValueKey(('packing', one.id))),
+);
+
+Need _stoppedPayout(OwnPayout open, String branchName) => Need(
+  'أوقفنا طلب ${formatNumber(open.amount)}',
+  ({required isFirst}) =>
+      OpenRequest(open, branchName: branchName, isFirst: isFirst, key: ValueKey(open.id)),
 );
 
 Need _late(LateShipment one) => Need(
@@ -137,6 +148,16 @@ String needsText(int count) => switch (count) {
   _ when count % 100 < 3 => '$count أمر',
   _ => '$count أمراً',
 };
+
+/// مكان ما ينتظره قبل أن نعرفه، أو إذا تعذر جلب بعضه
+class MissingNeeds extends ConsumerWidget {
+  const MissingNeeds(this.missing, {super.key});
+  final AsyncValue<Object?> missing;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      Loaded(missing, onRetry: () => refreshNeeds(ref), builder: (_) => const SizedBox.shrink());
+}
 
 void refreshNeeds(WidgetRef ref) => ref
   ..invalidate(ordersProvider(neededOrders))

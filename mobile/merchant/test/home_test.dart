@@ -1,0 +1,46 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_server.dart';
+
+void main() {
+  setUp(startEmptyPhone);
+
+  Future<void> open(WidgetTester tester, Map<String, Answer> answers) async {
+    tester.view
+      ..physicalSize = const Size(400, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(FakeServer({'GET /me': (_) => me(), ...answers}).app);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('المندوب الواقف قبل ربط متوقف: جوابه كامل، والربط خلفه', (tester) async {
+    await open(tester, {
+      'GET /amounts': (_) => [amountAsk()],
+      'GET /keys': (_) => {
+        'keys': [
+          apiKey(mode: 'live', over: {'pausedAt': '2026-12-26T07:00:00Z'}),
+        ],
+        ...{'asks': <Json>[], 'guideUrl': '', 'canGoLive': true},
+      },
+    });
+    expect(tester.widget<AppButton>(find.widgetWithText(AppButton, 'وافق')).kind, ButtonKind.gold);
+    expect(find.textContaining('وبعده: متجر الموقع'), findsOneWidget);
+  });
+
+  testWidgets('طلبات المبلغ لم تصل: لا نقول إن لا شيء ينتظره', (tester) async {
+    var fails = true;
+    await open(tester, {
+      'GET /amounts': (_) => fails ? const Refusal(503, 'busy', 'السيرفر مشغول') : [amountAsk()],
+    });
+    expect(find.text('لا شيء ينتظرك الآن'), findsNothing);
+    expect(find.text('السيرفر مشغول'), findsOneWidget);
+    fails = false;
+    await tester.tap(find.text('حاول مرة ثانية'));
+    await tester.pumpAndSettle();
+    expect(find.text('وافق'), findsOneWidget);
+    expect(find.text('السيرفر مشغول'), findsNothing);
+  });
+}

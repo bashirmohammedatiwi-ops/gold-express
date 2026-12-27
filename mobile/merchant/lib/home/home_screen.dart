@@ -26,7 +26,7 @@ class HomeScreen extends ConsumerWidget {
     if (now.isActivating) return const ActivationHome();
     final money = now.can(MemberPower.moneyUse) ? ref.watch(ownMoneyProvider).value : null;
     final work = ref.watch(handoverWorkProvider).value;
-    final needs = needsOf(ref);
+    final (all: needs, :missing) = needsOf(ref);
     final orders = ref.watch(ordersProvider(neededOrders));
     return AppScreen(
       title: now.merchantName,
@@ -53,12 +53,10 @@ class HomeScreen extends ConsumerWidget {
           const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
         if (needs.isNotEmpty)
           ..._first(context, needs, hasMore: orders.value?.nextCursor != null)
-        else
-          Loaded(
-            orders,
-            onRetry: () => ref.invalidate(ordersProvider(neededOrders)),
-            builder: (_) => const Notice('لا شيء ينتظرك الآن', tone: Tone.good),
-          ),
+        else if (missing == null)
+          const Notice('لا شيء ينتظرك الآن', tone: Tone.good),
+        // ما وصل يظهر، وما تعذر يُقال معه
+        if (missing != null && (needs.isEmpty || missing.hasError)) MissingNeeds(missing),
         const SectionTitle('أين شحناتك الآن'),
         const WhereNow(),
         if (work != null) ...[ToCheckRows(work.toCheck), AwaitingRows(awaitingIn(work))],
