@@ -131,7 +131,7 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
 
   void _pickStores() => showSheet<void>(
     context,
-    title: 'متاجره',
+    title: 'المتاجر',
     child: _StoresForm(
       stores: widget.team.stores,
       chosen: {for (final store in _member.stores) store.id},
@@ -206,7 +206,7 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
             ),
             if (widget.team.stores.length > 1 && !_member.allStores)
               LineRow(
-                title: 'غيّر متاجره',
+                title: 'غيّر المتاجر',
                 note: storesText(false, _member.stores),
                 mark: const DiamondIcon(LucideIcons.store),
                 onTap: _pickStores,
@@ -215,13 +215,13 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
           if (_isGiven && !isStopped)
             LineRow(
               title: 'أعطه كلمة جديدة',
-              note: isWaiting ? 'ومعها دعوة ليوم آخر' : 'إذا نسي كلمته. ويخرج من أجهزته',
+              note: isWaiting ? 'ومعها دعوة ليوم آخر' : 'بدل كلمة منسية. وتُغلق الجلسات المفتوحة',
               mark: const DiamondIcon(LucideIcons.keyRound),
               onTap: isBusy ? null : _givePassword,
             ),
           if (isOwner)
             LineRow(
-              title: 'ما فعله',
+              title: 'سجل العمل',
               mark: const DiamondIcon(LucideIcons.history),
               onTap: () => context.go('/account/team/${_member.id}/log'),
             ),

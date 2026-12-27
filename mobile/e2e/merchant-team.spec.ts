@@ -39,7 +39,7 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   await owner.tap(/هدى كريم/);
   await owner.tap("صلاحيات أخرى");
   await owner.shot("member");
-  await owner.tap(/^ما فعله/);
+  await owner.tap(/^سجل العمل/);
   await owner.shot("member-log");
   await owner.back();
   await owner.tap("أوقف هدى الآن");

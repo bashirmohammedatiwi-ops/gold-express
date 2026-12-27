@@ -62,14 +62,16 @@ class AppScreen extends StatelessWidget {
     final header = ScreenHeader(this);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final footer = keyboard > 0 ? footerWhileTyping ?? this.footer : this.footer;
-    Widget body = fills ? _filled() : _scrolled();
+    // ما تحت المحتوى حين لا زر ثابتاً تحته: حافة الهاتف، أو بروز المعيّن الذهبي
+    final under = footer.isEmpty ? MediaQuery.paddingOf(context).bottom : 0.0;
+    Widget body = fills ? _filled(under) : _scrolled(under);
     if (movesHeader) {
       body = SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         child: Column(
           children: [
             header,
-            _content(minHeight: fills ? 0 : null),
+            _content(under, minHeight: fills ? 0 : null),
           ],
         ),
       );
@@ -104,18 +106,18 @@ class AppScreen extends StatelessWidget {
     );
   }
 
-  Widget _scrolled() =>
-      SingleChildScrollView(physics: const AlwaysScrollableScrollPhysics(), child: _content());
+  Widget _scrolled(double under) =>
+      SingleChildScrollView(physics: const AlwaysScrollableScrollPhysics(), child: _content(under));
 
-  Widget _filled() => LayoutBuilder(
+  Widget _filled(double under) => LayoutBuilder(
     builder: (context, room) => SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      child: _content(minHeight: room.maxHeight),
+      child: _content(under, minHeight: room.maxHeight),
     ),
   );
 
-  Widget _content({double? minHeight}) => ReadingColumn(
-    padding: const EdgeInsets.fromLTRB(Shape.side, Shape.side, Shape.side, 24),
+  Widget _content(double under, {double? minHeight}) => ReadingColumn(
+    padding: EdgeInsets.fromLTRB(Shape.side, Shape.side, Shape.side, 24 + under),
     minHeight: minHeight,
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 14, children: children),
   );

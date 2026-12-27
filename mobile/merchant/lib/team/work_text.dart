@@ -22,16 +22,17 @@ class CanAndCannot extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
-      _Sentence('مسموح', can, CardTone.good),
-      if (cannot.isNotEmpty) _Sentence('غير مسموح', cannot, CardTone.bad),
+      _Sentence('مسموح', can, icon: LucideIcons.circleCheck, tone: CardTone.good),
+      if (cannot.isNotEmpty) _Sentence('غير مسموح', cannot, icon: LucideIcons.ban),
     ],
   );
 }
 
 class _Sentence extends StatelessWidget {
-  const _Sentence(this.title, this.text, this.tone);
+  const _Sentence(this.title, this.text, {required this.icon, this.tone = CardTone.plain});
   final String title;
   final String text;
+  final IconData icon;
   final CardTone tone;
 
   @override
@@ -39,7 +40,13 @@ class _Sentence extends StatelessWidget {
     tone: tone,
     spacing: 4,
     children: [
-      Text(title, style: Texts.strong),
+      Row(
+        spacing: 8,
+        children: [
+          Icon(icon, size: 19, color: context.palette.muted),
+          Expanded(child: Text(title, style: Texts.strong)),
+        ],
+      ),
       Text('$text.'),
     ],
   );

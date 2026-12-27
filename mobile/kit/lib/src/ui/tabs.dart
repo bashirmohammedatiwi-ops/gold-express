@@ -62,6 +62,9 @@ class BarDiamond extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
+  /// ما يبرز منه فوق التنقل، على آخر المحتوى
+  static const rise = 26.0;
+
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
@@ -120,12 +123,18 @@ class TabbedScreensState extends State<TabbedScreens> {
     // لوحة المفاتيح تغطيه، فيأخذ المحتوى مكانه
     final isTyping = MediaQuery.viewInsetsOf(context).bottom > 0;
     final bar = _isHidden || isTyping ? null : widget.bar;
+    final around = MediaQuery.of(context);
     return Column(
       children: [
         Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeBottom: bar != null,
+          child: MediaQuery(
+            data: bar == null
+                ? around
+                : around.copyWith(
+                    padding: around.padding.copyWith(
+                      bottom: bar.middle == null ? 0 : BarDiamond.rise,
+                    ),
+                  ),
             // الرسالة العابرة على شاشات كل الأقسام معاً، فلا تتحرك بين الصفحات
             child: HeroMode(enabled: false, child: widget.child),
           ),

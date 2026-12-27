@@ -117,8 +117,8 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
         },
         subtitle: switch (_step) {
           _Step.sent => null,
-          _Step.review => '$at من $last، ${_job!.label}',
-          _ => '$at من $last',
+          _Step.review => 'الخطوة $at، ${_job!.label}',
+          _ => 'الخطوة $at',
         },
         onBack: () => _back(team.value),
         footer: _footer(),
@@ -163,7 +163,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
         onChanged: (_) => setState(() {}),
       ),
       AppField(
-        'هاتفه',
+        'الهاتف',
         controller: _phone,
         kind: FieldKind.phone,
         error: errorOf('phone'),
@@ -183,8 +183,8 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> with Submitti
       AppCard(
         spacing: 2,
         children: [
-          FactRow('هاتفه', formatPhone(_phone.text)),
-          FactRow('متاجره', _chosenStores(team)),
+          FactRow('الهاتف', formatPhone(_phone.text)),
+          FactRow('المتاجر', _chosenStores(team)),
         ],
       ),
       CanAndCannot.of(_job!),

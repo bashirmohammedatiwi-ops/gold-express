@@ -221,7 +221,7 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
         ].join('، '),
       ),
       if (_item.stores case final stores?)
-        LineRow(label: 'متاجره', title: stores.map((store) => store.name).join('، ')),
+        LineRow(label: 'المتاجر', title: stores.map((store) => store.name).join('، ')),
       if (_item.addresses.isNotEmpty)
         LineRow(label: 'يعمل من هذه العناوين فقط', title: _item.addresses.join('، ')),
     ]);

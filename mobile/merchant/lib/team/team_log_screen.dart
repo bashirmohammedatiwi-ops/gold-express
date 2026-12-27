@@ -17,7 +17,7 @@ class TeamLogScreen extends ConsumerWidget {
     final log = teamLogProvider(memberId);
     return AppScreen(
       title: 'من فعل ماذا',
-      subtitle: memberId == null ? 'كل الفريق' : 'ما فعله هذا الموظف',
+      subtitle: memberId == null ? 'كل الفريق' : 'عمل موظف واحد',
       onBack: () => context.go(memberId == null ? '/account/team' : '/account/team/$memberId'),
       actions: [if (memberId == null) const DownloadAction('my-team-log')],
       onRefresh: () => ref.refresh(log.future),
