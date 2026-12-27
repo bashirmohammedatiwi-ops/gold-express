@@ -3,6 +3,7 @@ import {
   CARRIER_MEANINGS,
   type CarrierParcel,
   type CarrierParcelFilter,
+  type CarrierRecorded,
   can,
   type carrierParcelsQuery,
   type carrierResultBody,
@@ -18,6 +19,7 @@ import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { IS_SILENT } from "./carrier-figures.ts";
 import { carrierOf } from "./carrier-file.ts";
 import type { NewsReader } from "./carrier-news.ts";
+import { correctPart, isAskingMerchant } from "./partial-refusal.ts";
 
 const IS_HELD = eq(carrierParcels.status, "held");
 const FILTERS: Record<CarrierParcelFilter, SQL | undefined> = {
@@ -92,11 +94,11 @@ export class CarrierParcelsService {
     actor: Actor,
     carrierId: number,
     { requestId, number, meaning, reason, ...said }: z.output<typeof carrierResultBody>,
-  ): Promise<void> {
+  ): Promise<CarrierRecorded> {
     return this.#db.asActor(actor, async (tx) => {
       const carrier = await carrierOf(tx, carrierId);
       const [parcel] = await tx
-        .select({ id: carrierParcels.id })
+        .select({ id: carrierParcels.id, shipmentId: carrierParcels.shipmentId })
         .from(carrierParcels)
         .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
         .where(
@@ -109,6 +111,7 @@ export class CarrierParcelsService {
         .orderBy(desc(carrierParcels.id))
         .limit(1);
       if (!parcel || !can(actor, "shipments.follow_up")) throw notFound("الشحنة عند هذه الشركة");
+      await correctPart(tx, actor, parcel.shipmentId, { meaning, note: said.note });
       const outcome = await this.#news.tell(
         tx,
         { carrier, by: actor },
@@ -121,9 +124,11 @@ export class CarrierParcelsService {
         },
         { meaning, reason },
       );
-      if (outcome?.status === "refused") {
+      const asksMerchant = await isAskingMerchant(tx, parcel.shipmentId);
+      if (outcome?.status === "refused" && !(meaning === "partial" && asksMerchant)) {
         throw new AppError(409, "impossible", outcome.problem ?? "لا يمكن أن يحدث");
       }
+      return { asksMerchant };
     });
   }
 }

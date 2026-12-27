@@ -9,12 +9,12 @@ import {
   type FollowUpTask,
   isRefusal,
   REFUSALS,
-  resultsWith,
+  resultsFor,
 } from "@dahab/shared";
 import { type ReactNode, useState } from "react";
-import { Button, TextArea, TextField } from "@/components/ui";
+import { AmountField, Button, Notice, TextArea, TextField } from "@/components/ui";
 import { formObject } from "@/lib/form";
-import { formatWeekday, isoDate } from "@/lib/format";
+import { formatNumber, formatWeekday, isoDate } from "@/lib/format";
 
 export type CallInput = CallBody;
 
@@ -36,7 +36,7 @@ export function CallResults({
 }) {
   const [requestId] = useState(() => crypto.randomUUID());
   const [asked, setAsked] = useState<CallResult | "refused">();
-  const results = resultsWith(task.party);
+  const results = resultsFor(task.party, task.kind);
   const save = (result: CallResult, said: Partial<CallInput> = {}) =>
     onSave({
       requestId,
@@ -118,6 +118,32 @@ function Needed({
           </Choice>
         ))}
       </Question>
+    );
+  }
+  if (needs === "cash") {
+    return (
+      <form
+        className="grid gap-3"
+        onSubmit={(event) => {
+          const { cash, note = null } = formObject(event);
+          onSave({ cash: Number(cash), note });
+        }}
+      >
+        <AmountField
+          label="كم قبضت الشركة؟"
+          name="cash"
+          min={0}
+          max={task.codAmount - 1}
+          hint={`مبلغها عندنا ${formatNumber(task.codAmount)}`}
+        />
+        <TextArea label="ماذا قال التاجر؟" name="note" required />
+        <Notice tone="neutral">
+          تُفتح قضية عند الإدارة العامة لتقرر من يدفع الفرق. لا يتحمله التاجر.
+        </Notice>
+        <Button type="submit" variant="gold" size="main" busy={busy}>
+          افتح القضية
+        </Button>
+      </form>
     );
   }
   if (needs === "phone" || needs === "note") {

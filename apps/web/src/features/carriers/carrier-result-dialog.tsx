@@ -5,12 +5,14 @@ import {
   CARRIER_POSTPONE_DAYS,
   type CarrierMeaning,
   type CarrierParcel,
+  type CarrierRecorded,
   FAILURE_REASONS,
 } from "@dahab/shared";
 import { useState } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import {
   AmountField,
+  Button,
   Dialog,
   FormActions,
   fieldErrors,
@@ -39,9 +41,22 @@ export function CarrierResultDialog({
   const [requestId] = useState(() => crypto.randomUUID());
   const [meaning, setMeaning] = useState<CarrierMeaning>();
   const save = useSave((body: object) =>
-    api(`/carriers/${carrierId}/results`, { method: "POST", body }),
+    api<CarrierRecorded>(`/carriers/${carrierId}/results`, { method: "POST", body }),
   );
   const errors = fieldErrors(save.error);
+  if (save.data?.asksMerchant) {
+    return (
+      <Dialog title="بقي جواب التاجر" description={parcel.number} onClose={onClose}>
+        <p>
+          حفظنا ما قالته الشركة، ولم تُسجل مسلّمة. صار سؤال التاجر مهمة في «المتابعة»: إذا وافق يُسجل
+          القسم، وإذا رفض تُفتح قضية.
+        </p>
+        <Button variant="gold" size="main" onClick={onClose}>
+          حسناً
+        </Button>
+      </Dialog>
+    );
+  }
   return (
     <Dialog
       title={`ماذا قالت عن ${parcel.number}؟`}
@@ -60,7 +75,7 @@ export function CarrierResultDialog({
                 note: note ?? "",
               },
             },
-            { onSuccess: onClose },
+            { onSuccess: ({ asksMerchant }) => !asksMerchant && onClose() },
           );
         }}
         className="grid gap-4"
@@ -95,8 +110,8 @@ export function CarrierResultDialog({
         )}
         {meaning === "partial" && (
           <Notice tone="neutral">
-            يُسجل بعد أن يوافق التاجر على المبلغ وما يرجع، من صفحة الشحنة. ما يرجع يبقى بعهدة الشركة
-            برقم الشحنة نفسه وبعده R1 حتى يصل المخزن.
+            لا تُسجل مسلّمة قبل أن يوافق التاجر على المبلغ وما يرجع. ما يرجع يبقى بعهدة الشركة برقم
+            الشحنة نفسه وبعده R1 حتى يصل المخزن.
           </Notice>
         )}
         {(meaning === "delivered" || meaning === "partial") && (

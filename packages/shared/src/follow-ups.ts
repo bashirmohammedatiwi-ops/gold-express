@@ -30,9 +30,11 @@ interface CallResultRule {
   label: string;
   parties: readonly CallParty[];
   /** ما يُكتب معها */
-  needs?: "date" | "phone" | "note";
-  /** next ما يحدث بعدها: موعد، أو راجع، أو اتصال بالطرف الآخر، أو إعادة المحاولة، أو تنتهي المهمة */
-  next: "date" | "return" | "other_party" | "again" | "done";
+  needs?: "date" | "phone" | "note" | "cash";
+  /** جواب لا معنى له في غير هذه المهمة */
+  only?: FollowUpKind;
+  /** ما يحدث بعدها: موعد، أو راجع، أو اتصال بالطرف الآخر، أو إعادة المحاولة، أو تنتهي المهمة، أو قضية */
+  next: "date" | "return" | "other_party" | "again" | "done" | "case";
 }
 
 export const CALL_RESULTS = {
@@ -52,6 +54,13 @@ export const CALL_RESULTS = {
   refused_on_arrival: { label: "رفض بعد الوصول", parties: ["customer"], next: "return" },
   never_ordered: { label: "لم يطلب أصلاً", parties: ["customer"], next: "return" },
   our_fault: { label: "السبب منا أو من التاجر", parties: ["customer"], next: "other_party" },
+  refused_amount: {
+    label: "رفض المبلغ الأقل",
+    parties: ["merchant"],
+    only: "carrier_partial",
+    needs: "cash",
+    next: "case",
+  },
   merchant_return: { label: "يريدها راجعة", parties: ["merchant"], next: "return" },
 } as const satisfies Record<string, CallResultRule>;
 export type CallResult = keyof typeof CALL_RESULTS;
@@ -62,8 +71,15 @@ export const callResult = (code: CallResult): CallResultRule => CALL_RESULTS[cod
 export const REFUSALS = ["refused_on_arrival", "never_ordered", "our_fault"] as const;
 export const isRefusal = (code: CallResult): boolean =>
   (REFUSALS as readonly CallResult[]).includes(code);
-export const resultsWith = (party: CallParty): CallResult[] =>
-  CALL_RESULT_CODES.filter((code) => callResult(code).parties.includes(party));
+/** سلّمت الشركة قسماً منها: لا موعد ولا راجع حتى يُعرف جواب التاجر، فإما وافق أو فُتحت قضية */
+export const mayAnswer = (result: CallResult, party: CallParty, kind: FollowUpKind | null) => {
+  const { parties, only, next } = callResult(result);
+  if (!parties.includes(party) || (only && only !== kind)) return false;
+  if (kind !== "carrier_partial") return true;
+  return party === "merchant" && (only === kind || next === "again");
+};
+export const resultsFor = (party: CallParty, kind: FollowUpKind): CallResult[] =>
+  CALL_RESULT_CODES.filter((code) => mayAnswer(code, party, kind));
 
 /** ثلاث محاولات خلال يومين في أوقات مختلفة، بدقائق الدوام بين كل اتصال والذي بعده */
 export const CALLS = 3;
@@ -137,6 +153,7 @@ export const FOLLOW_UP_OUTCOMES = {
   unreached: "لم يصل إليه أحد",
   delivered: "سُلّمت",
   answered: "رد التاجر",
+  case: "فُتحت لها قضية",
   stopped: "توقفت لسبب آخر",
 } as const;
 export type FollowUpOutcome = keyof typeof FOLLOW_UP_OUTCOMES;

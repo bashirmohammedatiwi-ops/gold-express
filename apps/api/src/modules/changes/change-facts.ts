@@ -1,13 +1,14 @@
 /** حال الشحنة كما تحتاجه قواعد التغيير، وقيمها الآن */
 import {
   addDays,
+  type CaseKind,
   type ChangeFacts,
   type ChangeKind,
   postponeUntil,
   shipmentValue,
   visitsProven,
 } from "@dahab/shared";
-import { and, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, notInArray, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { cases, followUpCalls, shipmentChanges } from "../../db/schema/index.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
@@ -51,9 +52,16 @@ export async function situationOf(
 }
 
 /** قد تكون القضية لفرع آخر أو خاصة، فلا يراها من يطلب التغيير */
-export const hasOpenCase = async (tx: Tx, shipmentId: number): Promise<boolean> =>
+export const hasOpenCase = async (
+  tx: Tx,
+  shipmentId: number,
+  { except = [] }: { except?: CaseKind[] } = {},
+): Promise<boolean> =>
   (await elevated(tx, () =>
-    tx.$count(cases, and(eq(cases.shipmentId, shipmentId), isNull(cases.closedAt))),
+    tx.$count(
+      cases,
+      and(eq(cases.shipmentId, shipmentId), isNull(cases.closedAt), notInArray(cases.kind, except)),
+    ),
   )) > 0;
 
 const changesSince = (tx: Tx, shipmentId: number, from: Date): Promise<number> =>

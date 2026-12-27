@@ -2,12 +2,13 @@
 
 import {
   CALL_PARTIES,
+  CALL_RESULT_CODES,
   CALL_RESULTS,
   type CallParty,
   type CallResult,
   callResult,
   can,
-  resultsWith,
+  mayAnswer,
   type Shipment,
 } from "@dahab/shared";
 import { useState } from "react";
@@ -74,7 +75,10 @@ function RecordDialog({ number, onClose }: { number: string; onClose: () => void
   );
   const errors = fieldErrors(save.error);
   const needs = result && callResult(result).needs;
-  const labels = resultsWith(party).map((code) => [code, CALL_RESULTS[code].label]);
+  const labels = CALL_RESULT_CODES.filter((code) => mayAnswer(code, party, null)).map((code) => [
+    code,
+    CALL_RESULTS[code].label,
+  ]);
   return (
     <Dialog title="سجّل اتصالاً" description={`الشحنة ${number}`} onClose={onClose}>
       <form

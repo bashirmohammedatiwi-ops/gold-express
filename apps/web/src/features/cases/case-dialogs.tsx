@@ -7,6 +7,7 @@ import {
   CASE_STEPS,
   type CaseDecision,
   type CaseDetail,
+  type CaseKind,
   type CaseStep,
   CLOSING_OUTCOMES,
   mayBePartial,
@@ -155,6 +156,9 @@ export const CloseDialog = (props: Props) => (
 
 /** ماذا يحدث للمال بعد كل قرار */
 const EFFECTS: Record<CaseDecision, string> = {
+  carrier_bears:
+    "تُسجل سُلّمت كلها: للتاجر حقه كاملاً، وعلى شركة التوصيل مبلغها كله. القطع الباقية لها، فلا ترجع.",
+  not_delivered: "تبقى بعهدة شركة التوصيل وتكمل طريقها، ولا يتحرك مال.",
   company_bears: "يُسجل خسارة على الفرع، وتُغلق القضية.",
   cash_found: "عُدّه أولاً. يدخل صندوقك، وتُغلق القضية.",
   approve_return: "بعد موافقتك يصرفه موظف نقد آخر من صندوقه.",
@@ -167,8 +171,14 @@ const EFFECTS: Record<CaseDecision, string> = {
   payer_found: "يعود المبلغ أمانة، وتُفتح القضية ليوافق المدير على إعادته.",
 };
 
+/** نتحمل نحن ما قبضته شركة التوصيل ناقصاً: التاجر يأخذ حقه في الحالين */
+const effectOf = (decision: CaseDecision, kind: CaseKind): string =>
+  decision === "company_bears" && kind === "carrier_partial"
+    ? "تُسجل سُلّمت كلها: للتاجر حقه كاملاً، وعلى شركة التوصيل ما قبضته، والفرق خسارة علينا."
+    : EFFECTS[decision];
+
 export function DecideDialog({ item, onClose }: Props) {
-  const { id, decisions, value, heldByName } = item;
+  const { id, kind, decisions, value, heldByName } = item;
   const [only, ...more] = decisions;
   const [decision, setDecision] = useState(more.length === 0 ? only : undefined);
   const isPartial = decision !== undefined && mayBePartial(decision);
@@ -206,7 +216,7 @@ export function DecideDialog({ item, onClose }: Props) {
             ))}
           </SelectField>
         )}
-        {decision && <Notice tone="neutral">{EFFECTS[decision]}</Notice>}
+        {decision && <Notice tone="neutral">{effectOf(decision, kind)}</Notice>}
         {isPartial && (
           <TextField
             label="كم منها، د.ع"

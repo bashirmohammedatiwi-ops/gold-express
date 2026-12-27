@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { CALL_PARTY_CODES, CALL_RESULT_CODES, callResult, FOLLOW_UP_KINDS } from "../follow-ups.ts";
 import { FAILURE_REASON_CODES, STATUSES } from "../shipment.ts";
-import { id, idText, optionalText, phoneSchema, text } from "./fields.ts";
+import { amount, id, idText, optionalText, phoneSchema, text } from "./fields.ts";
 
 export const callBody = z
   .object({
@@ -12,6 +12,8 @@ export const callBody = z
     result: z.enum(CALL_RESULT_CODES, "اختر ما قاله"),
     postponedTo: z.iso.date().nullable(),
     phone: phoneSchema.nullable(),
+    /** كم قبضت شركة التوصيل من مبلغها */
+    cash: amount.optional(),
     note: optionalText(400),
   })
   .check(({ value, issues }) => {
@@ -21,7 +23,8 @@ export const callBody = z
     if (!parties.includes(value.party)) missing("result", "هذه النتيجة ليست لهذا الاتصال");
     if (needs === "date" && !value.postponedTo) missing("postponedTo", "اختر الموعد");
     if (needs === "phone" && !value.phone) missing("phone", "اكتب الرقم");
-    if (needs === "note" && !value.note) missing("note", "اكتب ما قاله");
+    if (needs === "cash" && value.cash === undefined) missing("cash", "اكتب كم قبضت الشركة");
+    if ((needs === "note" || needs === "cash") && !value.note) missing("note", "اكتب ما قاله");
   });
 export type CallBody = z.infer<typeof callBody>;
 

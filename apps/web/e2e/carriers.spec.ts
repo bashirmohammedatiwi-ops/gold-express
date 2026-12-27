@@ -121,6 +121,44 @@ test.describe("الفرع", () => {
   });
 });
 
+test("سلّمت قسماً ورفض التاجر: قضية تقرر الإدارة من يدفع فرقها", async ({ browser }) => {
+  const manager = await (await browser.newContext({ storageState: MANAGER.session })).newPage();
+  const { id } = await carrierNamed(manager, BLUE);
+  await manager.goto(`/carriers/${id}/parcels`);
+  await manager
+    .getByRole("button", { name: /^سجل خبراً عن/ })
+    .first()
+    .click();
+  const title = await manager.getByRole("dialog").getByRole("heading").first().textContent();
+  const number = title?.match(/\d{6,}/)?.[0] ?? "";
+  await manager.getByLabel("ماذا حدث؟").selectOption({ label: "سُلّم قسم منها" });
+  await manager.getByLabel("كم قبضت؟").fill("10000");
+  await manager.getByRole("button", { name: "سجّل ما قالته" }).click();
+  await expect(manager.getByText("بقي جواب التاجر")).toBeVisible();
+  await shot(manager, "carrier-part-asked");
+  const refused = await manager.request.post(`/api/shipments/${number}/calls`, {
+    data: {
+      ...{ requestId: crypto.randomUUID(), party: "merchant", result: "refused_amount" },
+      ...{ cash: 10_000, note: "قال: لم أوافق على أقل من مبلغي", postponedTo: null, phone: null },
+    },
+  });
+  expect(refused.ok(), await refused.text()).toBe(true);
+
+  const page = await (await browser.newContext({ storageState: ADMIN.session })).newPage();
+  await page.goto(`/shipments/${number}`);
+  await page
+    .getByRole("link", { name: /ورفض التاجر مبلغه/ })
+    .first()
+    .click();
+  await shot(page, "carrier-part-case", true);
+  await page.getByRole("button", { name: "قرّر" }).click();
+  await page.getByLabel("ماذا تقرر؟").selectOption({ label: "تدفعه شركة التوصيل" });
+  await page.getByLabel("السبب").fill("أقرّت الشركة أن مندوبها لم يسألنا");
+  await shot(page, "carrier-part-decide");
+  await page.getByRole("button", { name: "أؤكد" }).click();
+  await expect(page.getByText(/تحملته شركة التوصيل/).first()).toBeVisible();
+});
+
 test("محاسب الإدارة يستلم الصافي ويُغلق الحساب", async ({ browser, playwright, baseURL }) => {
   const storageState = await signedInOnce(playwright, baseURL ?? "", TREASURER_PHONE);
   const page = await (await browser.newContext({ storageState })).newPage();

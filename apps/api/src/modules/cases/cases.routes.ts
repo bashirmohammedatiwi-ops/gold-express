@@ -32,8 +32,8 @@ export const casesModule: Module = {
   register(app, { db, events, exporter, background }) {
     const cases = new CaseViewService(db);
     const steps = new CaseStepsService(db);
-    const decisions = new CashDecisionsService(db);
     const operations = new OperationsService(db, events);
+    const decisions = new CashDecisionsService(db, operations);
     const clock = new CaseClock(db, operations, new CompensationsService(db, operations));
     events.onShipment(followCases);
     caseExports(app, exporter, cases);

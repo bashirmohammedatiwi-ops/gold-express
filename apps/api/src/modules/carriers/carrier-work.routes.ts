@@ -6,6 +6,7 @@ import {
   carrierNumberBody,
   carrierParcelsQuery,
   carrierParcelsSchema,
+  carrierRecordedSchema,
   carrierResultBody,
   carrierScanBody,
   carrierScannedSchema,
@@ -16,7 +17,7 @@ import {
 } from "@dahab/shared";
 import { z } from "zod";
 import { actorOf, allow } from "../../http/guards.ts";
-import { type App, done, ok } from "../../http/module.ts";
+import type { App } from "../../http/module.ts";
 import type { CarrierParcelsService } from "./carrier-parcels.service.ts";
 import type { CarrierWorkService } from "./carrier-work.service.ts";
 
@@ -101,11 +102,12 @@ export function workRoutes(app: App, { work, parcels }: Services): void {
     "/api/carriers/:id/results",
     {
       onRequest: allow("shipments.follow_up"),
-      schema: { params: idParam, body: carrierResultBody, response: { 200: ok } },
+      schema: {
+        params: idParam,
+        body: carrierResultBody,
+        response: { 200: carrierRecordedSchema },
+      },
     },
-    async (request) => {
-      await parcels.record(actorOf(request), request.params.id, request.body);
-      return done;
-    },
+    async (request) => parcels.record(actorOf(request), request.params.id, request.body),
   );
 }

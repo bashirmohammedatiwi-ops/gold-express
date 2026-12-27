@@ -97,6 +97,10 @@ export const carrierResultBody = z
     path: ["reason"],
   });
 
+/** لم يوافق التاجر على القسم بعد: يُحفظ الخبر، ويصير سؤاله مهمة للمتابعة */
+export const carrierRecordedSchema = z.object({ asksMerchant: z.boolean() });
+export type CarrierRecorded = z.infer<typeof carrierRecordedSchema>;
+
 export const CARRIER_PARCEL_FILTERS = {
   held: "بعهدتها",
   silent: "بلا خبر منذ يوم",

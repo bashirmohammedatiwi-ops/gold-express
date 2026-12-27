@@ -13,6 +13,7 @@ export const CASE_OUTCOMES = {
   found: "عُثر عليها",
   lost: "أُعلن فقدانها",
   company_bears: "تحملته الشركة",
+  carrier_bears: "تحملته شركة التوصيل",
   employee_bears: "تحمله الموظف",
   cash_found: "وُجد النقد",
   counted_short: "عُدّ نقده ناقصاً، وانتقلت إلى قضية النقص",
@@ -60,6 +61,8 @@ export const UNCLAIMED_DAYS = 90;
 
 /** قرارات النقد. approve_return موافقة المدير، ثم يصرفها غيره من صندوقه */
 export const CASE_DECISIONS = [
+  "carrier_bears",
+  "not_delivered",
   "company_bears",
   "cash_found",
   "approve_return",
@@ -70,6 +73,8 @@ export const CASE_DECISIONS = [
 ] as const;
 export type CaseDecision = (typeof CASE_DECISIONS)[number];
 export const CASE_DECISION_LABELS: Record<CaseDecision, string> = {
+  carrier_bears: "تدفعه شركة التوصيل",
+  not_delivered: "لم يُسلَّم منها شيء",
   company_bears: "تتحمله الشركة",
   cash_found: "وصل النقد إلى صندوقي",
   approve_return: "وافق على إعادته لصاحبه",

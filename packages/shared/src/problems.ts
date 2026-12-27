@@ -225,6 +225,16 @@ export const PROBLEMS = {
     compensates: true,
     holdsDue: true,
   },
+  carrier_partial: {
+    label: "شركة سلّمت قسماً ورفض التاجر مبلغه",
+    group: "customer",
+    desk: "company",
+    allowance: plain(24),
+    about: "shipment",
+    guide:
+      "سلّمت بلا موافقة التاجر، فلا يتحمل الفرق. اسمع الشركة، ثم قرر من يدفعه. وإذا وافق التاجر على الأقل، يُسجل «سُلّم قسم منها» وتُغلق وحدها.",
+    automatic: true,
+  },
   false_failure: {
     label: "تعثر كاذب من المندوب", // 24
     group: "customer",

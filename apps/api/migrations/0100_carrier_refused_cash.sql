@@ -1,0 +1,1 @@
+ALTER TABLE "carrier_parcels" ADD COLUMN "refused_cash" bigint;

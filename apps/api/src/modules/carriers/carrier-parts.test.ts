@@ -107,7 +107,8 @@ test("بلا موافقة التاجر لا يُسجل شيء: مهمة للمت
   await b.owner.query("update carrier_updates set created_at = now() - interval '25 hours'");
   expect(await late()).toMatchObject({ count: 1, first: [{ id: number }] });
   // لا ينفع أن يسجله الموظف قبل التاجر
-  expect((await tell(number, "partial", 30_000)).statusCode).toBe(409);
+  expect((await tell(number, "partial", 30_000)).json()).toEqual({ asksMerchant: true });
+  expect((await b.get(number)).status).toBe("out_for_delivery");
 
   await agree(number, 30_000);
   const told = await tell(number, "partial", 30_000);

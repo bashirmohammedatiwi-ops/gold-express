@@ -168,6 +168,8 @@ export const carrierParcels = pgTable(
     askedAt: instant("asked_at"),
     /** قالت إنها أعادتها، ولم تصل مخزننا بعد */
     saidReturnedAt: instant("said_returned_at"),
+    /** سلّمت قسماً منها ورفض التاجر مبلغه: كم قبضت. القضية تقرر من يدفع الفرق */
+    refusedCash: amount("refused_cash"),
     endedAt: instant("ended_at"),
   },
   (t) => [

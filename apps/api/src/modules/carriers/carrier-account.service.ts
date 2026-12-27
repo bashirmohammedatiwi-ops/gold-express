@@ -15,9 +15,8 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { openCashCase } from "../cases/cash-cases.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
-import { type CarrierRecord, carrierOf, parcelOf } from "./carrier-file.ts";
+import { carrierOf, parcelOf } from "./carrier-file.ts";
 import {
   addLine,
   IS_UNSETTLED,
@@ -25,10 +24,10 @@ import {
   lineOf,
   onlyLine,
   postCarrier,
-  saveLine,
 } from "./carrier-money.ts";
 import { assertOffice, charges, decides, seesMoney, settles } from "./carrier-rights.ts";
 import { settleCarrier, settlementView } from "./carrier-settlement.ts";
+import { judgeLine } from "./carrier-verdict.ts";
 
 const FILTERS: Record<CarrierLineFilter, SQL | undefined> = {
   open: and(IS_UNSETTLED, eq(carrierLines.isDisputed, false)),
@@ -114,12 +113,8 @@ export class CarrierAccountService {
         throw new AppError(409, "not_disputed", "هذا السطر لا ينتظر حسماً");
       }
       const carrier = await carrierOf(tx, line.carrierId);
-      const more = line.saidCash - line.cash;
-      await saveLine(tx, lineId, {
-        ...{ isDisputed: false, decidedByName: actor.fullName },
-        ...(verdict === "theirs" && { cash: line.saidCash, amount: line.amount + more }),
-      });
-      if (verdict === "theirs") await acceptTheirs(tx, actor, { row, carrier, more, note });
+      const isTheirs = verdict === "theirs";
+      await judgeLine(tx, actor, { row, line, carrier }, { said: line.saidCash, isTheirs, note });
       await writeAudit(tx, meta, {
         ...{ actor, action: "carrier.amount_decided" },
         entity: { id: carrier.merchantId, label: carrier.name },
@@ -193,30 +188,4 @@ async function lockLine(tx: Tx, id: number): Promise<{ row: ShipmentRow; line: L
     ),
   );
   return { row, line: await onlyLine(tx, id) };
-}
-
-async function acceptTheirs(
-  tx: Tx,
-  actor: Actor,
-  about: { row: ShipmentRow; carrier: CarrierRecord; more: number; note: string },
-): Promise<void> {
-  const { row, carrier, more, note } = about;
-  await postCarrier(
-    tx,
-    row,
-    {
-      ...{ kind: "carrier_difference", carrierId: carrier.merchantId, change: more },
-      ...{ at: new Date(), actor },
-    },
-    more > 0
-      ? { account: "customer_deposit", change: more }
-      : { account: "difference_expense", change: -more },
-    note,
-  );
-  if (more < 0) return;
-  // الزيادة ليست لنا ولا للتاجر حتى تُعرف: لها قضية كأي فائض
-  await openCashCase(tx, {
-    ...{ subject: { shipmentId: row.id }, branchId: row.currentBranchId, difference: more },
-    ...{ holder: { id: null, name: carrier.name }, actor, note },
-  });
 }

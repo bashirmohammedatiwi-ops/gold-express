@@ -44,9 +44,14 @@ export async function needFollowUp(
   row: ShipmentRow,
   kind: FollowUpKind,
   note: string | null = null,
-  first: Partial<Pick<Values, "party" | "nextAt">> = {},
+  first: Partial<Pick<Values, "party" | "merchantDecides" | "nextAt">> = {},
 ): Promise<void> {
   const open = await openFollowUpOf(tx, row.id);
+  if (open?.kind === "carrier_partial" && kind !== open.kind) {
+    // سبب آخر لا يحل محل جواب التاجر، بل يعجّله
+    const notes = [open.note, note].filter(Boolean).join("، ");
+    return saveFollowUp(tx, open.id, { note: notes || null, nextAt: new Date() }).then(() => {});
+  }
   const values = {
     kind,
     note,
@@ -61,13 +66,23 @@ export async function needFollowUp(
   else await elevated(tx, () => tx.insert(followUps).values({ ...values, shipmentId: row.id }));
 }
 
+/** مبلغ أقل ينتظر جواب التاجر لا ينهيه موعد ولا زيارة، بل جوابه أو تسليمها */
+const USUAL = FOLLOW_UP_KINDS.filter((kind) => kind !== "carrier_partial");
+const SETTLES_PART: readonly ShipmentHappening["type"][] = [
+  "deliver",
+  "force_deliver",
+  "cancel",
+  "declare_lost",
+  "return_to_merchant",
+];
+
 export async function closeFollowUp(
   tx: Tx,
   shipmentId: number,
   outcome: FollowUpOutcome,
   closedBy: string | null,
   /** إذا كان ما حدث يكفي لأنواع منها فقط */
-  kinds: readonly FollowUpKind[] = FOLLOW_UP_KINDS,
+  kinds: readonly FollowUpKind[] = USUAL,
 ): Promise<void> {
   await elevated(tx, () =>
     tx
@@ -99,7 +114,10 @@ const ENDS: Partial<Record<ShipmentHappening["type"], FollowUpOutcome>> = {
 export async function followShipments(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { type, actor, after } = happening;
   const outcome = ENDS[type];
-  if (outcome) return closeFollowUp(tx, after.id, outcome, actor?.id ?? null);
+  if (outcome) {
+    const kinds = SETTLES_PART.includes(type) ? FOLLOW_UP_KINDS : USUAL;
+    return closeFollowUp(tx, after.id, outcome, actor?.id ?? null, kinds);
+  }
   switch (type) {
     case "fail_attempt": {
       const { rules } = await workplaceOf(tx, after.currentBranchId);

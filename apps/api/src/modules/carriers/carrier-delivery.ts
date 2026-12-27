@@ -12,6 +12,7 @@ import { agreedBack } from "../amounts/comes-back.ts";
 import { needFollowUp } from "../follow-ups/follow-up-file.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { lineOf, saveLine } from "./carrier-money.ts";
+import { whyPartWaits } from "./partial-refusal.ts";
 
 type Said = Pick<typeof carrierUpdates.$inferSelect, "amount" | "note">;
 
@@ -70,6 +71,9 @@ export async function agreedPart(
     if (agreed) return agreed;
     throw impossible("سُلّم قسم منها. اتفقوا مع التاجر على المبلغ، ثم سجّلوا «سُلّم قسم منها»");
   }
+  // قالت من قبل قسماً منها: كلها بمبلغها كله، وإلا فالجواب للتاجر
+  const why = !agreed && said !== row.codAmount && (await whyPartWaits(tx, row.id));
+  if (why) throw impossible(why);
   if (!agreed || said === row.codAmount) return agreed;
   throw impossible("وافق التاجر على قسم منها. اسألوا الشركة: سُلّم قسم منها أم كلها؟");
 }
@@ -77,7 +81,9 @@ export async function agreedPart(
 /** التاجر يقرر المبلغ، والشركة قبضت فعلاً: تتصل به المتابعة ولا تنتظر أن يفتح أحد ملف الشركة */
 export async function askMerchant(tx: Tx, row: ShipmentRow, { amount, note }: Said): Promise<void> {
   const text = [amount !== null && `قبضت ${formatMoney(amount)}`, note].filter(Boolean).join("، ");
-  await needFollowUp(tx, row, "carrier_partial", text || null, { party: "merchant" });
+  await needFollowUp(tx, row, "carrier_partial", text || null, {
+    ...{ party: "merchant", merchantDecides: true },
+  });
 }
 
 /** قبضت غير مبلغنا: يقف هذا السطر وحده حتى يُحسم */

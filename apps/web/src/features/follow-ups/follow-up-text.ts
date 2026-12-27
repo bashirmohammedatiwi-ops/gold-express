@@ -20,7 +20,7 @@ export function whatHappened(task: Visited): string {
     return `${courier} واقف عند الزبون الآن، وكتب: ${task.note}`;
   }
   if (task.kind === "carrier_partial") {
-    return `سلّمت شركة التوصيل قسماً منها${task.note ? `، و${task.note}` : ""}. اتفق مع التاجر على المبلغ وما يرجع، ثم سجّل «سُلّم قسم منها» في ملف الشركة.`;
+    return `سلّمت شركة التوصيل قسماً منها${task.note ? `، و${task.note}` : ""}. إذا وافق التاجر، اطلب موافقته على المبلغ وما يرجع، ثم سجّل «سُلّم قسم منها» في ملف الشركة.`;
   }
   if (task.failedAt && task.failureReason) {
     const reason = FAILURE_REASONS[task.failureReason];

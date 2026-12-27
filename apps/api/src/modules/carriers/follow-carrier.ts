@@ -7,6 +7,7 @@ import type { ShipmentHappening } from "../../lib/events.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { carrierOf, type ParcelRow, parcelOf, saveParcel } from "./carrier-file.ts";
 import { addLine, lineOf, postCarrier, takeBackLine } from "./carrier-money.ts";
+import { assertPartSettled, endPartRefusal } from "./partial-refusal.ts";
 
 /** لا تحدث لشحنة في قائمة شركة قبل أن تُخرج منها */
 const LEAVES_LIST: readonly ShipmentHappening["type"][] = [
@@ -24,6 +25,7 @@ export async function followCarrier(tx: Tx, happening: ShipmentHappening): Promi
   if (type === "recover") return relieveFound(tx, happening);
   const carrierId = before?.carrierId ?? null;
   if (carrierId === null) return;
+  await assertPartSettled(tx, happening);
   switch (type) {
     case "deliver":
       return delivered(tx, happening, carrierId);
@@ -49,16 +51,14 @@ async function end(tx: Tx, parcel: ParcelRow | null, endedAt: Date): Promise<voi
   if (parcel) await saveParcel(tx, parcel.id, { status: "ended", endedAt, askedAt: null });
 }
 
-async function delivered(
-  tx: Tx,
-  { after, at }: ShipmentHappening,
-  carrierId: number,
-): Promise<void> {
+async function delivered(tx: Tx, happening: ShipmentHappening, carrierId: number): Promise<void> {
+  const { after, at } = happening;
   const parcel = await parcelOf(tx, after.id);
   if (!parcel) throw new Error(`${after.number} is with a carrier and in no list`);
   const { codAmount: cash } = after;
   const { fee } = parcel;
   await addLine(tx, after, { kind: "delivery", carrierId, cash, fee, amount: cash - fee, at });
+  await endPartRefusal(tx, happening, parcel);
   await end(tx, parcel, at);
   await holdPart(tx, after, parcel, at);
 }
@@ -103,11 +103,12 @@ const releaseParts = (tx: Tx, { id }: ShipmentRow, at: Date) =>
 /** عادت إلى عهدة الشركة كأنها لم تُسلَّم. قيدها عكسه قسم المال */
 async function corrected(tx: Tx, { after, at }: ShipmentHappening): Promise<void> {
   const line = await lineOf(tx, after.id, "delivery");
-  if (line?.decidedByName && line.cash === line.saidCash) {
+  const parcel = await parcelOf(tx, after.id);
+  const isDecided = line?.decidedByName && line.cash === line.saidCash;
+  if (isDecided || parcel?.refusedCash != null) {
     throw new AppError(409, "amount_decided", "حُسم فرق مبلغها مع الشركة، فلا يُصحح تسليمها");
   }
   if (line) await takeBackLine(tx, after, line, "delivery_undone", at);
-  const parcel = await parcelOf(tx, after.id);
   if (parcel) await saveParcel(tx, parcel.id, { status: "held", endedAt: null });
   await releaseParts(tx, after, at);
 }

@@ -71,11 +71,9 @@ export function TaskWork() {
           onConfirmed={() => next.mutate()}
         />
       )}
-      {task?.kind === "courier_waiting" && (
-        <>
-          <DeliveryProofPanel number={task.number} />
-          <ShipmentAmountsPanel number={task.number} />
-        </>
+      {task?.kind === "courier_waiting" && <DeliveryProofPanel number={task.number} />}
+      {(task?.kind === "courier_waiting" || task?.kind === "carrier_partial") && (
+        <ShipmentAmountsPanel number={task.number} />
       )}
       {data && !task && (
         <NoTask

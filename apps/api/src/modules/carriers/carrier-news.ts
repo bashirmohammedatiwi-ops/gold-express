@@ -34,6 +34,7 @@ import {
   saveParcel,
 } from "./carrier-file.ts";
 import { sayingOf } from "./carrier-saying.ts";
+import { isDecidedPart } from "./partial-refusal.ts";
 
 export interface CarrierNews {
   /** رقم الخبر عند الشركة، أو رقم طلب الموظف */
@@ -159,6 +160,9 @@ export class NewsReader {
     if (PASSING.includes(said.meaning) && (await isOlder(tx, update))) {
       return { status: "ignored", problem: OLD_NEWS };
     }
+    if (isDecidedPart(about.parcel, said.meaning, update.amount)) {
+      return { status: "ignored", problem: null };
+    }
     if (isDelivery(said.meaning) && isDelivered(about)) {
       const { isNew, problem } = await hearAgain(tx, about.row, said.meaning, update.amount);
       return { status: problem ? "refused" : isNew ? "applied" : "ignored", problem };
@@ -169,7 +173,9 @@ export class NewsReader {
       return { status: isNew ? "applied" : "ignored", problem: null };
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
-      if (said.meaning === "partial" && about.parcel.status === "held") {
+      // من سُئل عنها ورفض لا يُسأل ثانية
+      const isAsked = about.parcel.refusedCash !== null;
+      if (said.meaning === "partial" && about.parcel.status === "held" && !isAsked) {
         await askMerchant(tx, about.row, update);
       }
       return { status: "refused", problem: error.message };

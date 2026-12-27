@@ -43,7 +43,8 @@ export const amountStopped = async (tx: Tx, row: ShipmentRow) =>
     status: row.status,
     direction: row.direction,
     returnDecided: row.returnDecidedAt !== null,
-    hasOpenCase: await hasOpenCase(tx, row.id),
+    // قضية المبلغ الأقل تنتهي بموافقته عليه، فلا تمنعه
+    hasOpenCase: await hasOpenCase(tx, row.id, { except: ["carrier_partial"] }),
   });
 
 /** هو عند الزبون الآن، ولا يكمل قبل الجواب */

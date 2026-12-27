@@ -9,6 +9,7 @@ import {
   can,
   deadline,
   FINAL_STATUSES,
+  mayAnswer,
   type Operation,
   rankOf,
   visitsProven,
@@ -20,6 +21,7 @@ import { followUpCalls, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { openPartRefusal } from "../carriers/partial-refusal.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
 import { lockShipment, recordEvent, type ShipmentRow } from "../shipments/shipment-row.ts";
@@ -48,6 +50,7 @@ export class CallsService {
       const row = await lockShipment(tx, actor, number);
       const task = await openFollowUpOf(tx, row.id);
       assertCanCall(actor, row, task);
+      assertAnswers(call, task);
       await write(tx, actor, row, task, call);
       await this.#follow(tx, actor, row, task, call);
       await completeRequest(tx, requestId, row.id);
@@ -89,6 +92,9 @@ export class CallsService {
       case "return":
         await apply("confirm_return");
         return;
+      case "case":
+        await openPartRefusal(tx, actor, row, { cash: call.cash ?? 0, note: call.note ?? "" });
+        return;
       case "done":
         await closeFollowUp(tx, row.id, "address", actor.id);
         return;
@@ -113,6 +119,21 @@ function assertCanCall(actor: Actor, row: ShipmentRow, task: FollowUpRow | null)
   }
   const isTaken = task?.heldUntil && task.heldUntil > new Date() && task.holderId !== actor.id;
   if (isTaken) throw new AppError(409, "taken", `يتابعها الآن ${task.holderName}`);
+}
+
+/** مبلغ أقل ينتظر جواب التاجر: لا يضيع بموعد ولا براجع */
+function assertAnswers(
+  { result, party }: Pick<CallBody, "result" | "party">,
+  task: FollowUpRow | null,
+): void {
+  if (mayAnswer(result, party, task?.kind ?? null)) return;
+  throw new AppError(
+    409,
+    "wrong_answer",
+    task?.kind === "carrier_partial"
+      ? "سلّمت الشركة قسماً منها. سجّل جواب التاجر من «المتابعة»: رفض المبلغ، أو لم يرد"
+      : "لا مبلغ أقل ينتظر جواب التاجر في هذه الشحنة",
+  );
 }
 
 async function write(

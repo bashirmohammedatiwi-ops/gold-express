@@ -26,9 +26,11 @@ import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { boxOf, boxTooSmall, lockBox, postEntry } from "../../lib/ledger.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { decidePart, holdShipment, isPartVerdict } from "../carriers/partial-refusal.ts";
 import { settleAbsent } from "../cash/absence.ts";
 import { relieve } from "../charges/charge-debt.ts";
 import { holdCourier } from "../courier-days/duty.ts";
+import type { OperationsService } from "../shipments/operations.service.ts";
 import {
   addEvent,
   type CaseRow,
@@ -41,6 +43,8 @@ import {
 import { decideDeposit, returnUnclaimed } from "./deposit-decisions.ts";
 
 type CashDecision = "company_bears" | "cash_found" | "cash_returned";
+const isCashDecision = (decision: CaseDecision): decision is CashDecision =>
+  decision === "company_bears" || decision === "cash_found" || decision === "cash_returned";
 
 /** ما يستطيع هذا المستخدم أن يقرره الآن في هذه القضية */
 export function decisionsFor(actor: Actor, row: CaseRow, rules: WorkRules): CaseDecision[] {
@@ -65,6 +69,11 @@ export function decisionsFor(actor: Actor, row: CaseRow, rules: WorkRules): Case
       ["cash_found", holdsBox],
     ];
     return options.filter(([, allowed]) => allowed).map(([decision]) => decision);
+  }
+  if (row.kind === "carrier_partial") {
+    // من سأل التاجر وفتحها لا يحمّل الشركة
+    const isOffice = actor.scope === "company" && actor.id !== row.openedBy;
+    return decides && isOffice ? ["carrier_bears", "company_bears", "not_delivered"] : [];
   }
   if (row.kind !== "cash_surplus") return [];
   if (row.returnApprovedBy === null) {
@@ -101,9 +110,11 @@ interface Effect {
 
 export class CashDecisionsService {
   readonly #db: Db;
+  readonly #operations: OperationsService;
 
-  constructor(db: Db) {
+  constructor(db: Db, operations: OperationsService) {
     this.#db = db;
+    this.#operations = operations;
   }
 
   decide(
@@ -134,7 +145,9 @@ export class CashDecisionsService {
         await returnUnclaimed(tx, actor, row, note);
       } else if (isDepositDecision(decision)) {
         await decideDeposit(tx, actor, row, { decision, amount: amount ?? null, paper, note });
-      } else {
+      } else if (row.kind === "carrier_partial" && isPartVerdict(decision)) {
+        await decidePart(tx, this.#operations, actor, { file: row, verdict: decision, note });
+      } else if (isCashDecision(decision)) {
         // وصل النقد قبل أن يُحسم تحميله
         await relieve(tx, id, row.value, actor, note);
         const { outcome, ...entry } = await effectOf(tx, actor, row, decision);
@@ -163,12 +176,13 @@ export class CashDecisionsService {
 async function lockForDecision(tx: Tx, actor: Actor, id: number): Promise<CaseRow> {
   const here = and(eq(cases.id, id), inBranches(actor, cases.branchId));
   const [seen] = await tx
-    .select({ kind: cases.kind, heldById: cases.heldById })
+    .select({ kind: cases.kind, heldById: cases.heldById, shipmentId: cases.shipmentId })
     .from(cases)
     .where(here);
   if (!seen) throw notFound("القضية");
-  // إقفال نقد المندوب يقفله ثم يغلق قضيته، فالترتيب نفسه هنا
+  // من يغلقها بعمله يقفل المندوب أو الشحنة قبلها، فالترتيب نفسه هنا
   if (seen.kind === "courier_absent" && seen.heldById) await holdCourier(tx, seen.heldById);
+  if (seen.kind === "carrier_partial" && seen.shipmentId) await holdShipment(tx, seen.shipmentId);
   const row = await lockCase(tx, id);
   if (row.closedAt && row.outcome !== "unclaimed") throw caseClosed();
   return row;

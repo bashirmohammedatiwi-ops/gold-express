@@ -45,7 +45,7 @@ export const mayPropose = (actor: Actor, row: CaseRow, claims: Claims): boolean 
 /** نقص حُسم على الشركة أو الموظف: كم بقي منه لم يصل. null لمن لا يستلمه */
 export function lateCashLeft(actor: Actor, row: CaseRow): number | null {
   const wasSettled = row.outcome === "company_bears" || row.outcome === "employee_bears";
-  const receives = can(actor, "cash.receive") && actor.id !== row.heldById;
+  const receives = can(actor, "cash.receive") && row.heldById !== null && actor.id !== row.heldById;
   const left = row.value - row.lateCash;
   return wasSettled && receives && left > 0 ? left : null;
 }
