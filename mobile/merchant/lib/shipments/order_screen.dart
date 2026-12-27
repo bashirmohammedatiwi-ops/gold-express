@@ -60,7 +60,9 @@ class OrderScreen extends ConsumerWidget {
               for (final change in shipment.changes) ChangeNote(shipment, change),
               OrderFacts(shipment),
               AppButton(
-                'الحركات ورقم الشحنة',
+                shipment.photos.isEmpty && !shipment.mayPhoto
+                    ? 'الحركات ورقم الشحنة'
+                    : 'الحركات والرقم وصورة الطرد',
                 icon: LucideIcons.history,
                 kind: ButtonKind.plain,
                 onPressed: () => context.push('/orders/$number/moves'),
@@ -87,6 +89,14 @@ class OrderScreen extends ConsumerWidget {
           // الذهبي لبطاقة الموافقة إذا ظهرت
           kind: shipment.amount.ask == null ? ButtonKind.gold : ButtonKind.plain,
           onPressed: () => context.push(edits),
+        )
+      // ما لا يُعدَّل يُكتب عنه، في كل حال
+      else if (mayWrite)
+        AppButton(
+          'اكتب طلبك عنها',
+          icon: LucideIcons.penLine,
+          kind: ButtonKind.plain,
+          onPressed: () => context.push('/help/write?number=$number'),
         ),
       if (shipment.mayPrint)
         PrintLabels({'numbers': number})
@@ -132,7 +142,12 @@ class _State extends StatelessWidget {
           if (getsMoney)
             StubAmount(stage == OwnStage.done ? 'يصلك' : 'يصلك بعد التسليم', formatNumber(net))
           else
-            StubAmount('من الزبون', priceText(codAmount)),
+            StubAmount(
+              // لا يُفهم أنه مال قادم من شحنة رجعت أو أُلغيت
+              stage == null ? 'كان على الزبون' : 'من الزبون',
+              priceText(codAmount),
+              color: stage == null ? context.palette.muted : null,
+            ),
           if (fee != null)
             Text(
               [

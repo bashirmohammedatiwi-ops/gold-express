@@ -24,9 +24,24 @@ class ScreenHeader extends StatelessWidget {
     _ => BluePiece(child: _content(context)),
   };
 
+  /// اسم طويل أو خط كبير بين زرين أو أكثر يتقطع في أسطر كثيرة، فينزل تحتها بعرض الشاشة
+  bool _isNameBelow(BuildContext context) =>
+      screen.heading == null &&
+      screen.actions.length > 1 &&
+      (screen.title.length > _longName || MediaQuery.textScalerOf(context).scale(1) > 1.3);
+
+  static const _longName = 24;
+
   /// edge غائبة: يقترب الزر من الحافة بمقدار فراغه
   Widget _content(BuildContext context, {double? edge}) {
     final onBack = screen.onBack;
+    final isBelow = _isNameBelow(context);
+    final name = Semantics(
+      header: true,
+      label: screen.heading == null ? null : screen.title,
+      explicitChildNodes: screen.heading != null,
+      child: screen.heading ?? _Name(screen.title, screen.subtitle),
+    );
     return Ground(
       isBlue: true,
       child: SafeArea(
@@ -46,17 +61,11 @@ class ScreenHeader extends StatelessWidget {
                 spacing: edge == null ? 4 : 12,
                 children: [
                   if (onBack != null) HeaderAction(LucideIcons.arrowRight, 'رجوع', onBack),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      label: screen.heading == null ? null : screen.title,
-                      explicitChildNodes: screen.heading != null,
-                      child: screen.heading ?? _Name(screen.title, screen.subtitle),
-                    ),
-                  ),
+                  isBelow ? const Spacer() : Expanded(child: name),
                   ...screen.actions,
                 ],
               ),
+              if (isBelow) name,
               if (screen.below case final below?)
                 // بعرض المحتوى تحته
                 Padding(

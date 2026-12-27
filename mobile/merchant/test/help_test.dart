@@ -204,12 +204,17 @@ void main() {
     expect(find.text('عندنا طلب مفتوح عن هذا، وهو أمامك'), findsOneWidget);
   });
 
-  testWidgets('شحنة لم نستلمها: لا بلاغ عنها', (tester) async {
+  testWidgets('شحنة لم نستلمها: لا بلاغ عنها، ويكتب عنها من ليس له أن يعدّلها', (tester) async {
     final server = FakeServer({
-      'GET /me': (_) => customerService(),
-      'GET /shipments/260000001': (_) => shipmentFile(),
+      'GET /me': (_) =>
+          me(job: 'customer_service', powers: const ['changes.request', 'tickets.open']),
+      'GET /shipments/260000001': (_) => {...shipmentFile(), 'mayEdit': false},
     });
     await open(tester, server);
+    await tap(tester, 'مريم حسن');
+    expect(find.text('اكتب طلبك عنها'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tap(tester, 'المساعدة');
     await tap(tester, 'شحنة');
     await tap(tester, 'مريم حسن');

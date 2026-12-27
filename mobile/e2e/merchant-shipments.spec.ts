@@ -35,7 +35,7 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
   await manager.tap(/سارة جبار/);
   await manager.sees("الحركات ورقم الشحنة");
   await manager.shot("order");
-  await manager.tap("الحركات ورقم الشحنة");
+  await manager.tap(/^الحركات/);
   await manager.sees("حركات الشحنة");
   await manager.shot("order-moves");
   await manager.back();
@@ -65,7 +65,7 @@ test("زبونة تعرفها المنظومة: يمتلئ عنوانها بضغ
   await clerk.sees("التالي: المبلغ");
   await clerk.shot("customer-filled");
   await clerk.back();
-  await clerk.page.keyboard.press("Backspace");
+  await clerk.tap("امسح رقماً");
   await clerk.typesOnPad("2");
   await clerk.sees("زبون مسجل عندنا");
   await clerk.tap("استعمل عنوانه");
