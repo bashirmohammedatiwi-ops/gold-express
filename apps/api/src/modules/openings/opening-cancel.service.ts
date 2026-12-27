@@ -19,6 +19,7 @@ import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import { closeCase } from "../cases/case-file.ts";
 import { relieve } from "../charges/charge-debt.ts";
+import { holdCourier } from "../courier-days/duty.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import type { OpeningRecord } from "./opening-rows.ts";
 import {
@@ -88,7 +89,7 @@ const isCaseOf = ({ id }: OpeningRecord) =>
     sql`${cases.shipmentId} in (select shipment_id from moved_shipments where opening_id = ${id})`,
   );
 
-/** بالترتيب نفسه في كل مكان: الشحنات، ثم مال التجار، ثم القضايا، ثم الفرع، فلا يُضاف له شيء ونحن نفحص */
+/** بالترتيب نفسه في كل مكان: الشحنات، ثم المندوبون، ثم مال التجار، ثم القضايا، ثم الفرع، فلا يُضاف له شيء ونحن نفحص */
 async function lockAll(tx: Tx, opening: Approved): Promise<number[]> {
   await tx
     .select({ id: shipments.id })
@@ -96,6 +97,8 @@ async function lockAll(tx: Tx, opening: Approved): Promise<number[]> {
     .where(isFromIt(opening))
     .orderBy(asc(shipments.id))
     .for("update");
+  // إقفال المندوب يقرأ عمولته ويدفعها نقداً، فلا يمشي مع إلغائها
+  for (const { id } of await staffOf(tx, opening)) await holdCourier(tx, id);
   const owed = await tx
     .selectDistinct({ id: merchantDues.merchantId })
     .from(merchantDues)
@@ -111,6 +114,15 @@ async function lockAll(tx: Tx, opening: Approved): Promise<number[]> {
   await tx.select().from(branches).where(eq(branches.id, opening.branchId)).for("update");
   return owed.map(({ id }) => id);
 }
+
+/** من دخلت له بالدفعة ذمة أو عمولة أو دين */
+const staffOf = async (tx: Tx, opening: Approved) =>
+  (
+    await tx.execute<{ id: string }>(sql`select distinct a.user_id as id from ledger_entries e
+      join ledger_lines l on l.entry_id = e.id and l.at = e.at
+      join accounts a on a.id = l.account_id
+      where ${isEntryOf(opening)} and a.user_id is not null order by 1`)
+  ).rows;
 
 async function reverseMoney(tx: Tx, opening: Approved, actor: Actor, reason: string) {
   await tx.execute(sql`

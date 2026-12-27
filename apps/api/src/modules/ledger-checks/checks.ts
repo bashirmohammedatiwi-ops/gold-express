@@ -40,6 +40,9 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
     sql`select courier_id as owner, sum(cash) as amount from merchant_dues
       where cash_at is null and void_at is null group by courier_id`,
   ),
+  commissions: sql`
+    select ${OWNER} as label, 0 as expected, a.balance as actual
+    from accounts a where a.kind = 'courier_commission' and a.balance > 0`,
   merchant_dues: explained(
     "merchant_due",
     sql`a.merchant_id`,

@@ -1,6 +1,6 @@
 /** نقل فرع يعمل على الجديد منذ مدة: نقده القديم في درج وحده، والرجوع عنه لا يوقفه عمله الجديد */
 import { randomUUID } from "node:crypto";
-import type { OldCash } from "@dahab/shared";
+import { notesOf, type OldCash } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { putInBox } from "../../../test/money.ts";
 import { createNight, LINE, type Night, SHOPS } from "../../../test/opening-night.ts";
@@ -115,16 +115,22 @@ describe("يعمل بالنظامين", () => {
     expect(await failures()).toEqual([]);
   });
 
-  test("من بدأ دفعة لا يُعلن أنه ترك القديم قبل أن تنتهي", async () => {
-    const id = await n.start();
+  test("لا يترك القديم بضغطة، ومن لم يبقَ له فيه شيء يتركه بدفعة كلها أصفار", async () => {
     const change = async () => {
       const path = `/api/branches/${n.branchId}`;
       const res = await n.b.call(n.b.cookies.admin, "PATCH", path, { stage: "working" });
       return [res.statusCode, res.body];
     };
+    await deliverNew(45_000);
+    expect(await change()).toEqual([422, expect.stringContaining("بدفعة نقل")]);
+    const id = await n.start();
     expect(await change()).toEqual([422, expect.stringContaining("دفعة نقل لم تنتهِ")]);
     await n.b.must(n.b.cookies.admin, "DELETE", `/api/openings/${id}`);
-    expect(await change()).toEqual([200, expect.anything()]);
+
+    await n.open({ dues: [] });
+    expect(await stage()).toBe("working");
+    expect(await dueOf("101")).toBe(40_000);
+    expect(await failures()).toEqual([]);
   });
 });
 
@@ -155,6 +161,59 @@ describe("ما دخل بالدفعة ثم تغيّر يمنع الرجوع", () 
       { kind: "cash_box", branch_id: n.branchId, user_id: n.people.accountant.id, amount: 45_000 },
     ]);
     expect(await cancel(id)).toEqual(refused("مندوب"));
+  });
+
+  /** عمولة قديمة 25,000، ثم سلّم جديدة وأُقفل يومه */
+  const owedCommission = async () => {
+    const id = await n.prepare({});
+    const { id: user } = n.people.courier;
+    const booked = { booked: 0, commission: 25_000, isCourier: true };
+    await n.step("office", id, `counts/${user}/booked`, booked, "PUT");
+    await n.agree(id, { merchants: 200_000, held: 225_000 });
+    await n.sign(id);
+    await n.approve(id);
+    await deliverNew(45_000);
+    await n.b.owner.query("update courier_days set closed_at = now() where courier_id = $1", [
+      user,
+    ]);
+    const count = (cash: number) =>
+      n.b.call(n.cookies.accountant, "POST", `/api/couriers/${user}/cash-counts`, {
+        notes: notesOf(cash),
+      });
+    const commission = () => n.ledgerOf("courier_commission", { user });
+    return { id, count, commission };
+  };
+
+  test("نقد مندوبها يُعدّ الآن وفيه عمولته القديمة", async () => {
+    const { id, count, commission } = await owedCommission();
+    const res = await count(1_000);
+    expect([res.statusCode, res.json().closedAt]).toEqual([200, null]);
+    expect(await cancel(id)).toEqual(refused("يُعدّ الآن نقد مندوب"));
+    await n.b.must(n.cookies.courier, "POST", `/api/cash-closings/${res.json().id}/answer`, {
+      answer: "agreed",
+    });
+    expect(await commission()).toBe(0);
+    expect(await failures()).toEqual([]);
+  });
+
+  test("إقفال مندوبها وإلغاؤها في اللحظة نفسها: لا يأخذ عمولة أُلغيت", async () => {
+    const { id, count, commission } = await owedCommission();
+    const owed = await commission();
+    const [counted, [status]] = await Promise.all([count(45_000 + owed), cancel(id)]);
+    expect(counted.statusCode).toBe(200);
+    if (status === 200) expect(await commission()).toBe(owed + 25_000);
+    else expect(await commission()).toBe(0);
+    expect(await failures()).toEqual([]);
+  });
+
+  test("بلّغ التاجر أن شحنة منها تالفة", async () => {
+    const id = await n.open({ shipments: [{ oldNumber: "C-10", merchant: "101" }] });
+    await n.b.owner.query(
+      `insert into cases (kind, branch_id, shipment_id, merchant_id, value, note)
+       select 'damaged', $1, id, merchant_id, 50000, 'وصلت مكسورة' from shipments where old_number = 'C-10'`,
+      [n.branchId],
+    );
+    expect(await cancel(id)).toEqual(refused("فُتحت قضية على شحنة"));
   });
 
   test("موظف سدد من دين دخل بالدفعة", async () => {

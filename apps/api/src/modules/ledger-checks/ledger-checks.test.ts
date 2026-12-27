@@ -94,6 +94,13 @@ describe("كل بند يكشف خلله وحده أو مع ما يتبعه", () 
       ["one_delivery"],
       "update shipments set status = 'delivered', status_changed_at = now() where status = 'at_warehouse'",
     ],
+    [
+      ["commissions"],
+      `select post_entry('courier_closing', now(), min(branch_id), null, null, null, 'x', null,
+         jsonb_build_array(jsonb_build_object('kind', 'courier_commission', 'user_id', min(id::text), 'amount', 900000),
+           jsonb_build_object('kind', 'bank', 'amount', -900000)))
+       from users where branch_id is not null`,
+    ],
     [["payout_lines"], "update merchant_dues set payout_id = null where payout_id is not null"],
     [
       ["early_pay"],

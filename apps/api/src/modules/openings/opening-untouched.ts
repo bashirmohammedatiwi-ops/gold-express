@@ -55,6 +55,12 @@ export async function assertUntouched(
         and (payout_id is not null or paid_at is not null or void_at is not null))
         then 'طلب تاجر ماله أو استلمه'
       ${opening.stageBefore === "alongside" ? touchedOnly(about) : anyWork(about)}
+      when exists (select 1 from cash_closings where closed_at is null
+          and courier_id in (select user_id from touched))
+        then 'يُعدّ الآن نقد مندوب له في الدفعة ذمة أو عمولة'
+      when exists (select 1 from cases c join moved m on m.id = c.shipment_id
+          where c.created_at > ${since})
+        then 'فُتحت قضية على شحنة من الدفعة'
       when exists (select 1 from opening_moves where opening_id = ${id} and status = 'done')
         then 'أُضيفت شحنة أو صُحح رصيد بعد النقل'
       when exists (select 1 from shipment_changes c join moved m on m.id = c.shipment_id)

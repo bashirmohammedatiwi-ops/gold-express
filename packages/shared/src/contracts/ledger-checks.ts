@@ -5,6 +5,7 @@ export const LEDGER_CHECKS = {
   zero_sum: "مجموع كل القيود صفر",
   account_moves: "رصيد كل حساب مجموع حركاته",
   courier_cash: "ذمة كل مندوب نقد شحناته التي لم تُعدّ",
+  commissions: "لا مندوب أخذ عمولة أكثر مما كسب",
   merchant_dues: "مستحق كل تاجر مجموع شحناته التي لم تُدفع",
   one_delivery: "لكل شحنة مسلّمة قيد قبض واحد",
   payout_lines: "مبلغ كل دفعة مجموع شحناتها",
