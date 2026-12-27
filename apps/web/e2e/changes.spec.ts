@@ -45,7 +45,7 @@ test.describe("المدير والمخزن", () => {
 
   test("يؤكد ما في المخزن، ويرى ما تعذر", async ({ page }) => {
     await page.goto("/store");
-    await expect(page.getByText(/ينتظر تأكيدك|تنتظر تأكيدك/)).toBeVisible();
+    await expect(page.getByText(/ينتظر تأكيدك|بانتظار تأكيدك/)).toBeVisible();
     await shot(page, "store-changes");
     await page.getByRole("link", { name: "افتحها" }).click();
     const card = page.getByRole("listitem").filter({ hasText: "باب أسود" });
