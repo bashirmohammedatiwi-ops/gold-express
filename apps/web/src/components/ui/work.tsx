@@ -68,7 +68,14 @@ export function Pick({
   return (
     <li>
       {href ? (
-        <Link {...row} href={href} onMouseEnter={onPick} onFocus={onPick}>
+        // ما يُفتح في الصفحة نفسها لا يرفعها إلى أولها
+        <Link
+          {...row}
+          href={href}
+          scroll={!href.startsWith("?")}
+          onMouseEnter={onPick}
+          onFocus={onPick}
+        >
           {content}
         </Link>
       ) : (

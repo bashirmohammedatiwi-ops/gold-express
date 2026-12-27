@@ -11,6 +11,7 @@ import {
 } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BranchFilter, LabelOptions } from "@/components/choices";
@@ -19,19 +20,29 @@ import {
   Button,
   Dot,
   FilterSelect,
+  Headline,
   ListState,
   LoadMore,
   Panel,
   PanelTitle,
+  Pick,
+  Picks,
   Row,
   Rows,
+  Strip,
   Toggle,
+  textLink,
+  WorkColumns,
 } from "@/components/ui";
+import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
-import { caseCountsQuery, casesQuery } from "@/lib/work-queries";
+import { useChosen } from "@/lib/use-chosen";
+import { useIsWide } from "@/lib/use-is-wide";
+import { caseCountsQuery, caseQuery, casesQuery } from "@/lib/work-queries";
 import { openCases, stateOf, toneOf } from "./case-state";
+import { CaseContent } from "./case-work";
 import { ReportDialog } from "./report-dialog";
 
 const EMPTY: Record<CaseView, string> = {
@@ -46,7 +57,7 @@ const EMPTY: Record<CaseView, string> = {
 export function CaseList() {
   const me = useMe();
   const router = useRouter();
-  const [filters, setFilters] = useFilters("view", "branchId", "kind");
+  const [filters, setFilters] = useFilters("view", "branchId", "kind", "id");
   const [reporting, setReporting] = useState(false);
   const { branchId, kind } = filters;
   const counting = useQuery(caseCountsQuery(branchId));
@@ -61,10 +72,44 @@ export function CaseList() {
     placeholderData: keepPreviousData,
   });
   const cases = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const isWide = useIsWide();
+  const chosen = useChosen(
+    filters.id,
+    JSON.stringify(shown),
+    query.isPlaceholderData ? undefined : cases[0]?.id,
+  );
+  const list = (
+    <div className="flex flex-col gap-5">
+      <Panel>
+        {cases.length > 0 && (
+          <Picks label="القضايا">
+            {cases.map((item) => (
+              <Pick
+                key={item.id}
+                tone={toneOf(item)}
+                title={CASE_KIND_LABELS[item.kind]}
+                detail={detailOf(item, view !== "mine")}
+                chosen={isWide && item.id === chosen}
+                href={isWide ? queryString({ ...filters, view, id: item.id }) : `/cases/${item.id}`}
+              />
+            ))}
+          </Picks>
+        )}
+        <ListState query={query} empty={cases.length === 0} emptyText={EMPTY[view]} />
+        <LoadMore query={query} />
+      </Panel>
+      {counts && counts.repeated.length > 0 && (
+        <RepeatedPanel
+          repeated={counts.repeated}
+          hrefOf={(at, repeatedKind) => `/cases?view=${view}&branchId=${at}&kind=${repeatedKind}`}
+        />
+      )}
+    </div>
+  );
   return (
     <Page
       title="القضايا"
-      description={counts && summaryOf(counts)}
+      header={counts && <Totals counts={counts} />}
       download={{ name: "cases", filters: shown }}
       actions={
         can(me, "cases.work") && (
@@ -76,34 +121,36 @@ export function CaseList() {
       }
     >
       <div className="flex flex-wrap gap-2.5">
-        {views.map((code) => (
-          <Toggle key={code} pressed={code === view} onChange={() => setFilters({ view: code })}>
-            {CASE_VIEWS[code]}
-            {code !== "closed" && counts && (
-              <b className="ms-2 tabular-nums">{formatNumber(counts.views[code])}</b>
-            )}
-          </Toggle>
-        ))}
+        <Strip>
+          {views.map((code) => (
+            <Toggle
+              key={code}
+              pressed={code === view}
+              onChange={() => setFilters({ view: code, id: "" })}
+            >
+              {CASE_VIEWS[code]}
+              {code !== "closed" && counts && (
+                <b className="ms-2 tabular-nums">{formatNumber(counts.views[code])}</b>
+              )}
+            </Toggle>
+          ))}
+        </Strip>
         <FilterSelect
           label="النوع"
           value={kind}
-          onChange={(event) => setFilters({ kind: event.target.value })}
+          onChange={(event) => setFilters({ kind: event.target.value, id: "" })}
         >
           <option value="">كل الأنواع</option>
           <LabelOptions labels={CASE_KIND_LABELS} />
         </FilterSelect>
-        <BranchFilter value={branchId} onChange={(id) => setFilters({ branchId: id })} />
+        <BranchFilter value={branchId} onChange={(id) => setFilters({ branchId: id, id: "" })} />
       </div>
-      <Panel className="max-w-4xl">
-        <CaseRows cases={cases} withOwner={view !== "mine"} />
-        <ListState query={query} empty={cases.length === 0} emptyText={EMPTY[view]} />
-        <LoadMore query={query} />
-      </Panel>
-      {counts && counts.repeated.length > 0 && (
-        <RepeatedPanel
-          repeated={counts.repeated}
-          hrefOf={(at, repeatedKind) => `/cases?view=${view}&branchId=${at}&kind=${repeatedKind}`}
-        />
+      {chosen !== undefined && isWide ? (
+        <WorkColumns list={list}>
+          <ChosenCase key={chosen} id={chosen} />
+        </WorkColumns>
+      ) : (
+        list
       )}
       {reporting && (
         <ReportDialog
@@ -115,17 +162,50 @@ export function CaseList() {
   );
 }
 
-function summaryOf({ views, late }: CaseCounts): string {
-  return [
-    `${formatNumber(openCases(views))} مفتوحة`,
-    views.mine > 0 && `منها ${formatNumber(views.mine)} دورك`,
-    late > 0 && `و${formatNumber(late)} تجاوزت مهلتها`,
+const Totals = ({ counts: { views, late } }: { counts: CaseCounts }) => (
+  <Headline
+    value={formatNumber(openCases(views))}
+    label="قضية مفتوحة"
+    figures={[
+      { label: "دورك فيها", value: formatNumber(views.mine) },
+      { label: "تجاوزت مهلتها", value: formatNumber(late), isAlert: late > 0 },
+    ]}
+  />
+);
+
+/** القضية كاملة بجانب القائمة. صفحتها وحدها لمن يريد رابطها */
+function ChosenCase({ id }: { id: number }) {
+  const query = useQuery(caseQuery(id));
+  if (!query.data) {
+    return (
+      <Panel>
+        <ListState query={query} empty={false} emptyText="" />
+      </Panel>
+    );
+  }
+  return (
+    <>
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-xl">{CASE_KIND_LABELS[query.data.kind]}</h2>
+        <Link href={`/cases/${id}`} className={textLink}>
+          القضية {id} وحدها
+        </Link>
+      </div>
+      <CaseContent item={query.data} isBesideList />
+    </>
+  );
+}
+
+const detailOf = (item: Case, withOwner: boolean): string =>
+  [
+    item.branchName ?? "الإدارة العامة",
+    stateOf(item),
+    withOwner && !item.closedAt && item.ownerName,
   ]
     .filter(Boolean)
     .join("، ");
-}
 
-export const CaseRows = ({ cases, withOwner = true }: { cases: Case[]; withOwner?: boolean }) =>
+export const CaseRows = ({ cases }: { cases: Case[] }) =>
   cases.length > 0 && (
     <Rows>
       {cases.map((item) => (
@@ -133,13 +213,7 @@ export const CaseRows = ({ cases, withOwner = true }: { cases: Case[]; withOwner
           key={item.id}
           mark={<Dot tone={toneOf(item)} />}
           title={CASE_KIND_LABELS[item.kind]}
-          detail={[
-            item.branchName ?? "الإدارة العامة",
-            stateOf(item),
-            withOwner && !item.closedAt && item.ownerName,
-          ]
-            .filter(Boolean)
-            .join("، ")}
+          detail={detailOf(item, true)}
           href={`/cases/${item.id}`}
         />
       ))}
@@ -154,7 +228,7 @@ const RepeatedPanel = ({
   repeated: CaseCounts["repeated"];
   hrefOf: (branchId: number, kind: string) => string;
 }) => (
-  <Panel className="max-w-4xl">
+  <Panel>
     <PanelTitle>أين تتكرر؟</PanelTitle>
     <Rows>
       {repeated.map(({ branchId, branchName, kind, count }) => (

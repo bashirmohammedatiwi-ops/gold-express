@@ -10,9 +10,10 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Clock } from "lucide-react";
+import { Beside } from "@/components/beside";
 import { Page } from "@/components/page";
 import { PackedPhotos, PhotoStrip } from "@/components/photo-strip";
-import { ListState, More, Panel, WorkPanel } from "@/components/ui";
+import { ListState, Panel, WorkPanel } from "@/components/ui";
 import { ChargePanel } from "@/features/charges/charge-panel";
 import { CompensationWork } from "@/features/compensations/compensation-work";
 import { CaseReports } from "@/features/couriers/courier-reports";
@@ -30,7 +31,6 @@ const PRESSING: readonly CompensationStep[] = ["approve", "accept", "take_back",
 
 /** قضية واحدة: ما المشكلة وموعدها وما يُفعل الآن. والتفاصيل عند الطلب */
 export function CaseWork({ id }: { id: number }) {
-  const me = useMe();
   const query = useQuery(caseQuery(id));
   const { data: item } = query;
   if (!item) {
@@ -42,6 +42,27 @@ export function CaseWork({ id }: { id: number }) {
       </Page>
     );
   }
+  return (
+    <Page
+      title={CASE_KIND_LABELS[item.kind]}
+      description={`القضية ${item.id}، ${item.branchName ?? "الإدارة العامة"}`}
+      back={BACK}
+      download={{ name: "case", filters: { id } }}
+    >
+      <CaseContent item={item} />
+    </Page>
+  );
+}
+
+/** ما في القضية وما يُفعل فيها، في صفحتها أو بجانب قائمتها */
+export function CaseContent({
+  item,
+  isBesideList = false,
+}: {
+  item: CaseDetail;
+  isBesideList?: boolean;
+}) {
+  const me = useMe();
   const claims = item.compensations.map((compensation) => (
     <CompensationWork key={compensation.id} compensation={compensation} />
   ));
@@ -50,53 +71,71 @@ export function CaseWork({ id }: { id: number }) {
     steps.some((step) => PRESSING.includes(step)),
   );
   return (
-    <Page
-      narrow
-      title={CASE_KIND_LABELS[item.kind]}
-      description={`القضية ${item.id}، ${item.branchName ?? "الإدارة العامة"}`}
-      back={BACK}
-      download={{ name: "case", filters: { id } }}
-    >
+    <>
       {claimFirst && claims}
-      <CasePanel item={item} withGold={!claimFirst && !isAboutOpening(item.kind)} />
+      <CasePanel
+        item={item}
+        withGold={!claimFirst && !isAboutOpening(item.kind)}
+        folds={isBesideList}
+      />
       {isAboutOpening(item.kind) && <CaseOpeningPanel caseId={item.id} />}
       <CaseReports caseId={item.id} />
       {item.shipment && <ShipmentPickupChecks number={item.shipment.number} />}
       {!claimFirst && claims}
       {item.charge && <ChargePanel charge={item.charge} isMine={item.charge.userId === me.id} />}
-    </Page>
+    </>
   );
 }
 
-function CasePanel({ item, withGold }: { item: CaseDetail; withGold: boolean }) {
+function CasePanel({
+  item,
+  withGold,
+  folds,
+}: {
+  item: CaseDetail;
+  withGold: boolean;
+  folds: boolean;
+}) {
   const { ownerName, isMine, closedAt } = item;
   const { main, more, dialog } = useCaseActions(item, withGold);
   const owner = isMine ? "عندك" : ownerName && `عند ${ownerName}`;
   const state = stageLabel(item);
   const where = [owner, state].filter(Boolean).join("، ");
   return (
-    <WorkPanel actions={main} more={more}>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <p className={clsx("flex items-center gap-2 font-semibold", isLate(item) && "text-bad")}>
-          <Clock aria-hidden className="size-4.5" />
-          {stateOf(item)}
-        </p>
-        {!closedAt && <p className="text-muted">{where}</p>}
-      </div>
-      <p className="text-lg wrap-anywhere sm:text-xl">{item.note}</p>
-      <PhotoStrip photos={item.photos} />
-      <PackedPhotos photos={item.packed} />
-      {item.decisionNote && (
-        <p className="wrap-anywhere">
-          <b>القرار:</b> {item.decisionNote}
-        </p>
+    <Beside
+      label="الأدلة وما حدث"
+      folds={folds}
+      details={
+        <>
+          <CaseFacts item={item} />
+          <CaseEvents events={item.events} />
+        </>
+      }
+    >
+      {(folded) => (
+        <WorkPanel actions={main} more={more}>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+            <p
+              className={clsx("flex items-center gap-2 font-semibold", isLate(item) && "text-bad")}
+            >
+              <Clock aria-hidden className="size-4.5" />
+              {stateOf(item)}
+            </p>
+            {!closedAt && <p className="text-muted">{where}</p>}
+          </div>
+          <p className="text-lg wrap-anywhere sm:text-xl">{item.note}</p>
+          <PhotoStrip photos={item.photos} />
+          <PackedPhotos photos={item.packed} />
+          {item.decisionNote && (
+            <p className="wrap-anywhere">
+              <b>القرار:</b> {item.decisionNote}
+            </p>
+          )}
+          {!closedAt && <p className="text-muted">{problemOf(item.kind).guide}</p>}
+          {folded}
+          {dialog}
+        </WorkPanel>
       )}
-      {!closedAt && <p className="text-muted">{problemOf(item.kind).guide}</p>}
-      <More label="الأدلة وما حدث">
-        <CaseFacts item={item} />
-        <CaseEvents events={item.events} />
-      </More>
-      {dialog}
-    </WorkPanel>
+    </Beside>
   );
 }
