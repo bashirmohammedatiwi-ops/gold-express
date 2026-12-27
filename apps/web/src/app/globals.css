@@ -88,6 +88,8 @@
 @layer base {
   body {
     @apply bg-page text-ink text-sm antialiased;
+    /* لا ينزل رقم وحده إلى السطر الأخير */
+    text-wrap: pretty;
   }
   h1,
   h2 {

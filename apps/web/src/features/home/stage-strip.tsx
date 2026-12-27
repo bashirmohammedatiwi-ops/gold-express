@@ -66,26 +66,26 @@ export function StageStrip({
           },
         ]}
       />
-      <ul className="flex gap-1.5 max-lg:flex-col">
+      <ul className="flex gap-1.5 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4">
         {STAGES.map(({ key, status, label, icon: Icon }, index) => {
           return (
             <li
               key={key}
               // الجذر يقرّب الأحجام، فتبقى أصغر مرحلة مقروءة
               style={{ flexGrow: Math.sqrt(now[key]) + Math.sqrt(open) * 0.35 + 1 }}
-              className="min-w-0 basis-0 xl:min-w-fit"
+              className="min-w-0 basis-0 max-lg:min-w-fit xl:min-w-fit"
             >
               <Link
                 href={`/shipments?status=${status}${inPlace}`}
                 className={clsx(
-                  "flex h-full gap-1 px-7 py-3 max-lg:items-center max-lg:justify-between max-lg:rounded-control max-lg:px-4 max-lg:py-2 lg:flex-col lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,1.25rem_100%)]",
+                  "flex h-full flex-col gap-1 px-7 py-3 max-lg:rounded-control max-lg:px-4 max-lg:py-2 lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,1.25rem_100%)]",
                   index === 0 && "lg:[clip-path:polygon(0_0,100%_0,100%_100%,1.25rem_100%)]!",
                   index === 4 &&
                     "lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,0_100%)]!",
                   SHADES[index] ? [SHADES[index], "hover:bg-white/30"] : "bg-gold text-on-gold",
                 )}
               >
-                <span className="flex items-center gap-2 xl:whitespace-nowrap">
+                <span className="flex items-center gap-2 max-lg:whitespace-nowrap xl:whitespace-nowrap">
                   <Icon aria-hidden className="size-4.5 shrink-0" />
                   {label}
                 </span>

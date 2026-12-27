@@ -40,7 +40,8 @@ export function Pick({
   detail?: ReactNode;
   aside?: ReactNode;
   chosen: boolean;
-  onPick: () => void;
+  /** بدونه لا تفاصيل بجانب القائمة، والسطر رابط فقط */
+  onPick?: (() => void) | undefined;
   /** الضغطة تفتح شاشته، ويكفي الوقوف عليه لترى تفاصيله */
   href?: string;
 }) {
@@ -53,7 +54,9 @@ export function Pick({
   };
   const content = (
     <>
-      <Dot tone={tone} />
+      <span className={clsx(chosen && "rounded-full bg-panel p-1")}>
+        <Dot tone={tone} />
+      </span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
         {detail && <span className={clsx("block text-xs", NOTE)}>{detail}</span>}

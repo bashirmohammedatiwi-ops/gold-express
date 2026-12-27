@@ -1,5 +1,6 @@
 import {
   type AgreementCounts,
+  type BranchFilter,
   can,
   type MerchantApprovals,
   type Overview,
@@ -41,6 +42,8 @@ export interface Decision {
   first?: Line[];
   /** أو فلتر قائمة الشحنات التي يفتحها، فتُسأل حين يُختار السطر */
   shipments?: Record<string, string>;
+  /** أو أي الفروع، وتُسأل كذلك */
+  branches?: BranchFilter;
 }
 
 /** ما ينتظر فعلاً من صاحب الشاشة، الأثقل أولاً. كل سطر يفتح مكان الحل */
@@ -73,6 +76,7 @@ function aboutClosing({ unclosed }: Overview): Decision[] {
         : {
             title: `فروع لم تُقفل ${when}: ${formatNumber(count)}`,
             detail: count > first.length ? `${names}، وغيرها` : names,
+            branches: "unclosed",
           }),
       action: "راجعها",
       href: count === 1 ? `/branch-days?branchId=${branch.id}` : "/branches?show=unclosed",
@@ -223,7 +227,9 @@ function aboutTeam({ team, withoutManager }: Overview, branchId: string | number
       title: count === 1 ? `${first.name} بلا مدير` : `فروع بلا مدير: ${formatNumber(count)}`,
       detail: "أضف مديراً حتى يدير موظفيه بنفسه",
       action: "عيّن مديراً",
-      href: count === 1 ? `/users?branchId=${first.id}` : "/branches?show=headless",
+      ...(count === 1
+        ? { href: `/users?branchId=${first.id}` }
+        : { href: "/branches?show=headless", branches: "headless" }),
     });
   }
   if (team.mfaResets > 0) {

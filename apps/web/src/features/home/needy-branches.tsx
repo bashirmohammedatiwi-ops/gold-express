@@ -16,16 +16,21 @@ import {
 } from "@/components/ui";
 import { amountText, formatNumber, pastDay } from "@/lib/format";
 import { branchBoardQuery } from "@/lib/queries";
+import { useIsWide } from "@/lib/use-is-wide";
 import { AttemptSuccess } from "./delivery-figures";
 import type { HomeFilters } from "./stage-strip";
 
 const PAGE_SIZE = 8;
+/** على الهاتف كل فرع بطاقة، والبقية في شاشة الفروع */
+const ON_PHONE = 3;
 
 /** الأكثر حاجة للتدخل أولاً. الترتيب والتقسيم في السيرفر */
 export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFilters }) {
   const [page, setPage] = useState(1);
+  const isWide = useIsWide();
+  const size = isWide ? PAGE_SIZE : ON_PHONE;
   const query = useQuery({
-    ...branchBoardQuery({ regionId, day, page, size: PAGE_SIZE }),
+    ...branchBoardQuery({ regionId, day, page, size }),
     placeholderData: keepPreviousData,
   });
   const { data } = query;
@@ -34,6 +39,9 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
       <PanelTitle aside={<ButtonLink href="/branches">كل الفروع</ButtonLink>}>
         الفروع، الأكثر حاجة للتدخل أولاً
       </PanelTitle>
+      <p className="-mt-1 px-5 pb-3 text-muted">
+        {data && `من لم يُقفل ${pastDay(data.closingDay)}، ثم الأكثر شحنات متأخرة`}
+      </p>
       <ListState query={query} empty={data?.total === 0} emptyText="لا توجد فروع هنا." />
       {data && data.total > 0 && (
         <>
@@ -76,7 +84,7 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
               </tr>
             ))}
           </Table>
-          <Pages page={page} size={PAGE_SIZE} total={data.total} onChange={setPage} />
+          {isWide && <Pages page={page} size={size} total={data.total} onChange={setPage} />}
         </>
       )}
     </Panel>
