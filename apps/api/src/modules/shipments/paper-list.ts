@@ -12,7 +12,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { IS_OPEN, shipmentsInScope } from "../../lib/scope.ts";
 import { summaryFor, toSummary } from "./shipment-view.ts";
 
-type OnPaper = ShipmentSummary & { address: string; group: string };
+type OnPaper = ShipmentSummary & { address: string; group: string; holderId: string | null };
 
 const ROAD = "في الطريق إلينا";
 const STORE = "في المخزن";
@@ -49,7 +49,7 @@ function read(db: Db, actor: Actor, branchId: number, most: number): Promise<OnP
     const rows = await tx
       .select({
         ...summaryFor(actor),
-        address: shipments.address,
+        ...{ address: shipments.address, holderId: shipments.holderUserId },
         isComing: sql<boolean>`${shipments.status} = 'in_transit'
           and ${shipments.nextBranchId} = ${branchId}`,
         isLeaving: sql<boolean>`${shipments.status} = 'in_transit'
@@ -62,9 +62,9 @@ function read(db: Db, actor: Actor, branchId: number, most: number): Promise<OnP
       .limit(most);
     return rows
       .filter(({ isLeaving }) => !isLeaving)
-      .map(({ address, isComing, isLeaving: _, ...row }) => {
+      .map(({ address, holderId, isComing, isLeaving: _, ...row }) => {
         const summary = toSummary(actor, row);
-        return { ...summary, address, group: isComing ? ROAD : groupOf(summary) };
+        return { ...summary, address, holderId, group: isComing ? ROAD : groupOf(summary) };
       });
   });
 }
@@ -72,6 +72,13 @@ function read(db: Db, actor: Actor, branchId: number, most: number): Promise<OnP
 function groupOf({ holderType, holderName }: ShipmentSummary): string {
   if (holderType === "merchant") return AT_MERCHANTS;
   return holderType === "courier" ? `مع ${holderName ?? "مندوب لم يعد في النظام"}` : STORE;
+}
+
+/** مندوبان لهما الاسم نفسه: لكل منهما ورقته */
+function papersOf(title: string, list: OnPaper[]) {
+  if (orderOf(title) !== 1) return [sheet(title, COLUMNS, list)];
+  const papers = [...Map.groupBy(list, ({ holderId }) => holderId).values()];
+  return papers.map((one, i) => sheet(i === 0 ? title : `${title} (${i + 1})`, COLUMNS, one));
 }
 
 export function paperListExport(app: App, exporter: Exporter, db: Db): void {
@@ -84,10 +91,9 @@ export function paperListExport(app: App, exporter: Exporter, db: Db): void {
     filters: ({ branchId }) => [["الفرع", named("branch", branchId)]],
     read: async (actor, { branchId }, maxRows) => {
       const rows = await read(db, actor, branchId, maxRows + 1);
-      const groups = Map.groupBy(rows, ({ group }) => group);
-      const sheets = [...groups]
+      const sheets = [...Map.groupBy(rows, ({ group }) => group)]
         .sort(([a], [b]) => orderOf(a) - orderOf(b) || a.localeCompare(b, "ar"))
-        .map(([title, list]) => sheet(title, COLUMNS, list));
+        .flatMap(([title, list]) => papersOf(title, list));
       return {
         title: "قائمة الورق",
         sheets: sheets.length > 0 ? sheets : [sheet(STORE, COLUMNS, [])],

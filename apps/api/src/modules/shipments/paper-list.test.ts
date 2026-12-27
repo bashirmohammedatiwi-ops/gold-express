@@ -56,3 +56,21 @@ test("المخزن، ثم كل مندوب وحده، ثم ما في الطريق
   // فرع غيره: لا شيء، ولو كتب رقمه
   expect(Object.values(await listOf(b.cookies.mosulManager, b.najaf.id)).flat()).toEqual([]);
 });
+
+test("مندوبان لهما الاسم نفسه: لكل منهما ورقته", async () => {
+  const [one, other] = [await b.stored(), await b.stored()];
+  for (const [number, person] of [
+    [one, b.people.courier],
+    [other, b.people.courier2],
+  ] as const) {
+    await b.owner.query(
+      `update shipments set status = 'out_for_delivery', holder_type = 'courier',
+         holder_user_id = $2, holder_name = 'علي حسن' where number = $1`,
+      [number, person.id],
+    );
+  }
+  const list = await listOf(b.cookies.manager, b.basra.id);
+  expect([list["مع علي حسن"], list["مع علي حسن (2)"]].flat().toSorted()).toEqual(
+    [one, other].toSorted(),
+  );
+});
