@@ -24,7 +24,7 @@ import { SetupFiles } from "../../lib/tables/setup-file.ts";
 import { zoneName } from "../areas/areas.service.ts";
 import { branchName } from "../organization/branches.service.ts";
 import { receivePrices } from "./price-file.ts";
-import { hasNotice, listedFee, lockPriceList } from "./price-notice.ts";
+import { endedFee, hasNotice, listedFee, lockPriceList } from "./price-notice.ts";
 import {
   decideRequest,
   describePrice,
@@ -185,7 +185,8 @@ export class PricesService {
     };
     const { effectiveFrom } = price;
     const label = await this.#listName(tx, target.priceListId);
-    const before = await listedFee(tx, target, effectiveFrom);
+    const before =
+      (await listedFee(tx, target, effectiveFrom)) ?? (await endedFee(tx, target, effectiveFrom));
     const row = onlyRow(await tx.insert(prices).values(price).returning());
     const after = await listedFee(tx, target, effectiveFrom);
     const raises = before !== null && after !== null && after > before;

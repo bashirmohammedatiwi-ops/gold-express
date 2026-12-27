@@ -1,7 +1,8 @@
 /** الإشعار قبل الرفع: هل يرفع هذا التغيير سعراً يدفعه تاجر، اليوم أو قبل نهاية مدة الإشعار؟ */
 import { PRICE_NOTICE_DAYS } from "@dahab/shared";
-import { sql } from "drizzle-orm";
-import { onlyRow, type Tx } from "../../db/client.ts";
+import { and, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { prices } from "../../db/schema/index.ts";
 
 const DAY_MS = 86_400_000;
 export const hasNotice = (startsAt: Date): boolean =>
@@ -36,6 +37,30 @@ export async function listedFee(
   return fee === null ? null : Number(fee);
 }
 
+/** آخر ما دُفع لوجهة انتهى سعرها. إنهاء السعر ثم وضع أعلى منه رفعٌ يحتاج الإشعار نفسه */
+export async function endedFee(
+  tx: Tx,
+  target: Parameters<typeof listedFee>[1],
+  at: Date,
+): Promise<number | null> {
+  const ends = await tx
+    .selectDistinct({ at: prices.effectiveFrom })
+    .from(prices)
+    .where(
+      and(
+        ...[eq(prices.isCenter, target.isCenter), isNull(prices.fee)],
+        sql`${prices.governorate} = ${target.governorate}`,
+        lte(prices.effectiveFrom, at),
+      ),
+    )
+    .orderBy(desc(prices.effectiveFrom));
+  for (const end of ends) {
+    const fee = await listedFee(tx, target, new Date(end.at.getTime() - 1));
+    if (fee !== null) return fee;
+  }
+  return null;
+}
+
 /** من أين تخرج شحنات التاجر وبأي قائمة */
 interface Sender {
   merchantId: number;
@@ -60,8 +85,26 @@ export async function raisesFees(tx: Tx, before: Sender, after: Sender): Promise
   return onlyRow(rows).raised;
 }
 
+/** ما حُسب من قبل في المعاملة نفسها، والأسعار لا تتغير فيها */
+export type ZoneFees = Map<string, Map<string, number>>;
+
 /** ما يدفعه كل مرسل لمنطقة، الآن وعند كل تغير قريب. من لا اتفاق له يدفع كغيره على قائمته ومن فرعه، فيُحسب مرة واحدة */
-export async function feesTo(tx: Tx, areaId: number): Promise<Map<string, number>> {
+export async function feesTo(
+  tx: Tx,
+  { id, governorate, isCenter }: { id: number; governorate: string; isCenter: boolean },
+  known: ZoneFees,
+): Promise<Map<string, number>> {
+  const { rows: own } = await elevated(tx, () =>
+    tx.execute<{ priced: boolean }>(
+      sql`select exists (select 1 from agreement_rates where area_id = ${id}) as priced`,
+    ),
+  );
+  // منطقة لها سعر في اتفاق تُحسب وحدها. غيرها بسعر موقعها
+  const zone = onlyRow(own).priced
+    ? `${id} ${governorate} ${isCenter}`
+    : `${governorate} ${isCenter}`;
+  const before = known.get(zone);
+  if (before) return before;
   const { rows } = await tx.execute<{ sender: string; fee: string }>(sql`
     with senders as (
       select distinct case when d.has_deal then m.id end as merchant,
@@ -78,6 +121,8 @@ export async function feesTo(tx: Tx, areaId: number): Promise<Map<string, number
         as sender, p.fee
     from senders
     cross join price_moments(${IN_NOTICE}, null, null) t (at)
-    cross join lateral price_for(merchant, store, list, origin, ${areaId}::int, t.at) p`);
-  return new Map(rows.map(({ sender, fee }) => [sender, Number(fee)]));
+    cross join lateral price_for(merchant, store, list, origin, ${id}::int, t.at) p`);
+  const fees = new Map(rows.map(({ sender, fee }) => [sender, Number(fee)]));
+  known.set(zone, fees);
+  return fees;
 }

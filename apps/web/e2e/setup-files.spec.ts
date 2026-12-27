@@ -42,27 +42,29 @@ test.describe("الإدارة العامة", () => {
     await dialog.getByLabel("تسري من").fill("2099-01-01");
     await dialog.getByRole("button", { name: "افحصه من جديد بالتاريخ الجديد" }).click();
     await expect(dialog.getByRole("button", { name: "احفظ الملف" })).toBeVisible();
+    await expect(dialog.getByLabel("الأسعار قبل الملف وبعده")).toContainText(/ثم.*90,000/);
     await shot(page, "setup-prices");
   });
 
   test("تشغّل قسماً اختيارياً في فرع واحد بعد أن تؤكد ما يسبقه", async ({ page }) => {
     await page.goto("/settings/modules");
-    await expect(page.getByText("بطاقة الزبون عند كتابة الهاتف")).toBeVisible();
+    const card = page.locator("section", { hasText: "بطاقة الزبون عند كتابة الهاتف" });
+    await expect(card).toBeVisible();
     await shot(page, "modules");
-    const off = page.getByRole("button", { name: "أطفئه في الشركة" });
+    const off = card.getByRole("button", { name: "أطفئه في الشركة" });
     if (await off.isVisible()) await off.click();
-    await page.getByRole("button", { name: "جرّبه في فرع" }).click();
+    await card.getByRole("button", { name: "جرّبه في فرع" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("الفرع").selectOption({ label: "فرع كربلاء" });
     await expect(dialog.getByRole("button", { name: "شغّله" })).toBeHidden();
     await dialog.getByLabel("تم كل ما سبق").check();
     await shot(page, "module-on");
     await dialog.getByRole("button", { name: "شغّله" }).click();
-    await expect(page.getByText("يعمل فيه وحده")).toBeVisible();
+    await expect(card.getByText("يعمل فيه وحده")).toBeVisible();
     // كما كان، فالتجربة تعمل به
-    await page.getByRole("button", { name: "شغّله للشركة كلها" }).click();
+    await card.getByRole("button", { name: "شغّله للشركة كلها" }).click();
     await dialog.getByLabel("تم كل ما سبق").check();
     await dialog.getByRole("button", { name: "شغّله" }).click();
-    await expect(page.getByText("يعمل في الشركة كلها")).toBeVisible();
+    await expect(card.getByText("يعمل في الشركة كلها")).toBeVisible();
   });
 });

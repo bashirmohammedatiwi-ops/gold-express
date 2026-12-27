@@ -80,6 +80,71 @@ test("رفع السعر بلا إشعار يُرفض من الملف كما يُ
   expect((await prices()).filter(({ governorate }) => governorate === "basra")).toHaveLength(2);
 });
 
+test("كل سعر يتغير يظهر قديمه وجديده، والأكبر فرقاً أولاً", async () => {
+  const rows = [
+    ["البصرة", CENTER, "", "4500"],
+    ["النجف", "أطراف المحافظة", "", "500"],
+    ["البصرة", CENTER, "النجف", "4000"],
+  ];
+  const { fees } = await put("prices", rows);
+  expect(fees[0]).toEqual({
+    line: 4,
+    place: "البصرة، مركز المحافظة، من النجف",
+    ...{ before: 5000, after: 4000 },
+  });
+  expect(fees[1]).toMatchObject({ line: 2, before: 5000, after: 4500 });
+  expect(fees[2]).toMatchObject({ line: 3, before: null, after: 500 });
+});
+
+test("إنهاء السعر ثم سعر أعلى منه رفعٌ يحتاج الإشعار", async () => {
+  await put("areas", [["ميسان", "حي المعلمين", CENTER, "البصرة", ""]], "save=true");
+  const price = (fee: string) => put("prices", [["ميسان", CENTER, "", fee]], "save=true");
+  expect(await price("5000")).toMatchObject({ isSaved: true });
+  expect(await price("ينتهي السعر")).toMatchObject({ isSaved: true });
+  expect((await price("9000")).problems[0]?.problem).toMatch(/إشعار التجار/);
+  expect(await price("4500")).toMatchObject({ isSaved: true, added: 1 });
+});
+
+test("الأجرة غير المفهومة تُرفض بالعربية", async () => {
+  const { problems } = await put("prices", [
+    ["ميسان", CENTER, "", ""],
+    ["واسط", CENTER, "", "6000.5"],
+  ]);
+  expect(problems.map(({ problem }) => problem)).toEqual([
+    "الأجرة (د.ع): فارغ",
+    "الأجرة (د.ع): لم نفهم «6000.5»",
+  ]);
+});
+
+test("الحالة الفارغة تُبقي المنطقة المتوقفة متوقفة", async () => {
+  const stopped = ["النجف", "حي متوقف", CENTER, "النجف"];
+  await put("areas", [[...stopped, ON]], "save=true");
+  await put("areas", [[...stopped, "متوقفة"]], "save=true");
+  expect(await put("areas", [[...stopped, ""]], "save=true")).toMatchObject({ same: 1 });
+  expect((await areas()).find(({ name }) => name === "حي متوقف")?.isActive).toBe(false);
+});
+
+test("تغيير موقع منطقة لا يوقف شحنة تُسجل إليها، وملفان معاً يُحفظان", async () => {
+  const [area] = await areas();
+  await w.owner.query("begin");
+  await w.owner.query("select id from areas where id = $1 for key share", [area?.id]);
+  const moved = put("areas", [["البصرة", "العشار", "أطراف المحافظة", "البصرة", ""]]);
+  const outcome = await Promise.race([
+    moved,
+    new Promise((done) => setTimeout(done, 5000, "waits")),
+  ]);
+  await w.owner.query("rollback");
+  expect(outcome).not.toBe("waits");
+
+  const names = Array.from({ length: 20 }, (_, i) => `حي معاً ${i}`);
+  const rows = names.map((name) => ["النجف", name, CENTER, "النجف", ON]);
+  const both = await Promise.all([
+    put("areas", rows, "save=true"),
+    put("areas", rows.toReversed(), "save=true"),
+  ]);
+  expect(both.map(({ added }) => added).toSorted()).toEqual([0, 20]);
+});
+
 test("سعر جديد، وسعر من فرع واحد، وسعر ينتهي", async () => {
   const rows = [
     ["النجف", CENTER, "", "4000"],

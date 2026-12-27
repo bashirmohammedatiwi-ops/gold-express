@@ -45,7 +45,11 @@ const FILES = {
       isActive: column(
         "الحالة",
         AREA_STATES.active,
-        either([AREA_STATES.active, ""], [AREA_STATES.stopped]),
+        // null: تبقى كما هي، والجديدة نوصل لها
+        z.union([
+          z.literal("").transform(() => null),
+          either([AREA_STATES.active], [AREA_STATES.stopped]),
+        ]),
       ),
     },
   },
@@ -67,7 +71,11 @@ const FILES = {
       fee: column(
         "الأجرة (د.ع)",
         "5000",
-        z.union([z.literal(PRICE_ENDS).transform(() => null), positive]),
+        z.string().transform((written, ctx) => {
+          if (placeKey(written) === placeKey(PRICE_ENDS)) return null;
+          const fee = positive.safeParse(written);
+          return fee.success ? fee.data : problem(ctx, fee.error.issues[0]?.message ?? "غير واضح");
+        }),
       ),
     },
   },

@@ -16,7 +16,7 @@ import { changes, writeAudit } from "../../lib/audit.ts";
 import { invalidField, notFound } from "../../lib/errors.ts";
 import { branchNameOf } from "../../lib/scope.ts";
 import { branchName } from "../organization/branches.service.ts";
-import { feesTo } from "../prices/price-notice.ts";
+import { feesTo, type ZoneFees } from "../prices/price-notice.ts";
 
 /** اسم الموقع كما يظهر في السجل */
 export const zoneName = (isCenter: boolean) =>
@@ -66,8 +66,10 @@ export async function changeArea(
   id: number,
   input: z.output<typeof areaUpdateBody>,
   meta: RequestMeta,
+  fees: ZoneFees = new Map(),
 ): Promise<boolean> {
-  const [before] = await tx.select().from(areas).where(eq(areas.id, id)).for("update");
+  // قفل لا يوقف شحنة تُسجل إلى هذه المنطقة الآن
+  const [before] = await tx.select().from(areas).where(eq(areas.id, id)).for("no key update");
   if (!before) throw notFound("المنطقة");
   const next = { ...before, ...input };
   const diff = changes(
@@ -76,9 +78,9 @@ export async function changeArea(
   );
   if (!diff) return false;
   const movesZone = next.governorate !== before.governorate || next.isCenter !== before.isCenter;
-  const was = movesZone ? await feesTo(tx, id) : new Map<string, number>();
+  const was = movesZone ? await feesTo(tx, before, fees) : new Map<string, number>();
   await tx.update(areas).set(input).where(eq(areas.id, id));
-  if (movesZone) assertNoRaise(was, await feesTo(tx, id));
+  if (movesZone) assertNoRaise(was, await feesTo(tx, next, fees));
   await writeAudit(tx, meta, {
     actor,
     action: "area.updated",

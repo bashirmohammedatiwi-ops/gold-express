@@ -1,11 +1,17 @@
 "use client";
 
-import { counted, SETUP_FILE_LABELS, type SetupFileKind, type SetupResult } from "@dahab/shared";
+import {
+  counted,
+  type FeeChange,
+  SETUP_FILE_LABELS,
+  type SetupFileKind,
+  type SetupResult,
+} from "@dahab/shared";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { api, queryString } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
-import { formatNumber } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 import { FilePick } from "./file-pick";
 import { Button, Dialog, FormError, fieldErrors, Lines, Notice } from "./ui";
@@ -98,6 +104,7 @@ export function SetupFileDialog({
             ) : (
               <>
                 <Counts result={result} />
+                {result.fees.length > 0 && <Fees fees={result.fees} />}
                 {result.waiting > 0 && <Waiting />}
                 {nothing && <Notice tone="neutral">كل ما في الملف موجود عندنا كما هو.</Notice>}
               </>
@@ -129,6 +136,28 @@ const Counts = ({ result: { added, changed, same, waiting } }: { result: SetupRe
     ]}
   />
 );
+
+/** صفر ناقص أو زائد يظهر هنا قبل أن يدفعه أحد */
+const Fees = ({ fees }: { fees: FeeChange[] }) => (
+  <section className="grid gap-2">
+    <h3 className="font-bold">راجع الأسعار، والأكبر فرقاً أولاً</h3>
+    <ul
+      aria-label="الأسعار قبل الملف وبعده"
+      className="max-h-72 divide-y divide-line overflow-y-auto"
+    >
+      {fees.map(({ line, place, before, after }) => (
+        <li key={line} className="flex flex-wrap justify-between gap-x-4 py-2">
+          <span>{place}</span>
+          <span>
+            <span className="text-muted">{feeText(before)} ثم </span>
+            <strong>{feeText(after)}</strong>
+          </span>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+const feeText = (fee: number | null) => (fee === null ? "بلا سعر" : formatMoney(fee));
 
 const Waiting = () => (
   <Notice tone="warn">
