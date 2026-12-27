@@ -70,3 +70,16 @@ test("شحنة من الإنشاء إلى الإلغاء، ورقم الزبون
   await expect(page.getByText("كتبها التاجر مرتين")).toBeVisible();
   await expect(page.getByRole("button", { name: "إلغاء الشحنة" })).toHaveCount(0);
 });
+
+test("البحث أثناء الكتابة: خطأ السيرفر يُقال، والمحاولة الثانية تأتي بالنتائج", async ({ page }) => {
+  await page.goto("/pickups");
+  const failing = "**/api/shipments?q=*";
+  await page.route(failing, (route) => route.fulfill({ status: 500, json: { message: "تعطل" } }));
+  await page.getByLabel("البحث عن شحنة").fill("أزياء ليان النجف");
+  const results = page.getByRole("region", { name: "أول النتائج" });
+  await expect(results.getByRole("alert")).toBeVisible();
+  await page.unroute(failing);
+  await results.getByRole("button", { name: "حاول مرة ثانية" }).click();
+  await expect(results.getByRole("link", { name: /^أزياء ليان النجف/ }).first()).toBeVisible();
+  await expect(results.getByRole("link", { name: "افتحها" })).toBeVisible();
+});
