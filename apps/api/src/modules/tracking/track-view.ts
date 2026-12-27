@@ -13,6 +13,7 @@ import {
   TRACK_TRIES,
   type Tracking,
   trackState,
+  trackSteps,
   type Workplace,
 } from "@dahab/shared";
 import { and, eq, sql } from "drizzle-orm";
@@ -53,15 +54,24 @@ export async function viewTracked(
   const isPutOff = row.postponedTo !== null && row.postponedTo > today;
   const mayChoose = comesOn !== null && askedDay === null;
   const isHere = isDelivered(row.status);
+  const { status, direction, originBranchId, destinationBranchId } = row;
+  const facts = {
+    ...{ status, direction, isMissing, returnDecided: row.returnDecidedAt !== null },
+    isUnmoved: await wasUnmoved(tx, row),
+  };
   return {
     number: row.number,
     isTest: false,
     shopName: row.storeName ?? row.merchantName,
     ...trackState({
-      ...{ status: row.status, direction: row.direction, isMissing, comesOn, today },
-      returnDecided: row.returnDecidedAt !== null,
-      isUnmoved: await wasUnmoved(tx, row),
+      ...facts,
+      ...{ comesOn, today },
       hasFailed: row.attemptFailedAt !== null && row.failureReason !== null,
+    }),
+    steps: trackSteps({
+      ...facts,
+      crossesBranches: originBranchId !== destinationBranchId,
+      hasArrived: row.currentBranchId === destinationBranchId,
     }),
     comesOn,
     hours: comesOn ? { from: rules.opensAt, to: rules.closesAt } : null,

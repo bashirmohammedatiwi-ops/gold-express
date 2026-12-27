@@ -13,7 +13,7 @@ import { DigitsField } from "./digits-field";
 import { PhoneLink } from "./phone-link";
 import { savedKeys, saveKey } from "./report-keys";
 import { isLinkStopped, Stopped } from "./stopped";
-import { TrackFrame } from "./track-frame";
+import { TrackFrame, TrackPaper } from "./track-frame";
 import { type TrackProps, useStep, useTrackAction } from "./use-tracking";
 
 /** ما المشكلة، وماذا حدث، وآخر هاتفه. زر واحد باسم ما اختاره */
@@ -46,15 +46,7 @@ export function ReportStep({ token, shipment }: TrackProps) {
   const errors = fieldErrors(send.error);
   const chosen = problem && customerProblemOf(problem);
   return (
-    <TrackFrame
-      eyebrow={`طلبك من ${shipment.shopName}`}
-      title="ما المشكلة؟"
-      footer={
-        <Button variant="quiet" size="main" className="w-full" onClick={home}>
-          ارجع إلى شحنتك
-        </Button>
-      }
-    >
+    <TrackPaper title="ما المشكلة؟" description={`طلبك من ${shipment.shopName}`}>
       {shipment.isStopped || isLinkStopped(send.error) ? (
         <Stopped what="البلاغ" phone={shipment.helpPhone} />
       ) : (
@@ -65,7 +57,7 @@ export function ReportStep({ token, shipment }: TrackProps) {
             send.mutate({ digits, text: text || null });
           }}
         >
-          <fieldset className="card divide-y divide-line px-4.5">
+          <fieldset className="flex flex-col gap-2.5">
             <legend className="sr-only">المشكلة</legend>
             {shipment.problems.map((kind) => (
               <Problem key={kind} kind={kind} isChosen={kind === problem} onChoose={setProblem} />
@@ -83,14 +75,14 @@ export function ReportStep({ token, shipment }: TrackProps) {
               <DigitsField error={errors.digits} />
               <p className="text-sm text-muted">لا نطلب منك رمزاً أو مبلغاً في رسالة أو مكالمة.</p>
               <FormError error={send.error} />
-              <Button type="submit" size="main" busy={send.isPending}>
+              <Button type="submit" variant="gold" size="main" busy={send.isPending}>
                 أرسل: {chosen.label}
               </Button>
             </>
           )}
         </form>
       )}
-    </TrackFrame>
+    </TrackPaper>
   );
 }
 
@@ -98,10 +90,10 @@ export function ReportStep({ token, shipment }: TrackProps) {
 function Added({ shipment, onHome }: { shipment: Tracking; onHome: () => void }) {
   return (
     <TrackFrame
-      eyebrow={`طلبك من ${shipment.shopName}`}
+      shopName={shipment.shopName}
       title="وصلنا ما كتبته"
       footer={
-        <Button size="main" className="w-full" onClick={onHome}>
+        <Button variant="gold" size="main" onClick={onHome}>
           ارجع إلى شحنتك
         </Button>
       }
@@ -125,18 +117,18 @@ function Problem({
 }) {
   const { label, hint } = customerProblemOf(kind);
   return (
-    <label className="flex min-h-16 cursor-pointer items-center gap-3 py-3">
+    <label className="relative flex min-h-15 cursor-pointer items-center gap-3 rounded-panel border-2 border-transparent bg-sand px-4 py-2.5 leading-snug has-checked:border-brand has-checked:bg-brand-tint has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-link">
+      <span className="flex-1">
+        <b className="block font-semibold">{label}</b>
+        {hint && <span className="block text-xs text-muted">{hint}</span>}
+      </span>
       <input
         type="radio"
         name="problem"
         checked={isChosen}
         onChange={() => onChoose(kind)}
-        className="size-5 shrink-0 accent-link"
+        className="me-1 size-3.5 shrink-0 rotate-45 appearance-none rounded-[3px] border-2 border-control-line outline-none checked:border-gold checked:bg-gold"
       />
-      <span>
-        <b className="block">{label}</b>
-        {hint && <span className="block text-sm text-muted">{hint}</span>}
-      </span>
     </label>
   );
 }

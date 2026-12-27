@@ -1,5 +1,9 @@
 import {
+  BETWEEN_BRANCHES,
   type Direction,
+  JOURNEY_STEPS,
+  journeyStep,
+  LAST_STEP,
   type ShipmentEvent,
   type ShipmentSummary,
   STATUS_LABELS,
@@ -9,34 +13,17 @@ import clsx from "clsx";
 import { Badge, type Tone } from "@/components/ui";
 import { formatMoment } from "@/lib/format";
 
-const STEPS = ["الاستلام", "المخزن", "بين الفروع", "التوصيل", "التسليم"] as const;
-
 type Position = Pick<
   ShipmentSummary,
   "status" | "direction" | "originBranchName" | "destinationBranchName" | "currentBranchName"
 >;
 
-const STEP_OF: Record<Status, number> = {
-  new: 0,
-  picked_up: 0,
-  at_warehouse: 1,
-  in_transit: 2,
-  out_for_delivery: 3,
-  delivered: 4,
-  partially_delivered: 4,
-  returned: 0,
-  lost: 0,
-  cancelled: 0,
-};
-
-/** الخطوة الحالية. في مخزن فرع الوجهة تكون قد عبرت مرحلة النقل */
 function stepOf(s: Position): number {
-  const arrived =
-    s.status === "at_warehouse" &&
+  const hasArrived =
     s.direction === "forward" &&
     s.currentBranchName === s.destinationBranchName &&
     s.currentBranchName !== s.originBranchName;
-  return arrived ? 2 : STEP_OF[s.status];
+  return journeyStep(s.status, hasArrived);
 }
 
 const TONES: Record<Status, Tone> = {
@@ -65,16 +52,14 @@ export function StatusBadge({ status, direction }: { status: Status; direction: 
 /** skipped: مرّت من فوقها بلا أن تحدث، كشحنة لا تغادر فرعها */
 type Mark = "skipped" | "done" | "current" | "next" | "delivered" | "returning";
 
-const BETWEEN_BRANCHES = 2;
-
 function marksOf(s: Position, hasMoved = s.originBranchName !== s.destinationBranchName): Mark[] {
   const at = stepOf(s);
-  if (s.status === "lost" || s.status === "cancelled") return STEPS.map(() => "next");
-  return STEPS.map((_, step) => {
+  if (s.status === "lost" || s.status === "cancelled") return JOURNEY_STEPS.map(() => "next");
+  return JOURNEY_STEPS.map((_, step) => {
     if (step > at) return "next";
     if (step === BETWEEN_BRANCHES && step < at && !hasMoved) return "skipped";
     if (step < at) return s.direction === "return" ? "returning" : "done";
-    if (at === 4) return "delivered";
+    if (at === LAST_STEP) return "delivered";
     return s.direction === "return" ? "returning" : "current";
   });
 }
@@ -101,7 +86,7 @@ function Line({ marks, big }: { marks: Mark[]; big: boolean }) {
   return (
     <>
       {marks.map((mark, step) => (
-        <span key={STEPS[step]} className="contents">
+        <span key={JOURNEY_STEPS[step]} className="contents">
           {step > 0 && (
             <span
               className={clsx(
@@ -146,14 +131,14 @@ export function JourneyFull({ shipment, events }: { shipment: Position; events: 
   ];
   return (
     <ol className="grid grid-cols-5 [--journey-done:#fff] [--journey-next:rgb(255_255_255/0.45)]">
-      {STEPS.map((label, step) => {
+      {JOURNEY_STEPS.map((label, step) => {
         const mark = marks[step] ?? "next";
         const event = mark === "next" ? undefined : happened[step];
         return (
           <li key={label} aria-current={step === stepOf(shipment) ? "step" : undefined}>
             <div aria-hidden className="mb-4 flex h-6 items-center">
               <Diamond mark={mark} big />
-              {step < STEPS.length - 1 && (
+              {step < JOURNEY_STEPS.length - 1 && (
                 <span
                   className={clsx(
                     "mx-1 h-0.5 flex-1",

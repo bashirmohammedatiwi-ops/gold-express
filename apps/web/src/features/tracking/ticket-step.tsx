@@ -4,47 +4,52 @@ import {
   type TrackReport,
   type TrackStepBody,
 } from "@dahab/shared";
+import { Check } from "lucide-react";
 import { useState } from "react";
-import { Button, FormError, fieldErrors, TextArea } from "@/components/ui";
+import { Button, FormError, fieldErrors, Notice, Stamp, TextArea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
-import { TrackFrame } from "./track-frame";
+import { Center, TrackFrame, TrackPaper } from "./track-frame";
 import { type TrackProps, useStep, useTrackAction } from "./use-tracking";
 
 type Ticket = TrackReport;
 
-/** بلاغه: رقمه وموعد ردنا وما نفعله، ثم ما كُتب فيه، وما يقدر يفعله */
-export function TicketStep({ token, ticket }: TrackProps & { ticket: Ticket }) {
+/** بلاغه: أول ما يصل نطمئنه، وبعدها يقرأ ما كُتب فيه ويرد */
+export function TicketStep({ token, shipment, ticket }: TrackProps & { ticket: Ticket }) {
   const { home } = useStep();
-  const isNew = ticket.lines.length === 1 && !ticket.isOver;
-  return (
-    <TrackFrame
-      eyebrow={`${ticket.title}، بلاغ رقم ${formatNumber(ticket.id).replaceAll(",", "")}`}
-      title={isNew ? "وصل بلاغك" : ticket.status}
-      below={
-        (ticket.replyBy || ticket.isLate) && (
-          <p className="text-xl font-bold">
-            {ticket.replyBy
-              ? `نرد عليك قبل ${formatMoment(ticket.replyBy)}`
-              : "تأخرنا عن موعدنا، والإدارة تتابع بلاغك"}
-          </p>
-        )
-      }
-      footer={
-        <Button variant="quiet" size="main" className="w-full" onClick={home}>
-          ارجع إلى شحنتك
-        </Button>
-      }
-    >
-      {ticket.next && (
-        <section className="card p-4.5">
-          <h2 className="text-lg">ما سنفعله</h2>
-          <p>{ticket.next}</p>
+  const number = `بلاغ رقم ${formatNumber(ticket.id).replaceAll(",", "")}`;
+  const promise = ticket.replyBy
+    ? `نرد عليك قبل ${formatMoment(ticket.replyBy)}`
+    : ticket.isLate && "تأخرنا عن موعدنا، والإدارة تتابع بلاغك";
+  const isNew = ticket.lines.length === 1 && !ticket.isOver && ticket.next !== null;
+  if (isNew) {
+    return (
+      <TrackFrame
+        shopName={shipment.shopName}
+        title="وصل بلاغك"
+        below={[number, promise].filter(Boolean).join("، ")}
+        footer={
+          <Button variant="gold" size="main" onClick={home}>
+            ارجع إلى شحنتك
+          </Button>
+        }
+      >
+        <Center mark={<Stamp icon={Check} isGood />} title="لا تحتاج أن تفعل شيئاً">
+          {ticket.next}
+        </Center>
+        <section className="rounded-panel bg-panel p-4.5 shadow-ticket">
+          <Answer token={token} ticket={ticket} />
         </section>
-      )}
+      </TrackFrame>
+    );
+  }
+  return (
+    <TrackPaper title={ticket.status} description={`${ticket.title}، ${number}`}>
+      {promise && <Notice tone={ticket.isLate ? "warn" : "brand"}>{promise}</Notice>}
+      {ticket.next && <p>{ticket.next}</p>}
       <Lines ticket={ticket} />
       <Answer token={token} ticket={ticket} />
-    </TrackFrame>
+    </TrackPaper>
   );
 }
 

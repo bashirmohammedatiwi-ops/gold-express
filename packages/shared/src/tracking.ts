@@ -1,5 +1,6 @@
 /** صفحة الزبون من رابط شحنته: ماذا يقرأ في كل حال، وعمّ يبلّغ. مشكلة جديدة سطر هنا وحده */
 import { formatDate } from "./format.ts";
+import { BETWEEN_BRANCHES, JOURNEY_STEPS, journeyStep } from "./journey.ts";
 import type { CaseKind } from "./problems.ts";
 import type { Direction, Status } from "./shipment.ts";
 import { DELIVERED_STATUSES } from "./shipment.ts";
@@ -20,6 +21,33 @@ export interface TrackFacts {
   comesOn: string | null;
   today: string;
 }
+/** ما يحتاجه خط خطواتها */
+export type TrackPlace = Pick<
+  TrackFacts,
+  "status" | "direction" | "returnDecided" | "isUnmoved" | "isMissing"
+> & {
+  /** تُسلَّم من فرع غير الذي استلمها */
+  crossesBranches: boolean;
+  /** وصلت مخزن فرع وجهتها */
+  hasArrived: boolean;
+};
+export interface TrackStep {
+  label: string;
+  state: "done" | "now" | "next";
+}
+
+/** null لما توقف طريقه أو انعكس: الخط يقول إلى أين تتقدم، وهذه لا تتقدم */
+export function trackSteps(s: TrackPlace): TrackStep[] | null {
+  const isStopped = s.isUnmoved || s.isMissing || ["lost", "cancelled"].includes(s.status);
+  const isDone = isDelivered(s.status);
+  if (isStopped || (!isDone && (s.direction === "return" || s.returnDecided))) return null;
+  const at = journeyStep(s.status, s.crossesBranches && s.hasArrived);
+  return JOURNEY_STEPS.map((label, step) => ({
+    label,
+    state: step < at ? ("done" as const) : step === at ? ("now" as const) : ("next" as const),
+  })).filter((_, step) => s.crossesBranches || step !== BETWEEN_BRANCHES);
+}
+
 export interface TrackState {
   title: string;
   note: string | null;

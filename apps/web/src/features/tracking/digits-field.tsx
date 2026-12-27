@@ -1,12 +1,16 @@
 import { TextField } from "@/components/ui";
 
 /** يؤكد أن من يكتب هو صاحب الهاتف الذي طُلبت به */
+export const LAST_DIGITS = {
+  name: "digits",
+  label: "آخر 4 أرقام من هاتفك",
+  hint: "الهاتف الذي طلبت به الشحنة",
+};
+
 export const DigitsField = ({ error }: { error: string | undefined }) => (
   <TextField
-    label="آخر 4 أرقام من هاتفك"
-    hint="الهاتف الذي طلبت به الشحنة"
+    {...LAST_DIGITS}
     error={error}
-    name="digits"
     required
     dir="ltr"
     inputMode="numeric"

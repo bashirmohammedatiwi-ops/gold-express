@@ -1,5 +1,4 @@
 import { MapPin } from "lucide-react";
-import { useState } from "react";
 import { Button, FormError, fieldErrors, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useTrackAction } from "./use-tracking";
@@ -26,33 +25,19 @@ const whereAmI = (): Promise<GeolocationPosition> =>
   });
 
 /** موقعه يفتح في خريطة المندوب بدل البحث عن العنوان */
-export function PlaceButton({ token, isSent }: { token: string; isSent: boolean }) {
-  const [isAgain, setAgain] = useState(false);
+export function PlaceButton({ token, onSent }: { token: string; onSent: () => void }) {
   const send = useTrackAction(
     token,
     async () => {
       const { latitude: lat, longitude: lng, accuracy } = (await whereAmI()).coords;
       await api(`/track/${token}/place`, { method: "PUT", body: { lat, lng, accuracy } });
     },
-    () => setAgain(false),
+    onSent,
   );
-  if (isSent && !isAgain) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-panel bg-good-wash px-4.5 py-3 text-good">
-        <b>وصل موقعك للمندوب</b>
-        <button
-          type="button"
-          className="min-h-11 font-bold underline"
-          onClick={() => setAgain(true)}
-        >
-          صحّحه
-        </button>
-      </div>
-    );
-  }
   const refused = Object.values(fieldErrors(send.error))[0];
   return (
     <>
+      {refused ? <Notice tone="bad">{refused}</Notice> : <FormError error={send.error} />}
       <Button
         variant="gold"
         size="main"
@@ -62,7 +47,6 @@ export function PlaceButton({ token, isSent }: { token: string; isSent: boolean 
         <MapPin aria-hidden className="size-5" />
         أرسل موقعي للمندوب
       </Button>
-      {refused ? <Notice tone="bad">{refused}</Notice> : <FormError error={send.error} />}
     </>
   );
 }

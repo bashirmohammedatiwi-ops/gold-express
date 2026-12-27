@@ -53,6 +53,10 @@ export const trackingSchema = z.object({
   shopName: z.string(),
   title: z.string(),
   note: z.string().nullable(),
+  /** أين وصل في طريقه. null إذا توقف أو رجع */
+  steps: z
+    .array(z.object({ label: z.string(), state: z.enum(["done", "now", "next"]) }))
+    .nullable(),
   /** اليوم الذي نصل فيه. null إذا لم يُحدد */
   comesOn: z.iso.date().nullable(),
   /** ساعات التوصيل في ذلك اليوم */

@@ -1,8 +1,9 @@
-import { trackDay } from "@dahab/shared";
-import { FileText, PackageOpen } from "lucide-react";
-import { Button, Notice } from "@/components/ui";
+import { type Tracking, trackDay } from "@dahab/shared";
+import { Bike, CalendarClock, Check, Clock, Download, PackageOpen } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { StepsLine } from "@/components/steps-line";
+import { Button, Notice, Ticket } from "@/components/ui";
 import { formatMoment, formatNumber, isoDate } from "@/lib/format";
-import { DayChoice } from "./day-choice";
 import { PhoneLink } from "./phone-link";
 import { PlaceButton } from "./place-button";
 import { TicketList } from "./ticket-list";
@@ -11,127 +12,190 @@ import { type TrackProps, useStep } from "./use-tracking";
 
 /** أين طلبه، ومتى يصل، وكم يجهّز. وما يقدر يفعله الآن فقط */
 export function TrackHome({ token, shipment }: TrackProps) {
-  const { open } = useStep();
-  const { shopName, title, hours, note, deliveredAt, courier, askedDay } = shipment;
-  const wasDelivered = deliveredAt !== null;
+  const [isFixingPlace, setFixingPlace] = useState(false);
+  const { hours, note, deliveredAt, askedDay } = shipment;
+  const wasSent = shipment.place === "sent" && !isFixingPlace;
   return (
     <TrackFrame
-      eyebrow={`طلبك من ${shopName}`}
-      title={title}
+      shopName={shipment.shopName}
+      title={shipment.title}
       below={
         <>
           {hours && (
-            <p className="text-xl font-bold">
+            <p>
               بين {hourText(hours.from)} و{hourText(hours.to)}
             </p>
           )}
-          {deliveredAt && <p className="text-xl font-bold">{formatMoment(deliveredAt)}</p>}
-          {note && <p className="pt-1">{note}</p>}
+          {deliveredAt && <p>{formatMoment(deliveredAt)}</p>}
+          {note && <p>{note}</p>}
         </>
       }
       isFooterPinned
       footer={
-        shipment.problems.length > 0 &&
-        !wasDelivered && (
-          <Button variant="quiet" size="main" className="w-full" onClick={() => open("report")}>
-            عندي مشكلة
-          </Button>
+        deliveredAt ? (
+          <AfterDelivery shipment={shipment} />
+        ) : (
+          <OnTheWay shipment={shipment}>
+            {shipment.place && !wasSent && (
+              <PlaceButton token={token} onSent={() => setFixingPlace(false)} />
+            )}
+          </OnTheWay>
         )
       }
     >
       {shipment.isTest && <Notice tone="warn">شحنة تجربة من مبرمج المتجر. لا تُسلَّم.</Notice>}
-      <Amount
-        amount={shipment.amount}
-        wasDelivered={wasDelivered}
-        isWaiting={shipment.place !== null}
-      />
-      {shipment.mayOpen !== null && (
-        <p className="card flex items-center gap-3 p-4.5 font-bold">
-          <PackageOpen aria-hidden className="size-6 shrink-0" />
-          {shipment.mayOpen ? "تقدر تفتح الطرد قبل الدفع" : "الطرد لا يُفتح قبل الدفع"}
-        </p>
-      )}
-      {courier && (
-        <div className="card flex flex-wrap items-center justify-between gap-3 p-4.5">
-          <p className="flex-1 basis-32">
-            <b className="block">{courier.name}، مندوبك</b>
-            <span className="text-sm text-muted">رقمه يظهر اليوم فقط</span>
-          </p>
-          <PhoneLink phone={courier.phone}>اتصل</PhoneLink>
+      {wasSent && (
+        <div className="flex items-center gap-2.5 rounded-control bg-good-wash ps-4 text-good">
+          <Check aria-hidden className="size-5.5 shrink-0" />
+          <span className="flex-1 py-3">وصل موقعك للمندوب</span>
+          <button
+            type="button"
+            className="min-h-12 px-4 font-semibold"
+            onClick={() => setFixingPlace(true)}
+          >
+            صحّحه
+          </button>
         </div>
       )}
-      {shipment.place && <PlaceButton token={token} isSent={shipment.place === "sent"} />}
-      {askedDay && <Notice tone="brand">طلبت {trackDay(askedDay)}. نؤكده لك هنا بعد قليل.</Notice>}
-      {shipment.days.length > 0 && (
-        <DayChoice token={token} days={shipment.days} isToday={shipment.comesOn === isoDate()} />
+      {askedDay && (
+        <p className="flex items-center gap-2.5 rounded-control bg-gold-wash px-4 py-3 text-gold-text">
+          <Clock aria-hidden className="size-5.5 shrink-0" />
+          طلبت {trackDay(askedDay)}. نؤكده لك هنا بعد قليل.
+        </p>
       )}
-      {shipment.hasReceipt && (
-        <Button variant="secondary" size="main" onClick={() => open("receipt")}>
-          <FileText aria-hidden className="size-5" />
-          نزّل إيصال التسليم
-        </Button>
-      )}
+      <Parcel shipment={shipment} />
       <TicketList reports={shipment.reports} />
-      {wasDelivered && shipment.problems.length > 0 && <AfterDelivery onReport={open} />}
-      <p className="pt-2 text-center text-sm text-muted">
+      <p className="mt-auto pt-2 text-center text-sm text-on-brand-muted">
         رقم الشحنة <bdi dir="ltr">{shipment.number}</bdi>
       </p>
     </TrackFrame>
   );
 }
 
-function Amount({
-  amount,
-  wasDelivered,
-  isWaiting,
-}: {
-  amount: number;
-  wasDelivered: boolean;
-  isWaiting: boolean;
-}) {
+/** وصله: أين هو ومن يحمله، وفي الكعب كم يجهّز */
+function Parcel({ shipment }: { shipment: Tracking }) {
+  const { steps, courier, deliveredAt, place, mayOpen } = shipment;
   // الراجعة والملغاة لا مبلغ فيها يهمه
-  if (!isWaiting && !wasDelivered) return null;
+  const hasAmount = place !== null || deliveredAt !== null;
+  if (!steps && !courier && !hasAmount) return null;
+  return (
+    <Ticket
+      isOnBlue
+      stub={
+        hasAmount && (
+          <>
+            <Amount amount={shipment.amount} wasDelivered={deliveredAt !== null} />
+            {mayOpen !== null && <Opening isAllowed={mayOpen} />}
+          </>
+        )
+      }
+    >
+      {(steps || courier) && (
+        <div className="flex flex-col gap-5">
+          {steps && <StepsLine label="أين وصل" steps={steps} isDone={deliveredAt !== null} />}
+          {courier && (
+            <div className="flex items-center gap-3">
+              <span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-brand-tint text-link">
+                <Bike aria-hidden className="size-7" />
+              </span>
+              <p className="min-w-0 flex-1">
+                <b className="block text-lg leading-snug">{courier.name}</b>
+                <span className="block text-xs text-muted">مندوبك، ورقمه يظهر اليوم فقط</span>
+              </p>
+              <PhoneLink phone={courier.phone} isIcon>
+                اتصل بالمندوب
+              </PhoneLink>
+            </div>
+          )}
+        </div>
+      )}
+    </Ticket>
+  );
+}
+
+function Amount({ amount, wasDelivered }: { amount: number; wasDelivered: boolean }) {
   if (amount === 0) {
     return (
-      <p className="py-1 text-lg font-bold">
+      <p className="text-lg font-bold">
         {wasDelivered ? "لم يكن عليك مبلغ" : "مدفوع مسبقاً، لا تدفع شيئاً للمندوب"}
       </p>
     );
   }
   return (
     <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-      <span className="text-lg">{wasDelivered ? "المبلغ الذي دفعته" : "جهّز نقداً"}</span>
-      <b className="figure text-[2.125rem] leading-tight">{formatNumber(amount)}</b>
+      <span className="text-muted">{wasDelivered ? "دفعت" : "جهّز نقداً"}</span>
+      <b className="figure text-[min(2.75rem,13vw)] leading-tight">{formatNumber(amount)}</b>
     </p>
   );
 }
 
-function AfterDelivery({ onReport }: { onReport: (query: string) => void }) {
+const Opening = ({ isAllowed }: { isAllowed: boolean }) => (
+  <p className={`flex items-center gap-2 font-semibold ${isAllowed ? "text-good" : "text-muted"}`}>
+    <PackageOpen aria-hidden className="size-6 shrink-0" />
+    {isAllowed ? "تقدر تفتح الطرد قبل الدفع" : "الطرد لا يُفتح قبل الدفع"}
+  </p>
+);
+
+/** زران متجاوران، وبخط كبير واحد تحت الآخر */
+const PAIR = "grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5";
+
+/** ما ينتظره منا أولاً وبالذهبي: موقعه، وبعده موعده */
+function OnTheWay({ shipment, children }: { shipment: Tracking; children: ReactNode }) {
+  const { open } = useStep();
+  const mayMove = shipment.days.length > 0;
+  const mayReport = shipment.problems.length > 0;
+  if (!children && !mayMove && !mayReport) return null;
+  const move = mayMove && (
+    <Button
+      variant={children || shipment.place === "sent" ? "secondary" : "gold"}
+      size="main"
+      onClick={() => open("days")}
+    >
+      {!children && <CalendarClock aria-hidden className="size-5" />}
+      {shipment.comesOn === isoDate() ? "اليوم لا يناسبني" : "غيّر الموعد"}
+    </Button>
+  );
+  const isPair = children && mayMove && mayReport;
   return (
-    <section className="card flex flex-col gap-3 p-4.5">
-      <div>
-        <h2 className="text-lg">لم تصلك، أو فيها مشكلة؟</h2>
-        <p className="text-muted">أخبرنا الآن، ونرد عليك هنا.</p>
+    <>
+      {children}
+      <div className={isPair ? PAIR : "flex flex-col gap-2.5"}>
+        {move}
+        {mayReport && (
+          <Button
+            variant={isPair ? "secondary" : "outline"}
+            size="main"
+            onClick={() => open("report")}
+          >
+            عندي مشكلة
+          </Button>
+        )}
       </div>
-      <div className="grid grid-cols-2 gap-2.5">
-        <Button
-          variant="secondary"
-          size="main"
-          className="px-2!"
-          onClick={() => onReport("report=not_received")}
-        >
-          لم أستلمها
+    </>
+  );
+}
+
+function AfterDelivery({ shipment }: { shipment: Tracking }) {
+  const { open } = useStep();
+  return (
+    <>
+      {shipment.hasReceipt && (
+        <Button variant="gold" size="main" onClick={() => open("receipt")}>
+          <Download aria-hidden className="size-5" />
+          نزّل إيصال التسليم
         </Button>
-        <Button
-          variant="secondary"
-          size="main"
-          className="px-2!"
-          onClick={() => onReport("report")}
-        >
-          مشكلة أخرى
-        </Button>
-      </div>
-    </section>
+      )}
+      {shipment.problems.length > 0 && (
+        <div className={PAIR}>
+          <Button variant="secondary" size="main" onClick={() => open("report=not_received")}>
+            لم أستلمها
+          </Button>
+          <Button variant="secondary" size="main" onClick={() => open("report")}>
+            مشكلة أخرى
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 

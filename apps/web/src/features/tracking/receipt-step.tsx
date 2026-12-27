@@ -1,11 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
-import { Button, FormError, fieldErrors } from "@/components/ui";
+import { Button, DigitBoxes, FormError, fieldErrors } from "@/components/ui";
 import { downloadFile } from "@/lib/download";
 import { formObject } from "@/lib/form";
-import { DigitsField } from "./digits-field";
+import { LAST_DIGITS } from "./digits-field";
 import { isLinkStopped, Stopped } from "./stopped";
 import { TrackFrame } from "./track-frame";
 import { type TrackProps, useStep } from "./use-tracking";
+
+const FORM = "receipt";
 
 export function ReceiptStep({ token, shipment }: TrackProps) {
   const { home } = useStep();
@@ -15,26 +17,32 @@ export function ReceiptStep({ token, shipment }: TrackProps) {
   const isStopped = shipment.isStopped || isLinkStopped(get.error);
   return (
     <TrackFrame
-      eyebrow={`طلبك من ${shipment.shopName}`}
+      shopName={shipment.shopName}
       title="إيصال التسليم"
+      below="نتأكد أنك أنت"
       footer={
-        <Button variant="quiet" size="main" className="w-full" onClick={home}>
-          ارجع إلى شحنتك
-        </Button>
+        <>
+          {!isStopped && (
+            <Button type="submit" form={FORM} variant="gold" size="main" busy={get.isPending}>
+              نزّل الإيصال
+            </Button>
+          )}
+          <Button variant="secondary" size="main" onClick={home}>
+            رجوع
+          </Button>
+        </>
       }
     >
       {isStopped ? (
         <Stopped what="الإيصال" phone={shipment.helpPhone} />
       ) : (
         <form
-          className="card flex flex-col gap-4 p-4.5"
+          id={FORM}
+          className="flex flex-col gap-4 rounded-panel bg-panel p-4.5 shadow-ticket"
           onSubmit={(event) => get.mutate(formObject(event))}
         >
-          <DigitsField error={fieldErrors(get.error).digits} />
+          <DigitBoxes {...LAST_DIGITS} length={4} error={fieldErrors(get.error).digits} />
           <FormError error={get.error} />
-          <Button type="submit" size="main" busy={get.isPending}>
-            نزّل الإيصال
-          </Button>
           {get.isSuccess && <p className="text-good">نزل الإيصال في هاتفك.</p>}
         </form>
       )}

@@ -41,6 +41,7 @@ export function useStep() {
   const step = useSearchParams();
   return {
     isReporting: step.has("report"),
+    isMovingDay: step.has("days"),
     isReceipt: step.has("receipt"),
     ticketId: Number(step.get("ticket")) || null,
     open: (query: string) => router.push(`${path}?${query}`),

@@ -46,7 +46,7 @@ test("في الطريق: يرى موعده ومبلغه، ويرسل موقعه�
   await expect(phone.getByRole("heading", { name: "أي يوم يناسبك؟" })).toBeVisible();
   await shot(phone, "track-days");
   await phone
-    .getByRole("button", { name: /\d+\/\d+/ })
+    .getByRole("button", { name: /^\S+ \d+ / })
     .first()
     .click();
   await expect(phone.getByRole("heading", { name: "يصلك اليوم" })).toBeHidden();
