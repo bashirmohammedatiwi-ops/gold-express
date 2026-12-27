@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   HandCoins,
   HandHeart,
+  PackageCheck,
   Receipt,
   Scale,
   ShieldAlert,
@@ -25,6 +26,7 @@ import {
   caseCountsQuery,
   casesQuery,
   chargesQuery,
+  companyGoodsQuery,
   compensationsQuery,
   type Filters,
 } from "@/lib/work-queries";
@@ -64,6 +66,22 @@ const LOOKS = {
     detail: "التاجر ينتظر حقه. لا يوافق من اقترحها",
     action: "راجعها",
     href: (at) => `/compensations?view=waiting${at}`,
+  },
+  goods: {
+    icon: PackageCheck,
+    tone: "warn",
+    title: "بضاعة للشركة تنتظر موافقتك",
+    detail: "اقترح الفرع بيعها أو إتلافها",
+    action: "راجعها",
+    href: (at) => `/company-goods?view=deciding${at}`,
+  },
+  idleGoods: {
+    icon: PackageCheck,
+    tone: "warn",
+    title: "بضاعة للشركة بلا قرار منذ شهر",
+    detail: "دفعنا ثمنها، وقيمتها تنقص كلما بقيت",
+    action: "راجعها",
+    href: (at) => `/company-goods?view=stored&late=true${at}`,
   },
   charges: {
     icon: UserX,
@@ -158,6 +176,7 @@ function useAllWaiting(branchId: string | number): Record<Subject, Waiting | nul
   const inBranch: Filters = branchId === "" ? {} : { branchId };
   const isWhole = branchId === "" && me.scope === "company";
   const decidesEarly = isWhole && can(me, "early_pay.decide");
+  const decidesGoods = me.scope === "company" && can(me, "compensations.approve");
   const nights = useQuery({ ...ledgerChecksQuery, enabled: isWhole && can(me, "money.read") });
   const caseCount = useQuery({ ...caseCountsQuery(branchId), enabled: can(me, "cases.work") }).data
     ?.views.mine;
@@ -182,6 +201,18 @@ function useAllWaiting(branchId: string | number): Record<Subject, Waiting | nul
       can(me, "compensations.approve"),
       ({ steps }) => steps.includes("approve"),
       ({ merchantName, amount }) => priced(merchantName, amount),
+    ),
+    goods: useWaiting(
+      companyGoodsQuery({ ...inBranch, view: "deciding" }),
+      decidesGoods,
+      ({ steps }) => steps.includes("approve"),
+      ({ merchantName, cost }) => priced(merchantName, cost),
+    ),
+    idleGoods: useWaiting(
+      companyGoodsQuery({ ...inBranch, view: "stored", late: "true" }),
+      decidesGoods,
+      () => true,
+      ({ merchantName, storeName, branchName }) => [merchantName, storeName ?? branchName],
     ),
     charges: useWaiting(
       chargesQuery({ ...inBranch, view: "deciding" }),

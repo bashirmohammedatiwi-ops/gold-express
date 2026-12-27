@@ -10,10 +10,11 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Clock } from "lucide-react";
+import Link from "next/link";
 import { Beside } from "@/components/beside";
 import { Page } from "@/components/page";
 import { PackedPhotos, PhotoStrip } from "@/components/photo-strip";
-import { ListState, Panel, WorkPanel } from "@/components/ui";
+import { ListState, Panel, textLink, WorkPanel } from "@/components/ui";
 import { ChargePanel } from "@/features/charges/charge-panel";
 import { CompensationWork } from "@/features/compensations/compensation-work";
 import { CaseReports } from "@/features/couriers/courier-reports";
@@ -132,6 +133,11 @@ function CasePanel({
             </p>
           )}
           {!closedAt && <p className="text-muted">{problemOf(item.kind).guide}</p>}
+          {item.goodsId !== null && (
+            <Link href={`/company-goods/${item.goodsId}`} className={textLink}>
+              افتح بضاعتها، صارت للشركة
+            </Link>
+          )}
           {folded}
           {dialog}
         </WorkPanel>

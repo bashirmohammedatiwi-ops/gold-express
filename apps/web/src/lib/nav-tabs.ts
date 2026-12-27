@@ -142,6 +142,17 @@ export const CASE_TABS: readonly Tab[] = [
     needsAny: ["compensations.propose", "compensations.approve", "money.read"],
   },
   {
+    href: "/company-goods",
+    label: "بضاعة الشركة",
+    needsAny: [
+      "compensations.propose",
+      "compensations.approve",
+      "shipments.store",
+      "cash.receive",
+      "money.read",
+    ],
+  },
+  {
     href: "/charges",
     label: "تحميل الموظفين",
     needsAny: ["differences.decide", "cash.receive", "money.read"],

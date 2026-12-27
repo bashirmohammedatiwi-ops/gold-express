@@ -18,6 +18,7 @@ const COMPANY_PAGES = {
   scans: "/scans",
   cases: "/cases",
   compensations: "/compensations",
+  "company-goods": "/company-goods",
   "follow-ups": "/follow-ups",
   "follow-task": "/follow-ups/task",
   tickets: "/tickets",

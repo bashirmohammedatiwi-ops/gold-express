@@ -9,6 +9,8 @@ import type {
   CasePerson,
   Charge,
   ChargeDetail,
+  CompanyGoods,
+  CompanyGoodsFile,
   Compensation,
   CourierDay,
   CourierLeave,
@@ -224,6 +226,14 @@ export const myChargesQuery = queryOptions({
 });
 export const compensationsQuery = (filters: Filters) =>
   listQuery<Compensation>("compensations", filters);
+export const companyGoodsQuery = (filters: Filters) =>
+  listQuery<CompanyGoods>("company-goods", filters);
+export const companyGoodsFileQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["company-goods-file", id],
+    queryFn: () => api<CompanyGoodsFile>(`/company-goods/${id}`),
+    ...LIVE,
+  });
 
 /** وجهة الرحلة والكيس: كل الفروع، لا فروع المستخدم وحدها */
 export const branchNamesQuery = queryOptions({
