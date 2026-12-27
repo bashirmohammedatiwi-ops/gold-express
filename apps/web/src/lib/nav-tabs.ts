@@ -1,5 +1,18 @@
 /** شاشات كل قسم. شاشة جديدة تعني سطراً هنا */
 import type { Permission } from "@dahab/shared";
+import {
+  ArrowRightLeft,
+  Banknote,
+  CalendarCog,
+  ChartColumn,
+  FolderDown,
+  History,
+  type LucideIcon,
+  MapPin,
+  ShieldCheck,
+  TicketPercent,
+  ToggleRight,
+} from "lucide-react";
 
 /** شاشات القسم الواحد. file اسم ملف التنزيل حيث تضعه شاشة القسم لا الشاشة نفسها */
 export interface Tab {
@@ -9,6 +22,9 @@ export interface Tab {
   file?: string;
   /** على الشركة كلها، فلا يراها من نطاقه أضيق */
   isCompanyWide?: true;
+  /** في صفحة القسم التي تعرض شاشاته بطاقات */
+  about?: string;
+  icon?: LucideIcon;
   /** قسم اختياري، تظهر شاشته ما دام يعمل */
   module?: string;
 }
@@ -137,43 +153,83 @@ export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants/approvals", label: "ينتظرون اتصالنا", needsAny: ["merchants.write"] },
 ];
 export const SETTINGS_TABS: readonly Tab[] = [
-  { href: "/settings/prices", label: "الأسعار", needsAny: ["prices.read"], file: "prices" },
+  {
+    href: "/settings/prices",
+    label: "الأسعار",
+    about: "السعر العام وقوائم الأسعار",
+    icon: Banknote,
+    needsAny: ["prices.read"],
+    file: "prices",
+  },
   {
     href: "/settings/price-floors",
     label: "أقل سعر مسموح",
+    about: "ما دونه للإدارة وحدها",
+    icon: TicketPercent,
     needsAny: ["prices.read"],
     file: "price-floors",
   },
-  { href: "/settings/areas", label: "المناطق", needsAny: ["branches.read"], file: "areas" },
+  {
+    href: "/settings/areas",
+    label: "المناطق",
+    about: "كل منطقة، ومن يوصل إليها",
+    icon: MapPin,
+    needsAny: ["branches.read"],
+    file: "areas",
+  },
   {
     href: "/settings/work-rules",
     label: "أرقام العمل والعطل",
+    about: "المهل والحدود وأيام العطل",
+    icon: CalendarCog,
     needsAny: ["branches.read"],
     file: "work-rules",
   },
   {
     href: "/settings/performance",
     label: "قياس أداء الفروع",
+    about: "للمقارنة الداخلية فقط",
+    icon: ChartColumn,
     needsAny: ["prices.read"],
     file: "fee-shares",
   },
   {
     href: "/settings/openings",
     label: "نقل الفروع",
+    about: "من النظام القديم",
+    icon: ArrowRightLeft,
     needsAny: MOVES_BRANCHES,
     isCompanyWide: true,
   },
   {
     href: "/settings/modules",
     label: "الأقسام الاختيارية",
+    about: "ما يعمل منها وما هو مطفأ",
+    icon: ToggleRight,
     needsAny: ["system.manage"],
     isCompanyWide: true,
   },
-  { href: "/settings/roles", label: "الأدوار", needsAny: ["users.read"], file: "roles" },
-  { href: "/settings/audit", label: "سجل التغييرات", needsAny: ["audit.read"], file: "audit" },
+  {
+    href: "/settings/roles",
+    label: "الأدوار",
+    about: "من يفعل ماذا",
+    icon: ShieldCheck,
+    needsAny: ["users.read"],
+    file: "roles",
+  },
+  {
+    href: "/settings/audit",
+    label: "سجل التغييرات",
+    about: "من غيّر ماذا ومتى",
+    icon: History,
+    needsAny: ["audit.read"],
+    file: "audit",
+  },
   {
     href: "/settings/downloads",
     label: "سجل التنزيلات",
+    about: "من نزّل ماذا",
+    icon: FolderDown,
     needsAny: ["audit.read"],
     file: "downloads",
   },

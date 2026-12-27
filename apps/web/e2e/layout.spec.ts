@@ -32,6 +32,9 @@ const COMPANY_PAGES = {
   agreement: "/agreements/1",
   "agreement-new": "/agreements/new",
   users: "/users",
+  "branch-new": "/branches/new",
+  "branch-edit": "/branches/7/edit",
+  settings: "/settings",
   "settings-prices": "/settings/prices",
   "settings-price-floors": "/settings/price-floors",
   "settings-work-rules": "/settings/work-rules",
@@ -103,7 +106,12 @@ async function check(page: Page, name: string, errors: string[]): Promise<void> 
 
 /** pages تُفتح بعنوانها، وlists يُفتح أول صف فيها */
 for (const { user, session, pages, lists } of [
-  { user: "الإدارة", session: ADMIN.session, pages: COMPANY_PAGES, lists: { "/trips": "trip" } },
+  {
+    user: "الإدارة",
+    session: ADMIN.session,
+    pages: COMPANY_PAGES,
+    lists: { "/trips": "trip", "/users": "user" },
+  },
   {
     user: "الفرع",
     session: MANAGER.session,

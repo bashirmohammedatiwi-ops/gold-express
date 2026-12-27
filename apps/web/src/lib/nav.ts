@@ -50,6 +50,8 @@ interface MenuItem {
   needsAny: readonly Permission[];
   /** شاشاته. تظهر تحته في القائمة، وشريطاً على الهاتف */
   tabs?: readonly Tab[];
+  /** له صفحة تعرض شاشاته بطاقات، فيُفتح عليها */
+  hasCards?: true;
   /** شاشات أخرى داخله لا اسم لها في القائمة */
   covers?: readonly string[];
 }
@@ -94,6 +96,7 @@ const settings: MenuItem = {
   icon: SlidersHorizontal,
   needsAny: ["prices.read", "users.read", "audit.read"],
   tabs: SETTINGS_TABS,
+  hasCards: true,
 };
 /** يظهر لفرع لم ينتقل بعد من النظام القديم، ويختفي بعد نقله */
 const moving: MenuItem = {
@@ -279,7 +282,8 @@ export const sectionsOf = (me: Me["user"]): Section[] =>
     const screens = permitted(me, item.tabs ?? []).filter(
       ({ isCompanyWide }) => !isCompanyWide || me.scope === "company",
     );
-    const opensItself = !item.tabs || screens.some(({ href }) => href === item.href);
+    const opensItself =
+      !item.tabs || item.hasCards || screens.some(({ href }) => href === item.href);
     return { ...item, screens, href: opensItself ? item.href : (screens[0]?.href ?? item.href) };
   });
 
