@@ -1,5 +1,6 @@
 /** متجر يرسل من نظامه: فرع يعمل، وتاجر بمفاتيحه */
 import type { NewKey } from "@dahab/shared";
+import { expect, vi } from "vitest";
 import { createBranchWork } from "./branch-work.ts";
 import { createMerchantApp } from "./merchant-app.ts";
 
@@ -45,6 +46,20 @@ export async function createApiWorld() {
       const body = (isJson ? res.json() : null) as T;
       return { status: res.statusCode, headers: res.headers, body, res };
     },
+    /**
+     * الحدث لا يُقرأ وفي السيرفر كتابة أقدم منه لم تنتهِ، ولو في قاعدة أخرى: اختبارات المتصفح
+     * بجانبنا تؤخره لحظة. في العمل يصل في الدورة التالية، وهنا ننتظرها قبل أن نقرأ
+     */
+    settled: () =>
+      vi.waitFor(
+        async () => {
+          const { rows } = await b.owner.query(
+            "select coalesce(max(xact) < pg_snapshot_xmin(pg_current_snapshot()), true) as ok from api_events",
+          );
+          expect(rows[0].ok).toBe(true);
+        },
+        { timeout: 10_000, interval: 20 },
+      ),
     /** طلب صحيح لزبون جديد في كل مرة */
     order(over: object = {}) {
       next += 1;

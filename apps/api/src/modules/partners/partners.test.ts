@@ -67,8 +67,10 @@ const added = async (over: object = {}): Promise<number> => {
 };
 const ship = (forMerchant: number, by = key) =>
   a.call<ApiShipment & ApiErrorBody>("POST", "shipments", a.order(), by, forMerchant);
-const events = async () =>
-  (await a.call<ApiEvents>("GET", "events?limit=100", undefined, key)).body.items;
+const events = async () => {
+  await a.settled();
+  return (await a.call<ApiEvents>("GET", "events?limit=100", undefined, key)).body.items;
+};
 type Owner = Awaited<ReturnType<ApiWorld["app"]["join"]>>;
 const asksOf = async (owner: Owner) => (await owner.must<KeyList>("GET", "keys")).asks;
 const askOld = async () => {

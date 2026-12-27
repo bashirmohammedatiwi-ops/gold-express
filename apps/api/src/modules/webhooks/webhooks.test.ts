@@ -3,7 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { ApiEvent, ApiEvents, ApiShipment, KeyLog, NewKey, Webhook } from "@dahab/shared";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type ApiWorld, createApiWorld } from "../../../test/api-world.ts";
 import type { BranchWork } from "../../../test/branch-work.ts";
 import type { Tx } from "../../db/client.ts";
@@ -33,22 +33,8 @@ const shopServer = http.createServer(async (request, response) => {
 });
 const address = () => `http://localhost:${(shopServer.address() as AddressInfo).port}/hook`;
 
-/**
- * الحدث لا يُقرأ وفي السيرفر كتابة أقدم منه لم تنتهِ، ولو في قاعدة أخرى: اختبارات المتصفح بجانبنا
- * تؤخره لحظة. في العمل يصل في الدورة التالية، وهنا ننتظرها قبل أن نقرأ
- */
-const settled = () =>
-  vi.waitFor(
-    async () => {
-      const { rows } = await b.owner.query(
-        "select coalesce(max(xact) < pg_snapshot_xmin(pg_current_snapshot()), true) as ok from api_events",
-      );
-      expect(rows[0].ok).toBe(true);
-    },
-    { timeout: 10_000, interval: 20 },
-  );
 const send = async () => {
-  await settled();
+  await a.settled();
   await b.app.background.runNow("webhooks");
 };
 const types = () => received.map(({ event }) => event.type);
@@ -63,7 +49,7 @@ const passWait = () =>
 const eventsNow = async (query = "", key = live.secret) =>
   (await a.call<ApiEvents>("GET", `events${query}`, undefined, key)).body;
 const events = async (query?: string, key?: string) => {
-  await settled();
+  await a.settled();
   return eventsNow(query, key);
 };
 
