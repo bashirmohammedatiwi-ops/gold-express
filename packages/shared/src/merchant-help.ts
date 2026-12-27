@@ -14,7 +14,7 @@ interface OwnProblem {
   /** تكفي واحدة منها */
   powers: readonly [MemberPower, ...MemberPower[]];
   /** الشكوى قد تخص شحنة وقد لا تخصها. ومن يسأل عن سطر في حسابه قد لا يرى شحنته */
-  about: "shipment" | "line" | "payout" | "person";
+  about: "shipment" | "line" | "payout" | "person" | "anything";
   /** لا يُفهم الطلب بلا شرح */
   needsText?: true;
   priority?: TicketPriority;
@@ -77,6 +77,14 @@ export const OWN_PROBLEMS = {
     topic: "complaint",
     powers: ["tickets.open"],
     about: "person",
+    needsText: true,
+  },
+  /** طلب تغيير أو سؤال يكتبه بكلامه، وفيه يكمل من لم يرد عليه المساعد */
+  other: {
+    label: "طلب آخر",
+    topic: "other",
+    powers: ["changes.request", "tickets.open", "money.use"],
+    about: "anything",
     needsText: true,
   },
 } as const satisfies Record<string, OwnProblem>;

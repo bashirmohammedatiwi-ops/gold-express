@@ -30,6 +30,7 @@ Object.assign(process.env, {
   PORT: "4100",
   // off: الرمز من تطبيق المصادقة، كما نبدأ قبل اختيار مزود الرسائل
   MESSAGES: process.env.MESSAGES ?? "print",
+  ASSISTANT: "rehearsal",
 });
 await import("../src/cli/seed.ts");
 await import("../src/main.ts");

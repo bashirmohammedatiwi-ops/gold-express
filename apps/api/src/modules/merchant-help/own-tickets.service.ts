@@ -124,7 +124,7 @@ async function sentAs(tx: Tx, member: Member, requestId: string): Promise<number
   return row?.id;
 }
 
-async function assertNotFlooding(tx: Tx, member: Member): Promise<void> {
+export async function assertNotFlooding(tx: Tx, member: Member): Promise<void> {
   const today = and(
     eq(tickets.openedByMember, member.id),
     gt(tickets.openedAt, sql`now() - interval '24 hours'`),

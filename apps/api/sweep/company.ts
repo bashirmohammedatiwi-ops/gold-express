@@ -55,4 +55,5 @@ export const app = await buildApp({
   PHOTOS_DIR: FILES,
   MESSAGES: "off",
   BACKGROUND: false,
+  ASSISTANT: "off" as const,
 });

@@ -7,6 +7,8 @@ import { advancesModule } from "./advances/advances.routes.ts";
 import { agreementsModule } from "./agreements/agreements.routes.ts";
 import { amountsModule } from "./amounts/amounts.routes.ts";
 import { areasModule } from "./areas/areas.routes.ts";
+import { assistantModule } from "./assistant/assistant.routes.ts";
+import { assistantCareModule } from "./assistant/assistant-care.routes.ts";
 import { auditModule } from "./audit/audit.routes.ts";
 import { authModule } from "./auth/auth.routes.ts";
 import { branchAlertsModule } from "./branch-alerts/branch-alerts.routes.ts";
@@ -93,6 +95,8 @@ export const MODULES: readonly Module[] = [
   compensationsModule,
   followUpsModule,
   ticketsModule,
+  assistantCareModule,
+  assistantModule,
   changesModule,
   amountsModule,
   chargesModule,

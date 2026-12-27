@@ -45,6 +45,7 @@ export const app = await buildApp({
   PHOTOS_DIR: join(tmpdir(), "dahab-bench-files"),
   MESSAGES: "off",
   BACKGROUND: false,
+  ASSISTANT: "off" as const,
 });
 
 /** الناس في شبكات كثيرة، وحد الشبكة الواحدة ليس ما نقيسه */

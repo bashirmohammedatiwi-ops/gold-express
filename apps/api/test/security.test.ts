@@ -323,6 +323,7 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
         PHOTOS_DIR: "",
         MESSAGES: "off",
         BACKGROUND: false,
+        ASSISTANT: "off" as const,
       }),
     ).rejects.toThrow(/limited dahab_app account/);
   });

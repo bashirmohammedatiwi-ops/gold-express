@@ -84,6 +84,7 @@ export async function createWorld({ modules, messages = "print" }: WorldOptions 
     PHOTOS_DIR: photosDir,
     MESSAGES: messages,
     BACKGROUND: true,
+    ASSISTANT: "rehearsal" as const,
   };
   const app = await buildApp(config, modules);
   // ما يعمل وحده كل مدة يشغّله الاختبار بـ runNow، فلا يسبقه موعده في منتصف خطوة
@@ -100,7 +101,7 @@ export async function createWorld({ modules, messages = "print" }: WorldOptions 
   await owner.query(
     `truncate regions, branches, users, sessions, recovery_codes, login_throttle, audit_log,
        export_files, issued_documents, official_fees, price_lists, module_switches, work_rules, holidays,
-       merchant_people, phone_codes, rate_counters, customer_privacy
+       merchant_people, phone_codes, rate_counters, customer_privacy, assistant_months
      restart identity cascade`,
   );
   await protect("enable");

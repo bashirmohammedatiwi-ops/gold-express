@@ -59,6 +59,8 @@ export const shipmentChangeSchema = z.object({
   status: z.enum(CHANGE_STATUS_CODES),
   askedAt: z.string(),
   askedByName: z.string(),
+  /** جهزه المساعد الذكي وأكده صاحبه */
+  isByAssistant: z.boolean(),
   merchantName: z.string(),
   recipientName: z.string().nullable(),
   branchName: z.string(),

@@ -6,6 +6,7 @@ import { FileStore } from "../lib/file-store.ts";
 import { addAgreements } from "./demo/agreements.ts";
 import { addAmountScenes } from "./demo/amount-scenes.ts";
 import { addAppScene } from "./demo/app-scene.ts";
+import { addAssistantScenes } from "./demo/assistant-scenes.ts";
 import { addCatalog, addStores } from "./demo/catalog.ts";
 import { addChangeScenes } from "./demo/change-scenes.ts";
 import { addChargeScenes } from "./demo/charge-scenes.ts";
@@ -80,6 +81,7 @@ await addPartnerScene(db, company, agreed);
 await addLinkHistory(db);
 await addReportScene(db, parcels.courier);
 await addCourierScene(db, company, parcels, merchantIds.at(-1) ?? first.id, PASSWORD);
+await addAssistantScenes(db, first.id);
 
 await owner.end();
 await db.close();

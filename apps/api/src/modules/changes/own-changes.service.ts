@@ -46,7 +46,14 @@ export class OwnChangesService {
     return { tail: phone.slice(-2), from: this.#codes.from };
   }
 
-  async ask(member: Member, number: string, body: OwnChangeBody, meta: RequestMeta): Promise<void> {
+  /** byAssistant: جهزه المساعد وأكده صاحبه. طريقه وقواعده كغيره */
+  async ask(
+    member: Member,
+    number: string,
+    body: OwnChangeBody,
+    meta: RequestMeta,
+    { byAssistant = false } = {},
+  ): Promise<void> {
     if (!mayAskChange(member, body.kind)) throw forbidden("ليست لديك صلاحية");
     const proof = await this.#prove(member, number, body.code);
     await this.#db.asMember(member, async (tx) => {
@@ -58,7 +65,7 @@ export class OwnChangesService {
       const before = currentValue(body.kind, row);
       assertNew(body.value, before);
       const { way, why } = await this.#wayOf(tx, row, body, proof !== undefined);
-      const change = { ...wantedOf(body), requestId: body.requestId, before };
+      const change = { ...wantedOf(body), requestId: body.requestId, before, byAssistant };
       const byOwner = proof !== undefined;
       if (way === "staff") {
         const saved = await this.#writer.record(tx, { member }, row, change);

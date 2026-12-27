@@ -107,6 +107,7 @@ export const TICKET_EVENTS = {
   escalated: "تجاوزت مهلتها فانتقلت",
   assigned: "صاحب العمل الآن",
   case_closed: "أُغلقت القضية",
+  assistant: "جواب المساعد",
   silent: "أُغلقت بلا رد من صاحبها",
 } as const;
 export type TicketEventKind = keyof typeof TICKET_EVENTS;

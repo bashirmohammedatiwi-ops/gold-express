@@ -73,6 +73,7 @@ export const OWN_TICKET_LINES = {
   reply: "ردنا",
   ask: "سؤالنا",
   solve: "جوابنا",
+  assistant: "جواب المساعد",
   to_case: "فتحنا قضية لنعرف ما حدث",
   to_follow_up: "وصل الطلب إلى المتابعة",
   case_closed: "انتهت القضية، ونكتب لك النتيجة",

@@ -28,6 +28,7 @@ import {
   saveTicket,
   startLevel,
   type TicketRow,
+  type Who,
 } from "./ticket-file.ts";
 import { canOwn } from "./ticket-rules.ts";
 
@@ -126,7 +127,7 @@ export async function assign(
 }
 
 /** الموضوع الصحيح قد يرفع الأولوية، ولا يخفضها */
-export async function retopic(tx: Tx, actor: Actor, row: TicketRow, topic: TicketRow["topic"]) {
+export async function retopic(tx: Tx, who: Who, row: TicketRow, topic: TicketRow["topic"]) {
   const { label, priority, needsShipment } = topicOf(topic);
   if (needsShipment && row.shipmentId === null) {
     throw invalidField("topic", "هذا الموضوع يحتاج رقم شحنة. سجل تذكرة جديدة برقمها");
@@ -135,20 +136,15 @@ export async function retopic(tx: Tx, actor: Actor, row: TicketRow, topic: Ticke
     topic,
     ...(isAbove(priority, row.priority) && (await raised(tx, row, priority))),
   });
-  await addEvent(tx, row.id, "retopic", actor, label);
+  await addEvent(tx, row.id, "retopic", who, label);
 }
 
-export async function raise(
-  tx: Tx,
-  actor: Actor,
-  row: TicketRow,
-  { priority, note }: Step<"raise">,
-) {
+export async function raise(tx: Tx, who: Who, row: TicketRow, { priority, note }: Step<"raise">) {
   if (!isAbove(priority, row.priority)) {
     throw invalidField("priority", "اختر أولوية أعلى من أولويتها الآن");
   }
   await saveTicket(tx, row.id, await raised(tx, row, priority));
-  await addEvent(tx, row.id, "raise", actor, note);
+  await addEvent(tx, row.id, "raise", who, note);
 }
 
 /** مهلتها أقصر، ولا تبتعد إذا كانت أقرب. والطارئ ينتقل إلى مدير */

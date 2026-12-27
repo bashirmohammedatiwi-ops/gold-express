@@ -145,6 +145,7 @@ function toChange(
     after: isHidden ? null : hidePhone(actor, kind, change.after),
     askedAt: change.askedAt.toISOString(),
     askedByName: change.askedByName,
+    isByAssistant: change.byAssistant,
     holderName: place === "courier" || place === "road" ? holderName : null,
     dueAt: dueAt?.toISOString() ?? null,
     isLate: isWaiting && dueAt !== null && dueAt < new Date(),

@@ -43,6 +43,8 @@ export const shipmentChanges = pgTable(
     addressFailedAt: instant("address_failed_at"),
     /** أكده صاحب الحساب برمز، فلا يتراجع عنه غيره */
     byOwner: boolean("by_owner").notNull().default(false),
+    /** جهزه المساعد الذكي وأكده صاحبه */
+    byAssistant: boolean("by_assistant").notNull().default(false),
     status: text("status", { enum: CHANGE_STATUS_CODES }).notNull(),
     askedAt: createdAt(),
     /** موظف عندنا سجله بعد اتصال. فارغ إذا طلبه موظف التاجر من تطبيقه، أو الزبون من صفحته */

@@ -326,6 +326,28 @@ enum OwnTone {
   static OwnTone of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum AssistantChangeState {
+  proposed('proposed'),
+  sent('sent'),
+  dropped('dropped'),
+  unknown('');
+  const AssistantChangeState(this.code);
+  final String code;
+  static AssistantChangeState of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+enum AssistantScreen {
+  amount('amount', 'تغيير المبلغ'),
+  edit('edit', 'تعديل الشحنة'),
+  problem('problem', 'عندي مشكلة'),
+  money('money', 'مالي'),
+  unknown('', '');
+  const AssistantScreen(this.code, this.label);
+  final String code;
+  final String label;
+  static AssistantScreen of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum PayoutStatus {
   requested('requested', 'أُرسل'),
   reviewed('reviewed', 'قيد الموافقة'),
@@ -436,6 +458,7 @@ enum OwnProblem {
   wrongLine('wrong_line', 'مبلغ الشحنة غير صحيح', [MemberPower.moneyUse], 0, ''),
   payout('payout', 'سؤال عن كشف', [MemberPower.moneyUse], 0, ''),
   person('person', 'شكوى على شخص', [MemberPower.ticketsOpen], 0, ''),
+  other('other', 'طلب آخر', [MemberPower.changesRequest, MemberPower.ticketsOpen, MemberPower.moneyUse], 0, ''),
   unknown('', '', [], 0, '');
   const OwnProblem(this.code, this.label, this.powers, this.photosNeeded, this.photosLabel);
   final String code;
@@ -464,6 +487,7 @@ enum OwnTicketLineKind {
   reply('reply', 'ردنا'),
   ask('ask', 'سؤالنا'),
   solve('solve', 'جوابنا'),
+  assistant('assistant', 'جواب المساعد'),
   toCase('to_case', 'فتحنا قضية لنعرف ما حدث'),
   toFollowUp('to_follow_up', 'وصل الطلب إلى المتابعة'),
   caseClosed('case_closed', 'انتهت القضية، ونكتب لك النتيجة'),
@@ -1294,6 +1318,110 @@ class OwnShipment {
   final List<OwnChangeOption> options;
   final OwnChangeDates dates;
   final OwnAmount amount;
+}
+
+class AssistantChange {
+  const AssistantChange({required this.id, required this.number, required this.recipientName, required this.areaName, required this.kind, required this.before, required this.after, required this.way, required this.why, required this.state, required this.outcome});
+  factory AssistantChange.fromJson(Map<String, dynamic> json) => AssistantChange(
+    id: json['id'] as String,
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    kind: ChangeKind.of(json['kind'] as String),
+    before: json['before'] == null ? null : json['before'] as String,
+    after: json['after'] == null ? null : json['after'] as String,
+    way: ChangeWay.of(json['way'] as String),
+    why: json['why'] == null ? null : json['why'] as String,
+    state: AssistantChangeState.of(json['state'] as String),
+    outcome: json['outcome'] == null ? null : json['outcome'] as String,
+  );
+  final String id;
+  final String number;
+  final String? recipientName;
+  final String? areaName;
+  final ChangeKind kind;
+  final String? before;
+  final String? after;
+  final ChangeWay way;
+  final String? why;
+  final AssistantChangeState state;
+  final String? outcome;
+}
+
+class AssistantParcel {
+  const AssistantParcel({required this.number, required this.recipientName, required this.areaName, required this.title, required this.tone, required this.postponedTo});
+  factory AssistantParcel.fromJson(Map<String, dynamic> json) => AssistantParcel(
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    title: json['title'] as String,
+    tone: OwnTone.of(json['tone'] as String),
+    postponedTo: json['postponedTo'] == null ? null : json['postponedTo'] as String,
+  );
+  final String number;
+  final String? recipientName;
+  final String? areaName;
+  final String title;
+  final OwnTone tone;
+  final String? postponedTo;
+}
+
+class AssistantDoor {
+  const AssistantDoor({required this.screen, required this.number});
+  factory AssistantDoor.fromJson(Map<String, dynamic> json) => AssistantDoor(
+    screen: AssistantScreen.of(json['screen'] as String),
+    number: json['number'] == null ? null : json['number'] as String,
+  );
+  final AssistantScreen screen;
+  final String? number;
+}
+
+class AssistantFact {
+  const AssistantFact({required this.shipment, required this.opens, required this.ticketId});
+  factory AssistantFact.fromJson(Map<String, dynamic> json) => AssistantFact(
+    shipment: json['shipment'] == null ? null : AssistantParcel.fromJson(json['shipment'] as Map<String, dynamic>),
+    opens: json['opens'] == null ? null : AssistantDoor.fromJson(json['opens'] as Map<String, dynamic>),
+    ticketId: json['ticketId'] == null ? null : (json['ticketId'] as num).toInt(),
+  );
+  final AssistantParcel? shipment;
+  final AssistantDoor? opens;
+  final int? ticketId;
+}
+
+class AssistantMessage {
+  const AssistantMessage({required this.id, required this.at, required this.isMine, required this.text, required this.facts, required this.changes});
+  factory AssistantMessage.fromJson(Map<String, dynamic> json) => AssistantMessage(
+    id: (json['id'] as num).toInt(),
+    at: json['at'] as String,
+    isMine: json['isMine'] as bool,
+    text: json['text'] as String,
+    facts: [for (final one in json['facts'] as List<dynamic>) AssistantFact.fromJson(one as Map<String, dynamic>)],
+    changes: [for (final one in json['changes'] as List<dynamic>) AssistantChange.fromJson(one as Map<String, dynamic>)],
+  );
+  final int id;
+  final String at;
+  final bool isMine;
+  final String text;
+  final List<AssistantFact> facts;
+  final List<AssistantChange> changes;
+}
+
+class AssistantChat {
+  const AssistantChat({required this.isReady, required this.messages});
+  factory AssistantChat.fromJson(Map<String, dynamic> json) => AssistantChat(
+    isReady: json['isReady'] as bool,
+    messages: [for (final one in json['messages'] as List<dynamic>) AssistantMessage.fromJson(one as Map<String, dynamic>)],
+  );
+  final bool isReady;
+  final List<AssistantMessage> messages;
+}
+
+class OwnTicketCard {
+  const OwnTicketCard({required this.change});
+  factory OwnTicketCard.fromJson(Map<String, dynamic> json) => OwnTicketCard(
+    change: json['change'] == null ? null : AssistantChange.fromJson(json['change'] as Map<String, dynamic>),
+  );
+  final AssistantChange? change;
 }
 
 class OwnAmountAsk {

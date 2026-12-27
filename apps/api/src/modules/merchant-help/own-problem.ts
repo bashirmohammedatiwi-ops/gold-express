@@ -39,7 +39,7 @@ export async function readReport(tx: Tx, member: Member, body: OwnProblemBody): 
     return { shipment: null, payoutId: await payoutOf(tx, member, body.payoutId), text };
   }
   if (body.number === null) {
-    if (about !== "person") throw invalidField("number", "اختر الشحنة");
+    if (about !== "person" && about !== "anything") throw invalidField("number", "اختر الشحنة");
     return { shipment: null, payoutId: null, text };
   }
   const shipment =
@@ -52,14 +52,14 @@ export async function readReport(tx: Tx, member: Member, body: OwnProblemBody): 
       about === "line" ? "لم يدخل حسابك مبلغ هذه الشحنة بعد" : "لا توجد شحنة بهذا الرقم",
     );
   }
-  if (!isWithUs(shipment.status)) {
+  if (about !== "anything" && !isWithUs(shipment.status)) {
     throw new AppError(409, "not_with_us", "لم نستلم هذه الشحنة، فلا شيء عندنا عنها");
   }
   return { shipment, payoutId: null, text };
 }
 
 /** تُقفل كما في بقية الأقسام، ففتح القضية قد يحجز مستحقها */
-async function visibleShipment(tx: Tx, member: Member, number: string) {
+export async function visibleShipment(tx: Tx, member: Member, number: string) {
   const [seen] = await tx
     .select({ id: shipments.id })
     .from(shipments)
@@ -119,35 +119,55 @@ export async function sameOpen(
   return open?.id;
 }
 
+/** يُنادى بصلاحية النظام. null إذا وصل الطلب نفسه قبلها */
+export async function openTheirs(
+  tx: Tx,
+  member: Member,
+  { shipment, courierId = null, ...about }: TheirRequest,
+): Promise<TicketRow | null> {
+  const merchant = onlyRow(
+    await tx.select().from(merchants).where(eq(merchants.id, member.merchantId)),
+  );
+  const person = courierId ? await findPerson(tx, courierId, undefined) : undefined;
+  return openTicket(tx, {
+    ...about,
+    person,
+    asker: "merchant",
+    channel: "app",
+    isUnnamed: about.topic === "complaint" && !person,
+    subject: {
+      shipmentId: shipment?.id ?? null,
+      merchantId: merchant.id,
+      branchId: merchant.branchId,
+      // صاحب المتجر قد يكون اسمه اسم متجره
+      askerName: [...new Set([member.fullName, merchant.name])].join("، "),
+      phone: member.phone,
+    },
+    openedBy: signerOf(member),
+  });
+}
+interface TheirRequest extends Report {
+  requestId: string;
+  topic: TicketRow["topic"];
+  chosen: TicketRow["priority"] | null;
+  /** من عليه الشكوى */
+  courierId?: string | null;
+}
+
 /** null إذا وصل الطلب نفسه قبلها */
 export async function openFor(
   tx: Tx,
   member: Member,
   { requestId, problem, isCourier }: OwnProblemBody,
-  { shipment, payoutId, text }: Report,
+  report: Report,
 ): Promise<TicketRow | null> {
   const { topic, priority } = ownProblemOf(problem);
+  const { shipment, text } = report;
   return elevated(tx, async () => {
-    const merchant = onlyRow(
-      await tx.select().from(merchants).where(eq(merchants.id, member.merchantId)),
-    );
-    const courierId = isCourier ? shipment?.courierId : null;
-    const person = courierId ? await findPerson(tx, courierId, undefined) : undefined;
-    const opened = await openTicket(tx, {
-      ...{ requestId, topic, text, payoutId, person },
-      asker: "merchant",
-      channel: "app",
-      chosen: priority ?? null,
-      isUnnamed: topic === "complaint" && !person,
-      subject: {
-        shipmentId: shipment?.id ?? null,
-        merchantId: merchant.id,
-        branchId: merchant.branchId,
-        // صاحب المتجر قد يكون اسمه اسم متجره
-        askerName: [...new Set([member.fullName, merchant.name])].join("، "),
-        phone: member.phone,
-      },
-      openedBy: signerOf(member),
+    const opened = await openTheirs(tx, member, {
+      ...report,
+      ...{ requestId, topic, chosen: priority ?? null },
+      courierId: isCourier ? (shipment?.courierId ?? null) : null,
     });
     const { claims } = ownProblemOf(problem);
     if (opened && shipment && claims) {

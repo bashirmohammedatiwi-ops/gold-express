@@ -34,6 +34,9 @@ const schema = z.object({
   BACKGROUND: z.stringbool().default(true),
   /** رموز الدخول إلى تطبيق التاجر. print للتجربة فقط: تُطبع في سجل السيرفر */
   MESSAGES: z.enum(["off", "print"]).default("off"),
+  /** ما يعمل به المساعد الذكي. rehearsal قواعد ثابتة للتدريب، وclaude يحتاج مفتاحه */
+  ASSISTANT: z.enum(["off", "rehearsal", "claude"]).default("off"),
+  ASSISTANT_KEY: z.string().min(1).optional(),
   /** للتجربة فقط: يقبل إرسال الإشعارات إلى http://localhost */
   WEBHOOKS_LOCAL: z.stringbool().default(false),
   /** أقدم نسخة من تطبيقي الهاتف ما زالت مقبولة. ما قبلها يقف حتى يُحدَّث */
@@ -63,6 +66,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (parsed.data.NODE_ENV === "production" && parsed.data.WEBHOOKS_LOCAL) {
     throw new Error("WEBHOOKS_LOCAL lets a merchant's webhook reach our own network");
+  }
+  if (parsed.data.ASSISTANT === "claude" && !parsed.data.ASSISTANT_KEY) {
+    throw new Error("ASSISTANT=claude needs ASSISTANT_KEY");
+  }
+  if (parsed.data.TRAINING && parsed.data.ASSISTANT === "claude") {
+    throw new Error("The training copy never calls a paid provider. Use ASSISTANT=rehearsal");
+  }
+  if (
+    parsed.data.NODE_ENV === "production" &&
+    parsed.data.ASSISTANT === "rehearsal" &&
+    !parsed.data.TRAINING
+  ) {
+    throw new Error(
+      "ASSISTANT=rehearsal answers from fixed rules. Never use it with real merchants",
+    );
   }
   const { SECRETS_KEY, SECRETS_KEY_OLD, ...config } = parsed.data;
   return {

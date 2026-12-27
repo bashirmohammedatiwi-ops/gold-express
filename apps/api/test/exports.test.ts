@@ -120,6 +120,11 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/assistant/settings": "حد وقائمتان في شاشة واحدة، وتغييرها في ملف سجل النشاط",
+  "/api/assistant/reviews": "عينة تُراجع على الشاشة، وفيها كلام ناس لا يخرج في ملف",
+  "/api/tickets/{id}/reading": "رأي المساعد في تذكرة واحدة، وما أُرسل منه في ملف تذكرتها",
+  "/api/merchant-app/assistant/tickets/{id}": "بطاقة تغيير واحدة داخل طلبه، وتظهر في ملف طلباته",
+  "/api/merchant-app/assistant": "محادثته هو، وما نتج عنها في ملف شحناته وطلباته",
   "/api/customer-card/settings": "تسعة أرقام في شاشة واحدة، وتغييرها في ملف سجل النشاط",
   "/api/merchants/{id}/customer-card": "حال البطاقة عند تاجر في سطرين",
   "/api/tickets/{id}/customer-card": "حال زبون واحد، وما طلبه في ملف تذكرته",

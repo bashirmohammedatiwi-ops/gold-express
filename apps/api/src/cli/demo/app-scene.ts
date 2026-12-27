@@ -14,6 +14,10 @@ const SHELF: ParcelLine[] = [
     ...{ name: "وسام نجم", phone: "07705550603", amount: 65_000 },
     ...{ area: "حي الجامعة", address: "قرب محطة الوقود" },
   },
+  {
+    ...{ name: "هدى قاسم", phone: "07705550604", amount: 30_000 },
+    ...{ area: "المركز", address: "مقابل الصيدلية" },
+  },
 ];
 
 export async function addAppScene(parcels: DemoParcels, mine: Sender): Promise<void> {

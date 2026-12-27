@@ -57,6 +57,7 @@ type NewChange = Omit<Wanted, "kind"> & { kind: ChangeKind } & {
   requestId: string;
   before: string | null;
   byOwner?: boolean;
+  byAssistant?: boolean;
 };
 
 export class ChangeWriter {
