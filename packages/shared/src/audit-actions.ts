@@ -28,7 +28,7 @@ export const AUDIT_ACTIONS = {
   "trip.cancelled": "ألغى رحلة",
   "trip.closed": "أغلق رحلة وصلت",
   "courier.setup": "غيّر حمولة مندوب ومناطقه",
-  "courier.pay": "غيّر أجر مندوب",
+  "courier.pay": "غيّر أجر مندوب أو حد نقده",
   "courier.leave_added": "أضاف إجازة مندوب",
   "courier.leave_removed": "ألغى إجازة مندوب",
   "courier.day_closed": "شهد على إقفال يوم مندوب",

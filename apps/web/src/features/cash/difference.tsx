@@ -2,6 +2,7 @@ import type { CashCount } from "@dahab/shared";
 import clsx from "clsx";
 import { Lines } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
+import { oldSystemText } from "./old-system-question";
 
 /** نتيجة العدّ بعد ظهور المطلوب: مطابق، أو مقدار النقص أو الزيادة */
 export function Difference({ amount, note }: { amount: number; note?: string | undefined }) {
@@ -32,9 +33,13 @@ const ORDER = ["العدّ الأول", "العدّ الثاني", "العدّ �
 /** كل عدّ يبقى مكتوباً، فتظهر إعادة العدّ لمن يراجع */
 export const CountLines = ({ counts }: { counts: readonly CashCount[] }) => (
   <Lines
-    items={counts.map(({ total, countedByName, at }, index) => [
-      `${counts.length === 1 ? "العدّ" : (ORDER[index] ?? `العدّ ${index + 1}`)}، ${countedByName}، ${formatMoment(at)}`,
-      formatNumber(total),
+    items={counts.map((count, index) => [
+      [
+        counts.length === 1 ? "العدّ" : (ORDER[index] ?? `العدّ ${index + 1}`),
+        ...[count.countedByName, formatMoment(count.at)],
+        ...[oldSystemText(count) ?? []].flat(),
+      ].join("، "),
+      formatNumber(count.total),
     ])}
   />
 );

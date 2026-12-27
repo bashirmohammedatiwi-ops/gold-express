@@ -1,4 +1,4 @@
-import type { Dispatch } from "@dahab/shared";
+import type { CourierPay, Dispatch } from "@dahab/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
 
@@ -67,6 +67,27 @@ test("الاقتراح لمن يعرف المنطقة ويتسع له، والب
   expect(before).toMatchObject({ counters: { missing: 1 } });
   for (const number of ashar) await w.scan(w.cookies.store, going, number);
   expect((await plan()).total).toBe(2);
+});
+
+test("حد نقد المندوب يخفضه مديره عن حد الفرع ولا يرفعه", async () => {
+  const id = w.people.courier2.id;
+  const url = `/api/couriers/${id}/pay`;
+  const pay = { commission: null, takesAtClosing: true };
+  const { branchCashLimit } = await w.must<CourierPay>(w.cookies.manager, "GET", url);
+  const above = { ...pay, cashLimit: branchCashLimit + 1000 };
+  expect((await w.call(w.cookies.manager, "PUT", url, above)).json().fields).toHaveProperty(
+    "cashLimit",
+  );
+  expect((await w.call(supervisor, "PUT", url, { ...pay, cashLimit: 0 })).statusCode).toBe(403);
+
+  const isFull = async () =>
+    (await plan()).areas.flatMap((area) => area.candidates).find((c) => c.courierId === id)
+      ?.cashFull;
+  expect(await isFull()).toBe(false);
+  await w.must(w.cookies.manager, "PUT", url, { ...pay, cashLimit: 0 });
+  expect(await isFull()).toBe(true);
+  await w.must(w.cookies.manager, "PUT", url, { ...pay, cashLimit: null });
+  expect(await isFull()).toBe(false);
 });
 
 test("لا يوزع على مجاز أو من فرع آخر، ولا ليوم مضى، ولا يوزع إلا المشرف", async () => {

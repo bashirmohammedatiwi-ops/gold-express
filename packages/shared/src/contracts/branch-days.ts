@@ -1,6 +1,6 @@
 /** إقفال يوم الفرع: المندوبون، ثم جرد كل صندوق، ثم اعتماد المدير. اليوم المقفل لا يُفتح */
 import { z } from "zod";
-import { cashCountSchema, DESK_STATES, noteCounts } from "./cash.ts";
+import { cashCountBody, cashCountSchema, DESK_STATES } from "./cash.ts";
 import { id, idText, optionalText, text } from "./fields.ts";
 
 export const boxCheckSchema = z.object({
@@ -21,10 +21,10 @@ export const boxCheckSchema = z.object({
   caseId: id.nullable(),
 });
 export type BoxCheck = z.infer<typeof boxCheckSchema>;
-export const boxCheckBody = z.object({ notes: noteCounts });
+export const boxCheckBody = cashCountBody;
 export const boxCheckAcceptBody = z.object({ note: text(400, 3) });
 /** صاحبه غائب، فيعدّه المدير، ثم يشهد غيره من حسابه */
-export const absentBoxBody = z.object({ ownerId: z.uuid(), branchId: id, notes: noteCounts });
+export const absentBoxBody = cashCountBody.extend({ ownerId: z.uuid(), branchId: id });
 export const boxWitnessBody = z.object({
   /** يستلم النقد إلى صندوقه، أو يشهد فقط ويبقى النقد في مكانه */
   takesCash: z.boolean(),

@@ -106,7 +106,9 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
                       {mayManage && (
                         <MenuButton onPick={() => setEditing(row)}>حمولته ومناطقه</MenuButton>
                       )}
-                      {setsPay && <MenuButton onPick={() => setPaying(row)}>أجره</MenuButton>}
+                      {setsPay && (
+                        <MenuButton onPick={() => setPaying(row)}>أجره وحد نقده</MenuButton>
+                      )}
                     </Menu>
                   )}
                   <OpenLink href={`/couriers/${row.courierId}`} label={`يوم ${row.courierName}`} />

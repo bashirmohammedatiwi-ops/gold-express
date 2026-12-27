@@ -3,9 +3,9 @@
  * المشرف يشهد على عدّ نقده، فلا يرى مبلغاً: يعرف فقط أنه وصل الحد.
  */
 import { balanceOf } from "@dahab/shared";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { accounts, shipments } from "../../db/schema/index.ts";
+import { accounts, courierSetups, shipments } from "../../db/schema/index.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 
 /** نقده الآن، ومبالغ ما معه، ومبالغ ما وُزع عليه */
@@ -17,6 +17,14 @@ export async function cashRooms(
   const { rules } = await workplaceOf(tx, branchId);
   const rooms = new Map(ids.map((id) => [id, rules.courierCashLimit]));
   if (ids.length === 0) return rooms;
+  const lowered = await tx
+    .select({ id: courierSetups.courierId, limit: courierSetups.cashLimit })
+    .from(courierSetups)
+    .where(and(inArray(courierSetups.courierId, [...ids]), isNotNull(courierSetups.cashLimit)));
+  // خُفض حد الفرع بعده، فالأقل هو الذي يسري
+  for (const { id, limit } of lowered) {
+    rooms.set(id, Math.min(limit ?? rules.courierCashLimit, rules.courierCashLimit));
+  }
   const take = (id: string | null, amount: number) => {
     if (id !== null) rooms.set(id, (rooms.get(id) ?? 0) - amount);
   };

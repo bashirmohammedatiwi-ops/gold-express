@@ -151,11 +151,15 @@ export const courierPayBody = z.object({
   commission: amount.max(100_000, "المبلغ كبير جداً").nullable(),
   /** يأخذ عمولته من نقده عند الإقفال، أو تبقى مستحقة له */
   takesAtClosing: z.boolean(),
+  /** حد نقده هو. أقل من حد الفرع فقط، وnull يتبعه */
+  cashLimit: amount.nullable(),
 });
 export const courierPaySchema = z.object({
   commission: z.number().int().nullable(),
   takesAtClosing: z.boolean(),
   branchCommission: z.number().int(),
+  cashLimit: z.number().int().nullable(),
+  branchCashLimit: z.number().int(),
 });
 export type CourierPay = z.infer<typeof courierPaySchema>;
 export const leaveBody = z

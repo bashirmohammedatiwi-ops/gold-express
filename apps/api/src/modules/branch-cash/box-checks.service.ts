@@ -4,6 +4,7 @@ import {
   type BoxCheck,
   boxCheckEntries,
   type boxCheckListQuery,
+  type CountInput,
   type NoteCounts,
   totalOf,
 } from "@dahab/shared";
@@ -18,6 +19,7 @@ import { boxOf, lockBox, postEntry } from "../../lib/ledger.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
 import { openCashCase } from "../cases/cash-cases.ts";
+import { type OldAnswer, oldSystemAnswer, viewCount } from "../cash/counting.ts";
 
 export type CheckRow = typeof boxChecks.$inferSelect;
 export interface BoxOwner {
@@ -60,9 +62,10 @@ export class BoxChecksService {
   }
 
   /** العدّ الجديد يحل محل السابق، ويبقى السابق محفوظاً */
-  count(actor: Actor, notes: NoteCounts, meta: RequestMeta): Promise<BoxCheck> {
+  count(actor: Actor, { notes, oldSystem }: CountInput, meta: RequestMeta): Promise<BoxCheck> {
     return this.#db.asActor(actor, async (tx) => {
-      const row = await countBox(tx, actor, actor, notes);
+      const old = await oldSystemAnswer(tx, actor.branchId, oldSystem);
+      const row = await countBox(tx, actor, actor, notes, old);
       if (row.counted === row.expected) {
         await closeCheck(tx, row, null);
         await log(tx, actor, row, null, meta);
@@ -93,6 +96,7 @@ export async function countBox(
   owner: BoxOwner,
   counter: Actor,
   notes: NoteCounts,
+  old: OldAnswer,
 ): Promise<CheckRow> {
   const box = boxOf(owner);
   const expected = await lockBox(tx, box);
@@ -115,6 +119,7 @@ export async function countBox(
             .returning(),
     );
     await tx.insert(cashCounts).values({
+      ...old,
       boxCheckId: row.id,
       position: (await tx.$count(cashCounts, eq(cashCounts.boxCheckId, row.id))) + 1,
       notes,
@@ -249,14 +254,7 @@ async function viewAll(
     ownerId: row.ownerId,
     ownerName: row.ownerName,
     branchName,
-    counts: counts
-      .filter(({ boxCheckId }) => boxCheckId === row.id)
-      .map(({ notes, total, countedByName, at }) => ({
-        notes,
-        total,
-        countedByName,
-        at: at.toISOString(),
-      })),
+    counts: counts.filter(({ boxCheckId }) => boxCheckId === row.id).map(viewCount),
     expected: row.expected,
     counted: row.counted,
     difference: row.counted - row.expected,

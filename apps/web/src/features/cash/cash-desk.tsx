@@ -2,11 +2,11 @@
 
 import {
   type CashClosing,
+  type CountInput,
   can,
   DESK_STATE_LABELS,
   type DeskRow,
   type DeskState,
-  type NoteCounts,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
@@ -146,12 +146,12 @@ function StillOut({ courierId }: { courierId: string }) {
 
 /** القائمة تعرف نتيجة العدّ بعده، فيبقى المندوب نفسه مفتوحاً */
 function FirstCount({ courierId, onCounted }: { courierId: string; onCounted: () => void }) {
-  const count = useSave((notes: NoteCounts) =>
-    api<CashClosing>(`/couriers/${courierId}/cash-counts`, { method: "POST", body: { notes } }),
+  const count = useSave((input: CountInput) =>
+    api<CashClosing>(`/couriers/${courierId}/cash-counts`, { method: "POST", body: input }),
   );
   return (
     <CountPanel
-      save={{ ...count, mutate: (notes) => count.mutate(notes, { onSuccess: onCounted }) }}
+      save={{ ...count, mutate: (input) => count.mutate(input, { onSuccess: onCounted }) }}
     />
   );
 }
@@ -161,12 +161,12 @@ function Closing({ id, next }: { id: number; next: ReactNode }) {
   const query = useQuery(closingQuery(id));
   const [again, setAgain] = useState(false);
   const closing = query.data;
-  const recount = useSave((notes: NoteCounts) =>
+  const recount = useSave((input: CountInput) =>
     api(
       closing && can(me, "cash.receive")
         ? `/couriers/${closing.courierId}/cash-counts`
         : `/cash-closings/${id}/counts`,
-      { method: "POST", body: { notes } },
+      { method: "POST", body: input },
     ),
   );
   if (!closing) {
@@ -183,7 +183,7 @@ function Closing({ id, next }: { id: number; next: ReactNode }) {
     <CountPanel
       save={{
         ...recount,
-        mutate: (notes) => recount.mutate(notes, { onSuccess: () => setAgain(false) }),
+        mutate: (input) => recount.mutate(input, { onSuccess: () => setAgain(false) }),
       }}
       onCancel={() => setAgain(false)}
     >

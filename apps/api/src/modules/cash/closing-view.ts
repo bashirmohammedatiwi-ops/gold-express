@@ -7,6 +7,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { viewCount } from "./counting.ts";
 
 export type ClosingRecord = typeof cashClosings.$inferSelect;
 export type CountRecord = typeof cashCounts.$inferSelect;
@@ -72,12 +73,7 @@ export async function viewClosing(tx: Tx, actor: Actor, id: number): Promise<Cas
     branchName,
     cashierName: closing.cashierName,
     startedAt: closing.startedAt.toISOString(),
-    counts: counts.map(({ notes, total, countedByName, at }) => ({
-      notes,
-      total,
-      countedByName,
-      at: at.toISOString(),
-    })),
+    counts: counts.map(viewCount),
     shipments: closing.shipments,
     owed: closing.owed,
     commission: closing.commission,

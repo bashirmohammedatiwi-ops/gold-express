@@ -61,6 +61,23 @@ interface Night {
   accountant: Page;
   manager: Page;
 }
+/** نقد النظامين في فرع واحد، فلا يكتمل العدّ بلا جواب عن القديم */
+async function countBesideOld(page: Page) {
+  await page.goto("/box");
+  await page.getByRole("button", { name: "اجرد صندوقي" }).click();
+  await page.getByLabel("عدد فئة 1,000", { exact: true }).fill("0");
+  const save = page.getByRole("button", { name: "ثبّت العدّ" });
+  await expect(save).toBeDisabled();
+  await page.getByLabel("نعم، عُدّ معه").check();
+  await save.click();
+  await expect(page.getByText("اكتب اسم من حضر عدّه")).toBeVisible();
+  await page.getByLabel("من حضر عدّه").fill("أحمد كاظم");
+  await shot(page, "box-beside-old");
+  await save.click();
+  await expect(save).toHaveCount(0);
+  await page.goto("/openings");
+}
+
 let night: Night;
 test.describe.configure({ mode: "serial" });
 
@@ -91,6 +108,7 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
     await hire("accountant", "رنا محسن الكوفي", "07711000001"),
     "/openings",
   );
+  await countBesideOld(accountant);
   const manager = await openAs(
     browser,
     await hire("branch_manager", "وسام جبار الكوفي", "07711000002"),

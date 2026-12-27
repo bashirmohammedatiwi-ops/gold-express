@@ -81,8 +81,8 @@ async function addDifference({ db, cashier, supervisor, najafId }: Scene): Promi
       (await balance(tx, "courier_cash", owner)) - (await balance(tx, "courier_commission", owner)),
   );
   const notes = notesOf(expected - 5000);
-  const { id } = await closings.count(cashier, waiting.courierId, notes, META);
-  await closings.count(cashier, waiting.courierId, notes, META);
+  const { id } = await closings.count(cashier, waiting.courierId, { notes }, META);
+  await closings.count(cashier, waiting.courierId, { notes }, META);
   await closings.witness(supervisor, id, "عُدّ مرتين أمامه", META);
 }
 

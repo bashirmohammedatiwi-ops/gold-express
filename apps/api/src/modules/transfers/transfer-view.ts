@@ -15,6 +15,7 @@ import { pageOf } from "../../lib/page.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { viewCount } from "../cash/counting.ts";
 import { isBlind, type Progress, type TransferRow, transferActions } from "./transfer-rules.ts";
 
 const iso = (moment: Date | null) => moment?.toISOString() ?? null;
@@ -139,12 +140,7 @@ export async function countsOf(
     .from(cashCounts)
     .where(and(eq(cashCounts.transferId, transferId), eq(cashCounts.side, side)))
     .orderBy(asc(cashCounts.position));
-  return rows.map(({ notes, total, countedByName, at }) => ({
-    notes,
-    total,
-    countedByName,
-    at: at.toISOString(),
-  }));
+  return rows.map(viewCount);
 }
 
 export async function witnessesOf(tx: Tx, transferIds: number[]) {

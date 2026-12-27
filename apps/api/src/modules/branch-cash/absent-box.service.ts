@@ -19,6 +19,7 @@ import { writeAudit } from "../../lib/audit.ts";
 import { forbidden, notFound } from "../../lib/errors.ts";
 import { lockBoxes, postEntry } from "../../lib/ledger.ts";
 import { inBranches } from "../../lib/scope.ts";
+import { NOT_ASKED, oldSystemAnswer } from "../cash/counting.ts";
 import {
   type CheckRow,
   checksWhere,
@@ -37,12 +38,13 @@ export class AbsentBoxService {
 
   count(
     actor: Actor,
-    { ownerId, branchId, notes }: z.output<typeof absentBoxBody>,
+    { ownerId, branchId, notes, oldSystem }: z.output<typeof absentBoxBody>,
   ): Promise<BoxCheck> {
     return this.#db.asActor(actor, async (tx) => {
       if (ownerId === actor.id) throw forbidden("صندوقك تجرده أنت من شاشة «جرد الصندوق»");
       const owner = await ownerOf(tx, actor, ownerId, branchId);
-      const row = await countBox(tx, { ...owner, branchId }, actor, notes);
+      const old = await oldSystemAnswer(tx, branchId, oldSystem);
+      const row = await countBox(tx, { ...owner, branchId }, actor, notes, old);
       return viewCheck(tx, row.id);
     });
   }
@@ -184,6 +186,7 @@ async function moveTo(
       await postEntry(tx, { ...entry, at: now, branchId, actor, documentId: id, note });
     }
   });
-  const empty = await countBox(tx, { id: ownerId, fullName: ownerName, branchId }, actor, {});
+  const owner = { id: ownerId, fullName: ownerName, branchId };
+  const empty = await countBox(tx, owner, actor, {}, NOT_ASKED);
   await settleCheck(tx, actor, empty, note);
 }

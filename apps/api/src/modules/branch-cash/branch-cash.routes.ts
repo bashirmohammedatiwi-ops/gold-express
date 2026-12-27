@@ -65,7 +65,7 @@ export const branchCashModule: Module = {
         onRequest: allow("cash.receive"),
         schema: { body: boxCheckBody, response: { 200: boxCheckSchema } },
       },
-      async (request) => checks.count(actorOf(request), request.body.notes, metaOf(request)),
+      async (request) => checks.count(actorOf(request), request.body, metaOf(request)),
     );
     app.post(
       "/api/box-checks/:id/accept",

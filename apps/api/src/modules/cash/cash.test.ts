@@ -117,7 +117,7 @@ describe("قيد التسليم", () => {
   test("مندوب بعمولته الخاصة، وآخر براتب وحده", async () => {
     const pay = `/api/couriers/${courier.id}/pay`;
     const change = (cookie: string, commission: number | null) =>
-      w.call(cookie, "PUT", pay, { commission, takesAtClosing: true });
+      w.call(cookie, "PUT", pay, { commission, takesAtClosing: true, cashLimit: null });
     expect((await change(w.cookies.supervisor, 9000)).statusCode).toBe(403);
     expect((await change(w.cookies.mosulManager, 9000)).statusCode).toBe(404);
     const { regionId } = w.najaf;
@@ -135,6 +135,8 @@ describe("قيد التسليم", () => {
       commission: 0,
       takesAtClosing: true,
       branchCommission: 2000,
+      cashLimit: null,
+      branchCashLimit: 3_000_000,
     });
   });
 

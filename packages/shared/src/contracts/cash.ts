@@ -41,11 +41,26 @@ export const deskRowSchema = z.object({
 export type DeskRow = z.infer<typeof deskRowSchema>;
 export const deskQuery = z.object({ branchId: idText });
 
+/** في فرع يعمل بنظامين: هل عُدّ نقد القديم في الجلسة نفسها، وأمام من */
+export const oldSystemCountSchema = z.object({
+  isCounted: z.boolean(),
+  witnessName: z.string().nullable(),
+});
+export type OldSystemCount = z.infer<typeof oldSystemCountSchema>;
+export const oldSystemCountBody = z
+  .object({ isCounted: z.boolean(), witnessName: optionalText(80) })
+  .refine(({ isCounted, witnessName }) => !isCounted || (witnessName?.length ?? 0) >= 3, {
+    path: ["witnessName"],
+    message: "اكتب اسم من حضر عدّه",
+  });
+
 export const cashCountSchema = z.object({
   notes: noteCounts,
   total: z.number().int(),
   countedByName: z.string(),
   at: z.string(),
+  /** null إذا لم يكن في الفرع نظام قديم وقتها */
+  oldSystem: oldSystemCountSchema.nullable(),
 });
 
 export type CashCount = z.infer<typeof cashCountSchema>;
@@ -81,7 +96,11 @@ export const cashClosingSchema = z.object({
 });
 export type CashClosing = z.infer<typeof cashClosingSchema>;
 
-export const cashCountBody = z.object({ notes: noteCounts });
+export const cashCountBody = z.object({
+  notes: noteCounts,
+  oldSystem: oldSystemCountBody.nullable().optional(),
+});
+export type CountInput = z.output<typeof cashCountBody>;
 export const closingAnswerBody = z.object({ answer: z.enum(CLOSING_ANSWERS) });
 export const closingWitnessBody = z.object({ note: optionalText(400) });
 

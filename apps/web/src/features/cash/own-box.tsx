@@ -1,6 +1,6 @@
 "use client";
 
-import type { BoxCheck, NoteCounts } from "@dahab/shared";
+import type { BoxCheck, CountInput } from "@dahab/shared";
 import { type ReactNode, useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
 import { Button, Lines, WorkPanel } from "@/components/ui";
@@ -17,13 +17,13 @@ type Work = "count" | "accept" | "handover";
 export function OwnBox({ open, last }: { open: BoxCheck | undefined; last: BoxCheck | undefined }) {
   const [work, setWork] = useState<Work>();
   const stop = () => setWork(undefined);
-  const count = useSave((notes: NoteCounts) =>
-    api<BoxCheck>("/box-checks", { method: "POST", body: { notes } }),
+  const count = useSave((input: CountInput) =>
+    api<BoxCheck>("/box-checks", { method: "POST", body: input }),
   );
   if (work === "count") {
     return (
       <CountPanel
-        save={{ ...count, mutate: (notes) => count.mutate(notes, { onSuccess: stop }) }}
+        save={{ ...count, mutate: (input) => count.mutate(input, { onSuccess: stop }) }}
         onCancel={stop}
       >
         <Said title="عدّ كل ما في صندوقك">ما في الدفتر يظهر بعد عدّك.</Said>

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  type NoteCounts,
+  type CountInput,
   TRANSFER_KIND_LABELS,
   TRANSFER_STATUS_LABELS,
   type TransferAction,
@@ -94,13 +94,14 @@ function Counting({
   children,
 }: Props & { onClose?: () => void; children: ReactNode }) {
   const step = status === "sent" ? "receive" : "count";
-  const save = useSave((notes: NoteCounts) =>
+  const save = useSave(({ notes }: CountInput) =>
     api(`/cash-transfers/${id}/${step}`, { method: "POST", body: { notes } }),
   );
   return (
     <CountPanel
-      save={{ ...save, mutate: (notes) => save.mutate(notes, { onSuccess: () => onClose?.() }) }}
+      save={{ ...save, mutate: (input) => save.mutate(input, { onSuccess: () => onClose?.() }) }}
       onCancel={onClose}
+      ofBox={false}
     >
       {children}
     </CountPanel>

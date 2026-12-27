@@ -1,9 +1,11 @@
 "use client";
 
-import { NOTES, type NoteCounts, totalOf } from "@dahab/shared";
+import { type CountInput, NOTES, type NoteCounts, totalOf } from "@dahab/shared";
 import { type ReactNode, useState } from "react";
-import { Button, FormError, WorkPanel } from "@/components/ui";
+import { Button, FormError, fieldErrors, WorkPanel } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
+import { useMe } from "@/lib/queries";
+import { NOT_ANSWERED, OldSystemQuestion } from "./old-system-question";
 
 const digits = (text: string): string => text.replace(/\D/g, "").slice(0, 5);
 
@@ -55,20 +57,52 @@ export const Counted = ({ label = "المعدود", total }: { label?: string; t
   </p>
 );
 
+/** ما كُتب، وما يُسأل عنه معه في فرع يعمل بنظامين. input تبقى undefined حتى يكتمل */
+export function useCount(error: Error | null, ofBox = true) {
+  const me = useMe();
+  const [notes, setNotes] = useState<NoteCounts>({});
+  const [old, setOld] = useState(NOT_ANSWERED);
+  const errors = fieldErrors(error);
+  // من يعدّ من الإدارة العامة لا يُعرف فرعه هنا، فيخبره السيرفر
+  const isAsked = (ofBox && me.isMoving) || errors.oldSystem !== undefined;
+  const { isCounted, witnessName } = old;
+  const isDone = Object.keys(notes).length > 0 && (!isAsked || isCounted !== undefined);
+  const input: CountInput | undefined = isDone
+    ? { notes, ...(isCounted !== undefined && { oldSystem: { isCounted, witnessName } }) }
+    : undefined;
+  const fields = (
+    <>
+      <NoteCounter notes={notes} onChange={setNotes} />
+      <Counted total={totalOf(notes)} />
+      {isAsked && (
+        <OldSystemQuestion
+          answer={old}
+          onChange={setOld}
+          witnessError={errors["oldSystem.witnessName"]}
+        />
+      )}
+    </>
+  );
+  return { input, fields };
+}
+
 /** عدّ النقد بالفئات. المطلوب لا يظهر هنا، فلا يُكتب ما يطابقه */
 export function CountPanel({
   save,
   action = "ثبّت العدّ",
   onCancel,
+  ofBox,
   children,
 }: {
-  save: { mutate: (notes: NoteCounts) => void; isPending: boolean; error: Error | null };
+  save: { mutate: (input: CountInput) => void; isPending: boolean; error: Error | null };
   action?: string;
   onCancel?: (() => void) | undefined;
+  /** false لمبلغ ينتقل وحده، فلا يُسأل معه عن نقد القديم */
+  ofBox?: boolean;
   /** ما يُقال قبل العدّ */
   children?: ReactNode;
 }) {
-  const [notes, setNotes] = useState<NoteCounts>({});
+  const { input, fields } = useCount(save.error, ofBox);
   return (
     <WorkPanel
       actions={
@@ -76,9 +110,9 @@ export function CountPanel({
           <Button
             size="main"
             variant="gold"
-            disabled={Object.keys(notes).length === 0}
+            disabled={input === undefined}
             busy={save.isPending}
-            onClick={() => save.mutate(notes)}
+            onClick={() => input && save.mutate(input)}
           >
             {action}
           </Button>
@@ -91,8 +125,7 @@ export function CountPanel({
       }
     >
       {children}
-      <NoteCounter notes={notes} onChange={setNotes} />
-      <Counted total={totalOf(notes)} />
+      {fields}
       <FormError error={save.error} />
     </WorkPanel>
   );

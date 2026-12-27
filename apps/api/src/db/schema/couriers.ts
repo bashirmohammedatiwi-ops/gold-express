@@ -28,6 +28,8 @@ export const courierSetups = pgTable("courier_setups", {
   load: integer("load"),
   /** أجره عن كل تسليم. صفر لمن يعمل براتب، وnull يتبع courierCommission في أرقام الفرع */
   commission: amount("commission"),
+  /** أقل من حد الفرع، لمن يحمل نقد نظامين أو بدأ حديثاً. null يتبع courierCashLimit */
+  cashLimit: amount("cash_limit"),
   /** يأخذ عمولته من نقده عند الإقفال، أو تُدفع له وحدها لاحقاً */
   takesCommissionAtClosing: boolean("takes_commission_at_closing").notNull().default(true),
 });

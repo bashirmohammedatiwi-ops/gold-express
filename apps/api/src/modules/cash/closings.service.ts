@@ -6,8 +6,8 @@ import {
   type CashClosing,
   type ClosingAnswer,
   type ClosingRow,
+  type CountInput,
   type closingListQuery,
-  type NoteCounts,
   totalOf,
 } from "@dahab/shared";
 import { and, desc, eq, isNotNull, lt } from "drizzle-orm";
@@ -31,6 +31,7 @@ import {
   lastOf,
   viewClosing,
 } from "./closing-view.ts";
+import { oldSystemAnswer } from "./counting.ts";
 
 export class ClosingsService {
   readonly #db: Db;
@@ -68,7 +69,7 @@ export class ClosingsService {
   count(
     actor: Actor,
     courierId: string,
-    notes: NoteCounts,
+    input: CountInput,
     meta: RequestMeta,
   ): Promise<CashClosing> {
     return this.#db.asActor(actor, async (tx) => {
@@ -76,7 +77,7 @@ export class ClosingsService {
       const courier = await lockCourier(tx, courierId);
       const closing =
         (await openClosing(tx, courierId)) ?? (await startClosing(tx, actor, courier));
-      return this.#addCount(tx, actor, closing, notes, meta);
+      return this.#addCount(tx, actor, closing, input, meta);
     });
   }
 
@@ -84,11 +85,11 @@ export class ClosingsService {
   countAsWitness(
     actor: Actor,
     id: number,
-    notes: NoteCounts,
+    input: CountInput,
     meta: RequestMeta,
   ): Promise<CashClosing> {
     return this.#db.asActor(actor, async (tx) =>
-      this.#addCount(tx, actor, await lockClosing(tx, actor, id), notes, meta),
+      this.#addCount(tx, actor, await lockClosing(tx, actor, id), input, meta),
     );
   }
 
@@ -132,7 +133,7 @@ export class ClosingsService {
     tx: Tx,
     actor: Actor,
     closing: ClosingRecord,
-    notes: NoteCounts,
+    { notes, oldSystem }: CountInput,
     meta: RequestMeta,
   ): Promise<CashClosing> {
     const counts = await countsOf(tx, closing.id);
@@ -141,6 +142,7 @@ export class ClosingsService {
     }
     const total = totalOf(notes);
     await tx.insert(cashCounts).values({
+      ...(await oldSystemAnswer(tx, closing.branchId, oldSystem)),
       closingId: closing.id,
       position: counts.length + 1,
       notes,

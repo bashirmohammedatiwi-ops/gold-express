@@ -72,6 +72,37 @@ const post = (kind: string, lines: object[]) =>
   );
 
 describe("يعمل بالنظامين", () => {
+  test("كل عدّ يُسأل معه: هل عُدّ نقد القديم، وأمام من", async () => {
+    const { courier, accountant } = n.people;
+    await deliverNew(205_000);
+    const notes = notesOf(205_000);
+    const count = async (url: string, body: object) => {
+      const res = await n.b.call(n.cookies.accountant, "POST", url, body);
+      const { fields, counts } = res.json();
+      return fields ?? counts?.at(-1).oldSystem;
+    };
+    const closing = `/api/couriers/${courier.id}/cash-counts`;
+    expect(await count(closing, { notes })).toHaveProperty("oldSystem");
+    const alone = { isCounted: true, witnessName: "" };
+    expect(await count(closing, { notes, oldSystem: alone })).toHaveProperty([
+      "oldSystem.witnessName",
+    ]);
+    const before = { isCounted: true, witnessName: "أحمد كاظم" };
+    expect(await count(closing, { notes, oldSystem: before })).toEqual(before);
+
+    await putInBox(n.b, accountant.id, n.branchId, 50_000);
+    const box = { notes: notesOf(50_000) };
+    expect(await count("/api/box-checks", box)).toHaveProperty("oldSystem");
+    // من لم يعدّه لا يكتب شاهداً عليه
+    const without = { isCounted: false, witnessName: "أحمد كاظم" };
+    expect(await count("/api/box-checks", { ...box, oldSystem: without })).toEqual({
+      isCounted: false,
+      witnessName: null,
+    });
+    await n.b.owner.query("update branches set stage = 'working' where id = $1", [n.branchId]);
+    expect(await count("/api/box-checks", box)).toBeNull();
+  });
+
   test("نقده القديم في درج وحده، وعمله الجديد لا يمنع الرجوع", async () => {
     await deliverNew(205_000);
     const { id: user } = n.people.accountant;

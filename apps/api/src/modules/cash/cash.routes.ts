@@ -41,7 +41,7 @@ export const cashModule: Module = {
       },
       async (request) => {
         const { params, body } = request;
-        return closings.count(actorOf(request), params.courierId, body.notes, metaOf(request));
+        return closings.count(actorOf(request), params.courierId, body, metaOf(request));
       },
     );
     app.get(
@@ -69,7 +69,7 @@ export const cashModule: Module = {
       },
       async (request) => {
         const { params, body } = request;
-        return closings.countAsWitness(actorOf(request), params.id, body.notes, metaOf(request));
+        return closings.countAsWitness(actorOf(request), params.id, body, metaOf(request));
       },
     );
     app.post(

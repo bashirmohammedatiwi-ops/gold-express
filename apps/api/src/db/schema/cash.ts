@@ -2,6 +2,7 @@
 import { CLOSING_ANSWERS, type NoteCounts } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -85,8 +86,15 @@ export const cashCounts = pgTable(
       .references(() => users.id),
     countedByName: text("counted_by_name").notNull(),
     at: instant("at").notNull().defaultNow(),
+    /** في فرع يعمل بنظامين: هل عُدّ نقد القديم في الجلسة نفسها. null حيث لا يُسأل */
+    isOldCounted: boolean("is_old_counted"),
+    oldWitnessName: text("old_witness_name"),
   },
   (t) => [
+    check(
+      "cash_counts_old_witness",
+      sql`coalesce(${t.isOldCounted}, false) = (${t.oldWitnessName} is not null)`,
+    ),
     unique("cash_counts_position").on(t.closingId, t.position),
     unique("cash_counts_transfer_position").on(t.transferId, t.side, t.position),
     unique("cash_counts_box_position").on(t.boxCheckId, t.position),

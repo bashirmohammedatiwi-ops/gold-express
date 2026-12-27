@@ -617,6 +617,13 @@
       "when": 1798329034594,
       "tag": "0087_old_cash",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798333394714,
+      "tag": "0088_old_system_counts",
+      "breakpoints": true
     }
   ]
 }

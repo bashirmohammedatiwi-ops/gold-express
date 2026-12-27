@@ -8,13 +8,13 @@ import { api } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { courierPayQuery } from "@/lib/money-queries";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
 
-/** أجر المندوب عن كل تسليم. يسري على ما يُسلَّم بعده */
+/** أجر المندوب عن كل تسليم، ويسري على ما يُسلَّم بعده. وكم نقداً يحمل */
 export function PayDialog({ courier, onClose }: { courier: CourierRow; onClose: () => void }) {
   const query = useQuery(courierPayQuery(courier.courierId));
   return (
-    <Dialog title={`أجر ${courier.courierName}`} onClose={onClose}>
+    <Dialog title={`أجر ${courier.courierName} وحد نقده`} onClose={onClose}>
       {query.data ? (
         <PayForm courierId={courier.courierId} pay={query.data} onClose={onClose} />
       ) : (
@@ -33,15 +33,18 @@ function PayForm({
   pay: CourierPay;
   onClose: () => void;
 }) {
+  const me = useMe();
   const [takesAtClosing, setTakesAtClosing] = useState(pay.takesAtClosing);
-  const save = useSave((commission: number | null) =>
-    api(`/couriers/${courierId}/pay`, { method: "PUT", body: { commission, takesAtClosing } }),
+  const save = useSave((input: { commission: number | null; cashLimit: number | null }) =>
+    api(`/couriers/${courierId}/pay`, { method: "PUT", body: { ...input, takesAtClosing } }),
   );
   return (
     <form
-      onSubmit={(event) =>
-        save.mutate(numberOrNull(formObject(event).commission), { onSuccess: onClose })
-      }
+      onSubmit={(event) => {
+        const { commission, cashLimit } = formObject(event);
+        const input = { commission: numberOrNull(commission), cashLimit: numberOrNull(cashLimit) };
+        save.mutate(input, { onSuccess: onClose });
+      }}
       className="grid gap-4"
     >
       <TextField
@@ -59,6 +62,22 @@ function PayForm({
       <CheckLine checked={takesAtClosing} onChange={setTakesAtClosing}>
         يأخذها من نقده عند الإقفال
       </CheckLine>
+      <TextField
+        label="حد نقده"
+        name="cashLimit"
+        type="number"
+        inputMode="numeric"
+        min={0}
+        dir="ltr"
+        defaultValue={pay.cashLimit ?? ""}
+        placeholder={formatNumber(pay.branchCashLimit)}
+        hint={
+          me.isMoving
+            ? `ابدأ بالنصف، ${formatNumber(pay.branchCashLimit / 2)}، لأنه يحمل نقد النظامين`
+            : `لا يُوزع عليه فوقه. الفارغ يتبع الفرع: ${formatNumber(pay.branchCashLimit)}`
+        }
+        error={fieldErrors(save.error).cashLimit}
+      />
       <FormActions save={save} label="حفظ" onCancel={onClose} />
     </form>
   );

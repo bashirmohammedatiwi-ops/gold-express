@@ -1,6 +1,6 @@
 "use client";
 
-import { type BoxCheck, can, type NoteCounts, totalOf } from "@dahab/shared";
+import { type BoxCheck, type CountInput, can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { boxWitnessQuery } from "@/lib/money-queries";
 import { useMe, useSave } from "@/lib/queries";
 import { CountLines, Difference } from "./difference";
-import { Counted, NoteCounter } from "./note-counter";
+import { useCount } from "./note-counter";
 
 /** المدير يعدّ صندوق الغائب. لا يُقفل حتى يشهد غيره من حسابه */
 export function AbsentBoxDialog({
@@ -21,13 +21,13 @@ export function AbsentBoxDialog({
   owner: { id: string; name: string };
   onClose: () => void;
 }) {
-  const [notes, setNotes] = useState<NoteCounts>({});
-  const save = useSave(() =>
+  const save = useSave((input: CountInput) =>
     api<BoxCheck>("/absent-boxes", {
       method: "POST",
-      body: { ownerId: owner.id, branchId, notes },
+      body: { ownerId: owner.id, branchId, ...input },
     }),
   );
+  const { input, fields } = useCount(save.error);
   const { notes: error } = fieldErrors(save.error);
   return (
     <Dialog
@@ -38,12 +38,11 @@ export function AbsentBoxDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          save.mutate(undefined, { onSuccess: onClose });
+          if (input) save.mutate(input, { onSuccess: onClose });
         }}
         className="grid gap-4"
       >
-        <NoteCounter notes={notes} onChange={setNotes} />
-        <Counted total={totalOf(notes)} />
+        {fields}
         {error && <Notice tone="bad">{error}</Notice>}
         <FormActions save={save} label="ثبّت العدّ" onCancel={onClose} />
       </form>
