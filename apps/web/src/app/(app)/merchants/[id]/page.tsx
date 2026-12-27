@@ -93,44 +93,50 @@ export default function MerchantPage() {
         <Notice tone="bad">متوقف، ولا تُقبل منه شحنات جديدة. السبب: {merchant.stopReason}</Notice>
       )}
       {!isActivated && <ActivationPanel merchant={merchant} />}
-      <Panel>
-        <PanelTitle
-          aside={
-            <Link href={`/shipments?merchantId=${merchant.id}`} className={textLink}>
-              كل شحناته
-            </Link>
-          }
-        >
-          بيانات التاجر
-        </PanelTitle>
-        <Facts
-          items={[
-            [
-              "الموبايل",
-              <bdi key="phone" dir="ltr">
-                {merchant.phone}
-              </bdi>,
-            ],
-            ["العنوان", merchant.address],
-            ["نوع البضاعة", merchant.goodsType],
-            ["فتح الطرد قبل الدفع", merchant.allowOpen ? "يُسمح" : "لا يُسمح"],
-            [
-              "آخر شحنة",
-              activity.lastShipmentAt ? formatMoment(activity.lastShipmentAt) : "لم يرسل بعد",
-            ],
-          ]}
-        />
-      </Panel>
-      {isActivated && <ActivationPanel merchant={merchant} />}
-      <StoresPanel merchant={merchant} />
-      <TeamPanel merchant={merchant} />
-      <KeysPanel merchant={merchant} />
-      <PartnerPanel merchant={merchant} />
-      {me.scope === "company" && can(me, "merchants.write") && (
-        <MerchantCardPanel merchantId={merchant.id} />
-      )}
-      <PriceListPanel merchant={merchant} />
-      {can(me, "prices.read") && <MerchantAgreements merchant={merchant} />}
+      <div className="grid items-start gap-4.5 xl:grid-cols-[1.6fr_1fr]">
+        <div className="flex min-w-0 flex-col gap-4.5">
+          <StoresPanel merchant={merchant} />
+          <TeamPanel merchant={merchant} />
+          <KeysPanel merchant={merchant} />
+          {can(me, "prices.read") && <MerchantAgreements merchant={merchant} />}
+        </div>
+        <div className="flex min-w-0 flex-col gap-4.5 max-xl:order-first">
+          <Panel>
+            <PanelTitle
+              aside={
+                <Link href={`/shipments?merchantId=${merchant.id}`} className={textLink}>
+                  كل شحناته
+                </Link>
+              }
+            >
+              بيانات التاجر
+            </PanelTitle>
+            <Facts
+              items={[
+                [
+                  "الموبايل",
+                  <bdi key="phone" dir="ltr">
+                    {merchant.phone}
+                  </bdi>,
+                ],
+                ["العنوان", merchant.address],
+                ["نوع البضاعة", merchant.goodsType],
+                ["فتح الطرد قبل الدفع", merchant.allowOpen ? "يُسمح" : "لا يُسمح"],
+                [
+                  "آخر شحنة",
+                  activity.lastShipmentAt ? formatMoment(activity.lastShipmentAt) : "لم يرسل بعد",
+                ],
+              ]}
+            />
+          </Panel>
+          <PriceListPanel merchant={merchant} />
+          {isActivated && <ActivationPanel merchant={merchant} />}
+          <PartnerPanel merchant={merchant} />
+          {me.scope === "company" && can(me, "merchants.write") && (
+            <MerchantCardPanel merchantId={merchant.id} />
+          )}
+        </div>
+      </div>
       {editing && <MerchantDialog merchant={merchant} onClose={() => setEditing(false)} />}
     </Page>
   );

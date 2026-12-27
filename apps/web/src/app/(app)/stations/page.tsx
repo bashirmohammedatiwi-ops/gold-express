@@ -31,7 +31,7 @@ export default function StationsPage() {
       download={{ name: "stations", filters: { branchId } }}
       actions={
         canWrite && (
-          <Button onClick={() => setOpen("new")}>
+          <Button variant="gold" onClick={() => setOpen("new")}>
             <Plus aria-hidden className="size-4" />
             محطة جديدة
           </Button>

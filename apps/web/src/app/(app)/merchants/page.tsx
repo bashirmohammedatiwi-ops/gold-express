@@ -41,7 +41,7 @@ export default function MerchantsPage() {
       download={{ name: "merchants", filters: { ...filters, q: search.settled } }}
       actions={
         can(me, "merchants.write") && (
-          <Button onClick={() => setAdding(true)}>
+          <Button variant="gold" onClick={() => setAdding(true)}>
             <Plus aria-hidden className="size-4" />
             تاجر جديد
           </Button>
