@@ -20,12 +20,15 @@ import {
   dropParcel,
   endIfDone,
   lockBatch,
+  notWaiting,
+  parcelsWhere,
   viewBatch,
   viewBatches,
 } from "./carrier-batch.ts";
 import { countReady, priceOf, shelfFor } from "./carrier-choice.ts";
 import {
   assertWorking,
+  BATCH_LOCK,
   type BatchRow,
   type CarrierRecord,
   carrierOf,
@@ -113,23 +116,29 @@ export class CarrierWorkService {
     return this.#db.asActor(actor, async (tx) => {
       await assertWorksAt(tx, actor, branchId);
       const row = await findParcel(tx, actor, normalizeCode(code));
-      const carrier = await lockCarrier(tx, carrierId);
-      assertWorking(carrier);
-      await assertMayGo(tx, carrier, branchId, row);
+      const found = await carrierOf(tx, carrierId);
+      assertWorking(found);
+      await assertMayGo(tx, found, branchId, row);
       const price = await priceOf(tx, carrierId, row);
       if (!price) throw refuse("not_covered");
+      // آخر ما يمكن، لأن كل الفروع التي تسلّم لهذه الشركة تنتظره
+      const carrier = await lockCarrier(tx, carrierId);
+      assertWorking(carrier);
       if (row.codAmount > (await roomOf(tx, carrier))) throw refuse("over_ceiling");
       const batch = await openBatch(tx, actor, carrierId, branchId);
-      await elevated(tx, () =>
-        tx.insert(carrierParcels).values({
-          ...{ batchId: batch.id, carrierId, shipmentId: row.id, branchId, ...price },
-          nextTryAt: carrier.link === "api" ? new Date() : null,
-        }),
+      const { id } = await elevated(tx, async () =>
+        onlyRow(
+          await tx
+            .insert(carrierParcels)
+            .values({
+              ...{ batchId: batch.id, carrierId, shipmentId: row.id, branchId, ...price },
+              nextTryAt: carrier.link === "api" ? new Date() : null,
+            })
+            .returning({ id: carrierParcels.id }),
+        ),
       );
-      const { parcels } = await viewBatch(tx, actor, batch.id);
-      const parcel = parcels.find(({ number }) => number === row.number);
-      if (!parcel) throw new Error(`${row.number} was listed and is not in batch ${batch.id}`);
-      return { batchId: batch.id, parcel };
+      const { batchId, ...parcel } = onlyRow(await parcelsWhere(tx, eq(carrierParcels.id, id)));
+      return { batchId, parcel };
     });
   }
 
@@ -176,7 +185,7 @@ export class CarrierWorkService {
       const carrier = await carrierOf(tx, batch.carrierId);
       const waiting = await waitingIn(tx, batch, numbers);
       if (numbers !== null && waiting.length < new Set(numbers).size) {
-        throw new AppError(409, "not_waiting", "بعضها أُكد أو أُخرج من القائمة. حدّث الصفحة");
+        throw notWaiting();
       }
       for (const { id } of waiting) {
         const { parcel, row } = await lockParcel(tx, id);
@@ -218,6 +227,7 @@ export class CarrierWorkService {
   }
 }
 
+/** مقفلة حتى تدخلها الشحنة، فلا تُسلَّم القائمة بين فتحها والإضافة إليها */
 async function openBatch(
   tx: Tx,
   actor: Actor,
@@ -234,7 +244,8 @@ async function openBatch(
           eq(carrierBatches.branchId, branchId),
           eq(carrierBatches.status, "open"),
         ),
-      );
+      )
+      .for(BATCH_LOCK);
     if (open) return open;
     return onlyRow(
       await tx

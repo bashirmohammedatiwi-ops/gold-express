@@ -54,12 +54,13 @@ interface FakeParcel {
 export async function fakeCompany() {
   const parcels = new Map<string, FakeParcel>();
   const events: object[] = [];
-  const state = { isDown: false, refuses: false };
+  const state = { isDown: false, refuses: false, tried: 0 };
   const server = http.createServer(async (request, response) => {
     let sent = "";
     for await (const chunk of request) sent += chunk;
     const answer = (status: number, body: object) =>
       response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+    state.tried += 1;
     if (state.isDown) return answer(503, {});
     const url = new URL(request.url ?? "", "http://localhost");
     const [, , what, number, action] = url.pathname.split("/");
@@ -73,6 +74,9 @@ export async function fakeCompany() {
       const error = { code: "unknown_area", message, message_en: "unknown", fields: [] };
       if (state.refuses) return answer(422, { error });
       const body = JSON.parse(sent) as FakeParcel;
+      // المرجع نفسه شحنة واحدة، ولو أُلغيت
+      const before = [...parcels.values()].find((one) => one.reference === body.reference);
+      if (before) return answer(200, before);
       const parcel = {
         ...{ number: `CO-${parcels.size + 1}`, reference: body.reference, status: "new" },
         ...{ cod_amount: body.cod_amount, is_returning: false, failure_reason: null },
@@ -95,20 +99,25 @@ export async function fakeCompany() {
       baseUrl: `http://localhost:${(server.address() as AddressInfo).port}`,
     }),
     of(reference: string): FakeParcel {
-      const parcel = [...parcels.values()].find((one) => one.reference === reference);
+      const parcel = [...parcels.values()].findLast((one) => one.reference.startsWith(reference));
       if (!parcel) throw new Error(`the company never got ${reference}`);
       return parcel;
     },
     /** يتغير عندها، ولا نعلم حتى نقرأ أخبارها */
-    change(reference: string, change: Partial<FakeParcel>, isTold = true): void {
+    change(reference: string, change: Partial<FakeParcel>, isTold = true, when = new Date()): void {
       const parcel = this.of(reference);
-      const at = new Date().toISOString();
+      const at = when.toISOString();
       Object.assign(parcel, change, { status_changed_at: at });
       if (!isTold) return;
       events.push({
         ...{ id: events.length + 1, type: "shipment.delivered", created_at: at, merchant_id: 1 },
         data: { ...parcel },
       });
+    },
+    /** نوع حدث أضافوه بعد أن ربطنا */
+    addEvent(type: string): void {
+      const at = new Date().toISOString();
+      events.push({ id: events.length + 1, type, created_at: at, merchant_id: 1, data: null });
     },
     close: () => new Promise((closed) => server.close(closed)),
   };

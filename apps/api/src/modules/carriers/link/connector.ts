@@ -6,8 +6,8 @@ import type { CarrierMeaning, FailureReason, Governorate } from "@dahab/shared";
 import type { CarrierNews } from "../carrier-news.ts";
 
 export interface OutgoingParcel {
-  /** رقمنا، وبه تعرف أن الشحنة نفسها أُرسلت مرتين */
-  number: string;
+  /** رقمنا، وبه تعرف أن الشحنة نفسها أُرسلت مرتين. وما أُلغي ثم عاد إلى القائمة له غيره */
+  reference: string;
   recipientName: string | null;
   phone: string;
   phone2: string | null;

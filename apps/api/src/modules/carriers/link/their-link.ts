@@ -16,6 +16,7 @@ import { ApiProblem } from "../../public-api/api-problem.ts";
 import {
   type CarrierRecord,
   carrierOf,
+  lockParcel,
   saveCarrier,
   saveParcel,
   saveTheirNumber,
@@ -94,6 +95,7 @@ export class TheirLink {
       .orderBy(desc(carrierParcels.id))
       .limit(1);
     if (!parcel) return { result: "not_found", message: null };
+    await lockParcel(tx, parcel.id);
     if (theirs !== null && theirs !== parcel.number) {
       await saveTheirNumber(tx, parcel.shipmentId, theirs);
       await saveParcel(tx, parcel.id, { number: theirs });
@@ -102,9 +104,9 @@ export class TheirLink {
       ...{ externalId: id, code: said.status, saidAt: new Date(said.at), note: said.note },
       ...{ amount: said.amount, postponedTo: said.postponed_to },
     });
-    return outcome
-      ? { result: outcome.status, message: outcome.problem }
-      : { result: "repeated", message: null };
+    if (!outcome) return { result: "repeated", message: null };
+    const { status, problem } = outcome;
+    return { result: status === "early" ? "not_found" : status, message: problem };
   }
 }
 

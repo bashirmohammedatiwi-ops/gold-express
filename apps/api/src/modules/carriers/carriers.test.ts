@@ -316,6 +316,44 @@ describe("أخبارها والحساب", () => {
     expect(await ledgerFailures()).toEqual([]);
   });
 
+  test("صافٍ لها أقل من حد دفعات التجار: تُسوّى، ولا يُحبس مال تجارنا", async () => {
+    // دفعته من التسوية السابقة ما زالت مفتوحة، ولا تُفتح ثانية قبلها
+    await b.owner.query("update payouts set status = 'cancelled' where merchant_id = $1", [id]);
+    const theirs = await b.stored({ merchantId: id, codAmount: 60_000 });
+    // مندوبا الفرع أقفلا يومهما
+    const courier = await b.addPerson("courier", "branch", { branchId: b.basra.id });
+    const cookie = await b.signIn(courier);
+    await deliverBy(b, courier, cookie, theirs, 60_000);
+    await countCash(b, courier, cookie);
+    await mustSay(number, "delivered");
+    const { net } = await file();
+    expect(net).toBeLessThan(0);
+    expect(net).toBeGreaterThan(-25_000);
+    const settled = await settle({ net, way: null });
+    expect(settled.statusCode).toBe(200);
+    const { rows } = await b.owner.query(
+      `select cash_at from merchant_dues
+       where shipment_id = (select id from shipments where number = $1)`,
+      [number],
+    );
+    expect(rows[0].cash_at).not.toBeNull();
+  });
+
+  test("أداؤها من مجاميع أيامها، وتُصحح إذا صُحح التسليم", async () => {
+    const count = async () => {
+      await b.app.background.runNow("carrier_days");
+      return (await file()).performance;
+    };
+    const before = await count();
+    await mustSay(number, "delivered");
+    expect(await count()).toMatchObject({
+      finished: before.finished + 1,
+      delivered: before.delivered + 1,
+    });
+    await b.mustAct(b.cookies.manager, number, "correct_delivery", { note: "سُجلت خطأ" });
+    expect(await count()).toMatchObject({ finished: before.finished });
+  });
+
   test("ضاعت عندها: تُحسب عليها مرة، وتسقط عنها إذا وُجدت", async () => {
     await mustSay(number, "lost");
     const charge = () =>

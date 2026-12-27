@@ -112,6 +112,27 @@ describe("تؤكد العدد من نظامها", () => {
     ]);
   });
 
+  test("يؤكد موظفنا ونظامها العدد معاً: لا يتعطل أحدهما", async () => {
+    const numbers = [];
+    for (let i = 0; i < 10; i++) numbers.push(await a.b.stored({ codAmount: 1000 }));
+    let batchId = 0;
+    for (const number of numbers) ({ batchId } = await scan(number));
+    const { store } = a.b.cookies;
+    const path = `/api/carrier-batches/${batchId}`;
+    await a.b.must(store, "POST", `${path}/give`, { receiverName: "كرار" });
+    const updates = numbers
+      .toReversed()
+      .map((number) => ({ id: `R-${number}`, number, status: "received", at: now() }));
+    const [theirs, ours] = await Promise.all([
+      a.call<ApiCarrierResults>("POST", "carrier/updates", { updates }, key),
+      a.b.call(store, "POST", `${path}/confirm`, { numbers: null, confirmedBy: "كرار" }),
+    ]);
+    expect(theirs.status).toBe(200);
+    // إذا سبقها نظامها إلى الأخيرة تكون القائمة قد انتهت
+    expect([200, 409]).toContain(ours.statusCode);
+    for (const number of numbers) expect((await rowOf(number)).holder_type).toBe("carrier");
+  });
+
   test("خبر خطأ لا يوقف ما بعده في الدفعة", async () => {
     const number = await given();
     const updates = [

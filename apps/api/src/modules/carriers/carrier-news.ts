@@ -4,14 +4,15 @@
  */
 import {
   addDays,
+  CARRIER_POSTPONE_DAYS,
   type CarrierMeaning,
   type CarrierStatusMeaning,
   type CarrierUpdateStatus,
   isoDayOf,
   STATUS_LABELS,
 } from "@dahab/shared";
-import { and, eq } from "drizzle-orm";
-import { elevated, type Tx } from "../../db/client.ts";
+import { and, eq, max } from "drizzle-orm";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { carrierStatuses, carrierUpdates } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
@@ -52,6 +53,11 @@ interface About {
   by: Actor | null;
 }
 
+/** تصف لحظة مضت، فإذا وصلت بعد ما هو أحدث منها لا تعيد الشحنة إليها */
+const PASSING: readonly CarrierMeaning[] = ["received", "moving", "out", "failed", "postponed"];
+/** لا يخالف أننا أخرجناها من قائمتها */
+const AGREES_REMOVED: readonly CarrierMeaning[] = ["returning", "returned"];
+
 const impossible = (why: string) => new AppError(409, "impossible", why);
 
 export class NewsReader {
@@ -83,7 +89,7 @@ export class NewsReader {
     return this.#record(tx, { carrier, by }, parcelId, news, meaning);
   }
 
-  /** حُدد معنى حالة كانت مجهولة، فيُطبق خبر انتظرها. ما طُبق أو رآه أحد يبقى كما هو */
+  /** حُدد معنى حالة كانت مجهولة، أو سلّمناها، فيُطبق خبر انتظر. ما طُبق أو رآه أحد يبقى كما هو */
   async replay(tx: Tx, updateId: number): Promise<void> {
     const [seen] = await elevated(tx, () =>
       tx.select().from(carrierUpdates).where(eq(carrierUpdates.id, updateId)),
@@ -94,7 +100,7 @@ export class NewsReader {
     const [update] = await elevated(tx, () =>
       tx.select().from(carrierUpdates).where(eq(carrierUpdates.id, updateId)),
     );
-    if (update?.status !== "unknown" || update.seenAt) return;
+    if (!update || update.seenAt || !IS_WAITING_NEWS.includes(update.status)) return;
     const meaning = await meaningOf(tx, carrier.merchantId, update.code);
     const outcome = await this.#apply(tx, { carrier, by: null, ...locked }, update, meaning);
     await saveOutcome(tx, updateId, outcome);
@@ -108,11 +114,13 @@ export class NewsReader {
     meaning: CarrierStatusMeaning | null,
   ): Promise<Outcome | null> {
     const { parcel, row } = await lockParcel(tx, parcelId);
+    // ساعة متقدمة عندها لا تجعل كل ما بعد خبرها قديماً
+    const saidAt = new Date(Math.min(news.saidAt.getTime(), Date.now()));
     const [saved] = await elevated(tx, () =>
       tx
         .insert(carrierUpdates)
         .values({
-          ...news,
+          ...{ ...news, saidAt },
           ...{ carrierId: parcel.carrierId, parcelId, branchId: parcel.branchId },
           status: "applied",
         })
@@ -122,7 +130,11 @@ export class NewsReader {
     if (!saved) return null;
     const outcome = await this.#apply(tx, { ...from, parcel, row }, saved, meaning);
     await saveOutcome(tx, saved.id, outcome);
-    await saveParcel(tx, parcelId, { heardAt: new Date(), askedAt: null, lastCode: news.code });
+    const isOld = outcome.problem === OLD_NEWS;
+    await saveParcel(tx, parcelId, {
+      ...{ heardAt: new Date(), askedAt: null },
+      ...(!isOld && { lastCode: news.code }),
+    });
     return outcome;
   }
 
@@ -134,6 +146,12 @@ export class NewsReader {
   ): Promise<Outcome> {
     if (said === null) return { status: "unknown", problem: "لا نعرف معنى هذه الحالة" };
     if (said.meaning === "ignored") return { status: "ignored", problem: null };
+    if (about.parcel.status === "listed" && about.by === null) {
+      return { status: "early", problem: "لم نسلّمها إليها بعد" };
+    }
+    if (PASSING.includes(said.meaning) && (await isOlder(tx, update))) {
+      return { status: "ignored", problem: OLD_NEWS };
+    }
     try {
       // خبر مرفوض لا يترك نصف أثره
       const isNew = await tx.transaction((inner) => this.#follow(inner, about, update, said));
@@ -152,6 +170,7 @@ export class NewsReader {
     { meaning, reason }: CarrierStatusMeaning,
   ): Promise<boolean> {
     if (isKnown(found, meaning)) return false;
+    if (found.parcel.status === "removed" && AGREES_REMOVED.includes(meaning)) return false;
     let { row } = found;
     assertPossible(found, meaning, by);
     if (found.parcel.status === "given") {
@@ -174,6 +193,23 @@ export class NewsReader {
     }
     return true;
   }
+}
+
+/** ما ينتظر أن نعرف معناه، أو أن نسلّم شحنته */
+const IS_WAITING_NEWS: readonly CarrierUpdateStatus[] = ["unknown", "early"];
+const OLD_NEWS = "أقدم من خبر طبقناه";
+
+/** طبقنا خبراً قالته بعد هذا */
+async function isOlder(tx: Tx, { parcelId, saidAt }: UpdateRow): Promise<boolean> {
+  const { newest } = onlyRow(
+    await elevated(tx, () =>
+      tx
+        .select({ newest: max(carrierUpdates.saidAt) })
+        .from(carrierUpdates)
+        .where(and(eq(carrierUpdates.parcelId, parcelId), eq(carrierUpdates.status, "applied"))),
+    ),
+  );
+  return newest !== null && saidAt < newest;
 }
 
 const saveOutcome = (tx: Tx, id: number, outcome: Outcome) =>
@@ -210,6 +246,20 @@ function assertPossible({ parcel, row }: Found, meaning: CarrierMeaning, by: Act
   if (row.returnDecidedAt && meaning === "delivered" && by === null) {
     throw impossible("سُلّمت بعد أن تأكد أنها راجعة");
   }
+  // لا نعرف ما أعاده الزبون ولا وافق التاجر على المبلغ، فلا يُسجل تسليماً كاملاً
+  if (meaning === "partial") {
+    throw impossible("سُلّم قسم منها. اتفقوا مع التاجر على المبلغ، ثم سجّلوا تسليمها");
+  }
+}
+
+function postponeDay(saidAt: Date, day: string | null): string {
+  const today = isoDayOf(saidAt);
+  if (day === null) return addDays(today, 1);
+  if (day < today) throw impossible("موعد التأجيل قبل يوم الخبر");
+  if (day > addDays(today, CARRIER_POSTPONE_DAYS)) {
+    throw impossible(`موعد التأجيل أبعد من ${CARRIER_POSTPONE_DAYS} يوماً`);
+  }
+  return day;
 }
 
 /** null لما لا يغير الشحنة: وصلت مخزنها، أو تنتقل بين فروعها */
@@ -228,7 +278,7 @@ function sayingOf(
     case "failed":
       return { type: "fail_attempt", reason: reason ?? "not_available" };
     case "postponed":
-      return { type: "postpone", postponedTo: postponedTo ?? addDays(isoDayOf(saidAt), 1) };
+      return { type: "postpone", postponedTo: postponeDay(saidAt, postponedTo) };
     case "returning":
     case "returned":
       return row.returnDecidedAt ? null : { type: "confirm_return" };

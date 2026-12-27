@@ -2,7 +2,6 @@
 import {
   apiErrorSchema,
   apiEventShipmentSchema,
-  apiEventsSchema,
   apiShipmentPageSchema,
   type CarrierMeaning,
   FAILURE_REASON_CODES,
@@ -27,7 +26,7 @@ const STATUS_MEANINGS: Record<Status, CarrierMeaning> = {
   in_transit: "moving",
   out_for_delivery: "out",
   delivered: "delivered",
-  partially_delivered: "delivered",
+  partially_delivered: "partial",
   returned: "returned",
   lost: "lost",
   cancelled: "returning",
@@ -47,6 +46,15 @@ const parcelNews = apiEventShipmentSchema.pick({
   ...{ failure_reason: true, postponed_to: true },
 });
 type ParcelNews = z.infer<typeof parcelNews>;
+
+/** نوع لا نعرفه يُتجاوز، فلا يوقف جديد عندهم أخبار ما نعرفه */
+const eventsPage = z.object({
+  items: z.array(
+    z.object({ id: z.number().int(), type: z.string(), created_at: z.string(), data: z.unknown() }),
+  ),
+  next: z.string().nullable(),
+  has_more: z.boolean(),
+});
 
 function codeOf(said: ParcelNews): string {
   if (said.status !== "out_for_delivery" && said.status !== "at_warehouse") return said.status;
@@ -83,7 +91,7 @@ export function dahabConnector({ baseUrl, secret, allowLocal }: Address): Connec
   return {
     async send(parcel) {
       const made = await ask("POST", "shipments", apiShipmentPageSchema.pick({ number: true }), {
-        reference: parcel.number,
+        reference: parcel.reference,
         name: parcel.recipientName,
         phone: parcel.phone,
         phone2: parcel.phone2,
@@ -116,7 +124,7 @@ export function dahabConnector({ baseUrl, secret, allowLocal }: Address): Connec
     },
     async news(cursor) {
       const query = cursor === null ? "" : `?after=${encodeURIComponent(cursor)}`;
-      const page = await ask("GET", `events${query}`, apiEventsSchema);
+      const page = await ask("GET", `events${query}`, eventsPage);
       if (!page) throw new Error("نظامها لا يعطي ما حدث");
       const items = page.items.flatMap(({ id, type, created_at, data }) => {
         const said = type.startsWith("shipment.") ? parcelNews.safeParse(data) : null;

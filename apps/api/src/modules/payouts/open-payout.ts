@@ -48,12 +48,10 @@ export async function openPayout(
   await repayFromShipments(tx, merchant.id);
   const picked = pick(await readyOf(tx, merchant.id), amount);
   if (picked.total <= 0) throw nothingToPay(picked.smallest);
-  if (picked.total < place.rules.payoutMinimum && merchant.isActive) {
-    throw new AppError(
-      409,
-      "below_minimum",
-      `أقل ما يُطلب ${place.rules.payoutMinimum.toLocaleString("en")} د.ع`,
-    );
+  // الحد لطلبات التجار الصغيرة. وصافي الشركة لا ينتظر، لأن مال تجارنا ينتظر تسويتها
+  const minimum = isSettlement || !merchant.isActive ? 0 : place.rules.payoutMinimum;
+  if (picked.total < minimum) {
+    throw new AppError(409, "below_minimum", `أقل ما يُطلب ${minimum.toLocaleString("en")} د.ع`);
   }
   const row = await elevated(tx, async () =>
     onlyRow(

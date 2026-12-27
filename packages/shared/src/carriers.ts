@@ -27,6 +27,7 @@ export const CARRIER_MEANINGS = {
   moving: "تنقلها بين فروعها",
   out: "خرجت للتوصيل",
   delivered: "سُلّمت",
+  partial: "سُلّم قسم منها",
   failed: "تعذر التسليم",
   postponed: "تأجلت",
   returning: "راجعة إلينا",
@@ -63,9 +64,18 @@ export const CARRIER_BATCH_STATUSES_TEXT: Record<(typeof CARRIER_BATCH_STATUSES)
     cancelled: "أُلغيت",
   };
 
-/** طُبّق، أو لا نعرف معناه، أو لا يمكن أن يحدث، أو لا يعني شيئاً */
-export const CARRIER_UPDATE_STATUSES = ["applied", "unknown", "refused", "ignored"] as const;
+/** طُبّق، أو لا نعرف معناه، أو لا يُطبق ويراه من يتابع، أو لا يعني شيئاً، أو سبق تسليمنا إياها */
+export const CARRIER_UPDATE_STATUSES = [
+  "applied",
+  "unknown",
+  "refused",
+  "ignored",
+  "early",
+] as const;
 export type CarrierUpdateStatus = (typeof CARRIER_UPDATE_STATUSES)[number];
+
+/** أبعد يوم تؤجل إليه شركة، من يوم قالته */
+export const CARRIER_POSTPONE_DAYS = 30;
 
 /** سطر في حساب الشركة. موجبه عليها */
 export const CARRIER_LINE_KINDS = {

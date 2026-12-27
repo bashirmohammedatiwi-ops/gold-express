@@ -1,6 +1,6 @@
 /** ماذا تعني حالات الشركة عندنا، وما وصل منها ولم نعرفه أو لم يمكن أن يحدث */
 import type { CarrierStatuses, carrierStatusesBody } from "@dahab/shared";
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import {
@@ -20,6 +20,10 @@ import { assertOffice, manages } from "./carrier-rights.ts";
 const REFUSED_SHOWN = 50;
 const REPLAY_AT_ONCE = 200;
 const IS_WAITING = and(eq(carrierUpdates.status, "unknown"), isNull(carrierUpdates.seenAt));
+const IS_EARLY_NO_MORE = and(
+  eq(carrierUpdates.status, "early"),
+  ne(carrierParcels.status, "listed"),
+);
 
 export class CarrierStatusesService {
   readonly #db: Db;
@@ -57,7 +61,8 @@ export class CarrierStatusesService {
   }
 
   /**
-   * كل خبر في معاملته، فلا يوقف واحد غيره. والمهمة تعيده لكل الشركات إذا توقف السيرفر في وسطه.
+   * ما عرفنا معناه، وما سبق تسليمنا إياها ثم سلّمناها. كل خبر في معاملته، فلا يوقف واحد غيره.
+   * والمهمة تعيده لكل الشركات إذا توقف السيرفر في وسطه.
    */
   async replayKnown(carrierId?: number): Promise<number> {
     const waiting = await this.#db.asSystem((tx) =>
@@ -71,10 +76,10 @@ export class CarrierStatusesService {
             eq(carrierStatuses.code, carrierUpdates.code),
           ),
         )
+        .innerJoin(carrierParcels, eq(carrierParcels.id, carrierUpdates.parcelId))
         .where(
           and(
-            IS_WAITING,
-            isNotNull(carrierStatuses.meaning),
+            or(and(IS_WAITING, isNotNull(carrierStatuses.meaning)), IS_EARLY_NO_MORE),
             carrierId === undefined ? undefined : eq(carrierUpdates.carrierId, carrierId),
           ),
         )

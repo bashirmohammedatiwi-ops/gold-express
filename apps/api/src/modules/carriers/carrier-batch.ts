@@ -1,17 +1,19 @@
 /** قائمة التسليم: ما فيها، ومتى تنتهي، وانتقال العهدة بتأكيد الشركة */
 import type { CarrierBatch, CarrierBatchParcel } from "@dahab/shared";
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, type SQL } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { areas, carrierBatches, carrierParcels, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { notFound } from "../../lib/errors.ts";
+import { AppError, notFound } from "../../lib/errors.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import {
+  BATCH_LOCK,
   type BatchRow,
   type CarrierRecord,
   carrierOf,
+  isWaiting,
   lockParcel,
   type ParcelRow,
   saveParcel,
@@ -45,9 +47,13 @@ export async function confirmParcel(
   return taken;
 }
 
+export const notWaiting = () =>
+  new AppError(409, "not_waiting", "بعضها أُكد أو أُخرج من القائمة. حدّث الصفحة");
+
 /** تبقى على رفها. وإن كان نظام الشركة قد أخذها يُلغيها عنده */
 export async function dropParcel(tx: Tx, id: number): Promise<void> {
   const { parcel, row } = await lockParcel(tx, id);
+  if (!isWaiting(parcel)) throw notWaiting();
   const now = new Date();
   await saveParcel(tx, id, {
     ...{ status: "removed", endedAt: now, tries: 0 },
@@ -87,19 +93,25 @@ const PARCEL = {
   sendError: carrierParcels.sendError,
 };
 
-export async function parcelsIn(
+export const parcelsWhere = (
   tx: Tx,
-  batchIds: number[],
-): Promise<(CarrierBatchParcel & { batchId: number })[]> {
-  if (batchIds.length === 0) return [];
-  return tx
+  where: SQL | undefined,
+): Promise<(CarrierBatchParcel & { batchId: number })[]> =>
+  tx
     .select(PARCEL)
     .from(carrierParcels)
     .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
     .leftJoin(areas, eq(areas.id, shipments.areaId))
-    .where(and(inArray(carrierParcels.batchId, batchIds), ne(carrierParcels.status, "removed")))
+    .where(where)
     .orderBy(asc(carrierParcels.id));
-}
+
+export const parcelsIn = async (tx: Tx, batchIds: number[]) =>
+  batchIds.length === 0
+    ? []
+    : parcelsWhere(
+        tx,
+        and(inArray(carrierParcels.batchId, batchIds), ne(carrierParcels.status, "removed")),
+      );
 
 /** كما يراها فرعها. القائمة أصغر من أن تُقسم صفحات */
 export async function viewBatches(
@@ -147,7 +159,7 @@ export async function lockBatch(tx: Tx, actor: Actor, id: number): Promise<Batch
       .select()
       .from(carrierBatches)
       .where(and(eq(carrierBatches.id, id), inBranches(actor, carrierBatches.branchId)))
-      .for("update"),
+      .for(BATCH_LOCK),
   );
   if (!batch) throw notFound("القائمة");
   return batch;

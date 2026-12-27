@@ -1,5 +1,11 @@
 /** نظام الشركة: نرسل إليه، ونقرأ أخباره، ونترجم حالاته، ونقارن كل ليلة. الشركة هنا سيرفر وهمي */
-import type { CarrierFile, CarrierStatuses, CarrierWork } from "@dahab/shared";
+import {
+  addDays,
+  type CarrierFile,
+  type CarrierStatuses,
+  type CarrierWork,
+  isoDayOf,
+} from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { fakeCompany, giveTo, startCarrier } from "../../../test/carrier.ts";
@@ -34,8 +40,8 @@ async function held(): Promise<string> {
   await run("carrier_send");
   return number;
 }
-async function hear(number: string, change: Parameters<typeof company.change>[1]) {
-  company.change(number, change);
+async function hear(number: string, change: Parameters<typeof company.change>[1], when?: Date) {
+  company.change(number, change, true, when);
   await run("carrier_news");
 }
 
@@ -60,6 +66,42 @@ describe("الإرسال", () => {
     await b.must(b.cookies.store, "POST", `/api/carrier-batches/${batchId}/put-back`, { number });
     await run("carrier_send");
     expect(company.of(number).status).toBe("cancelled");
+  });
+
+  test("أُخرجت ثم عادت إلى القائمة: شحنة جديدة عندها، وخبرها يصل إلى سطرها الجديد", async () => {
+    const number = await b.stored();
+    const { batchId } = await scan(number);
+    await run("carrier_send");
+    const first = company.of(number).number;
+    await b.must(b.cookies.store, "POST", `/api/carrier-batches/${batchId}/put-back`, { number });
+    await run("carrier_send");
+    await giveTo(b, id, number);
+    await run("carrier_send");
+    expect(company.of(number)).toMatchObject({ reference: `${number}-2`, status: "new" });
+    expect(company.of(number).number).not.toBe(first);
+    await hear(number, { status: "delivered" });
+    expect((await b.get(number)).status).toBe("delivered");
+  });
+
+  test("ما ينتظر أكثر من دورة واحدة صغيرة يخرج كله، والمنقطع لا يُجرَّب كله", async () => {
+    const numbers = [];
+    for (let i = 0; i < 12; i++) numbers.push(await b.stored());
+    for (const number of numbers) await scan(number);
+    company.state.isDown = true;
+    company.state.tried = 0;
+    await run("carrier_send");
+    expect(company.state.tried).toBeLessThanOrEqual(5);
+    company.state.isDown = false;
+    await b.owner.query("update carrier_parcels set next_try_at = now() where next_try_at > now()");
+    await run("carrier_send");
+    for (const number of numbers) expect(company.of(number).status).toBe("new");
+    const { open } = await work();
+    for (const { number } of open?.parcels ?? []) {
+      await b.must(b.cookies.store, "POST", `/api/carrier-batches/${open?.id}/put-back`, {
+        number,
+      });
+    }
+    await run("carrier_send");
   });
 
   test("نظامها متعطل: التسليم يكمل بالورق، وتُرسل عندما يعود", async () => {
@@ -113,8 +155,9 @@ describe("الأخبار", () => {
     const number = await held();
     await hear(number, { status: "out_for_delivery", failure_reason: "no_answer" });
     expect(await b.get(number)).toMatchObject({ failureReason: "no_answer", attempts: 1 });
-    await hear(number, { failure_reason: null, postponed_to: "2099-01-05" });
-    expect((await b.get(number)).postponedTo).toBe("2099-01-05");
+    const day = addDays(isoDayOf(new Date()), 3);
+    await hear(number, { failure_reason: null, postponed_to: day });
+    expect((await b.get(number)).postponedTo).toBe(day);
     await hear(number, { postponed_to: null });
     expect((await b.get(number)).attempts).toBe(2);
     await hear(number, { status: "delivered" });
@@ -130,6 +173,63 @@ describe("الأخبار", () => {
     await run("carrier_send");
     await hear(number, { status: "at_warehouse" });
     expect((await b.get(number)).holderType).toBe("carrier");
+  });
+
+  test("قالت استلمتها قبل أن نضغط «خرجت معه»: ينتظر خبرها ثم يُطبق", async () => {
+    const number = await b.stored();
+    const { batchId } = await scan(number);
+    await run("carrier_send");
+    await hear(number, { status: "at_warehouse" });
+    expect((await b.get(number)).holderType).toBe("branch");
+    expect((await file()).refusedUpdates).toBe(0);
+    await b.must(b.cookies.store, "POST", `/api/carrier-batches/${batchId}/give`, {
+      receiverName: "كرار",
+    });
+    await run("carrier_news");
+    expect((await b.get(number)).holderType).toBe("carrier");
+  });
+
+  test("خبر قديم يصل متأخراً لا يمحو الأحدث، والتسليم يُطبق ولو تأخر", async () => {
+    const number = await held();
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+    const day = addDays(isoDayOf(new Date()), 2);
+    await hear(number, { status: "out_for_delivery", postponed_to: day }, at(-1));
+    await hear(number, { postponed_to: null, failure_reason: "no_answer" }, at(-9));
+    expect(await b.get(number)).toMatchObject({ postponedTo: day, failureReason: null });
+    // ساعتها متقدمة يوماً، فلا يصير ما بعده قديماً
+    await hear(number, { postponed_to: null, failure_reason: "refused" }, at(1440));
+    await hear(number, { failure_reason: null }, at(0.01));
+    expect((await b.get(number)).failureReason).toBeNull();
+    await hear(number, { status: "delivered" }, at(-5));
+    expect((await b.get(number)).status).toBe("delivered");
+  });
+
+  test("موعد تأجيل مضى أو بعيد جداً لا يُطبق، ويراه من يتابع", async () => {
+    const number = await held();
+    for (const day of ["2001-01-01", "9999-12-31"]) {
+      await hear(number, { status: "out_for_delivery", postponed_to: day });
+      expect((await b.get(number)).postponedTo).toBeNull();
+      const [refused] = (await statuses()).refused;
+      expect(refused).toMatchObject({ number, problem: expect.stringContaining("موعد التأجيل") });
+      await b.must(b.cookies.manager, "POST", `/api/carrier-updates/${refused?.id}/seen`);
+    }
+  });
+
+  test("سُلّم قسم منها: لا يُسجل تسليماً كاملاً، وينبه من يتابع", async () => {
+    const number = await held();
+    await hear(number, { status: "partially_delivered", cod_amount: 30_000 });
+    expect((await b.get(number)).status).toBe("out_for_delivery");
+    const [refused] = (await statuses()).refused;
+    expect(refused).toMatchObject({ number, problem: expect.stringContaining("قسم منها") });
+    await b.must(b.cookies.manager, "POST", `/api/carrier-updates/${refused?.id}/seen`);
+  });
+
+  test("نوع حدث لا نعرفه لا يوقف ما بعده", async () => {
+    const number = await held();
+    company.addEvent("wallet.opened");
+    await hear(number, { status: "delivered" });
+    expect((await b.get(number)).status).toBe("delivered");
+    expect((await file()).linkError).toBeNull();
   });
 
   test("حالة بلا معنى تنتظر، ومعناها يُحفظ للمرات القادمة", async () => {

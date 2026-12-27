@@ -1,8 +1,8 @@
 /** صف الشركة وقفلها، والشحنة التي عندها أو في قائمتها */
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
-  type carrierBatches,
+  carrierBatches,
   carrierParcels,
   carriers,
   merchants,
@@ -15,8 +15,9 @@ export type CarrierRecord = typeof carriers.$inferSelect & { name: string };
 export type ParcelRow = typeof carrierParcels.$inferSelect;
 export type BatchRow = typeof carrierBatches.$inferSelect;
 
-/** في القائمة، أو سُلّمت، أو بعهدتها */
-export const IS_WITH_CARRIER = inArray(carrierParcels.status, ["listed", "given", "held"]);
+/** في قائمة، وما زالت بعهدتنا */
+export const isWaiting = ({ status }: Pick<ParcelRow, "status">): boolean =>
+  status === "listed" || status === "given";
 
 /** التاجر قد لا يراه فرع آخر، فيُقرأ اسمه بصلاحية النظام */
 export async function carrierOf(tx: Tx, id: number): Promise<CarrierRecord> {
@@ -69,17 +70,31 @@ export const saveTheirNumber = (tx: Tx, shipmentId: number, carrierNumber: strin
     tx.update(shipments).set({ carrierNumber }).where(eq(shipments.id, shipmentId)),
   );
 
-/** الشحنة ثم سطرها عند الشركة، بهذا الترتيب دائماً */
+/** قائمتها قبل شحناتها. لا يمنع إضافة شحنة إلى القائمة */
+export const BATCH_LOCK = "no key update";
+
+/** قائمتها إن كانت تنتظر فيها، ثم الشحنة، ثم سطرها: بهذا الترتيب دائماً */
 export async function lockParcel(
   tx: Tx,
   parcelId: number,
 ): Promise<{ parcel: ParcelRow; row: ShipmentRow }> {
   return elevated(tx, async () => {
     const [found] = await tx
-      .select({ shipmentId: carrierParcels.shipmentId })
+      .select({
+        shipmentId: carrierParcels.shipmentId,
+        batchId: carrierParcels.batchId,
+        status: carrierParcels.status,
+      })
       .from(carrierParcels)
       .where(eq(carrierParcels.id, parcelId));
     if (!found) throw notFound("الشحنة");
+    if (isWaiting(found)) {
+      await tx
+        .select({ id: carrierBatches.id })
+        .from(carrierBatches)
+        .where(eq(carrierBatches.id, found.batchId))
+        .for(BATCH_LOCK);
+    }
     const row = onlyRow(
       await tx
         .select()

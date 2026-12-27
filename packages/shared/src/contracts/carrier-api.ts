@@ -59,7 +59,11 @@ export const apiCarrierUpdatesBody = z.object({
   updates: z.array(apiCarrierUpdateBody).min(1).max(MOST_CARRIER_UPDATES),
 });
 /** repeated: وصل من قبل. not_found: ليست مما سلّمناها */
-export const CARRIER_API_RESULTS = [...CARRIER_UPDATE_STATUSES, "repeated", "not_found"] as const;
+export const CARRIER_API_RESULTS = [
+  ...CARRIER_UPDATE_STATUSES.filter((status) => status !== "early"),
+  "repeated",
+  "not_found",
+] as const;
 export const apiCarrierResultsSchema = z.object({
   items: z.array(
     z.object({
