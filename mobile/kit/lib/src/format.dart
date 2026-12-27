@@ -30,6 +30,12 @@ const _weekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'ا
 /// «السبت» ليوم بلا ساعة
 String formatWeekday(String isoDay) => _weekdays[DateTime.parse('${isoDay}T00Z').weekday - 1];
 
+/// «الأحد 27 كانون الأول»، ليوم يُكتب كاملاً
+String formatFullDay(String isoDay) {
+  final day = DateTime.parse('${isoDay}T00Z');
+  return '${formatWeekday(isoDay)} ${day.day} ${_months[day.month - 1]}';
+}
+
 /// اليوم بعد عدد من الأيام
 String addDays(String isoDay, int days) =>
     DateTime.parse('${isoDay}T00Z').add(Duration(days: days)).toIso8601String().substring(0, 10);
@@ -49,6 +55,16 @@ String _dayOf(DateTime at, DateTime? now) {
     _ => '${at.day} ${_months[at.month - 1]}${at.year == today.year ? '' : ' ${at.year}'}',
   };
 }
+
+/// «شحنتان» و«5 شحنات» و«14 شحنة»
+String countParcels(int count) => switch (count) {
+  1 => 'شحنة واحدة',
+  2 => 'شحنتان',
+  _ => '${formatNumber(count)} ${parcelsWord(count)}',
+};
+
+/// الاسم وحده بجانب رقم كبير
+String parcelsWord(int count) => (count % 100) >= 3 && (count % 100) <= 10 ? 'شحنات' : 'شحنة';
 
 String firstName(String fullName) => fullName.trim().split(RegExp(r'\s+')).first;
 

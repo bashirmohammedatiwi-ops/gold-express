@@ -6,7 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'api.dart';
 import 'submit.dart';
 import 'ui/button.dart';
-import 'ui/screen.dart';
+import 'ui/screen_parts.dart';
 import 'ui/sheet.dart';
 
 /// يقرأ ملفاً من السيرفر ويعطيه للهاتف: للحفظ أو الإرسال أو الطباعة

@@ -39,9 +39,9 @@ class _Chip extends StatelessWidget {
     selected: isChosen,
     child: Material(
       color: isChosen ? Palette.onHero : Palette.onHero.withValues(alpha: 0.12),
-      borderRadius: Corners.control,
+      borderRadius: context.shape.control,
       child: InkWell(
-        borderRadius: Corners.control,
+        borderRadius: context.shape.control,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
@@ -82,7 +82,7 @@ class BigChoice extends StatelessWidget {
       child: Material(
         color: isChosen ? palette.tint : palette.panel,
         shape: RoundedRectangleBorder(
-          borderRadius: Corners.control,
+          borderRadius: context.shape.control,
           side: BorderSide(
             color: isChosen ? palette.link : palette.controlLine,
             width: isChosen ? 2 : 1,

@@ -11,7 +11,7 @@ class Disclosure extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTileTheme.merge(
     // أثر الضغط بزوايا البطاقات
-    shape: const RoundedRectangleBorder(borderRadius: Corners.control),
+    shape: RoundedRectangleBorder(borderRadius: context.shape.control),
     child: ExpansionTile(
       title: Text(title, style: Texts.strong),
       shape: const Border(),

@@ -10,6 +10,10 @@ Future<T?> showSheet<T>(BuildContext context, {required String title, required W
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: context.palette.panel,
+      shape: switch (context.shape.sheet) {
+        final corners? => RoundedRectangleBorder(borderRadius: corners),
+        null => null,
+      },
       constraints: const BoxConstraints(maxWidth: 620),
       builder: (context) => SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),

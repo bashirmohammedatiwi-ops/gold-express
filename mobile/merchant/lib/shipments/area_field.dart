@@ -30,7 +30,7 @@ class AreaField extends StatelessWidget {
         Semantics(
           button: true,
           child: InkWell(
-            borderRadius: Corners.control,
+            borderRadius: context.shape.control,
             onTap: () => _choose(context),
             child: InputDecorator(
               decoration: InputDecoration(
@@ -39,7 +39,7 @@ class AreaField extends StatelessWidget {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
                 suffixIcon: Icon(LucideIcons.chevronDown, color: palette.muted),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: Corners.control,
+                  borderRadius: context.shape.control,
                   borderSide: BorderSide(color: error == null ? palette.controlLine : palette.bad),
                 ),
               ),

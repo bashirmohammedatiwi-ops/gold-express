@@ -112,7 +112,7 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     spacing: 14,
     children: [
       ClipRRect(
-        borderRadius: Corners.card,
+        borderRadius: context.shape.card,
         child: SizedBox(
           height: 300,
           child: NotificationListener<CameraStopped>(

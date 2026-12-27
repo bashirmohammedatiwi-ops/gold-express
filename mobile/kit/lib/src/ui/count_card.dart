@@ -17,9 +17,9 @@ class CountCard extends StatelessWidget {
       button: true,
       child: Material(
         color: context.palette.panel,
-        borderRadius: Corners.card,
+        borderRadius: context.shape.card,
         child: InkWell(
-          borderRadius: Corners.card,
+          borderRadius: context.shape.card,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(13),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import 'button.dart';
+import 'ground.dart';
 import 'theme.dart';
 
 enum Tone { neutral, good, warn, bad }
@@ -39,6 +40,7 @@ class Notice extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final (fill, color) = switch (tone) {
+      Tone.neutral when Ground.of(context).isBlue => (Ground.veil, Palette.onHero),
       Tone.neutral => (palette.tint, palette.link),
       Tone.good => (palette.goodWash, palette.good),
       Tone.warn => (palette.goldWash, palette.goldText),
@@ -47,7 +49,7 @@ class Notice extends StatelessWidget {
     return Semantics(
       liveRegion: tone == Tone.bad,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: fill, borderRadius: Corners.control),
+        decoration: BoxDecoration(color: fill, borderRadius: context.shape.control),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Text(text, style: Texts.body.copyWith(color: color)),

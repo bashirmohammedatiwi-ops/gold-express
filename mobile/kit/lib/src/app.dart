@@ -6,10 +6,11 @@ import 'ui/theme.dart';
 
 /// غلاف التطبيقين: العربية من اليمين، والنهار والليل كما في الهاتف
 class DahabApp extends StatelessWidget {
-  const DahabApp({super.key, required this.title, required this.router});
+  const DahabApp({super.key, required this.title, required this.router, this.look = Look.cards});
 
   final String title;
   final RouterConfig<Object> router;
+  final Look look;
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
@@ -19,8 +20,8 @@ class DahabApp extends StatelessWidget {
     locale: const Locale('ar'),
     supportedLocales: const [Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: themeOf(Brightness.light),
-    darkTheme: themeOf(Brightness.dark),
+    theme: themeOf(Brightness.light, look),
+    darkTheme: themeOf(Brightness.dark, look),
     builder: (_, child) => SameServer(child: isTraining ? TrainingFrame(child: child!) : child!),
   );
 }

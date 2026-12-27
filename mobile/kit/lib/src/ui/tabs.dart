@@ -3,15 +3,27 @@ import 'package:material_ui/material_ui.dart';
 import 'theme.dart';
 
 class AppTab {
-  const AppTab(this.icon, this.label);
+  const AppTab(this.icon, this.label, {this.waiting = 0});
   final IconData icon;
   final String label;
+
+  /// كم ينتظره فيها
+  final int waiting;
 }
 
 /// التنقل بين الشاشات الأولى، ثابت أسفل الشاشة. المعيّن الذهبي تحت المفتوحة
 class AppTabBar extends StatelessWidget {
-  const AppTabBar({super.key, required this.tabs, required this.shown, required this.onOpen});
+  const AppTabBar({
+    super.key,
+    required this.tabs,
+    required this.shown,
+    required this.onOpen,
+    this.middle,
+  });
   final List<AppTab> tabs;
+
+  /// زر عمل في وسط التنقل، لا شاشة أولى
+  final Widget? middle;
   final int shown;
   final ValueChanged<int> onOpen;
 
@@ -22,10 +34,12 @@ class AppTabBar extends StatelessWidget {
       top: false,
       child: Row(
         children: [
-          for (final (index, tab) in tabs.indexed)
+          for (final (index, tab) in tabs.indexed) ...[
+            if (index == tabs.length ~/ 2) ?middle,
             Expanded(
               child: _TabButton(tab, isShown: index == shown, onTap: () => onOpen(index)),
             ),
+          ],
         ],
       ),
     ),
@@ -92,12 +106,18 @@ class _TabButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.only(top: 9, bottom: 6),
+            padding: EdgeInsets.only(top: 9, bottom: context.shape.isFlat ? 10 : 6),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 2,
               children: [
-                Icon(tab.icon, size: 23, color: color),
+                Badge(
+                  label: Text('${tab.waiting}', style: Texts.small.copyWith(height: 1.3)),
+                  isLabelVisible: tab.waiting > 0,
+                  backgroundColor: Palette.gold,
+                  textColor: Palette.onGold,
+                  child: Icon(tab.icon, size: 23, color: color),
+                ),
                 Text(
                   tab.label,
                   style: Texts.small.copyWith(
@@ -105,13 +125,15 @@ class _TabButton extends StatelessWidget {
                     fontWeight: isShown ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
-                Transform.rotate(
-                  angle: 0.785,
-                  child: ColoredBox(
-                    color: isShown ? Palette.gold : Colors.transparent,
-                    child: const SizedBox.square(dimension: 6),
+                // مع زر ذهبي في الوسط يكفي لون الاسم
+                if (!context.shape.isFlat)
+                  Transform.rotate(
+                    angle: 0.785,
+                    child: ColoredBox(
+                      color: isShown ? Palette.gold : Colors.transparent,
+                      child: const SizedBox.square(dimension: 6),
+                    ),
                   ),
-                ),
               ],
             ),
           ),

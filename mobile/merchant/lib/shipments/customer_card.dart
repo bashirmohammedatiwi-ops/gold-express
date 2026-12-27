@@ -211,7 +211,10 @@ class _Hidden extends StatelessWidget {
         Icon(LucideIcons.eyeOff, size: 18, color: context.palette.muted),
         for (final width in const [74.0, 46.0, 92.0])
           DecoratedBox(
-            decoration: BoxDecoration(color: context.palette.line, borderRadius: Corners.pill),
+            decoration: BoxDecoration(
+              color: context.palette.line,
+              borderRadius: context.shape.pill,
+            ),
             child: SizedBox(width: width, height: 12),
           ),
       ],

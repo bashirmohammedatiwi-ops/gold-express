@@ -20,6 +20,9 @@ class Palette extends ThemeExtension<Palette> {
     required this.goodWash,
     required this.bad,
     required this.badWash,
+    required this.wash,
+    required this.back,
+    required this.backWash,
   });
 
   static const day = Palette(
@@ -40,6 +43,9 @@ class Palette extends ThemeExtension<Palette> {
     goodWash: Color(0xFFDFF2E8),
     bad: Color(0xFFB0271D),
     badWash: Color(0xFFFBE6E3),
+    wash: Color(0xFFFFFFFF),
+    back: Color(0xFF7A4E00),
+    backWash: Color(0xFFFDF0CC),
   );
   static const night = Palette(
     sand: Color(0xFF101540),
@@ -59,6 +65,53 @@ class Palette extends ThemeExtension<Palette> {
     goodWash: Color(0xFF143A3B),
     bad: Color(0xFFFFA79E),
     badWash: Color(0xFF472343),
+    wash: Color(0xFF161C4C),
+    back: Color(0xFFFFD070),
+    backWash: Color(0xFF3B3322),
+  );
+  static const routeDay = Palette(
+    sand: Color(0xFFFFFFFF),
+    panel: Color(0xFFFFFFFF),
+    field: Color(0xFFFFFFFF),
+    line: Color(0xFFDFE3F6),
+    controlLine: Color(0xFF8087B3),
+    ink: Color(0xFF11163C),
+    muted: Color(0xFF50567D),
+    brand: Color(0xFF2F43C9),
+    hero: Color(0xFF1F2E9E),
+    tint: Color(0xFFE2E6FD),
+    link: Color(0xFF1F2E9E),
+    goldText: Color(0xFF7A4E00),
+    goldWash: Color(0xFFFFF1CC),
+    good: Color(0xFF0B6B43),
+    goodWash: Color(0xFFDEF4E8),
+    bad: Color(0xFFB3261C),
+    badWash: Color(0xFFFDE7E4),
+    wash: Color(0xFFF0F2FE),
+    back: Color(0xFF95400A),
+    backWash: Color(0xFFFDEADB),
+  );
+  static const routeNight = Palette(
+    sand: Color(0xFF0B0F2E),
+    panel: Color(0xFF182058),
+    field: Color(0xFF182058),
+    line: Color(0xFF2A3372),
+    controlLine: Color(0xFF7F89CF),
+    ink: Color(0xFFF1F3FF),
+    muted: Color(0xFFB7BEEA),
+    brand: Color(0xFF4A5DF0),
+    hero: Color(0xFF1B2788),
+    tint: Color(0xFF262F78),
+    link: Color(0xFFB7C1FF),
+    goldText: Color(0xFFFFD276),
+    goldWash: Color(0xFF3A3226),
+    good: Color(0xFF7BE0B0),
+    goodWash: Color(0xFF12393A),
+    bad: Color(0xFFFFAAA1),
+    badWash: Color(0xFF472244),
+    wash: Color(0xFF151B49),
+    back: Color(0xFFFFB985),
+    backWash: Color(0xFF432C3D),
   );
 
   /// لا تتغير ليلاً
@@ -85,6 +138,13 @@ class Palette extends ThemeExtension<Palette> {
   final Color bad;
   final Color badWash;
 
+  /// لوح على خلفية بيضاء، بدل البطاقة وظلها
+  final Color wash;
+
+  /// للرواجع وحدها
+  final Color back;
+  final Color backWash;
+
   @override
   Palette copyWith() => this;
 
@@ -93,10 +153,65 @@ class Palette extends ThemeExtension<Palette> {
   Palette lerp(Palette? other, double t) => t < 0.5 ? this : other ?? this;
 }
 
-abstract final class Corners {
-  static const control = BorderRadius.all(Radius.circular(11));
-  static const card = BorderRadius.all(Radius.circular(16));
-  static const pill = BorderRadius.all(Radius.circular(7));
+/// زوايا القطع، وهل البطاقات ألواح بلا ظل تحت رأس حافته مثقبة
+class Shape extends ThemeExtension<Shape> {
+  const Shape({
+    required this.control,
+    required this.card,
+    required this.pill,
+    required this.action,
+    required this.side,
+    this.sheet,
+    this.isFlat = false,
+  });
+
+  static const cards = Shape(
+    control: BorderRadius.all(Radius.circular(11)),
+    card: BorderRadius.all(Radius.circular(16)),
+    pill: BorderRadius.all(Radius.circular(7)),
+    action: BorderRadius.all(Radius.circular(11)),
+    side: 18,
+  );
+  static const route = Shape(
+    control: BorderRadius.all(Radius.circular(14)),
+    card: BorderRadius.all(Radius.circular(20)),
+    pill: BorderRadius.all(Radius.circular(8)),
+    action: BorderRadius.all(Radius.circular(18)),
+    sheet: BorderRadius.vertical(top: Radius.circular(28)),
+    side: 16,
+    isFlat: true,
+  );
+
+  final BorderRadius control;
+  final BorderRadius card;
+  final BorderRadius pill;
+
+  /// الزر الثابت أسفل الشاشة
+  final BorderRadius action;
+
+  /// غائبة تعني زوايا فلاتر
+  final BorderRadius? sheet;
+
+  /// بين المحتوى وحافة الشاشة
+  final double side;
+  final bool isFlat;
+
+  @override
+  Shape copyWith() => this;
+
+  @override
+  Shape lerp(Shape? other, double t) => t < 0.5 ? this : other ?? this;
+}
+
+/// شكل التطبيق كله. route في تطبيق المندوب وحده، وعندما يأخذه تطبيق التاجر يُحذف الأول
+enum Look {
+  cards(Palette.day, Palette.night, Shape.cards),
+  route(Palette.routeDay, Palette.routeNight, Shape.route);
+
+  const Look(this.day, this.night, this.shape);
+  final Palette day;
+  final Palette night;
+  final Shape shape;
 }
 
 /// لا نص أصغر من 13. والخط مذكور في كل واحد، لأن الزر لا يرثه من الشاشة
@@ -128,14 +243,15 @@ const _sans = 'packages/dahab_kit/IBM Plex Sans Arabic';
 
 extension PaletteOf on BuildContext {
   Palette get palette => Theme.of(this).extension<Palette>()!;
+  Shape get shape => Theme.of(this).extension<Shape>()!;
 }
 
-ThemeData themeOf(Brightness brightness) {
+ThemeData themeOf(Brightness brightness, [Look look = Look.cards]) {
   final isDay = brightness == Brightness.light;
-  final palette = isDay ? Palette.day : Palette.night;
+  final palette = isDay ? look.day : look.night;
   final base = ThemeData(brightness: brightness, fontFamily: _sans);
   return base.copyWith(
-    extensions: [palette],
+    extensions: [palette, look.shape],
     scaffoldBackgroundColor: palette.sand,
     highlightColor: palette.tint,
     splashColor: palette.tint,
@@ -165,7 +281,7 @@ ThemeData themeOf(Brightness brightness) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: Palette.day.ink,
       contentTextStyle: Texts.body.copyWith(color: Palette.onHero),
-      shape: const RoundedRectangleBorder(borderRadius: Corners.control),
+      shape: RoundedRectangleBorder(borderRadius: look.shape.control),
     ),
   );
 }

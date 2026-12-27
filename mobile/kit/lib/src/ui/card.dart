@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'ground.dart';
 import 'theme.dart';
 
 enum CardTone { plain, waiting, good }
@@ -26,6 +27,11 @@ class AppCard extends StatelessWidget {
 
   static const side = 20.0;
 
+  static const _shade = [
+    BoxShadow(color: Color(0x14000000), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: Color(0x33000000), offset: Offset(0, 12), blurRadius: 24, spreadRadius: -16),
+  ];
+
   final List<Widget> children;
   final CardTone tone;
   final EdgeInsets padding;
@@ -34,38 +40,33 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final shape = context.shape;
+    // اللوح على البياض بلا ظل. وعلى الأزرق يرتفع عنه كالبطاقة
+    final isRaised = !shape.isFlat || Ground.of(context).isBlue;
     final (fill, edge) = switch (tone) {
+      CardTone.plain when !isRaised => (palette.wash, palette.wash),
       CardTone.plain => (palette.panel, palette.panel),
       CardTone.waiting => (palette.goldWash, Palette.gold),
       CardTone.good => (palette.goodWash, palette.good),
     };
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: Corners.card,
-        boxShadow: const [
-          BoxShadow(color: Color(0x14000000), offset: Offset(0, 1), blurRadius: 2),
-          BoxShadow(
-            color: Color(0x33000000),
-            offset: Offset(0, 12),
-            blurRadius: 24,
-            spreadRadius: -16,
-          ),
-        ],
-      ),
+      decoration: BoxDecoration(borderRadius: shape.card, boxShadow: isRaised ? _shade : null),
       // Material هنا ليظهر أثر الضغط على الأسطر داخل البطاقة
       child: Material(
         color: fill,
         shape: RoundedRectangleBorder(
-          borderRadius: Corners.card,
+          borderRadius: shape.card,
           side: BorderSide(color: edge),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: padding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: spacing,
-            children: children,
+        child: Ground(
+          child: Padding(
+            padding: padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: spacing,
+              children: children,
+            ),
           ),
         ),
       ),

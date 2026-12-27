@@ -46,7 +46,7 @@ class DecisionCard extends StatelessWidget {
         compensation;
     final about = '${reason.label}، ${recipientName ?? number}.';
     return InkWell(
-      borderRadius: Corners.card,
+      borderRadius: context.shape.card,
       onTap: () => context.push('/help/compensations/$id'),
       child: AppCard(
         tone: waitsForName == null ? CardTone.waiting : CardTone.plain,

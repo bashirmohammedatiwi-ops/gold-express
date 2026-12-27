@@ -178,7 +178,7 @@ class _Available extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: InkWell(
-      borderRadius: Corners.control,
+      borderRadius: context.shape.control,
       onTap: () => context.go('/money'),
       child: Row(
         children: [
