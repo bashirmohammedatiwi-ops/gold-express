@@ -92,6 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _Step.linkCode => CodeStep(
         title: 'اكتب الرمز من التطبيق',
         subtitle: '3 من 3',
+        below: const StepsLine(activationSteps, at: 2),
         text: 'الأرقام الستة تحت «ذهب اكسبرس». إذا تغيّرت اكتب الجديدة.',
         action: 'فعّل',
         onSend: (code) => _send(code: code),
@@ -110,7 +111,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       subtitle: 'هذا الجهاز جديد على حسابك',
       text: isFromApp
           ? 'افتح تطبيق المصادقة، واكتب الرمز تحت «ذهب اكسبرس».'
-          : 'أرسلنا رمزاً إلى ${_phone.text}.',
+          : 'أرسلنا رمزاً إلى ${formatPhone(_phone.text)}.',
       action: 'ادخل',
       onSend: (code) => _send(code: code),
       onBack: _back,

@@ -105,7 +105,8 @@ class _ByMessageState extends ConsumerState<_ByMessage> with Submitting {
         : [AppButton('أرسل الرمز', kind: ButtonKind.gold, isBusy: isBusy, onPressed: _sendCode)],
     children: [
       // لا نقول إن كان الرقم معروفاً، فلا يُجرَّب ليُعرف من يعمل عندنا
-      if (_isCodeSent) Notice('إذا كان ${widget.phone.text} مسجلاً عندنا وصله رمز الآن.'),
+      if (_isCodeSent)
+        Notice('إذا كان ${formatPhone(widget.phone.text)} مسجلاً عندنا وصله رمز الآن.'),
       AppCard(
         spacing: 16,
         children: [

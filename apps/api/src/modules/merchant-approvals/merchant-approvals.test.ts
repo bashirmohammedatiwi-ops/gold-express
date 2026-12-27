@@ -426,6 +426,22 @@ describe("موظفو التاجر", () => {
     expect((await hers.call("GET", "me")).statusCode).toBe(401);
   });
 
+  test("خرج إلى تطبيق المصادقة ورجع: السر نفسه ربع ساعة، ثم غيره", async () => {
+    const { temporaryPassword } = await started();
+    const login = (password: string, newPassword?: string) =>
+      app.device().must<MemberLogin>("POST", "auth/login", {
+        ...{ phone, password },
+        ...(newPassword && { newPassword }),
+      });
+    const { setup } = await login(temporaryPassword, NEW_PASSWORD);
+    expect((await login(NEW_PASSWORD)).setup).toEqual(setup);
+    await w.owner.query(
+      "update merchant_people set totp_shown_at = now() - interval '16 minutes' where phone = $1",
+      [phone],
+    );
+    expect((await login(NEW_PASSWORD)).setup?.secret).not.toBe(setup?.secret);
+  });
+
   test("من يعمل عند تاجر آخر لا يعطيه هذا التاجر كلمة", async () => {
     const { his } = await activate();
     const number = newNumber();

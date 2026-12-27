@@ -32,7 +32,7 @@ class AccountScreen extends ConsumerWidget {
           if (now.can(MemberPower.accountOwn) && !isFromApp)
             LineRow(
               label: 'هاتفك',
-              title: me.phone,
+              title: formatPhone(me.phone),
               note: 'انقل حسابك إلى رقم آخر',
               onTap: () =>
                   showSheet<void>(context, title: 'رقم جديد لحسابك', child: const NewPhoneSheet()),
@@ -40,7 +40,7 @@ class AccountScreen extends ConsumerWidget {
           else
             LineRow(
               label: 'هاتفك',
-              title: me.phone,
+              title: formatPhone(me.phone),
               note: now.job == MemberJob.owner && isFromApp
                   ? 'يُنقل إلى رقم آخر في فرعك، ومعك هويتك'
                   : null,

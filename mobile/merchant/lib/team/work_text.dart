@@ -21,8 +21,8 @@ class CanAndCannot extends StatelessWidget {
   Widget build(BuildContext context) => AppCard(
     spacing: 14,
     children: [
-      _Sentence(LucideIcons.check, 'يستطيع', can, context.palette.good),
-      if (cannot.isNotEmpty) _Sentence(LucideIcons.x, 'لا يستطيع', cannot, context.palette.bad),
+      _Sentence(LucideIcons.check, 'مسموح', can, context.palette.good),
+      if (cannot.isNotEmpty) _Sentence(LucideIcons.x, 'غير مسموح', cannot, context.palette.bad),
     ],
   );
 }

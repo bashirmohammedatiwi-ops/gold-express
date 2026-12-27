@@ -39,7 +39,7 @@ class TemporaryPassword extends StatelessWidget {
           ),
         ],
       ),
-      Text('يدخل برقمه وبها، ثم يختار كلمة لا تعرفها أنت.', style: Texts.small),
+      Text('الدخول برقم الهاتف وبها، ثم تُختار كلمة لا تعرفها أنت.', style: Texts.small),
     ],
   );
 }

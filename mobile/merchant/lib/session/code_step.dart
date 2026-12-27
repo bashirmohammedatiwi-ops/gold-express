@@ -11,6 +11,7 @@ class CodeStep extends StatefulWidget {
     required this.action,
     required this.onSend,
     required this.onBack,
+    this.below,
     this.other,
   });
   final String title;
@@ -19,6 +20,8 @@ class CodeStep extends StatefulWidget {
   final String action;
   final Future<void> Function(String code) onSend;
   final VoidCallback onBack;
+
+  final Widget? below;
 
   /// لمن ليس عنده الرمز
   final ({String label, Future<void> Function() run})? other;
@@ -47,6 +50,7 @@ class _CodeStepState extends State<CodeStep> with Submitting {
   Widget build(BuildContext context) => AppScreen(
     title: widget.title,
     subtitle: widget.subtitle,
+    below: widget.below,
     isBlue: true,
     onBack: widget.onBack,
     footer: [

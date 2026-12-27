@@ -15,6 +15,9 @@ import type { PhoneCodes } from "./phone-codes.ts";
 type Keys = readonly [Buffer, ...Buffer[]];
 export type Person = typeof merchantPeople.$inferSelect;
 
+/** يكفي لتنزيل تطبيق المصادقة والرجوع */
+const SAME_SECRET_MS = 15 * 60_000;
+
 const WRONG = "الرمز غير صحيح أو استُعمل. انتظر الرمز التالي في التطبيق واكتبه";
 /** ما لا يثبته تطبيق المصادقة: كلمة منسية، ورقم جديد، ومبلغ يسمعه في مكالمة وليس مكتوباً مع الرمز */
 const IN_PERSON: Partial<Record<CodePurpose, string>> = {
@@ -77,13 +80,21 @@ export class AppCodes implements PhoneCodes {
     });
   }
 
-  /** سر جديد لا يعمل قبل أول رمز صحيح منه. إعادة الطلب تبدله */
-  async startSetup(tx: Tx, { id, phone }: Person): Promise<MfaSetup> {
-    const secret = newTotpSecret();
-    await tx
-      .update(merchantPeople)
-      .set({ totpSecret: encryptSecret(secret, this.#keys[0]), totpLastStep: null })
-      .where(eq(merchantPeople.id, id));
+  /** سر لا يعمل قبل أول رمز صحيح منه. من رجع بعد قليل يجد ما ربطه، ثم يتبدل */
+  async startSetup(tx: Tx, { id, phone, totpSecret, totpShownAt }: Person): Promise<MfaSetup> {
+    const isRecent = totpShownAt !== null && totpShownAt.getTime() > Date.now() - SAME_SECRET_MS;
+    const shown = isRecent && totpSecret ? decryptSecret(totpSecret, this.#keys) : null;
+    const secret = shown ?? newTotpSecret();
+    if (!shown) {
+      await tx
+        .update(merchantPeople)
+        .set({
+          totpSecret: encryptSecret(secret, this.#keys[0]),
+          totpShownAt: new Date(),
+          totpLastStep: null,
+        })
+        .where(eq(merchantPeople.id, id));
+    }
     const issuer = encodeURIComponent("ذهب اكسبرس للتجار");
     return { secret, uri: `otpauth://totp/${issuer}:${phone}?secret=${secret}&issuer=${issuer}` };
   }
@@ -91,7 +102,11 @@ export class AppCodes implements PhoneCodes {
   async finishSetup(tx: Tx, { phone }: Person, code: string): Promise<void> {
     const person = await personAt(tx, phone);
     const step = person && this.#stepOf(person, code);
-    if (!step) throw invalidField("code", "الرمز غير صحيح. تأكد أن وقت هاتفك مضبوط");
+    if (!step)
+      throw invalidField(
+        "code",
+        "الرمز غير صحيح. إذا ربطته مرتين فاستعمل الأخير، وتأكد أن وقت هاتفك مضبوط",
+      );
     await tx
       .update(merchantPeople)
       .set({ totpLastStep: step, totpConfirmedAt: new Date() })

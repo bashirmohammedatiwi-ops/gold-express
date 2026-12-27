@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// خطوات صاحب الحساب وهو واقف في الفرع
-const _steps = ['كلمة سر', 'التطبيق', 'الرمز'];
+const activationSteps = ['كلمة سر', 'التطبيق', 'الرمز'];
 
 /// دخل بكلمة يعرفها من أعطاها له، فيختار غيرها
 class NewPasswordStep extends StatefulWidget {
@@ -45,7 +45,7 @@ class _NewPasswordStepState extends State<NewPasswordStep> with Submitting {
   Widget build(BuildContext context) => AppScreen(
     title: 'اختر كلمة سر لك',
     subtitle: widget.linksApp ? '1 من 3' : 'الكلمة التي أُعطيت لك مؤقتة',
-    below: widget.linksApp ? const StepsLine(_steps, at: 0) : null,
+    below: widget.linksApp ? const StepsLine(activationSteps, at: 0) : null,
     isBlue: true,
     onBack: widget.onBack,
     footer: [
@@ -116,7 +116,7 @@ class LinkAppStep extends StatelessWidget {
   Widget build(BuildContext context) => AppScreen(
     title: 'اربط تطبيق المصادقة',
     subtitle: '2 من 3',
-    below: const StepsLine(_steps, at: 1),
+    below: const StepsLine(activationSteps, at: 1),
     isBlue: true,
     onBack: onBack,
     footer: [AppButton('ربطته، والتالي', kind: ButtonKind.plain, onPressed: onLinked)],
