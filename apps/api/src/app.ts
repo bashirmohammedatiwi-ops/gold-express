@@ -101,10 +101,12 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   app.addHook("onRequest", async (request) => {
     if (request.method === "GET" || request.method === "HEAD") return;
     const { origin } = request.headers;
+    if (origin === undefined) return;
+    // المندوب يدخل بحساب الموظفين، ودوره يحدد ما يفتحه
     const ours = request.url.startsWith("/api/merchant-app/")
-      ? config.MERCHANT_ORIGIN
-      : config.WEB_ORIGIN;
-    if (origin !== undefined && origin !== ours) throw forbidden("مصدر الطلب مرفوض");
+      ? [config.MERCHANT_ORIGIN]
+      : [config.WEB_ORIGIN, config.COURIER_ORIGIN];
+    if (!ours.includes(origin)) throw forbidden("مصدر الطلب مرفوض");
   });
 
   app.get("/api/health", { schema: { response: { 200: health } } }, async () => {

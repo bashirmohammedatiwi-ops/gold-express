@@ -19,6 +19,11 @@ const schema = z.object({
     .url()
     .transform((v) => new URL(v).origin)
     .optional(),
+  /** عنوان تطبيق المندوب في المتصفح. فارغ يعني أنه على الهاتف فقط */
+  COURIER_ORIGIN: z
+    .url()
+    .transform((v) => new URL(v).origin)
+    .optional(),
   /** عنوان واجهة الربط كما يكتبه مبرمج التاجر. فارغ يعني أنها على عنوان النظام نفسه */
   API_ORIGIN: z
     .url()
