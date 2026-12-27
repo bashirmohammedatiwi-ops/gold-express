@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../day/day_figures.dart';
 import '../day/day_header.dart';
 import '../day/day_sync.dart';
+import 'closing_steps.dart';
 
 /// نقده عند المحاسب: إذا طابق أُقفل وحده، وإذا بقي فرق أجاب هنا
 class CashStep extends ConsumerStatefulWidget {
@@ -26,56 +28,94 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final closing = widget.day.cashClosing;
-    return AppScreen(
+  Widget build(BuildContext context) => switch (widget.day.cashClosing) {
+    null when widget.day.cash == 0 => _screen(
+      isBlue: true,
       title: 'إقفال اليوم',
-      subtitle: '2 من 2: النقد',
-      onBack: () => context.go('/account'),
-      actions: [
-        if (closing == null)
-          DayDownload(widget.day.courierId)
-        else
-          DownloadAction('cash-closing', filters: {'id': closing.id}),
+      actions: [DayDownload(widget.day.courierId)],
+      children: const [
+        Milestone(
+          'أُقفل يومك',
+          stamp: Stamp.of(LucideIcons.moon, tone: Tone.warn),
+          text: 'لا نقد عليك. نراك غداً.',
+        ),
       ],
-      onRefresh: ref.read(daySyncProvider.notifier).now,
-      footer: [
-        ?failureNotice,
-        if (closing != null && closing.canAnswer) ...[
-          // الخطأ في العدّ أكثر من النقص، فيُعاد أولاً. ولا ذهب على قبول الفرق
-          AppButton(
-            'عدّوا مرة ثانية',
-            isBusy: isBusy,
-            onPressed: () => _answer(closing, ClosingAnswer.recount),
-          ),
-          AppButton(
-            'العدّ صحيح',
-            kind: ButtonKind.plain,
-            onPressed: isBusy ? null : () => _answer(closing, ClosingAnswer.agreed),
-          ),
-        ],
-      ],
-      children: switch (closing) {
-        null => [_before(widget.day)],
-        OwnCashClosing(closedAt: null) => _difference(closing),
-        _ => [_Closed(closing), _HowItWasCounted(closing)],
-      },
-    );
-  }
+    ),
+    null => _screen(
+      isBlue: true,
+      title: 'إقفال اليوم',
+      actions: [DayDownload(widget.day.courierId)],
+      isAtCash: true,
+      children: [_ToHandIn(widget.day)],
+    ),
+    OwnCashClosing(closedAt: null) && final closing => _screen(
+      title: 'في العدّ فرق',
+      subtitle: 'عدّه ${closing.cashierName}',
+      actions: [_paperOf(closing)],
+      isAtCash: true,
+      footer: [if (closing.canAnswer) ..._answers(closing)],
+      children: _difference(closing),
+    ),
+    final closing => _screen(
+      isBlue: true,
+      title: 'إقفال اليوم',
+      actions: [_paperOf(closing)],
+      children: [_Closed(closing), _HowItWasCounted(closing)],
+    ),
+  };
 
-  Widget _before(CourierDay day) => AppCard(
-    tone: day.cash == 0 ? CardTone.good : CardTone.plain,
-    children: day.cash == 0
-        ? const [Text('أُقفل يومك', style: Texts.strong), Text('لا نقد عليك. نراك غداً.')]
-        : [
-            AmountLine('سلّم للمحاسب', day.cash - day.commission, isMain: true),
-            if (day.commission > 0) Text('بعد أن تأخذ عمولتك ${formatNumber(day.commission)}.'),
-            const Text('يعدّه أمامك. إذا طابق أُقفل يومك وحده، وإذا بقي فرق يظهر هنا لتجيب.'),
-          ],
+  AppScreen _screen({
+    required String title,
+    String? subtitle,
+    bool isBlue = false,
+    bool isAtCash = false,
+    required List<Widget> actions,
+    List<Widget> footer = const [],
+    required List<Widget> children,
+  }) => AppScreen(
+    title: title,
+    subtitle: subtitle,
+    isBlue: isBlue,
+    below: isAtCash ? const StepsLine(closingSteps, at: 1) : null,
+    onBack: () => context.go('/account'),
+    actions: actions,
+    onRefresh: ref.read(daySyncProvider.notifier).now,
+    footer: [?failureNotice, ...footer],
+    children: children,
   );
 
+  Widget _paperOf(OwnCashClosing closing) =>
+      DownloadAction('cash-closing', filters: {'id': closing.id});
+
+  /// الخطأ في العدّ أكثر من النقص، فيُعاد أولاً. ولا ذهب على قبول الفرق
+  List<Widget> _answers(OwnCashClosing closing) => [
+    AppButton(
+      'عدّوا مرة ثانية',
+      icon: LucideIcons.rotateCcw,
+      isBusy: isBusy,
+      onPressed: () => _answer(closing, ClosingAnswer.recount),
+    ),
+    AppButton(
+      'العدّ صحيح، ${formatNumber(closing.counted)}',
+      kind: ButtonKind.plain,
+      onPressed: isBusy ? null : () => _answer(closing, ClosingAnswer.agreed),
+    ),
+  ];
+
   List<Widget> _difference(OwnCashClosing closing) => [
-    _Counted(closing),
+    AppCard(
+      tone: CardTone.bad,
+      children: [
+        _BigSum(
+          _differenceName(closing),
+          closing.difference.abs(),
+          align: CrossAxisAlignment.center,
+        ),
+      ],
+    ),
+    AppCard(
+      children: [AmountLine('المطلوب', closing.expected), AmountLine('المعدود', closing.counted)],
+    ),
     if (closing.answer == ClosingAnswer.recount)
       const AppCard(
         tone: CardTone.waiting,
@@ -87,7 +127,7 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
     else
       Text(
         '«العدّ صحيح» تؤكد المبلغ المعدود، ولا تعني أنك تتحمل النقص.',
-        style: Texts.small.copyWith(color: context.palette.muted),
+        style: Texts.body.copyWith(color: context.palette.muted),
       ),
     _HowItWasCounted(closing),
   ];
@@ -95,23 +135,68 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
 
 String _differenceName(OwnCashClosing closing) => closing.difference < 0 ? 'ناقص' : 'زائد';
 
-class _Counted extends StatelessWidget {
-  const _Counted(this.closing);
-  final OwnCashClosing closing;
+/// المبلغ الذي تُفتح الشاشة من أجله
+class _BigSum extends StatelessWidget {
+  const _BigSum(this.label, this.amount, {this.align = CrossAxisAlignment.start});
+  final String label;
+  final int amount;
+  final CrossAxisAlignment align;
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    children: [
-      AmountLine('المطلوب', closing.expected),
-      AmountLine('عدّه ${closing.cashierName}', closing.counted),
-      AmountLine(
-        _differenceName(closing),
-        closing.difference.abs(),
-        isMain: true,
-        isDifference: true,
-      ),
-    ],
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Column(
+      crossAxisAlignment: align,
+      children: [
+        Text(label, style: Texts.body.copyWith(color: context.palette.muted)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            formatNumber(amount),
+            style: Texts.figure.copyWith(fontSize: 54, height: 1.2),
+          ),
+        ),
+      ],
+    ),
   );
+}
+
+/// قبل العدّ: كم يضع أمام المحاسب، ومن أين جاء الرقم
+class _ToHandIn extends StatelessWidget {
+  const _ToHandIn(this.day);
+  final CourierDay day;
+
+  @override
+  Widget build(BuildContext context) {
+    final CourierDay(:cash, :commission) = day;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 18,
+      children: [
+        Ticket(
+          stub: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FactLine('النقد معك', formatNumber(cash)),
+              if (commission > 0) FactLine('عمولتك', '− ${formatNumber(commission)}'),
+            ],
+          ),
+          children: [
+            _BigSum('سلّم للمحاسب', cash - commission),
+            if (commission > 0)
+              Text(
+                'بعد أن تأخذ عمولتك ${formatNumber(commission)}.',
+                style: Texts.body.copyWith(color: context.palette.muted),
+              ),
+          ],
+        ),
+        Text(
+          'يعدّه أمامك. إذا طابق أُقفل يومك وحده، وإذا بقي فرق يظهر هنا لتجيب.',
+          textAlign: TextAlign.center,
+          style: Texts.body.copyWith(color: Palette.onHeroMuted),
+        ),
+      ],
+    );
+  }
 }
 
 class _Closed extends StatelessWidget {
@@ -120,19 +205,38 @@ class _Closed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final difference = formatNumber(closing.difference.abs());
-    return AppCard(
-      tone: CardTone.good,
+    final OwnCashClosing(:difference, :commission, :counted) = closing;
+    final left = formatNumber(difference.abs());
+    final handedIn = formatNumber(counted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 22,
       children: [
-        Icon(LucideIcons.check, size: 40, color: context.palette.good),
-        const Text('أُقفل يومك', textAlign: TextAlign.center, style: Texts.title),
-        Text(switch (closing.difference) {
-          0 => 'سلّمت ${formatNumber(closing.counted)}، وطابق المطلوب.',
-          < 0 =>
-            'سُلّم ${formatNumber(closing.counted)}، والناقص $difference فُتحت به قضية. '
-                'لا يُخصم منك شيء قبل أن تُسمع ويصدر القرار.',
-          _ => 'سُلّم ${formatNumber(closing.counted)}، والزائد $difference محفوظ حتى يُعرف صاحبه.',
-        }, textAlign: TextAlign.center),
+        Milestone(
+          'أُقفل يومك',
+          stamp: const Stamp.of(LucideIcons.moon, tone: Tone.warn),
+          text: switch (difference) {
+            0 => 'طابق نقدك المطلوب. نراك غداً.',
+            < 0 => 'لا يُخصم منك شيء قبل أن تُسمع ويصدر القرار.',
+            _ => 'الزائد محفوظ حتى يُعرف صاحبه.',
+          },
+        ),
+        Ticket(
+          stub: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FactLine('عدّه', closing.cashierName),
+              if (difference < 0) FactLine('الناقص $left', 'فُتحت به قضية'),
+              if (difference > 0) FactLine('الزائد', left),
+              if (commission > 0) FactLine('سلّمت للمحاسب', handedIn),
+            ],
+          ),
+          children: [
+            commission > 0
+                ? StubAmount('عمولتك اليوم', formatNumber(commission))
+                : StubAmount('سلّمت للمحاسب', handedIn),
+          ],
+        ),
       ],
     );
   }

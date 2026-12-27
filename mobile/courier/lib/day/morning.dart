@@ -1,9 +1,9 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../stop/change_card.dart';
+import '../reach.dart';
 import 'day_figures.dart';
 import 'day_header.dart';
 import 'day_sync.dart';
@@ -134,11 +134,7 @@ class _WrongCount extends StatelessWidget {
       const Text('لا توافق حتى يصير العدد صحيحاً.', style: Texts.strong),
       const Text('عدّها مع موظف المخزن. ما يمسحه أو يحذفه يظهر هنا وحده.'),
       if (server.branchPhone case final phone?)
-        AppButton(
-          'اتصل بالفرع',
-          icon: LucideIcons.phone,
-          onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
-        ),
+        CallButton('اتصل بالفرع', phone, kind: ButtonKind.brand),
     ],
   );
 }

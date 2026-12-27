@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'account/account_screen.dart';
+import 'account/me_screen.dart';
+import 'account/objection_screen.dart';
 import 'closing/closing_screen.dart';
+import 'closing/not_found_screen.dart';
 import 'closing/scan_screen.dart';
 import 'day/day_bars.dart';
 import 'day/day_screen.dart';
@@ -12,7 +15,10 @@ import 'day/delivered_moment.dart';
 import 'day/road_screen.dart';
 import 'day/work_day.dart';
 import 'help/help_screen.dart';
+import 'help/lost_cash_screen.dart';
+import 'help/lost_parcel_screen.dart';
 import 'help/take_screen.dart';
+import 'help/urgent_screen.dart';
 import 'merchants/aside_screen.dart';
 import 'merchants/count_screen.dart';
 import 'merchants/first_label_screen.dart';
@@ -58,7 +64,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
         routes: [
           over('/scan', const ScanAnyScreen()),
-          over('/closing', const ClosingScreen(), routes: [over('scan', const ScanScreen())]),
+          over(
+            '/closing',
+            const ClosingScreen(),
+            routes: [over('scan', const ScanScreen()), over('lost', const NotFoundScreen())],
+          ),
           StatefulShellRoute.indexedStack(
             parentNavigatorKey: behindGate,
             builder: (context, state, shell) => _Tabbed(shell),
@@ -67,7 +77,18 @@ final routerProvider = Provider<GoRouter>((ref) {
               StatefulShellBranch(routes: [_merchants(over: behindGate)]),
               StatefulShellBranch(
                 routes: [
-                  GoRoute(path: '/account', builder: (context, state) => const AccountScreen()),
+                  GoRoute(
+                    path: '/account',
+                    builder: (context, state) => const AccountScreen(),
+                    routes: [
+                      over('me', const MeScreen()),
+                      GoRoute(
+                        path: 'objection/:id',
+                        parentNavigatorKey: behindGate,
+                        builder: (context, state) => ObjectionScreen(_idIn(state)),
+                      ),
+                    ],
+                  ),
                 ],
               ),
               StatefulShellBranch(
@@ -75,7 +96,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: '/help',
                     builder: (context, state) => const HelpScreen(),
-                    routes: [over('take', const TakeScreen())],
+                    routes: [
+                      over(CourierReportKind.danger.code, const DangerScreen()),
+                      over(CourierReportKind.lost.code, const LostParcelScreen()),
+                      over(CourierReportKind.cash.code, const LostCashScreen()),
+                      over(CourierReportKind.vehicle.code, const BrokenVehicleScreen()),
+                      over('take', const TakeScreen()),
+                    ],
                   ),
                 ],
               ),

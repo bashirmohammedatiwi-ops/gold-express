@@ -1,8 +1,8 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../reach.dart';
 import 'proofing.dart';
 
 /// رمز الزبون، وما يفعله إذا لم يصل. الصورة زرها في أسفل الشاشة
@@ -96,13 +96,7 @@ class _ProofCardState extends ConsumerState<ProofCard> with Submitting {
 
   List<Widget> _byPhone() => [
     const Text('المتابعة ترسل الرمز إلى الزبون وتتحقق منه وأنت معها على الهاتف.'),
-    if (widget.branchPhone case final phone?)
-      AppButton(
-        'اتصل بالفرع',
-        kind: ButtonKind.plain,
-        icon: LucideIcons.phone,
-        onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
-      ),
+    if (widget.branchPhone case final phone?) CallButton('اتصل بالفرع', phone),
     AppButton('قالت المتابعة: الرمز صحيح', kind: ButtonKind.plain, onPressed: _proofing.vouched),
     AppButton('لم ينجح شيء، أعيدها', kind: ButtonKind.quiet, onPressed: widget.onGiveUp),
   ];

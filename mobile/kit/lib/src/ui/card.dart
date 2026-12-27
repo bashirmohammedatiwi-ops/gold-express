@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'ground.dart';
 import 'theme.dart';
 
-enum CardTone { plain, waiting, good }
+enum CardTone { plain, waiting, good, bad }
 
 class AppCard extends StatelessWidget {
   const AppCard({
@@ -48,6 +48,7 @@ class AppCard extends StatelessWidget {
       CardTone.plain => (palette.panel, palette.panel),
       CardTone.waiting => (palette.goldWash, Palette.gold),
       CardTone.good => (palette.goodWash, palette.good),
+      CardTone.bad => (palette.badWash, palette.badWash),
     };
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: shape.card, boxShadow: isRaised ? _shade : null),

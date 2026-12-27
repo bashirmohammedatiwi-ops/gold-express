@@ -44,9 +44,9 @@ void main() {
     final phone = await openHelp(tester);
     phone.here = (lat: 32.0, lng: 44.3);
     await press(tester, 'حادث أو خطر عليّ');
-    await press(tester, 'أرسل موقعي الآن');
+    await press(tester, 'أرسل موقعي للفرع الآن');
     expect(find.text('وصل بلاغك إلى الفرع، ومعه موقعك'), findsOneWidget);
-    expect(find.text('أرسل موقعي الآن'), findsNothing);
+    expect(find.text('أرسل موقعي للفرع الآن'), findsNothing);
     final sent = [
       for (final (call, body) in phone.received)
         if (call == _reports) body,
@@ -59,6 +59,9 @@ void main() {
       ...phone.day,
       'reports': [_report(sent.last, answer: 'أنا قادم إليك')],
     };
+    await tester.tap(find.byTooltip('رجوع'));
+    await tester.pumpAndSettle();
+    expect(find.text('وصل بلاغك إلى الفرع، ومعه موقعك'), findsOneWidget);
     await tester.tap(find.text('دربي'));
     await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
@@ -85,11 +88,14 @@ void main() {
       stops: [stop('DX-1', 'زهراء محمد'), stop('DX-2', 'مروة كريم')],
     );
     await press(tester, 'فقدت شحنة');
-    await press(tester, 'أي شحنة؟');
-    await press(tester, 'مروة كريم، حي السعد');
+    await press(tester, 'مروة كريم');
+    await press(tester, 'أبلغ عنها');
     expect(phone.lastTo(_reports), containsPair('number', 'DX-2'));
     expect(find.text('فُتحت القضية رقم 7'), findsOneWidget);
     expect(find.text('البلاغ لا يعني أنك تتحمل المبلغ.'), findsOneWidget);
+    // ما بلّغ عنه لا يُبلّغ عنه ثانياً
+    expect(find.text('مروة كريم'), findsNothing);
+    expect(find.text('زهراء محمد'), findsOneWidget);
   });
 
   testWidgets('نقد مفقود: المبلغ التقريبي مطلوب، والمكان لا', (tester) async {
@@ -125,8 +131,8 @@ void main() {
     phone.label = 'DX-9';
     await press(tester, 'الكاميرا');
     expect(find.text('صارت معك: سجاد ماجد'), findsOneWidget);
-    expect(find.text('أخذت 1'), findsOneWidget);
-    await press(tester, 'انتهيت، إلى القائمة');
+    expect(find.text('أخذتها منه'), findsOneWidget);
+    await press(tester, 'انتهيت، إلى دربي');
     expect(find.text('سجاد ماجد'), findsOneWidget);
   });
 }

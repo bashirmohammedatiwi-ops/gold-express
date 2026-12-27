@@ -17,7 +17,8 @@ class ScreenHeader extends StatelessWidget {
   Widget build(BuildContext context) => switch (context.shape) {
     Shape(isFlat: true) when screen.isBlue => BluePiece(child: _content(context, edge: 16)),
     Shape(isFlat: true) => PerforatedEdge(
-      color: context.palette.hero,
+      // غامق في الليل أيضاً، فالكلام عليه أبيض
+      color: screen.isAlarm ? Look.route.day.bad : context.palette.hero,
       child: _content(context, edge: 16),
     ),
     _ => BluePiece(child: _content(context)),

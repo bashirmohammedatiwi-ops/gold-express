@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../help/my_report.dart';
 import '../help/report_status.dart';
 import '../location.dart';
 import '../store/phone_store.dart';
@@ -33,7 +32,7 @@ class WaitingCards extends ConsumerWidget {
       spacing: 14,
       children: [
         // رد الفرع على خطر لا يُطوى أبداً
-        if (urgent != null) _ReportCard(urgent),
+        if (urgent != null) ReportCard(urgent, isNamed: true),
         ...isCut ? cards.take(1) : cards,
         if (isCut)
           AppButton(
@@ -88,21 +87,6 @@ Widget _amountBar(WorkStop stop, CourierStopAskedAmount asked) {
         ? '$wish لـ${stop.name}. أكمل غيرها، والرد يظهر هنا'
         : '${stop.name}، ${stop.area}. اضغط لتكمل الزيارة نفسها',
     dueAt: isWaiting ? asked.dueAt : null,
-  );
-}
-
-/// آخر خطر أو عطل بلّغ عنه، ورد الفرع عليه
-class _ReportCard extends StatelessWidget {
-  const _ReportCard(this.report);
-  final MyReport report;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-    tone: report.answer == null ? CardTone.waiting : CardTone.good,
-    children: [
-      Text(report.kind.label, style: Texts.small),
-      ReportStatus(report),
-    ],
   );
 }
 

@@ -1,6 +1,7 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+import '../reach.dart';
 
 /// ما يحتاجه أحياناً عن الشحنة، في ورقة تصعد فوق زبونه
 class ParcelSheet extends StatelessWidget {
@@ -35,13 +36,7 @@ class ParcelSheet extends StatelessWidget {
           _Fact(label, value),
         ],
         const SizedBox(height: 14),
-        if (stop.phone2 case final phone2?)
-          AppButton(
-            'اتصل بالرقم الثاني',
-            kind: ButtonKind.plain,
-            icon: LucideIcons.phone,
-            onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone2)),
-          ),
+        if (stop.phone2 case final phone2?) CallButton('اتصل بالرقم الثاني', phone2),
         AppButton('إغلاق', kind: ButtonKind.quiet, onPressed: () => Navigator.pop(context)),
       ],
     );

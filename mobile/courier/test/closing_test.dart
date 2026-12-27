@@ -122,7 +122,7 @@ void main() {
     expect(find.text('1 تعود للمخزن'), findsOneWidget);
   });
 
-  testWidgets('لا يجد واحدة: تُفتح قضيتها بضغطتين، وتبقى بطاقتها أمامه', (tester) async {
+  testWidgets('لا يجد واحدة: يختارها ويؤكد فتُفتح قضيتها، وتبقى بطاقتها أمامه', (tester) async {
     late final Phone phone;
     phone = await openClosing(
       tester,
@@ -143,7 +143,13 @@ void main() {
     );
     await tester.tap(find.text('لا أجد واحدة'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('زهراء محمد، حي السعد'));
+    // لا تُفتح قضية قبل أن يختار ويؤكد
+    await tester.tap(find.text('لم أجدها'));
+    await tester.pumpAndSettle();
+    expect(phone.countTo('POST /shipments/DX-1/operations'), 0);
+    await tester.tap(find.text('زهراء محمد'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('لم أجدها'));
     await tester.pumpAndSettle();
     expect(phone.lastTo('POST /shipments/DX-1/operations')['operation'], 'report_missing');
     expect(find.text('لم تجد شحنة زهراء محمد'), findsOneWidget);
@@ -172,12 +178,12 @@ void main() {
       },
     );
     expect(find.text('10,000'), findsOneWidget);
-    await tester.tap(find.text('العدّ صحيح'));
+    await tester.tap(find.text('العدّ صحيح، 1,668,000'));
     await tester.pumpAndSettle();
     expect(phone.lastTo('POST /cash-closings/9/answer'), {'answer': 'agreed'});
     expect(find.text('أُقفل يومك'), findsOneWidget);
     expect(find.textContaining('لا يُخصم منك شيء'), findsOneWidget);
-    expect(find.text('العدّ صحيح'), findsNothing);
+    expect(find.text('العدّ صحيح، 1,668,000'), findsNothing);
   });
 
   testWidgets('قبل العدّ يعرف كم يسلّم، ومن لا نقد عليه انتهى يومه', (tester) async {

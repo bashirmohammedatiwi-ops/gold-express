@@ -2,6 +2,8 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'day_figures.dart';
+
 /// ما يُعرض لحظة بعد التسليم
 class Delivered {
   const Delivered({
@@ -118,7 +120,7 @@ class _MomentState extends State<_Moment> with SingleTickerProviderStateMixin {
                     ),
                     Ticket(
                       // الزبون يرى الشاشة، فلا يُكتب فيها كم صار معه
-                      stub: _Line('بقي لليوم', left == 0 ? 'لا شيء' : countParcels(left)),
+                      stub: FactLine('بقي لليوم', left == 0 ? 'لا شيء' : countParcels(left)),
                       children: [
                         StubAmount(
                           collected == 0 ? 'مدفوعة' : 'دخل نقدك',
@@ -142,24 +144,4 @@ class _MomentState extends State<_Moment> with SingleTickerProviderStateMixin {
       ),
     );
   }
-}
-
-class _Line extends StatelessWidget {
-  const _Line(this.label, this.value);
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
-      spacing: 12,
-      children: [
-        Expanded(
-          child: Text(label, style: Texts.body.copyWith(color: context.palette.muted)),
-        ),
-        Text(value, style: Texts.strong),
-      ],
-    ),
-  );
 }

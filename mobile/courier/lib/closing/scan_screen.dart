@@ -27,6 +27,7 @@ class ScanScreen extends ConsumerWidget {
     return AppScreen(
       title: 'امسح ما يبقى معك',
       subtitle: '$done من ${done + left}',
+      isBlue: true,
       onBack: () => context.go('/closing'),
       footer: [
         AppButton(

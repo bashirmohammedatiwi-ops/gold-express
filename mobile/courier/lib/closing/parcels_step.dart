@@ -4,13 +4,13 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:uuid/uuid.dart';
 
+import '../day/day_figures.dart';
 import '../day/day_header.dart';
 import '../day/day_sync.dart';
 import '../day/work_day.dart';
-import '../help/which_stop.dart';
 import '../store/phone_store.dart';
+import 'closing_steps.dart';
 import 'open_price_card.dart';
 
 /// كل شحنة معه: مسحها فتبقى، أو تعود إلى المخزن، أو لا يجدها
@@ -28,22 +28,6 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
   Future<void> _change(Future<void> Function(Api api) call) async {
     await submit(() => call(ref.read(apiProvider)));
     if (mounted) await ref.read(daySyncProvider.notifier).now();
-  }
-
-  Future<void> _reportMissing() async {
-    final number = await showSheet<String>(
-      context,
-      title: 'أي شحنة لا تجدها؟',
-      child: WhichStop(_day.toShow),
-    );
-    if (number == null) return;
-    await _change(
-      (api) => api.post('/shipments/$number/operations', {
-        'requestId': const Uuid().v4(),
-        'operation': 'report_missing',
-        'note': 'لم يجدها المندوب في إقفال يومه',
-      }),
-    );
   }
 
   /// ما لم يصله لا يُحسب زيارة، ولا ما وافق عليه التاجر ولم يعد إليه.
@@ -75,8 +59,9 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
     final missing = _day.server.missing;
     final isReady = unanswered.isEmpty && unsent == 0;
     return AppScreen(
-      title: 'إقفال اليوم',
-      subtitle: '1 من 2: الشحنات',
+      title: unanswered.isEmpty ? 'إقفال اليوم' : 'قبل الإقفال',
+      subtitle: unanswered.isEmpty ? null : 'تنتظر جوابك: ${unanswered.length}',
+      below: const StepsLine(closingSteps, at: 0),
       onBack: () => context.go('/account'),
       actions: [DayDownload(widget.day.server.courierId)],
       onRefresh: ref.read(daySyncProvider.notifier).now,
@@ -92,8 +77,7 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
           AppButton(
             'لا أجد واحدة',
             kind: ButtonKind.plain,
-            isBusy: isBusy,
-            onPressed: _reportMissing,
+            onPressed: () => context.go('/closing/lost'),
           ),
         ],
       ],
@@ -110,7 +94,7 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
             ],
           )
         else
-          _Summary(toShow: toShow.length, shown: shown.length, toReturn: toReturn.length),
+          _Summary(toShow: toShow, shown: shown.length, toReturn: toReturn.length),
         if (_day.server.errands case final errands
             when errands.taken > 0 || errands.counts.isNotEmpty)
           AppCard(
@@ -156,19 +140,18 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
                 ),
               ),
           ]),
-        if (toReturn.isNotEmpty)
-          AppCard(
-            children: [
-              Text('${toReturn.length} تعود للمخزن', style: Texts.title),
-              for (final stop in toReturn)
-                LineRow(
-                  mark: const Dot(Tone.warn),
-                  title: stop.name,
-                  note: stop.stop.returnReason?.label,
-                ),
-              const Text('سلّمها لموظف المخزن، وهو يمسحها.', style: Texts.small),
-            ],
-          ),
+        if (toReturn.isNotEmpty) ...[
+          SectionTitle('${toReturn.length} تعود للمخزن'),
+          AppCard.rows([
+            for (final stop in toReturn)
+              LineRow(
+                mark: const DiamondIcon.back(LucideIcons.warehouse),
+                title: stop.name,
+                note: stop.stop.returnReason?.label,
+              ),
+          ]),
+          const Text('سلّمها لموظف المخزن، وهو يمسحها.'),
+        ],
         if (isReady && toShow.isNotEmpty)
           Text(
             'ما لا تريد إبقاءه معك لا تمسحه، وسلّمه لموظف المخزن.',
@@ -179,40 +162,33 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
   }
 }
 
-/// أول ما يُقرأ: كم بقي عليه، أو أن دوره انتهى
+/// أول ما يُقرأ: كم بقي عليه وأيها، أو أن دوره انتهى
 class _Summary extends StatelessWidget {
   const _Summary({required this.toShow, required this.shown, required this.toReturn});
-  final int toShow;
+  final List<WorkStop> toShow;
   final int shown;
   final int toReturn;
 
   @override
   Widget build(BuildContext context) {
-    final isDone = toShow == 0;
-    final waits = toReturn > 0
-        ? 'سلّم ما يعود لموظف المخزن أولاً.'
-        : 'المشرف يعدّها أمامك ويؤكد، ثم تسلّم نقدك.';
-    return MergeSemantics(
-      child: AppCard(
-        tone: isDone ? CardTone.good : CardTone.plain,
-        spacing: 2,
+    if (toShow.isEmpty) {
+      return Milestone(
+        shown == 0 ? 'لا يبقى معك شيء' : '$shown تبقى معك',
+        stamp: const Stamp(),
+        text: toReturn > 0
+            ? 'سلّم ما يعود لموظف المخزن أولاً.'
+            : 'المشرف يعدّها أمامك ويؤكد، ثم تسلّم نقدك.',
+      );
+    }
+    return Ticket(
+      stub: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (isDone)
-            Icon(LucideIcons.check, size: 54, color: context.palette.good)
-          else
-            Text(
-              formatNumber(toShow),
-              textAlign: TextAlign.center,
-              style: Texts.figure.copyWith(fontSize: 54),
-            ),
-          Text(
-            isDone ? (shown == 0 ? 'لا يبقى معك شيء' : '$shown تبقى معك') : 'امسح ما يبقى معك',
-            textAlign: TextAlign.center,
-            style: Texts.strong,
-          ),
-          if (isDone) Text(waits, textAlign: TextAlign.center),
+          for (final stop in toShow)
+            LineRow(mark: const Dot(Tone.neutral), title: stop.name, note: stop.resultText),
         ],
       ),
+      children: [HugeCount(toShow.length, 'تبقى معك، امسحها')],
     );
   }
 }

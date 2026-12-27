@@ -1,36 +1,6 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// أين صار العدد: ختم وسطر كبير وما يعنيه
-class CountStamp extends StatelessWidget {
-  const CountStamp({super.key, required this.title, required this.text}) : _isWaiting = false;
-  const CountStamp.waiting({super.key, required this.title, required this.text})
-    : _isWaiting = true;
-  final String title;
-  final String text;
-  final bool _isWaiting;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Column(
-      spacing: 8,
-      children: [
-        _isWaiting ? const Stamp.waiting() : const Stamp(),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: Texts.title.copyWith(fontSize: 26, color: Palette.onHero),
-        ),
-        Text(
-          text,
-          textAlign: TextAlign.center,
-          style: Texts.body.copyWith(color: Palette.onHeroMuted),
-        ),
-      ],
-    ),
-  );
-}
-
 /// أكد الطرف الآخر، فانتقلت العهدة
 class ConfirmedCount extends StatelessWidget {
   const ConfirmedCount(this.count, {super.key});
@@ -42,13 +12,15 @@ class ConfirmedCount extends StatelessWidget {
     final by = count.confirmedByName ?? 'التاجر';
     final at = formatMoment(endedAt!);
     if (kind == HandoverKind.pickup) {
-      return CountStamp(
-        title: '${count.count} صارت بعهدتك',
+      return Milestone(
+        '${count.count} صارت بعهدتك',
+        stamp: const Stamp(),
         text: 'أكدها $by، $at. سلّمها لموظف المخزن عندما تصل الفرع.',
       );
     }
-    return CountStamp(
-      title: 'استلمها $by',
+    return Milestone(
+      'استلمها $by',
+      stamp: const Stamp(),
       text: notReceived > 0
           ? 'قال إنه لم يستلم $notReceived منها. تبقى بعهدتك، وفُتحت قضيتها.'
           : 'لم تعد بعهدتك منذ $at.',

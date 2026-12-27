@@ -36,6 +36,9 @@ String formatFullDay(String isoDay) {
   return '${formatWeekday(isoDay)} ${day.day} ${_months[day.month - 1]}';
 }
 
+/// «كانون الأول»
+String formatMonth(String isoDay) => _months[DateTime.parse('${isoDay}T00Z').month - 1];
+
 /// اليوم بعد عدد من الأيام
 String addDays(String isoDay, int days) =>
     DateTime.parse('${isoDay}T00Z').add(Duration(days: days)).toIso8601String().substring(0, 10);

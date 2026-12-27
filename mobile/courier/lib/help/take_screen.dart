@@ -28,16 +28,18 @@ class _TakeScreenState extends ConsumerState<TakeScreen> {
   @override
   Widget build(BuildContext context) => AppScreen(
     title: 'آخذ شحنات زميل',
-    subtitle: 'أخذت $_taken',
+    subtitle: 'امسحها وزميلك أمامك',
+    isBlue: true,
     onBack: () => context.go('/help'),
     footer: [
       AppButton(
-        _taken == 0 ? 'رجوع' : 'انتهيت، إلى القائمة',
+        _taken == 0 ? 'رجوع' : 'انتهيت، إلى دربي',
         kind: _taken == 0 ? ButtonKind.plain : ButtonKind.gold,
         onPressed: () => context.go(_taken == 0 ? '/help' : '/day'),
       ),
     ],
     children: [
+      BigCount(_taken, 'أخذتها منه'),
       LabelReader(
         hint: 'امسح ملصق كل شحنة وزميلك أمامك. تصير بعهدتك من المسحة نفسها.',
         onRead: _take,

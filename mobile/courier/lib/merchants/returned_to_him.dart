@@ -1,9 +1,9 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../day/work_day.dart';
+import '../reach.dart';
 import 'errands.dart';
 
 /// راجع يسلّمه للتاجر، وهو من يؤكده. المندوب لا يؤكد خروج شيء من عهدته
@@ -37,13 +37,7 @@ class ReturnedToHim extends ConsumerWidget {
           if (place.address case final address?) Text(address, textAlign: TextAlign.center),
           ReachMerchant(address: place.address, phone: place.phone),
         ],
-        if (day?.branchPhone case final phone?)
-          AppButton(
-            'التاجر بلا تطبيق؟ اتصل بالفرع',
-            kind: ButtonKind.plain,
-            icon: LucideIcons.phone,
-            onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
-          ),
+        if (day?.branchPhone case final phone?) CallButton('التاجر بلا تطبيق؟ اتصل بالفرع', phone),
         Text(
           'لم يستلمها؟ أعدها إلى موظف المخزن.',
           textAlign: TextAlign.center,

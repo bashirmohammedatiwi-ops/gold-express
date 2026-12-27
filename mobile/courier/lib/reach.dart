@@ -36,6 +36,22 @@ class Reach extends StatelessWidget {
   );
 }
 
+/// يفتح الاتصال على الرقم
+class CallButton extends StatelessWidget {
+  const CallButton(this.label, this.phone, {super.key, this.kind = ButtonKind.plain});
+  final String label;
+  final String phone;
+  final ButtonKind kind;
+
+  @override
+  Widget build(BuildContext context) => AppButton(
+    label,
+    icon: LucideIcons.phone,
+    kind: kind,
+    onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
+  );
+}
+
 class _Way extends StatelessWidget {
   const _Way(this.icon, this.label, this.to, {this.isOutside = false});
   final IconData icon;

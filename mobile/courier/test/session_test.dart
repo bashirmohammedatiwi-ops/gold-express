@@ -150,6 +150,8 @@ void main() {
     await slide(tester, 'استلمت 50,000');
     await tester.tap(find.text('نقدي'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('حسابي'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('1 لم تصل السيرفر بعد'), findsOneWidget);
     await press(tester, 'خروج');
     expect(find.text('قائمة يومك، زبوناً بعد زبون.'), findsOneWidget);

@@ -155,8 +155,9 @@ class _CountScreenState extends ConsumerState<CountScreen>
     Handover(endedAt: final _?) => [ConfirmedCount(now), ItemRows(now.items)],
     Handover(kind: HandoverKind.returnValue) => [ReturnedToHim(now)],
     Handover(status: HandoverStatus.confirming) => [
-      const CountStamp.waiting(
-        title: 'ننتظر تأكيد التاجر',
+      const Milestone(
+        'ننتظر تأكيد التاجر',
+        stamp: Stamp.waiting(),
         text: 'وصل العدد إلى هاتفه. تصير الشحنات بعهدتك بعد أن يؤكده.',
       ),
       Text(

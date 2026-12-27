@@ -1,6 +1,7 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+import '../reach.dart';
 
 /// انقطع إنترنته: يسأل الفرع التاجر عنه، ثم يقرأ له رمز الموافقة
 class ByPhoneCard extends StatefulWidget {
@@ -37,13 +38,7 @@ class _ByPhoneCardState extends State<ByPhoneCard> {
     children: [
       const Text('بلا إنترنت؟ اسأل التاجر عن طريق الفرع', style: Texts.strong),
       Text('اقرأ لهم رقم الشحنة ${widget.number} وما كتبته هنا. إذا وافق التاجر يعطونك رمزاً.'),
-      if (widget.branchPhone case final phone?)
-        AppButton(
-          'اتصل بالفرع',
-          kind: ButtonKind.plain,
-          icon: LucideIcons.phone,
-          onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
-        ),
+      if (widget.branchPhone case final phone?) CallButton('اتصل بالفرع', phone),
       AppField(
         'رمز الموافقة من الفرع',
         controller: _code,

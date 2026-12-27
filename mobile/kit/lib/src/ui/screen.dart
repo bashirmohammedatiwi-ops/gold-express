@@ -19,6 +19,7 @@ class AppScreen extends StatelessWidget {
     this.onRefresh,
     this.footer = const [],
     this.isBlue = false,
+    this.isAlarm = false,
     this.fills = false,
     required this.children,
   });
@@ -42,6 +43,9 @@ class AppScreen extends StatelessWidget {
 
   /// الشاشة كلها بلون الرأس، لما يعمل فيه وعينه على رقم واحد
   final bool isBlue;
+
+  /// رأسها أحمر: خطر عليه الآن
+  final bool isAlarm;
 
   /// المحتوى يملأ ارتفاع الشاشة إذا كان أقصر منها، فيتمدد ما فيه من Expanded
   final bool fills;

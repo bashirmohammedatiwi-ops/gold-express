@@ -2,192 +2,130 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../day/day_sync.dart';
 import '../day/work_day.dart';
-import 'lost_cash_form.dart';
-import 'report.dart';
+import '../reach.dart';
+import 'my_report.dart';
 import 'report_status.dart';
-import 'which_stop.dart';
 
-const _topics = [
-  (CourierReportKind.danger, LucideIcons.siren),
-  (CourierReportKind.lost, LucideIcons.packageX),
-  (CourierReportKind.cash, LucideIcons.banknote),
-  (CourierReportKind.vehicle, LucideIcons.bike),
-];
+String _screenOf(CourierReportKind kind) => '/help/${kind.code}';
 
 /// مشكلته هو، لا مشكلة شحنة عند زبون: خطر، أو شيء فقده، أو مركبته
-class HelpScreen extends ConsumerStatefulWidget {
+class HelpScreen extends ConsumerWidget {
   const HelpScreen({super.key});
 
   @override
-  ConsumerState<HelpScreen> createState() => _HelpScreenState();
-}
-
-class _HelpScreenState extends ConsumerState<HelpScreen> {
-  CourierReportKind? _open;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final day = ref.watch(workDayProvider);
-    final phone = day?.server.branchPhone;
+    ChoiceTile topic(CourierReportKind kind, IconData icon, Tone tone) =>
+        ChoiceTile(kind.label, icon: icon, tone: tone, onTap: () => context.go(_screenOf(kind)));
     return AppScreen(
-      title: 'المساعدة',
+      title: 'ماذا حدث؟',
       onRefresh: ref.read(daySyncProvider.notifier).now,
       footer: [
-        if (phone != null)
-          AppButton(
-            'اتصل بالفرع',
-            icon: LucideIcons.phone,
-            onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
-          ),
+        if (day?.server.branchPhone case final phone?)
+          CallButton('اتصل بالفرع', phone, kind: ButtonKind.brand),
       ],
       children: [
-        for (final (kind, icon) in _topics)
-          _Topic(
-            kind,
-            icon: icon,
-            isOpen: _open == kind,
-            onToggle: () => setState(() => _open = _open == kind ? null : kind),
-            children: [
-              if (day != null) ...[
-                for (final report in day.reports)
-                  if (report.kind == kind) ReportStatus(report),
-                switch (kind) {
-                  CourierReportKind.lost => _Lost(day),
-                  CourierReportKind.cash => const LostCashForm(),
-                  _ => _Urgent(kind, day),
-                },
-              ],
-            ],
-          ),
-        AppCard.rows([
-          LineRow(
-            title: 'آخذ شحنات زميل',
-            note: 'تعطلت مركبته أو احتاج من يكمل عنه. امسحها أمامه واحدة واحدة',
-            mark: const Icon(LucideIcons.scanBarcode, size: 26),
+        _Danger(onTap: () => context.go(_screenOf(CourierReportKind.danger))),
+        _Pair(
+          topic(CourierReportKind.lost, LucideIcons.packageX, Tone.warn),
+          topic(CourierReportKind.cash, LucideIcons.banknote, Tone.warn),
+        ),
+        _Pair(
+          topic(CourierReportKind.vehicle, LucideIcons.bike, Tone.warn),
+          ChoiceTile(
+            'آخذ شحنات زميل',
+            icon: LucideIcons.scanBarcode,
             onTap: () => context.go('/help/take'),
           ),
-        ]),
+        ),
+        if (day != null && day.reports.isNotEmpty)
+          AppCard.rows([for (final report in day.reports) _ReportRow(report)]),
         Text(
           'مشكلة مع زبون؟ افتح اسمه من قائمتك، ثم «لم تُسلَّم» أو «شيء مختلف».',
-          style: Texts.small.copyWith(color: context.palette.muted),
+          style: Texts.body.copyWith(color: context.palette.muted),
         ),
       ],
     );
   }
 }
 
-/// عنوان كبير يفتح ما تحته، وواحد مفتوح في كل مرة
-class _Topic extends StatelessWidget {
-  const _Topic(
-    this.kind, {
-    required this.icon,
-    required this.isOpen,
-    required this.onToggle,
-    required this.children,
-  });
-  final CourierReportKind kind;
-  final IconData icon;
-  final bool isOpen;
-  final VoidCallback onToggle;
-  final List<Widget> children;
+/// أول ما تقع عليه عينه، وحده بلون الخطر
+class _Danger extends StatelessWidget {
+  const _Danger({required this.onTap});
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    padding: const EdgeInsets.symmetric(horizontal: 20),
-    spacing: 0,
-    children: [
-      Semantics(
-        expanded: isOpen,
-        child: LineRow(
-          title: kind.label,
-          mark: Icon(icon, size: 28),
-          aside: Icon(isOpen ? LucideIcons.chevronDown : LucideIcons.chevronLeft, size: 22),
-          onTap: onToggle,
-        ),
-      ),
-      if (isOpen)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
-            children: children,
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: palette.badWash,
+          borderRadius: context.shape.card,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 84),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                child: Row(
+                  spacing: 14,
+                  children: [
+                    Icon(LucideIcons.siren, size: 30, color: palette.bad),
+                    Expanded(
+                      child: Text(
+                        CourierReportKind.danger.label,
+                        style: Texts.title.copyWith(color: palette.bad),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
-    ],
+      ),
+    );
+  }
+}
+
+class _Pair extends StatelessWidget {
+  const _Pair(this.first, this.second);
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        Expanded(child: first),
+        Expanded(child: second),
+      ],
+    ),
   );
 }
 
-/// ضغطة واحدة ترسل البلاغ وموقعه. وبعدها يظهر رد الفرع مكانها
-class _Urgent extends ConsumerStatefulWidget {
-  const _Urgent(this.kind, this.day);
-  final CourierReportKind kind;
-  final WorkDay day;
+/// بلاغ سابق، ويُفتح في شاشة موضوعه
+class _ReportRow extends StatelessWidget {
+  const _ReportRow(this.report);
+  final MyReport report;
 
   @override
-  ConsumerState<_Urgent> createState() => _UrgentState();
-}
-
-class _UrgentState extends ConsumerState<_Urgent> with Submitting {
-  String get _emergency => widget.day.server.emergencyPhone;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDanger = widget.kind == CourierReportKind.danger;
-    final isWaiting = widget.day.reports.any((one) => one.kind == widget.kind && one.isAwaited);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
-      children: [
-        Text(
-          isDanger
-              ? 'ابتعد عن الخطر. لا تدافع عن النقد أو الشحنات. إذا كنت مصاباً اتصل بالإسعاف أولاً.'
-              : 'يأتيك مندوب آخر ويمسح شحناتك واحدة واحدة. تبقى بعهدتك حتى يمسحها، والنقد تسلّمه أنت.',
-        ),
-        if (isDanger)
-          AppButton(
-            'اتصل بالإسعاف $_emergency',
-            icon: LucideIcons.phone,
-            kind: ButtonKind.danger,
-            onPressed: () => launchUrl(Uri(scheme: 'tel', path: _emergency)),
-          ),
-        if (!isWaiting)
-          AppButton(
-            isDanger ? 'أرسل موقعي الآن' : 'أبلغ الفرع بمكاني',
-            icon: LucideIcons.mapPin,
-            kind: isDanger ? ButtonKind.gold : ButtonKind.brand,
-            isBusy: isBusy,
-            onPressed: () => submit(() => ref.read(reporterProvider).send(widget.kind)),
-          ),
-      ],
-    );
-  }
-}
-
-class _Lost extends ConsumerWidget {
-  const _Lost(this.day);
-  final WorkDay day;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final reported = {for (final report in day.reports) report.number};
-    final stops = day.stops.where((stop) => !reported.contains(stop.number)).toList();
-    if (stops.isEmpty) return const Text('لا شحنات معك الآن.');
-    return AppButton(
-      'أي شحنة؟',
-      onPressed: () async {
-        final number = await showSheet<String>(
-          context,
-          title: 'أي شحنة فقدت؟',
-          child: WhichStop(stops),
-        );
-        if (number == null || !context.mounted) return;
-        await ref.read(reporterProvider).send(CourierReportKind.lost, number: number);
-      },
-    );
-  }
+  Widget build(BuildContext context) => LineRow(
+    mark: Dot(switch (report) {
+      MyReport(refusal: final _?) => Tone.bad,
+      MyReport(server: null) || MyReport(isAwaited: true) => Tone.warn,
+      _ => Tone.good,
+    }),
+    title: report.kind.label,
+    note: reportStage(report),
+    onTap: () => context.go(_screenOf(report.kind)),
+  );
 }

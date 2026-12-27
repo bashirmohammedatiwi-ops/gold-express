@@ -41,6 +41,8 @@ void main() {
     expect(find.text('417,000'), findsOneWidget);
     expect(find.text('سلّمت 27'), findsOneWidget);
     expect(find.text('54,000'), findsOneWidget);
+    // يوم واحد لا يُقارن بغيره
+    expect(find.textContaining('عمولتك في'), findsNothing);
     await press(tester, 'سلّمت 27');
     expect(find.text('سلّمت 412,000، وطابق المطلوب.'), findsOneWidget);
     await press(tester, 'سند العدّ');
@@ -50,6 +52,9 @@ void main() {
     await press(tester, 'عرض الأقدم');
     expect(find.text('سلّمت 31'), findsOneWidget);
     expect(find.text('عرض الأقدم'), findsNothing);
+    // مجموع آخر شهر وحده، ولو ظهر الأقدم تحته
+    expect(find.text('عمولتك في كانون الأول'), findsOneWidget);
+    expect(find.text('54,000'), findsNWidgets(2));
   });
 
   testWidgets('يعترض على نقص بكلماته، ثم يعرف أنه وصل', (tester) async {
@@ -72,6 +77,7 @@ void main() {
     expect(find.text('ناقص 5,000'), findsOneWidget);
     await press(tester, 'سلّمت 24');
     await press(tester, 'أعترض');
+    expect(find.textContaining('أقل من المطلوب بـ5,000'), findsOneWidget);
     await press(tester, 'أرسل الاعتراض');
     expect(find.text('اكتب ما حدث'), findsOneWidget);
     await tester.enterText(find.bySemanticsLabel('ماذا حدث؟'), 'سلّمتها كاملة أمام حسن');

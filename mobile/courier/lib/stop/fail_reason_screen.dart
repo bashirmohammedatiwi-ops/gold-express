@@ -2,9 +2,9 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../day/work_day.dart';
+import '../reach.dart';
 import 'fail_group.dart';
 import 'record.dart';
 
@@ -57,12 +57,7 @@ class _FailReasonScreenState extends ConsumerState<FailReasonScreen> with Record
                 ],
         ),
         if (widget.group case FailGroup.noAnswer || FailGroup.address)
-          AppButton(
-            'اتصل مرة أخيرة',
-            kind: ButtonKind.plain,
-            icon: LucideIcons.phone,
-            onPressed: () => launchUrl(Uri(scheme: 'tel', path: stop.stop.phone)),
-          ),
+          CallButton('اتصل مرة أخيرة', stop.stop.phone),
       ],
     ),
   );

@@ -54,3 +54,25 @@ class CountPair extends StatelessWidget {
     ),
   );
 }
+
+/// سطر في وصل: اسمه وقيمته. بخط كبير تنزل القيمة تحت اسمها
+class FactLine extends StatelessWidget {
+  const FactLine(this.label, this.value, {super.key});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 12,
+        children: [
+          Text(label, style: Texts.body.copyWith(color: context.palette.muted)),
+          Text(value, style: Texts.strong),
+        ],
+      ),
+    ),
+  );
+}
