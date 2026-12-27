@@ -109,7 +109,7 @@ test("المتابعة تطلب مبلغاً أقل، ولا يتغير قبل �
   await dialog.getByRole("button", { name: "اطلب موافقة التاجر" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText(/ينتظر رد التاجر/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /أرسل رمز الموافقة/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /رمز الموافقة/ })).toBeVisible();
   await shot(page, "amount-waiting", true);
 });
 

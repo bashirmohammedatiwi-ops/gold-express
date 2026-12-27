@@ -31,7 +31,7 @@ test("المدير يوافق على هاتف المندوب، ويرفض آخر
     .click();
   const question = page.getByRole("heading", { name: /هل هو أمامك الآن؟/ });
   await expect(question).toBeVisible();
-  await expect(page.getByText("التطبيق على Android")).toBeVisible();
+  await expect(page.getByText("هاتف أندرويد")).toBeVisible();
   await shot(page, "courier-phone", true);
   await page.getByRole("button", { name: "نعم، هذا هاتفه" }).click();
   await expect(question).toHaveCount(0);

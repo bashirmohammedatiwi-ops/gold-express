@@ -120,7 +120,7 @@ function ActivationCall({ activation, mayDecide }: { activation: Activation; may
         </Notice>
       )}
       <Lines items={[["بدأه في الفرع", `${startedByName}، ${formatMoment(startedAt)}`]]} />
-      {photo && <PhotoStrip photos={[photo]} label="الورقة الموقّعة" />}
+      {photo && <PhotoStrip photos={[photo]} label="الورقة الموقّعة" isPaper />}
       {activation.isMine ? (
         <Notice tone="neutral">عملت عليه أنت، ويوافق غيرك.</Notice>
       ) : (

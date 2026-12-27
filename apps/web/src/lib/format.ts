@@ -77,11 +77,11 @@ export function formatDeadline(iso: string, past = "متأخر"): string {
 export function describeDevice(userAgent: string | null): string {
   if (!userAgent) return "هاتف غير معروف";
   const app = userAgent.match(/^DahabExpress\/\S+ \((\w+)\)/)?.[1];
-  if (app) return `التطبيق على ${app === "iOS" ? "iPhone" : "Android"}`;
+  if (app) return app === "iOS" ? "هاتف آيفون" : "هاتف أندرويد";
   const system =
     [
-      [/iPhone|iPad/, "iPhone"],
-      [/Android/, "Android"],
+      [/iPhone|iPad/, "آيفون"],
+      [/Android/, "أندرويد"],
       [/Mac OS/, "Mac"],
       [/Windows/, "Windows"],
       [/Linux/, "Linux"],

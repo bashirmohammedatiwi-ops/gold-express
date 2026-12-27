@@ -49,7 +49,16 @@ export const PackedPhotos = ({ photos }: { photos: Photo[] }) =>
   );
 
 /** صور صغيرة في صف، والضغط على واحدة يفتحها كبيرة */
-export function PhotoStrip({ photos, label = "الصور" }: { photos: Shown[]; label?: string }) {
+export function PhotoStrip({
+  photos,
+  label = "الصور",
+  isPaper = false,
+}: {
+  photos: Shown[];
+  label?: string;
+  /** ورقة يجب أن تُقرأ قبل القرار: أكبر، واسمها تحتها */
+  isPaper?: boolean;
+}) {
   const [opened, setOpened] = useState<number>();
   const photo = opened === undefined ? undefined : photos[opened];
   if (photos.length === 0) return null;
@@ -61,7 +70,7 @@ export function PhotoStrip({ photos, label = "الصور" }: { photos: Shown[]; 
           <li key={one.id}>
             <button
               type="button"
-              className="block size-24 overflow-hidden rounded-control border border-line bg-sand"
+              className={`block overflow-hidden rounded-control border border-line bg-sand ${isPaper ? "size-32" : "size-24"}`}
               onClick={() => setOpened(index)}
             >
               {/* biome-ignore lint/performance/noImgElement: صورة خاصة تحتاج الجلسة، ومصغّرة من السيرفر */}
@@ -74,6 +83,7 @@ export function PhotoStrip({ photos, label = "الصور" }: { photos: Shown[]; 
           </li>
         ))}
       </ul>
+      {isPaper && <p className="text-sm text-muted">{label}، اضغط لتكبيرها</p>}
       {others.length > 0 && (
         <Notice tone="warn">
           وصلت الصورة نفسها من التاجر مع طلب آخر. قارن بينهما قبل القرار:
