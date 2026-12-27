@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import type { ReactNode } from "react";
 
-/** أفعال أو شاشات لا تلزم كل يوم، خلف زر واحد. الأسهم ومفتاح الخروج تعمل فيها */
+/** أفعال لا تلزم كل يوم، خلف زر واحد. الأسهم ومفتاح الخروج تعمل فيها */
 export function Menu({
   label,
   className,
@@ -39,13 +39,6 @@ const ITEM =
 
 export const MenuButton = ({ onPick, children }: { onPick: () => void; children: ReactNode }) => (
   <DropdownMenu.Item onSelect={onPick} className={ITEM}>
-    {children}
-  </DropdownMenu.Item>
-);
-
-/** رابط يحمله العنصر المعطى، فيعمل فتحه في تبويب جديد */
-export const MenuLink = ({ children }: { children: ReactNode }) => (
-  <DropdownMenu.Item asChild className={ITEM}>
     {children}
   </DropdownMenu.Item>
 );
