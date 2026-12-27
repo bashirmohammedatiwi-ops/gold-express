@@ -60,6 +60,8 @@ describe("كل مستوى يرى نطاقه فقط", () => {
     expect((await listUsers(najaf)).every((u) => u.branchId === w.najaf.id)).toBe(true);
     expect(await listUsers(najaf, `?branchId=${w.mosul.id}`)).toEqual([]);
     expect(await listUsers(najaf, `?q=${mosulCourier.phone}`)).toEqual([]);
+    expect(await listUsers(najaf, `?id=${mosulCourier.id}`)).toEqual([]);
+    expect(await listUsers(admin, `?id=${mosulCourier.id}`)).toHaveLength(1);
     expect(await listUsers(south, `?branchId=${w.mosul.id}`)).toEqual([]);
     expect(await listUsers(south, `?branchId=${w.basra.id}`)).toHaveLength(1);
     expect(await listUsers(admin, `?branchId=${w.mosul.id}`)).toHaveLength(1);

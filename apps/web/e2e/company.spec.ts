@@ -30,26 +30,26 @@ test.describe("الإدارة العامة", () => {
     await expect(page.locator("tbody tr")).toHaveCount(count);
     await page.getByRole("button", { name: /^الكل/ }).click();
     await shot(page, "branches");
-    await page.getByRole("button", { name: "فرع جديد" }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("اسم الفرع").fill("فرع المشخاب");
-    await dialog.getByLabel("الرمز").fill("njf");
-    await dialog.getByLabel("المحافظة").selectOption("najaf");
-    await dialog.getByLabel("الإقليم").selectOption({ label: "إقليم الفرات الأوسط" });
-    await dialog.getByRole("button", { name: "فتح الفرع" }).click();
-    await expect(dialog.getByText("رمز الفرع مستعمل")).toBeVisible();
-    await dialog.getByLabel("الرمز").fill("kfa");
+    await page.getByRole("link", { name: "فرع جديد" }).click();
+    const form = page.locator("form");
+    await form.getByLabel("اسم الفرع").fill("فرع المشخاب");
+    await form.getByLabel("الرمز").fill("njf");
+    await form.getByLabel("المحافظة").selectOption("najaf");
+    await form.getByLabel("الإقليم").selectOption({ label: "إقليم الفرات الأوسط" });
+    await form.getByRole("button", { name: "فتح الفرع" }).click();
+    await expect(form.getByText("رمز الفرع مستعمل")).toBeVisible();
+    await form.getByLabel("الرمز").fill("kfa");
     await shot(page, "branch-new");
-    await dialog.getByRole("button", { name: "فتح الفرع" }).click();
-    await expect(dialog).toBeHidden();
+    await form.getByRole("button", { name: "فتح الفرع" }).click();
+    await page.waitForURL(/\/branches$/);
 
     await page.getByLabel("اسم الفرع أو رمزه").fill("المشخاب");
     await page.getByRole("link", { name: "فتح فرع المشخاب" }).click();
-    await page.getByRole("button", { name: "تعديل الفرع" }).click();
-    await dialog.getByLabel("الشحنات الجديدة").selectOption({ label: "لا يستقبلها الآن" });
-    await dialog.getByLabel("السبب").fill("ننتظر المندوبين");
+    await page.getByRole("link", { name: "تعديل الفرع" }).click();
+    await form.getByRole("radio", { name: /^لا يستقبلها الآن/ }).check();
+    await form.getByLabel("السبب").fill("ننتظر المندوبين");
     await shot(page, "branch-pause");
-    await dialog.getByRole("button", { name: "حفظ التعديل" }).click();
+    await form.getByRole("button", { name: "حفظ التعديل" }).click();
     await expect(page.getByText("لا يستقبل شحنات جديدة")).toBeVisible();
 
     await page.goto("/settings/audit");
@@ -115,10 +115,13 @@ test.describe("مدير الفرع", () => {
 
     await page.getByLabel("الاسم أو رقم الموبايل").fill("هدى سالم");
     await expect(page.locator("tbody tr")).toHaveCount(1);
-    await page.getByRole("button", { name: "تعديل هدى سالم الموسوي" }).click();
+    await page.getByRole("link", { name: /ملف هدى سالم الموسوي/ }).click();
+    await expect(page.getByRole("heading", { name: "الدخول والحماية" })).toBeVisible();
+    await shot(page, "user");
+    await page.getByRole("button", { name: "تعديل" }).click();
     await form.getByLabel("الحالة").selectOption("false");
     await form.getByRole("button", { name: "حفظ التعديل" }).click();
-    await expect(page.locator("tbody tr")).toContainText("متوقف");
+    await expect(page.getByText("متوقف", { exact: true })).toBeVisible();
     await staff.reload();
     await expect(staff).toHaveURL(/\/login$/);
     await device.close();

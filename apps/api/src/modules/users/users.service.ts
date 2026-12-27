@@ -69,6 +69,7 @@ export class UsersService {
           ),
         );
       }
+      if (query.id) conditions.push(eq(users.id, query.id));
       if (query.role) conditions.push(eq(users.role, query.role));
       if (query.branchId) conditions.push(eq(users.branchId, query.branchId));
       if (query.status) conditions.push(eq(users.isActive, query.status === "active"));

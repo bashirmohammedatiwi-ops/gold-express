@@ -1,8 +1,8 @@
 "use client";
 
-import { can, SCOPE_LABELS, type User, type UserWithPassword } from "@dahab/shared";
+import { can, SCOPE_LABELS, type UserWithPassword } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Pencil, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
@@ -13,6 +13,7 @@ import {
   FilterSelect,
   ListState,
   LoadMore,
+  OpenLink,
   Panel,
   SearchInput,
   Table,
@@ -36,7 +37,7 @@ export default function UsersPage() {
   });
   const roles = useQuery(rolesQuery).data ?? [];
   const users = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const [open, setOpen] = useState<"new" | User>();
+  const [adding, setAdding] = useState(false);
   const [issued, setIssued] = useState<UserWithPassword>();
 
   return (
@@ -46,7 +47,7 @@ export default function UsersPage() {
       download={{ name: "users", filters: { ...filters, q: search.settled } }}
       actions={
         canWrite && (
-          <Button onClick={() => setOpen("new")}>
+          <Button variant="gold" onClick={() => setAdding(true)}>
             <Plus aria-hidden className="size-4" />
             مستخدم جديد
           </Button>
@@ -133,16 +134,7 @@ export default function UsersPage() {
                   )}
                 </td>
                 <td className="text-end">
-                  {user.manageable && (
-                    <Button
-                      variant="quiet"
-                      className="px-2.5!"
-                      aria-label={`تعديل ${user.fullName}`}
-                      onClick={() => setOpen(user)}
-                    >
-                      <Pencil aria-hidden className="size-4" />
-                    </Button>
-                  )}
+                  <OpenLink href={`/users/${user.id}`} label={`ملف ${user.fullName}`} />
                 </td>
               </tr>
             ))}
@@ -155,13 +147,13 @@ export default function UsersPage() {
         />
         <LoadMore query={query} />
       </Panel>
-      {open && (
+      {adding && (
         <UserDialog
-          user={open === "new" ? null : open}
+          user={null}
           defaultBranchId={filters.branchId}
-          onClose={() => setOpen(undefined)}
+          onClose={() => setAdding(false)}
           onIssued={(result) => {
-            setOpen(undefined);
+            setAdding(false);
             setIssued(result);
           }}
         />

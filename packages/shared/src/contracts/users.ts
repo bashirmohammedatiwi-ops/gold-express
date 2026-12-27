@@ -74,6 +74,7 @@ export const userSchema = accountSchema.extend({
 export type User = z.infer<typeof userSchema>;
 
 export const userListQuery = z.object({
+  id: z.uuid().optional(),
   q: searchText,
   role: roleKeySchema.optional(),
   branchId: idText.optional(),

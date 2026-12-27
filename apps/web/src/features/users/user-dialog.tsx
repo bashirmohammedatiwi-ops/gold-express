@@ -6,7 +6,6 @@ import { Dialog, FormActions, fieldErrors, SelectField, TextField } from "@/comp
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { rolesQuery, useSave } from "@/lib/queries";
-import { AccountRecovery } from "./account-recovery";
 import { PlacementFields, placementOf } from "./placement-fields";
 
 export function UserDialog({
@@ -18,7 +17,8 @@ export function UserDialog({
   user: User | null;
   defaultBranchId: string;
   onClose: () => void;
-  onIssued: (issued: UserWithPassword) => void;
+  /** كلمة سر من أُضيف الآن */
+  onIssued?: (issued: UserWithPassword) => void;
 }) {
   const roles = useQuery(rolesQuery).data?.filter((role) => role.grantable);
   const create = useSave((body: object) =>
@@ -43,7 +43,10 @@ export function UserDialog({
             const body = { fullName, phone, isActive: isActive === "true", placement };
             update.mutate(body, { onSuccess: onClose });
           } else {
-            create.mutate({ fullName, phone, ...placement }, { onSuccess: onIssued });
+            create.mutate(
+              { fullName, phone, ...placement },
+              { onSuccess: (issued) => onIssued?.(issued) },
+            );
           }
         }}
         className="grid gap-4 sm:grid-cols-2"
@@ -89,7 +92,6 @@ export function UserDialog({
           onCancel={onClose}
         />
       </form>
-      {user && <AccountRecovery user={user} onIssued={onIssued} onDone={onClose} />}
     </Dialog>
   );
 }
