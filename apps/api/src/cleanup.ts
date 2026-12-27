@@ -1,8 +1,9 @@
 /** مهمة كل ساعة تغلق ما انتهى وقته، وتحذف ما انتهى نفعه حتى لا تكبر هذه الجداول بلا حد */
-import { lt, sql } from "drizzle-orm";
+import { and, eq, lt, notExists, sql } from "drizzle-orm";
 import { type Db, onlyRow } from "./db/client.ts";
 import {
   customerLookups,
+  deviceRequests,
   exportFiles,
   knownDevices,
   loginThrottle,
@@ -51,6 +52,16 @@ function deleteOld(db: Db): Promise<void> {
     await tx.delete(loginThrottle).where(lt(loginThrottle.lastAt, before(1)));
     await tx.delete(sessions).where(lt(sessions.expiresAt, before(30)));
     await tx.delete(knownDevices).where(lt(knownDevices.lastUsedAt, before(DEVICE_DAYS)));
+    await tx
+      .delete(deviceRequests)
+      .where(
+        and(
+          lt(deviceRequests.askedAt, before(DEVICE_DAYS)),
+          notExists(
+            tx.select().from(sessions).where(eq(sessions.deviceRequestId, deviceRequests.id)),
+          ),
+        ),
+      );
     await tx.delete(customerLookups).where(lt(customerLookups.at, before(LOOKUP_DAYS)));
     await tx.delete(exportFiles).where(lt(exportFiles.createdAt, before(DOWNLOAD_DAYS)));
     await tx.delete(scans).where(lt(scans.at, before(SCAN_DAYS)));

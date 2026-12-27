@@ -551,6 +551,8 @@ enum CompensationBasis {
 }
 
 enum SignInStage {
+  device('device'),
+  deviceRefused('device_refused'),
   mfa('mfa'),
   changePassword('change_password'),
   setupMfa('setup_mfa'),
@@ -876,6 +878,20 @@ class OwnerCodeSent {
   );
   final CodeSource from;
   final String tail;
+}
+
+class OwnDevice {
+  const OwnDevice({required this.askedAt, required this.managerName, required this.branchName, required this.branchPhone});
+  factory OwnDevice.fromJson(Map<String, dynamic> json) => OwnDevice(
+    askedAt: json['askedAt'] as String,
+    managerName: json['managerName'] == null ? null : json['managerName'] as String,
+    branchName: json['branchName'] == null ? null : json['branchName'] as String,
+    branchPhone: json['branchPhone'] == null ? null : json['branchPhone'] as String,
+  );
+  final String askedAt;
+  final String? managerName;
+  final String? branchName;
+  final String? branchPhone;
 }
 
 class OwnActivationPageNow {

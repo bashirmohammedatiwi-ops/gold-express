@@ -137,6 +137,8 @@ class Api {
       filters.isEmpty ? url : url.replace(queryParameters: filters),
     );
     request.headers.addAll(await _cookies.headers());
+    // ليعرف المدير أي هاتف دخل. المتصفح يقول اسمه بنفسه
+    if (!kIsWeb) request.headers['user-agent'] = 'DahabExpress/1 (${defaultTargetPlatform.name})';
     final content = bytes ?? (body == null ? null : utf8.encode(jsonEncode(body)));
     if (content != null) {
       request.headers['content-type'] = mimeType;

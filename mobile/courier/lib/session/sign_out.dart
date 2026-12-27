@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'session.dart';
 
 class SignOutButton extends ConsumerStatefulWidget {
-  const SignOutButton({super.key});
+  const SignOutButton({super.key, this.label = 'خروج'});
+  final String label;
 
   @override
   ConsumerState<SignOutButton> createState() => _SignOutButtonState();
@@ -18,7 +19,7 @@ class _SignOutButtonState extends ConsumerState<SignOutButton> with Submitting {
     children: [
       ?failureNotice,
       AppButton(
-        'خروج',
+        widget.label,
         icon: LucideIcons.logOut,
         kind: ButtonKind.quiet,
         isBusy: isBusy,

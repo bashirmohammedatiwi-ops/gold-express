@@ -2,7 +2,14 @@
 import { type Me, type SessionInfo, type Stage, usesOldSystem } from "@dahab/shared";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
-import { branches, regions, roles, sessions, users } from "../../db/schema/index.ts";
+import {
+  branches,
+  deviceRequests,
+  regions,
+  roles,
+  sessions,
+  users,
+} from "../../db/schema/index.ts";
 import { isActive, toActor } from "../../lib/accounts.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { aboutSelf, writeAudit } from "../../lib/audit.ts";
@@ -24,7 +31,10 @@ function stageOf(
   user: typeof users.$inferSelect,
   role: typeof roles.$inferSelect,
   session: typeof sessions.$inferSelect,
+  device: typeof deviceRequests.$inferSelect | null,
 ): Stage {
+  // قبل كلمته أيضاً: من عرف المؤقتة قبله لا يبدلها من هاتفه
+  if (device && !device.isApproved) return device.decidedAt ? "device_refused" : "device";
   const mfaEnabled = user.mfaEnabledAt !== null;
   if (mfaEnabled && !session.mfaPassedAt) return "mfa";
   if (user.mustChangePassword) return "change_password";
@@ -48,12 +58,14 @@ export class SessionsService {
           role: roles,
           branch: branches,
           region: regions,
+          device: deviceRequests,
         })
         .from(sessions)
         .innerJoin(users, eq(users.id, sessions.userId))
         .innerJoin(roles, eq(roles.key, users.role))
         .leftJoin(branches, eq(branches.id, users.branchId))
         .leftJoin(regions, eq(regions.id, users.regionId))
+        .leftJoin(deviceRequests, eq(deviceRequests.id, sessions.deviceRequestId))
         .where(
           and(
             eq(sessions.tokenHash, sha256(token)),
@@ -62,7 +74,7 @@ export class SessionsService {
           ),
         );
       if (!row || !isActive(row)) return null;
-      const { session, user, role, branch, region } = row;
+      const { session, user, role, branch, region, device } = row;
       await countRequest(tx, user.id);
 
       // نحدّث وقت آخر نشاط مرة في الدقيقة على الأكثر، لا مع كل طلب
@@ -73,7 +85,7 @@ export class SessionsService {
           .where(eq(sessions.id, session.id));
       }
 
-      const stage = stageOf(user, role, session);
+      const stage = stageOf(user, role, session, device);
       const { id, fullName, phone, scope, regionId, branchId } = user;
       return {
         sessionId: session.id,

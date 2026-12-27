@@ -9,7 +9,13 @@ import { forgetDevices } from "./member-sessions.ts";
 const LIFE_HOURS = 24;
 const LOCKED_OUT = new Date(0);
 /** سره القديم وأجهزته تسقط معها */
-const FRESH = { phoneProvenAt: null, totpSecret: null, totpLastStep: null, totpConfirmedAt: null };
+const FRESH = {
+  phoneProvenAt: null,
+  totpSecret: null,
+  totpShownAt: null,
+  totpLastStep: null,
+  totpConfirmedAt: null,
+};
 
 export async function giveTemporary(tx: Tx, phone: string, passwordHash: string): Promise<void> {
   const values = {

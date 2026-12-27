@@ -15,6 +15,7 @@ import type {
   CourierReport,
   CourierRow,
   DeliveryProof,
+  DeviceRequest,
   Dispatch,
   FollowUp,
   FollowUpBoard,
@@ -136,6 +137,12 @@ const reportsQuery = (about: { branchId: number } | { caseId: number }) =>
   queryOptions({
     queryKey: ["courier-reports", about],
     queryFn: () => api<CourierReport[]>(`/courier-reports${queryString(about)}`),
+    ...LIVE,
+  });
+export const deviceRequestsQuery = (where: { branchId: number } | { courierId: string }) =>
+  queryOptions({
+    queryKey: ["device-requests", where],
+    queryFn: () => api<DeviceRequest[]>(`/device-requests${queryString(where)}`),
     ...LIVE,
   });
 export const waitingReportsQuery = (branchId: number) => reportsQuery({ branchId });

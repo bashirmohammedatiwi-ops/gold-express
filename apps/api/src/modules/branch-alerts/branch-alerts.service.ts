@@ -31,7 +31,7 @@ import {
   valueChecks,
 } from "./merchant-alerts.ts";
 import { latePhotos, substituteCodes } from "./proof-alerts.ts";
-import { waitingReports } from "./report-alerts.ts";
+import { newDevices, waitingReports } from "./report-alerts.ts";
 
 /** يومان متتاليان بلا وصول يعنيان خللاً في التوزيع، لا تأخراً عابراً */
 const NOT_REACHED_DAYS = 2;
@@ -155,6 +155,7 @@ export class BranchAlertsService {
         late_photos: await latePhotos(tx, branchId),
         missing: await missingIn(tx, branchId),
         late_changes: await lateChanges(tx, branchId),
+        new_devices: await newDevices(tx, branchId),
         value_checks: await valueChecks(tx, branchId),
         late_pickups: await latePickups(tx, branchId),
         late_counts: await lateCounts(tx, branchId),

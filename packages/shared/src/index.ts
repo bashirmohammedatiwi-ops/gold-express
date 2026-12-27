@@ -34,6 +34,7 @@ export * from "./contracts/company-limits.ts";
 export * from "./contracts/compensations.ts";
 export * from "./contracts/courier-account.ts";
 export * from "./contracts/courier-app.ts";
+export * from "./contracts/courier-devices.ts";
 export * from "./contracts/courier-reports.ts";
 export * from "./contracts/couriers.ts";
 export * from "./contracts/customers.ts";

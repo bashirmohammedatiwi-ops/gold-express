@@ -92,6 +92,31 @@ export const knownDevices = pgTable(
   (t) => [index("known_devices_user_idx").on(t.userId)],
 );
 
+/** هاتف جديد لمندوب، ينتظر موافقة مديره ما دامت الرسائل مغلقة. لا يقرؤه إلا النظام */
+export const deviceRequests = pgTable(
+  "device_requests",
+  {
+    id: uuid("id").primaryKey().default(sql`uuidv7()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    /** بصمة رمز الجهاز. تُمحى حين تتبدل كلمته، فيُسأل عن الهاتف من جديد */
+    tokenHash: text("token_hash").unique(),
+    userAgent: text("user_agent"),
+    askedAt: instant("asked_at").notNull().defaultNow(),
+    decidedAt: instant("decided_at"),
+    decidedBy: uuid("decided_by").references(() => users.id),
+    isApproved: boolean("is_approved"),
+  },
+  (t) => [
+    index("device_requests_user_idx").on(t.userId),
+    check(
+      "device_requests_decision_check",
+      sql`(${t.decidedAt} is null) = (${t.isApproved} is null) and (${t.decidedAt} is null) = (${t.decidedBy} is null)`,
+    ),
+  ],
+);
+
 export const recoveryCodes = pgTable(
   "recovery_codes",
   {
@@ -121,6 +146,8 @@ export const sessions = pgTable(
     lastSeenAt: instant("last_seen_at").notNull().defaultNow(),
     expiresAt: instant("expires_at").notNull(),
     revokedAt: instant("revoked_at"),
+    /** لا تعمل الجلسة قبل أن يوافق المدير على هاتفها */
+    deviceRequestId: uuid("device_request_id").references(() => deviceRequests.id),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
 );

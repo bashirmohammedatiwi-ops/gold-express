@@ -4,7 +4,8 @@
  */
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { knownDevices, recoveryCodes, sessions, userSecrets } from "../../db/schema/index.ts";
+import { recoveryCodes, sessions, userSecrets } from "../../db/schema/index.ts";
+import { forgetDevicesOf } from "./devices.ts";
 
 type Secrets = typeof userSecrets.$inferSelect;
 
@@ -50,5 +51,5 @@ export const endSessions = (
           except ? ne(sessions.id, except) : undefined,
         ),
       );
-    if (forget) await tx.delete(knownDevices).where(eq(knownDevices.userId, userId));
+    if (forget) await forgetDevicesOf(tx, userId);
   });

@@ -22,6 +22,12 @@ class Session extends AsyncNotifier<StaffMe?> {
     await _readWho();
   }
 
+  /// وهو ينتظر مديره: هل وافق؟
+  Future<SignInStage?> lookAgain() async {
+    await _readWho();
+    return state.value?.stage;
+  }
+
   Future<void> leave() async {
     await _api.post('/auth/logout');
     await _forget();

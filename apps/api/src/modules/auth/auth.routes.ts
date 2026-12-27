@@ -7,6 +7,7 @@ import {
   mfaSetupBody,
   mfaSetupSchema,
   recoveryCodesSchema,
+  STAGES,
   securityEventSchema,
   sessionSchema,
   uuidParam,
@@ -15,18 +16,22 @@ import type { FastifyReply } from "fastify";
 import { z } from "zod";
 import { atStage, authOf, metaOf, ready, SESSION_COOKIE } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
+import { messagesReach } from "../../lib/messages.ts";
 import { AccountService } from "./account.service.ts";
 import { DEVICE_DAYS } from "./devices.ts";
 import { LoginService } from "./login.service.ts";
 import { SESSION_HOURS } from "./sessions.service.ts";
 
 const DEVICE_COOKIE = "dahab_device";
-const signedIn = atStage("mfa", "change_password", "setup_mfa", "ready");
+const signedIn = atStage(...STAGES);
 
 export const authModule: Module = {
   name: "auth",
   register(app, { db, sessions, config }) {
-    const login = new LoginService(db, config.SECRETS_KEYS);
+    const login = new LoginService(db, {
+      keys: config.SECRETS_KEYS,
+      managersApprove: !messagesReach(config),
+    });
     const account = new AccountService(db, config.SECRETS_KEYS);
     const cookieOptions = {
       path: "/",

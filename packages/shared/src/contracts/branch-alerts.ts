@@ -4,6 +4,7 @@ import { idText } from "./fields.ts";
 
 export const BRANCH_ALERTS = {
   courier_reports: "مندوب ينتظر ردك الآن",
+  new_devices: "هواتف جديدة لمندوبين تنتظر موافقتك",
   day_not_closed: "مندوبون لم يُقفل يومهم السابق",
   branch_day_open: "يوم سابق لم يُقفل نقده",
   cash_over_limit: "نقد الفرع فوق الحد، ورّده",

@@ -119,6 +119,8 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/device-requests": "تنتظر المدير والمندوب أمامه، وما تقرر في ملف سجل النشاط",
+  "/api/auth/device": "حال هاتف المندوب قبل أن يدخل",
   "/api/merchants/{id}/activation": "جزء من صفحة التاجر، وما ينتظرنا في ملف merchant-approvals",
   "/api/activations/{id}/paper": "ملف PDF بنفسه",
   "/api/merchant-app/activation": "حال تفعيله الآن في سطرين، ويزول بالموافقة",

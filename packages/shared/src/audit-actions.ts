@@ -2,6 +2,7 @@ export const AUDIT_ACTIONS = {
   "auth.login": "دخل إلى النظام",
   "auth.login_failed": "محاولة دخول فاشلة",
   "auth.locked": "أُوقف الدخول مؤقتاً بعد محاولات كثيرة",
+  "auth.device_asked": "دخل من هاتف جديد ينتظر موافقة مديره",
   "auth.mfa_failed": "كتب رمز تحقق خاطئاً بعد كلمة سر صحيحة",
   "auth.password_failed": "كتب كلمة سره الحالية خطأ",
   "auth.logout": "خرج من النظام",
@@ -18,6 +19,8 @@ export const AUDIT_ACTIONS = {
   "user.moved_out": "نقل مستخدماً من هذا الفرع",
   "user.password_reset": "أصدر كلمة سر مؤقتة",
   "user.mfa_reset": "أعاد ضبط التحقق بخطوتين",
+  "user.device_approved": "وافق على هاتف مندوب",
+  "user.device_refused": "لم يوافق على هاتف مندوب",
   "role.created": "أضاف دوراً",
   "role.updated": "عدّل دوراً",
   "module.switched": "غيّر تشغيل قسم",
@@ -241,6 +244,9 @@ export const SECURITY_ACTIONS = [
   "auth.recovery_code_used",
   "user.password_reset",
   "user.mfa_reset",
+  "auth.device_asked",
+  "user.device_approved",
+  "user.device_refused",
 ] as const satisfies readonly (keyof typeof AUDIT_ACTIONS)[];
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

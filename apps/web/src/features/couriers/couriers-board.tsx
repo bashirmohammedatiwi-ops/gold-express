@@ -23,6 +23,7 @@ import { courierRowsQuery } from "@/lib/work-queries";
 import { WaitingReports } from "./courier-reports";
 import { CourierBadge } from "./courier-state";
 import { LeavesPanel } from "./leaves-panel";
+import { NewPhones } from "./new-phones";
 import { PayDialog } from "./pay-dialog";
 import { SetupDialog } from "./setup-dialog";
 
@@ -60,6 +61,7 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
       }
     >
       {(mayManage || can(me, "cases.decide")) && <WaitingReports branchId={id} />}
+      <NewPhones branchId={id} />
       <Panel>
         <div className="p-4">
           <SearchInput label="اسم المندوب" value={search} onChange={setSearch} />

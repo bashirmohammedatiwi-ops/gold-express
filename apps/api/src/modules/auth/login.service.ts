@@ -14,7 +14,7 @@ import {
 } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { roleOf } from "../../lib/roles.ts";
-import { findDevice, rememberDevice } from "./devices.ts";
+import { askForDevice, findDevice, rememberDevice } from "./devices.ts";
 import { readSecrets, updateSecrets } from "./secrets.ts";
 import { type Auth, SESSION_HOURS } from "./sessions.service.ts";
 import {
@@ -28,14 +28,23 @@ import {
   tooMany,
 } from "./throttle.ts";
 
+type LoginAction = "auth.login" | "auth.device_asked" | "auth.login_failed" | "auth.locked";
+
 export class LoginService {
   readonly #db: Db;
   /** الأول للتشفير، وكلها لفك التشفير أثناء تبديل المفتاح */
   readonly #keys: [Buffer, ...Buffer[]];
 
-  constructor(db: Db, keys: [Buffer, ...Buffer[]]) {
+  /** الرسائل مغلقة: يوافق المدير على الهاتف الجديد للمندوب، مكان رمز يصله */
+  readonly #managersApprove: boolean;
+
+  constructor(
+    db: Db,
+    { keys, managersApprove }: { keys: [Buffer, ...Buffer[]]; managersApprove: boolean },
+  ) {
     this.#db = db;
     this.#keys = keys;
+    this.#managersApprove = managersApprove;
   }
 
   /** يرجع رمز الجلسة، ورمز الجهاز إذا اكتمل الدخول بلا خطوة ثانية */
@@ -59,10 +68,10 @@ export class LoginService {
         known,
       };
     });
-    const audit = (tx: Tx, action: "auth.login" | "auth.login_failed" | "auth.locked") =>
+    const audit = (tx: Tx, action: LoginAction) =>
       user
         ? writeAudit(tx, meta, {
-            actor: action === "auth.login" ? user : null,
+            actor: action === "auth.login" || action === "auth.device_asked" ? user : null,
             action,
             entity: { id: user.id, label: user.fullName },
             regionId: user.regionId,
@@ -86,21 +95,34 @@ export class LoginService {
       await this.#assertUsable(tx, user);
       await clearAttempts(tx, key);
       if (!known) await forgiveAttempt(tx, keys.phone);
-      const token = await this.#openSession(tx, user.id, meta);
-      await audit(tx, "auth.login");
-      const complete =
-        !user.mfaEnabledAt && !user.mustChangePassword && !(await roleOf(tx, user)).requiresMfa;
+      const { permissions, requiresMfa } = await roleOf(tx, user);
+      // من يكتب رمزاً من تطبيقه كل مرة أثبت نفسه بأكثر من موافقة مديره
+      const isUnproven = this.#managersApprove && !known && !user.mfaEnabledAt && !requiresMfa;
+      const waits =
+        isUnproven && permissions.includes("shipments.carry")
+          ? await askForDevice(tx, user.id, deviceToken, meta.userAgent)
+          : null;
+      const token = await this.#openSession(tx, user.id, meta, waits?.requestId);
+      await audit(tx, waits?.device ? "auth.device_asked" : "auth.login");
+      if (waits) return { token, device: waits.device };
+      const complete = !user.mfaEnabledAt && !user.mustChangePassword && !requiresMfa;
       return { token, device: complete ? await rememberDevice(tx, user.id) : null };
     });
   }
 
-  async #openSession(tx: Tx, userId: string, meta: RequestMeta): Promise<string> {
+  async #openSession(
+    tx: Tx,
+    userId: string,
+    meta: RequestMeta,
+    deviceRequestId?: string,
+  ): Promise<string> {
     const token = newToken();
     await tx.insert(sessions).values({
       userId,
       tokenHash: sha256(token),
       ip: meta.ip,
       userAgent: meta.userAgent,
+      deviceRequestId,
       expiresAt: new Date(Date.now() + SESSION_HOURS * 3_600_000),
     });
     await tx.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, userId));

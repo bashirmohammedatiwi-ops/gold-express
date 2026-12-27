@@ -638,6 +638,13 @@
       "when": 1798335515331,
       "tag": "0090_phone_proof",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798336661993,
+      "tag": "0091_courier_devices",
+      "breakpoints": true
     }
   ]
 }

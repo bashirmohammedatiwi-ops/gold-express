@@ -27,8 +27,15 @@ export const changePasswordBody = z.object({
   newPassword: passwordSchema,
 });
 
-/** mfa: ينتظر رمز التحقق · change_password: كلمة سر مؤقتة · setup_mfa: التحقق إلزامي ولم يُفعّل بعد */
-export const STAGES = ["mfa", "change_password", "setup_mfa", "ready"] as const;
+/** device: هاتف مندوب ينتظر موافقة مديره · device_refused: لم يوافق عليه · mfa: ينتظر رمز التحقق · change_password: كلمة سر مؤقتة · setup_mfa: التحقق إلزامي ولم يُفعّل بعد */
+export const STAGES = [
+  "device",
+  "device_refused",
+  "mfa",
+  "change_password",
+  "setup_mfa",
+  "ready",
+] as const;
 export type Stage = (typeof STAGES)[number];
 
 export const meSchema = z.object({

@@ -39,6 +39,61 @@ void main() {
     expect(find.text('زهراء محمد'), findsOneWidget);
   });
 
+  const device = {
+    'askedAt': '2026-12-27T04:52:00Z',
+    'managerName': 'زينب عبد الله',
+    'branchName': 'فرع النجف',
+    'branchPhone': '07800000001',
+  };
+
+  testWidgets('هاتف جديد: ينتظر مديره، ويعرف أنه بلا إنترنت، ثم تُفتح قائمته وحدها', (
+    tester,
+  ) async {
+    var stage = 'device';
+    final phone = Phone(
+      day: day([stop('DX-1', 'زهراء محمد')]),
+      answers: {
+        'POST /auth/login': (_) => {'ok': true},
+        'GET /auth/me': (_) => me(stage: stage),
+        'GET /auth/device': (_) => device,
+      },
+    );
+    await tester.pumpWidget(phone.app);
+    await enter(tester);
+    expect(find.text('هاتفك الجديد ينتظر موافقة مدير فرعك'), findsOneWidget);
+    expect(find.text('زينب عبد الله'), findsOneWidget);
+    expect(await phone.store.account(), null);
+
+    phone.isOffline = true;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('بلا إنترنت'), findsOneWidget);
+
+    phone.isOffline = false;
+    stage = 'ready';
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('زهراء محمد'), findsOneWidget);
+  });
+
+  testWidgets('لم يُقبل هاتفه: يعرف ماذا يفعل، ويرجع إلى الدخول', (tester) async {
+    final phone = Phone(
+      answers: {
+        'POST /auth/login': (_) => {'ok': true},
+        'GET /auth/me': (_) => me(stage: 'device_refused'),
+        'GET /auth/device': (_) => device,
+        'POST /auth/logout': (_) => {'ok': true},
+      },
+    );
+    await tester.pumpWidget(phone.app);
+    await enter(tester);
+    expect(find.textContaining('تأخذها من فرع النجف وأنت حاضر'), findsOneWidget);
+    expect(find.text('اتصل بالفرع'), findsOneWidget);
+    await tester.tap(find.text('رجوع إلى الدخول'));
+    await tester.pumpAndSettle();
+    expect(find.text('قائمة يومك، زبوناً بعد زبون.'), findsOneWidget);
+  });
+
   testWidgets('حساب من اللوحة لا يصل القائمة', (tester) async {
     final phone = Phone(
       answers: {

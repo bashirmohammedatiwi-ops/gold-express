@@ -32,6 +32,8 @@ export const merchantPeople = pgTable("merchant_people", {
   /** تطبيق المصادقة لصاحب الحساب. السر مشفر، وآخر خطوة قُبلت لا تُقبل ثانية */
   totpSecret: text("totp_secret"),
   totpLastStep: integer("totp_last_step"),
+  /** متى عُرض عليه السر. من خرج إلى تطبيق المصادقة ورجع يجد السر نفسه */
+  totpShownAt: instant("totp_shown_at"),
   totpConfirmedAt: instant("totp_confirmed_at"),
   createdAt: createdAt(),
 });

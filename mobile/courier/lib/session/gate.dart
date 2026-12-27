@@ -2,6 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'device_screens.dart';
 import 'login_screen.dart';
 import 'new_password_screen.dart';
 import 'session.dart';
@@ -31,6 +32,8 @@ class Gate extends ConsumerWidget {
         overrides: [courierProvider.overrideWithValue(me.user)],
         child: child,
       ),
+      StaffMe(stage: SignInStage.device, :final user) => WaitingDevice(user),
+      StaffMe(stage: SignInStage.deviceRefused) => const RefusedDevice(),
       StaffMe(stage: SignInStage.changePassword) => const NewPasswordScreen(),
       _ => const AppScreen(
         title: 'هذا الحساب ليس لمندوب',

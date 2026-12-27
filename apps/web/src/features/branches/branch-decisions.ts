@@ -25,6 +25,7 @@ import {
   Route,
   Scale,
   Siren,
+  Smartphone,
   Truck,
   Undo2,
   Unplug,
@@ -123,6 +124,7 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     href: (branchId) => `/remit?branchId=${branchId}`,
     one: (id) => `/remit/${id}`,
   },
+  new_devices: { icon: Smartphone, tone: "warn", action: "قرّر", href: couriers },
   value_checks: {
     icon: PackageCheck,
     tone: "warn",
@@ -232,6 +234,7 @@ export function useBranchDecisions(data: Overview, branchId: number): Decision[]
     ...alerts
       // للمدير سطر واحد بما يستطيع أن يقرره منها
       .filter(({ kind }) => kind !== "cash_cases" || !money.some(({ key }) => key === "cases"))
+      .filter(({ kind }) => kind !== "new_devices" || can(me, "users.write"))
       .map((alert) => toDecision(alert, branchId)),
     ...money,
     ...unplanned,

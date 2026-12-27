@@ -7,6 +7,7 @@ import { Page } from "@/components/page";
 import { Headline, ListState, Panel } from "@/components/ui";
 import { CourierDayWork } from "@/features/couriers/courier-day-work";
 import { HeldPanel } from "@/features/couriers/held-panel";
+import { NewPhones } from "@/features/couriers/new-phones";
 import { UnplacedResults } from "@/features/couriers/unplaced-results";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
@@ -53,6 +54,7 @@ export default function CourierDayPage({ params }: { params: Promise<{ id: strin
         />
       }
     >
+      <NewPhones courierId={id} />
       <UnplacedResults day={day} />
       <CourierDayWork day={day} />
       <HeldPanel day={day} />
