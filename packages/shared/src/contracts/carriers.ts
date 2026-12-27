@@ -113,7 +113,6 @@ export const carrierDifferenceSchema = z.object({
   ours: z.string(),
   theirs: z.string(),
 });
-export type CarrierDifference = z.infer<typeof carrierDifferenceSchema>;
 const nightCheck = z.object({
   day: z.string(),
   /** لمن يرى الشركة كلها */
