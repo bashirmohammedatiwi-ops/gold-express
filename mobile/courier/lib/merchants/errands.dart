@@ -1,7 +1,10 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+import '../day/work_day.dart';
+import '../reach.dart';
 
 /// «أزياء ليان، الكرادة»
 String placeName(String merchant, String? store) => [merchant, ?store].join('، ');
@@ -38,22 +41,38 @@ class ErrandsCard extends StatelessWidget {
   ]);
 }
 
-/// أين المكان وكيف يتصل به
-class PlaceCard extends StatelessWidget {
-  const PlaceCard({super.key, required this.address, required this.phone, this.note});
+/// كيف يصل إلى التاجر أو يكلمه
+class ReachMerchant extends StatelessWidget {
+  const ReachMerchant({super.key, required this.address, required this.phone});
   final String? address;
   final String phone;
-  final String? note;
 
   @override
-  Widget build(BuildContext context) => AppCard.rows([
-    if (address case final address?) LineRow(label: 'العنوان', title: address),
-    if (note case final note?) LineRow(label: 'ملاحظته', title: note),
-    LineRow(
-      title: 'اتصل بالتاجر',
-      note: formatPhone(phone),
-      mark: const Icon(LucideIcons.phone),
-      onTap: () => launchUrl(Uri(scheme: 'tel', path: phone)),
-    ),
-  ]);
+  Widget build(BuildContext context) => Reach(
+    phone: phone,
+    map: switch (address) {
+      final address? => mapSearch(address),
+      null => null,
+    },
+    whatsApp: whatsAppChat(phone),
+  );
+}
+
+/// شاشة عن طلب استلام في قائمته. أُلغي أو أُخذ وهي مفتوحة: يعرف ذلك
+class OfPickup extends ConsumerWidget {
+  const OfPickup(this.id, {super.key, required this.builder});
+  final int id;
+  final Widget Function(BuildContext context, CourierPickup pickup) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pickups = ref.watch(workDayProvider)?.server.errands.pickups ?? const [];
+    final pickup = pickups.where((one) => one.id == id).firstOrNull;
+    if (pickup != null) return builder(context, pickup);
+    return AppScreen(
+      title: 'طلب استلام',
+      onBack: () => context.go('/merchants'),
+      children: const [Notice('لم يعد هذا الطلب عندك.')],
+    );
+  }
 }

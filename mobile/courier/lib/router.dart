@@ -13,9 +13,11 @@ import 'day/road_screen.dart';
 import 'day/work_day.dart';
 import 'help/help_screen.dart';
 import 'help/take_screen.dart';
+import 'merchants/aside_screen.dart';
 import 'merchants/count_screen.dart';
 import 'merchants/first_label_screen.dart';
 import 'merchants/merchants_screen.dart';
+import 'merchants/pickup_miss_screen.dart';
 import 'merchants/pickup_screen.dart';
 import 'scan/scan_any_screen.dart';
 import 'scan/scan_button.dart';
@@ -116,7 +118,13 @@ GoRoute _merchants({required GlobalKey<NavigatorState> over}) {
     routes: [
       step('label', (_) => const FirstLabelScreen()),
       step('pickups/:id', (state) => PickupScreen(_idIn(state))),
+      step('pickups/:id/miss', (state) => PickupMissScreen(_idIn(state))),
       step('counts/:id', (state) => CountScreen(_idIn(state))),
+      // ليست تحت شاشة العد، فلا تبقى الكاميرا تقرأ خلفها
+      step(
+        'counts/:id/:number',
+        (state) => AsideScreen(_idIn(state), state.pathParameters['number']!),
+      ),
     ],
   );
 }

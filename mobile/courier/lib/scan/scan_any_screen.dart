@@ -68,7 +68,7 @@ class _ScanAnyScreenState extends ConsumerState<ScanAnyScreen> with Submitting {
     children: [
       LabelReader(
         mayWrite: true,
-        hint: 'زبون في قائمتك تُفتح شاشته، وشحنة تاجر يبدأ عدّها.',
+        hint: 'زبون في دربك تُفتح شاشته، وشحنة تاجر يبدأ عدّها.',
         onRead: _read,
       ),
       if (_foreign case final code?)

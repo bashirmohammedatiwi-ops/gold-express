@@ -85,6 +85,10 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     return true;
   }
 
+  /// ثلث الشاشة، ليبقى ما فوقها وما تحتها ظاهراً في الهاتف القصير
+  static double _heightIn(BuildContext context) =>
+      (MediaQuery.sizeOf(context).height * 0.36).clamp(210, 320);
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -93,7 +97,7 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
       ClipRRect(
         borderRadius: context.shape.card,
         child: SizedBox(
-          height: 300,
+          height: _heightIn(context),
           child: NotificationListener<CameraStopped>(
             onNotification: _cameraTurned,
             child: ref.watch(cameraProvider)(_seen),

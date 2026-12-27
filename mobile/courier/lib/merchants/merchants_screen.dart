@@ -25,7 +25,7 @@ class MerchantsScreen extends ConsumerWidget {
     return AppScreen(
       title: 'التجار',
       subtitle: errands.inWords,
-      startsWithCard: taken > 0 || (pickups.isEmpty && counts.isEmpty),
+      startsWithCard: (pickups.isEmpty && counts.isEmpty),
       onRefresh: ref.read(daySyncProvider.notifier).now,
       footer: [
         AppButton(
@@ -36,14 +36,6 @@ class MerchantsScreen extends ConsumerWidget {
         ),
       ],
       children: [
-        if (taken > 0)
-          AppCard(
-            tone: CardTone.waiting,
-            children: [
-              Text('معك $taken من التجار', style: Texts.strong),
-              const Text('سلّمها لموظف المخزن عندما تصل الفرع. لا يُقفل يومك وهي معك.'),
-            ],
-          ),
         if (pickups.isEmpty && counts.isEmpty)
           const AppCard(
             children: [
@@ -57,7 +49,10 @@ class MerchantsScreen extends ConsumerWidget {
             for (final count in counting) _CountRow(count),
             for (final pickup in pickups)
               LineRow(
-                mark: Dot(pickup.isLate ? Tone.bad : Tone.neutral),
+                mark: DiamondIcon(
+                  LucideIcons.packagePlus,
+                  tone: pickup.isLate ? Tone.bad : Tone.neutral,
+                ),
                 title: placeName(pickup.merchantName, pickup.storeName),
                 detail: pickup.isLate ? '${pickup.when}، متأخر' : pickup.when,
                 note: ['${pickup.count} جاهزة', ?pickup.address].join('، '),
@@ -69,6 +64,8 @@ class MerchantsScreen extends ConsumerWidget {
           const SectionTitle('تسلّمهم رواجعهم'),
           AppCard.rows([for (final count in returns) _CountRow(count)]),
         ],
+        if (taken > 0)
+          Notice('معك $taken من التجار. سلّمها للمخزن، فلا يُقفل يومك وهي معك.', tone: Tone.warn),
       ],
     );
   }
@@ -80,7 +77,9 @@ class _CountRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LineRow(
-    mark: const Dot(Tone.warn),
+    mark: count.kind == HandoverKind.returnValue
+        ? const DiamondIcon.back(LucideIcons.packageOpen)
+        : const DiamondIcon(LucideIcons.scanBarcode, tone: Tone.warn),
     title: placeName(count.merchantName, count.storeName),
     detail: switch (count) {
       CourierCount(kind: HandoverKind.returnValue) => '${count.count} راجعة معك',

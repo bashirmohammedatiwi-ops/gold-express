@@ -108,8 +108,8 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   await settle(courier);
   await courier.shot("courier-needs-code");
   await courier.tap("أرسل الرمز إلى هاتفه");
-  await courier.sees("أُرسل إلى الرقم");
-  await courier.writeToNext("اكتب الرمز الذي وصله", deliveryCode());
+  await courier.sees("لم يصل الرمز");
+  await courier.writeToNext("رمز الزبون", deliveryCode());
   await expect(courier.page.getByRole("button", { name: "استلمت 1,250,000" })).toBeEnabled();
   await courier.shot("courier-code-right");
   await courier.tap("استلمت 1,250,000");
@@ -178,7 +178,7 @@ test("تغيير يجيب عنه، ثم موافقة على السعر يأخذ 
   await addressChanges(number, "قرب الصيدلية المركزية، الباب الأخضر");
   await courier.page.reload();
   await courier.sees("تغيّر العنوان");
-  await courier.tap("تعذر");
+  await courier.tap("تعذر عليّ");
   await courier.sees("الشحنة ليست معي");
   await courier.shot("courier-change-trouble");
   await courier.page.reload();
@@ -188,7 +188,9 @@ test("تغيير يجيب عنه، ثم موافقة على السعر يأخذ 
   await courier.page.context().setOffline(true);
   await courier.tap("شيء مختلف");
   await courier.tap("يريد سعراً آخر");
-  await courier.write("الزبون يدفع", "20000");
+  for (const name of ["2", "0", "000"]) {
+    await courier.page.getByRole("button", { name, exact: true }).click();
+  }
   await courier.tap("لا يملك المبلغ");
   await courier.tap("أرسل للتاجر وأكمل غيرها");
   await courier.sees("بلا إنترنت؟ اسأل التاجر عن طريق الفرع");
@@ -215,6 +217,9 @@ test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويصو
   await courier.tap(/جاهزة/);
   await courier.sees("الباب الخلفي");
   await courier.shot("courier-pickup-asked");
+  await courier.tap("لم أستلم");
+  await courier.shot("courier-pickup-no");
+  await courier.back();
   await courier.tap("وصلت، ابدأ المسح");
   await courier.sees(/من \d+ مسحتها/);
 
@@ -223,12 +228,13 @@ test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويصو
   const ready = await readyAt(courier, id);
   for (const { number, recipientName } of ready.slice(0, 2)) {
     await courier.seesLabel(number);
-    await courier.sees(`${taken.push(number)}: ${recipientName}`);
+    await courier.sees(new RegExp(`^${recipientName}، `));
+    taken.push(number);
   }
   await courier.shot("courier-pickup-count");
 
   await courier.choosesPhoto(/ضعيف؟ صوّره$/, "box.jpg");
-  await courier.sees(/^خارج العدد/);
+  await courier.sees("تغليف ضعيف");
   await courier.shot("courier-pickup-weak");
   await courier.tap("التاجر لا يستعمل التطبيق");
   await courier.write("اسم من وافق", "أبو ليث");
@@ -253,10 +259,11 @@ test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويصو
   await courier.write("اسم من عدّ معك", "أبو ليث");
   await courier.shot("courier-pickup-name");
   await courier.tap("عدّ معي ووافق");
-  await courier.sees("أكد أبو ليث 3");
+  await courier.sees(/^3 صارت بعهدتك/);
   await courier.shot("courier-pickup-done");
-  await courier.tap("تم");
-  await courier.sees("معك 3 من التجار");
+  await courier.tap("رجوع إلى دربي");
+  await courier.tap(/^التجار/);
+  await courier.sees(/^معك 3/);
   await courier.shot("courier-merchants-taken");
   await storeReceives(taken);
 });

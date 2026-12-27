@@ -86,7 +86,7 @@ void main() {
 
     phone.label = 'DX-1';
     await tap(tester, 'الكاميرا');
-    expect(find.text('1: نور كاظم'), findsOneWidget);
+    expect(find.text('نور كاظم، العشار، 45,000'), findsOneWidget);
     await tap(tester, 'اكتفِ بـ1، ويؤكدها التاجر');
     expect(find.text('ننتظر تأكيد التاجر'), findsOneWidget);
 
@@ -94,9 +94,11 @@ void main() {
     phone.day = _with(errands(taken: 1));
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
-    expect(find.text('أكد نور 1'), findsOneWidget);
-    await tap(tester, 'تم');
-    expect(find.text('معك 1 من التجار'), findsOneWidget);
+    expect(find.text('1 صارت بعهدتك'), findsOneWidget);
+    expect(find.textContaining('أكدها نور'), findsOneWidget);
+    await tap(tester, 'رجوع إلى دربي');
+    await tap(tester, 'التجار');
+    expect(find.textContaining('معك 1 من التجار'), findsOneWidget);
   });
 
   testWidgets('التاجر عدّ غير عدده، ثم يؤكد بلا تطبيق باسمه', (tester) async {
@@ -125,7 +127,7 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, 'عدّ معي ووافق');
     expect(phone.lastTo('POST /handovers/9/without-app'), {'receiverName': 'أبو ليث'});
-    expect(find.text('أكد أبو ليث 1'), findsOneWidget);
+    expect(find.textContaining('أكدها أبو ليث'), findsOneWidget);
   });
 
   testWidgets('قيمة عالية: لا تدخل العدد قبل صورة وختم وموافقة المدير', (tester) async {
@@ -148,7 +150,6 @@ void main() {
     phone.label = 'DX-1';
     await tap(tester, 'الكاميرا');
     expect(find.text('قيمتها 1,350,000'), findsOneWidget);
-    expect(find.text('من 2 مسحتها'), findsOneWidget);
 
     await tap(tester, 'صوّرها');
     await tap(tester, 'أرسلها للمدير');
@@ -159,7 +160,8 @@ void main() {
     final sent = phone.lastTo('POST /handovers/9/value');
     expect((sent['number'], sent['seal']), ('DX-1', '004812'));
     expect(phone.lastTo('PUT /courier-app/photos/${sent['photoId']}')['number'], 'DX-1');
-    expect(find.textContaining('ننتظر موافقة المدير على شحنة نور'), findsOneWidget);
+    expect(find.textContaining('ننتظر موافقة المدير'), findsOneWidget);
+    expect(find.text('من 2 مسحتها'), findsOneWidget);
 
     now = _count(
       left: [_omar],
@@ -167,7 +169,7 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
-    expect(find.text('لم يوافق المدير على شحنة نور كاظم. اتركها عند التاجر.'), findsOneWidget);
+    expect(find.text('لم يوافق المدير. اتركها عند التاجر'), findsOneWidget);
     expect(find.text('من 1 مسحتها'), findsOneWidget);
   });
 
@@ -187,10 +189,10 @@ void main() {
     expect(find.textContaining('ضعيف؟ صوّره'), findsNothing);
     phone.label = 'DX-1';
     await tap(tester, 'الكاميرا');
-    await tap(tester, 'تغليف شحنة نور كاظم ضعيف؟ صوّره');
+    await tap(tester, 'تغليف نور كاظم ضعيف؟ صوّره');
     final photo = phone.lastTo('POST /handovers/9/packing')['photoId'];
     expect(phone.countTo('PUT /courier-app/photos/$photo'), 1);
-    expect(find.text('خارج العدد: شحنة نور كاظم'), findsOneWidget);
+    expect(find.text('نور كاظم، خارج العدد حتى يجيب التاجر'), findsOneWidget);
     expect(find.textContaining('ويؤكدها التاجر'), findsNothing);
 
     await tap(tester, 'التاجر لا يستعمل التطبيق');
@@ -217,7 +219,9 @@ void main() {
       },
     );
     await tap(tester, 'أزياء ليان، الكرادة');
-    expect(find.text('التاجر يعيد تغليف شحنة نور كاظم'), findsOneWidget);
+    await tap(tester, 'نور كاظم');
+    expect(find.textContaining('التاجر يعيد تغليفها'), findsOneWidget);
+    expect(find.text('التاجر لا يستعمل التطبيق'), findsNothing);
     await tap(tester, 'اتركها عند التاجر');
     expect(phone.lastTo('POST /handovers/9/leave'), {'number': 'DX-1'});
     expect(find.text('اكتفِ بـ1، ويؤكدها التاجر'), findsOneWidget);
@@ -238,6 +242,8 @@ void main() {
     await tap(tester, 'أزياء ليان، الكرادة');
     await tap(tester, 'لم أستلم');
     await tap(tester, 'المكان مغلق');
+    expect(phone.countTo('POST /pickups/4/miss'), 0);
+    await tap(tester, 'أعد الطلب إلى الفرع');
     expect(phone.lastTo('POST /pickups/4/miss'), {'reason': 'closed'});
     expect(find.text('لا طلب استلام لك الآن'), findsOneWidget);
   });
@@ -274,7 +280,7 @@ void main() {
     );
     expect(find.text('2 راجعة معك'), findsOneWidget);
     await tap(tester, 'أزياء ليان، الكرادة');
-    expect(find.text('يؤكدها التاجر من تطبيقه'), findsOneWidget);
+    expect(find.textContaining('يفتح تطبيقه ويؤكد'), findsOneWidget);
     expect(find.text('التاجر لا يستعمل التطبيق'), findsNothing);
     now = _count(
       kind: 'return',

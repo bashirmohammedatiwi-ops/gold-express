@@ -1,6 +1,36 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// أين صار العدد: ختم وسطر كبير وما يعنيه
+class CountStamp extends StatelessWidget {
+  const CountStamp({super.key, required this.title, required this.text}) : _isWaiting = false;
+  const CountStamp.waiting({super.key, required this.title, required this.text})
+    : _isWaiting = true;
+  final String title;
+  final String text;
+  final bool _isWaiting;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Column(
+      spacing: 8,
+      children: [
+        _isWaiting ? const Stamp.waiting() : const Stamp(),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: Texts.title.copyWith(fontSize: 26, color: Palette.onHero),
+        ),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: Texts.body.copyWith(color: Palette.onHeroMuted),
+        ),
+      ],
+    ),
+  );
+}
+
 /// أكد الطرف الآخر، فانتقلت العهدة
 class ConfirmedCount extends StatelessWidget {
   const ConfirmedCount(this.count, {super.key});
@@ -8,28 +38,20 @@ class ConfirmedCount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPickup = count.kind == HandoverKind.pickup;
+    final Handover(:kind, :notReceived, :endedAt) = count;
     final by = count.confirmedByName ?? 'التاجر';
-    return MergeSemantics(
-      child: AppCard(
-        tone: CardTone.good,
-        children: [
-          Icon(LucideIcons.check, size: 54, color: context.palette.good),
-          Text(
-            isPickup ? 'أكد $by ${count.count}' : 'استلمها $by',
-            textAlign: TextAlign.center,
-            style: Texts.title,
-          ),
-          Text(
-            isPickup
-                ? 'صارت بعهدتك. سلّمها لموظف المخزن عندما تصل الفرع.'
-                : count.notReceived > 0
-                ? 'قال إنه لم يستلم ${count.notReceived} منها. تبقى بعهدتك، وفُتحت قضيتها.'
-                : 'لم تعد بعهدتك.',
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
+    final at = formatMoment(endedAt!);
+    if (kind == HandoverKind.pickup) {
+      return CountStamp(
+        title: '${count.count} صارت بعهدتك',
+        text: 'أكدها $by، $at. سلّمها لموظف المخزن عندما تصل الفرع.',
+      );
+    }
+    return CountStamp(
+      title: 'استلمها $by',
+      text: notReceived > 0
+          ? 'قال إنه لم يستلم $notReceived منها. تبقى بعهدتك، وفُتحت قضيتها.'
+          : 'لم تعد بعهدتك منذ $at.',
     );
   }
 }
@@ -64,7 +86,10 @@ class ItemRows extends StatelessWidget {
             isSmall: true,
             onPressed: () => takeOut(item.number),
           ),
-          null => null,
+          null => switch (item.codAmount) {
+            final amount? => Text(formatNumber(amount), style: Texts.strong),
+            null => null,
+          },
         },
       ),
   ]);

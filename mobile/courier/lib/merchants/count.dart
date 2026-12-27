@@ -6,6 +6,16 @@ import '../day/day_sync.dart';
 import '../session/session.dart';
 import '../store/phone_store.dart';
 
+extension AsideState on PickupCheck {
+  /// رفضها المدير، فلا شيء يُنتظر منها
+  bool get isOpen => answer != PickupCheckAnswer.refused;
+
+  /// عند التاجر أو المدير الآن
+  bool get isAsked => answer == null && !needsPhoto;
+
+  String get name => recipientName ?? number;
+}
+
 /// كشف واحد كما في السيرفر. العد عند التاجر يحتاج الإنترنت، لأن التاجر يؤكده في لحظته
 class CountOf extends AsyncNotifier<Handover> {
   CountOf(this.id);
@@ -13,6 +23,9 @@ class CountOf extends AsyncNotifier<Handover> {
 
   /// آخر ما دخل العدد بيده، ليُسأل عن تغليفها وهي أمامه
   String? lastScanned;
+
+  /// صور التغليف التي أخذها الآن، بأرقام شحناتها
+  final packingPhotos = <String, TakenPhoto>{};
 
   @override
   Future<Handover> build() async => Handover.fromJson(await _api.get(_path));
@@ -28,21 +41,22 @@ class CountOf extends AsyncNotifier<Handover> {
     if (now.status != before) await _tellTheDay();
   }
 
-  /// اسم من هذه الشحنة له، ليعرف المندوب أنها دخلت
-  Future<String> scan(String code) async {
+  /// التي دخلت العدد. null: قيمتها عالية، فوقفت خارجه
+  Future<HandoverItem?> scan(String code) async {
     final before = {...?state.value?.items.map((one) => one.number)};
     final now = await _change('items', {'code': code});
     final added = now.items.where((one) => !before.contains(one.number)).firstOrNull;
-    if (added == null) return 'قيمتها عالية، فلا تدخل العدد قبل موافقة المدير';
-    lastScanned = added.number;
-    return '${now.count}: ${added.recipientName ?? added.number}';
+    lastScanned = added?.number ?? lastScanned;
+    return added;
   }
 
   Future<void> takeOut(String number) => _change('items/remove', {'code': number});
 
   /// تخرج من العدد حتى يجيب التاجر
-  Future<void> askPacking(String number, TakenPhoto photo) =>
-      _withPhoto('packing', number, photo, const {});
+  Future<void> askPacking(String number, TakenPhoto photo) async {
+    packingPhotos[number] = photo;
+    await _withPhoto('packing', number, photo, const {});
+  }
 
   Future<void> askManager(String number, TakenPhoto photo, String seal) =>
       _withPhoto('value', number, photo, {'seal': seal});

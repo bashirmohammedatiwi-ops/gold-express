@@ -13,6 +13,7 @@ class FirstLabelScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => AppScreen(
     title: 'امسح أول شحنة',
     subtitle: 'منها نعرف التاجر ومتجره',
+    isBlue: true,
     onBack: () => context.go('/merchants'),
     children: [
       LabelReader(

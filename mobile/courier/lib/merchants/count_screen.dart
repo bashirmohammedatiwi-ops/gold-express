@@ -2,14 +2,14 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../day/while_shown.dart';
-import '../day/work_day.dart';
-import 'aside_cards.dart';
+import 'aside_rows.dart';
 import 'count.dart';
 import 'count_parts.dart';
 import 'errands.dart';
+import 'follows_count.dart';
+import 'returned_to_him.dart';
 
 /// كشف واحد من أوله إلى آخره: يعدّ عند التاجر، ثم ينتظر تأكيده. والراجع ينتظر تأكيده وحده
 class CountScreen extends ConsumerStatefulWidget {
@@ -20,26 +20,12 @@ class CountScreen extends ConsumerStatefulWidget {
   ConsumerState<CountScreen> createState() => _CountScreenState();
 }
 
-class _CountScreenState extends ConsumerState<CountScreen> with Submitting, WhileShown {
-  /// يؤكد التاجر وهو واقف أمامه
+class _CountScreenState extends ConsumerState<CountScreen>
+    with Submitting, WhileShown, FollowsCount {
   @override
-  Duration get every => const Duration(seconds: 5);
+  int get countId => widget.id;
 
-  CountOf get _count => ref.read(countProvider(widget.id).notifier);
   Handover? get _now => ref.read(countProvider(widget.id)).value;
-
-  @override
-  void onEach() {
-    final isWaiting = switch (_now) {
-      Handover(endedAt: null, :final kind, :final status, :final aside) =>
-        kind == HandoverKind.returnValue ||
-            status == HandoverStatus.confirming ||
-            aside.any((one) => one.isAsked),
-      _ => false,
-    };
-    // انقطع الإنترنت: يُسأل في الدورة القادمة
-    if (isWaiting) _count.refresh().onError<ApiFailure>((_, _) {});
-  }
 
   Future<void> _withoutApp() async {
     final name = await showSheet<String>(
@@ -47,12 +33,33 @@ class _CountScreenState extends ConsumerState<CountScreen> with Submitting, Whil
       title: 'من عدّ معك؟',
       child: const ReceiverName(label: 'اسم من عدّ معك', agreed: 'عدّ معي ووافق'),
     );
-    if (name != null) await submit(() => _count.confirmedBy(name));
+    if (name != null) await submit(() => count.confirmedBy(name));
   }
+
+  void _openAside(String number) => context.go('/merchants/counts/${widget.id}/$number');
 
   Future<void> _askPacking(HandoverItem item) async {
     final photo = await ref.read(takePhotoProvider)(PhotoSource.camera);
-    if (photo != null) await submit(() => _count.askPacking(item.number, photo));
+    if (photo == null) return;
+    await submit(() async {
+      await count.askPacking(item.number, photo);
+      if (mounted) _openAside(item.number);
+    });
+  }
+
+  /// الغالية تفتح شاشتها وهي في يده
+  Future<String> _scan(String code) async {
+    final item = await count.scan(code);
+    if (item == null) {
+      final toSeal = _now?.aside.where((one) => one.needsPhoto).lastOrNull;
+      if (toSeal != null && mounted) _openAside(toSeal.number);
+      return 'قيمتها عالية، فلا تدخل العدد قبل موافقة المدير';
+    }
+    return [
+      item.recipientName ?? item.number,
+      ?item.areaName,
+      if (item.codAmount case final amount?) formatNumber(amount),
+    ].join('، ');
   }
 
   Future<void> _callOff() async {
@@ -70,154 +77,123 @@ class _CountScreenState extends ConsumerState<CountScreen> with Submitting, Whil
         ),
       ),
     );
-    if (isSure ?? false) await submit(_count.callOff);
+    if (isSure ?? false) await submit(count.callOff);
   }
 
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(countProvider(widget.id));
-    final count = value.value;
+    final now = value.value;
     return AppScreen(
-      title: count == null ? 'كشف العد' : placeName(count.merchantName, count.storeName),
-      subtitle: switch (count?.kind) {
+      title: now == null ? 'كشف العد' : placeName(now.merchantName, now.storeName),
+      subtitle: switch (now?.kind) {
         HandoverKind.pickup => 'استلام',
-        HandoverKind.returnValue => 'تسليم راجع',
+        HandoverKind.returnValue => 'رواجع تسلّمها له',
         _ => null,
       },
+      isBlue: true,
       onBack: () => context.go('/merchants'),
-      footer: count == null ? const [] : [?failureNotice, ..._footer(count)],
+      footer: now == null ? const [] : [?failureNotice, ..._footer(now)],
       children: [
         Loaded(
           value,
           onRetry: () => ref.invalidate(countProvider(widget.id)),
-          builder: (count) => Column(
+          builder: (now) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 14,
-            children: _content(count),
+            children: _content(now),
           ),
         ),
       ],
     );
   }
 
-  List<Widget> _footer(Handover count) {
-    if (count.endedAt != null) {
-      return [AppButton('تم', kind: ButtonKind.gold, onPressed: () => context.go('/merchants'))];
-    }
-    if (count.kind == HandoverKind.returnValue) return const [];
-    if (count.status == HandoverStatus.confirming) {
-      return [
+  List<Widget> _footer(Handover now) => switch (now) {
+    Handover(endedAt: final _?) => [
+      AppButton('رجوع إلى دربي', kind: ButtonKind.gold, onPressed: () => context.go('/day')),
+    ],
+    Handover(kind: HandoverKind.returnValue) => const [],
+    Handover(status: HandoverStatus.confirming) => [
+      AppButton(
+        'التاجر لا يستعمل التطبيق',
+        kind: ButtonKind.plain,
+        isBusy: isBusy,
+        onPressed: _withoutApp,
+      ),
+      _callOffButton,
+    ],
+    _ => [
+      if (now.count > 0)
         AppButton(
-          'التاجر لا يستعمل التطبيق',
-          kind: ButtonKind.plain,
+          _isAll(now)
+              ? 'استلمت ${now.count}، ويؤكدها التاجر'
+              : 'اكتفِ بـ${now.count}، ويؤكدها التاجر',
+          kind: _isAll(now) ? ButtonKind.gold : ButtonKind.plain,
           isBusy: isBusy,
-          onPressed: _withoutApp,
+          onPressed: () => submit(count.send),
         ),
-        AppButton('ألغِ العد', kind: ButtonKind.quiet, onPressed: isBusy ? null : _callOff),
-      ];
-    }
-    final isAll = count.left.isEmpty && !count.aside.any((one) => one.isOpen);
-    return [
-      if (count.count > 0)
-        AppButton(
-          isAll
-              ? 'استلمت ${count.count}، ويؤكدها التاجر'
-              : 'اكتفِ بـ${count.count}، ويؤكدها التاجر',
-          kind: isAll ? ButtonKind.gold : ButtonKind.plain,
-          isBusy: isBusy,
-          onPressed: () => submit(_count.send),
-        ),
-      AppButton('ألغِ العد', kind: ButtonKind.quiet, onPressed: isBusy ? null : _callOff),
-    ];
-  }
+      _callOffButton,
+    ],
+  };
 
-  static int _shown(Handover count) =>
-      count.count + count.left.length + count.aside.where((one) => one.isOpen).length;
+  Widget get _callOffButton =>
+      AppButton('ألغِ العد', kind: ButtonKind.quiet, onPressed: isBusy ? null : _callOff);
 
-  List<Widget> _content(Handover count) => switch (count) {
+  static bool _isAll(Handover now) => now.left.isEmpty && !now.aside.any((one) => one.isOpen);
+  static int _shown(Handover now) =>
+      now.count + now.left.length + now.aside.where((one) => one.isOpen).length;
+
+  List<Widget> _content(Handover now) => switch (now) {
     Handover(status: HandoverStatus.cancelled) => [
       AppCard(
         children: [
           const Text('أُلغي هذا العد', style: Texts.strong),
-          Text(count.note ?? ''),
+          Text(now.note ?? ''),
         ],
       ),
     ],
-    Handover(endedAt: final _?) => [ConfirmedCount(count)],
-    Handover(kind: HandoverKind.returnValue) => _returning(count),
+    Handover(endedAt: final _?) => [ConfirmedCount(now), ItemRows(now.items)],
+    Handover(kind: HandoverKind.returnValue) => [ReturnedToHim(now)],
     Handover(status: HandoverStatus.confirming) => [
-      AppCard(
-        tone: CardTone.waiting,
-        children: [
-          Text(
-            formatNumber(count.count),
-            textAlign: TextAlign.center,
-            style: Texts.figure.copyWith(fontSize: 58),
-          ),
-          const Text('ننتظر تأكيد التاجر', textAlign: TextAlign.center, style: Texts.strong),
-          const Text(
-            'وصل العدد إلى هاتفه. تصير بعهدتك بعد أن يؤكده.',
-            textAlign: TextAlign.center,
-            style: Texts.small,
-          ),
-        ],
+      const CountStamp.waiting(
+        title: 'ننتظر تأكيد التاجر',
+        text: 'وصل العدد إلى هاتفه. تصير الشحنات بعهدتك بعد أن يؤكده.',
       ),
-      ScannedItems(count.items),
-    ],
-    _ => [
-      if (count.note case final note?) Notice('$note. راجعا العدد معاً.', tone: Tone.warn),
-      CountedCard(count.count, 'من ${_shown(count)} مسحتها'),
-      for (final one in count.aside)
-        AsideCard(one, count: _count, key: ValueKey((one.kind, one.number))),
-      LabelReader(
-        // تبقى الكاميرا نفسها عندما تظهر فوقها بطاقة أو تختفي
-        key: const ValueKey('reader'),
-        mayWrite: true,
-        hint: 'امسح ما تأخذه. ما لم تمسحه يبقى عند التاجر.',
-        onRead: _count.scan,
+      Text(
+        formatNumber(now.count),
+        textAlign: TextAlign.center,
+        style: Texts.figure.copyWith(fontSize: 80, height: 1.1, color: Palette.onHero),
       ),
-      if (_lastIn(count) case final last?)
-        AppButton(
-          'تغليف شحنة ${last.recipientName ?? last.number} ضعيف؟ صوّره',
-          kind: ButtonKind.quiet,
-          icon: LucideIcons.camera,
-          isBusy: isBusy,
-          onPressed: () => _askPacking(last),
-        ),
-      if (count.items.isNotEmpty)
-        ScannedItems(count.items, onTakeOut: (number) => submit(() => _count.takeOut(number))),
-      if (count.left.isNotEmpty)
-        Disclosure('لم تُمسح (${count.left.length})', children: [ItemRows(count.left)]),
+      ScannedItems(now.items),
     ],
+    _ => _counting(now),
   };
 
-  HandoverItem? _lastIn(Handover count) =>
-      count.items.where((one) => one.number == _count.lastScanned).firstOrNull;
-
-  List<Widget> _returning(Handover count) {
-    final day = ref.watch(workDayProvider)?.server;
-    final place = day?.errands.counts.where((one) => one.id == count.id).firstOrNull;
-    return [
-      CountedCard(count.count, 'راجعة تسلّمها له'),
-      if (place != null) PlaceCard(address: place.address, phone: place.phone),
-      AppCard(
-        children: [
-          const Text('يؤكدها التاجر من تطبيقه', style: Texts.strong),
-          const Text(
-            'اعددها أمامه، ثم يفتح تطبيقه ويؤكد. إذا كان بلا تطبيق فاتصل بالفرع وهو عندك، '
-            'ويكتب المشرف اسم من استلمها.',
-          ),
-          if (day?.branchPhone case final phone?)
-            AppButton(
-              'اتصل بالفرع',
-              kind: ButtonKind.plain,
-              icon: LucideIcons.phone,
-              onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
-            ),
-          const Text('لم يستلمها؟ أعدها إلى موظف المخزن.', style: Texts.small),
-        ],
+  List<Widget> _counting(Handover now) => [
+    if (now.note case final note?) Notice('$note. راجعا العدد معاً.', tone: Tone.warn),
+    BigCount(now.count, 'من ${_shown(now)} مسحتها'),
+    LabelReader(
+      // تبقى الكاميرا نفسها عندما يظهر فوقها تنبيه أو يختفي
+      key: const ValueKey('reader'),
+      mayWrite: true,
+      hint: 'امسح ما تأخذه. ما لم تمسحه يبقى عند التاجر.',
+      onRead: _scan,
+    ),
+    if (_lastIn(now) case final last?)
+      AppButton(
+        'تغليف ${last.recipientName ?? last.number} ضعيف؟ صوّره',
+        kind: ButtonKind.plain,
+        icon: LucideIcons.camera,
+        isBusy: isBusy,
+        onPressed: () => _askPacking(last),
       ),
-      Disclosure('ما فيها (${count.count})', children: [ItemRows(count.items)]),
-    ];
-  }
+    if (now.aside.isNotEmpty) AsideRows(now.aside, onOpen: (check) => _openAside(check.number)),
+    if (now.items.isNotEmpty)
+      ScannedItems(now.items, onTakeOut: (number) => submit(() => count.takeOut(number))),
+    if (now.left.isNotEmpty)
+      Disclosure('لم تُمسح (${now.left.length})', children: [ItemRows(now.left)]),
+  ];
+
+  HandoverItem? _lastIn(Handover now) =>
+      now.items.where((one) => one.number == count.lastScanned).firstOrNull;
 }
