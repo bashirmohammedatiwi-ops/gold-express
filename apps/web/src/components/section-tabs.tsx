@@ -1,11 +1,12 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { tabsOf } from "@/lib/nav";
 import type { Tab } from "@/lib/nav-tabs";
-import { useMe } from "@/lib/queries";
+import { modulesQuery, useMe } from "@/lib/queries";
 import { Menu, MenuLink } from "./ui";
 
 /** ما يتسع له الرأس. الأكثر استعمالاً أولاً، والبقية في «المزيد» */
@@ -22,7 +23,10 @@ const showInStrip = (link: HTMLAnchorElement | null) =>
 /** تنقل بين شاشات القسم الواحد، داخل الرأس الأزرق */
 export function SectionTabs({ label, tabs }: { label: string; tabs: readonly Tab[] }) {
   const pathname = usePathname();
-  const shown = tabsOf(useMe(), tabs);
+  const modules = useQuery(modulesQuery).data ?? [];
+  const isOn = ({ module }: Tab) =>
+    !module || modules.some(({ name, isOn: works }) => name === module && works);
+  const shown = tabsOf(useMe(), tabs).filter(isOn);
   if (shown.length < 2) return null;
   // «المزيد» لشاشة واحدة لا يوفر مكاناً
   const fits = shown.length > SHOWN + 1 ? SHOWN : shown.length;

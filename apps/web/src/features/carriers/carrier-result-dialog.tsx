@@ -1,0 +1,109 @@
+"use client";
+
+import {
+  CARRIER_MEANINGS,
+  type CarrierMeaning,
+  type CarrierParcel,
+  FAILURE_REASONS,
+} from "@dahab/shared";
+import { useState } from "react";
+import { ChooseOption, LabelOptions } from "@/components/choices";
+import {
+  Dialog,
+  FormActions,
+  fieldErrors,
+  SelectField,
+  TextArea,
+  TextField,
+} from "@/components/ui";
+import { api } from "@/lib/api";
+import { formObject, numberOrNull } from "@/lib/form";
+import { formatNumber, isoDate } from "@/lib/format";
+import { useSave } from "@/lib/queries";
+
+/** «وصلت مخزنها» و«تنقلها» لا تغيّر شيئاً عندنا، فلا يُسأل عنها من يسجل بيده */
+const { ignored: _, received: __, moving: ___, ...SAID } = CARRIER_MEANINGS;
+
+export function CarrierResultDialog({
+  carrierId,
+  parcel,
+  onClose,
+}: {
+  carrierId: number;
+  parcel: CarrierParcel;
+  onClose: () => void;
+}) {
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [meaning, setMeaning] = useState<CarrierMeaning>();
+  const save = useSave((body: object) =>
+    api(`/carriers/${carrierId}/results`, { method: "POST", body }),
+  );
+  const errors = fieldErrors(save.error);
+  return (
+    <Dialog
+      title={`ماذا قالت عن ${parcel.number}؟`}
+      description={[parcel.recipientName, parcel.areaName].filter(Boolean).join("، ")}
+      onClose={onClose}
+    >
+      <form
+        onSubmit={(event) => {
+          const { reason, postponedTo, amount, note } = formObject(event);
+          save.mutate(
+            {
+              ...{ requestId, number: parcel.number, meaning, reason: reason ?? null },
+              ...{
+                postponedTo: postponedTo || null,
+                amount: numberOrNull(amount),
+                note: note ?? "",
+              },
+            },
+            { onSuccess: onClose },
+          );
+        }}
+        className="grid gap-4"
+      >
+        <SelectField
+          label="ماذا حدث؟"
+          name="meaning"
+          required
+          value={meaning ?? ""}
+          onChange={(event) => setMeaning(event.target.value as CarrierMeaning)}
+          error={errors.meaning}
+        >
+          <ChooseOption />
+          <LabelOptions labels={SAID} />
+        </SelectField>
+        {meaning === "failed" && (
+          <SelectField label="السبب" name="reason" defaultValue="" required error={errors.reason}>
+            <ChooseOption />
+            <LabelOptions labels={FAILURE_REASONS} />
+          </SelectField>
+        )}
+        {meaning === "postponed" && (
+          <TextField
+            label="إلى يوم"
+            name="postponedTo"
+            type="date"
+            min={isoDate(1)}
+            required
+            error={errors.postponedTo}
+          />
+        )}
+        {meaning === "delivered" && (
+          <TextField
+            label="كم قبضت؟"
+            name="amount"
+            type="number"
+            min={0}
+            required
+            dir="ltr"
+            hint={`المبلغ عندنا ${formatNumber(parcel.codAmount)}. إذا اختلف يوقف هذا السطر وحده حتى يُحسم.`}
+            error={errors.amount}
+          />
+        )}
+        <TextArea label="من قالها، وماذا قال (اختياري)" name="note" error={errors.note} />
+        <FormActions save={save} label="سجّل ما قالته" onCancel={onClose} />
+      </form>
+    </Dialog>
+  );
+}

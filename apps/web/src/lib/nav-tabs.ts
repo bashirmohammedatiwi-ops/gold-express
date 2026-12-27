@@ -9,6 +9,8 @@ export interface Tab {
   file?: string;
   /** على الشركة كلها، فلا يراها من نطاقه أضيق */
   isCompanyWide?: true;
+  /** قسم اختياري، تظهر شاشته ما دام يعمل */
+  module?: string;
 }
 
 export const SEES_CASH: readonly Permission[] = ["cash.receive", "cash.approve", "money.read"];
@@ -23,6 +25,16 @@ export const MOVES_BRANCHES: readonly Permission[] = [
   "openings.sign",
   "openings.check",
   "openings.approve",
+];
+export const BRANCH_TABS: readonly Tab[] = [
+  { href: "/branches", label: "الفروع", needsAny: ["branches.read"] },
+  { href: "/couriers", label: "المندوبون", needsAny: ["branches.read"] },
+  {
+    href: "/carriers",
+    label: "شركات التوصيل",
+    needsAny: ["partners.write", "money.read", "cash.receive"],
+    module: "carriers",
+  },
 ];
 /** ما يفعله المحاسب بصندوقه غير المندوبين والتجار */
 export const BOX_TABS: readonly Tab[] = [
@@ -73,6 +85,12 @@ export const STORE_TABS: readonly Tab[] = [
   { href: "/store", label: "عمل المخزن", needsAny: ["branches.read"] },
   { href: "/pickups", label: "طلبات الاستلام", needsAny: SEES_PICKUPS },
   { href: "/handovers", label: "العد مع التجار", needsAny: SEES_PICKUPS },
+  {
+    href: "/carriers",
+    label: "شركات التوصيل",
+    needsAny: ["shipments.store"],
+    module: "carriers",
+  },
   { href: "/trips", label: "الرحلات", needsAny: ["shipments.read"] },
   { href: "/bags", label: "الأكياس", needsAny: ["shipments.read"] },
   { href: "/scans", label: "سجل المسح", needsAny: ["branches.read"] },

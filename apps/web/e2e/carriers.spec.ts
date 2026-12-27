@@ -1,0 +1,133 @@
+import type { CarrierRow, CarrierWork } from "@dahab/shared";
+import { expect, type Page, test } from "@playwright/test";
+import { ADMIN, MANAGER, shot, signedInOnce } from "./helpers.ts";
+
+const TREASURER_PHONE = "07700000008";
+const NORTH = "سهم الشمال للتوصيل";
+const BLUE = "البرق الأزرق";
+
+async function carrierNamed(page: Page, name: string): Promise<CarrierRow> {
+  const { items } = await (await page.request.get("/api/carriers")).json();
+  const found = (items as CarrierRow[]).find((carrier) => carrier.name === name);
+  if (!found) throw new Error(`no carrier ${name}`);
+  return found;
+}
+
+test.describe("الإدارة", () => {
+  test.use({ storageState: ADMIN.session });
+
+  test("القائمة والملف، ثم معنى حالتين جديدتين يحدّث ما انتظرهما", async ({ page }) => {
+    await page.goto("/branches");
+    await page.getByRole("link", { name: "شركات التوصيل" }).click();
+    await expect(page.getByText(/حالتان من سهم الشمال/)).toBeVisible();
+    await shot(page, "carriers", true);
+    await page.getByRole("link", { name: `فتح ${NORTH}` }).click();
+    await expect(page.getByText("الحساب بيننا")).toBeVisible();
+    await shot(page, "carrier", true);
+
+    await page.goto(`/carriers/${(await carrierNamed(page, NORTH)).id}/statuses`);
+    await expect(page.getByRole("button", { name: "اختر المعنى أولاً" })).toBeDisabled();
+    await page.getByLabel("معنى في الفرز").selectOption({ label: "تنقلها بين فروعها" });
+    await page.getByLabel("معنى العنوان ناقص").selectOption({ label: "تعذر التسليم" });
+    await page.getByLabel("سبب العنوان ناقص").selectOption({ index: 1 });
+    await shot(page, "carrier-statuses", true);
+    await page.getByRole("button", { name: "احفظ المعنيين، وحدّث 3 شحنات" }).click();
+    await expect(page.getByText("حدد معنى الجديدة")).toBeHidden();
+    await page.getByRole("button", { name: "تغيير معنى في الفرز" }).click();
+    await expect(page.getByText(/يسري على ما يأتي بعد الحفظ فقط/)).toBeVisible();
+    await shot(page, "carrier-status-change");
+  });
+
+  test("شركة جديدة لا تعمل قبل أن تكتمل خطواتها", async ({ page }) => {
+    await page.goto("/carriers/new");
+    await page.getByLabel("اسم الشركة").fill("نسيم الفرات");
+    await page.getByLabel("هاتف من يسوّي الحساب").fill("0782 900 0021");
+    await page.getByLabel("الفرع الذي يستلم منها").selectOption({ label: "فرع النجف" });
+    await page.getByLabel(/بلا نظام/).check();
+    await shot(page, "carrier-new", true);
+    await page.getByRole("button", { name: "احفظ، والتالي" }).click();
+    const start = page.getByRole("button", { name: "ابدأ العمل معها" });
+    await expect(start).toBeDisabled();
+    await page.getByLabel("المحافظة", { exact: true }).selectOption({ label: "دهوك" });
+    await page.getByLabel("عن المركز").fill("5000");
+    await page.getByLabel("عن الأطراف").fill("7000");
+    await page.getByLabel("عن الراجع").fill("1000");
+    await page.getByRole("button", { name: "احفظ الأسعار" }).click();
+    await page.getByLabel(/أكثر ما يكون عندها/).fill("5000000");
+    await page.getByRole("button", { name: "احفظ الحد" }).click();
+    await expect(start).toBeEnabled();
+    await shot(page, "carrier-setup", true);
+    await start.click();
+    await expect(page.getByRole("button", { name: "أوقف الإرسال إليها" })).toBeVisible();
+  });
+
+  test("مبلغ مختلف يُحسم فيدخل الحساب", async ({ page }) => {
+    const { id } = await carrierNamed(page, NORTH);
+    await page.goto(`/carriers/${id}/account?filter=disputed`);
+    await page.getByRole("button", { name: /^احسم مبلغ/ }).click();
+    await shot(page, "carrier-verdict");
+    await page.getByRole("radio", { name: /مبلغنا نحن/ }).check();
+    await page.getByLabel("كيف تأكدت؟").fill("اتصلنا بالزبون، ودفع المبلغ كاملاً");
+    await page.getByRole("button", { name: "احسمه", exact: true }).click();
+    await expect(page.getByText("لا بنود هنا.")).toBeVisible();
+  });
+});
+
+test.describe("الفرع", () => {
+  test.use({ storageState: MANAGER.session });
+
+  test("المخزن يمسح ويسلّم، والعهدة تنتقل حين تؤكد الشركة", async ({ page }) => {
+    await page.goto("/store");
+    const row = page.locator("li", { hasText: `سلّم ${BLUE}` });
+    await expect(row.getByText(/على الرف/)).toBeVisible();
+    await shot(page, "store-carriers", true);
+    await row.getByRole("link", { name: "افتحها" }).click();
+    const { id } = await carrierNamed(page, BLUE);
+    const { user } = await (await page.request.get("/api/auth/me")).json();
+    const path = `/api/carriers/${id}/work?branchId=${user.branchId}`;
+    const work = (await (await page.request.get(path)).json()) as CarrierWork;
+    const number = [...work.ready, ...work.barred][0]?.number ?? "";
+    await page.getByRole("button", { name: "اكتب الرقم" }).click();
+    await page.getByLabel("رقم الشحنة").fill(number);
+    await page.getByRole("button", { name: "سجّلها" }).click();
+    await expect(page.getByText("في القائمة", { exact: true })).toBeVisible();
+    await shot(page, "carrier-give", true);
+    await page.getByRole("button", { name: "سلّمت شحنة واحدة" }).click();
+    await page.getByLabel("اسم مندوب الشركة الذي استلمها").fill("حيدر سعد");
+    await page.getByRole("button", { name: "خرجت معه" }).click();
+    await expect(page.getByText("لم تؤكدها بعد")).toBeVisible();
+    await shot(page, "carrier-batch", true);
+    await page.getByRole("button", { name: "أكدت الشركة شحنة واحدة" }).click();
+    await page.getByRole("button", { name: "صارت بعهدتها" }).click();
+    await expect(page.getByText("صارت بعهدتها").last()).toBeVisible();
+    await page.goto(`/shipments/${number}`);
+    await expect(page.getByText(`شركة ${BLUE}`)).toBeVisible();
+    await shot(page, "carrier-shipment", true);
+  });
+
+  test("المتابعة ترى الساكت عنها وتسجل ما قالته الشركة", async ({ page }) => {
+    await page.goto("/follow-ups");
+    const row = page.locator("li", { hasText: /بلا خبر منذ يوم/ });
+    await shot(page, "carrier-silent", true);
+    await row.getByRole("link", { name: "افتحها" }).click();
+    await page.getByRole("button", { name: /^سجل خبراً عن/ }).click();
+    await page.getByLabel("ماذا حدث؟").selectOption({ label: "سُلّمت" });
+    await page.getByLabel("كم قبضت؟").fill("25000");
+    await shot(page, "carrier-result");
+    await page.getByRole("button", { name: "سجّل ما قالته" }).click();
+    await expect(page.getByText("لا شحنات هنا.")).toBeVisible();
+  });
+});
+
+test("محاسب الإدارة يستلم الصافي ويُغلق الحساب", async ({ browser, playwright, baseURL }) => {
+  const storageState = await signedInOnce(playwright, baseURL ?? "", TREASURER_PHONE);
+  const page = await (await browser.newContext({ storageState })).newPage();
+  const { id } = await carrierNamed(page, NORTH);
+  await page.goto(`/carriers/${id}/account`);
+  await page.getByRole("radio", { name: /نقداً/ }).check();
+  await shot(page, "carrier-settle", true);
+  await page.getByRole("button", { name: /^استلمت/ }).click();
+  await expect(page.getByText("التسويات السابقة")).toBeVisible();
+  await expect(page.getByText("الحساب متساوٍ")).toBeVisible();
+  await shot(page, "carrier-settled", true);
+});

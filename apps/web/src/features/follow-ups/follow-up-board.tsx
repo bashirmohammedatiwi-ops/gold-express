@@ -17,6 +17,7 @@ import {
   Rows,
   Toggle,
 } from "@/components/ui";
+import { SilentCarriers } from "@/features/carriers/silent-carriers";
 import { ProblemTabs } from "@/features/cases/problem-tabs";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
@@ -57,6 +58,7 @@ export function FollowUpBoardView() {
         )
       }
     >
+      <SilentCarriers />
       <div className="lap grid items-start gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Panel>
           <PanelTitle
@@ -134,7 +136,7 @@ const detailOf = ({ branchName, areaName, merchantName, courierName, status }: F
   [
     [branchName, areaName].filter(Boolean).join(" "),
     merchantName,
-    status === "out_for_delivery" ? `مع ${courierName}` : "في المخزن",
+    status === "out_for_delivery" ? `مع ${courierName ?? "شركة توصيل"}` : "في المخزن",
   ].join("، ");
 
 function whoOrWhen({ holderName, nextAt }: FollowUp): string {

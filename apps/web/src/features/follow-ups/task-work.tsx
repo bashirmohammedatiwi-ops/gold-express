@@ -14,6 +14,7 @@ import { useState } from "react";
 import { Page } from "@/components/page";
 import { Button, ButtonLink, FormError, ListState, Panel, WorkPanel } from "@/components/ui";
 import { ShipmentAmountsPanel } from "@/features/amounts/shipment-amounts";
+import { SilentCarriers } from "@/features/carriers/silent-carriers";
 import { DeliveryProofPanel } from "@/features/delivery-proof/delivery-proof-panel";
 import { OperationDialog } from "@/features/shipments/operation-dialog";
 import { api } from "@/lib/api";
@@ -87,6 +88,7 @@ export function TaskWork() {
       <p role="status" className="text-sm text-muted">
         {saved && `حُفظ: ${saved}. ${task ? "هذه المهمة التالية." : ""}`}
       </p>
+      <SilentCarriers />
     </Page>
   );
 }

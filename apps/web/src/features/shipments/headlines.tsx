@@ -20,9 +20,11 @@ export function Headlines({ shipment }: { shipment: Shipment }) {
       <Headline
         icon={UserRound}
         label="بعهدة"
-        note={`في ${shipment.currentBranchName}، منذ ${formatMoment(shipment.statusChangedAt)}`}
+        note={`${placeOf(shipment)}، منذ ${formatMoment(shipment.statusChangedAt)}`}
       >
-        {shipmentHolder(shipment)}
+        {shipment.carrier && isWithCarrier(shipment)
+          ? `شركة ${shipment.carrier.name}`
+          : shipmentHolder(shipment)}
       </Headline>
       <Headline
         icon={Banknote}
@@ -39,6 +41,13 @@ export function Headlines({ shipment }: { shipment: Shipment }) {
       </Headline>
     </div>
   );
+}
+
+const isWithCarrier = ({ holderType }: Shipment): boolean => holderType === "carrier";
+/** الفرع الذي هي فيه، أو رقمها عند الشركة التي أخذتها */
+function placeOf(s: Shipment): string {
+  if (!isWithCarrier(s)) return `في ${s.currentBranchName}`;
+  return s.carrier?.number ? `رقمها عندها ${s.carrier.number}` : `سلّمها ${s.currentBranchName}`;
 }
 
 function progressOf(s: Shipment): string {

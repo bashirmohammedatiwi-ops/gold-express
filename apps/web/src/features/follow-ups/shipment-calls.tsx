@@ -37,7 +37,7 @@ export function ShipmentCalls({ shipment }: { shipment: Shipment }) {
   const isOut = status === "out_for_delivery";
   return (
     <>
-      {isOut && can(me, "couriers.witness") && (
+      {isOut && !shipment.carrier && can(me, "couriers.witness") && (
         <Button variant="secondary" onClick={() => setOpen("request")}>
           المندوب عند الزبون، اطلب اتصالاً
         </Button>
