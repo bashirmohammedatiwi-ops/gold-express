@@ -39,7 +39,8 @@ test("الإدارة توقف البطاقة عن تاجر وتعيدها، وت
   const limit = page.getByLabel("عناوين زبائن غيره بلا شحنة في اليوم");
   await limit.fill("12");
   await shot(page, "card-settings");
-  await page.getByRole("button", { name: "احفظ" }).click();
+  const form = page.locator("form").filter({ has: limit });
+  await form.getByRole("button", { name: "احفظ" }).click();
   await page.reload();
   await page.getByText("حدود البحث").click();
   await expect(limit).toHaveValue("12");
