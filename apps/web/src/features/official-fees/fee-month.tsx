@@ -1,13 +1,13 @@
 import { type OfficialFeeMonth, officialFeeTotals } from "@dahab/shared";
 import { BigAmount, Lines, Notice, WorkPanel } from "@/components/ui";
-import { formatMoney, formatMonth, formatNumber } from "@/lib/format";
+import { formatMonth, formatNumber } from "@/lib/format";
 
 export function FeeMonth({ month }: { month: OfficialFeeMonth }) {
   const { owed, left } = officialFeeTotals(month);
   return (
     <WorkPanel>
       <BigAmount label={`يبقى لنا من أجور ${formatMonth(month.month)}`}>
-        {formatMoney(left)}
+        <Dinars amount={left} />
       </BigAmount>
       {month.due.length === 0 && month.delivered > 0 && (
         <Notice tone="neutral">لا رسم يسري في هذا الشهر.</Notice>
@@ -15,10 +15,15 @@ export function FeeMonth({ month }: { month: OfficialFeeMonth }) {
       <Lines
         items={[
           ["الشحنات المسلّمة", formatNumber(month.delivered)],
-          ["أجور التسليم", formatMoney(month.revenue)],
-          ...month.due.map(({ name, amount }) => [name, formatMoney(amount)] as const),
-          ["مجموع الرسوم", formatMoney(owed)],
-          ["دُفع في هذا الشهر من المصروفات", formatMoney(month.paid)],
+          ["أجور التسليم", <Dinars key="أجور التسليم" amount={month.revenue} />],
+          ...month.due.map(
+            ({ name, amount }) => [name, <Dinars key={name} amount={amount} />] as const,
+          ),
+          ["مجموع الرسوم", <Dinars key="مجموع الرسوم" amount={owed} />],
+          [
+            "دُفع في هذا الشهر من المصروفات",
+            <Dinars key="دُفع في هذا الشهر من المصروفات" amount={month.paid} />,
+          ],
         ]}
       />
       <p className="text-muted">
@@ -28,3 +33,10 @@ export function FeeMonth({ month }: { month: OfficialFeeMonth }) {
     </WorkPanel>
   );
 }
+
+/** الرقم هو ما يُقرأ، والعملة بجانبه أصغر */
+const Dinars = ({ amount }: { amount: number }) => (
+  <>
+    {formatNumber(amount)} <span className="font-sans text-sm font-normal text-muted">د.ع</span>
+  </>
+);

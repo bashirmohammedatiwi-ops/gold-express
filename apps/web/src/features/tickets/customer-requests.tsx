@@ -4,7 +4,7 @@ import { CUSTOMER_REQUESTS, type CustomerRequest, can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
-import { Button, Panel, PanelTitle } from "@/components/ui";
+import { Button, Panel, PanelTitle, Row, Rows } from "@/components/ui";
 import { formatDate } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { customerPrivacyQuery } from "@/lib/work-queries";
@@ -34,20 +34,29 @@ export function CustomerRequests({ ticketId }: { ticketId: number }) {
   return (
     <Panel>
       <PanelTitle>بيانات الزبون وتقييمه</PanelTitle>
-      <div className="grid gap-4 px-5 pb-5">
-        <p className="text-muted">
-          {now.length > 0 ? `${now.join("، ")}.` : "كما هي، بلا طلب سابق منه."}
-        </p>
-        {requests.length > 0 && (
-          <div className="flex flex-wrap gap-2.5">
-            {requests.map((request) => (
-              <Button key={request} variant="secondary" onClick={() => setAsked(request)}>
-                {CUSTOMER_REQUESTS[request]}
-              </Button>
-            ))}
-          </div>
-        )}
-      </div>
+      <p className="px-5 pb-3 text-muted">
+        {now.length > 0 ? `${now.join("، ")}.` : "كما هي، بلا طلب سابق منه."}
+      </p>
+      {requests.length > 0 && (
+        <Rows>
+          {requests.map((request) => (
+            <Row
+              key={request}
+              title={CUSTOMER_REQUESTS[request]}
+              detail={EFFECTS[request]}
+              aside={
+                <Button
+                  variant="quiet"
+                  aria-label={CUSTOMER_REQUESTS[request]}
+                  onClick={() => setAsked(request)}
+                >
+                  نفّذه
+                </Button>
+              }
+            />
+          ))}
+        </Rows>
+      )}
       {asked && (
         <NoteDialog
           path={`/tickets/${ticketId}/customer-card`}

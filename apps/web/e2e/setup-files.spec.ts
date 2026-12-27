@@ -20,13 +20,13 @@ test.describe("الإدارة العامة", () => {
     const dialog = page.getByRole("dialog");
     await pick(page, "ملف المناطق", [head, area("حي التجربة"), area("حي الغلط", "المريخ")]);
     await expect(dialog.getByText("لا يوجد فرع اسمه «المريخ»")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "احفظ الملف" })).toBeHidden();
+    await expect(dialog.getByRole("button", { name: /^احفظ: / })).toBeHidden();
     await shot(page, "setup-refused");
 
     await pick(page, "ملف المناطق", [head, area("حي التجربة"), area("حي الصواب")]);
-    await expect(dialog.getByText("جديد")).toBeVisible();
+    await expect(dialog.getByText("جديد", { exact: true })).toBeVisible();
     await shot(page, "setup-checked");
-    await dialog.getByRole("button", { name: "احفظ الملف" }).click();
+    await dialog.getByRole("button", { name: /^احفظ: / }).click();
     await expect(page.getByRole("dialog", { name: "حُفظ الملف" })).toBeVisible();
     await dialog.getByRole("button", { name: "تم" }).click();
     await page.getByLabel("اسم المنطقة").fill("حي الصواب");
@@ -41,7 +41,7 @@ test.describe("الإدارة العامة", () => {
     await expect(dialog.getByText(/إشعار التجار قبل 14 يوماً$/).last()).toBeVisible();
     await dialog.getByLabel("تسري من").fill("2099-01-01");
     await dialog.getByRole("button", { name: "افحصه من جديد بالتاريخ الجديد" }).click();
-    await expect(dialog.getByRole("button", { name: "احفظ الملف" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /^احفظ: / })).toBeVisible();
     await expect(dialog.getByLabel("الأسعار قبل الملف وبعده")).toContainText(/ثم.*90,000/);
     await shot(page, "setup-prices");
   });

@@ -54,8 +54,9 @@ function Reviewed({ item }: { item: AssistantReview }) {
     <WorkPanel
       actions={
         <>
+          {/* الجوابان متساويان، فلا يُدفع المراجع إلى «صحيح» */}
           <Button
-            variant="gold"
+            variant="secondary"
             size="main"
             busy={save.isPending}
             onClick={() => save.mutate(undefined)}

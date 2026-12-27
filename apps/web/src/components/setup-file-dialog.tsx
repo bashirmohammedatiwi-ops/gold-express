@@ -116,7 +116,7 @@ export function SetupFileDialog({
                 busy={save.isPending}
                 onClick={() => save.mutate(picked.file)}
               >
-                احفظ الملف
+                احفظ: {changesOf(result)}
               </Button>
             )}
           </>
@@ -125,6 +125,16 @@ export function SetupFileDialog({
     </Dialog>
   );
 }
+
+/** ما سيُحفظ بعدده، فيُقرأ قبل الضغط */
+const changesOf = ({ added, changed, waiting }: SetupResult): string =>
+  [
+    added > 0 && `${formatNumber(added)} جديد`,
+    changed > 0 && `${formatNumber(changed)} يتغيّر`,
+    waiting > 0 && `${formatNumber(waiting)} ينتظر الموافقة`,
+  ]
+    .filter(Boolean)
+    .join("، ");
 
 const Counts = ({ result: { added, changed, same, waiting } }: { result: SetupResult }) => (
   <Lines
