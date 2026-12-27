@@ -2,7 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'customer_card.dart';
+import 'customer_lookup.dart';
 import 'known_customers.dart';
 
 /// يحذف زبون هذه الشحنة من سجل التاجر. يظهر لمن في سجله وحده

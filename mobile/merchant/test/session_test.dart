@@ -30,7 +30,7 @@ void main() {
     expect(find.text('هذا الجهاز جديد على حسابك'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '123456');
     await tester.pumpAndSettle();
-    expect(find.text('تحتاجك'), findsOneWidget);
+    expect(find.text('أين شحناتك الآن'), findsOneWidget);
     expect(server.lastTo('POST /auth/login')['phone'], '07700000001');
   });
 

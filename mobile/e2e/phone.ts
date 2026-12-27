@@ -125,6 +125,18 @@ export class Phone {
     await this.page.keyboard.type(digits.slice(-1));
   }
 
+  /** لوحة الأرقام على الشاشة تأخذ أزرار الحاسبة، ولا حقل يُضغط قبلها */
+  async typesOnPad(digits: string): Promise<void> {
+    await expect(this.page.getByRole("button", { name: "امسح رقماً" })).toBeVisible();
+    await this.page.keyboard.type(digits);
+  }
+
+  async pastesMessage(message: string): Promise<void> {
+    await this.tap("الصق رسالة الزبون");
+    await this.write("رسالة الزبون", message);
+    await this.tap("رتّبها");
+  }
+
   /** السحب كما يراه الإصبع، لا كما يضغطه قارئ الشاشة */
   async slideOf(
     name: RegExp,

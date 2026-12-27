@@ -41,7 +41,7 @@ test("موظف التجهيز يؤكد العدد، ويستلم راجعاً ف
   await packer.back();
   await packer.sees("لا شيء ينتظرك الآن");
   await packer.shot("work-done");
-  await expect(packer.page.getByRole("button", { name: "جديدة" })).toHaveCount(0);
+  await expect(packer.page.getByRole("button", { name: "شحنة جديدة" })).toHaveCount(0);
 });
 
 /** قبل المندوب: يمسح ما غلّفه، ويصوّر واحداً */

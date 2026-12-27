@@ -66,17 +66,8 @@ class CustomerFields extends StatelessWidget {
 
 /// كم يدفع الزبون، وكم يصل التاجر، وما يُكتب أحياناً
 class AmountFields extends StatelessWidget {
-  const AmountFields(
-    this.form, {
-    super.key,
-    this.isNew = false,
-    required this.errorOf,
-    required this.onChanged,
-  });
+  const AmountFields(this.form, {super.key, required this.errorOf, required this.onChanged});
   final ShipmentForm form;
-
-  /// المبلغ آخر ما يُكتب في الشحنة الجديدة، فيُكتب فوراً وبرقم كبير
-  final bool isNew;
   final ErrorOf errorOf;
   final VoidCallback onChanged;
 
@@ -94,8 +85,6 @@ class AmountFields extends StatelessWidget {
         'المبلغ من الزبون',
         controller: form.amount,
         kind: FieldKind.amount,
-        isMain: isNew,
-        autofocus: isNew && form.amount.text.isEmpty,
         error: errorOf('codAmount'),
         hint: 'مع أجرة التوصيل. اكتب 0 إذا كانت مدفوعة',
         onChanged: (_) => onChanged(),
@@ -120,36 +109,60 @@ class AmountFields extends StatelessWidget {
       if (form.area case final area?) _Net(form, area),
       Disclosure(
         'تفاصيل أكثر',
-        children: [
-          AppCard(
-            spacing: 14,
-            children: [
-              AppField('المحتوى', controller: form.description, error: errorOf('description')),
-              AppField(
-                'عدد القطع',
-                controller: form.pieces,
-                kind: FieldKind.count,
-                error: errorOf('pieces'),
-                onChanged: (_) => onChanged(),
-              ),
-              AppField('ملاحظة للمندوب', controller: form.notes, error: errorOf('notes')),
-              AppField('رقم الوصل عندك', controller: form.reference, error: errorOf('reference')),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('يفتحها الزبون قبل الدفع'),
-                value: form.allowOpen,
-                onChanged: (isOn) {
-                  form.allowOpen = isOn;
-                  onChanged();
-                },
-              ),
-            ],
-          ),
-        ],
+        children: [DetailFields(form, errorOf: errorOf, onChanged: onChanged)],
       ),
     ],
   );
 }
+
+/// ما يُكتب أحياناً عن الشحنة
+class DetailFields extends StatelessWidget {
+  const DetailFields(this.form, {super.key, required this.errorOf, required this.onChanged});
+  final ShipmentForm form;
+  final ErrorOf errorOf;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 14,
+    children: [
+      AppField('المحتوى', controller: form.description, error: errorOf('description')),
+      AppField(
+        'عدد القطع',
+        controller: form.pieces,
+        kind: FieldKind.count,
+        error: errorOf('pieces'),
+        onChanged: (_) => onChanged(),
+      ),
+      AppCard.rows([
+        YesNoRow(
+          'يفتحها الزبون قبل الدفع',
+          isOn: form.allowOpen,
+          onChange: (isOn) {
+            form.allowOpen = isOn;
+            onChanged();
+          },
+        ),
+      ]),
+      // إذا صارت لازمة سُئل عنها مع المبلغ
+      if (!form.needsValue)
+        AppField(
+          'قيمة البضاعة، اختيارية',
+          controller: form.value,
+          kind: FieldKind.amount,
+          error: errorOf('declaredValue'),
+          hint: 'نعوضك بها إذا ضاعت أو تلفت',
+          onChanged: (_) => onChanged(),
+        ),
+      AppField('ملاحظة للمندوب', controller: form.notes, error: errorOf('notes')),
+      AppField('رقم الوصل عندك', controller: form.reference, error: errorOf('reference')),
+    ],
+  );
+}
+
+String belowFeeText(int fee, int amount) =>
+    'أقل من أجرة التوصيل ${formatNumber(fee)}. يُسجل عليك ${formatNumber(fee - amount)}';
 
 /// الأجرة وما يصل التاجر، لمن يراهما. غيره لا يُسأل السيرفر عنهما أصلاً
 class _Net extends ConsumerWidget {
@@ -165,7 +178,7 @@ class _Net extends ConsumerWidget {
     final amount = form.codAmount ?? 0;
     return switch (quote) {
       AsyncData(value: final fee) when amount > 0 && amount < fee => Notice(
-        'أقل من أجرة التوصيل ${formatNumber(fee)}. يُسجل عليك ${formatNumber(fee - amount)}',
+        belowFeeText(fee, amount),
         tone: Tone.warn,
       ),
       AsyncData(value: final fee) => AppCard(

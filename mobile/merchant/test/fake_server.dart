@@ -2,9 +2,9 @@
 library;
 
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -493,3 +493,30 @@ Set<String?> fontsShown(WidgetTester tester) => {
   for (final text in tester.widgetList<RichText>(find.byType(RichText)))
     if (text.text.toPlainText().trim().isNotEmpty) text.text.style?.fontFamily,
 }..remove('MaterialIcons');
+
+/// يكتب بلوحة الأرقام كمن يعمل على حاسبة، بعد أن يمسح ما كان
+Future<void> typeOnPad(WidgetTester tester, String digits) async {
+  final pad = tester.widget<TypingPad>(find.byType(TypingPad));
+  for (var left = digitsOf(pad.field.text).length; left > 0; left--) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+  }
+  for (final digit in digits.split('')) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit0, character: digit);
+  }
+  await tester.pumpAndSettle();
+}
+
+/// اللمحة بعد الحفظ تنتهي وحدها. لمسة على اسم الزبون تتخطاها
+Future<void> passSaved(WidgetTester tester, String name) async {
+  await tester.tap(find.text('حُفظت $name'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> pasteMessage(WidgetTester tester, String message) async {
+  await tester.tap(find.text('الصق رسالة الزبون'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField), message);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('رتّبها'));
+  await tester.pumpAndSettle();
+}

@@ -14,7 +14,8 @@ enum Section {
   home('/home', AppTab(LucideIcons.house, 'الرئيسية')),
   work('/work', AppTab(LucideIcons.packageCheck, 'عملي')),
   orders('/orders', AppTab(LucideIcons.package, 'شحناتي')),
-  add('/new', AppTab(LucideIcons.circlePlus, 'جديدة')),
+  // معيّن في وسط التنقل، لا قسم بينها
+  add('/new', AppTab(LucideIcons.plus, 'شحنة جديدة')),
   money('/money', AppTab(LucideIcons.wallet, 'مالي')),
   help('/help', AppTab(LucideIcons.lifeBuoy, 'المساعدة')),
   account('/account', AppTab(LucideIcons.circleUserRound, 'حسابي'));
@@ -28,7 +29,8 @@ enum Section {
     // عند صاحب الحساب والمدير تظهر أعمالها في الرئيسية
     work => now.can(MemberPower.shipmentsHandover) && !home.isFor(now),
     orders => now.can(MemberPower.shipmentsRead),
-    add => now.can(MemberPower.shipmentsCreate),
+    // المتوقف تكمل شحناته الجارية، ولا تُقبل منه جديدة
+    add => now.can(MemberPower.shipmentsCreate) && now.isMerchantActive,
     money => now.can(MemberPower.moneyUse),
     help => now.usesHelp,
     // من له رئيسية يفتحه من رأسها، فلا تضيق الأقسام
@@ -37,7 +39,7 @@ enum Section {
 
   /// ما يبدأ به يومه
   static Section firstFor(MemberNow now) => switch (now.job) {
-    MemberJob.orderEntry => add,
+    MemberJob.orderEntry when add.isFor(now) => add,
     _ => values.firstWhere((section) => section.isFor(now)),
   };
 }
@@ -50,15 +52,29 @@ class Tabs extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider);
     // تُقرأ قبل أن ينقطع الإنترنت، لا حين يُحتاج إليها
-    if (Section.add.isFor(now)) ref.listen(knownCustomersProvider, (_, _) {});
-    final sections = Section.values.where((section) => section.isFor(now)).toList();
+    final mayAdd = Section.add.isFor(now);
+    final opened = Section.values[shell.currentIndex];
+    final sections = [
+      for (final section in Section.values)
+        if (section.isFor(now) && section != Section.add) section,
+    ];
+    // من يبدأ يومه بها يتنقل منها، ومن فتحها من رئيسيته يعمل فيها ثم يرجع
+    final isAdding = opened == Section.add && Section.firstFor(now) != Section.add;
+    if (mayAdd) ref.listen(knownCustomersProvider, (_, _) {});
     return TabbedScreens(
-      bar: sections.length < 2
+      bar: isAdding || sections.length + (mayAdd ? 1 : 0) < 2
           ? null
           : AppTabBar(
               tabs: [for (final section in sections) section.tab],
               // حسابه المفتوح من الرئيسية يبقى تحتها
-              shown: max(0, sections.indexOf(Section.values[shell.currentIndex])),
+              shown: opened == Section.add ? -1 : max(0, sections.indexOf(opened)),
+              middle: mayAdd
+                  ? BarDiamond(
+                      Section.add.tab.icon,
+                      Section.add.tab.label,
+                      onTap: () => shell.goBranch(Section.add.index),
+                    )
+                  : null,
               onOpen: (index) => shell.goBranch(sections[index].index),
             ),
       child: shell,

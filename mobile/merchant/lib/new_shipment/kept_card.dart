@@ -2,7 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'kept_shipments.dart';
+import '../shipments/kept_shipments.dart';
 
 /// ما لم يصل السيرفر بعد: ما ينتظر الإنترنت يُرسل وحده، وما رُفض يُصحح أو يُحذف
 class KeptCard extends ConsumerWidget {

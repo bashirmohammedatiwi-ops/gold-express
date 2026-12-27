@@ -42,64 +42,28 @@ class CustomerScore extends StatelessWidget {
   }
 }
 
+/// الحلقة وفيها كم استلم من طلباته، وبجانبها درجته
 class _Grade extends StatelessWidget {
   const _Grade(this.score);
   final CustomerLookupScore score;
 
+  static const _side = 108.0;
+
   @override
   Widget build(BuildContext context) {
     final muted = Texts.small.copyWith(color: context.palette.muted);
-    final words = [
-      if (score.level != ScoreLevel.callFirst)
-        Text(
-          score.grade == null ? score.level.label : 'زبون ${score.level.label}',
-          style: Texts.strong,
-        ),
-      Text(_ordersText(score.orders), style: muted),
-    ];
-    if (score.grade == null) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: words);
-    }
-    // بخط كبير على هاتف ضيق تنزل الكلمة تحت الدرجة
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      spacing: 12,
-      runSpacing: 6,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              score.percent,
-              textDirection: TextDirection.ltr,
-              semanticsLabel: 'الدرجة ${score.grade} بالمئة',
-              style: Texts.figure.copyWith(fontSize: 44, height: 1.1),
-            ),
-            Text('الأحدث يُحسب أكثر', style: muted),
-          ],
-        ),
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: words),
-      ],
-    );
-  }
-}
-
-class _Counts extends StatelessWidget {
-  const _Counts(this.score);
-  final CustomerLookupScore score;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final parts = _partsOf(score, palette);
     return Row(
-      spacing: 22,
+      spacing: 20,
       children: [
-        ExcludeSemantics(
+        Semantics(
+          label: 'استلم ${score.received} من ${score.orders}',
+          excludeSemantics: true,
           child: CustomPaint(
-            painter: _Ring([for (final (count, color, _) in parts) (count, color)]),
+            painter: _Ring([
+              for (final (count, color, _) in _partsOf(score, context.palette)) (count, color),
+            ]),
             child: SizedBox.square(
-              dimension: 108,
+              dimension: _side,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -107,11 +71,7 @@ class _Counts extends StatelessWidget {
                     '${score.received}',
                     style: Texts.figure.copyWith(fontSize: 28, height: 1.1),
                   ),
-                  Text(
-                    'من ${score.orders}',
-                    textScaler: TextScaler.noScaling,
-                    style: Texts.small.copyWith(color: palette.muted),
-                  ),
+                  Text('من ${score.orders}', textScaler: TextScaler.noScaling, style: muted),
                 ],
               ),
             ),
@@ -119,19 +79,22 @@ class _Counts extends StatelessWidget {
         ),
         Expanded(
           child: Column(
-            spacing: 8,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final (count, color, label) in parts)
-                MergeSemantics(
-                  child: Row(
-                    spacing: 9,
-                    children: [
-                      _Swatch(color),
-                      Expanded(child: Text(label)),
-                      Text('$count', style: Texts.strong),
-                    ],
-                  ),
+              if (score.grade != null)
+                Text(
+                  score.percent,
+                  textDirection: TextDirection.ltr,
+                  semanticsLabel: 'الدرجة ${score.grade} بالمئة',
+                  style: Texts.figure.copyWith(fontSize: 42, height: 1.15),
                 ),
+              // «اتصل به قبل الإرسال» سطر وحده تحتها
+              if (score.level != ScoreLevel.callFirst)
+                Text(
+                  score.grade == null ? score.level.label : 'زبون ${score.level.label}',
+                  style: Texts.strong,
+                ),
+              if (score.grade != null) Text('الأحدث يُحسب أكثر', style: muted),
             ],
           ),
         ),
@@ -140,17 +103,27 @@ class _Counts extends StatelessWidget {
   }
 }
 
-class _Swatch extends StatelessWidget {
-  const _Swatch(this.color);
-  final Color color;
+/// معنى كل لون وعدده
+class _Counts extends StatelessWidget {
+  const _Counts(this.score);
+  final CustomerLookupScore score;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: const BorderRadius.all(Radius.circular(4)),
-    ),
-    child: const SizedBox.square(dimension: 12),
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    spacing: 12,
+    runSpacing: 6,
+    children: [
+      for (final (count, color, label) in _partsOf(score, context.palette))
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            Diamond(side: 11, color: color),
+            Text('$label $count', style: Texts.body),
+          ],
+        ),
+    ],
   );
 }
 
@@ -189,7 +162,7 @@ class _Ring extends CustomPainter {
   bool shouldRepaint(_Ring old) => old.parts != parts;
 }
 
-/// الدرجة على سطر واحد، في خطوة المبلغ
+/// الدرجة على سطر واحد، مع ما قُرئ من الرسالة
 class CustomerScoreLine extends StatelessWidget {
   const CustomerScoreLine(this.score, {super.key});
   final CustomerLookupScore score;
@@ -240,11 +213,3 @@ List<(int, Color, String)> _partsOf(CustomerLookupScore score, Palette palette) 
   (score.refused, palette.bad, 'رفض'),
   (score.unreached, palette.goldText, 'لم يرد'),
 ];
-
-String _ordersText(int count) => switch (count) {
-  1 => 'طلب سابق واحد',
-  2 => 'طلبان سابقان',
-  _ when count % 100 >= 3 && count % 100 <= 10 => '$count طلبات سابقة',
-  _ when count % 100 < 3 => '$count طلب سابق',
-  _ => '$count طلباً سابقاً',
-};

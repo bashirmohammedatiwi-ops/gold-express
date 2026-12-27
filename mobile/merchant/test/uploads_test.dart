@@ -51,10 +51,10 @@ void main() {
     server.files.add((name: 'طلبات اليوم.xlsx', bytes: Uint8List.fromList([1, 2])));
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('جديدة'));
+    await tester.tap(find.byType(BarDiamond));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('شحنات كثيرة؟ ارفعها من Excel'));
-    await tester.tap(find.text('شحنات كثيرة؟ ارفعها من Excel'));
+    await tester.ensureVisible(find.text('عندي ملف Excel'));
+    await tester.tap(find.text('عندي ملف Excel'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('الكرادة'));
     await tester.tap(find.text('الكرادة'));

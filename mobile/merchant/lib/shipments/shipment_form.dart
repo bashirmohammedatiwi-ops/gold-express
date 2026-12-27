@@ -59,14 +59,8 @@ class ShipmentForm {
   List<CustomerAddress>? known;
   String? _knownPhone;
 
-  /// اختار أن يكتب بنفسه، فلا ينتظر الاقتراح
-  bool isByHand = false;
-
-  bool get _hasCustomer =>
+  bool get hasCustomer =>
       area != null || name.text.trim().isNotEmpty || address.text.trim().isNotEmpty;
-
-  /// ما ينتظر قراره في بطاقة الزبون لا تظهر تحته حقول فارغة
-  bool get showsFields => isByHand || used != null || _hasCustomer;
 
   /// ما امتلأ من [used] وحده
   CustomerAddress? used;
@@ -81,7 +75,7 @@ class ShipmentForm {
 
   /// ما كتبه الموظف بيده لا يتغير
   void fill(CustomerAddress found, List<OwnArea> areas) {
-    _empty();
+    dropFilled();
     used = found;
     for (final (field, value) in [
       (name, found.name),
@@ -100,13 +94,12 @@ class ShipmentForm {
 
   /// رقم آخر يعني زبوناً آخر، فيُمسح ما امتلأ للأول ولو عُدّل بعدها
   void dropOldCustomer() {
-    isByHand = false;
     if (_knownPhone == phone.text) return;
-    _empty();
+    dropFilled();
     known = null;
   }
 
-  void _empty() {
+  void dropFilled() {
     for (final field in _filled) {
       field.clear();
     }
@@ -157,13 +150,19 @@ class ShipmentForm {
     _ => null,
   };
 
+  /// ما ينقص المبلغ من الزبون وحده
+  String? get codProblem => switch (codAmount) {
+    null => 'اكتب المبلغ، أو 0 للمدفوعة',
+    _ when likelyAmount != null => 'اكتب المبلغ كاملاً',
+    final amount when amount % cashStep != 0 => 'المبلغ من مضاعفات $cashStep',
+    _ => null,
+  };
+
   String? get amountProblem {
-    final amount = codAmount;
+    final amount = codAmount ?? 0;
     final value = _declaredValue;
     return switch (null) {
-      _ when amount == null => 'اكتب المبلغ، أو 0 للمدفوعة',
-      _ when likelyAmount != null => 'اكتب المبلغ كاملاً',
-      _ when amount % cashStep != 0 => 'المبلغ من مضاعفات $cashStep',
+      _ when codProblem != null => codProblem,
       _ when needsValue && value == null => 'اكتب قيمة البضاعة',
       _ when value != null && (value == 0 || value < amount || value % cashStep != 0) =>
         'قيمة البضاعة لا تقل عن المبلغ، ومن مضاعفات $cashStep',

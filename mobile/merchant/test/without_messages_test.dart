@@ -106,7 +106,7 @@ void main() {
     });
     await open(tester, server);
     expect(find.text('حسابك ينتظر موافقة الإدارة'), findsNothing);
-    expect(find.text('تحتاجك'), findsOneWidget);
+    expect(find.text('أين شحناتك الآن'), findsOneWidget);
   });
 
   testWidgets('أول مرة، أو نسي: يعرف ممن يأخذ كلمته، وبلا طلب رسالة', (tester) async {

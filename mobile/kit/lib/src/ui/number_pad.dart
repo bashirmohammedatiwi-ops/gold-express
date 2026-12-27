@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../format.dart';
 import 'field.dart';
 import 'ground.dart';
+import 'screen.dart';
 import 'theme.dart';
 
 /// لوحة أرقام كبيرة لإبهام واحدة وهو واقف. ترتيبها كلوحة الهاتف في اللغتين
@@ -76,7 +77,7 @@ class _Key extends StatelessWidget {
             child: InkWell(
               onTap: onTap,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 56),
+                constraints: BoxConstraints(minHeight: isShortPhone(context) ? 50 : 56),
                 child: Center(child: child),
               ),
             ),
