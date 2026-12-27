@@ -39,6 +39,7 @@ export function ChargePanel({ charge, isMine = false }: { charge: Charge; isMine
   );
   return (
     <WorkPanel
+      readFirst
       actions={
         first && (
           <>
