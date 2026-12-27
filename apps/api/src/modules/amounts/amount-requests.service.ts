@@ -6,6 +6,7 @@ import {
   can,
   formatMoney,
   MOST_AMOUNT_ASKS,
+  type OwnerCodeSent,
   passesRule,
   type ShipmentAmounts,
 } from "@dahab/shared";
@@ -89,11 +90,11 @@ export class AmountRequestsService {
   }
 
   /** يصل صاحب الحساب وفيه الشحنة والمبلغ الجديد، ويقرؤه لمن يكلمه. يُرجع آخر رقمين من هاتفه */
-  async sendCode(actor: Actor, id: number, meta: RequestMeta): Promise<{ tail: string }> {
+  async sendCode(actor: Actor, id: number, meta: RequestMeta): Promise<OwnerCodeSent> {
     const { owner, about } = await this.#db.asActor(actor, (tx) => codeFor(tx, actor, id));
     await this.#codes.reserve(owner.phone, "amount_change", meta.ip);
     await this.#codes.send(owner.phone, "amount_change", about);
-    return { tail: owner.phone.slice(-2) };
+    return { tail: owner.phone.slice(-2), from: this.#codes.from };
   }
 
   async confirm(actor: Actor, id: number, code: string): Promise<void> {

@@ -174,10 +174,19 @@ export interface Membership {
   onlyOwn: boolean;
 }
 
-export const memberCan = (
-  { job, powers }: Pick<Membership, "job" | "powers">,
+/** ما يبقى لصاحب الحساب وفريقه حتى توافق الإدارة العامة على تفعيله */
+const HELD_OWNER: readonly MemberPower[] = ["shipments.read", "shipments.create"];
+const HELD_FROM_TEAM: readonly MemberPower[] = ["money.use", "team.manage"];
+
+export function memberCan(
+  { job, powers, isHeld = false }: Pick<Membership, "job" | "powers"> & { isHeld?: boolean },
   power: MemberPower,
-): boolean => JOBS[job].fixed.includes(power) || (powers as readonly MemberPower[]).includes(power);
+): boolean {
+  if (isHeld && (job === "owner" ? !HELD_OWNER.includes(power) : HELD_FROM_TEAM.includes(power))) {
+    return false;
+  }
+  return JOBS[job].fixed.includes(power) || (powers as readonly MemberPower[]).includes(power);
+}
 
 /** عمل لا يُربط بمتجر */
 export const coversAccount = ({ job, powers }: Pick<Membership, "job" | "powers">): boolean =>

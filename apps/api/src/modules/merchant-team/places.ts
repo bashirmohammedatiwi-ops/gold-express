@@ -72,6 +72,7 @@ export async function memberFrom(
     merchantName: merchant.name,
     branchId: merchant.branchId,
     isMerchantActive: merchant.isActive,
+    isHeld: merchant.ownerHeldAt !== null,
     job: member.job,
     powers: member.powers,
     allStores: member.allStores,

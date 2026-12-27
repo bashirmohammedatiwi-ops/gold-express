@@ -89,6 +89,8 @@ export const keyListSchema = z.object({
   asks: z.array(partnerAskSchema),
   /** صفحة المبرمج. يرسلها صاحب الحساب إليه */
   guideUrl: z.string(),
+  /** الحقيقي يُفتح بعد أن تعمل الرسائل. قبلها المفتاح التجريبي */
+  canGoLive: z.boolean(),
 });
 export type KeyList = z.infer<typeof keyListSchema>;
 /** المفتاح كاملاً. يظهر في هذا الجواب وحده، ولا نحفظ إلا بصمته */

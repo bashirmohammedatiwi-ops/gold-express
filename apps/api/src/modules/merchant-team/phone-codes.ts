@@ -1,5 +1,6 @@
 /** رموز على الهاتف: إصدارها، وفحصها، ومن أين لا يُطلب المزيد منها */
 import { randomInt } from "node:crypto";
+import type { CodeSource } from "@dahab/shared";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
 import type { Config } from "../../config.ts";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
@@ -7,8 +8,9 @@ import { phoneCodes } from "../../db/schema/index.ts";
 import type { App } from "../../http/module.ts";
 import { fingerprint } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
-import { createMessages, type Messages } from "../../lib/messages.ts";
+import { createMessages, type Messages, messagesReach } from "../../lib/messages.ts";
 import { forgiveAttempt } from "../auth/throttle.ts";
+import { AppCodes } from "./app-codes.ts";
 import { type CodePurpose, countCode, countTry, wrongKey } from "./code-limits.ts";
 
 const LIFE_MINUTES = 10;
@@ -29,7 +31,21 @@ const CARE_FOR: Partial<Record<CodePurpose, string>> = {
   amount_change: "إذا وافقت اقرأه لموظف المتابعة الذي يكلمك، ولا تعطه لغيره",
 };
 
-export class PhoneCodes {
+/** رمز صاحب الحساب، من أين أتى. about ما يخصه الرمز، كرقم الشحنة */
+export interface PhoneCodes {
+  readonly from: CodeSource;
+  /** يُحسب على الرقم وعلى العنوان، ولو لم يكن للرقم حساب، فلا يعرف السائل الفرق */
+  reserve(phone: string, purpose: CodePurpose, ip: string): Promise<void>;
+  /** يُكتب about في الرسالة، ولا يصلح الرمز لغيره */
+  send(phone: string, purpose: CodePurpose, about?: string): Promise<void>;
+  sendIfKnown(phone: string, purpose: CodePurpose, isKnown: boolean): Promise<void>;
+  assertRight(phone: string, purpose: CodePurpose, code: string, about?: string): Promise<void>;
+  /** مع الفعل نفسه في معاملته: إذا رُفض الفعل بقي الرمز، وإذا تم لا يُستعمل ثانية */
+  spend(tx: Tx, phone: string, purpose: CodePurpose, code: string, about?: string): Promise<void>;
+}
+
+export class MessageCodes implements PhoneCodes {
+  readonly from = "message";
   readonly #db: Db;
   readonly #messages: Messages;
   readonly #key: Buffer;
@@ -42,14 +58,12 @@ export class PhoneCodes {
     this.#onError = onError;
   }
 
-  /** يُحسب على الرقم وعلى العنوان، ولو لم يكن للرقم حساب، فلا يعرف السائل الفرق */
   async reserve(phone: string, purpose: CodePurpose, ip: string): Promise<void> {
     this.#messages.assertOn();
     const assertAllowed = await this.#db.asSystem((tx) => countCode(tx, phone, purpose, ip));
     assertAllowed();
   }
 
-  /** about ما يخصه الرمز، كرقم الشحنة. يُكتب في الرسالة، ولا يصلح الرمز لغيره */
   async send(phone: string, purpose: CodePurpose, about = ""): Promise<void> {
     await this.#deliver(phone, purpose, await this.#issue(phone, purpose, about), about);
   }
@@ -106,7 +120,6 @@ export class PhoneCodes {
     await this.#db.asSystem((tx) => forgiveAttempt(tx, wrongKey(purpose, phone)));
   }
 
-  /** مع الفعل نفسه في معاملته: إذا رُفض الفعل بقي الرمز، وإذا تم لا يُستعمل ثانية */
   async spend(
     tx: Tx,
     phone: string,
@@ -131,9 +144,11 @@ export class PhoneCodes {
 
 /** لكل قسم يطلب رمزاً. الحدود في القاعدة، فتُعدّ معاً */
 export const phoneCodesFor = (app: Pick<App, "log">, db: Db, config: Config): PhoneCodes =>
-  new PhoneCodes(db, createMessages(config), config.SECRETS_KEYS[0], (error) =>
-    app.log.error(error, "message not sent"),
-  );
+  messagesReach(config)
+    ? new MessageCodes(db, createMessages(config), config.SECRETS_KEYS[0], (error) =>
+        app.log.error(error, "message not sent"),
+      )
+    : new AppCodes(db, config.SECRETS_KEYS);
 
 const isFor = (phone: string, purpose: CodePurpose) =>
   and(

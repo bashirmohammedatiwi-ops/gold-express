@@ -2,8 +2,9 @@
 import { z } from "zod";
 import { HIRED_JOBS, MEMBER_JOBS, OPTIONAL_POWERS } from "../merchant-team.ts";
 import { toLatinDigits } from "../phone.ts";
-import { passwordSchema } from "./auth.ts";
+import { mfaSetupSchema, passwordSchema } from "./auth.ts";
 import { amount, id, idText, phoneSchema, text } from "./fields.ts";
+import { CODE_SOURCES } from "./merchant-activation.ts";
 
 export const phoneCode = z
   .string()
@@ -22,9 +23,20 @@ export const memberLoginBody = z.object({
   password: z.string().min(1, "اكتب كلمة السر").max(128),
   /** على الجهاز الجديد فقط */
   code: phoneCode.optional(),
+  /** بدل الكلمة المؤقتة */
+  newPassword: passwordSchema.optional(),
 });
-/** needsCode: الكلمة صحيحة والجهاز جديد، فأُرسل رمز إلى الهاتف */
-export const memberLoginSchema = z.object({ needsCode: z.boolean() });
+/** ما بقي قبل أن يدخل. الكلمة صحيحة في كل الأحوال */
+export const memberLoginSchema = z.object({
+  /** الجهاز جديد، فأُرسل رمز إلى الهاتف، أو ننتظر رمز تطبيق المصادقة */
+  needsCode: z.boolean(),
+  codeFrom: z.enum(CODE_SOURCES),
+  /** كلمته مؤقتة، فيختار غيرها */
+  needsPassword: z.boolean(),
+  /** يربط به تطبيق المصادقة، ثم يكتب أول رمز منه */
+  setup: mfaSetupSchema.nullable(),
+});
+export type MemberLogin = z.infer<typeof memberLoginSchema>;
 export const memberChoiceBody = z.object({ memberId: id });
 
 export const memberStoreSchema = z.object({ id, name: z.string() });
@@ -41,6 +53,8 @@ export const memberNowSchema = memberPlaceSchema.extend({
   fullName: z.string(),
   merchantId: id,
   isMerchantActive: z.boolean(),
+  /** لم توافق الإدارة على تفعيل حسابه بعد: يسجل الشحنات فقط */
+  isHeld: z.boolean(),
   powers: z.array(z.enum(OPTIONAL_POWERS)),
   allStores: z.boolean(),
   stores: z.array(memberStoreSchema),
@@ -118,8 +132,14 @@ export const teamSchema = z.object({
   /** ما يستطيع القارئ أن يعطيه، ومن أي متاجر */
   jobs: z.array(z.enum(HIRED_JOBS)),
   stores: z.array(memberStoreSchema),
+  /** app: الرسائل مغلقة، فيعطي موظفه كلمة مؤقتة بدل الدعوة، ولا يفتح له المال */
+  codeFrom: z.enum(CODE_SOURCES),
 });
 export type Team = z.infer<typeof teamSchema>;
+/** null: للرقم حساب في التطبيق فيدخل بكلمته ويقبل الدعوة، أو الرسائل تعمل */
+export const temporaryPasswordSchema = z.object({ temporaryPassword: z.string().nullable() });
+export const teamAddedSchema = temporaryPasswordSchema.extend({ id });
+export type TeamAdded = z.infer<typeof teamAddedSchema>;
 
 /** memberId غائب: الفريق كله */
 export const teamLogQuery = z.object({

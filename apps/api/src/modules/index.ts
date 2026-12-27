@@ -30,6 +30,7 @@ import { followUpsModule } from "./follow-ups/follow-ups.routes.ts";
 import { handoversModule } from "./handovers/handovers.routes.ts";
 import { labelsModule } from "./labels/labels.routes.ts";
 import { ledgerChecksModule } from "./ledger-checks/ledger-checks.routes.ts";
+import { merchantApprovalsModule } from "./merchant-approvals/merchant-approvals.routes.ts";
 import { merchantHelpModule } from "./merchant-help/merchant-help.routes.ts";
 import { merchantKeysModule } from "./merchant-keys/merchant-keys.routes.ts";
 import { merchantMoneyModule } from "./merchant-money/merchant-money.routes.ts";
@@ -69,6 +70,7 @@ export const MODULES: readonly Module[] = [
   areasModule,
   merchantsModule,
   merchantTeamModule,
+  merchantApprovalsModule,
   merchantKeysModule,
   partnersModule,
   photosModule,

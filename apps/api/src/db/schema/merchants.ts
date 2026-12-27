@@ -61,6 +61,8 @@ export const merchants = pgTable(
     payoutReceivers: text("payout_receivers").array().notNull().default(sql`'{}'`),
     /** تغيرت قبل قليل، فلا يخرج مال قبل هذا الوقت */
     payoutsHeldUntil: instant("payouts_held_until"),
+    /** بدأ تفعيل حساب صاحبه ولم توافق عليه الإدارة: يسجل الشحنات فقط، ولا يخرج ماله */
+    ownerHeldAt: instant("owner_held_at"),
     isActive: boolean("is_active").notNull().default(true),
     stopReason: text("stop_reason"),
     createdAt: createdAt(),

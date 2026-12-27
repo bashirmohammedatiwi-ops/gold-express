@@ -1,9 +1,9 @@
 /** طلب التغيير من تطبيق التاجر. كل جواب هو الشحنة كما صارت */
 import {
-  codeSentSchema,
   idText,
   numberParam,
   ownChangeBody,
+  ownerCodeSchema,
   ownShipmentSchema,
 } from "@dahab/shared";
 import { metaOf } from "../../http/guards.ts";
@@ -38,7 +38,7 @@ export function ownChangeRoutes(
   );
   app.post(
     "/api/merchant-app/shipments/:number/change-code",
-    { onRequest, schema: { params: numberParam, response: { 200: codeSentSchema } } },
+    { onRequest, schema: { params: numberParam, response: { 200: ownerCodeSchema } } },
     async (request) => changes.sendCode(memberOf(request), request.params.number, metaOf(request)),
   );
   app.post(

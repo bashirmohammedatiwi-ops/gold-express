@@ -62,8 +62,9 @@ export function memberLoginRoutes(app: App, login: MemberLogin, config: Config):
     async (request, reply) => {
       const known = request.cookies[DEVICE_COOKIE];
       const signedIn = await login.login(request.body, known, metaOf(request));
-      if (signedIn) signIn(reply, signedIn);
-      return { needsCode: signedIn === null };
+      if (signedIn.token === null) return signedIn.answer;
+      signIn(reply, signedIn);
+      return login.done;
     },
   );
   app.get(

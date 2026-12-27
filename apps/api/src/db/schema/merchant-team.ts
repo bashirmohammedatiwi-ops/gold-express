@@ -25,6 +25,12 @@ export const merchantPeople = pgTable("merchant_people", {
   id: uuid("id").primaryKey().default(sql`uuidv7()`),
   phone: text("phone").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  /** الكلمة أعطاه إياها غيره: يبدلها عند أول دخول، ولا تعمل بعد هذا الوقت */
+  temporaryUntil: instant("temporary_until"),
+  /** تطبيق المصادقة لصاحب الحساب. السر مشفر، وآخر خطوة قُبلت لا تُقبل ثانية */
+  totpSecret: text("totp_secret"),
+  totpLastStep: integer("totp_last_step"),
+  totpConfirmedAt: instant("totp_confirmed_at"),
   createdAt: createdAt(),
 });
 

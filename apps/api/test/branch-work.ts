@@ -3,8 +3,8 @@ import type { CourierDay, CourierRow, Scan, ScanKind, Shipment } from "@dahab/sh
 import { createWorld, type Person } from "./world.ts";
 
 /** يوم عمل في فرعين: النجف يرسل، والبصرة توصل. لاختبارات المخزن والرحلات والمندوبين */
-export async function createBranchWork() {
-  const w = await createWorld();
+export async function createBranchWork(options?: Parameters<typeof createWorld>[0]) {
+  const w = await createWorld(options);
   const add = (role: string, branch: { id: number }) =>
     w.addPerson(role, "branch", { branchId: branch.id });
   const people = {

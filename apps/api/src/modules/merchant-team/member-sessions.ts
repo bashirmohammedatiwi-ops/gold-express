@@ -107,6 +107,7 @@ const describe = (member: Member) => ({
   fullName: member.fullName,
   merchantId: member.merchantId,
   isMerchantActive: member.isMerchantActive,
+  isHeld: member.isHeld,
   powers: [...member.powers],
   allStores: member.allStores,
   onlyOwn: member.onlyOwn,

@@ -26,6 +26,7 @@ import { sha256 } from "../../lib/crypto.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
+import { needsMessages } from "../../lib/messages.ts";
 import { putStores } from "../merchant-team/member-plan.ts";
 import { storesSeenBy } from "../merchant-team/member-sessions.ts";
 import type { PhoneCodes } from "../merchant-team/phone-codes.ts";
@@ -52,6 +53,7 @@ export class KeysService {
     return this.#db.asMember(member, async (tx) => ({
       keys: await readKeys(tx, member.merchantId),
       asks: await waitingAsks(tx, member),
+      canGoLive: this.#codes.from === "message",
     }));
   }
 
@@ -167,6 +169,7 @@ export class KeysService {
   /** الحقيقي يقرأ كل زبائن التاجر من أي مكان ولا تنهيه نهاية جلسة، فلا ينشئه هاتف مفتوح وحده */
   async #checkCode(member: Member, mode: KeyMode, code: string | undefined): Promise<void> {
     if (mode === "test") return;
+    if (this.#codes.from === "app") throw needsMessages("يُفتح المفتاح الحقيقي");
     if (code === undefined) {
       throw new AppError(409, "code_needed", "المفتاح الحقيقي يحتاج رمزاً يصل هاتفك الآن");
     }

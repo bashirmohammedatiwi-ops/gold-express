@@ -2,7 +2,7 @@
 import { OPTIONAL_POWERS } from "@dahab/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { merchantMembers } from "../../db/schema/index.ts";
+import { merchantMembers, merchants } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 
 interface Account {
@@ -57,11 +57,18 @@ export const moveOwnerPhone = (tx: Tx, { id, phone }: Omit<Account, "name">): Pr
     const isOwner = and(eq(merchantMembers.merchantId, id), eq(merchantMembers.job, "owner"));
     const [owner] = await tx.select().from(merchantMembers).where(isOwner).for("update");
     if (!owner || owner.phone === phone) return;
+    const [held] = await tx
+      .select({ since: merchants.ownerHeldAt })
+      .from(merchants)
+      .where(eq(merchants.id, id));
+    if (held?.since) {
+      throw new AppError(409, "owner_held", "ينتظر حساب التاجر التفعيل. اكتب رقمه الجديد هناك");
+    }
     if (owner.joinedAt) {
       throw new AppError(
         409,
         "owner_phone",
-        "فعّل التاجر حسابه بهذا الرقم، فلا يغيّره غيره. يغيّره هو من التطبيق",
+        "فعّل التاجر حسابه بهذا الرقم، فلا يُغيَّر من هنا. يغيّره هو من التطبيق أو بتفعيل جديد في الفرع",
       );
     }
     await tx.update(merchantMembers).set({ phone }).where(isOwner);

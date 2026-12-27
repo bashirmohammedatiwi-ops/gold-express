@@ -40,6 +40,7 @@ const FILES: Record<string, string> = {
   "/api/price-requests": "price-requests",
   "/api/regions": "regions",
   "/api/openings/{id}/rows": "opening-rows",
+  "/api/merchant-approvals": "merchant-approvals",
   "/api/opening-statements": "opening-statements",
   "/api/opening-moves": "opening-moves",
   "/api/roles": "roles",
@@ -118,6 +119,8 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/merchants/{id}/activation": "جزء من صفحة التاجر، وما ينتظرنا في ملف merchant-approvals",
+  "/api/activations/{id}/paper": "ملف PDF بنفسه",
   "/api/old-cash": "من عنده نقد قديم لم يُضم بعد، ويزول بعد أول إقفال. ومبلغه في ملف cash-line",
   "/api/pickup-checks": "تنتظر المدير دقائق والمندوب واقف، ثم تبقى في صفحة الشحنة",
   "/api/courier-reports": "تنتظر رداً الآن وتزول به، وكل بلاغ في سجل قضيته في ملف case",

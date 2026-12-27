@@ -824,12 +824,37 @@ class ErrorBody {
   final List<ParcelChoice>? choices;
 }
 
+enum MemberLoginCodeFrom {
+  message('message'),
+  app('app'),
+  unknown('');
+  const MemberLoginCodeFrom(this.code);
+  final String code;
+  static MemberLoginCodeFrom of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+class MemberLoginSetup {
+  const MemberLoginSetup({required this.secret, required this.uri});
+  factory MemberLoginSetup.fromJson(Map<String, dynamic> json) => MemberLoginSetup(
+    secret: json['secret'] as String,
+    uri: json['uri'] as String,
+  );
+  final String secret;
+  final String uri;
+}
+
 class MemberLogin {
-  const MemberLogin({required this.needsCode});
+  const MemberLogin({required this.needsCode, required this.codeFrom, required this.needsPassword, required this.setup});
   factory MemberLogin.fromJson(Map<String, dynamic> json) => MemberLogin(
     needsCode: json['needsCode'] as bool,
+    codeFrom: MemberLoginCodeFrom.of(json['codeFrom'] as String),
+    needsPassword: json['needsPassword'] as bool,
+    setup: json['setup'] == null ? null : MemberLoginSetup.fromJson(json['setup'] as Map<String, dynamic>),
   );
   final bool needsCode;
+  final MemberLoginCodeFrom codeFrom;
+  final bool needsPassword;
+  final MemberLoginSetup? setup;
 }
 
 class MemberStore {
@@ -869,7 +894,7 @@ class MemberInvite {
 }
 
 class MemberNow {
-  const MemberNow({required this.memberId, required this.merchantName, required this.job, required this.canText, required this.cannotText, required this.fullName, required this.merchantId, required this.isMerchantActive, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.discountPerShipment, required this.discountPerDay, required this.allowOpen, required this.writerPass});
+  const MemberNow({required this.memberId, required this.merchantName, required this.job, required this.canText, required this.cannotText, required this.fullName, required this.merchantId, required this.isMerchantActive, required this.isHeld, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.discountPerShipment, required this.discountPerDay, required this.allowOpen, required this.writerPass});
   factory MemberNow.fromJson(Map<String, dynamic> json) => MemberNow(
     memberId: (json['memberId'] as num).toInt(),
     merchantName: json['merchantName'] as String,
@@ -879,6 +904,7 @@ class MemberNow {
     fullName: json['fullName'] as String,
     merchantId: (json['merchantId'] as num).toInt(),
     isMerchantActive: json['isMerchantActive'] as bool,
+    isHeld: json['isHeld'] as bool,
     powers: [for (final one in json['powers'] as List<dynamic>) MemberPower.of(one as String)],
     allStores: json['allStores'] as bool,
     stores: [for (final one in json['stores'] as List<dynamic>) MemberStore.fromJson(one as Map<String, dynamic>)],
@@ -896,6 +922,7 @@ class MemberNow {
   final String fullName;
   final int merchantId;
   final bool isMerchantActive;
+  final bool isHeld;
   final List<MemberPower> powers;
   final bool allStores;
   final List<MemberStore> stores;
@@ -980,15 +1007,17 @@ class TeamMember {
 }
 
 class Team {
-  const Team({required this.members, required this.jobs, required this.stores});
+  const Team({required this.members, required this.jobs, required this.stores, required this.codeFrom});
   factory Team.fromJson(Map<String, dynamic> json) => Team(
     members: [for (final one in json['members'] as List<dynamic>) TeamMember.fromJson(one as Map<String, dynamic>)],
     jobs: [for (final one in json['jobs'] as List<dynamic>) MemberJob.of(one as String)],
     stores: [for (final one in json['stores'] as List<dynamic>) MemberStore.fromJson(one as Map<String, dynamic>)],
+    codeFrom: MemberLoginCodeFrom.of(json['codeFrom'] as String),
   );
   final List<TeamMember> members;
   final List<MemberJob> jobs;
   final List<MemberStore> stores;
+  final MemberLoginCodeFrom codeFrom;
 }
 
 class TeamLog {
@@ -1653,16 +1682,28 @@ class OwnPayout {
   final bool mayConfirm;
 }
 
+class PayoutDestinationWaiting {
+  const PayoutDestinationWaiting({required this.method, required this.receivers});
+  factory PayoutDestinationWaiting.fromJson(Map<String, dynamic> json) => PayoutDestinationWaiting(
+    method: PayoutMethod.of(json['method'] as String),
+    receivers: [for (final one in json['receivers'] as List<dynamic>) one as String],
+  );
+  final PayoutMethod method;
+  final List<String> receivers;
+}
+
 class PayoutDestination {
-  const PayoutDestination({required this.method, required this.receivers, required this.heldUntil});
+  const PayoutDestination({required this.method, required this.receivers, required this.heldUntil, required this.waiting});
   factory PayoutDestination.fromJson(Map<String, dynamic> json) => PayoutDestination(
     method: PayoutMethod.of(json['method'] as String),
     receivers: [for (final one in json['receivers'] as List<dynamic>) one as String],
     heldUntil: json['heldUntil'] == null ? null : json['heldUntil'] as String,
+    waiting: json['waiting'] == null ? null : PayoutDestinationWaiting.fromJson(json['waiting'] as Map<String, dynamic>),
   );
   final PayoutMethod method;
   final List<String> receivers;
   final String? heldUntil;
+  final PayoutDestinationWaiting? waiting;
 }
 
 class OwnMoneyEarly {
@@ -2608,15 +2649,17 @@ class TrainingMessage {
 }
 
 class KeyList {
-  const KeyList({required this.keys, required this.asks, required this.guideUrl});
+  const KeyList({required this.keys, required this.asks, required this.guideUrl, required this.canGoLive});
   factory KeyList.fromJson(Map<String, dynamic> json) => KeyList(
     keys: [for (final one in json['keys'] as List<dynamic>) MerchantKey.fromJson(one as Map<String, dynamic>)],
     asks: [for (final one in json['asks'] as List<dynamic>) PartnerAsk.fromJson(one as Map<String, dynamic>)],
     guideUrl: json['guideUrl'] as String,
+    canGoLive: json['canGoLive'] as bool,
   );
   final List<MerchantKey> keys;
   final List<PartnerAsk> asks;
   final String guideUrl;
+  final bool canGoLive;
 }
 
 class NewKey {

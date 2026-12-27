@@ -624,6 +624,13 @@
       "when": 1798333394714,
       "tag": "0088_old_system_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798334785090,
+      "tag": "0089_merchant_activations",
+      "breakpoints": true
     }
   ]
 }

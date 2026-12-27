@@ -36,7 +36,7 @@ let najaf: string;
 let basra: string;
 
 beforeAll(async () => {
-  w = await createWorld([...MODULES, trialModule]);
+  w = await createWorld({ modules: [...MODULES, trialModule] });
   admin = await w.signIn(await w.addPerson("hq_admin", "company"));
   najaf = await w.signIn(await w.addPerson("branch_manager", "branch", { branchId: w.najaf.id }));
   najafCourier = await w.addPerson("courier", "branch", { branchId: w.najaf.id });

@@ -57,8 +57,13 @@ export function actorOf(role: string, id: string, place: Partial<Actor>): Actor 
   };
 }
 
+interface WorldOptions {
+  modules?: readonly Module[];
+  /** off: لا تصل الهواتف رسائل، فالرمز من تطبيق المصادقة */
+  messages?: "print" | "off";
+}
 /** شركة صغيرة: إقليمان وثلاثة فروع، ومستخدم لكل دور نحتاجه */
-export async function createWorld(modules?: readonly Module[]) {
+export async function createWorld({ modules, messages = "print" }: WorldOptions = {}) {
   const filesDir = join(tmpdir(), "dahab-test-files");
   const photosDir = join(tmpdir(), "dahab-test-photos");
   const config = {
@@ -75,7 +80,7 @@ export async function createWorld(modules?: readonly Module[]) {
     TRAINING: false,
     FILES_DIR: filesDir,
     PHOTOS_DIR: photosDir,
-    MESSAGES: "print" as const,
+    MESSAGES: messages,
     BACKGROUND: true,
   };
   const app = await buildApp(config, modules);

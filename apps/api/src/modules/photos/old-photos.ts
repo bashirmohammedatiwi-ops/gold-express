@@ -51,4 +51,5 @@ const OLD = sql`
             k.closed_at is null or k.closed_at > now() - make_interval(days => ${caseDays})))))
     -- ورقة وقّعها التاجر في الفرع دليل على ماله، فتبقى
     and not exists (select 1 from opening_papers o where o.photo_id = p.id)
+    and not exists (select 1 from merchant_activations a where a.photo_id = p.id)
   limit ${BATCH}`;

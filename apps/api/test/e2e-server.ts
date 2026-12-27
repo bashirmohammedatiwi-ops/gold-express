@@ -28,7 +28,8 @@ Object.assign(process.env, {
   WEB_ORIGIN: "http://localhost:3100",
   MERCHANT_ORIGIN: "http://localhost:3200",
   PORT: "4100",
-  MESSAGES: "print",
+  // off: الرمز من تطبيق المصادقة، كما نبدأ قبل اختيار مزود الرسائل
+  MESSAGES: process.env.MESSAGES ?? "print",
 });
 await import("../src/cli/seed.ts");
 await import("../src/main.ts");

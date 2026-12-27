@@ -11,6 +11,7 @@ import {
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { done, type Module, ok } from "../../http/module.ts";
+import { messagesReach } from "../../lib/messages.ts";
 import { phoneCodesFor } from "../merchant-team/phone-codes.ts";
 import { PartnerAsks } from "./partner-asks.ts";
 import { partnerExports } from "./partners.exports.ts";
@@ -19,7 +20,7 @@ import { PartnersService } from "./partners.service.ts";
 export const partnersModule: Module = {
   name: "partners",
   register(app, { db, config, exporter }) {
-    const partners = new PartnersService(db);
+    const partners = new PartnersService(db, messagesReach(config));
     partnerExports(app, exporter, partners);
     const manages = allow("partners.write");
     app.get(

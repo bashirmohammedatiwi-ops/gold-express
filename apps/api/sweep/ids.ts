@@ -8,6 +8,7 @@ const TRIES = 12;
 
 /** الكلمة التي تسبق الرقم في المسار، وأين هو في القاعدة */
 const TABLES: Record<string, string> = {
+  activations: "merchant_activations",
   advances: "advances",
   agreements: "agreements",
   amounts: "amount_requests",
@@ -39,6 +40,7 @@ const TABLES: Record<string, string> = {
   "late-shipments": "late_shipments",
   "partner-asks": "partner_links",
   payouts: "payouts",
+  "payee-requests": "payee_requests",
   statements: "payouts",
   photos: "photos",
   "pickup-checks": "pickup_checks",

@@ -15,6 +15,8 @@ export interface Member extends Membership {
   branchId: number;
   /** التاجر الموقوف يتابع فريقه الجاري ولا ينشئ جديداً */
   isMerchantActive: boolean;
+  /** لم توافق الإدارة على تفعيل حساب صاحبه بعد */
+  isHeld: boolean;
   discountPerShipment: number;
   discountPerDay: number;
 }

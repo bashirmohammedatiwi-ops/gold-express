@@ -7,15 +7,19 @@ import { merchantDues, merchants, partnerLinks, partners, payouts } from "../../
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, notFound } from "../../lib/errors.ts";
+import { needsMessages } from "../../lib/messages.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { lockMerchantMoney, PAYOUT_IS_OPEN, UNPAID } from "../payouts/dues.ts";
 
 export class PartnersService {
   readonly #db: Db;
+  /** تجاره يوافقون عليه برمز يصل هواتفهم، فلا يبدأ والرسائل مغلقة */
+  readonly #canStart: boolean;
 
-  constructor(db: Db) {
+  constructor(db: Db, canStart: boolean) {
     this.#db = db;
+    this.#canStart = canStart;
   }
 
   /** null لتاجر ليس شريكاً */
@@ -33,6 +37,7 @@ export class PartnersService {
     meta: RequestMeta,
   ): Promise<Partner | null> {
     assertCompany(actor);
+    if (isActive && !this.#canStart) throw needsMessages("يُفتح حساب الشريك");
     return this.#db.asActor(actor, async (tx) => {
       const merchant = await merchantHere(tx, actor, merchantId);
       if (merchant.partnerId !== null) {

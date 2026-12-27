@@ -65,7 +65,7 @@ export const photosModule: Module = {
     app.get(
       "/api/photos/:id",
       {
-        onRequest: allow("tickets.work", "audit.read", "shipments.read"),
+        onRequest: allow("tickets.work", "audit.read", "shipments.read", "merchants.write"),
         schema: { params: idParam, querystring: photoFileQuery },
       },
       async (request, reply) =>

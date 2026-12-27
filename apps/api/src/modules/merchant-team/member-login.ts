@@ -1,9 +1,10 @@
-/** دخول تطبيق التاجر: كلمة سر، ورمز على الهاتف للجهاز الجديد ولاختيار الكلمة */
+/** دخول تطبيق التاجر: كلمة سر، ورمز للجهاز الجديد ولاختيار الكلمة */
+import type { memberLoginBody } from "@dahab/shared";
 import { and, eq, or } from "drizzle-orm";
+import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { merchantMembers, merchantPeople } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
-import { NO_REQUEST, writeAudit } from "../../lib/audit.ts";
 import { hashPassword, verifyPassword } from "../../lib/crypto.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import {
@@ -15,21 +16,20 @@ import {
   reserveAttempt,
   tooMany,
 } from "../auth/throttle.ts";
+import { AppCodes } from "./app-codes.ts";
+import { claimAccounts, join } from "./joining.ts";
 import {
-  addMemberDevice,
-  enter,
-  findMemberDevice,
-  forgetDevices,
-  type MemberAuth,
-  openMemberSession,
-} from "./member-sessions.ts";
+  appStep,
+  type LoginStep,
+  onDevice,
+  onNewDevice,
+  replaceTemporary,
+  type SignedIn,
+  stepOf,
+} from "./login-steps.ts";
+import { enter, findMemberDevice, forgetDevices, type MemberAuth } from "./member-sessions.ts";
 import type { PhoneCodes } from "./phone-codes.ts";
 import { IS_INVITED, IS_WORKING } from "./places.ts";
-
-interface SignedIn {
-  token: string;
-  device: string | null;
-}
 
 export class MemberLogin {
   readonly #db: Db;
@@ -61,22 +61,29 @@ export class MemberLogin {
         await tx
           .insert(merchantPeople)
           .values({ phone, passwordHash })
-          .onConflictDoUpdate({ target: merchantPeople.phone, set: { passwordHash } })
+          .onConflictDoUpdate({
+            target: merchantPeople.phone,
+            set: { passwordHash, temporaryUntil: null },
+          })
           .returning({ id: merchantPeople.id, phone: merchantPeople.phone }),
       );
       await forgetDevices(tx, person.id);
       await claimAccounts(tx, person, meta);
-      const device = await addMemberDevice(tx, person.id, meta);
-      return { token: await openMemberSession(tx, person, device.id), device: device.token };
+      return onNewDevice(tx, person, meta);
     });
   }
 
-  /** null يعني أن الكلمة صحيحة والجهاز جديد، فأُرسل رمز */
+  /** دخل، ولم يبق عليه شيء */
+  get done() {
+    return stepOf(this.#codes).answer;
+  }
+
+  /** إذا لم يدخل بعد، فالجواب ما بقي عليه */
   async login(
-    { phone, password, code }: { phone: string; password: string; code?: string | undefined },
+    { phone, password, code, newPassword }: z.output<typeof memberLoginBody>,
     deviceToken: string | undefined,
     meta: RequestMeta,
-  ): Promise<SignedIn | null> {
+  ): Promise<SignedIn | LoginStep> {
     const keys = loginKeys(`merchant:${phone}`, meta.ip);
     const { person, known, key, failures } = await this.#db.asSystem(async (tx) => {
       const [person] = await tx
@@ -92,23 +99,27 @@ export class MemberLogin {
     if (!(await verifyPassword(person?.passwordHash ?? null, password)) || !person) {
       throw new AppError(401, "bad_credentials", "رقم الموبايل أو كلمة السر غير صحيحة");
     }
-    const passed = async (tx: Tx) => {
+    await this.#db.asSystem(async (tx) => {
       await clearAttempts(tx, key);
       if (!known) await forgiveAttempt(tx, keys.phone);
-    };
-    if (!known && code === undefined) {
-      await this.#db.asSystem(passed);
+    });
+    if (person.temporaryUntil) {
+      if (newPassword === undefined) return stepOf(this.#codes, { needsPassword: true });
+      await replaceTemporary(this.#db, person, { password, newPassword });
+    }
+    if (this.#codes instanceof AppCodes) {
+      return appStep(this.#db, this.#codes, person, { known, code }, meta);
+    }
+    if (known) return this.#db.asSystem((tx) => onDevice(tx, person, known));
+    if (code === undefined) {
       await this.#codes.reserve(phone, "device", meta.ip);
       await this.#codes.send(phone, "device");
-      return null;
+      return stepOf(this.#codes, { needsCode: true });
     }
-    if (!known && code !== undefined) await this.#codes.assertRight(phone, "device", code);
+    await this.#codes.assertRight(phone, "device", code);
     return this.#db.asSystem(async (tx) => {
-      await passed(tx);
-      if (known) return { token: await openMemberSession(tx, person, known), device: null };
-      await this.#codes.spend(tx, phone, "device", code ?? "");
-      const device = await addMemberDevice(tx, person.id, meta);
-      return { token: await openMemberSession(tx, person, device.id), device: device.token };
+      await this.#codes.spend(tx, phone, "device", code);
+      return onNewDevice(tx, person, meta);
     });
   }
 
@@ -134,35 +145,3 @@ const hasPlace = async (tx: Tx, phone: string): Promise<boolean> => {
     .limit(1);
   return place !== undefined;
 };
-
-/** صاحب الحساب سجلناه نحن برقمه، فإثبات الرقم يكفي. الموظف يقبل دعوته بنفسه */
-const claimAccounts = (tx: Tx, person: { id: string; phone: string }, meta: RequestMeta) =>
-  join(
-    tx,
-    and(eq(merchantMembers.phone, person.phone), eq(merchantMembers.job, "owner"), IS_INVITED),
-    person.id,
-    meta,
-  );
-
-async function join(
-  tx: Tx,
-  where: ReturnType<typeof and>,
-  personId: string,
-  meta: RequestMeta = NO_REQUEST,
-): Promise<number> {
-  const joined = await tx
-    .update(merchantMembers)
-    .set({ personId, joinedAt: new Date(), inviteEndsAt: null })
-    .where(where)
-    .returning();
-  for (const member of joined) {
-    await writeAudit(tx, meta, {
-      actor: null,
-      member,
-      merchantId: member.merchantId,
-      action: "team.joined",
-      entity: { id: member.id, label: member.fullName },
-    });
-  }
-  return joined.length;
-}

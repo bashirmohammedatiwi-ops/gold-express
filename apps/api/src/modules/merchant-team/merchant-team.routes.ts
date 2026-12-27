@@ -1,5 +1,6 @@
 /** إدارة فريق التاجر من تطبيقه، والاطلاع عليه وعلى الأرقام المكررة من عندنا */
 import {
+  codeFromSchema,
   decisionBody,
   idParam,
   idText,
@@ -9,15 +10,17 @@ import {
   phoneClashSchema,
   supportNoteBody,
   teamAddBody,
+  teamAddedSchema,
   teamChangeBody,
   teamLogQuery,
   teamLogSchema,
   teamSchema,
+  temporaryPasswordSchema,
 } from "@dahab/shared";
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
-import { type App, created, done, type Module, ok } from "../../http/module.ts";
+import { type App, done, type Module, ok } from "../../http/module.ts";
 import { stopIdleMembers } from "./idle.ts";
 import { memberLoginRoutes } from "./member-login.routes.ts";
 import { MemberLogin } from "./member-login.ts";
@@ -99,7 +102,7 @@ function teamRoutes(app: App, team: TeamService): void {
   );
   app.post(
     "/api/merchant-app/team",
-    { onRequest: managers, schema: { body: teamAddBody, response: { 200: created } } },
+    { onRequest: managers, schema: { body: teamAddBody, response: { 200: teamAddedSchema } } },
     async (request) => team.add(memberOf(request), request.body, metaOf(request)),
   );
   app.put(
@@ -127,6 +130,20 @@ function teamRoutes(app: App, team: TeamService): void {
       },
     );
   }
+  app.post(
+    "/api/merchant-app/team/:id/password",
+    {
+      onRequest: managers,
+      schema: { params: idParam, response: { 200: temporaryPasswordSchema } },
+    },
+    async (request) => ({
+      temporaryPassword: await team.givePassword(
+        memberOf(request),
+        request.params.id,
+        metaOf(request),
+      ),
+    }),
+  );
   app.get(
     "/api/merchant-app/team-log",
     {
@@ -137,11 +154,8 @@ function teamRoutes(app: App, team: TeamService): void {
   );
   app.post(
     "/api/merchant-app/owner-code",
-    { onRequest: owner, schema: { response: { 200: ok } } },
-    async (request) => {
-      await team.askForCode(memberOf(request), metaOf(request));
-      return done;
-    },
+    { onRequest: owner, schema: { response: { 200: codeFromSchema } } },
+    async (request) => team.askForCode(memberOf(request), metaOf(request)),
   );
 }
 

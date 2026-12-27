@@ -6,7 +6,7 @@ import { createWorld, type World } from "../../../test/world.ts";
 import type { Member } from "../../lib/member.ts";
 import { createMessages } from "../../lib/messages.ts";
 import { MemberLogin } from "./member-login.ts";
-import { PhoneCodes } from "./phone-codes.ts";
+import { MessageCodes } from "./phone-codes.ts";
 
 let w: World;
 let app: ReturnType<typeof createMerchantApp>;
@@ -83,18 +83,18 @@ describe("الدخول", () => {
   test("الجهاز الجديد يحتاج رمزاً، والمعروف تكفيه الكلمة", async () => {
     const tablet = app.device();
     const login = { phone: OWNER, password: app.PASSWORD };
-    expect(await tablet.must("POST", "auth/login", login)).toEqual({ needsCode: true });
+    expect(await tablet.must("POST", "auth/login", login)).toMatchObject({ needsCode: true });
     expect((await tablet.call("GET", "me")).statusCode).toBe(401);
     const code = app.codeOf(OWNER);
     const wrong = code === "000000" ? "000001" : "000000";
     expect((await tablet.call("POST", "auth/login", { ...login, code: wrong })).statusCode).toBe(
       422,
     );
-    expect(await tablet.must("POST", "auth/login", { ...login, code })).toEqual({
+    expect(await tablet.must("POST", "auth/login", { ...login, code })).toMatchObject({
       needsCode: false,
     });
     await tablet.must("POST", "auth/logout");
-    expect(await tablet.must("POST", "auth/login", login)).toEqual({ needsCode: false });
+    expect(await tablet.must("POST", "auth/login", login)).toMatchObject({ needsCode: false });
   });
 
   test("الرمز يُستعمل مرة، ولا يصلح لغير غرضه، ويموت بعد خمس محاولات", async () => {
@@ -146,7 +146,7 @@ describe("الدخول", () => {
     // بكلمته نفسها ورمز للجهاز، والرقم القديم لم يعد يفتحه
     const login = { phone: fresh, password: app.PASSWORD };
     const next = app.device();
-    expect(await next.must("POST", "auth/login", login)).toEqual({ needsCode: true });
+    expect(await next.must("POST", "auth/login", login)).toMatchObject({ needsCode: true });
     await next.must("POST", "auth/login", { ...login, code: app.codeOf(fresh) });
     expect((await next.must<MemberMe>("GET", "me")).current).toMatchObject({
       ...{ merchantId: id, job: "owner" },
@@ -251,7 +251,7 @@ describe("الدخول", () => {
     }
     expect(sent).toBe(10);
     const login = { phone: his, password: app.PASSWORD };
-    expect(await app.device().must("POST", "auth/login", login)).toEqual({ needsCode: true });
+    expect(await app.device().must("POST", "auth/login", login)).toMatchObject({ needsCode: true });
     await w.owner.query("delete from login_throttle where key like 'code:%'");
   });
 
@@ -283,7 +283,7 @@ describe("الدخول", () => {
     const send = vi.fn().mockRejectedValue(new Error("provider is down"));
     const down = new MemberLogin(
       w.db,
-      new PhoneCodes(w.db, { assertOn: () => undefined, send }, key, failed),
+      new MessageCodes(w.db, { assertOn: () => undefined, send }, key, failed),
     );
     await down.askForPassword(his, meta);
     await down.askForPassword("07899999998", meta);
@@ -292,7 +292,7 @@ describe("الدخول", () => {
 
     const off = new MemberLogin(
       w.db,
-      new PhoneCodes(w.db, createMessages({ MESSAGES: "off", TRAINING: false }), key, failed),
+      new MessageCodes(w.db, createMessages({ MESSAGES: "off", TRAINING: false }), key, failed),
     );
     for (const phone of [his, "07899999998"]) {
       await expect(off.askForPassword(phone, meta)).rejects.toMatchObject({ code: "messages_off" });

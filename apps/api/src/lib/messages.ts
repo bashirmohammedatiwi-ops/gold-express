@@ -18,9 +18,16 @@ const printed: Messages = {
 /** لا رسالة تخرج من نسخة التدريب، ولو اختيرت شركة ترسل */
 const shown: Messages = { assertOn: () => undefined, send: trainingInbox.send };
 
+/** هل تصل رسائلنا الهواتف؟ بلا شركة مرسلة يأتي الرمز من تطبيق المصادقة */
+export const messagesReach = ({ MESSAGES, TRAINING }: Pick<Config, "MESSAGES" | "TRAINING">) =>
+  TRAINING || MESSAGES === "print";
+
 const refuse = () => {
   throw new AppError(503, "messages_off", "إرسال الرموز غير مفعّل بعد. تواصل معنا");
 };
+/** ما لا يُفتح إلا بعد أن تصل الرسائل */
+export const needsMessages = (what: string) =>
+  new AppError(409, "needs_messages", `${what} بعد تشغيل رسائل SMS`);
 const unavailable: Messages = { assertOn: refuse, send: async () => refuse() };
 
 export const createMessages = ({

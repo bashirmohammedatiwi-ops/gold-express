@@ -1,5 +1,11 @@
 /** ما يطلب التاجر تغييره من تطبيقه بعد أن صارت الشحنة عندنا، وتراجعه عنه */
-import { changeWay, mayAskChange, namesElsewhere, type OwnChangeBody } from "@dahab/shared";
+import {
+  changeWay,
+  mayAskChange,
+  namesElsewhere,
+  type OwnChangeBody,
+  type OwnerCodeSent,
+} from "@dahab/shared";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
@@ -29,14 +35,14 @@ export class OwnChangesService {
   }
 
   /** يصل هاتف صاحب الحساب، ولو طلبه موظف. يُرجع آخر رقمين منه */
-  async sendCode(member: Member, number: string, meta: RequestMeta): Promise<{ tail: string }> {
+  async sendCode(member: Member, number: string, meta: RequestMeta): Promise<OwnerCodeSent> {
     const phone = await this.#db.asMember(member, async (tx) => {
       await assertOwn(tx, member, number);
       return ownerPhoneOf(tx, member);
     });
     await this.#codes.reserve(phone, "shipment_change", meta.ip);
     await this.#codes.send(phone, "shipment_change", number);
-    return { tail: phone.slice(-2) };
+    return { tail: phone.slice(-2), from: this.#codes.from };
   }
 
   async ask(member: Member, number: string, body: OwnChangeBody, meta: RequestMeta): Promise<void> {

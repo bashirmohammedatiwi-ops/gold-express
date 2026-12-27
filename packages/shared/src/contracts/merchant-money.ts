@@ -72,6 +72,8 @@ export const payoutDestinationSchema = z.object({
   receivers: z.array(z.string()),
   /** تغيرت قبل قليل، فلا يخرج مال قبل هذا الوقت */
   heldUntil: instant.nullable(),
+  /** ما طلبه وينتظر موافقة الإدارة العامة. لا يخرج مال قبلها */
+  waiting: z.object({ method: z.enum(PAYOUT_METHODS), receivers: z.array(z.string()) }).nullable(),
 });
 export type PayoutDestination = z.infer<typeof payoutDestinationSchema>;
 

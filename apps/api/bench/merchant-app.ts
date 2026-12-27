@@ -41,7 +41,14 @@ export async function measureMerchantApp() {
   if (!big) throw new Error("the big merchant has no owner");
   const member: SignedMember = {
     ...{ id: big.id, merchantId: big.merchantId, personId: "", phone: "", fullName: "" },
-    ...{ merchantName: "", branchId: 100, isMerchantActive: true, job: "owner", powers: [] },
+    ...{
+      merchantName: "",
+      branchId: 100,
+      isMerchantActive: true,
+      isHeld: false,
+      job: "owner",
+      powers: [],
+    },
     ...{ allStores: true, storeIds: [], onlyOwn: false },
     ...{ discountPerShipment: 0, discountPerDay: 0 },
   };

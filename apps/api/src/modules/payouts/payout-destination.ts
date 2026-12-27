@@ -1,8 +1,8 @@
 /** إلى من يخرج مال التاجر، ومتى يُسمح بخروجه. ما سجله صاحب الحساب لا يغيّره من يدفع */
 import { formatDateTime, memberCan, type PayoutMethod } from "@dahab/shared";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { merchants } from "../../db/schema/index.ts";
+import { merchants, payeeRequests } from "../../db/schema/index.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 
@@ -12,21 +12,29 @@ export const heldFromNow = () => new Date(Date.now() + HOLD_HOURS * 3_600_000);
 
 type Payee = { merchantId: number };
 
-/** من يستلم، ومتى يُسمح بخروج المال. يقرؤه من لا يرى ملف التاجر كله */
+/** من يستلم، ومتى يُسمح بخروج المال، وما ينتظر الإدارة العامة. يقرؤه من لا يرى ملف التاجر كله */
 export const destinationOf = (tx: Tx, merchantId: number) =>
   elevated(tx, async () => {
-    const { heldUntil, ...rest } = onlyRow(
+    const { heldUntil, ownerHeldAt, ...rest } = onlyRow(
       await tx
         .select({
           method: merchants.payoutMethod,
           receivers: merchants.payoutReceivers,
           heldUntil: merchants.payoutsHeldUntil,
+          ownerHeldAt: merchants.ownerHeldAt,
         })
         .from(merchants)
         .where(eq(merchants.id, merchantId)),
     );
+    const [waiting] = await tx
+      .select({ method: payeeRequests.method, receivers: payeeRequests.receivers })
+      .from(payeeRequests)
+      .where(and(eq(payeeRequests.merchantId, merchantId), isNull(payeeRequests.decidedAt)));
     const isHeld = heldUntil !== null && heldUntil > new Date();
-    return { ...rest, heldUntil: isHeld ? heldUntil.toISOString() : null };
+    return {
+      ...{ ...rest, waiting: waiting ?? null, isOwnerHeld: ownerHeldAt !== null },
+      heldUntil: isHeld ? heldUntil.toISOString() : null,
+    };
   });
 
 /** الموظف يطلب المال لمن سجله صاحب الحساب وبطريقته. صاحب الحساب وحده يطلبه بلا تسجيل */
@@ -54,7 +62,21 @@ export function assertRegistered(receivers: readonly string[], receiverName: str
 
 /** قبل أن يخرج النقد من الصندوق */
 export async function assertMayLeave(tx: Tx, payee: Payee, receiverName?: string): Promise<void> {
-  const { heldUntil, receivers } = await destinationOf(tx, payee.merchantId);
+  const { heldUntil, receivers, waiting, isOwnerHeld } = await destinationOf(tx, payee.merchantId);
+  if (isOwnerHeld) {
+    throw new AppError(
+      409,
+      "owner_held",
+      "أُعيد تفعيل حساب التاجر، فلا يخرج ماله قبل أن توافق عليه الإدارة العامة",
+    );
+  }
+  if (waiting) {
+    throw new AppError(
+      409,
+      "payee_waiting",
+      "غيّر التاجر من يستلم ماله، وننتظر أن تتصل به الإدارة العامة",
+    );
+  }
   if (heldUntil) {
     throw new AppError(
       409,

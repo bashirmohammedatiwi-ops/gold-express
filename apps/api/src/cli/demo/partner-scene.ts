@@ -35,7 +35,12 @@ export async function addPartnerScene(
     return memberFrom(tx, { member: owner, merchant }, PLATFORM.phone);
   });
   const agreed = { pays: "partner", requestsPerMinute: 600, isActive: true } as const;
-  await new PartnersService(db).save(actorFrom(people.admin), member.merchantId, agreed, META);
+  await new PartnersService(db, true).save(
+    actorFrom(people.admin),
+    member.merchantId,
+    agreed,
+    META,
+  );
   const links = new PartnerLinks(db);
   const { name, phone } = asked;
   for (const merchant of [...OPENED, { reference: "SD-1043", name, phone }]) {

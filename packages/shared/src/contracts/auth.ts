@@ -44,6 +44,7 @@ export type Me = z.infer<typeof meSchema>;
 /** كلمة السر مطلوبة لمن دخل سابقاً، حتى لا يربط غيره هاتفه بجهاز تُرك مفتوحاً */
 export const mfaSetupBody = z.object({ password: z.string().max(128).optional() });
 export const mfaSetupSchema = z.object({ secret: z.string(), uri: z.string() });
+export type MfaSetup = z.infer<typeof mfaSetupSchema>;
 export const recoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 
 export const sessionSchema = z.object({

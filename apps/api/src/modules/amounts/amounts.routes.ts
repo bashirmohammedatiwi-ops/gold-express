@@ -3,7 +3,6 @@ import {
   amountCodeBody,
   amountRequestBody,
   approvalCodeSchema,
-  codeSentSchema,
   idParam,
   merchantRulesBody,
   merchantRulesSchema,
@@ -11,6 +10,7 @@ import {
   ownAmountAnswerBody,
   ownAmountAskSchema,
   ownAmountBody,
+  ownerCodeSchema,
   ownShipmentSchema,
   shipmentAmountsSchema,
 } from "@dahab/shared";
@@ -85,7 +85,7 @@ function staffRoutes(app: App, amounts: AmountRequestsService): void {
     "/api/amounts/:id/code",
     {
       onRequest: allow("shipments.follow_up"),
-      schema: { params: idParam, response: { 200: codeSentSchema } },
+      schema: { params: idParam, response: { 200: ownerCodeSchema } },
     },
     async (request) => amounts.sendCode(actorOf(request), request.params.id, metaOf(request)),
   );
