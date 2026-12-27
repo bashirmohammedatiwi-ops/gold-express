@@ -9,6 +9,7 @@ import 'handovers/batch_screen.dart';
 import 'handovers/handover_screen.dart';
 import 'handovers/handovers_screen.dart';
 import 'handovers/work_screen.dart';
+import 'assistant/write_request_screen.dart';
 import 'help/compensation_screen.dart';
 import 'help/complaint_screen.dart';
 import 'help/help_lists.dart';
@@ -185,6 +186,12 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
         path: 'person',
         parentNavigatorKey: over,
         builder: (context, state) => ComplaintScreen(number: state.uri.queryParameters['number']),
+      ),
+      GoRoute(
+        path: 'write',
+        parentNavigatorKey: over,
+        builder: (context, state) =>
+            WriteRequestScreen(number: state.uri.queryParameters['number']),
       ),
       GoRoute(
         path: 'tickets',

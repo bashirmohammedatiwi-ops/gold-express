@@ -64,6 +64,13 @@ class HelpScreen extends ConsumerWidget {
               mark: const Icon(LucideIcons.messageSquareWarning, size: 26),
               onTap: () => context.push('/help/person'),
             ),
+          if (now.mayReport(OwnProblem.other))
+            LineRow(
+              title: 'شيء آخر',
+              note: 'اكتب ما تريد بكلامك',
+              mark: const Icon(LucideIcons.messageCircle, size: 26),
+              onTap: () => context.push('/help/write'),
+            ),
         ]),
         Loaded(
           ref.watch(ticketsProvider),

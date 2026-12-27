@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../assistant/assistant_data.dart';
+import '../assistant/change_card.dart';
 import '../session/me.dart';
 import 'help_data.dart';
 import 'open_sent.dart';
@@ -44,6 +46,7 @@ class TicketScreen extends ConsumerWidget {
             spacing: 14,
             children: [
               _Now(ticket),
+              if (ticket.lines.any((line) => line.kind == OwnTicketLineKind.assistant)) _Card(id),
               AppCard.rows([
                 for (final line in ticket.lines) _Line(line),
                 if (ticket.number case final number? when now.can(MemberPower.shipmentsRead))
@@ -97,6 +100,22 @@ class _Now extends StatelessWidget {
       ],
     );
   }
+}
+
+/// تغيير جهزه المساعد من هذا الطلب، وينتظر تأكيده
+class _Card extends ConsumerWidget {
+  const _Card(this.id);
+  final int id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      switch (ref.watch(ticketCardProvider(id)).value) {
+        final change? when change.state == AssistantChangeState.proposed => ChangeCard(
+          change,
+          onDone: () => ref.invalidate(ticketCardProvider),
+        ),
+        _ => const SizedBox.shrink(),
+      };
 }
 
 class _Line extends StatelessWidget {

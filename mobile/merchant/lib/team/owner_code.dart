@@ -20,29 +20,37 @@ Future<bool> saveWithCode(
   return confirmWithCode(context, ref, why: why, save: save);
 }
 
-/// لما نعرف أنه يحتاج رمزاً دائماً
+/// لما نعرف أنه يحتاج رمزاً دائماً. رمز الشحنة يطلبه موظف، ويصل هاتف صاحب الحساب
 Future<bool> confirmWithCode(
   BuildContext context,
   WidgetRef ref, {
   required String why,
   required Future<void> Function(String code) save,
+  String? shipment,
 }) async {
-  final sent = CodeFrom.fromJson(await ref.read(apiProvider).post('/merchant-app/owner-code'));
+  final path = shipment == null ? 'owner-code' : 'shipments/$shipment/change-code';
+  final sent = CodeFrom.fromJson(await ref.read(apiProvider).post('/merchant-app/$path'));
   if (!context.mounted) return false;
   final isSaved = await showSheet<bool>(
     context,
-    title: 'أكد أنك أنت',
-    child: _CodeForm(why: why, from: sent.from, save: save),
+    title: shipment == null ? 'أكد أنك أنت' : 'رمز صاحب الحساب',
+    child: _CodeForm(why: why, from: sent.from, isMine: shipment == null, save: save),
   );
   return isSaved ?? false;
 }
 
 class _CodeForm extends StatefulWidget {
-  const _CodeForm({required this.why, required this.from, required this.save});
+  const _CodeForm({
+    required this.why,
+    required this.from,
+    required this.isMine,
+    required this.save,
+  });
 
   /// ما الذي يؤكده
   final String why;
   final CodeSource from;
+  final bool isMine;
   final Future<void> Function(String code) save;
 
   @override
@@ -73,7 +81,7 @@ class _CodeFormState extends State<_CodeForm> with Submitting {
     children: [
       Text(
         '${widget.why}. '
-        '${_isFromApp ? 'اكتب الرمز من تطبيق المصادقة.' : 'اكتب الرمز الذي وصل هاتفك الآن.'}',
+        '${_isFromApp ? 'اكتب الرمز من تطبيق المصادقة.' : 'اكتب الرمز الذي وصل ${widget.isMine ? 'هاتفك' : 'هاتف صاحب الحساب'} الآن.'}',
       ),
       CodeField('رمز التأكيد', controller: _code, onFull: _confirm, error: errorOf('code')),
       if (_isFromApp)
