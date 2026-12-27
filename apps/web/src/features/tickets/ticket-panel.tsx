@@ -5,9 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Clock, Phone } from "lucide-react";
 import { useState } from "react";
+import { Beside } from "@/components/beside";
 import { NoteDialog } from "@/components/note-dialog";
 import { PhotoStrip } from "@/components/photo-strip";
-import { Button, ButtonLink, FormError, More, TextArea, WorkPanel } from "@/components/ui";
+import { Button, ButtonLink, FormError, TextArea, WorkPanel } from "@/components/ui";
 import { ReadingNote } from "@/features/assistant/reading-note";
 import { api } from "@/lib/api";
 import { formatMoment } from "@/lib/format";
@@ -78,47 +79,56 @@ export function TicketPanel({
   );
   const rest = others.filter((code) => code !== main);
   return (
-    <WorkPanel
-      actions={
-        (main || takes) && (
-          <>
-            {main && button(main, true)}
-            {takes}
-          </>
-        )
+    <Beside
+      label="التفاصيل وما قيل"
+      details={
+        <>
+          <TicketFacts ticket={ticket} />
+          <TicketEvents events={ticket.events} />
+        </>
       }
-      more={rest.length > 0 && rest.map((code) => button(code, false))}
     >
-      <Heading ticket={ticket} />
-      <p className="text-lg wrap-anywhere sm:text-xl">«{ticket.text}»</p>
-      {reading && <ReadingNote reading={reading} />}
-      <PhotoStrip photos={ticket.photos} />
-      <LastWord ticket={ticket} />
-      {!ticket.closedAt && steps.length > 0 && <AskerPhone id={id} masked={ticket.phone} />}
-      {answers && (
-        <Answer
-          ticket={ticket}
-          suggested={reading?.mayJudge ? reading.reply : null}
-          onDone={() => onDone("أُجيب عنها")}
-        />
+      {(folded) => (
+        <WorkPanel
+          actions={
+            (main || takes) && (
+              <>
+                {main && button(main, true)}
+                {takes}
+              </>
+            )
+          }
+          more={rest.length > 0 && rest.map((code) => button(code, false))}
+        >
+          <Heading ticket={ticket} />
+          <p className="text-lg wrap-anywhere sm:text-xl">«{ticket.text}»</p>
+          {reading && <ReadingNote reading={reading} />}
+          <PhotoStrip photos={ticket.photos} />
+          <LastWord ticket={ticket} />
+          {!ticket.closedAt && steps.length > 0 && <AskerPhone id={id} masked={ticket.phone} />}
+          {answers && (
+            <Answer
+              ticket={ticket}
+              suggested={reading?.mayJudge ? reading.reply : null}
+              onDone={() => onDone("أُجيب عنها")}
+            />
+          )}
+          <FormError error={step.error} />
+          {folded}
+          {asked && (
+            <TicketDialog
+              ticket={ticket}
+              step={asked}
+              onDone={() => {
+                setAsked(undefined);
+                if (asked === "to_case" || asked === "to_follow_up") onDone(LABELS[asked]);
+              }}
+              onClose={() => setAsked(undefined)}
+            />
+          )}
+        </WorkPanel>
       )}
-      <FormError error={step.error} />
-      <More label="التفاصيل وما قيل">
-        <TicketFacts ticket={ticket} />
-        <TicketEvents events={ticket.events} />
-      </More>
-      {asked && (
-        <TicketDialog
-          ticket={ticket}
-          step={asked}
-          onDone={() => {
-            setAsked(undefined);
-            if (asked === "to_case" || asked === "to_follow_up") onDone(LABELS[asked]);
-          }}
-          onClose={() => setAsked(undefined)}
-        />
-      )}
-    </WorkPanel>
+    </Beside>
   );
 }
 

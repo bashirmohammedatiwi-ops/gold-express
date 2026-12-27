@@ -10,17 +10,20 @@ import {
   type TicketView,
 } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import {
+  Badge,
   ButtonLink,
   Dot,
   FilterSelect,
   ListState,
   LoadMore,
+  OpenLink,
   Panel,
-  Row,
-  Rows,
+  Strip,
+  Table,
   Toggle,
 } from "@/components/ui";
 import { useFilters } from "@/lib/filters";
@@ -28,7 +31,7 @@ import { formatNumber } from "@/lib/format";
 import { useMe, useModuleIsOn } from "@/lib/queries";
 import { ticketCountsQuery, ticketsQuery } from "@/lib/work-queries";
 import { OpenTicketButton } from "./open-ticket-dialog";
-import { priorityOf, stateOf, toneOf } from "./ticket-text";
+import { isLate, priorityOf, stateOf, toneOf } from "./ticket-text";
 
 const EMPTY: Record<TicketView, string> = {
   mine: "لا تذكرة عندك الآن.",
@@ -68,14 +71,16 @@ export function TicketList() {
       }
     >
       <div className="flex flex-wrap gap-2.5">
-        {TICKET_VIEW_CODES.map((code) => (
-          <Toggle key={code} pressed={code === view} onChange={() => setFilters({ view: code })}>
-            {TICKET_VIEWS[code]}
-            {code !== "closed" && counts && (
-              <b className="ms-2 tabular-nums">{formatNumber(counts.views[code])}</b>
-            )}
-          </Toggle>
-        ))}
+        <Strip>
+          {TICKET_VIEW_CODES.map((code) => (
+            <Toggle key={code} pressed={code === view} onChange={() => setFilters({ view: code })}>
+              {TICKET_VIEWS[code]}
+              {code !== "closed" && counts && (
+                <b className="ms-2 tabular-nums">{formatNumber(counts.views[code])}</b>
+              )}
+            </Toggle>
+          ))}
+        </Strip>
         <FilterSelect
           label="الموضوع"
           value={topic}
@@ -90,8 +95,8 @@ export function TicketList() {
         </FilterSelect>
         <BranchFilter value={branchId} onChange={(id) => setFilters({ branchId: id })} />
       </div>
-      <Panel className="max-w-4xl">
-        <TicketRows tickets={tickets} />
+      <Panel>
+        {tickets.length > 0 && <TicketTable tickets={tickets} />}
         <ListState query={query} empty={tickets.length === 0} emptyText={EMPTY[view]} />
         <LoadMore query={query} />
       </Panel>
@@ -110,24 +115,36 @@ function summaryOf({ views, late, rated }: TicketCounts): string {
     .join("، ");
 }
 
-const TicketRows = ({ tickets }: { tickets: Ticket[] }) =>
-  tickets.length > 0 && (
-    <Rows>
-      {tickets.map((ticket) => (
-        <Row
-          key={ticket.id}
-          mark={<Dot tone={toneOf(ticket)} />}
-          title={TICKET_TOPICS[ticket.topic].label}
-          detail={[
-            ticket.askerName,
-            ticket.branchName ?? "الإدارة العامة",
-            !ticket.closedAt && (ticket.ownerName ?? "بلا موظف"),
-          ]
-            .filter(Boolean)
-            .join("، ")}
-          aside={[priorityOf(ticket), stateOf(ticket)].filter(Boolean).join("، ")}
-          href={`/tickets/${ticket.id}`}
-        />
-      ))}
-    </Rows>
-  );
+const TicketTable = ({ tickets }: { tickets: Ticket[] }) => (
+  <Table head={["الموضوع", "من", "الفرع", "عند", "الموعد", ""]}>
+    {tickets.map((ticket) => {
+      const { id, topic, askerName, branchName, ownerName, closedAt } = ticket;
+      const { label } = TICKET_TOPICS[topic];
+      const priority = priorityOf(ticket);
+      return (
+        <tr key={id}>
+          <td className="font-semibold">
+            <span className="flex items-center gap-2.5">
+              <Dot tone={toneOf(ticket)} />
+              {label}
+            </span>
+          </td>
+          <td>{askerName}</td>
+          <td>{branchName ?? "الإدارة العامة"}</td>
+          <td>{ownerName ?? (closedAt ? "" : "بلا موظف")}</td>
+          <td className={clsx("whitespace-nowrap", isLate(ticket) && "font-semibold text-bad")}>
+            {stateOf(ticket)}
+            {priority && !closedAt && (
+              <span className="ms-2">
+                <Badge tone="bad">{priority}</Badge>
+              </span>
+            )}
+          </td>
+          <td className="text-end">
+            <OpenLink href={`/tickets/${id}`} label={`${label}، ${askerName}`} />
+          </td>
+        </tr>
+      );
+    })}
+  </Table>
+);

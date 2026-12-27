@@ -20,7 +20,6 @@ test("بلاغ التاجر عن بضاعة تالفة تظهر صوره في ا
   await expect.poll(() => isShown(page.getByRole("dialog").getByRole("img"))).toBe(true);
   await shot(page, "ticket-photo-open");
   await page.getByRole("button", { name: "إغلاق" }).click();
-  await page.getByText("التفاصيل وما قيل").click();
   await page.getByRole("link", { name: /^\d+$/ }).last().click();
   await expect(page).toHaveURL(/\/cases\/\d+$/);
   await expect(page.getByRole("list", { name: "الصور" }).getByRole("img")).toHaveCount(2);

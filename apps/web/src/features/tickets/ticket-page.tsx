@@ -25,7 +25,6 @@ export function TicketPage({ id }: { id: number }) {
   }
   return (
     <Page
-      narrow
       title={TICKET_TOPICS[ticket.topic].label}
       description={`التذكرة ${ticket.id}، ${ticket.branchName ?? "الإدارة العامة"}`}
       back={BACK}

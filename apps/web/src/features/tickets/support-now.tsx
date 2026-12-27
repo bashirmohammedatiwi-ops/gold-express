@@ -20,7 +20,7 @@ export function SupportNow() {
   const left = data ? data.mine - 1 : 0;
   return (
     <Page
-      narrow
+      narrow={!ticket}
       title={ticket ? TICKET_TOPICS[ticket.topic].label : "الدعم الآن"}
       description={
         data &&
