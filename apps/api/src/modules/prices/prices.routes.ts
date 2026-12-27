@@ -71,7 +71,7 @@ export const pricesModule: Module = {
     );
     app.get(
       "/api/prices/template",
-      { onRequest: allow("prices.write") },
+      { onRequest: allow("prices.write"), schema: {} },
       async (_request, reply) => {
         const document = templateDocument(SETUP_FILE_LABELS.prices, setupTemplate("prices"));
         const { bytes } = await renderer.render(document, "xlsx");

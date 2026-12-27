@@ -43,7 +43,7 @@ export const areasModule: Module = {
     );
     app.get(
       "/api/areas/template",
-      { onRequest: allow("prices.write") },
+      { onRequest: allow("prices.write"), schema: {} },
       async (_request, reply) => {
         const document = templateDocument(SETUP_FILE_LABELS.areas, setupTemplate("areas"));
         const { bytes } = await renderer.render(document, "xlsx");
