@@ -6,13 +6,30 @@ import {
   COMPENSATION_VIEWS,
   type Compensation,
 } from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
-import { Dot, type DotTone, ListState, LoadMore, Panel, Row, Rows, Toggle } from "@/components/ui";
+import { PhotoStrip } from "@/components/photo-strip";
+import {
+  ButtonLink,
+  type DotTone,
+  Headline,
+  ListState,
+  LoadMore,
+  Panel,
+  Pick,
+  Picks,
+  Strip,
+  Toggle,
+  WorkColumns,
+} from "@/components/ui";
+import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
-import { compensationsQuery } from "@/lib/work-queries";
+import { useChosen } from "@/lib/use-chosen";
+import { useIsWide } from "@/lib/use-is-wide";
+import { caseQuery, compensationsQuery } from "@/lib/work-queries";
+import { CompensationWork } from "./compensation-work";
 
 const VIEWS = {
   waiting: { label: "تنتظر الموافقة", empty: "لا تعويض ينتظر الموافقة." },
@@ -20,9 +37,10 @@ const VIEWS = {
   done: { label: "انتهت", empty: "لم ينته أي تعويض بعد." },
 };
 
-/** تعويضات التجار من الاقتراح إلى مستحقهم. كل واحد يُقرر من قضيته، وفيها دليله */
+/** تعويضات التجار من الاقتراح إلى مستحقهم. المختار يُقرر بجانب القائمة، وعلى الهاتف في قضيته */
 export function CompensationList() {
-  const [filters, setFilters] = useFilters("view", "branchId");
+  const isWide = useIsWide();
+  const [filters, setFilters] = useFilters("view", "branchId", "id");
   const view = COMPENSATION_VIEWS.find((code) => code === filters.view) ?? "waiting";
   const shown = { view, branchId: filters.branchId };
   const query = useInfiniteQuery({
@@ -30,41 +48,109 @@ export function CompensationList() {
     placeholderData: keepPreviousData,
   });
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const chosen = useChosen(
+    filters.id,
+    JSON.stringify(shown),
+    query.isPlaceholderData ? undefined : items[0]?.caseId,
+  );
+  const list = (
+    <Panel>
+      {items.length > 0 && (
+        <Picks label="التعويضات">
+          {items.map((item) => (
+            <Pick
+              key={item.id}
+              tone={toneOf(item)}
+              title={item.merchantName}
+              detail={`${COMPENSATION_REASONS[item.reason]}، ${item.branchName}، ${stateOf(item)}`}
+              aside={item.amount === null ? "بلا مبلغ" : formatNumber(item.amount)}
+              chosen={isWide && item.caseId === chosen}
+              href={
+                isWide
+                  ? queryString({ ...filters, view, id: item.caseId })
+                  : `/cases/${item.caseId}`
+              }
+            />
+          ))}
+        </Picks>
+      )}
+      <ListState query={query} empty={items.length === 0} emptyText={VIEWS[view].empty} />
+      <LoadMore query={query} />
+    </Panel>
+  );
   return (
-    <Page title="التعويضات" download={{ name: "compensations", filters: shown }}>
+    <Page
+      title="التعويضات"
+      download={{ name: "compensations", filters: shown }}
+      header={
+        query.data && (
+          <Headline
+            value={`${formatNumber(items.length)}${query.hasNextPage ? "+" : ""}`}
+            label={VIEWS[view].label}
+            figures={
+              query.hasNextPage
+                ? []
+                : [{ label: "مجموعها (د.ع)", value: formatNumber(totalOf(items)) }]
+            }
+          />
+        )
+      }
+    >
       <div className="flex flex-wrap gap-2.5">
-        {COMPENSATION_VIEWS.map((code) => (
-          <Toggle key={code} pressed={code === view} onChange={() => setFilters({ view: code })}>
-            {VIEWS[code].label}
-          </Toggle>
-        ))}
-        <BranchFilter value={filters.branchId} onChange={(branchId) => setFilters({ branchId })} />
+        <Strip>
+          {COMPENSATION_VIEWS.map((code) => (
+            <Toggle
+              key={code}
+              pressed={code === view}
+              onChange={() => setFilters({ view: code, id: "" })}
+            >
+              {VIEWS[code].label}
+            </Toggle>
+          ))}
+        </Strip>
+        <BranchFilter
+          value={filters.branchId}
+          onChange={(branchId) => setFilters({ branchId, id: "" })}
+        />
       </div>
-      <Panel className="max-w-4xl">
-        {items.length > 0 && (
-          <Rows>
-            {items.map((item) => (
-              <Row
-                key={item.id}
-                mark={<Dot tone={toneOf(item)} />}
-                title={item.merchantName}
-                detail={`${COMPENSATION_REASONS[item.reason]}، ${item.branchName}، ${stateOf(item)}`}
-                aside={
-                  <b className="tabular-nums">
-                    {item.amount === null ? "بلا مبلغ" : formatNumber(item.amount)}
-                  </b>
-                }
-                href={`/cases/${item.caseId}`}
-              />
-            ))}
-          </Rows>
-        )}
-        <ListState query={query} empty={items.length === 0} emptyText={VIEWS[view].empty} />
-        <LoadMore query={query} />
-      </Panel>
+      {isWide && chosen !== undefined ? (
+        <WorkColumns list={list}>
+          <InItsCase key={chosen} caseId={chosen} />
+        </WorkColumns>
+      ) : (
+        list
+      )}
     </Page>
   );
 }
+
+/** التعويض مع ما كُتب في قضيته وصورها، فلا يُوافق عليه بلا دليله */
+function InItsCase({ caseId }: { caseId: number }) {
+  const query = useQuery(caseQuery(caseId));
+  const { data: item } = query;
+  if (!item) {
+    return (
+      <Panel>
+        <ListState query={query} empty={false} emptyText="" />
+      </Panel>
+    );
+  }
+  return (
+    <>
+      {item.compensations.map((compensation) => (
+        <CompensationWork key={compensation.id} compensation={compensation} />
+      ))}
+      <Panel className="flex flex-col items-start gap-4 bg-sand! p-5">
+        <p className="wrap-anywhere">{item.note}</p>
+        <PhotoStrip photos={item.photos} />
+        <ButtonLink href={`/cases/${caseId}`}>افتح القضية وأدلتها</ButtonLink>
+      </Panel>
+    </>
+  );
+}
+
+const totalOf = (items: Compensation[]): number =>
+  items.reduce((sum, { amount }) => sum + (amount ?? 0), 0);
 
 function toneOf({ status }: Compensation): DotTone {
   if (status === "paid") return "good";

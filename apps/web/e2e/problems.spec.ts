@@ -22,6 +22,8 @@ test("قضية: سؤال المندوب يوقف مهلتها، وجوابه ي�
   await openAsSupport(page, "/");
   await openSection(page, "المشاكل");
   await page.getByRole("link", { name: /زبون دفع أكثر من المبلغ/ }).click();
+  await page.getByRole("link", { name: /^القضية \d+ وحدها/ }).click();
+  await page.waitForURL(/\/cases\/\d+$/);
   await expect(page.getByText(/^باقي/)).toBeVisible();
   await shot(page, "case-open");
 
@@ -42,7 +44,6 @@ test("قضية: سؤال المندوب يوقف مهلتها، وجوابه ي�
   await dialog(page).getByLabel("ماذا فعلنا؟").fill("عاد الفرق للزبون وأكده بالهاتف");
   await dialog(page).getByRole("button", { name: "أغلقها" }).click();
   await expect(page.getByText(/^حُلّت/)).toBeVisible();
-  await page.getByText("الأدلة وما حدث").click();
   await expect(page.getByRole("list", { name: "ما حدث" })).toContainText("كم قبض من الزبون");
 });
 
@@ -68,6 +69,8 @@ test("تعويض: يوافق المدير، ويقبل التاجر، فيدخل
   await dialog(manager).getByRole("button", { name: "أؤكد" }).click();
   await expect(manager.getByText("ينتظر جواب التاجر")).toBeVisible();
 
+  await manager.getByRole("link", { name: "افتح القضية وأدلتها" }).click();
+  await manager.waitForURL(/\/cases\/\d+$/);
   await openAsSupport(page, new URL(manager.url()).pathname);
   await expect(page.getByRole("button", { name: /^وافق/ })).toHaveCount(0);
   await page.getByRole("button", { name: "قبل التاجر" }).click();
