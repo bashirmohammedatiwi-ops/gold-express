@@ -14,7 +14,7 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   const his = "07715550173";
   await owner.tap("أضف موظفاً");
   await owner.write("الاسم", "هدى كريم");
-  await owner.write("هاتفه", his);
+  await owner.write("الهاتف", his);
   await owner.tap("التالي");
   await owner.shot("add-job");
   await owner.tap(/^محاسب/);
@@ -42,6 +42,11 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   await owner.tap(/^سجل العمل/);
   await owner.shot("member-log");
   await owner.back();
+  await owner.tap("غيّر العمل");
+  await owner.tap(/^مطّلع/);
+  await owner.shot("member-new-job");
+  await owner.tap("غيّر العمل");
+  await expect(owner.page.getByRole("heading", { name: /مطّلع/ })).toBeVisible();
   await owner.tap("أوقف هدى الآن");
   await owner.sees("أعد هدى للعمل");
   await employee.page.reload();
@@ -58,7 +63,7 @@ test("مدير المتجر يضيف لمتجره أعمال الشحنات فق
   await expect(manager.page.getByRole("button", { name: "تنزيل" })).toHaveCount(0);
   await manager.tap("أضف موظفاً");
   await manager.write("الاسم", "حيدر علي");
-  await manager.write("هاتفه", "07715550174");
+  await manager.write("الهاتف", "07715550174");
   await manager.tap("التالي");
   await manager.sees("مطّلع");
   await expect(manager.page.getByText("محاسب")).toHaveCount(0);

@@ -109,25 +109,31 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
     showToast(context, said);
   }
 
-  void _pickJob() => showSheet<void>(
-    context,
-    title: 'ما عمل $_first؟',
-    child: JobChoice(
-      jobs: widget.team.jobs,
-      chosen: _member.job,
-      onChoose: (job) {
-        Navigator.pop(context);
-        if (job == _member.job) return;
-        // الصلاحيات والحدود تعود إلى أصل العمل الجديد
-        final stores = _member.allStores ? widget.team.stores : _member.stores;
-        _change(
-          workBody(job: job, storeIds: stores.map((store) => store.id)),
-          why: 'يصير $_first: ${job.label}',
-          said: 'صار $_first: ${job.label}',
-        );
-      },
-    ),
-  );
+  Future<void> _pickJob() async {
+    final job = await showSheet<MemberJob>(
+      context,
+      title: 'ما عمل $_first؟',
+      child: JobChoice(
+        jobs: widget.team.jobs,
+        chosen: _member.job,
+        onChoose: (job) => Navigator.pop(context, job),
+      ),
+    );
+    if (job == null || job == _member.job || !mounted) return;
+    final isSure = await showSheet<bool>(
+      context,
+      title: 'يصير $_first: ${job.label}',
+      child: _NewJob(job),
+    );
+    if (isSure != true) return;
+    // الصلاحيات والحدود تعود إلى أصل العمل الجديد
+    final stores = _member.allStores ? widget.team.stores : _member.stores;
+    await _change(
+      workBody(job: job, storeIds: stores.map((store) => store.id)),
+      why: 'يصير $_first: ${job.label}',
+      said: 'صار $_first: ${job.label}',
+    );
+  }
 
   void _pickStores() => showSheet<void>(
     context,
@@ -269,6 +275,26 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
           }, why: 'ترفع حد $_first'),
         ),
       ],
+    ],
+  );
+}
+
+/// ما يفتحه العمل الجديد وما يغلقه، قبل أن يُحفظ
+class _NewJob extends StatelessWidget {
+  const _NewJob(this.job);
+  final MemberJob job;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 14,
+    children: [
+      CanAndCannot.of(job),
+      Text(
+        'ما فتحته أو أغلقته بنفسك من قبل يعود إلى أصل هذا العمل.',
+        style: Texts.small.copyWith(color: context.palette.muted),
+      ),
+      AppButton('غيّر العمل', onPressed: () => Navigator.pop(context, true)),
     ],
   );
 }

@@ -60,7 +60,7 @@ test("من الكلمة المؤقتة حتى موافقة الإدارة، ثم
   await owner.tap(/فريقي/);
   await owner.tap("أضف موظفاً");
   await owner.write("الاسم", "هدى كريم");
-  await owner.write("هاتفه", "07715550181");
+  await owner.write("الهاتف", "07715550181");
   await owner.tap("التالي");
   await owner.tap(/^إدخال الطلبات/);
   await owner.tap("أضف هدى");

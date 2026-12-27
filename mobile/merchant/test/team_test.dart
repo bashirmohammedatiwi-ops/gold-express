@@ -1,3 +1,4 @@
+import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -116,6 +117,23 @@ void main() {
     });
     await tap(tester, 'أوقف كرار الآن');
     expect(find.text('أعد كرار للعمل'), findsOneWidget);
+  });
+
+  testWidgets('تغيير العمل يعرض ما يفتحه وما يغلقه، ولا يُحفظ قبل الموافقة', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /team': (_) => team([member()]),
+      'PUT /team/5': (_) => {'ok': true},
+    });
+    await openTeam(tester, server);
+    await tap(tester, 'كرار عادل');
+    await tap(tester, 'غيّر العمل');
+    await tap(tester, MemberJob.packing.label);
+    expect(find.text('${MemberJob.packing.can}.'), findsOneWidget);
+    expect(server.allTo('PUT /team/5'), isEmpty);
+    await tester.tap(find.widgetWithText(AppButton, 'غيّر العمل'));
+    await tester.pumpAndSettle();
+    expect(server.lastTo('PUT /team/5'), containsPair('job', 'packing'));
   });
 
   testWidgets('مدير المتجر لا يرى السجل ولا يفتح من لا يديره', (tester) async {
