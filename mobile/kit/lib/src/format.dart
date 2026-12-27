@@ -69,7 +69,13 @@ String countParcels(int count) => switch (count) {
 /// الاسم وحده بجانب رقم كبير
 String parcelsWord(int count) => (count % 100) >= 3 && (count % 100) <= 10 ? 'شحنات' : 'شحنة';
 
-String firstName(String fullName) => fullName.trim().split(RegExp(r'\s+')).first;
+/// «علي»، و«أبو ليث» و«عبد الله» كما يُنادى صاحبهما
+String firstName(String fullName) {
+  final words = fullName.trim().split(RegExp(r'\s+'));
+  return words.take(_startsTwo.contains(words.first) ? 2 : 1).join(' ');
+}
+
+const _startsTwo = {'أبو', 'ابو', 'أم', 'ام', 'عبد'};
 
 /// للبحث: الهمزات والتاء المربوطة والتشكيل لا تفرق بين اسمين
 String foldArabic(String text) => text

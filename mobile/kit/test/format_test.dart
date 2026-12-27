@@ -49,4 +49,11 @@ void main() {
       expect(typed.selection.end, 4);
     });
   });
+
+  test('الاسم الأول كما يُنادى صاحبه', () {
+    expect(firstName('زينب فاضل'), 'زينب');
+    expect(firstName('أبو ليث الجبوري'), 'أبو ليث');
+    expect(firstName('عبد الله حسن'), 'عبد الله');
+    expect(firstName('أبو'), 'أبو');
+  });
 }
