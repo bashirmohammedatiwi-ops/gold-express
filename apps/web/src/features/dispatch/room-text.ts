@@ -1,7 +1,7 @@
 import type { DispatchArea } from "@dahab/shared";
 import { formatNumber } from "@/lib/format";
 
-type Candidate = DispatchArea["candidates"][number];
+export type Candidate = DispatchArea["candidates"][number];
 
 /** يأخذ بلا قرار: تتسع له حمولته ونقده */
 export const hasRoom = ({ room, cashFull }: Candidate): boolean => room > 0 && !cashFull;
