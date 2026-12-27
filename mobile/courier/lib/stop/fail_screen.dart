@@ -4,39 +4,25 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/stop_rows.dart';
-import '../day/work_day.dart';
+import 'choice_tiles.dart';
 import 'fail_group.dart';
 import 'record.dart';
 
-/// ستة مربعات: أولها يُسأل بعده، والعنوان الخطأ يُسجل، والسعر والتلف لهما شاشتهما
-class FailScreen extends ConsumerStatefulWidget {
+/// ستة مربعات: أربعة يُسأل بعدها، والسعر والتلف لهما شاشتهما. الاختيار هنا لا يسجل شيئاً
+class FailScreen extends ConsumerWidget {
   const FailScreen(this.number, {super.key});
   final String number;
 
   @override
-  ConsumerState<FailScreen> createState() => _FailScreenState();
-}
-
-class _FailScreenState extends ConsumerState<FailScreen> with Recording {
-  void _open(String path) => context.go('/day/${widget.number}/$path');
-
-  @override
-  Widget build(BuildContext context) => OfStop(
-    widget.number,
+  Widget build(BuildContext context, WidgetRef ref) => OfStop(
+    number,
     builder: (context, day, stop) => AppScreen(
       title: 'لماذا لم تُسلَّم؟',
       subtitle: '${stop.name}، ${moneyText(stop.amount)}',
       onBack: () => backToStop(context, ref, stop.number),
       fills: true,
       children: [
-        for (final pair in _tiles(stop))
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
-              children: [for (final tile in pair) Expanded(child: tile)],
-            ),
-          ),
+        ...choiceTiles(_tiles(context)),
         Text(
           'لم تزر العنوان؟ ارجع. الذي لم تصله يظهر وحده في الإقفال.',
           style: Texts.body.copyWith(color: context.palette.muted),
@@ -45,33 +31,17 @@ class _FailScreenState extends ConsumerState<FailScreen> with Recording {
     ),
   );
 
-  List<List<Widget>> _tiles(WorkStop stop) {
-    Widget group(FailGroup group, String label, IconData icon, Tone tone) =>
-        ChoiceTile(label, icon: icon, tone: tone, onTap: () => _open('fail/${group.path}'));
+  List<Widget> _tiles(BuildContext context) {
+    ChoiceTile tile(String label, String path, IconData icon, [Tone tone = Tone.neutral]) =>
+        ChoiceTile(label, icon: icon, tone: tone, onTap: () => context.go('/day/$number/$path'));
+    String of(FailGroup group) => 'fail/${group.path}';
     return [
-      [
-        group(FailGroup.noAnswer, 'لا يرد أو غير موجود', LucideIcons.phoneMissed, Tone.warn),
-        group(FailGroup.date, 'يريد موعداً', LucideIcons.calendarClock, Tone.neutral),
-      ],
-      [
-        group(FailGroup.refuses, 'لا يريدها', LucideIcons.circleX, Tone.bad),
-        ChoiceTile(
-          'العنوان خطأ',
-          icon: LucideIcons.mapPinOff,
-          tone: Tone.warn,
-          onTap: () =>
-              record(stop, CourierResult.failAttempt, reason: FailureReason.addressProblem),
-        ),
-      ],
-      [
-        ChoiceTile('السعر مختلف', icon: LucideIcons.badgePercent, onTap: () => _open('amount')),
-        ChoiceTile(
-          'فيها مشكلة',
-          icon: LucideIcons.packageX,
-          tone: Tone.bad,
-          onTap: () => _open('flaw'),
-        ),
-      ],
+      tile('لا يرد أو غير موجود', of(FailGroup.noAnswer), LucideIcons.phoneMissed, Tone.warn),
+      tile('يريد موعداً', of(FailGroup.date), LucideIcons.calendarClock),
+      tile('لا يريدها', of(FailGroup.refuses), LucideIcons.circleX, Tone.bad),
+      tile('العنوان خطأ', of(FailGroup.address), LucideIcons.mapPinOff, Tone.warn),
+      tile('السعر مختلف', 'amount', LucideIcons.badgePercent),
+      tile('فيها مشكلة', 'flaw', LucideIcons.packageX, Tone.bad),
     ];
   }
 }

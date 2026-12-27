@@ -121,8 +121,12 @@ void main() {
     expect(buzzes, hasLength(1));
     await tester.tap(find.text('افتحه'));
     await tester.pumpAndSettle();
-    await press(tester, 'تعذر');
+    // لا يعمل على القديم قبل أن يجيب
+    expect(find.text('خذ من الزبون'), findsNothing);
+    await press(tester, 'تعذر عليّ');
     await press(tester, 'الشحنة ليست معي');
+    expect(phone.countTo('POST /changes/7/answer'), 0);
+    await press(tester, 'أرسل للمتابعة');
     expect(phone.lastTo('POST /changes/7/answer')['trouble'], 'not_with_me');
     expect(find.text('افتحه'), findsNothing);
   });
@@ -142,7 +146,14 @@ void main() {
     expect(phone.results.single, containsPair('knownAt', '2026-12-26T07:00:00.000Z'));
     expect(find.text('تراجع'), findsNothing);
     expect(find.text('سلّمت 1، ولم تُسلَّم 0'), findsOneWidget);
+    // الزبون يرى الشاشة: لا يظهر نقده إلا بضغطة، ثم يختفي وحده
+    expect(find.text('50,000'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('معك نقداً'));
+    await tester.pump();
     expect(find.text('50,000'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('50,000'), findsNothing);
   });
 
   testWidgets('مع كل نتيجة مكانها، ومن أغلق الموقع يسجل ويعرف ما ينقصه', (tester) async {
@@ -273,6 +284,43 @@ void main() {
     expect(phone.lastTo('POST /shipments/DX-1/amounts'), containsPair('amount', 45000));
     expect(find.text('ننتظر رد أزياء ليان'), findsOneWidget);
     expect(find.text('مروة كريم'), findsOneWidget);
+  });
+
+  testWidgets('سعر آخر بلوحة الأرقام: أول رقم يبدأ مبلغاً جديداً، ولا يُرسل ما ليس أقل', (
+    tester,
+  ) async {
+    final phone = await openDay(
+      tester,
+      day(two),
+      answers: {'POST /shipments/DX-1/amounts': (_) => <String, Object?>{}},
+    );
+    await press(tester, 'لم تُسلَّم');
+    await press(tester, 'السعر مختلف');
+    await press(tester, 'رفض الأجرة');
+    expect(find.text('45,000'), findsOneWidget);
+    await press(tester, '6');
+    await press(tester, '0');
+    await press(tester, '000');
+    expect(find.text('اكتب أقل من 50,000'), findsOneWidget);
+    await press(tester, 'أرسل للتاجر وأكمل غيرها');
+    expect(phone.countTo('POST /shipments/DX-1/amounts'), 0);
+    await tester.tap(find.bySemanticsLabel('امسح رقماً'));
+    await tester.pumpAndSettle();
+    await press(tester, 'أرسل للتاجر وأكمل غيرها');
+    expect(phone.lastTo('POST /shipments/DX-1/amounts'), containsPair('amount', 6000));
+  });
+
+  testWidgets('العنوان: يختار ما فيه، والضغطة الأولى لا تسجل', (tester) async {
+    final phone = await openDay(tester, day(two));
+    await press(tester, 'لم تُسلَّم');
+    await press(tester, 'العنوان خطأ');
+    await passUndoTime(tester);
+    expect(phone.results, isEmpty);
+    await press(tester, 'العنوان ناقص');
+    await press(tester, 'سجّلها، والتالي');
+    await passUndoTime(tester);
+    expect(phone.results.single, containsPair('reason', 'address_problem'));
+    expect(phone.results.single, containsPair('note', 'العنوان ناقص'));
   });
 
   testWidgets('بلا إنترنت: يأخذ رمز الموافقة من الفرع، فيقبض المبلغ الجديد ويرسل الرمز معه', (

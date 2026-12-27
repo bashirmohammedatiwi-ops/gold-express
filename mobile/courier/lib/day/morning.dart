@@ -67,7 +67,14 @@ class _MorningState extends ConsumerState<Morning> with Submitting {
             ],
       children: [
         if (_isWrong) _WrongCount(_server),
-        for (final stop in changed) ChangeCard(stop),
+        for (final stop in changed)
+          ChangeCard(
+            stop,
+            children: [
+              for (final change in stop.stop.changes.take(1))
+                ChangeAnswer(change, key: ValueKey(change.id)),
+            ],
+          ),
         if (_count == 0)
           const AppCard(children: [Text('لا شحنات لك الآن. تظهر هنا بعد أن يمسحها المخزن باسمك.')])
         else

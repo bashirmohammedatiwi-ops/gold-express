@@ -86,45 +86,74 @@ class _FlawScreenState extends ConsumerState<FlawScreen> with Recording {
               ),
           ],
         ),
-        AppCard(
-          spacing: 14,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                for (final shot in _reason.shots)
-                  _Shot(shot, photo: _taken[shot], onTap: () => _take(shot)),
-              ],
-            ),
-            AppField(
-              'ماذا رأيت؟ (اختياري)',
-              controller: _seen,
-              lines: 2,
-              hint: 'مثال: العلبة مفتوحة، والكوب مكسور',
-            ),
+            for (final shot in _reason.shots)
+              Expanded(
+                child: _Shot(
+                  shot,
+                  photo: _taken[shot],
+                  isNext: shot == _next,
+                  onTap: () => _take(shot),
+                ),
+              ),
           ],
+        ),
+        AppField(
+          'ماذا رأيت؟ (اختياري)',
+          controller: _seen,
+          lines: 3,
+          hint: 'مثال: العلبة مفتوحة، والكوب مكسور',
         ),
       ],
     ),
   );
 }
 
+/// مكان صورة بعرض ثلثها. التي ينتظرها الآن ذهبية
 class _Shot extends StatelessWidget {
-  const _Shot(this.shot, {required this.photo, required this.onTap});
+  const _Shot(this.shot, {required this.photo, required this.isNext, required this.onTap});
   final FlawShot shot;
   final TakenPhoto? photo;
+  final bool isNext;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Column(
-    spacing: 6,
-    children: [
-      PhotoTile(
-        photo == null ? const AsyncLoading() : AsyncData(photo!.bytes),
-        label: shot.label,
-        onTap: onTap,
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      button: true,
+      image: photo != null,
+      label: photo == null ? shot.label : '${shot.label}، صُوّرت',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Column(
+        spacing: 6,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: Material(
+              color: isNext ? palette.goldWash : palette.wash,
+              borderRadius: context.shape.control,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: switch (photo) {
+                  final photo? => Image.memory(photo.bytes, fit: BoxFit.cover),
+                  null => Icon(
+                    LucideIcons.camera,
+                    size: 26,
+                    color: isNext ? palette.goldText : palette.muted,
+                  ),
+                },
+              ),
+            ),
+          ),
+          Text(shot.label, textAlign: TextAlign.center, style: Texts.body),
+        ],
       ),
-      ExcludeSemantics(child: Text(shot.label, style: Texts.small)),
-    ],
-  );
+    );
+  }
 }

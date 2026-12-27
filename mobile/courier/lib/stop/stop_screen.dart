@@ -66,66 +66,71 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
   Widget build(BuildContext context) => OfStop(
     widget.number,
     builder: (context, day, stop) {
-      final isFree = !stop.isChanged;
-      final isOpen = stop.state == StopState.toVisit;
       final proofing = ref.watch(proofingProvider(stop.number));
       final missing = proofing.missing(stop.stop.proof.need, stop.stop.proof.code);
-      final next = day.nextAfter(stop.area, except: stop.number);
       return AppScreen(
         title: day.leftOfAll,
         subtitle: day.soFar,
         isBlue: true,
         onBack: widget.isCurrent ? null : () => context.go('/day/road'),
         actions: [
+          CashPeek(day.cash),
           HeaderAction(LucideIcons.listOrdered, 'درب اليوم', () => context.go('/day/road')),
-          CashAction(day.cash),
         ],
         below: Trail(done: day.visited, total: day.total),
         onRefresh: ref.read(daySyncProvider.notifier).now,
-        footer: stop.mayDeliver ? _actions(stop, proofing, missing) : const [],
+        footer: stop.isChanged
+            ? [ChangeAnswer(stop.stop.changes.first, key: ValueKey(stop.stop.changes.first.id))]
+            : stop.mayDeliver
+            ? _actions(stop, proofing, missing)
+            : const [],
         children: [
           if (widget.isCurrent) WaitingCards(day, isFolded: true),
-          if (!isOpen) _WhyNotOpen(stop),
-          if (stop.isChanged) ChangeCard(stop),
-          if (stop.heard case final heard? when heard.back == null && isFree)
-            Notice('وافق التاجر على ${formatNumber(heard.amount)}', tone: Tone.good),
-          if (stop.back case final back? when stop.mayDeliver && isFree) BackCard(stop, back),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              StopTicket(
-                stop,
-                maxVisits: day.server.maxVisits,
-                order: widget.isCurrent ? day.visited + 1 : null,
-              ),
-              if (widget.isCurrent && next != null)
-                NextUnder(next, onOpen: () => context.go('/day/road')),
-            ],
-          ),
-          if (proofing.photo case final photo?)
-            _Taken(photo, onRetake: ref.read(proofingProvider(stop.number).notifier).take),
-          if (stop.stop.proof.need != ProofNeed.none &&
-              missing == Missing.nothing &&
-              (proofing.code ?? stop.stop.proof.code) != null)
-            const Notice('الرمز صحيح', tone: Tone.good),
-          if (stop.mayDeliver && isFree && missing != Missing.nothing)
-            ProofCard(
-              stop.number,
-              missing: missing,
-              branchPhone: day.server.branchPhone,
-              onGiveUp: () => _giveUp(stop),
-            ),
+          if (stop.state != StopState.toVisit) _WhyNotOpen(stop),
+          // لا يعمل على القديم: الجديد وحده أمامه حتى يجيب
+          if (stop.isChanged) ChangeCard(stop) else ..._atDoor(day, stop, proofing, missing),
         ],
       );
     },
   );
 
+  List<Widget> _atDoor(WorkDay day, WorkStop stop, Proofing proofing, Missing missing) {
+    final next = widget.isCurrent ? day.nextAfter(stop.area, except: stop.number) : null;
+    final hasCode = (proofing.code ?? stop.stop.proof.code) != null;
+    return [
+      if (stop.back case final back? when stop.mayDeliver) BackCard(stop, back),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StopTicket(
+            stop,
+            maxVisits: day.server.maxVisits,
+            order: widget.isCurrent ? day.visited + 1 : null,
+            proof: [
+              if (proofing.photo case final photo?)
+                _Taken(photo, onRetake: ref.read(proofingProvider(stop.number).notifier).take),
+              if (stop.stop.proof.need != ProofNeed.none && missing == Missing.nothing && hasCode)
+                const Notice('الرمز صحيح', tone: Tone.good),
+              if (stop.mayDeliver && missing != Missing.nothing)
+                ProofCard(
+                  stop.number,
+                  missing: missing,
+                  branchPhone: day.server.branchPhone,
+                  onGiveUp: () => _giveUp(stop),
+                ),
+            ],
+          ),
+          if (next != null) NextUnder(next, onOpen: () => context.go('/day/road')),
+        ],
+      ),
+    ];
+  }
+
   List<Widget> _actions(WorkStop stop, Proofing proofing, Missing missing) {
     final amount = stop.amount;
-    final isFree = !stop.isChanged;
     final wantsPhoto = missing == Missing.codeOrPhoto || missing == Missing.photoToo;
     return [
-      if (wantsPhoto && isFree)
+      if (wantsPhoto)
         AppButton(
           'صوّر التسليم أولاً',
           kind: ButtonKind.gold,
@@ -135,10 +140,8 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
       else
         SlideToConfirm(
           amount == 0 ? 'سلّمتها، بلا نقد' : 'استلمت ${formatNumber(amount)}',
-          lockedBy: isFree ? 'اكتب الرمز أولاً' : 'أجب عن التغيير أولاً',
-          onConfirmed: isFree && missing == Missing.nothing
-              ? () => _deliver(stop, proofing.photo)
-              : null,
+          lockedBy: 'اكتب الرمز أولاً',
+          onConfirmed: missing == Missing.nothing ? () => _deliver(stop, proofing.photo) : null,
         ),
       Row(
         spacing: 10,
@@ -148,15 +151,18 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
               child: AppButton(
                 'لم تُسلَّم',
                 kind: ButtonKind.plain,
-                onPressed: isFree ? () => _open('fail') : null,
+                onPressed: () => _open('fail'),
               ),
             ),
           Expanded(
-            child: AppButton(
-              'شيء مختلف',
-              kind: ButtonKind.plain,
-              onPressed: isFree ? () => _open('different') : null,
-            ),
+            // «شيء مختلف» يعود عندما يصح الرمز. قبله يحتاج من لم يصله إلى من يساعده
+            child: missing == Missing.code && proofing.step != CodeStep.start
+                ? CodeHelp(stop.number, onGiveUp: () => _giveUp(stop))
+                : AppButton(
+                    'شيء مختلف',
+                    kind: ButtonKind.plain,
+                    onPressed: () => _open('different'),
+                  ),
           ),
         ],
       ),
@@ -170,16 +176,14 @@ class _Taken extends StatelessWidget {
   final VoidCallback onRetake;
 
   @override
-  Widget build(BuildContext context) => AppCard(
+  Widget build(BuildContext context) => Row(
+    spacing: 14,
     children: [
-      Row(
-        spacing: 14,
-        children: [
-          PhotoTile(AsyncData(photo.bytes), label: 'صورة التسليم'),
-          const Expanded(child: Text('صورة التسليم', style: Texts.strong)),
-          AppButton('أعدها', kind: ButtonKind.quiet, isSmall: true, onPressed: onRetake),
-        ],
+      PhotoTile(AsyncData(photo.bytes), label: 'صورة التسليم'),
+      Expanded(
+        child: Text('الصورة جاهزة', style: Texts.strong.copyWith(color: context.palette.good)),
       ),
+      AppButton('أعدها', kind: ButtonKind.quiet, isSmall: true, onPressed: onRetake),
     ],
   );
 }

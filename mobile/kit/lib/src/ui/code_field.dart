@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'field.dart';
 import 'theme.dart';
 
-/// رمز من ستة أرقام، كل رقم في مربع. تحته حقل واحد حقيقي: يُلصق فيه، ويملؤه الهاتف من الرسالة،
+/// رمز كل رقم منه في مربع. تحته حقل واحد حقيقي: يُلصق فيه، ويملؤه الهاتف من الرسالة،
 /// ويقرؤه قارئ الشاشة. ويُرسل وحده عند الرقم الأخير
 class CodeField extends StatefulWidget {
   const CodeField(
@@ -11,13 +11,14 @@ class CodeField extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onFull,
+    this.digits = 6,
     this.error,
   });
-  static const digits = 6;
 
   final String label;
   final TextEditingController controller;
   final VoidCallback onFull;
+  final int digits;
   final String? error;
 
   @override
@@ -60,7 +61,7 @@ class _CodeFieldState extends State<CodeField> {
                 child: Row(
                   spacing: 8,
                   children: [
-                    for (var at = 0; at < CodeField.digits; at++)
+                    for (var at = 0; at < widget.digits; at++)
                       Expanded(
                         child: _Box(
                           widget.controller.text.characters.elementAtOrNull(at),
@@ -96,12 +97,12 @@ class _CodeFieldState extends State<CodeField> {
     showCursor: false,
     keyboardType: TextInputType.number,
     autofillHints: const [AutofillHints.oneTimeCode],
-    inputFormatters: const [DigitsOnly(CodeField.digits)],
+    inputFormatters: [DigitsOnly(widget.digits)],
     textDirection: TextDirection.ltr,
     style: const TextStyle(color: Colors.transparent),
     decoration: const InputDecoration(border: InputBorder.none),
     onChanged: (code) {
-      if (code.length == CodeField.digits) widget.onFull();
+      if (code.length == widget.digits) widget.onFull();
     },
   );
 }

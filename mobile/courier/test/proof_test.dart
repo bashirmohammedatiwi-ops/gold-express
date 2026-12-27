@@ -104,7 +104,7 @@ void main() {
     expect(find.text('قيمتها عالية، فلا تُسلَّم بلا رمز الزبون'), findsOneWidget);
     expect(isLocked(tester, 'استلمت 1,200,000'), true);
     await press(tester, 'أرسل الرمز إلى هاتفه');
-    expect(find.text('أُرسل إلى الرقم الذي آخره 67'), findsOneWidget);
+    expect(find.text('اكتب الرمز الذي وصل هاتفه المنتهي بـ67'), findsOneWidget);
     // ينزلق الحقل إلى الظهور وحده، فوق أزرار الأسفل
     final field = tester.getRect(find.byType(EditableText));
     expect(field.bottom, lessThan(tester.getRect(find.byType(SlideToConfirm)).top));
@@ -122,13 +122,13 @@ void main() {
   testWidgets('لم يصل الرمز: مرة ثانية، ثم المتابعة، ثم صاحب المتجر، ثم تعود معه', (tester) async {
     final phone = await atDoor(tester, _needs('code'));
     await press(tester, 'أرسل الرمز إلى هاتفه');
-    await press(tester, 'لم يصل؟ أرسله مرة ثانية');
+    await press(tester, 'لم يصل الرمز');
     expect(phone.countTo(_code), 2);
-    await press(tester, 'ما زال لم يصل، أخبر المتابعة');
+    await press(tester, 'أخبر المتابعة');
     expect(phone.countTo('$_code/help'), 1);
-    await press(tester, 'هاتفه مغلق، اطلب موافقة التاجر');
+    await press(tester, 'هاتفه مغلق');
     expect(phone.lastTo(_code), {'to': 'owner'});
-    await press(tester, 'لم ينجح شيء، أعيدها');
+    await press(tester, 'أعيدها');
     await passUndoTime(tester);
     expect(phone.results.single, containsPair('reason', 'no_code'));
     expect(phone.results.single, containsPair('result', 'fail_attempt'));

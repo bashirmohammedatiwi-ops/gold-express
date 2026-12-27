@@ -2,29 +2,36 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
-/// أقسام قائمة، في الرأس الأزرق. واحد منها مفتوح، أو لا شيء أثناء البحث
+/// واحد من قليل، على الأزرق: أقسام قائمة في الرأس، أو سبب. لا شيء مختار أثناء البحث
 class HeaderChoice<T> extends StatelessWidget {
   const HeaderChoice({
     super.key,
     required this.options,
     required this.chosen,
     required this.onChoose,
+    this.wraps = false,
   });
   final List<(T, String)> options;
   final T? chosen;
   final ValueChanged<T> onChoose;
 
+  /// كلها ظاهرة في أسطر، لما لا بد أن يختار منه
+  final bool wraps;
+
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      spacing: 8,
-      children: [
-        for (final (option, label) in options)
-          _Chip(label, isChosen: option == chosen, onTap: () => onChoose(option)),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final chips = [
+      for (final (option, label) in options)
+        _Chip(label, isChosen: option == chosen, onTap: () => onChoose(option)),
+    ];
+    if (wraps) {
+      return Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: chips);
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(spacing: 8, children: chips),
+    );
+  }
 }
 
 class _Chip extends StatelessWidget {

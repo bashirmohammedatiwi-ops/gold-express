@@ -53,37 +53,40 @@ List<Widget> _cardsOf(WorkDay day) => [
   for (final photo in day.refusedPhotos) _RefusedPhoto(photo),
   for (final stop in day.toVisit)
     if (stop.isChanged)
-      _StopCard(
+      _StopBar(
         stop,
+        icon: LucideIcons.pencil,
+        isForHim: true,
         title: 'تغيّر ${stop.stop.changes.map((change) => change.kind.label).join(' و')}',
         note: '${stop.name}، ${stop.area}. افتحها وأجب قبل انتهاء الوقت',
         dueAt: stop.stop.changes.first.dueAt,
       ),
   for (final stop in day.toVisit)
     if (stop.stop.askedAmount case final asked? when !stop.isChanged && stop.heard == null)
-      _amountCard(stop, asked),
+      _amountBar(stop, asked),
 ];
 
-Widget _amountCard(WorkStop stop, CourierStopAskedAmount asked) {
+Widget _amountBar(WorkStop stop, CourierStopAskedAmount asked) {
   final shop = stop.stop.merchantName;
   final before = formatNumber(stop.stop.codAmount);
-  final (title, tone) = switch (asked.status) {
-    AmountStatus.waiting => ('ننتظر رد $shop', CardTone.waiting),
-    AmountStatus.approved => ('وافق $shop: استلم $before', CardTone.good),
-    AmountStatus.expired => ('لم يرد $shop: يبقى $before', CardTone.plain),
-    _ => ('رفض $shop: يبقى $before', CardTone.plain),
+  final (title, icon) = switch (asked.status) {
+    AmountStatus.waiting => ('ننتظر رد $shop', LucideIcons.hourglass),
+    AmountStatus.approved => ('وافق $shop: استلم $before', LucideIcons.check),
+    AmountStatus.expired => ('لم يرد $shop: يبقى $before', LucideIcons.hourglass),
+    _ => ('رفض $shop: يبقى $before', LucideIcons.x),
   };
   final isWaiting = asked.status == AmountStatus.waiting;
   final wish = asked.amount == stop.stop.codAmount
       ? asked.kind.label
       : '${formatNumber(asked.amount)} بدل $before';
-  return _StopCard(
+  return _StopBar(
     stop,
+    icon: icon,
+    isForHim: asked.status == AmountStatus.approved,
     title: title,
     note: isWaiting
         ? '$wish لـ${stop.name}. أكمل غيرها، والرد يظهر هنا'
         : '${stop.name}، ${stop.area}. اضغط لتكمل الزيارة نفسها',
-    tone: tone,
     dueAt: isWaiting ? asked.dueAt : null,
   );
 }
@@ -139,41 +142,70 @@ class _LocationCardState extends ConsumerState<_LocationCard> {
   );
 }
 
-/// بطاقة عن شحنة، تفتحها
-class _StopCard extends ConsumerWidget {
-  const _StopCard(
+/// شريط عن شحنة، يفتحها. الذهبي ينتظره هو، والهادئ ينتظر غيره
+class _StopBar extends ConsumerWidget {
+  const _StopBar(
     this.stop, {
+    required this.icon,
+    required this.isForHim,
     required this.title,
     required this.note,
-    this.tone = CardTone.waiting,
-    this.dueAt,
+    required this.dueAt,
   });
   final WorkStop stop;
+  final IconData icon;
+  final bool isForHim;
   final String title;
   final String note;
-  final CardTone tone;
   final String? dueAt;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dueAt = this.dueAt;
-    return AppCard(
-      tone: tone,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      children: [
-        LineRow(
-          title: title,
-          note: note,
-          aside: dueAt == null
-              ? null
-              : Countdown(
-                  DateTime.parse(dueAt),
-                  key: ValueKey(dueAt),
-                  onEnd: ref.read(daySyncProvider.notifier).now,
-                ),
-          onTap: () => context.go('/day/${stop.number}'),
+    final palette = context.palette;
+    final (fill, color) = switch (Ground.of(context).isBlue) {
+      _ when isForHim => (Palette.gold, Palette.onGold),
+      true => (Ground.veil, Palette.onHero),
+      false => (palette.wash, palette.ink),
+    };
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: fill,
+          borderRadius: context.shape.action,
+          clipBehavior: Clip.antiAlias,
+          textStyle: Texts.body.copyWith(color: color),
+          child: InkWell(
+            onTap: () => context.go('/day/${stop.number}'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                spacing: 12,
+                children: [
+                  Icon(icon, size: 22, color: color),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: Texts.strong),
+                        Text(note, style: Texts.small),
+                      ],
+                    ),
+                  ),
+                  if (dueAt case final dueAt?)
+                    Countdown(
+                      DateTime.parse(dueAt),
+                      key: ValueKey(dueAt),
+                      onEnd: ref.read(daySyncProvider.notifier).now,
+                    )
+                  else
+                    Icon(LucideIcons.chevronLeft, size: 22, color: color),
+                ],
+              ),
+            ),
+          ),
         ),
-      ],
+      ),
     );
   }
 }

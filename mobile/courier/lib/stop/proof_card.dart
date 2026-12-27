@@ -37,11 +37,7 @@ class _ProofCardState extends ConsumerState<ProofCard> with Submitting {
   ProofingOf get _proofing => ref.read(proofingProvider(widget.number).notifier);
 
   /// يُفحص وحده عندما يكتمل
-  Future<void> _typed(String text) async {
-    if (digitsOf(text).length < codeDigits || isBusy) return;
-    final isRight = await submit(() => _proofing.check(digitsOf(text)));
-    if (!isRight && mounted && failure?.status != 0) _code.clear();
-  }
+  Future<void> _check() => submit(() => _proofing.check(_code.text));
 
   /// البطاقة تطول بحقل الرمز، والحقل هو ما يريده الآن
   void _showAll() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -60,60 +56,43 @@ class _ProofCardState extends ConsumerState<ProofCard> with Submitting {
       return const Notice('الرمز البديل صحيح. صوّر التسليم معه.', tone: Tone.good);
     }
     final proofing = ref.watch(proofingProvider(widget.number));
-    final isSent = proofing.step != CodeStep.start;
     final mustHave = widget.missing == Missing.code;
-    // رسائلنا متوقفة أو انقطع الإنترنت: المتابعة تكمل معه بالهاتف
-    final isCut = failure?.status == 0 || failure?.status == 503;
     return AppCard(
       spacing: 14,
       children: [
-        Text(
-          mustHave ? 'قيمتها عالية، فلا تُسلَّم بلا رمز الزبون' : 'أو رمز الزبون بدل الصورة',
-          style: Texts.strong,
-        ),
-        if (!isSent)
+        Text(_heading(proofing.step, mustHave: mustHave), style: Texts.strong),
+        if (proofing.step == CodeStep.start)
           AppButton(
             'أرسل الرمز إلى هاتفه',
             kind: ButtonKind.plain,
             icon: LucideIcons.messageSquare,
-            isBusy: isBusy,
-            onPressed: () => submit(_proofing.send),
+            isBusy: proofing.isBusy,
+            onPressed: _proofing.send,
           )
-        else ...[
-          AppField(
-            'اكتب الرمز الذي وصله',
+        else
+          CodeField(
+            'رمز الزبون',
             controller: _code,
-            kind: FieldKind.code,
             digits: codeDigits,
-            hint: 'أُرسل إلى الرقم الذي آخره ${proofing.tail}',
             error: errorOf('code'),
-            onChanged: _typed,
+            onFull: _check,
           ),
-          ..._next(proofing.step),
-        ],
         ?failureNotice,
-        if (mustHave && isCut) ..._byPhone(),
+        if (proofing.failure case final failure?) Notice(failure.message, tone: Tone.bad),
+        if (mustHave && (proofing.isCut || failure?.status == 0)) ..._byPhone(),
       ],
     );
   }
 
-  /// خطوة واحدة في كل مرة، من الأسرع إلى الأبعد
-  List<Widget> _next(CodeStep step) => switch (step) {
-    CodeStep.start => const [],
-    CodeStep.sent => [_quiet('لم يصل؟ أرسله مرة ثانية', _proofing.send)],
-    CodeStep.resent => [_quiet('ما زال لم يصل، أخبر المتابعة', _proofing.askHelp)],
-    CodeStep.helped => [
-      const Notice('المتابعة تتصل به الآن وتقرأ له رمزاً. اكتبه هنا عندما يقوله لك.'),
-      _quiet('هاتفه مغلق، اطلب موافقة التاجر', _proofing.askOwner),
-    ],
-    CodeStep.owner => [
-      const Notice('وصل رمز إلى صاحب حساب المتجر. اتصل به ليقرأه لك.'),
-      AppButton('لم ينجح شيء، أعيدها', kind: ButtonKind.quiet, onPressed: widget.onGiveUp),
-    ],
+  String _heading(CodeStep step, {required bool mustHave}) => switch (step) {
+    CodeStep.start =>
+      mustHave ? 'قيمتها عالية، فلا تُسلَّم بلا رمز الزبون' : 'أو رمز الزبون بدل الصورة',
+    CodeStep.sent =>
+      'اكتب الرمز الذي وصل هاتفه المنتهي بـ${ref.read(proofingProvider(widget.number)).tail}',
+    CodeStep.resent => 'أرسلناه ثانية. ما زال لم يصل؟',
+    CodeStep.helped => 'المتابعة تتصل به وتقرأ له رمزاً',
+    CodeStep.owner => 'وصل رمز إلى صاحب المتجر. اتصل به ليقرأه لك',
   };
-
-  Widget _quiet(String label, Future<void> Function() run) =>
-      AppButton(label, kind: ButtonKind.quiet, isBusy: isBusy, onPressed: () => submit(run));
 
   List<Widget> _byPhone() => [
     const Text('المتابعة ترسل الرمز إلى الزبون وتتحقق منه وأنت معها على الهاتف.'),
@@ -127,4 +106,30 @@ class _ProofCardState extends ConsumerState<ProofCard> with Submitting {
     AppButton('قالت المتابعة: الرمز صحيح', kind: ButtonKind.plain, onPressed: _proofing.vouched),
     AppButton('لم ينجح شيء، أعيدها', kind: ButtonKind.quiet, onPressed: widget.onGiveUp),
   ];
+}
+
+/// في الصف الثابت أسفل الشاشة: خطوة واحدة في كل مرة، من الأسرع إلى الأبعد.
+/// تحت المربعات تغطيها لوحة الأرقام
+class CodeHelp extends ConsumerWidget {
+  const CodeHelp(this.number, {super.key, required this.onGiveUp});
+  final String number;
+  final VoidCallback onGiveUp;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final proofing = ref.watch(proofingProvider(number));
+    final steps = ref.read(proofingProvider(number).notifier);
+    final (label, onPressed) = switch (proofing.step) {
+      CodeStep.start || CodeStep.sent => ('لم يصل الرمز', steps.sendAgain),
+      CodeStep.resent => ('أخبر المتابعة', steps.askHelp),
+      CodeStep.helped => ('هاتفه مغلق', steps.askOwner),
+      CodeStep.owner => ('أعيدها', onGiveUp),
+    };
+    return AppButton(
+      label,
+      kind: proofing.step == CodeStep.owner ? ButtonKind.plain : ButtonKind.brand,
+      isBusy: proofing.isBusy,
+      onPressed: onPressed,
+    );
+  }
 }

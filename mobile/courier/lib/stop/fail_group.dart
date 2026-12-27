@@ -15,6 +15,10 @@ enum FailGroup {
     FailChoice('لم يطلبها أصلاً', FailureReason.refused, note: 'لم يطلبها أصلاً'),
     FailChoice('لا تناسبه', FailureReason.unsuitableProduct),
     FailChoice('مشكلة مع المندوب', FailureReason.courierProblem),
+  ]),
+  address('address', 'ما مشكلة العنوان؟', [
+    FailChoice('العنوان خطأ', FailureReason.addressProblem),
+    FailChoice('العنوان ناقص', FailureReason.addressProblem, note: 'العنوان ناقص'),
   ]);
 
   const FailGroup(this.path, this.title, this.choices);

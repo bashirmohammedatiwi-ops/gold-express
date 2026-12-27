@@ -73,7 +73,6 @@ mixin Recording<W extends ConsumerStatefulWidget> on ConsumerState<W> {
 Delivered _delivered(WorkDay day, WorkStop stop, int collected) => Delivered(
   name: stop.name,
   collected: collected,
-  cash: day.cash + collected,
   left: day.toVisit.where((one) => one.number != stop.number).length,
   next: day.nextAfter(stop.area, except: stop.number)?.name,
 );

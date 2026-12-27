@@ -9,11 +9,15 @@ class ChoiceTile extends StatelessWidget {
   const ChoiceTile(
     this.label, {
     super.key,
+    this.note,
     required this.icon,
     required this.onTap,
     this.tone = Tone.neutral,
   });
   final String label;
+
+  /// ماذا يحدث بعده
+  final String? note;
   final IconData icon;
   final Tone tone;
   final VoidCallback onTap;
@@ -31,7 +35,14 @@ class ChoiceTile extends StatelessWidget {
           spacing: 8,
           children: [
             DiamondIcon(icon, tone: tone),
-            Text(label, style: Texts.strong.copyWith(fontSize: 18, height: 1.4)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: Texts.strong.copyWith(fontSize: 18, height: 1.4)),
+                if (note case final note?)
+                  Text(note, style: Texts.small.copyWith(color: context.palette.muted)),
+              ],
+            ),
           ],
         ),
       ),
@@ -41,14 +52,19 @@ class ChoiceTile extends StatelessWidget {
 
 /// أيقونة على معيّن بلون معناها
 class DiamondIcon extends StatelessWidget {
-  const DiamondIcon(this.icon, {super.key, this.tone = Tone.neutral});
+  const DiamondIcon(this.icon, {super.key, this.tone = Tone.neutral}) : _isBack = false;
+
+  /// راجعة إلى التاجر
+  const DiamondIcon.back(this.icon, {super.key}) : tone = Tone.neutral, _isBack = true;
   final IconData icon;
   final Tone tone;
+  final bool _isBack;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final (fill, color) = switch (tone) {
+      _ when _isBack => (palette.backWash, palette.back),
       Tone.neutral => (palette.tint, palette.link),
       Tone.good => (palette.goodWash, palette.good),
       Tone.warn => (palette.goldWash, palette.goldText),

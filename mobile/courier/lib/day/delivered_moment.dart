@@ -7,15 +7,12 @@ class Delivered {
   const Delivered({
     required this.name,
     required this.collected,
-    required this.cash,
     required this.left,
     required this.next,
   });
   final String name;
   final int collected;
 
-  /// صار معه، ومعها ما استلمه الآن
-  final int cash;
   final int left;
   final String? next;
 }
@@ -92,7 +89,7 @@ class _MomentState extends State<_Moment> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final Delivered(:name, :collected, :cash, :left, :next) = widget.delivered;
+    final Delivered(:name, :collected, :left, :next) = widget.delivered;
     return FadeTransition(
       opacity: _seen,
       child: Material(
@@ -120,12 +117,8 @@ class _MomentState extends State<_Moment> with SingleTickerProviderStateMixin {
                       ),
                     ),
                     Ticket(
-                      stub: Column(
-                        children: [
-                          _Line('صار معك', formatNumber(cash)),
-                          _Line('بقي لليوم', left == 0 ? 'لا شيء' : countParcels(left)),
-                        ],
-                      ),
+                      // الزبون يرى الشاشة، فلا يُكتب فيها كم صار معه
+                      stub: _Line('بقي لليوم', left == 0 ? 'لا شيء' : countParcels(left)),
                       children: [
                         StubAmount(
                           collected == 0 ? 'مدفوعة' : 'دخل نقدك',

@@ -13,6 +13,8 @@ class Proofing {
     this.code,
     this.photo,
     this.isVouched = false,
+    this.isBusy = false,
+    this.failure,
   });
   final CodeStep step;
 
@@ -24,18 +26,30 @@ class Proofing {
   /// بلا إنترنت: قالت له المتابعة بالهاتف إنها تحققت. السيرفر يعرف إن كان ذلك صحيحاً
   final bool isVouched;
 
+  /// طلب الرمز في الطريق، أو لماذا لم يصل. زره في البطاقة أو أسفل الشاشة، والسبب في البطاقة
+  final bool isBusy;
+  final ApiFailure? failure;
+
+  /// رسائلنا متوقفة أو انقطع الإنترنت: المتابعة تكمل معه بالهاتف
+  bool get isCut => failure?.status == 0 || failure?.status == 503;
+
+  /// failure وisBusy تُمحيان مع كل تغيير لا يذكرهما
   Proofing copyWith({
     CodeStep? step,
     String? tail,
     CodeWay? code,
     TakenPhoto? photo,
     bool? isVouched,
+    bool isBusy = false,
+    ApiFailure? failure,
   }) => Proofing(
     step: step ?? this.step,
     tail: tail ?? this.tail,
     code: code ?? this.code,
     photo: photo ?? this.photo,
     isVouched: isVouched ?? this.isVouched,
+    isBusy: isBusy,
+    failure: failure,
   );
 
   /// ما ينقصه ليسلّم. القاعدة نفسها في السيرفر، ويحكم بها عندما تصله النتيجة
@@ -60,21 +74,33 @@ class ProofingOf extends Notifier<Proofing> {
   Api get _api => ref.read(apiProvider);
   String get _path => '/courier-app/stops/$number/code';
 
-  Future<void> send() async {
-    final sent = CodeSent.fromJson(await _api.post(_path, {'to': 'customer'}));
-    final isAgain = state.step != CodeStep.start;
-    state = state.copyWith(step: isAgain ? CodeStep.resent : CodeStep.sent, tail: sent.tail);
-  }
+  Future<void> send() => _step(CodeStep.sent, _toCustomer);
+  Future<void> sendAgain() => _step(CodeStep.resent, _toCustomer);
 
   /// تتصل المتابعة بالزبون وتقرأ له رمزاً بديلاً
-  Future<void> askHelp() async {
+  Future<void> askHelp() => _step(CodeStep.helped, () async {
     await _api.post('$_path/help');
-    state = state.copyWith(step: CodeStep.helped);
-  }
+    return null;
+  });
 
-  Future<void> askOwner() async {
+  Future<void> askOwner() => _step(CodeStep.owner, () async {
     await _api.post(_path, {'to': 'owner'});
-    state = state.copyWith(step: CodeStep.owner);
+    return null;
+  });
+
+  Future<String?> _toCustomer() async =>
+      CodeSent.fromJson(await _api.post(_path, {'to': 'customer'})).tail;
+
+  /// الخطوة لا تُفتح قبل أن تنجح. run يعيد آخر الرقم الذي وصله الرمز
+  Future<void> _step(CodeStep next, Future<String?> Function() run) async {
+    if (state.isBusy) return;
+    state = state.copyWith(isBusy: true);
+    try {
+      final tail = await run();
+      if (ref.mounted) state = state.copyWith(step: next, tail: tail);
+    } on ApiFailure catch (failure) {
+      if (ref.mounted) state = state.copyWith(failure: failure);
+    }
   }
 
   Future<void> check(String code) async {

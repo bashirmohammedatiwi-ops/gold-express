@@ -1,5 +1,6 @@
+import 'dart:async';
+
 import 'package:dahab_kit/dahab_kit.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'work_day.dart';
@@ -39,20 +40,42 @@ extension DayInWords on WorkDay {
   String get soFar => visited == 0 ? 'لم تبدأ بعد' : 'سلّمت $delivered، ولم تُسلَّم $notDelivered';
 }
 
-/// النقد معه في رأس الشاشة، ويفتح حسابه
-class CashAction extends StatelessWidget {
-  const CashAction(this.cash, {super.key});
+/// النقد معه. الزبون يقف أمام الشاشة نفسها، فلا يظهر الرقم إلا بضغطة ثم يختفي وحده
+class CashPeek extends StatefulWidget {
+  const CashPeek(this.cash, {super.key});
   final int cash;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: InkWell(
-      borderRadius: context.shape.control,
-      onTap: () => context.go('/account'),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: MergeSemantics(
+  State<CashPeek> createState() => _CashPeekState();
+}
+
+class _CashPeekState extends State<CashPeek> {
+  static const _shown = Duration(seconds: 5);
+  Timer? _hiding;
+
+  void _press() {
+    final isShown = _hiding != null;
+    _hiding?.cancel();
+    setState(() => _hiding = isShown ? null : Timer(_shown, _hide));
+  }
+
+  void _hide() => setState(() => _hiding = null);
+
+  @override
+  void dispose() {
+    _hiding?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        borderRadius: context.shape.control,
+        onTap: _press,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 74),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -61,10 +84,17 @@ class CashAction extends StatelessWidget {
                 'معك نقداً',
                 style: Texts.small.copyWith(color: Palette.onHeroMuted, height: 1.3),
               ),
-              Text(
-                formatNumber(cash),
-                style: Texts.title.copyWith(fontSize: 20, height: 1.3, color: Palette.onHero),
-              ),
+              if (_hiding == null)
+                Text(
+                  '•••••',
+                  semanticsLabel: 'اضغط ليظهر',
+                  style: Texts.title.copyWith(fontSize: 20, height: 1.3, color: Palette.onHero),
+                )
+              else
+                Text(
+                  formatNumber(widget.cash),
+                  style: Texts.title.copyWith(fontSize: 20, height: 1.3, color: Palette.onHero),
+                ),
             ],
           ),
         ),

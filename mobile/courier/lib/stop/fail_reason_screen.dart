@@ -56,7 +56,7 @@ class _FailReasonScreenState extends ConsumerState<FailReasonScreen> with Record
                     ),
                 ],
         ),
-        if (widget.group == FailGroup.noAnswer)
+        if (widget.group case FailGroup.noAnswer || FailGroup.address)
           AppButton(
             'اتصل مرة أخيرة',
             kind: ButtonKind.plain,

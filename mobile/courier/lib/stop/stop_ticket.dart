@@ -1,20 +1,29 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../day/stop_rows.dart';
 import '../day/work_day.dart';
+import '../reach.dart';
 import 'customer_links.dart';
 import 'parcel_sheet.dart';
 
 /// وصل الزبون: من هو وأين وكيف يصله، وعلى الكعب كم يأخذ منه
 class StopTicket extends StatelessWidget {
-  const StopTicket(this.stop, {super.key, required this.maxVisits, this.order});
+  const StopTicket(
+    this.stop, {
+    super.key,
+    required this.maxVisits,
+    this.order,
+    this.proof = const [],
+  });
   final WorkStop stop;
   final int maxVisits;
 
   /// الوقفة رقم كم من يومه، للذي أمامه الآن وحده
   final int? order;
+
+  /// تحت المبلغ: صورة التسليم أو رمزه
+  final List<Widget> proof;
 
   @override
   Widget build(BuildContext context) {
@@ -22,9 +31,16 @@ class StopTicket extends StatelessWidget {
     final amount = stop.amount;
     final muted = Texts.small.copyWith(color: context.palette.muted);
     return Ticket(
-      stub: StubAmount(
-        amount == 0 ? 'مدفوعة مسبقاً' : 'خذ من الزبون',
-        amount == 0 ? 'بلا نقد' : formatNumber(amount),
+      stub: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StubAmount(
+            amount == 0 ? 'مدفوعة مسبقاً' : 'خذ من الزبون',
+            amount == 0 ? 'بلا نقد' : formatNumber(amount),
+          ),
+          if (!stop.isChanged) ?_answered(context),
+          for (final part in proof) Padding(padding: const EdgeInsets.only(top: 12), child: part),
+        ],
       ),
       children: [
         Row(
@@ -43,9 +59,24 @@ class StopTicket extends StatelessWidget {
         if (notes != null) _Remark(LucideIcons.stickyNote, notes),
         if (!stop.stop.allowOpen) const _Remark(LucideIcons.package, 'لا تُفتح قبل الدفع'),
         const SizedBox(height: 14),
-        _Reach(stop.stop),
+        Reach(phone: stop.stop.phone, map: mapTo(stop.stop), whatsApp: whatsAppTo(stop.stop)),
       ],
     );
+  }
+
+  /// رد التاجر على المبلغ الذي طلبه الزبون. ما يرجع منها له بطاقته
+  Widget? _answered(BuildContext context) {
+    if (stop.back != null) return null;
+    final amount = formatNumber(stop.amount);
+    final (text, color) = switch (stop.stop.askedAmount?.status) {
+      _ when stop.heard != null => ('وافق التاجر على $amount', context.palette.good),
+      AmountStatus.approved => ('وافق التاجر على $amount', context.palette.good),
+      AmountStatus.refused => ('رفض التاجر: يبقى $amount', context.palette.bad),
+      AmountStatus.expired => ('لم يرد التاجر: يبقى $amount', context.palette.muted),
+      _ => (null, null),
+    };
+    if (text == null) return null;
+    return Text(text, style: Texts.strong.copyWith(color: color));
   }
 }
 
@@ -81,65 +112,6 @@ class _Remark extends StatelessWidget {
       children: [
         Icon(icon, size: 21, color: context.palette.goldText),
         Expanded(child: Text(text)),
-      ],
-    ),
-  );
-}
-
-/// ثلاث طرق إليه، بأيقونة فوق الاسم
-class _Reach extends StatelessWidget {
-  const _Reach(this.stop);
-  final CourierStop stop;
-
-  @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        for (final (icon, label, to, mode) in [
-          (
-            LucideIcons.phone,
-            'اتصال',
-            Uri(scheme: 'tel', path: stop.phone),
-            LaunchMode.platformDefault,
-          ),
-          (LucideIcons.mapPin, 'خريطة', mapTo(stop), LaunchMode.externalApplication),
-          (LucideIcons.messageCircle, 'واتساب', whatsAppTo(stop), LaunchMode.externalApplication),
-        ])
-          Expanded(
-            child: Material(
-              color: context.palette.tint,
-              borderRadius: context.shape.control,
-              clipBehavior: Clip.antiAlias,
-              child: MergeSemantics(
-                child: Semantics(
-                  button: true,
-                  child: InkWell(
-                    onTap: () => launchUrl(to, mode: mode),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 66),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: 4,
-                        children: [
-                          Icon(icon, size: 22, color: context.palette.link),
-                          Text(
-                            label,
-                            style: Texts.body.copyWith(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: context.palette.link,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
       ],
     ),
   );

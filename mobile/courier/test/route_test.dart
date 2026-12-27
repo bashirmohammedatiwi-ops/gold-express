@@ -94,7 +94,8 @@ void main() {
     expect(phone.results, hasLength(1));
     await tester.tap(find.text('العنوان خطأ'));
     await tester.pumpAndSettle();
-    expect(await recorded(phone), 1);
+    expect(find.text('ما مشكلة العنوان؟'), findsOneWidget);
+    expect(await recorded(phone), 0);
   });
 
   testWidgets('أكثر من بطاقتين فوق الزبون: الأولى، والباقي في الدرب', (tester) async {
@@ -224,6 +225,19 @@ void main() {
           await tapping(find.text('لم تُسلَّم'));
           await tapping(find.text('لا يرد أو غير موجود'));
           await tapping(find.byTooltip('رجوع'));
+          await tapping(find.byTooltip('رجوع'));
+          await tapping(find.text('شيء مختلف'));
+          for (final tile in const [
+            'أخذ قسماً منها',
+            'يريد سعراً آخر',
+            'تبديل',
+            'تالفة أو ناقصة',
+          ]) {
+            await tapping(find.text(tile));
+            await tapping(find.byTooltip('رجوع'));
+            // السعر والتالفة يعودان إلى الشحنة، فتُفتح المربعات من جديد
+            if (find.text(tile).evaluate().isEmpty) await tapping(find.text('شيء مختلف'));
+          }
           await tapping(find.byTooltip('رجوع'));
         }
       }
