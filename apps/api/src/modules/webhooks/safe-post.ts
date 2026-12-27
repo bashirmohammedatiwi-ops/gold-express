@@ -2,7 +2,7 @@
  * إرسال إلى عنوان كتبه التاجر. العنوان ليس لنا، فقد يشير إلى شبكتنا الداخلية: يُفحص ما وصل من DNS
  * لحظة الاتصال نفسها، لا قبلها، فلا يتغير بين الفحص والإرسال. ولا نتبع تحويلاً إلى عنوان آخر.
  */
-import http from "node:http";
+import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
 import { isPublicAddress, NotPublicError, publicLookup } from "./public-lookup.ts";
@@ -27,12 +27,71 @@ export interface PostResult {
   httpStatus: number | null;
   error: string | null;
 }
+type JsonResult = PostResult & {
+  /** null إذا لم يكن الجواب JSON، أو كان أطول مما نقرأ */
+  json: unknown;
+};
+interface Call {
+  method: "GET" | "POST";
+  headers: Record<string, string>;
+  body?: object | undefined;
+  allowLocal: boolean;
+}
+/** صفحة أخبار كاملة أصغر منه بكثير. وما زاد لا يُقرأ، فلا يملأ أحد ذاكرتنا */
+const MOST_READ = 1_000_000;
 
-export function safePost(
+/** إشعار إلى عنوان كتبه التاجر */
+export const safePost = (
   target: string,
   body: string,
   headers: Record<string, string>,
   allowLocal: boolean,
+): Promise<PostResult> =>
+  call(target, { method: "POST", headers, allowLocal }, body, (response, done) => {
+    // الجواب رقمه يكفي. ولا نقرأ ما كتبه، فقد لا ينتهي
+    response.destroy();
+    done(resultOf(response));
+  });
+
+/** طلب إلى نظام شركة، ونقرأ جوابه */
+export async function safeJson(target: string, { body, ...rest }: Call): Promise<JsonResult> {
+  const headers = {
+    ...rest.headers,
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+  let text = "";
+  const result = await call(
+    target,
+    { ...rest, headers },
+    body ? JSON.stringify(body) : "",
+    (response, done) => {
+      response.setEncoding("utf8");
+      response.on("data", (part: string) => {
+        text += part;
+        if (text.length > MOST_READ) response.destroy(new Error("too long"));
+      });
+      response.on("end", () => done(resultOf(response)));
+      response.on("error", (error) => done({ httpStatus: null, error: reasonOf(error) }));
+    },
+  );
+  try {
+    return { ...result, json: JSON.parse(text) as unknown };
+  } catch {
+    return { ...result, json: null };
+  }
+}
+
+function resultOf({ statusCode: httpStatus = 0 }: IncomingMessage): PostResult {
+  const isOk = httpStatus >= 200 && httpStatus < 300;
+  return { httpStatus, error: isOk ? null : `أجاب السيرفر ${httpStatus}` };
+}
+
+function call(
+  target: string,
+  { method, headers, allowLocal }: Omit<Call, "body">,
+  body: string,
+  read: (response: IncomingMessage, done: (result: PostResult) => void) => void,
 ): Promise<PostResult> {
   const failed = (error: string): PostResult => ({ httpStatus: null, error });
   // تغيّر الإعداد أو القاعدة بعد حفظ العنوان
@@ -44,20 +103,14 @@ export function safePost(
     const request = (url.protocol === "http:" ? http : https).request(
       url,
       {
-        method: "POST",
+        method,
         // اتصال جديد لكل إشعار: المفتوح من قبل قد يغلقه سيرفر التاجر لحظة استعماله، فيفشل بلا سبب
         agent: false,
         ...(!isLocal && { lookup: publicLookup }),
         headers: { ...headers, "Content-Length": Buffer.byteLength(body) },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       },
-      (response) => {
-        // الجواب رقمه يكفي. ولا نقرأ ما كتبه، فقد لا ينتهي
-        response.destroy();
-        const httpStatus = response.statusCode ?? 0;
-        const isOk = httpStatus >= 200 && httpStatus < 300;
-        resolve({ httpStatus, error: isOk ? null : `أجاب السيرفر ${httpStatus}` });
-      },
+      (response) => read(response, resolve),
     );
     request.on("error", (error) => resolve(failed(reasonOf(error))));
     request.end(body);
