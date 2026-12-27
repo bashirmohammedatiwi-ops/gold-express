@@ -21,6 +21,7 @@ import { branchNameOf } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { chargesWhere } from "../charges/charge-view.ts";
 import { chargeableOf } from "../charges/chargeable.ts";
+import { goodsOfCase } from "../company-goods/goods-view.ts";
 import { claimsOf } from "../compensations/claims.ts";
 import { compensationsWhere, seesCompensations } from "../compensations/compensation-view.ts";
 import { shipmentPhotosOf } from "../delivery-proof/shipment-photos.service.ts";
@@ -90,6 +91,7 @@ export class CaseViewService {
         charge: (await chargesWhere(tx, actor, eq(charges.caseId, id), 1))[0] ?? null,
         chargeable: await chargeable(tx, actor, row),
         lateCash: lateCashLeft(actor, row),
+        goodsId: await goodsOfCase(tx, actor, id),
       };
     });
   }

@@ -144,6 +144,8 @@ export const companyGoodsSchema = z.object({
   /** لماذا لا تُباع ولا تُتلف الآن. null إذا لا مانع */
   waitsFor: z.string().nullable(),
   decision: goodsDecisionSchema.nullable(),
+  /** ما يحق لمن فتحها الآن */
+  steps: z.array(z.enum(GOODS_STEP_CODES)),
 });
 export type CompanyGoods = z.infer<typeof companyGoodsSchema>;
 
@@ -159,7 +161,6 @@ export const companyGoodsFileSchema = companyGoodsSchema.extend({
       at: instant,
     }),
   ),
-  steps: z.array(z.enum(GOODS_STEP_CODES)),
 });
 export type CompanyGoodsFile = z.infer<typeof companyGoodsFileSchema>;
 

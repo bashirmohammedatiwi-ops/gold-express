@@ -232,6 +232,8 @@ export const caseDetailSchema = caseSchema.extend({
   chargeable: z.object({ userId: z.uuid().nullable(), value: z.number().int() }).nullable(),
   /** نقص حُسم: كم بقي منه لم يصل. null لمن لا يستلمه */
   lateCash: z.number().int().nullable(),
+  /** بضاعتها إذا صارت للشركة. null لمن لا يفتحها */
+  goodsId: id.nullable(),
 });
 export type CaseDetail = z.infer<typeof caseDetailSchema>;
 

@@ -137,7 +137,8 @@ describe("كيف تصير لنا", () => {
     const number = await late();
     const { lateCaseId } = await g.read(number);
     const lateCase = () => b.must<CaseDetail>(b.cookies.admin, "GET", `/api/cases/${lateCaseId}`);
-    expect(await lateCase()).toMatchObject({ kind: "goods_not_back", value: 45_000 });
+    const { id: goodsId } = await g.find(number);
+    expect(await lateCase()).toMatchObject({ kind: "goods_not_back", value: 45_000, goodsId });
     expect((await g.step(b.cookies.manager, number, "write_off")).statusCode).toBe(403);
     // لم تكن عند شركة توصيل
     expect((await g.step(g.judge, number, "charge_carrier")).statusCode).toBe(403);
