@@ -70,6 +70,7 @@ export type CarrierWaiting = z.infer<typeof carrierWaitingSchema>["items"][numbe
 
 /** ما رآه الماسح: الشحنة، ورقمها عندها إن وصل */
 export const carrierScannedSchema = z.object({ batchId: id, parcel: carrierBatchParcelSchema });
+export type CarrierScanned = z.infer<typeof carrierScannedSchema>;
 
 export const carrierNumberBody = z.object({ number: text(40) });
 export const carrierGiveBody = z.object({ receiverName: text(120, 2) });

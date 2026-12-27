@@ -171,7 +171,6 @@ export const carrierStatusSchema = z.object({
   waiting: count,
   firstSeenAt: instant,
 });
-export type CarrierStatusRow = z.infer<typeof carrierStatusSchema>;
 export const carrierRefusedSchema = z.object({
   id,
   number: z.string(),
@@ -179,7 +178,6 @@ export const carrierRefusedSchema = z.object({
   saidAt: instant,
   problem: z.string(),
 });
-export type CarrierRefused = z.infer<typeof carrierRefusedSchema>;
 export const carrierStatusesSchema = z.object({
   statuses: z.array(carrierStatusSchema),
   /** آخر ما رُفض ولم يره أحد */

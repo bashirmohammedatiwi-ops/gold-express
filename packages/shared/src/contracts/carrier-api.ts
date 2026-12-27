@@ -60,7 +60,6 @@ export const apiCarrierUpdatesBody = z.object({
 });
 /** repeated: وصل من قبل. not_found: ليست مما سلّمناها */
 export const CARRIER_API_RESULTS = [...CARRIER_UPDATE_STATUSES, "repeated", "not_found"] as const;
-export type CarrierApiResult = (typeof CARRIER_API_RESULTS)[number];
 export const apiCarrierResultsSchema = z.object({
   items: z.array(
     z.object({

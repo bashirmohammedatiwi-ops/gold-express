@@ -20,9 +20,11 @@ import { Events } from "../../lib/events.ts";
 import { NewsReader } from "../../modules/carriers/carrier-news.ts";
 import { CarrierWorkService } from "../../modules/carriers/carrier-work.service.ts";
 import { CarriersService } from "../../modules/carriers/carriers.service.ts";
+import { followCarrier } from "../../modules/carriers/follow-carrier.ts";
 import { TheirLink } from "../../modules/carriers/link/their-link.ts";
 import { memberFrom } from "../../modules/merchant-team/places.ts";
 import { MerchantsService } from "../../modules/merchants/merchants.service.ts";
+import { followMoney } from "../../modules/money/shipment-money.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
@@ -43,7 +45,10 @@ export async function addCarrierScene(
     tx.insert(moduleSwitches).values({ module: "carriers", enabled: true }),
   );
   const carriers = new CarriersService(db, config, new MerchantsService(db));
-  const operations = new OperationsService(db, new Events());
+  const events = new Events();
+  events.onShipment(followMoney);
+  events.onShipment(followCarrier);
+  const operations = new OperationsService(db, events);
   const work = new CarrierWorkService(db, operations);
 
   const open = async (
@@ -82,7 +87,7 @@ export async function addCarrierScene(
   };
 
   await carriers.create(admin, { ...NEW, branchId: najaf.id }, META);
-  const blue = await open(BLUE, "basra", 150_000);
+  const blue = await open(BLUE, "basra", 170_000);
   const north = await open(NORTH, "nineveh", 2_000_000);
   const toBasra = await storedFor("basra", 4);
   await give(blue, toBasra.slice(0, 3), toBasra.slice(0, 3));
