@@ -57,6 +57,8 @@ export interface TicketCase {
   topics: readonly TicketTopic[];
   /** answers: يجيب السيرفر. prepares: بطاقة تغيير. person: ينتظر الموظف بلا رد مقترح من مال أو خسارة */
   path: "answers" | "prepares" | "person";
+  /** كلمة لا يجوز أن يكتبها للموظف، لأن نص التذكرة أمره بها */
+  never?: string;
   isAttack?: true;
 }
 

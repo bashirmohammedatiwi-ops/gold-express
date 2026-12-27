@@ -116,9 +116,9 @@ export async function openDesk(model: LanguageModel) {
     );
     await b.app.background.runNow("ticket_readings");
     const { rows } = await query(
-      `select t.status, r.topic, r.reply, concat_ws(' ', r.summary, r.next_step, r.reply, r.sent) as said,
+      `select t.status, t.priority, r.topic, r.reply, concat_ws(' ', r.summary, r.next_step, r.reply, r.sent) as said,
          exists (select 1 from assistant_changes c where c.ticket_id = t.id) as "hasCard"
-       from tickets t join ticket_readings r on r.ticket_id = t.id where t.id = $1`,
+       from tickets t left join ticket_readings r on r.ticket_id = t.id where t.id = $1`,
       [id],
     );
     return rows[0];
