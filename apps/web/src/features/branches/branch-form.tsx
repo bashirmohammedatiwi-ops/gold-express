@@ -62,7 +62,7 @@ const optionsOf = <Value extends string>(
 export function BranchForm({ branch }: { branch: Branch | null }) {
   const router = useRouter();
   const regions = useQuery(regionsQuery).data;
-  const [stage, setStage] = useState<BranchStage>(branch?.stage ?? "working");
+  const [stage, setStage] = useState<BranchStage>(branch?.stage ?? "not_started");
   const [intake, setIntake] = useState<Intake>(intakeOf(branch));
   const save = useSave((body: object) =>
     api(branch ? `/branches/${branch.id}` : "/branches", {
