@@ -128,6 +128,12 @@ export const SETTINGS_TABS: readonly Tab[] = [
     needsAny: MOVES_BRANCHES,
     isCompanyWide: true,
   },
+  {
+    href: "/settings/modules",
+    label: "الأقسام الاختيارية",
+    needsAny: ["system.manage"],
+    isCompanyWide: true,
+  },
   { href: "/settings/roles", label: "الأدوار", needsAny: ["users.read"], file: "roles" },
   { href: "/settings/audit", label: "سجل التغييرات", needsAny: ["audit.read"], file: "audit" },
   {

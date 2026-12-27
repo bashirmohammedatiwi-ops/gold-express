@@ -13,6 +13,9 @@ export const moduleSwitchBody = z.object({
 export const optionalModuleSchema = z.object({
   name: z.string(),
   label: z.string(),
+  /** ماذا يضيف، وما يجب أن يتم قبل تشغيله */
+  about: z.string(),
+  before: z.string(),
   /** هل يعمل القسم عند المستخدم الحالي؟ */
   isOn: z.boolean(),
   /** مفاتيحه ضمن نطاق المستخدم الحالي */

@@ -16,6 +16,7 @@ import type {
   MerchantList,
   MerchantMember,
   MerchantPartner,
+  OptionalModule,
   Overview,
   PartnerLink,
   PhoneClash,
@@ -78,6 +79,10 @@ export const areasQuery = queryOptions({
   queryKey: ["areas"],
   queryFn: () => api<Area[]>("/areas"),
   staleTime: 300_000,
+});
+export const modulesQuery = queryOptions({
+  queryKey: ["modules"],
+  queryFn: () => api<OptionalModule[]>("/modules"),
 });
 export const priceListsQuery = queryOptions({
   queryKey: ["price-lists"],

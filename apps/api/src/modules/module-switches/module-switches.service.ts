@@ -4,6 +4,7 @@ import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { moduleSwitches } from "../../db/schema/index.ts";
+import type { ModuleContext } from "../../http/module.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
@@ -13,9 +14,9 @@ import { branchName } from "../organization/branches.service.ts";
 
 export class ModuleSwitchesService {
   readonly #db: Db;
-  readonly #modules: readonly { name: string; label: string }[];
+  readonly #modules: ModuleContext["optionalModules"];
 
-  constructor(db: Db, modules: readonly { name: string; label: string }[]) {
+  constructor(db: Db, modules: ModuleContext["optionalModules"]) {
     this.#db = db;
     this.#modules = modules;
   }
@@ -32,10 +33,12 @@ export class ModuleSwitchesService {
           ),
         );
       const result: OptionalModule[] = [];
-      for (const { name, label } of this.#modules) {
+      for (const { name, label, about, before } of this.#modules) {
         result.push({
           name,
           label,
+          about,
+          before,
           isOn: await isModuleOnFor(tx, name, actor),
           switches: rows
             .filter((row) => row.module === name)

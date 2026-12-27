@@ -15,7 +15,11 @@ import { CustomerCardService } from "./customer-card.service.ts";
 
 export const customersModule: Module = {
   name: "customers",
-  optionalLabel: "بطاقة الزبون عند كتابة الهاتف",
+  optional: {
+    label: "بطاقة الزبون عند كتابة الهاتف",
+    about: "يكتب التاجر أو الموظف هاتف الزبون، فتظهر نتائج طلباته السابقة وعنوانه إن سُمح به.",
+    before: "رأي المحامي في خصوصية الزبائن، ونص يقرؤه الزبون عن بياناته.",
+  },
   register(app, { db, config, events }) {
     const card = new CustomerCardService(db, config.SECRETS_KEYS[0]);
     events.onShipment((tx, happening) => card.linkShipment(tx, happening));

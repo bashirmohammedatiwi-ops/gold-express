@@ -13,7 +13,7 @@ import { actorOf, createWorld, type Person, type World } from "./world.ts";
 const heard: string[] = [];
 const trialModule: Module = {
   name: "trial",
-  optionalLabel: "قسم تجريبي",
+  optional: { label: "قسم تجريبي", about: "للاختبار", before: "لا شيء" },
   register(app, { events }) {
     events.onShipment(async (_tx, { type, after }) => {
       heard.push(`${type}:${after.originBranchId}`);

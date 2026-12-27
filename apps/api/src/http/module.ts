@@ -68,15 +68,24 @@ export interface ModuleContext extends Services {
   /** لإصدار الأحداث والاستماع إليها */
   events: Pick<Events, "onShipment" | "shipment" | "onMember" | "member">;
   /** الأقسام الاختيارية المسجلة في هذا السيرفر */
-  optionalModules: readonly { name: string; label: string }[];
+  optionalModules: readonly ({ name: string } & Optional)[];
+}
+
+/** ما تقرؤه الإدارة قبل أن تشغّل القسم */
+interface Optional {
+  label: string;
+  /** ماذا يضيف، ولمن */
+  about: string;
+  /** ما يجب أن يتم قبل تشغيله */
+  before: string;
 }
 
 /** قسم واحد من النظام: ينشئ خدماته ويعرّف مساراته ويستمع لما يهمه */
 export interface Module {
   /** ثابت، لأنه يُحفظ في القاعدة مع مفاتيح التشغيل */
   name: string;
-  /** إذا وُجد فالقسم اختياري: لا يعمل حتى تشغّله الإدارة للشركة أو لفرع. وهو اسمه في الشاشة */
-  optionalLabel?: string;
+  /** إذا وُجد فالقسم اختياري: لا يعمل حتى تشغّله الإدارة للشركة أو لفرع */
+  optional?: Optional;
   register: (app: App, context: ModuleContext) => void;
 }
 
@@ -87,13 +96,13 @@ export async function registerModules(
   services: Services,
 ): Promise<void> {
   const events = new Events();
-  const optionalModules = modules.flatMap(({ name, optionalLabel }) =>
-    optionalLabel === undefined ? [] : [{ name, label: optionalLabel }],
+  const optionalModules = modules.flatMap(({ name, optional }) =>
+    optional ? [{ name, ...optional }] : [],
   );
   const context: ModuleContext = { ...services, events, optionalModules };
 
-  for (const { name, optionalLabel, register } of modules) {
-    if (optionalLabel === undefined) {
+  for (const { name, optional, register } of modules) {
+    if (!optional) {
       register(app, context);
       continue;
     }
