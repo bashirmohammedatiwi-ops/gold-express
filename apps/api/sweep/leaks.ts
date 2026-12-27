@@ -9,8 +9,9 @@ import { idNamed } from "./ids.ts";
 
 const { rows } = await owner.query<{ word: string }>(
   `select number as word from shipments union select recipient_phone from shipments
-   union select phone from merchants where id not in (select merchant_id from carriers) union select phone from users
-   union select phone from merchant_members where phone is not null`,
+   union select phone from merchants union select phone from users
+   union select phone from merchant_members where phone is not null
+   except select m.phone from merchants m join carriers c on c.merchant_id = m.id`,
 );
 const words = new Set(rows.map(({ word }) => word));
 /** ما نرسله نحن في الفلاتر يعود في عنوان الملف وسجل التنزيل */
