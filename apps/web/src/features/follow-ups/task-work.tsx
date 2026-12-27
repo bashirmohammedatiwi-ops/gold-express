@@ -11,6 +11,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Phone } from "lucide-react";
 import { useState } from "react";
+import { Beside } from "@/components/beside";
 import { Page } from "@/components/page";
 import { Button, ButtonLink, FormError, ListState, Panel, WorkPanel } from "@/components/ui";
 import { ShipmentAmountsPanel } from "@/features/amounts/shipment-amounts";
@@ -50,7 +51,7 @@ export function TaskWork() {
   const task = data?.task;
   return (
     <Page
-      narrow
+      narrow={!task}
       title={task ? FOLLOW_UPS[task.kind] : "المتابعة"}
       description={data && `أنجزت ${formatNumber(data.doneToday)} اليوم`}
     >
@@ -112,61 +113,65 @@ function Task({
   const name = party === "customer" ? task.recipientName : task.merchantName;
   const why = whyCall(task);
   return (
-    <WorkPanel>
-      <p className="text-lg leading-relaxed">
-        {whatHappened(task)}
-        {why && <b className="block">{why}</b>}
-      </p>
-      <div>
-        <p className="text-xl font-bold">{name ?? CALL_PARTIES[party]}</p>
-        <p className="text-muted">
-          {CALL_PARTIES[party]}
-          {party === "customer" &&
-            unanswered < CALLS &&
-            `، الاتصال ${formatNumber(unanswered + 1)} من ${formatNumber(CALLS)}`}
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2.5">
-        {task.phones.map((phone, index) => (
-          <ButtonLink
-            key={phone}
-            href={`tel:${phone}`}
-            size="main"
-            variant={called || index < task.phones.length - 1 ? "secondary" : "gold"}
-            className="flex-1"
-            onClick={() => setCalled(true)}
-          >
-            <Phone aria-hidden className="size-5" />
-            اتصل
-            <bdi dir="ltr" className="tabular-nums">
-              {phone}
-            </bdi>
-          </ButtonLink>
-        ))}
-      </div>
-      {called && <CallResults task={task} busy={busy} onSave={onCall} />}
-      <FormError error={error} />
-      <TaskDetails task={task} />
-      <div className="flex flex-wrap items-center gap-2.5 border-t border-line pt-4">
-        {task.canConfirmReturn && (
-          <Button variant="secondary" disabled={busy} onClick={() => setConfirming(true)}>
-            انتهت زياراتها، أكّد راجعها
-          </Button>
-        )}
-        <Button variant="quiet" disabled={busy} onClick={onRelease}>
-          أعدها إلى القائمة
-        </Button>
-        <span className="text-sm text-muted">محجوزة لك حتى {formatMoment(task.heldUntil)}</span>
-      </div>
-      {confirming && (
-        <OperationDialog
-          number={task.number}
-          operation="confirm_return"
-          onDone={onConfirmed}
-          onClose={() => setConfirming(false)}
-        />
+    <Beside label="الشحنة والاتصالات السابقة" details={<TaskDetails task={task} />}>
+      {(folded) => (
+        <WorkPanel>
+          <p className="text-lg leading-relaxed">
+            {whatHappened(task)}
+            {why && <b className="block">{why}</b>}
+          </p>
+          <div>
+            <p className="text-xl font-bold">{name ?? CALL_PARTIES[party]}</p>
+            <p className="text-muted">
+              {CALL_PARTIES[party]}
+              {party === "customer" &&
+                unanswered < CALLS &&
+                `، الاتصال ${formatNumber(unanswered + 1)} من ${formatNumber(CALLS)}`}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            {task.phones.map((phone, index) => (
+              <ButtonLink
+                key={phone}
+                href={`tel:${phone}`}
+                size="main"
+                variant={called || index < task.phones.length - 1 ? "secondary" : "gold"}
+                className="flex-1"
+                onClick={() => setCalled(true)}
+              >
+                <Phone aria-hidden className="size-5" />
+                اتصل
+                <bdi dir="ltr" className="tabular-nums">
+                  {phone}
+                </bdi>
+              </ButtonLink>
+            ))}
+          </div>
+          {called && <CallResults task={task} busy={busy} onSave={onCall} />}
+          <FormError error={error} />
+          {folded}
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-line pt-4">
+            {task.canConfirmReturn && (
+              <Button variant="secondary" disabled={busy} onClick={() => setConfirming(true)}>
+                انتهت زياراتها، أكّد راجعها
+              </Button>
+            )}
+            <Button variant="quiet" disabled={busy} onClick={onRelease}>
+              أعدها إلى القائمة
+            </Button>
+            <span className="text-sm text-muted">محجوزة لك حتى {formatMoment(task.heldUntil)}</span>
+          </div>
+          {confirming && (
+            <OperationDialog
+              number={task.number}
+              operation="confirm_return"
+              onDone={onConfirmed}
+              onClose={() => setConfirming(false)}
+            />
+          )}
+        </WorkPanel>
       )}
-    </WorkPanel>
+    </Beside>
   );
 }
 

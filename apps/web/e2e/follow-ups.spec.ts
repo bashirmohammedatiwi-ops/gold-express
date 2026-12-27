@@ -61,7 +61,7 @@ test("المتابعة: المندوب الواقف أولاً، وكل نتيج
   await say(page, "أكّد أنها راجعة إلى التاجر");
   await expect(page.getByText("القرار للتاجر")).toHaveCount(0);
 
-  await page.getByText("الشحنة والاتصالات السابقة").click();
+  await expect(page.getByText("الشحنة والاتصالات السابقة")).toBeVisible();
   await shot(page, "follow-details", true);
   await say(page, "أعدها إلى القائمة");
   await expect(page.getByRole("button", { name: "خذ المهمة التالية" })).toBeVisible();

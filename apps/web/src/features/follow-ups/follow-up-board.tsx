@@ -15,6 +15,7 @@ import {
   PanelTitle,
   Row,
   Rows,
+  Strip,
   Toggle,
 } from "@/components/ui";
 import { SilentCarriers } from "@/features/carriers/silent-carriers";
@@ -62,17 +63,19 @@ export function FollowUpBoardView() {
             تنتظر الاتصال
           </PanelTitle>
           {board && board.kinds.length > 1 && (
-            <div className="flex flex-wrap gap-2 px-5 pb-2">
-              {board.kinds.map(({ kind: code, count }) => (
-                <Toggle
-                  key={code}
-                  pressed={kind === code}
-                  onChange={(pressed) => setFilters({ kind: pressed ? code : "" })}
-                >
-                  {FOLLOW_UPS[code]}
-                  <b className="ms-2 tabular-nums">{formatNumber(count)}</b>
-                </Toggle>
-              ))}
+            <div className="px-4 pb-2">
+              <Strip>
+                {board.kinds.map(({ kind: code, count }) => (
+                  <Toggle
+                    key={code}
+                    pressed={kind === code}
+                    onChange={(pressed) => setFilters({ kind: pressed ? code : "" })}
+                  >
+                    {FOLLOW_UPS[code]}
+                    <b className="ms-2 tabular-nums">{formatNumber(count)}</b>
+                  </Toggle>
+                ))}
+              </Strip>
             </div>
           )}
           {tasks.length > 0 && (
@@ -81,7 +84,7 @@ export function FollowUpBoardView() {
                 <Row
                   key={task.id}
                   mark={<Dot tone={TONES[task.kind] ?? "brand"} />}
-                  title={FOLLOW_UPS[task.kind]}
+                  title={`${task.recipientName ?? "بلا اسم"}: ${FOLLOW_UPS[task.kind]}`}
                   detail={detailOf(task)}
                   aside={<span className="text-xs text-muted">{whoOrWhen(task)}</span>}
                   href={`/shipments/${task.number}`}

@@ -1,11 +1,11 @@
 import { CALL_PARTIES, CALL_RESULTS, type FollowUpTask, STATUS_LABELS } from "@dahab/shared";
 import Link from "next/link";
-import { Lines, More, textLink } from "@/components/ui";
+import { Lines, textLink } from "@/components/ui";
 import { formatDate, formatMoment, formatNumber } from "@/lib/format";
 
 /** ما يُسأل عنه أثناء المكالمة: الشحنة، ومن اتصل قبلنا وماذا سمع */
 export const TaskDetails = ({ task }: { task: FollowUpTask }) => (
-  <More label="الشحنة والاتصالات السابقة">
+  <>
     <Lines
       items={[
         [
@@ -36,5 +36,5 @@ export const TaskDetails = ({ task }: { task: FollowUpTask }) => (
         ))}
       </ul>
     )}
-  </More>
+  </>
 );
