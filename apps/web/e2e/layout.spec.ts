@@ -123,6 +123,8 @@ for (const { user, session, pages, lists } of [
 ]) {
   test.describe(user, () => {
     test.use({ storageState: session });
+    // كل صفحة ثانيتان، وعند الإدارة نحو ثلاثين
+    test.setTimeout(150_000);
     for (const { look, width, height, theme } of LOOKS) {
       test(`كل الصفحات بلا تمرير أفقي ولا خطأ: ${look}`, async ({ page }) => {
         const errors: string[] = [];
