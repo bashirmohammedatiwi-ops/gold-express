@@ -2,9 +2,11 @@
 
 import { can, FOLLOW_UPS, type FollowUp, type FollowUpBoard } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import {
+  Button,
   ButtonLink,
   Dot,
   type DotTone,
@@ -30,6 +32,9 @@ const TONES: Partial<Record<FollowUp["kind"], DotTone>> = {
   confirm_return: "return",
 };
 
+/** الأهم أول القائمة، وتُؤخذ المهام بالدور لا بالاختيار منها */
+const FIRST = 20;
+
 /** ما ينتظر المتابعة ومن يعمل عليه. الأهم أولاً، كما يأخذه الفريق */
 export function FollowUpBoardView() {
   const [{ branchId, kind }, setFilters] = useFilters("branchId", "kind");
@@ -39,6 +44,8 @@ export function FollowUpBoardView() {
     placeholderData: keepPreviousData,
   });
   const tasks = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const [showsAll, setShowsAll] = useState(false);
+  const shown = showsAll ? tasks : tasks.slice(0, FIRST);
   return (
     <Page
       title="المتابعة"
@@ -80,7 +87,7 @@ export function FollowUpBoardView() {
           )}
           {tasks.length > 0 && (
             <Rows>
-              {tasks.map((task) => (
+              {shown.map((task) => (
                 <Row
                   key={task.id}
                   mark={<Dot tone={TONES[task.kind] ?? "brand"} />}
@@ -93,7 +100,15 @@ export function FollowUpBoardView() {
             </Rows>
           )}
           <ListState query={list} empty={tasks.length === 0} emptyText="لا شحنة تحتاج اتصالاً." />
-          <LoadMore query={list} />
+          {shown.length < tasks.length ? (
+            <div className="flex justify-center border-t border-line p-3">
+              <Button variant="quiet" onClick={() => setShowsAll(true)}>
+                اعرض الباقي
+              </Button>
+            </div>
+          ) : (
+            <LoadMore query={list} />
+          )}
         </Panel>
         {board && <TeamPanel team={board.team} />}
       </div>
@@ -137,7 +152,7 @@ const detailOf = ({ branchName, areaName, merchantName, courierName, status }: F
 
 function whoOrWhen({ holderName, nextAt }: FollowUp): string {
   if (holderName) return `عند ${holderName}`;
-  return new Date(nextAt) > new Date() ? formatMoment(nextAt) : "الآن";
+  return new Date(nextAt) > new Date() ? formatMoment(nextAt) : "";
 }
 
 const TeamPanel = ({ team }: { team: FollowUpBoard["team"] }) => (
