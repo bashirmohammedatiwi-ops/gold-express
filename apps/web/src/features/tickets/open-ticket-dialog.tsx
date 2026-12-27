@@ -42,7 +42,7 @@ export function OpenTicketButton({ number }: { number?: string }) {
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
         <Plus aria-hidden className="size-4" />
-        سجل مكالمة
+        افتح طلباً من مكالمة
       </Button>
       {open && <OpenTicketDialog number={number ?? ""} onClose={() => setOpen(false)} />}
     </>
@@ -80,7 +80,7 @@ function OpenTicketDialog({ number: known, onClose }: { number: string; onClose:
   // الشحنة تكفي لمعرفة صاحبها، وهاتفه يُكتب إذا اتصل من غيره
   const isKnown = number.trim() !== "";
   return (
-    <Dialog title="سجل مكالمة" description="تصل من يجيب عنها، ولها موعد" onClose={onClose}>
+    <Dialog title="افتح طلباً من مكالمة" description="تصل من يجيب عنها، ولها موعد" onClose={onClose}>
       <form onSubmit={(event) => save.mutate(formObject(event))} className="grid gap-4">
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">من اتصل؟</legend>

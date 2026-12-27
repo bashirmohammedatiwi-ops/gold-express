@@ -11,20 +11,23 @@ const DANGEROUS: readonly Operation[] = ["cancel", "declare_lost"];
 /** ما يسمح به السيرفر لهذا المستخدم على هذه الشحنة الآن */
 export function OperationsPanel({ shipment }: { shipment: Shipment }) {
   const [operation, setOperation] = useState<Operation>();
+  const isDangerous = (code: Operation) => DANGEROUS.includes(code);
+  const buttonOf = (code: Operation) => (
+    <Button
+      key={code}
+      variant={isDangerous(code) ? "danger" : "secondary"}
+      onClick={() => setOperation(code)}
+    >
+      {OPERATIONS[code].label}
+    </Button>
+  );
   return (
     <Panel>
       <PanelTitle>المسموح لك الآن</PanelTitle>
       <div className="flex flex-wrap gap-2.5 px-5 pb-5 *:flex-1 *:basis-40 [&>button]:whitespace-normal">
-        {shipment.operations.map((code) => (
-          <Button
-            key={code}
-            variant={DANGEROUS.includes(code) ? "danger" : "secondary"}
-            onClick={() => setOperation(code)}
-          >
-            {OPERATIONS[code].label}
-          </Button>
-        ))}
+        {shipment.operations.filter((code) => !isDangerous(code)).map(buttonOf)}
         <ShipmentCalls shipment={shipment} />
+        {shipment.operations.filter(isDangerous).map(buttonOf)}
         {shipment.operations.length === 0 && (
           <p className="text-muted">
             لا توجد عملية لدورك في هذه الحالة. المخزن والمندوب يحركانها بالمسح.

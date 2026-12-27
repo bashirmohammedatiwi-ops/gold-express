@@ -39,7 +39,7 @@ test.describe("موظف الدعم", () => {
       page.getByRole("heading", { level: 1, name: "المندوب عند الزبون الآن" }),
     ).toBeVisible();
     await shot(page, "support-now");
-    await page.getByRole("button", { name: "سجل مكالمة" }).click();
+    await page.getByRole("button", { name: "افتح طلباً من مكالمة" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "الزبون" }).click();
     await dialog.getByLabel("ماذا يريد؟").selectOption({ label: "شيء آخر" });
@@ -63,7 +63,7 @@ test.describe("موظف الدعم", () => {
     const boss = await browser.newContext({ storageState: MANAGER.session });
     const { fullName } = (await (await boss.request.get("/api/auth/me")).json()).user;
     await page.goto("/support");
-    await page.getByRole("button", { name: "سجل مكالمة" }).click();
+    await page.getByRole("button", { name: "افتح طلباً من مكالمة" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "الزبون" }).click();
     await dialog.getByLabel("ماذا يريد؟").selectOption({ label: "شكوى على شخص" });
