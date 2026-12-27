@@ -11,6 +11,7 @@ export * from "./menu";
 export * from "./panel";
 export * from "./rows";
 export * from "./stamp";
+export * from "./sticky-bar";
 export * from "./table";
 export * from "./ticket";
 export * from "./work";

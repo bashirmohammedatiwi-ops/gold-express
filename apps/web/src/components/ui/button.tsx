@@ -10,9 +10,6 @@ const BUTTONS = {
     "bg-brand text-white hover:brightness-90 over-blue:bg-white over-blue:text-[#1f2e9e] over-blue:hover:bg-on-brand-muted",
   secondary:
     "bg-brand-tint text-link hover:brightness-95 over-blue:bg-white/15 over-blue:text-white over-blue:hover:bg-white/25",
-  /** ما لا نريده أول ما يُضغط، بجانب ما نريده */
-  outline:
-    "border-[1.5px] border-control-line text-link hover:bg-sand over-blue:border-white/50 over-blue:text-white over-blue:hover:bg-white/10",
   danger:
     "bg-bad-wash text-bad hover:brightness-95 over-blue:bg-white/15 over-blue:text-white over-blue:hover:bg-white/25",
   quiet: "text-link hover:bg-sand over-blue:text-white over-blue:hover:bg-white/10",

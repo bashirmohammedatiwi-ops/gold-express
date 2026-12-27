@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Brand } from "@/components/brand";
+import { StickyBar } from "@/components/ui";
 import { useStep } from "./use-tracking";
 
 const COLUMN = "mx-auto w-full max-w-md px-4";
@@ -39,16 +40,16 @@ export function TrackFrame({
         {children}
       </main>
       {footer && (
-        <footer className={clsx("on-blue bg-hero", isFooterPinned && "sticky bottom-0")}>
-          <div
+        <StickyBar stick={isFooterPinned && "sticky bottom-0"} className="on-blue bg-hero">
+          <footer
             className={clsx(
               COLUMN,
               "flex flex-col gap-2.5 pt-2.5 pb-4 [&_button]:px-3 [&_button]:whitespace-normal",
             )}
           >
             {footer}
-          </div>
-        </footer>
+          </footer>
+        </StickyBar>
       )}
     </div>
   );

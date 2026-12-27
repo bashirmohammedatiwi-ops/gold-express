@@ -94,17 +94,20 @@ function Parcel({ shipment }: { shipment: Tracking }) {
         <div className="flex flex-col gap-5">
           {steps && <StepsLine label="أين وصل" steps={steps} isDone={deliveredAt !== null} />}
           {courier && (
-            <div className="flex items-center gap-3">
-              <span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-brand-tint text-link">
-                <Bike aria-hidden className="size-7" />
-              </span>
-              <p className="min-w-0 flex-1">
-                <b className="block text-lg leading-snug">{courier.name}</b>
-                <span className="block text-xs text-muted">مندوبك، ورقمه يظهر اليوم فقط</span>
-              </p>
-              <PhoneLink phone={courier.phone} isIcon>
-                اتصل بالمندوب
-              </PhoneLink>
+            <div className="@container">
+              <div className="flex items-center gap-3">
+                {/* بخط كبير على هاتف صغير يبقى مكان الاسم وزر الاتصال */}
+                <span className="hidden size-13 shrink-0 @min-[14rem]:grid place-items-center rounded-2xl bg-brand-tint text-link">
+                  <Bike aria-hidden className="size-7" />
+                </span>
+                <p className="min-w-0 flex-1">
+                  <b className="block text-lg leading-snug wrap-anywhere">{courier.name}</b>
+                  <span className="block text-xs text-muted">مندوبك، ورقمه يظهر اليوم فقط</span>
+                </p>
+                <PhoneLink phone={courier.phone} isIcon>
+                  اتصل بالمندوب
+                </PhoneLink>
+              </div>
             </div>
           )}
         </div>
@@ -139,34 +142,30 @@ const Opening = ({ isAllowed }: { isAllowed: boolean }) => (
 /** زران متجاوران، وبخط كبير واحد تحت الآخر */
 const PAIR = "grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5";
 
-/** ما ينتظره منا أولاً وبالذهبي: موقعه، وبعده موعده */
+/** ما ننتظره منه أولاً وبالذهبي: موقعه. وتحته الموعد والمشكلة */
 function OnTheWay({ shipment, children }: { shipment: Tracking; children: ReactNode }) {
   const { open } = useStep();
   const mayMove = shipment.days.length > 0;
   const mayReport = shipment.problems.length > 0;
   if (!children && !mayMove && !mayReport) return null;
-  const move = mayMove && (
-    <Button
-      variant={children || shipment.place === "sent" ? "secondary" : "gold"}
-      size="main"
-      onClick={() => open("days")}
-    >
-      {!children && <CalendarClock aria-hidden className="size-5" />}
-      {shipment.comesOn === isoDate() ? "اليوم لا يناسبني" : "غيّر الموعد"}
-    </Button>
-  );
-  const isPair = children && mayMove && mayReport;
+  // متساويان في الأهمية، فلا يسبق أحدهما الآخر
+  const isPair = mayMove && mayReport;
   return (
     <>
       {children}
       <div className={isPair ? PAIR : "flex flex-col gap-2.5"}>
-        {move}
-        {mayReport && (
+        {mayMove && (
           <Button
-            variant={isPair ? "secondary" : "outline"}
+            variant={isPair || children ? "secondary" : "gold"}
             size="main"
-            onClick={() => open("report")}
+            onClick={() => open("days")}
           >
+            {!isPair && <CalendarClock aria-hidden className="size-5" />}
+            {shipment.comesOn === isoDate() ? "اليوم لا يناسبني" : "غيّر الموعد"}
+          </Button>
+        )}
+        {mayReport && (
+          <Button variant="secondary" size="main" onClick={() => open("report")}>
             عندي مشكلة
           </Button>
         )}
