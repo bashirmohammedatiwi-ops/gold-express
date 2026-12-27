@@ -1,5 +1,5 @@
 /** شحنات تنشئها المشاهد لنفسها. ما في المخزن وعند المندوبين من الشحنات العشوائية عدده من ساعة التشغيل */
-import { shipmentCreateBody } from "@dahab/shared";
+import { type Governorate, shipmentCreateBody } from "@dahab/shared";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { areas } from "../../db/schema/index.ts";
@@ -22,6 +22,10 @@ export interface ParcelLine {
 export interface Sender {
   merchantId: number;
   storeId: number | null;
+}
+interface Place {
+  governorate: Governorate;
+  areaId: number | undefined;
 }
 
 const NAMES = ["ضحى سالم", "كرار حيدر", "بتول ناصر", "عباس جبار", "رغد صباح", "منتظر علي"];
@@ -81,12 +85,16 @@ export class DemoParcels {
     return new DemoParcels(db, actorFrom(people.najafManager), courier, areaIds, merchantIds);
   }
 
-  async create({ merchantId, storeId }: Sender, line: ParcelLine): Promise<string> {
+  async create(
+    { merchantId, storeId }: Sender,
+    line: ParcelLine,
+    to: Place = { governorate: "najaf", areaId: this.#areas.get(line.area) },
+  ): Promise<string> {
     const { number } = await this.#writer.create(
       this.#manager,
       shipmentCreateBody.parse({
-        ...{ requestId: crypto.randomUUID(), merchantId, storeId, governorate: "najaf" },
-        ...{ areaId: this.#areas.get(line.area), address: line.address },
+        ...{ requestId: crypto.randomUUID(), merchantId, storeId, ...to },
+        address: line.address,
         ...{ recipientName: line.name, recipientPhone: line.phone, recipientPhone2: null },
         ...{ codAmount: line.amount, declaredValue: line.amount === 0 ? 40_000 : null },
         ...{ reference: null, pieces: 1, description: "ملابس", notes: null, allowOpen: true },
@@ -96,15 +104,16 @@ export class DemoParcels {
   }
 
   /** دخلت المخزن الآن. وبلا مرسل محدد تتوزع على تجار الفرع الذين بلا متاجر */
-  async stored(count: number, sender?: Sender): Promise<string[]> {
+  async stored(count: number, sender?: Sender, to?: Place): Promise<string[]> {
     const numbers: string[] = [];
     for (let i = 0; i < count; i++) {
       const n = this.#count++;
       const from = sender ?? { merchantId: nth(this.#merchantIds, n), storeId: null };
-      const number = await this.create(from, {
+      const line = {
         ...{ name: nth(NAMES, n), phone: `077055505${String(n).padStart(2, "0")}` },
         ...{ area: nth(AREAS, n), address: nth(ADDRESSES, n), amount: 25_000 + (n % 9) * 5000 },
-      });
+      };
+      const number = await this.create(from, line, to);
       await this.#perform(number, "warehouse_in");
       numbers.push(number);
     }
