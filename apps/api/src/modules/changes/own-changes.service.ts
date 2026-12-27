@@ -36,6 +36,7 @@ export class OwnChangesService {
 
   /** يصل هاتف صاحب الحساب، ولو طلبه موظف. يُرجع آخر رقمين منه */
   async sendCode(member: Member, number: string, meta: RequestMeta): Promise<OwnerCodeSent> {
+    this.#assertOwnApp(member);
     const phone = await this.#db.asMember(member, async (tx) => {
       await assertOwn(tx, member, number);
       return ownerPhoneOf(tx, member);
@@ -119,9 +120,16 @@ export class OwnChangesService {
     throw new AppError(409, "code_needed", why);
   }
 
+  /** رمز التطبيق لا يقول لأي تغيير هو، فلا يقرؤه صاحبه لغيره */
+  #assertOwnApp({ job }: Member): void {
+    if (this.#codes.from === "message" || job === "owner") return;
+    throw new AppError(409, "owner_only", "يغيّره صاحب الحساب من هاتفه، أو حوّله إلى موظف عندنا");
+  }
+
   /** يفحص الرمز الآن. ما يُرجعه يستهلكه في معاملة التغيير نفسه */
   async #prove(member: Member, number: string, code: string | undefined) {
     if (code === undefined) return undefined;
+    this.#assertOwnApp(member);
     const phone = await this.#db.asMember(member, (tx) => ownerPhoneOf(tx, member));
     await this.#codes.assertRight(phone, "shipment_change", code, number);
     return (tx: Tx) => this.#codes.spend(tx, phone, "shipment_change", code, number);

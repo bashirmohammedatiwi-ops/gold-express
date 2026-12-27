@@ -631,6 +631,13 @@
       "when": 1798334785090,
       "tag": "0089_merchant_activations",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798335515331,
+      "tag": "0090_phone_proof",
+      "breakpoints": true
     }
   ]
 }

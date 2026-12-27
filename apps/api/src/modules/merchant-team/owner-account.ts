@@ -56,7 +56,6 @@ export const moveOwnerPhone = (tx: Tx, { id, phone }: Omit<Account, "name">): Pr
   elevated(tx, async () => {
     const isOwner = and(eq(merchantMembers.merchantId, id), eq(merchantMembers.job, "owner"));
     const [owner] = await tx.select().from(merchantMembers).where(isOwner).for("update");
-    if (!owner || owner.phone === phone) return;
     const [held] = await tx
       .select({ since: merchants.ownerHeldAt })
       .from(merchants)
@@ -64,6 +63,7 @@ export const moveOwnerPhone = (tx: Tx, { id, phone }: Omit<Account, "name">): Pr
     if (held?.since) {
       throw new AppError(409, "owner_held", "ينتظر حساب التاجر التفعيل. اكتب رقمه الجديد هناك");
     }
+    if (!owner || owner.phone === phone) return;
     if (owner.joinedAt) {
       throw new AppError(
         409,

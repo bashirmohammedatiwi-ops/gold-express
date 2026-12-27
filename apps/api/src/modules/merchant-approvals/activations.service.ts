@@ -3,24 +3,27 @@
  * المصادقة على هاتفه، ثم تتصل به الإدارة العامة. حتى توافق يكتب الشحنات وحدها، ولا يخرج ماله.
  */
 import type { ActivationPage, ActivationStarted, CallDecision } from "@dahab/shared";
-import { and, desc, eq, inArray, ne, or } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { merchantActivations, merchantMembers, merchants } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { hashPassword, temporaryPassword } from "../../lib/crypto.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
-import { endMemberSessions } from "../merchant-team/member-sessions.ts";
+import { inBranches } from "../../lib/scope.ts";
 import { merchantAt } from "../merchant-team/our-side.ts";
 import { ownerOf } from "../merchant-team/owner-account.ts";
-import { askOnClash, assertPhoneFree } from "../merchant-team/phone-clash.ts";
-import { giveTemporary, lockOut } from "../merchant-team/temporary-password.ts";
-import { lockMerchantMoney } from "../payouts/dues.ts";
 import {
-  activationAt,
-  IS_OPEN_ACTIVATION,
-  logActivation,
-  readActivations,
-} from "./activation-view.ts";
+  closeActivations,
+  contractOf,
+  hold,
+  moveOwner,
+  release,
+  undoActivation,
+} from "../merchant-team/owner-hold.ts";
+import { askOnClash, assertPhoneFree } from "../merchant-team/phone-clash.ts";
+import { giveTemporary } from "../merchant-team/temporary-password.ts";
+import { lockMerchantMoney } from "../payouts/dues.ts";
+import { activationAt, logActivation, readActivations } from "./activation-view.ts";
 import { assertOffice, countTry } from "./calls.ts";
 
 const REPLACED = "بدأ تفعيل جديد";
@@ -71,8 +74,13 @@ export class Activations {
         });
       }
       const { id } = await elevated(tx, async () => {
-        await closeOpen(tx, merchantId, phone);
-        if (phone !== contractPhone) await assertNobodyWorksAt(tx, phone);
+        const isHis = or(
+          eq(merchantActivations.merchantId, merchantId),
+          eq(merchantActivations.phone, phone),
+        );
+        await closeActivations(tx, isHis, REPLACED);
+        const isNew = phone !== contractPhone;
+        await assertOpensNothingElse(tx, actor, { merchantId, phone, isNew });
         await moveOwner(tx, merchantId, phone);
         await giveTemporary(tx, phone, passwordHash);
         await hold(tx, phone);
@@ -120,8 +128,12 @@ export class Activations {
             ...{ decidedBy: actor.id, decidedByName: actor.fullName },
           })
           .where(eq(merchantActivations.id, id));
-        if (approve) await release(tx, merchantId, phone);
-        else await undo(tx, activation);
+        if (approve) {
+          await tx.update(merchants).set({ phone }).where(eq(merchants.id, merchantId));
+          await release(tx, phone);
+        } else {
+          await undoActivation(tx, activation);
+        }
       });
       const action = approve ? "activation.approved" : "activation.refused";
       await logActivation(tx, meta, actor, activation, action, { note });
@@ -129,79 +141,33 @@ export class Activations {
   }
 }
 
-const contractOf = async (tx: Tx, merchantId: number) =>
-  onlyRow(
-    await tx
-      .select({ contractPhone: merchants.phone, isActive: merchants.isActive })
-      .from(merchants)
-      .where(eq(merchants.id, merchantId)),
-  );
-
-const ownedBy = (tx: Tx, phone: string) =>
-  tx
-    .select({ id: merchantMembers.merchantId })
+/** الكلمة المؤقتة يراها موظفنا، وقد لا يحضر معه صاحب الرقم. فلا تفتح عملاً عند تاجر آخر */
+async function assertOpensNothingElse(
+  tx: Tx,
+  actor: Actor,
+  { merchantId, phone, isNew }: { merchantId: number; phone: string; isNew: boolean },
+): Promise<void> {
+  const others = await tx
+    .select({
+      job: merchantMembers.job,
+      isNear: sql<boolean>`${inBranches(actor, merchants.branchId) ?? sql`true`}`,
+    })
     .from(merchantMembers)
-    .where(and(eq(merchantMembers.phone, phone), eq(merchantMembers.job, "owner")));
-
-/** كل حساب يملكه هذا الرقم يقف معه: كلمته الجديدة تفتحها كلها */
-const hold = (tx: Tx, phone: string) =>
-  tx
-    .update(merchants)
-    .set({ ownerHeldAt: new Date() })
-    .where(inArray(merchants.id, ownedBy(tx, phone)));
-
-/** حسابه الآخر يُفتح إذا كان مسجلاً في عقده بهذا الرقم أيضاً */
-async function release(tx: Tx, merchantId: number, phone: string): Promise<void> {
-  await tx.update(merchants).set({ phone }).where(eq(merchants.id, merchantId));
-  await tx
-    .update(merchants)
-    .set({ ownerHeldAt: null })
-    .where(and(eq(merchants.phone, phone), inArray(merchants.id, ownedBy(tx, phone))));
-}
-
-/** يرجع إلى رقم عقده، ومن دخل بالكلمة المؤقتة يخرج. ويبقى موقوفاً حتى تفعيل جديد */
-async function undo(tx: Tx, { merchantId, phone }: { merchantId: number; phone: string }) {
-  const { contractPhone } = await contractOf(tx, merchantId);
-  await moveOwner(tx, merchantId, contractPhone);
-  await lockOut(tx, phone);
-}
-
-/** تفعيل بدأ لهذا التاجر أو بهذا الرقم ولم يُقرَّر */
-async function closeOpen(tx: Tx, merchantId: number, phone: string): Promise<void> {
-  const closed = await tx
-    .update(merchantActivations)
-    .set({ isApproved: false, note: REPLACED, decidedAt: new Date() })
+    .innerJoin(merchants, eq(merchants.id, merchantMembers.merchantId))
     .where(
       and(
-        IS_OPEN_ACTIVATION,
-        or(eq(merchantActivations.merchantId, merchantId), eq(merchantActivations.phone, phone)),
+        eq(merchantMembers.phone, phone),
+        or(ne(merchantMembers.merchantId, merchantId), ne(merchantMembers.job, "owner")),
+        isNew ? undefined : isNull(merchantMembers.stoppedAt),
       ),
-    )
-    .returning();
-  for (const one of closed) await undo(tx, one);
-}
-
-/** الكلمة المؤقتة يراها موظفنا، فلا تُعطى لرقم يعمل به شخص عند تاجر آخر */
-async function assertNobodyWorksAt(tx: Tx, phone: string): Promise<void> {
-  const [used] = await tx
-    .select({ id: merchantMembers.id })
-    .from(merchantMembers)
-    .where(eq(merchantMembers.phone, phone))
-    .limit(1);
-  if (used) throw invalidField("phone", "بهذا الرقم شخص عند تاجر آخر أو في فريق هذا التاجر");
-}
-
-async function moveOwner(tx: Tx, merchantId: number, phone: string): Promise<void> {
-  const moved = await tx
-    .update(merchantMembers)
-    .set({ phone, personId: null, joinedAt: null })
-    .where(
-      and(
-        eq(merchantMembers.merchantId, merchantId),
-        eq(merchantMembers.job, "owner"),
-        ne(merchantMembers.phone, phone),
-      ),
-    )
-    .returning({ id: merchantMembers.id });
-  for (const { id } of moved) await endMemberSessions(tx, id);
+    );
+  if (others.some(({ job }) => isNew || job !== "owner")) {
+    throw invalidField(
+      "phone",
+      "بهذا الرقم شخص عند تاجر آخر أو في فريق هذا التاجر. اكتب رقماً غيره",
+    );
+  }
+  if (others.some(({ isNear }) => !isNear)) {
+    throw forbidden("له حساب تاجر في فرع آخر، فتفعّله الإدارة العامة");
+  }
 }

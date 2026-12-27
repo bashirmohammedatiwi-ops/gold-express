@@ -75,7 +75,11 @@ export async function addMerchantTeams(
   const passwordHash = await hashPassword(password);
   await tx
     .insert(merchantPeople)
-    .values(members.flatMap(({ phone }) => (phone ? [{ phone, passwordHash }] : [])));
+    .values(
+      members.flatMap(({ phone }) =>
+        phone ? [{ phone, passwordHash, phoneProvenAt: new Date() }] : [],
+      ),
+    );
   await tx
     .update(merchantMembers)
     .set({ personId: merchantPeople.id, joinedAt: new Date(), lastSeenAt: new Date() })

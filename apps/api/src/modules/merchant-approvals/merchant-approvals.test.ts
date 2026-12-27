@@ -16,6 +16,7 @@ import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
 import { resetMoney } from "../../../test/money.ts";
 import { newPhoto } from "../../../test/photo.ts";
 import { totpCode, totpStep } from "../../lib/crypto.ts";
+import { AppCodes } from "../merchant-team/app-codes.ts";
 
 let w: BranchWork;
 let app: ReturnType<typeof createMerchantApp>;
@@ -201,6 +202,13 @@ describe("تفعيل حساب صاحب التاجر", () => {
     expect((await login({ newPassword: "another-pass-2026" })).statusCode).toBe(401);
   });
 
+  test("موظفنا لا يطلب من التاجر أن يقرأ له رمزاً", async () => {
+    const codes = new AppCodes(w.db, w.config.SECRETS_KEYS);
+    await expect(codes.reserve(phone, "amount_change")).rejects.toMatchObject({
+      code: "in_person",
+    });
+  });
+
   test("رمز التطبيق يُقبل مرة واحدة", async () => {
     const { usedCode, secret } = await activate();
     const login = (code: string) =>
@@ -244,6 +252,29 @@ describe("تفعيل حساب صاحب التاجر", () => {
     const second = newNumber();
     await activate({ phone: second });
     expect((await contract()).phone).toBe(second);
+  });
+
+  test("رقم العقد لا يُغيَّر والتفعيل مفتوح، ولا بعد رفضه", async () => {
+    const newPhone = newNumber();
+    const { activation } = await started({ phone: newPhone });
+    const patch = () =>
+      w.call(w.cookies.manager, "PATCH", `/api/merchants/${shop}`, { phone: newPhone });
+    expect((await patch()).json()).toMatchObject({ code: "owner_held" });
+    expect((await decide(activation.id, false)).statusCode).toBe(200);
+    expect((await patch()).json()).toMatchObject({ code: "owner_held" });
+  });
+
+  test("من له حساب تاجر في فرع آخر تفعّله الإدارة وحدها", async () => {
+    const { rows } = await w.owner.query(
+      `update merchants set branch_id = $2 where id = $1 returning id`,
+      [await openShop(newNumber(), "حساب ثانٍ"), w.najaf.id],
+    );
+    await w.owner.query(
+      "update merchant_members set phone = $2 where merchant_id = $1 and job = 'owner'",
+      [rows[0].id, phone],
+    );
+    expect((await start()).statusCode).toBe(403);
+    expect((await start({ cookie: w.cookies.admin })).statusCode).toBe(200);
   });
 
   test("لا يُنقل الحساب إلى رقم يعمل به شخص عند تاجر آخر", async () => {
@@ -375,7 +406,9 @@ describe("موظفو التاجر", () => {
     expect(refused.json()).toMatchObject({ code: "needs_messages" });
 
     const number = newNumber();
-    const { id, temporaryPassword } = (await hire(his, { phone: number })).json<TeamAdded>();
+    const { id, temporaryPassword } = (
+      await hire(his, { phone: number, job: "customer_service" })
+    ).json<TeamAdded>();
     const hers = app.device();
     const first = { phone: number, password: temporaryPassword };
     expect(await hers.must<MemberLogin>("POST", "auth/login", first)).toMatchObject({
@@ -384,7 +417,9 @@ describe("موظفو التاجر", () => {
     });
     await hers.must("POST", "auth/login", { ...first, newPassword: NEW_PASSWORD });
     await hers.must("POST", "invites/accept", { memberId: id });
-    expect(await me(hers)).toMatchObject({ job: "order_entry" });
+    expect(await me(hers)).toMatchObject({ job: "customer_service" });
+    const asked = await hers.call("POST", `shipments/${await w.create()}/change-code`);
+    expect(asked.json()).toMatchObject({ code: "owner_only" });
 
     const again = await his.must<{ temporaryPassword: string }>("POST", `team/${id}/password`);
     expect(again.temporaryPassword).not.toBe(temporaryPassword);
@@ -394,14 +429,36 @@ describe("موظفو التاجر", () => {
   test("من يعمل عند تاجر آخر لا يعطيه هذا التاجر كلمة", async () => {
     const { his } = await activate();
     const number = newNumber();
-    await hire(his, { phone: number });
+    const { id } = (await hire(his, { phone: number })).json<TeamAdded>();
     phone = newNumber();
     shop = await openShop(phone, "متجر ثانٍ");
     const other = await activate();
-    const { id, temporaryPassword } = (await hire(other.his, { phone: number })).json<TeamAdded>();
-    expect(temporaryPassword).toBeNull();
-    const res = await other.his.call("POST", `team/${id}/password`);
-    expect(res.json()).toMatchObject({ code: "works_elsewhere" });
+    const add = () => hire(other.his, { phone: number });
+    expect((await add()).json()).toMatchObject({ code: "works_elsewhere" });
+
+    // تركه الأول، فلا يعيده وهو يعمل عند الثاني
+    await his.must("POST", `team/${id}/stop`);
+    expect((await add()).json<TeamAdded>().temporaryPassword).toEqual(expect.any(String));
+    const back = await his.call("POST", `team/${id}/resume`);
+    expect(back.json()).toMatchObject({ code: "works_elsewhere" });
+  });
+
+  test("حساب التاجر لا يُؤخذ من رقم موظف، لا بقبول دعوة ولا بتفعيل", async () => {
+    const { his } = await activate();
+    const number = newNumber();
+    const hired = (await hire(his, { phone: number })).json<TeamAdded>();
+    const hers = app.device();
+    await hers.must("POST", "auth/login", {
+      ...{ phone: number, password: hired.temporaryPassword, newPassword: NEW_PASSWORD },
+    });
+    const taken = await openShop(number, "تاجر برقم موظف");
+    const { rows } = await w.owner.query(
+      "select id from merchant_members where merchant_id = $1 and job = 'owner'",
+      [taken],
+    );
+    const res = await hers.call("POST", "invites/accept", { memberId: rows[0].id });
+    expect(res.statusCode).toBe(404);
+    expect((await start({ merchant: taken })).statusCode).toBe(422);
   });
 });
 

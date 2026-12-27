@@ -32,7 +32,7 @@ import { askOnClash, assertPhoneFree } from "./phone-clash.ts";
 import type { PhoneCodes } from "./phone-codes.ts";
 import { inviteEnd } from "./places.ts";
 import { isShownTo, membershipOf, readTeam, type TeamRow, toTeamMember } from "./team-view.ts";
-import { assertOnlyHere, giveFirst, giveTemporary } from "./temporary-password.ts";
+import { assertOnlyHere, giveTemporary } from "./temporary-password.ts";
 
 const NOT_YOURS = "هذا الموظف يديره صاحب الحساب";
 
@@ -79,6 +79,7 @@ export class TeamService {
         await this.#assertFresh(tx, member, null, plan, code);
         await assertRoom(tx, member.merchantId);
         await assertPhoneFree(tx, "merchant", asked(member, { phone, fullName }));
+        if (passwordHash) await assertOnlyHere(tx, member.merchantId, phone);
         const { storeIds, ...values } = plan;
         const { id } = onlyRow(
           await tx
@@ -96,9 +97,8 @@ export class TeamService {
         await putStores(tx, member.merchantId, id, storeIds);
         const added = await find(tx, member, id);
         await log(tx, meta, member, added, "team.added", { after: describe(added) });
-        // من له حساب عند تاجر آخر يدخل بكلمته، ولا يبدلها له هذا التاجر
-        const isGiven = passwordHash !== null && (await giveFirst(tx, phone, passwordHash));
-        return { id, temporaryPassword: isGiven ? password : null };
+        if (passwordHash) await elevated(tx, () => giveTemporary(tx, phone, passwordHash));
+        return { id, temporaryPassword: password };
       }),
     );
   }
@@ -154,6 +154,9 @@ export class TeamService {
       await assertRoom(tx, member.merchantId);
       // قد يكون صار موظفاً عندنا وهو موقوف
       await assertPhoneFree(tx, "merchant", asked(member, target.row));
+      if (!this.#hasMessages && target.row.phone) {
+        await assertOnlyHere(tx, member.merchantId, target.row.phone);
+      }
       await tx
         .update(merchantMembers)
         .set({

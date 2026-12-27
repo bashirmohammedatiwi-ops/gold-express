@@ -9,7 +9,7 @@ import { forgetDevices } from "./member-sessions.ts";
 const LIFE_HOURS = 24;
 const LOCKED_OUT = new Date(0);
 /** سره القديم وأجهزته تسقط معها */
-const FRESH = { totpSecret: null, totpLastStep: null, totpConfirmedAt: null };
+const FRESH = { phoneProvenAt: null, totpSecret: null, totpLastStep: null, totpConfirmedAt: null };
 
 export async function giveTemporary(tx: Tx, phone: string, passwordHash: string): Promise<void> {
   const values = {
@@ -44,14 +44,6 @@ export async function lockOut(tx: Tx, phone: string): Promise<void> {
     .returning({ id: merchantPeople.id });
   if (person) await forgetDevices(tx, person.id);
 }
-
-/** لمن لا حساب له في التطبيق بعد. غيره كلمته له */
-export const giveFirst = (tx: Tx, phone: string, passwordHash: string): Promise<boolean> =>
-  elevated(tx, async () => {
-    if ((await tx.$count(merchantPeople, eq(merchantPeople.phone, phone))) > 0) return false;
-    await giveTemporary(tx, phone, passwordHash);
-    return true;
-  });
 
 /** من يعطيه كلمة يستطيع أن يدخل بها، فلا يفتح بها عمله عند تاجر آخر */
 export const assertOnlyHere = (tx: Tx, merchantId: number, phone: string): Promise<void> =>

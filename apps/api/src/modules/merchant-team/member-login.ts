@@ -1,9 +1,9 @@
 /** دخول تطبيق التاجر: كلمة سر، ورمز للجهاز الجديد ولاختيار الكلمة */
 import type { memberLoginBody } from "@dahab/shared";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 import type { z } from "zod";
-import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { merchantMembers, merchantPeople } from "../../db/schema/index.ts";
+import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { merchantActivations, merchantMembers, merchantPeople } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { hashPassword, verifyPassword } from "../../lib/crypto.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
@@ -29,6 +29,7 @@ import {
   stepOf,
 } from "./login-steps.ts";
 import { enter, findMemberDevice, forgetDevices, type MemberAuth } from "./member-sessions.ts";
+import { releaseProven } from "./owner-hold.ts";
 import type { PhoneCodes } from "./phone-codes.ts";
 import { IS_INVITED, IS_WORKING } from "./places.ts";
 import { assertTemporaryWorks } from "./temporary-password.ts";
@@ -59,13 +60,15 @@ export class MemberLogin {
     const passwordHash = await hashPassword(input.password);
     return this.#db.asSystem(async (tx) => {
       await this.#codes.spend(tx, phone, "password", code);
+      await elevated(tx, () => releaseProven(tx, phone));
+      const proven = { passwordHash, phoneProvenAt: new Date() };
       const person = onlyRow(
         await tx
           .insert(merchantPeople)
-          .values({ phone, passwordHash })
+          .values({ phone, ...proven })
           .onConflictDoUpdate({
             target: merchantPeople.phone,
-            set: { passwordHash, temporaryUntil: null },
+            set: { ...proven, temporaryUntil: null },
           })
           .returning({ id: merchantPeople.id, phone: merchantPeople.phone }),
       );
@@ -130,17 +133,24 @@ export class MemberLogin {
     await this.#codes.assertRight(phone, "device", code);
     return this.#db.asSystem(async (tx) => {
       await this.#codes.spend(tx, phone, "device", code);
+      await tx
+        .update(merchantPeople)
+        .set({ phoneProvenAt: new Date() })
+        .where(eq(merchantPeople.id, person.id));
       return onNewDevice(tx, person, meta);
     });
   }
 
-  /** يقبل دعوة وصلت هاتفه الذي أثبته */
+  /** يقبل دعوة وصلت هاتفه الذي أثبته. والرسائل مغلقة، الموظف كلمته من صاحب هذه الدعوة نفسه */
   accept(auth: MemberAuth, memberId: number, meta: RequestMeta): Promise<void> {
     return this.#db.asSystem(async (tx) => {
+      const isStaff = this.#codes.from === "app" ? ne(merchantMembers.job, "owner") : undefined;
+      if (this.#codes.from === "message") await assertProven(tx, auth.personId);
       const isMine = and(
         eq(merchantMembers.id, memberId),
         eq(merchantMembers.phone, auth.phone),
         IS_INVITED,
+        isStaff,
       );
       if ((await join(tx, isMine, auth.personId, meta)) === 0) throw notFound("الدعوة");
       await enter(tx, auth.sessionId, memberId);
@@ -154,5 +164,24 @@ const hasPlace = async (tx: Tx, phone: string): Promise<boolean> => {
     .from(merchantMembers)
     .where(and(eq(merchantMembers.phone, phone), or(IS_WORKING, IS_INVITED)))
     .limit(1);
-  return place !== undefined;
+  return place !== undefined || (await isInActivation(tx, phone));
 };
+
+/** بدأ له الفرع تفعيلاً برقم آخر، ورقم عقده هذا */
+const isInActivation = async (tx: Tx, phone: string): Promise<boolean> =>
+  (await tx.$count(
+    merchantActivations,
+    and(eq(merchantActivations.contractPhone, phone), isNull(merchantActivations.decidedAt)),
+  )) > 0;
+
+/** كلمة أعطاه إياها تاجر لا تثبت أن الرقم رقمه، ولو بدّلها */
+async function assertProven(tx: Tx, personId: string): Promise<void> {
+  const isProven = and(eq(merchantPeople.id, personId), isNotNull(merchantPeople.phoneProvenAt));
+  if ((await tx.$count(merchantPeople, isProven)) === 0) {
+    throw new AppError(
+      409,
+      "prove_phone",
+      "أثبت أن الرقم رقمك أولاً: اخرج، ثم «نسيت كلمة السر» ليصلك رمز",
+    );
+  }
+}

@@ -226,6 +226,42 @@ describe("الدخول", () => {
     expect((await open(far)).statusCode).toBe(404);
   });
 
+  test("من لم يثبت رقمه برمز لا يقبل دعوة، ولو كان يدخل بكلمته", async () => {
+    const { id, phone: number } = await hire(owner);
+    const hers = app.device();
+    await hers.must("POST", "auth/code", { phone: number });
+    const answer = { phone: number, code: app.codeOf(number), password: app.PASSWORD };
+    await hers.must("POST", "auth/password", answer);
+    await w.owner.query("update merchant_people set phone_proven_at = null where phone = $1", [
+      number,
+    ]);
+    const accept = () => hers.call("POST", "invites/accept", { memberId: id });
+    expect((await accept()).json()).toMatchObject({ code: "prove_phone" });
+    await hers.must("POST", "auth/code", { phone: number });
+    await hers.must("POST", "auth/password", { ...answer, code: app.codeOf(number) });
+    expect((await accept()).statusCode).toBe(200);
+    await owner.must("POST", `team/${id}/stop`);
+    await w.owner.query("delete from login_throttle where key like 'code:%'");
+  });
+
+  test("بدأ تفعيله والرسائل مغلقة ثم عملت: يفتحه رمز يصل رقم عقده وحده", async () => {
+    const [contract, typed] = [phone(), phone()];
+    const held = await merchant("تاجر موقوف", contract);
+    await w.owner.query("update merchants set owner_held_at = now() where id = $1", [held]);
+    await w.owner.query(
+      "update merchant_members set phone = $2 where merchant_id = $1 and job = 'owner'",
+      [held, typed],
+    );
+    await w.owner.query(
+      `insert into merchant_activations (merchant_id, phone, contract_phone, started_by, started_by_name)
+       select $1, $2, $3, id, full_name from users limit 1`,
+      [held, typed, contract],
+    );
+    const his = await app.join(contract);
+    const { current } = await his.must<MemberMe>("GET", "me");
+    expect(current).toMatchObject({ merchantId: held, isHeld: false });
+  });
+
   test("كثرة طلب الرموز لرقم واحد تتوقف", async () => {
     const { phone: his } = await hire(owner);
     const asked = [];
