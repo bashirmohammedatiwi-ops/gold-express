@@ -9,75 +9,79 @@
   --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-display: "Alexandria Variable", "IBM Plex Sans Arabic", sans-serif;
   --color-page: #ffffff;
-  --color-sand: #f6f3ec;
+  --color-sand: #f0f2fe;
   --color-panel: #ffffff;
-  --color-line: #e9e5db;
-  --color-ink: #12163a;
-  --color-muted: #4e5270;
-  --color-brand: #1f2e9e;
-  --color-brand-deep: #151d66;
-  --color-side: #1f2e9e;
+  --color-line: #dfe3f6;
+  --color-ink: #11163c;
+  --color-muted: #50567d;
+  --color-brand: #2f43c9;
+  --color-brand-deep: #121a5e;
+  --color-side: #121a5e;
   --color-hero: #1f2e9e;
-  --color-on-brand-muted: #dce1fb;
-  --color-brand-tint: #e8ebfc;
+  --color-on-brand-muted: #cdd4fb;
+  --color-brand-tint: #e2e6fd;
   --color-link: #1f2e9e;
   --color-gold: #f2b01e;
+  /* ما يُكتب على الذهبي، ليلاً ونهاراً */
+  --color-on-gold: #171b45;
   --color-gold-text: #7a4e00;
-  --color-gold-wash: #fdf0cc;
-  --color-good: #0f6b45;
-  --color-good-wash: #dff2e8;
-  --color-bad: #b0271d;
-  --color-bad-wash: #fbe6e3;
-  --color-return: #9c4308;
-  --color-return-wash: #fce9da;
-  --color-step-line: #cfc9ba;
-  --color-control-line: #857f72;
+  --color-gold-wash: #fff1cc;
+  --color-good: #0b6b43;
+  --color-good-wash: #def4e8;
+  --color-bad: #b3261c;
+  --color-bad-wash: #fde7e4;
+  --color-return: #95400a;
+  --color-return-wash: #fdeadb;
+  --color-step-line: #c4cbf0;
+  --color-control-line: #8087b3;
   /* لا نص أصغر من 13 */
   --text-xs: 0.8125rem;
   --text-sm: 0.9375rem;
-  --radius-control: 11px;
-  --radius-panel: 16px;
-  --radius-pill: 7px;
+  --radius-control: 14px;
+  --radius-field: 12px;
+  --radius-panel: 20px;
+  --radius-pill: 8px;
   /* حقل الكتابة، وحلقة طلبات الزبون: استلم ورفض ولم يرد */
-  --color-field: #f6f4ee;
-  --color-ring-got: #0f6b45;
+  --color-field: #f0f2fe;
+  --color-ring-got: #0b6b43;
   --color-ring-refused: #c0342a;
   --color-ring-silent: #8a5a00;
-  --shadow-card: 0 1px 2px #12163a14, 0 12px 24px -16px #12163a4d;
+  /* لوصل على سطح أزرق. البطاقة على الأبيض بحدها وحده */
+  --shadow-ticket: 0 1px 2px #0b104033, 0 18px 34px -18px #0b104080;
   /* مقدار دخول أول بطاقة تحت الرأس الأزرق على الهاتف */
   --spacing-lap: 34px;
 }
 
 :root[data-theme="dark"] {
-  --color-page: #0c1030;
-  --color-sand: #101540;
-  --color-panel: #161c4c;
-  --color-line: #2b3370;
-  --color-ink: #f0f2fd;
-  --color-muted: #b6bce2;
-  --color-brand: #4557d6;
-  --color-brand-deep: #0a0d29;
-  --color-side: #131950;
-  --color-hero: #1a2580;
-  --color-on-brand-muted: #dce1fb;
-  --color-brand-tint: #252e75;
-  --color-link: #b4beff;
+  --color-page: #0b0f2e;
+  --color-sand: #151b49;
+  --color-panel: #182058;
+  --color-line: #2a3372;
+  --color-ink: #f1f3ff;
+  --color-muted: #b7beea;
+  --color-brand: #4a5df0;
+  --color-brand-deep: #070a24;
+  --color-side: #070a24;
+  --color-hero: #1b2788;
+  --color-on-brand-muted: #c3cbf8;
+  --color-brand-tint: #262f78;
+  --color-link: #b7c1ff;
   --color-gold: #f2b01e;
-  --color-gold-text: #ffd070;
-  --color-gold-wash: #3b3322;
-  --color-good: #7adbad;
-  --color-good-wash: #143a3b;
-  --color-bad: #ffa79e;
-  --color-bad-wash: #472343;
-  --color-return: #ffb680;
-  --color-return-wash: #432c3c;
+  --color-gold-text: #ffd276;
+  --color-gold-wash: #3a3226;
+  --color-good: #7be0b0;
+  --color-good-wash: #12393a;
+  --color-bad: #ffaaa1;
+  --color-bad-wash: #472244;
+  --color-return: #ffb985;
+  --color-return-wash: #432c3d;
   --color-step-line: #4a5296;
-  --color-control-line: #7780c4;
-  --color-field: #10163f;
+  --color-control-line: #7f89cf;
+  --color-field: #151b49;
   --color-ring-got: #2e9e6c;
   --color-ring-refused: #e2574b;
   --color-ring-silent: #c98a12;
-  --shadow-card: 0 1px 2px #00000040, 0 12px 24px -16px #000000b3;
+  --shadow-ticket: 0 1px 2px #00000066, 0 18px 34px -18px #000000cc;
   color-scheme: dark;
 }
 
@@ -111,17 +115,6 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-panel);
   background: var(--color-panel);
-  box-shadow: var(--shadow-card);
-}
-
-/* حافتا الزر: ضوء أعلى وظل أسفل، ويختفيان عند الضغط */
-@utility raised {
-  box-shadow:
-    inset 0 1px 0 #ffffff2e,
-    inset 0 -2px 0 #12163a33;
-  &:active {
-    box-shadow: none;
-  }
 }
 
 /* معيّن بزوايا ناعمة، شكل الشعار نفسه */
@@ -138,6 +131,14 @@
 
 @utility diamond {
   mask: url("/diamond.svg") center / contain no-repeat;
+}
+
+/* أسفل الرأس حافة تذكرة مثقبة */
+@utility edge {
+  padding-bottom: 20px;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
+    radial-gradient(circle at 50% 0, #000 6.5px, transparent 7px) bottom / 20px 8px repeat-x;
 }
 
 /* كل رقم كبير في اللوحات بالخط نفسه وبعرض ثابت */

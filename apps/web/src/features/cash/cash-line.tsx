@@ -21,7 +21,7 @@ export function CashLine({ stops }: { stops: readonly CashStop[] }) {
             key={code}
             className={clsx(
               "flex min-w-0 flex-1 gap-1 rounded-control px-4 py-3 max-lg:items-center max-lg:justify-between lg:flex-col",
-              code === "couriers" ? "bg-gold text-[#12163a]" : "bg-white/15",
+              code === "couriers" ? "bg-gold text-on-gold" : "bg-white/15",
             )}
           >
             <span className="flex items-center gap-2 font-semibold whitespace-nowrap">

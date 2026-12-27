@@ -12,7 +12,7 @@ import {
 import { namedDay } from "@/lib/format";
 
 const CONTROL =
-  "h-11 w-full rounded-control border bg-panel px-3 text-ink placeholder:text-muted disabled:bg-sand over-blue:border-white/30 over-blue:bg-brand-deep over-blue:text-white over-blue:scheme-dark";
+  "h-11 w-full rounded-field border-[1.5px] bg-panel px-3 text-ink placeholder:text-muted disabled:bg-sand over-blue:border-white/30 over-blue:bg-brand-deep over-blue:text-white over-blue:scheme-dark";
 
 /** سهم المتصفح يلتصق بحافة القائمة، فنرسمه حيث تبدأ الكتابة في غيرها */
 const SELECT = clsx(CONTROL, "caret appearance-none pe-9");

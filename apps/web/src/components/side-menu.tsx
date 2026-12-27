@@ -42,7 +42,7 @@ export function SideMenu() {
               <Icon aria-hidden className="size-5" />
               {label}
               {waiting > 0 && (
-                <span className="ms-auto rounded-sm bg-gold px-1.5 text-xs font-bold text-[#12163a] tabular-nums">
+                <span className="ms-auto rounded-sm bg-gold px-1.5 text-xs font-bold text-on-gold tabular-nums">
                   <span className="sr-only">ينتظرك </span>
                   {formatNumber(waiting)}
                 </span>

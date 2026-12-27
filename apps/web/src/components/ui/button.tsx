@@ -7,14 +7,17 @@ import { type ButtonHTMLAttributes, type ComponentProps, type ReactNode, useStat
 
 const BUTTONS = {
   primary:
-    "bg-brand text-white raised hover:bg-brand-deep over-blue:bg-white over-blue:text-[#1f2e9e] over-blue:hover:bg-on-brand-muted",
+    "bg-brand text-white hover:brightness-90 over-blue:bg-white over-blue:text-[#1f2e9e] over-blue:hover:bg-on-brand-muted",
   secondary:
-    "border border-control-line bg-panel text-link hover:bg-sand over-blue:border-white/50 over-blue:bg-transparent over-blue:text-white over-blue:hover:bg-white/10",
+    "bg-brand-tint text-link hover:brightness-95 over-blue:bg-white/15 over-blue:text-white over-blue:hover:bg-white/25",
+  /** ما لا نريده أول ما يُضغط، بجانب ما نريده */
+  outline:
+    "border-[1.5px] border-control-line text-link hover:bg-sand over-blue:border-white/50 over-blue:text-white over-blue:hover:bg-white/10",
   danger:
-    "border border-bad bg-panel text-bad hover:bg-bad-wash over-blue:border-white/50 over-blue:bg-transparent over-blue:text-white over-blue:hover:bg-white/10",
+    "bg-bad-wash text-bad hover:brightness-95 over-blue:bg-white/15 over-blue:text-white over-blue:hover:bg-white/25",
   quiet: "text-link hover:bg-sand over-blue:text-white over-blue:hover:bg-white/10",
   /** واحد في الشاشة كحد أقصى: الإجراء الذي ينتظر فعلاً */
-  gold: "bg-gold text-[#12163a] raised hover:brightness-95",
+  gold: "bg-gold text-on-gold hover:brightness-95",
 };
 type Variant = keyof typeof BUTTONS;
 

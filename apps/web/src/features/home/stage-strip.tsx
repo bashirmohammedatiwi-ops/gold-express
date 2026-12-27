@@ -80,7 +80,7 @@ export function StageStrip({
                   index === 0 && "lg:[clip-path:polygon(0_0,100%_0,100%_100%,1.25rem_100%)]!",
                   index === 4 &&
                     "lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,0_100%)]!",
-                  waiting ? "bg-gold text-[#12163a]" : "bg-white/15 hover:bg-white/25",
+                  waiting ? "bg-gold text-on-gold" : "bg-white/15 hover:bg-white/25",
                 )}
               >
                 <span className="flex items-center gap-2 font-semibold xl:whitespace-nowrap">

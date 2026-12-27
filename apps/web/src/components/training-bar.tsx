@@ -23,7 +23,7 @@ export function TrainingBar() {
   return (
     <aside
       aria-label="نسخة تدريب"
-      className="flex items-center justify-between gap-4 bg-gold px-4 py-1.5 text-sm font-semibold text-[#12163a] lg:px-7"
+      className="flex items-center justify-between gap-4 bg-gold px-4 py-1.5 text-sm font-semibold text-on-gold lg:px-7"
     >
       <span>تدريب. كل ما هنا وهمي</span>
       <button

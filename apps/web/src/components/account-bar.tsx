@@ -19,7 +19,7 @@ export function AccountBar({ onOpen }: { onOpen?: () => void }) {
       >
         <span
           aria-hidden
-          className="grid size-9.5 shrink-0 place-items-center rounded-control bg-gold font-display font-bold text-[#12163a]"
+          className="grid size-9.5 shrink-0 place-items-center rounded-control bg-gold font-display font-bold text-on-gold"
         >
           {me.fullName[0]}
         </span>

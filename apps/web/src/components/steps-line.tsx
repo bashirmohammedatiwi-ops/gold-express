@@ -7,8 +7,17 @@ export interface LineStep {
   state: "done" | "now" | "next";
 }
 
-/** خطوات عمل واحد داخل الرأس الأزرق: ما تم، وما الآن، وما بقي */
-export function StepsLine({ label, steps }: { label: string; steps: readonly LineStep[] }) {
+/** خطوات عمل واحد، على الأزرق أو على الأبيض: ما تم، وما الآن، وما بقي */
+export function StepsLine({
+  label,
+  steps,
+  isDone = false,
+}: {
+  label: string;
+  steps: readonly LineStep[];
+  /** الخطوة الأخيرة تمت، فلا شيء ينتظر */
+  isDone?: boolean;
+}) {
   return (
     <ol aria-label={label} className="flex">
       {steps.map((step, index) => (
@@ -22,20 +31,27 @@ export function StepsLine({ label, steps }: { label: string; steps: readonly Lin
               aria-hidden
               className={clsx(
                 "absolute start-[calc(-50%+1rem)] end-[calc(50%+1rem)] top-2 h-0.5",
-                step.state === "next" ? "bg-white/30" : "bg-white",
+                step.state === "next"
+                  ? "bg-line over-blue:bg-white/30"
+                  : "bg-brand over-blue:bg-white",
               )}
             />
           )}
           <span
             aria-hidden
-            className={clsx("my-0.5 block size-3.5 rotate-45", {
-              "bg-white": step.state === "done",
-              "bg-gold": step.state === "now",
-              "border border-white/60": step.state === "next",
+            className={clsx("block rotate-45", {
+              "my-0.5 size-3.5 rounded-[2.5px] bg-brand over-blue:bg-white": step.state === "done",
+              "size-4.5 rounded-sm": step.state === "now",
+              [isDone ? "bg-good" : "bg-gold"]: step.state === "now",
+              "my-0.5 size-3.5 rounded-[2.5px] border-2 border-control-line over-blue:border-white/60":
+                step.state === "next",
             })}
           />
           <span
-            className={clsx("text-xs", step.state === "now" ? "font-bold" : "text-on-brand-muted")}
+            className={clsx(
+              "text-[min(var(--text-xs),4.2vw)]",
+              step.state === "now" ? "font-bold" : "text-muted over-blue:text-on-brand-muted",
+            )}
           >
             {step.label}
             {step.note && <span className="block tabular-nums">{step.note}</span>}

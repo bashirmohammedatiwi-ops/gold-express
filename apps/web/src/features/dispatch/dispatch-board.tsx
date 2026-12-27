@@ -142,7 +142,7 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
       )}
       <FormError error={suggest.error} />
       {mayPlan && suggestible.length > 0 && (
-        <div className="sticky bottom-0 bg-page py-2 max-lg:bg-sand max-lg:bottom-15">
+        <div className="sticky bottom-0 bg-page py-2 max-lg:bottom-15">
           <Button
             size="main"
             variant="gold"

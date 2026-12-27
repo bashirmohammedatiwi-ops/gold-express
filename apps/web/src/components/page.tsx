@@ -48,7 +48,7 @@ export function Page({
   const isWork = narrow || work;
   const lap = isWork ? LAP.always : LAP.phone;
   return (
-    <div className={"min-h-full max-lg:bg-sand"}>
+    <div className="min-h-full">
       <header className={clsx("flex flex-col gap-5 bg-hero on-blue px-4 py-4.5 lg:px-7", lap.head)}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           {/* البحث يضيق أولاً، ثم ينزل تحت الاسم. والاسم لا يُكسر في عمود ضيق */}
