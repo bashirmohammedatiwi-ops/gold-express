@@ -59,6 +59,7 @@ pnpm unused        # لا ملف ولا تصدير ولا مكتبة بلا اس
 pnpm typecheck
 pnpm test          # تحتاج قاعدة البيانات شغالة
 pnpm test:e2e      # متصفح كامل ببيانات وهمية
+ASSISTANT_KEY=… pnpm --filter @dahab/api assistant:check   # المساعد على 450 حالة، ثلاث مرات. يكلف مالاً، وشرط لتشغيله
 pnpm --filter @dahab/api sweep   # أمان كل مسار: بلا دخول، بلا صلاحية، من فرع آخر، وبكل دور، وبطلبات مؤذية. نحو ثلاث دقائق
 ```
 
