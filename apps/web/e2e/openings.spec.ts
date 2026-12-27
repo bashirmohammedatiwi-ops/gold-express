@@ -85,11 +85,11 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
   test.setTimeout(180_000);
   const origin = baseURL ?? "";
   const admin = await openAs(browser, ADMIN.session, "/branches");
-  await admin.getByRole("button", { name: "فرع جديد" }).click();
-  await admin.getByRole("dialog").getByLabel("اسم الفرع").fill(BRANCH);
+  await admin.getByRole("link", { name: "فرع جديد" }).click();
+  await admin.getByLabel("اسم الفرع", { exact: true }).fill(BRANCH);
   await admin.getByLabel("الرمز").fill("KUF");
   await admin.getByLabel("المحافظة").selectOption("najaf");
-  await admin.getByLabel("العمل في هذا النظام").selectOption({ label: "يستلم ويسلّم فقط" });
+  await admin.getByRole("radio", { name: /^يستلم ويسلّم فقط/ }).check();
   await shot(admin, "opening-branch-new");
   const created = admin.waitForResponse((r) => r.request().method() === "POST");
   await admin.getByRole("button", { name: "فتح الفرع" }).click();

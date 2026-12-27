@@ -18,6 +18,7 @@ import { Page } from "@/components/page";
 import {
   Badge,
   Button,
+  ButtonLink,
   ListState,
   OpenLink,
   Pages,
@@ -26,7 +27,6 @@ import {
   Table,
   Toggle,
 } from "@/components/ui";
-import { BranchDialog } from "@/features/branches/branch-dialog";
 import { RegionsDialog } from "@/features/branches/regions-dialog";
 import { AttemptSuccess } from "@/features/home/delivery-figures";
 import { useFilters, useSearchText } from "@/lib/filters";
@@ -46,7 +46,7 @@ export default function BranchesPage() {
   const me = useMe();
   const [filters, setFilters] = useFilters("regionId", "show", "page");
   const search = useSearchText();
-  const [open, setOpen] = useState<"new" | "regions">();
+  const [managesRegions, setManagesRegions] = useState(false);
   const overview = useQuery(overviewQuery());
   const page = Number(filters.page) || 1;
   const query = useQuery({
@@ -73,14 +73,14 @@ export default function BranchesPage() {
       actions={
         can(me, "branches.write") && (
           <>
-            <Button variant="secondary" onClick={() => setOpen("regions")}>
+            <Button variant="secondary" onClick={() => setManagesRegions(true)}>
               <MapIcon aria-hidden className="size-4" />
               الأقاليم
             </Button>
-            <Button onClick={() => setOpen("new")}>
+            <ButtonLink variant="gold" href="/branches/new">
               <Plus aria-hidden className="size-4" />
               فرع جديد
-            </Button>
+            </ButtonLink>
           </>
         )
       }
@@ -171,8 +171,7 @@ export default function BranchesPage() {
         )}
         <ListState query={query} empty={data?.total === 0} emptyText="لا يوجد فرع بهذا البحث." />
       </Panel>
-      {open === "regions" && <RegionsDialog onClose={() => setOpen(undefined)} />}
-      {open === "new" && <BranchDialog branch={null} onClose={() => setOpen(undefined)} />}
+      {managesRegions && <RegionsDialog onClose={() => setManagesRegions(false)} />}
     </Page>
   );
 }

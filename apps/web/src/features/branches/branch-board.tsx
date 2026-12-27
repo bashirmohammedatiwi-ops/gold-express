@@ -10,15 +10,13 @@ import {
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Route } from "lucide-react";
-import { useState } from "react";
 import { Page } from "@/components/page";
-import { Badge, Button, ButtonLink, ListState, Notice, Panel, PanelTitle } from "@/components/ui";
+import { Badge, ButtonLink, ListState, Notice, Panel, PanelTitle } from "@/components/ui";
 import { DayTable } from "@/features/home/day-table";
 import { DecisionList } from "@/features/home/decision-list";
 import { formatDay, formatNumber } from "@/lib/format";
 import { branchesQuery, overviewQuery, useMe } from "@/lib/queries";
 import { useBranchDecisions } from "./branch-decisions";
-import { BranchDialog } from "./branch-dialog";
 import { BranchHeadline } from "./branch-headline";
 import { CouriersPanel } from "./couriers-panel";
 import { DaySteps } from "./day-steps";
@@ -29,7 +27,6 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
   const me = useMe();
   const query = useQuery(overviewQuery({ branchId }));
   const branch = useQuery(branchesQuery).data?.find((b) => b.id === branchId);
-  const [editing, setEditing] = useState(false);
   const { data } = query;
 
   return (
@@ -42,10 +39,10 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
         !home && (
           <>
             {can(me, "branches.write") && branch && (
-              <Button variant="secondary" onClick={() => setEditing(true)}>
+              <ButtonLink href={`/branches/${branchId}/edit`}>
                 <Pencil aria-hidden className="size-4" />
                 تعديل الفرع
-              </Button>
+              </ButtonLink>
             )}
             <ButtonLink href={`/dispatch?branchId=${branchId}`}>
               <Route aria-hidden className="size-4" />
@@ -70,7 +67,6 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
           <ListState query={query} empty={false} emptyText="" />
         </Panel>
       )}
-      {editing && branch && <BranchDialog branch={branch} onClose={() => setEditing(false)} />}
     </Page>
   );
 }
