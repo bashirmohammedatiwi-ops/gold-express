@@ -8,6 +8,7 @@ import { NamedOptions } from "@/components/choices";
 import { Page } from "@/components/page";
 import {
   Button,
+  DateField,
   FormError,
   fieldErrors,
   Notice,
@@ -93,18 +94,16 @@ export default function NewAgreementPage() {
         <Panel>
           <PanelTitle>المدة والشروط</PanelTitle>
           <div className="grid items-start gap-4 p-5 sm:grid-cols-3">
-            <TextField
+            <DateField
               label="يبدأ في"
               name="startsOn"
-              type="date"
               min={isoDate(1)}
               hint="فارغ: يبدأ مع الموافقة"
               error={errors.startsAt}
             />
-            <TextField
+            <DateField
               label="ينتهي في"
               name="endsOn"
-              type="date"
               min={isoDate(1)}
               hint="فارغ: بلا نهاية"
               error={errors.endsAt}

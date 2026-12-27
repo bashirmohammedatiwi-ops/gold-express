@@ -1,7 +1,14 @@
 "use client";
 
 import { BranchField } from "@/components/choices";
-import { Dialog, FormActions, fieldErrors, SelectField, TextField } from "@/components/ui";
+import {
+  DateField,
+  Dialog,
+  FormActions,
+  fieldErrors,
+  SelectField,
+  TextField,
+} from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull, startOfDay } from "@/lib/form";
 import { isoDate } from "@/lib/format";
@@ -42,10 +49,9 @@ export function SharesDialog({ onClose }: { onClose: () => void }) {
           required
           error={errors.destinationShare}
         />
-        <TextField
+        <DateField
           label="تسري من"
           name="from"
-          type="date"
           min={isoDate(1)}
           hint="اتركه فارغاً لتسري الآن"
           error={errors.effectiveFrom}

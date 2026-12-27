@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import { ChooseOption } from "@/components/choices";
 import {
+  DateField,
   Dialog,
   FormActions,
   fieldErrors,
@@ -117,10 +118,9 @@ function Value({
   switch (kind) {
     case "date":
       return (
-        <TextField
+        <DateField
           {...field}
           label="الموعد الجديد"
-          type="date"
           min={dates.from}
           max={dates.until ?? undefined}
           hint={dates.until ? `آخر موعد ${formatDate(dates.until)}` : undefined}

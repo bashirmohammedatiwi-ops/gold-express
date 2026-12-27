@@ -1,7 +1,7 @@
 "use client";
 
 import { type AgreementFile, PRICE_NOTICE_DAYS } from "@dahab/shared";
-import { Dialog, FormActions, fieldErrors, TextArea, TextField } from "@/components/ui";
+import { DateField, Dialog, FormActions, fieldErrors, TextArea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject, startOfDay } from "@/lib/form";
 import { isoDate } from "@/lib/format";
@@ -33,10 +33,9 @@ export function EndDialog({
         }}
         className="grid gap-4"
       >
-        <TextField
+        <DateField
           label="ينتهي في بداية يوم"
           name="endsOn"
-          type="date"
           min={earliest}
           defaultValue={earliest}
           required

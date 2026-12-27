@@ -6,6 +6,7 @@ import { BranchField } from "@/components/choices";
 import {
   Button,
   CheckLine,
+  DateField,
   Dialog,
   FormActions,
   fieldErrors,
@@ -85,10 +86,9 @@ export function PriceDialog({
           required={!ends}
           error={errors.fee}
         />
-        <TextField
+        <DateField
           label="يسري من"
           name="from"
-          type="date"
           min={isoDate(1)}
           hint={`اتركه فارغاً ليسري الآن. الرفع يحتاج إشعار التجار قبل ${PRICE_NOTICE_DAYS} يوماً`}
           error={errors.effectiveFrom}

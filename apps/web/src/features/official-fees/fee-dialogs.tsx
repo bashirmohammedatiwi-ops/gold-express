@@ -10,6 +10,7 @@ import { useState } from "react";
 import { LabelOptions } from "@/components/choices";
 import {
   Button,
+  DateField,
   Dialog,
   FormActions,
   FormError,
@@ -62,10 +63,9 @@ export function NewFeeDialog({ onClose }: { onClose: () => void }) {
           required
           error={errors.value}
         />
-        <TextField
+        <DateField
           label="من يوم"
           name="startsOn"
-          type="date"
           defaultValue={isoDate()}
           required
           error={errors.startsOn}
@@ -91,11 +91,10 @@ export function EndFeeDialog({ fee, onClose }: { fee: OfficialFee; onClose: () =
             onSubmit={(event) => end.mutate(formObject(event), { onSuccess: onClose })}
             className="grid gap-4"
           >
-            <TextField
+            <DateField
               label="آخر يوم يسري فيه"
               hint="إذا تغيّر رقمه فأنهِه هنا، ثم أضف رسماً جديداً من اليوم التالي"
               name="endsOn"
-              type="date"
               min={fee.startsOn}
               defaultValue={isoDate()}
               required

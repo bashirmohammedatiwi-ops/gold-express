@@ -4,6 +4,7 @@ import type { Holiday } from "@dahab/shared";
 import {
   Badge,
   Button,
+  DateField,
   FormActions,
   FormError,
   fieldErrors,
@@ -69,14 +70,7 @@ export function HolidaysPanel({
           className="grid gap-4 border-t border-line p-5"
         >
           <TextField label="اسم العطلة" name="name" required error={errors.name} />
-          <TextField
-            label="اليوم"
-            name="day"
-            type="date"
-            min={isoDate()}
-            required
-            error={errors.day}
-          />
+          <DateField label="اليوم" name="day" min={isoDate()} required error={errors.day} />
           <FormActions save={add} label="إضافة" />
         </form>
       )}

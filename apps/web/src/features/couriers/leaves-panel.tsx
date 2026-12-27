@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ChooseOption } from "@/components/choices";
 import {
   Button,
+  DateField,
   Dialog,
   FormActions,
   FormError,
@@ -112,15 +113,8 @@ function LeaveDialog({ couriers, onClose }: { couriers: CourierRow[]; onClose: (
             ))}
         </SelectField>
         <TextField label="ملاحظة (اختياري)" name="note" error={errors.note} />
-        <TextField
-          label="من"
-          name="from"
-          type="date"
-          min={isoDate()}
-          required
-          error={errors.from}
-        />
-        <TextField label="إلى" name="to" type="date" min={isoDate()} required error={errors.to} />
+        <DateField label="من" name="from" min={isoDate()} required error={errors.from} />
+        <DateField label="إلى" name="to" min={isoDate()} required error={errors.to} />
         <FormActions save={save} label="حفظ الإجازة" onCancel={onClose} />
       </form>
     </Dialog>

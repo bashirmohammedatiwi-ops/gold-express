@@ -7,9 +7,12 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
+  useEffect,
   useId,
+  useRef,
+  useState,
 } from "react";
-import { namedDay } from "@/lib/format";
+import { formatDate, isoDate, namedDay } from "@/lib/format";
 
 const CONTROL =
   "h-11 w-full rounded-field border-[1.5px] bg-panel px-3 text-ink placeholder:text-muted disabled:bg-sand over-blue:border-white/30 over-blue:bg-brand-deep over-blue:text-white over-blue:scheme-dark";
@@ -144,37 +147,80 @@ export function FilterSelect({
 }
 
 /**
- * يوم يُختار في رأس الشاشة أو بين الفلاتر. المتصفح يكتب التاريخ بترتيب بلده هو، فيُغطى باسم اليوم
- * حتى يدخله من يكتب فيه.
+ * المتصفح يكتب التاريخ بترتيب بلده هو (mm/dd/yyyy)، فيُغطى باسم اليوم حتى يدخله من يكتب فيه.
+ * الضغط في أي مكان منه يفتح التقويم، لا على أيقونته وحدها.
  */
-export function FilterDate({
-  label,
-  value,
+function DayInput({
+  className,
+  onChange,
   ...props
-}: { label: string; value: string } & InputHTMLAttributes<HTMLInputElement>) {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const input = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState(String(props.defaultValue ?? ""));
+  useEffect(() => {
+    const form = input.current?.form;
+    const forget = () => setTyped(input.current?.defaultValue ?? "");
+    form?.addEventListener("reset", forget);
+    return () => form?.removeEventListener("reset", forget);
+  }, []);
+  const day = String(props.value ?? typed);
   return (
-    <span className="relative max-sm:min-w-36 max-sm:flex-1 sm:w-44">
+    <span className="relative block">
       <input
         {...props}
-        value={value}
+        ref={input}
         type="date"
-        aria-label={label}
-        // الضغط في أي مكان منه يفتح التقويم، لا على أيقونته وحدها
+        onChange={(event) => {
+          setTyped(event.target.value);
+          onChange?.(event);
+        }}
         className={clsx(
           CONTROL,
-          "peer border-control-line [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:opacity-0",
+          "peer [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:opacity-0",
+          className,
         )}
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-px flex items-center justify-between rounded-control bg-panel px-3 peer-focus:hidden over-blue:bg-brand-deep"
+        className="pointer-events-none absolute inset-0.5 flex items-center justify-between rounded-control bg-panel px-3 peer-focus:hidden over-blue:bg-brand-deep"
       >
-        {value && namedDay(value)}
+        {day ? dayWithYear(day) : <span className="text-muted">اختر اليوم</span>}
         <CalendarDays className="size-4.5" />
       </span>
     </span>
   );
 }
+/** السنة تُذكر إذا لم تكن هذه السنة */
+const dayWithYear = (day: string): string =>
+  day.slice(0, 4) === isoDate().slice(0, 4) ? namedDay(day) : formatDate(day);
+
+export function DateField({
+  label,
+  hint,
+  error,
+  ...props
+}: FieldProps & Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const id = useId();
+  return (
+    <Field id={id} label={label} hint={hint} error={error}>
+      <DayInput
+        {...props}
+        {...fieldAria(id, error, hint)}
+        className={error ? "border-bad" : "border-control-line"}
+      />
+    </Field>
+  );
+}
+
+/** يوم يُختار في رأس الشاشة أو بين الفلاتر */
+export const FilterDate = ({
+  label,
+  ...props
+}: { label: string; value: string } & InputHTMLAttributes<HTMLInputElement>) => (
+  <div className="max-sm:min-w-36 max-sm:flex-1 sm:w-44">
+    <DayInput {...props} aria-label={label} className="border-control-line" />
+  </div>
+);
 
 export function SearchInput({
   label,

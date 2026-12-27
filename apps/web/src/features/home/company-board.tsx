@@ -8,12 +8,12 @@ import { FiltersButton } from "@/components/filters-button";
 import { Page } from "@/components/page";
 import {
   Badge,
+  DateField,
   ListState,
   Notice,
   Panel,
   PanelTitle,
   SelectField,
-  TextField,
 } from "@/components/ui";
 import { useFilters } from "@/lib/filters";
 import { formatDay, formatNumber, isoDate } from "@/lib/format";
@@ -74,9 +74,8 @@ export function CompanyBoard() {
             <option value="">كل الفروع</option>
             <NamedOptions items={branches} />
           </SelectField>
-          <TextField
+          <DateField
             label="اليوم"
-            type="date"
             max={isoDate()}
             value={filters.day || isoDate()}
             onChange={(event) =>

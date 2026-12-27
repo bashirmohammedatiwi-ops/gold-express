@@ -13,13 +13,13 @@ import { ChooseOption, LabelOptions } from "@/components/choices";
 import {
   AmountField,
   Button,
+  DateField,
   Dialog,
   FormActions,
   fieldErrors,
   Notice,
   SelectField,
   TextArea,
-  TextField,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
@@ -98,10 +98,9 @@ export function CarrierResultDialog({
           </SelectField>
         )}
         {meaning === "postponed" && (
-          <TextField
+          <DateField
             label="إلى يوم"
             name="postponedTo"
-            type="date"
             min={isoDate(1)}
             max={isoDate(CARRIER_POSTPONE_DAYS)}
             required

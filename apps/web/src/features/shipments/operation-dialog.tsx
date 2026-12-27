@@ -4,12 +4,12 @@ import { FAILURE_REASONS, OPERATIONS, type Operation } from "@dahab/shared";
 import { useState } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import {
+  DateField,
   Dialog,
   FormActions,
   fieldErrors,
   SelectField,
   TextArea,
-  TextField,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
@@ -71,10 +71,9 @@ export function OperationDialog({
           </SelectField>
         )}
         {needs === "date" && (
-          <TextField
+          <DateField
             label="الموعد الجديد"
             name="postponedTo"
-            type="date"
             min={isoDate(1)}
             max={postponeUntil ?? undefined}
             required
