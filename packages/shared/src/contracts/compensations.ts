@@ -19,8 +19,8 @@ export const COMPENSATION_STATUS_CODES = Object.keys(COMPENSATION_STATUSES) as [
 ];
 
 export const COMPENSATION_STEPS = {
-  approve: "أوافق",
-  reject: "أرفض",
+  approve: "وافق",
+  reject: "ارفض",
   accept: "قبل التاجر",
   object: "اعترض التاجر",
   revise: "أعدّه بمبلغ آخر",

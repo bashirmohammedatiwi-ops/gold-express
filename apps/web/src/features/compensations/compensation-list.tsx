@@ -137,14 +137,14 @@ function InItsCase({ caseId }: { caseId: number }) {
   }
   return (
     <>
-      {item.compensations.map((compensation) => (
-        <CompensationWork key={compensation.id} compensation={compensation} />
-      ))}
       <Panel className="flex flex-col items-start gap-4 bg-sand! p-5">
         <p className="wrap-anywhere">{item.note}</p>
         <PhotoStrip photos={item.photos} />
         <ButtonLink href={`/cases/${caseId}`}>افتح القضية وأدلتها</ButtonLink>
       </Panel>
+      {item.compensations.map((compensation) => (
+        <CompensationWork key={compensation.id} compensation={compensation} />
+      ))}
     </>
   );
 }
