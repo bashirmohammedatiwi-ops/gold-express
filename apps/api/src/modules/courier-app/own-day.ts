@@ -126,6 +126,7 @@ function stopOf(held: HeldRow, courier: CourierAtWork): Omit<CourierStop, Around
   const state = stateOf(row, courier);
   return {
     number: row.number,
+    otherNumbers: [row.oldNumber, row.reference].filter((one) => one !== null),
     state,
     merchantName: row.merchantName,
     storeName: row.storeName,

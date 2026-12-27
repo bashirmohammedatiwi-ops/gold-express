@@ -23,11 +23,18 @@ const _pixel =
 typedef Answer = Object Function(Json body);
 
 class Refusal {
-  const Refusal(this.status, this.code, this.message, [this.fields = const {}]);
+  const Refusal(
+    this.status,
+    this.code,
+    this.message, [
+    this.fields = const {},
+    this.choices = const [],
+  ]);
   final int status;
   final String code;
   final String message;
   final Map<String, String> fields;
+  final List<Json> choices;
 }
 
 /// هاتف فيه مندوب دخل من قبل، أو لا أحد
@@ -80,7 +87,15 @@ class Phone {
     final answer = answers[call]?.call(body) ?? _usual(call, body);
     if (answer == null) fail('no answer for $call');
     final (status, content) = answer is Refusal
-        ? (answer.status, {'code': answer.code, 'message': answer.message, 'fields': answer.fields})
+        ? (
+            answer.status,
+            {
+              'code': answer.code,
+              'message': answer.message,
+              'fields': answer.fields,
+              if (answer.choices.isNotEmpty) 'choices': answer.choices,
+            },
+          )
         : (200, answer);
     return http.Response.bytes(utf8.encode(jsonEncode(content)), status);
   }
@@ -137,7 +152,13 @@ Json stop(
   String area = 'حي السعد',
   Json over = const {},
 }) => {
-  ...{'number': number, 'state': 'to_visit', 'merchantName': 'أزياء ليان', 'storeName': null},
+  ...{
+    'number': number,
+    'otherNumbers': <String>[],
+    'state': 'to_visit',
+    'merchantName': 'أزياء ليان',
+    'storeName': null,
+  },
   ...{'recipientName': name, 'phone': '07705550121', 'phone2': null, 'governorate': 'najaf'},
   ...{'areaName': area, 'address': 'قرب جامع السلام', 'notes': null, 'description': 'قميص'},
   ...{'pieces': 1, 'allowOpen': true, 'codAmount': amount, 'value': amount, 'visit': 1},

@@ -139,6 +139,15 @@ class WorkDay {
   /// لم تصل السيرفر بعد
   int get unsent => results.where((one) => one.outcome == null).length;
 
+  /// ما أمام الكاميرا: ملصقنا أولاً، وإلا ملصقها القديم أو وصل تاجرها، وقد يكون على أكثر من واحدة
+  List<WorkStop> scanned(String code) => switch (stopOf(code)) {
+    final stop? => [stop],
+    null => [
+      for (final one in stops)
+        if (one.stop.otherNumbers.contains(code)) one,
+    ],
+  };
+
   WorkStop? stopOf(String number) => stops.where((stop) => stop.number == number).firstOrNull;
 
   /// التالي في الحي نفسه، وإذا انتهى فأول حي بعده

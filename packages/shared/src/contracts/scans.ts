@@ -60,6 +60,10 @@ export const SCAN_REFUSALS = {
   in_handover: "في كشف آخر ينتظر تأكيد التاجر",
 } as const;
 
+/** سؤال لمن يمسح، وليس رفضاً */
+export const isQuestion = (reason: string | null): boolean =>
+  reason === "choose_parcel" || reason === "is_it_this";
+
 export const scanSessionBody = z.object({
   kind: z.enum(SCAN_KINDS),
   branchId: id,

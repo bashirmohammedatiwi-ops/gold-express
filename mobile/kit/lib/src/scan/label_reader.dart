@@ -7,14 +7,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
-import '../contracts.g.dart';
 import '../ui/button.dart';
-import '../ui/card.dart';
 import '../ui/feedback.dart';
 import '../ui/field.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import 'camera.dart';
+import 'choose_parcel.dart';
 
 /// الكاميرا تقرأ الملصقات واحداً بعد آخر، والجواب تحتها
 class LabelReader extends ConsumerStatefulWidget {
@@ -59,40 +58,14 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
       final isRepeated = problem.code == 'already_scanned';
       _tell(problem.message, isRepeated ? Tone.neutral : Tone.bad);
       if (!isRepeated) unawaited(HapticFeedback.vibrate());
-      chosen = await _choose(problem);
+      if (problem.choices.isNotEmpty && mounted) {
+        chosen = await chooseParcel(context, problem.choices);
+      }
     } finally {
       _isBusy = false;
     }
     if (chosen != null) await _read(chosen);
   }
-
-  /// رقم على أكثر من شحنة: من أمامه الملصق يعرف أيها في يده
-  Future<String?> _choose(ApiFailure problem) async => problem.choices.isEmpty || !mounted
-      ? null
-      : showSheet<String>(
-          context,
-          title: problem.choices.length == 1 ? 'هل هذه هي التي أمامك؟' : 'أيها أمامك؟',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // فرع يعمل بنظامين، وقد يكون ما مسحه ملصقاً قديماً
-              if (problem.choices.length == 1)
-                const Text(
-                  'مسحت رقم وصل، وليس ملصقنا. إذا اختلف الاسم فأغلق هذه: ليست من شحناتنا.',
-                ),
-              for (final ParcelChoice(:code, :number, :recipientName, :merchantName, :branchName)
-                  in problem.choices)
-                LineRow(
-                  title: branchName == null ? recipientName ?? number : 'شحنة $branchName',
-                  note: [
-                    if (branchName == null && merchantName != null) 'من $merchantName',
-                    number,
-                  ].join('، '),
-                  onTap: () => Navigator.pop(context, code),
-                ),
-            ],
-          ),
-        );
 
   void _tell(String text, Tone tone) {
     if (mounted) setState(() => _answer = (text: text, tone: tone));

@@ -153,21 +153,22 @@ enum MemberPower {
 }
 
 enum MemberJob {
-  owner('owner', 'صاحب الحساب', 'كل شيء في الحساب', '', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen, MemberPower.accountOwn], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.exportsDownload, MemberPower.moneyUse, MemberPower.teamManage]),
-  storeManager('store_manager', 'مدير متجر', 'كل عمل الشحنات في متاجره، ورؤية الأجرة، والموافقة على تخفيض المبلغ ضمن حده، وفتح المطالبات، وإدارة موظفي متاجره', 'رؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.teamManage]),
-  orderEntry('order_entry', 'إدخال الطلبات', 'إنشاء الشحنات، وتعديلها وإلغاؤها قبل الاستلام، والتتبع', 'الموافقة على تخفيض المبلغ ضمن حده، ورؤية الأجرة، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate], []),
-  packing('packing', 'تجهيز وتسليم', 'طباعة الملصقات، وطلب الاستلام، وتأكيد العدد مع المندوب، واستلام الرواجع', 'إنشاء شحنة أو تغييرها، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.shipmentsHandover], []),
-  customerService('customer_service', 'خدمة الزبائن', 'التتبع، وطلب تغيير الموعد أو العنوان، والتذاكر', 'الموافقة على تخفيض المبلغ ضمن حده، ورؤية الأجرة، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.changesRequest, MemberPower.ticketsOpen], []),
-  accountant('accountant', 'محاسب', 'الاعتراض على سطر في الكشف، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض، ورؤية الأجرة، وتنزيل الملفات', 'إنشاء شحنة، وتغيير جهة الدفع، والموافقة على تخفيض المبلغ ضمن حده', [], [MemberPower.moneyUse, MemberPower.feeRead, MemberPower.exportsDownload]),
-  viewer('viewer', 'مطّلع', 'رؤية شحنات متاجره', 'أي تغيير، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead], []),
-  unknown('', '', '', '', [], []);
-  const MemberJob(this.code, this.label, this.can, this.cannot, this.fixed, this.optional);
+  owner('owner', 'صاحب الحساب', 'كل شيء في الحساب', '', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen, MemberPower.accountOwn], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.exportsDownload, MemberPower.moneyUse, MemberPower.teamManage], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.exportsDownload, MemberPower.moneyUse, MemberPower.teamManage, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen, MemberPower.accountOwn]),
+  storeManager('store_manager', 'مدير متجر', 'كل عمل الشحنات في متاجره، ورؤية الأجرة، والموافقة على تخفيض المبلغ ضمن حده، وفتح المطالبات، وإدارة موظفي متاجره', 'رؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate, MemberPower.shipmentsHandover, MemberPower.changesRequest, MemberPower.ticketsOpen], [MemberPower.feeRead, MemberPower.amountApprove, MemberPower.claimsOpen, MemberPower.teamManage], [MemberPower.moneyUse, MemberPower.teamManage]),
+  orderEntry('order_entry', 'إدخال الطلبات', 'إنشاء الشحنات، وتعديلها وإلغاؤها قبل الاستلام، والتتبع', 'الموافقة على تخفيض المبلغ ضمن حده، ورؤية الأجرة، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.shipmentsCreate], [], [MemberPower.moneyUse, MemberPower.teamManage]),
+  packing('packing', 'تجهيز وتسليم', 'طباعة الملصقات، وطلب الاستلام، وتأكيد العدد مع المندوب، واستلام الرواجع', 'إنشاء شحنة أو تغييرها، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.shipmentsHandover], [], [MemberPower.moneyUse, MemberPower.teamManage]),
+  customerService('customer_service', 'خدمة الزبائن', 'التتبع، وطلب تغيير الموعد أو العنوان، والتذاكر', 'الموافقة على تخفيض المبلغ ضمن حده، ورؤية الأجرة، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead, MemberPower.changesRequest, MemberPower.ticketsOpen], [], [MemberPower.moneyUse, MemberPower.teamManage]),
+  accountant('accountant', 'محاسب', 'الاعتراض على سطر في الكشف، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض، ورؤية الأجرة، وتنزيل الملفات', 'إنشاء شحنة، وتغيير جهة الدفع، والموافقة على تخفيض المبلغ ضمن حده', [], [MemberPower.moneyUse, MemberPower.feeRead, MemberPower.exportsDownload], [MemberPower.moneyUse, MemberPower.teamManage]),
+  viewer('viewer', 'مطّلع', 'رؤية شحنات متاجره', 'أي تغيير، ورؤية رصيد كل المتاجر وكشوفها، وطلب المال، وجواب التعويض', [MemberPower.shipmentsRead], [], [MemberPower.moneyUse, MemberPower.teamManage]),
+  unknown('', '', '', '', [], [], []);
+  const MemberJob(this.code, this.label, this.can, this.cannot, this.fixed, this.optional, this.held);
   final String code;
   final String label;
   final String can;
   final String cannot;
   final List<MemberPower> fixed;
   final List<MemberPower> optional;
+  final List<MemberPower> held;
   static MemberJob of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
@@ -844,17 +845,51 @@ class MemberLoginSetup {
 }
 
 class MemberLogin {
-  const MemberLogin({required this.needsCode, required this.codeFrom, required this.needsPassword, required this.setup});
+  const MemberLogin({required this.needsCode, required this.codeFrom, required this.needsPassword, required this.linksApp, required this.setup});
   factory MemberLogin.fromJson(Map<String, dynamic> json) => MemberLogin(
     needsCode: json['needsCode'] as bool,
     codeFrom: MemberLoginCodeFrom.of(json['codeFrom'] as String),
     needsPassword: json['needsPassword'] as bool,
+    linksApp: json['linksApp'] as bool,
     setup: json['setup'] == null ? null : MemberLoginSetup.fromJson(json['setup'] as Map<String, dynamic>),
   );
   final bool needsCode;
   final MemberLoginCodeFrom codeFrom;
   final bool needsPassword;
+  final bool linksApp;
   final MemberLoginSetup? setup;
+}
+
+class CodeFrom {
+  const CodeFrom({required this.from});
+  factory CodeFrom.fromJson(Map<String, dynamic> json) => CodeFrom(
+    from: MemberLoginCodeFrom.of(json['from'] as String),
+  );
+  final MemberLoginCodeFrom from;
+}
+
+class OwnActivationPageNow {
+  const OwnActivationPageNow({required this.linkedAt, required this.signedAt, required this.callTail, required this.branchName, required this.branchPhone});
+  factory OwnActivationPageNow.fromJson(Map<String, dynamic> json) => OwnActivationPageNow(
+    linkedAt: json['linkedAt'] == null ? null : json['linkedAt'] as String,
+    signedAt: json['signedAt'] == null ? null : json['signedAt'] as String,
+    callTail: json['callTail'] as String,
+    branchName: json['branchName'] as String,
+    branchPhone: json['branchPhone'] == null ? null : json['branchPhone'] as String,
+  );
+  final String? linkedAt;
+  final String? signedAt;
+  final String callTail;
+  final String branchName;
+  final String? branchPhone;
+}
+
+class OwnActivationPage {
+  const OwnActivationPage({required this.now});
+  factory OwnActivationPage.fromJson(Map<String, dynamic> json) => OwnActivationPage(
+    now: json['now'] == null ? null : OwnActivationPageNow.fromJson(json['now'] as Map<String, dynamic>),
+  );
+  final OwnActivationPageNow? now;
 }
 
 class MemberStore {
@@ -2217,9 +2252,10 @@ class CourierStopAskedAmount {
 }
 
 class CourierStop {
-  const CourierStop({required this.number, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.customerPlace, required this.trackingUrl, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.needs, required this.isShown, required this.changes, required this.back, required this.askedAmount});
+  const CourierStop({required this.number, required this.otherNumbers, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.customerPlace, required this.trackingUrl, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.needs, required this.isShown, required this.changes, required this.back, required this.askedAmount});
   factory CourierStop.fromJson(Map<String, dynamic> json) => CourierStop(
     number: json['number'] as String,
+    otherNumbers: [for (final one in json['otherNumbers'] as List<dynamic>) one as String],
     state: StopState.of(json['state'] as String),
     merchantName: json['merchantName'] as String,
     storeName: json['storeName'] == null ? null : json['storeName'] as String,
@@ -2252,6 +2288,7 @@ class CourierStop {
     askedAmount: json['askedAmount'] == null ? null : CourierStopAskedAmount.fromJson(json['askedAmount'] as Map<String, dynamic>),
   );
   final String number;
+  final List<String> otherNumbers;
   final StopState state;
   final String merchantName;
   final String? storeName;

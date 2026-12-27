@@ -21,13 +21,26 @@ class _ScanAnyScreenState extends ConsumerState<ScanAnyScreen> with Submitting {
 
   Future<String> _read(String written) async {
     final code = normalizeCode(written);
-    final stop = ref.read(workDayProvider)?.stopOf(code);
-    if (stop == null) {
+    final found = ref.read(workDayProvider)?.scanned(code) ?? const <WorkStop>[];
+    if (found.length > 1) {
+      throw ApiFailure(409, 'choose_parcel', 'هذا الرقم لأكثر من شحنة معك', const {}, [
+        for (final WorkStop(:number, :stop) in found)
+          ParcelChoice(
+            code: number,
+            number: number,
+            recipientName: stop.recipientName,
+            merchantName: stop.merchantName,
+            branchName: null,
+          ),
+      ]);
+    }
+    if (found.isEmpty) {
       setState(() => _foreign = code);
       return 'قرأنا $code';
     }
-    context.go(ref.read(currentStopProvider)?.number == code ? '/day' : '/day/$code');
-    return stop.name;
+    final WorkStop(:number, :name) = found.single;
+    context.go(ref.read(currentStopProvider)?.number == number ? '/day' : '/day/$number');
+    return name;
   }
 
   Future<void> _startCount(String code) async {
@@ -36,7 +49,12 @@ class _ScanAnyScreenState extends ConsumerState<ScanAnyScreen> with Submitting {
       final count = await ref.read(apiProvider).post('/handovers/by-label', {'code': code});
       id = count['id'] as int;
     });
-    if (!mounted || id == null) return;
+    if (!mounted) return;
+    if (failure?.choices case final choices? when choices.isNotEmpty) {
+      final chosen = await chooseParcel(context, choices);
+      return chosen == null ? null : _startCount(chosen);
+    }
+    if (id == null) return;
     final sync = ref.read(daySyncProvider.notifier);
     context.go('/merchants/counts/$id');
     await sync.now();

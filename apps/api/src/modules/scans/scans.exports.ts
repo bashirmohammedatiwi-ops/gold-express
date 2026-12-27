@@ -2,6 +2,7 @@
 import {
   formatDateTime,
   idParam,
+  isQuestion,
   type MissingItem,
   SCAN_KIND_LABELS,
   type Scan,
@@ -24,10 +25,12 @@ const SESSIONS: Column<ScanSessionRow>[] = [
   { label: "قُبلت", kind: "number", value: (s) => s.scanned, total: true },
   { label: "رُفضت", kind: "number", value: (s) => s.refused, total: true },
 ];
+const resultOf = ({ ok, reason }: Scan): string =>
+  ok ? "قُبلت" : isQuestion(reason) ? "سُئل عنها" : "رُفضت";
 const SCANS: Column<Scan>[] = [
   { label: "الرقم", kind: "code", value: (s) => s.code },
   { label: "الوقت", kind: "moment", value: (s) => s.at },
-  { label: "النتيجة", width: 12, value: (s) => (s.ok ? "قُبلت" : "رُفضت") },
+  { label: "النتيجة", width: 12, value: resultOf },
   { label: "التفصيل", width: 28, value: (s) => s.message },
   { label: "مكانها", value: (s) => s.place?.name ?? null },
 ];

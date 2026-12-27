@@ -13,6 +13,7 @@ export 'src/pages.dart';
 export 'src/photos.dart';
 export 'src/same_server.dart';
 export 'src/scan/camera.dart';
+export 'src/scan/choose_parcel.dart';
 export 'src/scan/label_reader.dart';
 export 'src/submit.dart';
 export 'src/training.dart';

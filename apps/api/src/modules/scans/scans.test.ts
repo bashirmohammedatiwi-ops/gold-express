@@ -153,9 +153,11 @@ describe("المسحة", () => {
     const statusOf = async () =>
       (await w.owner.query("select status from shipments where number = $1", [number])).rows[0]
         .status;
+    let asked = 0;
     for (const stage of ["alongside", "handover"]) {
       await setStage(stage);
-      const { scan, choices } = await w.scan(najafStore, id, "8842");
+      const { scan, choices, counters } = await w.scan(najafStore, id, "8842");
+      asked = counters.extra;
       expect(scan).toMatchObject({ ok: false, reason: "is_it_this" });
       expect(choices).toEqual([
         expect.objectContaining({ code: `=${number}`, recipientName: "أم حسين" }),
@@ -164,6 +166,8 @@ describe("المسحة", () => {
     expect(await statusOf()).toBe("new");
     const picked = await w.scan(najafStore, id, `=${number}`);
     expect(picked.scan).toMatchObject({ ok: true, code: number });
+    // أجاب عن السؤال، فلم يبق أمامه شيء مرفوض
+    expect(picked.counters.extra).toBe(asked - 1);
 
     // ملصقنا لا يُسأل عنه، ولا الوصل بعد أن ينتهي القديم
     const labelled = await w.create();

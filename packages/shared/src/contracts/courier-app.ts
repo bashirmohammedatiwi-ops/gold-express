@@ -38,6 +38,8 @@ export const stopChangeSchema = z.object({
 
 export const courierStopSchema = z.object({
   number: z.string(),
+  /** رقمها في النظام القديم ووصل تاجرها. ما أمامه قد لا يحمل ملصقنا */
+  otherNumbers: z.array(z.string()),
   state: z.enum(STOP_STATE_CODES),
   merchantName: z.string(),
   storeName: z.string().nullable(),

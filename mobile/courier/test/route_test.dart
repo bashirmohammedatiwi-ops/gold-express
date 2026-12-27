@@ -143,6 +143,48 @@ void main() {
     expect(find.text('هذه في مخزن الفرع'), findsOneWidget);
   });
 
+  testWidgets('رقم قديم على شحنتين معه: يختار، ثم تُفتح شاشة التي في يده', (tester) async {
+    Json old(String number, String name) => stop(
+      number,
+      name,
+      over: {
+        'otherNumbers': ['8842'],
+      },
+    );
+    final phone = await openDay(
+      tester,
+      day([...two, old('DX-7', 'هدى سالم'), old('DX-8', 'علي حسن')]),
+    );
+    await scan(tester, phone, '8842');
+    expect(find.text('أيها أمامك؟'), findsOneWidget);
+    await press(tester, 'علي حسن');
+    expect(find.text('علي حسن'), findsOneWidget);
+    expect(find.text('أيها أمامك؟'), findsNothing);
+  });
+
+  testWidgets('وصل قد يكون لملصق قديم: يُسأل عن الاسم ثم يبدأ الكشف', (tester) async {
+    const start = 'POST /handovers/by-label';
+    final phone = await openDay(
+      tester,
+      day(two),
+      answers: {
+        start: (body) => body['code'] == '=DX-9'
+            ? {'id': 9}
+            : const Refusal(409, 'is_it_this', 'هل هذه هي؟', {}, [
+                {
+                  ...{'code': '=DX-9', 'number': 'DX-9', 'recipientName': 'أم حسين'},
+                  ...{'merchantName': 'أزياء ليان', 'branchName': null},
+                },
+              ]),
+        'GET /handovers/9': (_) => const Refusal(404, 'not_found', 'لا كشف'),
+      },
+    );
+    await scan(tester, phone, '777');
+    await press(tester, 'نعم، ابدأ العدّ');
+    await press(tester, 'أم حسين');
+    expect(phone.lastTo(start), {'code': '=DX-9'});
+  });
+
   testWidgets('كل قياس هاتف وخط، نهاراً وليلاً: لا شيء يُقص، وزر المال ظاهر', (tester) async {
     await tester.runAsync(_loadFonts);
     addTearDown(tester.view.reset);

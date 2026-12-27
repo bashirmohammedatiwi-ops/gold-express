@@ -7,7 +7,19 @@ import {
   type ScanKind,
   type scanSessionBody,
 } from "@dahab/shared";
-import { and, asc, eq, isNull, lte, ne, notExists, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  notExists,
+  notInArray,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { z } from "zod";
 import type { Tx } from "../../db/client.ts";
 import {
@@ -244,9 +256,26 @@ export const lockWaiting = (tx: Tx, session: SessionRow) => {
   return tx.select().from(shipments).where(waiting).orderBy(asc(shipments.id)).for(SHIPMENT_LOCK);
 };
 
+/** كل ما كُتب على ما قُبل: قد يُمسح وصله، فيُسأل عنه ويُقبل برقمنا */
+function acceptedCodes(tx: Tx, { id }: SessionRow) {
+  const accepted = and(eq(scans.sessionId, id), isNull(scans.refusal));
+  const written = (code: typeof shipments.oldNumber | typeof shipments.reference) =>
+    tx
+      .select({ code: sql<string>`${code}` })
+      .from(scans)
+      .innerJoin(shipments, eq(shipments.id, scans.shipmentId))
+      .where(and(accepted, isNotNull(code)));
+  return tx
+    .select({ code: scans.code })
+    .from(scans)
+    .where(accepted)
+    .unionAll(written(shipments.oldNumber))
+    .unionAll(written(shipments.reference));
+}
+
 export async function countersOf(tx: Tx, session: SessionRow): Promise<ScanCounters> {
   const missing = session.closedAt ? 0 : await countWaiting(tx, session);
-  // المرفوض وهو أمامنا. من رُفض ثم قُبل لا يُحسب
+  // المرفوض وهو أمامنا. من رُفض أو سُئل عنه ثم قُبل لا يُحسب
   const extra =
     session.refused === 0
       ? 0
@@ -258,8 +287,7 @@ export async function countersOf(tx: Tx, session: SessionRow): Promise<ScanCount
               and(
                 eq(scans.sessionId, session.id),
                 ne(scans.refusal, "already_scanned"),
-                sql`${scans.code} not in (select a.code from scans a
-                  where a.session_id = ${session.id} and a.refusal is null)`,
+                notInArray(scans.code, acceptedCodes(tx, session)),
               ),
             )
             .as("refused_codes"),
