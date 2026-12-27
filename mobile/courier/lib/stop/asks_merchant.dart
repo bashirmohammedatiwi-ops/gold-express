@@ -29,9 +29,15 @@ mixin AsksMerchant<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submit
     if (mounted) context.go('/day');
   }
 
+  /// لم يصل الطلب التاجر، فيُسأل عن طريق الفرع
+  bool get isCutOff => failure?.status == 0;
+
+  /// بطاقة الفرع تقول إنه بلا إنترنت، فلا يُكتب مرة ثانية
+  Widget? get problem => isCutOff ? null : failureNotice;
+
   /// يظهر بعد أن لا يصل الطلب. الرمز الصحيح يغيّر مبلغها في هاتفه، ويحكم السيرفر عندما تصله النتيجة
   Widget? byPhone(WorkStop stop, Wish wish, {String? back}) {
-    if (failure?.status != 0) return null;
+    if (!isCutOff) return null;
     final CourierDay(:courierId, :approvalKey, :branchPhone) = ref.read(workDayProvider)!.server;
     return ByPhoneCard(
       stop.number,

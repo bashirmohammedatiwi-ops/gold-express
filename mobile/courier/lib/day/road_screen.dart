@@ -51,7 +51,7 @@ class _RoadScreenState extends ConsumerState<RoadScreen> {
           ),
       ],
       children: [
-        WaitingCards(day),
+        ...waitingCards(context, ref, day),
         _Parts(
           [
             for (final (label, state) in _parts)

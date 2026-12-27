@@ -9,40 +9,32 @@ import '../store/phone_store.dart';
 import 'day_sync.dart';
 import 'work_day.dart';
 
-/// ما يحتاجه الآن فوق عمله: رد خطره، ثم ما رُفض، ثم ما تغير، ثم طلبات المبلغ
-class WaitingCards extends ConsumerWidget {
-  const WaitingCards(this.day, {super.key, this.isFolded = false});
-  final WorkDay day;
+/// أكثر منها تدفع الزبون عن الشاشة
+const _mostFolded = 2;
 
-  /// فوق الزبون يكفي أولها، والباقي في الدرب
-  final bool isFolded;
-
-  /// أكثر منها تدفع الزبون عن الشاشة
-  static const _most = 2;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isLocationBlocked = ref.watch(locationBlockedProvider).value ?? false;
-    final urgent = day.reports.where((one) => one.isUrgent).firstOrNull;
-    final cards = [if (isLocationBlocked) const _LocationCard(), ..._cardsOf(day)];
-    final isCut = isFolded && cards.length > _most;
-    if (urgent == null && cards.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
-      children: [
-        // رد الفرع على خطر لا يُطوى أبداً
-        if (urgent != null) ReportCard(urgent, isNamed: true),
-        ...isCut ? cards.take(1) : cards,
-        if (isCut)
-          AppButton(
-            'و${cards.length - 1} غيرها تنتظرك',
-            kind: ButtonKind.plain,
-            onPressed: () => context.go('/day/road'),
-          ),
-      ],
-    );
-  }
+/// ما يحتاجه الآن فوق عمله: رد خطره، ثم ما رُفض، ثم ما تغير، ثم طلبات المبلغ.
+/// isFolded فوق الزبون: يكفي أولها، والباقي في الدرب
+List<Widget> waitingCards(
+  BuildContext context,
+  WidgetRef ref,
+  WorkDay day, {
+  bool isFolded = false,
+}) {
+  final isLocationBlocked = ref.watch(locationBlockedProvider).value ?? false;
+  final urgent = day.reports.where((one) => one.isUrgent).firstOrNull;
+  final cards = [if (isLocationBlocked) const _LocationCard(), ..._cardsOf(day)];
+  final isCut = isFolded && cards.length > _mostFolded;
+  return [
+    // رد الفرع على خطر لا يُطوى أبداً
+    if (urgent != null) ReportCard(urgent, isNamed: true),
+    ...isCut ? cards.take(1) : cards,
+    if (isCut)
+      AppButton(
+        'و${cards.length - 1} غيرها تنتظرك',
+        kind: ButtonKind.plain,
+        onPressed: () => context.go('/day/road'),
+      ),
+  ];
 }
 
 List<Widget> _cardsOf(WorkDay day) => [

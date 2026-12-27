@@ -63,7 +63,7 @@ class _BackScreenState extends ConsumerState<BackScreen> with Submitting, AsksMe
       subtitle: '${stop.name}، ${moneyText(stop.amount)}',
       onBack: () => context.go('/day/${stop.number}/different'),
       footer: [
-        ?failureNotice,
+        ?problem,
         AppButton(
           'أرسل للتاجر وأكمل غيرها',
           icon: LucideIcons.send,
@@ -151,7 +151,7 @@ class _Pays extends StatelessWidget {
         controller: typed,
         kind: FieldKind.amount,
         isMain: true,
-        hint: 'بدل ${formatNumber(current)}',
+        hint: _amountIn(typed) == current ? null : 'بدل ${formatNumber(current)}',
         error: error,
         onChanged: (_) => onChanged(),
       ),

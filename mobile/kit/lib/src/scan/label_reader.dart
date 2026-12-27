@@ -54,10 +54,9 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
       _tell(await widget.onRead(code), Tone.good);
       unawaited(HapticFeedback.mediumImpact());
     } on ApiFailure catch (problem) {
-      // من أعاد ملصقاً لم يخطئ، فلا أحمر ولا اهتزاز
-      final isRepeated = problem.code == 'already_scanned';
-      _tell(problem.message, isRepeated ? Tone.neutral : Tone.bad);
-      if (!isRepeated) unawaited(HapticFeedback.vibrate());
+      final tone = _toneOf(problem);
+      _tell(problem.message, tone);
+      if (tone == Tone.bad) unawaited(HapticFeedback.vibrate());
       if (problem.choices.isNotEmpty && mounted) {
         chosen = await chooseParcel(context, problem.choices);
       }
@@ -66,6 +65,13 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     }
     if (chosen != null) await _read(chosen);
   }
+
+  /// من أعاد ملصقاً أو انتظر مديره لم يخطئ، فلا أحمر ولا اهتزاز
+  static Tone _toneOf(ApiFailure problem) => switch (problem.code) {
+    'already_scanned' => Tone.neutral,
+    'waits_for_manager' => Tone.warn,
+    _ => Tone.bad,
+  };
 
   void _tell(String text, Tone tone) {
     if (mounted) setState(() => _answer = (text: text, tone: tone));

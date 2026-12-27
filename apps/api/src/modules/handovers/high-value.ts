@@ -32,7 +32,11 @@ export async function waitsForManager(
     return false;
   }
   if (open) {
-    if (open.photo) throw new AppError(409, "waits_for_manager", "ننتظر موافقة المدير عليها");
+    if (open.photo) {
+      const name = row.recipientName ?? row.number;
+      const message = `${name}: ننتظر موافقة المدير، لا تأخذها قبلها`;
+      throw new AppError(409, "waits_for_manager", message);
+    }
     return true;
   }
   if (await wasRefused(tx, file.id, row.id)) {

@@ -30,17 +30,31 @@ class _BackCardState extends ConsumerState<BackCard> with Submitting {
   @override
   Widget build(BuildContext context) => AppCard(
     tone: CardTone.good,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
     children: [
-      const Text('وافق التاجر. استلم من الزبون أيضاً:', style: Texts.strong),
-      Text(widget.back, style: Texts.title),
-      const Text('تبقى معك، وتسلّمها الليلة إلى المخزن.'),
-      ?failureNotice,
-      AppButton(
-        'غيّر رأيه وأخذها كلها',
-        kind: ButtonKind.quiet,
-        isBusy: isBusy,
-        onPressed: _takesWhole,
+      // قصيرة، فيبقى المبلغ الجديد تحتها ظاهراً في الهاتف الصغير
+      Row(
+        spacing: 10,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.back, style: Texts.strong),
+                const Text('استلمها منه، وتبقى معك', style: Texts.small),
+              ],
+            ),
+          ),
+          AppButton(
+            'أخذها كلها',
+            kind: ButtonKind.plain,
+            isSmall: true,
+            isBusy: isBusy,
+            onPressed: _takesWhole,
+          ),
+        ],
       ),
+      ?failureNotice,
     ],
   );
 }

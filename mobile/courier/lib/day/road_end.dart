@@ -34,7 +34,7 @@ class RoadEnd extends ConsumerWidget {
           ),
       ],
       children: [
-        WaitingCards(day),
+        ...waitingCards(context, ref, day),
         if (isOver)
           Ticket(
             stub: StubAmount('النقد معك', formatNumber(day.cash)),

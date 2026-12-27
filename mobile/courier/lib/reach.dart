@@ -65,6 +65,10 @@ class _Way extends StatelessWidget {
   Widget build(BuildContext context) {
     final isBlue = Ground.of(context).isBlue;
     final color = isBlue ? Palette.onHero : context.palette.link;
+    // في هاتف قصير تصير سطراً، ليبقى ما تحتها ظاهراً
+    final isLow =
+        MediaQuery.sizeOf(context).height < 700 &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.15;
     return Material(
       color: isBlue ? Ground.veil : context.palette.tint,
       borderRadius: context.shape.control,
@@ -78,10 +82,11 @@ class _Way extends StatelessWidget {
               mode: isOutside ? LaunchMode.externalApplication : LaunchMode.platformDefault,
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 66),
-              child: Column(
+              constraints: BoxConstraints(minHeight: isLow ? 48 : 66),
+              child: Flex(
+                direction: isLow ? Axis.horizontal : Axis.vertical,
                 mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 4,
+                spacing: isLow ? 7 : 4,
                 children: [
                   Icon(icon, size: 22, color: color),
                   Text(

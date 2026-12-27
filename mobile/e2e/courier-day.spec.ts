@@ -248,7 +248,7 @@ test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويصو
   await courier.write("رقم الختم على الكيس", "004813");
   await courier.shot("courier-pickup-value");
   await courier.tap("أرسلها للمدير");
-  await courier.sees(/^ننتظر موافقة المدير/);
+  await courier.sees(/ننتظر موافقة المدير، لا تأخذها قبلها$/);
   await courier.shot("courier-pickup-value-waits");
   await managerApproves(dear);
   taken.push(dear);
@@ -277,10 +277,11 @@ test("المساعدة: بلاغ خطر بموقعه، ورد المشرف في 
   await courier.shot("courier-help");
   await courier.tap("حادث أو خطر عليّ");
   await courier.shot("courier-help-danger");
-  await courier.tap("أرسل موقعي الآن");
+  await courier.tap("أرسل موقعي للفرع الآن");
   await courier.sees(/ومعه موقعك/);
   await courier.shot("courier-help-sent");
   await supervisorAnswers("حسين كاظم الجبوري", "أنا قادم إليك، ابقَ في مكانك");
+  await courier.back();
   await courier.tap("دربي");
   // يقرأ الهاتف كل عشر ثوانٍ وهو ينتظر
   await expect(courier.page.getByText(/أنا قادم إليك/).first()).toBeVisible({ timeout: 20_000 });
@@ -288,8 +289,16 @@ test("المساعدة: بلاغ خطر بموقعه، ورد المشرف في 
   await courier.tap("المساعدة");
   await courier.tap("فقدت نقداً");
   await courier.shot("courier-help-cash");
-  await courier.tap(/^آخذ شحنات زميل/);
-  await courier.sees("أخذت 0");
+  await courier.back();
+  await courier.tap("المركبة تعطلت");
+  await courier.shot("courier-help-vehicle");
+  await courier.back();
+  await courier.tap("فقدت شحنة");
+  await courier.shot("courier-help-lost");
+  await courier.back();
+  await courier.shot("courier-help-reports");
+  await courier.tap("آخذ شحنات زميل");
+  await courier.sees(/أخذتها منه/);
   await courier.shot("courier-help-take");
 });
 
@@ -305,6 +314,9 @@ test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، 
   await expect(scan).toBeVisible({ timeout: 25_000 });
   await courier.shot("courier-end");
 
+  await courier.tap("لا أجد واحدة");
+  await courier.shot("courier-end-lost");
+  await courier.back();
   await scan.click();
   for (const { number, recipientName } of (await dayOf(courier)).stops.filter(
     ({ needs }) => needs === "scan",
@@ -333,7 +345,7 @@ test("بعد الإقفال: عُدّ نقده ناقصاً، فيجيب عن ا
   await cashierCountsShort(courierId, cash - commission, 10_000);
   await expect(courier.page.getByText("ناقص")).toBeVisible({ timeout: 20_000 });
   await courier.shot("courier-cash");
-  await courier.tap("العدّ صحيح");
+  await courier.tap(/^العدّ صحيح، /);
   await courier.sees("أُقفل يومك");
   await courier.shot("courier-cash-closed");
 
@@ -366,4 +378,6 @@ test("حسابي: أيام مندوب يعمل منذ مدة", async ({ browser 
   await courier.tap("نقدي");
   await courier.sees("عمولة");
   await courier.shot("courier-account");
+  await courier.tap("حسابي");
+  await courier.shot("courier-me");
 });

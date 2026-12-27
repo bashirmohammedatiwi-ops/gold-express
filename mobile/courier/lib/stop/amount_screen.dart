@@ -49,7 +49,7 @@ class _AmountScreenState extends ConsumerState<AmountScreen> with Submitting, As
       isBlue: true,
       onBack: () => backToStop(context, ref, stop.number),
       footer: [
-        ?failureNotice,
+        ?problem,
         AppButton(
           'أرسل للتاجر وأكمل غيرها',
           kind: ButtonKind.gold,
@@ -66,15 +66,28 @@ class _AmountScreenState extends ConsumerState<AmountScreen> with Submitting, As
         ),
       ],
       children: [
-        ?byPhone(stop, Wish(kind: AmountKind.amount, amount: amount)),
         _Pays(amount, current: current, error: errorOf('amount')),
-        HeaderChoice(
-          options: _reasons,
-          chosen: _reason,
-          onChoose: (reason) => setState(() => _reason = reason),
-          wraps: true,
-        ),
-        NumberPad(onDigits: _add, onErase: () => setState(() => _typed = (_typed ?? amount) ~/ 10)),
+        // الرمز لهذا المبلغ وحده، فلا لوحة تغيّره وهو يسأل عنه
+        if (byPhone(stop, Wish(kind: AmountKind.amount, amount: amount)) case final card?) ...[
+          AppButton(
+            'غيّر المبلغ',
+            kind: ButtonKind.plain,
+            icon: LucideIcons.pencil,
+            onPressed: () => setState(() => failure = null),
+          ),
+          card,
+        ] else ...[
+          HeaderChoice(
+            options: _reasons,
+            chosen: _reason,
+            onChoose: (reason) => setState(() => _reason = reason),
+            wraps: true,
+          ),
+          NumberPad(
+            onDigits: _add,
+            onErase: () => setState(() => _typed = (_typed ?? amount) ~/ 10),
+          ),
+        ],
       ],
     );
   }

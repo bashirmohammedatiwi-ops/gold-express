@@ -85,7 +85,7 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
             ? _actions(stop, proofing, missing)
             : const [],
         children: [
-          if (widget.isCurrent) WaitingCards(day, isFolded: true),
+          if (widget.isCurrent) ...waitingCards(context, ref, day, isFolded: true),
           if (stop.state != StopState.toVisit) _WhyNotOpen(stop),
           // لا يعمل على القديم: الجديد وحده أمامه حتى يجيب
           if (stop.isChanged) ChangeCard(stop) else ..._atDoor(day, stop, proofing, missing),

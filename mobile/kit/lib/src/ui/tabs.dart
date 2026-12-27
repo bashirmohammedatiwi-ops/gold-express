@@ -113,6 +113,9 @@ class _TabButton extends StatelessWidget {
               children: [
                 Badge(
                   label: Text('${tab.waiting}', style: Texts.small.copyWith(height: 1.3)),
+                  // خارج طرف الأيقونة، ويكبر مع الخط فلا يُقص رقمه
+                  offset: const Offset(9, -5),
+                  largeSize: MediaQuery.textScalerOf(context).scale(18),
                   isLabelVisible: tab.waiting > 0,
                   backgroundColor: Palette.gold,
                   textColor: Palette.onGold,

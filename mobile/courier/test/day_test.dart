@@ -333,6 +333,11 @@ void main() {
     await press(tester, 'لا يملك المبلغ');
     expect(find.text('رمز الموافقة من الفرع'), findsNothing);
     await press(tester, 'أرسل للتاجر وأكمل غيرها');
+    // ما يُقرأ للفرع لا يتغير تحت إصبعه
+    expect(find.bySemanticsLabel('امسح رقماً'), findsNothing);
+    await press(tester, 'غيّر المبلغ');
+    expect(find.bySemanticsLabel('امسح رقماً'), findsOneWidget);
+    await press(tester, 'أرسل للتاجر وأكمل غيرها');
     final code = find.byType(TextField).first;
     await tester.ensureVisible(code);
     await tester.enterText(code, '000000');
@@ -382,7 +387,7 @@ void main() {
 
     expect(find.text('قطعتان: قميص وحذاء'), findsOneWidget);
     expect(find.text('اسحب: استلمت 30,000'), findsOneWidget);
-    await press(tester, 'غيّر رأيه وأخذها كلها');
+    await press(tester, 'أخذها كلها');
     expect(find.text('قطعتان: قميص وحذاء'), findsNothing);
     expect(find.text('اسحب: استلمت 50,000'), findsOneWidget);
   });
