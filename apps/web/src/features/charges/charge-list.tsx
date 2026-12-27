@@ -4,7 +4,7 @@ import { CHARGE_VIEW_CODES, CHARGE_VIEWS, type Charge, type ChargeView } from "@
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
-import { Dot, ListState, LoadMore, Panel, Row, Rows, Toggle } from "@/components/ui";
+import { Dot, ListState, LoadMore, OpenLink, Panel, Table, Toggle } from "@/components/ui";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
 import { chargesQuery } from "@/lib/work-queries";
@@ -38,20 +38,29 @@ export function ChargeList() {
         ))}
         <BranchFilter value={filters.branchId} onChange={(branchId) => setFilters({ branchId })} />
       </div>
-      <Panel className="max-w-4xl">
+      <Panel>
         {items.length > 0 && (
-          <Rows>
+          <Table head={["الموظف", "الفرع", "المرحلة", "المبلغ (د.ع)", ""]}>
             {items.map((item) => (
-              <Row
-                key={item.id}
-                mark={<Dot tone={dotOf(item)} />}
-                title={item.userName}
-                detail={[item.branchName ?? "الإدارة العامة", stateOf(item)].join("، ")}
-                aside={<b className="tabular-nums">{formatNumber(shownAmount(item))}</b>}
-                href={`/charges/${item.id}`}
-              />
+              <tr key={item.id}>
+                <td className="font-semibold whitespace-nowrap">{item.userName}</td>
+                <td>{item.branchName ?? "الإدارة العامة"}</td>
+                <td>
+                  <span className="flex items-center gap-2.5">
+                    <Dot tone={dotOf(item)} />
+                    {stateOf(item)}
+                  </span>
+                </td>
+                <td className="font-bold tabular-nums">{formatNumber(shownAmount(item))}</td>
+                <td className="text-end">
+                  <OpenLink
+                    href={`/charges/${item.id}`}
+                    label={`${item.userName}، ${stateOf(item)}`}
+                  />
+                </td>
+              </tr>
             ))}
-          </Rows>
+          </Table>
         )}
         <ListState query={query} empty={items.length === 0} emptyText={EMPTY[view]} />
         <LoadMore query={query} />
