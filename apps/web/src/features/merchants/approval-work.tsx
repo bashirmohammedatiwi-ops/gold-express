@@ -77,6 +77,7 @@ export function ApprovalWork({
   if (!open) return null;
   return (
     <WorkColumns
+      current={open.it.merchantName}
       list={
         <section className="card">
           <Picks label="ينتظرون اتصالنا">

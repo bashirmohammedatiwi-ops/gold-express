@@ -53,6 +53,7 @@ export default function EarlyPayPage() {
       </div>
       {chosen ? (
         <WorkColumns
+          current={chosen.merchantName}
           list={
             <Panel>
               <Picks label="التجار">

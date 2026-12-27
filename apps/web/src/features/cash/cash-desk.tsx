@@ -62,6 +62,7 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
     >
       {row ? (
         <WorkColumns
+          current={row.courierName}
           list={
             <Panel>
               <Picks label="المندوبون">

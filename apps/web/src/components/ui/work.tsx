@@ -2,16 +2,42 @@
 
 import clsx from "clsx";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Dot, type DotTone } from "./rows";
 import { StickyBar } from "./sticky-bar";
 
 /** شاشة عمل: قائمة ما ينتظر، وبجانبها العمل المفتوح منها */
-export function WorkColumns({ list, children }: { list: ReactNode; children: ReactNode }) {
+export function WorkColumns({
+  list,
+  current,
+  children,
+}: {
+  list: ReactNode;
+  /** اسم المفتوح. على الهاتف تُطوى القائمة إليه، فيبدأ العمل من أعلى الشاشة */
+  current?: string | undefined;
+  children: ReactNode;
+}) {
+  // اختيار غيره يطويها وحده
+  const [openAt, setOpenAt] = useState<string>();
+  const isOpen = current === undefined || openAt === current;
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
-      {/* على الهاتف تُسحب القائمة الطويلة في مكانها، فيبقى المفتوح منها قريباً */}
-      <div className="min-w-0 max-lg:[&_ul]:max-h-76">{list}</div>
+      <div className="min-w-0">
+        {current !== undefined && (
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            onClick={() => setOpenAt(isOpen ? undefined : current)}
+            className="card flex min-h-13 w-full items-center justify-between gap-3 px-4 text-start lg:hidden"
+          >
+            <b>{current}</b>
+            <span className="shrink-0 font-semibold text-link">{isOpen ? "أغلق" : "غيّره"}</span>
+          </button>
+        )}
+        <div className={clsx(current !== undefined && "max-lg:mt-2.5", !isOpen && "max-lg:hidden")}>
+          {list}
+        </div>
+      </div>
       <div className="flex min-w-0 flex-col gap-5">{children}</div>
     </div>
   );
@@ -95,11 +121,14 @@ export function WorkPanel({
   head,
   actions,
   more,
+  readFirst = false,
   children,
 }: {
   head?: ReactNode;
   actions?: ReactNode;
   more?: ReactNode;
+  /** قرار على شخص: تبقى الأزرار في آخر البطاقة، فيُقرأ كل شيء قبلها */
+  readFirst?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -116,7 +145,7 @@ export function WorkPanel({
         </div>
         {actions && (
           <StickyBar
-            stick="sticky bottom-0 max-lg:bottom-15"
+            stick={!readFirst && "sticky bottom-0 max-lg:bottom-15"}
             className="flex flex-wrap gap-2.5 rounded-b-panel border-t border-line bg-panel p-4 *:min-w-40 *:flex-1 *:whitespace-normal! [&>[role=alert]]:basis-full"
           >
             {actions}

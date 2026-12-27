@@ -58,6 +58,7 @@ export default function AdvancesPage() {
       </div>
       {chosen ? (
         <WorkColumns
+          current={chosen.merchantName}
           list={
             <Panel>
               <Picks label="السلف">

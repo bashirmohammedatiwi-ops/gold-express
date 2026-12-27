@@ -26,6 +26,7 @@ export default function OfficialFeesPage() {
     >
       {query.data && chosen ? (
         <WorkColumns
+          current={formatMonth(chosen.month)}
           list={
             <Panel>
               <Picks label="الأشهر">

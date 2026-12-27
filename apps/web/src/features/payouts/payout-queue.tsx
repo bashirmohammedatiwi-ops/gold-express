@@ -94,6 +94,7 @@ export function PayoutQueue() {
       </div>
       {payouts.length > 0 || filters.id ? (
         <WorkColumns
+          current={payouts.find(({ id }) => id === chosen)?.merchantName}
           list={
             <Panel>
               <Picks label="الدفعات">
@@ -103,9 +104,7 @@ export function PayoutQueue() {
                     tone={toneOf(payout)}
                     title={payout.merchantName}
                     detail={detailOf(payout, many)}
-                    aside={
-                      <b className="text-sm text-ink tabular-nums">{formatNumber(payout.amount)}</b>
-                    }
+                    aside={<b className="text-sm">{formatNumber(payout.amount)}</b>}
                     chosen={payout.id === chosen}
                     onPick={() => setFilters({ id: String(payout.id) })}
                   />

@@ -125,7 +125,7 @@ export function useCount(error: Error | null, ofBox = true) {
       )}
     </>
   );
-  return { input, fields };
+  return { input, fields, total: totalOf(notes) };
 }
 
 /** عدّ النقد بالفئات. المطلوب لا يظهر هنا، فلا يُكتب ما يطابقه */
@@ -144,7 +144,7 @@ export function CountPanel({
   /** ما يُقال قبل العدّ */
   children?: ReactNode;
 }) {
-  const { input, fields } = useCount(save.error, ofBox);
+  const { input, fields, total } = useCount(save.error, ofBox);
   return (
     <WorkPanel
       actions={
@@ -156,7 +156,7 @@ export function CountPanel({
             busy={save.isPending}
             onClick={() => input && save.mutate(input)}
           >
-            {action}
+            {total > 0 ? `${action}: ${formatNumber(total)}` : action}
           </Button>
           {onCancel && (
             <Button size="main" variant="secondary" onClick={onCancel}>

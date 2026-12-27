@@ -38,6 +38,7 @@ export default function LedgerChecksPage() {
     >
       {chosen ? (
         <WorkColumns
+          current={formatMoment(chosen.finishedAt)}
           list={
             <Panel>
               <Picks label="الليالي">
