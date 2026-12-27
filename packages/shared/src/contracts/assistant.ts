@@ -29,6 +29,8 @@ export const assistantChangeSchema = z.object({
   state: z.enum(ASSISTANT_CHANGE_STATES),
   /** أين وصل بعد إرساله، بكلام جاهز */
   outcome: z.string().nullable(),
+  /** أُرسل ولم ينتهِ، فلا يُعرض كأنه تم */
+  isPending: z.boolean(),
 });
 export type AssistantChange = z.infer<typeof assistantChangeSchema>;
 

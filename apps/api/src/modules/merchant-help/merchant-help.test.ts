@@ -145,7 +145,7 @@ describe("يبلّغ عن مشكلة", () => {
   test("التالفة مطالبة: تُفتح قضيتها في اللحظة نفسها، ونوعها حسب اتجاهها", async () => {
     const going = await shipped();
     const { ticket } = await report(owner, { problem: "damaged", number: going, text: "مكسورة" });
-    expect(ticket).toMatchObject({ status: "in_case" });
+    expect(ticket).toMatchObject({ status: "in_case", replyBy: expect.any(String) });
     expect(await caseOf(ticket.id)).toMatchObject({
       ...{ kind: "damaged_at_door", number: going, openedByName: expect.any(String) },
     });

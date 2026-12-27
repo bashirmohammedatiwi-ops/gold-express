@@ -51,7 +51,7 @@ void main() {
     await tap(tester, 'قررنا تعويضك 180,000');
     expect(find.text('كانت سليمة عند الاستلام، والتلف حدث عندنا.'), findsOneWidget);
     expect(find.textContaining('بعد القبول تصير البضاعة ملك الشركة.'), findsOneWidget);
-    expect(find.textContaining('يبقى حق الاعتراض حتى'), findsOneWidget);
+    expect(find.textContaining('ولك أن تعترض في الحالين حتى'), findsOneWidget);
     expect(find.text('القيمة التي أعلنتها'), findsOneWidget);
     await tap(tester, 'أقبل 180,000');
     expect(said, {'answer': 'accept', 'note': null});

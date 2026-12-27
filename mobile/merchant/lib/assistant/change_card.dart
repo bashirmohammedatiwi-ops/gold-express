@@ -73,7 +73,10 @@ class _ChangeCardState extends ConsumerState<ChangeCard> with Submitting {
         ...switch (change.state) {
           AssistantChangeState.proposed => _buttons(change),
           AssistantChangeState.sent => [
-            Notice(['أرسلنا التغيير', ?change.outcome].join('، '), tone: Tone.good),
+            Notice(
+              ['أرسلنا التغيير', ?change.outcome].join('، '),
+              tone: change.isPending ? Tone.warn : Tone.good,
+            ),
           ],
           _ => [const Notice('تركته، والشحنة كما هي')],
         },
@@ -106,15 +109,23 @@ class _ChangeCardState extends ConsumerState<ChangeCard> with Submitting {
       ),
   ];
 
+  /// «غداً، الاثنين 28 كانون الأول»: من يفتح المحادثة بعد يومين لا يخطئ اليوم
+  static String _dayWithDate(String isoDay) {
+    final near = formatDay(isoDay);
+    final full = formatFullDay(isoDay);
+    return full.contains(near) ? full : '$near، $full';
+  }
+
   static List<Widget> _values(AssistantChange change, {required bool isOpen}) {
     final AssistantChange(:kind, :before, :after) = change;
     String shown(String value) => switch (kind) {
-      ChangeKind.date => formatDay(value),
+      ChangeKind.date => _dayWithDate(value),
       ChangeKind.phone || ChangeKind.phone2 => formatPhone(value),
       _ => value,
     };
     return [
-      if (after != null && before != null) FactRow(isOpen ? 'الآن' : 'كان', shown(before)),
+      if (after != null && (before != null || kind == ChangeKind.date))
+        FactRow(isOpen ? 'الآن' : 'كان', before == null ? 'بلا موعد محدد' : shown(before)),
       if (after != null) FactRow(isOpen ? 'يصير' : 'صار', shown(after)),
     ];
   }

@@ -1339,7 +1339,7 @@ class OwnShipment {
 }
 
 class AssistantChange {
-  const AssistantChange({required this.id, required this.number, required this.recipientName, required this.areaName, required this.kind, required this.before, required this.after, required this.way, required this.why, required this.state, required this.outcome});
+  const AssistantChange({required this.id, required this.number, required this.recipientName, required this.areaName, required this.kind, required this.before, required this.after, required this.way, required this.why, required this.state, required this.outcome, required this.isPending});
   factory AssistantChange.fromJson(Map<String, dynamic> json) => AssistantChange(
     id: json['id'] as String,
     number: json['number'] as String,
@@ -1352,6 +1352,7 @@ class AssistantChange {
     why: json['why'] == null ? null : json['why'] as String,
     state: AssistantChangeState.of(json['state'] as String),
     outcome: json['outcome'] == null ? null : json['outcome'] as String,
+    isPending: json['isPending'] as bool,
   );
   final String id;
   final String number;
@@ -1364,6 +1365,7 @@ class AssistantChange {
   final String? why;
   final AssistantChangeState state;
   final String? outcome;
+  final bool isPending;
 }
 
 class AssistantParcel {

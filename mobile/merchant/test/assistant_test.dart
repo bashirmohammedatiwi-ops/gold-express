@@ -38,6 +38,7 @@ void main() {
     ...{'id': 'c1', 'number': '1000000052', 'recipientName': 'أم حسين', 'areaName': 'الكوفة'},
     ...{'kind': 'phone', 'before': '07701234567', 'after': '07809998877', 'way': way},
     ...{'why': null, 'state': state, 'outcome': state == 'sent' ? 'ينتظر التأكيد' : null},
+    'isPending': state == 'sent',
   };
   Json said(int id, String text, {bool isMine = false, List<Json> changes = const []}) => {
     ...{'id': id, 'at': '2026-12-25T09:00:00Z', 'isMine': isMine, 'text': text},

@@ -4,6 +4,7 @@ import {
   type AssistantConfirmBody,
   CHANGE_STATUSES,
   CHANGE_TROUBLES,
+  OPEN_CHANGES,
   ownChangeBody,
 } from "@dahab/shared";
 import { and, asc, eq, type SQL } from "drizzle-orm";
@@ -44,7 +45,12 @@ export async function changesWhere(tx: Tx, where: SQL | undefined) {
   );
   return rows.map(({ row, status, trouble, ...shipment }) => ({
     messageId: row.messageId,
-    change: { ...shownOf(row), ...shipment, outcome: outcomeOf(status, trouble) },
+    change: {
+      ...shownOf(row),
+      ...shipment,
+      outcome: outcomeOf(status, trouble),
+      isPending: status !== null && OPEN_CHANGES.some((open) => open === status),
+    },
   }));
 }
 const shownOf = ({ id, kind, before, after, way, why, state }: Row) => ({
@@ -55,7 +61,12 @@ const outcomeOf = (
   trouble: keyof typeof CHANGE_TROUBLES | null,
 ): string | null =>
   status &&
-  [CHANGE_STATUSES[status], trouble && CHANGE_TROUBLES[trouble].label].filter(Boolean).join(": ");
+  [
+    status === "waiting" ? "ينتظر تأكيد من بيده الشحنة" : CHANGE_STATUSES[status],
+    trouble && CHANGE_TROUBLES[trouble].label,
+  ]
+    .filter(Boolean)
+    .join(": ");
 
 export class AssistantChangesService {
   readonly #db: Db;

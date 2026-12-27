@@ -139,8 +139,8 @@ class _Decision extends ConsumerWidget {
     OwnCompensation(state: OwnCompensationState.found, :final answerBy?) =>
       'إذا لم ترد حتى ${formatMoment(answerBy)} يبقى المبلغ لك، وتصير البضاعة للشركة.',
     OwnCompensation(:final answerBy?, :final objectBy?) =>
-      'إذا لم ترد حتى ${formatMoment(answerBy)} يدخل المبلغ حسابك، '
-          'ويبقى حق الاعتراض حتى ${formatMoment(objectBy)}.',
+      'إذا قبلت دخل المبلغ حسابك الآن، وبلا رد يدخل ${formatMoment(answerBy)}. '
+          'ولك أن تعترض في الحالين حتى ${formatMoment(objectBy)}.',
     OwnCompensation(:final answerBy?) =>
       'إذا لم ترد حتى ${formatMoment(answerBy)} يدخل المبلغ حسابك.',
     OwnCompensation(:final objectBy?) => 'لك أن تعترض حتى ${formatMoment(objectBy)}.',

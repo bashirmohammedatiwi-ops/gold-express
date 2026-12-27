@@ -11,7 +11,7 @@ import {
 } from "@dahab/shared";
 import { and, asc, desc, eq, inArray, notInArray, or, type SQL } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { shipments, ticketEvents, tickets } from "../../db/schema/index.ts";
+import { cases, shipments, ticketEvents, tickets } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 import { photosOf } from "../photos/photo-links.ts";
 import { ownStepsFor } from "../tickets/owner-steps.ts";
@@ -87,13 +87,23 @@ export async function toOwnTicket(tx: Tx, found: Found): Promise<OwnTicket> {
   const { row } = found;
   return {
     ...toOwnRow(found),
-    replyBy: row.status === "open" ? row.dueAt.toISOString() : null,
+    replyBy: (await dueOf(tx, row))?.toISOString() ?? null,
     isReplied: row.repliedAt !== null,
     rating: row.rating,
     lines: await linesOf(tx, row.id),
     photos: await photosOf(tx, { ticketId: row.id }),
     steps: ownStepsFor(row),
   };
+}
+
+/** متى الجواب ما دام عندنا. وبعد أن تُفتح القضية فموعدها هو الموعد */
+async function dueOf(tx: Tx, { status, dueAt, caseId }: TicketRow): Promise<Date | null> {
+  if (status === "open") return dueAt;
+  if (status !== "in_case" || caseId === null) return null;
+  const [found] = await elevated(tx, () =>
+    tx.select({ dueAt: cases.dueAt }).from(cases).where(eq(cases.id, caseId)),
+  );
+  return found?.dueAt ?? null;
 }
 
 /** ما كُتب ليقرأه. البقية تصل بلا ما كتبه الموظف عنها */

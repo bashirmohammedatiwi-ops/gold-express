@@ -36,7 +36,7 @@ class WhereTicket extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final OwnTicket(:status, :replyBy, :isReplied) = ticket;
-    if (replyBy != null && !isReplied) {
+    if (status == TicketStatus.open && replyBy != null && !isReplied) {
       return AppCard.rows([
         LineRow(
           title: 'وصلنا طلبك',
