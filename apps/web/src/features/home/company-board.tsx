@@ -4,22 +4,23 @@ import { can, newSystemOnly, type Overview } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { NamedOptions } from "@/components/choices";
+import { FiltersButton } from "@/components/filters-button";
 import { Page } from "@/components/page";
 import {
   Badge,
-  FilterDate,
-  FilterSelect,
   ListState,
   Notice,
   Panel,
   PanelTitle,
+  SelectField,
+  TextField,
 } from "@/components/ui";
 import { useFilters } from "@/lib/filters";
 import { formatDay, formatNumber, isoDate } from "@/lib/format";
 import { branchesQuery, overviewQuery, regionsQuery, useMe } from "@/lib/queries";
 import { CashPanel } from "./cash-panel";
 import { DayTable } from "./day-table";
-import { DecisionList } from "./decision-list";
+import { DecisionWork } from "./decision-work";
 import { useDecisions } from "./decisions";
 import { NeedyBranches } from "./needy-branches";
 import { RegionFigures } from "./region-figures";
@@ -38,50 +39,53 @@ export function CompanyBoard() {
   );
   const { data } = query;
   const isToday = !filters.day || filters.day === isoDate();
-  const place =
-    branches.find((b) => String(b.id) === filters.branchId)?.name ??
-    regions.find((r) => String(r.id) === filters.regionId)?.name ??
-    me.regionName ??
-    "الشركة";
+  const branch = branches.find(({ id }) => String(id) === filters.branchId);
+  const region = regions.find(({ id }) => String(id) === filters.regionId);
+  const place = branch?.name ?? region?.name ?? me.regionName ?? "الشركة";
   return (
     <Page
       title={`أهلاً ${me.fullName.split(" ")[0]}`}
       description={formatDay(new Date())}
       download={{ name: "overview", filters }}
-      header={
-        <>
-          <div className="flex flex-wrap items-center gap-2.5">
-            {me.scope === "company" && (
-              <FilterSelect
-                label="الإقليم"
-                value={filters.regionId}
-                onChange={(event) => setFilters({ regionId: event.target.value, branchId: "" })}
-              >
-                <option value="">كل الأقاليم</option>
-                <NamedOptions items={regions} />
-              </FilterSelect>
-            )}
-            <FilterSelect
-              label="الفرع"
-              value={filters.branchId}
-              onChange={(event) => setFilters({ branchId: event.target.value })}
+      actions={
+        <FiltersButton
+          title="أرقام أي مكان وأي يوم؟"
+          empty="كل الفروع، اليوم"
+          chosen={[
+            branch?.name ?? region?.name ?? "كل الفروع",
+            isToday ? "اليوم" : formatDay(new Date(`${filters.day}T12:00:00`)),
+          ]}
+        >
+          {me.scope === "company" && (
+            <SelectField
+              label="الإقليم"
+              value={filters.regionId}
+              onChange={(event) => setFilters({ regionId: event.target.value, branchId: "" })}
             >
-              <option value="">كل الفروع</option>
-              <NamedOptions items={branches} />
-            </FilterSelect>
-            <FilterDate
-              label="اليوم"
-              max={isoDate()}
-              value={filters.day || isoDate()}
-              onChange={(event) =>
-                setFilters({ day: event.target.value === isoDate() ? "" : event.target.value })
-              }
-            />
-            <p className="text-xs text-on-brand-muted">الفلتر يغيّر كل أرقام الصفحة</p>
-          </div>
-          {data && <StageStrip data={data} place={place} isToday={isToday} filters={filters} />}
-        </>
+              <option value="">كل الأقاليم</option>
+              <NamedOptions items={regions} />
+            </SelectField>
+          )}
+          <SelectField
+            label="الفرع"
+            value={filters.branchId}
+            onChange={(event) => setFilters({ branchId: event.target.value })}
+          >
+            <option value="">كل الفروع</option>
+            <NamedOptions items={branches} />
+          </SelectField>
+          <TextField
+            label="اليوم"
+            type="date"
+            max={isoDate()}
+            value={filters.day || isoDate()}
+            onChange={(event) =>
+              setFilters({ day: event.target.value === isoDate() ? "" : event.target.value })
+            }
+          />
+        </FiltersButton>
       }
+      header={data && <StageStrip data={data} place={place} isToday={isToday} filters={filters} />}
     >
       {data ? (
         <Board data={data} filters={filters} isToday={isToday} />
@@ -111,28 +115,26 @@ function Board({
   return (
     <>
       {partial && <Notice tone="neutral">{partial}.</Notice>}
-      <div className="grid items-start gap-6 xl:grid-cols-[1.7fr_1fr]">
-        <Panel>
-          <PanelTitle
-            aside={
-              decisions.length > 0 && (
-                <Badge tone="warn">الأمور المفتوحة: {formatNumber(decisions.length)}</Badge>
-              )
-            }
-          >
-            تحتاج قرارك
-          </PanelTitle>
-          <DecisionList items={decisions} withGold />
-        </Panel>
-        <div className="grid gap-6">
-          {seesCash && <CashPanel branchId={filters.branchId} />}
-          <DayTable data={data} isToday={isToday} />
-        </div>
+      <Panel>
+        <PanelTitle
+          aside={
+            decisions.length > 0 && (
+              <Badge tone="warn">الأمور المفتوحة: {formatNumber(decisions.length)}</Badge>
+            )
+          }
+        >
+          تحتاج قرارك
+        </PanelTitle>
+        <DecisionWork items={decisions} />
+      </Panel>
+      <div className={clsx("grid items-start gap-4.5", seesCash && "xl:grid-cols-2")}>
+        {seesCash && <CashPanel branchId={filters.branchId} />}
+        <DayTable data={data} isToday={isToday} />
       </div>
       {isNow && <SectionBoards data={data} branchId={filters.branchId} />}
       <div
         className={clsx(
-          "grid items-start gap-6",
+          "grid items-start gap-4.5",
           data.regions.length > 1 && "xl:grid-cols-[1.7fr_1fr]",
         )}
       >

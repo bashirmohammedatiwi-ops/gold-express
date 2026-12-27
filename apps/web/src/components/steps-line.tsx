@@ -1,10 +1,13 @@
 import clsx from "clsx";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 export interface LineStep {
   label: string;
   note?: ReactNode;
   state: "done" | "now" | "next";
+  /** أين يُعمل عليها */
+  href?: string;
 }
 
 /** خطوات عمل واحد، على الأزرق أو على الأبيض: ما تم، وما الآن، وما بقي */
@@ -53,7 +56,14 @@ export function StepsLine({
               step.state === "now" ? "font-bold" : "text-muted over-blue:text-on-brand-muted",
             )}
           >
-            {step.label}
+            {step.href ? (
+              // المساحة كلها تُضغط، من المعيّن إلى الملاحظة
+              <Link href={step.href} className="after:absolute after:inset-0 hover:underline">
+                {step.label}
+              </Link>
+            ) : (
+              step.label
+            )}
             {step.note && <span className="block tabular-nums">{step.note}</span>}
           </span>
         </li>

@@ -22,6 +22,9 @@ const STAGES: { key: keyof Overview["now"]; status: Status; label: string; icon:
   { key: "outForDelivery", status: "out_for_delivery", label: "خرجت للتوصيل", icon: Bike },
 ];
 
+/** الأبعد عن الزبون أفتح، ويبقى الأبيض مقروءاً على أفتحها */
+const SHADES = ["bg-white/24", "bg-white/19", "bg-white/14", "bg-white/9"];
+
 /** كل الشحنات المفتوحة في شريط واحد، وعرض كل قطعة يتبع عددها، وتفتح قائمتها */
 export function StageStrip({
   data,
@@ -65,7 +68,6 @@ export function StageStrip({
       />
       <ul className="flex gap-1.5 max-lg:flex-col">
         {STAGES.map(({ key, status, label, icon: Icon }, index) => {
-          const waiting = status === "out_for_delivery";
           return (
             <li
               key={key}
@@ -76,19 +78,19 @@ export function StageStrip({
               <Link
                 href={`/shipments?status=${status}${inPlace}`}
                 className={clsx(
-                  "flex h-full gap-1 px-7 py-4 max-lg:items-center max-lg:justify-between max-lg:rounded-control max-lg:px-4 max-lg:py-2 lg:flex-col lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,1.25rem_100%)]",
+                  "flex h-full gap-1 px-7 py-3 max-lg:items-center max-lg:justify-between max-lg:rounded-control max-lg:px-4 max-lg:py-2 lg:flex-col lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,1.25rem_100%)]",
                   index === 0 && "lg:[clip-path:polygon(0_0,100%_0,100%_100%,1.25rem_100%)]!",
                   index === 4 &&
                     "lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,0_100%)]!",
-                  waiting ? "bg-gold text-on-gold" : "bg-white/15 hover:bg-white/25",
+                  SHADES[index] ? [SHADES[index], "hover:bg-white/30"] : "bg-gold text-on-gold",
                 )}
               >
-                <span className="flex items-center gap-2 font-semibold xl:whitespace-nowrap">
+                <span className="flex items-center gap-2 xl:whitespace-nowrap">
                   <Icon aria-hidden className="size-4.5 shrink-0" />
                   {label}
                 </span>
                 <span className="flex items-baseline gap-2">
-                  <span className="figure text-xl lg:text-3xl">{formatNumber(now[key])}</span>
+                  <span className="figure text-xl lg:text-2xl">{formatNumber(now[key])}</span>
                   {open > 0 && <span className="text-xs">{formatShare(now[key] / open)}</span>}
                 </span>
               </Link>

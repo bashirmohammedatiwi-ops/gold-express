@@ -54,7 +54,14 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
           </>
         )
       }
-      header={data && <BranchHeadline data={data} branchId={branchId} />}
+      header={
+        data && (
+          <>
+            <BranchHeadline data={data} branchId={branchId} />
+            <DaySteps branchId={branchId} flow={data.flow} />
+          </>
+        )
+      }
     >
       {data ? (
         <BranchDay data={data} branchId={branchId} home={home} />
@@ -84,8 +91,7 @@ function BranchDay({ data, branchId, home }: { data: Overview; branchId: number;
   return (
     <>
       {partial && <Notice tone="neutral">{partial}.</Notice>}
-      <DaySteps branchId={branchId} />
-      <div className="grid items-start gap-5 xl:grid-cols-[1.7fr_1fr]">
+      <div className="grid items-start gap-4.5 xl:grid-cols-[1.7fr_1fr]">
         <Panel>
           <PanelTitle
             aside={
@@ -98,7 +104,7 @@ function BranchDay({ data, branchId, home }: { data: Overview; branchId: number;
         </Panel>
         <CouriersPanel branchId={branchId} />
       </div>
-      <div className="grid items-start gap-5 xl:grid-cols-[1.7fr_1fr]">
+      <div className="grid items-start gap-4.5 xl:grid-cols-[1.7fr_1fr]">
         <DayTable data={data} />
         <StationList branchId={branchId} />
       </div>

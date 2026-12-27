@@ -2,13 +2,27 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { formatNumber } from "@/lib/format";
 import type { listQuery } from "@/lib/work-queries";
 
-/** كم في أول صفحة ينتظر هذا المستخدم. «+» تعني أن بعدها غيرها */
-export function useWaiting<T>(
-  query: ReturnType<typeof listQuery<T>>,
+/** ما هو، وكم أو متى */
+export type Line = readonly [label: string, value: string];
+export interface Waiting {
+  /** «+» تعني أن بعد أول صفحة غيرها */
+  count: string;
+  first: Line[];
+}
+const FIRST = 3;
+
+/** كم في أول صفحة ينتظر هذا المستخدم، وأول ثلاثة منه */
+export function useWaiting<T, Cursor extends number | string = number>(
+  query: ReturnType<typeof listQuery<T, Cursor>>,
   enabled: boolean,
   isMine: (item: T) => boolean,
-): string | null {
+  line?: (item: T) => Line,
+): Waiting | null {
   const [page] = useInfiniteQuery({ ...query, enabled }).data?.pages ?? [];
-  const count = page?.items.filter(isMine).length ?? 0;
-  return count === 0 ? null : `${formatNumber(count)}${page?.nextCursor ? "+" : ""}`;
+  const mine = page?.items.filter(isMine) ?? [];
+  if (mine.length === 0) return null;
+  return {
+    count: `${formatNumber(mine.length)}${page?.nextCursor ? "+" : ""}`,
+    first: line ? mine.slice(0, FIRST).map(line) : [],
+  };
 }

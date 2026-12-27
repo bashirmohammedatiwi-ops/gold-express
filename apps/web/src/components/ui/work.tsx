@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Dot, type DotTone } from "./rows";
 import { StickyBar } from "./sticky-bar";
@@ -32,6 +33,7 @@ export function Pick({
   aside,
   chosen,
   onPick,
+  href,
 }: {
   tone: DotTone;
   title: ReactNode;
@@ -39,25 +41,37 @@ export function Pick({
   aside?: ReactNode;
   chosen: boolean;
   onPick: () => void;
+  /** الضغطة تفتح شاشته، ويكفي الوقوف عليه لترى تفاصيله */
+  href?: string;
 }) {
+  const row = {
+    "aria-current": chosen || undefined,
+    className: clsx(
+      "flex min-h-15 w-full items-center gap-3 rounded-control px-3.5 py-2.5 text-start",
+      chosen ? "on-blue bg-hero" : "bg-sand hover:bg-brand-tint",
+    ),
+  };
+  const content = (
+    <>
+      <Dot tone={tone} />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        {detail && <span className={clsx("block text-xs", NOTE)}>{detail}</span>}
+      </span>
+      {aside && <span className={clsx("shrink-0 text-xs tabular-nums", NOTE)}>{aside}</span>}
+    </>
+  );
   return (
     <li>
-      <button
-        type="button"
-        aria-current={chosen || undefined}
-        onClick={onPick}
-        className={clsx(
-          "flex min-h-15 w-full items-center gap-3 rounded-control px-3.5 py-2.5 text-start",
-          chosen ? "on-blue bg-hero" : "bg-sand hover:bg-brand-tint",
-        )}
-      >
-        <Dot tone={tone} />
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">{title}</span>
-          {detail && <span className={clsx("block text-xs", NOTE)}>{detail}</span>}
-        </span>
-        {aside && <span className={clsx("shrink-0 text-xs tabular-nums", NOTE)}>{aside}</span>}
-      </button>
+      {href ? (
+        <Link {...row} href={href} onMouseEnter={onPick} onFocus={onPick}>
+          {content}
+        </Link>
+      ) : (
+        <button {...row} type="button" onClick={onPick}>
+          {content}
+        </button>
+      )}
     </li>
   );
 }

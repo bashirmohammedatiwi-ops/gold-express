@@ -27,7 +27,7 @@ import { exportRequestsQuery } from "@/lib/file-queries";
 import { formatNumber, pastDay } from "@/lib/format";
 import { agreementCountsQuery, merchantApprovalsQuery, useMe } from "@/lib/queries";
 import { useMoneyDecisions } from "./money-decisions";
-import { useWaiting } from "./use-waiting";
+import { type Line, useWaiting } from "./use-waiting";
 
 export interface Decision {
   key: string;
@@ -37,6 +37,10 @@ export interface Decision {
   detail: string;
   action: string;
   href: string;
+  /** أول ثلاثة مما يفتحه، حيث وصلت مع العدد */
+  first?: Line[];
+  /** أو فلتر قائمة الشحنات التي يفتحها، فتُسأل حين يُختار السطر */
+  shipments?: Record<string, string>;
 }
 
 /** ما ينتظر فعلاً من صاحب الشاشة، الأثقل أولاً. كل سطر يفتح مكان الحل */
@@ -87,7 +91,7 @@ export function usePeopleDecisions(data: Overview, branchId: string | number): D
   }).data;
   return [
     ...(calls ? aboutCalls(calls) : []),
-    ...(downloads ? [aboutDownloads(downloads)] : []),
+    ...(downloads ? [aboutDownloads(downloads.count)] : []),
     // أعداد الاتفاقات على كل نطاق المستخدم، فلا تظهر عند اختيار فرع واحد من فروعه
     ...(agreements && (!branchId || me.branchId !== null) ? aboutAgreements(agreements) : []),
     ...aboutTeam(data, branchId),
@@ -137,6 +141,7 @@ function aboutShipments({ now, mostLate }: Overview, branchId: string | number):
           : "تبقى مفتوحة حتى يحركها أحد",
       action: "راجعها",
       href: `/shipments?late=true${at}`,
+      shipments: { late: "true", ...(branchId && { atBranchId: String(branchId) }) },
     });
   }
   if (now.needsArea > 0) {
@@ -148,6 +153,7 @@ function aboutShipments({ now, mostLate }: Overview, branchId: string | number):
       detail: "عنوانها غير واضح، ولا تُنقل ولا تُحسب أجرتها قبل تحديدها",
       action: "حددها",
       href: `/shipments?needsArea=true${inBranch}`,
+      shipments: { needsArea: "true", ...(branchId && { branchId: String(branchId) }) },
     });
   }
   return items;
