@@ -2,7 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../help/photo_card.dart';
+import '../help/taking_photos.dart';
 import '../shipments/shipment_data.dart';
 
 /// صورة الطرد قبل أن يأخذه المندوب. اختيارية، وترجع إليها إذا اختلفتما

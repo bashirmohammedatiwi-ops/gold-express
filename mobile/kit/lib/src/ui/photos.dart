@@ -7,8 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../photos.dart';
 import 'theme.dart';
 
-const _side = 84.0;
-
 /// صور محفوظة عندنا، صغيرة في صف. الضغط على واحدة يفتحها كبيرة
 class PhotoStrip extends StatelessWidget {
   const PhotoStrip(this.paths, {super.key});
@@ -39,10 +37,11 @@ class _Saved extends ConsumerWidget {
 
 /// مربع فيه صورة. بلا إنترنت يبقى مكانها ظاهراً
 class PhotoTile extends StatelessWidget {
-  const PhotoTile(this.photo, {super.key, required this.label, this.onTap});
+  const PhotoTile(this.photo, {super.key, required this.label, this.onTap, this.side = 84});
   final AsyncValue<Uint8List> photo;
   final String label;
   final VoidCallback? onTap;
+  final double side;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -56,7 +55,7 @@ class PhotoTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: SizedBox.square(
-          dimension: _side,
+          dimension: side,
           child: switch (photo) {
             AsyncValue(:final value?) => Image.memory(value, fit: BoxFit.cover),
             _ => Icon(LucideIcons.image, color: context.palette.muted),

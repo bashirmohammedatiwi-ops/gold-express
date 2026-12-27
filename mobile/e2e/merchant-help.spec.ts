@@ -19,7 +19,7 @@ test("خدمة الزبائن تقيّم الجواب وتبلّغ عن شحنة
   await service.shot("help-shipments");
   await service.tap(/مع المندوب|في المخزن/);
   await service.tap("ضاعت أو تأخرت");
-  await service.shot("problem");
+  await service.shot("problem-late");
   await service.tap("أرسل المشكلة");
   await service.sees(/نرد عليك حتى|النتيجة أو موعدها/);
   await service.shot("ticket-sent");
@@ -30,12 +30,15 @@ test("صاحب الحساب يصوّر بضاعة وصلت تالفة، وتظه
   await owner.tap("المساعدة");
   await owner.tap(/^شحنة/);
   await owner.tap(storedFor("أسماء طارق"));
-  await owner.tap("وصلت تالفة");
+  await owner.sees("ماذا حدث؟");
+  await owner.shot("problem");
+  await owner.tap(/^وصلت تالفة/);
   await owner.shot("problem-photos");
   await owner.choosesPhoto("صوّر", "box.jpg");
-  await owner.sees("1 من 2");
+  await owner.sees("صوّر الثانية");
+  await owner.shot("problem-photo-one");
   await owner.choosesPhoto("اختر من صور الهاتف", "piece.jpg");
-  await owner.sees("2 من 2");
+  await owner.sees("أرسل المشكلة");
   await owner.shot("problem-photos-ready");
   await owner.tap("أرسل المشكلة");
   await owner.sees("فتحنا له قضية");

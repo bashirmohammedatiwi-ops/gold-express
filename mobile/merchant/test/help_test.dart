@@ -122,7 +122,7 @@ void main() {
     var saved = 0;
     final server = FakeServer({
       'GET /me': (_) => me(),
-      'GET /shipments/260000001': (_) => shipmentFile(over: {'mayReport': true}),
+      'GET /shipments/260000001': (_) => pickedUp(),
       'POST /photos': (_) => photo(++saved),
       'GET /photos/1': (_) => pixel,
       'GET /photos/2': (_) => pixel,
@@ -136,17 +136,14 @@ void main() {
     await open(tester, server);
     await tap(tester, 'مريم حسن');
     await tap(tester, 'عندي مشكلة');
-    expect(button(tester, 'أرسل المشكلة').onPressed, isNull);
     await tap(tester, 'وصلت تالفة');
-    expect(find.text('0 من 2'), findsOneWidget);
+    expect(find.text('أرسل المشكلة'), findsNothing);
     await tap(tester, 'صوّر');
     expect(server.queries['POST /photos'], contains('takenAt'));
-    expect(button(tester, 'أرسل المشكلة').onPressed, isNull);
+    expect(find.text('صوّر الثانية'), findsOneWidget);
     await tap(tester, 'اختر من صور الهاتف');
     expect(server.queries['POST /photos'], isEmpty);
     expect(server.lastTo('POST /photos')['bytes'], pixel);
-    expect(find.text('2 من 2'), findsOneWidget);
-    await tap(tester, 'أضف شرحاً، اختياري');
     await tester.enterText(find.byType(TextField), 'الشاشة مكسورة');
     await tap(tester, 'أرسل المشكلة');
     final sent = server.lastTo('POST /tickets');
@@ -166,7 +163,7 @@ void main() {
     var tries = 0;
     final server = FakeServer({
       'GET /me': (_) => me(),
-      'GET /shipments/260000001': (_) => shipmentFile(over: {'mayReport': true}),
+      'GET /shipments/260000001': (_) => pickedUp(),
       'POST /photos': (_) => ++tries == 1 ? throw http.ClientException('no network') : photo(1),
     })..camera.addAll([TakenPhoto(pixel), TakenPhoto(pixel)]);
     await open(tester, server);
@@ -176,13 +173,13 @@ void main() {
     await tap(tester, 'صوّر');
     expect(find.textContaining('تعذر الاتصال'), findsOneWidget);
     await tap(tester, 'أعد إرسال الصورة');
-    expect(find.text('1 من 2'), findsOneWidget);
-    await tap(tester, 'صوّر');
+    await tap(tester, 'صوّر الثانية');
     expect(find.text('هذه الصورة نفسها. صوّر غيرها.'), findsOneWidget);
-    expect(find.text('1 من 2'), findsOneWidget);
     await tester.tap(find.byTooltip('احذف الصورة 1'));
     await tester.pumpAndSettle();
-    expect(find.text('0 من 2'), findsOneWidget);
+    expect(find.text('صوّر'), findsOneWidget);
+    await tester.tap(find.byTooltip('رجوع'));
+    await tester.pumpAndSettle();
     await tap(tester, 'ضاعت أو تأخرت');
     expect(button(tester, 'أرسل المشكلة').onPressed, isNotNull);
   });
@@ -190,7 +187,7 @@ void main() {
   testWidgets('خدمة الزبائن: من المساعدة تختار الشحنة، ولا تطالب بما لم يُفتح لها', (tester) async {
     final server = FakeServer({
       'GET /me': (_) => customerService(),
-      'GET /shipments/260000001': (_) => shipmentFile(over: {'mayReport': true}),
+      'GET /shipments/260000001': (_) => pickedUp(),
       'POST /tickets': (_) => {'isNew': false, 'ticket': ticket()},
       'GET /tickets/31': (_) => ticket(),
     });
@@ -223,8 +220,7 @@ void main() {
   testWidgets('الشكوى: على مندوب الشحنة أو غيره، ولا تُرسل فارغة', (tester) async {
     final server = FakeServer({
       'GET /me': (_) => customerService(),
-      'GET /shipments/260000001': (_) =>
-          shipmentFile(over: {'mayReport': true, 'courierName': 'كرار عادل'}),
+      'GET /shipments/260000001': (_) => pickedUp(over: {'courierName': 'كرار عادل'}),
       'POST /tickets': (_) => {'isNew': true, 'ticket': ticket()},
       'GET /tickets/31': (_) => ticket(),
     });
@@ -308,7 +304,7 @@ void main() {
       'GET /tickets': (_) => page([ticket()]),
       'GET /compensations': (_) => page([compensation()]),
       'GET /compensations/7': (_) => compensation(),
-      'GET /shipments/260000001': (_) => shipmentFile(over: {'mayReport': true}),
+      'GET /shipments/260000001': (_) => pickedUp(),
     });
     await open(tester, server, size: const Size(320, 1400));
     await tap(tester, 'المساعدة');

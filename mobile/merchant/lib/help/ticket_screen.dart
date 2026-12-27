@@ -9,6 +9,7 @@ import '../session/me.dart';
 import 'help_data.dart';
 import 'open_sent.dart';
 import 'photo_card.dart';
+import 'taking_photos.dart';
 import 'ticket_row.dart';
 import 'writing.dart';
 
