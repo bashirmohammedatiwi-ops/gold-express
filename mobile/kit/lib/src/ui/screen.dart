@@ -21,6 +21,7 @@ class AppScreen extends StatelessWidget {
     this.startsWithCard = true,
     this.onRefresh,
     this.footer = const [],
+    this.footerWhileTyping,
     this.isBlue = false,
     this.isAlarm = false,
     this.fills = false,
@@ -44,6 +45,9 @@ class AppScreen extends StatelessWidget {
   final Future<void> Function()? onRefresh;
   final List<Widget> footer;
 
+  /// ما يبقى من أزرار الأسفل فوق لوحة المفاتيح، إذا كانت كلها تضيّق على الحقل. null: تبقى كلها
+  final List<Widget>? footerWhileTyping;
+
   /// الشاشة كلها بلون الرأس، لما يعمل فيه وعينه على رقم واحد
   final bool isBlue;
 
@@ -65,6 +69,8 @@ class AppScreen extends StatelessWidget {
     final shape = context.shape;
     final isLarge = MediaQuery.textScalerOf(context).scale(1) > _largeText;
     final header = ScreenHeader(this);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final footer = keyboard > 0 ? footerWhileTyping ?? this.footer : this.footer;
     final movesHeader = shape.isFlat && isLarge;
     Widget body = fills ? _filled(shape) : _scrolled(context);
     if (movesHeader) {
@@ -92,8 +98,13 @@ class AppScreen extends StatelessWidget {
     }
     return Scaffold(
       backgroundColor: isBlue ? context.palette.hero : null,
-      // الرسالة العابرة تظهر فوق الزر الثابت لا عليه
-      bottomNavigationBar: footer.isEmpty ? null : ScreenFooter(footer, isBlue: isBlue),
+      // الرسالة العابرة تظهر فوق الزر الثابت لا عليه. ومكانه هذا لا يرتفع وحده فوق لوحة المفاتيح
+      bottomNavigationBar: footer.isEmpty
+          ? null
+          : Padding(
+              padding: EdgeInsets.only(bottom: keyboard),
+              child: ScreenFooter(footer, isBlue: isBlue),
+            ),
       body: Column(
         children: [
           if (!movesHeader) header,

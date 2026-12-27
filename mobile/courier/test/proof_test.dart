@@ -3,6 +3,7 @@ library;
 
 import 'package:courier/store/phone_store.dart';
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:dahab_kit/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -119,6 +120,28 @@ void main() {
     await passUndoTime(tester);
     expect(phone.results.single['collected'], 1200000);
     expect(phone.results.single.containsKey('photos'), false);
+  });
+
+  testWidgets('هاتف قصير ولوحة الأرقام مفتوحة: المبلغ والحقل وزر المساعدة ظاهرة معاً', (
+    tester,
+  ) async {
+    await tester.runAsync(loadFonts);
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await atDoor(tester, _needs('code'));
+    await press(tester, 'أرسل الرمز إلى هاتفه');
+    const keyboard = 260.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    await tester.pumpAndSettle();
+    final help = tester.getRect(find.text('لم يصل الرمز'));
+    final field = tester.getRect(find.byType(EditableText));
+    final amount = tester.getRect(find.text('1,200,000'));
+    expect(help.bottom, lessThan(640 - keyboard));
+    expect(field.bottom, lessThan(help.top));
+    expect(amount.top, greaterThan(0));
+    expect(find.byType(SlideToConfirm), findsNothing);
   });
 
   testWidgets('لم يصل الرمز: مرة ثانية، ثم المتابعة، ثم صاحب المتجر، ثم تعود معه', (tester) async {

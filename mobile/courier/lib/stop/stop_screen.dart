@@ -87,6 +87,10 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
             : stop.mayDeliver
             ? _actions(stop, proofing, missing)
             : const [],
+        // المبلغ والحقل أهم من بقية الأزرار ما دام يكتب الرمز
+        footerWhileTyping: missing == Missing.code
+            ? [CodeHelp(stop.number, onGiveUp: () => _giveUp(stop))]
+            : _actions(stop, proofing, missing).take(1).toList(),
         children: [
           if (widget.isCurrent) ...waitingCards(context, ref, day, isFolded: true),
           if (stop.state != StopState.toVisit) _WhyNotOpen(stop),

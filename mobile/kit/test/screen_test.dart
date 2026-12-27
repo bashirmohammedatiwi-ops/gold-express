@@ -1,0 +1,57 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  const keyboard = 260.0;
+
+  Future<void> show(WidgetTester tester, {List<Widget>? whileTyping}) async {
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final note = TextEditingController();
+    addTearDown(note.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: themeOf(Brightness.light, Look.route),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: AppScreen(
+            title: 'اعتراض',
+            footer: [
+              AppButton('أرسل', onPressed: () {}),
+              AppButton('ليس الآن', onPressed: () {}),
+            ],
+            footerWhileTyping: whileTyping,
+            children: [
+              const SizedBox(height: 300),
+              AppField('ماذا حدث؟', controller: note),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.tap(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('هاتف قصير ولوحة المفاتيح مفتوحة: الحقل وأزرار الأسفل فوقها', (tester) async {
+    await show(tester);
+    final last = tester.getRect(find.widgetWithText(AppButton, 'ليس الآن'));
+    expect(last.bottom, lessThanOrEqualTo(640 - keyboard));
+    final first = tester.getRect(find.widgetWithText(AppButton, 'أرسل'));
+    expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(first.top));
+  });
+
+  testWidgets('شاشة تبقي زراً واحداً ما دام يكتب، والباقي يعود بعدها', (tester) async {
+    await show(tester, whileTyping: [AppButton('لم يصل الرمز', onPressed: () {})]);
+    expect(find.text('لم يصل الرمز'), findsOneWidget);
+    expect(find.text('أرسل'), findsNothing);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(find.text('أرسل'), findsOneWidget);
+  });
+}

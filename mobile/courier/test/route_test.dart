@@ -2,25 +2,12 @@
 library;
 
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:dahab_kit/testing.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'fake_server.dart';
-
-/// بخط الاختبارات كل حرف مربع، فلا يقيس شاشة حقيقية
-Future<void> _loadFonts() async {
-  for (final (family, files) in const [
-    ('Alexandria', ['Alexandria']),
-    ('IBM Plex Sans Arabic', ['IBMPlexSansArabic-Regular', 'IBMPlexSansArabic-Bold']),
-  ]) {
-    final loader = FontLoader('packages/dahab_kit/$family');
-    for (final file in files) {
-      loader.addFont(rootBundle.load('packages/dahab_kit/fonts/$file.ttf'));
-    }
-    await loader.load();
-  }
-}
 
 void main() {
   final two = [stop('DX-1', 'زهراء محمد'), stop('DX-2', 'مروة كريم', amount: 25000)];
@@ -187,7 +174,7 @@ void main() {
   });
 
   testWidgets('كل قياس هاتف وخط، نهاراً وليلاً: لا شيء يُقص، وزر المال ظاهر', (tester) async {
-    await tester.runAsync(_loadFonts);
+    await tester.runAsync(loadFonts);
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     final hard = stop(
