@@ -47,7 +47,7 @@ test.describe("المدير والمخزن", () => {
     await page.goto("/store");
     await expect(page.getByText(/ينتظر تأكيدك|بانتظار تأكيدك/)).toBeVisible();
     await shot(page, "store-changes");
-    await page.getByRole("link", { name: "افتحها" }).click();
+    await page.locator('a[href="/changes"]', { hasText: "افتحها" }).click();
     const card = page.getByRole("listitem").filter({ hasText: "باب أسود" });
     await shot(page, "changes");
     await card.getByRole("button", { name: "شاهدت التغيير" }).click();

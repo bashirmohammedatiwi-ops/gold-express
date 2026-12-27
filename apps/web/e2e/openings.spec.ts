@@ -6,11 +6,11 @@ import {
   type Response,
   test,
 } from "@playwright/test";
-import { ADMIN, PASSWORD, shot, signedIn } from "./helpers.ts";
+import { ADMIN, shot, signedIn, signedInOnce } from "./helpers.ts";
 
 /** فرع كوفة وهمي ينتقل من النظام القديم. الأسماء والأرقام كلها مخترعة */
 const BRANCH = "فرع الكوفة";
-const TREASURER = { phone: "07700000008", password: PASSWORD };
+const TREASURER_PHONE = "07700000008";
 const file = (...lines: string[]) => ({
   name: "old.csv",
   mimeType: "text/csv",
@@ -185,7 +185,7 @@ test("ليلة نقل فرع من فتحه حتى موافقة الإدارة", 
   await fill(accountant, "ما عددته، د.ع", "300000", "احفظ عدّي");
   const treasurer = await openAs(
     browser,
-    await signedIn(playwright, origin, TREASURER),
+    await signedInOnce(playwright, origin, TREASURER_PHONE),
     "/settings/openings",
   );
   await shot(treasurer, "openings");
