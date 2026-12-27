@@ -23,6 +23,7 @@ import { LINK_OPTIONS } from "./setup-steps";
 export function CarrierLinkForm({ carrier }: { carrier: CarrierFile }) {
   const [link, setLink] = useState<CarrierLink>(carrier.link);
   const save = useSave((body: object) => api(`/carriers/${carrier.id}`, { method: "PATCH", body }));
+  const errors = fieldErrors(save.error);
   return (
     <Panel>
       <form
@@ -39,8 +40,9 @@ export function CarrierLinkForm({ carrier }: { carrier: CarrierFile }) {
           options={LINK_OPTIONS}
           chosen={link}
           onChoose={setLink}
+          error={errors.link}
         />
-        {link === "api" && <SystemFields carrier={carrier} errors={fieldErrors(save.error)} />}
+        {link === "api" && <SystemFields carrier={carrier} errors={errors} />}
         {link === "theirs" && (
           <Notice tone="neutral">
             تنشئ الشركة مفتاحها بنفسها من شاشة الربط في حسابها عندنا، فلا يمر بنا. ودليلها قسم

@@ -36,12 +36,13 @@ export function CarrierVerdictDialog({
       action="احسمه"
       onClose={onClose}
     >
-      {() => (
+      {(errors) => (
         <RadioCards
           title="المبلغ الصحيح"
           name="verdict"
           chosen={verdict}
           onChoose={setVerdict}
+          error={errors.verdict}
           options={[
             { value: "ours", label: formatNumber(line.cash), about: "مبلغنا نحن" },
             {

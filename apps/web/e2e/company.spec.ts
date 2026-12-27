@@ -52,6 +52,16 @@ test.describe("الإدارة العامة", () => {
     await form.getByRole("button", { name: "حفظ التعديل" }).click();
     await expect(page.getByText("لا يستقبل شحنات جديدة")).toBeVisible();
 
+    // فرع يعمل لا يعود إلى «لم يبدأ»، والسبب تحت الاختيار نفسه
+    await page.goto("/branches");
+    await page.getByRole("link", { name: "فتح فرع النجف" }).click();
+    await page.getByRole("link", { name: "تعديل الفرع" }).click();
+    await form.getByRole("radio", { name: /^لم يبدأ/ }).check();
+    await form.getByRole("button", { name: "حفظ التعديل" }).click();
+    await expect(
+      form.getByRole("group", { name: "عمله في هذا النظام" }).getByRole("alert"),
+    ).toHaveText(/بدأ العمل في هذا الفرع/);
+
     await page.goto("/settings/audit");
     await expect(page.locator("ol").getByText("فرع المشخاب").first()).toBeVisible();
     await shot(page, "settings-audit");
@@ -118,6 +128,11 @@ test.describe("مدير الفرع", () => {
     await page.getByRole("link", { name: /ملف هدى سالم الموسوي/ }).click();
     await expect(page.getByRole("heading", { name: "الدخول والحماية" })).toBeVisible();
     await shot(page, "user");
+    // يخرجه من كل أجهزته، فلا يكفي أن تلمسه اليد
+    await page.getByRole("button", { name: "أصدر مؤقتة" }).click();
+    await expect(form.getByText("يخرج الآن من كل أجهزته")).toBeVisible();
+    await form.getByRole("button", { name: "رجوع" }).click();
+    await expect(form).toBeHidden();
     await page.getByRole("button", { name: "تعديل" }).click();
     await form.getByLabel("الحالة").selectOption("false");
     await form.getByRole("button", { name: "حفظ التعديل" }).click();

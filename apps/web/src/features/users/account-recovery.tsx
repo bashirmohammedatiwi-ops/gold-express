@@ -2,13 +2,15 @@
 
 import { can, SYSTEM_PERMISSION, type User, type UserWithPassword } from "@dahab/shared";
 import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import { PasswordDialog } from "@/components/password-dialog";
 import {
   Button,
   ButtonLink,
-  FormError,
+  Dialog,
+  FormActions,
   IconTile,
+  Notice,
   Panel,
   PanelTitle,
   Row,
@@ -18,14 +20,34 @@ import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
 
+type Recovery = "password" | "mfa";
+const EFFECTS: Record<Recovery, string> = {
+  password: "يخرج الآن من كل أجهزته، ولا تعمل كلمته القديمة. سلّمه المؤقتة بنفسك.",
+  mfa: "يخرج الآن من كل أجهزته، ويربط هاتفاً جديداً عند دخوله القادم.",
+};
+
 /** دخوله، ومن نسي كلمته أو ضاع هاتفه. كل إجراء يخرجه من أجهزته ويُسجل باسم من نفذه */
 export function AccountRecovery({ user }: { user: User }) {
   const me = useMe();
+  const [asked, setAsked] = useState<Recovery>();
   const [issued, setIssued] = useState<UserWithPassword>();
   const resetPassword = useSave(() =>
     api<UserWithPassword>(`/users/${user.id}/reset-password`, { method: "POST" }),
   );
   const resetMfa = useSave(() => api(`/users/${user.id}/reset-mfa`, { method: "POST" }));
+  const confirm = (event: FormEvent) => {
+    event.preventDefault();
+    if (asked === "mfa") {
+      resetMfa.mutate(undefined, { onSuccess: () => setAsked(undefined) });
+      return;
+    }
+    resetPassword.mutate(undefined, {
+      onSuccess: (given) => {
+        setAsked(undefined);
+        setIssued(given);
+      },
+    });
+  };
   const mayResetMfa =
     user.manageable && user.mfaEnabled && (can(me, SYSTEM_PERMISSION) || !user.requiresMfa);
   return (
@@ -43,11 +65,7 @@ export function AccountRecovery({ user }: { user: User }) {
           detail={mfaState(user)}
           aside={
             mayResetMfa && (
-              <Button
-                variant="secondary"
-                busy={resetMfa.isPending}
-                onClick={() => resetMfa.mutate(undefined)}
-              >
+              <Button variant="secondary" onClick={() => setAsked("mfa")}>
                 ضاع الهاتف
               </Button>
             )
@@ -69,11 +87,7 @@ export function AccountRecovery({ user }: { user: User }) {
             title="كلمة السر"
             detail="نسيها؟"
             aside={
-              <Button
-                variant="secondary"
-                busy={resetPassword.isPending}
-                onClick={() => resetPassword.mutate(undefined, { onSuccess: setIssued })}
-              >
+              <Button variant="secondary" onClick={() => setAsked("password")}>
                 أصدر مؤقتة
               </Button>
             }
@@ -87,7 +101,22 @@ export function AccountRecovery({ user }: { user: User }) {
             " ولدوره المالي أو الإداري: لا ينفذ شخص واحد الإجراءين معاً، وإعادة ضبط الخطوتين بيد الإدارة العامة."}
         </p>
       )}
-      <FormError error={resetPassword.error ?? resetMfa.error} />
+      {asked && (
+        <Dialog
+          title={asked === "mfa" ? "هل ضاع هاتفه؟" : "هل تصدر له كلمة مؤقتة؟"}
+          description={user.fullName}
+          onClose={() => setAsked(undefined)}
+        >
+          <form onSubmit={confirm} className="grid gap-4">
+            <Notice tone="neutral">{EFFECTS[asked]}</Notice>
+            <FormActions
+              save={asked === "mfa" ? resetMfa : resetPassword}
+              label={asked === "mfa" ? "أوقف رمزه القديم" : "أصدر مؤقتة"}
+              onCancel={() => setAsked(undefined)}
+            />
+          </form>
+        </Dialog>
+      )}
       {issued && (
         <PasswordDialog
           name={issued.user.fullName}

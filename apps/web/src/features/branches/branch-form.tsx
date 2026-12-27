@@ -156,6 +156,7 @@ export function BranchForm({ branch }: { branch: Branch | null }) {
               options={optionsOf(BRANCH_STAGE_LABELS, STAGE_HINTS, BRANCH_STAGES)}
               chosen={stage}
               onChoose={setStage}
+              error={errors.stage}
             />
           </Panel>
           {branch && (
@@ -166,6 +167,7 @@ export function BranchForm({ branch }: { branch: Branch | null }) {
                 options={optionsOf(INTAKES, INTAKE_HINTS, ["open", "paused", "stopped"])}
                 chosen={intake}
                 onChoose={setIntake}
+                error={errors.isActive}
               />
               {intake === "paused" && (
                 <TextField

@@ -40,6 +40,7 @@ export function CarrierSettle({
 }) {
   const [way, setWay] = useState<CarrierPayWay>();
   const save = useSave((body: object) => api(`/carriers/${id}/settle`, { method: "POST", body }));
+  const errors = fieldErrors(save.error);
   if (net === null) return null;
   const takes = net > 0;
   const hasLines = money.theyOwe !== 0 || money.weOwe !== 0;
@@ -74,6 +75,7 @@ export function CarrierSettle({
                 options={WAYS}
                 chosen={way}
                 onChoose={setWay}
+                error={errors.way}
               />
             )}
             {takes && way === "transfer" && (
@@ -82,7 +84,7 @@ export function CarrierSettle({
                 name="reference"
                 dir="ltr"
                 required
-                error={fieldErrors(save.error).reference}
+                error={errors.reference}
               />
             )}
             {net < 0 && (

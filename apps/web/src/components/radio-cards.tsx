@@ -7,12 +7,15 @@ export function RadioCards<Value extends string>({
   options,
   chosen,
   onChoose,
+  error,
 }: {
   title: string;
   name: string;
   options: readonly { value: Value; label: string; about?: string }[];
   chosen: Value | undefined;
   onChoose: (value: Value) => void;
+  /** لازم: رفض السيرفر لهذا الحقل لا يظهر في مكان آخر */
+  error: string | undefined;
 }) {
   return (
     <fieldset className="grid gap-2">
@@ -37,6 +40,11 @@ export function RadioCards<Value extends string>({
           </span>
         </label>
       ))}
+      {error && (
+        <p role="alert" className="text-sm text-bad">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }

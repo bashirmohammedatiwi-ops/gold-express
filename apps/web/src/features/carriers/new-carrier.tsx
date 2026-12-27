@@ -74,6 +74,7 @@ export function NewCarrier() {
                 options={LINK_OPTIONS}
                 chosen={link}
                 onChoose={setLink}
+                error={errors.link}
               />
             </div>
           </Panel>
