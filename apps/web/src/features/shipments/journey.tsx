@@ -52,7 +52,10 @@ export function StatusBadge({ status, direction }: { status: Status; direction: 
 /** skipped: مرّت من فوقها بلا أن تحدث، كشحنة لا تغادر فرعها */
 type Mark = "skipped" | "done" | "current" | "next" | "delivered" | "returning";
 
-function marksOf(s: Position, hasMoved = s.originBranchName !== s.destinationBranchName): Mark[] {
+export function marksOf(
+  s: Position,
+  hasMoved = s.originBranchName !== s.destinationBranchName,
+): Mark[] {
   const at = stepOf(s);
   if (s.status === "lost" || s.status === "cancelled") return JOURNEY_STEPS.map(() => "next");
   return JOURNEY_STEPS.map((_, step) => {
@@ -108,7 +111,7 @@ export function JourneyMini({ shipment }: { shipment: Position }) {
   return (
     <span
       aria-hidden
-      className="flex w-26 items-center px-1 [--journey-done:var(--color-link)] [--journey-next:var(--color-step-line)]"
+      className="inline-flex w-26 items-center px-1 [--journey-done:var(--color-link)] [--journey-next:var(--color-step-line)]"
     >
       <Line marks={marksOf(shipment)} big={false} />
     </span>

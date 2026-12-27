@@ -17,7 +17,7 @@ export function SectionTabs() {
   return (
     <nav
       aria-label={`شاشات ${section?.label}`}
-      className="-mx-4 overflow-x-auto px-4 py-1 lg:-mx-7 lg:hidden lg:px-7 lg:folded:block"
+      className="-mx-4 overflow-x-auto px-4 py-1 lg:-mx-6.5 lg:hidden lg:px-6.5 lg:folded:block"
     >
       <ul className="flex gap-2">
         {screens.map(({ href, label }) => {

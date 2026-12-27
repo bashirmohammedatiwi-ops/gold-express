@@ -11,15 +11,14 @@ import { ShipmentCases } from "@/features/cases/shipment-cases";
 import { ShipmentChangesPanel } from "@/features/changes/shipment-changes";
 import { DeliveryProofPanel } from "@/features/delivery-proof/delivery-proof-panel";
 import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-checks";
-import { DetailsPanel } from "@/features/shipments/details-panel";
 import { EditDialog } from "@/features/shipments/edit-dialog";
-import { Headlines } from "@/features/shipments/headlines";
 import { JourneyFull } from "@/features/shipments/journey";
 import { LabelsLink } from "@/features/shipments/labels-link";
-import { MoneyPanel } from "@/features/shipments/money-panel";
 import { OperationsPanel } from "@/features/shipments/operations-panel";
 import { PaidLessNotice } from "@/features/shipments/paid-less-notice";
 import { ShipmentEvents } from "@/features/shipments/shipment-events";
+import { ShipmentNow } from "@/features/shipments/shipment-now";
+import { ShipmentTicket } from "@/features/shipments/shipment-ticket";
 import { SplitNotice } from "@/features/shipments/split-notice";
 import { api } from "@/lib/api";
 import { shipmentQuery } from "@/lib/queries";
@@ -50,16 +49,20 @@ export default function ShipmentPage() {
 
   return (
     <Page
-      title={
-        <bdi dir="ltr" className="tabular-nums">
-          {shipment.number}
-        </bdi>
-      }
+      title={shipment.recipientName ?? "زبون بلا اسم"}
       back={back}
-      description={`من ${shipment.merchantName} في ${shipment.originBranchName} إلى زبون في ${GOVERNORATES[shipment.governorate]}`}
+      description={
+        <>
+          <bdi dir="ltr" className="tabular-nums">
+            {shipment.number}
+          </bdi>
+          ، من {shipment.storeName ?? shipment.merchantName} إلى{" "}
+          {GOVERNORATES[shipment.governorate]}، {shipment.areaName ?? "بلا منطقة"}
+        </>
+      }
       download={{ name: "shipment", filters: { number } }}
       actions={
-        <LabelsLink numbers={[shipment.number]} variant="gold">
+        <LabelsLink numbers={[shipment.number]} variant="secondary">
           طباعة الملصق
         </LabelsLink>
       }
@@ -72,20 +75,20 @@ export default function ShipmentPage() {
       )}
       <PaidLessNotice shipment={shipment} />
       <SplitNotice shipment={shipment} />
-      <Headlines shipment={shipment} />
-      <div className="grid items-start gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <DetailsPanel shipment={shipment} phones={reveal} onEdit={edit} />
-          <ShipmentEvents events={shipment.events} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-6">
+      {/* على الهاتف: أين هي، ثم وصلها وأفعالها، ثم ما حدث */}
+      <div className="grid items-start gap-4.5 xl:grid-cols-[1.6fr_1fr] xl:grid-rows-[auto_1fr]">
+        <ShipmentNow shipment={shipment} />
+        <div className="flex min-w-0 flex-col gap-4.5 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+          <ShipmentTicket shipment={shipment} phones={reveal} onEdit={edit} />
+          <OperationsPanel shipment={shipment} />
           <DeliveryProofPanel number={shipment.number} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4.5">
           <ShipmentAmountsPanel number={shipment.number} />
           <ShipmentChangesPanel number={shipment.number} />
-          <OperationsPanel shipment={shipment} />
-          <MoneyPanel shipment={shipment} />
-          <ShipmentPickupChecks number={shipment.number} />
           <ShipmentCases number={shipment.number} />
+          <ShipmentPickupChecks number={shipment.number} />
+          <ShipmentEvents events={shipment.events} />
         </div>
       </div>
       {editing && (

@@ -14,7 +14,7 @@ export function OperationsPanel({ shipment }: { shipment: Shipment }) {
   return (
     <Panel>
       <PanelTitle>المسموح لك الآن</PanelTitle>
-      <div className="flex flex-col gap-3 p-5">
+      <div className="flex flex-wrap gap-2.5 px-5 pb-5 *:flex-1 *:basis-40 [&>button]:whitespace-normal">
         {shipment.operations.map((code) => (
           <Button
             key={code}

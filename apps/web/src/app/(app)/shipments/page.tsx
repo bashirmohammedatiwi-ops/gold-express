@@ -1,25 +1,28 @@
 "use client";
 
-import { can, STATUS_LABELS } from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { Plus, X } from "lucide-react";
+import { can, STATUS_LABELS, type Status } from "@dahab/shared";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Plus, Printer, X } from "lucide-react";
 import { useState } from "react";
-import { BranchFilter, LabelOptions } from "@/components/choices";
+import { LabelOptions, NamedOptions } from "@/components/choices";
+import { FiltersButton } from "@/components/filters-button";
 import { Page } from "@/components/page";
 import {
   Button,
   ButtonLink,
-  FilterSelect,
+  CheckLine,
   ListState,
   LoadMore,
   Panel,
+  SelectField,
+  Strip,
   Toggle,
 } from "@/components/ui";
 import { LabelsLink } from "@/features/shipments/labels-link";
 import { ShipmentTable } from "@/features/shipments/shipment-table";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
-import { shipmentsQuery, useMe } from "@/lib/queries";
+import { branchesQuery, shipmentsQuery, useMe } from "@/lib/queries";
 
 /** فلاتر تأتي من روابط الشاشات الأخرى، ولا قائمة لها هنا، فتظهر كزر يلغيها */
 const FROM_LINKS = {
@@ -30,6 +33,14 @@ const FROM_LINKS = {
   regionId: "في إقليم واحد",
   branchId: "من فرع واحد أو إليه",
 } as const;
+/** تصفية بضغطة واحدة: الفلتر وقيمته واسمه */
+const QUICK = [
+  ["late", "true", "متأخرة"],
+  ["needsArea", "true", "بلا منطقة"],
+  ["direction", "return", "راجعة"],
+  ["offHours", "true", "خارج الدوام"],
+] as const;
+const MOST_LABELS = 100;
 type LinkFilter = keyof typeof FROM_LINKS;
 
 export default function ShipmentsPage() {
@@ -48,12 +59,13 @@ export default function ShipmentsPage() {
     "regionId",
     "branchId",
   );
+  const branches = useQuery(branchesQuery).data ?? [];
   const query = useInfiniteQuery({
     ...shipmentsQuery(filters),
     placeholderData: keepPreviousData,
   });
   const shipments = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
   const select = (numbers: string[], on: boolean) => {
     const next = new Set(selected);
     for (const number of numbers) {
@@ -70,7 +82,7 @@ export default function ShipmentsPage() {
       download={{ name: "shipments", filters, hasPhones: true }}
       actions={
         can(me, "shipments.write") && (
-          <ButtonLink variant="primary" href="/shipments/new">
+          <ButtonLink variant="gold" href="/shipments/new">
             <Plus aria-hidden className="size-4" />
             شحنة جديدة
           </ButtonLink>
@@ -78,44 +90,58 @@ export default function ShipmentsPage() {
       }
     >
       <div className="flex flex-wrap items-center gap-2.5">
-        <FilterSelect
-          label="الحالة"
-          value={filters.status}
-          onChange={(event) => setFilters({ status: event.target.value })}
+        <Strip>
+          <Toggle
+            pressed={!QUICK.some(([key]) => filters[key])}
+            onChange={() => setFilters(Object.fromEntries(QUICK.map(([key]) => [key, ""])))}
+          >
+            الكل
+          </Toggle>
+          {QUICK.map(([key, value, label]) => (
+            <Toggle
+              key={key}
+              pressed={filters[key] === value}
+              onChange={(on) => setFilters({ [key]: on ? value : "" })}
+            >
+              {label}
+            </Toggle>
+          ))}
+        </Strip>
+        <Button
+          variant="secondary"
+          aria-pressed={selected !== null}
+          onClick={() => setSelected(selected ? null : new Set())}
         >
-          <option value="">كل الحالات</option>
-          <LabelOptions labels={STATUS_LABELS} />
-        </FilterSelect>
-        <BranchFilter
-          label="موجودة في فرع"
-          every="في كل الفروع"
-          value={filters.atBranchId}
-          onChange={(atBranchId) => setFilters({ atBranchId })}
-        />
-        <Toggle
-          pressed={filters.late === "true"}
-          onChange={(on) => setFilters({ late: on ? "true" : "" })}
+          <Printer aria-hidden className="size-4.5" />
+          {selected ? "ألغِ التحديد" : "حدد للطباعة"}
+        </Button>
+        <FiltersButton
+          title="أي شحنات؟"
+          empty="الحالة والفرع"
+          chosen={[
+            filters.status && STATUS_LABELS[filters.status as Status],
+            branches.find(({ id }) => String(id) === filters.atBranchId)?.name,
+          ]}
         >
-          متأخرة
-        </Toggle>
-        <Toggle
-          pressed={filters.needsArea === "true"}
-          onChange={(on) => setFilters({ needsArea: on ? "true" : "" })}
-        >
-          بلا منطقة
-        </Toggle>
-        <Toggle
-          pressed={filters.offHours === "true"}
-          onChange={(on) => setFilters({ offHours: on ? "true" : "" })}
-        >
-          خارج الدوام
-        </Toggle>
-        <Toggle
-          pressed={filters.direction === "return"}
-          onChange={(on) => setFilters({ direction: on ? "return" : "" })}
-        >
-          راجعة
-        </Toggle>
+          <SelectField
+            label="الحالة"
+            value={filters.status}
+            onChange={(event) => setFilters({ status: event.target.value })}
+          >
+            <option value="">كل الحالات</option>
+            <LabelOptions labels={STATUS_LABELS} />
+          </SelectField>
+          {branches.length > 1 && (
+            <SelectField
+              label="موجودة في فرع"
+              value={filters.atBranchId}
+              onChange={(event) => setFilters({ atBranchId: event.target.value })}
+            >
+              <option value="">في كل الفروع</option>
+              <NamedOptions items={branches} />
+            </SelectField>
+          )}
+        </FiltersButton>
         {(Object.keys(FROM_LINKS) as LinkFilter[])
           .filter((key) => filters[key])
           .map((key) => (
@@ -127,19 +153,25 @@ export default function ShipmentsPage() {
           ))}
       </div>
       <Panel>
-        {selected.size > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-brand-tint px-4 py-2.5">
-            <p className="font-semibold">المحددة: {formatNumber(selected.size)}</p>
-            <div className="flex gap-2">
-              <Button variant="quiet" onClick={() => setSelected(new Set())}>
-                إلغاء التحديد
-              </Button>
-              {selected.size <= 100 ? (
-                <LabelsLink numbers={[...selected]}>طباعة الملصقات</LabelsLink>
-              ) : (
-                <p className="self-center text-bad">100 ملصق كحد أقصى في المرة</p>
-              )}
-            </div>
+        {selected && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-panel bg-brand-tint px-4 py-2.5">
+            <CheckLine
+              checked={shipments.length > 0 && shipments.every((s) => selected.has(s.number))}
+              onChange={(on) =>
+                select(
+                  shipments.map((s) => s.number),
+                  on,
+                )
+              }
+            >
+              كل المعروض. المحددة: {formatNumber(selected.size)}
+            </CheckLine>
+            {selected.size > MOST_LABELS && (
+              <p className="text-bad">{MOST_LABELS} ملصق كحد أقصى في المرة</p>
+            )}
+            {selected.size > 0 && selected.size <= MOST_LABELS && (
+              <LabelsLink numbers={[...selected]}>طباعة الملصقات</LabelsLink>
+            )}
           </div>
         )}
         {shipments.length > 0 && (

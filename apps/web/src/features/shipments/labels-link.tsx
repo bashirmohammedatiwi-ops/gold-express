@@ -13,7 +13,7 @@ export function LabelsLink({
   numbers: readonly string[];
   /** شحنات دخلت، أو قطع ليلة النقل قبل أن تدخل */
   source?: "labels" | "opening-labels";
-  variant?: "primary" | "gold";
+  variant?: "primary" | "secondary" | "gold";
   onOpen?: () => void;
   children: ReactNode;
 }) {

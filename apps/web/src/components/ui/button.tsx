@@ -100,16 +100,21 @@ export function Toggle({
       aria-pressed={pressed}
       onClick={() => onChange(!pressed)}
       className={clsx(
-        "h-11 rounded-control border px-3.5 font-semibold whitespace-nowrap",
-        pressed
-          ? "border-brand bg-brand-tint text-link"
-          : "border-control-line bg-panel hover:bg-sand",
+        "h-11 shrink-0 rounded-control px-3.5 font-semibold whitespace-nowrap",
+        pressed ? "bg-brand text-white" : "bg-sand hover:bg-brand-tint",
       )}
     >
       {children}
     </button>
   );
 }
+
+/** خيارات فلتر في سطر واحد. على الهاتف يُسحب جانباً، فلا يأخذ ثلاثة أسطر */
+export const Strip = ({ children }: { children: ReactNode }) => (
+  <div className="flex gap-2 max-md:-mx-4 max-md:basis-[calc(100%+2rem)] max-md:overflow-x-auto max-md:px-4 max-md:py-1 md:flex-wrap">
+    {children}
+  </div>
+);
 
 export const textLink =
   "font-semibold text-link underline decoration-transparent underline-offset-4 hover:decoration-current";

@@ -1,77 +1,72 @@
 import {
   FAILURE_REASONS,
   FINAL_STATUSES,
+  GOVERNORATES,
   LATE_HOURS,
   type ShipmentSummary,
-  shipmentHolder,
 } from "@dahab/shared";
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { Table, textLink } from "@/components/ui";
+import { Table } from "@/components/ui";
 import { amountText, formatDate, formatMoment, formatNumber } from "@/lib/format";
 import { JourneyMini, StatusBadge } from "./journey";
+import { holderText } from "./turn-of";
 
-/** قائمة الشحنات، مع تحديد أكثر من واحدة لطباعة ملصقاتها */
+/** قائمة الشحنات. حين يُختار «حدد للطباعة» يظهر مربع أمام كل واحدة */
 export function ShipmentTable({
   shipments,
   selected,
   onSelect,
 }: {
   shipments: ShipmentSummary[];
-  selected: ReadonlySet<string>;
+  /** null: لا تحديد الآن */
+  selected: ReadonlySet<string> | null;
   onSelect: (numbers: string[], on: boolean) => void;
 }) {
-  const shown = shipments.map((s) => s.number);
-  const allSelected = shown.every((number) => selected.has(number));
   return (
-    <Table
-      head={[
-        <input
-          key="all"
-          type="checkbox"
-          aria-label="تحديد كل المعروض"
-          checked={allSelected}
-          onChange={(event) => onSelect(shown, event.target.checked)}
-          className="size-5 accent-brand"
-        />,
-        "الشحنة",
-        "المسار",
-        "أين وصلت",
-        "بعهدة",
-        "المبلغ (د.ع)",
-        "ملاحظة",
-      ]}
-    >
+    <Table head={["الزبون", "التاجر", "إلى", "أين وصلت", "الآن", "المبلغ (د.ع)"]}>
       {shipments.map((s) => (
-        <tr key={s.number}>
+        <tr key={s.number} className="relative hover:bg-sand/60">
           <td>
-            <input
-              type="checkbox"
-              aria-label={`تحديد ${s.number}`}
-              checked={selected.has(s.number)}
-              onChange={(event) => onSelect([s.number], event.target.checked)}
-              className="size-5 accent-brand"
-            />
+            <span className="flex items-center gap-3">
+              {selected && (
+                <input
+                  type="checkbox"
+                  aria-label={`تحديد ${s.number}`}
+                  checked={selected.has(s.number)}
+                  onChange={(event) => onSelect([s.number], event.target.checked)}
+                  className="relative z-10 size-6 shrink-0 accent-brand"
+                />
+              )}
+              {/* الصف كله يفتحها */}
+              <Link
+                href={`/shipments/${s.number}`}
+                className="min-w-0 after:absolute after:inset-0"
+              >
+                <b className="block font-semibold">{s.recipientName ?? "بلا اسم"}</b>
+                <bdi dir="ltr" className="text-xs text-muted tabular-nums">
+                  {s.number}
+                </bdi>
+              </Link>
+            </span>
           </td>
-          <td className="whitespace-nowrap">
-            <Link href={`/shipments/${s.number}`} dir="ltr" className={`${textLink} tabular-nums`}>
-              {s.number}
-            </Link>
-            <span className="block text-xs text-muted">{s.storeName ?? s.merchantName}</span>
-          </td>
-          <td className="whitespace-nowrap">
-            <Route shipment={s} />
+          <td>{s.storeName ?? s.merchantName}</td>
+          <td>
+            <Destination shipment={s} />
           </td>
           <td>
             <JourneyMini shipment={s} />
-            <span className="mt-1.5 block">
+          </td>
+          <td className="max-md:basis-full">
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
               <StatusBadge status={s.status} direction={s.direction} />
+              {holderText(s)}
+            </span>
+            <span className="block text-xs text-muted">
+              <Remark shipment={s} />
             </span>
           </td>
-          <td>{shipmentHolder(s)}</td>
-          <td className="font-semibold tabular-nums">{amountText(s.codAmount)}</td>
-          <td className="text-muted">
-            <Remark shipment={s} />
+          <td data-beside className="font-semibold tabular-nums">
+            {amountText(s.codAmount)}
           </td>
         </tr>
       ))}
@@ -79,15 +74,13 @@ export function ShipmentTable({
   );
 }
 
-function Route({ shipment }: { shipment: ShipmentSummary }) {
+function Destination({ shipment: s }: { shipment: ShipmentSummary }) {
   return (
     <>
-      <span className="flex items-center gap-2">
-        {shipment.originBranchName}
-        <ArrowLeft aria-label="إلى" className="size-4 text-muted" />
-        {shipment.destinationBranchName ?? <span className="text-bad">بلا منطقة</span>}
-      </span>
-      {shipment.areaName && <span className="block text-xs text-muted">{shipment.areaName}</span>}
+      {GOVERNORATES[s.governorate]}، {s.areaName ?? <span className="text-bad">بلا منطقة</span>}
+      {s.originBranchName !== s.destinationBranchName && (
+        <span className="text-xs text-muted md:block"> من {s.originBranchName}</span>
+      )}
     </>
   );
 }

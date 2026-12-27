@@ -22,17 +22,18 @@ export function Ticket({
       )}
     >
       {children && <div className="px-4.5">{children}</div>}
-      {children && stub && <Tear />}
+      {children && stub && <Tear isOnBlue={isOnBlue} />}
       {stub && <div className="px-4.5">{stub}</div>}
     </section>
   );
 }
 
 const HOLE = "absolute size-6.5 rounded-full bg-(--behind)";
-const Tear = () => (
-  <div aria-hidden className="relative flex h-6.5 items-center overflow-hidden">
-    <span className={clsx(HOLE, "-start-3.25")} />
+/** على الأبيض يلتف حد البطاقة حول الثقبين */
+const Tear = ({ isOnBlue }: { isOnBlue: boolean }) => (
+  <div aria-hidden className="relative -mx-px flex h-6.5 items-center overflow-hidden">
+    <span className={clsx(HOLE, "-start-3.25", !isOnBlue && "border border-line")} />
     <span className="mx-5 flex-1 border-t-[2.5px] border-dotted border-control-line/65" />
-    <span className={clsx(HOLE, "-end-3.25")} />
+    <span className={clsx(HOLE, "-end-3.25", !isOnBlue && "border border-line")} />
   </div>
 );

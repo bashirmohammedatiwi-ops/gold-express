@@ -4,7 +4,7 @@ import {
   shipmentChanges,
   shipmentEventLabel,
 } from "@dahab/shared";
-import { Panel, PanelTitle, textLink } from "@/components/ui";
+import { Dot, Panel, PanelTitle, textLink } from "@/components/ui";
 import { formatMoment } from "@/lib/format";
 import { mapOf } from "@/lib/map";
 
@@ -13,10 +13,11 @@ export function ShipmentEvents({ events }: { events: ShipmentEvent[] }) {
   return (
     <Panel>
       <PanelTitle>ما حدث للشحنة</PanelTitle>
-      <ol className="divide-y divide-line">
-        {events.toReversed().map((event) => (
-          <li key={event.id} className="flex flex-wrap justify-between gap-x-6 gap-y-1 px-5 py-3.5">
-            <div className="min-w-0">
+      <ol className="mx-5 divide-y divide-line pb-2">
+        {events.toReversed().map((event, index) => (
+          <li key={event.id} className="flex items-center gap-3.5 py-3">
+            <Dot tone={index === 0 ? "warn" : "brand"} />
+            <div className="min-w-0 flex-1">
               <p className="font-semibold">
                 {shipmentEventLabel(event)}
                 {event.reason && `: ${FAILURE_REASONS[event.reason]}`}
@@ -32,7 +33,7 @@ export function ShipmentEvents({ events }: { events: ShipmentEvent[] }) {
               )}
               <Changes details={event.details} />
             </div>
-            <time dateTime={event.at} className="text-xs text-muted">
+            <time dateTime={event.at} className="shrink-0 font-semibold tabular-nums">
               {formatMoment(event.at)}
             </time>
           </li>

@@ -3,16 +3,29 @@
 import { isShipmentNumber, toLatinDigits } from "@dahab/shared";
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { type FocusEvent, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { useSearchText } from "@/lib/filters";
+import { SearchResults } from "./search-results";
 
-/** حقل البحث الواحد في رأس كل شاشة. رقم الشحنة الكامل يفتحها، وغيره يفتح القائمة. يُفتح بمفتاح / */
+/** أقل منها يطابق نصف الشحنات */
+const ENOUGH = 3;
+
+/**
+ * حقل البحث الواحد في رأس كل شاشة. تظهر أول النتائج تحته أثناء الكتابة.
+ * Enter: رقم الشحنة الكامل يفتحها، وغيره يفتح القائمة. يُفتح بمفتاح /
+ */
 export function ShipmentSearch() {
   const router = useRouter();
   const isInList = usePathname() === "/shipments";
   const searched = useSearchParams().get("q") ?? "";
   const value = isInList ? searched : "";
   const input = useRef<HTMLInputElement>(null);
+  const typed = useSearchText();
+  const [isOpen, setOpen] = useState(false);
+  const leave = ({ currentTarget, relatedTarget }: FocusEvent<HTMLElement>) => {
+    if (!currentTarget.contains(relatedTarget)) setOpen(false);
+  };
 
   useEffect(() => {
     const focus = (event: KeyboardEvent) => {
@@ -35,15 +48,20 @@ export function ShipmentSearch() {
   }
 
   return (
-    <search className="max-lg:order-last max-lg:w-full lg:min-w-0 lg:max-w-96 lg:grow-9 lg:basis-52">
+    <search
+      onBlur={leave}
+      onKeyDown={({ key }) => key === "Escape" && setOpen(false)}
+      className="relative max-lg:order-last max-lg:w-full lg:min-w-0 lg:max-w-96 lg:grow-9 lg:basis-52"
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          setOpen(false);
           const text = String(new FormData(event.currentTarget).get("q")).trim();
           const number = toLatinDigits(text).replace(/[\s-]/g, "");
           void open(text, number);
         }}
-        className="flex h-11 w-full items-center gap-2.5 rounded-control border border-white/30 bg-brand-deep px-3.5 text-on-brand-muted focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-gold"
+        className="flex h-11 w-full items-center gap-2.5 rounded-control bg-brand-deep px-3.5 text-on-brand-muted focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-gold"
       >
         <Search aria-hidden className="size-4.5 shrink-0" />
         <input
@@ -52,6 +70,12 @@ export function ShipmentSearch() {
           name="q"
           type="search"
           defaultValue={value}
+          autoComplete="off"
+          onFocus={() => setOpen(true)}
+          onChange={(event) => {
+            typed.setText(event.target.value);
+            setOpen(true);
+          }}
           aria-label="البحث عن شحنة"
           placeholder="رقم شحنة، وصل، هاتف، أو اسم تاجر"
           className="h-full min-w-0 flex-1 bg-transparent text-white placeholder:text-on-brand-muted focus-visible:outline-none"
@@ -60,6 +84,7 @@ export function ShipmentSearch() {
           /
         </kbd>
       </form>
+      {isOpen && typed.settled.length >= ENOUGH && <SearchResults text={typed.settled} />}
     </search>
   );
 }
