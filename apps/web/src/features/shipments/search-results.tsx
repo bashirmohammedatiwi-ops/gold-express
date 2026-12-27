@@ -2,21 +2,24 @@
 
 import {
   BETWEEN_BRANCHES,
+  can,
   GOVERNORATES,
   JOURNEY_STEPS,
   type ShipmentSummary,
   STATUS_LABELS,
 } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { ChevronLeft, Store } from "lucide-react";
 import Link from "next/link";
 import { StepsLine } from "@/components/steps-line";
-import { Dot, type DotTone, Ticket, textLink } from "@/components/ui";
+import { Dot, type DotTone, ListState, Ticket, textLink } from "@/components/ui";
 import { amountText } from "@/lib/format";
-import { shipmentsQuery } from "@/lib/queries";
+import { merchantsQuery, shipmentsQuery, useMe } from "@/lib/queries";
 import { marksOf } from "./journey";
 import { holderText, turnOf } from "./turn-of";
 
 const SHOWN = 5;
+const MERCHANTS = 2;
 const TONES: Partial<Record<ShipmentSummary["status"], DotTone>> = {
   delivered: "good",
   partially_delivered: "good",
@@ -28,21 +31,42 @@ const TONES: Partial<Record<ShipmentSummary["status"], DotTone>> = {
 
 /** أول ما وُجد تحت خانة البحث وأنت تكتب. الأولى وصل كامل، فأكثر الأسئلة تُجاب بلا فتح شيء */
 export function SearchResults({ text }: { text: string }) {
-  const { data } = useInfiniteQuery(shipmentsQuery({ q: text }));
-  const items = data?.pages[0]?.items;
+  const mayOpen = can(useMe(), "merchants.read");
+  const isName = !/\d/.test(text);
+  const merchants = useInfiniteQuery({
+    ...merchantsQuery({ q: text }),
+    enabled: mayOpen && isName,
+  }).data?.pages[0]?.items.slice(0, MERCHANTS);
+  const query = useInfiniteQuery(shipmentsQuery({ q: text }));
+  const items = query.data?.pages[0]?.items;
   const [first, ...others] = items?.slice(0, SHOWN) ?? [];
   return (
     <section
       aria-label="أول النتائج"
       className="absolute inset-x-0 top-full z-20 mt-2 max-h-[70dvh] overflow-y-auto rounded-panel border border-line on-panel p-3.5 shadow-ticket lg:start-auto lg:w-[30rem]"
     >
-      <p role="status" className={first ? "sr-only" : "p-3 text-muted"}>
-        {!items
-          ? "نبحث…"
-          : first
-            ? `وُجدت ${items.length}`
-            : "لا شحنة بهذا. اكتب الرقم أو الهاتف كاملاً"}
+      <p role="status" className="sr-only">
+        {items && `وُجدت ${items.length}`}
       </p>
+      <ListState
+        query={query}
+        empty={items?.length === 0}
+        emptyText="لا شحنة بهذا. اكتب الرقم أو الهاتف كاملاً"
+      />
+      {merchants?.map(({ id, name, branchName }) => (
+        <Link
+          key={id}
+          href={`/merchants/${id}`}
+          className="mb-2.5 flex min-h-14 items-center gap-3 rounded-control bg-sand px-3.5 hover:bg-brand-tint"
+        >
+          <Store aria-hidden className="size-5 text-link" />
+          <span className="min-w-0 flex-1">
+            <b className="block font-semibold">{name}</b>
+            <span className="block text-xs text-muted">تاجر، {branchName}</span>
+          </span>
+          <ChevronLeft aria-hidden className="size-5 text-muted" />
+        </Link>
+      ))}
       {first && <First shipment={first} />}
       {others.length > 0 && (
         <ul className="divide-y divide-line px-2 pt-1.5">
@@ -53,7 +77,7 @@ export function SearchResults({ text }: { text: string }) {
                 <span className="min-w-0 flex-1">
                   <b className="block font-semibold">{nameOf(shipment)}</b>
                   <span className="block text-xs text-muted">
-                    {shipment.storeName ?? shipment.merchantName}، {STATUS_LABELS[shipment.status]}
+                    {sellerOf(shipment)}، {STATUS_LABELS[shipment.status]}
                   </span>
                 </span>
                 <b className="tabular-nums">{amountText(shipment.codAmount)}</b>
@@ -74,6 +98,10 @@ export function SearchResults({ text }: { text: string }) {
   );
 }
 
+/** التاجر ومتجره معاً، فقد يكون الاسم الذي كُتب لأحدهما */
+const sellerOf = ({ merchantName, storeName }: ShipmentSummary) =>
+  storeName && storeName !== merchantName ? `${merchantName}، ${storeName}` : merchantName;
+
 const nameOf = ({ recipientName, governorate }: ShipmentSummary) =>
   `${recipientName ?? "بلا اسم"}، ${GOVERNORATES[governorate]}`;
 
@@ -84,7 +112,7 @@ function First({ shipment }: { shipment: ShipmentSummary }) {
       stub={
         <p className="flex items-center justify-between gap-3 text-muted">
           <span>
-            {shipment.storeName ?? shipment.merchantName}، <bdi dir="ltr">{shipment.number}</bdi>
+            {sellerOf(shipment)}، <bdi dir="ltr">{shipment.number}</bdi>
           </span>
           <Link href={`/shipments/${shipment.number}`} className={textLink}>
             افتحها
