@@ -96,6 +96,10 @@ describe("التصوير", () => {
     await pickedUp(number);
     expect((await shoot(packing, number)).json()).toMatchObject({ code: "already_picked_up" });
     expect(await shown(owner, number)).toMatchObject({ photos: [{ id }], mayPhoto: false });
+
+    const dropped = await create();
+    await owner.must("POST", `shipments/${dropped}/cancel`);
+    expect((await shoot(packing, dropped)).body).toContain("أُلغيت هذه الشحنة");
   });
 
   test("صورة شحنة لا تصلح لشحنة أخرى", async () => {

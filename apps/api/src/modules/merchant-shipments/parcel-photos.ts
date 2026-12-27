@@ -21,6 +21,8 @@ export async function parcelPhotosOf(tx: Tx, shipmentId: number): Promise<Photo[
   return rows.map(photoOf);
 }
 
+const isCancelled = eq(shipments.status, "cancelled");
+
 /** بعد أن نستلمها لا تُضاف صورة، فلا تثبت كيف سُلّمت */
 export function ofParcel(member: Member, number: string): PhotoPurpose {
   const lock = async (tx: Tx): Promise<number> => {
@@ -32,6 +34,9 @@ export function ofParcel(member: Member, number: string): PhotoPurpose {
       .for(SHIPMENT_LOCK);
     if (row?.status === "new") return row.id;
     if ((await tx.$count(shipments, mine)) === 0) throw notFound("الشحنة");
+    if (row === undefined && (await tx.$count(shipments, and(mine, isCancelled))) > 0) {
+      throw new AppError(409, "already_final", "أُلغيت هذه الشحنة، فلا تُضاف إليها صورة");
+    }
     throw new AppError(409, "already_picked_up", "استلمنا هذه الشحنة، فلا تُضاف إليها صورة");
   };
   const assertFew = async (tx: Tx, shipmentId: number) => {
