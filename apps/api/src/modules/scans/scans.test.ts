@@ -145,6 +145,34 @@ describe("المسحة", () => {
     expect((await w.scan(najafStore, id, "12345")).scan).toMatchObject({ ok: true, code: moved });
   });
 
+  test("فرع يعمل بنظامين: وصل يشبه ملصقاً قديماً لا يحرك شيئاً قبل أن يؤكد الاسم", async () => {
+    const number = await w.create({ reference: "8842" });
+    const id = await w.openSession(najafStore, "receive", {}, w.najaf);
+    const setStage = (stage: string) =>
+      w.owner.query("update branches set stage = $2 where id = $1", [w.najaf.id, stage]);
+    const statusOf = async () =>
+      (await w.owner.query("select status from shipments where number = $1", [number])).rows[0]
+        .status;
+    for (const stage of ["alongside", "handover"]) {
+      await setStage(stage);
+      const { scan, choices } = await w.scan(najafStore, id, "8842");
+      expect(scan).toMatchObject({ ok: false, reason: "is_it_this" });
+      expect(choices).toEqual([
+        expect.objectContaining({ code: `=${number}`, recipientName: "أم حسين" }),
+      ]);
+    }
+    expect(await statusOf()).toBe("new");
+    const picked = await w.scan(najafStore, id, `=${number}`);
+    expect(picked.scan).toMatchObject({ ok: true, code: number });
+
+    // ملصقنا لا يُسأل عنه، ولا الوصل بعد أن ينتهي القديم
+    const labelled = await w.create();
+    expect((await w.scan(najafStore, id, labelled)).scan.ok).toBe(true);
+    await setStage("working");
+    await w.create({ reference: "8843" });
+    expect((await w.scan(najafStore, id, "8843")).scan.ok).toBe(true);
+  });
+
   test("رقمنا لشحنة فرع آخر وله توأم قديم هنا: يعرف الفرع، ولا يعرف صاحبها", async () => {
     const [away, twin] = [await w.stored(), await w.create()];
     await w.owner.query("update shipments set old_number = $2 where number = $1", [twin, away]);

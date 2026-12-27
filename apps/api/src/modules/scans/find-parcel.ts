@@ -1,6 +1,6 @@
 /** الشحنة التي أمام الماسح: من رقمنا، أو رقمها في النظام القديم، أو رقم وصل التاجر */
-import { OUR_NUMBER, type ParcelChoice, SCAN_REFUSALS } from "@dahab/shared";
-import { and, asc, eq, ne, notInArray, or, type SQL } from "drizzle-orm";
+import { OUR_NUMBER, type ParcelChoice, SCAN_REFUSALS, usesOldSystem } from "@dahab/shared";
+import { and, asc, eq, inArray, ne, notInArray, or, type SQL } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { branches, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -92,6 +92,28 @@ const ofAnotherBranch = ({ branchName, status }: Elsewhere) =>
       : `شحنة ${branchName}، ولا تخص هذا الفرع`,
   );
 
+function asking(code: "choose_parcel" | "is_it_this", choices: ParcelChoice[]): AppError {
+  const error = refuse(code);
+  error.choices = choices;
+  return error;
+}
+
+const isOnLabel = ({ number, oldNumber }: ShipmentRow, code: string) =>
+  code.startsWith(OUR_NUMBER) || number === code || oldNumber === code;
+
+/**
+ * في فرع يعمل بنظامين تُمسح أيضاً ملصقات النظام القديم، وقد يساوي رقم أحدها وصل تاجر عندنا.
+ * فلا تتحرك شحنة بوصلها وحده قبل أن يقول من يمسحها إن الاسم هو الذي أمامه.
+ */
+const hasOldSystem = (tx: Tx, actor: Actor, { currentBranchId }: ShipmentRow): Promise<boolean> =>
+  elevated(tx, async () => {
+    const ends = await tx
+      .select({ stage: branches.stage })
+      .from(branches)
+      .where(inArray(branches.id, [currentBranchId, actor.branchId ?? currentBranchId]));
+    return ends.some(({ stage }) => usesOldSystem(stage));
+  });
+
 export async function findParcel(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow> {
   const matching = await inScope(tx, actor, code);
   const mine = new Map<number, ShipmentRow>();
@@ -107,12 +129,12 @@ export async function findParcel(tx: Tx, actor: Actor, code: string): Promise<Sh
   );
   const choices = [...[...mine.values()].map(known), ...others.map(strange)];
   if (choices.length > MOST_CHOICES) throw refuse("many_matches");
-  if (choices.length > 1) {
-    const error = refuse("choose_parcel");
-    error.choices = choices;
-    throw error;
-  }
+  if (choices.length > 1) throw asking("choose_parcel", choices);
   const [found] = mine.values();
-  if (found) return found;
+  if (found) {
+    const isLabelled = matching.some((row) => isOnLabel(row, code));
+    if (!isLabelled && (await hasOldSystem(tx, actor, found))) throw asking("is_it_this", choices);
+    return found;
+  }
   throw others[0] ? ofAnotherBranch(others[0]) : refuse("unknown_code");
 }

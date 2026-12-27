@@ -30,7 +30,7 @@ test("التاجر يجلب شحنته، فيُدخلها المخزن بالم�
   await expect(page.getByText("امسح أول شحنة")).toBeVisible();
 
   await scan(page, "999999");
-  await expect(page.getByRole("status")).toContainText("لا توجد شحنة بهذا الرقم");
+  await expect(page.getByRole("status")).toContainText("ليست من شحنات هذا النظام");
   await shot(page, "scan-refused");
   await scan(page, number);
   await shot(page, "scan-accepted");

@@ -71,9 +71,15 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
       ? null
       : showSheet<String>(
           context,
-          title: 'أيها أمامك؟',
+          title: problem.choices.length == 1 ? 'هل هذه هي التي أمامك؟' : 'أيها أمامك؟',
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // فرع يعمل بنظامين، وقد يكون ما مسحه ملصقاً قديماً
+              if (problem.choices.length == 1)
+                const Text(
+                  'مسحت رقم وصل، وليس ملصقنا. إذا اختلف الاسم فأغلق هذه: ليست من شحناتنا.',
+                ),
               for (final ParcelChoice(:code, :number, :recipientName, :merchantName, :branchName)
                   in problem.choices)
                 LineRow(

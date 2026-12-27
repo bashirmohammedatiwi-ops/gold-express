@@ -32,9 +32,10 @@ export const SCAN_KIND_LABELS: Record<ScanKind, string> = {
 };
 /** أسباب رفض المسحة، غير ما ترفضه قواعد الشحنة نفسها */
 export const SCAN_REFUSALS = {
-  unknown_code: "لا توجد شحنة بهذا الرقم",
+  unknown_code: "هذه ليست من شحنات هذا النظام",
   many_matches: "الرقم لأكثر من شحنة. امسح ملصقنا",
   choose_parcel: "الرقم لأكثر من شحنة. أيها أمامك؟",
+  is_it_this: "هذا رقم وصل، وليس ملصقنا. هل هذه هي التي أمامك؟",
   already_scanned: "مُسحت قبل قليل",
   not_on_trip: "ليست من شحنات هذه الرحلة",
   other_courier: "بعهدة مندوب آخر",
