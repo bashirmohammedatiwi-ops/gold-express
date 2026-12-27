@@ -39,9 +39,8 @@ class _ProofCardState extends ConsumerState<ProofCard> with Submitting {
   /// يُفحص وحده عندما يكتمل. وإذا صح عاد إلى أول الوصل: لمن، وكم يأخذ
   Future<void> _check() async {
     final scroll = Scrollable.of(context).position;
-    if (await submit(() => _proofing.check(_code.text)) && scroll.hasPixels) {
-      await scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
-    }
+    if (!await submit(() => _proofing.check(_code.text))) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => scroll.jumpTo(0));
   }
 
   /// البطاقة تطول بحقل الرمز، والحقل هو ما يريده الآن

@@ -229,7 +229,8 @@ test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويصو
   const ready = await readyAt(courier, id);
   for (const { number, recipientName } of ready.slice(0, 2)) {
     await courier.seesLabel(number);
-    await courier.sees(new RegExp(`^${recipientName}، `));
+    const scanned = courier.page.getByRole("group", { name: new RegExp(`^${recipientName}، `) });
+    await expect(scanned.getByRole("button", { name: "تغليف ضعيف؟" })).toBeVisible();
     taken.push(number);
   }
   await courier.shot("courier-pickup-count");

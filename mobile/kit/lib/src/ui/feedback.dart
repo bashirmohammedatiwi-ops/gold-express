@@ -32,9 +32,12 @@ class Dot extends StatelessWidget {
 }
 
 class Notice extends StatelessWidget {
-  const Notice(this.text, {super.key, this.tone = Tone.neutral});
+  const Notice(this.text, {super.key, this.tone = Tone.neutral, this.action});
   final String text;
   final Tone tone;
+
+  /// ما يُفعل بما قيل، في سطره نفسه
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +55,15 @@ class Notice extends StatelessWidget {
         decoration: BoxDecoration(color: fill, borderRadius: context.shape.control),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Text(text, style: Texts.body.copyWith(color: color)),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(text, style: Texts.body.copyWith(color: color)),
+              ),
+              if (action case final action?)
+                Ground(isBlue: tone == Tone.neutral && Ground.of(context).isBlue, child: action),
+            ],
+          ),
         ),
       ),
     );

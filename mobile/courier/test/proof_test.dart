@@ -114,6 +114,7 @@ void main() {
     await type(tester, '1234');
     expect(find.text('قيمتها عالية، فلا تُسلَّم بلا رمز الزبون'), findsNothing);
     expect(find.text('الرمز صحيح'), findsOneWidget);
+    expect(tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels, 0);
     await slide(tester, 'استلمت 1,200,000');
     await passUndoTime(tester);
     expect(phone.results.single['collected'], 1200000);

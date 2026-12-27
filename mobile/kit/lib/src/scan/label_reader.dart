@@ -10,6 +10,7 @@ import '../api.dart';
 import '../ui/button.dart';
 import '../ui/feedback.dart';
 import '../ui/field.dart';
+import '../ui/screen.dart';
 import '../ui/sheet.dart';
 import '../ui/theme.dart';
 import 'camera.dart';
@@ -17,8 +18,17 @@ import 'choose_parcel.dart';
 
 /// الكاميرا تقرأ الملصقات واحداً بعد آخر، والجواب تحتها
 class LabelReader extends ConsumerStatefulWidget {
-  const LabelReader({super.key, required this.hint, required this.onRead, this.mayWrite = false});
+  const LabelReader({
+    super.key,
+    required this.hint,
+    required this.onRead,
+    this.mayWrite = false,
+    this.onAccepted,
+  });
   final String hint;
+
+  /// ما يُفعل بالتي قُبلت الآن، في سطر جوابها
+  final Widget? onAccepted;
 
   /// رقم مكتوب لا يثبت أنها أمامه. يُقبل حيث يزيد عهدته، لا حيث ينقصها
   final bool mayWrite;
@@ -91,9 +101,9 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     return true;
   }
 
-  /// ثلث الشاشة، ليبقى ما فوقها وما تحتها ظاهراً في الهاتف القصير
+  /// ثلث الشاشة، وأقل منه في الهاتف القصير، ليبقى ما فوقها وجوابها تحتها ظاهرين
   static double _heightIn(BuildContext context) =>
-      (MediaQuery.sizeOf(context).height * 0.36).clamp(210, 320);
+      isShortPhone(context) ? 190 : (MediaQuery.sizeOf(context).height * 0.36).clamp(210, 320);
 
   @override
   Widget build(BuildContext context) => Column(
@@ -120,7 +130,11 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
       if (_answer != null || !_isStopped)
         Semantics(
           liveRegion: true,
-          child: Notice(_answer?.text ?? widget.hint, tone: _answer?.tone ?? Tone.neutral),
+          child: Notice(
+            _answer?.text ?? widget.hint,
+            tone: _answer?.tone ?? Tone.neutral,
+            action: _answer?.tone == Tone.good ? widget.onAccepted : null,
+          ),
         ),
       if (widget.mayWrite && _isStopped)
         AppButton('اكتب رقم الشحنة', icon: LucideIcons.keyboard, onPressed: _write),
