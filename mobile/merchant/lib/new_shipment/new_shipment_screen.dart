@@ -44,7 +44,8 @@ class _NewShipment extends ConsumerStatefulWidget {
 }
 
 class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
-  /// المتجر يبقى لما بعدها، فمن يُدخل شحنات متجر واحد لا يختاره كل مرة
+  /// ما اختاره بيده للشحنات التالية. الشحنة التي على الشاشة متجرها في نموذجها وحده.
+  /// فمن يُدخل شحنات متجر واحد لا يختاره كل مرة
   late int? _storeId = switch (widget.now.stores) {
     [final only] => only.id,
     _ => null,
@@ -86,7 +87,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     _tabs?.hideBar(isHidden: step != _Step.phone);
   }
 
-  bool get _asksStore => widget.now.stores.length > 1 && _storeId == null;
+  bool get _asksStore => widget.now.stores.length > 1 && _form.storeId == null;
 
   void _phoneTyped() {
     _form.dropOldCustomer();

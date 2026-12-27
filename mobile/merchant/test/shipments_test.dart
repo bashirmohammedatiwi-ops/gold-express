@@ -350,6 +350,30 @@ void main() {
       expect(find.text('الكرادة، أدخلت الآن: 1'), findsOneWidget);
     });
 
+    testWidgets('له متجران وفتح التطبيق من جديد: يصحح المرفوضة في متجرها، بلا سؤال عنه', (
+      tester,
+    ) async {
+      answers['GET /me'] = (_) => me();
+      final server = FakeServer(answers);
+      await open(tester, server);
+      await tester.tap(find.bySemanticsLabel('شحنة جديدة'));
+      await tester.pumpAndSettle();
+      await pasteMessage(tester, 'رسالة');
+      await tap(tester, 'صحيح، التالي');
+      await tap(tester, 'المنصور');
+      await tap(tester, 'احفظ بـ45,000، والتالية');
+      await tester.pumpWidget(const SizedBox());
+      send = (_) => const Refusal(409, 'no_price', 'لا نوصل', {'areaId': 'لا نوصل إليها بعد'});
+      await open(tester, server);
+      await tester.tap(find.bySemanticsLabel('شحنة جديدة'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'مريم حسن');
+      await tap(tester, 'صحّحها');
+      send = (_) => shipmentFile();
+      await tap(tester, 'احفظ بـ45,000، والتالية');
+      expect(server.lastTo('POST /shipments')['storeId'], 2);
+    });
+
     testWidgets('عاد الإنترنت والتطبيق قديم: تبقى تنتظر، وتصل بعد التحديث', (tester) async {
       final server = await saveOffline(tester);
       send = (_) => const Refusal(426, 'app_too_old', 'حدّث التطبيق');
