@@ -21,7 +21,7 @@ export function PhoneLink({
       )}
     >
       <Phone aria-hidden className={isIcon ? "size-6" : "size-5"} />
-      {!isIcon && children}
+      <span className={isIcon ? "@min-[13em]:hidden" : ""}>{children}</span>
     </a>
   );
 }

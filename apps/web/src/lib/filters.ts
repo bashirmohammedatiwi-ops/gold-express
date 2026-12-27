@@ -16,10 +16,10 @@ export function useFilters<K extends string>(...keys: K[]) {
   return [filters, setFilters] as const;
 }
 
-/** نص يتغير مع الكتابة، ونسخة منه تصل بعد التوقف حتى لا نرسل طلباً لكل حرف */
-export function useSearchText() {
-  const [text, setText] = useState("");
-  const [settled, setSettled] = useState("");
+/** نص يتغير مع الكتابة، ونسخة منه تصل بعد التوقف حتى لا نرسل طلباً لكل حرف. initial ما جاء في الرابط */
+export function useSearchText(initial = "") {
+  const [text, setText] = useState(initial);
+  const [settled, setSettled] = useState(initial);
   useEffect(() => {
     const timer = setTimeout(() => setSettled(text.trim()), 250);
     return () => clearTimeout(timer);

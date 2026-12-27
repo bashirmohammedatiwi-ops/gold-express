@@ -5,6 +5,7 @@ import {
   can,
   GOVERNORATES,
   JOURNEY_STEPS,
+  type Merchant,
   type ShipmentSummary,
   STATUS_LABELS,
 } from "@dahab/shared";
@@ -36,7 +37,7 @@ export function SearchResults({ text }: { text: string }) {
   const merchants = useInfiniteQuery({
     ...merchantsQuery({ q: text }),
     enabled: mayOpen && isName,
-  }).data?.pages[0]?.items.slice(0, MERCHANTS);
+  }).data?.pages[0]?.items;
   const query = useInfiniteQuery(shipmentsQuery({ q: text }));
   const items = query.data?.pages[0]?.items;
   const [first, ...others] = items?.slice(0, SHOWN) ?? [];
@@ -53,20 +54,29 @@ export function SearchResults({ text }: { text: string }) {
         empty={items?.length === 0}
         emptyText="لا شحنة بهذا. اكتب الرقم أو الهاتف كاملاً"
       />
-      {merchants?.map(({ id, name, branchName }) => (
+      {merchants &&
+        nearest(merchants, items).map(({ id, name, branchName }) => (
+          <Link
+            key={id}
+            href={`/merchants/${id}`}
+            className="mb-2.5 flex min-h-14 items-center gap-3 rounded-control bg-sand px-3.5 hover:bg-brand-tint"
+          >
+            <Store aria-hidden className="size-5 text-link" />
+            <span className="min-w-0 flex-1">
+              <b className="block font-semibold">{name}</b>
+              <span className="block text-xs text-muted">تاجر، {branchName}</span>
+            </span>
+            <ChevronLeft aria-hidden className="size-5 text-muted" />
+          </Link>
+        ))}
+      {merchants && merchants.length > MERCHANTS && (
         <Link
-          key={id}
-          href={`/merchants/${id}`}
-          className="mb-2.5 flex min-h-14 items-center gap-3 rounded-control bg-sand px-3.5 hover:bg-brand-tint"
+          href={`/merchants?q=${encodeURIComponent(text)}`}
+          className={`${textLink} mb-1 flex min-h-11 items-center px-2`}
         >
-          <Store aria-hidden className="size-5 text-link" />
-          <span className="min-w-0 flex-1">
-            <b className="block font-semibold">{name}</b>
-            <span className="block text-xs text-muted">تاجر، {branchName}</span>
-          </span>
-          <ChevronLeft aria-hidden className="size-5 text-muted" />
+          كل التجار بهذا الاسم
         </Link>
-      ))}
+      )}
       {first && <First shipment={first} />}
       {others.length > 0 && (
         <ul className="divide-y divide-line px-2 pt-1.5">
@@ -96,6 +106,14 @@ export function SearchResults({ text }: { text: string }) {
       )}
     </section>
   );
+}
+
+/** من له شحنات في النتائج نفسها أولاً */
+function nearest(merchants: Merchant[], shipments: ShipmentSummary[] = []): Merchant[] {
+  const ofShipments = new Set(shipments.map(({ merchantName }) => merchantName));
+  return merchants
+    .toSorted((a, b) => Number(ofShipments.has(b.name)) - Number(ofShipments.has(a.name)))
+    .slice(0, MERCHANTS);
 }
 
 /** التاجر ومتجره معاً، فقد يكون الاسم الذي كُتب لأحدهما */

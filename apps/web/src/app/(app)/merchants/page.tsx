@@ -3,6 +3,7 @@
 import { can } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
@@ -25,7 +26,7 @@ const STATUS = { "": "الكل", active: "الفعالون", inactive: "المت
 
 export default function MerchantsPage() {
   const me = useMe();
-  const search = useSearchText();
+  const search = useSearchText(useSearchParams().get("q") ?? "");
   const [filters, setFilters] = useFilters("branchId", "status", "pending");
   const query = useInfiniteQuery({
     ...merchantsQuery({ ...filters, q: search.settled }),
