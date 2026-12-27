@@ -2,16 +2,18 @@
 
 import { can, GOVERNORATES } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { FileUp, Plus } from "lucide-react";
 import { useState } from "react";
+import { SetupFileDialog } from "@/components/setup-file-dialog";
 import { Button, FilterSelect, ListState, Notice, Panel, PanelTitle, Table } from "@/components/ui";
 import { DestinationGrid, EditableCell, zoneLabel } from "@/features/prices/destination-grid";
 import { PriceDialog } from "@/features/prices/price-dialog";
+import { PriceFileDate } from "@/features/prices/price-file-date";
 import { PriceListDialog } from "@/features/prices/price-list-dialog";
 import { PriceRequestsPanel } from "@/features/prices/price-requests-panel";
 import { currentFee, type PriceCell, PriceValue, pricesOf } from "@/features/prices/price-value";
 import { useFilters } from "@/lib/filters";
-import { numberOrNull } from "@/lib/form";
+import { numberOrNull, startOfDay } from "@/lib/form";
 import { formatDate, formatNumber } from "@/lib/format";
 import { branchesQuery, priceListsQuery, pricesQuery, useMe } from "@/lib/queries";
 
@@ -23,7 +25,8 @@ export default function PricesPage() {
   const lists = useQuery(priceListsQuery).data ?? [];
   const branches = useQuery(branchesQuery).data ?? [];
   const [editing, setEditing] = useState<PriceCell>();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"list" | "file">();
+  const [day, setDay] = useState("");
 
   const prices = query.data ?? [];
   const title = lists.find((list) => list.id === priceListId)?.name ?? "السعر العام";
@@ -55,10 +58,16 @@ export default function PricesPage() {
                 ))}
               </FilterSelect>
               {canWrite && (
-                <Button variant="secondary" onClick={() => setAdding(true)}>
-                  <Plus aria-hidden className="size-4" />
-                  قائمة جديدة
-                </Button>
+                <>
+                  <Button variant="secondary" onClick={() => setAdding("file")}>
+                    <FileUp aria-hidden className="size-4" />
+                    من Excel
+                  </Button>
+                  <Button variant="secondary" onClick={() => setAdding("list")}>
+                    <Plus aria-hidden className="size-4" />
+                    قائمة جديدة
+                  </Button>
+                </>
               )}
             </div>
           }
@@ -117,11 +126,21 @@ export default function PricesPage() {
           onClose={() => setEditing(undefined)}
         />
       )}
-      {adding && (
+      {adding === "file" && (
+        <SetupFileDialog
+          kind="prices"
+          title={`${title} من Excel`}
+          query={{ priceListId, effectiveFrom: startOfDay(day) }}
+          onClose={() => setAdding(undefined)}
+        >
+          <PriceFileDate value={day} onChange={setDay} />
+        </SetupFileDialog>
+      )}
+      {adding === "list" && (
         <PriceListDialog
-          onClose={() => setAdding(false)}
+          onClose={() => setAdding(undefined)}
           onCreated={(id) => {
-            setAdding(false);
+            setAdding(undefined);
             setFilters({ priceListId: String(id) });
           }}
         />

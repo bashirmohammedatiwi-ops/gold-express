@@ -1,6 +1,8 @@
 /** ملفات الأسعار: قائمة واحدة، وقياس أداء الفروع */
 import {
+  EVERY_BRANCH,
   GOVERNORATES,
+  PRICE_ENDS,
   type Price,
   type PriceRequest,
   priceListQuery,
@@ -14,13 +16,11 @@ import { notFound } from "../../lib/errors.ts";
 import { zoneName } from "../areas/areas.service.ts";
 import type { PricesService } from "./prices.service.ts";
 
-const EVERY_BRANCH = "كل الفروع";
-
 const PRICES: Column<Price>[] = [
   { label: "المحافظة", value: (p) => GOVERNORATES[p.governorate] },
   { label: "الموقع", value: (p) => zoneName(p.isCenter) },
   { label: "من فرع", value: (p) => p.originBranchName ?? EVERY_BRANCH },
-  { label: "الأجرة (د.ع)", kind: "number", width: 14, value: (p) => p.fee ?? "ينتهي السعر" },
+  { label: "الأجرة (د.ع)", kind: "number", width: 14, value: (p) => p.fee ?? PRICE_ENDS },
   { label: "يبدأ من", kind: "moment", value: (p) => p.effectiveFrom },
 ];
 

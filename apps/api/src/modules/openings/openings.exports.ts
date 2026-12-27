@@ -11,6 +11,7 @@ import { z } from "zod";
 import { type Column, type ExportDocument, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import type { App } from "../../http/module.ts";
+import { templateDocument } from "../../lib/tables/setup-file.ts";
 import type { Openings } from "./openings.service.ts";
 
 const ONLY_LABELS = {
@@ -59,16 +60,5 @@ const columnsOf = (kind: OpeningFileKind): Column<OpeningRowShown>[] => [
   { label: "سبب الرفض", width: 40, value: ({ problem }) => problem },
 ];
 
-export function templateOf(kind: OpeningFileKind): ExportDocument {
-  const { note, headers, sample } = openingTemplate(kind);
-  const columns: Column<string[]>[] = headers.map((label, i) => ({
-    label,
-    value: (cells) => cells[i] || null,
-  }));
-  return {
-    title: OPENING_FILE_LABELS[kind],
-    about: [["كيف يُملأ", note]],
-    // المثال في ورقة وحده، فلا يُرفع مع البيانات
-    sheets: [sheet(OPENING_FILE_LABELS[kind], columns, []), sheet("مثال", columns, [sample])],
-  };
-}
+export const templateOf = (kind: OpeningFileKind): ExportDocument =>
+  templateDocument(OPENING_FILE_LABELS[kind], openingTemplate(kind));

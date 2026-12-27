@@ -4,29 +4,20 @@
  */
 import { z } from "zod";
 import { simplify } from "./arabic-text.ts";
-import { amount, optionalText, phoneSchema, text } from "./contracts/fields.ts";
-import { writtenAmount } from "./customer-message.ts";
+import { optionalText, phoneSchema, text } from "./contracts/fields.ts";
 import { normalizeCode } from "./parcel-code.ts";
-import { governorateNamed } from "./written-place.ts";
+import {
+  type Columns,
+  column,
+  money,
+  positive,
+  problem,
+  province,
+  readTable,
+  type TableRow,
+  templateOf,
+} from "./table-columns.ts";
 
-/** خانة لا تُقرأ. سببها يقرؤه من رفع الملف */
-const problem = (ctx: z.RefinementCtx, message: string): never => {
-  ctx.addIssue({ code: "custom", message });
-  return z.NEVER;
-};
-
-const moneyIn = (written: string): number =>
-  written.startsWith("-")
-    ? -writtenAmount(written.slice(1).trim())
-    : writtenAmount(written.replace(/\s*د\.?\s*ع\.?$/, ""));
-const money = z.string().transform((written, ctx) => {
-  if (written === "") return problem(ctx, "فارغ");
-  const value = moneyIn(simplify(written));
-  return Number.isInteger(value) && Math.abs(value) <= 1_000_000_000
-    ? value
-    : problem(ctx, `لم نفهم «${written}»`);
-});
-const positive = money.pipe(amount);
 const count = (least: number) =>
   z.string().transform((written, ctx) => {
     if (written === "") return least;
@@ -48,10 +39,6 @@ const yes = z.string().transform((written, ctx) => {
   if (["", "لا"].includes(written)) return false;
   return written === "نعم" ? true : problem(ctx, "اكتب نعم أو لا");
 });
-const province = z
-  .string()
-  .transform((written, ctx) => governorateNamed(written) ?? problem(ctx, `لا نعرف «${written}»`));
-
 /** أين الشحنة ليلة النقل */
 export type OpeningPlace =
   | { at: "warehouse" }
@@ -72,21 +59,6 @@ const direction = z.string().transform((written, ctx): "forward" | "return" => {
 });
 
 const oldNumber = text(40).transform(normalizeCode);
-
-/** العمود: اسمه في القالب، ومثاله، وكيف يُقرأ */
-const column = <T extends z.ZodType<unknown, string | null>>(
-  label: string,
-  sample: string,
-  reads: T,
-) => ({
-  label,
-  sample,
-  reads,
-});
-type Columns = Record<
-  string,
-  { label: string; sample: string; reads: z.ZodType<unknown, string | null> }
->;
 
 const lineColumns = {
   merchant: column("رقم التاجر القديم", "1042", oldNumber),
@@ -193,59 +165,22 @@ export type OpeningFields = {
 };
 export type OpeningDueFields = OpeningFields["disputes"] & { paper?: string | null };
 
-const columnsOf = (kind: OpeningFileKind) => Object.entries<Columns[string]>(FILES[kind].columns);
 /** لورقة القالب الفارغ ومثاله */
 export const openingTemplate = (kind: OpeningFileKind) => ({
   note: FILES[kind].note,
-  headers: columnsOf(kind).map(([, { label }]) => label),
-  sample: columnsOf(kind).map(([, { sample }]) => sample),
+  ...templateOf(FILES[kind].columns),
 });
 
 /** هاتف الزبون في ملف الشحنات. يُخفى عمن لم يرفع الملف */
-export const OPENING_PHONE_COLUMN = columnsOf("shipments").findIndex(
-  ([field]) => field === "phone",
-);
+export const OPENING_PHONE_COLUMN = Object.keys(FILES.shipments.columns).indexOf("phone");
 
 export const OPENING_LIMITS = { bytes: 5 * 1024 * 1024, rows: 10_000 } as const;
 
-export interface OpeningRow<K extends OpeningFileKind = OpeningFileKind> {
-  /** رقم السطر كما يراه في ملفه */
-  line: number;
-  cells: string[];
-  fields: OpeningFields[K] | null;
-  problem: string | null;
-}
+export type OpeningRow<K extends OpeningFileKind = OpeningFileKind> = TableRow<OpeningFields[K]>;
 
 /** يقرأ الملف كله. يرجع اسم أول عمود ناقص إذا لم يكن على القالب */
-export function readOpeningFile<K extends OpeningFileKind>(
+export const readOpeningFile = <K extends OpeningFileKind>(
   kind: K,
   lines: readonly string[][],
-): { missing: string } | { rows: OpeningRow<K>[] } {
-  const { headers } = openingTemplate(kind);
-  const plain = lines.map((cells) => cells.map((cell) => cell.trim()));
-  const at = plain.findIndex((cells) => headers.filter((h) => cells.includes(h)).length > 1);
-  const written = plain[at] ?? [];
-  const missing = headers.find((header) => !written.includes(header));
-  if (missing) return { missing };
-  const places = headers.map((header) => written.indexOf(header));
-  const rows = plain.flatMap((cells, index) => {
-    if (index <= at || cells.every((cell) => cell === "")) return [];
-    const kept = places.map((column) => cells[column] ?? "");
-    return { line: index + 1, cells: kept, ...readRow(kind, kept) };
-  });
-  return { rows };
-}
-
-function readRow<K extends OpeningFileKind>(
-  kind: K,
-  cells: readonly string[],
-): Pick<OpeningRow<K>, "fields" | "problem"> {
-  const fields: Record<string, unknown> = {};
-  for (const [index, [field, { label, reads }]] of columnsOf(kind).entries()) {
-    const read = reads.safeParse(cells[index] ?? "");
-    if (!read.success)
-      return { fields: null, problem: `${label}: ${read.error.issues[0]?.message}` };
-    fields[field] = read.data;
-  }
-  return { fields: fields as OpeningFields[K], problem: null };
-}
+): { missing: string } | { rows: OpeningRow<K>[] } =>
+  readTable<OpeningFields[K]>(FILES[kind].columns, lines);

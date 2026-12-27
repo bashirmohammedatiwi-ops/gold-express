@@ -2,6 +2,7 @@
 import {
   decisionBody,
   idParam,
+  priceFileQuery,
   priceListBody,
   priceListQuery,
   priceListSchema,
@@ -11,18 +12,25 @@ import {
   priceSchema,
   priceSetBody,
   priceSetSchema,
+  SETUP_FILE_LABELS,
+  SETUP_LIMITS,
+  setupResultSchema,
+  setupTemplate,
   sharesSchema,
   sharesSetBody,
 } from "@dahab/shared";
 import { z } from "zod";
+import { sendFile } from "../../exports/exporter.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { invalidField } from "../../lib/errors.ts";
+import { templateDocument } from "../../lib/tables/setup-file.ts";
 import { priceExports } from "./prices.exports.ts";
 import { PricesService } from "./prices.service.ts";
 
 export const pricesModule: Module = {
   name: "prices",
-  register(app, { db, exporter }) {
+  register(app, { db, exporter, renderer }) {
     const prices = new PricesService(db);
     priceExports(app, exporter, prices);
 
@@ -60,6 +68,29 @@ export const pricesModule: Module = {
         reply
           .status(201)
           .send(await prices.setPrice(actorOf(request), request.body, metaOf(request))),
+    );
+    app.get(
+      "/api/prices/template",
+      { onRequest: allow("prices.write") },
+      async (_request, reply) => {
+        const document = templateDocument(SETUP_FILE_LABELS.prices, setupTemplate("prices"));
+        const { bytes } = await renderer.render(document, "xlsx");
+        return sendFile(reply, { bytes, fileName: "قالب الأسعار.xlsx" });
+      },
+    );
+    app.put(
+      "/api/prices/file",
+      {
+        onRequest: allow("prices.write"),
+        bodyLimit: SETUP_LIMITS.bytes,
+        config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+        schema: { querystring: priceFileQuery, response: { 200: setupResultSchema } },
+      },
+      async (request) => {
+        const { query, body: bytes } = request;
+        if (!Buffer.isBuffer(bytes)) throw invalidField("file", "أرسل ملفاً");
+        return prices.receiveFile(actorOf(request), { ...query, bytes }, metaOf(request));
+      },
     );
     app.get(
       "/api/price-requests",

@@ -4,9 +4,11 @@ import {
   PRICE_NOTICE_DAYS,
   type Price,
   type PriceRequest,
+  type priceFileQuery,
   type priceListQuery,
   type pricePreviewBody,
   type priceSetBody,
+  type SetupResult,
   type sharesSetBody,
 } from "@dahab/shared";
 import { asc, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
@@ -16,9 +18,12 @@ import { feeShares, merchants, priceLists, prices } from "../../db/schema/index.
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { invalidField } from "../../lib/errors.ts";
+import { rehearse } from "../../lib/rehearsal.ts";
 import { branchNameOf } from "../../lib/scope.ts";
+import { SetupFiles } from "../../lib/tables/setup-file.ts";
 import { zoneName } from "../areas/areas.service.ts";
 import { branchName } from "../organization/branches.service.ts";
+import { receivePrices } from "./price-file.ts";
 import { hasNotice, listedFee, lockPriceList } from "./price-notice.ts";
 import {
   decideRequest,
@@ -40,9 +45,11 @@ const startOf = (effectiveFrom: string | null): Date => {
 
 export class PricesService {
   readonly #db: Db;
+  readonly #files: SetupFiles;
 
   constructor(db: Db) {
     this.#db = db;
+    this.#files = new SetupFiles(db);
   }
 
   listPriceLists(actor: Actor) {
@@ -110,17 +117,29 @@ export class PricesService {
 
   /** يسري السعر، أو ينتظر شخصاً ثانياً إذا كان تحت الحد وعلى قائمته تجار */
   setPrice(actor: Actor, input: z.output<typeof priceSetBody>, meta: RequestMeta) {
-    return this.#db.asActor(actor, async (tx) => {
-      const { priceListId, fee } = input;
-      const price = { ...input, effectiveFrom: startOf(input.effectiveFrom) };
-      if (priceListId === null || fee === null) return this.#add(tx, actor, price, meta);
-      await lockPriceList(tx, priceListId);
-      const waits =
-        (await this.#hasMerchants(tx, priceListId)) && (await isBelowFloor(tx, { ...input, fee }));
-      return waits
-        ? requestPrice(tx, actor, { ...price, priceListId, fee }, meta)
-        : this.#add(tx, actor, price, meta);
-    });
+    return this.#db.asActor(actor, (tx) => this.#set(tx, actor, input, meta));
+  }
+
+  receiveFile(
+    actor: Actor,
+    file: { bytes: Buffer } & z.output<typeof priceFileQuery>,
+    meta: RequestMeta,
+  ): Promise<SetupResult> {
+    return receivePrices(this.#files, actor, file, (tx, price) =>
+      this.#set(tx, actor, price, meta),
+    );
+  }
+
+  async #set(tx: Tx, actor: Actor, input: z.output<typeof priceSetBody>, meta: RequestMeta) {
+    const { priceListId, fee } = input;
+    const price = { ...input, effectiveFrom: startOf(input.effectiveFrom) };
+    if (priceListId === null || fee === null) return this.#add(tx, actor, price, meta);
+    await lockPriceList(tx, priceListId);
+    const waits =
+      (await this.#hasMerchants(tx, priceListId)) && (await isBelowFloor(tx, { ...input, fee }));
+    return waits
+      ? requestPrice(tx, actor, { ...price, priceListId, fee }, meta)
+      : this.#add(tx, actor, price, meta);
   }
 
   listRequests(actor: Actor): Promise<PriceRequest[]> {
@@ -206,8 +225,6 @@ export class PricesService {
    * نضيف السعر داخل معاملة نلغيها، فتُستعمل قاعدة الاختيار نفسها التي تعمل عند الإنشاء.
    */
   async previewPrice(actor: Actor, input: z.output<typeof pricePreviewBody>) {
-    const rollback = new Error("preview");
-    let answer = { shipments: 0, before: 0, after: 0 };
     const total = async (tx: Tx) => {
       const { rows } = await tx.execute<{ shipments: string; total: string }>(sql`
         select * from fees_to_zone(${input.governorate}, ${input.isCenter},
@@ -215,19 +232,16 @@ export class PricesService {
       const fees = onlyRow(rows);
       return { count: Number(fees.shipments), total: Number(fees.total) };
     };
-    try {
-      await this.#db.asActor(actor, async (tx) => {
-        await this.#listName(tx, input.priceListId);
-        const before = await total(tx);
-        await tx.insert(prices).values({ ...input, effectiveFrom: new Date() });
-        const after = await total(tx);
-        answer = { shipments: before.count, before: before.total, after: after.total };
-        throw rollback;
-      });
-    } catch (error) {
-      if (error !== rollback) throw error;
-    }
-    return answer;
+    return rehearse(this.#db, actor, async (tx) => {
+      await this.#listName(tx, input.priceListId);
+      const before = await total(tx);
+      await tx.insert(prices).values({ ...input, effectiveFrom: new Date() });
+      const after = await total(tx);
+      return {
+        keep: false,
+        result: { shipments: before.count, before: before.total, after: after.total },
+      };
+    });
   }
 
   listShares(actor: Actor) {

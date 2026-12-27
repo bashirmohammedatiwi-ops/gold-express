@@ -2,9 +2,10 @@
 
 import { type Area, can, GOVERNORATES } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Pencil, Plus } from "lucide-react";
+import { FileUp, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { LabelOptions } from "@/components/choices";
+import { SetupFileDialog } from "@/components/setup-file-dialog";
 import {
   Badge,
   Button,
@@ -28,7 +29,7 @@ export default function AreasPage() {
   const [{ governorate }, setFilters] = useFilters("governorate");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState<Area | "new">();
+  const [open, setOpen] = useState<Area | "new" | "file">();
   const areas = (query.data ?? []).filter(
     (area) =>
       (!governorate || area.governorate === governorate) && area.name.includes(search.trim()),
@@ -39,10 +40,16 @@ export default function AreasPage() {
       <PanelTitle
         aside={
           canWrite && (
-            <Button onClick={() => setOpen("new")}>
-              <Plus aria-hidden className="size-4" />
-              منطقة جديدة
-            </Button>
+            <div className="flex flex-wrap gap-2.5">
+              <Button variant="secondary" onClick={() => setOpen("file")}>
+                <FileUp aria-hidden className="size-4" />
+                من Excel
+              </Button>
+              <Button onClick={() => setOpen("new")}>
+                <Plus aria-hidden className="size-4" />
+                منطقة جديدة
+              </Button>
+            </div>
           )
         }
       >
@@ -107,7 +114,10 @@ export default function AreasPage() {
           query.data?.length ? "لا توجد منطقة بهذا البحث." : "أضف المناطق حتى تُقبل الشحنات إليها."
         }
       />
-      {open && (
+      {open === "file" && (
+        <SetupFileDialog kind="areas" title="المناطق من Excel" onClose={() => setOpen(undefined)} />
+      )}
+      {open && open !== "file" && (
         <AreaDialog
           area={open === "new" ? null : open}
           governorate={governorate}
