@@ -10,7 +10,8 @@ import { StickyBar } from "./sticky-bar";
 export function WorkColumns({ list, children }: { list: ReactNode; children: ReactNode }) {
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
-      {list}
+      {/* على الهاتف تُسحب القائمة الطويلة في مكانها، فيبقى المفتوح منها قريباً */}
+      <div className="min-w-0 max-lg:[&_ul]:max-h-76">{list}</div>
       <div className="flex min-w-0 flex-col gap-5">{children}</div>
     </div>
   );

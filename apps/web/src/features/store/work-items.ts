@@ -4,7 +4,11 @@ import type { DotTone } from "@/components/ui";
 import type { StartScan } from "@/features/scan/use-start-scan";
 import { formatMoment, formatNumber } from "@/lib/format";
 
-/** خروج الصباح في قائمته، وكل ما عداه عمل الآن */
+/** يدخل المخزن. ما عداه يخرج منه */
+export const isIncoming = ({ kind }: StoreWorkItem): boolean =>
+  kind === "arrive" || kind === "receive";
+
+/** يخرج في الصباح مع مندوبه، وكل ما عداه عمل الآن */
 export const isMorning = ({ kind }: StoreWorkItem): boolean => kind === "go_out";
 
 const TITLES: Partial<Record<ScanKind, (subject: string) => string>> = {

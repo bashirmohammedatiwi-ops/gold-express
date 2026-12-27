@@ -53,14 +53,14 @@ export function Row({
   title: ReactNode;
   detail?: ReactNode;
   aside?: ReactNode;
-  /** زر طويل: ينزل تحت النص على الهاتف، فلا يضيّقه */
+  /** أزرار طويلة: تنزل تحت النص إذا ضاق المكان، فلا تضيّقه */
   asideBelow?: boolean;
   href?: string | undefined;
 }) {
   const content = (
     <>
       {mark}
-      <span className="min-w-0 flex-1">
+      <span className={clsx("min-w-0 flex-1", asideBelow && "sm:basis-56")}>
         <span className="block font-semibold group-hover:text-link">{title}</span>
         {detail && <span className="block text-xs text-muted">{detail}</span>}
       </span>
@@ -68,7 +68,7 @@ export function Row({
       {href && <ChevronLeft aria-hidden className="size-5 shrink-0 text-muted" />}
     </>
   );
-  const layout = clsx("flex min-h-17 items-center gap-3.5 py-3", asideBelow && "max-sm:flex-wrap");
+  const layout = clsx("flex min-h-17 items-center gap-3.5 py-3", asideBelow && "flex-wrap");
   return (
     <li>
       {href ? (

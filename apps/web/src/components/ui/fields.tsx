@@ -186,7 +186,7 @@ export function SearchInput({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="relative w-full sm:w-80">
+    <div className="relative w-80 max-w-full max-sm:w-full">
       <Search
         aria-hidden
         className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted"
