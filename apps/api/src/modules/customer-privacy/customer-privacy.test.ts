@@ -127,7 +127,12 @@ describe("طلب الزبون من تذكرته", () => {
     expect(await received()).toBe(2);
     await ask(ticket, "exclude_result");
     expect(await received()).toBe(1);
-    expect((await ask(ticket, "exclude_result")).statusCode).toBe(403);
+    // ضغطة ثانية تجد المطلوب حاصلاً، ولا تكتب شيئاً
+    const notes = () => w.owner.query("select 1 from ticket_events where ticket_id = $1", [ticket]);
+    const before = (await notes()).rowCount;
+    expect((await ask(ticket, "exclude_result")).statusCode).toBe(200);
+    expect((await notes()).rowCount).toBe(before);
+    expect(await received()).toBe(1);
     await ask(ticket, "include_result");
     expect(await received()).toBe(2);
     await ask(ticket, "restart_score");
@@ -213,7 +218,10 @@ describe("سجل زبائن التاجر", () => {
   test("يحذف زبوناً: لا يُقترح له ولو سُلّمت له شحنة، ويعود مع أول شحنة جديدة", async () => {
     const phone = newPhone();
     const number = await delivered(phone);
+    const itsCustomer = () => owner.must<RecentCustomer[]>("GET", `customers?number=${number}`);
+    expect((await itsCustomer()).map((one) => one.phone)).toEqual([phone]);
     await owner.must("POST", "customer-removals", { phone });
+    expect(await itsCustomer()).toEqual([]);
     const lookup = () => owner.must<CustomerLookup>("POST", "customer-lookups", { phone });
     expect(await lookup()).toMatchObject({ outcome: "none", suggestion: null });
     expect((await recent()).map((one) => one.phone)).not.toContain(phone);

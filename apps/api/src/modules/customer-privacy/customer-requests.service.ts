@@ -18,6 +18,15 @@ import type { PhoneMarks } from "../customers/phone-marks.ts";
 import { addEvent, type TicketRow } from "../tickets/ticket-file.ts";
 import { ticketsInScope } from "../tickets/ticket-rules.ts";
 
+/** ما يعيده كل طلب. ظهور المقابل بين الأزرار يعني أن المطلوب حاصل */
+const REVERSED_BY: Record<CustomerRequest, CustomerRequest | null> = {
+  hide_address: "show_address",
+  show_address: "hide_address",
+  exclude_result: "include_result",
+  include_result: "exclude_result",
+  restart_score: null,
+};
+
 export class CustomerRequestsService {
   readonly #db: Db;
   readonly #marks: PhoneMarks;
@@ -41,8 +50,11 @@ export class CustomerRequestsService {
   ): Promise<CustomerPrivacy> {
     return this.#db.asActor(actor, async (tx) => {
       const ticket = await customerTicket(tx, actor, ticketId);
-      const { requests } = await this.#read(tx, actor, ticket);
-      if (!requests.includes(request)) throw forbidden("لا يمكن هذا في هذه التذكرة الآن");
+      const now = await this.#read(tx, actor, ticket);
+      const reversedBy = REVERSED_BY[request];
+      // ضغطة ثانية، أو زميل سبقه: المطلوب حاصل، ولا يُكتب مرتين
+      if (reversedBy && now.requests.includes(reversedBy)) return now;
+      if (!now.requests.includes(request)) throw forbidden("لا يمكن هذا في هذه التذكرة الآن");
       await this.#apply(tx, ticket, request);
       await elevated(tx, () =>
         addEvent(tx, ticket.id, "note", actor, `${CUSTOMER_REQUESTS[request]}: ${note}`),
@@ -86,7 +98,10 @@ export class CustomerRequestsService {
       const { shipmentId } = ticket;
       if (shipmentId === null) throw new Error(`ticket ${ticket.id} has no shipment`);
       if (request === "exclude_result") {
-        await tx.insert(scoreExclusions).values({ shipmentId, ticketId: ticket.id });
+        await tx
+          .insert(scoreExclusions)
+          .values({ shipmentId, ticketId: ticket.id })
+          .onConflictDoNothing();
       } else {
         await tx.delete(scoreExclusions).where(eq(scoreExclusions.shipmentId, shipmentId));
       }
