@@ -23,10 +23,10 @@ void main() {
 
   test('الوقت بتوقيت بغداد، ولو كان اليوم في لندن غيره', () {
     final now = DateTime.utc(2026, 12, 25, 22);
-    expect(formatMoment('2026-12-25T21:05:00Z', now: now), 'اليوم 12:05 ص');
-    expect(formatMoment('2026-12-25T20:59:00Z', now: now), 'أمس 11:59 م');
-    expect(formatMoment('2026-12-26T21:00:00Z', now: now), 'غداً 12:00 ص');
-    expect(formatMoment('2025-01-02T09:00:00Z', now: now), '2 كانون الثاني 2025 12:00 م');
+    expect(formatMoment('2026-12-25T21:05:00Z', now: now), 'اليوم 12:05\u00A0ص');
+    expect(formatMoment('2026-12-25T20:59:00Z', now: now), 'أمس 11:59\u00A0م');
+    expect(formatMoment('2026-12-26T21:00:00Z', now: now), 'غداً 12:00\u00A0ص');
+    expect(formatMoment('2025-01-02T09:00:00Z', now: now), '2 كانون الثاني 2025 12:00\u00A0م');
   });
 
   group('حقل الأرقام', () {

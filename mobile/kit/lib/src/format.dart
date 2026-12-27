@@ -14,7 +14,8 @@ String formatNumber(int value) =>
 String formatMoment(String iso, {DateTime? now}) {
   final at = DateTime.parse(iso).toUtc().add(_baghdad);
   final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
-  final time = '$hour:${'${at.minute}'.padLeft(2, '0')} ${at.hour < 12 ? 'ص' : 'م'}';
+  // مسافة لا تنكسر، حتى لا تنزل «م» وحدها إلى سطر
+  final time = '$hour:${'${at.minute}'.padLeft(2, '0')}\u00A0${at.hour < 12 ? 'ص' : 'م'}';
   return '${_dayOf(at, now)} $time';
 }
 
