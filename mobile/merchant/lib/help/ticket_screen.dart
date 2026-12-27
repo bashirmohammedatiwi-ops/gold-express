@@ -8,19 +8,102 @@ import '../assistant/change_card.dart';
 import '../session/me.dart';
 import 'help_data.dart';
 import 'open_sent.dart';
-import 'photo_card.dart';
+import 'sent_photos.dart';
 import 'taking_photos.dart';
+import 'talk.dart';
+import 'ticket_parts.dart';
 import 'ticket_row.dart';
-import 'writing.dart';
 
-/// طلب واحد: أين وصل، وما قيل فيه، ورده
-class TicketScreen extends ConsumerWidget {
+/// طلب واحد كمحادثة: ما قيل فيه، وأين وصل، ورده أسفلها
+class TicketScreen extends ConsumerStatefulWidget {
   const TicketScreen(this.id, {super.key});
   final int id;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = ticketProvider(id);
+  ConsumerState<TicketScreen> createState() => _TicketScreenState();
+}
+
+class _TicketScreenState extends ConsumerState<TicketScreen>
+    with Submitting, TakingPhotos, ShowsEnd {
+  final _text = TextEditingController();
+  final _box = FocusNode();
+
+  /// يكتب ما بقي ليُفتح طلب انتهى
+  bool _isReopening = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _box.dispose();
+    super.dispose();
+  }
+
+  Future<void> _step(OwnTicketStep step, Json said) async {
+    final isDone = await submit(
+      () => ref.read(apiProvider).post('/merchant-app/tickets/${widget.id}/steps', {
+        'step': step.code,
+        ...said,
+      }),
+    );
+    if (!mounted) return;
+    refreshTickets(ref);
+    if (!isDone) return;
+    setState(() {
+      _isReopening = false;
+      sentPhotos.clear();
+    });
+    _text.clear();
+    showEnd();
+  }
+
+  Future<void> _rate() async {
+    final rating = await showSheet<TicketRating>(
+      context,
+      title: 'كيف كانت خدمتنا؟',
+      child: Builder(
+        builder: (context) => TileGrid([
+          for (final (rating, icon, tone) in const [
+            (TicketRating.good, LucideIcons.smile, Tone.good),
+            (TicketRating.bad, LucideIcons.frown, Tone.bad),
+          ])
+            ChoiceTile(
+              rating.label,
+              icon: icon,
+              tone: tone,
+              onTap: () => Navigator.pop(context, rating),
+            ),
+        ]),
+      ),
+    );
+    if (rating == null || !mounted) return;
+    await _step(OwnTicketStep.confirm, {'rating': rating.code, 'note': null});
+  }
+
+  Future<void> _addPhoto() async {
+    final source = await showSheet<PhotoSource>(
+      context,
+      title: 'صورة مع ردك',
+      child: Builder(
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            AppButton(
+              'صوّر',
+              icon: LucideIcons.camera,
+              onPressed: () => Navigator.pop(context, PhotoSource.camera),
+            ),
+            FromLibrary((source) => Navigator.pop(context, source)),
+          ],
+        ),
+      ),
+    );
+    if (source != null && mounted) await takePhoto(source);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = ticketProvider(widget.id);
     final found = ref.watch(provider);
     final ticket = found.value;
     final now = ref.watch(nowProvider);
@@ -35,9 +118,11 @@ class TicketScreen extends ConsumerWidget {
             ),
       onBack: () => backToHelp(context),
       actions: [
-        if (now.can(MemberPower.exportsDownload)) DownloadAction('my-ticket', filters: {'id': id}),
+        if (now.can(MemberPower.exportsDownload))
+          DownloadAction('my-ticket', filters: {'id': widget.id}),
       ],
       onRefresh: () => ref.refresh(provider.future),
+      footer: ticket == null ? const [] : _footer(ticket),
       children: [
         Loaded(
           found,
@@ -46,60 +131,64 @@ class TicketScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 14,
             children: [
-              _Now(ticket),
-              if (ticket.lines.any((line) => line.kind == OwnTicketLineKind.assistant)) _Card(id),
-              AppCard.rows([
-                for (final line in ticket.lines) _Line(line),
-                if (ticket.number case final number? when now.can(MemberPower.shipmentsRead))
-                  LineRow(title: 'افتح الشحنة', onTap: () => context.push('/orders/$number')),
-                if (ticket.payoutId case final payout? when now.can(MemberPower.moneyUse))
-                  LineRow(
-                    title: 'افتح الكشف',
-                    onTap: () => context.push('/money/statements/$payout'),
-                  ),
-              ]),
+              for (final line in ticket.lines) TalkLine(line),
               if (ticket.photos.isNotEmpty)
-                AppCard(
-                  children: [
-                    const Text('الصور', style: Texts.strong),
-                    PhotoStrip([for (final photo in ticket.photos) photoPath(photo.id)]),
-                  ],
-                ),
-              _Answers(ticket),
+                PhotoStrip([for (final photo in ticket.photos) photoPath(photo.id)]),
+              if (ticket.lines.any((line) => line.kind == OwnTicketLineKind.assistant))
+                _Card(widget.id),
+              if (ticket.steps.contains(OwnTicketStep.confirm))
+                IsOver(isBusy: isBusy, onYes: _rate, onNo: _box.requestFocus)
+              else
+                WhereTicket(ticket),
+              _Opens(ticket),
+              SizedBox(key: end),
             ],
           ),
         ),
       ],
     );
   }
-}
 
-class _Now extends StatelessWidget {
-  const _Now(this.ticket);
-  final OwnTicket ticket;
-
-  @override
-  Widget build(BuildContext context) {
-    final OwnTicket(:status, :replyBy, :isReplied) = ticket;
-    if (replyBy != null && !isReplied) {
-      return AppCard(
-        tone: CardTone.good,
-        spacing: 4,
-        children: [
-          const Text('وصلنا طلبك', style: Texts.strong),
-          Text('نرد عليك حتى ${formatMoment(replyBy)}.'),
-        ],
-      );
+  /// الكتابة أسفل الشاشة ما دام له أن يرد
+  List<Widget> _footer(OwnTicket ticket) {
+    final mayAnswer = ticket.steps.contains(OwnTicketStep.answer);
+    final mayReopen = ticket.steps.contains(OwnTicketStep.reopen);
+    if (mayReopen && !_isReopening) {
+      return [
+        AppButton(
+          'لم تُحل؟ افتحه من جديد',
+          kind: ButtonKind.plain,
+          onPressed: () => setState(() => _isReopening = true),
+        ),
+      ];
     }
-    return AppCard(
-      tone: status == TicketStatus.waiting ? CardTone.waiting : CardTone.plain,
-      children: [
-        Row(children: [Pill(status.label, tone: status.pill)]),
-        if (replyBy != null) Text('النتيجة أو موعدها حتى ${formatMoment(replyBy)}.'),
-        if (status == TicketStatus.solved)
-          const Text('إذا لم ترد خلال يومين نعتبر الطلب انتهى، ويبقى لك أن تفتحه من جديد.'),
-      ],
-    );
+    if (!mayAnswer && !mayReopen) return const [];
+    return [
+      if (mayAnswer) ...[
+        if (sentPhotos.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SentPhotos(sentPhotos, side: 64, onRemove: removePhoto),
+          ),
+        ...photoNotices,
+        if (hasUnsentPhoto) AppButton('أعد إرسال الصورة', isBusy: isBusy, onPressed: resendPhoto),
+      ] else
+        ?failureNotice,
+      MessageBox(
+        mayAnswer ? 'اكتب ردك' : 'ما الذي بقي؟',
+        text: _text,
+        focus: _box,
+        isBusy: isBusy,
+        error: errorOf('note') ?? errorOf('photoIds'),
+        onPhoto: mayAnswer && sentPhotos.length < mostPhotos ? _addPhoto : null,
+        onSend: (text) => mayAnswer
+            ? _step(OwnTicketStep.answer, {
+                'note': text,
+                'photoIds': [...sentPhotos.keys],
+              })
+            : _step(OwnTicketStep.reopen, {'note': text}),
+      ),
+    ];
   }
 }
 
@@ -111,7 +200,7 @@ class _Card extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
       switch (ref.watch(ticketCardProvider(id)).value) {
-        final change? when change.state == AssistantChangeState.proposed => ChangeCard(
+        final change? when change.state != AssistantChangeState.dropped => ChangeCard(
           change,
           onDone: () => ref.invalidate(ticketCardProvider),
         ),
@@ -119,113 +208,30 @@ class _Card extends ConsumerWidget {
       };
 }
 
-class _Line extends StatelessWidget {
-  const _Line(this.line);
-  final OwnTicketLine line;
-
-  @override
-  Widget build(BuildContext context) => LineRow(
-    label: line.note == null ? null : line.kind.label,
-    title: line.note ?? line.kind.label,
-    note: [formatMoment(line.at), ?line.byName].join('، '),
-  );
-}
-
-/// ما يستطيع فعله بالطلب الآن
-class _Answers extends ConsumerStatefulWidget {
-  const _Answers(this.ticket);
+/// ما كُتب الطلب عنه، لمن له أن يفتحه
+class _Opens extends ConsumerWidget {
+  const _Opens(this.ticket);
   final OwnTicket ticket;
 
   @override
-  ConsumerState<_Answers> createState() => _AnswersState();
-}
-
-class _AnswersState extends ConsumerState<_Answers> with Submitting {
-  List<int> _photos = const [];
-  Future<bool> _step(OwnTicketStep step, Json said, String done) async {
-    final isDone = await submit(
-      () => ref.read(apiProvider).post('/merchant-app/tickets/${widget.ticket.id}/steps', {
-        'step': step.code,
-        ...said,
-      }),
-    );
-    if (!mounted) return false;
-    refreshTickets(ref);
-    if (isDone) showToast(context, done);
-    return isDone;
-  }
-
-  Future<void> _rate(TicketRating rating) =>
-      _step(OwnTicketStep.confirm, {'rating': rating.code, 'note': null}, 'شكراً لك. انتهى الطلب');
-
-  @override
-  Widget build(BuildContext context) {
-    final steps = widget.ticket.steps;
-    if (steps.contains(OwnTicketStep.reopen)) {
-      return Disclosure(
-        'لم تُحل؟ افتحه من جديد',
-        children: [
-          Writing(
-            label: 'ما الذي بقي؟',
-            action: 'افتحه من جديد',
-            isBusy: isBusy,
-            error: errorOf('note') ?? failure?.message,
-            onSend: (text) => _step(OwnTicketStep.reopen, {'note': text}, 'وصلنا، ونرد عليك'),
-          ),
-        ],
-      );
-    }
-    if (!steps.contains(OwnTicketStep.answer)) return const SizedBox.shrink();
-    final answer = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
-      children: [
-        PhotoCard(
-          'صورة، إذا كانت تفيد',
-          // بطاقة فارغة بعد كل رد وصل
-          key: ValueKey(widget.ticket.photos.length),
-          onChanged: (photos) => _photos = photos,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(nowProvider);
+    final rows = [
+      if (ticket.number case final number? when now.can(MemberPower.shipmentsRead))
+        LineRow(
+          title: 'افتح الشحنة',
+          note: ticket.recipientName ?? number,
+          mark: const DiamondIcon(LucideIcons.package),
+          onTap: () => context.push('/orders/$number'),
         ),
-        Writing(
-          label: 'ردك',
-          action: 'أرسل ردك',
-          isBusy: isBusy,
-          error: errorOf('note') ?? errorOf('photoIds') ?? failure?.message,
-          onSend: (text) =>
-              _step(OwnTicketStep.answer, {'note': text, 'photoIds': _photos}, 'وصلنا ردك'),
+      if (ticket.payoutId case final payout? when now.can(MemberPower.moneyUse))
+        LineRow(
+          title: 'افتح الكشف',
+          note: 'كشف $payout',
+          mark: const DiamondIcon(LucideIcons.wallet),
+          onTap: () => context.push('/money/statements/$payout'),
         ),
-      ],
-    );
-    if (!steps.contains(OwnTicketStep.confirm)) {
-      return widget.ticket.status == TicketStatus.waiting
-          ? answer
-          : Disclosure('أضف شيئاً إلى طلبك', children: [answer]);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
-      children: [
-        const Text('انتهت المشكلة؟ كيف كانت خدمتنا؟', style: Texts.strong),
-        Row(
-          spacing: 14,
-          children: [
-            for (final (rating, icon) in const [
-              (TicketRating.good, LucideIcons.thumbsUp),
-              (TicketRating.bad, LucideIcons.thumbsDown),
-            ])
-              Expanded(
-                child: AppButton(
-                  rating.label,
-                  icon: icon,
-                  kind: ButtonKind.plain,
-                  isBusy: isBusy,
-                  onPressed: () => _rate(rating),
-                ),
-              ),
-          ],
-        ),
-        Disclosure('لا، بقي شيء', children: [answer]),
-      ],
-    );
+    ];
+    return rows.isEmpty ? const SizedBox.shrink() : AppCard.rows(rows);
   }
 }

@@ -16,7 +16,7 @@ class TicketsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppScreen(
-    title: 'طلباتك',
+    title: 'كل طلباتك',
     onBack: () => backToHelp(context),
     actions: [
       if (ref.watch(nowProvider).can(MemberPower.exportsDownload))
@@ -69,10 +69,11 @@ class WhichShipmentScreen extends ConsumerStatefulWidget {
 
 class _WhichShipmentScreenState extends ConsumerState<WhichShipmentScreen> {
   String _q = '';
+  OwnView _view = OwnView.running;
 
   @override
   Widget build(BuildContext context) {
-    final orders = ordersProvider((view: OwnView.running, q: _q));
+    final orders = ordersProvider((view: _view, q: _q));
     return AppScreen(
       title: 'أي شحنة؟',
       onBack: () => backToHelp(context),
@@ -82,11 +83,19 @@ class _WhichShipmentScreenState extends ConsumerState<WhichShipmentScreen> {
         onSearch: (q) => setState(() => _q = q),
       ),
       children: [
+        // البحث في كل شحناته، أياً كان قسمها
+        if (_q.isEmpty)
+          ChoiceChips(
+            options: [
+              for (final view in const [OwnView.running, OwnView.delivered, OwnView.returning])
+                (view, view.label),
+            ],
+            chosen: _view,
+            onChoose: (view) => setState(() => _view = view),
+          ),
         PagedRows(
           ref.watch(orders),
-          emptyText: _q.isEmpty
-              ? 'لا شحنات جارية. ابحث عن غيرها باسم الزبون'
-              : 'لا شحنة بهذا الاسم أو الرقم',
+          emptyText: _q.isEmpty ? 'لا شحنات هنا الآن' : 'لا شحنة بهذا الاسم أو الرقم',
           onRetry: () => ref.invalidate(orders),
           onMore: () => ref.read(orders.notifier).more(),
           row: (one) =>

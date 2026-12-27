@@ -23,6 +23,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> send(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('أرسل'));
+    await tester.pumpAndSettle();
+  }
+
   AppButton button(WidgetTester tester, String label) =>
       tester.widget<AppButton>(find.widgetWithText(AppButton, label).last);
 
@@ -45,9 +50,8 @@ void main() {
     await open(tester, server);
     await tap(tester, 'قررنا تعويضك 180,000');
     expect(find.text('كانت سليمة عند الاستلام، والتلف حدث عندنا.'), findsOneWidget);
-    expect(find.text('بعد القبول تصير البضاعة ملك الشركة.'), findsOneWidget);
+    expect(find.textContaining('بعد القبول تصير البضاعة ملك الشركة.'), findsOneWidget);
     expect(find.textContaining('يبقى حق الاعتراض حتى'), findsOneWidget);
-    await tap(tester, 'كيف حسبناه؟');
     expect(find.text('القيمة التي أعلنتها'), findsOneWidget);
     await tap(tester, 'أقبل 180,000');
     expect(said, {'answer': 'accept', 'note': null});
@@ -258,6 +262,9 @@ void main() {
     await open(tester, server);
     await tap(tester, 'المساعدة');
     await tap(tester, 'أين شحنتي');
+    expect(find.text('انتهت المشكلة؟'), findsOneWidget);
+    await tap(tester, 'نعم، انتهت');
+    expect(server.allTo('POST /tickets/31/steps'), isEmpty);
     await tap(tester, 'جيد');
     expect(server.lastTo('POST /tickets/31/steps'), {
       'step': 'confirm',
@@ -267,7 +274,7 @@ void main() {
     await tap(tester, 'لا، بقي شيء');
     await tester.enterText(find.byType(TextField), 'لم تصل بعد');
     await tester.pump();
-    await tap(tester, 'أرسل ردك');
+    await send(tester);
     expect(server.lastTo('POST /tickets/31/steps'), {
       'step': 'answer',
       'note': 'لم تصل بعد',
@@ -294,7 +301,7 @@ void main() {
     await tap(tester, 'لم تُحل؟ افتحه من جديد');
     await tester.enterText(find.byType(TextField), 'تأخرت ثانية');
     await tester.pump();
-    await tap(tester, 'افتحه من جديد');
+    await send(tester);
     expect(server.lastTo('POST /tickets/31/steps'), containsPair('step', 'reopen'));
   });
 

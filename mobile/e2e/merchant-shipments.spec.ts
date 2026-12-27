@@ -33,7 +33,7 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
   await manager.write("اسم الزبون أو هاتفه", "سارة جبار");
   await manager.shot("orders-search");
   await manager.tap(/سارة جبار/);
-  await manager.sees("الحركات ورقم الشحنة");
+  await manager.sees("الحركات والرقم وصورة الطرد");
   await manager.shot("order");
   await manager.tap(/^الحركات/);
   await manager.sees("حركات الشحنة");

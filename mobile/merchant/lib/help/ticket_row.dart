@@ -3,11 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 extension TicketTone on TicketStatus {
-  PillTone get pill => switch (this) {
-    TicketStatus.waiting => PillTone.waiting,
-    TicketStatus.solved => PillTone.good,
-    TicketStatus.open || TicketStatus.inCase => PillTone.moving,
-    TicketStatus.closed || TicketStatus.unknown => PillTone.plain,
+  /// ذهبي لما ينتظره هو، ومفرغ لما هو عندنا
+  Tone get tone => switch (this) {
+    TicketStatus.waiting || TicketStatus.solved => Tone.warn,
+    TicketStatus.closed => Tone.good,
+    TicketStatus.open || TicketStatus.inCase || TicketStatus.unknown => Tone.neutral,
   };
 }
 
@@ -28,7 +28,11 @@ class TicketRow extends StatelessWidget {
       payoutId: ticket.payoutId,
     ),
     note: [formatMoment(ticket.openedAt), ?ticket.byName].join('، '),
-    aside: Pill(ticket.status.label, tone: ticket.status.pill),
+    mark: Dot(ticket.status.tone),
+    aside: Text(
+      ticket.status.label,
+      style: Texts.small.copyWith(color: context.palette.muted, fontWeight: FontWeight.w600),
+    ),
     onTap: () => context.push('/help/tickets/${ticket.id}'),
   );
 }

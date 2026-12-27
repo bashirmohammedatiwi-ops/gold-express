@@ -23,9 +23,8 @@ class HelpScreen extends ConsumerWidget {
     final help = found.value;
     final phone = help?.branchPhone;
     return AppScreen(
-      title: 'المساعدة',
+      title: 'كيف نساعدك؟',
       subtitle: help == null ? null : _hours(help),
-      startsWithCard: help?.decisions.isNotEmpty ?? false,
       onRefresh: () {
         ref.invalidate(ticketsProvider);
         return ref.refresh(helpProvider.future);
@@ -41,34 +40,34 @@ class HelpScreen extends ConsumerWidget {
       children: [
         for (final one in help?.decisions ?? const <OwnCompensation>[])
           DecisionCard(one, key: ValueKey(one.id)),
-        Semantics(header: true, child: const Text('عن ماذا؟', style: Texts.title)),
-        AppCard.rows([
+        TileGrid([
           if (now.can(MemberPower.shipmentsRead) && now.mayReport(OwnProblem.late))
-            LineRow(
-              title: 'شحنة',
-              note: 'ضاعت، تالفة، ناقصة، تأخرت',
-              mark: const Icon(LucideIcons.package, size: 26),
+            ChoiceTile(
+              'شحنة',
+              note: 'ضاعت، تالفة، تأخرت',
+              icon: LucideIcons.package,
               onTap: () => context.push('/help/shipments'),
             ),
           if (now.can(MemberPower.moneyUse))
-            LineRow(
-              title: 'المال',
-              note: 'متى يصلني، أو مبلغ غير صحيح',
-              mark: const Icon(LucideIcons.wallet, size: 26),
+            ChoiceTile(
+              'المال',
+              note: 'متى يصلني، أو مبلغ خطأ',
+              icon: LucideIcons.wallet,
               onTap: () => context.go('/money'),
             ),
           if (now.mayReport(OwnProblem.person))
-            LineRow(
-              title: OwnProblem.person.label,
-              note: 'لا يراها الشخص نفسه',
-              mark: const Icon(LucideIcons.messageSquareWarning, size: 26),
+            ChoiceTile(
+              OwnProblem.person.label,
+              note: 'لا يراها هو',
+              icon: LucideIcons.userX,
+              tone: Tone.warn,
               onTap: () => context.push('/help/person'),
             ),
           if (now.mayReport(OwnProblem.other))
-            LineRow(
-              title: 'شيء آخر',
-              note: 'اكتب ما تريد بكلامك',
-              mark: const Icon(LucideIcons.messageCircle, size: 26),
+            ChoiceTile(
+              'شيء آخر',
+              note: 'اكتبه بكلامك',
+              icon: LucideIcons.penLine,
               onTap: () => context.push('/help/write'),
             ),
         ]),
@@ -107,16 +106,13 @@ class _Before extends StatelessWidget {
       for (final ticket in tickets) TicketRow(ticket),
       if (hasMore) LineRow(title: 'كل طلباتك', onTap: () => context.push('/help/tickets')),
       if (seesCompensations)
-        LineRow(title: 'التعويضات', onTap: () => context.push('/help/compensations')),
+        LineRow(
+          title: 'التعويضات',
+          note: 'ما قررناه، وجوابك',
+          mark: const DiamondIcon(LucideIcons.shieldCheck, tone: Tone.good),
+          onTap: () => context.push('/help/compensations'),
+        ),
     ];
-    if (rows.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
-      children: [
-        Semantics(header: true, child: const Text('طلباتك السابقة', style: Texts.title)),
-        AppCard.rows(rows),
-      ],
-    );
+    return rows.isEmpty ? const SizedBox.shrink() : AppCard.rows(rows);
   }
 }

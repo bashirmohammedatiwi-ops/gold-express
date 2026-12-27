@@ -45,29 +45,22 @@ class _ComplaintScreenState extends ConsumerState<ComplaintScreen> with Submitti
     return AppScreen(
       title: OwnProblem.person.label,
       subtitle: 'لا يراها الشخص نفسه',
-      startsWithCard: false,
       onBack: () => backToHelp(context),
       footer: [
         AppButton(
           'أرسل الشكوى',
-          kind: ButtonKind.gold,
           isBusy: isBusy,
           onPressed: _text.text.trim().isEmpty ? null : () => _send(isCourier: isCourier),
         ),
       ],
       children: [
         if (courierName != null)
-          AppCard.rows([
-            for (final (isAnother, title) in [(false, 'المندوب $courierName'), (true, 'شخص آخر')])
-              LineRow(
-                title: title,
-                aside: Icon(
-                  isAnother == _isAnother ? LucideIcons.circleCheck : LucideIcons.circle,
-                  color: context.palette.link,
-                ),
-                onTap: () => setState(() => _isAnother = isAnother),
-              ),
-          ]),
+          for (final (isAnother, title) in [(false, 'المندوب $courierName'), (true, 'شخص آخر')])
+            ChoiceRow(
+              title,
+              isChosen: isAnother == _isAnother,
+              onTap: () => setState(() => _isAnother = isAnother),
+            ),
         AppField(
           'ماذا حدث؟',
           controller: _text,

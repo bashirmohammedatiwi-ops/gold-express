@@ -8,7 +8,7 @@ import '../shipments/order_screen.dart';
 import '../shipments/shipment_data.dart';
 import 'help_data.dart';
 import 'open_sent.dart';
-import 'photo_card.dart';
+import 'sent_photos.dart';
 import 'taking_photos.dart';
 import 'writing.dart';
 

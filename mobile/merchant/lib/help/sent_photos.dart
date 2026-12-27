@@ -2,46 +2,6 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'taking_photos.dart';
-
-/// صور اختيارية مع رد يكتبه
-class PhotoCard extends ConsumerStatefulWidget {
-  const PhotoCard(this.label, {super.key, required this.onChanged});
-  final String label;
-
-  /// أرقام ما وصل السيرفر
-  final ValueChanged<List<int>> onChanged;
-
-  @override
-  ConsumerState<PhotoCard> createState() => _PhotoCardState();
-}
-
-class _PhotoCardState extends ConsumerState<PhotoCard> with Submitting, TakingPhotos {
-  @override
-  void photosChanged() => widget.onChanged([...sentPhotos.keys]);
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-    children: [
-      Text(widget.label, style: Texts.strong),
-      if (sentPhotos.isNotEmpty) SentPhotos(sentPhotos, side: 84, onRemove: removePhoto),
-      ...photoNotices,
-      if (hasUnsentPhoto)
-        AppButton('أعد إرسال الصورة', isBusy: isBusy, onPressed: resendPhoto)
-      else if (sentPhotos.length < mostPhotos) ...[
-        AppButton(
-          sentPhotos.isEmpty ? 'صوّر' : 'صوّر غيرها',
-          icon: LucideIcons.camera,
-          kind: ButtonKind.plain,
-          isBusy: isBusy,
-          onPressed: takePhoto,
-        ),
-        if (!isBusy) FromLibrary(takePhoto),
-      ],
-    ],
-  );
-}
-
 class FromLibrary extends StatelessWidget {
   const FromLibrary(this.onTake, {super.key});
   final void Function(PhotoSource source) onTake;

@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../money/money_data.dart';
 import '../session/me.dart';
-import 'compensation_row.dart';
 import 'help_data.dart';
 import 'open_sent.dart';
 import 'writing.dart';
@@ -20,19 +19,17 @@ class CompensationScreen extends ConsumerStatefulWidget {
 }
 
 class _CompensationScreenState extends ConsumerState<CompensationScreen> with Submitting {
-  Future<bool> _answer(OwnCompensationAnswer answer, String done, {String? note}) async {
-    final isDone = await submit(
+  Future<void> _answer(OwnCompensationAnswer answer, {String? note}) async {
+    await submit(
       () => ref.read(apiProvider).post('/merchant-app/compensations/${widget.id}/answer', {
         'answer': answer.code,
         'note': note,
       }),
     );
-    if (!mounted) return false;
+    if (!mounted) return;
     refreshCompensations(ref);
     // القبول والاسترجاع يغيّران ما له عندنا
     refreshMoney(ref);
-    if (isDone) showToast(context, done);
-    return isDone;
   }
 
   Future<void> _object() async {
@@ -40,22 +37,25 @@ class _CompensationScreenState extends ConsumerState<CompensationScreen> with Su
       context,
       title: 'لماذا تعترض؟',
       child: Builder(
-        builder: (context) => Writing(
-          label: 'اكتب السبب، والمبلغ الذي تراه صحيحاً',
-          action: 'أرسل الاعتراض',
-          onSend: (text) async {
-            Navigator.pop(context, text);
-            return false;
-          },
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            const Notice('ينظر فيه شخص لم يشارك في القرار.'),
+            Writing(
+              label: 'السبب، والمبلغ الذي تراه صحيحاً',
+              action: 'أرسل الاعتراض',
+              onSend: (text) async {
+                Navigator.pop(context, text);
+                return false;
+              },
+            ),
+          ],
         ),
       ),
     );
     if (why == null || !mounted) return;
-    await _answer(
-      OwnCompensationAnswer.object,
-      'وصل اعتراضك. ينظر فيه شخص لم يشارك في القرار',
-      note: why,
-    );
+    await _answer(OwnCompensationAnswer.object, note: why);
   }
 
   AppButton _button(OwnCompensationAnswer answer, int? amount) => switch (answer) {
@@ -63,19 +63,19 @@ class _CompensationScreenState extends ConsumerState<CompensationScreen> with Su
       amount == null ? 'أقبل' : 'أقبل ${formatNumber(amount)}',
       kind: ButtonKind.gold,
       isBusy: isBusy,
-      onPressed: () => _answer(answer, 'قبلت، ودخل المبلغ حسابك'),
+      onPressed: () => _answer(answer),
     ),
     OwnCompensationAnswer.takeBack => AppButton(
       'أسترجع الشحنة وأعيد المبلغ',
       kind: ButtonKind.plain,
       isBusy: isBusy,
-      onPressed: () => _answer(answer, 'نرجع لك الشحنة، ونخصم المبلغ من حسابك'),
+      onPressed: () => _answer(answer),
     ),
     OwnCompensationAnswer.keep => AppButton(
       'أحتفظ بالمبلغ',
       kind: ButtonKind.plain,
       isBusy: isBusy,
-      onPressed: () => _answer(answer, 'بقي المبلغ لك'),
+      onPressed: () => _answer(answer),
     ),
     OwnCompensationAnswer.object || OwnCompensationAnswer.unknown => AppButton(
       'أعترض',
@@ -85,26 +85,35 @@ class _CompensationScreenState extends ConsumerState<CompensationScreen> with Su
     ),
   };
 
+  List<Widget> _answers(OwnCompensation it) {
+    final buttons = [
+      for (final answer in it.answers)
+        if (answer != OwnCompensationAnswer.unknown) _button(answer, it.amount),
+    ];
+    // كلمتان قصيرتان تتجاوران، فيبقى الموعد ظاهراً على هاتف قصير
+    return it.answers.contains(OwnCompensationAnswer.accept)
+        ? [
+            Row(spacing: 10, children: [for (final button in buttons) Expanded(child: button)]),
+          ]
+        : buttons;
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = compensationProvider(widget.id);
     final found = ref.watch(provider);
     final it = found.value;
-    final amount = it?.amount;
     return AppScreen(
       title: it?.reason.label ?? 'التعويض',
       subtitle: it?.recipientName ?? it?.number,
-      below: amount == null ? null : _Amount(amount),
+      isBlue: true,
       onBack: () => backToHelp(context),
       actions: [
         if (ref.watch(nowProvider).can(MemberPower.exportsDownload))
           DownloadAction('my-compensation', filters: {'id': widget.id}),
       ],
       onRefresh: () => ref.refresh(provider.future),
-      footer: [
-        for (final answer in it?.answers ?? const <OwnCompensationAnswer>[])
-          if (answer != OwnCompensationAnswer.unknown) _button(answer, amount),
-      ],
+      footer: it == null ? const [] : _answers(it),
       children: [
         Loaded(
           found,
@@ -114,27 +123,6 @@ class _CompensationScreenState extends ConsumerState<CompensationScreen> with Su
       ],
     );
   }
-}
-
-class _Amount extends StatelessWidget {
-  const _Amount(this.amount);
-  final int amount;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('تعويضك', style: Texts.body.copyWith(color: Palette.onHeroMuted)),
-        FittedBox(
-          child: Text(
-            formatNumber(amount),
-            style: Texts.figure.copyWith(fontSize: 46, color: Palette.onHero),
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 class _Decision extends ConsumerWidget {
@@ -161,48 +149,46 @@ class _Decision extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
+    final muted = Texts.body.copyWith(color: context.palette.muted);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
       children: [
-        AppCard(
-          children: [
-            Row(children: [Pill(it.state.label, tone: it.state.pill)]),
-            if (it.why case final why?) Text(why, style: Texts.strong),
-            if (_isWhole) const Text('بعد القبول تصير البضاعة ملك الشركة.'),
-          ],
-        ),
-        if (it.waitsForName case final name?) Notice('ينتظر رد $name.'),
         ?failure,
-        if (_deadline case final deadline?)
-          Text(deadline, style: Texts.small.copyWith(color: palette.muted)),
-        Disclosure(
-          'كيف حسبناه؟',
-          children: [
-            AppCard.rows([
-              LineRow(
-                title: it.basis.label,
-                aside: switch (it.amount) {
-                  final amount? => Text(formatNumber(amount), style: Texts.strong),
-                  null => const SizedBox.shrink(),
-                },
-              ),
-              if (it.paidAmount case final paid?)
-                LineRow(
-                  title: 'دخل حسابك',
-                  aside: Text(formatNumber(paid), style: Texts.strong),
-                ),
-              LineRow(
-                label: 'رقم الشحنة',
-                title: it.number,
+        Ticket(
+          stub: Column(
+            children: [
+              if (it.amount case final amount?) FactRow(it.basis.label, formatNumber(amount)),
+              if (it.paidAmount case final paid? when paid > 0)
+                FactRow('دخل حسابك', formatNumber(paid)),
+              FactRow(
+                'الشحنة',
+                it.number,
                 onTap: ref.watch(nowProvider).can(MemberPower.shipmentsRead)
                     ? () => context.push('/orders/${it.number}')
                     : null,
               ),
-            ]),
+            ],
+          ),
+          children: [
+            if (it.amount case final amount?) ...[
+              Text('تعويضك', style: muted),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(formatNumber(amount), style: Texts.figure.copyWith(fontSize: 50)),
+              ),
+            ],
+            if (it.why case final why?) Text(why, style: Texts.strong),
+            Text(it.state.label, style: muted),
           ],
         ),
+        if (it.waitsForName case final name?) Notice('ينتظر رد $name.'),
+        if (_isWhole || _deadline != null)
+          Text(
+            [if (_isWhole) 'بعد القبول تصير البضاعة ملك الشركة.', ?_deadline].join(' '),
+            style: Texts.body.copyWith(color: Palette.onHeroMuted),
+          ),
       ],
     );
   }

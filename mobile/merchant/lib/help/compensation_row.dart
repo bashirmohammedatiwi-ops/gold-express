@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 extension CompensationTone on OwnCompensationState {
-  PillTone get pill => switch (this) {
-    OwnCompensationState.answer || OwnCompensationState.found => PillTone.waiting,
-    OwnCompensationState.paid => PillTone.good,
-    OwnCompensationState.refused => PillTone.bad,
-    OwnCompensationState.counting || OwnCompensationState.objected => PillTone.moving,
-    OwnCompensationState.returned || OwnCompensationState.unknown => PillTone.plain,
+  /// ذهبي لما ينتظره هو، ومفرغ لما هو عندنا
+  Tone get tone => switch (this) {
+    OwnCompensationState.answer || OwnCompensationState.found => Tone.warn,
+    OwnCompensationState.paid || OwnCompensationState.returned => Tone.good,
+    OwnCompensationState.refused => Tone.bad,
+    OwnCompensationState.counting ||
+    OwnCompensationState.objected ||
+    OwnCompensationState.unknown => Tone.neutral,
   };
 }
 
@@ -21,9 +23,10 @@ class CompensationRow extends StatelessWidget {
     final OwnCompensation(:amount, :decidedAt, :reason, :state) = compensation;
     return LineRow(
       title: compensation.recipientName ?? compensation.number,
-      detail: [reason.label, if (amount != null) formatNumber(amount)].join('، '),
+      detail: [reason.label, state.label].join('، '),
       note: decidedAt == null ? null : 'القرار ${formatMoment(decidedAt)}',
-      aside: Pill(state.label, tone: state.pill),
+      mark: Dot(state.tone),
+      aside: amount == null ? null : Text(formatNumber(amount), style: Texts.strong),
       onTap: () => context.push('/help/compensations/${compensation.id}'),
     );
   }

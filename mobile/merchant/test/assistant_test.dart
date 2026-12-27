@@ -29,6 +29,11 @@ void main() {
     await tester.pump();
   }
 
+  Future<void> send(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('أرسل'));
+    await tester.pumpAndSettle();
+  }
+
   Json change({String way = 'direct', String state = 'proposed'}) => {
     ...{'id': 'c1', 'number': '1000000052', 'recipientName': 'أم حسين', 'areaName': 'الكوفة'},
     ...{'kind': 'phone', 'before': '07701234567', 'after': '07809998877', 'way': way},
@@ -66,14 +71,14 @@ void main() {
     });
     await open(tester, server);
     await say(tester, 'بدل رقم أم حسين');
-    await tap(tester, 'أرسل');
+    await send(tester);
     expect(server.lastTo('POST /assistant/messages')['text'], 'بدل رقم أم حسين');
     expect(find.text(formatPhone('07809998877')), findsOneWidget);
-    expect(find.text('كان: ${formatPhone('07701234567')}'), findsOneWidget);
+    expect(find.text(formatPhone('07701234567')), findsOneWidget);
     expect(server.allTo('POST /assistant/changes/c1/confirm'), isEmpty);
     await tap(tester, 'أكد');
     expect(server.lastTo('POST /assistant/changes/c1/confirm'), {'toStaff': false});
-    expect(find.text('ينتظر التأكيد'), findsOneWidget);
+    expect(find.text('أرسلنا التغيير، ينتظر التأكيد'), findsOneWidget);
     expect(find.text('أكد'), findsNothing);
   });
 
@@ -110,7 +115,7 @@ void main() {
     });
     await open(tester, server);
     await say(tester, 'أريد تغيير وقت الاستلام');
-    await tap(tester, 'أرسل');
+    await send(tester);
     expect(find.text('المساعد لا يرد الآن'), findsOneWidget);
     await tap(tester, 'أريد موظفاً');
     expect(server.lastTo('POST /tickets'), containsPair('text', 'أريد تغيير وقت الاستلام'));
@@ -127,7 +132,27 @@ void main() {
     expect(find.text('اكتب طلبك'), findsOneWidget);
     expect(find.text('أريد موظفاً'), findsNothing);
     await say(tester, 'أحتاج أكياساً للتغليف');
-    await tap(tester, 'أرسل لموظف');
+    await send(tester);
     expect(server.lastTo('POST /tickets'), containsPair('text', 'أحتاج أكياساً للتغليف'));
+  });
+
+  testWidgets('محادثة فارغة: طلب جاهز يملأ الخانة، ومن يريد موظفاً يكتب له', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /assistant': (_) => chat([]),
+      'POST /tickets': (_) => sent(),
+      'GET /tickets/31': (_) => ticket(),
+    });
+    await open(tester, server);
+    await tap(tester, 'أجّل شحنة …');
+    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, 'أجّل شحنة ');
+    await say(tester, '');
+    await tap(tester, 'أريد موظفاً');
+    expect(server.allTo('POST /tickets'), isEmpty);
+    expect(find.text('أجّل شحنة …'), findsNothing);
+    await say(tester, 'أحتاج أكياساً');
+    await send(tester);
+    expect(server.lastTo('POST /tickets'), containsPair('text', 'أحتاج أكياساً'));
+    expect(server.allTo('POST /assistant/messages'), isEmpty);
   });
 }

@@ -40,20 +40,19 @@ class _ChangeCardState extends ConsumerState<ChangeCard> with Submitting {
         await api.confirmCard(id, toStaff: toStaff);
       }
     });
-    if (isDone && isConfirmed) _end('أرسلنا التغيير');
+    if (isDone && isConfirmed) _end();
   }
 
   Future<void> _drop() async {
     final isDone = await submit(() => ref.read(apiProvider).dropCard(widget.change.id));
-    if (isDone) _end('تركناه، والشحنة كما هي');
+    if (isDone) _end();
   }
 
-  void _end(String said) {
+  void _end() {
     if (!mounted) return;
     refreshShipments(ref);
     refreshTickets(ref);
     widget.onDone();
-    showToast(context, said);
   }
 
   @override
@@ -68,17 +67,15 @@ class _ChangeCardState extends ConsumerState<ChangeCard> with Submitting {
           [change.recipientName ?? change.number, ?change.areaName].join('، '),
           style: Texts.small,
         ),
-        ..._values(change),
+        ..._values(change, isOpen: isOpen),
         if (isOpen && change.why != null) Text(change.why!, style: Texts.small),
         ?failureNotice,
         ...switch (change.state) {
           AssistantChangeState.proposed => _buttons(change),
           AssistantChangeState.sent => [
-            Row(children: [Pill(change.outcome ?? 'أُرسل', tone: PillTone.good)]),
+            Notice(['أرسلنا التغيير', ?change.outcome].join('، '), tone: Tone.good),
           ],
-          _ => [
-            const Row(children: [Pill('تركته', tone: PillTone.plain)]),
-          ],
+          _ => [const Notice('تركته، والشحنة كما هي')],
         },
       ],
     );
@@ -109,7 +106,7 @@ class _ChangeCardState extends ConsumerState<ChangeCard> with Submitting {
       ),
   ];
 
-  static List<Widget> _values(AssistantChange change) {
+  static List<Widget> _values(AssistantChange change, {required bool isOpen}) {
     final AssistantChange(:kind, :before, :after) = change;
     String shown(String value) => switch (kind) {
       ChangeKind.date => formatDay(value),
@@ -117,8 +114,8 @@ class _ChangeCardState extends ConsumerState<ChangeCard> with Submitting {
       _ => value,
     };
     return [
-      if (after != null) Text(shown(after), style: Texts.strong),
-      if (after != null && before != null) Text('كان: ${shown(before)}', style: Texts.small),
+      if (after != null && before != null) FactRow(isOpen ? 'الآن' : 'كان', shown(before)),
+      if (after != null) FactRow(isOpen ? 'يصير' : 'صار', shown(after)),
     ];
   }
 }

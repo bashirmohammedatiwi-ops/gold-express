@@ -4,12 +4,15 @@ import { CUSTOMER_SERVICE, OWNER, Phone, storedFor } from "./phone.ts";
 test("خدمة الزبائن تقيّم الجواب وتبلّغ عن شحنة، ولا ترى مبلغ التعويض", async ({ browser }) => {
   const service = await Phone.signedIn(browser, CUSTOMER_SERVICE);
   await service.tap("المساعدة");
-  await service.sees("طلباتك السابقة");
+  await service.sees("كيف نساعدك؟");
   await service.shot("help-service");
   await expect(service.page.getByText(/180,000/)).toHaveCount(0);
   await service.tap(/أجبنا عنه/);
   await service.sees("نتابعها مع الفرع، وتصل قبل المساء.");
   await service.shot("ticket-solved");
+  await service.tap("نعم، انتهت");
+  await service.sees("كيف كانت خدمتنا؟");
+  await service.shot("ticket-rate");
   await service.tap("جيد");
   await service.sees("انتهى الطلب");
   await service.back();

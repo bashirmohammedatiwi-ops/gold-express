@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../changes/asking_change.dart';
 import '../help/help_data.dart';
 import '../help/open_sent.dart';
+import '../help/talk.dart';
+import '../shipments/shipment_data.dart';
 import 'assistant_data.dart';
 import 'chat_message.dart';
 
@@ -20,21 +23,24 @@ class WriteRequestScreen extends ConsumerStatefulWidget {
 }
 
 class _WriteRequestScreenState extends ConsumerState<WriteRequestScreen>
-    with Submitting, Reporting {
+    with Submitting, Reporting, ShowsEnd {
   final _text = TextEditingController();
-  final _end = GlobalKey();
+  final _box = FocusNode();
 
   /// نفسه حتى يصل، فإعادة الإرسال لا تُجاب مرتين
   String _requestId = const Uuid().v4();
 
+  /// طلب موظفاً قبل أن يكتب شيئاً، فما يكتبه بعدها لموظف
+  bool _wantsEmployee = false;
+
   @override
   void dispose() {
     _text.dispose();
+    _box.dispose();
     super.dispose();
   }
 
-  Future<void> _say() async {
-    final text = _text.text.trim();
+  Future<void> _say(String text) async {
     final isDone = await submit(
       () => ref.read(assistantProvider.notifier).send(_requestId, text, widget.number),
     );
@@ -42,7 +48,7 @@ class _WriteRequestScreenState extends ConsumerState<WriteRequestScreen>
     _requestId = const Uuid().v4();
     _text.clear();
     refreshTickets(ref);
-    _showEnd();
+    showEnd();
   }
 
   Future<void> _toEmployee(String text) async {
@@ -50,37 +56,66 @@ class _WriteRequestScreenState extends ConsumerState<WriteRequestScreen>
     if (mounted && sent != null) openSent(context, sent);
   }
 
-  /// آخر ما قيل فوق خانة الكتابة، فيُسحب إليها
-  void _showEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    final context = _end.currentContext;
-    if (context != null) Scrollable.ensureVisible(context, alignment: 1);
-  });
+  /// ما كتبه الآن، أو آخر ما قاله للمساعد
+  void _askForEmployee(List<AssistantMessage> messages) {
+    final written = _text.text.trim();
+    final said = messages.where((one) => one.isMine).lastOrNull?.text ?? '';
+    final text = written.isEmpty ? said : written;
+    if (text.isNotEmpty) {
+      _toEmployee(text).ignore();
+    } else {
+      setState(() => _wantsEmployee = true);
+      _box.requestFocus();
+    }
+  }
+
+  void _start(String text) {
+    _text.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _box.requestFocus();
+  }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(assistantProvider, (before, now) {
-      if (before?.value == null && now.value != null) _showEnd();
+      if (before?.value == null && now.value != null) showEnd();
     });
     final found = ref.watch(assistantProvider);
-    final isAssisted = found.value?.isReady ?? false;
+    final messages = found.value?.messages ?? const <AssistantMessage>[];
+    final isAssisted = (found.value?.isReady ?? false) && !_wantsEmployee;
     return AppScreen(
       title: isAssisted ? 'المساعد' : 'اكتب طلبك',
       subtitle: widget.number,
-      startsWithCard: false,
       onBack: () => backToHelp(context),
+      actions: [
+        if (isAssisted) HeaderWord('أريد موظفاً', isBusy ? null : () => _askForEmployee(messages)),
+      ],
+      footer: [
+        if (found.hasValue) ...[
+          ?failureNotice,
+          MessageBox(
+            isAssisted ? 'اكتب طلبك' : 'اكتب طلبك لموظف',
+            text: _text,
+            focus: _box,
+            isBusy: isBusy,
+            error: errorOf('text'),
+            onSend: isAssisted ? _say : _toEmployee,
+          ),
+        ],
+      ],
       children: [
         Loaded(
           found,
           onRetry: () => ref.invalidate(assistantProvider),
-          builder: (chat) => _chat(chat?.messages ?? const [], isAssisted: isAssisted),
+          builder: (_) => _chat(messages, isAssisted: isAssisted),
         ),
       ],
     );
   }
 
   Widget _chat(List<AssistantMessage> messages, {required bool isAssisted}) {
-    final isStuck = failure != null;
-    final lastWords = messages.where((one) => one.isMine).lastOrNull?.text;
     final open = [
       for (final message in messages)
         for (final change in message.changes)
@@ -92,10 +127,12 @@ class _WriteRequestScreenState extends ConsumerState<WriteRequestScreen>
       children: [
         if (!isAssisted)
           const Notice('اكتب ما تريد كما تقوله، ويرد عليك موظف في طلباتك.')
-        else if (messages.isEmpty)
+        else if (messages.isEmpty) ...[
           const Notice(
             'اكتب ما تريد تغييره أو تسأل عنه. أجهز التغيير وتؤكده أنت، والمال والشكاوى عند موظف.',
           ),
+          _Starts(widget.number, onChoose: _start),
+        ],
         for (final message in messages)
           ChatMessage(
             message,
@@ -103,40 +140,47 @@ class _WriteRequestScreenState extends ConsumerState<WriteRequestScreen>
             mainCard: open.lastOrNull,
             onDone: () => ref.invalidate(assistantProvider),
           ),
-        ListenableBuilder(
-          key: _end,
-          listenable: _text,
-          builder: (context, _) {
-            final text = _text.text.trim();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
-              children: [
-                AppField(
-                  'طلبك',
-                  controller: _text,
-                  lines: 3,
-                  hint: isAssisted ? 'مثال: أجّل شحنة أم حسين إلى الغد' : null,
-                  error: errorOf('text'),
-                ),
-                ?failureNotice,
-                AppButton(
-                  isAssisted ? 'أرسل' : 'أرسل لموظف',
-                  isBusy: isBusy,
-                  onPressed: text.isEmpty ? null : () => isAssisted ? _say() : _toEmployee(text),
-                ),
-                if (isAssisted && (isStuck || lastWords != null))
-                  AppButton(
-                    'أريد موظفاً',
-                    kind: isStuck ? ButtonKind.plain : ButtonKind.quiet,
-                    onPressed: isBusy
-                        ? null
-                        : () => _toEmployee(text.isEmpty ? lastWords ?? '' : text),
-                  ),
-              ],
-            );
-          },
-        ),
+        SizedBox(key: end),
+      ],
+    );
+  }
+}
+
+/// ثلاثة طلبات يبدأ بها من لا يعرف ماذا يكتب. وفي ملف شحنة: ما يقبله حالها فقط
+class _Starts extends ConsumerWidget {
+  const _Starts(this.number, {required this.onChoose});
+  final String? number;
+  final ValueChanged<String> onChoose;
+
+  static const _any = ['أين شحنة ', 'أجّل شحنة ', 'غيّر عنوان شحنة '];
+  static const _changes = [
+    (ChangeKind.date, 'أجّلها إلى غد'),
+    (ChangeKind.address, 'غيّر عنوانها إلى '),
+    (ChangeKind.phone, 'غيّر هاتف الزبون إلى '),
+    (ChangeKind.note, 'قل للمندوب '),
+  ];
+  static const _most = 3;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final starts = switch (number) {
+      null => _any,
+      final number => [
+        if (ref.watch(shipmentProvider(number)).value case final shipment?)
+          for (final (kind, text) in _changes)
+            if (shipment.optionOf(kind) != null) text,
+      ],
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        for (final text in starts.take(_most))
+          AppButton(
+            text.endsWith(' ') ? '${text.trim()} …' : text,
+            kind: ButtonKind.plain,
+            onPressed: () => onChoose(text),
+          ),
       ],
     );
   }

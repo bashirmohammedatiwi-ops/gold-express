@@ -2,6 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../help/talk.dart';
 import '../shipments/order_row.dart';
 import 'change_card.dart';
 
@@ -16,12 +17,12 @@ class ChatMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AssistantMessage(:isMine, :text, :facts, :changes) = message;
+    final AssistantMessage(:isMine, :text, :at, :facts, :changes) = message;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        _Said(text, isMine: isMine),
+        Bubble(text, by: '${isMine ? 'أنت' : 'المساعد'}، ${formatMoment(at)}', isMine: isMine),
         for (final fact in facts)
           if (_rowsOf(context, fact) case final rows when rows.isNotEmpty) AppCard.rows(rows),
         for (final change in changes)
@@ -52,6 +53,7 @@ class ChatMessage extends StatelessWidget {
     if (fact.ticketId case final id?)
       LineRow(
         title: 'طلبك عند موظف',
+        mark: const DiamondIcon(LucideIcons.headset),
         note: 'يرد عليك فيه',
         onTap: () => context.push('/help/tickets/$id'),
       ),
@@ -66,39 +68,5 @@ class ChatMessage extends StatelessWidget {
       AssistantScreen.problem => '/orders/$number/problem',
       _ => '/orders/$number',
     });
-  }
-}
-
-class _Said extends StatelessWidget {
-  const _Said(this.text, {required this.isMine});
-  final String text;
-  final bool isMine;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Align(
-      alignment: isMine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
-      child: FractionallySizedBox(
-        widthFactor: 0.88,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: isMine ? palette.tint : palette.wash,
-            borderRadius: context.shape.control,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
-              children: [
-                Text(isMine ? 'أنت' : 'المساعد', style: Texts.small.copyWith(color: palette.muted)),
-                Text(text),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
