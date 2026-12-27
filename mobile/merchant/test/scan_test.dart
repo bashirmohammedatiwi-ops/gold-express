@@ -106,6 +106,12 @@ void main() {
     expect(find.text('مُسح: سجى عادل. قطعه 3، تأكد أنها كلها أمامك.'), findsOneWidget);
     await tap(tester, 'لم تُمسح (1)');
     expect(find.text('نور كاظم'), findsOneWidget);
+    // يبقى الملصق أمامها وهو يصوّره، فلا يُقال له إنه مسحه
+    for (var second = 0; second < 6; second += 2) {
+      await read(tester, server, '٢');
+      await tester.pump(const Duration(seconds: 2));
+    }
+    expect(find.textContaining('مسحته من قبل'), findsNothing);
     server.camera.add(photo());
     await tap(tester, 'صوّر طرد سجى عادل');
     expect(server.lastTo('POST /shipments/2/photos')['bytes'], pixel);

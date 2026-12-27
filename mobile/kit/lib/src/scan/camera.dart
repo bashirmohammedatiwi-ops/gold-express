@@ -13,6 +13,12 @@ const _webReader = 'assets/packages/dahab_kit/scan/barcode_reader.js';
 /// الكاميرا الحقيقية. الاختبارات تضع مكانها زراً يقرأ رقماً
 final cameraProvider = Provider<Widget Function(ValueChanged<String> onCode)>((ref) => _Camera.new);
 
+/// توقفت الكاميرا أو عادت، فيعرف من حولها هل يقول «وجّهها إلى الملصق»
+class CameraStopped extends Notification {
+  const CameraStopped({required this.isStopped});
+  final bool isStopped;
+}
+
 class _Camera extends StatefulWidget {
   const _Camera(this.onCode);
   final ValueChanged<String> onCode;
@@ -36,12 +42,17 @@ class _CameraState extends State<_Camera> {
   void initState() {
     super.initState();
     if (kIsWeb) MobileScannerPlatform.instance.setBarcodeLibraryScriptUrl(_webReader);
+    _controller.addListener(_tellStopped);
   }
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  void _tellStopped() {
+    if (mounted) CameraStopped(isStopped: _controller.value.error != null).dispatch(context);
   }
 
   @override

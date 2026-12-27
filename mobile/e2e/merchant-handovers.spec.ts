@@ -102,7 +102,8 @@ test("من منع الكاميرا يعرف السبب، ويكتب الرقم �
   await owner.sees(/الكاميرا ممنوعة على هذا التطبيق/);
   await expect(owner.page.getByRole("button", { name: "اسمح بالكاميرا" })).toBeVisible();
   await owner.shot("scan-denied");
-  await owner.tap("الملصق لا يُقرأ؟ اكتب رقمه");
+  await expect(owner.page.getByText(/وجّه الكاميرا/)).toHaveCount(0);
+  await owner.tap("اكتب رقم الشحنة");
   await expect(owner.page.getByLabel("رقم الشحنة")).toBeVisible();
 });
 

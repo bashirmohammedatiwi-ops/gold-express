@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -31,17 +32,18 @@ class LabelReader extends ConsumerStatefulWidget {
 }
 
 class _LabelReaderState extends ConsumerState<LabelReader> {
-  /// الكاميرا تقرأ الملصق نفسه مرات وهو أمامها
+  /// الكاميرا تقرأ الملصق نفسه مرات وهو أمامها. يُنسى بعد أن يغيب عنها هذه المدة
   static const _sameLabel = Duration(seconds: 3);
 
   ({String code, DateTime at})? _last;
   bool _isBusy = false;
+  bool _isStopped = false;
   ({String text, Tone tone})? _answer;
 
   Future<void> _seen(String code) async {
     final last = _last;
-    if (last?.code == code && clock.now().difference(last!.at) < _sameLabel) return;
-    await _read(code);
+    final isStillThere = last?.code == code && clock.now().difference(last!.at) < _sameLabel;
+    if (!isStillThere) await _read(code);
     _last = (code: code, at: clock.now());
   }
 
@@ -53,8 +55,10 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
       _tell(await widget.onRead(code), Tone.good);
       unawaited(HapticFeedback.mediumImpact());
     } on ApiFailure catch (problem) {
-      _tell(problem.message, Tone.bad);
-      unawaited(HapticFeedback.vibrate());
+      // من أعاد ملصقاً لم يخطئ، فلا أحمر ولا اهتزاز
+      final isRepeated = problem.code == 'already_scanned';
+      _tell(problem.message, isRepeated ? Tone.neutral : Tone.bad);
+      if (!isRepeated) unawaited(HapticFeedback.vibrate());
       chosen = await _choose(problem);
     } finally {
       _isBusy = false;
@@ -97,6 +101,11 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     if (code != null && code.isNotEmpty) await _read(code);
   }
 
+  bool _cameraTurned(CameraStopped camera) {
+    setState(() => _isStopped = camera.isStopped);
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,14 +113,23 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     children: [
       ClipRRect(
         borderRadius: Corners.card,
-        child: SizedBox(height: 300, child: ref.watch(cameraProvider)(_seen)),
+        child: SizedBox(
+          height: 300,
+          child: NotificationListener<CameraStopped>(
+            onNotification: _cameraTurned,
+            child: ref.watch(cameraProvider)(_seen),
+          ),
+        ),
       ),
-      Semantics(
-        liveRegion: true,
-        child: Notice(_answer?.text ?? widget.hint, tone: _answer?.tone ?? Tone.neutral),
-      ),
+      if (_answer != null || !_isStopped)
+        Semantics(
+          liveRegion: true,
+          child: Notice(_answer?.text ?? widget.hint, tone: _answer?.tone ?? Tone.neutral),
+        ),
       if (widget.mayWrite)
-        AppButton('الملصق لا يُقرأ؟ اكتب رقمه', kind: ButtonKind.quiet, onPressed: _write),
+        _isStopped
+            ? AppButton('اكتب رقم الشحنة', icon: LucideIcons.keyboard, onPressed: _write)
+            : AppButton('الملصق لا يُقرأ؟ اكتب رقمه', kind: ButtonKind.quiet, onPressed: _write),
     ],
   );
 }
