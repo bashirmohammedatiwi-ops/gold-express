@@ -1,6 +1,6 @@
 /** ما يُكتب في الخط الزمني مع كل عملية */
 import { FAILURE_REASONS } from "@dahab/shared";
-import type { Step } from "./operation-effects.ts";
+import type { CarrierSaid, Step } from "./operation-effects.ts";
 import type { ShipmentRow } from "./shipment-row.ts";
 
 export const dateDetails = (before: ShipmentRow, after: ShipmentRow) => ({
@@ -8,16 +8,32 @@ export const dateDetails = (before: ShipmentRow, after: ShipmentRow) => ({
   courier: before.holderName,
 });
 
+/** خبر شركة التوصيل قد يصلنا بعد ساعات من حدوثه */
+export const carrierDetails = (
+  before: ShipmentRow,
+  after: ShipmentRow,
+  { type }: CarrierSaid,
+  happenedAt: Date | null,
+): Details => ({
+  carrier: before.carrierName,
+  ...(type === "deliver" && { collected: after.codAmount }),
+  ...(type === "postpone" && { postponedTo: after.postponedTo }),
+  ...(isLate(happenedAt, new Date()) && { happenedAt: happenedAt?.toISOString() }),
+});
+
 type Details = Record<string, unknown> | null;
 
 /** تأخر الشبكة العادي ليس عملاً بلا إنترنت */
 const LATE_MS = 2 * 60_000;
 
+const isLate = (happenedAt: Date | null, now: Date): boolean =>
+  happenedAt !== null && now.getTime() - happenedAt.getTime() >= LATE_MS;
+
 /** تفاصيل الحدث في الخط الزمني. وما وصل متأخراً يُكتب متى حدث فعلاً */
 export function detailsOf(before: ShipmentRow, after: ShipmentRow, step: Step): Details {
   const details = ownDetails(before, after, step);
   const happenedAt = step.input.offline?.happenedAt;
-  if (!happenedAt || step.now.getTime() - happenedAt.getTime() < LATE_MS) return details;
+  if (!happenedAt || !isLate(happenedAt, step.now)) return details;
   return { ...details, happenedAt: happenedAt.toISOString() };
 }
 
@@ -38,7 +54,7 @@ function ownDetails(
       };
     case "correct_delivery":
     case "cancel_delivery":
-      return { reversed: after.codAmount, courier: before.courierName };
+      return { reversed: after.codAmount, courier: before.courierName ?? before.carrierName };
     case "hand_over":
       return { from: before.holderName, courier: after.holderName };
     case "back_to_warehouse":

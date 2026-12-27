@@ -91,7 +91,14 @@ async function departures(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
   const stored = tx
     .select({ toBranchId: sql<number>`${HEADED_TO}`.as("to_branch_id") })
     .from(shipments)
-    .where(and(inStore(branchId), sql`${HEADED_TO} <> ${branchId}`))
+    .where(
+      and(
+        inStore(branchId),
+        sql`${HEADED_TO} <> ${branchId}`,
+        sql`not (${shipments.direction} = 'forward'
+          and goes_by_carrier(${shipments.destinationBranchId}, ${shipments.governorate}))`,
+      ),
+    )
     .as("stored");
   const waiting = await tx
     .select({

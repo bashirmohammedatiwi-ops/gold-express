@@ -164,6 +164,8 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   /** الشحنة التي رجعت هذه منها، وما رجع من هذه */
   splitFrom: z.string().nullable(),
   parts: z.array(shipmentPartSchema),
+  /** شركة التوصيل التي هي عندها أو سلّمتها، ورقمها هناك */
+  carrier: z.object({ id, name: z.string(), number: z.string().nullable() }).nullable(),
 });
 export type Shipment = z.infer<typeof shipmentSchema>;
 

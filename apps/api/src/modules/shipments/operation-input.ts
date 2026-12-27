@@ -51,7 +51,10 @@ export function assertInput(
       "وافق التاجر على ما طلبه الزبون. عد إليه، أو سجّل أنك لم تصل إليه فلا تُحسب زيارة",
     );
   }
-  if (input.operation === "back_to_warehouse" && !hasResult(row)) throw needsResult();
+  // ما رجع من شركة توصيل وصل إلى يدنا، ولو لم يصل خبره قبله
+  if (input.operation === "back_to_warehouse" && row.carrierId === null && !hasResult(row)) {
+    throw needsResult();
+  }
   if (input.operation === "not_reached" && (row.attemptFailedAt || row.notReachedAt)) {
     throw new AppError(409, "already_recorded", "سُجلت لهذه الزيارة نتيجة");
   }

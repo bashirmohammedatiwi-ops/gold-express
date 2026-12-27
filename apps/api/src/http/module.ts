@@ -107,8 +107,8 @@ export async function registerModules(
       continue;
     }
     const isOnFor = (request: FastifyRequest) => {
-      if (request.memberAuth) {
-        const member = memberOf(request);
+      if (request.memberAuth || request.keyAuth) {
+        const member = request.keyAuth?.member ?? memberOf(request);
         return services.db.asMember(member, (tx) => isModuleOnAt(tx, name, member.branchId));
       }
       const actor = actorOf(request);

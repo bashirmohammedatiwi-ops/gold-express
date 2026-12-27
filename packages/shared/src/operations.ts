@@ -13,6 +13,7 @@ export const OPERATION_CODES = [
   "unload",
   "arrive",
   "go_out",
+  "give_to_carrier",
   "start_visit",
   "deliver",
   "fail_attempt",
@@ -50,8 +51,8 @@ export interface OperationRule {
   holderOnly?: boolean;
   /** يسجلها موظف الفرع أيضاً باسم مندوب واقف أمامه، بإحدى هذه الصلاحيات */
   onBehalf?: readonly Permission[];
-  /** لا تُطلب وحدها على شحنة، بل ينفذها قسمها بعد فحوصه: يوم المندوب، أو الرحلة، أو العد مع التاجر، أو تعويضها */
-  within?: "courier_day" | "trip" | "handover" | "compensation" | "follow_up";
+  /** لا تُطلب وحدها على شحنة، بل ينفذها قسمها بعد فحوصه: يوم المندوب، أو الرحلة، أو العد مع التاجر، أو تعويضها، أو شركة التوصيل */
+  within?: "courier_day" | "trip" | "handover" | "compensation" | "follow_up" | "carrier";
   /** ما يجب أن يرسله المنفذ */
   needs?: "note" | "reason" | "date";
 }
@@ -104,6 +105,15 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
     from: ["at_warehouse"],
     direction: "forward",
     position: "current",
+  },
+  /** شركة توصيل أكدت أنها استلمتها، فتصير بعهدتها */
+  give_to_carrier: {
+    label: "استلمتها شركة توصيل",
+    permissions: ["shipments.store"],
+    from: ["at_warehouse"],
+    direction: "forward",
+    position: "current",
+    within: "carrier",
   },
   start_visit: {
     label: "دخلت قائمة المندوب",

@@ -104,6 +104,7 @@ const STEPS: Partial<Record<EventRow["type"], (event: EventRow) => string>> = {
   load_transfer: () => "غادرت الفرع",
   arrive: () => "وصلت الفرع",
   go_out: () => "خرجت للتوصيل",
+  give_to_carrier: () => "خرجت للتوصيل",
   fail_attempt: ({ reason }) => `لم تُسلَّم: ${reason ? FAILURE_REASONS[reason] : ""}`,
   postpone: (event) => postponedTo(event),
   set_date: (event) => postponedTo(event),

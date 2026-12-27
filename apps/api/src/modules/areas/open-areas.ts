@@ -3,9 +3,11 @@ import { asc, eq, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { areas } from "../../db/schema/index.ts";
 
-/** لا يستقبل فرعها شحنة جديدة، فلا نوصل إليها الآن. من يسأل قد لا يرى الفرع نفسه */
-export const isServed = sql<boolean>`(select d.is_open from branch_directory d
-  where d.id = ${areas}.branch_id)`;
+/**
+ * يستقبل فرعها شحنة جديدة، أو توصل إلى محافظتها شركة تعمل معنا. غير ذلك لا نوصل إليها الآن.
+ * من يسأل قد لا يرى الفرع ولا الشركة، فالدالة تقرؤهما عنه.
+ */
+export const isServed = sql<boolean>`is_area_served(${areas}.branch_id, ${areas}.governorate)`;
 
 export const knownAreas = (tx: Tx) =>
   tx

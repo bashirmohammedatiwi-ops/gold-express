@@ -7,6 +7,7 @@ import { API_EVENTS, EVENT_DAYS, OLD_SIGNING_HOURS, OUTAGE_DAYS } from "../api-e
 import { TEST_STEP_NAMES, TEST_WAY } from "../api-test-life.ts";
 import { KEY_REQUESTS_PER_MINUTE } from "../merchant-keys.ts";
 import { FAILURE_REASONS, type FailureReason, STATUS_LABELS, type Status } from "../shipment.ts";
+import { carrierSection } from "./carrier-section.ts";
 import {
   CREATE_EXAMPLE,
   EXAMPLE_LANGUAGE_CODES,
@@ -227,6 +228,7 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
       ],
     },
     partnerSection(write, origin),
+    carrierSection(write),
     {
       id: "limits",
       title: say("الحدود", "Limits"),

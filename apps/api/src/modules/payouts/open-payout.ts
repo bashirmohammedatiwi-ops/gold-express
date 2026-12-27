@@ -2,7 +2,7 @@
 import { nextWorkDay, type PayoutMethod, type Workplace } from "@dahab/shared";
 import { and, eq } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { type merchants, payouts } from "../../db/schema/index.ts";
+import { carriers, type merchants, payouts } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { repayFromShipments } from "../advances/repay.ts";
@@ -38,9 +38,11 @@ export async function openPayout(
   merchant: MerchantRow,
   { amount, method }: Wanted,
   by: OpenedBy,
+  { isSettlement = false } = {},
 ): Promise<PayoutRow> {
   await lockMerchantMoney(tx, merchant.id);
   if (merchant.payeeId !== null) throw paidToPartner();
+  if (!isSettlement) await assertNotCarrier(tx, merchant.id);
   const place = await workplaceOf(tx, merchant.branchId);
   await assertNoneOpen(tx, merchant.id);
   await repayFromShipments(tx, merchant.id);
@@ -72,6 +74,13 @@ export async function openPayout(
   );
   await reserve(tx, row.id, picked.ids);
   return row;
+}
+
+/** مستحق شركة التوصيل يُخصم منه ما عليها أولاً، فلا يخرج إلا من تسويتها */
+async function assertNotCarrier(tx: Tx, merchantId: number): Promise<void> {
+  const isCarrier = eq(carriers.merchantId, merchantId);
+  if ((await elevated(tx, () => tx.$count(carriers, isCarrier))) === 0) return;
+  throw new AppError(409, "settle_net", "هذه شركة توصيل. حسابها يُسوّى بالصافي من ملفها");
 }
 
 async function assertNoneOpen(tx: Tx, merchantId: number): Promise<void> {

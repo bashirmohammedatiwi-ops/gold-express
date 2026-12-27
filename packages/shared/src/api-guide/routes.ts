@@ -115,6 +115,14 @@ export const API_ROUTES = {
     "List the shipments in it with your order numbers",
     "money.use",
   ),
+  "GET /v1/carrier/parcels": live(
+    "ما سلّمناكم وما بعهدتكم. لشركة توصيل",
+    "List what we gave you and what you hold. For delivery companies",
+  ),
+  "POST /v1/carrier/updates": live(
+    "ما حدث لشحنة عندكم، أو حتى 100 معاً",
+    "Send what happened to a shipment you hold, or up to 100 at once",
+  ),
   "GET /v1/status": {
     ar: "هل خدمتنا تعمل الآن، وما حدث في آخر شهر",
     en: "See if our service works now and what happened last month",

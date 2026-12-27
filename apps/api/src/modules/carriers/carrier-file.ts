@@ -1,0 +1,109 @@
+/** صف الشركة وقفلها، والشحنة التي عندها أو في قائمتها */
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
+import {
+  type carrierBatches,
+  carrierParcels,
+  carriers,
+  merchants,
+  shipments,
+} from "../../db/schema/index.ts";
+import { AppError, notFound } from "../../lib/errors.ts";
+import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
+
+export type CarrierRecord = typeof carriers.$inferSelect & { name: string };
+export type ParcelRow = typeof carrierParcels.$inferSelect;
+export type BatchRow = typeof carrierBatches.$inferSelect;
+
+/** في القائمة، أو سُلّمت، أو بعهدتها */
+export const IS_WITH_CARRIER = inArray(carrierParcels.status, ["listed", "given", "held"]);
+
+/** التاجر قد لا يراه فرع آخر، فيُقرأ اسمه بصلاحية النظام */
+export async function carrierOf(tx: Tx, id: number): Promise<CarrierRecord> {
+  const [row] = await elevated(tx, () =>
+    tx
+      .select({ carrier: carriers, name: merchants.name })
+      .from(carriers)
+      .innerJoin(merchants, eq(merchants.id, carriers.merchantId))
+      .where(eq(carriers.merchantId, id)),
+  );
+  if (!row) throw notFound("الشركة");
+  return { ...row.carrier, name: row.name };
+}
+
+/** قفل واحد لكل ما يغير حسابها أو ما في طريقه إليها، فلا يتجاوز اثنان حدها معاً */
+export async function lockCarrier(tx: Tx, id: number): Promise<CarrierRecord> {
+  await elevated(tx, () =>
+    tx
+      .select({ id: carriers.merchantId })
+      .from(carriers)
+      .where(eq(carriers.merchantId, id))
+      .for("update"),
+  );
+  return carrierOf(tx, id);
+}
+
+export const saveCarrier = (tx: Tx, id: number, values: Partial<typeof carriers.$inferInsert>) =>
+  elevated(tx, () => tx.update(carriers).set(values).where(eq(carriers.merchantId, id)));
+
+export const isWorking = ({ startedAt, stoppedAt }: CarrierRecord): boolean =>
+  startedAt !== null && stoppedAt === null;
+export function assertWorking(carrier: CarrierRecord): void {
+  if (carrier.startedAt === null) {
+    throw new AppError(409, "carrier_setup", "لم يكتمل إعداد هذه الشركة بعد");
+  }
+  if (carrier.stoppedAt !== null) {
+    throw new AppError(409, "carrier_stopped", "أوقفت الإدارة تسليم شحنات جديدة لهذه الشركة");
+  }
+}
+
+export const saveParcel = (
+  tx: Tx,
+  id: number,
+  values: Partial<typeof carrierParcels.$inferInsert>,
+) => elevated(tx, () => tx.update(carrierParcels).set(values).where(eq(carrierParcels.id, id)));
+
+/** رقمها عند الشركة يُمسح عندنا كرقمنا، من يوم وصوله */
+export const saveTheirNumber = (tx: Tx, shipmentId: number, carrierNumber: string | null) =>
+  elevated(tx, () =>
+    tx.update(shipments).set({ carrierNumber }).where(eq(shipments.id, shipmentId)),
+  );
+
+/** الشحنة ثم سطرها عند الشركة، بهذا الترتيب دائماً */
+export async function lockParcel(
+  tx: Tx,
+  parcelId: number,
+): Promise<{ parcel: ParcelRow; row: ShipmentRow }> {
+  return elevated(tx, async () => {
+    const [found] = await tx
+      .select({ shipmentId: carrierParcels.shipmentId })
+      .from(carrierParcels)
+      .where(eq(carrierParcels.id, parcelId));
+    if (!found) throw notFound("الشحنة");
+    const row = onlyRow(
+      await tx
+        .select()
+        .from(shipments)
+        .where(eq(shipments.id, found.shipmentId))
+        .for(SHIPMENT_LOCK),
+    );
+    const parcel = onlyRow(
+      await tx.select().from(carrierParcels).where(eq(carrierParcels.id, parcelId)).for("update"),
+    );
+    return { parcel, row };
+  });
+}
+
+/** آخر مرة مرّت بها الشحنة على شركة. null إذا لم تمر */
+export async function parcelOf(tx: Tx, shipmentId: number): Promise<ParcelRow | null> {
+  const [parcel] = await elevated(tx, () =>
+    tx
+      .select()
+      .from(carrierParcels)
+      .where(
+        and(eq(carrierParcels.shipmentId, shipmentId), sql`${carrierParcels.status} <> 'removed'`),
+      )
+      .for("update"),
+  );
+  return parcel ?? null;
+}

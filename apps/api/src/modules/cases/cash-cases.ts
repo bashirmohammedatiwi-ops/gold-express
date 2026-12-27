@@ -19,7 +19,8 @@ interface CashDifference {
   branchId: number | null;
   /** المعدود ناقص المطلوب. لا قضية إذا تطابقا */
   difference: number;
-  holder: { id: string; name: string };
+  /** بلا رقم لشركة توصيل: ليست من موظفينا */
+  holder: { id: string | null; name: string };
   actor: Who;
   note: string;
 }

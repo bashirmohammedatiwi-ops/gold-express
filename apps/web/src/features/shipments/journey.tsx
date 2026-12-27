@@ -135,7 +135,7 @@ export function JourneyFull({ shipment, events }: { shipment: Position; events: 
     last(events, ["pick_up"]) ?? events[0],
     events.find((event) => event.type === "warehouse_in"),
     last(events, ["arrive"]) ?? last(events, ["load_transfer"]),
-    last(events, ["go_out"]),
+    last(events, ["go_out", "give_to_carrier"]),
     last(events, ["deliver", "force_deliver"]),
   ];
   return (

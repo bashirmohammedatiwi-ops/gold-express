@@ -4,6 +4,7 @@ import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   advances,
+  carrierBatches,
   cashClosings,
   cashTransfers,
   charges,
@@ -101,6 +102,12 @@ const FILES: Record<string, string> = {
   "/api/branch-alerts": "branch-alerts",
   "/api/downloads": "downloads",
   "/api/merchants/{id}/partner/merchants": "partner-merchants",
+  "/api/carriers": "carriers",
+  "/api/carriers/{id}": "carrier",
+  "/api/carriers/{id}/lines": "carrier-lines",
+  "/api/carriers/{id}/parcels": "carrier-parcels",
+  "/api/carriers/{id}/settlements": "carrier-settlements",
+  "/api/carrier-batches/{id}": "carrier-batch",
 };
 /** ملفات تطبيق التاجر بجلسة أخرى، فيجربها اختبار قسمها */
 const MEMBER_FILES: Record<string, string> = {
@@ -120,6 +127,9 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/carrier-work": "عدد ما ينتظر كل شركة على رف المخزن الآن",
+  "/api/carriers/{id}/work": "ما أمام عامل المخزن الآن، وقائمته نفسها في ملف carrier-batch",
+  "/api/carriers/{id}/statuses": "معاني الحالات إعداد في شاشة واحدة، وتغييرها في سجل النشاط",
   "/api/assistant/settings": "حد وقائمتان في شاشة واحدة، وتغييرها في ملف سجل النشاط",
   "/api/assistant/reviews": "عينة تُراجع على الشاشة، وفيها كلام ناس لا يخرج في ملف",
   "/api/tickets/{id}/reading": "رأي المساعد في تذكرة واحدة، وما أُرسل منه في ملف تذكرتها",
@@ -293,6 +303,23 @@ const openOpening = () =>
     });
     return row.id;
   });
+
+async function openCarrier() {
+  await ok(admin, "PUT", "/api/modules/carriers/switch", {
+    ...{ enabled: true, branchId: null, isReady: true },
+  });
+  const { id } = await ok(admin, "POST", "/api/carriers", {
+    ...{ name: "شركة توصيل", phone: "07801110009", branchId: w.najaf.id, link: "manual" },
+  });
+  const by = { openedBy: najafManager.id, openedByName: "مخزن" };
+  const [batch] = await w.db.asSystem((tx) =>
+    tx
+      .insert(carrierBatches)
+      .values({ carrierId: id, branchId: w.najaf.id, ...by })
+      .returning(),
+  );
+  return { id, batchId: batch?.id };
+}
 
 const openHandover = () =>
   w.db.asSystem(async (tx) => {
@@ -497,6 +524,11 @@ describe("لكل مكان ملفاه", () => {
     queries["payable-merchants"] = `&branchId=${branchId}`;
     queries["partner-merchants"] = `&id=${merchant.id}`;
     queries["merchant-money"] = `&id=${merchant.id}`;
+    const carrier = await openCarrier();
+    for (const name of ["carrier", "carrier-lines", "carrier-parcels", "carrier-settlements"]) {
+      queries[name] = `&id=${carrier.id}`;
+    }
+    queries["carrier-batch"] = `&id=${carrier.batchId}`;
     const closingId = await openClosing();
     await w.owner.query(
       `insert into cash_counts (closing_id, position, notes, total, counted_by, counted_by_name)
@@ -511,9 +543,13 @@ describe("لكل مكان ملفاه", () => {
     queries["cash-transfer"] = `&id=${await openTransfer()}`;
     queries.handover = `&id=${await openHandover()}`;
     queries["box-moves"] = `&branchId=${branchId}`;
+    /** كشف المندوب له وحده، والقائمة لمن في المخزن */
+    const readers: Record<string, string> = {
+      "my-days": await w.signIn(courierPerson),
+      "carrier-batch": najaf,
+    };
     for (const name of [...new Set(Object.values(FILES)), "merchant-prices"]) {
-      // كشف المندوب له وحده
-      const reader = name === "my-days" ? await w.signIn(courierPerson) : admin;
+      const reader = readers[name] ?? admin;
       const pdf = await download(reader, name, queries[name], "pdf");
       expect([name, pdf.statusCode]).toEqual([name, 200]);
       expect(pdf.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");

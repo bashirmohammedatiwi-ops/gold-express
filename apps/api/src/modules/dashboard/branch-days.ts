@@ -34,6 +34,7 @@ export async function countShipment(tx: Tx, happening: ShipmentHappening): Promi
   const branch = before.currentBranchId;
   switch (type) {
     case "go_out":
+    case "give_to_carrier":
     case "start_visit":
       return bump(tx, at, branch, { out: 1 });
     case "fail_attempt":

@@ -10,7 +10,7 @@ import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
 import { shipments, users } from "../../db/schema/index.ts";
-import type { Actor } from "../../lib/actor.ts";
+import type { Actor, Signer } from "../../lib/actor.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
@@ -28,16 +28,20 @@ import {
 } from "../delivery-proof/proof.ts";
 import { assertMayReceive } from "../handovers/high-value.ts";
 import { tripFor } from "../trips/trip-rules.ts";
-import { dateDetails, detailsOf } from "./operation-details.ts";
+import { carrierDetails, dateDetails, detailsOf } from "./operation-details.ts";
 import {
+  type Carrier,
+  type CarrierSaid,
   type DateStep,
   FOUND,
   LOST,
   newDate,
   type OperationInput,
   patchFor,
+  patchSaid,
   RETURNING,
   type Step,
+  takenBy,
 } from "./operation-effects.ts";
 import { assertInput } from "./operation-input.ts";
 import { operatorOf } from "./operator.ts";
@@ -91,11 +95,14 @@ export async function courierAt(tx: Tx, id: string, branchId: number) {
   return courier;
 }
 
+/** من عدّها مع مندوب الشركة. null إذا أكد نظامها وحده */
+type CountedBy = Pick<Signer, "id" | "fullName"> | null;
+
 interface OutsideHappening {
   type: Operation;
   at: Date;
   note: string;
-  details?: ReturnType<typeof dateDetails>;
+  details?: Record<string, unknown> | null;
 }
 
 export class OperationsService {
@@ -227,6 +234,64 @@ export class OperationsService {
     if (found.direction === "return") return;
     const returning = await this.#save(tx, found, RETURNING, at);
     await this.#recordFor(tx, { member }, found, returning, { type: "confirm_return", at, note });
+  }
+
+  /** أكدت شركة التوصيل أنها استلمتها. من يناديها أقفل الشحنة وفحص أنها في قائمتها */
+  async giveToCarrier(
+    tx: Tx,
+    actor: Actor | null,
+    row: ShipmentRow,
+    carrier: Carrier,
+  ): Promise<ShipmentRow> {
+    const isReady = OPERATIONS.give_to_carrier.from.includes(row.status);
+    if (!isReady || row.direction !== "forward") {
+      throw new AppError(409, "wrong_status", REFUSAL_LABELS.wrong_status);
+    }
+    const at = new Date();
+    const after = await this.#save(tx, row, takenBy(row, carrier, at), at);
+    await this.#recordCarrier(tx, actor, row, after, {
+      ...{ type: "give_to_carrier", at, note: null },
+      details: { carrier: carrier.name, number: after.carrierNumber },
+    });
+    return after;
+  }
+
+  /** ما حدث للشحنة عند الشركة. من يناديها أقفل الشحنة وفحص أنها عندها وأن الخبر ممكن */
+  async carrierSaid(
+    tx: Tx,
+    by: CountedBy,
+    row: ShipmentRow,
+    said: CarrierSaid,
+    { note, happenedAt }: { note: string | null; happenedAt: Date | null },
+  ): Promise<ShipmentRow> {
+    const now = new Date();
+    const place = said.type === "postpone" ? await workplaceOf(tx, row.currentBranchId) : null;
+    const after = await this.#save(tx, row, patchSaid(row, said, { now, place }), now);
+    await this.#recordCarrier(tx, by, row, after, {
+      ...{ type: said.type, at: now, note },
+      details: carrierDetails(row, after, said, happenedAt),
+    });
+    return after;
+  }
+
+  async #recordCarrier(
+    tx: Tx,
+    by: Actor | CountedBy,
+    before: ShipmentRow,
+    after: ShipmentRow,
+    { details, ...happening }: Omit<OutsideHappening, "note"> & { note: string | null },
+  ): Promise<void> {
+    await recordEvent(tx, after, {
+      ...happening,
+      actorId: by?.id ?? null,
+      actorName: by?.fullName ?? before.carrierName ?? after.carrierName,
+      branchId: after.currentBranchId,
+      reason: happening.type === "fail_attempt" ? after.failureReason : null,
+      details,
+    });
+    const actor = by && "role" in by ? by : null;
+    // لم تصلها تغييراتنا في وقتها، فلا يُرفض خبرها بها
+    await this.#events.shipment(tx, { ...happening, actor, before, after, knownAt: new Date(0) });
   }
 
   async #recordFor(

@@ -20,6 +20,8 @@ export function shipmentHolder(
       return "استلمها الزبون";
     case "none":
       return "لا أحد";
+    case "carrier":
+      return `عند ${s.holderName}`;
     case "courier":
       return s.holderName ?? "مندوب لم يعد في النظام";
   }

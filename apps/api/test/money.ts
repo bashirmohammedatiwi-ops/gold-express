@@ -83,15 +83,30 @@ export async function deliverAndCount(
   courier: Person,
   short: number,
 ): Promise<number> {
-  const number = await w.stored();
+  await deliverBy(w, courier, w.cookies.courier, await w.stored(), 50_000);
+  return countCash(w, courier, w.cookies.courier, short);
+}
+
+export async function deliverBy(
+  w: BranchWork,
+  courier: Person,
+  cookie: string,
+  number: string,
+  collected: number,
+): Promise<void> {
   await w.goOut(courier, number);
   await w.accept(courier);
-  await w.mustAct(w.cookies.courier, number, "deliver", { collected: 50_000 });
-  const { cash, commission } = await w.must<CourierAppDay>(
-    w.cookies.courier,
-    "GET",
-    "/api/courier-app/day",
-  );
+  await w.mustAct(cookie, number, "deliver", { collected });
+}
+
+/** يُغلق يومه ويُعد نقده ناقصاً هذا القدر، ويوافق. يعيد رقم الإقفال */
+export async function countCash(
+  w: BranchWork,
+  courier: Person,
+  cookie: string,
+  short = 0,
+): Promise<number> {
+  const { cash, commission } = await w.must<CourierAppDay>(cookie, "GET", "/api/courier-app/day");
   expect((await w.closeDay(courier)).statusCode).toBe(200);
   const { id, closedAt } = await w.must<CashClosing>(
     w.cookies.witness,
@@ -100,7 +115,7 @@ export async function deliverAndCount(
     { notes: notesOf(cash - commission - short) },
   );
   if (!closedAt) {
-    await w.must(w.cookies.courier, "POST", `/api/cash-closings/${id}/answer`, {
+    await w.must(cookie, "POST", `/api/cash-closings/${id}/answer`, {
       answer: "agreed",
     });
   }

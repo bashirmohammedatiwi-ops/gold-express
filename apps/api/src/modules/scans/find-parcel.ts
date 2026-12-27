@@ -1,4 +1,4 @@
-/** الشحنة التي أمام الماسح: من رقمنا، أو رقمها في النظام القديم، أو رقم وصل التاجر */
+/** الشحنة التي أمام الماسح: من رقمنا، أو القديم، أو رقم شركة التوصيل، أو وصل التاجر */
 import { OUR_NUMBER, type ParcelChoice, SCAN_REFUSALS, usesOldSystem } from "@dahab/shared";
 import { and, asc, eq, inArray, ne, notInArray, or, type SQL } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
@@ -56,6 +56,8 @@ async function inScope(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow[
   const labelled = [
     ...(await find(eq(shipments.number, code))),
     ...(await find(and(eq(shipments.oldNumber, code), ne(shipments.status, "cancelled")))),
+    // رقم الشركة لا يخصنا بعد أن انتهت الشحنة، وقد تعيد استعماله
+    ...(await find(and(eq(shipments.carrierNumber, code), IS_OPEN))),
   ];
   const byReference = eq(shipments.reference, code);
   const open = await find(and(byReference, IS_OPEN));
@@ -98,8 +100,8 @@ function asking(code: "choose_parcel" | "is_it_this", choices: ParcelChoice[]): 
   return error;
 }
 
-const isOnLabel = ({ number, oldNumber }: ShipmentRow, code: string) =>
-  code.startsWith(OUR_NUMBER) || number === code || oldNumber === code;
+const isOnLabel = ({ number, oldNumber, carrierNumber }: ShipmentRow, code: string) =>
+  code.startsWith(OUR_NUMBER) || [number, oldNumber, carrierNumber].includes(code);
 
 /**
  * في فرع يعمل بنظامين تُمسح أيضاً ملصقات النظام القديم، وقد يساوي رقم أحدها وصل تاجر عندنا.

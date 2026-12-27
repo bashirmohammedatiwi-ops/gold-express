@@ -1,0 +1,139 @@
+/** شركة نظامها يتصل بنا: يقرأ ما سلّمناها، ويرسل ما حدث له. أخباره تمر من طريق غيرها نفسه */
+import {
+  type ApiCarrierParcels,
+  type ApiCarrierResults,
+  type ApiCarrierUpdate,
+  type apiCarrierParcelsQuery,
+  GOVERNORATES,
+} from "@dahab/shared";
+import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
+import type { z } from "zod";
+import type { Db, Tx } from "../../../db/client.ts";
+import { areas, carrierParcels, carriers, shipments } from "../../../db/schema/index.ts";
+import type { Member } from "../../../lib/member.ts";
+import { pageOf } from "../../../lib/page.ts";
+import { ApiProblem } from "../../public-api/api-problem.ts";
+import {
+  type CarrierRecord,
+  carrierOf,
+  saveCarrier,
+  saveParcel,
+  saveTheirNumber,
+} from "../carrier-file.ts";
+import type { NewsReader } from "../carrier-news.ts";
+
+const PARCELS = 100;
+type Result = ApiCarrierResults["items"][number];
+
+export class TheirLink {
+  readonly #db: Db;
+  readonly #news: NewsReader;
+
+  constructor(db: Db, news: NewsReader) {
+    this.#db = db;
+    this.#news = news;
+  }
+
+  parcels(
+    member: Member,
+    { state, cursor }: z.output<typeof apiCarrierParcelsQuery>,
+  ): Promise<ApiCarrierParcels> {
+    return this.#db.asSystem(async (tx) => {
+      const { merchantId } = await companyOf(tx, member);
+      const statuses = { waiting: ["given"], with_you: ["held"] } as const;
+      const rows = await tx
+        .select({ parcel: carrierParcels, row: shipments, areaName: areas.name })
+        .from(carrierParcels)
+        .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
+        .leftJoin(areas, eq(areas.id, shipments.areaId))
+        .where(
+          and(
+            eq(carrierParcels.carrierId, merchantId),
+            inArray(carrierParcels.status, state ? [...statuses[state]] : ["given", "held"]),
+            cursor ? gt(carrierParcels.id, cursor) : undefined,
+          ),
+        )
+        .orderBy(asc(carrierParcels.id))
+        .limit(PARCELS + 1);
+      const { items, nextCursor } = pageOf(rows, ({ parcel }) => parcel.id, PARCELS);
+      return { next: nextCursor, items: items.map(viewOf) };
+    });
+  }
+
+  /** كل خبر في معاملته: خبر لا يصح لا يوقف ما بعده، وترتيبها كما أرسلتها */
+  async hear(member: Member, updates: readonly ApiCarrierUpdate[]): Promise<ApiCarrierResults> {
+    const carrier = await this.#db.asSystem((tx) => companyOf(tx, member));
+    const items: Result[] = [];
+    for (const update of updates) {
+      const said = await this.#db.asSystem((tx) => this.#hearOne(tx, carrier, update));
+      items.push({ id: update.id, ...said });
+    }
+    await this.#db.asSystem((tx) =>
+      saveCarrier(tx, carrier.merchantId, { heardAt: new Date(), linkError: null }),
+    );
+    return { items };
+  }
+
+  async #hearOne(
+    tx: Tx,
+    carrier: CarrierRecord,
+    { id, number, your_number: theirs, ...said }: ApiCarrierUpdate,
+  ): Promise<Omit<Result, "id">> {
+    // ما في القائمة ولم يخرج بعد كأنه غير موجود، فلا يُحفظ خبره ويعيده نظامها بعد التسليم
+    const [parcel] = await tx
+      .select({ id: carrierParcels.id, shipmentId: shipments.id, number: carrierParcels.number })
+      .from(carrierParcels)
+      .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
+      .where(
+        and(
+          eq(shipments.number, number),
+          eq(carrierParcels.carrierId, carrier.merchantId),
+          inArray(carrierParcels.status, ["given", "held", "ended"]),
+        ),
+      )
+      .orderBy(desc(carrierParcels.id))
+      .limit(1);
+    if (!parcel) return { result: "not_found", message: null };
+    if (theirs !== null && theirs !== parcel.number) {
+      await saveTheirNumber(tx, parcel.shipmentId, theirs);
+      await saveParcel(tx, parcel.id, { number: theirs });
+    }
+    const outcome = await this.#news.hear(tx, carrier, parcel.id, {
+      ...{ externalId: id, code: said.status, saidAt: new Date(said.at), note: said.note },
+      ...{ amount: said.amount, postponedTo: said.postponed_to },
+    });
+    return outcome
+      ? { result: outcome.status, message: outcome.problem }
+      : { result: "repeated", message: null };
+  }
+}
+
+/** حساب شركة اتفقنا أن نظامها يتصل بنا. بعد إيقافها عن الجديد تكمل ما عندها */
+async function companyOf(tx: Tx, { merchantId }: Member): Promise<CarrierRecord> {
+  const [row] = await tx
+    .select({ link: carriers.link, startedAt: carriers.startedAt })
+    .from(carriers)
+    .where(eq(carriers.merchantId, merchantId));
+  if (row?.link !== "theirs" || row.startedAt === null)
+    throw new ApiProblem(403, "key_not_allowed");
+  return carrierOf(tx, merchantId);
+}
+
+function viewOf({
+  parcel,
+  row,
+  areaName,
+}: {
+  parcel: typeof carrierParcels.$inferSelect;
+  row: typeof shipments.$inferSelect;
+  areaName: string | null;
+}): ApiCarrierParcels["items"][number] {
+  return {
+    ...{ number: row.number, your_number: parcel.number },
+    state: parcel.status === "held" ? "with_you" : "waiting",
+    ...{ name: row.recipientName, phone: row.recipientPhone, phone2: row.recipientPhone2 },
+    ...{ province: GOVERNORATES[row.governorate], area: areaName, address: row.address },
+    ...{ cod_amount: row.codAmount, pieces: row.pieces, description: row.description },
+    ...{ notes: row.notes, allow_open: row.allowOpen, return_it: row.returnDecidedAt !== null },
+  };
+}

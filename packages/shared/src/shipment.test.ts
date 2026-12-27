@@ -31,6 +31,7 @@ const parcel = (over: Partial<ShipmentState> = {}): ShipmentState => ({
   nextBranchId: null,
   holderType: "branch",
   holderUserId: null,
+  carrierId: null,
   returnDecidedAt: null,
   keepExtendedAt: null,
   offHoursAt: null,

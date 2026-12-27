@@ -41,7 +41,14 @@ export const DIRECTIONS = ["forward", "return"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 
 /** بذمة من هي الشحنة الآن */
-export const HOLDER_TYPES = ["merchant", "branch", "courier", "customer", "none"] as const;
+export const HOLDER_TYPES = [
+  "merchant",
+  "branch",
+  "courier",
+  "carrier",
+  "customer",
+  "none",
+] as const;
 export type HolderType = (typeof HOLDER_TYPES)[number];
 
 export const FAILURE_REASONS = {

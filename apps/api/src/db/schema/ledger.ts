@@ -14,6 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { carrierSettlements } from "./carriers.ts";
 import { cashClosings } from "./cash.ts";
 import { amount, instant, isScannable } from "./columns.ts";
 import { merchants } from "./merchants.ts";
@@ -113,7 +114,7 @@ export const merchantDues = pgTable(
     shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
     /** رقم شحنته في النظام القديم */
     oldNumber: text("old_number"),
-    /** سبب السطر إذا لم يكن عن شحنة: رصيد سابق، سلفة، أجور راجع */
+    /** سبب السطر إذا لم يكن عن شحنة: رصيد سابق، سلفة، أجور راجع، تسوية شركة توصيل */
     reason: text("reason"),
     /** يخرج في كشف شريكه لا في كشفه. null يخرج للتاجر نفسه */
     payeeId: integer("payee_id").references(() => partners.merchantId),
@@ -123,14 +124,16 @@ export const merchantDues = pgTable(
       .references(() => branches.id),
     /** ما يزيد به مستحقه. السالب خصم */
     amount: amount("amount").notNull(),
-    /** ما قبضه المندوب، وأجرتنا منه، وعمولته كما سُجلت وقتها */
+    /** ما قُبض من الزبون، وأجرتنا منه، وعمولة المندوب أو أجرة شركة التوصيل كما سُجلت وقتها */
     cash: amount("cash").notNull().default(0),
     fee: amount("fee").notNull().default(0),
     commission: amount("commission").notNull().default(0),
     courierId: uuid("courier_id").references(() => users.id),
+    /** سلّمتها شركة توصيل بدل المندوب، ونقدها يصل مع تسويتها */
+    carrierId: integer("carrier_id").references(() => merchants.id),
     /** الإقفال الذي عُدّ فيه نقدها */
     closingId: integer("closing_id").references(() => cashClosings.id),
-    /** متى دخل نقدها الصندوق. null ما دام بذمة المندوب */
+    /** متى دخل نقدها الصندوق. null ما دام بذمة المندوب أو الشركة */
     cashAt: instant("cash_at"),
     /**
      * سجل المندوب تسليمها من هاتفه قرب العنوان، ومعه رمز الزبون أو صورة.
@@ -142,6 +145,8 @@ export const merchantDues = pgTable(
     /** الدفعة التي حُجزت فيها. سطر واحد في دفعة واحدة، فلا تُدفع شحنة مرتين */
     payoutId: integer("payout_id").references(() => payouts.id),
     paidAt: instant("paid_at"),
+    /** لشركة توصيل: التسوية التي دخل فيها، مع ما عليها */
+    settlementId: integer("settlement_id").references(() => carrierSettlements.id),
     /** أوقفته قضية مفتوحة، فلا يدخل دفعة حتى تُحسم. رقم القضية */
     heldByCaseId: integer("held_by_case_id"),
     /** ما ينتظره رصيد قديم قبل أن يُدفع أو يُخصم */
@@ -159,8 +164,9 @@ export const merchantDues = pgTable(
       .where(sql`${t.oldNumber} is not null and ${t.voidAt} is null`),
     check(
       "merchant_dues_source",
-      sql`(${t.kind} = 'opening') = (num_nonnulls(${t.oldNumber}, ${t.reason}) = 1)
-        and (${t.shipmentId} is not null or ${t.kind} = 'opening')`,
+      sql`(${t.kind} in ('opening', 'carrier_settled'))
+          = (num_nonnulls(${t.oldNumber}, ${t.reason}) = 1)
+        and (${t.shipmentId} is not null or ${t.kind} in ('opening', 'carrier_settled'))`,
     ),
     index("merchant_dues_courier_cash_idx")
       .on(t.courierId)

@@ -2,6 +2,7 @@
 import {
   can,
   cancelledDeliveryLines,
+  carrierDeliveryLines,
   type Delivery,
   type DueKind,
   deliveryLines,
@@ -21,6 +22,7 @@ import { holdCourier } from "../courier-days/duty.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, payeeOf, recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { carrierFeeOf } from "./carrier-fee.ts";
 import { followOldDue, wasReturnCharged } from "./old-dues.ts";
 
 export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise<void> {
@@ -45,9 +47,33 @@ export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise
   }
 }
 
+/** المبلغ على الشركة حتى تسويتها. أجرتها من سعرها لهذه المحافظة يوم استلمتها */
+async function recordByCarrier(tx: Tx, happening: ShipmentHappening): Promise<void> {
+  const { after } = happening;
+  const { carrierId, fee } = after;
+  if (carrierId === null || fee === null) {
+    throw new Error(`${after.number} was delivered by no carrier or has no fee`);
+  }
+  const cash = after.codAmount;
+  const carrierFee = await carrierFeeOf(tx, after.id);
+  await postEntry(tx, {
+    ...about(happening),
+    kind: "delivery",
+    lines: carrierDeliveryLines({
+      ...{ merchantId: after.merchantId, branchId: after.currentBranchId },
+      ...{ carrierId, cash, fee, carrierFee },
+    }),
+  });
+  await addDue(tx, after, "delivery", {
+    ...{ at: happening.at, amount: cash - fee, cash, fee, carrierId, commission: carrierFee },
+    cashAt: cash === 0 ? happening.at : null,
+  });
+}
+
 /** المبلغ يصير بذمة من كانت بعهدته لحظة التسليم */
 async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { before, after } = happening;
+  if (before?.holderType === "carrier") return recordByCarrier(tx, happening);
   const courierId = before?.holderUserId;
   if (!courierId || after.fee === null) {
     throw new Error(`${after.number} was delivered with no courier or no fee`);
@@ -111,6 +137,7 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
       .limit(1);
     return row;
   });
+  if (due?.carrierId) return undoByCarrier(tx, happening, { ...due, carrierId: due.carrierId });
   if (!due?.courierId) throw new Error(`${after.number} has no delivery to undo`);
   // المعدود الآن حُسبت عمولته، فلا تتغير قبل أن يُثبَّت
   const isBeingCounted = (await openClosing(tx, due.courierId)) !== undefined;
@@ -149,6 +176,20 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     holder: await holderOf(tx, due.courierId),
     actor: happening.actor,
     note: [happening.note, takenCommission(due.commission - commission)].filter(Boolean).join(". "),
+  });
+}
+
+/** عكس قيدها تماماً، سُوّيت أم لم تُسوَّ: ما دفعته عنها يصير لها في التسوية القادمة */
+async function undoByCarrier(
+  tx: Tx,
+  happening: ShipmentHappening,
+  due: typeof merchantDues.$inferSelect & { carrierId: number },
+): Promise<void> {
+  await takeBackDue(tx, happening, due);
+  await postEntry(tx, {
+    ...about(happening),
+    kind: "delivery_undone",
+    lines: reversed(carrierDeliveryLines({ ...due, carrierFee: due.commission })),
   });
 }
 

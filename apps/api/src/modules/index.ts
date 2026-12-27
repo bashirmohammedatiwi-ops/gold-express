@@ -13,6 +13,8 @@ import { auditModule } from "./audit/audit.routes.ts";
 import { authModule } from "./auth/auth.routes.ts";
 import { branchAlertsModule } from "./branch-alerts/branch-alerts.routes.ts";
 import { branchCashModule } from "./branch-cash/branch-cash.routes.ts";
+import { carrierCareModule } from "./carriers/carrier-care.routes.ts";
+import { carriersModule } from "./carriers/carriers.routes.ts";
 import { casesModule } from "./cases/cases.routes.ts";
 import { cashModule } from "./cash/cash.routes.ts";
 import { changesModule } from "./changes/changes.routes.ts";
@@ -91,6 +93,7 @@ export const MODULES: readonly Module[] = [
   workRulesModule,
   tripsModule,
   moneyModule,
+  carrierCareModule,
   casesModule,
   compensationsModule,
   followUpsModule,
@@ -102,6 +105,7 @@ export const MODULES: readonly Module[] = [
   chargesModule,
   cashModule,
   payoutsModule,
+  carriersModule,
   merchantHelpModule,
   merchantMoneyModule,
   earlyPayModule,

@@ -146,6 +146,12 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
         select branch_id, -change from opening_moves where status = 'done'
       ) entered group by owner`,
   ),
+  carriers: explained(
+    "carrier_due",
+    sql`a.merchant_id`,
+    sql`select carrier_id as owner, sum(amount) as amount from carrier_lines
+      where settlement_id is null and void_at is null group by carrier_id`,
+  ),
   // بعد الجرد يساوي الصندوق ما عُدّ، وقيد الفرق داخل في آخر قيده
   boxes: sql`
     select ${OWNER} as label, c.counted + coalesce(m.amount, 0) as expected, a.balance as actual

@@ -14,8 +14,8 @@ import {
   worksIn,
 } from "@dahab/shared";
 import { and, asc, eq, gte, sql } from "drizzle-orm";
-import type { Tx } from "../../db/client.ts";
-import { areas, shipmentEvents, shipments } from "../../db/schema/index.ts";
+import { elevated, type Tx } from "../../db/client.ts";
+import { areas, merchants, shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
@@ -135,6 +135,15 @@ const partsOf = (tx: Tx, { id }: ShipmentRow): Promise<ShipmentPart[]> =>
     .where(eq(shipments.splitFromId, id))
     .orderBy(asc(shipments.id));
 
+/** حساب الشركة قد لا يراه هذا الفرع، واسمها يظهر لمن يرى الشحنة */
+async function carrierOf(tx: Tx, { carrierId, carrierNumber }: ShipmentRow) {
+  if (carrierId === null) return null;
+  const [found] = await elevated(tx, () =>
+    tx.select({ name: merchants.name }).from(merchants).where(eq(merchants.id, carrierId)),
+  );
+  return { id: carrierId, name: found?.name ?? "", number: carrierNumber };
+}
+
 export async function viewShipment(tx: Tx, actor: Actor, number: string): Promise<Shipment> {
   const [found] = await tx
     .select({
@@ -194,5 +203,6 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
     editable: editable(operator, row),
     splitFrom,
     parts: await partsOf(tx, row),
+    carrier: await carrierOf(tx, row),
   };
 }

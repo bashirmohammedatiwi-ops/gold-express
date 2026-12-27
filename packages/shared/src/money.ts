@@ -21,6 +21,8 @@ export const ACCOUNTS = {
   old_cash: { label: "نقد النظام القديم", side: "debit", owner: "box" },
   bank: { label: "مصرف أو محفظة", side: "debit", owner: "company" },
   cash_in_transit: { label: "نقد في الطريق", side: "debit", owner: "user" },
+  /** ما قبضته شركات التوصيل من زبائننا ولم تدفعه، بعد أجرتها. السالب لها علينا */
+  carrier_due: { label: "شركات التوصيل", side: "debit", owner: "merchant" },
   /** ما بقي على التجار من سلفهم. منفصل عن مستحقهم */
   merchant_advance: { label: "سلف التجار", side: "debit", owner: "merchant" },
   merchant_due: { label: "مستحق التاجر", side: "credit", owner: "merchant" },
@@ -30,6 +32,7 @@ export const ACCOUNTS = {
   fee_revenue: { label: "إيراد الأجور", side: "credit", owner: "branch" },
   commission_expense: { label: "عمولات المندوبين", side: "debit", owner: "branch" },
   difference_expense: { label: "فروقات تحملتها الشركة", side: "debit", owner: "branch" },
+  carrier_expense: { label: "أجور شركات التوصيل", side: "debit", owner: "branch" },
   operating_expense: { label: "مصروفات", side: "debit", owner: "branch" },
   compensation_expense: { label: "تعويضات", side: "debit", owner: "branch" },
   bad_debt_expense: { label: "ديون لا تُسترد", side: "debit", owner: "branch" },
@@ -102,6 +105,11 @@ export const ENTRY_KINDS = {
   opening_corrected: "تصحيح رصيد افتتاحي",
   old_branch_cash: "نقد من عمل النظام القديم",
   old_cash_merged: "ضُم نقد القديم إلى الصندوق",
+  carrier_return: "أجرة شركة توصيل عن راجع",
+  carrier_charged: "شحنة ضاعت عند شركة توصيل",
+  carrier_relieved: "سقط عن شركة توصيل ما ضاع عندها",
+  carrier_difference: "فرق مبلغ مع شركة توصيل",
+  carrier_settled: "تسوية مع شركة توصيل",
 } as const;
 export type EntryKind = keyof typeof ENTRY_KINDS;
 export const ENTRY_KIND_CODES = Object.keys(ENTRY_KINDS) as [EntryKind, ...EntryKind[]];
@@ -117,6 +125,7 @@ export const DUE_KINDS = [
   "compensation_returned",
   "advance_repaid",
   "opening",
+  "carrier_settled",
 ] as const;
 export type DueKind = (typeof DUE_KINDS)[number];
 
@@ -152,6 +161,22 @@ export const deliveryLines = (d: Delivery): Line[] =>
     { account: "fee_revenue", branchId: d.branchId, change: d.fee },
     { account: "commission_expense", branchId: d.branchId, change: d.commission },
     { account: "courier_commission", userId: d.courierId, change: d.commission },
+  ]);
+
+export interface CarrierDelivery
+  extends Pick<Delivery, "merchantId" | "branchId" | "cash" | "fee"> {
+  /** حساب الشركة عندنا */
+  carrierId: number;
+  /** أجرتها عن هذه الشحنة، تأخذها مما قبضته */
+  carrierFee: number;
+}
+/** سلّمتها شركة توصيل: عليها ما قبضته بعد أجرتها، وللتاجر حقه كأن مندوبنا سلّمها */
+export const carrierDeliveryLines = (d: CarrierDelivery): Line[] =>
+  present([
+    { account: "carrier_due", merchantId: d.carrierId, change: d.cash - d.carrierFee },
+    { account: "carrier_expense", branchId: d.branchId, change: d.carrierFee },
+    { account: "merchant_due", merchantId: d.merchantId, change: d.cash - d.fee },
+    { account: "fee_revenue", branchId: d.branchId, change: d.fee },
   ]);
 
 /** ت8 أ: قبض المبلغ القديم بعد أن خُفّض وهو لا يعلم. الزيادة على ذمته حتى يسلّمها، وهي للزبون */

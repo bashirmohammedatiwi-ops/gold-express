@@ -71,6 +71,7 @@ function read(db: Db, actor: Actor, branchId: number, most: number): Promise<OnP
 
 function groupOf({ holderType, holderName }: ShipmentSummary): string {
   if (holderType === "merchant") return AT_MERCHANTS;
+  if (holderType === "carrier") return `عند ${holderName}`;
   return holderType === "courier" ? `مع ${holderName ?? "مندوب لم يعد في النظام"}` : STORE;
 }
 

@@ -3,10 +3,10 @@ import { type shipmentCreateBody, shipmentNumber } from "@dahab/shared";
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { areas, branches, merchants, shipments, stores } from "../../db/schema/index.ts";
+import { areas, branches, carriers, merchants, shipments, stores } from "../../db/schema/index.ts";
 import { newTrackingToken } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
-import { NOT_SERVED } from "../areas/open-areas.ts";
+import { isServed, NOT_SERVED } from "../areas/open-areas.ts";
 import { priceShipment } from "../prices/pricing.ts";
 import { recordEvent, type ShipmentRow } from "./shipment-row.ts";
 
@@ -66,7 +66,7 @@ export async function placeOf(
     throw invalidField("areaId", "المنطقة ليست من هذه المحافظة");
   }
   const { merchantId, storeId, priceListId, originBranchId } = sender;
-  await assertRoute(tx, sender, area.branchId);
+  await assertRoute(tx, sender, area);
   const priced = await priceShipment(tx, {
     ...{ merchantId, storeId, priceListId, originBranchId },
     area,
@@ -79,7 +79,11 @@ export async function placeOf(
 const originClosed = (message: string) => new AppError(422, "origin_not_accepting", message);
 
 /** الفرعان يستقبلان شحنة جديدة، وأحدهما على الأقل يعمل هنا. غير ذلك تبقى الشحنة في النظام القديم */
-async function assertRoute(tx: Tx, from: PlacedFrom, to: number): Promise<void> {
+async function assertRoute(
+  tx: Tx,
+  from: PlacedFrom,
+  { id: areaId, branchId: to }: { id: number; branchId: number },
+): Promise<void> {
   const ends = await elevated(tx, () =>
     tx
       .select({
@@ -94,7 +98,8 @@ async function assertRoute(tx: Tx, from: PlacedFrom, to: number): Promise<void> 
   const find = (id: number) => ends.find((one) => one.id === id);
   const isNew = from.destinationBranchId === undefined;
   if (isNew) assertSends(find(from.originBranchId));
-  if (from.destinationBranchId !== to && !mayReceive(find(to), from)) {
+  const isPlaced = from.destinationBranchId === to || mayReceive(find(to), from);
+  if (!isPlaced && !(await isByCarrier(tx, from.merchantId, areaId))) {
     throw invalidField("areaId", NOT_SERVED);
   }
   if (ends.every(({ stage }) => stage === "handover")) {
@@ -114,6 +119,14 @@ function mayReceive(to: End | undefined, { destinationBranchId, status = "new" }
   const isHeld = destinationBranchId === null && status !== "new";
   return to.isOpen || (isHeld && to.isActive && to.stage !== "not_started");
 }
+
+/** لا فرع لنا فيها، وتوصل إليها شركة. ما أرسلته إلينا شركة لا يُحول إلى أخرى */
+const isByCarrier = (tx: Tx, merchantId: number, areaId: number): Promise<boolean> =>
+  elevated(tx, async () => {
+    const isFromCarrier = eq(carriers.merchantId, merchantId);
+    if ((await tx.$count(carriers, isFromCarrier)) > 0) return false;
+    return (await tx.$count(areas, and(eq(areas.id, areaId), isServed))) > 0;
+  });
 
 /** منطقتها لم تُعرف بعد. يُفحص فرعها وحده، والذي لم ينتقل لا يُدخل شحنة لا نعرف وجهتها */
 async function assertOrigin(tx: Tx, branchId: number): Promise<void> {

@@ -383,6 +383,7 @@ enum DueKind {
   compensationReturned('compensation_returned', 'تعويض أعدته إلينا'),
   advanceRepaid('advance_repaid', 'تسديد السلفة'),
   opening('opening', 'من النظام القديم'),
+  carrierSettled('carrier_settled', 'تسوية بالصافي مع الشركة'),
   unknown('', '');
   const DueKind(this.code, this.label);
   final String code;

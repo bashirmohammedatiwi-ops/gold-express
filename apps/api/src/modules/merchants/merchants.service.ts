@@ -12,7 +12,7 @@ import {
 import { and, desc, eq, ilike, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { branches, merchants, priceLists, shipments } from "../../db/schema/index.ts";
+import { branches, carriers, merchants, priceLists, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
@@ -62,6 +62,10 @@ function selectMerchants(tx: Tx, where: SQL | undefined, size = PAGE): Promise<M
     .orderBy(desc(merchants.id))
     .limit(size + 1);
 }
+
+/** شركة التوصيل حساب تاجر، ومكانها في قائمة الشركات */
+const IS_NOT_CARRIER = sql`not exists (select 1 from ${carriers}
+  where ${carriers.merchantId} = ${merchants.id})`;
 
 export async function getMerchant(tx: Tx, id: number): Promise<Merchant> {
   const [row] = await selectMerchants(tx, eq(merchants.id, id));
@@ -169,7 +173,7 @@ export class MerchantsService {
 
   list(actor: Actor, query: z.output<typeof merchantListQuery>, size = PAGE) {
     return this.#db.asActor(actor, async (tx) => {
-      const conditions: (SQL | undefined)[] = [merchantsInScope(actor)];
+      const conditions: (SQL | undefined)[] = [merchantsInScope(actor), IS_NOT_CARRIER];
       if (query.q) {
         const phone = normalizeIraqiMobile(query.q);
         conditions.push(
@@ -223,7 +227,13 @@ export class MerchantsService {
     });
   }
 
-  create(actor: Actor, input: z.output<typeof merchantCreateBody>, meta: RequestMeta) {
+  /** andThen يكمل حساباً من نوع خاص في المعاملة نفسها */
+  create(
+    actor: Actor,
+    input: z.output<typeof merchantCreateBody>,
+    meta: RequestMeta,
+    andThen?: (tx: Tx, id: number) => Promise<void>,
+  ) {
     const run = async (tx: Tx) => {
       await assertBranch(tx, actor, input.branchId);
       await assertPhoneFree(tx, "merchant", ownerOf(actor, { id: null, ...input }));
@@ -238,6 +248,7 @@ export class MerchantsService {
         branchId: merchant.branchId,
         after: describeMerchant(merchant),
       });
+      await andThen?.(tx, row.id);
       return { id: row.id };
     };
     return askOnClash(this.#db, () => this.#db.asActor(actor, run));

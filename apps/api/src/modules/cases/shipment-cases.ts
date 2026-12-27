@@ -112,6 +112,7 @@ const IN_HAND: readonly ShipmentHappening["type"][] = [
   "load_transfer",
   "arrive",
   "go_out",
+  "give_to_carrier",
   "hand_over",
   "keep",
   "deliver",

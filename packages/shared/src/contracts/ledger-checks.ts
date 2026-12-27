@@ -17,6 +17,7 @@ export const LEDGER_CHECKS = {
   compensations: "مصروف التعويض يساوي ما دخل مستحق التجار",
   in_transit: "كل نقد في الطريق له نقل أو دفعة باسم حاملها",
   openings: "ما دخل كل فرع يوم نقله هو ما وافقت عليه الإدارة",
+  carriers: "حساب كل شركة توصيل مجموع ما لم يُسوَّ معها",
   boxes: "كل صندوق يساوي آخر جرد مع حركاته بعده",
 } as const;
 export type LedgerCheckCode = keyof typeof LEDGER_CHECKS;

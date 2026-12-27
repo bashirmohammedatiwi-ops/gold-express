@@ -104,6 +104,12 @@ export const shipments = pgTable(
     courierId: uuid("courier_id").references(() => users.id),
     courierName: text("courier_name"),
 
+    /** شركة التوصيل التي هي عندها أو سلّمتها. يُمسح إذا رجعت الشحنة إلى مخزننا */
+    carrierId: integer("carrier_id").references(() => merchants.id),
+    carrierName: text("carrier_name"),
+    /** رقمها في نظام الشركة، وهو على ملصقها. يبقى بعد رجوعها، فيُمسح ويُبحث به */
+    carrierNumber: text("carrier_number"),
+
     /** الرحلة التي هي فيها الآن، والكيس الذي وُضعت فيه */
     tripId: integer("trip_id").references((): AnyPgColumn => trips.id),
     bagId: integer("bag_id").references((): AnyPgColumn => bags.id),
@@ -173,6 +179,10 @@ export const shipments = pgTable(
     uniqueIndex("shipments_old_number")
       .on(t.oldNumber)
       .where(sql`${t.oldNumber} is not null and ${t.status} <> 'cancelled'`),
+    check("shipments_carrier_number_clean", isScannable(t.carrierNumber)),
+    index("shipments_carrier_number_idx")
+      .on(t.carrierNumber)
+      .where(sql`${t.carrierNumber} is not null`),
     index("shipments_phone_idx").on(t.recipientPhone),
     index("shipments_phone2_idx")
       .on(t.recipientPhone2)

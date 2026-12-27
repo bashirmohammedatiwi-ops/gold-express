@@ -2,6 +2,7 @@
 import {
   type ComesBack,
   daysBetween,
+  type FailureReason,
   type Operation,
   type operationBody,
   postponedSoFar,
@@ -54,6 +55,13 @@ export interface Step {
   isPromised: boolean;
 }
 
+/** شركة توصيل استلمتها، ورقمها في نظامها إن أعطته */
+export interface Carrier {
+  id: number;
+  name: string;
+  number: string | null;
+}
+
 /** ما يحتاجه الموعد وحده، ولا يهم من طلبه */
 export type DateStep = Pick<Step, "input" | "now" | "place">;
 
@@ -67,6 +75,7 @@ const NOTHING_KEPT = {
   returnDecidedAt: null,
 } as const;
 const NO_ONE = { holderUserId: null, holderName: null, stationId: null, bagId: null } as const;
+const NO_CARRIER = { carrierId: null, carrierName: null } as const;
 
 export const LOST = {
   ...NO_ONE,
@@ -81,6 +90,7 @@ export const LOST = {
 /** في مخزن الفرع الذي وجدها، ولا يُعرف في أي محطة */
 export const FOUND = {
   ...NO_ONE,
+  ...NO_CARRIER,
   status: "at_warehouse",
   holderType: "branch",
 } as const satisfies ShipmentPatch;
@@ -89,6 +99,49 @@ export const RETURNING = {
   postponedTo: null,
   plannedCourierId: null,
 } as const satisfies ShipmentPatch;
+
+const newVisit = (row: ShipmentRow, now: Date) =>
+  ({
+    attempts: row.attempts + 1,
+    listedAt: now,
+    notReachedAt: null,
+    attemptFailedAt: null,
+    failureReason: null,
+    postponedTo: null,
+    // مسحها ليبقيها معه أمس، واليوم لها نتيجة جديدة
+    shownAt: null,
+  }) as const satisfies ShipmentPatch;
+
+/** زيارة لم تُحسب، لأنه لم يصل إليها أو لم يصل رمزها، ثم جاءت نتيجتها */
+const visitedNow = (row: ShipmentRow) => ({
+  attempts: row.attempts + (row.notReachedAt || row.failureReason === "no_code" ? 1 : 0),
+  notReachedAt: null,
+  notReachedDays: 0,
+});
+
+const goneOut = (row: ShipmentRow, now: Date) =>
+  ({
+    ...NOTHING_KEPT,
+    ...newVisit(row, now),
+    status: "out_for_delivery",
+    stationId: null,
+    bagId: null,
+    plannedCourierId: null,
+    wentOutAt: now,
+  }) as const satisfies ShipmentPatch;
+
+/** أكدت الشركة أنها استلمتها. عهدتها عليها من الآن، ونتيجتها تأتي منها */
+export const takenBy = (row: ShipmentRow, carrier: Carrier, now: Date): ShipmentPatch => ({
+  ...goneOut(row, now),
+  holderType: "carrier",
+  holderUserId: null,
+  holderName: carrier.name,
+  courierId: null,
+  courierName: null,
+  carrierId: carrier.id,
+  carrierName: carrier.name,
+  carrierNumber: carrier.number ?? row.carrierNumber,
+});
 
 /** ما يتغير في الشحنة مع كل عملية. الشروط فُحصت قبله في refusal */
 export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
@@ -100,22 +153,8 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     stationId: null,
   } as const;
   const stored = { ...FOUND, stationId: actor.stationId };
-  /** زيارة لم تُحسب، لأنه لم يصل إليها أو لم يصل رمزها، ثم جاءت نتيجتها */
-  const visited = {
-    attempts: row.attempts + (row.notReachedAt || row.failureReason === "no_code" ? 1 : 0),
-    notReachedAt: null,
-    notReachedDays: 0,
-  };
-  const freshVisit = {
-    attempts: row.attempts + 1,
-    listedAt: now,
-    notReachedAt: null,
-    attemptFailedAt: null,
-    failureReason: null,
-    postponedTo: null,
-    // مسحها ليبقيها معه أمس، واليوم لها نتيجة جديدة
-    shownAt: null,
-  } as const;
+  const visited = visitedNow(row);
+  const freshVisit = newVisit(row, now);
 
   switch (input.operation) {
     case "cancel":
@@ -144,15 +183,10 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
       return { ...stored, currentBranchId: row.nextBranchId, nextBranchId: null, tripId: null };
     case "go_out":
       return {
+        ...goneOut(row, now),
         ...held,
-        ...NOTHING_KEPT,
-        ...freshVisit,
-        status: "out_for_delivery",
-        bagId: null,
         courierId: courier.id,
         courierName: courier.fullName,
-        plannedCourierId: null,
-        wentOutAt: now,
       };
     case "start_visit":
       return freshVisit;
@@ -169,15 +203,8 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     case "deliver":
     case "force_deliver":
       return {
-        ...visited,
-        ...NO_ONE,
-        ...NOTHING_KEPT,
+        ...deliveredNow(row),
         status: step.back ? "partially_delivered" : "delivered",
-        wholeAmount: null,
-        holderType: "customer",
-        failureReason: null,
-        postponedTo: null,
-        attemptFailedAt: null,
         wasForced: input.operation === "force_deliver",
         offHoursAt: step.isOffHours ? now : null,
       };
@@ -225,14 +252,16 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     case "correct_delivery":
       return {
         status: "out_for_delivery",
-        holderType: "courier",
-        holderUserId: row.courierId,
-        holderName: row.courierName,
+        ...(row.carrierId === null
+          ? { holderType: "courier", holderUserId: row.courierId, holderName: row.courierName }
+          : { holderType: "carrier", holderName: row.carrierName }),
         wasForced: false,
         offHoursAt: null,
       };
     case "cancel_delivery":
       return { ...stored, wasForced: false, offHoursAt: null };
+    case "give_to_carrier":
+      throw new Error(`${row.number} is given to a carrier by takenBy`);
     case "explain_off_hours":
       return { offHoursAt: null };
     case "recover":
@@ -240,7 +269,68 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
   }
 }
 
-function postponedDaysWith(row: ShipmentRow, { input: { postponedTo }, place }: DateStep): number {
+const deliveredNow = (row: ShipmentRow) =>
+  ({
+    ...visitedNow(row),
+    ...NO_ONE,
+    ...NOTHING_KEPT,
+    status: "delivered",
+    wholeAmount: null,
+    holderType: "customer",
+    failureReason: null,
+    postponedTo: null,
+    attemptFailedAt: null,
+  }) as const satisfies ShipmentPatch;
+
+/** ما قالته شركة التوصيل عن شحنة عندها */
+export type CarrierSaid =
+  | { type: "deliver" | "start_visit" | "report_missing" | "confirm_return" }
+  | { type: "fail_attempt"; reason: FailureReason }
+  | { type: "postpone"; postponedTo: string };
+
+/** أثره. لا حدود لمواعيدها ولا لزياراتها: تلك لمندوبينا، وهذه أخبار عما حدث */
+export function patchSaid(
+  row: ShipmentRow,
+  said: CarrierSaid,
+  { now, place }: Pick<Step, "now" | "place">,
+): ShipmentPatch {
+  switch (said.type) {
+    case "deliver":
+      return { ...deliveredNow(row), wasForced: false };
+    case "start_visit":
+      return newVisit(row, now);
+    case "report_missing":
+      return {};
+    case "confirm_return":
+      return { returnDecidedAt: now };
+    case "fail_attempt":
+      return {
+        ...visitedNow(row),
+        failureReason: said.reason,
+        ...(said.reason === "address_problem" && { addressFailedAt: now }),
+        postponedTo: null,
+        attemptFailedAt: row.attemptFailedAt ?? now,
+      };
+    case "postpone": {
+      const { postponedTo } = said;
+      return {
+        ...visitedNow(row),
+        postponedTo,
+        postponedDays: postponedDaysWith(row, { input: { postponedTo }, place }),
+        failureReason: null,
+        attemptFailedAt: row.attemptFailedAt ?? now,
+      };
+    }
+  }
+}
+
+function postponedDaysWith(
+  row: ShipmentRow,
+  {
+    input: { postponedTo },
+    place,
+  }: Pick<DateStep, "place"> & { input: Pick<OperationInput, "postponedTo"> },
+): number {
   if (!place || !postponedTo) throw new Error(`${row.number} is postponed with no date or branch`);
   return postponedSoFar(row, place.today) + daysBetween(place.today, postponedTo);
 }

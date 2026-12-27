@@ -1,0 +1,154 @@
+/** قائمة التسليم: ما فيها، ومتى تنتهي، وانتقال العهدة بتأكيد الشركة */
+import type { CarrierBatch, CarrierBatchParcel } from "@dahab/shared";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { elevated, type Tx } from "../../db/client.ts";
+import { areas, carrierBatches, carrierParcels, shipments } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { notFound } from "../../lib/errors.ts";
+import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import type { OperationsService } from "../shipments/operations.service.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import {
+  type BatchRow,
+  type CarrierRecord,
+  carrierOf,
+  lockParcel,
+  type ParcelRow,
+  saveParcel,
+  saveTheirNumber,
+} from "./carrier-file.ts";
+
+interface Confirmed {
+  carrier: CarrierRecord;
+  parcel: ParcelRow;
+  row: ShipmentRow;
+  by: Actor | null;
+  /** من أكد من الشركة. null إذا أكد نظامها */
+  name: string | null;
+}
+
+/** قبل هذه اللحظة هي بعهدتنا، وبعدها بعهدتها */
+export async function confirmParcel(
+  tx: Tx,
+  operations: OperationsService,
+  { carrier, parcel, row, by, name }: Confirmed,
+): Promise<ShipmentRow> {
+  const taken = await operations.giveToCarrier(tx, by, row, {
+    ...{ id: carrier.merchantId, name: carrier.name, number: parcel.number },
+  });
+  const now = new Date();
+  await saveParcel(tx, parcel.id, {
+    ...{ status: "held", confirmedAt: now, heardAt: now },
+    confirmedByName: name ?? carrier.name,
+  });
+  await endIfDone(tx, parcel.batchId);
+  return taken;
+}
+
+/** تبقى على رفها. وإن كان نظام الشركة قد أخذها يُلغيها عنده */
+export async function dropParcel(tx: Tx, id: number): Promise<void> {
+  const { parcel, row } = await lockParcel(tx, id);
+  const now = new Date();
+  await saveParcel(tx, id, {
+    ...{ status: "removed", endedAt: now, tries: 0 },
+    nextTryAt: parcel.number === null ? null : now,
+  });
+  await saveTheirNumber(tx, row.id, null);
+}
+
+/** لا تنتظر القائمة أحداً: أُكد كل ما فيها، أو أُعيد إلى الرف */
+export async function endIfDone(tx: Tx, batchId: number): Promise<void> {
+  await elevated(tx, async () => {
+    const inBatch = eq(carrierParcels.batchId, batchId);
+    const waiting = await tx.$count(
+      carrierParcels,
+      and(inBatch, eq(carrierParcels.status, "given")),
+    );
+    if (waiting > 0) return;
+    const taken = await tx.$count(
+      carrierParcels,
+      and(inBatch, ne(carrierParcels.status, "removed")),
+    );
+    await tx
+      .update(carrierBatches)
+      .set({ status: taken > 0 ? "done" : "cancelled", endedAt: new Date() })
+      .where(and(eq(carrierBatches.id, batchId), eq(carrierBatches.status, "given")));
+  });
+}
+
+const PARCEL = {
+  batchId: carrierParcels.batchId,
+  number: shipments.number,
+  recipientName: shipments.recipientName,
+  areaName: areas.name,
+  codAmount: shipments.codAmount,
+  status: carrierParcels.status,
+  theirNumber: carrierParcels.number,
+  sendError: carrierParcels.sendError,
+};
+
+export async function parcelsIn(
+  tx: Tx,
+  batchIds: number[],
+): Promise<(CarrierBatchParcel & { batchId: number })[]> {
+  if (batchIds.length === 0) return [];
+  return tx
+    .select(PARCEL)
+    .from(carrierParcels)
+    .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
+    .leftJoin(areas, eq(areas.id, shipments.areaId))
+    .where(and(inArray(carrierParcels.batchId, batchIds), ne(carrierParcels.status, "removed")))
+    .orderBy(asc(carrierParcels.id));
+}
+
+/** كما يراها فرعها. القائمة أصغر من أن تُقسم صفحات */
+export async function viewBatches(
+  tx: Tx,
+  actor: Actor,
+  where: ReturnType<typeof and>,
+): Promise<CarrierBatch[]> {
+  const rows = await tx
+    .select({ batch: carrierBatches, branchName: branchNameOf(carrierBatches.branchId) })
+    .from(carrierBatches)
+    .where(and(where, inBranches(actor, carrierBatches.branchId)))
+    .orderBy(asc(carrierBatches.id));
+  const parcels = await parcelsIn(
+    tx,
+    rows.map(({ batch }) => batch.id),
+  );
+  const names = new Map<number, string>();
+  for (const { batch } of rows) {
+    if (!names.has(batch.carrierId)) {
+      names.set(batch.carrierId, (await carrierOf(tx, batch.carrierId)).name);
+    }
+  }
+  return rows.map(({ batch, branchName }) => ({
+    ...{ id: batch.id, carrierId: batch.carrierId, branchId: batch.branchId, branchName },
+    carrierName: names.get(batch.carrierId) ?? "",
+    ...{ status: batch.status, openedByName: batch.openedByName },
+    openedAt: batch.openedAt.toISOString(),
+    givenAt: batch.givenAt?.toISOString() ?? null,
+    receiverName: batch.receiverName,
+    parcels: parcels
+      .filter(({ batchId }) => batchId === batch.id)
+      .map(({ batchId: _, ...parcel }) => parcel),
+  }));
+}
+
+export async function viewBatch(tx: Tx, actor: Actor, id: number): Promise<CarrierBatch> {
+  const [batch] = await viewBatches(tx, actor, eq(carrierBatches.id, id));
+  if (!batch) throw notFound("القائمة");
+  return batch;
+}
+
+export async function lockBatch(tx: Tx, actor: Actor, id: number): Promise<BatchRow> {
+  const [batch] = await elevated(tx, () =>
+    tx
+      .select()
+      .from(carrierBatches)
+      .where(and(eq(carrierBatches.id, id), inBranches(actor, carrierBatches.branchId)))
+      .for("update"),
+  );
+  if (!batch) throw notFound("القائمة");
+  return batch;
+}

@@ -1,0 +1,105 @@
+/** ما يحدث للشحنة يغير سطرها عند الشركة وحسابها. يعمل بعد قيود المال، لأنها تقرأ أجرتها منه */
+import type { Tx } from "../../db/client.ts";
+import { AppError } from "../../lib/errors.ts";
+import type { ShipmentHappening } from "../../lib/events.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { carrierOf, type ParcelRow, parcelOf, saveParcel } from "./carrier-file.ts";
+import { addLine, lineOf, postCarrier, takeBackLine } from "./carrier-money.ts";
+
+/** لا تحدث لشحنة في قائمة شركة قبل أن تُخرج منها */
+const LEAVES_LIST: readonly ShipmentHappening["type"][] = [
+  "go_out",
+  "load_transfer",
+  "confirm_return",
+  "declare_lost",
+];
+
+export async function followCarrier(tx: Tx, happening: ShipmentHappening): Promise<void> {
+  const { type, before, after } = happening;
+  if (before?.status === "at_warehouse" && LEAVES_LIST.includes(type)) {
+    return assertNotListed(tx, after);
+  }
+  if (type === "recover") return relieveFound(tx, happening);
+  const carrierId = before?.carrierId ?? null;
+  if (carrierId === null) return;
+  switch (type) {
+    case "deliver":
+      return delivered(tx, happening, carrierId);
+    case "correct_delivery":
+      return corrected(tx, happening);
+    case "back_to_warehouse":
+      return cameBack(tx, happening, carrierId);
+    case "declare_lost":
+      return end(tx, await parcelOf(tx, after.id), happening.at);
+    default:
+      return;
+  }
+}
+
+async function assertNotListed(tx: Tx, { id }: ShipmentRow): Promise<void> {
+  const parcel = await parcelOf(tx, id);
+  if (parcel?.status !== "listed" && parcel?.status !== "given") return;
+  const { name } = await carrierOf(tx, parcel.carrierId);
+  throw new AppError(409, "in_carrier_list", `في قائمة ${name}. أخرجها منها أولاً`);
+}
+
+async function end(tx: Tx, parcel: ParcelRow | null, endedAt: Date): Promise<void> {
+  if (parcel) await saveParcel(tx, parcel.id, { status: "ended", endedAt, askedAt: null });
+}
+
+async function delivered(
+  tx: Tx,
+  { after, at }: ShipmentHappening,
+  carrierId: number,
+): Promise<void> {
+  const parcel = await parcelOf(tx, after.id);
+  if (!parcel) throw new Error(`${after.number} is with a carrier and in no list`);
+  const { codAmount: cash } = after;
+  const { fee } = parcel;
+  await addLine(tx, after, { kind: "delivery", carrierId, cash, fee, amount: cash - fee, at });
+  await end(tx, parcel, at);
+}
+
+/** عادت إلى عهدة الشركة كأنها لم تُسلَّم. قيدها عكسه قسم المال */
+async function corrected(tx: Tx, { after, at }: ShipmentHappening): Promise<void> {
+  const line = await lineOf(tx, after.id, "delivery");
+  if (line?.decidedByName && line.cash === line.saidCash) {
+    throw new AppError(409, "amount_decided", "حُسم فرق مبلغها مع الشركة، فلا يُصحح تسليمها");
+  }
+  if (line) await takeBackLine(tx, after, line, "delivery_undone", at);
+  const parcel = await parcelOf(tx, after.id);
+  if (parcel) await saveParcel(tx, parcel.id, { status: "held", endedAt: null });
+}
+
+/** رجعت إلى مخزننا بلا تسليم. لها أجرة راجع إن اتفقنا عليها */
+async function cameBack(
+  tx: Tx,
+  { after, at, actor }: ShipmentHappening,
+  carrierId: number,
+): Promise<void> {
+  const parcel = await parcelOf(tx, after.id);
+  await end(tx, parcel, at);
+  const fee = parcel?.returnFee ?? 0;
+  if (fee === 0) return;
+  await postCarrier(
+    tx,
+    after,
+    { kind: "carrier_return", carrierId, change: -fee, at, actor },
+    { account: "carrier_expense", change: fee },
+  );
+  await addLine(tx, after, { kind: "return_fee", carrierId, fee, amount: -fee, at });
+}
+
+/** وُجدت بعد أن حُسبت على الشركة، فيسقط عنها ما حُسب */
+async function relieveFound(tx: Tx, { after, at, actor }: ShipmentHappening): Promise<void> {
+  const line = await lineOf(tx, after.id, "lost");
+  const relieved = await lineOf(tx, after.id, "lost_relieved");
+  if (!line || (relieved && relieved.id > line.id)) return;
+  await takeBackLine(tx, after, line, "lost_relieved", at);
+  await postCarrier(
+    tx,
+    after,
+    { kind: "carrier_relieved", carrierId: line.carrierId, change: -line.amount, at, actor },
+    { account: "compensation_recovery", change: -line.amount },
+  );
+}

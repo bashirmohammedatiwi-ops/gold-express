@@ -12,6 +12,8 @@ export interface ShipmentState {
   nextBranchId: number | null;
   holderType: HolderType;
   holderUserId: string | null;
+  /** شركة التوصيل التي هي عندها، أو سلّمتها */
+  carrierId: number | null;
   /** تأكد راجعها وهي مع المندوب. يتغير اتجاهها عندما تدخل المخزن */
   returnDecidedAt: Date | null;
   keepExtendedAt: Date | null;
@@ -31,7 +33,8 @@ export type Refusal =
   | "not_there_yet"
   | "already_decided"
   | "already_extended"
-  | "nothing_to_explain";
+  | "nothing_to_explain"
+  | "with_carrier";
 
 /** أسباب واضحة لمن يمسح، بدل «خطأ» عام */
 export const REFUSAL_LABELS: Record<Refusal, string> = {
@@ -47,6 +50,7 @@ export const REFUSAL_LABELS: Record<Refusal, string> = {
   already_decided: "راجعها مؤكد، وينتظر دخولها المخزن",
   already_extended: "مُددت مرة في هذا الخروج، ولا تُمدد مرتين",
   nothing_to_explain: "لا تنتظر توضيحاً",
+  with_carrier: "عند شركة توصيل، ونتيجتها تُسجل من صفحة الشركة",
 };
 
 /** الفرع الذي يجب أن تصله الشحنة في اتجاهها الحالي */
@@ -59,6 +63,14 @@ export interface Operator extends PermissionHolder {
   /** الفروع التي يعمل فيها: فرعه، أو فروع إقليمه. null لمن نطاقه الشركة كلها */
   branchIds: readonly number[] | null;
 }
+
+/** يفعلها مندوبنا أو من يعمل عليه. ما عند شركة توصيل نتيجته منها */
+const OURS_ONLY: readonly Operation[] = [
+  "hand_over",
+  "extend_keep",
+  "force_deliver",
+  "cancel_delivery",
+];
 
 export const worksIn = ({ branchIds }: Operator, branchId: number | null): boolean =>
   branchIds === null || (branchId !== null && branchIds.includes(branchId));
@@ -90,6 +102,8 @@ export function refusal(
   }
   if (forAnother && !worksIn(actor, s.currentBranchId)) return "other_branch";
   if (rule.holderOnly && s.holderUserId !== courierId) return "not_holder";
+
+  if (s.carrierId !== null && OURS_ONLY.includes(operation)) return "with_carrier";
 
   const target = targetBranch(s);
   switch (operation) {
