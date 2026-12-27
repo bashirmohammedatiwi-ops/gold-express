@@ -1,6 +1,6 @@
 "use client";
 
-import { type CourierRow, can } from "@dahab/shared";
+import { type CourierRow, can, counted } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useState } from "react";
@@ -139,6 +139,11 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
   );
 }
 
+const sinceDay = (day: number): string => {
+  if (day === 1) return "من اليوم";
+  return day === 2 ? "من أمس" : `من ${counted(day - 1, "day", "object")}`;
+};
+
 /** كم شحنة في يومها الأول والثاني وهكذا. آخرها ما تجاوز المدة */
 function Ages({ ages }: { ages: number[] }) {
   const shown = ages.flatMap((count, index) => (count > 0 ? [{ count, day: index + 1 }] : []));
@@ -147,7 +152,7 @@ function Ages({ ages }: { ages: number[] }) {
     <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs whitespace-nowrap">
       {shown.map(({ count, day }) => (
         <span key={day} className={day === ages.length ? "font-semibold text-bad" : ""}>
-          يوم {formatNumber(day)}: <b className="tabular-nums">{formatNumber(count)}</b>
+          {sinceDay(day)}: <b className="tabular-nums">{formatNumber(count)}</b>
         </span>
       ))}
     </span>

@@ -83,7 +83,7 @@ function Offer({ day: { courierId, offer } }: { day: CourierDay }) {
           جديدة {formatNumber(offer.fresh)}، وباقية معه حل موعدها {formatNumber(offer.kept)}
         </span>
       </p>
-      <Button variant="secondary" busy={accept.isPending} onClick={() => accept.mutate(undefined)}>
+      <Button variant="gold" busy={accept.isPending} onClick={() => accept.mutate(undefined)}>
         وافق أمامي
       </Button>
       <FormError error={accept.error} />
@@ -102,6 +102,8 @@ function Closing({ day, back, onClosed }: { day: CourierDay } & Return) {
     api(`/couriers/${courierId}/day/close`, { method: "POST", body: { note: null, kept } }),
   );
   const isReady = Object.values(blockers).every((count) => count === 0);
+  // الذهبي للخطوة التالية وحدها، والمسح مسموح قبلها
+  const isTurn = day.offer.fresh + day.offer.kept + blockers.result === 0;
   const start = (kind: "back" | "keep") => scan.start({ kind, branchId, courierId });
   // ما بلا نتيجة يُسجل من القائمة أولاً، ثم يُعرف أين يذهب
   const next = blockers.return > 0 ? "back" : blockers.scan > 0 ? "keep" : null;
@@ -141,7 +143,12 @@ function Closing({ day, back, onClosed }: { day: CourierDay } & Return) {
       )}
       <div className="flex flex-wrap gap-3">
         {next === "back" && can(me, "shipments.store") && (
-          <Button size="main" variant="gold" busy={scan.isPending} onClick={() => start("back")}>
+          <Button
+            size="main"
+            variant={isTurn ? "gold" : "secondary"}
+            busy={scan.isPending}
+            onClick={() => start("back")}
+          >
             <ScanBarcode aria-hidden className="size-6" />
             امسح ما يعود: {formatNumber(blockers.return)}
           </Button>
@@ -149,7 +156,7 @@ function Closing({ day, back, onClosed }: { day: CourierDay } & Return) {
         {blockers.scan > 0 && (
           <Button
             size="main"
-            variant={next === "keep" ? "gold" : "secondary"}
+            variant={isTurn && next === "keep" ? "gold" : "secondary"}
             busy={scan.isPending}
             onClick={() => start("keep")}
           >

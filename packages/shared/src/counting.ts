@@ -43,6 +43,7 @@ const NOUNS = {
   merchant: masculine("تاجر", "تجار"),
   change: masculine("تغيير", "تغييرات"),
   time: feminine("مر", "مرات"),
+  day: masculine("يوم", "أيام"),
 } satisfies Record<string, Forms>;
 export type Counted = keyof typeof NOUNS;
 
