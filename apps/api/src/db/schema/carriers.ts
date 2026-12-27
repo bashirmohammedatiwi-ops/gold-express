@@ -8,7 +8,6 @@ import {
   CARRIER_PAY_WAY_CODES,
   CARRIER_SYSTEM_CODES,
   CARRIER_UPDATE_STATUSES,
-  type CarrierDifference,
   FAILURE_REASON_CODES,
   GOVERNORATE_CODES,
 } from "@dahab/shared";
@@ -20,7 +19,6 @@ import {
   date,
   index,
   integer,
-  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -310,8 +308,27 @@ export const carrierChecks = pgTable(
     carrierId: carrierId(),
     day: date("day").notNull(),
     matched: integer("matched").notNull(),
-    differences: jsonb("differences").$type<CarrierDifference[]>().notNull(),
     finishedAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.carrierId, t.day] })],
+);
+
+/** ما اختلف في ذلك الفحص. كل فرع يرى ما يخص شحناته */
+export const carrierDifferences = pgTable(
+  "carrier_differences",
+  {
+    carrierId: carrierId(),
+    day: date("day").notNull(),
+    parcelId: integer("parcel_id")
+      .notNull()
+      .references(() => carrierParcels.id),
+    branchId: integer("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    number: text("number").notNull(),
+    theirNumber: text("their_number").notNull(),
+    ours: text("ours").notNull(),
+    theirs: text("theirs").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.carrierId, t.day, t.parcelId] })],
 );

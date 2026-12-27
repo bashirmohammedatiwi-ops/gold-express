@@ -1,4 +1,7 @@
-/** هل في الجواب شيء من شركة ليست له؟ يُعرف مما لا يتكرر: هاتف زبون أو تاجر، ورقم شحنة */
+/**
+ * هل في الجواب شيء من شركة ليست له؟ يُعرف مما لا يتكرر: هاتف زبون أو تاجر، ورقم شحنة.
+ * هاتف شركة التوصيل ليس سراً: كل فرع يتصل بها.
+ */
 import type { LightMyRequestResponse } from "fastify";
 import readXlsx from "read-excel-file/node";
 import { owner } from "./company.ts";
@@ -6,7 +9,7 @@ import { idNamed } from "./ids.ts";
 
 const { rows } = await owner.query<{ word: string }>(
   `select number as word from shipments union select recipient_phone from shipments
-   union select phone from merchants union select phone from users
+   union select phone from merchants where id not in (select merchant_id from carriers) union select phone from users
    union select phone from merchant_members where phone is not null`,
 );
 const words = new Set(rows.map(({ word }) => word));

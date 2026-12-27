@@ -259,7 +259,12 @@ function LinkPanel({ carrier }: { carrier: CarrierFile }) {
               <IconTile icon={ShieldCheck} tone={check.differences.length > 0 ? "warn" : "brand"} />
             }
             title={`فحص ${pastDay(check.day)}`}
-            detail={`${formatNumber(check.matched)} تطابق، و${formatNumber(check.differences.length)} تختلف`}
+            detail={[
+              check.matched !== null && `${formatNumber(check.matched)} تطابق`,
+              `${formatNumber(check.differences.length)} تختلف`,
+            ]
+              .filter(Boolean)
+              .join("، و")}
           />
         )}
       </Rows>

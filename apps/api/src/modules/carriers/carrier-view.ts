@@ -11,9 +11,15 @@ import {
 } from "@dahab/shared";
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { carrierChecks, carrierPrices, carrierStatuses, merchants } from "../../db/schema/index.ts";
+import {
+  carrierChecks,
+  carrierDifferences,
+  carrierPrices,
+  carrierStatuses,
+  merchants,
+} from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { branchNameOf } from "../../lib/scope.ts";
+import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { countsOf, performanceOf } from "./carrier-figures.ts";
 import { type CarrierRecord, carrierOf } from "./carrier-file.ts";
 import { moneyOf, onTheWayOf } from "./carrier-money.ts";
@@ -92,6 +98,36 @@ async function accountsOf(tx: Tx, actor: Actor, records: CarrierRecord[]): Promi
   });
 }
 
+/** يومه لمن يفتح الملف، وعدد ما تطابق للإدارة، والفروق تصفيها القاعدة لكل فرع */
+async function lastCheckOf(tx: Tx, actor: Actor, carrierId: number): Promise<CarrierFile["check"]> {
+  const [check] = await elevated(tx, () =>
+    tx
+      .select({ day: carrierChecks.day, matched: carrierChecks.matched })
+      .from(carrierChecks)
+      .where(eq(carrierChecks.carrierId, carrierId))
+      .orderBy(desc(carrierChecks.day))
+      .limit(1),
+  );
+  if (!check) return null;
+  const { number, theirNumber, ours, theirs } = carrierDifferences;
+  const differences = await tx
+    .select({ number, theirNumber, ours, theirs })
+    .from(carrierDifferences)
+    .where(
+      and(
+        eq(carrierDifferences.carrierId, carrierId),
+        eq(carrierDifferences.day, check.day),
+        inBranches(actor, carrierDifferences.branchId),
+      ),
+    )
+    .orderBy(carrierDifferences.parcelId);
+  return {
+    day: check.day,
+    matched: actor.scope === "company" ? check.matched : null,
+    differences,
+  };
+}
+
 export async function fileOf(tx: Tx, actor: Actor, id: number): Promise<CarrierFile> {
   const carrier = await carrierOf(tx, id);
   const [mine] = await accountsOf(tx, actor, [carrier]);
@@ -103,12 +139,6 @@ export async function fileOf(tx: Tx, actor: Actor, id: number): Promise<CarrierF
       .from(merchants)
       .where(eq(merchants.id, id)),
   );
-  const [check] = await tx
-    .select()
-    .from(carrierChecks)
-    .where(eq(carrierChecks.carrierId, id))
-    .orderBy(desc(carrierChecks.day))
-    .limit(1);
   return {
     ...mine.row,
     phone: account?.phone ?? "",
@@ -125,9 +155,7 @@ export async function fileOf(tx: Tx, actor: Actor, id: number): Promise<CarrierF
     money: isOffice ? mine.money : null,
     onTheWay: isOffice ? mine.onTheWay : null,
     performance: await performanceOf(tx, id),
-    check: check
-      ? { day: check.day, matched: check.matched, differences: check.differences }
-      : null,
+    check: await lastCheckOf(tx, actor, id),
     can: {
       manage: manages(actor),
       follow: can(actor, "shipments.follow_up"),

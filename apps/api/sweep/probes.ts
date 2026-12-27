@@ -76,6 +76,9 @@ export async function withoutPermission(): Promise<Result> {
   return { tried: guarded.length, findings, unclear: [] };
 }
 
+/** تعمل مع الفروع كلها، فيفتحها كل موظف. وما يراه فيها من شحنات غيره تسرب */
+const SHARED = ["/api/carriers/{id}", "/api/carriers/{id}/statuses", "/api/carriers/{id}/parcels"];
+
 /** كل الصلاحيات في مكان آخر: لا يفتح ما ليس له، ولا يغيّره */
 export async function outsiders(): Promise<Result> {
   const findings: Finding[] = [];
@@ -90,8 +93,14 @@ export async function outsiders(): Promise<Result> {
       unclear.push(`${nameOf(operation)}: ليس في الشركة التجريبية منه ما يُفتح`);
       continue;
     }
-    const { statusCode } = await ask(visitor, target);
-    if (statusCode < 300) {
+    const response = await ask(visitor, target);
+    const { statusCode } = response;
+    const isShared = operation.method === "GET" && SHARED.includes(operation.path);
+    if (statusCode < 300 && isShared) {
+      for (const what of await leaksIn(response)) {
+        findings.push({ probe: visitor.name, path: nameOf(operation), what });
+      }
+    } else if (statusCode < 300) {
       findings.push({ probe: visitor.name, path: nameOf(operation), what: String(statusCode) });
     } else if (!isDenied(statusCode)) {
       unclear.push(`${nameOf(operation)}: ${statusCode} قبل أن يُعرف هل هو له`);

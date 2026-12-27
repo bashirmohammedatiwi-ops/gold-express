@@ -288,5 +288,14 @@ describe("ما فاتنا", () => {
     expect(numbers).toEqual(expect.arrayContaining([missed, amount]));
     expect(numbers).not.toContain(same);
     expect((await b.get(missed)).status).toBe("delivered");
+
+    // فرع آخر يفتح الملف نفسه، ولا يرى شحنات غيره ولا عددها
+    const checkFor = async (cookie: string) =>
+      (await b.must<CarrierFile>(cookie, "GET", `/api/carriers/${id}`)).check;
+    const mine = await checkFor(b.cookies.manager);
+    expect(mine?.matched).toBeNull();
+    expect(mine?.differences).toEqual(check?.differences);
+    const other = await b.addPerson("branch_manager", "branch", { branchId: b.mosul.id });
+    expect((await checkFor(await b.signIn(other)))?.differences).toEqual([]);
   });
 });

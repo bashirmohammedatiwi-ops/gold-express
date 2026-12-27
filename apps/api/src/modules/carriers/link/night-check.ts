@@ -1,8 +1,13 @@
 /** كل ليلة: ما بعهدة الشركة عندنا وعندها. يُكتب ما اختلف وحده */
-import { type CarrierDifference, isoDayOf, STATUS_LABELS } from "@dahab/shared";
+import { isoDayOf, STATUS_LABELS } from "@dahab/shared";
 import { and, asc, eq, gt, isNotNull, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../../db/client.ts";
-import { carrierChecks, carrierParcels, shipments } from "../../../db/schema/index.ts";
+import {
+  carrierChecks,
+  carrierDifferences,
+  carrierParcels,
+  shipments,
+} from "../../../db/schema/index.ts";
 import { BATCH, drain, inTurn } from "../../../lib/in-turn.ts";
 import type { ShipmentRow } from "../../shipments/shipment-row.ts";
 import type { CarrierRecord } from "../carrier-file.ts";
@@ -23,23 +28,31 @@ export async function checkCarriersNightly(db: Db, link: CarrierLink, now = new 
     const { merchantId: carrierId } = carrier;
     const isToday = and(eq(carrierChecks.carrierId, carrierId), eq(carrierChecks.day, day));
     if ((await db.asSystem((tx) => tx.$count(carrierChecks, isToday))) > 0) return;
-    const found = await compareAll(db, link, carrier, connector);
-    await db.asSystem((tx) =>
-      tx
+    const { matched, differences } = await compareAll(db, link, carrier, connector);
+    await db.asSystem(async (tx) => {
+      const written = await tx
         .insert(carrierChecks)
-        .values({ carrierId, day, ...found })
-        .onConflictDoNothing(),
-    );
+        .values({ carrierId, day, matched })
+        .onConflictDoNothing()
+        .returning();
+      // سبقه سيرفر آخر إلى هذا الفحص
+      if (written.length === 0 || differences.length === 0) return;
+      await tx
+        .insert(carrierDifferences)
+        .values(differences.map((one) => ({ carrierId, day, ...one })));
+    });
   });
 }
+
+type Difference = Omit<typeof carrierDifferences.$inferInsert, "carrierId" | "day">;
 
 async function compareAll(
   db: Db,
   link: CarrierLink,
   carrier: CarrierRecord,
   connector: Connector,
-): Promise<{ matched: number; differences: CarrierDifference[] }> {
-  const differences: CarrierDifference[] = [];
+): Promise<{ matched: number; differences: Difference[] }> {
+  const differences: Difference[] = [];
   let matched = 0;
   await drain(
     (after) => db.asSystem((tx) => heldAfter(tx, carrier.merchantId, after)),
@@ -49,7 +62,8 @@ async function compareAll(
       if (theirs === null) matched += 1;
       else if (differences.length < SHOWN) {
         const ours = `${STATUS_LABELS[parcel.status]}، ${money(parcel.codAmount)}`;
-        differences.push({ number: parcel.number, theirNumber, ours, theirs });
+        const { id: parcelId, branchId, number } = parcel;
+        differences.push({ parcelId, branchId, number, theirNumber, ours, theirs });
       }
       // فاتنا خبرها، فيُطبق الآن كأنه وصل
       if (said && said.code !== lastCode) await link.hear(carrier, theirNumber, said);
@@ -75,6 +89,7 @@ const heldAfter = (tx: Tx, carrierId: number, after: number) =>
   tx
     .select({
       id: carrierParcels.id,
+      branchId: carrierParcels.branchId,
       number: shipments.number,
       theirNumber: sql<string>`${carrierParcels.number}`,
       lastCode: carrierParcels.lastCode,
