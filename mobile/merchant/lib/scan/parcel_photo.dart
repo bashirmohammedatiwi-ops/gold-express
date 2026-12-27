@@ -84,27 +84,32 @@ class _TakeParcelPhotoState extends ConsumerState<TakeParcelPhoto> with Submitti
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 10,
     children: [
-      if (_saved case final saved? when widget.name != null && saved.number == widget.number)
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: PhotoTile(AsyncData(saved.photo.bytes), label: 'صورة طرد ${widget.name}'),
-        ),
       ?failureNotice,
       if (failure case ApiFailure(:final fields) when fields.isNotEmpty)
         Notice(fields.values.first, tone: Tone.bad),
       if (_waiting case final taken? when failure?.status == 0)
         AppButton('أعد إرسال الصورة', isBusy: isBusy, onPressed: () => _send(taken))
       else
-        AppButton(
-          switch (widget.name) {
-            final name? when _saved?.number == widget.number => 'صورة ثانية لطرد $name',
-            final name? => 'صوّر طرد $name',
-            null => widget.isFirst ? 'صوّر الطرد' : 'أضف صورة',
-          },
-          icon: LucideIcons.camera,
-          kind: ButtonKind.plain,
-          isBusy: isBusy,
-          onPressed: _take,
+        Row(
+          spacing: 10,
+          children: [
+            // بجانب الزر لا فوقه: من يعدّ يرى تحتهما ما بقي
+            if (_saved case final saved? when widget.name != null && saved.number == widget.number)
+              PhotoTile(AsyncData(saved.photo.bytes), label: 'صورة طرد ${widget.name}', side: 54),
+            Expanded(
+              child: AppButton(
+                switch (widget.name) {
+                  final name? when _saved?.number == widget.number => 'صورة ثانية لطرد $name',
+                  final name? => 'صوّر طرد $name',
+                  null => widget.isFirst ? 'صوّر الطرد' : 'أضف صورة',
+                },
+                icon: LucideIcons.camera,
+                kind: ButtonKind.plain,
+                isBusy: isBusy,
+                onPressed: _take,
+              ),
+            ),
+          ],
         ),
     ],
   );

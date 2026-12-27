@@ -22,6 +22,9 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
   /// ما وجد فيه مشكلة. غيره سليم بلا ضغطة
   final Map<String, Flaw> _flaws = {};
 
+  /// ما رآه من الرواجع بالكاميرا. وما لم يره لا نقول عنه شيئاً حتى يؤكد هو
+  final Set<String> _seen = {};
+
   /// عدّها المندوب، ولم تجدها كاميرا التاجر أمامهما
   List<OwnHandoverItem> _notFound = const [];
 
@@ -52,6 +55,9 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
         ];
         return;
       }
+      _seen.addAll(
+        handover.items.map((item) => item.number).where((number) => !missing.contains(number)),
+      );
       _flaws
         ..removeWhere((_, flaw) => flaw.kind == ReturnFlaw.notReceived)
         ..addAll({
@@ -192,15 +198,18 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
         LineRow(
           title: item.recipientName ?? item.number,
           note: [?item.areaName, formatNumber(item.codAmount)].join('، '),
-          mark: _flaws.containsKey(item.number)
-              ? const DiamondIcon(LucideIcons.triangleAlert, tone: Tone.bad)
-              : const DiamondIcon(LucideIcons.check, tone: Tone.good),
-          aside: Text(
-            _flaws[item.number]?.kind.label ?? 'سليمة',
-            style: _flaws.containsKey(item.number)
-                ? Texts.strong.copyWith(color: context.palette.bad)
-                : Texts.body.copyWith(color: context.palette.muted),
-          ),
+          mark: Dot(switch (null) {
+            _ when _flaws.containsKey(item.number) => Tone.bad,
+            _ when _seen.contains(item.number) => Tone.good,
+            _ => Tone.neutral,
+          }),
+          aside: switch (_flaws[item.number]) {
+            final flaw? => Text(
+              flaw.kind.label,
+              style: Texts.strong.copyWith(color: context.palette.bad),
+            ),
+            null => null,
+          },
           onTap: () => _mark(item),
         ),
     ]),

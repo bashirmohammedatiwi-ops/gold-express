@@ -43,8 +43,8 @@ void main() {
     expect(find.text('عملك اليوم'), findsOneWidget);
     expect(find.text('المندوب وصل، أكد العدد'), findsOneWidget);
     expect(find.text('عدّ علي حميد: 2، الكرادة'), findsOneWidget);
-    expect(find.text('رواجع: 2'), findsOneWidget);
-    expect(find.text('جاهزة للاستلام: 12'), findsOneWidget);
+    expect(find.text('رواجع'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
     expect(find.byType(BarDiamond), findsNothing);
   });
 
@@ -152,7 +152,8 @@ void main() {
     });
     await open(tester, server);
     await tap(tester, 'رواجع: 2، استلمها');
-    expect(find.text('سليمة'), findsNWidgets(2));
+    // لا نقول عنها شيئاً قبل أن يراها
+    expect(find.text('سليمة'), findsNothing);
     await tap(tester, 'نور كاظم');
     expect(button(tester, 'سجّل المشكلة').onPressed, isNull);
     await tap(tester, 'تالفة');

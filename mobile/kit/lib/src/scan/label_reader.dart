@@ -124,10 +124,13 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     children: [
       ClipRRect(
         borderRadius: context.shape.card,
-        child: SizedBox(
-          height: _heightIn(context),
+        child: ConstrainedBox(
+          // متوقفة: نصها وزرها يأخذان ما يحتاجان، ولا يُقصان
+          constraints: _isStopped
+              ? BoxConstraints(minHeight: _heightIn(context))
+              : BoxConstraints.tightFor(height: _heightIn(context)),
           child: Stack(
-            fit: StackFit.expand,
+            fit: StackFit.passthrough,
             children: [
               NotificationListener<CameraStopped>(
                 onNotification: _cameraTurned,

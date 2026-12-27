@@ -56,7 +56,7 @@ class _BatchScreenState extends ConsumerState<BatchScreen> with Submitting {
     final place = places.where((one) => one.storeId == _storeId).firstOrNull ?? places.firstOrNull;
     final time = _time;
     return AppScreen(
-      title: 'شحنات الليلة',
+      title: 'جاهزة للمندوب',
       isBlue: true,
       subtitle: places.length == 1 ? place?.storeName : null,
       onBack: () => backFromHandovers(context),

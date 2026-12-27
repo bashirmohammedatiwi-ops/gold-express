@@ -129,7 +129,7 @@ void main() {
     expect(find.text('عددتها كلها'), findsOneWidget);
     expect(find.text('أمام الكاميرا'), findsNothing);
     await tap(tester, 'اطلب المندوب');
-    expect(find.text('شحنات الليلة'), findsOneWidget);
+    expect(find.text('جاهزة للمندوب'), findsOneWidget);
   });
 
   testWidgets('وصل واحد على طردين: يُسأل أيهما، ثم يبقى الثاني وحده', (tester) async {
@@ -253,7 +253,7 @@ void main() {
     await open(tester, server);
     await tap(tester, 'شحناتي');
     await tap(tester, 'مريم حسن');
-    await tap(tester, 'الحركات ورقم الشحنة');
+    await tap(tester, 'الحركات والرقم وصورة الطرد');
     server.camera.add(photo());
     await tap(tester, 'صوّر الطرد');
     isOffline = false;

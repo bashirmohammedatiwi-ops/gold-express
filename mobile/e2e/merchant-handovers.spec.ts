@@ -21,7 +21,7 @@ test("موظف التجهيز يؤكد العدد، ويستلم راجعاً ف
 
   await packer.tap(/استلمها/);
   await packer.shot("returns");
-  await packer.tap(/سليمة/);
+  await packer.tap(/^منتظر علي/);
   await packer.tap(/^تالفة/);
   await packer.shot("return-flaw");
   await packer.tap("سجّل المشكلة");
@@ -87,7 +87,7 @@ test("صاحب الحساب يمسح طرداً فتُفتح شحنته، ويص
   await expect(owner.page.getByRole("img", { name: /^صورة طرد/ })).toBeVisible();
   await owner.shot("scan-photo");
   await owner.tap("افتحها");
-  await owner.tap("الحركات ورقم الشحنة");
+  await owner.tap(/^الحركات/);
   await owner.sees("صورته قبل التسليم لنا");
   await owner.shot("parcel-photo");
 });

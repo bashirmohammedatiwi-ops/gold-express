@@ -51,7 +51,8 @@ class _Tasks extends StatelessWidget {
           TileGrid([
             for (final task in tasks.skip(1))
               ChoiceTile(
-                task.title,
+                task.name,
+                count: task.count,
                 note: task.detail,
                 icon: task.icon,
                 onTap: () => context.push(task.path),
@@ -78,6 +79,8 @@ class _First extends StatelessWidget {
         borderRadius: context.shape.card,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          // لون المرور يُبهت الذهبي
+          hoverColor: Colors.transparent,
           onTap: () => context.push(task.path),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../format.dart';
 import 'diamond.dart';
 import 'feedback.dart';
 import 'theme.dart';
@@ -9,12 +10,16 @@ class ChoiceTile extends StatelessWidget {
   const ChoiceTile(
     this.label, {
     super.key,
+    this.count,
     this.note,
     required this.icon,
     required this.onTap,
     this.tone = Tone.neutral,
   });
   final String label;
+
+  /// كم فيه، برقم كبير مقابل أيقونته
+  final int? count;
 
   /// ماذا يحدث بعده
   final String? note;
@@ -34,7 +39,20 @@ class ChoiceTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           spacing: 8,
           children: [
-            DiamondIcon(icon, tone: tone),
+            Row(
+              spacing: 8,
+              children: [
+                DiamondIcon(icon, tone: tone),
+                if (count case final count?)
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Text(formatNumber(count), style: Texts.figure.copyWith(fontSize: 32)),
+                    ),
+                  ),
+              ],
+            ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

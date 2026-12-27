@@ -10,17 +10,24 @@ extension KindTitle on HandoverKind {
 class HandoverTask {
   const HandoverTask({
     required this.icon,
-    required this.title,
+    required this.name,
+    this.count,
     required this.detail,
     required this.action,
     required this.path,
   });
 
   final IconData icon;
-  final String title;
+  final String name;
+
+  /// كم طرداً فيه، إذا كان عددها هو ما يُعرف به
+  final int? count;
   final String detail;
   final String action;
   final String path;
+
+  /// كله في سطر واحد
+  String get title => count == null ? name : '$name: ${formatNumber(count!)}';
 }
 
 List<HandoverTask> tasksIn(OwnHandoverWork work) => [
@@ -28,7 +35,7 @@ List<HandoverTask> tasksIn(OwnHandoverWork work) => [
     if (one.kind == HandoverKind.pickup)
       HandoverTask(
         icon: LucideIcons.bike,
-        title: 'المندوب وصل',
+        name: 'المندوب وصل',
         detail: ['عدّ ${one.courierName}: ${formatNumber(one.count)}', ?one.storeName].join('، '),
         action: 'أكد العدد',
         path: '/handovers/${one.id}',
@@ -37,7 +44,8 @@ List<HandoverTask> tasksIn(OwnHandoverWork work) => [
     if (one.kind != HandoverKind.pickup)
       HandoverTask(
         icon: LucideIcons.packageOpen,
-        title: 'رواجع: ${formatNumber(one.count)}',
+        name: 'رواجع',
+        count: one.count,
         detail: [
           switch (one.courierName) {
             final courier? => 'مع المندوب $courier',
@@ -52,7 +60,8 @@ List<HandoverTask> tasksIn(OwnHandoverWork work) => [
     if (place.ready > 0 && place.pickup == null)
       HandoverTask(
         icon: LucideIcons.printer,
-        title: 'جاهزة للاستلام: ${formatNumber(place.ready)}',
+        name: 'جاهزة للاستلام',
+        count: place.ready,
         detail: ['اطبعها واطلب المندوب', ?place.storeName].join('، '),
         action: 'جهّزها',
         path: batchPath(place.storeId),

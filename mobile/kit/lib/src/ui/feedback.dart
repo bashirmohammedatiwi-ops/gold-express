@@ -1,12 +1,11 @@
 import 'package:clock/clock.dart';
 
-import 'dart:math';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import 'button.dart';
+import 'diamond.dart';
 import 'ground.dart';
 import 'theme.dart';
 
@@ -20,15 +19,15 @@ class Dot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final color = switch (tone) {
-      Tone.good => palette.good,
-      Tone.warn => Palette.gold,
-      Tone.bad => palette.bad,
-      Tone.neutral => palette.controlLine,
-    };
-    return Transform.rotate(
-      angle: pi / 4,
-      child: ColoredBox(color: color, child: const SizedBox.square(dimension: 9)),
+    return Diamond(
+      side: 10,
+      color: switch (tone) {
+        Tone.good => palette.good,
+        Tone.warn => Palette.gold,
+        Tone.bad => palette.bad,
+        Tone.neutral => Colors.transparent,
+      },
+      edge: tone == Tone.neutral ? BorderSide(color: palette.controlLine, width: 1.6) : null,
     );
   }
 }
