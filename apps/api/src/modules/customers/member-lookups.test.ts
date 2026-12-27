@@ -75,7 +75,10 @@ beforeAll(async () => {
 beforeEach(async () => {
   await w.owner.query("delete from customer_lookups");
   await w.owner.query("delete from customer_card_settings");
-  await w.owner.query("insert into customer_card_settings default values");
+  // كما تعمل بعد أن تفتحها الإدارة على كل التجار
+  await w.owner.query(
+    "insert into customer_card_settings (shares_addresses, shares_scores) values (true, true)",
+  );
 });
 afterAll(async () => {
   vi.restoreAllMocks();

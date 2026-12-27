@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
 import 'customer_score.dart';
+import 'known_customers.dart';
 import 'order_row.dart';
 import 'shipment_data.dart';
 import 'shipment_form.dart';
@@ -20,10 +21,27 @@ final customerLookupProvider = FutureProvider.autoDispose.family<CustomerLookup?
       'phone': phone,
     });
     return CustomerLookup.fromJson(found);
-  } on ApiFailure {
-    return null;
+  } on ApiFailure catch (failure) {
+    if (failure.status != 0) return null;
+    final kept = ref.read(knownCustomersProvider.notifier).of(phone);
+    return kept == null ? null : await _fromKept(ref, kept);
   }
 });
+
+/// بلا إنترنت: زبونه من ذاكرة التطبيق، وبلا درجة لأنها قد تغيرت
+Future<CustomerLookup> _fromKept(Ref ref, RecentCustomer kept) async {
+  final areas = await ref.read(areasProvider.future);
+  return CustomerLookup(
+    id: null,
+    outcome: LookupOutcome.own,
+    score: null,
+    suggestion: CustomerLookupSuggestion(
+      governorate: kept.governorate,
+      areaName: areas.where((one) => one.id == kept.areaId).firstOrNull?.name,
+      wasDelivered: kept.wasDelivered,
+    ),
+  );
+}
 
 /// ينتظر قرار الموظف في اقتراحه، أو ينتظر الجواب نفسه
 bool isCustomerAsked(WidgetRef ref, ShipmentForm form) {
@@ -70,18 +88,36 @@ class CustomerCard extends ConsumerStatefulWidget {
 }
 
 class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
-  Future<void> _accept(String lookupId) async {
+  /// [lookupId] فارغ لما جاء من ذاكرة التطبيق بلا إنترنت
+  Future<void> _accept(String? lookupId) async {
     final isAccepted = await submit(() async {
       final areas = await ref.read(areasProvider.future);
-      final found = await ref.read(apiProvider).postList(
-        '/merchant-app/customer-lookups/$lookupId/acceptance',
-        {'phone': widget.form.phone.text},
-      );
+      final found = lookupId == null ? _kept() : await _ask(lookupId);
       // غيّر الرقم قبل أن يصل الجواب، فالجواب ليس لزبونه
-      if (mounted) widget.form.know(found.map(CustomerAddress.fromJson).toList(), areas);
+      if (mounted) widget.form.know(found, areas);
     });
     if (mounted && isAccepted) widget.onFilled();
   }
+
+  Future<List<CustomerAddress>> _ask(String lookupId) async {
+    final found = await ref.read(apiProvider).postList(
+      '/merchant-app/customer-lookups/$lookupId/acceptance',
+      {'phone': widget.form.phone.text},
+    );
+    return found.map(CustomerAddress.fromJson).toList();
+  }
+
+  List<CustomerAddress> _kept() => [
+    if (ref.read(knownCustomersProvider.notifier).of(widget.form.phone.text) case final kept?)
+      CustomerAddress(
+        name: kept.name,
+        phone2: kept.phone2,
+        governorate: kept.governorate,
+        areaId: kept.areaId,
+        address: kept.address,
+        wasDelivered: kept.wasDelivered,
+      ),
+  ];
 
   void _writeByHand() {
     widget.form.isByHand = true;
@@ -107,7 +143,7 @@ class _CustomerCardState extends ConsumerState<CustomerCard> with Submitting {
         final missing => 'امتلأ عنوانه من طلباته السابقة. $missing',
       }, tone: Tone.good),
       (_, []) => const Notice('لم يعد عنوانه متوفراً. اكتبه بيدك'),
-      (CustomerLookup(:final id?, :final suggestion?, :final outcome), null) => _suggestion(
+      (CustomerLookup(:final id, :final suggestion?, :final outcome), null) => _suggestion(
         suggestion,
         lookup?.score,
         isMine: outcome == LookupOutcome.own,

@@ -19,6 +19,7 @@ beforeAll(async () => {
     ...{ branchId: null, enabled: true },
   });
 });
+beforeAll(() => w.owner.query("update customer_card_settings set shares_scores = true"));
 afterAll(() => w.close());
 
 const scoreOf = async (phone: string, merchantId = w.shop): Promise<CustomerScore | null> =>
@@ -95,9 +96,9 @@ describe("ما يُحسب", () => {
     await received(phone);
     await end(await w.create({ recipientPhone: phone, merchantId: w.shop2 }), "delivered");
     expect(await countsOf(phone)).toEqual([2, 0, 0]);
-    await w.owner.query("update customer_card_settings set shares_addresses = false");
+    await w.owner.query("update customer_card_settings set shares_scores = false");
     expect(await countsOf(phone)).toEqual([1, 0, 0]);
-    await w.owner.query("update customer_card_settings set shares_addresses = true");
+    await w.owner.query("update customer_card_settings set shares_scores = true");
   });
 });
 

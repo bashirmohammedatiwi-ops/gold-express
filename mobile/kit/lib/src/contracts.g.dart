@@ -20,6 +20,7 @@ const resultsAtOnce = 50;
 const approvalCodeDigits = 6;
 const courierReminderMinutes = 5;
 const codeDigits = 4;
+const recentCustomersDays = 7;
 const passwordMin = 10;
 
 enum UploadField {
@@ -2139,6 +2140,26 @@ class CustomerAddress {
   final int? areaId;
   final String address;
   final bool wasDelivered;
+}
+
+class RecentCustomer {
+  const RecentCustomer({required this.name, required this.phone2, required this.governorate, required this.areaId, required this.address, required this.wasDelivered, required this.phone});
+  factory RecentCustomer.fromJson(Map<String, dynamic> json) => RecentCustomer(
+    name: json['name'] == null ? null : json['name'] as String,
+    phone2: json['phone2'] == null ? null : json['phone2'] as String,
+    governorate: Governorate.of(json['governorate'] as String),
+    areaId: json['areaId'] == null ? null : (json['areaId'] as num).toInt(),
+    address: json['address'] as String,
+    wasDelivered: json['wasDelivered'] as bool,
+    phone: json['phone'] as String,
+  );
+  final String? name;
+  final String? phone2;
+  final Governorate governorate;
+  final int? areaId;
+  final String address;
+  final bool wasDelivered;
+  final String phone;
 }
 
 enum StaffMeUserScope {

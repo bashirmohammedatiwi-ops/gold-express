@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'help/help_data.dart';
 import 'session/me.dart';
+import 'shipments/known_customers.dart';
 
 /// الشاشات الأولى بترتيبها في الموجّه. كل موظف يرى ما في عمله منها
 enum Section {
@@ -48,6 +49,8 @@ class Tabs extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider);
+    // تُقرأ قبل أن ينقطع الإنترنت، لا حين يُحتاج إليها
+    if (Section.add.isFor(now)) ref.listen(knownCustomersProvider, (_, _) {});
     final sections = Section.values.where((section) => section.isFor(now)).toList();
     return TabbedScreens(
       bar: sections.length < 2

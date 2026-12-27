@@ -16,11 +16,12 @@ import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, customerLookups } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { fingerprint } from "../../lib/crypto.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { type Asker, isBy } from "./asker.ts";
-import { type Limits, readLimits } from "./lookup-limits.ts";
+import { type CardRules, isStoppedFor, rulesFor } from "./card-rules.ts";
+import { holdLimits, type Limits } from "./lookup-limits.ts";
+import type { PhoneMarks } from "./phone-marks.ts";
 
 /** الاسم والعنوان معاً، لأن أكثر من شخص قد يستعمل الرقم نفسه */
 const MOST_ADDRESSES = 5;
@@ -33,25 +34,26 @@ type Found = CustomerAddress & { areaName: string | null };
 
 export class CustomerCardService {
   readonly #db: Db;
-  readonly #key: Buffer;
+  readonly #marks: PhoneMarks;
 
-  constructor(db: Db, key: Buffer) {
+  constructor(db: Db, marks: PhoneMarks) {
     this.#db = db;
-    this.#key = key;
+    this.#marks = marks;
   }
 
   look(asker: Asker, { merchantId, phone }: Input, meta: RequestMeta): Promise<CustomerLookup> {
     return asker.run(this.#db, async (tx) => {
       const merchantName = await asker.merchantName(tx, merchantId);
-      const limits = await readLimits(tx, asker, merchantId);
+      const limits = await holdLimits(tx, asker, merchantId);
       const limited = { id: null, outcome: "limited", suggestion: null, score: null } as const;
-      if (!limits.canSearch) return limited;
-      const [own] = await this.#ownAddresses(tx, merchantId, phone);
+      if (!limits.canSearch || (await isStoppedFor(tx, merchantId))) return limited;
+      const rules = await rulesFor(tx, merchantId, this.#marks.every(phone));
+      const [own] = await this.#ownAddresses(tx, merchantId, phone, rules);
       if (!own && !limits.canSearchStrangers) return limited;
 
       const { outcome, found } = own
         ? ({ outcome: "own", found: own } as const)
-        : await this.#otherAddress(tx, phone, limits);
+        : await this.#otherAddress(tx, phone, limits, rules);
       const lookup = onlyRow(
         await tx
           .insert(customerLookups)
@@ -59,7 +61,7 @@ export class CustomerCardService {
             ...asker.by,
             merchantId,
             maskedPhone: maskPhone(phone),
-            phoneFingerprint: this.#fingerprint(phone),
+            phoneFingerprint: this.#marks.of(phone),
             source: outcome === "paused" ? "none" : outcome,
           })
           .returning({ id: customerLookups.id }),
@@ -81,7 +83,7 @@ export class CustomerCardService {
               wasDelivered: found.wasDelivered,
             }
           : null,
-        score: await this.#score(tx, merchantId, phone, limits),
+        score: await this.#score(tx, merchantId, phone, limits, rules),
       };
     });
   }
@@ -94,7 +96,9 @@ export class CustomerCardService {
     meta: RequestMeta,
   ): Promise<CustomerAddress[]> {
     const addresses = await asker.run(this.#db, async (tx) => {
-      const limits = await readLimits(tx, asker, merchantId);
+      const limits = await holdLimits(tx, asker, merchantId);
+      const rules = await rulesFor(tx, merchantId, this.#marks.every(phone));
+      const isStopped = await isStoppedFor(tx, merchantId);
       const [accepted] = await tx
         .update(customerLookups)
         .set({ acceptedAt: new Date() })
@@ -103,7 +107,8 @@ export class CustomerCardService {
             eq(customerLookups.id, lookupId),
             isBy(asker.by),
             eq(customerLookups.merchantId, merchantId),
-            eq(customerLookups.phoneFingerprint, this.#fingerprint(phone)),
+            eq(customerLookups.phoneFingerprint, this.#marks.of(phone)),
+            isStopped ? sql`false` : undefined,
             ne(customerLookups.source, "none"),
             isNull(customerLookups.acceptedAt),
             gt(customerLookups.at, sql`now() - ${ACCEPT_WITHIN}`),
@@ -118,8 +123,8 @@ export class CustomerCardService {
         });
         return null;
       }
-      if (accepted.source === "own") return this.#ownAddresses(tx, merchantId, phone);
-      const { outcome, found } = await this.#otherAddress(tx, phone, limits);
+      if (accepted.source === "own") return this.#ownAddresses(tx, merchantId, phone, rules);
+      const { outcome, found } = await this.#otherAddress(tx, phone, limits, rules);
       if (outcome === "paused") {
         throw new AppError(429, "sharing_paused", "توقف اقتراح العنوان اليوم. اكتبه بيدك");
       }
@@ -147,32 +152,43 @@ export class CustomerCardService {
         and(
           isBy(by),
           eq(customerLookups.merchantId, after.merchantId),
-          eq(customerLookups.phoneFingerprint, this.#fingerprint(after.recipientPhone)),
+          eq(customerLookups.phoneFingerprint, this.#marks.of(after.recipientPhone)),
           isNull(customerLookups.shipmentId),
           gt(customerLookups.at, sql`now() - ${USED_WITHIN}`),
         ),
       );
   }
 
-  #fingerprint = (phone: string) => fingerprint(`customer-phone:${phone}`, this.#key);
-
   /** زبائن التاجر، من شحناته التي خرجت من فروع نطاق المستخدم */
-  async #ownAddresses(tx: Tx, merchantId: number, phone: string): Promise<Found[]> {
+  async #ownAddresses(
+    tx: Tx,
+    merchantId: number,
+    phone: string,
+    { removedAt }: CardRules,
+  ): Promise<Found[]> {
     const { rows } = await tx.execute<Found>(sql`
       select c.name, c.phone2, c.governorate, c.address, c.delivered_at is not null as "wasDelivered",
         a.id as "areaId", a.name as "areaName"
-      from customer_addresses(${phone}, ${merchantId}::int) c
+      from customer_addresses(${phone}, ${merchantId}::int,
+        ${removedAt?.toISOString() ?? null}::timestamptz) c
       left join ${areas} a on a.id = c.area_id and a.is_active and a.governorate = c.governorate
       limit ${MOST_ADDRESSES}`);
     return rows;
   }
 
-  /** من كل التجار، إلا إذا حُصرت البطاقة بشحنات التاجر نفسه */
-  async #score(tx: Tx, merchantId: number, phone: string, limits: Limits): Promise<CustomerScore> {
+  /** من كل التجار، إلا إذا حُصرت الدرجة بشحنات التاجر نفسه */
+  async #score(
+    tx: Tx,
+    merchantId: number,
+    phone: string,
+    limits: Limits,
+    { scoreFrom }: CardRules,
+  ): Promise<CustomerScore> {
     const { rows } = await tx.execute<{ [K in keyof CustomerHistory]: CustomerHistory[K] }>(sql`
       select h.received, h.refused, h.unreached, h.received_weight::float8 as "receivedWeight",
         h.all_weight::float8 as "allWeight", h.is_one_sided as "isOneSided"
-      from customer_history(${phone}, ${merchantId}::int, ${!limits.sharesAddresses}::boolean) h`);
+      from customer_history(${phone}, ${merchantId}::int, ${!limits.sharesScores}::boolean,
+        ${scoreFrom?.toISOString() ?? null}::timestamptz) h`);
     return scoreOf(onlyRow(rows));
   }
 
@@ -181,8 +197,10 @@ export class CustomerCardService {
     tx: Tx,
     phone: string,
     limits: Limits,
+    { hidesAddress, removedAt }: CardRules,
   ): Promise<{ outcome: "shared" | "none" | "paused"; found?: Found }> {
-    if (!limits.sharesAddresses) return { outcome: "none" };
+    // من حذفه التاجر من سجله لا يعود إليه باسم «مسجل عندنا»
+    if (!limits.sharesAddresses || hidesAddress || removedAt) return { outcome: "none" };
     if (!limits.canShare) return { outcome: "paused" };
     const { rows } = await tx.execute<{
       governorate: Governorate;

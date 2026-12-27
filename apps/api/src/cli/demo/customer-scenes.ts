@@ -1,7 +1,13 @@
 /** زبونة تكرر الشراء من التاجر، وزبون يعرفه غيره، لتجربة بطاقة الزبون */
 import { and, asc, eq, inArray, isNotNull, ne, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
-import { followUpCalls, moduleSwitches, shipmentEvents, shipments } from "../../db/schema/index.ts";
+import {
+  customerCardSettings,
+  followUpCalls,
+  moduleSwitches,
+  shipmentEvents,
+  shipments,
+} from "../../db/schema/index.ts";
 import type { DemoCompany } from "./company.ts";
 
 const REGULAR = { recipientPhone: "07705550121", recipientName: "مريم حسن" };
@@ -24,6 +30,7 @@ export async function addCustomerScenes(
   await db.asSystem(async (tx) => {
     // الزبائن هنا وهميون، فلا ينتظر تشغيل القسم رأي المحامي
     await tx.insert(moduleSwitches).values({ module: "customers", enabled: true });
+    await tx.update(customerCardSettings).set({ sharesAddresses: true, sharesScores: true });
     /** شحنات مضت تصير لهذا الزبون */
     const give = async (customer: typeof REGULAR, past: SQL | undefined, count: number) => {
       const chosen = tx

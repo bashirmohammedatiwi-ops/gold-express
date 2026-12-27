@@ -51,3 +51,11 @@ export const customerAddressSchema = z.object({
   wasDelivered: z.boolean(),
 });
 export type CustomerAddress = z.infer<typeof customerAddressSchema>;
+
+/** زبون من سجل التاجر، يبقى في ذاكرة تطبيقه ليكتب شحنته إذا انقطع الإنترنت */
+export const recentCustomerSchema = customerAddressSchema.extend({ phone: z.string() });
+export type RecentCustomer = z.infer<typeof recentCustomerSchema>;
+/** أحدثهم فقط، فلا يحمل الهاتف سجل التاجر كله */
+export const RECENT_CUSTOMERS = 100;
+/** بعدها بلا اتصال تُمسح النسخة من الهاتف */
+export const RECENT_CUSTOMERS_DAYS = 7;

@@ -214,6 +214,49 @@ void main() {
       expect(written(tester, 'أقرب نقطة دالة'), 'قرب جامع الرشيد');
     });
 
+    testWidgets('بلا إنترنت: زبونه من ذاكرة التطبيق بلا درجة، ومن لا يعرفه يُكتب باليد', (
+      tester,
+    ) async {
+      final server = lookups();
+      server.answers['GET /customers'] = (_) => [
+        {...known, 'phone': '07705550121'},
+      ];
+      server.answers['POST /customer-lookups'] = (_) => throw http.ClientException('no network');
+      await open(tester, server);
+      await write(tester, 'هاتف الزبون', '07705550121');
+      expect(find.text('البصرة، الزبير'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+      await tap(tester, 'استعمل بياناته');
+      await tap(tester, 'عدّل');
+      expect(written(tester, 'أقرب نقطة دالة'), 'قرب جامع الرشيد');
+      await tester.tap(find.byTooltip('رجوع'));
+      await tester.pumpAndSettle();
+      await write(tester, 'هاتف الزبون', '07705550122');
+      expect(find.text('من زبائنك'), findsNothing);
+      expect(field('اسم الزبون'), findsOneWidget);
+    });
+
+    testWidgets('يحذف زبوناً من ملف شحنته، ويزول الزر معه', (tester) async {
+      var isKnown = true;
+      final server = lookups();
+      server.answers['GET /customers'] = (_) => [
+        if (isKnown) {...known, 'phone': '07705550121'},
+      ];
+      server.answers['POST /customer-removals'] = (_) {
+        isKnown = false;
+        return {'ok': true};
+      };
+      server.answers['GET /shipments/260000001'] = (_) => shipmentFile();
+      await open(tester, server);
+      await tap(tester, 'شحناتي');
+      await tap(tester, 'مريم حسن');
+      await tap(tester, 'الحركات ورقم الشحنة');
+      await tap(tester, 'احذف الزبون من زبائنك');
+      await tap(tester, 'نعم، احذفه');
+      expect(server.lastTo('POST /customer-removals'), {'phone': '07705550121'});
+      expect(find.text('احذف الزبون من زبائنك'), findsNothing);
+    });
+
     testWidgets('زبون عند غيره: العنوان وحده، والرجوع خطوة لا يُعد بحثاً ثانياً', (tester) async {
       final server = lookups(
         outcome: 'shared',

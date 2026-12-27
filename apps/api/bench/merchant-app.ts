@@ -7,6 +7,7 @@ import { Events } from "../src/lib/events.ts";
 import type { SignedMember } from "../src/lib/member.ts";
 import { memberAsker } from "../src/modules/customers/asker.ts";
 import { CustomerCardService } from "../src/modules/customers/customer-card.service.ts";
+import { PhoneMarks } from "../src/modules/customers/phone-marks.ts";
 import { OwnHandoversService } from "../src/modules/handovers/own-handovers.service.ts";
 import { OwnCompensationsReader } from "../src/modules/merchant-help/own-compensations.reader.ts";
 import { OwnTicketsService } from "../src/modules/merchant-help/own-tickets.service.ts";
@@ -91,7 +92,7 @@ export async function measureMerchantApp() {
 }
 
 async function measureCard(member: SignedMember) {
-  const card = new CustomerCardService(db, randomBytes(32));
+  const card = new CustomerCardService(db, new PhoneMarks([randomBytes(32)]));
   const { rows } = await owner.query<{ phone: string }>(
     "select recipient_phone as phone from shipments where status = 'returned' order by id desc limit 1",
   );

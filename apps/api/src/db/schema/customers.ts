@@ -1,10 +1,21 @@
 /** بطاقة الزبون عند كتابة الهاتف: حدودها، وسجل من بحث ومن وافق */
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, index, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
-import { instant } from "./columns.ts";
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { instant, updatedAt } from "./columns.ts";
 import { merchantMembers } from "./merchant-team.ts";
 import { merchants } from "./merchants.ts";
 import { shipments } from "./shipments.ts";
+import { tickets } from "./tickets.ts";
 import { users } from "./users.ts";
 
 /** صف واحد يضيفه الترحيل. الشرح والقيم الأولى في ترحيل customers */
@@ -12,8 +23,10 @@ export const customerCardSettings = pgTable(
   "customer_card_settings",
   {
     id: integer("id").primaryKey().default(1),
-    /** false يحصر البطاقة بشحنات التاجر نفسه */
-    sharesAddresses: boolean("shares_addresses").notNull().default(true),
+    /** false يحصر العناوين بشحنات التاجر نفسه */
+    sharesAddresses: boolean("shares_addresses").notNull().default(false),
+    /** false يحسب الدرجة من شحنات التاجر نفسه */
+    sharesScores: boolean("shares_scores").notNull().default(false),
     userSearchesPerMinute: integer("user_searches_per_minute").notNull().default(30),
     userSearchesPerDay: integer("user_searches_per_day").notNull().default(1000),
     /** عن أرقام ليست في سجل التاجر */
@@ -55,3 +68,48 @@ export const customerLookups = pgTable(
     index("customer_lookups_at_idx").on(t.at),
   ],
 );
+
+/** ما طلبه الزبون عن رقمه. البصمة تكفي للمطابقة، ولا يُقرأ الرقم منها */
+export const customerPrivacy = pgTable("customer_privacy", {
+  phoneFingerprint: text("phone_fingerprint").primaryKey(),
+  maskedPhone: text("masked_phone").notNull(),
+  /** لا يُعرض عنوانه لتاجر جديد عليه */
+  hidesAddress: boolean("hides_address").notNull().default(false),
+  /** ما قبله لا يدخل في درجته: انتقل الرقم إلى شخص آخر، أو اعترض وصُدّق */
+  scoreFrom: instant("score_from"),
+  updatedAt: updatedAt(),
+});
+
+/** شحنة أخرجناها من تقييم زبونها باعتراضه */
+export const scoreExclusions = pgTable("score_exclusions", {
+  shipmentId: bigint("shipment_id", { mode: "number" })
+    .primaryKey()
+    .references(() => shipments.id),
+  ticketId: integer("ticket_id")
+    .notNull()
+    .references(() => tickets.id),
+});
+
+/** زبون حذفه التاجر من سجله. شحنة أحدث من الحذف تعيده */
+export const customerRemovals = pgTable(
+  "customer_removals",
+  {
+    merchantId: integer("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    phoneFingerprint: text("phone_fingerprint").notNull(),
+    removedAt: instant("removed_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.phoneFingerprint] })],
+);
+
+/** تاجر أوقفت الإدارة البطاقة عنه، أو أعادت فتح العناوين له */
+export const merchantCards = pgTable("merchant_cards", {
+  merchantId: integer("merchant_id")
+    .primaryKey()
+    .references(() => merchants.id),
+  isStopped: boolean("is_stopped").notNull().default(false),
+  /** ما كُشف له قبلها لا يُحسب على حده */
+  reopenedAt: instant("reopened_at"),
+  updatedAt: updatedAt(),
+});

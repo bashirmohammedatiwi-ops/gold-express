@@ -13,6 +13,7 @@ import 'form_fields.dart';
 import 'from_store.dart';
 import 'kept_card.dart';
 import 'kept_shipments.dart';
+import 'known_customers.dart';
 import 'message_box.dart';
 import 'order_row.dart';
 import 'shipment_data.dart';
@@ -56,6 +57,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   void initState() {
     super.initState();
     _tabs = TabbedScreens.of(context);
+    ref.read(knownCustomersProvider.notifier).refresh();
   }
 
   @override

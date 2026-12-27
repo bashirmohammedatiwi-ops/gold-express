@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ListState, Panel } from "@/components/ui";
+import { CardSettingsPanel } from "@/features/customers/card-settings-panel";
 import { ModulePanel } from "@/features/modules/module-panel";
 import { modulesQuery } from "@/lib/queries";
 
@@ -14,6 +15,7 @@ export default function ModulesPage() {
       {modules.map((module) => (
         <ModulePanel key={module.name} module={module} />
       ))}
+      {modules.some(({ name }) => name === "customers") && <CardSettingsPanel />}
       {modules.length === 0 && (
         <Panel>
           <ListState query={query} empty emptyText="لا توجد أقسام اختيارية." />

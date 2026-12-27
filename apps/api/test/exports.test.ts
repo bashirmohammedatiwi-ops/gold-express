@@ -120,6 +120,11 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/customer-card/settings": "تسعة أرقام في شاشة واحدة، وتغييرها في ملف سجل النشاط",
+  "/api/merchants/{id}/customer-card": "حال البطاقة عند تاجر في سطرين",
+  "/api/tickets/{id}/customer-card": "حال زبون واحد، وما طلبه في ملف تذكرته",
+  "/api/merchant-app/customers":
+    "نسخة في ذاكرة التطبيق إذا انقطع الإنترنت، والشحنات نفسها في my-shipments",
   "/api/device-requests": "تنتظر المدير والمندوب أمامه، وما تقرر في ملف سجل النشاط",
   "/api/areas/template": "قالب فارغ يُملأ ويُرفع",
   "/api/prices/template": "قالب فارغ يُملأ ويُرفع",

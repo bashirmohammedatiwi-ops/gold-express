@@ -19,6 +19,7 @@ import {
   textLink,
 } from "@/components/ui";
 import { MerchantAgreements } from "@/features/agreements/merchant-agreements";
+import { MerchantCardPanel } from "@/features/customers/merchant-card-panel";
 import { ActivationPanel } from "@/features/merchants/activation-panel";
 import { KeysPanel } from "@/features/merchants/keys-panel";
 import { MerchantDialog } from "@/features/merchants/merchant-dialog";
@@ -125,6 +126,9 @@ export default function MerchantPage() {
       <TeamPanel merchant={merchant} />
       <KeysPanel merchant={merchant} />
       <PartnerPanel merchant={merchant} />
+      {me.scope === "company" && can(me, "merchants.write") && (
+        <MerchantCardPanel merchantId={merchant.id} />
+      )}
       <PriceListPanel merchant={merchant} />
       {can(me, "prices.read") && <MerchantAgreements merchant={merchant} />}
       {editing && <MerchantDialog merchant={merchant} onClose={() => setEditing(false)} />}

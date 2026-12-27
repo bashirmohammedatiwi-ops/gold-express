@@ -2,7 +2,7 @@
 import { sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { customerCardSettings } from "../../db/schema/index.ts";
-import type { Asker } from "./asker.ts";
+import type { AskedBy, Asker } from "./asker.ts";
 
 /** التاجر الكبير يأخذ أكثر: هذا الضعف من معدل ما نستلمه منه يومياً */
 const PICKUPS_FACTOR = 3;
@@ -23,12 +23,13 @@ export interface Limits {
   canSearchStrangers: boolean;
   canShare: boolean;
   sharesAddresses: boolean;
+  sharesScores: boolean;
   /** البحث القادم هو الذي يستحق تنبيه الإدارة */
   nextAlerts: boolean;
 }
 
 /** يقفل عدّ الشخص والتاجر حتى نهاية المعاملة، فلا يتجاوز الحدَّ طلبان معاً */
-export async function readLimits(
+export async function holdLimits(
   tx: Tx,
   { personId, by }: Asker,
   merchantId: number,
@@ -37,6 +38,11 @@ export async function readLimits(
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtext('customer_lookups'), ${merchantId}::int)`,
   );
+  return readLimits(tx, by, merchantId);
+}
+
+/** بلا قفل، لمن ينظر فقط */
+export async function readLimits(tx: Tx, by: AskedBy, merchantId: number): Promise<Limits> {
   // حدودنا لا يقرؤها التاجر
   const most = onlyRow(await elevated(tx, () => tx.select().from(customerCardSettings)));
   const usage = await tx.execute<Usage>(
@@ -63,6 +69,7 @@ export async function readLimits(
       used.never_picked_up < most.neverPickedUp &&
       (await fitsMerchant(used.awaiting_pickup, most.awaitingPickup)),
     sharesAddresses: most.sharesAddresses,
+    sharesScores: most.sharesScores,
     nextAlerts: used.merchant_unused + 1 === most.unusedSearchesAlert,
   };
 }

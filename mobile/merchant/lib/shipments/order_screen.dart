@@ -11,6 +11,7 @@ import '../handovers/print_labels.dart';
 import '../scan/parcel_photo.dart';
 import '../session/me.dart';
 import 'asking_change.dart';
+import 'forget_customer.dart';
 import 'more_visits.dart';
 import 'order_row.dart';
 import 'shipment_changes.dart';
@@ -151,6 +152,7 @@ class _Details extends StatelessWidget {
             for (final step in shipment.steps.reversed)
               LineRow(title: step.title, note: [formatMoment(step.at), ?step.by].join('، ')),
           ]),
+          ForgetCustomer(shipment.recipientPhone),
         ],
       ),
     ],

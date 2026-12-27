@@ -197,6 +197,7 @@ import {
   payoutOfferSchema,
   photoSchema,
   pickupCheckSchema,
+  RECENT_CUSTOMERS_DAYS,
   RESULT_OUTCOMES,
   RESULTS_AT_ONCE,
   RETURN_FLAW_CODES,
@@ -205,6 +206,7 @@ import {
   RETURN_REASONS,
   type ReturnFlaw,
   type ReturnReason,
+  recentCustomerSchema,
   SCORE_LEVEL_CODES,
   SCORE_LEVELS,
   type ScoreLevel,
@@ -302,6 +304,7 @@ const MODELS: Record<string, z.ZodType> = {
   OwnCompensation: ownCompensationSchema,
   CustomerLookup: customerLookupSchema,
   CustomerAddress: customerAddressSchema,
+  RecentCustomer: recentCustomerSchema,
   StaffMe: meSchema,
   CourierDay: courierAppDaySchema,
   CourierStop: courierStopSchema,
@@ -577,6 +580,7 @@ const CONSTANTS = {
   approvalCodeDigits: APPROVAL_CODE_DIGITS,
   courierReminderMinutes: COURIER_REMINDER_MINUTES,
   codeDigits: DELIVERY_CODE.digits,
+  recentCustomersDays: RECENT_CUSTOMERS_DAYS,
   passwordMin: PASSWORD_MIN,
 };
 

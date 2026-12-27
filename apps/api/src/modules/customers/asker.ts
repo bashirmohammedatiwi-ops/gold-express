@@ -9,7 +9,7 @@ import type { SignedMember } from "../../lib/member.ts";
 import { merchantsInScope } from "../../lib/scope.ts";
 
 /** واحد منهما فقط له قيمة */
-interface AskedBy {
+export interface AskedBy {
   actorId: string | null;
   memberId: number | null;
 }

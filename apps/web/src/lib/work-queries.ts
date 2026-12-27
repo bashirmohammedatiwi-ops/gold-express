@@ -14,6 +14,7 @@ import type {
   CourierLeave,
   CourierReport,
   CourierRow,
+  CustomerPrivacy,
   DeliveryProof,
   DeviceRequest,
   Dispatch,
@@ -101,6 +102,12 @@ export const ticketQuery = (id: number) =>
     queryKey: ["ticket", id],
     queryFn: () => api<TicketDetail>(`/tickets/${id}`),
     ...LIVE,
+  });
+/** تحت مفتاح التذكرة، فيتجدد معها */
+export const customerPrivacyQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["ticket", id, "customer-card"],
+    queryFn: () => api<CustomerPrivacy>(`/tickets/${id}/customer-card`),
   });
 export const ticketColleaguesQuery = (id: number) =>
   queryOptions({

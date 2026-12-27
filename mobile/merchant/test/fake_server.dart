@@ -435,6 +435,7 @@ final Map<String, Answer> firstReads = {
   'GET /keys': (_) => {'keys': <Json>[], 'asks': <Json>[], 'guideUrl': '', 'canGoLive': true},
   'GET /tickets': (_) => page([]),
   'POST /quote': (_) => {'fee': 5000},
+  'GET /customers': (_) => <Json>[],
   'POST /customer-lookups': (_) => const Refusal(404, 'not_found', 'القسم غير موجود'),
 };
 

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Page } from "@/components/page";
 import { ListState, Panel } from "@/components/ui";
 import { ticketQuery } from "@/lib/work-queries";
+import { CustomerRequests } from "./customer-requests";
 import { TicketChanges } from "./ticket-changes";
 import { TicketPanel } from "./ticket-panel";
 
@@ -32,6 +33,7 @@ export function TicketPage({ id }: { id: number }) {
     >
       <TicketPanel ticket={ticket} />
       <TicketChanges ticket={ticket} />
+      {ticket.asker === "customer" && <CustomerRequests ticketId={ticket.id} />}
     </Page>
   );
 }

@@ -1,0 +1,64 @@
+"use client";
+
+import { CUSTOMER_REQUESTS, type CustomerRequest, can } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { NoteDialog } from "@/components/note-dialog";
+import { Button, Panel, PanelTitle } from "@/components/ui";
+import { formatDate } from "@/lib/format";
+import { useMe } from "@/lib/queries";
+import { customerPrivacyQuery } from "@/lib/work-queries";
+
+const EFFECTS: Record<CustomerRequest, string> = {
+  hide_address: "من تعامل معه سابقاً يبقى عنوانه عنده، ولا يُعرض لغيره.",
+  show_address: "يعود اقتراح عنوانه للتجار.",
+  restart_score: "ما قبل اليوم لا يدخل في درجته، ولا رجوع عن هذا. لرقم انتقل إلى شخص آخر.",
+  exclude_result: "تبقى الشحنة كما هي، ونتيجتها لا تُحسب له ولا عليه.",
+  include_result: "تعود نتيجة الشحنة إلى درجته.",
+};
+
+/** ما يطلبه الزبون عن بياناته وتقييمه. في تذكرته وحدها */
+export function CustomerRequests({ ticketId }: { ticketId: number }) {
+  const { data } = useQuery({
+    ...customerPrivacyQuery(ticketId),
+    enabled: can(useMe(), "tickets.work"),
+  });
+  const [asked, setAsked] = useState<CustomerRequest>();
+  if (!data) return null;
+  const { hidesAddress, scoreFrom, isExcluded, requests } = data;
+  const now = [
+    hidesAddress && "عنوانه مخفي عن تاجر جديد عليه",
+    scoreFrom && `يُحسب تقييمه من ${formatDate(scoreFrom)}`,
+    isExcluded && "هذه الشحنة خارج تقييمه",
+  ].filter(Boolean);
+  return (
+    <Panel>
+      <PanelTitle>بيانات الزبون وتقييمه</PanelTitle>
+      <div className="grid gap-4 px-5 pb-5">
+        <p className="text-muted">
+          {now.length > 0 ? `${now.join("، ")}.` : "كما هي، بلا طلب سابق منه."}
+        </p>
+        {requests.length > 0 && (
+          <div className="flex flex-wrap gap-2.5">
+            {requests.map((request) => (
+              <Button key={request} variant="secondary" onClick={() => setAsked(request)}>
+                {CUSTOMER_REQUESTS[request]}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+      {asked && (
+        <NoteDialog
+          path={`/tickets/${ticketId}/customer-card`}
+          body={{ request: asked }}
+          title={CUSTOMER_REQUESTS[asked]}
+          description={EFFECTS[asked]}
+          label="لماذا؟ وكيف تأكدت أن الرقم له؟"
+          action="نفّذ طلبه"
+          onClose={() => setAsked(undefined)}
+        />
+      )}
+    </Panel>
+  );
+}

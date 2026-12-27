@@ -8,9 +8,11 @@ import type {
   Branch,
   BranchBoard,
   BranchCourier,
+  CustomerCardSettings,
   FloorRequest,
   Me,
   MerchantApprovals,
+  MerchantCard,
   MerchantFile,
   MerchantKey,
   MerchantList,
@@ -83,6 +85,10 @@ export const areasQuery = queryOptions({
 export const modulesQuery = queryOptions({
   queryKey: ["modules"],
   queryFn: () => api<OptionalModule[]>("/modules"),
+});
+export const cardSettingsQuery = queryOptions({
+  queryKey: ["customer-card-settings"],
+  queryFn: () => api<CustomerCardSettings>("/customer-card/settings"),
 });
 export const priceListsQuery = queryOptions({
   queryKey: ["price-lists"],
@@ -160,6 +166,11 @@ export const merchantKeysQuery = (id: number) =>
   queryOptions({
     queryKey: ["merchant", id, "keys"],
     queryFn: () => api<MerchantKey[]>(`/merchants/${id}/keys`),
+  });
+export const merchantCardQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["merchant", id, "customer-card"],
+    queryFn: () => api<MerchantCard>(`/merchants/${id}/customer-card`),
   });
 export const partnerQuery = (merchantId: number) =>
   queryOptions({

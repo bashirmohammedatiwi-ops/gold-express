@@ -20,6 +20,7 @@ import { courierAppModule } from "./courier-app/courier-app.routes.ts";
 import { courierDaysModule } from "./courier-days/courier-days.routes.ts";
 import { courierDevicesModule } from "./courier-devices/courier-devices.routes.ts";
 import { courierReportsModule } from "./courier-reports/courier-reports.routes.ts";
+import { customerPrivacyModule } from "./customer-privacy/customer-privacy.routes.ts";
 import { customersModule } from "./customers/customers.routes.ts";
 import { dashboardModule } from "./dashboard/dashboard.routes.ts";
 import { deliveryProofModule } from "./delivery-proof/delivery-proof.routes.ts";
@@ -118,6 +119,7 @@ export const MODULES: readonly Module[] = [
   handoversModule,
   storeWorkModule,
   branchAlertsModule,
+  customerPrivacyModule,
   customersModule,
   auditModule,
   exportFilesModule,
