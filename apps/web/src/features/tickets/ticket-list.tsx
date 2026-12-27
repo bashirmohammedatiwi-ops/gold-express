@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  can,
   TICKET_TOPICS,
   TICKET_VIEW_CODES,
   TICKET_VIEWS,
@@ -11,10 +12,21 @@ import {
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
-import { Dot, FilterSelect, ListState, LoadMore, Panel, Row, Rows, Toggle } from "@/components/ui";
+import {
+  ButtonLink,
+  Dot,
+  FilterSelect,
+  ListState,
+  LoadMore,
+  Panel,
+  Row,
+  Rows,
+  Toggle,
+} from "@/components/ui";
 import { ProblemTabs, useProblems } from "@/features/cases/problem-tabs";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
+import { useMe, useModuleIsOn } from "@/lib/queries";
 import { ticketCountsQuery, ticketsQuery } from "@/lib/work-queries";
 import { OpenTicketButton } from "./open-ticket-dialog";
 import { priorityOf, stateOf, toneOf } from "./ticket-text";
@@ -31,6 +43,9 @@ const EMPTY: Record<TicketView, string> = {
 /** كل التذاكر بحسب على من الدور. الأقرب موعداً أولاً */
 export function TicketList() {
   const { title } = useProblems();
+  const me = useMe();
+  const isAssisted = useModuleIsOn("assistant");
+  const reviewsAssistant = isAssisted && me.scope === "company" && can(me, "tickets.work");
   const [filters, setFilters] = useFilters("view", "branchId", "topic");
   const { branchId, topic } = filters;
   const { data: counts } = useQuery(ticketCountsQuery(branchId));
@@ -45,7 +60,16 @@ export function TicketList() {
       description={counts && summaryOf(counts)}
       header={<ProblemTabs />}
       download={{ name: "tickets", filters: shown }}
-      actions={<OpenTicketButton />}
+      actions={
+        <>
+          {reviewsAssistant && (
+            <ButtonLink href="/tickets/assistant" variant="secondary">
+              مراجعة المساعد
+            </ButtonLink>
+          )}
+          <OpenTicketButton />
+        </>
+      }
     >
       <div className="flex flex-wrap gap-2.5">
         {TICKET_VIEW_CODES.map((code) => (

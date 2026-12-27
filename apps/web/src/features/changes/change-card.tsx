@@ -60,7 +60,7 @@ export function ChangeCard({
               {stateOf(change)}
             </p>
           </div>
-          <Values change={change} />
+          <ChangeValues {...change} />
           <p className="text-sm text-muted">{whereOf(change)}</p>
           {reason && <p className="text-sm wrap-anywhere">سبب الطلب: {reason}</p>}
           {trouble && (
@@ -96,7 +96,11 @@ export const ChangeCards = ({ label, children }: { label: string; children: Reac
   </ul>
 );
 
-function Values({ change: { kind, before, after } }: { change: ShipmentChange }) {
+export function ChangeValues({
+  kind,
+  before,
+  after,
+}: Pick<ShipmentChange, "kind" | "before" | "after">) {
   if (after === null) return null;
   const shown = (value: string) => {
     if (kind === "date") return formatDate(value);
@@ -134,6 +138,7 @@ export const isOpenChange = ({ status }: ShipmentChange): boolean =>
 const whereOf = (change: ShipmentChange): string =>
   [
     `طلبه ${TICKET_ASKERS[change.asker]} ${formatMoment(change.askedAt)}`,
+    change.isByAssistant && "كتبه عبر المساعد",
     change.asker === "merchant" ? change.merchantName : change.recipientName,
     isOpenChange(change) &&
       [CHANGE_PLACES[change.place], change.holderName ?? change.branchName].join("، "),

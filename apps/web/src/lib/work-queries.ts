@@ -36,6 +36,7 @@ import type {
   Ticket,
   TicketCounts,
   TicketDetail,
+  TicketReading,
   Trip,
   TripDetail,
   ValueCheck,
@@ -108,6 +109,12 @@ export const customerPrivacyQuery = (id: number) =>
   queryOptions({
     queryKey: ["ticket", id, "customer-card"],
     queryFn: () => api<CustomerPrivacy>(`/tickets/${id}/customer-card`),
+  });
+export const ticketReadingQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["ticket", id, "reading"],
+    queryFn: () => api<{ reading: TicketReading | null }>(`/tickets/${id}/reading`),
+    ...LIVE,
   });
 export const ticketColleaguesQuery = (id: number) =>
   queryOptions({

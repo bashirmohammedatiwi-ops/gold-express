@@ -1,14 +1,18 @@
 "use client";
 
 import { TICKET_ASKERS, type TicketDetail, type TicketStep } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Clock, Phone } from "lucide-react";
 import { useState } from "react";
+import { NoteDialog } from "@/components/note-dialog";
 import { PhotoStrip } from "@/components/photo-strip";
 import { Button, ButtonLink, FormError, More, TextArea, WorkPanel } from "@/components/ui";
+import { ReadingNote } from "@/features/assistant/reading-note";
 import { api } from "@/lib/api";
 import { formatMoment } from "@/lib/format";
-import { useSave } from "@/lib/queries";
+import { useModuleIsOn, useSave } from "@/lib/queries";
+import { ticketReadingQuery } from "@/lib/work-queries";
 import { TicketDialog, type TicketQuestion } from "./ticket-dialogs";
 import { TicketEvents, TicketFacts } from "./ticket-facts";
 import { endOf, isLate, priorityOf, stateOf, suggestedAnswer } from "./ticket-text";
@@ -47,6 +51,8 @@ export function TicketPanel({
   const step = useSave((body: { step: TicketStep; note?: string }) =>
     api(`/tickets/${id}/steps`, { method: "POST", body }),
   );
+  const isRead = useModuleIsOn("assistant");
+  const reading = useQuery({ ...ticketReadingQuery(id), enabled: isRead }).data?.reading;
   const answers = steps.includes("solve");
   const others = ORDER.filter((code) => steps.includes(code));
   const main = answers ? undefined : others.find((code) => MAIN.includes(code));
@@ -85,16 +91,15 @@ export function TicketPanel({
     >
       <Heading ticket={ticket} />
       <p className="text-lg wrap-anywhere sm:text-xl">«{ticket.text}»</p>
+      {reading && <ReadingNote reading={reading} />}
       <PhotoStrip photos={ticket.photos} />
       <LastWord ticket={ticket} />
       {!ticket.closedAt && steps.length > 0 && <AskerPhone id={id} masked={ticket.phone} />}
       {answers && (
         <Answer
           ticket={ticket}
-          busy={step.isPending}
-          onSave={(note) =>
-            step.mutate({ step: "solve", note }, { onSuccess: () => onDone("أُجيب عنها") })
-          }
+          suggested={reading?.mayJudge ? reading.reply : null}
+          onDone={() => onDone("أُجيب عنها")}
         />
       )}
       <FormError error={step.error} />
@@ -194,34 +199,66 @@ function AskerPhone({ id, masked }: { id: number; masked: string }) {
   );
 }
 
+/** اقتراح المساعد أو حال الشحنة يملأ الحقل، والموظف يغيره كما يريد */
 function Answer({
   ticket,
-  busy,
-  onSave,
+  suggested,
+  onDone,
 }: {
   ticket: TicketDetail;
-  busy: boolean;
-  onSave: (note: string) => void;
+  suggested: string | null;
+  onDone: () => void;
 }) {
-  const [note, setNote] = useState(() => suggestedAnswer(ticket));
+  const [typed, setTyped] = useState<string>();
+  const [rejects, setRejects] = useState(false);
+  const note = typed ?? suggested ?? suggestedAnswer(ticket);
+  const save = useSave(() =>
+    suggested
+      ? api(`/tickets/${ticket.id}/reading`, {
+          method: "POST",
+          body: { verdict: "send", text: note },
+        })
+      : api(`/tickets/${ticket.id}/steps`, { method: "POST", body: { step: "solve", note } }),
+  );
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSave(note);
-      }}
-    >
-      <TextArea
-        label={ticket.asker === "merchant" ? "جوابك له، ويقرؤه في تطبيقه" : "الجواب الذي قلته له"}
-        name="note"
-        required
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-      />
-      <Button type="submit" variant="gold" size="main" busy={busy}>
-        أجبته
-      </Button>
-    </form>
+    <>
+      <form
+        className="grid gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate(undefined, { onSuccess: onDone });
+        }}
+      >
+        <TextArea
+          label={ticket.asker === "merchant" ? "جوابك له، ويقرؤه في تطبيقه" : "الجواب الذي قلته له"}
+          name="note"
+          required
+          value={note}
+          onChange={(event) => setTyped(event.target.value)}
+          {...(suggested && { hint: "اقترحه المساعد. اقرأه قبل إرساله." })}
+        />
+        <Button type="submit" variant="gold" size="main" busy={save.isPending}>
+          أجبته
+        </Button>
+        {suggested && (
+          <Button variant="quiet" onClick={() => setRejects(true)}>
+            اقتراح المساعد لا يناسب
+          </Button>
+        )}
+        <FormError error={save.error} />
+      </form>
+      {/* خارج النموذج، وإلا أرسل حفظها الجواب أيضاً */}
+      {rejects && (
+        <NoteDialog
+          path={`/tickets/${ticket.id}/reading`}
+          body={{ verdict: "reject" }}
+          title="اقتراح لا يناسب"
+          description="يُمسح من الحقل، ويُحسب في نتيجة المساعد."
+          label="ما الخطأ فيه؟"
+          action="امسحه"
+          onClose={() => setRejects(false)}
+        />
+      )}
+    </>
   );
 }

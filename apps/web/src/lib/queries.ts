@@ -4,6 +4,8 @@ import type {
   AgreementFile,
   AgreementList,
   Area,
+  AssistantReviews,
+  AssistantSettings,
   AuditList,
   Branch,
   BranchBoard,
@@ -85,6 +87,17 @@ export const areasQuery = queryOptions({
 export const modulesQuery = queryOptions({
   queryKey: ["modules"],
   queryFn: () => api<OptionalModule[]>("/modules"),
+});
+/** قسم يظهر في شاشات غيره ما دام يعمل */
+export const useModuleIsOn = (wanted: string): boolean =>
+  useQuery(modulesQuery).data?.some(({ name, isOn }) => name === wanted && isOn) ?? false;
+export const assistantSettingsQuery = queryOptions({
+  queryKey: ["assistant-settings"],
+  queryFn: () => api<AssistantSettings>("/assistant/settings"),
+});
+export const assistantReviewsQuery = queryOptions({
+  queryKey: ["assistant-reviews"],
+  queryFn: () => api<AssistantReviews>("/assistant/reviews"),
 });
 export const cardSettingsQuery = queryOptions({
   queryKey: ["customer-card-settings"],

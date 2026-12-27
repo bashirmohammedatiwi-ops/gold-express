@@ -6,7 +6,7 @@ import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
 import { Badge, Button, Lines, Panel, PanelTitle } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
-import { merchantCardQuery, modulesQuery } from "@/lib/queries";
+import { merchantCardQuery, useModuleIsOn } from "@/lib/queries";
 
 const ASKS: Record<MerchantCardAction, { title: string; description: string; action: string }> = {
   stop: {
@@ -28,8 +28,7 @@ const ASKS: Record<MerchantCardAction, { title: string; description: string; act
 
 /** تظهر للإدارة ما دام القسم يعمل */
 export function MerchantCardPanel({ merchantId }: { merchantId: number }) {
-  const { data: modules = [] } = useQuery(modulesQuery);
-  const isOn = modules.some(({ name, isOn }) => name === "customers" && isOn);
+  const isOn = useModuleIsOn("customers");
   const { data: card } = useQuery({ ...merchantCardQuery(merchantId), enabled: isOn });
   const [asked, setAsked] = useState<MerchantCardAction>();
   if (!isOn || !card) return null;
