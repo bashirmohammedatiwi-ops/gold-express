@@ -51,7 +51,7 @@ void main() {
           expect(pad.bottom, lessThanOrEqualTo(tester.getRect(find.text(button)).top));
         }
 
-        padIsWhole('عندي ملف Excel');
+        padIsWhole(size.height < 700 ? 'ملف Excel' : 'عندي ملف Excel');
         await typeOnPad(tester, '07705550121');
         final place = tester.getRect(find.text('البصرة، الزبير'));
         expect(place.bottom, lessThan(tester.getRect(find.text('استعمل بياناته')).top));

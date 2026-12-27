@@ -36,10 +36,7 @@ class _AmountAskCardState extends ConsumerState<AmountAskCard> with Submitting {
     final OwnAmountAsk(:number, :before, :after, :net, :back, :dueAt, :overLimit) = widget.ask;
     final palette = context.palette;
     final muted = Texts.body.copyWith(color: palette.muted);
-    final customer = Text(
-      [widget.ask.recipientName ?? number, ?widget.ask.description].join('، '),
-      style: Texts.strong,
-    );
+    final title = Text(_titleOf(widget.ask), style: Texts.title);
     return AppCard(
       tone: widget.isFirst ? CardTone.plain : CardTone.waiting,
       isRaised: widget.isFirst,
@@ -54,13 +51,17 @@ class _AmountAskCardState extends ConsumerState<AmountAskCard> with Submitting {
                       onTap: () => context.push('/orders/$number'),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 44),
-                        child: Align(alignment: AlignmentDirectional.centerStart, child: customer),
+                        child: Align(alignment: AlignmentDirectional.centerStart, child: title),
                       ),
                     )
-                  : customer,
+                  : title,
             ),
             if (dueAt != null) Countdown(DateTime.parse(dueAt), onEnd: () => refreshShipments(ref)),
           ],
+        ),
+        Text(
+          [widget.ask.recipientName ?? number, ?widget.ask.description].join('، '),
+          style: Texts.strong,
         ),
         Text(widget.ask.text, style: Texts.body.copyWith(color: palette.goldText)),
         if (back != null) Text('يرجع إليك $back', style: Texts.strong),
@@ -104,6 +105,13 @@ class _AmountAskCardState extends ConsumerState<AmountAskCard> with Submitting {
     );
   }
 }
+
+/// ما يقرره، قبل اسم الزبون
+String _titleOf(OwnAmountAsk ask) => switch (ask) {
+  OwnAmountAsk(back: _?) => 'يأخذ قسماً ويرجع الباقي',
+  _ when ask.after > ask.before => 'المبلغ يزيد',
+  _ => 'الزبون يدفع أقل',
+};
 
 String _netText(int net) => net < 0
     ? 'أجرة التوصيل أكبر منه بـ${formatNumber(-net)}، وتُحسب عليك'

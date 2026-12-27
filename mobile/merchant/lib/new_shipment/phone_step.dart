@@ -45,21 +45,20 @@ class PhoneStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final asksStore = stores.length > 1 && form.storeId == null;
+    // في الهاتف القصير تأخذ لوحة الأرقام مكان اللصق وما أدخله، فلهما زران
     final isShort = isShortPhone(context);
     final mayFinish = saved.isNotEmpty && ref.watch(nowProvider).can(MemberPower.shipmentsHandover);
+    final done = AppButton('أنهيت (${saved.length})', kind: ButtonKind.plain, onPressed: onDone);
     return StepFrame(
       at: 0,
-      subtitle: switch ((stores, saved.length)) {
+      subtitle: switch ((stores, isShort ? 0 : saved.length)) {
         ([final only], 0) => only.name,
         ([final only], final count) => '${only.name}، أدخلت الآن: $count',
         (_, 0) => null,
         (_, final count) => 'أدخلت الآن: $count',
       },
       onBack: onBack,
-      actions: [
-        // في الهاتف القصير تأخذ لوحة الأرقام مكان سطره
-        if (isShort) HeaderAction(LucideIcons.clipboardPaste, 'الصق رسالة الزبون', onPaste),
-      ],
+      actions: [if (isShort && saved.isNotEmpty) _SavedCount(saved)],
       footer: [
         if (form.isPhoneReady)
           AppButton(
@@ -67,19 +66,29 @@ class PhoneStep extends ConsumerWidget {
             kind: ButtonKind.gold,
             onPressed: asksStore ? null : onNext,
           ),
-        if (mayFinish)
-          AppButton('أنهيت (${saved.length})', kind: ButtonKind.plain, onPressed: onDone)
+        if (isShort && !form.isPhoneReady)
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: AppButton(
+                  'الصق رسالة',
+                  kind: ButtonKind.plain,
+                  icon: LucideIcons.clipboardPaste,
+                  onPressed: onPaste,
+                ),
+              ),
+              Expanded(child: mayFinish ? done : const _ExcelButton('ملف Excel')),
+            ],
+          )
+        else if (mayFinish)
+          done
         else if (!form.isPhoneReady)
-          AppButton(
-            'عندي ملف Excel',
-            kind: ButtonKind.plain,
-            icon: LucideIcons.fileSpreadsheet,
-            onPressed: () => _openUploads(context),
-          ),
+          const _ExcelButton('عندي ملف Excel'),
       ],
       children: [
         if (stores.length > 1)
-          HeaderChoice(
+          ChoiceChips(
             options: [for (final store in stores) (store.id, store.name)],
             chosen: form.storeId,
             onChoose: onStore,
@@ -93,12 +102,25 @@ class PhoneStep extends ConsumerWidget {
         if (!isShort) _PasteRow(onPaste),
         TypingPad(form.phone, format: _format, onChanged: onTyped),
         KeptCard(onFix: onFix),
-        if (saved.isNotEmpty) _Saved(saved, onUpload: () => _openUploads(context)),
+        if (saved.isNotEmpty && !isShort) _Saved(saved),
       ],
     );
   }
+}
 
-  static void _openUploads(BuildContext context) => context.go('/uploads');
+void _openUploads(BuildContext context) => context.go('/uploads');
+
+class _ExcelButton extends StatelessWidget {
+  const _ExcelButton(this.label);
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => AppButton(
+    label,
+    kind: ButtonKind.plain,
+    icon: LucideIcons.fileSpreadsheet,
+    onPressed: () => _openUploads(context),
+  );
 }
 
 class _Number extends StatelessWidget {
@@ -184,13 +206,28 @@ class _PasteRow extends StatelessWidget {
   );
 }
 
-/// آخر ما أدخله، ليراجعه قبل أن ينهي
-class _Saved extends StatelessWidget {
-  const _Saved(this.saved, {required this.onUpload});
+/// عددها في رأس الهاتف القصير، وضغطته تفتحها
+class _SavedCount extends StatelessWidget {
+  const _SavedCount(this.saved);
   final List<OwnShipment> saved;
 
-  /// زر الأسفل صار «أنهيت»، فينتقل الملف إلى هنا
-  final VoidCallback onUpload;
+  @override
+  Widget build(BuildContext context) => TextButton(
+    style: TextButton.styleFrom(
+      backgroundColor: Ground.veil,
+      foregroundColor: Palette.onHero,
+      minimumSize: const Size(46, 46),
+      shape: RoundedRectangleBorder(borderRadius: context.shape.control),
+    ),
+    onPressed: () => showSheet<void>(context, title: 'ما أدخلته الآن', child: _Saved(saved)),
+    child: Text('أدخلت ${saved.length}', style: Texts.strong),
+  );
+}
+
+/// آخر ما أدخله، ليراجعه قبل أن ينهي. وزر الأسفل صار «أنهيت»، فينتقل الملف إلى هنا
+class _Saved extends StatelessWidget {
+  const _Saved(this.saved);
+  final List<OwnShipment> saved;
 
   static const _most = 3;
 
@@ -210,7 +247,7 @@ class _Saved extends StatelessWidget {
     LineRow(
       title: 'عندي ملف Excel',
       mark: const DiamondIcon(LucideIcons.fileSpreadsheet),
-      onTap: onUpload,
+      onTap: () => _openUploads(context),
     ),
   ]);
 }

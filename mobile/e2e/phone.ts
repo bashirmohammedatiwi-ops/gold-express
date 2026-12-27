@@ -132,7 +132,7 @@ export class Phone {
   }
 
   async pastesMessage(message: string): Promise<void> {
-    await this.tap("الصق رسالة الزبون");
+    await this.tap(/^الصق رسالة/);
     await this.write("رسالة الزبون", message);
     await this.tap("رتّبها");
   }

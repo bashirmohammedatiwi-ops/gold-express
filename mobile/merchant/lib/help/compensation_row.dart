@@ -54,7 +54,7 @@ class DecisionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(decisionTitle(compensation), style: Texts.strong)),
+              Expanded(child: Text(decisionTitle(compensation), style: Texts.title)),
               const Icon(LucideIcons.chevronLeft, size: 22),
             ],
           ),

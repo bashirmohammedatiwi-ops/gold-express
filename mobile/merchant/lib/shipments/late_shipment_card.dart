@@ -42,7 +42,8 @@ class _LateShipmentCardState extends ConsumerState<LateShipmentCard> with Submit
     return AppCard(
       tone: CardTone.waiting,
       children: [
-        Text('شحنة ${late.recipientName}: $amount', style: Texts.strong),
+        const Text('شحنة تنتظر قبولك', style: Texts.title),
+        Text('${late.recipientName}: $amount', style: Texts.strong),
         Text(
           'كتبها ${late.memberName} بلا إنترنت ${formatMoment(late.writtenAt)}، ووصلت بعد خروجه من العمل.',
         ),

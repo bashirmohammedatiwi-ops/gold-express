@@ -16,7 +16,7 @@ test("مدير المتجر يرفع ملفه، فيُنشأ الصحيح ويع
   const { page } = manager;
   await manager.sees("شحناتي");
   await page.goto("/#/new");
-  await manager.tap("عندي ملف Excel");
+  await manager.tap(/ملف Excel$/);
   await manager.sees("كيف تبدأ؟");
   await manager.shot("upload-start");
   const choosing = page.waitForEvent("filechooser");

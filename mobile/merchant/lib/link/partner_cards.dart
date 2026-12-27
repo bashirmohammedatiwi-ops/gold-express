@@ -42,8 +42,8 @@ class _PartnerAskCardState extends ConsumerState<PartnerAskCard> with Submitting
   @override
   Widget build(BuildContext context) => AppCard(
     children: [
-      const Text('شريك يطلب العمل باسمك'),
-      Text(_name, style: Texts.title),
+      const Text('شريك يطلب العمل باسمك', style: Texts.title),
+      Text(_name, style: Texts.strong),
       const Text('$_whatItDoes تخرج منه متى شئت.'),
       ?failureNotice,
       Row(
