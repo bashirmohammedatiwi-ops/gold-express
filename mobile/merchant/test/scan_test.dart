@@ -76,7 +76,8 @@ void main() {
     await tap(tester, 'شحناتي');
     await tester.tap(find.byTooltip('امسح شحنة'));
     await tester.pumpAndSettle();
-    await tap(tester, 'الملصق لا يُقرأ؟ اكتب رقمه');
+    await tester.tap(find.byTooltip('الملصق لا يُقرأ؟ اكتب رقمه'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '260000001');
     await tap(tester, 'تم');
     expect(server.queries['GET /shipments'], {'code': '260000001'});

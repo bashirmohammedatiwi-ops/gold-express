@@ -1,6 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../format.dart';
+import 'field.dart';
 import 'ground.dart';
 import 'theme.dart';
 
@@ -82,4 +85,83 @@ class _Key extends StatelessWidget {
       ),
     );
   }
+}
+
+/// لوحة تكتب في رقم على الشاشة بلا لوحة الهاتف. ومن يعمل على حاسبة يكتب بأزرارها
+class TypingPad extends StatelessWidget {
+  const TypingPad(this.field, {super.key, required this.format, required this.onChanged});
+  final TextEditingController field;
+  final DigitsOnly format;
+  final VoidCallback onChanged;
+
+  void _type(String text) => _write(field, format, text, onChanged);
+  void _add(String digits) => _type(field.text + digits);
+  void _erase() {
+    final digits = digitsOf(field.text);
+    if (digits.isNotEmpty) _type(digits.substring(0, digits.length - 1));
+  }
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    final isPaste =
+        event.logicalKey == LogicalKeyboardKey.keyV &&
+        (keyboard.isControlPressed || keyboard.isMetaPressed);
+    final digits = digitsOf(event.character ?? '');
+    if (event.logicalKey == LogicalKeyboardKey.backspace) {
+      _erase();
+    } else if (isPaste) {
+      _paste(field, format, onChanged);
+    } else if (digits.isNotEmpty) {
+      _add(digits);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    autofocus: true,
+    onKeyEvent: _onKey,
+    child: NumberPad(onDigits: _add, onErase: _erase),
+  );
+}
+
+/// ضغطة مطوّلة على الرقم تلصق مكانه رقماً نُسخ من مكان آخر
+class HoldToPaste extends StatelessWidget {
+  const HoldToPaste(
+    this.field, {
+    super.key,
+    required this.format,
+    required this.onChanged,
+    required this.child,
+  });
+  final TextEditingController field;
+  final DigitsOnly format;
+  final VoidCallback onChanged;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onLongPress: () => _paste(field, format, onChanged),
+    child: child,
+  );
+}
+
+Future<void> _paste(TextEditingController field, DigitsOnly format, VoidCallback onChanged) async {
+  final copied = await Clipboard.getData(Clipboard.kTextPlain);
+  if (digitsOf(copied?.text ?? '').isNotEmpty) _write(field, format, copied!.text!, onChanged);
+}
+
+void _write(TextEditingController field, DigitsOnly format, String text, VoidCallback onChanged) {
+  field.value = format.formatEditUpdate(
+    field.value,
+    TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    ),
+  );
+  onChanged();
 }

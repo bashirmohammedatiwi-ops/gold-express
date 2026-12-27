@@ -181,13 +181,20 @@ class _CountScreenState extends ConsumerState<CountScreen>
       onRead: _scan,
     ),
     if (_lastIn(now) case final last?)
-      AppButton(
-        'تغليف ${last.recipientName ?? last.number} ضعيف؟ صوّره',
-        kind: ButtonKind.plain,
-        icon: LucideIcons.camera,
-        isBusy: isBusy,
-        onPressed: () => _askPacking(last),
-      ),
+      AppCard.rows([
+        LineRow(
+          title: last.recipientName ?? last.number,
+          note: 'آخر ما مسحته',
+          aside: AppButton(
+            'تغليف ضعيف؟',
+            kind: ButtonKind.quiet,
+            icon: LucideIcons.camera,
+            isSmall: true,
+            isBusy: isBusy,
+            onPressed: () => _askPacking(last),
+          ),
+        ),
+      ]),
     if (now.aside.isNotEmpty) AsideRows(now.aside, onOpen: (check) => _openAside(check.number)),
     if (now.items.isNotEmpty)
       ScannedItems(now.items, onTakeOut: (number) => submit(() => count.takeOut(number))),

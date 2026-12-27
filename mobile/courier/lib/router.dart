@@ -26,7 +26,6 @@ import 'merchants/merchants_screen.dart';
 import 'merchants/pickup_miss_screen.dart';
 import 'merchants/pickup_screen.dart';
 import 'scan/scan_any_screen.dart';
-import 'scan/scan_button.dart';
 import 'session/gate.dart';
 import 'stop/amount_screen.dart';
 import 'stop/back_screen.dart';
@@ -127,7 +126,11 @@ class _Tabbed extends ConsumerWidget {
       bar: AppTabBar(
         tabs: _tabs(errands == null ? 0 : errands.pickups.length + errands.counts.length),
         shown: shell.currentIndex,
-        middle: const ScanButton(),
+        middle: BarDiamond(
+          LucideIcons.scanBarcode,
+          'امسح أي ملصق',
+          onTap: () => context.go('/scan'),
+        ),
         // القسم المفتوح نفسه يعود إلى أوله
         onOpen: (index) => shell.goBranch(index, initialLocation: index == shell.currentIndex),
       ),

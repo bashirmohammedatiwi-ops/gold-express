@@ -4,6 +4,9 @@ import 'ground.dart';
 import 'screen_parts.dart';
 import 'theme.dart';
 
+/// هاتف قصير: يُطوى فيه ما ليس قراراً، ليبقى ما يقرره المستخدم وزره ظاهرين معاً
+bool isShortPhone(BuildContext context) => MediaQuery.sizeOf(context).height < 700;
+
 /// شاشة كاملة: رأس أزرق فيه اسمها، ومحتوى تدخل أول بطاقة منه تحت الرأس، وزرها ثابت أسفلها
 class AppScreen extends StatelessWidget {
   const AppScreen({

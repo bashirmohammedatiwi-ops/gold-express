@@ -102,8 +102,9 @@ void main() {
   testWidgets('غالية: لا تُسلَّم قبل الرمز، والخطأ يُكتب تحته', (tester) async {
     final phone = await atDoor(tester, _needs('code'));
     expect(find.text('قيمتها عالية، فلا تُسلَّم بلا رمز الزبون'), findsOneWidget);
-    expect(isLocked(tester, 'استلمت 1,200,000'), true);
+    expect(find.byType(SlideToConfirm), findsNothing);
     await press(tester, 'أرسل الرمز إلى هاتفه');
+    expect(isLocked(tester, 'استلمت 1,200,000'), true);
     expect(find.text('اكتب الرمز الذي وصل هاتفه المنتهي بـ67'), findsOneWidget);
     // ينزلق الحقل إلى الظهور وحده، فوق أزرار الأسفل
     final field = tester.getRect(find.byType(EditableText));

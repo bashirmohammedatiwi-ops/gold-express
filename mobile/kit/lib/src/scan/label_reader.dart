@@ -104,9 +104,16 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
         borderRadius: context.shape.card,
         child: SizedBox(
           height: _heightIn(context),
-          child: NotificationListener<CameraStopped>(
-            onNotification: _cameraTurned,
-            child: ref.watch(cameraProvider)(_seen),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              NotificationListener<CameraStopped>(
+                onNotification: _cameraTurned,
+                child: ref.watch(cameraProvider)(_seen),
+              ),
+              if (widget.mayWrite && !_isStopped)
+                PositionedDirectional(bottom: 10, end: 10, child: _WriteCorner(_write)),
+            ],
           ),
         ),
       ),
@@ -115,11 +122,27 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
           liveRegion: true,
           child: Notice(_answer?.text ?? widget.hint, tone: _answer?.tone ?? Tone.neutral),
         ),
-      if (widget.mayWrite)
-        _isStopped
-            ? AppButton('اكتب رقم الشحنة', icon: LucideIcons.keyboard, onPressed: _write)
-            : AppButton('الملصق لا يُقرأ؟ اكتب رقمه', kind: ButtonKind.quiet, onPressed: _write),
+      if (widget.mayWrite && _isStopped)
+        AppButton('اكتب رقم الشحنة', icon: LucideIcons.keyboard, onPressed: _write),
     ],
+  );
+}
+
+/// على زاوية الكاميرا: ملصق ممزق لا يُقرأ يُكتب رقمه، ولا يأخذ ذلك سطراً ممن يمسح
+class _WriteCorner extends StatelessWidget {
+  const _WriteCorner(this.onPressed);
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton.filled(
+    tooltip: 'الملصق لا يُقرأ؟ اكتب رقمه',
+    style: IconButton.styleFrom(
+      backgroundColor: Palette.onGold.withValues(alpha: 0.72),
+      foregroundColor: Palette.onHero,
+      minimumSize: const Size.square(48),
+    ),
+    icon: const Icon(LucideIcons.keyboard, size: 24),
+    onPressed: onPressed,
   );
 }
 

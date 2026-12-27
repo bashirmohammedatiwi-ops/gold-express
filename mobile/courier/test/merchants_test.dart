@@ -186,10 +186,10 @@ void main() {
       },
     );
     await tap(tester, 'أزياء ليان، الكرادة');
-    expect(find.textContaining('ضعيف؟ صوّره'), findsNothing);
+    expect(find.text('تغليف ضعيف؟'), findsNothing);
     phone.label = 'DX-1';
     await tap(tester, 'الكاميرا');
-    await tap(tester, 'تغليف نور كاظم ضعيف؟ صوّره');
+    await tap(tester, 'تغليف ضعيف؟');
     final photo = phone.lastTo('POST /handovers/9/packing')['photoId'];
     expect(phone.countTo('PUT /courier-app/photos/$photo'), 1);
     expect(find.text('نور كاظم، خارج العدد حتى يجيب التاجر'), findsOneWidget);
@@ -264,7 +264,8 @@ void main() {
     await tap(tester, 'الكاميرا');
     expect(find.text('شحنة فرع بابل'), findsOneWidget);
     refused = false;
-    await tap(tester, 'الملصق لا يُقرأ؟ اكتب رقمه');
+    await tester.tap(find.byTooltip('الملصق لا يُقرأ؟ اكتب رقمه'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText), 'DX-1');
     await tap(tester, 'تم');
     expect(phone.lastTo('POST /handovers/by-label'), {'code': 'DX-1'});

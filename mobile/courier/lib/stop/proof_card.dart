@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../reach.dart';
 import 'proofing.dart';
 
-/// رمز الزبون، وما يفعله إذا لم يصل. الصورة زرها في أسفل الشاشة
+/// رمز الزبون، وما يفعله إذا لم يصل. الصورة، والرمز الذي لا تُسلَّم بلاه، زرهما في أسفل الشاشة
 class ProofCard extends ConsumerStatefulWidget {
   const ProofCard(
     this.number, {
@@ -61,21 +61,21 @@ class _ProofCardState extends ConsumerState<ProofCard> with Submitting {
       spacing: 14,
       children: [
         Text(_heading(proofing.step, mustHave: mustHave), style: Texts.strong),
-        if (proofing.step == CodeStep.start)
-          AppButton(
-            'أرسل الرمز إلى هاتفه',
-            kind: ButtonKind.plain,
-            icon: LucideIcons.messageSquare,
-            isBusy: proofing.isBusy,
-            onPressed: _proofing.send,
-          )
-        else
+        if (proofing.step != CodeStep.start)
           CodeField(
             'رمز الزبون',
             controller: _code,
             digits: codeDigits,
             error: errorOf('code'),
             onFull: _check,
+          )
+        else if (!mustHave)
+          AppButton(
+            'أرسل الرمز إلى هاتفه',
+            kind: ButtonKind.plain,
+            icon: LucideIcons.messageSquare,
+            isBusy: proofing.isBusy,
+            onPressed: _proofing.send,
           ),
         ?failureNotice,
         if (proofing.failure case final failure?) Notice(failure.message, tone: Tone.bad),

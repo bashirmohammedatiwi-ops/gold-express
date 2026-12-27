@@ -109,6 +109,7 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   await courier.shot("courier-needs-code");
   await courier.tap("أرسل الرمز إلى هاتفه");
   await courier.sees("لم يصل الرمز");
+  await courier.shot("courier-code-sent");
   await courier.writeToNext("رمز الزبون", deliveryCode());
   await expect(courier.page.getByRole("button", { name: "استلمت 1,250,000" })).toBeEnabled();
   await courier.shot("courier-code-right");
@@ -233,7 +234,7 @@ test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويصو
   }
   await courier.shot("courier-pickup-count");
 
-  await courier.choosesPhoto(/ضعيف؟ صوّره$/, "box.jpg");
+  await courier.choosesPhoto("تغليف ضعيف؟", "box.jpg");
   await courier.sees("تغليف ضعيف");
   await courier.shot("courier-pickup-weak");
   await courier.tap("التاجر لا يستعمل التطبيق");

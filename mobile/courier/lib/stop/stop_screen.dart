@@ -77,8 +77,10 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
           CashPeek(day.cash),
           HeaderAction(LucideIcons.listOrdered, 'درب اليوم', () => context.go('/day/road')),
         ],
-        // باتفاق جديد أمام الزبون، المكان للمبلغ لا لدرب اليوم
-        below: stop.back != null ? null : Trail(done: day.visited, total: day.total),
+        // في الهاتف القصير، وباتفاق جديد أمام الزبون، المكان للاسم والمبلغ. العدد باقٍ في العنوان
+        below: isShortPhone(context) || stop.back != null
+            ? null
+            : Trail(done: day.visited, total: day.total),
         onRefresh: ref.read(daySyncProvider.notifier).now,
         footer: stop.isChanged
             ? [ChangeAnswer(stop.stop.changes.first, key: ValueKey(stop.stop.changes.first.id))]
@@ -130,13 +132,22 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
   List<Widget> _actions(WorkStop stop, Proofing proofing, Missing missing) {
     final amount = stop.amount;
     final wantsPhoto = missing == Missing.codeOrPhoto || missing == Missing.photoToo;
+    final steps = ref.read(proofingProvider(stop.number).notifier);
     return [
       if (wantsPhoto)
         AppButton(
           'صوّر التسليم أولاً',
           kind: ButtonKind.gold,
           icon: LucideIcons.camera,
-          onPressed: ref.read(proofingProvider(stop.number).notifier).take,
+          onPressed: steps.take,
+        )
+      else if (missing == Missing.code && proofing.step == CodeStep.start)
+        AppButton(
+          'أرسل الرمز إلى هاتفه',
+          kind: ButtonKind.gold,
+          icon: LucideIcons.messageSquare,
+          isBusy: proofing.isBusy,
+          onPressed: steps.send,
         )
       else
         SlideToConfirm(

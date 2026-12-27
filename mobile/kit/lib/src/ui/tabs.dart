@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'diamond.dart';
 import 'theme.dart';
 
 class AppTab {
@@ -33,14 +34,59 @@ class AppTabBar extends StatelessWidget {
     child: SafeArea(
       top: false,
       child: Row(
-        children: [
-          for (final (index, tab) in tabs.indexed) ...[
-            if (index == tabs.length ~/ 2) ?middle,
-            Expanded(
-              child: _TabButton(tab, isShown: index == shown, onTap: () => onOpen(index)),
+        children: middle == null
+            ? _buttons(0, tabs.length)
+            // نصفان متساويان، فيبقى الزر في الوسط ولو كان عددها فردياً
+            : [_half(0, _firstHalf), middle!, _half(_firstHalf, tabs.length)],
+      ),
+    ),
+  );
+
+  int get _firstHalf => (tabs.length + 1) ~/ 2;
+
+  Widget _half(int from, int to) => Expanded(child: Row(children: _buttons(from, to)));
+
+  List<Widget> _buttons(int from, int to) => [
+    for (final (index, tab) in tabs.indexed)
+      if (index >= from && index < to)
+        Expanded(
+          child: _TabButton(tab, isShown: index == shown, onTap: () => onOpen(index)),
+        ),
+  ];
+}
+
+/// المعيّن الذهبي في وسط التنقل: أكثر ما يُعمل في التطبيق. شكله مائل، ومكان لمسه مربع قائم حوله
+class BarDiamond extends StatelessWidget {
+  const BarDiamond(this.icon, this.label, {super.key, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: 78,
+        height: 66,
+        child: OverflowBox(
+          maxHeight: 120,
+          child: Transform.translate(
+            offset: const Offset(0, -10),
+            child: Diamond(
+              side: 68,
+              color: context.palette.panel,
+              child: Diamond(
+                side: 54,
+                color: Palette.gold,
+                child: Icon(icon, size: 28, color: Palette.onGold),
+              ),
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     ),
   );

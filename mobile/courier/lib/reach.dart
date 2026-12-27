@@ -66,9 +66,7 @@ class _Way extends StatelessWidget {
     final isBlue = Ground.of(context).isBlue;
     final color = isBlue ? Palette.onHero : context.palette.link;
     // في هاتف قصير تصير سطراً، ليبقى ما تحتها ظاهراً
-    final isLow =
-        MediaQuery.sizeOf(context).height < 700 &&
-        MediaQuery.textScalerOf(context).scale(1) <= 1.15;
+    final isLow = isShortPhone(context) && MediaQuery.textScalerOf(context).scale(1) <= 1.15;
     return Material(
       color: isBlue ? Ground.veil : context.palette.tint,
       borderRadius: context.shape.control,

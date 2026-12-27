@@ -42,6 +42,7 @@ class _TakeScreenState extends ConsumerState<TakeScreen> {
       BigCount(_taken, 'أخذتها منه'),
       LabelReader(
         hint: 'امسح ملصق كل شحنة وزميلك أمامك. تصير بعهدتك من المسحة نفسها.',
+        mayWrite: true,
         onRead: _take,
       ),
     ],
