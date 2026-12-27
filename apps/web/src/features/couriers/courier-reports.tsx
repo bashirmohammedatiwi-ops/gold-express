@@ -1,6 +1,6 @@
 "use client";
 
-import { COURIER_REPORT_LABELS, type CourierReport, WAITING_REPORTS } from "@dahab/shared";
+import { COURIER_REPORT_LABELS, type CourierReport, can, WAITING_REPORTS } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, Phone } from "lucide-react";
 import Link from "next/link";
@@ -9,6 +9,7 @@ import { NoteDialog } from "@/components/note-dialog";
 import { Button, ButtonLink, Panel, PanelTitle, textLink } from "@/components/ui";
 import { formatMoment, formatMoney } from "@/lib/format";
 import { mapOf } from "@/lib/map";
+import { useMe } from "@/lib/queries";
 import { caseReportsQuery, waitingReportsQuery } from "@/lib/work-queries";
 
 /** مندوب في خطر أو توقف في الطريق: يتصل به الفرع، ثم يكتب له الرد */
@@ -23,9 +24,11 @@ export function WaitingReports({ branchId }: { branchId: number }) {
   );
 }
 
-/** ما وصل من هاتفه عن هذه القضية */
+/** ما وصل من هاتفه عن هذه القضية، لمن يرد عليه */
 export function CaseReports({ caseId }: { caseId: number }) {
-  const { data = [] } = useQuery(caseReportsQuery(caseId));
+  const me = useMe();
+  const answers = can(me, "couriers.supervise") || can(me, "cases.decide");
+  const { data = [] } = useQuery({ ...caseReportsQuery(caseId), enabled: answers });
   if (data.length === 0) return null;
   return (
     <Panel>
