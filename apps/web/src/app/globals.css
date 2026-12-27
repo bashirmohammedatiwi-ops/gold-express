@@ -249,10 +249,11 @@
       min-width: 50%;
     }
     td[data-beside],
-    &[data-actions] td:last-child:has(> a:only-child) {
+    &[data-actions] td:last-child:has(> :is(a, button):only-child),
+    td[data-in-line] {
       order: 0;
     }
-    &[data-actions] td:last-child:not(:has(> a:only-child)) {
+    &[data-actions] td:last-child:not(:has(> :is(a, button):only-child)) {
       order: 3;
       flex-basis: 100%;
     }

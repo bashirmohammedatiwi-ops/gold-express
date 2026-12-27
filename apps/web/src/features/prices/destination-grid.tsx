@@ -17,11 +17,11 @@ export function DestinationGrid({ cell }: { cell: (to: Destination, label: strin
     <Table head={["المحافظة", zoneLabel(true), zoneLabel(false)]}>
       {GOVERNORATE_LIST.map(([governorate, name]) => (
         <tr key={governorate}>
-          <th scope="row" className="px-4 text-start font-semibold">
+          <th scope="row" className="px-4 text-start font-semibold max-md:min-w-20!">
             {name}
           </th>
           {[true, false].map((isCenter) => (
-            <td key={String(isCenter)} className="py-1.5!">
+            <td key={String(isCenter)} data-in-line className="py-1.5!">
               {cell({ governorate, isCenter }, `${name}، ${zoneLabel(isCenter)}`)}
             </td>
           ))}
@@ -47,7 +47,7 @@ export function EditableCell({
       type="button"
       aria-label={label}
       onClick={onEdit}
-      className="min-h-11 min-w-28 rounded-control border border-transparent px-3 py-1 text-start hover:border-control-line hover:bg-sand"
+      className="min-h-11 min-w-28 rounded-control border border-transparent px-3 py-1 max-md:min-w-11 max-md:px-1 text-start hover:border-control-line hover:bg-sand"
     >
       {children}
     </button>

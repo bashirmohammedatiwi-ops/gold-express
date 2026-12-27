@@ -86,7 +86,7 @@ export default function BranchesPage() {
       }
     >
       {(overview.data?.regions.length ?? 0) > 1 && (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="grid gap-4 max-sm:-mx-4 max-sm:auto-cols-[14rem] max-sm:grid-flow-col max-sm:gap-2.5 max-sm:overflow-x-auto max-sm:px-4 sm:grid-cols-2 xl:grid-cols-4">
           {overview.data?.regions.map((region) => (
             <RegionCard
               key={region.id}
