@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../contracts.g.dart';
+import '../ui/button.dart';
 import '../ui/card.dart';
 import '../ui/sheet.dart';
+import '../ui/theme.dart';
 
 /// رقم على أكثر من شحنة، أو وصل قد يكون لغيرها: من أمامه الطرد يعرف أيها في يده.
 /// يرجع رمز المختارة ليُعاد به الطلب نفسه، أو null إذا لم تكن بينها
@@ -28,3 +30,21 @@ Future<String?> chooseParcel(BuildContext context, List<ParcelChoice> choices) =
     ],
   ),
 );
+
+/// رقم مكتوب باليد: لا تنتقل شحنة به قبل أن يقول إنها أمامه
+Future<bool> confirmParcel(BuildContext context, String whose) async {
+  final isHere = await showSheet<bool>(
+    context,
+    title: 'هل هي أمامك؟',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        Text(whose, style: Texts.strong),
+        AppButton('نعم، أمامي', onPressed: () => Navigator.pop(context, true)),
+        AppButton('لا', kind: ButtonKind.quiet, onPressed: () => Navigator.pop(context, false)),
+      ],
+    ),
+  );
+  return isHere ?? false;
+}

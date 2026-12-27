@@ -132,6 +132,19 @@ export class OperationsService {
     });
   }
 
+  /** يُسأل عنها قبل أن تُنفذ، فيُرفض كما يُرفض تنفيذها */
+  async assertAllowed(
+    tx: Tx,
+    actor: Actor,
+    row: ShipmentRow,
+    operation: Operation,
+    courierId?: string,
+  ): Promise<void> {
+    const refused = refusal(operation, await operatorOf(tx, actor), row, courierId);
+    if (!refused) return;
+    throw new AppError(refused === "not_your_role" ? 403 : 409, refused, REFUSAL_LABELS[refused]);
+  }
+
   /** داخل معاملة قسم آخر، والشحنة مقفلة. الرفض خطأ AppError قبل أي تغيير */
   async apply(
     tx: Tx,
@@ -143,10 +156,7 @@ export class OperationsService {
     const { operation } = input;
     const trip = await tripFor(tx, row, input);
     const carrierId = operation === "load_transfer" ? trip?.driverId : courierId;
-    const refused = refusal(operation, await operatorOf(tx, actor), row, carrierId);
-    if (refused) {
-      throw new AppError(refused === "not_your_role" ? 403 : 409, refused, REFUSAL_LABELS[refused]);
-    }
+    await this.assertAllowed(tx, actor, row, operation, carrierId);
     if (operation === "warehouse_in" && row.status === "new") {
       await assertMayReceive(tx, actor, row);
     }

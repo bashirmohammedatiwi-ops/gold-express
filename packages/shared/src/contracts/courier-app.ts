@@ -97,6 +97,12 @@ export const namedStopSchema = z.object({
   recipientName: z.string().nullable(),
 });
 
+/** ما كتب رقمها بيده: يتأكد أنها أمامه قبل أن يأخذها من عهدة زميله */
+export const withColleagueSchema = namedStopSchema.extend({
+  areaName: z.string().nullable(),
+  holderName: z.string().nullable(),
+});
+
 /** عدّ نقده كما يراه هو، بلا فئات الورق */
 export const ownCashClosingSchema = cashClosingSchema.pick({
   id: true,

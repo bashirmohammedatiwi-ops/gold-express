@@ -2507,6 +2507,20 @@ class NamedStop {
   final String? recipientName;
 }
 
+class WithColleague {
+  const WithColleague({required this.number, required this.recipientName, required this.areaName, required this.holderName});
+  factory WithColleague.fromJson(Map<String, dynamic> json) => WithColleague(
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    holderName: json['holderName'] == null ? null : json['holderName'] as String,
+  );
+  final String number;
+  final String? recipientName;
+  final String? areaName;
+  final String? holderName;
+}
+
 class OwnCashClosing {
   const OwnCashClosing({required this.id, required this.cashierName, required this.shipments, required this.owed, required this.commission, required this.expected, required this.counted, required this.difference, required this.answer, required this.canAnswer, required this.closedAt});
   factory OwnCashClosing.fromJson(Map<String, dynamic> json) => OwnCashClosing(

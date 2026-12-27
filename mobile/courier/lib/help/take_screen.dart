@@ -25,6 +25,17 @@ class _TakeScreenState extends ConsumerState<TakeScreen> {
     return 'صارت معك: ${recipientName ?? number}';
   }
 
+  Future<String> _whose(String code) async {
+    final WithColleague(:number, :recipientName, :areaName, :holderName) = WithColleague.fromJson(
+      await ref.read(apiProvider).post('/courier-app/with-colleague', {'code': code}),
+    );
+    return [
+      recipientName ?? number,
+      ?areaName,
+      if (holderName != null) 'مع $holderName',
+    ].join('، ');
+  }
+
   @override
   Widget build(BuildContext context) => AppScreen(
     title: 'آخذ شحنات زميل',
@@ -44,6 +55,7 @@ class _TakeScreenState extends ConsumerState<TakeScreen> {
         hint: 'امسح ملصق كل شحنة وزميلك أمامك. تصير بعهدتك من المسحة نفسها.',
         mayWrite: true,
         onRead: _take,
+        onWritten: _whose,
       ),
     ],
   );

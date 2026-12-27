@@ -23,6 +23,7 @@ class LabelReader extends ConsumerStatefulWidget {
     required this.hint,
     required this.onRead,
     this.mayWrite = false,
+    this.onWritten,
     this.onAccepted,
   });
   final String hint;
@@ -32,6 +33,10 @@ class LabelReader extends ConsumerStatefulWidget {
 
   /// رقم مكتوب لا يثبت أنها أمامه. يُقبل حيث يزيد عهدته، لا حيث ينقصها
   final bool mayWrite;
+
+  /// يقول لمن هي الشحنة التي كُتب رقمها، ويُسأل من كتبه هل هي أمامه قبل onRead.
+  /// غائب حيث لا يضر رقم خطأ
+  final Future<String> Function(String code)? onWritten;
 
   /// يعيد ما يُقال عن الشحنة. وما رفضه السيرفر يظهر سببه
   final Future<String> Function(String code) onRead;
@@ -56,11 +61,12 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     _last = (code: code, at: clock.now());
   }
 
-  Future<void> _read(String code) async {
+  Future<void> _read(String code, {bool isWritten = false}) async {
     if (_isBusy) return;
     _isBusy = true;
     String? chosen;
     try {
+      if (isWritten && !await _isHere(code)) return;
       _tell(await widget.onRead(code), Tone.good);
       unawaited(HapticFeedback.mediumImpact());
     } on ApiFailure catch (problem) {
@@ -73,7 +79,13 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
     } finally {
       _isBusy = false;
     }
-    if (chosen != null) await _read(chosen);
+    if (chosen != null) await _read(chosen, isWritten: isWritten);
+  }
+
+  Future<bool> _isHere(String code) async {
+    final whose = await widget.onWritten?.call(code);
+    if (whose == null) return true;
+    return mounted && await confirmParcel(context, whose);
   }
 
   /// من أعاد ملصقاً أو انتظر مديره لم يخطئ، فلا أحمر ولا اهتزاز
@@ -93,7 +105,7 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
       title: 'الرقم المكتوب على الملصق',
       child: const _WrittenCode(),
     );
-    if (code != null && code.isNotEmpty) await _read(code);
+    if (code != null && code.isNotEmpty) await _read(code, isWritten: true);
   }
 
   bool _cameraTurned(CameraStopped camera) {

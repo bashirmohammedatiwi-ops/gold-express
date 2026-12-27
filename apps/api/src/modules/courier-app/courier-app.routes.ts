@@ -11,12 +11,13 @@ import {
   shownBody,
   shownParam,
   shownSchema,
+  withColleagueSchema,
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { trackingBase } from "../../lib/tracking-link.ts";
 import { ChangeWriter } from "../changes/change-writer.ts";
-import { hideParcel, showParcel, takeOver } from "../courier-days/staying.ts";
+import { hideParcel, showParcel, takeOver, withColleague } from "../courier-days/staying.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { courierAccountExports } from "./courier-app.exports.ts";
 import { objectToShortage, ownDays } from "./own-account.ts";
@@ -94,6 +95,14 @@ export const courierAppModule: Module = {
         schema: { body: shownBody, response: { 200: namedStopSchema } },
       },
       async (request) => takeOver(db, operations, actorOf(request), request.body.code),
+    );
+    app.post(
+      "/api/courier-app/with-colleague",
+      {
+        onRequest: allow("shipments.carry"),
+        schema: { body: shownBody, response: { 200: withColleagueSchema } },
+      },
+      async (request) => withColleague(db, operations, actorOf(request), request.body.code),
     );
     app.delete(
       "/api/courier-app/shown/:number",

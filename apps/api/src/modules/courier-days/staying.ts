@@ -5,10 +5,12 @@ import {
   overKeepLimit,
   RETURN_REASONS,
   shipmentValue,
+  type withColleagueSchema,
 } from "@dahab/shared";
 import { eq } from "drizzle-orm";
+import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
-import { shipments } from "../../db/schema/index.ts";
+import { areas, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import { findParcel } from "../scans/find-parcel.ts";
@@ -71,6 +73,25 @@ export const takeOver = (
     const row = await findParcel(tx, actor, normalizeCode(code));
     await operations.apply(tx, actor, row, { operation: "hand_over" });
     return { number: row.number, recipientName: row.recipientName };
+  });
+
+/** كتب رقمها ولم يمسحها. رقم واحد خطأ قد يكون شحنة أخرى عند زميل آخر، فيرى لمن هي وعند من */
+export const withColleague = (
+  db: Db,
+  operations: OperationsService,
+  actor: Actor,
+  code: string,
+): Promise<z.infer<typeof withColleagueSchema>> =>
+  db.asActor(actor, async (tx) => {
+    const row = await findParcel(tx, actor, normalizeCode(code));
+    await operations.assertAllowed(tx, actor, row, "hand_over");
+    const [named] = await tx
+      .select({ areaName: areas.name })
+      .from(shipments)
+      .leftJoin(areas, eq(areas.id, shipments.areaId))
+      .where(eq(shipments.id, row.id));
+    const { number, recipientName, holderName } = row;
+    return { number, recipientName, areaName: named?.areaName ?? null, holderName };
   });
 
 /** بدّل رأيه: يعيدها إلى المخزن، أو يمسحها من جديد */

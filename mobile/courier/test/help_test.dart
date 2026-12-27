@@ -132,7 +132,34 @@ void main() {
     await press(tester, 'الكاميرا');
     expect(find.text('صارت معك: سجاد ماجد'), findsOneWidget);
     expect(find.text('أخذتها منه'), findsOneWidget);
+    expect(phone.countTo('POST /courier-app/with-colleague'), 0);
     await press(tester, 'انتهيت، إلى دربي');
     expect(find.text('سجاد ماجد'), findsOneWidget);
+  });
+
+  testWidgets('كتب رقمها ولم يمسحها: يُسأل هل هي أمامه قبل أن تنتقل', (tester) async {
+    const taking = 'POST /courier-app/taken-over';
+    final phone = await openHelp(tester);
+    phone.answers[taking] = (_) => {'number': 'DX-8', 'recipientName': 'حيدر جواد'};
+    phone.answers['POST /courier-app/with-colleague'] = (_) => {
+      ...{'number': 'DX-8', 'recipientName': 'حيدر جواد'},
+      ...{'areaName': 'المركز', 'holderName': 'كرار ناصر'},
+    };
+    Future<void> write() async {
+      await tester.tap(find.byTooltip('الملصق لا يُقرأ؟ اكتب رقمه'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'DX-8');
+      await press(tester, 'تم');
+      expect(find.text('حيدر جواد، المركز، مع كرار ناصر'), findsOneWidget);
+    }
+
+    await press(tester, 'آخذ شحنات زميل');
+    await write();
+    await press(tester, 'لا');
+    expect(phone.countTo(taking), 0);
+    await write();
+    await press(tester, 'نعم، أمامي');
+    expect(phone.countTo(taking), 1);
+    expect(find.text('صارت معك: حيدر جواد'), findsOneWidget);
   });
 }

@@ -309,7 +309,14 @@ test("يأخذ شحنة زميل تعطلت مركبته: تدخل قائمته 
   // يومه هو بدأ بعد خروجها مع زميله
   await w.goOut(w.people.courier2, await w.stored());
   await w.accept(w.people.courier2);
+  // كتب رقمها: يرى لمن هي وعند من، ولا تنتقل بالسؤال
+  const ask = (code: string) =>
+    w.call(w.cookies.courier2, "POST", "/api/courier-app/with-colleague", { code });
+  const asked = (await ask(number)).json();
+  expect(asked).toMatchObject({ number, holderName: expect.any(String) });
+  expect(asked.areaName).toBeTruthy();
   expect((await take(number)).json()).toMatchObject({ number });
+  expect((await ask(number)).json().code).toBe("already_holder");
   expect((await take(visited)).statusCode).toBe(200);
   expect((await take(number)).json().code).toBe("already_holder");
   const his = await w.must<CourierAppDay>(w.cookies.courier2, "GET", "/api/courier-app/day");

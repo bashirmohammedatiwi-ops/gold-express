@@ -250,6 +250,7 @@ import {
   type WebhookState,
   webhookSchema,
   webhookSecretSchema,
+  withColleagueSchema,
   workSentences,
 } from "../../src/index.ts";
 import { type DartEnum, writeDart } from "./writer.ts";
@@ -327,6 +328,7 @@ const MODELS: Record<string, z.ZodType> = {
   CourierDay: courierAppDaySchema,
   CourierStop: courierStopSchema,
   NamedStop: namedStopSchema,
+  WithColleague: withColleagueSchema,
   OwnCashClosing: ownCashClosingSchema,
   CourierPickup: courierPickupSchema,
   CourierCount: courierCountSchema,
