@@ -24,8 +24,7 @@ void main() {
     Map<String, Answer> answers = const {},
   }) async {
     final phone = await openDay(tester, content, answers: answers);
-    await tester.tap(find.text('إقفال اليوم').last);
-    await tester.pumpAndSettle();
+    await openClosingScreen(tester);
     return phone;
   }
 

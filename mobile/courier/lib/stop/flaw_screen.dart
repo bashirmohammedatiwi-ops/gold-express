@@ -59,7 +59,7 @@ class _FlawScreenState extends ConsumerState<FlawScreen> with Recording {
     builder: (context, day, stop) => AppScreen(
       title: 'تالفة أو محتوى خطأ',
       subtitle: stop.name,
-      onBack: () => context.go('/day/${stop.number}'),
+      onBack: () => backToStop(context, ref, stop.number),
       footer: [
         if (_next case final shot?)
           AppButton(

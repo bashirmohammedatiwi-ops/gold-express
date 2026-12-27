@@ -17,5 +17,5 @@ class CourierApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
-      DahabApp(title: 'مندوب ذهب اكسبرس', router: ref.watch(routerProvider));
+      DahabApp(title: 'مندوب ذهب اكسبرس', router: ref.watch(routerProvider), look: Look.route);
 }

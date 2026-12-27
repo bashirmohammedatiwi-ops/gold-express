@@ -125,6 +125,25 @@ export class Phone {
     await this.page.keyboard.type(digits.slice(-1));
   }
 
+  /** السحب كما يراه الإصبع، لا كما يضغطه قارئ الشاشة */
+  async slideOf(
+    name: RegExp,
+  ): Promise<{ touch: () => Promise<void>; drag: (part?: number) => Promise<void> }> {
+    const line = await this.page.getByRole("button", { name }).first().boundingBox();
+    if (!line) throw new Error("no slide on the screen");
+    const { mouse } = this.page;
+    const knob = { x: line.x + line.width - 38, y: line.y + 14 };
+    return {
+      touch: () => mouse.click(knob.x, knob.y),
+      drag: async (part = 1) => {
+        await mouse.move(knob.x, knob.y);
+        await mouse.down();
+        await mouse.move(knob.x - (line.width - 76) * part, knob.y, { steps: 12 });
+        await mouse.up();
+      },
+    };
+  }
+
   tap = (name: string | RegExp) => this.page.getByRole("button", { name }).first().click();
   /** عنوان الشاشة في نسخة المتصفح يغطي طرف الزر، ولا يمنع إصبعاً */
   back = () => this.page.getByRole("button", { name: "رجوع" }).first().click({ force: true });

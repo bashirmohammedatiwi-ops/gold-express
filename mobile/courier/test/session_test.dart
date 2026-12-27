@@ -36,7 +36,7 @@ void main() {
     await tester.tap(find.text('احفظ وابدأ'));
     await tester.pumpAndSettle();
     expect(phone.lastTo('POST /auth/password')['newPassword'], 'my-own-word');
-    expect(find.text('التالي: زهراء محمد'), findsOneWidget);
+    expect(find.text('زهراء محمد'), findsOneWidget);
   });
 
   testWidgets('حساب من اللوحة لا يصل القائمة', (tester) async {
@@ -74,9 +74,7 @@ void main() {
         'GET /auth/me': (_) => me(),
       },
     );
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
-    await press(tester, 'استلمت 50,000');
+    await slide(tester, 'استلمت 50,000');
     isOver = true;
     await tester.pump(const Duration(seconds: 11));
     await tester.pumpAndSettle();
@@ -94,10 +92,8 @@ void main() {
         'POST /auth/logout': (_) => {'ok': true},
       },
     );
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
-    await press(tester, 'استلمت 50,000');
-    await tester.tap(find.text('حسابي'));
+    await slide(tester, 'استلمت 50,000');
+    await tester.tap(find.text('نقدي'));
     await tester.pumpAndSettle();
     expect(find.textContaining('1 لم تصل السيرفر بعد'), findsOneWidget);
     await press(tester, 'خروج');

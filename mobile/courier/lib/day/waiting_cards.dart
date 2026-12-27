@@ -10,10 +10,43 @@ import '../store/phone_store.dart';
 import 'day_sync.dart';
 import 'work_day.dart';
 
-/// ما يحتاجه الآن فوق القائمة: ما رُفض، ثم ما تغير، ثم طلبات المبلغ
-List<Widget> waitingCards(WorkDay day, {required bool isLocationBlocked}) => [
-  if (day.reports.where((one) => one.isUrgent).firstOrNull case final report?) _ReportCard(report),
-  if (isLocationBlocked) const _LocationCard(),
+/// ما يحتاجه الآن فوق عمله: رد خطره، ثم ما رُفض، ثم ما تغير، ثم طلبات المبلغ
+class WaitingCards extends ConsumerWidget {
+  const WaitingCards(this.day, {super.key, this.isFolded = false});
+  final WorkDay day;
+
+  /// فوق الزبون يكفي أولها، والباقي في الدرب
+  final bool isFolded;
+
+  /// أكثر منها تدفع الزبون عن الشاشة
+  static const _most = 2;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isLocationBlocked = ref.watch(locationBlockedProvider).value ?? false;
+    final urgent = day.reports.where((one) => one.isUrgent).firstOrNull;
+    final cards = [if (isLocationBlocked) const _LocationCard(), ..._cardsOf(day)];
+    final isCut = isFolded && cards.length > _most;
+    if (urgent == null && cards.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        // رد الفرع على خطر لا يُطوى أبداً
+        if (urgent != null) _ReportCard(urgent),
+        ...isCut ? cards.take(1) : cards,
+        if (isCut)
+          AppButton(
+            'و${cards.length - 1} غيرها تنتظرك',
+            kind: ButtonKind.plain,
+            onPressed: () => context.go('/day/road'),
+          ),
+      ],
+    );
+  }
+}
+
+List<Widget> _cardsOf(WorkDay day) => [
   for (final result in day.results)
     if (result.outcome == ResultOutcome.again || result.outcome == ResultOutcome.supervisor)
       _RefusedCard(result),

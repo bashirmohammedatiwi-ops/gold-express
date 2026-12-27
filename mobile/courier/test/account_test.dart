@@ -19,7 +19,7 @@ void main() {
       day([], over: {'cash': 435000, 'commission': 18000}),
       answers: answers,
     );
-    await tester.tap(find.text('حسابي'));
+    await tester.tap(find.text('نقدي'));
     await tester.pumpAndSettle();
     return phone;
   }

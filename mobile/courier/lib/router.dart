@@ -8,62 +8,61 @@ import 'closing/closing_screen.dart';
 import 'closing/scan_screen.dart';
 import 'day/day_bars.dart';
 import 'day/day_screen.dart';
+import 'day/delivered_moment.dart';
+import 'day/road_screen.dart';
+import 'day/work_day.dart';
 import 'help/help_screen.dart';
 import 'help/take_screen.dart';
 import 'merchants/count_screen.dart';
 import 'merchants/first_label_screen.dart';
 import 'merchants/merchants_screen.dart';
 import 'merchants/pickup_screen.dart';
+import 'scan/scan_any_screen.dart';
+import 'scan/scan_button.dart';
 import 'session/gate.dart';
 import 'stop/amount_screen.dart';
 import 'stop/back_screen.dart';
 import 'stop/different_screen.dart';
+import 'stop/fail_group.dart';
+import 'stop/fail_reason_screen.dart';
 import 'stop/fail_screen.dart';
 import 'stop/flaw_screen.dart';
 import 'stop/stop_screen.dart';
 
-/// الأقسام أسفل الشاشة، بترتيبها
-const _tabs = [
-  AppTab(LucideIcons.listOrdered, 'التوصيل'),
-  AppTab(LucideIcons.moon, 'إقفال اليوم'),
-  AppTab(LucideIcons.circleUserRound, 'حسابي'),
-  AppTab(LucideIcons.lifeBuoy, 'المساعدة'),
+/// الأقسام أسفل الشاشة، بترتيبها. زر المسح بين الثاني والثالث
+List<AppTab> _tabs(int errands) => [
+  const AppTab(LucideIcons.route, 'دربي'),
+  AppTab(LucideIcons.store, 'التجار', waiting: errands),
+  const AppTab(LucideIcons.wallet, 'نقدي'),
+  const AppTab(LucideIcons.lifeBuoy, 'المساعدة'),
 ];
 
 /// كل الشاشات خلف البوابة، وفوقها كلها ما ينتظر «تراجع»
 final routerProvider = Provider<GoRouter>((ref) {
   final behindGate = GlobalKey<NavigatorState>();
+  GoRoute over(String path, Widget screen, {List<RouteBase> routes = const []}) => GoRoute(
+    path: path,
+    parentNavigatorKey: behindGate,
+    builder: (context, state) => screen,
+    routes: routes,
+  );
   final router = GoRouter(
     initialLocation: '/day',
     routes: [
       ShellRoute(
         navigatorKey: behindGate,
-        builder: (context, state, child) => Gate(child: DayBars(child: child)),
+        builder: (context, state, child) => Gate(
+          child: DayBars(child: DeliveredOver(child: child)),
+        ),
         routes: [
-          _merchants,
+          over('/scan', const ScanAnyScreen()),
+          over('/closing', const ClosingScreen(), routes: [over('scan', const ScanScreen())]),
           StatefulShellRoute.indexedStack(
             parentNavigatorKey: behindGate,
-            builder: (context, state, shell) => TabbedScreens(
-              bar: AppTabBar(tabs: _tabs, shown: shell.currentIndex, onOpen: shell.goBranch),
-              child: shell,
-            ),
+            builder: (context, state, shell) => _Tabbed(shell),
             branches: [
               StatefulShellBranch(routes: [_day(over: behindGate)]),
-              StatefulShellBranch(
-                routes: [
-                  GoRoute(
-                    path: '/closing',
-                    builder: (context, state) => const ClosingScreen(),
-                    routes: [
-                      GoRoute(
-                        path: 'scan',
-                        parentNavigatorKey: behindGate,
-                        builder: (context, state) => const ScanScreen(),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+              StatefulShellBranch(routes: [_merchants(over: behindGate)]),
               StatefulShellBranch(
                 routes: [
                   GoRoute(path: '/account', builder: (context, state) => const AccountScreen()),
@@ -74,13 +73,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: '/help',
                     builder: (context, state) => const HelpScreen(),
-                    routes: [
-                      GoRoute(
-                        path: 'take',
-                        parentNavigatorKey: behindGate,
-                        builder: (context, state) => const TakeScreen(),
-                      ),
-                    ],
+                    routes: [over('take', const TakeScreen())],
                   ),
                 ],
               ),
@@ -94,38 +87,71 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-final _merchants = GoRoute(
-  path: '/merchants',
-  builder: (context, state) => const MerchantsScreen(),
-  routes: [
-    GoRoute(path: 'label', builder: (context, state) => const FirstLabelScreen()),
-    GoRoute(path: 'pickups/:id', builder: (context, state) => PickupScreen(_idIn(state))),
-    GoRoute(path: 'counts/:id', builder: (context, state) => CountScreen(_idIn(state))),
-  ],
-);
+class _Tabbed extends ConsumerWidget {
+  const _Tabbed(this.shell);
+  final StatefulNavigationShell shell;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final errands = ref.watch(workDayProvider.select((day) => day?.server.errands));
+    return TabbedScreens(
+      bar: AppTabBar(
+        tabs: _tabs(errands == null ? 0 : errands.pickups.length + errands.counts.length),
+        shown: shell.currentIndex,
+        middle: const ScanButton(),
+        // القسم المفتوح نفسه يعود إلى أوله
+        onOpen: (index) => shell.goBranch(index, initialLocation: index == shell.currentIndex),
+      ),
+      child: shell,
+    );
+  }
+}
+
+GoRoute _merchants({required GlobalKey<NavigatorState> over}) {
+  GoRoute step(String path, Widget Function(GoRouterState state) screen) =>
+      GoRoute(path: path, parentNavigatorKey: over, builder: (context, state) => screen(state));
+  return GoRoute(
+    path: '/merchants',
+    builder: (context, state) => const MerchantsScreen(),
+    routes: [
+      step('label', (_) => const FirstLabelScreen()),
+      step('pickups/:id', (state) => PickupScreen(_idIn(state))),
+      step('counts/:id', (state) => CountScreen(_idIn(state))),
+    ],
+  );
+}
+
 int _idIn(GoRouterState state) => int.parse(state.pathParameters['id']!);
 
+/// دربه. ما يُكتب فيه ويُسجل يغطي التنقل، وما يُختار منه يبقى التنقل تحته
 GoRoute _day({required GlobalKey<NavigatorState> over}) {
-  GoRoute aboutStop(String path, Widget Function(String number) screen) => GoRoute(
-    path: path,
-    parentNavigatorKey: over,
-    builder: (context, state) => screen(state.pathParameters['number']!),
-  );
+  GoRoute aboutStop(String path, Widget Function(String number) screen, {bool isOver = true}) =>
+      GoRoute(
+        path: path,
+        parentNavigatorKey: isOver ? over : null,
+        builder: (context, state) => screen(state.pathParameters['number']!),
+      );
   return GoRoute(
     path: '/day',
     builder: (context, state) => const DayScreen(),
     routes: [
       GoRoute(
-        path: ':number',
+        path: 'road',
         parentNavigatorKey: over,
+        builder: (context, state) => const RoadScreen(),
+      ),
+      GoRoute(
+        path: ':number',
         // كل زبون شاشة جديدة، فلا تنتقل إليها ضغطة الذي قبله
         pageBuilder: (context, state) {
           final number = state.pathParameters['number']!;
           return NoTransitionPage(key: ValueKey(number), child: StopScreen(number));
         },
         routes: [
-          aboutStop('fail', FailScreen.new),
-          aboutStop('different', DifferentScreen.new),
+          aboutStop('fail', FailScreen.new, isOver: false),
+          for (final group in FailGroup.values)
+            aboutStop('fail/${group.path}', (number) => FailReasonScreen(number, group)),
+          aboutStop('different', DifferentScreen.new, isOver: false),
           aboutStop('amount', AmountScreen.new),
           for (final kind in const [AmountKind.partial, AmountKind.swap])
             aboutStop(kind.code, (number) => BackScreen(number, kind)),

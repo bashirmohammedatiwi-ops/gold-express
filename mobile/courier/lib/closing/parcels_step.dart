@@ -77,6 +77,7 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
     return AppScreen(
       title: 'إقفال اليوم',
       subtitle: '1 من 2: الشحنات',
+      onBack: () => context.go('/account'),
       actions: [DayDownload(widget.day.server.courierId)],
       onRefresh: ref.read(daySyncProvider.notifier).now,
       footer: [

@@ -59,7 +59,7 @@ void main() {
       ...phone.day,
       'reports': [_report(sent.last, answer: 'أنا قادم إليك')],
     };
-    await tester.tap(find.text('التوصيل'));
+    await tester.tap(find.text('دربي'));
     await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
     expect(find.text('رد سعد: أنا قادم إليك'), findsOneWidget);
@@ -127,6 +127,6 @@ void main() {
     expect(find.text('صارت معك: سجاد ماجد'), findsOneWidget);
     expect(find.text('أخذت 1'), findsOneWidget);
     await press(tester, 'انتهيت، إلى القائمة');
-    expect(find.text('التالي: سجاد ماجد'), findsOneWidget);
+    expect(find.text('سجاد ماجد'), findsOneWidget);
   });
 }

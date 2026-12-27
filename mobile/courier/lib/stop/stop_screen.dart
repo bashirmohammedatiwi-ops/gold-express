@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../day/day_header.dart';
+import '../day/day_sync.dart';
+import '../day/waiting_cards.dart';
 import '../day/work_day.dart';
 import '../location.dart';
 import '../store/phone_store.dart';
@@ -13,12 +16,15 @@ import 'change_card.dart';
 import 'proof_card.dart';
 import 'proofing.dart';
 import 'record.dart';
-import 'stop_customer.dart';
+import 'stop_ticket.dart';
 
 /// عند باب الزبون: كم يأخذ منه، ومن هو وأين، وزر واحد باسم المبلغ
 class StopScreen extends ConsumerStatefulWidget {
-  const StopScreen(this.number, {super.key});
+  const StopScreen(this.number, {super.key, this.isCurrent = false});
   final String number;
+
+  /// الذي أمامه الآن في الشاشة الأولى، لا الذي فتحه من الدرب
+  final bool isCurrent;
 
   @override
   ConsumerState<StopScreen> createState() => _StopScreenState();
@@ -60,62 +66,42 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
   Widget build(BuildContext context) => OfStop(
     widget.number,
     builder: (context, day, stop) {
-      final amount = stop.amount;
       final isFree = !stop.isChanged;
       final isOpen = stop.state == StopState.toVisit;
       final proofing = ref.watch(proofingProvider(stop.number));
       final missing = proofing.missing(stop.stop.proof.need, stop.stop.proof.code);
-      final wantsPhoto = missing == Missing.codeOrPhoto || missing == Missing.photoToo;
+      final next = day.nextAfter(stop.area, except: stop.number);
       return AppScreen(
-        title: stop.area,
-        subtitle: 'بقيت ${day.toVisit.length}',
-        onBack: () => context.go('/day'),
-        below: _ToTake(amount),
-        footer: [
-          if (stop.mayDeliver && wantsPhoto)
-            AppButton(
-              'صوّر التسليم أولاً',
-              icon: LucideIcons.camera,
-              onPressed: isFree ? ref.read(proofingProvider(stop.number).notifier).take : null,
-            )
-          else if (stop.mayDeliver)
-            AppButton(
-              amount == 0 ? 'سلّمتها، بلا نقد' : 'استلمت ${formatNumber(amount)}',
-              kind: ButtonKind.gold,
-              icon: LucideIcons.check,
-              onPressed: isFree && missing == Missing.nothing
-                  ? () => _deliver(stop, proofing.photo)
-                  : null,
-            ),
-          if (stop.mayDeliver)
-            Row(
-              spacing: 10,
-              children: [
-                if (isOpen)
-                  Expanded(
-                    child: AppButton(
-                      'لم تُسلَّم',
-                      kind: ButtonKind.plain,
-                      onPressed: isFree ? () => _open('fail') : null,
-                    ),
-                  ),
-                Expanded(
-                  child: AppButton(
-                    'شيء مختلف',
-                    kind: ButtonKind.plain,
-                    onPressed: isFree ? () => _open('different') : null,
-                  ),
-                ),
-              ],
-            ),
+        title: day.leftOfAll,
+        subtitle: day.soFar,
+        isBlue: true,
+        onBack: widget.isCurrent ? null : () => context.go('/day/road'),
+        actions: [
+          HeaderAction(LucideIcons.listOrdered, 'درب اليوم', () => context.go('/day/road')),
+          CashAction(day.cash),
         ],
+        below: Trail(done: day.visited, total: day.total),
+        onRefresh: ref.read(daySyncProvider.notifier).now,
+        footer: stop.mayDeliver ? _actions(stop, proofing, missing) : const [],
         children: [
+          if (widget.isCurrent) WaitingCards(day, isFolded: true),
           if (!isOpen) _WhyNotOpen(stop),
           if (stop.isChanged) ChangeCard(stop),
           if (stop.heard case final heard? when heard.back == null && isFree)
             Notice('وافق التاجر على ${formatNumber(heard.amount)}', tone: Tone.good),
           if (stop.back case final back? when stop.mayDeliver && isFree) BackCard(stop, back),
-          StopCustomer(stop, maxVisits: day.server.maxVisits),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              StopTicket(
+                stop,
+                maxVisits: day.server.maxVisits,
+                order: widget.isCurrent ? day.visited + 1 : null,
+              ),
+              if (widget.isCurrent && next != null)
+                NextUnder(next, onOpen: () => context.go('/day/road')),
+            ],
+          ),
           if (proofing.photo case final photo?)
             _Taken(photo, onRetake: ref.read(proofingProvider(stop.number).notifier).take),
           if (stop.stop.proof.need != ProofNeed.none &&
@@ -129,11 +115,53 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
               branchPhone: day.server.branchPhone,
               onGiveUp: () => _giveUp(stop),
             ),
-          StopParcel(stop.stop, maxVisits: day.server.maxVisits),
         ],
       );
     },
   );
+
+  List<Widget> _actions(WorkStop stop, Proofing proofing, Missing missing) {
+    final amount = stop.amount;
+    final isFree = !stop.isChanged;
+    final wantsPhoto = missing == Missing.codeOrPhoto || missing == Missing.photoToo;
+    return [
+      if (wantsPhoto && isFree)
+        AppButton(
+          'صوّر التسليم أولاً',
+          kind: ButtonKind.gold,
+          icon: LucideIcons.camera,
+          onPressed: ref.read(proofingProvider(stop.number).notifier).take,
+        )
+      else
+        SlideToConfirm(
+          amount == 0 ? 'سلّمتها، بلا نقد' : 'استلمت ${formatNumber(amount)}',
+          lockedBy: isFree ? 'اكتب الرمز أولاً' : 'أجب عن التغيير أولاً',
+          onConfirmed: isFree && missing == Missing.nothing
+              ? () => _deliver(stop, proofing.photo)
+              : null,
+        ),
+      Row(
+        spacing: 10,
+        children: [
+          if (stop.state == StopState.toVisit)
+            Expanded(
+              child: AppButton(
+                'لم تُسلَّم',
+                kind: ButtonKind.plain,
+                onPressed: isFree ? () => _open('fail') : null,
+              ),
+            ),
+          Expanded(
+            child: AppButton(
+              'شيء مختلف',
+              kind: ButtonKind.plain,
+              onPressed: isFree ? () => _open('different') : null,
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
 }
 
 class _Taken extends StatelessWidget {
@@ -153,28 +181,6 @@ class _Taken extends StatelessWidget {
         ],
       ),
     ],
-  );
-}
-
-class _ToTake extends StatelessWidget {
-  const _ToTake(this.amount);
-  final int amount;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          amount == 0 ? 'مدفوعة مسبقاً' : 'خذ من الزبون',
-          style: Texts.body.copyWith(color: Palette.onHeroMuted),
-        ),
-        Text(
-          amount == 0 ? 'بلا نقد' : formatNumber(amount),
-          style: Texts.figure.copyWith(fontSize: 50, color: Palette.onHero),
-        ),
-      ],
-    ),
   );
 }
 

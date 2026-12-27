@@ -1,5 +1,6 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/day_header.dart';
@@ -30,6 +31,7 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
     return AppScreen(
       title: 'إقفال اليوم',
       subtitle: '2 من 2: النقد',
+      onBack: () => context.go('/account'),
       actions: [
         if (closing == null)
           DayDownload(widget.day.courierId)

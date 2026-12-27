@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../day/current_stop.dart';
+import '../day/delivered_moment.dart';
 import '../day/work_day.dart';
 import '../location.dart';
 import '../store/phone_store.dart';
@@ -32,6 +34,7 @@ mixin Recording<W extends ConsumerStatefulWidget> on ConsumerState<W> {
     final scope = ProviderScope.containerOf(context, listen: false);
     final store = ref.read(storeProvider);
     final locate = ref.read(locateProvider);
+    final isStill = MediaQuery.disableAnimationsOf(context);
     // النتيجة لا تنتظر الموقع. يلحقها قبل أن تنتهي مهلة التراجع وتُرسل
     final requestId = await store.record(
       ResultsCompanion.insert(
@@ -56,12 +59,28 @@ mixin Recording<W extends ConsumerStatefulWidget> on ConsumerState<W> {
         scope.invalidate(locationBlockedProvider);
       }),
     );
-    final next = day.nextAfter(stop.area, except: stop.number);
+    scope.read(currentStopProvider.notifier).after(stop);
+    if (result == CourierResult.deliver && !isStill) {
+      scope.read(deliveredNowProvider.notifier).show(_delivered(day, stop, collected ?? 0));
+    }
+    router.go('/day');
     // انتهى هذا الباب. الرمز الصحيح يعرفه السيرفر إذا تراجع عنها
-    router.go(next == null ? '/day' : '/day/${next.number}');
     scope.invalidate(proofingProvider(stop.number));
   }
 }
+
+/// day كما كان قبل التسجيل، فيُزاد عليه ما حدث الآن
+Delivered _delivered(WorkDay day, WorkStop stop, int collected) => Delivered(
+  name: stop.name,
+  collected: collected,
+  cash: day.cash + collected,
+  left: day.toVisit.where((one) => one.number != stop.number).length,
+  next: day.nextAfter(stop.area, except: stop.number)?.name,
+);
+
+/// إلى شاشة الشحنة. والذي أمامه الآن شاشته هي الأولى
+void backToStop(BuildContext context, WidgetRef ref, String number) =>
+    context.go(ref.read(currentStopProvider)?.number == number ? '/day' : '/day/$number');
 
 /// ما تعرضه شاشات الشحنة كلها: الشحنة، أو أنها لم تعد معه
 class OfStop extends ConsumerWidget {

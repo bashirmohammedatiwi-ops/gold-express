@@ -1,5 +1,8 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'work_day.dart';
 
 /// العدد الكبير واسمه، أول ما يُقرأ
 class BigCount extends StatelessWidget {
@@ -23,6 +26,49 @@ class BigCount extends StatelessWidget {
           child: Text(label, style: Texts.strong.copyWith(color: Palette.onHero)),
         ),
       ],
+    ),
+  );
+}
+
+/// أين وصل من يومه، بالكلام
+extension DayInWords on WorkDay {
+  int get visited => delivered + notDelivered;
+  int get total => visited + toVisit.length;
+
+  String get leftOfAll => 'بقي ${toVisit.length} من $total';
+  String get soFar => 'سلّمت $delivered، ولم تُسلَّم $notDelivered';
+}
+
+/// النقد معه في رأس الشاشة، ويفتح حسابه
+class CashAction extends StatelessWidget {
+  const CashAction(this.cash, {super.key});
+  final int cash;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: InkWell(
+      borderRadius: context.shape.control,
+      onTap: () => context.go('/account'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: MergeSemantics(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                'معك نقداً',
+                style: Texts.small.copyWith(color: Palette.onHeroMuted, height: 1.3),
+              ),
+              Text(
+                formatNumber(cash),
+                style: Texts.title.copyWith(fontSize: 20, height: 1.3, color: Palette.onHero),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }

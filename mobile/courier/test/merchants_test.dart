@@ -292,8 +292,7 @@ void main() {
 
   testWidgets('لا يُقفل يومه ومعه شحنات تجار', (tester) async {
     await openDay(tester, _with(errands(taken: 3)));
-    await tester.tap(find.text('إقفال اليوم').last);
-    await tester.pumpAndSettle();
+    await openClosingScreen(tester);
     expect(find.text('معك 3 من التجار. سلّمها لموظف المخزن.'), findsOneWidget);
   });
 }

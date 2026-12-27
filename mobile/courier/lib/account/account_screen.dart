@@ -21,15 +21,19 @@ class AccountScreen extends ConsumerWidget {
     final past = ref.read(pastDaysProvider.notifier);
     final unsent = day?.unsent ?? 0;
     return AppScreen(
-      title: 'حسابي',
+      title: 'نقدي',
       heading: _ToHandIn(cash: day?.cash ?? 0, commission: day?.server.commission ?? 0),
       actions: [
         DownloadAction('my-days', filters: {'cursor': ?past.oldestMonth}),
       ],
       onRefresh: () => ref.refresh(pastDaysProvider.future),
       footer: [
-        if (day?.server.state != DayState.closed || day?.cash != 0)
-          AppButton('أقفل يومك', kind: ButtonKind.plain, onPressed: () => context.go('/closing')),
+        AppButton(
+          day?.server.state == DayState.closed ? 'إقفال اليوم' : 'أقفل يومك',
+          kind: ButtonKind.plain,
+          icon: LucideIcons.moon,
+          onPressed: () => context.go('/closing'),
+        ),
       ],
       children: [
         PagedRows(

@@ -2,13 +2,15 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../stop/stop_screen.dart';
 import 'closed_day.dart';
+import 'current_stop.dart';
 import 'day_sync.dart';
 import 'morning.dart';
-import 'visit_list.dart';
+import 'road_end.dart';
 import 'work_day.dart';
 
-/// التوصيل: موافقة الصباح، ثم القائمة حتى الإقفال
+/// دربي: موافقة الصباح، ثم الزبون الذي أمامه، ثم نهاية الدرب
 class DayScreen extends ConsumerWidget {
   const DayScreen({super.key});
 
@@ -19,7 +21,11 @@ class DayScreen extends ConsumerWidget {
     return switch (day.server.state) {
       DayState.notStarted => Morning(day),
       DayState.closed => ClosedDay(day),
-      DayState.working || DayState.unknown => VisitList(day),
+      DayState.working || DayState.unknown => switch (ref.watch(currentStopProvider)) {
+        // كل زبون شاشة جديدة، فلا تنتقل إليها ضغطة الذي قبله
+        final stop? => StopScreen(stop.number, isCurrent: true, key: ValueKey(stop.number)),
+        null => RoadEnd(day),
+      },
     };
   }
 }

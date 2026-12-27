@@ -40,11 +40,14 @@ void main() {
         },
       },
     );
-    expect(find.text('1 جديدة، و1 باقية معك'), findsOneWidget);
-    await tester.tap(find.text('موافق على 2'));
-    await tester.pumpAndSettle();
+    for (final (count, label) in const [('2', 'شحنة'), ('1', 'جديدة'), ('1', 'باقية معك')]) {
+      expect(find.bySemanticsLabel(RegExp('$count\\s+$label')), findsOneWidget);
+    }
+    expect(find.text('75,000'), findsOneWidget);
+    await slide(tester, 'معي شحنتان');
     expect(phone.lastTo('POST /couriers/$courierId/day/accept'), {'count': 2, 'amount': 75000});
-    expect(find.text('التالي: زهراء محمد'), findsOneWidget);
+    expect(find.text('زهراء محمد'), findsOneWidget);
+    expect(find.text('ثم مروة كريم، قرب جامع السلام'), findsOneWidget);
   });
 
   testWidgets('تغير عنوان قبل الدوام: يجيب عنه، ثم يوافق', (tester) async {
@@ -75,11 +78,13 @@ void main() {
         },
       },
     );
-    expect(find.text('أجب عن التغيير أولاً'), findsOneWidget);
+    await tester.drag(find.text('أجب عن التغيير أولاً'), const Offset(-700, 0));
+    await tester.pumpAndSettle();
+    expect(phone.countTo('POST /couriers/$courierId/day/accept'), 0);
     await tester.tap(find.text('شاهدته'));
     await tester.pumpAndSettle();
     expect(phone.lastTo('POST /changes/7/answer')['trouble'], null);
-    expect(find.text('موافق على 1'), findsOneWidget);
+    expect(find.text('اسحب: معي شحنة واحدة'), findsOneWidget);
   });
 
   testWidgets('تغيير لم يره: يهتز هاتفه مرة ويفتحه الشريط، والشحنة ليست معه', (tester) async {
@@ -126,9 +131,7 @@ void main() {
     tester,
   ) async {
     final phone = await openDay(tester, day(two));
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
-    await press(tester, 'استلمت 50,000');
+    await slide(tester, 'استلمت 50,000');
     expect(find.text('مروة كريم'), findsOneWidget);
     expect(find.text('استلمت 50,000، زهراء محمد'), findsOneWidget);
     expect(phone.results, isEmpty);
@@ -138,9 +141,7 @@ void main() {
     expect(phone.results.single, containsPair('collected', 50000));
     expect(phone.results.single, containsPair('knownAt', '2026-12-26T07:00:00.000Z'));
     expect(find.text('تراجع'), findsNothing);
-    await tester.tap(find.byTooltip('رجوع'));
-    await tester.pumpAndSettle();
-    expect(find.text('سُلّمت 1، لم تُسلَّم 0'), findsOneWidget);
+    expect(find.text('سلّمت 1، ولم تُسلَّم 0'), findsOneWidget);
     expect(find.text('50,000'), findsOneWidget);
   });
 
@@ -148,41 +149,36 @@ void main() {
     final phone = await openDay(tester, day(two));
     expect(find.text('الموقع مغلق في هاتفك'), findsNothing);
     phone.here = (lat: 32.0, lng: 44.3);
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
-    await press(tester, 'استلمت 50,000');
+    await slide(tester, 'استلمت 50,000');
     await passUndoTime(tester);
     expect(phone.results.single, allOf(containsPair('lat', 32.0), containsPair('lng', 44.3)));
     phone
       ..here = null
       ..isLocationBlocked = true;
-    await press(tester, 'استلمت 25,000');
+    await slide(tester, 'استلمت 25,000');
     await passUndoTime(tester);
     expect(phone.results.last, isNot(contains('lat')));
-    await tester.tap(find.byTooltip('رجوع'));
-    await tester.pumpAndSettle();
     expect(find.text('الموقع مغلق في هاتفك'), findsOneWidget);
   });
 
   testWidgets('ضغطة سريعة على زر ظهر الآن لا تسجل شيئاً', (tester) async {
     final phone = await openDay(tester, day(two));
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
-    await press(tester, 'استلمت 50,000');
-    await tester.tap(find.text('استلمت 25,000'));
+    await slide(tester, 'استلمت 50,000', settles: false);
+    // لمسة تتخطى لمحة التسليم، ثم سحبة قبل أن تمضي ثانية
+    await tester.tap(find.text('سلّمت زهراء محمد'));
+    await tester.pump();
+    await slide(tester, 'استلمت 25,000', waits: false);
     await passUndoTime(tester);
     expect(phone.results.map((one) => one['number']), ['DX-1']);
   });
 
   testWidgets('تراجع: ترجع إلى شاشتها ولا يصل السيرفر شيء', (tester) async {
     final phone = await openDay(tester, day(two));
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
-    await press(tester, 'استلمت 50,000');
+    await slide(tester, 'استلمت 50,000');
     await tester.tap(find.text('تراجع'));
     await tester.pumpAndSettle();
-    expect(find.text('استلمت 50,000'), findsOneWidget);
-    expect(find.text('بقيت 2'), findsOneWidget);
+    expect(find.text('اسحب: استلمت 50,000'), findsOneWidget);
+    expect(find.text('بقي 2 من 2'), findsOneWidget);
     await passUndoTime(tester);
     expect(phone.results, isEmpty);
   });
@@ -190,14 +186,14 @@ void main() {
   testWidgets('بلا إنترنت: يعمل كالعادة، وما سجله يصل كله عند رجوعه', (tester) async {
     final phone = await openDay(tester, day(two));
     phone.isOffline = true;
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
-    await press(tester, 'استلمت 50,000');
+    await slide(tester, 'استلمت 50,000');
     await press(tester, 'لم تُسلَّم');
     await press(tester, 'لا يرد أو غير موجود');
     await press(tester, 'لا يرد');
+    expect(find.text('سلّمت 1، ولم تُسلَّم 0'), findsNothing);
+    await press(tester, 'سجّلها، والتالي');
     await passUndoTime(tester);
-    expect(find.text('انتهت قائمتك'), findsOneWidget);
+    expect(find.text('انتهى دربك'), findsOneWidget);
     expect(find.text('بلا إنترنت. 2 محفوظة في هاتفك، وتُرسل وحدها'), findsOneWidget);
     phone.isOffline = false;
     await tester.pump(const Duration(minutes: 1));
@@ -213,28 +209,25 @@ void main() {
     await phone.store.keepDay(courierId, day(two));
     await tester.pumpWidget(phone.app);
     await tester.pumpAndSettle();
-    expect(find.text('التالي: زهراء محمد'), findsOneWidget);
+    expect(find.text('زهراء محمد'), findsOneWidget);
     expect(find.text('بلا إنترنت. أكمل عملك كالعادة'), findsOneWidget);
   });
 
   testWidgets('يريد موعداً: الأيام المسموحة فقط', (tester) async {
     final phone = await openDay(tester, day(two));
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
     await press(tester, 'لم تُسلَّم');
     await press(tester, 'يريد موعداً');
     expect(find.text('غداً، الأحد'), findsOneWidget);
     expect(find.text('الاثنين'), findsOneWidget);
     expect(find.text('الأربعاء'), findsNothing);
     await press(tester, 'الثلاثاء');
+    await press(tester, 'سجّلها، والتالي');
     await passUndoTime(tester);
     expect(phone.results.single, containsPair('postponedTo', '2026-12-29'));
   });
 
   testWidgets('تالفة: لا تُسجل قبل صورها الثلاث', (tester) async {
     final phone = await openDay(tester, day(two));
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
     await press(tester, 'شيء مختلف');
     await press(tester, 'تالفة أو ناقصة');
     for (final shot in FailureReason.damagedOrMissing.shots) {
@@ -273,15 +266,13 @@ void main() {
         },
       },
     );
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
     await press(tester, 'شيء مختلف');
     await press(tester, 'يريد سعراً آخر');
     await press(tester, 'لا يملك المبلغ');
     await press(tester, 'أرسل للتاجر وأكمل غيرها');
     expect(phone.lastTo('POST /shipments/DX-1/amounts'), containsPair('amount', 45000));
     expect(find.text('ننتظر رد أزياء ليان'), findsOneWidget);
-    expect(find.text('التالي: مروة كريم'), findsOneWidget);
+    expect(find.text('مروة كريم'), findsOneWidget);
   });
 
   testWidgets('بلا إنترنت: يأخذ رمز الموافقة من الفرع، فيقبض المبلغ الجديد ويرسل الرمز معه', (
@@ -289,8 +280,6 @@ void main() {
   ) async {
     final phone = await openDay(tester, day(two));
     phone.isOffline = true;
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
     await press(tester, 'شيء مختلف');
     await press(tester, 'يريد سعراً آخر');
     await press(tester, 'لا يملك المبلغ');
@@ -304,7 +293,7 @@ void main() {
     await tester.enterText(code, '791903');
     await tester.pumpAndSettle();
     expect(find.text('وافق التاجر على 45,000'), findsOneWidget);
-    await press(tester, 'استلمت 45,000');
+    await slide(tester, 'استلمت 45,000');
     phone.isOffline = false;
     await passUndoTime(tester);
     await tester.pump(const Duration(minutes: 1));
@@ -332,8 +321,6 @@ void main() {
         },
       },
     );
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
     await press(tester, 'شيء مختلف');
     await press(tester, 'أخذ قسماً منها');
     await tester.enterText(find.byType(TextField).first, 'قميص وحذاء');
@@ -345,13 +332,11 @@ void main() {
     expect(sent, containsPair('amount', 30000));
     expect(sent['back'], {'kind': 'partial', 'pieces': 2, 'what': 'قميص وحذاء'});
 
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
     expect(find.text('قطعتان: قميص وحذاء'), findsOneWidget);
-    expect(find.text('استلمت 30,000'), findsOneWidget);
+    expect(find.text('اسحب: استلمت 30,000'), findsOneWidget);
     await press(tester, 'غيّر رأيه وأخذها كلها');
     expect(find.text('قطعتان: قميص وحذاء'), findsNothing);
-    expect(find.text('استلمت 50,000'), findsOneWidget);
+    expect(find.text('اسحب: استلمت 50,000'), findsOneWidget);
   });
 
   testWidgets('ما لم يُقبل: يسجله من جديد، أو يعرف أنه عند المشرف', (tester) async {
@@ -369,14 +354,12 @@ void main() {
         ],
       },
     );
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
-    await press(tester, 'استلمت 50,000');
-    await press(tester, 'استلمت 25,000');
+    await slide(tester, 'استلمت 50,000');
+    await slide(tester, 'استلمت 25,000');
     await passUndoTime(tester);
     expect(find.text('نتيجة زهراء محمد عند المشرف'), findsOneWidget);
     expect(find.text('سجّل مروة كريم من جديد'), findsOneWidget);
-    expect(find.text('التالي: مروة كريم'), findsOneWidget);
+    expect(find.text('مروة كريم'), findsOneWidget);
     await press(tester, 'عرفت');
     expect(find.text('نتيجة زهراء محمد عند المشرف'), findsNothing);
     expect(phone.results, hasLength(2));
@@ -397,15 +380,13 @@ void main() {
         },
       },
     );
-    await tester.tap(find.text('التالي: زهراء محمد'));
-    await tester.pumpAndSettle();
     phone.isOffline = true;
-    await press(tester, 'استلمت 50,000');
-    await press(tester, 'استلمت 25,000');
+    await slide(tester, 'استلمت 50,000');
+    await slide(tester, 'استلمت 25,000');
     phone.day = day([two.first]);
     phone.isOffline = false;
     await passUndoTime(tester);
     expect(find.text('سجّل زهراء محمد من جديد'), findsOneWidget);
-    expect(find.text('التالي: زهراء محمد'), findsOneWidget);
+    expect(find.text('زهراء محمد'), findsOneWidget);
   });
 }

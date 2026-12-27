@@ -37,8 +37,6 @@ void main() {
         ...answers,
       },
     );
-    await tester.tap(find.text('التالي: مصطفى عادل'));
-    await tester.pumpAndSettle();
     return phone;
   }
 
@@ -54,15 +52,18 @@ void main() {
 
   int photosSent(Phone phone) =>
       phone.received.where((one) => one.$1.startsWith('PUT /courier-app/photos/')).length;
-  bool isOff(WidgetTester tester, String label) =>
-      tester.widget<AppButton>(find.widgetWithText(AppButton, label)).onPressed == null;
+  bool isLocked(WidgetTester tester, String label) {
+    final slide = tester.widget<SlideToConfirm>(find.byType(SlideToConfirm));
+    expect(slide.label, label);
+    return slide.onConfirmed == null;
+  }
 
   testWidgets('بلا نقد: الصورة أولاً، وتصل بعد نتيجتها', (tester) async {
     final phone = await atDoor(tester, _needs('code_or_photo', amount: 0));
     expect(find.text('سلّمتها، بلا نقد'), findsNothing);
     await press(tester, 'صوّر التسليم أولاً');
     expect(find.bySemanticsLabel('صورة التسليم'), findsWidgets);
-    await press(tester, 'سلّمتها، بلا نقد');
+    await slide(tester, 'سلّمتها، بلا نقد');
     expect(phone.results, isEmpty);
     expect(photosSent(phone), 0);
     await passUndoTime(tester);
@@ -75,7 +76,7 @@ void main() {
     final phone = await atDoor(tester, _needs('code_or_photo', amount: 0));
     phone.photoAnswer = const Refusal(500, 'internal', 'تعطل السيرفر');
     await press(tester, 'صوّر التسليم أولاً');
-    await press(tester, 'سلّمتها، بلا نقد');
+    await slide(tester, 'سلّمتها، بلا نقد');
     await passUndoTime(tester);
     expect(photosSent(phone), 1);
     phone.photoAnswer = null;
@@ -89,7 +90,7 @@ void main() {
   testWidgets('تراجع عن التسليم: تذهب صورته معه', (tester) async {
     final phone = await atDoor(tester, _needs('code_or_photo', amount: 0));
     await press(tester, 'صوّر التسليم أولاً');
-    await press(tester, 'سلّمتها، بلا نقد');
+    await slide(tester, 'سلّمتها، بلا نقد');
     await tester.tap(find.text('تراجع'));
     await tester.pumpAndSettle();
     expect(find.text('صوّر التسليم أولاً'), findsOneWidget);
@@ -101,7 +102,7 @@ void main() {
   testWidgets('غالية: لا تُسلَّم قبل الرمز، والخطأ يُكتب تحته', (tester) async {
     final phone = await atDoor(tester, _needs('code'));
     expect(find.text('قيمتها عالية، فلا تُسلَّم بلا رمز الزبون'), findsOneWidget);
-    expect(isOff(tester, 'استلمت 1,200,000'), true);
+    expect(isLocked(tester, 'استلمت 1,200,000'), true);
     await press(tester, 'أرسل الرمز إلى هاتفه');
     expect(find.text('أُرسل إلى الرقم الذي آخره 67'), findsOneWidget);
     await type(tester, '9999');
@@ -109,7 +110,7 @@ void main() {
     await type(tester, '1234');
     expect(find.text('قيمتها عالية، فلا تُسلَّم بلا رمز الزبون'), findsNothing);
     expect(find.text('الرمز صحيح'), findsOneWidget);
-    await press(tester, 'استلمت 1,200,000');
+    await slide(tester, 'استلمت 1,200,000');
     await passUndoTime(tester);
     expect(phone.results.single['collected'], 1200000);
     expect(phone.results.single.containsKey('photos'), false);
@@ -134,7 +135,7 @@ void main() {
     final phone = await atDoor(tester, _needs('code_or_photo', amount: 0));
     phone.photoAnswer = const Refusal(422, 'invalid', 'الملف ليس صورة');
     await press(tester, 'صوّر التسليم أولاً');
-    await press(tester, 'سلّمتها، بلا نقد');
+    await slide(tester, 'سلّمتها، بلا نقد');
     await passUndoTime(tester);
     await tester.pumpAndSettle();
     expect(find.text('صورة DX-1 لم تُقبل'), findsOneWidget);
@@ -156,7 +157,7 @@ void main() {
     await type(tester, '5678');
     expect(find.text('الرمز البديل صحيح. صوّر التسليم معه.'), findsOneWidget);
     await press(tester, 'صوّر التسليم أولاً');
-    expect(isOff(tester, 'استلمت 1,200,000'), false);
+    expect(isLocked(tester, 'استلمت 1,200,000'), false);
   });
 
   testWidgets('بلا إنترنت: تتحقق المتابعة من الرمز بالهاتف، ويحكم السيرفر عند رجوعه', (
@@ -167,7 +168,7 @@ void main() {
     await press(tester, 'أرسل الرمز إلى هاتفه');
     expect(find.text('اتصل بالفرع'), findsOneWidget);
     await press(tester, 'قالت المتابعة: الرمز صحيح');
-    await press(tester, 'استلمت 1,200,000');
+    await slide(tester, 'استلمت 1,200,000');
     phone
       ..isOffline = false
       ..answers['POST /courier-app/results'] = (body) => [

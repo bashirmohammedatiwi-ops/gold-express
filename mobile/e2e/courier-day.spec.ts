@@ -13,11 +13,17 @@ import {
 import { COURIER, deliveryCode, HERE, OLD_COURIER, Phone } from "./phone.ts";
 
 const COURIER_APP = "http://localhost:3100/";
-/** الزر الجديد لا يعمل في ثانيته الأولى */
-const settle = (phone: Phone) => phone.page.waitForTimeout(1100);
+/** لمحة «سلّمت» تغطي الزبون التالي لحظة، ولا يُسجل عليه شيء في ثانيته الأولى */
+const settle = (phone: Phone) => phone.page.waitForTimeout(1400);
 
 const readyAt = async (phone: Phone, id: number): Promise<Handover["left"]> =>
   (await (await phone.page.request.get(`${COURIER_APP}api/handovers/${id}`)).json()).left;
+
+/** رقم الشحنة في عنوان شاشتها */
+const numberIn = async (phone: Phone): Promise<string> => {
+  await phone.page.waitForURL(/\d{10}/);
+  return /\d{10}/.exec(phone.page.url())?.[0] ?? "";
+};
 
 const dayOf = async (phone: Phone): Promise<CourierAppDay> =>
   (await phone.page.request.get(`${COURIER_APP}api/courier-app/day`)).json();
@@ -28,21 +34,31 @@ test.describe.configure({ mode: "serial" });
 test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكمل بلا إنترنت، ثم يصل كل شيء مرة واحدة", async ({
   browser,
 }) => {
+  // ينتظر مهلة التراجع مرات
+  test.setTimeout(120_000);
   const courier = await Phone.open(browser, COURIER, COURIER_APP);
   await courier.sees("أهلاً بك");
   await courier.shot("courier-sign-in");
   await courier.enter();
-  await courier.sees("8 جديدة");
+  await courier.sees("عندك اليوم");
   await courier.shot("courier-morning");
-  await courier.tap("موافق على 8");
-  await courier.sees("لم تصلها بعد");
-  await courier.shot("courier-list");
-
-  await courier.tap(/^التالي/);
+  await courier.tap("معي 8 شحنات");
+  await courier.sees("بقي 8 من 8");
   await settle(courier);
   await courier.shot("courier-stop");
-  await courier.tap(/^استلمت|^سلّمتها/);
+  await courier.tap("درب اليوم");
+  await courier.sees(/^لم أصلها 8/);
+  await courier.shot("courier-list");
+  await courier.back();
+  // لمسة على السحب لا تسجل، ومن يسحبه يسجل
+  const slide = await courier.slideOf(/^استلمت|^سلّمتها/);
+  await slide.touch();
+  await expect(courier.page.getByText("تراجع")).toHaveCount(0);
+  await slide.drag();
   await courier.sees("تراجع");
+  await courier.sees(/^سلّمت زهراء/);
+  await courier.shot("courier-done");
+  await settle(courier);
   await courier.shot("courier-undo");
   await courier.tap("تراجع");
   await settle(courier);
@@ -57,9 +73,12 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   }).toPass();
   await settle(courier);
   await courier.tap("لم تُسلَّم");
-  await courier.tap("لا يرد أو غير موجود");
+  await courier.sees("لماذا لم تُسلَّم؟");
   await courier.shot("courier-fail");
+  await courier.tap("لا يرد أو غير موجود");
   await courier.tap(/^لا يرد$/);
+  await courier.shot("courier-fail-none");
+  await courier.tap("سجّلها، والتالي");
   await expect(courier.page.getByLabel(/^لا يرد، /)).toBeVisible();
   await courier.page.context().setOffline(false);
   const response = await sent;
@@ -67,11 +86,11 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   expect(response.request().postDataJSON().results[0]).toMatchObject(where);
   const answers = await response.json();
   expect(answers[0]).toMatchObject({ outcome: "saved" });
-  await courier.back();
-  await expect(courier.page.getByText(/^سُلّمت 1، لم تُسلَّم 1/)).toBeVisible();
+  await expect(courier.page.getByText(/سلّمت 1، ولم تُسلَّم 1/)).toBeVisible();
   await expect(courier.page.getByText("تراجع")).toHaveCount(0, { timeout: 15_000 });
   await courier.shot("courier-after");
 
+  await courier.tap("درب اليوم");
   await courier.tap(/رسل عباس/);
   await settle(courier);
   await courier.shot("courier-needs-photo");
@@ -81,8 +100,9 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   const photo = courier.page.waitForResponse(/courier-app\/photos/, { timeout: 20_000 });
   await courier.tap("سلّمتها، بلا نقد");
   expect((await photo).status()).toBe(200);
-  await courier.back();
+  await settle(courier);
 
+  await courier.tap("درب اليوم");
   await courier.tap(/^حي الجامعة/);
   await courier.tap(/مصطفى عادل/);
   await settle(courier);
@@ -94,10 +114,9 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   await courier.shot("courier-code-right");
   await courier.tap("استلمت 1,250,000");
   await settle(courier);
-  await courier.back();
-  await courier.sees(/^سُلّمت 3/);
+  await courier.sees(/سلّمت 3،/);
 
-  await courier.tap("حسابي");
+  await courier.tap("نقدي");
   // وصل كل شيء السيرفر
   await expect(courier.page.getByText("تراجع")).toHaveCount(0, { timeout: 15_000 });
 });
@@ -105,11 +124,10 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
 test("شيء مختلف: قسم منها بموافقة التاجر، ثم تالفة بصورها", async ({ browser }) => {
   const courier = await Phone.open(browser, COURIER, COURIER_APP);
   await courier.enter();
-  await courier.sees("لم تصلها بعد");
-  await courier.tap(/^التالي/);
+  await courier.sees(/^بقي /);
   await settle(courier);
-  const number = /\d{10}/.exec(courier.page.url())?.[0] ?? "";
   await courier.tap("شيء مختلف");
+  const number = await numberIn(courier);
   await courier.shot("courier-diff");
   await courier.tap("تبديل");
   await courier.shot("courier-swap");
@@ -130,11 +148,8 @@ test("شيء مختلف: قسم منها بموافقة التاجر، ثم تا
   const partial = courier.page.waitForResponse(/courier-app\/results/, { timeout: 20_000 });
   await courier.tap("استلمت 15,000");
   expect(await (await partial).json()).toMatchObject([{ outcome: "saved" }]);
-  await courier.back();
   await courier.shot("courier-partial-after");
 
-  await courier.tap(/^التالي/);
-  await settle(courier);
   await courier.tap("شيء مختلف");
   await courier.tap("تالفة أو ناقصة");
   await courier.choosesPhoto("صوّر العلبة", "box.jpg");
@@ -144,8 +159,7 @@ test("شيء مختلف: قسم منها بموافقة التاجر، ثم تا
   const flawed = courier.page.waitForResponse(/courier-app\/results/, { timeout: 20_000 });
   await courier.tap("سجّلها وأكمل غيرها");
   await settle(courier);
-  await courier.back();
-  await courier.sees(/لم تُسلَّم 2$/);
+  await courier.sees(/ولم تُسلَّم 2$/);
   // الاختبار التالي يقرأ اليوم من الخادم في هاتف جديد
   expect(await (await flawed).json()).toMatchObject([{ outcome: "saved" }]);
 });
@@ -155,10 +169,12 @@ test("تغيير يجيب عنه، ثم موافقة على السعر يأخذ 
 }) => {
   const courier = await Phone.open(browser, COURIER, COURIER_APP);
   await courier.enter();
-  await courier.sees("لم تصلها بعد");
-  await courier.tap(/^التالي/);
+  await courier.sees(/^بقي /);
+  await courier.tap("شيء مختلف");
+  const number = await numberIn(courier);
   await settle(courier);
-  const number = /\d{10}/.exec(courier.page.url())?.[0] ?? "";
+  await courier.back();
+  await courier.sees(/^بقي /);
   await addressChanges(number, "قرب الصيدلية المركزية، الباب الأخضر");
   await courier.page.reload();
   await courier.sees("تغيّر العنوان");
@@ -192,9 +208,8 @@ test("عند تاجر طلب مندوباً: يمسح ما يأخذه، ويصو
 }) => {
   const courier = await Phone.open(browser, COURIER, COURIER_APP, { hasCamera: true });
   await courier.enter();
+  await courier.tap(/التجار/);
   await courier.sees("استلام: 1");
-  await courier.shot("courier-list-merchants");
-  await courier.tap(/^التجار/);
   await courier.sees("تستلم منهم");
   await courier.shot("courier-merchants");
   await courier.tap(/جاهزة/);
@@ -259,7 +274,7 @@ test("المساعدة: بلاغ خطر بموقعه، ورد المشرف في 
   await courier.sees(/ومعه موقعك/);
   await courier.shot("courier-help-sent");
   await supervisorAnswers("حسين كاظم الجبوري", "أنا قادم إليك، ابقَ في مكانك");
-  await courier.tap("التوصيل");
+  await courier.tap("دربي");
   // يقرأ الهاتف كل عشر ثوانٍ وهو ينتظر
   await expect(courier.page.getByText(/أنا قادم إليك/).first()).toBeVisible({ timeout: 20_000 });
   await courier.shot("courier-help-answered");
@@ -274,8 +289,8 @@ test("المساعدة: بلاغ خطر بموقعه، ورد المشرف في 
 test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، ويؤكده المشرف", async ({ browser }) => {
   const courier = await Phone.open(browser, COURIER, COURIER_APP, { hasCamera: true });
   await courier.enter();
-  await courier.sees("لم تصلها بعد");
-  await courier.tap("إقفال اليوم");
+  await courier.tap("نقدي");
+  await courier.tap("أقفل يومك");
   await courier.sees(/بلا نتيجة اليوم$/);
   await courier.shot("courier-end-unanswered");
   await courier.tap(/^لم أصل إل/);
@@ -315,7 +330,7 @@ test("بعد الإقفال: عُدّ نقده ناقصاً، فيجيب عن ا
   await courier.sees("أُقفل يومك");
   await courier.shot("courier-cash-closed");
 
-  await courier.tap("حسابي");
+  await courier.back();
   await courier.sees(/ناقص [\d,]+$/);
   await courier.tap(/ناقص [\d,]+$/);
   await courier.shot("courier-account-short");
@@ -330,7 +345,7 @@ test("بعد الإقفال: عُدّ نقده ناقصاً، فيجيب عن ا
 test("سند العدّ ليوم أُقفل، من حسابه", async ({ browser }) => {
   const courier = await Phone.open(browser, COURIER, COURIER_APP);
   await courier.enter();
-  await courier.tap("حسابي");
+  await courier.tap("نقدي");
   await courier.tap(/ناقص [\d,]+$/);
   await courier.tap("سند العدّ");
   const file = courier.page.waitForEvent("download");
@@ -341,7 +356,7 @@ test("سند العدّ ليوم أُقفل، من حسابه", async ({ browser
 test("حسابي: أيام مندوب يعمل منذ مدة", async ({ browser }) => {
   const courier = await Phone.open(browser, OLD_COURIER, COURIER_APP);
   await courier.enter();
-  await courier.tap("حسابي");
+  await courier.tap("نقدي");
   await courier.sees("عمولة");
   await courier.shot("courier-account");
 });

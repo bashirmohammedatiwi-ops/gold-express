@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/work_day.dart';
@@ -43,7 +42,7 @@ class _AmountScreenState extends ConsumerState<AmountScreen> with Submitting, As
     return AppScreen(
       title: 'يريد سعراً آخر',
       subtitle: stop.name,
-      onBack: () => context.go('/day/${stop.number}'),
+      onBack: () => backToStop(context, ref, stop.number),
       footer: [
         ?failureNotice,
         AppButton(

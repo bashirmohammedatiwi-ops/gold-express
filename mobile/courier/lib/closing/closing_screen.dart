@@ -1,5 +1,6 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/day_sync.dart';
@@ -29,9 +30,10 @@ class _ClosingScreenState extends ConsumerState<ClosingScreen> with WhileShown {
     return switch (day?.server.state) {
       DayState.working => ParcelsStep(day!),
       DayState.closed => CashStep(day!.server),
-      _ => const AppScreen(
+      _ => AppScreen(
         title: 'إقفال اليوم',
-        children: [
+        onBack: () => context.go('/account'),
+        children: const [
           AppCard(children: [Text('يبدأ الإقفال بعد أن توافق على قائمة اليوم وتعمل بها.')]),
         ],
       ),
