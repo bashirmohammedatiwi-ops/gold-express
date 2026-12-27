@@ -11,6 +11,7 @@ import clsx from "clsx";
 import type { ReactNode } from "react";
 import { ChooseOption, NamedOptions } from "@/components/choices";
 import {
+  AmountField,
   Dialog,
   FormActions,
   fieldErrors,
@@ -19,7 +20,6 @@ import {
   TextArea,
   TextField,
 } from "@/components/ui";
-import { AmountField } from "@/features/openings/amount-dialog";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";

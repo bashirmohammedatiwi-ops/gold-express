@@ -29,7 +29,7 @@ test.describe("الإدارة", () => {
     await expect(page.getByRole("button", { name: "اختر المعنى أولاً" })).toBeDisabled();
     await page.getByLabel("معنى في الفرز").selectOption({ label: "تنقلها بين فروعها" });
     await page.getByLabel("معنى العنوان ناقص").selectOption({ label: "تعذر التسليم" });
-    await page.getByLabel("سبب العنوان ناقص").selectOption({ index: 1 });
+    await page.getByLabel("سبب العنوان ناقص").selectOption({ label: "مشكلة عنوان" });
     await shot(page, "carrier-statuses", true);
     await page.getByRole("button", { name: "احفظ المعنيين، وحدّث 3 شحنات" }).click();
     await expect(page.getByText("حدد معنى الجديدة")).toBeHidden();
@@ -97,6 +97,8 @@ test.describe("الفرع", () => {
     await page.getByRole("button", { name: "خرجت معه" }).click();
     await expect(page.getByText("لم تؤكدها بعد")).toBeVisible();
     await shot(page, "carrier-batch", true);
+    await expect(page.getByRole("button", { name: "علّم ما أكدته الشركة" })).toBeDisabled();
+    await page.getByRole("button", { name: "علّم الكل" }).click();
     await page.getByRole("button", { name: "أكدت الشركة شحنة واحدة" }).click();
     await page.getByRole("button", { name: "صارت بعهدتها" }).click();
     await expect(page.getByText("صارت بعهدتها").last()).toBeVisible();

@@ -1,5 +1,6 @@
 "use client";
 
+import { counted } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { ButtonLink, IconTile, Panel } from "@/components/ui";
@@ -18,7 +19,7 @@ export function WaitingChanges({ branchId }: { branchId: number }) {
         <p className="min-w-0 flex-1 text-lg font-semibold">
           {mine.length === 1
             ? `تغيير في الشحنة ${first.number} ينتظر تأكيدك`
-            : `${mine.length} تغييرات تنتظر تأكيدك قبل الخروج`}
+            : `${counted(mine.length, "change")} بانتظار تأكيدك قبل الخروج`}
         </p>
         <ButtonLink href="/changes" variant="secondary">
           افتحها

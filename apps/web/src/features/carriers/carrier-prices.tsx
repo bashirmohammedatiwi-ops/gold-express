@@ -4,7 +4,7 @@ import { type CarrierFile, type CarrierPrice, GOVERNORATES, type Governorate } f
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { GovernorateField } from "@/components/choices";
-import { Button, CheckLine, FormError, Panel, PanelTitle, TextField } from "@/components/ui";
+import { AmountField, Button, CheckLine, FormError, Panel, PanelTitle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useSave } from "@/lib/queries";
 
@@ -65,7 +65,7 @@ export function CarrierPrices({ carrier }: { carrier: CarrierFile }) {
         {drafts.map((draft) => (
           <fieldset
             key={draft.key}
-            className="grid items-end gap-3 border-b border-line pb-4 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr_1.4fr_auto]"
+            className="grid items-start gap-3 border-b border-line pb-4 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr_1.4fr_auto]"
           >
             <legend className="sr-only">
               {draft.governorate ? GOVERNORATES[draft.governorate] : "محافظة جديدة"}
@@ -77,13 +77,10 @@ export function CarrierPrices({ carrier }: { carrier: CarrierFile }) {
               }
             />
             {FEES.map(([name, label]) => (
-              <TextField
+              <AmountField
                 key={name}
                 label={label}
-                type="number"
                 min={0}
-                dir="ltr"
-                required
                 value={draft[name]}
                 onChange={(event) => change(draft.key, { [name]: event.target.value })}
               />

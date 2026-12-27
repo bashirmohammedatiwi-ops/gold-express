@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NamedOptions } from "@/components/choices";
 import {
+  AmountField,
   Dialog,
   FormActions,
   fieldErrors,
@@ -12,7 +13,6 @@ import {
   TextArea,
   TextField,
 } from "@/components/ui";
-import { AmountField } from "@/features/openings/amount-dialog";
 import { formObject, numberOrNull } from "@/lib/form";
 import { branchesQuery, useMe } from "@/lib/queries";
 import { useMove } from "./use-move";

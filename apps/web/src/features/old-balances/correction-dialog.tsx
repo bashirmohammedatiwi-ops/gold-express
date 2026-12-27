@@ -2,9 +2,16 @@
 
 import type { Merchant } from "@dahab/shared";
 import { useState } from "react";
-import { Dialog, FormActions, fieldErrors, Notice, SelectField, TextArea } from "@/components/ui";
+import {
+  AmountField,
+  Dialog,
+  FormActions,
+  fieldErrors,
+  Notice,
+  SelectField,
+  TextArea,
+} from "@/components/ui";
 import { MerchantPicker } from "@/features/merchants/merchant-picker";
-import { AmountField } from "@/features/openings/amount-dialog";
 import { formObject } from "@/lib/form";
 import { useMove } from "./use-move";
 

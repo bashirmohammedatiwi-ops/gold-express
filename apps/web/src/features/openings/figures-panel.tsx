@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { useState } from "react";
 import { ChooseOption } from "@/components/choices";
 import {
+  AmountField,
   Badge,
   Button,
   CheckLine,
@@ -23,7 +24,6 @@ import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
-import { AmountField } from "./amount-dialog";
 
 const CODES = Object.keys(OFFICE_NUMBERS) as OfficeNumber[];
 

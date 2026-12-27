@@ -2,11 +2,10 @@
 
 import type { Opening } from "@dahab/shared";
 import { useState } from "react";
-import { Dialog, FormActions, fieldErrors, Notice } from "@/components/ui";
+import { AmountField, Dialog, FormActions, fieldErrors, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useSave } from "@/lib/queries";
-import { AmountField } from "./amount-dialog";
 import { PersonField } from "./person-field";
 
 /** رقم الصندوق في الدفتر القديم. يُكتب قبل أن يظهر العدّ، فلا يُنقل عنه */

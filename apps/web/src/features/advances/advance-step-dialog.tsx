@@ -3,6 +3,7 @@
 import type { Advance, AdvanceAction } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
+  AmountField,
   BigAmount,
   Dialog,
   FormActions,
@@ -95,7 +96,10 @@ export function AdvanceStepDialog({
         )}
         {(action === "approve" || action === "repay") && (
           <AmountField
-            initial={action === "approve" ? item.amount : item.remaining}
+            label="المبلغ"
+            name="amount"
+            min={250}
+            defaultValue={(action === "approve" ? item.amount : item.remaining) || ""}
             error={errors.amount}
           />
         )}
@@ -114,37 +118,15 @@ export function AdvanceStepDialog({
   );
 }
 
-function AmountField({
-  initial,
-  hint,
-  error,
-}: {
-  initial: number;
-  hint?: string;
-  error: string | undefined;
-}) {
-  return (
-    <TextField
-      label="المبلغ"
-      {...(hint ? { hint } : {})}
-      name="amount"
-      type="number"
-      inputMode="numeric"
-      min={250}
-      dir="ltr"
-      required
-      defaultValue={initial || ""}
-      error={error}
-    />
-  );
-}
-
 function ReadyField({ item, error }: { item: Advance; error: string | undefined }) {
   const balance = useQuery(balanceQuery(item.merchantId)).data;
   if (!balance) return null;
   return (
     <AmountField
-      initial={Math.min(balance.available, item.remaining)}
+      label="المبلغ"
+      name="amount"
+      min={250}
+      defaultValue={Math.min(balance.available, item.remaining) || ""}
       hint={`له الآن ${formatNumber(balance.available)} جاهزة، وبقي عليه ${formatNumber(item.remaining)}`}
       error={error}
     />

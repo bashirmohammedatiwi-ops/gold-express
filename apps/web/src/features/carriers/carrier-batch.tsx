@@ -106,27 +106,40 @@ function Left({
   carrier: CarrierFile;
 }) {
   const mayWork = worksAt(useMe(), batch.branchId, "shipments.store");
-  const [skipped, setSkipped] = useState<string[]>([]);
+  const [ticked, setTicked] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const putBack = useSave((number: string) =>
     api(`/carrier-batches/${batch.id}/put-back`, { method: "POST", body: { number } }),
   );
-  const chosen = parcels.map(({ number }) => number).filter((number) => !skipped.includes(number));
+  const numbers = parcels.map(({ number }) => number);
+  // ما أكده نظامها ونحن نعلّم خرج من القائمة
+  const chosen = numbers.filter((number) => ticked.includes(number));
   const isManual = carrier.link === "manual";
   return (
     <div className="grid items-start gap-5 xl:grid-cols-2">
       <Panel waiting>
-        <PanelTitle>لم تؤكدها بعد</PanelTitle>
+        <PanelTitle
+          aside={
+            mayWork &&
+            chosen.length < numbers.length && (
+              <Button variant="quiet" onClick={() => setTicked(numbers)}>
+                علّم الكل
+              </Button>
+            )
+          }
+        >
+          لم تؤكدها بعد
+        </PanelTitle>
         <Rows>
           {parcels.map(({ number, recipientName, areaName, codAmount }) => (
             <Row
               key={number}
               title={
                 <CheckLine
-                  checked={!skipped.includes(number)}
+                  checked={ticked.includes(number)}
                   disabled={!mayWork}
                   onChange={(on) =>
-                    setSkipped(on ? skipped.filter((one) => one !== number) : [...skipped, number])
+                    setTicked(on ? [...ticked, number] : ticked.filter((one) => one !== number))
                   }
                 >
                   {recipientName ?? number}

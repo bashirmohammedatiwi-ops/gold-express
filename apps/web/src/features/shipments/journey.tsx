@@ -62,13 +62,17 @@ export function StatusBadge({ status, direction }: { status: Status; direction: 
   );
 }
 
-type Mark = "done" | "current" | "next" | "delivered" | "returning";
+/** skipped: مرّت من فوقها بلا أن تحدث، كشحنة لا تغادر فرعها */
+type Mark = "skipped" | "done" | "current" | "next" | "delivered" | "returning";
 
-function marksOf(s: Position): Mark[] {
+const BETWEEN_BRANCHES = 2;
+
+function marksOf(s: Position, hasMoved = s.originBranchName !== s.destinationBranchName): Mark[] {
   const at = stepOf(s);
   if (s.status === "lost" || s.status === "cancelled") return STEPS.map(() => "next");
   return STEPS.map((_, step) => {
     if (step > at) return "next";
+    if (step === BETWEEN_BRANCHES && step < at && !hasMoved) return "skipped";
     if (step < at) return s.direction === "return" ? "returning" : "done";
     if (at === 4) return "delivered";
     return s.direction === "return" ? "returning" : "current";
@@ -86,6 +90,7 @@ function Diamond({ mark, big }: { mark: Mark; big: boolean }) {
         mark === "current" && [big ? "scale-150" : "scale-[1.7]", "bg-gold"],
         mark === "delivered" && [big ? "scale-150 bg-white" : "scale-[1.7] bg-good"],
         mark === "returning" && [big ? "bg-[#ffb680]" : "bg-return"],
+        mark === "skipped" && "border border-(--journey-done) bg-transparent",
         mark === "next" && "border border-(--journey-next) bg-transparent",
       )}
     />
@@ -130,11 +135,12 @@ const last = (events: ShipmentEvent[], types: ShipmentEvent["type"][]) =>
 
 /** الخط الكامل في رأس صفحة الشحنة، وتحت كل خطوة وقتها ومن نفذها */
 export function JourneyFull({ shipment, events }: { shipment: Position; events: ShipmentEvent[] }) {
-  const marks = marksOf(shipment);
+  const moved = last(events, ["arrive"]) ?? last(events, ["load_transfer"]);
+  const marks = marksOf(shipment, moved !== undefined);
   const happened = [
     last(events, ["pick_up"]) ?? events[0],
     events.find((event) => event.type === "warehouse_in"),
-    last(events, ["arrive"]) ?? last(events, ["load_transfer"]),
+    moved,
     last(events, ["go_out", "give_to_carrier"]),
     last(events, ["deliver", "force_deliver"]),
   ];
@@ -157,6 +163,9 @@ export function JourneyFull({ shipment, events }: { shipment: Position; events: 
               )}
             </div>
             <p className="font-semibold">{label}</p>
+            {mark === "skipped" && (
+              <p className="pe-2 text-xs text-on-brand-muted max-sm:hidden">لم تحتجها</p>
+            )}
             {event && (
               <p className="pe-2 text-xs text-on-brand-muted max-sm:hidden">
                 {formatMoment(event.at)}

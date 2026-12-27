@@ -59,6 +59,7 @@ export function CarrierList() {
               mark={<IconTile icon={CircleHelp} tone="warn" />}
               title={`${countedStatuses(waiting.unknownCodes)} من ${waiting.name} بلا معنى عندنا`}
               detail={`تنتظرها ${counted(waiting.unknownParcels, "shipment")} حتى يُحدد المعنى.`}
+              asideBelow
               aside={
                 <ButtonLink href={`/carriers/${waiting.id}/statuses`} variant="gold">
                   حدد المعنى

@@ -4,6 +4,7 @@ import { type Merchant, WAS_PAID } from "@dahab/shared";
 import { useState } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import {
+  AmountField,
   Dialog,
   FormActions,
   fieldErrors,
@@ -12,7 +13,6 @@ import {
   TextField,
 } from "@/components/ui";
 import { MerchantPicker } from "@/features/merchants/merchant-picker";
-import { AmountField } from "@/features/openings/amount-dialog";
 import { formObject } from "@/lib/form";
 import { LabelFields, labelOf } from "./label-fields";
 import { useMove } from "./use-move";

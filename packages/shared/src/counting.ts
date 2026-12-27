@@ -41,6 +41,7 @@ const NOUNS = {
   branch: masculine("فرع", "فروع"),
   gap: masculine("فرق", "فروق"),
   merchant: masculine("تاجر", "تجار"),
+  change: masculine("تغيير", "تغييرات"),
   time: feminine("مر", "مرات"),
 } satisfies Record<string, Forms>;
 export type Counted = keyof typeof NOUNS;

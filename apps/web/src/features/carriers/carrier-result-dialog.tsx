@@ -2,6 +2,7 @@
 
 import {
   CARRIER_MEANINGS,
+  CARRIER_POSTPONE_DAYS,
   type CarrierMeaning,
   type CarrierParcel,
   FAILURE_REASONS,
@@ -9,6 +10,7 @@ import {
 import { useState } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import {
+  AmountField,
   Dialog,
   FormActions,
   fieldErrors,
@@ -22,7 +24,7 @@ import { formatNumber, isoDate } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 
 /** «وصلت مخزنها» و«تنقلها» لا تغيّر شيئاً عندنا، فلا يُسأل عنها من يسجل بيده */
-const { ignored: _, received: __, moving: ___, ...SAID } = CARRIER_MEANINGS;
+const { ignored: _, received: __, moving: ___, partial: ____, ...SAID } = CARRIER_MEANINGS;
 
 export function CarrierResultDialog({
   carrierId,
@@ -85,18 +87,16 @@ export function CarrierResultDialog({
             name="postponedTo"
             type="date"
             min={isoDate(1)}
+            max={isoDate(CARRIER_POSTPONE_DAYS)}
             required
             error={errors.postponedTo}
           />
         )}
         {meaning === "delivered" && (
-          <TextField
+          <AmountField
             label="كم قبضت؟"
             name="amount"
-            type="number"
             min={0}
-            required
-            dir="ltr"
             hint={`المبلغ عندنا ${formatNumber(parcel.codAmount)}. إذا اختلف يوقف هذا السطر وحده حتى يُحسم.`}
             error={errors.amount}
           />

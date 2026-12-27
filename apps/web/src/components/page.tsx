@@ -72,7 +72,12 @@ export function Page({
               {actions}
             </div>
           )}
-          {download && <DownloadButton {...download} />}
+          {download && (
+            // زر باسم طويل ينزل على الهاتف تحت اسم الشاشة
+            <div className={download.label ? "max-sm:order-last max-sm:w-full" : ""}>
+              <DownloadButton {...download} />
+            </div>
+          )}
           {search && <ShipmentSearch />}
         </div>
         {header}

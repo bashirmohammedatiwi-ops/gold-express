@@ -4,7 +4,14 @@ import type { CarrierLine, CarrierVerdict } from "@dahab/shared";
 import { useState } from "react";
 import { ChoiceNoteDialog } from "@/components/note-dialog";
 import { RadioCards } from "@/components/radio-cards";
-import { Dialog, FormActions, fieldErrors, TextArea, TextField } from "@/components/ui";
+import {
+  AmountField,
+  Dialog,
+  FormActions,
+  fieldErrors,
+  TextArea,
+  TextField,
+} from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
@@ -67,15 +74,7 @@ export function CarrierLossDialog({ id, onClose }: { id: number; onClose: () => 
         className="grid gap-4"
       >
         <TextField label="رقم الشحنة" name="number" dir="ltr" required error={errors.number} />
-        <TextField
-          label="المبلغ الذي تتحمله"
-          name="amount"
-          type="number"
-          min={1}
-          dir="ltr"
-          required
-          error={errors.amount}
-        />
+        <AmountField label="المبلغ الذي تتحمله" name="amount" min={1} error={errors.amount} />
         <TextArea label="على ماذا اتفقتما؟" name="note" required error={errors.note} />
         <FormActions save={save} label="احسبه عليها" onCancel={onClose} />
       </form>

@@ -1,15 +1,10 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
-import { Dialog, FormActions, fieldErrors, TextField } from "@/components/ui";
+import type { ReactNode } from "react";
+import { AmountField, Dialog, FormActions, fieldErrors } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useSave } from "@/lib/queries";
-
-/** مبلغ بالدينار */
-export const AmountField = (props: ComponentProps<typeof TextField>) => (
-  <TextField type="number" inputMode="numeric" dir="ltr" required {...props} />
-);
 
 /** مبلغ واحد يُكتب ويُحفظ */
 export function AmountDialog({

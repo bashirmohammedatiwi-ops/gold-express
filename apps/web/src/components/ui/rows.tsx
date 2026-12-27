@@ -46,12 +46,15 @@ export function Row({
   title,
   detail,
   aside,
+  asideBelow = false,
   href,
 }: {
   mark?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
   aside?: ReactNode;
+  /** زر طويل: ينزل تحت النص على الهاتف، فلا يضيّقه */
+  asideBelow?: boolean;
   href?: string | undefined;
 }) {
   const content = (
@@ -61,11 +64,11 @@ export function Row({
         <span className="block font-semibold group-hover:text-link">{title}</span>
         {detail && <span className="block text-xs text-muted">{detail}</span>}
       </span>
-      {aside}
+      {asideBelow ? <span className="grid max-sm:basis-full">{aside}</span> : aside}
       {href && <ChevronLeft aria-hidden className="size-5 shrink-0 text-muted" />}
     </>
   );
-  const layout = "flex min-h-17 items-center gap-3.5 py-3";
+  const layout = clsx("flex min-h-17 items-center gap-3.5 py-3", asideBelow && "max-sm:flex-wrap");
   return (
     <li>
       {href ? (

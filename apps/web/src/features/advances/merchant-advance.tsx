@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ConditionList } from "@/components/condition-list";
 import {
+  AmountField,
   Badge,
   Button,
   Dialog,
@@ -14,7 +15,6 @@ import {
   Panel,
   PanelTitle,
   TextArea,
-  TextField,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
@@ -145,15 +145,11 @@ function RequestDialog({
         onSubmit={(event) => save.mutate(formObject(event), { onSuccess: onClose })}
         className="grid gap-4"
       >
-        <TextField
+        <AmountField
           label="المبلغ"
           {...(most === null ? {} : { hint: `المسموح الآن ${formatNumber(most)}` })}
           name="amount"
-          type="number"
-          inputMode="numeric"
           min={1000}
-          dir="ltr"
-          required
           defaultValue={most || ""}
           error={errors.amount}
         />
@@ -186,16 +182,14 @@ function TermsDialog({
         onSubmit={(event) => save.mutate(formObject(event), { onSuccess: onClose })}
         className="grid gap-4"
       >
-        <TextField
+        <AmountField
           label="أعلى سلفة"
           hint="اتركه فارغاً لتغلقها له"
           name="ceiling"
-          type="number"
-          inputMode="numeric"
           min={250}
-          dir="ltr"
           defaultValue={ceiling ?? ""}
           error={errors.ceiling}
+          required={false}
         />
         <TextArea label="السبب" name="note" required error={errors.note} />
         <FormActions save={save} label="احفظ" onCancel={onClose} />

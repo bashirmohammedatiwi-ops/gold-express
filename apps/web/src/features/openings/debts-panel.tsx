@@ -3,6 +3,7 @@
 import { can, type Opening } from "@dahab/shared";
 import { useState } from "react";
 import {
+  AmountField,
   Button,
   Dialog,
   FormActions,
@@ -18,7 +19,6 @@ import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
-import { AmountField } from "./amount-dialog";
 import { PersonField } from "./person-field";
 
 /** سلف وأقساط ضرر وقّعها موظفو الفرع. بلا ورقة لا تُنقل */

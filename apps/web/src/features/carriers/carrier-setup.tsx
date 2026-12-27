@@ -4,6 +4,7 @@ import { CARRIER_NEEDS, type CarrierFile } from "@dahab/shared";
 import { Page } from "@/components/page";
 import { StepsLine } from "@/components/steps-line";
 import {
+  AmountField,
   Button,
   ButtonLink,
   FormError,
@@ -11,7 +12,6 @@ import {
   Notice,
   Panel,
   PanelTitle,
-  TextField,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
@@ -60,13 +60,10 @@ function Ceiling({ carrier: { id, debtCeiling } }: { carrier: CarrierFile }) {
         }
         className="flex flex-col gap-4 px-5 pb-5"
       >
-        <TextField
+        <AmountField
           label="أكثر ما يكون عندها من مالنا (د.ع)"
           name="debtCeiling"
-          type="number"
           min={1}
-          dir="ltr"
-          required
           defaultValue={debtCeiling ?? ""}
           hint="يشمل ما عليها ومبالغ ما بعهدتها. عنده يتوقف الإرسال وحده."
           error={fieldErrors(save.error).debtCeiling}
