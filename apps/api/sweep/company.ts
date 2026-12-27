@@ -39,6 +39,8 @@ export const owner = new Client({ connectionString: OWNER_URL });
 await owner.connect();
 export const app = await buildApp({
   NODE_ENV: "test",
+  APP_OLDEST: 1,
+  APP_NEWEST: 1,
   DATABASE_URL: APP_URL,
   SECRETS_KEYS: [KEY],
   WEB_ORIGIN: STAFF_ORIGIN,

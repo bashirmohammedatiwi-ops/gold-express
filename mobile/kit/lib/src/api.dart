@@ -44,11 +44,17 @@ class DownloadedFile {
 }
 
 class Api {
-  Api({required this.address, http.Client? client, SessionCookies? cookies, this.onSignedOut})
-    : _client = client ?? http.Client(),
-      _cookies = cookies ?? SessionCookies();
+  Api({
+    required this.address,
+    http.Client? client,
+    SessionCookies? cookies,
+    this.onSignedOut,
+    this.onTooOld,
+  }) : _client = client ?? http.Client(),
+       _cookies = cookies ?? SessionCookies();
 
   static const _sessionEnded = 'unauthenticated';
+  static const _tooOld = 'app_too_old';
   static const _timeout = Duration(seconds: 25);
 
   /// فارغ في المتصفح: السيرفر على العنوان نفسه
@@ -56,6 +62,9 @@ class Api {
 
   /// السيرفر أنهى الجلسة: أُوقف الموظف، أو خرج من جهاز آخر
   final void Function()? onSignedOut;
+
+  /// السيرفر لم يعد يقبل هذه النسخة
+  final void Function()? onTooOld;
   final http.Client _client;
   final SessionCookies _cookies;
 
@@ -138,7 +147,10 @@ class Api {
     );
     request.headers.addAll(await _cookies.headers());
     // ليعرف المدير أي هاتف دخل. المتصفح يقول اسمه بنفسه
-    if (!kIsWeb) request.headers['user-agent'] = 'DahabExpress/1 (${defaultTargetPlatform.name})';
+    if (!kIsWeb) {
+      request.headers['user-agent'] = 'DahabExpress/$appBuild (${defaultTargetPlatform.name})';
+    }
+    request.headers['x-app-build'] = '$appBuild';
     final content = bytes ?? (body == null ? null : utf8.encode(jsonEncode(body)));
     if (content != null) {
       request.headers['content-type'] = mimeType;
@@ -154,6 +166,7 @@ class Api {
     if (response.statusCode < 300) return response;
     final failure = _failure(response);
     if (failure.code == _sessionEnded && !asksWho) onSignedOut?.call();
+    if (failure.code == _tooOld) onTooOld?.call();
     throw failure;
   }
 
@@ -185,6 +198,9 @@ class Api {
   }
 }
 
+/// يزيد مع كل نسخة تُنشر، ويُكتب عند البناء مع رقم المتجر نفسه: --dart-define=BUILD=2
+const appBuild = int.fromEnvironment('BUILD', defaultValue: 1);
+
 /// عنوان السيرفر يُحدد عند البناء: --dart-define=API=https://...
 const _address = String.fromEnvironment('API');
 
@@ -197,6 +213,19 @@ class SignedOut extends Notifier<int> {
 
 final signedOutProvider = NotifierProvider<SignedOut, int>(SignedOut.new);
 
+/// قال السيرفر إن هذه النسخة لم تعد مقبولة، ولو كان التطبيق مفتوحاً منذ أيام
+class TooOld extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void now() => state = true;
+}
+
+final tooOldProvider = NotifierProvider<TooOld, bool>(TooOld.new);
+
 final apiProvider = Provider<Api>(
-  (ref) => Api(address: _address, onSignedOut: ref.read(signedOutProvider.notifier).again),
+  (ref) => Api(
+    address: _address,
+    onSignedOut: ref.read(signedOutProvider.notifier).again,
+    onTooOld: ref.read(tooOldProvider.notifier).now,
+  ),
 );

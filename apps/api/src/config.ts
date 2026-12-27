@@ -36,6 +36,12 @@ const schema = z.object({
   MESSAGES: z.enum(["off", "print"]).default("off"),
   /** للتجربة فقط: يقبل إرسال الإشعارات إلى http://localhost */
   WEBHOOKS_LOCAL: z.stringbool().default(false),
+  /** أقدم نسخة من تطبيقي الهاتف ما زالت مقبولة. ما قبلها يقف حتى يُحدَّث */
+  APP_OLDEST: z.coerce.number().int().min(1).default(1),
+  /** أحدث نسخة. من عنده أقدم منها يرى شريطاً ولا يقف */
+  APP_NEWEST: z.coerce.number().int().min(1).default(1),
+  /** صفحة تنزيل التطبيقين. فارغ يعني أن الفرع يعطي النسخة بيده */
+  APP_URL: z.url({ protocol: /^https$/ }).optional(),
   /** نسخة التدريب: لا تعمل إلا على قاعدة تدريب، ورسائلها تظهر على الشاشة ولا تُرسل */
   TRAINING: z.stringbool().default(false),
   /** عنوان الوكيل العكسي وحده. فارغ يعني أن ترويسة X-Forwarded-For تُهمل */

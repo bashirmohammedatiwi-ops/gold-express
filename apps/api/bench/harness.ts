@@ -30,6 +30,8 @@ await owner.connect();
 export const db = new Db(APP_URL);
 export const app = await buildApp({
   NODE_ENV: "test",
+  APP_OLDEST: 1,
+  APP_NEWEST: 1,
   DATABASE_URL: APP_URL,
   SECRETS_KEYS: [KEY],
   WEB_ORIGIN: ORIGIN,

@@ -6,8 +6,8 @@ import 'training.dart';
 import 'ui/theme.dart';
 
 /// يُسأل السيرفر مرة. وبلا إنترنت يُعاد السؤال حتى يجيب، والتطبيق يعمل قبله
-final _isOtherServerProvider = FutureProvider<bool>(
-  (ref) async => (await ref.watch(apiProvider).get('/health'))['isTraining'] != isTraining,
+final serverProvider = FutureProvider<Json>(
+  (ref) => ref.watch(apiProvider).get('/health'),
   retry: (_, _) => const Duration(seconds: 30),
 );
 
@@ -19,7 +19,8 @@ class SameServer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(_isOtherServerProvider).value != true) return child;
+    final server = ref.watch(serverProvider).value;
+    if (server == null || server['isTraining'] == isTraining) return child;
     return Material(
       color: context.palette.panel,
       child: const SafeArea(

@@ -13,6 +13,7 @@ import { Exporter } from "./exports/exporter.ts";
 import { MemberExporter } from "./exports/member-exporter.ts";
 import { Preparer } from "./exports/preparer.ts";
 import { Renderer } from "./exports/renderer.ts";
+import { appBuilds, refuseOldApp } from "./http/app-build.ts";
 import { handleError } from "./http/error-handler.ts";
 import { type App, createServer, type Module, registerModules } from "./http/module.ts";
 import { Background } from "./lib/background.ts";
@@ -31,6 +32,11 @@ const health = z.object({
   ok: z.literal(true),
   /** تعرف منه الشاشات أي نسخة خلفها */
   isTraining: z.boolean(),
+  apps: z.object({
+    oldest: z.number().int(),
+    newest: z.number().int(),
+    url: z.string().nullable(),
+  }),
   warnings: z.array(z.string()),
 });
 
@@ -90,6 +96,7 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
     reply.status(404).send({ code: "not_found", message: "العنوان غير موجود" }),
   );
 
+  app.addHook("onRequest", refuseOldApp(config));
   // الكوكي وحده لا يكفي للتعديل: نرفض أي طلب قادم من موقع آخر. وتطبيق الهاتف لا يرسل origin
   app.addHook("onRequest", async (request) => {
     if (request.method === "GET" || request.method === "HEAD") return;
@@ -106,6 +113,7 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
     return {
       ok: true as const,
       isTraining,
+      apps: appBuilds(config),
       warnings: months < MONTHS_AHEAD ? ["log_partitions_ending"] : [],
     };
   });

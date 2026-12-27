@@ -68,6 +68,8 @@ export async function createWorld({ modules, messages = "print" }: WorldOptions 
   const photosDir = join(tmpdir(), "dahab-test-photos");
   const config = {
     NODE_ENV: "test" as const,
+    APP_OLDEST: 1,
+    APP_NEWEST: 1,
     DATABASE_URL: APP_URL,
     SECRETS_KEYS: [KEY] as [Buffer],
     WEB_ORIGIN: ORIGIN,

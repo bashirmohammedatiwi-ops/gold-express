@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'same_server.dart';
 import 'training.dart';
 import 'ui/theme.dart';
+import 'up_to_date.dart';
 
 /// غلاف التطبيقين: العربية من اليمين، والنهار والليل كما في الهاتف
 class DahabApp extends StatelessWidget {
@@ -22,6 +23,8 @@ class DahabApp extends StatelessWidget {
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: themeOf(Brightness.light, look),
     darkTheme: themeOf(Brightness.dark, look),
-    builder: (_, child) => SameServer(child: isTraining ? TrainingFrame(child: child!) : child!),
+    builder: (_, child) => SameServer(
+      child: UpToDate(child: isTraining ? TrainingFrame(child: child!) : child!),
+    ),
   );
 }

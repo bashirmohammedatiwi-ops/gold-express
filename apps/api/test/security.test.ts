@@ -308,6 +308,8 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
     await expect(
       buildApp({
         NODE_ENV: "test",
+        APP_OLDEST: 1,
+        APP_NEWEST: 1,
         DATABASE_URL: OWNER_URL,
         SECRETS_KEYS: [Buffer.alloc(32)],
         WEB_ORIGIN: ORIGIN,
