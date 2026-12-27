@@ -23,8 +23,13 @@ test.describe("الإدارة العامة", () => {
 
     await openSection(page, "الفروع");
     await expect(page.locator("tbody tr")).toHaveCount(18);
-    await page.getByRole("button", { name: /^لم تُقفل/ }).click();
-    await expect(page.locator("tbody tr")).toHaveCount(1);
+    // عددها يتبع ساعة التشغيل: قبل السادسة صباحاً يُسأل عن يوم قبل أمس
+    const unclosed = page.getByRole("button", { name: /^لم تُقفل/ });
+    const count = Number((await unclosed.innerText()).replace(/\D/g, ""));
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThan(18);
+    await unclosed.click();
+    await expect(page.locator("tbody tr")).toHaveCount(count);
     await page.getByRole("button", { name: /^الكل/ }).click();
     await shot(page, "branches");
     await page.getByRole("button", { name: "فرع جديد" }).click();
