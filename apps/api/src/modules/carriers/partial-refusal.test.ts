@@ -85,11 +85,15 @@ const moved = async (work: () => Promise<unknown>) => {
   const after = await balances(b);
   return (account: AccountKind) => (after[account] ?? 0) - (before[account] ?? 0);
 };
-async function agree(amount: number): Promise<void> {
+/** back null: يوافق على المبلغ وحده، ولا قطع ترجع */
+async function agree(
+  amount: number,
+  back: object | null = { kind: "partial", pieces: 2, what: "قميص وحذاء" },
+): Promise<void> {
   const path = `/api/shipments/${number}/amounts`;
   await b.must(support, "POST", path, {
     ...{ requestId: randomUUID(), amount, note: null },
-    back: { kind: "partial", pieces: 2, what: "قميص وحذاء" },
+    ...(back ? { back } : { reason: "cannot_pay" }),
   });
   const { items } = await b.must<ShipmentAmounts>(support, "GET", path);
   await owner.must("POST", `amounts/${items[0]?.id}/answer`, { answer: "approve" });
@@ -235,5 +239,33 @@ describe("رفض، ففُتحت قضية بيننا وبين الشركة", () =
     expect(await b.get(number)).toMatchObject({ status: "delivered", codAmount: 30_000 });
     expect((await b.get(`${number}-R1`)).direction).toBe("return");
     expect(await file()).toMatchObject({ outcome: "solved" });
+  });
+
+  test("وافق على المبلغ وحده بلا قطع: لا يقررها أحد بعده، وتُسجل كلها بما وافق عليه", async () => {
+    const caseId = await refused();
+    await agree(30_000, null);
+    for (const verdict of ["carrier_bears", "company_bears"]) {
+      const answer = await decide(b.cookies.admin, caseId, verdict);
+      expect(answer.json().code).toBe("merchant_agreed");
+    }
+    expect((await tell("delivered", { amount: 30_000 })).statusCode).toBe(200);
+    expect(await file()).toMatchObject({ outcome: "solved" });
+    expect((await file()).events.at(-1)?.note).toContain("بموافقة التاجر");
+  });
+
+  test("«سُلّمت كلها»: لا ينهيها موظف بقوله، ونظام الشركة إذا أقرّ بالمبلغ كله ينهيها", async () => {
+    await refused();
+    expect((await tell("delivered", { amount: 50_000 })).json().code).toBe("part_waits");
+    expect(await file()).toMatchObject({ closedAt: null });
+    await hear({ status: "delivered", cod_amount: 50_000 });
+    expect(await file()).toMatchObject({ outcome: "solved" });
+    expect((await file()).events.at(-1)?.note).toContain("قالت الشركة");
+    expect(await b.get(number)).toMatchObject({ status: "delivered", codAmount: 50_000 });
+  });
+
+  test("لا تُعلن مفقودة وقسمها ينتظر، وإلا بقيت قضيتها بلا قرار", async () => {
+    await refused();
+    const lost = await b.act(b.cookies.manager, number, "declare_lost", { note: "ضاعت عندهم" });
+    expect(lost.json().code).toBe("part_waits");
   });
 });

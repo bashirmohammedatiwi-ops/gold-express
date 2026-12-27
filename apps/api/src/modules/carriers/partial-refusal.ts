@@ -23,6 +23,13 @@ export type PartVerdict = "carrier_bears" | "company_bears" | "not_delivered";
 export const isPartVerdict = (decision: string): decision is PartVerdict =>
   decision === "carrier_bears" || decision === "company_bears" || decision === "not_delivered";
 
+/** مبلغها تغيّر بعد فتح قضيتها: وافق التاجر على أقل منه، بقطع ترجع أو بلا قطع */
+const hasAgreed = (
+  { codAmount }: ShipmentRow,
+  { value }: CaseRow,
+  { refusedCash }: ParcelRow,
+): boolean => codAmount !== (value ?? 0) + (refusedCash ?? 0);
+
 const openPartCase = async (tx: Tx, shipmentId: number): Promise<CaseRow | null> =>
   (await openCasesOf(tx, shipmentId, ["carrier_partial"]))[0] ?? null;
 
@@ -51,6 +58,7 @@ const MOVES_IT: readonly ShipmentHappening["type"][] = [
   "set_date",
   "start_visit",
   "report_missing",
+  "declare_lost",
 ];
 export async function assertPartSettled(
   tx: Tx,
@@ -61,19 +69,31 @@ export async function assertPartSettled(
   if (why) throw new AppError(409, "part_waits", why);
 }
 
-/** سأل موظف الشركة فقالت غير ما قالته أولاً. يُكتب ما تغير، وتنتهي المهمة. القضية لا ينهيها إلا قرارها */
+/**
+ * سأل موظف الشركة فقالت غير ما قالته أولاً. يُكتب ما تغير، وتنتهي المهمة. القضية لا ينهيها موظف
+ * بقوله «سُلّمت كلها»: قرارها للإدارة، إلا إذا وافق التاجر على ما قُبض.
+ */
 export async function correctPart(
   tx: Tx,
   actor: Actor,
   shipmentId: number,
   { meaning, note }: { meaning: CarrierMeaning; note: string | null },
 ): Promise<void> {
-  if (meaning === "partial" || meaning === "delivered") return;
+  if (meaning === "partial") return;
+  if (meaning === "delivered") return assertNotInCase(tx, shipmentId);
   if (!(await isAskingMerchant(tx, shipmentId))) return;
   if (!note) {
     throw invalidField("note", "قالت من قبل إنها سلّمت قسماً منها. اكتب ما تغير ومن قاله");
   }
   await closeFollowUp(tx, shipmentId, "stopped", actor.id, ["carrier_partial"]);
+}
+
+async function assertNotInCase(tx: Tx, shipmentId: number): Promise<void> {
+  const open = await openPartCase(tx, shipmentId);
+  if (!open) return;
+  const row = await holdShipment(tx, shipmentId);
+  if (hasAgreed(row, open, await heldParcel(tx, row))) return;
+  throw new AppError(409, "part_waits", (await whyPartWaits(tx, shipmentId)) ?? "");
 }
 
 /** رفض التاجر المبلغ الأقل: تنتهي مهمة المتابعة بقضية عند الإدارة العامة */
@@ -90,7 +110,7 @@ export async function openPartRefusal(
   if (cash >= row.codAmount) {
     throw invalidField("cash", `أقل من مبلغها ${formatMoney(row.codAmount)}`);
   }
-  await assertNotAgreed(tx, row.id);
+  if (await agreedBack(tx, row.id)) throw merchantAgreed();
   const { name } = await carrierOf(tx, parcel.carrierId);
   await saveParcel(tx, parcel.id, { refusedCash: cash });
   await openCase(tx, {
@@ -121,11 +141,11 @@ export async function decidePart(
   const parcel = await heldParcel(tx, row);
   const said = parcel.refusedCash;
   if (said === null) throw new Error(`${row.number} has no refused amount`);
+  if (verdict !== "not_delivered" && hasAgreed(row, file, parcel)) throw merchantAgreed();
   // تُغلق قبل أن تتحرك الشحنة، وإلا منعتها
   const outcome = verdict === "not_delivered" ? "not_proven" : verdict;
   await closeCase(tx, file, { outcome, actor, note });
   if (verdict === "not_delivered") return void (await saveParcel(tx, parcel.id, NOT_REFUSED));
-  await assertNotAgreed(tx, row.id);
   const signer = { id: actor.id, fullName: actor.fullName };
   const after = await operations.carrierSaid(
     ...[tx, signer, row],
@@ -140,7 +160,7 @@ export async function decidePart(
 }
 const NOT_REFUSED = { refusedCash: null } as const;
 
-/** وافق التاجر بعد أن رفض، أو قالت الشركة سُلّمت كلها: لا فرق يُقرر */
+/** وافق التاجر بعد أن رفض، أو قالت الشركة إنها قبضت مبلغها كله: لا فرق يُقرر */
 export async function endPartRefusal(
   tx: Tx,
   { after, actor }: ShipmentHappening,
@@ -148,8 +168,11 @@ export async function endPartRefusal(
 ): Promise<void> {
   const open = await openPartCase(tx, after.id);
   if (!open) return;
+  const cash = formatMoney(after.codAmount);
+  const note = hasAgreed(after, open, parcel)
+    ? `سُلّمت بمبلغ ${cash} بموافقة التاجر`
+    : `قالت الشركة إنها سلّمتها كلها وقبضت ${cash}`;
   await saveParcel(tx, parcel.id, NOT_REFUSED);
-  const note = `سُلّمت بمبلغ ${formatMoney(after.codAmount)} بموافقة التاجر`;
   await closeCase(tx, open, { outcome: "solved", actor, note });
 }
 
@@ -165,14 +188,12 @@ export const isDecidedPart = (
     meaning === "returned" ||
     (meaning === "partial" && (amount === null || amount === refusedCash)));
 
-async function assertNotAgreed(tx: Tx, shipmentId: number): Promise<void> {
-  if (!(await agreedBack(tx, shipmentId))) return;
-  throw new AppError(
+const merchantAgreed = () =>
+  new AppError(
     409,
     "merchant_agreed",
-    "وافق التاجر على المبلغ الأقل. سجّلوا «سُلّم قسم منها» في ملف الشركة",
+    "وافق التاجر على المبلغ الأقل. سجّلوا في ملف الشركة ما سُلّم: قسم منها أو كلها",
   );
-}
 
 async function heldParcel(tx: Tx, { id, status }: ShipmentRow): Promise<ParcelRow> {
   const parcel = await parcelOf(tx, id);
