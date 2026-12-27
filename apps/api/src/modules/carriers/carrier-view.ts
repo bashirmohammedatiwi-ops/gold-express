@@ -59,30 +59,43 @@ export async function rowsOf(
   actor: Actor,
   records: CarrierRecord[],
 ): Promise<CarrierRow[]> {
+  const accounts = await accountsOf(tx, actor, records);
+  return accounts.map(({ row }) => row);
+}
+
+interface Account {
+  row: CarrierRow;
+  money: CarrierMoney;
+  onTheWay: number;
+}
+
+async function accountsOf(tx: Tx, actor: Actor, records: CarrierRecord[]): Promise<Account[]> {
   const ids = records.map(({ merchantId }) => merchantId);
   const counts = await countsOf(tx, ids);
-  const money = await moneyOf(tx, ids);
-  const onTheWay = await onTheWayOf(tx, ids);
+  const allMoney = await moneyOf(tx, ids);
+  const allOnTheWay = await onTheWayOf(tx, ids);
   const isOffice = seesMoney(actor);
   return records.map((carrier) => {
     const id = carrier.merchantId;
-    const account = money.get(id) as CarrierMoney;
-    const exposure = carrierExposure(account.theyOwe + account.disputed, onTheWay.get(id) ?? 0);
-    return {
+    const money = allMoney.get(id) as CarrierMoney;
+    const onTheWay = allOnTheWay.get(id) ?? 0;
+    const exposure = carrierExposure(money.theyOwe + money.disputed, onTheWay);
+    const row: CarrierRow = {
       ...{ id, name: carrier.name, link: carrier.link, linkError: carrier.linkError },
       ...counts(id),
       state: stateOf(carrier, exposure),
-      net: isOffice ? carrierNet(account) : null,
+      net: isOffice ? carrierNet(money) : null,
       exposure: isOffice ? exposure : null,
       debtCeiling: isOffice ? carrier.debtCeiling : null,
     };
+    return { row, money, onTheWay };
   });
 }
 
 export async function fileOf(tx: Tx, actor: Actor, id: number): Promise<CarrierFile> {
   const carrier = await carrierOf(tx, id);
-  const [row] = await rowsOf(tx, actor, [carrier]);
-  if (!row) throw new Error(`carrier ${id} has no row`);
+  const [mine] = await accountsOf(tx, actor, [carrier]);
+  if (!mine) throw new Error(`carrier ${id} has no row`);
   const isOffice = seesMoney(actor);
   const [account] = await elevated(tx, () =>
     tx
@@ -97,7 +110,7 @@ export async function fileOf(tx: Tx, actor: Actor, id: number): Promise<CarrierF
     .orderBy(desc(carrierChecks.day))
     .limit(1);
   return {
-    ...row,
+    ...mine.row,
     phone: account?.phone ?? "",
     branchName: account?.branchName ?? "",
     system: carrier.system,
@@ -109,8 +122,8 @@ export async function fileOf(tx: Tx, actor: Actor, id: number): Promise<CarrierF
     needs: await needsOf(tx, carrier),
     prices: isOffice ? await pricesOf(tx, id) : [],
     refusedUpdates: await countRefused(tx, id),
-    money: isOffice ? ((await moneyOf(tx, [id])).get(id) ?? null) : null,
-    onTheWay: isOffice ? ((await onTheWayOf(tx, [id])).get(id) ?? 0) : null,
+    money: isOffice ? mine.money : null,
+    onTheWay: isOffice ? mine.onTheWay : null,
     performance: await performanceOf(tx, id),
     check: check
       ? { day: check.day, matched: check.matched, differences: check.differences }

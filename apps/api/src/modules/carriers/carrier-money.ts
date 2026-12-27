@@ -9,12 +9,11 @@ import {
 import { and, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { carrierLines, carrierParcels, merchantDues, shipments } from "../../db/schema/index.ts";
+import { carrierLines, merchantDues } from "../../db/schema/index.ts";
 import type { Signer } from "../../lib/actor.ts";
-import { postEntry } from "../../lib/ledger.ts";
+import { balance, postEntry } from "../../lib/ledger.ts";
 import { IS_READY, UNPAID } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
-import { IS_WITH_CARRIER } from "./carrier-file.ts";
 
 export type LineRow = typeof carrierLines.$inferSelect;
 export const IS_UNSETTLED = and(isNull(carrierLines.settlementId), isNull(carrierLines.voidAt));
@@ -72,24 +71,20 @@ export async function moneyOf(tx: Tx, ids: number[]): Promise<Map<number, Carrie
   );
 }
 
+/** في قوائمها وبعهدتها. من دالة في القاعدة، لأن سياسات الشحنات تمنع القراءة من الفهرس وحده */
 export async function onTheWayOf(tx: Tx, ids: number[]): Promise<Map<number, number>> {
   if (ids.length === 0) return new Map();
-  const rows = await elevated(tx, () =>
-    tx
-      .select({ id: carrierParcels.carrierId, amount: total(shipments.codAmount) })
-      .from(carrierParcels)
-      .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
-      .where(and(inArray(carrierParcels.carrierId, ids), IS_WITH_CARRIER))
-      .groupBy(carrierParcels.carrierId),
+  const { rows } = await tx.execute<{ id: number; amount: string }>(
+    sql`select id, amount from carriers_on_the_way(${sql.param(ids)}::int[])`,
   );
-  return new Map(rows.map(({ id, amount }) => [id, amount]));
+  return new Map(rows.map(({ id, amount }) => [id, Number(amount)]));
 }
 
-/** كم بلغت من حدها. المختلف عليه دين حتى يُحسم */
+/** كم بلغت من حدها. رصيدها في الدفتر هو مجموع ما لم يُسوَّ، والمختلف عليه منه حتى يُحسم */
 export async function exposureOf(tx: Tx, id: number): Promise<number> {
-  const money = (await moneyOf(tx, [id])).get(id);
+  const owed = await elevated(tx, () => balance(tx, "carrier_due", { merchantId: id }));
   const onTheWay = (await onTheWayOf(tx, [id])).get(id) ?? 0;
-  return carrierExposure((money?.theyOwe ?? 0) + (money?.disputed ?? 0), onTheWay);
+  return carrierExposure(owed, onTheWay);
 }
 
 interface NewLine {

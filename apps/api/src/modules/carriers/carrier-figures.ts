@@ -1,15 +1,14 @@
 /** أرقام الشركة في القائمة وفي ملفها: ما بعهدتها، وما سكتت عنه، وأداؤها */
-import { CARRIER_SILENT_HOURS, type CarrierPerformance } from "@dahab/shared";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { addDays, CARRIER_SILENT_HOURS, type CarrierPerformance, isoDayOf } from "@dahab/shared";
+import { and, eq, gte, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
+  carrierDays,
   carrierLines,
   carrierParcels,
   carrierSettlements,
   carrierUpdates,
-  shipments,
 } from "../../db/schema/index.ts";
-import { IS_DELIVERED } from "../../lib/scope.ts";
 
 export const IS_SILENT = sql`${carrierParcels.heardAt}
   < now() - make_interval(hours => ${sql.raw(String(CARRIER_SILENT_HOURS))})`;
@@ -75,44 +74,36 @@ export async function countsOf(tx: Tx, ids: number[]): Promise<(id: number) => C
   };
 }
 
-const hoursBetween = (from: ReturnType<typeof sql>, to: ReturnType<typeof sql>) =>
-  sql<number | null>`round(avg(extract(epoch from ${to} - ${from}) / 3600))::int`;
-const MONTH = sql`now() - interval '30 days'`;
+const PERFORMANCE_DAYS = 30;
+const averageHours = (hours: SQL, count: SQL) =>
+  sql<number | null>`round(sum(${hours})::numeric / nullif(sum(${count}), 0))::int`;
 
+/** من مجاميع أيامها، فلا يطول فتح ملفها مع تاريخها. قد تتأخر ساعة عما حدث الآن */
 export async function performanceOf(tx: Tx, id: number): Promise<CarrierPerformance> {
   return elevated(tx, async () => {
+    const from = addDays(isoDayOf(new Date()), -PERFORMANCE_DAYS);
     const work = onlyRow(
       await tx
         .select({
-          finished: sql<number>`count(*)::int`,
-          delivered: sql<number>`count(*) filter (where ${IS_DELIVERED})::int`,
-          deliverHours: hoursBetween(
-            sql`${carrierParcels.confirmedAt}`,
-            sql`case when ${IS_DELIVERED} then ${carrierParcels.endedAt} end`,
+          finished: sql<number>`coalesce(sum(${carrierDays.finished}), 0)::int`,
+          delivered: sql<number>`coalesce(sum(${carrierDays.delivered}), 0)::int`,
+          deliverHours: averageHours(
+            sql`${carrierDays.deliverHours}`,
+            sql`${carrierDays.delivered}`,
           ),
         })
-        .from(carrierParcels)
-        .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
-        .where(
-          and(
-            eq(carrierParcels.carrierId, id),
-            eq(carrierParcels.status, "ended"),
-            sql`${carrierParcels.endedAt} > ${MONTH}`,
-          ),
-        ),
+        .from(carrierDays)
+        .where(and(eq(carrierDays.carrierId, id), gte(carrierDays.day, from))),
     );
+    const { deliveries, waitedHours } = carrierSettlements;
     const pay = onlyRow(
       await tx
-        .select({
-          payHours: hoursBetween(sql`${carrierLines.at}`, sql`${carrierSettlements.at}`),
-        })
-        .from(carrierLines)
-        .innerJoin(carrierSettlements, eq(carrierSettlements.id, carrierLines.settlementId))
+        .select({ payHours: averageHours(sql`${deliveries} * ${waitedHours}`, sql`${deliveries}`) })
+        .from(carrierSettlements)
         .where(
           and(
-            eq(carrierLines.carrierId, id),
-            eq(carrierLines.kind, "delivery"),
-            sql`${carrierSettlements.at} > ${MONTH}`,
+            eq(carrierSettlements.carrierId, id),
+            gte(sql`${carrierSettlements.at}`, sql`${from}::date`),
           ),
         ),
     );

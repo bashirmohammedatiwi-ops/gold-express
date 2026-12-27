@@ -211,6 +211,10 @@ export const shipments = pgTable(
     // البحث باسم التاجر في فرع الوجهة
     index("shipments_destination_merchant_idx").on(t.destinationBranchId, t.merchantId, t.id),
     index("shipments_holder_idx").on(t.holderUserId).where(sql`${t.holderUserId} is not null`),
+    /** مجموع ما عند كل شركة توصيل من الفهرس وحده */
+    index("shipments_with_carrier_idx")
+      .on(t.carrierId, t.codAmount)
+      .where(sql`${t.holderType} = 'carrier'`),
     index("shipments_trip_idx").on(t.tripId).where(sql`${t.tripId} is not null`),
     index("shipments_bag_idx").on(t.bagId).where(sql`${t.bagId} is not null`),
     index("shipments_planned_idx")

@@ -22,6 +22,7 @@ import { type App, created, done, type Module, ok } from "../../http/module.ts";
 import { MerchantsService } from "../merchants/merchants.service.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { CarrierAccountService } from "./carrier-account.service.ts";
+import { countCarrierDays } from "./carrier-days.ts";
 import { NewsReader } from "./carrier-news.ts";
 import { CarrierParcelsService } from "./carrier-parcels.service.ts";
 import { SEES, SEES_ACCOUNT } from "./carrier-rights.ts";
@@ -68,6 +69,10 @@ export const carriersModule: Module = {
     background.add({
       ...{ name: "carrier_night", everyMs: 60 * MINUTE },
       run: () => checkCarriersNightly(db, link),
+    });
+    background.add({
+      ...{ name: "carrier_days", everyMs: 60 * MINUTE },
+      run: () => countCarrierDays(db),
     });
     agreementRoutes(app, services);
     workRoutes(app, services);

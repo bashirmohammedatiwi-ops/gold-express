@@ -78,6 +78,7 @@ test("ملف الشحنة يقول عند أي شركة هي، وأداء الش
     ...{ requestId: crypto.randomUUID(), number, meaning: "delivered", reason: null },
     ...{ postponedTo: null, amount: seen.codAmount, note: null },
   });
+  await b.app.background.runNow("carrier_days");
   const { performance } = await b.must<CarrierFile>(
     b.cookies.admin,
     "GET",

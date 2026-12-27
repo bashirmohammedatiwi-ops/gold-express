@@ -1,25 +1,27 @@
 /** أي شحنات المخزن تذهب إلى هذه الشركة، وما الذي يمنع شحنة عنها */
 import {
+  addDays,
   bestCarrier,
   type CarrierOffer,
   type CarrierShelfParcel,
   type Governorate,
   isoDayOf,
 } from "@dahab/shared";
-import { and, asc, eq, inArray, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import {
   areas,
+  carrierDays,
   carrierParcels,
   carrierPrices,
   carriers,
   shipments,
 } from "../../db/schema/index.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { CARRIER_HISTORY_DAYS } from "./carrier-days.ts";
 
 /** ما يعرضه المخزن من كل صنف. الباقي يُعدّ ولا يُكتب */
 const SHOWN = 60;
-const HISTORY_DAYS = 90;
 
 /** نجاح كل شركة في كل محافظة، مما انتهى عندها في ثلاثة أشهر */
 async function offersIn(tx: Tx): Promise<(CarrierOffer & { governorate: Governorate })[]> {
@@ -37,20 +39,14 @@ async function offersIn(tx: Tx): Promise<(CarrierOffer & { governorate: Governor
       );
     const done = await tx
       .select({
-        carrierId: carrierParcels.carrierId,
-        governorate: shipments.governorate,
-        finished: sql<number>`count(*)::int`,
-        delivered: sql<number>`count(*) filter (where ${shipments.status} = 'delivered')::int`,
+        carrierId: carrierDays.carrierId,
+        governorate: carrierDays.governorate,
+        finished: sql<number>`sum(${carrierDays.finished})::int`,
+        delivered: sql<number>`sum(${carrierDays.delivered})::int`,
       })
-      .from(carrierParcels)
-      .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
-      .where(
-        and(
-          eq(carrierParcels.status, "ended"),
-          sql`${carrierParcels.endedAt} > now() - make_interval(days => ${HISTORY_DAYS})`,
-        ),
-      )
-      .groupBy(carrierParcels.carrierId, shipments.governorate);
+      .from(carrierDays)
+      .where(gte(carrierDays.day, addDays(isoDayOf(new Date()), -CARRIER_HISTORY_DAYS)))
+      .groupBy(carrierDays.carrierId, carrierDays.governorate);
     return prices.map((price) => {
       const past = done.find(
         (one) => one.carrierId === price.carrierId && one.governorate === price.governorate,

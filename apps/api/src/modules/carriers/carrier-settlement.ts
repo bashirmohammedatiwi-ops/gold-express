@@ -32,13 +32,26 @@ interface Settling {
   settlement: SettlementRow;
 }
 
-export const settlementView = ({ at, carrierId: _, byId: __, ...rest }: SettlementRow) => ({
-  ...rest,
-  at: at.toISOString(),
+export const settlementView = (row: SettlementRow): CarrierSettlement => ({
+  ...{ id: row.id, at: row.at.toISOString(), byName: row.byName },
+  ...{ theyOwe: row.theyOwe, weOwe: row.weOwe },
+  ...{ way: row.way, reference: row.reference, payoutId: row.payoutId },
 });
 
 const sumOf = (rows: readonly { amount: number }[]) =>
   rows.reduce((sum, { amount }) => sum + amount, 0);
+
+/** كم انتظر مال ما سلّمته حتى سوّته */
+function waitOf(lines: readonly LineRow[]) {
+  const waits = lines
+    .filter(({ kind }) => kind === "delivery")
+    .map(({ at }) => Date.now() - at.getTime());
+  const total = waits.reduce((sum, wait) => sum + wait, 0);
+  return {
+    deliveries: waits.length,
+    waitedHours: Math.round(total / Math.max(1, waits.length) / 3_600_000),
+  };
+}
 
 async function openAccount(tx: Tx, carrierId: number): Promise<OpenAccount> {
   return elevated(tx, async () => {
@@ -202,7 +215,7 @@ export async function settleCarrier(
         .values({
           ...{ carrierId, theyOwe: open.theyOwe, weOwe: open.weOwe },
           ...(net > 0 && { way: input.way, reference: input.reference }),
-          ...{ byId: actor.id, byName: actor.fullName },
+          ...{ byId: actor.id, byName: actor.fullName, ...waitOf(open.lines) },
         })
         .returning(),
     ),

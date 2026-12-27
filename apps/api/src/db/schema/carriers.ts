@@ -180,7 +180,13 @@ export const carrierParcels = pgTable(
     index("carrier_parcels_open_idx")
       .on(t.carrierId, t.branchId, t.id)
       .where(sql`${t.status} in ('listed', 'given', 'held')`),
-    index("carrier_parcels_sending_idx").on(t.nextTryAt).where(sql`${t.nextTryAt} is not null`),
+    /** ما في طريقه إليها ولم يصر بعهدتها، لحد دينها */
+    index("carrier_parcels_waiting_idx")
+      .on(t.carrierId, t.shipmentId)
+      .where(sql`${t.status} in ('listed', 'given')`),
+    index("carrier_parcels_sending_idx")
+      .on(t.carrierId, t.nextTryAt)
+      .where(sql`${t.nextTryAt} is not null`),
     index("carrier_parcels_silent_idx").on(t.heardAt).where(sql`${t.status} = 'held'`),
     index("carrier_parcels_ended_idx").on(t.carrierId, t.endedAt).where(sql`${t.status} = 'ended'`),
   ],
@@ -215,6 +221,7 @@ export const carrierUpdates = pgTable(
   (t) => [
     uniqueIndex("carrier_updates_once").on(t.carrierId, t.externalId),
     index("carrier_updates_parcel_idx").on(t.parcelId, t.id),
+    index("carrier_updates_early_idx").on(t.parcelId).where(sql`${t.status} = 'early'`),
     index("carrier_updates_waiting_idx")
       .on(t.carrierId, t.code, t.id)
       .where(sql`${t.status} in ('unknown', 'refused') and ${t.seenAt} is null`),
@@ -238,6 +245,9 @@ export const carrierSettlements = pgTable(
       .notNull()
       .references(() => users.id),
     byName: text("by_name").notNull(),
+    /** كم تسليماً سوّته، ومتوسط ما انتظرته ساعات. لأدائها بلا قراءة أسطرها */
+    deliveries: integer("deliveries").notNull().default(0),
+    waitedHours: integer("waited_hours").notNull().default(0),
   },
   (t) => [index("carrier_settlements_carrier_idx").on(t.carrierId, t.id)],
 );
@@ -276,6 +286,21 @@ export const carrierLines = pgTable(
     index("carrier_lines_shipment_idx").on(t.shipmentId),
     index("carrier_lines_settlement_idx").on(t.settlementId),
   ],
+);
+
+/** ما انتهى عندها كل يوم في كل محافظة. تملؤه مهمة كل ساعة، فلا يُقرأ تاريخها كله مع كل فتح */
+export const carrierDays = pgTable(
+  "carrier_days",
+  {
+    carrierId: carrierId(),
+    day: date("day").notNull(),
+    governorate: text("governorate", { enum: GOVERNORATE_CODES }).notNull(),
+    finished: integer("finished").notNull(),
+    delivered: integer("delivered").notNull(),
+    /** مجموع ما مضى من استلامها إلى تسليمها */
+    deliverHours: integer("deliver_hours").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.carrierId, t.day, t.governorate] })],
 );
 
 /** مقارنة كل ليلة مع نظامها: ما اختلف وحده */
