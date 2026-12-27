@@ -28,6 +28,7 @@ const TABLES: Record<string, string> = {
   changes: "shipment_changes",
   charges: "charges",
   compensations: "compensations",
+  "company-goods": "company_goods",
   "courier-leaves": "courier_leaves",
   "courier-reports": "courier_reports",
   unplaced: "unplaced_results",
