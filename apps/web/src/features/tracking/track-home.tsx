@@ -95,12 +95,12 @@ function Parcel({ shipment }: { shipment: Tracking }) {
           {steps && <StepsLine label="أين وصل" steps={steps} isDone={deliveredAt !== null} />}
           {courier && (
             <div className="@container">
-              <div className="flex items-center gap-3">
-                {/* بخط كبير على هاتف صغير يبقى مكان الاسم وزر الاتصال */}
-                <span className="hidden size-13 shrink-0 @min-[14rem]:grid place-items-center rounded-2xl bg-brand-tint text-link">
+              <div className="flex items-center gap-3 @max-[13em]:flex-wrap">
+                {/* بخط كبير على هاتف صغير: الاسم وحده، وزر الاتصال سطر تحته */}
+                <span className="hidden size-13 shrink-0 @min-[13em]:grid place-items-center rounded-2xl bg-brand-tint text-link">
                   <Bike aria-hidden className="size-7" />
                 </span>
-                <p className="min-w-0 flex-1">
+                <p className="min-w-0 flex-1 @max-[13em]:basis-full">
                   <b className="block text-lg leading-snug wrap-anywhere">{courier.name}</b>
                   <span className="block text-xs text-muted">مندوبك، ورقمه يظهر اليوم فقط</span>
                 </p>

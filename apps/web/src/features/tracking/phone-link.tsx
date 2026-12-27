@@ -17,7 +17,7 @@ export function PhoneLink({
       aria-label={isIcon ? children : undefined}
       className={clsx(
         "inline-flex shrink-0 items-center justify-center gap-2 rounded-control bg-brand font-bold text-white hover:brightness-90",
-        isIcon ? "size-14" : "h-12 px-4",
+        isIcon ? "h-14 w-14 @max-[13em]:w-full" : "h-12 px-4",
       )}
     >
       <Phone aria-hidden className={isIcon ? "size-6" : "size-5"} />
