@@ -55,10 +55,20 @@ async function countsReady(packer: Phone): Promise<void> {
   await packer.shot("count-ready");
   await packer.choosesPhoto(/^صوّر طرد/, "box.jpg");
   await packer.sees("حُفظت الصورة");
+  await expect(packer.page.locator("span", { hasText: "حُفظت الصورة" })).toBeHidden();
+  await expect(packer.page.getByRole("img", { name: /^صورة طرد/ })).toBeVisible();
+  await packer.shot("count-photo");
+  await packer.seesLabel("999999");
+  await packer.sees("ليس من الطرود التي تعدّها الآن");
+  await packer.shot("count-unknown");
+  // الملصق نفسه لا يُقرأ وهو أمامها. يبتعد ثم يعود
+  await packer.seesLabel(first?.number ?? "");
+  await packer.sees(/^مسحته من قبل/);
+  await packer.shot("count-again");
   await packer.seesLabel(second?.number ?? "");
   await packer.sees("عددتها كلها، ولا ينقصك شيء.");
   await packer.shot("count-ready-done");
-  await packer.tap("تم");
+  await packer.tap("اطلب المندوب");
 }
 
 test("صاحب الحساب يمسح طرداً فتُفتح شحنته، ويصوّره", async ({ browser }) => {
@@ -70,12 +80,30 @@ test("صاحب الحساب يمسح طرداً فتُفتح شحنته، ويص
   const ready = items.find(({ title }) => title === "جاهزة للاستلام");
   await owner.tap("امسح شحنة");
   await owner.sees(/وجّه الكاميرا/);
+  await expect(owner.page.locator("video")).toBeInViewport({ ratio: 0.5 });
   await owner.shot("scan-find");
   await owner.seesLabel(ready?.number ?? "");
   await owner.sees("صورة الطرد");
   await owner.choosesPhoto("صوّر الطرد", "box.jpg");
   await owner.sees("صورته قبل التسليم لنا");
+  await expect(owner.page.locator("span", { hasText: "حُفظت الصورة" })).toBeHidden();
   await owner.shot("parcel-photo");
+});
+
+test("من منع الكاميرا يعرف السبب، ويكتب الرقم بيده", async ({ browser }) => {
+  const owner = await Phone.signedIn(browser, OWNER);
+  await owner.page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      throw new DOMException("denied", "NotAllowedError");
+    };
+  });
+  await owner.tap("شحناتي");
+  await owner.tap("امسح شحنة");
+  await owner.sees(/الكاميرا ممنوعة على هذا التطبيق/);
+  await expect(owner.page.getByRole("button", { name: "اسمح بالكاميرا" })).toBeVisible();
+  await owner.shot("scan-denied");
+  await owner.tap("الملصق لا يُقرأ؟ اكتب رقمه");
+  await expect(owner.page.getByLabel("رقم الشحنة")).toBeVisible();
 });
 
 test("مدير المتجر يجد طلب المندوب في الرئيسية، والسندات في حسابه", async ({ browser }) => {

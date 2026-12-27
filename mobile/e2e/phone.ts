@@ -191,9 +191,12 @@ export class Phone {
       const label = new Image();
       setInterval(() => {
         if (!pen) return;
-        pen.fillStyle = "white";
+        pen.fillStyle = "#b98d5c";
         pen.fillRect(0, 0, canvas.width, canvas.height);
-        if (label.src) pen.drawImage(label, 240, 260, 800, 200);
+        if (!label.src) return;
+        pen.fillStyle = "white";
+        pen.fillRect(180, 200, 920, 320);
+        pen.drawImage(label, 240, 260, 800, 200);
       }, 100);
       Object.assign(window, {
         showLabel: (svg: string) => {

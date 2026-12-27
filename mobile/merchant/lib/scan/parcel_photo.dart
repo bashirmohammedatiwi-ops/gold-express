@@ -44,6 +44,9 @@ class _TakeParcelPhotoState extends ConsumerState<TakeParcelPhoto> with Submitti
   /// التُقطت ولم تصل بعد، ومعها شحنتها: قد يمسح غيرها قبل أن يعيد الإرسال
   ({String number, TakenPhoto photo})? _waiting;
 
+  /// ما وصل من طرد لا صفحة له هنا يعرضها، ليعرف من صوّره أنها عنده
+  ({String number, TakenPhoto photo})? _saved;
+
   @override
   void didUpdateWidget(TakeParcelPhoto old) {
     super.didUpdateWidget(old);
@@ -72,6 +75,7 @@ class _TakeParcelPhotoState extends ConsumerState<TakeParcelPhoto> with Submitti
     // ما رفضه السيرفر لا يُعاد. ينتظر ما لم يصله وحده
     if (isDone || failure?.status != 0) _waiting = null;
     if (!mounted || !isDone) return;
+    setState(() => _saved = taken);
     ref.invalidate(shipmentProvider(taken.number));
     showToast(context, 'حُفظت الصورة');
   }
@@ -81,6 +85,11 @@ class _TakeParcelPhotoState extends ConsumerState<TakeParcelPhoto> with Submitti
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 10,
     children: [
+      if (_saved case final saved? when widget.name != null && saved.number == widget.number)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: PhotoTile(AsyncData(saved.photo.bytes), label: 'صورة طرد ${widget.name}'),
+        ),
       ?failureNotice,
       if (failure case ApiFailure(:final fields) when fields.isNotEmpty)
         Notice(fields.values.first, tone: Tone.bad),
@@ -89,6 +98,7 @@ class _TakeParcelPhotoState extends ConsumerState<TakeParcelPhoto> with Submitti
       else
         AppButton(
           switch (widget.name) {
+            final name? when _saved?.number == widget.number => 'صورة ثانية لطرد $name',
             final name? => 'صوّر طرد $name',
             null => widget.isFirst ? 'صوّر الطرد' : 'أضف صورة',
           },

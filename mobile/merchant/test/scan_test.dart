@@ -100,23 +100,24 @@ void main() {
     await tap(tester, 'عدّها بالكاميرا');
     expect(server.queries['GET /ready-parcels'], {'storeId': '1'});
     expect(find.text('من 2'), findsOneWidget);
-    expect(find.text('تم'), findsNothing);
+    expect(find.text('اطلب المندوب'), findsNothing);
 
     await read(tester, server, '٢');
-    expect(find.text('سجى عادل، وقطعه 3. تأكد أنها كلها أمامك.'), findsOneWidget);
+    expect(find.text('مُسح: سجى عادل. قطعه 3، تأكد أنها كلها أمامك.'), findsOneWidget);
     await tap(tester, 'لم تُمسح (1)');
     expect(find.text('نور كاظم'), findsOneWidget);
     server.camera.add(photo());
     await tap(tester, 'صوّر طرد سجى عادل');
     expect(server.lastTo('POST /shipments/2/photos')['bytes'], pixel);
     expect(server.queries['POST /shipments/2/photos'], {'takenAt': '2026-12-27T09:00:00.000Z'});
+    expect(find.bySemanticsLabel('صورة طرد سجى عادل'), findsOneWidget);
 
     await read(tester, server, '404');
     expect(find.text('ليس من الطرود التي تعدّها الآن'), findsOneWidget);
     await read(tester, server, 'inv 7');
     expect(find.text('عددتها كلها، ولا ينقصك شيء.'), findsOneWidget);
     expect(find.text('أمام الكاميرا'), findsNothing);
-    await tap(tester, 'تم');
+    await tap(tester, 'اطلب المندوب');
     expect(find.text('شحنات الليلة'), findsOneWidget);
   });
 
@@ -134,9 +135,9 @@ void main() {
     await tap(tester, 'عدّها بالكاميرا');
     await read(tester, server, '88');
     await tap(tester, 'سجى عادل');
-    expect(find.text('سجى عادل'), findsOneWidget);
+    expect(find.text('مُسح: سجى عادل'), findsOneWidget);
     await read(tester, server, '2');
-    expect(find.text('مسحته قبل قليل'), findsOneWidget);
+    expect(find.text('مسحته من قبل: سجى عادل'), findsOneWidget);
     await read(tester, server, '88');
     expect(find.text('عددتها كلها، ولا ينقصك شيء.'), findsOneWidget);
   });

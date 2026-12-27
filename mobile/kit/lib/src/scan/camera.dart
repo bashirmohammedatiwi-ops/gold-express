@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../ui/button.dart';
 import '../ui/theme.dart';
 
 /// نسخة المتصفح بلا قارئ للخطوط في بعض الهواتف، فيُحمّل من خادمنا عندما تُفتح الكاميرا
@@ -48,17 +50,47 @@ class _CameraState extends State<_Camera> {
     onDetect: (seen) {
       if (seen.barcodes.firstOrNull?.rawValue case final code?) widget.onCode(code);
     },
-    errorBuilder: (context, problem) => ColoredBox(
-      color: context.palette.sand,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            problem.errorCode == MobileScannerErrorCode.permissionDenied
-                ? 'اسمح للتطبيق بالكاميرا من إعدادات هاتفك، ثم افتح هذه الشاشة من جديد.'
-                : 'لم تعمل الكاميرا. أغلق هذه الشاشة وافتحها. إذا تكرر ذلك فاتصل بالفرع.',
-            textAlign: TextAlign.center,
-          ),
+    placeholderBuilder: (_) => const _Frame(),
+    errorBuilder: (context, problem) {
+      final isDenied = problem.errorCode == MobileScannerErrorCode.permissionDenied;
+      return _Frame(
+        text: isDenied
+            ? 'الكاميرا ممنوعة على هذا التطبيق. إذا لم يسألك هاتفك فاسمح بها من إعداداته.'
+            : 'لم تعمل الكاميرا.',
+        action: isDenied ? 'اسمح بالكاميرا' : 'حاول من جديد',
+        onAction: _controller.start,
+      );
+    },
+  );
+}
+
+/// مكان الكاميرا قبل أن تعمل، أو حين لا تعمل: داكن كصورتها، فلا يبدو جزءاً فارغاً من الصفحة
+class _Frame extends StatelessWidget {
+  const _Frame({this.text, this.action = '', this.onAction});
+  final String? text;
+  final String action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.onGold,
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            const Icon(LucideIcons.camera, size: 36, color: Palette.onHeroMuted),
+            if (text case final text?) ...[
+              Text(
+                text,
+                textAlign: TextAlign.center,
+                style: Texts.body.copyWith(color: Palette.onHero),
+              ),
+              AppButton(action, kind: ButtonKind.plain, onPressed: onAction),
+            ],
+          ],
         ),
       ),
     ),

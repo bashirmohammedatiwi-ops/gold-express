@@ -1,37 +1,55 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// يعدّ طروداً أمامه بالكاميرا: ما مسحه، وما بقي باسمه
-class CountParcels extends StatefulWidget {
-  const CountParcels(this.parcels, {super.key, required this.finish, this.beside});
-  final List<OwnParcel> parcels;
+import '../handovers/batch_screen.dart';
 
-  /// أزرار الأسفل، بحسب ما لم يُمسح بعد
-  final List<Widget> Function(List<OwnParcel> left) finish;
+/// يعدّ طروداً أمامه بالكاميرا: ما مسحه، وما بقي باسمه
+class CountScreen extends StatefulWidget {
+  const CountScreen(
+    this.parcels, {
+    super.key,
+    required this.title,
+    required this.onRetry,
+    required this.finish,
+    this.beside,
+  });
+  final AsyncValue<List<OwnParcel>> parcels;
+  final String title;
+  final VoidCallback onRetry;
+
+  /// زر الأسفل، بحسب ما لم يُمسح بعد
+  final Widget? Function(List<OwnParcel> left) finish;
 
   /// ما يُعمل بالطرد الذي مُسح الآن
   final Widget Function(OwnParcel last)? beside;
 
   @override
-  State<CountParcels> createState() => _CountParcelsState();
+  State<CountScreen> createState() => _CountScreenState();
 }
 
-class _CountParcelsState extends State<CountParcels> {
+class _CountScreenState extends State<CountScreen> {
   /// بترتيب مسحها
   final _seen = <String>{};
 
+  List<OwnParcel> get _parcels => widget.parcels.value ?? const [];
+  List<OwnParcel> get _left => _parcels.where((one) => !_seen.contains(one.number)).toList();
+
   Future<String> _read(String written) async {
     final code = normalizeCode(written);
-    final byNumber = widget.parcels.where((one) => one.number == code).toList();
+    final byNumber = _parcels.where((one) => one.number == code).toList();
     final all = byNumber.isNotEmpty
         ? byNumber
-        : widget.parcels.where((one) => one.codes.contains(code)).toList();
+        : _parcels.where((one) => one.codes.contains(code)).toList();
     // وصل واحد لطردين: يبقى السؤال عن الذي لم يُمسح
     final fresh = all.where((one) => !_seen.contains(one.number)).toList();
     if (all.isEmpty) {
       throw const ApiFailure(404, 'unknown_code', 'ليس من الطرود التي تعدّها الآن');
     }
-    if (fresh.isEmpty) throw const ApiFailure(409, 'already_scanned', 'مسحته قبل قليل');
+    if (fresh.isEmpty) {
+      final name = all.first.recipientName ?? all.first.number;
+      throw ApiFailure(409, 'already_scanned', 'مسحته من قبل: $name');
+    }
     if (fresh.length > 1) {
       throw ApiFailure(409, 'choose_parcel', 'هذا الرقم لأكثر من طرد', const {}, [
         for (final one in fresh)
@@ -44,16 +62,32 @@ class _CountParcelsState extends State<CountParcels> {
           ),
       ]);
     }
-    final parcel = fresh.single;
-    setState(() => _seen.add(parcel.number));
-    final name = parcel.recipientName ?? parcel.number;
-    return parcel.pieces > 1 ? '$name، وقطعه ${parcel.pieces}. تأكد أنها كلها أمامك.' : name;
+    final OwnParcel(:number, :recipientName, :pieces) = fresh.single;
+    setState(() => _seen.add(number));
+    final said = 'مُسح: ${recipientName ?? number}';
+    return pieces > 1 ? '$said. قطعه $pieces، تأكد أنها كلها أمامك.' : said;
   }
 
   @override
   Widget build(BuildContext context) {
-    final parcels = widget.parcels;
-    final left = parcels.where((one) => !_seen.contains(one.number)).toList();
+    final left = _left;
+    return AppScreen(
+      title: widget.title,
+      onBack: () => backFromHandovers(context),
+      footer: [if (_parcels.isNotEmpty) ?widget.finish(left)],
+      children: [
+        Loaded(
+          widget.parcels,
+          onRetry: widget.onRetry,
+          builder: (parcels) => parcels.isEmpty
+              ? const AppCard(children: [Text('لا شحنات هنا الآن')])
+              : _counting(parcels, left),
+        ),
+      ],
+    );
+  }
+
+  Widget _counting(List<OwnParcel> parcels, List<OwnParcel> left) {
     final last = parcels.where((one) => one.number == _seen.lastOrNull).firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,7 +104,6 @@ class _CountParcelsState extends State<CountParcels> {
             onRead: _read,
           ),
         if (last != null) ?widget.beside?.call(last),
-        ...widget.finish(left),
         if (left.isNotEmpty && _seen.isNotEmpty)
           Disclosure('لم تُمسح (${left.length})', children: [_Rows(left)]),
       ],

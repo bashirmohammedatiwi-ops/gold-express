@@ -29,29 +29,22 @@ class ReadyCountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ready = _readyParcelsProvider(storeId);
-    return AppScreen(
+    final places = ref.watch(handoverWorkProvider).value?.places ?? const [];
+    final isAsked = places.any((one) => one.storeId == storeId && one.pickup != null);
+    return CountScreen(
+      ref.watch(ready),
       title: 'عدّ الجاهز',
-      onBack: () => backFromHandovers(context),
-      children: [
-        Loaded(
-          ref.watch(ready),
-          onRetry: () => ref.invalidate(ready),
-          builder: (parcels) => parcels.isEmpty
-              ? const AppCard(children: [Text('لا شحنات جاهزة الآن')])
-              : CountParcels(
-                  parcels,
-                  beside: (last) => TakeParcelPhoto(last.number, name: last.recipientName),
-                  finish: (left) => [
-                    if (left.isEmpty)
-                      AppButton(
-                        'تم',
-                        kind: ButtonKind.gold,
-                        onPressed: () => backFromHandovers(context),
-                      ),
-                  ],
-                ),
-        ),
-      ],
+      onRetry: () => ref.invalidate(ready),
+      beside: (last) => TakeParcelPhoto(last.number, name: last.recipientName),
+      // موعد المندوب يُختار في الشاشة التي جاء منها
+      finish: (left) => left.isNotEmpty
+          ? null
+          : AppButton(
+              isAsked ? 'ارجع إلى الجاهز' : 'اطلب المندوب',
+              icon: isAsked ? null : LucideIcons.bike,
+              kind: ButtonKind.gold,
+              onPressed: () => backFromHandovers(context),
+            ),
     );
   }
 }
@@ -64,34 +57,26 @@ class HandoverCountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final handover = handoverProvider(id);
-    return AppScreen(
+    return CountScreen(
+      ref.watch(handover).whenData(_parcelsOf),
       title: 'عدّها بالكاميرا',
-      onBack: () => backFromHandovers(context),
-      children: [
-        Loaded(
-          ref.watch(handover),
-          onRetry: () => ref.invalidate(handover),
-          builder: (handover) => CountParcels(
-            [
-              for (final item in handover.items)
-                OwnParcel(
-                  number: item.number,
-                  recipientName: item.recipientName,
-                  areaName: item.areaName,
-                  codes: item.codes,
-                  pieces: item.pieces,
-                ),
-            ],
-            finish: (left) => [
-              AppButton(
-                left.isEmpty ? 'تم' : 'لم أجد الباقي: ${formatNumber(left.length)}',
-                kind: left.isEmpty ? ButtonKind.gold : ButtonKind.plain,
-                onPressed: () => context.pop({for (final one in left) one.number}),
-              ),
-            ],
-          ),
-        ),
-      ],
+      onRetry: () => ref.invalidate(handover),
+      finish: (left) => AppButton(
+        left.isEmpty ? 'أكمل التأكيد' : 'لم أجد الباقي: ${formatNumber(left.length)}',
+        kind: left.isEmpty ? ButtonKind.gold : ButtonKind.plain,
+        onPressed: () => context.pop({for (final one in left) one.number}),
+      ),
     );
   }
+
+  static List<OwnParcel> _parcelsOf(OwnHandover handover) => [
+    for (final item in handover.items)
+      OwnParcel(
+        number: item.number,
+        recipientName: item.recipientName,
+        areaName: item.areaName,
+        codes: item.codes,
+        pieces: item.pieces,
+      ),
+  ];
 }
