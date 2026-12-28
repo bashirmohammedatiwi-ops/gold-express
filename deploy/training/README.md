@@ -55,7 +55,18 @@ training.example.com, merchant.training.example.com, courier.training.example.co
 ./training.sh install 203.0.113.5:8443 203.0.113.5:8444 203.0.113.5:8445
 ```
 
-شهادة الرقم من Let's Encrypt [عمرها ستة أيام](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)، و`certbot --nginx` لا يصدرها. تحتاج Certbot 5.4 فأحدث، ومجلداً يقرأ منه Let's Encrypt على المنفذ 80. ضع هذا وحده في `/etc/nginx/conf.d/dahab-training.conf` وأعد تحميل nginx:
+شهادة الرقم من Let's Encrypt [عمرها ستة أيام](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)، و`certbot --nginx` لا يصدرها. تحتاج Certbot 5.4 فأحدث، ومجلداً يقرأ منه Let's Encrypt على المنفذ 80. وإذا كان الموجود أقدم فلا تحدّثه قبل أن تعرف أي مواقع يجدد شهاداتها.
+
+**قبل أي إضافة** اعرف من يجيب على رقم الخادم الآن، وتأكد أن المنافذ الثلاثة فارغة:
+
+```bash
+curl -I http://203.0.113.5
+nginx -T | grep -n "listen\|server_name"
+ss -ltn | grep -E ":(8443|8444|8445)\b"
+```
+
+- **يجيب تطبيق آخر:** لا تضف `server` على المنفذ 80، لأنه يأخذ منه كل طلبات `http://203.0.113.5` فيتوقف، و`nginx -t` لا ينبه. أصدر الشهادة بـ`--webroot-path` على مجلد ذلك التطبيق إذا كان يقدم ملفات ثابتة، أو أضف إليه `location` الذي في الأسفل وحده. الاثنان يمسان ذلك التطبيق، فاسأل صاحبه أولاً.
+- **لا يجيب أحد:** ضع هذا وحده في `/etc/nginx/conf.d/dahab-training.conf`، ثم `nginx -t && systemctl reload nginx`:
 
 ```nginx
 server {
@@ -65,7 +76,7 @@ server {
 }
 ```
 
-ثم أصدرها:
+بعد كل تغيير أعد أمر `curl` نفسه: جواب التطبيقات الأخرى يجب أن يبقى كما كان. ثم أصدر الشهادة:
 
 ```bash
 mkdir -p /var/www/dahab-training
