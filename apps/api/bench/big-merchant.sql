@@ -19,3 +19,10 @@ select 'BIG' || i, 'big' || i, big.id, big.name, 'زبون', '0782' || lpad((i %
   now() - interval '1095 days' + i * interval '108 seconds'
 from generate_series(1, 876000) i cross join big
 join destinations d on d.n = i % d.total;
+
+-- صاحب حسابه، ومنه تُقاس شاشات تطبيق التاجر
+insert into merchant_members
+  (merchant_id, full_name, phone, job, powers, all_stores, discount_per_shipment, discount_per_day)
+select id, name, phone, 'owner', 
+  '{fee.read,amount.approve,claims.open,exports.download,money.use,team.manage}', true, 0, 0
+from merchants where phone = '07999999999';
