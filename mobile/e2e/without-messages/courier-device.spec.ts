@@ -1,6 +1,6 @@
 /** مندوب بهاتف جديد: يقف أمام مديره، فتُفتح قائمته وحدها بعد الموافقة */
 import type { DeviceRequest } from "@dahab/shared";
-import { test } from "@playwright/test";
+import { test } from "../fresh.ts";
 import { Desk } from "../office.ts";
 import { COURIER, OLD_COURIER, Phone } from "../phone.ts";
 

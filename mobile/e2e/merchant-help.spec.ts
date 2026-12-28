@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fresh.ts";
 import { CUSTOMER_SERVICE, OWNER, Phone, storedFor } from "./phone.ts";
 
 test("خدمة الزبائن تقيّم الجواب وتبلّغ عن شحنة، ولا ترى مبلغ التعويض", async ({ browser }) => {

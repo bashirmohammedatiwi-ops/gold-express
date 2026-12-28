@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fresh.ts";
 import { ACCOUNTANT, OWNER, Phone } from "./phone.ts";
 
 test("المحاسب طلب المال ثم أُوقف: يلغيه صاحب الحساب ويطلب جزءاً", async ({ browser }) => {

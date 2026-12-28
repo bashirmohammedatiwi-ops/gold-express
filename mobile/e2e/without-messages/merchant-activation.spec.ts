@@ -1,8 +1,9 @@
 /** تاجر يحضر إلى فرعه: يدخل من هاتفه بلا رسالة واحدة، ثم يفتح حساب موظفه */
 import { readFileSync } from "node:fs";
 import type { ActivationStarted, MerchantApprovals } from "@dahab/shared";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { authenticatorCode } from "../../../apps/web/e2e/totp.ts";
+import { test } from "../fresh.ts";
 import { Desk } from "../office.ts";
 import { Phone, UNLINKED_OWNER } from "../phone.ts";
 

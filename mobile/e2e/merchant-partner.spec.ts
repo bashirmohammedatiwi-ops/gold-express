@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fresh.ts";
 import { ASKED_BY_PARTNER, Phone } from "./phone.ts";
 
 test("منصة تطلب العمل باسم تاجر: يوافق برمز من رئيسيته، ثم يخرج منها", async ({ browser }) => {

@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fresh.ts";
 import { ORDER_ENTRY, OWNER, Phone, STORE_MANAGER } from "./phone.ts";
 
 test("صاحب الحساب يضيف محاسباً برمز، فيقبل من هاتفه، ثم يوقفه فيخرج فوراً", async ({ browser }) => {

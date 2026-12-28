@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fresh.ts";
 import { Phone, UNLINKED_OWNER } from "./phone.ts";
 
 test("صاحب الحساب يربط متجره: مفتاح تجريبي، وتجربة، ثم مفتاح حقيقي برمز", async ({ browser }) => {

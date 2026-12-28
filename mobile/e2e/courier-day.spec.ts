@@ -1,5 +1,6 @@
 import type { CourierAppDay, Handover } from "@dahab/shared";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fresh.ts";
 import {
   addressChanges,
   approvalByPhone,

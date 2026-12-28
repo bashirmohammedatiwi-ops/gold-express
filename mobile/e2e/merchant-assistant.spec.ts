@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fresh.ts";
 import { OWNER, Phone, storedFor } from "./phone.ts";
 
 test("يكتب للمساعد من ملف الشحنة، ويؤكد ما جهزه، ثم يطلب موظفاً", async ({ browser }) => {
