@@ -1,7 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { MessageNotSent, otpiq } from "./otpiq.ts";
 
-afterEach(() => vi.unstubAllGlobals());
+const note = vi.fn(async (_key: string, _isOk: boolean) => undefined);
+afterEach(() => {
+  vi.unstubAllGlobals();
+  note.mockClear();
+});
 const answering = (status: number, body: object) => {
   const fetch = vi.fn(async (_url: string, _request: RequestInit) =>
     Response.json(body, { status }),
@@ -10,7 +14,7 @@ const answering = (status: number, body: object) => {
   return fetch;
 };
 const send = (sender?: string) =>
-  otpiq({ key: "sk", sender }).send("07701234567", "ذهب اكسبرس: 123456 رمز");
+  otpiq({ key: "sk", sender }, { note }).send("07701234567", "ذهب اكسبرس: 123456 رمز");
 const failureOf = async (): Promise<MessageNotSent> =>
   send().then(
     () => expect.unreachable(),
@@ -18,7 +22,7 @@ const failureOf = async (): Promise<MessageNotSent> =>
   );
 
 test("يرسل نصنا كاملاً إلى الرقم الدولي باسم الشركة، وبلا اسم إذا لم يُسجل", async () => {
-  const fetch = answering(200, { smsId: "sms-1", remainingCredit: 5000 });
+  const fetch = answering(200, { smsId: "sms-1", remainingCredit: 50_000 });
   await send("Dahab");
   await send();
   const [named, plain] = fetch.mock.calls.map(([, { body }]) => JSON.parse(String(body)));
@@ -46,4 +50,20 @@ test("انقطاع الشبكة رسالة لم تُرسل أيضاً، ولا �
   vi.stubGlobal("fetch", fetch);
   expect(await failureOf()).toBeInstanceOf(MessageNotSent);
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+test("كل إرسال يترك علامته، ورصيد يوشك أن ينتهي يُعرف قبل أن تقف الرموز", async () => {
+  answering(200, { remainingCredit: 24_000, paymentType: "prepaid" });
+  await send();
+  answering(200, { remainingCredit: 0, paymentType: "postpaid" });
+  await send();
+  answering(500, {});
+  await failureOf();
+  expect(note.mock.calls).toEqual([
+    ["messages", true],
+    ["messages_credit", false],
+    ["messages", true],
+    ["messages_credit", true],
+    ["messages", false],
+  ]);
 });

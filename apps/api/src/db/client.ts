@@ -88,7 +88,11 @@ export class Db {
     );
   }
 
-  /** يفحص الاتصال أيضاً، فيفشل إذا كانت القاعدة لا ترد */
+  /** يفشل إذا كانت القاعدة لا ترد */
+  async ping(): Promise<void> {
+    await this.#pool.query("select 1");
+  }
+
   async partitionMonthsLeft(): Promise<number> {
     const { rows } = await this.#pool.query<{ months: number }>(
       "select partition_months_left() as months",

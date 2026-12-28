@@ -206,6 +206,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/openings/{id}/people": "أسماء للاختيار، وملفها في شاشة الفريق",
   "/api/merchant-app/opening": "رقم رصيده وجوابه، وأسطره في ملف my-money بنوع opening",
   "/api/health": "فحص للسيرفر",
+  "/api/health/alarms": "لخدمة المراقبة",
   "/api/auth/me": "حساب المستخدم نفسه",
   "/api/auth/sessions": "أجهزة المستخدم نفسه",
   "/api/auth/security": "أحداث حساب المستخدم نفسه",

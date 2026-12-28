@@ -66,6 +66,7 @@ import { trainingModule } from "./training/training.routes.ts";
 import { transfersModule } from "./transfers/transfers.routes.ts";
 import { tripsModule } from "./trips/trips.routes.ts";
 import { usersModule } from "./users/users.routes.ts";
+import { watchModule } from "./watch/watch.routes.ts";
 import { webhooksModule } from "./webhooks/webhooks.routes.ts";
 import { workRulesModule } from "./work-rules/work-rules.routes.ts";
 
@@ -135,4 +136,5 @@ export const MODULES: readonly Module[] = [
   exportFilesModule,
   moduleSwitchesModule,
   trainingModule,
+  watchModule,
 ];

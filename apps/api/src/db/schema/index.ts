@@ -46,6 +46,7 @@ export * from "./roles.ts";
 export * from "./scans.ts";
 export * from "./shipment-uploads.ts";
 export * from "./shipments.ts";
+export * from "./system-signs.ts";
 export * from "./tickets.ts";
 export * from "./tracking.ts";
 export * from "./training.ts";

@@ -2,6 +2,7 @@
 import type { Config } from "../config.ts";
 import { AppError } from "./errors.ts";
 import { otpiq } from "./otpiq.ts";
+import type { Signs } from "./signs.ts";
 import { trainingInbox } from "./training-inbox.ts";
 
 export interface Messages {
@@ -31,15 +32,14 @@ export const needsMessages = (what: string) =>
   new AppError(409, "needs_messages", `${what} بعد تشغيل رسائل SMS`);
 const unavailable: Messages = { assertOn: refuse, send: async () => refuse() };
 
-export const createMessages = ({
-  MESSAGES,
-  MESSAGES_KEY,
-  MESSAGES_SENDER,
-  TRAINING,
-}: Pick<Config, "MESSAGES" | "MESSAGES_KEY" | "MESSAGES_SENDER" | "TRAINING">): Messages => {
+type Settings = Pick<Config, "MESSAGES" | "MESSAGES_KEY" | "MESSAGES_SENDER" | "TRAINING">;
+export const createMessages = (
+  { MESSAGES, MESSAGES_KEY, MESSAGES_SENDER, TRAINING }: Settings,
+  signs: Pick<Signs, "note">,
+): Messages => {
   if (TRAINING) return shown;
   if (MESSAGES === "otpiq" && MESSAGES_KEY) {
-    return otpiq({ key: MESSAGES_KEY, sender: MESSAGES_SENDER });
+    return otpiq({ key: MESSAGES_KEY, sender: MESSAGES_SENDER }, signs);
   }
   return MESSAGES === "print" ? printed : unavailable;
 };
