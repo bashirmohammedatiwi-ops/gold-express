@@ -54,11 +54,12 @@ build_quota() {
 }
 
 # البناء في حاوية وحدها بحد للذاكرة والمعالج، ودورها بعد غيرها إذا ازدحم الخادم، فلا يبطئ التطبيقات الأخرى. تزول بعده ومعها ما خزنته
+# وتوضع بجانب باقي الحاويات: buildx يضعها في مجموعة لها حصة كاملة فتضيع حصتها الصغيرة
 build() {
   trap 'docker buildx rm --force "$BUILDER" >/dev/null 2>&1 || true' EXIT
   docker buildx inspect "$BUILDER" >/dev/null 2>&1 || docker buildx create --name "$BUILDER" \
     --driver docker-container \
-    --driver-opt memory=4g --driver-opt cpu-shares=256 \
+    --driver-opt memory=4g --driver-opt cpu-shares=256 --driver-opt cgroup-parent=/docker \
     --driver-opt cpu-period=100000 --driver-opt "cpu-quota=$(build_quota)" \
     --buildkitd-flags "--oci-max-parallelism 1" >/dev/null
   compose build --builder "$BUILDER"
