@@ -22,8 +22,8 @@ test("يدخل، ويسمح بالموقع، ويوافق على قائمته", 
   phone.open();
   await phone.sees("تدريب. كل ما هنا وهمي", 90_000);
   phone.shot("courier-1-sign-in");
-  await phone.write("رقم الموبايل", COURIER);
-  await phone.write("كلمة السر", PASSWORD);
+  await phone.write(1, COURIER);
+  await phone.write(2, PASSWORD);
   phone.shot("courier-2-keyboard");
   await phone.tap("دخول");
   await phone.sees(/عندك اليوم/);

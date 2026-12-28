@@ -12,7 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  # لمسودة الإصدار التي فيها الصور وملفا التنصيب
+  contents: write
 
 env:
   FLUTTER: 3.50.4
@@ -86,19 +87,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
           disable-animations: true
           script: mobile/e2e/android/run.sh
-      # بلا عنوان ولا توقيع نشر: يكملهما mobile/release/sign.sh عند من ينشر
-      - uses: actions/upload-artifact@v5
-        if: matrix.api-level == 35
-        with:
-          name: training-apps
-          path: mobile/*/build/app/outputs/flutter-apk/app-release.apk
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with:
-          name: android-${{ matrix.api-level }}
-          path: |
-            shots
-            server.log
+      # ملفا التنصيب بلا عنوان ولا توقيع نشر: يكملهما mobile/release/sign.sh عند من ينشر
+      - if: always()
+        run: |
+          mv server.log shots/ || true
+          mobile/release/draft.sh "android-${{ matrix.api-level }}" shots
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   iphone:
     runs-on: macos-latest
@@ -117,8 +112,7 @@ jobs:
       - run: for app in merchant courier; do (cd "$app" && flutter build ios --simulator --debug); done
         working-directory: mobile
       - run: mobile/e2e/iphone/open-both.sh shots
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with:
-          name: iphone
-          path: shots
+      - if: always()
+        run: mobile/release/draft.sh iphone shots
+        env:
+          GH_TOKEN: ${{ github.token }}

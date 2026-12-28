@@ -58,7 +58,7 @@ export class AndroidPhone {
       const [left = 0, top = 0, right = 0, bottom = 0] = (of("bounds").match(/\d+/g) ?? []).map(
         Number,
       );
-      const words = [of("text"), of("content-desc"), of("hint")].filter(Boolean).join("\n");
+      const words = [of("text"), of("content-desc")].filter(Boolean).join("\n");
       return { left, top, right, bottom, words, kind: of("class"), id: of("resource-id") };
     });
   }
@@ -102,9 +102,10 @@ export class AndroidPhone {
   isShowing = (name: RegExp): boolean => this.#read().some(({ words }) => name.test(words));
   tap = async (name: string | RegExp): Promise<void> => this.#press(await this.#named(name));
 
-  async write(label: string, text: string): Promise<void> {
-    const field = await this.#wait(label, (shown) =>
-      shown.find(({ words, kind }) => kind.endsWith("EditText") && words.includes(label)),
+  /** الحقل بترتيبه في الشاشة، لأن أندرويد لا يخبر adb باسم الحقل الفارغ */
+  async write(order: number, text: string): Promise<void> {
+    const field = await this.#wait(`field ${order}`, (shown) =>
+      shown.filter(({ kind }) => kind.endsWith("EditText")).at(order - 1),
     );
     this.#press(field);
     // لوحة المفاتيح تصعد وتنقل الحقل

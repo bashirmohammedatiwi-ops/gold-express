@@ -21,12 +21,12 @@ test("يدخل برمز، ويبقى داخلاً بعد إغلاق التطبي
   phone.open();
   await phone.sees("تدريب. كل ما هنا وهمي", 90_000);
   phone.shot("merchant-1-sign-in");
-  await phone.write("رقم الموبايل", OWNER);
-  await phone.write("كلمة السر", PASSWORD);
+  await phone.write(1, OWNER);
+  await phone.write(2, PASSWORD);
   await phone.tap("دخول");
   await phone.sees(/هذا الجهاز جديد على حسابك/);
   await expect.poll(lastCode).toMatch(/^\d{6}$/);
-  await phone.write("الرمز", await lastCode());
+  await phone.write(1, await lastCode());
   await phone.sees(/أين شحناتك الآن/);
   phone.shot("merchant-2-home");
   phone.kill();
