@@ -65,8 +65,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: flutter pub get --enforce-lockfile
         working-directory: mobile
-      # 10.0.2.2 هو هذا الجهاز كما يراه الهاتف الافتراضي
-      - run: mobile/e2e/android/build.sh http://10.0.2.2:4100 http://10.0.2.2:4100 1 training
+      - run: mobile/release/build.sh 1 training
       - name: نسخة التدريب
         run: |
           export SECRETS_KEY=$(openssl rand -base64 32)
@@ -87,6 +86,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
           disable-animations: true
           script: mobile/e2e/android/run.sh
+      # بلا عنوان ولا توقيع نشر: يكملهما mobile/release/sign.sh عند من ينشر
+      - uses: actions/upload-artifact@v5
+        if: matrix.api-level == 35
+        with:
+          name: training-apps
+          path: mobile/*/build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v5
         if: always()
         with:

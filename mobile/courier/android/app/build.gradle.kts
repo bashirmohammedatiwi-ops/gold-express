@@ -1,5 +1,4 @@
 import java.util.Base64
-import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -13,12 +12,6 @@ val isTraining =
         .orEmpty()
         .split(",")
         .any { String(Base64.getDecoder().decode(it)) == "TRAINING=true" }
-
-/** مفتاح التوقيع عند من ينشر، ولا يدخل المستودع. بلا ملفه يُوقَّع بمفتاح التطوير */
-val signingKey =
-    rootProject.file("key.properties").takeIf { it.exists() }?.let { file ->
-        Properties().apply { file.inputStream().use(::load) }
-    }
 
 android {
     namespace = "com.dahabexpress.courier"
@@ -44,20 +37,10 @@ android {
         }
     }
 
-    signingConfigs {
-        signingKey?.let { key ->
-            create("release") {
-                storeFile = file(key.getProperty("storeFile"))
-                storePassword = key.getProperty("storePassword")
-                keyAlias = key.getProperty("keyAlias")
-                keyPassword = key.getProperty("keyPassword")
-            }
-        }
-    }
-
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName(if (signingKey == null) "debug" else "release")
+            // مفتاح التوقيع عند من ينشر، ولا يدخل المستودع: mobile/release/sign.sh يوقّع به بعد البناء
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }

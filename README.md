@@ -74,7 +74,7 @@ pnpm --filter @dahab/mobile-e2e test:e2e    # التطبيقان أمام الس
 وعلى هاتف أندرويد موصول أو محاكٍ، أمام نسخة تدريب على المنفذ 4100 كما في `.github/workflows/phones.yml`. يحتاج JDK 21:
 
 ```bash
-mobile/e2e/android/build.sh http://10.0.2.2:4100 http://10.0.2.2:4100 1 training
+mobile/release/build.sh 1 training
 mobile/e2e/android/run.sh    # يمسح بيانات نسخة التدريب من التطبيقين أولاً
 ```
 

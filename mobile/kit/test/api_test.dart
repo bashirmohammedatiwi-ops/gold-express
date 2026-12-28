@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:dahab_kit/src/session_cookies.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -16,6 +18,18 @@ void main() {
 
   Api apiOf(MockClientHandler handler, {void Function()? onSignedOut}) =>
       Api(address: 'https://server.test', client: MockClient(handler), onSignedOut: onSignedOut);
+
+  test('يقرأ عنوان السيرفر من الملف الذي أضيف عند التوقيع', () async {
+    final assets = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    assets.setMockMessageHandler('flutter/assets', (message) async {
+      expect(utf8.decode(message!.buffer.asUint8List()), addressFile);
+      return ByteData.sublistView(utf8.encode('https://10.0.0.1:8445\n'));
+    });
+    addTearDown(() => assets.setMockMessageHandler('flutter/assets', null));
+    final provided = ProviderContainer();
+    addTearDown(provided.dispose);
+    expect(await provided.read(apiProvider).address, 'https://10.0.0.1:8445');
+  });
 
   test('يحفظ الجلسة ويرسلها، وتبقى بعد إغلاق التطبيق، ويمسحها الخروج', () async {
     final sent = <String?>[];
