@@ -58,7 +58,10 @@ test("كل إرسال يترك علامته، ورصيد يوشك أن ينته�
   answering(200, { remainingCredit: 0, paymentType: "postpaid" });
   await send();
   // رقم واحد خاطئ ليس عطلاً عندهم
-  answering(400, {});
+  answering(400, { error: "Phone must be a valid Iraqi number" });
+  await failureOf();
+  // والرصيد المنتهي يأتي بالرمز نفسه، ويوقف الرسائل كلها
+  answering(400, { error: "Insufficient credit" });
   await failureOf();
   answering(500, {});
   await failureOf();
@@ -67,6 +70,7 @@ test("كل إرسال يترك علامته، ورصيد يوشك أن ينته�
     ["messages_credit", false],
     ["messages", true],
     ["messages_credit", true],
+    ["messages", false],
     ["messages", false],
   ]);
 });
