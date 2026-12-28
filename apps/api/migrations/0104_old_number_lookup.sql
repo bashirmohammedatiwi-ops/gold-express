@@ -1,0 +1,1 @@
+CREATE INDEX "shipments_old_number_idx" ON "shipments" USING btree ("old_number") WHERE "shipments"."old_number" is not null;

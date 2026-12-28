@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import type { Overview, Shipment, ShipmentList } from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { rowsRead } from "../../../test/rows-read.ts";
 import { actorOf, createWorld, type Person, type World } from "../../../test/world.ts";
 import { shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { matching } from "./shipment-paths.ts";
 
 let w: World;
 let admin: string;
@@ -565,6 +567,21 @@ describe("كل فرع يرى شحناته", () => {
 });
 
 describe("البحث والهاتف والملصق", () => {
+  // بطؤه لا يظهر إلا في شركة كبيرة: طريق واحد بلا فهرس يقرأ ملايين الشحنات مع كل بحث
+  test("البحث يقرأ ما وجده وحده", async () => {
+    const [one] = await w.db.asSystem((tx) => tx.select().from(shipments).limit(1));
+    if (!one) throw new Error("no shipment yet");
+    const admin = actorOf("hq_admin", randomUUID(), { scope: "company" });
+    const search = (q: string) =>
+      w.db.asActor(admin, (tx) =>
+        rowsRead(tx, "shipments", () =>
+          tx.execute(matching(admin, q, { depth: 20, before: undefined })),
+        ),
+      );
+    expect(await search(one.number)).toBe(1);
+    expect(await search("9999999990")).toBe(0);
+  });
+
   test("بالرقم والوصل والهاتف واسم التاجر، بأي كتابة", async () => {
     const { number } = await create({
       reference: "ABC-77",

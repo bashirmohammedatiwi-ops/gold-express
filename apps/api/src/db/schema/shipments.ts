@@ -179,6 +179,8 @@ export const shipments = pgTable(
     uniqueIndex("shipments_old_number")
       .on(t.oldNumber)
       .where(sql`${t.oldNumber} is not null and ${t.status} <> 'cancelled'`),
+    // البحث لا يعرف حالتها قبل أن يجدها، فلا يستعمل الذي قبله
+    index("shipments_old_number_idx").on(t.oldNumber).where(sql`${t.oldNumber} is not null`),
     check("shipments_carrier_number_clean", isScannable(t.carrierNumber)),
     index("shipments_carrier_number_idx")
       .on(t.carrierNumber)
