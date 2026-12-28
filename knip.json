@@ -12,7 +12,10 @@
       "entry": ["src/cli/*.ts", "bench/{fill,measure}.ts", "test/{setup,e2e-server}.ts"]
     },
     "integrations/woocommerce/e2e": { "entry": ["*.spec.ts"] },
-    "mobile/e2e": { "ignoreBinaries": ["flutter"] },
+    "mobile/e2e": {
+      "ignoreBinaries": ["flutter", "adb"],
+      "playwright": { "config": ["playwright*.config.ts"] }
+    },
     "apps/web": { "entry": ["e2e/*.spec.ts", "public/theme.js"] }
   }
 }

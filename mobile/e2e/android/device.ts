@@ -1,0 +1,142 @@
+/** هاتف أندرويد حقيقي أو افتراضي موصول بـadb: يقرأ شاشته كما يقرؤها قارئ الشاشة، ويضغط كما يضغط إصبع */
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { expect } from "@playwright/test";
+
+type Box = { left: number; top: number; right: number; bottom: number };
+type Shown = Box & { words: string; kind: string; id: string };
+
+const adb = (...args: string[]): Buffer =>
+  execFileSync("adb", args, { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+const shell = (...args: string[]): string => adb("shell", ...args).toString();
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const plain = (text: string): string =>
+  text.replace(/&(?:#(\d+)|(\w+));/g, (whole, code, name) =>
+    code ? String.fromCodePoint(Number(code)) : (ENTITIES[name] ?? whole),
+  );
+
+const middle = ({ left, top, right, bottom }: Box) => ({
+  x: Math.round((left + right) / 2),
+  y: Math.round((top + bottom) / 2),
+});
+
+/** زر «السماح» في نافذة أندرويد، باسمه في كل إصدار منه */
+const ALLOW = /:id\/permission_allow(_foreground_only)?_button$/;
+/** الالتقاط ثم القبول في كاميرا أندرويد */
+const SHUTTER = /:id\/shutter_button$/;
+const KEEP_PHOTO = /:id\/done_button$/;
+
+export class AndroidPhone {
+  readonly #app: string;
+  readonly #density: number;
+
+  constructor(app: string) {
+    this.#app = app;
+    this.#density = Number(shell("wm", "density").match(/\d+(?=\s*$)/)?.[0]) / 160;
+  }
+
+  /** بلا بيانات سابقة ولا أذونات */
+  forget = () => shell("pm", "clear", this.#app);
+  open = () => shell("monkey", "-p", this.#app, "-c", "android.intent.category.LAUNCHER", "1");
+  /** كما يفعل أندرويد عندما تضيق ذاكرته */
+  kill = () => shell("am", "force-stop", this.#app);
+  back = () => shell("input", "keyevent", "BACK");
+  standsAt = (lat: number, lng: number) => adb("emu", "geo", "fix", `${lng}`, `${lat}`);
+
+  setOnline(isOnline: boolean): void {
+    for (const network of ["wifi", "data"]) shell("svc", network, isOnline ? "enable" : "disable");
+  }
+
+  /** الشاشة التي تتحرك لا تُقرأ، فتُعاد القراءة */
+  #read(): Shown[] {
+    const page = shell(
+      "uiautomator dump /data/local/tmp/screen.xml >&2 && cat /data/local/tmp/screen.xml",
+    );
+    return [...page.matchAll(/<node [^>]*>/g)].map(([node]) => {
+      const of = (name: string) => plain(node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? "");
+      const [left = 0, top = 0, right = 0, bottom = 0] = (of("bounds").match(/\d+/g) ?? []).map(
+        Number,
+      );
+      const words = [of("text"), of("content-desc"), of("hint")].filter(Boolean).join("\n");
+      return { left, top, right, bottom, words, kind: of("class"), id: of("resource-id") };
+    });
+  }
+
+  async #wait(what: string, find: (shown: Shown[]) => Shown | undefined, timeout = 30_000) {
+    let found: Shown | undefined;
+    let last = "";
+    await expect(() => {
+      const shown = this.#read();
+      last = shown
+        .map(({ words }) => words)
+        .filter(Boolean)
+        .join(" | ");
+      found = find(shown);
+      expect(found, `${what} is not on the screen: ${last}`).toBeDefined();
+    }).toPass({ timeout, intervals: [300] });
+    if (!found) throw new Error(`${what} is not on the screen: ${last}`);
+    return found;
+  }
+
+  #named = (name: string | RegExp, timeout?: number) =>
+    this.#wait(
+      `${name}`,
+      (shown) => {
+        const lines = (words: string) => [words, ...words.split("\n")];
+        return shown.findLast(({ words }) =>
+          lines(words).some((line) => (typeof name === "string" ? line === name : name.test(line))),
+        );
+      },
+      timeout,
+    );
+
+  #press(box: Box): void {
+    const { x, y } = middle(box);
+    shell("input", "tap", `${x}`, `${y}`);
+  }
+
+  sees = async (name: string | RegExp, timeout?: number): Promise<void> => {
+    await this.#named(name, timeout);
+  };
+  isShowing = (name: RegExp): boolean => this.#read().some(({ words }) => name.test(words));
+  tap = async (name: string | RegExp): Promise<void> => this.#press(await this.#named(name));
+
+  async write(label: string, text: string): Promise<void> {
+    const field = await this.#wait(label, (shown) =>
+      shown.find(({ words, kind }) => kind.endsWith("EditText") && words.includes(label)),
+    );
+    this.#press(field);
+    // لوحة المفاتيح تصعد وتنقل الحقل
+    await new Promise((done) => setTimeout(done, 1500));
+    shell("input", "text", text);
+  }
+
+  /** من اليمين إلى اليسار، كما يسحب المندوب */
+  async slide(name: string | RegExp): Promise<void> {
+    const line = await this.#named(name);
+    const knob = Math.round(38 * this.#density);
+    const { y } = middle(line);
+    const [from, to] = [line.right - knob, line.left + knob];
+    shell("input", "swipe", `${from}`, `${y}`, `${to}`, `${y}`, "700");
+  }
+
+  async #pressId(id: RegExp, timeout?: number): Promise<void> {
+    this.#press(
+      await this.#wait(`${id}`, (shown) => shown.find((one) => id.test(one.id)), timeout),
+    );
+  }
+
+  allows = () => this.#pressId(ALLOW);
+  async takesPhoto(): Promise<void> {
+    await this.#pressId(SHUTTER);
+    await this.#pressId(KEEP_PHOTO);
+  }
+
+  /** صورة للمراجعة، عند التشغيل مع SHOTS=مجلد */
+  shot(name: string): void {
+    if (process.env.SHOTS) {
+      writeFileSync(`${process.env.SHOTS}/${name}.png`, adb("exec-out", "screencap", "-p"));
+    }
+  }
+}
