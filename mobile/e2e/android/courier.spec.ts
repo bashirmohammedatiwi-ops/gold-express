@@ -3,7 +3,7 @@ import type { CourierAppDay } from "@dahab/shared";
 import { expect, test } from "@playwright/test";
 import { Desk, supervisorAnswers } from "../office.ts";
 import { COURIER, HERE, PASSWORD } from "../phone.ts";
-import { AndroidPhone } from "./device.ts";
+import { AndroidPhone, wait } from "./device.ts";
 
 test.describe.configure({ mode: "serial" });
 
@@ -12,11 +12,10 @@ test.afterEach(({ browserName: _ }, { status, expectedStatus }) => {
   if (status !== expectedStatus) phone.shot("courier-failed");
 });
 /** لا تُسجل ضغطة في الثانية الأولى من شاشة الزبون */
-const settle = () => new Promise((done) => setTimeout(done, 1500));
-const stopOf = async (name: string) => {
-  const day = await (await Desk.of(COURIER)).get<CourierAppDay>("/courier-app/day");
-  return day.stops.find(({ recipientName }) => recipientName === name);
-};
+const settle = () => wait(1500);
+/** كم سُلّمت عند السيرفر، لا في الهاتف */
+const delivered = async () =>
+  (await (await Desk.of(COURIER)).get<CourierAppDay>("/courier-app/day")).delivered;
 
 test("يدخل، ويسمح بالموقع، ويوافق على قائمته", async () => {
   phone.forget();
@@ -47,11 +46,9 @@ test("يسلّم بلا إنترنت، ويُغلق التطبيق، ثم تصل
   phone.open();
   await phone.sees(/بقي 7 من 8/, 60_000);
   phone.shot("courier-6-opened-again");
-  expect((await stopOf("زهراء محمد"))?.state).toBe("to_visit");
+  expect(await delivered()).toBe(0);
   phone.setOnline(true);
-  await expect
-    .poll(async () => (await stopOf("زهراء محمد"))?.state, { timeout: 90_000 })
-    .toBe("delivered");
+  await expect.poll(delivered, { timeout: 90_000 }).toBe(1);
 });
 
 test("يصوّر التسليم بكاميرا الهاتف، وتصل الصورة", async () => {
@@ -64,17 +61,14 @@ test("يصوّر التسليم بكاميرا الهاتف، وتصل الصو�
   await phone.sees("الصورة جاهزة");
   phone.shot("courier-7-photo");
   await phone.slide(/^سلّمتها/);
-  await expect
-    .poll(async () => (await stopOf("رسل عباس"))?.state, { timeout: 60_000 })
-    .toBe("delivered");
+  await expect.poll(delivered, { timeout: 60_000 }).toBe(2);
 });
 
 test("كاميرا المسح تعمل، وبلاغ الخطر يصل بمكانه", async () => {
   await phone.tap(/^امسح/);
   await phone.sees(/زبون في دربك/);
-  await settle();
+  await phone.seesThroughCamera();
   phone.shot("courier-8-scan");
-  expect(phone.isShowing(/لم تعمل الكاميرا|الكاميرا ممنوعة/)).toBe(false);
   phone.back();
   await phone.tap("المساعدة");
   await phone.tap("حادث أو خطر عليّ");

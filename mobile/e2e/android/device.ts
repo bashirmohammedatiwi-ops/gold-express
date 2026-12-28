@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 
 type Box = { left: number; top: number; right: number; bottom: number };
-type Shown = Box & { words: string; kind: string; id: string };
+type Shown = Box & { words: string; kind: string; id: string; isFocused: boolean };
 
 const adb = (...args: string[]): Buffer =>
   execFileSync("adb", args, { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
@@ -26,6 +26,8 @@ const ALLOW = /:id\/permission_allow(_foreground_only)?_button$/;
 /** الالتقاط ثم القبول في كاميرا أندرويد */
 const SHUTTER = /:id\/shutter_button$/;
 const KEEP_PHOTO = /:id\/done_button$/;
+
+export const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export class AndroidPhone {
   readonly #app: string;
@@ -59,7 +61,16 @@ export class AndroidPhone {
         Number,
       );
       const words = [of("text"), of("content-desc")].filter(Boolean).join("\n");
-      return { left, top, right, bottom, words, kind: of("class"), id: of("resource-id") };
+      return {
+        left,
+        top,
+        right,
+        bottom,
+        words,
+        kind: of("class"),
+        id: of("resource-id"),
+        isFocused: of("focused") === "true",
+      };
     });
   }
 
@@ -99,18 +110,20 @@ export class AndroidPhone {
   sees = async (name: string | RegExp, timeout?: number): Promise<void> => {
     await this.#named(name, timeout);
   };
-  isShowing = (name: RegExp): boolean => this.#read().some(({ words }) => name.test(words));
   tap = async (name: string | RegExp): Promise<void> => this.#press(await this.#named(name));
 
   /** الحقل بترتيبه في الشاشة، لأن أندرويد لا يخبر adb باسم الحقل الفارغ */
   async write(order: number, text: string): Promise<void> {
-    const field = await this.#wait(`field ${order}`, (shown) =>
-      shown.filter(({ kind }) => kind.endsWith("EditText")).at(order - 1),
-    );
-    this.#press(field);
-    // لوحة المفاتيح تصعد وتنقل الحقل
-    await new Promise((done) => setTimeout(done, 1500));
+    const field = (shown: Shown[]) =>
+      shown.filter(({ kind }) => kind.endsWith("EditText")).at(order - 1);
+    // لوحة المفاتيح تصعد وتنقل الحقول، فقد تقع الضغطة على مكانه القديم
+    await expect(async () => {
+      this.#press(await this.#wait(`field ${order}`, field));
+      await wait(1000);
+      expect(field(this.#read())?.isFocused).toBe(true);
+    }).toPass({ timeout: 40_000 });
     shell("input", "text", text);
+    await wait(500);
   }
 
   /** من اليمين إلى اليسار، كما يسحب المندوب */
@@ -132,6 +145,25 @@ export class AndroidPhone {
   async takesPhoto(): Promise<void> {
     await this.#pressId(SHUTTER);
     await this.#pressId(KEEP_PHOTO);
+  }
+
+  /** صورة الكاميرا نفسها، لا مكانها الداكن قبل أن تعمل: ألوان كثيرة في سطر واحد من وسطها */
+  async seesThroughCamera(): Promise<void> {
+    await expect
+      .poll(
+        () => {
+          const screen = adb("exec-out", "screencap");
+          const [width, height] = [screen.readUInt32LE(0), screen.readUInt32LE(4)];
+          const start = screen.length - width * height * 4;
+          const row = start + Math.round(height * 0.4) * width * 4;
+          const colors = Array.from({ length: width }, (_, at) =>
+            screen.readUInt32LE(row + at * 4),
+          );
+          return new Set(colors).size;
+        },
+        { timeout: 30_000 },
+      )
+      .toBeGreaterThan(40);
   }
 
   /** صورة للمراجعة، عند التشغيل مع SHOTS=مجلد */
