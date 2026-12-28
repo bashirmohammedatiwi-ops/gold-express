@@ -58,9 +58,10 @@ async function gatherBranch(id: number, scans: number, visits: number): Promise<
   );
   const courierId = couriers[0]?.id;
   if (!courierId) throw outOfWork(id, "لا مندوب معه شحنات");
-  // يحمل في قياسنا ما يحمله زملاؤه، فلا يدخل ألف مندوب
+  // يحمل في قياسنا ما يحمله زملاؤه، فلا يدخل ألف مندوب. والتسليم يُحسب ليوم دخولها قائمته
   const carried = await parcelsOf(
-    `update shipments set holder_user_id = $2
+    `update shipments set holder_user_id = $2,
+       listed_at = coalesce(listed_at, status_changed_at), went_out_at = coalesce(went_out_at, status_changed_at)
      where id in (select id from shipments
        where current_branch_id = $1 and status = 'out_for_delivery' order by id limit $3)
      returning number, cod_amount::int as amount`,
