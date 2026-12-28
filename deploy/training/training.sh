@@ -71,13 +71,21 @@ start() {
     "http://127.0.0.1:$(value PORT)/api/health" >/dev/null
 }
 
+# المتصفح يحذف 443 من العنوان، فلا يطابق عنواناً كُتب معه
+check_address() {
+  [[ $1 =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+(:([1-9][0-9]{0,4}))?$ ]] ||
+    fail "$1 is not an address like training.example.com or 203.0.113.5:8443"
+  local port=${BASH_REMATCH[4]:-8443}
+  ((port != 443)) || fail "write $1 without :443, or give it another port"
+  ((port <= 65535)) || fail "$port is not a port"
+}
+
 install() {
   local name dashboard=${1:-} merchant=${2:-} courier=${3:-} port=${4:-8088}
   [[ -n $courier ]] ||
     fail "usage: ./training.sh install <dashboard address> <merchant address> <courier address> [port]"
   for name in "$dashboard" "$merchant" "$courier"; do
-    [[ $name =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]+)?$ ]] ||
-      fail "$name is not an address like training.example.com or 203.0.113.5:8443"
+    check_address "$name"
   done
   [[ $dashboard != "$merchant" && $dashboard != "$courier" && $merchant != "$courier" ]] ||
     fail "each of the three needs an address of its own"

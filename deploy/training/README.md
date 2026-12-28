@@ -49,13 +49,43 @@ training.example.com, merchant.training.example.com, courier.training.example.co
 
 ### بلا نطاق
 
-يعمل برقم الخادم وثلاثة منافذ، إذا كانت له شهادة تشمل الرقم والمنافذ مفتوحة في جدار الحماية:
+يعمل برقم الخادم وثلاثة منافذ مفتوحة في جدار الحماية:
 
 ```bash
 ./training.sh install 203.0.113.5:8443 203.0.113.5:8444 203.0.113.5:8445
 ```
 
-وفي nginx يصير أول الملف `listen 8443 ssl; listen 8444 ssl; listen 8445 ssl;` مع سطري الشهادة، ويبقى الباقي كما هو. النطاق أفضل: المتصفح لا يفرق الدخول بين منافذ الرقم الواحد، فمن يدخل تطبيق المندوب يخرج من لوحة التحكم في المتصفح نفسه. افتح كل واحد منهما في متصفح أو نافذة خاصة.
+شهادة الرقم من Let's Encrypt [عمرها ستة أيام](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)، و`certbot --nginx` لا يصدرها. تحتاج Certbot 5.4 فأحدث، ومجلداً يقرأ منه Let's Encrypt على المنفذ 80. ضع هذا وحده في `/etc/nginx/conf.d/dahab-training.conf` وأعد تحميل nginx:
+
+```nginx
+server {
+    listen 80;
+    server_name 203.0.113.5;
+    location /.well-known/acme-challenge/ { root /var/www/dahab-training; }
+}
+```
+
+ثم أصدرها:
+
+```bash
+mkdir -p /var/www/dahab-training
+certbot certonly --preferred-profile shortlived --webroot --webroot-path /var/www/dahab-training \
+  --ip-address 203.0.113.5 --deploy-hook "nginx -t && systemctl reload nginx"
+```
+
+بعدها أضف إلى الملف نفسه `server` الذي في الأعلى، وبدل سطري `listen` و`server_name` فيه:
+
+```nginx
+    listen 8443 ssl;
+    listen 8444 ssl;
+    listen 8445 ssl;
+    ssl_certificate /etc/letsencrypt/live/203.0.113.5/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/203.0.113.5/privkey.pem;
+```
+
+إذا توقف تجديدها توقف الدخول خلال أسبوع. تأكد أنه يعمل وحده: `systemctl list-timers | grep certbot`، ثم `certbot renew --dry-run`.
+
+النطاق أفضل: المتصفح لا يفرق الدخول بين منافذ الرقم الواحد، فمن يدخل تطبيق المندوب يخرج من لوحة التحكم في المتصفح نفسه. افتح كل واحد منهما في متصفح أو نافذة خاصة.
 
 ## الدخول
 
