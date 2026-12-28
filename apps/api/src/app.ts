@@ -107,7 +107,9 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
     if (!ours.includes(origin)) throw forbidden("مصدر الطلب مرفوض");
   });
 
-  app.get("/api/health", { schema: { response: { 200: health } } }, async () => {
+  // يُسأل كل ثانيتين، فلا يملأ السجل. الخطأ وحده يُكتب
+  const quiet = { logLevel: "warn", schema: { response: { 200: health } } } as const;
+  app.get("/api/health", quiet, async () => {
     // سيرفر لا يصل القاعدة لا يخدم أحداً، فيخرج من الدور
     await db.ping();
     const isTraining = config.TRAINING;
