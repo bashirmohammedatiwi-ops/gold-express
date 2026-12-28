@@ -55,7 +55,7 @@ training.example.com, merchant.training.example.com, courier.training.example.co
 ./training.sh install 203.0.113.5:8443 203.0.113.5:8444 203.0.113.5:8445
 ```
 
-شهادة الرقم من Let's Encrypt [عمرها ستة أيام](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)، و`certbot --nginx` لا يصدرها. تحتاج Certbot 5.4 فأحدث، ومجلداً يقرأ منه Let's Encrypt على المنفذ 80. وإذا كان الموجود أقدم فلا تحدّثه قبل أن تعرف أي مواقع يجدد شهاداتها.
+شهادة الرقم من Let's Encrypt [عمرها ستة أيام](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)، و`certbot --nginx` لا يصدرها. تحتاج Certbot 5.4 فأحدث، ومجلداً يقرأ منه Let's Encrypt على المنفذ 80. وإذا كان الموجود أقدم فلا تحدّثه، فهو يجدد شهادات المواقع الأخرى. شغّل الأحدث من صورة `certbot/certbot` بمجلد إعداد وحده. لكن `--deploy-hook` داخل الحاوية لا يصل nginx الذي على الخادم، فالتجديد وبعده إعادة التحميل يكونان في مهمة مجدولة على الخادم نفسه.
 
 **قبل أي إضافة** اعرف من يجيب على رقم الخادم الآن، وتأكد أن المنافذ الثلاثة فارغة:
 
