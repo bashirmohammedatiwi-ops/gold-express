@@ -9,6 +9,7 @@ import type { App } from "../../http/module.ts";
 import { fingerprint } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { createMessages, type Messages, messagesReach } from "../../lib/messages.ts";
+import { Signs } from "../../lib/signs.ts";
 import { forgiveAttempt } from "../auth/throttle.ts";
 import { AppCodes } from "./app-codes.ts";
 import { type CodePurpose, countCode, countTry, wrongKey } from "./code-limits.ts";
@@ -145,7 +146,7 @@ export class MessageCodes implements PhoneCodes {
 /** لكل قسم يطلب رمزاً. الحدود في القاعدة، فتُعدّ معاً */
 export const phoneCodesFor = (app: Pick<App, "log">, db: Db, config: Config): PhoneCodes =>
   messagesReach(config)
-    ? new MessageCodes(db, createMessages(config), config.SECRETS_KEYS[0], (error) =>
+    ? new MessageCodes(db, createMessages(config, new Signs(db)), config.SECRETS_KEYS[0], (error) =>
         app.log.error(error, "message not sent"),
       )
     : new AppCodes(db, config.SECRETS_KEYS);

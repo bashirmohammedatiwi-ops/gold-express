@@ -18,15 +18,14 @@ import { handleError } from "./http/error-handler.ts";
 import { type App, createServer, type Module, registerModules } from "./http/module.ts";
 import { Background } from "./lib/background.ts";
 import { forbidden } from "./lib/errors.ts";
-import { FileStore } from "./lib/file-store.ts";
+import { createStores } from "./lib/file-store.ts";
 import { allOf } from "./lib/in-turn.ts";
+import { Signs } from "./lib/signs.ts";
 import { SessionsService } from "./modules/auth/sessions.service.ts";
 import { MODULES } from "./modules/index.ts";
 import { MemberSessions } from "./modules/merchant-team/member-sessions.ts";
 
 const CLEAN_UP_EVERY = 3_600_000;
-/** وقت كافٍ لتشغيل الترحيل قبل أن تنتهي أقسام السجلات */
-const MONTHS_AHEAD = 3;
 
 const health = z.object({
   ok: z.literal(true),
@@ -37,7 +36,6 @@ const health = z.object({
     newest: z.number().int(),
     url: z.string().nullable(),
   }),
-  warnings: z.array(z.string()),
 });
 
 async function registerPlugins(app: App) {
@@ -69,11 +67,11 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   app.decorateRequest("auth", null);
   app.decorateRequest("memberAuth", null);
 
-  const files = new FileStore(config.FILES_DIR);
+  const { photos, files } = createStores(config);
   const renderer = new Renderer(config.TRAINING);
   const exporter = new Exporter(db, renderer);
   const preparer = new Preparer(db, exporter, renderer, files);
-  const background = new Background();
+  const background = new Background(new Signs(db));
   app.decorate("background", background);
   background.add({
     name: "clean_up",
@@ -110,18 +108,17 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   });
 
   app.get("/api/health", { schema: { response: { 200: health } } }, async () => {
-    const months = await db.partitionMonthsLeft();
+    // سيرفر لا يصل القاعدة لا يخدم أحداً، فيخرج من الدور
+    await db.ping();
     const isTraining = config.TRAINING;
     return {
       ok: true as const,
       isTraining,
       apps: appBuilds(config),
-      warnings: months < MONTHS_AHEAD ? ["log_partitions_ending"] : [],
     };
   });
 
   const memberExporter = new MemberExporter(db, renderer);
-  const photos = new FileStore(config.PHOTOS_DIR);
   const services = {
     db,
     config,

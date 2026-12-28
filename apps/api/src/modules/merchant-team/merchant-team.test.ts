@@ -5,6 +5,7 @@ import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
 import { createWorld, type World } from "../../../test/world.ts";
 import type { Member } from "../../lib/member.ts";
 import { createMessages } from "../../lib/messages.ts";
+import { Signs } from "../../lib/signs.ts";
 import { MemberLogin } from "./member-login.ts";
 import { MessageCodes } from "./phone-codes.ts";
 
@@ -328,7 +329,12 @@ describe("الدخول", () => {
 
     const off = new MemberLogin(
       w.db,
-      new MessageCodes(w.db, createMessages({ MESSAGES: "off", TRAINING: false }), key, failed),
+      new MessageCodes(
+        w.db,
+        createMessages({ MESSAGES: "off", TRAINING: false }, new Signs(w.db)),
+        key,
+        failed,
+      ),
     );
     for (const phone of [his, "07899999998"]) {
       await expect(off.askForPassword(phone, meta)).rejects.toMatchObject({ code: "messages_off" });

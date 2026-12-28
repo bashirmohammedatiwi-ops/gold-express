@@ -17,6 +17,7 @@ import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { type App, done, type Module, ok } from "../../http/module.ts";
 import { invalidField } from "../../lib/errors.ts";
 import { createMessages } from "../../lib/messages.ts";
+import { Signs } from "../../lib/signs.ts";
 import { DeliveryCodesService } from "./delivery-codes.service.ts";
 import { viewProof } from "./proof-view.ts";
 import { ShipmentPhotosService } from "./shipment-photos.service.ts";
@@ -24,7 +25,11 @@ import { ShipmentPhotosService } from "./shipment-photos.service.ts";
 export const deliveryProofModule: Module = {
   name: "delivery-proof",
   register(app, { db, config, photos }) {
-    const codes = new DeliveryCodesService(db, createMessages(config), config.SECRETS_KEYS[0]);
+    const codes = new DeliveryCodesService(
+      db,
+      createMessages(config, new Signs(db)),
+      config.SECRETS_KEYS[0],
+    );
     courierRoutes(app, codes, new ShipmentPhotosService(db, photos));
     helperRoutes(app, db, codes);
   },

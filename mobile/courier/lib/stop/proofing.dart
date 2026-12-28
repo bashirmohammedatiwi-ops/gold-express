@@ -106,7 +106,8 @@ class ProofingOf extends Notifier<Proofing> {
       if (ref.mounted) state = state.copyWith(step: next, tail: tail);
     } on ApiFailure catch (failure) {
       if (!ref.mounted) return;
-      if (failure.code == 'messages_off') {
+      // مطفأة عندنا أو معطلة عند الشركة المرسلة: الزبون واقف، فلا ننتظرها
+      if (const {'messages_off', 'message_not_sent'}.contains(failure.code)) {
         state = state.copyWith(hasNoMessages: true);
         return askHelp();
       }

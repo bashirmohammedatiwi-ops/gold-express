@@ -43,6 +43,7 @@ export const app = await buildApp({
   TRAINING: false,
   FILES_DIR: join(tmpdir(), "dahab-bench-files"),
   PHOTOS_DIR: join(tmpdir(), "dahab-bench-files"),
+  BUCKET_REGION: "auto",
   MESSAGES: "off",
   BACKGROUND: false,
   ASSISTANT: "off" as const,

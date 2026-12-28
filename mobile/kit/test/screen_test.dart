@@ -54,4 +54,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('أرسل'), findsOneWidget);
   });
+
+  testWidgets('تاريخ قديم طويل بجانب السطر ينزل إلى سطرين ولا يخرج من هاتف ضيق', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const old = '28 كانون الأول 2025 10:30 ص';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: themeOf(Brightness.light),
+        home: const Directionality(
+          textDirection: TextDirection.rtl,
+          child: Material(
+            child: LineRow(
+              title: 'وصلت مخزن الفرع',
+              aside: Text(old, style: Texts.small),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.text(old)).left, greaterThanOrEqualTo(0));
+    expect(tester.getSize(find.text(old)).width, lessThan(160));
+  });
 }
