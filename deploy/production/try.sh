@@ -149,17 +149,27 @@ echo restore | ./production.sh restore "$moment"
 is "the name before the mistake" "$(sql "select full_name from users limit 1")" "After the backup"
 is "the photo deleted after it" "$(on_disk)" "$photos"
 ./production.sh backup </dev/null
+moment=$(TZ='<+03>-3' date '+%F %T')
+sleep 2
+compose exec -T api-a rm /data/photos/ab/ab-1
+left=$(on_disk)
+./production.sh backup </dev/null
 
 step "photos move from the disk to a bucket"
 sed -i -e 's#^BUCKET_URL=.*#BUCKET_URL=https://store.test/pictures#' -e 's/^BUCKET_REGION=.*/BUCKET_REGION=us-east-1/' \
   -e 's/^BUCKET_KEY_ID=.*/BUCKET_KEY_ID=trial/' -e 's/^BUCKET_KEY=.*/BUCKET_KEY=trial-secret/' .env
 ./production.sh update
-is "photos in the bucket" "$(docker exec dahab-trial-store sh -c 'cat /store/pictures/photos/* | sha256sum')" "$photos"
+is "photos in the bucket" "$(docker exec dahab-trial-store sh -c 'cat /store/pictures/photos/* | sha256sum')" "$left"
 is "photos left on the disk" "$(compose exec -T api-a sh -c 'ls -d /data/photos 2>/dev/null | wc -l')" 0
 read_one="import('./src/lib/file-store.ts').then(async ({ createStores }) =>
   console.log((await createStores(process.env).photos.read('cd-3')).length))"
 is "the server reads an old photo from the bucket" "$(compose exec -T api-a node -e "$read_one")" 90000
 ./production.sh backup </dev/null
-is "photos in the copy" "$(docker exec dahab-trial-store sh -c 'ls /store/copies/photos/now | grep -c "\-[123].bin$"')" 3
+is "photos in the copy" "$(docker exec dahab-trial-store sh -c 'ls /store/copies/photos/now | grep -c "\-[123].bin$"')" 2
 ./production.sh restore-test </dev/null
+
+step "a photo deleted before the move comes back where the server reads it"
+sleep 60
+echo restore | ./production.sh restore "$moment"
+is "photos in the bucket" "$(docker exec dahab-trial-store sh -c 'cat /store/pictures/photos/* | sha256sum')" "$photos"
 echo "all passed"
