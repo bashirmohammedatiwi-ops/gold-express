@@ -10,8 +10,9 @@ readonly MADE=(OWNER_PASSWORD APP_PASSWORD SECRETS_KEY BACKUP_PASSWORD)
 # ما في جلسة صاحب الخادم يغلب .env عند Docker
 unset "${!COMPOSE_@}" "${NEEDED[@]}" "${MADE[@]}" "${!BUCKET_@}" "${!MESSAGES@}" "${!APP_@}"
 
-# ربع ذاكرة هذا الخادم، فالسيرفرات والواجهة معها عليه. يُحسب كل مرة، فـ.env قد يأتي من خادم أكبر
-DB_BUFFERS=$(awk '/^MemTotal/ { print int($2 / 4096) }' /proc/meminfo)MB
+# ربع ذاكرة هذا الخادم، فالسيرفرات والواجهة معها عليه. يُحسب كل مرة، فـ.env قد يأتي من خادم أكبر.
+# مقرب إلى 256، فتحديث النواة يغيّر المجموع قليلاً، وكل تغيير هنا يعيد إنشاء القاعدة أثناء update
+DB_BUFFERS=$(awk '/^MemTotal/ { print int($2 / 4096 / 256) * 256 }' /proc/meminfo)MB
 export DB_BUFFERS
 
 source ../common.sh
