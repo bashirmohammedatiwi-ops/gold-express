@@ -104,7 +104,7 @@ export class LiveShipments implements ApiShipments {
 
   async #insert(tx: Tx, member: Member, input: ApiShipmentInput, meta: RequestMeta) {
     const storeId = await storeFor(tx, member, input.store_id);
-    const place = await areaFor(tx, member, input, await knownAreas(tx));
+    const place = await areaFor(tx, member, input, await knownAreas(tx, input.province));
     const warnings = await warningsBefore(tx, member, input);
     const row = await this.#writer.insertIn(
       tx,
@@ -185,7 +185,8 @@ async function editedFields(tx: Tx, member: Member, row: ShipmentRow, input: Api
   const { cod_amount = row.codAmount, declared_value = row.declaredValue } = input;
   const wrong = apiAmountsProblem({ cod_amount, declared_value });
   if (wrong) throw ApiProblem.ofFields(wrong);
-  const place = await areaAfter(tx, member, row, input, await knownAreas(tx));
+  const areas = await knownAreas(tx, input.province ?? row.governorate);
+  const place = await areaAfter(tx, member, row, input, areas);
   return withoutMissing({
     ...place,
     governorate: input.province,
