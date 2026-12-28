@@ -5,6 +5,8 @@ x-limits: &limits
   restart: unless-stopped
   init: true
   pids_limit: 300
+  # ربع الحصة المعتادة: إذا ازدحم الخادم تسبقنا التطبيقات الأخرى
+  cpu_shares: 256
   security_opt: ["no-new-privileges:true"]
   logging:
     driver: local

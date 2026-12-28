@@ -46,12 +46,20 @@ check_server() {
   ((disk >= 17000)) || fail "building needs 17 GB of free disk, and only $disk MB is free"
 }
 
-# البناء في حاوية وحدها بحد للذاكرة والمعالج، فلا يبطئ التطبيقات الأخرى. تزول بعده ومعها ما خزنته
+# معالجان على الأكثر، ويبقى للتطبيقات الأخرى واحد على الأقل. والخادم ذو المعالج الواحد نعطي نصفه
+build_quota() {
+  local spare=$(($(nproc) - 1))
+  ((spare > 0)) || { echo 50000 && return; }
+  echo $(((spare < 2 ? spare : 2) * 100000))
+}
+
+# البناء في حاوية وحدها بحد للذاكرة والمعالج، ودورها بعد غيرها إذا ازدحم الخادم، فلا يبطئ التطبيقات الأخرى. تزول بعده ومعها ما خزنته
 build() {
   trap 'docker buildx rm --force "$BUILDER" >/dev/null 2>&1 || true' EXIT
   docker buildx inspect "$BUILDER" >/dev/null 2>&1 || docker buildx create --name "$BUILDER" \
     --driver docker-container \
-    --driver-opt memory=4g --driver-opt cpu-period=100000 --driver-opt cpu-quota=200000 \
+    --driver-opt memory=4g --driver-opt cpu-shares=256 \
+    --driver-opt cpu-period=100000 --driver-opt "cpu-quota=$(build_quota)" \
     --buildkitd-flags "--oci-max-parallelism 1" >/dev/null
   compose build --builder "$BUILDER"
 }
