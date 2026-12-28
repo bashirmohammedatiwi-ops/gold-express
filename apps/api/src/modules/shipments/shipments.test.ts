@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { Overview, Shipment, ShipmentList } from "@dahab/shared";
-import { eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { rowsRead } from "../../../test/rows-read.ts";
 import { actorOf, createWorld, type Person, type World } from "../../../test/world.ts";
 import { shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { IS_LATE, IS_OPEN } from "../../lib/scope.ts";
 import { matching } from "./shipment-paths.ts";
 
 let w: World;
@@ -580,6 +581,18 @@ describe("البحث والهاتف والملصق", () => {
       );
     expect(await search(one.number)).toBe(1);
     expect(await search("9999999990")).toBe(0);
+  });
+
+  test("المتأخرة في الشركة كلها تُقرأ من المفتوحة وحدها، لا مما انتهى", async () => {
+    await w.owner.query("analyze shipments");
+    await w.db.asSystem(async (tx) => {
+      const open = await tx.$count(shipments, IS_OPEN);
+      expect(open).toBeLessThan(await tx.$count(shipments));
+      // في شركة كبيرة لا يُرتب كل المفتوح لأجل صفحة، فيُمنع الترتيب هنا أيضاً
+      await tx.execute(sql`set local enable_sort = off`);
+      const latest = () => tx.select().from(shipments).where(IS_LATE).orderBy(desc(shipments.id));
+      expect(await rowsRead(tx, "shipments", () => latest().limit(20))).toBeLessThanOrEqual(open);
+    });
   });
 
   test("بالرقم والوصل والهاتف واسم التاجر، بأي كتابة", async () => {

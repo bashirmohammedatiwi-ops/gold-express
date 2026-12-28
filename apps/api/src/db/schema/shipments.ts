@@ -227,6 +227,8 @@ export const shipments = pgTable(
     index("shipments_open_idx")
       .on(t.currentBranchId, t.status, t.statusChangedAt)
       .where(isOpen(t.status)),
+    // المتأخرة في الشركة كلها، الأحدث أولاً. بلا هذا تمر على كل ما انتهى حتى تجد القليل الذي تأخر
+    index("shipments_open_latest_idx").on(t.id).where(isOpen(t.status)),
     // عمل المخزن يقرأ فرعاً واحداً، والشركة فيها مئات
     index("shipments_stored_idx").on(t.currentBranchId).where(sql`${t.status} = 'at_warehouse'`),
     index("shipments_off_hours_idx")
