@@ -11,8 +11,8 @@ export async function measureScreens() {
     `select number, recipient_phone as phone, merchant_name as name,
      merchant_id as "merchantId" from shipments
    where id in (select (random() * (select max(id) from shipments))::bigint from generate_series(1, 80))
-     -- أرقام التاجر الكبير مصطنعة، وملفه يُقاس وحده
-     and number not like 'BIG%'`,
+     -- أرقام التاجر الكبير وسنوات years مصطنعة
+     and number ~ '^[0-9]'`,
   );
   const of = (url: (sample: Sample) => string) => samples.map(url);
   const search = (text: string) => `/api/shipments?q=${encodeURIComponent(text)}`;
@@ -24,7 +24,7 @@ export async function measureScreens() {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" });
   const { rows: busiest } = await owner.query<{ id: string }>(
     `select holder_user_id as id from shipments where current_branch_id = 100
-     and status = 'out_for_delivery' group by 1 order by count(*) desc limit 5`,
+     and status = 'out_for_delivery' and holder_user_id is not null group by 1 order by count(*) desc limit 5`,
   );
   await measure("جدول مندوبي الفرع", PAGE, manager, ["/api/couriers?branchId=100"]);
   await measure(
