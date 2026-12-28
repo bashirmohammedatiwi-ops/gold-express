@@ -57,6 +57,9 @@ test("كل إرسال يترك علامته، ورصيد يوشك أن ينته�
   await send();
   answering(200, { remainingCredit: 0, paymentType: "postpaid" });
   await send();
+  // رقم واحد خاطئ ليس عطلاً عندهم
+  answering(400, {});
+  await failureOf();
   answering(500, {});
   await failureOf();
   expect(note.mock.calls).toEqual([
