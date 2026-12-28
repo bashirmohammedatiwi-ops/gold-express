@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# الخادم الحقيقي، على خادم له وحده. الشرح في README.md بجانبه.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+readonly PROJECT=dahab
+readonly NEEDED=(DASHBOARD MERCHANT COURIER BACKUP_ENDPOINT BACKUP_BUCKET BACKUP_REGION BACKUP_KEY_ID BACKUP_KEY)
+readonly MADE=(OWNER_PASSWORD APP_PASSWORD SECRETS_KEY BACKUP_PASSWORD DB_BUFFERS)
+
+# ما في جلسة صاحب الخادم يغلب .env عند Docker
+unset "${!COMPOSE_@}" "${NEEDED[@]}" "${MADE[@]}" "${!BUCKET_@}" "${!MESSAGES@}" "${!APP_@}"
+
+source ../common.sh
+
+check_settings() {
+  [[ -f .env ]] || fail "copy settings.example to .env and fill it in first"
+  chmod 600 .env
+  local name
+  for name in "${NEEDED[@]}"; do
+    [[ -n $(value "$name") ]] || fail "$name is empty in .env"
+  done
+  for name in DASHBOARD MERCHANT COURIER; do
+    [[ $(value "$name") =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] ||
+      fail "$name must be a name alone, like app.example.com"
+  done
+}
+
+installed() {
+  check_settings
+  local name
+  for name in "${MADE[@]}"; do
+    [[ -n $(value "$name") ]] || fail "$name is missing from .env. Start with: ./production.sh install"
+  done
+}
+
+has_database() {
+  docker volume inspect "${PROJECT}_db" >/dev/null 2>&1
+}
+
+# ما كُتب من قبل لا يتغير: كلمة نسخ جديدة تقفل النسخ القديمة إلى الأبد
+make_secrets() {
+  local memory
+  memory=$(awk '/^MemTotal/ { print int($2 / 1024) }' /proc/meminfo)
+  add OWNER_PASSWORD "$(random 24)"
+  add APP_PASSWORD "$(random 24)"
+  add SECRETS_KEY "$(openssl rand -base64 32)"
+  add BACKUP_PASSWORD "$(random 32)"
+  # ربع الذاكرة، فالسيرفرات والواجهة معها على الخادم نفسه
+  add DB_BUFFERS "$((memory / 4))MB"
+}
+
+add() {
+  [[ -n $(value "$1") ]] || printf '%s=%s\n' "$1" "$2" >>.env
+}
+
+migrate() {
+  compose up --detach --wait db pooler
+  # الترحيل يقفل على الجلسة، فيصل القاعدة مباشرة لا عبر PgBouncer
+  compose run --rm --no-deps \
+    --env "MIGRATION_DATABASE_URL=postgres://postgres:$(value OWNER_PASSWORD)@db:5432/dahab" \
+    tasks node src/cli/migrate.ts
+}
+
+# واحد بعد آخر، والآخر يخدم. من يعمل الآن لا يشعر بالتحديث
+start() {
+  local service
+  for service in api-a api-b tasks; do
+    compose up --detach --wait --wait-timeout 180 --no-deps "$service"
+  done
+  compose up --detach --wait --wait-timeout 180
+  # ملف Caddy يُقرأ من جديد بلا قطع
+  compose exec gateway caddy reload --config /etc/caddy/Caddyfile 2>/dev/null
+}
+
+install() {
+  check_settings
+  if has_database; then fail "already installed. Use: ./production.sh update"; fi
+  check_server
+  make_secrets
+  build
+  migrate
+  start
+  cat <<DONE
+
+Running at https://$(value DASHBOARD)
+Now, in this order:
+  1. Copy .env to a password manager. Without it no backup can ever be opened.
+  2. ./production.sh admin "full name" 07701234567
+  3. ./production.sh backup && ./production.sh restore-test
+  4. Point the outside monitor at https://$(value DASHBOARD)/api/health/alarms
+DONE
+}
+
+update() {
+  installed
+  check_server
+  build
+  local before
+  before=$(TZ='<+03>-3' date '+%F %T%:::z')
+  migrate
+  start
+  drop_images --filter dangling=true
+  echo "updated. The minute before it: ./production.sh restore '$before'"
+}
+
+restore() {
+  installed
+  check_server
+  if has_database; then
+    echo "This replaces the database on this server with the copy${1:+ of $1}. What came after it is lost."
+    read -r -p "Type restore to go on: " answer
+    [[ $answer == restore ]] || fail "nothing was changed"
+  fi
+  build
+  compose down
+  compose run --rm --no-deps backup restore "${1:-}"
+  # التطبيق قد يكون أحدث من النسخة
+  migrate
+  start
+  echo "restored. Take a new copy now: ./production.sh backup"
+}
+
+case ${1:-} in
+  install) install ;;
+  update) update ;;
+  admin) installed && compose run --rm --no-deps tasks node src/cli/create-admin.ts "${@:2}" ;;
+  backup) installed && compose exec backup backup.sh save ;;
+  restore-test) installed && compose exec backup backup.sh restore-test ;;
+  restore) restore "${2:-}" ;;
+  status) installed && compose ps --all && compose exec backup gosu postgres pgbackrest --stanza=dahab info ;;
+  *) fail "usage: ./production.sh install | update | admin | backup | restore-test | restore [time] | status" ;;
+esac

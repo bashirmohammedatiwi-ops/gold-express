@@ -74,7 +74,9 @@ export type Config = Omit<z.infer<typeof schema>, "SECRETS_KEY" | "SECRETS_KEY_O
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = schema.safeParse(env);
+  // Compose يعطي ما تُرك فارغاً في ملف الإعداد نصاً فارغاً
+  const written = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ""));
+  const parsed = schema.safeParse(written);
   if (!parsed.success) {
     throw new Error(`Invalid configuration:\n${z.prettifyError(parsed.error)}`);
   }

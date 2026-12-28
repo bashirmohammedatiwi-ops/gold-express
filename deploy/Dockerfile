@@ -1,4 +1,5 @@
-# ثلاث صور من بناء واحد: api السيرفر، وweb لوحة التحكم، وgateway تطبيقا الهاتف في المتصفح ومعهما Caddy.
+# صور من بناء واحد: api السيرفر، وweb لوحة التحكم، وgateway تطبيقا الهاتف في المتصفح ومعهما Caddy،
+# وdb القاعدة ونسخها الاحتياطي، وهي للخادم الحقيقي وحده.
 # لا يدخل أي منها سر ولا عنوان، فالصورة نفسها تعمل على أي خادم.
 
 FROM node:26-bookworm-slim AS workspace
@@ -59,3 +60,13 @@ RUN set -e; for app in merchant courier; do \
 FROM caddy:2-alpine AS gateway
 COPY --from=flutter /mobile/merchant/build/web /srv/merchant
 COPY --from=flutter /mobile/courier/build/web /srv/courier
+
+FROM postgres:18 AS db
+RUN apt-get update \
+  && apt-get install --yes --no-install-recommends ca-certificates pgbackrest pgbouncer \
+  && rm -rf /var/lib/apt/lists/* \
+  && install --directory --owner postgres --mode 700 /var/spool/pgbackrest
+COPY --from=rclone/rclone:1 /usr/local/bin/rclone /usr/local/bin/
+COPY deploy/production/db/pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
+COPY deploy/production/db/pgbouncer.ini /etc/pgbouncer/pgbouncer.ini
+COPY deploy/production/db/backup.sh deploy/production/db/pooler.sh /usr/local/bin/
