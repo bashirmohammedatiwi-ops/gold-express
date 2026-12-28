@@ -15,6 +15,8 @@ for app in merchant courier; do
     http://10.0.2.2:4100 "$work/key.p12" "$work/$app.apk"
   adb install "$work/$app.apk"
 done
+# الهاتف الافتراضي البطيء يعرض «لا يستجيب» عن شاشته الرئيسية فوق تطبيقنا
+adb shell settings put global hide_error_dialogs 1
 adb logcat --clear
 status=0
 pnpm exec playwright test --config playwright.android.config.ts || status=$?

@@ -8,6 +8,7 @@ import { AndroidPhone, wait } from "./device.ts";
 test.describe.configure({ mode: "serial" });
 
 const phone = new AndroidPhone("com.dahabexpress.courier.training");
+test.beforeAll(() => phone.readiesCamera());
 test.afterEach(({ browserName: _ }, { status, expectedStatus }) => {
   if (status !== expectedStatus) phone.shot("courier-failed");
 });

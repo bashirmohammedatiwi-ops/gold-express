@@ -3,7 +3,8 @@
 # الاستعمال: STORE_PASSWORD=… sign.sh <الملف المبني> <https://العنوان:المنفذ> <ملف المفتاح> <الملف الناتج>
 set -euo pipefail
 built=$(realpath "$1") address=$2 key=$(realpath "$3") signed=$(realpath -m "$4")
-[[ $address =~ ^https?://[^/[:space:]]+$ ]] || { echo "bad address: $address" >&2; exit 1; }
+# http يرسل الجلسة مكشوفة، فهو لهذا الجهاز وحده كما يراه هاتفه الافتراضي
+[[ $address =~ ^(https://[^/[:space:]]+|http://(10\.0\.2\.2|localhost)(:[0-9]+)?)$ ]] || { echo "bad address: $address" >&2; exit 1; }
 : "${STORE_PASSWORD:?}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

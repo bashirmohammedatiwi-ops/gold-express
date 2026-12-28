@@ -7,9 +7,9 @@ on:
     branches: [main]
     paths: ["mobile/**", ".github/workflows/phones.yml"]
 
+# الكتابة لمهمتي المسودة وحدهما، فلا يغيّر الكود ما ننزّله من غيرنا وقت البناء. ولهذا أيضاً يُثبَّت برقم الالتزام
 permissions:
-  # لمسودة الإصدار التي فيها الصور وملفا التنصيب
-  contents: write
+  contents: read
 
 env:
   FLUTTER: 3.50.4
@@ -57,7 +57,7 @@ jobs:
           # فحص Lint في مكتبات أندرويد يقف على ما قبلها
           java-version: "21"
           cache: gradle
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: ${{ env.FLUTTER }}
           cache: true
@@ -76,9 +76,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
-          SHOTS: ${{ github.workspace }}/shots
+          SHOTS: ${{ github.workspace }}/results/shots
         with:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
@@ -89,8 +89,29 @@ jobs:
       # ملفا التنصيب بلا عنوان ولا توقيع نشر: يكملهما mobile/release/sign.sh عند من ينشر
       - if: always()
         run: |
-          mv server.log shots/ || true
-          mobile/release/draft.sh "android-${{ matrix.api-level }}" shots
+          mkdir -p results/shots
+          mv server.log results/shots/ || true
+          for app in merchant courier; do cp "mobile/$app/build/app/outputs/flutter-apk/app-release.apk" "results/$app.apk" || true; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phones-android-${{ matrix.api-level }}
+          path: results
+          retention-days: 7
+
+  android-draft:
+    needs: android
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: phones-android-*
+          path: results
+      - run: mobile/release/draft.sh results
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -102,7 +123,7 @@ jobs:
       group: iphone-${{ github.ref }}
     steps:
       - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: ${{ env.FLUTTER }}
           cache: true
@@ -113,8 +134,26 @@ jobs:
         working-directory: mobile
       - run: for app in merchant courier; do (cd "$app" && flutter build ios --simulator --debug); done
         working-directory: mobile
-      - run: mobile/e2e/iphone/open-both.sh shots
+      - run: mobile/e2e/iphone/open-both.sh results/shots
       - if: always()
-        run: mobile/release/draft.sh iphone shots
+        uses: actions/upload-artifact@v4
+        with:
+          name: phones-iphone
+          path: results
+          retention-days: 7
+
+  iphone-draft:
+    needs: iphone
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: phones-iphone*
+          path: results
+      - run: mobile/release/draft.sh results
         env:
           GH_TOKEN: ${{ github.token }}

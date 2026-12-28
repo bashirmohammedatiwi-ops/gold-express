@@ -23,7 +23,7 @@ const middle = ({ left, top, right, bottom }: Box) => ({
 
 /** زر «السماح» في نافذة أندرويد، باسمه في كل إصدار منه */
 const ALLOW = /:id\/permission_allow(_foreground_only)?_button$/;
-/** كاميرا الهاتف نفسها تسأل عن الموقع أول مرة تُفتح، بنافذة أندرويد ثم بصفحة منها، ولا نحتاجه منها */
+/** ما تسأله كاميرا الهاتف أول مرة تُفتح: نافذة أندرويد، ثم صفحة منها */
 const isQuestion = ({ id, words }: Shown): boolean =>
   /:id\/permission_deny(_and_dont_ask_again)?_button$/.test(id) || /^next$/i.test(words);
 /** الالتقاط ثم القبول في كاميرا أندرويد */
@@ -141,14 +141,27 @@ export class AndroidPhone {
   allows = async (): Promise<void> =>
     this.#press(await this.#wait(`${ALLOW}`, (shown) => shown.find(({ id }) => ALLOW.test(id))));
 
-  /** كاميرا الهاتف قد تسأل أولاً، ولا تلتقط قبل أن تجهز، فيُضغط ما تعرضه حتى تُقبل الصورة */
+  /** بعد أسئلتها تنسى كاميرا الهاتف من فتحها ولا ترجع الصورة إليه، فيُجاب عنها قبل أن نحتاجها */
+  async readiesCamera(): Promise<void> {
+    shell("am", "start", "-a", "android.media.action.STILL_IMAGE_CAMERA");
+    let quiet = 0;
+    await expect(() => {
+      const shown = this.#read();
+      const question = shown.find(isQuestion);
+      if (question) this.#press(question);
+      quiet = !question && shown.some(({ id }) => SHUTTER.test(id)) ? quiet + 1 : 0;
+      // السؤال قد يظهر بعد الزر بلحظة
+      expect(quiet).toBe(2);
+    }).toPass({ timeout: 90_000, intervals: [2000] });
+    shell("am", "force-stop", "com.android.camera2");
+  }
+
+  /** لا تلتقط قبل أن تجهز، فيُعاد الضغط حتى تُعرض الصورة للقبول */
   async takesPhoto(): Promise<void> {
     await expect(async () => {
       const shown = this.#read();
       const next =
-        shown.find(({ id }) => KEEP_PHOTO.test(id)) ??
-        shown.find(isQuestion) ??
-        shown.find(({ id }) => SHUTTER.test(id));
+        shown.find(({ id }) => KEEP_PHOTO.test(id)) ?? shown.find(({ id }) => SHUTTER.test(id));
       if (next) this.#press(next);
       expect(next?.id ?? "").toMatch(KEEP_PHOTO);
     }).toPass({ timeout: 60_000, intervals: [3000] });
