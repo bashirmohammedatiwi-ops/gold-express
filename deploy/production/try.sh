@@ -169,7 +169,7 @@ is "photos in the copy" "$(docker exec dahab-trial-store sh -c 'ls /store/copies
 ./production.sh restore-test </dev/null
 
 step "a photo deleted before the move comes back where the server reads it"
-sleep 60
+sleep 130
 echo restore | ./production.sh restore "$moment"
 is "photos in the bucket" "$(docker exec dahab-trial-store sh -c 'cat /store/pictures/photos/* | sha256sum')" "$photos"
 echo "all passed"
