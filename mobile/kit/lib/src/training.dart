@@ -57,8 +57,12 @@ class _TrainingFrameState extends State<TrainingFrame> {
       ),
       if (_isOpen) const _Messages(),
       Expanded(
-        // الشريط أخذ مكان الساعة، فلا تترك الشاشة له مكاناً ثانياً
-        child: MediaQuery.removePadding(context: context, removeTop: true, child: widget.child),
+        // كل شاشة تحجب ما رُسم قبلها عن قارئ الشاشة، والحد هنا يبقي الشريط مقروءاً
+        child: Semantics(
+          container: true,
+          // الشريط أخذ مكان الساعة، فلا تترك الشاشة له مكاناً ثانياً
+          child: MediaQuery.removePadding(context: context, removeTop: true, child: widget.child),
+        ),
       ),
     ],
   );
