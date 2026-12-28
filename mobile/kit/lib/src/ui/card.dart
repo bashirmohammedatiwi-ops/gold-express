@@ -139,7 +139,7 @@ class LineRow extends StatelessWidget {
                   ],
                 ),
               ),
-              ?aside,
+              if (aside != null) _Aside(aside),
             ],
           ),
         ),
@@ -149,6 +149,18 @@ class LineRow extends StatelessWidget {
 }
 
 /// أثر الضغط يملأ السطر من حافة البطاقة إلى حافتها، وهي تقص زواياه
+/// ما بجانب السطر لا يأخذ أكثر من نصفه: تاريخ قديم طويل ينزل إلى سطرين ولا يخرج من الشاشة
+class _Aside extends StatelessWidget {
+  const _Aside(this.child);
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
+    child: DefaultTextStyle.merge(textAlign: TextAlign.end, child: child),
+  );
+}
+
 class _RowInk extends InkWell {
   const _RowInk({super.onTap, super.child});
 
