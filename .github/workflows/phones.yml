@@ -152,8 +152,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with:
-          pattern: phones-iphone*
-          path: results
+          name: phones-iphone
+          path: results/phones-iphone
       - run: mobile/release/draft.sh results
         env:
           GH_TOKEN: ${{ github.token }}
