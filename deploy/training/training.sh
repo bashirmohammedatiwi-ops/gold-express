@@ -75,7 +75,7 @@ start() {
 check_address() {
   [[ $1 =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+(:([1-9][0-9]{0,4}))?$ ]] ||
     fail "$1 is not an address like training.example.com or 203.0.113.5:8443"
-  local port=${BASH_REMATCH[4]:-8443}
+  local port=${BASH_REMATCH[3]:-8443}
   ((port != 443)) || fail "write $1 without :443, or give it another port"
   ((port <= 65535)) || fail "$port is not a port"
 }
