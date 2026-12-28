@@ -49,6 +49,9 @@ const isAllSelected = (field: Element): boolean => {
 type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
 const known = new Map<string, Session>();
 
+/** أطول من انتقال شاشة إلى شاشة */
+const STILL_MS = 400;
+
 export class Phone {
   readonly page: Page;
   readonly number: string;
@@ -156,9 +159,18 @@ export class Phone {
     };
   }
 
-  tap = (name: string | RegExp) => this.page.getByRole("button", { name }).first().click();
+  /** إصبع ينتظر حتى تقف الشاشة. بلا هذا تقع الضغطة على شاشة تتبدل فتضيع */
+  async tap(name: string | RegExp): Promise<void> {
+    await this.page.waitForTimeout(STILL_MS);
+    await this.page.getByRole("button", { name }).first().click();
+  }
+
   /** عنوان الشاشة في نسخة المتصفح يغطي طرف الزر، ولا يمنع إصبعاً */
-  back = () => this.page.getByRole("button", { name: "رجوع" }).first().click({ force: true });
+  async back(): Promise<void> {
+    await this.page.waitForTimeout(STILL_MS);
+    await this.page.getByRole("button", { name: "رجوع" }).first().click({ force: true });
+  }
+
   /** نص معه زر يجمعه Flutter في اسم مجموعته */
   sees = (text: string | RegExp) =>
     expect(
@@ -256,7 +268,7 @@ export class Phone {
   /** صورة للمراجعة، عند التشغيل مع SHOTS=مجلد */
   async shot(name: string): Promise<void> {
     if (!process.env.SHOTS) return;
-    await this.page.waitForTimeout(400);
+    await this.page.waitForTimeout(STILL_MS);
     await this.page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
   }
 }
