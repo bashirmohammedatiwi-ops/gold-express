@@ -9,9 +9,9 @@ export default defineConfig({
   testMatch: "*.spec.ts",
   testIgnore: ["without-messages/*", "android/*"],
   workers: 1,
-  timeout: 60_000,
-  // فتح التطبيق من أوله يأخذ أكثر من 5 ثوانٍ على جهاز GitHub، كما تنتظر الضغطة
-  expect: { timeout: 10_000 },
+  timeout: 120_000,
+  // جهاز GitHub يرسم الشاشة بمعالجه وحده، فتبقى أحياناً على دائرة الانتظار أكثر من خمس ثوانٍ
+  expect: { timeout: 15_000 },
   // مجلد آخر، حتى لا يمسح Playwright سجل الرسائل عند بدايته
   outputDir: "test-results/runs",
   use: {
@@ -19,7 +19,8 @@ export default defineConfig({
     actionTimeout: 10_000,
     baseURL: "http://localhost:3200",
     locale: "ar-IQ",
-    trace: "retain-on-failure",
+    // تسجيلها يأخذ ثلث وقت المعالج، وهناك لا يفتحه أحد
+    trace: process.env.CI ? "off" : "retain-on-failure",
     launchOptions: {
       env: { ...process.env, LC_ALL: "C.UTF-8" },
       ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }),

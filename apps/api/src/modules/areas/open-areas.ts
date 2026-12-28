@@ -1,5 +1,6 @@
 /** المناطق: ما نوصل إليه الآن يختار منه التاجر، وكلها لمعرفة منطقة كُتبت نصاً */
-import { asc, eq, sql } from "drizzle-orm";
+import type { Governorate } from "@dahab/shared";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { areas } from "../../db/schema/index.ts";
 
@@ -9,11 +10,12 @@ import { areas } from "../../db/schema/index.ts";
  */
 export const isServed = sql<boolean>`is_area_served(${areas}.branch_id, ${areas}.governorate)`;
 
-export const knownAreas = (tx: Tx) =>
+/** يُسأل عن كل منطقة هل نوصل إليها، فمن يكتب شحنة واحدة يسأل عن محافظته وحدها */
+export const knownAreas = (tx: Tx, province?: Governorate) =>
   tx
     .select({ id: areas.id, name: areas.name, governorate: areas.governorate, isServed })
     .from(areas)
-    .where(eq(areas.isActive, true))
+    .where(and(eq(areas.isActive, true), province && eq(areas.governorate, province)))
     .orderBy(asc(areas.governorate), asc(areas.name));
 export type KnownArea = Awaited<ReturnType<typeof knownAreas>>[number];
 export type OpenArea = Omit<KnownArea, "isServed">;
