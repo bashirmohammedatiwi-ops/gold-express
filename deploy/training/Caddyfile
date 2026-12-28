@@ -34,17 +34,23 @@
 	}
 }
 
-http://{$DASHBOARD}:8080 {
-	import api
-	handle {
-		reverse_proxy web:3000
+# بالعنوان كاملاً مع منفذه: بلا نطاق تشترك الثلاثة برقم الخادم ويفرقها المنفذ وحده
+:8080 {
+	@dashboard header Host {$DASHBOARD}
+	handle @dashboard {
+		import api
+		handle {
+			reverse_proxy web:3000
+		}
 	}
-}
 
-http://{$MERCHANT}:8080 {
-	import app merchant
-}
+	@merchant header Host {$MERCHANT}
+	handle @merchant {
+		import app merchant
+	}
 
-http://{$COURIER}:8080 {
-	import app courier
+	@courier header Host {$COURIER}
+	handle @courier {
+		import app courier
+	}
 }

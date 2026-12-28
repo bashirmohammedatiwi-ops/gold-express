@@ -32,7 +32,7 @@ server {
     client_max_body_size 20m;
     location / {
         proxy_pass http://127.0.0.1:8088;
-        proxy_set_header Host $host;
+        proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
@@ -46,6 +46,16 @@ training.example.com, merchant.training.example.com, courier.training.example.co
 	reverse_proxy 127.0.0.1:8088
 }
 ```
+
+### بلا نطاق
+
+يعمل برقم الخادم وثلاثة منافذ، إذا كانت له شهادة تشمل الرقم والمنافذ مفتوحة في جدار الحماية:
+
+```bash
+./training.sh install 203.0.113.5:8443 203.0.113.5:8444 203.0.113.5:8445
+```
+
+وفي nginx يصير أول الملف `listen 8443 ssl; listen 8444 ssl; listen 8445 ssl;` مع سطري الشهادة، ويبقى الباقي كما هو. النطاق أفضل: المتصفح لا يفرق الدخول بين منافذ الرقم الواحد، فمن يدخل تطبيق المندوب يخرج من لوحة التحكم في المتصفح نفسه. افتح كل واحد منهما في متصفح أو نافذة خاصة.
 
 ## الدخول
 

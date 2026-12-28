@@ -74,16 +74,17 @@ start() {
 install() {
   local name dashboard=${1:-} merchant=${2:-} courier=${3:-} port=${4:-8088}
   [[ -n $courier ]] ||
-    fail "usage: ./training.sh install <dashboard name> <merchant name> <courier name> [port]"
+    fail "usage: ./training.sh install <dashboard address> <merchant address> <courier address> [port]"
   for name in "$dashboard" "$merchant" "$courier"; do
-    [[ $name =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || fail "$name is not a name like training.example.com"
+    [[ $name =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]+)?$ ]] ||
+      fail "$name is not an address like training.example.com or 203.0.113.5:8443"
   done
   [[ $dashboard != "$merchant" && $dashboard != "$courier" && $merchant != "$courier" ]] ||
-    fail "each of the three needs a name of its own"
+    fail "each of the three needs an address of its own"
   [[ $port =~ ^[0-9]+$ ]] && ((port >= 1024 && port <= 65535)) || fail "$port is not a free port"
   [[ ! -f .env ]] || fail "already installed, or stopped halfway. Use: ./training.sh update"
   if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
-    fail "port $port is taken. Give another one after the three names"
+    fail "port $port is taken. Give another one after the three addresses"
   fi
   check_server
   (
