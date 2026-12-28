@@ -14,7 +14,7 @@ class Welcome extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.palette.hero,
-    bottomNavigationBar: footer.isEmpty ? null : ScreenFooter(footer, isBlue: true),
+    bottomNavigationBar: footer.isEmpty ? null : _footer(context),
     body: SafeArea(
       bottom: false,
       child: SingleChildScrollView(
@@ -51,4 +51,13 @@ class Welcome extends StatelessWidget {
       ),
     ),
   );
+
+  /// ما دام يكتب يبقى زر العمل وحده فوق لوحة المفاتيح، ومكانه لا يرتفع فوقها وحده
+  Widget _footer(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: ScreenFooter(keyboard > 0 ? [footer.first] : footer, isBlue: true),
+    );
+  }
 }

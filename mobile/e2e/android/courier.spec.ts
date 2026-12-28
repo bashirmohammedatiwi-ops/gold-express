@@ -8,6 +8,9 @@ import { AndroidPhone } from "./device.ts";
 test.describe.configure({ mode: "serial" });
 
 const phone = new AndroidPhone("com.dahabexpress.courier.training");
+test.afterEach(({ browserName: _ }, { status, expectedStatus }) => {
+  if (status !== expectedStatus) phone.shot("courier-failed");
+});
 /** لا تُسجل ضغطة في الثانية الأولى من شاشة الزبون */
 const settle = () => new Promise((done) => setTimeout(done, 1500));
 const stopOf = async (name: string) => {

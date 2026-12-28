@@ -55,6 +55,38 @@ void main() {
     expect(find.text('أرسل'), findsOneWidget);
   });
 
+  testWidgets('أول شاشة ولوحة المفاتيح مفتوحة: كلمة السر وزر الدخول فوقها معاً', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final password = TextEditingController();
+    addTearDown(password.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: themeOf(Brightness.light),
+        home: Welcome(
+          text: 'قائمة يومك',
+          footer: [
+            AppButton('دخول', onPressed: () {}),
+            AppButton('أول مرة', onPressed: () {}),
+          ],
+          children: [
+            const SizedBox(height: 200),
+            AppField('كلمة السر', controller: password, kind: FieldKind.password),
+          ],
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    await tester.pumpAndSettle();
+    final enter = tester.getRect(find.widgetWithText(AppButton, 'دخول'));
+    expect(enter.bottom, lessThanOrEqualTo(640 - keyboard));
+    expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(enter.top));
+    expect(find.text('أول مرة'), findsNothing);
+  });
+
   testWidgets('تاريخ قديم طويل بجانب السطر ينزل إلى سطرين ولا يخرج من هاتف ضيق', (tester) async {
     tester.view
       ..physicalSize = const Size(320, 640)

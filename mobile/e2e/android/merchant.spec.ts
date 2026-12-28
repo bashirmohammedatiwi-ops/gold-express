@@ -8,6 +8,9 @@ import { AndroidPhone } from "./device.ts";
 test.describe.configure({ mode: "serial" });
 
 const phone = new AndroidPhone("com.dahabexpress.merchant.training");
+test.afterEach(({ browserName: _ }, { status, expectedStatus }) => {
+  if (status !== expectedStatus) phone.shot("merchant-failed");
+});
 
 /** رموز نسخة التدريب يقرأها من يتدرب من الشريط */
 async function lastCode(): Promise<string> {
