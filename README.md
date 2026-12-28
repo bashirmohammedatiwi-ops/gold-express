@@ -71,6 +71,13 @@ dart format --set-exit-if-changed . && flutter analyze
 pnpm --filter @dahab/mobile-e2e test:e2e    # التطبيقان أمام السيرفر الحقيقي
 ```
 
+وعلى هاتف أندرويد موصول أو محاكٍ، أمام نسخة تدريب على المنفذ 4100 كما في `.github/workflows/phones.yml`. يحتاج JDK 21:
+
+```bash
+mobile/e2e/android/build.sh http://10.0.2.2:4100 http://10.0.2.2:4100 1 training
+mobile/e2e/android/run.sh    # يمسح بيانات نسخة التدريب من التطبيقين أولاً
+```
+
 بعد تغيير جداول قاعدة المندوب: `cd mobile/courier && dart run build_runner build`.
 
 يشغلها CI كلها مع كل تغيير. قبل أول تشغيل لاختبار المتصفح: `pnpm --filter @dahab/web exec playwright install chromium-headless-shell`.
