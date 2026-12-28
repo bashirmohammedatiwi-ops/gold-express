@@ -1,0 +1,1 @@
+CREATE INDEX "shipments_open_latest_idx" ON "shipments" USING btree ("id") WHERE "shipments"."status" in ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery');
