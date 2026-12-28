@@ -97,11 +97,14 @@ class BarDiamond extends StatelessWidget {
 
 /// الشاشات الأولى وتنقلها تحتها. ليست Scaffold، فالرسالة العابرة تظهر فوق الزر الثابت لا عليه
 class TabbedScreens extends StatefulWidget {
-  const TabbedScreens({super.key, required this.child, required this.bar});
+  const TabbedScreens({super.key, required this.child, required this.bar, required this.onBack});
   final Widget child;
 
   /// غائب لمن له شاشة أولى واحدة
   final AppTabBar? bar;
+
+  /// زر الرجوع في الهاتف من أول شاشة في القسم. null في القسم الذي يبدأ به: يخرج من التطبيق
+  final VoidCallback? onBack;
 
   static TabbedScreensState? of(BuildContext context) =>
       context.findAncestorStateOfType<TabbedScreensState>();
@@ -124,23 +127,27 @@ class TabbedScreensState extends State<TabbedScreens> {
     final isTyping = MediaQuery.viewInsetsOf(context).bottom > 0;
     final bar = _isHidden || isTyping ? null : widget.bar;
     final around = MediaQuery.of(context);
-    return Column(
-      children: [
-        Expanded(
-          child: MediaQuery(
-            data: bar == null
-                ? around
-                : around.copyWith(
-                    padding: around.padding.copyWith(
-                      bottom: bar.middle == null ? 0 : BarDiamond.rise,
+    return PopScope(
+      canPop: widget.onBack == null,
+      onPopInvokedWithResult: (didPop, _) => didPop ? null : widget.onBack?.call(),
+      child: Column(
+        children: [
+          Expanded(
+            child: MediaQuery(
+              data: bar == null
+                  ? around
+                  : around.copyWith(
+                      padding: around.padding.copyWith(
+                        bottom: bar.middle == null ? 0 : BarDiamond.rise,
+                      ),
                     ),
-                  ),
-            // الرسالة العابرة على شاشات كل الأقسام معاً، فلا تتحرك بين الصفحات
-            child: HeroMode(enabled: false, child: widget.child),
+              // الرسالة العابرة على شاشات كل الأقسام معاً، فلا تتحرك بين الصفحات
+              child: HeroMode(enabled: false, child: widget.child),
+            ),
           ),
-        ),
-        ?bar,
-      ],
+          ?bar,
+        ],
+      ),
     );
   }
 }

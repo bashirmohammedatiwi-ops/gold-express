@@ -1,8 +1,17 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    // بعد إضافة أندرويد، كما يطلب Flutter
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+/** كما كُتب عند البناء: --dart-define=TRAINING=true */
+val isTraining =
+    (findProperty("dart-defines") as String?)
+        .orEmpty()
+        .split(",")
+        .any { String(Base64.getDecoder().decode(it)) == "TRAINING=true" }
 
 android {
     namespace = "com.dahabexpress.courier"
@@ -20,11 +29,17 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "مندوب ذهب اكسبرس"
+        // نسخة التدريب تطبيق آخر على الهاتف، فلا تحل محل الحقيقية ولا تختلط بها
+        if (isTraining) {
+            applicationIdSuffix = ".training"
+            manifestPlaceholders["appLabel"] = "تدريب المندوب"
+        }
     }
 
     buildTypes {
         release {
-            // مفتاح التوقيع الحقيقي يأتي مع حساب الشركة في المتجر، ولا يُحفظ في المستودع
+            // مفتاح التوقيع عند من ينشر، ولا يدخل المستودع: mobile/release/sign.sh يوقّع به بعد البناء
             signingConfig = signingConfigs.getByName("debug")
         }
     }

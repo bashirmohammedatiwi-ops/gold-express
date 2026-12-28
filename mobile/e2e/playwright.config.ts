@@ -7,7 +7,7 @@ mkdirSync("test-results", { recursive: true });
 /** التطبيق نفسه في متصفح بحجم هاتف، أمام سيرفر حقيقي ببيانات وهمية */
 export default defineConfig({
   testMatch: "*.spec.ts",
-  testIgnore: "without-messages/*",
+  testIgnore: ["without-messages/*", "android/*"],
   workers: 1,
   timeout: 120_000,
   // جهاز GitHub يرسم الشاشة بمعالجه وحده، فتبقى أحياناً على دائرة الانتظار أكثر من خمس ثوانٍ

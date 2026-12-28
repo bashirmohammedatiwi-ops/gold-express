@@ -29,7 +29,7 @@ class AccountScreen extends ConsumerWidget {
         AppButton(
           day?.server.state == DayState.closed ? 'إقفال اليوم' : 'أقفل يومك',
           icon: LucideIcons.moon,
-          onPressed: () => context.go('/closing'),
+          onPressed: () => context.go('/day/closing'),
         ),
       ],
       children: [

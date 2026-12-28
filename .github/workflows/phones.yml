@@ -1,0 +1,166 @@
+# تطبيقا الهاتف كما يُثبَّتان: ملف أندرويد نفسه على هاتف افتراضي أمام نسخة تدريب، وبناء الآيفون بلا حساب
+name: Phones
+on:
+  pull_request:
+    paths: ["mobile/**", ".github/workflows/phones.yml"]
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/phones.yml"]
+
+# الكتابة لمهمتي المسودة وحدهما، فلا يغيّر الكود ما ننزّله من غيرنا وقت البناء. ولهذا أيضاً يُثبَّت برقم الالتزام
+permissions:
+  contents: read
+
+env:
+  FLUTTER: 3.50.4
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      results: ${{ steps.results.outcome }}
+    concurrency:
+      group: android-${{ matrix.api-level }}-${{ github.ref }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # هاتف رخيص قديم، وهاتف جديد
+        api-level: [28, 35]
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: devpass
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      TRAINING: "true"
+      TRAINING_PASSWORD: dahab-demo-2026
+      ASSISTANT: rehearsal
+      PORT: "4100"
+      WEB_ORIGIN: http://localhost:3100
+      DATABASE_URL: postgres://dahab_app:devapp@localhost:5432/dahab_training
+      MIGRATION_DATABASE_URL: postgres://postgres:devpass@localhost:5432/dahab_training
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          # بلا هذا يبحث عن pnpm قبل تنزيله فيقف
+          package-manager-cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          # فحص Lint في مكتبات أندرويد يقف على ما قبلها
+          java-version: "21"
+          cache: gradle
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER }}
+          cache: true
+      - run: npm install --global pnpm@12.30.1
+      - run: pnpm install --frozen-lockfile
+      - run: flutter pub get --enforce-lockfile
+        working-directory: mobile
+      - run: mobile/release/build.sh 2 training
+      - name: نسخة التدريب
+        run: |
+          export SECRETS_KEY=$(openssl rand -base64 32)
+          pnpm --filter @dahab/api training:reset
+          nohup pnpm --filter @dahab/api start > server.log 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-all-errors --fail --silent http://localhost:4100/api/health
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          SHOTS: ${{ github.workspace }}/results/shots
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          profile: pixel_4a
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
+          disable-animations: true
+          script: mobile/e2e/android/run.sh
+      # ملفا التنصيب بلا عنوان ولا توقيع نشر: يكملهما mobile/release/sign.sh عند من ينشر
+      - if: always()
+        run: |
+          mkdir -p results/shots
+          mv server.log results/shots/ || true
+          for app in merchant courier; do cp "mobile/$app/build/app/outputs/flutter-apk/app-release.apk" "results/$app.apk" || true; done
+      - if: always()
+        id: results
+        uses: actions/upload-artifact@v4
+        with:
+          name: phones-android-${{ matrix.api-level }}
+          path: results
+          retention-days: 7
+
+  android-draft:
+    needs: android
+    # فحص أزاحه أحدث منه، أو لم يجد جهازاً، لا نتائج له
+    if: ${{ !cancelled() && needs.android.outputs.results == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: phones-android-*
+          path: results
+      - run: mobile/release/draft.sh results
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  iphone:
+    # أجهزة ماك بمعالج Apple مزدحمة، فتُلغى المهمة قبل أن تبدأ. ولمعالج Intel دور آخر
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    outputs:
+      results: ${{ steps.results.outcome }}
+    concurrency:
+      group: iphone-${{ github.ref }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+        working-directory: mobile
+      # التوقيع يحتاج حساب الشركة عند Apple، والبناء لا يحتاجه
+      - run: for app in merchant courier; do (cd "$app" && flutter build ios --release --no-codesign); done
+        working-directory: mobile
+      - run: for app in merchant courier; do (cd "$app" && flutter build ios --simulator --debug); done
+        working-directory: mobile
+      - run: mobile/e2e/iphone/open-both.sh results/shots
+      - if: always()
+        id: results
+        uses: actions/upload-artifact@v4
+        with:
+          name: phones-iphone
+          path: results
+          retention-days: 7
+
+  iphone-draft:
+    needs: iphone
+    if: ${{ !cancelled() && needs.iphone.outputs.results == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: phones-iphone
+          path: results/phones-iphone
+      - run: mobile/release/draft.sh results
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
@@ -58,7 +59,7 @@ class Api {
   static const _timeout = Duration(seconds: 25);
 
   /// فارغ في المتصفح: السيرفر على العنوان نفسه
-  final String address;
+  final FutureOr<String> address;
 
   /// السيرفر أنهى الجلسة: أُوقف الموظف، أو خرج من جهاز آخر
   final void Function()? onSignedOut;
@@ -140,7 +141,7 @@ class Api {
       for (final MapEntry(:key, :value) in query.entries)
         if (value != null) key: '$value',
     };
-    final url = Uri.parse('$address/api$path');
+    final url = Uri.parse('${await address}/api$path');
     final request = http.Request(
       method,
       filters.isEmpty ? url : url.replace(queryParameters: filters),
@@ -204,6 +205,14 @@ const appBuild = int.fromEnvironment('BUILD', defaultValue: 1);
 /// عنوان السيرفر يُحدد عند البناء: --dart-define=API=https://...
 const _address = String.fromEnvironment('API');
 
+/// أو يُضاف إلى ملف التنصيب عند توقيعه (mobile/release/sign.sh)، فيُبنى مرة لأكثر من خادم
+@visibleForTesting
+const addressFile = 'server-address.txt';
+
+FutureOr<String> _readAddress() => kIsWeb || _address.isNotEmpty
+    ? _address
+    : rootBundle.loadString(addressFile).then((address) => address.trim());
+
 /// يزيد كلما قال السيرفر إن الجلسة انتهت، فيسأل التطبيق من جديد من الداخل
 class SignedOut extends Notifier<int> {
   @override
@@ -224,7 +233,7 @@ final tooOldProvider = NotifierProvider<TooOld, bool>(TooOld.new);
 
 final apiProvider = Provider<Api>(
   (ref) => Api(
-    address: _address,
+    address: _readAddress(),
     onSignedOut: ref.read(signedOutProvider.notifier).again,
     onTooOld: ref.read(tooOldProvider.notifier).now,
   ),

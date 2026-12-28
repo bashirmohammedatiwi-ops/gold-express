@@ -16,15 +16,7 @@ class Gate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     if (!session.hasValue) {
-      return Scaffold(
-        body: Center(
-          child: Loaded(
-            session,
-            onRetry: () => ref.invalidate(sessionProvider),
-            builder: (_) => child,
-          ),
-        ),
-      );
+      return Opening(session, onRetry: () => ref.invalidate(sessionProvider));
     }
     return switch (session.value) {
       null => const LoginScreen(),

@@ -28,12 +28,12 @@ class ScanScreen extends ConsumerWidget {
       title: 'امسح ما يبقى معك',
       subtitle: '$done من ${done + left}',
       isBlue: true,
-      onBack: () => context.go('/closing'),
+      onBack: () => context.go('/day/closing'),
       footer: [
         AppButton(
           left == 0 ? 'تم، أكمل الإقفال' : 'انتهيت الآن',
           kind: left == 0 ? ButtonKind.gold : ButtonKind.plain,
-          onPressed: () => context.go('/closing'),
+          onPressed: () => context.go('/day/closing'),
         ),
       ],
       children: [

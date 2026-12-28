@@ -30,7 +30,7 @@ class RoadEnd extends ConsumerWidget {
             'إلى إقفال اليوم',
             kind: ButtonKind.gold,
             icon: LucideIcons.moon,
-            onPressed: () => context.go('/closing'),
+            onPressed: () => context.go('/day/closing'),
           ),
       ],
       children: [

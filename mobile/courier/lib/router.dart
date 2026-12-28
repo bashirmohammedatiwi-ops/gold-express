@@ -47,12 +47,8 @@ List<AppTab> _tabs(int errands) => [
 /// كل الشاشات خلف البوابة، وفوقها كلها ما ينتظر «تراجع»
 final routerProvider = Provider<GoRouter>((ref) {
   final behindGate = GlobalKey<NavigatorState>();
-  GoRoute over(String path, Widget screen, {List<RouteBase> routes = const []}) => GoRoute(
-    path: path,
-    parentNavigatorKey: behindGate,
-    builder: (context, state) => screen,
-    routes: routes,
-  );
+  GoRoute over(String path, Widget screen) =>
+      GoRoute(path: path, parentNavigatorKey: behindGate, builder: (context, state) => screen);
   final router = GoRouter(
     initialLocation: '/day',
     routes: [
@@ -62,12 +58,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: DayBars(child: DeliveredOver(child: child)),
         ),
         routes: [
-          over('/scan', const ScanAnyScreen()),
-          over(
-            '/closing',
-            const ClosingScreen(),
-            routes: [over('scan', const ScanScreen()), over('lost', const NotFoundScreen())],
-          ),
           StatefulShellRoute.indexedStack(
             parentNavigatorKey: behindGate,
             builder: (context, state, shell) => _Tabbed(shell),
@@ -123,13 +113,14 @@ class _Tabbed extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final errands = ref.watch(workDayProvider.select((day) => day?.server.errands));
     return TabbedScreens(
+      onBack: shell.currentIndex == 0 ? null : () => shell.goBranch(0),
       bar: AppTabBar(
         tabs: _tabs(errands == null ? 0 : errands.pickups.length + errands.counts.length),
         shown: shell.currentIndex,
         middle: BarDiamond(
           LucideIcons.scanBarcode,
           'امسح أي ملصق',
-          onTap: () => context.go('/scan'),
+          onTap: () => context.go('/day/scan'),
         ),
         // القسم المفتوح نفسه يعود إلى أوله
         onOpen: (index) => shell.goBranch(index, initialLocation: index == shell.currentIndex),
@@ -163,6 +154,12 @@ int _idIn(GoRouterState state) => int.parse(state.pathParameters['id']!);
 
 /// دربه. ما يُكتب فيه ويُسجل يغطي التنقل، وما يُختار منه يبقى التنقل تحته
 GoRoute _day({required GlobalKey<NavigatorState> over}) {
+  GoRoute aboutDay(String path, Widget screen, {List<RouteBase> routes = const []}) => GoRoute(
+    path: path,
+    parentNavigatorKey: over,
+    builder: (context, state) => screen,
+    routes: routes,
+  );
   GoRoute aboutStop(String path, Widget Function(String number) screen, {bool isOver = true}) =>
       GoRoute(
         path: path,
@@ -173,10 +170,13 @@ GoRoute _day({required GlobalKey<NavigatorState> over}) {
     path: '/day',
     builder: (context, state) => const DayScreen(),
     routes: [
-      GoRoute(
-        path: 'road',
-        parentNavigatorKey: over,
-        builder: (context, state) => const RoadScreen(),
+      aboutDay('road', const RoadScreen()),
+      // فوق الدرب ولو فُتحا من قسم آخر، فزر الرجوع في الهاتف يرجع إليه ولا يُخرج من التطبيق
+      aboutDay('scan', const ScanAnyScreen()),
+      aboutDay(
+        'closing',
+        const ClosingScreen(),
+        routes: [aboutDay('scan', const ScanScreen()), aboutDay('lost', const NotFoundScreen())],
       ),
       GoRoute(
         path: ':number',

@@ -72,12 +72,12 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
             'امسح (${shown.length} من ${shown.length + toShow.length})',
             kind: ButtonKind.gold,
             icon: LucideIcons.scanBarcode,
-            onPressed: () => context.go('/closing/scan'),
+            onPressed: () => context.go('/day/closing/scan'),
           ),
           AppButton(
             'لا أجد واحدة',
             kind: ButtonKind.plain,
-            onPressed: () => context.go('/closing/lost'),
+            onPressed: () => context.go('/day/closing/lost'),
           ),
         ],
       ],
@@ -120,7 +120,7 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
               AppButton(
                 'وجدتها',
                 kind: ButtonKind.plain,
-                onPressed: () => context.go('/closing/scan'),
+                onPressed: () => context.go('/day/closing/scan'),
               ),
             ],
           ),

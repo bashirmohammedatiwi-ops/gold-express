@@ -13,13 +13,7 @@ class Gate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(meProvider);
-    if (!me.hasValue) {
-      return Scaffold(
-        body: Center(
-          child: Loaded(me, onRetry: () => ref.invalidate(meProvider), builder: (_) => child),
-        ),
-      );
-    }
+    if (!me.hasValue) return Opening(me, onRetry: () => ref.invalidate(meProvider));
     return switch (me.value) {
       null => const LoginScreen(),
       MemberMe(:final current?) => ProviderScope(

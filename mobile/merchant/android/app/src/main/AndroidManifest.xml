@@ -1,8 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="ذهب اكسبرس للتجار"
+        android:label="${appLabel}"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/nothing_leaves"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -96,6 +96,7 @@ class Loaded<T> extends StatelessWidget {
     AsyncValue(:final error?) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         spacing: 14,
         children: [
           Text(error is ApiFailure ? error.message : 'حدث خطأ', textAlign: TextAlign.center),

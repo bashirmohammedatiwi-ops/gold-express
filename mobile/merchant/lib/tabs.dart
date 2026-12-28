@@ -54,14 +54,16 @@ class Tabs extends ConsumerWidget {
     // تُقرأ قبل أن ينقطع الإنترنت، لا حين يُحتاج إليها
     final mayAdd = Section.add.isFor(now);
     final opened = Section.values[shell.currentIndex];
+    final first = Section.firstFor(now);
     final sections = [
       for (final section in Section.values)
         if (section.isFor(now) && section != Section.add) section,
     ];
     // من يبدأ يومه بها يتنقل منها، ومن فتحها من رئيسيته يعمل فيها ثم يرجع
-    final isAdding = opened == Section.add && Section.firstFor(now) != Section.add;
+    final isAdding = opened == Section.add && first != Section.add;
     if (mayAdd) ref.listen(knownCustomersProvider, (_, _) {});
     return TabbedScreens(
+      onBack: opened == first ? null : () => shell.goBranch(first.index),
       bar: isAdding || sections.length + (mayAdd ? 1 : 0) < 2
           ? null
           : AppTabBar(

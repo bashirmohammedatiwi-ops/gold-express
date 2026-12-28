@@ -61,6 +61,22 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('قارئ الشاشة يقرأ شريط التدريب فوق شاشة التطبيق', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: themeOf(Brightness.light),
+          builder: (_, child) => TrainingFrame(child: child!),
+          home: const Scaffold(body: Text('الشاشة')),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel(RegExp('تدريب. كل ما هنا وهمي')), findsOneWidget);
+    expect(find.bySemanticsLabel('الشاشة'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('تطبيق حقيقي أمام سيرفر التدريب يقف، وأمام سيرفره يعمل', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     Future<void> open({required bool isTraining}) => tester.pumpWidget(

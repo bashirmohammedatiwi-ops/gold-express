@@ -17,7 +17,7 @@ class NotFoundScreen extends ConsumerWidget {
     title: 'أي شحنة لا تجدها؟',
     stops: ref.watch(workDayProvider)?.toShow ?? const [],
     confirm: 'لم أجدها',
-    onBack: () => context.go('/closing'),
+    onBack: () => context.go('/day/closing'),
     onSend: (number) async {
       await ref.read(apiProvider).post('/shipments/$number/operations', {
         'requestId': const Uuid().v4(),
@@ -25,7 +25,7 @@ class NotFoundScreen extends ConsumerWidget {
         'note': 'لم يجدها المندوب في إقفال يومه',
       });
       await ref.read(daySyncProvider.notifier).now();
-      if (context.mounted) context.go('/closing');
+      if (context.mounted) context.go('/day/closing');
     },
   );
 }
