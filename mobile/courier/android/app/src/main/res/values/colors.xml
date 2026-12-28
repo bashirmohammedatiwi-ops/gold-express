@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palette.hero في mobile/kit -->
+    <color name="hero">#1F2E9E</color>
+    <color name="gold">#F2B01E</color>
+</resources>

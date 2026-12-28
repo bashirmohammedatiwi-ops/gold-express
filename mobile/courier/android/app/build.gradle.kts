@@ -1,8 +1,24 @@
+import java.util.Base64
+import java.util.Properties
+
 plugins {
     id("com.android.application")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    // بعد إضافة أندرويد، كما يطلب Flutter
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+/** كما كُتب عند البناء: --dart-define=TRAINING=true */
+val isTraining =
+    (findProperty("dart-defines") as String?)
+        .orEmpty()
+        .split(",")
+        .any { String(Base64.getDecoder().decode(it)) == "TRAINING=true" }
+
+/** مفتاح التوقيع عند من ينشر، ولا يدخل المستودع. بلا ملفه يُوقَّع بمفتاح التطوير */
+val signingKey =
+    rootProject.file("key.properties").takeIf { it.exists() }?.let { file ->
+        Properties().apply { file.inputStream().use(::load) }
+    }
 
 android {
     namespace = "com.dahabexpress.courier"
@@ -20,12 +36,28 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "مندوب ذهب اكسبرس"
+        // نسخة التدريب تطبيق آخر على الهاتف، فلا تحل محل الحقيقية ولا تختلط بها
+        if (isTraining) {
+            applicationIdSuffix = ".training"
+            manifestPlaceholders["appLabel"] = "تدريب المندوب"
+        }
+    }
+
+    signingConfigs {
+        signingKey?.let { key ->
+            create("release") {
+                storeFile = file(key.getProperty("storeFile"))
+                storePassword = key.getProperty("storePassword")
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // مفتاح التوقيع الحقيقي يأتي مع حساب الشركة في المتجر، ولا يُحفظ في المستودع
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (signingKey == null) "debug" else "release")
         }
     }
 }

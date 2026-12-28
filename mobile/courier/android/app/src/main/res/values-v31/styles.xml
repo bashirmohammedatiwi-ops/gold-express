@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- أندرويد 12 فما بعده يعرض أيقونة التطبيق بنفسه، ونختار ما خلفها -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/hero</item>
+    </style>
+</resources>
