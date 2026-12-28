@@ -5,10 +5,14 @@ cd "$(dirname "$0")"
 
 readonly PROJECT=dahab
 readonly NEEDED=(DASHBOARD MERCHANT COURIER BACKUP_ENDPOINT BACKUP_BUCKET BACKUP_REGION BACKUP_KEY_ID BACKUP_KEY)
-readonly MADE=(OWNER_PASSWORD APP_PASSWORD SECRETS_KEY BACKUP_PASSWORD DB_BUFFERS)
+readonly MADE=(OWNER_PASSWORD APP_PASSWORD SECRETS_KEY BACKUP_PASSWORD)
 
 # ما في جلسة صاحب الخادم يغلب .env عند Docker
 unset "${!COMPOSE_@}" "${NEEDED[@]}" "${MADE[@]}" "${!BUCKET_@}" "${!MESSAGES@}" "${!APP_@}"
+
+# ربع ذاكرة هذا الخادم، فالسيرفرات والواجهة معها عليه. يُحسب كل مرة، فـ.env قد يأتي من خادم أكبر
+DB_BUFFERS=$(awk '/^MemTotal/ { print int($2 / 4096) }' /proc/meminfo)MB
+export DB_BUFFERS
 
 source ../common.sh
 
@@ -33,20 +37,21 @@ installed() {
   done
 }
 
+# بإعدادات .env الآن، لا بما بدأت به الحاوية العاملة
+in_backup() {
+  compose run --rm --no-deps backup "$@" </dev/null
+}
+
 has_database() {
   docker volume inspect "${PROJECT}_db" >/dev/null 2>&1
 }
 
 # ما كُتب من قبل لا يتغير: كلمة نسخ جديدة تقفل النسخ القديمة إلى الأبد
 make_secrets() {
-  local memory
-  memory=$(awk '/^MemTotal/ { print int($2 / 1024) }' /proc/meminfo)
   add OWNER_PASSWORD "$(random 24)"
   add APP_PASSWORD "$(random 24)"
   add SECRETS_KEY "$(openssl rand -base64 32)"
   add BACKUP_PASSWORD "$(random 32)"
-  # ربع الذاكرة، فالسيرفرات والواجهة معها على الخادم نفسه
-  add DB_BUFFERS "$((memory / 4))MB"
 }
 
 add() {
@@ -55,10 +60,9 @@ add() {
 
 migrate() {
   compose up --detach --wait db pooler
-  # الترحيل يقفل على الجلسة، فيصل القاعدة مباشرة لا عبر PgBouncer
-  compose run --rm --no-deps \
-    --env "MIGRATION_DATABASE_URL=postgres://postgres:$(value OWNER_PASSWORD)@db:5432/dahab" \
-    tasks node src/cli/migrate.ts
+  # الترحيل يقفل على الجلسة، فيصل القاعدة مباشرة لا عبر PgBouncer. والكلمة من البيئة، فلا يراها من يعرض البرامج العاملة
+  MIGRATION_DATABASE_URL="postgres://postgres:$(value OWNER_PASSWORD)@db:5432/dahab" \
+    compose run --rm --no-deps --env MIGRATION_DATABASE_URL tasks node src/cli/migrate.ts
 }
 
 # واحد بعد آخر، والآخر يخدم. من يعمل الآن لا يشعر بالتحديث
@@ -98,7 +102,10 @@ update() {
   local before
   before=$(TZ='<+03>-3' date '+%F %T%:::z')
   migrate
+  # لا تعمل شيئاً إلا في أول تحديث بعد كتابة BUCKET_URL
+  in_backup move-photos
   start
+  in_backup move-photos finish
   drop_images --filter dangling=true
   echo "updated. The minute before it: ./production.sh restore '$before'"
 }
@@ -106,16 +113,18 @@ update() {
 restore() {
   installed
   check_server
+  build
+  local at=
+  [[ -z ${1:-} ]] || at=$(in_backup check-time "$1")
   if has_database; then
-    echo "This replaces the database on this server with the copy${1:+ of $1}. What came after it is lost."
+    echo "This replaces the database on this server with the copy${at:+ of $at}. What came after it is lost."
     read -r -p "Type restore to go on: " answer
     [[ $answer == restore ]] || fail "nothing was changed"
   fi
-  build
   compose down
-  compose run --rm --no-deps backup restore "${1:-}"
+  in_backup restore "$at"
   # التطبيق قد يكون أحدث من النسخة
-  migrate
+  migrate || fail "the restored database did not start. The copy may end before that time: ./production.sh restore"
   start
   echo "restored. Take a new copy now: ./production.sh backup"
 }
@@ -124,9 +133,9 @@ case ${1:-} in
   install) install ;;
   update) update ;;
   admin) installed && compose run --rm --no-deps tasks node src/cli/create-admin.ts "${@:2}" ;;
-  backup) installed && compose exec backup backup.sh save ;;
+  backup) installed && compose exec backup backup.sh save "${2:-}" ;;
   restore-test) installed && compose exec backup backup.sh restore-test ;;
   restore) restore "${2:-}" ;;
   status) installed && compose ps --all && compose exec backup gosu postgres pgbackrest --stanza=dahab info ;;
-  *) fail "usage: ./production.sh install | update | admin | backup | restore-test | restore [time] | status" ;;
+  *) fail "usage: ./production.sh install | update | admin | backup [accept-removed] | restore-test | restore [time] | status" ;;
 esac

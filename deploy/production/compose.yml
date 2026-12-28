@@ -109,12 +109,17 @@ services:
     <<: *common
     image: dahab-db
     entrypoint: ["backup.sh"]
+    # root ليقرأ صوراً يملكها السيرفر وينتقل إلى حساب القاعدة، ولا يزيد على ذلك
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL]
     command: watch
     environment:
       <<: *backup
       TZ: "<+03>-3"
       BACKUP_PASSWORD: ${BACKUP_PASSWORD}
       BUCKET_URL: ${BUCKET_URL}
+      # كل إعداداته هنا، ولا ملف له
+      RCLONE_CONFIG: /dev/null
       RCLONE_CONFIG_STORE_TYPE: s3
       RCLONE_CONFIG_STORE_PROVIDER: Other
       RCLONE_CONFIG_STORE_ENDPOINT: https://${BACKUP_ENDPOINT}

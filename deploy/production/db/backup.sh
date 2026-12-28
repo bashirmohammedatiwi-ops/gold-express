@@ -19,9 +19,9 @@ if [[ -n ${BUCKET_URL:-} ]]; then
   photos=live:${address#*/}/photos
 fi
 
-# واحد في كل وقت: من طلب نسخة والليلية تعمل ينتظرها
+# واحد في كل وقت، ولو من حاوية أخرى: من طلب نسخة والليلية تعمل ينتظرها
 alone() {
-  exec 9>/run/backup.lock
+  exec 9>"$DRILL/backup.lock"
   flock 9
 }
 
@@ -57,9 +57,29 @@ save_database() {
   as_db pgbackrest --stanza=dahab --type="$kind" backup
 }
 
+# 3 يعني أن المكان لم يُكتب فيه شيء بعد
+or_nothing_there() {
+  "$@" || (($? == 3))
+}
+
+names() {
+  or_nothing_there rclone lsf --files-only --recursive "$1" | sort
+}
+
+# ما نحذفه نحن بعد مدته قليل كل ليلة. إذا اختفى أكثر فالأغلب أن الأصل ضاع أو تغير مكانه، والنسخة هي الباقية
+refuse_big_loss() {
+  local had lost
+  had=$(names copy:now | wc -l)
+  lost=$(comm -13 <(names "$photos") <(names copy:now) | wc -l)
+  ((had == 0 || (lost < had && lost <= had / 10 + 20))) ||
+    fail "$lost of $had photos are gone from the server. If that is right: ./production.sh backup accept-removed"
+}
+
 save_photos() {
   # خادم جديد لم تصله صورة بعد
   [[ $photos == live:* || -d $photos ]] || return 0
+  [[ ${1:-} == accept-removed ]] || refuse_big_loss
+  (($(names "$photos" | wc -l) > 0)) || return 0
   rclone sync "$photos" copy:now --backup-dir "copy:removed/$(date +%F)"
   local day oldest
   oldest=$(date --date="$KEEP_DAYS days ago" +%F)
@@ -70,7 +90,7 @@ save_photos() {
 
 save() {
   save_database
-  save_photos
+  save_photos "${1:-}"
   sign backup
   echo "backup finished"
 }
@@ -120,6 +140,38 @@ drop_drill() {
   rm -rf "$DRILL/data"
 }
 
+# من قرص الخادم إلى المخزن الخارجي. المخزن بلا المجلدات الـ256، فيُنقل كل منها وحده، ومعه نسخته الاحتياطية.
+# production.sh يستدعيه مرتين: قبل أن تتحول السيرفرات، وبعدها لما رُفع بينهما. ولا يحذف إلا ما تأكد وصوله
+move_photos() {
+  [[ $photos == live:* ]] || return 0
+  local kind folder
+  for kind in photos files; do
+    [[ -d /data/$kind ]] || continue
+    for folder in "/data/$kind"/*/; do
+      [[ -d $folder ]] || continue
+      rclone copy "$folder" "${photos%photos}$kind"
+      [[ ${1:-} == finish ]] || continue
+      rclone check "$folder" "${photos%photos}$kind" --one-way
+      # rclone لا ينقل من مجلد إلى الذي فوقه، فتمر من جانبه
+      [[ $kind == files ]] || or_nothing_there rclone move "copy:now/$(basename "$folder")" copy:moving
+    done
+    [[ ${1:-} != finish || $kind == files ]] || or_nothing_there rclone move copy:moving copy:now
+    [[ ${1:-} != finish ]] || rm -rf "/data/$kind"
+  done
+}
+
+# يُفحص قبل أن يقف النظام: وقت لا نسخة له يترك القاعدة بلا بداية. يطبعه كما يفهمه pgBackRest
+check_time() {
+  local at first
+  at=$(date --date="$1" +%s) || fail "write the time like '2027-03-01 14:25'"
+  ((at < $(date +%s) - 120)) || fail "the time must be at least two minutes ago"
+  first=$(as_db pgbackrest --stanza=dahab --output=json info | grep --only-matching '"stop":[0-9]\{9,\}' |
+    cut --delimiter=: --fields=2 | sort --numeric-sort | head -1)
+  [[ -n $first ]] || fail "there is no backup to go back to"
+  ((at > first)) || fail "the oldest backup ended at $(date --date="@$first" '+%F %T%:z'), after that time"
+  date --date="@$at" '+%F %T%:z'
+}
+
 # لخادم جديد، أو للرجوع إلى دقيقة قبل خطأ. القاعدة واقفة، وproduction.sh سأل قبل أن يصل هنا
 restore() {
   local target=()
@@ -128,7 +180,13 @@ restore() {
   as_db pgbackrest --stanza=dahab --delta "${target[@]}" restore
   # الناقصة وحدها. والتي بقيت عندنا لا تُمس
   rclone copy copy:now "$photos" --ignore-existing
-  [[ $photos == live:* || ! -d $photos ]] || chown --recursive 1000:1000 "$photos"
+  # صورة حُذفت بعد ذلك الوقت ترجع مع سطرها في القاعدة
+  local day
+  while read -r day; do
+    [[ $day < ${1%% *} ]] || rclone copy "copy:removed/$day" "$photos" --ignore-existing
+  done < <([[ -z ${1:-} ]] || rclone lsf --dirs-only --dir-slash=false copy:removed)
+  # القرص الجديد يملكه root، والسيرفر يكتب فيه بحساب 1000
+  chown --recursive 1000:1000 /data
 }
 
 watch() {
@@ -145,8 +203,10 @@ watch() {
 
 case ${1:-} in
   watch) watch ;;
-  save) alone && save ;;
+  save) alone && save "${2:-}" ;;
   restore-test) alone && restore_test ;;
+  move-photos) alone && move_photos "${2:-}" ;;
+  check-time) check_time "$2" ;;
   restore) restore "${2:-}" ;;
-  *) fail "usage: backup.sh watch | save | restore-test | restore [time]" ;;
+  *) fail "usage: backup.sh watch | save [accept-removed] | restore-test | move-photos [finish] | check-time <time> | restore [time]" ;;
 esac
