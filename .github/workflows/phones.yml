@@ -101,7 +101,8 @@ jobs:
 
   android-draft:
     needs: android
-    if: ${{ !cancelled() }}
+    # فحص أزاحه أحدث منه لا نتائج له
+    if: ${{ !cancelled() && needs.android.result != 'cancelled' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -144,7 +145,7 @@ jobs:
 
   iphone-draft:
     needs: iphone
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.iphone.result != 'cancelled' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
