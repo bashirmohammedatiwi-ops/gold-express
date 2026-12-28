@@ -58,7 +58,7 @@ test("يصوّر التسليم بكاميرا الهاتف، وتصل الصو�
   await phone.tap("صوّر التسليم أولاً");
   await phone.allows();
   await phone.takesPhoto();
-  await phone.sees("الصورة جاهزة");
+  await phone.sees("صورة التسليم");
   phone.shot("courier-7-photo");
   await phone.slide(/^سلّمتها/);
   await expect.poll(delivered, { timeout: 60_000 }).toBe(2);
