@@ -18,6 +18,8 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      results: ${{ steps.results.outcome }}
     concurrency:
       group: android-${{ matrix.api-level }}-${{ github.ref }}
       cancel-in-progress: true
@@ -93,6 +95,7 @@ jobs:
           mv server.log results/shots/ || true
           for app in merchant courier; do cp "mobile/$app/build/app/outputs/flutter-apk/app-release.apk" "results/$app.apk" || true; done
       - if: always()
+        id: results
         uses: actions/upload-artifact@v4
         with:
           name: phones-android-${{ matrix.api-level }}
@@ -101,8 +104,8 @@ jobs:
 
   android-draft:
     needs: android
-    # فحص أزاحه أحدث منه لا نتائج له
-    if: ${{ !cancelled() && needs.android.result != 'cancelled' }}
+    # فحص أزاحه أحدث منه، أو لم يجد جهازاً، لا نتائج له
+    if: ${{ !cancelled() && needs.android.outputs.results == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -120,6 +123,8 @@ jobs:
     # أجهزة ماك بمعالج Apple مزدحمة، فتُلغى المهمة قبل أن تبدأ. ولمعالج Intel دور آخر
     runs-on: macos-15-intel
     timeout-minutes: 90
+    outputs:
+      results: ${{ steps.results.outcome }}
     concurrency:
       group: iphone-${{ github.ref }}
     steps:
@@ -137,6 +142,7 @@ jobs:
         working-directory: mobile
       - run: mobile/e2e/iphone/open-both.sh results/shots
       - if: always()
+        id: results
         uses: actions/upload-artifact@v4
         with:
           name: phones-iphone
@@ -145,7 +151,7 @@ jobs:
 
   iphone-draft:
     needs: iphone
-    if: ${{ !cancelled() && needs.iphone.result != 'cancelled' }}
+    if: ${{ !cancelled() && needs.iphone.outputs.results == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

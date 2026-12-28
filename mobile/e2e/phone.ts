@@ -118,6 +118,8 @@ export class Phone {
       // رقم كامل يُضاف إليه رقم ينقل الشاشة، فلا يبقى حقل نعيد فيه
       expect(await field.evaluate(isAllSelected)).toBe(true);
       await this.page.keyboard.type(text);
+      // ما لم يصل Flutter يمسحه من الحقل بعد لحظة
+      await this.page.waitForTimeout(100);
       expect((await field.inputValue()).replaceAll(",", "")).toBe(text);
     }).toPass({ timeout: 10_000 });
   }
