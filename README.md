@@ -83,6 +83,7 @@ pnpm --filter @dahab/mobile-e2e test:e2e    # التطبيقان أمام الس
 | [docs/adding-a-module.md](docs/adding-a-module.md)             | لإضافة قسم أو جدول أو شاشة                                 |
 | [docs/decisions.md](docs/decisions.md)                         | لماذا اخترنا ما اخترنا، وما أُجّل عمداً                      |
 | [docs/deployment.md](docs/deployment.md)                       | للخادم الحقيقي: الإعدادات والمفاتيح والنسخ الاحتياطي        |
+| [deploy/production](deploy/production/README.md)               | لتنصيب الخادم الحقيقي، واسترجاعه من النسخ الاحتياطية       |
 | [deploy/training](deploy/training/README.md)                   | لتنصيب نسخة التدريب على خادم فيه تطبيقات أخرى             |
 | [docs/performance.md](docs/performance.md)                     | أرقام السرعة على حجم الهدف، وكيف تعاد                     |
 | [integrations/woocommerce](integrations/woocommerce/README.md) | لإضافة متاجر WooCommerce: كيف تعمل وكيف تُفحص               |

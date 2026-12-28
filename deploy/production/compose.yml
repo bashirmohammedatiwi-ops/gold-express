@@ -1,0 +1,189 @@
+# الخادم الحقيقي. كل ما تصنعه اسمه dahab، وتشغيله من production.sh
+name: dahab
+
+x-common: &common
+  restart: unless-stopped
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: local
+    options: { max-size: 50m, max-file: "10" }
+
+x-settings: &settings
+  WEB_ORIGIN: https://${DASHBOARD}
+  MERCHANT_ORIGIN: https://${MERCHANT}
+  COURIER_ORIGIN: https://${COURIER}
+  # الشبكة الداخلية لا يدخلها غير هذه الحاويات
+  TRUST_PROXY: uniquelocal
+  DATABASE_URL: postgres://dahab_app:${APP_PASSWORD}@pooler:6432/dahab
+  SECRETS_KEY: ${SECRETS_KEY}
+  BUCKET_URL: ${BUCKET_URL}
+  BUCKET_REGION: ${BUCKET_REGION}
+  BUCKET_KEY_ID: ${BUCKET_KEY_ID}
+  BUCKET_KEY: ${BUCKET_KEY}
+  MESSAGES: ${MESSAGES}
+  MESSAGES_KEY: ${MESSAGES_KEY}
+  MESSAGES_SENDER: ${MESSAGES_SENDER}
+  APP_OLDEST: ${APP_OLDEST}
+  APP_NEWEST: ${APP_NEWEST}
+  APP_URL: ${APP_URL}
+
+# سيرفران يخدمان الشاشات، فيُحدَّث واحد والآخر يعمل. والمهام الخلفية في ثالث، فلا تبطئ من يعمل
+x-api: &api
+  <<: *common
+  image: dahab-api
+  cap_drop: [ALL]
+  volumes: ["files:/data"]
+  networks: [front, data]
+  depends_on:
+    pooler: { condition: service_healthy }
+  healthcheck:
+    test:
+      - CMD
+      - node
+      - -e
+      - "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+    interval: 10s
+    start_period: 30s
+    retries: 6
+
+# القاعدة ترسل سجل تغييراتها أولاً بأول، وbackup يأخذ النسخ. فمفاتيح المخزن عندهما وحدهما
+x-backup: &backup
+  PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_ENDPOINT}
+  PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_BUCKET}
+  PGBACKREST_REPO1_S3_REGION: ${BACKUP_REGION}
+  PGBACKREST_REPO1_S3_KEY: ${BACKUP_KEY_ID}
+  PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_KEY}
+  PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_PASSWORD}
+
+services:
+  db:
+    <<: *common
+    image: dahab-db
+    build: { context: ../.., dockerfile: deploy/Dockerfile, target: db }
+    # الأسباب والقياس في docs/deployment.md
+    command:
+      - postgres
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - shared_buffers=${DB_BUFFERS}
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=60
+      - -c
+      - archive_command=pgbackrest --stanza=dahab archive-push %p
+    environment:
+      <<: *backup
+      POSTGRES_DB: dahab
+      POSTGRES_PASSWORD: ${OWNER_PASSWORD}
+    volumes: ["db:/var/lib/postgresql", "socket:/var/run/postgresql"]
+    networks: [data]
+    shm_size: 1g
+    # تُنهي ما بيدها وترسل آخر سجل قبل أن تقف
+    stop_grace_period: 2m
+    healthcheck:
+      # بالعنوان لا بالمقبس: القاعدة تجيب على المقبس وهي تُجهَّز أول مرة
+      test: pg_isready --username postgres --host 127.0.0.1
+      interval: 5s
+      retries: 60
+
+  pooler:
+    <<: *common
+    image: dahab-db
+    entrypoint: ["pooler.sh"]
+    user: postgres
+    cap_drop: [ALL]
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD}
+    networks: [data]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: pg_isready --host 127.0.0.1 --port 6432
+      interval: 5s
+      retries: 10
+
+  backup:
+    <<: *common
+    image: dahab-db
+    entrypoint: ["backup.sh"]
+    command: watch
+    environment:
+      <<: *backup
+      TZ: "<+03>-3"
+      BACKUP_PASSWORD: ${BACKUP_PASSWORD}
+      BUCKET_URL: ${BUCKET_URL}
+      RCLONE_CONFIG_STORE_TYPE: s3
+      RCLONE_CONFIG_STORE_PROVIDER: Other
+      RCLONE_CONFIG_STORE_ENDPOINT: https://${BACKUP_ENDPOINT}
+      RCLONE_CONFIG_STORE_REGION: ${BACKUP_REGION}
+      RCLONE_CONFIG_STORE_ACCESS_KEY_ID: ${BACKUP_KEY_ID}
+      RCLONE_CONFIG_STORE_SECRET_ACCESS_KEY: ${BACKUP_KEY}
+      RCLONE_CONFIG_STORE_NO_CHECK_BUCKET: "true"
+      RCLONE_CONFIG_COPY_TYPE: crypt
+      RCLONE_CONFIG_COPY_REMOTE: store:${BACKUP_BUCKET}/photos
+      # الأسماء أرقام عشوائية من عندنا، فلا يُخفى إلا المحتوى
+      RCLONE_CONFIG_COPY_FILENAME_ENCRYPTION: "off"
+      RCLONE_CONFIG_LIVE_TYPE: s3
+      RCLONE_CONFIG_LIVE_PROVIDER: Other
+      RCLONE_CONFIG_LIVE_REGION: ${BUCKET_REGION}
+      RCLONE_CONFIG_LIVE_ACCESS_KEY_ID: ${BUCKET_KEY_ID}
+      RCLONE_CONFIG_LIVE_SECRET_ACCESS_KEY: ${BUCKET_KEY}
+      RCLONE_CONFIG_LIVE_NO_CHECK_BUCKET: "true"
+    volumes:
+      - db:/var/lib/postgresql
+      - socket:/var/run/postgresql
+      - files:/data
+      - drill:/drill
+    networks: [data]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api-a:
+    <<: *api
+    build: { context: ../.., dockerfile: deploy/Dockerfile, target: api }
+    environment: { <<: *settings, BACKGROUND: "false" }
+
+  api-b:
+    <<: *api
+    environment: { <<: *settings, BACKGROUND: "false" }
+
+  tasks:
+    <<: *api
+    environment: { <<: *settings, BACKGROUND: "true" }
+
+  web:
+    <<: *common
+    image: dahab-web
+    build: { context: ../.., dockerfile: deploy/Dockerfile, target: web }
+    cap_drop: [ALL]
+    networks: [front]
+
+  gateway:
+    <<: *common
+    image: dahab-gateway
+    build: { context: ../.., dockerfile: deploy/Dockerfile, target: gateway }
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      DASHBOARD: ${DASHBOARD}
+      MERCHANT: ${MERCHANT}
+      COURIER: ${COURIER}
+      API_SERVERS: api-a:4000 api-b:4000
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    networks: [front]
+    depends_on: [api-a, api-b, web]
+
+networks:
+  front:
+  data:
+
+volumes:
+  db:
+  socket:
+  files:
+  drill:
+  certificates:

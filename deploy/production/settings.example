@@ -1,0 +1,30 @@
+# انسخه إلى .env بجانبه واملأه، ثم ./production.sh install. ما يُصنع وحده (كلمات السر والمفاتيح) يُضاف في آخره.
+# لا تضعه في git ولا ترسله في محادثة. وبعد التنصيب احفظ نسخة منه في مدير كلمات سر: بدونه لا تُفتح النسخ الاحتياطية.
+
+# ثلاثة عناوين تشير إلى هذا الخادم: لوحة التحكم، وتطبيق التاجر، وتطبيق المندوب
+DASHBOARD=
+MERCHANT=
+COURIER=
+
+# مخزن النسخ الاحتياطي، يفهم S3، عند شركة غير التي تستضيف الخادم. العنوان بلا https
+BACKUP_ENDPOINT=
+BACKUP_BUCKET=
+BACKUP_REGION=
+BACKUP_KEY_ID=
+BACKUP_KEY=
+
+# مخزن الصور. فارغ يعني أنها على قرص هذا الخادم، وتُنسخ كل ليلة في الحالتين
+BUCKET_URL=
+BUCKET_REGION=auto
+BUCKET_KEY_ID=
+BUCKET_KEY=
+
+# شركة الرسائل: off حتى يُفتح الحساب، ثم otpiq
+MESSAGES=off
+MESSAGES_KEY=
+MESSAGES_SENDER=
+
+# نسخ تطبيقي الهاتف. راجع docs/deployment.md
+APP_OLDEST=1
+APP_NEWEST=1
+APP_URL=

@@ -1,0 +1,25 @@
+name: Deploy
+on:
+  push:
+    branches: [main, "step-*"]
+    paths: ["deploy/**", ".github/workflows/deploy.yml"]
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # تنصيب الخادم الحقيقي وضياعه ورجوعه من النسخة وحدها
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          for image in api web gateway db; do
+            docker build --file deploy/Dockerfile --target "$image" --tag "dahab-$image" .
+          done
+      - run: deploy/production/try.sh
