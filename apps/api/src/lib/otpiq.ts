@@ -32,7 +32,7 @@ export const otpiq = (account: Account, signs: Pick<Signs, "note">): Messages =>
       await signs.note("messages", true);
       await signs.note("messages_credit", !isLow(reply));
     } catch (cause) {
-      await signs.note("messages", false);
+      if (!(cause instanceof RefusedNumber)) await signs.note("messages", false);
       throw new MessageNotSent(cause);
     }
   },
@@ -46,6 +46,9 @@ export class MessageNotSent extends AppError {
   }
 }
 
+/** رقم أو نص رفضته الشركة. خدمتها تعمل، فلا يوقظ أحداً */
+class RefusedNumber extends Error {}
+
 async function post({ key, sender }: Account, phone: string, text: string): Promise<Reply> {
   const answer = await fetch(URL, {
     method: "POST",
@@ -58,7 +61,8 @@ async function post({ key, sender }: Account, phone: string, text: string): Prom
   });
   const reply = (await answer.json().catch(() => ({}))) as Reply;
   if (answer.ok) return reply;
-  throw new Error(`OTPIQ answered ${answer.status}: ${reasonIn(reply)}`);
+  const why = `OTPIQ answered ${answer.status}: ${reasonIn(reply)}`;
+  throw answer.status === 400 ? new RefusedNumber(why) : new Error(why);
 }
 
 /** جوابهم قد يعيد الرقم والنص، فلا يدخل السجل منه إلا الخطأ نفسه بلا أرقام */

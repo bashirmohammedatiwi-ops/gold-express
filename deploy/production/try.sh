@@ -10,6 +10,8 @@ fail() {
 }
 
 ! docker volume inspect dahab_db >/dev/null 2>&1 || fail "the real thing is installed here"
+# production.sh يحسبها، ونحن لا نبدأ القاعدة من هنا
+export DB_BUFFERS=0
 room=$(mktemp -d)
 cp -r ../. "$room"
 cd "$room/production"
@@ -28,9 +30,15 @@ x-trust: &trust
     PGBACKREST_REPO1_STORAGE_CA_FILE: /trial/cert.pem
     RCLONE_CA_CERT: /trial/cert.pem
   volumes: ["./cert:/trial:ro"]
+x-app: &app
+  environment: { NODE_EXTRA_CA_CERTS: /trial/cert.pem }
+  volumes: ["./cert:/trial:ro"]
 services:
   db: *trust
   backup: *trust
+  api-a: *app
+  api-b: *app
+  tasks: *app
 networks:
   data: { name: dahab-trial, external: true }
 YML
@@ -75,7 +83,7 @@ docker network create dahab-trial >/dev/null
 docker run --detach --name dahab-trial-store --network dahab-trial --network-alias store.test \
   --volume "$PWD/cert:/cert:ro" --volume /store --env ROOT_ACCESS_KEY=trial --env ROOT_SECRET_KEY=trial-secret \
   versity/versitygw --port :443 --cert /cert/cert.pem --key /cert/key.pem posix /store >/dev/null
-docker exec dahab-trial-store mkdir -p /store/copies
+docker exec dahab-trial-store mkdir -p /store/copies /store/pictures
 ./production.sh install
 [[ $(get app.localhost /api/health) == *'"ok":true'* ]] || fail "the dashboard's server does not answer"
 [[ $(get app.localhost /) == *'<html'* ]] || fail "the dashboard does not answer"
@@ -85,8 +93,12 @@ is "only the gateway is open to the world" \
 
 step "backup and its test"
 ./production.sh admin "Before" 07701234567
-compose exec -T api-a sh -c 'mkdir -p /data/photos/ab && head -c 90000 /dev/urandom >/data/photos/ab/ab-photo && chmod 600 /data/photos/ab/ab-photo'
-photo=$(compose exec -T api-a sha256sum /data/photos/ab/ab-photo)
+compose exec -T api-a sh -c 'umask 077; for name in ab-1 ab-2 cd-3; do
+  mkdir -p "/data/photos/${name%-*}" && head -c 90000 /dev/urandom >"/data/photos/${name%-*}/$name"; done'
+on_disk() {
+  compose exec -T api-a sh -c 'cat /data/photos/*/* | sha256sum'
+}
+photos=$(on_disk)
 ./production.sh backup </dev/null
 ./production.sh restore-test </dev/null
 # قرص جهاز التجربة ليس مما نجربه
@@ -107,16 +119,47 @@ sleep 75
 compose down --volumes >/dev/null 2>&1
 ./production.sh restore
 is "a change made after the backup" "$(sql "select full_name from users limit 1")" "After the backup"
-is "the photo" "$(compose exec -T api-a sha256sum /data/photos/ab/ab-photo)" "$photo"
+is "the photos" "$(on_disk)" "$photos"
+compose exec -T api-a mkdir -p /data/files/new || fail "the server cannot write on its new disk"
+
+step "times that cannot be reached stop nothing"
+for time in "2099-01-01 10:00" "2001-01-01 10:00" "yesterdayish"; do
+  ! ./production.sh restore "$time" </dev/null 2>refused || fail "$time was accepted"
+  grep "error:" refused
+done
+[[ $(get app.localhost /api/health) == *'"ok":true'* ]] || fail "a wrong time stopped the system"
+
+step "photos that vanish from the server stay in the copy"
+compose exec -T api-a mv /data/photos /data/away
+compose exec -T api-a mkdir /data/photos
+! ./production.sh backup </dev/null 2>refused || fail "the copy followed an empty folder"
+grep "error:" refused
+compose exec -T api-a sh -c 'rmdir /data/photos && mv /data/away /data/photos'
 
 step "back to the minute before a mistake"
 ./production.sh backup </dev/null
 sleep 2
-moment=$(date --utc '+%F %T+00')
+moment=$(TZ='<+03>-3' date '+%F %T')
 sleep 2
 sql "update users set full_name = 'Mistake'" >/dev/null
-sleep 75
+compose exec -T api-a rm /data/photos/ab/ab-2
+./production.sh backup </dev/null
+sleep 130
 echo restore | ./production.sh restore "$moment"
 is "the name before the mistake" "$(sql "select full_name from users limit 1")" "After the backup"
+is "the photo deleted after it" "$(on_disk)" "$photos"
 ./production.sh backup </dev/null
+
+step "photos move from the disk to a bucket"
+sed -i -e 's#^BUCKET_URL=.*#BUCKET_URL=https://store.test/pictures#' -e 's/^BUCKET_REGION=.*/BUCKET_REGION=us-east-1/' \
+  -e 's/^BUCKET_KEY_ID=.*/BUCKET_KEY_ID=trial/' -e 's/^BUCKET_KEY=.*/BUCKET_KEY=trial-secret/' .env
+./production.sh update
+is "photos in the bucket" "$(docker exec dahab-trial-store sh -c 'cat /store/pictures/photos/* | sha256sum')" "$photos"
+is "photos left on the disk" "$(compose exec -T api-a sh -c 'ls -d /data/photos 2>/dev/null | wc -l')" 0
+read_one="import('./src/lib/file-store.ts').then(async ({ createStores }) =>
+  console.log((await createStores(process.env).photos.read('cd-3')).length))"
+is "the server reads an old photo from the bucket" "$(compose exec -T api-a node -e "$read_one")" 90000
+./production.sh backup </dev/null
+is "photos in the copy" "$(docker exec dahab-trial-store sh -c 'ls /store/copies/photos/now | grep -c "\-[123].bin$"')" 3
+./production.sh restore-test </dev/null
 echo "all passed"
