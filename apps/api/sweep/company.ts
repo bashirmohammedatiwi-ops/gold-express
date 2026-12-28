@@ -32,6 +32,7 @@ Object.assign(process.env, {
   SECRETS_KEY: KEY.toString("base64"),
   WEB_ORIGIN: STAFF_ORIGIN,
   PHOTOS_DIR: FILES,
+  BUCKET_REGION: "auto",
 });
 await import("../src/cli/seed.ts");
 
@@ -53,6 +54,7 @@ export const app = await buildApp({
   TRAINING: false,
   FILES_DIR: FILES,
   PHOTOS_DIR: FILES,
+  BUCKET_REGION: "auto",
   MESSAGES: "off",
   BACKGROUND: false,
   ASSISTANT: "off" as const,

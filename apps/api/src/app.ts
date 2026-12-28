@@ -18,7 +18,7 @@ import { handleError } from "./http/error-handler.ts";
 import { type App, createServer, type Module, registerModules } from "./http/module.ts";
 import { Background } from "./lib/background.ts";
 import { forbidden } from "./lib/errors.ts";
-import { FileStore } from "./lib/file-store.ts";
+import { createStores } from "./lib/file-store.ts";
 import { allOf } from "./lib/in-turn.ts";
 import { SessionsService } from "./modules/auth/sessions.service.ts";
 import { MODULES } from "./modules/index.ts";
@@ -69,7 +69,7 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   app.decorateRequest("auth", null);
   app.decorateRequest("memberAuth", null);
 
-  const files = new FileStore(config.FILES_DIR);
+  const { photos, files } = createStores(config);
   const renderer = new Renderer(config.TRAINING);
   const exporter = new Exporter(db, renderer);
   const preparer = new Preparer(db, exporter, renderer, files);
@@ -121,7 +121,6 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   });
 
   const memberExporter = new MemberExporter(db, renderer);
-  const photos = new FileStore(config.PHOTOS_DIR);
   const services = {
     db,
     config,

@@ -35,10 +35,22 @@ const schema = z.object({
   FILES_DIR: z.string().min(1).default("data/files"),
   /** صور البلاغات. تشترك به السيرفرات، ويدخل في النسخ الاحتياطي */
   PHOTOS_DIR: z.string().min(1).default("data/photos"),
+  /** مخزن خارجي بدل المجلدين، يفهم S3: عنوانه ومعه اسم المخزن */
+  BUCKET_URL: z
+    .url({ protocol: /^https?$/ })
+    .transform((v) => v.replace(/\/+$/, ""))
+    .optional(),
+  /** auto لـR2. غيره يطلب اسم منطقته */
+  BUCKET_REGION: z.string().min(1).default("auto"),
+  BUCKET_KEY_ID: z.string().min(1).optional(),
+  BUCKET_KEY: z.string().min(1).optional(),
   /** ينفذ مهام الخلفية. سيرفر واحد يكفي، ومن يخدم الشاشات يعطيه false عند الضغط */
   BACKGROUND: z.stringbool().default(true),
-  /** رموز الدخول إلى تطبيق التاجر. print للتجربة فقط: تُطبع في سجل السيرفر */
-  MESSAGES: z.enum(["off", "print"]).default("off"),
+  /** من يوصل رموزنا إلى الهواتف. print للتجربة فقط: تُطبع في سجل السيرفر */
+  MESSAGES: z.enum(["off", "print", "otpiq"]).default("off"),
+  MESSAGES_KEY: z.string().min(1).optional(),
+  /** اسم المرسل المسجل عند شركات الهاتف */
+  MESSAGES_SENDER: z.string().min(1).max(11).optional(),
   /** ما يعمل به المساعد الذكي. rehearsal قواعد ثابتة للتدريب، وclaude يحتاج مفتاحه */
   ASSISTANT: z.enum(["off", "rehearsal", "claude"]).default("off"),
   ASSISTANT_KEY: z.string().min(1).optional(),
@@ -69,8 +81,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (parsed.data.NODE_ENV === "production" && parsed.data.MESSAGES === "print") {
     throw new Error("MESSAGES=print writes sign-in codes to the log. Never use it in production");
   }
+  if (parsed.data.MESSAGES === "otpiq" && !parsed.data.MESSAGES_KEY) {
+    throw new Error("MESSAGES=otpiq needs MESSAGES_KEY");
+  }
   if (parsed.data.NODE_ENV === "production" && parsed.data.WEBHOOKS_LOCAL) {
     throw new Error("WEBHOOKS_LOCAL lets a merchant's webhook reach our own network");
+  }
+  const { BUCKET_URL, BUCKET_KEY_ID, BUCKET_KEY } = parsed.data;
+  const bucket = [BUCKET_URL, BUCKET_KEY_ID, BUCKET_KEY].filter(Boolean);
+  if (bucket.length > 0 && bucket.length < 3) {
+    throw new Error("BUCKET_URL, BUCKET_KEY_ID and BUCKET_KEY go together");
+  }
+  if (parsed.data.NODE_ENV === "production" && BUCKET_URL?.startsWith("http:")) {
+    throw new Error("BUCKET_URL must be https: customers' photos travel through it");
+  }
+  if (parsed.data.TRAINING && BUCKET_URL) {
+    throw new Error("The training copy empties its folders every night. It never uses a bucket");
   }
   if (parsed.data.ASSISTANT === "claude" && !parsed.data.ASSISTANT_KEY) {
     throw new Error("ASSISTANT=claude needs ASSISTANT_KEY");

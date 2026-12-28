@@ -1,6 +1,7 @@
-/** الرسائل إلى الهواتف. الشركة المرسلة تُختار مع التطبيق، وتبديلها صنف جديد هنا فقط */
+/** الرسائل إلى الهواتف. تبديل الشركة المرسلة ملف مثل otpiq.ts وسطر هنا */
 import type { Config } from "../config.ts";
 import { AppError } from "./errors.ts";
+import { otpiq } from "./otpiq.ts";
 import { trainingInbox } from "./training-inbox.ts";
 
 export interface Messages {
@@ -20,7 +21,7 @@ const shown: Messages = { assertOn: () => undefined, send: trainingInbox.send };
 
 /** هل تصل رسائلنا الهواتف؟ بلا شركة مرسلة يأتي الرمز من تطبيق المصادقة */
 export const messagesReach = ({ MESSAGES, TRAINING }: Pick<Config, "MESSAGES" | "TRAINING">) =>
-  TRAINING || MESSAGES === "print";
+  TRAINING || MESSAGES !== "off";
 
 const refuse = () => {
   throw new AppError(503, "messages_off", "إرسال الرموز غير مفعّل بعد. تواصل معنا");
@@ -32,8 +33,13 @@ const unavailable: Messages = { assertOn: refuse, send: async () => refuse() };
 
 export const createMessages = ({
   MESSAGES,
+  MESSAGES_KEY,
+  MESSAGES_SENDER,
   TRAINING,
-}: Pick<Config, "MESSAGES" | "TRAINING">): Messages => {
+}: Pick<Config, "MESSAGES" | "MESSAGES_KEY" | "MESSAGES_SENDER" | "TRAINING">): Messages => {
   if (TRAINING) return shown;
+  if (MESSAGES === "otpiq" && MESSAGES_KEY) {
+    return otpiq({ key: MESSAGES_KEY, sender: MESSAGES_SENDER });
+  }
   return MESSAGES === "print" ? printed : unavailable;
 };

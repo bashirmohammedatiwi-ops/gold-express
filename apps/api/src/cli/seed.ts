@@ -2,7 +2,7 @@
 import { Client } from "pg";
 import { loadConfig } from "../config.ts";
 import { Db } from "../db/client.ts";
-import { FileStore } from "../lib/file-store.ts";
+import { FolderStore } from "../lib/file-store.ts";
 import { addAgreements } from "./demo/agreements.ts";
 import { addAmountScenes } from "./demo/amount-scenes.ts";
 import { addAppScene } from "./demo/app-scene.ts";
@@ -74,7 +74,7 @@ await addChangeScenes(db, company, parcels, mine);
 await addAmountScenes(db, parcels, mine);
 await addChargeScenes(db, company);
 await addHandoverScenes(db, company, parcels, merchantIds);
-const photos = new FileStore(config.PHOTOS_DIR);
+const photos = new FolderStore(config.PHOTOS_DIR);
 await addHelpScenes(db, photos, company, merchantIds);
 await addGoodsScenes(db, photos, company, parcels);
 await addCustomerScenes(db, first.id, mainStore.id, company);

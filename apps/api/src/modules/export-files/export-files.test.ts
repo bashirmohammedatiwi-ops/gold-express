@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import type { Person } from "../../../test/world.ts";
 import { expireFiles } from "../../exports/expiry.ts";
-import { FileStore } from "../../lib/file-store.ts";
+import { FolderStore } from "../../lib/file-store.ts";
 
 /** الحالات من قاعدة «تنزيل Excel وPDF من كل مكان»، بأرقامها */
 let w: BranchWork;
@@ -252,7 +252,7 @@ test("بعد مدته يُحذف الملف، والطلب بلا جواب ين�
     `update export_files set expires_at = expires_at - interval '7 days',
        asked_at = asked_at - interval '25 hours'`,
   );
-  await expireFiles(w.db, new FileStore(w.filesDir));
+  await expireFiles(w.db, new FolderStore(w.filesDir));
   expect((await files(support)).map(({ state }) => state)).toEqual(["expired", "expired"]);
   expect((await content(support, fileId)).statusCode).toBe(410);
 });

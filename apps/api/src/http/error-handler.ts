@@ -6,7 +6,9 @@ import { AppError, fromDatabase } from "../lib/errors.ts";
 export function handleError(error: unknown, request: FastifyRequest, reply: FastifyReply) {
   const known = error instanceof AppError ? error : fromDatabase(error, request.log);
   if (known) {
-    const { status, code, message, fields, choices } = known;
+    const { status, code, message, fields, choices, cause } = known;
+    // عطل عند غيرنا: لصاحب الطلب جواب مفهوم، والسبب في السجل
+    if (status >= 500 && cause) request.log.error(cause, code);
     return reply.status(status).send({ code, message, fields, choices });
   }
   if (hasZodFastifySchemaValidationErrors(error)) {

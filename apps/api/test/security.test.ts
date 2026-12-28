@@ -322,6 +322,7 @@ describe("القاعدة تمنع وحدها ما ينساه الكود", () => 
         TRAINING: false,
         FILES_DIR: "",
         PHOTOS_DIR: "",
+        BUCKET_REGION: "auto",
         MESSAGES: "off",
         BACKGROUND: false,
         ASSISTANT: "off" as const,
