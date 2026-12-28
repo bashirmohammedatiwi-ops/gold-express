@@ -30,6 +30,12 @@ const isQuestion = ({ id, words }: Shown): boolean =>
 const SHUTTER = /:id\/shutter_button$/;
 const KEEP_PHOTO = /:id\/done_button$/;
 
+const wordsOf = (shown: Shown[]): string =>
+  shown
+    .map(({ words }) => words)
+    .filter(Boolean)
+    .join(" | ");
+
 export const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export class AndroidPhone {
@@ -82,10 +88,7 @@ export class AndroidPhone {
     let last = "";
     await expect(() => {
       const shown = this.#read();
-      last = shown
-        .map(({ words }) => words)
-        .filter(Boolean)
-        .join(" | ");
+      last = wordsOf(shown);
       found = find(shown);
       expect(found, `${what} is not on the screen: ${last}`).toBeDefined();
     }).toPass({ timeout, intervals: [300] });
@@ -113,7 +116,16 @@ export class AndroidPhone {
   sees = async (name: string | RegExp, timeout?: number): Promise<void> => {
     await this.#named(name, timeout);
   };
-  tap = async (name: string | RegExp): Promise<void> => this.#press(await this.#named(name));
+  /** إصبع ينتظر حتى تقف الشاشة. بلا هذا تقع الضغطة على مكان الاسم قبل أن ينتقل */
+  async tap(name: string | RegExp): Promise<void> {
+    let box = await this.#named(name);
+    await expect(async () => {
+      const before = middle(box);
+      box = await this.#named(name);
+      expect(middle(box)).toEqual(before);
+    }).toPass({ timeout: 30_000, intervals: [0] });
+    this.#press(box);
+  }
 
   /** الحقل بترتيبه في الشاشة، لأن أندرويد لا يخبر adb باسم الحقل الفارغ */
   async write(order: number, text: string): Promise<void> {
@@ -143,7 +155,7 @@ export class AndroidPhone {
 
   /** بعد أسئلتها تنسى كاميرا الهاتف من فتحها ولا ترجع الصورة إليه، فيُجاب عنها قبل أن نحتاجها */
   async readiesCamera(): Promise<void> {
-    shell("am", "start", "-a", "android.media.action.STILL_IMAGE_CAMERA");
+    shell("am", "start", "-a", "android.media.action.IMAGE_CAPTURE");
     let quiet = 0;
     await expect(() => {
       const shown = this.#read();
@@ -151,7 +163,7 @@ export class AndroidPhone {
       if (question) this.#press(question);
       quiet = !question && shown.some(({ id }) => SHUTTER.test(id)) ? quiet + 1 : 0;
       // السؤال قد يظهر بعد الزر بلحظة
-      expect(quiet).toBe(2);
+      expect(quiet, `the camera is not ready: ${wordsOf(shown)}`).toBe(2);
     }).toPass({ timeout: 90_000, intervals: [2000] });
     shell("am", "force-stop", "com.android.camera2");
   }
