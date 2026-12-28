@@ -1,5 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'feedback.dart';
 import 'ground.dart';
 import 'screen_parts.dart';
 import 'theme.dart';
@@ -60,4 +62,28 @@ class Welcome extends StatelessWidget {
       child: ScreenFooter(keyboard > 0 ? [footer.first] : footer, isBlue: true),
     );
   }
+}
+
+/// قبل أن يُعرف من دخل: أزرق كبداية التطبيق وأول شاشة فيه، فلا تلمع بيضاء بينهما
+class Opening extends StatelessWidget {
+  const Opening(this.who, {super.key, required this.onRetry});
+  final AsyncValue<Object?> who;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.palette.hero,
+    body: Center(
+      child: Ground(
+        isBlue: true,
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: Palette.onHero),
+          child: ProgressIndicatorTheme(
+            data: const ProgressIndicatorThemeData(color: Palette.onHero),
+            child: Loaded(who, onRetry: onRetry, builder: (_) => const SizedBox.shrink()),
+          ),
+        ),
+      ),
+    ),
+  );
 }
