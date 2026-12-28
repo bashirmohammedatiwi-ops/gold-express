@@ -46,8 +46,12 @@ export class MessageNotSent extends AppError {
   }
 }
 
-/** رقم أو نص رفضته الشركة. خدمتها تعمل، فلا يوقظ أحداً */
+/** رقم رفضته الشركة وخدمتها تعمل، فلا يوقظ أحداً */
 class RefusedNumber extends Error {}
+
+/** تجيب بـ400 أيضاً حين ينتهي الرصيد أو يُرفض اسم المرسل، وهذه توقف كل الرسائل. نص الخطأ وحده يفرق */
+const isAboutNumber = (status: number, reason: string): boolean =>
+  status === 400 && reason.startsWith("Phone must be");
 
 async function post({ key, sender }: Account, phone: string, text: string): Promise<Reply> {
   const answer = await fetch(URL, {
@@ -61,8 +65,9 @@ async function post({ key, sender }: Account, phone: string, text: string): Prom
   });
   const reply = (await answer.json().catch(() => ({}))) as Reply;
   if (answer.ok) return reply;
-  const why = `OTPIQ answered ${answer.status}: ${reasonIn(reply)}`;
-  throw answer.status === 400 ? new RefusedNumber(why) : new Error(why);
+  const reason = reasonIn(reply);
+  const why = `OTPIQ answered ${answer.status}: ${reason}`;
+  throw isAboutNumber(answer.status, reason) ? new RefusedNumber(why) : new Error(why);
 }
 
 /** جوابهم قد يعيد الرقم والنص، فلا يدخل السجل منه إلا الخطأ نفسه بلا أرقام */

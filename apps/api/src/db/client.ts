@@ -35,8 +35,12 @@ export class Db {
       idleTimeoutMillis: KEEP_OPEN_MS,
       Client: RememberingClient,
     });
-    // اتصال خامل ينقطع لا يجب أن يوقف السيرفر، فالمجمّع يفتح غيره
-    this.#pool.on("error", (error) => console.error("idle database connection failed", error));
+    // اتصال ينقطع لا يجب أن يوقف السيرفر: المجمّع يفتح غيره، ومن كان يعمل عليه يفشل طلبه وحده.
+    // المجمّع يسمع الخامل فقط ويعيد خطأه باسمه، والمأخوذ إذا انقطع بين استعلامين لا يسمعه أحد
+    this.#pool.on("connect", (client) => {
+      client.on("error", (error) => console.error("database connection failed", error));
+    });
+    this.#pool.on("error", () => undefined);
     this.#db = drizzle(this.#pool, { schema });
   }
 

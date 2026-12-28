@@ -172,6 +172,18 @@ check_time() {
   date --date="@$at" '+%F %T%:z'
 }
 
+# ما حُذف قبل نقل الصور إلى المخزن بقي في مجلداته، والسيرفر يقرأ المخزن بلا مجلدات
+bring_back() {
+  if [[ $photos != live:* ]]; then
+    rclone copy "$1" "$photos" --ignore-existing
+    return
+  fi
+  local folder
+  while read -r folder; do
+    rclone copy "$1/$folder" "$photos" --max-depth 1 --ignore-existing
+  done < <(echo && rclone lsf --dirs-only "$1")
+}
+
 # لخادم جديد، أو للرجوع إلى دقيقة قبل خطأ. القاعدة واقفة، وproduction.sh سأل قبل أن يصل هنا
 restore() {
   local target=()
@@ -183,7 +195,7 @@ restore() {
   # صورة حُذفت بعد ذلك الوقت ترجع مع سطرها في القاعدة
   local day
   while read -r day; do
-    [[ $day < ${1%% *} ]] || rclone copy "copy:removed/$day" "$photos" --ignore-existing
+    [[ $day < ${1%% *} ]] || bring_back "copy:removed/$day"
   done < <([[ -z ${1:-} ]] || rclone lsf --dirs-only --dir-slash=false copy:removed)
   # القرص الجديد يملكه root، والسيرفر يكتب فيه بحساب 1000
   chown --recursive 1000:1000 /data
