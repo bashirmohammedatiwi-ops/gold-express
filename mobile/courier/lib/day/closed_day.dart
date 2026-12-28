@@ -57,7 +57,7 @@ class ClosedDay extends ConsumerWidget {
     return AppCard(
       tone: CardTone.waiting,
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      children: [LineRow(title: title, note: note, onTap: () => context.go('/closing'))],
+      children: [LineRow(title: title, note: note, onTap: () => context.go('/day/closing'))],
     );
   }
 }

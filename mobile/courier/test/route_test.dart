@@ -1,6 +1,7 @@
 /// الشاشة الأولى الجديدة: السحب، والزبون الذي أمامه، والمسح من أي مكان، وكل قياس هاتف
 library;
 
+import 'package:courier/scan/scan_any_screen.dart';
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:dahab_kit/testing.dart';
 import 'package:flutter/semantics.dart';
@@ -229,5 +230,32 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('زر الرجوع في الهاتف: إلى الدرب من المسح والإقفال وأي قسم، ومن الدرب يخرج', (
+    tester,
+  ) async {
+    await openDay(tester, day(two));
+    Future<bool> back() async {
+      final isOurs = await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      return isOurs;
+    }
+
+    await tester.tap(find.bySemanticsLabel('امسح أي ملصق'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ScanAnyScreen), findsOneWidget);
+    expect(await back(), isTrue);
+    expect(find.text('بقي 2 من 2'), findsOneWidget);
+
+    await openClosingScreen(tester);
+    expect(await back(), isTrue);
+    expect(find.text('بقي 2 من 2'), findsOneWidget);
+
+    await tester.tap(find.text('المساعدة'));
+    await tester.pumpAndSettle();
+    expect(await back(), isTrue);
+    expect(find.text('بقي 2 من 2'), findsOneWidget);
+    expect(await back(), isFalse);
   });
 }

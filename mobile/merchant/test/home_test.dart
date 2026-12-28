@@ -1,6 +1,7 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:merchant/home/home_screen.dart';
 
 import 'fake_server.dart';
 
@@ -42,5 +43,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('وافق'), findsOneWidget);
     expect(find.text('السيرفر مشغول'), findsNothing);
+  });
+
+  testWidgets('زر الرجوع في الهاتف: من أي قسم ومن حسابه إلى الرئيسية، ومنها يخرج', (tester) async {
+    await open(tester, {});
+    for (final section in [find.text('مالي'), find.byTooltip('حسابي')]) {
+      await tester.tap(section);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsNothing);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+    }
+    expect(await tester.binding.handlePopRoute(), isFalse);
   });
 }

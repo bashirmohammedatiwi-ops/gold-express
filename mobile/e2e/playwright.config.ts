@@ -10,6 +10,8 @@ export default defineConfig({
   testIgnore: ["without-messages/*", "android/*"],
   workers: 1,
   timeout: 60_000,
+  // فتح التطبيق من أوله يأخذ أكثر من 5 ثوانٍ على جهاز GitHub، كما تنتظر الضغطة
+  expect: { timeout: 10_000 },
   // مجلد آخر، حتى لا يمسح Playwright سجل الرسائل عند بدايته
   outputDir: "test-results/runs",
   use: {
