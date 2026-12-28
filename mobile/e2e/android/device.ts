@@ -23,6 +23,8 @@ const middle = ({ left, top, right, bottom }: Box) => ({
 
 /** زر «السماح» في نافذة أندرويد، باسمه في كل إصدار منه */
 const ALLOW = /:id\/permission_allow(_foreground_only)?_button$/;
+/** كاميرا الهاتف نفسها تسأل عن الموقع أول مرة تُفتح، ولا نحتاجه منها */
+const DENY = /:id\/permission_deny(_and_dont_ask_again)?_button$/;
 /** الالتقاط ثم القبول في كاميرا أندرويد */
 const SHUTTER = /:id\/shutter_button$/;
 const KEEP_PHOTO = /:id\/done_button$/;
@@ -135,16 +137,19 @@ export class AndroidPhone {
     shell("input", "swipe", `${from}`, `${y}`, `${to}`, `${y}`, "700");
   }
 
-  async #pressId(id: RegExp, timeout?: number): Promise<void> {
-    this.#press(
-      await this.#wait(`${id}`, (shown) => shown.find((one) => id.test(one.id)), timeout),
-    );
-  }
+  allows = async (): Promise<void> =>
+    this.#press(await this.#wait(`${ALLOW}`, (shown) => shown.find(({ id }) => ALLOW.test(id))));
 
-  allows = () => this.#pressId(ALLOW);
+  /** كاميرا الهاتف قد تسأل أولاً، ولا تلتقط قبل أن تجهز، فيُضغط ما تعرضه حتى تُقبل الصورة */
   async takesPhoto(): Promise<void> {
-    await this.#pressId(SHUTTER);
-    await this.#pressId(KEEP_PHOTO);
+    await expect(async () => {
+      const shown = this.#read();
+      const next = [KEEP_PHOTO, DENY, SHUTTER].flatMap((id) =>
+        shown.filter((o) => id.test(o.id)),
+      )[0];
+      if (next) this.#press(next);
+      expect(next?.id).toMatch(KEEP_PHOTO);
+    }).toPass({ timeout: 60_000, intervals: [3000] });
   }
 
   /** صورة الكاميرا نفسها، لا مكانها الداكن قبل أن تعمل: ألوان كثيرة في سطر واحد من وسطها */
