@@ -12,5 +12,5 @@ echo "$address" > "$work/assets/flutter_assets/server-address.txt"
 cp "$built" "$work/app.apk"
 # في آخر الملف، فلا يتحرك ما قبله عن المحاذاة التي بُني بها
 (cd "$work" && zip --quiet app.apk assets/flutter_assets/server-address.txt)
-apksigner sign --ks "$key" --ks-pass env:STORE_PASSWORD --out "$signed" "$work/app.apk"
+apksigner sign --v4-signing-enabled false --ks "$key" --ks-pass env:STORE_PASSWORD --out "$signed" "$work/app.apk"
 apksigner verify "$signed"
