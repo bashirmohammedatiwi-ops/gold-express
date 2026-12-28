@@ -136,3 +136,6 @@ jobs:
         working-directory: mobile/courier
       - run: pnpm --filter @dahab/mobile-e2e exec playwright install --with-deps chromium-headless-shell
       - run: pnpm --filter @dahab/mobile-e2e test:e2e
+      # ما كان على الشاشة لحظة الفشل. بلا هذا لا يُعرف فشل لا يتكرر إلا هنا
+      - if: failure()
+        run: find mobile/e2e/test-results/runs -name error-context.md -exec sed -n '/^```yaml/,/^```$/p' {} +
