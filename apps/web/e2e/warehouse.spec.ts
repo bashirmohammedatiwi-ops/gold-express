@@ -15,7 +15,7 @@ const branchOf = async (page: Page): Promise<number> =>
 /** يفتح عمل مسح بلا شاشته */
 async function openWork(page: Page, body: object): Promise<number> {
   const response = await page.request.post("/api/scan-sessions", {
-    headers: { origin: "http://localhost:3100" },
+    headers: { origin: test.info().project.use.baseURL ?? "" },
     data: { branchId: await branchOf(page), ...body },
   });
   expect(response.ok(), await response.text()).toBe(true);
@@ -23,7 +23,7 @@ async function openWork(page: Page, body: object): Promise<number> {
 }
 async function send(page: Page, session: number, code: string): Promise<void> {
   const response = await page.request.post(`/api/scan-sessions/${session}/scans`, {
-    headers: { origin: "http://localhost:3100" },
+    headers: { origin: test.info().project.use.baseURL ?? "" },
     data: { requestId: crypto.randomUUID(), code },
   });
   expect(response.ok(), await response.text()).toBe(true);
