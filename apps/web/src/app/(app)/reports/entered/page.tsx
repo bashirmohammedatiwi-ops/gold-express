@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  dayOfText,
   ENTERED_BY,
   ENTRY_SOURCE_LABELS,
   ENTRY_SOURCES,
@@ -11,20 +12,43 @@ import {
   enteredList,
 } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ListState, Panel } from "@/components/ui";
-import { DayColumns } from "@/features/reports/day-columns";
-import { ByPicker, OnlyMerchant } from "@/features/reports/report-filters";
+import Link from "next/link";
+import { ListState, Panel, textLink } from "@/components/ui";
+import { DayBars, DayColumns } from "@/features/reports/day-columns";
+import { ByPicker, OnlyMerchant, OnlyPerson } from "@/features/reports/report-filters";
 import { ReportPage } from "@/features/reports/report-page";
 import { Count, Pager, type ReportColumn, ReportTable } from "@/features/reports/report-table";
 import { useReport } from "@/features/reports/use-report";
 import { listHref } from "@/features/shipments/list-filters";
+import { queryString } from "@/lib/api";
 import { formatNumber, namedDay } from "@/lib/format";
 import { enteredReportQuery } from "@/lib/report-queries";
 
-type Row = EnteredCounts & Partial<Pick<EnteredRow, "key" | "name">>;
+type Row = EnteredCounts & Partial<Pick<EnteredRow, "key" | "name" | "days">>;
+
+/** اسم التاجر أو الموظف أو الفرع يفتح أيامه وحده */
+function Name({
+  row: { key, name = "" },
+  by,
+  filters,
+}: {
+  row: Row;
+  by: EnteredBy;
+  filters: Record<string, string>;
+}) {
+  if (by === "day") return namedDay(name);
+  if (!key) return name;
+  const chosen = { who: "enteredBy", merchant: "merchantId", branch: "branchId" }[by];
+  const alone = queryString({ ...filters, page: "", by: "", regionId: "", [chosen]: key });
+  return (
+    <Link href={`/reports/entered${alone}`} className={textLink}>
+      {name}
+    </Link>
+  );
+}
 
 export default function EnteredReportPage() {
-  const { filters, set, place, period } = useReport("by", "merchantId", "page");
+  const { filters, set, place, period } = useReport("by", "merchantId", "enteredBy", "page");
   const by = (filters.by || "day") as EnteredBy;
   const query = useQuery({ ...enteredReportQuery(filters), placeholderData: keepPreviousData });
   const { data } = query;
@@ -40,7 +64,16 @@ export default function EnteredReportPage() {
   /** مصدر لم يدخل منه شيء لا عمود له */
   const sources = ENTRY_SOURCES.filter((source) => total?.[source]);
   const columns: ReportColumn<Row>[] = [
-    { label: ENTERED_BY[by], cell: ({ name = "" }) => (by === "day" ? namedDay(name) : name) },
+    { label: ENTERED_BY[by], cell: (row) => <Name row={row} by={by} filters={filters} /> },
+    ...(by === "day" || data?.items[0]?.days.length === 1
+      ? []
+      : [
+          {
+            label: "يوماً بيوم",
+            cell: ({ days }: Row) =>
+              days && <DayBars from={dayOfText(filters.from)} values={days} />,
+          },
+        ]),
     { label: "كل ما أُدخل", cell: (row) => <Count value={row.total} href={list(row)} /> },
     ...sources.map((source) => ({
       label: ENTRY_SOURCE_LABELS[source],
@@ -79,6 +112,7 @@ export default function EnteredReportPage() {
         <>
           <ByPicker value={by} labels={ENTERED_BY} onChange={(chosen) => ask({ by: chosen })} />
           <OnlyMerchant id={filters.merchantId} onClear={() => ask({ merchantId: "" })} />
+          <OnlyPerson id={filters.enteredBy} onClear={() => ask({ enteredBy: "" })} />
         </>
       }
       countedBy={`كل شحنة تُعدّ بيوم إضافتها، ${period}، وفي الفرع الذي خرجت منه. و«لم تدخل المخزن» حالها الآن.`}

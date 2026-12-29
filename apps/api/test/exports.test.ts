@@ -116,6 +116,7 @@ const FILES: Record<string, string> = {
   "/api/reports/stuck": "report-stuck",
   "/api/reports/entered": "report-entered",
   "/api/reports/repeated": "report-repeated",
+  "/api/reports/merchants": "report-merchants",
   "/api/scans": "scans",
   "/api/scan-refusals": "scan-refusals",
   "/api/scan-sessions": "scan-sessions",

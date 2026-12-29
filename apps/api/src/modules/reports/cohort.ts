@@ -1,19 +1,24 @@
 /** شحنات التقرير: ما وقع منها في أيامه بأساس التاريخ المختار، داخل نطاق من يسأل */
-import { addDays, type DateBasis } from "@dahab/shared";
+import { addDays, can, type DateBasis } from "@dahab/shared";
 import { and, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../../db/client.ts";
 import { shipmentFacts, storeEntries } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { forbidden } from "../../lib/errors.ts";
 import { branchIdsOfRegion, inBranches, qualified } from "../../lib/scope.ts";
 import { startOf } from "../../lib/today.ts";
 import { onDays } from "../shipments/shipment-filters.ts";
 
 const facts = shipmentFacts;
 
-/** شرط الشحنات نفسه في السيرفر، والقاعدة تفرضه في shipment_facts */
-export const factsInScope = (actor: Actor): SQL | undefined =>
-  actor.scope === "company"
+/**
+ * شرط الشحنات نفسه في السيرفر، والقاعدة تفرضه في shipment_facts.
+ * من لا يرى الشحنات يُرفض: القاعدة تعطيه صفراً، والصفر يُقرأ «لا شحنات».
+ */
+export function factsInScope(actor: Actor): SQL | undefined {
+  if (!can(actor, "shipments.read")) throw forbidden();
+  return actor.scope === "company"
     ? undefined
     : or(
         inBranches(actor, facts.originBranchId),
@@ -21,6 +26,7 @@ export const factsInScope = (actor: Actor): SQL | undefined =>
         inBranches(actor, facts.currentBranchId),
         inBranches(actor, facts.nextBranchId),
       );
+}
 
 /** خرجت من المكان أو تصل إليه: هذا ما يخص الفرع عند من يديره */
 export const touching = ({

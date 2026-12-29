@@ -27,31 +27,37 @@ const ALL = {
     label: "الفروع والمراحل",
     about: "أين تقف شحنات كل فرع الآن، وما وصل منها وما رجع",
     group: "now",
-    permissions: ["branches.read"],
+    permissions: ["shipments.read"],
   },
   stuck: {
     label: "المتأخرة والمعلقة",
     about: "ما لم يتحرك منذ أيام، وعند أي فرع أو مندوب، وما فات موعد تأجيله",
     group: "now",
-    permissions: ["branches.read"],
+    permissions: ["shipments.read"],
+  },
+  merchants: {
+    label: "التجار المتوقفون",
+    about: "من توقف عن الإرسال منذ شهر أو ثلاثة، ومن يوشك أن يتوقف، وكم كان يرسل",
+    group: "people",
+    permissions: ["merchants.read"],
   },
   outcomes: {
     label: "الواصلة والراجعة",
     about: "ما وصل من الشحنات وما رجع، حسب المحافظة والتاجر والمندوب والفرع",
     group: "happened",
-    permissions: ["branches.read"],
+    permissions: ["shipments.read"],
   },
   entered: {
     label: "الشحنات المدخلة",
-    about: "كم شحنة دخلت النظام كل يوم، ومن أدخلها ومن أين، وما لم يصل المخزن منها",
+    about: "كم شحنة أُدخلت كل يوم، ومن أدخلها ومن أين، وطلبات كل تاجر يوماً بيوم",
     group: "happened",
-    permissions: ["branches.read"],
+    permissions: ["shipments.read"],
   },
   repeated: {
     label: "الوصولات المكررة",
     about: "زبون له أكثر من شحنة من المتجر نفسه: طلب ثانٍ، أو إدخال مرتين",
     group: "happened",
-    permissions: ["branches.read"],
+    permissions: ["shipments.read"],
   },
 } satisfies Record<string, Report>;
 export type ReportName = keyof typeof ALL;

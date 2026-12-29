@@ -16,7 +16,7 @@ import { useState } from "react";
 import { NamedOptions } from "@/components/choices";
 import { Button, FilterDate, FilterSelect } from "@/components/ui";
 import { isoDate } from "@/lib/format";
-import { branchesQuery, merchantQuery, regionsQuery, useMe } from "@/lib/queries";
+import { branchesQuery, merchantQuery, regionsQuery, staffNameQuery, useMe } from "@/lib/queries";
 import type { Placed } from "./use-report";
 
 const CUSTOM = "custom";
@@ -129,17 +129,26 @@ export const ByPicker = ({
   </FilterSelect>
 );
 
-/** التقرير لتاجر واحد وصلنا إليه من تقرير آخر، ويُلغى من هنا */
-export function OnlyMerchant({ id, onClear }: { id: string; onClear: () => void }) {
+interface Alone {
+  id: string;
+  onClear: () => void;
+}
+/** التقرير لواحد وصلنا إليه من صفه، ويُلغى من هنا */
+const Only = ({ name, onClear }: { name: string; onClear: () => void }) => (
+  <Button variant="secondary" aria-label={`ألغِ الاختيار: ${name}`} onClick={onClear}>
+    {name}
+    <X aria-hidden className="size-4" />
+  </Button>
+);
+export function OnlyMerchant({ id, onClear }: Alone) {
   const isAllowed = can(useMe(), "merchants.read");
   const query = useQuery({ ...merchantQuery(Number(id)), enabled: id !== "" && isAllowed });
-  if (!id) return null;
-  return (
-    <Button variant="secondary" aria-label="ألغِ اختيار التاجر" onClick={onClear}>
-      {query.data?.name ?? "تاجر واحد"}
-      <X aria-hidden className="size-4" />
-    </Button>
-  );
+  return id && <Only name={query.data?.name ?? "تاجر واحد"} onClear={onClear} />;
+}
+export function OnlyPerson({ id, onClear }: Alone) {
+  const isAllowed = can(useMe(), "users.read");
+  const query = useQuery({ ...staffNameQuery(id), enabled: id !== "" && isAllowed });
+  return id && <Only name={query.data ?? "موظف واحد"} onClear={onClear} />;
 }
 
 /** إقليم كله أو فرع واحد، من قائمة واحدة. لا تظهر لمن يرى فرعاً واحداً */

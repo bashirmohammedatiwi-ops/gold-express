@@ -2,12 +2,21 @@
  * الشحنات التي يعدّها كل رقم في التقارير، بشروط قائمة الشحنات نفسها. الشاشة تفتح بها القائمة،
  * والاختبار يقارن بها كل رقم بعدد قائمته.
  */
-import type { EnteredBy, OutcomesBy, StuckBy, StuckCounts } from "./contracts/reports.ts";
+import {
+  type EnteredBy,
+  type MerchantsRow,
+  type OutcomesBy,
+  SILENT_DAYS,
+  type StuckBy,
+  type StuckCounts,
+} from "./contracts/reports.ts";
 import { NO_ONE } from "./contracts/shipments.ts";
+
 import type { DateBasis } from "./reports.ts";
 import type { EntrySource } from "./shipment.ts";
 import type { FilterValues } from "./shipment-conditions.ts";
 import type { Outcome } from "./shipment-outcomes.ts";
+import { addDays } from "./work-days.ts";
 
 interface Days {
   from: string;
@@ -52,7 +61,12 @@ export const outcomesList = (
 
 /** ما خرج من فروع المكان: من أدخلها يعمل فيها أو أحد تجارها */
 export const enteredList = (
-  query: Days & PlaceText & { by: EnteredBy; merchantId?: number | string | undefined },
+  query: Days &
+    PlaceText & {
+      by: EnteredBy;
+      merchantId?: number | string | undefined;
+      enteredBy?: string | undefined;
+    },
   { key, source, notStored }: { key?: string | null; source?: EntrySource; notStored?: boolean },
 ): FilterValues => ({
   ...(query.by === "day" && key ? { createdFrom: key, createdTo: key } : daysOn("created", query)),
@@ -60,6 +74,7 @@ export const enteredList = (
     fromRegionId: query.regionId,
     fromBranchId: query.branchId,
     merchantId: query.merchantId,
+    enteredBy: query.enteredBy,
     source,
     notStored: notStored ? "true" : undefined,
   }),
@@ -88,6 +103,16 @@ export const stuckList = (
   ...(key && by === "merchant" && { merchantId: key }),
   ...(key !== undefined && by === "courier" && { courierId: key ?? NO_ONE }),
 });
+
+/** ما أرسله التاجر في آخر شهر قبل أن يتوقف */
+export const beforeSilenceList = ({ id, lastDay }: MerchantsRow): FilterValues =>
+  lastDay === null
+    ? {}
+    : {
+        merchantId: String(id),
+        createdFrom: addDays(lastDay, 1 - SILENT_DAYS.month),
+        createdTo: lastDay,
+      };
 
 export const repeatedList = (query: Days & PlaceText, number: string): FilterValues => ({
   ...daysOn("created", query),

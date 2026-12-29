@@ -11,6 +11,7 @@ import {
   Banknote,
   CalendarCog,
   ChartColumn,
+  CirclePause,
   Copy,
   FolderDown,
   History,
@@ -186,6 +187,7 @@ const REPORT_ICONS: Record<ReportName, LucideIcon> = {
   outcomes: PackageCheck,
   entered: PackagePlus,
   repeated: Copy,
+  merchants: CirclePause,
 };
 /** كل تقرير باسمه وصلاحيته من REPORTS في المشترك، وبترتيب الأسئلة */
 export interface ReportTab extends Tab {

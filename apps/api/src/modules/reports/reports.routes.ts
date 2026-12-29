@@ -2,6 +2,8 @@
 import {
   enteredReportQuery,
   enteredReportSchema,
+  merchantsReportQuery,
+  merchantsReportSchema,
   outcomesReportQuery,
   outcomesReportSchema,
   REPORTS,
@@ -17,7 +19,9 @@ import type { z } from "zod";
 import { actorOf, allow } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
 import { enteredReport } from "./entered.ts";
+import { merchantsReport } from "./merchants.ts";
 import { outcomesReport } from "./outcomes.ts";
+import { peopleExports } from "./people.exports.ts";
 import { repeatedReport } from "./repeated.ts";
 import { reportExports } from "./reports.exports.ts";
 import { stagesReport } from "./stages.ts";
@@ -36,6 +40,7 @@ export const reportsModule: Module = {
   name: "reports",
   register(app, { db, exporter }) {
     reportExports(app, exporter, db);
+    peopleExports(app, exporter, db);
 
     app.get(
       "/api/reports/stages",
@@ -61,6 +66,11 @@ export const reportsModule: Module = {
       "/api/reports/repeated",
       report("repeated", repeatedReportQuery, repeatedReportSchema),
       async (request) => repeatedReport(db, actorOf(request), request.query),
+    );
+    app.get(
+      "/api/reports/merchants",
+      report("merchants", merchantsReportQuery, merchantsReportSchema),
+      async (request) => merchantsReport(db, actorOf(request), request.query),
     );
   },
 };

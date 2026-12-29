@@ -1,5 +1,6 @@
 "use client";
 
+import { addDays } from "@dahab/shared";
 import clsx from "clsx";
 import Link from "next/link";
 import { useState } from "react";
@@ -99,5 +100,28 @@ export function DayColumns({ title, days }: { title: string; days: readonly DayC
         )}
       </div>
     </Panel>
+  );
+}
+
+/** الأيام نفسها صغيرة في صف جدول: أين اشتغل وأين توقف. أعلى يوم في الصف يملأ الارتفاع */
+export function DayBars({ from, values }: { from: string; values: readonly number[] }) {
+  const top = Math.max(1, ...values);
+  const said = (value: number, index: number) =>
+    `${namedDay(addDays(from, index))}: ${formatNumber(value)}`;
+  return (
+    <span
+      role="img"
+      aria-label={values.map(said).join("، ")}
+      className="inline-flex h-8 items-end gap-px border-b border-line"
+    >
+      {values.map((value, index) => (
+        <span key={said(value, index)} title={said(value, index)} className="flex h-full items-end">
+          <span
+            className="w-1.5 rounded-t-[1px] bg-brand"
+            style={{ height: `${(value / top) * 100}%` }}
+          />
+        </span>
+      ))}
+    </span>
   );
 }

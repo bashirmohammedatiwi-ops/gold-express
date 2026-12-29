@@ -116,6 +116,7 @@ export const enteredReportQuery = reportQuery.and(
   z.object({
     by: z.enum(Object.keys(ENTERED_BY) as [EnteredBy, ...EnteredBy[]]).default("day"),
     merchantId: idText.optional(),
+    enteredBy: z.uuid().optional(),
     page,
   }),
 );
@@ -137,6 +138,8 @@ export const enteredReportSchema = z.object({
       /** اليوم نفسه، أو رقم الموظف أو التاجر أو الفرع. null لما أدخله التجار */
       key: z.string().nullable(),
       name: z.string(),
+      /** ما أُدخل كل يوم من أيام التقرير بترتيبها. فارغة حين يكون الصف يوماً */
+      days: z.array(count),
     }),
   ),
   total: enteredCounts,
@@ -184,6 +187,45 @@ export const stuckReportSchema = z.object({
 });
 export type StuckReport = z.infer<typeof stuckReportSchema>;
 export type StuckRow = StuckReport["items"][number];
+
+/** منذ كم يوماً لم تصلنا شحنة من التاجر */
+export const SILENT_DAYS = { soon: 7, month: 30, quarter: 90 } as const;
+/** من كان يرسل أقل منها في الشهر لا يقلقنا أسبوع بلا شحنة منه */
+export const USUAL_ORDERS = 4;
+export const SILENCES = {
+  soon: "على وشك التوقف",
+  month: "متوقف منذ 30 يوماً",
+  quarter: "متوقف منذ 90 يوماً",
+  never: "لم يرسل أبداً",
+} as const;
+export type Silence = keyof typeof SILENCES;
+export const merchantsReportQuery = reportPlaceQuery.extend({
+  silence: z.enum(Object.keys(SILENCES) as [Silence, ...Silence[]]).default("soon"),
+  page,
+});
+export type MerchantsReportQuery = z.output<typeof merchantsReportQuery>;
+export const merchantsReportSchema = z.object({
+  /** الأكثر إرسالاً قبل توقفه أولاً */
+  items: z.array(
+    z.object({
+      id,
+      name: z.string(),
+      branchName: z.string(),
+      silence: z.enum(Object.keys(SILENCES) as [Silence, ...Silence[]]),
+      /** null: لم يرسل أبداً */
+      lastDay: z.string().nullable(),
+      /** أيام توقفه، أو أيام حسابه عندنا إن لم يرسل */
+      days: count,
+      /** شحناته في الثلاثين يوماً التي تنتهي بآخر شحنة له */
+      before: count,
+    }),
+  ),
+  counts: z.object({ soon: count, month: count, quarter: count, never: count }),
+  /** في الحالة المختارة */
+  rows: count,
+});
+export type MerchantsReport = z.infer<typeof merchantsReportSchema>;
+export type MerchantsRow = MerchantsReport["items"][number];
 
 export const repeatedReportQuery = reportQuery.and(z.object({ page }));
 export type RepeatedReportQuery = z.output<typeof repeatedReportQuery>;

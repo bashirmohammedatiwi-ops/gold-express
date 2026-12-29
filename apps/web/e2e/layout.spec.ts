@@ -33,6 +33,7 @@ const COMPANY_PAGES = {
   "report-entered": "/reports/entered",
   "report-stuck": "/reports/stuck",
   "report-repeated": "/reports/repeated",
+  "report-merchants": "/reports/merchants",
   cases: "/cases",
   compensations: "/compensations",
   "company-goods": "/company-goods",

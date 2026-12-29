@@ -24,15 +24,33 @@ export const repeatedReport = (
 ): Promise<RepeatedReport> =>
   db.asActor(actor, async (tx) => {
     await withRoom(tx);
+    // ما أُلغي أُدخل بدله، والجزء الراجع من شحنته
+    const wanted = and(
+      factsInScope(actor),
+      touching(query),
+      sql`${status} <> 'cancelled'`,
+      isNull(splitFromId),
+    );
+    const period = { basis: "created", from: query.from, to: query.to } as const;
+    // أكثر من 95% من الزبائن لا يتكررون. نجد من تكرر برقم صغير بدل نص الهاتف، ثم نعدّه وحده
+    const all = await cohort(tx, {
+      ...{ ...period, where: wanted },
+      columns: [id, merchantId, recipientPhone],
+    });
+    const { rows: again } = await tx.execute<{ one: string }>(
+      sql`select min(${id}) as one from ${all}
+        group by hashtextextended(${recipientPhone}, ${merchantId}) having count(*) > 1`,
+    );
+    const phones = await tx
+      .selectDistinct({ phone: shipments.recipientPhone })
+      .from(shipments)
+      .where(sql`${shipments.id} = any (${sql.param(again.map(({ one }) => one))}::bigint[])`);
     const source = await cohort(tx, {
-      ...{ basis: "created", from: query.from, to: query.to },
+      ...period,
       columns: [id, status, merchantId, storeId, recipientPhone, governorate],
-      // ما أُلغي أُدخل بدله، والجزء الراجع من شحنته
       where: and(
-        factsInScope(actor),
-        touching(query),
-        sql`${status} <> 'cancelled'`,
-        isNull(splitFromId),
+        wanted,
+        sql`${recipientPhone} = any (${sql.param(phones.map(({ phone }) => phone))}::text[])`,
       ),
     });
     const { rows } = await tx.execute<{

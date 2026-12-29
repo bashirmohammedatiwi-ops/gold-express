@@ -20,9 +20,9 @@ export default function RepeatedReportPage() {
       cell: ({ recipientName, phone }) => (
         <>
           {recipientName ?? "بلا اسم"}
-          <bdi dir="ltr" className="block text-xs font-normal text-muted tabular-nums">
-            {phone}
-          </bdi>
+          <span className="block text-xs font-normal text-muted tabular-nums">
+            <bdi dir="ltr">{phone}</bdi>
+          </span>
         </>
       ),
     },
@@ -54,7 +54,7 @@ export default function RepeatedReportPage() {
       headline={
         data && {
           value: formatNumber(data.rows),
-          label: "زبون له أكثر من شحنة من المتجر نفسه",
+          label: "من الزبائن لهم أكثر من شحنة من المتجر نفسه",
           figures: [{ label: "شحناتهم", value: formatNumber(data.shipments) }],
         }
       }

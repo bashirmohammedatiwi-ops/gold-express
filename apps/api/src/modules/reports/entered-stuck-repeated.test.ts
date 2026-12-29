@@ -115,6 +115,27 @@ test("من أدخلها باسمه، وما أدخله التجار صف واح�
   expect(items[0]?.name).not.toBe("غير معروف");
 });
 
+test("لكل صف أيامه، وتاجر واحد أو موظف واحد تُفتح أيامه وحده", async () => {
+  const { items } = await report<EnteredReport>(w.cookies.admin, "entered", {
+    ...{ ...DAYS, by: "merchant" },
+  });
+  expect(items.map(({ days }) => days)).toEqual([
+    [2, 0, 2],
+    [0, 0, 1],
+  ]);
+  const who = await report<EnteredReport>(w.cookies.admin, "entered", { ...DAYS, by: "who" });
+  expect(who.items.map(({ days }) => days)).toEqual([
+    [2, 0, 2],
+    [0, 0, 1],
+  ]);
+  for (const one of [{ merchantId: String(w.shop) }, { enteredBy: who.items[0]?.key ?? "" }]) {
+    const alone = await report<EnteredReport>(w.cookies.admin, "entered", { ...DAYS, ...one });
+    expect(alone.items.map(({ total }) => total)).toEqual([2, 0, 2]);
+    const filters = enteredList({ ...DAYS, by: "day", ...one }, {});
+    expect(await listed(w.cookies.admin, filters)).toBe(4);
+  }
+});
+
 test("المتأخرة: كل رقم هو عدد قائمته، في كل تقسيم ونطاق", async () => {
   for (const cookie of [w.cookies.admin, w.cookies.manager, region]) {
     for (const by of Object.keys(STUCK_BY) as StuckBy[]) {

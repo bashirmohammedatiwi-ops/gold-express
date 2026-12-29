@@ -1,6 +1,7 @@
 /** قراءات التقارير. لا تتجدد وحدها: من يقارن رقمين لا يتغيران تحت عينه */
 import type {
   EnteredReport,
+  MerchantsReport,
   OutcomesReport,
   RepeatedReport,
   StagesReport,
@@ -24,3 +25,5 @@ export const stuckReportQuery = (filters: Record<string, string>) =>
   reportQuery<StuckReport>("stuck", filters);
 export const repeatedReportQuery = (filters: Record<string, string>) =>
   reportQuery<RepeatedReport>("repeated", filters);
+export const merchantsReportQuery = (filters: Record<string, string>) =>
+  reportQuery<MerchantsReport>("merchants", filters);

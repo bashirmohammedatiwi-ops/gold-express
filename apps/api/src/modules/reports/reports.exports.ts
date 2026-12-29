@@ -1,13 +1,14 @@
-/** ملف لكل تقرير باسمه، بأعمدة شاشته وأيامها ومكانها */
+/** ملفات تقارير الشحنات: ملف لكل تقرير باسمه، بأعمدة شاشته وأيامها ومكانها */
 import {
   ARRIVED_SHARE_LABEL,
+  addDays,
   arrivedShare,
   DATE_BASES,
   dayOfText,
   ENTERED_BY,
   ENTRY_SOURCE_LABELS,
   ENTRY_SOURCES,
-  type EnteredBy,
+  type EnteredReportQuery,
   type EnteredRow,
   enteredReportQuery,
   formatDate,
@@ -76,7 +77,7 @@ const STAGES: Column<StagesRow>[] = [
 ];
 
 /** كل صفوف التقرير في الملف، لا صفحة الشاشة وحدها */
-const EVERY_ROW = 1_000_000;
+export const EVERY_ROW = 1_000_000;
 
 const outcomeColumns = ({ by, basis }: OutcomesReportQuery): Column<OutcomesRow>[] => [
   { label: OUTCOMES_BY[by], width: 24, value: (r) => r.name },
@@ -91,7 +92,7 @@ const outcomeColumns = ({ by, basis }: OutcomesReportQuery): Column<OutcomesRow>
   { label: ARRIVED_SHARE_LABEL, value: (r) => formatShare(arrivedShare(r)) },
 ];
 
-const enteredColumns = (by: EnteredBy): Column<EnteredRow>[] => [
+const enteredColumns = ({ by, from }: EnteredReportQuery, days = 0): Column<EnteredRow>[] => [
   {
     ...{ label: ENTERED_BY[by], width: 24 },
     value: (r) => (by === "day" ? formatDate(dayOfText(r.name)) : r.name),
@@ -104,6 +105,13 @@ const enteredColumns = (by: EnteredBy): Column<EnteredRow>[] => [
     }),
   ),
   { label: "لم تدخل المخزن", kind: "number", value: (r) => r.notStored, total: true },
+  ...Array.from(
+    { length: days },
+    (_, day): Column<EnteredRow> => ({
+      ...{ label: addDays(from, day), kind: "number", total: true, excelOnly: true },
+      value: (r) => r.days[day] ?? 0,
+    }),
+  ),
 ];
 
 const stuckColumns = (by: StuckBy): Column<StuckRow>[] => [
@@ -177,18 +185,17 @@ export function reportExports(app: App, exporter: Exporter, db: Db): void {
     filters: (query) => [
       ...periodFilters(query),
       ["التاجر", named("merchant", query.merchantId)],
+      ["من أدخلها", named("user", query.enteredBy)],
       ["حسب", ENTERED_BY[query.by]],
     ],
-    read: async (actor, query) => ({
-      title: REPORTS.entered.label,
-      sheets: [
-        sheet(
-          ENTERED_BY[query.by],
-          enteredColumns(query.by),
-          (await enteredReport(db, actor, { ...query, page: 1 }, EVERY_ROW)).items,
-        ),
-      ],
-    }),
+    read: async (actor, query) => {
+      const { items } = await enteredReport(db, actor, { ...query, page: 1 }, EVERY_ROW);
+      const columns = enteredColumns(query, items[0]?.days.length);
+      return {
+        title: REPORTS.entered.label,
+        sheets: [sheet(ENTERED_BY[query.by], columns, items)],
+      };
+    },
   });
   exporter.route(app, {
     ...reportFile("repeated"),

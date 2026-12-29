@@ -18,8 +18,9 @@ import { sumFields } from "../dashboard/figures.ts";
 import { onDays } from "../shipments/shipment-filters.ts";
 import { NAMES, namesFrom } from "./report-names.ts";
 
+const DAY = sql`(${entryFacts.at} at time zone 'Asia/Baghdad')::date`;
 const KEYS: Record<EnteredBy, SQL> = {
-  day: sql`(${entryFacts.at} at time zone 'Asia/Baghdad')::date`,
+  day: DAY,
   who: sql`${entryFacts.userId}`,
   merchant: sql`${entryFacts.merchantId}`,
   branch: sql`${entryFacts.branchId}`,
@@ -45,7 +46,7 @@ export const enteredReport = (
     if (by === "day") {
       const known = new Map(rows.map((row) => [row.key, row]));
       const items = daysBetween(from, to).map((day) => ({
-        ...{ key: day, name: day },
+        ...{ key: day, name: day, days: [] },
         ...pick(known.get(day)),
       }));
       return { items, total, rows: items.length };
@@ -57,10 +58,12 @@ export const enteredReport = (
       shown.map(({ sample }) => sample),
       NAMES[NAMED[by]],
     );
+    const perDay = await perDayOf(tx, actor, query, shown);
     const items = shown.map((row) => ({
       key: row.key,
       name: row.key === null ? "التجار" : (names.get(row.sample)?.name ?? "غير معروف"),
       ...pick(row),
+      days: daysBetween(from, to).map((day) => perDay.get(`${row.key} ${day}`) ?? 0),
     }));
     return { items, total, rows: rows.length };
   });
@@ -72,19 +75,45 @@ const pick = (row: Group | undefined): EnteredCounts =>
 const daysBetween = (from: string, to: string): string[] =>
   Array.from({ length: REPORT_DAYS }, (_, n) => addDays(from, n)).filter((day) => day <= to);
 
-async function groupsOf(
-  tx: Tx,
+const wanted = (
   actor: Actor,
-  { by, from, to, regionId, branchId, merchantId }: EnteredReportQuery,
-): Promise<Group[]> {
-  const key = KEYS[by];
-  const entered = and(
+  { from, to, regionId, branchId, merchantId, enteredBy }: EnteredReportQuery,
+) =>
+  and(
     inBranches(actor, entryFacts.branchId),
     regionId ? sql`${entryFacts.branchId} in ${branchIdsOfRegion(regionId)}` : undefined,
     branchId ? eq(entryFacts.branchId, branchId) : undefined,
     merchantId ? eq(entryFacts.merchantId, merchantId) : undefined,
+    enteredBy ? eq(entryFacts.userId, enteredBy) : undefined,
     ...onDays(entryFacts.at, from, to),
   );
+
+/** عدد كل يوم لكل صف ظاهر، بمفتاح «الصف اليوم» */
+async function perDayOf(
+  tx: Tx,
+  actor: Actor,
+  query: EnteredReportQuery,
+  shown: Group[],
+): Promise<Map<string, number>> {
+  const key = KEYS[query.by];
+  // الملف فيه كل الصفوف، فلا حاجة إلى سردها
+  const isPage = shown.length <= REPORT_ROWS;
+  const keys = shown.flatMap((row) => row.key ?? []);
+  const { rows } = await tx.execute<{ key: string | null; day: string; n: number }>(
+    sql`select ${key}::text as key, ${DAY}::text as day, count(*)::int as n from ${entryFacts}
+      where ${and(
+        wanted(actor, query),
+        isPage
+          ? sql`(${key}::text = any (${sql.param(keys)}::text[]) or ${key} is null)`
+          : undefined,
+      )} group by ${key}, ${DAY}`,
+  );
+  return new Map(rows.map((row) => [`${row.key} ${row.day}`, row.n]));
+}
+
+async function groupsOf(tx: Tx, actor: Actor, query: EnteredReportQuery): Promise<Group[]> {
+  const key = KEYS[query.by];
+  const entered = wanted(actor, query);
   const sources = ENTRY_SOURCES.map(
     (source) =>
       sql`(count(*) filter (where ${entryFacts.source} = ${source}))::int as ${sql.identifier(source)}`,
@@ -99,7 +128,7 @@ async function groupsOf(
     sql`select ${key}::text as key, count(*)::int as n
       from (select ${shipmentFacts.id} from ${shipmentFacts}
         where ${shipmentFacts.status} in ('new', 'picked_up')
-          and ${and(...onDays(shipmentFacts.createdAt, from, to))} offset 0) as fresh
+          and ${and(...onDays(shipmentFacts.createdAt, query.from, query.to))} offset 0) as fresh
       join ${entryFacts} on ${entryFacts.shipmentId} = fresh.id
       where ${entered} group by ${key}`,
   );
