@@ -8,7 +8,7 @@ import { Badge, Headline, ListState, Panel, PanelTitle, Table } from "@/componen
 import { formatMoment, formatNumber } from "@/lib/format";
 import { scanSessionQuery } from "@/lib/work-queries";
 
-const BACK = { href: "/scans", label: "رجوع إلى سجل المسح" };
+const BACK = { href: "/scans", label: "رجوع إلى سجل فحص الباركود" };
 
 export default function ScanSessionPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number(use(params).id);

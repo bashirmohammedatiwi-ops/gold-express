@@ -56,7 +56,7 @@ const ALL = {
     permissions: ["users.read", "tickets.work"],
   },
   merchants: {
-    label: "التجار المتوقفون",
+    label: "التجار غير النشطين",
     about: "من توقف عن الإرسال منذ شهر أو ثلاثة، ومن يوشك أن يتوقف، وكم كان يرسل",
     group: "people",
     permissions: ["merchants.read"],
@@ -73,14 +73,20 @@ const ALL = {
     group: "people",
     permissions: ["couriers.supervise", "users.read"],
   },
+  daily: {
+    label: "التقرير اليومي",
+    about: "حركة الطلبات ونتائج التوصيل لكل يوم ومجموع الفترة حسب الفرع أو الإقليم",
+    group: "happened",
+    permissions: ["shipments.read"],
+  },
   outcomes: {
-    label: "الواصلة والراجعة",
+    label: "الناجح والراجع",
     about: "ما وصل من الشحنات وما رجع، حسب المحافظة والتاجر والمندوب والفرع",
     group: "happened",
     permissions: ["shipments.read"],
   },
   entered: {
-    label: "الشحنات المدخلة",
+    label: "تقرير المدخلات",
     about: "كم شحنة أُدخلت كل يوم، ومن أدخلها ومن أين، وطلبات كل تاجر يوماً بيوم",
     group: "happened",
     permissions: ["shipments.read"],
@@ -104,7 +110,7 @@ const ALL = {
     permissions: ["money.read"],
   },
   position: {
-    label: "المركز المالي",
+    label: "الموقف المالي",
     about: "أين مال الشركة في أي يوم: ما عندنا، وما علينا، وما بقي لنا",
     group: "money",
     permissions: ["money.read"],

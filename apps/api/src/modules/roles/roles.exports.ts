@@ -29,7 +29,7 @@ export function roleExports(app: App, exporter: Exporter, roles: RolesService): 
     permissions: ["dashboard.use"],
     query: z.object({}),
     read: async (actor) => ({
-      title: "الأدوار",
+      title: "الأدوار والصلاحيات",
       sheets: [sheet("الأدوار", LIST, await roles.list(actor))],
     }),
   });

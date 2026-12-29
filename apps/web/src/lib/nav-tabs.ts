@@ -10,6 +10,7 @@ import {
   ArrowRightLeft,
   Banknote,
   CalendarCog,
+  CalendarDays,
   ChartColumn,
   CirclePause,
   Copy,
@@ -144,11 +145,15 @@ const SEES_PICKUPS: readonly Permission[] = [
 export const DISPATCH_TABS: readonly Tab[] = [
   { href: "/dispatch", label: "التوزيع", needsAny: ["couriers.supervise"] },
   { href: "/couriers", label: "المندوبون", needsAny: ["branches.read"] },
-  { href: "/dispatch/areas", label: "من يأخذ المناطق", needsAny: ["couriers.supervise"] },
+  {
+    href: "/dispatch/areas",
+    label: "توزيع المندوبين على المناطق",
+    needsAny: ["couriers.supervise"],
+  },
 ];
 export const STORE_TABS: readonly Tab[] = [
   { href: "/store", label: "عمل المخزن", needsAny: ["branches.read"] },
-  { href: "/manifests", label: "كشوف التوزيع", needsAny: ["branches.read"] },
+  { href: "/manifests", label: "منفيست التوصيل", needsAny: ["branches.read"] },
   { href: "/pickups", label: "طلبات الاستلام", needsAny: SEES_PICKUPS },
   { href: "/handovers", label: "العد مع التجار", needsAny: SEES_PICKUPS },
   { href: "/returns", label: "الراجع", needsAny: ["branches.read", "shipments.store"] },
@@ -160,7 +165,7 @@ export const STORE_TABS: readonly Tab[] = [
   },
   { href: "/trips", label: "الرحلات", needsAny: ["shipments.read"] },
   { href: "/bags", label: "الأكياس", needsAny: ["shipments.read"] },
-  { href: "/scans", label: "سجل المسح", needsAny: ["branches.read"] },
+  { href: "/scans", label: "سجل فحص الباركود", needsAny: ["branches.read"] },
   { href: "/stations", label: "المحطات", needsAny: ["branches.read"] },
 ];
 /** الإدارة تفتح شركات التوصيل من الفروع */
@@ -236,6 +241,7 @@ export const MERCHANT_TABS: readonly Tab[] = [
 const REPORT_ICONS: Record<ReportName, LucideIcon> = {
   map: Waypoints,
   stages: Table2,
+  daily: CalendarDays,
   profits: TrendingUp,
   transport: Truck,
   position: Scale,
@@ -323,7 +329,7 @@ export const SETTINGS_TABS: readonly Tab[] = [
   },
   {
     href: "/settings/reasons",
-    label: "أسباب عدم التسليم",
+    label: "أسباب عدم التسليم والتأجيل",
     about: "ما يختاره المندوب، وما يحدث بعده",
     icon: MessageCircleQuestionMark,
     needsAny: ["branches.read"],
@@ -364,7 +370,7 @@ export const SETTINGS_TABS: readonly Tab[] = [
   },
   {
     href: "/settings/roles",
-    label: "الأدوار",
+    label: "الأدوار والصلاحيات",
     about: "من يفعل ماذا",
     icon: ShieldCheck,
     needsAny: ["users.read"],

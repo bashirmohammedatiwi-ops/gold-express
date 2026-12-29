@@ -4,6 +4,7 @@ import type {
   BoxStatement,
   CallsReport,
   CouriersReport,
+  DailyReport,
   EnteredReport,
   MapReport,
   MerchantsReport,
@@ -48,6 +49,10 @@ const reportQuery = <Report extends object>(name: string, filters: Filters) => (
 export const mapReportQuery = (filters: Filters) => ({
   ...reportQuery<MapReport>("map", filters),
   ...LIVE,
+});
+export const dailyReportQuery = (filters: Filters) => ({
+  ...reportQuery<DailyReport>("daily", filters),
+  placeholderData: undefined,
 });
 export const stagesReportQuery = (filters: Filters) => reportQuery<StagesReport>("stages", filters);
 export const outcomesReportQuery = (filters: Filters) =>

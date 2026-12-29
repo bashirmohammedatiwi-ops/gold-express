@@ -50,6 +50,7 @@ const COMPANY_PAGES = {
   "scans-live": "/scans/live?branchId=7",
   reports: "/reports",
   "report-map": "/reports/map",
+  "report-daily": "/reports/daily",
   "report-stages": "/reports/stages",
   "report-profits": "/reports/profits",
   "report-governorates": "/reports/profits?by=governorate",

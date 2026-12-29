@@ -123,7 +123,7 @@ const settings: MenuItem = {
   tabs: SETTINGS_TABS,
   hasCards: true,
 };
-/** لمن يدير أو يحاسب أو يتابع. موظف المخزن تقريره سجل المسح */
+/** لمن يدير أو يحاسب أو يتابع. موظف المخزن تقريره سجل فحص الباركود */
 const reports: MenuItem = {
   href: "/reports",
   label: "التقارير",

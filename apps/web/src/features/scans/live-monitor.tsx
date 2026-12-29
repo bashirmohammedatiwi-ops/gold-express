@@ -56,7 +56,10 @@ export function LiveMonitor({ branch: { id, name, back } }: { branch: WorkBranch
   return (
     <main className="flex min-h-dvh flex-col gap-4 bg-hero on-blue p-4 lg:h-dvh lg:p-6">
       <header className="flex flex-wrap items-center gap-3">
-        <ButtonLink href={back?.href ?? "/scans"} aria-label={back?.label ?? "رجوع إلى سجل المسح"}>
+        <ButtonLink
+          href={back?.href ?? "/scans"}
+          aria-label={back?.label ?? "رجوع إلى سجل فحص الباركود"}
+        >
           <ArrowRight aria-hidden className="size-5" />
         </ButtonLink>
         <div className="min-w-0 flex-1">

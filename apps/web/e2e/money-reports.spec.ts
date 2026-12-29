@@ -36,7 +36,7 @@ test.describe("الإدارة", () => {
     await shotAll(page, "profits-governorates");
   });
 
-  test("المركز المالي: الطرفان متساويان، والبند يُفتح إلى أصحابه", async ({ page }) => {
+  test("الموقف المالي: الطرفان متساويان، والبند يُفتح إلى أصحابه", async ({ page }) => {
     await page.goto("/reports/position");
     await expect(page.getByText(/الطرفان متساويان/)).toBeVisible();
     await shotAll(page, "position");
@@ -47,7 +47,7 @@ test.describe("الإدارة", () => {
     await expect(page.locator("tfoot")).toBeVisible();
     expect((await page.locator("tfoot").innerText()).replace(/[^\d]/g, "")).toBe(amount);
     await shotAll(page, "position-holders");
-    await page.getByRole("link", { name: "المركز المالي", exact: true }).last().click();
+    await page.getByRole("link", { name: "الموقف المالي", exact: true }).last().click();
     await expect(page.getByText(/الطرفان متساويان/)).toBeVisible();
     await page.getByLabel("آخر يوم").fill("2020-01-01");
     await expect(page.getByText(/كما كان الدفتر آخر 1 كانون الثاني 2020/)).toBeVisible();

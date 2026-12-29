@@ -78,8 +78,8 @@ test("المحاسب العام يستلم توريد فرع، ثم يقرأ م�
     "التعويضات والخصم",
   ]);
 
-  // في الطريق نقد سيعدّه هو، فالمركز المالي يقف قبله ويقول له لماذا
-  await page.getByRole("link", { name: "المركز المالي" }).click();
+  // في الطريق نقد سيعدّه هو، فالموقف المالي يقف قبله ويقول له لماذا
+  await page.getByRole("link", { name: "الموقف المالي" }).click();
   await expect(page.getByText(/بعده نقد لم تعدّه، في الطريق إليك/)).toBeVisible();
   await expect(page.getByText(/الطرفان متساويان/)).toBeVisible();
   await shotAll(page, "accounts-position");

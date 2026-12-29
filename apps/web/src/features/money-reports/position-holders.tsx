@@ -40,7 +40,7 @@ function pageOf(row: PositionAccount, day: string): string | undefined {
   })}`;
 }
 
-/** أصحاب بند من المركز المالي، الأكبر أولاً */
+/** أصحاب بند من الموقف المالي، الأكبر أولاً */
 export function PositionHolders({
   day,
   item,
@@ -63,7 +63,7 @@ export function PositionHolders({
   const hasBranch = data?.items.some(({ branchName }) => branchName !== null);
   return (
     <>
-      <Trail steps={[["المركز المالي", back]]}>{POSITION_ITEMS[item].label}</Trail>
+      <Trail steps={[["الموقف المالي", back]]}>{POSITION_ITEMS[item].label}</Trail>
       <Panel className={hasBranch || kinds.size > 1 ? undefined : "max-w-2xl"}>
         {data && data.count > 0 && !query.isPlaceholderData && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4">

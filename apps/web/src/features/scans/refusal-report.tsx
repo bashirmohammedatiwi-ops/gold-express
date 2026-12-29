@@ -76,7 +76,7 @@ export function RefusalReport({ branch: { id, name, back } }: { branch: WorkBran
     <Page
       title="أسباب رفض المسح"
       description={name}
-      back={back ?? { href: "/scans", label: "رجوع إلى سجل المسح" }}
+      back={back ?? { href: "/scans", label: "رجوع إلى سجل فحص الباركود" }}
       download={{ name: "scan-refusals", filters: period }}
       header={
         data &&

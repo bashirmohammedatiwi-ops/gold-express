@@ -1,13 +1,31 @@
 "use client";
 
-import { ATTEMPT_SUCCESS_LABEL, attemptSuccess, type Overview } from "@dahab/shared";
+import {
+  ATTEMPT_SUCCESS_LABEL,
+  attemptSuccess,
+  can,
+  type Overview,
+  type PlaceText,
+} from "@dahab/shared";
 import clsx from "clsx";
+import Link from "next/link";
 import { useId, useState } from "react";
-import { Panel, PanelTitle } from "@/components/ui";
+import { Panel, PanelTitle, textLink } from "@/components/ui";
+import { queryString } from "@/lib/api";
 import { formatDay, formatNumber, formatShare, formatWeekday } from "@/lib/format";
+import { useMe } from "@/lib/queries";
 
 /** كل عمود اختيار أصلي، فيتنقل المستخدم بالأسهم أو يلمس العمود كله. يبقى التفصيل مقروءاً بعد الاختيار. */
-export function WeekChart({ week, isToday }: { week: Overview["week"]; isToday: boolean }) {
+export function WeekChart({
+  week,
+  isToday,
+  place,
+}: {
+  week: Overview["week"];
+  isToday: boolean;
+  place: PlaceText;
+}) {
+  const me = useMe();
   const group = useId();
   const [choice, choose] = useState<string>();
   const selected = week.find(({ day }) => day === choice) ?? week.at(-1);
@@ -80,9 +98,19 @@ export function WeekChart({ week, isToday }: { week: Overview["week"]; isToday: 
         })}
       </fieldset>
       <div className="mx-3 mb-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-control bg-sand px-3 py-3 sm:mx-5 sm:mb-5 @lg:px-4">
-        <time dateTime={selected.day} className="font-semibold">
-          {formatDay(new Date(selected.day))}
-        </time>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <time dateTime={selected.day} className="font-semibold">
+            {formatDay(new Date(selected.day))}
+          </time>
+          {can(me, "shipments.read") && (
+            <Link
+              className={textLink}
+              href={`/reports/daily${queryString({ from: selected.day, to: selected.day, branchId: place.branchId, regionId: place.regionId })}`}
+            >
+              التقرير اليومي
+            </Link>
+          )}
+        </div>
         <dl className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-muted @max-lg:w-full @lg:gap-x-6">
           {[
             ["سُلّمت", formatNumber(selected.delivered)],

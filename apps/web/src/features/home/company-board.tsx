@@ -123,8 +123,8 @@ function Board({
       </div>
       {isNow && <SectionBoards data={data} branchId={filters.branchId} />}
       <div className={clsx("grid gap-4.5", data.regions.length > 1 && "xl:grid-cols-[1.7fr_1fr]")}>
-        <WeekChart week={data.week} isToday={isToday} />
-        {data.regions.length > 1 && <RegionFigures regions={data.regions} />}
+        <WeekChart week={data.week} isToday={isToday} place={filters} />
+        {data.regions.length > 1 && <RegionFigures regions={data.regions} day={filters.day} />}
       </div>
       {!filters.branchId && <NeedyBranches filters={filters} />}
     </>

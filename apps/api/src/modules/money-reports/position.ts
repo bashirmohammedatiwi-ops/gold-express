@@ -1,5 +1,5 @@
 /**
- * المركز المالي: أين مال الشركة في آخر يوم يُختار. رصيد كل حساب يومها هو رصيده الآن ناقص ما تحرك بعده،
+ * الموقف المالي: أين مال الشركة في آخر يوم يُختار. رصيد كل حساب يومها هو رصيده الآن ناقص ما تحرك بعده،
  * فما وصل متأخراً بتاريخ ذلك اليوم داخل فيه. للإدارة العامة وحدها.
  */
 import {
@@ -203,7 +203,7 @@ function assertSees(day: string, lastDay: string | null): void {
  * ومنه صندوقه هو: ما تحرك فيه بعد آخر جرد
  */
 async function lastDayFor(tx: Tx, actor: Actor): Promise<string | null> {
-  if (actor.scope !== "company") throw forbidden("المركز المالي للإدارة العامة وحدها");
+  if (actor.scope !== "company") throw forbidden("الموقف المالي للإدارة العامة وحدها");
   if (!facesCouriers(actor) && !receivesCash(actor)) return null;
   const [{ since } = { since: null }] = await tx
     .select({

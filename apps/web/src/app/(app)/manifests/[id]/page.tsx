@@ -8,7 +8,7 @@ import { ManifestItems } from "@/features/manifests/manifest-items";
 import { formatMoment } from "@/lib/format";
 import { manifestQuery } from "@/lib/work-queries";
 
-const BACK = { href: "/manifests", label: "رجوع إلى كشوف التوزيع" };
+const BACK = { href: "/manifests", label: "رجوع إلى منفيست التوصيل" };
 
 export default function ManifestPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number(use(params).id);

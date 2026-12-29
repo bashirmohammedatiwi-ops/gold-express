@@ -54,7 +54,7 @@ test("المشرف: يختار من يأخذ المنطقة، ثم يوزع شح
   const page = await arrive(browser, "supervisor");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(branch.name);
   await openSection(page, "الأسطول");
-  await page.getByRole("link", { name: "من يأخذ المناطق" }).click();
+  await page.getByRole("link", { name: "توزيع المندوبين على المناطق" }).click();
   await page.getByRole("button", { name: `رتّب ${branch.area}` }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("أضف مندوباً").selectOption({ label: NAMES.courier });

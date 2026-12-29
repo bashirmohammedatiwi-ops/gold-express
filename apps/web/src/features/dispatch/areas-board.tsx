@@ -45,7 +45,7 @@ export function AreasBoard({ branch: { id, name, back } }: { branch: WorkBranch 
   const isFiltered = areas.length > 0 && zone !== undefined;
   return (
     <Page
-      title="من يأخذ المناطق"
+      title="توزيع المندوبين على المناطق"
       description={name}
       {...(back && { back })}
       download={{ name: "area-couriers", filters: { branchId: id, gap, zone } }}

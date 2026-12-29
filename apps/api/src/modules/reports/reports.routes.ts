@@ -4,6 +4,7 @@ import {
   callsReportSchema,
   couriersReportQuery,
   couriersReportSchema,
+  dailyReportSchema,
   enteredReportQuery,
   enteredReportSchema,
   mapReportSchema,
@@ -30,6 +31,7 @@ import { actorOf, allow } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
 import { callsReport } from "./calls.ts";
 import { couriersReport } from "./couriers.ts";
+import { dailyReport } from "./daily.ts";
 import { enteredReport } from "./entered.ts";
 import { sumReports } from "./entry-sums.ts";
 import { merchantsReport } from "./merchants.ts";
@@ -63,6 +65,11 @@ export const reportsModule: Module = {
 
     app.get("/api/reports/map", report("map", reportPlaceQuery, mapReportSchema), async (request) =>
       mapReport(db, actorOf(request), request.query),
+    );
+    app.get(
+      "/api/reports/daily",
+      report("daily", reportQuery, dailyReportSchema),
+      async (request) => dailyReport(db, actorOf(request), request.query),
     );
     app.get(
       "/api/reports/stages",

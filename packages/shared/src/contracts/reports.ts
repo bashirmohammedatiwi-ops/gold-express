@@ -31,6 +31,22 @@ export type ReportQuery = z.output<typeof reportQuery>;
 
 const count = z.number().int();
 
+/** نشاط الفرع يومياً من دون أي أرصدة أو مبالغ محصّلة. */
+const dailyCounts = z.object({
+  created: count,
+  outForDelivery: count,
+  deliveredOfOut: count,
+  delivered: count,
+  forced: count,
+  failed: count,
+  returned: count,
+});
+export const dailyReportSchema = z.object({
+  items: z.array(dailyCounts.extend({ day: z.iso.date() })),
+  total: dailyCounts,
+});
+export type DailyReport = z.infer<typeof dailyReportSchema>;
+
 /** ما عند كل فرع الآن بمراحله، وما انتهى فيه في الأيام المختارة */
 const branchStages = z.object({
   fresh: count,

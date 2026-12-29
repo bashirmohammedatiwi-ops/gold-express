@@ -33,7 +33,7 @@ export function ManifestList() {
   const isNarrowed = Boolean(filters.q || filters.day || filters.courierId);
   return (
     <Page
-      title={courier ? `خروج ${courier}` : "كشوف التوزيع"}
+      title={courier ? `خروج ${courier}` : "منفيست التوصيل"}
       download={{ name: "manifests", filters }}
     >
       <div className="flex flex-wrap gap-2.5">

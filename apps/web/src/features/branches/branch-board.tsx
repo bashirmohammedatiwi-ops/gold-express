@@ -124,7 +124,7 @@ function BranchDay({ data, branchId }: { data: Overview; branchId: number }) {
           <StationList branchId={branchId} />
         </div>
       </More>
-      <WeekChart week={data.week} isToday />
+      <WeekChart week={data.week} isToday place={{ branchId }} />
     </>
   );
 }

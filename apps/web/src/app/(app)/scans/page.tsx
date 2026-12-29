@@ -31,7 +31,7 @@ export default function ScansPage() {
   const at = queryString({ branchId: filters.branchId });
   return (
     <Page
-      title="سجل المسح"
+      title="سجل فحص الباركود"
       download={{ name: "scan-sessions", filters }}
       actions={
         <>

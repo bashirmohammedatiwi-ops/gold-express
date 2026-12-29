@@ -107,3 +107,26 @@ test.describe("أسماء أقسام الفرع", () => {
     await expect(finder.getByRole("option").first()).toHaveAttribute("href", "/shipments/files");
   });
 });
+
+test.describe("البحث بالأسماء السابقة", () => {
+  test.use({ storageState: ADMIN.session });
+  test("عناوين التقارير والعمليات الجديدة تحتفظ بمرادفاتها", async ({ page }) => {
+    await page.goto("/reports");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.keyboard.press("Control+k");
+    const finder = page.getByRole("dialog");
+    for (const [previous, title, href] of [
+      ["كشوف التوزيع", "منفيست التوصيل", "/manifests"],
+      ["سجل المسح", "سجل فحص الباركود", "/scans"],
+      ["الشحنات المدخلة", "تقرير المدخلات", "/reports/entered"],
+      ["الواصلة والراجعة", "الناجح والراجع", "/reports/outcomes"],
+      ["التجار المتوقفون", "التجار غير النشطين", "/reports/merchants"],
+      ["المركز المالي", "الموقف المالي", "/reports/position"],
+      ["مراتب مستخدمي النظام", "الأدوار والصلاحيات", "/settings/roles"],
+    ] as const) {
+      await finder.getByRole("combobox").fill(previous);
+      const option = finder.getByRole("option").filter({ hasText: title });
+      await expect(option).toHaveAttribute("href", href);
+    }
+  });
+});

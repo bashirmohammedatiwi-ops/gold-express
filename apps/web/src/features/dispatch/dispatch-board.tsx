@@ -78,7 +78,11 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
             </Button>
           )}
           {/* مدير الفرع يفتحها من شريط القسم */}
-          {back && <ButtonLink href={`/dispatch/areas?branchId=${id}`}>من يأخذ المناطق</ButtonLink>}
+          {back && (
+            <ButtonLink href={`/dispatch/areas?branchId=${id}`}>
+              توزيع المندوبين على المناطق
+            </ButtonLink>
+          )}
           <FilterDate
             label="يوم التوزيع"
             min={isoDate()}
