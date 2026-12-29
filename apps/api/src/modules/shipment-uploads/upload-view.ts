@@ -7,20 +7,24 @@ import {
   type UploadColumns,
   type UploadSummary,
 } from "@dahab/shared";
-import { and, asc, desc, eq, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { onlyRow, type Tx } from "../../db/client.ts";
 import {
+  areas,
   merchantMembers,
   shipmentUploadRows,
   shipmentUploads,
   stores,
 } from "../../db/schema/index.ts";
+import type { UploadedFields } from "../../db/schema/shipment-uploads.ts";
 import { notFound } from "../../lib/errors.ts";
 
 export type Uploaded = typeof shipmentUploads.$inferSelect;
 
 /** ما يُعرض على الشاشة من المرفوض. والباقي في الملف الذي ينزل */
 const SHOWN = 100;
+/** ما يكفي ليعرف أننا فهمنا ملفه كما كتبه */
+const READY_SHOWN = 10;
 
 const IS_VALID = and(isNull(shipmentUploadRows.problem), isNotNull(shipmentUploadRows.fields));
 /** صحيح ولم تُنشأ شحنته بعد */
@@ -75,6 +79,10 @@ export async function viewUpload(tx: Tx, id: number): Promise<Upload> {
     .from(shipmentUploadRows)
     .where(eq(shipmentUploadRows.uploadId, id))
     .orderBy(asc(shipmentUploadRows.line));
+  const known = UPLOAD_FIELD_CODES.flatMap((field) => {
+    const column = columns[field];
+    return column === undefined ? [] : [{ field, column }];
+  });
   const textAt = (cells: string[], index: number | undefined) =>
     (index === undefined ? null : cells[index]) || null;
   const shown = (kind: "problem" | "doubt") =>
@@ -83,21 +91,42 @@ export async function viewUpload(tx: Tx, id: number): Promise<Upload> {
         const text = kind === "doubt" && (number || row.problem) ? null : row[kind];
         if (text === null) return [];
         const [name, phone] = [textAt(cells, columns.name), textAt(cells, columns.phone)];
-        return [{ line, name, phone, text }];
+        const values = known.map(({ field, column }) => ({ field, text: cells[column] ?? "" }));
+        return [{ line, name, phone, text, values }];
       })
       .slice(0, SHOWN);
+  const ready = rows.flatMap(({ line, fields, problem, doubt, number }) =>
+    fields && problem === null && doubt === null && number === null ? [{ line, ...fields }] : [],
+  );
+  const areaNames = await namesOfAreas(tx, ready.slice(0, READY_SHOWN));
   return {
     ...summary,
     headers,
-    columns: UPLOAD_FIELD_CODES.flatMap((field) => {
-      const column = columns[field];
-      return column === undefined ? [] : [{ field, column }];
-    }),
+    columns: known,
     missing: missingIn(columns),
     inThousands,
     asksThousands: looksInThousands(rows, columns),
     withoutArea: rows.filter(({ fields, problem }) => !problem && fields?.areaId === null).length,
+    readyAmount: ready.reduce((sum, { codAmount }) => sum + codAmount, 0),
+    readyRows: ready
+      .slice(0, READY_SHOWN)
+      .map(({ line, recipientName, recipientPhone, governorate, areaId, areaText, codAmount }) => ({
+        ...{ line, name: recipientName, phone: recipientPhone, governorate, amount: codAmount },
+        areaName: areaNames.get(areaId ?? 0) ?? areaText,
+      })),
     refusedRows: shown("problem"),
     doubtfulRows: shown("doubt"),
   };
+}
+
+async function namesOfAreas(
+  tx: Tx,
+  rows: readonly Pick<UploadedFields, "areaId">[],
+): Promise<Map<number, string>> {
+  const ids = rows.flatMap(({ areaId }) => areaId ?? []);
+  const found = await tx
+    .select({ id: areas.id, name: areas.name })
+    .from(areas)
+    .where(inArray(areas.id, ids));
+  return new Map(found.map(({ id, name }) => [id, name]));
 }

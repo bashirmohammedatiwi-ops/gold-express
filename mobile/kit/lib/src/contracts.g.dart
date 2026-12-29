@@ -1674,18 +1674,30 @@ class UploadSummary {
   final int created;
 }
 
+class UploadRowValue {
+  const UploadRowValue({required this.field, required this.text});
+  factory UploadRowValue.fromJson(Map<String, dynamic> json) => UploadRowValue(
+    field: UploadField.of(json['field'] as String),
+    text: json['text'] as String,
+  );
+  final UploadField field;
+  final String text;
+}
+
 class UploadRow {
-  const UploadRow({required this.line, required this.name, required this.phone, required this.text});
+  const UploadRow({required this.line, required this.name, required this.phone, required this.text, required this.values});
   factory UploadRow.fromJson(Map<String, dynamic> json) => UploadRow(
     line: (json['line'] as num).toInt(),
     name: json['name'] == null ? null : json['name'] as String,
     phone: json['phone'] == null ? null : json['phone'] as String,
     text: json['text'] as String,
+    values: [for (final one in json['values'] as List<dynamic>) UploadRowValue.fromJson(one as Map<String, dynamic>)],
   );
   final int line;
   final String? name;
   final String? phone;
   final String text;
+  final List<UploadRowValue> values;
 }
 
 class UploadColumn {
@@ -1698,8 +1710,26 @@ class UploadColumn {
   final int column;
 }
 
+class UploadReadyRow {
+  const UploadReadyRow({required this.line, required this.name, required this.phone, required this.governorate, required this.areaName, required this.amount});
+  factory UploadReadyRow.fromJson(Map<String, dynamic> json) => UploadReadyRow(
+    line: (json['line'] as num).toInt(),
+    name: json['name'] == null ? null : json['name'] as String,
+    phone: json['phone'] == null ? null : json['phone'] as String,
+    governorate: Governorate.of(json['governorate'] as String),
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    amount: (json['amount'] as num).toInt(),
+  );
+  final int line;
+  final String? name;
+  final String? phone;
+  final Governorate governorate;
+  final String? areaName;
+  final int amount;
+}
+
 class Upload {
-  const Upload({required this.id, required this.name, required this.storeId, required this.storeName, required this.byName, required this.createdAt, required this.rows, required this.ready, required this.doubtful, required this.refused, required this.created, required this.headers, required this.columns, required this.missing, required this.inThousands, required this.asksThousands, required this.withoutArea, required this.refusedRows, required this.doubtfulRows});
+  const Upload({required this.id, required this.name, required this.storeId, required this.storeName, required this.byName, required this.createdAt, required this.rows, required this.ready, required this.doubtful, required this.refused, required this.created, required this.headers, required this.columns, required this.missing, required this.inThousands, required this.asksThousands, required this.withoutArea, required this.readyAmount, required this.readyRows, required this.refusedRows, required this.doubtfulRows});
   factory Upload.fromJson(Map<String, dynamic> json) => Upload(
     id: (json['id'] as num).toInt(),
     name: json['name'] as String,
@@ -1718,6 +1748,8 @@ class Upload {
     inThousands: json['inThousands'] as bool,
     asksThousands: json['asksThousands'] as bool,
     withoutArea: (json['withoutArea'] as num).toInt(),
+    readyAmount: (json['readyAmount'] as num).toInt(),
+    readyRows: [for (final one in json['readyRows'] as List<dynamic>) UploadReadyRow.fromJson(one as Map<String, dynamic>)],
     refusedRows: [for (final one in json['refusedRows'] as List<dynamic>) UploadRow.fromJson(one as Map<String, dynamic>)],
     doubtfulRows: [for (final one in json['doubtfulRows'] as List<dynamic>) UploadRow.fromJson(one as Map<String, dynamic>)],
   );
@@ -1738,6 +1770,8 @@ class Upload {
   final bool inThousands;
   final bool asksThousands;
   final int withoutArea;
+  final int readyAmount;
+  final List<UploadReadyRow> readyRows;
   final List<UploadRow> refusedRows;
   final List<UploadRow> doubtfulRows;
 }

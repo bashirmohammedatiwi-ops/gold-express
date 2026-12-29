@@ -102,6 +102,45 @@ test("الصحيح يُنشأ، والمرفوض يبقى بسببه ورقم س
   expect(await create(entry, read.id)).toEqual({ created: 1, left: 0 });
 });
 
+test("يعرض ما فهمه من الجاهز، ويصحح سطراً مرفوضاً في مكانه", async () => {
+  const good = line({ 6: "45000" });
+  const read = await upload(entry, [good, line({ 2: "0770", 6: "30000" }), line({ 6: "كثير" })]);
+  expect(read).toMatchObject({ ready: 1, refused: 2, readyAmount: 45_000 });
+  expect(read.readyRows).toEqual([
+    {
+      ...{ line: 2, name: "مريم", phone: good[2] },
+      ...{ governorate: "basra", areaName: "العشار", amount: 45_000 },
+    },
+  ]);
+  const values = read.refusedRows[0]?.values;
+  expect(values).toContainEqual({ field: "phone", text: "0770" });
+
+  const fix = (by: Device, at: number, field: string, text: string) =>
+    by.call("PUT", `shipment-uploads/${read.id}/rows/${at}`, { values: [{ field, text }] });
+  const fixed = (await fix(entry, 3, "phone", "0770 777 8881")).json<Upload>();
+  expect(fixed).toMatchObject({ ready: 2, refused: 1, readyAmount: 75_000 });
+  // بقي خطأ: يعود بسببه الجديد
+  const still = (await fix(entry, 4, "amount", "مئة")).json<Upload>();
+  expect(still.refusedRows[0]?.text).toContain("«مئة»");
+  // صار مثل سطر قبله
+  await fix(entry, 4, "amount", "45000");
+  const twin = (await fix(entry, 4, "phone", good[2])).json<Upload>();
+  expect(twin).toMatchObject({ ready: 2, doubtful: 1, refused: 0 });
+  expect(twin.doubtfulRows[0]?.text).toContain("السطر 2");
+
+  expect((await fix(entry, 3, "notes", "بسرعة")).json().fields.values).toContain("عمود");
+  expect((await fix(entry, 99, "phone", "07707778882")).statusCode).toBe(404);
+  // ملف متجر آخر لا يُعرف أنه موجود، ومن لا يضيف طلبات لا يصحح
+  expect((await fix(other, 3, "phone", "07707778882")).statusCode).toBe(404);
+  expect((await fix(viewer, 3, "phone", "07707778882")).statusCode).toBe(403);
+
+  await create(entry, read.id);
+  expect((await fix(entry, 3, "phone", "07707778883")).statusCode).toBe(409);
+  // والذي لم يُنشأ بعد يُصحح، ولا يمس ما أُنشئ
+  const after = (await fix(entry, 4, "phone", "07707778884")).json<Upload>();
+  expect(after).toMatchObject({ created: 2, ready: 1, doubtful: 0, refused: 0 });
+});
+
 test("ضغطتان معاً تنشئان كل سطر مرة", async () => {
   const { id } = await upload(
     entry,

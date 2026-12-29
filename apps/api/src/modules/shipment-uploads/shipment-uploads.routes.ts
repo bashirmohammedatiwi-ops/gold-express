@@ -5,6 +5,8 @@ import {
   uploadColumnsBody,
   uploadCreateBody,
   uploadProgressSchema,
+  uploadRowBody,
+  uploadRowParam,
   uploadSchema,
   uploadSentQuery,
   uploadSummarySchema,
@@ -72,6 +74,17 @@ export const shipmentUploadsModule: Module = {
         schema: { params: idParam, body: uploadColumnsBody, response: { 200: uploadSchema } },
       },
       async (request) => uploads.setColumns(memberOf(request), request.params.id, request.body),
+    );
+    app.put(
+      "/api/merchant-app/shipment-uploads/:id/rows/:line",
+      {
+        onRequest,
+        schema: { params: uploadRowParam, body: uploadRowBody, response: { 200: uploadSchema } },
+      },
+      async (request) => {
+        const { id, line } = request.params;
+        return uploads.correct(memberOf(request), id, line, request.body);
+      },
     );
     app.post(
       "/api/merchant-app/shipment-uploads/:id/create",

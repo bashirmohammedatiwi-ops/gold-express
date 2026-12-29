@@ -7,15 +7,16 @@ import {
   type UploadColumns,
   type UploadSummary,
   type uploadColumnsBody,
+  type uploadRowBody,
   type uploadSentQuery,
 } from "@dahab/shared";
-import { and, asc, eq, isNotNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { shipmentUploadRows, shipmentUploads, stores } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { AppError, invalidField } from "../../lib/errors.ts";
+import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { TableReader } from "../../lib/tables/table-reader.ts";
 import { readRows } from "./upload-reading.ts";
@@ -125,6 +126,33 @@ export class ShipmentUploads {
       return viewUpload(tx, id);
     });
   }
+
+  /** سطر واحد يصححه في الشاشة بدل أن ينزّل الملف ويرفعه. ما أُنشئ من غيره يبقى كما هو */
+  correct(
+    member: Member,
+    id: number,
+    line: number,
+    { values }: z.output<typeof uploadRowBody>,
+  ): Promise<Upload> {
+    return this.#db.asMember(member, async (tx) => {
+      const upload = await findUpload(tx, id, "update");
+      const isIt = and(eq(shipmentUploadRows.uploadId, id), eq(shipmentUploadRows.line, line));
+      const [row] = await tx.select().from(shipmentUploadRows).where(isIt);
+      if (!row) throw notFound("السطر");
+      if (row.number !== null) {
+        throw new AppError(409, "already_created", "أُنشئت شحنة هذا السطر، فعدّلها من صفحتها");
+      }
+      const cells = upload.headers.map((_, column) => row.cells[column] ?? "");
+      for (const { field, text } of values) {
+        const column = upload.columns[field];
+        if (column === undefined) throw invalidField("values", "ليس لهذا الحقل عمود في ملفك");
+        cells[column] = text;
+      }
+      await tx.update(shipmentUploadRows).set({ cells }).where(isIt);
+      await readAgain(tx, upload, line);
+      return viewUpload(tx, id);
+    });
+  }
 }
 
 /** فيه هواتف زبائن، فلا يبقى بعد أن ينتهي عمله */
@@ -150,9 +178,12 @@ async function storeOf(tx: Tx, member: Member, asked: number | null): Promise<nu
   return asked ?? his[0]?.id ?? null;
 }
 
-/** يعيد قراءة كل الأسطر بأعمدة الملف كما هي الآن */
-async function readAgain(tx: Tx, upload: Uploaded): Promise<void> {
-  const isHis = eq(shipmentUploadRows.uploadId, upload.id);
+/**
+ * يعيد قراءة الأسطر بأعمدة الملف كما هي الآن. only: سطر واحد تغير وحده، وتُقرأ معه البقية التي لم
+ * تُنشأ ليُعرف هل صار يشبه سطراً قبله.
+ */
+async function readAgain(tx: Tx, upload: Uploaded, only?: number): Promise<void> {
+  const isHis = and(eq(shipmentUploadRows.uploadId, upload.id), isNull(shipmentUploadRows.number));
   if (missingIn(upload.columns).length > 0) {
     await tx
       .update(shipmentUploadRows)
@@ -166,7 +197,9 @@ async function readAgain(tx: Tx, upload: Uploaded): Promise<void> {
     .where(isHis)
     .orderBy(asc(shipmentUploadRows.line));
   const read = await readRows(tx, upload, rows, upload);
-  const values = read.map(({ line, fields, problem, doubt }) => ({ line, fields, problem, doubt }));
+  const values = read
+    .filter(({ line }) => only === undefined || line === only)
+    .map(({ line, fields, problem, doubt }) => ({ line, fields, problem, doubt }));
   await tx.execute(sql`
     update shipment_upload_rows r
     set fields = v.fields, problem = v.problem, doubt = v.doubt, is_approved = false

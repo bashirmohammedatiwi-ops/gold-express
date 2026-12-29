@@ -1,7 +1,7 @@
 /** ملف شحنات يرفعه التاجر: ما قرأناه، وما رُفض وسببه، وما أُنشئ */
 import { z } from "zod";
 import { UPLOAD_FIELD_CODES, UPLOAD_LIMITS } from "../shipment-upload.ts";
-import { id, idText, text } from "./fields.ts";
+import { governorate, id, idParam, idText, text, writtenText } from "./fields.ts";
 
 /** يصل الملف نفسه في جسم الطلب، وهذه معه */
 export const uploadSentQuery = z.object({
@@ -48,12 +48,25 @@ export const uploadSummarySchema = z.object({
 });
 export type UploadSummary = z.infer<typeof uploadSummarySchema>;
 
-export const uploadRowSchema = z.object({
+const row = {
   line: z.number().int(),
   name: z.string().nullable(),
   phone: z.string().nullable(),
+};
+export const uploadRowSchema = z.object({
+  ...row,
   /** سبب الرفض أو الشك */
   text: z.string(),
+  /** ما كُتب تحت كل عمود عرفناه، ومنه يصحح السطر */
+  values: z.array(z.object({ field: z.enum(UPLOAD_FIELD_CODES), text: z.string() })),
+});
+/** كما فهمناه، فيقارنه بملفه قبل أن يضيفه */
+export const uploadReadyRowSchema = z.object({
+  ...row,
+  governorate,
+  /** كما كتبها إذا لم نعرفها */
+  areaName: z.string().nullable(),
+  amount: z.number().int(),
 });
 
 export const uploadSchema = uploadSummarySchema.extend({
@@ -66,11 +79,32 @@ export const uploadSchema = uploadSummarySchema.extend({
   asksThousands: z.boolean(),
   /** من الجاهزة: منطقتها غير معروفة، ونحددها نحن */
   withoutArea: z.number().int(),
+  /** مجموع مبالغ الجاهزة، يقارنه بمجموع ملفه */
+  readyAmount: z.number().int(),
+  readyRows: z.array(uploadReadyRowSchema),
   /** أولها. والباقي في الملف الذي ينزل */
   refusedRows: z.array(uploadRowSchema),
   doubtfulRows: z.array(uploadRowSchema),
 });
 export type Upload = z.infer<typeof uploadSchema>;
+
+export const uploadRowParam = idParam.extend({ line: idText });
+/** سطر صححه في الشاشة. ما لا عمود له في ملفه لا يُكتب */
+export const uploadRowBody = z
+  .object({
+    values: z
+      .array(
+        z
+          .object({
+            field: z.enum(UPLOAD_FIELD_CODES),
+            text: writtenText().max(UPLOAD_LIMITS.cell),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(UPLOAD_FIELD_CODES.length),
+  })
+  .strict();
 
 /** يُعاد حتى لا يبقى شيء. انقطاعه في الوسط لا ينشئ شحنة مرتين */
 export const uploadCreateBody = z.object({
