@@ -108,12 +108,16 @@ test("صلاحية حساسة تفرض التحقق بخطوتين على من �
   await w.owner.query("update roles set requires_mfa = false where key = 'operations'");
 });
 
-test("دور من نسخة سبقت هذا المسار يأخذ كل ما ينقصه مرة واحدة", async () => {
+test("دور من نسخة سبقت هذا المسار يأخذ كل ما ينقصه مرة واحدة، ولا يخسر ما أُضيف له", async () => {
+  await saveAuditor({ permissions: with_("tickets.work"), grants: ["operations"] });
   await w.owner.query(
     "update roles set offered = null, permissions = array_remove(permissions, 'money.read') where key = 'auditor'",
   );
   await deploy();
-  expect((await auditor()).permissions).toContain("money.read");
+  expect((await auditor()).permissions).toEqual(
+    expect.arrayContaining(["money.read", "tickets.work"]),
+  );
+  expect((await auditor()).grants).toEqual(["operations"]);
   await saveAuditor({ permissions: auditorNow.permissions.filter((p) => p !== "money.read") });
   await deploy();
   expect((await auditor()).permissions).not.toContain("money.read");

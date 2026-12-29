@@ -64,11 +64,8 @@ async function add(tx: Tx, definition: RoleDefinition): Promise<void> {
 async function upgrade(tx: Tx, stored: StoredRole, definition: RoleDefinition): Promise<void> {
   const now = offerOf(definition);
   if (isDeepStrictEqual(stored.offered, now)) return;
-  const before = stored.offered ?? {
-    ...now,
-    permissions: stored.permissions,
-    grants: stored.grants,
-  };
+  // لا نعرف ما عرضناه عليه، فلا نحسب ما أضافته الإدارة مسحوباً
+  const before = stored.offered ?? { ...now, permissions: [], grants: [] };
   // صلاحية حُذفت من الكود لا يفحصها أحد، ووجودها يكسر شاشة الأدوار
   const permissions = merged(stored.permissions, before.permissions, now.permissions).filter(
     (permission) => PERMISSIONS.includes(permission),
