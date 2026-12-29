@@ -5,6 +5,8 @@ import {
   dispatchQuery,
   dispatchSchema,
   formatDate,
+  pickBody,
+  pickedSchema,
   suggestBody,
   suggestResultSchema,
 } from "@dahab/shared";
@@ -13,6 +15,7 @@ import { type Column, sheet } from "../../exports/document.ts";
 import { named } from "../../exports/filters.ts";
 import { actorOf, allow } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
+import { pick } from "./assign-picked.ts";
 import { DispatchService } from "./dispatch.service.ts";
 
 const AREAS: Column<DispatchArea>[] = [
@@ -76,6 +79,14 @@ export const dispatchModule: Module = {
         },
       },
       async (request) => dispatch.assign(actorOf(request), request.body),
+    );
+    app.post(
+      "/api/dispatch/pick",
+      { onRequest: supervise, schema: { body: pickBody, response: { 200: pickedSchema } } },
+      async (request) => {
+        const actor = actorOf(request);
+        return db.asActor(actor, (tx) => pick(tx, actor, request.body));
+      },
     );
   },
 };

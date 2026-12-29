@@ -102,6 +102,8 @@ export class BulkService {
       if (!target) throw new Error("assigning needs a courier");
       return assignPicked(tx, actor, target, { number, requestId, accepted }, meta);
     }
-    await this.#operations.performIn(tx, actor, number, { requestId, operation: action, note });
+    // المعاينة تسبق كتابة السبب، ولا يُحفظ منها شيء
+    const input = { requestId, operation: action, note: note ?? "معاينة" };
+    await this.#operations.performIn(tx, actor, number, input);
   }
 }

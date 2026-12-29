@@ -1,13 +1,13 @@
 "use client";
 
-import { can, type FilterValues } from "@dahab/shared";
+import { can, type FilterValues, MOST_BULK } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
 import { Page } from "@/components/page";
 import { Button, ButtonLink, CheckLine, ListState, LoadMore, Panel } from "@/components/ui";
+import { BulkBar } from "@/features/bulk/bulk-bar";
 import { ColumnsButton } from "@/features/shipments/columns-dialog";
-import { LabelsLink } from "@/features/shipments/labels-link";
 import { useShipmentFilters } from "@/features/shipments/list-filters";
 import { ListSentence } from "@/features/shipments/list-sentence";
 import { ListTotals } from "@/features/shipments/list-totals";
@@ -15,8 +15,6 @@ import { SaveSearch, SearchTabs } from "@/features/shipments/saved-searches";
 import { ShipmentTable } from "@/features/shipments/shipment-table";
 import { formatNumber } from "@/lib/format";
 import { shipmentsQuery, useMe } from "@/lib/queries";
-
-const MOST_LABELS = 100;
 
 export default function ShipmentsPage() {
   const me = useMe();
@@ -34,6 +32,18 @@ export default function ShipmentsPage() {
       else next.delete(number);
     }
     setSelected(next);
+  };
+  /** قد لا تكون وصلت كلها بعد، فنطلب ما ينقص حتى الحد */
+  const selectMost = async () => {
+    let listed = shipments;
+    let hasMore = query.hasNextPage;
+    while (hasMore && listed.length < MOST_BULK) {
+      const next = await query.fetchNextPage();
+      if (next.isError) return;
+      listed = next.data?.pages.flatMap((page) => page.items) ?? listed;
+      hasMore = next.hasNextPage;
+    }
+    setSelected(new Set(listed.slice(0, MOST_BULK).map(({ number }) => number)));
   };
   const search = { filters: filters as FilterValues, columns };
 
@@ -75,7 +85,7 @@ export default function ShipmentsPage() {
       </div>
       <Panel>
         {selected && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-panel bg-brand-tint px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-panel bg-brand-tint px-4 py-1.5">
             <CheckLine
               checked={shipments.length > 0 && shipments.every((s) => selected.has(s.number))}
               onChange={(on) =>
@@ -85,13 +95,12 @@ export default function ShipmentsPage() {
                 )
               }
             >
-              كل المعروض. المحددة: {formatNumber(selected.size)}
+              كل المعروض: {formatNumber(shipments.length)}
             </CheckLine>
-            {selected.size > MOST_LABELS && (
-              <p className="text-bad">{MOST_LABELS} ملصق كحد أقصى في المرة</p>
-            )}
-            {selected.size > 0 && selected.size <= MOST_LABELS && (
-              <LabelsLink numbers={[...selected]}>طباعة الملصقات</LabelsLink>
+            {(query.hasNextPage || shipments.length > MOST_BULK) && (
+              <Button variant="quiet" busy={query.isFetchingNextPage} onClick={selectMost}>
+                حدد أول {MOST_BULK} من النتائج
+              </Button>
             )}
           </div>
         )}
@@ -110,6 +119,11 @@ export default function ShipmentsPage() {
         />
         <LoadMore query={query} />
       </Panel>
+      <BulkBar
+        numbers={[...(selected ?? [])]}
+        onChanged={(numbers) => select(numbers, false)}
+        onClear={() => setSelected(null)}
+      />
     </Page>
   );
 }
