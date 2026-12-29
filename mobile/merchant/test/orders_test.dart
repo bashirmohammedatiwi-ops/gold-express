@@ -7,8 +7,10 @@ import 'fake_server.dart';
 void main() {
   setUp(startEmptyPhone);
 
-  Finder field(String label) =>
-      find.descendant(of: find.widgetWithText(AppField, label), matching: find.byType(TextField));
+  Finder field(String label) => find.descendant(
+    of: find.widgetWithText(AppField, label),
+    matching: find.byType(TextField),
+  );
 
   Future<void> open(WidgetTester tester, FakeServer server) async {
     tester.view
@@ -35,7 +37,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('قائمة الشحنات: القسم والبحث يصلان السيرفر، والملف يعود إليها', (tester) async {
+  testWidgets('قائمة الشحنات: القسم والبحث يصلان السيرفر، والملف يعود إليها', (
+    tester,
+  ) async {
     final server = FakeServer({
       'GET /me': (_) => me(),
       'GET /shipments/260000001': (_) => shipmentFile(),
@@ -58,6 +62,82 @@ void main() {
     expect(server.queries['GET /shipments'], {'view': 'delivered'});
   });
 
+  testWidgets(
+    'يصفّي بمتجر ومحافظة ويحفظ اختياره في البحث والتصدير وعند العودة من الشحنة',
+    (tester) async {
+      final server = FakeServer({
+        'GET /me': (_) => me(),
+        'GET /shipments': (_) => page([
+          shipment(over: {'reference': 'R-55'}),
+        ]),
+        'GET /shipments/260000001': (_) => shipmentFile(),
+      });
+      await open(tester, server);
+      await tap(tester, 'شحناتي');
+      await tap(tester, 'تصفية الشحنات');
+      await tap(tester, 'الكرادة');
+      await tap(tester, 'البصرة');
+      await tap(tester, 'اعرض الشحنات');
+      const narrowed = {
+        'view': 'running',
+        'storeId': '1',
+        'governorate': 'basra',
+      };
+      expect(server.queries['GET /shipments'], narrowed);
+      expect(find.textContaining('شحنة 260000001 · وصل R-55'), findsOneWidget);
+      await tap(tester, 'راجعة');
+      expect(server.queries['GET /shipments'], {
+        ...narrowed,
+        'view': 'returning',
+      });
+      await tester.tap(find.byTooltip('ابحث'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'مريم');
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(server.queries['GET /shipments'], {...narrowed, 'q': 'مريم'});
+      final download = tester.widget<DownloadAction>(
+        find.byType(DownloadAction),
+      );
+      expect(download.filters, {...narrowed, 'storeId': 1, 'q': 'مريم'});
+      await tap(tester, 'مريم حسن');
+      await back(tester);
+      expect(find.text('البصرة · الكرادة'), findsOneWidget);
+      expect(find.text('مريم حسن'), findsOneWidget);
+      await back(tester);
+      expect(find.text('البصرة · الكرادة'), findsOneWidget);
+      await tap(tester, 'ألغِ التصفية');
+      expect(server.queries['GET /shipments'], {'view': 'returning'});
+    },
+  );
+
+  testWidgets(
+    'الموظف لا يختار متجراً أو محافظة خارج نطاقه، والتصفية تسري على الصفحة التالية',
+    (tester) async {
+      final login = me(job: 'customer_service', powers: []);
+      (login['current'] as Json)['governorates'] = ['basra', 'najaf'];
+      final server = FakeServer({
+        'GET /me': (_) => login,
+        'GET /shipments': (_) => {
+          ...page([shipment()]),
+          'nextCursor': 71,
+        },
+      });
+      await open(tester, server);
+      await tap(tester, 'شحناتي');
+      await tap(tester, 'تصفية الشحنات');
+      expect(find.text('كل المتاجر'), findsNothing);
+      expect(find.text('بغداد'), findsNothing);
+      await tap(tester, 'البصرة');
+      await tap(tester, 'اعرض الشحنات');
+      await tap(tester, 'عرض الأقدم');
+      expect(server.queries['GET /shipments'], {
+        'view': 'running',
+        'governorate': 'basra',
+        'cursor': '71',
+      });
+    },
+  );
+
   testWidgets('قبل الاستلام: تُعدّل وتُلغى. وبعده لا', (tester) async {
     var file = shipmentFile();
     final server = FakeServer({
@@ -79,7 +159,10 @@ void main() {
     await tap(tester, 'عدّلها');
     await write(tester, 'أقرب نقطة دالة', 'مقابل المدرسة');
     await tap(tester, 'احفظ التعديل');
-    expect(server.lastTo('PUT /shipments/260000001')['address'], 'مقابل المدرسة');
+    expect(
+      server.lastTo('PUT /shipments/260000001')['address'],
+      'مقابل المدرسة',
+    );
     await tap(tester, 'عدّلها');
     await tap(tester, 'ألغِ الشحنة');
     await tap(tester, 'نعم، ألغها');
@@ -98,13 +181,21 @@ void main() {
     await tap(tester, what);
   }
 
-  testWidgets('بعد الاستلام: يغيّر العنوان، ويرى من يؤكده، ويتراجع', (tester) async {
+  testWidgets('بعد الاستلام: يغيّر العنوان، ويرى من يؤكده، ويتراجع', (
+    tester,
+  ) async {
     Json file = pickedUp();
     final server = FakeServer({
       'GET /me': (_) => me(),
       'GET /shipments/260000001': (_) => file,
       'POST /shipments/260000001/changes': (_) => file = pickedUp(
-        changes: [change('address', before: 'قرب جامع الرشيد', after: 'قرب مدرسة الفرات')],
+        changes: [
+          change(
+            'address',
+            before: 'قرب جامع الرشيد',
+            after: 'قرب مدرسة الفرات',
+          ),
+        ],
         over: {'address': 'قرب مدرسة الفرات'},
       ),
       'POST /shipments/260000001/changes/7/withdraw': (_) => file = pickedUp(),
@@ -113,35 +204,57 @@ void main() {
     await openChange(tester, 'العنوان');
     await write(tester, 'أقرب نقطة دالة', 'قرب مدرسة الفرات');
     await tap(tester, 'أكد التغيير');
-    expect(server.lastTo('POST /shipments/260000001/changes'), containsPair('kind', 'address'));
-    expect(find.textContaining('ينتظر تأكيد الفرع. كان: قرب جامع الرشيد'), findsOneWidget);
+    expect(
+      server.lastTo('POST /shipments/260000001/changes'),
+      containsPair('kind', 'address'),
+    );
+    expect(
+      find.textContaining('ينتظر تأكيد الفرع. كان: قرب جامع الرشيد'),
+      findsOneWidget,
+    );
     await tap(tester, 'عدّلها');
-    expect(find.text('ينتظر تأكيد الفرع'), findsWidgets, reason: 'لا يُطلب مرتين');
+    expect(
+      find.text('ينتظر تأكيد الفرع'),
+      findsWidgets,
+      reason: 'لا يُطلب مرتين',
+    );
     await back(tester);
     await tap(tester, 'ألغِ التغيير');
     expect(find.textContaining('ينتظر تأكيد الفرع'), findsNothing);
   });
 
-  testWidgets('المدفوعة: لا يُحفظ العنوان إلا برمز صاحب الحساب، أو يُحوّل لموظف', (tester) async {
-    final file = pickedUp(ways: {'address': 'owner_code'});
-    final server = FakeServer({
-      'GET /me': (_) => me(job: 'customer_service', powers: []),
-      'GET /shipments/260000001': (_) => file,
-      'POST /shipments/260000001/change-code': (_) => {'from': 'message', 'tail': '47'},
-      'POST /shipments/260000001/changes': (_) => file,
-    });
-    await openOrder(tester, server);
-    await openChange(tester, 'العنوان');
-    expect(find.text('أكد التغيير'), findsNothing, reason: 'الرمز أولاً');
-    await tap(tester, 'أؤكده برمز');
-    await write(tester, 'الرمز الذي وصل هاتف صاحب الحساب، وآخره 47', '123456');
-    final save = tester.widget<AppButton>(find.widgetWithText(AppButton, 'أكد التغيير'));
-    expect(save.onPressed, isNotNull);
-    await tap(tester, 'بلا رمز، حوّله لموظف');
-    final sent = server.lastTo('POST /shipments/260000001/changes');
-    expect(sent, containsPair('toStaff', true));
-    expect(sent, isNot(contains('code')));
-  });
+  testWidgets(
+    'المدفوعة: لا يُحفظ العنوان إلا برمز صاحب الحساب، أو يُحوّل لموظف',
+    (tester) async {
+      final file = pickedUp(ways: {'address': 'owner_code'});
+      final server = FakeServer({
+        'GET /me': (_) => me(job: 'customer_service', powers: []),
+        'GET /shipments/260000001': (_) => file,
+        'POST /shipments/260000001/change-code': (_) => {
+          'from': 'message',
+          'tail': '47',
+        },
+        'POST /shipments/260000001/changes': (_) => file,
+      });
+      await openOrder(tester, server);
+      await openChange(tester, 'العنوان');
+      expect(find.text('أكد التغيير'), findsNothing, reason: 'الرمز أولاً');
+      await tap(tester, 'أؤكده برمز');
+      await write(
+        tester,
+        'الرمز الذي وصل هاتف صاحب الحساب، وآخره 47',
+        '123456',
+      );
+      final save = tester.widget<AppButton>(
+        find.widgetWithText(AppButton, 'أكد التغيير'),
+      );
+      expect(save.onPressed, isNotNull);
+      await tap(tester, 'بلا رمز، حوّله لموظف');
+      final sent = server.lastTo('POST /shipments/260000001/changes');
+      expect(sent, containsPair('toStaff', true));
+      expect(sent, isNot(contains('code')));
+    },
+  );
 
   testWidgets('موعد جديد من أيامه، والإيقاف بعد سؤال', (tester) async {
     final file = pickedUp(ways: {'cancel': 'staff'});
@@ -153,7 +266,10 @@ void main() {
     await openOrder(tester, server);
     await openChange(tester, 'الموعد');
     // «غداً» أو «اليوم» إذا قرب، فيُكتب كما يكتبه التطبيق
-    await tap(tester, '${formatDay('2026-12-30')}، ${formatWeekday('2026-12-30')}');
+    await tap(
+      tester,
+      '${formatDay('2026-12-30')}، ${formatWeekday('2026-12-30')}',
+    );
     await tap(tester, 'أكد التغيير');
     expect(
       server.lastTo('POST /shipments/260000001/changes'),
@@ -163,7 +279,10 @@ void main() {
     await tap(tester, 'أوقف الشحنة وأرجعها');
     expect(find.text('سبب cancel'), findsOneWidget);
     await tap(tester, 'نعم، أوقفها');
-    expect(server.lastTo('POST /shipments/260000001/changes'), containsPair('kind', 'cancel'));
+    expect(
+      server.lastTo('POST /shipments/260000001/changes'),
+      containsPair('kind', 'cancel'),
+    );
   });
 
   for (final (name, brightness, scale) in [
@@ -176,7 +295,9 @@ void main() {
         ..textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       Json file = pickedUp(
-        changes: [change('note', after: 'الباب الأسود', text: 'لم يُقبل', tone: 'bad')],
+        changes: [
+          change('note', after: 'الباب الأسود', text: 'لم يُقبل', tone: 'bad'),
+        ],
         ways: {'address': 'owner_code'},
       );
       await open(
@@ -184,8 +305,20 @@ void main() {
         FakeServer({
           'GET /me': (_) => me(),
           'GET /shipments': (_) => page([
-            shipment(over: {'title': 'العنوان ناقص', 'tone': 'waiting', 'need': 'address'}),
-            shipment(over: {'title': 'خرجت للتوصيل', 'tone': 'moving', 'courierName': 'حسين علي'}),
+            shipment(
+              over: {
+                'title': 'العنوان ناقص',
+                'tone': 'waiting',
+                'need': 'address',
+              },
+            ),
+            shipment(
+              over: {
+                'title': 'خرجت للتوصيل',
+                'tone': 'moving',
+                'courierName': 'حسين علي',
+              },
+            ),
           ]),
           'GET /shipments/260000001': (_) => file,
         }),

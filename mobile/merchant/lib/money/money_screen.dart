@@ -27,14 +27,23 @@ class MoneyScreen extends ConsumerWidget {
     final now = ref.watch(nowProvider);
     final found = ref.watch(ownMoneyProvider);
     final money = found.value;
-    final old = now.can(MemberPower.accountOwn) ? ref.watch(oldBalanceProvider).value : null;
+    final old = now.can(MemberPower.accountOwn)
+        ? ref.watch(oldBalanceProvider).value
+        : null;
     // المفتوح له بطاقته فوقها
     final statements = [
-      ...?ref.watch(statementsProvider).value?.items.where((one) => one.id != money?.open?.id),
+      ...?ref
+          .watch(statementsProvider)
+          .value
+          ?.items
+          .where((one) => one.id != money?.open?.id),
     ];
     return AppScreen(
       title: 'مالي',
-      actions: [if (now.can(MemberPower.exportsDownload)) const DownloadAction('my-money')],
+      actions: [
+        if (now.can(MemberPower.exportsDownload))
+          const DownloadAction('my-money'),
+      ],
       below: money == null
           ? null
           : HeroAmount(
@@ -78,11 +87,10 @@ class MoneyScreen extends ConsumerWidget {
           ),
         ),
         if (statements.isNotEmpty) ...[
-          TitleWithAll(
-            'كشوفك',
-            onAll: statements.length > _most ? () => context.go('/money/statements') : null,
-          ),
-          AppCard.rows([for (final one in statements.take(_most)) StatementRow(one)]),
+          TitleWithAll('كشوفك', onAll: () => context.go('/money/statements')),
+          AppCard.rows([
+            for (final one in statements.take(_most)) StatementRow(one),
+          ]),
         ],
         if (old?.statement != null && !needsAnswer(old!)) OldBalanceCard(old),
       ],
@@ -93,7 +101,8 @@ class MoneyScreen extends ConsumerWidget {
 /// لماذا لا يخرج ماله الآن
 Widget? _whyNotNow(OwnMoney money, Withdrawal withdrawal) {
   final OwnMoney(:destination, :payeeName, :minimum) = money;
-  if (payeeName != null) return Notice('يستلم مالك $payeeName مع مال تجاره، ويدفعه لك هو.');
+  if (payeeName != null)
+    return Notice('يستلم مالك $payeeName مع مال تجاره، ويدفعه لك هو.');
   if (destination.waiting != null) {
     return const Notice(
       'مستلم جديد ينتظر موافقتنا، فلا يخرج مال حتى نتصل بك على رقم عقدك.',
@@ -125,8 +134,13 @@ class _Aside extends StatelessWidget {
     final OwnMoney(:reserved, :held, :owes, :open) = money;
     final rows = [
       if (reserved != 0)
-        _Place(DuePlace.reserved, reserved, open == null ? null : 'الكشف ${open.id}'),
-      if (held != 0) _Place(DuePlace.held, held, 'عليها قضية، أو رصيد قديم لم يُؤكد بعد'),
+        _Place(
+          DuePlace.reserved,
+          reserved,
+          open == null ? null : 'الكشف ${open.id}',
+        ),
+      if (held != 0)
+        _Place(DuePlace.held, held, 'عليها قضية، أو رصيد قديم لم يُؤكد بعد'),
       if (owes != 0)
         LineRow(
           title: 'عليك',
@@ -163,7 +177,10 @@ class _Amount extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     formatNumber(amount),
     textDirection: TextDirection.ltr,
-    style: Texts.figure.copyWith(fontSize: 20, color: amount < 0 ? context.palette.bad : null),
+    style: Texts.figure.copyWith(
+      fontSize: 20,
+      color: amount < 0 ? context.palette.bad : null,
+    ),
   );
 }
 

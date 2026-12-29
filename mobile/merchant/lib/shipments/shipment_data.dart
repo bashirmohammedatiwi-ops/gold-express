@@ -14,14 +14,47 @@ class OrdersView extends Notifier<OwnView> {
     return OwnView.running;
   }
 
-  void choose(OwnView view) => state = view;
+  void choose(OwnView view, {bool keepFilters = false}) {
+    // النقر على عدد في الرئيسية يفتح كل ما يعدّه، حتى بعد استعمال مرشحات شحناتي.
+    if (!keepFilters) ref.invalidate(orderSelectionProvider);
+    state = view;
+  }
 }
 
-final ordersViewProvider = NotifierProvider<OrdersView, OwnView>(OrdersView.new);
+final ordersViewProvider = NotifierProvider<OrdersView, OwnView>(
+  OrdersView.new,
+);
+
+typedef OrderScope = ({Governorate? province, int? storeId});
+const OrderScope allOrders = (province: null, storeId: null);
+
+/// يبقى الاختيار بين قائمة شحناتي وبحثها، ولا يغيّر ما تعدّه الرئيسية أو تعرضه المساعدة.
+class OrderSelection extends Notifier<OrderScope> {
+  @override
+  OrderScope build() {
+    ref.watch(workplaceProvider);
+    return allOrders;
+  }
+
+  void apply(OrderScope scope) => state = scope;
+}
+
+final orderSelectionProvider =
+    NotifierProvider.autoDispose<OrderSelection, OrderScope>(
+      OrderSelection.new,
+    );
+
+Map<String, Object> orderParameters(OrdersFilter filter, OrderScope scope) => {
+  'view': filter.view.code,
+  if (filter.q.isNotEmpty) 'q': filter.q,
+  if (scope.province case final province?) 'governorate': province.code,
+  if (scope.storeId case final id?) 'storeId': id,
+};
 
 class OrdersPages extends PagedNotifier<OwnShipmentRow> {
-  OrdersPages(this.filter);
+  OrdersPages(this.filter, {this.scope = allOrders});
   final OrdersFilter filter;
+  final OrderScope scope;
 
   @override
   Future<Paged<OwnShipmentRow>> build() {
@@ -34,8 +67,7 @@ class OrdersPages extends PagedNotifier<OwnShipmentRow> {
   @override
   Future<Paged<OwnShipmentRow>> read(int? cursor) async => Paged.fromJson(
     await ref.read(apiProvider).get('/merchant-app/shipments', {
-      'view': filter.view.code,
-      'q': filter.q.isEmpty ? null : filter.q,
+      ...orderParameters(filter, scope),
       'cursor': cursor,
     }),
     OwnShipmentRow.fromJson,
@@ -45,7 +77,21 @@ class OrdersPages extends PagedNotifier<OwnShipmentRow> {
 final ordersProvider = AsyncNotifierProvider.autoDispose
     .family<OrdersPages, Paged<OwnShipmentRow>, OrdersFilter>(OrdersPages.new);
 
-final countsProvider = FutureProvider.autoDispose<OwnShipmentCounts>((ref) async {
+final _filteredOrders = AsyncNotifierProvider.autoDispose
+    .family<OrdersPages, Paged<OwnShipmentRow>, (OrdersFilter, OrderScope)>(
+      (pair) => OrdersPages(pair.$1, scope: pair.$2),
+    );
+
+AsyncNotifierProvider<OrdersPages, Paged<OwnShipmentRow>> orderPages(
+  OrdersFilter filter,
+  OrderScope scope,
+) => scope == allOrders
+    ? ordersProvider(filter)
+    : _filteredOrders((filter, scope));
+
+final countsProvider = FutureProvider.autoDispose<OwnShipmentCounts>((
+  ref,
+) async {
   ref
     ..watch(workplaceProvider)
     ..refreshWhileShown();
@@ -54,18 +100,21 @@ final countsProvider = FutureProvider.autoDispose<OwnShipmentCounts>((ref) async
   );
 });
 
-final shipmentProvider = FutureProvider.autoDispose.family<OwnShipment, String>((
-  ref,
-  number,
-) async {
-  ref
-    ..watch(workplaceProvider)
-    ..refreshWhileShown();
-  return OwnShipment.fromJson(await ref.read(apiProvider).get('/merchant-app/shipments/$number'));
-});
+final shipmentProvider = FutureProvider.autoDispose.family<OwnShipment, String>(
+  (ref, number) async {
+    ref
+      ..watch(workplaceProvider)
+      ..refreshWhileShown();
+    return OwnShipment.fromJson(
+      await ref.read(apiProvider).get('/merchant-app/shipments/$number'),
+    );
+  },
+);
 
 /// مبالغ تنتظر رده. قد يكون المندوب واقفاً عند الزبون، فتتجدد أسرع من غيرها
-final amountAsksProvider = FutureProvider.autoDispose<List<OwnAmountAsk>>((ref) async {
+final amountAsksProvider = FutureProvider.autoDispose<List<OwnAmountAsk>>((
+  ref,
+) async {
   ref
     ..watch(workplaceProvider)
     ..refreshWhileShown(every: const Duration(seconds: 20));
@@ -81,20 +130,19 @@ final areasProvider = FutureProvider<List<OwnArea>>((ref) async {
 });
 
 /// أجرة التوصيل قبل الحفظ، لمن يراها
-final quoteProvider = FutureProvider.autoDispose.family<int, ({int? storeId, int areaId})>((
-  ref,
-  place,
-) async {
-  final quote = await ref.read(apiProvider).post('/merchant-app/quote', {
-    'storeId': place.storeId,
-    'areaId': place.areaId,
-  });
-  return OwnQuote.fromJson(quote).fee;
-});
+final quoteProvider = FutureProvider.autoDispose
+    .family<int, ({int? storeId, int areaId})>((ref, place) async {
+      final quote = await ref.read(apiProvider).post('/merchant-app/quote', {
+        'storeId': place.storeId,
+        'areaId': place.areaId,
+      });
+      return OwnQuote.fromJson(quote).fee;
+    });
 
 /// بعد إنشاء شحنة أو تغييرها أو إلغائها
 void refreshShipments(WidgetRef ref) => ref
   ..invalidate(ordersProvider)
+  ..invalidate(_filteredOrders)
   ..invalidate(countsProvider)
   ..invalidate(amountAsksProvider)
   ..invalidate(shipmentProvider);

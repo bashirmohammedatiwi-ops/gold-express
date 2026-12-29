@@ -21,11 +21,17 @@ extension ToneOf on OwnTone {
   };
 }
 
-String placeText(Governorate governorate, String? area) => [governorate.label, ?area].join('، ');
-String priceText(int codAmount) => codAmount == 0 ? 'مدفوعة' : formatNumber(codAmount);
+String placeText(Governorate governorate, String? area) =>
+    [governorate.label, ?area].join('، ');
+String priceText(int codAmount) =>
+    codAmount == 0 ? 'مدفوعة' : formatNumber(codAmount);
 
 /// ما يهمه بعد الحال: موعدها، أو من يحملها، أو متى تغيرت
-String _whenOf({String? postponedTo, String? courier, required String changedAt}) => switch (null) {
+String _whenOf({
+  String? postponedTo,
+  String? courier,
+  required String changedAt,
+}) => switch (null) {
   _ when postponedTo != null => 'موعدها ${formatDay(postponedTo)}',
   _ when courier != null => 'مع ${firstName(courier)}',
   _ => formatMoment(changedAt),
@@ -72,7 +78,9 @@ class OrderRow extends StatelessWidget {
     onTap: onTap ?? () => context.push('/orders/${shipment.number}'),
     // نصيبه من السطر محدود، فلا يضيق اسم الزبون مع خط كبير
     aside: ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.42,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         spacing: 3,
@@ -112,14 +120,27 @@ class OrderCard extends StatelessWidget {
                 spacing: 12,
                 children: [
                   Text(
-                    shipment.recipientName ?? formatPhone(shipment.recipientPhone),
+                    shipment.recipientName ??
+                        formatPhone(shipment.recipientPhone),
                     style: Texts.strong,
                   ),
-                  Text(priceText(shipment.codAmount), style: Texts.figure.copyWith(fontSize: 21)),
+                  Text(
+                    priceText(shipment.codAmount),
+                    style: Texts.figure.copyWith(fontSize: 21),
+                  ),
                 ],
               ),
               Text(
                 placeText(shipment.governorate, shipment.areaName),
+                style: Texts.small.copyWith(color: palette.muted),
+              ),
+              Text(
+                [
+                  'شحنة ${shipment.number}',
+                  if (shipment.reference case final reference?)
+                    'وصل $reference',
+                  ?shipment.storeName,
+                ].join(' · '),
                 style: Texts.small.copyWith(color: palette.muted),
               ),
               StageLine(shipment.stage),

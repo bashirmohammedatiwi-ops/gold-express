@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
+import 'order_filters.dart';
 import 'order_row.dart';
 import 'shipment_data.dart';
 
@@ -15,22 +16,45 @@ class OrdersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final view = ref.watch(ordersViewProvider);
     final filter = (view: view, q: '');
+    final scope = ref.watch(orderSelectionProvider);
     return AppScreen(
       title: 'شحناتي',
       actions: [
-        HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
-        HeaderAction(LucideIcons.search, 'ابحث', () => context.push(searchPath)),
+        HeaderAction(
+          LucideIcons.scanBarcode,
+          'امسح شحنة',
+          () => context.push('/scan'),
+        ),
+        HeaderAction(
+          LucideIcons.search,
+          'ابحث',
+          () => context.push(searchPath),
+        ),
         if (ref.watch(nowProvider).can(MemberPower.exportsDownload))
-          DownloadAction('my-shipments', filters: {'view': view.code}),
+          DownloadAction(
+            'my-shipments',
+            filters: orderParameters(filter, scope),
+          ),
       ],
-      onRefresh: () => _refresh(ref, filter),
+      onRefresh: () => _refresh(ref, filter, scope),
       children: [
         ChoiceChips(
-          options: _views(ref.watch(countsProvider).value),
+          options: _views(
+            scope == allOrders ? ref.watch(countsProvider).value : null,
+          ),
           chosen: view,
-          onChoose: ref.read(ordersViewProvider.notifier).choose,
+          onChoose: (next) => ref
+              .read(ordersViewProvider.notifier)
+              .choose(next, keepFilters: true),
         ),
-        _Found(filter, emptyText: 'لا شحنات هنا الآن'),
+        OrderFilters(scope),
+        _Found(
+          filter,
+          scope,
+          emptyText: scope == allOrders
+              ? 'لا شحنات هنا الآن'
+              : 'لا شحنات في هذا القسم بهذه التصفية',
+        ),
       ],
     );
   }
@@ -70,49 +94,75 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget build(BuildContext context) {
     // السيرفر لا ينظر إلى القسم مع البحث
     final filter = (view: OwnView.running, q: _q);
+    final scope = ref.watch(orderSelectionProvider);
     return AppScreen(
       title: 'ابحث',
       onBack: () => context.canPop() ? context.pop() : context.go('/orders'),
       actions: [
-        HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
-        if (_q.isNotEmpty && ref.watch(nowProvider).can(MemberPower.exportsDownload))
-          DownloadAction('my-shipments', filters: {'view': filter.view.code, 'q': _q}),
+        HeaderAction(
+          LucideIcons.scanBarcode,
+          'امسح شحنة',
+          () => context.push('/scan'),
+        ),
+        if (_q.isNotEmpty &&
+            ref.watch(nowProvider).can(MemberPower.exportsDownload))
+          DownloadAction(
+            'my-shipments',
+            filters: orderParameters(filter, scope),
+          ),
       ],
       below: SearchBox(
         hint: 'اسم الزبون أو هاتفه',
         autofocus: true,
         onSearch: (q) => setState(() => _q = q),
       ),
-      onRefresh: _q.isEmpty ? null : () => _refresh(ref, filter),
+      onRefresh: _q.isEmpty ? null : () => _refresh(ref, filter, scope),
       children: [
+        OrderFilters(scope),
         if (_q.isEmpty)
-          const Text('اكتب اسم الزبون، أو هاتفه، أو رقم الشحنة.')
+          const Text('ابحث في كل الأقسام باسم الزبون أو هاتفه أو رقم الشحنة.')
         else
-          _Found(filter, key: ValueKey(_q), emptyText: 'لا شحنة بهذا الاسم أو الرقم'),
+          _Found(
+            filter,
+            scope,
+            emptyText: scope == allOrders
+                ? 'لا شحنة بهذا الاسم أو الرقم'
+                : 'لا نتائج بهذا البحث والتصفية',
+          ),
       ],
     );
   }
 }
 
-Future<void> _refresh(WidgetRef ref, OrdersFilter filter) async {
+Future<void> _refresh(
+  WidgetRef ref,
+  OrdersFilter filter,
+  OrderScope scope,
+) async {
+  final orders = orderPages(filter, scope);
   ref
     ..invalidate(countsProvider)
-    ..invalidate(ordersProvider(filter));
-  await ref.read(ordersProvider(filter).future);
+    ..invalidate(orders);
+  await ref.read(orders.future);
 }
 
 class _Found extends ConsumerWidget {
-  const _Found(this.filter, {super.key, required this.emptyText});
+  const _Found(this.filter, this.scope, {required this.emptyText});
+  final OrderScope scope;
   final OrdersFilter filter;
   final String emptyText;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => PagedRows(
-    ref.watch(ordersProvider(filter)),
-    emptyText: emptyText,
-    isApart: true,
-    onRetry: () => ref.invalidate(ordersProvider(filter)),
-    onMore: () => ref.read(ordersProvider(filter).notifier).more(),
-    row: OrderCard.new,
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final orders = orderPages(filter, scope);
+    return PagedRows(
+      ref.watch(orders),
+      key: ValueKey((filter, scope)),
+      emptyText: emptyText,
+      isApart: true,
+      onRetry: () => ref.invalidate(orders),
+      onMore: () => ref.read(orders.notifier).more(),
+      row: OrderCard.new,
+    );
+  }
 }
