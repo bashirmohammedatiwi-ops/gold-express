@@ -83,7 +83,8 @@ test("صاحب الحساب: الأقسام، والأجرة قبل الحفظ،
   const file = owner.page.waitForEvent("download");
   await owner.tap("تنزيل");
   await owner.tap(/^Excel/);
-  expect((await file).suggestedFilename()).toMatch(/^شحناتي.*\.xlsx$/);
+  // ملفات التاجر كلها تقول «طلب» كبوابته. والتطبيق يقولها مع شاشاته الجديدة
+  expect((await file).suggestedFilename()).toMatch(/^طلباتي.*\.xlsx$/);
   await owner.tap("شحنة جديدة");
   await owner.pastesMessage(MESSAGE);
   await owner.tap("صحيح، التالي");
