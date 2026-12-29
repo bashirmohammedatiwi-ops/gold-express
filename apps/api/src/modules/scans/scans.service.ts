@@ -10,6 +10,8 @@ import {
   type ScanResult,
   type ScanSession,
   type scanBody,
+  type scanListQuery,
+  type scanRefusalsQuery,
   type scanSessionBody,
   type scanSessionListQuery,
 } from "@dahab/shared";
@@ -24,6 +26,7 @@ import { CourierDaysService } from "../courier-days/courier-days.service.ts";
 import { sendReturns } from "../handovers/handover-file.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { type Accepted, effectOf } from "./scan-effects.ts";
+import { countRefusals, listScans } from "./scan-log.ts";
 import { listSessions, readSession, toScan, viewSession } from "./scan-view.ts";
 import {
   assertMayScan,
@@ -59,6 +62,15 @@ export class ScansService {
 
   list(actor: Actor, query: z.output<typeof scanSessionListQuery>, size = PAGE) {
     return this.#db.asActor(actor, (tx) => listSessions(tx, actor, query, size));
+  }
+
+  /** مسحات الفرع من كل أعماله */
+  log(actor: Actor, query: z.output<typeof scanListQuery>, size = PAGE) {
+    return this.#db.asActor(actor, (tx) => listScans(tx, actor, query, size));
+  }
+
+  refusals(actor: Actor, query: z.output<typeof scanRefusalsQuery>) {
+    return this.#db.asActor(actor, (tx) => countRefusals(tx, actor, query));
   }
 
   /** يفتح عملاً جديداً، أو يكمل المفتوح نفسه إذا بدأه غيره */

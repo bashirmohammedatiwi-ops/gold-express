@@ -253,6 +253,10 @@ export const shipments = pgTable(
     index("shipments_split_idx").on(t.splitFromId).where(sql`${t.splitFromId} is not null`),
     /** «الراجعة» لفرع أو إقليم: عُشر الشحنات، فلا نمر على كلها */
     index("shipments_return_idx").on(t.id).where(sql`${t.direction} = 'return'`),
+    /** ما لم يستلمه تجار الفرع بعد، أينما كان. المفتوح منها قليل، والأرشيف كله ليس فيه */
+    index("shipments_returning_idx")
+      .on(t.originBranchId, t.id)
+      .where(sql`${t.direction} = 'return' and ${isOpen(t.status)}`),
     index("shipments_needs_area_idx").on(t.id).where(sql`${t.areaId} is null`),
     check("shipments_cod_positive", sql`${t.codAmount} >= 0 and ${t.declaredValue} >= 0`),
     check(

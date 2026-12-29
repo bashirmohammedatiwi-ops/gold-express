@@ -71,7 +71,8 @@ export const scans = pgTable(
     at: instant("at").notNull().defaultNow(),
   },
   (t) => [
-    index("scans_session_idx").on(t.sessionId, t.id),
+    // فيه السبب والوقت أيضاً: تقرير أسباب الرفض لثلاثين يوماً يُقرأ منه وحده، بلا المرور على المسحات
+    index("scans_session_idx").on(t.sessionId, t.id, t.refusal, t.at),
     index("scans_shipment_idx").on(t.sessionId, t.shipmentId),
     // لحذف القديم. الجدول يُضاف إليه بالترتيب، فيكفيه فهرس صغير
     index("scans_at_idx").using("brin", t.at),

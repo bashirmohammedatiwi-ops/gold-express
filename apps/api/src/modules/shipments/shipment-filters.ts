@@ -1,5 +1,4 @@
 /** ما يختاره المستخدم في فلاتر الشحنات، شرطاً شرطاً */
-import { addDays } from "@dahab/shared";
 import {
   and,
   eq,
@@ -20,6 +19,7 @@ import { shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { branchIdsOfRegion, IS_DELIVERED, IS_LATE, IS_OPEN } from "../../lib/scope.ts";
+import { endOf, startOf } from "../../lib/today.ts";
 import type { Filters } from "./shipment-paths.ts";
 
 type Condition = SQL | undefined;
@@ -27,9 +27,6 @@ type Condition = SQL | undefined;
 const given = <T>(value: T | undefined, condition: (value: T) => Condition): Condition =>
   value === undefined ? undefined : condition(value);
 
-/** بداية هذا اليوم في بغداد */
-const startOf = (day: string) => sql`(${day}::date::timestamp at time zone 'Asia/Baghdad')`;
-const endOf = (day: string) => startOf(addDays(day, 1));
 export const onDays = (column: PgColumn, from: string | undefined, to: string | undefined) => [
   given(from, (day) => gte(column, startOf(day))),
   given(to, (day) => lt(column, endOf(day))),

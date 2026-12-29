@@ -1,4 +1,5 @@
 /** مهمة كل ساعة تغلق ما انتهى وقته، وتحذف ما انتهى نفعه حتى لا تكبر هذه الجداول بلا حد */
+import { SCAN_DAYS } from "@dahab/shared";
 import { and, eq, lt, notExists, sql } from "drizzle-orm";
 import { type Db, onlyRow } from "./db/client.ts";
 import {
@@ -21,8 +22,6 @@ import { checkLedgerNightly } from "./modules/ledger-checks/nightly.ts";
 import { deleteOldMemberSessions } from "./modules/merchant-team/member-sessions.ts";
 import { expireUnclaimed } from "./modules/payouts/expiry.ts";
 
-/** المسحات للتحقيق في فرق جرد أو رحلة. ما جرى للشحنة نفسها يبقى في خطها الزمني */
-const SCAN_DAYS = 90;
 /** يكفي للتحقيق في شكوى زبون، وأطول من نافذة حدود الكشف */
 const LOOKUP_DAYS = 90;
 

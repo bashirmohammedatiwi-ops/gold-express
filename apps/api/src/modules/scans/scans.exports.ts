@@ -1,17 +1,27 @@
 /** ملفات المسح: الأعمال، وعمل واحد بمسحاته وما نقص منه */
 import {
+  formatDate,
   formatDateTime,
+  formatShare,
   idParam,
-  isQuestion,
   type MissingItem,
+  outcomeOf,
   SCAN_KIND_LABELS,
+  SCAN_OUTCOME_LABELS,
+  SCAN_OUTCOMES,
   type Scan,
+  type ScanRefusals,
+  type ScanRow,
   type ScanSessionRow,
+  scanFiltersQuery,
+  scanReasonLabel,
+  scanRefusalsQuery,
   scanSessionListQuery,
+  scanSuccess,
 } from "@dahab/shared";
 import { type Column, facts, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
-import { named } from "../../exports/filters.ts";
+import { type Filter, named } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
 import type { ScansService } from "./scans.service.ts";
 
@@ -25,14 +35,31 @@ const SESSIONS: Column<ScanSessionRow>[] = [
   { label: "قُبلت", kind: "number", value: (s) => s.scanned, total: true },
   { label: "رُفضت", kind: "number", value: (s) => s.refused, total: true },
 ];
-const resultOf = ({ ok, reason }: Scan): string =>
-  ok ? "قُبلت" : isQuestion(reason) ? "سُئل عنها" : "رُفضت";
+const resultOf = ({ reason }: Scan): string => SCAN_OUTCOME_LABELS[outcomeOf(reason)];
 const SCANS: Column<Scan>[] = [
   { label: "الرقم", kind: "code", value: (s) => s.code },
   { label: "الوقت", kind: "moment", value: (s) => s.at },
   { label: "النتيجة", width: 12, value: resultOf },
   { label: "التفصيل", width: 28, value: (s) => s.message },
   { label: "مكانها", value: (s) => s.place?.name ?? null },
+];
+const LOG: Column<ScanRow>[] = [
+  { label: "الوقت", kind: "moment", value: (s) => s.at },
+  { label: "الرقم", kind: "code", value: (s) => s.code },
+  { label: "العمل", value: (s) => SCAN_KIND_LABELS[s.kind] },
+  { label: "مع من أو إلى أين", value: (s) => s.subject, excelOnly: true },
+  { label: "من مسح", value: (s) => s.actorName },
+  { label: "النتيجة", width: 12, value: resultOf },
+  { label: "السبب", width: 26, value: (s) => s.reason && scanReasonLabel(s.reason) },
+  { label: "كُتب باليد لأن", value: (s) => s.typedReason, excelOnly: true },
+];
+const REASONS: Column<ScanRefusals["reasons"][number]>[] = [
+  { label: "سبب الرفض", width: 44, value: ({ reason }) => scanReasonLabel(reason) },
+  { label: "المسحات", kind: "number", value: ({ count }) => count, total: true },
+];
+const daysOf = ({ from, to }: { from: string; to: string }): Filter[] => [
+  ["من يوم", formatDate(from)],
+  ["إلى يوم", formatDate(to)],
 ];
 const WAITING: Column<MissingItem>[] = [
   { label: "رقم الشحنة", kind: "code", value: (s) => s.number },
@@ -58,6 +85,48 @@ export function scanExports(app: App, exporter: Exporter, scans: ScansService): 
         title: "أعمال المسح",
         sheets: [sheet("الأعمال", SESSIONS, items)],
         complete: nextCursor === null,
+      };
+    },
+  });
+  exporter.route(app, {
+    name: "scans",
+    permissions: ["branches.read", "shipments.store", "couriers.witness"],
+    query: scanFiltersQuery,
+    filters: (query) => [
+      ["الفرع", named("branch", query.branchId)],
+      ...daysOf(query),
+      ["النتيجة", query.outcome && SCAN_OUTCOME_LABELS[query.outcome]],
+      ["السبب", query.reason && scanReasonLabel(query.reason)],
+      ["عمل المسح", query.sessionId ? String(query.sessionId) : undefined],
+    ],
+    read: async (actor, query, maxRows) => {
+      const { items, nextCursor } = await scans.log(actor, query, maxRows);
+      return {
+        title: "مسحات الفرع",
+        sheets: [sheet("المسحات", LOG, items)],
+        complete: nextCursor === null,
+      };
+    },
+  });
+  exporter.route(app, {
+    name: "scan-refusals",
+    permissions: ["branches.read", "shipments.store", "couriers.witness"],
+    query: scanRefusalsQuery,
+    filters: (query) => [["الفرع", named("branch", query.branchId)], ...daysOf(query)],
+    read: async (actor, query) => {
+      const { outcomes, reasons } = await scans.refusals(actor, query);
+      const success = scanSuccess(outcomes);
+      return {
+        title: "أسباب رفض المسح",
+        sheets: [
+          facts("الخلاصة", [
+            ["نسبة النجاح", success === null ? "لا مسح في هذه الأيام" : formatShare(success)],
+            ...SCAN_OUTCOMES.map(
+              (outcome) => [SCAN_OUTCOME_LABELS[outcome], outcomes[outcome]] as const,
+            ),
+          ]),
+          sheet("الأسباب", REASONS, reasons),
+        ],
       };
     },
   });
