@@ -80,6 +80,7 @@ export * from "./contracts/public-api.ts";
 export * from "./contracts/public-api-answer.ts";
 export * from "./contracts/public-api-list.ts";
 export * from "./contracts/public-api-work.ts";
+export * from "./contracts/returns.ts";
 export * from "./contracts/roles.ts";
 export * from "./contracts/saved-searches.ts";
 export * from "./contracts/scans.ts";
