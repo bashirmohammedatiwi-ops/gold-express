@@ -9,6 +9,7 @@ import type {
   ShipmentList,
   Work,
 } from "@dahab/shared";
+import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
 import { putInBox, resetMoney } from "../../../test/money.ts";
@@ -160,6 +161,56 @@ describe("يعمل في فرع آخر بدور واحد ومكان واحد", ()
 });
 
 describe("تنتهي وحدها أو بيد من أعطاها", () => {
+  test("التغطيات التي تنتهي اليوم أو غدًا بتوقيت بغداد سارية وضمن النطاق فقط", async () => {
+    const url = `/api/covers?state=ending&userId=${person.id}`;
+    const list = async (actor: string, extra = "") =>
+      (await w.must<CoverList>(actor, "GET", url + extra)).items;
+    const today = await given({ endsOn: inDays(0) });
+    await given({ startsOn: inDays(1), endsOn: inDays(1) });
+    const tomorrow = await given({ branchIds: [w.najaf.id], endsOn: inDays(1) });
+    const later = await given({ branchIds: [w.mosul.id], endsOn: inDays(2) }, admin);
+    expect(await list(admin)).toMatchObject([
+      { id: tomorrow.id, state: "live" },
+      { id: today.id, state: "live" },
+    ]);
+    expect(await list(admin, `&branchId=${w.basra.id}`)).toMatchObject([{ id: today.id }]);
+    expect(await list(admin, `&cursor=${tomorrow.id}`)).toMatchObject([{ id: today.id }]);
+    expect(await list(w.cookies.manager)).toMatchObject([{ id: today.id }]);
+    expect(await list(w.cookies.mosulManager)).toEqual([]);
+    expect((await w.call(cookie, "GET", url)).statusCode).toBe(403);
+    expect((await end(today.id)).statusCode).toBe(200);
+    await passDays(tomorrow.id, 2);
+    expect(await list(admin)).toEqual([]);
+    expect(
+      (await w.must<CoverList>(admin, "GET", `/api/covers?state=live&userId=${person.id}`)).items,
+    ).toMatchObject([{ id: later.id }]);
+  });
+
+  test("ملف التغطيات القريبة يحترم الموعد ونطاق مدير الفرع", async () => {
+    const today = await given({ endsOn: inDays(0), reason: "تغطية سارية لليوم فقط" });
+    const coming = await given({
+      startsOn: inDays(1),
+      endsOn: inDays(1),
+      reason: "تغطية تبدأ غدًا",
+    });
+    const elsewhere = await given({
+      branchIds: [w.najaf.id],
+      endsOn: inDays(0),
+      reason: "تغطية خارج البصرة",
+    });
+    const file = await w.call(
+      w.cookies.manager,
+      "GET",
+      "/api/exports/covers?format=xlsx&state=ending",
+    );
+    expect(file.statusCode).toBe(200);
+    const [sheet] = await readXlsx(file.rawPayload);
+    const cells = sheet?.data.flat();
+    expect(cells).toContain(today.reason);
+    expect(cells).not.toContain(coming.reason);
+    expect(cells).not.toContain(elsewhere.reason);
+  });
+
   test("بعد منتصف ليل آخر يوم لا تعمل، وقبل أول يوم لا تبدأ", async () => {
     const cover = await given({ endsOn: inDays(0) });
     await start(cover.id);

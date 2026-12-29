@@ -1,5 +1,5 @@
 /** ملف التغطيات المؤقتة */
-import { COVER_STATES, type Cover, coverListQuery } from "@dahab/shared";
+import { COVER_FILTERS, COVER_STATES, type Cover, coverListQuery } from "@dahab/shared";
 import { type Column, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named } from "../../exports/filters.ts";
@@ -30,7 +30,7 @@ export function coverExports(app: App, exporter: Exporter, covers: CoversService
     filters: (query) => [
       ["الموظف", named("user", query.userId)],
       ["الفرع", named("branch", query.branchId)],
-      ["الحالة", query.state && COVER_STATES[query.state]],
+      ["الحالة", query.state && COVER_FILTERS[query.state]],
     ],
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await covers.list(actor, query, maxRows);

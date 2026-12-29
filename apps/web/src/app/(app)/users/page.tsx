@@ -11,6 +11,7 @@ import { PasswordDialog } from "@/components/password-dialog";
 import {
   Badge,
   Button,
+  ButtonLink,
   ListState,
   LoadMore,
   OpenLink,
@@ -108,6 +109,9 @@ export default function UsersPage() {
               <LabelOptions labels={PENDING} />
             </SelectField>
           </FiltersButton>
+          <ButtonLink variant="quiet" href="/users/covers?state=ending">
+            تغطيات تنتهي اليوم أو غدًا
+          </ButtonLink>
         </div>
         {users.length > 0 && (
           <Table head={["الاسم", "الدور", "النطاق", "التحقق بخطوتين", "آخر دخول", ""]}>

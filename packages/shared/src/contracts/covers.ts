@@ -13,6 +13,8 @@ export const COVER_STATES = {
   coming: "تبدأ لاحقاً",
   past: "انتهت",
 } as const;
+/** مرشّح للتغطيات السارية، وليس حالة جديدة للتغطية. */
+export const COVER_FILTERS = { ending: "تنتهي اليوم أو غدًا", ...COVER_STATES } as const;
 export type CoverState = keyof typeof COVER_STATES;
 const STATE_CODES = Object.keys(COVER_STATES) as [CoverState, ...CoverState[]];
 
@@ -77,7 +79,7 @@ export type Cover = z.infer<typeof coverSchema>;
 export const coverListQuery = z.object({
   userId: z.uuid().optional(),
   branchId: idText.optional(),
-  state: z.enum(STATE_CODES).optional(),
+  state: z.enum(STATE_CODES).or(z.literal("ending")).optional(),
   cursor: idText.optional(),
 });
 export const coverListSchema = z.object({

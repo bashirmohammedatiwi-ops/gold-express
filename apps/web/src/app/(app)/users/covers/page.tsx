@@ -1,7 +1,7 @@
 "use client";
 
-import { COVER_STATES } from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { COVER_FILTERS } from "@dahab/shared";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
@@ -16,7 +16,8 @@ import { useFilters } from "@/lib/filters";
 export default function CoversPage() {
   const canGive = useGivesCovers();
   const [filters, setFilters] = useFilters("state", "branchId");
-  const query = useInfiniteQuery({ ...coversQuery(filters), placeholderData: keepPreviousData });
+  const query = useInfiniteQuery(coversQuery(filters));
+  const ending = filters.state === "ending";
   const [isGiving, setGiving] = useState(false);
   const covers = query.data?.pages.flatMap(({ items }) => items) ?? [];
   return (
@@ -35,7 +36,7 @@ export default function CoversPage() {
       <Panel>
         <div className="flex flex-wrap gap-2.5 border-b border-line p-4">
           <Strip>
-            {Object.entries(COVER_STATES).map(([state, label]) => (
+            {Object.entries(COVER_FILTERS).map(([state, label]) => (
               <Toggle
                 key={state}
                 pressed={filters.state === state}
@@ -50,8 +51,17 @@ export default function CoversPage() {
             onChange={(branchId) => setFilters({ branchId })}
           />
         </div>
+        {ending && (
+          <p className="px-4 pt-3 text-sm text-muted">
+            التغطيات السارية فقط. يعمل الموظف حتى نهاية آخر يوم بتوقيت بغداد.
+          </p>
+        )}
         {covers.length > 0 && <CoverTable covers={covers} />}
-        <ListState query={query} empty={covers.length === 0} emptyText="لا تغطيات هنا." />
+        <ListState
+          query={query}
+          empty={covers.length === 0}
+          emptyText={ending ? "لا تغطيات سارية تنتهي اليوم أو غدًا." : "لا تغطيات هنا."}
+        />
         <LoadMore query={query} />
       </Panel>
       {isGiving && <CoverDialog onClose={() => setGiving(false)} />}

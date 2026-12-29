@@ -1,6 +1,6 @@
 /** التغطية المؤقتة: محاسب بغداد يغطي كربلاء وبابل، ثم ترجع واحدة منهما قبل موعدها */
 import { expect, type Page, test } from "@playwright/test";
-import { ADMIN, shot, shotAll, signedInOnce } from "./helpers.ts";
+import { ADMIN, fitsPhone, shot, shotAll, signedInOnce } from "./helpers.ts";
 
 /** محاسب فرع بغداد، راجع apps/api/src/cli/demo/company.ts */
 const PHONE = "07791000011";
@@ -86,3 +86,16 @@ const inDays = (days: number): string =>
   new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-CA", {
     timeZone: "Asia/Baghdad",
   });
+
+test.describe("متابعة التغطيات", () => {
+  test.use({ storageState: ADMIN.session });
+  test("الموظفون يفتحون التغطيات التي قاربت نهايتها", async ({ page }) => {
+    await page.goto("/users");
+    await page.getByRole("link", { name: /تغطيات تنتهي اليوم/ }).click();
+    await expect(page).toHaveURL(/\/users\/covers\?state=ending/);
+    await expect(page.getByText(/التغطيات السارية فقط/)).toBeVisible();
+    await fitsPhone(page, "ending-covers");
+    await page.getByRole("button", { name: /تنتهي اليوم/ }).click();
+    await expect(page).toHaveURL(/\/users\/covers$/);
+  });
+});

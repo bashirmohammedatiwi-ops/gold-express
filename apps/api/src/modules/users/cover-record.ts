@@ -4,14 +4,17 @@ import { aliasedTable, and, desc, eq, inArray, ne, type SQL, sql } from "drizzle
 import { elevated, type Tx } from "../../db/client.ts";
 import { accounts, branchCovers, branches, regions, roles, users } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { COVER_IS_AHEAD, COVER_IS_LIVE } from "../../lib/covers.ts";
+import { COVER_DAY, COVER_IS_AHEAD, COVER_IS_LIVE } from "../../lib/covers.ts";
 import { branchNameOf } from "../../lib/scope.ts";
 
 const homeRole = aliasedTable(roles, "home_role");
 const homeBranch = aliasedTable(branches, "home_branch");
 const STATE = sql<CoverState>`case when ${COVER_IS_LIVE} then 'live'
   when ${COVER_IS_AHEAD} then 'coming' else 'past' end`;
-export const inState = (state: CoverState): SQL => sql`${STATE} = ${state}`;
+export const inState = (state: CoverState | "ending"): SQL =>
+  state === "ending"
+    ? sql`${COVER_IS_LIVE} and ${branchCovers.endsOn} <= ${COVER_DAY} + 1`
+    : sql`${STATE} = ${state}`;
 
 export type CoverRecord = Awaited<ReturnType<typeof selectCovers>>[number];
 
