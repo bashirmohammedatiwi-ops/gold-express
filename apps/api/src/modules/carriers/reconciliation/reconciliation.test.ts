@@ -292,6 +292,15 @@ describe("المتابعة", () => {
       ...[auditor, "GET", `/api/carriers/${id}/reconciliations`],
     );
     expect(items[0]).toMatchObject({ id: one, carrierId: id });
+    // ملف الشركة يقول ما بقي في آخر مطابقة لمن يرى حسابها، ولا يقول للفرع شيئاً
+    const { waiting } = await fileOf(one);
+    const seenBy = (cookie: string) => b.must<CarrierFile>(cookie, "GET", `/api/carriers/${id}`);
+    expect(await seenBy(auditor)).toMatchObject({
+      reconciling: { last: { id: one, waiting }, answered: 0 },
+      can: { reconcile: false },
+    });
+    expect((await seenBy(desk)).can.reconcile).toBe(true);
+    expect((await seenBy(b.cookies.store)).reconciling).toBeNull();
   });
 });
 

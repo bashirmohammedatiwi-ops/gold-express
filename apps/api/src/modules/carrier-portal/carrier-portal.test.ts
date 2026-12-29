@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import {
   addDays,
+  type CarrierFile,
   type CarrierUserPass,
   type DeliveryProof,
   isoDayOf,
@@ -10,6 +11,7 @@ import {
   type PortalParcelFile,
   type PortalReceived,
   type PortalSaid,
+  portalParcelsQuery,
   type ReconcileReceived,
   type ReconcileRow,
   type ShipmentAmounts,
@@ -22,6 +24,7 @@ import { type CarrierDevice, createCarrierPortal } from "../../../test/carrier-p
 import { createMerchantApp } from "../../../test/merchant-app.ts";
 import { newPhoto } from "../../../test/photo.ts";
 import { ORIGIN } from "../../../test/world.ts";
+import { parcelsOf } from "./portal-parcels.ts";
 
 let b: BranchWork;
 let app: ReturnType<typeof createMerchantApp>;
@@ -290,6 +293,33 @@ describe("شركة أخرى", () => {
     expect(nobody.rows[0]?.n).toBe(0);
   });
 
+  test("الصفحات متصلة لا يسقط بينها سطر، وما انتهى يُبحث برقمه كاملاً", async () => {
+    const pages = async (view: "ended" | "all") => {
+      const asked = portalParcelsQuery.parse({ view });
+      const all: number[] = [];
+      for (let cursor: number | undefined; ; ) {
+        const page = await b.db.asCarrier({ carrierId: ours.id }, (tx) =>
+          parcelsOf(tx, { carrierId: ours.id }, { ...asked, cursor }, 2),
+        );
+        all.push(...page.items.map(({ id }) => id));
+        if (page.nextCursor === null) return all;
+        cursor = page.nextCursor;
+      }
+    };
+    for (const view of ["ended", "all"] as const) {
+      const whole = (await listOf(ours.boss, `view=${view}`)).map(({ id }) => id);
+      expect(whole.length).toBeGreaterThan(2);
+      expect(await pages(view)).toEqual(whole);
+    }
+    const [ended] = await listOf(ours.boss, "view=ended");
+    const open = await held();
+    const found = async (search: string) =>
+      (await listOf(ours.boss, `view=all&search=${search}`)).map(({ number }) => number);
+    expect(await found(ended?.number ?? "")).toEqual([ended?.number]);
+    expect(await found((ended?.number ?? "").slice(0, -1))).not.toContain(ended?.number);
+    expect(await found(open.slice(1))).toContain(open);
+  });
+
   test("شحنة رجعت منها ثم سلّمها مندوبنا: تبقى عندها راجعة، ولا تعرف ما بعدها", async () => {
     const number = await held();
     for (const saying of ["returning", "returned"]) await said(number, { saying });
@@ -353,6 +383,10 @@ describe("حسابها ومطابقته", () => {
     expect((await answer(second, { agrees: false, note: "أجرة ثانية" })).json()).toMatchObject({
       ...{ step: "answered", answer: "أجرة ثانية", answerByName: "مستخدم 001" },
     });
+    // «لا» بلا سبب لا تفيد من يراجع
+    expect((await answer(second, { agrees: false })).statusCode).toBe(422);
+    const file = await b.must<CarrierFile>(desk, "GET", `/api/carriers/${ours.id}`);
+    expect(file.reconciling).toMatchObject({ last: { id }, answered: 1 });
     // انتهى، فلا جواب بعده
     expect((await answer(first, { agrees: false, note: "رجعت عن كلامي" })).statusCode).toBe(409);
     expect(await rows("waiting")).toHaveLength(
@@ -483,10 +517,14 @@ describe("من يدخل", () => {
       [body.phone],
     );
     await b.app.background.runNow("idle_carrier_users");
+    const file = () => b.must<CarrierFile>(b.cookies.manager, "GET", `/api/carriers/${ours.id}`);
     const { items } = await b.must<{ items: { phone: string; state: string }[] }>(
       ...([b.cookies.admin, "GET", path] as const),
     );
     expect(items.find(({ phone }) => phone === body.phone)?.state).toBe("stopped");
+    // الموقوف لا يُعد بين من يدخل بوابتها
+    const working = items.filter(({ state }) => state !== "stopped");
+    expect((await file()).portalUsers).toBe(working.length);
     const { rows } = await b.owner.query(
       "select actor_name, after from audit_log where action = 'carrier.user_joined' order by id desc limit 1",
     );

@@ -24,14 +24,13 @@ import {
   Notice,
   Panel,
   PanelTitle,
-  Row,
-  Rows,
   Table,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { carrierStatusesQuery } from "@/lib/carrier-queries";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
+import { PortalSayings, Refused } from "./carrier-refused";
 import { backToFile } from "./with-carrier";
 
 type StatusRow = CarrierStatuses["statuses"][number];
@@ -56,6 +55,15 @@ const useSaveStatuses = (id: number) =>
 
 /** ماذا تعني كلمات نظامها عندنا. الجديدة أولاً، ولا نقترح لها معنى */
 export function CarrierStatusesView({ carrier }: { carrier: CarrierFile }) {
+  // ما تختاره في بوابتها كلماتنا نحن، فلا معنى يُحدد لها
+  return carrier.link === "portal" ? (
+    <PortalSayings carrier={carrier} />
+  ) : (
+    <SystemStatuses carrier={carrier} />
+  );
+}
+
+function SystemStatuses({ carrier }: { carrier: CarrierFile }) {
   const query = useQuery(carrierStatusesQuery(carrier.id));
   const statuses = query.data?.statuses ?? [];
   const refused = query.data?.refused ?? [];
@@ -113,7 +121,7 @@ export function CarrierStatusesView({ carrier }: { carrier: CarrierFile }) {
           emptyText="لا حالة معروفة بعد. تظهر هنا كل كلمة يرسلها نظامها."
         />
       </Panel>
-      {refused.length > 0 && <Refused refused={refused} mayClose={carrier.can.follow} />}
+      {refused.length > 0 && <Refused refused={refused} carrier={carrier} />}
       {editing && (
         <ChangeDialog id={carrier.id} status={editing} onClose={() => setEditing(undefined)} />
       )}
@@ -251,41 +259,5 @@ function ChangeDialog({
         <FormActions save={save} label="غيّر المعنى" onCancel={onClose} />
       </form>
     </Dialog>
-  );
-}
-
-function Refused({
-  refused,
-  mayClose,
-}: {
-  refused: CarrierStatuses["refused"];
-  mayClose: boolean;
-}) {
-  const seen = useSave((id: number) => api(`/carrier-updates/${id}/seen`, { method: "POST" }));
-  return (
-    <Panel id="refused">
-      <PanelTitle>قالت ما لا يمكن أن يحدث</PanelTitle>
-      <Rows>
-        {refused.map(({ id, number, code, saidAt, problem }) => (
-          <Row
-            key={id}
-            title={`${number}: ${code}`}
-            detail={`${problem}، ${formatMoment(saidAt)}`}
-            aside={
-              mayClose && (
-                <Button
-                  variant="secondary"
-                  busy={seen.isPending && seen.variables === id}
-                  onClick={() => seen.mutate(id)}
-                >
-                  سألتها، أخفها
-                </Button>
-              )
-            }
-          />
-        ))}
-      </Rows>
-      <FormError error={seen.error} />
-    </Panel>
   );
 }

@@ -162,7 +162,7 @@ export class PortalWork {
           const photo = onlyRow(
             await tx
               .insert(photos)
-              .values({ ...files, merchantId, hash, carrierUserId: user.id, takenAt: new Date() })
+              .values({ ...files, merchantId, hash, carrierUserId: user.id })
               .returning({ id: photos.id }),
           );
           await tx

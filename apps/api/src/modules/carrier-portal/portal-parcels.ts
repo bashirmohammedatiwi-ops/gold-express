@@ -9,14 +9,31 @@ import {
   sayingsAt,
   wordsOfCode,
 } from "@dahab/shared";
-import { and, asc, desc, eq, gt, ilike, isNotNull, lt, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  lt,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { z } from "zod";
 import { elevated, type Tx } from "../../db/client.ts";
 import {
+  carrierParcels,
   carrierUpdates,
   photos,
   carrierPortalParcels as seen,
   shipmentPhotos,
+  shipments,
 } from "../../db/schema/index.ts";
 import { type CarrierUser, tellsHere } from "../../lib/carrier-user.ts";
 import { notFound } from "../../lib/errors.ts";
@@ -57,22 +74,62 @@ export async function countsOf(tx: Tx): Promise<PortalCounts> {
   return counts ?? { waiting: 0, with_you: 0, due: 0, to_return: 0, on_way_back: 0 };
 }
 
-/** الاسم والهاتف لما زال عندها، والرقم لكل ما مر بها */
-function isLike(search: string): SQL | undefined {
+/** رقم كامل لكل ما مر بها. وجزء من رقم أو اسم أو هاتف لما عندها فقط، فما انتهى لا زبون له هنا */
+async function matching(tx: Tx, search: string): Promise<SQL | undefined> {
+  const isThis = eq(seen.number, search);
+  if ((await tx.$count(seen, isThis)) > 0) return isThis;
   const part = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
-  return or(
-    ilike(seen.number, part),
-    ilike(seen.recipientName, part),
-    ilike(seen.recipientPhone, part),
-    ilike(seen.recipientPhone2, part),
+  return and(
+    ne(seen.status, "ended"),
+    or(
+      ilike(seen.number, part),
+      ilike(seen.recipientName, part),
+      ilike(seen.recipientPhone, part),
+      ilike(seen.recipientPhone2, part),
+    ),
   );
+}
+
+type Asked = z.output<typeof portalParcelsQuery>;
+/**
+ * آخر سطر في الصفحة. العرض بحاجز أمني، فلا يقف PostgreSQL بعد صفحة بل يقرأ كل ما انتهى منذ
+ * سنين ثم يرتبه. نعطيه أين يقف، ويبقى هو من يقول ما تراه الشركة.
+ */
+async function floorOf(
+  tx: Tx,
+  { carrierId }: Pick<CarrierUser, "carrierId">,
+  { view, governorate, cursor }: Asked,
+  size: number,
+): Promise<SQL | undefined> {
+  const [last] = await elevated(tx, () =>
+    tx
+      .select({ id: carrierParcels.id })
+      .from(carrierParcels)
+      .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
+      .where(
+        and(
+          eq(carrierParcels.carrierId, carrierId),
+          view === "ended"
+            ? eq(carrierParcels.status, "ended")
+            : inArray(carrierParcels.status, ["given", "held", "ended"]),
+          governorate && eq(shipments.governorate, governorate),
+          cursor ? lt(carrierParcels.id, cursor) : undefined,
+        ),
+      )
+      .orderBy(desc(carrierParcels.id))
+      .offset(size)
+      .limit(1),
+  );
+  return last && gte(seen.id, last.id);
 }
 
 export async function parcelsOf(
   tx: Tx,
-  { view, governorate, search, cursor }: z.output<typeof portalParcelsQuery>,
+  user: Pick<CarrierUser, "carrierId">,
+  asked: Asked,
   size = PAGE,
 ): Promise<{ items: PortalParcel[]; nextCursor: number | null }> {
+  const { view, governorate, search, cursor } = asked;
   const isNewest = NEWEST_FIRST.includes(view);
   const rows = await tx
     .select()
@@ -81,8 +138,9 @@ export async function parcelsOf(
       and(
         VIEWS[view],
         governorate && eq(seen.governorate, governorate),
-        search ? isLike(search) : undefined,
+        search ? await matching(tx, search) : undefined,
         cursor ? (isNewest ? lt : gt)(seen.id, cursor) : undefined,
+        isNewest && !search ? await floorOf(tx, user, asked, size) : undefined,
       ),
     )
     .orderBy(isNewest ? desc(seen.id) : asc(seen.id))
@@ -166,6 +224,7 @@ export function parcelView(row: Row): PortalParcel {
     ...{ id: row.id, number: row.number, place: row.place, state: row.state },
     ...{ governorate: row.governorate, areaName: row.areaName, cod: row.cod },
     ...{ pieces: row.pieces, isPart: row.isPart, postponedTo: row.postponedTo },
+    wasTried: row.wasTried,
     givenAt: row.givenAt?.toISOString() ?? null,
     endedAt: row.endedAt?.toISOString() ?? null,
     said: words && row.heardAt && { ...words, at: row.heardAt.toISOString() },

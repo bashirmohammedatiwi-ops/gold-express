@@ -138,12 +138,24 @@ export const carrierFileSchema = carrierRowSchema.extend({
   onTheWay: sum.nullable(),
   performance,
   check: nightCheck.nullable(),
+  /** مطابقة كشفها. لمن يرى حسابها */
+  reconciling: z
+    .object({
+      /** آخر مطابقة، وكم بقي فيها */
+      last: z.object({ id, from: z.string(), to: z.string(), waiting: count }).nullable(),
+      /** فروق أجابت عنها الشركة ولم يقرأ أحد جوابها، في كل المطابقات */
+      answered: count,
+    })
+    .nullable(),
+  /** من يستطيع دخول بوابتها الآن */
+  portalUsers: count,
   can: z.object({
     manage: z.boolean(),
     follow: z.boolean(),
     settle: z.boolean(),
     decide: z.boolean(),
     charge: z.boolean(),
+    reconcile: z.boolean(),
   }),
 });
 export type CarrierFile = z.infer<typeof carrierFileSchema>;

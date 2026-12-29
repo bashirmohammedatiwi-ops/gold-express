@@ -74,6 +74,21 @@ export async function listOf(tx: Tx, carrierId: number, cursor?: number, size = 
   return { items: items.map(viewOf), nextCursor };
 }
 
+/** ما ينتظر الشركة وما أجابت عنه، في كل مطابقاتها. من الفهرس الذي لا يحمل إلا ما ينتظر */
+export async function questionsOf(
+  tx: Tx,
+  carrierId: number,
+): Promise<{ asked: number; answered: number }> {
+  const at = (step: "asked" | "answered") =>
+    sql<number>`count(*) filter (where ${rows.step} = ${step})::int`;
+  const [counts] = await tx
+    .select({ asked: at("asked"), answered: at("answered") })
+    .from(rows)
+    .innerJoin(carrierReconciliations, eq(carrierReconciliations.id, rows.reconciliationId))
+    .where(and(eq(carrierReconciliations.carrierId, carrierId), IS_WAITING));
+  return counts ?? { asked: 0, answered: 0 };
+}
+
 export async function fileOf(
   tx: Tx,
   id: number,

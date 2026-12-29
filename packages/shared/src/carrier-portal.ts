@@ -41,6 +41,12 @@ export const PORTAL_PLACES = {
 export type PortalPlace = keyof typeof PORTAL_PLACES;
 export const PORTAL_PLACE_CODES = Object.keys(PORTAL_PLACES) as [PortalPlace, ...PortalPlace[]];
 
+export const PORTAL_LINE_FILTERS = {
+  open: "لم تُسوَّ بعد",
+  disputed: "مبلغها موقوف",
+  settled: "دخلت تسوية",
+} as const;
+
 /** ما تقوله الشركة، بكلامها هي. المعنى نفسه الذي يرسله نظام شركة مربوطة */
 export const PORTAL_SAYINGS = {
   received: "استلمتموها",

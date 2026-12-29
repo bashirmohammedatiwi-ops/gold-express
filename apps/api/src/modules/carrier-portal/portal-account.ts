@@ -13,11 +13,12 @@ import {
   type reconcileFileQuery,
   type reconcileRowsQuery,
 } from "@dahab/shared";
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import {
   carrierLines,
+  carrierPrices,
   carrierReconciliationRows,
   carrierSettlements,
   carrierPortalParcels as seen,
@@ -38,6 +39,7 @@ import {
   fileOf,
   listOf,
   onlyRowOf,
+  questionsOf,
   rowsOf,
   rowView,
 } from "../carriers/reconciliation/reconciliation-view.ts";
@@ -55,14 +57,17 @@ export class PortalAccounts {
   home(user: CarrierUser): Promise<PortalHome> {
     return this.#db.asCarrier(user, async (tx) => {
       const counts = await countsOf(tx);
-      if (user.job !== "manager") return { counts, account: null, asked: 0 };
+      const prices = await tx
+        .select({ governorate: carrierPrices.governorate })
+        .from(carrierPrices)
+        .where(eq(carrierPrices.carrierId, user.carrierId))
+        .orderBy(asc(carrierPrices.governorate));
+      const governorates = prices.map(({ governorate }) => governorate);
+      if (user.job !== "manager") return { counts, governorates, account: null, asked: 0 };
       return {
-        counts,
+        ...{ counts, governorates },
         account: await accountOf(tx, user),
-        asked: await tx.$count(
-          carrierReconciliationRows,
-          eq(carrierReconciliationRows.step, "asked"),
-        ),
+        asked: (await questionsOf(tx, user.carrierId)).asked,
       };
     });
   }

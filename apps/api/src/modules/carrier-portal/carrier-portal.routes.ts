@@ -54,7 +54,7 @@ export const carrierPortalModule: Module = {
   name: "carrier-portal",
   register(app, { db, config, events, photos, background, carrierExporter }) {
     const codes = phoneCodesFor(app, db, config);
-    const users = new CarrierUsers(db, codes);
+    const users = new CarrierUsers(db, codes, config.CARRIERS_ORIGIN ?? null);
     const accounts = new PortalAccounts(db);
     const news = new NewsReader(new OperationsService(db, events));
     carrierLoginRoutes(app, new CarrierLogin(db, codes), config);
@@ -79,7 +79,10 @@ function parcelRoutes(app: App, db: Db, work: PortalWork): void {
       onRequest,
       schema: { querystring: portalParcelsQuery, response: { 200: portalParcelsSchema } },
     },
-    async (request) => db.asCarrier(carrierUserOf(request), (tx) => parcelsOf(tx, request.query)),
+    async (request) => {
+      const user = carrierUserOf(request);
+      return db.asCarrier(user, (tx) => parcelsOf(tx, user, request.query));
+    },
   );
   app.get("/api/carrier-app/parcels/:number", { onRequest, schema: file }, async (request) => {
     const user = carrierUserOf(request);

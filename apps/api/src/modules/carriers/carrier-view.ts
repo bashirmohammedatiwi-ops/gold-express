@@ -9,13 +9,14 @@ import {
   carrierExposure,
   carrierNet,
 } from "@dahab/shared";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import {
   carrierChecks,
   carrierDifferences,
   carrierPrices,
   carrierStatuses,
+  carrierUsers,
   merchants,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -23,8 +24,9 @@ import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { countsOf, performanceOf } from "./carrier-figures.ts";
 import { type CarrierRecord, carrierOf } from "./carrier-file.ts";
 import { moneyOf, onTheWayOf } from "./carrier-money.ts";
-import { charges, decides, manages, seesMoney, settles } from "./carrier-rights.ts";
+import { charges, decides, manages, reconciles, seesMoney, settles } from "./carrier-rights.ts";
 import { countRefused } from "./carrier-statuses.ts";
+import { listOf, questionsOf } from "./reconciliation/reconciliation-view.ts";
 
 export const pricesOf = (tx: Tx, id: number) =>
   elevated(tx, () =>
@@ -128,6 +130,21 @@ async function lastCheckOf(tx: Tx, actor: Actor, carrierId: number): Promise<Car
   };
 }
 
+const reconcilingOf = (tx: Tx, id: number): Promise<CarrierFile["reconciling"]> =>
+  elevated(tx, async () => {
+    const [last] = (await listOf(tx, id, undefined, 1)).items;
+    return {
+      last: last ? { id: last.id, from: last.from, to: last.to, waiting: last.waiting } : null,
+      answered: (await questionsOf(tx, id)).answered,
+    };
+  });
+
+/** دخل أو دعوته تعمل، ولم يُوقف */
+const portalUsersOf = (tx: Tx, id: number): Promise<number> =>
+  elevated(tx, () =>
+    tx.$count(carrierUsers, and(eq(carrierUsers.carrierId, id), isNull(carrierUsers.stoppedAt))),
+  );
+
 export async function fileOf(tx: Tx, actor: Actor, id: number): Promise<CarrierFile> {
   const carrier = await carrierOf(tx, id);
   const [mine] = await accountsOf(tx, actor, [carrier]);
@@ -156,12 +173,15 @@ export async function fileOf(tx: Tx, actor: Actor, id: number): Promise<CarrierF
     onTheWay: isOffice ? mine.onTheWay : null,
     performance: await performanceOf(tx, id),
     check: await lastCheckOf(tx, actor, id),
+    reconciling: isOffice ? await reconcilingOf(tx, id) : null,
+    portalUsers: await portalUsersOf(tx, id),
     can: {
       manage: manages(actor),
       follow: can(actor, "shipments.follow_up"),
       settle: settles(actor),
       decide: decides(actor),
       charge: charges(actor),
+      reconcile: reconciles(actor),
     },
   };
 }

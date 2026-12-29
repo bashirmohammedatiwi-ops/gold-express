@@ -41,15 +41,17 @@ const nameOf = (by: By): string => ("actor" in by ? by.actor.fullName : by.fullN
 export class CarrierUsers {
   readonly #db: Db;
   readonly #codes: PhoneCodes;
+  readonly #address: string | null;
 
-  constructor(db: Db, codes: PhoneCodes) {
+  constructor(db: Db, codes: PhoneCodes, address: string | null) {
     this.#db = db;
     this.#codes = codes;
+    this.#address = address;
   }
 
   list(by: By): Promise<CarrierUsersView> {
     return this.#as(by, async (tx) => ({
-      codeFrom: this.#codes.from,
+      ...{ codeFrom: this.#codes.from, address: this.#address },
       items: (
         await tx
           .select()

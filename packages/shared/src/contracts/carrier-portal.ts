@@ -54,6 +54,8 @@ export const carrierUsersSchema = z.object({
   items: z.array(carrierUserSchema),
   /** رسالة، أو كلمة مؤقتة تظهر لمن أضافه ما دامت الرسائل مغلقة */
   codeFrom: z.enum(CODE_SOURCES),
+  /** ما يفتحه في متصفحه. null: لم يُضبط للبوابة عنوان على الخادم بعد */
+  address: z.string().nullable(),
 });
 export type CarrierUsers = z.infer<typeof carrierUsersSchema>;
 export const carrierUserBody = z.object({
@@ -98,6 +100,8 @@ export const portalParcelSchema = z.object({
   givenAt: instant.nullable(),
   /** أجّلتموها إليه */
   postponedTo: z.string().nullable(),
+  /** خرجت مرة ولم تُسلَّم */
+  wasTried: z.boolean(),
   endedAt: instant.nullable(),
   /** آخر ما قلتموه، ومتى */
   said: z
@@ -207,6 +211,8 @@ export type PortalSettlement = z.infer<typeof portalSettlementsSchema>["items"][
 
 export const portalHomeSchema = z.object({
   counts: portalCountsSchema,
+  /** المحافظات التي اتفقنا أن تعملوا فيها */
+  governorates: z.array(z.enum(GOVERNORATE_CODES)),
   /** للمدير وحده */
   account: portalAccountSchema.nullable(),
   /** فروق في المطابقات تنتظر جوابكم. للمدير وحده */
@@ -214,8 +220,13 @@ export const portalHomeSchema = z.object({
 });
 export type PortalHome = z.infer<typeof portalHomeSchema>;
 
-export const portalAnswerBody = z.object({
-  /** ours: رقم ذهب اكسبرس هو الصحيح، فينتهي الفرق. وإلا فجوابكم مكتوب */
-  agrees: z.boolean(),
-  note: optionalText(400).default(null),
-});
+export const portalAnswerBody = z
+  .object({
+    /** رقم ذهب اكسبرس هو الصحيح، فينتهي الفرق. وإلا فجوابكم مكتوب */
+    agrees: z.boolean(),
+    note: optionalText(400).default(null),
+  })
+  .refine(({ agrees, note }) => agrees || note !== null, {
+    message: "اكتبوا ما عندكم، فنراجعه",
+    path: ["note"],
+  });

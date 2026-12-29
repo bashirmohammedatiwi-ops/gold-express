@@ -1,10 +1,12 @@
-import type { CarrierRow, CarrierWork } from "@dahab/shared";
+import type { CarrierLine, CarrierRow, CarrierWork } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
 import { ADMIN, MANAGER, shot, signedInOnce } from "./helpers.ts";
 
 const TREASURER_PHONE = "07700000008";
 const NORTH = "سهم الشمال للتوصيل";
 const BLUE = "البرق الأزرق";
+/** تعمل من بوابتها */
+const PALMS = "درب النخيل";
 
 async function carrierNamed(page: Page, name: string): Promise<CarrierRow> {
   const { items } = await (await page.request.get("/api/carriers")).json();
@@ -70,6 +72,38 @@ test.describe("الإدارة", () => {
     await page.getByLabel("كيف تأكدت؟").fill("اتصلنا بالزبون، ودفع المبلغ كاملاً");
     await page.getByRole("button", { name: "احسمه", exact: true }).click();
     await expect(page.getByText("لا بنود هنا.")).toBeVisible();
+  });
+
+  test("كشف الشركة أمام ما عندنا: لكل فرق سببه، ومبلغه المختلف يقف حتى يُحسم", async ({ page }) => {
+    const { id } = await carrierNamed(page, PALMS);
+    const lines = await page.request.get(`/api/carriers/${id}/lines?filter=open`);
+    const { items } = (await lines.json()) as { items: CarrierLine[] };
+    const line = items.find(({ kind }) => kind === "delivery");
+    if (!line) throw new Error("demo data has no open delivery line");
+    await page.goto(`/carriers/${id}`);
+    await page.getByRole("link", { name: "المطابقة" }).click();
+    await page.getByRole("button", { name: "طابق كشفاً" }).click();
+    const rows = [
+      "رقم الوصل,الحالة,المبلغ",
+      `${line.number},تم التسليم,${line.cash - 1000}`,
+      "99887766,تم التسليم,20000",
+    ];
+    await page.getByLabel("ملف الكشف", { exact: true }).setInputFiles({
+      ...{ name: "كشف.csv", mimeType: "text/csv", buffer: Buffer.from(rows.join("\n")) },
+    });
+    await shot(page, "carrier-compare");
+    await page.getByRole("button", { name: "طابق", exact: true }).click();
+    await expect(page).toHaveURL(/\/reconciliation\/\d+$/);
+    await expect(page.getByText("لا نعرف هذا الرقم", { exact: true })).toBeVisible();
+    await expect(page.getByText("قبضت غير مبلغنا", { exact: true })).toBeVisible();
+    await shot(page, "carrier-compared", true);
+    await page.getByRole("button", { name: `أوقف مبلغ ${line.number}` }).click();
+    await shot(page, "carrier-hold");
+    await page.getByRole("button", { name: "أوقفه" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("link", { name: "افتحها" }).click();
+    await expect(page.getByRole("link", { name: line.number })).toBeVisible();
+    await expect(page.getByText(`تقول ${(line.cash - 1000).toLocaleString("en")}`)).toBeVisible();
   });
 });
 

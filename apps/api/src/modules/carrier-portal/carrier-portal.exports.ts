@@ -7,6 +7,7 @@ import {
   GOVERNORATES,
   idParam,
   ourStatementQuery,
+  PORTAL_LINE_FILTERS,
   PORTAL_PLACES,
   PORTAL_SAYINGS,
   PORTAL_VIEWS,
@@ -33,8 +34,8 @@ const PARCELS: Column<PortalParcel>[] = [
   { label: "الشحنة", kind: "code", value: ({ number }) => number },
   { label: "أين هي", value: ({ place }) => PORTAL_PLACES[place] },
   { label: "الزبون", value: ({ customer }) => customer?.name ?? null },
-  { label: "رقم الموبايل", kind: "code", value: ({ customer }) => customer?.phone ?? null },
-  { label: "رقم ثانٍ", kind: "code", value: ({ customer }) => customer?.phone2 ?? null },
+  { label: "هاتف الزبون", kind: "code", value: ({ customer }) => customer?.phone ?? null },
+  { label: "هاتف ثانٍ", kind: "code", value: ({ customer }) => customer?.phone2 ?? null },
   { label: "المحافظة", value: ({ governorate }) => GOVERNORATES[governorate] },
   { label: "المنطقة", value: ({ areaName }) => areaName },
   { label: "العنوان", width: 34, value: ({ customer }) => customer?.address ?? null },
@@ -59,11 +60,6 @@ const LINES: Column<CarrierLine>[] = [
   { label: "رقم التسوية", kind: "number", value: ({ settlementId }) => settlementId },
   { label: "الوقت", kind: "moment", value: ({ at }) => at },
 ];
-const LINE_FILTERS = {
-  open: "لم تُسوَّ بعد",
-  disputed: "مبلغها موقوف",
-  settled: "دخلت تسوية",
-} as const;
 
 export function carrierPortalExports(
   app: App,
@@ -75,7 +71,9 @@ export function carrierPortalExports(
     ...{ name: "portal-parcels", hasCustomers: true },
     query: portalParcelsQuery.omit({ cursor: true }),
     read: async (user, query, maxRows) => {
-      const { items, nextCursor } = await db.asCarrier(user, (tx) => parcelsOf(tx, query, maxRows));
+      const { items, nextCursor } = await db.asCarrier(user, (tx) =>
+        parcelsOf(tx, user, query, maxRows),
+      );
       return {
         title: `شحنات ${user.carrierName}: ${PORTAL_VIEWS[query.view]}`,
         sheets: [sheet("الشحنات", PARCELS, items)],
@@ -89,7 +87,7 @@ export function carrierPortalExports(
     read: async (user, query, maxRows) => {
       const { items, nextCursor } = await accounts.lines(user, query, maxRows);
       return {
-        title: `حساب ${user.carrierName}: ${LINE_FILTERS[query.filter]}`,
+        title: `حساب ${user.carrierName}: ${PORTAL_LINE_FILTERS[query.filter]}`,
         sheets: [sheet("البنود", LINES, items)],
         complete: nextCursor === null,
       };

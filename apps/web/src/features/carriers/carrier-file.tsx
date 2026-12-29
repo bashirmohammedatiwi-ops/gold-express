@@ -1,14 +1,13 @@
 "use client";
 
 import { type CarrierFile, can, counted, GOVERNORATES } from "@dahab/shared";
-import { HandCoins, Pencil, Plug, ShieldCheck, Truck } from "lucide-react";
+import { FileDiff, HandCoins, Pencil, Truck } from "lucide-react";
 import { Page } from "@/components/page";
 import {
   BigAmount,
   ButtonLink,
   Dot,
   Headline,
-  IconTile,
   Lines,
   Notice,
   Panel,
@@ -16,9 +15,11 @@ import {
   Row,
   Rows,
 } from "@/components/ui";
-import { formatDate, formatMoment, formatNumber, pastDay } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
-import { countedStatuses, linkBadge, whoPays } from "./carrier-words";
+import { periodText } from "../reconciliation/reconciliation-list";
+import { LinkPanel } from "./carrier-link-panel";
+import { countedStatuses, whoPays } from "./carrier-words";
 import { LimitBar, percentOf } from "./limit-bar";
 
 /** ملف الشركة: يبدأ بمن يدفع لمن، وبجانبه ما يحتاج نظرة، كل سطر بزره */
@@ -131,6 +132,10 @@ function Account({ carrier: { id, money, net, can: may } }: { carrier: CarrierFi
           <ButtonLink href={`/carriers/${id}/account`} size="main">
             كل البنود
           </ButtonLink>
+          <ButtonLink href={`/carriers/${id}/reconciliation`} size="main">
+            <FileDiff aria-hidden className="size-5" />
+            المطابقة
+          </ButtonLink>
         </div>
       </div>
     </Panel>
@@ -161,8 +166,17 @@ function Ceiling({ limit, used, onTheWay }: { limit: number; used: number; onThe
 
 function Attention({ carrier }: { carrier: CarrierFile }) {
   const { id, silent, unknownCodes, unknownParcels, disputedLines, refusedUpdates } = carrier;
-  const { linkError, can: may, link } = carrier;
-  const isQuiet = !silent && !unknownCodes && !disputedLines && !refusedUpdates && !linkError;
+  const { linkError, can: may, link, reconciling } = carrier;
+  const { last, answered = 0 } = reconciling ?? {};
+  const isQuiet = !(
+    silent ||
+    unknownCodes ||
+    disputedLines ||
+    refusedUpdates ||
+    linkError ||
+    last?.waiting ||
+    answered
+  );
   return (
     <Panel>
       <PanelTitle>تحتاج نظرة</PanelTitle>
@@ -186,6 +200,26 @@ function Attention({ carrier }: { carrier: CarrierFile }) {
                 {may.decide ? "احسمه" : "افتحها"}
               </ButtonLink>
             }
+          />
+        )}
+        {last && last.waiting > 0 && (
+          <Row
+            mark={<Dot tone="warn" />}
+            title={`${counted(last.waiting, "gap")} في آخر مطابقة`}
+            detail={answered > 0 ? `أجابت الشركة عن ${formatNumber(answered)}` : periodText(last)}
+            aside={
+              <ButtonLink href={`/carriers/${id}/reconciliation/${last.id}`}>
+                {may.reconcile ? "تابعها" : "افتحها"}
+              </ButtonLink>
+            }
+          />
+        )}
+        {answered > 0 && !last?.waiting && (
+          <Row
+            mark={<Dot tone="warn" />}
+            title={`أجابت الشركة عن ${counted(answered, "gap", "object")}`}
+            detail="في مطابقة سابقة"
+            aside={<ButtonLink href={`/carriers/${id}/reconciliation`}>افتحها</ButtonLink>}
           />
         )}
         {unknownCodes > 0 && (
@@ -233,50 +267,6 @@ function Performance({ finished, delivered, deliverHours, payHours }: CarrierFil
           </div>
         ))}
       </dl>
-    </Panel>
-  );
-}
-
-function LinkPanel({ carrier }: { carrier: CarrierFile }) {
-  const { id, heardAt, check, link } = carrier;
-  const { text, tone } = linkBadge(carrier);
-  const heard = heardAt ? `آخر خبر ${formatMoment(heardAt)}` : "لم يصل منها خبر بعد";
-  return (
-    <Panel>
-      <PanelTitle>الربط</PanelTitle>
-      <Rows>
-        <Row
-          mark={<IconTile icon={Plug} tone={tone === "bad" ? "bad" : "brand"} />}
-          title={link === "manual" ? "بلا نظام" : text === "يعمل" ? "نظامها يعمل" : text}
-          detail={link === "manual" ? "نسجل ما تخبرنا به" : heard}
-          aside={
-            link !== "manual" && <ButtonLink href={`/carriers/${id}/statuses`}>الحالات</ButtonLink>
-          }
-        />
-        {check && (
-          <Row
-            mark={
-              <IconTile icon={ShieldCheck} tone={check.differences.length > 0 ? "warn" : "brand"} />
-            }
-            title={`فحص ${pastDay(check.day)}`}
-            detail={[
-              check.matched !== null && `${formatNumber(check.matched)} تطابق`,
-              `${formatNumber(check.differences.length)} تختلف`,
-            ]
-              .filter(Boolean)
-              .join("، و")}
-          />
-        )}
-      </Rows>
-      {check && check.differences.length > 0 && (
-        <ul className="mx-5 mb-4 flex flex-col gap-1 text-xs">
-          {check.differences.map(({ number, ours, theirs }) => (
-            <li key={number}>
-              <b className="tabular-nums">{number}</b>: عندنا {ours}، وعندها {theirs}
-            </li>
-          ))}
-        </ul>
-      )}
     </Panel>
   );
 }

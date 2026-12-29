@@ -4,6 +4,7 @@ import {
   CARRIER_BATCH_STATUSES_TEXT,
   type CarrierBatch,
   type CarrierFile,
+  type CarrierLink,
   counted,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -96,6 +97,24 @@ export function CarrierBatchView({ carrier, batchId }: { carrier: CarrierFile; b
   );
 }
 
+const BY_SYSTEM = {
+  title: "نظامها يرسل ما وصله",
+  detail: "تنتقل المؤكدة وحدها. إذا تأخر نظامها فوقّع مندوبها على القائمة وأكدها هنا.",
+};
+const HOW_CONFIRMED: Record<CarrierLink, { title: string; detail: string }> = {
+  api: BY_SYSTEM,
+  theirs: BY_SYSTEM,
+  portal: {
+    title: "تؤكدها الشركة من بوابتها",
+    detail:
+      "تعدّ ما وصلها وتؤكده، فتنتقل المؤكدة وحدها. إذا تأخرت فوقّع مندوبها على القائمة وأكدها هنا.",
+  },
+  manual: {
+    title: "بتوقيع مندوبها على القائمة",
+    detail: "نزّلها PDF واطبعها. بعد التوقيع علّم ما أكده واكتب اسمه.",
+  },
+};
+
 function Left({
   batch,
   parcels,
@@ -181,19 +200,10 @@ function Left({
       <Panel className="bg-sand!">
         <PanelTitle>كيف تؤكد؟</PanelTitle>
         <Rows>
-          {isManual ? (
-            <Row
-              mark={<IconTile icon={FileSignature} tone="brand" />}
-              title="بتوقيع مندوبها على القائمة"
-              detail="نزّلها PDF واطبعها. بعد التوقيع علّم ما أكده واكتب اسمه."
-            />
-          ) : (
-            <Row
-              mark={<IconTile icon={Plug} tone="brand" />}
-              title="نظامها يرسل ما وصله"
-              detail="تنتقل المؤكدة وحدها. إذا تأخر نظامها فوقّع مندوبها على القائمة وأكدها هنا."
-            />
-          )}
+          <Row
+            mark={<IconTile icon={isManual ? FileSignature : Plug} tone="brand" />}
+            {...HOW_CONFIRMED[carrier.link]}
+          />
         </Rows>
       </Panel>
       {confirming && (
