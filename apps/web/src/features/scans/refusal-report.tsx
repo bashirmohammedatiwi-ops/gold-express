@@ -140,7 +140,7 @@ export function RefusalReport({ branch: { id, name, back } }: { branch: WorkBran
                   ? `${SCAN_OUTCOME_LABELS[outcome]}: ${scanReasonLabel(reason)}`
                   : SCAN_OUTCOME_LABELS[outcome]}
               </PanelTitle>
-              {scans.length > 0 && <ScanTable scans={scans} />}
+              {scans.length > 0 && <ScanTable scans={scans} isAnswered={reason !== ""} />}
               <ListState query={list} empty={scans.length === 0} emptyText="لا مسحات هنا." />
               <LoadMore query={list} />
             </Panel>

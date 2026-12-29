@@ -5,7 +5,6 @@ import {
   TICKET_EVENTS,
   TICKET_RATINGS,
   type TicketDetail,
-  type TicketEvent,
 } from "@dahab/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -50,9 +49,14 @@ export function TicketFacts({ ticket }: { ticket: TicketDetail }) {
   );
 }
 
-export const TicketEvents = ({ events }: { events: TicketEvent[] }) => (
+/** أولها طلبه، ونصه أمام الموظف فوقها، فلا يُكتب مرتين */
+export const TicketEvents = ({ ticket: { events, text } }: { ticket: TicketDetail }) => (
   <EventList
     label="ما قيل"
-    events={events.map((event) => ({ ...event, title: TICKET_EVENTS[event.kind] }))}
+    events={events.map((event) => ({
+      ...event,
+      title: TICKET_EVENTS[event.kind],
+      note: event.note === text ? null : event.note,
+    }))}
   />
 );

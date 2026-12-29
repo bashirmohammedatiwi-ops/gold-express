@@ -60,7 +60,7 @@ export function LiveMonitor({ branch: { id, name, back } }: { branch: WorkBranch
           <ArrowRight aria-hidden className="size-5" />
         </ButtonLink>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl leading-snug">المسح الآن</h1>
+          <h1 className="text-2xl leading-snug max-sm:text-xl">المسح الآن</h1>
           <p className="text-on-brand-muted">{name}</p>
         </div>
         <Button

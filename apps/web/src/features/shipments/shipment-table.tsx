@@ -11,7 +11,7 @@ import {
 } from "@dahab/shared";
 import Link from "next/link";
 import { Table } from "@/components/ui";
-import { amountText, formatDate, formatMoment, formatNumber } from "@/lib/format";
+import { amountText, formatMoment, formatNumber, namedDay } from "@/lib/format";
 import { COLUMN_CELLS, isLate } from "./column-cells";
 import { JourneyMini, StatusBadge } from "./journey";
 
@@ -112,7 +112,7 @@ function Remark({ shipment: s }: { shipment: ListedShipment }) {
     return <span className="text-bad">بلا حركة منذ {formatMoment(s.statusChangedAt)}</span>;
   }
   if (s.failureReason) return reasonShown(s);
-  if (s.postponedTo) return `مؤجلة إلى ${formatDate(s.postponedTo)}`;
+  if (s.postponedTo) return `مؤجلة إلى ${namedDay(s.postponedTo)}`;
   const money = DELIVERED_STATUSES.includes(s.status as never) && moneyText(s.money);
   if (money) return `${formatMoment(s.statusChangedAt)}، مالها ${money}`;
   if (s.attempts > 1) return `المحاولة ${formatNumber(s.attempts)}`;

@@ -84,7 +84,7 @@ export function TicketPanel({
       details={
         <>
           <TicketFacts ticket={ticket} />
-          <TicketEvents events={ticket.events} />
+          <TicketEvents ticket={ticket} />
         </>
       }
     >

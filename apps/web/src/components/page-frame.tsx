@@ -40,9 +40,15 @@ export function PageFrame({
         <div className="relative flex flex-wrap items-center gap-x-4 gap-y-3 max-sm:gap-x-2">
           {/*
             الاسم وما تحته يأخذ ما يكفي سطره أولاً، ثم يتسع البحث بما بقي. فالرأس بارتفاع واحد في كل شاشة.
-            وعلى الهاتف: الاسم وأيقونتان في سطر، ثم الفعل والبحث في سطر
+            وعلى الهاتف: الاسم وأيقونتان في سطر، ثم الفعل والبحث في سطر. ومع زر الرجوع يضيق السطر، فينزل ما تحت
+            الاسم إلى سطر بعرض الشاشة
           */}
-          <div className="flex min-w-0 grow items-center gap-3 max-sm:basis-[calc(100%-7rem)] sm:me-auto sm:max-w-max sm:grow-99 sm:basis-72">
+          <div
+            className={clsx(
+              "flex min-w-0 grow items-center gap-3 sm:me-auto sm:max-w-max sm:grow-99 sm:basis-72",
+              back ? "max-sm:contents" : "max-sm:basis-[calc(100%-7rem)]",
+            )}
+          >
             {back && (
               <Link
                 href={back.href}
@@ -52,16 +58,28 @@ export function PageFrame({
                 <ArrowRight aria-hidden className="size-5" />
               </Link>
             )}
-            <div className="min-w-0">
-              <h1 className="text-2xl leading-snug max-sm:text-xl">{title}</h1>
-              <div className="flex flex-wrap items-center gap-x-4 text-on-brand-muted">
+            <div className={clsx("min-w-0", back && "max-sm:contents")}>
+              <h1
+                className={clsx(
+                  "text-2xl leading-snug max-sm:text-xl",
+                  back && "min-w-0 max-sm:flex-1",
+                )}
+              >
+                {title}
+              </h1>
+              <div
+                className={clsx(
+                  "flex flex-wrap items-center gap-x-4 text-on-brand-muted",
+                  back && "max-sm:order-1 max-sm:-mt-1.5 max-sm:w-full",
+                )}
+              >
                 {description && <p>{description}</p>}
                 {tools}
               </div>
             </div>
           </div>
           {actions && (
-            <div className="flex flex-wrap items-center gap-2.5 max-sm:order-last">{actions}</div>
+            <div className="flex flex-wrap items-center gap-2.5 max-sm:order-2">{actions}</div>
           )}
           {end}
         </div>

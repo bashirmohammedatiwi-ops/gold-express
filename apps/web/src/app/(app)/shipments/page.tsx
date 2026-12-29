@@ -72,18 +72,21 @@ export default function ShipmentsPage() {
         <div className="flex-1 basis-56">
           <ListTotals filters={filters} />
         </div>
-        <AddCondition filters={filters} onChange={change} />
-        <ColumnsButton columns={columns} onChange={setColumns} />
-        {!onlyReads(me) && (
-          <Button
-            variant="secondary"
-            aria-pressed={selected !== null}
-            onClick={() => setSelected(selected ? null : new Set())}
-          >
-            <ListChecks aria-hidden className="size-4.5" />
-            {selected ? "ألغِ التحديد" : "حدد"}
-          </Button>
-        )}
+        {/* ثلاثتها في سطر واحد على الهاتف */}
+        <div className="flex flex-wrap gap-2.5 max-sm:w-full max-sm:gap-2 max-sm:*:grow max-sm:*:px-3">
+          <AddCondition filters={filters} onChange={change} />
+          <ColumnsButton columns={columns} onChange={setColumns} />
+          {!onlyReads(me) && (
+            <Button
+              variant="secondary"
+              aria-pressed={selected !== null}
+              onClick={() => setSelected(selected ? null : new Set())}
+            >
+              <ListChecks aria-hidden className="size-4.5" />
+              {selected ? "ألغِ التحديد" : "حدد"}
+            </Button>
+          )}
+        </div>
       </div>
       <Panel>
         {selected && (
