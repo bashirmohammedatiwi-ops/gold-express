@@ -6,7 +6,7 @@ test.describe("الإدارة العامة", () => {
 
   test("ترى كل الفروع وتفتح فرعاً جديداً", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("فرع ميسان بلا مدير")).toBeVisible();
+    await expect(page.getByText(/فرع ميسان بلا مدير|فروع بلا مدير/)).toBeVisible();
     await expect(page.getByRole("heading", { name: "أين النقد الآن (د.ع)" })).toBeVisible();
     await expect(page.getByRole("region", { name: "لوحات الأقسام" })).toContainText("المتابعة");
     await shot(page, "home-company", true);

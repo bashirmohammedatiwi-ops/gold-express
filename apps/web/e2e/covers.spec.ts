@@ -1,8 +1,8 @@
-/** التغطية المؤقتة: محاسب الكرخ يغطي كربلاء وبابل، ثم ترجع واحدة منهما قبل موعدها */
+/** التغطية المؤقتة: محاسب بغداد يغطي كربلاء وبابل، ثم ترجع واحدة منهما قبل موعدها */
 import { expect, type Page, test } from "@playwright/test";
 import { ADMIN, shot, shotAll, signedInOnce } from "./helpers.ts";
 
-/** محاسب فرع بغداد الكرخ، راجع apps/api/src/cli/demo/company.ts */
+/** محاسب فرع بغداد، راجع apps/api/src/cli/demo/company.ts */
 const PHONE = "07791000011";
 const bar = (page: Page) => page.getByRole("complementary", { name: "أين تعمل الآن" });
 
@@ -74,7 +74,7 @@ test("يغطي فرعين أسبوعاً، ويعمل في واحد كل مرة�
   await expect(over).toBeVisible();
   await shotAll(page, "cover-over");
   await over.getByRole("button", { name: /ارجع إلى عملك/ }).click();
-  await expect(page.getByRole("link", { name: "حسابي" })).toContainText("الكرخ");
+  await expect(page.getByRole("link", { name: "حسابي" })).toContainText("فرع بغداد");
   await expect(bar(page)).toContainText("تغطي فرع بابل");
 
   await admin.getByRole("link", { name }).first().click();

@@ -5,7 +5,7 @@ import {
   carrierUpdateBody,
   type Governorate,
 } from "@dahab/shared";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sum } from "drizzle-orm";
 import type { Config } from "../../config.ts";
 import { type Db, onlyRow } from "../../db/client.ts";
 import {
@@ -100,9 +100,16 @@ export async function addCarrierScene(desk: CarrierDesk): Promise<void> {
     tx.insert(moduleSwitches).values({ module: "carriers", enabled: true }),
   );
   await carriers.create(admin, { ...NEW, branchId: najaf.id }, META);
-  const blue = await open(BLUE, "basra", 170_000);
-  const north = await open(NORTH, "nineveh", 2_000_000);
   const toBasra = await storedFor("basra", 4);
+  // حدها يكفي الأربع وحدها: ثلاث عندها، والرابعة على الرف تنتظر أن تُسلَّم لها
+  const [four] = await db.asSystem((tx) =>
+    tx
+      .select({ worth: sum(shipments.codAmount).mapWith(Number) })
+      .from(shipments)
+      .where(inArray(shipments.number, toBasra)),
+  );
+  const blue = await open(BLUE, "basra", four?.worth ?? 0);
+  const north = await open(NORTH, "nineveh", 2_000_000);
   await give(blue, toBasra.slice(0, 3), toBasra.slice(0, 3));
 
   const toMosul = await storedFor("nineveh", 14);

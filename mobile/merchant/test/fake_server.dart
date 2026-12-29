@@ -130,6 +130,7 @@ Json me({
       'discountPerShipment': 0,
       'discountPerDay': 0,
       'allowOpen': false,
+      'isPartner': false,
       'writerPass': '1.20000.mark',
       'canText': 'التتبع',
       'cannotText': 'رؤية الأجرة',

@@ -14,7 +14,7 @@ const GENERAL_ACCOUNTANT = "07700000012";
 const CLERK = "07700000013";
 const EXECUTIVE = "07700000014";
 const REGION_EXECUTIVE = "07700000015";
-/** محاسب فرع بغداد الكرخ، ومديره وموظف مخزنه */
+/** محاسب فرع بغداد، ومديره وموظف مخزنه */
 const KARKH = ["07791000011", "07791000010", "07791000012"];
 
 type StoredSession = string | Awaited<ReturnType<typeof signedInOnce>>;
@@ -51,7 +51,7 @@ async function openEveryScreen(page: Page): Promise<string[]> {
   return hrefs;
 }
 
-/** توريد يخرج من فرع بغداد الكرخ: تأمر به الإدارة، ويعدّه محاسبه ويختمه، ويشهد اثنان */
+/** توريد يخرج من فرع بغداد: تأمر به الإدارة، ويعدّه محاسبه ويختمه، ويشهد اثنان */
 async function sendRemit(playwright: Playwright, baseURL = "") {
   const as = (storageState: StoredSession) =>
     playwright.request.newContext({ baseURL, storageState, extraHTTPHeaders: { origin: baseURL } });
