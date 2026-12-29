@@ -44,7 +44,7 @@ export async function lookAt(
   }
   for (const [list, name] of Object.entries(lists)) {
     await page.goto(list);
-    await page.locator(`tbody a[href^="${list}/"], main li a[href^="${list}/"]`).first().click();
+    await page.locator(`tbody a[href^="${list}/"]`).first().click();
     await page.waitForURL(`**${list}/*`);
     await check(`${look}-${name}`);
   }
