@@ -10,11 +10,12 @@ import {
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowRight, ScanBarcode, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { ArrowRight, ScanBarcode, Volume2, VolumeX } from "lucide-react";
 import { useEffect } from "react";
 import { Button, ButtonLink, Headline, ListState, Panel } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
 import { lookOf } from "@/features/scan/scan-result";
+import { isOffline } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { liveScansQuery } from "@/lib/live-scans";
 import { useAwakeScreen } from "@/lib/use-awake-screen";
@@ -71,13 +72,10 @@ export function LiveMonitor({ branch: { id, name, back } }: { branch: WorkBranch
           {label}
         </Button>
       </header>
-      {query.error && scans && (
-        <p
-          role="alert"
-          className="flex items-center gap-2 rounded-control bg-gold px-5 py-2.5 text-on-gold"
-        >
-          <WifiOff aria-hidden className="size-5 shrink-0" />
-          انقطع الاتصال. هذه آخر مسحات وصلت، وتكمل الشاشة وحدها عند رجوعه.
+      {/* انقطاع الشبكة يقوله الشريط فوق كل شاشة */}
+      {query.error && scans && !isOffline(query.error) && (
+        <p role="alert" className="rounded-control bg-gold px-5 py-2.5 text-on-gold">
+          لم تصل المسحات الجديدة. هذه آخر ما وصل، والشاشة تحاول وحدها.
         </p>
       )}
       {last ? (

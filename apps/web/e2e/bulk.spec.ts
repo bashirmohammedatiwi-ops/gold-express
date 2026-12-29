@@ -12,8 +12,10 @@ test("يحدد شحنات، ويرى ما سيتغير وما لا ولماذا�
   await page.getByRole("button", { name: "أسندها إلى مندوب" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("المندوب").selectOption({ index: 1 });
-  await expect(dialog.getByText(/^تتغير/)).toBeVisible();
   await expect(dialog.getByText(/^لا تتغير/)).toBeVisible();
+  // قد تكون كلها موزعة على غيره من تجربة سبقت، فيُجاب عن السؤال أولاً
+  for (const question of await dialog.getByRole("checkbox").all()) await question.check();
+  await expect(dialog.getByText(/^تتغير/)).toBeVisible();
   await shotAll(page, "bulk-preview");
   await dialog.getByRole("button", { name: /^نفّذ على/ }).click();
   await expect(dialog.getByText(/^تغيرت/)).toBeVisible();

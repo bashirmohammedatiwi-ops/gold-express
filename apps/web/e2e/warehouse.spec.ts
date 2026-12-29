@@ -79,7 +79,8 @@ test("شاشة المراقبة: تظهر المسحة وحدها، ويُكتم
   await expect(screen.getByRole("heading", { level: 1 })).toHaveText("المسح الآن");
 
   await send(page, session, "888777666");
-  const latest = screen.getByRole("status");
+  const lost = screen.getByRole("status").filter({ hasText: "انقطع الاتصال" });
+  const latest = screen.getByRole("main").getByRole("status");
   await expect(latest).toContainText("888777666");
   await expect(latest).toContainText("رُفضت");
   await send(page, session, parcel);
@@ -102,10 +103,10 @@ test("شاشة المراقبة: تظهر المسحة وحدها، ويُكتم
   await expect(sound).toHaveText("الصوت مكتوم");
 
   await screen.route("**/api/scans?*", (route) => route.abort());
-  await expect(screen.getByRole("alert").filter({ hasText: "انقطع الاتصال" })).toBeVisible();
+  await expect(lost).toBeVisible();
   await expect(latest).toContainText("888777555");
   await screen.unroute("**/api/scans?*");
-  await expect(screen.getByRole("alert").filter({ hasText: "انقطع الاتصال" })).toBeHidden();
+  await expect(lost).toBeHidden();
   await screen.setViewportSize({ width: 360, height: 780 });
   await shot(screen, "ware-live-phone", true);
 });

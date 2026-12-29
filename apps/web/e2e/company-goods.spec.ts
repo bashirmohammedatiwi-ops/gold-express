@@ -18,6 +18,8 @@ test("تُصوّر ثم يُقترح بيعها، والسعر القليل يح
   const page = await openAs(browser, MANAGER.session, "/");
   await openSection(page, "المشاكل");
   await page.getByRole("link", { name: "بضاعة الشركة" }).first().click();
+  // في الرئيسية رابط «في المخزن» أيضاً، ولا يُضغط قبل أن تذهب
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("بضاعة الشركة");
   await page
     .getByRole("link", { name: /في المخزن/ })
     .first()
