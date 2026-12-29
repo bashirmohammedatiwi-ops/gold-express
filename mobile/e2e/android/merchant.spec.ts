@@ -48,6 +48,6 @@ test("كاميرا المسح تعمل، وملف شحناته يخرج إلى �
   await phone.tap("تنزيل");
   await phone.tap(/^Excel/);
   // المحاكي لا يعرف غير البلوتوث ليرسل إليه، فيعرض اسم الملف أو يفتحه مباشرة
-  await phone.sees(/شحناتي.*\.xlsx|Bluetooth/);
+  await phone.sees(/طلباتي.*\.xlsx|Bluetooth/);
   phone.shot("merchant-4-share");
 });
