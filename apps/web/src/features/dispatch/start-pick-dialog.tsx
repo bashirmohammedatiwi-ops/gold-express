@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Dialog, FormActions } from "@/components/ui";
-import { CourierChoice } from "@/features/bulk/courier-choice";
+import { ChooseOption } from "@/components/choices";
+import { Dialog, FormActions, ListState, SelectField } from "@/components/ui";
 import { queryString } from "@/lib/api";
+import { formatNumber } from "@/lib/format";
+import { useAvailable } from "./available";
 import type { DispatchPlace } from "./candidates";
 
 /** من يأخذ الكومة، قبل أن يبدأ المسح */
@@ -17,6 +19,8 @@ export function StartPickDialog({
 }) {
   const router = useRouter();
   const [courierId, setCourierId] = useState("");
+  const { issue, rows, state } = useAvailable(day, branchId);
+  const valid = rows.some((row) => row.courierId === courierId);
   return (
     <Dialog
       title="أسند بالمسح"
@@ -27,11 +31,31 @@ export function StartPickDialog({
         className="grid gap-4"
         onSubmit={(event) => {
           event.preventDefault();
+          if (!valid) return;
           router.push(`/dispatch/scan${queryString({ courierId, day })}`);
         }}
       >
-        <CourierChoice branchId={branchId} value={courierId} onChange={setCourierId} />
+        {issue ? (
+          <p role="alert">{issue}</p>
+        ) : rows.length ? (
+          <SelectField
+            label="المندوب"
+            required
+            value={valid ? courierId : ""}
+            onChange={(event) => setCourierId(event.target.value)}
+          >
+            <ChooseOption />
+            {rows.map((row) => (
+              <option key={row.courierId} value={row.courierId}>
+                {row.courierName}، عليه {formatNumber(row.assigned)} من {formatNumber(row.load)}
+              </option>
+            ))}
+          </SelectField>
+        ) : (
+          <ListState query={state} empty emptyText="لا يوجد مندوب متاح ليوم التوزيع المحدد" />
+        )}
         <FormActions
+          disabled={!valid}
           save={{ error: null, isPending: false }}
           label="ابدأ المسح"
           onCancel={onClose}

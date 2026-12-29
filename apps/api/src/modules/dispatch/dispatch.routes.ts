@@ -23,9 +23,12 @@ import { type Column, sheet } from "../../exports/document.ts";
 import { named } from "../../exports/filters.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
+import { notFound } from "../../lib/errors.ts";
+import { CouriersService } from "../courier-days/couriers.service.ts";
 import { areaCouriers, setAreaCouriers } from "./area-couriers.ts";
 import { pick } from "./assign-picked.ts";
 import { DispatchService } from "./dispatch.service.ts";
+import { assertNotPast, isWorking, loadOf } from "./plan-rules.ts";
 
 const AREAS: Column<DispatchArea>[] = [
   { label: "المنطقة", value: (a) => a.areaName },
@@ -137,6 +140,40 @@ export const dispatchModule: Module = {
         return done;
       },
     );
+    // أهلية يوم التوزيع لا يوم الإقفال، ودون إرسال تفاصيل عهدة المندوب للماسح.
+    const couriers = new CouriersService(db);
+    app.get(
+      "/api/dispatch/available",
+      {
+        onRequest: supervise,
+        schema: {
+          querystring: dispatchQuery,
+          response: {
+            200: z.array(
+              z.object({
+                courierId: z.uuid(),
+                courierName: z.string(),
+                assigned: z.number().int(),
+                load: z.number().int(),
+              }),
+            ),
+          },
+        },
+      },
+      async (request) => {
+        const actor = actorOf(request);
+        const { branchId, day } = request.query;
+        if (actor.scope !== "branch" || actor.branchId !== branchId) throw notFound("الفرع");
+        assertNotPast(day);
+        return (await couriers.list(actor, branchId, day)).filter(isWorking).map((row) => ({
+          courierId: row.courierId,
+          courierName: row.courierName,
+          assigned: loadOf(row),
+          load: row.load,
+        }));
+      },
+    );
+
     app.post(
       "/api/dispatch/pick",
       { onRequest: supervise, schema: { body: pickBody, response: { 200: pickedSchema } } },

@@ -17,20 +17,20 @@ import { type PickedOne, type Refused, usePicker } from "./use-picker";
 /** يمسح الكومة كلها لمندوب واحد، ثم يعتمدها مرة واحدة. المرفوض يبقى بسببه */
 export function PickScreen({
   courierId,
+  storageKey,
   courierName,
   day,
   back,
 }: {
   courierId: string;
+  storageKey: string;
   courierName: string;
   day: string;
   back: string;
 }) {
   const router = useRouter();
-  const { picked, refused, last, choices, forgetChoices, scan, drop } = usePicker({
-    courierId,
-    day,
-  });
+  const { pending, busy, stored, picked, refused, last, choices, forgetChoices, scan, drop } =
+    usePicker({ storageKey, courierId, day });
   const [open, setOpen] = useState<"typing" | "picked" | "refused" | "confirm">();
   const close = () => setOpen(undefined);
   return (
@@ -40,27 +40,48 @@ export function PickScreen({
           إسناد {dayName(day)}
           <span className="font-normal">، {courierName}</span>
         </h1>
-        <ButtonLink href={back}>رجوع</ButtonLink>
+        {pending ? (
+          <span>جارٍ التحقق من {formatNumber(pending)}…</span>
+        ) : (
+          <ButtonLink prefetch={false} href={back}>
+            رجوع
+          </ButtonLink>
+        )}
       </header>
       <div
         role="status"
         className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center"
       >
         <ResultText last={last} />
+        {!stored && (
+          <p role="alert">تعذّر حفظ القائمة على الجهاز. أكمل الإسناد قبل مغادرة الصفحة.</p>
+        )}
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-4 px-5 py-5">
         <span className="flex flex-wrap gap-2">
-          <Button variant="quiet" onClick={() => setOpen("typing")}>
+          <Button
+            variant="quiet"
+            disabled={pending > 0}
+            onClick={() => !busy() && setOpen("typing")}
+          >
             <Keyboard aria-hidden className="size-5" />
             اكتب الرقم
           </Button>
           {picked.length > 0 && (
-            <Button variant="quiet" onClick={() => setOpen("picked")}>
+            <Button
+              variant="quiet"
+              disabled={pending > 0}
+              onClick={() => !busy() && setOpen("picked")}
+            >
               القائمة {formatNumber(picked.length)}
             </Button>
           )}
           {refused.length > 0 && (
-            <Button variant="quiet" onClick={() => setOpen("refused")}>
+            <Button
+              variant="quiet"
+              disabled={pending > 0}
+              onClick={() => !busy() && setOpen("refused")}
+            >
               المرفوض {formatNumber(refused.length)}
             </Button>
           )}
@@ -68,8 +89,8 @@ export function PickScreen({
         <Button
           size="main"
           variant="gold"
-          disabled={picked.length === 0}
-          onClick={() => setOpen("confirm")}
+          disabled={picked.length === 0 || pending > 0}
+          onClick={() => !busy() && setOpen("confirm")}
           className="max-sm:w-full"
         >
           أسندها إليه: {formatNumber(picked.length)}

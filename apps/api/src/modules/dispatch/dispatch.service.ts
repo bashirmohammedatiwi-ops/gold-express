@@ -12,9 +12,6 @@ import { SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
 import { type CashRooms, cashRooms, fitting } from "./cash-room.ts";
 import { assertNotPast, isWorking, lockPlan, readyIn, roomOf } from "./plan-rules.ts";
 
-/** ترتيبه في المنطقة. undefined لا يعرفها، وnull يعرفها بلا ترتيب */
-const priorityOf = ({ areas }: CourierRow, areaId: number): number | null | undefined =>
-  areas.find(({ id }) => id === areaId)?.priority;
 /** المرتبون بترتيبهم، ثم من لا ترتيب له */
 const byPriority = (a: { priority: number | null }, b: { priority: number | null }): number =>
   (a.priority ?? Number.MAX_SAFE_INTEGER) - (b.priority ?? Number.MAX_SAFE_INTEGER);
@@ -168,6 +165,7 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Plan> {
     groups.filter((group) => group.courierId === null).map((g) => [g.areaId, g.amounts]),
   );
 
+  const candidatesFor = candidateReader(working, cash, groups.length);
   const byArea = new Map<number, DispatchArea>();
   for (const { areaId, areaName, isCenter, courierId, count, amounts } of groups) {
     const area = byArea.get(areaId) ?? {
@@ -178,7 +176,7 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Plan> {
       amount: 0,
       unplanned: 0,
       planned: [],
-      candidates: candidatesFor(working, areaId, waiting.get(areaId) ?? [], cash),
+      candidates: candidatesFor(areaId, waiting.get(areaId)?.[0] ?? 1),
     };
     area.count += count;
     area.amount += total(amounts);
@@ -205,29 +203,49 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Plan> {
   return { plan, waiting, cash };
 }
 
-/** من يتسع لها حمله ونقده أولاً، ثم من يعرف المنطقة بترتيبهم فيها، ثم الأوسع. والأول هو المقترح */
-const candidatesFor = (
-  couriers: CourierRow[],
-  areaId: number,
-  amounts: number[],
-  cash: CashRooms,
-): DispatchArea["candidates"] =>
-  couriers
-    .map((courier) => ({
-      courierId: courier.courierId,
-      courierName: courier.courierName,
+/** تُقرأ السعة المتاحة مرة لكل مندوب في هذه اللقطة فقط. عند الإسناد يُعاد فحص النقد المشترك بعد كل حركة. */
+export function candidateReader(couriers: CourierRow[], cash: CashRooms, groupCount: number) {
+  const rows = couriers.map((courier) => {
+    const { areas, courierId, courierName } = courier;
+    // البحث المباشر أقل كلفة في الخطط الصغيرة. لكل مندوب صف واحد لكل منطقة.
+    const priorities =
+      groupCount >= 8 && areas.length >= 8
+        ? new Map(areas.map((area) => [area.id, area.priority]))
+        : undefined;
+    return {
+      courierId,
+      courierName,
       mainName: courier.main?.name ?? null,
       room: roomOf(courier),
-      cashFull: fitting([amounts[0] ?? 1], cash.of(courier.courierId)) === 0,
-      knowsArea: priorityOf(courier, areaId) !== undefined,
-      priority: priorityOf(courier, areaId) ?? null,
-    }))
-    .sort(
-      (a, b) =>
-        Number(fits(b)) - Number(fits(a)) ||
-        Number(b.knowsArea) - Number(a.knowsArea) ||
-        byPriority(a, b) ||
-        b.room - a.room,
-    );
+      available: cash.of(courierId),
+      areas,
+      priorities,
+    };
+  });
+  return (areaId: number, firstAmount: number): DispatchArea["candidates"] =>
+    rows
+      .map((row) => {
+        // null يعرفها دون ترتيب، وundefined وحده يعني أنه لا يعرفها.
+        const priority = row.priorities
+          ? row.priorities.get(areaId)
+          : row.areas.find((area) => area.id === areaId)?.priority;
+        return {
+          courierId: row.courierId,
+          courierName: row.courierName,
+          mainName: row.mainName,
+          room: row.room,
+          cashFull: row.available < firstAmount,
+          knowsArea: priority !== undefined,
+          priority: priority ?? null,
+        };
+      })
+      .sort(
+        (a, b) =>
+          Number(fits(b)) - Number(fits(a)) ||
+          Number(b.knowsArea) - Number(a.knowsArea) ||
+          byPriority(a, b) ||
+          b.room - a.room,
+      );
+}
 const fits = ({ room, cashFull }: DispatchArea["candidates"][number]): boolean =>
   room > 0 && !cashFull;

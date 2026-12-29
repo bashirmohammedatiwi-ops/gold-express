@@ -57,9 +57,12 @@ export function BulkDialog({
   const [accepted, setAccepted] = useState<readonly AssignQuestion[]>([]);
   const [note, setNote] = useState("");
   const body = { action, items, accepted, day, ...(courierId && { courierId }) };
-  const save = useSave((input: typeof body & { note: string }) =>
-    api<BulkResult>("/shipments/bulk", { method: "POST", body: input }),
-  );
+  const save = useSave(async (input: typeof body & { note: string }) => {
+    const result = await api<BulkResult>("/shipments/bulk", { method: "POST", body: input });
+    // نحذف الناجح من قائمة المسح قبل تحديث القراءات، فقد يغلق التحديث النافذة.
+    onDone(result.items.filter(({ outcome }) => outcome === "changes").map(({ number }) => number));
+    return result;
+  });
   const done = save.data;
   const preview = useQuery({
     queryKey: ["bulk-preview", body] as const,
@@ -94,15 +97,7 @@ export function BulkDialog({
         onSubmit={(event) => {
           event.preventDefault();
           if (done || save.isPending || reviewing || ready === 0) return;
-          save.mutate(
-            { ...body, note },
-            {
-              onSuccess: ({ items: after }) =>
-                onDone(
-                  after.filter(({ outcome }) => outcome === "changes").map(({ number }) => number),
-                ),
-            },
-          );
+          save.mutate({ ...body, note });
         }}
       >
         <fieldset className="grid min-w-0 gap-4" disabled={save.isPending}>

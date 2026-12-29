@@ -1,5 +1,5 @@
 import { MOST_BULK, type ParcelChoice, type Picked } from "@dahab/shared";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ScanShown } from "@/features/scan/use-scanner";
 import { api, RequestError } from "@/lib/api";
 import { playResult } from "@/lib/sound";
@@ -18,36 +18,82 @@ interface Picks {
 }
 const NOTHING: Picks = { picked: [], refused: [] };
 
-const keyOf = (courierId: string, day: string) => `picks:${courierId}:${day}`;
 function saved(key: string): Picks {
   try {
-    return JSON.parse(sessionStorage.getItem(key) ?? "null") ?? NOTHING;
+    const data = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (
+      !data ||
+      !Array.isArray(data.picked) ||
+      !Array.isArray(data.refused) ||
+      data.picked.length > MOST_BULK ||
+      data.refused.length > MOST_BULK
+    )
+      return NOTHING;
+    const valid = (value: unknown) =>
+      typeof value === "string" && !!value.trim() && value.length <= 120;
+    if (
+      !data.picked.every(valid) ||
+      new Set(data.picked).size !== data.picked.length ||
+      !data.refused.every((one: Refused) => valid(one.code) && typeof one.message === "string")
+    )
+      return NOTHING;
+    return {
+      picked: data.picked.map((number: string) => ({ number, name: null })),
+      refused: data.refused,
+    };
   } catch {
-    // متصفح يمنع التخزين: تبقى القائمة في الذاكرة وحدها
     return NOTHING;
   }
 }
-function save(key: string, picks: Picks): void {
+
+function save(key: string, picks: Picks) {
   try {
-    sessionStorage.setItem(key, JSON.stringify(picks));
+    if (!picks.picked.length && !picks.refused.length) sessionStorage.removeItem(key);
+    else
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({ picked: picks.picked.map((row) => row.number), refused: picks.refused }),
+      );
+    return true;
   } catch {
-    // لا مكان في الجهاز: لا نوقف المسح لأجله
+    try {
+      sessionStorage.removeItem(key);
+    } catch {
+      /* التخزين معطل */
+    }
+    return false;
   }
 }
 
 /** قائمة تُجمع بالمسح لمندوب واحد. لا يُسند منها شيء حتى تُعتمد، وتبقى إذا أُعيد فتح الصفحة */
-export function usePicker({ courierId, day }: { courierId: string; day: string }) {
-  const key = keyOf(courierId, day);
+export function usePicker({
+  courierId,
+  day,
+  storageKey: key,
+}: {
+  courierId: string;
+  day: string;
+  storageKey: string;
+}) {
   const [picks, setPicks] = useState(() => saved(key));
   const [last, setLast] = useState<ScanShown>();
-  const [choices, setChoices] = useState<ParcelChoice[]>();
+  const [choices, setChoices] = useState<ParcelChoice[][]>([]);
+  const [pending, setPending] = useState(0);
+  const [stored, setStored] = useState(true);
+  const count = useRef(0);
+  const session = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    session.current = controller;
+    return () => controller.abort();
+  }, []);
   // المسحة التالية تعرف ما قبلها قبل أن تُرسم الشاشة
   const now = useRef(picks);
   const queue = useRef<Promise<void>>(Promise.resolve());
-  useEffect(() => save(key, picks), [key, picks]);
 
   const change = (next: Picks) => {
     now.current = next;
+    setStored(save(key, next));
     setPicks(next);
   };
   const show = (code: string, ok: boolean, message: string) => {
@@ -56,22 +102,25 @@ export function usePicker({ courierId, day }: { courierId: string; day: string }
   };
   const refuse = (code: string, message: string) => {
     const others = now.current.refused.filter((one) => one.code !== code);
-    change({ ...now.current, refused: [{ code, message }, ...others] });
+    change({ ...now.current, refused: [{ code, message }, ...others].slice(0, MOST_BULK) });
     show(code, false, message);
   };
 
-  const send = async (code: string) => {
-    const { picked, refused } = now.current;
-    if (picked.length >= MOST_BULK) {
+  const send = async (code: string, signal: AbortSignal) => {
+    if (signal.aborted) return;
+    if (now.current.picked.length >= MOST_BULK) {
       return show(code, false, `وصلت ${MOST_BULK}. اعتمدها ثم أكمل`);
     }
     try {
       const { number, name, answer, message, choices } = await api<Picked>("/dispatch/pick", {
         method: "POST",
-        body: { courierId, day, code, picked: picked.length },
+        signal,
+        body: { courierId, day, code, picked: now.current.picked.length },
       });
-      if (choices) {
-        setChoices(choices);
+      if (signal.aborted) return;
+      const { picked, refused } = now.current;
+      if (choices?.length) {
+        setChoices((all) => [...all, choices]);
         return show(code, false, message ?? "");
       }
       if (!number || answer === "refused") return refuse(number ?? code, message ?? "");
@@ -83,22 +132,41 @@ export function usePicker({ courierId, day }: { courierId: string; day: string }
       });
       show(number, true, [message, name].filter(Boolean).join("، "));
     } catch (error) {
+      if (signal.aborted) return;
       show(code, false, error instanceof RequestError ? error.message : "لم تُسجل. امسحها ثانية");
     }
   };
   return {
     ...picks,
     last,
-    choices,
-    forgetChoices: () => setChoices(undefined),
+    pending,
+    stored,
+    busy: () => count.current > 0,
+    choices: pending ? undefined : choices[0],
+    forgetChoices: () => setChoices((all) => all.slice(1)),
     scan: (code: string) => {
-      queue.current = queue.current.then(() => send(code));
+      const signal = session.current?.signal;
+      if (!signal || signal.aborted) return;
+      if (code.length > 120) return show("", false, "الرقم أطول من المسموح");
+      setPending(++count.current);
+      queue.current = queue.current
+        .then(() => send(code, signal))
+        .finally(() => {
+          if (!signal.aborted) setPending(--count.current);
+        });
     },
     /** أُسندت، أو مُسحت بالخطأ */
-    drop: (done: readonly string[]) =>
-      change({
-        ...now.current,
-        picked: now.current.picked.filter(({ number }) => !done.includes(number)),
-      }),
+    drop: (done: readonly string[]) => {
+      if (count.current || !done.length) return;
+      // قد يكتمل الاعتماد بعد مغادرة الشاشة. لا نكتب لقطة قديمة فوق عمل أحدث.
+      const detached = session.current?.signal.aborted;
+      const current = detached ? saved(key) : now.current;
+      const next = {
+        ...current,
+        picked: current.picked.filter(({ number }) => !done.includes(number)),
+      };
+      if (detached) save(key, next);
+      else change(next);
+    },
   };
 }

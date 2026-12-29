@@ -158,14 +158,14 @@ export class CouriersService {
     this.#db = db;
   }
 
-  list(actor: Actor, branchId: number): Promise<CourierRow[]> {
+  list(actor: Actor, branchId: number, day?: string): Promise<CourierRow[]> {
     return this.#db.asActor(actor, async (tx) => {
       const [branch] = await tx
         .select({ id: branches.id })
         .from(branches)
         .where(and(eq(branches.id, branchId), branchesInScope(actor)));
       if (!branch) throw notFound("الفرع");
-      return courierRows(tx, branchId);
+      return courierRows(tx, branchId, day);
     });
   }
 
