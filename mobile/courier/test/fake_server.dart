@@ -143,6 +143,8 @@ Json me({String stage = 'ready', List<String> permissions = const ['shipments.ca
     ...{'regionId': null, 'regionName': null, 'branchId': 1, 'branchName': 'فرع النجف'},
     ...{'mfaEnabled': false, 'permissions': permissions, 'isMoving': false},
   },
+  'cover': null,
+  'hasCovers': false,
 };
 
 Json stop(

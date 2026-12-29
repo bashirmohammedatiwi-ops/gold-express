@@ -27,7 +27,7 @@ const SHOWN = {
   late: "فيها شحنات متأخرة",
   unclosed: "لم ينتهِ يومها",
   headless: "بلا مدير",
-  stopped: "متوقفة",
+  stopped: "مغلقة",
 };
 
 const FLOW: [label: string, value: (flow: DayFlow) => Cell][] = [

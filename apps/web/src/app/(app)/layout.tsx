@@ -8,6 +8,7 @@ import { SessionGate } from "@/components/session-gate";
 import { SideMenu } from "@/components/side-menu";
 import { UnsavedGuard } from "@/components/unsaved-guard";
 import { MyChargeNotice } from "@/features/charges/my-charge-notice";
+import { WorkBar } from "@/features/session/work-bar";
 
 // اسم اللسان من Page، فلا يُكتب اسم الشاشة مرتين
 export const metadata: Metadata = { title: null };
@@ -20,6 +21,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         <SideMenu />
         <Main>
           <ConnectionBar />
+          <WorkBar />
           <MyChargeNotice />
           <div className="grid flex-1 grid-cols-[minmax(0,1fr)]">
             <Suspense>

@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Page } from "@/components/page";
 import { Badge, Button, Lines, ListState, Panel, PanelTitle } from "@/components/ui";
+import { UserCovers } from "@/features/covers/user-covers";
 import { AccountRecovery } from "@/features/users/account-recovery";
 import { UserDialog } from "@/features/users/user-dialog";
 import { rolesQuery, usersQuery } from "@/lib/queries";
@@ -71,6 +72,7 @@ export default function UserPage() {
         </Panel>
         <AccountRecovery user={user} />
       </div>
+      <UserCovers user={user} />
       <Abilities user={user} />
       {editing && <UserDialog user={user} defaultBranchId="" onClose={() => setEditing(false)} />}
     </Page>

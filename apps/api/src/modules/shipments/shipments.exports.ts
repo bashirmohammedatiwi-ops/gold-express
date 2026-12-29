@@ -23,7 +23,7 @@ import type { ShipmentReader } from "./shipment-reader.service.ts";
 const EVENTS: Column<ShipmentEvent>[] = [
   { label: "الوقت", kind: "moment", value: (e) => e.at },
   { label: "ما حدث", width: 24, value: shipmentEventLabel },
-  { label: "من", value: (e) => e.actorName },
+  { label: "من", value: (e) => (e.isCover ? `${e.actorName} (يغطي الفرع)` : e.actorName) },
   { label: "الفرع", width: 16, value: (e) => e.branchName },
   {
     label: "التفاصيل",

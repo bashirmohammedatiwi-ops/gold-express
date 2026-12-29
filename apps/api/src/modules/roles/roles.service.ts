@@ -14,9 +14,17 @@ import {
 import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { accounts, roleScopes, roles, shipments, users } from "../../db/schema/index.ts";
+import {
+  accounts,
+  branchCovers,
+  roleScopes,
+  roles,
+  shipments,
+  users,
+} from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
+import { COVER_IS_AHEAD } from "../../lib/covers.ts";
 import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { labelsOf } from "../../lib/roles.ts";
 import { usersInScope } from "../../lib/scope.ts";
@@ -65,6 +73,9 @@ export class RolesService {
       if (can(before, "shipments.carry") && !input.permissions.includes("shipments.carry")) {
         await this.#assertNoneCarries(tx, key);
       }
+      if (!can(before, "shipments.carry") && input.permissions.includes("shipments.carry")) {
+        await this.#assertNoneCovers(tx, key, "permissions");
+      }
       const { scopes, ...fields } = input;
       await tx.update(roles).set(fields).where(eq(roles.key, key));
       await this.#setScopes(tx, key, scopes);
@@ -99,6 +110,20 @@ export class RolesService {
     }
   }
 
+  /** من يغطي به فرعاً يبقى دوره يصح في فرع، ولا يصير مندوباً عهدته في فرعين */
+  async #assertNoneCovers(tx: Tx, key: string, field: string): Promise<void> {
+    const [covering] = await tx
+      .select({ fullName: users.fullName, endsOn: branchCovers.endsOn })
+      .from(branchCovers)
+      .innerJoin(users, eq(users.id, branchCovers.userId))
+      .where(and(eq(branchCovers.role, key), COVER_IS_AHEAD))
+      .limit(1);
+    if (covering) {
+      const { fullName, endsOn } = covering;
+      throw invalidField(field, `${fullName} يغطي فرعاً بهذا الدور حتى ${endsOn}. أنهِ تغطيته أولاً`);
+    }
+  }
+
   async #setScopes(tx: Tx, key: string, scopes: Scope[]): Promise<void> {
     const [stuck] = await tx
       .select({ fullName: users.fullName })
@@ -108,6 +133,7 @@ export class RolesService {
     if (stuck) {
       throw invalidField("scopes", `${stuck.fullName} يحمل هذا الدور بنطاق حذفته. غيّر نطاقه أولاً`);
     }
+    if (!scopes.includes("branch")) await this.#assertNoneCovers(tx, key, "scopes");
     await tx
       .delete(roleScopes)
       .where(and(eq(roleScopes.role, key), notInArray(roleScopes.scope, scopes)));

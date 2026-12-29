@@ -28,6 +28,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { agreements } from "./agreements.ts";
+import { coverId } from "./branch-covers.ts";
 import { amount, createdAt, instant, isScannable } from "./columns.ts";
 import { merchantMembers } from "./merchant-team.ts";
 import { areas, merchants, stores } from "./merchants.ts";
@@ -339,6 +340,7 @@ export const shipmentEvents = pgTable(
     lat: doublePrecision("lat"),
     lng: doublePrecision("lng"),
     details: jsonb("details").$type<Record<string, unknown>>(),
+    coverId: coverId(),
   },
   (t) => [
     primaryKey({ columns: [t.id, t.at] }),

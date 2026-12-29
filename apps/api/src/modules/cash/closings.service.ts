@@ -16,6 +16,7 @@ import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { cashClosings, cashCounts } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { countsCouriers } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
@@ -79,6 +80,7 @@ export class ClosingsService {
   ): Promise<CashClosing> {
     return this.#db.asActor(actor, async (tx) => {
       if (actor.id === courierId) throw forbidden("لا يعدّ المندوب نقد نفسه");
+      if (!countsCouriers(actor)) throw forbidden("نقد المندوب يعدّه محاسب فرعه أمامه");
       const courier = await lockCourier(tx, courierId);
       const closing =
         (await openClosing(tx, courierId)) ?? (await startClosing(tx, actor, courier));

@@ -334,10 +334,10 @@ describe("الفروع", () => {
     const p = await w.addPerson("operations", "branch", { branchId: w.mosul.id });
     const cookie = await w.signIn(p);
     const set = (isActive: boolean) =>
-      w.call(admin, "PATCH", `/api/branches/${w.mosul.id}`, { isActive });
+      w.call(admin, "PATCH", `/api/branches/${w.mosul.id}`, { isActive, closeReason: "ترميم" });
     await set(false);
     expect((await w.call(cookie, "GET", "/api/auth/me")).statusCode).toBe(401);
-    await expect(w.passwordOnly(p.phone)).rejects.toThrow(/فرعك متوقف/);
+    await expect(w.passwordOnly(p.phone)).rejects.toThrow(/فرعك مغلق/);
     await set(true);
     await w.passwordOnly(p.phone);
   });

@@ -45,6 +45,10 @@ const NOUNS = {
   time: feminine("مر", "مرات"),
   day: masculine("يوم", "أيام"),
   hour: feminine("ساع", "ساعات"),
+  minute: feminine("دقيق", "دقائق"),
+  visit: feminine("زيار", "زيارات"),
+  ticket: feminine("تذكر", "تذاكر"),
+  meter: masculine("متر", "أمتار"),
 } satisfies Record<string, Forms>;
 export type Counted = keyof typeof NOUNS;
 

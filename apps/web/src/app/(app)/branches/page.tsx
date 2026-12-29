@@ -38,7 +38,7 @@ const SHOW: Record<BranchFilter, string> = {
   unclosed: "لم ينتهِ يومها",
   late: "فيها متأخر",
   headless: "بلا مدير",
-  stopped: "متوقفة",
+  stopped: "مغلقة",
 };
 const PAGE_SIZE = 20;
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { can, type FilterValues, MOST_BULK } from "@dahab/shared";
+import { can, type FilterValues, MOST_BULK, onlyReads } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
@@ -74,14 +74,16 @@ export default function ShipmentsPage() {
           <ListTotals filters={filters} />
         </div>
         <ColumnsButton columns={columns} onChange={setColumns} />
-        <Button
-          variant="secondary"
-          aria-pressed={selected !== null}
-          onClick={() => setSelected(selected ? null : new Set())}
-        >
-          <ListChecks aria-hidden className="size-4.5" />
-          {selected ? "ألغِ التحديد" : "حدد"}
-        </Button>
+        {!onlyReads(me) && (
+          <Button
+            variant="secondary"
+            aria-pressed={selected !== null}
+            onClick={() => setSelected(selected ? null : new Set())}
+          >
+            <ListChecks aria-hidden className="size-4.5" />
+            {selected ? "ألغِ التحديد" : "حدد"}
+          </Button>
+        )}
       </div>
       <Panel>
         {selected && (

@@ -36,6 +36,8 @@ const FILES: Record<string, string> = {
   "/api/audit": "audit",
   "/api/branches": "branches",
   "/api/branches/{id}/couriers": "overview",
+  "/api/branches/{id}/closing": "branch-closing",
+  "/api/branches/{id}/closing-items": "branch-closing",
   "/api/fee-shares": "fee-shares",
   "/api/merchants": "merchants",
   "/api/merchant-places": "merchant-places",
@@ -61,6 +63,7 @@ const FILES: Record<string, string> = {
   "/api/shipment-uploads/{id}/lines": "shipment-upload",
   "/api/stations": "stations",
   "/api/users": "users",
+  "/api/covers": "covers",
   "/api/work-rules": "work-rules",
   "/api/reasons": "reasons",
   "/api/trips": "trips",
@@ -265,6 +268,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/health": "فحص للسيرفر",
   "/api/health/alarms": "لخدمة المراقبة",
   "/api/auth/me": "حساب المستخدم نفسه",
+  "/api/auth/work": "ما يختار منه المستخدم أين يعمل الآن. وتغطياته كلها في ملف التغطية المؤقتة",
   "/api/auth/sessions": "أجهزة المستخدم نفسه",
   "/api/auth/security": "أحداث حساب المستخدم نفسه",
   "/api/agreements/counts": "أرقام على أزرار القائمة",
@@ -648,6 +652,7 @@ describe("لكل مكان ملفاه", () => {
     queries["scan-refusals"] = `&branchId=${branchId}&from=today&to=today`;
     queries.dispatch = `&branchId=${branchId}&day=2099-01-01`;
     queries["cash-desk"] = `&branchId=${branchId}`;
+    queries["branch-closing"] = `&branchId=${branchId}`;
     queries["payable-merchants"] = `&branchId=${branchId}`;
     queries["partner-merchants"] = `&id=${merchant.id}`;
     queries["merchant-money"] = `&id=${merchant.id}`;

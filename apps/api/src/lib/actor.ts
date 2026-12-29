@@ -1,4 +1,4 @@
-import type { Place, RoleGiver } from "@dahab/shared";
+import type { Permission, Place, RoleGiver } from "@dahab/shared";
 
 /** المستخدم الذي ينفذ الطلب، بعد اكتمال دخوله */
 export interface Actor extends Place, RoleGiver {
@@ -7,6 +7,10 @@ export interface Actor extends Place, RoleGiver {
   role: string;
   branchRegionId: number | null;
   stationId: number | null;
+  /** يعمل الآن بتغطية: دورها وفرعها وحدهما، ولا شيء من عمله الأصلي */
+  coverId?: number;
+  /** ما يعدّه أو يشهد عليه في عمل آخر له. الشخص نفسه، فما يُخفى هناك يُخفى هنا */
+  elsewhere?: readonly Permission[];
   /** يقرأ لملف طلب فيه الهواتف كاملة. الشاشات لا تظهرها كاملة لأحد */
   seesPhones?: true;
 }

@@ -13,6 +13,7 @@ import type { Db, Tx } from "../../db/client.ts";
 import { roles, tickets, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
+import { colleaguesInScope } from "../../lib/covers.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
 import { usersInScope } from "../../lib/scope.ts";
@@ -135,7 +136,7 @@ export class TicketStepsService {
         .select({ id: users.id, name: users.fullName, role: roles.label })
         .from(users)
         .innerJoin(roles, eq(roles.key, users.role))
-        .where(and(usersInScope(actor), canOwn(row)))
+        .where(and(colleaguesInScope(actor), canOwn(row)))
         .orderBy(asc(users.fullName))
         .limit(MOST_COLLEAGUES);
     });

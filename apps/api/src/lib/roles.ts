@@ -1,12 +1,18 @@
 /** الأدوار في الاستعلامات: من يستطيع ماذا */
 import type { Permission } from "@dahab/shared";
-import { eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { onlyRow, type Tx } from "../db/client.ts";
 import { roles, users } from "../db/schema/index.ts";
 
-/** مستخدمون يملك دورهم هذه الصلاحية */
-export const holdersOf = (permission: Permission): SQL =>
-  sql`${users.role} in (select key from ${roles} where ${permission} = any (permissions))`;
+/** دور في هذا العمود يملك كل هذه الصلاحيات */
+export const roleHas = (role: PgColumn, permissions: readonly Permission[]): SQL =>
+  sql`${role} in (select key from ${roles} where ${and(
+    ...permissions.map((permission) => sql`${permission} = any (permissions)`),
+  )})`;
+
+/** مستخدمون يملك دورهم هذه الصلاحية. من يغطي فرعاً يُسأل عنه بـ worksInBranch */
+export const holdersOf = (permission: Permission): SQL => roleHas(users.role, [permission]);
 
 export const mustUseMfa: SQL = sql`${users.role} in (select key from ${roles} where requires_mfa)`;
 

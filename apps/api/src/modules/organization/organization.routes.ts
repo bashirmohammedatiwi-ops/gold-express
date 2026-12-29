@@ -1,9 +1,12 @@
 /** الأقاليم والفروع والمحطات */
 import {
+  branchClosingSchema,
   branchCreateBody,
   branchNameSchema,
   branchSchema,
   branchUpdateBody,
+  closingItemsQuery,
+  closingItemsSchema,
   idParam,
   regionCreateBody,
   regionSchema,
@@ -15,6 +18,7 @@ import {
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { BranchClosingService } from "./branch-closing.ts";
 import { BranchesService } from "./branches.service.ts";
 import { organizationExports } from "./organization.exports.ts";
 import { RegionsService } from "./regions.service.ts";
@@ -26,7 +30,8 @@ export const organizationModule: Module = {
     const regions = new RegionsService(db);
     const branches = new BranchesService(db);
     const stations = new StationsService(db);
-    organizationExports(app, exporter, regions, stations);
+    const closing = new BranchClosingService(db);
+    organizationExports(app, exporter, { regions, stations, branches, closing });
 
     app.get(
       "/api/regions",
@@ -90,6 +95,26 @@ export const organizationModule: Module = {
         await branches.update(actorOf(request), request.params.id, request.body, metaOf(request));
         return done;
       },
+    );
+    app.get(
+      "/api/branches/:id/closing",
+      {
+        onRequest: allow("branches.write"),
+        schema: { params: idParam, response: { 200: branchClosingSchema } },
+      },
+      async (request) => closing.read(actorOf(request), request.params.id),
+    );
+    app.get(
+      "/api/branches/:id/closing-items",
+      {
+        onRequest: allow("branches.write"),
+        schema: {
+          params: idParam,
+          querystring: closingItemsQuery,
+          response: { 200: closingItemsSchema },
+        },
+      },
+      async (request) => closing.items(actorOf(request), request.params.id, request.query),
     );
     app.get(
       "/api/stations",

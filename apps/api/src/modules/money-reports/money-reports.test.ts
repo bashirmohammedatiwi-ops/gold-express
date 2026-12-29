@@ -573,7 +573,7 @@ describe("نقد لم يُعدّ", () => {
     const counter = await w.signIn(await w.addPerson(key, "company"));
     await deliverBy(w, w.people.courier, w.cookies.courier, await w.stored(), 50_000);
     for (const path of [
-      "reports/position",
+      `reports/position?day=${TODAY}`,
       "reports/position/accounts?item=merchants_due",
       "exports/report-position?format=xlsx",
       "exports/report-position-accounts?format=xlsx&item=couriers",
@@ -581,10 +581,56 @@ describe("نقد لم يُعدّ", () => {
       const res = await w.call(counter, "GET", `/api/${path}`);
       expect([path, res.json().code]).toEqual([path, "cash_not_counted"]);
     }
-    const yesterday = `reports/position?day=${addDays(TODAY, -1)}`;
-    expect(await status(counter, yesterday)).toBe(200);
+    // بلا يوم تُفتح على آخر يوم يحق له، ويُقال له أي يوم هو
+    const yesterday = addDays(TODAY, -1);
+    expect(await status(counter, `reports/position?day=${yesterday}`)).toBe(200);
+    expect(await read<Position>(counter, "reports/position")).toMatchObject({
+      ...{ day: yesterday, lastDay: yesterday },
+    });
     expect(await status(w.cookies.admin, "reports/position")).toBe(200);
     await countCash(w, w.people.courier, w.cookies.courier);
     expect(await status(counter, "reports/position")).toBe(200);
+  });
+
+  test("المحاسب العام يرى نقد المندوبين قبل عدّه، ولا يعرف من أي شاشة كم في توريد ينتظره", async () => {
+    const general = await w.signIn(await w.addPerson("general_accountant", "company"));
+    const amount = 731_250;
+    await putInBox(w, cashier.id, w.basra.id, amount);
+    await deliverBy(w, w.people.courier, w.cookies.courier, await w.stored(), 50_000);
+    // نقد المندوب يُعدّ في فرعه، فلا يخفي عنه المركز المالي
+    expect(await read<Position>(general, "reports/position")).toMatchObject({
+      ...{ day: TODAY, lastDay: null },
+    });
+    const { id } = await remit(amount);
+    const yesterday = addDays(TODAY, -1);
+    expect(await read<Position>(general, "reports/position")).toMatchObject({
+      ...{ day: yesterday, lastDay: yesterday },
+    });
+    expect(await status(general, `reports/position?day=${TODAY}`)).toBe(409);
+    const box = await boxOf(w.cookies.admin, cashier.phone);
+    for (const path of [
+      "cash-line",
+      "remit-branches",
+      `remit-plan?branchId=${w.basra.id}`,
+      "cash-transfers?open=true",
+      `cash-transfers/${id}`,
+      "boxes",
+      "reports/settlements",
+      `reports/settlements/statement?branchId=${w.basra.id}`,
+      "reports/profits",
+      "overview",
+      "overview/branches",
+      "branch-days",
+      "box-checks",
+    ]) {
+      const res = await w.call(general, "GET", `/api/${path}`);
+      expect([path, res.statusCode]).toEqual([path, 200]);
+      expect([path, res.body.includes(String(amount))]).toEqual([path, false]);
+    }
+    expect(await status(general, `boxes/${box?.id}/statement`)).toBe(409);
+    expect(await status(general, `box-moves?branchId=${w.basra.id}`)).toBe(403);
+    await w.must(general, "POST", `/api/cash-transfers/${id}/receive`, { notes: notesOf(amount) });
+    expect((await read<Position>(general, "reports/position")).day).toBe(TODAY);
+    await countCash(w, w.people.courier, w.cookies.courier);
   });
 });

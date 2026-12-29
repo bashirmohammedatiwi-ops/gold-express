@@ -4,7 +4,8 @@ import { and, asc, eq, notInArray, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../db/client.ts";
 import { branches, roles, users } from "../db/schema/index.ts";
-import { holdersOf } from "./roles.ts";
+import { worksInBranch } from "./covers.ts";
+import { holdersOf, roleHas } from "./roles.ts";
 
 export interface Post {
   /** كما في ESCALATION_LEVELS */
@@ -36,21 +37,16 @@ export async function findOwner(tx: Tx, wanted: Wanted): Promise<Post> {
 
 async function ownerAt(tx: Tx, level: number, wanted: Wanted) {
   const { branchId, permissionAt, always, except, load } = wanted;
-  const place = placeOf(level, branchId);
-  if (!place) return undefined;
+  const permission = permissionAt(level);
+  const works = worksOn(level, branchId, always ? [permission, always] : [permission]);
+  if (!works) return undefined;
   const excluded = except.filter((id) => id !== null);
   const [owner] = await tx
     .select({ id: users.id, fullName: users.fullName })
     .from(users)
     .innerJoin(roles, eq(roles.key, users.role))
     .where(
-      and(
-        users.isActive,
-        place,
-        holdersOf(permissionAt(level)),
-        always && holdersOf(always),
-        excluded.length > 0 ? notInArray(users.id, excluded) : undefined,
-      ),
+      and(users.isActive, works, excluded.length > 0 ? notInArray(users.id, excluded) : undefined),
     )
     // العمل اليومي لأصحابه، والمدير بعدهم
     .orderBy(sql`'cases.decide' = any (${roles.permissions})`, load, asc(users.id))
@@ -58,11 +54,18 @@ async function ownerAt(tx: Tx, level: number, wanted: Wanted) {
   return owner;
 }
 
-function placeOf(level: number, branchId: number | null): SQL | undefined {
-  if (level === TOP_LEVEL) return eq(users.scope, "company");
+/** من يغطي الفرع الآن يستلم ما يستلمه صاحب العمل */
+function worksOn(
+  level: number,
+  branchId: number | null,
+  permissions: [Permission, ...Permission[]],
+): SQL | undefined {
+  const holds = roleHas(users.role, permissions);
+  if (level === TOP_LEVEL) return and(eq(users.scope, "company"), holds);
   if (branchId === null) return undefined;
-  if (level < TOP_LEVEL - 1) return and(eq(users.scope, "branch"), eq(users.branchId, branchId));
+  if (level < TOP_LEVEL - 1) return worksInBranch(branchId, ...permissions);
   return and(
+    holds,
     eq(users.scope, "region"),
     sql`${users.regionId} = (select ${branches.regionId} from ${branches}
       where ${branches.id} = ${branchId})`,
@@ -76,8 +79,10 @@ export const worksAt = (
   [branchId, ...others]: [PgColumn, ...PgColumn[]],
 ): SQL =>
   sql`exists (select 1 from ${users} where ${users.id} = ${ownerId} and ${users.isActive}
-    and ${holdersOf(permission)}
-    and (${users.scope} = 'company'
-      or ${users.branchId} in (${sql.join([branchId, ...others], sql`, `)})
+    and ((${holdersOf(permission)} and (${users.scope} = 'company'
       or ${users.regionId} = (select ${branches.regionId} from ${branches}
-        where ${branches.id} = ${branchId})))`;
+        where ${branches.id} = ${branchId})))
+      or ${sql.join(
+        [branchId, ...others].map((branch) => worksInBranch(branch, permission)),
+        sql` or `,
+      )}))`;

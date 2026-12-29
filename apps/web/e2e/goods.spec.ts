@@ -5,13 +5,17 @@ import { ADMIN, MANAGER, shotAll } from "./helpers.ts";
 const PHOTO = "../../mobile/e2e/photos/box.jpg";
 
 async function saveRules(page: Page, photo: string, phone: string) {
-  await page.goto("/settings/work-rules");
-  await page.getByLabel("صورة البضاعة عند إضافة الشحنة").selectOption({ label: photo });
-  await page.getByLabel("هاتف الزبون الثاني على الملصق").selectOption({ label: phone });
-  await page.getByLabel("هاتف الزبون الثاني على الملصق").scrollIntoViewIfNeeded();
+  await page.goto("/settings/work-rules?group=goods");
+  for (const [rule, words] of [
+    ["صورة البضاعة عند إضافة الشحنة", photo],
+    ["هاتف الزبون الثاني على الملصق", phone],
+  ] as const) {
+    await page.getByRole("button", { name: rule }).click();
+    await page.getByLabel("اختر").selectOption({ label: words });
+    await page.getByRole("button", { name: "احفظ" }).click();
+    await expect(page.getByRole("button", { name: `${rule}: ${words}` })).toContainText("حُفظ");
+  }
   await shotAll(page, "goods-rules");
-  await page.getByRole("button", { name: "حفظ الأرقام" }).click();
-  await expect(page.getByText("حُفظت، وتسري من الآن.")).toBeVisible();
   const view: WorkRulesView = await (await page.request.get("/api/work-rules")).json();
   return view.rules;
 }

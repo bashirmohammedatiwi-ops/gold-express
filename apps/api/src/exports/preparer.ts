@@ -90,7 +90,7 @@ export class Preparer {
     try {
       // السيرفر توقف مرتين أثناءه، فلا يوقفه مرة ثالثة
       if (row.attempts > MAX_ATTEMPTS) throw new AppError(500, "export_failed", UNKNOWN);
-      const actor = await this.#db.asSystem((tx) => loadActor(tx, row.userId));
+      const actor = await this.#db.asSystem((tx) => loadActor(tx, row.userId, row.coverId));
       if (!actor || !isStillHis(row, actor)) throw new AppError(403, "moved", MOVED);
       const definition = this.#exporter.definitionOf(row.name);
       const reader = row.hasPhones ? { ...actor, seesPhones: true as const } : actor;
@@ -151,9 +151,12 @@ export class Preparer {
 const UNKNOWN = "حدث خطأ أثناء التجهيز. اطلبه مرة ثانية";
 const MOVED = "تغيّر حسابك بعد طلبه. اطلبه من جديد";
 
-/** من أُوقف أو نُقل لا يصله ملف من مكانه السابق */
+/** من أُوقف أو نُقل أو انتهت تغطيته لا يصله ملف من مكانه السابق */
 export const isStillHis = (
-  file: Pick<FileRow, "userId" | "branchId" | "regionId">,
+  file: Pick<FileRow, "userId" | "branchId" | "regionId" | "coverId">,
   actor: Actor,
 ): boolean =>
-  file.userId === actor.id && file.branchId === actor.branchId && file.regionId === actor.regionId;
+  file.userId === actor.id &&
+  file.branchId === actor.branchId &&
+  file.regionId === actor.regionId &&
+  file.coverId === (actor.coverId ?? null);

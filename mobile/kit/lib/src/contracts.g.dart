@@ -2807,14 +2807,28 @@ class StaffMeUser {
   final bool isMoving;
 }
 
+class StaffMeCover {
+  const StaffMeCover({required this.id, required this.endsOn});
+  factory StaffMeCover.fromJson(Map<String, dynamic> json) => StaffMeCover(
+    id: (json['id'] as num).toInt(),
+    endsOn: json['endsOn'] as String,
+  );
+  final int id;
+  final String endsOn;
+}
+
 class StaffMe {
-  const StaffMe({required this.stage, required this.user});
+  const StaffMe({required this.stage, required this.user, required this.cover, required this.hasCovers});
   factory StaffMe.fromJson(Map<String, dynamic> json) => StaffMe(
     stage: SignInStage.of(json['stage'] as String),
     user: StaffMeUser.fromJson(json['user'] as Map<String, dynamic>),
+    cover: json['cover'] == null ? null : StaffMeCover.fromJson(json['cover'] as Map<String, dynamic>),
+    hasCovers: json['hasCovers'] as bool,
   );
   final SignInStage stage;
   final StaffMeUser user;
+  final StaffMeCover? cover;
+  final bool hasCovers;
 }
 
 class CourierDayOffer {

@@ -10,6 +10,7 @@ import {
 import { and, eq, ne, or, type SQL, sql } from "drizzle-orm";
 import { branches, tickets, users } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { worksInBranch } from "../../lib/covers.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { inBranches } from "../../lib/scope.ts";
 import type { TicketRow } from "./ticket-file.ts";
@@ -90,16 +91,20 @@ const isRecent = ({ closedAt }: TicketRow): boolean =>
 export const canOwn = ({ branchId, aboutId, isPrivate }: TicketRow) =>
   and(
     users.isActive,
-    holdersOf("tickets.work"),
     aboutId === null ? undefined : ne(users.id, aboutId),
-    branchId === null || isPrivate
-      ? eq(users.scope, "company")
-      : or(
-          eq(users.scope, "company"),
-          eq(users.branchId, branchId),
-          eq(
-            users.regionId,
-            sql`(select ${branches.regionId} from ${branches} where ${branches.id} = ${branchId})`,
+    or(
+      and(eq(users.scope, "company"), holdersOf("tickets.work")),
+      branchId === null || isPrivate
+        ? undefined
+        : or(
+            worksInBranch(branchId, "tickets.work"),
+            and(
+              holdersOf("tickets.work"),
+              eq(
+                users.regionId,
+                sql`(select ${branches.regionId} from ${branches} where ${branches.id} = ${branchId})`,
+              ),
+            ),
           ),
-        ),
+    ),
   );

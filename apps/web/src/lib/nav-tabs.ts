@@ -130,6 +130,7 @@ export const MONEY_TABS: readonly Tab[] = [
 ];
 export const TEAM_TABS: readonly Tab[] = [
   { href: "/users", label: "الموظفون", needsAny: ["users.read"] },
+  { href: "/users/covers", label: "التغطية المؤقتة", needsAny: ["users.read"] },
   { href: "/users/shared-phones", label: "أرقام عند التجار", needsAny: ["system.manage"] },
 ];
 const SEES_PICKUPS: readonly Permission[] = [

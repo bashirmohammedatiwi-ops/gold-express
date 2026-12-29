@@ -11,6 +11,7 @@ import {
   users,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { isCoverLive } from "../../lib/covers.ts";
 import { AppError } from "../../lib/errors.ts";
 
 /** قفل واحد لكل ما يغير يوم المندوب أو ما بعهدته. يُؤخذ بعد قفل الشحنات، لا قبله */
@@ -81,9 +82,13 @@ export async function assertNoOpenCount(tx: Tx, courierId: string, hint: string)
   if (open) throw new AppError(409, "count_open", `كشف العد ${open.id} مفتوح. ${hint}`);
 }
 
-/** من يدخل نقد في صندوقه الآن. إذا نُقل في هذه اللحظة ينتظر أحدهما الآخر، ثم يُرفض الثاني */
-export async function holdDesk(tx: Tx, { id, role, branchId }: Actor): Promise<void> {
+/** من يدخل نقد في صندوقه الآن. إذا نُقل أو أُنهيت تغطيته في هذه اللحظة ينتظر أحدهما الآخر، ثم يُرفض الثاني */
+export async function holdDesk(tx: Tx, { id, role, branchId, coverId }: Actor): Promise<void> {
   await holdCourier(tx, id);
+  if (coverId !== undefined) {
+    if (await isCoverLive(tx, coverId)) return;
+    throw new AppError(409, "moved", "انتهت تغطيتك لهذا الفرع. ارجع إلى عملك");
+  }
   const [same] = await tx
     .select({ id: users.id })
     .from(users)

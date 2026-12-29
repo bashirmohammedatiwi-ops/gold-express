@@ -121,8 +121,12 @@ export type PositionItem = keyof typeof POSITION_ITEMS;
 export const POSITION_ITEM_CODES = Object.keys(POSITION_ITEMS) as [PositionItem, ...PositionItem[]];
 
 export const positionQuery = z.object({ day: dayText.prefault("today") });
+/** بلا يوم: آخر يوم يحق له أن يراه */
+export const positionDayQuery = z.object({ day: dayText.optional() });
 export const positionSchema = z.object({
   day: z.string(),
+  /** ما بعده فيه نقد سيعدّه من يسأل. null إذا كان يرى كل يوم */
+  lastDay: z.string().nullable(),
   items: z.array(
     z.object({ item: z.enum(POSITION_ITEM_CODES), amount: money, count: z.number().int() }),
   ),

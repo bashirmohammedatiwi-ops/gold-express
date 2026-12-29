@@ -1,6 +1,6 @@
 "use client";
 
-import type { FilterValues, SavedSearch, ShipmentColumn } from "@dahab/shared";
+import { type FilterValues, onlyReads, type SavedSearch, type ShipmentColumn } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Bookmark, BookmarkMinus, BookmarkPlus } from "lucide-react";
 import { useState } from "react";
@@ -14,7 +14,7 @@ import {
   Toggle,
 } from "@/components/ui";
 import { api } from "@/lib/api";
-import { savedSearchesQuery, useSave } from "@/lib/queries";
+import { savedSearchesQuery, useMe, useSave } from "@/lib/queries";
 import { isSameSearch } from "./list-filters";
 
 /** ما يُسأل عنه كل يوم في كل فرع */
@@ -72,10 +72,12 @@ export function SearchTabs({
 
 /** احفظ ما أمامك، أو احذفه إذا كان محفوظاً */
 export function SaveSearch({ filters, columns }: Search) {
+  const reads = onlyReads(useMe());
   const [open, setOpen] = useState(false);
   const saved = useQuery(savedSearchesQuery).data ?? [];
   const mine = saved.find((search) => isOpen(search, filters, columns));
   const remove = useSave((id: number) => api(`/saved-searches/${id}`, { method: "DELETE" }));
+  if (reads) return null;
   if (mine) {
     return (
       <Button variant="quiet" busy={remove.isPending} onClick={() => remove.mutate(mine.id)}>

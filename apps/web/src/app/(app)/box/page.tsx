@@ -66,7 +66,9 @@ export default function BoxPage() {
         <PanelTitle>الجرد السابق</PanelTitle>
         {list}
       </Panel>
-      {branchId !== null && can(me, "money.read") && <BoxMoves branchId={branchId} />}
+      {branchId !== null && can(me, "money.read") && !can(me, "cash.receive") && (
+        <BoxMoves branchId={branchId} />
+      )}
     </Page>
   );
 }

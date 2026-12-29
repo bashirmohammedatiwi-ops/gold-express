@@ -173,6 +173,8 @@ export const shipmentEventSchema = z.object({
   status: z.enum(STATUSES),
   actorName: z.string().nullable(),
   branchName: z.string().nullable(),
+  /** فعله من يغطي هذا الفرع، وعمله في غيره */
+  isCover: z.boolean(),
   reason: z.enum(FAILURE_REASON_CODES).nullable(),
   note: z.string().nullable(),
   /** أين كان المندوب، لما سجله من هاتفه */

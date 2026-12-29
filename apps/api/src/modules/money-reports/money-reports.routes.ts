@@ -7,7 +7,7 @@ import {
   idParam,
   positionAccountsQuery,
   positionAccountsSchema,
-  positionQuery,
+  positionDayQuery,
   positionSchema,
   profitLinesQuery,
   profitLinesSchema,
@@ -52,7 +52,7 @@ export const moneyReportsModule: Module = {
       "/api/reports/position",
       {
         onRequest: allow(...REPORTS.position.permissions),
-        schema: { querystring: positionQuery, response: { 200: positionSchema } },
+        schema: { querystring: positionDayQuery, response: { 200: positionSchema } },
       },
       async (request) => positionOf(db, actorOf(request), request.query.day),
     );

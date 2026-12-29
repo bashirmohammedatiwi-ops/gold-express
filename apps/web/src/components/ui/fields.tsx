@@ -153,6 +153,7 @@ export function FilterSelect({
 function DayInput({
   className,
   onChange,
+  placeholder = "اختر اليوم",
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
   const input = useRef<HTMLInputElement>(null);
@@ -184,7 +185,7 @@ function DayInput({
         aria-hidden
         className="pointer-events-none absolute inset-0.5 flex items-center justify-between rounded-control bg-panel px-3 peer-focus:hidden over-blue:bg-brand-deep"
       >
-        {day ? dayWithYear(day) : <span className="text-muted">اختر اليوم</span>}
+        {day ? dayWithYear(day) : <span className="text-muted">{placeholder}</span>}
         <CalendarDays className="size-4.5" />
       </span>
     </span>
@@ -218,7 +219,7 @@ export const FilterDate = ({
   ...props
 }: { label: string; value: string } & InputHTMLAttributes<HTMLInputElement>) => (
   <div className="max-sm:min-w-36 max-sm:flex-1 sm:w-44">
-    <DayInput {...props} aria-label={label} className="border-control-line" />
+    <DayInput placeholder={label} {...props} aria-label={label} className="border-control-line" />
   </div>
 );
 

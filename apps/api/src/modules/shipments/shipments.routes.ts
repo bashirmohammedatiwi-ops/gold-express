@@ -123,7 +123,8 @@ export const shipmentsModule: Module = {
           response: { 200: shipmentSchema },
         },
       },
-      async (request) => writer.update(actorOf(request), request.params.number, request.body),
+      async (request) =>
+        writer.update(actorOf(request), request.params.number, request.body, metaOf(request)),
     );
     app.post(
       "/api/shipments/:number/operations",

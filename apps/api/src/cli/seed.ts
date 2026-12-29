@@ -91,4 +91,4 @@ await owner.end();
 await db.close();
 // كلمة سر التدريب لا تُطبع: الإعادة الليلية تكتب في سجل باقٍ
 const password = isDevelopment ? PASSWORD : "TRAINING_PASSWORD";
-console.log(`demo accounts 07700000001 to 07700000011, password: ${password}`);
+console.log(`demo accounts 07700000001 to 07700000015, password: ${password}`);

@@ -1,7 +1,7 @@
 import { LATE_HOURS } from "@dahab/shared";
 import { and, eq, getTableName, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import type { Tx } from "../db/client.ts";
+import { elevated, type Tx } from "../db/client.ts";
 import {
   auditLog,
   branches,
@@ -109,12 +109,19 @@ export const branchNameOf = <C extends PgColumn>(column: C) =>
 export const branchCodeOf = (column: PgColumn) =>
   sql<string | null>`(select d.code from branch_directory d where d.id = ${qualified(column)})`;
 
-/** فرع يختاره المستخدم وجهة، ولو كان خارج نطاقه. null إذا لم يوجد أو توقف */
+/**
+ * فرع يختاره المستخدم وجهة، ولو كان خارج نطاقه. null إذا لم يوجد أو توقف.
+ * يبقى مقفولاً حتى تنتهي المعاملة: من يغلقه ينتظرها ثم يعدّ ما دخله، ومن سبقه الإغلاق يُرفض.
+ */
 export async function openBranchName(tx: Tx, id: number): Promise<string | null> {
-  const { rows } = await tx.execute<{ name: string }>(
-    sql`select name from branch_directory where id = ${id} and is_active`,
+  const [branch] = await elevated(tx, () =>
+    tx
+      .select({ name: branches.name })
+      .from(branches)
+      .where(and(eq(branches.id, id), branches.isActive))
+      .for("key share"),
   );
-  return rows[0]?.name ?? null;
+  return branch?.name ?? null;
 }
 
 /** اسم العمود مع جدوله دائماً، لأن الاستعلام الفرعي قد يحمل عموداً بالاسم نفسه */

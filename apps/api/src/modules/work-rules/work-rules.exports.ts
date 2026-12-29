@@ -6,6 +6,8 @@ import {
   WEEKDAYS,
   WORK_RULE_CODES,
   WORK_RULES,
+  type WorkRule,
+  type WorkRulesView,
   workRulesQuery,
 } from "@dahab/shared";
 import { type Column, facts, sheet } from "../../exports/document.ts";
@@ -20,6 +22,16 @@ const HOLIDAYS: Column<Holiday>[] = [
   { label: "لمن", value: (h) => (h.forCompany ? "الشركة كلها" : "هذا الفرع") },
 ];
 
+const numbersOf = ({ rules, defaults, own, changes }: WorkRulesView): Column<WorkRule>[] => [
+  { label: "الرقم", value: (code) => WORK_RULES[code].label },
+  { label: "القيمة", value: (code) => ruleShown(code, rules[code]) },
+  { label: "الوحدة", value: (code) => WORK_RULES[code].unit },
+  { label: "محدد هنا", value: (code) => (own.rules[code] === undefined ? "لا" : "نعم") },
+  { label: "بلا تحديد يكون", value: (code) => ruleShown(code, defaults[code]) },
+  { label: "آخر من غيّره", value: (code) => changes[code]?.by ?? "" },
+  { label: "متى", value: (code) => changes[code]?.at ?? null, kind: "moment" },
+];
+
 export function workRulesExports(app: App, exporter: Exporter, rules: WorkRulesService): void {
   exporter.route(app, {
     name: "work-rules",
@@ -31,11 +43,8 @@ export function workRulesExports(app: App, exporter: Exporter, rules: WorkRulesS
       return {
         title: "أرقام عمل الفروع",
         sheets: [
-          facts("الأرقام", [
-            ...WORK_RULE_CODES.map((code): [string, string | number] => {
-              const { label, unit } = WORK_RULES[code];
-              return [unit ? `${label} (${unit})` : label, ruleShown(code, view.rules[code])];
-            }),
+          sheet("الأرقام", numbersOf(view), WORK_RULE_CODES),
+          facts("أيام العمل", [
             ["العطلة الأسبوعية", view.daysOff.map((day) => WEEKDAYS[day]).join("، ") || "لا توجد"],
           ]),
           sheet("العطل القادمة", HOLIDAYS, view.holidays),
