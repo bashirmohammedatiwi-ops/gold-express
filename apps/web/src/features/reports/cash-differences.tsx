@@ -3,7 +3,7 @@
 import { type ClosingRow, differencesList } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ListState, LoadMore, Panel, PanelTitle, Table } from "@/components/ui";
-import { formatDate, formatMoney } from "@/lib/format";
+import { dayText, formatMoney } from "@/lib/format";
 import { listQuery } from "@/lib/work-queries";
 
 /** إقفالات نقده التي بقي فيها فرق بعد العدّ. ما لم يُعدّ بعد ليس فيها */
@@ -25,7 +25,7 @@ export function CashDifferences({
         <Table head={["يوم العدّ", "الفرع", "عدّه", "الفرق"]}>
           {rows.map(({ id, closedAt, branchName, cashierName, difference }) => (
             <tr key={id}>
-              <td className="font-semibold">{formatDate(closedAt)}</td>
+              <td className="font-semibold">{dayText(closedAt)}</td>
               <td>{branchName}</td>
               <td>{cashierName}</td>
               <td className="tabular-nums">

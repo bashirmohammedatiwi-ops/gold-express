@@ -52,12 +52,7 @@ export default function RemitPage() {
           <FlagsPanel branchId={branchId} />
         </>
       )}
-      <TransferList
-        title="لم يصل بعد"
-        filters={{ ...inBranch, open: "true" }}
-        emptyText="لا نقد في الطريق."
-        hidden={opened}
-      />
+      <TransferList title="لم يصل بعد" filters={{ ...inBranch, open: "true" }} hidden={opened} />
       <TransferList
         title="وصل"
         filters={{ ...inBranch, open: "false" }}

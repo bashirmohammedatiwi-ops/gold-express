@@ -208,7 +208,8 @@ function columnsOf(
                 ...{ from: filters.from, to: filters.to, by: "branch" },
                 branchId: row.id === null ? "" : String(row.id),
               })}`}
-              className={clsx(textLink, "block text-xs font-normal")}
+              // سطر صغير تحت الاسم، ومكان إصبع حوله
+              className={clsx(textLink, "block text-xs font-normal max-md:-mb-2 max-md:py-2.5")}
             >
               كلفة رحلاته {formatNumber(row.tripCost)}
             </Link>

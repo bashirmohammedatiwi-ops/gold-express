@@ -1,4 +1,11 @@
-import { formatDateTime, formatNumber, isoDayOf, LOCALE, TIME_ZONE } from "@dahab/shared";
+import {
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  isoDayOf,
+  LOCALE,
+  TIME_ZONE,
+} from "@dahab/shared";
 
 export {
   formatDate,
@@ -34,14 +41,23 @@ export const amountText = (amount: number | null): string =>
 export const isoDate = (daysFromNow = 0): string =>
   isoDayOf(new Date(Date.now() + daysFromNow * 86_400_000));
 
-/** «اليوم 9:15» أو «أمس 6:05» أو «غداً 1:40»، وغيرها بالتاريخ */
+const thisYearMoment = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "long",
+  hour: "numeric",
+  minute: "2-digit",
+});
+const isThisYear = (on: string): boolean => on.slice(0, 4) === isoDate().slice(0, 4);
+
+/** «اليوم 9:15» أو «أمس 6:05» أو «غداً 1:40»، وغيرها بالتاريخ. السنة لغير هذه السنة وحدها */
 export function formatMoment(iso: string): string {
   const moment = new Date(iso);
   const on = isoDayOf(moment);
   if (on === isoDate()) return `اليوم ${time.format(moment)}`;
   if (on === isoDate(-1)) return `أمس ${time.format(moment)}`;
   if (on === isoDate(1)) return `غداً ${time.format(moment)}`;
-  return formatDateTime(iso);
+  return isThisYear(on) ? thisYearMoment.format(moment) : formatDateTime(iso);
 }
 
 const dayAndMonth = new Intl.DateTimeFormat(LOCALE, {
@@ -54,6 +70,9 @@ const monthAndYear = new Intl.DateTimeFormat(LOCALE, {
   month: "long",
   year: "numeric",
 });
+/** «29 كانون الأول»، ولو كان اليوم. لزر أو عنوان يسمّي يوماً بعينه */
+export const calendarDay = (on: string): string => dayAndMonth.format(new Date(on));
+
 /** «كانون الثاني 2026». لأول يوم في الشهر */
 export const formatMonth = (firstDay: string): string => monthAndYear.format(new Date(firstDay));
 
@@ -62,7 +81,13 @@ export function namedDay(on: string): string {
   if (on === isoDate()) return "اليوم";
   if (on === isoDate(-1)) return "أمس";
   if (on === isoDate(1)) return "غداً";
-  return dayAndMonth.format(new Date(on));
+  return calendarDay(on);
+}
+
+/** يوم في قائمة أو حقل، من تاريخ أو من وقت: كما في namedDay، ومعه السنة إذا لم تكن هذه السنة */
+export function dayText(at: string): string {
+  const on = at.includes("T") ? isoDayOf(new Date(at)) : at;
+  return isThisYear(on) ? namedDay(on) : formatDate(on);
 }
 
 /** «أمس»، أو «يوم 25 كانون الأول». لجملة عن يوم مضى */

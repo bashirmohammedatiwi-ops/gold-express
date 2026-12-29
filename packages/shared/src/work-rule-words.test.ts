@@ -23,7 +23,8 @@ test("لكل رقم وحدة تُكتب بجانبه، أو كلمات يختا�
 
 test("تُقرأ القيمة كما تُقال", () => {
   expect(ruleValue("payoutLimit", 2_000_000)).toBe("2,000,000 د.ع");
-  expect(ruleValue("opensAt", 9)).toBe("9:00");
+  expect(ruleValue("opensAt", 9)).toBe("9:00 ص");
+  expect(ruleValue("closesAt", 21)).toBe("9:00 م");
   expect(ruleValue("keepDays", 1)).toBe("يوم واحد");
   expect(ruleValue("keepDays", 2)).toBe("يومين");
   expect(ruleValue("maxVisits", 3)).toBe("3 زيارات");

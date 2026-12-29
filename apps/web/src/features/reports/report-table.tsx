@@ -16,7 +16,13 @@ export function Count({
   isAlert?: boolean;
 }) {
   const text = formatNumber(value);
-  if (value === 0) return <span className="text-muted tabular-nums">0</span>;
+  if (value === 0) {
+    return (
+      <span data-none className="text-muted tabular-nums">
+        0
+      </span>
+    );
+  }
   const look = clsx("tabular-nums", isAlert && "text-bad!");
   if (!href) return <span className={look}>{text}</span>;
   return (
@@ -28,7 +34,7 @@ export function Count({
 
 /** نسبة ومعها طولها، فتُقارن الصفوف بنظرة. الشرطة لما لم ينته فيه شيء بعد */
 export const ShareBar = ({ value }: { value: number | null }) => (
-  <span className="inline-grid min-w-20 gap-1 tabular-nums">
+  <span data-none={value === null || undefined} className="inline-grid min-w-20 gap-1 tabular-nums">
     {formatShare(value)}
     {value !== null && (
       <span aria-hidden className="h-1 rounded-pill bg-sand">
@@ -48,7 +54,13 @@ export function Median({
   sample: number;
   unit: "hour" | "minute";
 }) {
-  if (value === null) return <span className="text-muted">-</span>;
+  if (value === null) {
+    return (
+      <span data-none className="text-muted">
+        -
+      </span>
+    );
+  }
   return (
     <span className="tabular-nums">
       {formatSpan(unit === "hour" ? value * 60 : value)}
@@ -76,7 +88,11 @@ export function ReportTable<Row>({
 }) {
   const cells = (row: Row, isTotal = false) =>
     columns.map(({ label, cell }, index) => (
-      <td key={label} className={clsx(index === 0 && "min-w-36 font-semibold")}>
+      <td
+        key={label}
+        // على الهاتف لا يُقرأ عمود كامل، فالصفر سطر لا يقول شيئاً
+        className={clsx("max-md:has-[[data-none]]:hidden", index === 0 && "min-w-36 font-semibold")}
+      >
         {isTotal && index === 0 ? "المجموع" : cell(row)}
       </td>
     ));

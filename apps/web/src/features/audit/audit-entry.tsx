@@ -7,7 +7,7 @@ import {
 } from "@dahab/shared";
 import Link from "next/link";
 import { textLink } from "@/components/ui";
-import { formatDateTime } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
 
 /** من فعل، وماذا، وعلى من. وتحته كل ما تغيّر: من ماذا إلى ماذا */
 export function AuditRow({ entry }: { entry: AuditEntry }) {
@@ -46,7 +46,7 @@ export function AuditRow({ entry }: { entry: AuditEntry }) {
         )}
       </div>
       <p className="text-xs text-muted sm:text-end">
-        <time dateTime={entry.at}>{formatDateTime(entry.at)}</time>
+        <time dateTime={entry.at}>{formatMoment(entry.at)}</time>
         <span className="block">
           {branchName}
           {branchName && ip && "، "}

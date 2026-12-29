@@ -142,8 +142,17 @@ export function hourSaid(hour: number): string {
   return `من ${on12(hour)} إلى ${on12(hour + 1)} ${hour < 12 ? "صباحاً" : "مساءً"}`;
 }
 
-/** «يوم 5 كانون الثاني 2026»، أو «من 1 كانون الثاني 2026 إلى 5 كانون الثاني 2026» */
+/** «يوم 5 كانون الثاني 2026»، أو «من 1 إلى 5 كانون الثاني 2026». الشهر والسنة مرة واحدة إذا لم يختلفا */
 export function periodSaid(from: string, to: string): string {
-  const [first, last] = [dayOfText(from), dayOfText(to)].map(formatDate);
-  return first === last ? `يوم ${first}` : `من ${first} إلى ${last}`;
+  const [first, last] = [dayOfText(from), dayOfText(to)];
+  const [start, end] = [formatDate(first), formatDate(last)];
+  if (first === last) return `يوم ${start}`;
+  const isOneMonth = first.slice(0, 7) === last.slice(0, 7);
+  const isOneYear = first.slice(0, 4) === last.slice(0, 4);
+  const short = isOneMonth
+    ? start.slice(0, start.indexOf(" "))
+    : isOneYear
+      ? start.slice(0, start.lastIndexOf(" "))
+      : start;
+  return `من ${short} إلى ${end}`;
 }

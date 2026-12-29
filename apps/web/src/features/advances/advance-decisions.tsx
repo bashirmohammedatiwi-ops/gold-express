@@ -3,6 +3,7 @@
 import { ADVANCE_ACTIONS, type Advance, type AdvanceAction } from "@dahab/shared";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui";
+import { formatNumber } from "@/lib/format";
 import { AdvanceStepDialog } from "./advance-step-dialog";
 
 /** ما ينتظره العمل الآن. التسديد يأتي وحده من الشحنات، فليس أول ما يُطلب */
@@ -26,7 +27,9 @@ export function useAdvanceDecisions(item: Advance): Decisions {
       variant={PRESSING.includes(action) ? "gold" : "secondary"}
       onClick={() => setAsked(action)}
     >
-      {ADVANCE_ACTIONS[action]}
+      {action === "approve"
+        ? `${ADVANCE_ACTIONS.approve} على ${formatNumber(item.amount)}`
+        : ADVANCE_ACTIONS[action]}
     </Button>
   );
   const usual = item.actions.filter((action) => action !== RARE);

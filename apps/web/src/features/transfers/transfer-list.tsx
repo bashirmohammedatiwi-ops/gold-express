@@ -55,7 +55,8 @@ export function TransferList({
 }: {
   title: string;
   filters: Record<string, string | number>;
-  emptyText: string;
+  /** بدونه لا تظهر البطاقة حتى يكون فيها شيء */
+  emptyText?: string;
   /** المفتوح في أعلى الشاشة لا يتكرر في القائمة */
   hidden?: number[];
 }) {
@@ -63,6 +64,7 @@ export function TransferList({
   const transfers = (query.data?.pages.flatMap((page) => page.items) ?? []).filter(
     ({ id }) => !hidden.includes(id),
   );
+  if (emptyText === undefined && transfers.length === 0 && !query.error) return null;
   return (
     <Panel>
       <PanelTitle>{title}</PanelTitle>
@@ -88,7 +90,7 @@ export function TransferList({
           );
         })}
       </Rows>
-      <ListState query={query} empty={transfers.length === 0} emptyText={emptyText} />
+      <ListState query={query} empty={transfers.length === 0} emptyText={emptyText ?? ""} />
       <LoadMore query={query} />
     </Panel>
   );

@@ -17,7 +17,7 @@ import { Count, Pager, type ReportColumn, ReportTable } from "@/features/reports
 import { useReport } from "@/features/reports/use-report";
 import { listHref } from "@/features/shipments/list-filters";
 import { queryString } from "@/lib/api";
-import { formatDate, formatNumber } from "@/lib/format";
+import { dayText, formatNumber } from "@/lib/format";
 import { merchantsReportQuery } from "@/lib/report-queries";
 
 const COLUMNS: ReportColumn<MerchantsRow>[] = [
@@ -32,7 +32,7 @@ const COLUMNS: ReportColumn<MerchantsRow>[] = [
       </>
     ),
   },
-  { label: "آخر شحنة", cell: ({ lastDay }) => (lastDay ? formatDate(lastDay) : "لا شحنة له") },
+  { label: "آخر شحنة", cell: ({ lastDay }) => (lastDay ? dayText(lastDay) : "لا شحنة له") },
   { label: "منذ كم يوم", cell: ({ days }) => formatNumber(days) },
   {
     label: "كان يرسل في الشهر",

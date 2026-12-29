@@ -4,7 +4,7 @@ import { CHANGE_VIEWS, type ChangeView } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
-import { ListState, LoadMore, Panel, Toggle } from "@/components/ui";
+import { ListState, LoadMore, Panel, Strip, Toggle } from "@/components/ui";
 import { useFilters } from "@/lib/filters";
 import { worksInStore } from "@/lib/nav";
 import { useMe } from "@/lib/queries";
@@ -38,11 +38,13 @@ export function ChangeListPage() {
       download={{ name: "changes", filters: { view, branchId } }}
     >
       <div className="flex flex-wrap gap-2.5">
-        {VIEWS.map((code) => (
-          <Toggle key={code} pressed={code === view} onChange={() => setFilters({ view: code })}>
-            {CHANGE_VIEWS[code]}
-          </Toggle>
-        ))}
+        <Strip>
+          {VIEWS.map((code) => (
+            <Toggle key={code} pressed={code === view} onChange={() => setFilters({ view: code })}>
+              {CHANGE_VIEWS[code]}
+            </Toggle>
+          ))}
+        </Strip>
         <BranchFilter value={branchId} onChange={(id) => setFilters({ branchId: id })} />
       </div>
       <Panel className="max-w-4xl">

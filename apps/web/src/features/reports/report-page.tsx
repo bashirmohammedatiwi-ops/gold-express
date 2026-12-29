@@ -5,6 +5,7 @@ import { CalendarDays } from "lucide-react";
 import type { ReactNode } from "react";
 import { Page } from "@/components/page";
 import { type Figure, Headline } from "@/components/ui";
+import { useMe } from "@/lib/queries";
 import { PeriodPicker, PlacePicker } from "./report-filters";
 import { type Placed, usePlaceName } from "./use-report";
 
@@ -46,11 +47,13 @@ export function ReportPage({
   file?: string;
   children: ReactNode;
 }) {
+  const me = useMe();
   const place = usePlaceName(filters);
   return (
     <Page
       title={REPORTS[name].label}
-      description={hasPlace ? place : "الشركة كلها"}
+      // من يختار المكان يقرؤه في الاختيار نفسه
+      description={hasPlace ? me.scope !== "company" && place : "الشركة كلها"}
       back={{ href: "/reports", label: "كل التقارير" }}
       download={{ name: file, filters }}
       header={headline && <Headline {...headline} />}
@@ -60,7 +63,8 @@ export function ReportPage({
         {hasPlace && <PlacePicker {...filters} onChange={onChange} />}
         {choices}
       </div>
-      <p className="flex items-start gap-2 text-muted">
+      {/* على الشاشة العريضة سطر واحد، وعلى الهاتف خمسة تدفع الأرقام إلى أسفل، فمكانه بعدها */}
+      <p className="flex items-start gap-2 text-muted max-md:order-last">
         <CalendarDays aria-hidden className="mt-1 size-4 shrink-0" />
         <span>{countedBy}</span>
       </p>

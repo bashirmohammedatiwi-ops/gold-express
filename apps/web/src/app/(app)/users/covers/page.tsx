@@ -22,7 +22,6 @@ export default function CoversPage() {
   return (
     <Page
       title="التغطية المؤقتة"
-      description="موظف يعمل بدور آخر في فرع آخر، من يوم إلى يوم، ثم تنتهي وحدها."
       download={{ name: "covers", filters }}
       actions={
         canGive && (

@@ -80,7 +80,6 @@ export function BranchClose({ branchId }: { branchId: number }) {
   return (
     <Page
       title={`إغلاق ${branch?.name ?? "الفرع"}`}
-      description="لا يُغلق فرع وفيه نقد أو شحنة أو عمل لم ينتهِ، فبعد إغلاقه لا يبقى فيه من يكمله."
       back={{ href: `/branches/${branchId}`, label: "رجوع إلى الفرع" }}
       download={{ name: "branch-closing", filters: { branchId } }}
       header={data && <ClosingHeadline data={data} branchId={branchId} />}

@@ -1,6 +1,6 @@
 "use client";
 
-import { CASH_STOPS, type CashStop } from "@dahab/shared";
+import { CASH_STOPS, type CashStop, can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
@@ -9,6 +9,7 @@ import { CashLine, CashTotal } from "@/features/cash/cash-line";
 import { useFilters } from "@/lib/filters";
 import { amountText, formatMoment, formatNumber } from "@/lib/format";
 import { cashLineQuery } from "@/lib/money-queries";
+import { useMe } from "@/lib/queries";
 
 /** أين كل دينار الآن، ومن يحمله ومنذ متى */
 export default function MoneyPage() {
@@ -43,6 +44,9 @@ export default function MoneyPage() {
 }
 
 function Holders({ stop: { code, count, holders } }: { stop: CashStop }) {
+  // يوم المندوب يقول من أين جاء ما عليه
+  const me = useMe();
+  const opens = can(me, "branches.read") && code === "couriers";
   if (holders.length === 0) return null;
   return (
     <Panel>
@@ -61,8 +65,9 @@ function Holders({ stop: { code, count, holders } }: { stop: CashStop }) {
         {holders.map(({ userId, name, branchName, amount, since }) => (
           <Row
             key={userId}
+            href={opens ? `/couriers/${userId}` : undefined}
             title={name}
-            detail={[branchName, since && `أقدمه ${formatMoment(since)}`]
+            detail={[me.scope !== "branch" && branchName, since && `أقدمه ${formatMoment(since)}`]
               .filter(Boolean)
               .join("، ")}
             aside={<b className="tabular-nums">{amountText(amount)}</b>}

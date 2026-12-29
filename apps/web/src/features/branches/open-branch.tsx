@@ -167,9 +167,7 @@ export function OpenBranch() {
               </SelectField>
             </Panel>
           )}
-          <Panel className="p-5">
-            <FormActions save={save} label="فتح الفرع" onCancel={() => router.push("/branches")} />
-          </Panel>
+          <FormActions save={save} label="فتح الفرع" onCancel={() => router.push("/branches")} />
         </form>
         <Needs
           typed={typed}

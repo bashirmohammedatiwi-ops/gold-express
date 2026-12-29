@@ -34,7 +34,7 @@ export default function WorkRulesPage() {
   }
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[1.7fr_1fr]">
-      <a href={`#${DAYS}`} className={`${textLink} xl:hidden`}>
+      <a href={`#${DAYS}`} className={`${textLink} min-h-11 content-center xl:hidden`}>
         أيام العطل، تحت الأرقام
       </a>
       <RuleList

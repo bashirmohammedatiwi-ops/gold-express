@@ -19,11 +19,7 @@ export default function OfficialFeesPage() {
   const months = query.data?.months ?? [];
   const chosen = months.find(({ month }) => month === picked) ?? months[0];
   return (
-    <Page
-      title="الرسوم الرسمية"
-      description="ما يبقى لنا من أجور التسليم بعدها، على الشركة كلها"
-      download={{ name: "official-fees" }}
-    >
+    <Page title="الرسوم الرسمية" download={{ name: "official-fees" }}>
       {query.data && chosen ? (
         <WorkColumns
           current={formatMonth(chosen.month)}
@@ -33,7 +29,7 @@ export default function OfficialFeesPage() {
                 {months.map((month) => (
                   <Pick
                     key={month.month}
-                    tone="none"
+                    tone="brand"
                     title={formatMonth(month.month)}
                     aside={formatMoney(officialFeeTotals(month).owed)}
                     chosen={month === chosen}

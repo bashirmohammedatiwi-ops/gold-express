@@ -78,7 +78,7 @@ export default function PositionPage() {
               صندوقك، ولا يظهر لك كم هو قبل العدّ.
             </Notice>
           )}
-          <Balanced position={data} />
+          {data.difference !== 0 && <Unbalanced difference={data.difference} />}
           <div className="grid items-start gap-4.5 lg:grid-cols-2">
             <Side side="ours" position={data} hrefOf={hrefOf} />
             <div className="grid gap-4.5">
@@ -86,6 +86,12 @@ export default function PositionPage() {
               <Side side="company" position={data} hrefOf={hrefOf} />
             </div>
           </div>
+          {data.difference === 0 && (
+            <p className="flex items-start gap-2 text-good">
+              <CircleCheck aria-hidden className="mt-1 size-4 shrink-0" />
+              الطرفان متساويان: ما عندنا ولنا يساوي ما علينا مع ما بقي للشركة.
+            </p>
+          )}
         </>
       ) : (
         <Panel>
@@ -98,21 +104,7 @@ export default function PositionPage() {
 }
 
 /** الدفتر متوازن دائماً. إذا لم يتساوَ الطرفان فالخلل فيه لا في هذا التقرير */
-function Balanced({ position: { totals, difference } }: { position: Position }) {
-  if (difference === 0) {
-    return (
-      <Notice tone="good">
-        <span className="flex items-start gap-2">
-          <CircleCheck aria-hidden className="mt-1 size-4.5 shrink-0" />
-          <span>
-            الطرفان متساويان: <b className="tabular-nums">{formatNumber(totals.ours)}</b> عندنا
-            ولنا، تساوي <b className="tabular-nums">{formatNumber(totals.owed)}</b> علينا مع{" "}
-            <b className="tabular-nums">{formatNumber(totals.company)}</b> للشركة.
-          </span>
-        </span>
-      </Notice>
-    );
-  }
+function Unbalanced({ difference }: Pick<Position, "difference">) {
   return (
     <Notice tone="bad">
       <span className="flex items-start gap-2">

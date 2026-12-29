@@ -8,6 +8,7 @@ import {
   DESK_STATE_LABELS,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
 import {
@@ -19,10 +20,11 @@ import {
   Panel,
   Row,
   Rows,
+  textLink,
   WorkPanel,
 } from "@/components/ui";
-import { api } from "@/lib/api";
-import { formatDate, formatMoment } from "@/lib/format";
+import { api, queryString } from "@/lib/api";
+import { calendarDay, formatMoment } from "@/lib/format";
 import { branchDayQuery } from "@/lib/money-queries";
 import { useMe, useSave } from "@/lib/queries";
 import { AbsentBoxDialog } from "./absent-box";
@@ -56,7 +58,7 @@ export function DayClose({ branchId }: { branchId: number }) {
   if (day.closedAt) {
     return (
       <WorkPanel>
-        <b className="text-lg">انتهى يوم {formatDate(day.day)}</b>
+        <b className="text-lg">انتهى يوم {calendarDay(day.day)}</b>
         <p className="text-muted">{formatMoment(day.closedAt)}. ما يتحرك بعده يدخل في الغد.</p>
       </WorkPanel>
     );
@@ -67,6 +69,8 @@ export function DayClose({ branchId }: { branchId: number }) {
     day.boxes.every(({ state }) => state === "checked");
   return (
     <WorkPanel
+      // زر لا يعمل بعد لا يغطي القائمة على الهاتف
+      readFirst={!day.canClose}
       actions={
         mayClose && (
           <Button
@@ -76,7 +80,7 @@ export function DayClose({ branchId }: { branchId: number }) {
             busy={close.isPending}
             onClick={() => close.mutate(undefined)}
           >
-            أنهِ يوم {formatDate(day.day)}
+            أنهِ يوم {calendarDay(day.day)}
           </Button>
         )
       }
@@ -88,7 +92,18 @@ export function DayClose({ branchId }: { branchId: number }) {
             <Row
               key={courier.courierId}
               mark={<Dot tone={courier.absentCaseId === null ? "warn" : "bad"} />}
-              title={courier.courierName}
+              title={
+                courier.absentCaseId === null ? (
+                  <Link
+                    href={`/cash${queryString({ courierId: courier.courierId, branchId: String(branchId) })}`}
+                    className={textLink}
+                  >
+                    {courier.courierName}
+                  </Link>
+                ) : (
+                  courier.courierName
+                )
+              }
               detail={
                 courier.absentCaseId === null
                   ? `نقد مندوب: ${DESK_STATE_LABELS[courier.state]}`

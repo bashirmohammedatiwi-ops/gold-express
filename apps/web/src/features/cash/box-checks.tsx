@@ -5,9 +5,11 @@ import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
 import { Button, Dot, Row, Rows } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
+import { useMe } from "@/lib/queries";
 
 /** ما جُرد، الأحدث أولاً. الملغى يبقى مكتوباً ومعه من ألغاه ولماذا */
 export function BoxChecks({ checks }: { checks: BoxCheck[] }) {
+  const me = useMe();
   const [undoing, setUndoing] = useState<BoxCheck>();
   return (
     <>
@@ -16,10 +18,11 @@ export function BoxChecks({ checks }: { checks: BoxCheck[] }) {
           <Row
             key={check.id}
             mark={<Dot tone={check.undone ? "none" : check.difference === 0 ? "good" : "bad"} />}
-            title={`${check.ownerName}، ${check.branchName ?? "الإدارة العامة"}`}
+            title={formatMoment(check.checkedAt)}
             detail={
               <>
-                {formatMoment(check.checkedAt)}
+                {check.ownerName}
+                {me.scope !== "branch" && `، ${check.branchName ?? "الإدارة العامة"}`}
                 {check.note && `. ${check.note}`}
                 {check.undone && (
                   <span className="block font-semibold text-ink">
@@ -29,8 +32,9 @@ export function BoxChecks({ checks }: { checks: BoxCheck[] }) {
                 )}
               </>
             }
+            asideBelow={check.undo === "reason"}
             aside={
-              <span className="flex items-center gap-3">
+              <span className="flex items-center justify-between gap-3">
                 {check.undo === "reason" && (
                   <Button variant="quiet" onClick={() => setUndoing(check)}>
                     ألغِ الجرد
