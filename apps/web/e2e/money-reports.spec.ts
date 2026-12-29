@@ -17,9 +17,10 @@ test.describe("الإدارة", () => {
     await page
       .getByRole("row", { name: /فرع النجف/ })
       .getByRole("link")
-      .first()
+      // الأول تحت اسم الفرع: كلفة رحلاته في تقريرها
+      .nth(1)
       .click();
-    await expect(page).toHaveURL(/branchId=7/);
+    await expect(page).toHaveURL(/profits.*branchId=7/);
     await expect(page.getByRole("navigation", { name: "أين أنت" })).toContainText("فرع النجف");
     await shotAll(page, "profits-merchants");
     await page.locator("tbody").getByRole("link").first().click();

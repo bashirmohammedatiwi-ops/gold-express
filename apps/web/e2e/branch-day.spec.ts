@@ -72,7 +72,8 @@ test("رحلة جديدة تُحمّل بالمسح ثم تنطلق", async ({ p
     .first()
     .click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("السائق").selectOption({ index: 1 });
+  // ما تحمله حافلة أو شركة نقل يُسأل فيه عمن يسلّمها لها
+  await dialog.getByLabel(/السائق|من يسلّمها/).selectOption({ index: 1 });
   await dialog.getByLabel("متى تصل؟").fill("2030-01-01T10:00");
   await shot(page, "trip-new");
   await dialog.getByRole("button", { name: "افتحها وابدأ التحميل" }).click();

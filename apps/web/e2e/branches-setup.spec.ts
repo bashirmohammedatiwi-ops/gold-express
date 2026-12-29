@@ -291,13 +291,12 @@ test.describe("مدير الفرع", () => {
     await expect(page.getByText(`يعمل تحت ${main.courierName}، فنقده يُعدّ معه`)).toBeVisible();
     await shotAll(page, "cash-desk-team");
     await page.goto("/dispatch");
+    // ما لم يُوزّع يُعطى من نافذة، وما وُزّع يُنقل من أخرى. كلتاهما تقول تحت من يعمل
     await page
-      .getByRole("button", { name: /^مندوب آخر/ })
+      .getByRole("button", { name: /^(مندوب آخر|غيّر توزيع)/ })
       .first()
       .click();
-    await expect(
-      page.getByRole("dialog").getByText(new RegExp(`^تحت ${main.courierName}`)),
-    ).toBeVisible();
+    await expect(page.getByRole("dialog")).toContainText(`تحت ${main.courierName}`);
     await shotAll(page, "dispatch-team");
 
     // كما كان، فبقية التجربة تعمل على قائمته
