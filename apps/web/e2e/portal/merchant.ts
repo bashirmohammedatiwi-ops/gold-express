@@ -55,7 +55,7 @@ export async function firstTime(page: Page, phone: string, before = async () => 
   await page.getByLabel("كلمة السر الجديدة").fill(PASSWORD);
   await before();
   await page.getByRole("button", { name: "احفظ وادخل" }).click();
-  await expect(page.getByRole("button", { name: "احفظ وادخل" })).toHaveCount(0);
+  await expect(page.getByLabel("كلمة السر الجديدة")).toHaveCount(0);
 }
 
 /** قسم من القائمة على الحاسوب */
@@ -64,7 +64,11 @@ export const openSection = (page: Page, name: string) =>
 
 /** ما يعرفه السيرفر لمن دخل. من المتصفح نفسه، فاسم البوابة لا يعرفه غيره على هذا الجهاز */
 export const own = <T>(page: Page, path: string): Promise<T> =>
-  page.evaluate(async (at) => (await fetch(at)).json(), `/api/merchant-app${path}`);
+  page.evaluate(async (at) => {
+    const response = await fetch(at);
+    if (!response.ok) throw new Error(`${at}: ${await response.text()}`);
+    return response.json();
+  }, `/api/merchant-app${path}`);
 /** ومثله ما ينشئه. النص ملف يُرسل كما هو */
 export const ownMake = <T>(page: Page, path: string, sent: object | string): Promise<T> =>
   page.evaluate(

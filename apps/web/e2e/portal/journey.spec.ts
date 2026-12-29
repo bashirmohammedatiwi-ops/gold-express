@@ -97,7 +97,8 @@ test("طلب واحد من إضافته حتى يصل مبلغه: يعرف ال�
 
   // يعدّها المندوب، فيؤكد التاجر العدد
   const count = await countAtDoor(courier, page);
-  await page.getByRole("link", { name: "راجع وأكّد" }).click();
+  // يظهر له وحده، والصفحة تسأل كل نصف دقيقة
+  await page.getByRole("link", { name: "راجع وأكّد" }).click({ timeout: 40_000 });
   await expect(page.getByText("هدى سامي")).toBeVisible();
   await shotAll(page, "journey-count");
   await page.getByRole("button", { name: `نعم، أخذ ${count}` }).click();
