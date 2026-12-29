@@ -23,6 +23,8 @@ test("الشريك يجد تاجره، ويقرأ أين طلباته وكم ل�
   await shotAll(page, "partner-shop");
   const places = page.getByRole("navigation", { name: "أين الطلبات" });
   await places.getByRole("link", { name: /مع المندوب/ }).click();
+  // القائمة السابقة تبقى حتى تصل هذه
+  await expect(page.locator("tbody tr", { hasText: "عند الشركة" })).toHaveCount(0);
   await page.locator("tbody a").first().click();
   await expect(page.getByText(/^خرج به/)).toBeVisible();
   await expect(page.getByText("الصافي له")).toBeVisible();

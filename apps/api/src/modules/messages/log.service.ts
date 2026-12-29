@@ -138,10 +138,15 @@ async function isAbout(tx: Tx, q: string): Promise<SQL> {
 }
 
 type Named = Pick<PhoneMessage, "shipmentNumber" | "merchantName" | "branchName" | "mayRetry">;
+/** صفحة الزبون فيها المبلغ، ومن يعدّ النقد لا يراه قبل العدّ. ففي السجل مكان الرابط لا الرابط */
+const LINK = /https?:\/\/\S+/;
+const readable = ({ moment, text }: typeof phoneMessages.$inferSelect): string =>
+  moment === null ? text : text.replace(LINK, "{رابط المتابعة}");
+
 const toMessage = (row: typeof phoneMessages.$inferSelect, named: Named): PhoneMessage => ({
   ...named,
   ...{ id: row.id, moment: row.moment, phone: maskPhone(row.phone) },
-  ...{ text: row.text, parts: row.parts, status: row.status, reason: row.reason },
+  ...{ text: readable(row), parts: row.parts, status: row.status, reason: row.reason },
   createdAt: row.createdAt.toISOString(),
   nextAt: row.status === "waiting" ? row.nextAt.toISOString() : null,
   sentAt: row.status === "sent" ? (row.sentAt?.toISOString() ?? null) : null,

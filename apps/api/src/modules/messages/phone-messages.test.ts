@@ -119,6 +119,8 @@ describe("تعمل", () => {
     expect(await run()).toEqual([]);
     const [row] = await log(`q=${number}`);
     expect(row).toMatchObject({ status: "sent", reason: null, branchName: "البصرة" });
+    // صفحة الزبون فيها المبلغ، فلا يصل إليها من السجل من يعدّ نقد المندوب
+    expect(row?.text).toMatch(/\{رابط المتابعة\}$/);
     expect((await state()).month).toEqual({ sent: 1, parts: row?.parts });
   });
 

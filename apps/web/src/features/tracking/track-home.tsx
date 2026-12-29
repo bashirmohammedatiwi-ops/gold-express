@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { StepsLine } from "@/components/steps-line";
 import { Button, Notice, Ticket } from "@/components/ui";
 import { formatMoment, formatNumber, isoDate } from "@/lib/format";
+import { MessageChoice } from "./message-choice";
 import { PhoneLink } from "./phone-link";
 import { PlaceButton } from "./place-button";
 import { TicketList } from "./ticket-list";
@@ -68,6 +69,7 @@ export function TrackHome({ token, shipment }: TrackProps) {
       <p className="mt-auto pt-2 text-center text-sm text-on-brand-muted">
         رقم الشحنة <bdi dir="ltr">{shipment.number}</bdi>
       </p>
+      <MessageChoice token={token} shipment={shipment} />
     </TrackFrame>
   );
 }
