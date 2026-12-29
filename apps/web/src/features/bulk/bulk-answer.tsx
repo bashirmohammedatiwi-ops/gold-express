@@ -9,7 +9,7 @@ import { groupsOf, type Reason } from "./bulk-groups";
 /** فوقها العدد يكفي، والأرقام تُفتح لمن يريدها */
 const NAMED = 3;
 
-function Numbers({ numbers }: { numbers: readonly string[] }) {
+function Numbers({ numbers, label }: { numbers: readonly string[]; label?: string }) {
   const links = (
     <span className="flex flex-wrap gap-x-3 text-ink">
       {numbers.map((number) => (
@@ -21,10 +21,12 @@ function Numbers({ numbers }: { numbers: readonly string[] }) {
       ))}
     </span>
   );
-  if (numbers.length <= NAMED) return links;
+  if (!label && numbers.length <= NAMED) return links;
   return (
     <details>
-      <summary className="min-h-8 content-center font-semibold text-link">اعرض أرقامها</summary>
+      <summary className="min-h-8 content-center font-semibold text-link">
+        {label ?? "اعرض أرقامها"}
+      </summary>
       <div className="max-h-40 overflow-y-auto">{links}</div>
     </details>
   );
@@ -58,14 +60,41 @@ export function BulkAnswer({
   const agreed = accepted.filter((code) => !questions.some((question) => question.code === code));
   const decisions = questions.reduce((sum, { numbers }) => sum + numbers.length, answers.length);
   const refusals = refused.reduce((sum, { numbers }) => sum + numbers.length, 0);
+  const stopped = refusals + failed.length;
   return (
     <div className="grid gap-3" aria-live="polite">
+      <section aria-label={isDone ? "حصيلة التنفيذ" : "ملخص المعاينة"} className="grid gap-2">
+        <div aria-hidden className="flex h-2 overflow-hidden rounded-full">
+          <span className="bg-good" style={{ flexGrow: changes.length }} />
+          <span className="bg-gold" style={{ flexGrow: decisions }} />
+          <span className="bg-bad" style={{ flexGrow: stopped }} />
+        </div>
+        <div className="flex flex-wrap justify-between gap-2 text-sm tabular-nums">
+          <span>
+            {isDone ? "تم التنفيذ" : "جاهز للتنفيذ"} <b>{formatNumber(changes.length)}</b>
+          </span>
+          <span>
+            بانتظار قرار <b>{formatNumber(decisions)}</b>
+          </span>
+          <span>
+            متعذر <b>{formatNumber(stopped)}</b>
+          </span>
+        </div>
+      </section>
       {(changes.length > 0 || isDone) && (
         <Notice tone={changes.length > 0 ? "good" : "neutral"}>
           <b className="block text-base">
             {isDone ? "تغيرت" : "تتغير"} {counted(changes.length, "shipment")}
           </b>
-          {changes.length > 0 && <span className="text-ink">{effect}</span>}
+          {changes.length > 0 && (
+            <>
+              <span className="text-ink">{effect}</span>
+              <Numbers
+                numbers={changes}
+                label={isDone ? "أرقام الشحنات المنفذة" : "أرقام الشحنات الجاهزة"}
+              />
+            </>
+          )}
         </Notice>
       )}
       {(decisions > 0 || agreed.length > 0) && (

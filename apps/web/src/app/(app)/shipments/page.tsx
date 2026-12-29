@@ -1,6 +1,6 @@
 "use client";
 
-import { can, type FilterValues, MOST_BULK, onlyReads } from "@dahab/shared";
+import { BULK_ACTIONS, can, type FilterValues, MOST_BULK, onlyReads } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
@@ -25,6 +25,11 @@ export default function ShipmentsPage() {
   });
   const shipments = query.data?.pages.flatMap((page) => page.items) ?? [];
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
+  // لا تحسم القائمة صلاحية الإسناد، فالمعاينة وحدها تعرف الفرع والحمولة والتأجيل.
+  const warehouse =
+    selected && can(me, BULK_ACTIONS.assign.permission)
+      ? shipments.filter((s) => s.status === "at_warehouse" && s.direction === "forward")
+      : [];
   const select = (numbers: string[], on: boolean) => {
     const next = new Set(selected);
     for (const number of numbers) {
@@ -102,6 +107,26 @@ export default function ShipmentsPage() {
             >
               كل المعروض: {formatNumber(shipments.length)}
             </CheckLine>
+            {warehouse.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-2">
+                <Button
+                  variant="secondary"
+                  disabled={query.isPlaceholderData || query.isFetchingNextPage}
+                  onClick={() =>
+                    setSelected(new Set(warehouse.slice(0, MOST_BULK).map((s) => s.number)))
+                  }
+                >
+                  {selected.size ? "استبدل التحديد بشحنات المخزن" : "حدد شحنات المخزن"} (
+                  {formatNumber(Math.min(warehouse.length, MOST_BULK))})
+                </Button>
+                <span className="text-xs text-muted">
+                  {warehouse.length > MOST_BULK
+                    ? `أول ${formatNumber(MOST_BULK)} من المعروض`
+                    : "من المعروض فقط"}
+                  ، دون الراجع. نتحقق من الإسناد في المعاينة.
+                </span>
+              </div>
+            )}
             {(query.hasNextPage || shipments.length > MOST_BULK) && (
               <Button variant="quiet" busy={query.isFetchingNextPage} onClick={selectMost}>
                 حدد أول {MOST_BULK} من النتائج

@@ -7,9 +7,17 @@ import {
   type BulkResult,
   counted,
 } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, Dialog, FormActions, FormError, fieldErrors, TextArea } from "@/components/ui";
+import {
+  Button,
+  CopyButton,
+  Dialog,
+  FormActions,
+  FormError,
+  fieldErrors,
+  TextArea,
+} from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
@@ -54,15 +62,20 @@ export function BulkDialog({
   );
   const done = save.data;
   const preview = useQuery({
-    queryKey: ["bulk-preview", body],
+    queryKey: ["bulk-preview", body] as const,
     queryFn: () => api<BulkResult>("/shipments/bulk/preview", { method: "POST", body }),
-    enabled: !done && (action !== "assign" || courierId !== ""),
-    placeholderData: keepPreviousData,
+    enabled: !save.isPending && !done && (action !== "assign" || courierId !== ""),
+    // تبقى الأسئلة ظاهرة أثناء مراجعة الإجابات للمندوب نفسه فقط.
+    placeholderData: (previous, query) =>
+      query?.queryKey[1].items === items && query.queryKey[1].courierId === courierId
+        ? previous
+        : undefined,
     // نتيجتها حال الشحنات الآن
     gcTime: 0,
   });
   const result = done ?? preview.data;
   const ready = preview.data?.items.filter(({ outcome }) => outcome === "changes").length ?? 0;
+  const reviewing = preview.isFetching || preview.isPlaceholderData || !preview.isSuccess;
   const left = done && leftAfter(done);
   const accept = (question: AssignQuestion, on: boolean) =>
     setAccepted(on ? [...accepted, question] : accepted.filter((one) => one !== question));
@@ -70,11 +83,17 @@ export function BulkDialog({
   const errors = fieldErrors(save.error);
 
   return (
-    <Dialog title={label} description={counted(items.length, "shipment")} onClose={onClose}>
+    <Dialog
+      dismissable={!save.isPending}
+      title={label}
+      description={counted(items.length, "shipment")}
+      onClose={onClose}
+    >
       <form
         className="grid gap-4"
         onSubmit={(event) => {
           event.preventDefault();
+          if (done || save.isPending || reviewing || ready === 0) return;
           save.mutate(
             { ...body, note },
             {
@@ -86,38 +105,48 @@ export function BulkDialog({
           );
         }}
       >
-        {action === "assign" && !chosenBefore && !done && (
-          <CourierChoice value={courierId} onChange={setCourierId} />
-        )}
-        {!done && <FormError error={preview.error} />}
-        {!done && preview.isFetching && !preview.data && (
-          <p className="text-muted">نفحص كل شحنة…</p>
-        )}
-        {result && (
-          <BulkAnswer
-            result={result}
-            isDone={done !== undefined}
-            effect={action === "assign" ? <LoadAfter courier={result.courier} /> : EFFECTS[action]}
-            accepted={accepted}
-            onAccept={accept}
-          />
-        )}
-        {action !== "assign" && !done && ready > 0 && (
-          <TextArea
-            label="السبب"
-            name="note"
-            required
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            hint="يبقى في سجل كل شحنة باسمك"
-            error={errors.note}
-          />
-        )}
+        <fieldset className="grid min-w-0 gap-4" disabled={save.isPending}>
+          {action === "assign" && !chosenBefore && !done && (
+            <CourierChoice
+              value={courierId}
+              onChange={(id) => {
+                setAccepted([]);
+                setCourierId(id);
+              }}
+            />
+          )}
+          {!done && <FormError error={preview.error} />}
+          {!done && preview.isFetching && !preview.data && (
+            <p className="text-muted">نفحص كل شحنة…</p>
+          )}
+          {result && (
+            <BulkAnswer
+              result={result}
+              isDone={done !== undefined}
+              effect={
+                action === "assign" ? <LoadAfter courier={result.courier} /> : EFFECTS[action]
+              }
+              accepted={accepted}
+              onAccept={accept}
+            />
+          )}
+          {action !== "assign" && !done && ready > 0 && (
+            <TextArea
+              label="السبب"
+              name="note"
+              required
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              hint="يبقى في سجل كل شحنة باسمك"
+              error={errors.note}
+            />
+          )}
+        </fieldset>
         {!done && ready > 0 && (
           <FormActions
-            save={{ ...save, isPending: save.isPending || preview.isFetching }}
+            save={{ ...save, isPending: save.isPending || reviewing }}
             label={`نفّذ على ${counted(ready, "shipment")}`}
-            onCancel={onClose}
+            {...(!save.isPending && { onCancel: onClose })}
           />
         )}
         {!done && preview.data && ready === 0 && (
@@ -128,15 +157,29 @@ export function BulkDialog({
         {done && left && (
           <div className="flex flex-wrap justify-end gap-2">
             {left.length > 0 && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setItems(items.filter(({ number }) => left.includes(number)));
-                  save.reset();
-                }}
-              >
-                أعد المحاولة على الباقي: {formatNumber(left.length)}
-              </Button>
+              <>
+                <p className="w-full text-sm text-muted">
+                  بقيت الشحنات التي لم تتغير في القائمة. إعادة المحاولة تفحصها وحدها قبل التنفيذ.
+                </p>
+                <CopyButton
+                  text={left.join("\n")}
+                  labels={{
+                    idle: "انسخ أرقام الباقي",
+                    copied: "تم النسخ",
+                    failed: "انسخ الأرقام يدوياً",
+                  }}
+                />
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setItems(items.filter(({ number }) => left.includes(number)));
+                    setAccepted([]);
+                    save.reset();
+                  }}
+                >
+                  أعد المحاولة على الباقي: {formatNumber(left.length)}
+                </Button>
+              </>
             )}
             <Button onClick={onClose}>تم</Button>
           </div>
