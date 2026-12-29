@@ -26,6 +26,7 @@ import { branchNameOf, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
 import { needsAmountAnswer, ownAmountOf } from "../amounts/own-amount-view.ts";
 import { ownChangesOf } from "../changes/own-change-view.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { isHeldBack, NEXT_FACTS, placedOf } from "./own-next.ts";
 import { parcelPhotosOf } from "./parcel-photos.ts";
 
 export const IS_COMING_BACK = sql`(${shipments.direction} = 'return'
@@ -53,14 +54,20 @@ export const summaryFor = (member: Member) => ({
   row: shipments,
   areaName: areas.name,
   need: needOf(member),
+  ...NEXT_FACTS,
 });
 interface Found {
   row: ShipmentRow;
   areaName: string | null;
   need: OwnNeed | null;
+  count: "counting" | "confirming" | null;
+  isPickupAsked: boolean;
 }
 
-export function toOwnSummary({ row, areaName, need }: Found): OwnShipmentSummary {
+export function toOwnSummary(
+  member: Member,
+  { row, areaName, need, ...facts }: Found,
+): OwnShipmentSummary {
   const place = {
     status: row.status,
     direction: row.direction,
@@ -82,7 +89,9 @@ export function toOwnSummary({ row, areaName, need }: Found): OwnShipmentSummary
       failureReason: row.attemptFailedAt && row.failureReason,
       need,
       isPostponed: row.postponedTo !== null,
+      isHeldBack: isHeldBack(row),
     }),
+    ...placedOf(member, row, { ...facts, need }),
     stage: ownStage(place),
     need,
     postponedTo: row.postponedTo,
@@ -170,7 +179,7 @@ export async function viewOwnShipment(
     .where(and(eq(shipments.number, number), shipmentsOfMember(member)));
   if (!found) throw notFound("الشحنة");
   const { row } = found;
-  const summary = toOwnSummary(found);
+  const summary = toOwnSummary(member, found);
   const fee = memberCan(member, "fee.read") ? row.fee : null;
   const mayPrint = row.status === "new" && PRINTERS.some((power) => memberCan(member, power));
   const taken = await parcelPhotosOf(tx, row.id);

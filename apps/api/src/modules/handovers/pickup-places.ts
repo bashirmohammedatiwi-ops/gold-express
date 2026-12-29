@@ -8,14 +8,16 @@ import {
   pickupTimes,
   pickupTimeText,
 } from "@dahab/shared";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { pickups, shipments, stores } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
-import { shipmentsOfMember } from "../../lib/scope.ts";
+import { IS_READY, shipmentsOfMember } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { placesOf } from "./own-places.ts";
 import { readPickups } from "./pickup-view.ts";
+
+const countOf = (where: SQL) => sql<number>`(count(*) filter (where ${where}))::int`;
 
 /** أكثر ما يُعرض لفريق واحد على هاتف */
 const MOST = 200;
@@ -39,7 +41,12 @@ export async function pickupPlaces(
   open: readonly Pickup[],
 ): Promise<OwnPickupPlace[]> {
   const ready = await tx
-    .select({ storeId: shipments.storeId, count: sql<number>`count(*)::int` })
+    .select({
+      storeId: shipments.storeId,
+      count: countOf(IS_READY),
+      heldBack: countOf(sql`${shipments.heldBackAt} is not null`),
+      unprinted: countOf(sql`${IS_READY} and ${shipments.labelPrintedAt} is null`),
+    })
     .from(shipments)
     .where(and(shipmentsOfMember(member), eq(shipments.status, "new")))
     .groupBy(shipments.storeId);
@@ -57,10 +64,13 @@ export async function pickupPlaces(
     const office = offices.get(branchId) ?? (await officeOf(tx, branchId));
     offices.set(branchId, office);
     const pickup = open.find((one) => one.storeId === storeId);
+    const here = ready.find((one) => one.storeId === storeId);
     places.push({
       storeId,
       storeName: store?.name ?? null,
-      ready: ready.find((one) => one.storeId === storeId)?.count ?? 0,
+      ready: here?.count ?? 0,
+      heldBack: here?.heldBack ?? 0,
+      unprinted: here?.unprinted ?? 0,
       times: office.times,
       pickup: pickup ? ownPickup(pickup, office.today) : null,
     });

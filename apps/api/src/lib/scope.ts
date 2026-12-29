@@ -124,6 +124,9 @@ export const IS_DELIVERED = sql`${shipments.status} in ('delivered', 'partially_
 export const IS_OPEN = sql`${shipments.status} in
   ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery')`;
 
+/** سيأخذها المندوب: لم نستلمها، ولم يُبقها التاجر عنده */
+export const IS_READY = sql`(${shipments.status} = 'new' and ${shipments.heldBackAt} is null)`;
+
 /** مفتوحة ولم تتغير حالتها منذ LATE_HOURS */
 export const IS_LATE = sql`(${IS_OPEN}
   and ${shipments.statusChangedAt} < now() - make_interval(hours => ${LATE_HOURS}))`;

@@ -211,7 +211,7 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     async (request, reply) => {
       const auth = keyOf(request);
       const labels = await shipmentsOf(auth).labels(auth.member, [request.params.number]);
-      return sendLabels(reply, labels, config);
+      return sendLabels(reply, labels, "label", config);
     },
   );
   v1.get(
@@ -223,7 +223,7 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     async (request, reply) => {
       const auth = keyOf(request);
       const labels = await shipmentsOf(auth).labels(auth.member, request.query.numbers);
-      return sendLabels(reply, labels, config);
+      return sendLabels(reply, labels, "label", config);
     },
   );
 }

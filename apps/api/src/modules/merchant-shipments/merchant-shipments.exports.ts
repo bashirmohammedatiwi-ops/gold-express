@@ -3,6 +3,7 @@ import {
   formatDate,
   GOVERNORATES,
   numberParam,
+  OWN_PLACES,
   OWN_VIEWS,
   type OwnShipmentStep,
   type OwnShipmentSummary,
@@ -22,6 +23,7 @@ const LIST: Column<OwnShipmentSummary>[] = [
   { label: "المحافظة", width: 12, value: (s) => GOVERNORATES[s.governorate] },
   { label: "المنطقة", width: 15, value: (s) => s.areaName },
   { label: "المبلغ (د.ع)", kind: "number", value: (s) => s.codAmount, total: true },
+  { label: "أين هي", width: 14, value: (s) => s.placeText },
   { label: "الحالة", width: 20, value: (s) => s.title },
   {
     label: "موعدها",
@@ -49,7 +51,8 @@ export function ownShipmentExports(
     query: ownShipmentListQuery.omit({ cursor: true, code: true }),
     read: async (member, query, maxRows) => {
       const { items, nextCursor } = await reader.list(member, query, maxRows);
-      const title = query.q ? `شحناتي: ${query.q}` : `شحناتي: ${OWN_VIEWS[query.view]}`;
+      const { q, place, view } = query;
+      const title = `شحناتي: ${q ?? (place ? OWN_PLACES[place] : OWN_VIEWS[view])}`;
       return { title, sheets: [sheet("الشحنات", LIST, items)], complete: nextCursor === null };
     },
   });

@@ -6,7 +6,7 @@ import { actorOf, allow } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import type { Module } from "../../http/module.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
-import { shipmentsInScope, shipmentsOfMember } from "../../lib/scope.ts";
+import { IS_READY, shipmentsInScope, shipmentsOfMember } from "../../lib/scope.ts";
 import { PRINTERS } from "../merchant-shipments/own-shipment-view.ts";
 import { type Label, readLabels } from "./label-data.ts";
 import { sendLabels } from "./label-file.ts";
@@ -24,10 +24,10 @@ export const labelsModule: Module = {
       { onRequest: allow("shipments.read"), schema: { querystring: labelsQuery } },
       async (request, reply) => {
         const actor = actorOf(request);
-        const { numbers } = request.query;
+        const { numbers, paper } = request.query;
         const mine = and(inArray(shipments.number, numbers), shipmentsInScope(actor));
         const labels = await db.asActor(actor, (tx) => readLabels(tx, mine, numbers.length));
-        return sendLabels(reply, complete(labels, numbers), config);
+        return sendLabels(reply, complete(labels, numbers), paper, config);
       },
     );
     app.get(
@@ -38,22 +38,19 @@ export const labelsModule: Module = {
       },
       async (request, reply) => {
         const member = memberOf(request);
-        const { numbers, storeId } = request.query;
+        const { numbers, storeId, paper } = request.query;
         const wanted = numbers
           ? inArray(shipments.number, numbers)
-          : and(
-              eq(shipments.status, "new"),
-              storeId === undefined ? undefined : eq(shipments.storeId, storeId),
-            );
+          : and(IS_READY, storeId === undefined ? undefined : eq(shipments.storeId, storeId));
         const labels = await db.asMember(member, (tx) =>
           readLabels(tx, and(wanted, shipmentsOfMember(member)), LABELS_AT_ONCE + 1),
         );
-        if (numbers) return sendLabels(reply, complete(labels, numbers), config);
+        if (numbers) return sendLabels(reply, complete(labels, numbers), paper, config);
         if (labels.length > LABELS_AT_ONCE) {
           throw new AppError(409, "too_many", `أكثر من ${LABELS_AT_ONCE} ملصق. اطبعها على دفعات`);
         }
         if (labels.length === 0) throw new AppError(409, "nothing", "لا شحنات جاهزة للطباعة");
-        return sendLabels(reply, labels, config);
+        return sendLabels(reply, labels, paper, config);
       },
     );
   },

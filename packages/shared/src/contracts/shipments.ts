@@ -285,9 +285,14 @@ const labelNumbers = z
   .transform((v) => [...new Set(v.split(","))])
   .refine((v) => v.length <= LABELS_BY_NUMBER, `${LABELS_BY_NUMBER} ملصق كحد أقصى`)
   .refine((v) => v.every(isShipmentNumber), "رقم شحنة غير صحيح");
-export const labelsQuery = z.object({ numbers: labelNumbers });
-/** بلا أرقام: كل ما ينتظر الاستلام في متاجره، أو في واحد منها */
+/** طابعة ملصقات 100×150، أو ورقة A4 عادية عليها أربعة ملصقات تُقص */
+export const LABEL_PAPERS = ["label", "a4"] as const;
+export type LabelPaper = (typeof LABEL_PAPERS)[number];
+const paper = z.enum(LABEL_PAPERS).default("label");
+export const labelsQuery = z.object({ numbers: labelNumbers, paper });
+/** بلا أرقام: كل ما سيأخذه المندوب من متاجره، أو من واحد منها. ما أبقاه عنده لا يُطبع إلا برقمه */
 export const ownLabelsQuery = z.object({
   numbers: labelNumbers.optional(),
   storeId: idText.optional(),
+  paper,
 });

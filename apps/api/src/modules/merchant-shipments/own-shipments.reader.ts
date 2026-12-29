@@ -6,7 +6,6 @@ import {
   type OwnShipment,
   type OwnShipmentCounts,
   type OwnShipmentList,
-  type OwnView,
   type ownShipmentListQuery,
   toLatinDigits,
 } from "@dahab/shared";
@@ -17,13 +16,8 @@ import { areas, shipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { escapeLike, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
-import {
-  IS_COMING_BACK,
-  needOf,
-  summaryFor,
-  toOwnSummary,
-  viewOwnShipment,
-} from "./own-shipment-view.ts";
+import { IN_PLACE, inView, MARKED, narrowed } from "./own-filters.ts";
+import { summaryFor, toOwnSummary, viewOwnShipment } from "./own-shipment-view.ts";
 
 /** الاسم وجزء الرقم بلا فهرس، فيُبحث بهما في شحنات التاجر الأخيرة وحدها */
 const IS_OLD = sql`${shipments.createdAt} < now() - interval '90 days'`;
@@ -38,14 +32,6 @@ async function lastOldId(tx: Tx, member: Member): Promise<number> {
   return old?.id ?? 0;
 }
 const LEAST_DIGITS = 4;
-
-const inView = (member: Member): Record<OwnView, SQL | undefined> => ({
-  needs: and(IS_OPEN, sql`${needOf(member)} is not null`),
-  running: and(IS_OPEN, sql`not ${IS_COMING_BACK}`),
-  returning: and(IS_OPEN, IS_COMING_BACK),
-  delivered: inArray(shipments.status, ["delivered", "partially_delivered"]),
-  ended: inArray(shipments.status, ["returned", "lost", "cancelled"]),
-});
 
 /** طرق البحث، ولكل واحد فهرسه. تُقرأ منفصلة، فشرط «أو» بينها يقرأ كل شحنات التاجر */
 async function pathsTo(tx: Tx, member: Member, q: string): Promise<(SQL | undefined)[]> {
@@ -86,30 +72,26 @@ export class OwnShipmentsReader {
 
   list(
     member: Member,
-    {
-      view,
-      q,
-      code,
-      cursor,
-    }: Omit<z.output<typeof ownShipmentListQuery>, "cursor"> & {
+    query: Omit<z.output<typeof ownShipmentListQuery>, "cursor"> & {
       cursor?: number | undefined;
     },
     size = PAGE,
   ): Promise<OwnShipmentList> {
     return this.#db.asMember(member, async (tx) => {
-      const after = cursor ? lt(shipments.id, cursor) : undefined;
+      const { view, place, q, code, cursor } = query;
+      const wanted = and(await narrowed(tx, query), cursor ? lt(shipments.id, cursor) : undefined);
       const paths = code
         ? pathsToCode(code)
         : q
           ? await pathsTo(tx, member, q)
-          : [inView(member)[view]];
+          : [place ? IN_PLACE[place] : inView(member)[view]];
       // تُختار الصفحة أولاً، ثم تُقرأ تفاصيل شحناتها وحدها
       const found = paths.map(
         (path) =>
           sql`(${tx
             .select({ id: shipments.id })
             .from(shipments)
-            .where(and(shipmentsOfMember(member), path, after))
+            .where(and(shipmentsOfMember(member), path, wanted))
             .orderBy(desc(shipments.id))
             .limit(size + 1)})`,
       );
@@ -121,11 +103,11 @@ export class OwnShipmentsReader {
         .orderBy(desc(shipments.id))
         .limit(size + 1);
       const page = pageOf(rows, ({ row }) => row.id, size);
-      return { ...page, items: page.items.map(toOwnSummary) };
+      return { ...page, items: page.items.map((found) => toOwnSummary(member, found)) };
     });
   }
 
-  /** أرقام رئيسيته. المسلّم اليوم يُبحث عنه في شحنات آخر 45 يوماً، ولا تبقى مفتوحة بعدها */
+  /** أرقام رئيسيته. كل واحد منها يفتح في القائمة ما يعدّه */
   counts(member: Member): Promise<OwnShipmentCounts> {
     return this.#db.asMember(member, async (tx) => {
       const views = inView(member);
@@ -137,19 +119,18 @@ export class OwnShipmentsReader {
             needs: count(views.needs),
             running: count(views.running),
             returning: count(views.returning),
+            yours: count(IN_PLACE.yours),
+            company: count(IN_PLACE.company),
+            courier: count(IN_PLACE.courier),
+            heldBack: count(MARKED.held_back),
+            unprinted: count(MARKED.unprinted),
           })
           .from(shipments)
           .where(and(shipmentsOfMember(member), IS_OPEN)),
       );
       const deliveredToday = await tx.$count(
         shipments,
-        and(
-          shipmentsOfMember(member),
-          views.delivered,
-          sql`${shipments.createdAt} > now() - interval '45 days'`,
-          sql`${shipments.statusChangedAt} >=
-            date_trunc('day', now() at time zone 'Asia/Baghdad') at time zone 'Asia/Baghdad'`,
-        ),
+        and(shipmentsOfMember(member), IN_PLACE.arrived, MARKED.today),
       );
       return { ...open, deliveredToday };
     });

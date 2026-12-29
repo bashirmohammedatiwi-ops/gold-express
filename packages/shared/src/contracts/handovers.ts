@@ -209,7 +209,10 @@ export type OwnPickup = z.infer<typeof ownPickupSchema>;
 export const ownPickupPlaceSchema = z.object({
   storeId: id.nullable(),
   storeName: z.string().nullable(),
+  /** ما سيأخذه المندوب، ومنه ما هو بلا ملصق. وما أبقاه التاجر عنده ليس منه */
   ready: count,
+  unprinted: count,
+  heldBack: count,
   times: z.array(ownPickupTimeSchema),
   pickup: ownPickupSchema.nullable(),
 });

@@ -43,6 +43,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   confirmed: "أكد أنه تم قبله",
   format: "الشكل",
   rows: "عدد الأسطر",
+  numbers: "الأرقام",
   filters: "الفلاتر",
   place: "المكان",
   day: "اليوم",

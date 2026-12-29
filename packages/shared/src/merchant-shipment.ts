@@ -41,6 +41,8 @@ interface OwnFacts {
   /** null إذا لا ينتظر منه شيئاً */
   need: OwnNeed | null;
   isPostponed: boolean;
+  /** أبقاها التاجر عنده */
+  isHeldBack?: boolean;
 }
 
 /** النص يأتي من السيرفر، فتفهمه نسخة قديمة من التطبيق أيضاً */
@@ -50,6 +52,7 @@ export function ownState(s: OwnFacts): { title: string; tone: OwnTone } {
   if (isOpen && (s.direction === "return" || s.returnDecided)) {
     return { title: "راجعة إليك", tone: "returning" };
   }
+  if (s.isHeldBack) return { title: "أبقيتها عندك", tone: "plain" };
   if (s.isPostponed && (s.status === "at_warehouse" || s.status === "out_for_delivery")) {
     return { title: "مؤجلة", tone: "moving" };
   }

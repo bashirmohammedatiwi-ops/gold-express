@@ -5,11 +5,11 @@ import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { handoverItems, merchants, pickups, shipments, stores } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { branchNameOf, IS_READY, inBranches } from "../../lib/scope.ts";
 
-/** ما بقي عند التاجر في هذا المكان ولم نستلمه */
+/** ما سيأخذه من هذا المكان. ما أبقاه التاجر عنده ليس منه */
 const READY = sql<number>`(select count(*)::int from ${shipments}
-  where ${shipments.merchantId} = ${pickups.merchantId} and ${shipments.status} = 'new'
+  where ${shipments.merchantId} = ${pickups.merchantId} and ${IS_READY}
     and ${shipments.storeId} is not distinct from ${pickups.storeId})`;
 const TAKEN = sql<number>`(select count(*)::int from ${handoverItems}
   where ${handoverItems.handoverId} = ${pickups.handoverId})`;
