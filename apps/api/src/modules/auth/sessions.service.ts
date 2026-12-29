@@ -10,9 +10,10 @@ import {
   sessions,
   users,
 } from "../../db/schema/index.ts";
-import { isActive, toActor } from "../../lib/accounts.ts";
+import { coverAtWork, isActive, toActor } from "../../lib/accounts.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { aboutSelf, writeAudit } from "../../lib/audit.ts";
+import { COUNTS_ELSEWHERE, HAS_COVERS } from "../../lib/covers.ts";
 import { sha256 } from "../../lib/crypto.ts";
 import { notFound } from "../../lib/errors.ts";
 import { countRequest } from "./request-rate.ts";
@@ -24,6 +25,8 @@ export interface Auth {
   stage: Stage;
   actor: Actor;
   me: Me;
+  /** ما اختاره في هذه الجلسة. إذا انتهت تغطيته بعده صار actor بعمله الأصلي */
+  chosenCoverId: number | null;
 }
 
 /** أول خطوة لم يكملها صاحب الجلسة بعد */
@@ -59,6 +62,8 @@ export class SessionsService {
           branch: branches,
           region: regions,
           device: deviceRequests,
+          elsewhere: COUNTS_ELSEWHERE,
+          hasCovers: HAS_COVERS,
         })
         .from(sessions)
         .innerJoin(users, eq(users.id, sessions.userId))
@@ -74,7 +79,9 @@ export class SessionsService {
           ),
         );
       if (!row || !isActive(row)) return null;
-      const { session, user, role, branch, region, device } = row;
+      const { session, user, region, device } = row;
+      const cover = session.coverId && (await coverAtWork(tx, user.id, session.coverId));
+      const { role, branch } = cover || row;
       await countRequest(tx, user.id);
 
       // نحدّث وقت آخر نشاط مرة في الدقيقة على الأكثر، لا مع كل طلب
@@ -86,13 +93,18 @@ export class SessionsService {
       }
 
       const stage = stageOf(user, role, session, device);
-      const { id, fullName, phone, scope, regionId, branchId } = user;
+      const { fullName, phone } = user;
+      const actor = toActor(row, cover || null);
+      const { id, scope, regionId, branchId } = actor;
       return {
         sessionId: session.id,
         stage,
-        actor: toActor(row),
+        actor,
+        chosenCoverId: session.coverId,
         me: {
           stage,
+          cover: cover ? { id: cover.id, endsOn: cover.endsOn } : null,
+          hasCovers: row.hasCovers,
           user: {
             id,
             fullName,
@@ -103,7 +115,7 @@ export class SessionsService {
             permissions: role.permissions,
             scope,
             regionId,
-            regionName: region?.name ?? null,
+            regionName: (regionId !== null && region?.name) || null,
             branchId,
             branchName: branch?.name ?? null,
             isMoving: branch !== null && branch !== undefined && usesOldSystem(branch.stage),

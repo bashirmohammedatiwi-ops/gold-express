@@ -11,16 +11,26 @@ import {
   securityEventSchema,
   sessionSchema,
   uuidParam,
+  workBody,
+  workSchema,
 } from "@dahab/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { atStage, authOf, metaOf, ready, SESSION_COOKIE } from "../../http/guards.ts";
+import {
+  atStage,
+  authOf,
+  metaOf,
+  ready,
+  SESSION_COOKIE,
+  signedInFully,
+} from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { messagesReach } from "../../lib/messages.ts";
 import { AccountService } from "./account.service.ts";
 import { DEVICE_DAYS, tokensOf, withToken } from "./devices.ts";
 import { LoginService } from "./login.service.ts";
 import { SESSION_HOURS } from "./sessions.service.ts";
+import { WorkService } from "./work.service.ts";
 
 const DEVICE_COOKIE = "dahab_device";
 const signedIn = atStage(...STAGES);
@@ -33,6 +43,7 @@ export const authModule: Module = {
       managersApprove: !messagesReach(config),
     });
     const account = new AccountService(db, config.SECRETS_KEYS);
+    const work = new WorkService(db);
     const cookieOptions = {
       path: "/",
       httpOnly: true,
@@ -65,6 +76,19 @@ export const authModule: Module = {
       "/api/auth/me",
       { onRequest: signedIn, schema: { response: { 200: meSchema } } },
       async (request) => authOf(request).me,
+    );
+    app.get(
+      "/api/auth/work",
+      { onRequest: signedInFully, schema: { response: { 200: workSchema } } },
+      async (request) => work.list(authOf(request)),
+    );
+    app.put(
+      "/api/auth/work",
+      { onRequest: signedInFully, schema: { body: workBody, response: { 200: ok } } },
+      async (request) => {
+        await work.switchTo(authOf(request), request.body.coverId, metaOf(request));
+        return done;
+      },
     );
     app.post(
       "/api/auth/mfa",

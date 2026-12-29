@@ -2,15 +2,20 @@
  * من يعدّ نقد المندوب أو يشهد عليه لا يرى مبلغ ما سلّمه قبل أن يُعدّ، في أي شاشة أو ملف.
  * فلا يكتب أحد الرقم الذي يتوقعه النظام، ولا يعرفه المندوب ممن أمامه.
  */
-import { can } from "@dahab/shared";
+import { can, type Permission } from "@dahab/shared";
 import { and, isNull, type SQL, sql } from "drizzle-orm";
 import type { Tx } from "../db/client.ts";
 import { deliveryMoney, merchantDues, shipments } from "../db/schema/index.ts";
 import type { Actor } from "./actor.ts";
 import { IS_DELIVERED, inBranches } from "./scope.ts";
 
+/** بعمله الذي أمامه، أو بعمل آخر له: من يغطي محاسباً غداً لا يعرف اليوم ما سيعدّه */
+const inAnyWork = (actor: Actor, permission: Permission): boolean =>
+  can(actor, permission) || (actor.elsewhere?.includes(permission) ?? false);
+
+export const receivesCash = (actor: Actor): boolean => inAnyWork(actor, "cash.receive");
 export const countsCash = (actor: Actor): boolean =>
-  can(actor, "cash.receive") || can(actor, "couriers.witness");
+  receivesCash(actor) || inAnyWork(actor, "couriers.witness");
 
 /** نقد هذه الشحنة ما زال بذمة المندوب. لاستعلام فيه جدول الشحنات */
 export const CASH_NOT_COUNTED = sql<boolean>`(${IS_DELIVERED} and exists (

@@ -38,7 +38,9 @@ import {
   users,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { worksInBranch } from "../../lib/covers.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
+import { receivesCash } from "../../lib/hidden-cash.ts";
 import { PAGE } from "../../lib/page.ts";
 import { DIFFERENCE_PAPER, paperOf } from "../../lib/papers.ts";
 import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
@@ -55,9 +57,10 @@ const seenBy = (actor: Actor): SQL | undefined =>
       : eq(accounts.userId, actor.id),
   );
 
-/** صاحبه يعمل الآن في فرعه نفسه */
+/** صاحبه يعمل الآن في فرعه نفسه، ولو بتغطية */
 const IS_ACTIVE = sql<boolean>`(${users.isActive}
-  and ${users.branchId} is not distinct from ${accounts.branchId})`;
+  and (${users.branchId} is not distinct from ${accounts.branchId}
+    or ${worksInBranch(accounts.branchId, "cash.receive")}))`;
 
 const selectBoxes = (tx: Tx, where: SQL | undefined) =>
   tx
@@ -135,7 +138,7 @@ export const boxStatement = (
 
 /** نقد خرج من هذا الصندوق وسيعدّه من يسأل: كشفه يقول له كم أُرسل */
 async function assertNotComing(tx: Tx, actor: Actor, ownerId: string): Promise<void> {
-  if (!can(actor, "cash.receive")) return;
+  if (!receivesCash(actor)) return;
   const [coming] = await tx
     .select({ id: cashTransfers.id })
     .from(cashTransfers)

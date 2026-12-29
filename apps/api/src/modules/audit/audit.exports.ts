@@ -18,6 +18,7 @@ const LIST: Column<AuditEntry>[] = [
   { label: "ما فعله", width: 26, value: (e) => AUDIT_ACTIONS[e.action] },
   { label: "على", value: (e) => (e.onSelf ? null : e.entityLabel) },
   { label: "الفرع", width: 14, value: (e) => e.branchName },
+  { label: "بتغطية", value: (e) => e.coverRole },
   {
     label: "التفاصيل",
     width: 50,

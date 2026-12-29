@@ -8,6 +8,7 @@ import {
   cashStopSchema,
 } from "@dahab/shared";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { accounts, users } from "../../db/schema/index.ts";
@@ -32,17 +33,31 @@ const sentSince = sql<Date | null>`least(
   (select min(t.sent_at) from cash_transfers t where t.sender_id = ${owner} and t.status = 'sent'),
   (select min(p.out_at) from payouts p where p.carrier_id = ${owner} and p.status = 'out'))`;
 
-const STOPS: Record<CashStopCode, { where: SQL | undefined; since: SQL<Date | null> }> = {
-  couriers: { where: eq(accounts.kind, "courier_cash"), since: heldSince },
+/** place: فرع النقد. للصندوق فرعه هو، فمن يغطي فرعاً آخر له فيه صندوق غير صندوق فرعه */
+const STOPS: Record<
+  CashStopCode,
+  { where: SQL | undefined; since: SQL<Date | null>; place: PgColumn }
+> = {
+  couriers: {
+    where: eq(accounts.kind, "courier_cash"),
+    since: heldSince,
+    place: users.branchId,
+  },
   branches: {
     // نقد القديم في درج وحده، ويُعرض مع صندوق صاحبه
     where: and(inArray(accounts.kind, ["cash_box", "old_cash"]), isNotNull(accounts.branchId)),
     since: sql`null::timestamptz`,
+    place: accounts.branchId,
   },
-  on_the_way: { where: eq(accounts.kind, "cash_in_transit"), since: sentSince },
+  on_the_way: {
+    where: eq(accounts.kind, "cash_in_transit"),
+    since: sentSince,
+    place: users.branchId,
+  },
   company: {
     where: and(eq(accounts.kind, "cash_box"), isNull(accounts.branchId)),
     since: sql`null::timestamptz`,
+    place: accounts.branchId,
   },
 };
 
@@ -55,15 +70,13 @@ const cashLine = (
   db.asActor(actor, (tx) =>
     // الحسابات تُقرأ بصلاحية الدفتر، فالنطاق شرط مكتوب هنا
     elevated(tx, async () => {
-      const place = and(
-        inBranches(actor, users.branchId),
-        branchId ? eq(users.branchId, branchId) : undefined,
-      );
+      const inPlace = (place: PgColumn) =>
+        and(inBranches(actor, place), branchId ? eq(place, branchId) : undefined);
       const seen = CASH_STOP_CODES.filter(
         (code) => code !== "company" || (actor.scope === "company" && !branchId),
       );
       const stops: CashStop[] = [];
-      for (const code of seen) stops.push(await stopOf(tx, code, place, size));
+      for (const code of seen) stops.push(await stopOf(tx, code, inPlace(STOPS[code].place), size));
       // مدير الفرع يشهد على إقفال المندوب، فلا يعرف ما عليه قبل العدّ. الإدارة لا تقف أمامه
       const hidesCouriers = actor.scope === "branch" && countsCash(actor);
       return stops.map((stop) =>
@@ -81,16 +94,16 @@ const withoutAmounts = (stop: CashStop): CashStop => ({
 async function stopOf(
   tx: Tx,
   code: CashStopCode,
-  place: SQL | undefined,
+  isInPlace: SQL | undefined,
   size: number,
 ): Promise<CashStop> {
-  const { where, since } = STOPS[code];
-  const held = and(where, ne(accounts.balance, 0), place);
+  const { where, since, place } = STOPS[code];
+  const held = and(where, ne(accounts.balance, 0), isInPlace);
   const holders = tx
     .select({
       userId: users.id,
       name: users.fullName,
-      branchName: branchNameOf(users.branchId).as("branch_name"),
+      branchName: branchNameOf(place).as("branch_name"),
       amount: sql<number>`sum(${accounts.balance})`.mapWith(Number).as("amount"),
       since: since.as("since"),
       // مجموع المحطة كلها، لا ما ظهر منها فقط
@@ -100,12 +113,17 @@ async function stopOf(
     .from(accounts)
     .innerJoin(users, eq(users.id, accounts.userId))
     .where(held)
-    .groupBy(users.id, accounts.userId)
+    .groupBy(users.id, accounts.userId, place)
     .as("holders");
   const rows = await tx
     .select()
     .from(holders)
-    .orderBy(sql`${holders.since} asc nulls last`, desc(holders.amount), asc(holders.userId))
+    .orderBy(
+      sql`${holders.since} asc nulls last`,
+      desc(holders.amount),
+      asc(holders.userId),
+      holders.branchName,
+    )
     .limit(size);
   return {
     code,

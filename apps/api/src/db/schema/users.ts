@@ -2,6 +2,7 @@
 import { SCOPES } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -13,6 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { branchCovers } from "./branch-covers.ts";
 import { createdAt, instant, updatedAt } from "./columns.ts";
 import { branches, regions, stations } from "./organization.ts";
 import { parties } from "./parties.ts";
@@ -148,6 +150,8 @@ export const sessions = pgTable(
     revokedAt: instant("revoked_at"),
     /** لا تعمل الجلسة قبل أن يوافق المدير على هاتفها */
     deviceRequestId: uuid("device_request_id").references(() => deviceRequests.id),
+    /** التغطية التي اختار أن يعمل بها. فارغ لعمله الأصلي */
+    coverId: integer("cover_id").references((): AnyPgColumn => branchCovers.id),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
 );

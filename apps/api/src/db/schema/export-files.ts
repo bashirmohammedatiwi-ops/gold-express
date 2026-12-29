@@ -12,6 +12,7 @@ import {
   text,
   uuid,
 } from "drizzle-orm/pg-core";
+import { coverId } from "./branch-covers.ts";
 import { createdAt, instant } from "./columns.ts";
 import { branches, regions } from "./organization.ts";
 import { users } from "./users.ts";
@@ -27,6 +28,7 @@ export const exportFiles = pgTable(
     /** مكان صاحبه وقت الطلب. إذا انتقل لا يفتح ملفاً من مكانه السابق */
     regionId: integer("region_id").references(() => regions.id),
     branchId: integer("branch_id").references(() => branches.id),
+    coverId: coverId(),
     /** اسم التعريف في السيرفر، وبه وبالاستعلام يُعاد تجهيز الملف نفسه */
     name: text("name").notNull(),
     query: jsonb("query").$type<Record<string, unknown>>().notNull(),

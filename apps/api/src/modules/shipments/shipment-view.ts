@@ -203,6 +203,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
         status: event.status,
         actorName: event.actorName,
         branchName,
+        isCover: event.coverId !== null,
         reason: event.reason,
         note: event.note,
         place: placeOf(event),

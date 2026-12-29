@@ -68,6 +68,10 @@ export function namedDay(on: string): string {
 /** «أمس»، أو «يوم 25 كانون الأول». لجملة عن يوم مضى */
 export const pastDay = (on: string): string => (on === isoDate(-1) ? "أمس" : `يوم ${namedDay(on)}`);
 
+/** «غداً»، أو «يوم 3 كانون الثاني». لجملة عن يوم قادم */
+export const comingDay = (on: string): string =>
+  on === isoDate(1) ? "غداً" : `يوم ${namedDay(on)}`;
+
 const duration = (hours: number): string =>
   hours < 48 ? formatUnit(hours, "hour") : formatUnit(Math.round(hours / 24), "day");
 const formatUnit = (value: number, unit: "minute" | "hour" | "day"): string =>

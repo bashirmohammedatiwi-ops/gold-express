@@ -21,6 +21,10 @@ export const AUDIT_ACTIONS = {
   "user.mfa_reset": "أعاد ضبط التحقق بخطوتين",
   "user.device_approved": "وافق على هاتف مندوب",
   "user.device_refused": "لم يوافق على هاتف مندوب",
+  "user.cover_given": "أعطى موظفاً تغطية فرع",
+  "user.cover_ended": "أنهى تغطية موظف لفرع",
+  "user.cover_worked": "بدأ العمل في فرع يغطيه",
+  "user.cover_left": "رجع من فرع يغطيه إلى عمله",
   "role.created": "أضاف دوراً",
   "role.updated": "عدّل دوراً",
   "role.upgraded": "وصل دوراً جديدُ النسخة",
@@ -294,6 +298,8 @@ export const SECURITY_ACTIONS = [
   "auth.device_asked",
   "user.device_approved",
   "user.device_refused",
+  "user.cover_given",
+  "user.cover_ended",
 ] as const satisfies readonly (keyof typeof AUDIT_ACTIONS)[];
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

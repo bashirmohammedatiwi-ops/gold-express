@@ -6,7 +6,6 @@ import {
   ACCOUNTS,
   type AccountKind,
   addDays,
-  can,
   formatDate,
   isoDayOf,
   POSITION_ITEM_CODES,
@@ -30,7 +29,7 @@ import {
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
-import { countsCash } from "../../lib/hidden-cash.ts";
+import { countsCash, receivesCash } from "../../lib/hidden-cash.ts";
 import { PAGE } from "../../lib/page.ts";
 
 /** بند كل حساب. اثنان لمن قد يكون لنا عليه وقد يكون له علينا: الأول إذا كان لنا */
@@ -194,7 +193,7 @@ async function assertMaySee(tx: Tx, actor: Actor, day: string): Promise<void> {
         (select min(d.at) from merchant_dues d
           where d.courier_id is not null and d.cash_at is null and d.void_at is null),
         (select min(t.sent_at) from cash_transfers t
-          where t.kind = 'remit' and t.status = 'sent' and ${can(actor, "cash.receive")})
+          where t.kind = 'remit' and t.status = 'sent' and ${receivesCash(actor)})
       )`.mapWith((at) => at && new Date(at)),
     })
     .from(sql`(select 1) one`);

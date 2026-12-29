@@ -13,6 +13,8 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   role: "الدور",
   scope: "النطاق",
   station: "المحطة",
+  startsOn: "من يوم",
+  endsOn: "آخر يوم",
   kind: "النوع",
   center: "الموقع",
   goodsType: "نوع البضاعة",

@@ -18,6 +18,8 @@ export const auditEntrySchema = z.object({
   onSelf: z.boolean(),
   entityLabel: z.string().nullable(),
   branchName: z.string().nullable(),
+  /** فعله وهو يغطي هذا الفرع بهذا الدور. null لعمله الأصلي */
+  coverRole: z.string().nullable(),
   before: z.record(z.string(), z.unknown()).nullable(),
   after: z.record(z.string(), z.unknown()).nullable(),
   ip: z.string().nullable(),

@@ -1,0 +1,61 @@
+"use client";
+
+import { COVER_STATES } from "@dahab/shared";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { useState } from "react";
+import { BranchFilter } from "@/components/choices";
+import { Page } from "@/components/page";
+import { Button, ListState, LoadMore, Panel, Strip, Toggle } from "@/components/ui";
+import { CoverDialog } from "@/features/covers/cover-dialog";
+import { CoverTable } from "@/features/covers/cover-list";
+import { coversQuery, useGivesCovers } from "@/features/covers/cover-queries";
+import { useFilters } from "@/lib/filters";
+
+/** من يعمل في فرع غير فرعه الآن، ومن يبدأ لاحقاً، ومن انتهى */
+export default function CoversPage() {
+  const canGive = useGivesCovers();
+  const [filters, setFilters] = useFilters("state", "branchId");
+  const query = useInfiniteQuery({ ...coversQuery(filters), placeholderData: keepPreviousData });
+  const [isGiving, setGiving] = useState(false);
+  const covers = query.data?.pages.flatMap(({ items }) => items) ?? [];
+  return (
+    <Page
+      title="التغطية المؤقتة"
+      description="موظف يعمل بدور آخر في فرع آخر، من يوم إلى يوم، ثم تنتهي وحدها."
+      download={{ name: "covers", filters }}
+      actions={
+        canGive && (
+          <Button variant="gold" onClick={() => setGiving(true)}>
+            <Plus aria-hidden className="size-4" />
+            تغطية جديدة
+          </Button>
+        )
+      }
+    >
+      <Panel>
+        <div className="flex flex-wrap gap-2.5 border-b border-line p-4">
+          <Strip>
+            {Object.entries(COVER_STATES).map(([state, label]) => (
+              <Toggle
+                key={state}
+                pressed={filters.state === state}
+                onChange={(on) => setFilters({ state: on ? state : "" })}
+              >
+                {label}
+              </Toggle>
+            ))}
+          </Strip>
+          <BranchFilter
+            value={filters.branchId}
+            onChange={(branchId) => setFilters({ branchId })}
+          />
+        </div>
+        {covers.length > 0 && <CoverTable covers={covers} />}
+        <ListState query={query} empty={covers.length === 0} emptyText="لا تغطيات هنا." />
+        <LoadMore query={query} />
+      </Panel>
+      {isGiving && <CoverDialog onClose={() => setGiving(false)} />}
+    </Page>
+  );
+}

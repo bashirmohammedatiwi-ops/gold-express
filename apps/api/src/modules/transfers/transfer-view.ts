@@ -1,5 +1,5 @@
 /** نقل النقد كما يراه المستخدم. من سيعدّه لا يرى مبلغاً قبل أن يثبّت عدّه */
-import type { CashCount, Transfer, TransferDetail } from "@dahab/shared";
+import type { CashCount, Permission, Transfer, TransferDetail } from "@dahab/shared";
 import { and, asc, desc, eq, inArray, lt, ne, notInArray, or, type SQL, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import {
@@ -10,6 +10,7 @@ import {
   users,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { worksInBranch } from "../../lib/covers.ts";
 import { notFound } from "../../lib/errors.ts";
 import { pageOf } from "../../lib/page.ts";
 import { holdersOf } from "../../lib/roles.ts";
@@ -166,15 +167,17 @@ export async function peopleFor(tx: Tx, row: TransferRow) {
     .from(users)
     .where(and(eq(users.branchId, row.branchId), users.isActive, holdersOf("shipments.carry")))
     .orderBy(asc(users.fullName));
-  const place = row.kind === "fund" ? eq(users.scope, "company") : eq(users.branchId, row.branchId);
+  const stands = (permission: Permission) =>
+    row.kind === "fund"
+      ? and(eq(users.scope, "company"), holdersOf(permission))
+      : worksInBranch(row.branchId, permission);
   const candidates = await tx
     .select(person)
     .from(users)
     .where(
       and(
-        place,
         users.isActive,
-        or(holdersOf("couriers.witness"), holdersOf("cash.approve")),
+        or(stands("couriers.witness"), stands("cash.approve")),
         row.senderId ? ne(users.id, row.senderId) : undefined,
         notInArray(
           users.id,

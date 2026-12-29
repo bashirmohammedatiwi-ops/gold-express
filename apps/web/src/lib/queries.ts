@@ -52,7 +52,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { api, queryString } from "./api";
+import { api, queryString, workAs } from "./api";
 import { forgetSaved } from "./unsaved";
 import { listQuery } from "./work-queries";
 
@@ -67,7 +67,12 @@ export const reasonsQuery = queryOptions({
 });
 export const meQuery = queryOptions({
   queryKey: ["me"],
-  queryFn: () => api<Me>("/auth/me"),
+  queryFn: async () => {
+    const me = await api<Me>("/auth/me");
+    // قبل أن تطلب أي شاشة شيئاً
+    workAs(me.cover?.id ?? null);
+    return me;
+  },
   staleTime: RARELY,
 });
 type DayFilters = { regionId?: string; branchId?: string | number; day?: string };

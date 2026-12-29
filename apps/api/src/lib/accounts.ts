@@ -1,14 +1,25 @@
 /** المستخدم كما هو الآن في القاعدة: دوره ومكانه. الموقوف، ومن أُوقف مكانه، لا يعمل باسمه شيء */
-import { eq } from "drizzle-orm";
+import type { Permission } from "@dahab/shared";
+import { and, eq } from "drizzle-orm";
 import type { Tx } from "../db/client.ts";
-import { branches, regions, roles, users } from "../db/schema/index.ts";
+import { branchCovers, branches, regions, roles, users } from "../db/schema/index.ts";
 import type { Actor } from "./actor.ts";
+import { COUNTS_ELSEWHERE, COVER_IS_LIVE } from "./covers.ts";
 
 export interface Account {
   user: typeof users.$inferSelect;
   role: typeof roles.$inferSelect;
   branch: typeof branches.$inferSelect | null;
   region: typeof regions.$inferSelect | null;
+  elsewhere: Permission[];
+}
+
+/** تغطية تعمل الآن: دورها وفرعها بدل دوره وفرعه */
+export interface CoverAtWork {
+  id: number;
+  endsOn: string;
+  role: typeof roles.$inferSelect;
+  branch: typeof branches.$inferSelect;
 }
 
 export function isActive({ user, branch, region }: Account): boolean {
@@ -17,22 +28,57 @@ export function isActive({ user, branch, region }: Account): boolean {
   return user.isActive && !placeStopped;
 }
 
-export const toActor = ({ user, role, branch }: Account): Actor => ({
-  id: user.id,
-  fullName: user.fullName,
-  role: role.key,
-  permissions: role.permissions,
-  grants: role.grants,
-  scope: user.scope,
-  regionId: user.regionId,
-  branchId: user.branchId,
-  branchRegionId: branch?.regionId ?? null,
-  stationId: user.stationId,
-});
+/** بعمله الأصلي، أو بتغطيته وحدها. لا يجتمع الاثنان، فلا يصير نطاقه أكبر من أي منهما */
+export function toActor(account: Account, cover: CoverAtWork | null = null): Actor {
+  const { user, elsewhere } = account;
+  const { role, branch } = cover ?? account;
+  return {
+    id: user.id,
+    fullName: user.fullName,
+    role: role.key,
+    permissions: role.permissions,
+    grants: role.grants,
+    scope: cover ? "branch" : user.scope,
+    regionId: cover ? null : user.regionId,
+    branchId: branch?.id ?? null,
+    branchRegionId: branch?.regionId ?? null,
+    stationId: cover ? null : user.stationId,
+    ...(cover && { coverId: cover.id }),
+    ...(elsewhere.length > 0 && { elsewhere }),
+  };
+}
+
+/** null إذا لم تبدأ، أو انتهت، أو توقف فرعها */
+export async function coverAtWork(
+  tx: Tx,
+  userId: string,
+  coverId: number,
+): Promise<CoverAtWork | null> {
+  const [found] = await tx
+    .select({ id: branchCovers.id, endsOn: branchCovers.endsOn, role: roles, branch: branches })
+    .from(branchCovers)
+    .innerJoin(roles, eq(roles.key, branchCovers.role))
+    .innerJoin(branches, eq(branches.id, branchCovers.branchId))
+    .where(
+      and(
+        eq(branchCovers.id, coverId),
+        eq(branchCovers.userId, userId),
+        COVER_IS_LIVE,
+        branches.isActive,
+      ),
+    );
+  return found ?? null;
+}
 
 async function accountOf(tx: Tx, id: string): Promise<Account | undefined> {
   const [account] = await tx
-    .select({ user: users, role: roles, branch: branches, region: regions })
+    .select({
+      user: users,
+      role: roles,
+      branch: branches,
+      region: regions,
+      elsewhere: COUNTS_ELSEWHERE,
+    })
     .from(users)
     .innerJoin(roles, eq(roles.key, users.role))
     .leftJoin(branches, eq(branches.id, users.branchId))
@@ -41,10 +87,13 @@ async function accountOf(tx: Tx, id: string): Promise<Account | undefined> {
   return account;
 }
 
-/** لعمل بدأه المستخدم ويكمله السيرفر بعد انتهاء طلبه. null إذا لم يعد يعمل */
-export async function loadActor(tx: Tx, id: string): Promise<Actor | null> {
+/** لعمل بدأه المستخدم ويكمله السيرفر بعد انتهاء طلبه، بالتغطية التي بدأه بها. null إذا لم يعد يعمل */
+export async function loadActor(tx: Tx, id: string, coverId: number | null): Promise<Actor | null> {
   const account = await accountOf(tx, id);
-  return account && isActive(account) ? toActor(account) : null;
+  if (!account || !isActive(account)) return null;
+  if (coverId === null) return toActor(account);
+  const cover = await coverAtWork(tx, id, coverId);
+  return cover && toActor(account, cover);
 }
 
 /** ليُكتب باسمه ما فعله وهو يعمل، ولو توقف بعده */

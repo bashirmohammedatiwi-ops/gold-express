@@ -35,14 +35,9 @@ import {
 import { clearLoginAttempts, clearMfaAttempts } from "../auth/throttle.ts";
 import { assertHoldsNothing, holdCourier } from "../courier-days/duty.ts";
 import { askOnClash, assertPhoneFree } from "../merchant-team/phone-clash.ts";
+import { endCoversOfStopped } from "./covers.service.ts";
+import { assertNotIssuer, secondPerson } from "./second-person.ts";
 import { canManage, describeUser, selectUsers, toView, type UserRecord } from "./user-record.ts";
-
-const secondPerson = () =>
-  new AppError(
-    409,
-    "second_person",
-    "أنت من نفذ الإجراء الآخر على هذا الحساب، فيجب أن ينفذ هذا شخص غيرك",
-  );
 
 const asked = (
   actor: Actor,
@@ -128,7 +123,7 @@ export class UsersService {
     const run = async (tx: Tx) => {
       const { placement, ...fields } = input;
       // قفل المندوب قبل سطره، كما في كل عملية تعطيه شحنة
-      if (placement) await holdCourier(tx, id);
+      if (placement || input.isActive === false) await holdCourier(tx, id);
       const before = await this.#lockManageable(tx, actor, id);
       if (placement) {
         await this.#assertCanGrant(tx, actor, placement);
@@ -155,6 +150,7 @@ export class UsersService {
       if (!diff) return toView(actor, after);
 
       if (placement || input.isActive === false) await endSessions(tx, id);
+      if (input.isActive === false) await endCoversOfStopped(tx, actor, id, meta);
       await writeAudit(tx, meta, { ...this.#event(actor, after), action: "user.updated", ...diff });
       const left = before.user.branchId;
       if (left !== null && left !== after.user.branchId) {
@@ -255,10 +251,7 @@ export class UsersService {
       throw forbidden("نقل صاحب هذا الدور إلى دور آخر بيد الإدارة العامة");
     }
     if (requiresMfa && !target.role.requiresMfa) {
-      const secrets = await readSecrets(tx, target.user.id);
-      if (secrets?.passwordIssuedBy === actor.id || secrets?.mfaResetBy === actor.id) {
-        throw secondPerson();
-      }
+      await assertNotIssuer(tx, actor, target.user.id);
     }
   }
 

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { SignOutButton } from "@/features/session/sign-out-button";
+import { WorkBar } from "@/features/session/work-bar";
 import { RequestError } from "@/lib/api";
 import { meQuery } from "@/lib/queries";
 import { Brand } from "./brand";
@@ -44,6 +45,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
 function NoDashboard({ user }: { user: Me["user"] }) {
   return (
     <Centered>
+      <WorkBar />
       <Brand className="self-center!" />
       <h1 className="text-xl">أهلاً {user.fullName}</h1>
       <p className="text-muted">

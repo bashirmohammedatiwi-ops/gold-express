@@ -20,6 +20,8 @@ export interface AuditEvent {
   entity?: { id: string | number; label: string };
   regionId?: number | null;
   branchId?: number | null;
+  /** دخل تغطيته أو خرج منها. وما يفعله فيها تكتبه القاعدة تحتها وحدها */
+  coverId?: number;
   /** يخص مديراً، فيُكتب للإدارة وحدها ولا يعرفه من سجل فرعه */
   isPrivate?: boolean;
   before?: Record<string, unknown> | null;
@@ -41,6 +43,7 @@ export async function writeAudit(tx: Tx, meta: RequestMeta, event: AuditEvent): 
     after: event.after ?? null,
     ip: meta.ip,
     userAgent: meta.userAgent,
+    ...(event.coverId && { coverId: event.coverId }),
   };
   const write = () => tx.insert(auditLog).values(values);
   await (event.isPrivate ? elevated(tx, write) : write());
@@ -72,4 +75,5 @@ export const aboutSelf = (actor: Actor) => ({
   entity: { id: actor.id, label: actor.fullName },
   regionId: actor.regionId,
   branchId: actor.branchId,
+  ...(actor.coverId && { coverId: actor.coverId }),
 });

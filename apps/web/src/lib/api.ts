@@ -1,4 +1,4 @@
-import type { ApiError } from "@dahab/shared";
+import { type ApiError, HOME_WORK, WORK_HEADER } from "@dahab/shared";
 
 export class RequestError extends Error {
   readonly status: number;
@@ -28,19 +28,30 @@ export interface RequestOptions {
   body?: unknown;
 }
 
-const encoded = (body: unknown): RequestInit =>
+const encoded = (body: unknown): { type: string; body: BodyInit } =>
   body instanceof Blob
-    ? { headers: { "Content-Type": "application/octet-stream" }, body }
-    : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    ? { type: "application/octet-stream", body }
+    : { type: "application/json", body: JSON.stringify(body) };
+
+/** بأي عمل فُتحت هذه الصفحة. يُرسل مع كل طلب، فلا يُنفذ في فرع ما كُتب لفرع آخر */
+let work: string | undefined;
+export const workAs = (coverId: number | null): void => {
+  work = String(coverId ?? HOME_WORK);
+};
 
 export async function request(
   path: string,
   { method = "GET", body }: RequestOptions = {},
 ): Promise<Response> {
+  const sent = body === undefined ? undefined : encoded(body);
   try {
     return await fetch(`/api${path}`, {
       method,
-      ...(body === undefined ? {} : encoded(body)),
+      headers: {
+        ...(work && { [WORK_HEADER]: work }),
+        ...(sent && { "Content-Type": sent.type }),
+      },
+      ...(sent && { body: sent.body }),
     });
   } catch {
     throw new RequestError(0, OFFLINE);

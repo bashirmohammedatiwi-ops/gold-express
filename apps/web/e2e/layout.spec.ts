@@ -70,6 +70,7 @@ const COMPANY_PAGES = {
   agreement: "/agreements/1",
   "agreement-new": "/agreements/new",
   users: "/users",
+  covers: "/users/covers",
   "branch-new": "/branches/new",
   "branch-edit": "/branches/7/edit",
   settings: "/settings",

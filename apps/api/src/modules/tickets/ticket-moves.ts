@@ -10,9 +10,9 @@ import { and, eq } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipments, users } from "../../db/schema/index.ts";
 import type { Actor, Signer } from "../../lib/actor.ts";
+import { colleaguesInScope } from "../../lib/covers.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
-import { usersInScope } from "../../lib/scope.ts";
 import { openReported } from "../cases/case-steps.service.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
 import { isFollowable } from "../follow-ups/calls.service.ts";
@@ -120,7 +120,7 @@ export async function assign(
   const [owner] = await tx
     .select({ id: users.id, fullName: users.fullName })
     .from(users)
-    .where(and(eq(users.id, ownerId), usersInScope(actor), canOwn(row)));
+    .where(and(eq(users.id, ownerId), colleaguesInScope(actor), canOwn(row)));
   if (!owner) throw invalidField("ownerId", "اختر من يعمل على التذاكر في هذا الفرع");
   await saveTicket(tx, row.id, { ownerId: owner.id, ownerName: owner.fullName });
   await addEvent(tx, row.id, "assign", actor, `${owner.fullName}: ${note}`);

@@ -11,6 +11,7 @@ import {
   text,
   uuid,
 } from "drizzle-orm/pg-core";
+import { coverId } from "./branch-covers.ts";
 import { instant } from "./columns.ts";
 import { merchantMembers } from "./merchant-team.ts";
 import { merchants } from "./merchants.ts";
@@ -37,6 +38,7 @@ export const auditLog = pgTable(
     after: jsonb("after").$type<Record<string, unknown>>(),
     ip: text("ip"),
     userAgent: text("user_agent"),
+    coverId: coverId(),
   },
   (t) => [
     // مقسم حسب الشهر، والتقسيم يشترط أن يدخل عموده في المفتاح

@@ -13,6 +13,7 @@ import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { branches, cases, merchants, roles, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
+import { colleaguesInScope, worksInBranch } from "../../lib/covers.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
 import { holdersOf } from "../../lib/roles.ts";
@@ -112,7 +113,7 @@ const peopleWhere = (tx: Tx, actor: Actor, where: SQL | undefined, limit: number
     .select({ id: users.id, name: users.fullName, role: roles.label })
     .from(users)
     .innerJoin(roles, eq(roles.key, users.role))
-    .where(and(usersInScope(actor), where))
+    .where(and(colleaguesInScope(actor), where))
     .orderBy(asc(users.fullName))
     .limit(limit);
 
@@ -127,21 +128,21 @@ const AUDITED: Partial<Record<CaseStepBody["step"], AuditAction>> = {
 const canOwn = ({ branchId, otherBranchId, isPrivate, heldById }: CaseRow) =>
   and(
     users.isActive,
-    holdersOf("cases.work"),
     heldById === null ? undefined : ne(users.id, heldById),
-    isPrivate
-      ? eq(users.scope, "company")
-      : or(
-          eq(users.scope, "company"),
-          branchId === null ? undefined : eq(users.branchId, branchId),
-          otherBranchId === null ? undefined : eq(users.branchId, otherBranchId),
-          branchId === null
-            ? undefined
-            : inArray(
-                users.regionId,
-                sql`(select ${branches.regionId} from ${branches} where ${branches.id} = ${branchId})`,
-              ),
-        ),
+    or(
+      and(eq(users.scope, "company"), holdersOf("cases.work")),
+      isPrivate || branchId === null ? undefined : worksInBranch(branchId, "cases.work"),
+      isPrivate || otherBranchId === null ? undefined : worksInBranch(otherBranchId, "cases.work"),
+      isPrivate || branchId === null
+        ? undefined
+        : and(
+            holdersOf("cases.work"),
+            inArray(
+              users.regionId,
+              sql`(select ${branches.regionId} from ${branches} where ${branches.id} = ${branchId})`,
+            ),
+          ),
+    ),
   );
 
 async function lockVisible(tx: Tx, actor: Actor, id: number): Promise<CaseRow> {
@@ -261,7 +262,7 @@ async function assign(tx: Tx, actor: Actor, row: CaseRow, { ownerId, note }: Ste
   const [owner] = await tx
     .select({ id: users.id, fullName: users.fullName })
     .from(users)
-    .where(and(eq(users.id, ownerId), usersInScope(actor), canOwn(row)));
+    .where(and(eq(users.id, ownerId), colleaguesInScope(actor), canOwn(row)));
   if (!owner) throw invalidField("ownerId", "اختر من يعمل على القضايا في هذا الفرع");
   await saveCase(tx, row.id, {
     ownerId: owner.id,
