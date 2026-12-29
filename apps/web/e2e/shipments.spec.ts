@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createShipment, MANAGER, openSection, shot } from "./helpers.ts";
+import { createShipment, MANAGER, openSection, shot, whatHappened } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 
@@ -62,13 +62,16 @@ test("شحنة من الإنشاء إلى الإلغاء، ورقم الزبون
   await expect(page.getByText("07705551234")).toBeVisible();
   await shot(page, "shipment", true);
 
-  await page.getByRole("button", { name: "إلغاء الشحنة" }).click();
+  await whatHappened(page, "إلغاء الشحنة");
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("السبب").fill("كتبها التاجر مرتين");
   await dialog.getByRole("button", { name: "إلغاء الشحنة" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("كتبها التاجر مرتين")).toBeVisible();
-  await expect(page.getByRole("button", { name: "إلغاء الشحنة" })).toHaveCount(0);
+  // ما لم يعد ممكناً يختفي من الزر
+  await page.getByRole("button", { name: "ماذا حدث؟" }).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "إلغاء الشحنة" })).toHaveCount(0);
 });
 
 test("البحث أثناء الكتابة: خطأ السيرفر يُقال، والمحاولة الثانية تأتي بالنتائج", async ({ page }) => {

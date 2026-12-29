@@ -51,6 +51,10 @@ export const cashTransfers = pgTable(
   },
   (t) => [
     index("cash_transfers_branch_idx").on(t.branchId, t.id),
+    // أول توريد خرج بعد عدّ نقد شحنة هو الذي حمله
+    index("cash_transfers_remit_idx")
+      .on(t.branchId, t.sentAt)
+      .where(sql`${t.kind} = 'remit' and ${t.sentAt} is not null`),
     index("cash_transfers_open_idx")
       .on(t.status, t.id)
       .where(sql`${t.status} in ('approved', 'counted', 'sent')`),

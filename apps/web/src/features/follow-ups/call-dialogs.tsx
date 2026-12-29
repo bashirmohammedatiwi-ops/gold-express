@@ -7,15 +7,12 @@ import {
   type CallParty,
   type CallResult,
   callResult,
-  can,
   mayAnswer,
-  type Shipment,
 } from "@dahab/shared";
 import { useState } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import { NoteDialog } from "@/components/note-dialog";
 import {
-  Button,
   Dialog,
   FormActions,
   fieldErrors,
@@ -26,47 +23,28 @@ import {
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { isoDate } from "@/lib/format";
-import { useMe, useSave } from "@/lib/queries";
+import { useSave } from "@/lib/queries";
 
-/** من صفحة الشحنة: اتصل الزبون بنا، أو يحتاج المندوب الواقف عنده من يتصل */
-export function ShipmentCalls({ shipment }: { shipment: Shipment }) {
-  const me = useMe();
-  const [open, setOpen] = useState<"record" | "request">();
-  const close = () => setOpen(undefined);
-  const { number, status, direction } = shipment;
-  if (direction === "return") return null;
-  const isOut = status === "out_for_delivery";
-  return (
-    <>
-      {isOut && !shipment.carrier && can(me, "couriers.witness") && (
-        <Button variant="secondary" onClick={() => setOpen("request")}>
-          المندوب عند الزبون، اطلب اتصالاً
-        </Button>
-      )}
-      {(isOut || status === "at_warehouse") && can(me, "shipments.follow_up") && (
-        <Button variant="secondary" onClick={() => setOpen("record")}>
-          سجّل اتصالاً
-        </Button>
-      )}
-      {open === "record" && <RecordDialog number={number} onClose={close} />}
-      {open === "request" && (
-        <NoteDialog
-          path={`/shipments/${number}/call-requests`}
-          title="اتصال عاجل"
-          description="تصل أول القائمة، ويأخذها أول موظف متابعة."
-          label="ماذا يحتاج المندوب؟"
-          action="اطلب الاتصال"
-          onClose={close}
-        />
-      )}
-    </>
-  );
+interface CallProps {
+  number: string;
+  onClose: () => void;
 }
+
+export const RequestCallDialog = ({ number, onClose }: CallProps) => (
+  <NoteDialog
+    path={`/shipments/${number}/call-requests`}
+    title="اتصال عاجل"
+    description="تصل أول القائمة، ويأخذها أول موظف متابعة."
+    label="ماذا يحتاج المندوب؟"
+    action="اطلب الاتصال"
+    onClose={onClose}
+  />
+);
 
 const NEEDS_DATE = { label: "الموعد", name: "postponedTo", type: "date" } as const;
 const NEEDS_PHONE = { label: "الرقم الآخر", name: "phone", type: "tel", dir: "ltr" } as const;
 
-function RecordDialog({ number, onClose }: { number: string; onClose: () => void }) {
+export function RecordCallDialog({ number, onClose }: CallProps) {
   const [requestId] = useState(() => crypto.randomUUID());
   const [party, setParty] = useState<CallParty>("customer");
   const [result, setResult] = useState<CallResult>();

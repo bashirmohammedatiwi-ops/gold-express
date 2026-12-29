@@ -5,6 +5,7 @@ import { agoOf, dayOfText } from "./day-text.ts";
 import { formatDate, formatNumber } from "./format.ts";
 import { GOVERNORATES } from "./governorates.ts";
 import { FAILURE_REASONS, STATUS_LABELS } from "./shipment.ts";
+import { MONEY_FILTERS } from "./shipment-money.ts";
 
 export type ShipmentFilter = keyof ShipmentFilters;
 /** الفلتر رقم شيء له اسم، ومن يعرض الجملة يعرف اسمه */
@@ -43,6 +44,13 @@ const day = (label: string, say: (text: string) => string): Condition => ({
 const dinars = (label: string, say: (text: string) => string): Condition => ({
   label,
   text: (value) => formatNumber(Number(value)),
+  say,
+});
+
+/** رقم مستند. اسمه رقمه */
+const numbered = (label: string, say: (number: string) => string): Condition => ({
+  label,
+  text: same,
   say,
 });
 
@@ -92,6 +100,10 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
   createdTo: day("أُضيفت إلى", (text) => `أُضيفت حتى ${text}`),
   deliveredFrom: day("سُلّمت من", (text) => `سُلّمت من ${text}`),
   deliveredTo: day("سُلّمت إلى", (text) => `سُلّمت حتى ${text}`),
+  storedFrom: day("دخلت المخزن من", (text) => `دخلت المخزن من ${text}`),
+  storedTo: day("دخلت المخزن إلى", (text) => `دخلت المخزن حتى ${text}`),
+  movedFrom: day("آخر حركة من", (text) => `آخر حركتها من ${text}`),
+  movedTo: day("آخر حركة إلى", (text) => `آخر حركتها حتى ${text}`),
   offHours: flag("خارج الدوام", "سُلّمت خارج الدوام وتنتظر توضيحاً"),
   reason: {
     label: "سبب التعثر",
@@ -105,6 +117,10 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
   },
   minAmount: dinars("المبلغ من", (text) => `مبلغها ${text} فأكثر`),
   maxAmount: dinars("المبلغ إلى", (text) => `مبلغها ${text} فأقل`),
+  money: { label: "أين مالها", text: from(MONEY_FILTERS), say: (text) => `مالها ${text}` },
+  payoutId: numbered("دفعة التاجر رقم", (number) => `في دفعة التاجر ${number}`),
+  closingId: numbered("إقفال المندوب رقم", (number) => `في إقفال المندوب ${number}`),
+  tripId: numbered("الرحلة رقم", (number) => `حُمّلت في الرحلة ${number}`),
 };
 export const SHIPMENT_FILTER_KEYS = Object.keys(SHIPMENT_CONDITIONS) as ShipmentFilter[];
 
@@ -118,6 +134,8 @@ export interface Said {
 const RANGES = [
   ["createdFrom", "createdTo", "أُضيفت"],
   ["deliveredFrom", "deliveredTo", "سُلّمت"],
+  ["storedFrom", "storedTo", "دخلت المخزن"],
+  ["movedFrom", "movedTo", "آخر حركتها"],
 ] as const;
 
 /** «اليوم»، «آخر 7 أيام»، أو «من 1 كانون الثاني 2026 إلى 5 كانون الثاني 2026» */

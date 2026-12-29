@@ -14,10 +14,9 @@ import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-check
 import { EditDialog } from "@/features/shipments/edit-dialog";
 import { JourneyFull } from "@/features/shipments/journey";
 import { LabelsLink } from "@/features/shipments/labels-link";
-import { OperationsPanel } from "@/features/shipments/operations-panel";
 import { PaidLessNotice } from "@/features/shipments/paid-less-notice";
+import { ShipmentAnswers } from "@/features/shipments/shipment-answers";
 import { ShipmentEvents } from "@/features/shipments/shipment-events";
-import { ShipmentNow } from "@/features/shipments/shipment-now";
 import { ShipmentTicket } from "@/features/shipments/shipment-ticket";
 import { SplitNotice } from "@/features/shipments/split-notice";
 import { api } from "@/lib/api";
@@ -75,12 +74,11 @@ export default function ShipmentPage() {
       )}
       <PaidLessNotice shipment={shipment} />
       <SplitNotice shipment={shipment} />
-      {/* على الهاتف: أين هي، ثم وصلها وأفعالها، ثم ما حدث */}
-      <div className="grid items-start gap-4.5 xl:grid-cols-[1.6fr_1fr] xl:grid-rows-[auto_1fr]">
-        <ShipmentNow shipment={shipment} />
-        <div className="flex min-w-0 flex-col gap-4.5 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+      <ShipmentAnswers shipment={shipment} />
+      {/* على الهاتف: وصلها أولاً، ثم ما حدث */}
+      <div className="grid items-start gap-4.5 xl:grid-cols-[1.6fr_1fr]">
+        <div className="flex min-w-0 flex-col gap-4.5 xl:col-start-2 xl:row-start-1">
           <ShipmentTicket shipment={shipment} phones={reveal} onEdit={edit} />
-          <OperationsPanel shipment={shipment} />
           <DeliveryProofPanel number={shipment.number} />
         </div>
         <div className="flex min-w-0 flex-col gap-4.5">

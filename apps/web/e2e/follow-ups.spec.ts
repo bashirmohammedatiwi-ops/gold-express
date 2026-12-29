@@ -9,6 +9,7 @@ import {
   SUPPORT_PHONE,
   shot,
   WAITING_COURIER_PHONE,
+  whatHappened,
 } from "./helpers.ts";
 
 // المدير يفتح ما بقي في القائمة بعد أن أعادها الموظف
@@ -80,10 +81,10 @@ test.describe("المدير", () => {
     const number = await createShipment(page);
     await sendOut(page, number, CARRIER);
     await page.reload();
-    await page.getByRole("button", { name: "المندوب عند الزبون، اطلب اتصالاً" }).click();
+    await whatHappened(page, "اطلب اتصالاً عاجلاً");
     await page.getByLabel("ماذا يحتاج المندوب؟").fill("الباب مقفل ولا يرد");
     await page.getByRole("button", { name: "اطلب الاتصال" }).click();
-    await page.getByRole("button", { name: "سجّل اتصالاً" }).click();
+    await whatHappened(page, "سجّل اتصالاً");
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("ماذا قال؟").selectOption({ label: "أوضح العنوان" });
     await dialog.getByLabel("العنوان كما قاله").fill("خلف المدرسة");

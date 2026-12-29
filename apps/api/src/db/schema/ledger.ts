@@ -1,5 +1,12 @@
 /** الدفتر: الحسابات وأرصدتها، والقيود وأسطرها، وما يستحقه كل تاجر سطراً سطراً */
-import { ACCOUNT_KINDS, DUE_KINDS, ENTRY_KIND_CODES, OPENING_WAITS } from "@dahab/shared";
+import {
+  ACCOUNT_KINDS,
+  DUE_KINDS,
+  DUE_STATES,
+  ENTRY_KIND_CODES,
+  MONEY_PLACE_CODES,
+  OPENING_WAITS,
+} from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -8,6 +15,7 @@ import {
   index,
   integer,
   pgTable,
+  pgView,
   primaryKey,
   smallint,
   text,
@@ -188,9 +196,33 @@ export const merchantDues = pgTable(
     index("merchant_dues_merchant_idx").on(t.merchantId, t.id),
     // تصحيح التسليم يقرأ تسليمات المندوب التي بعده
     index("merchant_dues_courier_idx").on(t.courierId, t.id),
+    // أين مال ما لم ينته أمره: لم يُعدّ نقده أو لم يُدفع حقه. القليل من ملايين
+    index("merchant_dues_open_idx")
+      .on(t.shipmentId)
+      .where(
+        sql`${t.kind} = 'delivery' and ${t.voidAt} is null
+          and (${t.paidAt} is null or ${t.cashAt} is null)`,
+      ),
     // تطبيقه يعدّ ما سلّمه اليوم مع كل فتح، ويعرض أيامه شهراً شهراً
     index("merchant_dues_courier_day_idx")
       .on(t.courierId, t.at)
       .where(sql`${t.kind} = 'delivery' and ${t.voidAt} is null`),
   ],
 );
+
+/**
+ * أين مال كل شحنة سُلّمت الآن، وأين حق التاجر عنها. تعريفه في ملف الهجرة.
+ * لا مبلغ فيه، فيُسأل عنه من يعدّ نقد المندوب أيضاً.
+ */
+export const deliveryMoney = pgView("delivery_money", {
+  id: bigint("id", { mode: "number" }).notNull(),
+  shipmentId: bigint("shipment_id", { mode: "number" }).notNull(),
+  place: text("place", { enum: MONEY_PLACE_CODES }),
+  due: text("due", { enum: DUE_STATES }).notNull(),
+  closingId: integer("closing_id"),
+  payoutId: integer("payout_id"),
+  /** التوريد الذي حمل نقدها إلى الإدارة */
+  remitId: integer("remit_id"),
+  cashAt: instant("cash_at"),
+  paidAt: instant("paid_at"),
+}).existing();

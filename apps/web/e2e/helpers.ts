@@ -66,6 +66,12 @@ export async function setUpMfa(page: Page): Promise<string[]> {
 export const openSection = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "الأقسام" }).getByRole("link", { name }).first().click();
 
+/** زر الشحنة الواحد، ثم ما حدث لها باسم ما يُسجل به */
+export async function whatHappened(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "ماذا حدث؟" }).click();
+  await page.getByRole("dialog", { name: "ماذا حدث؟" }).getByRole("button", { name }).click();
+}
+
 /** يسجل شحنة لتاجر في النجف ويفتحها، ويعيد رقمها */
 export async function createShipment(page: Page): Promise<string> {
   await page.goto("/shipments/new");

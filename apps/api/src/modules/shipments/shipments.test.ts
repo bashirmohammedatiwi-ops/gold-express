@@ -584,9 +584,12 @@ describe("البحث والهاتف والملصق", () => {
   });
 
   test("المتأخرة في الشركة كلها تُقرأ من المفتوحة وحدها، لا مما انتهى", async () => {
+    const { number } = await create();
+    await w.owner.query("update shipments set status = 'cancelled' where number = $1", [number]);
     await w.owner.query("analyze shipments");
     await w.db.asSystem(async (tx) => {
-      const open = await tx.$count(shipments, IS_OPEN);
+      // القاعدة تقرأ طرف فهرس الوقت وهي تختار طريقها، فصف واحد فوق المفتوح
+      const open = (await tx.$count(shipments, IS_OPEN)) + 1;
       expect(open).toBeLessThan(await tx.$count(shipments));
       // في شركة كبيرة لا يُرتب كل المفتوح لأجل صفحة، فيُمنع الترتيب هنا أيضاً
       await tx.execute(sql`set local enable_sort = off`);

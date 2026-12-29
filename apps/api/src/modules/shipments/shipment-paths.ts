@@ -1,17 +1,20 @@
 /** الطرق إلى الشحنات: كل طريق له فهرسه، ونجمعها بـ union، لأن or يدفع القاعدة إلى المرور على ملايين الشحنات */
 import {
   addDays,
+  dayOfText,
   isShipmentNumber,
   normalizeCode,
   normalizeIraqiMobile,
   type ShipmentFilters,
   toLatinDigits,
 } from "@dahab/shared";
-import { type SQL, sql } from "drizzle-orm";
+import { and, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { shipments } from "../../db/schema/index.ts";
+import { shipments, storeEntries } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { branchIdsOfRegion, escapeLike, IS_OPEN } from "../../lib/scope.ts";
+import { ofUnfinishedMoney, unfinishedMoney } from "./money-place.ts";
+import { onDays } from "./shipment-filters.ts";
 
 export type Filters = Omit<ShipmentFilters, "q">;
 
@@ -125,32 +128,65 @@ export function someAt(places: Place[], where: SQL | undefined, depth: number): 
     limit ${depth * places.length})`;
 }
 
-/** أكثر ما يُرتَّب كله من أيام التسليم. فوقها المرور من الأحدث أسرع، فالمسلّمات كثيرة */
+/** طريق يبدأ من فلتر له فهرسه. ما فحصه بنفسه لا يبقى في left، فلا يُفحص مرتين */
+interface Path {
+  left: Filters;
+  latest: (where: SQL | undefined, depth: number) => SQL;
+}
+
+/** أكثر ما يُرتَّب كله من الأيام. فوقها المرور من الأحدث أسرع، فالشحنات كثيرة */
 const SORTED_DAYS = 7;
+const isShort = (from: string | undefined, to = dayOfText("today")): boolean =>
+  from !== undefined && to < addDays(from, SORTED_DAYS);
+
 /**
- * ما سُلّم في أيام قليلة نبدأ من فهرس وقت تسليمه. القاعدة وحدها تمر على كل ما أُضيف بعدها
- * بحثاً عنه، لأنها لا تعرف أن الشحنة تُسلَّم بعد أيام من إضافتها.
+ * ما مالُه لم ينته أمره، ثم ما سُلّم أو تحرك أو دخل المخزن في أيام قليلة.
+ * جمع الصفر في الترتيب يمنع القاعدة من المرور بالأرقام على كل ما أُضيف بعد هذه الأيام.
  */
-export function deliveredWithin(
-  { deliveredFrom, deliveredTo }: Filters,
-  where: SQL | undefined,
-  depth: number,
-): SQL | undefined {
-  if (!deliveredFrom || !deliveredTo || deliveredTo >= addDays(deliveredFrom, SORTED_DAYS)) {
-    return undefined;
+export function pathOf(filters: Filters): Path | undefined {
+  const { money, storedFrom, storedTo, ...others } = filters;
+  const is = unfinishedMoney(money);
+  if (is) {
+    return {
+      left: { ...filters, money: undefined },
+      latest: (where, depth) => ofUnfinishedMoney(is, where, depth),
+    };
   }
-  return sql`(select ${shipments.id} from ${shipments} where ${where}
-    order by ${shipments.id} + 0 desc limit ${depth})`;
+  if (
+    isShort(others.deliveredFrom, others.deliveredTo) ||
+    isShort(others.movedFrom, others.movedTo)
+  ) {
+    return {
+      left: filters,
+      latest: (where, depth) =>
+        sql`(select ${shipments.id} from ${shipments} where ${where} 
+          order by ${shipments.id} + 0 desc limit ${depth})`,
+    };
+  }
+  if (!isShort(storedFrom, storedTo)) return undefined;
+  const entered = and(...onDays(storeEntries.at, storedFrom, storedTo));
+  return {
+    left: { ...others, money },
+    // نرتب ثم نفحص شحنة شحنة حتى يكفي العدد. offset 0 يمنع القاعدة من قراءة شحنات الإقليم كلها أولاً
+    latest: (where, depth) => sql`(select entry.id from (
+        select ${storeEntries.shipmentId} as id from ${storeEntries} where ${entered}
+        order by ${storeEntries.shipmentId} + 0 desc offset 0) as entry
+      where exists (select from ${shipments}
+        where ${and(sql`${shipments.id} = entry.id`, where)} offset 0)
+      limit ${depth})`,
+  };
 }
 
 /**
- * المرور من فروعه يسبق غيره حين لا يضيّق الفلتر شيئاً: لا فلتر سوى المكان والأيام، أو «سُلّمت» وهي أكثر الشحنات.
+ * المرور من فروعه يسبق غيره حين لا يضيّق الفلتر شيئاً: لا فلتر سوى المكان والأيام،
+ * أو «سُلّمت» و«دُفع للتاجر» وهي أكثر الشحنات.
  * ما سواهما نادر في الفرع وله فهرسه، فالمرور من كل فرع يقرأ شحناته كلها بحثاً عن القليل.
  */
 export function isBroad({ status, ...filters }: Filters): boolean {
   if (status !== undefined && status !== "delivered") return false;
   const { atBranchId, branchId, regionId, createdFrom, createdTo, ...rest } = filters;
-  // أيام التسليم لها فهرسها. الشحنة قد تُسلَّم بعد شهر من إضافتها، فلا يحد المرور من الفروع أول
-  const { deliveredTo, ...narrow } = rest;
+  // أيام التسليم والحركة لها فهرسها. الشحنة قد تُسلَّم بعد شهر من إضافتها، فلا يحد المرور من الفروع أول
+  const { deliveredTo, movedTo, storedFrom, storedTo, money, ...narrow } = rest;
+  if (money === "customer") return false;
   return Object.values(narrow).every((value) => value === undefined);
 }

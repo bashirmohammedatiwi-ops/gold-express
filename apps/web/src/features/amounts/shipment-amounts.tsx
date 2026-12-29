@@ -19,14 +19,21 @@ import { CourierCode } from "./courier-code";
 import { OwnerCode } from "./owner-code";
 
 /** المبلغ الذي يطلبه الزبون، وأين وصلت موافقة التاجر عليه */
-export function ShipmentAmountsPanel({ number }: { number: string }) {
+export function ShipmentAmountsPanel({
+  number,
+  withAsk = false,
+}: {
+  number: string;
+  /** زر الطلب فيها. وصفحة الشحنة زرها «ماذا حدث؟» */
+  withAsk?: boolean;
+}) {
   const [asking, setAsking] = useState(false);
   const { data } = useQuery(shipmentAmountsQuery(number));
   if (!data) return null;
   const { items, asks, confirms, givesCode } = data;
   const [last, ...past] = items;
   const isWaiting = last?.status === "waiting";
-  const mayAsk = asks && !asks.stopped && !isWaiting;
+  const mayAsk = withAsk && asks && !asks.stopped && !isWaiting;
   if (!last && !mayAsk) return null;
   return (
     <Panel waiting={isWaiting}>

@@ -1,5 +1,5 @@
 /** ما يختاره المستخدم في فلاتر الشحنات، شرطاً شرطاً */
-import { addDays } from "@dahab/shared";
+import { addDays, can } from "@dahab/shared";
 import {
   and,
   eq,
@@ -16,10 +16,17 @@ import {
 } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../../db/client.ts";
-import { shipmentEvents, shipments } from "../../db/schema/index.ts";
+import {
+  merchantDues,
+  shipmentEvents,
+  shipments,
+  storeEntries,
+  tripShipments,
+} from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { branchIdsOfRegion, IS_DELIVERED, IS_LATE, IS_OPEN } from "../../lib/scope.ts";
+import { moneyIs } from "./money-place.ts";
 import type { Filters } from "./shipment-paths.ts";
 
 type Condition = SQL | undefined;
@@ -30,9 +37,13 @@ const given = <T>(value: T | undefined, condition: (value: T) => Condition): Con
 /** بداية هذا اليوم في بغداد */
 const startOf = (day: string) => sql`(${day}::date::timestamp at time zone 'Asia/Baghdad')`;
 const endOf = (day: string) => startOf(addDays(day, 1));
-export const onDays = (column: PgColumn, from: string | undefined, to: string | undefined) => [
-  given(from, (day) => gte(column, startOf(day))),
-  given(to, (day) => lt(column, endOf(day))),
+export const onDays = (
+  column: PgColumn | SQL,
+  from: string | undefined,
+  to: string | undefined,
+) => [
+  given(from, (day) => sql`${column} >= ${startOf(day)}`),
+  given(to, (day) => sql`${column} < ${endOf(day)}`),
 ];
 
 const BAGHDAD_DAY = sql`(now() at time zone 'Asia/Baghdad')::date`;
@@ -47,6 +58,21 @@ const POSTPONED: Record<NonNullable<Filters["postponed"]>, SQL> = {
 const enteredStoreOf = (branchId: number) =>
   sql`exists (select from ${shipmentEvents} e where e.shipment_id = ${shipments.id}
     and e.branch_id = ${branchId} and e.type in ('warehouse_in', 'arrive', 'back_to_warehouse'))`;
+
+/** أول دخولها أحد مخازننا */
+export const STORED_AT = sql<Date | null>`(select ${storeEntries.at} from ${storeEntries}
+  where ${storeEntries.shipmentId} = ${shipments.id})`.mapWith(storeEntries.at);
+
+/** المستند يذكر شحناته في جدوله. السطر الملغى يبقى في إقفاله: نقده عُدّ فيه */
+function documented({ payoutId, closingId, tripId }: Filters): Condition[] {
+  const listed = (table: typeof merchantDues | typeof tripShipments, one: SQL) =>
+    sql`${shipments.id} in (select ${table.shipmentId} from ${table} where ${one})`;
+  return [
+    given(payoutId, (id) => listed(merchantDues, eq(merchantDues.payoutId, id))),
+    given(closingId, (id) => listed(merchantDues, eq(merchantDues.closingId, id))),
+    given(tripId, (id) => listed(tripShipments, eq(tripShipments.tripId, id))),
+  ];
+}
 
 /** أين هي ولمن */
 function placed(query: Filters): Condition[] {
@@ -65,10 +91,20 @@ function placed(query: Filters): Condition[] {
   ];
 }
 
+/**
+ * محاسب الإدارة يعدّ ما في الطريق إليه ولا يرى كم أُرسل قبل عدّه، فلا يجمعه من شحنات هذا التوريد.
+ * وعند غيره يُخفى ما لم يُعدّ من نقد المندوبين وحده.
+ */
+export const amountSeen = (actor: Actor, { money }: Pick<Filters, "money">): SQL<number | null> =>
+  money === "to_company" && actor.scope === "company" && can(actor, "cash.receive")
+    ? sql<number | null>`null::bigint`
+    : visibleAmount(actor);
+
 /** المبلغ كما يراه السائل، فلا يعرف بالتجربة مبلغاً أُخفي عنه */
-function priced(actor: Actor, { minAmount, maxAmount }: Filters): Condition[] {
+function priced(actor: Actor, filters: Filters): Condition[] {
+  const { minAmount, maxAmount } = filters;
   const { codAmount } = shipments;
-  const seen = visibleAmount(actor);
+  const seen = amountSeen(actor, filters);
   return [
     // الأول وحده له فهرس
     given(minAmount, (amount) => and(gte(codAmount, amount), gte(seen, amount))),
@@ -76,11 +112,14 @@ function priced(actor: Actor, { minAmount, maxAmount }: Filters): Condition[] {
   ];
 }
 
-export function wanted(actor: Actor, query: Filters): Condition[] {
+/** left: ما لم يفحصه الطريق إلى الشحنات بنفسه */
+export function wanted(actor: Actor, query: Filters, left = query): Condition[] {
   const { status, direction, deliveredFrom, deliveredTo } = query;
   return [
     ...placed(query),
     ...priced(actor, query),
+    ...documented(query),
+    given(left.money, moneyIs),
     given(status, (value) => eq(shipments.status, value)),
     given(direction, (value) => eq(shipments.direction, value)),
     query.open ? IS_OPEN : undefined,
@@ -99,12 +138,14 @@ export function wanted(actor: Actor, query: Filters): Condition[] {
     ...(deliveredFrom || deliveredTo
       ? [IS_DELIVERED, ...onDays(shipments.statusChangedAt, deliveredFrom, deliveredTo)]
       : []),
+    ...onDays(shipments.statusChangedAt, query.movedFrom, query.movedTo),
+    ...onDays(STORED_AT, left.storedFrom, left.storedTo),
   ];
 }
 
 /**
  * القائمة بترتيب الأرقام، والأيام بلا هذا تُبحث بالمرور على كل ما جاء بعدها.
- * الشحنة أُنشئت قبل تسليمها، فآخر يوم للتسليم حد لأرقامها أيضاً.
+ * الشحنة أُنشئت قبل كل ما حدث لها، فآخر يوم للتسليم أو الحركة حد لأرقامها أيضاً.
  */
 export async function numbersOfDays(
   tx: Tx,
@@ -112,9 +153,13 @@ export async function numbersOfDays(
     createdFrom,
     createdTo,
     deliveredTo,
-  }: Pick<Filters, "createdFrom" | "createdTo" | "deliveredTo">,
+    storedTo,
+    movedTo,
+  }: Pick<Filters, "createdFrom" | "createdTo" | "deliveredTo" | "storedTo" | "movedTo">,
 ): Promise<Condition[]> {
-  const last = [createdTo, deliveredTo].filter((day) => day !== undefined).sort()[0];
+  const last = [createdTo, deliveredTo, storedTo, movedTo]
+    .filter((day) => day !== undefined)
+    .sort()[0];
   if (createdFrom === undefined && last === undefined) return [];
   const { rows } = await tx.execute<{ after: string | null; before: string | null }>(
     sql`select after, before from shipment_ids_between(

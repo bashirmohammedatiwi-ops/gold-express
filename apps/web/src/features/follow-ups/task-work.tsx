@@ -74,7 +74,7 @@ export function TaskWork() {
       )}
       {task?.kind === "courier_waiting" && <DeliveryProofPanel number={task.number} />}
       {(task?.kind === "courier_waiting" || task?.kind === "carrier_partial") && (
-        <ShipmentAmountsPanel number={task.number} />
+        <ShipmentAmountsPanel number={task.number} withAsk />
       )}
       {data && !task && (
         <NoTask

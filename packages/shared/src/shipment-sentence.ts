@@ -7,6 +7,7 @@ import { daysAgo } from "./day-text.ts";
 import { toLatinDigits } from "./phone.ts";
 import { FAILURE_REASONS, type FailureReason } from "./shipment.ts";
 import type { FilterValues } from "./shipment-conditions.ts";
+import type { MoneyFilter } from "./shipment-money.ts";
 import { WRITTEN_GOVERNORATES } from "./written-place.ts";
 
 interface Named {
@@ -37,7 +38,42 @@ const TIMES: Record<string, number> = { الف: 1000, مليون: 1_000_000 };
 const dinars = (count = "", unit = "") => String(Number(count) * (TIMES[unit] ?? 1));
 const always = (values: FilterValues) => () => values;
 
+const COMPANY = "(?:ال)?(?:اداره|شركه|مركز)";
+/** «عند المندوب» وحدها حالة الشحنة، و«مالها عند المندوب» بعد تسليمها. فلا تُفهم هذه بلا كلمة المال */
+const WHERE_MONEY: Record<
+  Exclude<MoneyFilter, "owed" | "available" | "reserved" | "held">,
+  string
+> = {
+  customer: "(?:عند |مع )(?:ال)?زبون",
+  courier: "(?:(?:عند |مع |بذمه )(?:ال)?(?:مندوب|مندوبين)|لم يعد|ما انعد)",
+  carrier: "(?:عند |مع |بذمه )?شركه (?:ال)?توصيل",
+  branch: "(?:(?:في |ب)(?:صندوق )?(?:ال)?فرع|(?:في )?صندوق (?:ال)?فرع)",
+  // قبل «في الطريق» وحدها، وهي عندهم إلى الإدارة
+  to_merchant: "(?:خرج|خرجت|طلع|بالطريق) (?:الي التاجر|للتاجر)",
+  to_company: `(?:(?:في الطريق|بالطريق)(?: (?:الي |لل|ل)${COMPANY})?|راح(?:ت)? لل${COMPANY})`,
+  company: `(?:(?:في |ب|عند )?(?:صندوق )?${COMPANY})`,
+  paid: "(?:(?:دفع|دفعت|وصل|مدفوع|مدفوعه)(?: (?:الي التاجر|للتاجر))?|عند التاجر)",
+};
+const HER_MONEY = "(?:مالها|فلوسها|نقدها|مبلغها|المال|النقد|الفلوس)";
+const PAID = "(?:دفع|دفعت|تدفع|يدفع|ندفع|مدفوع|مدفوعه)";
+/** «دفعة 12»، «إقفال رقم 5»، «رحلة 7» */
+const document = (name: string, key: "payoutId" | "closingId" | "tripId"): Rule => [
+  `(?:(?:في|من) )?(?:ال)?${name} (?:(?:التاجر|المندوب) )?(?:رقم )?(\\d{1,9})`,
+  ([, number]) => ({ [key]: number ?? "" }),
+];
+
 const MONEY: Rule[] = [
+  document("(?:دفعه|كشف)", "payoutId"),
+  document("(?:اقفال|تصفيه)", "closingId"),
+  document("رحله", "tripId"),
+  [`(?:${HER_MONEY} )?(?:لم|ما|غير) ${PAID}(?: (?:الي التاجر|للتاجر))?`, always({ money: "owed" })],
+  [`(?:${HER_MONEY} )?جاهز(?:ه)? للدفع`, always({ money: "available" })],
+  [`(?:${HER_MONEY} )?محجوز(?:ه)?(?: في دفعه)?`, always({ money: "reserved" })],
+  [`${HER_MONEY} (?:موقوف|موقوفه|قيد التحقق)`, always({ money: "held" })],
+  [`${PAID} (?:الي التاجر|للتاجر)`, always({ money: "paid" })],
+  ...Object.entries(WHERE_MONEY).map(
+    ([place, written]): Rule => [`${HER_MONEY} ${written}`, always({ money: place })],
+  ),
   [
     "(?:مبلغها )?(?:فوق|اكثر من|اكبر من) (\\d+)(?: (الف|مليون))?(?: دينار)?",
     ([, count, unit]) => ({ minAmount: dinars(count, unit) }),
@@ -57,14 +93,31 @@ const created = (first: number, last: number): FilterValues => ({
   createdFrom: daysAgo(first),
   createdTo: daysAgo(last),
 });
+const STORED = "(?:دخلت|وصلت) (?:الي |لل|ل)?(?:ال)?مخزن";
+const stored = (first: number, last: number): FilterValues => ({
+  storedFrom: daysAgo(first),
+  storedTo: daysAgo(last),
+});
+const MOVED = "(?:تحركت|اخر حركتها|اخر حركه|تغيرت)";
+const moved = (first: number, last: number): FilterValues => ({
+  movedFrom: daysAgo(first),
+  movedTo: daysAgo(last),
+});
 /** «آخر 7 أيام» فيها اليوم، وأكثر ما يُكتب في الرابط 999 */
 const lastDays = (count = "") => Math.min(Math.max(Number(count), 1), 999) - 1;
 const POSTPONED = "(?:ال)?(?:مؤجله|موجله|مؤجلات|موجلات|اجلت|تاجلت)";
+/** كل ما حدث في يوم يُسأل عنه بالكلام نفسه */
+const happened = (verb: string, on: (first: number, last: number) => FilterValues): Rule[] => [
+  [`${verb} (?:هذا )?اليوم`, always(on(0, 0))],
+  [`${verb} (?:امس|البارحه)`, always(on(1, 1))],
+  [`${verb} (?:في |خلال )?اخر (\\d+) (?:ايام|يوم|يوما)`, ([, n]) => on(lastDays(n), 0)],
+  [`${verb} (?:هذا الاسبوع|اخر اسبوع)`, always(on(6, 0))],
+];
 const TIME: Rule[] = [
-  [`${DELIVERED} (?:هذا )?اليوم`, always(delivered(0, 0))],
-  [`${DELIVERED} (?:امس|البارحه)`, always(delivered(1, 1))],
-  [`${DELIVERED} (?:في |خلال )?اخر (\\d+) (?:ايام|يوم|يوما)`, ([, n]) => delivered(lastDays(n), 0)],
-  [`${DELIVERED} (?:هذا الاسبوع|اخر اسبوع)`, always(delivered(6, 0))],
+  // «وصلت المخزن» قبل «وصلت» وحدها، وهي عندهم «سُلّمت»
+  ...happened(STORED, stored),
+  ...happened(MOVED, moved),
+  ...happened(DELIVERED, delivered),
   [`${POSTPONED} (?:(?:الي|ل) )?(?:اليوم|لليوم)`, always({ postponed: "today" })],
   [`${POSTPONED} (?:(?:الي|ل) )?(?:غدا|الغد|غد|باجر|بعد اليوم)`, always({ postponed: "later" })],
   [`${POSTPONED} (?:و)?(?:فات|فايت)(?: موعدها)?`, always({ postponed: "past" })],

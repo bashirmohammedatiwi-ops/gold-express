@@ -1,5 +1,13 @@
+import type { ShipmentList } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
 import { ADMIN, CASHIER, MANAGER, shot } from "./helpers.ts";
+
+/** إقفال في فرع من يفتح. رقمه يتغير مع يوم التشغيل */
+async function lastClosing(page: Page): Promise<string> {
+  const list = await page.request.get("/api/shipments?money=branch");
+  const { items } = (await list.json()) as ShipmentList;
+  return `/cash/${items[0]?.money.closingId}`;
+}
 
 const COMPANY_PAGES = {
   home: "/",
@@ -84,6 +92,7 @@ const CASHIER_PAGES = {
   cash: "/cash",
   "cashier-payouts": "/payouts",
   "cashier-remit": "/remit",
+  "cashier-closing": lastClosing,
   box: "/box",
   expenses: "/expenses",
   "cashier-cases": "/cases",
@@ -112,13 +121,13 @@ for (const { user, session, pages, lists } of [
     user: "الإدارة",
     session: ADMIN.session,
     pages: COMPANY_PAGES,
-    lists: { "/trips": "trip", "/users": "user" },
+    lists: { "/trips": "trip", "/users": "user", "/shipments": "shipment" },
   },
   {
     user: "الفرع",
     session: MANAGER.session,
     pages: BRANCH_PAGES,
-    lists: { "/couriers": "courier" },
+    lists: { "/couriers": "courier", "/shipments": "branch-shipment" },
   },
   { user: "المحاسب", session: CASHIER.session, pages: CASHIER_PAGES, lists: {} },
 ]) {
@@ -134,7 +143,7 @@ for (const { user, session, pages, lists } of [
         await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
         await page.setViewportSize({ width, height });
         for (const [name, path] of Object.entries(pages)) {
-          await page.goto(path);
+          await page.goto(typeof path === "string" ? path : await path(page));
           await check(page, `${look}-${name}`, errors);
         }
         for (const [list, name] of Object.entries(lists)) {

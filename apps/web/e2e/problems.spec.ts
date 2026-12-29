@@ -7,6 +7,7 @@ import {
   openSection,
   SUPPORT_PHONE,
   shot,
+  whatHappened,
 } from "./helpers.ts";
 
 /** المتابعة تعمل على القضية، والمدير يقرر ما يُدفع */
@@ -85,7 +86,7 @@ test.describe("بلاغ جديد", () => {
 
   test("من صفحة الشحنة، ويصل صاحبه", async ({ page }) => {
     const number = await createShipment(page);
-    await page.getByRole("button", { name: "بلّغ عن مشكلة" }).click();
+    await whatHappened(page, "بلّغ عن مشكلة");
     await dialog(page).getByLabel("ما المشكلة؟").selectOption({ label: "هاتف أو عنوان ناقص" });
     await expect(dialog(page).getByLabel("رقم الشحنة")).toHaveValue(number);
     await dialog(page).getByLabel("ماذا حدث؟").fill("العنوان بلا نقطة دالة");
