@@ -8,6 +8,7 @@ import { type App, done, ok } from "../../http/module.ts";
 import type { WebhooksService } from "../webhooks/webhooks.service.ts";
 import { type ApiGuard, keyOf } from "./api-guard.ts";
 import { openStores } from "./api-place.ts";
+import { storesForTest } from "./test-stores.ts";
 
 export function systemRoutes(v1: App, guard: ApiGuard, db: Db, webhooks: WebhooksService): void {
   const onRequest = guard("shipments.read", "money.use");
@@ -23,7 +24,7 @@ export function systemRoutes(v1: App, guard: ApiGuard, db: Db, webhooks: Webhook
         );
         return {
           ...{ name, mode, is_active: member.isMerchantActive },
-          stores: await openStores(tx, member),
+          stores: await (mode === "live" ? openStores : storesForTest)(tx, member),
           can: {
             create_shipments: memberCan(member, "shipments.create"),
             see_fees: memberCan(member, "fee.read"),

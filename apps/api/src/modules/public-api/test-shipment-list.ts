@@ -12,8 +12,8 @@ import { testShipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 import { pageOf } from "../../lib/page.ts";
 import { onDays } from "../shipments/shipment-filters.ts";
-import { assertOwnStore } from "./api-place.ts";
 import { toCounts } from "./api-shipment-list.ts";
+import { assertTestStore } from "./test-stores.ts";
 
 const said = (field: "phone" | "phone2" | "status") =>
   sql`${testShipments.shipment} ->> ${sql.raw(`'${field}'`)}`;
@@ -61,7 +61,7 @@ async function inQuery(
   member: Member,
   { store_id, from, to }: { store_id?: number; from?: string; to?: string },
 ): Promise<SQL | undefined> {
-  if (store_id !== undefined) await assertOwnStore(tx, member, store_id);
+  if (store_id !== undefined) await assertTestStore(tx, member, store_id);
   return and(
     store_id === undefined ? undefined : eq(testShipments.storeId, store_id),
     ...onDays(testShipments.createdAt, from, to),

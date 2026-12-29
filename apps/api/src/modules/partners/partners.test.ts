@@ -4,6 +4,7 @@ import type {
   ApiEvents,
   ApiMerchant,
   ApiShipment,
+  ApiStoreAdded,
   KeyList,
 } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -120,6 +121,21 @@ describe("تجار الشريك", () => {
     expect((await ship(id, view)).status).toBe(403);
     const { body: account } = await a.call<ApiAccount>("GET", "account", undefined, view, id);
     expect(account.can).toEqual({ create_shipments: false, see_fees: false });
+  });
+
+  test("يفتح لتاجره متجراً ثانياً ويشحن منه باسمه، ولا يفتح لمن ليس من تجاره", async () => {
+    const id = await added();
+    const open = (name: string, by: number) =>
+      a.call<ApiStoreAdded & ApiErrorBody>("POST", "stores", { name }, key, by);
+    const { status, body } = await open("فرعه الثاني", id);
+    expect([status, body.stores.length]).toEqual([201, 2]);
+    const sent = await a.call<ApiShipment>(
+      ...(["POST", "shipments", a.order({ store_id: body.store.id }), key, id] as const),
+    );
+    expect(sent.body.store_id).toBe(body.store.id);
+    // صار له متجران، فيلزم رقم المتجر كما في كل حساب له أكثر من متجر
+    expect((await ship(id)).body.error.code).toBe("store_required");
+    expect((await open("ليس من تجاره", oldMerchant)).body.error.code).toBe("unknown_merchant");
   });
 
   test("لحساب شريك وبمفتاح حقيقي لكل متاجره", async () => {

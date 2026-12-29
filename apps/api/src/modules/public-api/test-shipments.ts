@@ -30,7 +30,7 @@ import {
 } from "@dahab/shared";
 import { and, asc, eq, inArray, lt } from "drizzle-orm";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { type TestSaved, testShipments } from "../../db/schema/index.ts";
+import { type TestSaved, testShipments, testStores } from "../../db/schema/index.ts";
 import { newToken } from "../../lib/crypto.ts";
 import { fromUniqueViolation } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
@@ -38,13 +38,14 @@ import { rulesIn } from "../../lib/workplace.ts";
 import { type KnownArea, knownAreas } from "../areas/open-areas.ts";
 import type { Label } from "../labels/label-data.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
-import { areaAfter, areaFor, storeFor } from "./api-place.ts";
+import { areaAfter, areaFor } from "./api-place.ts";
 import { ApiProblem } from "./api-problem.ts";
 import { type Links, toApiOrder } from "./api-shipment-view.ts";
 import type { ApiShipments } from "./api-shipments.ts";
 import { answerTest, testWays } from "./test-answers.ts";
 import { lockOrder, orderRows, saveOthers, settled, type TestRow } from "./test-orders.ts";
 import { countTests, listTests, mine } from "./test-shipment-list.ts";
+import { isTestStore, testStoreFor } from "./test-stores.ts";
 import { type TestReader, tellTest, testLabel, testPhoto, viewTestRow } from "./test-view.ts";
 
 type Amounts = Pick<TestSaved, "cod_amount" | "declared_value">;
@@ -228,7 +229,7 @@ export class TestShipments implements ApiShipments {
     parcels: readonly Parcel[],
   ): Promise<{ isNew: boolean; rows: TestRow[]; warnings: ApiWarningCode[] }> {
     const { reference, province, allow_open = false } = input;
-    const storeId = await storeFor(tx, member, input.store_id);
+    const storeId = await testStoreFor(tx, member, input.store_id);
     const { merchantId } = member;
     const before = await orderRows(tx, { merchantId, storeId, reference });
     if (before.length > 0) return { isNew: false, rows: before, warnings: ["already_exists"] };
@@ -277,7 +278,9 @@ export class TestShipments implements ApiShipments {
   ): Promise<Price> {
     const area = areas.find(({ id }) => id === areaId);
     if (!area) return { area: null, fee: null };
-    const { fee } = await this.#writer.quoteIn(tx, member, { storeId, areaId: area.id });
+    // المتجر الجديد يعمل بأسعار حسابه في فرعه نفسه
+    const priced = { storeId: isTestStore(storeId) ? null : storeId, areaId: area.id };
+    const { fee } = await this.#writer.quoteIn(tx, member, priced);
     return { area: { id: area.id, name: area.name }, fee };
   }
 
@@ -342,4 +345,5 @@ export const deleteOldTests = (db: Db): Promise<void> =>
   db.asSystem(async (tx) => {
     const before = new Date(Date.now() - TEST_DAYS * 86_400_000);
     await tx.delete(testShipments).where(lt(testShipments.createdAt, before));
+    await tx.delete(testStores).where(lt(testStores.createdAt, before));
   });

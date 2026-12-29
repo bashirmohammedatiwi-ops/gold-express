@@ -1,4 +1,5 @@
 /** أخطاء واجهة الربط: رمز ثابت لا يتغير بعد نشره، وشرح بلغتين لمن يبرمج في الطرف الآخر */
+import { MOST_STORES } from "./merchant-shop.ts";
 import { MOST_PARCELS } from "./order-parcels.ts";
 import { PARTNER_LIMITS } from "./partners.ts";
 
@@ -52,6 +53,22 @@ export const API_ERRORS = {
   unknown_store: {
     ar: "المتجر غير موجود، أو ليس من متاجر هذا المفتاح",
     en: "Unknown store, or this key does not cover it",
+  },
+  store_name_taken: {
+    ar: "هذا اسم حسابك نفسه، وصار اسم متجرك الأول. اكتب اسماً غيره",
+    en: "This is your account's own name, which your first store already has. Use another name",
+  },
+  store_closed: {
+    ar: "هذا المتجر متوقف. يعيد صاحب الحساب فتحه من التطبيق",
+    en: "This store is closed. The account owner can open it again in the app",
+  },
+  stores_full: {
+    ar: `وصل الحساب إلى ${MOST_STORES} متجراً. تواصل معنا`,
+    en: `The account has reached ${MOST_STORES} stores. Please contact us`,
+  },
+  ask_branch: {
+    ar: "شحنات هذا الحساب كثيرة، فيفتح فرعك المتجر الجديد في وقت هادئ. تواصل معنا",
+    en: "This account has many shipments, so your branch opens the new store at a quiet time. Please contact us",
   },
   period_too_long: {
     ar: "المدة لا تزيد على 93 يوماً. اطلبها على أجزاء",

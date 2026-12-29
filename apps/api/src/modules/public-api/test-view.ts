@@ -16,6 +16,7 @@ import { type DoorFacts, mayShare, NOTHING_AT_DOOR, photoUrl } from "../webhooks
 import { tellMerchant } from "../webhooks/tell.ts";
 import { type Links, warningsOf } from "./api-shipment-view.ts";
 import type { TestRow } from "./test-orders.ts";
+import { isTestStore } from "./test-stores.ts";
 
 /** من يعرض شحناته: مفتاحه، وما يعطيه فرعه للمتاجر */
 export interface TestReader {
@@ -62,7 +63,9 @@ export function tellTest(
   const { number, reference, order, store_id, status, status_text, is_returning } = shown;
   const { cod_amount, failure_reason, failure_text, postponed_to } = shown;
   const { courier, delivery_photo_url } = shown;
-  return tellMerchant(tx, { merchantId, storeId, mode: "test" }, type, {
+  // متجر أضافته التجربة لا يعرفه سجل الأحداث، ومن يراه يرى الحساب كله
+  const where = { merchantId, storeId: isTestStore(storeId) ? null : storeId };
+  return tellMerchant(tx, { ...where, mode: "test" }, type, {
     ...{ number, reference, order, store_id, status, status_text, is_returning, cod_amount },
     ...{ failure_reason, failure_text, postponed_to, courier, delivery_photo_url, part_of: null },
   } satisfies ApiEventShipment);
