@@ -25,6 +25,23 @@ export async function shot(page: Page, name: string, fullPage = false): Promise<
   await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage });
 }
 
+const LOOKS = [
+  { look: "phone", width: 360, height: 780, theme: "light" },
+  { look: "night", width: 1440, height: 900, theme: "dark" },
+  { look: "desktop", width: 1440, height: 900, theme: "light" },
+];
+/** الشاشة نفسها على الهاتف وفي الليل. الأخيرة نهارية، فيكمل الاختبار عليها */
+export async function shotAll(page: Page, name: string) {
+  if (!process.env.SHOTS) return;
+  for (const { look, width, height, theme } of LOOKS) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    await shot(page, `${name}-${look}`);
+  }
+}
+
 /** هاتف مندوب دخل تطبيقه، بلا شاشته */
 export async function phoneOf(
   playwright: PlaywrightWorkerArgs["playwright"],

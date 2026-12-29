@@ -27,32 +27,34 @@ export const ASSIGN_QUESTION_CODES = Object.keys(ASSIGN_QUESTIONS) as [
   ...AssignQuestion[],
 ];
 
-export const bulkBody = z
-  .object({
-    action: z.enum(BULK_ACTION_CODES),
-    items: z
-      .array(z.object({ number: z.string().max(40), requestId: z.uuid() }))
-      .min(1, "حدد شحنة")
-      .max(MOST_BULK, `أكثر ما يُنفذ مرة واحدة ${MOST_BULK} شحنة`)
-      .refine(
-        (items) => new Set(items.map(({ number }) => number)).size === items.length,
-        "شحنة مكررة",
-      ),
-    courierId: z.uuid("اختر المندوب").optional(),
-    /** اليوم الذي نوزع له */
-    day: z.iso.date().optional(),
-    /** ما وافق عليه بعد أن قرأه في المعاينة */
-    accepted: z.array(z.enum(ASSIGN_QUESTION_CODES)).default([]),
-    note: optionalText(400).optional(),
-  })
-  .superRefine(({ action, courierId, note }, ctx) => {
-    if (action === "assign" && !courierId) {
-      ctx.addIssue({ code: "custom", path: ["courierId"], message: "اختر المندوب" });
-    }
-    if (action !== "assign" && !note) {
-      ctx.addIssue({ code: "custom", path: ["note"], message: "اكتب السبب" });
-    }
-  });
+const bulkFields = z.object({
+  action: z.enum(BULK_ACTION_CODES),
+  items: z
+    .array(z.object({ number: z.string().max(40), requestId: z.uuid() }))
+    .min(1, "حدد شحنة")
+    .max(MOST_BULK, `أكثر ما يُنفذ مرة واحدة ${MOST_BULK} شحنة`)
+    .refine(
+      (items) => new Set(items.map(({ number }) => number)).size === items.length,
+      "شحنة مكررة",
+    ),
+  courierId: z.uuid("اختر المندوب").optional(),
+  /** اليوم الذي نوزع له */
+  day: z.iso.date().optional(),
+  /** ما وافق عليه بعد أن قرأه في المعاينة */
+  accepted: z.array(z.enum(ASSIGN_QUESTION_CODES)).default([]),
+  note: optionalText(400).optional(),
+});
+const hasCourier = ({ action, courierId }: z.output<typeof bulkFields>) =>
+  action !== "assign" || courierId !== undefined;
+const hasNote = ({ action, note }: z.output<typeof bulkFields>) =>
+  action === "assign" || Boolean(note);
+
+/** السبب يُكتب بعد أن يرى من سيتغير، فلا يلزم المعاينة */
+export const bulkPreviewBody = bulkFields.refine(hasCourier, {
+  path: ["courierId"],
+  message: "اختر المندوب",
+});
+export const bulkBody = bulkPreviewBody.refine(hasNote, { path: ["note"], message: "اكتب السبب" });
 
 /**
  * - changes: تتغير.

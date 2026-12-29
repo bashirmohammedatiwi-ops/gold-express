@@ -145,7 +145,11 @@ test("مشرفان معاً: كل شحنة لواحد منهما، والثان�
 test("إلغاء الجديدة وإرجاع الراجع وإعادة إرساله، بقواعد كل عملية وصلاحيتها", async () => {
   const [fresh, stored] = [await w.create(), await w.stored()];
   const cancel = { action: "cancel", items: listed([fresh, stored]) };
-  const missingNote = await w.call(w.cookies.admin, "POST", PREVIEW, cancel);
+  const missingNote = await w.call(w.cookies.admin, "POST", EXECUTE, cancel);
+  expect(outcomes(await bulk(w.cookies.admin, PREVIEW, cancel))).toEqual([
+    "changes",
+    "wrong_status",
+  ]);
   expect(missingNote.json().fields).toHaveProperty("note");
   const note = "طلبها التاجر";
   expect((await w.call(w.cookies.witness, "POST", PREVIEW, { ...cancel, note })).statusCode).toBe(
