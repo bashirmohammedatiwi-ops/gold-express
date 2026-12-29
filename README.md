@@ -89,14 +89,17 @@ mobile/e2e/android/run.sh    # يمسح بيانات نسخة التدريب م�
 
 ## اقرأ بعدها
 
-| الملف                                                          | لمن                                                       |
-| -------------------------------------------------------------- | --------------------------------------------------------- |
-| [docs/architecture.md](docs/architecture.md)                   | لفهم النظام: أين كل شيء، وكيف يمر الطلب، وكيف تُعزل الفروع |
-| [docs/adding-a-module.md](docs/adding-a-module.md)             | لإضافة قسم أو جدول أو شاشة                                 |
-| [docs/decisions.md](docs/decisions.md)                         | لماذا اخترنا ما اخترنا، وما أُجّل عمداً                      |
-| [docs/deployment.md](docs/deployment.md)                       | للخادم الحقيقي: الإعدادات والمفاتيح والنسخ الاحتياطي        |
-| [deploy/production](deploy/production/README.md)               | لتنصيب الخادم الحقيقي، واسترجاعه من النسخ الاحتياطية       |
-| [deploy/training](deploy/training/README.md)                   | لتنصيب نسخة التدريب على خادم فيه تطبيقات أخرى             |
-| [docs/performance.md](docs/performance.md)                     | أرقام السرعة على حجم الهدف، وكيف تعاد                     |
-| [integrations/woocommerce](integrations/woocommerce/README.md) | لإضافة متاجر WooCommerce: كيف تعمل وكيف تُفحص               |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                             | قواعد الكود والأسماء والتغييرات                            |
+| الملف                                                          | لمن                                                          |
+| -------------------------------------------------------------- | ------------------------------------------------------------ |
+| [docs/handover.md](docs/handover.md)                           | لفريق يستلم النظام: من جهاز فارغ إلى أول تغيير ونشر واسترجاع |
+| [docs/architecture.md](docs/architecture.md)                   | لفهم النظام: أين كل شيء، وكيف يمر الطلب، وكيف تُعزل الفروع    |
+| [docs/adding-a-module.md](docs/adding-a-module.md)             | لإضافة قسم أو جدول أو شاشة                                    |
+| [docs/decisions.md](docs/decisions.md)                         | لماذا اخترنا ما اخترنا، وما أُجّل عمداً                         |
+| [docs/people.md](docs/people.md)                               | من يستعمل النظام، وما يوم كل واحد، وأي اختبار يمشيه          |
+| [docs/phone-apps-api.md](docs/phone-apps-api.md)               | لمن يبني شاشة في تطبيق هاتف: مسارات كل شاشة واختباراتها      |
+| [docs/deployment.md](docs/deployment.md)                       | للخادم الحقيقي: الإعدادات والمفاتيح والنسخ الاحتياطي           |
+| [deploy/production](deploy/production/README.md)               | لتنصيب الخادم الحقيقي، واسترجاعه من النسخ الاحتياطية          |
+| [deploy/training](deploy/training/README.md)                   | لتنصيب نسخة التدريب على خادم فيه تطبيقات أخرى                |
+| [docs/performance.md](docs/performance.md)                     | أرقام السرعة على حجم الهدف، وكيف تعاد                        |
+| [integrations/woocommerce](integrations/woocommerce/README.md) | لإضافة متاجر WooCommerce: كيف تعمل وكيف تُفحص                  |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                             | قواعد الكود والأسماء والتغييرات                               |
