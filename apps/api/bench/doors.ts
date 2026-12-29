@@ -71,7 +71,7 @@ async function measureCarrierDoor() {
     );
   await open("الرئيسية", ["home"]);
   await open("ما بعهدتها", ["parcels"]);
-  await open("ما سلّمته", ["parcels?view=delivered"]);
+  await open("ما انتهى عندها", ["parcels?view=ended"]);
   await open("محافظة واحدة", ["parcels?governorate=najaf"]);
   await open(
     "بحث برقم",

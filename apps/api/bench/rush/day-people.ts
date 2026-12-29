@@ -139,15 +139,20 @@ const IN_STORE = `status = 'at_warehouse' and direction = 'forward' and parcel_n
 /** لعنوان عند الفرع نفسه، فيخرج بلا نقل */
 const GOES_OUT = `${IN_STORE} and destination_branch_id = current_branch_id`;
 
-/** ما كان لفرع آخر يصير لعنوان عند فرعه: كل يوم نقيسه يسلّم آلافاً ولا يصل المخازن غيرها */
+/** أنشأه تاجر ولم يصل المخزن */
+const NOT_RECEIVED = `status = 'new' and direction = 'forward' and parcel_no is null
+  and area_id is not null and holder_type = 'merchant'`;
+
+/** ما لم يُستلم أو كان لفرع آخر يصير في المخزن لعنوان عند فرعه: كل يوم نقيسه يسلّم آلافاً */
 async function refill(each: number): Promise<void> {
   await owner.query(
-    `update shipments s set destination_branch_id = a.branch_id, area_id = a.id,
-       governorate = a.governorate
-     from (select id, current_branch_id as branch_id,
-         row_number() over (partition by current_branch_id order by id) as turn
-       from shipments where ${IN_STORE} and origin_branch_id = current_branch_id
-         and destination_branch_id <> current_branch_id) far
+    `update shipments s set status = 'at_warehouse', holder_type = 'branch',
+       current_branch_id = a.branch_id, destination_branch_id = a.branch_id,
+       area_id = a.id, governorate = a.governorate
+     from (select id, origin_branch_id as branch_id,
+         row_number() over (partition by origin_branch_id order by id) as turn
+       from shipments where (${IN_STORE} and origin_branch_id = current_branch_id
+         and destination_branch_id <> current_branch_id) or (${NOT_RECEIVED})) far
      cross join lateral (select * from areas where branch_id = far.branch_id and is_active
        order by id limit 1) a
      where s.id = far.id and far.turn <= $1`,
@@ -218,18 +223,28 @@ async function gatherLoads(branches: DayBranch[], deliveries: number): Promise<L
   return taken.map((load) => ({ ...load, courier: sessions.get(load.courierId) ?? "" }));
 }
 
-/** يعود بعض ما في المخزن إلى أصحابه ليُستلم من جديد. الإدخال نفسه لا يغيّر ما يُسلَّم */
+/**
+ * ما أنشأه التجار ولم يُستلم بعد، ثم يعود بعض ما في المخزن إلى أصحابه ليُستلم من جديد. الإدخال
+ * نفسه لا يغيّر ما يُسلَّم.
+ */
 async function gatherReceives(branches: DayBranch[], receives: number, loads: Load[]) {
   const kept = loads.flatMap(({ parcels }) => parcels.map(({ number }) => number));
+  const ids = branches.map(({ id }) => id);
   const rows = await rowsOf<{ number: string; branchId: number }>(
+    `select number, origin_branch_id as "branchId" from shipments
+     where ${NOT_RECEIVED} and origin_branch_id = any($1) order by id limit $2`,
+    [ids, receives],
+  );
+  const back = await rowsOf<{ number: string; branchId: number }>(
     `update shipments set status = 'new', holder_type = 'merchant', holder_user_id = null
      where id in (select id from shipments
        where status = 'at_warehouse' and direction = 'forward' and parcel_no is null
          and origin_branch_id = current_branch_id and current_branch_id = any($1)
          and number <> all($2) order by id limit $3)
      returning number, current_branch_id as "branchId"`,
-    [branches.map(({ id }) => id), kept, receives],
+    [ids, kept, receives - rows.length],
   );
+  rows.push(...back);
   if (rows.length < receives) throw outOfWork("ما يدخل المخازن", rows.length, receives);
   for (const { number, branchId } of rows)
     branches.find(({ id }) => id === branchId)?.toReceive.push(number);

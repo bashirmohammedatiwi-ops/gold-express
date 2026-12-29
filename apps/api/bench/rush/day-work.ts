@@ -206,7 +206,10 @@ export class DayWork {
     const withKey = ({ secret }: DayBranch) => ({ authorization: `Bearer ${secret}` });
     const merchant = (...paths: string[]) =>
       inBranch((branch) => get(`/api/merchant-app/${anyOf(paths)}`, asMember(branch.merchant)));
-    const numbers = this.#people.loads.flatMap(({ parcels }) => parcels.map((p) => p.number));
+    // أرقام التاجر الكبير في القاعدة كتبها fill.ts بغير شكل أرقامنا، فلا تُفتح بها صفحة
+    const numbers = this.#people.loads
+      .flatMap(({ parcels }) => parcels.map((p) => p.number))
+      .filter((number) => !number.startsWith("BIG"));
     const couriers = this.#people.loads.map(({ courier }) => courier);
 
     const jobs: Job[] = [
