@@ -205,6 +205,7 @@ const boxesOf = (tx: Tx, branchId: number, since: number): Promise<State["boxes"
             boxChecks.ownerId,
             used.map(({ ownerId }) => ownerId),
           ),
+          isNull(boxChecks.undoneAt),
         ),
       )
       .orderBy(boxChecks.ownerId, desc(boxChecks.id));

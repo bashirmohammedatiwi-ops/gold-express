@@ -4,6 +4,8 @@ import { z } from "zod";
 export const LEDGER_CHECKS = {
   zero_sum: "مجموع كل القيود صفر",
   account_moves: "رصيد كل حساب مجموع حركاته",
+  day_sums: "حركة كل حساب في كل يوم هي ما في الدفتر",
+  profit_sums: "ربح كل فرع هو ما في حسابات الإيراد والكلفة",
   courier_cash: "ذمة كل مندوب نقد شحناته التي لم تُعدّ",
   commissions: "لا مندوب أخذ عمولة أكثر مما كسب",
   merchant_dues: "مستحق كل تاجر مجموع شحناته التي لم تُدفع",

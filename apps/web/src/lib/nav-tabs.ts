@@ -1,5 +1,11 @@
 /** شاشات كل قسم. شاشة جديدة تعني سطراً هنا */
-import type { Permission } from "@dahab/shared";
+import {
+  type Permission,
+  REPORT_GROUPS,
+  REPORTS,
+  type ReportGroup,
+  type ReportName,
+} from "@dahab/shared";
 import {
   ArrowRightLeft,
   Banknote,
@@ -11,6 +17,7 @@ import {
   MapPin,
   MessageCircleQuestionMark,
   ShieldCheck,
+  Table2,
   TicketPercent,
   ToggleRight,
 } from "lucide-react";
@@ -174,6 +181,22 @@ export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/agreements", label: "الأسعار المتفق عليها", needsAny: ["prices.read"] },
   { href: "/merchants/approvals", label: "تجار ينتظرون اتصالنا", needsAny: ["merchants.write"] },
 ];
+const REPORT_ICONS: Record<ReportName, LucideIcon> = {
+  stages: Table2,
+};
+/** كل تقرير باسمه وصلاحيته من REPORTS في المشترك، وبترتيب الأسئلة */
+export interface ReportTab extends Tab {
+  group: ReportGroup;
+}
+export const REPORT_TABS: readonly ReportTab[] = (Object.keys(REPORT_GROUPS) as ReportGroup[])
+  .flatMap((group) =>
+    (Object.keys(REPORTS) as ReportName[]).filter((name) => REPORTS[name].group === group),
+  )
+  .map((name) => {
+    const { label, about, group, permissions } = REPORTS[name];
+    const icon = REPORT_ICONS[name];
+    return { href: `/reports/${name}`, label, about, group, icon, needsAny: permissions };
+  });
 /** تُفتح من شاشة أخرى أو من الحساب، ويجدها في الفهرس من يعرف اسمها */
 export const OFF_MENU_TABS: readonly Tab[] = [
   { href: "/shipments/new", label: "شحنة جديدة", needsAny: ["shipments.write"] },

@@ -173,7 +173,8 @@
   }
   @media (width < 48rem) {
     &,
-    tbody {
+    tbody,
+    tfoot {
       display: block;
     }
     thead {
@@ -231,6 +232,12 @@
     }
     td:nth-child(9)::before {
       content: var(--column-9);
+    }
+    td:nth-child(10)::before {
+      content: var(--column-10);
+    }
+    td:nth-child(11)::before {
+      content: var(--column-11);
     }
     td:empty {
       display: none;

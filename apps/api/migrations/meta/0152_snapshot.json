@@ -2492,6 +2492,30 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "undone_at": {
+          "name": "undone_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "undone_by": {
+          "name": "undone_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "undone_by_name": {
+          "name": "undone_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "undone_note": {
+          "name": "undone_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2580,12 +2604,30 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "box_checks_undone_by_users_id_fk": {
+          "name": "box_checks_undone_by_users_id_fk",
+          "tableFrom": "box_checks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "undone_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "box_checks_undone": {
+          "name": "box_checks_undone",
+          "value": "\"box_checks\".\"undone_at\" is null or (\"box_checks\".\"closed_at\" is not null and \"box_checks\".\"undone_note\" is not null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.box_flags": {
@@ -2965,6 +3007,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "spent_on": {
+          "name": "spent_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "(now() at time zone 'Asia/Baghdad')::date"
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -3052,6 +3101,52 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_spent_idx": {
+          "name": "expenses_spent_idx",
+          "columns": [
+            {
+              "expression": "spent_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_created_idx": {
+          "name": "expenses_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_paid_idx": {
+          "name": "expenses_paid_idx",
+          "columns": [
+            {
+              "expression": "paid_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"expenses\".\"paid_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -12904,6 +12999,81 @@
       },
       "isRLSEnabled": false
     },
+    "public.ledger_days": {
+      "name": "ledger_days",
+      "schema": "",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "ledger_days_account_idx": {
+          "name": "ledger_days_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ledger_days_account_id_accounts_id_fk": {
+          "name": "ledger_days_account_id_accounts_id_fk",
+          "tableFrom": "ledger_days",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ledger_days_day_account_id_pk": {
+          "name": "ledger_days_day_account_id_pk",
+          "columns": [
+            "day",
+            "account_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.ledger_entries": {
       "name": "ledger_entries",
       "schema": "",
@@ -13009,6 +13179,28 @@
           ],
           "isUnique": false,
           "where": "\"ledger_entries\".\"shipment_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ledger_entries_transfer_idx": {
+          "name": "ledger_entries_transfer_idx",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"ledger_entries\".\"kind\" in ('transfer_sent', 'transfer_received')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -13160,6 +13352,59 @@
           "value": "\"ledger_lines\".\"amount\" <> 0"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.ledger_months": {
+      "name": "ledger_months",
+      "schema": "",
+      "columns": {
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ledger_months_account_id_accounts_id_fk": {
+          "name": "ledger_months_account_id_accounts_id_fk",
+          "tableFrom": "ledger_months",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ledger_months_month_account_id_pk": {
+          "name": "ledger_months_month_account_id_pk",
+          "columns": [
+            "month",
+            "account_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.merchant_dues": {
@@ -13734,6 +13979,247 @@
           "value": "(\"merchant_dues\".\"kind\" in ('opening', 'carrier_settled'))\n          = (num_nonnulls(\"merchant_dues\".\"old_number\", \"merchant_dues\".\"reason\") = 1)\n        and (\"merchant_dues\".\"shipment_id\" is not null or \"merchant_dues\".\"kind\" in ('opening', 'carrier_settled'))"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.profit_days": {
+      "name": "profit_days",
+      "schema": "",
+      "columns": {
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "governorate": {
+          "name": "governorate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "profit_days_branch_idx": {
+          "name": "profit_days_branch_idx",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "profit_days_account_id_accounts_id_fk": {
+          "name": "profit_days_account_id_accounts_id_fk",
+          "tableFrom": "profit_days",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "profit_days_branch_id_branches_id_fk": {
+          "name": "profit_days_branch_id_branches_id_fk",
+          "tableFrom": "profit_days",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "profit_days_place": {
+          "name": "profit_days_place",
+          "nullsNotDistinct": true,
+          "columns": [
+            "day",
+            "account_id",
+            "governorate"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.profit_lines": {
+      "name": "profit_lines",
+      "schema": "",
+      "columns": {
+        "entry_id": {
+          "name": "entry_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "merchant_id": {
+          "name": "merchant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shipment_id": {
+          "name": "shipment_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "governorate": {
+          "name": "governorate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fees": {
+          "name": "fees",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "couriers": {
+          "name": "couriers",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "carriers": {
+          "name": "carriers",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "compensations": {
+          "name": "compensations",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "losses": {
+          "name": "losses",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expenses": {
+          "name": "expenses",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "profit_lines_branch_idx": {
+          "name": "profit_lines_branch_idx",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "profit_lines_branch_id_branches_id_fk": {
+          "name": "profit_lines_branch_id_branches_id_fk",
+          "tableFrom": "profit_lines",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.account_checkpoints": {
@@ -22740,6 +23226,70 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.shipment_notes": {
+      "name": "shipment_notes",
+      "schema": "",
+      "columns": {
+        "shipment_id": {
+          "name": "shipment_id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "shipment_notes_shipment_id_shipments_id_fk": {
+          "name": "shipment_notes_shipment_id_shipments_id_fk",
+          "tableFrom": "shipment_notes",
+          "tableTo": "shipments",
+          "columnsFrom": [
+            "shipment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "shipment_notes_updated_by_users_id_fk": {
+          "name": "shipment_notes_updated_by_users_id_fk",
+          "tableFrom": "shipment_notes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.shipment_upload_rows": {
       "name": "shipment_upload_rows",
       "schema": "",
@@ -23068,70 +23618,6 @@
           "value": "(\"shipment_uploads\".\"user_id\" is null) = (\"shipment_uploads\".\"user_name\" is null)"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.shipment_notes": {
-      "name": "shipment_notes",
-      "schema": "",
-      "columns": {
-        "shipment_id": {
-          "name": "shipment_id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "shipment_notes_shipment_id_shipments_id_fk": {
-          "name": "shipment_notes_shipment_id_shipments_id_fk",
-          "tableFrom": "shipment_notes",
-          "tableTo": "shipments",
-          "columnsFrom": [
-            "shipment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "shipment_notes_updated_by_users_id_fk": {
-          "name": "shipment_notes_updated_by_users_id_fk",
-          "tableFrom": "shipment_notes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.branch_days": {

@@ -30,6 +30,9 @@ const CHECKS: Column<BoxCheck>[] = [
   { label: "المعدود (د.ع)", kind: "number", value: (c) => c.counted },
   { label: "الفرق (د.ع)", kind: "number", value: (c) => c.difference, total: true },
   { label: "ملاحظة", width: 30, value: (c) => c.note },
+  { label: "أُلغي", kind: "moment", value: (c) => c.undone?.at ?? null },
+  { label: "ألغاه", value: (c) => c.undone?.byName ?? null },
+  { label: "سبب الإلغاء", width: 30, value: (c) => c.undone?.note ?? null },
 ];
 const MOVES: Column<BoxMove>[] = [
   { label: "الرقم", kind: "number", width: 12, value: (m) => m.entryId },

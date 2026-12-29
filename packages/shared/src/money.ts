@@ -110,6 +110,7 @@ export const ENTRY_KINDS = {
   opening_corrected: "تصحيح رصيد افتتاحي",
   old_branch_cash: "نقد من عمل النظام القديم",
   old_cash_merged: "ضُم نقد القديم إلى الصندوق",
+  box_check_undone: "تراجع عن جرد صندوق",
   carrier_return: "أجرة شركة توصيل عن راجع",
   carrier_charged: "شحنة ضاعت عند شركة توصيل",
   carrier_shared: "نصيب شركة توصيل من ثمن بضاعة بيعت",

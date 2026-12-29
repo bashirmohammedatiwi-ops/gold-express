@@ -45,7 +45,7 @@ export class AbsentBoxService {
       const owner = await ownerOf(tx, actor, ownerId, branchId);
       const old = await oldSystemAnswer(tx, branchId, oldSystem);
       const row = await countBox(tx, { ...owner, branchId }, actor, notes, old);
-      return viewCheck(tx, row.id);
+      return viewCheck(tx, actor, row.id);
     });
   }
 
@@ -54,7 +54,7 @@ export class AbsentBoxService {
     return this.#db.asActor(actor, (tx) =>
       elevated(tx, async () => {
         const here = and(inBranches(actor, boxChecks.branchId), isNull(boxChecks.closedAt));
-        const waiting = (await checksWhere(tx, here)).filter(
+        const waiting = (await checksWhere(tx, actor, here)).filter(
           ({ waitsFor, ownerId }) => waitsFor === "witness" && ownerId !== actor.id,
         );
         const counters = await Promise.all(waiting.map(({ id }) => counterOf(tx, id)));
@@ -88,7 +88,7 @@ export class AbsentBoxService {
         branchId: row.branchId,
         after: { counted: row.counted, difference: row.counted - row.expected, takesCash, note },
       });
-      return viewCheck(tx, id);
+      return viewCheck(tx, actor, id);
     });
   }
 }

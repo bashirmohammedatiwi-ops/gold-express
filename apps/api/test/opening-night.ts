@@ -189,10 +189,6 @@ export async function createNight() {
   /** كأن الفرع لم ينتقل بعد */
   const startOver = async (stage = "handover") => {
     await resetMoney(b);
-    // الأرصدة صُفّرت والقيود باقية، فيبدأ الفحص الليلي من هنا
-    await b.owner.query(`insert into account_checkpoints (account_id, balance, last_entry_id)
-      select id, 0, (select coalesce(max(id), 0) from ledger_entries) from accounts
-      on conflict (account_id) do update set balance = 0, last_entry_id = excluded.last_entry_id`);
     await b.owner.query(`update openings set status = 'cancelled', cancelled_at = now()`);
     await b.owner.query("update branches set stage = $2 where id = $1", [branchId, stage]);
   };

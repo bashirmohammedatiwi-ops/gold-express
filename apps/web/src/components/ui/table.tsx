@@ -14,7 +14,16 @@ const columnNames = (head: ReactNode[]): CSSProperties =>
   );
 
 /** جدول، وعلى الهاتف كل صف بطاقة: العمود الأول عنوانها، وبجانبه ما عليه data-beside، والباقي تحتهما بأسمائه */
-export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
+export function Table({
+  head,
+  foot,
+  children,
+}: {
+  head: ReactNode[];
+  /** صف المجاميع */
+  foot?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="relative overflow-x-auto first:rounded-t-panel">
       <table
@@ -37,6 +46,7 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
           </tr>
         </thead>
         <tbody className="divide-y divide-line">{children}</tbody>
+        {foot && <tfoot className="border-t-2 border-line bg-sand font-bold">{foot}</tfoot>}
       </table>
     </div>
   );

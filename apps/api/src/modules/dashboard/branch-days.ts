@@ -1,4 +1,5 @@
 /** أرقام كل فرع في كل يوم. تُحدَّث مع كل حدث، فلا تُجمع الشحنات عند فتح الصفحة */
+import { isoDayOf } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
@@ -27,6 +28,10 @@ const known = (at: Date | null): Date => {
   return at;
 };
 
+/** ما دخل قوائم المندوبين بلا عملية، كشحنات فرع نُقل وهي معهم. السالب رجوع عن ذلك */
+export const countListed = (tx: Tx, at: Date, branchId: number, n: number): Promise<void> =>
+  bump(tx, at, branchId, { out: n });
+
 /** كل دخول إلى قائمة المندوب محاولة واحدة لها نتيجة واحدة. آخر نتيجة تغلب ما سبقها، ولو سُجلت في يوم آخر */
 export async function countShipment(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { type, at, before, after } = happening;
@@ -37,6 +42,11 @@ export async function countShipment(tx: Tx, happening: ShipmentHappening): Promi
     case "give_to_carrier":
     case "start_visit":
       return bump(tx, at, branch, { out: 1 });
+    case "hand_over":
+      // أخذها مندوب آخر في يوم بعد يومها، فتسليمها يُحسب من هذا اليوم. بلا خروجها فيه تزيد نسبته على 100%
+      if (before.listedAt && after.listedAt && isoDayOf(before.listedAt) < isoDayOf(after.listedAt))
+        await bump(tx, after.listedAt, branch, { out: 1 });
+      return;
     case "fail_attempt":
     case "postpone":
       if (before.attemptFailedAt === null) await bump(tx, at, branch, { failed: 1 });

@@ -1,5 +1,11 @@
-import type { Expense } from "@dahab/shared";
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import {
+  addDays,
+  EXPENSE_BACK_DAYS,
+  type Expense,
+  type ExpenseSums,
+  isoDayOf,
+} from "@dahab/shared";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { balances, putInBox, resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
@@ -82,4 +88,72 @@ test("الرفض والإلغاء بسبب مكتوب", async () => {
   expect((await post(cashierCookie, `/${second.id}/cancel`, { note: "خطأ" })).json().status).toBe(
     "cancelled",
   );
+});
+
+describe("أيام المصروف", () => {
+  const today = isoDayOf(new Date());
+  const ago = (days: number) => addDays(today, -days);
+  const listed = async (cookie: string, query: string) =>
+    (await w.must<{ items: Expense[] }>(cookie, "GET", `/api/expenses?${query}`)).items.map(
+      ({ id }) => id,
+    );
+  const sums = (cookie: string, query: string) =>
+    w.must<ExpenseSums>(cookie, "GET", `/api/expenses/sums?${query}`);
+
+  test("يوم المصروف غير يوم إدخاله ويوم دفعه، وكل واحد منها يُسأل عنه وحده", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 200_000);
+    const bill = await ask(cashierCookie, 60_000, { category: "utilities", spentOn: ago(40) });
+    const fuel = await ask(cashierCookie, 20_000);
+    expect([bill.spentOn, fuel.spentOn]).toEqual([ago(40), today]);
+    await post(w.cookies.manager, `/${bill.id}/approve`);
+    await post(cashierCookie, `/${bill.id}/pay`);
+    const old = `from=${ago(45)}&to=${ago(35)}`;
+    const now = "from=today&to=today";
+    expect(await listed(cashierCookie, old)).toEqual([bill.id]);
+    expect(await listed(cashierCookie, now)).toEqual([fuel.id]);
+    expect(await listed(cashierCookie, `${now}&by=entered`)).toEqual([fuel.id, bill.id]);
+    expect(await listed(cashierCookie, `${now}&by=paid`)).toEqual([bill.id]);
+    expect(await listed(cashierCookie, `${old}&by=paid`)).toEqual([]);
+  });
+
+  test("المجموع بنداً بنداً: المدفوع وحده مصروف، وما ينتظر بجانبه، والمرفوض لا يُعدّ", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 200_000);
+    for (const amount of [30_000, 10_000]) {
+      const { id } = await ask(cashierCookie, amount);
+      await post(w.cookies.manager, `/${id}/approve`);
+      await post(cashierCookie, `/${id}/pay`);
+    }
+    await ask(cashierCookie, 5000, { category: "supplies" });
+    const refused = await ask(cashierCookie, 7000);
+    await post(w.cookies.manager, `/${refused.id}/reject`, { note: "بلا وصل" });
+    await ask(treasurerCookie, 9000, { category: "rent" });
+    const mine = await sums(cashierCookie, "from=today&to=today");
+    expect(mine).toEqual({
+      items: [
+        { category: "fuel", paid: 40_000, count: 2, waiting: 0 },
+        { category: "supplies", paid: 0, count: 0, waiting: 5000 },
+      ],
+      total: { paid: 40_000, count: 2, waiting: 5000 },
+    });
+    // فرع آخر لا يرى منها شيئاً، والإقليم يرى فروعه، والإدارة ترى مصروفها معها
+    expect((await sums(w.cookies.mosulManager, "from=today&to=today")).items).toEqual([]);
+    expect((await sums(regionManager, "from=today&to=today")).total.paid).toBe(40_000);
+    expect((await sums(treasurerCookie, "from=today&to=today")).total.waiting).toBe(14_000);
+    expect(await listed(treasurerCookie, "office=true")).toHaveLength(1);
+    expect(await listed(treasurerCookie, `regionId=${w.south.id}`)).toHaveLength(4);
+  });
+
+  test("لا يوم لم يأتِ، ولا وصل مضى عليه وقت طويل، ولا مدة أطول من تقرير", async () => {
+    const refusal = async (spentOn: string) =>
+      (
+        await post(cashierCookie, "", {
+          ...{ branchId: null, category: "fuel", amount: 5000, description: "وقود السيارة" },
+          ...{ receipt: null, spentOn },
+        })
+      ).json().fields;
+    expect(await refusal(addDays(today, 1))).toHaveProperty("spentOn");
+    expect(await refusal(ago(EXPENSE_BACK_DAYS + 1))).toHaveProperty("spentOn");
+    const long = `/api/expenses/sums?from=${ago(200)}&to=today`;
+    expect((await w.call(cashierCookie, "GET", long)).statusCode).toBe(422);
+  });
 });

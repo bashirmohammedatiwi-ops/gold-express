@@ -113,6 +113,14 @@ describe("فرع كامل", () => {
     expect(await failures()).toEqual([]);
   });
 
+  const outToday = () =>
+    rows("select out_for_delivery as out, created from branch_days where branch_id = $1", [
+      n.branchId,
+    ]);
+  test("ما كان مع مندوب يُحسب من خروج اليوم، فتسليمه لا يزيد نسبته على 100%", async () => {
+    expect(await outToday()).toEqual([{ out: 1, created: 0 }]);
+  });
+
   test("كل شحنة دخلت بمكانها ورقمها الجديد، ولم يخرج عنها إشعار", async () => {
     expect(await shipmentAt("S-1")).toMatchObject({
       status: "at_warehouse",
@@ -165,6 +173,7 @@ describe("فرع كامل", () => {
       expect([kind, await n.ledgerOf(kind)]).toEqual([kind, 0]);
     }
     expect(await rows("select 1 from cases where closed_at is null")).toEqual([]);
+    expect(await outToday()).toEqual([{ out: 0, created: 0 }]);
     expect(
       await rows("select distinct status from shipments where old_number is not null"),
     ).toEqual([{ status: "cancelled" }]);
