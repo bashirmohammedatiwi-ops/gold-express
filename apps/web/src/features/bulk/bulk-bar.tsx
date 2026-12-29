@@ -1,12 +1,16 @@
 "use client";
 
-import { BULK_ACTIONS, type BulkAction, can, counted, MOST_BULK } from "@dahab/shared";
+import { BULK_ACTIONS, type BulkAction, can, counted, MOST_BULK, onlyReads } from "@dahab/shared";
 import { X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { Button, Menu, MenuButton, StickyBar } from "@/components/ui";
 import { LabelsLink } from "@/features/shipments/labels-link";
 import { useMe } from "@/lib/queries";
-import { BulkDialog } from "./bulk-dialog";
+
+const BulkDialog = dynamic(() => import("./bulk-dialog").then((module) => module.BulkDialog), {
+  loading: () => <p role="status">جارٍ فتح المعاينة…</p>,
+});
 
 const IN_MENU: readonly BulkAction[] = ["confirm_return", "resend", "cancel"];
 
@@ -15,18 +19,22 @@ export function BulkBar({
   numbers,
   onChanged,
   onClear,
+  disabled = false,
 }: {
   numbers: readonly string[];
   /** ما تغير يخرج من التحديد */
   onChanged: (numbers: string[]) => void;
+  disabled?: boolean;
   onClear: () => void;
 }) {
   const me = useMe();
   const [doing, setDoing] = useState<{ action: BulkAction; numbers: readonly string[] }>();
-  const may = (action: BulkAction) => can(me, BULK_ACTIONS[action].permission);
+  const may = (action: BulkAction) => !onlyReads(me) && can(me, BULK_ACTIONS[action].permission);
   const more = IN_MENU.filter(may);
   const isTooMany = numbers.length > MOST_BULK;
-  const start = (action: BulkAction) => setDoing({ action, numbers });
+  const start = (action: BulkAction) => {
+    if (!disabled && !isTooMany && may(action)) setDoing({ action, numbers: [...numbers] });
+  };
   return (
     <>
       {numbers.length > 0 && (
@@ -42,7 +50,8 @@ export function BulkBar({
               </span>
             )}
           </p>
-          {!isTooMany && (
+          {disabled && <span className="text-sm">انتظر تحديث القائمة قبل المتابعة</span>}
+          {!disabled && !isTooMany && (
             <>
               {may("assign") && (
                 <Button onClick={() => start("assign")}>{BULK_ACTIONS.assign.label}</Button>
@@ -69,7 +78,15 @@ export function BulkBar({
           </Button>
         </StickyBar>
       )}
-      {doing && <BulkDialog {...doing} onDone={onChanged} onClose={() => setDoing(undefined)} />}
+      {doing && may(doing.action) && (
+        <BulkDialog
+          disabled={disabled}
+          currentNumbers={numbers}
+          {...doing}
+          onDone={onChanged}
+          onClose={() => setDoing(undefined)}
+        />
+      )}
     </>
   );
 }

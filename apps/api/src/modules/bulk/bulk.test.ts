@@ -218,3 +218,27 @@ test("المسحة قبل الإسناد تعرف الشحنة وتقول ما �
   expect((await pick(ready, {}, w.cookies.store)).statusCode).toBe(403);
   expect((await pick(ready, {}, w.cookies.mosulManager)).statusCode).toBe(404);
 });
+
+test("إعادة إسناد نجح سابقاً لا تستهلك الحمولة المتبقية لشحنة جديدة", async () => {
+  const courier = await w.addPerson("courier", "branch", { branchId: w.basra.id });
+  await setUp(courier.id, 2);
+  const numbers = [await w.stored(), await w.stored(), await w.stored()];
+  const body = { action: "assign", courierId: courier.id, items: listed(numbers) };
+  const first = await bulk(supervisor, EXECUTE, { ...body, items: body.items.slice(0, 1) });
+  expect(first.courier).toMatchObject({ before: 0, after: 1, load: 2 });
+  // نجح أول إسناد ثم انقطع الاتصال. تُعاد القائمة بالأرقام نفسها.
+  const preview = await bulk(supervisor, PREVIEW, body);
+  expect(outcomes(preview)).toEqual(["changes", "changes", "over_load"]);
+  expect(preview.courier).toMatchObject({ before: 1, after: 2 });
+  const assignments = async () => {
+    const current = [];
+    for (const number of numbers) current.push(await plannedFor(number));
+    return current;
+  };
+  expect(await assignments()).toEqual([courier.id, null, null]);
+  expect(await bulk(supervisor, EXECUTE, body)).toEqual(preview);
+  const repeated = await bulk(supervisor, EXECUTE, body);
+  expect(outcomes(repeated)).toEqual(outcomes(preview));
+  expect(repeated.courier).toMatchObject({ before: 2, after: 2 });
+  expect(await assignments()).toEqual([courier.id, courier.id, null]);
+});

@@ -1,24 +1,39 @@
 import type { AssignQuestion, BulkResult } from "@dahab/shared";
-import { counted } from "@dahab/shared";
+import { can, counted } from "@dahab/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CheckLine, Notice, textLink } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
+import { useMe } from "@/lib/queries";
 import { groupsOf, type Reason } from "./bulk-groups";
 
 /** فوقها العدد يكفي، والأرقام تُفتح لمن يريدها */
 const NAMED = 3;
 
 function Numbers({ numbers, label }: { numbers: readonly string[]; label?: string }) {
+  const mayOpen = can(useMe(), "shipments.read");
   const links = (
     <span className="flex flex-wrap gap-x-3 text-ink">
-      {numbers.map((number) => (
-        <Link key={number} href={`/shipments/${number}`} target="_blank" className={textLink}>
-          <bdi dir="ltr" className="tabular-nums">
+      {numbers.map((number) =>
+        !mayOpen ? (
+          <bdi key={number} dir="ltr">
             {number}
           </bdi>
-        </Link>
-      ))}
+        ) : (
+          <Link
+            prefetch={false}
+            rel="noreferrer"
+            key={number}
+            href={`/shipments/${number}`}
+            target="_blank"
+            className={textLink}
+          >
+            <bdi dir="ltr" className="tabular-nums">
+              {number}
+            </bdi>
+          </Link>
+        ),
+      )}
     </span>
   );
   if (!label && numbers.length <= NAMED) return links;

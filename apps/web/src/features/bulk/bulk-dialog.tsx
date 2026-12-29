@@ -3,12 +3,16 @@
 import {
   type AssignQuestion,
   BULK_ACTIONS,
+  BULK_OUTCOMES,
   type BulkAction,
   type BulkResult,
+  can,
   counted,
+  isoDayOf,
+  onlyReads,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Button,
   CopyButton,
@@ -18,12 +22,12 @@ import {
   fieldErrors,
   TextArea,
 } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, isOffline, RequestError } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
-import { useSave } from "@/lib/queries";
+import { meQuery, useMe, useSave } from "@/lib/queries";
 import { BulkAnswer } from "./bulk-answer";
 import { groupsOf } from "./bulk-groups";
-import { CourierChoice } from "./courier-choice";
+import { CourierChoice, useCourierOptions } from "./courier-choice";
 
 const EFFECTS: Record<Exclude<BulkAction, "assign">, string> = {
   confirm_return: "تصير راجعة إلى تاجرها، ولا تخرج إلى الزبون بعدها",
@@ -37,6 +41,8 @@ export function BulkDialog({
   numbers,
   courierId: chosenBefore,
   day,
+  disabled = false,
+  currentNumbers,
   onDone,
   onClose,
 }: {
@@ -46,6 +52,8 @@ export function BulkDialog({
   courierId?: string;
   /** اليوم الذي نوزع له. بدونه اليوم */
   day?: string;
+  disabled?: boolean;
+  currentNumbers?: readonly string[];
   onDone: (changed: string[]) => void;
   onClose: () => void;
 }) {
@@ -56,29 +64,105 @@ export function BulkDialog({
   const [courierId, setCourierId] = useState(chosenBefore ?? "");
   const [accepted, setAccepted] = useState<readonly AssignQuestion[]>([]);
   const [note, setNote] = useState("");
-  const body = { action, items, accepted, day, ...(courierId && { courierId }) };
-  const save = useSave(async (input: typeof body & { note: string }) => {
-    const result = await api<BulkResult>("/shipments/bulk", { method: "POST", body: input });
+  const me = useMe();
+  const cover = useQuery(meQuery).data?.cover?.id;
+  const current = JSON.stringify([
+    me.id,
+    cover,
+    me.scope,
+    me.regionId,
+    me.branchId,
+    me.role,
+    me.permissions,
+    action,
+    day,
+    chosenBefore,
+  ]);
+  const [scope] = useState(current);
+  const allowed = current === scope && !onlyReads(me) && can(me, BULK_ACTIONS[action].permission);
+  const [targetDay] = useState(() => day ?? isoDayOf(new Date()));
+  const [uncertain, setUncertain] = useState(false);
+  const sending = useRef(false);
+  // العقد الحالي يعيد فحص الكل. حصر التنفيذ بالجاهز يحتاج قائمة موافقة يتحقق منها الخادم.
+  const body = { action, items, accepted, ...(courierId && { courierId, day: targetDay }) };
+  const checked = (result: BulkResult) => {
+    if (
+      !Array.isArray(result?.items) ||
+      result.items.length !== items.length ||
+      result.items.some(
+        (item, i) => item?.number !== items[i]?.number || !BULK_OUTCOMES.includes(item.outcome),
+      ) ||
+      (result.courier?.courierId ?? "") !== courierId
+    )
+      throw new Error("لم تتطابق النتيجة مع الاختيار");
+    return result;
+  };
+  type Submission = typeof body & { note: string };
+  const save = useSave(async (input: Submission) => {
+    const result = checked(
+      await api<BulkResult>("/shipments/bulk", { method: "POST", body: input }),
+    );
     // نحذف الناجح من قائمة المسح قبل تحديث القراءات، فقد يغلق التحديث النافذة.
     onDone(result.items.filter(({ outcome }) => outcome === "changes").map(({ number }) => number));
     return result;
   });
   const done = save.data;
+  // التحديث الخلفي قد يخرج شحنة من نتائج البحث أثناء فتح المعاينة.
+  // احتفظ بنتيجة ما نُفّذ وبهوية الطلب الذي ضاع ردّه إلى أن تُحسم النتيجة.
+  const stale =
+    !disabled &&
+    !done &&
+    !save.isPending &&
+    !uncertain &&
+    currentNumbers !== undefined &&
+    (items.length !== currentNumbers.length ||
+      items.some(({ number }) => !currentNumbers.includes(number)));
+  const editing = !stale && allowed && !save.isPending && !done && !uncertain && !disabled;
+  const choose = action === "assign" && !chosenBefore;
+  const options = useCourierOptions(editing && choose, scope);
+  const mayPreview = editing && (!choose || options.valid(courierId));
   const preview = useQuery({
-    queryKey: ["bulk-preview", body] as const,
-    queryFn: () => api<BulkResult>("/shipments/bulk/preview", { method: "POST", body }),
-    enabled: !save.isPending && !done && (action !== "assign" || courierId !== ""),
-    // تبقى الأسئلة ظاهرة أثناء مراجعة الإجابات للمندوب نفسه فقط.
-    placeholderData: (previous, query) =>
-      query?.queryKey[1].items === items && query.queryKey[1].courierId === courierId
-        ? previous
-        : undefined,
-    // نتيجتها حال الشحنات الآن
+    queryKey: ["bulk-preview", scope, body],
+    queryFn: async ({ signal }) =>
+      checked(await api<BulkResult>("/shipments/bulk/preview", { method: "POST", body, signal })),
+    enabled: mayPreview,
+    retry: false,
     gcTime: 0,
   });
-  const result = done ?? preview.data;
-  const ready = preview.data?.items.filter(({ outcome }) => outcome === "changes").length ?? 0;
-  const reviewing = preview.isFetching || preview.isPlaceholderData || !preview.isSuccess;
+  const result =
+    done ??
+    (mayPreview && preview.isSuccess && preview.fetchStatus === "idle" ? preview.data : undefined);
+  const ready = result?.items.filter(({ outcome }) => outcome === "changes").length ?? 0;
+  const send = (input: Submission) => {
+    if (stale || sending.current || save.isPending || done || !allowed || disabled) return;
+    sending.current = true;
+    save.mutate(input, {
+      onError: (error) => {
+        sending.current = false;
+        if (
+          !(error instanceof RequestError) ||
+          isOffline(error) ||
+          error.status >= 500 ||
+          error.status === 408 ||
+          error.status === 429
+        )
+          setUncertain(true);
+      },
+    });
+  };
+  if (stale)
+    return (
+      <Dialog title="تغيّر التحديد" onClose={onClose}>
+        <p role="alert">تغيّرت الشحنات المعروضة. راجع التحديد قبل فتح معاينة جديدة.</p>
+        <Button onClick={onClose}>رجوع إلى القائمة</Button>
+      </Dialog>
+    );
+  if (!allowed)
+    return (
+      <Dialog title="تغيّر نطاق العمل" onClose={onClose}>
+        <Button onClick={onClose}>إغلاق</Button>
+      </Dialog>
+    );
   const left = done && leftAfter(done);
   const accept = (question: AssignQuestion, on: boolean) =>
     setAccepted(on ? [...accepted, question] : accepted.filter((one) => one !== question));
@@ -96,22 +180,33 @@ export function BulkDialog({
         className="grid gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (done || save.isPending || reviewing || ready === 0) return;
-          save.mutate({ ...body, note });
+          if (!mayPreview || !ready || (action !== "assign" && !note.trim())) return;
+          send({ ...body, note: note.trim() });
         }}
       >
-        <fieldset className="grid min-w-0 gap-4" disabled={save.isPending}>
+        <fieldset className="grid min-w-0 gap-4" disabled={!editing && !done}>
           {action === "assign" && !chosenBefore && !done && (
             <CourierChoice
               value={courierId}
+              options={options}
               onChange={(id) => {
                 setAccepted([]);
                 setCourierId(id);
+                save.reset();
               }}
             />
           )}
-          {!done && <FormError error={preview.error} />}
-          {!done && preview.isFetching && !preview.data && (
+          {mayPreview && preview.isError && (
+            <>
+              <p role="alert">
+                {Object.values(fieldErrors(preview.error))[0] ?? preview.error.message}
+              </p>
+              <Button variant="secondary" onClick={() => void preview.refetch()}>
+                إعادة المعاينة
+              </Button>
+            </>
+          )}
+          {mayPreview && preview.fetchStatus !== "idle" && (
             <p className="text-muted">نفحص كل شحنة…</p>
           )}
           {result && (
@@ -129,6 +224,7 @@ export function BulkDialog({
             <TextArea
               label="السبب"
               name="note"
+              maxLength={400}
               required
               value={note}
               onChange={(event) => setNote(event.target.value)}
@@ -137,14 +233,41 @@ export function BulkDialog({
             />
           )}
         </fieldset>
-        {!done && ready > 0 && (
-          <FormActions
-            save={{ ...save, isPending: save.isPending || reviewing }}
-            label={`نفّذ على ${counted(ready, "shipment")}`}
-            {...(!save.isPending && { onCancel: onClose })}
-          />
+        {!done && disabled && <p role="status">انتظر تحديث القائمة قبل المتابعة</p>}
+        {save.isPending && <p role="status">جارٍ التنفيذ…</p>}
+        {!done && uncertain && (
+          <>
+            <p role="alert">
+              لم نتأكد من نتيجة التنفيذ. قد تكون بعض الشحنات تغيّرت. أعد إرسال نفس الطلب هنا قبل
+              إغلاق النافذة.
+            </p>
+            <FormError error={save.error} />
+            <Button
+              disabled={disabled || save.isPending}
+              onClick={() => {
+                if (save.variables) send(save.variables);
+              }}
+            >
+              إعادة إرسال نفس الطلب
+            </Button>
+          </>
         )}
-        {!done && preview.data && ready === 0 && (
+        {mayPreview && ready > 0 && (
+          <>
+            <p className="text-sm text-muted">
+              يعيد النظام فحص كل المحدد عند التنفيذ ({formatNumber(items.length)}). قد تتغيّر شحنة
+              متعذرة الآن إذا أصبحت مؤهلة.
+            </p>
+            {errors.courierId && <p role="alert">{errors.courierId}</p>}
+            <FormActions
+              save={save}
+              disabled={action !== "assign" && !note.trim()}
+              label={`نفّذ على المحدد (${formatNumber(items.length)})`}
+              onCancel={onClose}
+            />
+          </>
+        )}
+        {!done && result && ready === 0 && (
           <Button variant="secondary" onClick={onClose}>
             رجوع
           </Button>
@@ -167,6 +290,8 @@ export function BulkDialog({
                 <Button
                   variant="secondary"
                   onClick={() => {
+                    sending.current = false;
+                    setUncertain(false);
                     setItems(items.filter(({ number }) => left.includes(number)));
                     setAccepted([]);
                     save.reset();

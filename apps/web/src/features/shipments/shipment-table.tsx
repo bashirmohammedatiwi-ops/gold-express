@@ -3,6 +3,7 @@ import {
   GOVERNORATES,
   holderText,
   type ListedShipment,
+  MOST_BULK,
   moneyText,
   parcelText,
   reasonShown,
@@ -10,12 +11,14 @@ import {
   type ShipmentColumn,
 } from "@dahab/shared";
 import Link from "next/link";
+import { memo } from "react";
 import { Table } from "@/components/ui";
 import { amountText, formatMoment, formatNumber, namedDay } from "@/lib/format";
 import { COLUMN_CELLS, isLate } from "./column-cells";
 import { JourneyMini, StatusBadge } from "./journey";
 
 interface TableProps {
+  disabled: boolean;
   shipments: ListedShipment[];
   /** بلا اختيار: القائمة الأساسية */
   columns: readonly ShipmentColumn[];
@@ -25,7 +28,7 @@ interface TableProps {
 }
 
 /** قائمة الشحنات، بأعمدتها الأساسية أو بما اختاره. مع التحديد يظهر مربع أمام كل واحدة */
-export function ShipmentTable({ shipments, columns, selected, onSelect }: TableProps) {
+export function ShipmentTable({ shipments, columns, selected, onSelect, disabled }: TableProps) {
   const head =
     columns.length > 0
       ? columns.map((code) => SHIPMENT_COLUMNS[code])
@@ -33,41 +36,67 @@ export function ShipmentTable({ shipments, columns, selected, onSelect }: TableP
   return (
     <Table head={["الزبون", ...head]}>
       {shipments.map((s) => (
-        <tr key={s.number} className="relative hover:bg-sand/60">
-          <td>
-            <span className="flex items-center gap-3">
-              {selected && (
-                <input
-                  type="checkbox"
-                  aria-label={`تحديد ${s.number}`}
-                  checked={selected.has(s.number)}
-                  onChange={(event) => onSelect([s.number], event.target.checked)}
-                  className="relative z-10 size-6 shrink-0 accent-brand"
-                />
-              )}
-              {/* الصف كله يفتحها */}
-              <Link
-                href={`/shipments/${s.number}`}
-                className="min-w-0 after:absolute after:inset-0"
-              >
-                <b className="block font-semibold">{s.recipientName ?? "بلا اسم"}</b>
-                <span className="text-xs text-muted tabular-nums">
-                  <bdi dir="ltr">{s.number}</bdi>
-                  {s.parcel && `، ${parcelText(s.parcel)}`}
-                </span>
-              </Link>
-            </span>
-          </td>
-          {columns.length > 0 ? (
-            columns.map((code) => <td key={code}>{COLUMN_CELLS[code](s)}</td>)
-          ) : (
-            <MainCells shipment={s} />
-          )}
-        </tr>
+        <ShipmentRow
+          key={s.number}
+          s={s}
+          columns={columns}
+          checked={selected?.has(s.number)}
+          disabled={
+            !!selected && (disabled || (!selected.has(s.number) && selected.size >= MOST_BULK))
+          }
+          onSelect={onSelect}
+        />
       ))}
     </Table>
   );
 }
+
+const ShipmentRow = memo(function ShipmentRow({
+  s,
+  columns,
+  checked,
+  disabled,
+  onSelect,
+}: Pick<TableProps, "columns" | "disabled" | "onSelect"> & {
+  s: ListedShipment;
+  checked: boolean | undefined;
+}) {
+  return (
+    <tr className={checked ? "relative bg-brand-tint" : "relative hover:bg-sand/60"}>
+      <td>
+        <span className="flex items-center gap-3">
+          {checked !== undefined && (
+            <input
+              type="checkbox"
+              aria-label={`تحديد ${s.number}`}
+              checked={checked}
+              disabled={disabled}
+              onChange={(event) => onSelect([s.number], event.target.checked)}
+              className="relative z-10 size-6 shrink-0 accent-brand"
+            />
+          )}
+          {/* الصف كله يفتحها */}
+          <Link
+            prefetch={false}
+            href={`/shipments/${s.number}`}
+            className="min-w-0 after:absolute after:inset-0"
+          >
+            <b className="block font-semibold wrap-anywhere">{s.recipientName ?? "بلا اسم"}</b>
+            <span className="text-xs text-muted tabular-nums">
+              <bdi dir="ltr">{s.number}</bdi>
+              {s.parcel && `، ${parcelText(s.parcel)}`}
+            </span>
+          </Link>
+        </span>
+      </td>
+      {columns.length > 0 ? (
+        columns.map((code) => <td key={code}>{COLUMN_CELLS[code](s)}</td>)
+      ) : (
+        <MainCells shipment={s} />
+      )}
+    </tr>
+  );
+});
 
 function MainCells({ shipment: s }: { shipment: ListedShipment }) {
   return (

@@ -281,15 +281,16 @@ export const staffNameQuery = (id: string) =>
 export const shipmentsQuery = (filters: Filters) =>
   infiniteQueryOptions({
     queryKey: ["shipments", filters],
-    queryFn: ({ pageParam }) =>
-      api<ShipmentList>(`/shipments${queryString({ ...filters, cursor: pageParam })}`),
+    queryFn: ({ pageParam, signal }) =>
+      api<ShipmentList>(`/shipments${queryString({ ...filters, cursor: pageParam })}`, { signal }),
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextCursor,
   });
 export const shipmentTotalsQuery = (filters: Filters) =>
   queryOptions({
     queryKey: ["shipments", "totals", filters],
-    queryFn: () => api<ShipmentTotals>(`/shipments/totals${queryString(filters)}`),
+    queryFn: ({ signal }) =>
+      api<ShipmentTotals>(`/shipments/totals${queryString(filters)}`, { signal }),
   });
 export const savedSearchesQuery = queryOptions({
   queryKey: ["saved-searches"],

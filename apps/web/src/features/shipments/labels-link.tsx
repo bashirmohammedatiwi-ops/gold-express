@@ -1,6 +1,10 @@
+"use client";
+
+import { can, isShipmentNumber, LABELS_BY_NUMBER } from "@dahab/shared";
 import { Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui";
+import { useMe } from "@/lib/queries";
 
 /** ملف الملصقات يبنيه السيرفر ويُفتح في نافذة منفصلة للطباعة */
 export function LabelsLink({
@@ -17,10 +21,15 @@ export function LabelsLink({
   onOpen?: () => void;
   children: ReactNode;
 }) {
+  const me = useMe();
+  if (!can(me, source === "labels" ? "shipments.read" : "shipments.store")) return null;
+  const selected = [...new Set(numbers)];
+  if (!selected.length || selected.length > LABELS_BY_NUMBER || !selected.every(isShipmentNumber))
+    return null;
   return (
     <ButtonLink
       variant={variant}
-      href={`/api/${source}?numbers=${numbers.join(",")}`}
+      href={`/api/${source}?numbers=${selected.join(",")}`}
       target="_blank"
       rel="noreferrer"
       prefetch={false}

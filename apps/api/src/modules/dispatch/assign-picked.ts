@@ -86,19 +86,21 @@ export interface Assigning {
   requestId: string;
   accepted: readonly AssignQuestion[];
 }
+/** true للإسناد الجديد وحده؛ النجاح السابق محسوب في حمولة المندوب. */
 export async function assignPicked(
   tx: Tx,
   actor: Actor,
   target: Target,
   { number, requestId, accepted }: Assigning,
   meta: RequestMeta,
-): Promise<void> {
+): Promise<boolean> {
   const claim = { id: requestId, operation: "assign" as const, number };
-  if (await claimRequest(tx, { actorId: actor.id }, claim)) return;
+  if (await claimRequest(tx, { actorId: actor.id }, claim)) return false;
   await lockPlan(tx, target.branchId);
   const row = await lockShipment(tx, actor, number);
   await giveTo(tx, actor, target, { row, accepted }, meta);
   await completeRequest(tx, requestId, row.id);
+  return true;
 }
 
 /** من يناديها أقفل خطة الفرع والشحنة */
