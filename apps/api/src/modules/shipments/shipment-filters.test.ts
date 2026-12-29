@@ -210,8 +210,53 @@ describe("المبلغ والمجموع", () => {
   });
 
   test("من يعدّ النقد لا يعرف بالفلتر ولا بالمجموع مبلغاً لم يُعدّ", async () => {
-    const number = await w.stored({ codAmount: 71_000 });
+    const recipientPhone = "07707770557";
+    const number = await w.stored({ codAmount: 71_000, recipientPhone });
     await deliverBy(w, w.people.courier, w.cookies.courier, number, 71_000);
+    const visible = await w.stored({ recipientPhone, codAmount: 53_000 });
+    const other = await w.stored(
+      { recipientPhone, codAmount: 62_000, governorate: "nineveh", areaId: w.areas.mosul },
+      w.mosul,
+    );
+    const byPhone = `q=${recipientPhone}`;
+    const north = { count: 1, isMore: false, amount: 62_000, hidden: 0 };
+    expect(await listed(byPhone, w.cookies.mosulManager)).toEqual([other]);
+    expect(await totals(byPhone, w.cookies.mosulManager)).toEqual(north);
+    expect(await listed(byPhone, w.cookies.witness)).toEqual([visible, number]);
+    expect(await totals(byPhone, w.cookies.witness)).toEqual({
+      count: 2,
+      isMore: false,
+      amount: 53_000,
+      hidden: 1,
+    });
+    expect(await totals(`${byPhone}&minAmount=1`, w.cookies.witness)).toEqual({
+      count: 1,
+      isMore: false,
+      amount: 53_000,
+      hidden: 0,
+    });
+    expect(await totals(byPhone)).toEqual({
+      count: 3,
+      isMore: false,
+      amount: 186_000,
+      hidden: 0,
+    });
+    const reader = new ShipmentReader(w.db);
+    const region = actorOf("region_manager", w.people.courier.id, {
+      scope: "region",
+      regionId: w.north.id,
+    });
+    expect(await reader.totals(region, { q: recipientPhone })).toEqual(north);
+    const elsewhere = actorOf("hq_admin", w.people.courier.id, {
+      scope: "company",
+      elsewhere: ["cash.receive"],
+    });
+    expect(await reader.totals(elsewhere, { q: recipientPhone })).toEqual({
+      count: 3,
+      isMore: false,
+      amount: 115_000,
+      hidden: 1,
+    });
     const range = "minAmount=71000&maxAmount=71000";
     expect(await listed(range)).toEqual([number]);
     expect(await listed(range, w.cookies.witness)).toEqual([]);
@@ -220,6 +265,12 @@ describe("المبلغ والمجموع", () => {
     });
     await countCash(w, w.people.courier, w.cookies.courier);
     expect(await listed(range, w.cookies.witness)).toEqual([number]);
+    expect(await totals(byPhone, w.cookies.witness)).toEqual({
+      count: 2,
+      isMore: false,
+      amount: 124_000,
+      hidden: 0,
+    });
     expect((await totals(`q=${number}`, w.cookies.witness)).amount).toBe(71_000);
   });
 });
@@ -268,10 +319,34 @@ test("ملف البحث باسم متجر مع فلتر يصل كاملاً ول
     `insert into shipments overriding system value
      select r.* from shipments s, generate_series(1, $2::int) n,
        jsonb_populate_record(null::shipments, to_jsonb(s) || jsonb_build_object('id', 1000000 + n,
-         'number', 'many' || n, 'tracking_token', 'many' || n)) r
+         'number', 'many' || n, 'tracking_token', 'many' || n,
+         'created_at', case when n <= $3::int then '2020-03-01 12:00+03'
+                            when n = $3::int + 1 then '2020-03-02 12:00+03'
+                            else '2020-03-03 12:00+03' end)) r
      where s.number = $1`,
-    [number, many],
+    [number, many, COUNTED_SHIPMENTS],
   );
+  const exact = "createdFrom=2020-03-01&createdTo=2020-03-01";
+  const above = "createdFrom=2020-03-01&createdTo=2020-03-02";
+  const expected = {
+    count: COUNTED_SHIPMENTS,
+    isMore: false,
+    amount: COUNTED_SHIPMENTS * 50_000,
+    hidden: 0,
+  };
+  expect(await totals(exact)).toEqual(expected);
+  expect(await totals(exact, w.cookies.manager)).toEqual(expected);
+  expect(await totals(above, w.cookies.manager)).toEqual({
+    ...expected,
+    isMore: true,
+    amount: null,
+  });
+  expect(await totals(above, w.cookies.mosulManager)).toEqual({
+    count: 0,
+    amount: 0,
+    isMore: false,
+    hidden: 0,
+  });
   const { rows } = await w.owner.query<{ name: string }>(
     "select m.name from merchants m join shipments s on s.merchant_id = m.id where s.number = $1",
     [number],

@@ -23,9 +23,10 @@ import {
   SelectField,
   TextField,
 } from "@/components/ui";
-import { branchesQuery, couriersQuery, reasonsQuery, useMe } from "@/lib/queries";
+import { branchesQuery, reasonsQuery, useMe } from "@/lib/queries";
 import { branchNamesQuery } from "@/lib/work-queries";
 import { reasonChoices } from "../reasons/reason-text";
+import { useDirectoryScope, useFilterCouriers } from "./list-filters";
 import { Period } from "./period-field";
 
 export interface PartProps {
@@ -121,14 +122,33 @@ function Flag({
 function Places(part: PartProps) {
   const me = useMe();
   const allowed = can(me, "branches.read");
-  const mine = useQuery({ ...branchesQuery, enabled: allowed }).data ?? [];
+  const scope = useDirectoryScope();
+  const multi =
+    allowed &&
+    me.branchId === null &&
+    me.scope !== "branch" &&
+    (me.scope !== "region" || me.regionId !== null);
+  const branches = useQuery({
+    ...branchesQuery,
+    queryKey: [...branchesQuery.queryKey, scope],
+    enabled: multi,
+    retry: false,
+  });
+  const mine =
+    multi && branches.isSuccess
+      ? branches.data.filter((row) => me.scope !== "region" || row.regionId === me.regionId)
+      : [];
+  // دليل الوجهات عام، أما عهدة المندوب فلا نطلبها لفرع لم يرد ضمن نطاق العمل.
   const all = useQuery(branchNamesQuery).data ?? [];
-  // المندوبون قائمة لكل فرع، فيظهرون حين يُعرف الفرع
-  const branchId = me.branchId ?? (Number(part.filters.atBranchId) || null);
-  const couriers = useQuery({
-    ...couriersQuery(branchId ?? 0),
-    enabled: allowed && branchId !== null,
-  }).data;
+  const requested = part.filters.atBranchId;
+  const branchId =
+    me.branchId !== null
+      ? !requested || requested === String(me.branchId)
+        ? me.branchId
+        : null
+      : (mine.find((row) => String(row.id) === requested)?.id ?? null);
+  const couriers = useFilterCouriers(branchId);
+  const missing = requested && branchId === null && allowed && (!multi || branches.isSuccess);
   return (
     <>
       <Choice {...part} label="الحالة" name="status" any="أي حالة">
@@ -141,10 +161,34 @@ function Places(part: PartProps) {
       <Choice {...part} label="ما صارت إليه" name="outcome" any="أي شيء">
         <LabelOptions labels={OUTCOMES} />
       </Choice>
-      {allowed && mine.length > 1 && (
-        <Choice {...part} label="موجودة الآن في فرع" name="atBranchId" any="أي فرع">
+      {multi && branches.isError && (
+        <Button variant="secondary" onClick={() => void branches.refetch()}>
+          تعذّر جلب الفروع، حاول مجدداً
+        </Button>
+      )}
+      {multi && mine.length > 0 && (
+        <Choice
+          {...part}
+          onChange={(values) => part.onChange({ ...values, courierId: "" })}
+          label="موجودة الآن في فرع"
+          name="atBranchId"
+          any="أي فرع"
+        >
+          {missing && (
+            <option disabled value={requested}>
+              فرع خارج قائمة الاختيار
+            </option>
+          )}
           <NamedOptions items={mine} />
         </Choice>
+      )}
+      {missing && (
+        <Button
+          variant="secondary"
+          onClick={() => part.onChange({ atBranchId: "", courierId: "" })}
+        >
+          إلغاء شرط الفرع غير المتاح ومندوبه
+        </Button>
       )}
       <Choice {...part} label="خرجت من فرع" name="fromBranchId" any="أي فرع">
         <NamedOptions items={all} />
@@ -158,9 +202,20 @@ function Places(part: PartProps) {
       <Choice {...part} label="محافظة الزبون" name="governorate" any="أي محافظة">
         <LabelOptions labels={GOVERNORATES} />
       </Choice>
-      {allowed && couriers && (
+      {allowed && branchId !== null && couriers.isError && (
+        <Button variant="secondary" onClick={() => void couriers.refetch()}>
+          تعذّر جلب المندوبين، حاول مجدداً
+        </Button>
+      )}
+      {allowed && branchId !== null && couriers.isSuccess && (
         <Choice {...part} label="بعهدة المندوب" name="courierId" any="أي أحد">
-          <NamedOptions items={couriers.map(({ id, fullName }) => ({ id, name: fullName }))} />
+          {part.filters.courierId &&
+            !couriers.data.some((row) => row.id === part.filters.courierId) && (
+              <option value={part.filters.courierId} disabled>
+                مندوب غير متاح
+              </option>
+            )}
+          <NamedOptions items={couriers.data.map(({ id, fullName }) => ({ id, name: fullName }))} />
         </Choice>
       )}
     </>

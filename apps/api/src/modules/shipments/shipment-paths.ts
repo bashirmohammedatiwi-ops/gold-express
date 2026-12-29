@@ -152,6 +152,19 @@ export function someAt(places: Place[], where: SQL | undefined, depth: number): 
     limit ${depth * places.length})`;
 }
 
+/** في العمود الواحد لا تتكرر الشحنة بين الفروع. إذا كفى العمود الأول للعد فلا حاجة لبقية الأعمدة.
+ * لا نستعمل هذا الاختصار عند إخفاء النقد لأن عدد المخفي يعتمد على عينة الشحنات نفسها. */
+export function enoughAt(places: Place[], where: SQL | undefined, depth: number): SQL | undefined {
+  if (places.length < 2) return someAt(places, where, depth);
+  const [first, ...rest] = ofEach(places, where, depth);
+  return sql`(with initial as materialized (${first} limit ${depth})
+    select id from initial
+    union all
+    select id from (${sql.join(rest, sql` union all `)}) as remaining(id)
+    where (select count(*) from initial) < ${depth}
+    limit ${depth * places.length})`;
+}
+
 const isOfOneBranch = (actor: Actor, { atBranchId, branchId }: Filters): boolean =>
   actor.scope === "branch" || atBranchId !== undefined || branchId !== undefined;
 

@@ -16,6 +16,7 @@ import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import {
   couriersQuery,
+  meQuery,
   RARELY,
   reasonsQuery,
   regionsQuery,
@@ -60,21 +61,49 @@ const written = (values: Partial<Record<string, string>>): string =>
 export const isSameSearch = (one: FilterValues, other: FilterValues): boolean =>
   written(one) === written(other);
 
+/** نطاق الأسماء الداخلية يختلف عن دليل أسماء الفروع العام. */
+export function useDirectoryScope() {
+  const me = useMe();
+  const cover = useQuery(meQuery).data?.cover?.id;
+  return JSON.stringify([
+    me.id,
+    cover,
+    me.scope,
+    me.regionId,
+    me.branchId,
+    me.role,
+    me.permissions,
+  ]);
+}
+export function useFilterCouriers(branchId: number | null) {
+  const scope = useDirectoryScope();
+  const me = useMe();
+  const base = couriersQuery(branchId ?? 0);
+  const enabled =
+    branchId !== null &&
+    can(me, "branches.read") &&
+    (me.branchId === null || me.branchId === branchId);
+  return useQuery({
+    ...base,
+    queryKey: [...base.queryKey, scope],
+    enabled,
+    retry: false,
+    refetchInterval: false,
+    staleTime: RARELY,
+  });
+}
+
 /** مندوبو فرع من ينظر. من يرى أكثر من فرع لا قائمة واحدة لهم عنده */
 export function useBranchCouriers(enabled = true): BranchCourier[] | undefined {
   const me = useMe();
-  const { branchId } = me;
-  return useQuery({
-    ...couriersQuery(branchId ?? 0),
-    enabled: enabled && branchId !== null && can(me, "branches.read"),
-    refetchInterval: false,
-    staleTime: RARELY,
-  }).data;
+  const query = useFilterCouriers(enabled ? me.branchId : null);
+  return enabled && can(me, "branches.read") && query.isSuccess ? query.data : undefined;
 }
 
 /** اسم ما في الرابط رقمه. التاجر والمندوب من أول شحنة لهما في القائمة، فلا نطلب ملفيهما */
 export function useNameOf(filters: FilterValues, first?: ShipmentSummary) {
   const me = useMe();
+  const scope = useDirectoryScope();
   const canReadBranches = can(me, "branches.read");
   const needed = new Set<NamedThing>();
   const staffIds = new Set<string>();
@@ -88,11 +117,13 @@ export function useNameOf(filters: FilterValues, first?: ShipmentSummary) {
   const branches = useQuery({ ...branchNamesQuery, enabled: needed.has("branch") }).data;
   const stations = useQuery({
     ...stationsQuery,
+    queryKey: [...stationsQuery.queryKey, scope],
     staleTime: RARELY,
     enabled: canReadBranches && needed.has("station"),
   }).data;
   const regions = useQuery({
     ...regionsQuery,
+    queryKey: [...regionsQuery.queryKey, scope],
     enabled: canReadBranches && needed.has("region"),
   }).data;
   const couriers = useBranchCouriers(needed.has("courier"));

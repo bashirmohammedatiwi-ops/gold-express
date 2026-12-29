@@ -14,12 +14,13 @@ import { areas, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
-import { visibleAmount } from "../../lib/hidden-cash.ts";
+import { countsCash, visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
 import { listedRows } from "./listed-rows.ts";
 import { numbersOfDays, wanted } from "./shipment-filters.ts";
 import {
+  enoughAt,
   FILTERED_DEPTH,
   isBroad,
   latestAt,
@@ -62,7 +63,7 @@ export class ShipmentReader {
       const listed = tx
         .select({ amount: visibleAmount(actor).as("amount") })
         .from(shipments)
-        .where(await found(tx, actor, query, most, someAt))
+        .where(await found(tx, actor, query, most, countsCash(actor) ? someAt : enoughAt))
         .orderBy(desc(shipments.id))
         .limit(most)
         .as("listed");
