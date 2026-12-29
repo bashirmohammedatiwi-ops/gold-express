@@ -1,6 +1,6 @@
-import type { MissingItem, ReturnCounts, Trip, TripDetail } from "@dahab/shared";
+import type { ReturnCounts, Trip, TripDetail } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
-import { MANAGER, shot } from "./helpers.ts";
+import { createShipment, MANAGER, shot } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 
@@ -69,24 +69,22 @@ test("شاشة المراقبة: تظهر المسحة وحدها، ويُكتم
   page,
   context,
 }) => {
+  const parcel = await createShipment(page);
   const session = await openWork(page, { kind: "receive" });
   const screen = await context.newPage();
   await screen.setViewportSize({ width: 1920, height: 1080 });
   await screen.goto("/scans/live");
-  await expect(screen.getByRole("heading", { level: 1 })).toContainText("الآن");
+  await expect(screen.getByRole("heading", { level: 1 })).toHaveText("المسح الآن");
 
   await send(page, session, "888777666");
   const latest = screen.getByRole("status");
   await expect(latest).toContainText("888777666");
   await expect(latest).toContainText("رُفضت");
-  const [parcel] = await read<MissingItem[]>(page, `/scan-sessions/${session}/waiting`);
-  if (parcel) {
-    await send(page, session, parcel.number);
-    await expect(latest).toContainText("قُبلت");
-    await shot(screen, "ware-live-accepted");
-    await send(page, session, parcel.number);
-    await expect(latest).toContainText("مُسحت مرتين");
-  }
+  await send(page, session, parcel);
+  await expect(latest).toContainText("قُبلت");
+  await shot(screen, "ware-live-accepted");
+  await send(page, session, parcel);
+  await expect(latest).toContainText("مُسحت مرتين");
   await send(page, session, "888777555");
   await expect(latest).toContainText("888777555");
   await shot(screen, "ware-live");
@@ -163,6 +161,10 @@ test("استلام رحلة: سؤال عن شحنة رحلة أخرى، وما �
   const question = page.getByRole("dialog", { name: "هل تستلمها الآن؟" });
   await expect(question).toContainText(`رحلة ${other.id}`);
   await shot(page, "ware-other-trip");
+  // مسحة جاءت قبل الجواب لا تجيب عنه، مع أن الماسح يرسل Enter
+  await scan(page, second);
+  await expect(question).toBeVisible();
+  await expect(page.locator("footer .figure")).toHaveText(/^1/);
   await question.getByRole("button", { name: "نعم، أستلمها" }).click();
   await expect(page.getByRole("status")).toContainText(`استُلمت من رحلة ${other.id}`);
   await scan(page, "999888777");
