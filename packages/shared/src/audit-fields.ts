@@ -22,6 +22,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   priceList: "قائمة الأسعار",
   origin: "من فرع",
   fee: "الأجرة",
+  price: "ثمن القطعة (د.ع)",
   effectiveFrom: "يبدأ من",
   endsAt: "ينتهي في",
   merchant: "التاجر",

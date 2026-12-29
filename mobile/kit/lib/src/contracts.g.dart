@@ -23,6 +23,7 @@ const codeDigits = 4;
 const recentCustomersDays = 7;
 const passwordMin = 10;
 const reportDays = 92;
+const mostGoodsLines = 20;
 
 enum UploadField {
   phone('phone', 'هاتف الزبون'),
@@ -1339,8 +1340,20 @@ class CodeSent {
   final String tail;
 }
 
+class OwnShipmentGood {
+  const OwnShipmentGood({required this.goodId, required this.name, required this.count});
+  factory OwnShipmentGood.fromJson(Map<String, dynamic> json) => OwnShipmentGood(
+    goodId: (json['goodId'] as num).toInt(),
+    name: json['name'] as String,
+    count: (json['count'] as num).toInt(),
+  );
+  final int goodId;
+  final String name;
+  final int count;
+}
+
 class OwnShipment {
-  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.place, required this.placeText, required this.next, required this.isHeldBack, required this.isPrinted, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.photos, required this.mayPhoto, required this.changes, required this.options, required this.dates, required this.amount});
+  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.place, required this.placeText, required this.next, required this.isHeldBack, required this.isPrinted, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.goods, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.photos, required this.mayPhoto, required this.changes, required this.options, required this.dates, required this.amount});
   factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -1371,6 +1384,7 @@ class OwnShipment {
     declaredValue: json['declaredValue'] == null ? null : (json['declaredValue'] as num).toInt(),
     pieces: (json['pieces'] as num).toInt(),
     description: json['description'] == null ? null : json['description'] as String,
+    goods: [for (final one in json['goods'] as List<dynamic>) OwnShipmentGood.fromJson(one as Map<String, dynamic>)],
     notes: json['notes'] == null ? null : json['notes'] as String,
     allowOpen: json['allowOpen'] as bool,
     fee: json['fee'] == null ? null : (json['fee'] as num).toInt(),
@@ -1416,6 +1430,7 @@ class OwnShipment {
   final int? declaredValue;
   final int pieces;
   final String? description;
+  final List<OwnShipmentGood> goods;
   final String? notes;
   final bool allowOpen;
   final int? fee;
@@ -1909,6 +1924,46 @@ class OwnBusinessReport {
   final List<OwnBusinessReportReason> reasons;
   final List<OwnBusinessReportGovernorate> governorates;
   final List<OwnBusinessReportStore> stores;
+}
+
+class OwnGood {
+  const OwnGood({required this.id, required this.name, required this.price, required this.isActive});
+  factory OwnGood.fromJson(Map<String, dynamic> json) => OwnGood(
+    id: (json['id'] as num).toInt(),
+    name: json['name'] as String,
+    price: json['price'] == null ? null : (json['price'] as num).toInt(),
+    isActive: json['isActive'] as bool,
+  );
+  final int id;
+  final String name;
+  final int? price;
+  final bool isActive;
+}
+
+class OwnStore {
+  const OwnStore({required this.id, required this.name, required this.address, required this.isActive, required this.branchName});
+  factory OwnStore.fromJson(Map<String, dynamic> json) => OwnStore(
+    id: (json['id'] as num).toInt(),
+    name: json['name'] as String,
+    address: json['address'] == null ? null : json['address'] as String,
+    isActive: json['isActive'] as bool,
+    branchName: json['branchName'] as String,
+  );
+  final int id;
+  final String name;
+  final String? address;
+  final bool isActive;
+  final String branchName;
+}
+
+class OwnStoreAdded {
+  const OwnStoreAdded({required this.stores, required this.keysToFix});
+  factory OwnStoreAdded.fromJson(Map<String, dynamic> json) => OwnStoreAdded(
+    stores: [for (final one in json['stores'] as List<dynamic>) OwnStore.fromJson(one as Map<String, dynamic>)],
+    keysToFix: [for (final one in json['keysToFix'] as List<dynamic>) one as String],
+  );
+  final List<OwnStore> stores;
+  final List<String> keysToFix;
 }
 
 class OwnQuote {

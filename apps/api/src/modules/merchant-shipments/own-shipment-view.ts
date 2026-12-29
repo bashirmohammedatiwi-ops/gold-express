@@ -25,6 +25,7 @@ import type { Member } from "../../lib/member.ts";
 import { branchNameOf, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
 import { needsAmountAnswer, ownAmountOf } from "../amounts/own-amount-view.ts";
 import { ownChangesOf } from "../changes/own-change-view.ts";
+import { goodsOf } from "../merchant-shop/shipment-goods.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { isHeldBack, NEXT_FACTS, placedOf } from "./own-next.ts";
 import { parcelPhotosOf } from "./parcel-photos.ts";
@@ -192,6 +193,7 @@ export async function viewOwnShipment(
     declaredValue: row.declaredValue,
     pieces: row.pieces,
     description: row.description,
+    goods: await goodsOf(tx, row),
     notes: row.notes,
     allowOpen: row.allowOpen,
     fee,

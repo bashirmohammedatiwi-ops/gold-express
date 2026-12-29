@@ -276,6 +276,7 @@ Json shipmentFile({String number = '260000001', Json over = const {}}) => {
   'declaredValue': null,
   'pieces': 1,
   'description': null,
+  'goods': <Json>[],
   'notes': null,
   'allowOpen': false,
   'fee': 5000,

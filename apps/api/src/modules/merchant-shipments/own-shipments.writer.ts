@@ -15,6 +15,7 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events, ShipmentHappening } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
 import { shipmentsOfMember } from "../../lib/scope.ts";
+import { pickGoods, putGoods } from "../merchant-shop/shipment-goods.ts";
 import { insertShipment, type NewFields, placeOf, senderOf } from "../shipments/new-shipment.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
 import {
@@ -59,7 +60,8 @@ export class OwnShipmentsWriter {
   async createIn(
     tx: Tx,
     member: Member,
-    { requestId, ...fields }: z.output<typeof ownShipmentBody>,
+    // شحنة كُتبت بلا إنترنت قبل هذا القسم محفوظة عندنا بلا goods
+    { requestId, goods = [], ...fields }: z.output<typeof ownShipmentBody>,
     meta: RequestMeta,
   ): Promise<OwnShipment> {
     const existing = await claimRequest(
@@ -68,7 +70,14 @@ export class OwnShipmentsWriter {
       { id: requestId, operation: "create" },
     );
     if (existing) return viewOwnShipment(tx, member, existing, this.#trackingBase);
-    const row = await this.insertIn(tx, member, fields, meta);
+    const { lines, text } = await pickGoods(tx, member, goods);
+    const row = await this.insertIn(
+      tx,
+      member,
+      { ...fields, description: text || fields.description },
+      meta,
+    );
+    await putGoods(tx, row, lines);
     await completeRequest(tx, requestId, row.id);
     return viewOwnShipment(tx, member, row.number, this.#trackingBase);
   }
@@ -95,11 +104,23 @@ export class OwnShipmentsWriter {
   edit(
     member: Member,
     number: string,
-    fields: z.output<typeof ownShipmentEditBody>,
+    { goods, ...fields }: z.output<typeof ownShipmentEditBody>,
     meta: RequestMeta,
   ): Promise<OwnShipment> {
     return this.#db.asMember(member, async (tx) => {
-      await this.editIn(tx, member, number, () => fields, meta);
+      await this.editIn(
+        tx,
+        member,
+        number,
+        async (row) => {
+          const { lines, text } = await pickGoods(tx, member, goods, row);
+          const description = text || fields.description;
+          // نسخة قديمة من التطبيق تعيد الوصف كما هو ولا تعرف البضاعة، فتبقى
+          if (description !== row.description) await putGoods(tx, row, lines);
+          return { ...fields, description };
+        },
+        meta,
+      );
       return viewOwnShipment(tx, member, number, this.#trackingBase);
     });
   }

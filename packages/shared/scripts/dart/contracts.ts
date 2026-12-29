@@ -109,6 +109,7 @@ import {
   MEMBER_POWERS,
   type MemberJob,
   type MemberPower,
+  MOST_GOODS_LINES,
   MOST_PERCENT,
   MOST_RECEIVERS,
   memberInviteSchema,
@@ -169,6 +170,7 @@ import {
   ownDeviceSchema,
   ownDueSchema,
   ownerCodeSchema,
+  ownGoodSchema,
   ownGovernoratePriceSchema,
   ownHandoverItemSchema,
   ownHandoverRowSchema,
@@ -197,6 +199,8 @@ import {
   ownShipmentSchema,
   ownShipmentStepSchema,
   ownShipmentSummarySchema,
+  ownStoreAddedSchema,
+  ownStoreSchema,
   ownTicketCardSchema,
   ownTicketLineSchema,
   ownTicketRowSchema,
@@ -314,6 +318,9 @@ const MODELS: Record<string, z.ZodType> = {
   OwnGovernoratePrice: ownGovernoratePriceSchema,
   OwnCustomer: ownCustomerSchema,
   OwnBusinessReport: ownBusinessReportSchema,
+  OwnGood: ownGoodSchema,
+  OwnStore: ownStoreSchema,
+  OwnStoreAdded: ownStoreAddedSchema,
   OwnQuote: ownQuoteSchema,
   MessageReading: messageReadingSchema,
   OwnPickupTime: ownPickupTimeSchema,
@@ -642,6 +649,7 @@ const CONSTANTS = {
   recentCustomersDays: RECENT_CUSTOMERS_DAYS,
   passwordMin: PASSWORD_MIN,
   reportDays: REPORT_DAYS,
+  mostGoodsLines: MOST_GOODS_LINES,
 };
 
 export function dartContracts(): string {

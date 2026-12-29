@@ -9,6 +9,7 @@ import {
   OWN_VIEW_CODES,
   valueProblem,
 } from "../merchant-shipment.ts";
+import { MOST_GOODS_LINES } from "../merchant-shop.ts";
 import { OWN_PLACE_CODES, OWN_STEP_CODES } from "../own-place.ts";
 import { FAILURE_REASON_CODES } from "../shipment.ts";
 import { isShipmentNumber } from "../shipment-number.ts";
@@ -33,12 +34,29 @@ const ownFields = {
   /** المنطقة من القائمة دائماً. العنوان غير الواضح نسأل عنه التاجر نفسه، وهو هنا */
   areaId: id,
   recipientName: text(160, 2),
+  /** من بضاعته المحفوظة. السيرفر يكتب منها description، فتظهر على الملصق وفي كل مكان */
+  goods: z
+    .array(z.object({ goodId: id, count: z.number().int().min(1).max(999) }).strict())
+    .max(MOST_GOODS_LINES, `اختر ${MOST_GOODS_LINES} نوعاً أو أقل`)
+    .default([]),
 };
-interface Amounts {
+interface Written {
   codAmount: number;
   declaredValue: number | null;
+  description: string | null;
+  goods: readonly { goodId: number }[];
 }
-const checkAmounts = ({ codAmount, declaredValue }: Amounts, ctx: z.RefinementCtx): void => {
+const checkWritten = (written: Written, ctx: z.RefinementCtx): void => {
+  const { codAmount, declaredValue, description, goods } = written;
+  if (goods.length > 0 && description !== null) {
+    ctx.addIssue({
+      ...{ code: "custom", path: ["description"] },
+      message: "اختر من بضاعتك أو اكتبها، لا الاثنين",
+    });
+  }
+  if (new Set(goods.map(({ goodId }) => goodId)).size < goods.length) {
+    ctx.addIssue({ code: "custom", path: ["goods"], message: "بضاعة مكررة. اجمعها في سطر واحد" });
+  }
   const amount = amountProblem(codAmount);
   if (amount) ctx.addIssue({ code: "custom", path: ["codAmount"], message: amount });
   const value = amount ? null : valueProblem(codAmount, declaredValue);
@@ -47,7 +65,7 @@ const checkAmounts = ({ codAmount, declaredValue }: Amounts, ctx: z.RefinementCt
 
 export const ownShipmentBody = z
   .object({ requestId: z.uuid(), reference: optionalText(60), ...ownFields })
-  .superRefine(checkAmounts);
+  .superRefine(checkWritten);
 /** كتبها بلا إنترنت، ولما وصل هاتفه كان قد خرج من عمله */
 export const lateShipmentBody = z.object({
   /** writerPass من حساب كاتبها، كما كانت حين كتبها */
@@ -74,7 +92,7 @@ export type LateShipment = z.infer<typeof lateShipmentSchema>;
 export const ownShipmentEditBody = z
   .object({ reference: optionalText(60), ...ownFields })
   .omit({ storeId: true })
-  .superRefine(checkAmounts);
+  .superRefine(checkWritten);
 
 export const ownNextSchema = z.object({ step: z.enum(OWN_STEP_CODES), text: z.string() });
 
@@ -171,6 +189,8 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
   declaredValue: z.number().int().nullable(),
   pieces: z.number().int(),
   description: z.string().nullable(),
+  /** ما اختاره من بضاعته. فارغة إذا كتب الوصف بنفسه، أو غيّره أحد بعدها */
+  goods: z.array(z.object({ goodId: id, name: z.string(), count: z.number().int() })),
   notes: z.string().nullable(),
   allowOpen: z.boolean(),
   /** null لمن لا يرى الأجرة. والصافي معها، لأن الفرق بين المبلغين يكشفها */
