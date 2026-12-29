@@ -1,4 +1,4 @@
-/** الأدوار التسعة التي تبدأ بها الشركة. تدخل القاعدة أول مرة فقط، ثم تُعدّل من شاشة الأدوار */
+/** الأدوار التسعة التي تبدأ بها الشركة. تُعدّل من شاشة الأدوار، ويصلها جديد كل نسخة مع الترحيل */
 import { type Permission, type Scope, SYSTEM_PERMISSION } from "./access.ts";
 
 export interface RoleDefinition {

@@ -1,7 +1,16 @@
 /** الأدوار كبيانات: ما يفعله كل دور، وأين يصح، ومن يمنح */
-import { type Permission, SCOPES } from "@dahab/shared";
-import { boolean, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+import { type Permission, SCOPES, type Scope } from "@dahab/shared";
+import { boolean, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 import { createdAt, updatedAt } from "./columns.ts";
+
+/** ما عرضته آخر نسخة لهذا الدور */
+export interface OfferedRole {
+  label: string;
+  hint: string;
+  permissions: Permission[];
+  grants: string[];
+  scopes: Scope[];
+}
 
 export const roles = pgTable("roles", {
   key: text("key").primaryKey(),
@@ -10,6 +19,8 @@ export const roles = pgTable("roles", {
   permissions: text("permissions").array().$type<Permission[]>().notNull(),
   grants: text("grants").array().notNull(),
   requiresMfa: boolean("requires_mfa").notNull(),
+  /** للأدوار الأصلية وحدها. منه يعرف الترحيل ما الجديد في نسخته، وما نقصته الإدارة عمداً */
+  offered: jsonb("offered").$type<OfferedRole>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
