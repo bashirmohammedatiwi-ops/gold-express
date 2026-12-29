@@ -22,7 +22,9 @@ export async function openEveryScreen(page: Page): Promise<string[]> {
   });
   for (const href of hrefs) {
     await page.goto(href);
-    await expect(page.getByRole("button", { name: "شرح الشاشة" }), href).toBeVisible();
+    // ثمانون صفحة متتابعة: واحدة تتأخر على جهاز مشغول ليست شاشة معطلة
+    const opened = page.getByRole("button", { name: "شرح الشاشة" });
+    await expect(opened, href).toBeVisible({ timeout: 20_000 });
     await page.waitForLoadState("networkidle");
     await expect(page.getByText("ليست من صلاحيتك"), href).toHaveCount(0);
   }
