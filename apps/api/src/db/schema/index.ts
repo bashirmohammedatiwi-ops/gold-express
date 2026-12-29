@@ -47,6 +47,7 @@ export * from "./reasons.ts";
 export * from "./roles.ts";
 export * from "./saved-searches.ts";
 export * from "./scans.ts";
+export * from "./shipment-notes.ts";
 export * from "./shipment-uploads.ts";
 export * from "./shipments.ts";
 export * from "./system-signs.ts";

@@ -12,6 +12,7 @@ import type {
   BranchCourier,
   CustomerCardSettings,
   FloorRequest,
+  GoodsAsked,
   Me,
   MerchantApprovals,
   MerchantCard,
@@ -161,6 +162,14 @@ export const shipmentQuery = (number: string) =>
   queryOptions({
     queryKey: ["shipment", number],
     queryFn: () => api<Shipment>(`/shipments/${number}`),
+  });
+/** ما يطلبه فرع المصدر من البضاعة قبل أن تُحفظ شحنتها */
+export const goodsAskedQuery = (merchantId: number, storeId: number | null) =>
+  queryOptions({
+    queryKey: ["goods-asked", merchantId, storeId],
+    queryFn: () => api<GoodsAsked>(`/shipments/asked${queryString({ merchantId, storeId })}`),
+    staleTime: RARELY,
+    retry: false,
   });
 export const branchesQuery = queryOptions({
   queryKey: ["branches"],

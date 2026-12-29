@@ -3,12 +3,15 @@ import type { quoteBody, Shipment, shipmentCreateBody, shipmentUpdateBody } from
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { branches, shipments } from "../../db/schema/index.ts";
+import { branches, photos, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { changes } from "../../lib/audit.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { branchesInScope, merchantsInScope } from "../../lib/scope.ts";
+import { linkGoodsPhotos } from "./goods-photos.ts";
+import { assertGoods, goodsAskedAt } from "./goods-rule.ts";
+import { keepNote } from "./internal-note.ts";
 import { insertShipment, type NewFields, placeOf, type Sender, senderOf } from "./new-shipment.ts";
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
@@ -87,6 +90,12 @@ export class ShipmentWriter {
     );
   }
 
+  asked(actor: Actor, of: Pick<Sender, "merchantId" | "storeId">) {
+    return this.#db.asActor(actor, async (tx) =>
+      goodsAskedAt(tx, (await this.#sender(tx, actor, of)).originBranchId),
+    );
+  }
+
   quote(actor: Actor, { merchantId, storeId, areaId }: z.output<typeof quoteBody>) {
     return this.#db.asActor(actor, async (tx) => {
       const sender = await this.#sender(tx, actor, { merchantId, storeId });
@@ -97,7 +106,7 @@ export class ShipmentWriter {
 
   create(actor: Actor, input: z.output<typeof shipmentCreateBody>): Promise<Shipment> {
     return this.#db.asActor(actor, async (tx) => {
-      const { requestId, ...fields } = input;
+      const { requestId, photoIds, internalNote, ...fields } = input;
       const existing = await claimRequest(
         tx,
         { actorId: actor.id },
@@ -105,7 +114,9 @@ export class ShipmentWriter {
       );
       if (existing) return viewShipment(tx, actor, existing);
 
-      const row = await this.insertIn(tx, actor, fields);
+      const row = await this.insertIn(tx, actor, fields, photoIds);
+      await linkGoodsPhotos(tx, row, photoIds, eq(photos.userId, actor.id));
+      if (internalNote !== null) await keepNote(tx, actor, row.id, internalNote);
       await completeRequest(tx, requestId, row.id);
       return viewShipment(tx, actor, row.number);
     });
@@ -116,8 +127,11 @@ export class ShipmentWriter {
     tx: Tx,
     actor: Actor,
     { merchantId, storeId, ...fields }: NewFields & Pick<Sender, "merchantId" | "storeId">,
+    /** تغيب لسطر الملف، فلا صورة معه */
+    photoIds?: readonly number[],
   ): Promise<ShipmentRow> {
     const sender = await this.#sender(tx, actor, { merchantId, storeId });
+    await assertGoods(tx, sender.originBranchId, fields, photoIds);
     const row = await insertShipment(tx, sender, fields, {
       actorId: actor.id,
       actorName: actor.fullName,

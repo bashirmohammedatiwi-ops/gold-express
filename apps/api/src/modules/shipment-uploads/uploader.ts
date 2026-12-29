@@ -45,7 +45,8 @@ export const memberUploader = (db: Db, writer: OwnShipmentsWriter, member: Membe
     }
     return outlet(open, his, asked, member.branchId);
   },
-  insert: (tx, { merchantId: _, ...fields }, meta) => writer.insertIn(tx, member, fields, meta),
+  insert: (tx, { merchantId: _, ...fields }, meta) =>
+    writer.insertIn(tx, member, fields, meta, { photoIds: undefined }),
   signs: { actor: null, member, action: "own_shipment.uploaded" },
 });
 

@@ -72,9 +72,12 @@ import {
   FLAW_SHOT_CODES,
   FLAW_SHOTS,
   type FlawShot,
+  GOODS_ASKS,
   GOVERNORATE_CODES,
   GOVERNORATES,
+  type GoodsAsk,
   type Governorate,
+  goodsAskedSchema,
   HANDOVER_KIND_CODES,
   HANDOVER_STATUS_CODES,
   handoverItemSchema,
@@ -255,6 +258,7 @@ import {
   WEBHOOK_STATE_CODES,
   WEBHOOK_STATES,
   type WebhookState,
+  WORK_RULES,
   webhookSchema,
   webhookSecretSchema,
   withColleagueSchema,
@@ -295,6 +299,7 @@ const MODELS: Record<string, z.ZodType> = {
   OwnAmountAsk: ownAmountAskSchema,
   OwnAmount: ownAmountSchema,
   MerchantRules: merchantRulesSchema,
+  GoodsAsked: goodsAskedSchema,
   LateShipment: lateShipmentSchema,
   UploadSummary: uploadSummarySchema,
   UploadRow: uploadRowSchema,
@@ -375,6 +380,13 @@ const asHired = (job: string) =>
   workSentences({ job: job as MemberJob, powers: JOBS[job as MemberJob].optional });
 
 const ENUMS: DartEnum[] = [
+  {
+    name: "GoodsAsk",
+    values: GOODS_ASKS,
+    fields: {
+      label: (ask) => WORK_RULES.goodsPhoto.choices[GOODS_ASKS.indexOf(ask as GoodsAsk)] ?? ask,
+    },
+  },
   {
     name: "UploadField",
     values: UPLOAD_FIELD_CODES,

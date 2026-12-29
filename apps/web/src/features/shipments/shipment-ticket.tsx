@@ -6,6 +6,7 @@ import { Eye, Pencil } from "lucide-react";
 import { Button, FormError, Lines, Ticket, textLink } from "@/components/ui";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { CustomerLink } from "./customer-link";
+import { InternalNote } from "./internal-note";
 import { MoneyStub } from "./money-stub";
 
 /** وصلها: الزبون والطرد، وفي الكعب المال. الهاتف مخفي حتى يُطلب كشفه */
@@ -62,6 +63,7 @@ export function ShipmentTicket({
             ],
             ["فتح الطرد قبل الدفع", shipment.allowOpen ? "يُسمح" : "لا يُسمح"],
             ["ملاحظة للمندوب", shipment.notes],
+            ["ملاحظة داخلية", <InternalNote key="note" shipment={shipment} />],
             ["صفحة الزبون", <CustomerLink key="link" shipment={shipment} />],
           ] as const
         ).filter(([, value]) => value !== null)}

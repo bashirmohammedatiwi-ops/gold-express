@@ -52,6 +52,7 @@ export const AUDIT_ACTIONS = {
   "courier.shortage_objected": "اعترض على نقص في نقده",
   "cash.courier_closed": "استلم نقد مندوب",
   "cash.difference_decided": "قرر في فرق نقد",
+  "shipment.note_changed": "كتب ملاحظة داخلية على شحنة",
   "shipment.link_reopened": "فتح رابط زبون توقف",
   "ticket.opened": "سجل تذكرة دعم",
   "ticket.assigned": "أعطى تذكرة لغيره",

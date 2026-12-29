@@ -39,7 +39,8 @@ export const photosModule: Module = {
     app.post(
       "/api/merchant-app/photos",
       {
-        onRequest: allowMember("tickets.open", "claims.open", "money.use"),
+        // من ينشئ شحنة يصوّر بضاعتها قبل حفظها
+        onRequest: allowMember("tickets.open", "claims.open", "money.use", "shipments.create"),
         bodyLimit: PHOTO_LIMITS.bytes,
         config: { rateLimit: { max: 120, timeWindow: "1 minute" } },
         schema: { querystring: photoSentQuery, response: { 200: photoSchema } },

@@ -6,6 +6,7 @@ import { DIRECTIONS, FAILURE_REASON_CODES, HOLDER_TYPES, STATUSES } from "../shi
 import { SHIPMENT_COLUMN_CODES } from "../shipment-columns.ts";
 import { MONEY_FILTER_CODES } from "../shipment-money.ts";
 import { isShipmentNumber } from "../shipment-number.ts";
+import { GOODS_ASKS } from "../work-rules.ts";
 import {
   amount,
   amountText,
@@ -18,6 +19,7 @@ import {
   searchText,
   text,
 } from "./fields.ts";
+import { parcelPhotoIds, photoSentQuery } from "./photos.ts";
 import { pricingSchema } from "./prices.ts";
 import { automaticStepSchema } from "./reasons.ts";
 import { moneyPlace, shipmentMoneySchema } from "./shipment-money.ts";
@@ -50,7 +52,20 @@ export const shipmentCreateBody = z.object({
   storeId: id.nullable(),
   reference: optionalText(60),
   ...shipmentFields,
+  photoIds: parcelPhotoIds.default([]),
+  /** بيننا وحدنا: لا يُطبع ولا يراه التاجر ولا المندوب */
+  internalNote: optionalText(400).default(null),
 });
+/** ما يُسأل عنه من يضيف، قبل أن يملأ شيئاً. القاعدة لفرع المصدر */
+export const goodsAskedQuery = z.object({ merchantId: idText, storeId: idText.optional() });
+export const goodsAskedSchema = z.object({
+  value: z.enum(GOODS_ASKS),
+  photo: z.enum(GOODS_ASKS),
+  from: z.number().int(),
+  to: z.number().int(),
+});
+export const parcelPhotoQuery = photoSentQuery.extend({ merchantId: idText });
+export const internalNoteBody = z.object({ note: optionalText(400) });
 export const shipmentUpdateBody = z
   .object({
     ...shipmentFields,
@@ -172,6 +187,8 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   declaredValue: z.number().int().nullable(),
   description: z.string().nullable(),
   notes: z.string().nullable(),
+  /** ملاحظتنا. null أيضاً لمن لا يدخل لوحة المكتب */
+  internalNote: z.string().nullable(),
   allowOpen: z.boolean(),
   /** آخر رابط الزبون. لمن يرى المبلغ، لأن الصفحة تعرضه */
   trackingToken: z.string().nullable(),

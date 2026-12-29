@@ -144,7 +144,7 @@ async function assertOrigin(tx: Tx, branchId: number): Promise<void> {
 
 export type NewFields = Omit<
   z.output<typeof shipmentCreateBody>,
-  "requestId" | "merchantId" | "storeId"
+  "requestId" | "merchantId" | "storeId" | "photoIds" | "internalNote"
 > & {
   /** اسم المنطقة كما كتبه نظام التاجر، إذا لم نعرفها */
   areaText?: string | null;

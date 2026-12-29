@@ -25,6 +25,7 @@ import { isDaySettled } from "../courier-days/duty.ts";
 import { placeOf } from "../delivery-proof/delivery-place.ts";
 import { waitingStep } from "../reasons/automatic-plan.ts";
 import { isLinkStopped } from "../tracking/tracked.ts";
+import { internalNoteOf } from "./internal-note.ts";
 import { moneyAnswer } from "./money-answer.ts";
 import { operatorOf } from "./operator.ts";
 import type { ShipmentRow } from "./shipment-row.ts";
@@ -185,6 +186,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
     hasSecondPhone: row.recipientPhone2 !== null,
     description: row.description,
     notes: row.notes,
+    internalNote: await internalNoteOf(tx, row.id),
     allowOpen: row.allowOpen,
     trackingToken: summary.codAmount === null ? null : row.trackingToken,
     isLinkStopped: await isLinkStopped(tx, row.id),

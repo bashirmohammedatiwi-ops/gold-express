@@ -1,19 +1,22 @@
 /**
- * ما يُكتب على ملصق الشحنة. يُقرأ بنطاق من يطبعه: موظف عندنا أو موظف التاجر. ولا هاتف عليه
- * ولو مخفياً: بجانبه رابط صفحة الزبون، وهي تتأكد منه بآخر أربعة أرقام
+ * ما يُكتب على ملصق الشحنة. يُقرأ بنطاق من يطبعه: موظف عندنا أو موظف التاجر. والهاتف الأول لا
+ * يُكتب ولو مخفياً: بجانبه رابط صفحة الزبون، وهي تتأكد منه بآخر أربعة أرقام. والثاني يُكتب إذا
+ * اختار الفرع ذلك، فلا تقبله الصفحة بعدها
  */
 import { FINAL_STATUSES, GOVERNORATES } from "@dahab/shared";
 import { asc, eq, type SQL } from "drizzle-orm";
-import type { Tx } from "../../db/client.ts";
+import { elevated, type Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 import { branchCodeOf } from "../../lib/scope.ts";
+import { workplaceOf } from "../../lib/workplace.ts";
 
 export interface Label {
   number: string;
   merchantName: string;
   reference: string | null;
   recipientName: string | null;
+  secondPhone: string | null;
   governorate: string;
   areaName: string | null;
   destinationCode: string | null;
@@ -41,11 +44,13 @@ export async function readLabels(tx: Tx, where: SQL | undefined, most: number): 
   if (rows.some(({ row }) => FINAL_STATUSES.includes(row.status))) {
     throw new AppError(409, "already_final", "انتهت بعض هذه الشحنات، ولا تحتاج ملصقاً");
   }
+  const printsPhone = await branchesPrintingPhone(tx, rows);
   return rows.map(({ row, areaName, destinationCode }) => ({
     number: row.number,
     merchantName: row.merchantName,
     reference: row.reference,
     recipientName: row.recipientName,
+    secondPhone: printsPhone.has(row.originBranchId) ? row.recipientPhone2 : null,
     governorate: GOVERNORATES[row.governorate],
     areaName,
     destinationCode,
@@ -57,3 +62,22 @@ export async function readLabels(tx: Tx, where: SQL | undefined, most: number): 
     trackingToken: row.trackingToken,
   }));
 }
+
+/** الهاتف الثاني يُطبع في هذا الفرع. أرقام الفرع لا يراها التاجر، فتُقرأ بصلاحية النظام */
+export const printsSecondPhone = async (tx: Tx, branchId: number): Promise<boolean> =>
+  (await workplaceOf(tx, branchId)).rules.labelSecondPhone === 1;
+
+const branchesPrintingPhone = (
+  tx: Tx,
+  rows: readonly {
+    row: Pick<typeof shipments.$inferSelect, "originBranchId" | "recipientPhone2">;
+  }[],
+): Promise<Set<number>> =>
+  elevated(tx, async () => {
+    const withPhone = rows.filter(({ row }) => row.recipientPhone2 !== null);
+    const printing = new Set<number>();
+    for (const id of new Set(withPhone.map(({ row }) => row.originBranchId))) {
+      if (await printsSecondPhone(tx, id)) printing.add(id);
+    }
+    return printing;
+  });

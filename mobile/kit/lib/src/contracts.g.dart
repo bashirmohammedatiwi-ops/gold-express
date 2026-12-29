@@ -23,6 +23,18 @@ const codeDigits = 4;
 const recentCustomersDays = 7;
 const passwordMin = 10;
 
+enum GoodsAsk {
+  off('off', 'لا نسأل عنها'),
+  optional('optional', 'اختيارية'),
+  required('required', 'لازمة'),
+  range('range', 'لازمة ضمن مبلغ'),
+  unknown('', '');
+  const GoodsAsk(this.code, this.label);
+  final String code;
+  final String label;
+  static GoodsAsk of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum UploadField {
   phone('phone', 'هاتف الزبون'),
   name('name', 'اسم الزبون'),
@@ -1513,6 +1525,20 @@ class MerchantRules {
   final bool allowOpen;
   final bool allowPartial;
   final int? minPercent;
+}
+
+class GoodsAsked {
+  const GoodsAsked({required this.value, required this.photo, required this.from, required this.to});
+  factory GoodsAsked.fromJson(Map<String, dynamic> json) => GoodsAsked(
+    value: GoodsAsk.of(json['value'] as String),
+    photo: GoodsAsk.of(json['photo'] as String),
+    from: (json['from'] as num).toInt(),
+    to: (json['to'] as num).toInt(),
+  );
+  final GoodsAsk value;
+  final GoodsAsk photo;
+  final int from;
+  final int to;
 }
 
 class LateShipment {

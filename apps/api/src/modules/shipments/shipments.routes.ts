@@ -1,10 +1,16 @@
 /** الشحنات وعملياتها */
 import {
+  goodsAskedQuery,
+  goodsAskedSchema,
+  internalNoteBody,
   numberParam,
   OPERATION_PERMISSIONS,
   operationBody,
   operationResultSchema,
+  PHOTO_LIMITS,
+  parcelPhotoQuery,
   phonesSchema,
+  photoSchema,
   quoteBody,
   quoteSchema,
   shipmentCreateBody,
@@ -16,7 +22,10 @@ import {
   shipmentUpdateBody,
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
-import type { Module } from "../../http/module.ts";
+import { done, type Module, ok } from "../../http/module.ts";
+import { invalidField } from "../../lib/errors.ts";
+import { GoodsPhotos } from "./goods-photos.ts";
+import { writeNote } from "./internal-note.ts";
 import { OperationsService } from "./operations.service.ts";
 import { paperListExport } from "./paper-list.ts";
 import { ShipmentReader } from "./shipment-reader.service.ts";
@@ -25,7 +34,7 @@ import { shipmentExports } from "./shipments.exports.ts";
 
 export const shipmentsModule: Module = {
   name: "shipments",
-  register(app, { db, events, exporter }) {
+  register(app, { db, events, exporter, photos }) {
     const reader = new ShipmentReader(db);
     const writer = new ShipmentWriter(db, events);
     const operations = new OperationsService(db, events);
@@ -56,6 +65,45 @@ export const shipmentsModule: Module = {
       },
       async (request, reply) =>
         reply.status(201).send(await writer.create(actorOf(request), request.body)),
+    );
+    app.get(
+      "/api/shipments/asked",
+      {
+        onRequest: allow("shipments.write"),
+        schema: { querystring: goodsAskedQuery, response: { 200: goodsAskedSchema } },
+      },
+      async (request) => {
+        const { merchantId, storeId = null } = request.query;
+        return writer.asked(actorOf(request), { merchantId, storeId });
+      },
+    );
+    const goodsPhotos = new GoodsPhotos(db, photos);
+    app.post(
+      "/api/shipments/photos",
+      {
+        onRequest: allow("shipments.write"),
+        // من كاميرا أو جهاز المكتب، ولا يصغّرها أحد قبلنا
+        bodyLimit: PHOTO_LIMITS.paperBytes,
+        config: { rateLimit: { max: 120, timeWindow: "1 minute" } },
+        schema: { querystring: parcelPhotoQuery, response: { 200: photoSchema } },
+      },
+      async (request) => {
+        if (!Buffer.isBuffer(request.body)) throw invalidField("photo", "أرسل صورة");
+        const { merchantId, takenAt } = request.query;
+        return goodsPhotos.receive(actorOf(request), { merchantId, takenAt, bytes: request.body });
+      },
+    );
+    app.put(
+      "/api/shipments/:number/note",
+      {
+        onRequest: allow("shipments.write", "shipments.follow_up"),
+        schema: { params: numberParam, body: internalNoteBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { number } = request.params;
+        await writeNote(db, actorOf(request), number, request.body.note, metaOf(request));
+        return done;
+      },
     );
     app.get(
       "/api/shipments/:number",

@@ -13,6 +13,7 @@ import { ownAmountSchema } from "./amounts.ts";
 import {
   governorate,
   id,
+  idText,
   optionalText,
   phoneClock,
   phoneSchema,
@@ -20,10 +21,13 @@ import {
   text,
 } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
-import { photoSchema } from "./photos.ts";
+import { parcelPhotoIds, photoSchema } from "./photos.ts";
 import { shipmentCreateBody } from "./shipments.ts";
 
-const fields = shipmentCreateBody.omit({ requestId: true, merchantId: true, reference: true });
+const fields = shipmentCreateBody.omit({
+  ...{ requestId: true, merchantId: true, reference: true },
+  ...{ photoIds: true, internalNote: true },
+});
 const ownFields = {
   ...fields.shape,
   /** المنطقة من القائمة دائماً. العنوان غير الواضح نسأل عنه التاجر نفسه، وهو هنا */
@@ -42,7 +46,13 @@ const checkAmounts = ({ codAmount, declaredValue }: Amounts, ctx: z.RefinementCt
 };
 
 export const ownShipmentBody = z
-  .object({ requestId: z.uuid(), reference: optionalText(60), ...ownFields })
+  .object({
+    requestId: z.uuid(),
+    reference: optionalText(60),
+    ...ownFields,
+    /** تغيب من نسخة لا تعرفها، فتُقبل الشحنة بلا صورة ولو كانت لازمة */
+    photoIds: parcelPhotoIds.optional(),
+  })
   .superRefine(checkAmounts);
 /** كتبها بلا إنترنت، ولما وصل هاتفه كان قد خرج من عمله */
 export const lateShipmentBody = z.object({
@@ -204,6 +214,9 @@ export const ownShipmentCountsSchema = z.object({
   deliveredToday: z.number().int(),
 });
 export type OwnShipmentCounts = z.infer<typeof ownShipmentCountsSchema>;
+
+/** goodsAskedSchema لمتجره */
+export const ownGoodsAskedQuery = z.object({ storeId: idText.optional() });
 
 export const ownQuoteBody = z.object({ storeId: id.nullable(), areaId: id });
 export const ownQuoteSchema = z.object({ fee: z.number().int() });

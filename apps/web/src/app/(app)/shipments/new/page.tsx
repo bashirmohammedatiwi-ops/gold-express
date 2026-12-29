@@ -16,10 +16,12 @@ import {
   Panel,
   PanelTitle,
   SelectField,
+  TextArea,
   TextField,
   textLink,
 } from "@/components/ui";
 import { MerchantPicker } from "@/features/merchants/merchant-picker";
+import { type GoodsPhoto, GoodsPhotos } from "@/features/shipments/goods-photos";
 import { LabelsLink } from "@/features/shipments/labels-link";
 import { MessageReader } from "@/features/shipments/message-reader";
 import { PaidLessNotice } from "@/features/shipments/paid-less-notice";
@@ -28,7 +30,7 @@ import { RecipientFields } from "@/features/shipments/recipient-fields";
 import { parcelOf, recipientOf, valuesOf } from "@/features/shipments/shipment-input";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
-import { branchesQuery, merchantQuery, useSave } from "@/lib/queries";
+import { branchesQuery, goodsAskedQuery, merchantQuery, useSave } from "@/lib/queries";
 
 export default function NewShipmentPage() {
   const router = useRouter();
@@ -47,7 +49,16 @@ export default function NewShipmentPage() {
   const chooseMerchant = (next: Merchant | undefined) => {
     setMerchantId(next?.id ?? null);
     setStoreId("");
+    // رُفعت باسم التاجر الأول
+    setGoodsPhotos([]);
   };
+  const isKnown =
+    merchantId !== null && merchant !== undefined && (active.length === 0 || storeId !== "");
+  const asked = useQuery({
+    ...goodsAskedQuery(merchantId ?? 0, numberOrNull(storeId)),
+    enabled: isKnown,
+  }).data;
+  const [goodsPhotos, setGoodsPhotos] = useState<GoodsPhoto[]>([]);
   // يتغير بعد كل حفظ، فإعادة الإرسال عند انقطاع الإنترنت لا تكرر الشحنة
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [last, setLast] = useState<Shipment>();
@@ -94,12 +105,15 @@ export default function NewShipmentPage() {
               reference: fields.reference,
               ...recipientOf(fields),
               ...parcelOf(fields),
+              photoIds: goodsPhotos.map(({ id }) => id),
+              internalNote: fields.internalNote,
             },
             {
               onSuccess: (shipment) => {
                 if (!another) return router.push(`/shipments/${shipment.number}`);
                 setLast(shipment);
                 setRequestId(crypto.randomUUID());
+                setGoodsPhotos([]);
                 setRead(undefined);
                 window.scrollTo({ top: 0 });
               },
@@ -167,8 +181,24 @@ export default function NewShipmentPage() {
               key={read?.at}
               {...(known && { values: known.parcel })}
               errors={errors}
+              asked={asked}
               allowOpen={merchant?.allowOpen ?? false}
             />
+            <TextArea
+              label="ملاحظة داخلية (اختياري)"
+              name="internalNote"
+              hint="لموظفي المكتب وحدهم: لا تُطبع، ولا يراها التاجر ولا المندوب"
+              error={errors.internalNote}
+            />
+            {asked && asked.photo !== "off" && merchantId !== null && (
+              <GoodsPhotos
+                merchantId={merchantId}
+                photos={goodsPhotos}
+                asked={asked}
+                error={errors.photoIds}
+                onChange={setGoodsPhotos}
+              />
+            )}
           </div>
         </Panel>
         <FormError error={save.error} />

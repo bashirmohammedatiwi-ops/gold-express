@@ -7,6 +7,7 @@ export const RULE_GROUPS = {
   advances: "سلف التجار",
   support: "الدعم",
   compensation: "التعويض",
+  goods: "البضاعة والملصق",
 } as const;
 export type RuleGroup = keyof typeof RULE_GROUPS;
 
@@ -17,7 +18,14 @@ interface NumberRule {
   initial: number;
   min: number;
   max: number;
+  /** الرقم مكانه في هذه القائمة، ويراه الموظف بكلمتها */
+  choices?: readonly string[];
 }
+
+/** كيف نسأل عن شيء عند إضافة الشحنة. الترتيب محفوظ في القاعدة، فلا يُغيَّر */
+export const GOODS_ASKS = ["off", "optional", "required", "range"] as const;
+export type GoodsAsk = (typeof GOODS_ASKS)[number];
+const ASK_WORDS = ["لا نسأل عنها", "اختيارية", "لازمة", "لازمة ضمن مبلغ"] as const;
 
 export const WORK_RULES = {
   opensAt: {
@@ -485,11 +493,62 @@ export const WORK_RULES = {
     min: 1,
     max: 72,
   },
+  goodsValue: {
+    group: "goods",
+    label: "قيمة البضاعة عند إضافة الشحنة",
+    unit: "",
+    initial: 1,
+    min: 0,
+    max: 3,
+    choices: ASK_WORDS,
+  },
+  goodsPhoto: {
+    group: "goods",
+    label: "صورة البضاعة عند إضافة الشحنة",
+    unit: "",
+    initial: 0,
+    min: 0,
+    max: 3,
+    choices: ASK_WORDS,
+  },
+  goodsFrom: {
+    group: "goods",
+    label: "لازمة ضمن مبلغ، من",
+    unit: "د.ع",
+    initial: 250_000,
+    min: 0,
+    max: 1_000_000_000,
+  },
+  goodsTo: {
+    group: "goods",
+    label: "لازمة ضمن مبلغ، إلى",
+    unit: "د.ع",
+    initial: 1_000_000_000,
+    min: 0,
+    max: 1_000_000_000,
+  },
+  labelSecondPhone: {
+    group: "goods",
+    label: "هاتف الزبون الثاني على الملصق",
+    unit: "",
+    initial: 0,
+    min: 0,
+    max: 1,
+    choices: ["لا يُطبع", "يُطبع"],
+  },
 } as const satisfies Record<string, NumberRule>;
 
 export type WorkRule = keyof typeof WORK_RULES;
 export const WORK_RULE_CODES = Object.keys(WORK_RULES) as WorkRule[];
 export type WorkRules = Record<WorkRule, number>;
+
+/** القيمة كما يقرؤها الموظف: رقمها، أو كلمتها من القائمة */
+export const ruleShown = (code: WorkRule, value: number): string | number => {
+  const { choices }: NumberRule = WORK_RULES[code];
+  return choices?.[value] ?? value;
+};
+export const ruleChoices = (code: WorkRule): readonly string[] | undefined =>
+  (WORK_RULES[code] as NumberRule).choices;
 
 export const INITIAL_WORK_RULES = Object.fromEntries(
   WORK_RULE_CODES.map((code) => [code, WORK_RULES[code].initial]),

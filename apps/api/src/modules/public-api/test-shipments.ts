@@ -323,6 +323,7 @@ export class TestShipments implements ApiShipments {
 const testLabel = ({ number, shipment }: TestRow): Label => ({
   ...{ number, merchantName: "شحنة تجريبية، لا تُسلَّم", destinationCode: "تجربة" },
   ...{ reference: shipment.reference, recipientName: shipment.name },
+  secondPhone: null,
   ...{ governorate: shipment.province, areaName: shipment.area?.name ?? null },
   ...{ address: shipment.address, codAmount: shipment.cod_amount, pieces: shipment.pieces },
   ...{ allowOpen: shipment.allow_open, notes: shipment.notes, trackingToken: number },

@@ -6,6 +6,7 @@ import { shipments, trackingLinks } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta, Signer } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
+import { printsSecondPhone } from "../labels/label-data.ts";
 import { lockShipment, SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 
 /** لا حساب له، فكل ما يفعله يُكتب بهذا الاسم */
@@ -59,9 +60,11 @@ export async function assertOwner(db: Db, token: string, digits: string): Promis
       })
       .returning({ count: trackingLinks.wrongTries });
     if (!tried) return 0;
-    const isRight = [row.recipientPhone, row.recipientPhone2].some((phone) =>
-      phone?.endsWith(digits),
-    );
+    // المطبوع على الملصق يراه كل من حملها، فلا يثبت أنه صاحبها
+    const isPrinted =
+      row.recipientPhone2 !== null && (await printsSecondPhone(tx, row.originBranchId));
+    const phones = isPrinted ? [row.recipientPhone] : [row.recipientPhone, row.recipientPhone2];
+    const isRight = phones.some((phone) => phone?.endsWith(digits));
     if (!isRight) return TRACK_TRIES - tried.count;
     await tx
       .update(trackingLinks)

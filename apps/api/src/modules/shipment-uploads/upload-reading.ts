@@ -1,6 +1,9 @@
 /** ما في كل سطر: شحنة جاهزة، أو سبب رفضها، أو شك أنها مكررة */
 import {
+  NO_GOODS_VALUE,
+  needsGoodsValue,
   readUploadRow,
+  UPLOAD_FIELDS,
   type UploadColumns,
   type UploadFixes,
   type UploadTable,
@@ -12,6 +15,7 @@ import type { UploadedFields } from "../../db/schema/shipment-uploads.ts";
 import { sameStore } from "../../lib/scope.ts";
 import { knownAreas, NOT_SERVED } from "../areas/open-areas.ts";
 import { findArea, isUnserved, learnedAreas } from "../areas/written-area.ts";
+import { goodsAskedAt } from "../shipments/goods-rule.ts";
 
 type Row = Pick<
   typeof shipmentUploadRows.$inferInsert,
@@ -21,19 +25,24 @@ interface Owner {
   merchantId: number;
   storeId: number | null;
 }
+const NO_VALUE = `${UPLOAD_FIELDS.value}: ${NO_GOODS_VALUE}`;
 
 export async function readRows(
   tx: Tx,
-  owner: Owner,
+  owner: Owner & { branchId: number },
   rows: (UploadTable["rows"][number] & { fixes: UploadFixes | null })[],
   { columns, inThousands }: { columns: UploadColumns; inThousands: boolean },
 ): Promise<Row[]> {
   const areas = await knownAreas(tx);
   const learned = await learnedAreas(tx, owner.merchantId);
+  const asked = await goodsAskedAt(tx, owner.branchId);
   const read = rows.map(({ line, cells, fixes }): Row => {
     const { shipment, problem } = readUploadRow(cells, columns, inThousands, fixes);
     if (!shipment) return { line, cells, fields: null, problem };
     const { area, ...fields } = shipment;
+    if (fields.declaredValue === null && needsGoodsValue(asked, fields)) {
+      return { line, cells, fields: null, problem: NO_VALUE };
+    }
     const { governorate: province, address } = fields;
     const place = findArea({ province, area, address }, areas, learned);
     if (isUnserved(areas, place.areaId)) return { line, cells, fields: null, problem: NOT_SERVED };
