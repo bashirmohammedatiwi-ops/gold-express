@@ -7,9 +7,11 @@ import { useState } from "react";
 import { ButtonLink, Lines, Pick, Picks, textLink } from "@/components/ui";
 import { branchBoardQuery, shipmentsQuery } from "@/lib/queries";
 import { useIsWide } from "@/lib/use-is-wide";
-import { DecisionList } from "./decision-list";
+import { byWeight, DecisionList, RestOf } from "./decision-list";
 import type { Decision } from "./decisions";
 
+/** ما يظهر من القائمة بطول التفاصيل بجانبها. لا قائمة تُسحب داخل الشاشة */
+const NOW = 6;
 const FIRST = 3;
 /** الفروع أسماء قصيرة، فيُعرض منها أكثر */
 const FIRST_BRANCHES = 7;
@@ -22,34 +24,39 @@ const hasItems = ({ first, shipments, branches }: Decision): boolean =>
 export function DecisionWork({ items }: { items: Decision[] }) {
   const isWide = useIsWide();
   const [key, setKey] = useState<string>();
-  const chosen = items.find((item) => item.key === key) ?? items.find(hasItems);
-  if (!isWide || !chosen) return <DecisionList items={items} withGold />;
+  const sorted = byWeight(items);
+  const chosen = sorted.find((item) => item.key === key) ?? sorted.find(hasItems);
+  if (!isWide || !chosen) return <DecisionList items={items} />;
+  const picks = (some: Decision[]) =>
+    some.map((item) => (
+      <Pick
+        key={item.key}
+        tone={item.tone}
+        title={item.title}
+        detail={item.detail}
+        chosen={item === chosen}
+        {...(hasItems(item) ? { onPick: () => setKey(item.key) } : { aside: item.action })}
+        href={item.href}
+      />
+    ));
   return (
-    <div className="grid grid-cols-2 items-start gap-1.5 pe-5 pb-5 ps-2.5">
-      <Picks label="تحتاج قرارك">
-        {items.map((item) => (
-          <Pick
-            key={item.key}
-            tone={item.tone}
-            title={item.title}
-            detail={item.detail}
-            chosen={item === chosen}
-            {...(hasItems(item) ? { onPick: () => setKey(item.key) } : { aside: item.action })}
-            href={item.href}
-          />
-        ))}
-      </Picks>
-      <Detail key={chosen.key} decision={chosen} />
-    </div>
+    <>
+      <div className="grid grid-cols-2 items-start gap-1.5 pe-5 pb-5 ps-2.5">
+        <Picks label="تحتاج قرارك">{picks(sorted.slice(0, NOW))}</Picks>
+        <Detail key={chosen.key} decision={chosen} />
+      </div>
+      <RestOf count={sorted.length - NOW}>
+        <ul aria-label="تحتاج قرارك أيضاً" className="grid grid-cols-2 gap-1.5 pb-3">
+          {picks(sorted.slice(NOW))}
+        </ul>
+      </RestOf>
+    </>
   );
 }
 
-const Detail = ({
-  decision: { title, detail, first, shipments, branches, action, href },
-}: Props) => (
+const Detail = ({ decision: { title, first, shipments, branches, action, href } }: Props) => (
   <section aria-label="تفاصيل المختار" className="sticky top-5 mt-2.5 rounded-panel bg-sand p-5">
-    <h3 className="font-display text-lg font-bold">{title}</h3>
-    <p className="mt-1 mb-3 text-muted">{detail}</p>
+    <h3 className="mb-3 font-display text-lg font-bold">{title}</h3>
     {first && first.length > 0 && <Lines items={first} />}
     {shipments && <FirstShipments filters={shipments} />}
     {branches && <FirstBranches {...branches} />}

@@ -2,6 +2,7 @@
 
 import { type Counted, can, countedParts, type Overview } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
 import {
   Eye,
   Headset,
@@ -39,15 +40,20 @@ export function SectionBoards({ data, branchId }: { data: Overview; branchId: st
       <h2 id="boards" className="text-lg">
         لوحات الأقسام
       </h2>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-3 max-sm:gap-2 xl:grid-cols-3">
         {boards.map(({ name, icon, href, value, unit, tone, note }) => (
           <li key={name}>
-            <Link href={href} className="flex items-center gap-3.5 card p-4 hover:border-link">
-              <IconTile icon={icon} tone="brand" />
+            <Link
+              href={href}
+              className="flex h-full items-center gap-3.5 card p-4 hover:border-link max-sm:p-3.5"
+            >
+              <span className="max-sm:hidden">
+                <IconTile icon={icon} tone="brand" />
+              </span>
               <span className="min-w-0">
                 <span className="block text-xs font-semibold">{name}</span>
-                <span className="flex items-baseline gap-2">
-                  <span className="figure text-xl">{value}</span>
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className={clsx("figure", unit ? "text-xl" : "text-lg")}>{value}</span>
                   {unit && <span className="text-xs">{unit}</span>}
                 </span>
                 <span className="flex items-center gap-1.5 text-xs text-muted">

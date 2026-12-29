@@ -3,16 +3,17 @@
 import { ATTEMPT_SUCCESS_LABEL } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
+import Link from "next/link";
 import { useState } from "react";
 import {
   Badge,
-  ButtonLink,
   ListState,
   OpenLink,
   Pages,
   Panel,
   PanelTitle,
   Table,
+  textLink,
 } from "@/components/ui";
 import { amountText, formatNumber, pastDay } from "@/lib/format";
 import { branchBoardQuery } from "@/lib/queries";
@@ -36,8 +37,14 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
   const { data } = query;
   return (
     <Panel>
-      <PanelTitle aside={<ButtonLink href="/branches">كل الفروع</ButtonLink>}>
-        الفروع، الأكثر حاجة للتدخل أولاً
+      <PanelTitle
+        aside={
+          <Link href="/branches" className={textLink}>
+            كل الفروع
+          </Link>
+        }
+      >
+        الفروع، الأحوج أولاً
       </PanelTitle>
       <p className="-mt-1 px-5 pb-3 text-muted">
         {data && `من لم ينتهِ يومه ${pastDay(data.closingDay)}، ثم الأكثر شحنات متأخرة`}

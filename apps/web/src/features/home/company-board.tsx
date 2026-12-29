@@ -117,17 +117,12 @@ function Board({
     <>
       {partial && <Notice tone="neutral">{partial}.</Notice>}
       {decides && <Decisions data={data} filters={filters} />}
-      <div className={clsx("grid items-start gap-4.5", seesCash && "xl:grid-cols-2")}>
+      <div className={clsx("grid gap-4.5", seesCash && "xl:grid-cols-2")}>
         {seesCash && <CashPanel branchId={filters.branchId} />}
         <DayTable data={data} isToday={isToday} />
       </div>
       {isNow && <SectionBoards data={data} branchId={filters.branchId} />}
-      <div
-        className={clsx(
-          "grid items-start gap-4.5",
-          data.regions.length > 1 && "xl:grid-cols-[1.7fr_1fr]",
-        )}
-      >
+      <div className={clsx("grid gap-4.5", data.regions.length > 1 && "xl:grid-cols-[1.7fr_1fr]")}>
         <WeekChart week={data.week} isToday={isToday} />
         {data.regions.length > 1 && <RegionFigures regions={data.regions} />}
       </div>

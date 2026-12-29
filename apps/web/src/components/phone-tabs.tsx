@@ -5,6 +5,7 @@ import { LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps } from "react";
 import { formatNumber } from "@/lib/format";
+import { useMenuCounts } from "@/lib/menu-counts";
 import { useOpenSection, useSections } from "@/lib/use-sections";
 
 /** ما يتسع له أسفل الهاتف، وبعده «المزيد» */
@@ -15,6 +16,9 @@ export function PhoneTabs() {
   const sections = useSections();
   const { section: open } = useOpenSection(sections);
   const shown = sections.slice(0, SHOWN);
+  const counts = useMenuCounts();
+  // ما ينتظره في قسم لا يظهر هنا يُعدّ على «المزيد»
+  const inMore = sections.slice(SHOWN).reduce((sum, { href }) => sum + (counts[href] ?? 0), 0);
   return (
     <nav
       aria-label="الأقسام"
@@ -28,10 +32,12 @@ export function PhoneTabs() {
           isOpen={section === open}
         >
           {section.short ?? section.label}
+          <TabCount count={counts[section.href]} />
         </PhoneTab>
       ))}
       <PhoneTab href="/menu" icon={LayoutGrid} isOpen={!open || !shown.includes(open)}>
         المزيد
+        <TabCount count={inMore} />
       </PhoneTab>
     </nav>
   );

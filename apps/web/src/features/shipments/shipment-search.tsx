@@ -1,9 +1,11 @@
 "use client";
 
 import { isShipmentNumber, type ShipmentList, toLatinDigits } from "@dahab/shared";
+import clsx from "clsx";
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FocusEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api } from "@/lib/api";
 import { useSearchText } from "@/lib/filters";
 import { useShortcut } from "@/lib/shortcuts";
@@ -20,18 +22,29 @@ const ENOUGH = 3;
  */
 export function ShipmentSearch() {
   const router = useRouter();
-  const isInList = usePathname() === "/shipments";
+  const pathname = usePathname();
+  const isInList = pathname === "/shipments";
   const searched = useSearchParams().get("q") ?? "";
   const value = isInList ? searched : "";
   const input = useRef<HTMLInputElement>(null);
   const typed = useSearchText();
   const read = useSentenceReader();
   const [isOpen, setOpen] = useState(false);
+  /** على الهاتف سطر كامل فوق العمل. فهو أيقونة حتى يُطلب، إلا في الرئيسية والشحنات */
+  const isKept = isInList || pathname === "/";
+  const [isAsked, setAsked] = useState(false);
   const leave = ({ currentTarget, relatedTarget }: FocusEvent<HTMLElement>) => {
-    if (!currentTarget.contains(relatedTarget)) setOpen(false);
+    if (currentTarget.contains(relatedTarget)) return;
+    setOpen(false);
+    if (!input.current?.value) setAsked(false);
   };
 
-  useShortcut(["/", "Slash"], () => input.current?.focus());
+  const ask = () => {
+    // لوحة الهاتف لا تُفتح إلا في الضغطة نفسها، فلا ننتظر الرسم التالي
+    flushSync(() => setAsked(true));
+    input.current?.focus();
+  };
+  useShortcut(["/", "Slash"], ask);
 
   /** رقمنا الكامل يفتح شحنته، إلا إذا كان رقماً قديماً أو وصلاً لغيرها أيضاً: تُعرض كلها */
   async function open(text: string, number: string) {
@@ -42,43 +55,58 @@ export function ShipmentSearch() {
   }
 
   return (
-    <search
-      onBlur={leave}
-      onKeyDown={({ key }) => key === "Escape" && setOpen(false)}
-      className="relative max-lg:order-last max-lg:w-full lg:min-w-0 lg:max-w-96 lg:grow lg:basis-52"
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          setOpen(false);
-          const text = String(new FormData(event.currentTarget).get("q")).trim();
-          const number = toLatinDigits(text).replace(/[\s-]/g, "");
-          void open(text, number);
-        }}
-        className="flex h-11 w-full items-center gap-2.5 rounded-control bg-brand-deep px-3.5 text-on-brand-muted focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-gold"
+    <>
+      {!isKept && !isAsked && (
+        <button
+          type="button"
+          aria-label="ابحث عن شحنة"
+          onClick={ask}
+          className="grid size-11 place-items-center rounded-control bg-white/15 hover:bg-white/25 lg:hidden"
+        >
+          <Search aria-hidden className="size-5" />
+        </button>
+      )}
+      <search
+        onBlur={leave}
+        onKeyDown={({ key }) => key === "Escape" && setOpen(false)}
+        className={clsx(
+          "min-w-0 max-lg:order-last max-lg:grow lg:relative lg:max-w-96 lg:grow lg:basis-52",
+          isKept ? "max-lg:basis-40" : isAsked ? "max-lg:basis-full" : "max-lg:hidden",
+        )}
       >
-        <Search aria-hidden className="size-4.5 shrink-0" />
-        <input
-          key={value}
-          ref={input}
-          name="q"
-          type="search"
-          defaultValue={value}
-          autoComplete="off"
-          onFocus={() => setOpen(true)}
-          onChange={(event) => {
-            typed.setText(event.target.value);
-            setOpen(true);
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            setOpen(false);
+            const text = String(new FormData(event.currentTarget).get("q")).trim();
+            const number = toLatinDigits(text).replace(/[\s-]/g, "");
+            void open(text, number);
           }}
-          aria-label="البحث عن شحنة"
-          placeholder="رقم، هاتف، تاجر، أو: راجعة البصرة منذ 3 أيام"
-          className="h-full min-w-0 flex-1 bg-transparent text-white placeholder:text-on-brand-muted focus-visible:outline-none"
-        />
-        <kbd aria-hidden className="rounded-sm border px-1.5 font-sans text-xs max-lg:hidden">
-          /
-        </kbd>
-      </form>
-      {isOpen && typed.settled.length >= ENOUGH && <SearchResults text={typed.settled} />}
-    </search>
+          className="flex h-11 w-full items-center gap-2.5 rounded-control bg-brand-deep px-3.5 text-on-brand-muted focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-gold"
+        >
+          <Search aria-hidden className="size-4.5 shrink-0" />
+          <input
+            key={value}
+            ref={input}
+            name="q"
+            type="search"
+            defaultValue={value}
+            autoComplete="off"
+            onFocus={() => setOpen(true)}
+            onChange={(event) => {
+              typed.setText(event.target.value);
+              setOpen(true);
+            }}
+            aria-label="البحث عن شحنة"
+            placeholder="رقم، هاتف، تاجر، أو: راجعة البصرة منذ 3 أيام"
+            className="h-full min-w-0 flex-1 bg-transparent text-white placeholder:text-on-brand-muted focus-visible:outline-none"
+          />
+          <kbd aria-hidden className="rounded-sm border px-1.5 font-sans text-xs max-lg:hidden">
+            /
+          </kbd>
+        </form>
+        {isOpen && typed.settled.length >= ENOUGH && <SearchResults text={typed.settled} />}
+      </search>
+    </>
   );
 }

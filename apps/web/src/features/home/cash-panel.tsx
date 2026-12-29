@@ -21,7 +21,7 @@ export function CashPanel({ branchId }: { branchId: string }) {
   if (!stops) return null;
   const total = stops.reduce((sum, { amount }) => sum + Math.max(0, amount ?? 0), 0);
   return (
-    <Panel>
+    <Panel className="flex flex-col">
       <PanelTitle
         aside={
           <Link href={`/money${branchId && `?branchId=${branchId}`}`} className={textLink}>
@@ -31,7 +31,7 @@ export function CashPanel({ branchId }: { branchId: string }) {
       >
         أين النقد الآن (د.ع)
       </PanelTitle>
-      <ul className="grid gap-3.5 px-5 pb-5">
+      <ul className="grid flex-1 content-around gap-3.5 px-5 pb-5">
         {stops.map((stop) => (
           <Stop key={stop.code} stop={stop} total={total} />
         ))}

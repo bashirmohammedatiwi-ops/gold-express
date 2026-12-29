@@ -14,9 +14,22 @@ import { formatNumber, formatShare } from "@/lib/format";
 
 export type HomeFilters = Record<"regionId" | "branchId" | "day", string>;
 
-const STAGES: { key: keyof Overview["now"]; status: Status; label: string; icon: LucideIcon }[] = [
+const STAGES: {
+  key: keyof Overview["now"];
+  status: Status;
+  label: string;
+  /** في ثلث عرض الهاتف */
+  short?: string;
+  icon: LucideIcon;
+}[] = [
   { key: "fresh", status: "new", label: "جديدة", icon: PackagePlus },
-  { key: "pickedUp", status: "picked_up", label: "مستلمة من التاجر", icon: HandHelping },
+  {
+    key: "pickedUp",
+    status: "picked_up",
+    label: "مستلمة من التاجر",
+    short: "مستلمة",
+    icon: HandHelping,
+  },
   { key: "atWarehouse", status: "at_warehouse", label: "في المخزن", icon: Warehouse },
   { key: "inTransit", status: "in_transit", label: "بين الفروع", icon: Truck },
   { key: "outForDelivery", status: "out_for_delivery", label: "خرجت للتوصيل", icon: Bike },
@@ -66,28 +79,36 @@ export function StageStrip({
           },
         ]}
       />
-      <ul className="flex gap-1.5 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4">
-        {STAGES.map(({ key, status, label, icon: Icon }, index) => {
+      {/* على الهاتف ثلاثة في السطر، فلا تختفي الأهم خلف طرف الشاشة */}
+      <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:flex">
+        {STAGES.map(({ key, status, label, short, icon: Icon }, index) => {
           return (
             <li
               key={key}
               // الجذر يقرّب الأحجام، فتبقى أصغر مرحلة مقروءة
               style={{ flexGrow: Math.sqrt(now[key]) + Math.sqrt(open) * 0.35 + 1 }}
-              className="min-w-0 basis-0 max-lg:min-w-fit xl:min-w-fit"
+              className="min-w-0 basis-0 max-sm:last:col-span-2 xl:min-w-fit"
             >
               <Link
                 href={`/shipments?status=${status}${inPlace}`}
                 className={clsx(
-                  "flex h-full flex-col gap-1 px-7 py-3 max-lg:rounded-control max-lg:px-4 max-lg:py-2 lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,1.25rem_100%)]",
+                  "flex h-full flex-col gap-1 px-7 py-3 max-lg:rounded-control max-lg:px-3 max-lg:py-2 lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,1.25rem_100%)]",
                   index === 0 && "lg:[clip-path:polygon(0_0,100%_0,100%_100%,1.25rem_100%)]!",
                   index === 4 &&
                     "lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,0_100%)]!",
                   SHADES[index] ? [SHADES[index], "hover:bg-white/30"] : "bg-gold text-on-gold",
                 )}
               >
-                <span className="flex items-center gap-2 max-lg:whitespace-nowrap xl:whitespace-nowrap">
-                  <Icon aria-hidden className="size-4.5 shrink-0" />
-                  {label}
+                <span className="flex items-center gap-2 whitespace-nowrap max-lg:text-xs lg:max-xl:whitespace-normal">
+                  <Icon aria-hidden className="size-4.5 shrink-0 max-lg:hidden" />
+                  {short ? (
+                    <>
+                      <span className="lg:hidden">{short}</span>
+                      <span className="max-lg:hidden">{label}</span>
+                    </>
+                  ) : (
+                    label
+                  )}
                 </span>
                 <span className="flex items-baseline gap-2">
                   <span className="figure text-xl lg:text-2xl">{formatNumber(now[key])}</span>
