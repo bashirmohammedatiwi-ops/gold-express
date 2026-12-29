@@ -2,7 +2,7 @@ import type { Area, CourierRow, ReturnCounts, ScanResult } from "@dahab/shared";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import { createShipment, MANAGER, shot, signedInOnce } from "./helpers.ts";
 
-/** عمليات فرع بغداد الكرخ في بيانات التجربة */
+/** عمليات فرع بغداد في بيانات التجربة */
 const BAGHDAD_STORE_PHONE = "07791000012";
 test.use({ storageState: MANAGER.session });
 
