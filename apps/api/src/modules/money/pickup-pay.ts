@@ -5,6 +5,7 @@ import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { handovers } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { postEntry } from "../../lib/ledger.ts";
+import { whoOwes } from "../courier-days/main-courier.ts";
 import { pickupPayOf } from "./pay-levels.ts";
 
 interface Pickup {
@@ -16,18 +17,19 @@ interface Pickup {
   at: Date;
 }
 
-/** يعيد ما استحقه، فيُحفظ في الكشف نفسه ولا يتغير بعده */
+/** يعيد ما استُحق ولمن، فيُحفظ في الكشف نفسه ولا يتغير بعده */
 export async function payPickup(
   tx: Tx,
   { handoverId, courier, branchId, taken, at }: Pickup,
-): Promise<number> {
-  const pay = taken * (await pickupPayOf(tx, courier.id, branchId));
-  if (pay === 0) return 0;
+): Promise<{ courierPay: number; payCourierId: string | null }> {
+  const payCourierId = await whoOwes(tx, courier.id);
+  const courierPay = taken * (await pickupPayOf(tx, payCourierId, branchId));
+  if (courierPay === 0) return { courierPay, payCourierId: null };
   await postEntry(tx, {
     ...{ kind: "pickup_pay", at, branchId, actor: courier, documentId: handoverId },
-    lines: pickupPayLines(branchId, courier.id, pay),
+    lines: pickupPayLines(branchId, payCourierId, courierPay),
   });
-  return pay;
+  return { courierPay, payCourierId };
 }
 
 export const pickupPayAfter = async (tx: Tx, courierId: string, at: Date): Promise<number> =>
@@ -38,7 +40,7 @@ export const pickupPayAfter = async (tx: Tx, courierId: string, at: Date): Promi
         .from(handovers)
         .where(
           and(
-            eq(handovers.courierId, courierId),
+            eq(handovers.payCourierId, courierId),
             gt(handovers.courierPay, 0),
             gt(handovers.endedAt, at),
           ),

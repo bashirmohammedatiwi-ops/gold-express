@@ -19,6 +19,7 @@ import { openCashCase } from "../cases/cash-cases.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
 import { openClosing } from "../cash/closing-steps.ts";
 import { holdCourier } from "../courier-days/duty.ts";
+import { whoOwes } from "../courier-days/main-courier.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, payeeOf, recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
@@ -76,14 +77,15 @@ async function recordByCarrier(tx: Tx, happening: ShipmentHappening): Promise<vo
   });
 }
 
-/** المبلغ يصير بذمة من كانت بعهدته لحظة التسليم */
+/** المبلغ يصير بذمة من كانت بعهدته لحظة التسليم، أو مندوبه الرئيسي */
 async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { before, after } = happening;
   if (before?.holderType === "carrier") return recordByCarrier(tx, happening);
-  const courierId = before?.holderUserId;
-  if (!courierId || after.fee === null) {
+  const holderId = before?.holderUserId;
+  if (!holderId || after.fee === null) {
     throw new Error(`${after.number} was delivered with no courier or no fee`);
   }
+  const courierId = await whoOwes(tx, holderId);
   const branchId = after.currentBranchId;
   const delivery: Delivery = {
     merchantId: after.merchantId,
@@ -100,12 +102,18 @@ async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<voi
     cash: delivery.cash,
     fee: delivery.fee,
     commission: delivery.commission,
-    courierId,
+    ...takenFrom(courierId, holderId),
     ...happening.proof,
     // بلا نقد لا شيء ينتظر وصوله
     cashAt: delivery.cash === 0 ? happening.at : null,
   });
 }
+
+/** من عليه النقد، ومن قبضه إذا كان غيره */
+export const takenFrom = (courierId: string, holderId: string) => ({
+  courierId,
+  collectedBy: holderId === courierId ? null : holderId,
+});
 
 /**
  * قبل إقفال نقد المندوب يُمحى أثر التسليم كله.
@@ -158,9 +166,10 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
 
 /** يقفل ما قُبض عنها وحق تاجرها، ثم يقرؤه. الزيادة التي لم تُحسم قضيتها تمنع كل تغيير فيه */
 export async function holdDelivery(tx: Tx, row: ShipmentRow) {
-  // مال التاجر ثم المندوب، فلا يبدأ عدّ نقده ونحن نغيّر ما عليه
+  // مال التاجر ثم من عليه نقدها، فلا يبدأ عدّه ونحن نغيّر ما عليه
   await lockMerchantMoney(tx, row.merchantId);
-  if (row.courierId) await holdCourier(tx, row.courierId);
+  const owes = (await deliveryDueOf(tx, row.id))?.courierId;
+  if (owes) await holdCourier(tx, owes);
   await assertNoDeposit(tx, row.id);
   return deliveryDueOf(tx, row.id);
 }
@@ -257,7 +266,7 @@ async function unpaidCommission(
   return Math.min(commission, Math.max(0, owed - later - pickups));
 }
 
-/** المندوب الذي قبض نقدها */
+/** المندوب الذي عليه نقدها */
 export const holderOf = async (tx: Tx, id: string) =>
   onlyRow(
     await elevated(tx, () =>

@@ -178,7 +178,7 @@ export async function finish(
     const pickup = { handoverId: file.id, courier, branchId: file.branchId, taken, at: now };
     await save(tx, file.id, {
       ...{ status: "done", sentAt: file.sentAt ?? now, endedAt: now },
-      ...(file.kind === "pickup" && { courierPay: await payPickup(tx, pickup) }),
+      ...(file.kind === "pickup" && (await payPickup(tx, pickup))),
       ...{ confirmedByMember: counter.memberId, confirmedByName: counter.name },
     });
     if (file.kind === "pickup") await endPickup(tx, file);

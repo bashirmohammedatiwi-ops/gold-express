@@ -19,6 +19,7 @@ import type { AmountRow } from "../amounts/amount-file.ts";
 import { isPromised } from "../amounts/amount-file.ts";
 import { agreedBack, comesBackOf } from "../amounts/comes-back.ts";
 import { holdCourier, isAtWork } from "../courier-days/duty.ts";
+import { teamOf } from "../courier-days/main-courier.ts";
 import { forgetPlace, recordPlace } from "../delivery-proof/delivery-place.ts";
 import {
   assertCodeMissing,
@@ -157,7 +158,11 @@ export class OperationsService {
     operation: Operation,
     courierId?: string,
   ): Promise<void> {
-    const refused = refusal(operation, await operatorOf(tx, actor), row, courierId);
+    const operator = await operatorOf(tx, actor);
+    // من يعطيها مندوباً غيره: موظف المخزن، أو مندوبه الرئيسي
+    const isGiven = operation === "hand_over" && courierId !== undefined && courierId !== actor.id;
+    const team = isGiven ? (await teamOf(tx, actor.id)).map(({ id }) => id) : [];
+    const refused = refusal(operation, { ...operator, team }, row, courierId);
     if (!refused) return;
     throw new AppError(refused === "not_your_role" ? 403 : 409, refused, REFUSAL_LABELS[refused]);
   }

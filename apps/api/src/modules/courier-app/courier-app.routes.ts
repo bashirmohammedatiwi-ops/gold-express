@@ -3,6 +3,9 @@ import {
   courierAppDaySchema,
   courierResultsBody,
   courierResultsSchema,
+  courierTeamSchema,
+  givenToTeamSchema,
+  giveToTeamBody,
   idParam,
   namedStopSchema,
   objectionBody,
@@ -23,6 +26,7 @@ import { courierAccountExports } from "./courier-app.exports.ts";
 import { objectToShortage, ownDays } from "./own-account.ts";
 import { viewOwnDay } from "./own-day.ts";
 import { CourierResultsService } from "./results.service.ts";
+import { giveToTeam, viewTeam } from "./team.ts";
 
 export const courierAppModule: Module = {
   name: "courier-app",
@@ -103,6 +107,22 @@ export const courierAppModule: Module = {
         schema: { body: shownBody, response: { 200: withColleagueSchema } },
       },
       async (request) => withColleague(db, operations, actorOf(request), request.body.code),
+    );
+    app.get(
+      "/api/courier-app/team",
+      { onRequest: allow("shipments.carry"), schema: { response: { 200: courierTeamSchema } } },
+      async (request) => {
+        const actor = actorOf(request);
+        return db.asActor(actor, (tx) => viewTeam(tx, actor));
+      },
+    );
+    app.post(
+      "/api/courier-app/team/give",
+      {
+        onRequest: allow("shipments.carry"),
+        schema: { body: giveToTeamBody, response: { 200: givenToTeamSchema } },
+      },
+      async (request) => giveToTeam(db, operations, actorOf(request), request.body),
     );
     app.delete(
       "/api/courier-app/shown/:number",

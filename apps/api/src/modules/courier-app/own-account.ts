@@ -6,7 +6,7 @@ import {
   type OwnDays,
   type OwnPastDay,
 } from "@dahab/shared";
-import { and, count, eq, gt, gte, inArray, isNull, lt, sql, sum } from "drizzle-orm";
+import { and, count, eq, gt, gte, inArray, isNull, lt, or, sql, sum } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { cases, cashClosings, handovers, merchantDues } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
@@ -21,15 +21,17 @@ const startOf = (month: number): Date =>
 const before = (month: number): number => (month % 100 === 1 ? month - 89 : month - 1);
 const after = (month: number): number => (month % 100 === 12 ? month + 89 : month + 1);
 
+/** ما سلّمه بيده، وما على حسابه مما سلّمه من تحته: عمولته ونقده عنده */
 const deliveriesOf = (courierId: string) =>
   and(
-    eq(merchantDues.courierId, courierId),
+    or(eq(merchantDues.courierId, courierId), eq(merchantDues.collectedBy, courierId)),
     eq(merchantDues.kind, "delivery"),
     isNull(merchantDues.voidAt),
   );
+const isOn = (courierId: string) => eq(merchantDues.courierId, courierId);
 const DAY = sql<string>`to_char(${merchantDues.at} at time zone 'Asia/Baghdad', 'YYYY-MM-DD')`;
 const paidPickupsOf = (courierId: string) =>
-  and(eq(handovers.courierId, courierId), gt(handovers.courierPay, 0));
+  and(eq(handovers.payCourierId, courierId), gt(handovers.courierPay, 0));
 const PICKUP_DAY = sql<string>`to_char(${handovers.endedAt} at time zone 'Asia/Baghdad', 'YYYY-MM-DD')`;
 
 /** أجر استلامه من التجار في كل يوم من هذا الشهر */
@@ -65,9 +67,11 @@ export function ownDays(
       .select({
         day: DAY,
         delivered: count(),
-        commission: sum(merchantDues.commission).mapWith(Number),
+        // من يعمل تحت مندوب: عمولة ما سلّمه ونقده في حساب الرئيسي
+        commission: sql<number>`coalesce(sum(${merchantDues.commission})
+          filter (where ${isOn(courierId)}), 0)`.mapWith(Number),
         closingIds: sql<number[]>`coalesce(array_agg(distinct ${merchantDues.closingId})
-          filter (where ${merchantDues.closingId} is not null), '{}')`,
+          filter (where ${merchantDues.closingId} is not null and ${isOn(courierId)}), '{}')`,
       })
       .from(merchantDues)
       .where(and(his, inMonth))

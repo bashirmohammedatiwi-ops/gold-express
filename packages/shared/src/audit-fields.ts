@@ -81,6 +81,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   discountPerDay: "حد التخفيض لليوم (د.ع)",
   phonesFor: "سبب الهواتف الكاملة",
   commission: "عمولته عن كل تسليم (د.ع)",
+  mainCourier: "مندوبه الرئيسي",
   courierRates: "عمولته حسب المكان (د.ع)",
   pickupPay: "أجره عن كل استلام (د.ع)",
   salary: "راتبه في الشهر (د.ع)",

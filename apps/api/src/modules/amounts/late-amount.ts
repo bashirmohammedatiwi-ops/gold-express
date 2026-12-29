@@ -9,6 +9,8 @@ import { postEntry } from "../../lib/ledger.ts";
 import { openCashCase } from "../cases/cash-cases.ts";
 import { saveChange } from "../changes/change-file.ts";
 import type { ChangeWriter } from "../changes/change-writer.ts";
+import { whoOwes } from "../courier-days/main-courier.ts";
+import { holderOf } from "../money/shipment-money.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { type AmountRow, endAmount } from "./amount-file.ts";
 import { dropAgreements } from "./comes-back.ts";
@@ -66,19 +68,20 @@ export async function keepExtra(
 ): Promise<void> {
   if (extra === 0) return;
   const branchId = row.currentBranchId;
+  const owes = await holderOf(tx, await whoOwes(tx, courier.id));
   await postEntry(tx, {
     kind: "collected_extra",
     at: new Date(),
     branchId,
     actor: courier,
     shipmentId: row.id,
-    lines: extraCollectedLines(branchId, courier.id, extra),
+    lines: extraCollectedLines(branchId, owes.id, extra),
   });
   await openCashCase(tx, {
     subject: { shipmentId: row.id },
     branchId,
     difference: extra,
-    holder: { id: courier.id, name: courier.fullName },
+    holder: owes,
     actor: courier,
     note: `قبض ${formatMoney(row.codAmount + extra)} والمتفق ${formatMoney(row.codAmount)}. الزيادة للزبون`,
   });

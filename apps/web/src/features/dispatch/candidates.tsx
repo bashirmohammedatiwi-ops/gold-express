@@ -1,5 +1,6 @@
 import type { DispatchArea } from "@dahab/shared";
 import { Button, Dialog, FormError, Row, Rows } from "@/components/ui";
+import { underText } from "@/features/couriers/main-courier";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
@@ -58,7 +59,9 @@ export function CandidatesDialog({
           <Row
             key={candidate.courierId}
             title={candidate.courierName}
-            detail={[roomText(candidate), knows(candidate, areaName)].filter(Boolean).join("، ")}
+            detail={[underText(candidate.mainName), roomText(candidate), knows(candidate, areaName)]
+              .filter(Boolean)
+              .join("، ")}
             aside={
               <Button
                 variant="secondary"

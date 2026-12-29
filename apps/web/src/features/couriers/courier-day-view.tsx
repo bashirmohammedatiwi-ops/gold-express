@@ -1,6 +1,7 @@
 import type { CourierDay } from "@dahab/shared";
 import { CourierDayWork } from "./courier-day-work";
 import { HeldPanel } from "./held-panel";
+import { CourierTeamPanel } from "./main-courier";
 import { NewPhones } from "./new-phones";
 import { UnplacedResults } from "./unplaced-results";
 
@@ -23,6 +24,7 @@ export const CourierDayView = ({
       <div className="grid items-start gap-4.5 @min-[64em]:grid-cols-[1.4fr_1fr]">
         <div className="flex min-w-0 flex-col gap-4.5 empty:hidden @min-[64em]:order-last">
           <CourierDayWork day={day} back={back} onClosed={onClosed} />
+          <CourierTeamPanel day={day} />
         </div>
         <HeldPanel day={day} />
       </div>

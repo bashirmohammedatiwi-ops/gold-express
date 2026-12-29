@@ -40,6 +40,7 @@ import {
   isShown,
   viewHeld,
 } from "../courier-days/held.ts";
+import { takenBy, takenFor } from "../courier-days/main-courier.ts";
 import { reportsOf } from "../courier-reports/reports.service.ts";
 import { proofsOf } from "../delivery-proof/proof.ts";
 import { errandsOf } from "../handovers/courier-work.ts";
@@ -71,7 +72,9 @@ export async function viewOwnDay(
     rows.map(({ row }) => row),
     place.rules,
   );
-  const cash = await balance(tx, "courier_cash", { userId: courier.id });
+  const owed = await balance(tx, "courier_cash", { userId: courier.id });
+  // ما قبضه لمندوبه الرئيسي ليس عليه، لكنه في جيبه
+  const cash = owed + (await takenFor(tx, courier.id));
   const offered = day?.closedAt ? [] : rows.filter(({ row }) => isOffered(row, courier));
   const fresh = offered.filter(({ row }) => isListed(row, courier)).length;
   const places = await customerPlacesOf(tx, ids);
@@ -91,7 +94,7 @@ export async function viewOwnDay(
     courierName: courier.fullName,
     ...(await branchOf(tx, courier.branchId)),
     day: place.today,
-    state: day?.closedAt ? "closed" : day?.acceptedAt ? "working" : "not_started",
+    state: stateOfDay(day),
     offer: {
       fresh,
       kept: offered.length - fresh,
@@ -99,7 +102,7 @@ export async function viewOwnDay(
     },
     delivered: day ? await deliveredSince(tx, courier.id, day.startedAt) : 0,
     cash,
-    commission: commissionNow(cash, await commissionAtClosing(tx, courier.id)),
+    commission: commissionNow(owed, await commissionAtClosing(tx, courier.id)),
     maxVisits: place.rules.maxVisits,
     stops,
     missing: missing.map(({ row: { number, recipientName } }) => ({ number, recipientName })),
@@ -108,6 +111,9 @@ export async function viewOwnDay(
     reports: await reportsOf(tx, courier.id, day?.startedAt ?? null),
   };
 }
+
+export const stateOfDay = (day: CourierAtWork["day"]): CourierAppDay["state"] =>
+  day?.closedAt ? "closed" : day?.acceptedAt ? "working" : "not_started";
 
 function stateOf(row: ShipmentRow, courier: CourierAtWork): StopState {
   if (courier.day?.closedAt) return isDueToday(heldOf(row), courier.place) ? "visited" : "later";
@@ -250,7 +256,8 @@ async function cashClosingOf(
   return last.closedAt === null || isOfToday ? viewClosing(tx, actor, last.id) : null;
 }
 
-async function deliveredSince(tx: Tx, courierId: string, since: Date): Promise<number> {
+/** ما سلّمه بيده، لا ما كُتب عليه مما سلّمه من تحته */
+export async function deliveredSince(tx: Tx, courierId: string, since: Date): Promise<number> {
   const { delivered } = onlyRow(
     await elevated(tx, () =>
       tx
@@ -258,7 +265,7 @@ async function deliveredSince(tx: Tx, courierId: string, since: Date): Promise<n
         .from(merchantDues)
         .where(
           and(
-            eq(merchantDues.courierId, courierId),
+            takenBy(courierId),
             eq(merchantDues.kind, "delivery"),
             isNull(merchantDues.voidAt),
             gte(merchantDues.at, since),

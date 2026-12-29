@@ -12,6 +12,7 @@ import {
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
+import { assertWorksAlone } from "./main-courier.ts";
 
 /** قفل واحد لكل ما يغير يوم المندوب أو ما بعهدته. يُؤخذ بعد قفل الشحنات، لا قبله */
 export const holdCourier = (tx: Tx, courierId: string) =>
@@ -49,6 +50,7 @@ export async function assertDayNotSettled(tx: Tx, courierId: string, deliveredAt
 /** لا يترك فرعه أو عمله وبعهدته شيء، وإلا لم يستطع أحد إقفال يومه */
 export async function assertHoldsNothing(tx: Tx, courierId: string): Promise<void> {
   await holdCourier(tx, courierId);
+  await assertWorksAlone(tx, courierId);
   await assertNoOpenCount(tx, courierId, "ينهيه مع التاجر أو يعيده إلى المخزن أولاً");
   const held = await tx.$count(shipments, eq(shipments.holderUserId, courierId));
   if (held > 0) {

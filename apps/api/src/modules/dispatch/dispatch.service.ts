@@ -9,7 +9,7 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import { branchesInScope } from "../../lib/scope.ts";
 import { courierRows } from "../courier-days/couriers.service.ts";
 import { SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
-import { cashRooms, fitting } from "./cash-room.ts";
+import { type CashRooms, cashRooms, fitting } from "./cash-room.ts";
 import { assertNotPast, isWorking, lockPlan, readyIn, roomOf } from "./plan-rules.ts";
 
 /** ترتيبه في المنطقة. undefined لا يعرفها، وnull يعرفها بلا ترتيب */
@@ -58,12 +58,11 @@ export class DispatchService {
               byPriority(a, b) || (room.get(b.courierId) ?? 0) - (room.get(a.courierId) ?? 0),
           );
         for (const { courierId } of able) {
-          const cashRoom = cash.get(courierId) ?? 0;
-          const count = Math.min(fitting(left, cashRoom), room.get(courierId) ?? 0);
+          const count = Math.min(fitting(left, cash.of(courierId)), room.get(courierId) ?? 0);
           if (count === 0) continue;
           await move(tx, { branchId, day, areaId, from: null, to: courierId, count });
           room.set(courierId, (room.get(courierId) ?? 0) - count);
-          cash.set(courierId, cashRoom - total(left.slice(0, count)));
+          cash.take(courierId, total(left.slice(0, count)));
           left = left.slice(count);
           planned += count;
         }
@@ -139,8 +138,7 @@ interface Plan {
   plan: Dispatch;
   /** مبالغ ما بلا مندوب في كل منطقة، الأقدم أولاً كما يوزعها move */
   waiting: Map<number, number[]>;
-  /** ما بقي لكل مندوب حتى حد نقده */
-  cash: Map<string, number>;
+  cash: CashRooms;
 }
 async function read(tx: Tx, branchId: number, day: string): Promise<Plan> {
   const groups = await tx
@@ -158,7 +156,7 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Plan> {
     .groupBy(areas.id, areas.name, shipments.plannedCourierId)
     .orderBy(asc(areas.name));
   const couriers = await courierRows(tx, branchId, day);
-  const names = new Map(couriers.map((row) => [row.courierId, row.courierName]));
+  const known = new Map(couriers.map((row) => [row.courierId, row]));
   const working = couriers.filter(isWorking);
 
   const cash = await cashRooms(
@@ -186,12 +184,13 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Plan> {
     area.amount += total(amounts);
     if (courierId === null) area.unplanned += count;
     else {
-      const courierName = names.get(courierId) ?? "مندوب سابق";
+      const courier = known.get(courierId);
       area.planned.push({
         courierId,
-        courierName,
+        courierName: courier?.courierName ?? "مندوب سابق",
+        mainName: courier?.main?.name ?? null,
         count,
-        overCash: (cash.get(courierId) ?? 0) < 0,
+        overCash: cash.of(courierId) < 0,
       });
     }
     byArea.set(areaId, area);
@@ -211,14 +210,15 @@ const candidatesFor = (
   couriers: CourierRow[],
   areaId: number,
   amounts: number[],
-  cash: Map<string, number>,
+  cash: CashRooms,
 ): DispatchArea["candidates"] =>
   couriers
     .map((courier) => ({
       courierId: courier.courierId,
       courierName: courier.courierName,
+      mainName: courier.main?.name ?? null,
       room: roomOf(courier),
-      cashFull: fitting([amounts[0] ?? 1], cash.get(courier.courierId) ?? 0) === 0,
+      cashFull: fitting([amounts[0] ?? 1], cash.of(courier.courierId)) === 0,
       knowsArea: priorityOf(courier, areaId) !== undefined,
       priority: priorityOf(courier, areaId) ?? null,
     }))

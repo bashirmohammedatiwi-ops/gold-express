@@ -25,6 +25,7 @@ import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { assertDayNotSettled, assertNoOpenCount, holdCourier } from "./duty.ts";
 import {
   type CourierAtWork,
+  courierNow,
   isKept,
   isListed,
   isOffered,
@@ -33,6 +34,7 @@ import {
   lockCourier,
   viewHeld,
 } from "./held.ts";
+import { teamOf } from "./main-courier.ts";
 import { allHeld, assertMayStay, dayClosed } from "./staying.ts";
 import { settleUnplaced, unplacedOf } from "./unplaced.ts";
 
@@ -246,6 +248,16 @@ function assertMayRead(actor: Actor, courierId: string): void {
   }
 }
 
+/** من تحته، ويوم كل منهم كما هو الآن */
+async function teamDays(tx: Tx, mainId: string): Promise<CourierDay["team"]> {
+  const team: CourierDay["team"] = [];
+  for (const { id } of await teamOf(tx, mainId)) {
+    const courier = await courierNow(tx, id);
+    team.push({ courierId: id, courierName: courier.fullName, state: stateOf(courier) });
+  }
+  return team;
+}
+
 async function view(tx: Tx, actor: Actor, courier: CourierAtWork): Promise<CourierDay> {
   const { day, place } = courier;
   // المبلغ الذي وافق عليه ناقص ما بقي معه يكشف ما قبضه
@@ -259,6 +271,8 @@ async function view(tx: Tx, actor: Actor, courier: CourierAtWork): Promise<Couri
   return {
     courierId: courier.id,
     courierName: courier.fullName,
+    main: courier.main,
+    team: await teamDays(tx, courier.id),
     branchId: courier.branchId,
     branchName: await branchName(tx, courier.branchId),
     day: place.today,

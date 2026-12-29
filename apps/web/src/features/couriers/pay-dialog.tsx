@@ -11,6 +11,7 @@ import {
   FormActions,
   fieldErrors,
   ListState,
+  Notice,
   TextField,
 } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -42,6 +43,12 @@ export function PayDialog({ courier, onClose }: { courier: CourierRow; onClose: 
       description="يسري على ما يُسلَّم ويُستلم بعد الحفظ. ما استحقه قبله لا يتغير."
       onClose={onClose}
     >
+      {courier.main && (
+        <Notice tone="neutral">
+          يعمل تحت {courier.main.name}، فما يسلّمه عمولته لـ {courier.main.name} وبأرقامه. هذه
+          الأرقام تسري حين يعمل وحده.
+        </Notice>
+      )}
       {query.data ? (
         <PayForm courierId={courier.courierId} pay={query.data} onClose={onClose} />
       ) : (

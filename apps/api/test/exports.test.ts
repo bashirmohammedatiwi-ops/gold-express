@@ -187,6 +187,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/shipments/asked": "ما يُسأل عنه من يضيف شحنة الآن، والأرقام نفسها في ملف work-rules",
   "/api/merchant-app/goods-asked": "ما يُسأل عنه التاجر وهو يضيف شحنة، وليس قائمة",
   "/api/courier-app/reasons": "ما يختار منه المندوب في هاتفه، والقائمة نفسها في ملف reasons",
+  "/api/courier-app/team": "من يعمل تحته الآن وما مع كل منهم، وما سلّموه في ملفه my-days",
   "/api/courier-app/manifests": "كشوف المندوب نفسه، وكل كشف ينزل وحده في ملف my-manifest",
   "/api/carrier-work": "عدد ما ينتظر كل شركة على رف المخزن الآن",
   "/api/carriers/{id}/work": "ما أمام عامل المخزن الآن، وقائمته نفسها في ملف carrier-batch",

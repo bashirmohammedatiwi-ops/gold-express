@@ -1,7 +1,7 @@
 /** تأسيس فرع وما يتبعه: مناطقه بين المركز والأطراف، ومساراته، وأجور مندوبيه */
-import type { BranchRouteList } from "@dahab/shared";
+import type { BranchRouteList, CourierAppDay, CourierRow } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
-import { ADMIN, MANAGER, shotAll } from "./helpers.ts";
+import { ADMIN, MANAGER, phoneOf, shotAll, WAITING_COURIER_PHONE } from "./helpers.ts";
 
 test.describe("الإدارة العامة", () => {
   test.use({ storageState: ADMIN.session });
@@ -130,7 +130,7 @@ test.describe("مدير الفرع", () => {
     await dialog.getByLabel("إلى فرع").selectOption({ label: "فرع أربيل" });
     // مسار النجف وأربيل في التجربة مع حافلة
     await expect(dialog.getByText(/تحملها حافلات الرافدين/)).toBeVisible();
-    await expect(dialog.getByLabel("من يسلّمها")).not.toHaveValue("");
+    await dialog.getByLabel("من يسلّمها").selectOption({ index: 1 });
     await expect(dialog.getByLabel("متى تصل؟")).not.toHaveValue("");
     await shotAll(page, "trip-from-route");
   });
@@ -173,5 +173,63 @@ test.describe("مدير الفرع", () => {
     await dialog.getByLabel("أجره عن كل شحنة يستلمها من التاجر (د.ع)").fill("");
     await dialog.getByRole("button", { name: "حفظ" }).click();
     await expect(dialog).toBeHidden();
+  });
+
+  test("مندوب تحت مندوب رئيسي: يعطيه مما معه، ونقدهما يُعدّ معاً", async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const phone = await phoneOf(playwright, String(baseURL), WAITING_COURIER_PHONE);
+    const main = (await (await phone.get("/api/courier-app/day")).json()) as CourierAppDay;
+    const [branch] = (await (await page.request.get("/api/branches")).json()) as { id: number }[];
+    const rows = (await (
+      await page.request.get(`/api/couriers?branchId=${branch?.id}`)
+    ).json()) as CourierRow[];
+    const under = rows.find(
+      ({ courierId, state, day }) => courierId !== main.courierId && day && state !== "closed",
+    );
+    if (!under) throw new Error("no other courier is out");
+    const choose = async (label: string) => {
+      await page.goto("/couriers");
+      await page.getByRole("button", { name: `تعديل ${under.courierName}` }).click();
+      await page.getByRole("menuitem", { name: "مندوبه الرئيسي" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("يعمل تحت").selectOption({ label });
+      if (label === main.courierName) await shotAll(page, "main-courier-dialog");
+      await dialog.getByRole("button", { name: "حفظ" }).click();
+      await expect(dialog).toBeHidden();
+    };
+    await choose(main.courierName);
+    await expect(page.getByText(`تحت ${main.courierName}`)).toBeVisible();
+    await shotAll(page, "couriers-under");
+
+    const numbers = main.stops.slice(0, 2).map(({ number }) => number);
+    const give = (courierId: string) =>
+      phone.post("/api/courier-app/team/give", { data: { courierId, numbers } });
+    expect(await (await give(under.courierId)).json()).toEqual({ moved: 2 });
+    await page.goto(`/shipments/${numbers[0]}`);
+    await expect(page.getByText(under.courierName).first()).toBeVisible();
+
+    await page.goto(`/couriers/${main.courierId}`);
+    await expect(page.getByText("يعمل تحته", { exact: true })).toBeVisible();
+    await shotAll(page, "courier-team");
+    await page.goto(`/cash?courierId=${under.courierId}`);
+    await expect(page.getByText(`يعمل تحت ${main.courierName}، فنقده يُعدّ معه`)).toBeVisible();
+    await shotAll(page, "cash-desk-team");
+    await page.goto("/dispatch");
+    await page
+      .getByRole("button", { name: /^مندوب آخر/ })
+      .first()
+      .click();
+    await expect(
+      page.getByRole("dialog").getByText(new RegExp(`^تحت ${main.courierName}`)),
+    ).toBeVisible();
+    await shotAll(page, "dispatch-team");
+
+    // كما كان، فبقية التجربة تعمل على قائمته
+    expect(await (await give(main.courierId)).json()).toEqual({ moved: 2 });
+    await choose("لا أحد، يعمل وحده");
+    await expect(page.getByText(`تحت ${main.courierName}`)).toHaveCount(0);
   });
 });

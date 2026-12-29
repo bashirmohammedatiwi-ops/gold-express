@@ -33,6 +33,10 @@ export const deskRowSchema = z.object({
   courierId: z.uuid(),
   courierName: z.string(),
   state: z.enum(DESK_STATES),
+  /** يعمل تحته، فنقده يُعدّ معه */
+  mainName: z.string().nullable(),
+  /** انتهى يومه هو، ومن تحته لم ينتهِ يومه بعد */
+  waitsFor: z.object({ courierId: z.uuid(), courierName: z.string() }).nullable(),
   closingId: id.nullable(),
   closedAt: z.string().nullable(),
   counted: z.number().int().nullable(),

@@ -90,6 +90,7 @@ function rowOf(
   return {
     courierId: courier.id,
     courierName: courier.fullName,
+    main: courier.main,
     branchName: branch,
     isActive: courier.isActive,
     state: day?.closedAt ? "closed" : day?.acceptedAt ? "working" : "not_started",

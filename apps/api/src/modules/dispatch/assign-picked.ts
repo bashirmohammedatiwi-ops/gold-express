@@ -57,7 +57,7 @@ export async function targetFor(
     load: courier.load,
     before: loadOf(courier),
     added: 0,
-    isCashFull: (cash.get(courierId) ?? 0) <= 0,
+    isCashFull: cash.of(courierId) <= 0,
   };
 }
 

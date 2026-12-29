@@ -46,6 +46,7 @@ export const AUDIT_ACTIONS = {
   "area.couriers": "رتّب من يأخذ منطقة",
   "courier.assigned": "وزّع شحنة على مندوب",
   "courier.pay": "غيّر أجر مندوب أو حد نقده",
+  "courier.main_changed": "غيّر المندوب الرئيسي لمندوب",
   "courier.leave_added": "أضاف إجازة مندوب",
   "courier.leave_removed": "ألغى إجازة مندوب",
   "courier.day_closed": "شهد على رجوع مندوب",

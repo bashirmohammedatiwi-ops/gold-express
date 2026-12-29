@@ -22,25 +22,34 @@ import { branches } from "./organization.ts";
 import { shipments } from "./shipments.ts";
 import { users } from "./users.ts";
 
-export const courierSetups = pgTable("courier_setups", {
-  courierId: uuid("courier_id")
-    .primaryKey()
-    .references(() => users.id),
-  /** كم شحنة في اليوم. null يتبع courierLoad في أرقام الفرع */
-  load: integer("load"),
-  /** أجره عن كل تسليم. صفر لمن يعمل براتب، وnull يتبع courierCommission في أرقام الفرع */
-  commission: amount("commission"),
-  /** عمولته حسب المكان، تغلب commission. ترتيب المستويات في shared/courier-pay.ts */
-  rates: jsonb("rates").$type<CourierRate[]>().notNull().default([]),
-  /** عن كل شحنة يستلمها من تاجر. null يتبع pickupPay في أرقام الفرع */
-  pickupPay: amount("pickup_pay"),
-  /** راتبه في الشهر، وحده أو مع العمولة. لا يُصرف من هنا، ولا يخرج من نقد إقفاله أبداً */
-  salary: amount("salary"),
-  /** أقل من حد الفرع، لمن يحمل نقد نظامين أو بدأ حديثاً. null يتبع courierCashLimit */
-  cashLimit: amount("cash_limit"),
-  /** يأخذ عمولته من نقده عند الإقفال، أو تُدفع له وحدها لاحقاً */
-  takesCommissionAtClosing: boolean("takes_commission_at_closing").notNull().default(true),
-});
+export const courierSetups = pgTable(
+  "courier_setups",
+  {
+    courierId: uuid("courier_id")
+      .primaryKey()
+      .references(() => users.id),
+    /** يعمل تحته: شحناته بعهدته هو، ونقدها وعمولتها على الرئيسي. null يعمل وحده */
+    mainCourierId: uuid("main_courier_id").references(() => users.id),
+    /** كم شحنة في اليوم. null يتبع courierLoad في أرقام الفرع */
+    load: integer("load"),
+    /** أجره عن كل تسليم. صفر لمن يعمل براتب، وnull يتبع courierCommission في أرقام الفرع */
+    commission: amount("commission"),
+    /** عمولته حسب المكان، تغلب commission. ترتيب المستويات في shared/courier-pay.ts */
+    rates: jsonb("rates").$type<CourierRate[]>().notNull().default([]),
+    /** عن كل شحنة يستلمها من تاجر. null يتبع pickupPay في أرقام الفرع */
+    pickupPay: amount("pickup_pay"),
+    /** راتبه في الشهر، وحده أو مع العمولة. لا يُصرف من هنا، ولا يخرج من نقد إقفاله أبداً */
+    salary: amount("salary"),
+    /** أقل من حد الفرع، لمن يحمل نقد نظامين أو بدأ حديثاً. null يتبع courierCashLimit */
+    cashLimit: amount("cash_limit"),
+    /** يأخذ عمولته من نقده عند الإقفال، أو تُدفع له وحدها لاحقاً */
+    takesCommissionAtClosing: boolean("takes_commission_at_closing").notNull().default(true),
+  },
+  (t) => [
+    index("courier_setups_main_idx").on(t.mainCourierId).where(sql`${t.mainCourierId} is not null`),
+    check("courier_setups_not_himself", sql`${t.mainCourierId} <> ${t.courierId}`),
+  ],
+);
 
 export const courierAreas = pgTable(
   "courier_areas",

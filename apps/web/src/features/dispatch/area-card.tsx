@@ -1,5 +1,6 @@
 import type { DispatchArea } from "@dahab/shared";
 import { Button, Panel } from "@/components/ui";
+import { underText } from "@/features/couriers/main-courier";
 import { formatNumber } from "@/lib/format";
 import type { DispatchPlace } from "./candidates";
 import { UnplannedPart } from "./unplanned";
@@ -46,7 +47,7 @@ export function AreaCard({
 }
 
 function Share({
-  given: { courierName, count, overCash },
+  given: { courierName, mainName, count, overCash },
   load = count,
 }: {
   given: DispatchArea["planned"][number];
@@ -55,6 +56,7 @@ function Share({
   return (
     <li>
       <p className="font-semibold">{courierName}</p>
+      {mainName && <p className="text-xs text-muted">{underText(mainName)}</p>}
       {overCash && <b className="block text-xs text-bad">فوق حد نقده</b>}
       <p className="text-xs text-muted tabular-nums">
         {formatNumber(count)} هنا من {formatNumber(load)} في يومه

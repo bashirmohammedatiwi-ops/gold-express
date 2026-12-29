@@ -66,6 +66,8 @@ export const handovers = pgTable(
     note: text("note"),
     /** أجر المندوب عن استلامها، ثابت من لحظة تأكيد التاجر */
     courierPay: amount("courier_pay").notNull().default(0),
+    /** لمن كُتب هذا الأجر: من استلمها، أو مندوبه الرئيسي. null بلا أجر */
+    payCourierId: uuid("pay_courier_id").references(() => users.id),
   },
   (t) => [
     foreignKey({
@@ -80,7 +82,9 @@ export const handovers = pgTable(
     index("handovers_courier_idx")
       .on(t.courierId)
       .where(sql`${t.status} in ('counting', 'confirming')`),
-    index("handovers_courier_pay_idx").on(t.courierId, t.endedAt).where(sql`${t.courierPay} > 0`),
+    index("handovers_courier_pay_idx")
+      .on(t.payCourierId, t.endedAt)
+      .where(sql`${t.courierPay} > 0`),
     // عدّ واحد مفتوح من كل نوع لكل مكان. من يبدأه ثانية يكمل ما بدأ
     uniqueIndex("handovers_one_counting")
       .on(t.kind, t.merchantId, sql`coalesce(${t.storeId}, 0)`, t.branchId)

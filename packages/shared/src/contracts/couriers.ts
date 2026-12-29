@@ -73,9 +73,17 @@ export type UnplacedResult = z.infer<typeof unplacedResultSchema>;
 export const unplacedParam = z.object({ courierId: z.uuid(), id: z.coerce.number().int() });
 export const settleUnplacedBody = z.object({ note: optionalText(400) });
 
+/** من يحمل نقده وعمولته: ما يقبضه على مندوبه الرئيسي، ويُعدّ معه */
+const mainCourier = z.object({ id: z.uuid(), name: z.string() }).nullable();
+
 export const courierDaySchema = z.object({
   courierId: z.uuid(),
   courierName: z.string(),
+  main: mainCourier,
+  /** من تحته، ويوم كل منهم. لا يُعدّ نقده قبل أن تنتهي أيامهم */
+  team: z.array(
+    z.object({ courierId: z.uuid(), courierName: z.string(), state: z.enum(DAY_STATES) }),
+  ),
   branchId: id,
   branchName: z.string(),
   /** اليوم الذي يُقفل: اليوم، أو يوم سابق بقي مفتوحاً */
@@ -120,6 +128,7 @@ export const dayNoteBody = z.object({ note: optionalText(400) });
 export const courierRowSchema = z.object({
   courierId: z.uuid(),
   courierName: z.string(),
+  main: mainCourier,
   branchName: z.string(),
   /** المتوقف يبقى في الجدول ما دام معه شيء */
   isActive: z.boolean(),
@@ -153,6 +162,8 @@ export const courierSetupBody = z.object({
   load: z.number().int().min(1).max(500).nullable(),
   areaIds: z.array(id).max(200),
 });
+/** null يعمل وحده. يسري من التسليم القادم */
+export const mainCourierBody = z.object({ mainCourierId: z.uuid().nullable() });
 const MOST_SALARY = 100_000_000;
 /** commission فارغة تتبع أرقام الفرع، وصفر لمن يعمل براتب */
 export const courierPayBody = z.object({
@@ -209,6 +220,7 @@ export const dispatchAreaSchema = z.object({
     z.object({
       courierId: z.uuid(),
       courierName: z.string(),
+      mainName: z.string().nullable(),
       count: z.number().int(),
       /** نقده مع كل ما وُزع عليه فوق حده */
       overCash: z.boolean(),
@@ -219,6 +231,8 @@ export const dispatchAreaSchema = z.object({
     z.object({
       courierId: z.uuid(),
       courierName: z.string(),
+      /** تحته يعمل، فحد النقد حده هو */
+      mainName: z.string().nullable(),
       room: z.number().int(),
       /** لا يتسع نقده لأول شحنة هنا. بلا مبلغ، لأن من يوزع يشهد على عدّ نقده */
       cashFull: z.boolean(),
