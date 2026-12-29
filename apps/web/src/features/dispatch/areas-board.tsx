@@ -97,10 +97,10 @@ function AreaRow({ area, onRank }: { area: AreaCouriers; onRank?: () => void }) 
     <Row
       title={
         <>
-          {area.areaName}
-          {!area.isCenter && <span className="ms-2 text-xs font-normal text-muted">الأطراف</span>}
+          {area.areaName}{" "}
+          {!area.isCenter && <span className="ms-1 text-xs font-normal text-muted">الأطراف</span>}{" "}
           {area.waiting > 0 && (
-            <span className="ms-2 text-xs font-normal text-muted">
+            <span className="ms-1 text-xs font-normal text-muted">
               {counted(area.waiting, "shipment")} تنتظر
             </span>
           )}

@@ -22,8 +22,8 @@ export function AreaCard({
     <Panel className="flex flex-col gap-3 p-5">
       <h2 className="flex items-baseline justify-between gap-3 text-lg">
         <span>
-          {areaName}
-          {!isCenter && <span className="ms-2 text-xs font-normal text-muted">الأطراف</span>}
+          {areaName}{" "}
+          {!isCenter && <span className="ms-1 text-xs font-normal text-muted">الأطراف</span>}
         </span>
         <span className="figure">{formatNumber(count)}</span>
       </h2>
