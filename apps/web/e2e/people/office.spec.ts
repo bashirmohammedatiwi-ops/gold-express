@@ -52,7 +52,7 @@ test("مدير الإقليم: يوافق ثانياً على دفعة فوق ح
   await shotAll(page, "people-region");
 });
 
-test("مدير الشركة: يرى أين النقد، ويعتمد توريد فرع، ثم يقرأ يوم الشركة", async ({ browser }) => {
+test("مدير الشركة: يرى أين النقد، ويعتمد توريد فرع", async ({ browser }) => {
   const page = await arrive(browser, ADMIN.session);
   await expect(page.getByRole("heading", { name: "أين النقد الآن (د.ع)" })).toBeVisible();
   const branches: RemitBranch[] = await (await page.request.get("/api/remit-branches")).json();
