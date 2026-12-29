@@ -360,6 +360,21 @@ export const RULE_WORDS: Partial<Record<WorkRule, RuleWords>> = {
     as: "money",
     effect: "فوقه لا نسأل. اترك الرقم الكبير إذا لم ترد نهاية.",
   },
+  messagesFrom: {
+    says: "أول رسالة هاتف في اليوم الساعة {n}",
+    as: "clock",
+    effect: "ما يحدث قبلها ينتظرها، فلا يوقظ زبوناً.",
+  },
+  messagesUntil: {
+    says: "وآخر رسالة الساعة {n}",
+    as: "clock",
+    effect: "ما يحدث بعدها ينتظر الصباح، إلا إذا مضى عليه وقت طويل فلا يُرسل.",
+  },
+  messagePrice: {
+    says: "ثمن جزء الرسالة عند شركة الرسائل {n}",
+    as: "money",
+    effect: "لحساب الكلفة في سجل الرسائل وحده. صفر يعني أننا لا نعرضها.",
+  },
   labelSecondPhone: {
     says: "هاتف الزبون الثاني على الملصق: {n}",
     effect: "يراه كل من يحمل الشحنة.",

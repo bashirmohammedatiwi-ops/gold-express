@@ -20,6 +20,7 @@ import {
   type LucideIcon,
   MapPin,
   MessageCircleQuestionMark,
+  MessageSquareText,
   PackageCheck,
   PackageOpen,
   PackagePlus,
@@ -168,11 +169,17 @@ export const CHANGE_TAB: Tab = {
   label: "طلبات التغيير",
   needsAny: ["shipments.follow_up", "shipments.store", "audit.read"],
 };
+const MESSAGES_TAB: Tab = {
+  href: "/messages",
+  label: "سجل الرسائل",
+  needsAny: ["tickets.work", "messages.manage", "audit.read"],
+};
 /** عند الإدارة قسمان، وفي الفرع قسم واحد اسمه «المشاكل» */
 export const FOLLOW_TABS: readonly Tab[] = [
   { href: "/follow-ups", label: "مهام المتابعة", needsAny: ["shipments.follow_up"] },
   { href: "/tickets", label: "تذاكر الدعم", needsAny: ["tickets.work", "audit.read"] },
   CHANGE_TAB,
+  MESSAGES_TAB,
 ];
 /** من عمله المتابعة وحدها: مهمة بعد مهمة، والقائمة لمن يريد غير التالية */
 export const FOLLOW_WORK_TABS: readonly Tab[] = [
@@ -182,6 +189,7 @@ export const FOLLOW_WORK_TABS: readonly Tab[] = [
 export const SUPPORT_WORK_TABS: readonly Tab[] = [
   { href: "/support", label: "الدعم الآن", needsAny: ["tickets.work"] },
   { href: "/tickets", label: "تذاكر الدعم", needsAny: ["tickets.work"] },
+  MESSAGES_TAB,
 ];
 export const CASE_TABS: readonly Tab[] = [
   { href: "/cases", label: "القضايا", needsAny: ["shipments.read"] },
@@ -217,6 +225,7 @@ export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants/places", label: "أماكن الاستلام", needsAny: ["merchants.read"] },
   { href: "/agreements", label: "الأسعار المتفق عليها", needsAny: ["prices.read"] },
   { href: "/merchants/approvals", label: "تجار ينتظرون اتصالنا", needsAny: ["merchants.write"] },
+  { href: "/announcements", label: "إعلانات للتجار", needsAny: ["messages.manage"] },
 ];
 const REPORT_ICONS: Record<ReportName, LucideIcon> = {
   map: Waypoints,
@@ -262,6 +271,7 @@ export function partsOf(screens: readonly Tab[]): [name: string | null, screens:
 export const OFF_MENU_TABS: readonly Tab[] = [
   { href: "/shipments/new", label: "شحنة جديدة", needsAny: ["shipments.write"] },
   { href: "/agreements/new", label: "سعر متفق عليه جديد", needsAny: ["agreements.propose"] },
+  { href: "/announcements/new", label: "إعلان جديد للتجار", needsAny: ["messages.manage"] },
   { href: "/branches/new", label: "فرع جديد", needsAny: ["branches.write"] },
   {
     href: "/carriers/new",
@@ -312,6 +322,15 @@ export const SETTINGS_TABS: readonly Tab[] = [
     icon: MessageCircleQuestionMark,
     needsAny: ["branches.read"],
     file: "reasons",
+  },
+  {
+    href: "/settings/messages",
+    label: "رسائل الزبائن",
+    about: "ماذا يصل هاتف الزبون ومتى",
+    icon: MessageSquareText,
+    needsAny: ["messages.manage"],
+    isCompanyWide: true,
+    file: "message-templates",
   },
   {
     href: "/settings/performance",

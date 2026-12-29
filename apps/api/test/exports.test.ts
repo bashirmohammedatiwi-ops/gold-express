@@ -150,6 +150,11 @@ const FILES: Record<string, string> = {
   "/api/branch-alerts": "branch-alerts",
   "/api/downloads": "downloads",
   "/api/merchants/{id}/partner/merchants": "partner-merchants",
+  "/api/merchants/{id}/partner/commissions": "partner-commissions",
+  "/api/announcements": "announcements",
+  "/api/messages": "phone-messages",
+  "/api/messages/templates": "message-templates",
+  "/api/messages/stops": "message-stops",
   "/api/carriers": "carriers",
   "/api/carriers/{id}": "carrier",
   "/api/carriers/{id}/lines": "carrier-lines",
@@ -177,6 +182,10 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/dues": "my-money",
   "/api/merchant-app/payouts": "my-payouts",
   "/api/merchant-app/payouts/{id}": "my-payout",
+  "/api/merchant-app/partner": "my-commission",
+  "/api/merchant-app/partner/merchants": "partner-shops",
+  "/api/merchant-app/partner/merchants/{id}/shipments": "partner-shop-shipments",
+  "/api/merchant-app/partner/merchants/{id}/dues": "partner-shop-money",
   "/api/merchant-app/tickets": "my-tickets",
   "/api/merchant-app/tickets/{id}": "my-ticket",
   "/api/merchant-app/compensations": "my-compensations",
@@ -200,6 +209,10 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/carrier-app/users": "من يدخل البوابة في شاشة واحدة، وتغييراتهم في سجل النشاط",
   "/api/carriers/{id}/users": "من يدخل بوابة شركة واحدة، وتغييراتهم في ملف سجل النشاط",
   "/api/merchant-app/notices/unread": "عدد على الجرس",
+  "/api/merchant-app/partner/merchants/{id}":
+    "أرقام فوق شاشة تاجر الشريك، وتفاصيلها في partner-shop-shipments وpartner-shop-money",
+  "/api/merchant-app/partner/merchants/{id}/shipments/{number}":
+    "يفتحها ليجيب تاجره الآن، والقائمة كلها في partner-shop-shipments",
   "/api/courier-app/notices/unread": "عدد على الجرس",
   "/api/merchant-app/notices": "تنبيهات تُحذف بعد شهرين، وما يدل عليه كل منها في ملفه",
   "/api/courier-app/notices": "تنبيهات تُحذف بعد شهرين، وما تدل عليه في يومه وكشوفه",
@@ -246,6 +259,10 @@ const WITHOUT_FILE: Record<string, string> = {
     "تنتظر قرار صاحب الحساب وتزول به، وما أُنشئ منها في ملف الشحنات",
   "/api/merchants/{id}/partner":
     "اتفاق شريك واحد، وتغييراته في سجل التدقيق، وتجاره في ملف partner-merchants",
+  "/api/announcements/waiting": "ما ينتظر قراره الآن، وكلها في ملف announcements",
+  "/api/messages/state": "هل تعمل الرسائل، وعددها هذا الشهر. والرسائل نفسها في ملف phone-messages",
+  "/api/merchant-app/phone-messages": "مفتاح واحد في حساب صاحبه: يريد رسائلنا أم لا",
+  "/api/partner-commissions/waiting": "ما ينتظر قراره الآن، وكلها في ملف partner-commissions",
   "/api/merchants/{id}/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل التدقيق",
   "/api/merchant-app/shipment-uploads": "ملفات أيام قليلة، وكل واحد تنزل نتيجته من صفحته",
   "/api/merchant-app/shipment-uploads/template": "هو ملف",
@@ -687,6 +704,7 @@ describe("لكل مكان ملفاه", () => {
     queries["branch-closing"] = `&branchId=${branchId}`;
     queries["payable-merchants"] = `&branchId=${branchId}`;
     queries["partner-merchants"] = `&id=${merchant.id}`;
+    queries["partner-commissions"] = `&id=${merchant.id}`;
     queries["merchant-money"] = `&id=${merchant.id}`;
     const carrier = await openCarrier();
     for (const name of ["carrier", "carrier-lines", "carrier-parcels", "carrier-settlements"]) {

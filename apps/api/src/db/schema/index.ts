@@ -35,6 +35,7 @@ export * from "./merchant-goods.ts";
 export * from "./merchant-keys.ts";
 export * from "./merchant-team.ts";
 export * from "./merchants.ts";
+export * from "./messages.ts";
 export * from "./modules.ts";
 export * from "./notices.ts";
 export * from "./official-fees.ts";

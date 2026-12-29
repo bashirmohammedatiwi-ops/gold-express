@@ -61,6 +61,6 @@ export const viewTest = (db: Db, number: string): Promise<Tracking> =>
           returnDecided: row.shipment.is_returning,
         }),
       })),
-      ...{ hasReceipt: false, isStopped: false, helpPhone: null, reports: [] },
+      ...{ hasReceipt: false, isStopped: false, helpPhone: null, reports: [], messages: null },
     };
   });

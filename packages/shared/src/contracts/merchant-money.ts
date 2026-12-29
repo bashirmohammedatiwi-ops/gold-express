@@ -32,6 +32,7 @@ export const OWN_DUE_LABELS: typeof DUE_KIND_LABELS = {
   ...DUE_KIND_LABELS,
   compensation_returned: "تعويض أعدته إلينا",
   difference_returned: "فرق أعدته إلينا",
+  partner_commission: "عمولتك عن شحنة تاجرك",
 };
 
 /** ما يقوله الرفض للتاجر. الشك فيه لا يصله من شاشة */

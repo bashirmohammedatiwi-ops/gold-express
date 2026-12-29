@@ -1,0 +1,127 @@
+import type { OwnMerchantList, OwnMoney, OwnShipmentList } from "@dahab/shared";
+import { expect, test } from "@playwright/test";
+import { shotAll } from "../helpers.ts";
+import { codeAfter, firstTime, openSection, own, PARTNER } from "./merchant.ts";
+
+test.use({ storageState: PARTNER.session });
+
+/** له حساب عندنا قبل المنصة، وسألته في بيانات التجربة أن تعمل باسمه */
+const ASKED = { phone: "07821000031", name: "دار الكتاب النجف" };
+
+test("الشريك يجد تاجره، ويقرأ أين طلباته وكم له", async ({ page }) => {
+  await page.goto("/");
+  await openSection(page, "التجار");
+  await expect(page.getByRole("link", { name: "عطور الياسمين" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "عمولتك من أجورنا" })).toBeVisible();
+  // اختبار الإدارة قد غيّرها قبل هذا
+  await expect(page.getByText(/^(10% من أجرة|750 د.ع عن) كل طلب/).first()).toBeVisible();
+  await shotAll(page, "partner");
+
+  // التاجر، ثم مكان من أماكن طلباته، ثم طلب منها
+  await page.getByRole("link", { name: "عطور الياسمين" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "عطور الياسمين" })).toBeVisible();
+  await shotAll(page, "partner-shop");
+  const places = page.getByRole("navigation", { name: "أين الطلبات" });
+  await places.getByRole("link", { name: /مع المندوب/ }).click();
+  // القائمة السابقة تبقى حتى تصل هذه
+  await expect(page.locator("tbody tr", { hasText: "عند الشركة" })).toHaveCount(0);
+  await page.locator("tbody a").first().click();
+  await expect(page.getByText(/^خرج به/)).toBeVisible();
+  await expect(page.getByText("الصافي له")).toBeVisible();
+  // يقرأ ولا يغيّر
+  await expect(page.getByRole("button", { name: "عندي مشكلة" })).toHaveCount(0);
+  await expect(page.getByText(/عندك|إليك/)).toHaveCount(0);
+  await shotAll(page, "partner-order");
+  await page.getByRole("link", { name: "إلى التاجر" }).click();
+
+  // ماله: كل مبلغ يفتح طلباته
+  await page.getByRole("link", { name: /لم يُدفع له بعد/ }).click();
+  await expect(page.getByText("يخرج ماله في كشوفك من «المال»، وأنت تدفع له.")).toBeVisible();
+  await page.getByRole("button", { name: /عند المندوبين/ }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await shotAll(page, "partner-shop-money");
+});
+
+test("يبحث برقم طلب ولا يعرف لمن هو، فيفتح صاحبه على الطلب نفسه", async ({ page }) => {
+  await page.goto("/partner");
+  const { items } = await own<OwnMerchantList>(page, "/partner/merchants");
+  const shop = items.find(({ name }) => name === "مفروشات الرافدين");
+  const orders = await own<OwnShipmentList>(
+    page,
+    `/partner/merchants/${shop?.merchantId}/shipments`,
+  );
+  const number = orders.items[0]?.number ?? "";
+  await page.getByRole("searchbox").fill(number);
+  await expect(page.getByRole("link", { name: "عطور الياسمين" })).toHaveCount(0);
+  await page.getByRole("link", { name: "مفروشات الرافدين" }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await page.locator("tbody a").first().click();
+  await expect(page.getByText(number)).toBeVisible();
+});
+
+test("يضيف تاجراً جديداً فيعمل فوراً، ومن له حساب عندنا يُسأل هو أولاً", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.goto("/partner");
+  await page.getByRole("button", { name: "أضف تاجراً" }).click();
+  await page.getByLabel("اسم متجره").fill("ساعات دجلة");
+  await page.getByLabel("هاتف صاحبه").fill("0782 900 0044");
+  await page.getByLabel("المحافظة").selectOption("najaf");
+  await page.getByLabel("المنطقة").selectOption("حي السلام");
+  await page.getByLabel("أين نستلم منه؟").fill("شارع السوق، قرب المصرف");
+  await shotAll(page, "partner-add");
+  await page.getByRole("button", { name: "أضفه" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "ساعات دجلة" })).toBeVisible();
+  await expect(page.getByText("لا طلب له عندنا الآن.")).toBeVisible();
+
+  // من سُئل قبل: لا يرى الشريك منه غير ما كتبه هو
+  await page.goto("/partner?view=waiting");
+  await expect(page.getByText(ASKED.name)).toBeVisible();
+  await expect(page.getByRole("link", { name: ASKED.name })).toHaveCount(0);
+
+  // صاحبه يقرأ ما يستطيعه الشريك، ويوافق برمز هاتفه
+  const context = await browser.newContext({
+    ...{ baseURL: baseURL ?? "", storageState: { cookies: [], origins: [] } },
+  });
+  const his = await context.newPage();
+  await firstTime(his, ASKED.phone);
+  await expect(his.getByText("منصة سوق دجلة يطلب أن يعمل باسمك")).toBeVisible();
+  await his.getByRole("button", { name: "راجعه وأجب" }).click();
+  const code = await codeAfter(ASKED.phone, () =>
+    his.getByRole("button", { name: "أوافق", exact: true }).click(),
+  );
+  await his.getByLabel(/الرمز/).fill(code);
+  await shotAll(his, "partner-consent");
+  await his.getByRole("button", { name: "أوافق", exact: true }).click();
+  await expect(his.getByRole("dialog")).toHaveCount(0);
+  await context.close();
+
+  await page.goto("/partner");
+  await page.getByRole("link", { name: ASKED.name }).click();
+  // له حساب قبل المنصة، فماله له هو
+  await expect(page.getByText("يخرج له هو", { exact: true })).toBeVisible();
+});
+
+test("كشف الشريك: ما وصل لتجاره وعمولته معاً، وكل سطر يدل على طلبه", async ({ page }) => {
+  await page.goto("/money");
+  const { available } = await own<OwnMoney>(page, "/money");
+  expect(available).toBeGreaterThan(0);
+  await page.getByRole("button", { name: /^اطلب/ }).click();
+  await shotAll(page, "partner-ask-money");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /أرسل|اطلب/ })
+    .click();
+  await page.locator('a[href^="/money/payouts/"]').first().click();
+  await expect(page.getByRole("heading", { level: 1, name: /كشف/ })).toBeVisible();
+  await expect(page.getByText(/عمولتك عن طلب تاجرك/).first()).toBeVisible();
+  await expect(page.getByText("عطور الياسمين").first()).toBeVisible();
+  await shotAll(page, "partner-payout");
+  // سطر العمولة يفتح التاجر صاحب الطلب
+  await page.locator('a[href^="/partner?q="]').first().click();
+  await expect(page).toHaveURL(/\/partner\?q=\d+/);
+  await page.getByRole("link", { name: /مفروشات الرافدين|عطور الياسمين/ }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+});

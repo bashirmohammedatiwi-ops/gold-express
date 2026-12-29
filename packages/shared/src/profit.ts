@@ -6,6 +6,7 @@ export const PROFIT_PARTS = {
   fees: { label: "الأجور", accounts: ["fee_revenue"] },
   couriers: { label: "عمولات المندوبين", accounts: ["commission_expense"] },
   carriers: { label: "شركات التوصيل", accounts: ["carrier_expense"] },
+  partners: { label: "عمولات الشركاء", accounts: ["partner_expense"] },
   compensations: {
     label: "التعويضات",
     accounts: ["compensation_expense", "compensation_recovery"],

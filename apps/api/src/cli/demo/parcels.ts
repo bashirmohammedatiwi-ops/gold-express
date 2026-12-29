@@ -8,6 +8,7 @@ import { hashPassword } from "../../lib/crypto.ts";
 import { Events } from "../../lib/events.ts";
 import { followDays } from "../../modules/courier-days/courier-days.service.ts";
 import { followManifests } from "../../modules/manifests/follow-manifests.ts";
+import { followMoney } from "../../modules/money/shipment-money.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { ShipmentWriter } from "../../modules/shipments/shipment-writer.service.ts";
 import { actorFrom } from "./actors.ts";
@@ -56,6 +57,7 @@ export class DemoParcels {
     // أول مسح يفتح يوم المندوب
     events.onShipment(followDays);
     events.onShipment(followManifests);
+    events.onShipment(followMoney);
     this.#writer = new ShipmentWriter(db, events);
     this.#operations = new OperationsService(db, events);
     this.#manager = manager;
@@ -135,6 +137,13 @@ export class DemoParcels {
 
   async sendOut(number: string, courier: DemoUser): Promise<void> {
     await this.#perform(number, "go_out", courier.id);
+  }
+
+  /** سلّمها هذا المندوب وقبض مبلغها */
+  async deliver(number: string, courier: DemoUser): Promise<void> {
+    await this.#operations.perform(actorFrom(courier), number, {
+      ...{ requestId: crypto.randomUUID(), operation: "deliver" },
+    });
   }
 
   async #perform(

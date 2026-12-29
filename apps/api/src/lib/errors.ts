@@ -38,6 +38,7 @@ const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   stores_merchant_name: ["name", "للتاجر متجر بهذا الاسم"],
   agreement_rates_target: ["rates", "سعران للوجهة نفسها في الاتفاق"],
   price_list_links_one_pending: ["priceListId", "لهذا التاجر طلب ينتظر الموافقة"],
+  partner_commissions_one_waiting: ["value", "لهذا الشريك عمولة تنتظر الموافقة"],
   price_requests_one_pending: ["fee", "لهذه الوجهة سعر ينتظر الموافقة"],
   floor_requests_one_pending: ["minFee", "لهذه الوجهة حد ينتظر الموافقة"],
   reasons_label: ["label", "يوجد سبب بهذا الاسم"],

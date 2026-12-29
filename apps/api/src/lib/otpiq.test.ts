@@ -52,6 +52,24 @@ test("انقطاع الشبكة رسالة لم تُرسل أيضاً، ولا �
   expect(fetch).toHaveBeenCalledOnce();
 });
 
+test("يعرف من ينتظر الإعادة: ما رُفض لم يصل، وما خرج وانقطع قد يكون وصل", async () => {
+  const whyWhen = async (status: number, error = "") => {
+    answering(status, { error });
+    return (await failureOf()).why;
+  };
+  expect(await whyWhen(400, "Phone must be a valid Iraqi number")).toBe("number");
+  expect(await whyWhen(400, "Insufficient credit")).toBe("provider");
+  expect(await whyWhen(429)).toBe("provider");
+  expect(await whyWhen(504)).toBe("unsure");
+  const cut = (cause: Error) => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed", { cause })));
+    return failureOf();
+  };
+  const refused = Object.assign(new Error("connect"), { code: "ECONNREFUSED" });
+  expect((await cut(refused)).why).toBe("provider");
+  expect((await cut(Object.assign(new Error("reset"), { code: "ECONNRESET" }))).why).toBe("unsure");
+});
+
 test("كل إرسال يترك علامته، ورصيد يوشك أن ينتهي يُعرف قبل أن تقف الرموز", async () => {
   answering(200, { remainingCredit: 24_000, paymentType: "prepaid" });
   await send();

@@ -45,25 +45,10 @@ export function NoticesPage() {
           <ul className="divide-y divide-line">
             {notices.map((notice) => (
               <li key={notice.id}>
-                <Link
-                  href={hrefOf(notice)}
-                  onClick={() => !notice.isRead && read.mutate({ id: notice.id, andOlder: false })}
-                  className="flex min-h-17 items-start gap-3.5 px-5 py-3.5 hover:bg-brand-tint"
-                >
-                  <span className="pt-2">
-                    <Dot tone={notice.isRead ? "none" : "warn"} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={clsx("block", !notice.isRead && "font-bold")}>
-                      {!notice.isRead && <span className="sr-only">جديد: </span>}
-                      {inOrderWords(notice.title)}
-                    </span>
-                    <span className="block text-muted">{inOrderWords(notice.text)}</span>
-                  </span>
-                  <time dateTime={notice.at} className="shrink-0 text-xs text-muted">
-                    {formatMoment(notice.at)}
-                  </time>
-                </Link>
+                <NoticeRow
+                  notice={notice}
+                  onRead={() => !notice.isRead && read.mutate({ id: notice.id, andOlder: false })}
+                />
               </li>
             ))}
           </ul>
@@ -79,7 +64,54 @@ export function NoticesPage() {
   );
 }
 
-function hrefOf({ opens: { what, id } }: Notice): string {
+const ROW = "flex min-h-17 w-full items-start gap-3.5 px-5 py-3.5 text-start hover:bg-brand-tint";
+
+function NoticeRow({ notice, onRead }: { notice: Notice; onRead: () => void }) {
+  const href = hrefOf(notice);
+  const { isRead, title, text, at } = notice;
+  // الإعلان كُتب للتجار بكلمات صاحبه، ويُقرأ كله هنا فلا صفحة خلفه
+  const words = href === null ? (own: string) => own : inOrderWords;
+  const content = (
+    <>
+      <span className="pt-2">
+        <Dot tone={isRead ? "none" : "warn"} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={clsx("block", !isRead && "font-bold")}>
+          {!isRead && <span className="sr-only">جديد: </span>}
+          {words(title)}
+        </span>
+        <span
+          className={clsx(
+            "block",
+            href === null ? "whitespace-pre-line wrap-anywhere" : "text-muted",
+          )}
+        >
+          {words(text)}
+        </span>
+      </span>
+      <time dateTime={at} className="shrink-0 text-xs text-muted">
+        {formatMoment(at)}
+      </time>
+    </>
+  );
+  if (href !== null) {
+    return (
+      <Link href={href} onClick={onRead} className={ROW}>
+        {content}
+      </Link>
+    );
+  }
+  if (isRead) return <div className={ROW}>{content}</div>;
+  return (
+    <button type="button" onClick={onRead} className={ROW}>
+      {content}
+    </button>
+  );
+}
+
+/** null لما يُقرأ في مكانه */
+function hrefOf({ opens: { what, id } }: Notice): string | null {
   switch (what) {
     case "shipment":
       return `/orders/${id}`;
@@ -97,6 +129,8 @@ function hrefOf({ opens: { what, id } }: Notice): string {
       return `/help/compensations/${id}`;
     case "arrived_today":
       return `/orders?place=arrived${id === isoDate() ? "&mark=today" : ""}`;
+    case "announcement":
+      return null;
     // للمندوب وحده، ولا يصل إلى تاجر
     case "reports":
       return "/";

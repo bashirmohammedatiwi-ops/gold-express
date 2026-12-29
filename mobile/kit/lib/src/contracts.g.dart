@@ -413,6 +413,7 @@ enum DueKind {
   advanceRepaid('advance_repaid', 'تسديد السلفة'),
   opening('opening', 'من النظام القديم'),
   carrierSettled('carrier_settled', 'تسوية بالصافي مع الشركة'),
+  partnerCommission('partner_commission', 'عمولتك عن شحنة تاجرك'),
   unknown('', '');
   const DueKind(this.code, this.label);
   final String code;
@@ -710,6 +711,7 @@ enum Permission {
   advancesDecide('advances.decide'),
   differencesDecide('differences.decide'),
   ticketsWork('tickets.work'),
+  messagesManage('messages.manage'),
   merchantTeamsStop('merchant_teams.stop'),
   casesWork('cases.work'),
   casesDecide('cases.decide'),
@@ -1073,7 +1075,7 @@ class MemberInvite {
 }
 
 class MemberNow {
-  const MemberNow({required this.memberId, required this.merchantName, required this.job, required this.canText, required this.cannotText, required this.fullName, required this.merchantId, required this.isMerchantActive, required this.isHeld, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.governorates, required this.discountPerShipment, required this.discountPerDay, required this.allowOpen, required this.writerPass});
+  const MemberNow({required this.memberId, required this.merchantName, required this.job, required this.canText, required this.cannotText, required this.fullName, required this.merchantId, required this.isMerchantActive, required this.isHeld, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.governorates, required this.discountPerShipment, required this.discountPerDay, required this.allowOpen, required this.isPartner, required this.writerPass});
   factory MemberNow.fromJson(Map<String, dynamic> json) => MemberNow(
     memberId: (json['memberId'] as num).toInt(),
     merchantName: json['merchantName'] as String,
@@ -1092,6 +1094,7 @@ class MemberNow {
     discountPerShipment: (json['discountPerShipment'] as num).toInt(),
     discountPerDay: (json['discountPerDay'] as num).toInt(),
     allowOpen: json['allowOpen'] as bool,
+    isPartner: json['isPartner'] as bool,
     writerPass: json['writerPass'] as String,
   );
   final int memberId;
@@ -1111,6 +1114,7 @@ class MemberNow {
   final int discountPerShipment;
   final int discountPerDay;
   final bool allowOpen;
+  final bool isPartner;
   final String writerPass;
 }
 
@@ -2076,6 +2080,7 @@ enum NoticeOpensWhat {
   compensation('compensation'),
   arrivedToday('arrived_today'),
   reports('reports'),
+  announcement('announcement'),
   unknown('');
   const NoticeOpensWhat(this.code);
   final String code;

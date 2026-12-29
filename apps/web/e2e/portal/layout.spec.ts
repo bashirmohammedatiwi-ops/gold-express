@@ -1,7 +1,7 @@
-import type { MemberMe } from "@dahab/shared";
+import type { MemberMe, OwnMerchantList, OwnShipmentList } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
 import { LOOKS, lookAt } from "../looks.ts";
-import { ACCOUNTANT, ORDERS_FILE, OWNER, own, ownMake, PACKING } from "./merchant.ts";
+import { ACCOUNTANT, ORDERS_FILE, OWNER, own, ownMake, PACKING, PARTNER } from "./merchant.ts";
 
 /** أول ما في قائمة من قوائمه. رقمه يتغير مع بيانات التجربة */
 const firstOf = (list: string, screen: string, key: "id" | "number") => async (page: Page) => {
@@ -69,6 +69,17 @@ const OWNER_PAGES = {
   "portal-compensation": firstOf("compensations", "/help/compensations", "id"),
 };
 
+/** أول تجار الشريك وأول طلباته، ثم شاشة من شاشاته */
+const shopPage =
+  (screen: string, order = false) =>
+  async (page: Page) => {
+    const { items } = await own<OwnMerchantList>(page, "/partner/merchants");
+    const id = items[0]?.merchantId;
+    if (!order) return `/partner/${id}${screen}`;
+    const orders = await own<OwnShipmentList>(page, `/partner/merchants/${id}/shipments`);
+    return `/partner/${id}/orders/${orders.items[0]?.number}`;
+  };
+
 for (const { user, session, pages } of [
   { user: "صاحب الحساب", session: OWNER.session, pages: OWNER_PAGES },
   {
@@ -83,6 +94,16 @@ for (const { user, session, pages } of [
     user: "المحاسب",
     session: ACCOUNTANT.session,
     pages: { "accountant-home": "/", "accountant-money": "/money", "accountant-help": "/help" },
+  },
+  {
+    user: "الشريك",
+    session: PARTNER.session,
+    pages: {
+      ...{ "partner-home": "/", partner: "/partner", "partner-waiting": "/partner?view=waiting" },
+      ...{ "partner-shop": shopPage(""), "partner-shop-arrived": shopPage("?place=arrived") },
+      ...{ "partner-shop-money": shopPage("/money"), "partner-shop-order": shopPage("", true) },
+      "partner-money": "/money",
+    },
   },
 ]) {
   test.describe(user, () => {

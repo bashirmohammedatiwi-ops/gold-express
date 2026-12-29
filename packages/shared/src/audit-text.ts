@@ -18,6 +18,7 @@ import { TICKET_STEPS } from "./contracts/tickets.ts";
 import { formatDate, formatDateTime, formatNumber } from "./format.ts";
 import { GOVERNORATES } from "./governorates.ts";
 import { OFFICE_NUMBERS } from "./opening.ts";
+import { COMMISSION_WAY_LABELS } from "./partners.ts";
 import { TICKET_PRIORITIES, TICKET_RATINGS, TICKET_TOPICS } from "./tickets.ts";
 
 export interface Change {
@@ -54,6 +55,7 @@ const CODES: Record<string, Record<string, string>> = {
   verdict: VERDICTS,
   waitingFor: WAITING_FOR,
   way: CARRIER_PAY_WAYS,
+  commissionWay: COMMISSION_WAY_LABELS,
 };
 const INSTANT = /^\d{4}-\d{2}-\d{2}T/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

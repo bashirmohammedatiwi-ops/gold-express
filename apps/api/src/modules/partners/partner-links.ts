@@ -135,12 +135,18 @@ export class PartnerLinks {
         .insert(partnerLinks)
         .values({
           ...{ partnerId: partner.merchantId, merchantId: id, keyId },
-          ...{ reference: input.reference, name, status: "active", decidedAt: new Date() },
+          ...{ reference: input.reference, name, status: "active", ...startedNow() },
         })
         .returning(),
     );
   }
 }
+
+/** من هذه اللحظة هو من تجاره */
+export const startedNow = () => {
+  const at = new Date();
+  return { decidedAt: at, activeFrom: at };
+};
 
 const isPartner = ({ merchantId }: PartnerRow) => eq(partners.merchantId, merchantId);
 

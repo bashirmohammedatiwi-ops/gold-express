@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+import { ADMIN, shotAll } from "../helpers.ts";
+import { OWNER, openSection } from "./merchant.ts";
+
+test.use({ storageState: OWNER.session });
+
+test("إعلان الإدارة يصل تنبيهاته، ويقرؤه كله في مكانه", async ({ page }) => {
+  await page.goto("/");
+  await openSection(page, "التنبيهات");
+  const row = page.getByRole("button", { name: /الاستلام صباح الخميس/ });
+  await expect(row).toContainText("ومن يحتاج وقتاً آخر يطلب الاستلام من التطبيق.");
+  await shotAll(page, "portal-announcement");
+  await row.click();
+  // قُرئ، ولم يخرج من شاشته
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText("الاستلام صباح الخميس")).toBeVisible();
+  await expect(page).toHaveURL(/\/notices$/);
+});
+
+test("يوقف صاحب الحساب رسائلنا عن هاتفه من حسابه، ولا يرى ذلك وهي مطفأة", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const origin = (baseURL ?? "").replace("portal.", "");
+  const staff = await playwright.request.newContext({
+    ...{ baseURL: origin, storageState: ADMIN.session, extraHTTPHeaders: { origin } },
+  });
+  const turn = async (enabled: boolean) => {
+    const data = { branchId: null, enabled, isReady: enabled };
+    const answer = await staff.put("/api/modules/phone-messages/switch", { data });
+    expect(answer.ok()).toBe(true);
+  };
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: "قواعد طلباتك" })).toBeVisible();
+  await expect(page.getByText("إعلاناتنا على هاتفك")).toHaveCount(0);
+  await turn(true);
+  await page.reload();
+  await page.getByRole("button", { name: "أوقفها عن هاتفي" }).click();
+  await expect(page.getByText(/لا نرسل إليك رسائل/)).toBeVisible();
+  await page.getByText("إعلاناتنا على هاتفك").scrollIntoViewIfNeeded();
+  await shotAll(page, "portal-messages");
+  await page.getByRole("button", { name: "أعدها إلى هاتفي" }).click();
+  await expect(page.getByRole("button", { name: "أوقفها عن هاتفي" })).toBeVisible();
+  await turn(false);
+  await staff.dispose();
+});

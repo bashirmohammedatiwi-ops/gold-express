@@ -26,7 +26,7 @@ const DUES: Column<OwnDue>[] = [
   { label: "الأجرة (د.ع)", kind: "number", value: (d) => d.fee, total: true },
   { label: "الصافي لك (د.ع)", kind: "number", value: (d) => d.amount, total: true },
 ];
-const PLACED: Column<OwnDue>[] = [
+export const PLACED: Column<OwnDue>[] = [
   ...DUES,
   { label: "أين المال", value: (d) => DUE_PLACE_LABELS[d.place] },
 ];

@@ -50,6 +50,7 @@ const ITEM_OF: Record<AccountKind, PositionItem | readonly [PositionItem, Positi
   fee_revenue: "profit",
   commission_expense: "profit",
   carrier_expense: "profit",
+  partner_expense: "profit",
   operating_expense: "profit",
   compensation_expense: "profit",
   compensation_recovery: "profit",
