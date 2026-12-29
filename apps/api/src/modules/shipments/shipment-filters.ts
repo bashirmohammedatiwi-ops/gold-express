@@ -17,6 +17,7 @@ import {
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../../db/client.ts";
 import {
+  followUpCalls,
   merchantDues,
   shipmentEntries,
   shipmentEvents,
@@ -114,6 +115,7 @@ const isOrNone =
 function recorded(query: Filters): Condition[] {
   const { id, status, merchantId, storeId, recipientPhone } = shipments;
   const { failedBy, failedFrom, failedTo } = query;
+  const { calledBy, calledFrom, calledTo } = query;
   const entry = (one: SQL) =>
     sql`${id} in (select ${shipmentEntries.shipmentId} from ${shipmentEntries} where ${one})`;
   // ما سُلّم في الزيارة نفسها تسليم وحده، كما في أرقام المندوب والفرع
@@ -132,6 +134,12 @@ function recorded(query: Filters): Condition[] {
     failedBy || failedFrom || failedTo
       ? sql`${id} in (select ${shipmentEvents.shipmentId} from ${shipmentEvents}
           join ${shipments} one on one.id = ${shipmentEvents.shipmentId} where ${failed})`
+      : undefined,
+    calledBy || calledFrom || calledTo
+      ? sql`${id} in (select ${followUpCalls.shipmentId} from ${followUpCalls} where ${and(
+          given(calledBy, (actorId) => eq(followUpCalls.actorId, actorId)),
+          ...onDays(followUpCalls.at, calledFrom, calledTo),
+        )})`
       : undefined,
     given(
       query.sameAs,
@@ -212,6 +220,7 @@ const LAST_DAYS = [
   "endedTo",
   "outTo",
   "failedTo",
+  "calledTo",
 ] as const satisfies (keyof Filters)[];
 type Days = Partial<Pick<Filters, "createdFrom" | (typeof LAST_DAYS)[number]>>;
 /**

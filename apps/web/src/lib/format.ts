@@ -73,6 +73,13 @@ const duration = (hours: number): string =>
 const formatUnit = (value: number, unit: "minute" | "hour" | "day"): string =>
   new Intl.NumberFormat(LOCALE, { style: "unit", unit, unitDisplay: "long" }).format(value);
 
+/** مدة تُقرأ ولا تُحسب: دقائق حتى ساعتين، ثم «3.5 ساعة»، ثم أيام */
+export function formatSpan(minutes: number): string {
+  if (minutes < 120) return formatUnit(Math.round(minutes), "minute");
+  if (minutes < 48 * 60) return formatUnit(Math.round(minutes / 30) / 2, "hour");
+  return formatUnit(Math.round(minutes / 720) / 2, "day");
+}
+
 /** «باقي 19 ساعة» أو «متأخر 3 ساعات». past كلمة ما فات موعده */
 export function formatDeadline(iso: string, past = "متأخر"): string {
   const hours = (new Date(iso).getTime() - Date.now()) / 3_600_000;

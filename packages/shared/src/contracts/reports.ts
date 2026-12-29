@@ -227,6 +227,150 @@ export const merchantsReportSchema = z.object({
 export type MerchantsReport = z.infer<typeof merchantsReportSchema>;
 export type MerchantsRow = MerchantsReport["items"][number];
 
+export const COURIERS_BY = { courier: "المندوب", day: "اليوم" } as const;
+export type CouriersBy = keyof typeof COURIERS_BY;
+export const COURIERS_SORTS = {
+  delivered: "الأكثر تسليماً",
+  success: "الأقل نجاحاً",
+  failed: "الأكثر تعذّراً",
+  differences: "الأكثر فروقاً في النقد",
+} as const;
+export const couriersReportQuery = reportQuery.and(
+  z.object({
+    by: z.enum(Object.keys(COURIERS_BY) as [CouriersBy, ...CouriersBy[]]).default("courier"),
+    courierId: z.uuid().optional(),
+    sort: z.enum(Object.keys(COURIERS_SORTS) as [keyof typeof COURIERS_SORTS]).default("delivered"),
+    page,
+  }),
+);
+export type CouriersReportQuery = z.output<typeof couriersReportQuery>;
+/** الوسيط: نصفها أسرع منه. ومعه من كم شحنة حُسب، فلا يُحكم على أحد من ثلاث شحنات */
+const median = { value: z.number().nullable(), sample: count };
+const courierCounts = {
+  /** زيارات انتهت بتسليم، وزيارات لم تنجح */
+  delivered: count,
+  failed: count,
+  /** إقفالات نقده التي بقي فيها فرق بعد العدّ. null لمن لا يرى النقد */
+  differences: count.nullable(),
+};
+export const couriersReportSchema = z.object({
+  items: z.array(
+    z.object({
+      ...courierCounts,
+      key: z.string(),
+      name: z.string(),
+      /** فرعه */
+      note: z.string().nullable(),
+      /** أيام عمله. وحين يكون الصف يوماً: كم مندوباً عمل فيه */
+      worked: count,
+      /** ساعات من خروج الشحنة معه إلى تسليمها. null لأيام المكان كله، فهي لمندوب بعينه */
+      hours: z.object(median).nullable(),
+      /** ما سلّمه كل يوم. فارغة حين يكون الصف يوماً */
+      days: z.array(count),
+    }),
+  ),
+  total: z.object(courierCounts),
+  rows: count,
+});
+export type CouriersReport = z.infer<typeof couriersReportSchema>;
+export type CouriersRow = CouriersReport["items"][number];
+
+export const STAFF_SORTS = {
+  entered: "الأكثر إدخالاً",
+  calls: "الأكثر اتصالاً",
+  closed: "الأكثر تذاكر",
+  slowest: "الأبطأ في أول رد",
+} as const;
+export const staffReportQuery = reportQuery.and(
+  z.object({
+    sort: z.enum(Object.keys(STAFF_SORTS) as [keyof typeof STAFF_SORTS]).default("entered"),
+    page,
+  }),
+);
+export type StaffReportQuery = z.output<typeof staffReportQuery>;
+const staffCounts = {
+  /** شحنات أدخلها */
+  entered: count,
+  /** اتصالات متابعة، والشحنات التي كانت بشأنها */
+  calls: count,
+  called: count,
+  /** تذاكر دعم كانت بيده وانتهت */
+  closed: count,
+  /** دقائق من فتح التذكرة إلى أول رد كتبه هو */
+  firstAnswer: z.object(median),
+};
+export const staffReportSchema = z.object({
+  items: z.array(
+    z.object({ ...staffCounts, key: z.string(), name: z.string(), note: z.string().nullable() }),
+  ),
+  total: z.object(staffCounts),
+  rows: count,
+});
+export type StaffReport = z.infer<typeof staffReportSchema>;
+export type StaffRow = StaffReport["items"][number];
+
+export const CALLS_BY = {
+  day: "اليوم",
+  hour: "الساعة",
+  who: "الموظف",
+  result: "الجواب",
+  branch: "الفرع",
+} as const;
+export type CallsBy = keyof typeof CALLS_BY;
+export const callsReportQuery = reportQuery.and(
+  z.object({
+    by: z.enum(Object.keys(CALLS_BY) as [CallsBy, ...CallsBy[]]).default("day"),
+    page,
+  }),
+);
+export type CallsReportQuery = z.output<typeof callsReportQuery>;
+const callCounts = z.object({
+  calls: count,
+  /** تكلمنا مع أحد */
+  reached: count,
+  /** انتهت بموعد جديد، أو براجع */
+  dates: count,
+  returns: count,
+  shipments: count,
+});
+export type CallCounts = z.infer<typeof callCounts>;
+export const callsReportSchema = z.object({
+  /** الأيام والساعات بترتيبها، وغيرها الأكثر أولاً */
+  items: z.array(callCounts.extend({ key: z.string(), name: z.string() })),
+  total: callCounts,
+  rows: count,
+  /** تذاكر الدعم التي فُتحت في هذه الأيام */
+  tickets: z.object({ opened: count, answered: count, firstAnswer: z.object(median) }),
+});
+export type CallsReport = z.infer<typeof callsReportSchema>;
+export type CallsRow = CallsReport["items"][number];
+
+export const pickupsReportQuery = reportQuery.and(z.object({ page }));
+export type PickupsReportQuery = z.output<typeof pickupsReportQuery>;
+const pickupCounts = z.object({
+  /** المطلوبة في هذه الأيام، وما استُلم منها، وما استُلم قبل موعده */
+  asked: count,
+  done: count,
+  onTime: count,
+  /** ذهب إلى التاجر ولم يستلم */
+  missed: count,
+});
+export type PickupCounts = z.infer<typeof pickupCounts>;
+export const pickupsReportSchema = z.object({
+  items: z.array(
+    pickupCounts.extend({
+      /** null: لم تُسند إلى أحد */
+      key: z.string().nullable(),
+      name: z.string(),
+      note: z.string().nullable(),
+    }),
+  ),
+  total: pickupCounts,
+  rows: count,
+});
+export type PickupsReport = z.infer<typeof pickupsReportSchema>;
+export type PickupsRow = PickupsReport["items"][number];
+
 export const repeatedReportQuery = reportQuery.and(z.object({ page }));
 export type RepeatedReportQuery = z.output<typeof repeatedReportQuery>;
 export const repeatedReportSchema = z.object({

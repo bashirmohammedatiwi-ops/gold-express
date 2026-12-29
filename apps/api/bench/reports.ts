@@ -1,5 +1,5 @@
 /** كل تقرير للشركة كلها ولإقليم ولفرع، في شهر كامل. الهدف ثانية: يُفتح ولا يُنتظر */
-import { ENTERED_BY, OUTCOMES_BY, SILENCES, STUCK_BY } from "@dahab/shared";
+import { CALLS_BY, ENTERED_BY, OUTCOMES_BY, SILENCES, STUCK_BY } from "@dahab/shared";
 import { closeAll, measure, results, signIn } from "./harness.ts";
 
 const REPORT = 1000;
@@ -23,6 +23,13 @@ const urls: Record<string, string> = {
   ),
   ...Object.fromEntries(Object.keys(STUCK_BY).map((by) => [`stuck by ${by}`, `stuck?by=${by}`])),
   repeated: `repeated?${MONTH}`,
+  couriers: `couriers?${MONTH}`,
+  "couriers by day": `couriers?${MONTH}&by=day`,
+  pickups: `pickups?${MONTH}`,
+  staff: `staff?${MONTH}`,
+  ...Object.fromEntries(
+    Object.keys(CALLS_BY).map((by) => [`calls by ${by}`, `calls?${MONTH}&by=${by}`]),
+  ),
   ...Object.fromEntries(
     Object.keys(SILENCES).map((silence) => [
       `merchants ${silence}`,
@@ -37,6 +44,7 @@ const urls: Record<string, string> = {
 for (const [who, where] of Object.entries(WHO)) {
   const cookie = await signIn(where);
   for (const [name, url] of Object.entries(urls)) {
+    if (!name.startsWith(process.env.BENCH_ONLY ?? "")) continue;
     await measure(`${who}: ${name}`, REPORT, cookie, [`/api/reports/${url}`]);
   }
 }

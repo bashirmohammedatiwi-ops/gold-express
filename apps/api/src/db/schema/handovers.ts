@@ -144,6 +144,7 @@ export const pickups = pgTable(
     }),
     unique("pickups_request").on(t.requestId),
     index("pickups_branch_idx").on(t.branchId, t.id),
+    index("pickups_day_idx").on(t.day, t.branchId),
     index("pickups_open_idx").on(t.branchId, t.dueAt).where(sql`${t.endedAt} is null`),
     index("pickups_courier_idx").on(t.courierId).where(sql`${t.endedAt} is null`),
     /** طلب واحد مفتوح لكل مكان */

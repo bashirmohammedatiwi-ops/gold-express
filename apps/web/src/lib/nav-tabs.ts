@@ -14,16 +14,20 @@ import {
   CirclePause,
   Copy,
   FolderDown,
+  Gauge,
   History,
   Hourglass,
   type LucideIcon,
   MapPin,
   PackageCheck,
+  PackageOpen,
   PackagePlus,
+  PhoneCall,
   ShieldCheck,
   Table2,
   TicketPercent,
   ToggleRight,
+  UserRoundCheck,
 } from "lucide-react";
 
 /** شاشات القسم الواحد. file اسم ملف التنزيل حيث تضعه شاشة القسم لا الشاشة نفسها */
@@ -187,6 +191,10 @@ const REPORT_ICONS: Record<ReportName, LucideIcon> = {
   outcomes: PackageCheck,
   entered: PackagePlus,
   repeated: Copy,
+  couriers: Gauge,
+  pickups: PackageOpen,
+  staff: UserRoundCheck,
+  calls: PhoneCall,
   merchants: CirclePause,
 };
 /** كل تقرير باسمه وصلاحيته من REPORTS في المشترك، وبترتيب الأسئلة */

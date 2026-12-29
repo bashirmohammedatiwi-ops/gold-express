@@ -40,7 +40,7 @@ export function SideMenu() {
               isOpen={section === open}
               waiting={counts[section.href] ?? 0}
             />
-            {section === open && section.screens.length > 1 && (
+            {section === open && !section.isLong && section.screens.length > 1 && (
               <Screens section={section} open={screen} />
             )}
           </div>

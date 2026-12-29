@@ -67,6 +67,10 @@ export type CallResult = keyof typeof CALL_RESULTS;
 export const CALL_RESULT_CODES = Object.keys(CALL_RESULTS) as [CallResult, ...CallResult[]];
 export const callResult = (code: CallResult): CallResultRule => CALL_RESULTS[code];
 
+/** تكلمنا مع أحد. ما لم يُرد عليه، أو كان رقمه خطأ، اتصال بلا جواب */
+export const isReached = (code: CallResult): boolean =>
+  callResult(code).next !== "again" && code !== "wrong_number";
+
 /** الرفض وحده يحتاج تفصيلاً، فيُسأل عنه بعد اختياره */
 export const REFUSALS = ["refused_on_arrival", "never_ordered", "our_fault"] as const;
 export const isRefusal = (code: CallResult): boolean =>

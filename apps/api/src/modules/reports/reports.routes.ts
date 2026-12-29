@@ -1,16 +1,24 @@
 /** التقارير. كل واحد قراءة وملف، ومن يفتحه مكتوب في REPORTS */
 import {
+  callsReportQuery,
+  callsReportSchema,
+  couriersReportQuery,
+  couriersReportSchema,
   enteredReportQuery,
   enteredReportSchema,
   merchantsReportQuery,
   merchantsReportSchema,
   outcomesReportQuery,
   outcomesReportSchema,
+  pickupsReportQuery,
+  pickupsReportSchema,
   REPORTS,
   type ReportName,
   repeatedReportQuery,
   repeatedReportSchema,
   reportQuery,
+  staffReportQuery,
+  staffReportSchema,
   stagesReportSchema,
   stuckReportQuery,
   stuckReportSchema,
@@ -18,12 +26,16 @@ import {
 import type { z } from "zod";
 import { actorOf, allow } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
+import { callsReport } from "./calls.ts";
+import { couriersReport } from "./couriers.ts";
 import { enteredReport } from "./entered.ts";
 import { merchantsReport } from "./merchants.ts";
 import { outcomesReport } from "./outcomes.ts";
 import { peopleExports } from "./people.exports.ts";
+import { pickupsReport } from "./pickups.ts";
 import { repeatedReport } from "./repeated.ts";
 import { reportExports } from "./reports.exports.ts";
+import { staffReport } from "./staff.ts";
 import { stagesReport } from "./stages.ts";
 import { stuckReport } from "./stuck.ts";
 
@@ -71,6 +83,26 @@ export const reportsModule: Module = {
       "/api/reports/merchants",
       report("merchants", merchantsReportQuery, merchantsReportSchema),
       async (request) => merchantsReport(db, actorOf(request), request.query),
+    );
+    app.get(
+      "/api/reports/couriers",
+      report("couriers", couriersReportQuery, couriersReportSchema),
+      async (request) => couriersReport(db, actorOf(request), request.query),
+    );
+    app.get(
+      "/api/reports/pickups",
+      report("pickups", pickupsReportQuery, pickupsReportSchema),
+      async (request) => pickupsReport(db, actorOf(request), request.query),
+    );
+    app.get(
+      "/api/reports/staff",
+      report("staff", staffReportQuery, staffReportSchema),
+      async (request) => staffReport(db, actorOf(request), request.query),
+    );
+    app.get(
+      "/api/reports/calls",
+      report("calls", callsReportQuery, callsReportSchema),
+      async (request) => callsReport(db, actorOf(request), request.query),
     );
   },
 };

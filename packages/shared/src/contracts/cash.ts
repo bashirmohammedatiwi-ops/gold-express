@@ -1,7 +1,7 @@
 /** إقفال نقد المندوب: العدّ أولاً، ثم يظهر المطلوب والفرق */
 import { z } from "zod";
 import { NOTES } from "../notes.ts";
-import { id, idText, optionalText } from "./fields.ts";
+import { dayText, id, idText, optionalText } from "./fields.ts";
 
 /** المال المطلوب لا يظهر قبل تثبيت العدّ، فلا يكتب أحد الرقم الذي يتوقعه النظام */
 export const CLOSING_ANSWERS = ["agreed", "recount"] as const;
@@ -107,6 +107,10 @@ export const closingWitnessBody = z.object({ note: optionalText(400) });
 export const closingListQuery = z.object({
   branchId: idText.optional(),
   courierId: z.uuid().optional(),
+  /** ما بقي فيه فرق بعد العدّ وحده. لتقرير المندوبين */
+  differs: z.stringbool().optional(),
+  closedFrom: dayText.optional(),
+  closedTo: dayText.optional(),
   cursor: idText.optional(),
 });
 export const closingRowSchema = z.object({

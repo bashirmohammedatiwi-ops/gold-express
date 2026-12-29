@@ -76,6 +76,16 @@ const STAGES: Column<StagesRow>[] = [
   { label: STATUS_LABELS.returned, kind: "number", value: (r) => r.returned, total: true },
 ];
 
+/** عمود لكل يوم في Excel وحده، فالورقة المطبوعة لا تتسع لشهر */
+export const dayColumns = <Row extends { days: number[] }>(
+  from: string,
+  length: number,
+): Column<Row>[] =>
+  Array.from({ length }, (_, day) => ({
+    ...{ label: addDays(from, day), kind: "number", total: true, excelOnly: true },
+    value: (r) => r.days[day] ?? 0,
+  }));
+
 /** كل صفوف التقرير في الملف، لا صفحة الشاشة وحدها */
 export const EVERY_ROW = 1_000_000;
 
@@ -105,13 +115,7 @@ const enteredColumns = ({ by, from }: EnteredReportQuery, days = 0): Column<Ente
     }),
   ),
   { label: "لم تدخل المخزن", kind: "number", value: (r) => r.notStored, total: true },
-  ...Array.from(
-    { length: days },
-    (_, day): Column<EnteredRow> => ({
-      ...{ label: addDays(from, day), kind: "number", total: true, excelOnly: true },
-      value: (r) => r.days[day] ?? 0,
-    }),
-  ),
+  ...dayColumns<EnteredRow>(from, days),
 ];
 
 const stuckColumns = (by: StuckBy): Column<StuckRow>[] => [

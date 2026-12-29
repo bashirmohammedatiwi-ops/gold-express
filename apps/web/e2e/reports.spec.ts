@@ -23,7 +23,7 @@ test.describe("الإدارة", () => {
     const count = await number.textContent();
     await number.click();
     await expect(page).toHaveURL(/\/shipments\?atBranchId=\d+&status=/);
-    await expect(page.getByRole("status")).toContainText(count ?? "");
+    await expect(page.getByRole("status").filter({ hasText: count ?? "" })).toBeVisible();
   });
 
   test("الأيام والمكان في الرابط، وسطر العدّ يتغير معها", async ({ page }) => {
@@ -46,7 +46,7 @@ test.describe("الإدارة", () => {
     const count = (await day.getAttribute("aria-label"))?.split(": ")[1];
     await day.click();
     await expect(page).toHaveURL(/createdFrom=20.*createdTo=20/);
-    await expect(page.getByRole("status")).toContainText(count ?? "");
+    await expect(page.getByRole("status").filter({ hasText: count ?? "" })).toBeVisible();
   });
 
   test("التقسيم والصفحة في الرابط، وتغيير السؤال يعيد إلى أول صفحة", async ({ page }) => {

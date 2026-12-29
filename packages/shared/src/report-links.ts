@@ -3,6 +3,7 @@
  * والاختبار يقارن بها كل رقم بعدد قائمته.
  */
 import {
+  type CouriersBy,
   type EnteredBy,
   type MerchantsRow,
   type OutcomesBy,
@@ -22,7 +23,10 @@ interface Days {
   from: string;
   to: string;
 }
-const daysOn = (basis: DateBasis, { from, to }: Days): FilterValues => ({
+const daysOn = (
+  basis: DateBasis | "delivered" | "failed" | "called",
+  { from, to }: Days,
+): FilterValues => ({
   [`${basis}From`]: from,
   [`${basis}To`]: to,
 });
@@ -113,6 +117,39 @@ export const beforeSilenceList = ({ id, lastDay }: MerchantsRow): FilterValues =
         createdFrom: addDays(lastDay, 1 - SILENT_DAYS.month),
         createdTo: lastDay,
       };
+
+/** المندوب، أو أيامه، أو يوم في المكان كله. من فشل مرتين زيارتان عنده وشحنة واحدة في القائمة */
+export const courierList = (
+  query: Days & PlaceText & { by: CouriersBy; courierId?: string | undefined },
+  { key, result }: { key?: string; result: "delivered" | "failed" },
+): FilterValues => {
+  const days = query.by === "day" && key ? { from: key, to: key } : query;
+  const courierId = query.by === "courier" && key ? key : query.courierId;
+  const where = written({ regionId: query.regionId, atBranchId: query.branchId });
+  return result === "delivered"
+    ? {
+        ...where,
+        ...written({ lastCourierId: courierId }),
+        ...daysOn("delivered", days),
+      }
+    : { ...touching(query), ...written({ failedBy: courierId }), ...daysOn("failed", days) };
+};
+
+/** ما اتصل بشأنه الموظف، أو ما اتُصل بشأنه في هذه الأيام */
+export const calledList = (
+  query: Days & PlaceText,
+  { day, who }: { day?: string | undefined; who?: string | undefined },
+): FilterValues => ({
+  ...touching(query),
+  ...written({ calledBy: who }),
+  ...daysOn("called", day ? { from: day, to: day } : query),
+});
+
+/** إقفالات نقده التي بقي فيها فرق، لقائمة استلام النقد لا الشحنات */
+export const differencesList = ({ from, to, branchId }: Days & PlaceText, courierId: string) => ({
+  ...written({ branchId, courierId }),
+  ...{ differs: "true", closedFrom: from, closedTo: to },
+});
 
 export const repeatedList = (query: Days & PlaceText, number: string): FilterValues => ({
   ...daysOn("created", query),

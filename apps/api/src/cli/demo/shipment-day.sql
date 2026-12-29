@@ -19,6 +19,13 @@ create temp table demo_senders on commit drop as
   join (select branch_id as id, count(*) as areas_here from demo_areas group by 1) b
     on b.id = coalesce(s.branch_id, m.branch_id)
   where m.is_active;
+-- تاجر توقف عن الإرسال قبل أيام، وما كان سيرسله أرسله غيره. يظهر في «التجار المتوقفون»
+update demo_senders d set merchant_id = o.merchant_id, merchant_name = o.merchant_name,
+  price_list_id = o.price_list_id, allow_open = o.allow_open, store_id = o.store_id,
+  store_name = o.store_name, branch_id = o.branch_id, areas_here = o.areas_here
+from demo_senders o
+where o.n = 0 and :day::date > (now() at time zone 'Asia/Baghdad')::date - 7
+  and d.merchant_id = (select max(merchant_id) from demo_senders);
 create index on demo_areas (branch_id, n_in_branch);
 create index on demo_areas (n);
 analyze demo_people;

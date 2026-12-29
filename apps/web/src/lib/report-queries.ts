@@ -1,9 +1,13 @@
 /** قراءات التقارير. لا تتجدد وحدها: من يقارن رقمين لا يتغيران تحت عينه */
 import type {
+  CallsReport,
+  CouriersReport,
   EnteredReport,
   MerchantsReport,
   OutcomesReport,
+  PickupsReport,
   RepeatedReport,
+  StaffReport,
   StagesReport,
   StuckReport,
 } from "@dahab/shared";
@@ -27,3 +31,11 @@ export const repeatedReportQuery = (filters: Record<string, string>) =>
   reportQuery<RepeatedReport>("repeated", filters);
 export const merchantsReportQuery = (filters: Record<string, string>) =>
   reportQuery<MerchantsReport>("merchants", filters);
+export const couriersReportQuery = (filters: Record<string, string>) =>
+  reportQuery<CouriersReport>("couriers", filters);
+export const pickupsReportQuery = (filters: Record<string, string>) =>
+  reportQuery<PickupsReport>("pickups", filters);
+export const staffReportQuery = (filters: Record<string, string>) =>
+  reportQuery<StaffReport>("staff", filters);
+export const callsReportQuery = (filters: Record<string, string>) =>
+  reportQuery<CallsReport>("calls", filters);

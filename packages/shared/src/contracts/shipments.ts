@@ -280,6 +280,10 @@ export const shipmentListQuery = z.object({
   failedBy: z.uuid().optional(),
   failedFrom: dayText.optional(),
   failedTo: dayText.optional(),
+  /** اتصل بشأنها هذا الموظف في هذه الأيام */
+  calledBy: z.uuid().optional(),
+  calledFrom: dayText.optional(),
+  calledTo: dayText.optional(),
   source: z.enum(ENTRY_SOURCES).optional(),
   /** موظفنا الذي أدخلها، أو ما لم يدخله موظف عندنا */
   enteredBy: z.uuid().or(z.literal(NO_ONE)).optional(),

@@ -18,6 +18,14 @@ export const todayProgress = (day: { outForDelivery: number; deliveredOfOut: num
 export const attemptSuccess = (period: { delivered: number; failed: number }) =>
   share(period.delivered, period.delivered + period.failed);
 
+/** الاتصالات التي تكلمنا فيها مع أحد ÷ كلها */
+export const reachedShare = (calls: { reached: number; calls: number }) =>
+  share(calls.reached, calls.calls);
+
+/** الاستلام من التجار قبل نهاية موعده ÷ كل ما استُلم */
+export const onTimeShare = (pickups: { onTime: number; done: number }) =>
+  share(pickups.onTime, pickups.done);
+
 /**
  * ما أخذه الزبون كله أو جزءاً منه ÷ ما انتهى أمره بتسليم أو رجوع. ما لم ينته بعد لا يُحسب مع
  * أحد، فلا تنقص النسبة لأن الشحنات جديدة. لأي مجموعة شحنات: تاجر، أو محافظة، أو شهر

@@ -4,6 +4,7 @@ import {
   ENTRY_SOURCES,
   GOVERNORATE_CODES,
   HOLDER_TYPES,
+  PICKUP_MISS_CODES,
   STATUSES,
 } from "@dahab/shared";
 import { sql } from "drizzle-orm";
@@ -19,6 +20,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { instant } from "./columns.ts";
+import { pickups } from "./handovers.ts";
 import { merchants } from "./merchants.ts";
 import { branches } from "./organization.ts";
 import { shipments } from "./shipments.ts";
@@ -85,6 +87,29 @@ export const courierVisits = pgTable(
     primaryKey({ columns: [t.day, t.courierId, t.branchId] }),
     index("courier_visits_courier_idx").on(t.courierId, t.day),
   ],
+);
+
+/**
+ * وصل المندوب إلى التاجر ولم يستلم. الطلب نفسه يعود إلى الفرع ويُسند إلى غيره، فلا يبقى فيه من
+ * ذهب إليه. تكتبه القاعدة عند كل زيارة كهذه (ملف الهجرة).
+ */
+export const pickupMisses = pgTable(
+  "pickup_misses",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    pickupId: integer("pickup_id")
+      .notNull()
+      .references(() => pickups.id),
+    courierId: uuid("courier_id")
+      .notNull()
+      .references(() => users.id),
+    branchId: integer("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    reason: text("reason", { enum: PICKUP_MISS_CODES }).notNull(),
+    at: instant("at").notNull(),
+  },
+  (t) => [index("pickup_misses_at_idx").on(t.at, t.branchId)],
 );
 
 /**

@@ -75,7 +75,7 @@ export function useNameOf(filters: FilterValues, first?: ShipmentSummary) {
   const regions = useQuery(regionsQuery).data;
   const couriers = useBranchCouriers();
   // من أدخلها أو لم يقدر على تسليمها ليس مكتوباً في الشحنة، فيُسأل عن اسمه
-  const staffId = filters.enteredBy || filters.failedBy;
+  const staffId = filters.enteredBy || filters.failedBy || filters.calledBy;
   const canAsk = can(useMe(), "users.read") && Boolean(staffId) && staffId !== NO_ONE;
   const staff = useQuery({ ...staffNameQuery(staffId ?? ""), enabled: canAsk }).data;
   return (thing: NamedThing, id: string): string | undefined => {

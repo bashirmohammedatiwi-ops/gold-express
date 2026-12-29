@@ -13,10 +13,10 @@ import { and, eq, type SQL, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
 import { entryFacts, shipmentFacts } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { branchIdsOfRegion, inBranches } from "../../lib/scope.ts";
 import { sumFields } from "../dashboard/figures.ts";
 import { onDays } from "../shipments/shipment-filters.ts";
 import { NAMES, namesFrom } from "./report-names.ts";
+import { inPlace } from "./report-places.ts";
 
 const DAY = sql`(${entryFacts.at} at time zone 'Asia/Baghdad')::date`;
 const KEYS: Record<EnteredBy, SQL> = {
@@ -75,14 +75,9 @@ const pick = (row: Group | undefined): EnteredCounts =>
 const daysBetween = (from: string, to: string): string[] =>
   Array.from({ length: REPORT_DAYS }, (_, n) => addDays(from, n)).filter((day) => day <= to);
 
-const wanted = (
-  actor: Actor,
-  { from, to, regionId, branchId, merchantId, enteredBy }: EnteredReportQuery,
-) =>
+const wanted = (actor: Actor, { from, to, merchantId, enteredBy, ...place }: EnteredReportQuery) =>
   and(
-    inBranches(actor, entryFacts.branchId),
-    regionId ? sql`${entryFacts.branchId} in ${branchIdsOfRegion(regionId)}` : undefined,
-    branchId ? eq(entryFacts.branchId, branchId) : undefined,
+    inPlace(actor, entryFacts.branchId, place),
     merchantId ? eq(entryFacts.merchantId, merchantId) : undefined,
     enteredBy ? eq(entryFacts.userId, enteredBy) : undefined,
     ...onDays(entryFacts.at, from, to),

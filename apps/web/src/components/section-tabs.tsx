@@ -11,7 +11,7 @@ const showInStrip = (link: HTMLAnchorElement | null) =>
 /** شاشات القسم المفتوح، على الهاتف وحين تُطوى القائمة. في القائمة المفتوحة مكانها تحت قسمها */
 export function SectionTabs() {
   const { pathname, section } = useOpenSection(useSections());
-  const screens = section?.screens ?? [];
+  const screens = section?.isLong ? [] : (section?.screens ?? []);
   // تفاصيل سطر واحد فيها رجوع، لا شريط
   if (screens.length < 2 || !screens.some(({ href }) => href === pathname)) return null;
   return (

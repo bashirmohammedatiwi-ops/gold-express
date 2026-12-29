@@ -3,7 +3,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Pages, Table, textLink } from "@/components/ui";
-import { formatNumber, formatShare } from "@/lib/format";
+import { formatNumber, formatShare, formatSpan } from "@/lib/format";
 
 /** رقم يفتح ما يعدّه. الصفر لا قائمة وراءه */
 export function Count({
@@ -30,15 +30,32 @@ export function Count({
 export const ShareBar = ({ value }: { value: number | null }) => (
   <span className="inline-grid min-w-20 gap-1 tabular-nums">
     {formatShare(value)}
-    <span aria-hidden className="h-1 rounded-pill bg-sand">
-      <span
-        className="block h-full rounded-pill bg-brand"
-        style={{ width: `${(value ?? 0) * 100}%` }}
-      />
-    </span>
+    {value !== null && (
+      <span aria-hidden className="h-1 rounded-pill bg-sand">
+        <span className="block h-full rounded-pill bg-brand" style={{ width: `${value * 100}%` }} />
+      </span>
+    )}
   </span>
 );
 
+/** الوسيط ومن كم حُسب: ثلاث شحنات لا تقول شيئاً عن أحد */
+export function Median({
+  value,
+  sample,
+  unit,
+}: {
+  value: number | null;
+  sample: number;
+  unit: "hour" | "minute";
+}) {
+  if (value === null) return <span className="text-muted">—</span>;
+  return (
+    <span className="tabular-nums">
+      {formatSpan(unit === "hour" ? value * 60 : value)}
+      <span className="block text-xs text-muted">من {formatNumber(sample)}</span>
+    </span>
+  );
+}
 export interface ReportColumn<Row> {
   label: string;
   cell: (row: Row) => ReactNode;

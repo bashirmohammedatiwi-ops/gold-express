@@ -153,6 +153,9 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
   failedBy: thing("لم يسلّمها المندوب", "staff", (name) => `لم يقدر ${name} على تسليمها`),
   failedFrom: day("تعذّر تسليمها من", (text) => `تعذّر تسليمها من ${text}`),
   failedTo: day("تعذّر تسليمها إلى", (text) => `تعذّر تسليمها حتى ${text}`),
+  calledBy: thing("اتصل بشأنها", "staff", (name) => `اتصل بشأنها ${name}`),
+  calledFrom: day("الاتصال من", (text) => `فيها اتصال من ${text}`),
+  calledTo: day("الاتصال إلى", (text) => `فيها اتصال حتى ${text}`),
   source: {
     label: "من أين دخلت",
     text: from(ENTRY_SOURCE_LABELS),
@@ -182,6 +185,7 @@ const RANGES = [
   ["endedFrom", "endedTo", "سُلّمت أو رجعت"],
   ["outFrom", "outTo", "خرجت للتوصيل"],
   ["failedFrom", "failedTo", "تعذّر تسليمها"],
+  ["calledFrom", "calledTo", "فيها اتصال"],
 ] as const;
 
 /** «اليوم»، «آخر 7 أيام»، أو «من 1 كانون الثاني 2026 إلى 5 كانون الثاني 2026» */

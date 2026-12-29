@@ -1,11 +1,12 @@
 /** المكان الذي يُعدّ فيه التقرير: نطاق من يسأل، ثم ما اختاره داخله */
 import type { Branch, ReportPlace } from "@dahab/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../../db/client.ts";
 import { branches } from "../../db/schema/index.ts";
 import { type Filter, named } from "../../exports/filters.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { branchesInScope } from "../../lib/scope.ts";
+import { branchesInScope, branchIdsOfRegion, inBranches } from "../../lib/scope.ts";
 import { selectBranches } from "../organization/branches.service.ts";
 
 export const branchesOf = (
@@ -20,6 +21,18 @@ export const branchesOf = (
       regionId ? eq(branches.regionId, regionId) : undefined,
       branchId ? eq(branches.id, branchId) : undefined,
     ),
+  );
+
+/** ما كان في فرع واحد من هذا المكان، داخل نطاق السائل. لأي جدول فيه عمود فرع */
+export const inPlace = (
+  actor: Actor,
+  branch: PgColumn,
+  { regionId, branchId }: ReportPlace,
+): SQL | undefined =>
+  and(
+    inBranches(actor, branch),
+    regionId ? sql`${branch} in ${branchIdsOfRegion(regionId)}` : undefined,
+    branchId ? eq(branch, branchId) : undefined,
   );
 
 /** المكان كما يُكتب في رأس الملف */
