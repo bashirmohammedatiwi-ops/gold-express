@@ -10,6 +10,7 @@ import { useSave } from "@/lib/queries";
 import { own } from "../api";
 import { IMAGES, OWN_PHOTOS } from "../photos/photo-picker";
 import { shrinkPhoto } from "../photos/shrink";
+import { changeableIn } from "./changes";
 import { MoneyLines, MoneyWarning } from "./money-lines";
 import { asIs, type Say } from "./where";
 
@@ -37,32 +38,20 @@ export function OrderMoney({ order, say = asIs }: { order: OwnShipment; say?: Sa
 }
 
 export function OrderFacts({ order, say = asIs }: { order: OwnShipment; say?: Say }) {
+  // ما يظهر فوقها مع زر تغييره لا يُكتب هنا مرة ثانية
+  const isAbove = changeableIn(order).length > 0;
+  const place = [GOVERNORATES[order.governorate], order.areaName];
   return (
     <Panel>
-      <PanelTitle>الزبون والطرد</PanelTitle>
+      <PanelTitle>{isAbove ? "بقية بياناته" : "الزبون والطرد"}</PanelTitle>
       <Facts
         items={[
-          [
-            "هاتف الزبون",
-            <a key="phone" href={`tel:${order.recipientPhone}`} className="text-link">
-              <bdi>{order.recipientPhone}</bdi>
-            </a>,
-          ],
-          ...(order.recipientPhone2
-            ? ([["هاتف ثانٍ", <bdi key="phone2">{order.recipientPhone2}</bdi>]] as [
-                string,
-                React.ReactNode,
-              ][])
-            : []),
-          [
-            "العنوان",
-            [GOVERNORATES[order.governorate], order.areaName, order.address]
-              .filter(Boolean)
-              .join("، "),
-          ],
+          ...(isAbove
+            ? ([["المنطقة", place.filter(Boolean).join("، ")]] as [string, string][])
+            : reached(order, place)),
           ["ما في الطرد", order.description],
           ["عدد القطع", formatNumber(order.pieces)],
-          ["ملاحظة للمندوب", order.notes],
+          ...(isAbove ? [] : ([["ملاحظة للمندوب", order.notes]] as [string, string | null][])),
           ["فتح الطرد قبل الدفع", order.allowOpen ? "مسموح" : "غير مسموح"],
           ...(order.declaredValue === null
             ? []
@@ -79,6 +68,25 @@ export function OrderFacts({ order, say = asIs }: { order: OwnShipment; say?: Sa
       <ParcelPhotos order={order} />
     </Panel>
   );
+}
+
+/** كيف نصل إلى زبونه */
+function reached(order: OwnShipment, place: (string | null)[]): [string, React.ReactNode][] {
+  return [
+    [
+      "هاتف الزبون",
+      <a key="phone" href={`tel:${order.recipientPhone}`} className="text-link">
+        <bdi>{order.recipientPhone}</bdi>
+      </a>,
+    ],
+    ...(order.recipientPhone2
+      ? ([["هاتف ثانٍ", <bdi key="phone2">{order.recipientPhone2}</bdi>]] as [
+          string,
+          React.ReactNode,
+        ][])
+      : []),
+    ["العنوان", [...place, order.address].filter(Boolean).join("، ")],
+  ];
 }
 
 /** كيف خرج الطرد من عنده، فإذا قيل إنه وصل تالفاً عرفنا أين */

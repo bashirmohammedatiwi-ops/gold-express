@@ -21,13 +21,20 @@ import { formObject } from "@/lib/form";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { mergePreviewQuery, useMe, useSave } from "@/lib/queries";
 import { MerchantPicker } from "./merchant-picker";
+import { PartnerDialog } from "./partner-dialog";
+import { useMayMakePartner } from "./partner-panel";
 
-/** ما ضُم إليه، ومنه يُضم غيره. الضم يبدّل من يستلم المال، فهو للإدارة العامة وحدها */
+/**
+ * آخر ما في الملف: ما ضُم إليه، وفعلان نادران للإدارة العامة وحدها. الضم يبدّل من يستلم المال،
+ * والشريك يعمل نظامه باسم غيره.
+ */
 export function MergePanel({ merchant }: { merchant: MerchantFile }) {
   const me = useMe();
   const merges = me.scope === "company" && can(me, "merchants.write") && merchant.isActive;
   const [merging, setMerging] = useState(false);
-  if (!merges && merchant.merged.length === 0) return null;
+  const partners = useMayMakePartner(merchant);
+  const [pairing, setPairing] = useState(false);
+  if (!merges && !partners && merchant.merged.length === 0) return null;
   return (
     <Panel>
       <Rows>
@@ -54,7 +61,21 @@ export function MergePanel({ merchant }: { merchant: MerchantFile }) {
             }
           />
         )}
+        {partners && (
+          <Row
+            title="منصة فيها تجار كثيرون؟"
+            detail="اجعل حسابها شريكاً، فيفتح نظامها حسابات تجارها ويرسل شحناتهم بمفتاح واحد"
+            aside={
+              <Button variant="secondary" onClick={() => setPairing(true)}>
+                اجعله شريكاً
+              </Button>
+            }
+          />
+        )}
       </Rows>
+      {pairing && (
+        <PartnerDialog merchant={merchant} partner={null} onClose={() => setPairing(false)} />
+      )}
       {merging && <MergeDialog into={merchant} onClose={() => setMerging(false)} />}
     </Panel>
   );

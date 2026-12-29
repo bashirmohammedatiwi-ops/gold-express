@@ -1,4 +1,9 @@
-import type { OwnMerchantList, OwnMoney, OwnShipmentList } from "@dahab/shared";
+import {
+  formatMoney,
+  type OwnMerchantList,
+  type OwnMoney,
+  type OwnShipmentList,
+} from "@dahab/shared";
 import { expect, test } from "@playwright/test";
 import { shotAll } from "../helpers.ts";
 import { codeAfter, firstTime, openSection, own, PARTNER } from "./merchant.ts";
@@ -124,4 +129,9 @@ test("كشف الشريك: ما وصل لتجاره وعمولته معاً، و
   await expect(page).toHaveURL(/\/partner\?q=\d+/);
   await page.getByRole("link", { name: /مفروشات الرافدين|عطور الياسمين/ }).click();
   await expect(page.locator("tbody tr")).toHaveCount(1);
+  // الرئيسية تقول ما طلبه وأين وصل، لا «جاهز لك: 0» كأن ماله ضاع
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "المال الذي طلبته" })).toBeVisible();
+  await expect(page.getByText(formatMoney(available), { exact: true })).toBeVisible();
+  await expect(page.getByText("يراجعه الفرع الآن.")).toBeVisible();
 });

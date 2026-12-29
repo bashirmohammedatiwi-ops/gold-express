@@ -2,6 +2,7 @@
 
 import { inOrderWords, OWN_DUE_LABELS, type OwnDue } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { CircleHelp } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { Button, ListState, LoadMore, Panel, PanelTitle, Table, textLink } from "@/components/ui";
@@ -43,7 +44,14 @@ export function DueRows({
             "يدفع الزبون",
             "أجرة التوصيل",
             of ? "الصافي له" : "الصافي لك",
-            ...(asks ? [""] : []),
+            // اسمه عنصر لا نص، فيبقى زره في الهاتف بجانب مبلغه ولا يأخذ سطراً
+            ...(asks
+              ? [
+                  <span key="ask" className="sr-only">
+                    اسأل عنه
+                  </span>,
+                ]
+              : []),
           ]}
         >
           {dues.map((due) => (
@@ -63,7 +71,7 @@ export function DueRows({
                 <bdi>{formatNumber(due.amount)}</bdi>
               </td>
               {asks && (
-                <td>
+                <td data-beside className="-me-2.5">
                   {due.kind !== "opening" &&
                     due.kind !== "partner_commission" &&
                     due.merchantName === null && (
@@ -71,8 +79,10 @@ export function DueRows({
                         variant="quiet"
                         aria-label={`مبلغ طلب ${due.recipientName ?? due.number} غير صحيح`}
                         onClick={() => setAsking(due)}
+                        className="max-md:px-2.5"
                       >
-                        غير صحيح؟
+                        <CircleHelp aria-hidden className="size-5 md:hidden" />
+                        <span className="max-md:hidden">غير صحيح؟</span>
                       </Button>
                     )}
                 </td>

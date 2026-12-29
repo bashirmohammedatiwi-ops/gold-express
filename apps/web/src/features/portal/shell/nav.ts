@@ -34,6 +34,8 @@ export interface PortalSection {
 /** يومه بترتيبه: يجهّز، يسلّم المندوب، يتابع، ثم يقبض */
 const DAY: readonly PortalSection[] = [
   { href: "/", label: "الرئيسية", icon: House },
+  // للشريك تجاره قبل طلباته هو، فمنهم يعيش
+  { href: "/partner", label: "التجار", icon: Handshake, partnerOnly: true },
   { href: "/orders", label: "الطلبات", icon: Package, needsAny: ["shipments.read"] },
   { href: "/handover", label: "للمندوب", icon: Truck, needsAny: ["shipments.handover"] },
   { href: "/money", label: "المال", icon: Wallet, needsAny: ["money.use"] },
@@ -42,10 +44,15 @@ const DAY: readonly PortalSection[] = [
 ];
 /** ما يعرفه عن عمله */
 const BUSINESS: readonly PortalSection[] = [
-  { href: "/partner", label: "التجار", icon: Handshake, partnerOnly: true },
   { href: "/customers", label: "الزبائن", icon: Contact, needsAny: ["shipments.read"] },
   { href: "/goods", label: "البضاعة", icon: Shirt, needsAny: ["shipments.create"] },
-  { href: "/prices", label: "أسعار التوصيل", icon: Tags, needsAny: ["fee.read"] },
+  {
+    href: "/prices",
+    label: "أسعار التوصيل",
+    short: "الأسعار",
+    icon: Tags,
+    needsAny: ["fee.read"],
+  },
   { href: "/report", label: "التقرير", icon: ChartColumn, needsAny: ["shipments.read"] },
 ];
 /** ما يُجهَّز مرة، ومن يسأله إذا احتاج */
@@ -70,6 +77,11 @@ const isFor = (me: MemberNow, { needsAny, partnerOnly }: PortalSection): boolean
 
 export const sectionsFor = (me: MemberNow): readonly PortalSection[] =>
   SECTIONS.filter((section) => isFor(me, section));
+
+/** ما يتسع له أسفل الهاتف مع «طلب جديد» و«المزيد» */
+const TABS = 4;
+export const tabsFor = (me: MemberNow): readonly PortalSection[] =>
+  sectionsFor(me).slice(0, mayAddOrders(me) ? TABS - 1 : TABS);
 
 /** من لا شيء له في مجموعة لا تظهر له */
 export const groupsFor = (me: MemberNow): PortalSection[][] =>

@@ -11,7 +11,7 @@ export function Stopped({ what, phone }: { what: string; phone: string | null })
     <section className="card flex flex-col gap-3 p-4.5">
       <h2 className="text-lg">توقف {what} على هذا الرابط</h2>
       <p>كُتبت أرقام خاطئة {TRACK_TRIES} مرات. اتصل بنا لنتأكد منك ونفتحه لك.</p>
-      <p className="text-muted">تتبع شحنتك يعمل كالمعتاد.</p>
+      <p className="text-muted">تتبع طلبك يعمل كالمعتاد.</p>
       {phone && <PhoneLink phone={phone}>اتصل بنا</PhoneLink>}
     </section>
   );

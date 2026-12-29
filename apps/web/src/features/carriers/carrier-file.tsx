@@ -2,12 +2,12 @@
 
 import { type CarrierFile, can, counted, GOVERNORATES } from "@dahab/shared";
 import { FileDiff, HandCoins, Pencil, Truck } from "lucide-react";
+import { CountedHeadline } from "@/components/counted-headline";
 import { Page } from "@/components/page";
 import {
   BigAmount,
   ButtonLink,
   Dot,
-  Headline,
   Lines,
   Notice,
   Panel,
@@ -35,9 +35,10 @@ export function CarrierFileView({ carrier }: { carrier: CarrierFile }) {
       download={{ name: "carrier", filters: { id } }}
       actions={<FileActions carrier={carrier} />}
       header={
-        <Headline
-          value={formatNumber(held)}
-          label="شحنة بعهدتها الآن"
+        <CountedHeadline
+          count={held}
+          noun="shipment"
+          rest="بعهدتها الآن"
           figures={[
             { label: "بلا خبر منذ يوم", value: formatNumber(silent), isAlert: silent > 0 },
             ...(carrier.money
@@ -97,7 +98,8 @@ function FileActions({ carrier: { id, can: may, state } }: { carrier: CarrierFil
 
 function Account({ carrier: { id, money, net, can: may } }: { carrier: CarrierFile }) {
   if (!money || net === null) return null;
-  const less = (amount: number) => (amount === 0 ? "0" : `${formatNumber(amount)} −`);
+  /** يُطرح. الإشارة على يسار الرقم كما في كل شاشاتنا */
+  const less = (amount: number) => <bdi>{formatNumber(amount === 0 ? 0 : -amount)}</bdi>;
   return (
     <Panel>
       <PanelTitle>الحساب بيننا</PanelTitle>

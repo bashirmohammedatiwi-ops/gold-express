@@ -51,7 +51,6 @@ export function TeamPage() {
   return (
     <PortalPage
       title="الفريق"
-      description="من يعمل معك، وماذا يستطيع"
       download={{ name: "my-team" }}
       actions={
         team &&
@@ -103,8 +102,8 @@ export function TeamPage() {
   );
 }
 
-const STATES: Record<TeamMember["state"], { label: string; tone: Tone }> = {
-  active: { label: "يعمل", tone: "good" },
+/** من يعمل بلا شارة: كلهم يعملون، والشارة لمن يحتاج انتباهاً */
+const STATES: Partial<Record<TeamMember["state"], { label: string; tone: Tone }>> = {
   invited: { label: "لم يدخل بعد", tone: "warn" },
   invite_ended: { label: "انتهت دعوته", tone: "warn" },
   stopped: { label: "متوقف", tone: "neutral" },
@@ -133,13 +132,14 @@ function MemberRow({
   const { fullName, phone, job, state, stopReason, stores, allStores, canText, lastSeenAt } =
     member;
   const { governorates } = member;
+  const badge = STATES[state];
   const isWaiting = state === "invited" || state === "invite_ended";
   return (
     <li className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4">
       <div className="min-w-0 flex-1 basis-64">
         <p className="flex flex-wrap items-center gap-2">
           <b className="text-lg">{fullName}</b>
-          <Badge tone={STATES[state].tone}>{STATES[state].label}</Badge>
+          {badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
         </p>
         <p className="font-semibold">
           {JOBS[job].label}

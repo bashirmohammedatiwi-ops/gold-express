@@ -10,6 +10,7 @@ import { ChangeDialog } from "./change-dialog";
 import {
   CHANGE_NAMES,
   type Changeable,
+  changeableIn,
   changeIn,
   mayAskFor,
   nowIn,
@@ -17,19 +18,12 @@ import {
   otherValue,
 } from "./changes";
 
-const KINDS = Object.keys(CHANGE_NAMES) as Changeable[];
-
 /** الطلب عندنا، فلا يعدّله بنفسه: يطلب تغييراً واحداً، ويرى أين وصل */
 export function ChangesPanel({ order }: { order: OwnShipment }) {
   const [asking, setAsking] = useState<Changeable>();
   const [isStopping, setStopping] = useState(false);
   const stop = optionFor(order, "cancel");
-  // بعد أن ينتهي الطلب لا يتغير فيه شيء، فلا قائمة كل أسطرها «انتهى»
-  const rows = KINDS.some((kind) => mayAskFor(order, kind))
-    ? KINDS.filter(
-        (kind) => mayAskFor(order, kind) || order.options.some((option) => option.kind === kind),
-      )
-    : [];
+  const rows = changeableIn(order);
   const canChange = rows.length > 0 || !!stop;
   if (!canChange && order.changes.length === 0) return null;
   return (
@@ -50,7 +44,11 @@ export function ChangesPanel({ order }: { order: OwnShipment }) {
                 key={kind}
                 title={CHANGE_NAMES[kind]}
                 detail={
-                  may || changeIn(order, kind) ? nowIn(order, kind) : why && inOrderWords(why)
+                  may || changeIn(order, kind) ? (
+                    <Now order={order} kind={kind} />
+                  ) : (
+                    why && inOrderWords(why)
+                  )
                 }
                 aside={
                   may && (
@@ -77,6 +75,17 @@ export function ChangesPanel({ order }: { order: OwnShipment }) {
         <StopDialog order={order} why={stop?.why ?? null} onClose={() => setStopping(false)} />
       )}
     </Panel>
+  );
+}
+
+/** الهاتف يُتصل به من هنا، فهو لا يُكرر في بيانات الطلب تحتها */
+function Now({ order, kind }: { order: OwnShipment; kind: Changeable }) {
+  const now = nowIn(order, kind);
+  if (kind !== "phone") return now;
+  return (
+    <a href={`tel:${now}`} className="text-link">
+      <bdi>{now}</bdi>
+    </a>
   );
 }
 

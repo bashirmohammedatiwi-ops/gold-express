@@ -68,7 +68,7 @@ export function ReportPage() {
   return (
     <PortalPage
       title="التقرير"
-      description={`الطلبات التي أضفتها من ${namedDay(from)} إلى ${namedDay(to)}، وما صار بها`}
+      description={`ما أضفته من ${namedDay(from)} إلى ${namedDay(to)}`}
       download={{ name: "my-report", filters: { from, to, storeId } }}
       header={
         report &&

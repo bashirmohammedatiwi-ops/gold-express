@@ -1,5 +1,11 @@
 /** أين الطلب الآن بجملة واحدة، ومنها يعرف التاجر هل بقي عليه شيء */
-import { inOrderWords, type OwnPlace, type OwnShipmentSummary, type OwnStep } from "@dahab/shared";
+import {
+  inOrderWords,
+  isoDayOf,
+  type OwnPlace,
+  type OwnShipmentSummary,
+  type OwnStep,
+} from "@dahab/shared";
 import {
   Bike,
   Building2,
@@ -77,8 +83,17 @@ export function whereIs(order: Order): string {
     if (title.startsWith("لم يُسلَّم")) return title;
     return order.courierName ? `خرج به ${order.courierName} إلى الزبون` : "خرج إلى الزبون";
   }
-  return `${title}، ${formatDate(order.statusChangedAt)}`;
+  const day = pastDay(order.statusChangedAt);
+  // «وصل» كلمة مكانه في كل شاشاته، لا «سُلّم»
+  return title === "سُلّم" ? `وصل ${day}` : `${title.replace("سُلّم", "وصل")}، ${day}`;
 }
+
+const MONTHS_WITHOUT_YEAR = 10 * 30 * 86_400_000;
+/** «أمس» أو «27 كانون الأول». السنة تُكتب لما مضى عليه قرابة سنة، فقبلها لا يلتبس الشهر */
+const pastDay = (iso: string): string =>
+  Date.now() - new Date(iso).getTime() < MONTHS_WITHOUT_YEAR
+    ? namedDay(isoDayOf(new Date(iso)))
+    : formatDate(iso);
 
 /** عنده: الفرق بين «لم يُرسل» و«ينتظر المندوب» هو ما ضيّعه في التطبيق القديم */
 function atYours({ next, isPrinted, isHeldBack }: Order): string {

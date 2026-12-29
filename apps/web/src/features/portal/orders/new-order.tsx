@@ -50,7 +50,6 @@ export function NewOrder({ customer }: { customer?: RecipientValues }) {
   return (
     <PortalPage
       title="طلب جديد"
-      description="يبقى عندك حتى تسلّمه للمندوب"
       actions={
         <ButtonLink href="/uploads">
           <FileSpreadsheet aria-hidden className="size-5" />

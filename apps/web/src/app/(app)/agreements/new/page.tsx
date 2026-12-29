@@ -38,7 +38,11 @@ export default function NewAgreementPage() {
     api<{ id: number }>("/agreements", { method: "POST", body }),
   );
   const errors = fieldErrors(save.error);
-  const choose = (next: Merchant | undefined) => setMerchantId(next?.id ?? null);
+  const [isMissing, setMissing] = useState(false);
+  const choose = (next: Merchant | undefined) => {
+    setMerchantId(next?.id ?? null);
+    setMissing(false);
+  };
 
   return (
     <Page
@@ -50,7 +54,7 @@ export default function NewAgreementPage() {
       <form
         onSubmit={(event) => {
           const form = formObject(event);
-          if (merchantId === null) return;
+          if (merchantId === null) return setMissing(true);
           save.mutate(
             {
               merchantId,
@@ -67,12 +71,12 @@ export default function NewAgreementPage() {
         className="flex flex-col gap-6"
       >
         <Panel>
-          <PanelTitle>مع من</PanelTitle>
+          <PanelTitle>مع من؟</PanelTitle>
           <div className="grid items-start gap-4 p-5 lg:grid-cols-2">
             <MerchantPicker
               value={merchantId === null ? undefined : merchant}
               onChange={choose}
-              error={errors.merchantId}
+              error={isMissing ? "اختر التاجر أولاً" : errors.merchantId}
             />
             {merchant && merchant.stores.length > 0 && (
               <SelectField label="يشمل" name="storeId" error={errors.storeId}>
@@ -120,7 +124,7 @@ export default function NewAgreementPage() {
             />
             <div className="sm:col-span-3">
               <TextArea
-                label="على أي أساس تفاوضتم"
+                label="على أي أساس تفاوضتم؟"
                 name="reason"
                 required
                 placeholder="حجم شهري متوقع، منافس، تجربة لثلاثة أشهر"
@@ -132,11 +136,12 @@ export default function NewAgreementPage() {
         <FormError error={save.error} />
         <Button
           type="submit"
+          variant="gold"
+          size="main"
           busy={save.isPending}
-          disabled={merchantId === null}
-          className="self-end"
+          className="sm:self-start"
         >
-          إرسال للموافقة
+          أرسله للموافقة
         </Button>
       </form>
     </Page>

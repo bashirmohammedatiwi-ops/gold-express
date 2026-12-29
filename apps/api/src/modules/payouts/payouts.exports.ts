@@ -16,7 +16,7 @@ import {
   payableQuery,
   payoutListQuery,
 } from "@dahab/shared";
-import { type Column, facts, sheet } from "../../exports/document.ts";
+import { BLANK, type Column, facts, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named, searched } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
@@ -133,6 +133,8 @@ export function payoutExports(
             ["استلمها", p.receiverName],
             ["سبب الرفض", p.refusal && PAYOUT_REFUSALS[p.refusal]],
             ["ملاحظة", p.note],
+            // تُطبع لمن يحمل النقد إلى التاجر، فيوقّع التاجر عليها
+            ["توقيع من استلمها", p.receiverName || VOID.includes(p.status) ? null : BLANK],
           ]),
           sheet("الشحنات", withMerchant(DUES, p.lines), p.lines),
         ],

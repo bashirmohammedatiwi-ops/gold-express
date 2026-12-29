@@ -141,3 +141,10 @@ export function describeDevice(userAgent: string | null): string {
     ].find(([pattern]) => (pattern as RegExp).test(userAgent))?.[1] ?? "متصفح";
   return `${browser} على ${system}`;
 }
+
+const NOON = 12;
+/** «9 صباحاً». الساعة من 0 إلى 24 كما تُحفظ في الإعدادات، ولا يقرأ أحد «21» */
+export function hourText(hour: number): string {
+  if (hour === NOON) return "12 ظهراً";
+  return `${formatNumber(hour % NOON || NOON)} ${hour % 24 < NOON ? "صباحاً" : "مساءً"}`;
+}

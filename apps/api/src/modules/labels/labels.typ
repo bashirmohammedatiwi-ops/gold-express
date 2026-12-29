@@ -48,7 +48,8 @@
     drawing(it.barcode, width: 84mm, height: 18mm, fit: "stretch"),
     text(15pt, tracking: 1mm, ltr(it.number)),
   )),
-  block(width: 100%, fill: black, inset: 2.5mm, align(center, text(22pt, fill: white, it.amount))),
+  // ذيل العين في «د.ع» أنزل من الأرقام
+  block(width: 100%, fill: black, inset: (x: 2.5mm, top: 2mm, bottom: 3.2mm), align(center, text(22pt, fill: white, it.amount))),
   block(height: 100%, clip: true, grid(
     columns: (1fr, 28mm),
     column-gutter: 3mm,

@@ -22,8 +22,8 @@ export function readyWays({ say, text, list }: GuideWriter, origin: string): Gui
             "In WordPress open Plugins, then Add New, then upload the file as it is and activate it.",
           ],
           [
-            "في تطبيق التاجر: حسابي، ثم «الربط مع أنظمتك»، ثم أنشئ مفتاحاً تجريبياً لمتجر وانسخه.",
-            "In the merchant app open My account, then «الربط مع أنظمتك» (Integration), create a test key for a store and copy it.",
+            "في بوابة التاجر افتح «الربط» (وفي التطبيق: حسابي، ثم «الربط مع أنظمتك»)، ثم أنشئ مفتاحاً تجريبياً لمتجر وانسخه.",
+            "In the merchant portal open «الربط» (Integration), or in the app: My account, then «الربط مع أنظمتك». Create a test key for a store and copy it.",
           ],
           [
             "في متجرك: WooCommerce، ثم الإعدادات، ثم التكامل، ثم «ذهب اكسبرس». الصق المفتاح واحفظ.",
@@ -50,8 +50,8 @@ export function readyWays({ say, text, list }: GuideWriter, origin: string): Gui
         ),
         list(
           [
-            "في تطبيق التاجر: حسابي، ثم «الربط مع أنظمتك»، ثم افتح مفتاحاً لمتجر واحد، ثم «نظامك لا يعرف واجهتنا؟»، ثم أنشئ الرابط.",
-            "In the merchant app open My account, then «الربط مع أنظمتك» (Integration), open a key for one store, then «نظامك لا يعرف واجهتنا؟» and create the link.",
+            "في بوابة التاجر افتح «الربط» (وفي التطبيق: حسابي، ثم «الربط مع أنظمتك»)، ثم افتح مفتاحاً لمتجر واحد، ثم «نظامك لا يعرف واجهتنا؟»، ثم أنشئ الرابط.",
+            "In the merchant portal open «الربط» (Integration), or in the app: My account, then «الربط مع أنظمتك». Open a key for one store, then «نظامك لا يعرف واجهتنا؟» and create the link.",
           ],
           ["ضعه في نظامك، وأرسل منه طلباً واحداً.", "Put it in your system and send one order."],
           [

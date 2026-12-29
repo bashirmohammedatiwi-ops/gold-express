@@ -13,7 +13,7 @@ test("مدير الفرع يقترح سعراً تحت الحد، ولا يسر�
   await manager.getByLabel("الأجرة (د.ع)").fill("3500");
   await manager.getByLabel("على أي أساس تفاوضتم").fill("خمسون شحنة كل يوم");
   await shot(manager, "agreement-new", true);
-  await manager.getByRole("button", { name: "إرسال للموافقة" }).click();
+  await manager.getByRole("button", { name: "أرسله للموافقة" }).click();
   await expect(manager.getByText("فينتظر موافقة الإدارة العامة")).toBeVisible();
   await expect(manager.getByRole("button", { name: "موافقة" })).toHaveCount(0);
   await shot(manager, "agreement-pending", true);

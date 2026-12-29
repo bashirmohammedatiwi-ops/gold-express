@@ -3,7 +3,7 @@ import { Bike, CalendarClock, Check, Clock, Download, PackageOpen } from "lucide
 import { type ReactNode, useState } from "react";
 import { StepsLine } from "@/components/steps-line";
 import { Button, CopyButton, Notice, Ticket } from "@/components/ui";
-import { formatMoment, formatNumber, isoDate } from "@/lib/format";
+import { formatMoment, formatNumber, hourText, isoDate } from "@/lib/format";
 import { MessageChoice } from "./message-choice";
 import { OtherParcels } from "./other-parcels";
 import { PhoneLink } from "./phone-link";
@@ -45,7 +45,7 @@ export function TrackHome({ token, shipment }: TrackProps) {
         )
       }
     >
-      {shipment.isTest && <Notice tone="warn">شحنة تجربة من مبرمج المتجر. لا تُسلَّم.</Notice>}
+      {shipment.isTest && <Notice tone="warn">طلب تجربة من مبرمج المتجر. لا يُسلَّم.</Notice>}
       {wasSent && (
         <div className="flex items-center gap-2.5 rounded-control bg-good-wash ps-4 text-good">
           <Check aria-hidden className="size-5.5 shrink-0" />
@@ -146,7 +146,9 @@ function Amount({ amount, wasDelivered }: { amount: number; wasDelivered: boolea
   return (
     <p className="flex flex-wrap items-baseline justify-between gap-x-3">
       <span className="text-muted">{wasDelivered ? "دفعت" : "جهّز نقداً"}</span>
-      <b className="figure text-[min(2.75rem,13vw)] leading-tight">{formatNumber(amount)}</b>
+      <b className="figure text-[min(2.75rem,13vw)] leading-tight">
+        {formatNumber(amount)} <span className="text-base font-semibold text-muted">د.ع</span>
+      </b>
     </p>
   );
 }
@@ -206,7 +208,7 @@ function AfterDelivery({ shipment }: { shipment: Tracking }) {
       {shipment.problems.length > 0 && (
         <div className={PAIR}>
           <Button variant="secondary" size="main" onClick={() => open("report=not_received")}>
-            لم أستلمها
+            لم أستلمه
           </Button>
           <Button variant="secondary" size="main" onClick={() => open("report")}>
             مشكلة أخرى
@@ -215,10 +217,4 @@ function AfterDelivery({ shipment }: { shipment: Tracking }) {
       )}
     </>
   );
-}
-
-const NOON = 12;
-function hourText(hour: number): string {
-  if (hour === NOON) return "12 ظهراً";
-  return `${formatNumber(hour % NOON || NOON)} ${hour % 24 < NOON ? "صباحاً" : "مساءً"}`;
 }

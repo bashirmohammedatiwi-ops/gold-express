@@ -10,11 +10,11 @@ import {
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ScanBarcode } from "lucide-react";
 import { useState } from "react";
+import { CountedHeadline } from "@/components/counted-headline";
 import {
   Button,
   CheckLine,
   FormError,
-  Headline,
   ListState,
   LoadMore,
   Notice,
@@ -27,7 +27,7 @@ import {
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
-import { formatMoment, formatMoney, formatNumber } from "@/lib/format";
+import { formatMoment, formatMoney } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 import { NotFromHere } from "../home-page";
 import { portalHomeQuery, portalParcelsQuery, useCarrierUser } from "../queries";
@@ -50,12 +50,11 @@ export function ReceivePage() {
   return (
     <CarrierPage
       title="تأكيد الاستلام"
-      description="ما سلّمناه لكم ولم تؤكدوا وصوله بعد"
       download={{ name: "portal-parcels", filters: { view: "waiting" } }}
       header={
         waiting && (
           <div className="pb-4.5">
-            <Headline value={formatNumber(waiting)} label="تنتظر تأكيدكم" />
+            <CountedHeadline count={waiting} noun="shipment" rest="بانتظار تأكيدكم" />
           </div>
         )
       }
@@ -99,7 +98,8 @@ export function ReceivePage() {
                   <bdi>{parcel.number}</bdi>
                 </CheckLine>
               }
-              detail={aboutOf(parcel)}
+              // تحت الرقم لا تحت المربع
+              detail={<span className="block ps-7.5">{aboutOf(parcel)}</span>}
             />
           ))}
         </Rows>
@@ -197,7 +197,7 @@ function Scan({
   const [last, setLast] = useState<{ number: string; problem: string | null }>();
   return (
     <form
-      className="flex flex-wrap items-end gap-3"
+      className="grid gap-1 sm:max-w-lg"
       onSubmit={(event) => {
         const form = event.currentTarget;
         const number = (formObject(event).number ?? "").trim();
@@ -210,21 +210,23 @@ function Scan({
         onScan(number);
       }}
     >
-      <div className="min-w-60 flex-1 sm:max-w-96">
-        <TextField
-          label="امسح الملصق أو اكتب الرقم"
-          name="number"
-          inputMode="numeric"
-          dir="ltr"
-          autoComplete="off"
-          autoFocus
-        />
+      <div className="flex items-end gap-2.5">
+        <div className="min-w-0 flex-1">
+          <TextField
+            label="امسح الملصق أو اكتب الرقم"
+            name="number"
+            inputMode="numeric"
+            dir="ltr"
+            autoComplete="off"
+            autoFocus
+          />
+        </div>
+        <Button type="submit" variant="secondary">
+          <ScanBarcode aria-hidden className="size-5" />
+          علّمها
+        </Button>
       </div>
-      <Button type="submit" variant="secondary">
-        <ScanBarcode aria-hidden className="size-5" />
-        علّمها
-      </Button>
-      <p role="status" className="basis-full">
+      <p role="status">
         {last && (
           <span className={last.problem ? "font-semibold text-bad" : "font-semibold text-good"}>
             <bdi>{last.number}</bdi>: {last.problem ?? "علّمناها"}

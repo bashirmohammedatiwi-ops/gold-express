@@ -63,9 +63,13 @@ export function PricesPage() {
               ...(hasOdd ? ["مناطق سعرها مختلف"] : []),
             ]}
           >
-            {prices.governorates.map(({ governorate, center, outskirts, areas }) => (
-              <tr key={governorate}>
-                <td className="font-semibold max-md:basis-full">{GOVERNORATES[governorate]}</td>
+            {samePrices(prices.governorates).map(({ names, center, outskirts, areas }) => (
+              <tr key={names[0]}>
+                <td className="font-semibold max-md:basis-full">
+                  {names.length === prices.governorates.length && names.length > 1
+                    ? "كل المحافظات"
+                    : names.join("، ")}
+                </td>
                 <td>
                   <Fee price={center} showsReturn={back === undefined} />
                 </td>
@@ -103,6 +107,20 @@ const Fee = ({ price, showsReturn }: { price: Price | null; showsReturn: boolean
   ) : (
     <span className="text-muted">لا نوصل إليه الآن</span>
   );
+
+/** من سعرهما واحد في سطر واحد، والسطر الأكبر أولاً: الأغلب سعر واحد لا تسعة عشر سطراً متشابهاً */
+function samePrices(governorates: readonly OwnGovernoratePrice[]) {
+  const groups = Map.groupBy(governorates, ({ center, outskirts, areas }) =>
+    JSON.stringify([center, outskirts, areas]),
+  );
+  return [...groups.values()]
+    .flatMap((same) => {
+      const [first] = same;
+      const names = same.map(({ governorate }) => GOVERNORATES[governorate]);
+      return first ? [{ ...first, names }] : [];
+    })
+    .toSorted((a, b) => b.names.length - a.names.length);
+}
 
 /** واحدة لكل مكان في الغالب، فتُقال مرة فوق الجدول. undefined إذا اختلفت */
 function sameReturnFee(governorates: OwnPrices["governorates"]): number | undefined {

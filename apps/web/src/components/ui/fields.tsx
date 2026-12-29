@@ -191,7 +191,7 @@ function DayInput({
       >
         <span className="truncate">
           {day && edge && <span className="text-muted">{edge} </span>}
-          {day ? dayWithYear(day) : <span className="text-muted">{placeholder}</span>}
+          {day ? dayText(day) : <span className="text-muted">{placeholder}</span>}
         </span>
         <CalendarDays className="size-4.5 shrink-0" />
       </span>

@@ -36,6 +36,10 @@ const isFor = ({ job }: Worker, { forManager }: CarrierSection) => !forManager |
 export const sectionsFor = (me: Worker): CarrierSection[] =>
   SECTIONS.filter((section) => isFor(me, section));
 
+/** ما يتسع له أسفل الهاتف، وبعده «المزيد» */
+const TABS = 4;
+export const tabsFor = (me: Worker): CarrierSection[] => sectionsFor(me).slice(0, TABS);
+
 export const sectionAt = (
   sections: readonly CarrierSection[],
   pathname: string,

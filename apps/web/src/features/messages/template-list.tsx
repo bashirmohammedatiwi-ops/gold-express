@@ -3,7 +3,6 @@
 import {
   can,
   fillText,
-  formatClock,
   MESSAGE_FIELDS,
   type MessagesState,
   type MessageTemplate,
@@ -23,7 +22,7 @@ import {
   Row,
   Rows,
 } from "@/components/ui";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, hourText } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { costText, MessagesOffNote } from "./phone-state";
 import { messagesStateQuery, messageTemplatesQuery } from "./queries";
@@ -117,7 +116,7 @@ function Estimate({ templates, state }: { templates: MessageTemplate[]; state: M
             ["رسائل آخر 30 يوماً لو كانت تعمل", formatNumber(messages)],
             ["أجزاؤها، وهي ما تحسبه شركة الرسائل", formatNumber(parts)],
             ["الكلفة في الشهر", costText(parts, state.price) ?? "الثمن لم يُكتب بعد"],
-            ["ساعات الإرسال", `من ${formatClock(state.from)} إلى ${formatClock(state.until)}`],
+            ["ساعات الإرسال", `من ${hourText(state.from)} إلى ${hourText(state.until)}`],
           ]}
         />
         {uncounted.length > 0 && (

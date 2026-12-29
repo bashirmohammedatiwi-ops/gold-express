@@ -122,7 +122,7 @@ export function TrackPaper({
         <div className={clsx(COLUMN, "flex items-center gap-3")}>
           <button
             type="button"
-            aria-label="ارجع إلى شحنتك"
+            aria-label="ارجع إلى طلبك"
             onClick={home}
             className="grid size-11.5 shrink-0 place-items-center rounded-control bg-white/12 hover:bg-white/20"
           >

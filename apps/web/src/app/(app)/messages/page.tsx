@@ -56,7 +56,6 @@ export default function MessagesPage() {
   return (
     <Page
       title="سجل الرسائل"
-      description="كل رسالة إلى هاتف زبون أو تاجر، وهل وصلت"
       download={{ name: "phone-messages", filters: asked }}
       header={
         state &&

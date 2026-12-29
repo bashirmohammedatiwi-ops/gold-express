@@ -233,4 +233,6 @@ test("ما لم يُرسل اليوم يُعاد بضغطة", async ({ page }) =
   expect(asked).toEqual([{ id: expect.any(Number) }]);
   await page.getByRole("button", { name: "أعد إرسالها كلها" }).click();
   await expect.poll(() => asked).toContainEqual({ id: null });
+  // الشاشة تحدّث نفسها بعد الإعادة، فلو انتهى الاختبار قبل جوابها حُسب خطؤها على الذي بعده
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });

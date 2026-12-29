@@ -75,7 +75,7 @@ async function viewReport(
   const isOurTurn = status === "open" || status === "in_case";
   return {
     id,
-    title: kind ? customerProblemOf(kind).label : "طلبك عن هذه الشحنة",
+    title: kind ? customerProblemOf(kind).label : "رسالتك عن هذا الطلب",
     status: TRACK_REPORT_LABELS[status],
     isOver: status === "closed",
     openedAt: ticket.openedAt.toISOString(),
@@ -185,7 +185,7 @@ function assertOffered(row: ShipmentRow, problem: CustomerProblemKind): void {
     ...{ status: row.status, hasCourier: row.courierId !== null, daysOver },
   });
   if (offered.includes(problem)) return;
-  throw new AppError(409, "not_now", "هذا البلاغ ليس لحال الشحنة الآن. حدّث الصفحة");
+  throw new AppError(409, "not_now", "هذا البلاغ ليس لحال الطلب الآن. حدّث الصفحة");
 }
 
 /** يقرؤه موظفنا باسمه الصحيح ويتصل بالزبون. ولا يظهر في صفحة من فتح البلاغ */

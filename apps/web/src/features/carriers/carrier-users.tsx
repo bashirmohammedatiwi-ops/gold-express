@@ -33,8 +33,9 @@ import { formObject } from "@/lib/form";
 import { formatMoment } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 
-const TONES: Record<CarrierUserState, Tone> = {
-  ...{ working: "good", invited: "warn", expired: "warn", stopped: "neutral" },
+/** من يعمل بلا شارة، والشارة لمن يحتاج انتباهاً */
+const TONES: Partial<Record<CarrierUserState, Tone>> = {
+  ...{ invited: "warn", expired: "warn", stopped: "neutral" },
 };
 type Person = Pick<CarrierUser, "fullName" | "phone">;
 type Welcomed = Person & { password: string | null };
@@ -132,12 +133,13 @@ function UserRow({
   user: CarrierUser;
   children: ReactNode;
 }) {
+  const tone = TONES[state];
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
-      <div className="min-w-0 flex-1 basis-60">
+      <div className="min-w-0 flex-1 basis-44">
         <p className="flex flex-wrap items-center gap-2">
           <b>{fullName}</b>
-          <Badge tone={TONES[state]}>{CARRIER_USER_STATES[state]}</Badge>
+          {tone && <Badge tone={tone}>{CARRIER_USER_STATES[state]}</Badge>}
         </p>
         <p className="text-sm">
           {CARRIER_USER_JOBS[job].label}، <bdi dir="ltr">{phone}</bdi>
