@@ -9,10 +9,13 @@ import {
   OWN_VIEW_CODES,
   valueProblem,
 } from "../merchant-shipment.ts";
+import { OWN_PLACE_CODES, OWN_STEP_CODES } from "../own-place.ts";
+import { isShipmentNumber } from "../shipment-number.ts";
 import { ownAmountSchema } from "./amounts.ts";
 import {
   governorate,
   id,
+  idText,
   optionalText,
   phoneClock,
   phoneSchema,
@@ -21,7 +24,7 @@ import {
 } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
 import { photoSchema } from "./photos.ts";
-import { shipmentCreateBody } from "./shipments.ts";
+import { LABELS_AT_ONCE, shipmentCreateBody } from "./shipments.ts";
 
 const fields = shipmentCreateBody.omit({ requestId: true, merchantId: true, reference: true });
 const ownFields = {
@@ -72,6 +75,8 @@ export const ownShipmentEditBody = z
   .omit({ storeId: true })
   .superRefine(checkAmounts);
 
+export const ownNextSchema = z.object({ step: z.enum(OWN_STEP_CODES), text: z.string() });
+
 export const ownShipmentSummarySchema = z.object({
   number: z.string(),
   reference: z.string().nullable(),
@@ -85,6 +90,14 @@ export const ownShipmentSummarySchema = z.object({
   codAmount: z.number().int(),
   title: z.string(),
   tone: z.enum(OWN_TONES),
+  /** أين هي الآن، بكلمة، ومعها نصها لنسخة من التطبيق لا تعرف الرمز */
+  place: z.enum(OWN_PLACE_CODES),
+  placeText: z.string(),
+  /** ما يفعله هذا الموظف بها الآن. null: لا شيء عليه */
+  next: ownNextSchema.nullable(),
+  /** أبقاها عنده فلا يأخذها المندوب، وخرج ملصقها. لما لم نستلمه بعد وحده */
+  isHeldBack: z.boolean(),
+  isPrinted: z.boolean(),
   /** خطوتها بين التاجر والزبون. null إذا لم تعد تمشي إليه */
   stage: z.enum(OWN_STAGE_CODES).nullable(),
   need: z.enum(OWN_NEED_CODES).nullable(),
@@ -183,9 +196,20 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
 });
 export type OwnShipment = z.infer<typeof ownShipmentSchema>;
 
+/** ما يفتحه عدد من الأعداد. «اليوم» لما وصل اليوم، والباقي لما هو عند التاجر */
+export const OWN_MARKS = ["going", "held_back", "unprinted", "today"] as const;
+export type OwnMark = (typeof OWN_MARKS)[number];
 export const ownShipmentListQuery = z.object({
   view: z.enum(OWN_VIEW_CODES).default("running"),
-  /** اسم الزبون أو هاتفه أو رقم الشحنة. معه لا يُنظر إلى view */
+  /** معه لا يُنظر إلى view */
+  place: z.enum(OWN_PLACE_CODES).optional(),
+  mark: z.enum(OWN_MARKS).optional(),
+  storeId: idText.optional(),
+  governorate: governorate.optional(),
+  /** أيام إضافتها، ويدخل الأول والأخير */
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  /** اسم الزبون أو هاتفه أو رقم الشحنة. معه لا يُنظر إلى القسم ولا إلى المكان */
   q: searchText,
   /** ما قرأته كاميرته من الملصق أو الوصل. معه تُعاد شحنات هذا الرقم وحدها */
   code: text(120).optional(),
@@ -200,10 +224,28 @@ export type OwnShipmentList = z.infer<typeof ownShipmentListSchema>;
 export const ownShipmentCountsSchema = z.object({
   needs: z.number().int(),
   running: z.number().int(),
+  /** place=back */
   returning: z.number().int(),
+  /** place=arrived&mark=today */
   deliveredToday: z.number().int(),
+  /** الجارية بمكانها: مجموعها running */
+  yours: z.number().int(),
+  company: z.number().int(),
+  courier: z.number().int(),
+  /** مما عنده: ما أبقاه، وما سيأخذه المندوب بلا ملصق */
+  heldBack: z.number().int(),
+  unprinted: z.number().int(),
 });
 export type OwnShipmentCounts = z.infer<typeof ownShipmentCountsSchema>;
+
+/** ما يُحدد بأرقامه مرة واحدة، من شحناته التي لم نستلمها */
+const readyNumbers = z
+  .array(z.string().refine(isShipmentNumber, "رقم شحنة غير صحيح"))
+  .min(1)
+  .max(LABELS_AT_ONCE);
+export const holdBackBody = z.object({ numbers: readyNumbers, isHeldBack: z.boolean() }).strict();
+/** قال من طبع إن الملصقات خرجت. فتح الملف وحده لا يعني ذلك */
+export const labelsPrintedBody = z.object({ numbers: readyNumbers }).strict();
 
 export const ownQuoteBody = z.object({ storeId: id.nullable(), areaId: id });
 export const ownQuoteSchema = z.object({ fee: z.number().int() });

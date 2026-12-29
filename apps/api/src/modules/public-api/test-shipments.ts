@@ -325,7 +325,8 @@ const testLabel = ({ number, shipment }: TestRow): Label => ({
   ...{ reference: shipment.reference, recipientName: shipment.name },
   ...{ governorate: shipment.province, areaName: shipment.area?.name ?? null },
   ...{ address: shipment.address, codAmount: shipment.cod_amount, pieces: shipment.pieces },
-  ...{ allowOpen: shipment.allow_open, notes: shipment.notes, trackingToken: number },
+  ...{ allowOpen: shipment.allow_open, goods: shipment.description, notes: shipment.notes },
+  trackingToken: number,
 });
 
 /** المتجر والأيام، للقائمة وللعدد */

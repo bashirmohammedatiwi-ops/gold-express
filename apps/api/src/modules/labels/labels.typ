@@ -1,8 +1,10 @@
-// ملصق الشحنة 100×150 ملم، ملصق في كل صفحة. البيانات من print-labels.ts
-#let (notice, labels) = json(bytes(sys.inputs.data))
+// ملصق الشحنة 100×150 ملم: واحد في كل صفحة، أو أربعة على ورقة A4 تُقص. البيانات من print-labels.ts
+#let (notice, paper, labels) = json(bytes(sys.inputs.data))
+#let on-a4 = paper == "a4"
 
 #set document(title: "ملصقات")
-#set page(width: 100mm, height: 150mm, margin: 4mm)
+#set page(width: 100mm, height: 150mm, margin: 4mm) if not on-a4
+#set page(paper: "a4", margin: 0mm) if on-a4
 #set text(font: "IBM Plex Sans Arabic", lang: "ar", dir: rtl, weight: "bold", size: 11pt)
 #set par(leading: 0.5em)
 
@@ -55,9 +57,14 @@
         fact("من", it.from)
       }
       known
-      if it.notes != none {
-        let left = place.height - measure(known, width: place.width).height - 4mm
-        fitting("ملاحظة", it.notes, place.width, left)
+      let left = place.height - measure(known, width: place.width).height - 4mm
+      // ما يفعله المندوب عند الباب قبل ما في الطرد، إذا ضاق المكان عنهما
+      let last = {
+        if it.notes != none { fitting("ملاحظة", it.notes, place.width, left) }
+      }
+      last
+      if it.goods != none {
+        fitting("البضاعة", it.goods, place.width, left - measure(last, width: place.width).height)
       }
     }),
     drawing(it.qr, width: 28mm),
@@ -67,7 +74,25 @@
   ]),
 )
 
-#for (index, it) in labels.enumerate() {
-  if index > 0 { pagebreak() }
-  label(it)
+#if on-a4 {
+  // خط القص وحده بين الملصقات، والهامش داخل كل ملصق فلا تأكله طابعة البيت
+  let cut = (paint: luma(60%), thickness: 0.2mm, dash: "dashed")
+  for (index, four) in labels.chunks(4).enumerate() {
+    if index > 0 { pagebreak() }
+    grid(
+      columns: (105mm, 105mm),
+      rows: (148.5mm, 148.5mm),
+      inset: 6mm,
+      stroke: (x, y) => (
+        left: if x > 0 { cut },
+        top: if y > 0 { cut },
+      ),
+      ..four.map(label),
+    )
+  }
+} else {
+  for (index, it) in labels.enumerate() {
+    if index > 0 { pagebreak() }
+    label(it)
+  }
 }

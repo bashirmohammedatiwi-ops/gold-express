@@ -21,6 +21,8 @@ export interface Label {
   codAmount: number;
   pieces: number;
   allowOpen: boolean;
+  /** البضاعة، ليعرف من يغلّف ومن يوصّل ما في الطرد */
+  goods: string | null;
   notes: string | null;
   trackingToken: string;
 }
@@ -53,6 +55,7 @@ export async function readLabels(tx: Tx, where: SQL | undefined, most: number): 
     codAmount: row.codAmount,
     pieces: row.pieces,
     allowOpen: row.allowOpen,
+    goods: row.description,
     notes: row.notes,
     trackingToken: row.trackingToken,
   }));

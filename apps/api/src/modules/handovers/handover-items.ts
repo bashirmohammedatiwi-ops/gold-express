@@ -51,6 +51,7 @@ export async function assertBelongs(
 ): Promise<void> {
   if (row.merchantId !== file.merchantId) throw refuse("other_merchant");
   if (row.storeId !== file.storeId) throw refuse("other_store");
+  if (file.kind === "pickup" && row.heldBackAt) throw refuse("held_back");
   await assertMayMove(tx, actor, file.kind, row);
 }
 

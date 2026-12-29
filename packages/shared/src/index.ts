@@ -129,6 +129,7 @@ export * from "./opening.ts";
 export * from "./opening-balances.ts";
 export * from "./opening-files.ts";
 export * from "./operations.ts";
+export * from "./own-place.ts";
 export * from "./parcel-code.ts";
 export * from "./partners.ts";
 export * from "./phone.ts";

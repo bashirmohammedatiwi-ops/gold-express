@@ -22,7 +22,7 @@ import {
 import type { Actor } from "../../lib/actor.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { branchNameOf, inBranches, sameStore } from "../../lib/scope.ts";
+import { branchNameOf, IS_READY, inBranches, sameStore } from "../../lib/scope.ts";
 import { IS_OPEN_FILE } from "./handover-file.ts";
 import { PARCEL, parcelOf } from "./own-parcels.ts";
 import { asideOf } from "./pickup-checks.ts";
@@ -143,7 +143,7 @@ async function leftBehind(
       .where(
         and(
           eq(shipments.merchantId, merchantId),
-          eq(shipments.status, "new"),
+          IS_READY,
           sameStore(shipments.storeId, storeId),
           notExists(inOpenFile),
           notExists(isAside),

@@ -156,8 +156,9 @@ export const openingsModule: Module = {
       "/api/opening-labels",
       { onRequest: allow("shipments.store"), schema: { querystring: labelsQuery } },
       async (request, reply) => {
-        const { numbers } = request.query;
-        return sendLabels(reply, await openingLabels(db, actorOf(request), numbers), config);
+        const { numbers, paper } = request.query;
+        const labels = await openingLabels(db, actorOf(request), numbers);
+        return sendLabels(reply, labels, paper, config);
       },
     );
     app.get(

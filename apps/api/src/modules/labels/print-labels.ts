@@ -1,5 +1,5 @@
 /** ملف PDF للملصقات. الشكل في labels.typ، وهنا ما يُكتب عليها */
-import { formatNumber } from "@dahab/shared";
+import { formatNumber, type LabelPaper } from "@dahab/shared";
 import bwipjs from "bwip-js/node";
 import { compileTypst } from "../../exports/typst.ts";
 import type { Label } from "./label-data.ts";
@@ -14,6 +14,7 @@ const printed = (label: Label, trackingBase: string) => ({
   recipient: label.recipientName ?? "",
   address: label.address,
   from: label.reference ? `${label.merchantName} · وصل ${label.reference}` : label.merchantName,
+  goods: label.goods,
   notes: label.notes,
   qr: bwipjs.toSVG({ bcid: "qrcode", text: `${trackingBase}${label.trackingToken}` }),
   pieces: String(label.pieces),
@@ -22,11 +23,13 @@ const printed = (label: Label, trackingBase: string) => ({
 
 export interface LabelSheet {
   labels: readonly Label[];
+  paper: LabelPaper;
   trackingBase: string;
   isTraining: boolean;
 }
-export const printLabels = ({ labels, trackingBase, isTraining }: LabelSheet): Buffer =>
+export const printLabels = ({ labels, paper, trackingBase, isTraining }: LabelSheet): Buffer =>
   compileTypst(new URL("./labels.typ", import.meta.url), {
+    paper,
     notice: isTraining ? "تدريب، لا تُوصّل" : null,
     labels: labels.map((label) => printed(label, trackingBase)),
   });

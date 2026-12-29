@@ -150,6 +150,11 @@ export const shipments = pgTable(
       (): AnyPgColumn => shipments.id,
     ),
 
+    /** أبقاها التاجر عنده: لا تدخل عدد المندوب ولا يمسحها حتى يعيدها */
+    heldBackAt: instant("held_back_at"),
+    /** قال التاجر إن ملصقها خرج من الطابعة. تمسحه القاعدة إذا تغير شيء مكتوب عليه */
+    labelPrintedAt: instant("label_printed_at"),
+
     /** موظف التاجر الذي أنشأها من تطبيقه. فارغ لما أنشأناه نحن */
     createdByMember: integer("created_by_member"),
     createdAt: createdAt(),

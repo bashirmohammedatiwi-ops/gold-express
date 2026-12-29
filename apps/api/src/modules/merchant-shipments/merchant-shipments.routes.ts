@@ -36,6 +36,7 @@ import { PRINTERS } from "./own-shipment-view.ts";
 import { OwnShipmentsReader } from "./own-shipments.reader.ts";
 import { OwnShipmentsWriter } from "./own-shipments.writer.ts";
 import { ofParcel } from "./parcel-photos.ts";
+import { readyShipmentRoutes } from "./ready-shipments.ts";
 
 const HOUR = 3_600_000;
 const areasFor = (db: Db, member: Member) => db.asMember(member, openAreas);
@@ -88,6 +89,7 @@ export const merchantShipmentsModule: Module = {
     ownShipmentExports(app, memberExporter, reader);
     const late = new LateShipments(db, writer, config.SECRETS_KEYS);
     lateRoutes(app, late);
+    readyShipmentRoutes(app, db);
     background.add({ name: "late_shipments", everyMs: HOUR, run: () => expireLate(db) });
     const reads = allowMember("shipments.read");
 

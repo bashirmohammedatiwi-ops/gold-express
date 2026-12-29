@@ -76,11 +76,11 @@ export async function findApiShipment(
 
 function toApiShipment(
   member: Member,
-  found: Parameters<typeof toOwnSummary>[0],
+  found: Parameters<typeof toOwnSummary>[1],
   links: Links,
 ): Omit<ApiShipment, "pending_approval" | "warnings"> {
   const { row, areaName } = found;
-  const summary = toOwnSummary(found);
+  const summary = toOwnSummary(member, found);
   const failure = row.attemptFailedAt && row.failureReason;
   return {
     number: row.number,
