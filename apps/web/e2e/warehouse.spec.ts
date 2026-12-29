@@ -1,6 +1,9 @@
 import type { Area, CourierRow, ReturnCounts, ScanResult } from "@dahab/shared";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { resetRequestCounts } from "../../api/test/e2e-database.ts";
 import { createShipment, MANAGER, shot, signedInOnce } from "./helpers.ts";
+
+test.beforeAll(resetRequestCounts);
 
 /** عمليات فرع بغداد في بيانات التجربة */
 const BAGHDAD_STORE_PHONE = "07791000012";
