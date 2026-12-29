@@ -17,42 +17,43 @@ export function ScannerInput({
   onTyped: (code: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const startedAt = useRef(0);
+  const startedAt = useRef<number | null>(null);
   useEffect(() => {
     if (paused) return;
     input.current?.focus();
     // بعد ضغط زر يبقى التركيز عليه، وأول حرف من الماسح يعيده إلى الحقل
     const catchScanner = (event: KeyboardEvent) => {
-      if (event.key.length === 1 && event.key !== " ") input.current?.focus();
+      if (!input.current || event.key.length !== 1 || event.key === " ") return;
+      input.current.focus();
+      // قد ينشغل المتصفح بين حرفين، فنقيس من وقت الضغط نفسه حتى ضغطة Enter
+      if (!input.current.value) {
+        startedAt.current = event.ctrlKey || event.metaKey ? null : event.timeStamp;
+      }
     };
     window.addEventListener("keydown", catchScanner);
     return () => window.removeEventListener("keydown", catchScanner);
   }, [paused]);
   return (
-    <form
+    <input
+      ref={input}
       data-instant
-      onSubmit={(event) => {
+      aria-label="الماسح"
+      autoComplete="off"
+      // لوحة مفاتيح الهاتف لا تغطي النتيجة
+      inputMode="none"
+      onKeyDown={(event) => {
+        if (paused || event.key !== "Enter") return;
         event.preventDefault();
-        if (!input.current) return;
-        const code = input.current.value.trim();
-        input.current.value = "";
+        const code = event.currentTarget.value.trim();
+        event.currentTarget.value = "";
+        const start = startedAt.current;
+        startedAt.current = null;
         if (!code) return;
-        const perChar = (performance.now() - startedAt.current) / code.length;
-        if (perChar > SCANNER_MS_PER_CHAR) onTyped(code);
-        else onScan(code);
+        if (start === null || event.timeStamp - start > SCANNER_MS_PER_CHAR * code.length) {
+          onTyped(code);
+        } else onScan(code);
       }}
-    >
-      <input
-        ref={input}
-        aria-label="الماسح"
-        autoComplete="off"
-        // لوحة مفاتيح الهاتف لا تغطي النتيجة
-        inputMode="none"
-        onInput={(event) => {
-          if (event.currentTarget.value.length === 1) startedAt.current = performance.now();
-        }}
-        className="absolute size-px opacity-0"
-      />
-    </form>
+      className="absolute size-px opacity-0"
+    />
   );
 }
