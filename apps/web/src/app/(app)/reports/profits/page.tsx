@@ -38,7 +38,8 @@ export default function ProfitsPage() {
     branchId: report.filters.branchId || String(me.branchId ?? ""),
   };
   const isPlaced = filters.branchId !== "" || filters.office !== "";
-  const isLines = isPlaced && (filters.merchantId !== "" || filters.noMerchant !== "");
+  // من ملف تاجر تُفتح شحناته في كل الفروع معاً
+  const isLines = filters.merchantId !== "" || (isPlaced && filters.noMerchant !== "");
   const level = isPlaced
     ? "merchant"
     : filters.by === "governorate" && !filters.governorate

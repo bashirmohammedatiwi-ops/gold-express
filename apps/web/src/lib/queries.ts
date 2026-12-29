@@ -14,6 +14,7 @@ import type {
   FloorRequest,
   GoodsAsked,
   Me,
+  MerchantActivity,
   MerchantApprovals,
   MerchantCard,
   MerchantFile,
@@ -196,6 +197,11 @@ export const merchantQuery = (id: number) =>
   queryOptions({
     queryKey: ["merchant", id],
     queryFn: () => api<MerchantFile>(`/merchants/${id}`),
+  });
+export const merchantActivityQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["merchant", id, "activity"],
+    queryFn: () => api<MerchantActivity>(`/merchants/${id}/activity`),
   });
 export const merchantTeamQuery = (id: number) =>
   queryOptions({

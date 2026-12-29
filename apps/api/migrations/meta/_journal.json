@@ -841,6 +841,13 @@
       "when": 1798522557723,
       "tag": "0155_entered_by",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1798523464100,
+      "tag": "0156_merchant_profit",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import type { MerchantActivity } from "@dahab/shared";
 import { expect, test } from "@playwright/test";
 import { ADMIN, MANAGER, shotAll } from "./helpers.ts";
 
@@ -72,4 +73,38 @@ test.describe("مدير الفرع", () => {
     const done = page.locator("tbody tr").filter({ hasText: name }).first();
     await expect(done.getByRole("button", { name: "غيّر المندوب" })).toBeVisible();
   });
+});
+
+test("ملف التاجر يقول كم يرسل، ولماذا يرجع عليه، وكم ربحنا منه", async ({ page }) => {
+  await page.goto("/merchants/31");
+  await expect(page.getByRole("heading", { name: "ما أرسله كل أسبوع" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ما رجع عليه" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ربحنا منه" })).toBeVisible();
+  await shotAll(page, "merchant-activity");
+
+  await page.getByRole("link", { name: "كل شحنة وربحها" }).click();
+  await expect(page.getByRole("navigation", { name: "أين أنت" })).toContainText("كل الفروع");
+  await expect(page.locator("tbody tr").first()).toBeVisible();
+  await shotAll(page, "merchant-profit-lines");
+});
+
+test("من نزل عن معتاده يُنبَّه عنه في رأس ملفه", async ({ page }) => {
+  // بيانات التجربة أيام قليلة، والمعتاد يحتاج أسابيع. القاعدة نفسها يفحصها اختبار السيرفر
+  await page.route("**/api/merchants/31/activity", async (route) => {
+    const response = await route.fetch();
+    const activity: MerchantActivity = await response.json();
+    const sent = [58, 61, 40, 66, 70, 63, 12, 68, 71, 64, 59, 21];
+    await route.fulfill({
+      json: {
+        ...activity,
+        weeks: activity.weeks.map((week, index) => ({ ...week, sent: sent[index], returned: 3 })),
+        fading: { kind: "fewer", usual: 63, last: 21 },
+      },
+    });
+  });
+  await page.goto("/merchants/31");
+  await expect(page.getByText("قد يتوقف. اتصل به واعرف السبب")).toBeVisible();
+  await expect(page.getByText("وأرسل في آخر سبعة أيام 21 شحنة")).toBeVisible();
+  await page.getByRole("link", { name: /أرسل 12، ورجع منها 3/ }).focus();
+  await shotAll(page, "merchant-fading");
 });

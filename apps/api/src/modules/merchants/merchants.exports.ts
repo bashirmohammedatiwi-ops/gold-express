@@ -1,22 +1,29 @@
 /** ملفات التجار: القائمة، وملف تاجر واحد، وقائمة أسعاره التي تُرسل له */
 import {
+  dayOfText,
+  formatDate,
   formatDateTime,
   GOVERNORATES,
   idText,
   type MERCHANT_STATES,
   type Merchant,
+  type MerchantActivity,
   type MerchantPlaceRow,
   merchantListQuery,
   merchantPlacesQuery,
   PLACE_LACKS,
+  PROFIT_PART_CODES,
+  PROFIT_PARTS,
   type Store,
 } from "@dahab/shared";
 import { z } from "zod";
+import type { Db } from "../../db/client.ts";
 import { type Column, facts, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named, searched } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
 import { zoneName } from "../areas/areas.service.ts";
+import { merchantActivity } from "./merchant-activity.ts";
 import type { MerchantPrice, MerchantsService } from "./merchants.service.ts";
 import type { PlacesService } from "./places.service.ts";
 
@@ -54,6 +61,17 @@ const STORES: Column<Store>[] = [
   { label: "الحالة", width: 10, value: stateOf },
 ];
 
+const WEEKS: Column<MerchantActivity["weeks"][number]>[] = [
+  { label: "من", value: (week) => formatDate(dayOfText(week.from)) },
+  { label: "إلى", value: (week) => formatDate(dayOfText(week.to)) },
+  { label: "أرسل", kind: "number", value: (week) => week.sent },
+  { label: "رجع منها", kind: "number", value: (week) => week.returned },
+];
+const REASONS: Column<MerchantActivity["returns"]["reasons"][number]>[] = [
+  { label: "السبب", width: 30, value: (reason) => reason.label },
+  { label: "كم رجع", kind: "number", value: (reason) => reason.count },
+];
+
 const PRICES: Column<MerchantPrice>[] = [
   { label: "المحافظة", value: (p) => GOVERNORATES[p.governorate] },
   { label: "المنطقة", width: 30, value: (p) => p.areaName },
@@ -72,6 +90,7 @@ const PLACES: Column<MerchantPlaceRow>[] = [
 
 export function merchantExports(
   app: App,
+  db: Db,
   exporter: Exporter,
   merchants: MerchantsService,
   places: PlacesService,
@@ -119,6 +138,7 @@ export function merchantExports(
     query: z.object({ id: idText }),
     read: async (actor, { id }) => {
       const { stores, activity, pendingPriceList, ...merchant } = await merchants.file(actor, id);
+      const { weeks, returns, profit } = await merchantActivity(db, actor, id);
       return {
         title: `ملف ${merchant.name}`,
         sheets: [
@@ -144,6 +164,19 @@ export function merchantExports(
             ["آخر شحنة", activity.lastShipmentAt && formatDateTime(activity.lastShipmentAt)],
           ]),
           sheet("المتاجر", STORES, stores),
+          sheet("عمله كل أسبوع", WEEKS, weeks),
+          sheet("أسباب الراجع", REASONS, returns.reasons),
+          ...(profit
+            ? [
+                facts("ربحنا منه في 12 أسبوعاً (د.ع)", [
+                  ...PROFIT_PART_CODES.map((part): [string, number] => [
+                    PROFIT_PARTS[part].label,
+                    profit[part],
+                  ]),
+                  ["الربح", profit.profit],
+                ]),
+              ]
+            : []),
         ],
       };
     },

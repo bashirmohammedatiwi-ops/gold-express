@@ -20,7 +20,7 @@ import {
 } from "@dahab/shared";
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { type Db, elevated, type Tx } from "../../db/client.ts";
+import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
   branches,
   expenses,
@@ -220,6 +220,32 @@ async function ofMerchants(
     total: { ...totalOf(found[0]), transport },
     count: found[0]?.count ?? 0,
   };
+}
+
+/** لملف التاجر: ربحنا منه في هذه الأيام، ومن كم شحنة. من له فروع يرى ما وقع فيها وحده */
+export async function profitFrom(
+  tx: Tx,
+  actor: Actor,
+  merchantId: number,
+  { from, to }: Pick<ProfitQuery, "from" | "to">,
+): Promise<ProfitParts & { delivered: number }> {
+  const { delivered, ...parts } = onlyRow(
+    await tx
+      .select({
+        ...LINE_SUMS,
+        delivered: sql<number>`count(distinct ${profitLines.shipmentId})
+          filter (where ${profitLines.fees} > 0)`.mapWith(Number),
+      })
+      .from(profitLines)
+      .where(
+        and(
+          eq(profitLines.merchantId, merchantId),
+          ...onDays(profitLines.at, from, to),
+          inBranches(actor, profitLines.branchId),
+        ),
+      ),
+  );
+  return { ...withProfit(parts), delivered };
 }
 
 /** الفرع يسلّم لتجار يُحاسَبون في غيره، ويرى أسماءهم على شحناتهم */

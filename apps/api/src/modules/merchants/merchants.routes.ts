@@ -2,6 +2,7 @@
 import {
   decisionBody,
   idParam,
+  merchantActivitySchema,
   merchantCreateBody,
   merchantFileSchema,
   merchantListQuery,
@@ -13,6 +14,7 @@ import {
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { merchantActivity } from "./merchant-activity.ts";
 import { merchantExports } from "./merchants.exports.ts";
 import { MerchantsService } from "./merchants.service.ts";
 import { placeRoutes } from "./places.routes.ts";
@@ -27,7 +29,7 @@ export const merchantsModule: Module = {
     const stores = new StoresService(db);
     const priceListLinks = new PriceListLinksService(db);
     const places = new PlacesService(db);
-    merchantExports(app, exporter, merchants, places);
+    merchantExports(app, db, exporter, merchants, places);
     placeRoutes(app, db, places);
 
     app.get(
@@ -45,6 +47,14 @@ export const merchantsModule: Module = {
         schema: { params: idParam, response: { 200: merchantFileSchema } },
       },
       async (request) => merchants.file(actorOf(request), request.params.id),
+    );
+    app.get(
+      "/api/merchants/:id/activity",
+      {
+        onRequest: allow("merchants.read"),
+        schema: { params: idParam, response: { 200: merchantActivitySchema } },
+      },
+      async (request) => merchantActivity(db, actorOf(request), request.params.id),
     );
     app.post(
       "/api/merchants",

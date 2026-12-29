@@ -40,6 +40,7 @@ const FILES: Record<string, string> = {
   "/api/merchants": "merchants",
   "/api/merchant-places": "merchant-places",
   "/api/merchants/{id}": "merchant",
+  "/api/merchants/{id}/activity": "merchant",
   "/api/overview": "overview",
   "/api/overview/branches": "branches",
   "/api/price-floors": "price-floors",

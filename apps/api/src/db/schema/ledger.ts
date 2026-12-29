@@ -192,7 +192,13 @@ export const profitLines = pgTable(
     losses: amount("losses"),
     expenses: amount("expenses"),
   },
-  (t) => [index("profit_lines_branch_idx").on(t.branchId, t.at, t.entryId)],
+  (t) => [
+    index("profit_lines_branch_idx").on(t.branchId, t.at, t.entryId),
+    // ربحنا من تاجر واحد في ملفه، في كل فرع سلّم له
+    index("profit_lines_merchant_idx")
+      .on(t.merchantId, t.at)
+      .where(sql`${t.merchantId} is not null`),
+  ],
 );
 
 /**
