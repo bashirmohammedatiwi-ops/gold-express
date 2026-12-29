@@ -16,7 +16,7 @@ import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { escapeLike, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
+import { escapeLike, IS_OPEN, inStoresOf, shipmentsOfMember } from "../../lib/scope.ts";
 import {
   IS_COMING_BACK,
   needOf,
@@ -60,7 +60,8 @@ async function pathsTo(tx: Tx, member: Member, q: string): Promise<(SQL | undefi
   const byReference = eq(shipments.reference, text);
   const isName = !/^\d+$/.test(compact);
   if (!isName && compact.length < LEAST_DIGITS) return [byReference, byOldNumber];
-  // تُؤخذ شحناته أولاً ثم يُقرأ النص فيها. ومعاً في شرط واحد تمر القاعدة على شحنات غيره بالأرقام
+  // تُؤخذ شحناته أولاً ثم يُقرأ النص فيها. ورقم التاجر في select: لو عرفته القاعدة كبيراً لمرت
+  // بالأرقام على شحنات غيره كلها، ومن لم يرسل منذ مدة بينه وبين آخرها مليون
   const latest = tx
     .select({
       id: shipments.id,
@@ -68,7 +69,13 @@ async function pathsTo(tx: Tx, member: Member, q: string): Promise<(SQL | undefi
       phone: shipments.recipientPhone,
     })
     .from(shipments)
-    .where(and(shipmentsOfMember(member), gt(shipments.id, await lastOldId(tx, member))))
+    .where(
+      and(
+        sql`${shipments.merchantId} = (select ${member.merchantId}::integer)`,
+        inStoresOf(member),
+        gt(shipments.id, await lastOldId(tx, member)),
+      ),
+    )
     .orderBy(desc(shipments.id))
     .limit(LATEST_SEARCHED)
     .as("latest");
