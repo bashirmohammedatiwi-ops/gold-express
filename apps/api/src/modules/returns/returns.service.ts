@@ -4,6 +4,7 @@ import {
   type ReturnCounts,
   type ReturnGroup,
   type ReturnRow,
+  type ReturnSize,
   reasonShown,
   type returnGroupsQuery,
   type returnListQuery,
@@ -41,8 +42,9 @@ export class ReturnsService {
     this.#db = db;
   }
 
-  counts(actor: Actor, branchId: number): Promise<ReturnCounts> {
+  counts(actor: Actor, branchId: number, size?: ReturnSize): Promise<ReturnCounts> {
     return this.#at(actor, branchId, async (tx) => {
+      const sized = size && ofSize[size];
       const when = (list: SQL | undefined) => sql<number>`count(*) filter (where ${list})::int`;
       const [stored] = await tx
         .select({
@@ -51,12 +53,12 @@ export class ReturnsService {
           to_branches: when(LISTS.to_branches(branchId)),
         })
         .from(shipments)
-        .where(inStoreOf(branchId));
+        .where(and(inStoreOf(branchId), sized));
       if (!stored) throw new Error("count returned nothing");
       return {
         ...stored,
-        from_branches: await tx.$count(shipments, LISTS.from_branches(branchId)),
-        to_merchants: await tx.$count(shipments, LISTS.to_merchants(branchId)),
+        from_branches: await tx.$count(shipments, and(LISTS.from_branches(branchId), sized)),
+        to_merchants: await tx.$count(shipments, and(LISTS.to_merchants(branchId), sized)),
       };
     });
   }
@@ -87,6 +89,8 @@ export class ReturnsService {
             LISTS[query.list](branchId),
             query.size && ofSize[query.size],
             merchantId ? eq(shipments.merchantId, merchantId) : undefined,
+            // في المخزن يذهب الراجع المحلي وحده إلى التاجر. متاجره الأخرى تُجمع حسب فرعها.
+            merchantId && query.list === "in_store" ? isOurs(branchId) : undefined,
             toBranchId ? eq(shipments.originBranchId, toBranchId) : undefined,
             tripId ? eq(shipments.tripId, tripId) : undefined,
             query.cursor ? after(query.cursor) : undefined,
@@ -112,10 +116,10 @@ export class ReturnsService {
   /** لمن يذهب ما في القائمة أو من أين يأتي. ما يُمسح منه الآن أكثر أولاً */
   groups(
     actor: Actor,
-    { branchId, list }: z.output<typeof returnGroupsQuery>,
+    { branchId, list, size }: z.output<typeof returnGroupsQuery>,
   ): Promise<ReturnGroup[]> {
     return this.#at(actor, branchId, async (tx) => {
-      const where = LISTS[list](branchId);
+      const where = and(LISTS[list](branchId), size && ofSize[size]);
       const groups =
         list === "from_branches"
           ? await byTrip(tx, where)
@@ -187,9 +191,13 @@ async function byBranch(tx: Tx, branchId: number, where: SQL | undefined) {
     .select({ id: trips.id, toBranchId: trips.toBranchId, expectedAt: trips.expectedAt })
     .from(trips)
     .where(and(eq(trips.fromBranchId, branchId), eq(trips.status, "loading")))
-    .orderBy(asc(trips.expectedAt));
+    .orderBy(asc(trips.expectedAt), asc(trips.id));
+  const firstByDestination = new Map<number, (typeof open)[number]>();
+  for (const trip of open) {
+    if (!firstByDestination.has(trip.toBranchId)) firstByDestination.set(trip.toBranchId, trip);
+  }
   return rows.map(({ name, ...row }): ReturnGroup => {
-    const trip = open.find(({ toBranchId }) => toBranchId === row.toBranchId);
+    const trip = firstByDestination.get(row.toBranchId);
     return {
       ...{ kind: "load", subject: name, subjectId: trip ? String(trip.id) : null, ...row },
       ...{ at: trip?.expectedAt.toISOString() ?? null, isLate: false },
@@ -203,6 +211,7 @@ async function byTrip(tx: Tx, where: SQL | undefined) {
     .from(shipments)
     .where(where)
     .groupBy(shipments.tripId);
+  const counts = new Map(rows.map(({ tripId, count }) => [tripId, count]));
   const ids = rows.flatMap(({ tripId }) => tripId ?? []);
   if (ids.length === 0) return [];
   const coming = await tx
@@ -215,7 +224,7 @@ async function byTrip(tx: Tx, where: SQL | undefined) {
     .from(trips)
     .where(inArray(trips.id, ids));
   return coming.map(({ id, from, expectedAt, arrivedAt }): ReturnGroup => {
-    const count = rows.find(({ tripId }) => tripId === id)?.count ?? 0;
+    const count = counts.get(id) ?? 0;
     return {
       ...{ kind: "arrive", subject: from, subjectId: String(id), toBranchId: null },
       ...{ count, waiting: count, at: expectedAt.toISOString() },

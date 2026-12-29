@@ -274,17 +274,17 @@ export const storeWorkQuery = (branchId: number) =>
     ...LIVE,
   });
 /** عدد كل قائمة من قوائم الراجع */
-export const returnCountsQuery = (branchId: number) =>
+export const returnCountsQuery = (branchId: number, size: string) =>
   queryOptions({
-    queryKey: ["returns", "counts", branchId],
-    queryFn: () => api<ReturnCounts>(`/return-counts${queryString({ branchId })}`),
+    queryKey: ["returns", "counts", branchId, size],
+    queryFn: () => api<ReturnCounts>(`/return-counts${queryString({ branchId, size })}`),
     ...LIVE,
   });
 /** لمن يذهب ما في القائمة، أو من أين يأتي */
-export const returnGroupsQuery = (branchId: number, list: ReturnList) =>
+export const returnGroupsQuery = (branchId: number, list: ReturnList, size: string) =>
   queryOptions({
-    queryKey: ["returns", "groups", branchId, list],
-    queryFn: () => api<ReturnGroup[]>(`/return-groups${queryString({ branchId, list })}`),
+    queryKey: ["returns", "groups", branchId, list, size],
+    queryFn: () => api<ReturnGroup[]>(`/return-groups${queryString({ branchId, list, size })}`),
     ...LIVE,
   });
 export const returnsQuery = (filters: Filters) => ({

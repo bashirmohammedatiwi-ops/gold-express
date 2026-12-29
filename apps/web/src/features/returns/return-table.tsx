@@ -1,19 +1,25 @@
-import { RETURN_SIZE_LABELS, type ReturnRow, returnPlaceText } from "@dahab/shared";
+import { can, RETURN_SIZE_LABELS, type ReturnRow, returnPlaceText } from "@dahab/shared";
 import Link from "next/link";
 import { Badge, Table, textLink } from "@/components/ui";
 import { formatMoment } from "@/lib/format";
+import { useMe } from "@/lib/queries";
 
 const HEAD = ["الشحنة", "النوع", "التاجر", "فرع التاجر", "سبب الرجوع", "أين هي", "منذ"];
 
 export function ReturnTable({ rows }: { rows: ReturnRow[] }) {
+  const read = can(useMe(), "shipments.read");
   return (
     <Table head={HEAD}>
       {rows.map((row) => (
         <tr key={row.number}>
           <td>
-            <Link href={`/shipments/${row.number}`} className={textLink}>
+            {read ? (
+              <Link prefetch={false} href={`/shipments/${row.number}`} className={textLink}>
+                <bdi dir="ltr">{row.number}</bdi>
+              </Link>
+            ) : (
               <bdi dir="ltr">{row.number}</bdi>
-            </Link>
+            )}
             {row.recipientName && (
               <span className="block text-xs text-muted">{row.recipientName}</span>
             )}
@@ -32,10 +38,10 @@ export function ReturnTable({ rows }: { rows: ReturnRow[] }) {
           <td>{row.originBranchName}</td>
           <td>{row.reason}</td>
           <td>
-            {row.tripId === null ? (
+            {!read || row.tripId === null ? (
               returnPlaceText(row)
             ) : (
-              <Link href={`/trips/${row.tripId}`} className={textLink}>
+              <Link prefetch={false} href={`/trips/${row.tripId}`} className={textLink}>
                 {returnPlaceText(row)}
               </Link>
             )}

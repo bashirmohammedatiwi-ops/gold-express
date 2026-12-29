@@ -49,7 +49,7 @@ export function returnExports(app: App, exporter: Exporter, returns: ReturnsServ
     ],
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await returns.list(actor, query, maxRows);
-      const counts = await returns.counts(actor, query.branchId);
+      const counts = await returns.counts(actor, query.branchId, query.size);
       return {
         title: RETURN_LIST_LABELS[query.list],
         sheets: [

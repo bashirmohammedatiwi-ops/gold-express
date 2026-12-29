@@ -27,6 +27,7 @@ export function ReturnTabs({
             <Link
               href={hrefOf(list)}
               scroll={false}
+              prefetch={false}
               aria-current={list === open ? "page" : undefined}
               className={clsx(
                 "flex h-full flex-col justify-between gap-1 rounded-control px-3.5 py-2.5 max-lg:gap-0 max-lg:py-1.5",

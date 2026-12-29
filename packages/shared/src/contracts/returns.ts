@@ -86,12 +86,12 @@ export const returnListSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 
-export const returnCountsQuery = z.object({ branchId: idText });
+export const returnCountsQuery = returnListQuery.pick({ branchId: true, size: true });
 export const returnCountsSchema = z.record(z.enum(RETURN_LISTS), z.number().int());
 export type ReturnCounts = z.infer<typeof returnCountsSchema>;
 
 /** لكل جهة في القائمة ما ينتظرها، بشكل عمل المخزن نفسه فيُفتح مسحه مثله. done ما لا يخرج الآن */
-export const returnGroupsQuery = returnListQuery.pick({ branchId: true, list: true });
+export const returnGroupsQuery = returnListQuery.pick({ branchId: true, list: true, size: true });
 export const returnGroupSchema = storeWorkItemSchema.omit({ done: true }).extend({
   /** كل ما لهذه الجهة في القائمة. وwaiting ما يُمسح منه الآن */
   count: z.number().int(),

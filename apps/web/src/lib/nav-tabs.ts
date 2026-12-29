@@ -142,6 +142,7 @@ const SEES_PICKUPS: readonly Permission[] = [
   "couriers.supervise",
   "branches.read",
 ];
+export const SEES_MANIFESTS: readonly Permission[] = [...SEES_PICKUPS, "couriers.witness"];
 export const DISPATCH_TABS: readonly Tab[] = [
   { href: "/dispatch", label: "التوزيع", needsAny: ["couriers.supervise"] },
   { href: "/couriers", label: "المندوبون", needsAny: ["branches.read"] },
@@ -153,7 +154,7 @@ export const DISPATCH_TABS: readonly Tab[] = [
 ];
 export const STORE_TABS: readonly Tab[] = [
   { href: "/store", label: "عمل المخزن", needsAny: ["branches.read", "shipments.store"] },
-  { href: "/manifests", label: "منفيست التوصيل", needsAny: ["branches.read"] },
+  { href: "/manifests", label: "منفيست التوصيل", needsAny: SEES_MANIFESTS },
   { href: "/pickups", label: "طلبات الاستلام", needsAny: SEES_PICKUPS },
   { href: "/handovers", label: "العد مع التجار", needsAny: SEES_PICKUPS },
   { href: "/returns", label: "الراجع", needsAny: ["branches.read", "shipments.store"] },

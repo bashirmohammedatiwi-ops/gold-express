@@ -213,3 +213,85 @@ test("فرع آخر لا يقرأ راجع هذا الفرع، ومن لا يع�
   );
   expect(found.items).toHaveLength((await counts(store, w.basra)).in_store);
 });
+
+test("تتطابق مجموعات الراجع وأعدادها مع النوع عبر المخزن والرحلة وفرع التاجر", async () => {
+  const whole = await returned(w.basra);
+  const part = await returned(w.basra);
+  await w.owner.query(
+    "update shipments set split_from_id=(select id from shipments where number=$1) where number=$2",
+    [whole, part],
+  );
+  await w.mustAct(store, whole, "report_missing", { note: "ليست على الرف" });
+  const check = async (
+    cookie: string,
+    branch: Branch,
+    list: ReturnList,
+    size: "part" | "whole",
+    expected: string[],
+    waiting: number,
+  ) => {
+    const params = `branchId=${branch.id}&size=${size}`;
+    const counts = await w.must<ReturnCounts>(cookie, "GET", `/api/return-counts?${params}`);
+    const groups = await w.must<ReturnGroup[]>(
+      cookie,
+      "GET",
+      `/api/return-groups?${params}&list=${list}`,
+    );
+    expect(await numbers(cookie, branch, list, `&size=${size}`)).toEqual(expected);
+    expect(counts[list]).toBe(expected.length);
+    expect(groups).toHaveLength(expected.length);
+    if (expected.length) expect(groups[0]).toMatchObject({ count: 1, waiting });
+  };
+  expect(await groups(store, w.basra, "in_store")).toMatchObject([{ count: 2, waiting: 1 }]);
+  await check(store, w.basra, "in_store", "whole", [whole], 0);
+  await check(store, w.basra, "of_branches", "part", [part], 1);
+  await check(store, w.basra, "to_branches", "whole", [], 0);
+  await check(store, w.basra, "to_branches", "part", [part], 1);
+  await check(najafStore, w.najaf, "to_merchants", "part", [part], 0);
+  await tripTo([part]);
+  await check(najafStore, w.najaf, "from_branches", "part", [part], 1);
+  await check(najafStore, w.najaf, "from_branches", "whole", [], 0);
+  await check(store, w.basra, "of_branches", "part", [], 0);
+});
+
+test("رحلتان مفتوحتان إلى الوجهة نفسها لا تضاعفان عدد الراجع", async () => {
+  await returned(w.basra);
+  const first = await tripTo([]);
+  const second = await tripTo([]);
+  await w.owner.query("update trips set expected_at=$1 where id=any($2)", [
+    `${inDays(1)}T09:00:00+03:00`,
+    [first, second],
+  ]);
+  expect(await groups(store, w.basra, "to_branches")).toMatchObject([
+    { count: 1, waiting: 1, toBranchId: w.najaf.id, subjectId: String(first) },
+  ]);
+});
+
+test("التاجر في فرعين لا يدخل راجع متجره الآخر في مجموعة التسليم المحلي", async () => {
+  const local = await returned(w.najaf);
+  const other = await returned(w.najaf);
+  await w.owner.query("update shipments set origin_branch_id=$1 where number=$2", [
+    w.basra.id,
+    other,
+  ]);
+  const rows = await groups(najafStore, w.najaf, "in_store");
+  expect(rows).toHaveLength(2);
+  expect(rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        kind: "to_merchant",
+        subjectId: String(w.shop),
+        count: 1,
+        waiting: 1,
+      }),
+      expect.objectContaining({ kind: "load", toBranchId: w.basra.id, count: 1, waiting: 1 }),
+    ]),
+  );
+  expect(await numbers(najafStore, w.najaf, "in_store", `&merchantId=${w.shop}`)).toEqual([local]);
+  expect(await numbers(najafStore, w.najaf, "in_store", `&toBranchId=${w.basra.id}`)).toEqual([
+    other,
+  ]);
+  expect(await numbers(najafStore, w.najaf, "of_branches", `&merchantId=${w.shop}`)).toEqual([
+    other,
+  ]);
+});
