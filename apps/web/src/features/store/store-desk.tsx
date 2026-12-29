@@ -179,7 +179,14 @@ export function StoreDesk({ branch: { id, name, back } }: { branch: WorkBranch }
             {(["incoming", "outgoing"] as const).map((direction) => {
               const rows = others.filter((item) => isIncoming(item) === (direction === "incoming"));
               if (filtering && !rows.length) return null;
-              return <StoreColumn key={direction} direction={direction} items={rows} {...column} />;
+              return (
+                <StoreColumn
+                  key={`${direction}:${view.id}:${text.trim()}`}
+                  direction={direction}
+                  items={rows}
+                  {...column}
+                />
+              );
             })}
           </div>
         )
