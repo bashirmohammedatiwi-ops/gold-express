@@ -6,6 +6,8 @@ export interface WaitingScan {
   requestId: string;
   code: string;
   typedReason?: string;
+  /** قال نعم: يستلمها من رحلتها هذه */
+  otherTripId?: number;
 }
 
 const keyOf = (userId: string, sessionId: number) => `scans:${userId}:${sessionId}`;

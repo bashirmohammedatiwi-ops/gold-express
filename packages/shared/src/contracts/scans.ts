@@ -141,7 +141,11 @@ export const scanSessionSchema = z.object({
   openedByName: z.string(),
   openedAt: z.string(),
   closedAt: z.string().nullable(),
+  /** رحلة التحميل أو الوصول */
+  tripId: id.nullable(),
   counters: scanCountersSchema,
+  /** ما رُفض وبقي أمامنا، ولماذا. يوضع جانباً */
+  aside: z.array(z.object({ code: z.string(), message: z.string() })),
   scans: z.array(scanSchema),
 });
 export type ScanSession = z.infer<typeof scanSessionSchema>;
@@ -178,10 +182,12 @@ export const scanSessionListQuery = z.object({
   open: z.stringbool().optional(),
   cursor: idText.optional(),
 });
-export const scanSessionRowSchema = scanSessionSchema.omit({ scans: true, counters: true }).extend({
-  scanned: z.number().int(),
-  refused: z.number().int(),
-});
+export const scanSessionRowSchema = scanSessionSchema
+  .omit({ scans: true, counters: true, aside: true, tripId: true })
+  .extend({
+    scanned: z.number().int(),
+    refused: z.number().int(),
+  });
 export type ScanSessionRow = z.infer<typeof scanSessionRowSchema>;
 export const scanSessionListSchema = z.object({
   items: z.array(scanSessionRowSchema),

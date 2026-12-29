@@ -60,6 +60,25 @@ test("ما وصل في رحلة أخرى إلى الفرع نفسه سؤال، �
   expect(await countersOf(arriving)).toEqual({ expected: 1, scanned: 1, missing: 0, extra: 0 });
 });
 
+test("عند الإنهاء يُعرف ما يوضع جانباً ولماذا، وليس منه ما قُبل بعد السؤال", async () => {
+  const [mine, other, stranger] = [
+    await w.stored({}, w.najaf),
+    await w.stored({}, w.najaf),
+    await w.stored({}, w.najaf),
+  ];
+  const [first, second] = [await sent([mine]), await sent([other])];
+  const arriving = await w.openSession(store, "arrive", { tripId: first });
+  await w.scan(store, arriving, stranger);
+  await w.scan(store, arriving, stranger);
+  await w.scan(store, arriving, other);
+  await w.scan(store, arriving, other, { otherTripId: second });
+  const session = await w.must<ScanSession>(store, "GET", `/api/scan-sessions/${arriving}`);
+  expect(session).toMatchObject({ tripId: first, counters: { missing: 1, extra: 1 } });
+  expect(session.aside).toEqual([
+    { code: stranger, message: expect.stringContaining("لم تُحمَّل في رحلة") },
+  ]);
+});
+
 test("كيس من رحلة أخرى سؤال أيضاً، ولا يُفتح قبل الجواب", async () => {
   const [mine, bagged] = [await w.stored({}, w.najaf), await w.stored({}, w.najaf)];
   const bag = await w.must<{ id: number; code: string }>(najafStore, "POST", "/api/bags", {

@@ -6,10 +6,10 @@ import { formatMoney } from "@/lib/format";
 import { waitingQuery } from "@/lib/work-queries";
 
 /** ما لم يُمسح بعد، ليُبحث عنه بالاسم والمنطقة */
-export function WaitingDialog({ sessionId, onClose }: { sessionId: number; onClose: () => void }) {
+export function WaitingRows({ sessionId }: { sessionId: number }) {
   const query = useQuery({ ...waitingQuery(sessionId), staleTime: 0 });
   return (
-    <Dialog title="لم تُمسح بعد" onClose={onClose}>
+    <>
       <div className="-mx-5">
         <Rows>
           {query.data?.map((item) => (
@@ -25,6 +25,18 @@ export function WaitingDialog({ sessionId, onClose }: { sessionId: number; onClo
         </Rows>
       </div>
       <ListState query={query} empty={query.data?.length === 0} emptyText="مُسحت كلها." />
-    </Dialog>
+    </>
   );
 }
+
+export const WaitingDialog = ({
+  sessionId,
+  onClose,
+}: {
+  sessionId: number;
+  onClose: () => void;
+}) => (
+  <Dialog title="لم تُمسح بعد" onClose={onClose}>
+    <WaitingRows sessionId={sessionId} />
+  </Dialog>
+);

@@ -40,7 +40,7 @@ export default function TripPage({ params }: { params: Promise<{ id: string }> }
     >
       <TripActions trip={trip} />
       {trip.note && <Notice tone={trip.missing > 0 ? "bad" : "neutral"}>{trip.note}</Notice>}
-      <ManifestPanel shipments={trip.shipments} />
+      <ManifestPanel shipments={trip.shipments} isArriving={trip.status === "arrived"} />
     </Page>
   );
 }
