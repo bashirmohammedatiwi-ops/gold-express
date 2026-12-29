@@ -2,6 +2,7 @@ import type { OwnHandoverWork, OwnPickupPlace } from "@dahab/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { LIVE } from "@/lib/work-queries";
+import { unreadQuery } from "../notices/queries";
 import { useCan } from "../queries";
 
 /** ما بين التاجر والمندوب الآن. يتجدد وحده، فالمندوب يعدّ وهو واقف */
@@ -24,10 +25,12 @@ export const notSentIn = (work: OwnHandoverWork): OwnPickupPlace[] =>
 /** العدد الذهبي بجانب كل قسم في القائمة: ما عليه هو، لا ما ينتظر المندوب */
 export function useWaiting(): Partial<Record<string, number>> {
   const work = useQuery({ ...handoverWorkQuery, enabled: useCan("shipments.handover") }).data;
-  if (!work) return {};
+  const notices = { "/notices": useQuery(unreadQuery).data?.unread ?? 0 };
+  if (!work) return notices;
   const pickups = work.confirms.filter(({ kind }) => kind === "pickup").length;
   const ready = notSentIn(work).reduce((sum, place) => sum + place.ready, 0);
   return {
+    ...notices,
     "/handover": pickups + work.packing.length + ready,
     "/returns": work.confirms.length - pickups,
   };

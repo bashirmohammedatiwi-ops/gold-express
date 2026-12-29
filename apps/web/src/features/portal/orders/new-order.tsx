@@ -6,9 +6,9 @@ import { FileSpreadsheet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ChooseOption, NamedOptions } from "@/components/choices";
-import { ButtonLink, More, Notice, Panel, SelectField } from "@/components/ui";
+import { ButtonLink, ListState, More, Notice, Panel, SelectField } from "@/components/ui";
 import { MessageReader } from "@/features/shipments/message-reader";
-import { valuesOf } from "@/features/shipments/shipment-input";
+import { type RecipientValues, valuesOf } from "@/features/shipments/shipment-input";
 import { numberOrNull } from "@/lib/form";
 import { useSave } from "@/lib/queries";
 import { send } from "../api";
@@ -16,10 +16,24 @@ import { useMember } from "../queries";
 import { NEW_ORDER } from "../shell/nav";
 import { PortalPage } from "../shell/page";
 import { OrderForm } from "./order-form";
-import { ownAreasQuery } from "./queries";
+import { valuesOfOrder } from "./order-values";
+import { orderQuery, ownAreasQuery } from "./queries";
+
+/** طلب جديد لزبون سابق: يُملأ من آخر طلب له كل ما يخص الزبون، ويبقى المبلغ */
+export function OrderLike({ number }: { number: string }) {
+  const query = useQuery({ ...orderQuery(number), refetchInterval: false });
+  if (query.data) return <NewOrder customer={valuesOfOrder(query.data).recipient} />;
+  return (
+    <PortalPage title="طلب جديد">
+      <Panel>
+        <ListState query={query} empty={false} emptyText="" />
+      </Panel>
+    </PortalPage>
+  );
+}
 
 /** إضافة طلب. بعد الحفظ شاشة أخرى تقول أين هو وما الخطوة التالية */
-export function NewOrder() {
+export function NewOrder({ customer }: { customer?: RecipientValues }) {
   const router = useRouter();
   const { stores, isMerchantActive } = useMember();
   const areas = useQuery(ownAreasQuery).data;
@@ -68,9 +82,11 @@ export function NewOrder() {
       {read && <Notice tone="good">رتبنا ما فهمناه من الرسالة. راجعه، وأكمل ما بقي فارغاً.</Notice>}
       <OrderForm
         key={read?.at}
-        {...(read && { start: valuesOf(read.message) })}
+        {...(read
+          ? { start: valuesOf(read.message) }
+          : customer && { start: { recipient: customer, parcel: {} } })}
         storeId={numberOrNull(storeId)}
-        looksUpCustomer
+        looksUpCustomer={!customer}
         save={save}
         submitLabel="احفظ الطلب"
         below="لا يُرسل شيء الآن. بعد الحفظ تطبع ملصقه."

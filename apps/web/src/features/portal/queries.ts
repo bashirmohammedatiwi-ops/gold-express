@@ -1,5 +1,5 @@
 import type { CodeSource, MemberMe, MemberPower } from "@dahab/shared";
-import { memberCan } from "@dahab/shared";
+import { GOVERNORATES, memberCan } from "@dahab/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { RARELY } from "@/lib/queries";
@@ -29,4 +29,11 @@ export function useMember(): MemberNow {
 /** هل هذا من عمله؟ السيرفر يسأل السؤال نفسه مع كل طلب، وهذا لما يظهر أمامه فقط */
 export function useCan(power: MemberPower): boolean {
   return memberCan(useMember(), power);
+}
+
+/** ما يعمل فيه هذا الموظف. من لم يُقيَّد بمحافظات فكلها له */
+export function useGovernorates(): Record<string, string> {
+  const { governorates } = useMember();
+  if (governorates.length === 0) return GOVERNORATES;
+  return Object.fromEntries(governorates.map((code) => [code, GOVERNORATES[code]]));
 }

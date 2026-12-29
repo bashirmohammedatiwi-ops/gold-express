@@ -10,21 +10,31 @@ export interface OrderValues {
   recipient: RecipientValues;
   parcel: ParcelValues;
   reference?: string | null;
+  goods?: OwnShipment["goods"];
 }
 export const valuesOfOrder = (order: OwnShipment): OrderValues => ({
   recipient: { ...order, phone: order.recipientPhone, phone2: order.recipientPhone2 },
   parcel: order,
   reference: order.reference,
+  goods: order.goods,
 });
 
 /** ما يُكتب في النموذج غير المبلغ. المبلغ محسوب، فلا يُقرأ من حقله */
-export const bodyOf = (fields: Record<string, string>, codAmount: number) => ({
+export const bodyOf = (
+  fields: Record<string, string>,
+  { codAmount, goods }: { codAmount: number; goods: readonly GoodsLine[] },
+) => ({
   ...recipientOf(fields),
   ...parcelOf(fields),
   codAmount,
+  // لا حقل له إذا اختار من بضاعته، والسيرفر يكتبه منها
+  description: fields.description || null,
+  goods: goods.map(({ goodId, count }) => ({ goodId, count })),
   allowOpen: fields.allowOpen === "on",
   reference: fields.reference || null,
 });
+
+export type GoodsLine = OwnShipment["goods"][number];
 
 /**
  * المبلغ كما يفهمه التاجر: يكتب ثمن بضاعته أو المبلغ كاملاً، ونحسب ما يدفعه الزبون وما يبقى له.
@@ -50,6 +60,19 @@ export function useAmounts(
   const asksValue = isWritten && needsValue(codAmount);
   return {
     ...{ seesFee, price, setPrice, isPrepaid, setPrepaid, addsFee, setAddsFee, value, setValue },
+    /**
+     * مجموع البضاعة يملأ ثمنها، ما لم يكتب التاجر غيره. ومن لا يرى الأجرة يكتب المبلغ كله،
+     * والمجموع بلا توصيل، فلا نكتبه له.
+     */
+    fill: ({ before, after }: { before: number; after: number }) => {
+      if (!seesFee || isPrepaid) return;
+      const isEmpty = price === "";
+      /** حُفظ من قبل مجموعاً ومعه أجرته */
+      const isWithFee = !addsFee && before > 0 && written === before + (fee ?? 0);
+      if (!isEmpty && !isWithFee && written !== before) return;
+      setPrice(after === 0 ? "" : String(after));
+      if (isEmpty || isWithFee) setAddsFee(true);
+    },
     fee,
     feeError: quote.error,
     codAmount,

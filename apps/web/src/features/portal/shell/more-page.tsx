@@ -8,7 +8,7 @@ import { SignOutButton } from "@/features/session/sign-out-button";
 import { formatNumber } from "@/lib/format";
 import { useMember } from "../queries";
 import { LOGOUT } from "./member-bar";
-import { mayAddOrders, sectionsFor } from "./nav";
+import { groupsFor, mayAddOrders } from "./nav";
 import { PortalPage } from "./page";
 import { useWaiting } from "./waiting";
 
@@ -18,33 +18,35 @@ export function MorePage() {
   const waiting = useWaiting();
   return (
     <PortalPage narrow title="المزيد">
-      <Panel>
-        <Rows>
-          {sectionsFor(me).map(({ href, label, icon }) => (
-            <Row
-              key={href}
-              href={href}
-              mark={<IconTile icon={icon} tone="brand" />}
-              title={label}
-              aside={
-                waiting[href] ? (
-                  <span className="rounded-pill bg-gold px-2 text-sm font-bold text-on-gold tabular-nums">
-                    <span className="sr-only">ينتظرك </span>
-                    {formatNumber(waiting[href])}
-                  </span>
-                ) : undefined
-              }
-            />
-          ))}
-          {mayAddOrders(me) && (
-            <Row
-              href="/uploads"
-              mark={<IconTile icon={FileSpreadsheet} tone="brand" />}
-              title="طلبات من Excel"
-            />
-          )}
-        </Rows>
-      </Panel>
+      {groupsFor(me).map((sections, index) => (
+        <Panel key={sections[0]?.href}>
+          <Rows>
+            {sections.map(({ href, label, icon }) => (
+              <Row
+                key={href}
+                href={href}
+                mark={<IconTile icon={icon} tone="brand" />}
+                title={label}
+                aside={
+                  waiting[href] ? (
+                    <span className="rounded-pill bg-gold px-2 text-sm font-bold text-on-gold tabular-nums">
+                      <span className="sr-only">ينتظرك </span>
+                      {formatNumber(waiting[href])}
+                    </span>
+                  ) : undefined
+                }
+              />
+            ))}
+            {index === 0 && mayAddOrders(me) && (
+              <Row
+                href="/uploads"
+                mark={<IconTile icon={FileSpreadsheet} tone="brand" />}
+                title="طلبات من Excel"
+              />
+            )}
+          </Rows>
+        </Panel>
+      ))}
       <Panel>
         <Rows>
           <Row

@@ -2,6 +2,8 @@
 
 import {
   counted,
+  FAILURE_REASONS,
+  type FailureReason,
   GOVERNORATES,
   type Governorate,
   LABELS_BY_NUMBER,
@@ -27,7 +29,7 @@ import {
 } from "@/components/ui";
 import { useFilters, useSearchText } from "@/lib/filters";
 import { formatNumber, namedDay } from "@/lib/format";
-import { useMember } from "../queries";
+import { useGovernorates, useMember } from "../queries";
 import { mayAddOrders, NEW_ORDER } from "../shell/nav";
 import { PortalPage } from "../shell/page";
 import { OrderTable } from "./order-table";
@@ -36,22 +38,25 @@ import { orderCountsQuery, ordersQuery } from "./queries";
 import { SelectedBar } from "./selected-bar";
 import { PATH } from "./where";
 
-/** أقسام تجمع أكثر من مكان */
+/** أقسام تجمع أكثر من مكان. returned ما رجع وما هو راجع، كما يعدّه التقرير */
 const ACROSS = {
-  needs: { title: "تنتظر جوابك", empty: "لا طلب ينتظر جوابك." },
-  running: { title: "لم تصل بعد", empty: "لا طلب في الطريق." },
+  needs: { title: "تنتظر جوابك", empty: "لا طلب ينتظر جوابك.", asks: { view: "needs" } },
+  running: { title: "لم تصل بعد", empty: "لا طلب في الطريق.", asks: { view: "running" } },
+  returned: { title: "رجعت", empty: "لا طلب رجع.", asks: { mark: "returned" } },
 } as const;
 type Across = keyof typeof ACROSS;
 const isAcross = (text: string): text is Across => text in ACROSS;
+const isReason = (text: string): text is FailureReason => text in FAILURE_REASONS;
 const isPlace = (text: string): text is OwnPlace => text in OWN_PLACES;
 
 /** الطلبات بمكانها. يفتح على «عندك»، فهو المكان الوحيد الذي ينتظر التاجر فيه عمل */
 export function OrdersPage() {
   const me = useMember();
+  const governorates = useGovernorates();
   const [filters, setFilters] = useFilters(
-    ...(["place", "view", "mark", "q", "storeId", "governorate", "from", "to"] as const),
+    ...(["place", "view", "mark", "q", "storeId", "governorate", "from", "to", "reason"] as const),
   );
-  const { q, storeId, governorate, from, to } = filters;
+  const { q, storeId, governorate, from, to, reason } = filters;
   const { text, setText, settled } = useSearchText(q);
   /** ما يفتحه عدد من شاشة أخرى، من كل الأماكن معاً */
   const view = isAcross(filters.view) ? filters.view : undefined;
@@ -61,7 +66,7 @@ export function OrdersPage() {
   const listed = {
     ...{ storeId, governorate, from, to, q: settled },
     // البحث في الطلبات كلها أينما كانت
-    ...(isSearching ? {} : view ? { view } : { place, mark: filters.mark }),
+    ...(isSearching ? {} : view ? { ...ACROSS[view].asks, reason } : { place, mark: filters.mark }),
   };
   const query = useInfiniteQuery({
     ...ordersQuery(listed),
@@ -82,7 +87,7 @@ export function OrdersPage() {
   const open = (change: Partial<typeof filters>) => {
     setSelected(new Set());
     setText("");
-    setFilters({ place: "", view: "", mark: "", q: "", ...change });
+    setFilters({ place: "", view: "", mark: "", q: "", reason: "", ...change });
   };
   const shown = orders.slice(0, LABELS_BY_NUMBER);
   return (
@@ -145,7 +150,7 @@ export function OrdersPage() {
             onChange={(event) => setFilters({ governorate: event.target.value })}
           >
             <option value="">كل المحافظات</option>
-            <LabelOptions labels={GOVERNORATES} />
+            <LabelOptions labels={governorates} />
           </SelectField>
           <div className="grid gap-4 sm:grid-cols-2">
             <DateField
@@ -170,9 +175,11 @@ export function OrdersPage() {
               {ACROSS.needs.title} <Count of={counts.needs} />
             </Toggle>
           )}
-          {view === "running" && (
+          {/* جاء إليها من عدد في شاشة أخرى. الضغطة تخرج منها */}
+          {(view === "running" || view === "returned") && (
             <Toggle pressed={!isSearching} onChange={() => open({})}>
-              {ACROSS.running.title} <Count of={counts?.running} />
+              {ACROSS[view].title}
+              {isReason(reason) && `: ${FAILURE_REASONS[reason]}`}
             </Toggle>
           )}
           <Toggle

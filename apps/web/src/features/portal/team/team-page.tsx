@@ -1,6 +1,13 @@
 "use client";
 
-import { INVITE_HOURS, inOrderWords, JOBS, type Team, type TeamMember } from "@dahab/shared";
+import {
+  GOVERNORATES,
+  INVITE_HOURS,
+  inOrderWords,
+  JOBS,
+  type Team,
+  type TeamMember,
+} from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
 import Link from "next/link";
@@ -125,6 +132,7 @@ function MemberRow({
   );
   const { fullName, phone, job, state, stopReason, stores, allStores, canText, lastSeenAt } =
     member;
+  const { governorates } = member;
   const isWaiting = state === "invited" || state === "invite_ended";
   return (
     <li className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4">
@@ -136,6 +144,8 @@ function MemberRow({
         <p className="font-semibold">
           {JOBS[job].label}
           {!allStores && team.stores.length > 1 && `، ${stores.map(({ name }) => name).join("، ")}`}
+          {governorates.length > 0 &&
+            `، لمحافظات: ${governorates.map((code) => GOVERNORATES[code]).join("، ")}`}
         </p>
         <p className="text-sm text-muted">
           {stopReason ? STOPPED[stopReason] : job !== "owner" && inOrderWords(canText)}

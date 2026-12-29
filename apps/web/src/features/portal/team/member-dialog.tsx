@@ -3,6 +3,8 @@
 import {
   DISCOUNT_PER_DAY,
   DISCOUNT_PER_SHIPMENT,
+  type Governorate,
+  GUARDED_POWERS,
   type HiredJob,
   inOrderWords,
   JOBS,
@@ -16,6 +18,7 @@ import {
   workSentences,
 } from "@dahab/shared";
 import { useState } from "react";
+import { GOVERNORATE_LIST } from "@/components/choices";
 import { RadioCards } from "@/components/radio-cards";
 import {
   AmountField,
@@ -49,8 +52,12 @@ function useWork(member: TeamMember | undefined, team: Team) {
     (member && !member.allStores ? member.stores : team.stores).map(({ id }) => String(id)),
   );
   const [onlyOwn, setOnlyOwn] = useState(member?.onlyOwn ?? false);
+  const [governorates, setGovernorates] = useState<readonly Governorate[]>(
+    member?.governorates ?? [],
+  );
   return {
     ...{ job, powers, storeIds, onlyOwn, setPowers, setStoreIds, setOnlyOwn },
+    ...{ governorates, setGovernorates },
     /** العمل الجديد يعيد صلاحياته إلى أصله، فلا يبقى مفتوحاً ما فُتح لعمل آخر */
     pickJob: (next: HiredJob) => {
       setJob(next);
@@ -86,6 +93,8 @@ export function MemberDialog({
   );
   const errors = fieldErrors(save.error);
   const seesAll = powers.includes("money.use") || job === "accountant";
+  /** المال وإدارة الفريق للحساب كله، فلا يأخذهما من يعمل في محافظات بعينها */
+  const isWhole = powers.some((power) => GUARDED_POWERS.includes(power));
   return (
     <Dialog title={member ? `عمل ${member.fullName}` : "موظف جديد"} wide onClose={onClose}>
       <form
@@ -101,7 +110,10 @@ export function MemberDialog({
             ...{ fullName, job, onlyOwn, ...(member ? {} : { phone }) },
             storeIds: seesAll ? [] : storeIds.map(Number),
             // مدير المتجر يعطي العمل كما هو، ولا يفتح فيه شيئاً
-            ...(isOwner && { powers, ...limits }),
+            ...(isOwner && {
+              ...{ powers, ...limits },
+              governorates: isWhole ? [] : work.governorates,
+            }),
             ...(fields.code && { code: fields.code }),
           };
           const isGuarded = isOwner && needsFreshCode(member ?? null, { powers, ...limits });
@@ -170,6 +182,15 @@ export function MemberDialog({
             <CheckLine checked={onlyOwn} onChange={work.setOnlyOwn}>
               يرى طلباته هو فقط، لا طلبات زملائه
             </CheckLine>
+            {!isWhole && (
+              <CheckGroup
+                title="محافظات بعينها (بلا اختيار: كلها)"
+                options={GOVERNORATE_LIST}
+                chosen={work.governorates}
+                onChange={work.setGovernorates}
+                error={errors.governorates}
+              />
+            )}
             {powers.includes("amount.approve") && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <AmountField

@@ -1,13 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import clsx from "clsx";
 import { type ReactNode, useState } from "react";
-import { GovernorateField, NamedOptions } from "@/components/choices";
+import { ChooseOption, LabelOptions, NamedOptions } from "@/components/choices";
 import {
-  AmountField,
   Button,
-  CheckLine,
   FormError,
   fieldErrors,
   More,
@@ -21,9 +18,11 @@ import { OwnCustomerCard } from "@/features/customers/customer-card";
 import { type RecipientFieldName, useRecipient } from "@/features/shipments/use-recipient";
 import { formObject, numberOrNull } from "@/lib/form";
 import { useIsWide } from "@/lib/use-is-wide";
-import { useMember } from "../queries";
+import { useGovernorates, useMember } from "../queries";
+import { AmountPanel, GoodsValue } from "./amount-panel";
+import { GoodsPanel } from "./goods-panel";
 import { MoneyLines, MoneyWarning } from "./money-lines";
-import { type Amounts, bodyOf, type OrderValues, useAmounts } from "./order-values";
+import { type Amounts, bodyOf, type GoodsLine, type OrderValues, useAmounts } from "./order-values";
 import { ownAreasQuery } from "./queries";
 
 type Recipient = ReturnType<typeof useRecipient>;
@@ -51,30 +50,41 @@ export function OrderForm({
   looksUpCustomer?: boolean;
   onSave: (body: ReturnType<typeof bodyOf>) => void;
 }) {
-  const { merchantId } = useMember();
+  const { merchantId, stores } = useMember();
   const recipient = useRecipient(start.recipient, merchantId);
   const amounts = useAmounts(start.parcel, {
     storeId,
-    areaId: numberOrNull(recipient.texts.areaId),
+    // لكل متجر أجرته، فلا نسأل عنها قبل أن يختاره
+    areaId: storeId === null && stores.length > 1 ? null : numberOrNull(recipient.texts.areaId),
   });
+  const [goods, setGoods] = useState<readonly GoodsLine[]>(start.goods ?? []);
   const errors = fieldErrors(save.error);
   return (
     <form
       onSubmit={(event) => {
         const fields = formObject(event);
-        if (!amounts.amountNote && !amounts.valueNote) onSave(bodyOf(fields, amounts.codAmount));
+        if (amounts.amountNote || amounts.valueNote) return;
+        onSave(bodyOf(fields, { codAmount: amounts.codAmount, goods }));
       }}
       className="grid items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_21rem]"
     >
       <div className="grid gap-4.5">
         <CustomerPanel recipient={recipient} errors={errors} looksUp={looksUpCustomer} />
+        <GoodsPanel
+          goods={goods}
+          error={errors.goods}
+          onChange={(next, sums) => {
+            setGoods(next);
+            amounts.fill(sums);
+          }}
+        />
         <AmountPanel amounts={amounts} errors={errors} />
         <Panel className="px-5 py-2">
           <More
             label="تفاصيل أخرى (اختياري)"
             open={Object.keys(errors).some((name) => EXTRAS.has(name)) || undefined}
           >
-            <Extras start={start} recipient={recipient} amounts={amounts} errors={errors} />
+            <Extras {...{ start, recipient, amounts, errors }} describes={goods.length === 0} />
           </More>
         </Panel>
       </div>
@@ -112,6 +122,7 @@ function CustomerPanel({
   looksUp: boolean;
 }) {
   const areas = useQuery(ownAreasQuery).data ?? [];
+  const governorates = useGovernorates();
   const isWide = useIsWide();
   const choices = areas.filter(({ governorate }) => governorate === texts.governorate);
   const field = (name: RecipientFieldName) => ({
@@ -135,11 +146,17 @@ function CustomerPanel({
         />
         <TextField label="اسم الزبون" {...field("recipientName")} required minLength={2} />
         {looksUp && <OwnCustomerCard phone={texts.recipientPhone} areas={areas} onUse={fill} />}
-        <GovernorateField
+        <SelectField
+          label="المحافظة"
+          name="governorate"
           value={texts.governorate}
           onChange={(event) => write({ governorate: event.target.value, areaId: "" })}
           error={errors.governorate}
-        />
+          required
+        >
+          <ChooseOption />
+          <LabelOptions labels={governorates} />
+        </SelectField>
         <SelectField
           label="المنطقة"
           {...field("areaId")}
@@ -147,9 +164,7 @@ function CustomerPanel({
           hint={texts.governorate ? undefined : "اختر المحافظة أولاً"}
           required
         >
-          <option value="" disabled>
-            اختر
-          </option>
+          <ChooseOption />
           <NamedOptions items={choices} />
         </SelectField>
         <div className="sm:col-span-2">
@@ -165,108 +180,33 @@ function CustomerPanel({
   );
 }
 
-const CHOICE =
-  "min-h-11 rounded-control px-3.5 py-2 text-start font-semibold sm:text-center sm:flex-1";
-
-/** المبلغ كاملاً أو ثمن البضاعة وحده. من لا يرى الأجرة يكتب المبلغ كاملاً */
-function AmountPanel({ amounts, errors }: { amounts: Amounts; errors: Record<string, string> }) {
-  const { isPrepaid, addsFee, fee } = amounts;
-  return (
-    <Panel>
-      <PanelTitle>المبلغ</PanelTitle>
-      <div className="grid gap-4 px-5 pb-5">
-        {!isPrepaid && (
-          <>
-            {amounts.seesFee && (
-              <fieldset className="flex gap-1.5 rounded-control bg-sand p-1.5 max-sm:flex-col">
-                <legend className="sr-only">ما الذي تكتبه في المبلغ؟</legend>
-                {[
-                  { adds: false, label: "المبلغ كله مع التوصيل" },
-                  { adds: true, label: "ثمن البضاعة، وزد عليه التوصيل" },
-                ].map(({ adds, label }) => (
-                  <button
-                    key={label}
-                    type="button"
-                    aria-pressed={addsFee === adds}
-                    onClick={() => amounts.setAddsFee(adds)}
-                    className={clsx(CHOICE, addsFee === adds && "bg-panel text-link shadow-ticket")}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </fieldset>
-            )}
-            <AmountField
-              label={addsFee ? "ثمن البضاعة (د.ع)" : "كم يدفع الزبون؟ (د.ع)"}
-              name="price"
-              min={0}
-              value={amounts.price}
-              onChange={(event) => amounts.setPrice(event.target.value)}
-              error={amounts.amountNote ?? errors.codAmount}
-              hint={
-                addsFee
-                  ? fee === undefined
-                    ? "نزيد عليه أجرة التوصيل بعد أن تختار المنطقة"
-                    : undefined
-                  : "ومعه أجرة التوصيل"
-              }
-            />
-          </>
-        )}
-        {amounts.feeError && <p className="text-bad">{amounts.feeError.message}</p>}
-        <CheckLine checked={isPrepaid} onChange={amounts.setPrepaid}>
-          الزبون دفع لي من قبل، فلا يأخذ منه المندوب شيئاً
-        </CheckLine>
-        {amounts.asksValue && <GoodsValue amounts={amounts} errors={errors} />}
-      </div>
-    </Panel>
-  );
-}
-
-/** لازمة لما يزيد مبلغه أو لا مبلغ عليه، واختيارية لغيره */
-const GoodsValue = ({
-  amounts,
-  errors,
-  isOptional = false,
-}: {
-  amounts: Amounts;
-  errors: Record<string, string>;
-  isOptional?: boolean;
-}) => (
-  <AmountField
-    label="قيمة البضاعة (د.ع)"
-    name="declaredValue"
-    min={0}
-    required={!isOptional}
-    value={amounts.value}
-    onChange={(event) => amounts.setValue(event.target.value)}
-    error={amounts.valueNote ?? errors.declaredValue}
-    hint="نعوضك بها إذا ضاعت أو تلفت"
-  />
-);
-
 const EXTRAS = new Set(["description", "pieces", "recipientPhone2", "reference", "notes"]);
 function Extras({
   start,
   recipient: { texts, write },
   amounts,
   errors,
+  describes,
 }: {
   start: OrderValues;
   recipient: Recipient;
   amounts: Amounts;
   errors: Record<string, string>;
+  /** من اختار من بضاعته لا يكتب ما في الطرد مرة ثانية */
+  describes: boolean;
 }) {
   const { allowOpen } = useMember();
   const [opens, setOpens] = useState(start.parcel.allowOpen ?? allowOpen);
   return (
     <div className="grid items-start gap-4 pb-4 sm:grid-cols-2">
-      <TextField
-        label="ما في الطرد"
-        name="description"
-        defaultValue={start.parcel.description ?? ""}
-        error={errors.description}
-      />
+      {describes && (
+        <TextField
+          label="ما في الطرد"
+          name="description"
+          defaultValue={start.goods?.length ? "" : (start.parcel.description ?? "")}
+          error={errors.description}
+        />
+      )}
       <TextField
         label="عدد القطع"
         name="pieces"

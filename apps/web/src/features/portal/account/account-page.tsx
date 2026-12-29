@@ -1,6 +1,6 @@
 "use client";
 
-import { inOrderWords, JOBS } from "@dahab/shared";
+import { GOVERNORATES, type Governorate, inOrderWords, JOBS } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Facts } from "@/components/facts";
 import { Notice, Panel, PanelTitle } from "@/components/ui";
@@ -9,6 +9,7 @@ import { Places } from "../session/places";
 import { PortalPage } from "../shell/page";
 import { NewPhone } from "./new-phone";
 import { OrderRules } from "./order-rules";
+import { StoresPanel } from "./stores-panel";
 
 /** من أنا، وما أستطيع، وأين أعمل. ولصاحب الحساب رقمه وقواعد طلباته */
 export function AccountPage() {
@@ -36,12 +37,16 @@ export function AccountPage() {
                     "متاجرك",
                     me.allStores ? "كل المتاجر" : me.stores.map(({ name }) => name).join("، "),
                   ],
+                  ...(me.governorates.length > 0
+                    ? ([["محافظاتك", namesOf(me.governorates)]] as const)
+                    : []),
                   ["تستطيع", inOrderWords(me.canText)],
                   ...(me.cannotText ? ([["لا تستطيع", inOrderWords(me.cannotText)]] as const) : []),
                 ] as [string, string][])),
           ]}
         />
       </Panel>
+      {isOpen && <StoresPanel />}
       {isOpen && <OrderRules />}
       {data && data.places.length + data.invites.length > 1 && (
         <section className="grid gap-3">
@@ -52,3 +57,6 @@ export function AccountPage() {
     </PortalPage>
   );
 }
+
+const namesOf = (governorates: readonly Governorate[]): string =>
+  governorates.map((code) => GOVERNORATES[code]).join("، ");

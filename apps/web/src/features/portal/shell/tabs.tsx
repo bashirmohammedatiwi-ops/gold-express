@@ -21,15 +21,13 @@ export function PortalTabs() {
   const shown = sections.slice(0, mayAdd ? SHOWN - 1 : SHOWN);
   const isAdding = pathname === NEW_ORDER;
   const open = isAdding ? undefined : sectionAt(shown, pathname);
+  const behind = sections
+    .slice(shown.length)
+    .reduce((sum, { href }) => sum + (waiting[href] ?? 0), 0);
   const tabs = shown.map(({ href, icon, label, short }) => (
     <PhoneTab key={href} href={href} icon={icon} isOpen={open?.href === href}>
       {short ?? label}
-      {waiting[href] ? (
-        <span className="absolute start-[calc(50%+0.5rem)] top-1.5 rounded-pill bg-gold px-1.5 text-xs font-bold text-on-gold tabular-nums">
-          <span className="sr-only">ينتظرك </span>
-          {formatNumber(waiting[href])}
-        </span>
-      ) : null}
+      <Waiting count={waiting[href]} />
     </PhoneTab>
   ));
   if (mayAdd) {
@@ -49,7 +47,18 @@ export function PortalTabs() {
       {tabs}
       <PhoneTab href="/more" icon={LayoutGrid} isOpen={!open && !isAdding}>
         المزيد
+        <Waiting count={behind} />
       </PhoneTab>
     </nav>
   );
 }
+
+/** أكثر منها لا يتسع لها طرف الشاشة */
+const MOST = 99;
+const Waiting = ({ count }: { count: number | undefined }) =>
+  count ? (
+    <span className="absolute start-[calc(50%+0.2rem)] top-1.5 rounded-pill bg-gold px-1.5 text-xs font-bold text-on-gold tabular-nums">
+      <span className="sr-only">ينتظرك </span>
+      {count > MOST ? `+${MOST}` : formatNumber(count)}
+    </span>
+  ) : null;
