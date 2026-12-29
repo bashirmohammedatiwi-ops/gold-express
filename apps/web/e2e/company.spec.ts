@@ -136,6 +136,8 @@ test.describe("مدير الفرع", () => {
     await page.getByRole("button", { name: "تعديل" }).click();
     await form.getByLabel("الحالة").selectOption("false");
     await form.getByRole("button", { name: "حفظ التعديل" }).click();
+    // الكلمة نفسها خيار في النموذج، فلا تُسأل عنها قبل أن يُغلق
+    await expect(form).toBeHidden();
     await expect(page.getByText("متوقف", { exact: true })).toBeVisible();
     await staff.reload();
     await expect(staff).toHaveURL(/\/login$/);

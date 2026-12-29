@@ -329,7 +329,7 @@ const MODELS: Record<string, z.ZodType> = {
   OwnGovernoratePrice: ownGovernoratePriceSchema,
   OwnCustomer: ownCustomerSchema,
   OwnBusinessReport: ownBusinessReportSchema,
-  Notice: noticeSchema,
+  AppNotice: noticeSchema,
   NoticeList: noticeListSchema,
   OwnGood: ownGoodSchema,
   OwnStore: ownStoreSchema,
