@@ -6,7 +6,7 @@ import { app, messaging, owner } from "./company.ts";
 import { counting } from "./counting.ts";
 import { everyRole, hostile, strangers, withoutPermission } from "./probes.ts";
 import type { Result } from "./requests.ts";
-import { existence, gone, lists, outsiders } from "./scope.ts";
+import { existence, gone, lists, outsiders, writes } from "./scope.ts";
 
 const PROBES: Record<string, () => Promise<Result>> = {
   "بلا دخول أو من باب آخر": strangers,
@@ -14,6 +14,7 @@ const PROBES: Record<string, () => Promise<Result>> = {
   "كان هنا ثم توقف": gone,
   "قوائم من مكان آخر": lists,
   "رقم ليس له": outsiders,
+  "يكتب في فرع غيره": writes,
   "هل هو موجود": existence,
   "المبلغ قبل عدّه": counting,
   "كل دور بما يملك": everyRole,

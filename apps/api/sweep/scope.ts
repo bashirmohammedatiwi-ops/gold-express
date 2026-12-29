@@ -4,7 +4,7 @@ import { absentLike, idNamed, isSecret, isSecretWord, ownNamed, urlsOf } from ".
 import { leaksIn, textOf } from "./leaks.ts";
 import { type Asked, ask, type Visitor } from "./logins.ts";
 import { nameOf, type Operation, operations } from "./paths.ts";
-import { goneAt, insidersAt, outsidersAt } from "./people.ts";
+import { emptyBranch, goneAt, insidersAt, outsidersAt } from "./people.ts";
 import {
   asked,
   each,
@@ -130,6 +130,51 @@ export async function gone(): Promise<Result> {
     }
   });
   return { tried: guarded.length, findings, unclear: [] };
+}
+
+/** يختار فرعاً آخر عن قصد: كيس يُرسل إليه، وسعر اتفاق لما يخرج منه */
+const TO_OTHERS = ["POST /api/bags toBranchId", "POST /api/agreements originBranchId"];
+/** يرجع عدداً ولا يكتب شيئاً، وعدده مما يراه */
+const COUNTS = "POST /api/announcements/reach regionId";
+/** مكان في جسم الطلب: فرع غيره أو إقليم غيره */
+const isPlace = (name: string): boolean => /^(\w*[bB]ranchId|regionId)$/.test(name);
+/** اسم الفرع يعرفه الجميع، فلا يُجرّب مع الأسرار. لكن لا أحد يكتب في فرع غيره ولو اختاره */
+export async function writes(): Promise<Result> {
+  const findings: Finding[] = [];
+  let tried = 0;
+  const staffs = operations.filter(({ method, door }) => method !== "GET" && door === "staff");
+  await each(staffs, async (operation) => {
+    for (const place of [...fieldsOf(operation)].filter(isPlace)) {
+      const path = `${nameOf(operation)} ${place}`;
+      if (path === COUNTS || TO_OTHERS.includes(path)) continue;
+      const [url = operation.path] = await urlsOf(operation);
+      const target = await asked(operation, url, async (name) => ownNamed(name) ?? idNamed(name));
+      const theirs = Number(await idNamed(place));
+      const sent = { ...target, payload: placedAt(target.payload, place, theirs) };
+      for (const visitor of outsidersAt.staff) {
+        tried += 1;
+        const { statusCode, body } = await ask(visitor, sent);
+        // كتبه في فرعه هو، وأهمل ما أرسله
+        const isHis = body.includes(`"branchId":${emptyBranch},`);
+        if ((statusCode >= 300 && statusCode < 500) || isHis) continue;
+        const what = `${statusCode} ${body.slice(0, 120)}`;
+        findings.push({ probe: visitor.name, path, what });
+      }
+    }
+  });
+  return { tried, findings, unclear: [] };
+}
+
+/** الجسم نفسه وفي هذا الحقل منه، مهما كان داخله، هذا الرقم */
+function placedAt(body: unknown, field: string, id: number): unknown {
+  if (Array.isArray(body)) return body.map((one) => placedAt(one, field, id));
+  if (body === null || typeof body !== "object") return body;
+  return Object.fromEntries(
+    Object.entries(body).map(([name, one]) => [
+      name,
+      name === field ? id : placedAt(one, field, id),
+    ]),
+  );
 }
 
 /** حقل فيه رقم شيء: في المسار أو الفلاتر أو جسم الطلب */

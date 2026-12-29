@@ -1,4 +1,5 @@
 /** محاولات على كل مسار مهما كان من فيه. ما لا يُمنع كما يجب يعود باسمه. ومن ليس المكان مكانه في scope.ts */
+import { GUARDED } from "../src/lib/errors.ts";
 import { spoiled } from "./bodies.ts";
 import { urlsOf } from "./ids.ts";
 import { type Asked, ask } from "./logins.ts";
@@ -59,8 +60,7 @@ const AT_MOST = 4;
 /** كتابة الملف أبطأ من قراءة قائمته عشر مرات، ودوران فتحاه يكفيان ليُعرف أنه يُكتب */
 const FILES_AT_MOST = 2;
 /**
- * كل دور يعمل ما تسمح به شاشته. 500 تعني أن المسار سمح له والقاعدة منعته، فصلاحية أحدهما
- * ليست صلاحية الآخر. ومن دوره اطلاع فقط لا يغيّر شيئاً
+ * كل دور يعمل ما تسمح به شاشته. إذا سمح له المسار ومنعته القاعدة فصلاحية أحدهما ليست صلاحية الآخر. ومن دوره اطلاع فقط لا يغيّر شيئاً
  */
 export async function everyRole(): Promise<Result> {
   const findings: Finding[] = [];
@@ -73,12 +73,13 @@ export async function everyRole(): Promise<Result> {
       if (times >= FILES_AT_MOST) return;
       for (const url of (await urlsOf(operation)).slice(0, AT_MOST)) {
         tried += 1;
-        const { statusCode } = await ask(worker, await asked(operation, url));
+        const { statusCode, body } = await ask(worker, await asked(operation, url));
         if (statusCode === 404) continue;
         if (statusCode < 300 && isFile(operation)) written.set(operation, times + 1);
         const isBroken = statusCode >= 500 && statusCode !== 503;
+        const isMismatch = body.includes(`"${GUARDED}"`);
         const isWrite = operation.method !== "GET" && statusCode < 300;
-        if (isBroken || (isWrite && worker.onlyReads && !isMine(operation))) {
+        if (isBroken || isMismatch || (isWrite && worker.onlyReads && !isMine(operation))) {
           const path = nameOf(operation);
           findings.push({ probe: worker.name, path, what: String(statusCode) });
         }
