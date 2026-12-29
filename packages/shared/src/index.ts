@@ -85,6 +85,7 @@ export * from "./contracts/public-api.ts";
 export * from "./contracts/public-api-answer.ts";
 export * from "./contracts/public-api-list.ts";
 export * from "./contracts/public-api-work.ts";
+export * from "./contracts/quick-entry.ts";
 export * from "./contracts/reasons.ts";
 export * from "./contracts/reports.ts";
 export * from "./contracts/returns.ts";

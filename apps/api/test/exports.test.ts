@@ -153,6 +153,8 @@ const MEMBER_FILES: Record<string, string> = {
 };
 const WITHOUT_FILE: Record<string, string> = {
   "/api/merchants/{id}/merge": "ما سيتغير قبل ضم حسابين، ويُكتب في السجل بعد الضم",
+  "/api/shipments/entries":
+    "كم أدخل بيده اليوم وآخرها. والشحنات نفسها في ملف القائمة بفلتر «أدخلتها أنا»",
   "/api/shipments/asked": "ما يُسأل عنه من يضيف شحنة الآن، والأرقام نفسها في ملف work-rules",
   "/api/merchant-app/goods-asked": "ما يُسأل عنه التاجر وهو يضيف شحنة، وليس قائمة",
   "/api/courier-app/reasons": "ما يختار منه المندوب في هاتفه، والقائمة نفسها في ملف reasons",

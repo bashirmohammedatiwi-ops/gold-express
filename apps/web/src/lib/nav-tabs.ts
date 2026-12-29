@@ -174,6 +174,7 @@ export const CASE_TABS: readonly Tab[] = [
 ];
 export const SHIPMENT_TABS: readonly Tab[] = [
   { href: "/shipments", label: "الشحنات", needsAny: ["shipments.read"] },
+  { href: "/shipments/entry", label: "إدخال متتابع", needsAny: ["shipments.write"] },
   { href: "/shipments/files", label: "شحنات من ملف", needsAny: ["shipments.write"] },
 ];
 export const MERCHANT_TABS: readonly Tab[] = [

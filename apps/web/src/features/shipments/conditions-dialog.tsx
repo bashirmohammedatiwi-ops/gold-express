@@ -264,6 +264,9 @@ function Troubles(part: PartProps) {
       <Flag {...part} name="open">
         لم تنته بعد
       </Flag>
+      <Flag {...part} name="mine">
+        أدخلتها بيدي في آخر 30 يوماً
+      </Flag>
       <Flag {...part} name="needsArea">
         بلا منطقة
       </Flag>

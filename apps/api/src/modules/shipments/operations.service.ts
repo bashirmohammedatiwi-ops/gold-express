@@ -37,6 +37,7 @@ import {
   type DateStep,
   FOUND,
   LOST,
+  NOT_ENTERED,
   newDate,
   type OperationInput,
   patchFor,
@@ -261,6 +262,15 @@ export class OperationsService {
     const at = new Date();
     const after = await this.#save(tx, row, returnDecided(row, at), at);
     await this.#recordFor(tx, author, row, after, { type: "confirm_return", at, note });
+  }
+
+  /** من يناديها فحص أنه أدخلها ولم يلمسها أحد بعده، وأقفل الشحنة. رقم وصلها يبقى مكتوباً في خط سيرها */
+  async takeEntryBack(tx: Tx, actor: Actor, row: ShipmentRow): Promise<void> {
+    const at = new Date();
+    const after = await this.#save(tx, row, NOT_ENTERED, at);
+    const receipt = row.reference === null ? "" : `. كان رقم وصلها ${row.reference}`;
+    const note = `أُدخلت خطأ، فتراجع عنها من أدخلها${receipt}`;
+    await this.#recordFor(tx, { actor }, row, after, { type: "cancel", at, note });
   }
 
   /** وُجدت بعد تعويضها واختار التاجر أن يسترجعها. من يناديها فحص حقه، وأقفل الشحنة */

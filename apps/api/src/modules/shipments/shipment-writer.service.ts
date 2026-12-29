@@ -105,21 +105,25 @@ export class ShipmentWriter {
   }
 
   create(actor: Actor, input: z.output<typeof shipmentCreateBody>): Promise<Shipment> {
-    return this.#db.asActor(actor, async (tx) => {
-      const { requestId, photoIds, internalNote, ...fields } = input;
-      const existing = await claimRequest(
-        tx,
-        { actorId: actor.id },
-        { id: requestId, operation: "create" },
-      );
-      if (existing) return viewShipment(tx, actor, existing);
+    return this.#db.asActor(actor, async (tx) =>
+      viewShipment(tx, actor, (await this.createIn(tx, actor, input)).number),
+    );
+  }
 
-      const row = await this.insertIn(tx, actor, fields, photoIds);
-      await linkGoodsPhotos(tx, row, photoIds, eq(photos.userId, actor.id));
-      if (internalNote !== null) await keepNote(tx, actor, row.id, internalNote);
-      await completeRequest(tx, requestId, row.id);
-      return viewShipment(tx, actor, row.number);
-    });
+  /** داخل معاملة من يكمل بعدها عملاً آخر. طلب أُعيد إرساله ليس جديداً، وما بعده حدث معه */
+  async createIn(
+    tx: Tx,
+    actor: Actor,
+    { requestId, photoIds, internalNote, ...fields }: z.output<typeof shipmentCreateBody>,
+  ): Promise<{ number: string; isNew: boolean }> {
+    const claim = { id: requestId, operation: "create" as const };
+    const existing = await claimRequest(tx, { actorId: actor.id }, claim);
+    if (existing) return { number: existing, isNew: false };
+    const row = await this.insertIn(tx, actor, fields, photoIds);
+    await linkGoodsPhotos(tx, row, photoIds, eq(photos.userId, actor.id));
+    if (internalNote !== null) await keepNote(tx, actor, row.id, internalNote);
+    await completeRequest(tx, requestId, row.id);
+    return { number: row.number, isNew: true };
   }
 
   /** شحنة واحدة في معاملة من يطلبها: من شاشتها، أو سطراً من ملف */

@@ -101,6 +101,7 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
     text: from({ past: "موعد فات", today: "اليوم", later: "ما بعد اليوم" }),
     say: (text) => `مؤجلة إلى ${text}`,
   },
+  mine: flag("أدخلتها أنا", "أدخلتها بيدك"),
   createdFrom: day("أُضيفت من", (text) => `أُضيفت من ${text}`),
   createdTo: day("أُضيفت إلى", (text) => `أُضيفت حتى ${text}`),
   deliveredFrom: day("سُلّمت من", (text) => `سُلّمت من ${text}`),

@@ -108,6 +108,14 @@ export const FOUND = {
   status: "at_warehouse",
   holderType: "branch",
 } as const satisfies ShipmentPatch;
+/** أُدخلت خطأ وتراجع عنها من أدخلها. وصلها يُكتب من جديد برقمه، فلا يبقى الرقم عليها */
+export const NOT_ENTERED = {
+  ...NO_ONE,
+  status: "cancelled",
+  holderType: "merchant",
+  plannedCourierId: null,
+  reference: null,
+} as const satisfies ShipmentPatch;
 export const RETURNING = {
   direction: "return",
   postponedTo: null,

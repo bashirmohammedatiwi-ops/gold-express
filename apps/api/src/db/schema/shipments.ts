@@ -338,7 +338,13 @@ export const processedRequests = pgTable(
     shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
     at: instant("at").notNull().defaultNow(),
   },
-  (t) => [check("processed_requests_one_side", sql`num_nonnulls(${t.actorId}, ${t.memberId}) = 1`)],
+  (t) => [
+    check("processed_requests_one_side", sql`num_nonnulls(${t.actorId}, ${t.memberId}) = 1`),
+    // كم أدخل بيده اليوم، وآخر ما أدخله
+    index("processed_requests_entered_idx")
+      .on(t.actorId, t.at)
+      .where(sql`${t.operation} = 'create' and ${t.actorId} is not null`),
+  ],
 );
 
 /** أرقام كل فرع في كل يوم، تتحدث مع كل حدث بدل جمعها عند فتح الصفحة */

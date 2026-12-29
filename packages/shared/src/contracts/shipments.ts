@@ -252,6 +252,8 @@ export const shipmentListQuery = z.object({
   late: z.stringbool().optional(),
   /** لم تنته بعد */
   open: z.stringbool().optional(),
+  /** أدخلها السائل بيده في آخر 30 يوماً، ولم تُلغَ */
+  mine: z.stringbool().optional(),
   governorate: governorate.optional(),
   fromBranchId: idText.optional(),
   toBranchId: idText.optional(),
