@@ -29,6 +29,7 @@ import { PortalPage } from "../shell/page";
 import { handoverWorkQuery } from "../shell/waiting";
 import { ActivationSteps } from "./activation";
 import { useNeeds } from "./needs";
+import { OrderShortcuts } from "./order-shortcuts";
 
 /** جوابان في نظرة: ما الذي ينتظرني، وأين طلباتي. والمال بجانبهما */
 export function HomePage() {
@@ -54,6 +55,7 @@ export function HomePage() {
       {!me.isMerchantActive && (
         <Notice tone="bad">حسابك متوقف الآن، فلا نقبل منه طلبات جديدة. اتصل بفرعك.</Notice>
       )}
+      {seesOrders && <OrderShortcuts unprinted={counts?.unprinted} handsOver={handsOver} />}
       <div className="grid items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="grid min-w-0 gap-4.5">
           {me.isHeld && <ActivationSteps />}

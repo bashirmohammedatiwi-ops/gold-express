@@ -26,7 +26,7 @@ export const orderCountsQuery = queryOptions({
 });
 
 type Filters = Partial<
-  Record<"q" | "mark" | "reason" | "storeId" | "governorate" | "from" | "to", string>
+  Record<"q" | "code" | "mark" | "reason" | "storeId" | "governorate" | "from" | "to", string>
 > & {
   place?: OwnPlace | undefined;
   view?: "needs" | "running" | undefined;

@@ -53,6 +53,15 @@ export function OrderTable({
                 <Link href={`${base ?? "/orders"}/${order.number}`} className={textLink}>
                   {order.recipientName ?? order.recipientPhone}
                 </Link>
+                <span className="block text-xs text-muted wrap-anywhere">
+                  <bdi dir="ltr">#{order.number}</bdi>
+                  {order.reference && order.reference !== order.number && (
+                    <>
+                      {" "}
+                      · وصل <bdi>{order.reference}</bdi>
+                    </>
+                  )}
+                </span>
                 <span className="block text-xs text-muted">
                   <bdi>{order.recipientPhone}</bdi>
                   {hasStores && order.storeName && ` · ${order.storeName}`}

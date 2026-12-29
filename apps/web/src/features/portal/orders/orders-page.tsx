@@ -6,6 +6,7 @@ import {
   GOVERNORATES,
   type Governorate,
   LABELS_BY_NUMBER,
+  memberCan,
 } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -26,6 +27,7 @@ import { useFilters, useSearchText } from "@/lib/filters";
 import { formatNumber, namedDay } from "@/lib/format";
 import { useGovernorates, useMember } from "../queries";
 import { PortalPage } from "../shell/page";
+import { LabelFinder } from "./label-finder";
 import { ACROSS, emptyText, isAcross, isPlace, isReason } from "./lists";
 import { OrderTable } from "./order-table";
 import { PlacesBar } from "./places-bar";
@@ -57,7 +59,9 @@ export function OrdersPage() {
     placeholderData: keepPreviousData,
   });
   const orders = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const canSelect = place === "yours" && !view && !isSearching;
+  const atStore = place === "yours" && !view && !isSearching;
+  const canSelect =
+    atStore && (memberCan(me, "shipments.create") || memberCan(me, "shipments.handover"));
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const select = (numbers: string[], on: boolean) => {
     const next = new Set(selected);
@@ -77,7 +81,7 @@ export function OrdersPage() {
   const marks = [
     { mark: "unprinted", text: "بلا ملصق", count: counts?.unprinted },
     { mark: "held_back", text: "أبقيته عندك", count: counts?.heldBack },
-  ].filter(({ mark, count }) => canSelect && (count || filters.mark === mark));
+  ].filter(({ mark, count }) => atStore && (count || filters.mark === mark));
   const shown = orders.slice(0, LABELS_BY_NUMBER);
   return (
     <PortalPage
@@ -105,6 +109,7 @@ export function OrdersPage() {
             setSelected(new Set());
           }}
         />
+        <LabelFinder storeId={storeId} />
         <Strip>
           {/* مع القوائم في سطر واحد، فأول طلب على الهاتف أعلى */}
           <span className="flex max-w-64 shrink-0">
