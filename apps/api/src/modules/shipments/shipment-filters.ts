@@ -56,10 +56,12 @@ const POSTPONED: Record<NonNullable<Filters["postponed"]>, SQL> = {
   later: sql`(${IS_OPEN} and ${shipments.postponedTo} > ${BAGHDAD_DAY})`,
 };
 
-/** ما يُدخل الشحنة مخزن فرع. غيرها قد يكتبه موظف فرع آخر وهي ليست عنده */
+/** ما يُدخل الشحنة مخزن فرع. غيرها قد يكتبه موظف فرع آخر وهي ليست عنده. لها فهرسها */
+export const isEntryOf = (branchId: number) =>
+  sql`e.branch_id = ${branchId} and e.type in ('warehouse_in', 'arrive', 'back_to_warehouse')`;
 const enteredStoreOf = (branchId: number) =>
   sql`exists (select from ${shipmentEvents} e where e.shipment_id = ${shipments.id}
-    and e.branch_id = ${branchId} and e.type in ('warehouse_in', 'arrive', 'back_to_warehouse'))`;
+    and ${isEntryOf(branchId)})`;
 
 /** أول دخولها أحد مخازننا */
 export const STORED_AT = sql<Date | null>`(select ${storeEntries.at} from ${storeEntries}

@@ -5,10 +5,11 @@
  */
 import { setTimeout as pause } from "node:timers/promises";
 import { closeAll, PAGE, record, results } from "./harness.ts";
+import { repeat } from "./rush/pace.ts";
 import { gather } from "./rush/people.ts";
 import { ledgerFailures, prove } from "./rush/proof.ts";
 import { Servers } from "./rush/servers.ts";
-import { type Job, plan, type Saved } from "./rush/work.ts";
+import { plan, type Saved } from "./rush/work.ts";
 
 const SECONDS = Number(process.argv[2] ?? 60);
 const LOAD = Number(process.argv[3] ?? 1);
@@ -28,28 +29,11 @@ const errors = new Map<string, number>();
 /** ما انتظره الناس وسيرفر واحد يعمل، من كل الأعمال */
 const whileDown: number[] = [];
 
-/** الطلب يبدأ في موعده ولو تأخر الذي قبله، ووقته من موعده، كما يحسبه من ينتظر */
-async function repeat({ name, perSecond, target, run }: Job, startAt: number): Promise<void> {
-  const times: number[] = [];
-  const running: Promise<void>[] = [];
-  for (let turn = 0; turn < SECONDS * perSecond; turn++) {
-    const second = turn / perSecond;
-    const due = startAt + (turn * 1000) / perSecond;
-    await pause(Math.max(0, due - performance.now()));
-    running.push(
-      run()
-        .catch((error: Error) => error.message)
-        .then((error) => {
-          const waited = performance.now() - due;
-          if (second >= CRASH_AT && second < CALM_AT) whileDown.push(waited);
-          else if (second >= WARM_UP) times.push(waited);
-          if (error) errors.set(`${name}: ${error}`, (errors.get(`${name}: ${error}`) ?? 0) + 1);
-        }),
-    );
-  }
-  await Promise.all(running);
-  record(`${name}، ${perSecond} في الثانية`, target, times);
-}
+const counts = (waited: number, second: number) => {
+  const isCalm = second < CRASH_AT || second >= CALM_AT;
+  if (!isCalm) whileDown.push(waited);
+  return isCalm && second >= WARM_UP;
+};
 
 const people = await gather(BRANCHES, SCANS, VISITS);
 const failedBefore = await ledgerFailures("2000-01-03");
@@ -58,9 +42,13 @@ const servers = new Servers();
 await servers.start();
 const saved: Saved = { orders: [], scans: [], delivered: [] };
 const jobs = await plan(servers, people, saved, LOAD);
-const startAt = performance.now() + 500;
+const pace = { startAt: performance.now() + 500, seconds: SECONDS, errors, counts };
 const crash = pause(500 + CRASH_AT * 1000).then(() => servers.crash(RETURN_AFTER));
-await Promise.all(jobs.map((job) => repeat(job, startAt)));
+await Promise.all(
+  jobs.map(async (job) =>
+    record(`${job.name}، ${job.perSecond} في الثانية`, job.target, await repeat(job, pace)),
+  ),
+);
 await crash;
 record("كل الأعمال وأحد السيرفرين ساقط", PAGE, whileDown);
 await servers.stop();

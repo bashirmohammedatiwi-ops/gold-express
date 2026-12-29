@@ -102,7 +102,7 @@ export default function UsersPage() {
             {users.map((user) => (
               <tr key={user.id}>
                 <td>
-                  <span className="block font-medium">{user.fullName}</span>
+                  <span className="block font-semibold">{user.fullName}</span>
                   <span dir="ltr" className="text-xs text-muted tabular-nums">
                     {user.phone}
                   </span>

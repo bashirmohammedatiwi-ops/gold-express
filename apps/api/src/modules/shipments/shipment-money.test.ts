@@ -1,5 +1,6 @@
 /** فلاتر المال في قائمة الشحنات: مكانه الآن، ومستنداته، وما لا يعرفه من يعدّه */
 import {
+  dayOfText,
   type ListedShipment,
   type MoneyFilter,
   moneyText,
@@ -302,6 +303,29 @@ describe("حق التاجر ومستنداته", () => {
       expect(await numbers(query, w.cookies.mosulManager), query).toEqual([]);
       expect((await numbers(query, najafManager)).length, query).toBe(1);
     }
+  });
+
+  test("مع يوم تسليم أو تاجر أو بلا شيء: لكل منها طريقه في القاعدة، والجواب واحد", async () => {
+    const boxed = await deliver();
+    await count();
+    const remit = await sendRemit();
+    await w.must(treasurer, "POST", `/api/cash-transfers/${remit.id}/receive`, {
+      notes: notesOf(remit.sent ?? 0),
+    });
+    await w.owner.query("delete from courier_days");
+    const carried = await deliver();
+    const today = dayOfText("today");
+    const others = ["", `&deliveredFrom=${today}&deliveredTo=${today}`, `&merchantId=${w.shop}`];
+    for (const cookie of [w.cookies.admin, najafManager]) {
+      for (const other of others) {
+        expect(await numbers(`money=company${other}`, cookie), other).toEqual([boxed]);
+        expect(await numbers(`money=available${other}`, cookie), other).toEqual([boxed]);
+        expect(await numbers(`money=owed${other}`, cookie), other).toEqual([carried, boxed]);
+        expect((await totals(`money=owed${other}`, cookie)).count, other).toBe(2);
+      }
+    }
+    const past = "&deliveredFrom=2026-01-01&deliveredTo=2026-01-02";
+    expect(await numbers(`money=owed${past}`)).toEqual([]);
   });
 });
 

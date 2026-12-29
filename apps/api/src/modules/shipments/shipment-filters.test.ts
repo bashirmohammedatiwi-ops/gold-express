@@ -123,6 +123,28 @@ describe("ما بها", () => {
     expect(await listed(passed, w.cookies.mosulManager)).toEqual([]);
   });
 
+  test("ما دخل المخزن مرتين يظهر مرة، والأحدث أولاً، ومعه فلتر آخر وفي المجموع", async () => {
+    const [first, second] = [await w.create(), await w.create()];
+    for (const number of [first, second])
+      await w.mustAct(w.cookies.najafStore, number, "warehouse_in");
+    const { rowCount } = await w.owner.query(
+      `insert into shipment_events (shipment_id, type, status, branch_id)
+       select e.shipment_id, 'back_to_warehouse', e.status, e.branch_id
+       from shipment_events e join shipments s on s.id = e.shipment_id
+       where s.number = $1 and e.type = 'warehouse_in'`,
+      [first],
+    );
+    expect(rowCount).toBe(1);
+    const passed = `passedBranchId=${w.najaf.id}`;
+    const all = await listed(passed);
+    expect(all.slice(0, 2)).toEqual([second, first]);
+    expect(new Set(all).size).toBe(all.length);
+    expect((await totals(passed)).count).toBe(all.length);
+    await set(first, "status = 'cancelled'");
+    expect(await listed(`${passed}&status=cancelled`)).toEqual([first]);
+    expect((await listed(passed, w.cookies.manager)).slice(0, 2)).toEqual([second, first]);
+  });
+
   test("مؤجلة: موعد فات، أو اليوم، أو بعده. وما انتهى لا موعد له", async () => {
     const number = await w.stored();
     const when = async (days: number) => {

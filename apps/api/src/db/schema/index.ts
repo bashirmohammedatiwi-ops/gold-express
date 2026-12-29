@@ -51,6 +51,7 @@ export * from "./prices.ts";
 export * from "./public-api.ts";
 export * from "./reasons.ts";
 export * from "./report-facts.ts";
+export * from "./report-sums.ts";
 export * from "./roles.ts";
 export * from "./saved-searches.ts";
 export * from "./scans.ts";

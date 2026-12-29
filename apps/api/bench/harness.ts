@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
 import { buildApp } from "../src/app.ts";
-import { Db } from "../src/db/client.ts";
+import { Db, onlyRow } from "../src/db/client.ts";
 import {
   encryptSecret,
   hashPassword,
@@ -20,7 +20,8 @@ const KEY = randomBytes(32);
 /** لسيرفر منفصل يعرف من دخل من هنا */
 export const SECRETS_KEY = KEY.toString("base64");
 export const ORIGIN = "http://localhost:3000";
-const ROUNDS = 40;
+/** BENCH_ROUNDS=1 نظرة سريعة: هل يعمل كل مسار، وأيها بطيء جداً */
+const ROUNDS = Number(process.env.BENCH_ROUNDS ?? 40);
 /** ما كان بطيئاً يكفيه عدد أقل، حتى ينتهي القياس كله في نحو دقيقة */
 const FEWEST_ROUNDS = 5;
 const MS_FOR_EACH = 3000;
@@ -53,13 +54,20 @@ export const app = await buildApp({
 /** الناس في شبكات كثيرة، وحد الشبكة الواحدة ليس ما نقيسه */
 export const someAddress = () => `10.0.${randomInt(256)}.${randomInt(256)}`;
 
-export async function call(cookie: string, method: "GET" | "POST", url: string, payload?: object) {
+/** جلسة موظف، أو كوكي من يدخل من باب آخر باسمه */
+export type Session = string | Record<string, string>;
+export async function call(
+  session: Session,
+  method: "GET" | "POST",
+  url: string,
+  payload?: object,
+) {
   const response = await app.inject({
     method,
     url,
     remoteAddress: someAddress(),
     headers: { origin: ORIGIN },
-    cookies: { dahab_session: cookie },
+    cookies: typeof session === "string" ? { dahab_session: session } : session,
     ...(payload ? { payload } : {}),
   });
   if (response.statusCode >= 400) throw new Error(`${method} ${url}: ${response.body}`);
@@ -89,6 +97,12 @@ export async function signIn(where: string): Promise<string> {
   return cookie;
 }
 
+/** رقم الصف الوحيد الذي يرجعه الاستعلام */
+export async function onlyId(query: string, values: unknown[] = []): Promise<string> {
+  const { rows } = await owner.query<{ id: string }>(query, values);
+  return onlyRow(rows).id;
+}
+
 /** كما يُحفظ السر في القاعدة */
 export const lock = (secret: string) => encryptSecret(secret, KEY);
 
@@ -108,7 +122,7 @@ export async function timed(run: () => Promise<unknown>): Promise<number> {
 export async function measure(
   name: string,
   target: number,
-  cookie: string,
+  session: Session,
   urls: string[],
   bodies: object[] = [],
 ) {
@@ -118,7 +132,7 @@ export async function measure(
   for (let round = 0; !isEnough(round); round++) {
     const url = urls[round % urls.length] ?? "";
     const body = bodies[round % bodies.length];
-    times.push(await timed(() => call(cookie, body ? "POST" : "GET", url, body)));
+    times.push(await timed(() => call(session, body ? "POST" : "GET", url, body)));
   }
   record(name, target, times);
 }

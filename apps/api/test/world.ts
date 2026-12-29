@@ -109,7 +109,7 @@ export async function createWorld({ modules, messages = "print" }: WorldOptions 
   await owner.query(
     `truncate regions, branches, users, sessions, recovery_codes, login_throttle, audit_log,
        export_files, issued_documents, official_fees, price_lists, module_switches, work_rules, holidays,
-       merchant_people, phone_codes, rate_counters, customer_privacy, assistant_months
+       merchant_people, phone_codes, rate_counters, customer_privacy, assistant_months, report_sums
      restart identity cascade`,
   );
   await protect("enable");

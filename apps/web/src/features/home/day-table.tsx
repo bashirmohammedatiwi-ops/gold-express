@@ -34,10 +34,10 @@ export function DayTable({
         <thead className="text-xs text-muted">
           <tr>
             <td className="px-5 pt-3" />
-            <th scope="col" className="px-2 pt-3 text-start font-medium">
+            <th scope="col" className="px-2 pt-3 text-start font-semibold">
               {isToday ? "حتى الآن" : "اليوم المختار"}
             </th>
-            <th scope="col" className="px-5 pt-3 text-start font-medium">
+            <th scope="col" className="px-5 pt-3 text-start font-semibold">
               {isToday ? "أمس كاملاً" : "اليوم الذي قبله"}
             </th>
           </tr>

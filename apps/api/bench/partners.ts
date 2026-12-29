@@ -1,5 +1,6 @@
 /** منصة فيها ألف تاجر: طلبات نظامها، ومستحقات تجارها كلهم في حساب واحد */
-import { app, call, measure, OPEN, owner, PAGE, record, signIn, timed } from "./harness.ts";
+import { enterMerchant } from "./doors.ts";
+import { app, call, measure, OPEN, onlyId, owner, PAGE, record, signIn, timed } from "./harness.ts";
 import { addKey, order } from "./link.ts";
 
 const BRANCH = 100;
@@ -20,6 +21,8 @@ export async function measurePartners() {
     await measure("شريك: شحنات تجاره", PAGE, manager, [`${path}/dues`]);
     await measure("شريك: قائمة تجاره", OPEN, manager, [`${path}/partner/merchants`]);
     await measure("شريك: صفحته", OPEN, manager, [`${path}/partner`]);
+    await measure("شريك: عمولاته", OPEN, manager, [`${path}/partner/commissions`]);
+    await measurePortal(partnerId);
     await measurePayout(cashier, partnerId);
     await measure("تجار لهم مال جاهز، ومنهم الشريك", PAGE, cashier, [
       `/api/payable-merchants?branchId=${BRANCH}`,
@@ -47,6 +50,38 @@ async function measureRequests(secret: string, partnerId: number) {
     times.push(performance.now() - start);
   }
   record("شريك: إنشاء شحنة باسم تاجر", CREATE, times);
+}
+
+/** بوابته: تجاره كلهم، ثم واحد منهم */
+async function measurePortal(partnerId: number) {
+  const session = await enterMerchant(
+    await onlyId(
+      `select p.phone as id from merchant_members m join merchant_people p on p.id = m.person_id
+       where m.merchant_id = $1 and m.job = 'owner'`,
+      [partnerId],
+    ),
+  );
+  const shop = await onlyId(
+    // أول تجاره هو الكبير، وأرقام شحناته في القاعدة بغير شكل أرقامنا
+    `select merchant_id as id from partner_links where partner_id = $1
+     order by merchant_id offset 1 limit 1`,
+    [partnerId],
+  );
+  const number = await onlyId(
+    `select number as id from shipments where merchant_id = $1 and number not like 'BIG%'
+     order by id desc limit 1`,
+    [shop],
+  );
+  const open = (name: string, path: string, target = OPEN) =>
+    measure(`بوابة الشريك: ${name}`, target, session, [`/api/merchant-app/partner${path}`]);
+  await open("الرئيسية", "", PAGE);
+  await open("تجاره", "/merchants");
+  await open("تجار تركوه", "/merchants?view=past");
+  await open("بحث في تجاره", "/merchants?q=M-77");
+  await open("تاجر", `/merchants/${shop}`);
+  await open("طلبات تاجر", `/merchants/${shop}/shipments`);
+  await open("طلب", `/merchants/${shop}/shipments/${number}`);
+  await open("مال تاجر", `/merchants/${shop}/dues`);
 }
 
 /** دفعة فيها كل ما ينتظر تجاره. تُلغى بعدها فتعود المستحقات */

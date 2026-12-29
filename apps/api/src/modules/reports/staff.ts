@@ -2,10 +2,11 @@
 import { REPORT_ROWS, type StaffReport, type StaffReportQuery } from "@dahab/shared";
 import { and, isNotNull, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
-import { entryFacts, followUpCalls, tickets } from "../../db/schema/index.ts";
+import { followUpCalls, tickets } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { onDays } from "../shipments/shipment-filters.ts";
 import { factsInScope } from "./cohort.ts";
+import { ENTRIES, entriesOf } from "./entry-sums.ts";
 import { peopleNamed } from "./people-names.ts";
 import { inPlace } from "./report-places.ts";
 
@@ -68,12 +69,11 @@ async function enteredBy(tx: Tx, actor: Actor, query: StaffReportQuery) {
   // من لا يرى الشحنات تعطيه القاعدة صفراً، فيُرفض
   factsInScope(actor);
   const { rows } = await tx.execute<{ key: string; n: number }>(
-    sql`select coalesce(${entryFacts.userId}::text, ${ALL}) as key, count(*)::int as n
-      from ${entryFacts} where ${and(
-        isNotNull(entryFacts.userId),
-        inPlace(actor, entryFacts.branchId, query),
-        ...onDays(entryFacts.at, query.from, query.to),
-      )} group by rollup (${entryFacts.userId})`,
+    sql`select coalesce(${ENTRIES.userId}::text, ${ALL}) as key, coalesce(sum(${ENTRIES.count}), 0)::int as n
+      from ${await entriesOf(tx, {
+        ...{ from: query.from, to: query.to, needs: { user: true, merchant: false } },
+        where: ({ userId, branchId }) => and(isNotNull(userId), inPlace(actor, branchId, query)),
+      })} group by rollup (${ENTRIES.userId})`,
   );
   return rows;
 }

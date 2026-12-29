@@ -2,6 +2,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { OPEN, PAGE } from "../harness.ts";
 import { order } from "../link.ts";
+import type { Job } from "./pace.ts";
 import { asStaff, type Branch, type Parcel, type People } from "./people.ts";
 import type { Ask, Servers } from "./servers.ts";
 
@@ -11,14 +12,6 @@ export interface Saved {
   scans: string[];
   delivered: Parcel[];
 }
-export interface Job {
-  name: string;
-  perSecond: number;
-  target: number;
-  /** يرجع سبب الخطأ، أو null */
-  run: () => Promise<string | null>;
-}
-
 /** 150,000 شحنة في اليوم، سُبعها في ساعة الذروة */
 const SHIPMENTS = 6;
 const SCANS = 25;

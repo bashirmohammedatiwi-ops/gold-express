@@ -5,6 +5,8 @@ const apiUrl = process.env.API_URL;
 
 const config: NextConfig = {
   transpilePackages: ["@dahab/shared"],
+  // الشاشات لا تفحص، فلا يُحمَّل ما يفحص. راجع src/lib/no-zod.ts
+  turbopack: { resolveAlias: { zod: { browser: "./src/lib/no-zod.ts" } } },
   poweredByHeader: false,
   devIndicators: false,
   // وإلا كتب `pnpm dev` ملف AGENTS.md في المستودع من نفسه

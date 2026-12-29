@@ -27,7 +27,7 @@ export function AuditRow({ entry }: { entry: AuditEntry }) {
                   {entityLabel}
                 </Link>
               ) : (
-                <span className="font-medium">{entityLabel}</span>
+                <span className="font-semibold">{entityLabel}</span>
               )}
             </>
           )}

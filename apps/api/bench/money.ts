@@ -79,7 +79,8 @@ async function measurePreparing() {
      where d.cash_at is not null and d.paid_at is null and d.payout_id is null and d.void_at is null
        and m.branch_id <= $1 and m.phone <> '07999999999'
        and not exists (select from payouts p where p.merchant_id = m.id and p.ended_at is null)
-     order by 1, 2`,
+     -- ما دون أقل دفعة يُرفض
+     group by 1, 2 having sum(d.amount) > 100000 order by 1, 2`,
     [PAYOUTS],
   );
   const desks: { cookie: string; merchantId: number }[] = [];

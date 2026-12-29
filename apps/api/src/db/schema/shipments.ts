@@ -229,7 +229,8 @@ export const shipments = pgTable(
     index("shipments_carrier_number_idx")
       .on(t.carrierNumber)
       .where(sql`${t.carrierNumber} is not null`),
-    index("shipments_phone_idx").on(t.recipientPhone),
+    // وما قبلها لزبون التاجر نفسه: repeat_orders، وقائمة زبائنه
+    index("shipments_phone_idx").on(t.recipientPhone, t.merchantId, t.createdAt, t.id),
     index("shipments_phone2_idx")
       .on(t.recipientPhone2)
       .where(sql`${t.recipientPhone2} is not null`),

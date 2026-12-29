@@ -8,6 +8,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  pgView,
   primaryKey,
   text,
   uuid,
@@ -66,3 +67,23 @@ export const auditLog = pgTable(
     index("audit_log_mfa_resets_idx").on(t.at).where(sql`${t.action} = 'user.mfa_reset'`),
   ],
 );
+
+/**
+ * السجل كما يراه من يسأل، بشروط سياسته حرفاً حرفاً. البحث داخل السطر دالة، والقاعدة لا تستعمل
+ * فهرسها قبل شروط السياسة، فتقرأ السجل كله: نصف دقيقة لرقم شحنة. القراءة من هنا بفهرسها.
+ */
+export const auditEntries = pgView("audit_entries", {
+  id: bigint("id", { mode: "number" }).notNull(),
+  at: instant("at").notNull(),
+  actorId: uuid("actor_id"),
+  actorName: text("actor_name"),
+  action: text("action", { enum: AUDIT_ACTION_CODES }).notNull(),
+  entityId: text("entity_id"),
+  entityLabel: text("entity_label"),
+  regionId: integer("region_id"),
+  branchId: integer("branch_id"),
+  before: jsonb("before").$type<Record<string, unknown>>(),
+  after: jsonb("after").$type<Record<string, unknown>>(),
+  ip: text("ip"),
+  coverId: integer("cover_id"),
+}).existing();

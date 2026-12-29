@@ -93,7 +93,7 @@ export default function AccountPage() {
                   className="flex items-center justify-between gap-4 px-5 py-4 text-sm"
                 >
                   <div>
-                    <p className="font-medium">
+                    <p className="font-semibold">
                       <bdi>{describeDevice(session.userAgent)}</bdi>
                     </p>
                     <p className="text-xs text-muted">

@@ -6,6 +6,9 @@ import { APP_URL } from "../env.ts";
 import { ORIGIN, SECRETS_KEY, someAddress } from "../harness.ts";
 
 const PORTS = [4201, 4202];
+export const SERVER_NAME = "bench_server";
+/** للبوابة عنوان وحدها، فلا تختلط جلسة بجلسة */
+export const PORTAL_ORIGIN = "http://localhost:3002";
 /** عبر PgBouncer إن كُتب عنوانه */
 const DATABASE_URL = process.env.RUSH_DATABASE_URL ?? APP_URL;
 const START_WITHIN = 30_000;
@@ -42,13 +45,25 @@ export class Servers {
     await Promise.all(PORTS.map((port) => this.#start(port)));
   }
 
+  /** أرقام برامجها في الجهاز، لقياس ذاكرتها */
+  pids(): number[] {
+    return this.#all.flatMap(({ process: { pid } }) => pid ?? []);
+  }
+
   async #start(port: number): Promise<void> {
     const child = spawn(process.execPath, ["src/main.ts"], {
       stdio: ["ignore", "ignore", "inherit"],
       env: {
         ...process.env,
         ...{ NODE_ENV: "production", DATABASE_URL, SECRETS_KEY, PORT: String(port) },
-        ...{ WEB_ORIGIN: ORIGIN, TRUST_PROXY: "127.0.0.1", DB_POOL_SIZE: "30" },
+        ...{
+          WEB_ORIGIN: ORIGIN,
+          PORTAL_ORIGIN,
+          TRUST_PROXY: "127.0.0.1",
+          DB_POOL_SIZE: "30",
+        },
+        // به تُعرف اتصالاتهما من اتصالات القياس نفسه
+        PGAPPNAME: SERVER_NAME,
       },
     });
     const server = { port, process: child, isUp: false };
