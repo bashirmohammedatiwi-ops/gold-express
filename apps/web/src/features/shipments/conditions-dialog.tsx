@@ -149,6 +149,15 @@ function Times(part: PartProps) {
           </option>
         ))}
       </Choice>
+      <Choice {...part} label="مع المندوب منذ" name="withCourierHours" any="معه أو لا">
+        {withCurrent(["24", "48", "72", "120", "168"], part.filters.withCourierHours).map(
+          (hours) => (
+            <option key={hours} value={hours}>
+              أكثر من {counted(Number(hours), "hour", "object")}
+            </option>
+          ),
+        )}
+      </Choice>
       <Flag {...part} name="late">
         متأخرة: لم تتحرك منذ يوم
       </Flag>

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
 import { countCash, deliverBy } from "../../../test/money.ts";
 import { rowsRead } from "../../../test/rows-read.ts";
-import { actorOf } from "../../../test/world.ts";
+import { actorOf, type Person } from "../../../test/world.ts";
 import { shipments } from "../../db/schema/index.ts";
 import { numbersOfDays, wanted } from "./shipment-filters.ts";
 
@@ -145,7 +145,13 @@ describe("ما بها", () => {
   });
 
   test("قيمة خاطئة في الرابط تُرفض ولا تُهمل", async () => {
-    for (const query of ["createdFrom=2026-02-30", "idleDays=0", "minAmount=-1", "reason=x"]) {
+    for (const query of [
+      "createdFrom=2026-02-30",
+      "idleDays=0",
+      "minAmount=-1",
+      "reason=x",
+      "withCourierHours=0",
+    ]) {
       const res = await w.call(w.cookies.admin, "GET", `/api/shipments?${query}`);
       expect(res.statusCode, query).toBe(422);
     }
@@ -186,4 +192,33 @@ test("كل من يبحث يقرأ أسماء الفروع كلها، فتفهم 
     const names = await w.must<{ name: string }[]>(cookie, "GET", "/api/branch-names");
     expect(names.map(({ name }) => name)).toEqual(expect.arrayContaining(["النجف", "الموصل"]));
   }
+});
+
+test("طال بقاؤها مع المندوب: من ساعة خروجها ولو نُقلت بعده، والرقم في جدوله يفتح ما عدّه", async () => {
+  const { courier, courier2 } = w.people;
+  await w.passDays(1);
+  const [long, recent, back] = [await w.stored(), await w.stored(), await w.stored()];
+  await w.goOut(courier, long, recent, back);
+  const hoursAgo = (hours: number) => `went_out_at = now() - interval '${hours} hours'`;
+  await set(long, hoursAgo(73));
+  await set(recent, hoursAgo(71));
+  await set(back, hoursAgo(90));
+  await w.accept(courier);
+  await w.mustAct(w.cookies.witness, back, "fail_attempt", {
+    ...{ courierId: courier.id, reason: "refused" },
+  });
+  await w.mustAct(w.cookies.store, back, "back_to_warehouse");
+  expect(await listed("withCourierHours=72")).toEqual([long]);
+  const isCounted = async (person: Person) => {
+    const { heldLong, longHours } = await w.rowOf(person);
+    const opened = await listed(`withCourierHours=${longHours}&courierId=${person.id}`);
+    expect(opened).toHaveLength(heldLong);
+    return heldLong;
+  };
+  expect(await isCounted(courier)).toBe(1);
+  expect(await isCounted(courier2)).toBe(0);
+  await w.scanAll(w.cookies.store, "hand_over", [long], { courierId: courier2.id });
+  expect(await isCounted(courier2)).toBe(1);
+  expect(await isCounted(courier)).toBe(0);
+  expect(await listed("withCourierHours=72", w.cookies.mosulManager)).toEqual([]);
 });

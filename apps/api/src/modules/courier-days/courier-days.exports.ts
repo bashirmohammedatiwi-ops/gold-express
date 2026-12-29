@@ -31,6 +31,7 @@ const COURIERS: Column<CourierRow>[] = [
   { label: "معه", kind: "number", value: (c) => c.held, total: true },
   { label: "القيمة (د.ع)", kind: "number", value: (c) => c.heldValue, total: true },
   { label: "مُسحت للإقفال", kind: "number", value: (c) => c.kept, total: true },
+  { label: "طال بقاؤها معه", kind: "number", value: (c) => c.heldLong, total: true },
   { label: "تعود اليوم", kind: "number", value: (c) => c.mustReturn, total: true },
   { label: "موزعة عليه", kind: "number", value: (c) => c.planned, total: true },
   { label: "حمولته", kind: "number", value: (c) => c.load },

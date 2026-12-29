@@ -140,6 +140,14 @@ export const WORK_RULES = {
     min: 1,
     max: 720,
   },
+  withCourierHours: {
+    group: "work",
+    label: "شحنة مع المندوب طالت، بعد",
+    unit: "ساعة",
+    initial: 72,
+    min: 1,
+    max: 720,
+  },
   acceptHours: {
     group: "work",
     label: "مندوب لم يوافق على قائمته",

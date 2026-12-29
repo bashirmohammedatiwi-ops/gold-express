@@ -48,6 +48,11 @@ const enteredStoreOf = (branchId: number) =>
   sql`exists (select from ${shipmentEvents} e where e.shipment_id = ${shipments.id}
     and e.branch_id = ${branchId} and e.type in ('warehouse_in', 'arrive', 'back_to_warehouse'))`;
 
+/** من ساعة خروجها، ولا يعيدها النقل إلى مندوب آخر إلى الصفر. ما عند شركة توصيل له مواعيده */
+const withCourierSince = (hours: number) =>
+  sql`(${shipments.status} = 'out_for_delivery' and ${shipments.holderType} = 'courier'
+    and ${shipments.wentOutAt} < now() - make_interval(hours => ${hours}))`;
+
 /** أين هي ولمن */
 function placed(query: Filters): Condition[] {
   const { originBranchId, destinationBranchId, currentBranchId } = shipments;
@@ -93,6 +98,7 @@ export function wanted(actor: Actor, query: Filters): Condition[] {
       (days) => sql`(${IS_OPEN}
         and ${shipments.statusChangedAt} < now() - make_interval(days => ${days}))`,
     ),
+    given(query.withCourierHours, withCourierSince),
     given(query.reason, (reason) => eq(shipments.failureReason, reason)),
     given(query.minAttempts, (attempts) => gte(shipments.attempts, attempts)),
     ...onDays(shipments.createdAt, query.createdFrom, query.createdTo),

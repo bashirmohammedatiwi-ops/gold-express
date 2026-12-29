@@ -3,6 +3,7 @@
 import { type CourierRow, can, counted } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
+import Link from "next/link";
 import { useState } from "react";
 import { Page } from "@/components/page";
 import {
@@ -17,6 +18,7 @@ import {
   textLink,
 } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
+import { queryString } from "@/lib/api";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { couriersQuery, useMe } from "@/lib/queries";
 import { courierRowsQuery } from "@/lib/work-queries";
@@ -42,6 +44,7 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
   const [paying, setPaying] = useState<CourierRow>();
   const couriers = query.data ?? [];
   const shown = couriers.filter(({ courierName }) => courierName.includes(search.trim()));
+  const longHours = couriers[0]?.longHours ?? 0;
   const total = (pick: (row: CourierRow) => number) =>
     couriers.reduce((sum, row) => sum + pick(row), 0);
   return (
@@ -51,12 +54,19 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
       {...(back && { back })}
       download={{ name: "couriers", filters: { branchId: id } }}
       header={
-        query.data && (
+        query.data &&
+        couriers.length > 0 && (
           <Headline
             value={formatNumber(total(({ held }) => held))}
             label="شحنة مع المندوبين الآن"
             figures={[
               { label: "قيمتها (د.ع)", value: formatNumber(total(({ heldValue }) => heldValue)) },
+              {
+                label: `أكثر من ${counted(longHours, "hour", "object")}`,
+                value: formatNumber(total(({ heldLong }) => heldLong)),
+                href: heldLongHref({ atBranchId: id }, longHours),
+                isAlert: total(({ heldLong }) => heldLong) > 0,
+              },
               { label: "تعود اليوم", value: formatNumber(total(({ mustReturn }) => mustReturn)) },
             ]}
           />
@@ -87,6 +97,15 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
                 <td className="whitespace-nowrap tabular-nums">
                   <b>{formatNumber(row.held)}</b>
                   <span className="block text-xs text-muted">{formatMoney(row.heldValue)}</span>
+                  {row.heldLong > 0 && (
+                    <Link
+                      href={heldLongHref({ courierId: row.courierId }, row.longHours)}
+                      className="block text-xs font-semibold text-bad hover:underline"
+                    >
+                      {formatNumber(row.heldLong)} منذ أكثر من{" "}
+                      {counted(row.longHours, "hour", "object")}
+                    </Link>
+                  )}
                 </td>
                 <td className="tabular-nums">
                   {formatNumber(today.get(row.courierId)?.deliveredToday ?? 0)}
@@ -138,6 +157,9 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
     </Page>
   );
 }
+
+const heldLongHref = (whose: { atBranchId: number } | { courierId: string }, hours: number) =>
+  `/shipments${queryString({ ...whose, withCourierHours: hours })}`;
 
 const sinceDay = (day: number): string => {
   if (day === 1) return "من اليوم";

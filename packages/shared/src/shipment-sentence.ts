@@ -37,6 +37,14 @@ const TIMES: Record<string, number> = { الف: 1000, مليون: 1_000_000 };
 const dinars = (count = "", unit = "") => String(Number(count) * (TIMES[unit] ?? 1));
 const always = (values: FilterValues) => () => values;
 
+/** قبل المبالغ، وإلا صارت «أكثر من 72» مبلغاً */
+const WITH_COURIER: Rule[] = [
+  [
+    "(?:مع|عند) (?:ال)?(?:مندوب|مندوبين) (?:منذ |من )?(?:اكثر من |فوق )?(\\d+) (?:ساعه|ساعات)",
+    ([, count]) => ({ withCourierHours: String(Math.min(Math.max(Number(count), 1), 720)) }),
+  ],
+];
+
 const MONEY: Rule[] = [
   [
     "(?:مبلغها )?(?:فوق|اكثر من|اكبر من) (\\d+)(?: (الف|مليون))?(?: دينار)?",
@@ -199,6 +207,7 @@ export function readShipmentSentence(
   let rest = ` ${plain(text)} `;
   const values: FilterValues = {};
   const rules = [
+    ...WITH_COURIER,
     ...MONEY,
     ...courierRules(couriers),
     ...TIME,
