@@ -1,13 +1,13 @@
 /** مندوب عند تاجر الآن: مسح ما يأخذه، وواحدة غالية تنتظر مدير الفرع ومعها صورتها وختمها */
 import type { Db } from "../../db/client.ts";
 import { merchants } from "../../db/schema/index.ts";
-import { Events } from "../../lib/events.ts";
 import type { FileStore } from "../../lib/file-store.ts";
 import { ShipmentPhotosService } from "../../modules/delivery-proof/shipment-photos.service.ts";
 import { HandoversService } from "../../modules/handovers/handovers.service.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 import type { DemoParcels, ParcelLine } from "./parcels.ts";
 import { brokenBox } from "./photos.ts";
 
@@ -38,7 +38,7 @@ export async function addPickupCheckScene(
   const number = await parcels.create(place, DEAR);
 
   const courier = actorFrom(parcels.courier);
-  const handovers = new HandoversService(db, new OperationsService(db, new Events()));
+  const handovers = new HandoversService(db, new OperationsService(db, demoEvents()));
   const { id } = await handovers.startPickup(courier, place);
   for (const code of [taken, number]) await handovers.scan(courier, id, code);
   const photoId = crypto.randomUUID();

@@ -3,7 +3,6 @@ import type { ChangeAnswerBody, ChangeBody } from "@dahab/shared";
 import { and, eq } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
 import { merchantMembers, shipmentChanges, shipments } from "../../db/schema/index.ts";
-import { Events } from "../../lib/events.ts";
 import { ChangeWriter } from "../../modules/changes/change-writer.ts";
 import { ChangesService } from "../../modules/changes/changes.service.ts";
 import { followCustody } from "../../modules/changes/follow-custody.ts";
@@ -11,6 +10,7 @@ import { followShipments } from "../../modules/follow-ups/follow-up-file.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 import type { DemoParcels, Sender } from "./parcels.ts";
 
 type Asked = Pick<ChangeBody, "kind" | "value" | "asker">;
@@ -38,7 +38,7 @@ export async function addChangeScenes(
   /** تاجر يستعمل صاحبه التطبيق */
   mine: Sender,
 ): Promise<void> {
-  const events = new Events();
+  const events = demoEvents();
   events.onShipment(followShipments);
   events.onShipment(followCustody);
   const operations = new OperationsService(db, events);

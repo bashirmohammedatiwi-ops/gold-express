@@ -7,7 +7,6 @@ import { eq, inArray } from "drizzle-orm";
 import { type Db, onlyRow } from "../../db/client.ts";
 import { merchantMembers, merchants, stores } from "../../db/schema/index.ts";
 import { hashPassword } from "../../lib/crypto.ts";
-import { Events } from "../../lib/events.ts";
 import { balance } from "../../lib/ledger.ts";
 import { ClosingsService } from "../../modules/cash/closings.service.ts";
 import { CourierDaysService } from "../../modules/courier-days/courier-days.service.ts";
@@ -19,6 +18,7 @@ import { PartnersService } from "../../modules/partners/partners.service.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import { addDemoUser, type DemoCompany, type DemoUser } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 import type { DemoParcels, Sender } from "./parcels.ts";
 
 const PLATFORM = { name: "منصة سوق دجلة", phone: "07829000003" };
@@ -109,7 +109,7 @@ async function addOrders(
     }
   };
   for (const shop of shops) await deliver(shop, 3, courier);
-  const days = new CourierDaysService(db, new OperationsService(db, new Events()));
+  const days = new CourierDaysService(db, new OperationsService(db, demoEvents()));
   await days.close(actorFrom(najafManager), courier.id, { note: null, kept: 0 }, META);
   const cash = await db.asSystem(async (tx) => {
     const owner = { userId: courier.id };

@@ -12,7 +12,6 @@ import {
   users,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { Events } from "../../lib/events.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { addReturn, sendReturns } from "../../modules/handovers/handover-file.ts";
 import { HandoversService } from "../../modules/handovers/handovers.service.ts";
@@ -22,6 +21,7 @@ import { loadMember } from "../../modules/merchant-team/places.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 import type { DemoParcels } from "./parcels.ts";
 
 /** أدخلها موظف المتجر الليلة. الأولى لا يجدها المندوب، فتبقى عنده */
@@ -71,7 +71,7 @@ export async function addHandoverScenes(
   const place = { merchantId: mine, storeId };
 
   const ready = await addTonight(db, place);
-  const handovers = new HandoversService(db, new OperationsService(db, new Events()));
+  const handovers = new HandoversService(db, new OperationsService(db, demoEvents()));
   const { id } = await handovers.startPickup(courier, place);
   for (const number of ready.slice(LEFT)) await handovers.scan(courier, id, number);
   await handovers.send(courier, id);
@@ -164,7 +164,7 @@ async function addTonight(db: Db, { storeId }: { storeId: number }): Promise<str
     if (!clerk || !area) throw new Error("no clerk or area for the demo handovers");
     return { clerk, areaId: area.id };
   });
-  const writer = new OwnShipmentsWriter(db, new Events(), "");
+  const writer = new OwnShipmentsWriter(db, demoEvents(), "");
   const numbers: string[] = [];
   for (const [recipientName, recipientPhone, codAmount] of TONIGHT) {
     const body = ownShipmentBody.parse({

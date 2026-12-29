@@ -2,10 +2,10 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { amountRequests, shipments } from "../../db/schema/index.ts";
-import { Events } from "../../lib/events.ts";
 import { AmountWriter } from "../../modules/amounts/amount-writer.ts";
 import { ChangeWriter } from "../../modules/changes/change-writer.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
+import { demoEvents } from "./demo-events.ts";
 import type { DemoParcels, Sender } from "./parcels.ts";
 
 const LESS = 5000;
@@ -16,7 +16,7 @@ export async function addAmountScenes(
   /** تاجر يستعمل صاحبه التطبيق */
   mine: Sender,
 ): Promise<void> {
-  const events = new Events();
+  const events = demoEvents();
   const writer = new AmountWriter(new ChangeWriter(events, new OperationsService(db, events)));
   const [number = ""] = await parcels.out(1, mine);
   await db.asSystem(async (tx) => {

@@ -5,7 +5,6 @@ import type { Db } from "../../db/client.ts";
 import { areas } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { hashPassword } from "../../lib/crypto.ts";
-import { Events } from "../../lib/events.ts";
 import { followDays } from "../../modules/courier-days/courier-days.service.ts";
 import { followManifests } from "../../modules/manifests/follow-manifests.ts";
 import { followMoney } from "../../modules/money/shipment-money.ts";
@@ -13,6 +12,7 @@ import { OperationsService } from "../../modules/shipments/operations.service.ts
 import { ShipmentWriter } from "../../modules/shipments/shipment-writer.service.ts";
 import { actorFrom } from "./actors.ts";
 import { addDemoUser, type DemoCompany, type DemoUser } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 
 export interface ParcelLine {
   name: string;
@@ -53,7 +53,7 @@ export class DemoParcels {
     areaIds: Map<string, number>,
     merchantIds: number[],
   ) {
-    const events = new Events();
+    const events = demoEvents();
     // أول مسح يفتح يوم المندوب
     events.onShipment(followDays);
     events.onShipment(followManifests);

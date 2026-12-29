@@ -16,7 +16,6 @@ import {
   moduleSwitches,
   shipments,
 } from "../../db/schema/index.ts";
-import { Events } from "../../lib/events.ts";
 import { countCarrierDays } from "../../modules/carriers/carrier-days.ts";
 import { NewsReader } from "../../modules/carriers/carrier-news.ts";
 import { CarrierWorkService } from "../../modules/carriers/carrier-work.service.ts";
@@ -29,6 +28,7 @@ import { followMoney } from "../../modules/money/shipment-money.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 import type { DemoParcels } from "./parcels.ts";
 
 const NORTH = { name: "سهم الشمال للتوصيل", phone: "07829000011", link: "theirs" } as const;
@@ -44,7 +44,7 @@ export function carrierDesk(
 ) {
   const [admin, manager] = [actorFrom(people.admin), actorFrom(people.najafManager)];
   const carriers = new CarriersService(db, config, new MerchantsService(db));
-  const events = new Events();
+  const events = demoEvents();
   events.onShipment(followMoney);
   events.onShipment(followCarrier);
   const operations = new OperationsService(db, events);
