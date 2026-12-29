@@ -20,15 +20,17 @@ import {
   photoSentQuery,
   readCustomerMessage,
 } from "@dahab/shared";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
+import { branches } from "../../db/schema/index.ts";
 import { metaOf } from "../../http/guards.ts";
 import { allowMember, createsShipments, memberOf } from "../../http/member-guard.ts";
 import { type App, done, type Module, ok } from "../../http/module.ts";
 import { invalidField } from "../../lib/errors.ts";
 import { type Member, worksIn } from "../../lib/member.ts";
 import { trackingBase } from "../../lib/tracking-link.ts";
-import { openAreas } from "../areas/open-areas.ts";
+import { type OpenArea, openAreas } from "../areas/open-areas.ts";
 import { PhotosService } from "../photos/photos.service.ts";
 import { expireLate, LateShipments } from "./late-shipments.ts";
 import { ownShipmentExports } from "./merchant-shipments.exports.ts";
@@ -39,8 +41,22 @@ import { ofParcel } from "./parcel-photos.ts";
 import { readyShipmentRoutes } from "./ready-shipments.ts";
 
 const HOUR = 3_600_000;
-const areasFor = async (db: Db, member: Member) =>
-  (await db.asMember(member, openAreas)).filter(({ governorate }) => worksIn(member, governorate));
+/** محافظته أولاً: أكثر زبائنه فيها، واسم الحي الواحد يتكرر في محافظات. والتاجر لا يقرأ الفروع */
+async function areasFor(db: Db, member: Member): Promise<OpenArea[]> {
+  const [[home], open] = await Promise.all([
+    db.asSystem((tx) =>
+      tx
+        .select({ governorate: branches.governorate })
+        .from(branches)
+        .where(eq(branches.id, member.branchId)),
+    ),
+    db.asMember(member, openAreas),
+  ]);
+  const isFar = ({ governorate }: OpenArea) => Number(governorate !== home?.governorate);
+  return open
+    .filter(({ governorate }) => worksIn(member, governorate))
+    .sort((a, b) => isFar(a) - isFar(b));
+}
 
 /** يرسلها هاتف انتهت جلسة صاحبه، ويقرر فيها صاحب الحساب */
 function lateRoutes(app: App, late: LateShipments): void {
