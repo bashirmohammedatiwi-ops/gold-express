@@ -5,6 +5,8 @@ const apiUrl = process.env.API_URL;
 
 const config: NextConfig = {
   transpilePackages: ["@dahab/shared"],
+  // الشاشات لا تفحص، فلا يُحمَّل ما يفحص. راجع src/lib/no-zod.ts
+  turbopack: { resolveAlias: { zod: { browser: "./src/lib/no-zod.ts" } } },
   poweredByHeader: false,
   devIndicators: false,
   // الواجهة والسيرفر على عنوان واحد، فتبقى جلسة الدخول محصورة به

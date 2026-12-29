@@ -199,6 +199,12 @@ begin
 end $$;
 --> statement-breakpoint
 
+--- ─── أعداد لا تنتظر يوماً ───
+-- الدفعات المفتوحة صفر في الليل وآلاف في الصباح، والقاعدة تعيد عدّها بعد أن يتغير عُشر كل ما دُفع
+-- منذ البداية. حتى ذلك تظنها قليلة، فتمر عليها كلها مع كل حق لم يُدفع
+alter table payouts set (autovacuum_analyze_scale_factor = 0, autovacuum_analyze_threshold = 100);
+--> statement-breakpoint
+
 --- ─── ما انتهى نفعه يُحذف ───
 -- مهمة التنظيف وحدها، وبشرطه في القاعدة أيضاً: رمز كُتب صحيحاً دليل، وعمل ينتظر وقته لم يُنفذ بعد
 grant delete on delivery_codes, automatic_steps, scan_sessions to dahab_app;

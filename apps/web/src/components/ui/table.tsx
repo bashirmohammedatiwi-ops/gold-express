@@ -38,7 +38,7 @@ export function Table({
                 // biome-ignore lint/suspicious/noArrayIndexKey: أعمدة الجدول ثابتة الترتيب
                 key={column}
                 scope="col"
-                className="px-4 py-3 text-start font-medium whitespace-nowrap"
+                className="px-4 py-3 text-start font-semibold whitespace-nowrap"
               >
                 {title}
               </th>

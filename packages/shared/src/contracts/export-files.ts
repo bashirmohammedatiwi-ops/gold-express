@@ -84,3 +84,4 @@ export const exportQueuedSchema = z.object({
   fileId: id,
   state: z.enum(["preparing", "over_limit"]),
 });
+export type ExportQueued = z.infer<typeof exportQueuedSchema>;
