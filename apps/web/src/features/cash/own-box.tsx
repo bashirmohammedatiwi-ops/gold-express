@@ -10,6 +10,7 @@ import { useSave } from "@/lib/queries";
 import { CountLines, Difference } from "./difference";
 import { HandoverDialog } from "./handover-dialog";
 import { CountPanel } from "./note-counter";
+import { UndoCount } from "./undo-count";
 
 type Work = "count" | "accept" | "handover";
 
@@ -52,6 +53,7 @@ export function OwnBox({ open, last }: { open: BoxCheck | undefined; last: BoxCh
               سلّمه لزميل
             </Button>
           )}
+          {!open && last?.undo === "now" && <UndoCount key={last.id} check={last} />}
         </>
       }
     >

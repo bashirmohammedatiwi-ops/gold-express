@@ -1,6 +1,6 @@
 import { type CashClosing, type CourierDay, type DeskRow, notesOf } from "@dahab/shared";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { ADMIN, CASHIER, MANAGER, shot } from "./helpers.ts";
+import { ADMIN, CASHIER, MANAGER, shot, shotAll } from "./helpers.ts";
 
 test.use({ storageState: CASHIER.session });
 
@@ -173,14 +173,40 @@ test("صندوق الغائب يعدّه المدير، ويشهد عليه غي
   await expect(witness.getByText(/وينتظر شهادتك/)).toHaveCount(0);
 });
 
-test("المحاسب يجرد صندوقه، والنقص يُثبّت باسمه", async ({ page }) => {
-  await page.goto("/box");
+/** أقل مما في الدفتر، فيثبّت نقصه */
+async function countWithShortage(page: Page, amount: number): Promise<void> {
   await page.getByRole("button", { name: "اجرد صندوقي" }).click();
-  await writeNotes(page, 250_000);
+  await writeNotes(page, amount);
   await page.getByRole("button", { name: "ثبّت العدّ" }).click();
   await page.getByRole("button", { name: "ثبّت الفرق" }).click();
   await page.getByRole("dialog").getByLabel("ماذا تعرف عنه؟").fill("راجعت الدفتر ولم أجد السبب");
   await page.getByRole("dialog").getByRole("button", { name: "ثبّته" }).click();
   await expect(page.getByText(/فُتحت به القضية \d+/)).toBeVisible();
+}
+
+test("المحاسب يجرد صندوقه، والنقص يُثبّت باسمه", async ({ page }) => {
+  await page.goto("/box");
+  await countWithShortage(page, 250_000);
   await shot(page, "box-difference");
+});
+
+test("جرد خطأ: صاحبه يتراجع في ثوانيه، وبعدها يلغيه المدير بسبب", async ({ page, browser }) => {
+  await page.goto("/box");
+  await countWithShortage(page, 200_000);
+  await shotAll(page, "box-undo");
+  await page.getByRole("button", { name: "تراجع" }).click();
+  await expect(page.getByText(/^ألغاه/)).toBeVisible();
+  // يعود آخر جرد ثبت قبله
+  await expect(page.getByText(/^آخر جرد،/)).toBeVisible();
+
+  await countWithShortage(page, 200_000);
+  const manager = await openAs(browser, MANAGER.session, "/box");
+  await manager.getByRole("button", { name: "ألغِ الجرد" }).first().click();
+  const dialog = manager.getByRole("dialog");
+  await dialog.getByLabel("ما الخطأ فيه؟").fill("نسي رزمة في الدرج");
+  await shotAll(manager, "box-undo-reason");
+  await dialog.getByRole("button", { name: "ألغِ الجرد" }).click();
+  await expect(manager.getByText(/نسي رزمة في الدرج/)).toBeVisible();
+  await expect(manager.getByText("ملغى", { exact: true })).toHaveCount(2);
+  await shotAll(manager, "box-undone");
 });
