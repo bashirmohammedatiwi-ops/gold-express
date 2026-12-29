@@ -231,7 +231,8 @@ describe("ما دخل بالدفعة ثم تغيّر يمنع الرجوع", () 
     const { id, count, commission } = await owedCommission();
     const owed = await commission();
     const [counted, [status]] = await Promise.all([count(45_000 + owed), cancel(id)]);
-    expect(counted.statusCode).toBe(200);
+    // سبقه الإلغاء فعاد الفرع يعمل بالنظامين، فيُسأل عن نقد القديم قبل أن يُحفظ عدّه
+    expect(counted.statusCode).toBe(status === 200 && counted.json().fields?.oldSystem ? 422 : 200);
     if (status === 200) expect(await commission()).toBe(owed + 25_000);
     else expect(await commission()).toBe(0);
     expect(await failures()).toEqual([]);
