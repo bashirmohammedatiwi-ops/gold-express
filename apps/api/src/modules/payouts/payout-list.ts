@@ -7,6 +7,7 @@ import { payouts } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { PAYOUT_IS_OPEN } from "./dues.ts";
 import { limitsOf, toPayout } from "./payout-view.ts";
 
 type Query = z.output<typeof payoutListQuery>;
@@ -48,6 +49,8 @@ export async function countPayouts(tx: Tx, actor: Actor, branchId: number | unde
       .from(payouts)
       .where(
         and(
+          // المدفوع كل ما دُفع من أول يوم، ولا يُعدّ هنا. بلا هذا يُقرأ كله
+          PAYOUT_IS_OPEN,
           inBranches(actor, payouts.branchId),
           branchId ? eq(payouts.branchId, branchId) : undefined,
         ),
