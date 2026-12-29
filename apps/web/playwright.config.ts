@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+/** مع E2E_SLOT تعمل نسخة ثانية بجانب الأولى. رابط السيرفر يُثبَّت عند البناء، فلكل نسخة بناؤها */
+const slot = Number(process.env.E2E_SLOT ?? 0);
+const web = `http://localhost:${3100 + slot}`;
+
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
@@ -7,7 +11,7 @@ export default defineConfig({
   use: {
     actionTimeout: 10_000,
     ...devices["Desktop Chrome"],
-    baseURL: "http://localhost:3100",
+    baseURL: web,
     locale: "ar-IQ",
     trace: "retain-on-failure",
     launchOptions: {
@@ -30,11 +34,11 @@ export default defineConfig({
     {
       command: "node test/e2e-server.ts",
       cwd: "../api",
-      url: "http://127.0.0.1:4100/api/health",
+      url: `http://127.0.0.1:${4100 + slot}/api/health`,
     },
     {
-      command: "pnpm exec next start --port 3100",
-      url: "http://localhost:3100/login",
+      command: `pnpm exec next start --port ${3100 + slot}`,
+      url: `${web}/login`,
     },
   ],
 });

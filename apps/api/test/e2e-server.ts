@@ -3,6 +3,9 @@ import { randomBytes } from "node:crypto";
 import { Client } from "pg";
 import { migrateDatabase } from "../src/db/migrate.ts";
 
+/** رقم يفتح نسخة ثانية بجانب الأولى: منافذها وقاعدتها وحدها، فتعمل مجموعتان معاً */
+const slot = Number(process.env.E2E_SLOT ?? 0);
+const database = slot ? `dahab_e2e_${slot}` : "dahab_e2e";
 const base = process.env.TEST_OWNER_URL ?? "postgres://postgres:devpass@localhost:5432/postgres";
 const at = (user: string, password: string, path: string) => {
   const url = new URL(base);
@@ -13,21 +16,21 @@ const { username, password } = new URL(base);
 
 const client = new Client({ connectionString: at(username, password, "/postgres") });
 await client.connect();
-await client.query("drop database if exists dahab_e2e with (force)");
-await client.query("create database dahab_e2e");
+await client.query(`drop database if exists ${database} with (force)`);
+await client.query(`create database ${database}`);
 await client.end();
 
-const appUrl = at("dahab_app", "devapp", "/dahab_e2e");
-await migrateDatabase(at(username, password, "/dahab_e2e"), appUrl);
+const appUrl = at("dahab_app", "devapp", `/${database}`);
+await migrateDatabase(at(username, password, `/${database}`), appUrl);
 
 Object.assign(process.env, {
   NODE_ENV: "development",
   DATABASE_URL: appUrl,
-  MIGRATION_DATABASE_URL: at(username, password, "/dahab_e2e"),
+  MIGRATION_DATABASE_URL: at(username, password, `/${database}`),
   SECRETS_KEY: randomBytes(32).toString("base64"),
-  WEB_ORIGIN: "http://localhost:3100",
+  WEB_ORIGIN: `http://localhost:${3100 + slot}`,
   MERCHANT_ORIGIN: "http://localhost:3200",
-  PORT: "4100",
+  PORT: String(4100 + slot),
   // off: الرمز من تطبيق المصادقة، كما نبدأ قبل اختيار مزود الرسائل
   MESSAGES: process.env.MESSAGES ?? "print",
   ASSISTANT: "rehearsal",
