@@ -8,9 +8,9 @@ import { hasUnsaved } from "@/lib/unsaved";
 import { Button } from "./button";
 import { FormError } from "./feedback";
 
-/** نافذة، وعلى الهاتف ورقة من أسفله بعرضه كله */
 const FIELD = "input:not([type=hidden], [type=file], :disabled), select, textarea";
 
+/** نافذة، وعلى الهاتف ورقة من أسفله بعرضه كله */
 export function Dialog({
   title,
   description,
