@@ -188,7 +188,7 @@ const withCurrent = (options: string[], current: string | undefined): string[] =
 
 const DOCUMENTS = [
   ["payoutId", "دفعة التاجر رقم"],
-  ["closingId", "إقفال المندوب رقم"],
+  ["closingId", "استلام نقد المندوب رقم"],
   ["tripId", "الرحلة رقم"],
 ] as const;
 

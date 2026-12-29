@@ -17,7 +17,7 @@ test.describe("مدير الفرع", () => {
     await expect(answers(page)).toContainText("في صندوق الفرع");
     await shot(page, "shipment-money-branch", true);
     await answers(page)
-      .getByRole("link", { name: /^إقفال المندوب/ })
+      .getByRole("link", { name: /^استلام نقد المندوب/ })
       .click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("نقد ");
     await shot(page, "closing-page");

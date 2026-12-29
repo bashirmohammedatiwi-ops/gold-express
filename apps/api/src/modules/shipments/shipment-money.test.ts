@@ -318,6 +318,8 @@ test("الملف فيه أعمدة المال كما في الشاشة، وفل�
   const sheets = await readXlsx(res.rawPayload);
   const written = sheets[0]?.data.map((row) => row.join("|")) ?? [];
   expect(JSON.stringify(sheets.slice(1))).toContain("أين مالها");
-  expect(written).toContainEqual(expect.stringContaining("أين مالها|إقفال المندوب|دفعة التاجر"));
+  expect(written).toContainEqual(
+    expect.stringContaining("أين مالها|استلام نقد المندوب|دفعة التاجر"),
+  );
   expect(written).toContainEqual(expect.stringContaining(`60000|في صندوق الفرع|${closingId}|`));
 });

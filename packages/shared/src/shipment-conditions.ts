@@ -124,7 +124,7 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
   maxAmount: dinars("المبلغ إلى", (text) => `مبلغها ${text} فأقل`),
   money: { label: "أين مالها", text: from(MONEY_FILTERS), say: (text) => `مالها ${text}` },
   payoutId: numbered("دفعة التاجر رقم", (number) => `في دفعة التاجر ${number}`),
-  closingId: numbered("إقفال المندوب رقم", (number) => `في إقفال المندوب ${number}`),
+  closingId: numbered("استلام نقد المندوب رقم", (number) => `في استلام نقد المندوب ${number}`),
   tripId: numbered("الرحلة رقم", (number) => `حُمّلت في الرحلة ${number}`),
 };
 export const SHIPMENT_FILTER_KEYS = Object.keys(SHIPMENT_CONDITIONS) as ShipmentFilter[];

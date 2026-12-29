@@ -56,7 +56,7 @@ const WHERE_MONEY: Record<
 };
 const HER_MONEY = "(?:مالها|فلوسها|نقدها|مبلغها|المال|النقد|الفلوس)";
 const PAID = "(?:دفع|دفعت|تدفع|يدفع|ندفع|مدفوع|مدفوعه)";
-/** «دفعة 12»، «إقفال رقم 5»، «رحلة 7» */
+/** «دفعة 12»، «استلام نقد رقم 5»، «رحلة 7» */
 const document = (name: string, key: "payoutId" | "closingId" | "tripId"): Rule => [
   `(?:(?:في|من) )?(?:ال)?${name} (?:(?:التاجر|المندوب) )?(?:رقم )?(\\d{1,9})`,
   ([, number]) => ({ [key]: number ?? "" }),
@@ -72,7 +72,7 @@ const WITH_COURIER: Rule[] = [
 
 const MONEY: Rule[] = [
   document("(?:دفعه|كشف)", "payoutId"),
-  document("(?:اقفال|تصفيه)", "closingId"),
+  document("(?:اقفال|تصفيه|استلام نقد)", "closingId"),
   document("رحله", "tripId"),
   [`(?:${HER_MONEY} )?(?:لم|ما|غير) ${PAID}(?: (?:الي التاجر|للتاجر))?`, always({ money: "owed" })],
   [`(?:${HER_MONEY} )?جاهز(?:ه)? للدفع`, always({ money: "available" })],

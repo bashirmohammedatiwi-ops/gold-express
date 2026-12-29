@@ -17,8 +17,8 @@ export default function ClosingPage() {
   return (
     <Page
       narrow
-      title={closing ? `نقد ${closing.courierName}` : "إقفال مندوب"}
-      description={`إقفال رقم ${id}`}
+      title={closing ? `نقد ${closing.courierName}` : "استلام نقد مندوب"}
+      description={`استلام نقد رقم ${id}`}
       {...(can(me, "cash.receive") && { back: { href: "/cash", label: "رجوع إلى نقد المندوبين" } })}
       actions={
         closing &&

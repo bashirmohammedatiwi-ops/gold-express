@@ -14,7 +14,7 @@ type Paper = Shipment["money"]["papers"][number];
 
 /** اسم المستند، وما فعله صاحبه: إذا انتهى، وإذا بدأ ولم ينته */
 const PAPERS: Record<MoneyPaper, { label: string; done: string; open: string }> = {
-  closing: { label: "إقفال المندوب", done: "عدّه", open: "يعدّه" },
+  closing: { label: "استلام نقد المندوب", done: "عدّه", open: "يعدّه" },
   settlement: { label: "تسوية شركة التوصيل", done: "سوّاها", open: "سوّاها" },
   remit: { label: "توريد إلى الإدارة", done: "استلمه", open: "أرسله" },
   case: { label: "قضية توقفه", done: "تابعها", open: "يتابعها" },

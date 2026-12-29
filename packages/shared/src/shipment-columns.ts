@@ -24,7 +24,7 @@ export const SHIPMENT_COLUMNS = {
   fee: "الأجرة (د.ع)",
   net: "للتاجر (د.ع)",
   money: "أين مالها",
-  closing: "إقفال المندوب",
+  closing: "استلام نقد المندوب",
   payout: "دفعة التاجر",
   trip: "آخر رحلة",
   pieces: "القطع",
