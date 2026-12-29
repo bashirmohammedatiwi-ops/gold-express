@@ -17,7 +17,7 @@ export default function AnnouncementsPage() {
       title="إعلانات للتجار"
       download={{ name: "announcements" }}
       actions={
-        <ButtonLink variant="primary" href="/announcements/new">
+        <ButtonLink variant="gold" href="/announcements/new">
           <Megaphone aria-hidden className="size-4" />
           إعلان جديد
         </ButtonLink>
