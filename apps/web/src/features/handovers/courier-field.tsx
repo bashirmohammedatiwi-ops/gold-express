@@ -9,10 +9,13 @@ import { courierRowsQuery } from "@/lib/work-queries";
 export function CourierField({
   branchId,
   defaultValue,
+  none,
   error,
 }: {
   branchId: number;
   defaultValue: string | null;
+  /** اسم اختيار «بلا مندوب» حيث يُقبل. وبدونه لا بد من مندوب */
+  none?: string;
   error: string | undefined;
 }) {
   const couriers = (useQuery(courierRowsQuery(branchId)).data ?? []).filter(
@@ -25,10 +28,10 @@ export function CourierField({
       label="المندوب"
       name="courierId"
       defaultValue={defaultValue ?? ""}
-      required
+      required={!none}
       error={error}
     >
-      <ChooseOption />
+      {none ? <option value="">{none}</option> : <ChooseOption />}
       {couriers.map(({ courierId, courierName }) => (
         <option key={courierId} value={courierId}>
           {courierName}

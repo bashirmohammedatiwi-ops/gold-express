@@ -140,6 +140,8 @@ export const AUDIT_ACTIONS = {
   "station.updated": "عدّل محطة",
   "merchant.created": "أضاف تاجراً",
   "merchant.updated": "عدّل تاجراً",
+  "merchant.merged": "ضم حساباً مكرراً إلى حساب تاجر",
+  "merchant.pickup_courier": "غيّر مندوب الاستلام من تاجر",
   "merchant.destination_set": "غيّر جهة استلام المال",
   "merchant.destination_asked": "طلب تغيير جهة استلام المال",
   "merchant.destination_approved": "وافق على جهة استلام مال التاجر",

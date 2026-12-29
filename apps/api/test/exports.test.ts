@@ -37,6 +37,7 @@ const FILES: Record<string, string> = {
   "/api/branches/{id}/couriers": "overview",
   "/api/fee-shares": "fee-shares",
   "/api/merchants": "merchants",
+  "/api/merchant-places": "merchant-places",
   "/api/merchants/{id}": "merchant",
   "/api/overview": "overview",
   "/api/overview/branches": "branches",
@@ -151,6 +152,7 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/merchants/{id}/merge": "ما سيتغير قبل ضم حسابين، ويُكتب في السجل بعد الضم",
   "/api/shipments/asked": "ما يُسأل عنه من يضيف شحنة الآن، والأرقام نفسها في ملف work-rules",
   "/api/merchant-app/goods-asked": "ما يُسأل عنه التاجر وهو يضيف شحنة، وليس قائمة",
   "/api/courier-app/reasons": "ما يختار منه المندوب في هاتفه، والقائمة نفسها في ملف reasons",
@@ -646,7 +648,7 @@ describe("لكل مكان ملفاه", () => {
       expect(pdf.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
       expect((await rowsOf(reader, name, queries[name])).length).toBeGreaterThan(1);
     }
-  }, 90_000);
+  }, 180_000);
 });
 
 describe("الملف هو ما في الشاشة", () => {

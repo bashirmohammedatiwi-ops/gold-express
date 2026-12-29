@@ -5,7 +5,10 @@ import {
   idText,
   type MERCHANT_STATES,
   type Merchant,
+  type MerchantPlaceRow,
   merchantListQuery,
+  merchantPlacesQuery,
+  PLACE_LACKS,
   type Store,
 } from "@dahab/shared";
 import { z } from "zod";
@@ -15,6 +18,7 @@ import { named, searched } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
 import { zoneName } from "../areas/areas.service.ts";
 import type { MerchantPrice, MerchantsService } from "./merchants.service.ts";
+import type { PlacesService } from "./places.service.ts";
 
 const stateOf = ({ isActive }: { isActive: boolean }) => (isActive ? "فعال" : "متوقف");
 const STATES: Record<(typeof MERCHANT_STATES)[number], string> = {
@@ -57,7 +61,39 @@ const PRICES: Column<MerchantPrice>[] = [
   { label: "أجرة التوصيل (د.ع)", kind: "number", width: 18, value: (p) => p.fee },
 ];
 
-export function merchantExports(app: App, exporter: Exporter, merchants: MerchantsService): void {
+const PLACES: Column<MerchantPlaceRow>[] = [
+  { label: "التاجر", width: 26, value: (p) => p.merchantName },
+  { label: "المتجر", width: 22, value: (p) => p.storeName },
+  { label: "الموبايل", kind: "code", value: (p) => p.phone },
+  { label: "فرع الاستلام", width: 16, value: (p) => p.branchName },
+  { label: "مندوب الاستلام", width: 20, value: (p) => p.courierName },
+  { label: "آخر شحنة", kind: "moment", value: (p) => p.lastShipmentAt },
+];
+
+export function merchantExports(
+  app: App,
+  exporter: Exporter,
+  merchants: MerchantsService,
+  places: PlacesService,
+): void {
+  exporter.route(app, {
+    name: "merchant-places",
+    permissions: ["merchants.read"],
+    query: merchantPlacesQuery.omit({ cursor: true }),
+    filters: (query) => [
+      ["بحث", searched(query.q)],
+      ["الفرع", named("branch", query.branchId)],
+      ["ما ينقصها", query.lacks && PLACE_LACKS[query.lacks]],
+    ],
+    read: async (actor, query, maxRows) => {
+      const { items, nextCursor } = await places.list(actor, query, maxRows);
+      return {
+        title: "أماكن الاستلام",
+        sheets: [sheet("أماكن الاستلام", PLACES, items)],
+        complete: nextCursor === null,
+      };
+    },
+  });
   exporter.route(app, {
     name: "merchants",
     permissions: ["merchants.read"],

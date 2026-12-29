@@ -22,6 +22,8 @@ export const merchantUpdateBody = merchantCreateBody
     noFollowUpReason: optionalText(300),
   })
   .partial();
+/** حساب آخر للتاجر نفسه ضُم إلى هذا */
+const twinSchema = z.object({ id, name: z.string(), phone: z.string() });
 export const merchantSchema = z.object({
   id,
   name: z.string(),
@@ -39,6 +41,8 @@ export const merchantSchema = z.object({
   trustReason: z.string().nullable(),
   /** null: يتابع الموظفون شحناته */
   noFollowUpReason: z.string().nullable(),
+  /** ما ضُم إليه. البحث برقم أحدها يجد هذا */
+  merged: z.array(twinSchema),
 });
 export type Merchant = z.infer<typeof merchantSchema>;
 
@@ -78,6 +82,8 @@ export type PriceListLink = z.infer<typeof priceListLinkSchema>;
 /** نشاطه: المفتوح الآن، وما أرسله في آخر 30 يوماً */
 export const merchantFileSchema = merchantSchema.extend({
   stores: z.array(storeSchema),
+  /** الحساب الباقي إذا ضُم هذا إليه */
+  mergedInto: twinSchema.nullable(),
   /** ينتظر الموافقة، لمن يحق له رؤية الأسعار */
   pendingPriceList: priceListLinkSchema.nullable(),
   activity: z.object({

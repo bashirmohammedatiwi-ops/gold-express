@@ -827,6 +827,13 @@
       "when": 1798521021973,
       "tag": "0153_merchant_standing",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1798521557448,
+      "tag": "0154_merged_merchants",
+      "breakpoints": true
     }
   ]
 }

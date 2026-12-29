@@ -51,7 +51,7 @@ export const lockMerchantMoney = (tx: Tx, merchantId: number) =>
 
 /** لا دفعة باسمه ولا سلفة: ماله ليس بيده */
 export const paidToPartner = () =>
-  new AppError(409, "paid_to_partner", "مال هذا الحساب يستلمه شريكه، ويخرج في كشفه");
+  new AppError(409, "paid_to_partner", "مال هذا الحساب يخرج في كشف حساب آخر يستلمه عنه");
 
 /** يُكتب مع كل سطر جديد: من يستلمه */
 export const payeeOf = (merchantId: number) =>

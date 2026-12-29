@@ -21,6 +21,8 @@ import type {
   MerchantList,
   MerchantMember,
   MerchantPartner,
+  MerchantPlaces,
+  MergePreview,
   OptionalModule,
   Overview,
   PartnerLink,
@@ -265,6 +267,19 @@ export const merchantsQuery = (filters: Filters) =>
       api<MerchantList>(`/merchants${queryString({ ...filters, cursor: pageParam })}`),
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextCursor,
+  });
+export const merchantPlacesQuery = (filters: Filters) =>
+  infiniteQueryOptions({
+    queryKey: ["merchants", "places", filters],
+    queryFn: ({ pageParam }) =>
+      api<MerchantPlaces>(`/merchant-places${queryString({ ...filters, cursor: pageParam })}`),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
+export const mergePreviewQuery = (intoId: number, fromId: number) =>
+  queryOptions({
+    queryKey: ["merchant", intoId, "merge", fromId],
+    queryFn: () => api<MergePreview>(`/merchants/${intoId}/merge?fromId=${fromId}`),
   });
 export const agreementsQuery = (filters: Filters) =>
   infiniteQueryOptions({

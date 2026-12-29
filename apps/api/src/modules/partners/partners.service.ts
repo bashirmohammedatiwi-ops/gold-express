@@ -96,6 +96,9 @@ export class PartnersService {
       const merchant = await merchantHere(tx, actor, merchantId);
       const { payeeId } = merchant;
       if (payeeId === null) return;
+      if (merchant.mergedInto !== null) {
+        throw new AppError(409, "merged", "ضُم هذا الحساب إلى حساب آخر، وماله يخرج معه");
+      }
       await lockMerchantMoney(tx, payeeId);
       await elevated(tx, async () => {
         const isOpen = and(eq(payouts.merchantId, payeeId), PAYOUT_IS_OPEN);

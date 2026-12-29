@@ -10,6 +10,7 @@ import {
   ButtonLink,
   Headline,
   LoadMore,
+  Notice,
   Panel,
   PanelTitle,
   Row,
@@ -29,7 +30,8 @@ export default function MerchantMoneyPage() {
   const me = useMe();
   const router = useRouter();
   const id = Number(useParams<{ id: string }>().id);
-  const name = useQuery(merchantQuery(id)).data?.name ?? "";
+  const merchant = useQuery(merchantQuery(id)).data;
+  const name = merchant?.name ?? "";
   const balance = useQuery(balanceQuery(id)).data;
   const [paying, setPaying] = useState(false);
   const openPayoutId = balance?.openPayoutId ?? null;
@@ -71,7 +73,11 @@ export default function MerchantMoneyPage() {
       }
     >
       <MerchantPayouts merchantId={id} />
-      {balance?.payeeName ? (
+      {merchant?.mergedInto ? (
+        <Notice tone="neutral">
+          ضُم إلى {merchant.mergedInto.name}، وما لم يُدفع هنا يخرج في دفعاته. ما دُفع قبل الضم كما هو.
+        </Notice>
+      ) : balance?.payeeName ? (
         <PaidToPartner merchantId={id} payeeName={balance.payeeName} />
       ) : (
         <>

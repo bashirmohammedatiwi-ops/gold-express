@@ -107,6 +107,12 @@ export default function MerchantsPage() {
                   <span dir="ltr" className="text-xs text-muted tabular-nums">
                     {merchant.phone}
                   </span>
+                  {merchant.merged.length > 0 && (
+                    <span className="block text-xs text-muted">
+                      ضُم إليه{" "}
+                      <bdi dir="ltr">{merchant.merged.map(({ phone }) => phone).join("، ")}</bdi>
+                    </span>
+                  )}
                 </td>
                 <td>{merchant.branchName}</td>
                 <td>{merchant.goodsType ?? <span className="text-muted">غير مكتوب</span>}</td>

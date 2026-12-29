@@ -43,6 +43,7 @@ const COMPANY_PAGES = {
   "charges-paying": "/charges?view=paying",
   merchants: "/merchants",
   merchant: "/merchants/31",
+  "merchant-places": "/merchants/places",
   agreements: "/agreements",
   agreement: "/agreements/1",
   "agreement-new": "/agreements/new",

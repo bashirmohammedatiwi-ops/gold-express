@@ -19,6 +19,7 @@ import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts
 import type { Member } from "../../lib/member.ts";
 import { inBranches, merchantsInScope } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { usualCourier } from "../merchants/places.service.ts";
 import { courierAt } from "../shipments/operations.service.ts";
 import { assertAt, worksAtAll } from "./own-places.ts";
 import { findPlace, isAt, type MerchantPlace } from "./places.ts";
@@ -197,10 +198,16 @@ async function add(
   );
   if (before) return before.id;
   const time = await timeValues(tx, branchId, { day, part });
+  const courier = await usualCourier(tx, { ...place, branchId });
   const [created] = await elevated(tx, () =>
     tx
       .insert(pickups)
-      .values({ ...{ ...place, branchId, requestId, note }, ...time, ...by })
+      .values({
+        ...{ ...place, branchId, requestId, note, ...time, ...by },
+        ...(courier && {
+          ...{ status: "assigned", courierId: courier.id, courierName: courier.fullName },
+        }),
+      })
       .onConflictDoNothing()
       .returning({ id: pickups.id }),
   );

@@ -15,6 +15,8 @@ import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
 import { merchantExports } from "./merchants.exports.ts";
 import { MerchantsService } from "./merchants.service.ts";
+import { placeRoutes } from "./places.routes.ts";
+import { PlacesService } from "./places.service.ts";
 import { PriceListLinksService } from "./price-list-links.service.ts";
 import { StoresService } from "./stores.service.ts";
 
@@ -24,7 +26,9 @@ export const merchantsModule: Module = {
     const merchants = new MerchantsService(db);
     const stores = new StoresService(db);
     const priceListLinks = new PriceListLinksService(db);
-    merchantExports(app, exporter, merchants);
+    const places = new PlacesService(db);
+    merchantExports(app, exporter, merchants, places);
+    placeRoutes(app, db, places);
 
     app.get(
       "/api/merchants",

@@ -178,6 +178,7 @@ export const SHIPMENT_TABS: readonly Tab[] = [
 ];
 export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants", label: "التجار", needsAny: ["merchants.read"] },
+  { href: "/merchants/places", label: "أماكن الاستلام", needsAny: ["merchants.read"] },
   { href: "/agreements", label: "الأسعار المتفق عليها", needsAny: ["prices.read"] },
   { href: "/merchants/approvals", label: "تجار ينتظرون اتصالنا", needsAny: ["merchants.write"] },
 ];

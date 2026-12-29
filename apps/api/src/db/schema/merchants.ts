@@ -11,11 +11,13 @@ import {
   text,
   unique,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, instant, updatedAt } from "./columns.ts";
 import { branches } from "./organization.ts";
 import { partners } from "./partners.ts";
 import { priceLists } from "./prices.ts";
+import { users } from "./users.ts";
 
 export const areas = pgTable(
   "areas",
@@ -50,8 +52,12 @@ export const merchants = pgTable(
     priceListId: integer("price_list_id").references(() => priceLists.id),
     /** الشريك الذي فتح حسابه: له سعره المتفق عليه، ومعه حسابه إذا اتفقنا. من انضم إليه لاحقاً لا يتغير */
     partnerId: integer("partner_id").references((): AnyPgColumn => partners.merchantId),
-    /** من يستلم ماله مع مال غيره: شريكه. null يستلمه هو */
-    payeeId: integer("payee_id").references((): AnyPgColumn => partners.merchantId),
+    /** من يستلم ماله مع مال غيره: شريكه، أو الحساب الذي ضُم إليه. null يستلمه هو */
+    payeeId: integer("payee_id").references((): AnyPgColumn => merchants.id),
+    /** حساب مكرر ضُم إلى هذا. تاريخه وكشوفه باسمه، وما بقي له يخرج مع الباقي */
+    mergedInto: integer("merged_into").references((): AnyPgColumn => merchants.id),
+    /** من يستلم منه عادة، إذا لا متاجر له */
+    pickupCourierId: uuid("pickup_courier_id").references(() => users.id),
     address: text("address"),
     goodsType: text("goods_type"),
     allowOpen: boolean("allow_open").notNull().default(false),
@@ -77,6 +83,12 @@ export const merchants = pgTable(
     index("merchants_branch_idx").on(t.branchId),
     index("merchants_payee_idx").on(t.payeeId).where(sql`${t.payeeId} is not null`),
     index("merchants_partner_idx").on(t.partnerId).where(sql`${t.partnerId} is not null`),
+    index("merchants_merged_idx").on(t.mergedInto).where(sql`${t.mergedInto} is not null`),
+    check(
+      "merchants_merged_is_closed",
+      sql`${t.mergedInto} is null
+        or (not ${t.isActive} and ${t.payeeId} is not distinct from ${t.mergedInto})`,
+    ),
     check("merchants_trusted_is_active", sql`${t.trustReason} is null or ${t.isActive}`),
   ],
 );
@@ -94,6 +106,8 @@ export const stores = pgTable(
       .notNull()
       .references(() => branches.id),
     address: text("address"),
+    /** من يستلم منه عادة */
+    pickupCourierId: uuid("pickup_courier_id").references(() => users.id),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, shotAll } from "./helpers.ts";
+import { ADMIN, MANAGER, shotAll } from "./helpers.ts";
 
 test.use({ storageState: ADMIN.session });
 
@@ -20,4 +20,56 @@ test("تاجر نثق به وأُعفي من المتابعة: السبب في �
   await expect(page.locator("tbody tr")).toHaveCount(1);
   await expect(page.locator("tbody tr")).toContainText("بلا متابعة: طلب ألا نتصل بزبائنه");
   await shotAll(page, "merchants-trusted");
+});
+
+test("تاجر كُتب مرتين: يُضم، ورقمه الثاني يفتح الحساب الباقي", async ({ page }) => {
+  const phone = `0782${String(Date.now()).slice(-7)}`;
+  await page.goto("/merchants");
+  await page.getByRole("button", { name: "تاجر جديد" }).click();
+  const adding = page.getByRole("dialog");
+  await adding.getByLabel("اسم التاجر أو المتجر").fill("دار الكتب النجف");
+  await adding.getByLabel("رقم الموبايل").fill(phone);
+  await adding.getByLabel("الفرع المسؤول").selectOption({ label: "فرع النجف" });
+  await adding.getByRole("button", { name: "إضافة التاجر" }).click();
+  await expect(adding).toBeHidden();
+
+  await page.goto("/merchants/32");
+  await page.getByRole("button", { name: "ضم حساب مكرر" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("التاجر", { exact: true }).fill(phone);
+  await dialog.getByRole("button", { name: "دار الكتب النجف" }).click();
+  await expect(dialog.getByText("تبقى باسمه كما هي")).toBeVisible();
+  await dialog.getByLabel("كيف عرفت أنه التاجر نفسه؟").fill("اتصل بنا وقال إن الرقمين له");
+  await shotAll(page, "merge-dialog");
+  await dialog.getByRole("button", { name: "ضمّه إلى دار الكتاب النجف" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("ضُم إليه دار الكتب النجف")).toBeVisible();
+  await shotAll(page, "merge-kept");
+
+  await page.goto(`/merchants?q=${phone}`);
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody tr")).toContainText("دار الكتاب النجف");
+  await page.goto("/merchants/32");
+  await page.getByText("ضُم إليه دار الكتب النجف").click();
+  await expect(page.getByText("ضُم هذا الحساب إلى")).toBeVisible();
+  await shotAll(page, "merge-closed");
+});
+
+test.describe("مدير الفرع", () => {
+  test.use({ storageState: MANAGER.session });
+  test("يختار مندوباً لمكان بلا مندوب", async ({ page }) => {
+    await page.goto("/merchants/places?lacks=courier");
+    const row = page.locator("tbody tr").first();
+    const name = await row.getByRole("link").innerText();
+    await shotAll(page, "places");
+    await row.getByRole("button", { name: "اختر مندوباً" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("المندوب").selectOption({ index: 1 });
+    await shotAll(page, "places-courier");
+    await dialog.getByRole("button", { name: "حفظ المندوب" }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "الكل", exact: true }).click();
+    const done = page.locator("tbody tr").filter({ hasText: name }).first();
+    await expect(done.getByRole("button", { name: "غيّر المندوب" })).toBeVisible();
+  });
 });

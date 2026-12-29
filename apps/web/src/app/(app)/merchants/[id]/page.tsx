@@ -23,6 +23,7 @@ import { MerchantCardPanel } from "@/features/customers/merchant-card-panel";
 import { ActivationPanel } from "@/features/merchants/activation-panel";
 import { KeysPanel } from "@/features/merchants/keys-panel";
 import { MerchantDialog } from "@/features/merchants/merchant-dialog";
+import { MergePanel } from "@/features/merchants/merge-panel";
 import { PartnerPanel } from "@/features/merchants/partner-panel";
 import { PriceListPanel } from "@/features/merchants/price-list-panel";
 import { StoresPanel } from "@/features/merchants/stores-panel";
@@ -63,7 +64,7 @@ export default function MerchantPage() {
               حسابه
             </ButtonLink>
           )}
-          {can(me, "merchants.write") && (
+          {can(me, "merchants.write") && !merchant.mergedInto && (
             <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil aria-hidden className="size-4" />
               تعديل
@@ -89,7 +90,16 @@ export default function MerchantPage() {
         />
       }
     >
-      {!merchant.isActive && (
+      {merchant.mergedInto && (
+        <Notice tone="neutral">
+          ضُم هذا الحساب إلى{" "}
+          <Link href={`/merchants/${merchant.mergedInto.id}`} className={textLink}>
+            {merchant.mergedInto.name}
+          </Link>
+          . شحناته وكشوفه القديمة تبقى هنا، وما لم يُدفع منها يخرج هناك.
+        </Notice>
+      )}
+      {!merchant.isActive && !merchant.mergedInto && (
         <Notice tone="bad">متوقف، ولا تُقبل منه شحنات جديدة. السبب: {merchant.stopReason}</Notice>
       )}
       {!isActivated && <ActivationPanel merchant={merchant} />}
@@ -139,6 +149,7 @@ export default function MerchantPage() {
           <PriceListPanel merchant={merchant} />
           {isActivated && <ActivationPanel merchant={merchant} />}
           <PartnerPanel merchant={merchant} />
+          <MergePanel merchant={merchant} />
           {me.scope === "company" && can(me, "merchants.write") && (
             <MerchantCardPanel merchantId={merchant.id} />
           )}
