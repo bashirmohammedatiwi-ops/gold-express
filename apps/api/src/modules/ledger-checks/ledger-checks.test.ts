@@ -82,7 +82,7 @@ test("يوم سليم لا خلل فيه، ويعاد من حيث انتهى", a
 describe("كل بند يكشف خلله وحده أو مع ما يتبعه", () => {
   test.each<[LedgerCheckCode[], string]>([
     [
-      ["zero_sum", "account_moves"],
+      ["zero_sum", "account_moves", "day_sums", "profit_sums"],
       "update accounts set balance = balance + 1 where kind = 'bank' or id = (select min(id) from accounts where kind = 'fee_revenue')",
     ],
     [["courier_cash"], "update merchant_dues set cash = cash + 1 where cash_at is null"],
@@ -127,6 +127,28 @@ describe("كل بند يكشف خلله وحده أو مع ما يتبعه", () 
     expect(wrong(results)).toEqual(codes);
     const [first] = results.filter(({ failures }) => failures > 0);
     expect(first?.first[0]?.label).toBeTruthy();
+  });
+});
+
+describe("ما تجمعه القاعدة من الدفتر يُقارن به", () => {
+  // التطبيق نفسه لا يكتب فيها، فيُفسدها مالك القاعدة ثم يعيدها
+  test.each<[LedgerCheckCode[], string, string]>([
+    [["day_sums"], "ledger_months", "amount"],
+    [["day_sums", "profit_sums"], "ledger_days", "amount"],
+    [["profit_sums"], "profit_days", "amount"],
+    [["profit_sums"], "profit_lines", "couriers"],
+  ])("%s من %s", async (codes, table, column) => {
+    await w.owner.query(`update ${table} set ${column} = ${column} + 1`);
+    const results = await afterBreaking(async () => undefined);
+    await w.owner.query(`update ${table} set ${column} = ${column} - 1`);
+    expect(wrong(results)).toEqual(codes);
+    expect(wrong(await afterBreaking(async () => undefined))).toEqual([]);
+  });
+
+  test("لا يكتبها التطبيق", async () => {
+    for (const table of ["ledger_days", "ledger_months", "profit_days", "profit_lines"]) {
+      await expect(afterBreaking(run(`delete from ${table}`))).rejects.toThrow();
+    }
   });
 });
 

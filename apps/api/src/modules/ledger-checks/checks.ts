@@ -2,8 +2,9 @@
  * بنود الفحص المالي. كل بند استعلام يرجع ما فيه خلل فقط: اسمه، وما يجب أن يكون، وما هو فعلاً.
  * كل استعلام يقرأ لحظة واحدة، فلا تظهر حركة تُكتب الآن كأنها خلل.
  */
-import type { LedgerCheckCode } from "@dahab/shared";
+import { isoDayOf, type LedgerCheckCode } from "@dahab/shared";
 import { type SQL, sql } from "drizzle-orm";
+import { startOf } from "../../lib/today.ts";
 
 /** اسم صاحب الحساب كما يعرفه القارئ. لاستعلام فيه الحسابات باسم a */
 const OWNER = sql`coalesce(
@@ -24,6 +25,58 @@ const explained = (kind: string, owner: SQL, sums: SQL) => sql`
   from accounts a left join (${sums}) s on s.owner is not distinct from ${owner}
   where a.kind = ${kind} and a.balance <> coalesce(s.amount, 0)`;
 
+/**
+ * رقمان يجب أن يتفقا لكل حساب، من مصدرين. rows فيها account_id وexpected وactual، وفي كل صف واحد منهما.
+ * ما يُقرأ أيام كاملة، فلا يُقارن يوم بنصفه
+ */
+const agree = (rows: SQL) => sql`
+  select ${OWNER} as label, s.expected, s.actual
+  from (
+    select account_id, sum(expected) as expected, sum(actual) as actual
+    from (${rows}) both_sides group by account_id, period
+    having sum(expected) is distinct from sum(actual)
+  ) s join accounts a on a.id = s.account_id`;
+const daySums = (from: string) => sql`
+  ${agree(sql`
+    select id as account_id, 0 as period, balance as expected, 0 as actual from accounts
+    union all select account_id, 0, 0, amount from ledger_months`)}
+  union all
+  ${agree(sql`
+    select account_id, date_trunc('month', day)::date as period, amount as expected, 0 as actual
+    from ledger_days where day >= date_trunc('month', ${from}::date)
+    union all select account_id, month, 0, amount from ledger_months
+    where month >= date_trunc('month', ${from}::date)`)}
+  union all
+  ${agree(sql`
+    select account_id, (at at time zone 'Asia/Baghdad')::date as period, amount as expected, 0 as actual
+    from ledger_lines where at >= ${startOf(from)}
+    union all select account_id, day, 0, amount from ledger_days where day >= ${from}`)}`;
+/** الأيام أمام حساباتها، ثم الأسطر التي تُفتح إلى الشحنات أمام الأيام */
+const profitSums = (from: string) => sql`
+  ${agree(sql`
+    select id as account_id, 0 as period, -balance as expected, 0 as actual
+    from accounts where is_profit(kind)
+    union all select account_id, 0, 0, amount from profit_days`)}
+  union all
+  ${agree(sql`
+    select d.account_id, d.day as period, -d.amount as expected, 0 as actual
+    from ledger_days d join accounts p on p.id = d.account_id and is_profit(p.kind)
+    where d.day >= ${from}
+    union all select account_id, day, 0, amount from profit_days where day >= ${from}`)}
+  union all
+  select coalesce(b.name, 'الإدارة العامة'), s.expected, s.actual
+  from (
+    select branch_id, sum(expected) as expected, sum(actual) as actual from (
+      select branch_id, governorate, day, amount as expected, 0 as actual
+      from profit_days where day >= ${from}
+      union all
+      select branch_id, governorate, (at at time zone 'Asia/Baghdad')::date, 0,
+        coalesce(fees, 0) - coalesce(couriers, 0) - coalesce(carriers, 0) - coalesce(compensations, 0)
+          - coalesce(losses, 0) - coalesce(expenses, 0)
+      from profit_lines where at >= ${startOf(from)}
+    ) both_sides group by branch_id, governorate, day having sum(expected) <> sum(actual)
+  ) s left join branches b on b.id = s.branch_id`;
+
 export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
   zero_sum: sql`
     select 'الدفتر' as label, 0 as expected, sum(balance) as actual
@@ -34,6 +87,8 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
     from accounts a left join account_checkpoints c on c.account_id = a.id
       left join (${movesSince(since)}) m on m.account_id = a.id
     where a.balance <> coalesce(c.balance, 0) + coalesce(m.amount, 0)`,
+  day_sums: daySums(isoDayOf(since)),
+  profit_sums: profitSums(isoDayOf(since)),
   courier_cash: explained(
     "courier_cash",
     sql`a.user_id`,
