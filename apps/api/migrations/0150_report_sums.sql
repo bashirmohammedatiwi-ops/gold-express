@@ -181,19 +181,22 @@ alter policy branch_routes_read on branch_routes using (
     and (from_branch_id = any ((select app_branch_ids())::integer[])
       or to_branch_id = any ((select app_branch_ids())::integer[]))));
 --> statement-breakpoint
--- لتاجر له آلاف الطلبات كانت القاعدة تقرأ شحنات الشركة كلها لتعرف أيها له. offset 0: تُسأل شحنة
--- كل طلب ظاهر وحدها. ما سواه كما كان حرفاً حرفاً
-alter policy tickets_read_own on tickets using (
-  merchant_id = (select app_merchant_id()) and asker = 'merchant' and case
-    when topic in ('payout', 'statement', 'money') then (select app_member_has_money())
-    when topic in ('complaint', 'danger', 'account')
-      then (select app_member_is_owner()) or opened_by_member = (select app_member_id())
-    when shipment_id is null
-      then (select app_member_is_owner()) or opened_by_member = (select app_member_id())
-    else (select app_member_sees_shipments())
-      and exists (select 1 from shipments s where s.id = shipment_id offset 0)
-  end
-);
+-- «هل أرى شحنته؟» في كل سياسة قراءة: لمن له آلاف الطلبات أو في فرعه مئة ألف تغيير كانت القاعدة
+-- تقرأ الشحنات كلها قبل أول صف. مع offset 0 تُسأل شحنة كل صف وحدها. نأخذ الشرط كما هو الآن ونزيدها
+-- وحدها، فلا يُمحى ما شدّده ترحيل قبله
+do $$ declare
+  one record;
+begin
+  for one in
+    select tablename, policyname, regexp_replace(qual,
+      '(FROM shipments s\s+WHERE \(s\.id = \w+\.shipment_id\))\)', '\1 OFFSET 0)', 'g') as each_row
+    from pg_policies
+    where schemaname = 'public' and cmd = 'SELECT'
+      and qual ~ 'FROM shipments s\s+WHERE \(s\.id = \w+\.shipment_id\)\)'
+  loop
+    execute format('alter policy %I on %I using (%s)', one.policyname, one.tablename, one.each_row);
+  end loop;
+end $$;
 --> statement-breakpoint
 
 --- ─── ما انتهى نفعه يُحذف ───
