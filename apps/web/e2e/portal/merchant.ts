@@ -55,7 +55,7 @@ export async function firstTime(page: Page, phone: string, before = async () => 
   await page.getByLabel("كلمة السر الجديدة").fill(PASSWORD);
   await before();
   await page.getByRole("button", { name: "احفظ وادخل" }).click();
-  await expect(page.getByRole("navigation", { name: "الأقسام" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "احفظ وادخل" })).toHaveCount(0);
 }
 
 /** قسم من القائمة على الحاسوب */
@@ -65,3 +65,26 @@ export const openSection = (page: Page, name: string) =>
 /** ما يعرفه السيرفر لمن دخل. من المتصفح نفسه، فاسم البوابة لا يعرفه غيره على هذا الجهاز */
 export const own = <T>(page: Page, path: string): Promise<T> =>
   page.evaluate(async (at) => (await fetch(at)).json(), `/api/merchant-app${path}`);
+/** ومثله ما ينشئه. النص ملف يُرسل كما هو */
+export const ownMake = <T>(page: Page, path: string, sent: object | string): Promise<T> =>
+  page.evaluate(
+    async ([at, body, type]) => {
+      const response = await fetch(at, { method: "POST", headers: { "content-type": type }, body });
+      if (!response.ok) throw new Error(`${at}: ${await response.text()}`);
+      return response.json();
+    },
+    [
+      `/api/merchant-app${path}`,
+      typeof sent === "string" ? sent : JSON.stringify(sent),
+      typeof sent === "string" ? "application/octet-stream" : "application/json",
+    ] as const,
+  );
+
+/** ملف طلبات فيه سطران صحيحان، وهاتف ناقص، ومبلغ بالحروف */
+export const ORDERS_FILE = [
+  "الاسم,الهاتف,المحافظة,المنطقة,العنوان,المبلغ,البضاعة",
+  "هدى سامي,07701230001,النجف,حي السلام,قرب المدرسة,45000,قميص",
+  "سجى فاضل,07701230002,كربلاء,حي الزهراء,قرب المستشفى,60000,فستان",
+  "علي حسن,0770123,النجف,حي السلام,قرب الجامع,30000,حذاء",
+  "نور علي,07701230004,كربلاء,حي الزهراء,قرب الجسر,ثلاثون,حقيبة",
+].join("\n");

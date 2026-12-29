@@ -2,7 +2,7 @@
 
 import type { OwnGood } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   AmountField,
   Badge,
@@ -92,30 +92,36 @@ const bodyOf = ({ name, price }: Record<string, string>) => ({
 
 /** في الصفحة لا في نافذة: من يبدأ يكتب عشرين بضاعة وراء بعضها */
 function NewGood() {
-  const form = useRef<HTMLFormElement>(null);
+  /** كل حفظ يفتح حقولاً فارغة، ومع الخطأ يبقى ما كُتب */
+  const [saved, setSaved] = useState(0);
   const save = useSave((body: object) => send<OwnGood>("/goods", body));
   const errors = fieldErrors(save.error);
   return (
     <Panel>
       <PanelTitle>بضاعة جديدة</PanelTitle>
       <form
-        ref={form}
+        key={saved}
         className="grid items-start gap-4 px-5 pb-5 sm:grid-cols-[minmax(0,1fr)_12rem_auto]"
         onSubmit={(event) =>
-          save.mutate(bodyOf(formObject(event)), {
-            onSuccess: () => {
-              form.current?.reset();
-              form.current?.querySelector("input")?.focus();
-            },
-          })
+          save.mutate(bodyOf(formObject(event)), { onSuccess: () => setSaved(saved + 1) })
         }
       >
-        <TextField label="اسمها" name="name" required minLength={2} error={errors.name} />
+        <TextField
+          label="اسمها"
+          name="name"
+          required
+          minLength={2}
+          // ما يبدأ يكتبه للتالية أثناء الحفظ كان يُمسح معه
+          readOnly={save.isPending}
+          autoFocus={saved > 0}
+          error={errors.name}
+        />
         <AmountField
           label="ثمن القطعة (د.ع)"
           name="price"
           min={0}
           required={false}
+          readOnly={save.isPending}
           error={errors.price}
           hint="اختياري"
         />
