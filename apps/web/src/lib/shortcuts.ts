@@ -1,0 +1,36 @@
+import { useEffect, useRef } from "react";
+
+const isTyping = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+
+/** النافذة المفتوحة تأخذ لوحة المفاتيح لها وحدها */
+const isInDialog = () => document.querySelector("[role=dialog]") !== null;
+
+/**
+ * مفتاح يعمل حين لا يكتب أحد في حقل، ومع withCtrl في كل مكان.
+ * يُسمى بحرفه أو بمكانه (KeyK): لوحة المفاتيح العربية تكتب «ن» مكان K.
+ */
+export function useShortcut(
+  keys: readonly string[],
+  run: () => void,
+  { withCtrl = false }: { withCtrl?: boolean } = {},
+): void {
+  const latest = useRef(run);
+  useEffect(() => {
+    latest.current = run;
+  });
+  const wanted = keys.join(" ");
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) !== withCtrl || event.altKey) return;
+      const names = event.shiftKey ? [event.key] : [event.key, event.code];
+      if (!wanted.split(" ").some((name) => names.includes(name))) return;
+      if (!withCtrl && (isTyping(event.target) || isInDialog())) return;
+      event.preventDefault();
+      latest.current();
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [wanted, withCtrl]);
+}

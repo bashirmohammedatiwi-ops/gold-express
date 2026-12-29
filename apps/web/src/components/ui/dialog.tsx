@@ -3,7 +3,8 @@
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { useUnsaved } from "@/lib/unsaved";
 import { Button } from "./button";
 import { FormError } from "./feedback";
 
@@ -28,8 +29,14 @@ export function Dialog({
   const keepOpen = (event: Event) => {
     if (!dismissable) event.preventDefault();
   };
+  const { mark, clear, isMarked } = useUnsaved();
+  const body = useRef<HTMLDivElement>(null);
+  const [isAsking, setAsking] = useState(false);
+  // بعد الحفظ قد يبقى في النافذة جوابه وحده، فلا شيء يضيع
+  const losesText = () => isMarked() && body.current?.querySelector("form") !== null;
+  const close = () => (losesText() ? setAsking(true) : onClose());
   return (
-    <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
+    <RadixDialog.Root open onOpenChange={(open) => !open && close()}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-[#0a0d29]/60" />
         <RadixDialog.Content
@@ -62,14 +69,40 @@ export function Dialog({
             )}
           </div>
           {/* العنوان والأزرار ثابتة، وما بينهما ينزلق */}
-          <div data-dialog className="scroll-pb-24 overflow-y-auto px-6 pt-1 pb-6">
+          <div
+            ref={body}
+            data-dialog
+            onInput={mark}
+            onReset={clear}
+            className="scroll-pb-24 overflow-y-auto px-6 pt-1 pb-6"
+          >
             {children}
           </div>
+          {isAsking && <AskBeforeLosing onStay={() => setAsking(false)} onLeave={onClose} />}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
   );
 }
+
+/** ضغطة خارج النافذة أو مفتاح الخروج لا يمسحان ما كُتب بلا سؤال */
+const AskBeforeLosing = ({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) => (
+  <div
+    role="alertdialog"
+    aria-label="لم تحفظ ما كتبته"
+    className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-gold-wash px-6 py-4"
+  >
+    <b className="text-gold-text">لم تحفظ ما كتبته.</b>
+    <span className="flex gap-2">
+      <Button variant="danger" onClick={onLeave}>
+        أغلق بلا حفظ
+      </Button>
+      <Button autoFocus onClick={onStay}>
+        أكمل
+      </Button>
+    </span>
+  </div>
+);
 
 /** آخر النموذج: رسالة الخطأ وزرا الحفظ والإلغاء */
 export function FormActions({

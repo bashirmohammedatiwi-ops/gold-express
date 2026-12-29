@@ -21,6 +21,7 @@ const day = new Intl.DateTimeFormat(LOCALE, {
 });
 const weekday = new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", weekday: "long" });
 
+export const formatTime = (at: Date | number): string => time.format(at);
 export const formatDay = (date: Date): string => day.format(date);
 /** لأيام بصيغة 2026-01-31 */
 export const formatWeekday = (on: string): string => weekday.format(new Date(on));
