@@ -219,6 +219,10 @@ export const shipments = pgTable(
     index("shipments_with_carrier_idx")
       .on(t.carrierId, t.codAmount)
       .where(sql`${t.holderType} = 'carrier'`),
+    // ما طال بقاؤه مع المندوبين: القليل من كل ما خرج
+    index("shipments_with_courier_idx")
+      .on(t.wentOutAt)
+      .where(sql`${t.status} = 'out_for_delivery' and ${t.holderType} = 'courier'`),
     index("shipments_trip_idx").on(t.tripId).where(sql`${t.tripId} is not null`),
     index("shipments_bag_idx").on(t.bagId).where(sql`${t.bagId} is not null`),
     index("shipments_planned_idx")
