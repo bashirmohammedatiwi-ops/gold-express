@@ -11,7 +11,7 @@ import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
 import { shipments, users } from "../../db/schema/index.ts";
 import type { Actor, Signer } from "../../lib/actor.ts";
-import { AppError, invalidField, notFound } from "../../lib/errors.ts";
+import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
@@ -65,6 +65,7 @@ import {
 
 const DELIVERS: readonly Operation[] = ["deliver", "force_deliver"];
 const UNDOES_DELIVERY: readonly Operation[] = ["correct_delivery", "cancel_delivery"];
+const CLEARS_CASH: readonly Operation[] = [...UNDOES_DELIVERY, "take_back"];
 const UNDELIVERED: readonly Operation[] = ["not_reached", "fail_attempt"];
 const NEEDS_PLACE: readonly Operation[] = ["postpone", "set_date", "confirm_return"];
 
@@ -158,7 +159,13 @@ export class OperationsService {
     courierId?: string,
   ): Promise<void> {
     const refused = refusal(operation, await operatorOf(tx, actor), row, courierId);
-    if (!refused) return;
+    if (!refused) {
+      // نقدها عليه، فلا يرفعه عن نفسه من جمع دورُه التوصيل وحلّ المشاكل
+      if (CLEARS_CASH.includes(operation) && row.courierId === actor.id) {
+        throw forbidden("سلّمتها أنت، فيصححها موظف غيرك");
+      }
+      return;
+    }
     throw new AppError(refused === "not_your_role" ? 403 : 409, refused, REFUSAL_LABELS[refused]);
   }
 

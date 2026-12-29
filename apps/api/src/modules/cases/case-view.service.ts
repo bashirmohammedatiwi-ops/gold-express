@@ -30,10 +30,15 @@ import { evidenceOf } from "../photos/photo-links.ts";
 import type { CaseRow } from "./case-file.ts";
 import { afterCursor, type Found, filtersOf, IS_LATE, rowsWhere, viewOf } from "./case-query.ts";
 import { casesInScope, lateCashLeft, mayPropose, stepsFor } from "./case-rules.ts";
+import { countersOf } from "./cash-counters.ts";
 import { decisionsFor } from "./cash-decisions.ts";
 
 type Query = z.output<typeof caseListQuery>;
-type Rules = Map<number | null, WorkRules>;
+/** ما تُعرف به قرارات كل قضية: أرقام فرعها، ومن عدّ نقدها */
+interface Known {
+  rules: Map<number | null, WorkRules>;
+  counters: Map<number, string[]>;
+}
 
 /** أين تكررت المشكلة نفسها في هذه المدة */
 const REPEAT_DAYS = 30;
@@ -61,8 +66,8 @@ export class CaseViewService {
         ({ row }) => (isClosed ? String(row.id) : `${row.dueAt.toISOString()}_${row.id}`),
         size,
       );
-      const rules = await rulesOf(tx, page.items);
-      return { ...page, items: page.items.map((found) => caseOf(actor, found, rules)) };
+      const known = await knownOf(tx, page.items);
+      return { ...page, items: page.items.map((found) => caseOf(actor, found, known)) };
     });
   }
 
@@ -75,7 +80,7 @@ export class CaseViewService {
       const { row } = found;
       const claims = await claimsOf(tx, id);
       return {
-        ...caseOf(actor, found, await rulesOf(tx, [found])),
+        ...caseOf(actor, found, await knownOf(tx, [found])),
         shipment: await shipmentOf(tx, actor, row.shipmentId),
         events: await eventsOf(tx, id),
         photos: [
@@ -147,18 +152,24 @@ async function chargeable(tx: Tx, actor: Actor, row: CaseRow): Promise<CaseDetai
   return possible && { userId: row.heldById, value: possible.value };
 }
 
-async function rulesOf(tx: Tx, found: { row: CaseRow }[]): Promise<Rules> {
-  const rules: Rules = new Map();
+async function knownOf(tx: Tx, found: { row: CaseRow }[]): Promise<Known> {
+  const rules: Known["rules"] = new Map();
   for (const id of new Set(found.map(({ row }) => row.branchId))) {
     rules.set(id, (await workplaceOf(tx, id)).rules);
   }
-  return rules;
+  return {
+    rules,
+    counters: await countersOf(
+      tx,
+      found.map(({ row }) => row),
+    ),
+  };
 }
 
 const caseOf = (
   actor: Actor,
   { row, value, number, merchantName, branchName }: Found,
-  rules: Rules,
+  { rules, counters }: Known,
 ): Case => ({
   id: row.id,
   kind: row.kind,
@@ -182,7 +193,10 @@ const caseOf = (
   closedAt: row.closedAt?.toISOString() ?? null,
   outcome: row.outcome,
   decisionNote: row.decisionNote,
-  decisions: decisionsFor(actor, row, rules.get(row.branchId) ?? INITIAL_WORK_RULES),
+  decisions: decisionsFor(actor, row, {
+    rules: rules.get(row.branchId) ?? INITIAL_WORK_RULES,
+    counters: counters.get(row.id) ?? [],
+  }),
 });
 
 /** ما صوّره المندوب عند الزبون دليل في كل قضية على الشحنة */

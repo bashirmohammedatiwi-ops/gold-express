@@ -6,7 +6,7 @@ import {
   type boxMoveListQuery,
   can,
 } from "@dahab/shared";
-import { and, desc, eq, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
@@ -24,7 +24,8 @@ import { receivesCash } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 
-type FlagRow = typeof boxFlags.$inferSelect;
+/** movers: من كتب الحركة ومن خرجت من صندوقه أو دخلته */
+type FlagRow = typeof boxFlags.$inferSelect & { movers: readonly string[] };
 
 export class BoxFlagsService {
   readonly #db: Db;
@@ -76,9 +77,15 @@ export class BoxFlagsService {
         .orderBy(desc(boxFlags.id))
         .limit(size + 1);
       const page = pageOf(found, ({ row }) => row.id, size);
+      const movers = await moversOf(
+        tx,
+        page.items.map(({ row }) => row.entryId),
+      );
       return {
         ...page,
-        items: page.items.map(({ row, branchName }) => toFlag(actor, row, branchName)),
+        items: page.items.map(({ row, branchName }) =>
+          toFlag(actor, { ...row, movers: movers.get(row.entryId) ?? [] }, branchName),
+        ),
       };
     });
   }
@@ -131,7 +138,8 @@ export class BoxFlagsService {
 
   clear(actor: Actor, id: number, meta: RequestMeta): Promise<void> {
     return this.#change(actor, id, async (tx, row) => {
-      if (!mayClear(actor, row)) throw forbidden("يغلقها غير من وضّحها، بعد التوضيح");
+      if (!mayClear(actor, row))
+        throw forbidden("يغلقها غير من وضّحها وغير صاحب الحركة، بعد التوضيح");
       await save(tx, id, {
         clearedAt: new Date(),
         clearedBy: actor.id,
@@ -149,7 +157,8 @@ export class BoxFlagsService {
       const row = await elevated(tx, async () =>
         onlyRow(await tx.select().from(boxFlags).where(eq(boxFlags.id, id)).for("update")),
       );
-      await run(tx, row);
+      const movers = (await moversOf(tx, [row.entryId])).get(row.entryId) ?? [];
+      await run(tx, { ...row, movers });
     });
   }
 }
@@ -160,7 +169,33 @@ const mayClear = (actor: Actor, row: FlagRow): boolean =>
   row.clearedAt === null &&
   row.explanation !== null &&
   can(actor, "cash.approve") &&
-  actor.id !== row.explainedBy;
+  actor.id !== row.explainedBy &&
+  !row.movers.includes(actor.id);
+
+/** يغطي المحاسب مدير الفرع، فلا يغلق الملاحظة على حركة فعلها هو */
+async function moversOf(tx: Tx, entryIds: number[]): Promise<Map<number, string[]>> {
+  if (entryIds.length === 0) return new Map();
+  const rows = await elevated(tx, () =>
+    tx
+      .select({
+        entryId: ledgerEntries.id,
+        actorId: ledgerEntries.actorId,
+        owners: sql<string[]>`array_remove(array_agg(${accounts.userId}::text)
+          filter (where ${accounts.kind} = 'cash_box'), null)`,
+      })
+      .from(ledgerEntries)
+      .innerJoin(ledgerLines, eq(ledgerLines.entryId, ledgerEntries.id))
+      .innerJoin(accounts, eq(accounts.id, ledgerLines.accountId))
+      .where(inArray(ledgerEntries.id, entryIds))
+      .groupBy(ledgerEntries.id, ledgerEntries.actorId),
+  );
+  return new Map(
+    rows.map(({ entryId, actorId, owners }) => [
+      entryId,
+      [...(owners ?? []), ...(actorId ? [actorId] : [])],
+    ]),
+  );
+}
 
 const selectMoves = (tx: Tx, where: SQL | undefined) =>
   tx
@@ -226,7 +261,7 @@ const log = (
   actor: Actor,
   meta: RequestMeta,
   action: AuditAction,
-  row: FlagRow,
+  row: Pick<FlagRow, "id" | "entryId" | "branchId">,
   after: Record<string, unknown>,
 ) =>
   writeAudit(tx, meta, {
