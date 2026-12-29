@@ -20,7 +20,14 @@ export const quickEntryBody = shipmentCreateBody
 /** ما أدخله بيده اليوم، بلا ما تراجع عنه */
 export const entriesTodaySchema = z.object({
   count: z.number().int(),
-  last: z.object({ number: z.string(), reference: z.string().nullable() }).nullable(),
+  /** numbers كل طرود الطلب إذا كانت أكثر من طرد، فتُطبع ملصقاتها معاً */
+  last: z
+    .object({
+      number: z.string(),
+      reference: z.string().nullable(),
+      numbers: z.array(z.string()),
+    })
+    .nullable(),
 });
 export type EntriesToday = z.infer<typeof entriesTodaySchema>;
 

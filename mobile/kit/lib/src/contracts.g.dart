@@ -1423,17 +1423,21 @@ enum OwnShipmentSiblingStatus {
 }
 
 class OwnShipmentSibling {
-  const OwnShipmentSibling({required this.number, required this.no, required this.status, required this.title});
+  const OwnShipmentSibling({required this.number, required this.no, required this.status, required this.title, required this.codAmount, required this.fee});
   factory OwnShipmentSibling.fromJson(Map<String, dynamic> json) => OwnShipmentSibling(
     number: json['number'] as String,
     no: (json['no'] as num).toInt(),
     status: OwnShipmentSiblingStatus.of(json['status'] as String),
     title: json['title'] as String,
+    codAmount: (json['codAmount'] as num).toInt(),
+    fee: json['fee'] == null ? null : (json['fee'] as num).toInt(),
   );
   final String number;
   final int no;
   final OwnShipmentSiblingStatus status;
   final String title;
+  final int codAmount;
+  final int? fee;
 }
 
 class OwnShipment {

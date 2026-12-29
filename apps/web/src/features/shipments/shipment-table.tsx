@@ -4,6 +4,7 @@ import {
   holderText,
   type ListedShipment,
   moneyText,
+  parcelText,
   reasonShown,
   SHIPMENT_COLUMNS,
   type ShipmentColumn,
@@ -50,9 +51,10 @@ export function ShipmentTable({ shipments, columns, selected, onSelect }: TableP
                 className="min-w-0 after:absolute after:inset-0"
               >
                 <b className="block font-semibold">{s.recipientName ?? "بلا اسم"}</b>
-                <bdi dir="ltr" className="text-xs text-muted tabular-nums">
-                  {s.number}
-                </bdi>
+                <span className="text-xs text-muted tabular-nums">
+                  <bdi dir="ltr">{s.number}</bdi>
+                  {s.parcel && `، ${parcelText(s.parcel)}`}
+                </span>
               </Link>
             </span>
           </td>

@@ -8,6 +8,7 @@ import { Page } from "@/components/page";
 import { FormError, fieldErrors, Headline } from "@/components/ui";
 import type { GoodsPhoto } from "@/features/shipments/goods-photos";
 import { PaidLessNotice } from "@/features/shipments/paid-less-notice";
+import { type MoreParcel, useMoreParcels } from "@/features/shipments/use-more-parcels";
 import { api, queryString } from "@/lib/api";
 import { formatNumber, isoDate } from "@/lib/format";
 import { hasUnsaved } from "@/lib/unsaved";
@@ -38,8 +39,13 @@ export function EntryScreen() {
   const form = useRef<HTMLFormElement>(null);
   const [turn, setTurn] = useState(() => turnOf());
   const [photos, setPhotos] = useState<GoodsPhoto[]>([]);
+  const more = useMoreParcels();
   /** ما حُفظ للتو، فالتراجع عنه يعيد حقوله */
-  const [saved, setSaved] = useState<{ shipment: Shipment; written: Written }>();
+  const [saved, setSaved] = useState<{
+    shipment: Shipment;
+    written: Written;
+    parcels: readonly MoreParcel[];
+  }>();
   const today = useQuery({
     queryKey: TODAY,
     queryFn: () => api<EntriesToday>("/shipments/entries"),
@@ -48,7 +54,8 @@ export function EntryScreen() {
     mutationFn: ({ body }: { written: Written; body: object }) =>
       api<Shipment>("/shipments/entries", { method: "POST", body }),
     onSuccess: (shipment, { written }) => {
-      setSaved({ shipment, written });
+      setSaved({ shipment, written, parcels: more.parcels });
+      more.reset();
       setTurn(turnOf());
       setPhotos([]);
       if (!pins.isMerchantKept) pins.chooseMerchant(undefined);
@@ -99,7 +106,9 @@ export function EntryScreen() {
         onUndone={(number) => {
           // وصل بدأ يكتبه لا يُمحى بتراجعه عن الذي قبله
           const isWriting = form.current !== null && hasUnsaved(form.current);
-          if (saved?.shipment.number === number && !isWriting) setTurn(turnOf(saved.written));
+          if (saved?.shipment.number !== number || isWriting) return;
+          setTurn(turnOf(saved.written));
+          more.reset(saved.parcels);
         }}
       />
       <FormError error={today.error} />
@@ -112,6 +121,7 @@ export function EntryScreen() {
         written={turn.written}
         photos={photos}
         onPhotos={setPhotos}
+        more={more}
         pins={pins}
         form={form}
         save={save}

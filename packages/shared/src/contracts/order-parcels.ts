@@ -16,4 +16,9 @@ export const siblingSchema = z.object({
   status: z.enum(STATUSES),
   title: z.string(),
 });
+/** لصاحبها: ومبلغه وأجرته، فيُقال له كم من الطلب كله. fee كما في الشحنة، null لمن لا يرى الأجرة */
+export const ownSiblingSchema = siblingSchema.extend({
+  codAmount: z.number().int(),
+  fee: z.number().int().nullable(),
+});
 export type Sibling = z.infer<typeof siblingSchema>;

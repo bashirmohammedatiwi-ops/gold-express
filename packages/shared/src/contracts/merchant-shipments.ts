@@ -25,7 +25,7 @@ import {
   text,
 } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
-import { parcelPlaceSchema, siblingSchema } from "./order-parcels.ts";
+import { ownSiblingSchema, parcelPlaceSchema } from "./order-parcels.ts";
 import { parcelPhotoIds, photoSchema } from "./photos.ts";
 import { LABELS_AT_ONCE, shipmentCreateBody } from "./shipments.ts";
 
@@ -222,7 +222,7 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
   fee: z.number().int().nullable(),
   net: z.number().int().nullable(),
   /** بقية طرود طلبها */
-  siblings: z.array(siblingSchema),
+  siblings: z.array(ownSiblingSchema),
   steps: z.array(ownShipmentStepSchema),
   /** رسالة جاهزة لزبونه بحال شحنته */
   customerText: z.string().nullable(),

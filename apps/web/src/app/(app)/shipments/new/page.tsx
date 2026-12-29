@@ -1,6 +1,6 @@
 "use client";
 
-import type { CustomerMessage, Merchant, Shipment } from "@dahab/shared";
+import { type CustomerMessage, type Merchant, orderNumbers, type Shipment } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import Link from "next/link";
@@ -24,10 +24,12 @@ import { MerchantPicker } from "@/features/merchants/merchant-picker";
 import { type GoodsPhoto, GoodsPhotos } from "@/features/shipments/goods-photos";
 import { LabelsLink } from "@/features/shipments/labels-link";
 import { MessageReader } from "@/features/shipments/message-reader";
+import { MoreParcelsPanels } from "@/features/shipments/more-parcels";
 import { PaidLessNotice } from "@/features/shipments/paid-less-notice";
 import { ParcelFields } from "@/features/shipments/parcel-fields";
 import { RecipientFields } from "@/features/shipments/recipient-fields";
 import { parcelOf, recipientOf, valuesOf } from "@/features/shipments/shipment-input";
+import { useMoreParcels } from "@/features/shipments/use-more-parcels";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
 import { areasQuery, branchesQuery, goodsAskedQuery, merchantQuery, useSave } from "@/lib/queries";
@@ -60,6 +62,7 @@ export default function NewShipmentPage() {
     enabled: isKnown,
   }).data;
   const [goodsPhotos, setGoodsPhotos] = useState<GoodsPhoto[]>([]);
+  const more = useMoreParcels();
   // يتغير بعد كل حفظ، فإعادة الإرسال عند انقطاع الإنترنت لا تكرر الشحنة
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [last, setLast] = useState<Shipment>();
@@ -89,7 +92,9 @@ export default function NewShipmentPage() {
             </Link>
             .
           </Notice>
-          <LabelsLink numbers={[last.number]}>اطبع ملصقها</LabelsLink>
+          <LabelsLink numbers={orderNumbers(last)}>
+            {last.parcel ? "اطبع ملصقات طرودها" : "اطبع ملصقها"}
+          </LabelsLink>
         </div>
       )}
       {last && <PaidLessNotice shipment={last} />}
@@ -107,6 +112,7 @@ export default function NewShipmentPage() {
               ...recipientOf(fields),
               ...parcelOf(fields),
               photoIds: goodsPhotos.map(({ id }) => id),
+              moreParcels: more.body,
               internalNote: fields.internalNote,
             },
             {
@@ -115,6 +121,7 @@ export default function NewShipmentPage() {
                 setLast(shipment);
                 setRequestId(crypto.randomUUID());
                 setGoodsPhotos([]);
+                more.reset();
                 setRead(undefined);
                 window.scrollTo({ top: 0 });
               },
@@ -205,6 +212,7 @@ export default function NewShipmentPage() {
             )}
           </div>
         </Panel>
+        <MoreParcelsPanels more={more} asked={asked} errors={errors} />
         <FormError error={save.error} />
         <div className="flex flex-wrap justify-end gap-2.5">
           <Button type="submit" id="another" variant="secondary" busy={save.isPending}>

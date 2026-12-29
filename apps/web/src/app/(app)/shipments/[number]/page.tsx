@@ -1,6 +1,6 @@
 "use client";
 
-import { GOVERNORATES, type Phones } from "@dahab/shared";
+import { GOVERNORATES, orderNumbers, type Phones } from "@dahab/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -14,6 +14,7 @@ import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-check
 import { EditDialog } from "@/features/shipments/edit-dialog";
 import { JourneyFull } from "@/features/shipments/journey";
 import { LabelsLink } from "@/features/shipments/labels-link";
+import { OrderParcels } from "@/features/shipments/order-parcels";
 import { PaidLessNotice } from "@/features/shipments/paid-less-notice";
 import { ShipmentAnswers } from "@/features/shipments/shipment-answers";
 import { ShipmentEvents } from "@/features/shipments/shipment-events";
@@ -73,6 +74,15 @@ export default function ShipmentPage() {
         </Notice>
       )}
       <PaidLessNotice shipment={shipment} />
+      <OrderParcels
+        shipment={shipment}
+        href={(other) => `/shipments/${other}`}
+        print={
+          <LabelsLink numbers={orderNumbers(shipment)} variant="secondary">
+            ملصقاتها كلها
+          </LabelsLink>
+        }
+      />
       <SplitNotice shipment={shipment} />
       <ShipmentAnswers shipment={shipment} />
       {/* على الهاتف: وصلها أولاً، ثم ما حدث */}

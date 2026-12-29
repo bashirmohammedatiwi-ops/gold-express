@@ -211,6 +211,8 @@ export async function viewOwnShipment(
     siblings: (await siblingsOf(tx, row)).map((one) => ({
       ...{ number: one.number, no: one.parcelNo ?? 0, status: one.status },
       title: stateOf(one, null).title,
+      codAmount: one.codAmount,
+      fee: memberCan(member, "fee.read") ? one.fee : null,
     })),
     steps: await stepsOf(tx, row),
     customerText: customerText({
