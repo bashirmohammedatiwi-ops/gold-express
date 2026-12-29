@@ -18,6 +18,7 @@
     "bench:fill": "node bench/fill.ts",
     "bench": "node bench/measure.ts",
     "bench:years": "node bench/years.ts",
+    "bench:reports": "node bench/reports.ts",
     "bench:rush": "node bench/rush.ts"
   },
   "dependencies": {
