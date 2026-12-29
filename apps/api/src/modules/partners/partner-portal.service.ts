@@ -51,6 +51,8 @@ const IN_VIEW: Record<OwnMerchantView, readonly PartnerLinkStatus[]> = {
 
 /** ما يفعله التاجر أو نظام الشريك بالطلب ليس من هذه الشاشات، وصوره تُفتح من حساب صاحبها */
 const READ_ONLY = {
+  channelId: null,
+  channelName: null,
   ...{ mayEdit: false, mayPrint: false, mayReport: false, mayPhoto: false },
   ...{ next: null, options: [], customerText: null, photos: [] },
 } satisfies Partial<OwnShipment>;

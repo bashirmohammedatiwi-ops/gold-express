@@ -24,6 +24,7 @@ import {
   searchText,
   text,
 } from "./fields.ts";
+import { PARCEL_SIZES } from "./merchant-presets.ts";
 import { phoneCode } from "./merchant-team.ts";
 import { ownSiblingSchema, parcelPlaceSchema } from "./order-parcels.ts";
 import { parcelPhotoIds, photoSchema } from "./photos.ts";
@@ -35,6 +36,9 @@ const fields = shipmentCreateBody.omit({
 });
 const ownFields = {
   ...fields.shape,
+  /** لا تمحو النسخ القديمة تعليمات المناولة إن عدّلت العنوان فقط. */
+  fragile: z.boolean().optional(),
+  parcelSize: z.enum(PARCEL_SIZES).nullable().optional(),
   /** المنطقة من القائمة دائماً. العنوان غير الواضح نسأل عنه التاجر نفسه، وهو هنا */
   areaId: id,
   recipientName: text(160, 2),
@@ -77,6 +81,7 @@ function checkAmounts(
 export const ownShipmentBody = z
   .object({
     requestId: z.uuid(),
+    channelId: id.nullable().optional(),
     reference: optionalText(60),
     ...ownFields,
     /** تغيب من نسخة لا تعرفها، فتُقبل الشحنة بلا صورة ولو كانت لازمة */
@@ -123,6 +128,8 @@ export const ownShipmentSummarySchema = z.object({
   number: z.string(),
   reference: z.string().nullable(),
   oldNumber: z.string().nullable(),
+  fragile: z.boolean(),
+  parcelSize: z.enum(PARCEL_SIZES).nullable(),
   recipientName: z.string().nullable(),
   /** كامل: هو زبون التاجر، وموظفه يتصل به */
   recipientPhone: z.string(),
@@ -207,6 +214,8 @@ export type OwnChangeBody = z.output<typeof ownChangeBody>;
 export const codeSentSchema = z.object({ tail: z.string() });
 
 export const ownShipmentSchema = ownShipmentSummarySchema.extend({
+  channelId: id.nullable(),
+  channelName: z.string().nullable(),
   storeId: id.nullable(),
   areaId: id.nullable(),
   address: z.string(),
@@ -245,9 +254,28 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
 export type OwnShipment = z.infer<typeof ownShipmentSchema>;
 
 /** ما يفتحه عدد من الأعداد: ثلاثة لما هو عند التاجر، و«اليوم» لما وصل اليوم، و«الراجع» كما في التقرير */
-export const OWN_MARKS = ["going", "held_back", "unprinted", "today", "returned"] as const;
+export const OWN_MARKS = [
+  "going",
+  "held_back",
+  "unprinted",
+  "today",
+  "returned",
+  "created",
+] as const;
 export type OwnMark = (typeof OWN_MARKS)[number];
+export const OWN_ORDER_SORTS = [
+  "reference",
+  "area",
+  "governorate",
+  "codAmount",
+  "createdAt",
+] as const;
+export type OwnOrderSort = (typeof OWN_ORDER_SORTS)[number];
 export const ownShipmentListQuery = z.object({
+  channel: z.union([z.literal("none"), idText]).optional(),
+  /** غيابه يبقي ترتيب المعرّفات الأصلي للتطبيق والروابط القديمة */
+  sort: z.enum(OWN_ORDER_SORTS).optional(),
+  order: z.enum(["asc", "desc"]).optional(),
   view: z.enum(OWN_VIEW_CODES).default("running"),
   /** مع واحد من الثلاثة لا يُنظر إلى view */
   place: z.enum(OWN_PLACE_CODES).optional(),
@@ -264,6 +292,21 @@ export const ownShipmentListQuery = z.object({
   code: text(120).optional(),
   cursor: z.coerce.number().int().positive().optional(),
 });
+/** جرد يدوي محدود بالأرقام. يطابق الخادم الدفعة بترتيبها دون إرجاع أي بيانات عن الزبائن. */
+export const MAX_PAPERS = 50;
+export const ownPaperCheckBody = z.strictObject({
+  storeId: id.nullable(),
+  codes: z.array(text(120)).min(1).max(MAX_PAPERS),
+});
+export const ownPaperMatches = z.array(
+  z.discriminatedUnion("status", [
+    z.object({ status: z.literal("matched"), number: z.string() }),
+    z.object({ status: z.literal("unknown") }),
+    z.object({ status: z.literal("many") }),
+  ]),
+);
+export type OwnPaperMatches = z.infer<typeof ownPaperMatches>;
+
 export const ownShipmentListSchema = z.object({
   items: z.array(ownShipmentSummarySchema),
   nextCursor: z.number().int().nullable(),

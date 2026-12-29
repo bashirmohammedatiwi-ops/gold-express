@@ -19,6 +19,7 @@ const printed = (label: Label, trackingBase: string) => ({
   notes: label.notes,
   qr: bwipjs.toSVG({ bcid: "qrcode", text: `${trackingBase}${label.trackingToken}` }),
   pieces: String(label.pieces),
+  handling: label.handling ?? null,
   parcel: label.parcel && parcelText(label.parcel),
   opening: label.allowOpen ? "يُسمح بالفتح" : "بلا فتح",
 });

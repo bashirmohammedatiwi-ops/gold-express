@@ -221,6 +221,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/shipments/entries":
     "كم أدخل بيده اليوم وآخرها. والشحنات نفسها في ملف القائمة بفلتر «أدخلتها أنا»",
   "/api/shipments/asked": "ما يُسأل عنه من يضيف شحنة الآن، والأرقام نفسها في ملف work-rules",
+  "/api/merchant-app/presets": "إعدادات لإدخال طلب جديد، وتظهر القناة المستعملة في ملف الطلبات",
   "/api/merchant-app/goods-asked": "ما يُسأل عنه التاجر وهو يضيف شحنة، وليس قائمة",
   "/api/courier-app/reasons": "ما يختار منه المندوب في هاتفه، والقائمة نفسها في ملف reasons",
   "/api/courier-app/team": "من يعمل تحته الآن وما مع كل منهم، وما سلّموه في ملفه my-days",

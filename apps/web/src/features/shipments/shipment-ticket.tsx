@@ -61,6 +61,7 @@ export function ShipmentTicket({
               "قيمتها المعلنة",
               shipment.declaredValue === null ? null : formatMoney(shipment.declaredValue),
             ],
+            ["مناولة الطرد", shipment.handling],
             ["فتح الطرد قبل الدفع", shipment.allowOpen ? "يُسمح" : "لا يُسمح"],
             ["ملاحظة للمندوب", shipment.notes],
             ["ملاحظة داخلية", <InternalNote key="note" shipment={shipment} />],

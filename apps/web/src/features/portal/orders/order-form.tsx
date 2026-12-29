@@ -2,7 +2,7 @@
 
 import type { GoodsAsked } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { ChooseOption, LabelOptions, NamedOptions } from "@/components/choices";
 import {
   Button,
@@ -20,13 +20,16 @@ import { MoreParcelsPanels } from "@/features/shipments/more-parcels";
 import { useMoreParcels } from "@/features/shipments/use-more-parcels";
 import { type RecipientFieldName, useRecipient } from "@/features/shipments/use-recipient";
 import { formObject, numberOrNull } from "@/lib/form";
+import { markWritten } from "@/lib/unsaved";
 import { useIsWide } from "@/lib/use-is-wide";
 import { usePickedPhotos } from "../photos/photo-picker";
 import { useGovernorates, useMember } from "../queries";
 import { AmountPanel, GoodsValue } from "./amount-panel";
 import { GoodsPanel } from "./goods-panel";
 import { MoneyLines, MoneyWarning } from "./money-lines";
+import { OrderPresets } from "./order-presets";
 import { type Amounts, bodyOf, type GoodsLine, type OrderValues, useAmounts } from "./order-values";
+import { PackingPanel, usePacking } from "./packing";
 import { PhotoPanel } from "./photo-panel";
 import { ownAreasQuery } from "./queries";
 
@@ -62,11 +65,15 @@ export function OrderForm({
   onSave: (
     body: ReturnType<typeof bodyOf> & {
       photoIds?: number[];
+      fragile: boolean;
+      parcelSize: ReturnType<typeof usePacking>["size"];
+      channelId?: number | null;
       moreParcels?: ReturnType<typeof useMoreParcels>["body"];
     },
   ) => void;
 }) {
   const { merchantId, stores } = useMember();
+  const form = useRef<HTMLFormElement>(null);
   const recipient = useRecipient(start.recipient, merchantId);
   const amounts = useAmounts(start.parcel, {
     storeId,
@@ -75,6 +82,7 @@ export function OrderForm({
     asked,
   });
   const [goods, setGoods] = useState<readonly GoodsLine[]>(start.goods ?? []);
+  const packing = usePacking(start, storeId);
   const picked = usePickedPhotos();
   const more = useMoreParcels();
   const errors = fieldErrors(save.error);
@@ -82,18 +90,31 @@ export function OrderForm({
   const paid = amounts.codAmount + more.sum;
   return (
     <form
+      ref={form}
       onSubmit={(event) => {
         const fields = formObject(event);
-        if (amounts.amountNote || amounts.valueNote) return;
+        if (amounts.isWaitingForFee || amounts.amountNote || amounts.valueNote) return;
         onSave({
           ...bodyOf(fields, { codAmount: amounts.codAmount, goods }),
           ...(asksPhoto && { photoIds: picked.ids }),
-          ...(isNew && { moreParcels: more.body }),
+          fragile: packing.fragile,
+          parcelSize: packing.size,
+          ...(isNew && { moreParcels: more.body, channelId: packing.channelId }),
         });
       }}
       className="grid items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_21rem]"
     >
       <div className="grid gap-4.5">
+        {isNew && (
+          <OrderPresets
+            key={storeId ?? "own"}
+            onChange={() => markWritten(form.current)}
+            {...{ packing, storeId, amounts }}
+            hasGoods={goods.length > 0}
+            hasMore={more.parcels.length > 0}
+            error={errors.channelId}
+          />
+        )}
         <CustomerPanel recipient={recipient} errors={errors} looksUp={looksUpCustomer} />
         <GoodsPanel
           goods={goods}
@@ -108,6 +129,12 @@ export function OrderForm({
           errors={errors}
           title={more.parcels.length > 0 ? "مبلغ الطرد الأول" : "المبلغ"}
         />
+        <PackingPanel
+          packing={packing}
+          describes={goods.length === 0}
+          errors={errors}
+          many={more.parcels.length > 0}
+        />
         {isNew && <MoreParcelsPanels more={more} asked={asked} errors={errors} isOwn />}
         {asksPhoto && <PhotoPanel {...{ asked, amounts, more, picked }} error={errors.photoIds} />}
         <Panel className="px-5 py-2">
@@ -115,11 +142,7 @@ export function OrderForm({
             label="تفاصيل أخرى (اختياري)"
             open={Object.keys(errors).some((name) => EXTRAS.has(name)) || undefined}
           >
-            <Extras
-              {...{ start, recipient, amounts, errors }}
-              describes={goods.length === 0}
-              asksValue={asked?.value !== "off"}
-            />
+            <Extras {...{ start, recipient, amounts, errors }} asksValue={asked?.value !== "off"} />
           </More>
         </Panel>
       </div>
@@ -215,46 +238,24 @@ function CustomerPanel({
   );
 }
 
-const EXTRAS = new Set(["description", "pieces", "recipientPhone2", "reference", "notes"]);
+const EXTRAS = new Set(["recipientPhone2", "reference", "notes"]);
 function Extras({
   start,
   recipient: { texts, write },
   amounts,
   errors,
-  describes,
   asksValue,
 }: {
   start: OrderValues;
   recipient: Recipient;
   amounts: Amounts;
   errors: Record<string, string>;
-  /** من اختار من بضاعته لا يكتب ما في الطرد مرة ثانية */
-  describes: boolean;
   asksValue: boolean;
 }) {
   const { allowOpen } = useMember();
   const [opens, setOpens] = useState(start.parcel.allowOpen ?? allowOpen);
   return (
     <div className="grid items-start gap-4 pb-4 sm:grid-cols-2">
-      {describes && (
-        <TextField
-          label="ما في الطرد"
-          name="description"
-          defaultValue={start.goods?.length ? "" : (start.parcel.description ?? "")}
-          error={errors.description}
-        />
-      )}
-      <TextField
-        label="عدد القطع"
-        name="pieces"
-        type="number"
-        min={1}
-        max={999}
-        dir="ltr"
-        defaultValue={start.parcel.pieces ?? 1}
-        required
-        error={errors.pieces}
-      />
       <TextField
         label="هاتف ثانٍ للزبون"
         name="recipientPhone2"

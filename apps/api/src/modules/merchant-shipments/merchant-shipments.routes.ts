@@ -9,6 +9,8 @@ import {
   numberParam,
   ownAreaSchema,
   ownGoodsAskedQuery,
+  ownPaperCheckBody,
+  ownPaperMatches,
   ownQuoteBody,
   ownQuoteSchema,
   ownShipmentBody,
@@ -39,6 +41,7 @@ import { ownShipmentExports } from "./merchant-shipments.exports.ts";
 import { PRINTERS } from "./own-shipment-view.ts";
 import { OwnShipmentsReader } from "./own-shipments.reader.ts";
 import { OwnShipmentsWriter } from "./own-shipments.writer.ts";
+import { matchPapers } from "./paper-check.ts";
 import { ofParcel } from "./parcel-photos.ts";
 import { readyShipmentRoutes } from "./ready-shipments.ts";
 
@@ -109,6 +112,14 @@ export const merchantShipmentsModule: Module = {
     const late = new LateShipments(db, writer, config.SECRETS_KEYS);
     lateRoutes(app, late);
     readyShipmentRoutes(app, db);
+    app.post(
+      "/api/merchant-app/paper-check",
+      {
+        onRequest: allowMember(...PRINTERS),
+        schema: { body: ownPaperCheckBody, response: { 200: ownPaperMatches } },
+      },
+      async (request) => matchPapers(db, memberOf(request), request.body),
+    );
     background.add({ name: "late_shipments", everyMs: HOUR, run: () => expireLate(db) });
     const reads = allowMember("shipments.read");
 

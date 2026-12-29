@@ -45,6 +45,7 @@ class PagedRows<T> extends StatefulWidget {
     required this.onMore,
     required this.row,
     this.isApart = false,
+    this.moreLabel = 'عرض الأقدم',
   });
 
   final AsyncValue<Paged<T>> pages;
@@ -55,6 +56,7 @@ class PagedRows<T> extends StatefulWidget {
 
   /// كل واحد بطاقة وحده، لا سطراً في بطاقة واحدة
   final bool isApart;
+  final String moreLabel;
 
   @override
   State<PagedRows<T>> createState() => _PagedRowsState<T>();
@@ -81,7 +83,7 @@ class _PagedRowsState<T> extends State<PagedRows<T>> with Submitting {
         ?failureNotice,
         if (page.nextCursor != null)
           AppButton(
-            'عرض الأقدم',
+            widget.moreLabel,
             kind: ButtonKind.quiet,
             isBusy: isBusy,
             onPressed: () => submit(widget.onMore),

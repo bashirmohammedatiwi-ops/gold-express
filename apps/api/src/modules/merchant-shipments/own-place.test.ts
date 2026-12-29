@@ -197,6 +197,10 @@ describe("الملصق المطبوع", () => {
     };
     // الهاتف ليس على الملصق
     expect(await edit({ recipientPhone: "07705550199" })).toBe(true);
+    expect(await edit({ recipientPhone: "07705550199", fragile: true })).toBe(false);
+    await mark([number]);
+    expect(await edit({ recipientPhone: "07705550199", parcelSize: "large" })).toBe(false);
+    await mark([number]);
     expect(await edit({ recipientPhone: "07705550199", codAmount: 50_000 })).toBe(false);
     await mark([number]);
     await b.must(b.cookies.admin, "PATCH", `/api/shipments/${number}`, {

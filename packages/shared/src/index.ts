@@ -81,6 +81,7 @@ export * from "./contracts/merchant-keys.ts";
 export * from "./contracts/merchant-merge.ts";
 export * from "./contracts/merchant-money.ts";
 export * from "./contracts/merchant-places.ts";
+export * from "./contracts/merchant-presets.ts";
 export * from "./contracts/merchant-shipments.ts";
 export * from "./contracts/merchant-shop.ts";
 export * from "./contracts/merchant-team.ts";

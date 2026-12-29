@@ -32,10 +32,14 @@ const FIGURES = {
   governorate: shipments.governorate,
   storeId: shipments.storeId,
   reason: shipments.failureReason,
-  /** أي مجموعة هذا الصف: 7 للكل، ثم المحافظة والمتجر والسبب */
-  group: sql<number>`grouping(${shipments.governorate}, ${shipments.storeId}, ${shipments.failureReason})`,
+  channelId: shipments.channelId,
+  channelName: sql<string | null>`max(${shipments.channelName})`,
+  channelStore: sql<string | null>`max(${shipments.storeName})`,
+  pieces: sql`coalesce(sum(${shipments.pieces}),0)`.mapWith(Number),
+  /** البتات الغائبة تحدد إن كان الصف للكل أو لإحدى مجموعات التقرير */
+  group: sql<number>`grouping(${shipments.governorate}, ${shipments.storeId}, ${shipments.failureReason}, ${shipments.channelId})`,
 };
-const [ALL, BY_GOVERNORATE, BY_STORE, BY_REASON] = [7, 3, 5, 6];
+const [ALL, BY_GOVERNORATE, BY_STORE, BY_REASON, BY_CHANNEL] = [15, 7, 11, 13, 14];
 
 export const ownReport = (
   db: Db,
@@ -57,7 +61,7 @@ export const ownReport = (
         ),
       )
       .groupBy(
-        sql`grouping sets ((), (${shipments.governorate}), (${shipments.storeId}), (${shipments.failureReason}))`,
+        sql`grouping sets ((), (${shipments.governorate}), (${shipments.storeId}), (${shipments.failureReason}),(${shipments.channelId}))`,
       );
     const of = (group: number | undefined) => rows.filter((row) => row.group === group);
     const [all] = of(ALL);
@@ -73,6 +77,16 @@ export const ownReport = (
       ...{ created, arrived, returned, running, cancelled, lost },
       arrivedPerHundred: arrivedPerHundred(all),
       ...{ collected, fees: seesFee ? fees : null, net: seesFee ? collected - fees : null },
+      channels: of(BY_CHANNEL)
+        .map((row) => ({
+          channelId: row.channelId,
+          channelName: row.channelName,
+          storeName: row.channelId === null ? null : row.channelStore,
+          pieces: row.pieces,
+          collected: row.collected,
+          ...outcomeOf(row),
+        }))
+        .sort(moreFirst),
       reasons: of(BY_REASON)
         .filter((row) => row.returned > 0)
         .map((row) => ({

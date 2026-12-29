@@ -77,8 +77,8 @@
       if it.phone2 != none { align(center, text(12pt, ltr(it.phone2))) },
     ),
   )),
-  block(width: 100%, stroke: (top: 0.3mm), inset: (top: 2mm), text(10pt)[
-    ذهب اكسبرس #h(1fr) القطع: #it.pieces #h(1fr) #it.opening
+  block(width: 100%, stroke: (top: 0.3mm), inset: (top: 2mm), text(if it.handling == none { 10pt } else { 9pt })[
+    ذهب اكسبرس #h(1fr) #if it.handling != none [#strong(it.handling) #h(1fr)] القطع: #it.pieces #h(1fr) #it.opening
   ]),
 )
 

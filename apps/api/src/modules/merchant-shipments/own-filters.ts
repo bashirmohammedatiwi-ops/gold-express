@@ -6,7 +6,20 @@ import {
   type ownShipmentListQuery,
   toLatinDigits,
 } from "@dahab/shared";
-import { and, desc, eq, gt, gte, ilike, inArray, like, lt, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  like,
+  lt,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { z } from "zod";
 import type { Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
@@ -94,6 +107,7 @@ export const IN_PLACE: Record<OwnPlace, SQL | undefined> = {
 
 export const MARKED: Record<OwnMark, SQL | undefined> = {
   going: IS_READY,
+  created: isNull(shipments.splitFromId),
   held_back: and(eq(shipments.status, "new"), sql`${shipments.heldBackAt} is not null`),
   unprinted: and(IS_READY, sql`${shipments.labelPrintedAt} is null`),
   // ما وصل اليوم يُبحث عنه في شحنات آخر 45 يوماً، ولا تبقى مفتوحة بعدها
@@ -112,13 +126,19 @@ export const sectionOf = (member: Member, query: ListQuery): SQL | undefined => 
 /** يسري مع البحث أيضاً */
 export async function narrowed(
   tx: Tx,
-  { mark, reason, storeId, governorate, from, to }: ListQuery,
+  { mark, reason, storeId, governorate, from, to, channel }: ListQuery,
 ): Promise<SQL | undefined> {
   return and(
     mark && MARKED[mark],
     reason && eq(shipments.failureReason, reason),
     storeId === undefined ? undefined : eq(shipments.storeId, storeId),
     governorate && eq(shipments.governorate, governorate),
+    channel === undefined ? undefined : isNull(shipments.splitFromId),
+    channel === "none"
+      ? isNull(shipments.channelId)
+      : channel === undefined
+        ? undefined
+        : eq(shipments.channelId, channel),
     from === undefined ? undefined : gte(shipments.createdAt, startOf(from)),
     to === undefined ? undefined : lt(shipments.createdAt, endOf(to)),
     ...(await numbersOfDays(tx, { createdFrom: from, createdTo: to })),

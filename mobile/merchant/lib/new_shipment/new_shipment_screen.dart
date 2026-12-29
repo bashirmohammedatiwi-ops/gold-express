@@ -120,7 +120,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
 
   Future<void> _save() async {
     final kept = ref.read(keptShipmentsProvider.notifier);
-    final shipment = {'requestId': _requestId, ..._form.toJson()};
+    final shipment = {'requestId': _requestId, ..._form.toJson(creating: true)};
     OwnShipment? saved;
     final isSaved = await submit(() async {
       try {
@@ -173,7 +173,16 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     const homes = {
       _Step.phone: ['recipientPhone', 'storeId'],
       _Step.address: ['recipientName', 'areaId', 'address', 'recipientPhone2'],
-      _Step.details: ['description', 'pieces', 'notes', 'reference', 'allowOpen'],
+      _Step.details: [
+        'description',
+        'pieces',
+        'notes',
+        'reference',
+        'allowOpen',
+        'fragile',
+        'parcelSize',
+        'channelId',
+      ],
     };
     for (final MapEntry(key: step, value: fields) in homes.entries) {
       if (fields.any((field) => errorOf(field) != null)) return setState(() => _show(step));

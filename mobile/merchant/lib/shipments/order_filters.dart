@@ -5,6 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../session/me.dart';
 import 'shipment_data.dart';
 
+const _sortLabels = {
+  OwnOrderSort.reference: 'رقم الوصل',
+  OwnOrderSort.area: 'المنطقة',
+  OwnOrderSort.governorate: 'المحافظة',
+  OwnOrderSort.codAmount: 'المبلغ',
+  OwnOrderSort.createdAt: 'تاريخ الإضافة',
+};
+
 /// نعرض الاختيار دائماً لكي لا تُفهم نتائج البحث المصفّاة على أنها شحنات المتاجر كلها.
 class OrderFilters extends ConsumerWidget {
   const OrderFilters(this.scope, {super.key});
@@ -18,9 +26,7 @@ class OrderFilters extends ConsumerWidget {
       title: 'تصفية الشحنات',
       child: _ChooseScope(scope, me),
     );
-    if (chosen != null &&
-        context.mounted &&
-        ref.read(nowProvider).memberId == me.memberId) {
+    if (chosen != null && context.mounted && ref.read(nowProvider).memberId == me.memberId) {
       ref.read(orderSelectionProvider.notifier).apply(chosen);
     }
   }
@@ -30,6 +36,7 @@ class OrderFilters extends ConsumerWidget {
     final stores = ref.watch(nowProvider).stores;
     final parts = [
       ?scope.province?.label,
+      if (scope.sort case final sort?) '${_sortLabels[sort]} ${scope.descending ? '↓' : '↑'}',
       for (final store in stores)
         if (scope.storeId == store.id) store.name,
     ];
@@ -50,8 +57,7 @@ class OrderFilters extends ConsumerWidget {
             'ألغِ التصفية',
             kind: ButtonKind.quiet,
             isSmall: true,
-            onPressed: () =>
-                ref.read(orderSelectionProvider.notifier).apply(allOrders),
+            onPressed: () => ref.read(orderSelectionProvider.notifier).apply(allOrders),
           ),
       ],
     );
@@ -70,13 +76,13 @@ class _ChooseScope extends StatefulWidget {
 class _ChooseScopeState extends State<_ChooseScope> {
   late Governorate? _province = widget.initial.province;
   late int? _storeId = widget.initial.storeId;
+  late OwnOrderSort? _sort = widget.initial.sort;
+  late bool _descending = widget.initial.descending;
 
   @override
   Widget build(BuildContext context) {
     final me = widget.me;
-    final provinces = me.governorates.isEmpty
-        ? Governorate.values
-        : me.governorates;
+    final provinces = me.governorates.isEmpty ? Governorate.values : me.governorates;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -85,10 +91,7 @@ class _ChooseScopeState extends State<_ChooseScope> {
           const Text('المتجر', style: Texts.strong),
           ChoiceChips<int?>(
             chosen: _storeId,
-            options: [
-              (null, 'كل المتاجر'),
-              for (final store in me.stores) (store.id, store.name),
-            ],
+            options: [(null, 'كل المتاجر'), for (final store in me.stores) (store.id, store.name)],
             wraps: true,
             onChoose: (id) => setState(() => _storeId = id),
           ),
@@ -104,10 +107,38 @@ class _ChooseScopeState extends State<_ChooseScope> {
           wraps: true,
           onChoose: (province) => setState(() => _province = province),
         ),
+        const Text('ترتيب الشحنات', style: Texts.strong),
+        ChoiceChips<OwnOrderSort?>(
+          chosen: _sort,
+          options: [
+            (null, 'الترتيب الافتراضي'),
+            for (final entry in _sortLabels.entries) (entry.key, entry.value),
+          ],
+          wraps: true,
+          onChoose: (sort) => setState(() {
+            _sort = sort;
+            _descending = sort == OwnOrderSort.createdAt;
+          }),
+        ),
+        if (_sort != null)
+          ChoiceChips<bool>(
+            chosen: _descending,
+            options: switch (_sort) {
+              OwnOrderSort.createdAt => const [(false, 'الأقدم أولاً'), (true, 'الأحدث أولاً')],
+              OwnOrderSort.codAmount => const [(false, 'الأقل أولاً'), (true, 'الأعلى أولاً')],
+              _ => const [(false, 'تصاعدياً'), (true, 'تنازلياً')],
+            },
+            wraps: true,
+            onChoose: (descending) => setState(() => _descending = descending),
+          ),
         AppButton(
           'اعرض الشحنات',
-          onPressed: () =>
-              Navigator.pop(context, (province: _province, storeId: _storeId)),
+          onPressed: () => Navigator.pop(context, (
+            province: _province,
+            storeId: _storeId,
+            sort: _sort,
+            descending: _descending,
+          )),
         ),
       ],
     );

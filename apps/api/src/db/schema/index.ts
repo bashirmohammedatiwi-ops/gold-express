@@ -33,6 +33,7 @@ export * from "./manifests.ts";
 export * from "./merchant-activations.ts";
 export * from "./merchant-goods.ts";
 export * from "./merchant-keys.ts";
+export * from "./merchant-presets.ts";
 export * from "./merchant-team.ts";
 export * from "./merchants.ts";
 export * from "./messages.ts";

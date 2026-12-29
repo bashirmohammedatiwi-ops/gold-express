@@ -60,6 +60,7 @@ class StopTicket extends StatelessWidget {
         if (customerPlace != null)
           const _Remark(LucideIcons.locateFixed, 'أرسل موقعه، والخريطة تفتح عليه'),
         if (notes != null) _Remark(LucideIcons.stickyNote, notes),
+        if (stop.stop.handling case final handling?) _Remark(LucideIcons.package, handling),
         if (!stop.stop.allowOpen) const _Remark(LucideIcons.package, 'لا تُفتح قبل الدفع'),
         // عاد إليه باتفاق وهو أمامه: المبلغ الجديد أهم من طرق الوصول
         if (stop.back == null) ...[

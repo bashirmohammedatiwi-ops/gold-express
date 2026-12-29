@@ -4,6 +4,7 @@ import {
   needsGoodsValue,
   needsValue,
   type OwnShipment,
+  type ParcelSize,
   valueProblem,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -18,10 +19,14 @@ export interface OrderValues {
   parcel: ParcelValues;
   reference?: string | null;
   goods?: OwnShipment["goods"];
+  fragile?: boolean;
+  parcelSize?: ParcelSize | null;
 }
 export const valuesOfOrder = (order: OwnShipment): OrderValues => ({
   recipient: { ...order, phone: order.recipientPhone, phone2: order.recipientPhone2 },
   parcel: order,
+  fragile: order.fragile,
+  parcelSize: order.parcelSize,
   reference: order.reference,
   goods: order.goods,
 });

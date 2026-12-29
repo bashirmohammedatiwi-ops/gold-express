@@ -1,6 +1,6 @@
 "use client";
 
-import { GOVERNORATES, inOrderWords, type OwnShipment } from "@dahab/shared";
+import { GOVERNORATES, inOrderWords, type OwnShipment, parcelHandling } from "@dahab/shared";
 import { Facts } from "@/components/facts";
 import { FilePick } from "@/components/file-pick";
 import { PhotoStrip } from "@/components/photo-strip";
@@ -51,6 +51,8 @@ export function OrderFacts({ order, say = asIs }: { order: OwnShipment; say?: Sa
             : reached(order, place)),
           ["ما في الطرد", order.description],
           ["عدد القطع", formatNumber(order.pieces)],
+          ["مناولة الطرد", parcelHandling(order)],
+          ["قناة البيع", order.channelName],
           ...(isAbove ? [] : ([["ملاحظة للمندوب", order.notes]] as [string, string | null][])),
           ["فتح الطرد قبل الدفع", order.allowOpen ? "مسموح" : "غير مسموح"],
           ...(order.declaredValue === null

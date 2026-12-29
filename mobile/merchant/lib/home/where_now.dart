@@ -7,8 +7,8 @@ import '../shipments/order_row.dart';
 import '../shipments/shipment_data.dart';
 
 /// يفتح «شحناتي» على قسم منها
-void openOrders(BuildContext context, WidgetRef ref, OwnView view) {
-  ref.read(ordersViewProvider.notifier).choose(view);
+void openOrders(BuildContext context, WidgetRef ref, OwnView view, {bool today = false}) {
+  ref.read(ordersViewProvider.notifier).choose(view, today: today);
   context.go('/orders');
 }
 
@@ -44,7 +44,12 @@ class WhereNow extends ConsumerWidget {
           ),
         ])
           Expanded(
-            child: CountCard(label, count, mark: mark, onTap: () => openOrders(context, ref, view)),
+            child: CountCard(
+              label,
+              count,
+              mark: mark,
+              onTap: () => openOrders(context, ref, view, today: view == OwnView.delivered),
+            ),
           ),
       ],
     ),
@@ -55,7 +60,7 @@ class WhereNow extends ConsumerWidget {
 class NewestRunning extends ConsumerWidget {
   const NewestRunning({super.key});
 
-  static const OrdersFilter _running = (view: OwnView.running, q: '');
+  static const OrdersFilter _running = (view: OwnView.running, q: '', today: false);
   static const _most = 3;
 
   @override

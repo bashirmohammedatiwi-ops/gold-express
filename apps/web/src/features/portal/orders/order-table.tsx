@@ -1,6 +1,6 @@
 "use client";
 
-import { GOVERNORATES, type OwnShipmentSummary, parcelText } from "@dahab/shared";
+import { GOVERNORATES, type OwnShipmentSummary, parcelHandling, parcelText } from "@dahab/shared";
 import Link from "next/link";
 import { Dot, Table, textLink } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
@@ -65,6 +65,9 @@ export function OrderTable({
                 <span className="block text-xs text-muted">
                   <bdi>{order.recipientPhone}</bdi>
                   {hasStores && order.storeName && ` · ${order.storeName}`}
+                  {parcelHandling(order) && (
+                    <strong className="text-link"> · {parcelHandling(order)}</strong>
+                  )}
                   {order.parcel && ` · ${parcelText(order.parcel)}`}
                 </span>
               </span>

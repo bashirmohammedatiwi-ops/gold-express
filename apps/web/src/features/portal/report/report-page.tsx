@@ -24,6 +24,7 @@ import { formatMoney, formatNumber, isoDate, namedDay } from "@/lib/format";
 import { own } from "../api";
 import { useMember } from "../queries";
 import { PortalPage } from "../shell/page";
+import { ChannelReport } from "./channel-report";
 
 interface Days {
   from: string;
@@ -149,6 +150,7 @@ export function ReportPage() {
       {report && report.created > 0 && !query.error ? (
         <div className="grid items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="grid min-w-0 gap-4.5 max-lg:order-last">
+            <ChannelReport channels={report.channels} ordersOf={ordersOf} />
             <Split
               title="المحافظات"
               rows={report.governorates.map(({ governorate, ...counts }) => ({
@@ -206,7 +208,9 @@ const Split = ({
       {rows.map(({ name, created, arrived, returned, section }) => (
         <tr key={name}>
           <td className="font-semibold max-md:basis-full">{name}</td>
-          <td className="tabular-nums">{formatNumber(created)}</td>
+          <td className="tabular-nums">
+            <Counted of={created} href={section && ordersOf({ ...section, view: "created" })} />
+          </td>
           <td className="tabular-nums">
             <Counted of={arrived} href={section && ordersOf({ ...section, place: "arrived" })} />
           </td>

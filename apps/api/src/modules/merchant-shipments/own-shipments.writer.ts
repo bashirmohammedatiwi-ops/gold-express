@@ -16,6 +16,7 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events, ShipmentHappening } from "../../lib/events.ts";
 import { type Member, worksIn } from "../../lib/member.ts";
 import { shipmentsOfMember } from "../../lib/scope.ts";
+import { requireSalesChannel } from "../merchant-presets/merchant-presets.service.ts";
 import { pickGoods, putGoods } from "../merchant-shop/shipment-goods.ts";
 import { linkGoodsPhotos } from "../shipments/goods-photos.ts";
 import { assertGoods, goodsAskedAt } from "../shipments/goods-rule.ts";
@@ -87,6 +88,7 @@ export class OwnShipmentsWriter {
       requestId,
       photoIds,
       goods = [],
+      channelId,
       moreParcels = [],
       ...fields
     }: z.output<typeof ownShipmentBody>,
@@ -99,8 +101,15 @@ export class OwnShipmentsWriter {
     );
     if (existing) return viewOwnShipment(tx, member, existing, this.#trackingBase);
     const { lines, text } = await pickGoods(tx, member, goods);
+    const channel =
+      channelId == null ? null : await requireSalesChannel(tx, member, fields.storeId, channelId);
     const [row] = await insertParcels(
-      { ...fields, description: text || fields.description },
+      {
+        ...fields,
+        channelId: channel?.id ?? null,
+        channelName: channel?.name ?? null,
+        description: text || fields.description,
+      },
       moreParcels,
       (parcel, order) => this.insertIn(tx, member, parcel, meta, { goods: { photoIds }, order }),
     );

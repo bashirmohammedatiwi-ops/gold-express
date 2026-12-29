@@ -17,6 +17,8 @@ import {
   merchantKeys,
   merchantMemberStores,
   merchantMembers,
+  merchantOrderTemplates,
+  merchantSalesChannels,
   merchants,
   pickups,
   shipments,
@@ -174,7 +176,13 @@ async function openMain(
       throw new AppError(409, "too_many", "شحناتك كثيرة، فيفتح فرعك المتجر لك. تواصل معنا");
     }
     await tx.update(shipments).set({ storeId: main.id, storeName: name }).where(loose);
-    for (const table of [handovers, pickups, shipmentUploads]) {
+    for (const table of [
+      handovers,
+      pickups,
+      shipmentUploads,
+      merchantSalesChannels,
+      merchantOrderTemplates,
+    ]) {
       await tx
         .update(table)
         .set({ storeId: main.id })

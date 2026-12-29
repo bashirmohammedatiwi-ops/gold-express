@@ -90,6 +90,8 @@ export function toOwnSummary(
     number: row.number,
     reference: row.reference,
     oldNumber: row.oldNumber,
+    fragile: row.fragile,
+    parcelSize: row.parcelSize,
     recipientName: row.recipientName,
     recipientPhone: row.recipientPhone,
     governorate: row.governorate,
@@ -197,6 +199,8 @@ export async function viewOwnShipment(
   return {
     ...summary,
     storeId: row.storeId,
+    channelId: row.channelId,
+    channelName: row.channelName,
     areaId: row.areaId,
     address: row.address,
     recipientPhone2: row.recipientPhone2,

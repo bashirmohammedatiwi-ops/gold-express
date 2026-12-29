@@ -9,7 +9,7 @@ import {
   type ownShipmentListQuery,
   toLatinDigits,
 } from "@dahab/shared";
-import { and, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
@@ -17,6 +17,7 @@ import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
 import { byPartOfCustomer, IN_PLACE, inView, MARKED, narrowed, sectionOf } from "./own-filters.ts";
+import { orderWindow } from "./own-order-sort.ts";
 import { summaryFor, toOwnSummary, viewOwnShipment } from "./own-shipment-view.ts";
 
 /** طرق البحث، ولكل واحد فهرسه. تُقرأ منفصلة، فشرط «أو» بينها يقرأ كل شحنات التاجر */
@@ -60,29 +61,30 @@ export class OwnShipmentsReader {
     size = PAGE,
   ): Promise<OwnShipmentList> {
     return this.#db.asMember(member, async (tx) => {
-      const { q, code, cursor } = query;
-      const wanted = and(await narrowed(tx, query), cursor ? lt(shipments.id, cursor) : undefined);
+      const { q, code } = query;
+      const { after, orderBy } = orderWindow(member, query);
+      const wanted = and(await narrowed(tx, query), after);
       const paths = code
         ? pathsToCode(code)
         : q
           ? await pathsTo(tx, member, q)
           : [sectionOf(member, query)];
       // تُختار الصفحة أولاً، ثم تُقرأ تفاصيل شحناتها وحدها
-      const found = paths.map(
-        (path) =>
-          sql`(${tx
-            .select({ id: shipments.id })
-            .from(shipments)
-            .where(and(shipmentsOfMember(member), path, wanted))
-            .orderBy(desc(shipments.id))
-            .limit(size + 1)})`,
-      );
+      const found = paths.map((path) => {
+        const ids = tx.select({ id: shipments.id }).from(shipments);
+        const source =
+          query.sort === "area" ? ids.leftJoin(areas, eq(areas.id, shipments.areaId)) : ids;
+        return sql`(${source
+          .where(and(shipmentsOfMember(member), path, wanted))
+          .orderBy(...orderBy)
+          .limit(size + 1)})`;
+      });
       const rows = await tx
         .select(summaryFor(member))
         .from(shipments)
         .leftJoin(areas, eq(areas.id, shipments.areaId))
         .where(sql`${shipments.id} in (${sql.join(found, sql` union all `)})`)
-        .orderBy(desc(shipments.id))
+        .orderBy(...orderBy)
         .limit(size + 1);
       const page = pageOf(rows, ({ row }) => row.id, size);
       return { ...page, items: page.items.map((found) => toOwnSummary(member, found)) };

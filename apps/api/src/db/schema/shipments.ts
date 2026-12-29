@@ -8,6 +8,7 @@ import {
   HOLDER_TYPES,
   MOST_PARCELS,
   OPERATION_CODES,
+  PARCEL_SIZES,
   STATUSES,
 } from "@dahab/shared";
 import { sql } from "drizzle-orm";
@@ -32,6 +33,7 @@ import {
 import { agreements } from "./agreements.ts";
 import { coverId } from "./branch-covers.ts";
 import { amount, createdAt, instant, isScannable } from "./columns.ts";
+import { merchantSalesChannels } from "./merchant-presets.ts";
 import { merchantMembers } from "./merchant-team.ts";
 import { areas, merchants, stores } from "./merchants.ts";
 import { branches, stations } from "./organization.ts";
@@ -81,6 +83,11 @@ export const shipments = pgTable(
     storeId: integer("store_id"),
     storeName: text("store_name"),
     reference: text("reference"),
+    /** الاسم محفوظ مع الطلب مثل اسم المتجر ليبقى في التقرير بعد تعطيل القناة. */
+    channelId: integer("channel_id"),
+    channelName: text("channel_name"),
+    fragile: boolean("fragile").notNull().default(false),
+    parcelSize: text("parcel_size", { enum: PARCEL_SIZES }),
     /** رقمها في النظام القديم إذا نُقلت منه. على ملصقها القديم، فيُمسح ويُبحث به */
     oldNumber: text("old_number"),
 
@@ -220,6 +227,13 @@ export const shipments = pgTable(
     index("shipments_reference_idx").on(t.reference),
     // دفعة نقل أُلغيت تُرفع من جديد بأرقامها
     check("shipments_old_number_clean", isScannable(t.oldNumber)),
+    check("shipments_parcel_size", sql`${t.parcelSize} in ('small','medium','large')`),
+    check("shipments_channel_name", sql`(${t.channelId} is null) = (${t.channelName} is null)`),
+    foreignKey({
+      name: "shipments_sales_channel",
+      columns: [t.channelId, t.merchantId],
+      foreignColumns: [merchantSalesChannels.id, merchantSalesChannels.merchantId],
+    }),
     uniqueIndex("shipments_old_number")
       .on(t.oldNumber)
       .where(sql`${t.oldNumber} is not null and ${t.status} <> 'cancelled'`),

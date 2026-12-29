@@ -260,6 +260,7 @@ Json shipment({String number = '260000001', Json over = const {}}) => {
   'placeText': 'عندك',
   'next': null,
   'isHeldBack': false,
+  'fragile': false,
   'isPrinted': false,
   'parcel': null,
   'stage': 'yours',
@@ -435,6 +436,7 @@ Json handoverWork({
 };
 
 final Map<String, Answer> firstReads = {
+  'GET /notices/unread': (_) => {'unread': 0},
   'GET /auth': (_) => {'from': 'message'},
   'POST /owner-code': (_) => {'from': 'message'},
   'GET /shipments': (_) => page([shipment()]),

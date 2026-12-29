@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../shipments/form_fields.dart';
 import '../shipments/shipment_form.dart';
+import 'order_presets.dart';
 import 'step_frame.dart';
 
 /// ما يُكتب أحياناً. ليست خطوة، ولا يمر بها من لا يحتاجها
@@ -27,6 +28,9 @@ class DetailsStep extends StatelessWidget {
     isBlue: false,
     onBack: onBack,
     footer: [AppButton('رجوع إلى المبلغ', onPressed: onBack)],
-    children: [DetailFields(form, errorOf: errorOf, onChanged: onChanged)],
+    children: [
+      OrderPresets(form, onChanged: onChanged, error: errorOf('channelId')),
+      DetailFields(form, errorOf: errorOf, onChanged: onChanged),
+    ],
   );
 }

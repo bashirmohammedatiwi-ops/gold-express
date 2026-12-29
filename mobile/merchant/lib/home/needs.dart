@@ -22,7 +22,7 @@ import '../shipments/late_shipment_card.dart';
 import '../shipments/order_row.dart';
 import '../shipments/shipment_data.dart';
 
-const OrdersFilter neededOrders = (view: OwnView.needs, q: '');
+const OrdersFilter neededOrders = (view: OwnView.needs, q: '', today: false);
 
 /// أمر واحد ينتظر جوابه: سطر يقوله وهو خلف غيره، وبطاقته كاملة
 class Need {

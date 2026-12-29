@@ -383,7 +383,11 @@ describe("الملفات", () => {
   });
 
   test("ملفه بكلمات شاشته، وما كتبه هو يبقى كما كتبه", async () => {
-    const { number } = await create(owner, { notes: "هذه شحنة مستعجلة" });
+    const { number } = await create(owner, {
+      notes: "هذه شحنة مستعجلة",
+      fragile: true,
+      parcelSize: "large",
+    });
     const words = async (name: string) => {
       const sheets = await readXlsx((await download(owner, `${name}format=xlsx`)).rawPayload);
       return sheets.flatMap(({ sheet, data }) => [sheet, ...data.flat()]).map(String);
@@ -393,6 +397,7 @@ describe("الملفات", () => {
     expect(list.filter((cell) => cell.includes("شحن"))).toEqual([]);
     const one = await words(`my-shipment?number=${number}&`);
     expect(one.filter((cell) => cell.includes("شحن"))).toEqual(["هذه شحنة مستعجلة"]);
+    for (const cells of [one, list]) expect(cells).toContain("قابل للكسر · كبير");
   });
 
   test("حد اليوم للحساب مع كل موظفيه", async () => {

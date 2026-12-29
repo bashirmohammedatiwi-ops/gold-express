@@ -24,6 +24,7 @@ export const isOffline = (error: unknown): boolean =>
 
 export interface RequestOptions {
   method?: string;
+  signal?: AbortSignal;
   /** ملف يُرسل كما هو، وغيره JSON */
   body?: unknown;
 }
@@ -41,7 +42,7 @@ export const workAs = (coverId: number | null): void => {
 
 export async function request(
   path: string,
-  { method = "GET", body }: RequestOptions = {},
+  { method = "GET", body, signal }: RequestOptions = {},
 ): Promise<Response> {
   const sent = body === undefined ? undefined : encoded(body);
   try {
@@ -52,6 +53,7 @@ export async function request(
         ...(sent && { "Content-Type": sent.type }),
       },
       ...(sent && { body: sent.body }),
+      ...(signal && { signal }),
     });
   } catch {
     throw new RequestError(0, OFFLINE);

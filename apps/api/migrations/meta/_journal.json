@@ -995,6 +995,27 @@
       "when": 1798548713448,
       "tag": "0150_report_sums",
       "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1798574972650,
+      "tag": "0151_merchant_presets",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1798575021705,
+      "tag": "0152_merchant_parcel_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1798575213654,
+      "tag": "0153_template_adds_fee",
+      "breakpoints": true
     }
   ]
 }

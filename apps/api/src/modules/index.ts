@@ -46,6 +46,7 @@ import { merchantBusinessModule } from "./merchant-business/merchant-business.ro
 import { merchantHelpModule } from "./merchant-help/merchant-help.routes.ts";
 import { merchantKeysModule } from "./merchant-keys/merchant-keys.routes.ts";
 import { merchantMoneyModule } from "./merchant-money/merchant-money.routes.ts";
+import { merchantPresetsModule } from "./merchant-presets/merchant-presets.routes.ts";
 import { merchantShipmentsModule } from "./merchant-shipments/merchant-shipments.routes.ts";
 import { merchantShopModule } from "./merchant-shop/merchant-shop.routes.ts";
 import { merchantTeamModule } from "./merchant-team/merchant-team.routes.ts";
@@ -106,6 +107,7 @@ export const MODULES: readonly Module[] = [
   labelsModule,
   trackingModule,
   merchantShipmentsModule,
+  merchantPresetsModule,
   merchantShopModule,
   merchantBusinessModule,
   shipmentUploadsModule,

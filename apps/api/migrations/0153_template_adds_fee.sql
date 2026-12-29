@@ -1,0 +1,2 @@
+ALTER TABLE "merchant_order_templates" ADD COLUMN "adds_fee" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "merchant_order_templates" ADD CONSTRAINT "order_template_adds_fee" CHECK (not "merchant_order_templates"."adds_fee" or "merchant_order_templates"."cod_amount" > 0);

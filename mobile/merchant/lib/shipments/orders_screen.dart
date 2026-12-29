@@ -14,39 +14,31 @@ class OrdersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final view = ref.watch(ordersViewProvider);
-    final filter = (view: view, q: '');
+    final (:view, :today) = ref.watch(ordersViewProvider);
+    final filter = (view: view, q: '', today: today);
     final scope = ref.watch(orderSelectionProvider);
     return AppScreen(
       title: 'شحناتي',
       actions: [
-        HeaderAction(
-          LucideIcons.scanBarcode,
-          'امسح شحنة',
-          () => context.push('/scan'),
-        ),
-        HeaderAction(
-          LucideIcons.search,
-          'ابحث',
-          () => context.push(searchPath),
-        ),
+        HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
+        HeaderAction(LucideIcons.search, 'ابحث', () => context.push(searchPath)),
         if (ref.watch(nowProvider).can(MemberPower.exportsDownload))
-          DownloadAction(
-            'my-shipments',
-            filters: orderParameters(filter, scope),
-          ),
+          DownloadAction('my-shipments', filters: orderParameters(filter, scope)),
       ],
       onRefresh: () => _refresh(ref, filter, scope),
       children: [
         ChoiceChips(
-          options: _views(
-            scope == allOrders ? ref.watch(countsProvider).value : null,
-          ),
+          options: _views(scope == allOrders ? ref.watch(countsProvider).value : null),
           chosen: view,
-          onChoose: (next) => ref
-              .read(ordersViewProvider.notifier)
-              .choose(next, keepFilters: true),
+          onChoose: (next) => ref.read(ordersViewProvider.notifier).choose(next, keepFilters: true),
         ),
+        if (view == OwnView.delivered)
+          ChoiceChips<bool>(
+            options: const [(true, 'سُلّمت اليوم فقط'), (false, 'كل المسلّمة')],
+            chosen: today,
+            onChoose: (value) =>
+                ref.read(ordersViewProvider.notifier).choose(view, keepFilters: true, today: value),
+          ),
         OrderFilters(scope),
         _Found(
           filter,
@@ -93,23 +85,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     // السيرفر لا ينظر إلى القسم مع البحث
-    final filter = (view: OwnView.running, q: _q);
+    final filter = (view: OwnView.running, q: _q, today: false);
     final scope = ref.watch(orderSelectionProvider);
     return AppScreen(
       title: 'ابحث',
       onBack: () => context.canPop() ? context.pop() : context.go('/orders'),
       actions: [
-        HeaderAction(
-          LucideIcons.scanBarcode,
-          'امسح شحنة',
-          () => context.push('/scan'),
-        ),
-        if (_q.isNotEmpty &&
-            ref.watch(nowProvider).can(MemberPower.exportsDownload))
-          DownloadAction(
-            'my-shipments',
-            filters: orderParameters(filter, scope),
-          ),
+        HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
+        if (_q.isNotEmpty && ref.watch(nowProvider).can(MemberPower.exportsDownload))
+          DownloadAction('my-shipments', filters: orderParameters(filter, scope)),
       ],
       below: SearchBox(
         hint: 'اسم الزبون أو هاتفه',
@@ -134,11 +118,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 }
 
-Future<void> _refresh(
-  WidgetRef ref,
-  OrdersFilter filter,
-  OrderScope scope,
-) async {
+Future<void> _refresh(WidgetRef ref, OrdersFilter filter, OrderScope scope) async {
   final orders = orderPages(filter, scope);
   ref
     ..invalidate(countsProvider)
@@ -160,6 +140,7 @@ class _Found extends ConsumerWidget {
       key: ValueKey((filter, scope)),
       emptyText: emptyText,
       isApart: true,
+      moreLabel: scope.sort == null ? 'عرض الأقدم' : 'عرض المزيد',
       onRetry: () => ref.invalidate(orders),
       onMore: () => ref.read(orders.notifier).more(),
       row: OrderCard.new,

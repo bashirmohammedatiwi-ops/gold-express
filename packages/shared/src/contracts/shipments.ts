@@ -220,6 +220,7 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   /** ملاحظتنا. null أيضاً لمن لا يدخل لوحة المكتب */
   internalNote: z.string().nullable(),
   allowOpen: z.boolean(),
+  handling: z.string().nullable(),
   /** ما دفعه من أجرة التوصيل من لم يأخذها. null إذا لم يدفع، ولمن يعدّ نقد المندوب حتى يُعدّ */
   feePaid: z.number().int().nullable(),
   /** آخر رابط الزبون. لمن يرى المبلغ، لأن الصفحة تعرضه */

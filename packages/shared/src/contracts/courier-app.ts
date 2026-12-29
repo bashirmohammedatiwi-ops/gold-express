@@ -60,6 +60,7 @@ export const courierStopSchema = z.object({
   /** ترتيبها في طلب من عدة طرود، ورقمه order مشترك بينها فتُجمع به */
   parcel: parcelPlaceSchema.nullable(),
   allowOpen: z.boolean(),
+  handling: z.string().nullable(),
   codAmount: z.number().int(),
   /** ما يدفعه الزبون إذا رفضها ورضي أن يدفع أجرة التوصيل. null إذا لا تُقبض منها أجرة */
   feeIfRefused: z.number().int().nullable(),

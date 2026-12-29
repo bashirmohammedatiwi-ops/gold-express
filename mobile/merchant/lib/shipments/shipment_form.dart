@@ -3,11 +3,13 @@ import 'package:flutter/widgets.dart';
 
 /// ما يُكتب عن شحنة، للجديدة وللتعديل. يقول ما ينقصه قبل الإرسال، والسيرفر يفحصه بنفسه أيضاً
 class ShipmentForm {
-  ShipmentForm({this.storeId, required this.allowOpen});
+  ShipmentForm({int? storeId, required this.allowOpen}) : _storeId = storeId;
 
   ShipmentForm.of(OwnShipment shipment, List<OwnArea> areas)
-    : storeId = shipment.storeId,
+    : _storeId = shipment.storeId,
       allowOpen = shipment.allowOpen {
+    fragile = shipment.fragile;
+    parcelSize = shipment.parcelSize;
     phone.text = shipment.recipientPhone;
     name.text = shipment.recipientName ?? '';
     area = areas.where((one) => one.id == shipment.areaId).firstOrNull;
@@ -23,9 +25,12 @@ class ShipmentForm {
 
   /// ما كُتب ولم يصل، كما أخرجه [toJson]
   ShipmentForm.kept(Json fields, List<OwnArea> areas)
-    : storeId = fields['storeId'] as int?,
+    : _storeId = fields['storeId'] as int?,
       allowOpen = fields['allowOpen'] as bool {
     String amountOf(String key) => fields[key] == null ? '' : formatNumber(fields[key] as int);
+    fragile = fields['fragile'] as bool? ?? false;
+    if (fields['parcelSize'] case final String size) parcelSize = ParcelSize.of(size);
+    channelId = fields['channelId'] as int?;
     phone.text = fields['recipientPhone'] as String;
     name.text = fields['recipientName'] as String;
     area = areas.where((one) => one.id == fields['areaId']).firstOrNull;
@@ -51,8 +56,50 @@ class ShipmentForm {
   final description = TextEditingController();
   final notes = TextEditingController();
   final reference = TextEditingController();
-  int? storeId;
-  OwnArea? area;
+  int? _storeId;
+  int? channelId;
+  bool fragile = false;
+  ParcelSize? parcelSize;
+  OwnArea? _area;
+  int? _withFee;
+
+  int? get storeId => _storeId;
+  set storeId(int? id) {
+    if (id == _storeId) return;
+    channelId = null;
+    _dropQuote();
+    _storeId = id;
+  }
+
+  OwnArea? get area => _area;
+  set area(OwnArea? next) {
+    if (_area?.id != next?.id) _dropQuote();
+    _area = next;
+  }
+
+  /// لا تبقى أجرة الوجهة السابقة ضمن المبلغ بعد تغيير المتجر أو المنطقة.
+  void _dropQuote() {
+    if (_withFee != null && codAmount == _withFee) amount.clear();
+    _withFee = null;
+  }
+
+  /// القالب يصف البضاعة فقط، ولا يحمل بيانات زبون أو وصل.
+  void applyTemplate(OwnOrderTemplate template, {int? fee}) {
+    if (template.storeId != storeId) throw StateError('النموذج لمتجر آخر');
+    if (template.addsFee && (fee == null || area == null)) {
+      throw StateError('تحتاج أجرة التوصيل الحالية');
+    }
+    final total = template.codAmount + (template.addsFee ? fee! : 0);
+    _withFee = template.addsFee ? total : null;
+    amount.text = formatNumber(total);
+    value.clear();
+    description.text = template.description ?? '';
+    pieces.text = template.pieces.toString();
+    parcelSize = template.parcelSize;
+    fragile = template.fragile;
+    channelId = template.channelId;
+  }
+
   bool allowOpen;
 
   /// بيانات الزبون بعد الموافقة، والهاتف الذي هي له. أكثر من واحد إذا اختلف الاسم أو العنوان
@@ -171,7 +218,10 @@ class ShipmentForm {
     };
   }
 
-  Map<String, Object?> toJson() => {
+  Map<String, Object?> toJson({bool creating = false}) => {
+    if (creating && channelId != null) 'channelId': channelId,
+    'fragile': fragile,
+    if (parcelSize != ParcelSize.unknown) 'parcelSize': parcelSize?.code,
     'storeId': storeId,
     'reference': reference.text,
     'recipientName': name.text,
