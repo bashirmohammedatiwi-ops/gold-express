@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { type FrameProps, PageFrame } from "@/components/page-frame";
 import { ScreenTools } from "@/components/screen-tools";
 import { ButtonLink, NotAllowed, Panel } from "@/components/ui";
+import { MEMBER_FIRST_DAY } from "@/features/help/first-day";
 import { SAVE_SHORTCUTS } from "@/lib/shortcuts";
 import { useMember } from "../queries";
 import { OwnDownload, type OwnDownloadProps } from "./download";
@@ -15,7 +16,16 @@ export function PortalPage({
   download,
   ...frame
 }: FrameProps & { download?: OwnDownloadProps | undefined }) {
-  const tools = <ScreenTools help={portalHelpAt(usePathname())} shortcuts={SAVE_SHORTCUTS} />;
+  const pathname = usePathname();
+  const { job, isPartner } = useMember();
+  const firstDay = MEMBER_FIRST_DAY[isPartner && job === "owner" ? "partner" : job];
+  const tools = (
+    <ScreenTools
+      help={portalHelpAt(pathname)}
+      firstDay={pathname === "/" ? firstDay : undefined}
+      shortcuts={SAVE_SHORTCUTS}
+    />
+  );
   return <PageFrame {...frame} tools={tools} end={download && <OwnDownload {...download} />} />;
 }
 

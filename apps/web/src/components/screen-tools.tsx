@@ -5,16 +5,18 @@ import clsx from "clsx";
 import { CircleHelp, RefreshCw } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useState } from "react";
+import type { FirstDay } from "@/features/help/first-day";
 import type { ScreenHelp } from "@/features/help/screens";
 import { formatTime } from "@/lib/format";
 import { useIsRefreshing, useUpdatedAt } from "@/lib/freshness";
 import { useShortcut } from "@/lib/shortcuts";
-
-const TOOL =
-  "-my-1.5 -ms-2 flex min-h-11 items-center gap-1.5 rounded-control px-2 hover:bg-white/10 hover:text-white";
+import { FirstDayTool } from "./first-day-tool";
+import { SHEET, TOOL } from "./screen-tools-style";
 
 interface Tools {
   help: ScreenHelp | undefined;
+  /** في رئيسية عمله وحدها */
+  firstDay?: FirstDay | undefined;
   /** ما يعمل من لوحة المفاتيح في هذا الموقع */
   shortcuts: readonly { keys: readonly string[]; does: string }[];
 }
@@ -23,6 +25,7 @@ interface Tools {
 export const ScreenTools = (tools: Tools) => (
   <>
     <Explained {...tools} />
+    {tools.firstDay && <FirstDayTool steps={tools.firstDay} />}
     <Freshness />
   </>
 );
@@ -44,7 +47,7 @@ function Explained({ help, shortcuts }: Tools) {
           align="start"
           sideOffset={6}
           collisionPadding={12}
-          className="on-panel z-40 max-h-(--radix-popover-content-available-height) w-104 max-w-[calc(100vw-1.5rem)] overflow-y-auto card p-5 shadow-ticket outline-none"
+          className={SHEET}
         >
           <ul className="flex flex-col gap-2.5">
             {help.lines.map((line, index) => (

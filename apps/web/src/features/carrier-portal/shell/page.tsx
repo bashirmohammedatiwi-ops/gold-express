@@ -6,6 +6,7 @@ import { type FrameProps, PageFrame } from "@/components/page-frame";
 import { ScreenTools } from "@/components/screen-tools";
 import { ButtonLink, NotAllowed, Panel } from "@/components/ui";
 import { PlainDownload } from "@/features/downloads/plain-download";
+import { CARRIER_FIRST_DAY } from "@/features/help/first-day";
 import { queryString } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
 import { SAVE_SHORTCUTS } from "@/lib/shortcuts";
@@ -24,8 +25,16 @@ export const downloadOf = ({ name, filters = {} }: Download, format: string) =>
 
 /** شاشة من بوابة الشركة، ومعها شرحها وتنزيلها. الملفات للمدير وحده */
 export function CarrierPage({ download, ...frame }: FrameProps & { download?: Download }) {
+  const { job } = useCarrierUser();
   const isManager = useIsManager();
-  const tools = <ScreenTools help={carrierHelpAt(usePathname())} shortcuts={SAVE_SHORTCUTS} />;
+  const pathname = usePathname();
+  const tools = (
+    <ScreenTools
+      help={carrierHelpAt(pathname)}
+      firstDay={pathname === "/" ? CARRIER_FIRST_DAY[job] : undefined}
+      shortcuts={SAVE_SHORTCUTS}
+    />
+  );
   return (
     <PageFrame
       {...frame}

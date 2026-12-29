@@ -333,7 +333,7 @@ const ENTRY: readonly MenuItem[] = [
 ];
 
 /** يكتب شحنات فرعه، ولا يخزنها ولا يوزعها */
-export const worksAtEntry = (me: Me["user"]): boolean => me.scope === "branch" && onlyEnters(me);
+const worksAtEntry = (me: Me["user"]): boolean => me.scope === "branch" && onlyEnters(me);
 
 /** يستلم توريد الفروع ويقرأ أرقام الشركة، ولا يدير موظفيها */
 export const worksInAccounts = (me: Me["user"]): boolean =>
@@ -343,7 +343,7 @@ export const worksInAccounts = (me: Me["user"]): boolean =>
   !can(me, "users.write");
 
 /** يتابع ولا يدير أحداً */
-export const worksInFollowUp = (me: Me["user"]): boolean =>
+const worksInFollowUp = (me: Me["user"]): boolean =>
   can(me, "shipments.follow_up") && !can(me, "users.read");
 
 /** موظف المخزن: يمسح ويشهد، ولا يدير الفرع. أول شاشته قائمة عمله */
@@ -351,8 +351,16 @@ export const worksInStore = (me: Me["user"]): boolean =>
   me.scope === "branch" && can(me, "shipments.store") && !can(me, "couriers.supervise");
 
 /** محاسب الفرع: يعدّ ويدفع ويورّد، ولا يدير المندوبين */
-export const worksAtCashDesk = (me: Me["user"]): boolean =>
+const worksAtCashDesk = (me: Me["user"]): boolean =>
   me.scope === "branch" && can(me, "cash.receive") && !can(me, "couriers.supervise");
+
+/** أول ما يفتحه كل عمل: المتابعة مهمتها، والمخزن قائمة المسح، والمحاسب نقد المندوبين، والكاتب وصله */
+export function homeOf(me: Me["user"]): string {
+  if (worksInFollowUp(me)) return "/follow-ups/task";
+  if (worksInStore(me)) return "/store";
+  if (worksAtEntry(me)) return "/shipments/entry";
+  return worksAtCashDesk(me) ? "/cash" : "/";
+}
 
 const permitted = <T extends { needsAny: readonly Permission[]; isCompanyWide?: true }>(
   me: Me["user"],
