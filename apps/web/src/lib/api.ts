@@ -48,16 +48,20 @@ export async function request(
 }
 
 // الوكيل قد يرد بصفحة خطأ ليست JSON عندما يكون السيرفر متوقفاً
-const readJson = (response: Response): Promise<unknown> => response.json().catch(() => null);
+const readJson = (response: Response): Promise<unknown> => response.json().catch(() => undefined);
 
 export const failure = async (response: Response): Promise<RequestError> =>
-  new RequestError(response.status, ((await readJson(response)) as ApiError | null) ?? OFFLINE);
+  new RequestError(
+    response.status,
+    ((await readJson(response)) as ApiError | undefined) ?? OFFLINE,
+  );
 
 export async function api<T>(path: string, options?: RequestOptions): Promise<T> {
   const response = await request(path, options);
   if (!response.ok) throw await failure(response);
   const data = await readJson(response);
-  if (data === null) throw new RequestError(response.status, OFFLINE);
+  // null جواب أيضاً: لا شيء محفوظ بعد
+  if (data === undefined) throw new RequestError(response.status, OFFLINE);
   return data as T;
 }
 

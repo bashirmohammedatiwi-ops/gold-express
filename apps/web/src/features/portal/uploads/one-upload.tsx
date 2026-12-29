@@ -1,9 +1,9 @@
 "use client";
 
 import type { Upload, UploadField, UploadProgress } from "@dahab/shared";
-import { counted, inOrderWords, NEEDED_COLUMNS } from "@dahab/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Check, FileDown } from "lucide-react";
+import { counted, NEEDED_COLUMNS } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import { Check } from "lucide-react";
 import { useState } from "react";
 import {
   Button,
@@ -16,16 +16,16 @@ import {
   Notice,
   Panel,
   PanelTitle,
-  Table,
 } from "@/components/ui";
-import { formatNumber } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
-import { own, ownFile, send } from "../api";
+import { own, send } from "../api";
 import { ordersAt } from "../orders/places-bar";
 import { useCan } from "../queries";
 import { PortalPage } from "../shell/page";
 import { type FieldMap, FieldsMap } from "./field-map";
 import { UPLOADS, uploadQuery } from "./queries";
+import { ReadyRows, Refused, UploadRows } from "./upload-rows";
 
 /** ملف واحد قبل أن يُضاف منه شيء: كم جاهز، وما الناقص ولماذا، ثم ضغطة تضيف الجاهز */
 export function OneUploadPage({ id }: { id: number }) {
@@ -110,6 +110,7 @@ function Reading({ upload }: { upload: Upload }) {
         )}
         <FormError error={read.error} />
       </Result>
+      {upload.readyRows.length > 0 && <ReadyRows upload={upload} />}
       {refused > 0 && <Refused upload={upload} />}
       {doubtful > 0 && (
         <Panel>
@@ -117,7 +118,7 @@ function Reading({ upload }: { upload: Upload }) {
           <p className="px-5 pb-3 text-muted">
             هاتفها ومبلغها مثل طلب قريب. لا نضيفها إلا إذا قلت ذلك فوق.
           </p>
-          <UploadRows rows={upload.doubtfulRows} all={doubtful} why="ما تشبهه" />
+          <UploadRows upload={upload} rows={upload.doubtfulRows} all={doubtful} why="ما تشبهه" />
         </Panel>
       )}
       {created === 0 && (
@@ -152,7 +153,7 @@ function useCreate(id: number) {
 }
 
 function Result({
-  upload: { id, created, ready, doubtful, rows, withoutArea },
+  upload,
   withDoubtful,
   onCreated,
   children,
@@ -162,6 +163,7 @@ function Result({
   onCreated: () => void;
   children: React.ReactNode;
 }) {
+  const { id, created, ready, readyAmount, doubtful, rows, withoutArea } = upload;
   const handsOver = useCan("shipments.handover");
   const { save, progress } = useCreate(id);
   const count = ready + (withDoubtful ? doubtful : 0);
@@ -188,6 +190,7 @@ function Result({
             <h2 className="text-lg">
               جاهز: {formatNumber(ready)} من {formatNumber(rows)}
             </h2>
+            {ready > 0 && <p>مجموع ما يدفعه زبائنها: {formatMoney(readyAmount)}</p>}
             {withoutArea > 0 && (
               <p className="text-muted">
                 منطقتها غير معروفة: {formatNumber(withoutArea)}. نحددها نحن، ثم تظهر أجرتها.
@@ -216,60 +219,6 @@ function Result({
             <p>لا سطر جاهز في هذا الملف. صحح ما تحته، ثم ارفعه من جديد.</p>
           )}
         </Panel>
-      )}
-    </>
-  );
-}
-
-/** المرفوض كما كان في ملفه ومعه سببه: ينزّله وحده، يصححه، ويرفعه */
-function Refused({ upload: { id, refused, refusedRows } }: { upload: Upload }) {
-  const save = useMutation({
-    mutationFn: () => ownFile(`/exports/my-upload?id=${id}&format=xlsx`),
-  });
-  return (
-    <Panel>
-      <PanelTitle
-        aside={
-          <Button variant="secondary" busy={save.isPending} onClick={() => save.mutate(undefined)}>
-            <FileDown aria-hidden className="size-5" />
-            نزّلها وحدها
-          </Button>
-        }
-      >
-        تحتاج تصحيحاً: {formatNumber(refused)}
-      </PanelTitle>
-      <p className="px-5 pb-3 text-muted">
-        في الملف الذي ينزل هذه الأسطر وحدها، ومع كل سطر سببه. صححها فيه ثم ارفعه.
-      </p>
-      <FormError error={save.error} />
-      <UploadRows rows={refusedRows} all={refused} why="ما ينقصه" />
-    </Panel>
-  );
-}
-
-function UploadRows({ rows, all, why }: { rows: Upload["refusedRows"]; all: number; why: string }) {
-  return (
-    <>
-      <Table head={["السطر", "الزبون", why]}>
-        {rows.map(({ line, name, phone, text }) => (
-          <tr key={line}>
-            <td data-beside className="tabular-nums">
-              {formatNumber(line)}
-            </td>
-            <td>
-              {name ?? "بلا اسم"}
-              {phone && (
-                <bdi dir="ltr" className="block text-xs text-muted">
-                  {phone}
-                </bdi>
-              )}
-            </td>
-            <td className="max-md:basis-full">{inOrderWords(text)}</td>
-          </tr>
-        ))}
-      </Table>
-      {all > rows.length && (
-        <p className="px-5 py-4 text-muted">و{formatNumber(all - rows.length)} غيرها في الملف.</p>
       )}
     </>
   );

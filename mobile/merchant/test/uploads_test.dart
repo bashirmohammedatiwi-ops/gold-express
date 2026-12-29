@@ -28,6 +28,8 @@ Json upload([Json over = const {}]) => {
   'inThousands': false,
   'asksThousands': false,
   'withoutArea': 0,
+  'readyAmount': 135000,
+  'readyRows': <Json>[],
   'refusedRows': <Json>[],
   'doubtfulRows': <Json>[],
   ...over,
@@ -37,6 +39,7 @@ Json row(int line, String text) => {
   'name': 'مريم',
   'phone': '07705550121',
   'text': text,
+  'values': <Json>[],
 };
 
 void main() {
