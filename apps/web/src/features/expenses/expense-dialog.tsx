@@ -1,8 +1,9 @@
 "use client";
 
-import { EXPENSE_CATEGORIES } from "@dahab/shared";
+import { EXPENSE_CATEGORIES, firstExpenseDay } from "@dahab/shared";
 import { BranchField, ChooseOption, LabelOptions } from "@/components/choices";
 import {
+  DateField,
   Dialog,
   FormActions,
   fieldErrors,
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
+import { isoDate } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
 
 /** مصروف جديد. يوافق عليه غير من كتبه، ثم يُدفع من الصندوق */
@@ -49,6 +51,16 @@ export function ExpenseDialog({ onClose }: { onClose: () => void }) {
           dir="ltr"
           required
           error={errors.amount}
+        />
+        <DateField
+          label="يوم المصروف"
+          name="spentOn"
+          hint="كما في وصله، لا يوم إدخاله"
+          defaultValue={isoDate()}
+          min={firstExpenseDay()}
+          max={isoDate()}
+          required
+          error={errors.spentOn}
         />
         <TextField label="رقم الوصل (اختياري)" name="receipt" error={errors.receipt} />
         <div className="sm:col-span-2">

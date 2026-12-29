@@ -105,18 +105,23 @@ export function BranchFilter({
   onChange,
   label = "الفرع",
   every = "كل الفروع",
+  hasOffice = false,
 }: {
   value: string;
   onChange: (branchId: string) => void;
   label?: string;
   every?: string;
+  /** يختار الإدارة العامة وحدها أيضاً، وقيمتها OFFICE */
+  hasOffice?: boolean;
 }) {
   const branches = useQuery(branchesQuery).data ?? [];
   if (branches.length < 2) return null;
   return (
     <FilterSelect label={label} value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="">{every}</option>
+      {hasOffice && <option value={OFFICE}>الإدارة العامة</option>}
       <NamedOptions items={branches} />
     </FilterSelect>
   );
 }
+export const OFFICE = "office";

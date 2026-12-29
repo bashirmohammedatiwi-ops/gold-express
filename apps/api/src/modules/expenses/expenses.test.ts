@@ -139,6 +139,8 @@ describe("أيام المصروف", () => {
     expect((await sums(w.cookies.mosulManager, "from=today&to=today")).items).toEqual([]);
     expect((await sums(regionManager, "from=today&to=today")).total.paid).toBe(40_000);
     expect((await sums(treasurerCookie, "from=today&to=today")).total.waiting).toBe(14_000);
+    const office = await sums(treasurerCookie, "from=today&to=today&office=true");
+    expect(office.items).toEqual([{ category: "rent", paid: 0, count: 0, waiting: 9000 }]);
     expect(await listed(treasurerCookie, "office=true")).toHaveLength(1);
     expect(await listed(treasurerCookie, `regionId=${w.south.id}`)).toHaveLength(4);
   });

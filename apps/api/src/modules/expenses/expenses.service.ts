@@ -30,13 +30,17 @@ type ExpenseRow = typeof expenses.$inferSelect;
 /** نطاق من يسأل، ثم ما اختاره من مكان وأيام */
 const placedOn = (
   actor: Actor,
-  query: Pick<z.output<typeof expenseListQuery>, "branchId" | "regionId" | "from" | "to" | "by">,
+  query: Pick<
+    z.output<typeof expenseListQuery>,
+    "branchId" | "regionId" | "office" | "from" | "to" | "by"
+  >,
 ): (SQL | undefined)[] => {
-  const { branchId, regionId, from, to, by } = query;
+  const { branchId, regionId, office, from, to, by } = query;
   return [
     inBranches(actor, expenses.branchId),
     branchId ? eq(expenses.branchId, branchId) : undefined,
     regionId ? inArray(expenses.branchId, branchIdsOfRegion(regionId)) : undefined,
+    office ? isNull(expenses.branchId) : undefined,
     ...(by === "spent"
       ? [from ? gte(expenses.spentOn, from) : undefined, to ? lte(expenses.spentOn, to) : undefined]
       : onDays(by === "paid" ? expenses.paidAt : expenses.createdAt, from, to)),
@@ -82,7 +86,6 @@ export class ExpensesService {
         .where(
           and(
             ...placedOn(actor, query),
-            query.office ? isNull(expenses.branchId) : undefined,
             query.id ? eq(expenses.id, query.id) : undefined,
             query.status ? eq(expenses.status, query.status) : undefined,
             query.category ? eq(expenses.category, query.category) : undefined,

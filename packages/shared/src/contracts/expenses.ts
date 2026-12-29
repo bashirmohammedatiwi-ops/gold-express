@@ -107,6 +107,7 @@ export const expenseListQuery = z.object({
 });
 /** ما صُرف في هذه الأيام، بنداً بنداً */
 export const expenseSumsQuery = reportQuery.safeExtend({
+  office: z.stringbool().optional(),
   by: z.enum(EXPENSE_DAY_CODES).default("spent"),
 });
 const expenseSums = z.object({
