@@ -11,9 +11,10 @@ export interface Figure {
   isAlert?: boolean;
 }
 
-/** ما يتسع في سطر على الهاتف. الأكثر منه، والمبالغ الطويلة، تصير سطرين أو ثلاثة */
+/** ما يتسع في سطر على الهاتف: ثلاثة أرقام، ومعها مبلغ طويل واحد. الأكثر منها يصير سطرين */
 const IN_ONE_ROW = 3;
 const LONG_FIGURE = 6;
+const DIGITS_IN_ONE_ROW = 14;
 /** ما فوق مئة مليون يصغر على الهاتف ليبقى في سطره */
 const LONG_VALUE = 10;
 const isLong = (value: ReactNode, most: number): boolean =>
@@ -29,9 +30,12 @@ export function Headline({
   label: ReactNode;
   figures?: Figure[];
 }) {
+  const digits = figures.map(({ value: one }) => (typeof one === "string" ? one.length : 0));
   const isTall =
     figures.length > IN_ONE_ROW ||
-    (figures.length === IN_ONE_ROW && figures.some((one) => isLong(one.value, LONG_FIGURE)));
+    (figures.length === IN_ONE_ROW && digits.reduce((a, b) => a + b, 0) > DIGITS_IN_ONE_ROW);
+  // مبلغ طويل بجانب أرقام قصيرة يأخذ مكانه منها
+  const isUneven = !isTall && digits.some((count) => count > LONG_FIGURE);
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       {/* تُقرأ جملة واحدة: «13 قضية مفتوحة»، وتأخذ سطراً لا سطرين فوق العمل */}
@@ -57,7 +61,8 @@ export function Headline({
             <li
               key={figure.label}
               className={clsx(
-                "border-white/25 px-4 max-sm:flex-1 sm:border-s sm:px-5",
+                "border-white/25 px-4 sm:border-s sm:px-5",
+                isUneven ? "max-sm:flex-auto" : "max-sm:flex-1",
                 isTall
                   ? "max-sm:odd:ps-0 max-sm:even:border-s"
                   : "max-sm:first:ps-0 max-sm:not-first:border-s",

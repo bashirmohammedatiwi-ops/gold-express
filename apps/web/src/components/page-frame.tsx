@@ -74,7 +74,8 @@ export function PageFrame({
                 )}
               >
                 {description && <p>{description}</p>}
-                {tools}
+                {/* الشرح ووقت التحديث ينزلان معاً، فلا يبقى الوقت وحده في سطر */}
+                <div className="flex items-center gap-x-4">{tools}</div>
               </div>
             </div>
           </div>

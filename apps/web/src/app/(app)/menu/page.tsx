@@ -20,7 +20,8 @@ export default function MenuPage() {
   return (
     <Page title="كل الأقسام" description={me.branchName ?? me.regionName ?? "الإدارة العامة"}>
       <ScreenFinder className="border-control-line bg-field text-muted" />
-      <nav aria-label="كل الأقسام" className="grid gap-3.5 md:grid-cols-2">
+      {/* عمودان بترتيب القائمة الجانبية، وكل قسم بطول شاشاته بلا فراغ بجانبه */}
+      <nav aria-label="كل الأقسام" className="-mb-3.5 gap-3.5 md:columns-2">
         {useSections().map((section) => (
           <SectionCard key={section.href} section={section} waiting={counts[section.href] ?? 0} />
         ))}
@@ -39,7 +40,7 @@ const SectionCard = ({
   section: Section;
   waiting: number;
 }) => (
-  <section className="card">
+  <section className="mb-3.5 card break-inside-avoid">
     <Link href={href} className="flex min-h-19 items-center gap-3.5 px-4">
       <IconTile icon={icon} tone="brand" />
       <h2 className="flex-1 text-lg">{label}</h2>

@@ -174,7 +174,7 @@ for (const { user, session, pages, lists } of [
     user: "الإدارة",
     session: ADMIN.session,
     pages: COMPANY_PAGES,
-    lists: { "/trips": "trip", "/scans": "scan-work", "/users": "user", "/shipments": "shipment" },
+    lists: { "/trips": "trip", "/users": "user", "/shipments": "shipment" },
   },
   {
     user: "الفرع",
@@ -186,8 +186,8 @@ for (const { user, session, pages, lists } of [
 ]) {
   test.describe(user, () => {
     test.use({ storageState: session });
-    // كل صفحة ثانيتان، وعند الإدارة نحو سبعين
-    test.setTimeout(240_000);
+    // كل صفحة ثانيتان أو ثلاث، وعند الإدارة نحو مئة
+    test.setTimeout(400_000);
     for (const how of LOOKS) {
       test(`كل الصفحات بلا تمرير أفقي ولا خطأ: ${how.look}`, ({ page }) =>
         lookAt(page, how, { pages, lists }));

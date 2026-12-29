@@ -99,7 +99,7 @@ export function ShipmentSearch() {
             }}
             aria-label="البحث عن شحنة"
             placeholder="رقم، هاتف، تاجر، أو: راجعة البصرة منذ 3 أيام"
-            className="h-full min-w-0 flex-1 bg-transparent text-white placeholder:text-on-brand-muted focus-visible:outline-none"
+            className="h-full min-w-0 flex-1 bg-transparent text-ellipsis text-white placeholder:text-on-brand-muted focus-visible:outline-none"
           />
           <kbd aria-hidden className="rounded-sm border px-1.5 font-sans text-xs max-lg:hidden">
             /
