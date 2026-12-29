@@ -31,6 +31,7 @@ import { waitingAnnouncementsQuery } from "@/features/messages/queries";
 import { queryString } from "@/lib/api";
 import { exportRequestsQuery } from "@/lib/file-queries";
 import { formatNumber, pastDay } from "@/lib/format";
+import { closedTo } from "@/lib/nav";
 import {
   agreementCountsQuery,
   merchantApprovalsQuery,
@@ -61,12 +62,13 @@ export function useDecisions(
   data: Overview,
   { branchId, regionId }: { branchId: string; regionId: string },
 ): Decision[] {
+  const me = useMe();
   return [
-    ...aboutClosing(data, regionId),
-    ...useMoneyDecisions(branchId),
-    ...aboutShipments(data, branchId),
+    ...(can(me, "branches.read") ? aboutClosing(data, regionId) : []),
+    ...useMoneyDecisions(branchId, !regionId || !!branchId),
+    ...(can(me, "shipments.read") ? aboutShipments(data, branchId, regionId) : []),
     ...usePeopleDecisions(data, branchId, regionId),
-  ];
+  ].filter(({ href }) => !closedTo(me, href.split("?")[0] ?? href));
 }
 
 /** نقد يوم انتهى ولم يُجرد ولم يعتمده أحد */
@@ -107,28 +109,32 @@ export function usePeopleDecisions(
   regionId = "",
 ): Decision[] {
   const me = useMe();
-  const agreements = useQuery({ ...agreementCountsQuery, enabled: can(me, "prices.read") }).data;
-  const downloads = useWaiting(exportRequestsQuery, can(me, "exports.approve"), () => true);
-  const calls = useQuery({
-    ...merchantApprovalsQuery,
-    enabled: can(me, "merchants.write") && me.scope === "company",
-  }).data;
-  const commissions = useQuery({
-    ...waitingCommissionsQuery,
-    enabled: can(me, "partners.write") && me.scope === "company",
-  }).data;
-  const announcements = useQuery({
-    ...waitingAnnouncementsQuery,
-    enabled: can(me, "messages.manage"),
-  }).data;
+  // قوائم الموافقات لا تقبل مرشح فرع أو إقليم، فلا نربطها بأعداد نطاق أضيق.
+  const full =
+    (!branchId || String(me.branchId) === String(branchId)) &&
+    (!regionId || String(me.regionId) === regionId);
+  const prices = full && can(me, "prices.read");
+  const merchants =
+    full && can(me, "merchants.write") && can(me, "merchants.read") && me.scope === "company";
+  const partners = full && can(me, "partners.write") && me.scope === "company";
+  const messages = full && can(me, "messages.manage");
+  const agreements = useQuery({ ...agreementCountsQuery, enabled: prices }).data;
+  const downloads = useWaiting(exportRequestsQuery, full && can(me, "exports.approve"), () => true);
+  const calls = useQuery({ ...merchantApprovalsQuery, enabled: merchants }).data;
+  const commissions = useQuery({ ...waitingCommissionsQuery, enabled: partners }).data;
+  const announcements = useQuery({ ...waitingAnnouncementsQuery, enabled: messages }).data;
   return [
-    ...(calls ? aboutCalls(calls) : []),
-    ...aboutCommissions(commissions?.filter(({ isMine }) => !isMine) ?? []),
-    ...aboutAnnouncements(announcements?.filter(({ isMine }) => !isMine) ?? []),
+    ...(merchants && calls ? aboutCalls(calls) : []),
+    ...aboutCommissions(partners ? (commissions?.filter(({ isMine }) => !isMine) ?? []) : []),
+    ...aboutAnnouncements(messages ? (announcements?.filter(({ isMine }) => !isMine) ?? []) : []),
     ...(downloads ? [aboutDownloads(downloads.count)] : []),
     // أعداد الاتفاقات على كل نطاق المستخدم، فلا تظهر عند اختيار فرع واحد من فروعه
-    ...(agreements && (!branchId || me.branchId !== null) ? aboutAgreements(agreements) : []),
-    ...aboutTeam(data, branchId, regionId),
+    ...(prices && agreements ? aboutAgreements(agreements) : []),
+    ...(can(me, "users.read")
+      ? aboutTeam(data, branchId, regionId).filter(
+          ({ key }) => key !== "resets" || can(me, "audit.read"),
+        )
+      : []),
   ];
 }
 
@@ -196,9 +202,20 @@ const aboutDownloads = (count: string): Decision => ({
   href: "/files",
 });
 
-function aboutShipments({ now, mostLate }: Overview, branchId: string | number): Decision[] {
-  const at = branchId ? `&atBranchId=${branchId}` : "";
-  const inBranch = branchId ? `&branchId=${branchId}` : "";
+function aboutShipments(
+  { now, mostLate }: Overview,
+  branchId: string,
+  regionId: string,
+): Decision[] {
+  const late: Record<string, string> = { late: "true" };
+  const area: Record<string, string> = { needsArea: "true", open: "true" };
+  if (branchId) {
+    late.atBranchId = branchId;
+    area.fromBranchId = branchId;
+  } else if (regionId) {
+    late.regionId = regionId;
+    area.fromRegionId = regionId;
+  }
   const items: Decision[] = [];
   if (now.late > 0) {
     items.push({
@@ -211,8 +228,8 @@ function aboutShipments({ now, mostLate }: Overview, branchId: string | number):
           ? `أكثرها في ${mostLate.name}: ${formatNumber(mostLate.late)}`
           : "تبقى مفتوحة حتى يحركها أحد",
       action: "راجعها",
-      href: `/shipments?late=true${at}`,
-      shipments: { late: "true", ...(branchId && { atBranchId: String(branchId) }) },
+      href: `/shipments${queryString(late)}`,
+      shipments: late,
     });
   }
   if (now.needsArea > 0) {
@@ -223,8 +240,8 @@ function aboutShipments({ now, mostLate }: Overview, branchId: string | number):
       title: `شحنات بلا منطقة: ${formatNumber(now.needsArea)}`,
       detail: "عنوانها غير واضح، ولا تُنقل ولا تُحسب أجرتها قبل تحديدها",
       action: "حددها",
-      href: `/shipments?needsArea=true${inBranch}`,
-      shipments: { needsArea: "true", ...(branchId && { branchId: String(branchId) }) },
+      href: `/shipments${queryString(area)}`,
+      shipments: area,
     });
   }
   return items;

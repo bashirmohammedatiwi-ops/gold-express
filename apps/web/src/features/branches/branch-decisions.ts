@@ -37,6 +37,7 @@ import { dayName, defaultDay } from "@/features/dispatch/dispatch-day";
 import { type Decision, usePeopleDecisions } from "@/features/home/decisions";
 import { useMoneyDecisions } from "@/features/home/money-decisions";
 import { formatNumber, isoDate, namedDay } from "@/lib/format";
+import { closedTo } from "@/lib/nav";
 import { useMe } from "@/lib/queries";
 import { branchAlertsQuery, dispatchQuery, workRulesQuery } from "@/lib/work-queries";
 
@@ -109,7 +110,7 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     icon: MapPinOff,
     tone: "warn",
     action: "حددها",
-    href: (branchId) => `/shipments?needsArea=true&atBranchId=${branchId}`,
+    href: (branchId) => `/shipments?needsArea=true&status=at_warehouse&atBranchId=${branchId}`,
     one: shipment,
   },
   branch_day_open: {
@@ -213,17 +214,23 @@ function toDecision({ kind, count, first }: BranchAlert, branchId: number): Deci
 /** ما ينتظر قراراً في الفرع: عمل اليوم أولاً، ثم توزيع القادم، ثم الأسعار والفريق */
 export function useBranchDecisions(data: Overview, branchId: number): Decision[] {
   const me = useMe();
-  const alerts = useQuery(branchAlertsQuery(branchId)).data ?? [];
-  const calendar = useQuery(workRulesQuery(branchId)).data;
+  const mayAlert =
+    can(me, "branches.read") ||
+    can(me, "shipments.store") ||
+    can(me, "couriers.witness") ||
+    can(me, "couriers.supervise");
+  const alerts = useQuery({ ...branchAlertsQuery(branchId), enabled: mayAlert }).data ?? [];
+  const mayPlan = can(me, "couriers.supervise") && can(me, "branches.read");
+  const calendar = useQuery({ ...workRulesQuery(branchId), enabled: mayPlan }).data;
   const day = calendar ? defaultDay(calendar) : isoDate();
   const plan = useQuery({
     ...dispatchQuery(branchId, day),
-    enabled: calendar !== undefined && can(me, "couriers.supervise"),
+    enabled: calendar !== undefined && mayPlan,
   }).data;
   const money = useMoneyDecisions(branchId);
   const people = usePeopleDecisions(data, branchId);
   const unplanned: Decision[] =
-    plan && plan.unplanned > 0
+    mayPlan && plan && plan.unplanned > 0
       ? [
           {
             key: "unplanned",
@@ -241,7 +248,7 @@ export function useBranchDecisions(data: Overview, branchId: number): Decision[]
         ]
       : [];
   return [
-    ...alerts
+    ...(mayAlert ? alerts : [])
       // للمدير سطر واحد بما يستطيع أن يقرره منها
       .filter(({ kind }) => kind !== "cash_cases" || !money.some(({ key }) => key === "cases"))
       .filter(({ kind }) => kind !== "new_devices" || can(me, "users.write"))
@@ -249,5 +256,9 @@ export function useBranchDecisions(data: Overview, branchId: number): Decision[]
     ...money,
     ...unplanned,
     ...people,
-  ];
+  ].filter(({ href }) => {
+    const path = href.split("?")[0] ?? href;
+    if (path.startsWith("/shipments/") && !can(me, "shipments.read")) return false;
+    return !closedTo(me, path);
+  });
 }

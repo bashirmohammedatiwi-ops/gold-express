@@ -5,6 +5,7 @@ import {
   type AreaCouriers,
   type AreaGap,
   counted,
+  placeKey,
   ZONE_CODES,
   ZONE_NAMES,
   zoneOf,
@@ -13,7 +14,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LabelOptions } from "@/components/choices";
 import { Page } from "@/components/page";
-import { Button, FilterSelect, ListState, Panel, Row, Rows, Toggle } from "@/components/ui";
+import {
+  Button,
+  FilterSelect,
+  ListState,
+  Panel,
+  Row,
+  Rows,
+  SearchInput,
+  Toggle,
+} from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
@@ -30,19 +40,71 @@ const EMPTY: Record<AreaGap | "all", string> = {
   no_priority: "لكل منطقة فيها مندوب ترتيب.",
 };
 
+const searchKey = (text: string) => placeKey(text.toLowerCase().replace(/[ـً-ٰٟ]/g, ""));
+
+function AreaTotals({ areas }: { areas: AreaCouriers[] }) {
+  const couriers = new Set<string>();
+  let waiting = 0;
+  for (const area of areas) {
+    waiting += area.waiting;
+    for (const { courierId } of area.couriers) couriers.add(courierId);
+  }
+  return (
+    <dl
+      aria-label="إجمالي المناطق المعروضة"
+      aria-live="polite"
+      className="grid grid-cols-3 divide-x divide-line rounded-control bg-brand-tint py-3 text-center"
+    >
+      {(
+        [
+          ["المناطق", areas.length],
+          ["شحنات تنتظر", waiting],
+          ["مندوبون مختلفون", couriers.size],
+        ] as const
+      ).map(([label, value]) => (
+        <div key={label} className="flex flex-col-reverse justify-end gap-1 px-1">
+          <dt className="text-xs font-semibold text-muted sm:text-sm">{label}</dt>
+          <dd className="figure text-xl text-link sm:text-2xl">{formatNumber(value)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** كل منطقة ومن يأخذها بالترتيب. الاقتراح يبدأ بالأول ما دام له مكان */
 export function AreasBoard({ branch: { id, name, back } }: { branch: WorkBranch }) {
   const mayRank = worksAt(useMe(), id, "couriers.supervise");
   const [filters, setFilters] = useFilters("branchId", "gap", "zone");
+  const [search, setSearch] = useState("");
+  const [waitingOnly, setWaitingOnly] = useState(false);
+  const [sort, setSort] = useState("waiting");
   const [ranking, setRanking] = useState<AreaCouriers>();
   const query = useQuery(areaCouriersQuery(id));
   const gap = GAPS.find((code) => code === filters.gap);
   const areas = query.data?.items ?? [];
   const zone = ZONE_CODES.find((code) => code === filters.zone);
-  const shown = areas.filter(
-    (area) => (!gap || hasGap(area, gap)) && (!zone || zoneOf(area.isCenter) === zone),
+  const term = searchKey(search);
+  // أعداد النواقص في الاستجابة للفرع كله. نعيد حسابها للموقع والبحث قبل تطبيق نوع النقص.
+  const matches = areas.filter(
+    (area) =>
+      (!zone || zoneOf(area.isCenter) === zone) &&
+      (!waitingOnly || area.waiting > 0) &&
+      (!term ||
+        searchKey(area.areaName).includes(term) ||
+        area.couriers.some((courier) => searchKey(courier.courierName).includes(term))),
   );
-  const isFiltered = areas.length > 0 && zone !== undefined;
+  const shown = matches.filter((area) => !gap || hasGap(area, gap));
+  // الترتيب الأصلي من الخادم بالأكثر انتظاراً، ويُحفظ عند تعادل التغطية.
+  if (sort === "name") shown.sort((a, b) => a.areaName.localeCompare(b.areaName, "ar"));
+  if (sort === "coverage") shown.sort((a, b) => a.couriers.length - b.couriers.length);
+  const localFilter = !!term || waitingOnly;
+  const isFiltered = areas.length > 0 && (zone !== undefined || localFilter);
+  function clear() {
+    setSearch("");
+    setWaitingOnly(false);
+    setSort("waiting");
+    setFilters({ gap: "", zone: "" });
+  }
   return (
     <Page
       title="توزيع المندوبين على المناطق"
@@ -50,24 +112,54 @@ export function AreasBoard({ branch: { id, name, back } }: { branch: WorkBranch 
       {...(back && { back })}
       download={{ name: "area-couriers", filters: { branchId: id, gap, zone } }}
     >
-      <div className="flex flex-wrap gap-2.5">
-        <Toggle pressed={!gap} onChange={() => setFilters({ gap: "" })}>
-          كل المناطق
-        </Toggle>
-        {GAPS.map((code) => (
-          <Toggle key={code} pressed={code === gap} onChange={() => setFilters({ gap: code })}>
-            {AREA_GAPS[code]} {query.data && formatNumber(query.data.gaps[code])}
+      <Panel className="grid grid-cols-1 gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SearchInput label="اسم المنطقة أو المندوب" value={search} onChange={setSearch} />
+          <FilterSelect
+            label="الموقع"
+            value={zone ?? ""}
+            onChange={(event) => setFilters({ zone: event.target.value })}
+          >
+            <option value="">المركز والأطراف</option>
+            <LabelOptions labels={ZONE_NAMES} />
+          </FilterSelect>
+          <FilterSelect
+            label="ترتيب المناطق"
+            value={sort}
+            onChange={(event) => setSort(event.target.value)}
+          >
+            <option value="waiting">الأكثر انتظاراً</option>
+            <option value="coverage">الأقل مندوبين</option>
+            <option value="name">اسم المنطقة</option>
+          </FilterSelect>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Toggle pressed={!gap} onChange={() => setFilters({ gap: "" })}>
+            كل المناطق {query.data && formatNumber(matches.length)}
           </Toggle>
-        ))}
-        <FilterSelect
-          label="الموقع"
-          value={zone ?? ""}
-          onChange={(event) => setFilters({ zone: event.target.value })}
-        >
-          <option value="">المركز والأطراف</option>
-          <LabelOptions labels={ZONE_NAMES} />
-        </FilterSelect>
-      </div>
+          {GAPS.map((code) => (
+            <Toggle key={code} pressed={code === gap} onChange={() => setFilters({ gap: code })}>
+              {AREA_GAPS[code]}{" "}
+              {query.data && formatNumber(matches.filter((area) => hasGap(area, code)).length)}
+            </Toggle>
+          ))}
+          <Toggle pressed={waitingOnly} onChange={setWaitingOnly}>
+            فيها شحنات تنتظر
+          </Toggle>
+          {(gap || zone || search || waitingOnly || sort !== "waiting") && (
+            <Button variant="quiet" onClick={clear}>
+              مسح التصفية
+            </Button>
+          )}
+        </div>
+        {query.data && <AreaTotals areas={shown} />}
+        {localFilter && (
+          <p className="text-xs text-muted">
+            يشمل العدد جميع مندوبي المناطق المطابقة دون تكرار. البحث وشرط الانتظار للعرض فقط.
+            التنزيل حسب الموقع ونوع النقص.
+          </p>
+        )}
+      </Panel>
       <Panel>
         {shown.length > 0 && (
           <Rows>

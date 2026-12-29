@@ -1,6 +1,7 @@
 import {
   ATTEMPT_SUCCESS_LABEL,
   attemptSuccess,
+  can,
   type Overview,
   type Status,
   TODAY_PROGRESS_LABEL,
@@ -11,6 +12,7 @@ import { Bike, HandHelping, type LucideIcon, PackagePlus, Truck, Warehouse } fro
 import Link from "next/link";
 import { Headline } from "@/components/ui";
 import { formatNumber, formatShare } from "@/lib/format";
+import { useMe } from "@/lib/queries";
 
 export type HomeFilters = Record<"regionId" | "branchId" | "day", string>;
 
@@ -34,6 +36,7 @@ export function StageStrip({
   isToday: boolean;
   filters: HomeFilters;
 }) {
+  const mayRead = can(useMe(), "shipments.read");
   const { now, flow, previous } = data;
   const before = isToday ? "أمس" : "قبله";
   const inPlace = `${filters.branchId ? `&atBranchId=${filters.branchId}` : ""}${
@@ -72,8 +75,8 @@ export function StageStrip({
               key={key}
               className={clsx("min-w-0 md:col-span-1", index < 3 ? "col-span-2" : "col-span-3")}
             >
-              <Link
-                href={`/shipments?status=${status}${inPlace}`}
+              <StageLink
+                href={mayRead ? `/shipments?status=${status}${inPlace}` : null}
                 className={clsx(
                   "group flex h-full flex-col gap-2 rounded-control border px-2.5 py-3 sm:px-4 motion-safe:transition-colors",
                   last
@@ -121,11 +124,22 @@ export function StageStrip({
                     style={{ width: `${(share ?? 0) * 100}%` }}
                   />
                 </span>
-              </Link>
+              </StageLink>
             </li>
           );
         })}
       </ul>
     </>
   );
+}
+
+function StageLink({
+  href,
+  ...props
+}: {
+  href: string | null;
+  children: React.ReactNode;
+  className: string;
+}) {
+  return href ? <Link href={href} {...props} /> : <div {...props} />;
 }

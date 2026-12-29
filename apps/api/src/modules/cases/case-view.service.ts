@@ -28,7 +28,15 @@ import { shipmentPhotosOf } from "../delivery-proof/shipment-photos.service.ts";
 import { parcelPhotosOf } from "../merchant-shipments/parcel-photos.ts";
 import { evidenceOf } from "../photos/photo-links.ts";
 import type { CaseRow } from "./case-file.ts";
-import { afterCursor, type Found, filtersOf, IS_LATE, rowsWhere, viewOf } from "./case-query.ts";
+import {
+  afterCursor,
+  caseBranchFilter,
+  type Found,
+  filtersOf,
+  IS_LATE,
+  rowsWhere,
+  viewOf,
+} from "./case-query.ts";
 import { casesInScope, lateCashLeft, mayPropose, stepsFor } from "./case-rules.ts";
 import { countersOf } from "./cash-counters.ts";
 import { decisionsFor } from "./cash-decisions.ts";
@@ -103,7 +111,8 @@ export class CaseViewService {
 
   counts(actor: Actor, branchId: number | undefined): Promise<CaseCounts> {
     return this.#db.asActor(actor, async (tx) => {
-      const here = and(casesInScope(actor), branchId ? eq(cases.branchId, branchId) : undefined);
+      const scope = casesInScope(actor);
+      const here = and(scope, caseBranchFilter(branchId));
       const count = (condition: SQL | undefined) =>
         sql<number>`count(*) filter (where ${condition})::int`;
       const [open] = await tx
@@ -127,7 +136,15 @@ export class CaseViewService {
           count: many,
         })
         .from(cases)
-        .where(and(here, isNotNull(cases.branchId), gte(cases.openedAt, since)))
+        // إحصاء التكرار يُنسب إلى الفرع الأصلي فقط.
+        .where(
+          and(
+            scope,
+            branchId ? eq(cases.branchId, branchId) : undefined,
+            isNotNull(cases.branchId),
+            gte(cases.openedAt, since),
+          ),
+        )
         .groupBy(cases.branchId, cases.kind)
         .having(sql`${many} >= ${REPEAT_FROM}`)
         .orderBy(desc(many))

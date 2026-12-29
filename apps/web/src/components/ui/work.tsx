@@ -189,17 +189,24 @@ export function Lines({ items }: { items: (readonly [label: ReactNode, value: Re
 
 /** تفاصيل لا تلزم للقرار، تُفتح عند الحاجة */
 export function More({
+  lazy = false,
   label,
   open,
   children,
 }: {
   label: ReactNode;
+  lazy?: boolean;
   /** فيها خطأ لا يُرى وهي مطوية */
   open?: boolean | undefined;
   children: ReactNode;
 }) {
+  const [expanded, setExpanded] = useState(Boolean(open));
   return (
-    <details className="group/more" open={open}>
+    <details
+      className="group/more"
+      open={open}
+      onToggle={lazy ? (e) => setExpanded(e.currentTarget.open) : undefined}
+    >
       <summary className="flex min-h-11 w-fit list-none items-center gap-1.5 font-semibold text-link [&::-webkit-details-marker]:hidden">
         {label}
         <ChevronDown
@@ -207,7 +214,7 @@ export function More({
           className="size-4.5 shrink-0 transition-transform group-open/more:rotate-180 motion-reduce:transition-none"
         />
       </summary>
-      <div className="flex flex-col gap-3 pt-1">{children}</div>
+      <div className="flex flex-col gap-3 pt-1">{(!lazy || expanded) && children}</div>
     </details>
   );
 }

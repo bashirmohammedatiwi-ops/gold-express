@@ -263,6 +263,27 @@ describe("ما يفتحه العمل نفسه", () => {
     expect(await balance()).toMatchObject({ available: 45_000, held: 0 });
   });
 
+  test("عداد الفرع الثاني يشمل القضية المشتركة مثل القائمة ولا يضاعفها في الشركة", async () => {
+    const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+    await w.owner.query("update cases set other_branch_id = $1 where id = $2", [w.najaf.id, id]);
+    await pass(id);
+    for (const suffix of ["", `&branchId=${w.najaf.id}`, `&branchId=${w.basra.id}`]) {
+      const rows = await w.must<{ items: Case[] }>(
+        w.cookies.admin,
+        "GET",
+        `/api/cases?late=true${suffix}`,
+      );
+      const counts = await w.must<CaseCounts>(
+        w.cookies.admin,
+        "GET",
+        `/api/case-counts${suffix.replace("&", "?")}`,
+      );
+      expect(rows.items.map((row) => row.id)).toEqual([id]);
+      expect(counts.late).toBe(rows.items.length);
+      expect(counts.views.working).toBe(1);
+    }
+  });
+
   test("الأعداد على الأزرار كما في القوائم", async () => {
     const number = await w.stored();
     const id = await open(w.cookies.store, "incomplete_data", { number });

@@ -26,9 +26,9 @@ test.describe("رئيسية الإدارة", () => {
     await urgent.click();
     await expect(urgent).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator('main a[href="/shipments?late=true"]').first()).toBeVisible();
-    await expect(page.locator('main a[href="/shipments?needsArea=true"]')).toHaveCount(0);
+    await expect(page.locator('main a[href="/shipments?needsArea=true&open=true"]')).toHaveCount(0);
     await priorities.getByRole("button", { name: /^تحتاج متابعة/ }).click();
-    const area = page.locator('main a[href="/shipments?needsArea=true"]').first();
+    const area = page.locator('main a[href="/shipments?needsArea=true&open=true"]').first();
     await expect(area).toBeAttached();
     if (!(await area.isVisible()))
       await page.locator("main summary").filter({ hasText: "ينتظر أيضاً" }).first().click();

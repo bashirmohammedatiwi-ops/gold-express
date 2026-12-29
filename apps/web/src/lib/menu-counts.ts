@@ -9,11 +9,15 @@ const EVERY = { refetchInterval: 120_000, staleTime: RARELY };
 /** ما ينتظر صاحب الحساب نفسه في كل قسم، بمسار القسم */
 export function useMenuCounts(): Partial<Record<string, number>> {
   const me = useMe();
-  const cases = useQuery({ ...caseCountsQuery(""), ...EVERY, enabled: can(me, "cases.work") });
+  const maySeeCases = can(me, "cases.work") && can(me, "shipments.read");
+  const cases = useQuery({ ...caseCountsQuery(""), ...EVERY, enabled: maySeeCases });
   const tickets = useQuery({
     ...ticketCountsQuery(""),
     ...EVERY,
     enabled: can(me, "tickets.work"),
   });
-  return { "/cases": cases.data?.views.mine, "/support": tickets.data?.views.mine };
+  return {
+    "/cases": maySeeCases ? cases.data?.views.mine : undefined,
+    "/support": can(me, "tickets.work") ? tickets.data?.views.mine : undefined,
+  };
 }

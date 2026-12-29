@@ -19,6 +19,7 @@ export function useWaiting<T, Cursor extends number | string = number>(
   line?: (item: T) => Line,
 ): Waiting | null {
   const [page] = useInfiniteQuery({ ...query, enabled }).data?.pages ?? [];
+  if (!enabled) return null;
   const mine = page?.items.filter(isMine) ?? [];
   if (mine.length === 0) return null;
   return {

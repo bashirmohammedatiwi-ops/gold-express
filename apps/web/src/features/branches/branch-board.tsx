@@ -29,7 +29,9 @@ import { StationList } from "./station-list";
 export function BranchBoard({ branchId, home = false }: { branchId: number; home?: boolean }) {
   const me = useMe();
   const query = useQuery(overviewQuery({ branchId }));
-  const branch = useQuery(branchesQuery).data?.find((b) => b.id === branchId);
+  const mayBrowse = can(me, "branches.read");
+  const list = useQuery({ ...branchesQuery, enabled: mayBrowse });
+  const branch = mayBrowse ? list.data?.find((b) => b.id === branchId) : undefined;
   const { data } = query;
   const progress = data ? todayProgress(data.flow) : null;
   /** لم يبدأ: يومه أصفار، وما يهم هو ما ينقصه */
@@ -50,10 +52,12 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
                 تعديل الفرع
               </ButtonLink>
             )}
-            <ButtonLink href={`/dispatch?branchId=${branchId}`}>
-              <Route aria-hidden className="size-4" />
-              التوزيع
-            </ButtonLink>
+            {can(me, "couriers.supervise") && (
+              <ButtonLink href={`/dispatch?branchId=${branchId}`}>
+                <Route aria-hidden className="size-4" />
+                التوزيع
+              </ButtonLink>
+            )}
           </>
         )
       }
@@ -102,6 +106,7 @@ const describe = (b: Branch) =>
 
 /** الآن: ثلاثة أمور على الأكثر. ثم اليوم: خطواته وأرقامه. وما يُراجع عند الحاجة مطوي */
 function BranchDay({ data, branchId }: { data: Overview; branchId: number }) {
+  const mayBrowse = can(useMe(), "branches.read");
   const decisions = useBranchDecisions(data, branchId);
   const partial = newSystemOnly(data.twoSystems);
   return (
@@ -113,17 +118,21 @@ function BranchDay({ data, branchId }: { data: Overview; branchId: number }) {
           <DecisionList items={decisions} />
         </Panel>
         <DayTable data={data} title="اليوم">
-          <div className="px-2 pt-3 pb-4">
-            <DaySteps branchId={branchId} flow={data.flow} />
-          </div>
+          {mayBrowse && (
+            <div className="px-2 pt-3 pb-4">
+              <DaySteps branchId={branchId} flow={data.flow} />
+            </div>
+          )}
         </DayTable>
       </div>
-      <More label="المندوبون والمحطات">
-        <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">
-          <CouriersPanel branchId={branchId} />
-          <StationList branchId={branchId} />
-        </div>
-      </More>
+      {mayBrowse && (
+        <More lazy label="المندوبون والمحطات">
+          <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">
+            <CouriersPanel branchId={branchId} />
+            <StationList branchId={branchId} />
+          </div>
+        </More>
+      )}
       <WeekChart week={data.week} isToday place={{ branchId }} />
     </>
   );

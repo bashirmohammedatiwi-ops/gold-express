@@ -2,7 +2,7 @@ import { type StoreWorkItem, simplify } from "@dahab/shared";
 import clsx from "clsx";
 import { SearchInput } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
-import { isIncoming, titleOf } from "./work-items";
+import { isIncoming, needsReview, needsTrip, titleOf, tripOf } from "./work-items";
 
 const VIEWS = [
   { id: "all", label: "الكل", matches: () => true },
@@ -12,6 +12,8 @@ const VIEWS = [
     label: "قيد المسح",
     matches: (item: StoreWorkItem) => item.done > 0 && item.waiting > 0,
   },
+  { id: "review", label: "اكتمل المسح", matches: needsReview },
+  { id: "unplanned", label: "بلا رحلة", matches: needsTrip },
   { id: "incoming", label: "وارد", matches: isIncoming },
   { id: "outgoing", label: "خارج", matches: (item: StoreWorkItem) => !isIncoming(item) },
 ] as const;
@@ -25,7 +27,8 @@ export function matchingWork(items: StoreWorkItem[], text: string) {
   const words = plain(text).split(/\s+/).filter(Boolean);
   if (!words.length) return items;
   return items.filter((item) => {
-    const name = plain(titleOf(item));
+    const trip = tripOf(item);
+    const name = plain(trip ? `${titleOf(item)} رحلة ${trip}` : titleOf(item));
     return words.every((word) => name.includes(word));
   });
 }
@@ -43,39 +46,66 @@ export function WorkFilter({
   view: WorkView;
   setView: (view: WorkView) => void;
 }) {
+  const selected = items.filter(view.matches);
+  const incoming = selected.filter(isIncoming).length;
+  const summary =
+    view.id === "review"
+      ? `بانتظار إغلاق المطابقة: ${formatNumber(incoming)} • بانتظار الانطلاق: ${formatNumber(selected.length - incoming)}`
+      : view.id === "unplanned"
+        ? `شحنات تنتظر فتح رحلة: ${formatNumber(selected.reduce((sum, item) => sum + item.waiting, 0))}`
+        : null;
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-      <SearchInput label="ابحث عن فرع أو مندوب أو تاجر" value={text} onChange={setText} />
-      <fieldset
-        aria-label="تصفية أعمال المسح"
-        className="flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-control bg-sand p-1.5"
-      >
-        {VIEWS.map((option) => {
-          const count = items.filter(option.matches).length;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={option === view}
-              onClick={() => setView(option)}
-              className={clsx(
-                "flex min-h-11 shrink-0 items-center gap-1.5 rounded-field px-3 text-sm font-semibold transition-colors hover:text-link focus-visible:-outline-offset-3",
-                option === view ? "bg-panel text-link shadow-sm" : "text-muted hover:bg-panel/60",
-              )}
-            >
-              {option.label}
-              <span
+    <div className="grid min-w-0 gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <div className="grid min-w-0 gap-1 max-sm:w-full">
+          <SearchInput label="ابحث عن فرع أو مندوب أو تاجر" value={text} onChange={setText} />
+          <span className="text-xs text-muted">يمكنك البحث برقم الرحلة أيضاً</span>
+        </div>
+        <fieldset
+          aria-label="تصفية أعمال المسح"
+          className="flex min-w-0 max-w-full flex-wrap gap-1 rounded-control bg-sand p-1.5"
+        >
+          {VIEWS.map((option) => {
+            const count = items.filter(option.matches).length;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={option === view}
+                onClick={() => setView(option)}
                 className={clsx(
-                  "text-xs tabular-nums",
-                  option.id === "late" && count > 0 && "text-bad",
+                  "flex min-h-11 grow items-center justify-center gap-1.5 rounded-field px-3 text-sm font-semibold transition-colors hover:text-link focus-visible:-outline-offset-3",
+                  option === view ? "bg-panel text-link shadow-sm" : "text-muted hover:bg-panel/60",
                 )}
               >
-                {formatNumber(count)}
-              </span>
-            </button>
-          );
-        })}
-      </fieldset>
+                {option.label}
+                <span
+                  className={clsx(
+                    "text-xs tabular-nums",
+                    option.id === "late" && count > 0 && "text-bad",
+                  )}
+                >
+                  {formatNumber(count)}
+                </span>
+              </button>
+            );
+          })}
+        </fieldset>
+      </div>
+      {summary && selected.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-sand px-4 py-2 text-sm">
+          <p role="status" className="font-semibold tabular-nums">
+            {summary}
+          </p>
+          <button
+            type="button"
+            className="min-h-10 font-semibold text-link hover:underline"
+            onClick={() => setView(ALL_WORK)}
+          >
+            ألغِ التصفية
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -33,7 +33,9 @@ export function StoreColumn({
       </PanelTitle>
       <ul className="divide-y divide-line px-2 pb-2">
         {items.map((item) => (
-          <li key={`${item.kind}-${item.subjectId ?? item.toBranchId}`}>
+          <li
+            key={`${item.kind}-${item.subjectId === null ? `branch-${item.toBranchId}` : `subject-${item.subjectId}`}`}
+          >
             <button
               type="button"
               disabled={!onOpen || isBusy}

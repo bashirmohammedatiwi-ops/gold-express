@@ -2,7 +2,7 @@
 
 import type { StoreWorkItem } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardList, PackageCheck, ScanBarcode } from "lucide-react";
+import { ClipboardList, PackageCheck, ScanBarcode, Truck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Page } from "@/components/page";
@@ -19,7 +19,16 @@ import { worksAt } from "@/lib/work";
 import { storeWorkQuery } from "@/lib/work-queries";
 import { StoreColumn } from "./store-column";
 import { ALL_WORK, matchingWork, WorkFilter, type WorkView } from "./work-filter";
-import { detailOf, isIncoming, isMorning, isReady, stepOf, titleOf } from "./work-items";
+import {
+  detailOf,
+  isIncoming,
+  isMorning,
+  isReady,
+  needsReview,
+  needsTrip,
+  stepOf,
+  titleOf,
+} from "./work-items";
 
 /** أول ما يُمسح: عمل الآن قبل خروج المندوبين، وما حان قبل ما لم يحن */
 const nextOf = (items: StoreWorkItem[]) =>
@@ -40,6 +49,9 @@ export function StoreDesk({ branch: { id, name, back } }: { branch: WorkBranch }
   // عند البحث تظهر المهمة المقترحة مع نتائج جهتها، ولا يختفي شيء من القائمة
   const filtering = view !== ALL_WORK || text.trim() !== "";
   const next = canScan && !filtering ? nextOf(items) : undefined;
+  const nextAction =
+    next && needsReview(next) ? "راجع الرحلة" : next && needsTrip(next) ? "افتح رحلة" : "ابدأ";
+  const ActionIcon = nextAction === "ابدأ" ? ScanBarcode : Truck;
   const matches = matchingWork(items, text);
   const others = filtering ? matches.filter(view.matches) : items.filter((item) => item !== next);
 
@@ -71,11 +83,11 @@ export function StoreDesk({ branch: { id, name, back } }: { branch: WorkBranch }
               variant="gold"
               size="main"
               busy={scan.isPending}
-              aria-label={`ابدأ: ${titleOf(next)}`}
+              aria-label={`${nextAction}: ${titleOf(next)}`}
               onClick={() => open(next)}
             >
-              <ScanBarcode aria-hidden className="size-6" />
-              ابدأ
+              <ActionIcon aria-hidden className="size-6" />
+              {nextAction}
             </Button>
           }
         />
@@ -135,7 +147,7 @@ function Totals({ items, inStore }: { items: StoreWorkItem[]; inStore: number })
   return (
     <Headline
       value={formatNumber(items.filter(({ waiting, done }) => waiting + done > 0).length)}
-      label={`أعمال تنتظر المسح من أصل ${formatNumber(items.length)} متاحة`}
+      label={`أعمال تنتظر الإجراء من أصل ${formatNumber(items.length)} متاحة`}
       figures={[
         { label: "في المخزن", value: formatNumber(inStore) },
         { label: "متأخر عن موعده", value: formatNumber(late), isAlert: late > 0 },
