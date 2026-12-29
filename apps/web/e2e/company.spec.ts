@@ -108,7 +108,7 @@ test.describe("مدير الفرع", () => {
     await form.getByLabel("رقم الموبايل").fill("٠٧٨٠ ٥٥٥ ٠٠١١");
     await form.getByLabel("الدور").selectOption({ label: "عمليات ومخزن" });
     await shot(page, "user-new");
-    await form.getByRole("button", { name: "إضافة المستخدم" }).click();
+    await form.getByRole("button", { name: "إضافة الموظف" }).click();
     const temporary = (await form.locator("code").textContent()) ?? "";
     expect(temporary).toMatch(/^\w{4}-\w{4}-\w{4}$/);
     await page.getByRole("button", { name: "سلّمتها، إغلاق" }).click();

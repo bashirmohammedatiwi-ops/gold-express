@@ -86,11 +86,7 @@ export function UserDialog({
             <option value="false">متوقف</option>
           </SelectField>
         )}
-        <FormActions
-          save={save}
-          label={user ? "حفظ التعديل" : "إضافة المستخدم"}
-          onCancel={onClose}
-        />
+        <FormActions save={save} label={user ? "حفظ التعديل" : "إضافة الموظف"} onCancel={onClose} />
       </form>
     </Dialog>
   );

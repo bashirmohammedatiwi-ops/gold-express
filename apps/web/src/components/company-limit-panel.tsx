@@ -53,7 +53,7 @@ export function CompanyLimitPanel({
         <span className="text-muted">{about}</span>
       </p>
       <Button variant="secondary" onClick={() => setEditing(true)}>
-        {limit.limit === null ? "حدد المبلغ" : "غيّره"}
+        {limit.limit === null ? "حدد المبلغ" : "غيّر الحد"}
       </Button>
       {editing && (
         <Dialog title="حد الشركة كلها" description={effect} onClose={close}>
