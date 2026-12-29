@@ -10,6 +10,7 @@ import { NoteDialog } from "@/components/note-dialog";
 import { Button, FormError } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
+import { useMe } from "@/lib/queries";
 import { ArrivalEndDialog } from "./arrival-end-dialog";
 import { OtherTripDialog } from "./other-trip-dialog";
 import { ParcelChoiceDialog } from "./parcel-choice-dialog";
@@ -23,12 +24,22 @@ type Overlay = { is: "typed"; code: string } | { is: "waiting" } | { is: "missin
 
 /** شاشة المسح تملأ الجهاز. لونها هو الجواب، ويُقرأ من بعيد */
 export function ScanScreen({ session, back }: { session: ScanSession; back: string }) {
+  const me = useMe();
+  return <SessionScreen key={`${me.id}:${session.id}`} session={session} back={back} />;
+}
+
+function SessionScreen({ session, back }: { session: ScanSession; back: string }) {
   const router = useRouter();
   const client = useQueryClient();
   const {
     last,
     counters = session.counters,
     pending,
+    canFinish,
+    elsewhere,
+    unsaved,
+    unreadable,
+    blocked,
     offline,
     scan,
     ...asked
@@ -51,8 +62,11 @@ export function ScanScreen({ session, back }: { session: ScanSession; back: stri
   const isComplete = expected > 0 && missing === 0;
   // الجرد والوصول ينتهيان بجواب عن الناقص
   const endsWithMissing = session.kind === "stocktake" || session.kind === "arrive";
-  const finish = () =>
-    endsWithMissing && missing > 0 ? setOverlay({ is: "missing" }) : end.mutate();
+  const finish = () => {
+    if (!canFinish()) return;
+    if (endsWithMissing && missing > 0) setOverlay({ is: "missing" });
+    else end.mutate();
+  };
   const { choices, otherTrip } = asked;
 
   return (
@@ -66,21 +80,58 @@ export function ScanScreen({ session, back }: { session: ScanSession; back: stri
           إنهاء
         </Button>
       </header>
-      {offline && (
-        <p role="alert" className="flex items-center gap-2 bg-gold px-5 py-2.5 text-on-gold">
-          <WifiOff aria-hidden className="size-5" />
-          انقطع الاتصال. {formatNumber(pending)} محفوظة في هذا الجهاز، وتُرسل وحدها عند رجوعه.
+      {elsewhere && !pending && (
+        <p role="alert" className="bg-gold px-5 py-3 font-bold text-on-gold">
+          توجد مسحات معلّقة في نافذة أخرى. انتظر إرسالها أو أعد تحميل هذه الصفحة لاستعادتها قبل
+          الإنهاء.
         </p>
+      )}
+      {blocked && (
+        <p role="alert" className="bg-gold px-5 py-3 font-bold text-on-gold">
+          توقف الإرسال. تحقّق من حسابك والفرع وصلاحية المسح قبل المتابعة.
+        </p>
+      )}
+      {unsaved > 0 ? (
+        <div role="alert" className="flex items-start gap-3 bg-gold px-5 py-3 text-on-gold">
+          <WifiOff aria-hidden className="mt-1 size-5 shrink-0" />
+          <div>
+            <p className="font-bold">تعذّر حفظ المسحات على هذا الجهاز</p>
+            <p>
+              {offline && !blocked && "انقطع الاتصال. "}بانتظار الإرسال {formatNumber(pending)}،
+              منها {formatNumber(unsaved)} في هذه الصفحة فقط. لا تغلقها حتى يكتمل الإرسال.
+            </p>
+          </div>
+        </div>
+      ) : unreadable ? (
+        <p role="alert" className="bg-gold px-5 py-3 text-on-gold">
+          تعذّرت قراءة سجل المسح على الجهاز. راجع آخر ما استلمه النظام قبل الإنهاء.
+        </p>
+      ) : (
+        offline &&
+        !blocked && (
+          <p role="alert" className="flex items-center gap-2 bg-gold px-5 py-2.5 text-on-gold">
+            <WifiOff aria-hidden className="size-5" />
+            انقطع الاتصال. {formatNumber(pending)} محفوظة في هذا الجهاز، وتُرسل وحدها عند رجوعه.
+          </p>
+        )
       )}
       <FormError error={end.error} />
       <div
         role="status"
         className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center"
       >
-        <ResultText last={last} isComplete={isComplete} />
+        {!last && pending > 0 ? (
+          <p className="figure text-3xl">بانتظار تأكيد {formatNumber(pending)} من النظام</p>
+        ) : (
+          <ResultText last={last} isComplete={isComplete} />
+        )}
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-4 px-5 py-5">
-        <Button variant="quiet" onClick={() => setOverlay({ is: "typed", code: "" })}>
+        <Button
+          variant="quiet"
+          disabled={blocked || end.isPending}
+          onClick={() => setOverlay({ is: "typed", code: "" })}
+        >
           <Keyboard aria-hidden className="size-5" />
           اكتب الرقم
         </Button>
@@ -97,7 +148,13 @@ export function ScanScreen({ session, back }: { session: ScanSession; back: stri
         )}
       </footer>
       <ScannerInput
-        paused={overlay !== undefined || choices !== undefined || otherTrip !== undefined}
+        paused={
+          end.isPending ||
+          blocked ||
+          overlay !== undefined ||
+          choices !== undefined ||
+          otherTrip !== undefined
+        }
         onScan={(code) => scan(code)}
         onTyped={(code) => setOverlay({ is: "typed", code })}
       />

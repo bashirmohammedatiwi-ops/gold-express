@@ -48,6 +48,21 @@ const trip = (id: number, cookie = najafStore) =>
   w.must<TripDetail>(cookie, "GET", `/api/trips/${id}`);
 
 describe("المسحة", () => {
+  test("تبدّل حساب المتصفح يوقف المسحة ولا يستهلك معرّفها", async () => {
+    const number = await w.create();
+    const id = await w.openSession(najafStore, "receive", {}, w.najaf);
+    const requestId = randomUUID();
+    const refused = await w.call(najafStore, "POST", `/api/scan-sessions/${id}/scans`, {
+      requestId,
+      code: number,
+      expectedUserId: randomUUID(),
+    });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().code).toBe("work_changed");
+    expect((await session(id, najafStore)).counters.scanned).toBe(0);
+    expect((await w.scan(najafStore, id, number, { requestId })).scan.ok).toBe(true);
+    expect((await close(id, {}, najafStore)).statusCode).toBe(200);
+  });
   test("تُسجل مرة واحدة ولو أُرسلت مراراً، والمكررة تُرفض بلا أن تُعد زائدة", async () => {
     const number = await w.create();
     const id = await w.openSession(najafStore, "receive", {}, w.najaf);

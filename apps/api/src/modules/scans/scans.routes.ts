@@ -17,6 +17,7 @@ import {
 import { z } from "zod";
 import { actorOf, allow } from "../../http/guards.ts";
 import { created, type Module } from "../../http/module.ts";
+import { AppError } from "../../lib/errors.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { scanExports } from "./scans.exports.ts";
 import { ScansService } from "./scans.service.ts";
@@ -78,9 +79,24 @@ export const scansModule: Module = {
       "/api/scan-sessions/:id/scans",
       {
         onRequest: work,
-        schema: { params: idParam, body: scanBody, response: { 200: scanResultSchema } },
+        schema: {
+          params: idParam,
+          body: scanBody.extend({ expectedUserId: z.uuid().optional() }),
+          response: { 200: scanResultSchema },
+        },
       },
-      async (request) => scans.scan(actorOf(request), request.params.id, request.body),
+      async (request) => {
+        const actor = actorOf(request);
+        const { expectedUserId, ...entry } = request.body;
+        // جلسة المتصفح قد تتبدّل أثناء انتظار الشبكة. هوية المنفذ من الجلسة وحدها.
+        if (expectedUserId && actor.id !== expectedUserId)
+          throw new AppError(
+            409,
+            "work_changed",
+            "تغيّر حساب الموظف. افتح حساب المسح الأصلي للمتابعة.",
+          );
+        return scans.scan(actor, request.params.id, entry);
+      },
     );
     app.post(
       "/api/scan-sessions/:id/close",
