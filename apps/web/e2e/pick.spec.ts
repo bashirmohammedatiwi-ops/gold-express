@@ -3,11 +3,7 @@ import { MANAGER, shotAll } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 
-test("يمسح كومة لمندوب ثم يعتمدها مرة واحدة، والمرفوض بسببه", async ({ page }) => {
-  await page.goto("/shipments?status=at_warehouse");
-  const rows = page.locator('tbody a[href^="/shipments/"] bdi');
-  await expect(rows.first()).toBeVisible();
-  const numbers = await rows.allTextContents();
+test("يمسح كومة لمندوب ثم يعتمدها مرة واحدة، والمرفوض بسببه", async ({ page, context }) => {
   await page.goto("/dispatch");
   await page.getByRole("button", { name: "أسند بالمسح" }).click();
   const start = page.getByRole("dialog");
@@ -15,6 +11,15 @@ test("يمسح كومة لمندوب ثم يعتمدها مرة واحدة، و�
   await shotAll(page, "pick-start");
   await start.getByRole("button", { name: "ابدأ المسح" }).click();
   await expect(page.getByRole("heading", { name: /^إسناد/ })).toBeVisible();
+  // ما في المخزن وعنوانه لهذا الفرع. الأحدث قد يكون كله لفرع آخر
+  const back = await page.getByRole("link", { name: "رجوع" }).getAttribute("href");
+  const branchId = new URLSearchParams(back?.split("?")[1]).get("branchId");
+  const list = await context.newPage();
+  await list.goto(`/shipments?status=at_warehouse&toBranchId=${branchId}`);
+  const rows = list.locator('tbody a[href^="/shipments/"] bdi');
+  await expect(rows.first()).toBeVisible();
+  const numbers = await rows.allTextContents();
+  await list.close();
   for (const number of [...numbers.slice(0, 8), "123"]) {
     await page.getByLabel("الماسح").fill(number);
     await page.keyboard.press("Enter");

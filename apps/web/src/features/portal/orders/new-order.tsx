@@ -38,7 +38,11 @@ export function NewOrder({ customer }: { customer?: RecipientValues }) {
   const { stores, isMerchantActive } = useMember();
   const areas = useQuery(ownAreasQuery).data;
   const [storeId, setStoreId] = useState(stores.length === 1 ? String(stores[0]?.id) : "");
-  const asked = useQuery(ownGoodsAskedQuery(numberOrNull(storeId))).data;
+  const asked = useQuery({
+    ...ownGoodsAskedQuery(numberOrNull(storeId)),
+    // لكل متجر فرعه وما يطلبه، فلا نسأل قبل أن يُعرف المتجر
+    enabled: storeId !== "" || stores.length === 0,
+  }).data;
   // نفسه إذا أُعيد الإرسال بعد انقطاع، فلا يُحفظ الطلب مرتين
   const [requestId] = useState(() => crypto.randomUUID());
   const [read, setRead] = useState<{ message: CustomerMessage; at: number }>();

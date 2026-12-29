@@ -103,7 +103,12 @@ test.describe("الإدارة", () => {
     test(`${label}: يفتح برقمه وجدوله`, async ({ page }) => {
       await page.goto(`/reports/${name}?from=today-29`);
       await expect(page.getByRole("heading", title)).toHaveText(label);
-      await expect(page.getByRole("table")).toBeVisible();
+      // المركز المالي كفتان لا جدول
+      const body =
+        name === "position"
+          ? page.getByRole("heading", { name: "ما علينا" })
+          : page.getByRole("table");
+      await expect(body).toBeVisible();
       await shotAll(page, `report-${name}`);
     });
   }

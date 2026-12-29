@@ -24,9 +24,9 @@ const OPEN =
 const PROVES_ITSELF = "POST /api/merchant-app/late-shipments";
 const isOpen = (operation: Operation) =>
   OPEN.test(nameOf(operation)) || nameOf(operation) === PROVES_ITSELF;
-/** لكل من دخل ولو بلا صلاحية: حسابه، ومكان عمله، وملفات نزّلها، وإجراء يخصه هو */
+/** لكل من دخل ولو بلا صلاحية: حسابه، ومكان عمله، وتنبيهاته، وملفات نزّلها، وإجراء يخصه هو، وأسماء الأسباب */
 const FOR_ANYONE =
-  /^\/api\/(auth\/|merchant-app\/(me|place|invites\/accept)$|export-files|my-charges$|charges\/\{|exports\/charge$)/;
+  /^(GET \/api\/reasons$|\w+ \/api\/(auth\/|merchant-app\/((me|place|invites\/accept|push-device)$|notices)|export-files|my-charges$|charges\/\{|exports\/charge$))/;
 const LEAVES = /\/log-?out$/;
 
 const isDenied = (status: number) => status === 401 || status === 403 || status === 404;
@@ -64,7 +64,7 @@ export async function strangers(): Promise<Result> {
 export async function withoutPermission(): Promise<Result> {
   const findings: Finding[] = [];
   const guarded = operations.filter(
-    (operation) => !isOpen(operation) && !FOR_ANYONE.test(operation.path),
+    (operation) => !isOpen(operation) && !FOR_ANYONE.test(nameOf(operation)),
   );
   for (const operation of guarded) {
     const visitor = powerless[operation.door];
