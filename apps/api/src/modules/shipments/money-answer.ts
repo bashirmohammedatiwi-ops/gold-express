@@ -1,6 +1,6 @@
 /** جواب «أين مالها؟» في صفحة الشحنة: مكانه، ومستنداته، وما يحق لمن يسأل أن يفتحه منها */
-import type { MoneyPaper, MoneyPlace, ShipmentMoney } from "@dahab/shared";
-import { and, eq, isNotNull, type SQL, sql } from "drizzle-orm";
+import { can, type MoneyPaper, type MoneyPlace, type ShipmentMoney } from "@dahab/shared";
+import { and, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import {
   carrierSettlements,
@@ -14,10 +14,12 @@ import {
   shipments,
   users,
 } from "../../db/schema/index.ts";
-import { branchNameOf, IS_DELIVERED } from "../../lib/scope.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { branchNameOf, IS_DELIVERED, usersInScope } from "../../lib/scope.ts";
 import { WITH_CUSTOMER } from "./money-place.ts";
 
 type Paper = ShipmentMoney["papers"][number];
+/** byId هنا من عمله دائماً، وفي الجواب لمن يفتح ملفه وحده */
 interface Step extends Omit<Paper, "at" | "opens"> {
   at: Date;
 }
@@ -72,25 +74,28 @@ type Facts = Awaited<ReturnType<typeof factsOf>>[number];
 function stepsOf({ closing, settlement, remit, case: problem, payout }: Facts): Step[] {
   const steps: (Step | null)[] = [
     closing && {
-      ...{ kind: "closing", id: closing.id, by: closing.cashierName },
+      ...{ kind: "closing", id: closing.id, by: closing.cashierName, byId: closing.cashierId },
       ...{ at: closing.closedAt ?? closing.startedAt, isDone: closing.closedAt !== null },
     },
     settlement && {
-      ...{ kind: "settlement", id: settlement.id, by: settlement.byName },
+      ...{ kind: "settlement", id: settlement.id, by: settlement.byName, byId: settlement.byId },
       ...{ at: settlement.at, isDone: true },
     },
     remit && {
       ...{ kind: "remit", id: remit.id, by: remit.receiverName ?? remit.senderName },
+      byId: remit.receiverId ?? remit.senderId,
       ...{ at: remit.receivedAt ?? remit.sentAt ?? remit.createdAt },
       isDone: remit.receivedAt !== null,
     },
     problem && {
       ...{ kind: "case", id: problem.id, by: problem.ownerName, at: problem.openedAt },
+      byId: problem.ownerId,
       isDone: problem.closedAt !== null,
     },
     payout && {
       ...{ kind: "payout", id: payout.id },
       by: payout.paidByName ?? payout.approvedByName ?? payout.preparedByName,
+      byId: payout.paidBy ?? payout.approvedBy ?? payout.preparedBy,
       at: payout.paidAt ?? payout.outAt ?? payout.approvedAt ?? payout.createdAt,
       isDone: payout.paidAt !== null,
     },
@@ -112,6 +117,17 @@ async function openedBy(tx: Tx, steps: Step[]): Promise<Set<string>> {
   return new Set(rows.map(({ kind }) => kind));
 }
 
+/** زملاؤه الذين يفتح ملفاتهم */
+async function colleaguesIn(tx: Tx, actor: Actor, steps: Step[]): Promise<Set<string>> {
+  const ids = steps.map(({ byId }) => byId).filter((id) => id !== null);
+  if (ids.length === 0 || !can(actor, "users.read")) return new Set();
+  const rows = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(and(inArray(users.id, ids), usersInScope(actor)));
+  return new Set(rows.map(({ id }) => id));
+}
+
 const sinceOf = (place: MoneyPlace | null, facts: Facts): Date | null => {
   const { cashAt, paidAt, deliveredAt, remit, settlement, payout } = facts;
   const times: Record<MoneyPlace, Date | null | undefined> = {
@@ -128,13 +144,18 @@ const sinceOf = (place: MoneyPlace | null, facts: Facts): Date | null => {
 };
 
 /** بعد أن رأى السائل الشحنة في نطاقه */
-export async function moneyAnswer(tx: Tx, shipmentId: number): Promise<ShipmentMoney> {
+export async function moneyAnswer(
+  tx: Tx,
+  actor: Actor,
+  shipmentId: number,
+): Promise<ShipmentMoney> {
   const [facts] = await elevated(tx, () => factsOf(tx, shipmentId));
   if (!facts) throw new Error(`shipment ${shipmentId} is gone`);
   const { due, courier, carrier, branchName, payingBranchName, payout } = facts;
   const place = facts.isWithCustomer ? "customer" : facts.place;
   const steps = stepsOf(facts);
   const opened = await openedBy(tx, steps);
+  const colleagues = await colleaguesIn(tx, actor, steps);
   return {
     place,
     isMerchantPaid: due === "paid",
@@ -145,7 +166,10 @@ export async function moneyAnswer(tx: Tx, shipmentId: number): Promise<ShipmentM
     payingBranchName,
     payoutStatus: payout?.status ?? null,
     papers: steps
-      .map((step) => ({ ...step, at: step.at.toISOString(), opens: opened.has(step.kind) }))
+      .map(({ byId, at, ...step }) => ({
+        ...{ ...step, at: at.toISOString(), opens: opened.has(step.kind) },
+        byId: byId !== null && colleagues.has(byId) ? byId : null,
+      }))
       // قضية لا يفتحها قد تكون عنه، فلا يعرف بها من هنا
       .filter(({ kind, opens }) => kind !== "case" || opens),
   };

@@ -206,6 +206,6 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
     splitFrom,
     parts: await partsOf(tx, row),
     carrier: await carrierOf(tx, row),
-    money: await moneyAnswer(tx, row.id),
+    money: await moneyAnswer(tx, actor, row.id),
   };
 }

@@ -40,13 +40,13 @@ export function MoneyPapers({ shipment }: { shipment: Shipment }) {
               <b className="font-semibold">{name}</b>
             )}
             <span className="block text-muted">
-              {[
-                paper.kind === "payout" && payoutStatus && PAYOUT_STATUS_LABELS[payoutStatus],
-                paper.by && `${paper.isDone ? done : open} ${paper.by}`,
-                formatDate(paper.at),
-              ]
-                .filter(Boolean)
-                .join("، ")}
+              {paper.kind === "payout" && payoutStatus && `${PAYOUT_STATUS_LABELS[payoutStatus]}، `}
+              {paper.by && (
+                <>
+                  {paper.isDone ? done : open} <Person paper={paper} />،{" "}
+                </>
+              )}
+              {formatDate(paper.at)}
             </span>
           </li>
         );
@@ -54,6 +54,15 @@ export function MoneyPapers({ shipment }: { shipment: Shipment }) {
     </ul>
   );
 }
+
+const Person = ({ paper: { by, byId } }: { paper: Paper }) =>
+  byId ? (
+    <Link href={`/users/${byId}`} className={textLink}>
+      {by}
+    </Link>
+  ) : (
+    by
+  );
 
 function hrefOf({ kind, id }: Paper, { carrier, money }: Shipment): string {
   switch (kind) {

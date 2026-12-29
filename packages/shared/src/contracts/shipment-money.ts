@@ -28,6 +28,8 @@ export const shipmentMoneySchema = z.object({
       id,
       /** من عدّه أو أرسله أو سلّمه */
       by: z.string().nullable(),
+      /** لمن يحق له أن يفتح ملفه */
+      byId: z.uuid().nullable(),
       at: z.string(),
       /** false: بدأ ولم ينته */
       isDone: z.boolean(),

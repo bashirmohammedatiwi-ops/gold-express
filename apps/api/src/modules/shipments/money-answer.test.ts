@@ -1,5 +1,5 @@
 /** جواب «أين مالها؟» في صفحة الشحنة: المكان، وعلى من الدور، والمستندات التي يفتحها من يقرأ */
-import { moneyTurn, type Payout, type Shipment } from "@dahab/shared";
+import { moneyTurn, type Payout, type Shipment, type UserList } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { countCash, deliverBy, resetMoney } from "../../../test/money.ts";
@@ -109,6 +109,22 @@ test("كل واحد يفتح ما يحق له وحده، والرابط الذي
   expect((await w.call(w.cookies.mosulManager, "GET", `/api/shipments/${number}`)).statusCode).toBe(
     404,
   );
+});
+
+test("من عدّه رابط لمن يفتح ملفه، واسم فقط لغيره", async () => {
+  const number = await deliver();
+  await count();
+  const counter = async (cookie: string) => (await read(number, cookie)).money.papers[0];
+  const seen = await counter(w.cookies.admin);
+  expect(seen?.byId).toEqual(expect.any(String));
+  const file = await w.must<UserList>(w.cookies.admin, "GET", `/api/users?id=${seen?.byId}`);
+  expect(file.items).toMatchObject([{ fullName: seen?.by }]);
+  expect(await counter(store)).toMatchObject({ by: seen?.by, byId: null });
+  // مدير الفرع الآخر يرى الشحنة لأنها من فرعه، ومن عدّ نقدها ليس من موظفيه
+  const najafManager = await w.signIn(
+    await w.addPerson("branch_manager", "branch", { branchId: w.najaf.id }),
+  );
+  expect(await counter(najafManager)).toMatchObject({ by: seen?.by, byId: null });
 });
 
 test("من يعدّ النقد يعرف مكانه ولا يعرف مبلغه", async () => {
