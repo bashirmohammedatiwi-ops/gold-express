@@ -23,6 +23,7 @@ test("الإعداد الحقيقي بلا حسابات خارجية يعمل، 
 
 test("ما يكشف بيانات الناس يوقف السيرفر الحقيقي قبل أن يبدأ", () => {
   expect(load({ MESSAGES: "print" })).toThrow(/print/);
+  expect(load({ PUSH: "print" })).toThrow(/PUSH=print/);
   expect(load({ WEBHOOKS_LOCAL: "true" })).toThrow(/WEBHOOKS_LOCAL/);
   expect(load({ ASSISTANT: "rehearsal" })).toThrow(/rehearsal/);
   expect(load({ ...BUCKET, BUCKET_URL: "http://s3.example/dahab" })).toThrow(/https/);

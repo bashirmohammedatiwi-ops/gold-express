@@ -278,7 +278,7 @@ async function view(tx: Tx, merchantId: number): Promise<OwnOpening | null> {
       .where(eq(branches.id, opening.branchId)),
   );
   const [corrected] = await tx
-    .select({ sum: sql<number>`coalesce(sum(${merchantDues.amount}), 0)::int` })
+    .select({ sum: sql<number>`coalesce(sum(${merchantDues.amount}), 0)`.mapWith(Number) })
     .from(merchantDues)
     .where(
       and(

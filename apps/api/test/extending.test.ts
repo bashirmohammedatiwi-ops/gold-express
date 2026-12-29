@@ -98,6 +98,25 @@ describe("الأدوار بيانات تُضاف من الشاشة", () => {
     expect(await status(najaf, "POST", "/api/roles", { ...stockKeeper, label: "آخر" })).toBe(403);
   });
 
+  test("صلاحية أوسع من نطاقه: تمنعه القاعدة بجواب مفهوم، لا بعطل", async () => {
+    const res = await create({
+      label: "مسعّر فرع",
+      permissions: ["dashboard.use", "prices.read", "prices.write"],
+      requiresMfa: true,
+    });
+    const { key } = res.json() as Role;
+    const cookie = await w.signIn(await w.addPerson(key, "branch", { branchId: w.najaf.id }));
+    const place = { priceListId: null, originBranchId: null, governorate: "basra", isCenter: true };
+    for (const [path, body] of [
+      ["/api/prices", { ...place, fee: 1000, effectiveFrom: null }],
+      ["/api/prices/preview", { ...place, fee: 1000 }],
+    ] as const) {
+      const refused = await w.call(cookie, "POST", path, body);
+      expect(refused.statusCode, path).toBe(403);
+      expect(refused.json().code, path).toBe("guarded");
+    }
+  });
+
   test("النطاق المستعمل لا يُحذف من الدور", async () => {
     const res = await w.call(admin, "PUT", "/api/roles/branch_manager", {
       ...stockKeeper,

@@ -5,7 +5,7 @@ import { PICKUP_PART_CODES, PICKUP_STATUS_CODES } from "../handovers.ts";
 import { OWN_PROBLEM_KINDS, OWN_PROBLEMS, type OwnProblemKind } from "../merchant-help.ts";
 import { DUE_KINDS } from "../money.ts";
 import { TICKET_STATUS_CODES } from "../tickets.ts";
-import { id, idText, optionalText } from "./fields.ts";
+import { id, idText, optionalText, writtenText } from "./fields.ts";
 import type { OwnCompensationState } from "./merchant-help.ts";
 import { PAYOUT_STATUSES } from "./payouts.ts";
 import { photoIds } from "./photos.ts";
@@ -63,7 +63,7 @@ export const apiCaseBody = z.object({
   text: optionalText(1000).default(null),
   photo_ids: photoIds.default([]),
 });
-export const apiCaseQuery = apiPageQuery.extend({ number: z.string().max(20).optional() });
+export const apiCaseQuery = apiPageQuery.extend({ number: writtenText().max(20).optional() });
 export const apiPhotoSchema = z.object({ id });
 
 /** كلمات الحدث compensation.decided نفسها، ومعها ما لا يصل به حدث */

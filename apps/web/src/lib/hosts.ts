@@ -19,7 +19,7 @@ export function pathFor(
 ): string {
   const portal = PORTALS.find((name) => {
     const origin = origins[name];
-    return origin && new URL(origin).host === host;
+    return origin && new URL(origin).host === host?.toLowerCase();
   });
   if (portal) return pathname === "/" ? PLACES[portal] : `${PLACES[portal]}${pathname}`;
   return PORTALS.some((name) => isAt(pathname, PLACES[name])) ? NOWHERE : pathname;

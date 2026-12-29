@@ -105,6 +105,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (parsed.data.NODE_ENV === "production" && parsed.data.MESSAGES === "print") {
     throw new Error("MESSAGES=print writes sign-in codes to the log. Never use it in production");
   }
+  if (parsed.data.NODE_ENV === "production" && parsed.data.PUSH === "print") {
+    throw new Error("PUSH=print writes customer names and amounts to the log. Use fcm or off");
+  }
   if (parsed.data.MESSAGES === "otpiq" && !parsed.data.MESSAGES_KEY) {
     throw new Error("MESSAGES=otpiq needs MESSAGES_KEY");
   }

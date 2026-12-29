@@ -27,6 +27,7 @@ import {
   phoneSchema,
   searchText,
   text,
+  writtenText,
 } from "./fields.ts";
 import { parcelPlaceSchema, siblingSchema } from "./order-parcels.ts";
 import { parcelPhotoIds, photoSentQuery } from "./photos.ts";
@@ -346,7 +347,7 @@ export const shipmentListQuery = z.object({
   /** عند التاجر أو مع من يستلم منه */
   notStored: z.stringbool().optional(),
   /** رقم شحنة: كل ما لزبونها من متجرها نفسه في محافظتها، بلا ما أُلغي ولا ما رجع جزءاً */
-  sameAs: z.string().trim().toUpperCase().max(30).optional(),
+  sameAs: writtenText().toUpperCase().max(30).optional(),
   cursor: z.coerce.number().int().positive().optional(),
 });
 /** ما يضيّق القائمة، بلا الصفحة */

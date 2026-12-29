@@ -1,5 +1,6 @@
 /** هاتف جديد لمندوب: يوافق عليه مديره وهو أمامه، ما دامت الرسائل مغلقة */
 import { z } from "zod";
+import { idText } from "./fields.ts";
 
 /** ما يراه المندوب في هاتفه وهو ينتظر */
 export const ownDeviceSchema = z.object({
@@ -23,7 +24,7 @@ export const deviceRequestSchema = z.object({
 export type DeviceRequest = z.infer<typeof deviceRequestSchema>;
 
 export const deviceRequestsQuery = z.object({
-  branchId: z.coerce.number().int().positive().optional(),
+  branchId: idText.optional(),
   courierId: z.uuid().optional(),
 });
 export const deviceDecisionBody = z.object({ approve: z.boolean() });

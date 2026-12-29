@@ -866,3 +866,21 @@ test("لحظة منتصف الليل تُكتب بيوم بغداد وساعته
   const [first] = await readXlsx(file);
   expect(first?.data[1]?.[0]).toEqual(new Date("2026-12-25T00:30:00.000Z"));
 });
+
+test("اسم طويل أو مكرر أو فيه علامة لا يقبلها Excel لا يمنع الملف", async () => {
+  const long = `عند ${"محمد عبد الحسين الموسوي ".repeat(4)}`.trim();
+  const titles = [long, long, "متجر [النور]: الفرع/2", "عن الملف", "'"];
+  const file = await toXlsx({
+    title: "x",
+    about: [],
+    sheets: titles.map((title) =>
+      sheet(title, [{ label: "الاسم", kind: "text", value: (name: string) => name }], [title]),
+    ),
+  });
+  const read = await readXlsx(file);
+  const names = read.map((one) => one.sheet);
+  expect(new Set(names).size).toBe(titles.length + 1);
+  expect(names.every((name) => name.length <= 31)).toBe(true);
+  // الاسم كاملاً داخل الورقة
+  expect(read.slice(0, 5).map(({ data }) => data[1]?.[0])).toEqual(titles);
+});

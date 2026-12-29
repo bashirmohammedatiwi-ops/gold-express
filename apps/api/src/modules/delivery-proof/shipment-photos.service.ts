@@ -136,7 +136,8 @@ function placeFor(
       .from(shipments)
       .where(eq(shipments.number, number))
       .for("no key update");
-    if (!shipment) throw notFound("الشحنة");
+    // الجواب نفسه لرقم لا وجود له، فلا يُعرف منه ما في الفروع الأخرى
+    if (!shipment) throw notHis();
     const same = await tx
       .select({ of: shipmentPhotos.id, shipmentId: shipmentPhotos.shipmentId, photo: photos })
       .from(photos)
@@ -152,10 +153,11 @@ function placeFor(
       .from(shipmentPhotos)
       .where(and(inArray(shipmentPhotos.id, [id]), eq(shipmentPhotos.shipmentId, shipment.id)));
     if ((awaited?.courierId ?? shipment.courierId) !== courier.id) {
-      throw new AppError(409, "not_holder", "لم تكن هذه الشحنة معك");
+      throw notHis();
     }
     return { shipment, known: undefined };
   });
 }
 
+const notHis = () => new AppError(409, "not_holder", "لم تكن هذه الشحنة معك");
 const photoUsed = () => new AppError(409, "photo_used", "هذه الصورة لشحنة أخرى. صوّر هذه الشحنة");

@@ -19,22 +19,14 @@ import type { FileStore } from "../lib/file-store.ts";
 import { isModuleOnAt, isModuleOnFor } from "../lib/switches.ts";
 import type { SessionsService } from "../modules/auth/sessions.service.ts";
 import { actorOf } from "./guards.ts";
-import { hideTokens } from "./hide-tokens.ts";
+import { LOGGING } from "./logging.ts";
 import { memberOf } from "./member-guard.ts";
 
 export function createServer(config: Config) {
   const app = Fastify({
     trustProxy: config.TRUST_PROXY || false,
     bodyLimit: 256 * 1024,
-    logger:
-      config.NODE_ENV === "test"
-        ? false
-        : {
-            redact: ["req.headers.cookie", "req.headers.authorization"],
-            serializers: {
-              req: ({ method, url, ip }) => ({ method, url: hideTokens(url), remoteAddress: ip }),
-            },
-          },
+    logger: config.NODE_ENV === "test" ? false : LOGGING,
   }).withTypeProvider<ZodTypeProvider>();
   // ملف جدول كما هو. الحد العام صغير، ومسار الرفع وحده يقبل حجمه
   app.addContentTypeParser(

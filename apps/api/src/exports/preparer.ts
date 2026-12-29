@@ -6,6 +6,7 @@ import { EXPORT_LIMITS } from "@dahab/shared";
 import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { exportFiles } from "../db/schema/index.ts";
+import { safeError } from "../http/logging.ts";
 import { loadActor } from "../lib/accounts.ts";
 import type { Actor } from "../lib/actor.ts";
 import { AppError } from "../lib/errors.ts";
@@ -108,7 +109,7 @@ export class Preparer {
       const { bytes, extension } = await this.#renderer.render(document, row.format);
       await this.#finish(row, bytes, `${fileName}.${extension}`);
     } catch (error) {
-      if (!(error instanceof AppError)) console.error("export failed", row.id, error);
+      if (!(error instanceof AppError)) console.error("export failed", row.id, safeError(error));
       const answer = error instanceof AppError ? error.message : UNKNOWN;
       await this.#save(row, { state: "failed", answer });
     }

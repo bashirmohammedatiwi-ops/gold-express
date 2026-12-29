@@ -1,23 +1,22 @@
 /**
- * يطرق كل مسار في السيرفر كما يطرقه غريب، ومن لا يملك صلاحيته، ومن يعمل في مكان آخر، ومن يريد
- * إسقاطه. يبني شركة تجريبية على قاعدة وحدها، فلا يمس غيرها. يفشل إذا وجد باباً مفتوحاً.
+ * يطرق كل مسار في السيرفر كما يطرقه غريب، ومن لا يملك صلاحيته، ومن يعمل في مكان آخر، ومن
+ * توقف، ومن يريد إسقاطه. يبني شركة تجريبية على قاعدة وحدها، فلا يمس غيرها. يفشل إذا وجد باباً مفتوحاً.
  */
-import { app, owner } from "./company.ts";
-import {
-  everyRole,
-  hostile,
-  lists,
-  outsiders,
-  type Result,
-  strangers,
-  withoutPermission,
-} from "./probes.ts";
+import { app, messaging, owner } from "./company.ts";
+import { counting } from "./counting.ts";
+import { everyRole, hostile, strangers, withoutPermission } from "./probes.ts";
+import type { Result } from "./requests.ts";
+import { existence, gone, lists, outsiders, writes } from "./scope.ts";
 
 const PROBES: Record<string, () => Promise<Result>> = {
   "بلا دخول أو من باب آخر": strangers,
   "بلا صلاحية": withoutPermission,
+  "كان هنا ثم توقف": gone,
   "قوائم من مكان آخر": lists,
   "رقم ليس له": outsiders,
+  "يكتب في فرع غيره": writes,
+  "هل هو موجود": existence,
+  "المبلغ قبل عدّه": counting,
   "كل دور بما يملك": everyRole,
   "طلب مؤذٍ": hostile,
 };
@@ -33,6 +32,6 @@ for (const [name, probe] of Object.entries(PROBES)) {
   for (const one of unclear) console.log(`  ? ${one}`);
   if (findings.length > 0) isClean = false;
 }
-await app.close();
+await Promise.all([app.close(), messaging.close()]);
 await owner.end();
 process.exit(isClean ? 0 : 1);

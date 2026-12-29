@@ -94,6 +94,7 @@ test("الخطأ برمزه واسم حقله", async () => {
   expect(await codeOf("/counts?created_from=2026-01-01&created_to=2026-04-04")).toEqual([
     ...[422, "period_too_long", "created_from"],
   ]);
+  expect(await codeOf("/counts?created_to=2026-13-40")).toEqual([422, "invalid", "created_to"]);
   expect((await counts("?created_from=2026-01-01&created_to=2026-04-03", trial)).total).toBe(0);
 });
 
