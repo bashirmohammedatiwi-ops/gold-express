@@ -38,6 +38,7 @@ import {
   useMe,
   waitingCommissionsQuery,
 } from "@/lib/queries";
+import { type Health, track } from "./decision-health";
 import { useMoneyDecisions } from "./money-decisions";
 import { type Line, useWaiting } from "./use-waiting";
 
@@ -59,15 +60,16 @@ export interface Decision {
 
 /** ما ينتظر فعلاً من صاحب الشاشة، الأثقل أولاً. كل سطر يفتح مكان الحل */
 export function useDecisions(
+  health: Health,
   data: Overview,
   { branchId, regionId }: { branchId: string; regionId: string },
 ): Decision[] {
   const me = useMe();
   return [
     ...(can(me, "branches.read") ? aboutClosing(data, regionId) : []),
-    ...useMoneyDecisions(branchId, !regionId || !!branchId),
+    ...useMoneyDecisions(health, branchId, !regionId || !!branchId),
     ...(can(me, "shipments.read") ? aboutShipments(data, branchId, regionId) : []),
-    ...usePeopleDecisions(data, branchId, regionId),
+    ...usePeopleDecisions(health, data, branchId, regionId),
   ].filter(({ href }) => !closedTo(me, href.split("?")[0] ?? href));
 }
 
@@ -104,6 +106,7 @@ function aboutClosing({ unclosed }: Overview, regionId: string): Decision[] {
 
 /** الأسعار والفريق، وهي نفسها في الرئيسية وفي يوم الفرع */
 export function usePeopleDecisions(
+  health: Health,
   data: Overview,
   branchId: string | number,
   regionId = "",
@@ -118,11 +121,30 @@ export function usePeopleDecisions(
     full && can(me, "merchants.write") && can(me, "merchants.read") && me.scope === "company";
   const partners = full && can(me, "partners.write") && me.scope === "company";
   const messages = full && can(me, "messages.manage");
-  const agreements = useQuery({ ...agreementCountsQuery, enabled: prices }).data;
-  const downloads = useWaiting(exportRequestsQuery, full && can(me, "exports.approve"), () => true);
-  const calls = useQuery({ ...merchantApprovalsQuery, enabled: merchants }).data;
-  const commissions = useQuery({ ...waitingCommissionsQuery, enabled: partners }).data;
-  const announcements = useQuery({ ...waitingAnnouncementsQuery, enabled: messages }).data;
+  const agreementsResult = useQuery({ ...agreementCountsQuery, enabled: prices });
+  track(health, "الأسعار", prices, agreementsResult);
+  const agreements =
+    agreementsResult.isError || agreementsResult.isPaused ? undefined : agreementsResult.data;
+  const downloads = useWaiting(
+    health,
+    { label: "طلبات التنزيل", href: "/files" },
+    exportRequestsQuery,
+    full && can(me, "exports.approve"),
+    () => true,
+  );
+  const callsResult = useQuery({ ...merchantApprovalsQuery, enabled: merchants });
+  track(health, "التجار", merchants, callsResult);
+  const calls = callsResult.isError || callsResult.isPaused ? undefined : callsResult.data;
+  const commissionsResult = useQuery({ ...waitingCommissionsQuery, enabled: partners });
+  track(health, "العمولات", partners, commissionsResult);
+  const commissions =
+    commissionsResult.isError || commissionsResult.isPaused ? undefined : commissionsResult.data;
+  const announcementsResult = useQuery({ ...waitingAnnouncementsQuery, enabled: messages });
+  track(health, "الإعلانات", messages, announcementsResult);
+  const announcements =
+    announcementsResult.isError || announcementsResult.isPaused
+      ? undefined
+      : announcementsResult.data;
   return [
     ...(merchants && calls ? aboutCalls(calls) : []),
     ...aboutCommissions(partners ? (commissions?.filter(({ isMine }) => !isMine) ?? []) : []),
@@ -346,7 +368,10 @@ function aboutTeam(
       icon: ShieldAlert,
       tone: "brand",
       title: `حسابات إدارية أو مالية بلا تحقق بخطوتين: ${formatNumber(team.withoutMfa)}`,
-      detail: "النظام يطلبه منهم عند أول دخول",
+      detail:
+        regionId && !branchId
+          ? "العدد للإقليم المختار. افتح الحسابات وحدّد فرعاً للمراجعة."
+          : "النظام يطلبه منهم عند أول دخول",
       action: "الحسابات",
       href: `/users?status=active&pending=mfa${inBranch}`,
     });
@@ -357,7 +382,10 @@ function aboutTeam(
       icon: UserRoundX,
       tone: "brand",
       title: `حسابات لم تدخل بعد: ${formatNumber(team.neverSignedIn)}`,
-      detail: "تأكد أن أصحابها استلموا كلمة السر المؤقتة",
+      detail:
+        regionId && !branchId
+          ? "العدد للإقليم المختار. قائمة الحسابات تشمل نطاقك الكامل."
+          : "تأكد أن أصحابها استلموا كلمة السر المؤقتة",
       action: "الحسابات",
       href: `/users?status=active&pending=first_login${inBranch}`,
     });

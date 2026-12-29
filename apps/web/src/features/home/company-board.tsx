@@ -23,6 +23,13 @@ import { formatDay, formatNumber, isoDate } from "@/lib/format";
 import { branchesQuery, overviewQuery, regionsQuery, useMe } from "@/lib/queries";
 import { CashPanel } from "./cash-panel";
 import { DayTable } from "./day-table";
+import {
+  DecisionHealth,
+  incomplete,
+  lostConnection,
+  newHealth,
+  OfflineDecisions,
+} from "./decision-health";
 import { DecisionWork } from "./decision-work";
 import { useDecisions } from "./decisions";
 import { HomeShortcuts } from "./home-shortcuts";
@@ -130,14 +137,15 @@ export function CompanyBoard() {
       Number.isFinite(date.getTime()) &&
       date.toISOString().slice(0, 10) === filters.day);
   const query = useQuery({ ...overviewQuery(filters), enabled: validDay });
-  const data = validDay ? query.data : undefined;
+  const offline = validDay && lostConnection(query.error);
+  const data = validDay && (!query.isError || offline) ? query.data : undefined;
   const hasPlace = !!(filters.branchId || filters.regionId);
   const dateLabel = validDay ? formatDay(date) : "اختر تاريخاً صالحاً";
   return (
     <Page
       title={`أهلاً ${me.fullName.split(" ")[0]}`}
       description={dateLabel}
-      {...(data && { download: { name: "overview", filters } })}
+      {...(data && !offline && { download: { name: "overview", filters } })}
       actions={
         <FiltersButton
           title="أرقام أي مكان وأي يوم؟"
@@ -199,11 +207,18 @@ export function CompanyBoard() {
               </ButtonLink>
             </div>
           )}
-          <Board data={data} filters={filters} isToday={isToday} />
+          {offline ? (
+            <>
+              <OfflineDecisions />
+              <DayTable data={data} isToday={isToday} />
+            </>
+          ) : (
+            <Board data={data} filters={filters} isToday={isToday} />
+          )}
         </>
       ) : (
         <Panel>
-          <ListState query={query} empty={false} emptyText="" />
+          <ListState query={{ ...query, data: undefined }} empty={false} emptyText="" />
         </Panel>
       )}
     </Page>
@@ -254,7 +269,8 @@ function Board({
 }
 
 function Decisions({ data, filters }: { data: Overview; filters: HomeFilters }) {
-  const decisions = useDecisions(data, filters);
+  const health = newHealth();
+  const decisions = useDecisions(health, data, filters);
   return (
     <Panel>
       <PanelTitle
@@ -266,7 +282,8 @@ function Decisions({ data, filters }: { data: Overview; filters: HomeFilters }) 
       >
         تحتاج قرارك
       </PanelTitle>
-      <DecisionWork items={decisions} />
+      <DecisionHealth health={health} />
+      {(decisions.length > 0 || !incomplete(health)) && <DecisionWork items={decisions} />}
     </Panel>
   );
 }

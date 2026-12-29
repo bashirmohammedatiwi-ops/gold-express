@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ButtonLink, Dot, IconTile, More, Row, Rows } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { DecisionFocus } from "./decision-focus";
+import { DecisionHealth, type Health, incomplete } from "./decision-health";
 import type { Decision } from "./decisions";
 import { HomeShortcuts } from "./home-shortcuts";
 
@@ -16,14 +17,24 @@ export const byWeight = (items: Decision[]): Decision[] =>
   items.toSorted((a, b) => WEIGHTS[a.tone] - WEIGHTS[b.tone]);
 
 /** ما ينتظر قراره: ثلاثة، وبقيتها مطوية وعددها مكتوب */
-export function DecisionList({ items }: { items: Decision[] }) {
-  if (usePathname() !== "/") return <CompactDecisions items={items} />;
+export function DecisionList({ items, health }: { items: Decision[]; health: Health }) {
+  const show = items.length > 0 || !incomplete(health);
+  if (usePathname() !== "/")
+    return (
+      <>
+        <DecisionHealth health={health} />
+        {show && <CompactDecisions items={items} />}
+      </>
+    );
   return (
     <>
       <HomeShortcuts branchOnly />
-      <DecisionFocus items={items}>
-        {(visible) => <CompactDecisions items={visible} />}
-      </DecisionFocus>
+      <DecisionHealth health={health} />
+      {show && (
+        <DecisionFocus items={items}>
+          {(visible) => <CompactDecisions items={visible} />}
+        </DecisionFocus>
+      )}
     </>
   );
 }

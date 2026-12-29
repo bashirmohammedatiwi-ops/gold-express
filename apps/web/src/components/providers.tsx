@@ -13,7 +13,22 @@ export function Providers({ children }: { children: ReactNode }) {
       }
     };
     const made = new QueryClient({
-      queryCache: new QueryCache({ onError: askWork }),
+      queryCache: new QueryCache({
+        onError(error, query) {
+          askWork(error);
+          // رفض قراءة هذا النطاق يلغي آخر نسخة حتى لا تستعاد إذا انقطع الاتصال بعد الرفض.
+          if (
+            query.queryKey[0] === "overview" &&
+            error instanceof RequestError &&
+            (error.status === 401 ||
+              error.status === 403 ||
+              error.status === 404 ||
+              error.code === "work_changed")
+          ) {
+            query.setState({ data: undefined, dataUpdatedAt: 0 });
+          }
+        },
+      }),
       mutationCache: new MutationCache({ onError: askWork }),
       defaultOptions: {
         queries: {

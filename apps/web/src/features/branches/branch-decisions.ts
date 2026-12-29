@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import type { TileTone } from "@/components/ui";
 import { dayName, defaultDay } from "@/features/dispatch/dispatch-day";
+import { type Health, track } from "@/features/home/decision-health";
 import { type Decision, usePeopleDecisions } from "@/features/home/decisions";
 import { useMoneyDecisions } from "@/features/home/money-decisions";
 import { formatNumber, isoDate, namedDay } from "@/lib/format";
@@ -219,23 +220,45 @@ function toDecision({ kind, count, first, idleHours }: BranchAlert, branchId: nu
 }
 
 /** ما ينتظر قراراً في الفرع: عمل اليوم أولاً، ثم توزيع القادم، ثم الأسعار والفريق */
-export function useBranchDecisions(data: Overview, branchId: number): Decision[] {
+export function useBranchDecisions(health: Health, data: Overview, branchId: number): Decision[] {
   const me = useMe();
+  const inScope = me.scope !== "branch" || me.branchId === branchId;
   const mayAlert =
-    can(me, "branches.read") ||
-    can(me, "shipments.store") ||
-    can(me, "couriers.witness") ||
-    can(me, "couriers.supervise");
-  const alerts = useQuery({ ...branchAlertsQuery(branchId), enabled: mayAlert }).data ?? [];
-  const mayPlan = can(me, "couriers.supervise") && can(me, "branches.read");
-  const calendar = useQuery({ ...workRulesQuery(branchId), enabled: mayPlan }).data;
+    inScope &&
+    (can(me, "branches.read") ||
+      can(me, "shipments.store") ||
+      can(me, "couriers.witness") ||
+      can(me, "couriers.supervise"));
+  const alertQuery = useQuery({ ...branchAlertsQuery(branchId), enabled: mayAlert });
+  track(health, "تنبيهات الفرع", mayAlert, alertQuery);
+  const alerts =
+    mayAlert && alertQuery.isSuccess && !alertQuery.isPaused && !alertQuery.isPlaceholderData
+      ? alertQuery.data
+      : [];
+  const mayPlan = inScope && can(me, "couriers.supervise") && can(me, "branches.read");
+  const calendarQuery = useQuery({ ...workRulesQuery(branchId), enabled: mayPlan });
+  track(health, "تقويم التوزيع", mayPlan, calendarQuery);
+  const calendar =
+    mayPlan &&
+    calendarQuery.isSuccess &&
+    !calendarQuery.isPaused &&
+    !calendarQuery.isPlaceholderData
+      ? calendarQuery.data
+      : undefined;
   const day = calendar ? defaultDay(calendar) : isoDate();
-  const plan = useQuery({
+  const shouldFetchPlan = calendar !== undefined;
+  const planQuery = useQuery({
     ...dispatchQuery(branchId, day),
-    enabled: calendar !== undefined && mayPlan,
-  }).data;
-  const money = useMoneyDecisions(branchId);
-  const people = usePeopleDecisions(data, branchId);
+    enabled: shouldFetchPlan,
+  });
+  track(health, "خطة التوزيع", shouldFetchPlan, planQuery);
+  const plan =
+    shouldFetchPlan && planQuery.isSuccess && !planQuery.isPaused && !planQuery.isPlaceholderData
+      ? planQuery.data
+      : undefined;
+  const money = useMoneyDecisions(health, branchId, inScope);
+  const people = usePeopleDecisions(health, data, branchId);
+  if (!inScope) return [];
   const unplanned: Decision[] =
     mayPlan && plan && plan.unplanned > 0
       ? [
@@ -255,7 +278,7 @@ export function useBranchDecisions(data: Overview, branchId: number): Decision[]
         ]
       : [];
   return [
-    ...(mayAlert ? alerts : [])
+    ...alerts
       // للمدير سطر واحد بما يستطيع أن يقرره منها
       .filter(({ kind }) => kind !== "cash_cases" || !money.some(({ key }) => key === "cases"))
       .filter(({ kind }) => kind !== "new_devices" || can(me, "users.write"))
@@ -265,7 +288,12 @@ export function useBranchDecisions(data: Overview, branchId: number): Decision[]
     ...people,
   ].filter(({ href }) => {
     const path = href.split("?")[0] ?? href;
-    if (path.startsWith("/shipments/") && !can(me, "shipments.read")) return false;
+    if (
+      (path.startsWith("/shipments/") || path.startsWith("/trips/")) &&
+      !can(me, "shipments.read")
+    )
+      return false;
+    if (path.startsWith("/merchants/") && !can(me, "merchants.read")) return false;
     return !closedTo(me, path);
   });
 }

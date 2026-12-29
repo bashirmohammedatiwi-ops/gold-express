@@ -4,7 +4,7 @@ import { type BranchFilter, shipmentHolder } from "@dahab/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
-import { ButtonLink, Lines, Pick, Picks, textLink } from "@/components/ui";
+import { ButtonLink, Lines, ListState, Pick, Picks, textLink } from "@/components/ui";
 import { branchBoardQuery, shipmentsQuery } from "@/lib/queries";
 import { useIsWide } from "@/lib/use-is-wide";
 import { DecisionFocus } from "./decision-focus";
@@ -82,7 +82,10 @@ interface Props {
 }
 
 function FirstShipments({ filters }: { filters: Record<string, string> }) {
-  const items = useInfiniteQuery(shipmentsQuery(filters)).data?.pages[0]?.items ?? [];
+  const query = useInfiniteQuery({ ...shipmentsQuery(filters), placeholderData: undefined });
+  if (query.isError || query.isPending)
+    return <ListState query={{ ...query, data: undefined }} empty={false} emptyText="" />;
+  const items = query.data.pages[0]?.items ?? [];
   return (
     items.length > 0 && (
       <Lines
@@ -98,7 +101,13 @@ function FirstShipments({ filters }: { filters: Record<string, string> }) {
 }
 
 function FirstBranches({ show, regionId }: { show: BranchFilter; regionId: string }) {
-  const board = useQuery(branchBoardQuery({ show, regionId, page: 1, size: FIRST_BRANCHES })).data;
+  const query = useQuery({
+    ...branchBoardQuery({ show, regionId, page: 1, size: FIRST_BRANCHES }),
+    placeholderData: undefined,
+  });
+  if (query.isError || query.isPending)
+    return <ListState query={{ ...query, data: undefined }} empty={false} emptyText="" />;
+  const board = query.data;
   return (
     board && (
       <Lines

@@ -21,6 +21,7 @@ import {
   payoutsQuery,
   transfersQuery,
 } from "@/lib/money-queries";
+import { closedTo } from "@/lib/nav";
 import { useMe } from "@/lib/queries";
 import {
   caseCountsQuery,
@@ -30,6 +31,7 @@ import {
   compensationsQuery,
   type Filters,
 } from "@/lib/work-queries";
+import { type Health, track } from "./decision-health";
 import type { Decision } from "./decisions";
 import { type Line, useWaiting, type Waiting } from "./use-waiting";
 
@@ -146,9 +148,13 @@ const LOOKS = {
 type Subject = keyof typeof LOOKS;
 
 /** ما ينتظر قرار هذا المستخدم في المال */
-export function useMoneyDecisions(branchId: string | number, enabled = true): Decision[] {
+export function useMoneyDecisions(
+  health: Health,
+  branchId: string | number,
+  enabled = true,
+): Decision[] {
   const at = branchId === "" ? "" : `&branchId=${branchId}`;
-  const waiting = useAllWaiting(branchId, enabled);
+  const waiting = useAllWaiting(health, branchId, enabled);
   return (Object.keys(LOOKS) as Subject[]).flatMap((key) => {
     const { href, title, ...look } = LOOKS[key];
     const found = waiting[key];
@@ -172,15 +178,22 @@ const priced = (name: string, amount: number | null): Line => [
 ];
 
 function useAllWaiting(
+  health: Health,
   branchId: string | number,
   enabled: boolean,
 ): Record<Subject, Waiting | null> {
   const me = useMe();
+  const source = (key: Subject) => {
+    const href = LOOKS[key].href(branchId === "" ? "" : `&branchId=${branchId}`);
+    return { label: LOOKS[key].title, href, closed: !!closedTo(me, href.split("?")[0] ?? href) };
+  };
   const inBranch: Filters = branchId === "" ? {} : { branchId };
   const isWhole = enabled && branchId === "" && me.scope === "company";
   const decidesEarly = isWhole && can(me, "early_pay.decide");
   const decidesGoods = enabled && me.scope === "company" && can(me, "compensations.approve");
-  const nights = useQuery({ ...ledgerChecksQuery, enabled: isWhole && can(me, "money.read") });
+  const maySeeLedger = isWhole && can(me, "money.read");
+  const nights = useQuery({ ...ledgerChecksQuery, enabled: maySeeLedger });
+  track(health, "الفحص الليلي", maySeeLedger, nights);
   const maySeeCases = enabled && can(me, "cases.work") && can(me, "shipments.read");
   const counts = useQuery({
     ...caseCountsQuery(
@@ -188,42 +201,60 @@ function useAllWaiting(
     ),
     enabled: maySeeCases,
   });
-  const caseCount = maySeeCases ? counts.data?.views.mine : undefined;
+  track(health, LOOKS.cases.title, maySeeCases, counts);
+  const caseCount =
+    maySeeCases && counts.isSuccess && !counts.isPaused ? counts.data?.views.mine : undefined;
   const mine = useWaiting(
+    health,
+    source("cases"),
     casesQuery({ ...inBranch, view: "mine" }),
     Boolean(caseCount),
     () => true,
     (item) => [CASE_KIND_LABELS[item.kind], item.branchName ?? "الإدارة العامة"],
+    true,
   );
   return {
-    ledger: isWhole && can(me, "money.read") ? counted(nights.data?.[0]?.failures) : null,
+    ledger:
+      maySeeLedger && nights.isSuccess && !nights.isPaused
+        ? counted(nights.data?.[0]?.failures)
+        : null,
     payouts: useWaiting(
+      health,
+      source("payouts"),
       payoutsQuery({ ...inBranch, view: "approve" }),
       enabled && (can(me, "payouts.approve") || can(me, "payouts.approve_large")),
       ({ actions }) => actions.includes("approve"),
       ({ merchantName, amount }) => priced(merchantName, amount),
     ),
     // العدد من السيرفر كاملاً، والقائمة لأول ثلاث منها
-    cases: mine && { ...mine, count: counted(caseCount)?.count ?? mine.count },
+    cases: caseCount ? { count: formatNumber(caseCount), first: mine?.first ?? [] } : null,
     compensations: useWaiting(
+      health,
+      source("compensations"),
       compensationsQuery({ ...inBranch, view: "waiting" }),
       enabled && can(me, "compensations.approve"),
       ({ steps }) => steps.includes("approve"),
       ({ merchantName, amount }) => priced(merchantName, amount),
     ),
     goods: useWaiting(
+      health,
+      source("goods"),
       companyGoodsQuery({ ...inBranch, view: "deciding" }),
       decidesGoods,
       ({ steps }) => steps.includes("approve"),
       ({ merchantName, cost }) => priced(merchantName, cost),
     ),
     idleGoods: useWaiting(
+      health,
+      source("idleGoods"),
       companyGoodsQuery({ ...inBranch, view: "stored", late: "true" }),
       decidesGoods,
       () => true,
       ({ merchantName, storeName, branchName }) => [merchantName, storeName ?? branchName],
     ),
     charges: useWaiting(
+      health,
+      source("charges"),
       chargesQuery({ ...inBranch, view: "deciding" }),
       enabled && can(me, "differences.decide") && me.scope !== "branch",
       ({ steps }) => steps.includes("decide") || steps.includes("review"),
@@ -231,36 +262,48 @@ function useAllWaiting(
     ),
     // المدير يراها في التعويضات، ومن اقترحها يتصل بالتاجر
     answers: useWaiting(
+      health,
+      source("answers"),
       compensationsQuery({ ...inBranch, view: "answer" }),
       enabled && can(me, "compensations.propose") && !can(me, "compensations.approve"),
       ({ steps }) => steps.includes("accept"),
       ({ merchantName, amount }) => priced(merchantName, amount),
     ),
     transfers: useWaiting(
+      health,
+      source("transfers"),
       transfersQuery({ ...inBranch, open: "true" }),
       enabled && (can(me, "cash.approve") || can(me, "couriers.witness")),
       (transfer) => waitsFor(transfer) !== undefined,
       ({ branchName, senderName }) => [branchName, senderName ?? "بلا مرسل بعد"],
     ),
     expenses: useWaiting(
+      health,
+      source("expenses"),
       expensesQuery({ ...inBranch, status: "requested" }),
       enabled && can(me, "cash.approve"),
       hasActions,
       ({ preparedByName, amount }) => priced(preparedByName, amount),
     ),
     earlyPaused: useWaiting(
+      health,
+      source("earlyPaused"),
       earlyPaysQuery({ view: "paused" }),
       decidesEarly,
       hasActions,
       ownBranch,
     ),
     earlyRequested: useWaiting(
+      health,
+      source("earlyRequested"),
       earlyPaysQuery({ view: "requested" }),
       decidesEarly,
       hasActions,
       ownBranch,
     ),
     advances: useWaiting(
+      health,
+      source("advances"),
       advancesQuery({ view: "requested" }),
       isWhole && can(me, "advances.decide"),
       ({ actions }) => actions.includes("approve"),

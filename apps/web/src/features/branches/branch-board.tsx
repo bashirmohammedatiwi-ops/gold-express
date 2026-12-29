@@ -14,6 +14,7 @@ import { Pencil, Route } from "lucide-react";
 import { Page } from "@/components/page";
 import { ButtonLink, ListState, More, Notice, Panel, PanelTitle } from "@/components/ui";
 import { DayTable } from "@/features/home/day-table";
+import { lostConnection, newHealth, OfflineDecisions } from "@/features/home/decision-health";
 import { DecisionList } from "@/features/home/decision-list";
 import { WeekChart } from "@/features/home/week-chart";
 import { formatDay, formatNumber } from "@/lib/format";
@@ -31,8 +32,12 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
   const query = useQuery(overviewQuery({ branchId }));
   const mayBrowse = can(me, "branches.read");
   const list = useQuery({ ...branchesQuery, enabled: mayBrowse });
-  const branch = mayBrowse ? list.data?.find((b) => b.id === branchId) : undefined;
-  const { data } = query;
+  const branch =
+    mayBrowse && !list.isError && !query.isError
+      ? list.data?.find((b) => b.id === branchId)
+      : undefined;
+  const offline = lostConnection(query.error);
+  const data = query.isError && !offline ? undefined : query.data;
   const progress = data ? todayProgress(data.flow) : null;
   /** لم يبدأ: يومه أصفار، وما يهم هو ما ينقصه */
   const isWaiting = branch?.stage === "not_started" && branch.isActive;
@@ -42,9 +47,10 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
       title={branch ? `يوم ${branch.name}` : "يوم الفرع"}
       {...(home ? {} : { back: { href: "/branches", label: "رجوع إلى الفروع" } })}
       description={home ? formatDay(new Date()) : branch && describe(branch)}
-      download={{ name: "overview", filters: { branchId } }}
+      {...(data && !offline && { download: { name: "overview", filters: { branchId } } })}
       actions={
-        !home && (
+        !home &&
+        !query.isError && (
           <>
             {can(me, "branches.write") && branch && (
               <ButtonLink href={`/branches/${branchId}/edit`}>
@@ -78,16 +84,23 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
         )
       }
     >
-      {isWaiting ? (
+      {isWaiting && !query.isError ? (
         <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">
           <OpeningPanel branch={branch} />
           <StationList branchId={branchId} />
         </div>
       ) : data ? (
-        <BranchDay data={data} branchId={branchId} />
+        offline ? (
+          <>
+            <OfflineDecisions />
+            <DayTable data={data} title="اليوم" />
+          </>
+        ) : (
+          <BranchDay data={data} branchId={branchId} />
+        )
       ) : (
         <Panel>
-          <ListState query={query} empty={false} emptyText="" />
+          <ListState query={{ ...query, data: undefined }} empty={false} emptyText="" />
         </Panel>
       )}
     </Page>
@@ -107,7 +120,8 @@ const describe = (b: Branch) =>
 /** الآن: ثلاثة أمور على الأكثر. ثم اليوم: خطواته وأرقامه. وما يُراجع عند الحاجة مطوي */
 function BranchDay({ data, branchId }: { data: Overview; branchId: number }) {
   const mayBrowse = can(useMe(), "branches.read");
-  const decisions = useBranchDecisions(data, branchId);
+  const health = newHealth();
+  const decisions = useBranchDecisions(health, data, branchId);
   const partial = newSystemOnly(data.twoSystems);
   return (
     <>
@@ -115,7 +129,7 @@ function BranchDay({ data, branchId }: { data: Overview; branchId: number }) {
       <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">
         <Panel>
           <PanelTitle>الآن</PanelTitle>
-          <DecisionList items={decisions} />
+          <DecisionList health={health} items={decisions} />
         </Panel>
         <DayTable data={data} title="اليوم">
           {mayBrowse && (
