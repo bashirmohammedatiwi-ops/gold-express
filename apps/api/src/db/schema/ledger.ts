@@ -2,6 +2,7 @@
 import {
   ACCOUNT_KINDS,
   DUE_KINDS,
+  DUE_STATES,
   ENTRY_KIND_CODES,
   MONEY_PLACE_CODES,
   OPENING_WAITS,
@@ -217,9 +218,11 @@ export const deliveryMoney = pgView("delivery_money", {
   id: bigint("id", { mode: "number" }).notNull(),
   shipmentId: bigint("shipment_id", { mode: "number" }).notNull(),
   place: text("place", { enum: MONEY_PLACE_CODES }),
-  due: text("due", { enum: ["waiting", "available", "held", "reserved", "out", "paid"] }).notNull(),
+  due: text("due", { enum: DUE_STATES }).notNull(),
   closingId: integer("closing_id"),
   payoutId: integer("payout_id"),
+  /** التوريد الذي حمل نقدها إلى الإدارة */
+  remitId: integer("remit_id"),
   cashAt: instant("cash_at"),
   paidAt: instant("paid_at"),
 }).existing();

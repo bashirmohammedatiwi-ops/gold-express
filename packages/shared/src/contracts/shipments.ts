@@ -4,7 +4,12 @@ import { geoPointSchema } from "../delivery-place.ts";
 import { DIRECT_OPERATIONS, OPERATION_CODES } from "../operations.ts";
 import { DIRECTIONS, FAILURE_REASON_CODES, HOLDER_TYPES, STATUSES } from "../shipment.ts";
 import { SHIPMENT_COLUMN_CODES } from "../shipment-columns.ts";
-import { MONEY_FILTER_CODES, MONEY_PLACE_CODES } from "../shipment-money.ts";
+import {
+  DUE_STATES,
+  MONEY_FILTER_CODES,
+  MONEY_PAPERS,
+  MONEY_PLACE_CODES,
+} from "../shipment-money.ts";
 import { isShipmentNumber } from "../shipment-number.ts";
 import {
   amount,
@@ -18,6 +23,7 @@ import {
   searchText,
   text,
 } from "./fields.ts";
+import { PAYOUT_STATUSES } from "./payouts.ts";
 import { pricingSchema } from "./prices.ts";
 
 const shipmentFields = {
@@ -128,6 +134,35 @@ export const listedShipmentSchema = shipmentSummarySchema.extend({
 });
 export type ListedShipment = z.infer<typeof listedShipmentSchema>;
 
+/** أين مالها الآن ومن أين مرّ. بلا مبلغ، فيقرؤه من يعدّ النقد أيضاً */
+export const shipmentMoneySchema = z.object({
+  ...moneyPlace,
+  /** null حتى تُسلَّم */
+  due: z.enum(DUE_STATES).nullable(),
+  /** المندوب أو شركة التوصيل التي عندها النقد */
+  holderName: z.string().nullable(),
+  /** منذ متى هو في مكانه */
+  since: z.string().nullable(),
+  /** الفرع الذي سلّمها، وفرع حساب التاجر الذي يدفع له */
+  branchName: z.string().nullable(),
+  payingBranchName: z.string().nullable(),
+  payoutStatus: z.enum(PAYOUT_STATUSES).nullable(),
+  papers: z.array(
+    z.object({
+      kind: z.enum(MONEY_PAPERS),
+      id,
+      /** من عدّه أو أرسله أو سلّمه */
+      by: z.string().nullable(),
+      at: z.string(),
+      /** false: بدأ ولم ينته */
+      isDone: z.boolean(),
+      /** يحق لمن يقرأ أن يفتحه */
+      opens: z.boolean(),
+    }),
+  ),
+});
+export type ShipmentMoney = z.infer<typeof shipmentMoneySchema>;
+
 export const EVENT_TYPES = [
   "create",
   /** ما أعاده الزبون عند تسليم شحنة أخرى */
@@ -187,6 +222,7 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   parts: z.array(shipmentPartSchema),
   /** شركة التوصيل التي هي عندها أو سلّمتها، ورقمها هناك */
   carrier: z.object({ id, name: z.string(), number: z.string().nullable() }).nullable(),
+  money: shipmentMoneySchema,
 });
 export type Shipment = z.infer<typeof shipmentSchema>;
 

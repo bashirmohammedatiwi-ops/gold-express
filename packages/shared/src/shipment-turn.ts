@@ -1,4 +1,4 @@
-import type { ShipmentSummary } from "./contracts/shipments.ts";
+import type { ShipmentMoney, ShipmentSummary } from "./contracts/shipments.ts";
 import { FINAL_STATUSES } from "./shipment.ts";
 import { shipmentHolder } from "./shipment-text.ts";
 
@@ -34,4 +34,25 @@ function nextInBranch(s: ShipmentSummary): string {
       ? [s.originBranchName, "يعيدها إلى التاجر"]
       : [s.destinationBranchName, "يخرجها مع مندوب"];
   return s.currentBranchName === last ? act : `يرسلها إلى ${last}`;
+}
+
+/** وبعد أن تُسلَّم: على من الدور في مالها. null لما دُفع أو لا مال له */
+export function moneyTurn(money: ShipmentMoney): string | null {
+  const { place, due, payoutStatus, branchName, payingBranchName } = money;
+  if (place === "courier") return `محاسب ${branchName}، يعدّ نقد المندوب`;
+  if (place === "carrier") return "محاسب الإدارة، يسوّي حساب شركة التوصيل";
+  if (due === "held") return "من يحقق في مشكلتها";
+  if (due === "available") return `محاسب ${payingBranchName}، يعدّ دفعة للتاجر`;
+  switch (payoutStatus) {
+    case "requested":
+      return `محاسب ${payingBranchName}، يراجع دفعة التاجر`;
+    case "reviewed":
+      return `مدير ${payingBranchName}، يوافق على دفعة التاجر`;
+    case "approved":
+      return `محاسب ${payingBranchName}، يسلّم دفعة التاجر`;
+    case "out":
+      return "من يحمل دفعة التاجر، يسلّمها له";
+    default:
+      return null;
+  }
 }

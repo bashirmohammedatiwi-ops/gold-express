@@ -5,6 +5,7 @@ import {
   moneyText,
   notesOf,
   type Payout,
+  type Shipment,
   type ShipmentList,
   type ShipmentTotals,
   type TransferDetail,
@@ -164,6 +165,17 @@ describe("أين مالها الآن", () => {
     expect(await placeOf(number)).toEqual(["branch"]);
     const remit = await sendRemit();
     expect(await placeOf(number)).toEqual(["to_company"]);
+    const answer = async (cookie: string) =>
+      (await w.must<Shipment>(cookie, "GET", `/api/shipments/${number}`)).money;
+    const onRoad = { kind: "remit", id: remit.id, isDone: false, opens: true };
+    expect(await answer(cashier)).toMatchObject({
+      ...{ place: "to_company", since: expect.any(String) },
+      papers: [{ kind: "closing", id: closingId, isDone: true, opens: true }, onRoad],
+    });
+    expect((await answer(w.cookies.najafStore)).papers).toMatchObject([
+      { kind: "closing", opens: false },
+      { ...onRoad, opens: false },
+    ]);
     await w.must(treasurer, "POST", `/api/cash-transfers/${remit.id}/receive`, {
       notes: notesOf(remit.sent ?? 0),
     });

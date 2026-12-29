@@ -50,7 +50,7 @@ create view open_payouts as
 -- التوريد يحمل كل ما في الصندوق إلا دفعات راجعها الفرع، فأول توريد خرج بعد عدّ نقدها حملها.
 -- ما أُلغي تسليمه بعد دفعه ثم سُلّم ثانية له سطران، والأخير هو حاله
 create view delivery_money with (security_invoker = true) as
-  select d.id, d.shipment_id, d.closing_id, d.payout_id, d.cash_at, d.paid_at,
+  select d.id, d.shipment_id, d.closing_id, d.payout_id, r.id as remit_id, d.cash_at, d.paid_at,
     case
       when d.paid_at is not null then 'paid'
       when p.status = 'out' then 'out'

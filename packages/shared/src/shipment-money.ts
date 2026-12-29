@@ -18,6 +18,12 @@ export const MONEY_PLACES = {
 export type MoneyPlace = keyof typeof MONEY_PLACES;
 export const MONEY_PLACE_CODES = Object.keys(MONEY_PLACES) as [MoneyPlace, ...MoneyPlace[]];
 
+/** أين حق التاجر عن شحنة سُلّمت، ولو كان نقدها في مكان آخر */
+export const DUE_STATES = ["waiting", "available", "held", "reserved", "out", "paid"] as const;
+/** مستندات مرّ بها مالها، بترتيب مرورها */
+export const MONEY_PAPERS = ["closing", "settlement", "remit", "case", "payout"] as const;
+export type MoneyPaper = (typeof MONEY_PAPERS)[number];
+
 const { available, reserved, held } = DUE_PLACE_LABELS;
 /** حق التاجر عنها ما لم يُدفع، أينما كان النقد. بأسمائه في حساب التاجر */
 export const UNPAID_DUES = { owed: "للتاجر ولم يُدفع", available, reserved, held } as const;

@@ -24,6 +24,7 @@ import { workplaceOf } from "../../lib/workplace.ts";
 import { isDaySettled } from "../courier-days/duty.ts";
 import { placeOf } from "../delivery-proof/delivery-place.ts";
 import { isLinkStopped } from "../tracking/tracked.ts";
+import { moneyAnswer } from "./money-answer.ts";
 import { operatorOf } from "./operator.ts";
 import type { ShipmentRow } from "./shipment-row.ts";
 
@@ -205,5 +206,6 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
     splitFrom,
     parts: await partsOf(tx, row),
     carrier: await carrierOf(tx, row),
+    money: await moneyAnswer(tx, row.id),
   };
 }
