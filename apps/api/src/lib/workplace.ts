@@ -6,8 +6,9 @@ import {
   isoDayOf,
   nextWorkDay,
   type Workplace,
+  type WorkRules,
 } from "@dahab/shared";
-import { and, eq, gte, isNull, or } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../db/client.ts";
 import { holidays, workRules } from "../db/schema/index.ts";
@@ -35,6 +36,19 @@ export async function workplaceOf(tx: Tx, branchId: number | null): Promise<Work
     },
     today: isoDayOf(new Date()),
   };
+}
+
+/** أرقام عدة فروع بقراءة واحدة، بلا تقويمها. لقائمة شحنات من فروع مختلفة */
+export async function rulesIn(
+  tx: Tx,
+  branchIds: readonly number[],
+): Promise<(branchId: number) => WorkRules> {
+  const rows = await tx
+    .select({ branchId: workRules.branchId, rules: workRules.rules })
+    .from(workRules)
+    .where(or(isNull(workRules.branchId), inArray(workRules.branchId, [...branchIds])));
+  const at = (branchId: number | null) => rows.find((row) => row.branchId === branchId)?.rules;
+  return (branchId) => ({ ...INITIAL_WORK_RULES, ...at(null), ...at(branchId) });
 }
 
 /** متى تنتهي مهلة تبدأ الآن في هذا المكان */

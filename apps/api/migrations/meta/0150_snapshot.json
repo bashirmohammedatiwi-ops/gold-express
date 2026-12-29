@@ -1,5 +1,5 @@
 {
-  "id": "8ed8dd19-98a0-486c-a6bb-59a471497eac",
+  "id": "875b679e-3abb-4ea6-86c7-aaa22ff11a17",
   "prevId": "5fb496dc-da79-4490-b491-ed350df3adc2",
   "version": "7",
   "dialect": "postgresql",
@@ -28195,6 +28195,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "from_merchant": {
+          "name": "from_merchant",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "wrong_tries": {
           "name": "wrong_tries",

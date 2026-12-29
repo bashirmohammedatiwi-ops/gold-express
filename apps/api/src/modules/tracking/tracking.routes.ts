@@ -25,7 +25,7 @@ import { OperationsService } from "../shipments/operations.service.ts";
 import { receiptOf } from "./receipt.ts";
 import { TEST_NUMBER, viewTest } from "./test-tracked.ts";
 import { report, takeStep } from "./track-reports.ts";
-import { chooseDay, savePlace } from "./track-requests.ts";
+import { chooseDay, forgetMerchantPlace, savePlace } from "./track-requests.ts";
 import { viewTracked } from "./track-view.ts";
 import { assertOwner, changeTracked, readTracked, reopenLink } from "./tracked.ts";
 
@@ -35,6 +35,7 @@ export const trackingModule: Module = {
   name: "tracking",
   register(app, { db, events, renderer }) {
     const writer = new ChangeWriter(events, new OperationsService(db, events));
+    events.onShipment(forgetMerchantPlace);
     app.get(
       BASE,
       {

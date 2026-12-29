@@ -53,6 +53,16 @@ export const apiRequests = pgTable(
   (t) => [index("api_requests_key_idx").on(t.keyId, t.id), index("api_requests_at_idx").on(t.at)],
 );
 
+/** ما يُحفظ من الشحنة التجريبية. والباقي يُحسب عند القراءة */
+export type TestSaved = Omit<
+  ApiShipment,
+  | ("number" | "warnings" | "tracking_url" | "label_url")
+  | ("courier" | "delivery_photo_url" | "order")
+> & {
+  /** يغيب عما أُنشئ قبل الطلبات في عدة طرود */
+  order?: ApiShipment["order"];
+};
+
 /** شحنة المفتاح التجريبي كما يقرؤها صاحبه. ليست في جدول الشحنات، فلا يراها قسم آخر */
 export const testShipments = pgTable(
   "test_shipments",
@@ -64,9 +74,7 @@ export const testShipments = pgTable(
     storeId: integer("store_id").references(() => stores.id),
     number: text("number").notNull().unique(),
     reference: text("reference").notNull(),
-    shipment: jsonb("shipment")
-      .$type<Omit<ApiShipment, "number" | "warnings" | "tracking_url" | "label_url">>()
-      .notNull(),
+    shipment: jsonb("shipment").$type<TestSaved>().notNull(),
     timeline: jsonb("timeline").$type<ApiShipmentPage["timeline"]>().notNull(),
     createdAt: createdAt(),
   },

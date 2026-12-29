@@ -87,7 +87,8 @@ export async function viewTracked(
     deliveredAt: isHere ? row.statusChangedAt.toISOString() : null,
     mayOpen: isOnWay ? row.allowOpen : null,
     courier: courier && !isPutOff ? await contactOf(tx, courier) : null,
-    place: isOnWay ? (link?.placedAt ? "sent" : "ask") : null,
+    // موقع كتبه المتجر لا يمنعه أن يرسل موقعه
+    place: isOnWay ? (link?.placedAt && !link.fromMerchant ? "sent" : "ask") : null,
     days: mayChoose ? daysToChoose(await situationOf(tx, row), place, comesOn) : [],
     askedDay,
     problems: problemsFor({ status: row.status, hasCourier: row.courierId !== null, daysOver }),

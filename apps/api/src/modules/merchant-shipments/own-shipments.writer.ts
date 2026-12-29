@@ -27,6 +27,7 @@ import {
   senderOf,
 } from "../shipments/new-shipment.ts";
 import {
+  feeBearerOf,
   insertParcels,
   leaveOrderFee,
   type OrderPlace,
@@ -181,6 +182,14 @@ export class OwnShipmentsWriter {
     const row = await lockNew(tx, member, number);
     const fields = await fieldsFrom(row);
     if (fields.governorate) assertWorksIn(member, fields.governorate);
+    const bearer = isMoved(row, fields) ? await feeBearerOf(tx, row) : undefined;
+    if (bearer?.status === "new") {
+      // الأجرة على طرد آخر: يتغير مكان الطلب منه ويصل إلى هذا، ثم يبقى ما يخص هذا وحده
+      const { areaId, areaText, governorate, address = row.address } = fields;
+      const place = { areaId, areaText, governorate: governorate ?? row.governorate, address };
+      await this.editIn(tx, member, bearer.number, () => place, meta);
+      return this.editIn(tx, member, number, () => fields, meta);
+    }
     const patch = { ...fields, ...(await pricedAgain(tx, row, fields)) };
     const diff = changes(row, patch);
     if (!diff) return;
@@ -244,13 +253,19 @@ function assertWorksIn(member: Member, governorate: Governorate): void {
   throw invalidField("areaId", "طلبات هذه المحافظة يكتبها موظف آخر عندكم");
 }
 
+const isMoved = (
+  row: ShipmentRow,
+  { areaId = row.areaId, governorate = row.governorate }: Partial<NewFields>,
+): boolean => areaId !== row.areaId || governorate !== row.governorate;
+
 /** أجرتها في مكانها الجديد، بأسعار لحظة الإنشاء، فلا يمس سعر جديد شحنة قديمة */
 async function pricedAgain(
   tx: Tx,
   row: ShipmentRow,
-  { areaId = row.areaId, governorate = row.governorate }: Partial<NewFields>,
+  fields: Partial<NewFields>,
 ): Promise<ShipmentPatch> {
-  if (areaId === row.areaId && governorate === row.governorate) return {};
+  if (!isMoved(row, fields)) return {};
+  const { areaId = row.areaId, governorate = row.governorate } = fields;
   if (areaId === null) return UNPRICED;
   const priced = await inOwnWords(placeOf(tx, row, areaId, governorate, row.createdAt));
   return pricedInOrder(tx, row, priced);

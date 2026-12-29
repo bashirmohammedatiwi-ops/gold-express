@@ -190,13 +190,17 @@ export async function isVisitPaid(
   return paid.some((one) => isoDayOf(one.at) === isoDayOf(at));
 }
 
+/** الطرد الآخر الذي عليه أجرة الطلب. undefined إذا كانت على هذا، أو أُرسل وحده */
+export const feeBearerOf = async (tx: Tx, row: ShipmentRow): Promise<ShipmentRow | undefined> =>
+  (await siblingsOf(tx, row)).find(({ fee }) => fee);
+
 /** منطقة جديدة تغيّر أجرة الطلب، وأجرته على طرد واحد منه. منه تُغيّر، وتتغير معه البقية */
 export async function pricedInOrder<Priced extends { fee: number; destinationShare: number }>(
   tx: Tx,
   row: ShipmentRow,
   priced: Priced,
 ): Promise<Priced> {
-  const bearer = (await siblingsOf(tx, row)).find(({ fee }) => fee);
+  const bearer = await feeBearerOf(tx, row);
   if (!bearer) return priced;
   if (isOpen(bearer)) {
     const text = `غيّر منطقة الطلب من الطرد ${bearer.parcelNo} (${bearer.number})، فعليه الأجرة، وتتغير معه بقية الطرود`;

@@ -8,7 +8,8 @@ import {
   type ApiAnswerWays,
   type ApiCounts,
   type ApiCountsQuery,
-  type ApiEventShipment,
+  type ApiOrder,
+  type ApiOrderInput,
   type ApiShipment,
   type ApiShipmentEdit,
   type ApiShipmentInput,
@@ -17,12 +18,9 @@ import {
   type ApiShipmentsQuery,
   type ApiWarningCode,
   apiAmountsProblem,
-  countedDays,
   FAILURE_REASONS,
-  FINAL_STATUSES,
   GOVERNORATES,
   INITIAL_WORK_RULES,
-  memberCan,
   type ShipmentEventType,
   TEST_STEP_EVENTS,
   type TestStepName,
@@ -30,30 +28,33 @@ import {
   testStateText,
   valueToApprove,
 } from "@dahab/shared";
-import { and, asc, desc, eq, inArray, lt, or, type SQL, sql } from "drizzle-orm";
-import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { testShipments } from "../../db/schema/index.ts";
+import { and, asc, eq, inArray, lt } from "drizzle-orm";
+import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
+import { type TestSaved, testShipments } from "../../db/schema/index.ts";
 import { newToken } from "../../lib/crypto.ts";
 import { fromUniqueViolation } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
-import { pageOf } from "../../lib/page.ts";
-import { sameStore } from "../../lib/scope.ts";
+import { rulesIn } from "../../lib/workplace.ts";
 import { type KnownArea, knownAreas } from "../areas/open-areas.ts";
 import type { Label } from "../labels/label-data.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
-import { onDays } from "../shipments/shipment-filters.ts";
-import { tellMerchant } from "../webhooks/tell.ts";
-import { areaAfter, areaFor, assertOwnStore, storeFor } from "./api-place.ts";
+import { areaAfter, areaFor, storeFor } from "./api-place.ts";
 import { ApiProblem } from "./api-problem.ts";
-import { toCounts } from "./api-shipment-list.ts";
-import { type Links, warningsOf } from "./api-shipment-view.ts";
+import { type Links, toApiOrder } from "./api-shipment-view.ts";
 import type { ApiShipments } from "./api-shipments.ts";
 import { answerTest, testWays } from "./test-answers.ts";
+import { lockOrder, orderRows, saveOthers, settled, type TestRow } from "./test-orders.ts";
+import { countTests, listTests, mine } from "./test-shipment-list.ts";
+import { type TestReader, tellTest, testLabel, testPhoto, viewTestRow } from "./test-view.ts";
 
-export type TestRow = typeof testShipments.$inferSelect;
-type Saved = TestRow["shipment"];
-type Amounts = Pick<Saved, "cod_amount" | "declared_value">;
-type Price = Pick<Saved, "area" | "fee">;
+type Amounts = Pick<TestSaved, "cod_amount" | "declared_value">;
+type Price = Pick<TestSaved, "area" | "fee">;
+type Parcel = ApiOrderInput["parcels"][number];
+/** حالها بعد التغيير، والخبر الذي يصل نظامه عنه */
+interface Change {
+  shipment: TestSaved;
+  event: ShipmentEventType | null;
+}
 
 export const TEST_DAYS = 30;
 
@@ -69,62 +70,55 @@ export class TestShipments implements ApiShipments {
   }
 
   async create(member: Member, input: ApiShipmentInput) {
-    try {
-      return await this.#db.asMember(member, (tx) => this.#insert(tx, member, input));
-    } catch (error) {
-      if (!fromUniqueViolation(error)?.fields?.reference) throw error;
-      // وصل الطلب نفسه مرتين معاً، والأولى محفوظة الآن
-      return this.#db.asMember(member, (tx) => this.#insert(tx, member, input));
+    const { isNew, rows, warnings } = await this.#once(member, input, [input]);
+    const reader = await this.#reader(member);
+    return { isNew, shipment: viewTestRow(onlyRow(rows.slice(0, 1)), reader, warnings) };
+  }
+
+  async createOrder(member: Member, input: ApiOrderInput) {
+    const { isNew, rows, warnings } = await this.#once(member, input, input.parcels);
+    if (rows[0]?.shipment.order?.parcels !== input.parcels.length) {
+      throw new ApiProblem(409, "reference_used", "reference");
     }
+    const reader = await this.#reader(member);
+    const parcels = rows.map((row) => viewTestRow(row, reader));
+    return { isNew, order: toApiOrder(parcels, warnings) };
+  }
+
+  getOrder(member: Member, number: string): Promise<ApiOrder> {
+    return this.#db.asMember(member, async (tx) => {
+      const rows = await orderRows(tx, await find(tx, member, number));
+      const reader = await this.#reader(member, tx);
+      return toApiOrder(
+        rows.map((row) => viewTestRow(row, reader)),
+        [],
+      );
+    });
   }
 
   get(member: Member, number: string): Promise<ApiShipmentPage> {
     return this.#db.asMember(member, async (tx) => {
       const row = await find(tx, member, number);
-      return { ...this.#view(member, row), timeline: row.timeline };
+      return { ...viewTestRow(row, await this.#reader(member, tx)), timeline: row.timeline };
     });
   }
 
+  async photo(member: Member, number: string): Promise<Buffer> {
+    const { delivery_photo_url: url } = await this.get(member, number);
+    if (url === null) throw new ApiProblem(404, "no_photo");
+    return testPhoto();
+  }
+
   list(member: Member, query: ApiShipmentsQuery): Promise<ApiShipmentList> {
-    const { reference, phone, status, cursor, limit } = query;
-    const said = (field: "phone" | "phone2" | "status") =>
-      sql`${testShipments.shipment} ->> ${sql.raw(`'${field}'`)}`;
     return this.#db.asMember(member, async (tx) => {
-      const rows = await tx
-        .select()
-        .from(testShipments)
-        .where(
-          and(
-            mine(member),
-            await inQuery(tx, member, { ...query, from: query.created_from, to: query.created_to }),
-            reference === undefined ? undefined : eq(testShipments.reference, reference),
-            phone === undefined
-              ? undefined
-              : or(eq(said("phone"), phone), eq(said("phone2"), phone)),
-            status && inArray(said("status"), status),
-            cursor === undefined ? undefined : lt(testShipments.id, cursor),
-          ),
-        )
-        .orderBy(desc(testShipments.id))
-        .limit(limit + 1);
-      const { items, nextCursor } = pageOf(rows, ({ id }) => id, limit);
-      return { items: items.map((row) => this.#view(member, row)), next: nextCursor };
+      const { items, nextCursor } = await listTests(tx, member, query);
+      const reader = await this.#reader(member, tx);
+      return { items: items.map((row) => viewTestRow(row, reader)), next: nextCursor };
     });
   }
 
   counts(member: Member, query: ApiCountsQuery): Promise<ApiCounts> {
-    const days = countedDays(query);
-    return this.#db.asMember(member, async (tx) => {
-      const rows = await tx
-        .select({ shipment: testShipments.shipment })
-        .from(testShipments)
-        .where(and(mine(member), await inQuery(tx, member, { ...query, ...days })));
-      const statusOf = ({ shipment: { status, is_returning } }: (typeof rows)[number]) => ({
-        ...{ status, count: 1 },
-        returning: Number(is_returning && !FINAL_STATUSES.includes(status)),
-      });
-      return toCounts(days, rows.map(statusOf));
-    });
+    return this.#db.asMember(member, (tx) => countTests(tx, member, query));
   }
 
   edit(member: Member, number: string, input: ApiShipmentEdit): Promise<ApiShipment> {
@@ -142,11 +136,14 @@ export class TestShipments implements ApiShipments {
       const areas = await knownAreas(tx);
       const place = await areaAfter(tx, member, now, input, areas);
       return {
-        ...shipment,
-        ...fields,
-        ...{ province: GOVERNORATES[province], province_code: province },
-        ...(place && (await this.#price(tx, member, row.storeId, place.areaId, areas))),
-        pending_approval: isHighValue({ cod_amount, declared_value }),
+        event: null,
+        shipment: {
+          ...shipment,
+          ...fields,
+          ...{ province: GOVERNORATES[province], province_code: province },
+          ...(place && (await this.#price(tx, member, row.storeId, place.areaId, areas))),
+          pending_approval: isHighValue({ cod_amount, declared_value }),
+        },
       };
     });
   }
@@ -154,7 +151,8 @@ export class TestShipments implements ApiShipments {
   cancel(member: Member, number: string): Promise<ApiShipment> {
     return this.#change(member, number, async (_tx, row) => {
       assertNew(row);
-      return { ...row.shipment, status: "cancelled", status_text: "ملغاة" };
+      const shipment = { ...row.shipment, status: "cancelled", status_text: "ملغاة" } as const;
+      return { event: null, shipment };
     });
   }
 
@@ -165,30 +163,29 @@ export class TestShipments implements ApiShipments {
   /** بقواعد الحقيقية. وما يقرره الموظف يبقى منتظراً، فلا موظف وراء شحنة تجريبية */
   async answer(member: Member, number: string, answer: ApiAnswerInput): Promise<ApiAnswered> {
     let result: ApiAnswered["result"] = "done";
-    const shipment = await this.#change(member, number, async (tx, row) => {
+    const shipment = await this.#change(member, number, async (_tx, row) => {
       const told = answerTest(row, answer);
       ({ result } = told);
-      if (told.event) await this.#tell(tx, member, row, told.shipment, told.event);
-      return told.shipment;
+      return told;
     });
     return { result, shipment };
   }
 
   /** الخطوة التالية في حياتها. وأولها يعني أن مدير الفرع وافق على العالية القيمة */
   move(member: Member, number: string, step: TestStepName): Promise<ApiShipment> {
-    return this.#change(member, number, async (tx, row) => {
-      const { shipment } = row;
+    return this.#change(member, number, async (_tx, { shipment }) => {
       const state = testStateAfter(shipment, step);
       if (!state) throw new ApiProblem(409, "not_its_turn", "step");
       const { failure_reason } = state;
-      const after = {
-        ...{ ...shipment, ...state, status_text: testStateText(state), pending_approval: false },
-        // موعدها مضى حين خرجت ثانية
-        postponed_to: null,
-        failure_text: failure_reason && FAILURE_REASONS[failure_reason],
+      return {
+        event: TEST_STEP_EVENTS[step],
+        shipment: {
+          ...{ ...shipment, ...state, status_text: testStateText(state), pending_approval: false },
+          // موعدها مضى حين خرجت ثانية
+          postponed_to: null,
+          failure_text: failure_reason && FAILURE_REASONS[failure_reason],
+        },
       };
-      await this.#tell(tx, member, row, after, TEST_STEP_EVENTS[step]);
-      return after;
     });
   }
 
@@ -204,51 +201,71 @@ export class TestShipments implements ApiShipments {
     });
   }
 
-  async #insert(tx: Tx, member: Member, input: ApiShipmentInput) {
-    const { store_id, area: _, area_id: __, province, allow_open = false, ...fields } = input;
-    const storeId = await storeFor(tx, member, store_id);
-    const [before] = await tx
-      .select()
-      .from(testShipments)
-      .where(
-        and(
-          eq(testShipments.reference, input.reference),
-          sameStore(testShipments.storeId, storeId),
-          mine(member),
-        ),
-      );
-    if (before) return { isNew: false, shipment: this.#view(member, before, ["already_exists"]) };
+  /** ما يعطيه الفرع للمتاجر يسري على التجربة أيضاً، فيرى المبرمج ما سيصله */
+  async #reader(member: Member, inTx?: Tx): Promise<TestReader> {
+    const read = async (tx: Tx) =>
+      (await elevated(tx, () => rulesIn(tx, [member.branchId])))(member.branchId);
+    const rules = await (inTx ? read(inTx) : this.#db.asMember(member, read));
+    return { member, links: this.#links, rules };
+  }
+
+  async #once(member: Member, input: Omit<ApiOrderInput, "parcels">, parcels: readonly Parcel[]) {
+    const insert = () =>
+      this.#db.asMember(member, (tx) => this.#insert(tx, member, input, parcels));
+    try {
+      return await insert();
+    } catch (error) {
+      if (!fromUniqueViolation(error)?.fields?.reference) throw error;
+      // وصل الطلب نفسه مرتين معاً، والأولى محفوظة الآن
+      return insert();
+    }
+  }
+
+  async #insert(
+    tx: Tx,
+    member: Member,
+    input: Omit<ApiOrderInput, "parcels">,
+    parcels: readonly Parcel[],
+  ): Promise<{ isNew: boolean; rows: TestRow[]; warnings: ApiWarningCode[] }> {
+    const { reference, province, allow_open = false } = input;
+    const storeId = await storeFor(tx, member, input.store_id);
+    const { merchantId } = member;
+    const before = await orderRows(tx, { merchantId, storeId, reference });
+    if (before.length > 0) return { isNew: false, rows: before, warnings: ["already_exists"] };
 
     const areas = await knownAreas(tx);
     const { areaId } = await areaFor(tx, member, input, areas);
     const price = await this.#price(tx, member, storeId, areaId, areas);
     const at = new Date().toISOString();
-    const row = onlyRow(
-      await tx
-        .insert(testShipments)
-        .values({
-          ...{ merchantId: member.merchantId, storeId, reference: input.reference },
-          number: `TEST-${newToken()
-            .replace(/[^a-z0-9]/gi, "")
-            .slice(0, 10)
-            .toUpperCase()}`,
-          shipment: {
-            ...{ ...fields, ...price, store_id: storeId, allow_open },
-            ...{ province: GOVERNORATES[province], province_code: province },
-            ...{ status: "new", status_text: "جاهزة للاستلام", is_returning: false, needs: null },
-            ...{ failure_reason: null, failure_text: null, postponed_to: null },
-            ...{ created_at: at, status_changed_at: at, pending_approval: isHighValue(input) },
-          },
-          timeline: [{ at, text: "أُنشئت" }],
-        })
-        .returning(),
-    );
+    const numbers = parcels.map(newNumber);
+    const amounts = parcels.map(({ cod_amount }) => cod_amount);
+    const bearer = amounts.indexOf(Math.max(...amounts));
+    const values = parcels.map(({ cod_amount, declared_value, pieces, description }, i) => ({
+      ...{ merchantId, storeId, reference, number: numbers[i] ?? newNumber() },
+      shipment: {
+        ...{ reference, store_id: storeId, allow_open, notes: input.notes },
+        ...{ name: input.name, phone: input.phone, phone2: input.phone2, address: input.address },
+        ...{ province: GOVERNORATES[province], province_code: province, area: price.area },
+        ...{ cod_amount, declared_value, pieces, description },
+        fee: i === bearer ? price.fee : price.fee && 0,
+        order:
+          parcels.length > 1
+            ? { number: numbers[0] ?? "", parcel: i + 1, parcels: parcels.length }
+            : null,
+        ...({ status: "new", status_text: "جاهزة للاستلام" } as const),
+        ...{ is_returning: false, needs: null },
+        ...{ failure_reason: null, failure_text: null, postponed_to: null },
+        ...{ created_at: at, status_changed_at: at },
+        pending_approval: isHighValue({ cod_amount, declared_value }),
+      },
+      timeline: [{ at, text: "أُنشئت" }],
+    }));
+    const rows = await tx.insert(testShipments).values(values).returning();
     const warnings: ApiWarningCode[] = [];
     if (areaId === null) warnings.push("area_unknown");
-    if (price.fee !== null && input.cod_amount > 0 && input.cod_amount < price.fee) {
-      warnings.push("below_fee");
-    }
-    return { isNew: true, shipment: this.#view(member, row, warnings) };
+    const cod = amounts.reduce((sum, amount) => sum + amount, 0);
+    if (price.fee !== null && cod > 0 && cod < price.fee) warnings.push("below_fee");
+    return { isNew: true, rows, warnings };
   }
 
   async #price(
@@ -264,30 +281,17 @@ export class TestShipments implements ApiShipments {
     return { area: { id: area.id, name: area.name }, fee };
   }
 
-  #tell(
-    tx: Tx,
-    { merchantId }: Member,
-    { number, reference, storeId }: TestRow,
-    now: Saved,
-    type: ShipmentEventType,
-  ): Promise<void> {
-    const { status, status_text, is_returning, cod_amount } = now;
-    const { failure_reason, failure_text, postponed_to } = now;
-    return tellMerchant(tx, { merchantId, storeId, mode: "test" }, type, {
-      ...{ number, reference, store_id: storeId, part_of: null, cod_amount },
-      ...{ status, status_text, is_returning, failure_reason, failure_text, postponed_to },
-    } satisfies ApiEventShipment);
-  }
-
-  /** كل تغيير في حالها سطر في خطواتها */
+  /** كل تغيير في حالها سطر في خطواتها، وما يخص طلبها كله يصل إلى بقية طروده */
   #change(
     member: Member,
     number: string,
-    changed: (tx: Tx, row: TestRow) => Promise<Saved>,
+    changed: (tx: Tx, row: TestRow) => Promise<Change>,
   ): Promise<ApiShipment> {
     return this.#db.asMember(member, async (tx) => {
-      const row = await find(tx, member, number);
-      const shipment = await changed(tx, row);
+      const rows = await lockOrder(tx, await find(tx, member, number));
+      const row = onlyRow(rows.filter((one) => one.number === number));
+      const { shipment: wanted, event } = await changed(tx, row);
+      const { shipment, others } = settled(row, wanted, rows);
       const at = new Date().toISOString();
       const isMoved = shipment.status_text !== row.shipment.status_text;
       const after = onlyRow(
@@ -302,63 +306,30 @@ export class TestShipments implements ApiShipments {
           .where(eq(testShipments.id, row.id))
           .returning(),
       );
-      return this.#view(member, after);
+      const reader = await this.#reader(member, tx);
+      if (event) await tellTest(tx, after, reader, event);
+      for (const one of await saveOthers(tx, others)) {
+        if (event === "shipment.updated") await tellTest(tx, one, reader, event);
+      }
+      return viewTestRow(after, reader);
     });
   }
-
-  #view(
-    member: Member,
-    { number, shipment }: TestRow,
-    warnings: readonly ApiWarningCode[] = [],
-  ): ApiShipment {
-    return {
-      ...{ ...shipment, number, warnings: warningsOf(warnings) },
-      fee: memberCan(member, "fee.read") ? shipment.fee : null,
-      tracking_url: `${this.#links.tracking}${number}`,
-      label_url: `${this.#links.api}/v1/shipments/${number}/label`,
-    };
-  }
 }
 
-const testLabel = ({ number, shipment }: TestRow): Label => ({
-  ...{ number, merchantName: "شحنة تجريبية، لا تُسلَّم", destinationCode: "تجربة" },
-  ...{ reference: shipment.reference, recipientName: shipment.name },
-  secondPhone: null,
-  ...{ governorate: shipment.province, areaName: shipment.area?.name ?? null },
-  ...{ address: shipment.address, codAmount: shipment.cod_amount, pieces: shipment.pieces },
-  ...{ allowOpen: shipment.allow_open, goods: shipment.description, notes: shipment.notes },
-  parcel: null,
-  trackingToken: number,
-});
-
-/** المتجر والأيام، للقائمة وللعدد */
-async function inQuery(
-  tx: Tx,
-  member: Member,
-  { store_id, from, to }: { store_id?: number; from?: string; to?: string },
-): Promise<SQL | undefined> {
-  if (store_id !== undefined) await assertOwnStore(tx, member, store_id);
-  return and(
-    store_id === undefined ? undefined : eq(testShipments.storeId, store_id),
-    ...onDays(testShipments.createdAt, from, to),
-  );
-}
+const newNumber = () =>
+  `TEST-${newToken()
+    .replace(/[^a-z0-9]/gi, "")
+    .slice(0, 10)
+    .toUpperCase()}`;
 
 const isHighValue = ({ cod_amount: codAmount, declared_value: declaredValue }: Amounts) =>
   valueToApprove({ codAmount, declaredValue, wholeAmount: null }, INITIAL_WORK_RULES) !== null;
-
-const mine = ({ merchantId, allStores, storeIds }: Member): SQL | undefined =>
-  and(
-    eq(testShipments.merchantId, merchantId),
-    allStores ? undefined : inArray(testShipments.storeId, [...storeIds]),
-  );
 
 async function find(tx: Tx, member: Member, number: string): Promise<TestRow> {
   const [row] = await tx
     .select()
     .from(testShipments)
-    .where(and(eq(testShipments.number, number), mine(member)))
-    .for("update");
+    .where(and(eq(testShipments.number, number), mine(member)));
   if (!row) throw new ApiProblem(404, "not_found");
   return row;
 }

@@ -30,6 +30,7 @@ import { OrderTaker } from "./intake/order-taker.ts";
 import { linkScope } from "./link-scope.ts";
 import { LiveShipments } from "./live-shipments.ts";
 import { merchantRoutes } from "./merchant.routes.ts";
+import { orderRoutes } from "./order.routes.ts";
 import { pickupRoutes } from "./pickup.routes.ts";
 import { placeRoutes } from "./place.routes.ts";
 import { deleteOldRequests } from "./request-log.ts";
@@ -67,7 +68,7 @@ export const publicApiModule: Module = {
     const guard = createApiGuard(db);
     const changer = new ChangeWriter(events, new OperationsService(db, events));
     const changes = new OwnChangesService(db, changer, phoneCodesFor(app, db, config));
-    const live = new LiveShipments(db, writer, links, changes);
+    const live = new LiveShipments({ db, writer, links, changes, store });
     const tests = new TestShipments(db, writer, links);
     const amounts = new OwnAmountsService(db, new AmountWriter(changer));
     const cases = { db, tickets: new OwnTicketsService(db), photos: new PhotosService(db, store) };
@@ -89,6 +90,7 @@ export const publicApiModule: Module = {
         takeRoute(v1, db, taker);
         pluginRoutes(v1, links.api);
         shipmentRoutes(v1, guard, { db, config, shipmentsOf });
+        orderRoutes(v1, guard, { db, shipmentsOf });
         testRoutes(v1, guard, tests);
         eventRoutes(v1, guard, db);
         placeRoutes(v1, guard, db, writer);

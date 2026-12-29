@@ -1,7 +1,6 @@
 /** شحنات الواجهة: إنشاء واحدة أو دفعة، وقراءتها وتعديلها وإلغاؤها وملصقها */
 import {
   type ApiBatch,
-  type ApiShipmentInput,
   apiAnsweredSchema,
   apiAnswerWaysSchema,
   apiBatchBody,
@@ -29,11 +28,12 @@ import { batchTurns } from "../../lib/batch-turns.ts";
 import { sendLabels } from "../labels/label-file.ts";
 import type { KeyAuth } from "../merchant-keys/key-auth.ts";
 import { countCreated } from "../merchant-keys/unusual-use.ts";
+import { sendPhoto } from "../photos/photos.routes.ts";
 import { type ApiGuard, keyOf } from "./api-guard.ts";
-import { ApiProblem, asProblem, bodyOf, problemOf } from "./api-problem.ts";
-import { warningsOf } from "./api-shipment-view.ts";
+import { ApiProblem, asProblem, bodyOf } from "./api-problem.ts";
 import type { ApiShipments } from "./api-shipments.ts";
 import { noteOf } from "./request-log.ts";
+import { readSent, unkeptIn } from "./sent-body.ts";
 
 interface Needs {
   db: Db;
@@ -72,13 +72,12 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
 
   async function createOne(request: FastifyRequest, sent: unknown) {
     const auth = keyOf(request);
-    const input = readShipment(sent);
+    const input = readSent(apiShipmentBody, sent);
     request.apiNote = noteOf({ reference: input.reference, phone: input.phone });
     const made = await shipmentsOf(auth).create(auth.member, input, metaOf(request));
     const { number } = made.shipment;
     request.apiNote = noteOf({ reference: input.reference, number, phone: input.phone });
-    if (!hasUnknownFields(sent)) return made;
-    const warnings = [...made.shipment.warnings, ...warningsOf(["unknown_fields"])];
+    const warnings = [...made.shipment.warnings, ...unkeptIn(sent, input, KNOWN)];
     return { ...made, shipment: { ...made.shipment, warnings } };
   }
 
@@ -203,6 +202,18 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     },
   );
   v1.get(
+    "/shipments/:number/photo",
+    {
+      onRequest: guard("shipments.read"),
+      schema: { params: numberParam, response: { 200: photoFile } },
+    },
+    async (request, reply) => {
+      const auth = keyOf(request);
+      const bytes = await shipmentsOf(auth).photo(auth.member, request.params.number);
+      return sendPhoto(reply, bytes);
+    },
+  );
+  v1.get(
     "/shipments/:number/label",
     {
       onRequest: guard("shipments.create", "shipments.handover"),
@@ -234,12 +245,10 @@ const labelFile = {
   content: { "application/pdf": { schema: z.string().meta({ format: "binary" }) } },
 };
 
-function readShipment(sent: unknown): ApiShipmentInput {
-  if (typeof sent !== "object" || sent === null) throw new ApiProblem(422, "wrong_type");
-  const read = apiShipmentBody.safeParse(sent);
-  if (!read.success) throw problemOf(read.error.issues, sent);
-  return read.data;
-}
+const photoFile = {
+  description: "WebP",
+  content: { "image/webp": { schema: z.string().meta({ format: "binary" }) } },
+};
 
 /** ليعرف أيها رُفضت، ولو كان ما أرسله غير صحيح */
 function referenceOf(sent: unknown): string | null {
@@ -247,6 +256,4 @@ function referenceOf(sent: unknown): string | null {
   return reference.success ? reference.data.reference : null;
 }
 
-const KNOWN = new Set(Object.keys(apiShipmentBody.shape));
-const hasUnknownFields = (sent: unknown): boolean =>
-  typeof sent === "object" && sent !== null && Object.keys(sent).some((key) => !KNOWN.has(key));
+const KNOWN = [apiShipmentBody.shape];

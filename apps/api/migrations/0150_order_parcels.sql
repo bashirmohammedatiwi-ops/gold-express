@@ -3,6 +3,7 @@ DROP INDEX "shipments_merchant_reference";--> statement-breakpoint
 ALTER TABLE "shipments" ADD COLUMN "order_number" text;--> statement-breakpoint
 ALTER TABLE "shipments" ADD COLUMN "parcel_no" smallint;--> statement-breakpoint
 ALTER TABLE "shipments" ADD COLUMN "parcel_count" smallint;--> statement-breakpoint
+ALTER TABLE "tracking_links" ADD COLUMN "from_merchant" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "shipments" ADD CONSTRAINT "shipments_order_number_shipments_number_fk" FOREIGN KEY ("order_number") REFERENCES "public"."shipments"("number") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "shipments_order_parcel" ON "shipments" USING btree ("order_number","parcel_no") WHERE "shipments"."order_number" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "test_shipments_reference" ON "test_shipments" USING btree ("merchant_id",coalesce("store_id", 0),"reference",coalesce(("shipment" -> 'order' ->> 'parcel')::int, 1));--> statement-breakpoint

@@ -24,7 +24,7 @@ const at = "/api/merchant-app/keys/:id";
 export const webhooksModule: Module = {
   name: "webhooks",
   register(app, { db, config, events, background }) {
-    events.onShipment(tellAboutShipment);
+    events.onShipment(tellAboutShipment(config.API_ORIGIN ?? config.WEB_ORIGIN));
     events.onMember(forgetStopped);
     const sender = new WebhookSender(db, config);
     background.add({

@@ -1,4 +1,5 @@
 /** أخطاء واجهة الربط: رمز ثابت لا يتغير بعد نشره، وشرح بلغتين لمن يبرمج في الطرف الآخر */
+import { MOST_PARCELS } from "./order-parcels.ts";
 import { PARTNER_LIMITS } from "./partners.ts";
 
 interface ErrorText {
@@ -57,6 +58,18 @@ export const API_ERRORS = {
     en: "A period covers up to 93 days. Ask for it in parts",
   },
   batch_size: { ar: "الدفعة من 1 إلى 100 شحنة", en: "A batch holds 1 to 100 shipments" },
+  parcel_count: {
+    ar: `الطلب من طردين إلى ${MOST_PARCELS} طرود. والطرد الواحد في POST /v1/shipments`,
+    en: `An order has 2 to ${MOST_PARCELS} parcels. Send a single parcel to POST /v1/shipments`,
+  },
+  not_an_order: {
+    ar: "هذه شحنة أُرسلت وحدها، لا من طلب في عدة طرود. اقرأها من /v1/shipments/{number}",
+    en: "This shipment was sent alone, not in an order of several parcels. Read it at /v1/shipments/{number}",
+  },
+  reference_used: {
+    ar: "رقم الطلب هذا لشحنة أو طلب سابق بعدد طرود آخر. اكتب رقماً غيره",
+    en: "This reference belongs to an earlier shipment, or to an order with another number of parcels. Use a different one",
+  },
   no_price: {
     ar: "لا نوصل إلى هذه المنطقة بعد. تواصل معنا",
     en: "We do not deliver to this area yet. Please contact us",
@@ -125,6 +138,10 @@ export const API_ERRORS = {
   webhook_in_use: {
     ar: "إشعارات هذا المفتاح تصل إلى عنوان آخر. أوقفها من تطبيق التاجر، أو أنشئ مفتاحاً لهذا النظام",
     en: "This key already sends its events to another address. Stop it in the merchant app, or create a key for this system",
+  },
+  no_photo: {
+    ar: "لا صورة لهذا التسليم، أو لم تصل بعد من هاتف المندوب. حاول بعد دقائق",
+    en: "There is no photo of this delivery, or it has not arrived from the courier's phone yet. Try again in a few minutes",
   },
   photos_needed: {
     ar: "التالفة والناقصة تحتاج صورتين جديدتين لهذه الشحنة، والبضاعة الخطأ صورة. ارفعها في /v1/photos",
@@ -215,6 +232,10 @@ export const API_WARNINGS = {
   possible_duplicate: {
     ar: "للزبون نفسه شحنة بالمبلغ نفسه خلال يوم",
     en: "The same customer has a shipment for the same amount within a day",
+  },
+  location_ignored: {
+    ar: "موقع الزبون لم يُحفظ: أرسل lat وlng بالدرجات، داخل العراق",
+    en: "The location was not kept: send lat and lng in degrees, inside Iraq",
   },
   unknown_fields: {
     ar: "في الطلب حقول لا نعرفها ولم نحفظها",

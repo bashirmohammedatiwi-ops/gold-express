@@ -1,24 +1,26 @@
 /** شحنات المفتاح الحقيقي. تُنشأ وتُعدّل بخدمة تطبيق التاجر نفسها، فقواعدها واحدة */
-import {
-  type ApiAnswered,
-  type ApiAnswerInput,
-  type ApiAnswerWays,
-  type ApiCounts,
-  type ApiCountsQuery,
-  type ApiShipment,
-  type ApiShipmentEdit,
-  type ApiShipmentInput,
-  type ApiShipmentList,
-  type ApiShipmentPage,
-  type ApiShipmentsQuery,
-  type ApiWarningCode,
-  apiAmountsProblem,
+import type {
+  ApiAnswered,
+  ApiAnswerInput,
+  ApiAnswerWays,
+  ApiCounts,
+  ApiCountsQuery,
+  ApiOrder,
+  ApiOrderInput,
+  ApiShipment,
+  ApiShipmentEdit,
+  ApiShipmentInput,
+  ApiShipmentList,
+  ApiShipmentPage,
+  ApiShipmentsQuery,
+  ApiWarningCode,
 } from "@dahab/shared";
-import { and, eq, gt, inArray, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { fromUniqueViolation } from "../../lib/errors.ts";
+import type { FileStore } from "../../lib/file-store.ts";
 import type { Member } from "../../lib/member.ts";
 import { sameStore, shipmentsOfMember } from "../../lib/scope.ts";
 import { knownAreas } from "../areas/open-areas.ts";
@@ -28,9 +30,12 @@ import { type Label, readLabels } from "../labels/label-data.ts";
 import { stepsOf } from "../merchant-shipments/own-shipment-view.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import { opensBeforePaying } from "../merchants/opening-rule.ts";
+import { insertParcels } from "../shipments/order-parcels.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { placeFromMerchant } from "../tracking/track-requests.ts";
+import { deliveryPhotoFile } from "../webhooks/door-facts.ts";
 import { waysIn } from "./answers.ts";
-import { areaAfter, areaFor, storeFor } from "./api-place.ts";
+import { areaFor, storeFor } from "./api-place.ts";
 import { ApiProblem } from "./api-problem.ts";
 import { countShipments, listShipments } from "./api-shipment-list.ts";
 import {
@@ -38,46 +43,92 @@ import {
   findApiShipment,
   findApiShipments,
   type Links,
+  toApiOrder,
 } from "./api-shipment-view.ts";
 import type { ApiShipments } from "./api-shipments.ts";
 import { answerLive } from "./live-answers.ts";
+import { editedFields, warningsBefore } from "./live-fields.ts";
 
 const isNumbered = (number: string) => eq(shipments.number, number);
+const isFirstParcel = sql`coalesce(${shipments.parcelNo}, 1) = 1`;
+
+type Parcel = ApiOrderInput["parcels"][number];
+type Sent = Pick<ApiShipmentInput, "reference" | "store_id">;
+
+interface LiveNeeds {
+  db: Db;
+  writer: OwnShipmentsWriter;
+  links: Links;
+  changes: Pick<OwnChangesService, "askIn">;
+  /** صور التسليم */
+  store: Pick<FileStore, "read">;
+}
 
 export class LiveShipments implements ApiShipments {
   readonly #db: Db;
   readonly #writer: OwnShipmentsWriter;
   readonly #links: Links;
   readonly #changes: Pick<OwnChangesService, "askIn">;
+  readonly #store: Pick<FileStore, "read">;
 
-  constructor(
-    db: Db,
-    writer: OwnShipmentsWriter,
-    links: Links,
-    changes: Pick<OwnChangesService, "askIn">,
-  ) {
+  constructor({ db, writer, links, changes, store }: LiveNeeds) {
     this.#changes = changes;
     this.#db = db;
     this.#writer = writer;
     this.#links = links;
+    this.#store = store;
   }
 
   async create(member: Member, input: ApiShipmentInput, meta: RequestMeta) {
+    const { made, isNew } = await this.#once(
+      member,
+      () => this.#sentBefore(member, input),
+      async (tx) => {
+        const { rows, warnings } = await this.#insert(tx, member, input, [input], meta);
+        const where = eq(shipments.id, onlyRow(rows).id);
+        return (await this.#find(tx, member, where, warnings)).shipment;
+      },
+    );
+    return { isNew, shipment: made };
+  }
+
+  async createOrder(member: Member, input: ApiOrderInput, meta: RequestMeta) {
+    const { made, isNew } = await this.#once(
+      member,
+      () => this.#orderBefore(member, input),
+      async (tx) => {
+        const { rows, warnings } = await this.#insert(tx, member, input, input.parcels, meta);
+        return this.#order(tx, member, rows[0]?.orderNumber ?? null, warnings);
+      },
+    );
+    return { isNew, order: made };
+  }
+
+  /** إرسال رقم الطلب مرتين يعيد ما أُنشئ أولاً، ولو وصلا معاً */
+  async #once<T>(
+    member: Member,
+    before: () => Promise<T | null>,
+    insert: (tx: Tx) => Promise<T>,
+  ): Promise<{ isNew: boolean; made: T }> {
     if (!member.isMerchantActive) throw new ApiProblem(403, "merchant_stopped");
-    const before = await this.#sentBefore(member, input);
-    if (before) return { isNew: false, shipment: before };
+    const known = await before();
+    if (known) return { isNew: false, made: known };
     try {
-      const shipment = await this.#db.asMember(member, (tx) =>
-        this.#insert(tx, member, input, meta),
-      );
-      return { isNew: true, shipment };
+      return { isNew: true, made: await this.#db.asMember(member, insert) };
     } catch (error) {
       // وصل الطلب نفسه مرتين معاً، وسبقه الآخر
       if (!fromUniqueViolation(error)?.fields?.reference) throw error;
-      const first = await this.#sentBefore(member, input);
+      const first = await before();
       if (!first) throw error;
-      return { isNew: false, shipment: first };
+      return { isNew: false, made: first };
     }
+  }
+
+  getOrder(member: Member, number: string): Promise<ApiOrder> {
+    return this.#db.asMember(member, async (tx) => {
+      const { row } = await this.#find(tx, member, isNumbered(number));
+      return this.#order(tx, member, row.orderNumber);
+    });
   }
 
   get(member: Member, number: string): Promise<ApiShipmentPage> {
@@ -86,6 +137,15 @@ export class LiveShipments implements ApiShipments {
       const steps = await stepsOf(tx, row);
       return { ...shipment, timeline: steps.map(({ at, title }) => ({ at, text: title })) };
     });
+  }
+
+  async photo(member: Member, number: string): Promise<Buffer> {
+    const file = await this.#db.asMember(member, async (tx) => {
+      const { row } = await this.#find(tx, member, isNumbered(number));
+      return deliveryPhotoFile(tx, row);
+    });
+    if (file === null) throw new ApiProblem(404, "no_photo");
+    return this.#store.read(file);
   }
 
   list(member: Member, query: ApiShipmentsQuery): Promise<ApiShipmentList> {
@@ -140,43 +200,83 @@ export class LiveShipments implements ApiShipments {
     });
   }
 
-  async #insert(tx: Tx, member: Member, input: ApiShipmentInput, meta: RequestMeta) {
+  async #insert(
+    tx: Tx,
+    member: Member,
+    input: Omit<ApiOrderInput, "parcels">,
+    parcels: readonly Parcel[],
+    meta: RequestMeta,
+  ): Promise<{ rows: ShipmentRow[]; warnings: ApiWarningCode[] }> {
     const storeId = await storeFor(tx, member, input.store_id);
     const place = await areaFor(tx, member, input, await knownAreas(tx, input.province));
-    const warnings = await warningsBefore(tx, member, input);
-    const row = await this.#writer.insertIn(
-      tx,
-      member,
-      {
-        ...{ storeId, reference: input.reference, governorate: input.province, ...place },
-        ...{ recipientName: input.name, recipientPhone: input.phone },
-        ...{ recipientPhone2: input.phone2, address: input.address, pieces: input.pieces },
-        ...{ codAmount: input.cod_amount, declaredValue: input.declared_value },
-        ...{ description: input.description, notes: input.notes },
-        allowOpen: input.allow_open ?? (await opensBeforePaying(tx, member.merchantId)),
-      },
-      meta,
-      { source: "link" },
+    const warnings = await warningsBefore(tx, member, input.phone, parcels);
+    const shared = {
+      ...{ storeId, reference: input.reference, governorate: input.province, ...place },
+      ...{ recipientName: input.name, recipientPhone: input.phone },
+      ...{ recipientPhone2: input.phone2, address: input.address, notes: input.notes },
+      allowOpen: input.allow_open ?? (await opensBeforePaying(tx, member.merchantId)),
+    };
+    const [first, ...more] = parcels.map((parcel) => ({
+      ...{ codAmount: parcel.cod_amount, declaredValue: parcel.declared_value },
+      ...{ pieces: parcel.pieces, description: parcel.description },
+    }));
+    if (!first) throw new ApiProblem(422, "parcel_count", "parcels");
+    const rows = await insertParcels({ ...shared, ...first }, more, (fields, order) =>
+      this.#writer.insertIn(tx, member, fields, meta, { source: "link", order }),
     );
-    if (row.areaId === null) warnings.push("area_unknown");
-    if (row.fee !== null && row.codAmount > 0 && row.codAmount < row.fee) {
-      warnings.push("below_fee");
-    }
-    return (await this.#find(tx, member, eq(shipments.id, row.id), warnings)).shipment;
+    if (input.location) await placeFromMerchant(tx, rows, input.location);
+    if (place.areaId === null) warnings.push("area_unknown");
+    const cod = rows.reduce((sum, { codAmount }) => sum + codAmount, 0);
+    const fee = rows.reduce((sum, row) => sum + (row.fee ?? 0), 0);
+    if (cod > 0 && cod < fee) warnings.push("below_fee");
+    return { rows, warnings };
   }
 
-  /** الشحنة الأولى بهذا الرقم من المتجر نفسه، كما هي الآن */
-  #sentBefore(member: Member, { reference, store_id }: ApiShipmentInput) {
+  /** الشحنة الأولى بهذا الرقم من المتجر نفسه، كما هي الآن. ومن طلب في عدة طرود: أول طرد */
+  #sentBefore(member: Member, sent: Sent): Promise<ApiShipment | null> {
     return this.#db.asMember(member, async (tx) => {
-      const storeId = await storeFor(tx, member, store_id);
-      const same = and(
-        eq(shipments.merchantId, member.merchantId),
-        eq(shipments.reference, reference),
-        sameStore(shipments.storeId, storeId),
-      );
-      const [found] = await findApiShipments(tx, member, same, this.#links, ["already_exists"]);
+      const found = await this.#withReference(tx, member, sent);
       return found?.shipment ?? null;
     });
+  }
+
+  #orderBefore(member: Member, input: ApiOrderInput): Promise<ApiOrder | null> {
+    return this.#db.asMember(member, async (tx) => {
+      const found = await this.#withReference(tx, member, input);
+      if (!found) return null;
+      const { orderNumber, parcelCount } = found.row;
+      if (parcelCount !== input.parcels.length) {
+        throw new ApiProblem(409, "reference_used", "reference");
+      }
+      return this.#order(tx, member, orderNumber, ["already_exists"]);
+    });
+  }
+
+  async #withReference(tx: Tx, member: Member, { reference, store_id }: Sent) {
+    const storeId = await storeFor(tx, member, store_id);
+    const same = and(
+      eq(shipments.merchantId, member.merchantId),
+      eq(shipments.reference, reference),
+      sameStore(shipments.storeId, storeId),
+      isFirstParcel,
+    );
+    const [found] = await findApiShipments(tx, member, same, this.#links, ["already_exists"]);
+    return found;
+  }
+
+  async #order(
+    tx: Tx,
+    member: Member,
+    orderNumber: string | null,
+    warnings: readonly ApiWarningCode[] = [],
+  ): Promise<ApiOrder> {
+    if (orderNumber === null) throw new ApiProblem(404, "not_an_order");
+    const where = eq(shipments.orderNumber, orderNumber);
+    const found = await findApiShipments(tx, member, where, this.#links);
+    return toApiOrder(
+      found.map(({ shipment }) => shipment),
+      warnings,
+    );
   }
 
   #find(
@@ -188,60 +288,3 @@ export class LiveShipments implements ApiShipments {
     return findApiShipment(tx, member, where, this.#links, warnings);
   }
 }
-
-/** أقل من هذا لا يكفي لمعرفة معتاده */
-const ENOUGH_TO_COMPARE = 20;
-/** تُحسب قبل الإضافة، فلا تدخل الشحنة في معتاد صاحبها */
-async function warningsBefore(
-  tx: Tx,
-  { merchantId }: Member,
-  { phone, cod_amount: cod, declared_value: value }: ApiShipmentInput,
-): Promise<ApiWarningCode[]> {
-  const warnings: ApiWarningCode[] = [];
-  if (value === null) {
-    const { rows } = await tx.execute<{ usual: string | null }>(sql`
-      select case when count(*) >= ${ENOUGH_TO_COMPARE} then avg(cod_amount) end as usual
-      from (select cod_amount from shipments
-        where merchant_id = ${merchantId} and cod_amount > 0 order by id desc limit 100) latest`);
-    const { usual } = onlyRow(rows);
-    if (usual !== null && cod > 2 * Number(usual)) warnings.push("declared_value_advised");
-  }
-  const twins = await tx.$count(
-    shipments,
-    and(
-      or(eq(shipments.recipientPhone, phone), eq(shipments.recipientPhone2, phone)),
-      eq(shipments.merchantId, merchantId),
-      eq(shipments.codAmount, cod),
-      gt(shipments.createdAt, sql`now() - interval '1 day'`),
-    ),
-  );
-  if (twins > 0) warnings.push("possible_duplicate");
-  return warnings;
-}
-
-/** ما أُرسل وحده، بعد فحصه مع ما بقي من الشحنة */
-async function editedFields(tx: Tx, member: Member, row: ShipmentRow, input: ApiShipmentEdit) {
-  const { cod_amount = row.codAmount, declared_value = row.declaredValue } = input;
-  const wrong = apiAmountsProblem({ cod_amount, declared_value });
-  if (wrong) throw ApiProblem.ofFields(wrong);
-  const areas = await knownAreas(tx, input.province ?? row.governorate);
-  const place = await areaAfter(tx, member, row, input, areas);
-  return withoutMissing({
-    ...place,
-    governorate: input.province,
-    address: input.address,
-    recipientName: input.name,
-    recipientPhone: input.phone,
-    recipientPhone2: input.phone2,
-    codAmount: input.cod_amount,
-    declaredValue: input.declared_value,
-    pieces: input.pieces,
-    description: input.description,
-    notes: input.notes,
-    allowOpen: input.allow_open,
-  });
-}
-
-type Given<T> = { [K in keyof T]?: Exclude<T[K], undefined> };
-const withoutMissing = <T extends object>(fields: T): Given<T> =>
-  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Given<T>;
