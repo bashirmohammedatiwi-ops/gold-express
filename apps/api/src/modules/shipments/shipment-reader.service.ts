@@ -1,15 +1,32 @@
 /** قراءة الشحنات: البحث والملف والهاتف */
-import type { Shipment, ShipmentList, shipmentListQuery } from "@dahab/shared";
-import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import {
+  COUNTED_SHIPMENTS,
+  type Shipment,
+  type ShipmentFilters,
+  type ShipmentList,
+  type ShipmentTotals,
+  type shipmentListQuery,
+} from "@dahab/shared";
+import { and, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
-import type { Db } from "../../db/client.ts";
+import type { Db, Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
+import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
-import { FILTERED_DEPTH, isBroad, latestAt, matching, placesOf, wanted } from "./shipment-paths.ts";
+import { numbersOfDays, wanted } from "./shipment-filters.ts";
+import {
+  deliveredWithin,
+  FILTERED_DEPTH,
+  isBroad,
+  latestAt,
+  matching,
+  placesOf,
+  someAt,
+} from "./shipment-paths.ts";
 import { summaryFor, toSummary, viewShipment } from "./shipment-view.ts";
 
 export class ShipmentReader {
@@ -25,25 +42,41 @@ export class ShipmentReader {
     size = PAGE,
   ): Promise<ShipmentList> {
     return this.#db.asActor(actor, async (tx) => {
-      const { q, cursor, ...filters } = query;
-      const conditions = [shipmentsInScope(actor), ...wanted(filters)];
-      if (cursor) conditions.push(lt(shipments.id, cursor));
-      const where = and(...conditions);
-      const isFiltered = Object.values(filters).some((value) => value !== undefined);
-      const depth = q && isFiltered ? Math.max(FILTERED_DEPTH, size + 1) : size + 1;
-      const slice = { depth, before: cursor };
-      const places = isBroad(filters) ? placesOf(actor, filters) : [];
-      const ids = q ? matching(actor, q, slice) : latestAt(places, where, slice);
-
       const rows = await tx
         .select({ id: shipments.id, ...summaryFor(actor) })
         .from(shipments)
         .leftJoin(areas, eq(areas.id, shipments.areaId))
-        .where(and(where, ids && inArray(shipments.id, ids)))
+        .where(await found(tx, actor, query, size + 1))
         .orderBy(desc(shipments.id))
         .limit(size + 1);
       const page = pageOf(rows, (row) => row.id, size);
       return { ...page, items: page.items.map(({ id: _, ...row }) => toSummary(actor, row)) };
+    });
+  }
+
+  totals(actor: Actor, query: ShipmentFilters): Promise<ShipmentTotals> {
+    return this.#db.asActor(actor, async (tx) => {
+      const most = COUNTED_SHIPMENTS + 1;
+      const listed = tx
+        .select({ amount: visibleAmount(actor).as("amount") })
+        .from(shipments)
+        .where(await found(tx, actor, query, most, someAt))
+        .orderBy(desc(shipments.id))
+        .limit(most)
+        .as("listed");
+      const [row] = await tx
+        .select({
+          count: sql<number>`count(*)`.mapWith(Number),
+          amount: sql<number>`coalesce(sum(${listed.amount}), 0)`.mapWith(Number),
+          hidden: sql<number>`count(*) filter (where ${listed.amount} is null)`.mapWith(Number),
+        })
+        .from(listed);
+      if (!row) throw new Error("count returned nothing");
+      const isMore = row.count === most;
+      return {
+        ...{ count: isMore ? COUNTED_SHIPMENTS : row.count, isMore },
+        ...{ amount: isMore ? null : row.amount, hidden: row.hidden },
+      };
     });
   }
 
@@ -68,4 +101,30 @@ export class ShipmentReader {
       return { phone: row.recipientPhone, phone2: row.recipientPhone2 };
     });
   }
+}
+
+/** شرط القائمة: ما يراه السائل، وما اختاره، والطريق إلى أول عدد منها */
+async function found(
+  tx: Tx,
+  actor: Actor,
+  { q, cursor, ...filters }: z.output<typeof shipmentListQuery>,
+  depth: number,
+  at: typeof latestAt | typeof someAt = latestAt,
+): Promise<SQL | undefined> {
+  const where = and(
+    shipmentsInScope(actor),
+    ...wanted(actor, filters),
+    ...(await numbersOfDays(tx, filters)),
+    cursor === undefined ? undefined : lt(shipments.id, cursor),
+  );
+  const isFiltered = Object.values(filters).some((value) => value !== undefined);
+  const slice = {
+    depth: q && isFiltered ? Math.max(FILTERED_DEPTH, depth) : depth,
+    before: cursor,
+  };
+  const places = isBroad(filters) ? placesOf(actor, filters) : [];
+  const ids = q
+    ? matching(actor, q, slice)
+    : (deliveredWithin(filters, where, depth) ?? at(places, where, depth));
+  return and(where, ids && inArray(shipments.id, ids));
 }

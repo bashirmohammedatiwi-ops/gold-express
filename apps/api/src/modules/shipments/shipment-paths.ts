@@ -1,19 +1,19 @@
 /** الطرق إلى الشحنات: كل طريق له فهرسه، ونجمعها بـ union، لأن or يدفع القاعدة إلى المرور على ملايين الشحنات */
 import {
+  addDays,
   isShipmentNumber,
   normalizeCode,
   normalizeIraqiMobile,
-  type shipmentListQuery,
+  type ShipmentFilters,
   toLatinDigits,
 } from "@dahab/shared";
-import { eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import type { z } from "zod";
 import { shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { branchIdsOfRegion, escapeLike, IS_LATE, IS_OPEN } from "../../lib/scope.ts";
+import { branchIdsOfRegion, escapeLike, IS_OPEN } from "../../lib/scope.ts";
 
-type Filters = Omit<z.output<typeof shipmentListQuery>, "q" | "cursor">;
+export type Filters = Omit<ShipmentFilters, "q">;
 
 /** مع فلتر آخر قد تسقط أحدث الشحنات، فنأخذ من كل طريق أكثر مما يُعرض */
 export const FILTERED_DEPTH = 500;
@@ -99,45 +99,58 @@ export function placesOf(actor: Actor, { atBranchId, branchId, regionId }: Filte
   return [];
 }
 
+const ofEach = (places: Place[], where: SQL | undefined, depth: number) =>
+  places.map(
+    ({ column, branches }) => sql`(select recent.id from (${branches}) as place(id)
+      cross join lateral (select ${shipments.id} from ${shipments}
+        where ${column} = place.id and ${where} order by ${shipments.id} desc limit ${depth}) recent)`,
+  );
+
 /**
  * آخر شحنات كل فرع، من فهرس كل عمود وحده. فرع جديد له عشر شحنات
  * لا نجدها بالمرور على آخر ما في الشركة.
  */
-export function latestAt(places: Place[], where: SQL | undefined, slice: Slice): SQL | undefined {
+export function latestAt(places: Place[], where: SQL | undefined, depth: number): SQL | undefined {
   if (places.length === 0) return undefined;
-  const { end } = latestFirst(slice, sql`${shipments.id}`);
-  const paths = places.map(
-    ({ column, branches }) => sql`(select recent.id from (${branches}) as place(id)
-      cross join lateral (select ${shipments.id} from ${shipments}
-        where ${column} = place.id and ${where} ${end}) recent)`,
-  );
-  return sql`(${sql.join(paths, sql` union `)})`;
+  return sql`(${sql.join(ofEach(places, where, depth), sql` union `)})`;
 }
 
 /**
- * المرور من فروعه يسبق غيره حين لا يضيّق الفلتر شيئاً: لا فلتر سوى المكان، أو «سُلّمت» وهي أكثر الشحنات.
- * ما سواهما نادر في الفرع وله فهرسه، فالمرور من كل فرع يقرأ شحناته كلها بحثاً عن القليل.
+ * للعد وحده: نتوقف حين نبلغ أكثر ما يُعد، ولا نرتب شحنات كل فروع الإقليم.
+ * الشحنة قد تأتي من كل عمود مرة، فنأخذ العدد مضروباً بالأعمدة.
  */
-export function isBroad({ atBranchId, branchId, regionId, status, ...narrow }: Filters): boolean {
-  if (status !== undefined && status !== "delivered") return false;
-  return Object.values(narrow).every((value) => value === undefined);
+export function someAt(places: Place[], where: SQL | undefined, depth: number): SQL | undefined {
+  if (places.length === 0) return undefined;
+  return sql`(select id from (${sql.join(ofEach(places, where, depth), sql` union all `)}) as every_way(id)
+    limit ${depth * places.length})`;
 }
 
-/** ما اختاره في الفلاتر */
-export const wanted = (query: Filters): (SQL | undefined)[] => {
-  const { status, direction, merchantId, branchId, atBranchId, regionId } = query;
-  const { stationId, courierId } = query;
-  return [
-    status && eq(shipments.status, status),
-    direction && eq(shipments.direction, direction),
-    merchantId ? eq(shipments.merchantId, merchantId) : undefined,
-    query.needsArea ? isNull(shipments.areaId) : undefined,
-    query.offHours ? isNotNull(shipments.offHoursAt) : undefined,
-    branchId ? or(eq(originBranchId, branchId), eq(destinationBranchId, branchId)) : undefined,
-    atBranchId ? eq(currentBranchId, atBranchId) : undefined,
-    regionId ? inArray(currentBranchId, branchIdsOfRegion(regionId)) : undefined,
-    stationId ? eq(shipments.stationId, stationId) : undefined,
-    courierId ? eq(shipments.holderUserId, courierId) : undefined,
-    query.late ? IS_LATE : undefined,
-  ];
-};
+/** أكثر ما يُرتَّب كله من أيام التسليم. فوقها المرور من الأحدث أسرع، فالمسلّمات كثيرة */
+const SORTED_DAYS = 7;
+/**
+ * ما سُلّم في أيام قليلة نبدأ من فهرس وقت تسليمه. القاعدة وحدها تمر على كل ما أُضيف بعدها
+ * بحثاً عنه، لأنها لا تعرف أن الشحنة تُسلَّم بعد أيام من إضافتها.
+ */
+export function deliveredWithin(
+  { deliveredFrom, deliveredTo }: Filters,
+  where: SQL | undefined,
+  depth: number,
+): SQL | undefined {
+  if (!deliveredFrom || !deliveredTo || deliveredTo >= addDays(deliveredFrom, SORTED_DAYS)) {
+    return undefined;
+  }
+  return sql`(select ${shipments.id} from ${shipments} where ${where}
+    order by ${shipments.id} + 0 desc limit ${depth})`;
+}
+
+/**
+ * المرور من فروعه يسبق غيره حين لا يضيّق الفلتر شيئاً: لا فلتر سوى المكان والأيام، أو «سُلّمت» وهي أكثر الشحنات.
+ * ما سواهما نادر في الفرع وله فهرسه، فالمرور من كل فرع يقرأ شحناته كلها بحثاً عن القليل.
+ */
+export function isBroad({ status, ...filters }: Filters): boolean {
+  if (status !== undefined && status !== "delivered") return false;
+  const { atBranchId, branchId, regionId, createdFrom, createdTo, ...rest } = filters;
+  // أيام التسليم لها فهرسها. الشحنة قد تُسلَّم بعد شهر من إضافتها، فلا يحد المرور من الفروع أول
+  const { deliveredTo, ...narrow } = rest;
+  return Object.values(narrow).every((value) => value === undefined);
+}

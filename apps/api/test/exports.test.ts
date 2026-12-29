@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AuditEntry, Merchant, Shipment } from "@dahab/shared";
+import { type AuditEntry, formatDate, type Merchant, type Shipment } from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -212,6 +212,8 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/auth/security": "أحداث حساب المستخدم نفسه",
   "/api/agreements/counts": "أرقام على أزرار القائمة",
   "/api/price-lists": "أسماء للاختيار، وأسعار كل قائمة في ملف prices",
+  "/api/saved-searches": "أسماء على أزرار القائمة لصاحبها، ونتيجة كل بحث ملف الشحنات نفسه",
+  "/api/shipments/totals": "عدد ومجموع فوق القائمة، وهما في آخر ملفها",
   "/api/modules": "مفاتيح تشغيل",
   "/api/branch-names": "أسماء للاختيار",
   "/api/labels": "ملصقات للطباعة",
@@ -599,6 +601,27 @@ describe("الملف هو ما في الشاشة", () => {
     expect(about).toContainEqual(["النطاق", "النجف"]);
     expect(about).toContainEqual(["الحالة", "جديدة"]);
     expect(about).toContainEqual(["مجموع المبلغ (د.ع)", 60 * 45_000]);
+  });
+
+  test("الأعمدة التي اختارها بترتيبها، وبعد رقم الشحنة واسم زبونها", async () => {
+    const [list] = await rowsOf(najaf, "shipments", "&status=new&columns=net,turn,amount");
+    expect(list?.[0]).toEqual([
+      "رقم الشحنة",
+      "الزبون",
+      "للتاجر (د.ع)",
+      "الدور على",
+      "المبلغ (د.ع)",
+    ]);
+    expect(list?.[1]?.slice(2)).toEqual(["بلا منطقة", "النجف، يحدد منطقتها", 45_000]);
+    expect((await download(najaf, "shipments", "&columns=salary")).statusCode).toBe(422);
+  });
+
+  test("كل شرط في رأس الملف باسمه، والفرع باسمه لا برقمه", async () => {
+    const query = `&fromBranchId=${w.najaf.id}&createdFrom=today&createdTo=today&idleDays=2`;
+    const about = (await rowsOf(najaf, "shipments", query)).at(-1);
+    expect(about).toContainEqual(["خرجت من فرع", "النجف"]);
+    expect(about).toContainEqual(["أُضيفت من", formatDate(new Date().toISOString())]);
+    expect(about).toContainEqual(["بلا حركة منذ", "يومين"]);
   });
 
   test("مجموع فيه مبلغ مخفي يُكتب أنه مخفي، لا صفراً", () => {

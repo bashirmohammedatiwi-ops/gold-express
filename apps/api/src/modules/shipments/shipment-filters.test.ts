@@ -1,0 +1,181 @@
+import type { ShipmentList, ShipmentTotals } from "@dahab/shared";
+import { and, desc } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
+import { countCash, deliverBy } from "../../../test/money.ts";
+import { rowsRead } from "../../../test/rows-read.ts";
+import { actorOf } from "../../../test/world.ts";
+import { shipments } from "../../db/schema/index.ts";
+import { numbersOfDays, wanted } from "./shipment-filters.ts";
+
+let w: BranchWork;
+beforeAll(async () => {
+  w = await createBranchWork();
+});
+afterAll(() => w.close());
+
+const listed = async (query: string, cookie = w.cookies.admin): Promise<string[]> =>
+  (await w.must<ShipmentList>(cookie, "GET", `/api/shipments?${query}`)).items.map((s) => s.number);
+const totals = (query: string, cookie = w.cookies.admin) =>
+  w.must<ShipmentTotals>(cookie, "GET", `/api/shipments/totals?${query}`);
+const set = (number: string, values: string) =>
+  w.owner.query(`update shipments set ${values} where number = $1`, [number]);
+
+describe("الأيام بتوقيت بغداد", () => {
+  let beforeMidnight: string;
+  let afterMidnight: string;
+  let nextDay: string;
+  beforeAll(async () => {
+    [beforeMidnight, afterMidnight, nextDay] = [
+      await w.create(),
+      await w.create(),
+      await w.create(),
+    ];
+    await set(beforeMidnight, "created_at = '2026-01-10 23:50+03'");
+    await set(afterMidnight, "created_at = '2026-01-11 00:10+03'");
+    await set(nextDay, "created_at = '2026-01-12 00:00+03'");
+  });
+
+  test("اليوم الأخير داخل، ومنتصف الليل يفصل بين يومين", async () => {
+    expect(await listed("createdFrom=2026-01-11&createdTo=2026-01-11")).toEqual([afterMidnight]);
+    expect(await listed("createdTo=2026-01-10")).toEqual([beforeMidnight]);
+    expect(await listed("createdFrom=2026-01-10&createdTo=2026-01-12")).toEqual([
+      nextDay,
+      afterMidnight,
+      beforeMidnight,
+    ]);
+    expect(await listed("createdFrom=2026-01-12")).toContain(nextDay);
+  });
+
+  test("من لا يرى إلا فرعه يجد أيامه، ولا يجد أيام غيره", async () => {
+    const day = "createdFrom=2026-01-11&createdTo=2026-01-11";
+    expect(await listed(day, w.cookies.manager)).toEqual([afterMidnight]);
+    expect(await listed(day, w.cookies.mosulManager)).toEqual([]);
+  });
+
+  test("شحنة بدأ حفظها قبل منتصف الليل وأخذت رقماً بعد التي تليها لا تسقط", async () => {
+    // أُعطيت الأولى رقمها بعد الثانية مع أن وقتها أسبق
+    const [second, first] = [await w.create(), await w.create()];
+    await set(second, "created_at = '2026-02-02 00:00:05+03'");
+    await set(first, "created_at = '2026-02-01 23:59:58+03'");
+    expect(await listed("createdFrom=2026-02-01&createdTo=2026-02-01")).toEqual([first]);
+    expect(await listed("createdFrom=2026-02-02&createdTo=2026-02-02")).toEqual([second]);
+  });
+
+  test("يوم التسليم غير يوم الإنشاء، ولا يدخله ما لم يُسلَّم", async () => {
+    const [number, moved] = [await w.create(), await w.create()];
+    const created = "created_at = '2026-03-01 10:00+03'";
+    await set(
+      number,
+      `${created}, status = 'delivered', status_changed_at = '2026-03-05 23:59+03'`,
+    );
+    await set(moved, `${created}, status_changed_at = '2026-03-05 11:00+03'`);
+    const day = "deliveredFrom=2026-03-05&deliveredTo=2026-03-05";
+    expect(await listed(day)).toEqual([number]);
+    expect(await listed(`${day}&createdFrom=2026-03-02`)).toEqual([]);
+    expect(await listed("deliveredTo=2026-03-04")).toEqual([]);
+  });
+
+  test("يوم قديم لا يمر على ما جاء بعده", async () => {
+    await w.db.asSystem(async (tx) => {
+      const day = { createdFrom: "2026-01-11", createdTo: "2026-01-11" };
+      const admin = actorOf("hq_admin", w.people.courier.id, { scope: "company" });
+      const where = and(...wanted(admin, day), ...(await numbersOfDays(tx, day)));
+      const page = () =>
+        tx.select().from(shipments).where(where).orderBy(desc(shipments.id)).limit(20);
+      // التي قبلها والتي بعدها حدان لا يُقرآن
+      expect(await rowsRead(tx, "shipments", page)).toBeLessThanOrEqual(3);
+    });
+  });
+});
+
+describe("ما بها", () => {
+  const has = async (number: string, query: string, cookie?: string) =>
+    (await listed(`q=${number}&${query}`, cookie)).includes(number);
+
+  test("الوجهة والمصدر والمحافظة", async () => {
+    const number = await w.create();
+    expect(await has(number, `fromBranchId=${w.najaf.id}&toBranchId=${w.basra.id}`)).toBe(true);
+    expect(await has(number, `fromBranchId=${w.basra.id}`)).toBe(false);
+    expect(await has(number, `toBranchId=${w.najaf.id}`)).toBe(false);
+    expect(await has(number, "governorate=basra")).toBe(true);
+    expect(await has(number, "governorate=nineveh")).toBe(false);
+  });
+
+  test("دخلت مخزن فرع تبقى معروفة بعد خروجها، ولمن يراها وحده", async () => {
+    const number = await w.create();
+    const passed = `passedBranchId=${w.najaf.id}`;
+    expect(await has(number, passed)).toBe(false);
+    await w.mustAct(w.cookies.najafStore, number, "warehouse_in");
+    await set(number, `current_branch_id = ${w.basra.id}`);
+    expect(await has(number, passed)).toBe(true);
+    expect(await has(number, `passedBranchId=${w.basra.id}`)).toBe(false);
+    expect(await listed(passed, w.cookies.manager)).toEqual([number]);
+    expect(await listed(passed, w.cookies.mosulManager)).toEqual([]);
+  });
+
+  test("مؤجلة: موعد فات، أو اليوم، أو بعده. وما انتهى لا موعد له", async () => {
+    const number = await w.stored();
+    const when = async (days: number) => {
+      await set(number, `postponed_to = '${inDays(days)}'`);
+      const found = await Promise.all(
+        ["past", "today", "later"].map((value) => has(number, `postponed=${value}`)),
+      );
+      return found.map(Number).join("");
+    };
+    expect(await when(-1)).toBe("100");
+    expect(await when(0)).toBe("010");
+    expect(await when(1)).toBe("001");
+    await set(number, "status = 'delivered'");
+    expect(await when(0)).toBe("000");
+    expect(await has(number, "open=true")).toBe(false);
+  });
+
+  test("بلا حركة، وعدد المحاولات، والسبب", async () => {
+    const number = await w.stored();
+    await set(
+      number,
+      "status_changed_at = now() - interval '73 hours', attempts = 2, failure_reason = 'no_answer'",
+    );
+    expect(await has(number, "idleDays=3")).toBe(true);
+    expect(await has(number, "idleDays=4")).toBe(false);
+    expect(await has(number, "minAttempts=2&reason=no_answer")).toBe(true);
+    expect(await has(number, "minAttempts=3")).toBe(false);
+    expect(await has(number, "reason=refused")).toBe(false);
+  });
+
+  test("قيمة خاطئة في الرابط تُرفض ولا تُهمل", async () => {
+    for (const query of ["createdFrom=2026-02-30", "idleDays=0", "minAmount=-1", "reason=x"]) {
+      const res = await w.call(w.cookies.admin, "GET", `/api/shipments?${query}`);
+      expect(res.statusCode, query).toBe(422);
+    }
+  });
+});
+
+describe("المبلغ والمجموع", () => {
+  test("المدى يشمل طرفيه، والمجموع مجموع ما في القائمة", async () => {
+    const numbers = [];
+    for (const codAmount of [610_000, 620_000, 630_000]) {
+      numbers.unshift(await w.create({ codAmount }));
+    }
+    expect(await listed("minAmount=610000&maxAmount=620000")).toEqual(numbers.slice(1));
+    const found = { count: 3, isMore: false, amount: 1_860_000, hidden: 0 };
+    expect(await totals("minAmount=610000")).toEqual(found);
+    expect(await totals("minAmount=610000", w.cookies.manager)).toEqual(found);
+    expect((await totals("minAmount=610000", w.cookies.mosulManager)).count).toBe(0);
+  });
+
+  test("من يعدّ النقد لا يعرف بالفلتر ولا بالمجموع مبلغاً لم يُعدّ", async () => {
+    const number = await w.stored({ codAmount: 71_000 });
+    await deliverBy(w, w.people.courier, w.cookies.courier, number, 71_000);
+    const range = "minAmount=71000&maxAmount=71000";
+    expect(await listed(range)).toEqual([number]);
+    expect(await listed(range, w.cookies.witness)).toEqual([]);
+    expect(await totals(`q=${number}`, w.cookies.witness)).toEqual({
+      ...{ count: 1, isMore: false, amount: 0, hidden: 1 },
+    });
+    await countCash(w, w.people.courier, w.cookies.courier);
+    expect(await listed(range, w.cookies.witness)).toEqual([number]);
+    expect((await totals(`q=${number}`, w.cookies.witness)).amount).toBe(71_000);
+  });
+});

@@ -3,9 +3,12 @@ import { z } from "zod";
 import { geoPointSchema } from "../delivery-place.ts";
 import { DIRECT_OPERATIONS, OPERATION_CODES } from "../operations.ts";
 import { DIRECTIONS, FAILURE_REASON_CODES, HOLDER_TYPES, STATUSES } from "../shipment.ts";
+import { SHIPMENT_COLUMN_CODES } from "../shipment-columns.ts";
 import { isShipmentNumber } from "../shipment-number.ts";
 import {
   amount,
+  amountText,
+  dayText,
   governorate,
   id,
   idText,
@@ -91,12 +94,17 @@ export const shipmentSummarySchema = z.object({
   originBranchName: z.string(),
   destinationBranchName: z.string().nullable(),
   currentBranchName: z.string(),
+  pieces: z.number().int(),
+  /** null حتى تُحدد المنطقة */
+  fee: z.number().int().nullable(),
   /** null مخفي عمّن يعدّ نقد المندوب حتى يُعدّ */
   codAmount: z.number().int().nullable(),
   status: z.enum(STATUSES),
   direction: z.enum(DIRECTIONS),
   holderType: z.enum(HOLDER_TYPES),
   holderName: z.string().nullable(),
+  /** آخر مندوب خرج بها، ولو عادت بعده إلى المخزن */
+  courierName: z.string().nullable(),
   attempts: z.number().int(),
   failureReason: z.enum(FAILURE_REASON_CODES).nullable(),
   postponedTo: z.string().nullable(),
@@ -146,7 +154,6 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   address: z.string(),
   hasSecondPhone: z.boolean(),
   declaredValue: z.number().int().nullable(),
-  pieces: z.number().int(),
   description: z.string().nullable(),
   notes: z.string().nullable(),
   allowOpen: z.boolean(),
@@ -154,7 +161,6 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   trackingToken: z.string().nullable(),
   /** كُتب آخر الهاتف خطأ مرات، فتوقف البلاغ والإيصال على رابطه */
   isLinkStopped: z.boolean(),
-  fee: z.number().int().nullable(),
   /** لمن يحق له رؤية الأسعار فقط */
   pricing: pricingSchema.nullable(),
   events: z.array(shipmentEventSchema),
@@ -178,6 +184,15 @@ export const operationResultSchema = z.object({
 export const phonesSchema = z.object({ phone: z.string(), phone2: z.string().nullable() });
 export type Phones = z.infer<typeof phonesSchema>;
 
+/** أعمدة يختارها للشاشة وللملف، بترتيبها. بلا اختيار: أعمدة كل واحد منهما */
+export const shipmentColumnsText = z
+  .string()
+  .transform((codes) => [...new Set(codes.split(","))])
+  .pipe(z.array(z.enum(SHIPMENT_COLUMN_CODES, "عمود غير معروف")));
+
+/** مؤجلة إلى موعد فات، أو إلى اليوم، أو إلى ما بعده */
+export const POSTPONED = ["past", "today", "later"] as const;
+
 export const shipmentListQuery = z.object({
   /** رقم الشحنة أو الوصل أو الهاتف أو اسم التاجر */
   q: searchText,
@@ -195,8 +210,43 @@ export const shipmentListQuery = z.object({
   /** سُلّمت خارج دوام المندوب، وتنتظر توضيح المشرف */
   offHours: z.stringbool().optional(),
   late: z.stringbool().optional(),
+  /** لم تنته بعد */
+  open: z.stringbool().optional(),
+  governorate: governorate.optional(),
+  fromBranchId: idText.optional(),
+  toBranchId: idText.optional(),
+  /** دخلت مخزن هذا الفرع يوماً، ولو خرجت منه */
+  passedBranchId: idText.optional(),
+  /** أيام بتوقيت بغداد، واليوم الأخير داخل فيها */
+  createdFrom: dayText.optional(),
+  createdTo: dayText.optional(),
+  deliveredFrom: dayText.optional(),
+  deliveredTo: dayText.optional(),
+  postponed: z.enum(POSTPONED).optional(),
+  /** مفتوحة ولم تتحرك منذ هذه الأيام */
+  idleDays: z.coerce.number().int().min(1).max(365).optional(),
+  reason: z.enum(FAILURE_REASON_CODES).optional(),
+  minAttempts: z.coerce.number().int().min(1).max(20).optional(),
+  minAmount: amountText.optional(),
+  maxAmount: amountText.optional(),
   cursor: z.coerce.number().int().positive().optional(),
 });
+/** ما يضيّق القائمة، بلا الصفحة */
+export const shipmentFiltersQuery = shipmentListQuery.omit({ cursor: true });
+export type ShipmentFilters = z.output<typeof shipmentFiltersQuery>;
+
+/** أكثر ما نعدّه. فوقه نقول «أكثر من» ولا نقرأ الأرشيف كله */
+export const COUNTED_SHIPMENTS = 10_000;
+export const shipmentTotalsSchema = z.object({
+  count: z.number().int(),
+  /** في القائمة أكثر من COUNTED_SHIPMENTS */
+  isMore: z.boolean(),
+  /** مجموع مبالغها. null إذا لم تُعدّ كلها */
+  amount: z.number().int().nullable(),
+  /** ما لا يدخل في المجموع لأن نقده لم يُعدّ بعد */
+  hidden: z.number().int(),
+});
+export type ShipmentTotals = z.infer<typeof shipmentTotalsSchema>;
 export const shipmentListSchema = z.object({
   items: z.array(shipmentSummarySchema),
   nextCursor: z.number().int().nullable(),

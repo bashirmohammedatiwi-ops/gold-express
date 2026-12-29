@@ -43,6 +43,7 @@ export * from "./pickup-checks.ts";
 export * from "./prices.ts";
 export * from "./public-api.ts";
 export * from "./roles.ts";
+export * from "./saved-searches.ts";
 export * from "./scans.ts";
 export * from "./shipment-uploads.ts";
 export * from "./shipments.ts";

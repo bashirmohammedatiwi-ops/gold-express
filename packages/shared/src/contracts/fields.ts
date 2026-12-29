@@ -1,5 +1,6 @@
 /** حقول تتكرر في أكثر من طلب: النصوص والهواتف والأرقام والمبالغ */
 import { z } from "zod";
+import { dayOfText } from "../day-text.ts";
 import { GOVERNORATE_CODES } from "../governorates.ts";
 import { normalizeIraqiMobile, toLatinDigits } from "../phone.ts";
 
@@ -67,6 +68,17 @@ export const amount = z
   .int("المبلغ بالدينار بلا كسور")
   .min(0, "المبلغ لا يكون سالباً")
   .max(MAX_AMOUNT, "المبلغ كبير جداً");
+/** مبلغ في رابط */
+export const amountText = z.coerce.number().int().min(0).max(MAX_AMOUNT);
+
+/**
+ * يوم في رابط: 2026-01-31، أو today، أو today-6 قبله بستة أيام.
+ * بحث محفوظ عن «اليوم» يبقى عن اليوم كلما فُتح.
+ */
+export const dayText = z
+  .union([z.iso.date(), z.string().regex(/^today(-\d{1,3})?$/)], "اختر اليوم")
+  .transform((day) => dayOfText(day));
+
 export const governorate = z.enum(GOVERNORATE_CODES, "اختر المحافظة");
 
 /** موافقة على ما أعدّه غيرك أو رفضه */

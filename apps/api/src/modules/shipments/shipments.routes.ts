@@ -8,9 +8,11 @@ import {
   quoteBody,
   quoteSchema,
   shipmentCreateBody,
+  shipmentFiltersQuery,
   shipmentListQuery,
   shipmentListSchema,
   shipmentSchema,
+  shipmentTotalsSchema,
   shipmentUpdateBody,
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
@@ -37,6 +39,14 @@ export const shipmentsModule: Module = {
         schema: { querystring: shipmentListQuery, response: { 200: shipmentListSchema } },
       },
       async (request) => reader.list(actorOf(request), request.query),
+    );
+    app.get(
+      "/api/shipments/totals",
+      {
+        onRequest: allow("shipments.read"),
+        schema: { querystring: shipmentFiltersQuery, response: { 200: shipmentTotalsSchema } },
+      },
+      async (request) => reader.totals(actorOf(request), request.query),
     );
     app.post(
       "/api/shipments",

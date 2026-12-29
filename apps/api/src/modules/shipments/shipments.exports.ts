@@ -2,65 +2,22 @@
 import {
   FAILURE_REASONS,
   FEE_SOURCE_LABELS,
-  formatDate,
   GOVERNORATES,
   numberParam,
   type Shipment,
   type ShipmentEvent,
-  type ShipmentSummary,
   STATUS_LABELS,
   shipmentChanges,
+  shipmentColumnsText,
   shipmentEventLabel,
+  shipmentFiltersQuery,
   shipmentHolder,
-  shipmentListQuery,
 } from "@dahab/shared";
 import { type Column, facts, sheet, UNTIL_COUNTED } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
-import { named, searched } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
+import { ALL_COLUMNS, chosenColumns, describeConditions } from "./shipment-list-file.ts";
 import type { ShipmentReader } from "./shipment-reader.service.ts";
-
-const LIST: Column<ShipmentSummary>[] = [
-  { label: "رقم الشحنة", kind: "code", value: (s) => s.number },
-  { label: "وصل التاجر", kind: "code", value: (s) => s.reference, excelOnly: true },
-  { label: "رقمها القديم", kind: "code", value: (s) => s.oldNumber, excelOnly: true },
-  { label: "التاجر", value: (s) => s.merchantName },
-  { label: "المتجر", value: (s) => s.storeName, excelOnly: true },
-  { label: "الزبون", value: (s) => s.recipientName },
-  { label: "الهاتف", kind: "code", value: (s) => s.recipientPhone },
-  { label: "المحافظة", width: 12, value: (s) => GOVERNORATES[s.governorate] },
-  { label: "المنطقة", width: 15, value: (s) => s.areaName ?? "بلا منطقة" },
-  { label: "من فرع", value: (s) => s.originBranchName, excelOnly: true },
-  { label: "إلى فرع", value: (s) => s.destinationBranchName, excelOnly: true },
-  { label: "موجودة في", value: (s) => s.currentBranchName, excelOnly: true },
-  {
-    label: "المبلغ (د.ع)",
-    kind: "number",
-    value: (s) => s.codAmount ?? UNTIL_COUNTED,
-    total: true,
-  },
-  { label: "الحالة", width: 17, value: (s) => STATUS_LABELS[s.status] },
-  {
-    label: "الاتجاه",
-    width: 10,
-    value: (s) => (s.direction === "return" ? "راجعة" : "للزبون"),
-    excelOnly: true,
-  },
-  { label: "بعهدة", value: shipmentHolder },
-  { label: "المحاولات", kind: "number", value: (s) => s.attempts, excelOnly: true },
-  {
-    label: "سبب التعثر",
-    value: (s) => s.failureReason && FAILURE_REASONS[s.failureReason],
-    excelOnly: true,
-  },
-  {
-    label: "مؤجلة إلى",
-    value: (s) => s.postponedTo && formatDate(s.postponedTo),
-    excelOnly: true,
-  },
-  { label: "أُضيفت", kind: "moment", value: (s) => s.createdAt, excelOnly: true },
-  { label: "آخر حركة", kind: "moment", value: (s) => s.statusChangedAt },
-];
 
 const EVENTS: Column<ShipmentEvent>[] = [
   { label: "الوقت", kind: "moment", value: (e) => e.at },
@@ -110,26 +67,13 @@ export function shipmentExports(app: App, exporter: Exporter, reader: ShipmentRe
     kind: "customers",
     hasPhones: true,
     permissions: ["shipments.read"],
-    query: shipmentListQuery.omit({ cursor: true }),
-    filters: (query) => [
-      ["بحث", searched(query.q)],
-      ["الحالة", query.status && STATUS_LABELS[query.status]],
-      ["الاتجاه", query.direction && (query.direction === "return" ? "راجعة" : "للزبون")],
-      ["موجودة في فرع", named("branch", query.atBranchId)],
-      ["من فرع أو إليه", named("branch", query.branchId)],
-      ["الإقليم", named("region", query.regionId)],
-      ["المحطة", named("station", query.stationId)],
-      ["التاجر", named("merchant", query.merchantId)],
-      ["بعهدة المندوب", named("user", query.courierId)],
-      ["متأخرة", query.late ? "نعم" : undefined],
-      ["بلا منطقة", query.needsArea ? "نعم" : undefined],
-      ["خارج الدوام", query.offHours ? "تنتظر توضيحاً" : undefined],
-    ],
-    read: async (actor, query, maxRows) => {
+    query: shipmentFiltersQuery.extend({ columns: shipmentColumnsText.optional() }),
+    filters: ({ columns: _, ...filters }) => describeConditions(filters),
+    read: async (actor, { columns, ...query }, maxRows) => {
       const { items, nextCursor } = await reader.list(actor, query, maxRows);
       return {
         title: "الشحنات",
-        sheets: [sheet("الشحنات", LIST, items)],
+        sheets: [sheet("الشحنات", columns ? chosenColumns(columns) : ALL_COLUMNS, items)],
         complete: nextCursor === null,
       };
     },

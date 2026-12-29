@@ -1,4 +1,6 @@
-import { FINAL_STATUSES, type ShipmentSummary, shipmentHolder } from "@dahab/shared";
+import type { ShipmentSummary } from "./contracts/shipments.ts";
+import { FINAL_STATUSES } from "./shipment.ts";
+import { shipmentHolder } from "./shipment-text.ts";
 
 /** مع من هي، بكلام الجملة */
 export const holderText = (s: ShipmentSummary): string =>

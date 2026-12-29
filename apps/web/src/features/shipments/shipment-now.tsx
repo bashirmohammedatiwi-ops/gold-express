@@ -1,4 +1,11 @@
-import { DELIVERED_STATUSES, FAILURE_REASONS, type Shipment, STATUS_LABELS } from "@dahab/shared";
+import {
+  DELIVERED_STATUSES,
+  FAILURE_REASONS,
+  holderText,
+  type Shipment,
+  STATUS_LABELS,
+  turnOf,
+} from "@dahab/shared";
 import {
   CircleCheck,
   CircleX,
@@ -10,7 +17,6 @@ import {
 } from "lucide-react";
 import { IconTile, type TileTone } from "@/components/ui";
 import { formatDate, formatMoment, formatNumber } from "@/lib/format";
-import { holderText, turnOf } from "./turn-of";
 
 /** أول ما يُسأل عنه: أين هي، ومنذ متى، وعلى من الدور */
 export function ShipmentNow({ shipment }: { shipment: Shipment }) {

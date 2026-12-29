@@ -57,6 +57,7 @@ export async function measureScreens() {
   await measure("آخر الشحنات، فرع جديد", PAGE, company, ["/api/shipments?branchId=999999"]);
   await measure("المتأخرة، كل الشركة", PAGE, company, ["/api/shipments?late=true"]);
   await measure("في المخزن، فرع واحد", PAGE, manager, ["/api/shipments?status=at_warehouse"]);
+  await measureFilters({ "كل الشركة": company, إقليم: region, "فرع واحد": manager });
   await measure(
     "بحث برقم الشحنة",
     OPEN,
@@ -142,4 +143,26 @@ export async function measureScreens() {
     [card],
     samples.map(({ phone, merchantId }) => ({ merchantId: merchantId === 1 ? 2 : 1, phone })),
   );
+}
+
+/** فلاتر قائمة الشحنات، كل فلتر بالقائمة ومجموعها، لكل نطاق لأن طريقه إلى الشحنات غير طريق غيره */
+async function measureFilters(people: Record<string, string>) {
+  const filters = {
+    "كل الشحنات": "",
+    "سُلّمت أمس": "deliveredFrom=today-1&deliveredTo=today-1",
+    "أُضيفت قبل شهر": "createdFrom=today-30&createdTo=today-30",
+    "راجعة لم تصل تاجرها": "direction=return&open=true",
+    "سبب الفشل": "reason=refused",
+    "أربع محاولات": "minAttempts=4",
+    "مبلغ كبير": "minAmount=5000000",
+    "دخلت مخزن فرع": "passedBranchId=101",
+  };
+  for (const [who, cookie] of Object.entries(people)) {
+    for (const [name, query] of Object.entries(filters)) {
+      await measure(`${name}، ${who}`, PAGE, cookie, [
+        `/api/shipments?${query}`,
+        `/api/shipments/totals?${query}`,
+      ]);
+    }
+  }
 }

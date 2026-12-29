@@ -205,6 +205,8 @@ export const shipments = pgTable(
     ),
     // الجاهز للاستلام عند تاجر واحد
     index("shipments_ready_idx").on(t.merchantId, t.storeId).where(sql`${t.status} = 'new'`),
+    // الأيام في القائمة تصير حدوداً للأرقام: shipment_ids_between
+    index("shipments_created_idx").on(t.createdAt, t.id),
     index("shipments_status_idx").on(t.status, t.id),
     index("shipments_origin_idx").on(t.originBranchId, t.id),
     index("shipments_destination_idx").on(t.destinationBranchId, t.id),
@@ -238,6 +240,16 @@ export const shipments = pgTable(
     index("shipments_delivered_idx")
       .on(t.currentBranchId, t.statusChangedAt)
       .where(sql`${t.status} in ('delivered', 'partially_delivered')`),
+    // ما سُلّم في أيام يختارها من يبحث، في الشركة أو الإقليم
+    index("shipments_delivered_at_idx")
+      .on(t.statusChangedAt)
+      .where(sql`${t.status} in ('delivered', 'partially_delivered')`),
+    // فلاتر تختار القليل من ملايين. بلا فهرسها تُقرأ كل الشحنات
+    index("shipments_reason_idx")
+      .on(t.failureReason, t.id)
+      .where(sql`${t.failureReason} is not null`),
+    index("shipments_attempts_idx").on(t.attempts, t.id).where(sql`${t.attempts} > 1`),
+    index("shipments_amount_idx").on(t.codAmount),
     index("shipments_split_idx").on(t.splitFromId).where(sql`${t.splitFromId} is not null`),
     /** «الراجعة» لفرع أو إقليم: عُشر الشحنات، فلا نمر على كلها */
     index("shipments_return_idx").on(t.id).where(sql`${t.direction} = 'return'`),
@@ -279,6 +291,10 @@ export const shipmentEvents = pgTable(
   (t) => [
     primaryKey({ columns: [t.id, t.at] }),
     index("shipment_events_shipment_idx").on(t.shipmentId, t.id),
+    // كل ما دخل مخزن فرع، ولو خرج منه
+    index("shipment_events_store_idx")
+      .on(t.branchId, t.shipmentId)
+      .where(sql`${t.type} in ('warehouse_in', 'arrive', 'back_to_warehouse')`),
   ],
 );
 

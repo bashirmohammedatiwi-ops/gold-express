@@ -38,6 +38,11 @@ const BY_NAME = new Map<string, Governorate>([
   ...GOVERNORATE_CODES.map((code) => [code, code] as const),
   ...Object.entries(OTHER_NAMES).map(([name, code]) => [keyOf(name), code] as const),
 ]);
+/** كل ما تُكتب به بالعربية، بالحروف الموحدة وبلا «ال» */
+export const WRITTEN_GOVERNORATES: readonly (readonly [name: string, code: Governorate])[] = [
+  ...GOVERNORATE_CODES.map((code) => [simplify(GOVERNORATES[code]), code] as const),
+  ...Object.entries(OTHER_NAMES).filter(([name]) => /[\u0621-\u064a]/.test(name)),
+].map(([name, code]) => [name.replace(/^ال/, ""), code] as const);
 export const governorateNamed = (name: string): Governorate | null =>
   BY_NAME.get(keyOf(name)) ?? null;
 

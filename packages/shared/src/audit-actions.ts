@@ -23,6 +23,8 @@ export const AUDIT_ACTIONS = {
   "user.device_refused": "لم يوافق على هاتف مندوب",
   "role.created": "أضاف دوراً",
   "role.updated": "عدّل دوراً",
+  "search.saved": "حفظ بحثاً في الشحنات",
+  "search.removed": "حذف بحثاً حفظه في الشحنات",
   "module.switched": "غيّر تشغيل قسم",
   "assistant.settings_changed": "غيّر إعدادات المساعد الذكي",
   "work_rules.updated": "غيّر أرقام عمل الفروع",
