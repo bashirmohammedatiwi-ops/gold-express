@@ -30,6 +30,24 @@ test("الموظف يغيّر موضع الأقسام وتبقى شاشة الع
 
 test.describe("مدير الفرع على الهاتف", () => {
   test.use({ storageState: MANAGER.session, viewport: { width: 360, height: 780 } });
+  test("عنوان الرئيسية في سطر والبحث تحته", async ({ page }) => {
+    await page.goto("/");
+    const title = page.getByRole("heading", { level: 1 });
+    const search = page.getByLabel("البحث عن شحنة", { exact: true });
+    await expect(title).toBeVisible();
+    await expect(search).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const bounds = await title.evaluate((element) => ({
+      height: element.getBoundingClientRect().height,
+      line: Number.parseFloat(getComputedStyle(element).lineHeight),
+      bottom: element.getBoundingClientRect().bottom,
+    }));
+    expect(bounds.height).toBeLessThanOrEqual(bounds.line + 1);
+    expect(await search.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThan(
+      bounds.bottom,
+    );
+  });
+
   test("يبدّل موضع الأقسام من المزيد ويعود إليها", async ({ page }) => {
     await page.goto("/menu");
     await page.getByRole("button", { name: "استخدم الشريط العلوي" }).click();
