@@ -92,31 +92,40 @@ export class UsersService {
     input: z.output<typeof userCreateBody>,
     meta: RequestMeta,
   ): Promise<UserWithPassword> {
-    const run = async (tx: Tx) => {
-      await this.#assertCanGrant(tx, actor, input);
-      await assertPhoneFree(tx, "staff", asked(actor, input));
-      const password = temporaryPassword();
-      const employerId = await employerAt(tx, input.branchId);
-      const created = onlyRow(
-        await tx
-          .insert(users)
-          .values({ ...input, employerId })
-          .returning({ id: users.id }),
-      );
-      await createSecrets(tx, {
-        userId: created.id,
-        passwordHash: await hashPassword(password),
-        passwordIssuedBy: actor.id,
-      });
-      const row = await this.#load(tx, actor, created.id);
-      await writeAudit(tx, meta, {
-        ...this.#event(actor, row),
-        action: "user.created",
-        after: describeUser(row),
-      });
-      return { user: toView(actor, row), temporaryPassword: password };
-    };
-    return askOnClash(this.#db, () => this.#db.asActor(actor, run));
+    return askOnClash(this.#db, () =>
+      this.#db.asActor(actor, (tx) => this.createIn(tx, actor, input, meta)),
+    );
+  }
+
+  /** داخل معاملة أكبر منها، كفتح فرع. من يستعملها يلفّ معاملته بـ askOnClash */
+  async createIn(
+    tx: Tx,
+    actor: Actor,
+    input: z.output<typeof userCreateBody>,
+    meta: RequestMeta,
+  ): Promise<UserWithPassword> {
+    await this.#assertCanGrant(tx, actor, input);
+    await assertPhoneFree(tx, "staff", asked(actor, input));
+    const password = temporaryPassword();
+    const employerId = await employerAt(tx, input.branchId);
+    const created = onlyRow(
+      await tx
+        .insert(users)
+        .values({ ...input, employerId })
+        .returning({ id: users.id }),
+    );
+    await createSecrets(tx, {
+      userId: created.id,
+      passwordHash: await hashPassword(password),
+      passwordIssuedBy: actor.id,
+    });
+    const row = await this.#load(tx, actor, created.id);
+    await writeAudit(tx, meta, {
+      ...this.#event(actor, row),
+      action: "user.created",
+      after: describeUser(row),
+    });
+    return { user: toView(actor, row), temporaryPassword: password };
   }
 
   update(

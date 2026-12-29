@@ -42,6 +42,27 @@ const placeName = async (tx: Tx, branchId: number | null) =>
 const here = (branchId: number | null) =>
   branchId === null ? isNull(workRules.branchId) : eq(workRules.branchId, branchId);
 
+/** فرع جديد يبدأ بأرقام فرع يعمل، ثم تتغير وحدها. من بلا أرقام خاصة يتبع الشركة، فيتبعها هذا مثله */
+export async function copyRules(
+  tx: Tx,
+  actor: Actor,
+  { from, to }: { from: number; to: { id: number; name: string } },
+  meta: RequestMeta,
+): Promise<void> {
+  await branchName(tx, from, "rulesFrom");
+  const [saved] = await tx.select().from(workRules).where(here(from));
+  if (!saved) return;
+  const { rules, daysOff, courierRates } = saved;
+  await tx.insert(workRules).values({ branchId: to.id, rules, daysOff, courierRates });
+  await writeAudit(tx, meta, {
+    actor,
+    action: "work_rules.updated",
+    entity: { id: to.id, label: to.name },
+    branchId: to.id,
+    ...changes(describe(NOTHING), describe(saved)),
+  });
+}
+
 export class WorkRulesService {
   readonly #db: Db;
 

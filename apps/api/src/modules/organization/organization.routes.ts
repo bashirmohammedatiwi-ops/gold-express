@@ -1,7 +1,9 @@
 /** الأقاليم والفروع والمحطات */
 import {
-  branchCreateBody,
   branchNameSchema,
+  branchNeedsSchema,
+  branchOpenBody,
+  branchOpenedSchema,
   branchSchema,
   branchUpdateBody,
   idParam,
@@ -15,7 +17,9 @@ import {
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { branchNeeds } from "./branch-needs.ts";
 import { BranchesService } from "./branches.service.ts";
+import { openBranch } from "./open-branch.ts";
 import { organizationExports } from "./organization.exports.ts";
 import { RegionsService } from "./regions.service.ts";
 import { StationsService } from "./stations.service.ts";
@@ -73,12 +77,20 @@ export const organizationModule: Module = {
       "/api/branches",
       {
         onRequest: allow("branches.write"),
-        schema: { body: branchCreateBody, response: { 201: created } },
+        schema: { body: branchOpenBody, response: { 201: branchOpenedSchema } },
       },
       async (request, reply) =>
         reply
           .status(201)
-          .send(await branches.create(actorOf(request), request.body, metaOf(request))),
+          .send(await openBranch(db, actorOf(request), request.body, metaOf(request))),
+    );
+    app.get(
+      "/api/branches/:id/needs",
+      {
+        onRequest: allow("branches.read"),
+        schema: { params: idParam, response: { 200: branchNeedsSchema } },
+      },
+      async (request) => branchNeeds(db, actorOf(request), request.params.id),
     );
     app.patch(
       "/api/branches/:id",

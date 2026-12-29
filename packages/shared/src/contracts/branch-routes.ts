@@ -6,7 +6,7 @@ import { reportQuery } from "./reports.ts";
 
 const costPerShipment = amount.max(MOST_ROUTE_COST, "الكلفة عن الشحنة الواحدة كبيرة جداً");
 
-const routeFields = z.object({
+export const branchRouteFields = z.object({
   carriedBy: z.enum(CARRIED_BY_CODES, "اختر من يحملها"),
   haulerName: optionalText(80),
   driverId: z.uuid().nullable(),
@@ -24,9 +24,9 @@ const routeFields = z.object({
     .nullable(),
   hours: z.number().int("اكتب عدد الساعات").min(1).max(240, "أطول طريق 240 ساعة").nullable(),
 });
-type RouteFields = z.output<typeof routeFields>;
+type RouteFields = Pick<z.output<typeof branchRouteFields>, "carriedBy" | "haulerName">;
 /** من ليس مندوبنا يُكتب اسمه، فيُعرف من يُتصل به */
-function named<T extends RouteFields>(route: T, ctx: z.RefinementCtx): T {
+export function named<T extends RouteFields>(route: T, ctx: z.RefinementCtx): T {
   if (route.carriedBy === "courier") return { ...route, haulerName: null };
   if (route.haulerName === null) {
     ctx.addIssue({ code: "custom", path: ["haulerName"], message: "اكتب اسم من يحملها" });
@@ -34,7 +34,7 @@ function named<T extends RouteFields>(route: T, ctx: z.RefinementCtx): T {
   return route;
 }
 
-export const branchRouteCreateBody = routeFields
+export const branchRouteCreateBody = branchRouteFields
   .extend({
     fromBranchId: id,
     toBranchId: id,
@@ -42,7 +42,7 @@ export const branchRouteCreateBody = routeFields
     bothWays: z.boolean(),
   })
   .transform(named);
-export const branchRouteBody = routeFields.extend({ isActive: z.boolean() }).transform(named);
+export const branchRouteBody = branchRouteFields.extend({ isActive: z.boolean() }).transform(named);
 
 export const branchRouteSchema = z.object({
   id,
@@ -101,7 +101,6 @@ const transportCounts = z.object({
   /** ما دفعه الفرع نقداً على النقل في الأيام نفسها. null في المسارات: المصروف على الفرع كله */
   paid: count.nullable(),
 });
-export type TransportCounts = z.infer<typeof transportCounts>;
 export const transportReportSchema = z.object({
   items: z.array(
     transportCounts.extend({

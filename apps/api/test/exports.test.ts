@@ -206,6 +206,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/areas/template": "قالب فارغ يُملأ ويُرفع",
   "/api/prices/template": "قالب فارغ يُملأ ويُرفع",
   "/api/auth/device": "حال هاتف المندوب قبل أن يدخل",
+  "/api/branches/{id}/needs": "ما ينقص فرعاً واحداً قبل أن يبدأ، ويفرغ ببدايته",
   "/api/merchants/{id}/activation": "جزء من صفحة التاجر، وما ينتظرنا في ملف merchant-approvals",
   "/api/activations/{id}/paper": "ملف PDF بنفسه",
   "/api/merchant-app/stores": "أسماء متاجره في شاشة واحدة، وتغييراتها في ملف سجل فريقه",

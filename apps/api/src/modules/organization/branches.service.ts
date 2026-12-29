@@ -5,26 +5,25 @@ import {
   type Branch,
   type BranchName,
   type BranchStage,
-  type branchCreateBody,
   type branchUpdateBody,
   GOVERNORATES,
   usesOldSystem,
 } from "@dahab/shared";
 import { and, asc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { type Db, onlyRow, type Tx } from "../../db/client.ts";
+import type { Db, Tx } from "../../db/client.ts";
 import { branches, openings, regions, shipments, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { invalidField, notFound } from "../../lib/errors.ts";
-import { startOwnership } from "../../lib/parties.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { branchesInScope } from "../../lib/scope.ts";
+import { chooseAreas, takeAreas } from "./opening-areas.ts";
 
 type BranchRow = typeof branches.$inferSelect;
 
 /** القفل يمنع إيقاف الإقليم بينما يُضاف إليه فرع */
-async function assertRegionOpen(tx: Tx, id: number | null): Promise<void> {
+export async function assertRegionOpen(tx: Tx, id: number | null): Promise<void> {
   if (id === null) return;
   const [row] = await tx.select().from(regions).where(eq(regions.id, id)).for("share");
   if (!row?.isActive) throw invalidField("regionId", "الإقليم غير موجود أو متوقف");
@@ -60,14 +59,14 @@ async function assertNotMoving(tx: Tx, branchId: number): Promise<void> {
   throw invalidField("stage", "له دفعة نقل لم تنتهِ. أكملها أو احذفها أولاً");
 }
 
-async function regionName(tx: Tx, id: number | null): Promise<string | null> {
+export async function regionName(tx: Tx, id: number | null): Promise<string | null> {
   if (id === null) return null;
   const [row] = await tx.select({ name: regions.name }).from(regions).where(eq(regions.id, id));
   if (!row) throw invalidField("regionId", "الإقليم غير موجود");
   return row.name;
 }
 
-const describeBranch = (b: BranchRow, region: string | null) => ({
+export const describeBranch = (b: BranchRow, region: string | null) => ({
   code: b.code,
   name: b.name,
   governorate: GOVERNORATES[b.governorate],
@@ -135,36 +134,16 @@ export class BranchesService {
     return this.#db.asActor(actor, (tx) => selectBranches(tx, branchesInScope(actor)));
   }
 
-  create(
-    actor: Actor,
-    input: z.output<typeof branchCreateBody>,
-    meta: RequestMeta,
-  ): Promise<{ id: number }> {
-    return this.#db.asActor(actor, async (tx) => {
-      await assertRegionOpen(tx, input.regionId);
-      const region = await regionName(tx, input.regionId);
-      const row = onlyRow(await tx.insert(branches).values(input).returning());
-      await startOwnership(tx, row.id);
-      await writeAudit(tx, meta, {
-        actor,
-        action: "branch.created",
-        entity: { id: row.id, label: row.name },
-        branchId: row.id,
-        after: describeBranch(row, region),
-      });
-      return { id: row.id };
-    });
-  }
-
   update(
     actor: Actor,
     id: number,
-    input: z.output<typeof branchUpdateBody>,
+    { areasAtOpening, ...input }: z.output<typeof branchUpdateBody>,
     meta: RequestMeta,
   ): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       const [before] = await tx.select().from(branches).where(eq(branches.id, id)).for("update");
       if (!before) throw notFound("الفرع");
+      if (areasAtOpening) await chooseAreas(tx, actor, before, areasAtOpening, meta);
       if (Object.keys(input).length === 0) return;
       await assertStageMoves(tx, before, input.stage);
       const reopened = input.isActive === true && !before.isActive;
@@ -174,6 +153,7 @@ export class BranchesService {
       }
       const [after] = await tx.update(branches).set(input).where(eq(branches.id, id)).returning();
       if (!after) throw notFound("الفرع");
+      if (after.stage !== "not_started") await takeAreas(tx, actor, after, meta);
       const diff = changes(
         describeBranch(before, await regionName(tx, before.regionId)),
         describeBranch(after, await regionName(tx, after.regionId)),

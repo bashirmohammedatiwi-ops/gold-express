@@ -6,6 +6,74 @@ import { ADMIN, MANAGER, phoneOf, shotAll, WAITING_COURIER_PHONE } from "./helpe
 test.describe("الإدارة العامة", () => {
   test.use({ storageState: ADMIN.session });
 
+  test("تفتح فرعاً كاملاً من شاشة واحدة، ثم تكمل ما نقصه وتبدأه", async ({ page }) => {
+    await page.goto("/branches/new");
+    const form = page.locator("form", { hasText: "أول موظفيه" });
+    await form.getByLabel("اسم الفرع").fill("فرع الفلوجة");
+    await form.getByLabel("الرمز").fill("FLJ");
+    await form.getByLabel("المحافظة").selectOption("anbar");
+    await form.getByLabel("الهاتف (اختياري)").fill("07701112233");
+    await form.getByLabel("مدير الفرع (اختياري)").fill("سنان الراوي");
+    await form.getByLabel("رقم مدير الفرع").fill("07901110001");
+    await form.getByLabel("مندوب الربط (اختياري)").fill("ليث العاني");
+    // رقم مستعمل: لا يُحفظ شيء، والسبب تحت حقله
+    await form.getByLabel("رقم مندوب الربط").fill("07700000006");
+
+    const dialog = page.getByRole("dialog");
+    await page.getByRole("button", { name: "أضف مسارات" }).click();
+    await dialog.getByLabel("ابحث بالاسم").fill("فرع ا");
+    await dialog.getByRole("checkbox", { name: "فرع النجف" }).check();
+    await dialog.getByLabel("ابحث بالاسم").fill("");
+    await dialog.getByRole("checkbox", { name: "فرع بغداد" }).check();
+    await dialog.getByLabel("شحنة المركز (د.ع)").fill("500");
+    await dialog.getByLabel("شحنة الأطراف (د.ع)").fill("750");
+    await dialog.getByLabel("ساعة الخروج (اختياري)").fill("08:30");
+    await dialog.getByLabel("ساعات الطريق (اختياري)").fill("3");
+    await shotAll(page, "branch-open-routes");
+    await dialog.getByRole("button", { name: "أضف مسارات إلى فرعين" }).click();
+    await expect(form.getByText("مندوبنا، المركز 500")).toHaveCount(2);
+
+    await page.getByRole("button", { name: "اختر المناطق" }).click();
+    await dialog.getByRole("checkbox", { name: /^القضاء الشمالي/ }).check();
+    await dialog.getByRole("checkbox", { name: /^الريف/ }).check();
+    await shotAll(page, "branch-open-areas");
+    await dialog.getByRole("button", { name: "اختر منطقتين" }).click();
+    await form.getByLabel("مناطق جديدة في المركز (اختياري)").fill("حي الضباط\nحي المعلمين");
+    await form.getByLabel("أرقام العمل").selectOption({ label: "انسخها من فرع النجف" });
+    await form.getByRole("button", { name: "فتح الفرع" }).click();
+    await expect(form.getByText("رقم الموبايل مستعمل في حساب آخر")).toBeVisible();
+    await shotAll(page, "branch-open");
+
+    await form.getByLabel("رقم مندوب الربط").fill("07901110002");
+    await form.getByRole("button", { name: "فتح الفرع" }).click();
+    // كلمة سر لكل منهما، واحدة بعد الأخرى
+    await expect(dialog).toContainText("سنان الراوي");
+    await dialog.getByRole("button", { name: "سلّمتها، إغلاق" }).click();
+    await expect(dialog).toContainText("ليث العاني");
+    await dialog.getByRole("button", { name: "سلّمتها، إغلاق" }).click();
+    await page.waitForURL(/\/branches\/\d+$/);
+    const branchId = Number(page.url().split("/").at(-1));
+
+    await expect(page.getByText("بقي 1")).toBeVisible();
+    await expect(page.getByText("تنتقل إليه يوم يبدأ منطقتان")).toBeVisible();
+    await expect(page.getByRole("button", { name: "ابدأ العمل فيه" })).toBeHidden();
+    await shotAll(page, "branch-needs");
+    const cashier = {
+      ...{ role: "accountant", fullName: "شهد المحمدي", phone: "07901110003" },
+      ...{ scope: "branch", regionId: null, branchId, stationId: null },
+    };
+    const headers = { origin: new URL(page.url()).origin };
+    expect((await page.request.post("/api/users", { data: cashier, headers })).status()).toBe(201);
+    await page.reload();
+    await page.getByRole("button", { name: "ابدأ العمل فيه" }).click();
+    await expect(dialog).toContainText("وتنتقل إليه منطقتان");
+    await shotAll(page, "branch-start");
+    await dialog.getByRole("button", { name: "ابدأ العمل فيه" }).click();
+    await expect(page.getByRole("heading", { name: "قبل أن يبدأ الفرع" })).toBeHidden();
+    await page.goto("/settings/areas?governorate=anbar");
+    await expect(page.getByRole("row", { name: /القضاء الشمالي.*فرع الفلوجة/ })).toBeVisible();
+  });
+
   test("تجعل كثيراً من المناطق أطرافاً مرة واحدة", async ({ page }) => {
     await page.goto("/settings/areas?governorate=najaf");
     await page.getByRole("button", { name: "حدد" }).click();
@@ -125,11 +193,16 @@ test.describe("مدير الفرع", () => {
 
   test("رحلة جديدة تأخذ موعدها ومن يحملها من مسارها", async ({ page }) => {
     await page.goto("/trips");
+    // أي مسار يخرج من فرعنا مع حافلة أو شركة نقل
+    const routes: BranchRouteList = await (await page.request.get("/api/branch-routes")).json();
+    const hauled = routes.items.find(
+      (route) => route.fromBranchName === "فرع النجف" && route.haulerName !== null,
+    );
+    if (!hauled) throw new Error("no hauled route from our branch");
     await page.getByRole("button", { name: "رحلة جديدة" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("إلى فرع").selectOption({ label: "فرع أربيل" });
-    // مسار النجف وأربيل في التجربة مع حافلة
-    await expect(dialog.getByText(/تحملها حافلات الرافدين/)).toBeVisible();
+    await dialog.getByLabel("إلى فرع").selectOption({ label: hauled.toBranchName });
+    await expect(dialog.getByText(`تحملها ${hauled.haulerName}`)).toBeVisible();
     await dialog.getByLabel("من يسلّمها").selectOption({ index: 1 });
     await expect(dialog.getByLabel("متى تصل؟")).not.toHaveValue("");
     await shotAll(page, "trip-from-route");

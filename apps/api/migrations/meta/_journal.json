@@ -918,6 +918,13 @@
       "when": 1798535113814,
       "tag": "0142_courier_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798536413361,
+      "tag": "0143_opening_areas",
+      "breakpoints": true
     }
   ]
 }

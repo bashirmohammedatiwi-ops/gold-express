@@ -32,6 +32,8 @@ export const branches = pgTable(
     isOpen: boolean("is_open")
       .notNull()
       .generatedAlwaysAs(sql`is_active and paused_reason is null and stage <> 'not_started'`),
+    /** مناطق يوصل إليها غيره حتى يبدأ هذا الفرع، فتنتقل إليه معاً يومها */
+    areasAtOpening: integer("areas_at_opening").array().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

@@ -5,7 +5,13 @@
 import type { PhoneClash } from "@dahab/shared";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { merchantMembers, merchants, phoneClashes, users } from "../../db/schema/index.ts";
+import {
+  branches,
+  merchantMembers,
+  merchants,
+  phoneClashes,
+  users,
+} from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { NO_REQUEST, writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
@@ -96,7 +102,11 @@ const ask = (db: Db, { side, wanted }: PhoneTaken): Promise<void> =>
   db.asSystem(async (tx) => {
     const [asked] = await tx
       .insert(phoneClashes)
-      .values({ side, ...wanted })
+      .values({
+        ...{ side, ...wanted },
+        // موظف فرع يُفتح الآن: أُلغي فتحه مع رفض الرقم، فلا فرع يشير إليه الطلب
+        branchId: sql`(select id from ${branches} where id = ${wanted.branchId})`,
+      })
       .onConflictDoNothing()
       .returning();
     if (!asked) return;
