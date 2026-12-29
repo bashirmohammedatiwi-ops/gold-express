@@ -9,6 +9,7 @@ import {
   History,
   type LucideIcon,
   MapPin,
+  MessageCircleQuestionMark,
   ShieldCheck,
   TicketPercent,
   ToggleRight,
@@ -219,6 +220,14 @@ export const SETTINGS_TABS: readonly Tab[] = [
     icon: CalendarCog,
     needsAny: ["branches.read"],
     file: "work-rules",
+  },
+  {
+    href: "/settings/reasons",
+    label: "أسباب عدم التسليم",
+    about: "ما يختاره المندوب، وما يحدث بعده",
+    icon: MessageCircleQuestionMark,
+    needsAny: ["branches.read"],
+    file: "reasons",
   },
   {
     href: "/settings/performance",

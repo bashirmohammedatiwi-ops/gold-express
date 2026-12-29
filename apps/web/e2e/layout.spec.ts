@@ -51,6 +51,7 @@ const COMPANY_PAGES = {
   "settings-prices": "/settings/prices",
   "settings-price-floors": "/settings/price-floors",
   "settings-work-rules": "/settings/work-rules",
+  "settings-reasons": "/settings/reasons",
   "settings-areas": "/settings/areas",
   "settings-performance": "/settings/performance",
   "settings-roles": "/settings/roles",

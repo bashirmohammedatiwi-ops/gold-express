@@ -28,6 +28,7 @@ import type {
   PriceFloor,
   PriceList,
   PriceRequest,
+  Reason,
   Region,
   Role,
   SavedSearch,
@@ -54,6 +55,12 @@ import { listQuery } from "./work-queries";
 /** عمر ما لا يتغير أثناء العمل عليه: أسماء الفروع والأقسام. كل حفظ يجدده على أي حال */
 export const RARELY = 60_000;
 
+/** ما يختار منه من يسجل نتيجة زيارة، والمخفي منها أيضاً */
+export const reasonsQuery = queryOptions({
+  queryKey: ["reasons"],
+  queryFn: () => api<Reason[]>("/reasons"),
+  staleTime: RARELY,
+});
 export const meQuery = queryOptions({
   queryKey: ["me"],
   queryFn: () => api<Me>("/auth/me"),

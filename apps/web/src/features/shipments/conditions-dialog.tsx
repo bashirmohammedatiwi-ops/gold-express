@@ -2,7 +2,6 @@
 
 import {
   counted,
-  FAILURE_REASONS,
   type FilterValues,
   GOVERNORATES,
   MONEY_PLACES,
@@ -13,8 +12,9 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { LabelOptions, NamedOptions } from "@/components/choices";
 import { AmountField, Button, CheckLine, Dialog, SelectField, TextField } from "@/components/ui";
-import { branchesQuery, couriersQuery, useMe } from "@/lib/queries";
+import { branchesQuery, couriersQuery, reasonsQuery, useMe } from "@/lib/queries";
 import { branchNamesQuery } from "@/lib/work-queries";
+import { reasonChoices } from "../reasons/reason-text";
 import { Period } from "./period-field";
 
 export interface PartProps {
@@ -234,12 +234,26 @@ function Money(part: PartProps) {
   );
 }
 
+/** من كتب «لا يرد» في البحث اختار معناه، فيظهر هنا سببه. والاختيار هنا أدق منه */
+function TroubleReason({ filters, onChange }: PartProps) {
+  const all = useQuery(reasonsQuery).data ?? [];
+  const meant = all.find((r) => r.isBuiltIn && r.code === filters.reason)?.id;
+  return (
+    <SelectField
+      label="سبب التعثر"
+      value={filters.reasonId || meant || ""}
+      onChange={(event) => onChange({ reasonId: event.target.value, reason: "" })}
+    >
+      <option value="">أي سبب أو بلا سبب</option>
+      <NamedOptions items={reasonChoices(all)} />
+    </SelectField>
+  );
+}
+
 function Troubles(part: PartProps) {
   return (
     <>
-      <Choice {...part} label="سبب التعثر" name="reason" any="أي سبب أو بلا سبب">
-        <LabelOptions labels={FAILURE_REASONS} />
-      </Choice>
+      <TroubleReason {...part} />
       <Choice {...part} label="خرجت إلى الزبون" name="minAttempts" any="أي عدد">
         {withCurrent(["1", "2", "3", "4"], part.filters.minAttempts).map((times) => (
           <option key={times} value={times}>

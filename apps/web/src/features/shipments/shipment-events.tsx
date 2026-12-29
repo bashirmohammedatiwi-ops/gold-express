@@ -1,5 +1,5 @@
 import {
-  FAILURE_REASONS,
+  eventReason,
   type ShipmentEvent,
   shipmentChanges,
   shipmentEventLabel,
@@ -20,7 +20,7 @@ export function ShipmentEvents({ events }: { events: ShipmentEvent[] }) {
             <div className="min-w-0 flex-1">
               <p className="font-semibold">
                 {shipmentEventLabel(event)}
-                {event.reason && `: ${FAILURE_REASONS[event.reason]}`}
+                {eventReason(event) && `: ${eventReason(event)}`}
               </p>
               <p className="text-xs text-muted">
                 {[event.actorName, event.branchName].filter(Boolean).join("، ")}
