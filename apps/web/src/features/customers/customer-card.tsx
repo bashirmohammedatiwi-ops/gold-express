@@ -14,42 +14,61 @@ import { Button, FormError, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 import { CustomerScore } from "./customer-score";
 
-interface Customer {
-  merchantId: number;
-  phone: string;
+/** من يسأل: موظفنا عن زبون تاجر، أو التاجر عن زبونه */
+interface Asker {
+  path: string;
+  about: { merchantId?: number };
+  /** زبون سبق أن أرسل إليه */
+  ownText: string;
+  variant: "gold" | "secondary";
 }
 
 /** تحت رقم الهاتف عندما يكتمل. النموذج لا ينتظرها، والقسم المطفأ لا يظهر منه شيء */
 export function CustomerCard({
   merchantId,
-  phone: typed,
-  areas,
-  onUse,
+  ...card
 }: {
   merchantId: number | undefined;
-  phone: string;
-  areas: readonly Area[];
-  onUse: (address: CustomerAddress) => void;
-}) {
-  const phone = normalizeIraqiMobile(typed);
-  if (merchantId === undefined || !phone) return null;
-  const customer = { merchantId, phone };
-  // زبون آخر بطاقة أخرى، فلا يصل إليها جواب متأخر عن الأول
-  return <Known key={`${merchantId}:${phone}`} customer={customer} areas={areas} onUse={onUse} />;
+} & Omit<CardProps, "asker">) {
+  if (merchantId === undefined) return null;
+  const asker: Asker = {
+    path: "/customer-lookups",
+    about: { merchantId },
+    ownText: "من زبائن التاجر",
+    variant: "gold",
+  };
+  return <AskedCard {...card} asker={asker} />;
 }
 
-function Known({
-  customer,
-  areas,
-  onUse,
-}: {
-  customer: Customer;
-  areas: readonly Area[];
+/** الذهبي في شاشة التاجر لحفظ الطلب */
+const HIMSELF: Asker = {
+  path: "/merchant-app/customer-lookups",
+  about: {},
+  ownText: "من زبائنك",
+  variant: "secondary",
+};
+export const OwnCustomerCard = (card: Omit<CardProps, "asker">) => (
+  <AskedCard {...card} asker={HIMSELF} />
+);
+
+interface CardProps {
+  asker: Asker;
+  phone: string;
+  areas: readonly Pick<Area, "id" | "name">[];
   onUse: (address: CustomerAddress) => void;
-}) {
+}
+function AskedCard({ phone: typed, asker, ...card }: CardProps) {
+  const phone = normalizeIraqiMobile(typed);
+  if (!phone) return null;
+  // زبون آخر بطاقة أخرى، فلا يصل إليها جواب متأخر عن الأول
+  return <Known key={`${asker.about.merchantId}:${phone}`} {...card} asker={asker} phone={phone} />;
+}
+
+function Known({ asker: { path, about, ownText, variant }, phone, areas, onUse }: CardProps) {
+  const customer = { ...about, phone };
   const { data: lookup, refetch } = useQuery({
     queryKey: ["customer-lookup", customer],
-    queryFn: () => api<CustomerLookup>("/customer-lookups", { method: "POST", body: customer }),
+    queryFn: () => api<CustomerLookup>(path, { method: "POST", body: customer }),
     // كل بحث محسوب على التاجر، فلا يُعاد من نفسه
     staleTime: "static",
     // ورقمه يُستعمل مرة واحدة، فمن كتب الزبون نفسه ثانيةً يبدأ بحثاً جديداً
@@ -58,7 +77,7 @@ function Known({
   });
   const accept = useMutation({
     mutationFn: () =>
-      api<CustomerAddress[]>(`/customer-lookups/${lookup?.id}/acceptance`, {
+      api<CustomerAddress[]>(`${path}/${lookup?.id}/acceptance`, {
         method: "POST",
         body: customer,
       }),
@@ -81,7 +100,7 @@ function Known({
             {GOVERNORATES[suggestion.governorate]}
             {suggestion.areaName && `، ${suggestion.areaName}`}
             <span className="rounded-md bg-brand-tint px-2.5 py-0.5 text-sm text-link">
-              {outcome === "own" ? "من زبائن التاجر" : "زبون مسجل عندنا"}
+              {outcome === "own" ? ownText : "زبون مسجل عندنا"}
             </span>
           </p>
           <p className="flex items-center gap-2 text-sm text-muted">
@@ -90,7 +109,7 @@ function Known({
           </p>
           {!suggestion.wasDelivered && <p className="text-sm">لم يُسلَّم إليه بعد</p>}
           <FormError error={accept.error} />
-          <Button variant="gold" busy={accept.isPending} onClick={() => accept.mutate()}>
+          <Button variant={variant} busy={accept.isPending} onClick={() => accept.mutate()}>
             <Check aria-hidden className="size-5" />
             {outcome === "own" ? "استعمل بياناته" : "استعمل عنوانه"}
           </Button>
@@ -132,7 +151,7 @@ function Known({
   );
 }
 
-function placeOf({ governorate, areaId }: CustomerAddress, areas: readonly Area[]): string {
+function placeOf({ governorate, areaId }: CustomerAddress, areas: CardProps["areas"]): string {
   const area = areas.find(({ id }) => id === areaId);
   return [GOVERNORATES[governorate], ...(area ? [area.name] : [])].join("، ");
 }

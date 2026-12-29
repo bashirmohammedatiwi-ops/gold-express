@@ -28,7 +28,7 @@ import { RecipientFields } from "@/features/shipments/recipient-fields";
 import { parcelOf, recipientOf, valuesOf } from "@/features/shipments/shipment-input";
 import { api } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
-import { branchesQuery, merchantQuery, useSave } from "@/lib/queries";
+import { areasQuery, branchesQuery, merchantQuery, useSave } from "@/lib/queries";
 
 export default function NewShipmentPage() {
   const router = useRouter();
@@ -40,6 +40,7 @@ export default function NewShipmentPage() {
     enabled: merchantId !== null,
   }).data;
   const branches = useQuery(branchesQuery).data ?? [];
+  const areas = useQuery(areasQuery).data;
   const active = merchant?.stores.filter((store) => store.isActive) ?? [];
   // متجر في فرع آخر يضيف له ذلك الفرع
   const stores = active.filter(({ branchId }) => branches.some(({ id }) => id === branchId));
@@ -144,7 +145,10 @@ export default function NewShipmentPage() {
         <Panel>
           <PanelTitle>إلى الزبون</PanelTitle>
           <div className="px-5 pt-5">
-            <MessageReader onRead={(message) => setRead({ message, at: Date.now() })} />
+            <MessageReader
+              areas={areas}
+              onRead={(message) => setRead({ message, at: Date.now() })}
+            />
           </div>
           <div className={fieldsClass}>
             <RecipientFields

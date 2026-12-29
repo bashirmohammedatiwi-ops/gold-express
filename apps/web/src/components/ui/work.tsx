@@ -183,9 +183,18 @@ export function Lines({ items }: { items: (readonly [label: ReactNode, value: Re
 }
 
 /** تفاصيل لا تلزم للقرار، تُفتح عند الحاجة */
-export function More({ label, children }: { label: ReactNode; children: ReactNode }) {
+export function More({
+  label,
+  open,
+  children,
+}: {
+  label: ReactNode;
+  /** فيها خطأ لا يُرى وهي مطوية */
+  open?: boolean | undefined;
+  children: ReactNode;
+}) {
   return (
-    <details className="group">
+    <details className="group" open={open}>
       <summary className="min-h-11 content-center font-semibold text-link">{label}</summary>
       <div className="flex flex-col gap-3 pt-1">{children}</div>
     </details>

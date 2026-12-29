@@ -6,7 +6,8 @@ import { useState } from "react";
 import { formatMoment } from "@/lib/format";
 import { Dialog, Notice } from "./ui";
 
-const addressOf = ({ id }: Photo, size: "small" | "full") => `/api/photos/${id}?size=${size}`;
+/** من أين يقرؤها موظفونا. وللتاجر عنوانه */
+const STAFF_PHOTOS = "/api/photos";
 
 /** متى التُقطت، فصورة قديمة ليست دليلاً على اليوم */
 const whenOf = ({ takenAt, sentAt }: Photo) =>
@@ -22,17 +23,19 @@ export const PhotoDialog = ({
   title,
   description,
   photo,
+  from = STAFF_PHOTOS,
   onClose,
 }: {
   title: string;
   description: string;
   photo: Photo;
+  from?: string | undefined;
   onClose: () => void;
 }) => (
   <Dialog title={title} description={description} onClose={onClose}>
     {/* biome-ignore lint/performance/noImgElement: صورة خاصة تحتاج الجلسة */}
     <img
-      src={addressOf(photo, "full")}
+      src={`${from}/${photo.id}?size=full`}
       alt={title}
       className="h-[60dvh] w-full rounded-control bg-sand object-contain"
     />
@@ -53,8 +56,10 @@ export function PhotoStrip({
   photos,
   label = "الصور",
   isPaper = false,
+  from = STAFF_PHOTOS,
 }: {
   photos: Shown[];
+  from?: string;
   label?: string;
   /** ورقة يجب أن تُقرأ قبل القرار: أكبر، واسمها تحتها */
   isPaper?: boolean;
@@ -75,7 +80,7 @@ export function PhotoStrip({
             >
               {/* biome-ignore lint/performance/noImgElement: صورة خاصة تحتاج الجلسة، ومصغّرة من السيرفر */}
               <img
-                src={addressOf(one, "small")}
+                src={`${from}/${one.id}?size=small`}
                 alt={`الصورة ${index + 1}`}
                 className="size-full object-cover"
               />
@@ -99,6 +104,7 @@ export function PhotoStrip({
           title={`الصورة ${opened + 1} من ${photos.length}`}
           description={whenOf(photo)}
           photo={photo}
+          from={from}
           onClose={() => setOpened(undefined)}
         />
       )}

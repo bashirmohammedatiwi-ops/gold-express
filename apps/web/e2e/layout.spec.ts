@@ -1,6 +1,7 @@
 import type { ShipmentList } from "@dahab/shared";
-import { expect, type Page, test } from "@playwright/test";
-import { ADMIN, CASHIER, MANAGER, shot } from "./helpers.ts";
+import { type Page, test } from "@playwright/test";
+import { ADMIN, CASHIER, MANAGER } from "./helpers.ts";
+import { LOOKS, lookAt } from "./looks.ts";
 
 /** إقفال في فرع من يفتح. رقمه يتغير مع يوم التشغيل */
 async function lastClosing(page: Page): Promise<string> {
@@ -104,24 +105,6 @@ const CASHIER_PAGES = {
   "cashier-cases": "/cases",
 };
 
-const LOOKS = [
-  { look: "desktop", width: 1440, height: 900, theme: "light" },
-  { look: "night", width: 1440, height: 900, theme: "dark" },
-  { look: "phone", width: 360, height: 780, theme: "light" },
-];
-
-async function check(page: Page, name: string, errors: string[]): Promise<void> {
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect.soft(overflow, name).toBe(0);
-  expect.soft(errors, name).toEqual([]);
-  await shot(page, name, true);
-}
-
-/** pages تُفتح بعنوانها، وlists يُفتح أول صف فيها */
 for (const { user, session, pages, lists } of [
   {
     user: "الإدارة",
@@ -141,24 +124,9 @@ for (const { user, session, pages, lists } of [
     test.use({ storageState: session });
     // كل صفحة ثانيتان، وعند الإدارة نحو ثلاثين
     test.setTimeout(150_000);
-    for (const { look, width, height, theme } of LOOKS) {
-      test(`كل الصفحات بلا تمرير أفقي ولا خطأ: ${look}`, async ({ page }) => {
-        const errors: string[] = [];
-        page.on("pageerror", (error) => errors.push(error.message));
-        page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
-        await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
-        await page.setViewportSize({ width, height });
-        for (const [name, path] of Object.entries(pages)) {
-          await page.goto(typeof path === "string" ? path : await path(page));
-          await check(page, `${look}-${name}`, errors);
-        }
-        for (const [list, name] of Object.entries(lists)) {
-          await page.goto(list);
-          await page.locator(`tbody a[href^="${list}/"]`).first().click();
-          await page.waitForURL(`**${list}/*`);
-          await check(page, `${look}-${name}`, errors);
-        }
-      });
+    for (const how of LOOKS) {
+      test(`كل الصفحات بلا تمرير أفقي ولا خطأ: ${how.look}`, ({ page }) =>
+        lookAt(page, how, { pages, lists }));
     }
   });
 }

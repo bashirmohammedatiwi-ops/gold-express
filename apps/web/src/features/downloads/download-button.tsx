@@ -3,7 +3,7 @@
 import { can, EXPORT_LIMITS } from "@dahab/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { Download } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -20,12 +20,8 @@ import { downloadFile } from "@/lib/download";
 import { myFilesQuery } from "@/lib/file-queries";
 import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
+import { FormatCards } from "./format-cards";
 import { QueuedFile } from "./queued-file";
-
-const FORMATS = [
-  { format: "xlsx", label: "Excel", hint: "كل الأعمدة، للحساب والفرز", icon: FileSpreadsheet },
-  { format: "pdf", label: "PDF", hint: "للطباعة والإرسال", icon: FileText },
-] as const;
 
 export interface DownloadProps {
   /** اسم الملف في السيرفر، بعد ‎/api/exports/‎ */
@@ -116,25 +112,11 @@ function DownloadDialog({
             )}
           </>
         )}
-        {FORMATS.map(({ format, label, hint, icon: Icon }) => (
-          <button
-            key={format}
-            type="button"
-            disabled={save.isPending || (showsPhones && phonesFor.trim() === "")}
-            onClick={() => save.mutate(format)}
-            className="card flex min-h-20 items-center gap-4 px-4 text-start hover:border-link disabled:opacity-55"
-          >
-            <span className="grid size-12 shrink-0 place-items-center diamond bg-brand text-white">
-              <Icon aria-hidden className="size-5.5" />
-            </span>
-            <span>
-              <span className="block text-lg font-bold">{label}</span>
-              <span className="text-muted">
-                {save.isPending && save.variables === format ? "نجهّز الملف…" : hint}
-              </span>
-            </span>
-          </button>
-        ))}
+        <FormatCards
+          busy={save.isPending ? save.variables : null}
+          disabled={showsPhones && phonesFor.trim() === ""}
+          onPick={(format) => save.mutate(format)}
+        />
         <FormError error={save.error} />
         <Link href="/files" className={clsx(textLink, "justify-self-center")}>
           ملفاتي
