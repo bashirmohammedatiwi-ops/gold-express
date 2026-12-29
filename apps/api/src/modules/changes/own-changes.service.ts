@@ -23,6 +23,9 @@ import type { ChangeWriter } from "./change-writer.ts";
 import { assertNew, wasAsked } from "./changes.service.ts";
 import { mayWithdraw } from "./own-change-view.ts";
 
+/** يستهلك الرمز في معاملة التغيير */
+type Proof = (tx: Tx) => Promise<void>;
+
 export class OwnChangesService {
   readonly #db: Db;
   readonly #writer: ChangeWriter;
@@ -54,35 +57,48 @@ export class OwnChangesService {
     meta: RequestMeta,
     { byAssistant = false } = {},
   ): Promise<void> {
-    if (!mayAskChange(member, body.kind)) throw forbidden("ليست لديك صلاحية");
     const proof = await this.#prove(member, number, body.code);
     await this.#db.asMember(member, async (tx) => {
       const row = await lockOwn(tx, member, number);
       if (await wasAsked(tx, { askedByMember: member.id }, row, body)) return;
-      if (mayEdit(member, row)) {
-        throw new AppError(409, "edit_it", "لم نستلمها بعد. عدّلها من صفحتها مباشرة");
-      }
-      const before = currentValue(body.kind, row);
-      assertNew(body.value, before);
-      const { way, why } = await this.#wayOf(tx, row, body, proof !== undefined);
-      const change = { ...wantedOf(body), requestId: body.requestId, before, byAssistant };
-      const byOwner = proof !== undefined;
-      if (way === "staff") {
-        const saved = await this.#writer.record(tx, { member }, row, change);
-        await elevated(tx, () =>
-          tellSupport(tx, row, saved, {
-            why: why ?? "لم يصل الرمز صاحب الحساب",
-            actor: null,
-            from: { channel: "app", name: member.fullName },
-          }),
-        );
-      } else {
-        await proof?.(tx);
-        const after = await elevated(tx, () => this.#writer.apply(tx, { member }, row, change));
-        await this.#writer.record(tx, { member }, row, { ...change, byOwner }, after);
-      }
-      await log(tx, meta, member, "own_shipment.change_asked", row);
+      await this.askIn(tx, member, row, body, meta, { byAssistant, proof });
     });
+  }
+
+  /** لمن معه عمل آخر في المعاملة نفسها، وقد أقفل الشحنة. يعود الطريق الذي مر به التغيير */
+  async askIn(
+    tx: Tx,
+    member: Member,
+    row: ShipmentRow,
+    body: OwnChangeBody,
+    meta: RequestMeta,
+    { byAssistant = false, proof }: { byAssistant?: boolean; proof?: Proof } = {},
+  ): Promise<"now" | "staff"> {
+    if (!mayAskChange(member, body.kind)) throw forbidden("ليست لديك صلاحية");
+    if (mayEdit(member, row)) {
+      throw new AppError(409, "edit_it", "لم نستلمها بعد. عدّلها من صفحتها مباشرة");
+    }
+    const before = currentValue(body.kind, row);
+    assertNew(body.value, before);
+    const { way, why } = await this.#wayOf(tx, row, body, proof !== undefined);
+    const change = { ...wantedOf(body), requestId: body.requestId, before, byAssistant };
+    const byOwner = proof !== undefined;
+    if (way === "staff") {
+      const saved = await this.#writer.record(tx, { member }, row, change);
+      await elevated(tx, () =>
+        tellSupport(tx, row, saved, {
+          why: why ?? "لم يصل الرمز صاحب الحساب",
+          actor: null,
+          from: { channel: "app", name: member.fullName },
+        }),
+      );
+    } else {
+      await proof?.(tx);
+      const after = await elevated(tx, () => this.#writer.apply(tx, { member }, row, change));
+      await this.#writer.record(tx, { member }, row, { ...change, byOwner }, after);
+    }
+    await log(tx, meta, member, "own_shipment.change_asked", row);
+    return way;
   }
 
   withdraw(

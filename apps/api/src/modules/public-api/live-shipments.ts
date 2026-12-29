@@ -1,5 +1,8 @@
 /** شحنات المفتاح الحقيقي. تُنشأ وتُعدّل بخدمة تطبيق التاجر نفسها، فقواعدها واحدة */
 import {
+  type ApiAnswered,
+  type ApiAnswerInput,
+  type ApiAnswerWays,
   type ApiCounts,
   type ApiCountsQuery,
   type ApiShipment,
@@ -12,18 +15,21 @@ import {
   apiAmountsProblem,
 } from "@dahab/shared";
 import { and, eq, gt, inArray, or, type SQL, sql } from "drizzle-orm";
-import { type Db, onlyRow, type Tx } from "../../db/client.ts";
+import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { fromUniqueViolation } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { sameStore, shipmentsOfMember } from "../../lib/scope.ts";
 import { knownAreas } from "../areas/open-areas.ts";
+import { situationOf } from "../changes/change-facts.ts";
+import type { OwnChangesService } from "../changes/own-changes.service.ts";
 import { type Label, readLabels } from "../labels/label-data.ts";
 import { stepsOf } from "../merchant-shipments/own-shipment-view.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import { opensBeforePaying } from "../merchants/opening-rule.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { waysIn } from "./answers.ts";
 import { areaAfter, areaFor, storeFor } from "./api-place.ts";
 import { ApiProblem } from "./api-problem.ts";
 import { countShipments, listShipments } from "./api-shipment-list.ts";
@@ -34,6 +40,7 @@ import {
   type Links,
 } from "./api-shipment-view.ts";
 import type { ApiShipments } from "./api-shipments.ts";
+import { answerLive } from "./live-answers.ts";
 
 const isNumbered = (number: string) => eq(shipments.number, number);
 
@@ -41,8 +48,15 @@ export class LiveShipments implements ApiShipments {
   readonly #db: Db;
   readonly #writer: OwnShipmentsWriter;
   readonly #links: Links;
+  readonly #changes: Pick<OwnChangesService, "askIn">;
 
-  constructor(db: Db, writer: OwnShipmentsWriter, links: Links) {
+  constructor(
+    db: Db,
+    writer: OwnShipmentsWriter,
+    links: Links,
+    changes: Pick<OwnChangesService, "askIn">,
+  ) {
+    this.#changes = changes;
     this.#db = db;
     this.#writer = writer;
     this.#links = links;
@@ -94,6 +108,26 @@ export class LiveShipments implements ApiShipments {
     return this.#db.asMember(member, async (tx) => {
       await this.#writer.cancelIn(tx, member, number, meta);
       return (await this.#find(tx, member, isNumbered(number))).shipment;
+    });
+  }
+
+  answerWays(member: Member, number: string): Promise<ApiAnswerWays> {
+    return this.#db.asMember(member, async (tx) => {
+      const { row, shipment } = await this.#find(tx, member, isNumbered(number));
+      if (row.status === "new") throw new ApiProblem(409, "still_yours");
+      return waysIn(shipment, await elevated(tx, () => situationOf(tx, row)));
+    });
+  }
+
+  answer(
+    member: Member,
+    number: string,
+    answer: ApiAnswerInput,
+    meta: RequestMeta,
+  ): Promise<ApiAnswered> {
+    return this.#db.asMember(member, async (tx) => {
+      const result = await answerLive(tx, member, { number, answer, meta }, this.#changes);
+      return { result, shipment: (await this.#find(tx, member, isNumbered(number))).shipment };
     });
   }
 

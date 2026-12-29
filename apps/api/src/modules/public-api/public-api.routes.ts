@@ -8,11 +8,13 @@ import { AmountWriter } from "../amounts/amount-writer.ts";
 import { OwnAmountsService } from "../amounts/own-amounts.service.ts";
 import { learnAreaName } from "../areas/written-area.ts";
 import { ChangeWriter } from "../changes/change-writer.ts";
+import { OwnChangesService } from "../changes/own-changes.service.ts";
 import { PickupsService } from "../handovers/pickups.service.ts";
 import { OwnTicketsService } from "../merchant-help/own-tickets.service.ts";
 import type { KeyAuth } from "../merchant-keys/key-auth.ts";
 import { OwnMoneyService } from "../merchant-money/own-money.service.ts";
 import { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
+import { phoneCodesFor } from "../merchant-team/phone-codes.ts";
 import { PhotosService } from "../photos/photos.service.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { WebhooksService } from "../webhooks/webhooks.service.ts";
@@ -63,12 +65,11 @@ export const publicApiModule: Module = {
     const writer = new OwnShipmentsWriter(db, events, trackingBase(config));
     const links = { tracking: trackingBase(config), api: config.API_ORIGIN ?? config.WEB_ORIGIN };
     const guard = createApiGuard(db);
-    const live = new LiveShipments(db, writer, links);
+    const changer = new ChangeWriter(events, new OperationsService(db, events));
+    const changes = new OwnChangesService(db, changer, phoneCodesFor(app, db, config));
+    const live = new LiveShipments(db, writer, links, changes);
     const tests = new TestShipments(db, writer, links);
-    const amounts = new OwnAmountsService(
-      db,
-      new AmountWriter(new ChangeWriter(events, new OperationsService(db, events))),
-    );
+    const amounts = new OwnAmountsService(db, new AmountWriter(changer));
     const cases = { db, tickets: new OwnTicketsService(db), photos: new PhotosService(db, store) };
     const shipmentsOf = ({ mode }: KeyAuth) => (mode === "live" ? live : tests);
     tryRoute(app, db, tests);

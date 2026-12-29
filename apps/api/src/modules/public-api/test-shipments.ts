@@ -3,6 +3,9 @@
  * تُفحص وتُسعّر كالحقيقية، ثم يحركها المبرمج بنفسه خطوة خطوة.
  */
 import {
+  type ApiAnswered,
+  type ApiAnswerInput,
+  type ApiAnswerWays,
   type ApiCounts,
   type ApiCountsQuery,
   type ApiEventShipment,
@@ -20,6 +23,7 @@ import {
   GOVERNORATES,
   INITIAL_WORK_RULES,
   memberCan,
+  type ShipmentEventType,
   TEST_STEP_EVENTS,
   type TestStepName,
   testStateAfter,
@@ -44,8 +48,9 @@ import { ApiProblem } from "./api-problem.ts";
 import { toCounts } from "./api-shipment-list.ts";
 import { type Links, warningsOf } from "./api-shipment-view.ts";
 import type { ApiShipments } from "./api-shipments.ts";
+import { answerTest, testWays } from "./test-answers.ts";
 
-type TestRow = typeof testShipments.$inferSelect;
+export type TestRow = typeof testShipments.$inferSelect;
 type Saved = TestRow["shipment"];
 type Amounts = Pick<Saved, "cod_amount" | "declared_value">;
 type Price = Pick<Saved, "area" | "fee">;
@@ -153,22 +158,36 @@ export class TestShipments implements ApiShipments {
     });
   }
 
+  answerWays(member: Member, number: string): Promise<ApiAnswerWays> {
+    return this.#db.asMember(member, async (tx) => testWays(await find(tx, member, number)));
+  }
+
+  /** بقواعد الحقيقية. وما يقرره الموظف يبقى منتظراً، فلا موظف وراء شحنة تجريبية */
+  async answer(member: Member, number: string, answer: ApiAnswerInput): Promise<ApiAnswered> {
+    let result: ApiAnswered["result"] = "done";
+    const shipment = await this.#change(member, number, async (tx, row) => {
+      const told = answerTest(row, answer);
+      ({ result } = told);
+      if (told.event) await this.#tell(tx, member, row, told.shipment, told.event);
+      return told.shipment;
+    });
+    return { result, shipment };
+  }
+
   /** الخطوة التالية في حياتها. وأولها يعني أن مدير الفرع وافق على العالية القيمة */
   move(member: Member, number: string, step: TestStepName): Promise<ApiShipment> {
-    return this.#change(member, number, async (tx, { reference, storeId, shipment }) => {
+    return this.#change(member, number, async (tx, row) => {
+      const { shipment } = row;
       const state = testStateAfter(shipment, step);
       if (!state) throw new ApiProblem(409, "not_its_turn", "step");
       const { failure_reason } = state;
       const after = {
         ...{ ...shipment, ...state, status_text: testStateText(state), pending_approval: false },
+        // موعدها مضى حين خرجت ثانية
+        postponed_to: null,
         failure_text: failure_reason && FAILURE_REASONS[failure_reason],
       };
-      const told = { merchantId: member.merchantId, storeId, mode: "test" } as const;
-      await tellMerchant(tx, told, TEST_STEP_EVENTS[step], {
-        ...{ number, reference, store_id: storeId, part_of: null, cod_amount: after.cod_amount },
-        ...{ ...state, status_text: after.status_text, failure_text: after.failure_text },
-        postponed_to: null,
-      } satisfies ApiEventShipment);
+      await this.#tell(tx, member, row, after, TEST_STEP_EVENTS[step]);
       return after;
     });
   }
@@ -243,6 +262,21 @@ export class TestShipments implements ApiShipments {
     if (!area) return { area: null, fee: null };
     const { fee } = await this.#writer.quoteIn(tx, member, { storeId, areaId: area.id });
     return { area: { id: area.id, name: area.name }, fee };
+  }
+
+  #tell(
+    tx: Tx,
+    { merchantId }: Member,
+    { number, reference, storeId }: TestRow,
+    now: Saved,
+    type: ShipmentEventType,
+  ): Promise<void> {
+    const { status, status_text, is_returning, cod_amount } = now;
+    const { failure_reason, failure_text, postponed_to } = now;
+    return tellMerchant(tx, { merchantId, storeId, mode: "test" }, type, {
+      ...{ number, reference, store_id: storeId, part_of: null, cod_amount },
+      ...{ status, status_text, is_returning, failure_reason, failure_text, postponed_to },
+    } satisfies ApiEventShipment);
   }
 
   /** كل تغيير في حالها سطر في خطواتها */

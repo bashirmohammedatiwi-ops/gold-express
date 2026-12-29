@@ -53,14 +53,21 @@ export function shipmentEventLabel({
 
 /** «اتصال بالزبون: لم يرد»، ومعه الموعد إذا ثُبّت */
 function callLabel(details: ShipmentEvent["details"]): string {
-  const { party, result, date } = details as {
+  const { party, result, date, isMerchants } = details as {
     party: CallParty;
     result: CallResult;
     date?: string;
+    isMerchants?: boolean;
   };
-  const said = `${party === "customer" ? "اتصال بالزبون" : "اتصال بالتاجر"}: ${CALL_RESULTS[result].label}`;
+  const said = `${CALLERS[isMerchants ? "merchant" : "us"][party]}: ${CALL_RESULTS[result].label}`;
   return date ? `${said} ${formatDate(date)}` : said;
 }
+
+/** من تكلم مع من. جواب نظام التاجر بلا مكالمة منا */
+export const CALLERS = {
+  us: { customer: "اتصال بالزبون", merchant: "اتصال بالتاجر" },
+  merchant: { customer: "اتصل التاجر بالزبون", merchant: "أجاب التاجر من نظامه" },
+} as const satisfies Record<string, Record<CallParty, string>>;
 
 type Values = Record<string, unknown>;
 

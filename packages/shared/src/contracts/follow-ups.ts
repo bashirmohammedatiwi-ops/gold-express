@@ -38,6 +38,8 @@ export const callSchema = z.object({
   date: z.string().nullable(),
   note: z.string().nullable(),
   actorName: z.string(),
+  /** وصل من نظام التاجر، لا من موظف عندنا */
+  isMerchants: z.boolean(),
 });
 
 const taskSchema = z.object({
