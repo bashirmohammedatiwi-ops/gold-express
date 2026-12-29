@@ -6,7 +6,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
-import { Button, ListState, LoadMore, Panel, Strip, Toggle } from "@/components/ui";
+import { Button, ListState, LoadMore, Panel, Toggle } from "@/components/ui";
 import { CoverDialog } from "@/features/covers/cover-dialog";
 import { CoverTable } from "@/features/covers/cover-list";
 import { coversQuery, useGivesCovers } from "@/features/covers/cover-queries";
@@ -35,7 +35,10 @@ export default function CoversPage() {
     >
       <Panel>
         <div className="flex flex-wrap gap-2.5 border-b border-line p-4">
-          <Strip>
+          <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label="حالة التغطية">
+            <Toggle pressed={!filters.state} onChange={() => setFilters({ state: "" })}>
+              الكل
+            </Toggle>
             {Object.entries(COVER_FILTERS).map(([state, label]) => (
               <Toggle
                 key={state}
@@ -45,7 +48,7 @@ export default function CoversPage() {
                 {label}
               </Toggle>
             ))}
-          </Strip>
+          </fieldset>
           <BranchFilter
             value={filters.branchId}
             onChange={(branchId) => setFilters({ branchId })}
@@ -64,7 +67,7 @@ export default function CoversPage() {
         />
         <LoadMore query={query} />
       </Panel>
-      {isGiving && <CoverDialog onClose={() => setGiving(false)} />}
+      {canGive && isGiving && <CoverDialog onClose={() => setGiving(false)} />}
     </Page>
   );
 }

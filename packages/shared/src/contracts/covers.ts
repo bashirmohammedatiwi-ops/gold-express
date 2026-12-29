@@ -69,6 +69,9 @@ export const coverSchema = z.object({
   endedAt: z.string().nullable(),
   endedByName: z.string().nullable(),
   endReason: z.string().nullable(),
+  /** رؤية التغطية لا تفتح بالضرورة ملف الموظف الأصلي أو يوم فرع التغطية */
+  canViewUser: z.boolean(),
+  branchInScope: z.boolean(),
   /** يستطيع المستخدم الحالي أن ينهيها الآن */
   canEnd: z.boolean(),
   /** في صندوقه بهذا الفرع نقد. بلا مبلغه */

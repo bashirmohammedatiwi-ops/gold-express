@@ -11,7 +11,7 @@ import {
   type coverListQuery,
   isoDayOf,
 } from "@dahab/shared";
-import { and, eq, gte, inArray, isNull, lt, lte, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, lte, or, type SQL } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
 import { branchCovers, branches, roleScopes, roles, users } from "../../db/schema/index.ts";
@@ -67,9 +67,8 @@ export class CoversService {
         await assertNotIssuer(tx, actor, person.user.id);
       }
       const given: number[] = [];
-      for (const branchId of new Set(input.branchIds)) {
-        const branch = await loadBranch(tx, actor, input.role, branchId);
-        await assertNew(tx, person, input, branch);
+      for (const branch of await checkedBranches(tx, actor, person, input)) {
+        const branchId = branch.id;
         const [row] = await tx
           .insert(branchCovers)
           .values({
@@ -161,46 +160,66 @@ async function loadRole(tx: Tx, person: UserRecord, key: string) {
 }
 
 /** الفرع خارج نطاق من يعطي لا يظهر في هذه القراءة أصلاً */
-async function loadBranch(tx: Tx, actor: Actor, role: string, id: number) {
-  const [branch] = await tx.select().from(branches).where(eq(branches.id, id));
-  if (!branch?.isActive) throw invalidField("branchIds", "الفرع غير موجود أو مغلق");
-  const place = { scope: "branch", regionId: null, branchId: id } as const;
-  if (!canGrant(actor, { ...place, role, branchRegionId: branch.regionId })) {
-    throw forbidden("لا تستطيع منح دور أعلى من صلاحيتك أو نطاق أوسع من نطاقك");
-  }
-  return branch;
-}
-
-async function assertNew(
+async function checkedBranches(
   tx: Tx,
+  actor: Actor,
   { user }: UserRecord,
-  { role, startsOn, endsOn }: CoverInput,
-  branch: { id: number; name: string },
-): Promise<void> {
-  if (user.branchId === branch.id && user.role === role) {
-    throw invalidField("branchIds", `${user.fullName} يعمل في ${branch.name} بهذا الدور نفسه`);
-  }
-  const [other] = await tx
-    .select({ endsOn: branchCovers.endsOn })
+  { branchIds, role, startsOn, endsOn }: CoverInput,
+) {
+  const ids = [...new Set(branchIds)];
+  const rows = await tx
+    .select({
+      id: branches.id,
+      name: branches.name,
+      regionId: branches.regionId,
+      isActive: branches.isActive,
+    })
+    .from(branches)
+    .where(inArray(branches.id, ids));
+  const byId = new Map(rows.map((b) => [b.id, b]));
+  // نتحقق من النطاق قبل قراءة أي تداخل ونحفظ ترتيب الاختيار للسجل والنتيجة.
+  const selected = ids.map((id) => {
+    const branch = byId.get(id);
+    if (!branch?.isActive) throw invalidField("branchIds", "الفرع غير موجود أو مغلق");
+    if (
+      !canGrant(actor, {
+        scope: "branch",
+        regionId: null,
+        branchId: id,
+        role,
+        branchRegionId: branch.regionId,
+      })
+    ) {
+      throw forbidden("لا تستطيع منح دور أعلى من صلاحيتك أو نطاق أوسع من نطاقك");
+    }
+    if (user.branchId === id && user.role === role)
+      throw invalidField("branchIds", `${user.fullName} يعمل في ${branch.name} بهذا الدور نفسه`);
+    return branch;
+  });
+  const overlaps = await tx
+    .select({ branchId: branchCovers.branchId, endsOn: branchCovers.endsOn })
     .from(branchCovers)
     .where(
       and(
         eq(branchCovers.userId, user.id),
-        eq(branchCovers.branchId, branch.id),
+        inArray(branchCovers.branchId, ids),
         isNull(branchCovers.endedAt),
         lte(branchCovers.startsOn, endsOn),
         gte(branchCovers.endsOn, startsOn),
       ),
     )
-    .limit(1);
-  if (other) {
-    throw new AppError(
-      409,
-      "cover_overlaps",
-      `${user.fullName} يغطي ${branch.name} في هذه الأيام. أنهِ تلك أولاً أو ابدأ بعدها`,
-      { startsOn: `له تغطية حتى ${other.endsOn}` },
-    );
+    .orderBy(desc(branchCovers.endsOn));
+  for (const branch of selected) {
+    const other = overlaps.find((o) => o.branchId === branch.id);
+    if (other)
+      throw new AppError(
+        409,
+        "cover_overlaps",
+        `${user.fullName} يغطي ${branch.name} في هذه الأيام. أنهِ تلك أولاً أو ابدأ بعدها`,
+        { startsOn: `له تغطية حتى ${other.endsOn}` },
+      );
   }
+  return selected;
 }
 
 /** ينهي ما يعمل منها الآن وما لم يبدأ. ما انتهى وحده يبقى كما هو */

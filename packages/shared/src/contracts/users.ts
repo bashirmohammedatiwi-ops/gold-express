@@ -79,6 +79,8 @@ export const userListQuery = z.object({
   role: roleKeySchema.optional(),
   branchId: idText.optional(),
   status: z.enum(["active", "inactive"]).optional(),
+  /** مرشحو التغطية قبل اختيار دورها وفروعها وأيامها */
+  coverEligible: z.stringbool().optional(),
   /** حسابات تنتظر خطوة من صاحبها */
   pending: z.enum(["mfa", "first_login"]).optional(),
   cursor: z.uuid().optional(),

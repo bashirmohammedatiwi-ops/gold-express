@@ -1,5 +1,12 @@
 /** التغطية كما تُعرض وتُنزَّل، ومن يستطيع إنهاءها */
-import { type Cover, type CoverState, canGrant, SCOPE_LABELS } from "@dahab/shared";
+import {
+  type Cover,
+  type CoverState,
+  can,
+  canGrant,
+  SCOPE_LABELS,
+  scopeContains,
+} from "@dahab/shared";
 import { aliasedTable, and, desc, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { accounts, branchCovers, branches, regions, roles, users } from "../../db/schema/index.ts";
@@ -46,7 +53,7 @@ export const selectCovers = (tx: Tx, where: SQL | undefined, limit: number) =>
 
 /** ينهيها من يستطيع أن يعطي مثلها، ومن يدير صاحبها. ولا ينهي أحد تغطيته: يرجع إلى عمله وحده */
 export function mayEnd(actor: Actor, { cover, user, ...row }: CoverRecord): boolean {
-  if (user.id === actor.id) return false;
+  if (!can(actor, "users.write") || user.id === actor.id) return false;
   const there = { scope: "branch", regionId: null, branchId: cover.branchId } as const;
   return (
     canGrant(actor, { ...there, role: cover.role, branchRegionId: row.branchRegionId }) ||
@@ -98,6 +105,15 @@ export async function viewCovers(tx: Tx, actor: Actor, rows: CoverRecord[]): Pro
       endedAt: cover.endedAt?.toISOString() ?? null,
       endedByName: cover.endedByName,
       endReason: cover.endReason,
+      canViewUser:
+        can(actor, "users.read") &&
+        scopeContains(actor, { ...user, branchRegionId: row.homeRegionId }),
+      branchInScope: scopeContains(actor, {
+        scope: "branch",
+        branchId: cover.branchId,
+        branchRegionId: row.branchRegionId,
+        regionId: null,
+      }),
       canEnd: state !== "past" && mayEnd(actor, row),
       leavesCash: boxes.has(`${user.id} ${cover.branchId}`),
     };

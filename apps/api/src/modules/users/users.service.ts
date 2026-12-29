@@ -13,7 +13,7 @@ import {
   type userListQuery,
   type userUpdateBody,
 } from "@dahab/shared";
-import { and, desc, eq, ilike, isNull, lt, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, lt, ne, not, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { branches, regions, roleScopes, stations, users } from "../../db/schema/index.ts";
@@ -54,6 +54,16 @@ export class UsersService {
   list(actor: Actor, query: z.output<typeof userListQuery>, size = PAGE): Promise<UserList> {
     return this.#db.asActor(actor, async (tx) => {
       const conditions: (SQL | undefined)[] = [usersInScope(actor)];
+      if (query.coverEligible) {
+        if (!can(actor, "users.write") || actor.coverId) throw forbidden();
+        // شروط loadPerson قبل حد الصفحة. usersInScope يقيّد المكان، ودور الحمل قد يكون مخصصاً.
+        conditions.push(
+          ne(users.id, actor.id),
+          eq(users.isActive, true),
+          not(holdersOf("shipments.carry")),
+          can(actor, SYSTEM_PERMISSION) ? undefined : inArray(users.role, [...actor.grants]),
+        );
+      }
       if (query.q) {
         const digits = toLatinDigits(query.q).replace(/\D/g, "");
         const phone = normalizeIraqiMobile(query.q) ?? digits;
