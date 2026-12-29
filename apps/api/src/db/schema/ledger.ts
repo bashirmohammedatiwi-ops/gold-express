@@ -1,10 +1,17 @@
 /** الدفتر: الحسابات وأرصدتها، والقيود وأسطرها، وما يستحقه كل تاجر سطراً سطراً */
-import { ACCOUNT_KINDS, DUE_KINDS, ENTRY_KIND_CODES, OPENING_WAITS } from "@dahab/shared";
+import {
+  ACCOUNT_KINDS,
+  DUE_KINDS,
+  ENTRY_KIND_CODES,
+  GOVERNORATE_CODES,
+  OPENING_WAITS,
+} from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   pgTable,
@@ -94,6 +101,49 @@ export const ledgerLines = pgTable(
     primaryKey({ columns: [t.entryId, t.at, t.position] }),
     index("ledger_lines_account_idx").on(t.accountId, t.entryId),
     check("ledger_lines_not_zero", sql`${t.amount} <> 0`),
+  ],
+);
+
+/**
+ * مجموع ما تحرك في كل حساب كل يوم بتوقيت بغداد. تكتبه القاعدة مع كل سطر في الدفتر.
+ * به يُعرف رصيد أي يوم مضى بلا جمع ملايين الأسطر: الرصيد الآن ناقص ما تحرك بعده.
+ */
+export const ledgerDays = pgTable(
+  "ledger_days",
+  {
+    day: date("day").notNull(),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    amount: amount("amount").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.accountId] })],
+);
+
+/**
+ * أسطر الإيراد والكلفة وحدها، ومعها التاجر والمحافظة. تكتبها القاعدة مع سطر الدفتر نفسه،
+ * فمجموعها هو ربح الدفتر. ومقسمة حسب الشهر مثله.
+ */
+export const profitLines = pgTable(
+  "profit_lines",
+  {
+    entryId: bigint("entry_id", { mode: "number" }).notNull(),
+    at: instant("at").notNull(),
+    position: smallint("position").notNull(),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    shipmentId: bigint("shipment_id", { mode: "number" }),
+    merchantId: integer("merchant_id"),
+    governorate: text("governorate", { enum: GOVERNORATE_CODES }),
+    /** ما زاد به الربح. السالب كلفة، أو إيراد أُلغي */
+    amount: amount("amount").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.entryId, t.at, t.position] }),
+    index("profit_lines_at_idx").on(t.at),
+    index("profit_lines_merchant_idx").on(t.merchantId, t.at),
+    index("profit_lines_account_idx").on(t.accountId, t.at),
   ],
 );
 

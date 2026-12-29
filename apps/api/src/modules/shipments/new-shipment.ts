@@ -1,5 +1,5 @@
 /** إضافة شحنة: من أين تخرج، وكم أجرتها. الطريق نفسه من لوحتنا ومن تطبيق التاجر */
-import { type shipmentCreateBody, shipmentNumber } from "@dahab/shared";
+import { type ShipmentSource, type shipmentCreateBody, shipmentNumber } from "@dahab/shared";
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
@@ -155,13 +155,14 @@ interface Creator {
   memberId?: number;
   actorName: string;
   branchId: number | null;
+  source: ShipmentSource;
 }
 
 export async function insertShipment(
   tx: Tx,
   sender: Sender,
   fields: NewFields,
-  { branchId, ...by }: Creator,
+  { branchId, source, ...by }: Creator,
 ): Promise<ShipmentRow> {
   const createdAt = new Date();
   if (fields.areaId === null) await assertOrigin(tx, sender.originBranchId);
@@ -181,6 +182,8 @@ export async function insertShipment(
         trackingToken: newTrackingToken(),
         currentBranchId: sender.originBranchId,
         createdByMember: by.memberId ?? null,
+        createdBy: by.actorId ?? null,
+        source,
         createdAt,
         statusChangedAt: createdAt,
       })

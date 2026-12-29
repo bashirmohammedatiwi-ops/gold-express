@@ -4,6 +4,7 @@ import type {
   ownQuoteBody,
   ownShipmentBody,
   ownShipmentEditBody,
+  ShipmentSource,
 } from "@dahab/shared";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
@@ -78,6 +79,7 @@ export class OwnShipmentsWriter {
     member: Member,
     { storeId, ...fields }: NewFields & { storeId: number | null },
     meta: RequestMeta,
+    source: ShipmentSource = "app",
   ): Promise<ShipmentRow> {
     const sender = await this.#sender(tx, member, storeId);
     const row = await inOwnWords(
@@ -85,6 +87,7 @@ export class OwnShipmentsWriter {
         memberId: member.id,
         actorName: member.fullName,
         branchId: null,
+        source,
       }),
     );
     await this.#tell(tx, { type: "create", at: row.createdAt, before: null, after: row });

@@ -57,7 +57,7 @@ export async function enterShipments(
       .insert(shipments)
       .values(
         part.map(({ one, scan, isRoad }) => ({
-          ...valuesOf(one, at),
+          ...{ ...valuesOf(one, at), createdBy: actor.id, source: "old" as const },
           ...(isRoad ? onRoad(one, tripOf(one)) : inPlace(one, scan, at)),
         })),
       )

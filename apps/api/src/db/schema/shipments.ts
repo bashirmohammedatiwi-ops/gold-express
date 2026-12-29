@@ -7,6 +7,7 @@ import {
   GOVERNORATE_CODES,
   HOLDER_TYPES,
   OPERATION_CODES,
+  SHIPMENT_SOURCE_CODES,
   STATUSES,
 } from "@dahab/shared";
 import { sql } from "drizzle-orm";
@@ -38,6 +39,27 @@ import { users } from "./users.ts";
 
 const isOpen = (status: AnyPgColumn) =>
   sql`${status} in ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery')`;
+
+/** ما تُجمع به الشحنات في التقارير، ومن يراها. كما في shipment_facts */
+const COUNTED_BY = (t: Record<CountedBy, AnyPgColumn>) =>
+  [
+    ...([t.status, t.governorate, t.merchantId, t.storeId, t.courierId, t.failureReason] as const),
+    ...([t.attempts, t.attemptFailedAt] as const),
+    ...([t.originBranchId, t.destinationBranchId, t.currentBranchId, t.nextBranchId] as const),
+  ] as const;
+type CountedBy =
+  | "status"
+  | "governorate"
+  | "merchantId"
+  | "storeId"
+  | "courierId"
+  | "failureReason"
+  | "attempts"
+  | "attemptFailedAt"
+  | "originBranchId"
+  | "destinationBranchId"
+  | "currentBranchId"
+  | "nextBranchId";
 
 export const shipments = pgTable(
   "shipments",
@@ -152,6 +174,14 @@ export const shipments = pgTable(
 
     /** موظف التاجر الذي أنشأها من تطبيقه. فارغ لما أنشأناه نحن */
     createdByMember: integer("created_by_member"),
+    /** موظفنا الذي أدخلها. فارغ لما أدخله التاجر */
+    createdBy: uuid("created_by").references(() => users.id),
+    /** من أي طريق دخلت */
+    source: text("source", { enum: SHIPMENT_SOURCE_CODES }).notNull().default("staff"),
+    /** من أخذها من التاجر. تكتبه القاعدة. فارغ لما جلبه التاجر بنفسه */
+    pickedBy: uuid("picked_by").references(() => users.id),
+    /** أول دخول لها إلى أي مخزن. تكتبه القاعدة ولا يتغير بعدها. فارغ لما لم يصلنا بعد */
+    storedAt: instant("stored_at"),
     createdAt: createdAt(),
     statusChangedAt: instant("status_changed_at").notNull().defaultNow(),
   },
@@ -205,8 +235,15 @@ export const shipments = pgTable(
     ),
     // الجاهز للاستلام عند تاجر واحد
     index("shipments_ready_idx").on(t.merchantId, t.storeId).where(sql`${t.status} = 'new'`),
-    // الأيام في القائمة تصير حدوداً للأرقام: shipment_ids_between
-    index("shipments_created_idx").on(t.createdAt, t.id),
+    // الأيام في القائمة تصير حدوداً للأرقام: shipment_ids_between.
+    // وبقية الأعمدة للتقارير: تجمع مئات الآلاف من الفهرس وحده، بلا قراءة الجدول
+    index("shipments_created_idx").on(
+      ...([t.createdAt, t.id, ...COUNTED_BY(t)] as const),
+      ...([t.storedAt, t.source, t.createdBy, t.createdByMember, t.pickedBy] as const),
+    ),
+    // تقارير أساسها دخول المخزن أو الخروج مع المندوب
+    index("shipments_stored_at_idx").on(t.storedAt).where(sql`${t.storedAt} is not null`),
+    index("shipments_went_out_idx").on(t.wentOutAt).where(sql`${t.wentOutAt} is not null`),
     index("shipments_status_idx").on(t.status, t.id),
     index("shipments_origin_idx").on(t.originBranchId, t.id),
     index("shipments_destination_idx").on(t.destinationBranchId, t.id),
@@ -227,7 +264,12 @@ export const shipments = pgTable(
     index("shipments_station_idx").on(t.stationId).where(sql`${t.stationId} is not null`),
     // الشحنات المفتوحة وحدها، فتبقى أرقام الرئيسية سريعة مهما كبر الأرشيف
     index("shipments_open_idx")
-      .on(t.currentBranchId, t.status, t.statusChangedAt)
+      .on(
+        ...([t.currentBranchId, t.status, t.statusChangedAt] as const),
+        // لصورة العمل: راجعة أم ذاهبة، ومنذ متى مع المندوب، ومن يراها
+        ...([t.direction, t.wentOutAt, t.holderType, t.holderUserId, t.postponedTo] as const),
+        ...([t.originBranchId, t.destinationBranchId, t.nextBranchId] as const),
+      )
       .where(isOpen(t.status)),
     // المتأخرة في الشركة كلها، الأحدث أولاً. بلا هذا تمر على كل ما انتهى حتى تجد القليل الذي تأخر
     index("shipments_open_latest_idx").on(t.id).where(isOpen(t.status)),
@@ -240,10 +282,10 @@ export const shipments = pgTable(
     index("shipments_delivered_idx")
       .on(t.currentBranchId, t.statusChangedAt)
       .where(sql`${t.status} in ('delivered', 'partially_delivered')`),
-    // ما سُلّم في أيام يختارها من يبحث، في الشركة أو الإقليم
-    index("shipments_delivered_at_idx")
-      .on(t.statusChangedAt)
-      .where(sql`${t.status} in ('delivered', 'partially_delivered')`),
+    // ما سُلّم أو رجع في أيام يختارها من يبحث، في الشركة أو الإقليم. وبقية الأعمدة للتقارير
+    index("shipments_ended_idx")
+      .on(t.statusChangedAt, ...COUNTED_BY(t), t.wentOutAt, t.createdAt, t.pickedBy)
+      .where(sql`${t.status} in ('delivered', 'partially_delivered', 'returned')`),
     // فلاتر تختار القليل من ملايين. بلا فهرسها تُقرأ كل الشحنات
     index("shipments_reason_idx")
       .on(t.failureReason, t.id)

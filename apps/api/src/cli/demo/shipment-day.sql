@@ -125,7 +125,8 @@ insert into shipments (id, number, tracking_token, merchant_id, merchant_name, s
   status, direction, origin_branch_id, destination_branch_id, current_branch_id, next_branch_id,
   holder_type, holder_user_id, holder_name, courier_id, courier_name, attempts, went_out_at,
   listed_at, kept_at,
-  attempt_failed_at, address_failed_at, failure_reason, created_at, status_changed_at)
+  attempt_failed_at, address_failed_at, failure_reason, created_at, status_changed_at,
+  stored_at, picked_by, created_by, source)
 overriding system value
 select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
   p.merchant_id, p.merchant_name, p.store_id, p.store_name,
@@ -152,8 +153,18 @@ select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
   case when failure.at > outing.at and last.status <> 'delivered' then
     (array['no_answer', 'phone_off', 'refused', 'address_problem', 'not_available'])
       [1 + p.any_reason % 5] end,
-  p.created_at, last.at
+  p.created_at, last.at, steps.stored_at, steps.picked_by,
+  case when p.any_reason % 10 < 4 then steps.created_by end,
+  -- نصف التجار يُدخلون من التطبيق، وبعضهم بملف أو ربط
+  case when p.any_reason % 10 < 4 then 'staff' when p.any_reason % 10 < 7 then 'app'
+    when p.any_reason % 10 < 9 then 'excel' else 'link' end
 from demo_plan p
+cross join lateral (
+  select min(e.at) filter (where e.type = 'warehouse_in') as stored_at,
+    (array_agg(e.actor_id) filter (where e.type = 'pick_up'))[1] as picked_by,
+    (array_agg(e.actor_id) filter (where e.type = 'create'))[1] as created_by
+  from demo_events e where e.shipment_id = p.id
+) steps
 cross join lateral (
   select e.* from demo_events e where e.shipment_id = p.id order by e.step desc limit 1
 ) last

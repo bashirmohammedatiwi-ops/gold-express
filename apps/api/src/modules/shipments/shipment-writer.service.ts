@@ -110,6 +110,7 @@ export class ShipmentWriter {
         actorId: actor.id,
         actorName: actor.fullName,
         branchId: actor.branchId,
+        source: "staff",
       });
       await this.#events.shipment(tx, {
         type: "create",

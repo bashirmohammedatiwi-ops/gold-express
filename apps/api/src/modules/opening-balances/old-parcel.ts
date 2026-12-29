@@ -75,7 +75,7 @@ export async function enterParcel(
     ...{ address: parcel.address, pieces: parcel.pieces, attempts: parcel.visits },
     status: "at_warehouse",
     ...{ holderType: "branch", currentBranchId: branchId },
-    ...{ createdAt: at, statusChangedAt: at },
+    ...{ createdAt: at, statusChangedAt: at, createdBy: actor.id, source: "old" },
   };
   const row = onlyRow(await tx.insert(shipments).values(values).returning());
   await recordEvent(tx, row, {

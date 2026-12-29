@@ -50,7 +50,8 @@ export async function splitOff(
           returnDecidedAt: at,
           ...{ attemptFailedAt: null, notReachedAt: null, notReachedDays: 0 },
           ...{ failureReason: null, postponedTo: null, addressFailedAt: null },
-          createdAt: at,
+          ...{ createdAt: at, source: "part", createdBy: null },
+          ...{ storedAt: null, pickedBy: null },
         })
         .returning(),
     );

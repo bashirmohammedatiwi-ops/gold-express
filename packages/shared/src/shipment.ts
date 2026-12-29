@@ -40,6 +40,21 @@ export const OPEN_STATUSES = STATUSES.filter((s) => !FINAL_STATUSES.includes(s))
 export const DIRECTIONS = ["forward", "return"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 
+/** من أي طريق دخلت الشحنة */
+export const SHIPMENT_SOURCES = {
+  staff: "موظف",
+  app: "تطبيق التاجر",
+  excel: "ملف Excel",
+  link: "ربط",
+  old: "النظام القديم",
+  part: "رجعت من شحنة",
+} as const;
+export type ShipmentSource = keyof typeof SHIPMENT_SOURCES;
+export const SHIPMENT_SOURCE_CODES = Object.keys(SHIPMENT_SOURCES) as [
+  ShipmentSource,
+  ...ShipmentSource[],
+];
+
 /** بذمة من هي الشحنة الآن */
 export const HOLDER_TYPES = [
   "merchant",
