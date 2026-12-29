@@ -152,7 +152,8 @@ void main() {
     });
     await openOrder(tester, server);
     await openChange(tester, 'الموعد');
-    await tap(tester, '30 كانون الأول، الأربعاء');
+    // «غداً» أو «اليوم» إذا قرب، فيُكتب كما يكتبه التطبيق
+    await tap(tester, '${formatDay('2026-12-30')}، ${formatWeekday('2026-12-30')}');
     await tap(tester, 'أكد التغيير');
     expect(
       server.lastTo('POST /shipments/260000001/changes'),

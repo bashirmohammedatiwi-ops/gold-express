@@ -73,7 +73,7 @@ const IS_LAST_OF_CUSTOMER = sql`not exists (select 1 from shipments newer
     and newer.recipient_phone = ${shipments.recipientPhone}
     and newer.id > ${shipments.id} and newer.status <> 'cancelled')`;
 
-function matching(tx: Tx, member: Member, q: string): Promise<SQL | undefined | null> {
+function matching(tx: Tx, member: Member, q: string): Promise<SQL | null> {
   const phone = normalizeIraqiMobile(q);
   return phone
     ? Promise.resolve(eq(shipments.recipientPhone, phone))

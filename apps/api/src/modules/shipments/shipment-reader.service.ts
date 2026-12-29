@@ -14,10 +14,11 @@ import { areas, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
+import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
 import { listedRows } from "./listed-rows.ts";
-import { amountSeen, numbersOfDays, wanted } from "./shipment-filters.ts";
+import { numbersOfDays, wanted } from "./shipment-filters.ts";
 import {
   FILTERED_DEPTH,
   isBroad,
@@ -43,7 +44,7 @@ export class ShipmentReader {
   ): Promise<ShipmentList> {
     return this.#db.asActor(actor, async (tx) => {
       const rows = await tx
-        .select({ id: shipments.id, ...summaryFor(actor), codAmount: amountSeen(actor, query) })
+        .select({ id: shipments.id, ...summaryFor(actor) })
         .from(shipments)
         .leftJoin(areas, eq(areas.id, shipments.areaId))
         .where(await found(tx, actor, query, size + 1))
@@ -59,7 +60,7 @@ export class ShipmentReader {
     return this.#db.asActor(actor, async (tx) => {
       const most = COUNTED_SHIPMENTS + 1;
       const listed = tx
-        .select({ amount: amountSeen(actor, query).as("amount") })
+        .select({ amount: visibleAmount(actor).as("amount") })
         .from(shipments)
         .where(await found(tx, actor, query, most, someAt))
         .orderBy(desc(shipments.id))
@@ -121,7 +122,7 @@ async function found(
   );
   const isFiltered = Object.values(filters).some((value) => value !== undefined);
   const slice = {
-    depth: q && isFiltered ? Math.max(FILTERED_DEPTH, depth) : depth,
+    depth: isFiltered ? FILTERED_DEPTH : depth,
     before: cursor,
   };
   const places = isBroad(filters) ? placesOf(actor, filters) : [];

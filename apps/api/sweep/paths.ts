@@ -39,11 +39,12 @@ export interface Operation {
   door: "staff" | "merchant" | "key";
 }
 
+/** ملفات المندوب من تطبيقه: my- هنا له لا للتاجر */
+const OF_COURIER = ["/api/exports/my-days", "/api/exports/my-manifest"];
 const doorOf = (path: string): Operation["door"] => {
   if (path.startsWith("/v1/")) return "key";
-  return /^\/api\/(merchant-app\/|exports\/my-)/.test(path) && path !== "/api/exports/my-days"
-    ? "merchant"
-    : "staff";
+  if (OF_COURIER.includes(path)) return "staff";
+  return /^\/api\/(merchant-app\/|exports\/my-)/.test(path) ? "merchant" : "staff";
 };
 
 const { paths, components } = (await app.inject("/api/openapi.json")).json() as {

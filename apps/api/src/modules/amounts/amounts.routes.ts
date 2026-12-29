@@ -122,7 +122,14 @@ function takeBackRoutes(app: App, db: Db, operations: OperationsService): void {
       schema: { params: numberParam, body: takeBackBody, response: { 200: takenBackSchema } },
     },
     async (request) =>
-      takeBack(db, operations, actorOf(request), request.params.number, request.body),
+      takeBack(
+        db,
+        operations,
+        actorOf(request),
+        request.params.number,
+        request.body,
+        metaOf(request),
+      ),
   );
 }
 

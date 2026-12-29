@@ -11,7 +11,7 @@ import type { z } from "zod";
 import type { Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
-import { escapeLike, IS_DELIVERED, IS_OPEN, IS_READY } from "../../lib/scope.ts";
+import { escapeLike, IS_DELIVERED, IS_OPEN, IS_READY, shipmentsOfMember } from "../../lib/scope.ts";
 import { endOf, startOf, TODAY } from "../../lib/today.ts";
 import { numbersOfDays } from "../shipments/shipment-filters.ts";
 import { IS_COMING_BACK, needOf } from "./own-shipment-view.ts";
@@ -29,21 +29,34 @@ async function lastOldId(tx: Tx, member: Member): Promise<number> {
   return old?.id ?? 0;
 }
 const LEAST_DIGITS = 4;
+/** ومن يرسل كثيراً لا نقرأ له أكثر منها. تكفي أكبر تاجر شهراً، وتُقرأ في أقل من عُشر ثانية */
+const LATEST_SEARCHED = 50_000;
 
 /** اسم الزبون أو جزء من هاتفه. null إذا كُتبت أرقام قليلة لا تدل على أحد */
-export async function byPartOfCustomer(
-  tx: Tx,
-  member: Member,
-  q: string,
-): Promise<SQL | undefined | null> {
+export async function byPartOfCustomer(tx: Tx, member: Member, q: string): Promise<SQL | null> {
   const text = toLatinDigits(q);
   const compact = text.replace(/[\s-]/g, "");
   const isName = !/^\d+$/.test(compact);
   if (!isName && compact.length < LEAST_DIGITS) return null;
-  const byPart = isName
-    ? ilike(shipments.recipientName, `%${escapeLike(text)}%`)
-    : like(shipments.recipientPhone, `%${compact}%`);
-  return and(byPart, gt(shipments.id, await lastOldId(tx, member)));
+  // تُؤخذ شحناته أولاً ثم يُقرأ النص فيها. ومعاً في شرط واحد تمر القاعدة على شحنات غيره بالأرقام
+  const latest = tx
+    .select({
+      id: shipments.id,
+      name: shipments.recipientName,
+      phone: shipments.recipientPhone,
+    })
+    .from(shipments)
+    .where(and(shipmentsOfMember(member), gt(shipments.id, await lastOldId(tx, member))))
+    .orderBy(desc(shipments.id))
+    .limit(LATEST_SEARCHED)
+    .as("latest");
+  const found = tx
+    .select({ id: latest.id })
+    .from(latest)
+    .where(
+      isName ? ilike(latest.name, `%${escapeLike(text)}%`) : like(latest.phone, `%${compact}%`),
+    );
+  return inArray(shipments.id, found);
 }
 
 type ListQuery = Omit<z.output<typeof ownShipmentListQuery>, "cursor">;

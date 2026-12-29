@@ -1,6 +1,7 @@
 /** الطرق إلى الشحنات: كل طريق له فهرسه، ونجمعها بـ union، لأن or يدفع القاعدة إلى المرور على ملايين الشحنات */
 import {
   addDays,
+  COUNTED_SHIPMENTS,
   dayOfText,
   isShipmentNumber,
   normalizeCode,
@@ -18,8 +19,11 @@ import { onDays } from "./shipment-filters.ts";
 
 export type Filters = Omit<ShipmentFilters, "q">;
 
-/** مع فلتر آخر قد تسقط أحدث الشحنات، فنأخذ من كل طريق أكثر مما يُعرض */
-export const FILTERED_DEPTH = 500;
+/**
+ * مع فلتر آخر قد تسقط أحدث الشحنات، فنأخذ من كل طريق أكثر مما يُعرض.
+ * بقدر ما يعدّه المجموع، فلا يقول واحدة والقائمة فارغة.
+ */
+export const FILTERED_DEPTH = COUNTED_SHIPMENTS + 1;
 
 /** كم نأخذ من كل طريق بحث، وقبل أي شحنة */
 interface Slice {

@@ -57,15 +57,8 @@ interface Refund {
   note: string;
 }
 
-/**
- * من يناديها أقفل الشحنة. نقد لم يُعدّ ينقص من ذمة المندوب، لأنه أعاد المبلغ من يده.
- * وما وصل الصندوق يصير أمانة بقضيتها، فيخرج للزبون بالطريق نفسه الذي تخرج به كل أمانة.
- */
-export async function refundPiece(
-  tx: Tx,
-  row: ShipmentRow,
-  { amount, by, actor, note }: Refund,
-): Promise<void> {
+/** ما يُعاد منه، ومن يعيده يستطيع. كل سبب للرفض غير المبلغ يُفحص هنا، ومن يناديها أقفل الشحنة */
+export async function holdRefundable(tx: Tx, row: ShipmentRow, by: Refunder): Promise<Refundable> {
   const due = await assertRefundable(tx, await holdDelivery(tx, row));
   if (by === "courier" && isCounted(due)) {
     const text = "ثُبّت عدّ نقد المندوب، فالمبلغ في صندوق الفرع والفرع يعيده";
@@ -74,6 +67,19 @@ export async function refundPiece(
   if (by === "branch" && !isCounted(due)) {
     throw new AppError(409, "cash_with_courier", "نقدها ما زال عند المندوب، فيعيده هو");
   }
+  return due;
+}
+
+/**
+ * نقد لم يُعدّ ينقص من ذمة المندوب، لأنه أعاد المبلغ من يده.
+ * وما وصل الصندوق يصير أمانة بقضيتها، فيخرج للزبون بالطريق نفسه الذي تخرج به كل أمانة.
+ */
+export async function refundPiece(
+  tx: Tx,
+  row: ShipmentRow,
+  due: Refundable,
+  { amount, by, actor, note }: Refund,
+): Promise<void> {
   const at = new Date();
   const { branchId, courierId } = due;
   await postEntry(tx, {

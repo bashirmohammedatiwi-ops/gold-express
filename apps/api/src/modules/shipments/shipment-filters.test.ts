@@ -1,12 +1,11 @@
 import type { ShipmentList, ShipmentTotals } from "@dahab/shared";
-import { and, desc } from "drizzle-orm";
+import { and } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
 import { countCash, deliverBy } from "../../../test/money.ts";
-import { rowsRead } from "../../../test/rows-read.ts";
-import { actorOf, type Person } from "../../../test/world.ts";
+import type { Person } from "../../../test/world.ts";
 import { shipments } from "../../db/schema/index.ts";
-import { numbersOfDays, wanted } from "./shipment-filters.ts";
+import { numbersOfDays } from "./shipment-filters.ts";
 
 let w: BranchWork;
 beforeAll(async () => {
@@ -77,14 +76,23 @@ describe("الأيام بتوقيت بغداد", () => {
   });
 
   test("يوم قديم لا يمر على ما جاء بعده", async () => {
+    // نسأل حدود الأرقام نفسها، لا كم صفاً قُرئ: أي فهرس تختاره القاعدة يتغير مع إحصاءاتها
+    const day = async (at: string) => {
+      const number = await w.create();
+      await set(number, `created_at = '${at} 12:00+03'`);
+      return number;
+    };
+    await day("2025-06-01");
+    const wantedOne = await day("2025-06-11");
+    await day("2025-06-20");
+    await w.create();
     await w.db.asSystem(async (tx) => {
-      const day = { createdFrom: "2026-01-11", createdTo: "2026-01-11" };
-      const admin = actorOf("hq_admin", w.people.courier.id, { scope: "company" });
-      const where = and(...wanted(admin, day), ...(await numbersOfDays(tx, day)));
-      const page = () =>
-        tx.select().from(shipments).where(where).orderBy(desc(shipments.id)).limit(20);
-      // التي قبلها والتي بعدها حدان لا يُقرآن
-      expect(await rowsRead(tx, "shipments", page)).toBeLessThanOrEqual(3);
+      const days = { createdFrom: "2025-06-11", createdTo: "2025-06-11" };
+      const inBounds = await tx
+        .select({ number: shipments.number })
+        .from(shipments)
+        .where(and(...(await numbersOfDays(tx, days))));
+      expect(inBounds).toEqual([{ number: wantedOne }]);
     });
   });
 });
