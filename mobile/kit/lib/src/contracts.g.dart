@@ -22,6 +22,7 @@ const courierReminderMinutes = 5;
 const codeDigits = 4;
 const recentCustomersDays = 7;
 const passwordMin = 10;
+const reportDays = 92;
 
 enum UploadField {
   phone('phone', 'هاتف الزبون'),
@@ -502,6 +503,7 @@ enum OwnMark {
   heldBack('held_back'),
   unprinted('unprinted'),
   today('today'),
+  returned('returned'),
   unknown('');
   const OwnMark(this.code);
   final String code;
@@ -1741,6 +1743,172 @@ class OwnArea {
   final int id;
   final String name;
   final Governorate governorate;
+}
+
+class OwnPrices {
+  const OwnPrices({required this.storeId, required this.storeName, required this.branchName, required this.agreedUntil, required this.governorates});
+  factory OwnPrices.fromJson(Map<String, dynamic> json) => OwnPrices(
+    storeId: json['storeId'] == null ? null : (json['storeId'] as num).toInt(),
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    branchName: json['branchName'] as String,
+    agreedUntil: json['agreedUntil'] == null ? null : json['agreedUntil'] as String,
+    governorates: [for (final one in json['governorates'] as List<dynamic>) OwnGovernoratePrice.fromJson(one as Map<String, dynamic>)],
+  );
+  final int? storeId;
+  final String? storeName;
+  final String branchName;
+  final String? agreedUntil;
+  final List<OwnGovernoratePrice> governorates;
+}
+
+class OwnGovernoratePriceCenter {
+  const OwnGovernoratePriceCenter({required this.fee, required this.returnFee, required this.isAgreed});
+  factory OwnGovernoratePriceCenter.fromJson(Map<String, dynamic> json) => OwnGovernoratePriceCenter(
+    fee: (json['fee'] as num).toInt(),
+    returnFee: (json['returnFee'] as num).toInt(),
+    isAgreed: json['isAgreed'] as bool,
+  );
+  final int fee;
+  final int returnFee;
+  final bool isAgreed;
+}
+
+class OwnGovernoratePriceOutskirts {
+  const OwnGovernoratePriceOutskirts({required this.fee, required this.returnFee, required this.isAgreed});
+  factory OwnGovernoratePriceOutskirts.fromJson(Map<String, dynamic> json) => OwnGovernoratePriceOutskirts(
+    fee: (json['fee'] as num).toInt(),
+    returnFee: (json['returnFee'] as num).toInt(),
+    isAgreed: json['isAgreed'] as bool,
+  );
+  final int fee;
+  final int returnFee;
+  final bool isAgreed;
+}
+
+class OwnGovernoratePriceArea {
+  const OwnGovernoratePriceArea({required this.name, required this.fee, required this.returnFee, required this.isAgreed});
+  factory OwnGovernoratePriceArea.fromJson(Map<String, dynamic> json) => OwnGovernoratePriceArea(
+    name: json['name'] as String,
+    fee: (json['fee'] as num).toInt(),
+    returnFee: (json['returnFee'] as num).toInt(),
+    isAgreed: json['isAgreed'] as bool,
+  );
+  final String name;
+  final int fee;
+  final int returnFee;
+  final bool isAgreed;
+}
+
+class OwnGovernoratePrice {
+  const OwnGovernoratePrice({required this.governorate, required this.center, required this.outskirts, required this.areas});
+  factory OwnGovernoratePrice.fromJson(Map<String, dynamic> json) => OwnGovernoratePrice(
+    governorate: Governorate.of(json['governorate'] as String),
+    center: json['center'] == null ? null : OwnGovernoratePriceCenter.fromJson(json['center'] as Map<String, dynamic>),
+    outskirts: json['outskirts'] == null ? null : OwnGovernoratePriceOutskirts.fromJson(json['outskirts'] as Map<String, dynamic>),
+    areas: [for (final one in json['areas'] as List<dynamic>) OwnGovernoratePriceArea.fromJson(one as Map<String, dynamic>)],
+  );
+  final Governorate governorate;
+  final OwnGovernoratePriceCenter? center;
+  final OwnGovernoratePriceOutskirts? outskirts;
+  final List<OwnGovernoratePriceArea> areas;
+}
+
+class OwnCustomer {
+  const OwnCustomer({required this.phone, required this.name, required this.governorate, required this.areaName, required this.orders, required this.arrived, required this.returned, required this.lastAt, required this.lastNumber});
+  factory OwnCustomer.fromJson(Map<String, dynamic> json) => OwnCustomer(
+    phone: json['phone'] as String,
+    name: json['name'] == null ? null : json['name'] as String,
+    governorate: Governorate.of(json['governorate'] as String),
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    orders: (json['orders'] as num).toInt(),
+    arrived: (json['arrived'] as num).toInt(),
+    returned: (json['returned'] as num).toInt(),
+    lastAt: json['lastAt'] as String,
+    lastNumber: json['lastNumber'] as String,
+  );
+  final String phone;
+  final String? name;
+  final Governorate governorate;
+  final String? areaName;
+  final int orders;
+  final int arrived;
+  final int returned;
+  final String lastAt;
+  final String lastNumber;
+}
+
+class OwnBusinessReportReason {
+  const OwnBusinessReportReason({required this.reason, required this.text, required this.count});
+  factory OwnBusinessReportReason.fromJson(Map<String, dynamic> json) => OwnBusinessReportReason(
+    reason: json['reason'] == null ? null : FailureReason.of(json['reason'] as String),
+    text: json['text'] as String,
+    count: (json['count'] as num).toInt(),
+  );
+  final FailureReason? reason;
+  final String text;
+  final int count;
+}
+
+class OwnBusinessReportGovernorate {
+  const OwnBusinessReportGovernorate({required this.governorate, required this.created, required this.arrived, required this.returned});
+  factory OwnBusinessReportGovernorate.fromJson(Map<String, dynamic> json) => OwnBusinessReportGovernorate(
+    governorate: Governorate.of(json['governorate'] as String),
+    created: (json['created'] as num).toInt(),
+    arrived: (json['arrived'] as num).toInt(),
+    returned: (json['returned'] as num).toInt(),
+  );
+  final Governorate governorate;
+  final int created;
+  final int arrived;
+  final int returned;
+}
+
+class OwnBusinessReportStore {
+  const OwnBusinessReportStore({required this.storeId, required this.storeName, required this.created, required this.arrived, required this.returned});
+  factory OwnBusinessReportStore.fromJson(Map<String, dynamic> json) => OwnBusinessReportStore(
+    storeId: json['storeId'] == null ? null : (json['storeId'] as num).toInt(),
+    storeName: json['storeName'] == null ? null : json['storeName'] as String,
+    created: (json['created'] as num).toInt(),
+    arrived: (json['arrived'] as num).toInt(),
+    returned: (json['returned'] as num).toInt(),
+  );
+  final int? storeId;
+  final String? storeName;
+  final int created;
+  final int arrived;
+  final int returned;
+}
+
+class OwnBusinessReport {
+  const OwnBusinessReport({required this.created, required this.arrived, required this.returned, required this.running, required this.cancelled, required this.lost, required this.arrivedPerHundred, required this.collected, required this.fees, required this.net, required this.reasons, required this.governorates, required this.stores});
+  factory OwnBusinessReport.fromJson(Map<String, dynamic> json) => OwnBusinessReport(
+    created: (json['created'] as num).toInt(),
+    arrived: (json['arrived'] as num).toInt(),
+    returned: (json['returned'] as num).toInt(),
+    running: (json['running'] as num).toInt(),
+    cancelled: (json['cancelled'] as num).toInt(),
+    lost: (json['lost'] as num).toInt(),
+    arrivedPerHundred: json['arrivedPerHundred'] == null ? null : (json['arrivedPerHundred'] as num).toInt(),
+    collected: (json['collected'] as num).toInt(),
+    fees: json['fees'] == null ? null : (json['fees'] as num).toInt(),
+    net: json['net'] == null ? null : (json['net'] as num).toInt(),
+    reasons: [for (final one in json['reasons'] as List<dynamic>) OwnBusinessReportReason.fromJson(one as Map<String, dynamic>)],
+    governorates: [for (final one in json['governorates'] as List<dynamic>) OwnBusinessReportGovernorate.fromJson(one as Map<String, dynamic>)],
+    stores: [for (final one in json['stores'] as List<dynamic>) OwnBusinessReportStore.fromJson(one as Map<String, dynamic>)],
+  );
+  final int created;
+  final int arrived;
+  final int returned;
+  final int running;
+  final int cancelled;
+  final int lost;
+  final int? arrivedPerHundred;
+  final int collected;
+  final int? fees;
+  final int? net;
+  final List<OwnBusinessReportReason> reasons;
+  final List<OwnBusinessReportGovernorate> governorates;
+  final List<OwnBusinessReportStore> stores;
 }
 
 class OwnQuote {

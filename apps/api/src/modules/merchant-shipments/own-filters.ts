@@ -1,14 +1,50 @@
 /** ما يختاره التاجر من شحناته: القسم، أو المكان، أو ما يفتحه عدد من الأعداد */
-import type { OwnMark, OwnPlace, OwnView, ownShipmentListQuery } from "@dahab/shared";
-import { and, eq, gte, inArray, lt, type SQL, sql } from "drizzle-orm";
+import {
+  type OwnMark,
+  type OwnPlace,
+  type OwnView,
+  type ownShipmentListQuery,
+  toLatinDigits,
+} from "@dahab/shared";
+import { and, desc, eq, gt, gte, ilike, inArray, like, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
-import { IS_DELIVERED, IS_OPEN, IS_READY } from "../../lib/scope.ts";
+import { escapeLike, IS_DELIVERED, IS_OPEN, IS_READY } from "../../lib/scope.ts";
 import { endOf, startOf, TODAY } from "../../lib/today.ts";
 import { numbersOfDays } from "../shipments/shipment-filters.ts";
 import { IS_COMING_BACK, needOf } from "./own-shipment-view.ts";
+
+/** الاسم وجزء الرقم بلا فهرس، فيُبحث بهما في شحنات التاجر الأخيرة وحدها */
+const IS_OLD = sql`${shipments.createdAt} < now() - interval '90 days'`;
+/** يُقرأ قبل البحث، فبرقم معروف تختار القاعدة فهرسها */
+async function lastOldId(tx: Tx, member: Member): Promise<number> {
+  const [old] = await tx
+    .select({ id: shipments.id })
+    .from(shipments)
+    .where(and(eq(shipments.merchantId, member.merchantId), IS_OLD))
+    .orderBy(desc(shipments.createdAt))
+    .limit(1);
+  return old?.id ?? 0;
+}
+const LEAST_DIGITS = 4;
+
+/** اسم الزبون أو جزء من هاتفه. null إذا كُتبت أرقام قليلة لا تدل على أحد */
+export async function byPartOfCustomer(
+  tx: Tx,
+  member: Member,
+  q: string,
+): Promise<SQL | undefined | null> {
+  const text = toLatinDigits(q);
+  const compact = text.replace(/[\s-]/g, "");
+  const isName = !/^\d+$/.test(compact);
+  if (!isName && compact.length < LEAST_DIGITS) return null;
+  const byPart = isName
+    ? ilike(shipments.recipientName, `%${escapeLike(text)}%`)
+    : like(shipments.recipientPhone, `%${compact}%`);
+  return and(byPart, gt(shipments.id, await lastOldId(tx, member)));
+}
 
 type ListQuery = Omit<z.output<typeof ownShipmentListQuery>, "cursor">;
 
@@ -21,6 +57,10 @@ export const inView = (member: Member): Record<OwnView, SQL | undefined> => ({
   delivered: IS_DELIVERED,
   ended: inArray(shipments.status, ["returned", "lost", "cancelled"]),
 });
+
+/** رجع إلى التاجر أو في الطريق إليه. قسم رجع من طلب وصل ليس طلباً رجع */
+export const IS_RETURNED = sql`(${shipments.splitFromId} is null and (
+  ${shipments.status} = 'returned' or (${IS_OPEN} and ${IS_COMING_BACK})))`;
 
 /** كما في ownPlace، بشروط القاعدة */
 export const IN_PLACE: Record<OwnPlace, SQL | undefined> = {
@@ -41,15 +81,22 @@ export const MARKED: Record<OwnMark, SQL | undefined> = {
     sql`${shipments.createdAt} > now() - interval '45 days'`,
     gte(shipments.statusChangedAt, TODAY),
   ),
+  returned: IS_RETURNED,
+};
+
+export const sectionOf = (member: Member, query: ListQuery): SQL | undefined => {
+  if (query.place) return IN_PLACE[query.place];
+  return query.mark || query.reason ? undefined : inView(member)[query.view];
 };
 
 /** يسري مع البحث أيضاً */
 export async function narrowed(
   tx: Tx,
-  { mark, storeId, governorate, from, to }: ListQuery,
+  { mark, reason, storeId, governorate, from, to }: ListQuery,
 ): Promise<SQL | undefined> {
   return and(
     mark && MARKED[mark],
+    reason && eq(shipments.failureReason, reason),
     storeId === undefined ? undefined : eq(shipments.storeId, storeId),
     governorate && eq(shipments.governorate, governorate),
     from === undefined ? undefined : gte(shipments.createdAt, startOf(from)),

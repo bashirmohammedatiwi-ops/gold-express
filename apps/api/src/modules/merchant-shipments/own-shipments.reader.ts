@@ -9,29 +9,15 @@ import {
   type ownShipmentListQuery,
   toLatinDigits,
 } from "@dahab/shared";
-import { and, desc, eq, gt, ilike, inArray, like, lt, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { escapeLike, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
-import { IN_PLACE, inView, MARKED, narrowed } from "./own-filters.ts";
+import { IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
+import { byPartOfCustomer, IN_PLACE, inView, MARKED, narrowed, sectionOf } from "./own-filters.ts";
 import { summaryFor, toOwnSummary, viewOwnShipment } from "./own-shipment-view.ts";
-
-/** الاسم وجزء الرقم بلا فهرس، فيُبحث بهما في شحنات التاجر الأخيرة وحدها */
-const IS_OLD = sql`${shipments.createdAt} < now() - interval '90 days'`;
-/** يُقرأ قبل البحث، فبرقم معروف تختار القاعدة فهرسها */
-async function lastOldId(tx: Tx, member: Member): Promise<number> {
-  const [old] = await tx
-    .select({ id: shipments.id })
-    .from(shipments)
-    .where(and(eq(shipments.merchantId, member.merchantId), IS_OLD))
-    .orderBy(desc(shipments.createdAt))
-    .limit(1);
-  return old?.id ?? 0;
-}
-const LEAST_DIGITS = 4;
 
 /** طرق البحث، ولكل واحد فهرسه. تُقرأ منفصلة، فشرط «أو» بينها يقرأ كل شحنات التاجر */
 async function pathsTo(tx: Tx, member: Member, q: string): Promise<(SQL | undefined)[]> {
@@ -41,13 +27,9 @@ async function pathsTo(tx: Tx, member: Member, q: string): Promise<(SQL | undefi
   if (isShipmentNumber(compact)) return [eq(shipments.number, compact), byOldNumber];
   const phone = normalizeIraqiMobile(q);
   if (phone) return [eq(shipments.recipientPhone, phone), eq(shipments.recipientPhone2, phone)];
-  const byReference = eq(shipments.reference, text);
-  const isName = !/^\d+$/.test(compact);
-  if (!isName && compact.length < LEAST_DIGITS) return [byReference, byOldNumber];
-  const bySome = isName
-    ? ilike(shipments.recipientName, `%${escapeLike(text)}%`)
-    : like(shipments.recipientPhone, `%${compact}%`);
-  return [byReference, byOldNumber, and(bySome, gt(shipments.id, await lastOldId(tx, member)))];
+  const known = [eq(shipments.reference, text), byOldNumber];
+  const byPart = await byPartOfCustomer(tx, member, q);
+  return byPart ? [...known, byPart] : known;
 }
 
 /** ما قرأته الكاميرا: هذا الرقم وحده، على ملصقنا أو الملصق القديم أو وصله */
@@ -78,13 +60,13 @@ export class OwnShipmentsReader {
     size = PAGE,
   ): Promise<OwnShipmentList> {
     return this.#db.asMember(member, async (tx) => {
-      const { view, place, q, code, cursor } = query;
+      const { q, code, cursor } = query;
       const wanted = and(await narrowed(tx, query), cursor ? lt(shipments.id, cursor) : undefined);
       const paths = code
         ? pathsToCode(code)
         : q
           ? await pathsTo(tx, member, q)
-          : [place ? IN_PLACE[place] : inView(member)[view]];
+          : [sectionOf(member, query)];
       // تُختار الصفحة أولاً، ثم تُقرأ تفاصيل شحناتها وحدها
       const found = paths.map(
         (path) =>

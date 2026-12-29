@@ -10,6 +10,7 @@ import {
   valueProblem,
 } from "../merchant-shipment.ts";
 import { OWN_PLACE_CODES, OWN_STEP_CODES } from "../own-place.ts";
+import { FAILURE_REASON_CODES } from "../shipment.ts";
 import { isShipmentNumber } from "../shipment-number.ts";
 import { ownAmountSchema } from "./amounts.ts";
 import {
@@ -196,14 +197,15 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
 });
 export type OwnShipment = z.infer<typeof ownShipmentSchema>;
 
-/** ما يفتحه عدد من الأعداد. «اليوم» لما وصل اليوم، والباقي لما هو عند التاجر */
-export const OWN_MARKS = ["going", "held_back", "unprinted", "today"] as const;
+/** ما يفتحه عدد من الأعداد: ثلاثة لما هو عند التاجر، و«اليوم» لما وصل اليوم، و«الراجع» كما في التقرير */
+export const OWN_MARKS = ["going", "held_back", "unprinted", "today", "returned"] as const;
 export type OwnMark = (typeof OWN_MARKS)[number];
 export const ownShipmentListQuery = z.object({
   view: z.enum(OWN_VIEW_CODES).default("running"),
-  /** معه لا يُنظر إلى view */
+  /** مع واحد من الثلاثة لا يُنظر إلى view */
   place: z.enum(OWN_PLACE_CODES).optional(),
   mark: z.enum(OWN_MARKS).optional(),
+  reason: z.enum(FAILURE_REASON_CODES).optional(),
   storeId: idText.optional(),
   governorate: governorate.optional(),
   /** أيام إضافتها، ويدخل الأول والأخير */

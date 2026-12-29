@@ -62,6 +62,7 @@ export * from "./contracts/intakes.ts";
 export * from "./contracts/ledger-checks.ts";
 export * from "./contracts/manifests.ts";
 export * from "./contracts/merchant-activation.ts";
+export * from "./contracts/merchant-business.ts";
 export * from "./contracts/merchant-help.ts";
 export * from "./contracts/merchant-keys.ts";
 export * from "./contracts/merchant-money.ts";
