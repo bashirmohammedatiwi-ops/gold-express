@@ -34,7 +34,7 @@ export function UserDialog({
   if (!roles) return null;
 
   return (
-    <Dialog title={user ? user.fullName : "مستخدم جديد"} onClose={onClose}>
+    <Dialog title={user ? user.fullName : "موظف جديد"} onClose={onClose}>
       <form
         onSubmit={(event) => {
           const { fullName, phone, isActive, ...fields } = formObject(event);

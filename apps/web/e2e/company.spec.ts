@@ -99,7 +99,7 @@ test.describe("مدير الفرع", () => {
       await expect(row).toContainText("فرع النجف");
     }
     await shot(page, "users");
-    await page.getByRole("button", { name: "مستخدم جديد" }).click();
+    await page.getByRole("button", { name: "موظف جديد" }).click();
     const form = page.getByRole("dialog");
     const roles = await form.getByLabel("الدور").locator("option").allTextContents();
     expect(roles).not.toContain("مدير فرع");

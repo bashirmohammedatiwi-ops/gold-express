@@ -47,12 +47,10 @@ export default function UserPage() {
     >
       <div className="grid items-start gap-4.5 lg:grid-cols-2">
         <Panel>
-          <PanelTitle>العمل</PanelTitle>
+          <PanelTitle>الحساب</PanelTitle>
           <div className="px-5 pb-5">
             <Lines
               items={[
-                ["الدور", user.roleLabel],
-                ["النطاق", placeOf(user)],
                 ...(user.stationName ? ([["المحطة", user.stationName]] as const) : []),
                 [
                   "رقم الموبايل",
