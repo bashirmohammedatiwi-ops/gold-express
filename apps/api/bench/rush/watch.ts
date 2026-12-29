@@ -1,6 +1,6 @@
 /** ما تأخذه السيرفرات والقاعدة وهي تعمل: ذاكرة كل سيرفر، واتصالاته، وكم كبر كل جدول */
 import { readFile } from "node:fs/promises";
-import { loadavg } from "node:os";
+import { cpus } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { owner } from "../harness.ts";
 import { SERVER_NAME, type Servers } from "./servers.ts";
@@ -17,7 +17,9 @@ interface Sample {
   memory: number[];
   connections: number;
   working: number;
-  load: number;
+  /** ثواني المعالج منذ أقلع الجهاز: كله، ثم ما أخذه القياس بسيرفراته وقاعدته */
+  busy: number;
+  ours: number;
 }
 interface Size {
   name: string;
@@ -39,9 +41,15 @@ async function memoryOf(pid: number): Promise<number> {
   return Math.round(Number(/VmRSS:\s+(\d+)/.exec(status)?.[1] ?? 0) / 1024);
 }
 
+const busySeconds = () =>
+  cpus().reduce((sum, { times }) => sum + times.user + times.nice + times.sys + times.irq, 0) /
+  1000;
+
 export class Watch {
   readonly #servers: Servers;
   readonly #samples: Sample[] = [];
+  /** كم انتظر كل طلب، ومتى كان موعده بالدقائق */
+  readonly #waits: { minute: number; waited: number }[] = [];
   #timer: NodeJS.Timeout | undefined;
   #startedAt = 0;
 
@@ -86,6 +94,10 @@ export class Watch {
     };
   }
 
+  asked(second: number, waited: number): void {
+    this.#waits.push({ minute: second / 60, waited });
+  }
+
   start(): void {
     this.#startedAt = performance.now();
     this.#timer = setInterval(() => void this.look(), EVERY);
@@ -94,8 +106,11 @@ export class Watch {
   async look(): Promise<void> {
     const minute = (performance.now() - this.#startedAt) / 60_000;
     const { all, working } = await this.#connections();
+    const { servers, database } = await this.work();
+    const { user, system } = process.cpuUsage();
     this.#samples.push({
-      ...{ minute, load: Math.round(loadavg()[0] ?? 0) },
+      ...{ minute, busy: busySeconds() },
+      ours: servers + database + (user + system) / 1_000_000,
       memory: await Promise.all(this.#servers.pids().map(memoryOf)),
       ...{ connections: all, working },
     });
@@ -105,17 +120,32 @@ export class Watch {
     clearInterval(this.#timer);
   }
 
-  /** سطر كل عُشر من المدة، ومعه الأعلى فيه */
+  /**
+   * سطر كل عُشر من المدة، ومعه الأعلى فيه. ما أخذه غيرنا من الجهاز يقول هل البطء من عملنا:
+   * دقائق أخذ فيها برنامج آخر معالجين لا يُحكم بها.
+   */
   print(): void {
-    console.log("\n| الدقيقة | ذاكرة السيرفرين (م.ب) | الاتصالات | العاملة منها | حمل الجهاز |");
-    console.log("|---|---|---|---|---|");
-    const each = Math.max(1, Math.ceil(this.#samples.length / 10));
-    for (let at = 0; at < this.#samples.length; at += each) {
-      const part = this.#samples.slice(at, at + each);
+    console.log(
+      "\n| حتى الدقيقة | المعتاد والأبطأ 5% (م.ث) | ذاكرة السيرفرين (م.ب) | الاتصالات | العاملة منها | معالجات أخذها القياس | وغيره |",
+    );
+    console.log("|---|---|---|---|---|---|---|");
+    const each = Math.max(2, Math.ceil(this.#samples.length / 10));
+    for (let at = 0; at < this.#samples.length - 1; at += each) {
+      // آخر كل جزء أول ما بعده، فلا تضيع مدة بينهما
+      const part = this.#samples.slice(at, at + each + 1);
+      const [first, last] = [part[0], part.at(-1)];
+      if (!first || !last) continue;
       const most = (of: (sample: Sample) => number) => Math.max(...part.map(of));
-      const memory = part[0]?.memory.map((_, server) => most((s) => s.memory[server] ?? 0));
+      const memory = first.memory.map((_, server) => most((s) => s.memory[server] ?? 0));
+      const waits = this.#waits
+        .filter(({ minute }) => minute >= first.minute && minute < last.minute)
+        .map(({ waited }) => waited)
+        .toSorted((a, b) => a - b);
+      const of = (share: number) => Math.round(waits[Math.floor(waits.length * share)] ?? 0);
+      const ours = (last.ours - first.ours) / ((last.minute - first.minute) * 60);
+      const all = (last.busy - first.busy) / ((last.minute - first.minute) * 60);
       console.log(
-        `| ${most((s) => s.minute).toFixed(1)} | ${memory?.join(" و")} | ${most((s) => s.connections)} | ${most((s) => s.working)} | ${most((s) => s.load)} |`,
+        `| ${last.minute.toFixed(1)} | ${of(0.5)} و${of(0.95)} | ${memory.join(" و")} | ${most((s) => s.connections)} | ${most((s) => s.working)} | ${ours.toFixed(1)} | ${Math.max(0, all - ours).toFixed(1)} |`,
       );
     }
   }

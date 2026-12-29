@@ -14,15 +14,18 @@ import { printGrowth, sizes, Watch } from "./rush/watch.ts";
 
 const SECONDS = Number(process.argv[2] ?? 600);
 const LOAD = Number(process.argv[3] ?? 1);
-const BRANCHES = 300;
+const BRANCHES = 500;
 const SHIPMENTS_A_DAY = 150_000;
-/** يبدأ السيرفر بارداً كبعد كل نشر، فلا نقيس ثوانيه الأولى */
-const WARM_UP = 20;
+/**
+ * يبدأ السيرفران باردين كبعد كل نشر، فيزيد العمل معهما ولا نقيس هذه الثواني. كامل العمل على
+ * سيرفرين أقلعا الآن يملأ معالجيهما دقيقتين.
+ */
+const WARM_UP = 60;
 
 const people = await gatherDay({
-  ...{ branches: BRANCHES, receives: Math.ceil(SECONDS * LOAD * 19) },
+  ...{ branches: BRANCHES, receives: Math.ceil((SECONDS + WARM_UP) * LOAD * 19) },
   // وزيادة لمن يُحمَّل في آخر القياس
-  deliveries: Math.ceil(SECONDS * LOAD * 6) + 500,
+  deliveries: Math.ceil((SECONDS + WARM_UP) * LOAD * 6) + 500,
 });
 const failedBefore = await ledgerFailures("2000-01-05");
 const servers = new Servers();
@@ -57,8 +60,11 @@ watch.start();
 await watch.look();
 const workBefore = await watch.work();
 const pace = {
-  ...{ startAt: performance.now() + 500, seconds: SECONDS, errors },
-  counts: (_: number, second: number) => second >= WARM_UP,
+  ...{ startAt: performance.now() + 500, seconds: SECONDS, growsFor: WARM_UP, errors },
+  counts: (waited: number, second: number) => {
+    watch.asked(second, waited);
+    return second >= WARM_UP;
+  },
 };
 let asked = 0;
 await Promise.all(
@@ -98,7 +104,7 @@ for (const { name, typical, slowest, target } of results)
 watch.print();
 // ما أخذه عمل هذه المدة كله، ولو تأخر وانتهى بعدها
 const cores = (what: "servers" | "database") =>
-  ((workAfter[what] - workBefore[what]) / SECONDS).toFixed(2);
+  ((workAfter[what] - workBefore[what]) / (SECONDS + WARM_UP / 2)).toFixed(2);
 console.log(
   `\nما يحتاجه هذا العمل من معالجات: ${cores("servers")} للسيرفرين، و${cores("database")} للقاعدة`,
 );

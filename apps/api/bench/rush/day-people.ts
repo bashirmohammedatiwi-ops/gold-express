@@ -64,6 +64,7 @@ async function enter(ids: string[]): Promise<Map<string, string>> {
 }
 
 export async function gatherDay(wanted: Wanted): Promise<DayPeople> {
+  await refill(Math.ceil(wanted.deliveries / wanted.branches / PARCELS_EACH) * PARCELS_EACH);
   const branches = await gatherBranches(wanted.branches);
   const loads = await gatherLoads(branches, wanted.deliveries);
   await gatherReceives(branches, wanted.receives, loads);
@@ -132,10 +133,27 @@ type Staff = Record<
   string
 >;
 
-/** ما في المخزن لعنوان عند الفرع نفسه، فيخرج بلا نقل */
-const GOES_OUT = `status = 'at_warehouse' and direction = 'forward' and parcel_no is null
-  and origin_branch_id = current_branch_id and destination_branch_id = current_branch_id
+/** في المخزن وتخرج منه، إلى عنوان عند الفرع أو إلى فرع غيره */
+const IN_STORE = `status = 'at_warehouse' and direction = 'forward' and parcel_no is null
   and area_id is not null and postponed_to is null and planned_courier_id is null`;
+/** لعنوان عند الفرع نفسه، فيخرج بلا نقل */
+const GOES_OUT = `${IN_STORE} and destination_branch_id = current_branch_id`;
+
+/** ما كان لفرع آخر يصير لعنوان عند فرعه: كل يوم نقيسه يسلّم آلافاً ولا يصل المخازن غيرها */
+async function refill(each: number): Promise<void> {
+  await owner.query(
+    `update shipments s set destination_branch_id = a.branch_id, area_id = a.id,
+       governorate = a.governorate
+     from (select id, current_branch_id as branch_id,
+         row_number() over (partition by current_branch_id order by id) as turn
+       from shipments where ${IN_STORE} and origin_branch_id = current_branch_id
+         and destination_branch_id <> current_branch_id) far
+     cross join lateral (select * from areas where branch_id = far.branch_id and is_active
+       order by id limit 1) a
+     where s.id = far.id and far.turn <= $1`,
+    [each],
+  );
+}
 
 async function enterMerchants(people: { memberId: number; personId: string }[]) {
   const tokens = people.map(() => newToken());
@@ -174,6 +192,8 @@ async function gatherLoads(branches: DayBranch[], deliveries: number): Promise<L
          where d.courier_id = u.id and d.cash_at is null and d.void_at is null)
        and not exists (select from courier_days d where d.courier_id = u.id
          and (d.closed_at is null or d.day = (now() at time zone 'Asia/Baghdad')::date))
+       and not exists (select from handovers h where h.courier_id = u.id
+         and h.status in ('counting', 'confirming'))
      order by u.id`,
     [ids],
   );
