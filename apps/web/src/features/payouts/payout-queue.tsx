@@ -18,12 +18,12 @@ import { Page } from "@/components/page";
 import {
   Button,
   type DotTone,
-  Headline,
   ListState,
   LoadMore,
   Panel,
   Pick,
   Picks,
+  Strip,
   Toggle,
   WorkColumns,
 } from "@/components/ui";
@@ -72,7 +72,6 @@ export function PayoutQueue() {
     <Page
       title="دفع التجار"
       download={{ name: "payouts", filters: shown }}
-      header={counts && <Totals counts={counts} />}
       actions={
         can(me, "payouts.prepare") && (
           <Button variant="secondary" onClick={() => setAdding(true)}>
@@ -84,18 +83,20 @@ export function PayoutQueue() {
     >
       <AdvancesToPay branchId={filters.branchId} />
       <div className="flex flex-wrap gap-2.5">
-        {PAYOUT_VIEW_CODES.map((code) => (
-          <Toggle
-            key={code}
-            pressed={code === view}
-            onChange={() => setFilters({ view: code, id: "" })}
-          >
-            {PAYOUT_VIEW_LABELS[code]}
-            {code !== "done" && counts && (
-              <b className="ms-2 tabular-nums">{formatNumber(counts[code])}</b>
-            )}
-          </Toggle>
-        ))}
+        <Strip>
+          {PAYOUT_VIEW_CODES.map((code) => (
+            <Toggle
+              key={code}
+              pressed={code === view}
+              onChange={() => setFilters({ view: code, id: "" })}
+            >
+              {PAYOUT_VIEW_LABELS[code]}
+              {code !== "done" && counts && (
+                <b className="ms-2 tabular-nums">{formatNumber(counts[code])}</b>
+              )}
+            </Toggle>
+          ))}
+        </Strip>
         <BranchFilter
           value={filters.branchId}
           onChange={(branchId) => setFilters({ branchId, id: "" })}
@@ -165,14 +166,3 @@ function detailOf(payout: Payout, withBranch: boolean): string {
         : formatDeadline(dueAt);
   return withBranch ? `${payout.branchName}، ${state}` : state;
 }
-
-const Totals = ({ counts }: { counts: PayoutCounts }) => (
-  <Headline
-    value={formatNumber(counts.approve)}
-    label="دفعة تنتظر الموافقة"
-    figures={(["review", "hand"] as const).map((code) => ({
-      label: PAYOUT_VIEW_LABELS[code],
-      value: formatNumber(counts[code]),
-    }))}
-  />
-);

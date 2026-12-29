@@ -45,7 +45,7 @@ test("السلفة: تُفتح للتاجر، ويطلبها فرعه، وتوا
   await expect(page.getByRole("definition").filter({ hasText: "شحناته ثابتة" })).toBeVisible();
   await page.getByText("كيف حُسب السقف").click();
   await shot(page, "advance-decide");
-  await page.getByRole("button", { name: "وافق", exact: true }).click();
+  await page.getByRole("button", { name: /^وافق على/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "أوافق" }).click();
   await page.goto("/advances?view=approved");
   await expect(page.getByText("جاهزة للصرف").first()).toBeVisible();

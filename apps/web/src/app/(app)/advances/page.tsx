@@ -16,6 +16,7 @@ import {
   Panel,
   Pick,
   Picks,
+  Strip,
   Toggle,
   WorkColumns,
 } from "@/components/ui";
@@ -66,14 +67,7 @@ export default function AdvancesPage() {
       items[0]);
   return (
     <Page title="سلف التجار" download={{ name: "advances", filters: { view } }}>
-      <CompanyLimitPanel
-        path="advance-limit"
-        permission="advances.decide"
-        question="السلفة مغلقة. لا تفتحها قبل رأي المحامي"
-        about="أكثر ما يبقى على التجار كلهم من سلفهم. بعد تحديده تُفتح لكل تاجر من حسابه"
-        effect="خفضه لا يمس سلفة صُرفت، ويمنع صرف غيرها حتى يتسع"
-      />
-      <div className="flex flex-wrap gap-2.5">
+      <Strip>
         {ADVANCE_VIEW_CODES.map((code) => (
           <Toggle
             key={code}
@@ -83,7 +77,7 @@ export default function AdvancesPage() {
             {ADVANCE_VIEWS[code].label}
           </Toggle>
         ))}
-      </div>
+      </Strip>
       {chosen ? (
         <WorkColumns
           current={chosen.merchantName}
@@ -117,6 +111,13 @@ export default function AdvancesPage() {
           />
         </Panel>
       )}
+      <CompanyLimitPanel
+        path="advance-limit"
+        permission="advances.decide"
+        question="السلفة مغلقة. لا تفتحها قبل رأي المحامي"
+        about="أكثر ما يبقى على التجار كلهم من سلفهم. بعد تحديده تُفتح لكل تاجر من حسابه"
+        effect="خفضه لا يمس سلفة صُرفت، ويمنع صرف غيرها حتى يتسع"
+      />
     </Page>
   );
 }
