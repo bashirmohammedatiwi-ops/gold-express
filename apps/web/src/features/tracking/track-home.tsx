@@ -3,7 +3,7 @@ import { Bike, CalendarClock, Check, Clock, Download, PackageOpen } from "lucide
 import { type ReactNode, useState } from "react";
 import { StepsLine } from "@/components/steps-line";
 import { Button, Notice, Ticket } from "@/components/ui";
-import { formatMoment, formatNumber, isoDate } from "@/lib/format";
+import { formatMoment, formatNumber, hourText, isoDate } from "@/lib/format";
 import { MessageChoice } from "./message-choice";
 import { OtherParcels } from "./other-parcels";
 import { PhoneLink } from "./phone-link";
@@ -202,10 +202,4 @@ function AfterDelivery({ shipment }: { shipment: Tracking }) {
       )}
     </>
   );
-}
-
-const NOON = 12;
-function hourText(hour: number): string {
-  if (hour === NOON) return "12 ظهراً";
-  return `${formatNumber(hour % NOON || NOON)} ${hour % 24 < NOON ? "صباحاً" : "مساءً"}`;
 }

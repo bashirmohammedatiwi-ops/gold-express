@@ -22,7 +22,7 @@ import {
   Row,
   Rows,
 } from "@/components/ui";
-import { formatDate, formatMoment, formatNumber } from "@/lib/format";
+import { formatDate, formatMoment, formatNumber, hourText } from "@/lib/format";
 import { useCan } from "../queries";
 import { PortalPage } from "../shell/page";
 import { DecisionAsk } from "./decision-ask";
@@ -95,9 +95,6 @@ export function HelpPage() {
     </PortalPage>
   );
 }
-
-const hourText = (hour: number): string =>
-  hour === 12 ? "12 ظهراً" : hour < 12 ? `${hour} صباحاً` : `${hour - 12} مساءً`;
 
 function Tickets() {
   const query = useInfiniteQuery(ownTicketsQuery);
