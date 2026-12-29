@@ -33,6 +33,7 @@ import { merchantMembers } from "./merchant-team.ts";
 import { areas, merchants, stores } from "./merchants.ts";
 import { branches, stations } from "./organization.ts";
 import { priceLists } from "./prices.ts";
+import { reasons } from "./reasons.ts";
 import { bags, trips } from "./trips.ts";
 import { users } from "./users.ts";
 
@@ -139,6 +140,9 @@ export const shipments = pgTable(
     /** آخر مرة فشلت بسبب هذا العنوان. يبقى بعد التأجيل والخروج من جديد، حتى يُصحح العنوان */
     addressFailedAt: instant("address_failed_at"),
     failureReason: text("failure_reason", { enum: FAILURE_REASON_CODES }),
+    /** السبب أو تفصيله من قائمة الإدارة، ونصه كما كان لحظة تسجيله. للتأجيل أيضاً */
+    reasonId: integer("reason_id").references((): AnyPgColumn => reasons.id),
+    reasonText: text("reason_text"),
     postponedTo: date("postponed_to"),
     /** مجموع أيام تأجيلها منذ إنشائها */
     postponedDays: integer("postponed_days").notNull().default(0),
@@ -250,6 +254,7 @@ export const shipments = pgTable(
     index("shipments_reason_idx")
       .on(t.failureReason, t.id)
       .where(sql`${t.failureReason} is not null`),
+    index("shipments_reason_id_idx").on(t.reasonId, t.id).where(sql`${t.reasonId} is not null`),
     index("shipments_attempts_idx").on(t.attempts, t.id).where(sql`${t.attempts} > 1`),
     index("shipments_amount_idx").on(t.codAmount),
     index("shipments_split_idx").on(t.splitFromId).where(sql`${t.splitFromId} is not null`),

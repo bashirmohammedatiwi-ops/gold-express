@@ -14,6 +14,7 @@ import type { z } from "zod";
 import type { trips } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import type { AmountRow } from "../amounts/amount-file.ts";
+import { type GivenReason, NO_REASON } from "../reasons/reason-of.ts";
 import { hasResult, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";
 
 /** الطلب الذي يصل من صفحة الشحنة أو من قسم آخر، مثل محطة المسح */
@@ -42,6 +43,8 @@ export interface Step {
   /** من تصير الشحنة بعهدته. هو المنفذ نفسه، أو مندوب يسجل له موظف الفرع */
   courier: Pick<Actor, "id" | "fullName">;
   input: OperationInput;
+  /** سبب عدم التسليم أو التأجيل من قائمة الإدارة */
+  reason: GivenReason;
   now: Date;
   /** للتحميل والوصول والإنزال */
   trip: typeof trips.$inferSelect | null;
@@ -102,13 +105,17 @@ export const RETURNING = {
   plannedCourierId: null,
 } as const satisfies ShipmentPatch;
 
+/** ما زال مع المندوب يعود معه، وما في المخزن يبدأ رجوعه */
+export const returnDecided = (row: ShipmentRow, now: Date): ShipmentPatch =>
+  row.status === "out_for_delivery" ? { returnDecidedAt: now } : RETURNING;
+
 const newVisit = (row: ShipmentRow, now: Date) =>
   ({
     attempts: row.attempts + 1,
     listedAt: now,
     notReachedAt: null,
     attemptFailedAt: null,
-    failureReason: null,
+    ...NO_REASON,
     postponedTo: null,
     // مسحها ليبقيها معه أمس، واليوم لها نتيجة جديدة
     shownAt: null,
@@ -215,7 +222,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         ...visited,
         // لم يفشل الزبون ولا المندوب، فلا تُحسب زيارة
         ...(input.reason === "no_code" && { attempts: Math.max(0, visited.attempts - 1) }),
-        failureReason: input.reason,
+        ...step.reason,
         ...(input.reason === "address_problem" ? { addressFailedAt: now } : {}),
         ...(input.reason === "stopped_by_merchant" ? { returnDecidedAt: now } : {}),
         postponedTo: null,
@@ -226,7 +233,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         ...visited,
         postponedTo: input.postponedTo,
         postponedDays: postponedDaysWith(row, step),
-        failureReason: null,
+        ...step.reason,
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
     case "set_date":
@@ -244,9 +251,9 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     case "report_missing":
       return { shownAt: null };
     case "confirm_return":
-      return row.status === "out_for_delivery" ? { returnDecidedAt: now } : RETURNING;
+      return returnDecided(row, now);
     case "resend":
-      return { direction: "forward", failureReason: null };
+      return { direction: "forward", ...NO_REASON };
     case "return_to_merchant":
       return { ...NO_ONE, status: "returned", holderType: "merchant" };
     case "declare_lost":
@@ -281,7 +288,7 @@ const deliveredNow = (row: ShipmentRow) =>
     status: "delivered",
     wholeAmount: null,
     holderType: "customer",
-    failureReason: null,
+    ...NO_REASON,
     postponedTo: null,
     attemptFailedAt: null,
   }) as const satisfies ShipmentPatch;
@@ -298,7 +305,7 @@ export type CarrierSaid =
 export function patchSaid(
   row: ShipmentRow,
   said: CarrierSaid,
-  { now, place }: Pick<Step, "now" | "place">,
+  { now, place, reason }: Pick<Step, "now" | "place" | "reason">,
 ): ShipmentPatch {
   switch (said.type) {
     case "deliver":
@@ -312,7 +319,7 @@ export function patchSaid(
     case "fail_attempt":
       return {
         ...visitedNow(row),
-        failureReason: said.reason,
+        ...reason,
         ...(said.reason === "address_problem" && { addressFailedAt: now }),
         postponedTo: null,
         attemptFailedAt: row.attemptFailedAt ?? now,
@@ -323,7 +330,7 @@ export function patchSaid(
         ...visitedNow(row),
         postponedTo,
         postponedDays: postponedDaysWith(row, { input: { postponedTo }, place }),
-        failureReason: null,
+        ...reason,
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
     }
@@ -345,7 +352,7 @@ function postponedDaysWith(
 export const newDate = (row: ShipmentRow, step: DateStep): ShipmentPatch => ({
   postponedTo: step.input.postponedTo,
   postponedDays: postponedDaysWith(row, step),
-  failureReason: null,
+  ...NO_REASON,
   ...(row.status === "out_for_delivery" ? withoutVisit(row, step) : { plannedCourierId: null }),
 });
 /** موعد بعد اليوم قبل أن يصل إليها المندوب: لا زيارة له اليوم، ولا تُحسب عليها */

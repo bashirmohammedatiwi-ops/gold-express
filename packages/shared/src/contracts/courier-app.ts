@@ -67,6 +67,7 @@ export const courierStopSchema = z.object({
   isFromBefore: z.boolean(),
   dayNumber: z.number().int(),
   failureReason: z.enum(FAILURE_REASON_CODES).nullable(),
+  reasonText: z.string().nullable(),
   postponedTo: z.string().nullable(),
   /** آخر موعد يقبله الزبون، أو null إذا انتهت أيام تأجيلها */
   postponeUntil: z.string().nullable(),
@@ -168,7 +169,10 @@ const resultBody = z
     collected: amount.optional(),
     /** رمز سمعه من الفرع، والتاجر وافق على هذا المبلغ */
     approvalCode: z.string().max(APPROVAL_CODE_DIGITS).optional(),
+    /** معنى السبب. يُرسل دائماً مع عدم التسليم، ولو اختار تفصيلاً */
     reason: z.enum(FAILURE_REASON_CODES).optional(),
+    /** ما اختاره من أسباب الإدارة، لعدم التسليم أو للتأجيل */
+    reasonId: id.optional(),
     postponedTo: z.iso.date().optional(),
     note: optionalText(400).optional(),
     /** ما صُوّر عند الباب. ملفاتها تصل بعدها عندما يسمح الاتصال */

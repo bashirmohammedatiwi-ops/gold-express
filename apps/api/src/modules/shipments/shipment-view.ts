@@ -23,6 +23,7 @@ import { branchNameOf, shipmentsInScope } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { isDaySettled } from "../courier-days/duty.ts";
 import { placeOf } from "../delivery-proof/delivery-place.ts";
+import { waitingStep } from "../reasons/automatic-plan.ts";
 import { isLinkStopped } from "../tracking/tracked.ts";
 import { moneyAnswer } from "./money-answer.ts";
 import { operatorOf } from "./operator.ts";
@@ -52,6 +53,7 @@ const SUMMARY = {
   courierName: shipments.courierName,
   attempts: shipments.attempts,
   failureReason: shipments.failureReason,
+  reasonText: shipments.reasonText,
   postponedTo: shipments.postponedTo,
   createdAt: shipments.createdAt,
   statusChangedAt: shipments.statusChangedAt,
@@ -202,6 +204,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
       }),
     ),
     operations: await operationsOn(tx, operator, row),
+    automatic: await waitingStep(tx, row),
     editable: editable(operator, row),
     splitFrom,
     parts: await partsOf(tx, row),

@@ -1,11 +1,6 @@
 /** الشحنة بكلام التاجر: حالها، وما ينتظره منه، وشروط إنشائها من تطبيقه */
-import {
-  type Direction,
-  FAILURE_REASONS,
-  type FailureReason,
-  FINAL_STATUSES,
-  type Status,
-} from "./shipment.ts";
+import { reasonShown } from "./reasons.ts";
+import { type Direction, type FailureReason, FINAL_STATUSES, type Status } from "./shipment.ts";
 
 /** أقسام القائمة عنده. الشحنة في قسم واحد، و«تحتاجك» تجمع من الجارية ما يوقفه نقص */
 export const OWN_VIEWS = {
@@ -38,6 +33,7 @@ interface OwnFacts {
   direction: Direction;
   returnDecided: boolean;
   failureReason: FailureReason | null;
+  reasonText?: string | null;
   /** null إذا لا ينتظر منه شيئاً */
   need: OwnNeed | null;
   isPostponed: boolean;
@@ -54,7 +50,7 @@ export function ownState(s: OwnFacts): { title: string; tone: OwnTone } {
     return { title: "مؤجلة", tone: "moving" };
   }
   if (s.status === "out_for_delivery" && s.failureReason) {
-    return { title: `لم تُسلَّم: ${FAILURE_REASONS[s.failureReason]}`, tone: "moving" };
+    return { title: `لم تُسلَّم: ${reasonShown(s)}`, tone: "moving" };
   }
   return STATES[s.status];
 }

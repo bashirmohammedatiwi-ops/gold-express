@@ -122,6 +122,7 @@ const COLUMNS = {
   courierName: shipments.courierName,
   attempts: shipments.attempts,
   failureReason: shipments.failureReason,
+  reasonText: shipments.reasonText,
   failedAt: shipments.attemptFailedAt,
 };
 type TaskColumns = { [K in keyof typeof COLUMNS]: unknown } & {

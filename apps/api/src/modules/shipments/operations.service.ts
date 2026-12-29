@@ -27,6 +27,7 @@ import {
   proofText,
 } from "../delivery-proof/proof.ts";
 import { assertMayReceive } from "../handovers/high-value.ts";
+import { NO_REASON, reasonOf } from "../reasons/reason-of.ts";
 import { tripFor } from "../trips/trip-rules.ts";
 import { carrierDetails, dateDetails, detailsOf } from "./operation-details.ts";
 import {
@@ -40,6 +41,7 @@ import {
   patchFor,
   patchSaid,
   RETURNING,
+  returnDecided,
   type Step,
   takenBy,
 } from "./operation-effects.ts";
@@ -55,6 +57,7 @@ import {
   recordEvent,
   type ShipmentPatch,
   type ShipmentRow,
+  type SystemAuthor,
   signedBy,
 } from "./shipment-row.ts";
 
@@ -77,6 +80,12 @@ async function placeProof(tx: Tx, { actor, input }: Step, row: ShipmentRow, door
   const place = lat === undefined || lng === undefined ? null : { lat, lng };
   return recordPlace(tx, actor.id, row, { place, at: offline.happenedAt, door });
 }
+
+/** ما اختير من قائمة الإدارة. المؤجلة قد لا يُسأل عن سببها */
+const reasonFor = (tx: Tx, { operation, reason, reasonId }: OperationInput) =>
+  operation === "fail_attempt"
+    ? reasonOf(tx, "failure", reason ?? null, reasonId)
+    : reasonOf(tx, "postpone", null, operation === "postpone" ? reasonId : undefined);
 
 /** مندوب يعمل في هذا الفرع الآن */
 export async function courierAt(tx: Tx, id: string, branchId: number) {
@@ -174,6 +183,7 @@ export class OperationsService {
       actor,
       courier: await this.#courierFor(tx, actor, row, input, carrierId),
       input,
+      reason: await reasonFor(tx, input),
       now: new Date(),
       trip,
       place: NEEDS_PLACE.includes(operation) ? await workplaceOf(tx, row.currentBranchId) : null,
@@ -217,10 +227,10 @@ export class OperationsService {
     return after;
   }
 
-  /** موعد اختاره التاجر من تطبيقه أو الزبون من صفحته. من يناديها فحص حقه فيه، وأقفل الشحنة */
+  /** موعد اختاره التاجر من تطبيقه أو الزبون من صفحته، أو حان بلا أن يطلبه أحد. من يناديها فحص حقه فيه، وأقفل الشحنة */
   async setDateFor(
     tx: Tx,
-    author: OutsideAuthor,
+    author: OutsideAuthor | SystemAuthor,
     row: ShipmentRow,
     { postponedTo, note }: { postponedTo: string; note: string },
   ): Promise<ShipmentRow> {
@@ -236,6 +246,18 @@ export class OperationsService {
       details: dateDetails(row, after),
     });
     return after;
+  }
+
+  /** راجع تأكد بلا موظف، بعد آخر زيارة. من يناديها فحص أنه ثبت، وأقفل الشحنة */
+  async confirmReturnFor(
+    tx: Tx,
+    author: SystemAuthor,
+    row: ShipmentRow,
+    note: string,
+  ): Promise<void> {
+    const at = new Date();
+    const after = await this.#save(tx, row, returnDecided(row, at), at);
+    await this.#recordFor(tx, author, row, after, { type: "confirm_return", at, note });
   }
 
   /** وُجدت بعد تعويضها واختار التاجر أن يسترجعها. من يناديها فحص حقه، وأقفل الشحنة */
@@ -307,7 +329,10 @@ export class OperationsService {
   ): Promise<ShipmentRow> {
     const now = new Date();
     const place = said.type === "postpone" ? await workplaceOf(tx, row.currentBranchId) : null;
-    const after = await this.#save(tx, row, patchSaid(row, said, { now, place }), now);
+    // بكلامها هي: معناه عندنا فقط، بلا تفصيل
+    const reason =
+      said.type === "fail_attempt" ? await reasonOf(tx, "failure", said.reason) : NO_REASON;
+    const after = await this.#save(tx, row, patchSaid(row, said, { now, place, reason }), now);
     if (said.type === "deliver" && said.agreed) {
       const signed = {
         ...{ actorId: by?.id ?? null, actorName: by?.fullName ?? row.carrierName },
@@ -344,7 +369,7 @@ export class OperationsService {
 
   async #recordFor(
     tx: Tx,
-    author: AnyAuthor,
+    author: AnyAuthor | SystemAuthor,
     before: ShipmentRow,
     after: ShipmentRow,
     { details, ...happening }: OutsideHappening,

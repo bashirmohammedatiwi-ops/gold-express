@@ -6,6 +6,7 @@ import { CALL_RESULTS, type CallParty, type CallResult } from "./follow-ups.ts";
 import { formatDate, formatDateTime, formatNumber } from "./format.ts";
 import { GOVERNORATES, type Governorate } from "./governorates.ts";
 import { OPERATIONS } from "./operations.ts";
+import { reasonShown } from "./reasons.ts";
 
 /** بعهدة من هي الآن */
 export function shipmentHolder(
@@ -97,6 +98,16 @@ function shipmentValue(field: string, value: unknown): string {
   if (field === "governorate") return GOVERNORATES[value as Governorate] ?? String(value);
   return String(value);
 }
+
+/** نص السبب لحظة تسجيله، لعدم التسليم وللتأجيل */
+export const eventReason = ({
+  reason,
+  details,
+}: Pick<ShipmentEvent, "reason" | "details">): string | null =>
+  reasonShown({
+    failureReason: reason,
+    reasonText: details?.reasonText as string | undefined,
+  });
 
 export function shipmentChanges(details: ShipmentEvent["details"]): Change[] {
   const before = details?.before as Values | undefined;

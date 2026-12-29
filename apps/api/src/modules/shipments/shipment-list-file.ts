@@ -1,12 +1,12 @@
 /** أعمدة ملف الشحنات وفلاتره. أسماؤها من المشترك، فهي نفسها في الشاشة */
 import {
-  FAILURE_REASONS,
   FINAL_STATUSES,
   formatDate,
   GOVERNORATES,
   type ListedShipment,
   moneyText,
   type NamedThing,
+  reasonShown,
   SHIPMENT_COLUMN_CODES,
   SHIPMENT_COLUMNS,
   SHIPMENT_CONDITIONS,
@@ -47,7 +47,7 @@ const DRAWN: Record<ShipmentColumn, Drawn> = {
   turn: { width: 28, value: turnOf },
   courier: { value: (s) => s.courierName },
   attempts: { kind: "number", value: (s) => s.attempts },
-  reason: { value: (s) => s.failureReason && FAILURE_REASONS[s.failureReason] },
+  reason: { value: reasonShown },
   postponed: { value: (s) => s.postponedTo && formatDate(s.postponedTo) },
   idle: {
     kind: "number",
@@ -103,6 +103,7 @@ export const chosenColumns = (codes: readonly ShipmentColumn[]): Column<ListedSh
 const REFERENCES: Record<NamedThing, Parameters<typeof named>[0]> = {
   ...{ branch: "branch", region: "region", station: "station", merchant: "merchant" },
   courier: "user",
+  reason: "reason",
 };
 export const describeConditions = (filters: ShipmentFilters): Filter[] =>
   SHIPMENT_FILTER_KEYS.flatMap((key): Filter[] => {

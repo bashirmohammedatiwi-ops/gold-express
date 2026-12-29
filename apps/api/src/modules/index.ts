@@ -57,6 +57,7 @@ import { payoutsModule } from "./payouts/payouts.routes.ts";
 import { photosModule } from "./photos/photos.routes.ts";
 import { pricesModule } from "./prices/prices.routes.ts";
 import { publicApiModule } from "./public-api/public-api.routes.ts";
+import { reasonsModule } from "./reasons/reasons.routes.ts";
 import { returnsModule } from "./returns/returns.routes.ts";
 import { rolesModule } from "./roles/roles.routes.ts";
 import { savedSearchesModule } from "./saved-searches/saved-searches.routes.ts";
@@ -99,6 +100,7 @@ export const MODULES: readonly Module[] = [
   publicApiModule,
   webhooksModule,
   workRulesModule,
+  reasonsModule,
   tripsModule,
   moneyModule,
   carrierCareModule,

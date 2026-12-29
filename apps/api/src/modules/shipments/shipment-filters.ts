@@ -137,6 +137,11 @@ export function wanted(actor: Actor, query: Filters, left = query): Condition[] 
     ),
     given(query.withCourierHours, withCourierSince),
     given(query.reason, (reason) => eq(shipments.failureReason, reason)),
+    given(
+      query.reasonId,
+      (id) => sql`${shipments.reasonId} in (
+        select r.id from reasons r where r.id = ${id} or r.parent_id = ${id})`,
+    ),
     given(query.minAttempts, (attempts) => gte(shipments.attempts, attempts)),
     ...onDays(shipments.createdAt, query.createdFrom, query.createdTo),
     ...(deliveredFrom || deliveredTo

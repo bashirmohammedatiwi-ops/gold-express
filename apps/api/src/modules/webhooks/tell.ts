@@ -3,9 +3,9 @@ import {
   type ApiEventShipment,
   type ApiEventType,
   DELIVERED_STATUSES,
-  FAILURE_REASONS,
   type KeyMode,
   ownState,
+  reasonShown,
   type ShipmentEventType,
   type Status,
 } from "@dahab/shared";
@@ -94,13 +94,14 @@ const eventShipment = (row: ShipmentRow): Omit<ApiEventShipment, "part_of"> => {
     status: row.status,
     status_text: ownState({
       ...{ status: row.status, direction: row.direction, need: null, failureReason: failure },
+      reasonText: row.reasonText,
       returnDecided: row.returnDecidedAt !== null,
       isPostponed: row.postponedTo !== null,
     }).title,
     is_returning: isReturning(row),
     cod_amount: row.codAmount,
     failure_reason: failure,
-    failure_text: failure && FAILURE_REASONS[failure],
+    failure_text: failure && reasonShown(row),
     postponed_to: row.postponedTo,
   };
 };

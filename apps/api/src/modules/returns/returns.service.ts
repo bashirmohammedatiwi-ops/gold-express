@@ -1,11 +1,12 @@
 /** قوائم الراجع: عددها، وما فيها، ولمن يذهب */
-import type {
-  Permission,
-  ReturnCounts,
-  ReturnGroup,
-  ReturnRow,
-  returnGroupsQuery,
-  returnListQuery,
+import {
+  type Permission,
+  type ReturnCounts,
+  type ReturnGroup,
+  type ReturnRow,
+  reasonShown,
+  type returnGroupsQuery,
+  type returnListQuery,
 } from "@dahab/shared";
 import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -73,7 +74,8 @@ export class ReturnsService {
           storeName: shipments.storeName,
           originBranchName: branchNameOf(shipments.originBranchId),
           splitFromId: shipments.splitFromId,
-          reason: shipments.failureReason,
+          failureReason: shipments.failureReason,
+          reasonText: shipments.reasonText,
           stage: stageAt(branchId),
           place: PLACE,
           tripId: shipments.tripId,
@@ -96,8 +98,9 @@ export class ReturnsService {
       return {
         ...page,
         items: page.items.map(
-          ({ id: _, splitFromId, since, ...row }): ReturnRow => ({
+          ({ id: _, splitFromId, since, failureReason, reasonText, ...row }): ReturnRow => ({
             ...row,
+            reason: failureReason && reasonShown({ failureReason, reasonText }),
             size: splitFromId === null ? "whole" : "part",
             since: since.toISOString(),
           }),

@@ -59,6 +59,7 @@ const FILES: Record<string, string> = {
   "/api/stations": "stations",
   "/api/users": "users",
   "/api/work-rules": "work-rules",
+  "/api/reasons": "reasons",
   "/api/trips": "trips",
   "/api/trips/{id}": "trip",
   "/api/bags": "bags",
@@ -148,6 +149,7 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/courier-app/reasons": "ما يختار منه المندوب في هاتفه، والقائمة نفسها في ملف reasons",
   "/api/courier-app/manifests": "كشوف المندوب نفسه، وكل كشف ينزل وحده في ملف my-manifest",
   "/api/carrier-work": "عدد ما ينتظر كل شركة على رف المخزن الآن",
   "/api/carriers/{id}/work": "ما أمام عامل المخزن الآن، وقائمته نفسها في ملف carrier-batch",

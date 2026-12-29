@@ -1,12 +1,12 @@
 /** ملف قائمة المتابعة، ولوحة فريقها */
 import {
   CALL_PARTIES,
-  FAILURE_REASONS,
   FOLLOW_UPS,
   type FollowUp,
   type FollowUpBoard,
   followUpBoardQuery,
   followUpListQuery,
+  reasonShown,
   STATUS_LABELS,
 } from "@dahab/shared";
 import { type Column, facts, sheet } from "../../exports/document.ts";
@@ -26,7 +26,7 @@ const TASKS: Column<FollowUp>[] = [
   { label: "حالها", value: (f) => STATUS_LABELS[f.status] },
   { label: "المندوب", value: (f) => f.courierName },
   { label: "زياراتها", kind: "number", value: (f) => f.attempts },
-  { label: "آخر سبب", value: (f) => f.failureReason && FAILURE_REASONS[f.failureReason] },
+  { label: "آخر سبب", value: reasonShown },
   { label: "نتصل بمن", value: (f) => CALL_PARTIES[f.party] },
   { label: "بلا رد", kind: "number", value: (f) => f.unanswered },
   { label: "موعد الاتصال", kind: "moment", value: (f) => f.nextAt },

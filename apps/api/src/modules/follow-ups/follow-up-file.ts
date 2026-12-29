@@ -16,6 +16,7 @@ import { elevated, type Tx } from "../../db/client.ts";
 import { followUps } from "../../db/schema/index.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { planStep } from "../reasons/automatic-plan.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
 export type FollowUpRow = typeof followUps.$inferSelect;
@@ -122,7 +123,8 @@ export async function followShipments(tx: Tx, happening: ShipmentHappening): Pro
     case "fail_attempt": {
       const { rules } = await workplaceOf(tx, after.currentBranchId);
       const kind = followUpAfter(after, rules);
-      if (kind) await needFollowUp(tx, after, kind);
+      // ما له عمل تلقائي لا يتصل به أحد حتى تنتهي محاولاته
+      if (kind && !(await planStep(tx, after, kind))) await needFollowUp(tx, after, kind);
       else await closeFollowUp(tx, after.id, "stopped", actor?.id ?? null);
       return;
     }

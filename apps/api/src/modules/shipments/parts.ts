@@ -12,6 +12,7 @@ import type { ShipmentHappening } from "../../lib/events.ts";
 import type { AmountRow } from "../amounts/amount-file.ts";
 import { comesBackOf, wholeBefore } from "../amounts/comes-back.ts";
 import { closeMissing } from "../cases/shipment-cases.ts";
+import { NO_REASON } from "../reasons/reason-of.ts";
 import {
   recordEvent,
   type ShipmentPatch,
@@ -56,7 +57,7 @@ export async function splitOff(
           direction: "return",
           returnDecidedAt: at,
           ...{ attemptFailedAt: null, notReachedAt: null, notReachedDays: 0 },
-          ...{ failureReason: null, postponedTo: null, addressFailedAt: null },
+          ...{ ...NO_REASON, postponedTo: null, addressFailedAt: null },
           createdAt: at,
           ...where,
         })

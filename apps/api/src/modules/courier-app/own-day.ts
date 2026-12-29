@@ -147,6 +147,7 @@ function stopOf(held: HeldRow, courier: CourierAtWork): Omit<CourierStop, Around
     isFromBefore: dayNumber > 1,
     dayNumber,
     failureReason: row.failureReason,
+    reasonText: row.reasonText,
     postponedTo: row.postponedTo,
     postponeUntil: postponeUntil(row, courier.place),
     needs,

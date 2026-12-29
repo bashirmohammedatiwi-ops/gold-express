@@ -9,7 +9,7 @@ import { MONEY_FILTERS } from "./shipment-money.ts";
 
 export type ShipmentFilter = keyof ShipmentFilters;
 /** الفلتر رقم شيء له اسم، ومن يعرض الجملة يعرف اسمه */
-export type NamedThing = "branch" | "region" | "station" | "merchant" | "courier";
+export type NamedThing = "branch" | "region" | "station" | "merchant" | "courier" | "reason";
 
 interface Condition {
   label: string;
@@ -115,6 +115,7 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
     text: from(FAILURE_REASONS),
     say: (text) => `سببها «${text}»`,
   },
+  reasonId: thing("سبب التعثر", "reason", (name) => `سببها «${name}»`),
   minAttempts: {
     label: "أقل عدد محاولات",
     text: (value) => counted(Number(value), "time", "object"),

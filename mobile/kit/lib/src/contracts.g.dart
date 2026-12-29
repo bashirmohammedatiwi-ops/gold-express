@@ -789,6 +789,16 @@ enum FailureReason {
   static FailureReason of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum ReasonKind {
+  failure('failure', 'لم تُسلَّم'),
+  postpone('postpone', 'أُجّلت'),
+  unknown('', '');
+  const ReasonKind(this.code, this.label);
+  final String code;
+  final String label;
+  static ReasonKind of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum ReturnReason {
   returnDecided('return_decided', 'تأكد راجعها'),
   needsCase('needs_case', 'تالفة أو محتواها خطأ، ولها قضية'),
@@ -2450,7 +2460,7 @@ class CourierStopAskedAmount {
 }
 
 class CourierStop {
-  const CourierStop({required this.number, required this.otherNumbers, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.customerPlace, required this.trackingUrl, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.needs, required this.isShown, required this.changes, required this.back, required this.askedAmount});
+  const CourierStop({required this.number, required this.otherNumbers, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.customerPlace, required this.trackingUrl, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.reasonText, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.needs, required this.isShown, required this.changes, required this.back, required this.askedAmount});
   factory CourierStop.fromJson(Map<String, dynamic> json) => CourierStop(
     number: json['number'] as String,
     otherNumbers: [for (final one in json['otherNumbers'] as List<dynamic>) one as String],
@@ -2476,6 +2486,7 @@ class CourierStop {
     isFromBefore: json['isFromBefore'] as bool,
     dayNumber: (json['dayNumber'] as num).toInt(),
     failureReason: json['failureReason'] == null ? null : FailureReason.of(json['failureReason'] as String),
+    reasonText: json['reasonText'] == null ? null : json['reasonText'] as String,
     postponedTo: json['postponedTo'] == null ? null : json['postponedTo'] as String,
     postponeUntil: json['postponeUntil'] == null ? null : json['postponeUntil'] as String,
     returnReason: json['returnReason'] == null ? null : ReturnReason.of(json['returnReason'] as String),
@@ -2509,6 +2520,7 @@ class CourierStop {
   final bool isFromBefore;
   final int dayNumber;
   final FailureReason? failureReason;
+  final String? reasonText;
   final String? postponedTo;
   final String? postponeUntil;
   final ReturnReason? returnReason;
@@ -2781,6 +2793,22 @@ class Handover {
   final List<HandoverItem> items;
   final List<HandoverItem> left;
   final List<PickupCheck> aside;
+}
+
+class CourierReason {
+  const CourierReason({required this.id, required this.kind, required this.parentId, required this.code, required this.label});
+  factory CourierReason.fromJson(Map<String, dynamic> json) => CourierReason(
+    id: (json['id'] as num).toInt(),
+    kind: ReasonKind.of(json['kind'] as String),
+    parentId: json['parentId'] == null ? null : (json['parentId'] as num).toInt(),
+    code: json['code'] == null ? null : FailureReason.of(json['code'] as String),
+    label: json['label'] as String,
+  );
+  final int id;
+  final ReasonKind kind;
+  final int? parentId;
+  final FailureReason? code;
+  final String label;
 }
 
 class StopChange {

@@ -5,12 +5,12 @@ import {
   courierParam,
   courierRowsQuery,
   DAY_STATE_LABELS,
-  FAILURE_REASONS,
   formatDate,
   formatDateTime,
   type HeldShipmentRow,
   OPERATIONS,
   RETURN_REASONS,
+  reasonShown,
   type UnplacedResult,
 } from "@dahab/shared";
 import { type Column, facts, sheet } from "../../exports/document.ts";
@@ -46,10 +46,7 @@ const HELD: Column<HeldShipmentRow>[] = [
   { label: "المبلغ (د.ع)", kind: "number", value: (s) => s.codAmount, total: true },
   {
     label: "آخر نتيجة",
-    value: (s) =>
-      s.postponedTo
-        ? `مؤجلة إلى ${formatDate(s.postponedTo)}`
-        : s.failureReason && FAILURE_REASONS[s.failureReason],
+    value: (s) => (s.postponedTo ? `مؤجلة إلى ${formatDate(s.postponedTo)}` : reasonShown(s)),
   },
   { label: "يومها معه", kind: "number", width: 9, value: (s) => s.dayNumber },
   { label: "تعود لأن", value: (s) => s.mustReturn && RETURN_REASONS[s.mustReturn] },
