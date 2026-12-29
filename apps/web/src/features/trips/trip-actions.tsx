@@ -2,114 +2,136 @@
 
 import type { TripDetail } from "@dahab/shared";
 import { ScanBarcode, Truck } from "lucide-react";
-import { useState } from "react";
-import { NoteDialog } from "@/components/note-dialog";
-import { Button, FormError } from "@/components/ui";
-import { useStartScan } from "@/features/scan/use-start-scan";
+import { useEffect, useRef, useState } from "react";
+import { Button, Dialog, FormActions, FormError, fieldErrors, TextArea } from "@/components/ui";
+import type { useStartScan } from "@/features/scan/use-start-scan";
 import { api } from "@/lib/api";
+import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 
-/** ما بقي على الرحلة، والذهبي منه هو الخطوة التالية */
-export function TripActions({ trip }: { trip: TripDetail }) {
+type Props = { scan: ReturnType<typeof useStartScan>; trip: TripDetail; refreshing: boolean };
+
+/** التحميل والانطلاق عند المصدر، والاستلام والمطابقة عند الوجهة. */
+export function TripActions({ trip, refreshing, scan }: Props) {
   const me = useMe();
-  if (trip.status === "loading" && worksAt(me, trip.fromBranchId, "shipments.store")) {
-    return <Loading trip={trip} />;
-  }
-  if (
-    (trip.status === "on_road" || trip.status === "arrived") &&
-    worksAt(me, trip.toBranchId, "shipments.store")
-  ) {
-    return <Arriving trip={trip} />;
-  }
-  return null;
+  const loading = trip.status === "loading";
+  if (me.scope !== "branch" || (!loading && trip.status !== "on_road" && trip.status !== "arrived"))
+    return null;
+  const branchId = loading ? trip.fromBranchId : trip.toBranchId;
+  if (!worksAt(me, branchId, "shipments.store")) return null;
+  return <Actions scan={scan} trip={trip} refreshing={refreshing} branchId={branchId} />;
 }
 
-function Loading({ trip }: { trip: TripDetail }) {
-  const scan = useStartScan(`/trips/${trip.id}`);
-  const leave = useSave(() => api(`/trips/${trip.id}/leave`, { method: "POST" }));
-  const [cancelling, setCancelling] = useState(false);
-  const isEmpty = trip.loaded === 0;
+function Actions({ trip, refreshing, branchId, scan }: Props & { branchId: number }) {
+  const loading = trip.status === "loading";
+  const remaining = trip.loaded - trip.arrived;
+  const empty = trip.loaded === 0;
+  const needsNote = loading ? empty : remaining > 0;
+  const path = loading ? (empty ? "cancel" : "leave") : "close";
+
+  const save = useSave((note: string | null) =>
+    api(`/trips/${trip.id}/${path}`, {
+      method: "POST",
+      ...(path !== "leave" && { body: { note } }),
+    }),
+  );
+  const [confirming, setConfirming] = useState<TripDetail>();
+  if (confirming && confirming !== trip) setConfirming(undefined);
+  const lock = useRef(false);
+  const [scanning, setScanning] = useState(false);
+  useEffect(() => {
+    if (scan.error) lock.current = false;
+  }, [scan.error]);
+  const scanningNow = scanning && !scan.error;
+  const busy = refreshing || scan.isPending || scanningNow || save.isPending || save.isSuccess;
+  function begin() {
+    if (lock.current || busy) return;
+    lock.current = true;
+    setScanning(true);
+    scan.start({ kind: loading ? "load" : "arrive", branchId, tripId: trip.id });
+  }
+  function submit(note: string | null) {
+    if (lock.current || busy || (needsNote && !note)) return;
+    lock.current = true;
+    setScanning(false);
+    save.mutate(note, {
+      onError: () => {
+        lock.current = false;
+      },
+      onSuccess: () => setConfirming(undefined),
+    });
+  }
+  const label = loading ? "ألغِ الرحلة" : `أبلّغ عن ${formatNumber(remaining)} وأغلق الرحلة`;
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Button
-        size="main"
-        variant={isEmpty ? "gold" : "secondary"}
-        busy={scan.isPending}
-        onClick={() => scan.start({ kind: "load", branchId: trip.fromBranchId, tripId: trip.id })}
-      >
-        <ScanBarcode aria-hidden className="size-6" />
-        {isEmpty ? "ابدأ التحميل" : "أكمل التحميل"}
-      </Button>
-      {isEmpty ? (
-        <Button variant="quiet" onClick={() => setCancelling(true)}>
-          إلغاء الرحلة
+      {(loading || remaining > 0) && (
+        <Button
+          size="main"
+          variant={loading && !empty ? "secondary" : "gold"}
+          disabled={busy}
+          busy={scanningNow}
+          onClick={begin}
+        >
+          <ScanBarcode aria-hidden className="size-6" />
+          {loading
+            ? empty
+              ? "ابدأ التحميل"
+              : "أكمل التحميل"
+            : `امسح ما وصل، بقيت ${formatNumber(remaining)}`}
+        </Button>
+      )}
+      {needsNote ? (
+        <Button
+          variant={loading ? "quiet" : "secondary"}
+          disabled={busy}
+          onClick={() => setConfirming(trip)}
+        >
+          {loading ? "إلغاء الرحلة" : "أغلقها والباقي ناقص"}
         </Button>
       ) : (
         <Button
           size="main"
           variant="gold"
-          busy={leave.isPending}
-          onClick={() => leave.mutate(undefined)}
+          disabled={busy}
+          busy={save.isPending}
+          onClick={() => submit(null)}
         >
-          <Truck aria-hidden className="size-6" />
-          انطلقت، ومعها {formatNumber(trip.loaded)}
+          {loading && <Truck aria-hidden className="size-6" />}
+          {loading ? `انطلقت، ومعها ${formatNumber(trip.loaded)}` : "وصلت كلها، أغلق الرحلة"}
         </Button>
       )}
-      <FormError error={scan.error ?? leave.error} />
-      {cancelling && (
-        <NoteDialog
-          path={`/trips/${trip.id}/cancel`}
-          title="إلغاء الرحلة"
-          label="السبب"
-          action="ألغِ الرحلة"
-          onClose={() => setCancelling(false)}
-        />
-      )}
-    </div>
-  );
-}
-
-function Arriving({ trip }: { trip: TripDetail }) {
-  const scan = useStartScan(`/trips/${trip.id}`);
-  const close = useSave(() =>
-    api(`/trips/${trip.id}/close`, { method: "POST", body: { note: null } }),
-  );
-  const [reporting, setReporting] = useState(false);
-  const left = trip.loaded - trip.arrived;
-  const isComplete = left === 0;
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      {!isComplete && (
-        <Button
-          size="main"
-          variant="gold"
-          busy={scan.isPending}
-          onClick={() => scan.start({ kind: "arrive", branchId: trip.toBranchId, tripId: trip.id })}
+      {!confirming && <FormError error={scanning ? scan.error : save.error} />}
+      {confirming && needsNote && (
+        <Dialog
+          title={loading ? "إلغاء الرحلة" : `لم تصل ${formatNumber(remaining)}`}
+          {...(!loading && {
+            description: `تبقى على ذمة ${trip.driverName}، وتُفتح لكل واحدة قضية فقدان`,
+          })}
+          onClose={() => {
+            if (!save.isPending) setConfirming(undefined);
+          }}
         >
-          <ScanBarcode aria-hidden className="size-6" />
-          امسح ما وصل، بقيت {formatNumber(left)}
-        </Button>
-      )}
-      <Button
-        size="main"
-        variant={isComplete ? "gold" : "secondary"}
-        busy={close.isPending}
-        onClick={() => (isComplete ? close.mutate(undefined) : setReporting(true))}
-      >
-        {isComplete ? "وصلت كلها، أغلق الرحلة" : "أغلقها والباقي ناقص"}
-      </Button>
-      <FormError error={scan.error ?? close.error} />
-      {reporting && (
-        <NoteDialog
-          path={`/trips/${trip.id}/close`}
-          title={`لم تصل ${formatNumber(left)}`}
-          description={`تبقى على ذمة ${trip.driverName}، وتُفتح لكل واحدة قضية فقدان`}
-          label="ما تعرفه عنها"
-          action={`أبلّغ عن ${formatNumber(left)} وأغلق الرحلة`}
-          onClose={() => setReporting(false)}
-        />
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => submit(formObject(event).note?.trim() ?? null)}
+          >
+            <TextArea
+              label={loading ? "السبب" : "ما تعرفه عنها"}
+              name="note"
+              required
+              maxLength={400}
+              error={fieldErrors(save.error).note}
+            />
+            <FormActions
+              label={label}
+              save={save}
+              disabled={busy}
+              {...(!busy && { onCancel: () => setConfirming(undefined) })}
+            />
+          </form>
+        </Dialog>
       )}
     </div>
   );

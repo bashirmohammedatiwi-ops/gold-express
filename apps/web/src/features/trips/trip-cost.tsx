@@ -1,6 +1,6 @@
 "use client";
 
-import { can, counted, type Trip } from "@dahab/shared";
+import { can, counted, type Trip, type TripDetail } from "@dahab/shared";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -17,16 +17,19 @@ import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
+import { useTripLock } from "./trip-scope";
 
 type Cost = NonNullable<Trip["cost"]>;
 
 /** ما كلّفته الرحلة على الشركة، ومن أين جاء الرقم، ومن غيّره ولماذا */
-export function TripCostPanel({ trip, cost }: { trip: Trip; cost: Cost }) {
+export function TripCostPanel({ trip, cost }: { trip: TripDetail; cost: Cost }) {
   const me = useMe();
   const [changing, setChanging] = useState(false);
-  // الإدارة العامة تغيّرها لأي فرع، والمدير لما خرج من فرعه
+  // يتحقق الخادم من نطاق فرع الانطلاق، فقد تكون الرحلة واردة من إقليم آخر.
   const canChange =
-    can(me, "cash.approve") && (me.branchId === null || me.branchId === trip.fromBranchId);
+    trip.canChangeCost &&
+    can(me, "cash.approve") &&
+    (me.scope !== "branch" || me.branchId === trip.fromBranchId);
   const load = [
     cost.center > 0 && `${counted(cost.center, "shipment")} للمركز`,
     cost.outskirts > 0 && `${counted(cost.outskirts, "shipment")} للأطراف`,
@@ -63,24 +66,32 @@ export function TripCostPanel({ trip, cost }: { trip: Trip; cost: Cost }) {
           </Button>
         )}
       </div>
-      {changing && <CostDialog trip={trip} cost={cost} onClose={() => setChanging(false)} />}
+      {changing && canChange && (
+        <CostDialog trip={trip} cost={cost} onClose={() => setChanging(false)} />
+      )}
     </Panel>
   );
 }
 
 function CostDialog({ trip, cost, onClose }: { trip: Trip; cost: Cost; onClose: () => void }) {
   const save = useSave((body: object) => api(`/trips/${trip.id}/cost`, { method: "PUT", body }));
+  const lock = useTripLock();
   const errors = fieldErrors(save.error);
   return (
     <Dialog
       title={`كلفة الرحلة ${trip.id}`}
       description="رقم للتقارير وحدها، ولا يُخرج نقداً من الصندوق. ما دُفع يُكتب في المصروفات."
       onClose={onClose}
+      dismissable={!save.isPending}
     >
       <form
         onSubmit={(event) => {
           const form = formObject(event);
-          save.mutate({ cost: Number(form.cost), note: form.note }, { onSuccess: onClose });
+          if (save.isPending || !lock.begin()) return;
+          save.mutate(
+            { cost: Number(form.cost), note: form.note },
+            { onSuccess: onClose, onError: lock.release },
+          );
         }}
         className="grid gap-4"
       >
@@ -92,7 +103,11 @@ function CostDialog({ trip, cost, onClose }: { trip: Trip; cost: Cost; onClose: 
           error={errors.cost}
         />
         <TextArea label="السبب" name="note" required error={errors.note} />
-        <FormActions save={save} label="احفظ الكلفة" onCancel={onClose} />
+        <FormActions
+          save={save}
+          label="احفظ الكلفة"
+          {...(!save.isPending && { onCancel: onClose })}
+        />
       </form>
     </Dialog>
   );

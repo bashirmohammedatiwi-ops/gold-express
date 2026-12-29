@@ -77,7 +77,11 @@ export const tripShipmentSchema = z.object({
   isMissing: z.boolean(),
 });
 export type TripShipment = z.infer<typeof tripShipmentSchema>;
-export const tripDetailSchema = tripSchema.extend({ shipments: z.array(tripShipmentSchema) });
+export const tripDetailSchema = tripSchema.extend({
+  /** بعد الانطلاق، لمن يعتمد الكلفة وفي نطاقه فرع الانطلاق. */
+  canChangeCost: z.boolean(),
+  shipments: z.array(tripShipmentSchema),
+});
 export type TripDetail = z.infer<typeof tripDetailSchema>;
 
 export const TRIP_COSTS = { none: "بلا كلفة", changed: "غُيّرت كلفتها" } as const;
@@ -109,6 +113,7 @@ export const BAG_STATUS_LABELS: Record<(typeof BAG_STATUSES)[number], string> = 
 export const bagCreateBody = z.object({ fromBranchId: id, toBranchId: id });
 export const bagSchema = z.object({
   id,
+  ...bagCreateBody.shape,
   code: z.string(),
   fromBranchName: z.string(),
   toBranchName: z.string(),

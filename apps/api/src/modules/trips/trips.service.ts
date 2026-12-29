@@ -1,5 +1,5 @@
 /** الرحلات بين الفروع: من فتحها إلى مطابقتها في فرع الوصول */
-import type { TripDetail, tripCreateBody, tripListQuery } from "@dahab/shared";
+import { can, type TripDetail, type tripCreateBody, type tripListQuery } from "@dahab/shared";
 import { and, asc, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
@@ -10,7 +10,7 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { branchesInScope, openBranchName } from "../../lib/scope.ts";
+import { branchesInScope, inBranches, openBranchName } from "../../lib/scope.ts";
 import { seesTripCosts } from "../branch-routes/branch-routes.service.ts";
 import { courierAt, type OperationsService } from "../shipments/operations.service.ts";
 import { onDays } from "../shipments/shipment-filters.ts";
@@ -60,8 +60,12 @@ export class TripsService {
 
   get(actor: Actor, id: number): Promise<TripDetail> {
     return this.#db.asActor(actor, async (tx) => {
+      // فرع الوصول يقرأ الرحلة أيضاً، لكن تغيير الكلفة يتبع فرع الانطلاق وحده.
+      const canChangeCost = can(actor, "cash.approve")
+        ? sql<boolean>`${trips.leftAt} is not null and (${inBranches(actor, trips.fromBranchId) ?? sql`true`})`
+        : sql<boolean>`false`;
       const [row] = await tx
-        .select(TRIP_COLUMNS)
+        .select({ ...TRIP_COLUMNS, canChangeCost })
         .from(trips)
         .where(and(eq(trips.id, id), tripsInScope(actor)));
       if (!row) throw notFound("الرحلة");
@@ -82,6 +86,7 @@ export class TripsService {
         .orderBy(asc(bags.code), asc(tripShipments.loadedAt), asc(shipments.id));
       return {
         ...toTrip(row, seesTripCosts(actor)),
+        canChangeCost: row.canChangeCost,
         shipments: manifest.map(({ arrivedAt, missedAt, ...shipment }) => ({
           ...shipment,
           arrivedAt: arrivedAt?.toISOString() ?? null,

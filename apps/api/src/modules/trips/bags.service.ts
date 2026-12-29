@@ -24,6 +24,8 @@ export class BagsService {
         .select({
           id: bags.id,
           code: bags.code,
+          fromBranchId: bags.fromBranchId,
+          toBranchId: bags.toBranchId,
           fromBranchName: branchNameOf(bags.fromBranchId),
           toBranchName: branchNameOf(bags.toBranchId),
           status: bags.status,

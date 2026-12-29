@@ -3,8 +3,8 @@ import { Badge, OpenLink, Table } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { TripBadge } from "./trip-status";
 
-export function TripTable({ trips }: { trips: Trip[] }) {
-  const hasCosts = trips.some(({ cost }) => cost !== null);
+export function TripTable({ trips, showCosts }: { trips: Trip[]; showCosts: boolean }) {
+  const hasCosts = showCosts && trips.some(({ cost }) => cost !== null);
   return (
     <Table
       head={[
@@ -21,10 +21,13 @@ export function TripTable({ trips }: { trips: Trip[] }) {
       {trips.map((trip) => (
         <tr key={trip.id}>
           <td>
-            <b className="font-semibold">
+            <b className="font-semibold wrap-anywhere">
               من {trip.fromBranchName} إلى {trip.toBranchName}
             </b>
-            <span className="block text-xs text-muted tabular-nums">رحلة {trip.id}</span>
+            <span className="block text-xs text-muted tabular-nums">
+              رحلة {trip.id}
+              {trip.isRelay && " · عابرة"}
+            </span>
           </td>
           <td>
             {trip.driverName}
@@ -45,9 +48,9 @@ export function TripTable({ trips }: { trips: Trip[] }) {
               <span className="block text-xs text-bad">ناقص {formatNumber(trip.missing)}</span>
             )}
           </td>
-          {trip.cost && (
+          {hasCosts && (
             <td className="tabular-nums">
-              <TripCostCell trip={trip} cost={trip.cost} />
+              {trip.cost ? <TripCostCell trip={trip} cost={trip.cost} /> : "—"}
             </td>
           )}
           <td className="text-end">
