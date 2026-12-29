@@ -31,7 +31,11 @@ export function MoneyStub({
     <div className="flex flex-col gap-3">
       <p className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-muted">
-          {codAmount === 0 ? "مدفوعة، لا يُقبض شيء" : wasPaid ? "قُبض من الزبون" : "من الزبون"}
+          {codAmount === 0
+            ? "مدفوعة، لا يُقبض شيء"
+            : wasPaid
+              ? "قُبض من الزبون (د.ع)"
+              : "من الزبون (د.ع)"}
         </span>
         <span className="figure text-3xl">{formatNumber(codAmount)}</span>
       </p>

@@ -41,7 +41,7 @@ export function GoodsPhotos({
   });
   const problem = error ?? fieldErrors(send.error).photo;
   return (
-    <div className="grid content-start gap-2 sm:col-span-2 xl:col-span-3">
+    <div className="grid col-span-full! content-start gap-2">
       <p className="font-semibold">صورة البضاعة{asked.photo === "optional" && " (اختياري)"}</p>
       {asked.photo === "range" && <p className="text-sm text-muted">{neededWithin(asked)}</p>}
       <ul aria-label="صور البضاعة" className="flex flex-wrap items-center gap-3">

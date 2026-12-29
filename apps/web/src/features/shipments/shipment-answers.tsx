@@ -33,9 +33,9 @@ export function ShipmentAnswers({ shipment }: { shipment: Shipment }) {
   return (
     <section
       aria-label="أين هي ومالها"
-      className={`grid gap-4.5 rounded-panel p-4.5 ${turn ? "bg-gold-wash" : "bg-sand"}`}
+      className={`flex flex-col gap-4.5 rounded-panel p-4.5 lg:flex-row lg:items-center ${turn ? "bg-gold-wash" : "bg-sand"}`}
     >
-      <dl className="grid gap-x-5 gap-y-4.5 lg:grid-cols-3">
+      <dl className="grid flex-1 items-start gap-x-5 gap-y-4.5 lg:grid-cols-3">
         <Answer {...lookOf(shipment)} question="أين هي؟" answer={placeOf(shipment)}>
           {STATUS_LABELS[shipment.status]} منذ {formatMoment(shipment.statusChangedAt)}
           {!isDelivered(shipment) && <p>{progressOf(shipment)}</p>}
@@ -128,9 +128,9 @@ function progressOf(s: Shipment): string {
     return [`مؤجلة إلى ${formatDate(s.postponedTo)}`, s.reasonText].filter(Boolean).join("، ");
   }
   if (s.direction === "return" && s.status !== "returned") return "راجعة إلى التاجر";
-  return s.attempts > 0
-    ? `محاولات التوصيل: ${formatNumber(s.attempts)}`
-    : `أُنشئت ${formatMoment(s.createdAt)}`;
+  if (s.attempts > 0) return `محاولات التوصيل: ${formatNumber(s.attempts)}`;
+  // الجديدة جديدة منذ أُنشئت، فلا يُكتب الوقت مرتين
+  return s.status === "new" ? "" : `أُنشئت ${formatMoment(s.createdAt)}`;
 }
 
 const isDelivered = ({ status }: Shipment) => DELIVERED_STATUSES.some((one) => one === status);

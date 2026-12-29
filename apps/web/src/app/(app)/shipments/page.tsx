@@ -9,7 +9,7 @@ import { Button, ButtonLink, CheckLine, ListState, LoadMore, Panel } from "@/com
 import { BulkBar } from "@/features/bulk/bulk-bar";
 import { ColumnsButton } from "@/features/shipments/columns-dialog";
 import { useShipmentFilters } from "@/features/shipments/list-filters";
-import { ListSentence } from "@/features/shipments/list-sentence";
+import { AddCondition, ListSentence } from "@/features/shipments/list-sentence";
 import { ListTotals } from "@/features/shipments/list-totals";
 import { SaveSearch, SearchTabs } from "@/features/shipments/saved-searches";
 import { ShipmentTable } from "@/features/shipments/shipment-table";
@@ -73,6 +73,7 @@ export default function ShipmentsPage() {
         <div className="flex-1 basis-56">
           <ListTotals filters={filters} />
         </div>
+        <AddCondition filters={filters} onChange={change} />
         <ColumnsButton columns={columns} onChange={setColumns} />
         {!onlyReads(me) && (
           <Button

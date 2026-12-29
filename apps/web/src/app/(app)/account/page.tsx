@@ -20,7 +20,7 @@ import { ChangePasswordForm } from "@/features/session/change-password-form";
 import { MfaSetup } from "@/features/session/mfa-setup";
 import { SignOutButton } from "@/features/session/sign-out-button";
 import { api } from "@/lib/api";
-import { describeDevice, formatDateTime } from "@/lib/format";
+import { describeDevice, formatMoment } from "@/lib/format";
 import { securityQuery, sessionsQuery, useMe, useSave } from "@/lib/queries";
 
 export default function AccountPage() {
@@ -97,7 +97,7 @@ export default function AccountPage() {
                       <bdi>{describeDevice(session.userAgent)}</bdi>
                     </p>
                     <p className="text-xs text-muted">
-                      آخر نشاط {formatDateTime(session.lastSeenAt)}
+                      آخر نشاط {formatMoment(session.lastSeenAt)}
                       {session.ip && (
                         <>
                           {"، "}
@@ -144,7 +144,7 @@ export default function AccountPage() {
                     `، نفذه ${event.actorName}`}
                 </span>
                 <span className="text-xs text-muted">
-                  {formatDateTime(event.at)}
+                  {formatMoment(event.at)}
                   {event.ip && (
                     <>
                       {"، "}

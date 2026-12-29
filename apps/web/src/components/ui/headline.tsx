@@ -34,10 +34,11 @@ export function Headline({
     (figures.length === IN_ONE_ROW && figures.some((one) => isLong(one.value, LONG_FIGURE)));
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <p>
+      {/* تُقرأ جملة واحدة: «13 قضية مفتوحة»، وتأخذ سطراً لا سطرين فوق العمل */}
+      <p className="flex flex-wrap items-baseline gap-x-3">
         <span
           className={clsx(
-            "figure block text-5xl leading-tight lg:text-6xl",
+            "figure text-5xl leading-tight lg:text-6xl",
             isLong(value, LONG_VALUE) && "max-sm:text-4xl",
           )}
         >

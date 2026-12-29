@@ -130,14 +130,15 @@ function BoardHeadline({ board }: { board: FollowUpBoard }) {
           note: "منذ نصف ساعة",
           isAlert: untaken > 0,
         },
-        {
-          label: "مواعيد وفينا بها",
-          value:
-            promises.total === 0
-              ? "لا يوجد"
-              : `${formatNumber(promises.kept)} من ${formatNumber(promises.total)}`,
-          note: "آخر 7 أيام",
-        },
+        ...(promises.total > 0
+          ? [
+              {
+                label: "مواعيد وفينا بها",
+                value: `${formatNumber(promises.kept)} من ${formatNumber(promises.total)}`,
+                note: "آخر 7 أيام",
+              },
+            ]
+          : []),
       ]}
     />
   );

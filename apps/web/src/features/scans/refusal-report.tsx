@@ -54,6 +54,7 @@ export function RefusalReport({ branch: { id, name, back } }: { branch: WorkBran
   const hrefOf = (to: ScanOutcome, why = "") =>
     `/scans/refusals${queryString({ ...filters, outcome: to, reason: why })}#${LIST}`;
   const { data } = report;
+  const isQuiet = data && SCAN_OUTCOMES.every((one) => data.outcomes[one] === 0);
   return (
     <Page
       title="أسباب رفض المسح"
@@ -61,7 +62,8 @@ export function RefusalReport({ branch: { id, name, back } }: { branch: WorkBran
       back={back ?? { href: "/scans", label: "رجوع إلى سجل المسح" }}
       download={{ name: "scan-refusals", filters: period }}
       header={
-        data && (
+        data &&
+        !isQuiet && (
           <Headline
             value={formatShare(scanSuccess(data.outcomes))}
             label="من المسحات نجحت"
@@ -100,43 +102,51 @@ export function RefusalReport({ branch: { id, name, back } }: { branch: WorkBran
           onChange={(event) => event.target.value && setFilters({ from, to: event.target.value })}
         />
       </div>
-      <p className="text-muted">
-        النسبة من المقبول والمرفوض وحدهما: ما مُسح مرتين وما سُئل عنه ليس خطأ. وتبقى المسحات{" "}
-        {formatNumber(SCAN_DAYS)} يوماً.
-      </p>
-      <div className="grid items-start gap-4.5 xl:grid-cols-[22rem_1fr]">
+      {isQuiet ? (
         <Panel>
-          <PanelTitle>لماذا رُفضت</PanelTitle>
-          {data && data.reasons.length > 0 && (
-            <ReasonBars
-              reasons={data.reasons}
-              chosen={reason}
-              hrefOf={(why) => hrefOf("refused", why)}
-            />
-          )}
-          <ListState
-            query={report}
-            empty={data?.reasons.length === 0}
-            emptyText="لم تُرفض مسحة في هذه الأيام."
-          />
+          <ListState query={report} empty emptyText="لم يُمسح شيء في هذه الأيام." />
         </Panel>
-        <Panel id={LIST}>
-          <PanelTitle
-            aside={
-              scans.length > 0 && (
-                <DownloadButton name="scans" filters={shown} label="تنزيل هذه المسحات" />
-              )
-            }
-          >
-            {reason
-              ? `${SCAN_OUTCOME_LABELS[outcome]}: ${scanReasonLabel(reason)}`
-              : SCAN_OUTCOME_LABELS[outcome]}
-          </PanelTitle>
-          {scans.length > 0 && <ScanTable scans={scans} />}
-          <ListState query={list} empty={scans.length === 0} emptyText="لا مسحات هنا." />
-          <LoadMore query={list} />
-        </Panel>
-      </div>
+      ) : (
+        <>
+          <p className="text-muted">
+            النسبة من المقبول والمرفوض وحدهما: ما مُسح مرتين وما سُئل عنه ليس خطأ. وتبقى المسحات{" "}
+            {formatNumber(SCAN_DAYS)} يوماً.
+          </p>
+          <div className="grid items-start gap-4.5 xl:grid-cols-[22rem_1fr]">
+            <Panel>
+              <PanelTitle>لماذا رُفضت</PanelTitle>
+              {data && data.reasons.length > 0 && (
+                <ReasonBars
+                  reasons={data.reasons}
+                  chosen={reason}
+                  hrefOf={(why) => hrefOf("refused", why)}
+                />
+              )}
+              <ListState
+                query={report}
+                empty={data?.reasons.length === 0}
+                emptyText="لم تُرفض مسحة في هذه الأيام."
+              />
+            </Panel>
+            <Panel id={LIST}>
+              <PanelTitle
+                aside={
+                  scans.length > 0 && (
+                    <DownloadButton name="scans" filters={shown} label="تنزيل هذه المسحات" />
+                  )
+                }
+              >
+                {reason
+                  ? `${SCAN_OUTCOME_LABELS[outcome]}: ${scanReasonLabel(reason)}`
+                  : SCAN_OUTCOME_LABELS[outcome]}
+              </PanelTitle>
+              {scans.length > 0 && <ScanTable scans={scans} />}
+              <ListState query={list} empty={scans.length === 0} emptyText="لا مسحات هنا." />
+              <LoadMore query={list} />
+            </Panel>
+          </div>
+        </>
+      )}
     </Page>
   );
 }

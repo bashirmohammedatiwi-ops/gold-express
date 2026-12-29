@@ -70,7 +70,7 @@ export default function NewShipmentPage() {
   const [read, setRead] = useState<{ message: CustomerMessage; at: number }>();
   const known = read && valuesOf(read.message);
   const fieldsClass = clsx(
-    "grid items-start gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3",
+    "grid items-start gap-4 p-5 sm:grid-cols-2",
     read && "[&_:invalid]:border-gold",
   );
   const save = useSave((body: object) => api<Shipment>("/shipments", { method: "POST", body }));
@@ -171,7 +171,7 @@ export default function NewShipmentPage() {
               onRead={(message) => setRead({ message, at: Date.now() })}
             />
           </div>
-          <div className={fieldsClass}>
+          <div className={clsx(fieldsClass, "xl:grid-cols-3")}>
             <RecipientFields
               key={read?.at}
               {...(known && { values: known.recipient })}
@@ -187,7 +187,13 @@ export default function NewShipmentPage() {
         </Panel>
         <Panel>
           <PanelTitle>الطرد والمبلغ</PanelTitle>
-          <div className={fieldsClass}>
+          {/* أربعة حقول قصيرة في سطر، ثم الوصف والملاحظتان في سطر: لا حقل وحيد في سطره */}
+          <div
+            className={clsx(
+              fieldsClass,
+              "xl:grid-cols-12 xl:*:col-span-3 xl:[&>:nth-child(n+5)]:col-span-4",
+            )}
+          >
             <ParcelFields
               key={read?.at}
               {...(known && { values: known.parcel })}

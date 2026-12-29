@@ -27,9 +27,10 @@ export function TripTable({ trips }: { trips: Trip[] }) {
           <td className="whitespace-nowrap">{trip.toBranchName}</td>
           <td>
             {trip.driverName}
-            {trip.vehicle && <span className="block text-xs text-muted">{trip.vehicle}</span>}
-            {trip.haulerName && (
-              <span className="block text-xs text-muted">تحملها {trip.haulerName}</span>
+            {(trip.vehicle || trip.haulerName) && (
+              <span className="block text-xs text-muted">
+                {[trip.vehicle, trip.haulerName].filter(Boolean).join("، ")}
+              </span>
             )}
           </td>
           <td>

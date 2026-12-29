@@ -28,16 +28,19 @@ export function PinsPanel({
     <Panel>
       <PanelTitle>ثابت لكل وصل</PanelTitle>
       <div className="grid items-start gap-x-4 gap-y-3 p-5 md:grid-cols-2 xl:grid-cols-4">
-        <div>
+        {/* قبل اختياره تأخذ الأسماء المقترحة عرضاً يكفيها، فلا تطول البطاقة وينزل الوصل */}
+        <div className={merchant ? undefined : "md:col-span-2"}>
           <MerchantPicker
             value={merchant}
             onChange={onMerchant}
             error={errors.merchantId}
             autoFocus
           />
-          <CheckLine checked={pins.isMerchantKept} onChange={pins.keepMerchant}>
-            يبقى للوصل التالي
-          </CheckLine>
+          {merchant && (
+            <CheckLine checked={pins.isMerchantKept} onChange={pins.keepMerchant}>
+              يبقى للوصل التالي
+            </CheckLine>
+          )}
         </div>
         {stores.length > 0 && (
           <SelectField

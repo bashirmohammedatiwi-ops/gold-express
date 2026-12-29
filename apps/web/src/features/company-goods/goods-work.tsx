@@ -104,7 +104,9 @@ export function GoodsWork({ goods, details }: { goods: CompanyGoodsFile; details
       more={others.length > 0 && others.map((step) => button(step, "normal"))}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <BigAmount label={`دفعنا عنها لـ${goods.merchantName}`}>{formatNumber(cost)}</BigAmount>
+        <BigAmount label={`دفعنا عنها لـ${goods.merchantName} (د.ع)`}>
+          {formatNumber(cost)}
+        </BigAmount>
         <Badge tone={TONES[status]}>{GOODS_STATUSES[status]}</Badge>
       </div>
       {goods.description && <p className="text-lg wrap-anywhere">{goods.description}</p>}

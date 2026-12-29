@@ -19,6 +19,9 @@ export function ManifestPanel({
   const [page, setPage] = useState(1);
   const isAwaited = ({ arrivedAt }: TripShipment) => isArriving && arrivedAt === null;
   const urgencyOf = (one: TripShipment) => (one.isMissing ? 2 : isAwaited(one) ? 1 : 0);
+  // رحلة بلا أكياس، أو لم يُستلم منها شيء: لا عمود فارغ
+  const hasBags = shipments.some(({ bagCode }) => bagCode);
+  const hasArrivals = isArriving || shipments.some((one) => one.isMissing || one.arrivedAt);
   const sorted = shipments.toSorted((a, b) => urgencyOf(b) - urgencyOf(a));
   return (
     <Panel>
@@ -28,7 +31,15 @@ export function ManifestPanel({
       )}
       {shipments.length > 0 && (
         <>
-          <Table head={["الشحنة", "الكيس", "المنطقة", "المبلغ (د.ع)", "الوصول"]}>
+          <Table
+            head={[
+              "الشحنة",
+              ...(hasBags ? ["الكيس"] : []),
+              "المنطقة",
+              "المبلغ (د.ع)",
+              ...(hasArrivals ? ["الوصول"] : []),
+            ]}
+          >
             {sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((shipment) => (
               <tr key={shipment.number}>
                 <td>
@@ -36,18 +47,20 @@ export function ManifestPanel({
                     <bdi dir="ltr">{shipment.number}</bdi>
                   </Link>
                 </td>
-                <td>{shipment.bagCode && <bdi dir="ltr">{shipment.bagCode}</bdi>}</td>
+                {hasBags && <td>{shipment.bagCode && <bdi dir="ltr">{shipment.bagCode}</bdi>}</td>}
                 <td>{shipment.areaName}</td>
                 <td className="tabular-nums">{amountText(shipment.codAmount)}</td>
-                <td>
-                  {shipment.isMissing ? (
-                    <Badge tone="bad">ناقصة</Badge>
-                  ) : isAwaited(shipment) ? (
-                    <Badge tone="warn">لم تصل بعد</Badge>
-                  ) : (
-                    shipment.arrivedAt && formatMoment(shipment.arrivedAt)
-                  )}
-                </td>
+                {hasArrivals && (
+                  <td>
+                    {shipment.isMissing ? (
+                      <Badge tone="bad">ناقصة</Badge>
+                    ) : isAwaited(shipment) ? (
+                      <Badge tone="warn">لم تصل بعد</Badge>
+                    ) : (
+                      shipment.arrivedAt && formatMoment(shipment.arrivedAt)
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </Table>

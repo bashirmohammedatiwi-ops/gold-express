@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { Dot, type DotTone } from "./rows";
@@ -194,8 +195,14 @@ export function More({
   children: ReactNode;
 }) {
   return (
-    <details className="group" open={open}>
-      <summary className="min-h-11 content-center font-semibold text-link">{label}</summary>
+    <details className="group/more" open={open}>
+      <summary className="flex min-h-11 w-fit list-none items-center gap-1.5 font-semibold text-link [&::-webkit-details-marker]:hidden">
+        {label}
+        <ChevronDown
+          aria-hidden
+          className="size-4.5 shrink-0 transition-transform group-open/more:rotate-180 motion-reduce:transition-none"
+        />
+      </summary>
       <div className="flex flex-col gap-3 pt-1">{children}</div>
     </details>
   );

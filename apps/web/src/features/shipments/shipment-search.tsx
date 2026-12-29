@@ -45,7 +45,7 @@ export function ShipmentSearch() {
     <search
       onBlur={leave}
       onKeyDown={({ key }) => key === "Escape" && setOpen(false)}
-      className="relative max-lg:order-last max-lg:w-full lg:min-w-0 lg:max-w-96 lg:grow-9 lg:basis-52"
+      className="relative max-lg:order-last max-lg:w-full lg:min-w-0 lg:max-w-96 lg:grow lg:basis-52"
     >
       <form
         onSubmit={(event) => {

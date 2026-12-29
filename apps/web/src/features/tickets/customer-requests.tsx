@@ -31,6 +31,8 @@ export function CustomerRequests({ ticketId }: { ticketId: number }) {
     scoreFrom && `يُحسب تقييمه من ${formatDate(scoreFrom)}`,
     isExcluded && "هذه الشحنة خارج تقييمه",
   ].filter(Boolean);
+  // أُغلقت التذكرة ولم يطلب شيئاً: لا بطاقة تقول إن لا شيء هنا
+  if (now.length === 0 && requests.length === 0) return null;
   return (
     <Panel>
       <PanelTitle>بيانات الزبون وتقييمه</PanelTitle>

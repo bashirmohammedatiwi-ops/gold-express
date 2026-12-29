@@ -38,8 +38,8 @@ export function PageFrame({
       <title>{typeof title === "string" ? `${title} · ذهب اكسبرس` : "ذهب اكسبرس"}</title>
       <header className="edge flex flex-col gap-4 bg-hero on-blue px-4 pt-4.5 lg:px-6.5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          {/* البحث يضيق أولاً، ثم ينزل تحت الاسم. والاسم لا يُكسر في عمود ضيق */}
-          <div className="flex min-w-0 flex-1 items-center gap-3 sm:basis-72">
+          {/* الاسم وما تحته يأخذ ما يكفي سطره أولاً، ثم يتسع البحث بما بقي. فالرأس بارتفاع واحد في كل شاشة */}
+          <div className="flex min-w-0 flex-1 items-center gap-3 sm:me-auto sm:max-w-max sm:grow-99 sm:basis-72">
             {back && (
               <Link
                 href={back.href}

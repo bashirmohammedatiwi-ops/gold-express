@@ -16,9 +16,10 @@ export function MessageReader({
 }) {
   const [message, setMessage] = useState("");
   return (
-    <div className="flex flex-col items-start gap-3 *:first:w-full">
+    <div className="flex flex-col items-start gap-3 *:first:w-full sm:flex-row sm:items-end sm:*:first:flex-1">
       <TextArea
         label="الصق رسالة الزبون (اختياري)"
+        rows={2}
         value={message}
         onChange={(event) => setMessage(event.target.value)}
       />

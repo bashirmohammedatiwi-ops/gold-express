@@ -104,7 +104,7 @@ export function EntryForm({
       className="flex flex-col gap-4"
     >
       <Panel>
-        <div className="grid items-start gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid items-start gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4 xl:[&>:has(textarea)]:col-span-2">
           <Receipt value={written.reference} sender={sender} error={errors.reference} />
           <RecipientFields
             values={{
