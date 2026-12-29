@@ -4,7 +4,7 @@ import { ADMIN, openSection, shot, shotAll, signedInOnce } from "./helpers.ts";
 test.use({ storageState: ADMIN.session });
 
 /** موظفة ثانية في الإدارة العامة، راجع apps/api/src/cli/demo/partner-scene.ts */
-const SECOND_ADMIN = "07700000012";
+const SECOND_ADMIN = "07700000016";
 
 async function openMerchant(page: Page, name: string) {
   await page.goto("/");

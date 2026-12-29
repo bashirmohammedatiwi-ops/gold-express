@@ -55,7 +55,7 @@ export async function addPartnerScene(
   const { second, courier } = await db.asSystem(async (tx) => ({
     /** ما تعدّه الإدارة لا يوافق عليه من أعدّه */
     second: await addDemoUser(tx, {
-      ...{ fullName: "ميساء طارق الجنابي", phone: "07700000012", role: "hq_admin" },
+      ...{ fullName: "ميساء طارق الجنابي", phone: "07700000016", role: "hq_admin" },
       ...{ scope: "company", passwordHash },
     }),
     courier: await addDemoUser(tx, {
