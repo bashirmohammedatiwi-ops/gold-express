@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, PASSWORD, shotAll } from "../helpers.ts";
-import { ACCOUNTANT, codeAfter, enter, OWNER, PACKING, signIn } from "./merchant.ts";
+import { ADMIN, shotAll } from "../helpers.ts";
+import { ACCOUNTANT, codeAfter, enter, firstTime, OWNER, PACKING, signIn } from "./merchant.ts";
 
 /** لوحة الموظفين على المنفذ نفسه باسم آخر */
 const staffSite = (baseURL: string | undefined) => (baseURL ?? "").replace("portal.", "");
@@ -30,17 +30,7 @@ test("ويدخل موظفوه، ومن نسي كلمته يختار غيرها �
     await context.storageState({ path: session });
     await context.close();
   }
-  await page.goto("/login");
-  await page.getByRole("button", { name: "أول مرة، أو نسيت كلمة السر" }).click();
-  await page.getByLabel("رقم الموبايل").fill("07700000022");
-  const code = await codeAfter("07700000022", () =>
-    page.getByRole("button", { name: "أرسل الرمز" }).click(),
-  );
-  await page.getByLabel("الرمز", { exact: true }).fill(code);
-  await page.getByLabel("كلمة السر الجديدة").fill(PASSWORD);
-  await shotAll(page, "sign-in-forgot");
-  await page.getByRole("button", { name: "احفظ وادخل" }).click();
-  await expect(page.getByRole("navigation", { name: "الأقسام" }).first()).toBeVisible();
+  await firstTime(page, "07700000022", () => shotAll(page, "sign-in-forgot"));
   // تسجيل الخروج يعيده إلى الدخول
   await page.getByRole("button", { name: "خروج" }).first().click();
   await expect(page.getByRole("heading", { name: "بوابة التاجر" })).toBeVisible();

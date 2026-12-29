@@ -43,6 +43,25 @@ export async function signIn(page: Page, phone: string): Promise<void> {
   await expect(page.getByRole("navigation", { name: "الأقسام" }).first()).toBeVisible();
 }
 
+/** أول مرة، أو نسي كلمته: رمز إلى هاتفه ثم كلمة يختارها. before ما يُفعل قبل الحفظ */
+export async function firstTime(page: Page, phone: string, before = async () => {}) {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "أول مرة، أو نسيت كلمة السر" }).click();
+  await page.getByLabel("رقم الموبايل").fill(phone);
+  const code = await codeAfter(phone, () =>
+    page.getByRole("button", { name: "أرسل الرمز" }).click(),
+  );
+  await page.getByLabel("الرمز", { exact: true }).fill(code);
+  await page.getByLabel("كلمة السر الجديدة").fill(PASSWORD);
+  await before();
+  await page.getByRole("button", { name: "احفظ وادخل" }).click();
+  await expect(page.getByRole("navigation", { name: "الأقسام" }).first()).toBeVisible();
+}
+
 /** قسم من القائمة على الحاسوب */
 export const openSection = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "الأقسام" }).getByRole("link", { name }).first().click();
+
+/** ما يعرفه السيرفر لمن دخل. من المتصفح نفسه، فاسم البوابة لا يعرفه غيره على هذا الجهاز */
+export const own = <T>(page: Page, path: string): Promise<T> =>
+  page.evaluate(async (at) => (await fetch(at)).json(), `/api/merchant-app${path}`);
