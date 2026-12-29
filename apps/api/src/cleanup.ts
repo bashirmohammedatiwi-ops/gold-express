@@ -1,5 +1,5 @@
 /** مهمة كل ساعة تغلق ما انتهى وقته، وتحذف ما انتهى نفعه حتى لا تكبر هذه الجداول بلا حد */
-import { SCAN_DAYS } from "@dahab/shared";
+import { NOTICE_DAYS, SCAN_DAYS } from "@dahab/shared";
 import { and, eq, lt, notExists, sql } from "drizzle-orm";
 import { type Db, onlyRow } from "./db/client.ts";
 import {
@@ -8,6 +8,7 @@ import {
   exportFiles,
   knownDevices,
   loginThrottle,
+  notices,
   phoneCodes,
   processedRequests,
   rateCounters,
@@ -47,6 +48,7 @@ function deleteOld(db: Db): Promise<void> {
       sql`select pg_try_advisory_xact_lock(hashtext('clean_up')) as mine`,
     );
     if (!onlyRow(rows).mine) return;
+    await tx.delete(notices).where(lt(notices.at, before(NOTICE_DAYS)));
     await tx.delete(rateCounters).where(lt(rateCounters.since, before(1)));
     await tx.delete(loginThrottle).where(lt(loginThrottle.lastAt, before(1)));
     await tx.delete(sessions).where(lt(sessions.expiresAt, before(30)));

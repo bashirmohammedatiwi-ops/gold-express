@@ -15,6 +15,8 @@ test("الإعداد الحقيقي بلا حسابات خارجية يعمل، 
   expect(load({ MESSAGES: "otpiq", MESSAGES_KEY: "sk" })().MESSAGES).toBe("otpiq");
   expect(load({ BUCKET_URL: "", BUCKET_KEY: "", APP_URL: "" })().BUCKET_URL).toBeUndefined();
   expect(load({ MESSAGES: "otpiq" })).toThrow(/MESSAGES_KEY/);
+  expect(load({})().PUSH).toBe("off");
+  expect(load({ PUSH: "fcm" })).toThrow(/PUSH_KEY/);
   expect(load({ BUCKET_URL: BUCKET.BUCKET_URL })).toThrow(/go together/);
   expect(load({ BUCKET_KEY: "key" })).toThrow(/go together/);
 });

@@ -1930,6 +1930,62 @@ class OwnBusinessReport {
   final List<OwnBusinessReportStore> stores;
 }
 
+enum NoticeOpensWhat {
+  shipment('shipment'),
+  needs('needs'),
+  handover('handover'),
+  pickups('pickups'),
+  ticket('ticket'),
+  payout('payout'),
+  compensation('compensation'),
+  arrivedToday('arrived_today'),
+  reports('reports'),
+  unknown('');
+  const NoticeOpensWhat(this.code);
+  final String code;
+  static NoticeOpensWhat of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+class NoticeOpens {
+  const NoticeOpens({required this.what, required this.id});
+  factory NoticeOpens.fromJson(Map<String, dynamic> json) => NoticeOpens(
+    what: NoticeOpensWhat.of(json['what'] as String),
+    id: json['id'] as String,
+  );
+  final NoticeOpensWhat what;
+  final String id;
+}
+
+class Notice {
+  const Notice({required this.id, required this.at, required this.title, required this.text, required this.isRead, required this.opens});
+  factory Notice.fromJson(Map<String, dynamic> json) => Notice(
+    id: (json['id'] as num).toInt(),
+    at: json['at'] as String,
+    title: json['title'] as String,
+    text: json['text'] as String,
+    isRead: json['isRead'] as bool,
+    opens: NoticeOpens.fromJson(json['opens'] as Map<String, dynamic>),
+  );
+  final int id;
+  final String at;
+  final String title;
+  final String text;
+  final bool isRead;
+  final NoticeOpens opens;
+}
+
+class NoticeList {
+  const NoticeList({required this.items, required this.nextCursor, required this.unread});
+  factory NoticeList.fromJson(Map<String, dynamic> json) => NoticeList(
+    items: [for (final one in json['items'] as List<dynamic>) Notice.fromJson(one as Map<String, dynamic>)],
+    nextCursor: json['nextCursor'] == null ? null : (json['nextCursor'] as num).toInt(),
+    unread: (json['unread'] as num).toInt(),
+  );
+  final List<Notice> items;
+  final int? nextCursor;
+  final int unread;
+}
+
 class OwnGood {
   const OwnGood({required this.id, required this.name, required this.price, required this.isActive});
   factory OwnGood.fromJson(Map<String, dynamic> json) => OwnGood(

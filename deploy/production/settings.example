@@ -25,6 +25,10 @@ MESSAGES=off
 MESSAGES_KEY=
 MESSAGES_SENDER=
 
+# التنبيه على الهاتف والتطبيق مغلق: off حتى يُفتح حساب Firebase، ثم fcm ومعه ملف الحساب بصيغة base64 في سطر واحد
+PUSH=off
+PUSH_KEY=
+
 # نسخ تطبيقي الهاتف. راجع docs/deployment.md
 APP_OLDEST=1
 APP_NEWEST=1

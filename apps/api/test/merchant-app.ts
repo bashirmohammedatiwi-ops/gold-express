@@ -20,7 +20,11 @@ export function createMerchantApp(w: World) {
   /** جهاز واحد في يد شخص */
   const device = () => {
     const cookies: Record<string, string> = {};
-    const call = async (method: "GET" | "POST" | "PUT", path: string, payload?: object) => {
+    const call = async (
+      method: "GET" | "POST" | "PUT" | "DELETE",
+      path: string,
+      payload?: object,
+    ) => {
       const res = await w.app.inject({
         method,
         url: `/api/merchant-app/${path}`,

@@ -148,6 +148,10 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/merchant-app/notices/unread": "عدد على الجرس",
+  "/api/courier-app/notices/unread": "عدد على الجرس",
+  "/api/merchant-app/notices": "تنبيهات تُحذف بعد شهرين، وما يدل عليه كل منها في ملفه",
+  "/api/courier-app/notices": "تنبيهات تُحذف بعد شهرين، وما تدل عليه في يومه وكشوفه",
   "/api/courier-app/manifests": "كشوف المندوب نفسه، وكل كشف ينزل وحده في ملف my-manifest",
   "/api/carrier-work": "عدد ما ينتظر كل شركة على رف المخزن الآن",
   "/api/carriers/{id}/work": "ما أمام عامل المخزن الآن، وقائمته نفسها في ملف carrier-batch",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pushAccount } from "./lib/fcm.ts";
 
 const secretKey = z
   .string()
@@ -51,6 +52,10 @@ const schema = z.object({
   MESSAGES_KEY: z.string().min(1).optional(),
   /** اسم المرسل المسجل عند شركات الهاتف */
   MESSAGES_SENDER: z.string().min(1).max(11).optional(),
+  /** التنبيه على هاتف التاجر والمندوب والتطبيق مغلق. مطفأ حتى يُفتح حساب Firebase */
+  PUSH: z.enum(["off", "print", "fcm"]).default("off"),
+  /** ملف حساب Firebase كاملاً بصيغة base64 */
+  PUSH_KEY: pushAccount.optional(),
   /** ما يعمل به المساعد الذكي. rehearsal قواعد ثابتة للتدريب، وclaude يحتاج مفتاحه */
   ASSISTANT: z.enum(["off", "rehearsal", "claude"]).default("off"),
   ASSISTANT_KEY: z.string().min(1).optional(),
@@ -85,6 +90,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (parsed.data.MESSAGES === "otpiq" && !parsed.data.MESSAGES_KEY) {
     throw new Error("MESSAGES=otpiq needs MESSAGES_KEY");
+  }
+  if (parsed.data.PUSH === "fcm" && !parsed.data.PUSH_KEY) {
+    throw new Error("PUSH=fcm needs PUSH_KEY");
   }
   if (parsed.data.NODE_ENV === "production" && parsed.data.WEBHOOKS_LOCAL) {
     throw new Error("WEBHOOKS_LOCAL lets a merchant's webhook reach our own network");

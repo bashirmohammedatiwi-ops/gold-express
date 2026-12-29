@@ -33,6 +33,7 @@ export * from "./merchant-keys.ts";
 export * from "./merchant-team.ts";
 export * from "./merchants.ts";
 export * from "./modules.ts";
+export * from "./notices.ts";
 export * from "./official-fees.ts";
 export * from "./opening-balances.ts";
 export * from "./openings.ts";
