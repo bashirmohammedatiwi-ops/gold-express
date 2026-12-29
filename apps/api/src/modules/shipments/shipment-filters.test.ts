@@ -1,11 +1,12 @@
-import type { ShipmentList, ShipmentTotals } from "@dahab/shared";
+import { COUNTED_SHIPMENTS, type ShipmentList, type ShipmentTotals } from "@dahab/shared";
 import { and } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
 import { countCash, deliverBy } from "../../../test/money.ts";
-import type { Person } from "../../../test/world.ts";
+import { actorOf, type Person } from "../../../test/world.ts";
 import { shipments } from "../../db/schema/index.ts";
 import { numbersOfDays } from "./shipment-filters.ts";
+import { ShipmentReader } from "./shipment-reader.service.ts";
 
 let w: BranchWork;
 beforeAll(async () => {
@@ -229,4 +230,25 @@ test("طال بقاؤها مع المندوب: من ساعة خروجها ولو
   expect(await isCounted(courier2)).toBe(1);
   expect(await isCounted(courier)).toBe(0);
   expect(await listed("withCourierHours=72", w.cookies.mosulManager)).toEqual([]);
+});
+
+test("ملف البحث باسم متجر مع فلتر يصل كاملاً ولو زاد على ما يعدّه المجموع", async () => {
+  const many = COUNTED_SHIPMENTS + 5;
+  const number = await w.stored();
+  await w.owner.query(
+    `insert into shipments overriding system value
+     select r.* from shipments s, generate_series(1, $2::int) n,
+       jsonb_populate_record(null::shipments, to_jsonb(s) || jsonb_build_object('id', 1000000 + n,
+         'number', 'many' || n, 'tracking_token', 'many' || n)) r
+     where s.number = $1`,
+    [number, many],
+  );
+  const { rows } = await w.owner.query<{ name: string }>(
+    "select m.name from merchants m join shipments s on s.merchant_id = m.id where s.number = $1",
+    [number],
+  );
+  const admin = actorOf("hq_admin", w.people.courier.id, { scope: "company" });
+  const query = { q: rows[0]?.name, status: "at_warehouse" as const };
+  const { items } = await new ShipmentReader(w.db).list(admin, query, many * 2);
+  expect(items.length).toBeGreaterThanOrEqual(many);
 });

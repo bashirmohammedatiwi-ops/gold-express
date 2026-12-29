@@ -121,8 +121,9 @@ async function found(
     cursor === undefined ? undefined : lt(shipments.id, cursor),
   );
   const isFiltered = Object.values(filters).some((value) => value !== undefined);
+  // ملف Excel يطلب أكثر مما يُعد، فلا يقف عنده
   const slice = {
-    depth: isFiltered ? FILTERED_DEPTH : depth,
+    depth: isFiltered ? Math.max(FILTERED_DEPTH, depth) : depth,
     before: cursor,
   };
   const places = isBroad(filters) ? placesOf(actor, filters) : [];
