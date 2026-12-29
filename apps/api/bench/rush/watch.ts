@@ -25,6 +25,14 @@ interface Size {
   rows: number;
 }
 
+/** ثواني المعالج التي أخذها برنامج منذ بدأ. لا تتغير إذا زاحمه غيره على الجهاز، فبها يُختار حجم الخادم */
+async function secondsOf(pid: number): Promise<number> {
+  const stat = await readFile(`/proc/${pid}/stat`, "utf8").catch(() => "");
+  // بعد اسم البرنامج، وقد يكون فيه فراغ. الوقت بجزء من مئة من الثانية
+  const parts = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+  return (Number(parts[11] ?? 0) + Number(parts[12] ?? 0)) / 100;
+}
+
 /** من نظام التشغيل نفسه، فيدخل فيها ما لا تراه Node */
 async function memoryOf(pid: number): Promise<number> {
   const status = await readFile(`/proc/${pid}/status`, "utf8").catch(() => "");
@@ -61,6 +69,21 @@ export class Watch {
       [SERVER_NAME],
     );
     return rows[0] ?? { all: 0, working: 0 };
+  }
+
+  /** ما أخذه السيرفران، وما أخذته القاعدة لهما. اتصالاتهما تبقى مفتوحة، فلكل منها برنامج واحد */
+  async work(): Promise<{ servers: number; database: number }> {
+    const { rows } = await owner.query<{ pid: number }>(
+      `select pid from pg_stat_activity where datname = current_database()
+         and application_name = $1`,
+      [SERVER_NAME],
+    );
+    const all = async (pids: number[]) =>
+      (await Promise.all(pids.map(secondsOf))).reduce((sum, one) => sum + one, 0);
+    return {
+      servers: await all(this.#servers.pids()),
+      database: await all(rows.map(({ pid }) => pid)),
+    };
   }
 
   start(): void {

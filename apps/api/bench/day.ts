@@ -55,6 +55,7 @@ await work.open();
 
 watch.start();
 await watch.look();
+const workBefore = await watch.work();
 const pace = {
   ...{ startAt: performance.now() + 500, seconds: SECONDS, errors },
   counts: (_: number, second: number) => second >= WARM_UP,
@@ -62,9 +63,9 @@ const pace = {
 let asked = 0;
 await Promise.all(
   jobs.map(async (job) => {
-    const took = await repeat(job, pace);
-    asked += took.length;
-    record(`${job.name}، ${job.perSecond} في الثانية`, job.target, took);
+    const waits = await repeat(job, pace);
+    asked += waits.length;
+    record(`${job.name}، ${job.perSecond} في الثانية`, job.target, waits);
   }),
 );
 // ما يتبع قد يتبعه غيره: يُقفل اليوم ثم يُعدّ النقد
@@ -74,6 +75,7 @@ for (let done = 0; done < following.length; ) {
 }
 await watch.look();
 watch.stop();
+const workAfter = await watch.work();
 for (const [name, { target, took }] of times) record(`${name}، ${took.length} مرة`, target, took);
 await servers.stop();
 
@@ -94,6 +96,12 @@ console.log("| العمل | المعتاد (م.ث) | الأبطأ 5% (م.ث) | �
 for (const { name, typical, slowest, target } of results)
   console.log(`| ${name} | ${typical} | ${slowest} | ${target} |`);
 watch.print();
+// ما أخذه عمل هذه المدة كله، ولو تأخر وانتهى بعدها
+const cores = (what: "servers" | "database") =>
+  ((workAfter[what] - workBefore[what]) / SECONDS).toFixed(2);
+console.log(
+  `\nما يحتاجه هذا العمل من معالجات: ${cores("servers")} للسيرفرين، و${cores("database")} للقاعدة`,
+);
 printGrowth(before, after, SHIPMENTS_A_DAY / Math.max(1, saved.orders.length));
 console.log("\n| بعد اليوم | قاله السيرفر | في القاعدة |\n|---|---|---|");
 for (const { what, expected, found } of proofs) console.log(`| ${what} | ${expected} | ${found} |`);
