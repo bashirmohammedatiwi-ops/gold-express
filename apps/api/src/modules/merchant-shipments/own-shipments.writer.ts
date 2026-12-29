@@ -11,7 +11,7 @@ import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { merchants, photos, shipments } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
-import { changes, writeAudit } from "../../lib/audit.ts";
+import { type AuditEvent, changes, writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events, ShipmentHappening } from "../../lib/events.ts";
 import { type Member, worksIn } from "../../lib/member.ts";
@@ -170,8 +170,9 @@ export class OwnShipmentsWriter {
     const patch = { ...fields, ...(await pricedAgain(tx, row, fields)) };
     const diff = changes(row, patch);
     if (!diff) return;
-    await this.#save(tx, member, row, patch, { type: "edit", details: forTimeline(diff) });
-    await log(tx, meta, member, "own_shipment.edited", row);
+    const details = forTimeline(diff);
+    await this.#save(tx, member, row, patch, { type: "edit", details });
+    await log(tx, meta, member, "own_shipment.edited", row, details);
   }
 
   cancel(member: Member, number: string, meta: RequestMeta): Promise<OwnShipment> {
@@ -271,6 +272,7 @@ const log = (
   member: Member,
   action: "own_shipment.created" | "own_shipment.edited" | "own_shipment.cancelled",
   { number, recipientName }: ShipmentRow,
+  details: Pick<AuditEvent, "before" | "after"> = {},
 ) =>
   writeAudit(tx, meta, {
     actor: null,
@@ -279,4 +281,5 @@ const log = (
     branchId: member.branchId,
     action,
     entity: { id: number, label: recipientName ?? number },
+    ...details,
   });

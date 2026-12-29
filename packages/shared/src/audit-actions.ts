@@ -225,6 +225,8 @@ export const AUDIT_ACTIONS = {
   "customer.removed": "حذف زبوناً من سجله",
   "customer.settings_changed": "غيّر حدود بطاقة الزبون",
   "customer.merchant_card": "غيّر بطاقة الزبون لتاجر",
+  "shipment.edited": "عدّل بيانات شحنة",
+  "shipment.changed": "غيّر شحنة بطلب صاحبها",
   "shipment.phone_revealed": "كشف رقم الزبون",
   "shipment.uploaded": "رفع ملف شحنات عن تاجر",
   "shipment.substitute_code": "أصدر رمز تسليم بديلاً",
@@ -335,7 +337,7 @@ export const AUDIT_GROUP_LABELS = {
   agreement: "الأسعار المتفق عليها",
   price: "الأسعار",
   area: "المناطق",
-  shipment: "أرقام الزبائن",
+  shipment: "الشحنات",
   own_shipment: "شحنات أدخلها التجار",
   own_goods: "بضاعة التجار المحفوظة",
   opening: "نقل الفروع",
@@ -344,6 +346,22 @@ export const AUDIT_GROUP_LABELS = {
   pickup_check: "الموافقة عند الاستلام",
   customer: "البحث عن الزبائن",
   export: "تنزيل الملفات",
+  case: "القضايا",
+  ticket: "تذاكر الدعم",
+  urgent_words: "الكلمات العاجلة",
+  charge: "الخصم على الموظفين",
+  compensation: "التعويضات",
+  goods: "بضاعة الشركة",
+  advance: "سلف التجار",
+  early_pay: "الدفع عند التسليم",
+  activation: "طلبات فتح الحسابات",
+  partner: "الشركاء",
+  webhook: "الإشعارات إلى أنظمة التجار",
+  intake: "شحنات تصل من أنظمة التجار",
+  search: "الأبحاث المحفوظة",
 } as const;
-type AuditGroup = keyof typeof AUDIT_GROUP_LABELS;
+export type AuditGroup = keyof typeof AUDIT_GROUP_LABELS;
+/** أفعال هذا النوع، بترتيبها */
+export const actionsOf = (group: AuditGroup): AuditAction[] =>
+  AUDIT_ACTION_CODES.filter((action) => action.startsWith(`${group}.`));
 export const AUDIT_GROUPS = Object.keys(AUDIT_GROUP_LABELS) as [AuditGroup, ...AuditGroup[]];

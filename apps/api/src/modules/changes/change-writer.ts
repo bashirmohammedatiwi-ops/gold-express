@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipmentChanges, shipments } from "../../db/schema/index.ts";
 import { signerOf } from "../../lib/actor.ts";
+import { NO_REQUEST, writeAudit } from "../../lib/audit.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
@@ -89,12 +90,18 @@ export class ChangeWriter {
     );
     const field = FIELDS[kind] as keyof ShipmentRow & keyof ShipmentPatch;
     const happening = { type: "change", at: new Date(), note } as const;
-    await recordEvent(tx, after, {
-      ...happening,
-      ...signedBy(author, row),
-      details: forTimeline({ before: { [field]: row[field] }, after: { [field]: patch[field] } }),
+    const details = forTimeline({
+      ...{ before: { [field]: row[field] }, after: { [field]: patch[field] } },
     });
+    await recordEvent(tx, after, { ...happening, ...signedBy(author, row), details });
     const actor = "actor" in author ? author.actor : null;
+    // ما غيّره التاجر من بوابته يُكتب هناك باسم موظفه
+    if (actor) {
+      await writeAudit(tx, NO_REQUEST, {
+        ...{ actor, action: "shipment.changed", entity: { id: row.number, label: row.number } },
+        ...{ branchId: actor.branchId ?? row.currentBranchId ?? row.originBranchId, ...details },
+      });
+    }
     await this.#events.shipment(tx, { ...happening, actor, before: row, after });
     return after;
   }

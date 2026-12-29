@@ -4,8 +4,8 @@ import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { branches, photos, shipments } from "../../db/schema/index.ts";
-import type { Actor } from "../../lib/actor.ts";
-import { changes } from "../../lib/audit.ts";
+import type { Actor, RequestMeta } from "../../lib/actor.ts";
+import { changes, writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { branchesInScope, merchantsInScope } from "../../lib/scope.ts";
@@ -159,7 +159,12 @@ export class ShipmentWriter {
     return row;
   }
 
-  update(actor: Actor, number: string, input: z.output<typeof shipmentUpdateBody>) {
+  update(
+    actor: Actor,
+    number: string,
+    input: z.output<typeof shipmentUpdateBody>,
+    meta: RequestMeta,
+  ) {
     return this.#db.asActor(actor, async (tx) => {
       const row = await lockShipment(tx, actor, number);
       const mode = editable(await operatorOf(tx, actor), row);
@@ -199,14 +204,15 @@ export class ShipmentWriter {
         await tx.update(shipments).set(patch).where(eq(shipments.id, row.id)).returning(),
       );
       const at = new Date();
+      const details = forTimeline(diff);
+      const branchId = actor.branchId ?? row.currentBranchId;
       await recordEvent(tx, after, {
-        at,
-        type: "edit",
-        actorId: actor.id,
-        actorName: actor.fullName,
-        branchId: actor.branchId ?? row.currentBranchId,
-        note: areaChange?.reason,
-        details: forTimeline(diff),
+        ...{ at, type: "edit", branchId, details, note: areaChange?.reason },
+        ...{ actorId: actor.id, actorName: actor.fullName },
+      });
+      await writeAudit(tx, meta, {
+        ...{ actor, action: "shipment.edited", entity: { id: number, label: number } },
+        ...{ branchId: branchId ?? row.originBranchId, ...details },
       });
       await this.#events.shipment(tx, { type: "edit", at, actor, before: row, after });
       return viewShipment(tx, actor, number);
