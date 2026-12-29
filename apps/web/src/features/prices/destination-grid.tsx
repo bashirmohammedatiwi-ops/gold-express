@@ -16,7 +16,8 @@ export function DestinationGrid({ cell }: { cell: (to: Destination, label: strin
   return (
     <Table head={["المحافظة", zoneLabel(true), zoneLabel(false)]}>
       {GOVERNORATE_LIST.map(([governorate, name]) => (
-        <tr key={governorate}>
+        // المحافظة وسعراها في سطر واحد على الهاتف، فلا سطر ثانٍ تحتها
+        <tr key={governorate} className="max-md:py-1! max-md:after:hidden">
           <th scope="row" className="px-4 text-start font-semibold max-md:min-w-20!">
             {name}
           </th>

@@ -74,7 +74,7 @@ export default function AreasPage() {
           )
         }
       >
-        المناطق ومن يوصل إليها
+        {query.data ? `المناطق: ${formatNumber(areas.length)}` : "المناطق"}
       </PanelTitle>
       <div className="flex flex-wrap gap-2.5 border-b border-line p-4">
         <SearchInput
@@ -129,7 +129,7 @@ export default function AreasPage() {
       )}
       {areas.length > 0 && (
         <>
-          <Table head={["المنطقة", "المحافظة", "الموقع", "الفرع الموصّل", "الحالة", ""]}>
+          <Table head={["المنطقة", "المحافظة", "الموقع", "الفرع الموصّل", ""]}>
             {areas.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((area) => (
               <tr key={area.id}>
                 <td className="font-semibold">
@@ -144,16 +144,12 @@ export default function AreasPage() {
                       />
                     )}
                     {area.name}
+                    {!area.isActive && <Badge tone="bad">متوقفة</Badge>}
                   </span>
                 </td>
                 <td>{GOVERNORATES[area.governorate]}</td>
                 <td>{zoneLabel(area.isCenter)}</td>
                 <td>{area.branchName}</td>
-                <td>
-                  <Badge tone={area.isActive ? "good" : "bad"}>
-                    {area.isActive ? "نوصل لها" : "متوقفة"}
-                  </Badge>
-                </td>
                 <td className="text-end">
                   {canWrite && (
                     <Button

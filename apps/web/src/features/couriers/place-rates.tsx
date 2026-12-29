@@ -46,15 +46,16 @@ export function PlaceRates({
     onChange(drafts.map((draft) => (draft.key === key ? { ...draft, ...next } : draft)));
   const [, error] = Object.entries(errors).find(([field]) => /rates/i.test(field)) ?? [];
   return (
-    <fieldset className="grid gap-3">
+    <fieldset className="@container grid gap-3">
       <legend className="font-semibold">{title}</legend>
       <p className="text-xs text-muted">{hint}</p>
       {drafts.map(({ key, governorate, zone, fee }, index) => (
         <div
           key={key}
-          className="grid grid-cols-[1fr_auto] items-end gap-3 rounded-control bg-sand p-3 sm:grid-cols-[1fr_1fr_7rem_auto]"
+          // بعرض البطاقة التي هو فيها لا بعرض الشاشة، ففي إحداهما بطاقة ضيقة على شاشة واسعة
+          className="grid grid-cols-[1fr_auto] items-end gap-3 rounded-control bg-sand p-3 @lg:grid-cols-[1fr_1fr_7rem_auto]"
         >
-          <div className="max-sm:col-span-2">
+          <div className="@max-lg:col-span-2">
             <SelectField
               label="المحافظة"
               value={governorate}
@@ -66,7 +67,7 @@ export function PlaceRates({
               <LabelOptions labels={GOVERNORATES} />
             </SelectField>
           </div>
-          <div className="max-sm:col-span-2">
+          <div className="@max-lg:col-span-2">
             <SelectField
               label="أي جزء منها"
               value={zone}
