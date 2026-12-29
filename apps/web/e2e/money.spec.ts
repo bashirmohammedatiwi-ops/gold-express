@@ -206,7 +206,7 @@ test("جرد خطأ: صاحبه يتراجع في ثوانيه، وبعدها ي
   await dialog.getByLabel("ما الخطأ فيه؟").fill("نسي رزمة في الدرج");
   await shotAll(manager, "box-undo-reason");
   await dialog.getByRole("button", { name: "ألغِ الجرد" }).click();
-  await expect(manager.getByText(/نسي رزمة في الدرج/)).toBeVisible();
+  await expect(manager.getByText(/^ألغاه.*نسي رزمة في الدرج/)).toBeVisible();
   await expect(manager.getByText("ملغى", { exact: true })).toHaveCount(2);
   await shotAll(manager, "box-undone");
 });

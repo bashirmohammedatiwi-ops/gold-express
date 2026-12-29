@@ -1,6 +1,6 @@
 /** تقارير المال: من المجموع إلى الورقة، والطرفان يتساويان على الشاشة كما في الدفتر */
 import { expect, type Page, test } from "@playwright/test";
-import { ADMIN, CASHIER, MANAGER, shotAll } from "./helpers.ts";
+import { ADMIN, CASHIER, MANAGER, shotAll, showAllDecisions } from "./helpers.ts";
 
 const numberIn = async (page: Page, label: string): Promise<number> => {
   const text = await page.locator("li, p").filter({ hasText: label }).first().innerText();
@@ -89,7 +89,7 @@ test.describe("مدير الفرع", () => {
     await expect(now.getByRole("listitem").filter({ visible: true })).toHaveCount(3);
     await expect(page.getByRole("heading", { name: "المحطات" })).toBeHidden();
     await shotAll(page, "branch-home");
-    await now.getByText(/^ينتظر أيضاً/).click();
+    await showAllDecisions(page);
     await page.getByText("المندوبون والمحطات").click();
     await expect(page.getByRole("heading", { name: "المحطات" })).toBeVisible();
     await shotAll(page, "branch-home-open");

@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, enterPassword, MANAGER, openSection, SUPPORT_PHONE, shot } from "./helpers.ts";
+import {
+  ADMIN,
+  enterPassword,
+  MANAGER,
+  openSection,
+  SUPPORT_PHONE,
+  shot,
+  showAllDecisions,
+} from "./helpers.ts";
 
 test("الدعم يوقف موظف تاجر بطلب صاحبه، ولا يوقف صاحب الحساب", async ({ page }) => {
   await enterPassword(page, SUPPORT_PHONE);
@@ -24,6 +32,7 @@ test("المدير يعرف أن نظام تاجر توقف، والدعم يو�
   const context = await browser.newContext({ storageState: MANAGER.session });
   const manager = await context.newPage();
   await manager.goto("/");
+  await showAllDecisions(manager);
   await expect(manager.getByText(/أنظمة تجار توقف ربطها معنا/)).toBeVisible();
   await manager.getByRole("link", { name: "اتصل بالتاجر" }).click();
   await expect(manager.getByText("توقف لاستعمال غريب")).toBeVisible();

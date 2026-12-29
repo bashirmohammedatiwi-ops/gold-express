@@ -20,12 +20,7 @@ export function UndoCount({ check }: { check: BoxCheck }) {
   if (left <= 0 && !undo.isPending && !undo.error) return null;
   return (
     <>
-      <Button
-        size="main"
-        variant="secondary"
-        busy={undo.isPending}
-        onClick={() => undo.mutate(undefined)}
-      >
+      <Button variant="secondary" busy={undo.isPending} onClick={() => undo.mutate(undefined)}>
         تراجع
         {/* يقرأ القارئ الاسم وحده، ولا يعيده كل ثانية */}
         <span aria-hidden className="tabular-nums">

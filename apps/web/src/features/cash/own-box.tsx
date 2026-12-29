@@ -53,7 +53,6 @@ export function OwnBox({ open, last }: { open: BoxCheck | undefined; last: BoxCh
               سلّمه لزميل
             </Button>
           )}
-          {!open && last?.undo === "now" && <UndoCount key={last.id} check={last} />}
         </>
       }
     >
@@ -87,7 +86,10 @@ const Said = ({ title, children }: { title: string; children: ReactNode }) => (
 function Result({ check }: { check: BoxCheck }) {
   return (
     <>
-      <b className="text-lg">آخر جرد، {formatMoment(check.checkedAt)}</b>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <b className="text-lg">آخر جرد، {formatMoment(check.checkedAt)}</b>
+        {check.undo === "now" && <UndoCount key={check.id} check={check} />}
+      </div>
       <CountLines counts={check.counts} />
       <Lines items={[["في الدفتر وقتها", formatNumber(check.expected)]]} />
       <Difference

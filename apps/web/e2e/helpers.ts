@@ -42,6 +42,9 @@ export async function shotAll(page: Page, name: string) {
   }
 }
 
+/** رئيسية الفرع تعرض ثلاثة أمور، وما بعدها خلف سطر */
+export const showAllDecisions = (page: Page) => page.getByText(/^ينتظر أيضاً/).click();
+
 /** هاتف مندوب دخل تطبيقه، بلا شاشته */
 export async function phoneOf(
   playwright: PlaywrightWorkerArgs["playwright"],
