@@ -53,7 +53,7 @@
     continue
   }
   table(
-    columns: sheet.widths.map(width => width * 1fr),
+    columns: sheet.widths.map(width => if width == none { auto } else { width * 1fr }),
     align: start,
     stroke: (rest: none, bottom: 0.4pt + line),
     inset: (x: 4pt, y: 4.5pt),

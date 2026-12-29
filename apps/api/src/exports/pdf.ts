@@ -5,6 +5,8 @@ import { compileTypst } from "./typst.ts";
 
 /** أكثر من هذا لا تتسع له الورقة الطولية */
 const PORTRAIT_COLUMNS = 5;
+/** مجموع عروض الأعمدة الذي يضيق بعده عمود الهاتف عن رقمه، في الطولية ثم العرضية */
+const ROOM = [120, 175] as const;
 
 /** «27 كانون الأول 11:09 ص». السنة تُكتب إذا لم تكن سنة الورقة، وهي في رأسها */
 const thisYear = new Intl.DateTimeFormat(LOCALE, {
@@ -43,11 +45,21 @@ function printed({ title, columns, rows, totals, isFacts }: Sheet) {
       });
     return { title, facts: known, head: [] };
   }
-  const shown = columns.flatMap((column, i) => (column.excelOnly ? [] : [{ ...column, i }]));
+  // عمود فارغ في كل السطور يأخذ من عرض غيره ولا يقول شيئاً
+  const isEmpty = (i: number) => rows.length > 0 && rows.every((row) => (row[i] ?? "") === "");
+  const shown = columns.flatMap((column, i) =>
+    column.excelOnly || isEmpty(i) ? [] : [{ ...column, i }],
+  );
+  const isTight =
+    shown.reduce((sum, { width }) => sum + width, 0) >
+    ROOM[shown.length > PORTRAIT_COLUMNS ? 1 : 0];
   const line = (row: Cell[]) => shown.map(({ i, kind }) => textOf(row[i] ?? null, kind));
   return {
     title,
-    widths: shown.map(({ width }) => width),
+    // الهاتف والمبلغ لا يُقسمان إلى سطرين، فإذا ضاقت الورقة أخذا عرضهما قبل الكلام
+    widths: shown.map(({ width, kind }) =>
+      isTight && (kind === "code" || kind === "number") ? null : width,
+    ),
     facts: null,
     ltr: shown.map(({ kind }) => kind === "code" || kind === "number"),
     head: shown.map(({ label }) => label),
