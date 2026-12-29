@@ -7,6 +7,8 @@ const config: NextConfig = {
   transpilePackages: ["@dahab/shared"],
   poweredByHeader: false,
   devIndicators: false,
+  // وإلا كتب `pnpm dev` ملف AGENTS.md في المستودع من نفسه
+  agentRules: false,
   // الواجهة والسيرفر على عنوان واحد، فتبقى جلسة الدخول محصورة به
   rewrites: async () =>
     apiUrl

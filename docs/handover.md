@@ -1,6 +1,6 @@
 # تسليم النظام لفريق جديد · Handover
 
-لمن يستلم النظام ولم يره من قبل. اقرأ هذه الصفحة أولاً، ثم اتبعها سطراً سطراً: بعد ساعة يعمل النظام على جهازك وتعرف أين كل شيء. كل ما فيها جُرّب على قاعدة فارغة يوم 2026-12-29.
+لمن يستلم النظام ولم يره من قبل. اقرأ هذه الصفحة أولاً، ثم اتبعها سطراً سطراً: بعد ساعة يعمل النظام على جهازك وتعرف أين كل شيء. ما في القسم الثاني نُفّذ يوم 2026-12-29 على نسخة جديدة وقاعدة فارغة: شركة من لا شيء، بفرعها الأول وسعره وتاجره وشحنته، ثم فُتحت شاشاتها الثمانون. والقاعدة كانت PostgreSQL 18 مثبتاً على الجهاز، لا من Docker.
 
 _In English: this page takes a new team from an empty machine to a running system, then to its first change, release and restore. Names in the code, the database and commit messages are English. Comments, documents and screens are Arabic, because the people who use and own the system read Arabic._
 
@@ -30,7 +30,7 @@ git clone <عنوان المستودع> dahab && cd dahab
 pnpm install
 docker compose up -d                      # PostgreSQL 18
 cp apps/api/.env.example apps/api/.env
-sed -i "s|^SECRETS_KEY=.*|SECRETS_KEY=$(openssl rand -base64 32)|" apps/api/.env
+echo "SECRETS_KEY=$(openssl rand -base64 32)" >> apps/api/.env    # آخر سطر يغلب الفارغ فوقه
 pnpm db:migrate
 pnpm db:seed                              # بيانات وهمية: 18 فرعاً و6000 شحنة، نحو دقيقة
 pnpm dev                                  # http://localhost:3000
