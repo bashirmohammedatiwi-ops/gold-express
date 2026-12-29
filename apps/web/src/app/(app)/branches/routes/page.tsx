@@ -1,6 +1,6 @@
 "use client";
 
-import { type BranchRoute, CARRIED_BY, can, daysSaid } from "@dahab/shared";
+import { type BranchRoute, CARRIED_BY, can, daysSaid, formatClock } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
@@ -26,7 +26,6 @@ export default function BranchRoutesPage() {
   return (
     <Page
       title="مسارات الفروع"
-      description="من يحمل الشحنات بين كل فرعين، وكم يكلّف ذلك الشركة، ومتى يخرج"
       download={{
         name: "branch-routes",
         filters: { branchId: filters.branchId, carriedBy: filters.carriedBy },
@@ -135,9 +134,7 @@ function RouteRow({ route, onEdit }: { route: BranchRoute; onEdit?: () => void }
       <td className="min-w-32">
         {daysSaid(route.days)}
         {route.leavesAt && (
-          <span className="block text-xs text-muted">
-            الساعة <bdi dir="ltr">{route.leavesAt}</bdi>
-          </span>
+          <span className="block text-xs text-muted">الساعة {formatClock(route.leavesAt)}</span>
         )}
       </td>
       <td className="whitespace-nowrap tabular-nums">

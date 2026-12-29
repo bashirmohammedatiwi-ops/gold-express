@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { formatDate, isoDate, namedDay } from "@/lib/format";
+import { dayText } from "@/lib/format";
 
 const CONTROL =
   "h-11 w-full rounded-field border-[1.5px] bg-panel px-3 text-ink placeholder:text-muted disabled:bg-sand over-blue:border-white/30 over-blue:bg-brand-deep over-blue:text-white over-blue:scheme-dark";
@@ -185,16 +185,12 @@ function DayInput({
         aria-hidden
         className="pointer-events-none absolute inset-0.5 flex items-center justify-between rounded-control bg-panel px-3 peer-focus:hidden over-blue:bg-brand-deep"
       >
-        {day ? dayWithYear(day) : <span className="text-muted">{placeholder}</span>}
+        {day ? dayText(day) : <span className="text-muted">{placeholder}</span>}
         <CalendarDays className="size-4.5" />
       </span>
     </span>
   );
 }
-/** السنة تُذكر إذا لم تكن هذه السنة */
-const dayWithYear = (day: string): string =>
-  day.slice(0, 4) === isoDate().slice(0, 4) ? namedDay(day) : formatDate(day);
-
 export function DateField({
   label,
   hint,

@@ -34,7 +34,7 @@ test.describe("الإدارة", () => {
     await page.getByLabel("الأيام").selectOption("أيام أختارها");
     await page.getByLabel("من يوم").fill("2026-12-01");
     await expect(page).toHaveURL(/from=2026-12-01/);
-    await expect(page.getByText(/من 1 كانون الأول 2026/)).toBeVisible();
+    await expect(page.getByText(/من 1 إلى \d+ كانون الأول 2026/)).toBeVisible();
     await page.getByLabel("المكان").selectOption({ label: "فرع النجف" });
     await expect(page).toHaveURL(/branchId=7/);
     await expect(page.getByRole("row")).toHaveCount(2);

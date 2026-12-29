@@ -3,7 +3,7 @@
  * القيم نفسها وحدودها في work-rules.ts.
  */
 import { type Counted, counted } from "./counting.ts";
-import { formatNumber } from "./format.ts";
+import { formatClock, formatNumber } from "./format.ts";
 import { ruleChoices, WORK_RULES, type WorkRule } from "./work-rules.ts";
 
 type Reading = "money" | "percent" | "clock" | Counted;
@@ -396,7 +396,7 @@ export function ruleValue(code: WorkRule, value: number): string {
   if (as === undefined) return formatNumber(value);
   if (as === "money") return `${formatNumber(value)} د.ع`;
   if (as === "percent") return `${value}%`;
-  if (as === "clock") return `${value}:00`;
+  if (as === "clock") return formatClock(value);
   return counted(value, as, "object");
 }
 

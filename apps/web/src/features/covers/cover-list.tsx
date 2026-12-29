@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
 import { Badge, Button, Table, type Tone, textLink } from "@/components/ui";
-import { formatMoment, namedDay } from "@/lib/format";
+import { dayText, formatMoment } from "@/lib/format";
 
 const TONES: Record<Cover["state"], Tone> = { live: "good", coming: "warn", past: "neutral" };
 
@@ -28,13 +28,13 @@ export function CoverTable({ covers, isOwn = false }: { covers: Cover[]; isOwn?:
               </td>
             )}
             <td>
-              <span className="block font-semibold">{cover.branchName}</span>
-              <span className="text-xs text-muted">{cover.roleLabel}</span>
+              <span className="font-semibold">{cover.branchName}</span>
+              <span className="block text-xs text-muted">{cover.roleLabel}</span>
             </td>
             <td className="whitespace-nowrap">
               {cover.startsOn === cover.endsOn
-                ? namedDay(cover.startsOn)
-                : `${namedDay(cover.startsOn)} حتى ${namedDay(cover.endsOn)}`}
+                ? dayText(cover.startsOn)
+                : `${dayText(cover.startsOn)} حتى ${dayText(cover.endsOn)}`}
             </td>
             <td>
               {cover.reason}

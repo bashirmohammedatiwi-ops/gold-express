@@ -1,5 +1,5 @@
 import { type RuleChange, ruleSentence, ruleValue, type WorkRule } from "@dahab/shared";
-import { formatDateTime } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
 
 /** الرقم في مكانه من الجملة، بلون ما يُضغط لمن يغيّره */
 export function Sentence({
@@ -33,5 +33,5 @@ export function Sentence({
 export function changeLine({ by, at, before, forCompany }: RuleChange): string {
   const where = forCompany ? "للشركة كلها" : "لهذا الفرع";
   const was = before ?? (forCompany ? "الرقم الأصلي" : "رقم الشركة");
-  return `آخر تغيير ${where}: ${by ?? "النظام"}، ${formatDateTime(at)}. كان ${was}`;
+  return `آخر تغيير ${where}: ${by ?? "النظام"}، ${formatMoment(at)}. كان ${was}`;
 }

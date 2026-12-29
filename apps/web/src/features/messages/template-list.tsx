@@ -3,6 +3,7 @@
 import {
   can,
   fillText,
+  formatClock,
   MESSAGE_FIELDS,
   type MessagesState,
   type MessageTemplate,
@@ -116,7 +117,7 @@ function Estimate({ templates, state }: { templates: MessageTemplate[]; state: M
             ["رسائل آخر 30 يوماً لو كانت تعمل", formatNumber(messages)],
             ["أجزاؤها، وهي ما تحسبه شركة الرسائل", formatNumber(parts)],
             ["الكلفة في الشهر", costText(parts, state.price) ?? "الثمن لم يُكتب بعد"],
-            ["ساعات الإرسال", `من ${formatNumber(state.from)} إلى ${formatNumber(state.until)}`],
+            ["ساعات الإرسال", `من ${formatClock(state.from)} إلى ${formatClock(state.until)}`],
           ]}
         />
         {uncounted.length > 0 && (

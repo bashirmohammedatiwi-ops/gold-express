@@ -18,7 +18,7 @@ export function useReport<Own extends string = never>(...own: Own[]) {
       regionId: chosen.branchId ? "" : chosen.regionId || String(me.regionId ?? ""),
       branchId: chosen.branchId || String(me.branchId ?? ""),
     },
-    /** «من 1 كانون الثاني 2026 إلى 7 كانون الثاني 2026» */
+    /** «من 1 إلى 7 كانون الثاني 2026» */
     period: periodSaid(from, to),
   };
 }
