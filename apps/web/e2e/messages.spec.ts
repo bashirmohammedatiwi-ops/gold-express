@@ -75,12 +75,19 @@ test("إعلان يكتبه موظف، ويرى كم يصل، ولا يخرج ح
 /** ساعات الإرسال كل اليوم، فلا يتوقف الاختبار على ساعة تشغيله. وثمن يظهر به التقدير */
 async function openHours(page: Page) {
   await page.goto("/settings/work-rules");
-  await page.getByLabel("لا نرسل رسالة قبل").fill("0");
-  await page.getByLabel("ولا بعد", { exact: true }).fill("24");
-  await page.getByLabel("ثمن جزء الرسالة عند شركة الرسائل").fill("40");
+  for (const [says, value] of [
+    [/أول رسالة هاتف في اليوم/, "0"],
+    [/وآخر رسالة الساعة/, "24"],
+    [/ثمن جزء الرسالة/, "40"],
+  ] as const) {
+    const row = page.getByRole("button", { name: says });
+    await row.click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("الرقم الجديد").fill(value);
+    await dialog.getByRole("button", { name: "احفظ" }).click();
+    await expect(row).toContainText("حُفظ، ويسري من الآن.");
+  }
   await shotAll(page, "messages-hours");
-  await page.getByRole("button", { name: "حفظ الأرقام" }).click();
-  await expect(page.getByText("حُفظت، وتسري من الآن.")).toBeVisible();
 }
 
 test("رسائل الهاتف: مطفأة، ثم تعمل، ويوقفها الزبون من صفحته", async ({
