@@ -38,6 +38,7 @@ export const SCAN_REFUSALS = {
   is_it_this: "هذا رقم وصل، وليس ملصقنا. هل هذه هي التي أمامك؟",
   already_scanned: "مُسحت قبل قليل",
   not_on_trip: "ليست من شحنات هذه الرحلة",
+  other_trip: "في رحلة أخرى. هل تستلمها الآن؟",
   other_courier: "بعهدة مندوب آخر",
   other_merchant: "لتاجر آخر",
   must_return: "تعود إلى المخزن، ولا تبقى مع المندوب",
@@ -62,7 +63,10 @@ export const SCAN_REFUSALS = {
 
 /** سؤال لمن يمسح، وليس رفضاً */
 export const isQuestion = (reason: string | null): boolean =>
-  reason === "choose_parcel" || reason === "is_it_this";
+  reason === "choose_parcel" || reason === "is_it_this" || reason === "other_trip";
+/** رفض يُحسب على العمل. السؤال، وما مُسح مرتين، ليسا خطأ في الشحنة ولا في من مسحها */
+export const isFailedScan = (reason: string | null): boolean =>
+  reason !== null && reason !== "already_scanned" && !isQuestion(reason);
 
 export const scanSessionBody = z.object({
   kind: z.enum(SCAN_KINDS),
@@ -78,6 +82,8 @@ export const scanBody = z.object({
   code: text(120),
   /** سبب كتابة الرقم باليد بدل مسحه */
   typedReason: optionalText(200).optional(),
+  /** سُئل: هي في هذه الرحلة الأخرى، هل تستلمها؟ وقال نعم */
+  otherTripId: id.optional(),
 });
 
 /** أين توضع الشحنة بعد المسح */
@@ -122,11 +128,21 @@ export const scanSessionSchema = z.object({
   scans: z.array(scanSchema),
 });
 export type ScanSession = z.infer<typeof scanSessionSchema>;
+/** وصلت في رحلة أخرى إلى الفرع نفسه، ويُسأل عنها قبل استلامها */
+export const otherTripSchema = z.object({
+  id,
+  fromBranchName: z.string(),
+  driverName: z.string(),
+});
+export type OtherTrip = z.infer<typeof otherTripSchema>;
+
 export const scanResultSchema = z.object({
   scan: scanSchema,
   counters: scanCountersSchema,
   /** يختار الموظف إحداها، وتُمسح برمزها */
   choices: z.array(parcelChoiceSchema).optional(),
+  /** يُعاد مسحها ومعها otherTripId إذا قبل استلامها منها */
+  otherTrip: otherTripSchema.optional(),
 });
 export type ScanResult = z.infer<typeof scanResultSchema>;
 

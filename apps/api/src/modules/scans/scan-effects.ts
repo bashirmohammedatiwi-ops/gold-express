@@ -13,6 +13,7 @@ import { addReturn } from "../handovers/handover-file.ts";
 import type { OperationInput } from "../shipments/operation-effects.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
+import { notOnAnyTrip, type Received, receivedFrom } from "./arrival.ts";
 import { findParcel, refuse } from "./find-parcel.ts";
 import type { SessionRow } from "./session.ts";
 
@@ -33,6 +34,8 @@ export interface Scanning {
   session: SessionRow;
   operations: OperationsService;
   days: CourierDaysService;
+  /** رحلة أخرى وافق من يمسح أن يستلم منها */
+  otherTripId: number | undefined;
 }
 
 export async function effectOf(
@@ -46,16 +49,18 @@ export async function effectOf(
   // الكيس قبل ما فيه، كما عند تحميله، فلا ينتظر أحدهما الآخر
   if (session.kind === "unbag") await assertBagOpen(tx, session);
   const row = await findParcel(tx, actor, code);
+  // رحلتها تُقرأ قبل وصولها، فبعده تخرج منها
+  const received = session.kind === "arrive" ? await arriving(scanning, row) : { count: 1 };
   const after = await shipmentEffect(scanning, row);
   return {
     code: row.number,
     shipmentId: row.id,
     bagId: null,
-    count: 1,
+    count: received.count,
     message:
       after.status === "lost"
         ? "وُجدت بعد تعويض تاجرها. ضعها جانباً، والمدير يسأله"
-        : (after.recipientName ?? after.merchantName),
+        : (received.message ?? after.recipientName ?? after.merchantName),
     place: after.status === "at_warehouse" ? await placeOf(tx, after) : null,
   };
 }
@@ -70,6 +75,15 @@ export async function wasScanned(tx: Tx, session: SessionRow, shipmentId: number
     )
     .limit(1);
   return scan !== undefined;
+}
+
+async function arriving(
+  { tx, session, otherTripId }: Scanning,
+  row: ShipmentRow,
+): Promise<Received> {
+  if (row.tripId !== null) return receivedFrom(tx, session, row.tripId, otherTripId);
+  if (await wasScanned(tx, session, row.id)) throw refuse("already_scanned");
+  throw await notOnAnyTrip(tx, session, row);
 }
 
 async function shipmentEffect(scanning: Scanning, row: ShipmentRow): Promise<ShipmentRow> {
@@ -107,8 +121,6 @@ async function shipmentEffect(scanning: Scanning, row: ShipmentRow): Promise<Shi
       await again(row.tripId === session.tripId);
       return apply({ operation: "load_transfer", tripId: session.tripId ?? undefined });
     case "arrive":
-      await again(row.tripId === null);
-      if (row.tripId !== session.tripId) throw refuse("not_on_trip");
       return apply({ operation: "arrive" });
     case "bag":
       return putInBag(scanning, row);
@@ -202,7 +214,8 @@ async function bagEffect(scanning: Scanning, bag: BagRow): Promise<Accepted> {
     return { ...accepted, count, message: `كيس فيه ${counted(count, "shipment")}` };
   }
   if (session.kind !== "arrive") throw refuse("unknown_code", "امسح الشحنات، لا الكيس");
-  if (bag.tripId !== session.tripId) throw refuse("not_on_trip");
+  if (bag.tripId === null) throw refuse("not_on_trip");
+  await receivedFrom(tx, session, bag.tripId, scanning.otherTripId);
   if (bag.status === "opened") throw refuse("already_scanned");
   await tx.update(bags).set({ status: "opened" }).where(eq(bags.id, bag.id));
   // لا يُحسب واصلاً إلا ما مُسح من داخله
