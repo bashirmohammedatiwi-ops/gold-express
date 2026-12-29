@@ -59,8 +59,7 @@ export default function BranchRoutesPage() {
           <>
             <Table
               head={[
-                "من",
-                "إلى",
+                "المسار",
                 "من يحملها",
                 ...(routes.some(({ costCenter }) => costCenter !== null)
                   ? ["المركز (د.ع)", "الأطراف (د.ع)", "ثابت الرحلة (د.ع)"]
@@ -110,9 +109,8 @@ function RouteRow({ route, onEdit }: { route: BranchRoute; onEdit?: () => void }
   const way = `من ${route.fromBranchName} إلى ${route.toBranchName}`;
   return (
     <tr>
-      <td className="font-semibold whitespace-nowrap">{route.fromBranchName}</td>
-      <td className="font-semibold whitespace-nowrap">
-        {route.toBranchName}
+      <td className="font-semibold">
+        {way}
         {!route.isActive && (
           <span className="ms-2">
             <Badge tone="bad">متوقف</Badge>
@@ -121,9 +119,6 @@ function RouteRow({ route, onEdit }: { route: BranchRoute; onEdit?: () => void }
       </td>
       <td>
         {route.haulerName ?? CARRIED_BY[route.carriedBy]}
-        {route.haulerName && (
-          <span className="block text-xs text-muted">{CARRIED_BY[route.carriedBy]}</span>
-        )}
         {route.driverName && (
           <span className="block text-xs text-muted">مع {route.driverName}</span>
         )}

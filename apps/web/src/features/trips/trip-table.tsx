@@ -1,4 +1,4 @@
-import { CARRIED_BY, type Trip } from "@dahab/shared";
+import type { Trip } from "@dahab/shared";
 import { Badge, OpenLink, Table } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { TripBadge } from "./trip-status";
@@ -29,9 +29,7 @@ export function TripTable({ trips }: { trips: Trip[] }) {
             {trip.driverName}
             {trip.vehicle && <span className="block text-xs text-muted">{trip.vehicle}</span>}
             {trip.haulerName && (
-              <span className="block text-xs text-muted">
-                {CARRIED_BY[trip.carriedBy]}: {trip.haulerName}
-              </span>
+              <span className="block text-xs text-muted">تحملها {trip.haulerName}</span>
             )}
           </td>
           <td>

@@ -1,6 +1,5 @@
 "use client";
 
-import { CARRIED_BY } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { use } from "react";
 import { Page } from "@/components/page";
@@ -35,8 +34,7 @@ export default function TripPage({ params }: { params: Promise<{ id: string }> }
         <>
           رحلة {trip.id} مع {trip.driverName}
           {trip.vehicle && `، ${trip.vehicle}`}
-          {trip.haulerName && `، تحملها ${CARRIED_BY[trip.carriedBy]} ${trip.haulerName}`}{" "}
-          <TripBadge trip={trip} />
+          {trip.haulerName && `، تحملها ${trip.haulerName}`} <TripBadge trip={trip} />
         </>
       }
       download={{ name: "trip", filters: { id } }}

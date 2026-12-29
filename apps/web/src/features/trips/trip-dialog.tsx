@@ -1,6 +1,6 @@
 "use client";
 
-import { CARRIED_BY, nextArrival } from "@dahab/shared";
+import { nextArrival } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -73,8 +73,7 @@ export function TripDialog({
         />
         {route && route.carriedBy !== "courier" && (
           <Notice tone="neutral">
-            تحملها {CARRIED_BY[route.carriedBy]} {route.haulerName}. اختر من يسلّمها لها، والشحنات
-            على ذمته حتى تصل.
+            تحملها {route.haulerName}. اختر من يسلّمها لها، والشحنات على ذمته حتى تصل.
           </Notice>
         )}
         <SelectField

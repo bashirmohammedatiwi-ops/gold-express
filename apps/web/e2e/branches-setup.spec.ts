@@ -1,5 +1,6 @@
 /** تأسيس فرع وما يتبعه: مناطقه بين المركز والأطراف، ومساراته، وأجور مندوبيه */
-import { expect, test } from "@playwright/test";
+import type { BranchRouteList } from "@dahab/shared";
+import { expect, type Page, test } from "@playwright/test";
 import { ADMIN, MANAGER, shotAll } from "./helpers.ts";
 
 test.describe("الإدارة العامة", () => {
@@ -42,14 +43,34 @@ test.describe("الإدارة العامة، أرقام الشركة", () => {
 test.describe("مسارات الفروع", () => {
   test.use({ storageState: ADMIN.session });
 
+  /** فرعان بلا مسار بينهما: التجربة تصل أكثر الفروع ببعضها */
+  async function apart(page: Page): Promise<[string, string]> {
+    const read = async <T>(path: string) => (await (await page.request.get(path)).json()) as T;
+    const branches = await read<{ name: string }[]>("/api/branches");
+    const ways = new Set<string>();
+    for (let at = 1, left = 1; left > 0; at += 1) {
+      const { items } = await read<BranchRouteList>(`/api/branch-routes?page=${at}`);
+      for (const { fromBranchName, toBranchName } of items) {
+        ways.add(`${fromBranchName}>${toBranchName}`);
+      }
+      left = items.length;
+    }
+    for (const { name: from } of branches) {
+      const to = branches.find(({ name }) => name !== from && !ways.has(`${from}>${name}`));
+      if (to) return [from, to.name];
+    }
+    throw new Error("every two branches have a route");
+  }
+
   test("مسار جديد ذهاباً ورجوعاً، ثم يُعدّل وحده", async ({ page }) => {
     await page.goto("/branches/routes");
     await expect(page.getByRole("row").nth(1)).toBeVisible();
     await shotAll(page, "branch-routes");
+    const [from, to] = await apart(page);
     await page.getByRole("button", { name: "مسار جديد" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("من فرع").selectOption({ label: "النجف" });
-    await dialog.getByLabel("إلى فرع").selectOption({ label: "أربيل" });
+    await dialog.getByLabel("من فرع").selectOption({ label: from });
+    await dialog.getByLabel("إلى فرع").selectOption({ label: to });
     await dialog.getByLabel("من يحملها؟").selectOption({ label: "حافلة" });
     await dialog.getByLabel("اسم الحافلة أو مكتبها").fill("حافلات الشمال");
     await dialog.getByLabel("شحنة المركز (د.ع)").fill("0");
@@ -62,15 +83,15 @@ test.describe("مسارات الفروع", () => {
     await shotAll(page, "branch-route-dialog");
     await dialog.getByRole("button", { name: "إضافة المسار" }).click();
     await expect(dialog).toBeHidden();
-    await page.goto("/branches/routes?carriedBy=bus");
-    await expect(page.getByRole("button", { name: "تعديل مسار من أربيل إلى النجف" })).toBeVisible();
-    await page.getByRole("button", { name: "تعديل مسار من النجف إلى أربيل" }).click();
+    await page.getByLabel("من يحملها").selectOption({ label: "حافلة" });
+    await page.getByLabel("الفرع", { exact: true }).selectOption({ label: from });
+    const mine = page.getByRole("row").filter({ hasText: "حافلات الشمال" });
+    await expect(mine).toHaveCount(2);
+    await page.getByRole("button", { name: `تعديل مسار من ${from} إلى ${to}` }).click();
     await dialog.getByLabel("مبلغ ثابت للرحلة (د.ع)").fill("30000");
     await dialog.getByRole("button", { name: "حفظ التعديل" }).click();
     await expect(dialog).toBeHidden();
-    await expect(
-      page.getByRole("row").filter({ hasText: "حافلات الشمال" }).filter({ hasText: "30,000" }),
-    ).toHaveCount(1);
+    await expect(mine.filter({ hasText: "30,000" })).toHaveCount(1);
   });
 
   test("كلفة النقل تفتح رحلاتها، وكلفة رحلة تُغيَّر بسبب", async ({ page }) => {
@@ -106,8 +127,10 @@ test.describe("مدير الفرع", () => {
     await page.goto("/trips");
     await page.getByRole("button", { name: "رحلة جديدة" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("إلى فرع").selectOption({ label: "أربيل" });
-    await expect(dialog.getByText(/تحملها حافلة حافلات الشمال/)).toBeVisible();
+    await dialog.getByLabel("إلى فرع").selectOption({ label: "فرع أربيل" });
+    // مسار النجف وأربيل في التجربة مع حافلة
+    await expect(dialog.getByText(/تحملها حافلات الرافدين/)).toBeVisible();
+    await expect(dialog.getByLabel("من يسلّمها")).not.toHaveValue("");
     await expect(dialog.getByLabel("متى تصل؟")).not.toHaveValue("");
     await shotAll(page, "trip-from-route");
   });
