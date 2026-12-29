@@ -10,6 +10,7 @@ import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Button, CheckLine, TextField } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
+import { permissionMatches } from "./permission-search";
 
 const editable = PERMISSIONS.filter((p) => p !== SYSTEM_PERMISSION);
 const views = {
@@ -20,15 +21,6 @@ const views = {
   changed: "التعديلات",
 };
 type View = keyof typeof views;
-
-function searchKey(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/[\u0640\u064B-\u065F\u0670]/g, "")
-    .replace(/[إأآٱ]/g, "ا")
-    .replace(/[ىی]/g, "ي")
-    .replace(/ة/g, "ه");
-}
 
 export function RolePermissions({
   original,
@@ -43,11 +35,7 @@ export function RolePermissions({
 }) {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<View>("all");
-  const words = searchKey(query).trim().split(/\s+/);
-  const matches = editable.filter((p) => {
-    const text = searchKey(PERMISSION_LABELS[p]);
-    return words.every((word) => text.includes(word) || p.includes(word));
-  });
+  const matches = editable.filter(permissionMatches(query));
   const changed = (p: Permission) => original && original.includes(p) !== chosen.includes(p);
   const groups = {
     all: matches,

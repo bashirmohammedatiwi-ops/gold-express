@@ -198,7 +198,7 @@ export class RolesService {
       grants: role.grants,
       requiresMfa: role.requiresMfa,
       holders: count,
-      grantable: canGrantRole(actor, role.key),
+      grantable: can(actor, "users.write") && canGrantRole(actor, role.key),
     }));
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import type { User, UserWithPassword } from "@dahab/shared";
+import { can, type User, type UserWithPassword } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
@@ -12,7 +12,7 @@ import {
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
-import { rolesQuery, useSave } from "@/lib/queries";
+import { rolesQuery, useMe, useSave } from "@/lib/queries";
 import { PlacementFields, placementOf } from "./placement-fields";
 
 export function UserDialog({
@@ -27,7 +27,8 @@ export function UserDialog({
   /** كلمة سر من أُضيف الآن */
   onIssued?: (issued: UserWithPassword) => void;
 }) {
-  const roleQuery = useQuery(rolesQuery);
+  const mayWrite = can(useMe(), "users.write") && (!user || user.manageable);
+  const roleQuery = useQuery({ ...rolesQuery, enabled: mayWrite });
   const roles = roleQuery.data;
   const create = useSave((body: object) =>
     api<UserWithPassword>("/users", { method: "POST", body }),
@@ -39,6 +40,12 @@ export function UserDialog({
   const raw = fieldErrors(save.error);
   // عند التعديل تصل أخطاء الدور والنطاق تحت placement
   const errorOf = (name: string) => raw[name] ?? raw[`placement.${name}`];
+  if (!mayWrite)
+    return (
+      <Dialog title="بيانات الموظف" onClose={onClose}>
+        <p>لا تملك صلاحية تعديل هذا الحساب.</p>
+      </Dialog>
+    );
   if (!roles?.some((role) => role.grantable)) {
     return (
       <Dialog title={user ? user.fullName : "موظف جديد"} onClose={onClose}>
@@ -54,20 +61,25 @@ export function UserDialog({
           const { fullName, phone, isActive, ...fields } = formObject(event);
           const placement = placementOf(fields);
           if (user) {
-            // تغيير بيانات صاحب إقليم متوقف أو إيقافه لا يعيد تعيينه فيه.
-            const keepStopped =
-              fields.stoppedRegion &&
-              user.scope === "region" &&
-              placement.scope === "region" &&
+            // لا يُخرج تصحيح الاسم وحده الموظف من أجهزته ولا يعيد كتابة موقعه القديم.
+            const unchanged =
               user.role === placement.role &&
-              user.regionId === placement.regionId &&
-              String(user.regionId) === fields.stoppedRegion &&
-              (user.isActive || isActive === "false");
+              user.scope === placement.scope &&
+              user.branchId === placement.branchId &&
+              user.stationId === placement.stationId &&
+              user.regionId === placement.regionId;
+            if (unchanged && phone === user.phone && isActive === String(user.isActive)) {
+              update.mutate({ fullName }, { onSuccess: onClose });
+              return;
+            }
+            // الإيقاف نفسه ينهي الجلسات ولا يحتاج إلى قراءة دليل الإقليم أو إعادة التعيين.
+            const keepLocation =
+              unchanged && (isActive === "false" || (fields.stoppedRegion && user.isActive));
             const body = {
               fullName,
               phone,
               isActive: isActive === "true",
-              ...(keepStopped ? {} : { placement }),
+              ...(!keepLocation && { placement }),
             };
             update.mutate(body, { onSuccess: onClose });
           } else {

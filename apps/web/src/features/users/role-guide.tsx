@@ -109,12 +109,6 @@ export function RoleGuide({
       {scope === "company" && (
         <Notice tone="warn">تنطبق صلاحيات هذا الموظف على جميع فروع الشركة.</Notice>
       )}
-      {user && (user.role !== role.key || user.scope !== scope) && (
-        <p className="text-muted">
-          قبل التعديل · {user.roleLabel} ·{" "}
-          {user.branchName ?? user.regionName ?? SCOPE_LABELS[user.scope]}
-        </p>
-      )}
       {changes && (
         <details>
           <summary className="cursor-pointer py-1 font-semibold text-link">

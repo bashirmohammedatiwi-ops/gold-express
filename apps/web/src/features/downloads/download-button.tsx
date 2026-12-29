@@ -96,6 +96,11 @@ function DownloadDialog({
       onClose={onClose}
     >
       <div className="grid gap-3">
+        {name === "users" && (
+          <p className="rounded-control bg-sand p-3 text-sm">
+            يتضمن الملف أرقام هواتف الموظفين كاملة. شاركه فقط مع المخوّلين بالاطلاع عليها.
+          </p>
+        )}
         {hasPhones && can(me, "exports.phones") && (
           <>
             <CheckLine checked={showsPhones} onChange={setShowsPhones}>

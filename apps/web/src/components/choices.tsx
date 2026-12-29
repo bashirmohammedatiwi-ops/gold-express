@@ -1,11 +1,11 @@
 "use client";
 
-import { GOVERNORATES, type Governorate } from "@dahab/shared";
+import { can, GOVERNORATES, type Governorate } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
-import { branchesQuery } from "@/lib/queries";
+import { branchesQuery, useMe } from "@/lib/queries";
 import { branchNamesQuery } from "@/lib/work-queries";
-import { FilterSelect, SelectField } from "./ui";
+import { Button, FilterSelect, SelectField } from "./ui";
 
 export const GOVERNORATE_LIST = Object.entries(GOVERNORATES) as [Governorate, string][];
 
@@ -102,7 +102,7 @@ export function DestinationField({
   );
 }
 
-/** لا يظهر لمن يرى فرعاً واحداً */
+/** يُزال فلتر الرابط حتى لمن لا يستطيع قراءة دليل الفروع أو يرى فرعاً واحداً. */
 export function BranchFilter({
   value,
   onChange,
@@ -117,11 +117,27 @@ export function BranchFilter({
   /** يختار الإدارة العامة وحدها أيضاً، وقيمتها OFFICE */
   hasOffice?: boolean;
 }) {
-  const branches = useQuery(branchesQuery).data ?? [];
-  if (branches.length < 2) return null;
+  const mayRead = can(useMe(), "branches.read");
+  const query = useQuery({ ...branchesQuery, enabled: mayRead });
+  // التعطيل يمنع الطلب ولا يمنع ظهور بيانات مخزنة سابقاً في الذاكرة.
+  const branches = mayRead && !query.isError ? (query.data ?? []) : [];
+  if (branches.length < 2) {
+    if (!value) return null;
+    return (
+      <Button variant="secondary" onClick={() => onChange("")}>
+        إزالة تصفية {label}
+      </Button>
+    );
+  }
+  const known = (hasOffice && value === OFFICE) || branches.some(({ id }) => String(id) === value);
   return (
     <FilterSelect label={label} value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="">{every}</option>
+      {value && !known && (
+        <option value={value} disabled>
+          خارج القائمة
+        </option>
+      )}
       {hasOffice && <option value={OFFICE}>الإدارة العامة</option>}
       <NamedOptions items={branches} />
     </FilterSelect>

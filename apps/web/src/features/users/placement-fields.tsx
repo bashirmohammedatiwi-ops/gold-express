@@ -1,13 +1,13 @@
 "use client";
 
 import { can, type Role, SCOPE_LABELS, SYSTEM_PERMISSION, type User } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { BranchField, ChooseOption, NamedOptions } from "@/components/choices";
+import { ChooseOption } from "@/components/choices";
 import { Notice, SelectField } from "@/components/ui";
 import { numberOrNull } from "@/lib/form";
-import { regionsQuery, stationsQuery, useMe } from "@/lib/queries";
+import { useMe } from "@/lib/queries";
 import { RoleFinder, RoleGuide } from "./role-guide";
+import { WorkLocation } from "./work-location";
 
 /** الدور، ثم أين يعمل. تظهر الخيارات التي يستطيع المستخدم منحها فقط، والسيرفر يعيد الفحص */
 export function PlacementFields({
@@ -79,7 +79,6 @@ export function PlacementFields({
           ))}
         </SelectField>
       </div>
-      {role && scope && <RoleGuide role={role} roles={roles} scope={scope} user={user} />}
       {scopes.length > 1 ? (
         <SelectField
           label="النطاق"
@@ -97,11 +96,18 @@ export function PlacementFields({
       ) : (
         <input type="hidden" name="scope" value={scope ?? ""} />
       )}
-      {scope === "region" && (
-        <RegionField user={roleKey === user?.role ? user : null} error={errorOf("regionId")} />
-      )}
-      {scope === "branch" && (
-        <BranchAndStation user={user} defaultBranchId={defaultBranchId} errorOf={errorOf} />
+      {role && scope && (
+        <>
+          <WorkLocation
+            key={scope === "region" ? role.key : scope}
+            scope={scope}
+            role={role}
+            user={user}
+            defaultBranchId={defaultBranchId}
+            errorOf={errorOf}
+          />
+          <RoleGuide role={role} roles={roles} scope={scope} user={user} />
+        </>
       )}
     </>
   );
@@ -121,78 +127,3 @@ export const placementOf = ({
   branchId: numberOrNull(branchId),
   stationId: numberOrNull(stationId),
 });
-
-function RegionField({ user, error }: { user: User | null; error: string | undefined }) {
-  const regions = useQuery(regionsQuery).data ?? [];
-  const active = regions.filter((region) => region.isActive);
-  const stopped = regions.find((region) => region.id === user?.regionId && !region.isActive);
-  return (
-    <div className="min-w-0">
-      {stopped && <input type="hidden" name="stoppedRegion" value={stopped.id} />}
-      <SelectField
-        key={`${regions.length}-${stopped?.id ?? "active"}`}
-        label="الإقليم"
-        name="regionId"
-        defaultValue={user?.regionId ?? ""}
-        required
-        error={error}
-        hint={stopped ? "الإقليم الحالي متوقف. اختر إقليمًا فعالًا عند نقل الموظف." : undefined}
-      >
-        <ChooseOption />
-        {stopped && <option value={stopped.id}>{stopped.name} (متوقف حاليًا)</option>}
-        <NamedOptions items={active} />
-      </SelectField>
-    </div>
-  );
-}
-
-function BranchAndStation({
-  user,
-  defaultBranchId,
-  errorOf,
-}: {
-  user: User | null;
-  defaultBranchId: string;
-  errorOf: (name: string) => string | undefined;
-}) {
-  const me = useMe();
-  const [branchId, setBranchId] = useState(
-    String(user?.branchId ?? me.branchId ?? defaultBranchId),
-  );
-  const stationQuery = useQuery(stationsQuery);
-  const keepStation = String(user?.branchId) === branchId ? user?.stationId : null;
-  const stations = (stationQuery.data ?? []).filter(
-    (station) =>
-      String(station.branchId) === branchId && (station.isActive || station.id === user?.stationId),
-  );
-  return (
-    <>
-      <BranchField
-        value={branchId}
-        onChange={(event) => setBranchId(event.target.value)}
-        error={errorOf("branchId")}
-      />
-      {keepStation && !stations.some((station) => station.id === keepStation) ? (
-        <div>
-          <input type="hidden" name="stationId" value={keepStation} />
-          <p className="text-sm text-muted">
-            المحطة الحالية · {user?.stationName}. يبقى الارتباط بها محفوظًا.
-          </p>
-        </div>
-      ) : (
-        stations.length > 0 && (
-          <SelectField
-            key={branchId}
-            label="المحطة (اختياري)"
-            name="stationId"
-            defaultValue={keepStation ?? ""}
-            error={errorOf("stationId")}
-          >
-            <option value="">مقر الفرع</option>
-            <NamedOptions items={stations} />
-          </SelectField>
-        )
-      )}
-    </>
-  );
-}

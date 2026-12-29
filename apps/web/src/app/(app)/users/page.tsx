@@ -1,10 +1,10 @@
 "use client";
 
 import { can, SCOPE_LABELS, type UserWithPassword } from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { BranchField, LabelOptions } from "@/components/choices";
+import { BranchFilter, LabelOptions } from "@/components/choices";
 import { FiltersButton } from "@/components/filters-button";
 import { Page } from "@/components/page";
 import { PasswordDialog } from "@/components/password-dialog";
@@ -19,34 +19,62 @@ import {
   SearchInput,
   SelectField,
   Table,
+  Toggle,
 } from "@/components/ui";
 import { UserDialog } from "@/features/users/user-dialog";
 import { useFilters, useSearchText } from "@/lib/filters";
-import { formatMoment } from "@/lib/format";
+import { formatMoment, formatNumber } from "@/lib/format";
 import { branchesQuery, rolesQuery, useMe, usersQuery } from "@/lib/queries";
 
 const STATES = { active: "فعال", inactive: "متوقف" };
-const PENDING = { mfa: "بلا تحقق بخطوتين", first_login: "لم يدخلوا بعد" };
+const PENDING = { mfa: "بانتظار تفعيل الخطوتين", first_login: "لم يدخلوا بعد" };
+
+function RoleFilter({ value, onChange }: { value: string; onChange: (key: string) => void }) {
+  const roles = useQuery(rolesQuery);
+  return (
+    <SelectField label="الدور" value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">كل الأدوار</option>
+      {value && !roles.data?.some((r) => r.key === value) && (
+        <option value={value}>الدور المحدد</option>
+      )}
+      {roles.data?.map((role) => (
+        <option key={role.key} value={role.key}>
+          {role.label}
+        </option>
+      ))}
+    </SelectField>
+  );
+}
 
 export default function UsersPage() {
   const me = useMe();
   const canWrite = can(me, "users.write");
   const search = useSearchText();
   const [filters, setFilters] = useFilters("role", "branchId", "status", "pending");
-  const query = useInfiniteQuery({
-    ...usersQuery({ ...filters, q: search.settled }),
-    placeholderData: keepPreviousData,
+  const waiting = search.text.trim() !== search.settled;
+  const applied = { ...filters, q: search.settled };
+  const query = useInfiniteQuery({ ...usersQuery(applied), enabled: !waiting });
+  const roles = useQuery({ ...rolesQuery, enabled: Boolean(filters.role) }).data ?? [];
+  const mayReadBranches = can(me, "branches.read");
+  const directory = useQuery({
+    ...branchesQuery,
+    enabled: mayReadBranches && Boolean(filters.branchId),
   });
-  const roles = useQuery(rolesQuery).data ?? [];
-  const branches = useQuery(branchesQuery).data ?? [];
-  const users = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const branches = mayReadBranches ? (directory.data ?? []) : [];
+  const users = waiting ? [] : (query.data?.pages.flatMap((page) => page.items) ?? []);
+  const ready = !waiting && query.isSuccess;
+  const active = Object.values(filters).some(Boolean) || Boolean(search.text);
+  const reset = () => {
+    search.setText("");
+    setFilters({ role: "", branchId: "", pending: "", status: "" });
+  };
   const [adding, setAdding] = useState(false);
   const [issued, setIssued] = useState<UserWithPassword>();
 
   return (
     <Page
       title="الموظفون"
-      download={{ name: "users", filters: { ...filters, q: search.settled } }}
+      {...(ready && users.length > 0 && { download: { name: "users", filters: applied } })}
       actions={
         canWrite && (
           <Button variant="gold" onClick={() => setAdding(true)}>
@@ -65,33 +93,20 @@ export default function UsersPage() {
           />
           <FiltersButton
             title="من تعرض القائمة؟"
-            empty="بالدور أو الفرع"
+            empty={mayReadBranches ? "بالدور أو الفرع" : "بالدور أو الحالة"}
             chosen={[
-              roles.find(({ key }) => key === filters.role)?.label,
-              branches.find(({ id }) => String(id) === filters.branchId)?.name,
+              filters.role && (roles.find(({ key }) => key === filters.role)?.label ?? "دور محدد"),
+              filters.branchId &&
+                (branches.find(({ id }) => String(id) === filters.branchId)?.name ?? "فرع محدد"),
               STATES[filters.status as keyof typeof STATES],
               PENDING[filters.pending as keyof typeof PENDING],
             ]}
           >
-            <SelectField
-              label="الدور"
-              value={filters.role}
-              onChange={(event) => setFilters({ role: event.target.value })}
-            >
-              <option value="">كل الأدوار</option>
-              {roles.map((role) => (
-                <option key={role.key} value={role.key}>
-                  {role.label}
-                </option>
-              ))}
-            </SelectField>
-            {branches.length > 1 && (
-              <BranchField
-                every="كل الفروع"
-                value={filters.branchId}
-                onChange={(event) => setFilters({ branchId: event.target.value })}
-              />
-            )}
+            <RoleFilter value={filters.role} onChange={(role) => setFilters({ role })} />
+            <BranchFilter
+              value={filters.branchId}
+              onChange={(branchId) => setFilters({ branchId })}
+            />
             <SelectField
               label="الحالة"
               value={filters.status}
@@ -109,9 +124,38 @@ export default function UsersPage() {
               <LabelOptions labels={PENDING} />
             </SelectField>
           </FiltersButton>
-          <ButtonLink variant="quiet" href="/users/covers?state=ending">
+          {active && (
+            <Button variant="quiet" onClick={reset}>
+              مسح البحث والشروط
+            </Button>
+          )}
+          <ButtonLink className="sm:ms-auto" variant="quiet" href="/users/covers?state=ending">
             تغطيات تنتهي اليوم أو غدًا
           </ButtonLink>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+          <fieldset aria-label="متابعة الحسابات" className="flex min-w-0 flex-wrap gap-2">
+            <Toggle pressed={!filters.pending} onChange={() => setFilters({ pending: "" })}>
+              الكل
+            </Toggle>
+            {Object.entries(PENDING).map(([value, label]) => (
+              <Toggle
+                key={value}
+                pressed={filters.pending === value}
+                onChange={(pressed) => setFilters({ pending: pressed ? value : "" })}
+              >
+                {label}
+              </Toggle>
+            ))}
+          </fieldset>
+          <span role="status" className="text-sm text-muted sm:ms-auto">
+            {waiting || query.isPending
+              ? "جارٍ البحث…"
+              : ready &&
+                (query.hasNextPage
+                  ? `المعروض حتى الآن · ${formatNumber(users.length)}`
+                  : `عدد النتائج · ${formatNumber(users.length)}`)}
+          </span>
         </div>
         {users.length > 0 && (
           <Table head={["الاسم", "الدور", "النطاق", "التحقق بخطوتين", "آخر دخول", ""]}>
@@ -129,7 +173,7 @@ export default function UsersPage() {
                 </td>
                 <td className="whitespace-nowrap">{user.roleLabel}</td>
                 <td>
-                  {user.branchName ?? user.regionName ?? SCOPE_LABELS.company}
+                  {user.branchName ?? user.regionName ?? SCOPE_LABELS[user.scope]}
                   {user.stationName && (
                     <span className="block text-xs text-muted">{user.stationName}</span>
                   )}
@@ -152,8 +196,12 @@ export default function UsersPage() {
             ))}
           </Table>
         )}
-        <ListState query={query} empty={users.length === 0} emptyText="لا موظف بهذا البحث." />
-        <LoadMore query={query} />
+        {!waiting && (
+          <>
+            <ListState query={query} empty={users.length === 0} emptyText="لا موظف بهذا البحث." />
+            <LoadMore query={query} />
+          </>
+        )}
       </Panel>
       {adding && (
         <UserDialog
