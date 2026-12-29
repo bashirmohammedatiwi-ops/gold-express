@@ -141,7 +141,12 @@ create temporary table past_lines (like ledger_lines);
 create trigger past_lines_sums after insert on past_lines
   referencing new table as added for each statement execute function sum_ledger_lines();
 --> statement-breakpoint
+-- القاعدة تظن كل ربط هنا صفاً واحداً، فتكرر المرور على ملايين الأسطر ولا تنتهي
+set local enable_nestloop = off;
+--> statement-breakpoint
 insert into past_lines select * from ledger_lines;
+--> statement-breakpoint
+set local enable_nestloop = on;
 --> statement-breakpoint
 drop table past_lines;
 --> statement-breakpoint
