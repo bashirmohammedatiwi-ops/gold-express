@@ -21,8 +21,10 @@ export const WITH_CUSTOMER = and(
   gt(shipments.codAmount, 0),
 );
 
+/** ما يجيب عنه حق التاجر. مع الزبون لا حق بعد، وما دُفع يُقرأ من سطره */
+type DuePlace = Exclude<MoneyFilter, "customer" | "paid">;
 /** «دُفع للتاجر» و«خرج إليه» حالُ حقه، ولو كان نقدها عند المندوب: المضمون يُدفع له قبله */
-const DUE_IS: Record<Exclude<MoneyFilter, "customer" | "paid">, SQL | undefined> = {
+const DUE_IS: Record<DuePlace, SQL | undefined> = {
   courier: eq(deliveryMoney.place, "courier"),
   carrier: eq(deliveryMoney.place, "carrier"),
   branch: eq(deliveryMoney.place, "branch"),
@@ -55,8 +57,7 @@ const IS_PAID = and(
 export function moneyIs(money: MoneyFilter): SQL | undefined {
   if (money === "customer") return WITH_CUSTOMER;
   if (money === "paid") return IS_PAID;
-  return sql`(${IS_DELIVERED} and exists (select from ${deliveryMoney}
-    where ${deliveryMoney.shipmentId} = ${shipments.id} and ${DUE_IS[money]} offset 0))`;
+  return sql`(${IS_DELIVERED} and ${moneyOf(sql`${shipments.id}`, money)})`;
 }
 
 const { kind, voidAt, carrierId, cashAt, keptAt, paidAt } = merchantDues;
@@ -101,22 +102,24 @@ const FEW: Partial<Record<MoneyFilter, SQL>> = {
   held: sql`${dues(isNotNull(merchantDues.heldByCaseId))} union all ${dues(isNotNull(merchantDues.waitsFor))}`,
 };
 
-/**
- * طريق «أين مالها»: من سبب المكان، أو من أحدث ما لم ينته أمره، أو من أحدث ما دُفع.
- * ما عند الزبون مفتوح وله فهرسه، وفرع واحد نمر على شحناته هو: الجديد منها قليل كله.
- */
-export function pathToMoney(
-  money: MoneyFilter,
-  { inOneBranch }: { inOneBranch: boolean },
-): ((where: SQL | undefined, depth: number) => SQL) | undefined {
-  if (money === "customer") return undefined;
+/** لا سبب قليلاً تبدأ منه، فتُقرأ من الأحدث */
+export const isMany = (money: MoneyFilter): money is "company" | "owed" | "available" =>
+  money !== "customer" && money !== "paid" && FEW[money] === undefined;
+
+/** لشحنة سُلّمت، برقمها */
+export const moneyOf = (id: SQL, money: DuePlace): SQL =>
+  sql`exists (select from ${deliveryMoney}
+    where ${deliveryMoney.shipmentId} = ${id} and ${DUE_IS[money]} offset 0)`;
+
+/** أحدث ما دُفع */
+export const latestPaid = (where: SQL | undefined, depth: number): SQL =>
+  sql`(select ${merchantDues.shipmentId} from ${merchantDues}
+    where ${eq(kind, "delivery")} and ${isNull(voidAt)} and ${isNotNull(paidAt)}
+      and ${newest(where, merchantDues.shipmentId, depth)})`;
+
+/** طريق «أين مالها» في كل الشركة والإقليم: من سبب المكان، أو من أحدث ما لم ينته أمره */
+export function pathToMoney(money: DuePlace): (where: SQL | undefined, depth: number) => SQL {
   const few = FEW[money];
-  if (!few && inOneBranch) return undefined;
-  if (money === "paid") {
-    return (where, depth) => sql`(select ${merchantDues.shipmentId} from ${merchantDues}
-      where ${eq(kind, "delivery")} and ${isNull(voidAt)} and ${isNotNull(paidAt)}
-        and ${newest(where, merchantDues.shipmentId, depth)})`;
-  }
   const isThere = guessedHalf(DUE_IS[money]);
   if (few) {
     // تُرتب أولاً ثم تُفحص واحدة واحدة حتى نبلغ ما يكفي: قد تكون عمل يوم كامل

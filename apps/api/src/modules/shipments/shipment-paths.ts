@@ -4,6 +4,7 @@ import {
   COUNTED_SHIPMENTS,
   dayOfText,
   isShipmentNumber,
+  type MoneyFilter,
   normalizeCode,
   normalizeIraqiMobile,
   type ShipmentFilters,
@@ -13,8 +14,8 @@ import { and, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { shipments, storeEntries } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { branchIdsOfRegion, escapeLike, IS_OPEN } from "../../lib/scope.ts";
-import { pathToMoney } from "./money-place.ts";
+import { branchIdsOfRegion, escapeLike, IS_DELIVERED, IS_OPEN } from "../../lib/scope.ts";
+import { isMany, latestPaid, moneyOf, pathToMoney } from "./money-place.ts";
 import { onDays } from "./shipment-filters.ts";
 
 export type Filters = Omit<ShipmentFilters, "q">;
@@ -115,21 +116,31 @@ export function placesOf(actor: Actor, { atBranchId, branchId, regionId }: Filte
   return [];
 }
 
-const ofEach = (places: Place[], where: SQL | undefined, depth: number) =>
-  places.map(
-    ({ column, branches }) => sql`(select recent.id from (${branches}) as place(id)
-      cross join lateral (select ${shipments.id} from ${shipments}
-        where ${column} = place.id and ${where} order by ${shipments.id} desc limit ${depth}) recent)`,
-  );
+type Check = (id: SQL) => SQL;
+
+/**
+ * check غالٍ على كل شحنة، فيُسأل بعد أن تُقرأ شحنات الفرع من فهرسه مرتبة. ومع بقية الشروط
+ * تظنه القاعدة أغلى من قراءة ما سلّمته الشركة كلها، فتقرؤه لكل عمود. و«سُلّمت» معه، فلو سبقته
+ * لقرأت كل ما سلّمه الفرع ورتبته.
+ */
+const ofEach = (places: Place[], where: SQL | undefined, depth: number, check?: Check) =>
+  places.map(({ column, branches }) => {
+    const latest = sql`select ${shipments.id}, ${IS_DELIVERED} as is_delivered from ${shipments}
+      where ${column} = place.id and ${where} order by ${shipments.id} desc`;
+    const recent = check
+      ? sql`select own.id from (${latest} offset 0) as own where own.is_delivered and ${check(sql`own.id`)}
+          order by own.id desc limit ${depth}`
+      : sql`${latest} limit ${depth}`;
+    return sql`(select recent.id from (${branches}) as place(id) cross join lateral (${recent}) recent)`;
+  });
 
 /**
  * آخر شحنات كل فرع، من فهرس كل عمود وحده. فرع جديد له عشر شحنات
  * لا نجدها بالمرور على آخر ما في الشركة.
  */
-export function latestAt(places: Place[], where: SQL | undefined, depth: number): SQL | undefined {
-  if (places.length === 0) return undefined;
-  return sql`(${sql.join(ofEach(places, where, depth), sql` union `)})`;
-}
+export const latestAt = (places: Place[], where: SQL | undefined, depth: number) =>
+  places.length === 0 ? undefined : unionOf(ofEach(places, where, depth));
+const unionOf = (ways: SQL[]): SQL => sql`(${sql.join(ways, sql` union `)})`;
 
 /**
  * للعد وحده: نتوقف حين نبلغ أكثر ما يُعد، ولا نرتب شحنات كل فروع الإقليم.
@@ -150,6 +161,24 @@ interface Path {
   latest: (where: SQL | undefined, depth: number) => SQL;
 }
 
+/** الكثير في فرع واحد نمر على شحناته هو: الجديد منها قليل كله */
+function pathOfMoney(actor: Actor, filters: Filters, money: MoneyFilter): Path | undefined {
+  const left = { ...filters, money: undefined };
+  const isOne = isOfOneBranch(actor, filters);
+  if (isOne && isMany(money)) {
+    const places = placesOf(actor, filters);
+    return {
+      left,
+      latest: (where, depth) => unionOf(ofEach(places, where, depth, (id) => moneyOf(id, money))),
+    };
+  }
+  // شحنة لها حقان لا تكون «دُفع» إلا بدفعهما، فيبقى شرطها
+  if (money === "paid") {
+    return isOne && isBroad(filters) ? undefined : { left: filters, latest: latestPaid };
+  }
+  return money === "customer" ? undefined : { left, latest: pathToMoney(money) };
+}
+
 /** أكثر ما يُرتَّب كله من الأيام. فوقها المرور من الأحدث أسرع، فالشحنات كثيرة */
 const SORTED_DAYS = 7;
 const isShort = (from: string | undefined, to = dayOfText("today")): boolean =>
@@ -161,13 +190,8 @@ const isShort = (from: string | undefined, to = dayOfText("today")): boolean =>
  */
 export function pathOf(actor: Actor, filters: Filters): Path | undefined {
   const { money, storedFrom, storedTo, ...others } = filters;
-  const toMoney =
-    money && pathToMoney(money, { inOneBranch: isBroad(filters) && isOfOneBranch(actor, filters) });
-  if (toMoney) {
-    // شحنة لها حقان لا تكون «دُفع» إلا بدفعهما، فيبقى شرطها
-    const left = money === "paid" ? filters : { ...filters, money: undefined };
-    return { left, latest: toMoney };
-  }
+  const toMoney = money && pathOfMoney(actor, filters, money);
+  if (toMoney) return toMoney;
   if (
     isShort(others.deliveredFrom, others.deliveredTo) ||
     isShort(others.movedFrom, others.movedTo) ||
