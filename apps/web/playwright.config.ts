@@ -11,6 +11,8 @@ export default defineConfig({
   use: {
     actionTimeout: 10_000,
     ...devices["Desktop Chrome"],
+    // صور يراها إنسان
+    ...(process.env.SHOTS && { deviceScaleFactor: 2 }),
     baseURL: web,
     locale: "ar-IQ",
     trace: "retain-on-failure",
