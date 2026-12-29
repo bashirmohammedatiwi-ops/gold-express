@@ -331,7 +331,9 @@ describe("الأجرة والعمولة", () => {
     await deliver(one, 60_000);
     await w.owner.query("update merchant_dues set at = at - interval '1 day'");
     await w.must(w.cookies.admin, "PUT", "/api/work-rules", {
-      branchId: null, daysOff: null, rules: { courierCommission: 0 },
+      branchId: null,
+      daysOff: null,
+      rules: { courierCommission: 0 },
     });
     expect((await deliver(two, 10_000)).statusCode).toBe(200);
     await w.mustAct(w.cookies.manager, one, "correct_delivery", { note: "لم يستلم الطرد" });
@@ -344,9 +346,11 @@ describe("الأجرة والعمولة", () => {
     await deliver(two, 10_000);
     await w.proveDoor(three);
     await w.mustAct(courier, three, "deliver", { collected: 0 });
-    await Promise.all([one, two].map((number) =>
-      w.mustAct(w.cookies.manager, number, "correct_delivery", { note: "لم يستلم الطرد" }),
-    ));
+    await Promise.all(
+      [one, two].map((number) =>
+        w.mustAct(w.cookies.manager, number, "correct_delivery", { note: "لم يستلم الطرد" }),
+      ),
+    );
     expect(await dues(one, two, three)).toEqual([{ kind: "delivery", amount: 0, commission: 700 }]);
     expect(await balances(w)).toEqual({ courier_commission: 700, commission_expense: 700 });
     await w.mustAct(w.cookies.manager, three, "correct_delivery", { note: "لم يستلم شيئاً" });
@@ -355,7 +359,9 @@ describe("الأجرة والعمولة", () => {
 
   test("عمولة لم تُدفع عند العد تبقى حتى إلغاء آخر طرد", async () => {
     await w.must(w.cookies.manager, "PUT", `/api/couriers/${w.people.courier.id}/pay`, {
-      commission: null, takesAtClosing: false, cashLimit: null,
+      commission: null,
+      takesAtClosing: false,
+      cashLimit: null,
     });
     const [one = "", two = ""] = await out([60_000, 10_000]);
     await deliver(one, 60_000);

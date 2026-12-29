@@ -114,7 +114,12 @@ async function freeLabel(tx: Tx, key: string, label: string): Promise<string> {
 
 type Shown = Pick<StoredRole, "key" | "label" | "hint" | "permissions" | "grants" | "requiresMfa">;
 const described = async (tx: Tx, role: Shown) => ({
-  scopes: (await tx.select({ scope: roleScopes.scope }).from(roleScopes).where(eq(roleScopes.role, role.key)))
+  scopes: (
+    await tx
+      .select({ scope: roleScopes.scope })
+      .from(roleScopes)
+      .where(eq(roleScopes.role, role.key))
+  )
     .map(({ scope }) => SCOPE_LABELS[scope])
     .sort()
     .join("، "),

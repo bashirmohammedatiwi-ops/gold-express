@@ -148,9 +148,10 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
   // ما بقيت زيارته قائمة لا تُعكس عمولتها ولا تُطلب ممن أخذها عند العدّ
   const kept = await keepVisitPay(tx, happening, { ...due, courierId: due.courierId });
   const earned = kept ? 0 : due.commission;
-  const commission = earned && due.cashAt !== null
-    ? await unpaidCommission(tx, { ...due, courierId: due.courierId })
-    : earned;
+  const commission =
+    earned && due.cashAt !== null
+      ? await unpaidCommission(tx, { ...due, courierId: due.courierId })
+      : earned;
   const delivery: Delivery = {
     merchantId: due.merchantId,
     branchId: due.branchId,
@@ -258,12 +259,7 @@ async function unpaidCommission(
           later: sql<number>`coalesce(sum(${merchantDues.commission}), 0)`.mapWith(Number),
         })
         .from(merchantDues)
-        .where(
-          and(
-            activeDelivery(tx, courierId),
-            gt(merchantDues.id, id),
-          ),
-        ),
+        .where(and(activeDelivery(tx, courierId), gt(merchantDues.id, id))),
     ),
   );
   const pickups = await pickupPayAfter(tx, courierId, at);
