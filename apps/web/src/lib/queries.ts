@@ -30,11 +30,13 @@ import type {
   PriceRequest,
   Region,
   Role,
+  SavedSearch,
   SecurityEvent,
   SessionInfo,
   Shares,
   Shipment,
   ShipmentList,
+  ShipmentTotals,
   Station,
   UserList,
 } from "@dahab/shared";
@@ -206,7 +208,7 @@ export const phoneClashesQuery = queryOptions({
   queryFn: () => api<PhoneClash[]>("/phone-clashes"),
 });
 
-type Filters = Record<string, string>;
+type Filters = Partial<Record<string, string>>;
 export const usersQuery = (filters: Filters) =>
   infiniteQueryOptions({
     queryKey: ["users", filters],
@@ -223,6 +225,16 @@ export const shipmentsQuery = (filters: Filters) =>
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextCursor,
   });
+export const shipmentTotalsQuery = (filters: Filters) =>
+  queryOptions({
+    queryKey: ["shipments", "totals", filters],
+    queryFn: () => api<ShipmentTotals>(`/shipments/totals${queryString(filters)}`),
+  });
+export const savedSearchesQuery = queryOptions({
+  queryKey: ["saved-searches"],
+  queryFn: () => api<SavedSearch[]>("/saved-searches"),
+  staleTime: 300_000,
+});
 export const merchantsQuery = (filters: Filters) =>
   infiniteQueryOptions({
     queryKey: ["merchants", filters],

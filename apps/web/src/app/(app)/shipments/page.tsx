@@ -1,65 +1,26 @@
 "use client";
 
-import { can, STATUS_LABELS, type Status } from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Plus, Printer, X } from "lucide-react";
+import { can, type FilterValues } from "@dahab/shared";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
-import { LabelOptions, NamedOptions } from "@/components/choices";
-import { FiltersButton } from "@/components/filters-button";
 import { Page } from "@/components/page";
-import {
-  Button,
-  ButtonLink,
-  CheckLine,
-  ListState,
-  LoadMore,
-  Panel,
-  SelectField,
-  Strip,
-  Toggle,
-} from "@/components/ui";
+import { Button, ButtonLink, CheckLine, ListState, LoadMore, Panel } from "@/components/ui";
+import { ColumnsButton } from "@/features/shipments/columns-dialog";
 import { LabelsLink } from "@/features/shipments/labels-link";
+import { useShipmentFilters } from "@/features/shipments/list-filters";
+import { ListSentence } from "@/features/shipments/list-sentence";
+import { ListTotals } from "@/features/shipments/list-totals";
+import { SaveSearch, SearchTabs } from "@/features/shipments/saved-searches";
 import { ShipmentTable } from "@/features/shipments/shipment-table";
-import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
-import { branchesQuery, shipmentsQuery, useMe } from "@/lib/queries";
+import { shipmentsQuery, useMe } from "@/lib/queries";
 
-/** فلاتر تأتي من روابط الشاشات الأخرى، ولا قائمة لها هنا، فتظهر كزر يلغيها */
-const FROM_LINKS = {
-  q: "بحث",
-  merchantId: "شحنات تاجر واحد",
-  courierId: "بعهدة مندوب واحد",
-  stationId: "في محطة واحدة",
-  regionId: "في إقليم واحد",
-  branchId: "من فرع واحد أو إليه",
-} as const;
-/** تصفية بضغطة واحدة: الفلتر وقيمته واسمه */
-const QUICK = [
-  ["late", "true", "متأخرة"],
-  ["needsArea", "true", "بلا منطقة"],
-  ["direction", "return", "راجعة"],
-  ["offHours", "true", "خارج الدوام"],
-] as const;
 const MOST_LABELS = 100;
-type LinkFilter = keyof typeof FROM_LINKS;
 
 export default function ShipmentsPage() {
   const me = useMe();
-  const [filters, setFilters] = useFilters(
-    "q",
-    "status",
-    "direction",
-    "atBranchId",
-    "late",
-    "needsArea",
-    "offHours",
-    "merchantId",
-    "courierId",
-    "stationId",
-    "regionId",
-    "branchId",
-  );
-  const branches = useQuery(branchesQuery).data ?? [];
+  const { filters, columns, change, replace, setColumns } = useShipmentFilters();
   const query = useInfiniteQuery({
     ...shipmentsQuery(filters),
     placeholderData: keepPreviousData,
@@ -74,12 +35,17 @@ export default function ShipmentsPage() {
     }
     setSelected(next);
   };
+  const search = { filters: filters as FilterValues, columns };
 
   return (
     <Page
       title="الشحنات"
       description="الأحدث أولاً"
-      download={{ name: "shipments", filters, hasPhones: true }}
+      download={{
+        name: "shipments",
+        filters: { ...filters, columns: columns.join(",") },
+        hasPhones: true,
+      }}
       actions={
         can(me, "shipments.write") && (
           <ButtonLink variant="gold" href="/shipments/new">
@@ -89,68 +55,23 @@ export default function ShipmentsPage() {
         )
       }
     >
+      <SearchTabs {...search} onOpen={replace} />
+      <ListSentence filters={filters} first={shipments[0]} onChange={change}>
+        <SaveSearch {...search} />
+      </ListSentence>
       <div className="flex flex-wrap items-center gap-2.5">
-        <Strip>
-          <Toggle
-            pressed={!QUICK.some(([key]) => filters[key])}
-            onChange={() => setFilters(Object.fromEntries(QUICK.map(([key]) => [key, ""])))}
-          >
-            الكل
-          </Toggle>
-          {QUICK.map(([key, value, label]) => (
-            <Toggle
-              key={key}
-              pressed={filters[key] === value}
-              onChange={(on) => setFilters({ [key]: on ? value : "" })}
-            >
-              {label}
-            </Toggle>
-          ))}
-        </Strip>
+        <div className="flex-1 basis-56">
+          <ListTotals filters={filters} />
+        </div>
+        <ColumnsButton columns={columns} onChange={setColumns} />
         <Button
           variant="secondary"
           aria-pressed={selected !== null}
           onClick={() => setSelected(selected ? null : new Set())}
         >
-          <Printer aria-hidden className="size-4.5" />
-          {selected ? "ألغِ التحديد" : "حدد للطباعة"}
+          <ListChecks aria-hidden className="size-4.5" />
+          {selected ? "ألغِ التحديد" : "حدد"}
         </Button>
-        <FiltersButton
-          title="أي شحنات؟"
-          empty="الحالة والفرع"
-          chosen={[
-            filters.status && STATUS_LABELS[filters.status as Status],
-            branches.find(({ id }) => String(id) === filters.atBranchId)?.name,
-          ]}
-        >
-          <SelectField
-            label="الحالة"
-            value={filters.status}
-            onChange={(event) => setFilters({ status: event.target.value })}
-          >
-            <option value="">كل الحالات</option>
-            <LabelOptions labels={STATUS_LABELS} />
-          </SelectField>
-          {branches.length > 1 && (
-            <SelectField
-              label="موجودة في فرع"
-              value={filters.atBranchId}
-              onChange={(event) => setFilters({ atBranchId: event.target.value })}
-            >
-              <option value="">في كل الفروع</option>
-              <NamedOptions items={branches} />
-            </SelectField>
-          )}
-        </FiltersButton>
-        {(Object.keys(FROM_LINKS) as LinkFilter[])
-          .filter((key) => filters[key])
-          .map((key) => (
-            <Button key={key} variant="quiet" onClick={() => setFilters({ [key]: "" })}>
-              {FROM_LINKS[key]}
-              {key === "q" && `: ${filters.q}`}
-              <X aria-label="إلغاء" className="size-4" />
-            </Button>
-          ))}
       </div>
       <Panel>
         {selected && (
@@ -175,12 +96,17 @@ export default function ShipmentsPage() {
           </div>
         )}
         {shipments.length > 0 && (
-          <ShipmentTable shipments={shipments} selected={selected} onSelect={select} />
+          <ShipmentTable
+            shipments={shipments}
+            columns={columns}
+            selected={selected}
+            onSelect={select}
+          />
         )}
         <ListState
           query={query}
           empty={shipments.length === 0}
-          emptyText="لا توجد شحنة بهذا البحث."
+          emptyText="لا توجد شحنة بهذه الشروط. ألغِ واحداً منها."
         />
         <LoadMore query={query} />
       </Panel>

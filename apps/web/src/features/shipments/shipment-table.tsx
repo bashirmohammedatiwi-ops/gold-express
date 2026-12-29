@@ -1,29 +1,34 @@
 import {
   FAILURE_REASONS,
-  FINAL_STATUSES,
   GOVERNORATES,
-  LATE_HOURS,
+  holderText,
+  SHIPMENT_COLUMNS,
+  type ShipmentColumn,
   type ShipmentSummary,
 } from "@dahab/shared";
 import Link from "next/link";
 import { Table } from "@/components/ui";
 import { amountText, formatDate, formatMoment, formatNumber } from "@/lib/format";
+import { COLUMN_CELLS, isLate } from "./column-cells";
 import { JourneyMini, StatusBadge } from "./journey";
-import { holderText } from "./turn-of";
 
-/** قائمة الشحنات. حين يُختار «حدد للطباعة» يظهر مربع أمام كل واحدة */
-export function ShipmentTable({
-  shipments,
-  selected,
-  onSelect,
-}: {
+interface TableProps {
   shipments: ShipmentSummary[];
+  /** بلا اختيار: القائمة الأساسية */
+  columns: readonly ShipmentColumn[];
   /** null: لا تحديد الآن */
   selected: ReadonlySet<string> | null;
   onSelect: (numbers: string[], on: boolean) => void;
-}) {
+}
+
+/** قائمة الشحنات، بأعمدتها الأساسية أو بما اختاره. مع التحديد يظهر مربع أمام كل واحدة */
+export function ShipmentTable({ shipments, columns, selected, onSelect }: TableProps) {
+  const head =
+    columns.length > 0
+      ? columns.map((code) => SHIPMENT_COLUMNS[code])
+      : ["التاجر", "إلى", "أين وصلت", "الآن", "المبلغ (د.ع)"];
   return (
-    <Table head={["الزبون", "التاجر", "إلى", "أين وصلت", "الآن", "المبلغ (د.ع)"]}>
+    <Table head={["الزبون", ...head]}>
       {shipments.map((s) => (
         <tr key={s.number} className="relative hover:bg-sand/60">
           <td>
@@ -49,28 +54,40 @@ export function ShipmentTable({
               </Link>
             </span>
           </td>
-          <td>{s.storeName ?? s.merchantName}</td>
-          <td>
-            <Destination shipment={s} />
-          </td>
-          <td>
-            <JourneyMini shipment={s} />
-          </td>
-          <td className="max-md:basis-full">
-            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-              <StatusBadge status={s.status} direction={s.direction} />
-              {holderText(s)}
-            </span>
-            <span className="block text-xs text-muted">
-              <Remark shipment={s} />
-            </span>
-          </td>
-          <td data-beside className="font-semibold tabular-nums">
-            {amountText(s.codAmount)}
-          </td>
+          {columns.length > 0 ? (
+            columns.map((code) => <td key={code}>{COLUMN_CELLS[code](s)}</td>)
+          ) : (
+            <MainCells shipment={s} />
+          )}
         </tr>
       ))}
     </Table>
+  );
+}
+
+function MainCells({ shipment: s }: { shipment: ShipmentSummary }) {
+  return (
+    <>
+      <td>{s.storeName ?? s.merchantName}</td>
+      <td>
+        <Destination shipment={s} />
+      </td>
+      <td>
+        <JourneyMini shipment={s} />
+      </td>
+      <td className="max-md:basis-full">
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+          <StatusBadge status={s.status} direction={s.direction} />
+          {holderText(s)}
+        </span>
+        <span className="block text-xs text-muted">
+          <Remark shipment={s} />
+        </span>
+      </td>
+      <td data-beside className="font-semibold tabular-nums">
+        {amountText(s.codAmount)}
+      </td>
+    </>
   );
 }
 
@@ -86,8 +103,7 @@ function Destination({ shipment: s }: { shipment: ShipmentSummary }) {
 }
 
 function Remark({ shipment: s }: { shipment: ShipmentSummary }) {
-  const idle = Date.now() - Date.parse(s.statusChangedAt);
-  if (!FINAL_STATUSES.includes(s.status) && idle > LATE_HOURS * 3_600_000) {
+  if (isLate(s)) {
     return <span className="text-bad">بلا حركة منذ {formatMoment(s.statusChangedAt)}</span>;
   }
   if (s.failureReason) return FAILURE_REASONS[s.failureReason];

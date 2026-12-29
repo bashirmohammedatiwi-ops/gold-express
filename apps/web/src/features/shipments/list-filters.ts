@@ -1,0 +1,75 @@
+import {
+  type BranchCourier,
+  type FilterValues,
+  type NamedThing,
+  SHIPMENT_COLUMN_CODES,
+  SHIPMENT_FILTER_KEYS,
+  type ShipmentColumn,
+  type ShipmentFilter,
+  type ShipmentSummary,
+} from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import { queryString } from "@/lib/api";
+import { useFilters } from "@/lib/filters";
+import { couriersQuery, regionsQuery, stationsQuery, useMe } from "@/lib/queries";
+import { branchNamesQuery } from "@/lib/work-queries";
+
+const KEYS = [...SHIPMENT_FILTER_KEYS, "columns"] as const;
+const NOTHING = Object.fromEntries(SHIPMENT_FILTER_KEYS.map((key) => [key, ""])) as Record<
+  ShipmentFilter,
+  string
+>;
+
+/** فلاتر القائمة وأعمدتها، كلها في الرابط */
+export function useShipmentFilters() {
+  const [{ columns, ...filters }, set] = useFilters(...KEYS);
+  const chosen = columns
+    .split(",")
+    .filter((code): code is ShipmentColumn => SHIPMENT_COLUMN_CODES.includes(code as never));
+  return {
+    filters,
+    columns: chosen,
+    change: (values: FilterValues) => set(values),
+    /** بحث آخر كامل: ما لم يُذكر فيه يُلغى */
+    replace: ({ columns: saved, ...values }: FilterValues & { columns?: string | undefined }) =>
+      set({ ...NOTHING, ...values, ...(saved !== undefined && { columns: saved }) }),
+    setColumns: (codes: readonly ShipmentColumn[]) => set({ columns: codes.join(",") }),
+  };
+}
+
+export const listHref = (values: FilterValues): string => `/shipments${queryString(values)}`;
+
+const written = (values: Partial<Record<string, string>>): string =>
+  JSON.stringify(
+    Object.entries(values)
+      .filter(([, value]) => value)
+      .sort(),
+  );
+export const isSameSearch = (one: FilterValues, other: FilterValues): boolean =>
+  written(one) === written(other);
+
+/** مندوبو فرع من ينظر. من يرى أكثر من فرع لا قائمة واحدة لهم عنده */
+export function useBranchCouriers(): BranchCourier[] | undefined {
+  const { branchId } = useMe();
+  return useQuery({
+    ...couriersQuery(branchId ?? 0),
+    enabled: branchId !== null,
+    refetchInterval: false,
+  }).data;
+}
+
+/** اسم ما في الرابط رقمه. التاجر والمندوب من أول شحنة لهما في القائمة، فلا نطلب ملفيهما */
+export function useNameOf(first?: ShipmentSummary) {
+  const branches = useQuery(branchNamesQuery).data;
+  const stations = useQuery(stationsQuery).data;
+  const regions = useQuery(regionsQuery).data;
+  const couriers = useBranchCouriers();
+  return (thing: NamedThing, id: string): string | undefined => {
+    if (thing === "merchant") return first?.merchantName;
+    if (thing === "courier") {
+      return couriers?.find((one) => one.id === id)?.fullName ?? first?.holderName ?? undefined;
+    }
+    const named = { branch: branches, station: stations, region: regions }[thing];
+    return named?.find((one) => String(one.id) === id)?.name;
+  };
+}

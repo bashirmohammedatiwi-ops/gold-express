@@ -4,10 +4,12 @@ import {
   BETWEEN_BRANCHES,
   can,
   GOVERNORATES,
+  holderText,
   JOURNEY_STEPS,
   type Merchant,
   type ShipmentSummary,
   STATUS_LABELS,
+  turnOf,
 } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronLeft, Store } from "lucide-react";
@@ -17,7 +19,8 @@ import { Dot, type DotTone, ListState, Ticket, textLink } from "@/components/ui"
 import { amountText } from "@/lib/format";
 import { merchantsQuery, shipmentsQuery, useMe } from "@/lib/queries";
 import { marksOf } from "./journey";
-import { holderText, turnOf } from "./turn-of";
+import { useSentenceReader } from "./sentence-reader";
+import { Understood } from "./understood";
 
 const SHOWN = 5;
 const MERCHANTS = 2;
@@ -32,6 +35,8 @@ const TONES: Partial<Record<ShipmentSummary["status"], DotTone>> = {
 
 /** أول ما وُجد تحت خانة البحث وأنت تكتب. الأولى وصل كامل، فأكثر الأسئلة تُجاب بلا فتح شيء */
 export function SearchResults({ text }: { text: string }) {
+  const filters = useSentenceReader()(text);
+  const isSentence = Object.keys(filters).some((key) => key !== "q");
   const mayOpen = can(useMe(), "merchants.read");
   const isName = !/\d/.test(text);
   const merchants = useInfiniteQuery({
@@ -49,9 +54,10 @@ export function SearchResults({ text }: { text: string }) {
       <p role="status" className="sr-only">
         {items && `وُجدت ${items.length}`}
       </p>
+      {isSentence && <Understood filters={filters} />}
       <ListState
         query={query}
-        empty={items?.length === 0}
+        empty={items?.length === 0 && !isSentence}
         emptyText="لا شحنة بهذا. اكتب الرقم أو الهاتف كاملاً"
       />
       {merchants &&

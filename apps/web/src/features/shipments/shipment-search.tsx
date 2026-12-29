@@ -1,19 +1,21 @@
 "use client";
 
-import { isShipmentNumber, toLatinDigits } from "@dahab/shared";
+import { isShipmentNumber, type ShipmentList, toLatinDigits } from "@dahab/shared";
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FocusEvent, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useSearchText } from "@/lib/filters";
+import { listHref } from "./list-filters";
 import { SearchResults } from "./search-results";
+import { useSentenceReader } from "./sentence-reader";
 
 /** أقل منها يطابق نصف الشحنات */
 const ENOUGH = 3;
 
 /**
  * حقل البحث الواحد في رأس كل شاشة. تظهر أول النتائج تحته أثناء الكتابة.
- * Enter: رقم الشحنة الكامل يفتحها، وغيره يفتح القائمة. يُفتح بمفتاح /
+ * Enter: رقم الشحنة الكامل يفتحها، وغيره يفتح القائمة بما فُهم من الجملة. يُفتح بمفتاح /
  */
 export function ShipmentSearch() {
   const router = useRouter();
@@ -22,6 +24,7 @@ export function ShipmentSearch() {
   const value = isInList ? searched : "";
   const input = useRef<HTMLInputElement>(null);
   const typed = useSearchText();
+  const read = useSentenceReader();
   const [isOpen, setOpen] = useState(false);
   const leave = ({ currentTarget, relatedTarget }: FocusEvent<HTMLElement>) => {
     if (!currentTarget.contains(relatedTarget)) setOpen(false);
@@ -41,9 +44,9 @@ export function ShipmentSearch() {
 
   /** رقمنا الكامل يفتح شحنته، إلا إذا كان رقماً قديماً أو وصلاً لغيرها أيضاً: تُعرض كلها */
   async function open(text: string, number: string) {
-    const list = `/shipments?q=${encodeURIComponent(text)}`;
-    if (!isShipmentNumber(number)) return router.push(text ? list : "/shipments");
-    const found = await api<{ items: unknown[] }>(`/api/shipments?q=${number}`).catch(() => null);
+    const list = listHref({ q: text });
+    if (!isShipmentNumber(number)) return router.push(text ? listHref(read(text)) : "/shipments");
+    const found = await api<ShipmentList>(`/shipments?q=${number}`).catch(() => null);
     router.push(found && found.items.length > 1 ? list : `/shipments/${number}`);
   }
 
@@ -77,7 +80,7 @@ export function ShipmentSearch() {
             setOpen(true);
           }}
           aria-label="البحث عن شحنة"
-          placeholder="رقم شحنة، وصل، هاتف، أو اسم تاجر"
+          placeholder="رقم، هاتف، تاجر، أو: راجعة البصرة منذ 3 أيام"
           className="h-full min-w-0 flex-1 bg-transparent text-white placeholder:text-on-brand-muted focus-visible:outline-none"
         />
         <kbd aria-hidden className="rounded-sm border px-1.5 font-sans text-xs max-lg:hidden">
