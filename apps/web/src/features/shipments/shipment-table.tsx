@@ -1,10 +1,12 @@
 import {
+  DELIVERED_STATUSES,
   FAILURE_REASONS,
   GOVERNORATES,
   holderText,
+  type ListedShipment,
+  moneyText,
   SHIPMENT_COLUMNS,
   type ShipmentColumn,
-  type ShipmentSummary,
 } from "@dahab/shared";
 import Link from "next/link";
 import { Table } from "@/components/ui";
@@ -13,7 +15,7 @@ import { COLUMN_CELLS, isLate } from "./column-cells";
 import { JourneyMini, StatusBadge } from "./journey";
 
 interface TableProps {
-  shipments: ShipmentSummary[];
+  shipments: ListedShipment[];
   /** بلا اختيار: القائمة الأساسية */
   columns: readonly ShipmentColumn[];
   /** null: لا تحديد الآن */
@@ -65,7 +67,7 @@ export function ShipmentTable({ shipments, columns, selected, onSelect }: TableP
   );
 }
 
-function MainCells({ shipment: s }: { shipment: ShipmentSummary }) {
+function MainCells({ shipment: s }: { shipment: ListedShipment }) {
   return (
     <>
       <td>{s.storeName ?? s.merchantName}</td>
@@ -91,7 +93,7 @@ function MainCells({ shipment: s }: { shipment: ShipmentSummary }) {
   );
 }
 
-function Destination({ shipment: s }: { shipment: ShipmentSummary }) {
+function Destination({ shipment: s }: { shipment: ListedShipment }) {
   return (
     <>
       {GOVERNORATES[s.governorate]}، {s.areaName ?? <span className="text-bad">بلا منطقة</span>}
@@ -102,12 +104,14 @@ function Destination({ shipment: s }: { shipment: ShipmentSummary }) {
   );
 }
 
-function Remark({ shipment: s }: { shipment: ShipmentSummary }) {
+function Remark({ shipment: s }: { shipment: ListedShipment }) {
   if (isLate(s)) {
     return <span className="text-bad">بلا حركة منذ {formatMoment(s.statusChangedAt)}</span>;
   }
   if (s.failureReason) return FAILURE_REASONS[s.failureReason];
   if (s.postponedTo) return `مؤجلة إلى ${formatDate(s.postponedTo)}`;
+  const money = DELIVERED_STATUSES.includes(s.status as never) && moneyText(s.money);
+  if (money) return `${formatMoment(s.statusChangedAt)}، مالها ${money}`;
   if (s.attempts > 1) return `المحاولة ${formatNumber(s.attempts)}`;
   return formatMoment(s.statusChangedAt);
 }

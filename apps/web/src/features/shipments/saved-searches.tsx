@@ -23,6 +23,7 @@ const READY: [name: string, filters: FilterValues][] = [
   ["متأخرة", { late: "true" }],
   ["راجعة لم تصل التاجر", { direction: "return", open: "true" }],
   ["مؤجلة إلى اليوم", { postponed: "today" }],
+  ["لم يُدفع للتاجر", { money: "owed" }],
   ["بلا منطقة", { needsArea: "true", open: "true" }],
 ];
 

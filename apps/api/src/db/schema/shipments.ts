@@ -240,10 +240,8 @@ export const shipments = pgTable(
     index("shipments_delivered_idx")
       .on(t.currentBranchId, t.statusChangedAt)
       .where(sql`${t.status} in ('delivered', 'partially_delivered')`),
-    // ما سُلّم في أيام يختارها من يبحث، في الشركة أو الإقليم
-    index("shipments_delivered_at_idx")
-      .on(t.statusChangedAt)
-      .where(sql`${t.status} in ('delivered', 'partially_delivered')`),
+    // ما سُلّم أو تحرك في أيام يختارها من يبحث، في الشركة أو الإقليم
+    index("shipments_moved_idx").on(t.statusChangedAt),
     // فلاتر تختار القليل من ملايين. بلا فهرسها تُقرأ كل الشحنات
     index("shipments_reason_idx")
       .on(t.failureReason, t.id)
@@ -296,6 +294,21 @@ export const shipmentEvents = pgTable(
       .on(t.branchId, t.shipmentId)
       .where(sql`${t.type} in ('warehouse_in', 'arrive', 'back_to_warehouse')`),
   ],
+);
+
+/**
+ * متى دخلت كل شحنة مخزننا أول مرة. تكتبه القاعدة من حدث الاستلام (ملف الهجرة).
+ * جدول وحده لا عمود في الشحنات: يُملأ لملايينها في ثوانٍ، ولا يعيد كتابتها ولا فهارسها.
+ */
+export const storeEntries = pgTable(
+  "store_entries",
+  {
+    shipmentId: bigint("shipment_id", { mode: "number" })
+      .primaryKey()
+      .references(() => shipments.id),
+    at: instant("at").notNull(),
+  },
+  (t) => [index("store_entries_at_idx").on(t.at, t.shipmentId)],
 );
 
 /** أرقام العمليات المنفذة، فلا تتكرر عند إعادة الإرسال */

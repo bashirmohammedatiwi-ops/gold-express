@@ -4,6 +4,7 @@ import { geoPointSchema } from "../delivery-place.ts";
 import { DIRECT_OPERATIONS, OPERATION_CODES } from "../operations.ts";
 import { DIRECTIONS, FAILURE_REASON_CODES, HOLDER_TYPES, STATUSES } from "../shipment.ts";
 import { SHIPMENT_COLUMN_CODES } from "../shipment-columns.ts";
+import { MONEY_FILTER_CODES, MONEY_PLACE_CODES } from "../shipment-money.ts";
 import { isShipmentNumber } from "../shipment-number.ts";
 import {
   amount,
@@ -112,6 +113,20 @@ export const shipmentSummarySchema = z.object({
   statusChangedAt: z.string(),
 });
 export type ShipmentSummary = z.infer<typeof shipmentSummarySchema>;
+
+const moneyPlace = {
+  /** null: لا نقد لها، أو لا يعرفه من يسأل */
+  place: z.enum(MONEY_PLACE_CODES).nullable(),
+  isMerchantPaid: z.boolean(),
+};
+/** الشحنة في القائمة، ومعها أين مالها ومستنداتها */
+export const listedShipmentSchema = shipmentSummarySchema.extend({
+  money: z.object({ ...moneyPlace, closingId: id.nullable(), payoutId: id.nullable() }),
+  /** آخر رحلة حُمّلت فيها */
+  tripId: id.nullable(),
+  storedAt: z.string().nullable(),
+});
+export type ListedShipment = z.infer<typeof listedShipmentSchema>;
 
 export const EVENT_TYPES = [
   "create",
@@ -222,6 +237,11 @@ export const shipmentListQuery = z.object({
   createdTo: dayText.optional(),
   deliveredFrom: dayText.optional(),
   deliveredTo: dayText.optional(),
+  storedFrom: dayText.optional(),
+  storedTo: dayText.optional(),
+  /** آخر تغيير لمرحلتها */
+  movedFrom: dayText.optional(),
+  movedTo: dayText.optional(),
   postponed: z.enum(POSTPONED).optional(),
   /** مفتوحة ولم تتحرك منذ هذه الأيام */
   idleDays: z.coerce.number().int().min(1).max(365).optional(),
@@ -229,6 +249,11 @@ export const shipmentListQuery = z.object({
   minAttempts: z.coerce.number().int().min(1).max(20).optional(),
   minAmount: amountText.optional(),
   maxAmount: amountText.optional(),
+  money: z.enum(MONEY_FILTER_CODES).optional(),
+  /** أرقام المستندات: دفعة التاجر، وإقفال المندوب، والرحلة التي حُمّلت فيها */
+  payoutId: idText.optional(),
+  closingId: idText.optional(),
+  tripId: idText.optional(),
   cursor: z.coerce.number().int().positive().optional(),
 });
 /** ما يضيّق القائمة، بلا الصفحة */
@@ -248,7 +273,7 @@ export const shipmentTotalsSchema = z.object({
 });
 export type ShipmentTotals = z.infer<typeof shipmentTotalsSchema>;
 export const shipmentListSchema = z.object({
-  items: z.array(shipmentSummarySchema),
+  items: z.array(listedShipmentSchema),
   nextCursor: z.number().int().nullable(),
 });
 export type ShipmentList = z.infer<typeof shipmentListSchema>;

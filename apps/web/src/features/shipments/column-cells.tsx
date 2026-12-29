@@ -4,6 +4,8 @@ import {
   FINAL_STATUSES,
   GOVERNORATES,
   LATE_HOURS,
+  type ListedShipment,
+  moneyText,
   type ShipmentColumn,
   type ShipmentSummary,
   shipmentHolder,
@@ -15,7 +17,7 @@ import { StatusBadge } from "./journey";
 
 const HOUR = 3_600_000;
 const NoArea = () => <span className="text-bad">بلا منطقة</span>;
-const Code = ({ children }: { children: string | null }) =>
+const Code = ({ children }: { children: string | number | null }) =>
   children && (
     <bdi dir="ltr" className="tabular-nums">
       {children}
@@ -39,7 +41,7 @@ function net({ codAmount, fee }: ShipmentSummary): ReactNode {
 }
 
 /** خلية كل عمود يُختار. اسمه من المشترك، وقيمته في الملف من shipment-list-file.ts */
-export const COLUMN_CELLS: Record<ShipmentColumn, (s: ShipmentSummary) => ReactNode> = {
+export const COLUMN_CELLS: Record<ShipmentColumn, (s: ListedShipment) => ReactNode> = {
   merchant: (s) => s.merchantName,
   store: (s) => s.storeName,
   phone: (s) => <Code>{s.recipientPhone}</Code>,
@@ -59,9 +61,14 @@ export const COLUMN_CELLS: Record<ShipmentColumn, (s: ShipmentSummary) => ReactN
   idle: (s) => <Idle shipment={s} />,
   moved: (s) => formatMoment(s.statusChangedAt),
   created: (s) => formatMoment(s.createdAt),
+  stored: (s) => s.storedAt && formatMoment(s.storedAt),
   amount: (s) => <b className="font-semibold tabular-nums">{amountText(s.codAmount)}</b>,
   fee: (s) => (s.fee === null ? <NoArea /> : formatNumber(s.fee)),
   net,
+  money: (s) => moneyText(s.money),
+  closing: (s) => <Code>{s.money.closingId}</Code>,
+  payout: (s) => <Code>{s.money.payoutId}</Code>,
+  trip: (s) => <Code>{s.tripId}</Code>,
   pieces: (s) => formatNumber(s.pieces),
   reference: (s) => <Code>{s.reference}</Code>,
   oldNumber: (s) => <Code>{s.oldNumber}</Code>,

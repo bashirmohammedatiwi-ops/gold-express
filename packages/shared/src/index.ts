@@ -134,6 +134,7 @@ export * from "./setup-files.ts";
 export * from "./shipment.ts";
 export * from "./shipment-columns.ts";
 export * from "./shipment-conditions.ts";
+export * from "./shipment-money.ts";
 export * from "./shipment-number.ts";
 export * from "./shipment-sentence.ts";
 export * from "./shipment-text.ts";

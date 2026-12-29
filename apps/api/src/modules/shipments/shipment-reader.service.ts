@@ -7,23 +7,23 @@ import {
   type ShipmentTotals,
   type shipmentListQuery,
 } from "@dahab/shared";
-import { and, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
-import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
-import { numbersOfDays, wanted } from "./shipment-filters.ts";
+import { listedRows } from "./listed-rows.ts";
+import { amountSeen, numbersOfDays, wanted } from "./shipment-filters.ts";
 import {
-  deliveredWithin,
   FILTERED_DEPTH,
   isBroad,
   latestAt,
   matching,
+  pathOf,
   placesOf,
   someAt,
 } from "./shipment-paths.ts";
@@ -43,14 +43,15 @@ export class ShipmentReader {
   ): Promise<ShipmentList> {
     return this.#db.asActor(actor, async (tx) => {
       const rows = await tx
-        .select({ id: shipments.id, ...summaryFor(actor) })
+        .select({ id: shipments.id, ...summaryFor(actor), codAmount: amountSeen(actor, query) })
         .from(shipments)
         .leftJoin(areas, eq(areas.id, shipments.areaId))
         .where(await found(tx, actor, query, size + 1))
         .orderBy(desc(shipments.id))
         .limit(size + 1);
       const page = pageOf(rows, (row) => row.id, size);
-      return { ...page, items: page.items.map(({ id: _, ...row }) => toSummary(actor, row)) };
+      const items = page.items.map(({ id, ...row }) => ({ id, ...toSummary(actor, row) }));
+      return { ...page, items: await listedRows(tx, items) };
     });
   }
 
@@ -58,7 +59,7 @@ export class ShipmentReader {
     return this.#db.asActor(actor, async (tx) => {
       const most = COUNTED_SHIPMENTS + 1;
       const listed = tx
-        .select({ amount: visibleAmount(actor).as("amount") })
+        .select({ amount: amountSeen(actor, query).as("amount") })
         .from(shipments)
         .where(await found(tx, actor, query, most, someAt))
         .orderBy(desc(shipments.id))
@@ -111,9 +112,10 @@ async function found(
   depth: number,
   at: typeof latestAt | typeof someAt = latestAt,
 ): Promise<SQL | undefined> {
+  const path = q ? undefined : pathOf(filters);
   const where = and(
     shipmentsInScope(actor),
-    ...wanted(actor, filters),
+    ...wanted(actor, filters, path?.left),
     ...(await numbersOfDays(tx, filters)),
     cursor === undefined ? undefined : lt(shipments.id, cursor),
   );
@@ -125,6 +127,9 @@ async function found(
   const places = isBroad(filters) ? placesOf(actor, filters) : [];
   const ids = q
     ? matching(actor, q, slice)
-    : (deliveredWithin(filters, where, depth) ?? at(places, where, depth));
-  return and(where, ids && inArray(shipments.id, ids));
+    : path
+      ? path.latest(where, depth)
+      : at(places, where, depth);
+  // مصفوفة لا in: القاعدة لا تعرف كم رقماً سيأتي، فتمر أحياناً على كل الشحنات بدل أن تفتح هذه وحدها
+  return and(where, ids && sql`${shipments.id} = any (array${ids})`);
 }

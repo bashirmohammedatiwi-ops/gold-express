@@ -156,6 +156,12 @@ async function measureFilters(people: Record<string, string>) {
     "أربع محاولات": "minAttempts=4",
     "مبلغ كبير": "minAmount=5000000",
     "دخلت مخزن فرع": "passedBranchId=101",
+    "دخلت المخزن أمس": "storedFrom=today-1&storedTo=today-1",
+    "تحركت أمس": "movedFrom=today-1&movedTo=today-1",
+    "مالها عند المندوب": "money=courier",
+    "مالها في صندوق الإدارة": "money=company",
+    "لم يُدفع للتاجر": "money=owed",
+    "دُفع للتاجر": "money=paid",
   };
   for (const [who, cookie] of Object.entries(people)) {
     for (const [name, query] of Object.entries(filters)) {

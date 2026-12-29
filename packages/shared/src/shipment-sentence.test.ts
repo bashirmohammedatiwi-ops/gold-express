@@ -36,6 +36,24 @@ describe("جملة الموظف تصير فلاتر", () => {
     ["من اربيل وبلا منطقة", { fromBranchId: "3", needsArea: "true" }],
     ["الموصل اخر 7 ايام", { governorate: "nineveh", createdFrom: "today-6", createdTo: "today" }],
     ["المسلّمة آخر أسبوع", { deliveredFrom: "today-6", deliveredTo: "today" }],
+    ["مالها عند المندوب", { money: "courier" }],
+    ["نقدها لم يُعدّ في النجف", { money: "courier", atBranchId: "1" }],
+    ["فلوسها في فرع البصرة", { money: "branch", atBranchId: "2" }],
+    ["مالها في الطريق", { money: "to_company" }],
+    ["مالها خرج إلى التاجر", { money: "to_merchant" }],
+    ["مالها في صندوق الإدارة", { money: "company" }],
+    [
+      "لم يُدفع للتاجر وسلمت أمس",
+      { money: "owed", deliveredFrom: "today-1", deliveredTo: "today-1" },
+    ],
+    ["مدفوعة للتاجر", { money: "paid" }],
+    ["مالها عند شركة التوصيل", { money: "carrier" }],
+    ["دفعة 12", { payoutId: "12" }],
+    ["إقفال المندوب رقم 5", { closingId: "5" }],
+    ["في الرحلة ٧", { tripId: "7" }],
+    ["دخلت المخزن أمس", { storedFrom: "today-1", storedTo: "today-1" }],
+    ["تحركت آخر 3 أيام", { movedFrom: "today-2", movedTo: "today" }],
+    ["دخلت مخزن النجف", { passedBranchId: "1" }],
     ["بين 3 محاولات تحت 25,000 دينار", { minAttempts: "3", maxAmount: "25000", q: "بين" }],
   ])("%s", (text, filters) => {
     expect(read(text)).toEqual(filters);
@@ -81,6 +99,17 @@ describe("الفلاتر تُقرأ جملاً", () => {
       "مبلغها بين 50,000 و100,000",
     ]);
     expect(say({ minAmount: "50000" })).toEqual(["مبلغها 50,000 فأكثر"]);
+    expect(say({ storedFrom: "today-1", storedTo: "today-1" })).toEqual(["دخلت المخزن أمس"]);
+    expect(say({ movedFrom: "today" })).toEqual([expect.stringContaining("آخر حركتها من")]);
+  });
+
+  test("المال ومستنداته جمل تُفهم وحدها", () => {
+    expect(say({ money: "to_company", payoutId: "12", closingId: "5", tripId: "7" })).toEqual([
+      "مالها في الطريق إلى الإدارة",
+      "في دفعة التاجر 12",
+      "في إقفال المندوب 5",
+      "حُمّلت في الرحلة 7",
+    ]);
   });
 
   test("كلمة فرع لا تتكرر لفرع اسمه يبدأ بها", () => {

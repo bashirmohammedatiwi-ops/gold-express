@@ -6,12 +6,22 @@ import {
   FAILURE_REASONS,
   type FilterValues,
   GOVERNORATES,
+  MONEY_PLACES,
   STATUS_LABELS,
+  UNPAID_DUES,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { LabelOptions, NamedOptions } from "@/components/choices";
-import { AmountField, Button, CheckLine, DateField, Dialog, SelectField } from "@/components/ui";
+import {
+  AmountField,
+  Button,
+  CheckLine,
+  DateField,
+  Dialog,
+  SelectField,
+  TextField,
+} from "@/components/ui";
 import { isoDate } from "@/lib/format";
 import { branchesQuery, couriersQuery, useMe } from "@/lib/queries";
 import { branchNamesQuery } from "@/lib/work-queries";
@@ -33,7 +43,7 @@ export function ConditionsDialog({ onClose, ...part }: PartProps & { onClose: ()
           <Times {...part} />
         </Group>
         <Group title="المال">
-          <Amounts {...part} />
+          <Money {...part} />
         </Group>
         <Group title="ما بها">
           <Troubles {...part} />
@@ -136,7 +146,9 @@ function Times(part: PartProps) {
   return (
     <>
       <Period label="أُضيفت" first="createdFrom" last="createdTo" {...part} />
+      <Period label="دخلت المخزن" first="storedFrom" last="storedTo" {...part} />
       <Period label="سُلّمت" first="deliveredFrom" last="deliveredTo" {...part} />
+      <Period label="آخر حركتها" first="movedFrom" last="movedTo" {...part} />
       <Choice {...part} label="مؤجلة إلى" name="postponed" any="مؤجلة أو لا">
         <option value="past">موعد فات</option>
         <option value="today">اليوم</option>
@@ -168,6 +180,7 @@ const PERIODS = [
 ] as const;
 const CUSTOM = "custom";
 
+type PeriodOf = "created" | "stored" | "delivered" | "moved";
 function Period({
   label,
   first,
@@ -176,8 +189,8 @@ function Period({
   onChange,
 }: PartProps & {
   label: string;
-  first: "createdFrom" | "deliveredFrom";
-  last: "createdTo" | "deliveredTo";
+  first: `${PeriodOf}From`;
+  last: `${PeriodOf}To`;
 }) {
   const [from, to] = [filters[first] ?? "", filters[last] ?? ""];
   const known = PERIODS.find(([, start, end]) => start === from && end === to)?.[0];
@@ -219,24 +232,53 @@ function Period({
   );
 }
 
-const Amounts = ({ filters, onChange }: PartProps) => (
-  <>
-    <AmountField
-      label="المبلغ من"
-      required={false}
-      min={0}
-      defaultValue={filters.minAmount}
-      onBlur={(event) => onChange({ minAmount: event.target.value })}
-    />
-    <AmountField
-      label="إلى"
-      required={false}
-      min={0}
-      defaultValue={filters.maxAmount}
-      onBlur={(event) => onChange({ maxAmount: event.target.value })}
-    />
-  </>
-);
+const DOCUMENTS = [
+  ["payoutId", "دفعة التاجر رقم"],
+  ["closingId", "إقفال المندوب رقم"],
+  ["tripId", "الرحلة رقم"],
+] as const;
+
+function Money(part: PartProps) {
+  const { filters, onChange } = part;
+  return (
+    <>
+      <Choice {...part} label="أين مالها" name="money" any="أي مكان">
+        <optgroup label="النقد الآن">
+          <LabelOptions labels={MONEY_PLACES} />
+        </optgroup>
+        <optgroup label="حق التاجر">
+          <LabelOptions labels={UNPAID_DUES} />
+        </optgroup>
+      </Choice>
+      {DOCUMENTS.map(([name, label]) => (
+        <TextField
+          key={name}
+          label={label}
+          type="number"
+          inputMode="numeric"
+          dir="ltr"
+          min={1}
+          defaultValue={filters[name]}
+          onBlur={(event) => onChange({ [name]: event.target.value })}
+        />
+      ))}
+      <AmountField
+        label="المبلغ من"
+        required={false}
+        min={0}
+        defaultValue={filters.minAmount}
+        onBlur={(event) => onChange({ minAmount: event.target.value })}
+      />
+      <AmountField
+        label="إلى"
+        required={false}
+        min={0}
+        defaultValue={filters.maxAmount}
+        onBlur={(event) => onChange({ maxAmount: event.target.value })}
+      />
+    </>
+  );
+}
 
 function Troubles(part: PartProps) {
   return (
