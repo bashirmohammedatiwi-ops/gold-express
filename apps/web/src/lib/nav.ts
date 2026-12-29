@@ -30,6 +30,7 @@ import {
   MERCHANT_TABS,
   MONEY_TABS,
   MOVES_BRANCHES,
+  OFF_MENU_TABS,
   OPERATION_TABS,
   SEES_CASH,
   SEES_PAYOUTS,
@@ -264,10 +265,15 @@ export const worksInStore = (me: Me["user"]): boolean =>
 export const worksAtCashDesk = (me: Me["user"]): boolean =>
   me.scope === "branch" && can(me, "cash.receive") && !can(me, "couriers.supervise");
 
-const permitted = <T extends { needsAny: readonly Permission[] }>(
+const permitted = <T extends { needsAny: readonly Permission[]; isCompanyWide?: true }>(
   me: Me["user"],
   all: readonly T[],
-) => all.filter(({ needsAny }) => needsAny.some((permission) => can(me, permission)));
+) =>
+  all.filter(
+    ({ needsAny, isCompanyWide }) =>
+      needsAny.some((permission) => can(me, permission)) &&
+      (!isCompanyWide || me.scope === "company"),
+  );
 
 function menuOf(me: Me["user"]): readonly MenuItem[] {
   if (worksInFollowUp(me)) return FOLLOW;
@@ -279,13 +285,31 @@ function menuOf(me: Me["user"]): readonly MenuItem[] {
 /** يُفتح القسم على أول شاشة يراها صاحبه: من يعدّ لا يرى «أين النقد»، والمدقق لا يأخذ مهمة متابعة */
 export const sectionsOf = (me: Me["user"]): Section[] =>
   permitted(me, me.isMoving ? [moving, ...menuOf(me)] : menuOf(me)).map((item) => {
-    const screens = permitted(me, item.tabs ?? []).filter(
-      ({ isCompanyWide }) => !isCompanyWide || me.scope === "company",
-    );
+    const screens = permitted(me, item.tabs ?? []);
     const opensItself =
       !item.tabs || item.hasCards || screens.some(({ href }) => href === item.href);
     return { ...item, screens, href: opensItself ? item.href : (screens[0]?.href ?? item.href) };
   });
+
+/** شاشات خارج القائمة تحق له */
+export const offMenuOf = (me: Me["user"]): Tab[] => permitted(me, OFF_MENU_TABS);
+
+const EVERY_SCREEN: readonly Pick<Tab, "href" | "label" | "needsAny" | "isCompanyWide">[] = [
+  ...[moving, ...COMPANY, ...BRANCH, ...STORE, ...CASHIER, ...FOLLOW].flatMap((item) =>
+    // القسم الذي له شاشات يُفتح على إحداها، فصلاحيته صلاحيتها
+    item.tabs && !item.hasCards ? item.tabs : [item, ...(item.tabs ?? [])],
+  ),
+  ...OFF_MENU_TABS,
+];
+
+/**
+ * الشاشة التي فتحها برابط وليست من عمله، أو undefined. ما لا نعرفه، كصفحة شحنة، يجيب عنه السيرفر.
+ * الشاشة الواحدة قد تكون في أكثر من قائمة بصلاحيات مختلفة، وتكفي واحدة منها.
+ */
+export function closedTo(me: Me["user"], pathname: string) {
+  const [first, ...others] = EVERY_SCREEN.filter(({ href }) => href === pathname);
+  return first && permitted(me, [first, ...others]).length === 0 ? first : undefined;
+}
 
 const isUnder = (pathname: string, href: string): boolean =>
   pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));

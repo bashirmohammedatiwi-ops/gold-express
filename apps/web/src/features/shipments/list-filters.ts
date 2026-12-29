@@ -11,7 +11,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
-import { couriersQuery, regionsQuery, stationsQuery, useMe } from "@/lib/queries";
+import { couriersQuery, RARELY, regionsQuery, stationsQuery, useMe } from "@/lib/queries";
 import { branchNamesQuery } from "@/lib/work-queries";
 
 const KEYS = [...SHIPMENT_FILTER_KEYS, "columns"] as const;
@@ -55,13 +55,14 @@ export function useBranchCouriers(): BranchCourier[] | undefined {
     ...couriersQuery(branchId ?? 0),
     enabled: branchId !== null,
     refetchInterval: false,
+    staleTime: RARELY,
   }).data;
 }
 
 /** اسم ما في الرابط رقمه. التاجر والمندوب من أول شحنة لهما في القائمة، فلا نطلب ملفيهما */
 export function useNameOf(first?: ShipmentSummary) {
   const branches = useQuery(branchNamesQuery).data;
-  const stations = useQuery(stationsQuery).data;
+  const stations = useQuery({ ...stationsQuery, staleTime: RARELY }).data;
   const regions = useQuery(regionsQuery).data;
   const couriers = useBranchCouriers();
   return (thing: NamedThing, id: string): string | undefined => {

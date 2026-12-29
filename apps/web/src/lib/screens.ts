@@ -1,0 +1,61 @@
+import { simplify } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
+import { helpAt } from "@/features/help/screens";
+import { offMenuOf } from "./nav";
+import type { Tab } from "./nav-tabs";
+import { modulesQuery, useMe } from "./queries";
+import { useSections } from "./use-sections";
+
+/** شاشة في الفهرس: اسمها وقسمها وأول سطر من شرحها */
+export interface Screen {
+  href: string;
+  label: string;
+  section: string;
+  about?: string | undefined;
+  /** الأسماء الأخرى التي تُبحث بها */
+  words: string;
+}
+
+/** التشكيل لا يكتبه أحد، والكلمة تُكتب بأكثر من شكل */
+const plain = (text: string): string => simplify(text.replaceAll(/[ً-ْ]/g, "")).toLowerCase();
+
+/** كل شاشة تحق لصاحب الحساب، بترتيب قائمته. ما ليس له لا يُذكر */
+export function useScreens(): Screen[] {
+  const me = useMe();
+  const modules = useQuery(modulesQuery).data ?? [];
+  const isOn = ({ module }: Tab) =>
+    !module || modules.some(({ name, isOn: runs }) => name === module && runs);
+  const inMenu = useSections().flatMap((section) => [
+    ...(section.screens.length === 0 || section.hasCards ? [{ ...section, section: "" }] : []),
+    ...section.screens.map((screen) => ({ ...screen, section: section.label })),
+  ]);
+  const offMenu = offMenuOf(me).map((screen) => ({ ...screen, section: "" }));
+  // شاشة في قسمين تُذكر مرة، في أولهما
+  const once = new Map<string, Screen>();
+  for (const { href, label, section } of [...inMenu, ...offMenu.filter(isOn)]) {
+    if (once.has(href)) continue;
+    const help = helpAt(href);
+    const words = plain([label, section, help?.also].join(" "));
+    once.set(href, {
+      href,
+      label,
+      section: section === label ? "" : section,
+      about: help?.lines[0],
+      words,
+    });
+  }
+  return [...once.values()];
+}
+
+/** كل كلمة كُتبت تظهر في اسم الشاشة أو أسمائها الأخرى، ومن اسمها نفسه أولاً، ثم من شرحها */
+export function findScreens(screens: Screen[], text: string): Screen[] {
+  const typed = plain(text).split(/\s+/).filter(Boolean);
+  const has = (where: string) => typed.every((word) => where.includes(word));
+  const rank = ({ label, words, about = "" }: Screen) =>
+    has(plain(label)) ? 0 : has(words) ? 1 : has(plain(about)) ? 2 : undefined;
+  return screens
+    .map((screen) => ({ screen, at: rank(screen) }))
+    .filter(({ at }) => at !== undefined)
+    .toSorted((a, b) => (a.at ?? 0) - (b.at ?? 0))
+    .map(({ screen }) => screen);
+}

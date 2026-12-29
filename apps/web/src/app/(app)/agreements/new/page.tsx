@@ -42,7 +42,7 @@ export default function NewAgreementPage() {
 
   return (
     <Page
-      title="سعر متفق عليه"
+      title="سعر متفق عليه جديد"
       back={{ href: "/agreements", label: "رجوع إلى الأسعار المتفق عليها" }}
       description="يسري بعد موافقة شخص آخر. وإذا رفع سعراً على التاجر ينتظر قبوله أيضاً"
       search={false}

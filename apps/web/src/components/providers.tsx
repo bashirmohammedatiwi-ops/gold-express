@@ -10,11 +10,15 @@ export function Providers({ children }: { children: ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
+            // بلا شبكة يفشل الطلب ويُقال ذلك، بدل أن يبقى «جارٍ التحميل» بلا نهاية
+            networkMode: "always",
             staleTime: 15_000,
             retry: (count, error) =>
               count < 2 &&
               !(error instanceof RequestError && error.status >= 400 && error.status < 500),
           },
+          // ما ضغطه أحد لا يُنفذ وحده بعد أن تعود الشبكة، فقد يكون فعله مرة ثانية بيده
+          mutations: { networkMode: "always" },
         },
       }),
   );

@@ -49,7 +49,7 @@ export function NoteCounter({
     onChange(text === "" ? others : { ...others, [note]: Number(text) });
   };
   return (
-    <div className="grid gap-1.5">
+    <div data-unsaved className="grid gap-1.5">
       {NOTES.map((note, index) => {
         const count = notes[`${note}`];
         return (

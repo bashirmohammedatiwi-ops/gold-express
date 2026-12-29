@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { AccountBar } from "@/components/account-bar";
 import { Page } from "@/components/page";
+import { ScreenFinder } from "@/components/screen-finder";
 import { IconTile } from "@/components/ui";
 import type { Section } from "@/lib/nav";
 import { useMe } from "@/lib/queries";
@@ -14,6 +15,7 @@ export default function MenuPage() {
   const me = useMe();
   return (
     <Page title="كل الأقسام" description={me.branchName ?? me.regionName ?? "الإدارة العامة"}>
+      <ScreenFinder className="border-control-line bg-field text-muted" />
       <nav aria-label="كل الأقسام" className="grid gap-3.5 md:grid-cols-2">
         {useSections().map((section) => (
           <SectionCard key={section.href} section={section} />

@@ -163,6 +163,20 @@ export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/agreements", label: "الأسعار المتفق عليها", needsAny: ["prices.read"] },
   { href: "/merchants/approvals", label: "تجار ينتظرون اتصالنا", needsAny: ["merchants.write"] },
 ];
+/** تُفتح من شاشة أخرى أو من الحساب، ويجدها في الفهرس من يعرف اسمها */
+export const OFF_MENU_TABS: readonly Tab[] = [
+  { href: "/shipments/new", label: "شحنة جديدة", needsAny: ["shipments.write"] },
+  { href: "/agreements/new", label: "سعر متفق عليه جديد", needsAny: ["agreements.propose"] },
+  { href: "/branches/new", label: "فرع جديد", needsAny: ["branches.write"] },
+  {
+    href: "/carriers/new",
+    label: "شركة توصيل جديدة",
+    needsAny: ["partners.write"],
+    module: "carriers",
+  },
+  { href: "/files", label: "ملفاتي", needsAny: ["dashboard.use"] },
+  { href: "/account", label: "حسابي", needsAny: ["dashboard.use"] },
+];
 export const SETTINGS_TABS: readonly Tab[] = [
   {
     href: "/settings/prices",

@@ -9,6 +9,7 @@ export * from "./api-guide/guide.ts";
 export * from "./api-guide/routes.ts";
 export * from "./api-guide/writer.ts";
 export * from "./api-test-life.ts";
+export * from "./arabic-text.ts";
 export * from "./assistant.ts";
 export * from "./audit-actions.ts";
 export * from "./audit-fields.ts";

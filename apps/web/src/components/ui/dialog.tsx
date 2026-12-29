@@ -3,11 +3,14 @@
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { hasUnsaved } from "@/lib/unsaved";
 import { Button } from "./button";
 import { FormError } from "./feedback";
 
 /** نافذة، وعلى الهاتف ورقة من أسفله بعرضه كله */
+const FIELD = "input:not([type=hidden], [type=file], :disabled), select, textarea";
+
 export function Dialog({
   title,
   description,
@@ -28,13 +31,29 @@ export function Dialog({
   const keepOpen = (event: Event) => {
     if (!dismissable) event.preventDefault();
   };
+  const [opener] = useState(focusedNow);
+  const body = useRef<HTMLDivElement>(null);
+  const [isAsking, setAsking] = useState(false);
+  const close = () => (body.current && hasUnsaved(body.current) ? setAsking(true) : onClose());
   return (
-    <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
+    <RadixDialog.Root open onOpenChange={(open) => !open && close()}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-[#0a0d29]/60" />
         <RadixDialog.Content
           onInteractOutside={keepOpen}
           onEscapeKeyDown={keepOpen}
+          onOpenAutoFocus={(event) => {
+            // أول ما يُركز عليه حقلها الأول، لا زر إغلاقها. وعلى الهاتف يغطيها لوح الكتابة، فلا يُفتح
+            event.preventDefault();
+            const field =
+              matchMedia("(pointer: fine)").matches && body.current?.querySelector(FIELD);
+            (field instanceof HTMLElement ? field : body.current)?.focus();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            // ما فُتحت منه قد يكون عملاً انتهى وخرج من الشاشة
+            (opener?.isConnected ? opener : document.querySelector("main"))?.focus();
+          }}
           {...(description ? {} : { "aria-describedby": undefined })}
           className={clsx(
             "fixed z-50 mx-auto flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-t-panel bg-panel text-ink max-sm:inset-x-0 max-sm:bottom-0 sm:inset-x-4 sm:top-1/2 sm:-translate-y-1/2 sm:rounded-b-panel",
@@ -62,14 +81,49 @@ export function Dialog({
             )}
           </div>
           {/* العنوان والأزرار ثابتة، وما بينهما ينزلق */}
-          <div data-dialog className="scroll-pb-24 overflow-y-auto px-6 pt-1 pb-6">
+          <div
+            ref={body}
+            data-dialog
+            tabIndex={-1}
+            className="outline-none scroll-pb-24 overflow-y-auto px-6 pt-1 pb-6"
+          >
             {children}
           </div>
+          {isAsking && <AskBeforeLosing onStay={() => setAsking(false)} onLeave={onClose} />}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
   );
 }
+
+/**
+ * ما كان التركيز عليه حين فُتحت، فيعود إليه بعد إغلاقها. Radix يعيده إلى زر يعرفه هو، ونوافذنا
+ * تُفتح من حال الشاشة بلا زر يعرفه. وما في قائمة منسدلة يختفي معها، فمكانه زر القائمة.
+ */
+function focusedNow(): HTMLElement | null {
+  const focused = typeof document === "undefined" ? null : document.activeElement;
+  const menu = focused?.closest("[role=menu]")?.getAttribute("aria-labelledby");
+  return menu ? document.getElementById(menu) : focused instanceof HTMLElement ? focused : null;
+}
+
+/** ضغطة خارج النافذة أو مفتاح الخروج لا يمسحان ما كُتب بلا سؤال */
+const AskBeforeLosing = ({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) => (
+  <div
+    role="alertdialog"
+    aria-label="لم تحفظ ما كتبته"
+    className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-gold-wash px-6 py-4"
+  >
+    <b className="text-gold-text">لم تحفظ ما كتبته.</b>
+    <span className="flex gap-2">
+      <Button variant="danger" onClick={onLeave}>
+        أغلق بلا حفظ
+      </Button>
+      <Button autoFocus onClick={onStay}>
+        أكمل الكتابة
+      </Button>
+    </span>
+  </div>
+);
 
 /** آخر النموذج: رسالة الخطأ وزرا الحفظ والإلغاء */
 export function FormActions({

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { DownloadButton, type DownloadProps } from "@/features/downloads/download-button";
 import { ShipmentSearch } from "@/features/shipments/shipment-search";
+import { PageTools } from "./page-tools";
 import { SectionTabs } from "./section-tabs";
 
 /** شاشة كاملة: الرأس الأزرق وفيه اسمها وأفعالها والتنزيل والبحث، ثم محتواها */
@@ -33,6 +34,8 @@ export function Page({
 }) {
   return (
     <div className="min-h-full">
+      {/* من يفتح خمس شاشات في خمسة ألسنة يعرفها من أسمائها */}
+      <title>{typeof title === "string" ? `${title} · ذهب اكسبرس` : "ذهب اكسبرس"}</title>
       <header className="edge flex flex-col gap-4 bg-hero on-blue px-4 pt-4.5 lg:px-6.5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           {/* البحث يضيق أولاً، ثم ينزل تحت الاسم. والاسم لا يُكسر في عمود ضيق */}
@@ -48,7 +51,10 @@ export function Page({
             )}
             <div className="min-w-0">
               <h1 className="text-2xl leading-snug">{title}</h1>
-              {description && <p className="text-on-brand-muted">{description}</p>}
+              <div className="flex flex-wrap items-center gap-x-4 text-on-brand-muted">
+                {description && <p>{description}</p>}
+                <PageTools />
+              </div>
             </div>
           </div>
           {actions && (

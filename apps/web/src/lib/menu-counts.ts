@@ -1,10 +1,10 @@
 import { can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useMe } from "./queries";
+import { RARELY, useMe } from "./queries";
 import { caseCountsQuery, ticketCountsQuery } from "./work-queries";
 
 /** القائمة في كل شاشة، فتُسأل أقل من الشاشة نفسها */
-const EVERY = { refetchInterval: 120_000, staleTime: 60_000 };
+const EVERY = { refetchInterval: 120_000, staleTime: RARELY };
 
 /** ما ينتظر صاحب الحساب نفسه في كل قسم، بمسار القسم */
 export function useMenuCounts(): Partial<Record<string, number>> {

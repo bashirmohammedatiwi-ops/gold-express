@@ -30,6 +30,7 @@ export function ScannerInput({
   }, [paused]);
   return (
     <form
+      data-instant
       onSubmit={(event) => {
         event.preventDefault();
         if (!input.current) return;

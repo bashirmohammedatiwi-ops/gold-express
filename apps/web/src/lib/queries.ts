@@ -48,12 +48,16 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { api, queryString } from "./api";
+import { forgetSaved } from "./unsaved";
 import { listQuery } from "./work-queries";
+
+/** عمر ما لا يتغير أثناء العمل عليه: أسماء الفروع والأقسام. كل حفظ يجدده على أي حال */
+export const RARELY = 60_000;
 
 export const meQuery = queryOptions({
   queryKey: ["me"],
   queryFn: () => api<Me>("/auth/me"),
-  staleTime: 60_000,
+  staleTime: RARELY,
 });
 type DayFilters = { regionId?: string; branchId?: string | number; day?: string };
 /** بلا فلتر: كل ما في نطاق المستخدم اليوم. تتجدد وحدها لأن اللوحة تبقى مفتوحة طول اليوم */
@@ -89,6 +93,7 @@ export const areasQuery = queryOptions({
 export const modulesQuery = queryOptions({
   queryKey: ["modules"],
   queryFn: () => api<OptionalModule[]>("/modules"),
+  staleTime: RARELY,
 });
 /** قسم يظهر في شاشات غيره ما دام يعمل */
 export const useModuleIsOn = (wanted: string): boolean =>
@@ -153,10 +158,12 @@ export const shipmentQuery = (number: string) =>
 export const branchesQuery = queryOptions({
   queryKey: ["branches"],
   queryFn: () => api<Branch[]>("/branches"),
+  staleTime: RARELY,
 });
 export const regionsQuery = queryOptions({
   queryKey: ["regions"],
   queryFn: () => api<Region[]>("/regions"),
+  staleTime: RARELY,
 });
 export const sessionsQuery = queryOptions({
   queryKey: ["sessions"],
@@ -272,6 +279,9 @@ export function useSave<Input, Output>(save: (input: Input) => Promise<Output>) 
   const client = useQueryClient();
   return useMutation({
     mutationFn: save,
-    onSuccess: () => client.invalidateQueries(),
+    onSuccess: () => {
+      forgetSaved();
+      return client.invalidateQueries();
+    },
   });
 }

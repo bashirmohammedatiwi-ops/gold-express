@@ -74,6 +74,8 @@ export function Pick({
 }) {
   const row = {
     "aria-current": chosen || undefined,
+    // يأخذ مكان المفتوح الآن، فيُسأل أولاً عما كُتب فيه ولم يُحفظ
+    "data-opens": true,
     className: clsx(
       "flex min-h-15 w-full items-center gap-3 rounded-control px-3.5 py-2.5 text-start",
       chosen ? "on-blue bg-hero" : "bg-sand hover:bg-brand-tint",

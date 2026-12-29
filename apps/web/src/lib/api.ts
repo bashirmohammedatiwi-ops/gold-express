@@ -18,6 +18,10 @@ const OFFLINE: ApiError = {
   message: "تعذر الاتصال بالسيرفر. تأكد من الإنترنت وحاول مرة ثانية",
 };
 
+/** لم نصل السيرفر، فلا نعرف جوابه. غيره جواب منه */
+export const isOffline = (error: unknown): boolean =>
+  error instanceof RequestError && error.code === OFFLINE.code;
+
 export interface RequestOptions {
   method?: string;
   /** ملف يُرسل كما هو، وغيره JSON */

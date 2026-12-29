@@ -11,6 +11,7 @@ import { usePageSetting } from "@/lib/page-setting";
 import { useOpenSection, useSections } from "@/lib/use-sections";
 import { AccountBar } from "./account-bar";
 import { Brand } from "./brand";
+import { ScreenFinder } from "./screen-finder";
 
 /** قائمة الحاسوب. تُطوى إلى أيقونات لمن يريد جدولاً أعرض. على الهاتف مكانها PhoneTabs */
 export function SideMenu() {
@@ -24,6 +25,12 @@ export function SideMenu() {
           <Brand onBrand />
         </Link>
         <FoldButton />
+      </div>
+      <div className="px-3 pb-2">
+        <ScreenFinder
+          withShortcut
+          className="border-white/20 text-on-brand-muted hover:bg-white/10 folded:justify-center"
+        />
       </div>
       <nav aria-label="الأقسام" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3">
         {sections.map((section) => (

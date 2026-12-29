@@ -3,9 +3,10 @@
 import { isShipmentNumber, type ShipmentList, toLatinDigits } from "@dahab/shared";
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type FocusEvent, useEffect, useRef, useState } from "react";
+import { type FocusEvent, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useSearchText } from "@/lib/filters";
+import { useShortcut } from "@/lib/shortcuts";
 import { listHref } from "./list-filters";
 import { SearchResults } from "./search-results";
 import { useSentenceReader } from "./sentence-reader";
@@ -30,17 +31,7 @@ export function ShipmentSearch() {
     if (!currentTarget.contains(relatedTarget)) setOpen(false);
   };
 
-  useEffect(() => {
-    const focus = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      const typing = target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
-      if (event.key !== "/" || typing) return;
-      event.preventDefault();
-      input.current?.focus();
-    };
-    window.addEventListener("keydown", focus);
-    return () => window.removeEventListener("keydown", focus);
-  }, []);
+  useShortcut(["/", "Slash"], () => input.current?.focus());
 
   /** رقمنا الكامل يفتح شحنته، إلا إذا كان رقماً قديماً أو وصلاً لغيرها أيضاً: تُعرض كلها */
   async function open(text: string, number: string) {

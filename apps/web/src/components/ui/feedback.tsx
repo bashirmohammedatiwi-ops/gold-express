@@ -1,9 +1,11 @@
 "use client";
 
 import clsx from "clsx";
+import { Inbox, LockKeyhole, type LucideIcon, SearchX, TriangleAlert, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
-import { RequestError } from "@/lib/api";
+import { isOffline, RequestError } from "@/lib/api";
 import { Button } from "./button";
+import { IconTile } from "./rows";
 
 const TONES = {
   neutral: "bg-sand text-muted",
@@ -56,28 +58,87 @@ export function FormError({ error }: { error: unknown }) {
 export const fieldErrors = (error: unknown): Record<string, string> =>
   error instanceof RequestError ? error.fields : {};
 
-/** حالات التحميل والخطأ والفراغ لكل قائمة */
+/** قلب بطاقة ليس فيها ما يُعرض: ماذا حدث، وماذا يفعل من يقرؤها */
+export function StateNote({
+  icon: Icon,
+  title,
+  detail,
+  isAlert = false,
+  children,
+}: {
+  icon: LucideIcon;
+  title: ReactNode;
+  detail?: ReactNode;
+  isAlert?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      role={isAlert ? "alert" : undefined}
+      className="flex flex-col items-center gap-3 px-5 py-7 text-center"
+    >
+      <IconTile icon={Icon} tone={isAlert ? "bad" : "brand"} />
+      <div className="max-w-md">
+        <p className={detail || isAlert ? "font-semibold" : "text-muted"}>{title}</p>
+        {detail && <p className="text-muted">{detail}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** ليست من عمله. لا زر «حاول» لها، فالجواب نفسه في كل مرة */
+export const NotAllowed = ({ title, children }: { title: ReactNode; children?: ReactNode }) => (
+  <StateNote
+    icon={LockKeyhole}
+    title={title}
+    detail="إذا كانت من عملك فاطلبها من مديرك، وهو يضيفها إلى دورك."
+  >
+    {children}
+  </StateNote>
+);
+
+function Failure({ error, onRetry }: { error: Error; onRetry: () => unknown }) {
+  const status = error instanceof RequestError ? error.status : undefined;
+  if (status === 403) return <NotAllowed title={error.message} />;
+  if (status === 404) return <StateNote icon={SearchX} title={error.message} />;
+  return (
+    <StateNote icon={isOffline(error) ? WifiOff : TriangleAlert} title={error.message} isAlert>
+      <Button variant="secondary" onClick={onRetry}>
+        حاول مرة ثانية
+      </Button>
+    </StateNote>
+  );
+}
+
+const WAITING_ROWS = ["w-2/3", "w-1/2", "w-3/5"];
+const Waiting = () => (
+  <div role="status" className="flex animate-pulse flex-col gap-4 p-5 motion-reduce:animate-none">
+    <span className="sr-only">جارٍ التحميل…</span>
+    {WAITING_ROWS.map((width) => (
+      <span key={width} aria-hidden className="flex items-center gap-3.5">
+        <span className="size-9 shrink-0 rounded-control bg-sand" />
+        <span className={clsx("h-4 rounded-pill bg-sand", width)} />
+      </span>
+    ))}
+  </div>
+);
+
+/** التحميل، والفراغ، وعدم الصلاحية، وانقطاع الشبكة: أربعة أشياء مختلفة في كل قائمة */
 export function ListState({
-  query,
+  query: { data, error, isPending, refetch },
   empty,
   emptyText,
 }: {
-  query: { isPending: boolean; error: Error | null; refetch: () => unknown };
+  query: { data?: unknown; isPending: boolean; error: Error | null; refetch: () => unknown };
   empty: boolean;
   emptyText: string;
 }) {
-  if (query.error) {
-    return (
-      <div className="flex flex-col items-center gap-3 px-4 py-12 text-sm">
-        <p role="alert">{query.error.message}</p>
-        <Button variant="secondary" onClick={() => query.refetch()}>
-          حاول مرة ثانية
-        </Button>
-      </div>
-    );
+  if (error) {
+    // ما حُمّل قبل الانقطاع يبقى أمامه، وشريط الاتصال فوقه يقول إنه قديم
+    const isStillShown = isOffline(error) && data !== undefined && !empty;
+    return isStillShown ? null : <Failure error={error} onRetry={refetch} />;
   }
-  if (query.isPending) {
-    return <p className="px-4 py-12 text-center text-sm text-muted">جارٍ التحميل…</p>;
-  }
-  return empty ? <p className="px-4 py-12 text-center text-sm text-muted">{emptyText}</p> : null;
+  if (isPending) return <Waiting />;
+  return empty ? <StateNote icon={Inbox} title={emptyText} /> : null;
 }

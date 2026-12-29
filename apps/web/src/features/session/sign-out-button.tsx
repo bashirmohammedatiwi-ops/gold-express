@@ -30,6 +30,8 @@ export function SignOutButton({
   return (
     <Button
       variant="quiet"
+      // يخرج من الشاشة، فيُسأل أولاً عما لم يُحفظ
+      data-opens
       busy={signOut.isPending}
       onClick={() => signOut.mutate()}
       className={className}
