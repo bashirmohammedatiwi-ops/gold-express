@@ -18,6 +18,7 @@ const member = (job: Membership["job"], over: Partial<Membership> = {}): Members
   allStores: false,
   storeIds: [KARRADA],
   onlyOwn: false,
+  governorates: [],
   ...over,
 });
 const owner = member("owner", { allStores: true, storeIds: [] });
@@ -54,6 +55,11 @@ describe("فريق التاجر", () => {
     expect(mayManage(manager, member("packing", { powers: ["fee.read"] }))).toBe(false);
     expect(mayManage(manager, member("packing", { onlyOwn: true }))).toBe(false);
     expect(mayManage(owner, member("packing", { onlyOwn: true }))).toBe(true);
+    const inBasra = { governorates: ["basra"] } as const;
+    expect(mayManage(manager, member("packing", inBasra))).toBe(false);
+    expect(mayManage(owner, member("packing", inBasra))).toBe(true);
+    // مقيّد لا يضيف من يرى ما لا يراه هو
+    expect(mayManage(member("store_manager", inBasra), member("packing"))).toBe(false);
     for (const job of ["store_manager", "accountant", "owner"] as const) {
       expect(mayManage(manager, member(job, { powers: [] }))).toBe(false);
     }

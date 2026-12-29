@@ -1,7 +1,7 @@
 /** سجل زبائن التاجر من تطبيقه: نسخة في هاتفه لمن يعمل بلا إنترنت، وحذف زبون منه */
 import { maskPhone, RECENT_CUSTOMERS, type RecentCustomer } from "@dahab/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { type Db, elevated } from "../../db/client.ts";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { areas, customerRemovals, shipments } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
@@ -11,6 +11,32 @@ import type { PhoneMarks } from "./phone-marks.ts";
 
 /** أحدث شحنات تكفي لإيجاد آخر زبائنه، ولو تكرر أكثرهم */
 const RECENT_SHIPMENTS = 1000;
+
+/** زبون حذفه التاجر من سجله لا يعود بشحناته القديمة. أحدث منها يعيده */
+export async function notRemoved<Row extends { phone: string; createdAt: Date }>(
+  tx: Tx,
+  marks: PhoneMarks,
+  merchantId: number,
+  rows: readonly Row[],
+): Promise<Row[]> {
+  const every = new Map(rows.map(({ phone }) => [phone, marks.every(phone)]));
+  const removed = await tx
+    .select()
+    .from(customerRemovals)
+    .where(
+      and(
+        eq(customerRemovals.merchantId, merchantId),
+        inArray(customerRemovals.phoneFingerprint, [...every.values()].flat()),
+      ),
+    );
+  return rows.filter(
+    ({ phone, createdAt }) =>
+      !removed.some(
+        ({ phoneFingerprint, removedAt }) =>
+          every.get(phone)?.includes(phoneFingerprint) && removedAt >= createdAt,
+      ),
+  );
+}
 
 export class OwnCustomersService {
   readonly #db: Db;
@@ -75,30 +101,11 @@ export class OwnCustomersService {
         .orderBy(sql`${newest.id} desc`)
         .limit(RECENT_CUSTOMERS);
 
-      const removed = await tx
-        .select()
-        .from(customerRemovals)
-        .where(
-          and(
-            eq(customerRemovals.merchantId, merchantId),
-            inArray(
-              customerRemovals.phoneFingerprint,
-              rows.flatMap(({ phone }) => this.#marks.every(phone)),
-            ),
-          ),
-        );
-      return rows
-        .filter(({ phone, createdAt }) => {
-          const marks = this.#marks.every(phone);
-          return !removed.some(
-            ({ phoneFingerprint, removedAt }) =>
-              marks.includes(phoneFingerprint) && removedAt >= createdAt,
-          );
-        })
-        .map(({ id: _, status, createdAt: __, ...customer }) => ({
-          ...customer,
-          wasDelivered: status === "delivered" || status === "partially_delivered",
-        }));
+      const kept = await notRemoved(tx, this.#marks, merchantId, rows);
+      return kept.map(({ id: _, status, createdAt: __, ...customer }) => ({
+        ...customer,
+        wasDelivered: status === "delivered" || status === "partially_delivered",
+      }));
     });
   }
 

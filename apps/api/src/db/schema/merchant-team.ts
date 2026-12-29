@@ -1,5 +1,5 @@
 /** دخول التاجر وموظفيه. منفصل عن users: لا جلسة ولا صلاحية تعبر من جهة إلى الأخرى */
-import { MEMBER_JOBS, type OptionalPower } from "@dahab/shared";
+import { type Governorate, MEMBER_JOBS, type OptionalPower } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -55,6 +55,8 @@ export const merchantMembers = pgTable(
     allStores: boolean("all_stores").notNull(),
     /** يرى الشحنات التي أنشأها هو فقط */
     onlyOwn: boolean("only_own").notNull().default(false),
+    /** زبائن هذه المحافظات وحدها. فارغة: كلها */
+    governorates: text("governorates").array().$type<Governorate[]>().notNull().default([]),
     discountPerShipment: amount("discount_per_shipment").notNull(),
     discountPerDay: amount("discount_per_day").notNull(),
     inviteEndsAt: instant("invite_ends_at"),
@@ -84,6 +86,12 @@ export const merchantMembers = pgTable(
     check(
       "merchant_members_stop_has_reason",
       sql`(${t.stoppedAt} is null) = (${t.stopReason} is null)`,
+    ),
+    // المال للحساب كله، ومن يضيف موظفاً قد يعطيه ما لا يراه هو
+    check(
+      "merchant_members_part_has_limits",
+      sql`cardinality(${t.governorates}) = 0
+        or (${t.job} <> 'owner' and not ${t.powers} && array['money.use', 'team.manage'])`,
     ),
     check(
       "merchant_members_money_covers_all",

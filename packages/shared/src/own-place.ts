@@ -1,6 +1,6 @@
 /** أين الطلب الآن بكلمة يفهمها التاجر، وما يفعله هو به بعدها */
 import type { OwnNeed } from "./merchant-shipment.ts";
-import { type MemberPower, type Membership, memberCan } from "./merchant-team.ts";
+import { type MemberPower, type Membership, memberCan, seesPart } from "./merchant-team.ts";
 import { type Direction, FINAL_STATUSES, type Status } from "./shipment.ts";
 
 /** الأربعة الأولى طريقه إلى الزبون. والأخيران خارج الطريق، فلا يُعدّ راجع مع ما وصل */
@@ -81,14 +81,14 @@ export interface OwnFactsNow extends Whereabouts {
 /** null: لا شيء عليه الآن، أو ليس له أن يفعله */
 export function ownNext(
   facts: OwnFactsNow,
-  member: Pick<Membership, "job" | "powers" | "onlyOwn"> & { isHeld?: boolean },
+  member: Pick<Membership, "job" | "powers" | "onlyOwn" | "governorates"> & { isHeld?: boolean },
 ): { step: OwnStep; text: string } | null {
   const step = stepFor(facts);
   if (!step) return null;
   const { text, powers } = STEPS[step];
   const isWhole = powers.every((power) => power === "shipments.handover");
-  // العدد فيه شحنات غيره، فلا يؤكده ولا يطلب له مندوباً من يرى شحناته وحدها
-  if (isWhole && member.onlyOwn) return null;
+  // العدد فيه شحنات لا يراها، فلا يؤكده ولا يطلب له مندوباً
+  if (isWhole && seesPart(member)) return null;
   return powers.some((power) => memberCan(member, power)) ? { step, text } : null;
 }
 function stepFor(s: OwnFactsNow): OwnStep | null {

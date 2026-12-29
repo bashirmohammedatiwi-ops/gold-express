@@ -50,7 +50,7 @@ export async function measureMerchantApp() {
       job: "owner",
       powers: [],
     },
-    ...{ allStores: true, storeIds: [], onlyOwn: false },
+    ...{ allStores: true, storeIds: [], onlyOwn: false, governorates: [] },
     ...{ discountPerShipment: 0, discountPerDay: 0 },
   };
   const reader = new OwnShipmentsReader(db, "");

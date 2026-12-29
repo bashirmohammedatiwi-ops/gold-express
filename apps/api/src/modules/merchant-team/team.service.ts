@@ -31,7 +31,14 @@ import { endMemberSessions, storesSeenBy } from "./member-sessions.ts";
 import { askOnClash, assertPhoneFree } from "./phone-clash.ts";
 import type { PhoneCodes } from "./phone-codes.ts";
 import { inviteEnd } from "./places.ts";
-import { isShownTo, membershipOf, readTeam, type TeamRow, toTeamMember } from "./team-view.ts";
+import {
+  governoratesText,
+  isShownTo,
+  membershipOf,
+  readTeam,
+  type TeamRow,
+  toTeamMember,
+} from "./team-view.ts";
 import { assertOnlyHere, giveTemporary } from "./temporary-password.ts";
 
 const NOT_YOURS = "هذا الموظف يديره صاحب الحساب";
@@ -86,7 +93,6 @@ export class TeamService {
             .insert(merchantMembers)
             .values({
               ...values,
-              powers: [...plan.powers],
               merchantId: member.merchantId,
               fullName,
               phone,
@@ -118,7 +124,7 @@ export class TeamService {
       const { storeIds, ...values } = plan;
       await tx
         .update(merchantMembers)
-        .set({ ...values, powers: [...plan.powers], fullName })
+        .set({ ...values, fullName })
         .where(eq(merchantMembers.id, id));
       await tx.delete(merchantMemberStores).where(eq(merchantMemberStores.memberId, id));
       await putStores(tx, member.merchantId, id, storeIds);
@@ -306,6 +312,7 @@ const describe = ({ row, stores }: TeamRow) => ({
   powers: row.powers.map((power) => POWER_LABELS[power]).join("، "),
   stores: row.allStores ? "كل المتاجر" : stores.map(({ name }) => name).join("، "),
   onlyOwn: row.onlyOwn,
+  governorates: governoratesText(row.governorates),
   discountPerShipment: row.discountPerShipment,
   discountPerDay: row.discountPerDay,
 });

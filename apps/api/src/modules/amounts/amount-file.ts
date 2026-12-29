@@ -4,7 +4,7 @@ import { and, desc, eq, gte, ne, type SQL, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { amountRequests, merchantMembers } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
-import type { Member } from "../../lib/member.ts";
+import { type Member, worksIn } from "../../lib/member.ts";
 import { TODAY } from "../../lib/today.ts";
 import { IS_WORKER, loadWorker } from "../merchant-team/places.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
@@ -157,9 +157,10 @@ export const hasApprover = (tx: Tx, row: ShipmentRow, cut: number): Promise<bool
   });
 
 /** كشرط shipmentsOfMember، لشحنة مقروءة */
-const sees = (member: Member, { storeId, createdByMember }: ShipmentRow): boolean =>
+const sees = (member: Member, { storeId, createdByMember, governorate }: ShipmentRow): boolean =>
   memberCan(member, "shipments.read") &&
   (!member.onlyOwn || createdByMember === member.id) &&
+  worksIn(member, governorate) &&
   (member.allStores ||
     (storeId === null ? member.storeIds.length === 0 : member.storeIds.includes(storeId)));
 

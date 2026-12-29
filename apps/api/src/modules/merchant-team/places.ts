@@ -78,6 +78,7 @@ export async function memberFrom(
     allStores: member.allStores,
     storeIds: ((await storesOfMembers(tx, [member.id])).get(member.id) ?? []).map(({ id }) => id),
     onlyOwn: member.onlyOwn,
+    governorates: member.governorates,
     discountPerShipment: member.discountPerShipment,
     discountPerDay: member.discountPerDay,
   };

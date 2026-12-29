@@ -88,6 +88,7 @@ export async function createWorld({ modules, messages = "print" }: WorldOptions 
     PHOTOS_DIR: photosDir,
     BUCKET_REGION: "auto",
     MESSAGES: messages,
+    PUSH: "off" as const,
     BACKGROUND: true,
     ASSISTANT: "rehearsal" as const,
   };

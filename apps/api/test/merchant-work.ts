@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { OwnShipment, OwnShipmentCounts, OwnShipmentList } from "@dahab/shared";
+import { sql } from "drizzle-orm";
+import type { Member } from "../src/lib/member.ts";
 import type { BranchWork } from "./branch-work.ts";
 import { createMerchantApp, type Device } from "./merchant-app.ts";
 
@@ -50,7 +52,35 @@ export async function createMerchantWork(b: BranchWork) {
   const logged = async (action: string): Promise<number> =>
     (await b.owner.query("select count(*)::int as n from audit_log where action = $1", [action]))
       .rows[0].n;
+  /** صاحب كل حساب في القاعدة، ليُسأل العزل فيها مباشرة بلا السيرفر */
+  const members = (
+    await b.owner.query<{ id: number; merchantId: number }>(
+      `select id, merchant_id as "merchantId" from merchant_members where job = 'owner' order by id`,
+    )
+  ).rows;
+  /** كأن خطأ في الكود نسي الشروط كلها، فلم يبق إلا القاعدة */
+  const query = async (merchantId: number, text: string, memberId?: number) => {
+    const owner = members.find((one) => one.merchantId === merchantId);
+    const member = { merchantId, id: memberId ?? owner?.id } as Member;
+    return (await b.db.asMember(member, (tx) => tx.execute(sql.raw(text)))).rows;
+  };
 
-  return { app, owner, stranger, store, hire, body, create, open, numbers, counts, put, logged };
+  return {
+    ...{
+      app,
+      owner,
+      stranger,
+      store,
+      hire,
+      body,
+      create,
+      open,
+      numbers,
+      counts,
+      put,
+      logged,
+      query,
+    },
+  };
 }
 export type MerchantWork = Awaited<ReturnType<typeof createMerchantWork>>;

@@ -40,14 +40,17 @@ import { labelsModule } from "./labels/labels.routes.ts";
 import { ledgerChecksModule } from "./ledger-checks/ledger-checks.routes.ts";
 import { manifestsModule } from "./manifests/manifests.routes.ts";
 import { merchantApprovalsModule } from "./merchant-approvals/merchant-approvals.routes.ts";
+import { merchantBusinessModule } from "./merchant-business/merchant-business.routes.ts";
 import { merchantHelpModule } from "./merchant-help/merchant-help.routes.ts";
 import { merchantKeysModule } from "./merchant-keys/merchant-keys.routes.ts";
 import { merchantMoneyModule } from "./merchant-money/merchant-money.routes.ts";
 import { merchantShipmentsModule } from "./merchant-shipments/merchant-shipments.routes.ts";
+import { merchantShopModule } from "./merchant-shop/merchant-shop.routes.ts";
 import { merchantTeamModule } from "./merchant-team/merchant-team.routes.ts";
 import { merchantsModule } from "./merchants/merchants.routes.ts";
 import { moduleSwitchesModule } from "./module-switches/module-switches.routes.ts";
 import { moneyModule } from "./money/money.routes.ts";
+import { noticesModule } from "./notices/notices.routes.ts";
 import { officialFeesModule } from "./official-fees/official-fees.routes.ts";
 import { openingBalancesModule } from "./opening-balances/opening-balances.routes.ts";
 import { openingsModule } from "./openings/openings.routes.ts";
@@ -95,6 +98,8 @@ export const MODULES: readonly Module[] = [
   labelsModule,
   trackingModule,
   merchantShipmentsModule,
+  merchantShopModule,
+  merchantBusinessModule,
   shipmentUploadsModule,
   publicApiModule,
   webhooksModule,
@@ -135,6 +140,7 @@ export const MODULES: readonly Module[] = [
   dispatchModule,
   scansModule,
   handoversModule,
+  noticesModule,
   storeWorkModule,
   returnsModule,
   branchAlertsModule,

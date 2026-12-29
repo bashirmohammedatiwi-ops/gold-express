@@ -1,10 +1,11 @@
-/** أين يسلّم موظف التاجر ويستلم: متاجره. ومن يرى شحناته وحدها لا يؤكد عدداً فيه شحنات غيره */
+/** أين يسلّم موظف التاجر ويستلم: متاجره. ومن يرى قسماً منها لا يؤكد عدداً فيه ما لا يراه */
+import { seesPart } from "@dahab/shared";
 import { and, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import type { handovers, pickups } from "../../db/schema/index.ts";
 import { notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 
-export const worksAtAll = ({ onlyOwn }: Member): boolean => !onlyOwn;
+export const worksAtAll = (member: Member): boolean => !seesPart(member);
 
 export function assertAt(member: Member, storeId: number | null): void {
   const isHis =

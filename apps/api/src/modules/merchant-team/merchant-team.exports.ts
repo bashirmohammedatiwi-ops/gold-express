@@ -9,6 +9,7 @@ import type { App } from "../../http/module.ts";
 import { teamOfMerchant } from "./our-side.ts";
 import { listClashes } from "./phone-clash.ts";
 import type { TeamService } from "./team.service.ts";
+import { governoratesText } from "./team-view.ts";
 
 const STATES: Record<TeamMember["state"], string> = {
   active: "يعمل",
@@ -25,6 +26,7 @@ const TEAM: Column<TeamMember>[] = [
     width: 30,
     value: (m) => (m.allStores ? "كل المتاجر" : m.stores.map(({ name }) => name).join("، ")),
   },
+  { label: "المحافظات", width: 24, value: (m) => governoratesText(m.governorates) },
   { label: "الحالة", value: (m) => STATES[m.state] },
   { label: "آخر دخول", kind: "moment", value: (m) => m.lastSeenAt },
 ];
