@@ -62,8 +62,7 @@ test("إعلان يكتبه موظف، ويرى كم يصل، ولا يخرج ح
   const context = await browser.newContext({ baseURL: baseURL ?? "", storageState });
   const other = await context.newPage();
   await other.goto("/");
-  await other.getByText(`إعلان للتجار ينتظر موافقتك: ${TITLE}`).first().click();
-  await other.getByRole("link", { name: "اقرأه" }).first().click();
+  await other.getByRole("link", { name: `إعلان للتجار ينتظر موافقتك: ${TITLE}` }).click();
   const theirs = cardOf(other, TITLE);
   await theirs.getByRole("button", { name: "وافق وأرسله" }).click();
   await shotAll(other, "announcement-approve");
