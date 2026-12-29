@@ -59,6 +59,13 @@ create policy partner_commissions_own on partner_commissions for select using (
 --> statement-breakpoint
 grant select, insert, update on partner_commissions to dahab_app;
 --> statement-breakpoint
+-- الشريك من بوابته: حاله، ومن تجاره
+create policy partners_own on partners for select using (merchant_id = (select app_merchant_id()));
+--> statement-breakpoint
+create policy partner_links_partner on partner_links for select using (
+  partner_id = (select app_merchant_id()) and (select app_member_sees_all())
+);
+--> statement-breakpoint
 -- نصيب الشريك يصير جاهزاً مع نقد الشحنة نفسها، من أي طريق وصل: عدّ مندوب أو تسوية شركة توصيل
 create function commission_follows_cash() returns trigger
   language plpgsql security definer set search_path = public as $$

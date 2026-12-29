@@ -56,7 +56,7 @@ const COMMISSIONS: Column<PartnerCommission>[] = [
   { label: "قررها", width: 20, value: ({ decidedByName }) => decidedByName },
 ];
 export const COMMISSION_MONTHS: Column<CommissionMonth>[] = [
-  { label: "الشهر", value: ({ month }) => month.slice(0, 7) },
+  { label: "الشهر", kind: "code", value: ({ month }) => month.slice(0, 7) },
   { label: "شحنات سُلّمت", kind: "number", value: ({ shipments }) => shipments },
   { label: "العمولة", kind: "number", value: ({ amount }) => amount },
 ];

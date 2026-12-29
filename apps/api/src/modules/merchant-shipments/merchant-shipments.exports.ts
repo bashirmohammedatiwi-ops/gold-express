@@ -14,7 +14,7 @@ import type { MemberExporter } from "../../exports/member-exporter.ts";
 import type { App } from "../../http/module.ts";
 import type { OwnShipmentsReader } from "./own-shipments.reader.ts";
 
-const LIST: Column<OwnShipmentSummary>[] = [
+export const LIST: Column<OwnShipmentSummary>[] = [
   { label: "رقم الشحنة", kind: "code", value: (s) => s.number },
   { label: "رقم الوصل", kind: "code", value: (s) => s.reference, excelOnly: true },
   { label: "المتجر", value: (s) => s.storeName, excelOnly: true },

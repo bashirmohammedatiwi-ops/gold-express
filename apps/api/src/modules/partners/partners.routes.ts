@@ -21,12 +21,14 @@ import { messagesReach } from "../../lib/messages.ts";
 import { phoneCodesFor } from "../merchant-team/phone-codes.ts";
 import { CommissionsService } from "./commissions.service.ts";
 import { PartnerAsks } from "./partner-asks.ts";
+import { partnerPortalRoutes } from "./partner-portal.routes.ts";
 import { commissionExports, partnerExports } from "./partners.exports.ts";
 import { PartnersService } from "./partners.service.ts";
 
 export const partnersModule: Module = {
   name: "partners",
-  register(app, { db, config, exporter }) {
+  register(app, context) {
+    const { db, config, exporter } = context;
     const partners = new PartnersService(db, messagesReach(config));
     partnerExports(app, exporter, partners);
     const manages = allow("partners.write");
@@ -125,6 +127,7 @@ export const partnersModule: Module = {
       },
     );
 
+    partnerPortalRoutes(app, context);
     const asks = new PartnerAsks(db, phoneCodesFor(app, db, config));
     app.post(
       "/api/merchant-app/partner-asks/:id/answer",

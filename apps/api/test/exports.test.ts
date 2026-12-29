@@ -170,6 +170,10 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/dues": "my-money",
   "/api/merchant-app/payouts": "my-payouts",
   "/api/merchant-app/payouts/{id}": "my-payout",
+  "/api/merchant-app/partner": "my-commission",
+  "/api/merchant-app/partner/merchants": "partner-shops",
+  "/api/merchant-app/partner/merchants/{id}/shipments": "partner-shop-shipments",
+  "/api/merchant-app/partner/merchants/{id}/dues": "partner-shop-money",
   "/api/merchant-app/tickets": "my-tickets",
   "/api/merchant-app/tickets/{id}": "my-ticket",
   "/api/merchant-app/compensations": "my-compensations",
@@ -177,6 +181,10 @@ const MEMBER_FILES: Record<string, string> = {
 };
 const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/notices/unread": "عدد على الجرس",
+  "/api/merchant-app/partner/merchants/{id}":
+    "أرقام فوق شاشة تاجر الشريك، وتفاصيلها في partner-shop-shipments وpartner-shop-money",
+  "/api/merchant-app/partner/merchants/{id}/shipments/{number}":
+    "يفتحها ليجيب تاجره الآن، والقائمة كلها في partner-shop-shipments",
   "/api/courier-app/notices/unread": "عدد على الجرس",
   "/api/merchant-app/notices": "تنبيهات تُحذف بعد شهرين، وما يدل عليه كل منها في ملفه",
   "/api/courier-app/notices": "تنبيهات تُحذف بعد شهرين، وما تدل عليه في يومه وكشوفه",

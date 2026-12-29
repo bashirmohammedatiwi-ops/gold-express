@@ -81,6 +81,7 @@ export * from "./contracts/official-fees.ts";
 export * from "./contracts/opening-balances.ts";
 export * from "./contracts/openings.ts";
 export * from "./contracts/organization.ts";
+export * from "./contracts/partner-portal.ts";
 export * from "./contracts/partners.ts";
 export * from "./contracts/payouts.ts";
 export * from "./contracts/photos.ts";

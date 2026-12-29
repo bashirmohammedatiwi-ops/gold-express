@@ -16,6 +16,8 @@ import { notFound } from "../../lib/errors.ts";
 import type { Member, SignedMember } from "../../lib/member.ts";
 import { countRequest } from "../auth/request-rate.ts";
 import { opensBeforePaying } from "../merchants/opening-rule.ts";
+import { seesAll } from "../partners/act-for.ts";
+import { activePartner } from "../partners/partner-links.ts";
 import { IS_INVITED, IS_WORKING, loadMember, placesOf } from "./places.ts";
 import { newWriterPass } from "./writer-pass.ts";
 
@@ -75,6 +77,7 @@ export class MemberSessions {
           ...describe(member),
           stores: await storesSeenBy(tx, member),
           allowOpen: await opensBeforePaying(tx, member.merchantId),
+          isPartner: seesAll(member) && (await activePartner(tx, member.merchantId)) !== undefined,
           writerPass: newWriterPass(member.id, this.#key),
         },
       };
