@@ -52,7 +52,7 @@ export function TaskWork() {
   return (
     <Page
       narrow={!task}
-      title={task ? FOLLOW_UPS[task.kind] : "المتابعة"}
+      title={task ? FOLLOW_UPS[task.kind] : "المهمة الآن"}
       description={data && `أنجزت ${formatNumber(data.doneToday)} اليوم`}
     >
       {!data && (
