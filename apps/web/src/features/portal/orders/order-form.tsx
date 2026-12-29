@@ -1,5 +1,6 @@
 "use client";
 
+import { type GoodsAsked, needsGoodsPhoto, PHOTO_LIMITS } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { ChooseOption, LabelOptions, NamedOptions } from "@/components/choices";
@@ -18,6 +19,7 @@ import { OwnCustomerCard } from "@/features/customers/customer-card";
 import { type RecipientFieldName, useRecipient } from "@/features/shipments/use-recipient";
 import { formObject, numberOrNull } from "@/lib/form";
 import { useIsWide } from "@/lib/use-is-wide";
+import { PhotoPicker, usePickedPhotos } from "../photos/photo-picker";
 import { useGovernorates, useMember } from "../queries";
 import { AmountPanel, GoodsValue } from "./amount-panel";
 import { GoodsPanel } from "./goods-panel";
@@ -39,6 +41,7 @@ export function OrderForm({
   submitLabel,
   below,
   looksUpCustomer = false,
+  asked,
   onSave,
 }: {
   start?: OrderValues;
@@ -48,7 +51,9 @@ export function OrderForm({
   /** تحت زر الحفظ: ماذا يحدث بعده */
   below: ReactNode;
   looksUpCustomer?: boolean;
-  onSave: (body: ReturnType<typeof bodyOf>) => void;
+  /** ما يطلبه فرعنا من البضاعة، لطلب جديد */
+  asked?: GoodsAsked | undefined;
+  onSave: (body: ReturnType<typeof bodyOf> & { photoIds?: number[] }) => void;
 }) {
   const { merchantId, stores } = useMember();
   const recipient = useRecipient(start.recipient, merchantId);
@@ -56,15 +61,28 @@ export function OrderForm({
     storeId,
     // لكل متجر أجرته، فلا نسأل عنها قبل أن يختاره
     areaId: storeId === null && stores.length > 1 ? null : numberOrNull(recipient.texts.areaId),
+    asked,
   });
   const [goods, setGoods] = useState<readonly GoodsLine[]>(start.goods ?? []);
+  const picked = usePickedPhotos();
   const errors = fieldErrors(save.error);
+  const asksPhoto = asked !== undefined && asked.photo !== "off";
+  const needsPhoto =
+    asked !== undefined &&
+    amounts.isWritten &&
+    needsGoodsPhoto(asked, {
+      codAmount: amounts.codAmount,
+      declaredValue: numberOrNull(amounts.value),
+    });
   return (
     <form
       onSubmit={(event) => {
         const fields = formObject(event);
         if (amounts.amountNote || amounts.valueNote) return;
-        onSave(bodyOf(fields, { codAmount: amounts.codAmount, goods }));
+        onSave({
+          ...bodyOf(fields, { codAmount: amounts.codAmount, goods }),
+          ...(asksPhoto && { photoIds: picked.ids }),
+        });
       }}
       className="grid items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_21rem]"
     >
@@ -79,12 +97,32 @@ export function OrderForm({
           }}
         />
         <AmountPanel amounts={amounts} errors={errors} />
+        {asksPhoto && (
+          <Panel className="grid gap-2 p-5">
+            <PhotoPicker
+              picked={picked}
+              label={`صورة البضاعة${needsPhoto ? "" : " (اختياري)"}`}
+              most={PHOTO_LIMITS.perParcel}
+            />
+            {errors.photoIds ? (
+              <p role="alert" className="text-sm text-bad">
+                {errors.photoIds}
+              </p>
+            ) : (
+              <p className="text-sm text-muted">تثبت حالها قبل أن نستلمها، فتحفظ حقك إذا تلفت</p>
+            )}
+          </Panel>
+        )}
         <Panel className="px-5 py-2">
           <More
             label="تفاصيل أخرى (اختياري)"
             open={Object.keys(errors).some((name) => EXTRAS.has(name)) || undefined}
           >
-            <Extras {...{ start, recipient, amounts, errors }} describes={goods.length === 0} />
+            <Extras
+              {...{ start, recipient, amounts, errors }}
+              describes={goods.length === 0}
+              asksValue={asked?.value !== "off"}
+            />
           </More>
         </Panel>
       </div>
@@ -187,6 +225,7 @@ function Extras({
   amounts,
   errors,
   describes,
+  asksValue,
 }: {
   start: OrderValues;
   recipient: Recipient;
@@ -194,6 +233,7 @@ function Extras({
   errors: Record<string, string>;
   /** من اختار من بضاعته لا يكتب ما في الطرد مرة ثانية */
   describes: boolean;
+  asksValue: boolean;
 }) {
   const { allowOpen } = useMember();
   const [opens, setOpens] = useState(start.parcel.allowOpen ?? allowOpen);
@@ -234,7 +274,9 @@ function Extras({
         defaultValue={start.reference ?? ""}
         error={errors.reference}
       />
-      {!amounts.asksValue && <GoodsValue amounts={amounts} errors={errors} isOptional />}
+      {asksValue && !amounts.asksValue && (
+        <GoodsValue amounts={amounts} errors={errors} isOptional />
+      )}
       <div className="sm:col-span-2">
         <TextArea
           label="ملاحظة للمندوب"

@@ -57,6 +57,10 @@ test.describe("صاحب الحساب", () => {
     }
     await shotAll(page, "goods");
 
+    // الإدارة تختار من إعداداتها أن تُطلب الصورة
+    await page.route("**/api/merchant-app/goods-asked*", (route) =>
+      route.fulfill({ json: { value: "optional", photo: "required", from: 0, to: 0 } }),
+    );
     await openSection(page, "الزبائن");
     await page
       .getByRole("link", { name: /طلب جديد إلى/ })
@@ -70,11 +74,14 @@ test.describe("صاحب الحساب", () => {
     await expect(page.getByLabel("ثمن البضاعة")).toHaveValue("62000");
     const net = page.getByRole("definition").filter({ hasText: "62,000" });
     await expect(net).toBeVisible();
+    await page.getByLabel("صورة البضاعة").setInputFiles("../../mobile/e2e/photos/box.jpg");
+    await expect(page.getByRole("img", { name: "الصورة 1" })).toBeVisible();
     await shotAll(page, "goods-order");
     await page.getByRole("button", { name: "احفظ الطلب" }).click();
     await expect(page.getByText("الطلب عندك الآن، ولم يُرسل بعد.")).toBeVisible();
     await page.getByRole("link", { name: "افتح الطلب" }).click();
     await expect(page.getByText("قميص قطن أزرق ×2، حزام جلد")).toBeVisible();
+    await expect(page.getByRole("img", { name: "الصورة 1" })).toBeVisible();
   });
 
   test("كل عدد في التقرير يفتح طلباته نفسها", async ({ page }) => {

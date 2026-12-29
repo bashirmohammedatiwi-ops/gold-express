@@ -1,4 +1,5 @@
 import type {
+  GoodsAsked,
   Governorate,
   OwnAmountAsk,
   OwnPlace,
@@ -8,6 +9,7 @@ import type {
 } from "@dahab/shared";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { queryString } from "@/lib/api";
+import { RARELY } from "@/lib/queries";
 import { LIVE } from "@/lib/work-queries";
 import { own } from "../api";
 
@@ -39,6 +41,14 @@ export const ordersQuery = (filters: Filters) =>
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextCursor,
     ...LIVE,
+  });
+
+/** ما يطلبه فرعنا من البضاعة قبل أن يُحفظ طلبها */
+export const ownGoodsAskedQuery = (storeId: number | null) =>
+  queryOptions({
+    queryKey: ["own-goods-asked", storeId],
+    queryFn: () => own<GoodsAsked>(`/goods-asked${queryString({ storeId })}`),
+    staleTime: RARELY,
   });
 
 export const orderQuery = (number: string) =>

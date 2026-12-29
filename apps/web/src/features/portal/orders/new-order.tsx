@@ -17,7 +17,7 @@ import { NEW_ORDER } from "../shell/nav";
 import { PortalPage } from "../shell/page";
 import { OrderForm } from "./order-form";
 import { valuesOfOrder } from "./order-values";
-import { orderQuery, ownAreasQuery } from "./queries";
+import { orderQuery, ownAreasQuery, ownGoodsAskedQuery } from "./queries";
 
 /** طلب جديد لزبون سابق: يُملأ من آخر طلب له كل ما يخص الزبون، ويبقى المبلغ */
 export function OrderLike({ number }: { number: string }) {
@@ -38,6 +38,7 @@ export function NewOrder({ customer }: { customer?: RecipientValues }) {
   const { stores, isMerchantActive } = useMember();
   const areas = useQuery(ownAreasQuery).data;
   const [storeId, setStoreId] = useState(stores.length === 1 ? String(stores[0]?.id) : "");
+  const asked = useQuery(ownGoodsAskedQuery(numberOrNull(storeId))).data;
   // نفسه إذا أُعيد الإرسال بعد انقطاع، فلا يُحفظ الطلب مرتين
   const [requestId] = useState(() => crypto.randomUUID());
   const [read, setRead] = useState<{ message: CustomerMessage; at: number }>();
@@ -87,6 +88,7 @@ export function NewOrder({ customer }: { customer?: RecipientValues }) {
           : customer && { start: { recipient: customer, parcel: {} } })}
         storeId={numberOrNull(storeId)}
         looksUpCustomer={!customer}
+        asked={asked}
         save={save}
         submitLabel="احفظ الطلب"
         below="لا يُرسل شيء الآن. بعد الحفظ تطبع ملصقه."

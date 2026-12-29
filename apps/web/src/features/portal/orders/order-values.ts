@@ -1,4 +1,11 @@
-import { amountProblem, needsValue, type OwnShipment, valueProblem } from "@dahab/shared";
+import {
+  amountProblem,
+  type GoodsAsked,
+  needsGoodsValue,
+  needsValue,
+  type OwnShipment,
+  valueProblem,
+} from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ParcelValues, RecipientValues } from "@/features/shipments/shipment-input";
@@ -42,7 +49,16 @@ export type GoodsLine = OwnShipment["goods"][number];
  */
 export function useAmounts(
   start: ParcelValues,
-  { storeId, areaId }: { storeId: number | null; areaId: number | null },
+  {
+    storeId,
+    areaId,
+    asked,
+  }: {
+    storeId: number | null;
+    areaId: number | null;
+    /** لطلب جديد وحده */
+    asked: GoodsAsked | undefined;
+  },
 ) {
   const seesFee = useCan("fee.read");
   const [price, setPrice] = useState(start.codAmount ? String(start.codAmount) : "");
@@ -57,7 +73,9 @@ export function useAmounts(
   const written = Number(price || 0);
   const codAmount = isPrepaid ? 0 : written + (addsFee && written > 0 ? (fee ?? 0) : 0);
   const isWritten = isPrepaid || written > 0;
-  const asksValue = isWritten && needsValue(codAmount);
+  const asksValue =
+    isWritten &&
+    (needsValue(codAmount) || (asked !== undefined && needsGoodsValue(asked, { codAmount })));
   return {
     ...{ seesFee, price, setPrice, isPrepaid, setPrepaid, addsFee, setAddsFee, value, setValue },
     /**
