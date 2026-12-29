@@ -73,8 +73,8 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
       blocks: [
         list(
           [
-            "صاحب الحساب ينشئ مفتاحاً تجريبياً من تطبيق التاجر: حسابي، ثم «الربط مع أنظمتك».",
-            "The account owner creates a test key in the merchant app: My account, then «الربط مع أنظمتك» (Integration).",
+            "صاحب الحساب ينشئ مفتاحاً تجريبياً من «الربط» في بوابة التاجر، أو من التطبيق: حسابي، ثم «الربط مع أنظمتك».",
+            "The account owner creates a test key in «الربط» (Integration) in the merchant portal, or in the app: My account, then «الربط مع أنظمتك».",
           ],
           [
             `كل المسارات على ${origin}، والجسم والجواب JSON.`,
