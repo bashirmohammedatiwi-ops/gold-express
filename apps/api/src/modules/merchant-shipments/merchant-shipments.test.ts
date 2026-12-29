@@ -157,6 +157,19 @@ describe("الإنشاء", () => {
     expect(res.json()).toMatchObject({ code: "no_price", message: expect.stringMatching(/تواصل/) });
   });
 
+  test("مناطق محافظته أولاً، ولو سبقتها غيرها في ترتيب الحروف", async () => {
+    for (const branch of [b.basra, b.najaf]) {
+      await b.must(b.cookies.admin, "POST", "/api/areas", {
+        ...{ governorate: branch === b.najaf ? "najaf" : "basra", name: "الأمير" },
+        ...{ isCenter: true, branchId: branch.id },
+      });
+    }
+    const areas = await entry.must<{ name: string; governorate: string }[]>("GET", "areas");
+    const same = areas.filter(({ name }) => name === "الأمير");
+    expect(same.map(({ governorate }) => governorate)).toEqual(["najaf", "basra"]);
+    expect(areas[0]?.governorate).toBe("najaf");
+  });
+
   test("التاجر الموقوف يتابع الجاري ولا ينشئ جديداً", async () => {
     await b.owner.query("update merchants set is_active = false where id = $1", [b.shop]);
     const res = await entry.call("POST", "shipments", body());
