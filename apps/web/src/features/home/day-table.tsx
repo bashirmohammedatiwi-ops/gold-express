@@ -1,4 +1,5 @@
 import type { DayFlow } from "@dahab/shared";
+import type { ReactNode } from "react";
 import { Panel, PanelTitle } from "@/components/ui";
 import { amountText } from "@/lib/format";
 
@@ -16,13 +17,19 @@ const ROWS: [keyof DayFlow, string][] = [
 export function DayTable({
   data: { flow, previous },
   isToday = true,
+  title = isToday ? "أرقام اليوم" : "أرقام اليوم المختار",
+  children,
 }: {
   data: { flow: DayFlow; previous: DayFlow };
   isToday?: boolean;
+  title?: string;
+  /** فوق الأرقام */
+  children?: ReactNode;
 }) {
   return (
     <Panel>
-      <PanelTitle>{isToday ? "أرقام اليوم" : "أرقام اليوم المختار"}</PanelTitle>
+      <PanelTitle>{title}</PanelTitle>
+      {children}
       <table className="w-full">
         <thead className="text-xs text-muted">
           <tr>

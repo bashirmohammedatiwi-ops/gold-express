@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, CASHIER, MANAGER, shot } from "./helpers.ts";
+import { ADMIN, CASHIER, MANAGER, shot, showAllDecisions } from "./helpers.ts";
 
 test.describe("الإدارة", () => {
   test.use({ storageState: ADMIN.session });
@@ -33,6 +33,7 @@ test.describe("الإدارة", () => {
 test("المحاسب وصل حده، ومديره يوافق على ملفه", async ({ browser }) => {
   const manager = await browser.newPage({ storageState: MANAGER.session });
   await manager.goto("/");
+  await showAllDecisions(manager);
   await expect(manager.getByText("تنزيل فوق حد اليوم ينتظر موافقتك: 1")).toBeVisible();
   await manager.goto("/files");
   await shot(manager, "files-approve");

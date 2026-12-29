@@ -20,6 +20,7 @@ import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
 import { openCashCase } from "../cases/cash-cases.ts";
 import { type OldAnswer, oldSystemAnswer, viewCount } from "../cash/counting.ts";
+import { UNDO_BLOCKER, undoWay } from "./box-undo-rules.ts";
 
 export type CheckRow = typeof boxChecks.$inferSelect;
 export interface BoxOwner {
@@ -44,12 +45,14 @@ export class BoxChecksService {
 
   list(actor: Actor, query: z.output<typeof boxCheckListQuery>, size = PAGE) {
     return this.#db.asActor(actor, async (tx) => {
-      const found = await tx
-        .select({ row: boxChecks, branchName: branchNameOf(boxChecks.branchId) })
-        .from(boxChecks)
+      const found = await selectChecks(tx, actor)
         .where(
           and(
-            or(inBranches(actor, boxChecks.branchId), eq(boxChecks.ownerId, actor.id)),
+            // or بلا شرط أول تحصر الإدارة العامة في صندوقها
+            actor.scope === "company"
+              ? undefined
+              : or(inBranches(actor, boxChecks.branchId), eq(boxChecks.ownerId, actor.id)),
+            query.id ? eq(boxChecks.id, query.id) : undefined,
             query.branchId ? eq(boxChecks.branchId, query.branchId) : undefined,
             query.cursor ? lt(boxChecks.id, query.cursor) : undefined,
           ),
@@ -57,7 +60,7 @@ export class BoxChecksService {
         .orderBy(desc(boxChecks.id))
         .limit(size + 1);
       const page = pageOf(found, ({ row }) => row.id, size);
-      return { ...page, items: await viewAll(tx, page.items) };
+      return { ...page, items: await viewAll(tx, actor, page.items) };
     });
   }
 
@@ -70,7 +73,7 @@ export class BoxChecksService {
         await closeCheck(tx, row, null);
         await log(tx, actor, row, null, meta);
       }
-      return viewCheck(tx, row.id);
+      return viewCheck(tx, actor, row.id);
     });
   }
 
@@ -85,7 +88,7 @@ export class BoxChecksService {
       }
       await settleCheck(tx, actor, row, note);
       await log(tx, actor, row, note, meta);
-      return viewCheck(tx, id);
+      return viewCheck(tx, actor, id);
     });
   }
 }
@@ -215,22 +218,29 @@ const log = (tx: Tx, actor: Actor, row: CheckRow, note: string | null, meta: Req
   });
 
 /** من يناديها فحص حق المستخدم في الجرد نفسه */
-export const viewCheck = (tx: Tx, id: number): Promise<BoxCheck> =>
-  elevated(tx, async () => onlyRow(await checksWhere(tx, eq(boxChecks.id, id))));
+export const viewCheck = (tx: Tx, actor: Actor, id: number): Promise<BoxCheck> =>
+  elevated(tx, async () => onlyRow(await checksWhere(tx, actor, eq(boxChecks.id, id))));
 
-export async function checksWhere(tx: Tx, where: SQL | undefined): Promise<BoxCheck[]> {
-  const found = await tx
-    .select({ row: boxChecks, branchName: branchNameOf(boxChecks.branchId) })
-    .from(boxChecks)
-    .where(where)
-    .orderBy(asc(boxChecks.id));
-  return viewAll(tx, found);
-}
-
-async function viewAll(
+export const checksWhere = async (
   tx: Tx,
-  found: readonly { row: CheckRow; branchName: string | null }[],
-): Promise<BoxCheck[]> {
+  actor: Actor,
+  where: SQL | undefined,
+): Promise<BoxCheck[]> =>
+  viewAll(tx, actor, await selectChecks(tx, actor).where(where).orderBy(asc(boxChecks.id)));
+
+const selectChecks = (tx: Tx, actor: Actor) =>
+  tx
+    .select({
+      row: boxChecks,
+      branchName: branchNameOf(boxChecks.branchId),
+      isInScope: sql<boolean>`${inBranches(actor, boxChecks.branchId) ?? sql`true`}`,
+      blocker: UNDO_BLOCKER,
+    })
+    .from(boxChecks)
+    .$dynamic();
+type Found = Awaited<ReturnType<typeof selectChecks>>[number];
+
+async function viewAll(tx: Tx, actor: Actor, found: readonly Found[]): Promise<BoxCheck[]> {
   const ids = found.map(({ row }) => row.id);
   if (ids.length === 0) return [];
   const counts = await tx
@@ -247,7 +257,7 @@ async function viewAll(
     const last = counts.findLast(({ boxCheckId }) => boxCheckId === id);
     return last?.countedBy === ownerId ? "owner" : "witness";
   };
-  return found.map(({ row, branchName }) => ({
+  return found.map(({ row, branchName, isInScope, blocker }) => ({
     id: row.id,
     branchId: row.branchId,
     waitsFor: waitsFor(row),
@@ -262,5 +272,16 @@ async function viewAll(
     closedAt: row.closedAt?.toISOString() ?? null,
     note: row.note,
     caseId: opened.find(({ boxCheckId }) => boxCheckId === row.id)?.id ?? null,
+    undone: row.undoneAt && {
+      at: row.undoneAt.toISOString(),
+      byName: row.undoneByName ?? "",
+      note: row.undoneNote ?? "",
+    },
+    undo: blocker
+      ? null
+      : undoWay(actor, row, {
+          counterId: counts.findLast(({ boxCheckId }) => boxCheckId === row.id)?.countedBy,
+          isInScope,
+        }),
   }));
 }

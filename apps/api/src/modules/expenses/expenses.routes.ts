@@ -1,20 +1,26 @@
 /** المصروفات وملفها */
 import {
   EXPENSE_CATEGORIES,
+  EXPENSE_DAYS,
   EXPENSE_STATUS_LABELS,
   type Expense,
+  type ExpenseSums,
   expenseBody,
   expenseListQuery,
   expenseListSchema,
   expenseNoteBody,
   expenseSchema,
+  expenseSumsQuery,
+  expenseSumsSchema,
+  formatDate,
   idParam,
   type Permission,
+  periodSaid,
 } from "@dahab/shared";
 import { type Column, sheet } from "../../exports/document.ts";
-import { named } from "../../exports/filters.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
+import { placeFilters } from "../reports/report-places.ts";
 import { ExpensesService } from "./expenses.service.ts";
 
 const SEES: [Permission, ...Permission[]] = ["cash.receive", "cash.approve", "money.read"];
@@ -27,10 +33,19 @@ const EXPENSES: Column<Expense>[] = [
   { label: "رقم الوصل", kind: "code", value: (e) => e.receipt },
   { label: "المبلغ (د.ع)", kind: "number", value: (e) => e.amount, total: true },
   { label: "الحالة", value: (e) => EXPENSE_STATUS_LABELS[e.status] },
+  { label: EXPENSE_DAYS.spent, value: (e) => formatDate(e.spentOn) },
+  { label: EXPENSE_DAYS.entered, kind: "moment", value: (e) => e.createdAt },
   { label: "أعدّه", value: (e) => e.preparedByName },
   { label: "وافق عليه", value: (e) => e.decidedByName },
   { label: "دفعه", value: (e) => e.paidByName },
-  { label: "دُفع في", kind: "moment", value: (e) => e.paidAt },
+  { label: EXPENSE_DAYS.paid, kind: "moment", value: (e) => e.paidAt },
+];
+
+const BY_CATEGORY: Column<ExpenseSums["items"][number]>[] = [
+  { label: "البند", width: 26, value: (e) => EXPENSE_CATEGORIES[e.category] },
+  { label: "المدفوع (د.ع)", kind: "number", value: (e) => e.paid, total: true },
+  { label: "عدده", kind: "number", value: (e) => e.count, total: true },
+  { label: "لم يُدفع بعد (د.ع)", kind: "number", value: (e) => e.waiting, total: true },
 ];
 
 export const expensesModule: Module = {
@@ -46,6 +61,14 @@ export const expensesModule: Module = {
         schema: { querystring: expenseListQuery, response: { 200: expenseListSchema } },
       },
       async (request) => expenses.list(actorOf(request), request.query),
+    );
+    app.get(
+      "/api/expenses/sums",
+      {
+        onRequest: allow(...SEES),
+        schema: { querystring: expenseSumsQuery, response: { 200: expenseSumsSchema } },
+      },
+      async (request) => expenses.sums(actorOf(request), request.query),
     );
     app.post(
       "/api/expenses",
@@ -93,15 +116,25 @@ export const expensesModule: Module = {
       permissions: SEES,
       query: expenseListQuery.omit({ cursor: true }),
       filters: (query) => [
-        ["الفرع", named("branch", query.branchId)],
+        ...placeFilters(query),
+        ["المكان", query.office ? "الإدارة العامة" : undefined],
+        [
+          EXPENSE_DAYS[query.by],
+          query.from && query.to ? periodSaid(query.from, query.to) : undefined,
+        ],
         ["الحالة", query.status && EXPENSE_STATUS_LABELS[query.status]],
         ["البند", query.category && EXPENSE_CATEGORIES[query.category]],
       ],
       read: async (actor, query, maxRows) => {
         const { items, nextCursor } = await expenses.list(actor, query, maxRows);
+        const { from, to } = query;
+        const sums = from && to ? await expenses.sums(actor, { ...query, from, to }) : undefined;
         return {
           title: "المصروفات",
-          sheets: [sheet("المصروفات", EXPENSES, items)],
+          sheets: [
+            ...(sums ? [sheet("حسب البند", BY_CATEGORY, sums.items)] : []),
+            sheet("المصروفات", EXPENSES, items),
+          ],
           complete: nextCursor === null,
         };
       },

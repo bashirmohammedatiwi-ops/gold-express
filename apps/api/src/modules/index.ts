@@ -50,6 +50,7 @@ import { merchantTeamModule } from "./merchant-team/merchant-team.routes.ts";
 import { merchantsModule } from "./merchants/merchants.routes.ts";
 import { moduleSwitchesModule } from "./module-switches/module-switches.routes.ts";
 import { moneyModule } from "./money/money.routes.ts";
+import { moneyReportsModule } from "./money-reports/money-reports.routes.ts";
 import { noticesModule } from "./notices/notices.routes.ts";
 import { officialFeesModule } from "./official-fees/official-fees.routes.ts";
 import { openingBalancesModule } from "./opening-balances/opening-balances.routes.ts";
@@ -60,6 +61,7 @@ import { payoutsModule } from "./payouts/payouts.routes.ts";
 import { photosModule } from "./photos/photos.routes.ts";
 import { pricesModule } from "./prices/prices.routes.ts";
 import { publicApiModule } from "./public-api/public-api.routes.ts";
+import { reportsModule } from "./reports/reports.routes.ts";
 import { returnsModule } from "./returns/returns.routes.ts";
 import { rolesModule } from "./roles/roles.routes.ts";
 import { savedSearchesModule } from "./saved-searches/saved-searches.routes.ts";
@@ -143,6 +145,8 @@ export const MODULES: readonly Module[] = [
   noticesModule,
   storeWorkModule,
   returnsModule,
+  reportsModule,
+  moneyReportsModule,
   branchAlertsModule,
   customerPrivacyModule,
   customersModule,

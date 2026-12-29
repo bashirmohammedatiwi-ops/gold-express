@@ -11,7 +11,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Route } from "lucide-react";
 import { Page } from "@/components/page";
-import { Badge, ButtonLink, ListState, Notice, Panel, PanelTitle } from "@/components/ui";
+import { ButtonLink, ListState, More, Notice, Panel, PanelTitle } from "@/components/ui";
 import { DayTable } from "@/features/home/day-table";
 import { DecisionList } from "@/features/home/decision-list";
 import { formatDay, formatNumber } from "@/lib/format";
@@ -51,17 +51,10 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
           </>
         )
       }
-      header={
-        data && (
-          <>
-            <BranchHeadline data={data} branchId={branchId} />
-            <DaySteps branchId={branchId} flow={data.flow} />
-          </>
-        )
-      }
+      header={data && <BranchHeadline data={data} branchId={branchId} />}
     >
       {data ? (
-        <BranchDay data={data} branchId={branchId} home={home} />
+        <BranchDay data={data} branchId={branchId} />
       ) : (
         <Panel>
           <ListState query={query} empty={false} emptyText="" />
@@ -81,29 +74,46 @@ const describe = (b: Branch) =>
     .filter(Boolean)
     .join("، ");
 
-function BranchDay({ data, branchId, home }: { data: Overview; branchId: number; home: boolean }) {
-  const decisions = useBranchDecisions(data, branchId);
+/** ما يسعه نظر المدير أول ما يفتح يومه. الباقي خلفه بضغطة */
+const NOW = 3;
+
+/** الآن: ثلاثة أمور على الأكثر. ثم اليوم: خطواته وأرقامه. وما يُراجع عند الحاجة مطوي */
+function BranchDay({ data, branchId }: { data: Overview; branchId: number }) {
+  // المتأخر والخطر أولاً، والباقي بترتيبه
+  const decisions = useBranchDecisions(data, branchId).toSorted(
+    (a, b) => Number(b.tone === "bad") - Number(a.tone === "bad"),
+  );
   const partial = newSystemOnly(data.twoSystems);
+  const rest = decisions.slice(NOW);
   return (
     <>
       {partial && <Notice tone="neutral">{partial}.</Notice>}
-      <div className="grid items-start gap-4.5 xl:grid-cols-[1.7fr_1fr]">
+      <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">
         <Panel>
-          <PanelTitle
-            aside={
-              decisions.length > 0 && <Badge tone="warn">{formatNumber(decisions.length)}</Badge>
-            }
-          >
-            {home ? "تحتاج قرارك" : "ما ينتظر قراراً في الفرع"}
-          </PanelTitle>
-          <DecisionList items={decisions} withGold />
+          <PanelTitle>الآن</PanelTitle>
+          <DecisionList items={decisions.slice(0, NOW)} withGold />
+          {rest.length > 0 && (
+            <div className="border-t border-line px-5 py-1.5">
+              <More label={`ينتظر أيضاً: ${formatNumber(rest.length)}`}>
+                <div className="-mx-5">
+                  <DecisionList items={rest} />
+                </div>
+              </More>
+            </div>
+          )}
         </Panel>
-        <CouriersPanel branchId={branchId} />
+        <DayTable data={data} title="اليوم">
+          <div className="px-2 pt-3 pb-4">
+            <DaySteps branchId={branchId} flow={data.flow} />
+          </div>
+        </DayTable>
       </div>
-      <div className="grid items-start gap-4.5 xl:grid-cols-[1.7fr_1fr]">
-        <DayTable data={data} />
-        <StationList branchId={branchId} />
-      </div>
+      <More label="المندوبون والمحطات">
+        <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">
+          <CouriersPanel branchId={branchId} />
+          <StationList branchId={branchId} />
+        </div>
+      </More>
     </>
   );
 }

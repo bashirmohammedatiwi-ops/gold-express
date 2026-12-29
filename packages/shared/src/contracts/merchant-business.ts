@@ -1,5 +1,6 @@
 /** عمل التاجر كما يقرؤه: أسعاره، وزبائنه هو، وتقرير أيامه */
 import { z } from "zod";
+import { REPORT_DAYS } from "../reports.ts";
 import { FAILURE_REASON_CODES } from "../shipment.ts";
 import { governorate, id, idText, searchText } from "./fields.ts";
 
@@ -66,8 +67,6 @@ export type OwnCustomerList = z.infer<typeof ownCustomerListSchema>;
 
 // ─── التقرير ───
 
-/** ثلاثة أشهر. أطول منها تُقرأ فيه شحنات كثيرة دفعة واحدة */
-export const REPORT_DAYS = 92;
 const DAY = 86_400_000;
 export const ownBusinessReportQuery = z
   .object({

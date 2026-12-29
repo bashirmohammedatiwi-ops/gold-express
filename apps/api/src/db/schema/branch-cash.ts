@@ -35,11 +35,21 @@ export const boxChecks = pgTable(
     checkedAt: instant("checked_at").notNull().defaultNow(),
     closedAt: instant("closed_at"),
     note: text("note"),
+    /** أُلغي بقيد معاكس. يبقى محفوظاً، ولا يُحسب جرداً بعدها */
+    undoneAt: instant("undone_at"),
+    undoneBy: uuid("undone_by").references(() => users.id),
+    undoneByName: text("undone_by_name"),
+    undoneNote: text("undone_note"),
   },
   (t) => [
     index("box_checks_branch_idx").on(t.branchId, t.id),
     index("box_checks_owner_idx").on(t.ownerId, t.id),
     uniqueIndex("box_checks_one_open").on(t.ownerId).where(sql`${t.closedAt} is null`),
+    // لا يُلغى إلا جرد انتهى، وبسبب مكتوب
+    check(
+      "box_checks_undone",
+      sql`${t.undoneAt} is null or (${t.closedAt} is not null and ${t.undoneNote} is not null)`,
+    ),
   ],
 );
 
@@ -77,6 +87,8 @@ export const expenses = pgTable(
     amount: amount("amount").notNull(),
     description: text("description").notNull(),
     receipt: text("receipt"),
+    /** اليوم الذي يخصه المصروف، كما في وصله. قد يسبق يوم إدخاله ويوم دفعه */
+    spentOn: date("spent_on").notNull().default(sql`(now() at time zone 'Asia/Baghdad')::date`),
     status: text("status", { enum: EXPENSE_STATUSES }).notNull().default("requested"),
     createdAt: createdAt(),
     preparedBy: uuid("prepared_by")
@@ -93,6 +105,10 @@ export const expenses = pgTable(
   },
   (t) => [
     index("expenses_branch_idx").on(t.branchId, t.id),
+    // المصروفات لأي فترة، بيومها أو يوم إدخالها أو يوم دفعها
+    index("expenses_spent_idx").on(t.spentOn),
+    index("expenses_created_idx").on(t.createdAt),
+    index("expenses_paid_idx").on(t.paidAt).where(sql`${t.paidAt} is not null`),
     index("expenses_open_idx").on(t.branchId).where(sql`${t.status} in ('requested', 'approved')`),
     check("expenses_positive", sql`${t.amount} > 0`),
     // من أعدّه لا يوافق عليه، ومن وافق لا يصرفه من صندوقه

@@ -3,7 +3,7 @@
  * متى يصح في opening-untouched.ts، فيُقفل ما دخل بالدفعة أولاً ثم يُفحص: من سبقنا يظهر أثره، ومن بعدنا ينتظر.
  */
 import type { Opening } from "@dahab/shared";
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import {
   branches,
@@ -20,6 +20,7 @@ import { AppError, forbidden } from "../../lib/errors.ts";
 import { closeCase } from "../cases/case-file.ts";
 import { relieve } from "../charges/charge-debt.ts";
 import { holdCourier } from "../courier-days/duty.ts";
+import { countListed } from "../dashboard/branch-days.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import type { OpeningRecord } from "./opening-rows.ts";
 import {
@@ -167,6 +168,12 @@ const dropMoves = (tx: Tx, { id }: Approved, actor: Actor) =>
 
 async function cancelShipments(tx: Tx, opening: Approved, actor: Actor, reason: string) {
   const at = new Date();
+  const listed = await tx
+    .select({ branchId: shipments.currentBranchId, count: count() })
+    .from(shipments)
+    .where(and(isFromIt(opening), isNotNull(shipments.listedAt)))
+    .groupBy(shipments.currentBranchId);
+  for (const one of listed) await countListed(tx, opening.approvedAt, one.branchId, -one.count);
   await tx
     .update(shipments)
     .set({

@@ -4,6 +4,7 @@ import {
   DUE_KINDS,
   DUE_STATES,
   ENTRY_KIND_CODES,
+  GOVERNORATE_CODES,
   MONEY_PLACE_CODES,
   OPENING_WAITS,
 } from "@dahab/shared";
@@ -12,6 +13,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   pgTable,
@@ -19,6 +21,7 @@ import {
   primaryKey,
   smallint,
   text,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -84,6 +87,10 @@ export const ledgerEntries = pgTable(
     primaryKey({ columns: [t.id, t.at] }),
     index("ledger_entries_branch_idx").on(t.branchId, t.id),
     index("ledger_entries_shipment_idx").on(t.shipmentId).where(sql`${t.shipmentId} is not null`),
+    // تسوية الفرع مع الإدارة: ما ورّده وما وصله، بلا المرور على بقية قيوده
+    index("ledger_entries_transfer_idx")
+      .on(t.branchId, t.at)
+      .where(sql`${t.kind} in ('transfer_sent', 'transfer_received')`),
   ],
 );
 
@@ -103,6 +110,90 @@ export const ledgerLines = pgTable(
     index("ledger_lines_account_idx").on(t.accountId, t.entryId),
     check("ledger_lines_not_zero", sql`${t.amount} <> 0`),
   ],
+);
+
+/**
+ * ما تحرك في كل حساب كل يوم بتوقيت بغداد. تكتبه القاعدة مع أسطر الدفتر نفسها (`sum_ledger_lines`).
+ * به يُعرف رصيد أي يوم مضى بلا جمع ملايين الأسطر: الرصيد الآن ناقص ما تحرك بعده.
+ * ترتيبه باليوم، فالأيام القريبة متجاورة وتُقرأ معاً.
+ */
+export const ledgerDays = pgTable(
+  "ledger_days",
+  {
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    day: date("day").notNull(),
+    amount: amount("amount").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.day, t.accountId] }),
+    index("ledger_days_account_idx").on(t.accountId, t.day),
+  ],
+);
+
+/** ومجموع كل شهر منها، فلا يطول حساب يوم مضى عليه سنة. month أول يوم في الشهر */
+export const ledgerMonths = pgTable(
+  "ledger_months",
+  {
+    month: date("month").notNull(),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    amount: amount("amount").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.month, t.accountId] })],
+);
+
+/**
+ * ربح كل يوم في كل فرع ومحافظة، من حسابات الإيراد والكلفة وحدها. تكتبه القاعدة مع أسطر الدفتر.
+ * سطر لكل حساب، فمن يكتب فيه أقفل الحساب قبله ولا ينتظر قيدان أحدهما الآخر.
+ */
+export const profitDays = pgTable(
+  "profit_days",
+  {
+    day: date("day").notNull(),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    /** نوع الحساب وفرعه كما في accounts، حتى تُجمع الأشهر بلا ربط */
+    kind: text("kind", { enum: ACCOUNT_KINDS }).notNull(),
+    branchId: integer("branch_id").references(() => branches.id),
+    /** محافظة الشحنة. فارغ لما ليس عن شحنة، كالإيجار */
+    governorate: text("governorate", { enum: GOVERNORATE_CODES }),
+    /** ما زاد به الربح. السالب كلفة، أو إيراد أُلغي */
+    amount: amount("amount").notNull(),
+  },
+  (t) => [
+    unique("profit_days_place").on(t.day, t.accountId, t.governorate).nullsNotDistinct(),
+    index("profit_days_branch_idx").on(t.branchId, t.day),
+  ],
+);
+
+/**
+ * أثر كل قيد في الربح: سطر واحد ومعه التاجر والشحنة، فيُفتح ربح الفرع إلى تجاره وشحناتهم.
+ * تكتبه القاعدة مع أسطر الدفتر، ومقسم بالشهر مثله. الكلفة تُحفظ موجبة، والفارغ لا شيء.
+ */
+export const profitLines = pgTable(
+  "profit_lines",
+  {
+    entryId: bigint("entry_id", { mode: "number" }).notNull(),
+    at: instant("at").notNull(),
+    kind: text("kind", { enum: ENTRY_KIND_CODES }).notNull(),
+    branchId: integer("branch_id").references(() => branches.id),
+    merchantId: integer("merchant_id"),
+    shipmentId: bigint("shipment_id", { mode: "number" }),
+    governorate: text("governorate", { enum: GOVERNORATE_CODES }),
+    fees: amount("fees"),
+    couriers: amount("couriers"),
+    carriers: amount("carriers"),
+    /** التعويضات بعد ما استُرد منها */
+    compensations: amount("compensations"),
+    /** فروقات وديون تحملتها الشركة */
+    losses: amount("losses"),
+    expenses: amount("expenses"),
+  },
+  (t) => [index("profit_lines_branch_idx").on(t.branchId, t.at, t.entryId)],
 );
 
 /**

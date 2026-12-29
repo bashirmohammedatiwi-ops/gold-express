@@ -7,6 +7,7 @@ import {
   boxCheckListQuery,
   boxCheckListSchema,
   boxCheckSchema,
+  boxCheckUndoBody,
   boxFlagBody,
   boxFlagExplainBody,
   boxFlagListQuery,
@@ -31,6 +32,7 @@ import { reportAbsent } from "../cash/absence.ts";
 import { AbsentBoxService } from "./absent-box.service.ts";
 import { BoxChecksService } from "./box-checks.service.ts";
 import { BoxFlagsService } from "./box-flags.service.ts";
+import { undoCheck } from "./box-undo.ts";
 import { branchCashExports } from "./branch-cash.exports.ts";
 import { BranchDaysService } from "./branch-days.service.ts";
 
@@ -76,6 +78,18 @@ export const branchCashModule: Module = {
       async (request) => {
         const { params, body } = request;
         return checks.accept(actorOf(request), params.id, body.note, metaOf(request));
+      },
+    );
+
+    app.post(
+      "/api/box-checks/:id/undo",
+      {
+        onRequest: allow("cash.receive", "cash.approve"),
+        schema: { params: idParam, body: boxCheckUndoBody, response: { 200: boxCheckSchema } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        return undoCheck(db, actorOf(request), params.id, body.note, metaOf(request));
       },
     );
 

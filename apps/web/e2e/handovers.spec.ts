@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { MANAGER, shot } from "./helpers.ts";
+import { MANAGER, shot, showAllDecisions } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 
 test("طلب متأخر يظهر في الرئيسية، فيُسند إلى مندوب، ويُسجل طلب لتاجر اتصل", async ({ page }) => {
   await page.goto("/");
+  await showAllDecisions(page);
   await expect(page.getByText("طلبات استلام فات موعدها")).toBeVisible();
   await page.goto("/pickups");
   await shot(page, "pickups");
@@ -52,6 +53,7 @@ test("الراجع يخرج مع مندوب، ثم يستلمه تاجر بلا 
 
 test("شحنة غالية عند التاجر: يرى المدير صورتها وختمها، ويبقى قراره في صفحتها", async ({ page }) => {
   await page.goto("/");
+  await showAllDecisions(page);
   await expect(page.getByText(/قيمتها عالية|عالية القيمة/).first()).toBeVisible();
   await page.goto("/pickups");
   const waiting = page.getByRole("listitem").filter({ hasText: "ساعات الغري" });

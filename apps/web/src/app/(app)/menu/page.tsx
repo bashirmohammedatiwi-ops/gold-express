@@ -7,6 +7,7 @@ import { Page } from "@/components/page";
 import { ScreenFinder } from "@/components/screen-finder";
 import { IconTile } from "@/components/ui";
 import type { Section } from "@/lib/nav";
+import { partsOf } from "@/lib/nav-tabs";
 import { useMe } from "@/lib/queries";
 import { useSections } from "@/lib/use-sections";
 
@@ -36,18 +37,25 @@ const SectionCard = ({ section: { href, label, icon, screens } }: { section: Sec
       <ChevronLeft aria-hidden className="size-5" />
     </Link>
     {screens.length > 1 && (
-      <ul aria-label={`شاشات ${label}`} className="flex flex-wrap gap-2 px-4 pb-4">
-        {screens.map((screen) => (
-          <li key={screen.href}>
-            <Link
-              href={screen.href}
-              className="flex min-h-11 items-center rounded-control bg-sand px-3.5 font-semibold hover:bg-brand-tint"
-            >
-              {screen.label}
-            </Link>
-          </li>
+      <div className="grid gap-3 px-4 pb-4">
+        {partsOf(screens).map(([name, inPart]) => (
+          <div key={name} className="grid gap-1.5">
+            {name && <h3 className="text-xs font-bold text-muted">{name}</h3>}
+            <ul aria-label={`شاشات ${name ?? label}`} className="flex flex-wrap gap-2">
+              {inPart.map((screen) => (
+                <li key={screen.href}>
+                  <Link
+                    href={screen.href}
+                    className="flex min-h-11 items-center rounded-control bg-sand px-3.5 font-semibold hover:bg-brand-tint"
+                  >
+                    {screen.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </ul>
+      </div>
     )}
   </section>
 );

@@ -10,6 +10,7 @@ import { useSave } from "@/lib/queries";
 import { CountLines, Difference } from "./difference";
 import { HandoverDialog } from "./handover-dialog";
 import { CountPanel } from "./note-counter";
+import { UndoCount } from "./undo-count";
 
 type Work = "count" | "accept" | "handover";
 
@@ -85,7 +86,10 @@ const Said = ({ title, children }: { title: string; children: ReactNode }) => (
 function Result({ check }: { check: BoxCheck }) {
   return (
     <>
-      <b className="text-lg">آخر جرد، {formatMoment(check.checkedAt)}</b>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <b className="text-lg">آخر جرد، {formatMoment(check.checkedAt)}</b>
+        {check.undo === "now" && <UndoCount key={check.id} check={check} />}
+      </div>
       <CountLines counts={check.counts} />
       <Lines items={[["في الدفتر وقتها", formatNumber(check.expected)]]} />
       <Difference

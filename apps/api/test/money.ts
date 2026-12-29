@@ -22,6 +22,8 @@ export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void>
     ["compensation_steps", "compensation_steps_no_change"],
     ["goods_events", "goods_events_no_change"],
     ["ticket_events", "ticket_events_no_change"],
+    ["ledger_entries", "ledger_entries_no_change"],
+    ["ledger_lines", "ledger_lines_no_change"],
   ];
   const each = (action: "enable" | "disable") =>
     owner.query(
@@ -39,6 +41,8 @@ export async function resetMoney({ owner }: Pick<World, "owner">): Promise<void>
     delete from cash_transfers; delete from box_checks; delete from box_flags;
     delete from expenses; delete from branch_closings;
     delete from courier_days; delete from courier_setups; delete from work_rules;
+    delete from ledger_lines; delete from ledger_entries; delete from account_checkpoints; delete from ledger_checks;
+    delete from ledger_days; delete from ledger_months; delete from profit_days; delete from profit_lines;
     update accounts set balance = 0;
     update shipments set status = 'cancelled', holder_user_id = null`);
   await each("enable");

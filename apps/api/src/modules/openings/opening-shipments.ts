@@ -1,6 +1,6 @@
 /**
  * دخول شحنات الدفعة: كل واحدة حيث مُسحت، أو حيث يقول الملف ومعها قضية فقدان. لا يصدر عنها حدث،
- * فلا يصل إشعار لزبون ولا لنظام تاجر، ولا تُحسب في إنشاءات اليوم.
+ * فلا يصل إشعار لزبون ولا لنظام تاجر، ولا تُحسب في إنشاءات اليوم. ما كان منها مع مندوب يُحسب من خروجه.
  */
 import type { OpeningPlace } from "@dahab/shared";
 import { eq } from "drizzle-orm";
@@ -15,6 +15,7 @@ import {
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { openShipmentCase } from "../cases/shipment-cases.ts";
+import { countListed } from "../dashboard/branch-days.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import type { Checked, MovedShipment } from "./opening-check.ts";
 import type { OpeningRecord } from "./opening-rows.ts";
@@ -97,6 +98,10 @@ export async function enterShipments(
           ),
         );
     }
+    // دخلت قوائم مندوبيها الآن، فتُحسب من خروج اليوم كما سيُحسب تسليمها منه
+    const listed = entered.filter(({ listedAt }) => listedAt);
+    for (const [branchId, { length }] of Map.groupBy(listed, (row) => row.currentBranchId))
+      await countListed(tx, at, branchId, length);
     for (const { one, scan, isRoad } of part) {
       if (scan || isRoad) continue;
       missing += 1;

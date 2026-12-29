@@ -155,11 +155,10 @@ from (
   select 'payout', p.at, p.branch_id, null, p.id, s.cashier_id
   from demo_payouts p join demo_staff s on s.branch_id = p.branch_id
   union all
-  select 'transfer_sent', sent_at, case kind when 'remit' then branch_id end, null, id, sender_id
+  select 'transfer_sent', sent_at, branch_id, null, id, sender_id
   from cash_transfers
   union all
-  select 'transfer_received', received_at, case kind when 'fund' then branch_id end, null, id,
-    receiver_id
+  select 'transfer_received', received_at, branch_id, null, id, receiver_id
   from cash_transfers
   order by at
 ) e;
@@ -204,7 +203,9 @@ from demo_entries e join cash_transfers t on t.id = e.document_id
 cross join lateral (values
   (1, 'cash_in_transit', null::int, t.sender_id, null::int,
     case e.kind when 'transfer_sent' then t.sent else -t.sent end),
-  (2, 'cash_box', e.branch_id, e.actor_id, null,
+  -- القيد باسم الفرع من الطرفين، والصندوق صندوق من أرسل أو من استلم
+  (2, 'cash_box', case when (t.kind = 'remit') = (e.kind = 'transfer_sent') then t.branch_id end,
+    e.actor_id, null,
     case e.kind when 'transfer_sent' then -t.sent else t.sent end)
 ) l
 where e.kind in ('transfer_sent', 'transfer_received');

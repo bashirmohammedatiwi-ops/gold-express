@@ -2,6 +2,7 @@ import { can, type Me, type Permission } from "@dahab/shared";
 import {
   Banknote,
   Building2,
+  ChartColumn,
   HandCoins,
   Headset,
   House,
@@ -33,6 +34,7 @@ import {
   MOVES_BRANCHES,
   OFF_MENU_TABS,
   OPERATION_TABS,
+  REPORT_TABS,
   SEES_CASH,
   SEES_PAYOUTS,
   SETTINGS_TABS,
@@ -100,6 +102,15 @@ const settings: MenuItem = {
   tabs: SETTINGS_TABS,
   hasCards: true,
 };
+/** لمن يدير أو يحاسب أو يتابع. موظف المخزن تقريره سجل المسح */
+const reports: MenuItem = {
+  href: "/reports",
+  label: "التقارير",
+  icon: ChartColumn,
+  needsAny: ["branches.read"],
+  tabs: REPORT_TABS,
+  hasCards: true,
+};
 /** يظهر لفرع لم ينتقل بعد من النظام القديم، ويختفي بعد نقله */
 const moving: MenuItem = {
   href: "/openings",
@@ -165,6 +176,7 @@ const COMPANY: readonly MenuItem[] = [
   followUp,
   cases,
   money,
+  reports,
   merchants,
   team,
   { ...settings, covers: ["/openings"] },
@@ -195,6 +207,7 @@ const BRANCH: readonly MenuItem[] = [
   closing,
   money,
   problems,
+  reports,
   merchants,
   team,
   settings,
@@ -236,6 +249,7 @@ const CASHIER: readonly MenuItem[] = [
   },
   shipments,
   problems,
+  reports,
 ];
 
 /** متابعة الشحنات المتعثرة: مهمة بعد مهمة */
@@ -258,6 +272,7 @@ const FOLLOW: readonly MenuItem[] = [
   },
   { ...problems, tabs: [CHANGE_TAB, ...CASE_TABS], covers: [] },
   merchants,
+  reports,
 ];
 
 /** يتابع ولا يدير أحداً */

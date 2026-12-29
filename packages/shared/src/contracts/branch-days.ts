@@ -19,10 +19,22 @@ export const boxCheckSchema = z.object({
   closedAt: z.string().nullable(),
   note: z.string().nullable(),
   caseId: id.nullable(),
+  /** أُلغي بقيد معاكس. يبقى في القائمة، ولا يُحسب جرداً */
+  undone: z.object({ at: z.string(), byName: z.string(), note: z.string() }).nullable(),
+  /**
+   * هل يستطيع من يقرؤه أن يتراجع عنه: now صاحبه بعد ضغطته مباشرة، وreason من يعتمد النقد بسبب مكتوب.
+   * null إذا فات وقته، أو جُرد الصندوق بعده، أو انتهى يوم الفرع، أو حُسم فرقه
+   */
+  undo: z.enum(["now", "reason"]).nullable(),
 });
 export type BoxCheck = z.infer<typeof boxCheckSchema>;
 export const boxCheckBody = cashCountBody;
 export const boxCheckAcceptBody = z.object({ note: text(400, 3) });
+/** ثوانٍ يصحح فيها من جرد صندوقه ضغطته. السيرفر يزيد عليها ما يأخذه الطلب في الطريق */
+export const UNDO_SECONDS = 20;
+/** بعدها يصحح الخطأ من يعتمد النقد، وبعد يوم يبقى الجرد كما هو */
+export const UNDO_HOURS = 24;
+export const boxCheckUndoBody = z.object({ note: optionalText(400) });
 /** صاحبه غائب، فيعدّه المدير، ثم يشهد غيره من حسابه */
 export const absentBoxBody = cashCountBody.extend({ ownerId: z.uuid(), branchId: id });
 export const boxWitnessBody = z.object({
@@ -31,6 +43,8 @@ export const boxWitnessBody = z.object({
   note: text(400, 3),
 });
 export const boxCheckListQuery = z.object({
+  /** جرد واحد، لمن وصل إليه من حركة في الدفتر */
+  id: idText.optional(),
   branchId: idText.optional(),
   cursor: idText.optional(),
 });
