@@ -88,12 +88,17 @@ export function StateNote({
 }
 
 /** ليست من عمله. لا زر «حاول» لها، فالجواب نفسه في كل مرة */
-export const NotAllowed = ({ title, children }: { title: ReactNode; children?: ReactNode }) => (
-  <StateNote
-    icon={LockKeyhole}
-    title={title}
-    detail="إذا كانت من عملك فاطلبها من مديرك، وهو يضيفها إلى دورك."
-  >
+export const NotAllowed = ({
+  title,
+  detail = "إذا كانت من عملك فاطلبها من مديرك، وهو يضيفها إلى دورك.",
+  children,
+}: {
+  title: ReactNode;
+  /** ممن يطلبها */
+  detail?: string;
+  children?: ReactNode;
+}) => (
+  <StateNote icon={LockKeyhole} title={title} detail={detail}>
     {children}
   </StateNote>
 );

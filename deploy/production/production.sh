@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 readonly PROJECT=dahab
-readonly NEEDED=(DASHBOARD MERCHANT COURIER BACKUP_ENDPOINT BACKUP_BUCKET BACKUP_REGION BACKUP_KEY_ID BACKUP_KEY)
+readonly NEEDED=(DASHBOARD PORTAL MERCHANT COURIER BACKUP_ENDPOINT BACKUP_BUCKET BACKUP_REGION BACKUP_KEY_ID BACKUP_KEY)
 readonly MADE=(OWNER_PASSWORD APP_PASSWORD SECRETS_KEY BACKUP_PASSWORD)
 
 # ما في جلسة صاحب الخادم يغلب .env عند Docker
@@ -24,7 +24,7 @@ check_settings() {
   for name in "${NEEDED[@]}"; do
     [[ -n $(value "$name") ]] || fail "$name is empty in .env"
   done
-  for name in DASHBOARD MERCHANT COURIER; do
+  for name in DASHBOARD PORTAL MERCHANT COURIER; do
     [[ $(value "$name") =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] ||
       fail "$name must be a name alone, like app.example.com"
   done

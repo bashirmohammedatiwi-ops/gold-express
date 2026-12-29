@@ -35,7 +35,8 @@
 	}
 }
 
-{$DASHBOARD} {
+# الواجهة نفسها للاسمين. هي تعرف اسم البوابة من PORTAL_ORIGIN، ولا تفتح به إلا صفحات التاجر
+(web) {
 	import api
 	handle {
 		reverse_proxy web:3000 {
@@ -43,6 +44,14 @@
 			lb_try_duration 15s
 		}
 	}
+}
+
+{$DASHBOARD} {
+	import web
+}
+
+{$PORTAL} {
+	import web
 }
 
 {$MERCHANT} {

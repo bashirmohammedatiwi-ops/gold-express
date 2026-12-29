@@ -15,6 +15,7 @@ import {
   ORIGIN,
   PASSWORD,
   type Person,
+  PORTAL_ORIGIN,
   type World,
 } from "./world.ts";
 
@@ -343,12 +344,14 @@ test("صفحة التاجر لا تكتب في لوحتنا، ولوحتنا ل�
     ).statusCode;
   const [ours, theirs] = ["/api/auth/login", "/api/merchant-app/auth/login"];
   expect(await from(ours, MERCHANT_ORIGIN)).toBe(403);
+  expect(await from(ours, PORTAL_ORIGIN)).toBe(403);
   expect(await from(theirs, ORIGIN)).toBe(403);
   expect(await from(theirs, COURIER_ORIGIN)).toBe(403);
   // وصل إلى الفحص التالي: الطلب ناقص
   expect(await from(ours, ORIGIN)).toBe(422);
   expect(await from(ours, COURIER_ORIGIN)).toBe(422);
   expect(await from(theirs, MERCHANT_ORIGIN)).toBe(422);
+  expect(await from(theirs, PORTAL_ORIGIN)).toBe(422);
   expect(await from(theirs)).toBe(422);
 });
 

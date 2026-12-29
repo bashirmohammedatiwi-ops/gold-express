@@ -10,7 +10,7 @@ import { meQuery } from "@/lib/queries";
 import { Brand } from "./brand";
 import { Button } from "./ui";
 
-function Centered({ children }: { children: ReactNode }) {
+export function Centered({ children }: { children: ReactNode }) {
   return (
     <main className="grid min-h-dvh place-items-center p-6">
       <div className="flex max-w-sm flex-col items-center gap-4 text-center">{children}</div>

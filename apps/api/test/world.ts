@@ -31,6 +31,7 @@ export const PASSWORD = "correct-horse-battery";
 const KEY = Buffer.alloc(32, 7);
 export const ORIGIN = "http://localhost:3000";
 export const MERCHANT_ORIGIN = "http://localhost:3200";
+export const PORTAL_ORIGIN = "http://portal.localhost:3000";
 export const COURIER_ORIGIN = "http://localhost:3400";
 
 export interface Person {
@@ -75,6 +76,7 @@ export async function createWorld({ modules, messages = "print" }: WorldOptions 
     SECRETS_KEYS: [KEY] as [Buffer],
     WEB_ORIGIN: ORIGIN,
     MERCHANT_ORIGIN,
+    PORTAL_ORIGIN,
     COURIER_ORIGIN,
     PORT: 0,
     DB_POOL_SIZE: 20,

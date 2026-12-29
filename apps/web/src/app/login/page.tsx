@@ -4,10 +4,9 @@ import type { Me } from "@dahab/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
-import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui";
 import { ChangePasswordForm } from "@/features/session/change-password-form";
-import { DiamondPattern } from "@/features/session/diamond-pattern";
+import { EntryFrame } from "@/features/session/entry-frame";
 import { LoginForm } from "@/features/session/login-form";
 import { MfaForm } from "@/features/session/mfa-form";
 import { MfaSetup } from "@/features/session/mfa-setup";
@@ -74,26 +73,18 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-dvh lg:grid-cols-2">
-      <div className="flex items-center justify-center px-5 py-10">
-        <div className="w-full max-w-sm">
-          <div className="mb-10 lg:hidden">
-            <Brand />
-          </div>
-          <h1 className="text-[2rem]">{title}</h1>
-          <p className="mt-2 mb-7 text-sm text-muted">{text}</p>
-          <div className="flex flex-col gap-4">{body}</div>
-        </div>
-      </div>
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-hero p-13 on-blue lg:order-first lg:flex">
-        <DiamondPattern />
-        <Brand onBrand className="relative h-15" />
-        <p className="relative font-display text-[2.75rem] leading-snug font-bold">
+    <EntryFrame
+      title={title}
+      text={text}
+      motto={
+        <>
           كل شحنة لها مكان،
           <br />
           وكل دينار له صاحب.
-        </p>
-      </aside>
-    </main>
+        </>
+      }
+    >
+      {body}
+    </EntryFrame>
   );
 }

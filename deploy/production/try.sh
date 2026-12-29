@@ -46,7 +46,7 @@ mkdir cert
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=store.test -addext subjectAltName=DNS:store.test \
   -keyout cert/key.pem -out cert/cert.pem 2>/dev/null
 chmod 644 cert/key.pem
-sed -e 's/^DASHBOARD=/&app.localhost/' -e 's/^MERCHANT=/&merchant.localhost/' -e 's/^COURIER=/&courier.localhost/' \
+sed -e 's/^DASHBOARD=/&app.localhost/' -e 's/^PORTAL=/&portal.localhost/' -e 's/^MERCHANT=/&merchant.localhost/' -e 's/^COURIER=/&courier.localhost/' \
   -e 's/^BACKUP_ENDPOINT=/&store.test/' -e 's/^BACKUP_BUCKET=/&copies/' -e 's/^BACKUP_REGION=/&us-east-1/' \
   -e 's/^BACKUP_KEY_ID=/&trial/' -e 's/^BACKUP_KEY=/&trial-secret/' settings.example >.env
 
@@ -87,6 +87,8 @@ docker exec dahab-trial-store mkdir -p /store/copies /store/pictures
 ./production.sh install
 [[ $(get app.localhost /api/health) == *'"ok":true'* ]] || fail "the dashboard's server does not answer"
 [[ $(get app.localhost /) == *'<html'* ]] || fail "the dashboard does not answer"
+[[ $(get portal.localhost /login) == *'بوابة التاجر'* ]] || fail "the merchant portal does not answer"
+[[ $(get app.localhost /portal/login) != *'بوابة التاجر'* ]] || fail "the portal opens under the staff's name"
 [[ $(get courier.localhost /api/health) == *'"ok":true'* ]] || fail "the courier's address does not answer"
 is "only the gateway is open to the world" \
   "$(docker ps --filter label=com.docker.compose.project=dahab --format '{{.Ports}}' | grep -c '0.0.0.0')" 1

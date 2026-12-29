@@ -7,16 +7,19 @@ import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 
 export function SignOutButton({
+  path = "/auth/logout",
   className,
   children,
 }: {
+  /** للتاجر جلسة أخرى، تُنهى من مسارها */
+  path?: string;
   className?: string;
   children: ReactNode;
 }) {
   const client = useQueryClient();
   const router = useRouter();
   const signOut = useMutation({
-    mutationFn: () => api("/auth/logout", { method: "POST" }),
+    mutationFn: () => api(path, { method: "POST" }),
     onSettled: () => {
       client.clear();
       router.replace("/login");
@@ -25,7 +28,7 @@ export function SignOutButton({
   });
   // عند الخروج من صفحة الدخول نفسها لا يتغير العنوان، فنعيد قراءة حالة الجلسة
   useEffect(() => {
-    if (signOut.isSuccess) client.resetQueries({ queryKey: ["me"] });
+    if (signOut.isSuccess) client.resetQueries();
   }, [signOut.isSuccess, client]);
   return (
     <Button

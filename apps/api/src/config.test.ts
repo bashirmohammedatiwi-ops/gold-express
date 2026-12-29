@@ -26,6 +26,13 @@ test("ما يكشف بيانات الناس يوقف السيرفر الحقيق
   expect(load({ ...BUCKET, BUCKET_URL: "http://s3.example/dahab" })).toThrow(/https/);
 });
 
+test("بوابة التاجر على اسم غير اسم لوحة الموظفين، وإلا اختلط دخولهم", () => {
+  expect(load({ PORTAL_ORIGIN: "https://portal.example/" })().PORTAL_ORIGIN).toBe(
+    "https://portal.example",
+  );
+  expect(load({ PORTAL_ORIGIN: REAL.WEB_ORIGIN })).toThrow(/PORTAL_ORIGIN/);
+});
+
 test("نسخة التدريب لا تصل حساباً مدفوعاً ولا مخزن الصور", () => {
   expect(load({ TRAINING: "true", ...BUCKET })).toThrow(/never uses a bucket/);
   expect(load({ TRAINING: "true", ASSISTANT: "claude", ASSISTANT_KEY: "k" })).toThrow(/paid/);

@@ -36,7 +36,7 @@ export function PhoneTabs() {
   );
 }
 
-const PhoneTab = ({
+export const PhoneTab = ({
   icon: Icon,
   isOpen,
   children,
@@ -46,7 +46,7 @@ const PhoneTab = ({
     {...link}
     aria-current={isOpen ? "page" : undefined}
     className={clsx(
-      "flex min-h-15 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs",
+      "relative flex min-h-15 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs",
       isOpen ? "font-bold text-link" : "text-muted",
     )}
   >

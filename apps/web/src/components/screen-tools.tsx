@@ -1,0 +1,112 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import clsx from "clsx";
+import { CircleHelp, RefreshCw } from "lucide-react";
+import { Popover } from "radix-ui";
+import { useState } from "react";
+import type { ScreenHelp } from "@/features/help/screens";
+import { formatTime } from "@/lib/format";
+import { useIsRefreshing, useUpdatedAt } from "@/lib/freshness";
+import { useShortcut } from "@/lib/shortcuts";
+
+const TOOL =
+  "-my-1.5 -ms-2 flex min-h-11 items-center gap-1.5 rounded-control px-2 hover:bg-white/10 hover:text-white";
+
+interface Tools {
+  help: ScreenHelp | undefined;
+  /** ما يعمل من لوحة المفاتيح في هذا الموقع */
+  shortcuts: readonly { keys: readonly string[]; does: string }[];
+}
+
+/** تحت اسم كل شاشة: ما هي، ومن أي وقت أرقامها. للوحة الموظفين وبوابة التاجر */
+export const ScreenTools = (tools: Tools) => (
+  <>
+    <Explained {...tools} />
+    <Freshness />
+  </>
+);
+
+/** ثلاثة أسطر ومثال، ثم الاختصارات لمن أمامه لوحة مفاتيح */
+function Explained({ help, shortcuts }: Tools) {
+  const [open, setOpen] = useState(false);
+  useShortcut(["?", "؟"], () => setOpen(true));
+  if (!help) return null;
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger className={TOOL}>
+        <CircleHelp aria-hidden className="size-4.5" />
+        شرح الشاشة
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          aria-label="شرح الشاشة"
+          align="start"
+          sideOffset={6}
+          collisionPadding={12}
+          className="on-panel z-40 max-h-(--radix-popover-content-available-height) w-104 max-w-[calc(100vw-1.5rem)] overflow-y-auto card p-5 shadow-ticket outline-none"
+        >
+          <ul className="flex flex-col gap-2.5">
+            {help.lines.map((line, index) => (
+              <li key={line} className="flex gap-3">
+                <span
+                  aria-hidden
+                  className="mt-2 size-2 shrink-0 rotate-45 rounded-[1px] bg-link"
+                />
+                <span className={clsx(index === 0 && "font-semibold")}>{line}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 rounded-field bg-gold-wash px-3.5 py-2.5">
+            <b className="text-gold-text">مثال: </b>
+            {help.example}
+          </p>
+          <dl
+            aria-label="اختصارات لوحة المفاتيح"
+            className="mt-4 grid gap-2 border-t border-line pt-4 text-xs pointer-coarse:hidden"
+          >
+            {shortcuts.map(({ keys, does }) => (
+              <div key={does} className="flex items-center justify-between gap-4">
+                <dd className="order-1 text-muted">{does}</dd>
+                <dt dir="ltr" className="order-2 flex gap-1">
+                  {keys.map((key) => (
+                    <Key key={key}>{key}</Key>
+                  ))}
+                </dt>
+              </div>
+            ))}
+          </dl>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+const Key = ({ children }: { children: string }) => (
+  <kbd className="min-w-6 rounded-sm border border-control-line px-1.5 text-center font-sans">
+    {children}
+  </kbd>
+);
+
+/** وقت أقدم رقم في الشاشة. الضغط يحدّثها كلها */
+function Freshness() {
+  const client = useQueryClient();
+  const at = useUpdatedAt();
+  const isRefreshing = useIsRefreshing();
+  if (at === 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => client.refetchQueries({ type: "active" })}
+      title="اضغط لتحدّث الأرقام الآن"
+      className={clsx(TOOL, "tabular-nums")}
+    >
+      <RefreshCw
+        aria-hidden
+        className={clsx("size-4", isRefreshing && "animate-spin motion-reduce:animate-none")}
+      />
+      <span className="sr-only">آخر تحديث </span>
+      {formatTime(at)}
+    </button>
+  );
+}

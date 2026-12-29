@@ -1,12 +1,12 @@
 # تنصيب نسخة التدريب
 
-النظام كله ببيانات وهمية: لوحة التحكم والسيرفر وقاعدته، وتطبيق التاجر وتطبيق المندوب يُفتحان من المتصفح. تعمل داخل Docker بجانب تطبيقات أخرى على الخادم نفسه. **لا تُدخل فيها بيانات حقيقية:** رموز الدخول فيها تظهر لكل من يفتح العنوان.
+النظام كله ببيانات وهمية: لوحة التحكم وبوابة التاجر والسيرفر وقاعدته، وتطبيق التاجر وتطبيق المندوب يُفتحان من المتصفح. تعمل داخل Docker بجانب تطبيقات أخرى على الخادم نفسه. **لا تُدخل فيها بيانات حقيقية:** رموز الدخول فيها تظهر لكل من يفتح العنوان.
 
 ## ما تحتاجه
 
 - خادم x86_64 فيه Docker مع Compose وBuildx، و`git` و`openssl`.
 - وقت البناء: 4.5 غيغابايت ذاكرة فارغة و17 غيغابايت قرص. وبعده تكفيها ذاكرة 2 غيغابايت وقرص 6. والبناء يأخذ نحو عشر دقائق بمعالجين، وقد يأخذ ضعفها بمعالج واحد. التنصيب يفحص هذا قبل أن يبدأ.
-- ثلاثة أسماء تشير إلى الخادم، مثل `training.example.com` و`merchant.training.example.com` و`courier.training.example.com`. ثلاثة وليس واحداً، فلا يخلط المتصفح دخول الموظف ودخول التاجر.
+- أربعة أسماء تشير إلى الخادم، مثل `training.example.com` و`merchant.training.example.com` و`courier.training.example.com` و`portal.training.example.com` لبوابة التاجر على الحاسوب. أربعة وليس واحداً، فلا يخلط المتصفح دخول الموظف ودخول التاجر.
 - خادم ويب يعمل أصلاً (nginx أو Caddy)، وهو من يحمل شهادة HTTPS. بلا HTTPS لا يعمل الدخول ولا الكاميرا.
 
 ## التنصيب
@@ -16,19 +16,19 @@
 ```bash
 git clone --depth 1 https://github.com/bashirmohammedatiwi-ops/gold-express.git dahab-training
 cd dahab-training/deploy/training
-./training.sh install training.example.com merchant.training.example.com courier.training.example.com
+./training.sh install training.example.com merchant.training.example.com courier.training.example.com portal.training.example.com
 ```
 
-يبني النسخة في حاوية محدودة بـ4 غيغابايت ومعالجين على الأكثر، ويترك معالجاً على الأقل للتطبيقات الأخرى، ثم يملؤها ويشغلها ويطبع كلمة سر الحسابات. إذا كان المنفذ 8088 مشغولاً أضف غيره بعد الأسماء الثلاثة.
+يبني النسخة في حاوية محدودة بـ4 غيغابايت ومعالجين على الأكثر، ويترك معالجاً على الأقل للتطبيقات الأخرى، ثم يملؤها ويشغلها ويطبع كلمة سر الحسابات. إذا كان المنفذ 8088 مشغولاً أضف غيره بعد الأسماء الأربعة.
 
 بعدها أوصل خادم الويب بها. هذا كل ما يُضاف خارج المجلد، وتضيفه أنت.
 
-**nginx:** ملف جديد في `/etc/nginx/conf.d/dahab-training.conf`، ثم `nginx -t && systemctl reload nginx`، ثم الشهادة بأمر `certbot --nginx` للأسماء الثلاثة.
+**nginx:** ملف جديد في `/etc/nginx/conf.d/dahab-training.conf`، ثم `nginx -t && systemctl reload nginx`، ثم الشهادة بأمر `certbot --nginx` للأسماء الأربعة.
 
 ```nginx
 server {
     listen 80;
-    server_name training.example.com merchant.training.example.com courier.training.example.com;
+    server_name training.example.com merchant.training.example.com courier.training.example.com portal.training.example.com;
     client_max_body_size 20m;
     location / {
         proxy_pass http://127.0.0.1:8088;
@@ -42,27 +42,27 @@ server {
 **Caddy:** يصدر الشهادة وحده.
 
 ```caddyfile
-training.example.com, merchant.training.example.com, courier.training.example.com {
+training.example.com, merchant.training.example.com, courier.training.example.com, portal.training.example.com {
 	reverse_proxy 127.0.0.1:8088
 }
 ```
 
 ### بلا نطاق
 
-يعمل برقم الخادم وثلاثة منافذ مفتوحة في جدار الحماية:
+يعمل برقم الخادم وأربعة منافذ مفتوحة في جدار الحماية:
 
 ```bash
-./training.sh install 203.0.113.5:8443 203.0.113.5:8444 203.0.113.5:8445
+./training.sh install 203.0.113.5:8443 203.0.113.5:8444 203.0.113.5:8445 203.0.113.5:8446
 ```
 
 شهادة الرقم من Let's Encrypt [عمرها ستة أيام](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)، و`certbot --nginx` لا يصدرها. تحتاج Certbot 5.4 فأحدث، ومجلداً يقرأ منه Let's Encrypt على المنفذ 80. وإذا كان الموجود أقدم فلا تحدّثه، فهو يجدد شهادات المواقع الأخرى. شغّل الأحدث من صورة `certbot/certbot` بمجلد إعداد وحده. لكن `--deploy-hook` داخل الحاوية لا يصل nginx الذي على الخادم، فالتجديد وبعده إعادة التحميل يكونان في مهمة مجدولة على الخادم نفسه.
 
-**قبل أي إضافة** اعرف من يجيب على رقم الخادم الآن، وتأكد أن المنافذ الثلاثة فارغة:
+**قبل أي إضافة** اعرف من يجيب على رقم الخادم الآن، وتأكد أن المنافذ الأربعة فارغة:
 
 ```bash
 curl -I http://203.0.113.5
 nginx -T | grep -n "listen\|server_name"
-ss -ltn | grep -E ":(8443|8444|8445)\b"
+ss -ltn | grep -E ":(8443|8444|8445|8446)\b"
 ```
 
 - **يجيب تطبيق آخر:** لا تضف `server` على المنفذ 80، لأنه يأخذ منه كل طلبات `http://203.0.113.5` فيتوقف، و`nginx -t` لا ينبه. أصدر الشهادة بـ`--webroot-path` على مجلد ذلك التطبيق إذا كان يقدم ملفات ثابتة، أو أضف إليه `location` الذي في الأسفل وحده. الاثنان يمسان ذلك التطبيق، فاسأل صاحبه أولاً.
@@ -90,6 +90,7 @@ certbot certonly --preferred-profile shortlived --webroot --webroot-path /var/ww
     listen 8443 ssl;
     listen 8444 ssl;
     listen 8445 ssl;
+    listen 8446 ssl;
     ssl_certificate /etc/letsencrypt/live/203.0.113.5/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/203.0.113.5/privkey.pem;
 ```
@@ -97,6 +98,15 @@ certbot certonly --preferred-profile shortlived --webroot --webroot-path /var/ww
 إذا توقف تجديدها توقف الدخول خلال أسبوع. تأكد أنه يعمل وحده: `systemctl list-timers | grep certbot`، ثم `certbot renew --dry-run`.
 
 النطاق أفضل: المتصفح لا يفرق الدخول بين منافذ الرقم الواحد، فمن يدخل تطبيق المندوب يخرج من لوحة التحكم في المتصفح نفسه. افتح كل واحد منهما في متصفح أو نافذة خاصة.
+
+## نسخة نُصبت قبل بوابة التاجر
+
+تعمل كما كانت بلا بوابة. لتفتحها: وجّه اسماً رابعاً إلى الخادم، وأضفه إلى خادم الويب، ثم:
+
+```bash
+echo PORTAL=portal.training.example.com >> .env
+./training.sh update
+```
 
 ## الدخول
 

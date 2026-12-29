@@ -53,7 +53,7 @@ export function SideMenu() {
   );
 }
 
-function FoldButton() {
+export function FoldButton() {
   const [isFolded, toggle] = usePageSetting("menu", "folded", "open");
   const Icon = isFolded ? PanelRightOpen : PanelRightClose;
   const label = isFolded ? "افتح القائمة" : "اطوِ القائمة";
@@ -70,12 +70,12 @@ function FoldButton() {
   );
 }
 
-const SectionLink = ({
+export const SectionLink = ({
   section: { href, label, icon: Icon },
   isOpen,
   waiting,
 }: {
-  section: Section;
+  section: Pick<Section, "href" | "label" | "icon">;
   isOpen: boolean;
   waiting: number;
 }) => (

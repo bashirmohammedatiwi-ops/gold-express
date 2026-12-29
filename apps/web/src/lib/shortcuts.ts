@@ -1,12 +1,16 @@
 import { useEffect, useRef } from "react";
 
+/** ما يعمل في كل موقع عندنا */
+export const SAVE_SHORTCUTS = [
+  { keys: ["؟"], does: "شرح الشاشة التي أمامك" },
+  { keys: ["Ctrl", "Enter"], does: "يضغط زر الحفظ من أي حقل" },
+  { keys: ["Esc"], does: "يغلق النافذة، ويسأل عما لم يُحفظ" },
+] as const;
 /** ما يُعرض منها في شرح كل شاشة. لا يُضاف اختصار بلا سطر هنا */
 export const SHORTCUTS = [
   { keys: ["Ctrl", "K"], does: "تفتح أي شاشة باسمها" },
   { keys: ["/"], does: "تبحث عن شحنة أو تاجر" },
-  { keys: ["؟"], does: "شرح الشاشة التي أمامك" },
-  { keys: ["Ctrl", "Enter"], does: "يضغط زر الحفظ من أي حقل" },
-  { keys: ["Esc"], does: "يغلق النافذة، ويسأل عما لم يُحفظ" },
+  ...SAVE_SHORTCUTS,
 ] as const;
 
 const isTyping = (target: EventTarget | null): boolean =>

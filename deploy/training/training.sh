@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 readonly PROJECT=dahab-training
-readonly SETTINGS=(DASHBOARD MERCHANT COURIER PORT OWNER_PASSWORD APP_PASSWORD SECRETS_KEY TRAINING_PASSWORD)
+readonly SETTINGS=(DASHBOARD PORTAL MERCHANT COURIER PORT OWNER_PASSWORD APP_PASSWORD SECRETS_KEY TRAINING_PASSWORD)
 
 # ما في جلسة صاحب الخادم يغلب ملفاتنا عند Docker: مشروع آخر، أو منفذ غير الذي في .env
 unset "${!COMPOSE_@}" "${SETTINGS[@]}"
@@ -32,24 +32,25 @@ check_address() {
 }
 
 install() {
-  local name dashboard=${1:-} merchant=${2:-} courier=${3:-} port=${4:-8088}
-  [[ -n $courier ]] ||
-    fail "usage: ./training.sh install <dashboard address> <merchant address> <courier address> [port]"
-  for name in "$dashboard" "$merchant" "$courier"; do
+  local name dashboard=${1:-} merchant=${2:-} courier=${3:-} portal=${4:-} port=${5:-8088}
+  [[ -n $portal ]] ||
+    fail "usage: ./training.sh install <dashboard address> <merchant address> <courier address> <merchant portal address> [port]"
+  for name in "$dashboard" "$merchant" "$courier" "$portal"; do
     check_address "$name"
   done
-  [[ $dashboard != "$merchant" && $dashboard != "$courier" && $merchant != "$courier" ]] ||
-    fail "each of the three needs an address of its own"
+  [[ -z $(printf '%s\n' "$dashboard" "$merchant" "$courier" "$portal" | sort | uniq --repeated) ]] ||
+    fail "each of the four needs an address of its own"
   [[ $port =~ ^[0-9]+$ ]] && ((port >= 1024 && port <= 65535)) || fail "$port is not a free port"
   [[ ! -f .env ]] || fail "already installed, or stopped halfway. Use: ./training.sh update"
   if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
-    fail "port $port is taken. Give another one after the three addresses"
+    fail "port $port is taken. Give another one after the four addresses"
   fi
   check_server
   (
     umask 077
     cat >.env <<SETTINGS
 DASHBOARD=$dashboard
+PORTAL=$portal
 MERCHANT=$merchant
 COURIER=$courier
 PORT=$port
@@ -67,9 +68,10 @@ SETTINGS
 Running inside this server at http://127.0.0.1:$port
 Next: point your web server at it, as README.md shows.
 
-  Dashboard      https://$dashboard
-  Merchant app   https://$merchant
-  Courier app    https://$courier
+  Dashboard         https://$dashboard
+  Merchant portal   https://$portal
+  Merchant app      https://$merchant
+  Courier app       https://$courier
   Password of every training account: $(value TRAINING_PASSWORD)
 DONE
 }

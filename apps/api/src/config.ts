@@ -19,6 +19,11 @@ const schema = z.object({
     .url()
     .transform((v) => new URL(v).origin)
     .optional(),
+  /** عنوان بوابة التاجر على الحاسوب. فارغ يعني أنها مغلقة */
+  PORTAL_ORIGIN: z
+    .url()
+    .transform((v) => new URL(v).origin)
+    .optional(),
   /** عنوان تطبيق المندوب في المتصفح. فارغ يعني أنه على الهاتف فقط */
   COURIER_ORIGIN: z
     .url()
@@ -79,6 +84,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(written);
   if (!parsed.success) {
     throw new Error(`Invalid configuration:\n${z.prettifyError(parsed.error)}`);
+  }
+  if (parsed.data.PORTAL_ORIGIN === parsed.data.WEB_ORIGIN) {
+    throw new Error("PORTAL_ORIGIN must differ from WEB_ORIGIN: cookies are kept apart by host");
   }
   if (parsed.data.NODE_ENV === "production" && parsed.data.MESSAGES === "print") {
     throw new Error("MESSAGES=print writes sign-in codes to the log. Never use it in production");

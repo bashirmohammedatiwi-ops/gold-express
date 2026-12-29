@@ -11,6 +11,7 @@ x-common: &common
 
 x-settings: &settings
   WEB_ORIGIN: https://${DASHBOARD}
+  PORTAL_ORIGIN: https://${PORTAL}
   MERCHANT_ORIGIN: https://${MERCHANT}
   COURIER_ORIGIN: https://${COURIER}
   # الشبكة الداخلية لا يدخلها غير هذه الحاويات
@@ -164,6 +165,8 @@ services:
     image: dahab-web
     build: { context: ../.., dockerfile: deploy/Dockerfile, target: web }
     cap_drop: [ALL]
+    environment:
+      PORTAL_ORIGIN: https://${PORTAL}
     networks: [front]
 
   gateway:
@@ -174,6 +177,7 @@ services:
     cap_add: [NET_BIND_SERVICE]
     environment:
       DASHBOARD: ${DASHBOARD}
+      PORTAL: ${PORTAL}
       MERCHANT: ${MERCHANT}
       COURIER: ${COURIER}
       API_SERVERS: api-a:4000 api-b:4000

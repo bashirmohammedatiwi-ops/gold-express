@@ -34,14 +34,25 @@
 	}
 }
 
-# بالعنوان كاملاً مع منفذه: بلا نطاق تشترك الثلاثة برقم الخادم ويفرقها المنفذ وحده
+# الواجهة نفسها للوحة الموظفين وبوابة التاجر، وتختار صفحاتها بالاسم
+(web) {
+	import api
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# بالعنوان كاملاً مع منفذه: بلا نطاق تشترك كلها برقم الخادم ويفرقها المنفذ وحده
 :8080 {
 	@dashboard header Host {$DASHBOARD}
 	handle @dashboard {
-		import api
-		handle {
-			reverse_proxy web:3000
-		}
+		import web
+	}
+
+	# نسخة نُصبت قبل البوابة تأخذ من compose.yml اسماً لا يصل إليه أحد
+	@portal header Host {$PORTAL}
+	handle @portal {
+		import web
 	}
 
 	@merchant header Host {$MERCHANT}

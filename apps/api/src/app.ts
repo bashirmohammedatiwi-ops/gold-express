@@ -102,7 +102,7 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
     if (origin === undefined) return;
     // المندوب يدخل بحساب الموظفين، ودوره يحدد ما يفتحه
     const ours = request.url.startsWith("/api/merchant-app/")
-      ? [config.MERCHANT_ORIGIN]
+      ? [config.MERCHANT_ORIGIN, config.PORTAL_ORIGIN]
       : [config.WEB_ORIGIN, config.COURIER_ORIGIN];
     if (!ours.includes(origin)) throw forbidden("مصدر الطلب مرفوض");
   });
