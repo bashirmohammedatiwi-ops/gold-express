@@ -34,7 +34,6 @@ export default function TripsPage() {
   return (
     <Page
       title="الرحلات"
-      description="ما ينتقل بين الفروع، ومع أي سائق"
       download={{ name: "trips", filters: shown }}
       actions={
         me.branchId !== null &&

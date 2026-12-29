@@ -44,9 +44,13 @@ export function WorkColumns({
   );
 }
 
+/** تُسحب وحدها على الشاشة العريضة ليبقى المفتوح بجانبها. وعلى الهاتف تُسحب الصفحة نفسها */
 export function Picks({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul aria-label={label} className="flex max-h-[70dvh] flex-col gap-1.5 overflow-y-auto p-2.5">
+    <ul
+      aria-label={label}
+      className="flex flex-col gap-1.5 p-2.5 lg:max-h-[70dvh] lg:overflow-y-auto"
+    >
       {children}
     </ul>
   );
@@ -149,7 +153,7 @@ export function WorkPanel({
         {actions && (
           <StickyBar
             stick={!readFirst && "sticky bottom-0 max-lg:bottom-15"}
-            className="flex flex-wrap gap-2.5 rounded-b-panel border-t border-line bg-panel p-4 *:min-w-40 *:flex-1 *:whitespace-normal! [&>[role=alert]]:basis-full"
+            className="flex flex-wrap gap-2.5 rounded-b-panel border-t border-line bg-panel p-4 *:min-w-32 *:flex-1 max-sm:*:px-3 *:whitespace-normal! [&>[role=alert]]:basis-full"
           >
             {actions}
           </StickyBar>

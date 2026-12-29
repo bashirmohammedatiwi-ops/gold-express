@@ -70,7 +70,7 @@ export function ShipmentSearch() {
         onBlur={leave}
         onKeyDown={({ key }) => key === "Escape" && setOpen(false)}
         className={clsx(
-          "min-w-0 max-lg:order-last max-lg:grow lg:relative lg:max-w-96 lg:grow lg:basis-52",
+          "min-w-0 max-lg:order-last max-lg:grow lg:relative lg:max-w-96 lg:grow lg:basis-36",
           isKept ? "max-lg:basis-40" : isAsked ? "max-lg:basis-full" : "max-lg:hidden",
         )}
       >

@@ -76,7 +76,8 @@ export function CaseContent({
       {claimFirst && claims}
       <CasePanel
         item={item}
-        withGold={!claimFirst && !isAboutOpening(item.kind)}
+        withGold={!isAboutOpening(item.kind)}
+        isSecond={claimFirst}
         folds={isBesideList}
       />
       {isAboutOpening(item.kind) && <CaseOpeningPanel caseId={item.id} />}
@@ -91,14 +92,17 @@ export function CaseContent({
 function CasePanel({
   item,
   withGold,
+  isSecond,
   folds,
 }: {
   item: CaseDetail;
   withGold: boolean;
+  /** تعويضها ينتظر المستخدم فوقها: زراه وحدهما ظاهران، وأفعال القضية كلها عند الطلب */
+  isSecond: boolean;
   folds: boolean;
 }) {
   const { ownerName, isMine, closedAt } = item;
-  const { main, more, dialog } = useCaseActions(item, withGold);
+  const { main, more, dialog } = useCaseActions(item, { withGold, isSecond });
   const owner = isMine ? "عندك" : ownerName && `عند ${ownerName}`;
   const state = stageLabel(item);
   const where = [owner, state].filter(Boolean).join("، ");
@@ -109,7 +113,7 @@ function CasePanel({
       details={
         <>
           <CaseFacts item={item} />
-          <CaseEvents events={item.events} />
+          <CaseEvents item={item} />
         </>
       }
     >

@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  RETURN_LIST_HINTS,
-  RETURN_LISTS,
-  RETURN_SIZE_LABELS,
-  type ReturnGroup,
-  type ReturnList,
-} from "@dahab/shared";
+import { RETURN_LISTS, RETURN_SIZE_LABELS, type ReturnGroup, type ReturnList } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { LabelOptions } from "@/components/choices";
 import { Page } from "@/components/page";
@@ -99,7 +93,6 @@ export function ReturnsDesk({ branch: { id, name, back } }: { branch: WorkBranch
           <option value="">كلي وجزئي</option>
           <LabelOptions labels={RETURN_SIZE_LABELS} />
         </FilterSelect>
-        <p className="min-w-0 flex-1 basis-64 text-muted">{RETURN_LIST_HINTS[list]}</p>
       </div>
       <Panel>
         {rows.length > 0 && <ReturnTable rows={rows} />}

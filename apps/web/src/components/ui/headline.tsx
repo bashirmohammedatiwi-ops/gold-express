@@ -81,7 +81,14 @@ export function Headline({
 const FigureText = ({ label, value, note, isAlert }: Figure) => (
   <>
     <span className="block text-xs text-on-brand-muted">{label}</span>
-    <span className={clsx("figure block text-xl sm:text-2xl", isAlert && "text-gold")}>
+    <span
+      className={clsx(
+        "figure block text-xl sm:text-2xl",
+        // «اليوم 10:43 ص» في نصف عرض الهاتف
+        isLong(value, LONG_VALUE) && "max-sm:text-base",
+        isAlert && "text-gold",
+      )}
+    >
       {value}
     </span>
     {note && <span className="block text-xs text-on-brand-muted max-sm:hidden">{note}</span>}

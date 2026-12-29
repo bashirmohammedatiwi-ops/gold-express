@@ -104,6 +104,14 @@
     outline: 3px solid var(--focus-ring, var(--color-link));
     outline-offset: 2px;
   }
+  /* سهما الزيادة لا يفيدان في مبلغ، ويُضغطان بالخطأ */
+  input[type="number"] {
+    appearance: textfield;
+    &::-webkit-inner-spin-button {
+      appearance: none;
+      margin: 0;
+    }
+  }
 }
 
 /* سطح أزرق: إطار التركيز عليه ذهبي، لأن الأزرق لا يظهر */
@@ -245,10 +253,15 @@
     /* عنوان البطاقة وأفعالها وما بجانب عنوانها بلا اسم. */
     :first-child:is(td, th),
     td[data-beside],
+    td[data-alone],
     &[data-actions] td:last-child {
       &::before {
         content: none;
       }
+    }
+    /* ما يُفهم بلا اسم ويأخذ سطره: الحالة وما يتبعها */
+    td[data-alone] {
+      flex-basis: 100%;
     }
     :first-child:is(td, th) {
       order: 0;

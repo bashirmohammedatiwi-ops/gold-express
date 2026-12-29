@@ -84,9 +84,7 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
           </div>
         )}
         {shown.length > 0 && (
-          <Table
-            head={["المندوب", "الحالة", "معه", "سلّم اليوم", "أعمار ما معه", "الحمولة ومناطقه", ""]}
-          >
+          <Table head={["المندوب", "الحالة", "معه", "سلّم اليوم", "الحمولة ومناطقه", ""]}>
             {shown.map((row) => (
               <tr key={row.courierId}>
                 <td className="whitespace-nowrap">
@@ -95,7 +93,7 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
                     <span className="block text-xs text-muted">{underText(row.main.name)}</span>
                   )}
                 </td>
-                <td>
+                <td data-beside>
                   <CourierBadge courier={row} />
                   {row.leavesNext && (
                     <span className="block text-xs text-muted">مجاز في اليوم القادم</span>
@@ -104,6 +102,7 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
                 <td className="whitespace-nowrap tabular-nums">
                   <b>{formatNumber(row.held)}</b>
                   <span className="block text-xs text-muted">{formatMoney(row.heldValue)}</span>
+                  <Older ages={row.ages} />
                   {row.heldLong > 0 && (
                     <Link
                       href={heldLongHref({ courierId: row.courierId }, row.longHours)}
@@ -116,9 +115,6 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
                 </td>
                 <td className="tabular-nums">
                   {formatNumber(today.get(row.courierId)?.deliveredToday ?? 0)}
-                </td>
-                <td>
-                  <Ages ages={row.ages} />
                 </td>
                 <td>
                   <span className="tabular-nums">{formatNumber(row.load)} في اليوم</span>
@@ -178,22 +174,15 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
 const heldLongHref = (whose: { atBranchId: number } | { courierId: string }, hours: number) =>
   `/shipments${queryString({ ...whose, withCourierHours: hours })}`;
 
-const sinceDay = (day: number): string => {
-  if (day === 1) return "من اليوم";
-  return day === 2 ? "من أمس" : `من ${counted(day - 1, "day", "object")}`;
-};
-
-/** كم شحنة في يومها الأول والثاني وهكذا. آخرها ما تجاوز المدة */
-function Ages({ ages }: { ages: number[] }) {
-  const shown = ages.flatMap((count, index) => (count > 0 ? [{ count, day: index + 1 }] : []));
-  if (shown.length === 0) return <span className="text-xs text-muted">لا شيء</span>;
-  return (
-    <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs whitespace-nowrap">
-      {shown.map(({ count, day }) => (
-        <span key={day} className={day === ages.length ? "font-semibold text-bad" : ""}>
-          {sinceDay(day)}: <b className="tabular-nums">{formatNumber(count)}</b>
-        </span>
-      ))}
-    </span>
-  );
+/** ما بقي معه من أيام سابقة. ما من اليوم لا يُذكر، وما تجاوز المدة سطره وحده بعدها */
+function Older({ ages }: { ages: number[] }) {
+  const older = ages
+    .slice(1, -1)
+    .flatMap((count, index) =>
+      count > 0
+        ? [`${formatNumber(count)} من ${index === 0 ? "أمس" : counted(index + 1, "day", "object")}`]
+        : [],
+    );
+  if (older.length === 0) return null;
+  return <span className="block text-xs text-muted">منها {older.join("، ")}</span>;
 }

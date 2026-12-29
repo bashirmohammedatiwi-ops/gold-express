@@ -60,14 +60,18 @@ function actionsOf(item: CaseDetail) {
   return { actions, isGold: isWaitingForMe && isPlain && !isEven };
 }
 
-/** أزرار القضية: زران لأسفل البطاقة، والبقية عند الطلب، والنافذة المفتوحة منها */
-export function useCaseActions(item: CaseDetail, withGold: boolean) {
+/** أزرار القضية: زران لأسفل البطاقة، والبقية عند الطلب، والنافذة المفتوحة منها. isSecond: كلها عند الطلب */
+export function useCaseActions(
+  item: CaseDetail,
+  { withGold, isSecond }: { withGold: boolean; isSecond: boolean },
+) {
   const [asked, setAsked] = useState<Asked>();
   const take = useSave(() =>
     api(`/cases/${item.id}/steps`, { method: "POST", body: { step: "take" } }),
   );
   const { actions, isGold } = actionsOf(item);
-  const [first, second, ...others] = actions;
+  const [first, second] = isSecond ? [] : actions;
+  const others = isSecond ? actions : actions.slice(2);
   const button = (action: Action, size: "main" | "normal", isMain = false) => (
     <Button
       key={action}
@@ -87,7 +91,12 @@ export function useCaseActions(item: CaseDetail, withGold: boolean) {
         {second && button(second, "main")}
       </>
     ),
-    more: others.length > 0 && others.map((action) => button(action, "normal")),
+    more: others.length > 0 && (
+      <>
+        {others.map((action) => button(action, "normal"))}
+        {isSecond && <FormError error={take.error} />}
+      </>
+    ),
     dialog: asked && <Asking action={asked} item={item} onClose={() => setAsked(undefined)} />,
   };
 }

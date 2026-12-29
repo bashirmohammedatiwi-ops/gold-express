@@ -66,7 +66,8 @@ export function HeldPanel({ day }: { day: CourierDay }) {
             detail={detailOf(shipment)}
             aside={
               <span className="flex flex-wrap items-center justify-end gap-2">
-                <HeldBadge shipment={shipment} />
+                {/* أزرار النتائج تقول إنها بلا نتيجة */}
+                {!(mayWitness && shipment.needs === "result") && <HeldBadge shipment={shipment} />}
                 {mayWitness &&
                   actionsFor(shipment, can(me, "couriers.supervise")).map((operation) => (
                     <Button

@@ -16,7 +16,7 @@ import {
   Toggle,
 } from "@/components/ui";
 import { useFilters, useSearchText } from "@/lib/filters";
-import { formatDate, formatMoment, formatNumber } from "@/lib/format";
+import { formatMoment, formatNumber, namedDay } from "@/lib/format";
 import { manifestsQuery } from "@/lib/work-queries";
 
 /** سجل خروج المندوبين: كل قائمة خرجوا بها، كم سُلّم منها وكم رجع وكم بقي معهم */
@@ -34,7 +34,6 @@ export function ManifestList() {
   return (
     <Page
       title={courier ? `خروج ${courier}` : "كشوف التوزيع"}
-      description="كل قائمة خرج بها مندوب، برقمها الثابت"
       download={{ name: "manifests", filters }}
     >
       <div className="flex flex-wrap gap-2.5">
@@ -69,17 +68,19 @@ export function ManifestList() {
 }
 
 const ManifestTable = ({ manifests }: { manifests: Manifest[] }) => (
-  <Table head={["الكشف", "المندوب", "خرج", "الشحنات", "سُلّمت", "رجعت", STILL_WITH_HIM, ""]}>
+  <Table head={["الكشف", "خرج", "الشحنات", "سُلّمت", "رجعت", STILL_WITH_HIM, ""]}>
     {manifests.map((manifest) => (
       <tr key={manifest.id}>
-        <td className="font-semibold tabular-nums">{manifest.id}</td>
-        <td>{manifest.courierName}</td>
+        <td>
+          <b className="font-semibold">{manifest.courierName}</b>
+          <span className="block text-xs text-muted tabular-nums">كشف {manifest.id}</span>
+        </td>
         <td className="whitespace-nowrap">
           {manifest.leftAt ? (
             formatMoment(manifest.leftAt)
           ) : (
             <>
-              {formatDate(manifest.day)}
+              {namedDay(manifest.day)}
               <span className="block text-xs text-muted">لم يوافق عليه بعد</span>
             </>
           )}

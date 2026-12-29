@@ -50,7 +50,6 @@ export default function ShipmentsPage() {
   return (
     <Page
       title="الشحنات"
-      description="الأحدث أولاً"
       download={{
         name: "shipments",
         filters: { ...filters, columns: columns.join(",") },

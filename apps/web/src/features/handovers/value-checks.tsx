@@ -6,7 +6,7 @@ import Link from "next/link";
 import { PhotoStrip } from "@/components/photo-strip";
 import { Button, FormError, Notice, Panel, PanelTitle } from "@/components/ui";
 import { api } from "@/lib/api";
-import { formatMoment, formatNumber } from "@/lib/format";
+import { formatMoment, formatMoney } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
 import { valueChecksQuery } from "@/lib/work-queries";
 
@@ -42,7 +42,7 @@ function Check({ check }: { check: ValueCheck }) {
     <div className="flex flex-wrap items-start gap-5">
       {photo && <PhotoStrip photos={[photo]} />}
       <div className="min-w-56 flex-1">
-        <p className="text-2xl font-bold tabular-nums">{formatNumber(value)}</p>
+        <p className="text-2xl font-bold tabular-nums">{formatMoney(value)}</p>
         <p className="font-semibold">
           {[merchantName, recipientName && `إلى ${recipientName}`].filter(Boolean).join("، ")}
         </p>

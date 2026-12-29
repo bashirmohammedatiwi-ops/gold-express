@@ -34,7 +34,6 @@ export function ChangeListPage() {
   return (
     <Page
       title="طلبات التغيير"
-      description="طلبها التاجر أو الزبون، ولا تخرج الشحنة قبل تأكيدها"
       {...(inStore && { back: BACK })}
       download={{ name: "changes", filters: { view, branchId } }}
     >

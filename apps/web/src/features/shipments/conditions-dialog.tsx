@@ -13,7 +13,15 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { LabelOptions, NamedOptions } from "@/components/choices";
-import { AmountField, Button, CheckLine, Dialog, SelectField, TextField } from "@/components/ui";
+import {
+  AmountField,
+  Button,
+  CheckLine,
+  Dialog,
+  DialogEnd,
+  SelectField,
+  TextField,
+} from "@/components/ui";
 import { branchesQuery, couriersQuery, reasonsQuery, useMe } from "@/lib/queries";
 import { branchNamesQuery } from "@/lib/work-queries";
 import { reasonChoices } from "../reasons/reason-text";
@@ -55,9 +63,11 @@ export function ConditionsDialog({
         <Group title="ما بها">
           <Troubles {...part} />
         </Group>
-        <Button size="main" onClick={onClose}>
-          اعرضها
-        </Button>
+        <DialogEnd>
+          <Button size="main" onClick={onClose}>
+            اعرضها
+          </Button>
+        </DialogEnd>
       </div>
     </Dialog>
   );

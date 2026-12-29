@@ -32,17 +32,16 @@ export default function ScansPage() {
   return (
     <Page
       title="سجل المسح"
-      description="كل عمل مسح، ومن فتحه، وما رُفض فيه"
       download={{ name: "scan-sessions", filters }}
       actions={
         <>
           <ButtonLink href={`/scans/live${at}`}>
             <MonitorPlay aria-hidden className="size-5" />
-            شاشة المراقبة
+            المسح الآن
           </ButtonLink>
           <ButtonLink href={`/scans/refusals${at}`}>
             <ChartBarDecreasing aria-hidden className="size-5" />
-            أسباب الرفض
+            أسباب رفض المسح
           </ButtonLink>
         </>
       }

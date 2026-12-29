@@ -2,10 +2,13 @@
 
 import type { Merchant } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import clsx from "clsx";
 import { Picked } from "@/components/picked";
 import { Button, TextField } from "@/components/ui";
 import { useSearchText } from "@/lib/filters";
 import { merchantsQuery } from "@/lib/queries";
+
+const ON_PHONE = 4;
 
 /** يبحث عن تاجر فعال ويختاره. Enter يختار أول نتيجة */
 export function MerchantPicker({
@@ -52,8 +55,9 @@ export function MerchantPicker({
         autoFocus={autoFocus}
       />
       <ul className="flex flex-wrap gap-2">
-        {found.map((merchant) => (
-          <li key={merchant.id}>
+        {/* سطران على الهاتف، فلا يبعد الحقل التالي */}
+        {found.map((merchant, index) => (
+          <li key={merchant.id} className={clsx(index >= ON_PHONE && "max-sm:hidden")}>
             <Button variant="secondary" onClick={() => onChange(merchant)}>
               {merchant.name}
             </Button>

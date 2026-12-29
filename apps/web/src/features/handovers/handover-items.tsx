@@ -11,11 +11,20 @@ const PAGE_SIZE = 50;
 /** ما فيه خلاف أولاً، لأنه ما يُبحث عنه */
 export function HandoverItems({ title, items }: { title: string; items: HandoverItem[] }) {
   const [page, setPage] = useState(1);
+  const hasAnswers = items.some(({ flaw, note }) => flaw ?? note);
   const sorted = items.toSorted((a, b) => Number(b.flaw !== null) - Number(a.flaw !== null));
   return (
     <Panel>
       <PanelTitle>{title}</PanelTitle>
-      <Table head={["الشحنة", "الزبون", "المنطقة", "المبلغ (د.ع)", "ما قاله التاجر"]}>
+      <Table
+        head={[
+          "الشحنة",
+          "الزبون",
+          "المنطقة",
+          "المبلغ (د.ع)",
+          ...(hasAnswers ? ["ما قاله التاجر"] : []),
+        ]}
+      >
         {sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item) => (
           <tr key={item.number}>
             <td>
@@ -26,10 +35,12 @@ export function HandoverItems({ title, items }: { title: string; items: Handover
             <td>{item.recipientName}</td>
             <td>{item.areaName}</td>
             <td className="tabular-nums">{amountText(item.codAmount)}</td>
-            <td>
-              {item.flaw && <Badge tone="bad">{RETURN_FLAWS[item.flaw]}</Badge>}
-              {item.note && <span className="block text-xs text-muted">{item.note}</span>}
-            </td>
+            {hasAnswers && (
+              <td>
+                {item.flaw && <Badge tone="bad">{RETURN_FLAWS[item.flaw]}</Badge>}
+                {item.note && <span className="block text-xs text-muted">{item.note}</span>}
+              </td>
+            )}
           </tr>
         ))}
       </Table>

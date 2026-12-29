@@ -9,8 +9,6 @@ export function TripTable({ trips }: { trips: Trip[] }) {
     <Table
       head={[
         "الرحلة",
-        "من",
-        "إلى",
         "السائق",
         "الحالة",
         "الموعد",
@@ -22,9 +20,12 @@ export function TripTable({ trips }: { trips: Trip[] }) {
     >
       {trips.map((trip) => (
         <tr key={trip.id}>
-          <td className="font-semibold tabular-nums">{trip.id}</td>
-          <td className="whitespace-nowrap">{trip.fromBranchName}</td>
-          <td className="whitespace-nowrap">{trip.toBranchName}</td>
+          <td>
+            <b className="font-semibold">
+              من {trip.fromBranchName} إلى {trip.toBranchName}
+            </b>
+            <span className="block text-xs text-muted tabular-nums">رحلة {trip.id}</span>
+          </td>
           <td>
             {trip.driverName}
             {(trip.vehicle || trip.haulerName) && (

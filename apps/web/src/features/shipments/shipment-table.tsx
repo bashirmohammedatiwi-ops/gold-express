@@ -76,15 +76,16 @@ function MainCells({ shipment: s }: { shipment: ListedShipment }) {
       <td>
         <Destination shipment={s} />
       </td>
-      <td>
+      {/* على الهاتف الحالة تحته تقول أين وصلت، والبطاقة الأقصر تُري شحنات أكثر */}
+      <td className="max-md:hidden">
         <JourneyMini shipment={s} />
       </td>
-      <td className="max-md:basis-full">
+      <td data-alone>
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
           <StatusBadge status={s.status} direction={s.direction} />
           {holderText(s)}
         </span>
-        <span className="block text-xs text-muted">
+        <span className="text-xs text-muted max-md:ms-2 md:block">
           <Remark shipment={s} />
         </span>
       </td>

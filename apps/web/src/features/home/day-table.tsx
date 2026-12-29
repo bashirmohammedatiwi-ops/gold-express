@@ -50,7 +50,7 @@ export function DayTable({
                 <th scope="row" className="w-full px-5 py-2.5 text-start font-normal">
                   {label}
                 </th>
-                <td className="figure px-2 text-base max-sm:text-sm sm:pe-10">
+                <td className="figure px-2 text-base whitespace-nowrap max-sm:text-sm sm:pe-10">
                   {amountText(flow[key])}
                 </td>
                 <td className="px-5 text-muted tabular-nums sm:ps-10">

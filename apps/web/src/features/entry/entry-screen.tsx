@@ -69,7 +69,6 @@ export function EntryScreen() {
   return (
     <Page
       title="إدخال متتابع"
-      description="امسح الوصل واكتب زبونه، والتالي يُفتح وحده"
       search={false}
       header={
         <Headline
