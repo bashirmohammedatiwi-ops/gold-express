@@ -94,12 +94,12 @@ function Added({ shipment, onHome }: { shipment: Tracking; onHome: () => void })
       title="وصلنا ما كتبته"
       footer={
         <Button variant="gold" size="main" onClick={onHome}>
-          ارجع إلى شحنتك
+          ارجع إلى طلبك
         </Button>
       }
     >
       <section className="card flex flex-col gap-3 p-4.5">
-        <p>على هذه الشحنة بلاغ مفتوح من هاتف آخر، فأضفنا كلامك إليه. نتصل بصاحب الطلب ونتأكد.</p>
+        <p>على هذا الطلب بلاغ مفتوح من هاتف آخر، فأضفنا كلامك إليه. نتصل بصاحب الطلب ونتأكد.</p>
         {shipment.helpPhone && <PhoneLink phone={shipment.helpPhone}>اتصل بنا</PhoneLink>}
       </section>
     </TrackFrame>

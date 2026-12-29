@@ -30,7 +30,7 @@ export function TicketStep({ token, shipment, ticket }: TrackProps & { ticket: T
         below={[number, promise].filter(Boolean).join("، ")}
         footer={
           <Button variant="gold" size="main" onClick={home}>
-            ارجع إلى شحنتك
+            ارجع إلى طلبك
           </Button>
         }
       >

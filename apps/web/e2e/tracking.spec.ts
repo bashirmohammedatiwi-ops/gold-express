@@ -88,19 +88,19 @@ test("بعد التسليم: يبلّغ ويتابع بلاغه، ثم تتوق�
   await expect(phone.getByRole("heading", { name: "وصلك طلبك" })).toBeVisible();
   await shot(phone, "track-done", true);
 
-  await phone.getByRole("button", { name: "لم أستلمها" }).click();
-  await expect(phone.getByRole("radio", { name: /لم أستلمها/ })).toBeChecked();
+  await phone.getByRole("button", { name: "لم أستلمه" }).click();
+  await expect(phone.getByRole("radio", { name: /لم أستلمه/ })).toBeChecked();
   await phone.getByLabel("اكتب ما حدث، اختياري").fill("كنت في البيت ولم يأتِ أحد");
   await phone.getByLabel("آخر 4 أرقام من هاتفك").fill(mine.digits);
   await shot(phone, "track-report", true);
-  await phone.getByRole("button", { name: "أرسل: لم أستلمها" }).click();
+  await phone.getByRole("button", { name: "أرسل: لم أستلمه" }).click();
   await expect(phone.getByRole("heading", { name: "وصل بلاغك" })).toBeVisible();
   await shot(phone, "track-sent", true);
   await phone.getByLabel("اكتب لنا").fill("واتصلوا بي بعد الخامسة");
   await phone.getByRole("button", { name: "أرسل", exact: true }).click();
   await expect(phone.getByRole("listitem").filter({ hasText: "بعد الخامسة" })).toBeVisible();
-  await phone.getByRole("button", { name: "ارجع إلى شحنتك" }).click();
-  await expect(phone.getByRole("button", { name: /لم أستلمها.*نتحقق/ })).toBeVisible();
+  await phone.getByRole("button", { name: "ارجع إلى طلبك" }).click();
+  await expect(phone.getByRole("button", { name: /لم أستلمه.*نتحقق/ })).toBeVisible();
 
   await phone.getByRole("button", { name: "نزّل إيصال التسليم" }).click();
   const digits = phone.getByLabel("آخر 4 أرقام من هاتفك");

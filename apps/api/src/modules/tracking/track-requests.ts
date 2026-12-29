@@ -22,7 +22,7 @@ import { signerOf } from "./tracked.ts";
 /** من يحمل الرابط يستطيع أن يختار، والمندوب يحمله. فلا يُكتب كاتصال مع الزبون */
 const FROM_PAGE = "اختير من صفحة التتبع";
 
-const moved = () => new AppError(409, "shipment_moved", "تغيّرت حال الشحنة. حدّث الصفحة");
+const moved = () => new AppError(409, "shipment_moved", "تغيّرت حال الطلب. حدّث الصفحة");
 
 /** آخر موقع أرسله هو ما يراه المندوب */
 export async function savePlace(

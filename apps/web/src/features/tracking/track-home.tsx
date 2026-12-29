@@ -45,7 +45,7 @@ export function TrackHome({ token, shipment }: TrackProps) {
         )
       }
     >
-      {shipment.isTest && <Notice tone="warn">شحنة تجربة من مبرمج المتجر. لا تُسلَّم.</Notice>}
+      {shipment.isTest && <Notice tone="warn">طلب تجربة من مبرمج المتجر. لا يُسلَّم.</Notice>}
       {wasSent && (
         <div className="flex items-center gap-2.5 rounded-control bg-good-wash ps-4 text-good">
           <Check aria-hidden className="size-5.5 shrink-0" />
@@ -69,7 +69,7 @@ export function TrackHome({ token, shipment }: TrackProps) {
       <OtherParcels shipment={shipment} />
       <TicketList reports={shipment.reports} />
       <p className="mt-auto pt-2 text-center text-sm text-on-brand-muted">
-        رقم الشحنة <bdi dir="ltr">{shipment.number}</bdi>
+        رقم الطلب <bdi dir="ltr">{shipment.number}</bdi>
       </p>
       <MessageChoice token={token} shipment={shipment} />
     </TrackFrame>
@@ -131,7 +131,9 @@ function Amount({ amount, wasDelivered }: { amount: number; wasDelivered: boolea
   return (
     <p className="flex flex-wrap items-baseline justify-between gap-x-3">
       <span className="text-muted">{wasDelivered ? "دفعت" : "جهّز نقداً"}</span>
-      <b className="figure text-[min(2.75rem,13vw)] leading-tight">{formatNumber(amount)}</b>
+      <b className="figure text-[min(2.75rem,13vw)] leading-tight">
+        {formatNumber(amount)} <span className="text-base font-semibold text-muted">د.ع</span>
+      </b>
     </p>
   );
 }
@@ -191,7 +193,7 @@ function AfterDelivery({ shipment }: { shipment: Tracking }) {
       {shipment.problems.length > 0 && (
         <div className={PAIR}>
           <Button variant="secondary" size="main" onClick={() => open("report=not_received")}>
-            لم أستلمها
+            لم أستلمه
           </Button>
           <Button variant="secondary" size="main" onClick={() => open("report")}>
             مشكلة أخرى

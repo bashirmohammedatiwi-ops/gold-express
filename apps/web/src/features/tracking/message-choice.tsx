@@ -11,7 +11,7 @@ export function MessageChoice({ token, shipment: { messages } }: TrackProps) {
   const isStopped = messages === "stopped";
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-2 text-sm text-on-brand-muted">
-      <span role="status">{isStopped ? "لا نرسل إليك رسائل" : "نرسل خبر شحنتك إلى هاتفك"}</span>
+      <span role="status">{isStopped ? "لا نرسل إليك رسائل" : "نرسل خبر طلبك إلى هاتفك"}</span>
       <Button
         variant="quiet"
         className="text-white! underline"

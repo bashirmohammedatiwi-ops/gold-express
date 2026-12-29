@@ -18,14 +18,14 @@ export async function receiptOf(tx: Tx, row: ShipmentRow): Promise<ExportDocumen
     ],
     sheets: [
       facts("الإيصال", [
-        ["رقم الشحنة", row.number],
+        ["رقم الطلب", row.number],
         ["دفعت عند الاستلام، بالدينار", row.codAmount],
-        ["سُلّمت", formatDateTime(row.statusChangedAt.toISOString())],
+        ["وصلك", formatDateTime(row.statusChangedAt.toISOString())],
         ["المستلم", row.recipientName],
         ["الهاتف", maskPhone(row.recipientPhone)],
         ["المنطقة", [GOVERNORATES[row.governorate], area?.name].filter(Boolean).join("، ")],
         ["المندوب", row.courierName],
-        ["لديك مشكلة في الشحنة؟", "افتح رابط التتبع واضغط «عندي مشكلة» خلال 30 يوماً من التسليم"],
+        ["لديك مشكلة في الطلب؟", "افتح رابط التتبع واضغط «عندي مشكلة» خلال 30 يوماً من التسليم"],
       ]),
     ],
   };
