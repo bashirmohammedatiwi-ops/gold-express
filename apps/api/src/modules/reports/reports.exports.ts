@@ -3,7 +3,16 @@ import {
   ARRIVED_SHARE_LABEL,
   arrivedShare,
   DATE_BASES,
+  dayOfText,
+  ENTERED_BY,
+  ENTRY_SOURCE_LABELS,
+  ENTRY_SOURCES,
+  type EnteredBy,
+  type EnteredRow,
+  enteredReportQuery,
+  formatDate,
   formatShare,
+  GOVERNORATES,
   OUTCOMES,
   OUTCOMES_BY,
   type OutcomesReportQuery,
@@ -12,20 +21,31 @@ import {
   outcomesReportQuery,
   periodSaid,
   REPORTS,
+  type RepeatedRow,
   type ReportName,
   type ReportQuery,
+  repeatedReportQuery,
   reportQuery,
   STATUS_LABELS,
+  STUCK_BY,
+  STUCK_LABELS,
   type StagesRow,
+  type StuckBy,
+  type StuckCounts,
+  type StuckRow,
+  stuckReportQuery,
 } from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
 import { type Column, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
-import type { Filter } from "../../exports/filters.ts";
+import { type Filter, named } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
+import { enteredReport } from "./entered.ts";
 import { outcomesReport } from "./outcomes.ts";
+import { repeatedReport } from "./repeated.ts";
 import { placeFilters } from "./report-places.ts";
 import { stagesReport } from "./stages.ts";
+import { stuckReport } from "./stuck.ts";
 
 /** اسم الملف ومن ينزّله من سطر التقرير نفسه */
 export const reportFile = (name: ReportName) => ({
@@ -71,6 +91,42 @@ const outcomeColumns = ({ by, basis }: OutcomesReportQuery): Column<OutcomesRow>
   { label: ARRIVED_SHARE_LABEL, value: (r) => formatShare(arrivedShare(r)) },
 ];
 
+const enteredColumns = (by: EnteredBy): Column<EnteredRow>[] => [
+  {
+    ...{ label: ENTERED_BY[by], width: 24 },
+    value: (r) => (by === "day" ? formatDate(dayOfText(r.name)) : r.name),
+  },
+  { label: "كل ما دخل", kind: "number", value: (r) => r.total, total: true },
+  ...ENTRY_SOURCES.map(
+    (source): Column<EnteredRow> => ({
+      ...{ label: ENTRY_SOURCE_LABELS[source], kind: "number", total: true },
+      value: (r) => r[source],
+    }),
+  ),
+  { label: "لم تدخل المخزن", kind: "number", value: (r) => r.notStored, total: true },
+];
+
+const stuckColumns = (by: StuckBy): Column<StuckRow>[] => [
+  { label: STUCK_BY[by], width: 24, value: (r) => r.name },
+  ...(Object.entries(STUCK_LABELS) as [keyof StuckCounts, string][]).map(
+    ([field, label]): Column<StuckRow> => ({
+      ...{ label, kind: "number", total: true },
+      value: (r) => r[field],
+    }),
+  ),
+];
+
+const REPEATED: Column<RepeatedRow>[] = [
+  { label: "التاجر", width: 24, value: (r) => r.merchantName },
+  { label: "المتجر", width: 20, value: (r) => r.storeName },
+  { label: "الزبون", width: 20, value: (r) => r.recipientName },
+  { label: "هاتفه", width: 16, value: (r) => r.phone },
+  { label: "المحافظة", width: 14, value: (r) => GOVERNORATES[r.governorate] },
+  { label: "عدد الشحنات", kind: "number", value: (r) => r.count, total: true },
+  { label: "لم تنته منها", kind: "number", value: (r) => r.open, total: true },
+  { label: "آخر شحنة", width: 16, value: (r) => r.number },
+];
+
 export function reportExports(app: App, exporter: Exporter, db: Db): void {
   exporter.route(app, {
     ...reportFile("stages"),
@@ -96,6 +152,55 @@ export function reportExports(app: App, exporter: Exporter, db: Db): void {
           OUTCOMES_BY[query.by],
           outcomeColumns(query),
           (await outcomesReport(db, actor, { ...query, page: 1 }, EVERY_ROW)).items,
+        ),
+      ],
+    }),
+  });
+  exporter.route(app, {
+    ...reportFile("stuck"),
+    query: stuckReportQuery,
+    filters: (query) => [...placeFilters(query), ["حسب", STUCK_BY[query.by]]],
+    read: async (actor, query) => ({
+      title: REPORTS.stuck.label,
+      sheets: [
+        sheet(
+          STUCK_BY[query.by],
+          stuckColumns(query.by),
+          (await stuckReport(db, actor, { ...query, page: 1 }, EVERY_ROW)).items,
+        ),
+      ],
+    }),
+  });
+  exporter.route(app, {
+    ...reportFile("entered"),
+    query: enteredReportQuery,
+    filters: (query) => [
+      ...periodFilters(query),
+      ["التاجر", named("merchant", query.merchantId)],
+      ["حسب", ENTERED_BY[query.by]],
+    ],
+    read: async (actor, query) => ({
+      title: REPORTS.entered.label,
+      sheets: [
+        sheet(
+          ENTERED_BY[query.by],
+          enteredColumns(query.by),
+          (await enteredReport(db, actor, { ...query, page: 1 }, EVERY_ROW)).items,
+        ),
+      ],
+    }),
+  });
+  exporter.route(app, {
+    ...reportFile("repeated"),
+    query: repeatedReportQuery,
+    filters: periodFilters,
+    read: async (actor, query) => ({
+      title: REPORTS.repeated.label,
+      sheets: [
+        sheet(
+          "الزبائن",
+          REPEATED,
+          (await repeatedReport(db, actor, { ...query, page: 1 }, EVERY_ROW)).items,
         ),
       ],
     }),

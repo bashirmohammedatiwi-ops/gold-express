@@ -84,14 +84,23 @@ create trigger shipment_events_note_creation after insert on shipment_events
 --> statement-breakpoint
 alter table shipment_entries enable row level security;
 --> statement-breakpoint
--- لمن يعمل في فرع المصدر: ما دخل من عنده. الشحنة نفسها تبقى بسياستها
+-- من يرى الشحنة يعرف من أين دخلت، كما في خطها الزمني
 create policy shipment_entries_read on shipment_entries for select using (
   (select app_may(array['shipments.read'])) and ((select app_sees_all())
-    or branch_id = any ((select app_branch_ids())::integer[])));
+    or exists (select 1 from shipments s where s.id = shipment_id)));
 --> statement-breakpoint
 create policy shipment_entries_write on shipment_entries for all using ((select app_scope()) = 'system');
 --> statement-breakpoint
 grant select on shipment_entries to dahab_app;
+--> statement-breakpoint
+
+-- ما دخل من فروع السائل، للتقارير: من الفهرس وحده، ولا تُفحص كل شحنة
+create view entry_facts with (security_barrier) as
+  select shipment_id, at, source, user_id, merchant_id, branch_id from shipment_entries
+  where (select app_may(array['shipments.read'])) and ((select app_sees_all())
+    or branch_id = any ((select app_branch_ids())::integer[]));
+--> statement-breakpoint
+grant select on entry_facts to dahab_app;
 --> statement-breakpoint
 
 --- ─── زيارات المندوبين ───

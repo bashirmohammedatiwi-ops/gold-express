@@ -1,7 +1,8 @@
+import { REPORT_ROWS } from "@dahab/shared";
 import clsx from "clsx";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Table, textLink } from "@/components/ui";
+import { Pages, Table, textLink } from "@/components/ui";
 import { formatNumber, formatShare } from "@/lib/format";
 
 /** رقم يفتح ما يعدّه. الصفر لا قائمة وراءه */
@@ -71,5 +72,27 @@ export function ReportTable<Row>({
         <tr key={keyOf(row)}>{cells(row)}</tr>
       ))}
     </Table>
+  );
+}
+
+/** لا يظهر لما تكفيه صفحة واحدة */
+export function Pager({
+  page,
+  rows,
+  onChange,
+}: {
+  /** كما في الرابط. فارغ: الأولى */
+  page: string;
+  rows: number;
+  onChange: (page: string) => void;
+}) {
+  if (rows <= REPORT_ROWS) return null;
+  return (
+    <Pages
+      page={Number(page) || 1}
+      size={REPORT_ROWS}
+      total={rows}
+      onChange={(next) => onChange(String(next))}
+    />
   );
 }

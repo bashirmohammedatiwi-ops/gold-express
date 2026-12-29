@@ -92,7 +92,7 @@ function placed(query: Filters): Condition[] {
     given(query.stationId, (id) => eq(shipments.stationId, id)),
     given(query.governorate, (governorate) => eq(shipments.governorate, governorate)),
     given(query.merchantId, (id) => eq(shipments.merchantId, id)),
-    given(query.courierId, (id) => eq(shipments.holderUserId, id)),
+    given(query.courierId, isOrNone(shipments.holderUserId)),
     given(query.fromRegionId, (id) => inArray(originBranchId, branchIdsOfRegion(id))),
     given(query.touchesRegionId, (id) =>
       or(
@@ -128,7 +128,7 @@ function recorded(query: Filters): Condition[] {
     given(query.outcome, (outcome) => outcomesOf(shipments)[outcome]),
     query.notStored ? sql`${status} in ('new', 'picked_up')` : undefined,
     given(query.source, (source) => entry(eq(shipmentEntries.source, source))),
-    given(query.enteredBy, (userId) => entry(eq(shipmentEntries.userId, userId))),
+    given(query.enteredBy, (userId) => entry(isOrNone(shipmentEntries.userId)(userId))),
     failedBy || failedFrom || failedTo
       ? sql`${id} in (select ${shipmentEvents.shipmentId} from ${shipmentEvents}
           join ${shipments} one on one.id = ${shipmentEvents.shipmentId} where ${failed})`

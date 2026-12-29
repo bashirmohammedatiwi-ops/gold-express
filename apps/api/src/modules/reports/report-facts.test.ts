@@ -69,15 +69,17 @@ test("القاعدة نفسها لا تعطي فرعاً آخر ولا مندو�
       return [
         await count("shipment_facts"),
         await count("shipment_entries"),
+        await count("entry_facts"),
         await count("courier_visits"),
       ];
     });
   };
-  const [facts, entries, visited] = await seen("branch_manager", w.basra.id);
+  const [facts, entries, entered, visited] = await seen("branch_manager", w.basra.id);
   expect(facts).toBeGreaterThan(0);
-  // أُدخلت في النجف، فهي مما أدخله النجف لا البصرة
-  expect(entries).toBe(0);
+  // من يرى الشحنة يعرف مصدرها، وأُدخلت في النجف فهي مما أدخله النجف لا البصرة
+  expect(entries).toBe(facts);
+  expect(entered).toBe(0);
   expect(visited).toBeGreaterThan(0);
-  expect(await seen("branch_manager", w.mosul.id)).toEqual([0, 0, 0]);
-  expect(await seen("courier", w.basra.id)).toEqual([0, 0, 0]);
+  expect(await seen("branch_manager", w.mosul.id)).toEqual([0, 0, 0, 0]);
+  expect(await seen("courier", w.basra.id)).toEqual([0, 0, 0, 0]);
 });

@@ -90,7 +90,10 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
   },
   needsArea: flag("بلا منطقة", "بلا منطقة"),
   merchantId: thing("التاجر", "merchant", (name) => `للتاجر ${name}`),
-  courierId: thing("بعهدة المندوب", "courier", (name) => `بعهدة ${name}`),
+  courierId: {
+    ...thing("بعهدة المندوب", "courier", (name) => `بعهدة ${name}`),
+    none: "ليست مع أحد",
+  },
   late: flag("متأخرة", "متأخرة"),
   idleDays: {
     label: "بلا حركة منذ",
@@ -155,7 +158,10 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
     text: from(ENTRY_SOURCE_LABELS),
     say: (text) => `دخلت النظام: ${text}`,
   },
-  enteredBy: thing("أدخلها", "staff", (name) => `أدخلها ${name}`),
+  enteredBy: {
+    ...thing("أدخلها", "staff", (name) => `أدخلها ${name}`),
+    none: "لم يدخلها موظف عندنا",
+  },
   notStored: flag("لم تدخل المخزن بعد", "لم تدخل المخزن بعد"),
   sameAs: numbered("مكررة مع الشحنة", (number) => `مثل الشحنة ${number}: متجرها وزبونها ومحافظتها`),
 };

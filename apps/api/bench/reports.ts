@@ -1,5 +1,5 @@
 /** كل تقرير للشركة كلها ولإقليم ولفرع، في شهر كامل. الهدف ثانية: يُفتح ولا يُنتظر */
-import { OUTCOMES_BY } from "@dahab/shared";
+import { ENTERED_BY, OUTCOMES_BY, STUCK_BY } from "@dahab/shared";
 import { closeAll, measure, results, signIn } from "./harness.ts";
 
 const REPORT = 1000;
@@ -18,6 +18,11 @@ const urls: Record<string, string> = {
       `outcomes?${MONTH}&basis=${basis}`,
     ]),
   ),
+  ...Object.fromEntries(
+    Object.keys(ENTERED_BY).map((by) => [`entered by ${by}`, `entered?${MONTH}&by=${by}`]),
+  ),
+  ...Object.fromEntries(Object.keys(STUCK_BY).map((by) => [`stuck by ${by}`, `stuck?by=${by}`])),
+  repeated: `repeated?${MONTH}`,
   ...Object.fromEntries(
     Object.keys(OUTCOMES_BY).map((by) => [`outcomes by ${by}`, `outcomes?${MONTH}&by=${by}`]),
   ),

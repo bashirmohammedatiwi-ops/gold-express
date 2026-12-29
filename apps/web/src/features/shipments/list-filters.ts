@@ -3,6 +3,7 @@ import {
   can,
   type FilterValues,
   type NamedThing,
+  NO_ONE,
   SHIPMENT_COLUMN_CODES,
   SHIPMENT_FILTER_KEYS,
   type ShipmentColumn,
@@ -75,7 +76,7 @@ export function useNameOf(filters: FilterValues, first?: ShipmentSummary) {
   const couriers = useBranchCouriers();
   // من أدخلها أو لم يقدر على تسليمها ليس مكتوباً في الشحنة، فيُسأل عن اسمه
   const staffId = filters.enteredBy || filters.failedBy;
-  const canAsk = can(useMe(), "users.read") && Boolean(staffId);
+  const canAsk = can(useMe(), "users.read") && Boolean(staffId) && staffId !== NO_ONE;
   const staff = useQuery({ ...staffNameQuery(staffId ?? ""), enabled: canAsk }).data;
   return (thing: NamedThing, id: string): string | undefined => {
     if (thing === "merchant") return first?.merchantName;

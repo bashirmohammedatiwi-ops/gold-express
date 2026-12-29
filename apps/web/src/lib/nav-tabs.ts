@@ -11,11 +11,14 @@ import {
   Banknote,
   CalendarCog,
   ChartColumn,
+  Copy,
   FolderDown,
   History,
+  Hourglass,
   type LucideIcon,
   MapPin,
   PackageCheck,
+  PackagePlus,
   ShieldCheck,
   Table2,
   TicketPercent,
@@ -179,7 +182,10 @@ export const MERCHANT_TABS: readonly Tab[] = [
 ];
 const REPORT_ICONS: Record<ReportName, LucideIcon> = {
   stages: Table2,
+  stuck: Hourglass,
   outcomes: PackageCheck,
+  entered: PackagePlus,
+  repeated: Copy,
 };
 /** كل تقرير باسمه وصلاحيته من REPORTS في المشترك، وبترتيب الأسئلة */
 export interface ReportTab extends Tab {

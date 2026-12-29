@@ -54,6 +54,16 @@ export const shipmentEntries = pgTable(
   ],
 );
 
+/** ما دخل من فروع من يسأل، للتقارير. من يرى الشحنة من فرع آخر يعرف مصدرها منها لا من هنا */
+export const entryFacts = pgView("entry_facts", {
+  shipmentId: bigint("shipment_id", { mode: "number" }).notNull(),
+  at: instant("at").notNull(),
+  source: text("source", { enum: ENTRY_SOURCES }).notNull(),
+  userId: uuid("user_id"),
+  merchantId: integer("merchant_id").notNull(),
+  branchId: integer("branch_id").notNull(),
+}).existing();
+
 /**
  * زيارات كل مندوب في كل يوم بنتيجتها، كما تُعدّ في أيام الفرع: زيارة واحدة لها نتيجة واحدة.
  * صف المندوب لا يكتبه غيره في الوقت نفسه، فلا ينتظر أحد أحداً.

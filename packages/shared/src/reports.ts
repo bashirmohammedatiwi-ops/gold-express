@@ -29,9 +29,27 @@ const ALL = {
     group: "now",
     permissions: ["branches.read"],
   },
+  stuck: {
+    label: "المتأخرة والمعلقة",
+    about: "ما لم يتحرك منذ أيام، وعند أي فرع أو مندوب، وما فات موعد تأجيله",
+    group: "now",
+    permissions: ["branches.read"],
+  },
   outcomes: {
     label: "الواصلة والراجعة",
     about: "ما وصل من الشحنات وما رجع، حسب المحافظة والتاجر والمندوب والفرع",
+    group: "happened",
+    permissions: ["branches.read"],
+  },
+  entered: {
+    label: "الشحنات المدخلة",
+    about: "كم شحنة دخلت النظام كل يوم، ومن أدخلها ومن أين، وما لم يصل المخزن منها",
+    group: "happened",
+    permissions: ["branches.read"],
+  },
+  repeated: {
+    label: "الوصولات المكررة",
+    about: "زبون له أكثر من شحنة من المتجر نفسه: طلب ثانٍ، أو إدخال مرتين",
     group: "happened",
     permissions: ["branches.read"],
   },

@@ -2,6 +2,7 @@
 
 import {
   addDays,
+  can,
   DATE_BASES,
   type DateBasis,
   dayOfText,
@@ -10,11 +11,12 @@ import {
   regionNamed,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { NamedOptions } from "@/components/choices";
-import { FilterDate, FilterSelect } from "@/components/ui";
+import { Button, FilterDate, FilterSelect } from "@/components/ui";
 import { isoDate } from "@/lib/format";
-import { branchesQuery, regionsQuery, useMe } from "@/lib/queries";
+import { branchesQuery, merchantQuery, regionsQuery, useMe } from "@/lib/queries";
 import type { Placed } from "./use-report";
 
 const CUSTOM = "custom";
@@ -107,6 +109,38 @@ export const BasisPicker = <Basis extends DateBasis>({
     ))}
   </FilterSelect>
 );
+
+/** صف لكل ماذا: labels من عقد التقرير نفسه */
+export const ByPicker = ({
+  value,
+  labels,
+  onChange,
+}: {
+  value: string;
+  labels: Record<string, string>;
+  onChange: (by: string) => void;
+}) => (
+  <FilterSelect label="التقسيم" value={value} onChange={({ target }) => onChange(target.value)}>
+    {Object.entries(labels).map(([code, label]) => (
+      <option key={code} value={code}>
+        لكل {label.replace(/^ال/, "")}
+      </option>
+    ))}
+  </FilterSelect>
+);
+
+/** التقرير لتاجر واحد وصلنا إليه من تقرير آخر، ويُلغى من هنا */
+export function OnlyMerchant({ id, onClear }: { id: string; onClear: () => void }) {
+  const isAllowed = can(useMe(), "merchants.read");
+  const query = useQuery({ ...merchantQuery(Number(id)), enabled: id !== "" && isAllowed });
+  if (!id) return null;
+  return (
+    <Button variant="secondary" aria-label="ألغِ اختيار التاجر" onClick={onClear}>
+      {query.data?.name ?? "تاجر واحد"}
+      <X aria-hidden className="size-4" />
+    </Button>
+  );
+}
 
 /** إقليم كله أو فرع واحد، من قائمة واحدة. لا تظهر لمن يرى فرعاً واحداً */
 export function PlacePicker({

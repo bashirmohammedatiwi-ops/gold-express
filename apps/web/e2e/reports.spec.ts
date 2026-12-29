@@ -1,4 +1,5 @@
 /** التقارير: من سؤاله إلى تقريره، ومن الرقم إلى ما يعدّه */
+import { REPORTS, type ReportName } from "@dahab/shared";
 import { expect, test } from "@playwright/test";
 import { ADMIN, MANAGER, openSection, shotAll } from "./helpers.ts";
 
@@ -17,7 +18,6 @@ test.describe("الإدارة", () => {
       .getByRole("link", { name: /الفروع والمراحل/ })
       .click();
     await expect(page.getByText(/المراحل حال الشحنات الآن/)).toBeVisible();
-    await shotAll(page, "report-stages");
     const row = page.getByRole("row", { name: /فرع النجف/ });
     const number = row.getByRole("link").nth(1);
     const count = await number.textContent();
@@ -39,6 +39,34 @@ test.describe("الإدارة", () => {
     await expect(page).toHaveURL(/branchId=7/);
     await expect(page.getByRole("row")).toHaveCount(2);
   });
+
+  test("عمود اليوم في الرسم يفتح ما أُدخل فيه وحده", async ({ page }) => {
+    await page.goto("/reports/entered?from=today-29");
+    const day = page.getByRole("list").getByRole("link", { name: /^أمس: [1-9]/ });
+    const count = (await day.getAttribute("aria-label"))?.split(": ")[1];
+    await day.click();
+    await expect(page).toHaveURL(/createdFrom=20.*createdTo=20/);
+    await expect(page.getByRole("status")).toContainText(count ?? "");
+  });
+
+  test("التقسيم والصفحة في الرابط، وتغيير السؤال يعيد إلى أول صفحة", async ({ page }) => {
+    await page.goto("/reports/outcomes?from=today-29&page=2");
+    await page.getByLabel("التقسيم").selectOption("merchant");
+    await expect(page).toHaveURL(/by=merchant/);
+    await expect(page).not.toHaveURL(/page=/);
+    await page.getByLabel("تُعدّ حسب").selectOption("ended");
+    await expect(page.getByText(/بيوم تسليمها أو رجوعها إلى تاجرها/)).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "تعذّر تسليمها" })).toHaveCount(0);
+  });
+
+  for (const [name, { label }] of Object.entries(REPORTS) as [ReportName, { label: string }][]) {
+    test(`${label}: يفتح برقمه وجدوله`, async ({ page }) => {
+      await page.goto(`/reports/${name}?from=today-29`);
+      await expect(page.getByRole("heading", title)).toHaveText(label);
+      await expect(page.getByRole("table")).toBeVisible();
+      await shotAll(page, `report-${name}`);
+    });
+  }
 });
 
 test.describe("مدير الفرع", () => {

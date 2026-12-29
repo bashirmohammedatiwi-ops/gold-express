@@ -2,8 +2,9 @@
 import { z } from "zod";
 import { daysAgo } from "../day-text.ts";
 import { DATE_BASIS_CODES, REPORT_DAYS } from "../reports.ts";
+import { ENTRY_SOURCES, type EntrySource } from "../shipment.ts";
 import { OUTCOME_CODES, type Outcome } from "../shipment-outcomes.ts";
-import { dayText, id, idText } from "./fields.ts";
+import { dayText, governorate, id, idText } from "./fields.ts";
 
 /** المكان الذي يُعدّ فيه، داخل نطاق من يسأل. بلا اختيار: نطاقه كله */
 export const reportPlaceQuery = z.object({
@@ -103,3 +104,109 @@ export const outcomesReportSchema = z.object({
 });
 export type OutcomesReport = z.infer<typeof outcomesReportSchema>;
 export type OutcomesRow = OutcomesReport["items"][number];
+
+export const ENTERED_BY = {
+  day: "اليوم",
+  who: "من أدخلها",
+  merchant: "التاجر",
+  branch: "الفرع",
+} as const;
+export type EnteredBy = keyof typeof ENTERED_BY;
+export const enteredReportQuery = reportQuery.and(
+  z.object({
+    by: z.enum(Object.keys(ENTERED_BY) as [EnteredBy, ...EnteredBy[]]).default("day"),
+    merchantId: idText.optional(),
+    page,
+  }),
+);
+export type EnteredReportQuery = z.output<typeof enteredReportQuery>;
+const enteredCounts = z.object({
+  total: count,
+  ...(Object.fromEntries(ENTRY_SOURCES.map((source) => [source, count])) as Record<
+    EntrySource,
+    typeof count
+  >),
+  /** عند تجارها أو مع من يستلم منهم */
+  notStored: count,
+});
+export type EnteredCounts = z.infer<typeof enteredCounts>;
+export const enteredReportSchema = z.object({
+  /** الأيام بترتيبها ولو لم يدخل فيها شيء، وغيرها الأكثر أولاً */
+  items: z.array(
+    enteredCounts.extend({
+      /** اليوم نفسه، أو رقم الموظف أو التاجر أو الفرع. null لما أدخله التجار */
+      key: z.string().nullable(),
+      name: z.string(),
+    }),
+  ),
+  total: enteredCounts,
+  rows: count,
+});
+export type EnteredReport = z.infer<typeof enteredReportSchema>;
+export type EnteredRow = EnteredReport["items"][number];
+
+export const STUCK_BY = {
+  branch: "الفرع",
+  stage: "المرحلة",
+  courier: "المندوب",
+  merchant: "التاجر",
+} as const;
+export type StuckBy = keyof typeof STUCK_BY;
+export const stuckReportQuery = reportPlaceQuery.extend({
+  by: z.enum(Object.keys(STUCK_BY) as [StuckBy, ...StuckBy[]]).default("branch"),
+  page,
+});
+export type StuckReportQuery = z.output<typeof stuckReportQuery>;
+/** عناوين الأعمدة. الأبعد جزء من الأقرب: ما وقف منذ 7 أيام واقف منذ 3 */
+export const STUCK_LABELS = {
+  open: "لم تنته بعد",
+  late: "متأخرة",
+  days3: "منذ 3 أيام",
+  days7: "منذ أسبوع",
+  days14: "منذ أسبوعين",
+  postponed: "فات موعد تأجيلها",
+} as const;
+const stuckCounts = z.object({
+  open: count,
+  /** بلا حركة أكثر من LATE_HOURS، ومنها ما بعدها */
+  late: count,
+  days3: count,
+  days7: count,
+  days14: count,
+  /** أُجلت إلى يوم مضى */
+  postponed: count,
+});
+export type StuckCounts = z.infer<typeof stuckCounts>;
+export const stuckReportSchema = z.object({
+  items: z.array(stuckCounts.extend({ key: z.string().nullable(), name: z.string() })),
+  total: stuckCounts,
+  rows: count,
+});
+export type StuckReport = z.infer<typeof stuckReportSchema>;
+export type StuckRow = StuckReport["items"][number];
+
+export const repeatedReportQuery = reportQuery.and(z.object({ page }));
+export type RepeatedReportQuery = z.output<typeof repeatedReportQuery>;
+export const repeatedReportSchema = z.object({
+  items: z.array(
+    z.object({
+      /** آخر شحنة منها. بها تُفتح البقية، فلا يُكتب هاتف في رابط */
+      number: z.string(),
+      merchantName: z.string(),
+      storeName: z.string().nullable(),
+      recipientName: z.string().nullable(),
+      /** مخفي جزئياً */
+      phone: z.string(),
+      governorate,
+      count,
+      /** ما لم ينته منها */
+      open: count,
+      lastAt: z.iso.datetime(),
+    }),
+  ),
+  /** كم زبوناً، وكم شحنة لهم */
+  rows: count,
+  shipments: count,
+});
+export type RepeatedReport = z.infer<typeof repeatedReportSchema>;
+export type RepeatedRow = RepeatedReport["items"][number];

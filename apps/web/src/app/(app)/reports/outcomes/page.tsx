@@ -18,10 +18,15 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { LabelOptions } from "@/components/choices";
 import { FilterSelect, ListState, Panel } from "@/components/ui";
-import { BasisPicker } from "@/features/reports/report-filters";
+import { BasisPicker, ByPicker } from "@/features/reports/report-filters";
 import { ReportPage } from "@/features/reports/report-page";
-import { Pager } from "@/features/reports/report-pager";
-import { Count, type ReportColumn, ReportTable, ShareBar } from "@/features/reports/report-table";
+import {
+  Count,
+  Pager,
+  type ReportColumn,
+  ReportTable,
+  ShareBar,
+} from "@/features/reports/report-table";
 import { useReport } from "@/features/reports/use-report";
 import { listHref } from "@/features/shipments/list-filters";
 import { formatNumber, formatShare } from "@/lib/format";
@@ -89,17 +94,7 @@ export default function OutcomesReportPage() {
             bases={DATE_BASIS_CODES}
             onChange={(chosen) => ask({ basis: chosen })}
           />
-          <FilterSelect
-            label="التقسيم"
-            value={by}
-            onChange={({ target }) => ask({ by: target.value })}
-          >
-            {Object.entries(OUTCOMES_BY).map(([code, label]) => (
-              <option key={code} value={code}>
-                لكل {label.replace(/^ال/, "")}
-              </option>
-            ))}
-          </FilterSelect>
+          <ByPicker value={by} labels={OUTCOMES_BY} onChange={(chosen) => ask({ by: chosen })} />
           <FilterSelect
             label="الترتيب"
             value={filters.sort || "total"}

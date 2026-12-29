@@ -11,14 +11,15 @@ import {
   type OutcomesRow,
   REPORT_ROWS,
 } from "@dahab/shared";
-import { and, inArray, type SQL, sql } from "drizzle-orm";
+import { and, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db, Tx } from "../../db/client.ts";
-import { shipmentFacts, shipments } from "../../db/schema/index.ts";
+import { shipmentFacts } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { sumFields } from "../dashboard/figures.ts";
 import { outcomesOf } from "../shipments/outcomes.ts";
 import { cohort, factsInScope, touching, withRoom } from "./cohort.ts";
+import { NAMES, namesFrom } from "./report-names.ts";
 
 const KEYS: Record<OutcomesBy, PgColumn> = {
   governorate: shipmentFacts.governorate,
@@ -100,26 +101,14 @@ async function namesOf(tx: Tx, by: OutcomesBy, groups: Group[]): Promise<Named> 
   if (by === "governorate") {
     return ({ key }) => ({ name: GOVERNORATES[key as keyof typeof GOVERNORATES], note: null });
   }
-  const samples = groups.map(({ sample }) => Number(sample));
-  const branch = (column: PgColumn): SQL<string | null> =>
-    sql`(select d.name from branch_directory d where d.id = ${column})`;
-  const nameIs: Record<Exclude<OutcomesBy, "governorate">, SQL<string | null>> = {
-    merchant: sql`${shipments.merchantName}`,
-    store: sql`${shipments.storeName}`,
-    courier: sql`${shipments.courierName}`,
-    toBranch: branch(shipments.destinationBranchId),
-    fromBranch: branch(shipments.originBranchId),
-  };
-  const found = samples.length
-    ? await tx
-        .select({ id: shipments.id, name: nameIs[by], merchant: shipments.merchantName })
-        .from(shipments)
-        .where(inArray(shipments.id, samples))
-    : [];
-  const byId = new Map(found.map((row) => [row.id, row]));
+  const named = await namesFrom(
+    tx,
+    groups.map(({ sample }) => sample),
+    NAMES[by],
+  );
   return ({ key, sample }) => {
     if (key === null) return { name: NOBODY[by], note: null };
-    const row = byId.get(Number(sample));
+    const row = named.get(sample);
     return { name: row?.name ?? key, note: by === "store" ? (row?.merchant ?? null) : null };
   };
 }

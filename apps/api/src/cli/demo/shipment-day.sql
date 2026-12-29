@@ -130,7 +130,9 @@ overriding system value
 select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
   p.merchant_id, p.merchant_name, p.store_id, p.store_name,
   (array['أم علي', 'أبو حسين', 'سيف', 'رنا', 'محمد', 'هبة'])[1 + p.any_reason % 6],
-  '0781' || lpad((p.any_area % 10000000)::text, 7, '0'), p.governorate, p.area_id,
+  -- قليل من الزبائن يطلب من المتجر نفسه مرة ثانية، فيظهر في «الوصولات المكررة»
+  '0781' || lpad((case when p.any_reason % 20 = 0 then p.merchant_id * 1000 + p.area_id
+    else p.any_area end % 10000000)::text, 7, '0'), p.governorate, p.area_id,
   p.area_name || '، شارع ' || 1 + p.any_reason % 40, 10000 + (p.size * 160)::int * 1000,
   case when p.size > 0.5 then 10000 + (p.size * 150)::int * 1000 end,
   1 + (p.any_reason % 3)::int, p.allow_open, p.fee, p.fee_source, p.agreement_id, p.price_list_id,

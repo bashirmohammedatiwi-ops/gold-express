@@ -227,7 +227,7 @@ export const shipmentListQuery = z.object({
   regionId: idText.optional(),
   stationId: idText.optional(),
   /** الشحنات التي بعهدة هذا المندوب الآن */
-  courierId: z.uuid().optional(),
+  courierId: z.uuid().or(z.literal(NO_ONE)).optional(),
   needsArea: z.stringbool().optional(),
   /** سُلّمت خارج دوام المندوب، وتنتظر توضيح المشرف */
   offHours: z.stringbool().optional(),
@@ -281,7 +281,8 @@ export const shipmentListQuery = z.object({
   failedFrom: dayText.optional(),
   failedTo: dayText.optional(),
   source: z.enum(ENTRY_SOURCES).optional(),
-  enteredBy: z.uuid().optional(),
+  /** موظفنا الذي أدخلها، أو ما لم يدخله موظف عندنا */
+  enteredBy: z.uuid().or(z.literal(NO_ONE)).optional(),
   /** عند التاجر أو مع من يستلم منه */
   notStored: z.stringbool().optional(),
   /** رقم شحنة: كل ما لزبونها من متجرها نفسه في محافظتها، بلا ما أُلغي ولا ما رجع جزءاً */

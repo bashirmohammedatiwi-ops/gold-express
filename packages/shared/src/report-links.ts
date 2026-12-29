@@ -2,9 +2,10 @@
  * الشحنات التي يعدّها كل رقم في التقارير، بشروط قائمة الشحنات نفسها. الشاشة تفتح بها القائمة،
  * والاختبار يقارن بها كل رقم بعدد قائمته.
  */
-import type { OutcomesBy } from "./contracts/reports.ts";
+import type { EnteredBy, OutcomesBy, StuckBy, StuckCounts } from "./contracts/reports.ts";
 import { NO_ONE } from "./contracts/shipments.ts";
 import type { DateBasis } from "./reports.ts";
+import type { EntrySource } from "./shipment.ts";
 import type { FilterValues } from "./shipment-conditions.ts";
 import type { Outcome } from "./shipment-outcomes.ts";
 
@@ -47,4 +48,49 @@ export const outcomesList = (
   ...touching(query),
   ...(key !== undefined && KEY_FILTERS[query.by](key)),
   ...(outcome && { outcome }),
+});
+
+/** ما خرج من فروع المكان: من أدخلها يعمل فيها أو أحد تجارها */
+export const enteredList = (
+  query: Days & PlaceText & { by: EnteredBy; merchantId?: number | string | undefined },
+  { key, source, notStored }: { key?: string | null; source?: EntrySource; notStored?: boolean },
+): FilterValues => ({
+  ...(query.by === "day" && key ? { createdFrom: key, createdTo: key } : daysOn("created", query)),
+  ...written({
+    fromRegionId: query.regionId,
+    fromBranchId: query.branchId,
+    merchantId: query.merchantId,
+    source,
+    notStored: notStored ? "true" : undefined,
+  }),
+  ...(key !== undefined && query.by === "who" && { enteredBy: key ?? NO_ONE }),
+  ...(key && query.by === "merchant" && { merchantId: key }),
+  ...(key && query.by === "branch" && { fromBranchId: key }),
+});
+
+const STUCK_FILTERS: Record<keyof StuckCounts, FilterValues> = {
+  open: { open: "true" },
+  late: { late: "true" },
+  days3: { idleDays: "3" },
+  days7: { idleDays: "7" },
+  days14: { idleDays: "14" },
+  postponed: { postponed: "past" },
+};
+/** المفتوحة وحدها، حيث هي الآن */
+export const stuckList = (
+  { regionId, branchId, by }: PlaceText & { by: StuckBy },
+  { key, count }: { key?: string | null; count: keyof StuckCounts },
+): FilterValues => ({
+  ...written({ regionId, atBranchId: branchId }),
+  ...STUCK_FILTERS[count],
+  ...(key && by === "branch" && { atBranchId: key }),
+  ...(key && by === "stage" && { status: key }),
+  ...(key && by === "merchant" && { merchantId: key }),
+  ...(key !== undefined && by === "courier" && { courierId: key ?? NO_ONE }),
+});
+
+export const repeatedList = (query: Days & PlaceText, number: string): FilterValues => ({
+  ...daysOn("created", query),
+  ...touching(query),
+  sameAs: number,
 });
