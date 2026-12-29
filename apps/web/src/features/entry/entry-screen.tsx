@@ -116,12 +116,19 @@ function EntryDesk({ scope, expectedUserId }: { scope: string; expectedUserId: s
       header={
         <Headline
           value={
-            <Link
-              href={`/shipments${queryString({ mine: "true", createdFrom: "today", createdTo: "today" })}`}
-              className="hover:underline"
-            >
-              {today.data ? formatNumber(today.data.count) : "…"}
-            </Link>
+            pins.canReadShipments ? (
+              <Link
+                prefetch={false}
+                href={`/shipments${queryString({ mine: "true", createdFrom: "today", createdTo: "today" })}`}
+                className="hover:underline"
+              >
+                {today.data ? formatNumber(today.data.count) : "…"}
+              </Link>
+            ) : today.data ? (
+              formatNumber(today.data.count)
+            ) : (
+              "…"
+            )
           }
           label="أدخلتها اليوم"
         />
@@ -147,6 +154,7 @@ function EntryDesk({ scope, expectedUserId }: { scope: string; expectedUserId: s
           }}
         />
         <LastEntry
+          canRead={pins.canReadShipments}
           expectedUserId={expectedUserId}
           onFailure={(error) => {
             if (workChanged(error)) setUndoBlocked(true);

@@ -3,6 +3,8 @@
 import {
   ASSIGN_QUESTIONS,
   type AssignQuestion,
+  can,
+  NO_ONE,
   type Shipment,
   type ShipmentList,
 } from "@dahab/shared";
@@ -19,7 +21,7 @@ import { parcelOf, recipientOf } from "@/features/shipments/shipment-input";
 import type { MoreParcel, MoreParcels } from "@/features/shipments/use-more-parcels";
 import { api, queryString, RequestError } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
-import { goodsAskedQuery } from "@/lib/queries";
+import { useMe } from "@/lib/queries";
 import { uncertainEntry } from "./entry-recovery";
 import { moveOnEnter } from "./next-field";
 import type { Pins } from "./use-pins";
@@ -66,19 +68,17 @@ export function EntryForm({
   errors: Record<string, string>;
 }) {
   const { merchant, sender } = pins;
-  const asked = useQuery({
-    ...goodsAskedQuery(sender?.merchantId ?? 0, sender?.storeId ?? null),
-    enabled: sender !== undefined,
-  }).data;
+  const asked = pins.asked;
   const question = questionOf(save.error);
   const [changed, setChanged] = useState(false);
   const isReady = sender !== undefined;
+  const canSave = isReady && !pins.blocked;
   // الوصل أول ما يُمسح، حالما يُعرف لمن هو. ومن سبق وبدأ يكتب في حقل يبقى فيه، وإلا دخل الهاتف في رقم الوصل
   useEffect(() => {
-    if (!isReady || save.isPending || save.error || form.current?.contains(document.activeElement))
+    if (!canSave || save.isPending || save.error || form.current?.contains(document.activeElement))
       return;
     form.current?.querySelector<HTMLInputElement>("[name=reference]")?.focus();
-  }, [form, isReady, save.isPending, save.error]);
+  }, [form, canSave, save.isPending, save.error]);
   useEffect(() => {
     if (save.error) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
   }, [form, save.error]);
@@ -101,7 +101,7 @@ export function EntryForm({
   /** الوصل نفسه، ومعه ما وافق عليه */
   const agree = (one: AssignQuestion) => {
     const attempt = save.variables;
-    if (!attempt || !form.current || save.isPending) return;
+    if (!canSave || !attempt || !form.current || save.isPending) return;
     // قد يتبدل المندوب أو التاجر أو محتوى الوصل بعد أن ظهر السؤال.
     const current = Object.fromEntries(
       [...new FormData(form.current)].map(([key, value]) => [key, String(value)]),
@@ -121,7 +121,7 @@ export function EntryForm({
       onKeyDown={moveOnEnter}
       onSubmit={(event) => {
         const fields = formObject(event);
-        if (!isReady || save.isPending || uncertainEntry(save.error)) return;
+        if (!canSave || save.isPending || uncertainEntry(save.error)) return;
         setChanged(false);
         save.mutate(
           structuredClone({ written: fields, body: bodyOf(fields), parcels: more.parcels }),
@@ -147,7 +147,7 @@ export function EntryForm({
               address: written.address,
             }}
             errors={errors}
-            customerOf={merchant?.id}
+            customerOf={sender?.merchantId}
             sender={sender}
           />
           <ParcelFields
@@ -187,7 +187,12 @@ export function EntryForm({
         <Notice tone="warn">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <b>{ASSIGN_QUESTIONS[question]}</b>
-            <Button autoFocus busy={save.isPending} onClick={() => agree(question)}>
+            <Button
+              autoFocus
+              disabled={!canSave}
+              busy={save.isPending}
+              onClick={() => agree(question)}
+            >
               {ACCEPT_LABELS[question]}
             </Button>
           </div>
@@ -197,7 +202,7 @@ export function EntryForm({
       )}
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
         <p className="text-muted">Enter ينقلك إلى الحقل التالي، وعند آخرها يحفظ.</p>
-        <Button type="submit" busy={save.isPending} disabled={!isReady}>
+        <Button type="submit" busy={save.isPending} disabled={!canSave}>
           احفظ وابدأ التالي
         </Button>
       </div>
@@ -217,17 +222,9 @@ function Receipt({
   sender: Pins["sender"];
   error: string | undefined;
 }) {
-  const [typed, setTyped] = useState("");
-  const reference = typed.trim();
-  const same = useQuery({
-    queryKey: ["receipt", scope, sender, reference],
-    queryFn: async () => {
-      const filters = { q: reference, merchantId: sender?.merchantId };
-      const { items } = await api<ShipmentList>(`/shipments${queryString(filters)}`);
-      return items.filter((item) => item.reference === reference);
-    },
-    enabled: sender !== undefined && reference !== "",
-  }).data?.[0];
+  const me = useMe();
+  // Enter من القارئ ينقل المؤشر، فلا نبحث مع كل حرف. أول تعديل يلغي النتيجة فوراً.
+  const [reference, setReference] = useState(value?.trim() ?? "");
   return (
     <TextField
       label="رقم الوصل"
@@ -235,18 +232,67 @@ function Receipt({
       dir="ltr"
       defaultValue={value}
       placeholder="امسحه أو اكتبه"
-      onBlur={(event) => setTyped(event.target.value)}
+      onChange={() => setReference("")}
+      onBlur={(event) => setReference(event.target.value.trim())}
       error={error}
       hint={
-        same ? (
-          <span className="text-bad">
-            مسجل من قبل في{" "}
-            <Link href={`/shipments/${same.number}`} target="_blank" className={textLink}>
-              <bdi dir="ltr">{same.number}</bdi>
-            </Link>
-          </span>
+        sender && reference && reference.length <= 60 && can(me, "shipments.read") ? (
+          <ReceiptCheck scope={scope} reference={reference} sender={sender} />
         ) : undefined
       }
     />
+  );
+}
+
+/** نطاق التكرار هو التاجر والمتجر معاً. يظل الحفظ هو التحقق النهائي. */
+function ReceiptCheck({
+  scope,
+  reference,
+  sender,
+}: {
+  scope: string;
+  reference: string;
+  sender: NonNullable<Pins["sender"]>;
+}) {
+  const { merchantId, storeId } = sender;
+  const query = useQuery({
+    queryKey: ["receipt", scope, merchantId, storeId, reference],
+    queryFn: async ({ signal }) => {
+      const filters = { q: reference, merchantId, storeId: storeId ?? NO_ONE };
+      const { items } = await api<ShipmentList>(`/shipments${queryString(filters)}`, { signal });
+      return (
+        items.find((item) => item.reference === reference && item.merchantId === merchantId)
+          ?.number ?? null
+      );
+    },
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  if (query.isPaused || (query.isError && !query.isFetching)) {
+    return (
+      <span role="status">
+        تعذّر التحقق من تكرار الوصل. يمكنك متابعة الإدخال.{" "}
+        <button
+          type="button"
+          className={textLink}
+          disabled={query.isPaused}
+          onClick={() => void query.refetch()}
+        >
+          أعد فحص الوصل
+        </button>
+      </span>
+    );
+  }
+  if (query.isPending || query.isFetching)
+    return <span role="status">جارٍ التحقق من رقم الوصل…</span>;
+  if (!query.data) return null;
+  return (
+    <span role="status" className="text-bad">
+      مسجل من قبل في{" "}
+      <Link href={`/shipments/${query.data}`} target="_blank" prefetch={false} className={textLink}>
+        <bdi dir="ltr">{query.data}</bdi>
+      </Link>
+    </span>
   );
 }

@@ -10,6 +10,7 @@ import { useSave } from "@/lib/queries";
 
 /** آخر ما حُفظ والتراجع عنه. قبل النموذج، فيصله Shift+Tab من حقل الوصل */
 export function LastEntry({
+  canRead,
   last,
   expectedUserId,
   onFailure,
@@ -17,6 +18,7 @@ export function LastEntry({
 }: {
   expectedUserId: string;
   onFailure: (error: unknown) => void;
+  canRead: boolean;
   last: EntriesToday["last"] | undefined;
   onUndone: (number: string) => void;
 }) {
@@ -33,9 +35,13 @@ export function LastEntry({
         {last && (
           <>
             آخر ما أدخلته{" "}
-            <Link href={`/shipments/${last.number}`} className={textLink}>
+            {canRead ? (
+              <Link prefetch={false} href={`/shipments/${last.number}`} className={textLink}>
+                <bdi dir="ltr">{last.number}</bdi>
+              </Link>
+            ) : (
               <bdi dir="ltr">{last.number}</bdi>
-            </Link>
+            )}
             {last.reference && (
               <>
                 ، وصل <bdi dir="ltr">{last.reference}</bdi>
@@ -47,6 +53,7 @@ export function LastEntry({
       </p>
       {last && (
         <Undo
+          canRead={canRead}
           expectedUserId={expectedUserId}
           onFailure={onFailure}
           key={last.number}
@@ -63,6 +70,7 @@ export function LastEntry({
 }
 
 function Undo({
+  canRead,
   number,
   expectedUserId,
   onFailure,
@@ -71,6 +79,7 @@ function Undo({
 }: {
   expectedUserId: string;
   onFailure: (error: unknown) => void;
+  canRead: boolean;
   number: string;
   /** أكثر من واحد لوصل بعدة طرود، ويتراجع عنها كلها */
   numbers: readonly string[];
@@ -85,9 +94,11 @@ function Undo({
   });
   return (
     <>
-      <LabelsLink numbers={numbers} variant="secondary">
-        {numbers.length > 1 ? "اطبع ملصقات طرودها" : "اطبع ملصقها"}
-      </LabelsLink>
+      {canRead && (
+        <LabelsLink numbers={numbers} variant="secondary">
+          {numbers.length > 1 ? "اطبع ملصقات طرودها" : "اطبع ملصقها"}
+        </LabelsLink>
+      )}
       <Button
         variant="secondary"
         busy={undo.isPending}
