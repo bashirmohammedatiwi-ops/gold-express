@@ -176,13 +176,22 @@ function pathOfMoney(actor: Actor, filters: Filters, money: MoneyFilter): Path |
   if (money === "paid") {
     return isOne && isBroad(filters) ? undefined : { left: filters, latest: latestPaid };
   }
-  return money === "customer" ? undefined : { left, latest: pathToMoney(money) };
+  // تسليم يومين خمسون ألفاً، وما لم ينته أمره في الشركة مئات الآلاف: تُقرأ أيامه ويُسأل عن مالها
+  if (money === "customer" || (isMany(money) && isOfFewDays(filters))) return undefined;
+  const { atBranchId, branchId, regionId, money: _, ...narrow } = filters;
+  const isNarrow = Object.values(narrow).some((value) => value !== undefined);
+  return { left, latest: pathToMoney(money, isNarrow) };
 }
 
 /** أكثر ما يُرتَّب كله من الأيام. فوقها المرور من الأحدث أسرع، فالشحنات كثيرة */
 const SORTED_DAYS = 7;
 const isShort = (from: string | undefined, to = dayOfText("today")): boolean =>
   from !== undefined && to < addDays(from, SORTED_DAYS);
+const isOfFewDays = (filters: Filters): boolean =>
+  isShort(filters.deliveredFrom, filters.deliveredTo) ||
+  isShort(filters.movedFrom, filters.movedTo) ||
+  isShort(filters.endedFrom, filters.endedTo) ||
+  isShort(filters.outFrom, filters.outTo);
 
 /**
  * ما مالُه لم ينته أمره، ثم ما سُلّم أو تحرك أو دخل المخزن في أيام قليلة.
@@ -192,12 +201,7 @@ export function pathOf(actor: Actor, filters: Filters): Path | undefined {
   const { money, storedFrom, storedTo, ...others } = filters;
   const toMoney = money && pathOfMoney(actor, filters, money);
   if (toMoney) return toMoney;
-  if (
-    isShort(others.deliveredFrom, others.deliveredTo) ||
-    isShort(others.movedFrom, others.movedTo) ||
-    isShort(others.endedFrom, others.endedTo) ||
-    isShort(others.outFrom, others.outTo)
-  ) {
+  if (isOfFewDays(others)) {
     return {
       left: filters,
       latest: (where, depth) =>

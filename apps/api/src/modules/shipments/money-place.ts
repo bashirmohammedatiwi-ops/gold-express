@@ -106,10 +106,15 @@ const FEW: Partial<Record<MoneyFilter, SQL>> = {
 export const isMany = (money: MoneyFilter): money is "company" | "owed" | "available" =>
   money !== "customer" && money !== "paid" && FEW[money] === undefined;
 
-/** لشحنة سُلّمت، برقمها */
+/** ما لم ينته أمره: لم يُدفع، أو لم يُعدّ نقده. له فهرسه، وكل مكان غير «دُفع للتاجر» منه */
+const UNFINISHED = sql`(${deliveryMoney.paidAt} is null or ${deliveryMoney.cashAt} is null)`;
+/**
+ * لشحنة سُلّمت، برقمها. أكثر ما سلّمه الفرع في عمره دُفع، فيُعرف من الفهرس أنه انتهى ولا تُقرأ
+ * الدفعات والتوريدات لكل شحنة منه.
+ */
 export const moneyOf = (id: SQL, money: DuePlace): SQL =>
   sql`exists (select from ${deliveryMoney}
-    where ${deliveryMoney.shipmentId} = ${id} and ${DUE_IS[money]} offset 0)`;
+    where ${deliveryMoney.shipmentId} = ${id} and ${UNFINISHED} and ${DUE_IS[money]} offset 0)`;
 
 /** أحدث ما دُفع */
 export const latestPaid = (where: SQL | undefined, depth: number): SQL =>
@@ -117,8 +122,14 @@ export const latestPaid = (where: SQL | undefined, depth: number): SQL =>
     where ${eq(kind, "delivery")} and ${isNull(voidAt)} and ${isNotNull(paidAt)}
       and ${newest(where, merchantDues.shipmentId, depth)})`;
 
-/** طريق «أين مالها» في كل الشركة والإقليم: من سبب المكان، أو من أحدث ما لم ينته أمره */
-export function pathToMoney(money: DuePlace): (where: SQL | undefined, depth: number) => SQL {
+/**
+ * طريق «أين مالها» في كل الشركة والإقليم: من سبب المكان، أو من أحدث ما لم ينته أمره.
+ * isNarrow: معها فلتر آخر يسقط أكثرها.
+ */
+export function pathToMoney(
+  money: DuePlace,
+  isNarrow: boolean,
+): (where: SQL | undefined, depth: number) => SQL {
   const few = FEW[money];
   const isThere = guessedHalf(DUE_IS[money]);
   if (few) {
@@ -129,9 +140,16 @@ export function pathToMoney(money: DuePlace): (where: SQL | undefined, depth: nu
         where ${deliveryMoney.id} = few.id and ${isThere} offset 0) as there
       where ${newest(where, sql`few.shipment_id`, depth)})`;
   }
-  return (where, depth) => sql`(select ${deliveryMoney.shipmentId} from ${deliveryMoney}
-    where (${deliveryMoney.paidAt} is null or ${deliveryMoney.cashAt} is null) and ${isThere}
-      and ${newest(where, deliveryMoney.shipmentId, depth)})`;
+  if (isNarrow) {
+    return (where, depth) => sql`(select ${deliveryMoney.shipmentId} from ${deliveryMoney}
+      where ${UNFINISHED} and ${isThere} and ${newest(where, deliveryMoney.shipmentId, depth)})`;
+  }
+  // بلا فلتر آخر كلها مما يُعرض، فتُفتح الشحنة بعد أن نعرف أن مالها هناك: قبل أول شحنة في صندوق
+  // الشركة أكثر من مئة ألف أحدث منها مالها عند غيرها
+  return (where, depth) => sql`(select there.shipment_id
+    from (select ${deliveryMoney.shipmentId} from ${deliveryMoney}
+      where ${UNFINISHED} and ${isThere} order by ${deliveryMoney.shipmentId} desc offset 0) as there
+    where ${newest(where, sql`there.shipment_id`, depth)})`;
 }
 
 /**
