@@ -57,14 +57,11 @@ export function CarrierParcelsPage() {
   const [telling, setTelling] = useState<PortalParcel>();
   const [answer, setAnswer] = useState<string>();
   return (
-    <CarrierPage
-      title="الشحنات"
-      description="ما عندكم من شحنات ذهب اكسبرس، وما انتهى منها"
-      download={{ name: "portal-parcels", filters }}
-    >
+    <CarrierPage title="الشحنات" download={{ name: "portal-parcels", filters }}>
       {!mayTell && <NotFromHere />}
       {answer && <Notice tone="warn">{answer}</Notice>}
       <div className="flex flex-wrap items-center gap-2.5">
+        <SearchInput label="رقم الشحنة، أو اسم الزبون أو هاتفه" value={text} onChange={setText} />
         <Strip>
           {VIEWS.map((one) => (
             <Toggle
@@ -97,11 +94,17 @@ export function CarrierParcelsPage() {
             ))}
           </FilterSelect>
         )}
-        <SearchInput label="رقم الشحنة، أو اسم الزبون أو هاتفه" value={text} onChange={setText} />
       </div>
       <Panel>
         {parcels.length > 0 && (
-          <Table head={["الشحنة", "الزبون", "العنوان", "تقبضون", "آخر خبر", ""]}>
+          <Table
+            head={[
+              "الشحنة",
+              // الاسم والعنوان يُعرفان وحدهما في بطاقة الهاتف
+              ...["الزبون", "العنوان"].map((name) => <span key={name}>{name}</span>),
+              ...["تقبضون", "آخر خبر", ""],
+            ]}
+          >
             {parcels.map((parcel) => (
               <ParcelRow
                 key={parcel.id}

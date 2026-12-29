@@ -9,7 +9,7 @@ import { IdentityBar } from "@/components/identity-bar";
 import { PhoneTab, TabCount } from "@/components/phone-tabs";
 import { FoldButton, SectionLink } from "@/components/side-menu";
 import { LOGOUT, useCarrierUser } from "../queries";
-import { sectionAt, sectionsFor, useWaiting } from "./nav";
+import { sectionAt, sectionsFor, tabsFor, useWaiting } from "./nav";
 
 /** قائمة الحاسوب */
 export function CarrierMenu() {
@@ -50,16 +50,15 @@ export function CarrierMenu() {
   );
 }
 
-/** ما يتسع له أسفل الهاتف، وبعده «المزيد» */
-const SHOWN = 4;
-
 export function CarrierTabs() {
   const pathname = usePathname();
   const waiting = useWaiting();
-  const sections = sectionsFor(useCarrierUser());
-  const shown = sections.slice(0, SHOWN);
+  const me = useCarrierUser();
+  const shown = tabsFor(me);
   const open = sectionAt(shown, pathname);
-  const behind = sections.slice(SHOWN).reduce((sum, { href }) => sum + (waiting[href] ?? 0), 0);
+  const behind = sectionsFor(me)
+    .slice(shown.length)
+    .reduce((sum, { href }) => sum + (waiting[href] ?? 0), 0);
   return (
     <nav
       aria-label="الأقسام"

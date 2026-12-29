@@ -3,10 +3,10 @@
 import { counted, type PortalHome } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarClock, CircleCheck, FileDiff, PackageCheck, PackageOpen } from "lucide-react";
+import { CountedHeadline } from "@/components/counted-headline";
 import {
   BigAmount,
   ButtonLink,
-  Headline,
   IconTile,
   ListState,
   Notice,
@@ -31,21 +31,8 @@ export function CarrierHomePage() {
       header={
         home && (
           <div className="pb-4.5">
-            <Headline
-              value={formatNumber(home.counts.with_you)}
-              label="شحنة عندكم الآن"
-              figures={[
-                {
-                  ...{ label: "تؤكدون استلامها", href: "/receive" },
-                  value: formatNumber(home.counts.waiting),
-                  isAlert: home.counts.waiting > 0,
-                },
-                {
-                  ...{ label: "ترجع إلينا", href: "/shipments?view=to_return" },
-                  value: formatNumber(home.counts.to_return),
-                },
-              ]}
-            />
+            {/* ما ينتظرهم مكتوب تحته بأعداده، فلا يُكرر هنا */}
+            <CountedHeadline count={home.counts.with_you} noun="shipment" rest="عندكم الآن" />
           </div>
         )
       }

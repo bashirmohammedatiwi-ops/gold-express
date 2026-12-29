@@ -13,7 +13,6 @@ export function CarrierUsersPage() {
   return (
     <CarrierPage
       title="المستخدمون"
-      description="من يدخل هذه البوابة من شركتكم"
       actions={
         <Button variant="gold" onClick={() => setAdding(true)}>
           <UserPlus aria-hidden className="size-5" />

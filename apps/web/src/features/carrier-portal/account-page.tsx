@@ -22,6 +22,7 @@ import {
   PanelTitle,
   Row,
   Rows,
+  Strip,
   Table,
   Toggle,
   textLink,
@@ -45,23 +46,24 @@ export function CarrierAccountPage() {
   return (
     <CarrierPage
       title="الحساب"
-      description="ما بيننا وبينكم قبل التسوية، وما سُوّي منه"
       download={{ name: "portal-lines", filters }}
       actions={<Statement />}
     >
       <div className="grid items-start gap-4.5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Panel className="max-xl:order-last">
           <PanelTitle>{settlement ? `بنود التسوية ${settlement}` : "شحنة شحنة"}</PanelTitle>
-          <div className="flex flex-wrap gap-2.5 px-5 pb-3">
-            {FILTERS.map((one) => (
-              <Toggle
-                key={one}
-                pressed={filter === one}
-                onChange={() => setFilters({ filter: one, settlement: "" })}
-              >
-                {PORTAL_LINE_FILTERS[one]}
-              </Toggle>
-            ))}
+          <div className="px-4 pb-3">
+            <Strip>
+              {FILTERS.map((one) => (
+                <Toggle
+                  key={one}
+                  pressed={filter === one}
+                  onChange={() => setFilters({ filter: one, settlement: "" })}
+                >
+                  {PORTAL_LINE_FILTERS[one]}
+                </Toggle>
+              ))}
+            </Strip>
           </div>
           <Items filters={filters} />
         </Panel>
@@ -77,7 +79,8 @@ export function CarrierAccountPage() {
 function Net() {
   const query = useQuery(portalHomeQuery);
   const account = query.data?.account;
-  const less = (amount: number) => (amount === 0 ? "0" : `${formatNumber(amount)} −`);
+  /** يُطرح. الإشارة على يسار الرقم كما في كل شاشاتنا */
+  const less = (amount: number) => <bdi>{formatNumber(amount === 0 ? 0 : -amount)}</bdi>;
   return (
     <Panel>
       <PanelTitle>الحساب بيننا</PanelTitle>
@@ -120,10 +123,14 @@ function Net() {
 function Items({ filters }: { filters: { filter: LineFilter; settlementId: string } }) {
   const query = useInfiniteQuery(portalLinesQuery(filters));
   const lines = query.data?.pages.flatMap((page) => page.items) ?? [];
+  // ما لم يُسوَّ كله ينتظر التسوية، فلا عمود يقولها في كل سطر
+  const hasState = filters.filter !== "open" || lines.some(({ isDisputed }) => isDisputed);
   return (
     <>
       {lines.length > 0 && (
-        <Table head={["الشحنة", "البند", "قبضتم", "أجرتكم", "عليكم", "الحال"]}>
+        <Table
+          head={["الشحنة", "البند", "قبضتم", "أجرتكم", "عليكم", ...(hasState ? ["الحال"] : [])]}
+        >
           {lines.map((line) => (
             <tr key={line.id}>
               <td>
@@ -142,9 +149,11 @@ function Items({ filters }: { filters: { filter: LineFilter; settlementId: strin
               <td className="font-semibold tabular-nums">
                 {line.isDisputed ? "موقوف" : signed(line.amount)}
               </td>
-              <td>
-                <LineState line={line} />
-              </td>
+              {hasState && (
+                <td>
+                  <LineState line={line} />
+                </td>
+              )}
             </tr>
           ))}
         </Table>
