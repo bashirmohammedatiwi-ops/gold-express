@@ -71,20 +71,30 @@ export async function addMoneyScenes(
   if (wrong.length > 0) throw new Error(`demo ledger is wrong: ${JSON.stringify(wrong)}`);
 }
 
-/** مندوب نقص نقده 5,000 في عدّين، وأُقفل بحضور المشرف. وقضيته تنتظر قرار المدير */
+/**
+ * مندوب نقص نقده 5,000 في عدّين، وأُقفل بحضور المشرف. وقضيته تنتظر قرار المدير.
+ * ليلاً ينتظر العدّ من أنهى يومه، وصباحاً كلهم في الخارج، ومعهم نقد أمس.
+ */
 async function addDifference({ db, cashier, supervisor, najafId }: Scene): Promise<void> {
   const closings = new ClosingsService(db);
   const desk = await cashDesk(db, cashier, najafId);
-  const waiting = desk.find(({ state }) => state === "waiting");
-  if (!waiting) return;
-  const owner = { userId: waiting.courierId };
-  const expected = await db.asSystem(
-    async (tx) =>
-      (await balance(tx, "courier_cash", owner)) - (await balance(tx, "courier_commission", owner)),
+  const held = await db.asSystem((tx) =>
+    Promise.all(
+      desk
+        .filter(({ state }) => state === "waiting" || state === "out")
+        .map(async ({ courierId }) => {
+          const owner = { userId: courierId };
+          const cash = await balance(tx, "courier_cash", owner);
+          return { courierId, expected: cash - (await balance(tx, "courier_commission", owner)) };
+        }),
+    ),
   );
+  const waiting = held.find(({ expected }) => expected > 5000);
+  if (!waiting) throw new Error("no courier with cash for the demo shortage");
+  const { courierId, expected } = waiting;
   const notes = notesOf(expected - 5000);
-  const { id } = await closings.count(cashier, waiting.courierId, { notes }, META);
-  await closings.count(cashier, waiting.courierId, { notes }, META);
+  const { id } = await closings.count(cashier, courierId, { notes }, META);
+  await closings.count(cashier, courierId, { notes }, META);
   await closings.witness(supervisor, id, "عُدّ مرتين أمامه", META);
 }
 

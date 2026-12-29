@@ -372,7 +372,7 @@ test("سند العدّ ليوم أُقفل، من حسابه", async ({ browser
   await courier.tap("سند العدّ");
   const file = courier.page.waitForEvent("download");
   await courier.tap(/^PDF/);
-  expect((await file).suggestedFilename()).toMatch(/^إقفال.نقد.*\.pdf$/);
+  expect((await file).suggestedFilename()).toMatch(/^استلام.نقد.*\.pdf$/);
 });
 
 test("حسابي: أيام مندوب يعمل منذ مدة", async ({ browser }) => {
