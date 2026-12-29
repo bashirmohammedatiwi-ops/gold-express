@@ -1,6 +1,6 @@
 "use client";
 
-import type { Dispatch, DispatchArea } from "@dahab/shared";
+import { can, type Dispatch, type DispatchArea } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ScanBarcode } from "lucide-react";
 import { useState } from "react";
@@ -34,17 +34,53 @@ const isSuggestible = ({ unplanned, candidates }: DispatchArea): boolean =>
 
 /** ما في المخزن حسب منطقته: ما لا يعرفه أحد أولاً، ثم بطاقة لكل منطقة ومن يأخذها */
 export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBranch }) {
-  const mayPlan = worksAt(useMe(), id, "couriers.supervise");
+  const me = useMe();
+  const mayPlan = worksAt(me, id, "couriers.supervise");
   const [filters, setFilters] = useFilters("branchId", "day");
-  const calendar = useQuery(workRulesQuery(id)).data;
-  const day = filters.day || (calendar ? defaultDay(calendar) : isoDate());
-  const query = useQuery({ ...dispatchQuery(id, day), enabled: calendar !== undefined });
+  const requested = filters.day;
+  const invalidDay =
+    !!requested &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(requested) ||
+      !Number.isFinite(Date.parse(requested)) ||
+      new Date(requested).toISOString().slice(0, 10) !== requested);
+  const automatic = !filters.day && can(me, "branches.read");
+  const rules = useQuery({ ...workRulesQuery(id), enabled: automatic, retry: false });
+  const calendar = automatic && rules.isSuccess ? rules.data : undefined;
+  const day = (!invalidDay && requested) || (calendar ? defaultDay(calendar) : isoDate());
+  const query = useQuery({
+    ...dispatchQuery(id, day),
+    enabled: (!invalidDay && !!requested) || calendar !== undefined,
+  });
   const suggest = useSave(() =>
     api("/dispatch/suggest", { method: "POST", body: { branchId: id, day } }),
   );
   const [isPicking, setPicking] = useState(false);
   const [moving, setMoving] = useState<DispatchArea>();
-  const { data } = query;
+  if ((invalidDay || !requested) && !calendar) {
+    return (
+      <Page title="التوزيع" description={name} {...(back && { back })}>
+        <Panel className="max-w-xl space-y-3 p-5">
+          {automatic && <ListState query={rules} empty emptyText="" />}
+          {(!automatic || rules.isError) && (
+            <>
+              <p>
+                {invalidDay
+                  ? "التاريخ في الرابط غير صالح. اختر يوم التوزيع."
+                  : "اختر يوم التوزيع يدوياً. تقويم أيام العمل غير متاح."}
+              </p>
+              <FilterDate
+                label="يوم التوزيع"
+                min={isoDate()}
+                value=""
+                onChange={(event) => setFilters({ day: event.target.value })}
+              />
+            </>
+          )}
+        </Panel>
+      </Page>
+    );
+  }
+  const data = query.isSuccess ? query.data : undefined;
   const place = mayPlan ? { branchId: id, day } : undefined;
   const areas = (data?.areas ?? []).toSorted(
     (a, b) => Number(b.unplanned > 0) - Number(a.unplanned > 0) || b.count - a.count,
@@ -71,7 +107,7 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
               وزّعها حسب المناطق
             </Button>
           )}
-          {mayPlan && (
+          {mayPlan && data && (
             <Button variant="secondary" onClick={() => setPicking(true)}>
               <ScanBarcode aria-hidden className="size-4.5" />
               أسند بالمسح
@@ -111,14 +147,16 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
       {(!data || data.total === 0) && (
         <Panel>
           <ListState
-            query={query}
+            query={{ error: query.error, refetch: query.refetch, isPending: query.isPending }}
             empty={data?.total === 0}
             emptyText="لا توجد في المخزن شحنة تنتظر التوزيع."
           />
         </Panel>
       )}
-      {isPicking && place && <StartPickDialog place={place} onClose={() => setPicking(false)} />}
-      {moving && (
+      {data && isPicking && place && (
+        <StartPickDialog place={place} onClose={() => setPicking(false)} />
+      )}
+      {data && moving && (
         <MoveDialog area={moving} branchId={id} day={day} onClose={() => setMoving(undefined)} />
       )}
     </Page>

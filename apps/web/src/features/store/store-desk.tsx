@@ -2,18 +2,19 @@
 
 import type { StoreWorkItem } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardList, PackageCheck, ScanBarcode, Truck } from "lucide-react";
+import { ClipboardList, PackageCheck, RefreshCw, ScanBarcode, Truck } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Page } from "@/components/page";
-import { Button, Callout, FormError, Headline, ListState, Panel } from "@/components/ui";
+import { Button, Callout, Headline, ListState, Notice, Panel } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
 import { StoreCarriers } from "@/features/carriers/store-carriers";
 import { WaitingChanges } from "@/features/changes/waiting-changes";
 import { useStartScan } from "@/features/scan/use-start-scan";
 import { WaitingTransfers } from "@/features/transfers/waiting-transfers";
 import { TripDialog } from "@/features/trips/trip-dialog";
-import { formatNumber } from "@/lib/format";
+import { RequestError } from "@/lib/api";
+import { formatNumber, formatTime } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { storeWorkQuery } from "@/lib/work-queries";
@@ -41,14 +42,28 @@ export function StoreDesk({ branch: { id, name, back } }: { branch: WorkBranch }
   const query = useQuery(storeWorkQuery(id));
   const scan = useStartScan("/store");
   const [tripTo, setTripTo] = useState<number>();
-  const all = query.data ?? [];
+  const [navigating, navigate] = useTransition();
+  const starting = useRef(false);
+  const [opening, setOpening] = useState<string>();
+  // يبقى القفل بين ردّ الخادم وظهور شاشة المسح، حتى بعد انتهاء الطلب.
+  useEffect(() => {
+    if (scan.error) starting.current = false;
+  }, [scan.error]);
+  const busy = navigating || scan.isPending || (opening !== undefined && !scan.error);
+  const revoked =
+    query.error instanceof RequestError &&
+    ([401, 403, 404].includes(query.error.status) || query.error.code === "work_changed");
+  const data = !query.isPlaceholderData ? query.data : undefined;
+  const stale = query.isError || query.isPaused || query.failureCount > 0;
+  const ready = canScan && !!data && !stale && !query.isFetching;
+  const all = data ?? [];
   const items = all.filter(({ kind }) => kind !== "stocktake");
   const stocktake = all.find(({ kind }) => kind === "stocktake");
   const [text, setText] = useState("");
   const [view, setView] = useState<WorkView>(ALL_WORK);
   // عند البحث تظهر المهمة المقترحة مع نتائج جهتها، ولا يختفي شيء من القائمة
   const filtering = view !== ALL_WORK || text.trim() !== "";
-  const next = canScan && !filtering ? nextOf(items) : undefined;
+  const next = canScan && !filtering && !stale ? nextOf(items) : undefined;
   const nextAction =
     next && needsReview(next) ? "راجع الرحلة" : next && needsTrip(next) ? "افتح رحلة" : "ابدأ";
   const ActionIcon = nextAction === "ابدأ" ? ScanBarcode : Truck;
@@ -56,21 +71,60 @@ export function StoreDesk({ branch: { id, name, back } }: { branch: WorkBranch }
   const others = filtering ? matches.filter(view.matches) : items.filter((item) => item !== next);
 
   const open = (item: StoreWorkItem) => {
+    if (!ready || busy || starting.current || tripTo !== undefined || !all.includes(item)) return;
     const step = stepOf(item, id);
-    if (step.is === "scan") scan.start(step.body, step.back);
-    else if (step.is === "open") router.push(step.href);
+    if (step.is === "scan") {
+      starting.current = true;
+      setOpening(titleOf(item));
+      scan.start(step.body, step.back);
+    } else if (step.is === "open") navigate(() => router.push(step.href));
     else setTripTo(step.toBranchId);
   };
-  const column = { onOpen: canScan ? open : undefined, isBusy: scan.isPending };
+  if (revoked) {
+    return (
+      <Page title="عمل المخزن" {...(back && { back })}>
+        <Panel>
+          <ListState query={query} empty={false} emptyText="" />
+        </Panel>
+      </Page>
+    );
+  }
+  const column = { onOpen: ready ? open : undefined, isBusy: busy };
   return (
     <Page
       title="عمل المخزن"
       description={name}
       {...(back && { back })}
       download={{ name: "store-work", filters: { branchId: id } }}
-      header={query.data && <Totals items={items} inStore={stocktake?.waiting ?? 0} />}
+      header={data && <Totals items={items} inStore={stocktake?.waiting ?? 0} />}
     >
-      {query.data && (items.length > 1 || filtering) && (
+      {data && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted" role="status">
+            {query.isFetching
+              ? "جارٍ تحديث أعمال المخزن…"
+              : `آخر تحديث لأعمال المسح ${formatTime(query.dataUpdatedAt)}`}
+          </p>
+          <Button
+            variant="secondary"
+            disabled={busy || query.isFetching || query.isPaused}
+            onClick={() => void query.refetch({ cancelRefetch: false })}
+          >
+            <RefreshCw aria-hidden className="size-4" />
+            تحديث أعمال المخزن
+          </Button>
+        </div>
+      )}
+      {stale && (data || query.isPaused) && (
+        <Notice tone="warn">
+          <p role="alert">
+            {query.isPaused
+              ? "بانتظار عودة الاتصال لتحديث أعمال المخزن."
+              : "تعذّر تحديث أعمال المخزن. القائمة السابقة للقراءة فقط حتى ينجح التحديث."}
+          </p>
+        </Notice>
+      )}
+      {data && (items.length > 1 || filtering) && (
         <WorkFilter items={matches} text={text} setText={setText} view={view} setView={setView} />
       )}
       {next && (
@@ -82,7 +136,8 @@ export function StoreDesk({ branch: { id, name, back } }: { branch: WorkBranch }
             <Button
               variant="gold"
               size="main"
-              busy={scan.isPending}
+              busy={busy}
+              disabled={!ready}
               aria-label={`${nextAction}: ${titleOf(next)}`}
               onClick={() => open(next)}
             >
@@ -92,10 +147,20 @@ export function StoreDesk({ branch: { id, name, back } }: { branch: WorkBranch }
           }
         />
       )}
-      <FormError error={scan.error} />
+      {opening && busy && (
+        <p role="status" className="text-sm text-muted">
+          جارٍ فتح المسح · {opening}
+        </p>
+      )}
+      {scan.error && (
+        <Notice tone="bad">
+          <strong>تعذّر فتح المسح · {opening}</strong>
+          <p>{scan.error.message}</p>
+        </Notice>
+      )}
       <WaitingTransfers branchId={id} />
       <WaitingChanges branchId={id} />
-      {query.data ? (
+      {data ? (
         filtering && !others.length ? (
           <Panel className="flex flex-wrap items-center justify-between gap-3 p-4">
             <p role="status">لا توجد أعمال مسح تطابق البحث والتصفية.</p>
@@ -128,15 +193,22 @@ export function StoreDesk({ branch: { id, name, back } }: { branch: WorkBranch }
         <Button
           variant="secondary"
           size="main"
-          busy={scan.isPending}
+          busy={busy}
+          disabled={!ready}
+          aria-label={titleOf(stocktake)}
           onClick={() => open(stocktake)}
         >
           <ClipboardList aria-hidden className="size-6" />
           {titleOf(stocktake)}
         </Button>
       )}
-      {tripTo !== undefined && (
-        <TripDialog fromBranchId={id} toBranchId={tripTo} onClose={() => setTripTo(undefined)} />
+      {tripTo !== undefined && canScan && (
+        <TripDialog
+          paused={!ready || !items.some((item) => needsTrip(item) && item.toBranchId === tripTo)}
+          fromBranchId={id}
+          toBranchId={tripTo}
+          onClose={() => setTripTo(undefined)}
+        />
       )}
     </Page>
   );

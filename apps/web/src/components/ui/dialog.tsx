@@ -136,10 +136,12 @@ export const DialogEnd = ({ children }: { children: ReactNode }) => (
 
 /** آخر النموذج: رسالة الخطأ وزرا الحفظ والإلغاء */
 export function FormActions({
+  disabled = false,
   save,
   label,
   onCancel,
 }: {
+  disabled?: boolean;
   save: { error: Error | null; isPending: boolean };
   label: string;
   onCancel?: () => void;
@@ -153,7 +155,7 @@ export function FormActions({
             رجوع
           </Button>
         )}
-        <Button type="submit" busy={save.isPending}>
+        <Button type="submit" disabled={disabled} busy={save.isPending}>
           {label}
         </Button>
       </div>

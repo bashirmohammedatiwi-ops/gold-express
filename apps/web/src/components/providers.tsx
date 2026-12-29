@@ -18,7 +18,9 @@ export function Providers({ children }: { children: ReactNode }) {
           askWork(error);
           // رفض قراءة هذا النطاق يلغي آخر نسخة حتى لا تستعاد إذا انقطع الاتصال بعد الرفض.
           if (
-            query.queryKey[0] === "overview" &&
+            ["overview", "store-work", "dispatch", "courier-rows"].includes(
+              String(query.queryKey[0]),
+            ) &&
             error instanceof RequestError &&
             (error.status === 401 ||
               error.status === 403 ||
