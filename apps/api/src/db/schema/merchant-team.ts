@@ -168,6 +168,8 @@ export const CODE_PURPOSES = [
   "shipment_change",
   "amount_change",
   "new_phone",
+  "carrier_password",
+  "carrier_device",
 ] as const;
 
 /** رموز تصل الهاتف برسالة. آخر رمز لكل غرض هو الصالح وحده */

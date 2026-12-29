@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
+import type { CarrierExporter } from "../exports/carrier-exporter.ts";
 import type { Exporter } from "../exports/exporter.ts";
 import type { MemberExporter } from "../exports/member-exporter.ts";
 import type { Renderer } from "../exports/renderer.ts";
@@ -55,6 +56,8 @@ interface Services {
   exporter: Exporter;
   /** مثله لتطبيق التاجر */
   memberExporter: MemberExporter;
+  /** ولبوابة شركات التوصيل */
+  carrierExporter: CarrierExporter;
   /** لملف لا يخص بيانات أحد، كنموذج فارغ */
   renderer: Pick<Renderer, "render">;
   /** ملفات التنزيل، وتُحذف بعد أيام */

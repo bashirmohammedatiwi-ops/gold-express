@@ -31,6 +31,7 @@ Object.assign(process.env, {
   WEB_ORIGIN: `http://localhost:${3100 + slot}`,
   MERCHANT_ORIGIN: "http://localhost:3200",
   PORTAL_ORIGIN: `http://portal.localhost:${3100 + slot}`,
+  CARRIERS_ORIGIN: `http://carriers.localhost:${3100 + slot}`,
   PORT: String(4100 + slot),
   // off: الرمز من تطبيق المصادقة، كما نبدأ قبل اختيار مزود الرسائل
   MESSAGES: process.env.MESSAGES ?? "print",

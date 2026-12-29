@@ -181,6 +181,8 @@ export const carrierParcels = pgTable(
     check("carrier_parcels_number_clean", isScannable(t.number)),
     index("carrier_parcels_number_idx").on(t.carrierId, t.number),
     index("carrier_parcels_batch_idx").on(t.batchId, t.id),
+    /** كل ما مر بها، الأحدث أولاً: في بوابتها */
+    index("carrier_parcels_carrier_idx").on(t.carrierId, t.id),
     index("carrier_parcels_open_idx")
       .on(t.carrierId, t.branchId, t.id)
       .where(sql`${t.status} in ('listed', 'given', 'held')`),
@@ -215,6 +217,8 @@ export const carrierUpdates = pgTable(
     amount: amount("amount"),
     postponedTo: date("postponed_to"),
     note: text("note"),
+    /** من سجّله من بوابة الشركة. null لما أرسله نظامها أو سجله موظفنا */
+    byName: text("by_name"),
     status: text("status", { enum: CARRIER_UPDATE_STATUSES }).notNull(),
     /** لماذا لم يُطبّق */
     problem: text("problem"),

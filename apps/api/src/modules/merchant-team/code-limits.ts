@@ -22,6 +22,8 @@ const MOST_PER_DAY: Record<CodePurpose, number> = {
   shipment_change: 20,
   amount_change: 20,
   new_phone: 10,
+  carrier_password: 10,
+  carrier_device: 10,
 };
 /** محاولات خاطئة في اليوم على الرقم، مهما تبدلت رموزه */
 const MOST_WRONG_PER_DAY = 15;

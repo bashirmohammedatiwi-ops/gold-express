@@ -45,6 +45,8 @@ export interface CarrierNews {
   amount: number | null;
   postponedTo: string | null;
   note: string | null;
+  /** من سجله من بوابتها */
+  byName?: string;
 }
 type UpdateRow = typeof carrierUpdates.$inferSelect;
 interface Outcome {

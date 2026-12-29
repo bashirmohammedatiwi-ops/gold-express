@@ -55,6 +55,11 @@
 		import web
 	}
 
+	@carriers header Host {$CARRIERS}
+	handle @carriers {
+		import web
+	}
+
 	@merchant header Host {$MERCHANT}
 	handle @merchant {
 		import app merchant

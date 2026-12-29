@@ -25,8 +25,8 @@ export async function startCarrier(b: BranchWork, link: CarrierLink, over: objec
   return id;
 }
 
-/** يمسحها ويسلّمها، وتؤكد الشركة عددها */
-export async function giveTo(b: BranchWork, id: number, ...numbers: string[]) {
+/** يمسحها ويسلّمها لمندوب الشركة. تبقى بعهدتنا حتى تؤكدها */
+export async function handTo(b: BranchWork, id: number, ...numbers: string[]): Promise<number> {
   const { store } = b.cookies;
   let batchId = 0;
   for (const code of numbers) {
@@ -36,7 +36,12 @@ export async function giveTo(b: BranchWork, id: number, ...numbers: string[]) {
     ({ batchId } = scanned);
   }
   await b.must(store, "POST", `/api/carrier-batches/${batchId}/give`, { receiverName: "كرار" });
-  return b.must<CarrierBatch>(store, "POST", `/api/carrier-batches/${batchId}/confirm`, {
+  return batchId;
+}
+/** ومعها ورقة موقعة بالعدد */
+export async function giveTo(b: BranchWork, id: number, ...numbers: string[]) {
+  const batchId = await handTo(b, id, ...numbers);
+  return b.must<CarrierBatch>(b.cookies.store, "POST", `/api/carrier-batches/${batchId}/confirm`, {
     ...{ numbers: null, confirmedBy: "كرار" },
   });
 }

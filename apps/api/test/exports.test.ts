@@ -177,7 +177,23 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations": "my-compensations",
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
+/** وملفات بوابة شركات التوصيل */
+const CARRIER_FILES: Record<string, string> = {
+  "/api/carrier-app/parcels": "portal-parcels",
+  "/api/carrier-app/lines": "portal-lines",
+  "/api/carrier-app/reconciliations": "portal-reconciliations",
+  "/api/carrier-app/reconciliations/{id}": "portal-reconciliation",
+  "/api/carrier-app/reconciliations/{id}/rows": "portal-reconciliation",
+};
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/carrier-app/auth": "من أين يأتي الرمز، قبل الدخول",
+  "/api/carrier-app/me": "حساب المستخدم نفسه",
+  "/api/carrier-app/home": "أعداد ما ينتظر الآن، وكل عدد يفتح قائمته ولها ملفها",
+  "/api/carrier-app/parcels/{number}": "شحنة واحدة أمام من يعمل عليها، وكلها في ملف portal-parcels",
+  "/api/carrier-app/account": "مجموع اللحظة، وبنوده في ملف portal-lines",
+  "/api/carrier-app/settlements": "سطر لكل تسوية، وبنود كل واحدة في ملف portal-lines برقمها",
+  "/api/carrier-app/users": "من يدخل البوابة في شاشة واحدة، وتغييراتهم في سجل النشاط",
+  "/api/carriers/{id}/users": "من يدخل بوابة شركة واحدة، وتغييراتهم في ملف سجل النشاط",
   "/api/merchant-app/notices/unread": "عدد على الجرس",
   "/api/courier-app/notices/unread": "عدد على الجرس",
   "/api/merchant-app/notices": "تنبيهات تُحذف بعد شهرين، وما يدل عليه كل منها في ملفه",
@@ -588,7 +604,7 @@ describe("لكل مكان ملفاه", () => {
     );
     const exported = read.filter((path) => path.startsWith("/api/exports/"));
     const shown = read.filter((path) => !exported.includes(path));
-    const files = { ...FILES, ...MEMBER_FILES };
+    const files = { ...FILES, ...MEMBER_FILES, ...CARRIER_FILES };
     expect(shown.filter((path) => !(path in files) && !(path in WITHOUT_FILE))).toEqual([]);
     for (const name of Object.values(files)) expect(exported).toContain(`/api/exports/${name}`);
   });

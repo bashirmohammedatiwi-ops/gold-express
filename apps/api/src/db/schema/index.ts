@@ -4,6 +4,7 @@ export * from "./amounts.ts";
 export * from "./assistant.ts";
 export * from "./audit.ts";
 export * from "./branch-cash.ts";
+export * from "./carrier-portal.ts";
 export * from "./carrier-reconciliations.ts";
 export * from "./carriers.ts";
 export * from "./cases.ts";

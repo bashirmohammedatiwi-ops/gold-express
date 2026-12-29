@@ -4,15 +4,14 @@ import {
   formatDate,
   formatDateTime,
   idParam,
+  OUR_WORDS,
   type OurStatementRow,
   ourStatementQuery,
   RECONCILE_COVERS,
   RECONCILE_FIELDS,
-  RECONCILE_OUTCOMES,
-  RECONCILE_SOURCES,
-  RECONCILE_STEPS,
   RECONCILE_VIEWS,
   type ReconcileRow,
+  type ReconcileWords,
   type Reconciliation,
   type ReconciliationFile,
   reconcileRowsQuery,
@@ -28,33 +27,39 @@ import type { App } from "../../../http/module.ts";
 import { SEES_ACCOUNT } from "../carrier-rights.ts";
 import type { Reconciliations } from "./reconciliation.service.ts";
 
-const LIST: Column<Reconciliation>[] = [
+const listFor = (words: ReconcileWords): Column<Reconciliation>[] => [
   { label: "الرقم", kind: "number", value: ({ id }) => id },
   { label: "من يوم", value: ({ from }) => from },
   { label: "إلى يوم", value: ({ to }) => to },
-  { label: "المصدر", value: ({ source }) => RECONCILE_SOURCES[source] },
+  { label: "المصدر", value: ({ source }) => words.sources[source] },
   { label: "متطابقة", kind: "number", total: true, value: ({ matched }) => matched },
   { label: "مختلفة", kind: "number", total: true, value: ({ different }) => different },
-  { label: "ليست عندنا", kind: "number", total: true, value: ({ missingHere }) => missingHere },
-  { label: "ليست عندها", kind: "number", total: true, value: ({ missingThere }) => missingThere },
+  {
+    ...{ label: words.outcomes.missing_here, kind: "number", total: true },
+    value: ({ missingHere }) => missingHere,
+  },
+  {
+    ...{ label: words.outcomes.missing_there, kind: "number", total: true },
+    value: ({ missingThere }) => missingThere,
+  },
   { label: "تنتظر المتابعة", kind: "number", total: true, value: ({ waiting }) => waiting },
   { label: "طابقها", value: ({ byName }) => byName },
   { label: "وقتها", kind: "moment", value: ({ at }) => at },
 ];
-const ROWS: Column<ReconcileRow>[] = [
+const rowsFor = (words: ReconcileWords): Column<ReconcileRow>[] => [
   { label: "الشحنة", kind: "code", value: ({ number }) => number },
   { label: "رقمها عند الشركة", kind: "code", value: ({ theirNumber }) => theirNumber },
-  { label: "النتيجة", value: ({ outcome }) => RECONCILE_OUTCOMES[outcome] },
+  { label: "النتيجة", value: ({ outcome }) => words.outcomes[outcome] },
   {
     label: "ما اختلف",
     value: ({ differs }) => differs.map((field) => RECONCILE_FIELDS[field]).join("، ") || null,
   },
   {
     ...{ label: "السبب", width: 34 },
-    value: ({ reasons }) => reasons.map(whyDiffers).join("، ") || null,
+    value: ({ reasons }) => reasons.map(words.why).join("، ") || null,
   },
   { label: "حالها عندنا", value: ({ ours }) => ours && SIDE_STATES[ours.state] },
-  { label: "حالها عندها", value: ({ theirs }) => theirs?.state ?? null },
+  { label: `حالها ${words.there}`, value: ({ theirs }) => theirs?.state ?? null },
   {
     label: "المبلغ عندنا (د.ع)",
     kind: "number",
@@ -62,7 +67,7 @@ const ROWS: Column<ReconcileRow>[] = [
     value: ({ ours }) => ours?.cash ?? null,
   },
   {
-    ...{ label: "المبلغ عندها (د.ع)", kind: "number", total: true },
+    ...{ label: `المبلغ ${words.there} (د.ع)`, kind: "number", total: true },
     value: ({ theirs }) => theirs?.cash ?? null,
   },
   {
@@ -72,12 +77,12 @@ const ROWS: Column<ReconcileRow>[] = [
     value: ({ ours }) => ours?.fee ?? null,
   },
   {
-    ...{ label: "الأجرة عندها (د.ع)", kind: "number", total: true },
+    ...{ label: `الأجرة ${words.there} (د.ع)`, kind: "number", total: true },
     value: ({ theirs }) => theirs?.fee ?? null,
   },
   {
     label: "المتابعة",
-    value: ({ outcome, step }) => (outcome === "matched" ? null : RECONCILE_STEPS[step]),
+    value: ({ outcome, step }) => (outcome === "matched" ? null : words.steps[step]),
   },
   { label: "ملاحظتنا", width: 28, value: ({ note }) => note, excelOnly: true },
   { label: "جواب الشركة", width: 28, value: ({ answer }) => answer, excelOnly: true },
@@ -92,9 +97,13 @@ const STATEMENT: Column<OurStatementRow>[] = [
   { label: STATEMENT_FIELDS.day, value: ({ day }) => day },
 ];
 
-export const reconciliationsContent = (items: Reconciliation[], complete: boolean): Content => ({
+export const reconciliationsContent = (
+  items: Reconciliation[],
+  complete: boolean,
+  words = OUR_WORDS,
+): Content => ({
   title: "مطابقات شركة توصيل",
-  sheets: [sheet("المطابقات", LIST, items)],
+  sheets: [sheet("المطابقات", listFor(words), items)],
   complete,
 });
 export const statementContent = (
@@ -109,28 +118,29 @@ export const statementContent = (
 export const reconciliationContent = (
   one: ReconciliationFile,
   { items, nextCursor }: { items: ReconcileRow[]; nextCursor: number | null },
+  words = OUR_WORDS,
 ): Content => ({
   title: `مطابقة ${one.carrierName} رقم ${one.id}`,
   sheets: [
     facts("النتيجة", [
       ["الفترة", `من ${formatDate(one.from)} إلى ${formatDate(one.to)}`],
-      ["كشفها", one.fileName ?? RECONCILE_SOURCES[one.source]],
-      ["ماذا يحمل", RECONCILE_COVERS[one.covers].label],
+      ["الكشف", one.fileName ?? words.sources[one.source]],
+      ["ماذا يحمل", words.covers[one.covers].label],
       ["طابقها", `${one.byName}، ${formatDateTime(one.at)}`],
       ["متطابقة", one.matched],
       ["مختلفة", one.different],
-      ["ليست عندنا", one.missingHere],
-      ["ليست عندها", one.missingThere],
+      [words.outcomes.missing_here, one.missingHere],
+      [words.outcomes.missing_there, one.missingThere],
       ["تنتظر المتابعة", one.waiting],
-      ["قبضت عندنا (د.ع)", one.ours.cash],
-      ["قبضت عندها (د.ع)", one.theirs.cash],
-      ["أجرتها عندنا (د.ع)", one.ours.fee],
-      ["أجرتها عندها (د.ع)", one.theirs.fee],
+      ["المقبوض عندنا (د.ع)", one.ours.cash],
+      [`المقبوض ${words.there} (د.ع)`, one.theirs.cash],
+      ["الأجرة عندنا (د.ع)", one.ours.fee],
+      [`الأجرة ${words.there} (د.ع)`, one.theirs.fee],
       ...one.reasons.map(
-        ({ reason, rows }) => [whyDiffers(reason), counted(rows, "shipment")] as const,
+        ({ reason, rows }) => [words.why(reason), counted(rows, "shipment")] as const,
       ),
     ]),
-    sheet("الشحنات", ROWS, items),
+    sheet("الشحنات", rowsFor(words), items),
   ],
   complete: nextCursor === null,
 });

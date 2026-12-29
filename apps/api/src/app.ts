@@ -8,6 +8,7 @@ import { z } from "zod";
 import { cleanUp } from "./cleanup.ts";
 import type { Config } from "./config.ts";
 import { Db } from "./db/client.ts";
+import { CarrierExporter } from "./exports/carrier-exporter.ts";
 import { expireFiles } from "./exports/expiry.ts";
 import { Exporter } from "./exports/exporter.ts";
 import { MemberExporter } from "./exports/member-exporter.ts";
@@ -22,6 +23,7 @@ import { createStores } from "./lib/file-store.ts";
 import { allOf } from "./lib/in-turn.ts";
 import { Signs } from "./lib/signs.ts";
 import { SessionsService } from "./modules/auth/sessions.service.ts";
+import { CarrierSessions } from "./modules/carrier-portal/carrier-sessions.ts";
 import { MODULES } from "./modules/index.ts";
 import { MemberSessions } from "./modules/merchant-team/member-sessions.ts";
 
@@ -37,6 +39,13 @@ const health = z.object({
     url: z.string().nullable(),
   }),
 });
+
+/** كل كوكي يعمل من موقعه وحده. المندوب يدخل بحساب الموظفين، ودوره يحدد ما يفتحه */
+function originsOf(url: string, config: Config): (string | undefined)[] {
+  if (url.startsWith("/api/merchant-app/")) return [config.MERCHANT_ORIGIN, config.PORTAL_ORIGIN];
+  if (url.startsWith("/api/carrier-app/")) return [config.CARRIERS_ORIGIN];
+  return [config.WEB_ORIGIN, config.COURIER_ORIGIN];
+}
 
 async function registerPlugins(app: App) {
   await app.register(helmet);
@@ -69,8 +78,10 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   const app = createServer(config);
   app.decorate("sessions", sessions);
   app.decorate("memberSessions", new MemberSessions(db, config.SECRETS_KEYS[0]));
+  app.decorate("carrierSessions", new CarrierSessions(db));
   app.decorateRequest("auth", null);
   app.decorateRequest("memberAuth", null);
+  app.decorateRequest("carrierAuth", null);
 
   const { photos, files } = createStores(config);
   const renderer = new Renderer(config.TRAINING);
@@ -105,11 +116,7 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
     if (request.method === "GET" || request.method === "HEAD") return;
     const { origin } = request.headers;
     if (origin === undefined) return;
-    // المندوب يدخل بحساب الموظفين، ودوره يحدد ما يفتحه
-    const ours = request.url.startsWith("/api/merchant-app/")
-      ? [config.MERCHANT_ORIGIN, config.PORTAL_ORIGIN]
-      : [config.WEB_ORIGIN, config.COURIER_ORIGIN];
-    if (!ours.includes(origin)) throw forbidden("مصدر الطلب مرفوض");
+    if (!originsOf(request.url, config).includes(origin)) throw forbidden("مصدر الطلب مرفوض");
   });
 
   // يُسأل كل ثانيتين، فلا يملأ السجل. الخطأ وحده يُكتب
@@ -126,12 +133,14 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
   });
 
   const memberExporter = new MemberExporter(db, renderer);
+  const carrierExporter = new CarrierExporter(db, renderer);
   const services = {
     db,
     config,
     sessions,
     exporter,
     memberExporter,
+    carrierExporter,
     renderer,
     files,
     photos,

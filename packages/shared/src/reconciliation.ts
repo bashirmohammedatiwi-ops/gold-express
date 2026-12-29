@@ -147,6 +147,36 @@ export const whyDiffersToThem = (reason: ReconcileReason): string => REASONS_TO_
 
 export const whyDiffers = (reason: ReconcileReason): string => RECONCILE_REASONS[reason][0];
 
+/** المطابقة نفسها بكلام من يقرؤها: موظفنا، أو الشركة من بوابتها. «عندنا» ذهب اكسبرس في الاثنين */
+export interface ReconcileWords {
+  /** أين الطرف الآخر */
+  there: string;
+  sources: Record<ReconcileSource, string>;
+  covers: Record<ReconcileCovers, { label: string; about: string }>;
+  outcomes: Record<ReconcileOutcome, string>;
+  steps: Record<ReconcileStep, string>;
+  why: (reason: ReconcileReason) => string;
+}
+export const OUR_WORDS: ReconcileWords = {
+  there: "عندها",
+  ...{ sources: RECONCILE_SOURCES, covers: RECONCILE_COVERS },
+  ...{ outcomes: RECONCILE_OUTCOMES, steps: RECONCILE_STEPS, why: whyDiffers },
+};
+export const WORDS_TO_THEM: ReconcileWords = {
+  there: "في كشفكم",
+  sources: { file: "ملفكم", system: "نظامكم", sent: "أرسله نظامكم" },
+  covers: {
+    ended: RECONCILE_COVERS.ended,
+    all: { label: "وما زال عندكم أيضاً", about: "ينكشف ما نظنه عندكم ولا تذكرونه" },
+  },
+  outcomes: { ...RECONCILE_OUTCOMES, missing_there: "ليست في كشفكم" },
+  steps: {
+    ...{ open: "لم تُراجع", asked: "ننتظر جوابكم", answered: "أجبتم" },
+    ...{ ours: "الصحيح عندنا", theirs: "الصحيح عندكم" },
+  },
+  why: whyDiffersToThem,
+};
+
 /** ما نعرفه عن شحنة سلّمناها */
 export interface OurSide {
   state: SideState;
