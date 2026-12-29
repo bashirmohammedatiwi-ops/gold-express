@@ -137,8 +137,14 @@ function RateRow({
         required
       />
       {onRemove && (
-        <Button variant="quiet" aria-label={`حذف السعر ${number}`} onClick={onRemove}>
+        <Button
+          variant="quiet"
+          aria-label={`احذف السعر ${number}`}
+          className="justify-self-start"
+          onClick={onRemove}
+        >
           <X aria-hidden className="size-4" />
+          <span className="sm:hidden">احذف السعر {number}</span>
         </Button>
       )}
     </fieldset>

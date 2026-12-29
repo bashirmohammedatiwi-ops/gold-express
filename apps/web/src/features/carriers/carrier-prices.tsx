@@ -94,9 +94,12 @@ export function CarrierPrices({ carrier }: { carrier: CarrierFile }) {
             <Button
               variant="quiet"
               aria-label="احذف هذه المحافظة"
+              className="justify-self-start"
               onClick={() => setDrafts(drafts.filter(({ key }) => key !== draft.key))}
             >
               <X aria-hidden className="size-5" />
+              {/* في سطره على الهاتف لا يُعرف ماذا تحذف العلامة وحدها */}
+              <span className="sm:hidden">احذف هذه المحافظة</span>
             </Button>
           </fieldset>
         ))}
