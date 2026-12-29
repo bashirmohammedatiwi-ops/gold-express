@@ -23,9 +23,12 @@ export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set("Content-Security-Policy", policy);
 
-  // تطبيق واحد باسمين: صفحات التاجر على اسم البوابة وحده، وصفحات الموظفين على غيره
+  // تطبيق واحد بثلاثة أسماء: صفحات كل بوابة على اسمها وحده، وصفحات الموظفين على غيرهما
   const url = request.nextUrl.clone();
-  url.pathname = pathFor(request.headers.get("host"), url.pathname, process.env.PORTAL_ORIGIN);
+  const { PORTAL_ORIGIN, CARRIERS_ORIGIN } = process.env;
+  url.pathname = pathFor(request.headers.get("host"), url.pathname, {
+    ...{ PORTAL_ORIGIN, CARRIERS_ORIGIN },
+  });
   const response = NextResponse.rewrite(url, { request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
   return response;

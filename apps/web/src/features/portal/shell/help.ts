@@ -1,3 +1,4 @@
+import { helpFinder } from "@/features/help/find";
 import type { ScreenHelp } from "@/features/help/screens";
 
 /** شرح شاشات البوابة بكلام التاجر. المفتاح مسار الشاشة، والنجمة مكان الرقم */
@@ -252,11 +253,4 @@ const HELP: Record<string, ScreenHelp> = {
   },
 };
 
-const PATTERNS = Object.keys(HELP).map((path) => ({
-  path,
-  match: new RegExp(`^${path.replaceAll("*", "[^/]+")}$`),
-}));
-
-/** الاسم نفسه أولاً: ‎/money/old‎ شاشة وحدها، لا واحدة من ‎/money/*‎ */
-export const portalHelpAt = (pathname: string): ScreenHelp | undefined =>
-  HELP[pathname] ?? HELP[PATTERNS.find(({ match }) => match.test(pathname))?.path ?? ""];
+export const portalHelpAt = helpFinder(HELP);
