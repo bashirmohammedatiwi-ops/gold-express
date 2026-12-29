@@ -58,7 +58,11 @@ export function StepsLine({
           >
             {step.href ? (
               // المساحة كلها تُضغط، من المعيّن إلى الملاحظة
-              <Link href={step.href} className="after:absolute after:inset-0 hover:underline">
+              <Link
+                prefetch={false}
+                href={step.href}
+                className="after:absolute after:inset-0 hover:underline"
+              >
                 {step.label}
               </Link>
             ) : (

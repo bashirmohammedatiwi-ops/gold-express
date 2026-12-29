@@ -13,6 +13,7 @@ export function RegionFigures({ regions, day }: { regions: Overview["regions"]; 
         {regions.map((region) => (
           <li key={region.id}>
             <Link
+              prefetch={false}
               href={`/${queryString({ regionId: region.id, day })}`}
               className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-sand"
             >

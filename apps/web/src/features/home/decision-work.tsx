@@ -72,7 +72,7 @@ const Detail = ({ decision: { title, first, shipments, branches, action, href } 
     {first && first.length > 0 && <Lines items={first} />}
     {shipments && <FirstShipments filters={shipments} />}
     {branches && <FirstBranches {...branches} />}
-    <ButtonLink href={href} variant="gold" size="main" className="mt-4 w-full">
+    <ButtonLink prefetch={false} href={href} variant="gold" size="main" className="mt-4 w-full">
       {action}
     </ButtonLink>
   </section>
@@ -104,6 +104,7 @@ function FirstBranches({ show, regionId }: { show: BranchFilter; regionId: strin
       <Lines
         items={board.items.map(({ id, name, managerName }) => [
           <Link
+            prefetch={false}
             key={id}
             href={show === "unclosed" ? `/branch-days?branchId=${id}` : `/branches/${id}`}
             className={textLink}

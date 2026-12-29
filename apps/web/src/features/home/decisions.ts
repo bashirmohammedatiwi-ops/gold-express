@@ -131,9 +131,13 @@ export function usePeopleDecisions(
     // أعداد الاتفاقات على كل نطاق المستخدم، فلا تظهر عند اختيار فرع واحد من فروعه
     ...(prices && agreements ? aboutAgreements(agreements) : []),
     ...(can(me, "users.read")
-      ? aboutTeam(data, branchId, regionId).filter(
-          ({ key }) => key !== "resets" || can(me, "audit.read"),
-        )
+      ? aboutTeam(
+          data,
+          branchId,
+          regionId,
+          can(me, "users.write"),
+          can(me, "branches.read"),
+        ).filter(({ key }) => key !== "resets" || can(me, "audit.read"))
       : []),
   ];
 }
@@ -302,19 +306,21 @@ function aboutTeam(
   { team, withoutManager }: Overview,
   branchId: string | number,
   regionId: string,
+  mayAssign: boolean,
+  mayBrowse: boolean,
 ): Decision[] {
   const items: Decision[] = [];
   if (!team) return items;
   const inBranch = branchId ? `&branchId=${branchId}` : "";
   const { count, first } = withoutManager;
-  if (first) {
+  if (first && (count === 1 || mayBrowse)) {
     items.push({
       key: "manager",
       icon: UserX,
       tone: "warn",
       title: count === 1 ? `${first.name} بلا مدير` : `فروع بلا مدير: ${formatNumber(count)}`,
-      detail: "أضف مديراً حتى يدير موظفيه بنفسه",
-      action: "عيّن مديراً",
+      detail: mayAssign ? "أضف مديراً حتى يدير موظفيه بنفسه" : "أبلغ الإدارة بالحاجة إلى مدير للفرع",
+      action: mayAssign ? "عيّن مديراً" : count === 1 ? "راجع الفريق" : "راجع الفروع",
       ...(count === 1
         ? { href: `/users?branchId=${first.id}` }
         : {

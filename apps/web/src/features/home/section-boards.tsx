@@ -45,6 +45,7 @@ export function SectionBoards({ data, branchId }: { data: Overview; branchId: st
         {boards.map(({ name, icon, href, value, unit, tone, note }) => (
           <li key={name}>
             <Link
+              prefetch={false}
               href={href}
               className="flex h-full items-center gap-3.5 card p-4 hover:border-link max-sm:p-3.5"
             >
@@ -125,7 +126,8 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
         href: `/shipments?status=at_warehouse${branchId && `&atBranchId=${branchId}`}`,
       },
       ...counting(now.atWarehouse, "shipment", "في المخازن"),
-      ...lateness(now.late, "بلا حركة منذ يوم", "لا شحنة متأخرة"),
+      tone: "brand",
+      note: "عرض شحنات المخزن",
     },
     can(me, "couriers.supervise") && {
       ...{ name: "التوزيع", icon: Route, href: `/dispatch${at}` },

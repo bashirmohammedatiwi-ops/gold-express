@@ -40,6 +40,7 @@ export const IdentityBar = ({
   <div className="flex items-center gap-1 border-t border-white/20 py-3 lg:folded:flex-col">
     {account ? (
       <Link
+        prefetch={false}
         href={account.href}
         aria-label={account.label}
         className={clsx(WHO, "rounded-control hover:bg-white/10")}

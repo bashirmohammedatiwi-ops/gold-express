@@ -40,7 +40,7 @@ export function SideMenu({ switcher }: { switcher: ReactNode }) {
   return (
     <aside className="sticky top-0 flex h-dvh w-60 flex-col xl:w-64 bg-side on-blue folded:w-19! max-lg:hidden print:hidden">
       <div className="flex items-center justify-between gap-2 py-2.5 ps-5 pe-3 folded:justify-center folded:px-0">
-        <Link href="/" aria-label="ذهب اكسبرس، الرئيسية" className="folded:hidden">
+        <Link prefetch={false} href="/" aria-label="ذهب اكسبرس، الرئيسية" className="folded:hidden">
           <Brand onBrand className="h-6!" />
         </Link>
         <FoldButton />
@@ -112,6 +112,7 @@ export const SectionLink = ({
   waiting: number;
 }) => (
   <Link
+    prefetch={false}
     href={href}
     title={label}
     aria-current={isOpen ? "page" : undefined}
@@ -169,6 +170,7 @@ const Screens = ({ section, open }: { section: Section; open: Tab | undefined })
 
 const ScreenLink = ({ screen: { href, label }, isOpen }: { screen: Tab; isOpen: boolean }) => (
   <Link
+    prefetch={false}
     href={href}
     aria-current={isOpen ? "page" : undefined}
     className={clsx(

@@ -63,7 +63,7 @@ export function Headline({
               )}
             >
               {figure.href ? (
-                <Link href={figure.href} className="block hover:underline">
+                <Link prefetch={false} href={figure.href} className="block hover:underline">
                   <FigureText {...figure} />
                 </Link>
               ) : (

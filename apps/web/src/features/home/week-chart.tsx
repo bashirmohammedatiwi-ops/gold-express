@@ -104,6 +104,7 @@ export function WeekChart({
           </time>
           {can(me, "shipments.read") && (
             <Link
+              prefetch={false}
               className={textLink}
               href={`/reports/daily${queryString({ from: selected.day, to: selected.day, branchId: place.branchId, regionId: place.regionId })}`}
             >

@@ -50,6 +50,7 @@ export const PhoneTab = ({
   ...link
 }: ComponentProps<typeof Link> & { icon: typeof LayoutGrid; isOpen: boolean }) => (
   <Link
+    prefetch={false}
     {...link}
     aria-current={isOpen ? "page" : undefined}
     className={clsx(

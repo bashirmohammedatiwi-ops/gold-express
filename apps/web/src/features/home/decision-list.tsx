@@ -76,7 +76,11 @@ const DecisionRows = ({ items, withGold = false }: { items: Decision[]; withGold
         title={title}
         detail={detail}
         aside={
-          <ButtonLink href={href} variant={withGold && index === 0 ? "gold" : "secondary"}>
+          <ButtonLink
+            prefetch={false}
+            href={href}
+            variant={withGold && index === 0 ? "gold" : "secondary"}
+          >
             {action}
           </ButtonLink>
         }

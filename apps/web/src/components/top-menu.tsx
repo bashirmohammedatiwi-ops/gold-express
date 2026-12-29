@@ -24,7 +24,7 @@ export function TopMenu({ switcher }: { switcher: ReactNode }) {
   return (
     <div className="on-blue bg-side print:hidden">
       <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2 lg:gap-4 lg:px-6">
-        <Link href="/" aria-label="ذهب اكسبرس، الرئيسية" className="shrink-0">
+        <Link prefetch={false} href="/" aria-label="ذهب اكسبرس، الرئيسية" className="shrink-0">
           <Brand onBrand className="max-sm:h-5! max-xl:h-6!" />
         </Link>
         <div className="min-w-0 flex-1 border-s border-white/15 ps-2 lg:max-w-56 lg:ps-4">
@@ -39,6 +39,7 @@ export function TopMenu({ switcher }: { switcher: ReactNode }) {
         </div>
         {switcher}
         <Link
+          prefetch={false}
           href="/menu"
           aria-label="كل الأقسام"
           className="grid size-11 shrink-0 place-items-center rounded-field bg-white/10 lg:hidden"
@@ -90,6 +91,7 @@ function TopSection({
       )}
     >
       <Link
+        prefetch={false}
         href={href}
         aria-current={pathname === href ? "page" : active ? "location" : undefined}
         onKeyDown={(event) => {
@@ -165,6 +167,7 @@ function SectionMenu({
               {screens.map((tab) => (
                 <DropdownMenu.Item key={tab.href} asChild>
                   <Link
+                    prefetch={false}
                     href={tab.href}
                     aria-current={
                       pathname === tab.href ? "page" : current === tab ? "location" : undefined

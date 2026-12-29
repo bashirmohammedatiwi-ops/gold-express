@@ -31,6 +31,7 @@ export function SectionTabs() {
             return (
               <li key={href}>
                 <Link
+                  prefetch={false}
                   href={href}
                   aria-current={isOpen ? "page" : undefined}
                   className={clsx(

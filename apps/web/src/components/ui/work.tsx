@@ -103,6 +103,7 @@ export function Pick({
       {href ? (
         // ما يُفتح في الصفحة نفسها لا يرفعها إلى أولها
         <Link
+          prefetch={false}
           {...row}
           href={href}
           scroll={!href.startsWith("?")}

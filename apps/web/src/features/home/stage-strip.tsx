@@ -141,5 +141,5 @@ function StageLink({
   children: React.ReactNode;
   className: string;
 }) {
-  return href ? <Link href={href} {...props} /> : <div {...props} />;
+  return href ? <Link prefetch={false} href={href} {...props} /> : <div {...props} />;
 }

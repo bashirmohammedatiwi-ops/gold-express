@@ -26,6 +26,7 @@ export function AccountBar({ horizontal = false }: { horizontal?: boolean }) {
   return (
     <div className={clsx("flex items-center gap-1", !horizontal && "py-2 lg:folded:flex-col")}>
       <Link
+        prefetch={false}
         href="/account"
         aria-label="حسابي"
         title={`${me.fullName}، ${me.roleLabel}، ${place}`}
