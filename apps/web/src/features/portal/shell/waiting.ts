@@ -1,4 +1,4 @@
-import type { OwnHandoverWork } from "@dahab/shared";
+import type { OwnHandoverWork, OwnPickupPlace } from "@dahab/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { LIVE } from "@/lib/work-queries";
@@ -11,14 +11,24 @@ export const handoverWorkQuery = queryOptions({
   ...LIVE,
 });
 
-/** طلبات عنده لم يُطلب لها مندوب بعد، وكشوف تنتظر تأكيده. الشارة تعدّ ما عليه هو */
-export const handoverWaits = ({ places, confirms, packing }: OwnHandoverWork): number =>
-  confirms.length +
-  packing.length +
-  places.reduce((sum, { ready, pickup }) => sum + (pickup ? 0 : ready), 0);
+/** المندوب عدّ من هذا المكان وينتظر كلمته. ما فيه ليس متروكاً، وبعدها يعرف ما بقي */
+export const isCounting = (
+  { confirms }: OwnHandoverWork,
+  { storeName }: Pick<OwnPickupPlace, "storeName">,
+): boolean => confirms.some((row) => row.kind === "pickup" && row.storeName === storeName);
 
-/** العدد الذهبي بجانب كل قسم في القائمة */
+/** أماكن فيها طلبات لم يُطلب لها مندوب بعد. من هنا كان يضيع: يضيف طلباً ويظن أنه أُرسل */
+export const notSentIn = (work: OwnHandoverWork): OwnPickupPlace[] =>
+  work.places.filter((place) => place.ready > 0 && !place.pickup && !isCounting(work, place));
+
+/** العدد الذهبي بجانب كل قسم في القائمة: ما عليه هو، لا ما ينتظر المندوب */
 export function useWaiting(): Partial<Record<string, number>> {
   const work = useQuery({ ...handoverWorkQuery, enabled: useCan("shipments.handover") }).data;
-  return work ? { "/handover": handoverWaits(work) } : {};
+  if (!work) return {};
+  const pickups = work.confirms.filter(({ kind }) => kind === "pickup").length;
+  const ready = notSentIn(work).reduce((sum, place) => sum + place.ready, 0);
+  return {
+    "/handover": pickups + work.packing.length + ready,
+    "/returns": work.confirms.length - pickups,
+  };
 }

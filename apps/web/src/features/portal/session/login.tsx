@@ -7,8 +7,8 @@ import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui";
 import { EntryFrame } from "@/features/session/entry-frame";
-import { api, RequestError } from "@/lib/api";
-import { memberMeQuery } from "../queries";
+import { RequestError } from "@/lib/api";
+import { codeSourceQuery, memberMeQuery } from "../queries";
 import { ByMessage } from "./by-message";
 import { MOTTO } from "./motto";
 import {
@@ -34,11 +34,7 @@ export function MemberLoginScreen() {
   const router = useRouter();
   const client = useQueryClient();
   const me = useQuery(memberMeQuery);
-  const source = useQuery({
-    queryKey: ["code-source"],
-    queryFn: () => api<{ from: CodeSource }>("/merchant-app/auth"),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
+  const source = useQuery(codeSourceQuery);
   const enter = () => client.resetQueries({ queryKey: memberMeQuery.queryKey });
   const flow = useMemberLogin(enter);
   const isIn = me.isSuccess && flow.step !== "linked";

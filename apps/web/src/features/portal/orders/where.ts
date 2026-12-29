@@ -1,0 +1,84 @@
+/** أين الطلب الآن بجملة واحدة، ومنها يعرف التاجر هل بقي عليه شيء */
+import { inOrderWords, type OwnPlace, type OwnShipmentSummary, type OwnStep } from "@dahab/shared";
+import {
+  Bike,
+  Building2,
+  Check,
+  type LucideIcon,
+  PackageOpen,
+  Store,
+  TriangleAlert,
+} from "lucide-react";
+import type { DotTone } from "@/components/ui";
+import { formatDate, namedDay } from "@/lib/format";
+
+/** الأربعة التي يمر بها كل طلب، بترتيبها. وما خرج منها له مكانه تحتها */
+export const PATH = ["yours", "company", "courier", "arrived"] as const satisfies OwnPlace[];
+
+export const PLACE_ICONS: Record<OwnPlace, LucideIcon> = {
+  yours: Store,
+  company: Building2,
+  courier: Bike,
+  arrived: Check,
+  back: PackageOpen,
+  ended: TriangleAlert,
+};
+export const PLACE_TONES: Record<OwnPlace, DotTone> = {
+  yours: "warn",
+  company: "brand",
+  courier: "brand",
+  arrived: "good",
+  back: "return",
+  ended: "none",
+};
+
+type Order = Pick<
+  OwnShipmentSummary,
+  | "place"
+  | "stage"
+  | "title"
+  | "need"
+  | "next"
+  | "isPrinted"
+  | "isHeldBack"
+  | "postponedTo"
+  | "courierName"
+  | "statusChangedAt"
+>;
+
+export function whereIs(order: Order): string {
+  const title = inOrderWords(order.title);
+  // ما ينتظر جوابه يُقال قبل المكان: «رقم الهاتف خطأ»
+  if (order.need) return title;
+  if (order.place === "yours") return atYours(order);
+  if (order.place === "company") {
+    if (order.postponedTo) return `مؤجل إلى ${namedDay(order.postponedTo)}`;
+    if (order.stage === "taken") return "استلمناه منك، وفي طريقه إلى مخزننا";
+    return title === "بين الفروع" ? "في الطريق بين فروعنا" : "في مخزننا، ويخرج مع المندوب";
+  }
+  if (order.place === "courier") {
+    if (order.postponedTo) return `مع المندوب، ومؤجل إلى ${namedDay(order.postponedTo)}`;
+    if (title.startsWith("لم يُسلَّم")) return title;
+    return order.courierName ? `خرج به ${order.courierName} إلى الزبون` : "خرج إلى الزبون";
+  }
+  return `${title}، ${formatDate(order.statusChangedAt)}`;
+}
+
+/** عنده: الفرق بين «لم يُرسل» و«ينتظر المندوب» هو ما ضيّعه في التطبيق القديم */
+function atYours({ next, isPrinted, isHeldBack }: Order): string {
+  if (isHeldBack) return "أبقيته عندك، فلا يأخذه المندوب";
+  if (next?.step === "confirm_count") return "عدّه المندوب، وينتظر تأكيدك";
+  if (!isPrinted) return "لم يُرسل بعد، وملصقه لم يُطبع";
+  if (next?.step === "ask_courier") return "جاهز، ولم تطلب المندوب بعد";
+  return "جاهز، وينتظر المندوب";
+}
+
+/** أين تُعمل خطوته التالية */
+const STEP_AT: Partial<Record<OwnStep, string>> = {
+  confirm_count: "/handover",
+  ask_courier: "/handover",
+  confirm_return: "/handover",
+  collect: "/returns",
+};
+export const nextHref = ({ next, number }: Pick<OwnShipmentSummary, "next" | "number">): string =>
+  (next && STEP_AT[next.step]) ?? `/orders/${number}`;

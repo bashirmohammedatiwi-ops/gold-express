@@ -1,0 +1,67 @@
+"use client";
+
+import { JOBS } from "@dahab/shared";
+import { CircleUserRound, FileSpreadsheet, LogOut } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { IconTile, Panel, Row, Rows } from "@/components/ui";
+import { SignOutButton } from "@/features/session/sign-out-button";
+import { formatNumber } from "@/lib/format";
+import { useMember } from "../queries";
+import { LOGOUT } from "./member-bar";
+import { mayAddOrders, sectionsFor } from "./nav";
+import { PortalPage } from "./page";
+import { useWaiting } from "./waiting";
+
+/** كل الأقسام للهاتف: ما لا يتسع له الشريط السفلي، والحساب والخروج */
+export function MorePage() {
+  const me = useMember();
+  const waiting = useWaiting();
+  return (
+    <PortalPage narrow title="المزيد">
+      <Panel>
+        <Rows>
+          {sectionsFor(me).map(({ href, label, icon }) => (
+            <Row
+              key={href}
+              href={href}
+              mark={<IconTile icon={icon} tone="brand" />}
+              title={label}
+              aside={
+                waiting[href] ? (
+                  <span className="rounded-pill bg-gold px-2 text-sm font-bold text-on-gold tabular-nums">
+                    <span className="sr-only">ينتظرك </span>
+                    {formatNumber(waiting[href])}
+                  </span>
+                ) : undefined
+              }
+            />
+          ))}
+          {mayAddOrders(me) && (
+            <Row
+              href="/uploads"
+              mark={<IconTile icon={FileSpreadsheet} tone="brand" />}
+              title="طلبات من Excel"
+            />
+          )}
+        </Rows>
+      </Panel>
+      <Panel>
+        <Rows>
+          <Row
+            href="/account"
+            mark={<IconTile icon={CircleUserRound} tone="brand" />}
+            title="حسابي"
+            detail={`${me.fullName}، ${JOBS[me.job].label}`}
+          />
+        </Rows>
+      </Panel>
+      <div className="flex items-center justify-between">
+        <SignOutButton path={LOGOUT}>
+          <LogOut aria-hidden className="size-5" />
+          خروج
+        </SignOutButton>
+        <ThemeToggle className="grid size-11 place-items-center rounded-control text-link hover:bg-brand-tint" />
+      </div>
+    </PortalPage>
+  );
+}

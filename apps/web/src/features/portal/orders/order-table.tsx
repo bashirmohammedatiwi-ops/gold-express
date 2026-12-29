@@ -1,0 +1,76 @@
+"use client";
+
+import { GOVERNORATES, OWN_PLACES, type OwnShipmentSummary } from "@dahab/shared";
+import Link from "next/link";
+import { Dot, Table, textLink } from "@/components/ui";
+import { formatMoney } from "@/lib/format";
+import { nextHref, PLACE_TONES, whereIs } from "./where";
+
+/** كل طلب بجملة تقول أين هو، وبجانبها ما على التاجر أن يفعله. بلا شيء عليه تبقى خانته فارغة */
+export function OrderTable({
+  orders,
+  selected,
+  onSelect,
+}: {
+  orders: readonly OwnShipmentSummary[];
+  /** بدونه لا تحديد */
+  selected?: ReadonlySet<string> | undefined;
+  onSelect?: (numbers: string[], on: boolean) => void;
+}) {
+  const head = ["الزبون", "أين هو", "إلى", "المبلغ", "عليك الآن"];
+  return (
+    <Table head={selected ? ["", ...head] : head}>
+      {orders.map((order) => (
+        <tr key={order.number}>
+          {selected && (
+            <td className="w-12">
+              <label className="-m-2.5 grid size-11 place-items-center">
+                <input
+                  type="checkbox"
+                  aria-label={`حدد طلب ${order.recipientName ?? order.number}`}
+                  checked={selected.has(order.number)}
+                  onChange={(event) => onSelect?.([order.number], event.target.checked)}
+                  className="size-5 accent-brand"
+                />
+              </label>
+            </td>
+          )}
+          <td className="max-md:flex-1">
+            <Link href={`/orders/${order.number}`} className={textLink}>
+              {order.recipientName ?? order.recipientPhone}
+            </Link>
+            <span className="block text-xs text-muted">
+              <bdi>{order.recipientPhone}</bdi>
+              {order.storeName && ` · ${order.storeName}`}
+            </span>
+          </td>
+          <td className="max-md:basis-full">
+            <span className="flex items-start gap-2">
+              <span className="pt-2">
+                <Dot tone={order.need ? "bad" : PLACE_TONES[order.place]} />
+              </span>
+              <span>
+                <b className="block font-semibold">{OWN_PLACES[order.place]}</b>
+                <span className="block text-xs text-muted">{whereIs(order)}</span>
+              </span>
+            </span>
+          </td>
+          <td>
+            {GOVERNORATES[order.governorate]}
+            {order.areaName && `، ${order.areaName}`}
+          </td>
+          <td data-beside className="font-semibold whitespace-nowrap tabular-nums">
+            {order.codAmount === 0 ? "مدفوع" : formatMoney(order.codAmount)}
+          </td>
+          <td className="empty:hidden md:empty:table-cell">
+            {order.next && (
+              <Link href={nextHref(order)} className={textLink}>
+                {order.next.text}
+              </Link>
+            )}
+          </td>
+        </tr>
+      ))}
+    </Table>
+  );
+}

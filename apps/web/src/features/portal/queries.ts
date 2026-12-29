@@ -1,4 +1,4 @@
-import type { MemberMe, MemberPower } from "@dahab/shared";
+import type { CodeSource, MemberMe, MemberPower } from "@dahab/shared";
 import { memberCan } from "@dahab/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -7,6 +7,13 @@ import { RARELY } from "@/lib/queries";
 export const memberMeQuery = queryOptions({
   queryKey: ["merchant-me"],
   queryFn: () => api<MemberMe>("/merchant-app/me"),
+  staleTime: RARELY,
+});
+
+/** من أين يأتي الرمز: رسالة إلى الهاتف، أو تطبيق المصادقة قبل أن تعمل الرسائل */
+export const codeSourceQuery = queryOptions({
+  queryKey: ["merchant-code-source"],
+  queryFn: () => api<{ from: CodeSource }>("/merchant-app/auth"),
   staleTime: RARELY,
 });
 
