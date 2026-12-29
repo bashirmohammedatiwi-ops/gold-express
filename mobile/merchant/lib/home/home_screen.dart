@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../business/tools.dart';
 import '../handovers/handover_data.dart';
 import '../handovers/tasks.dart';
 import '../handovers/work_screen.dart';
 import '../money/money_data.dart';
+import '../money/wallet_privacy.dart';
 import '../money/withdrawal.dart';
 import '../notices/notice_bell.dart';
 import '../session/activation.dart';
@@ -68,8 +70,25 @@ class HomeScreen extends ConsumerWidget {
           ),
         if (needs.firstOrNull?.isUrgent == true)
           ..._first(context, needs, hasMore: orders.value?.nextCursor != null),
-        _Shortcuts(now),
-        const SectionTitle('أين شحناتك الآن'),
+        const QuickTools(),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            const SectionTitle('أين شحناتك الآن'),
+            if (MerchantTool.report.available(now))
+              TextButton.icon(
+                icon: const Icon(LucideIcons.chartNoAxesCombined, size: 19),
+                style: TextButton.styleFrom(
+                  foregroundColor: context.palette.link,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                label: const Text('التقارير', style: Texts.body),
+                onPressed: () => MerchantTool.report.open(context, now),
+              ),
+          ],
+        ),
         const WhereNow(),
         if (needs.isNotEmpty && !needs.first.isUrgent)
           ..._first(context, needs, hasMore: orders.value?.nextCursor != null)
@@ -180,22 +199,15 @@ class _Overview extends ConsumerWidget {
   }
 }
 
-class _Wallet extends StatefulWidget {
+class _Wallet extends ConsumerWidget {
   const _Wallet(this.money, {super.key, required this.canWithdraw});
   final OwnMoney money;
   final bool canWithdraw;
 
   @override
-  State<_Wallet> createState() => _WalletState();
-}
-
-class _WalletState extends State<_Wallet> {
-  bool _hidden = false;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
-    final money = widget.money;
+    final hidden = ref.watch(walletHiddenProvider);
     final balance = Semantics(
       button: true,
       child: InkWell(
@@ -209,8 +221,8 @@ class _WalletState extends State<_Wallet> {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                _hidden ? '••••••' : '${formatNumber(money.available)} د.ع',
-                semanticsLabel: _hidden ? 'الرصيد مخفي' : null,
+                hidden ? '••••••' : '${formatNumber(money.available)} د.ع',
+                semanticsLabel: hidden ? 'الرصيد مخفي' : null,
                 style: Texts.title.copyWith(color: palette.ink, fontSize: 22),
               ),
             ),
@@ -242,86 +254,21 @@ class _WalletState extends State<_Wallet> {
               children: [
                 Expanded(child: balance),
                 IconButton(
-                  tooltip: _hidden ? 'أظهر الرصيد' : 'أخفِ الرصيد',
-                  onPressed: () => setState(() => _hidden = !_hidden),
+                  tooltip: hidden ? 'أظهر الرصيد' : 'أخفِ الرصيد',
+                  onPressed: () => ref.read(walletHiddenProvider.notifier).toggle(),
                   icon: Icon(
-                    _hidden ? LucideIcons.eyeOff : LucideIcons.eye,
+                    hidden ? LucideIcons.eye : LucideIcons.eyeOff,
                     color: palette.muted,
                     size: 21,
                   ),
                 ),
-                if (widget.canWithdraw && !wideText) action,
+                if (canWithdraw && !hidden && !wideText) action,
               ],
             ),
-            if (widget.canWithdraw && wideText) action,
+            if (canWithdraw && !hidden && wideText) action,
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Shortcuts extends StatelessWidget {
-  const _Shortcuts(this.now);
-  final MemberNow now;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final actions = [
-      if (now.can(MemberPower.shipmentsCreate) && now.isMerchantActive)
-        (LucideIcons.packagePlus, 'إنشاء شحنة', '/new'),
-      if (now.can(MemberPower.shipmentsRead)) (LucideIcons.scanBarcode, 'امسح شحنة', '/scan'),
-      if (now.can(MemberPower.shipmentsHandover))
-        (LucideIcons.history, 'سجل التسليم', '/handovers'),
-    ];
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (icon, name, path) in actions)
-          Expanded(
-            child: Tooltip(
-              message: name,
-              excludeFromSemantics: true,
-              child: Semantics(
-                button: true,
-                child: InkWell(
-                  borderRadius: Shape.control,
-                  onTap: () {
-                    if (path == '/new') {
-                      context.go(path);
-                    } else {
-                      context.push(path);
-                    }
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Column(
-                      spacing: 7,
-                      children: [
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: palette.wash,
-                            borderRadius: Shape.control,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Icon(icon, size: 23, color: palette.link),
-                          ),
-                        ),
-                        Text(
-                          name,
-                          textAlign: TextAlign.center,
-                          style: Texts.small.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

@@ -10,6 +10,7 @@ import '../changes/change_note.dart';
 import '../changes/what_changes_screen.dart';
 import '../handovers/print_labels.dart';
 import '../session/me.dart';
+import 'order_copy.dart';
 import 'order_facts.dart';
 import 'order_row.dart';
 import 'shipment_data.dart';
@@ -58,7 +59,6 @@ class OrderScreen extends ConsumerWidget {
               if (shipment.amount.ask case final ask?) AmountAskCard(ask, isFirst: true),
               _State(shipment),
               for (final change in shipment.changes) ChangeNote(shipment, change),
-              OrderFacts(shipment),
               AppButton(
                 shipment.photos.isEmpty && !shipment.mayPhoto
                     ? 'الحركات ورقم الشحنة'
@@ -67,6 +67,7 @@ class OrderScreen extends ConsumerWidget {
                 kind: ButtonKind.plain,
                 onPressed: () => context.push('/orders/$number/moves'),
               ),
+              OrderFacts(shipment),
             ],
           ),
         ),
@@ -112,7 +113,10 @@ class OrderScreen extends ConsumerWidget {
       [] => const [],
       [final only] => [only],
       // خط كبير يقطع الكلمات في نصف العرض
-      _ when MediaQuery.textScalerOf(context).scale(1) > 1.3 => buttons,
+      _
+          when MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+              MediaQuery.sizeOf(context).width < 350 =>
+        buttons,
       _ => [
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -134,7 +138,8 @@ class _State extends StatelessWidget {
     final OwnShipment(:stage, :codAmount, :fee, :net, :amount) = shipment;
     final muted = Texts.small.copyWith(color: context.palette.muted);
     // ما لم يعد يمشي إلى الزبون لا نعد صاحبه بمال منه
-    final getsMoney = stage != null && net != null && net > 0;
+    final hasStage = stage != null && stage != OwnStage.unknown;
+    final getsMoney = hasStage && net != null && net > 0;
     return Ticket(
       stub: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -169,12 +174,83 @@ class _State extends StatelessWidget {
         ],
       ),
       children: [
-        Text(
-          stateText(shipment),
-          style: Texts.strong.copyWith(color: shipment.tone.textColor(context.palette)),
+        _ShipmentNumber(shipment.number),
+        const SizedBox(height: 12),
+        _StatusBanner(shipment),
+        if (hasStage) ...[
+          const SizedBox(height: 12),
+          if (MediaQuery.textScalerOf(context).scale(1) > 1.3)
+            Text(stage.label, style: Texts.strong),
+          StageLine(stage, showsNames: true),
+        ],
+      ],
+    );
+  }
+}
+
+class _StatusBanner extends StatelessWidget {
+  const _StatusBanner(this.shipment);
+  final OwnShipment shipment;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final fill = switch (shipment.tone) {
+      OwnTone.good => palette.goodWash,
+      OwnTone.bad => palette.badWash,
+      OwnTone.returning => palette.backWash,
+      OwnTone.moving || OwnTone.waiting => palette.goldWash,
+      OwnTone.plain || OwnTone.unknown => palette.wash,
+    };
+    final color = shipment.tone.textColor(palette);
+    return DecoratedBox(
+      decoration: BoxDecoration(color: fill, borderRadius: Shape.control),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          spacing: 10,
+          children: [
+            Diamond(side: 10, color: color),
+            Expanded(
+              child: Text(stateText(shipment), style: Texts.strong.copyWith(color: color)),
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
-        StageLine(stage, showsNames: true),
+      ),
+    );
+  }
+}
+
+class _ShipmentNumber extends StatelessWidget {
+  const _ShipmentNumber(this.number);
+  final String number;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text('رقم الشحنة', style: Texts.small.copyWith(color: context.palette.muted));
+    final code = Text(number, textDirection: TextDirection.ltr, style: Texts.title);
+    final copy = OrderCopy('رقم الشحنة', number);
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: label),
+              copy,
+            ],
+          ),
+          code,
+        ],
+      );
+    }
+    return Row(
+      spacing: 8,
+      children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [label, code]),
+        ),
+        copy,
       ],
     );
   }

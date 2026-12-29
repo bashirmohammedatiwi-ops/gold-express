@@ -49,7 +49,7 @@ class _UploadsScreenState extends ConsumerState<UploadsScreen> with Submitting {
     return AppScreen(
       title: 'شحنات من Excel',
       subtitle: 'ارفع ملفك كما هو',
-      onBack: () => context.go('/new'),
+      onBack: () => context.canPop() ? context.pop() : context.go('/new'),
       onRefresh: () => ref.refresh(uploadsProvider.future),
       footer: [
         if (asksStore && _storeId == null) const Missing('اختر المتجر'),

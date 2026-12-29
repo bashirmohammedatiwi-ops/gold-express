@@ -118,7 +118,13 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     _go(_Step.reading);
   }
 
+  /// لا ننقل تفاصيل المتجر أو المحافظة إلى موظف تغيّر نطاقه.
+  Iterable<OwnShipment> get _recent =>
+      _saved.where((item) => item.storeId == _form.storeId && canShowEntry(widget.now, item));
+
   Future<void> _save() async {
+    // قد تصل ضغطة أخرى من زر النموذج السابق قبل أن تُرسم لمحة الحفظ.
+    if (isBusy || _step != _Step.amount) return;
     final kept = ref.read(keptShipmentsProvider.notifier);
     final shipment = {'requestId': _requestId, ..._form.toJson(creating: true)};
     OwnShipment? saved;
@@ -254,6 +260,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     ),
     _Step.address => AddressStep(
       _form,
+      recent: _recent,
       errorOf: errorOf,
       failure: failureNotice,
       onChanged: _redraw,
@@ -272,7 +279,13 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
       onSave: _save,
       onBack: _back!,
     ),
-    _Step.details => DetailsStep(_form, errorOf: errorOf, onChanged: _redraw, onBack: _back!),
+    _Step.details => DetailsStep(
+      _form,
+      previous: _recent.firstOrNull,
+      errorOf: errorOf,
+      onChanged: _redraw,
+      onBack: _back!,
+    ),
     _Step.saved => SavedStep(
       _justSaved,
       count: _saved.length,

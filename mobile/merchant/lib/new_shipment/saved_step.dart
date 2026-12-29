@@ -1,7 +1,11 @@
 import 'dart:async';
 
 import 'package:dahab_kit/dahab_kit.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../shipments/order_row.dart';
 
 import 'step_frame.dart';
 
@@ -24,7 +28,15 @@ class SavedStep extends StatefulWidget {
 
 class _SavedStepState extends State<SavedStep> {
   static const _glance = Duration(milliseconds: 1200);
-  late final Timer _moving = Timer(_glance, widget.onNext);
+  late final Timer _moving = Timer(_glance, () => _leave(widget.onNext));
+  bool _leaving = false;
+
+  void _leave(VoidCallback action) {
+    if (_leaving) return;
+    _leaving = true;
+    _moving.cancel();
+    action();
+  }
 
   @override
   void initState() {
@@ -44,7 +56,7 @@ class _SavedStepState extends State<SavedStep> {
     final muted = Texts.small.copyWith(color: context.palette.muted);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: widget.onNext,
+      onTap: () => _leave(widget.onNext),
       child: StepFrame(
         at: 2,
         footer: [
@@ -57,7 +69,7 @@ class _SavedStepState extends State<SavedStep> {
             AppButton(
               'أنهيت (${widget.count})، اطبعها واطلب المندوب',
               kind: ButtonKind.plain,
-              onPressed: onDone,
+              onPressed: () => _leave(onDone),
             ),
         ],
         children: [
@@ -102,4 +114,51 @@ class _SavedStepState extends State<SavedStep> {
       ),
     );
   }
+}
+
+/// يبقى الرقم متاحًا بعد انقضاء لمحة الحفظ ولا ينسخ بيانات الزبون معه.
+class SavedItem extends StatelessWidget {
+  const SavedItem(this.shipment, {super.key});
+  final OwnShipment shipment;
+
+  Future<void> _copy(BuildContext context) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: shipment.number));
+      if (context.mounted) showToast(context, 'نُسخ رقم الشحنة');
+    } on PlatformException {
+      if (context.mounted) showToast(context, 'تعذّر النسخ. حدّد الرقم وانسخه يدويًا');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LineRow(
+          title: shipment.recipientName ?? 'شحنة',
+          note: placeText(shipment.governorate, shipment.areaName),
+          label: shipment.codAmount == 0 ? 'مدفوعة' : formatNumber(shipment.codAmount),
+          onTap: () => context.push('/orders/${shipment.number}'),
+        ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            SelectableText(shipment.number, textDirection: TextDirection.ltr, style: Texts.strong),
+            AppButton(
+              'انسخ الرقم',
+              icon: LucideIcons.copy,
+              isSmall: true,
+              kind: ButtonKind.plain,
+              onPressed: () => _copy(context),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 }

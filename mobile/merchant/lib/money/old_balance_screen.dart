@@ -9,6 +9,7 @@ import 'money_data.dart';
 import 'objection_sheet.dart';
 import 'old_balance_data.dart';
 import 'old_request_card.dart';
+import 'wallet_privacy.dart';
 
 /// كشفه من النظام القديم: يوافق عليه، أو يضغط السطر الخطأ ويكتب الصحيح
 class OldBalanceScreen extends ConsumerStatefulWidget {
@@ -72,6 +73,7 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(walletHiddenProvider)) return HiddenWallet(onBack: () => context.go('/money'));
     final found = ref.watch(oldBalanceProvider);
     final statement = found.value?.statement;
     return AppScreen(
@@ -82,6 +84,7 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
       below: statement == null ? null : _Balance(statement),
       onBack: () => context.go('/money'),
       actions: [
+        const WalletVisibility(),
         if (ref.watch(nowProvider).can(MemberPower.exportsDownload))
           DownloadAction('my-money', filters: {'kind': DueKind.opening.code}),
       ],

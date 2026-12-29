@@ -6,6 +6,11 @@ import 'package:go_router/go_router.dart';
 import 'account/account_screen.dart';
 import 'account/new_phone_screen.dart';
 import 'amounts/rules_screen.dart';
+import 'business/business_list.dart';
+import 'business/customers.dart';
+import 'business/prices.dart';
+import 'business/report.dart';
+import 'business/returns.dart';
 import 'changes/change_screen.dart';
 import 'changes/what_changes_screen.dart';
 import 'handovers/batch_screen.dart';
@@ -81,6 +86,19 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               ),
             ],
+          ),
+          GoRoute(path: '/business/returns', builder: (context, state) => const ReturnsScreen()),
+          GoRoute(path: '/business/prices', builder: (context, state) => const PricesScreen()),
+          GoRoute(path: '/business/report', builder: (context, state) => const ReportScreen()),
+          GoRoute(
+            path: '/business/customers',
+            builder: (context, state) => const CustomersScreen(),
+          ),
+          GoRoute(
+            path: '/business/list',
+            builder: (context, state) => BusinessListScreen(
+              state.extra is BusinessList ? state.extra as BusinessList : null,
+            ),
           ),
           GoRoute(path: '/notices', builder: (context, state) => const NoticesScreen()),
           GoRoute(path: '/scan', builder: (context, state) => const FindScreen()),

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../session/me.dart';
 import 'order_filters.dart';
 import 'order_row.dart';
+import 'order_sections.dart';
 import 'shipment_data.dart';
 
 /// شحناتي بأقسامها
@@ -33,49 +34,16 @@ class OrdersScreen extends ConsumerWidget {
         emptyText: scope == allOrders ? 'لا شحنات هنا الآن' : 'لا شحنات في هذا القسم بهذه التصفية',
       ),
       children: [
-        ChoiceChips(
-          options: _views(
-            scope.province == null && scope.storeId == null
-                ? ref.watch(countsProvider).value
-                : null,
-          ),
-          revealSelection: true,
-          chosen: view,
-          onChoose: (next) => ref.read(ordersViewProvider.notifier).choose(next, keepFilters: true),
+        OrderSections(
+          section: (view: view, slice: slice),
+          counts: scope.province == null && scope.storeId == null
+              ? ref.watch(countsProvider).value
+              : null,
         ),
-        if (view == OwnView.delivered || view == OwnView.running)
-          ChoiceChips<OrderSlice?>(
-            options: [
-              (null, view == OwnView.delivered ? 'كل المسلّمة' : 'كل الجارية'),
-              for (final option in OrderSlice.values)
-                if (option.view == view) (option, option.label),
-            ],
-            revealSelection: true,
-            chosen: slice,
-            onChoose: (value) =>
-                ref.read(ordersViewProvider.notifier).choose(view, keepFilters: true, slice: value),
-          ),
         OrderFilters(scope),
       ],
     );
   }
-
-  List<(OwnView, String)> _views(OwnShipmentCounts? counts) => [
-    for (final view in OwnView.values)
-      if (view != OwnView.unknown)
-        (
-          view,
-          [
-            view.label,
-            ?switch (view) {
-              OwnView.needs => counts?.needs,
-              OwnView.running => counts?.running,
-              OwnView.returning => counts?.returning,
-              _ => null,
-            },
-          ].join(' '),
-        ),
-  ];
 }
 
 const searchPath = '/orders/search';

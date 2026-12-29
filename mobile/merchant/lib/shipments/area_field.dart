@@ -15,7 +15,7 @@ class AreaField extends StatelessWidget {
 
   Future<void> _choose(BuildContext context) async {
     final chosen = await showSheet<OwnArea>(context, title: 'المنطقة', child: const _AreaSearch());
-    if (chosen != null) onChosen(chosen);
+    if (chosen != null && context.mounted) onChosen(chosen);
   }
 
   @override
@@ -68,7 +68,22 @@ class _AreaSearch extends ConsumerStatefulWidget {
 class _AreaSearchState extends ConsumerState<_AreaSearch> {
   /// يكفي للاختيار، والباقي يظهر بحرف آخر
   static const _most = 30;
-  String _typed = '';
+  List<String> _terms = const [];
+  List<OwnArea>? _source;
+  final _labels = <int, String>{};
+
+  /// «البصرة حي الحسين» و«الحسين البصرة» يبحثان في الحقلين معاً.
+  Iterable<OwnArea> _results(List<OwnArea> areas) {
+    if (_terms.isEmpty) return areas;
+    if (!identical(areas, _source)) {
+      _labels.clear();
+      _source = areas;
+    }
+    return areas.where((area) {
+      final label = _labels.putIfAbsent(area.id, () => foldArabic(areaText(area)));
+      return _terms.every((term) => label.contains(term));
+    });
+  }
 
   @override
   Widget build(BuildContext context) => Column(
@@ -78,13 +93,17 @@ class _AreaSearchState extends ConsumerState<_AreaSearch> {
       SearchBox(
         hint: 'اسم المنطقة أو المحافظة',
         autofocus: true,
-        onSearch: (text) => setState(() => _typed = foldArabic(text)),
+        onSearch: (text) => setState(() {
+          _terms = foldArabic(
+            text,
+          ).split(RegExp(r'[،,\s]+')).where((word) => word.isNotEmpty).toList();
+        }),
       ),
       Loaded(
         ref.watch(areasProvider),
         onRetry: () => ref.invalidate(areasProvider),
         builder: (areas) {
-          final found = areas.where((area) => foldArabic(areaText(area)).contains(_typed));
+          final found = _results(areas).take(_most + 1).toList();
           return found.isEmpty
               ? const Notice('ليست في قائمتنا. جرب جزءاً من اسمها، أو اختر أقرب منطقة إليها.')
               : Column(
@@ -94,6 +113,11 @@ class _AreaSearchState extends ConsumerState<_AreaSearch> {
                         title: area.name,
                         note: area.governorate.label,
                         onTap: () => Navigator.pop(context, area),
+                      ),
+                    if (found.length > _most)
+                      const Text(
+                        'اكتب جزءًا من اسم المحافظة أو المنطقة لتضييق البحث.',
+                        style: Texts.small,
                       ),
                   ],
                 );

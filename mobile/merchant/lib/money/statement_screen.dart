@@ -7,6 +7,8 @@ import '../help/writing.dart';
 import '../session/me.dart';
 import 'due_rows.dart';
 import 'money_data.dart';
+import 'statement_row.dart';
+import 'wallet_privacy.dart';
 
 /// كشف واحد: كيف صار الصافي، ثم شحناته
 class StatementScreen extends ConsumerWidget {
@@ -15,6 +17,9 @@ class StatementScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(walletHiddenProvider)) {
+      return HiddenWallet(onBack: () => context.canPop() ? context.pop() : context.go('/money'));
+    }
     final statement = statementProvider(id);
     final DueFilter lines = (payoutId: id, place: null, kind: null);
     final found = ref.watch(statement);
@@ -22,9 +27,10 @@ class StatementScreen extends ConsumerWidget {
       title: 'كشف $id',
       subtitle: found.value == null
           ? null
-          : '${found.value!.status.label}، ${formatMoment(found.value!.paidAt ?? found.value!.at)}',
+          : '${found.value!.stateLabel}، ${formatMoment(found.value!.paidAt ?? found.value!.at)}',
       onBack: () => context.canPop() ? context.pop() : context.go('/money'),
       actions: [
+        const WalletVisibility(),
         if (ref.watch(nowProvider).can(MemberPower.exportsDownload))
           DownloadAction('my-payout', filters: {'id': id}),
       ],
@@ -66,7 +72,23 @@ class _Sums extends StatelessWidget {
         AmountLine('من الزبائن', cash),
         AmountLine('الأجرة', -fee),
         if (other != 0) AmountLine('غيرها', other),
-        AmountLine('الصافي', amount, isMain: true),
+        Divider(color: context.palette.line),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 10,
+          children: [
+            const Text('الصافي', style: Texts.strong),
+            Text(
+              formatNumber(amount),
+              textDirection: TextDirection.ltr,
+              style: Texts.figure.copyWith(
+                fontSize: 26,
+                color: payout.amountColor(context.palette),
+              ),
+            ),
+          ],
+        ),
         if (reason != null) Notice(reason, tone: Tone.bad),
         Text(
           [
