@@ -154,4 +154,5 @@ export * from "./tickets.ts";
 export * from "./tracking.ts";
 export * from "./work-days.ts";
 export * from "./work-rules.ts";
+export * from "./work-stages.ts";
 export * from "./written-place.ts";

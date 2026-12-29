@@ -18,6 +18,7 @@ import type { EntrySource } from "./shipment.ts";
 import type { FilterValues } from "./shipment-conditions.ts";
 import type { Outcome } from "./shipment-outcomes.ts";
 import { addDays } from "./work-days.ts";
+import type { WorkStage } from "./work-stages.ts";
 
 interface Days {
   from: string;
@@ -106,6 +107,15 @@ export const stuckList = (
   ...(key && by === "stage" && { status: key }),
   ...(key && by === "merchant" && { merchantId: key }),
   ...(key !== undefined && by === "courier" && { courierId: key ?? NO_ONE }),
+});
+
+/** مرحلة، أو كل ما لم ينته، حيث هي الآن */
+export const mapList = (
+  { regionId, branchId }: PlaceText,
+  { stage, isLate }: { stage?: WorkStage; isLate?: boolean },
+): FilterValues => ({
+  ...written({ regionId: branchId ? "" : regionId, atBranchId: branchId, stage }),
+  ...(isLate ? { late: "true" } : !stage && { open: "true" }),
 });
 
 /** ما أرسله التاجر في آخر شهر قبل أن يتوقف */

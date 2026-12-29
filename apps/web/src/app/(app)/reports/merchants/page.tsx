@@ -8,7 +8,7 @@ import {
   type Silence,
   USUAL_ORDERS,
 } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { LabelOptions } from "@/components/choices";
 import { FilterSelect, ListState, Panel, PanelTitle, textLink } from "@/components/ui";
@@ -43,7 +43,7 @@ const COLUMNS: ReportColumn<MerchantsRow>[] = [
 export default function MerchantsReportPage() {
   const { filters, set } = useReport("silence", "page");
   const silence = (filters.silence || "soon") as Silence;
-  const query = useQuery({ ...merchantsReportQuery(filters), placeholderData: keepPreviousData });
+  const query = useQuery(merchantsReportQuery(filters));
   const { data } = query;
   const ask = (change: Parameters<typeof set>[0]) => set({ page: "", ...change });
   return (

@@ -3,6 +3,7 @@ import type {
   CallsReport,
   CouriersReport,
   EnteredReport,
+  MapReport,
   MerchantsReport,
   OutcomesReport,
   PickupsReport,
@@ -11,14 +12,32 @@ import type {
   StagesReport,
   StuckReport,
 } from "@dahab/shared";
-import { queryOptions } from "@tanstack/react-query";
 import { api, queryString } from "./api";
+import { LIVE } from "./work-queries";
 
-const reportQuery = <Report extends object>(name: string, filters: Record<string, string>) =>
-  queryOptions({
-    queryKey: ["reports", name, filters],
-    queryFn: () => api<Report>(`/reports/${name}${queryString(filters)}`),
-  });
+/** ما يغيّر معنى صفوف الجدول لا عددها وحده */
+const ROWS_OF = ["by", "courierId", "merchantId", "enteredBy"];
+/**
+ * يبقى الرقم القديم حتى يصل الجديد، إلا إذا صارت الصفوف شيئاً آخر:
+ * أسماء المندوبين تحت عنوان «اليوم» خطأ، وقراءتها أياماً توقف الشاشة.
+ */
+const reportQuery = <Report extends object>(name: string, filters: Record<string, string>) => ({
+  queryKey: ["reports", name, filters] as const,
+  queryFn: () => api<Report>(`/reports/${name}${queryString(filters)}`),
+  placeholderData: (
+    shown: Report | undefined,
+    last: { queryKey: readonly [string, string, Record<string, string>] } | undefined,
+  ) => {
+    const before = last?.queryKey[2];
+    const isSame = before && ROWS_OF.every((key) => (before[key] || "") === (filters[key] || ""));
+    return isSame ? shown : undefined;
+  },
+});
+/** وحده بين التقارير يتحدث وحده: يُترك مفتوحاً على شاشة */
+export const mapReportQuery = (filters: Record<string, string>) => ({
+  ...reportQuery<MapReport>("map", filters),
+  ...LIVE,
+});
 export const stagesReportQuery = (filters: Record<string, string>) =>
   reportQuery<StagesReport>("stages", filters);
 export const outcomesReportQuery = (filters: Record<string, string>) =>

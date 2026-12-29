@@ -25,7 +25,7 @@ export function Table({
   children: ReactNode;
 }) {
   return (
-    <div className="relative overflow-x-auto first:rounded-t-panel">
+    <div className="relative overflow-x-auto first:rounded-t-panel last:rounded-b-panel">
       <table
         className="table-or-cards w-full"
         style={columnNames(head)}

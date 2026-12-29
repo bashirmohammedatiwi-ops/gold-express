@@ -28,6 +28,7 @@ import {
   TicketPercent,
   ToggleRight,
   UserRoundCheck,
+  Waypoints,
 } from "lucide-react";
 
 /** شاشات القسم الواحد. file اسم ملف التنزيل حيث تضعه شاشة القسم لا الشاشة نفسها */
@@ -186,6 +187,7 @@ export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants/approvals", label: "تجار ينتظرون اتصالنا", needsAny: ["merchants.write"] },
 ];
 const REPORT_ICONS: Record<ReportName, LucideIcon> = {
+  map: Waypoints,
   stages: Table2,
   stuck: Hourglass,
   outcomes: PackageCheck,

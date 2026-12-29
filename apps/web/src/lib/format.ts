@@ -75,6 +75,7 @@ const formatUnit = (value: number, unit: "minute" | "hour" | "day"): string =>
 
 /** مدة تُقرأ ولا تُحسب: دقائق حتى ساعتين، ثم «3.5 ساعة»، ثم أيام */
 export function formatSpan(minutes: number): string {
+  if (minutes < 1) return "أقل من دقيقة";
   if (minutes < 120) return formatUnit(Math.round(minutes), "minute");
   if (minutes < 48 * 60) return formatUnit(Math.round(minutes / 30) / 2, "hour");
   return formatUnit(Math.round(minutes / 720) / 2, "day");

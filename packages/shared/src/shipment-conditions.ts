@@ -7,6 +7,7 @@ import { GOVERNORATES } from "./governorates.ts";
 import { ENTRY_SOURCE_LABELS, FAILURE_REASONS, STATUS_LABELS } from "./shipment.ts";
 import { MONEY_FILTERS } from "./shipment-money.ts";
 import { OUTCOMES } from "./shipment-outcomes.ts";
+import { WORK_STAGES, type WorkStage } from "./work-stages.ts";
 
 export type ShipmentFilter = keyof ShipmentFilters;
 /** الفلتر رقم شيء له اسم، ومن يعرض الجملة يعرف اسمه */
@@ -136,6 +137,11 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
   closingId: numbered("استلام نقد المندوب رقم", (number) => `في استلام نقد المندوب ${number}`),
   tripId: numbered("الرحلة رقم", (number) => `حُمّلت في الرحلة ${number}`),
   outcome: { label: "ما صارت إليه", text: from(OUTCOMES), say: same },
+  stage: {
+    label: "المرحلة",
+    text: (value) => WORK_STAGES[value as WorkStage]?.label ?? value,
+    say: same,
+  },
   endedFrom: day("سُلّمت أو رجعت من", (text) => `سُلّمت أو رجعت من ${text}`),
   endedTo: day("سُلّمت أو رجعت إلى", (text) => `سُلّمت أو رجعت حتى ${text}`),
   storeId: {

@@ -11,7 +11,7 @@ import {
   courierList,
   dayOfText,
 } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { LabelOptions } from "@/components/choices";
 import { FilterSelect, ListState, Panel, textLink } from "@/components/ui";
@@ -38,7 +38,7 @@ type Row = CouriersReport["total"] & Partial<CouriersRow>;
 export default function CouriersReportPage() {
   const { filters, set, place, period } = useReport("by", "courierId", "sort", "page");
   const by = (filters.by || "courier") as CouriersBy;
-  const query = useQuery({ ...couriersReportQuery(filters), placeholderData: keepPreviousData });
+  const query = useQuery(couriersReportQuery(filters));
   const { data } = query;
   const total: Row | undefined = data?.total;
   const isOneDay = filters.from === filters.to;

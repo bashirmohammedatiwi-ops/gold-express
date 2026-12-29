@@ -13,6 +13,7 @@ import { SHIPMENT_COLUMN_CODES } from "../shipment-columns.ts";
 import { MONEY_FILTER_CODES } from "../shipment-money.ts";
 import { isShipmentNumber } from "../shipment-number.ts";
 import { OUTCOME_CODES } from "../shipment-outcomes.ts";
+import { WORK_STAGE_CODES } from "../work-stages.ts";
 import {
   amount,
   amountText,
@@ -265,6 +266,8 @@ export const shipmentListQuery = z.object({
   tripId: idText.optional(),
   /** ما تفتحه أرقام التقارير: كل رقم فيها هو عدد هذه القائمة بهذه الشروط */
   outcome: z.enum(OUTCOME_CODES).optional(),
+  /** لم تنته، ومن الدور عليه واحد في كل مرحلة */
+  stage: z.enum(WORK_STAGE_CODES).optional(),
   /** سُلّمت كلها أو جزء منها أو أُعيدت لتاجرها في هذه الأيام */
   endedFrom: dayText.optional(),
   endedTo: dayText.optional(),

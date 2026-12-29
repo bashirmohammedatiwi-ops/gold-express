@@ -59,6 +59,46 @@ test.describe("الإدارة", () => {
     await expect(page.getByRole("columnheader", { name: "تعذّر تسليمها" })).toHaveCount(0);
   });
 
+  test("تغيير التقسيم لا يعرض أسماء قديمة تحت عنوان جديد", async ({ page }) => {
+    for (const name of ["entered", "stuck", "calls", "couriers"]) {
+      await page.goto(`/reports/${name}?from=today-29`);
+      const picker = page.getByLabel("التقسيم");
+      await expect(page.getByRole("table")).toBeVisible();
+      const parts = await picker
+        .locator("option")
+        .evaluateAll((all) => all.map((one) => (one as HTMLOptionElement).value));
+      for (const part of parts.toReversed()) {
+        await picker.selectOption(part);
+        await expect(page.getByRole("heading", title)).toHaveText(
+          REPORTS[name as ReportName].label,
+        );
+        await expect(page.getByRole("table")).toBeVisible();
+      }
+    }
+  });
+
+  test("خريطة العمل: المرحلة تفتح شحناتها، والفرع يفتح خريطته", async ({ page }) => {
+    await page.goto("/reports/map");
+    const stage = page.getByRole("listitem").filter({ hasText: "المندوب، يسلّمها إلى الزبون" });
+    const number = stage.getByRole("link").first();
+    const count = await number.textContent();
+    await number.click();
+    await expect(page).toHaveURL(/\/shipments\?stage=out$/);
+    await expect(page.getByRole("status").filter({ hasText: count ?? "" })).toBeVisible();
+    await page.goBack();
+    await page.getByRole("table").getByRole("link", { name: /فرع/ }).first().click();
+    await expect(page).toHaveURL(/branchId=\d+/);
+    await expect(page.getByRole("table")).toHaveCount(0);
+  });
+
+  test("مندوب واحد: أيامه وفروق نقده", async ({ page }) => {
+    await page.goto("/reports/couriers?from=today-29&sort=differences");
+    await page.getByRole("table").getByRole("link", { name: /\p{L}/u }).first().click();
+    await expect(page).toHaveURL(/courierId=/);
+    await expect(page.getByRole("heading", { name: "فروق نقده" })).toBeVisible();
+    await shotAll(page, "report-couriers-one");
+  });
+
   for (const [name, { label }] of Object.entries(REPORTS) as [ReportName, { label: string }][]) {
     test(`${label}: يفتح برقمه وجدوله`, async ({ page }) => {
       await page.goto(`/reports/${name}?from=today-29`);

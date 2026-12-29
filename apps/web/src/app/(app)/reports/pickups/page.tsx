@@ -1,7 +1,7 @@
 "use client";
 
 import { onTimeShare, type PickupsReport, type PickupsRow } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ListState, Panel, textLink } from "@/components/ui";
 import { ReportPage } from "@/features/reports/report-page";
@@ -42,7 +42,7 @@ const COLUMNS: ReportColumn<Row>[] = [
 
 export default function PickupsReportPage() {
   const { filters, set, period } = useReport("page");
-  const query = useQuery({ ...pickupsReportQuery(filters), placeholderData: keepPreviousData });
+  const query = useQuery(pickupsReportQuery(filters));
   const { data } = query;
   const total: Row | undefined = data?.total;
   const ask = (change: Parameters<typeof set>[0]) => set({ page: "", ...change });

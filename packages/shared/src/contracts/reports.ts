@@ -4,6 +4,7 @@ import { daysAgo } from "../day-text.ts";
 import { DATE_BASIS_CODES, REPORT_DAYS } from "../reports.ts";
 import { ENTRY_SOURCES, type EntrySource } from "../shipment.ts";
 import { OUTCOME_CODES, type Outcome } from "../shipment-outcomes.ts";
+import { WORK_STAGE_CODES } from "../work-stages.ts";
 import { dayText, governorate, id, idText } from "./fields.ts";
 
 /** المكان الذي يُعدّ فيه، داخل نطاق من يسأل. بلا اختيار: نطاقه كله */
@@ -50,6 +51,29 @@ export const stagesReportSchema = z.object({
 });
 export type StagesReport = z.infer<typeof stagesReportSchema>;
 export type StagesRow = StagesReport["items"][number];
+
+/** حال الشحنات الآن، فلا أيام لها */
+const pile = z.object({
+  count,
+  /** منها، بلا حركة أكثر من LATE_HOURS */
+  late: count,
+});
+export const mapReportSchema = z.object({
+  /** كل المراحل بترتيبها، ولو فرغت */
+  stages: z.array(
+    pile.extend({
+      stage: z.enum(WORK_STAGE_CODES),
+      /** الفرع الذي فيه أكثر ما تأخر منها. null لفرع واحد أو لما لم يتأخر منه شيء */
+      worst: z.object({ id, name: z.string(), late: count }).nullable(),
+    }),
+  ),
+  /** الأكثر متأخراً أولاً، ومعه المرحلة التي يتأخر فيها أكثر. فارغة لفرع واحد */
+  branches: z.array(
+    pile.extend({ id, name: z.string(), stage: z.enum(WORK_STAGE_CODES).nullable() }),
+  ),
+  total: pile,
+});
+export type MapReport = z.infer<typeof mapReportSchema>;
 
 /** صفحة من تقرير طويل. المجموع لكل صفوفه لا لصفحتها */
 export const REPORT_ROWS = 50;

@@ -15,7 +15,7 @@ import {
   outcomesList,
   outcomesOn,
 } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { LabelOptions } from "@/components/choices";
 import { FilterSelect, ListState, Panel } from "@/components/ui";
 import { BasisPicker, ByPicker } from "@/features/reports/report-filters";
@@ -39,7 +39,7 @@ export default function OutcomesReportPage() {
   const { filters, set, period } = useReport("basis", "by", "sort", "page");
   const basis = (filters.basis || "created") as DateBasis;
   const by = (filters.by || "governorate") as OutcomesBy;
-  const query = useQuery({ ...outcomesReportQuery(filters), placeholderData: keepPreviousData });
+  const query = useQuery(outcomesReportQuery(filters));
   const { data } = query;
 
   const count = (row: Row, value: number, outcome?: Outcome) => (

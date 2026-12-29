@@ -6,6 +6,7 @@ import {
   couriersReportSchema,
   enteredReportQuery,
   enteredReportSchema,
+  mapReportSchema,
   merchantsReportQuery,
   merchantsReportSchema,
   outcomesReportQuery,
@@ -16,6 +17,7 @@ import {
   type ReportName,
   repeatedReportQuery,
   repeatedReportSchema,
+  reportPlaceQuery,
   reportQuery,
   staffReportQuery,
   staffReportSchema,
@@ -38,6 +40,7 @@ import { reportExports } from "./reports.exports.ts";
 import { staffReport } from "./staff.ts";
 import { stagesReport } from "./stages.ts";
 import { stuckReport } from "./stuck.ts";
+import { mapReport } from "./work-map.ts";
 
 const report = <Query extends z.ZodType, Answer extends z.ZodType>(
   name: ReportName,
@@ -54,6 +57,9 @@ export const reportsModule: Module = {
     reportExports(app, exporter, db);
     peopleExports(app, exporter, db);
 
+    app.get("/api/reports/map", report("map", reportPlaceQuery, mapReportSchema), async (request) =>
+      mapReport(db, actorOf(request), request.query),
+    );
     app.get(
       "/api/reports/stages",
       report("stages", reportQuery, stagesReportSchema),

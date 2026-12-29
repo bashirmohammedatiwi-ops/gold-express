@@ -137,13 +137,18 @@ test("لكل صف أيامه، وتاجر واحد أو موظف واحد تُف
 });
 
 test("المتأخرة: كل رقم هو عدد قائمته، في كل تقسيم ونطاق", async () => {
-  for (const cookie of [w.cookies.admin, w.cookies.manager, region]) {
+  // الفرع والإقليم يعدّان ما عندهما الآن، كما في الرئيسية، لا ما أرسلاه وهو عند غيرهما
+  for (const { cookie, ...place } of [
+    { cookie: w.cookies.admin },
+    { cookie: w.cookies.manager, branchId: w.basra.id },
+    { cookie: region, regionId: w.south.id },
+  ]) {
     for (const by of Object.keys(STUCK_BY) as StuckBy[]) {
       const { items, total } = await report<StuckReport>(cookie, "stuck", { by });
       for (const count of Object.keys(STUCK_LABELS) as (keyof StuckCounts)[]) {
-        expect(await listed(cookie, stuckList({ by }, { count }))).toBe(total[count]);
+        expect(await listed(cookie, stuckList({ ...place, by }, { count }))).toBe(total[count]);
         for (const row of items) {
-          const filters = stuckList({ by }, { key: row.key, count });
+          const filters = stuckList({ ...place, by }, { key: row.key, count });
           expect(await listed(cookie, filters)).toBe(row[count]);
         }
       }

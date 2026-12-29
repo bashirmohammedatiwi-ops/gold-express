@@ -7,7 +7,7 @@ import {
   type StaffReport,
   type StaffRow,
 } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { LabelOptions } from "@/components/choices";
 import { FilterSelect, ListState, Panel, textLink } from "@/components/ui";
@@ -29,7 +29,7 @@ type Row = StaffReport["total"] & Partial<StaffRow>;
 
 export default function StaffReportPage() {
   const { filters, set, place, period } = useReport("sort", "page");
-  const query = useQuery({ ...staffReportQuery(filters), placeholderData: keepPreviousData });
+  const query = useQuery(staffReportQuery(filters));
   const { data } = query;
   const total: Row | undefined = data?.total;
   const { from, to } = filters;
@@ -86,7 +86,7 @@ export default function StaffReportPage() {
             { label: "تذاكر انتهت", value: formatNumber(total.closed) },
             {
               label: "أول رد بعد",
-              value: total.firstAnswer.value === null ? "—" : formatSpan(total.firstAnswer.value),
+              value: total.firstAnswer.value === null ? "-" : formatSpan(total.firstAnswer.value),
             },
           ],
         }

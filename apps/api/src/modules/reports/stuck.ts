@@ -9,15 +9,15 @@ import {
   type StuckReport,
   type StuckReportQuery,
 } from "@dahab/shared";
-import { and, eq, type SQL, sql } from "drizzle-orm";
+import { and, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "../../db/client.ts";
 import { shipmentFacts } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { branchIdsOfRegion } from "../../lib/scope.ts";
 import { sumFields } from "../dashboard/figures.ts";
 import { factsInScope } from "./cohort.ts";
 import { NAMES, namesFrom } from "./report-names.ts";
+import { inPlace } from "./report-places.ts";
 
 const facts = shipmentFacts;
 const KEYS: Record<StuckBy, PgColumn> = {
@@ -48,7 +48,7 @@ interface Group extends StuckCounts {
 export const stuckReport = (
   db: Db,
   actor: Actor,
-  { by, page, regionId, branchId }: StuckReportQuery,
+  { by, page, ...place }: StuckReportQuery,
   size = REPORT_ROWS,
 ): Promise<StuckReport> =>
   db.asActor(actor, async (tx) => {
@@ -62,8 +62,7 @@ export const stuckReport = (
           sql`${facts.status} in
             ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery')`,
           factsInScope(actor),
-          regionId ? sql`${facts.currentBranchId} in ${branchIdsOfRegion(regionId)}` : undefined,
-          branchId ? eq(facts.currentBranchId, branchId) : undefined,
+          inPlace(actor, facts.currentBranchId, place),
         )} group by ${key}`,
     );
     const stuck = rows

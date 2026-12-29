@@ -2,7 +2,7 @@
 
 import type { FilterValues } from "@dahab/shared";
 import { STATUS_LABELS, type StagesRow, type Status } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ListState, Panel, textLink } from "@/components/ui";
 import { ReportPage } from "@/features/reports/report-page";
@@ -25,7 +25,7 @@ type Row = Omit<StagesRow, "id"> & { id: number | null };
 
 export default function StagesReportPage() {
   const { filters, set, place, period } = useReport();
-  const query = useQuery({ ...stagesReportQuery(filters), placeholderData: keepPreviousData });
+  const query = useQuery(stagesReportQuery(filters));
   const { data } = query;
 
   /** الفرع وحده، أو المكان المختار كله */

@@ -9,7 +9,7 @@ import {
   type StuckRow,
   stuckList,
 } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ListState, Panel } from "@/components/ui";
 import { ByPicker } from "@/features/reports/report-filters";
 import { ReportPage } from "@/features/reports/report-page";
@@ -25,7 +25,7 @@ const COUNTS = Object.keys(STUCK_LABELS) as (keyof StuckCounts)[];
 export default function StuckReportPage() {
   const { filters, set, place } = useReport("by", "page");
   const by = (filters.by || "branch") as StuckBy;
-  const query = useQuery({ ...stuckReportQuery(filters), placeholderData: keepPreviousData });
+  const query = useQuery(stuckReportQuery(filters));
   const { data } = query;
   const total: Row | undefined = data?.total;
 

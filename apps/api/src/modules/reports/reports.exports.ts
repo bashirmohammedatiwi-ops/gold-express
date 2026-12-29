@@ -14,6 +14,7 @@ import {
   formatDate,
   formatShare,
   GOVERNORATES,
+  type MapReport,
   OUTCOMES,
   OUTCOMES_BY,
   type OutcomesReportQuery,
@@ -26,6 +27,7 @@ import {
   type ReportName,
   type ReportQuery,
   repeatedReportQuery,
+  reportPlaceQuery,
   reportQuery,
   STATUS_LABELS,
   STUCK_BY,
@@ -35,6 +37,7 @@ import {
   type StuckCounts,
   type StuckRow,
   stuckReportQuery,
+  WORK_STAGES,
 } from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
 import { type Column, sheet } from "../../exports/document.ts";
@@ -47,6 +50,7 @@ import { repeatedReport } from "./repeated.ts";
 import { placeFilters } from "./report-places.ts";
 import { stagesReport } from "./stages.ts";
 import { stuckReport } from "./stuck.ts";
+import { mapReport } from "./work-map.ts";
 
 /** اسم الملف ومن ينزّله من سطر التقرير نفسه */
 export const reportFile = (name: ReportName) => ({
@@ -128,6 +132,21 @@ const stuckColumns = (by: StuckBy): Column<StuckRow>[] => [
   ),
 ];
 
+const PILE: Column<MapReport["total"]>[] = [
+  { label: "الشحنات", kind: "number", value: (r) => r.count, total: true },
+  { label: "منها متأخرة", kind: "number", value: (r) => r.late, total: true },
+];
+const MAP_STAGES: Column<MapReport["stages"][number]>[] = [
+  { label: "المرحلة", width: 26, value: (r) => WORK_STAGES[r.stage].label },
+  { label: "الدور على", width: 40, value: (r) => WORK_STAGES[r.stage].turn },
+  ...PILE,
+];
+const MAP_BRANCHES: Column<MapReport["branches"][number]>[] = [
+  { label: "الفرع", width: 24, value: (r) => r.name },
+  ...PILE,
+  { label: "أكثر ما يتأخر فيه", width: 26, value: (r) => r.stage && WORK_STAGES[r.stage].label },
+];
+
 const REPEATED: Column<RepeatedRow>[] = [
   { label: "التاجر", width: 24, value: (r) => r.merchantName },
   { label: "المتجر", width: 20, value: (r) => r.storeName },
@@ -140,6 +159,21 @@ const REPEATED: Column<RepeatedRow>[] = [
 ];
 
 export function reportExports(app: App, exporter: Exporter, db: Db): void {
+  exporter.route(app, {
+    ...reportFile("map"),
+    query: reportPlaceQuery,
+    filters: placeFilters,
+    read: async (actor, query) => {
+      const { stages, branches } = await mapReport(db, actor, query, EVERY_ROW);
+      return {
+        title: REPORTS.map.label,
+        sheets: [
+          sheet("المراحل", MAP_STAGES, stages),
+          ...(branches.length > 0 ? [sheet("الفروع", MAP_BRANCHES, branches)] : []),
+        ],
+      };
+    },
+  });
   exporter.route(app, {
     ...reportFile("stages"),
     query: reportQuery,

@@ -11,7 +11,7 @@ import {
   type EntrySource,
   enteredList,
 } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ListState, Panel, textLink } from "@/components/ui";
 import { DayBars, DayColumns } from "@/features/reports/day-columns";
@@ -50,7 +50,7 @@ function Name({
 export default function EnteredReportPage() {
   const { filters, set, place, period } = useReport("by", "merchantId", "enteredBy", "page");
   const by = (filters.by || "day") as EnteredBy;
-  const query = useQuery({ ...enteredReportQuery(filters), placeholderData: keepPreviousData });
+  const query = useQuery(enteredReportQuery(filters));
   const { data } = query;
   const total: Row | undefined = data?.total;
 

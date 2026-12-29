@@ -9,7 +9,7 @@ import {
   hourSaid,
   reachedShare,
 } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ListState, Panel } from "@/components/ui";
 import { DayColumns } from "@/features/reports/day-columns";
 import { ByPicker } from "@/features/reports/report-filters";
@@ -36,7 +36,7 @@ const nameOf = (by: CallsBy, name = ""): string => {
 export default function CallsReportPage() {
   const { filters, set, place, period } = useReport("by", "page");
   const by = (filters.by || "day") as CallsBy;
-  const query = useQuery({ ...callsReportQuery(filters), placeholderData: keepPreviousData });
+  const query = useQuery(callsReportQuery(filters));
   const { data } = query;
   const total: Row | undefined = data?.total;
   const tickets = data?.tickets;
@@ -74,7 +74,7 @@ export default function CallsReportPage() {
             {
               label: "أول رد عليها بعد",
               value:
-                tickets.firstAnswer.value === null ? "—" : formatSpan(tickets.firstAnswer.value),
+                tickets.firstAnswer.value === null ? "-" : formatSpan(tickets.firstAnswer.value),
               note: `من ${formatNumber(tickets.answered)} تذكرة`,
             },
           ],

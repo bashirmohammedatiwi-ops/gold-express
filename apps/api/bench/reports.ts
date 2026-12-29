@@ -11,6 +11,7 @@ const WHO = {
 };
 
 const urls: Record<string, string> = {
+  map: "map?",
   stages: `stages?${MONTH}`,
   ...Object.fromEntries(
     ["created", "stored", "out", "ended"].map((basis) => [

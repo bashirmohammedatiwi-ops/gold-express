@@ -111,6 +111,7 @@ const FILES: Record<string, string> = {
   "/api/returns": "returns",
   "/api/return-counts": "returns",
   "/api/return-groups": "returns",
+  "/api/reports/map": "report-map",
   "/api/reports/stages": "report-stages",
   "/api/reports/outcomes": "report-outcomes",
   "/api/reports/stuck": "report-stuck",

@@ -1,7 +1,7 @@
 "use client";
 
 import { GOVERNORATES, type RepeatedRow, repeatedList } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ListState, Panel } from "@/components/ui";
 import { ReportPage } from "@/features/reports/report-page";
 import { Count, Pager, type ReportColumn, ReportTable } from "@/features/reports/report-table";
@@ -12,7 +12,7 @@ import { repeatedReportQuery } from "@/lib/report-queries";
 
 export default function RepeatedReportPage() {
   const { filters, set, period } = useReport("page");
-  const query = useQuery({ ...repeatedReportQuery(filters), placeholderData: keepPreviousData });
+  const query = useQuery(repeatedReportQuery(filters));
   const { data } = query;
   const columns: ReportColumn<RepeatedRow>[] = [
     {

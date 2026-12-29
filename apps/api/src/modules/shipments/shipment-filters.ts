@@ -32,6 +32,7 @@ import { endOf, startOf } from "../../lib/today.ts";
 import { moneyIs } from "./money-place.ts";
 import { outcomesOf } from "./outcomes.ts";
 import type { Filters } from "./shipment-paths.ts";
+import { stageOf } from "./work-stages.ts";
 
 type Condition = SQL | undefined;
 
@@ -128,6 +129,7 @@ function recorded(query: Filters): Condition[] {
   );
   return [
     given(query.outcome, (outcome) => outcomesOf(shipments)[outcome]),
+    given(query.stage, (stage) => and(IS_OPEN, sql`${stageOf(shipments)} = ${stage}`)),
     query.notStored ? sql`${status} in ('new', 'picked_up')` : undefined,
     given(query.source, (source) => entry(eq(shipmentEntries.source, source))),
     given(query.enteredBy, (userId) => entry(isOrNone(shipmentEntries.userId)(userId))),

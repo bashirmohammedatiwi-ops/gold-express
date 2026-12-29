@@ -48,7 +48,7 @@ export function Median({
   sample: number;
   unit: "hour" | "minute";
 }) {
-  if (value === null) return <span className="text-muted">—</span>;
+  if (value === null) return <span className="text-muted">-</span>;
   return (
     <span className="tabular-nums">
       {formatSpan(unit === "hour" ? value * 60 : value)}
