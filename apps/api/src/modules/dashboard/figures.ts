@@ -17,7 +17,7 @@ export const DAY_FIELDS = [
 ] as const;
 type DayField = (typeof DAY_FIELDS)[number];
 
-const NOTHING_OPEN: Standing = {
+export const NOTHING_OPEN: Standing = {
   fresh: 0,
   pickedUp: 0,
   atWarehouse: 0,
