@@ -35,8 +35,8 @@ export interface Operation {
   path: string;
   query: Parameter[];
   body: Schema | null;
-  /** من يدخل منه: موظف بجلسته، أو موظف تاجر أو شركة توصيل بجلسته، أو نظام بمفتاح */
-  door: "staff" | "merchant" | "carrier" | "key";
+  /** من يدخل منه: موظف بجلسته، أو موظف تاجر أو شريك أو شركة توصيل بجلسته، أو نظام بمفتاح */
+  door: "staff" | "merchant" | "partner" | "carrier" | "key";
 }
 
 /** ملفات المندوب من تطبيقه: my- هنا له لا للتاجر */
@@ -45,7 +45,9 @@ const doorOf = (path: string): Operation["door"] => {
   if (path.startsWith("/v1/")) return "key";
   if (OF_COURIER.includes(path)) return "staff";
   if (/^\/api\/(carrier-app\/|exports\/portal-)/.test(path)) return "carrier";
-  return /^\/api\/(merchant-app\/|exports\/(my-|partner-shop))/.test(path) ? "merchant" : "staff";
+  if (/^\/api\/(merchant-app\/partner(\/|$)|exports\/(partner-shop|my-commission))/.test(path))
+    return "partner";
+  return /^\/api\/(merchant-app\/|exports\/my-)/.test(path) ? "merchant" : "staff";
 };
 
 const { paths, components } = (await app.inject("/api/openapi.json")).json() as {
