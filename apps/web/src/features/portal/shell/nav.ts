@@ -17,6 +17,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import { MEMBER_FIRST_DAY } from "@/features/help/first-day";
 import type { MemberNow } from "../queries";
 
 export interface PortalSection {
@@ -106,3 +107,13 @@ export const closedAt = (me: MemberNow, pathname: string): PortalSection | undef
   const section = sectionAt(SECTIONS, pathname);
   return section && !isFor(me, section) ? section : undefined;
 };
+
+/** لا تعرض كتابة طلب أو رفع ملف لمتجر متوقف، ولو بقيت طلباته السابقة للقراءة. */
+export function memberFirstDay(me: MemberNow) {
+  const steps = MEMBER_FIRST_DAY[me.isPartner && me.job === "owner" ? "partner" : me.job];
+  return steps.filter(({ href }) => {
+    if (!href) return true;
+    if (href === NEW_ORDER || href === "/uploads") return mayAddOrders(me);
+    return !closedAt(me, href);
+  });
+}

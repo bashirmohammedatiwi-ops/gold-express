@@ -6,11 +6,10 @@ import { usePathname } from "next/navigation";
 import { type FrameProps, PageFrame } from "@/components/page-frame";
 import { ScreenTools } from "@/components/screen-tools";
 import { ButtonLink, NotAllowed, Panel } from "@/components/ui";
-import { MEMBER_FIRST_DAY } from "@/features/help/first-day";
 import { useMember } from "../queries";
 import { OwnDownload, type OwnDownloadProps } from "./download";
 import { portalHelpAt } from "./help";
-import { closedAt, mayAddOrders, NEW_ORDER, sectionsFor } from "./nav";
+import { closedAt, mayAddOrders, memberFirstDay, NEW_ORDER, sectionsFor } from "./nav";
 import { PORTAL_SHORTCUTS, PortalBar } from "./portal-bar";
 import { useWaiting } from "./waiting";
 
@@ -20,12 +19,12 @@ export function PortalPage({
   ...frame
 }: FrameProps & { download?: OwnDownloadProps | undefined }) {
   const pathname = usePathname();
-  const { job, isPartner } = useMember();
-  const firstDay = MEMBER_FIRST_DAY[isPartner && job === "owner" ? "partner" : job];
+  const me = useMember();
+  const firstDay = pathname === "/" ? memberFirstDay(me) : undefined;
   const tools = (
     <ScreenTools
       help={portalHelpAt(pathname)}
-      firstDay={pathname === "/" ? firstDay : undefined}
+      firstDay={firstDay?.length ? firstDay : undefined}
       shortcuts={PORTAL_SHORTCUTS}
     />
   );

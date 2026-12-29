@@ -1,17 +1,35 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
-import { STAFF_FIRST_DAY } from "@/features/help/first-day";
-import { helpAt } from "@/features/help/screens";
+import { useMemo } from "react";
+import { staffFirstDay } from "@/features/help/first-day";
+import { summaryAt } from "@/features/help/summary";
 import { homeOf } from "@/lib/nav";
-import { useMe } from "@/lib/queries";
+import { meQuery, useMe } from "@/lib/queries";
+import { useScreens } from "@/lib/screens";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { ScreenTools } from "./screen-tools";
 
-/** شرح شاشات الموظفين من features/help/screens.ts، وفي رئيسية كل دور دليل يومه الأول */
+/** شرح شاشات الموظفين من features/help/summary.ts، وفي رئيسية كل دور دليل يومه الأول */
 export function PageTools() {
   const pathname = usePathname();
   const me = useMe();
-  const firstDay = pathname === homeOf(me) ? STAFF_FIRST_DAY[me.role] : undefined;
-  return <ScreenTools help={helpAt(pathname)} firstDay={firstDay} shortcuts={SHORTCUTS} />;
+  if (pathname !== homeOf(me))
+    return <ScreenTools help={summaryAt(pathname)} shortcuts={SHORTCUTS} />;
+  return <HomeTools pathname={pathname} />;
+}
+
+function HomeTools({ pathname }: { pathname: string }) {
+  const me = useMe();
+  const covering = !!useQuery(meQuery).data?.cover;
+  const screens = useScreens();
+  const firstDay = useMemo(() => {
+    const targets = new Map(screens.map(({ href, label }) => [href, label]));
+    return staffFirstDay(me, new Set(targets.keys()), covering).map((step) => ({
+      ...step,
+      destination: step.href ? targets.get(step.href) : undefined,
+    }));
+  }, [me, screens, covering]);
+  return <ScreenTools help={summaryAt(pathname)} firstDay={firstDay} shortcuts={SHORTCUTS} />;
 }

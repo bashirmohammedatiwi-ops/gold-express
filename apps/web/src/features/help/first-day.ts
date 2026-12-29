@@ -2,90 +2,157 @@
  * أول يوم لكل عمل: ستة أسطر على الأكثر، بترتيب يومه. يُفتح من رئيسيته، ومعه رابط كل شاشة يذكرها.
  * دور جديد في default-roles.ts يعني فقرة هنا، ويفحصها e2e/people/first-day.spec.ts.
  */
-import type { CarrierUserJob, MemberJob } from "@dahab/shared";
+import type { CarrierUserJob, Me, MemberJob, Permission } from "@dahab/shared";
 
 export interface DayStep {
   text: string;
   /** شاشة هذا السطر. بلا رابط: في الشاشة التي أمامه */
   href?: string;
+  destination?: string | undefined;
+  /** بعض الشاشات متاحة للقراءة، لكن مهمة الدليل تحتاج صلاحية التنفيذ أيضاً. */
+  requires?: Permission;
 }
 export type FirstDay = readonly DayStep[];
 
 /** بمفتاح الدور. المندوب يقرأ دليله في تطبيقه */
 export const STAFF_FIRST_DAY: Partial<Record<string, FirstDay>> = {
   hq_admin: [
-    { text: "ابدأ من هنا كل صباح. أول سطر تحت «الآن» هو الأهم، وزره يفتح مكان حله." },
-    { text: "أضف من سيعمل على النظام، واختر دوره وفرعه.", href: "/users" },
+    { text: "ابدأ من هنا كل صباح. أول سطر تحت «تحتاج قرارك» هو الأهم، وزره يفتح مكان حله." },
+    { requires: "users.write", text: "أضف من سيعمل على النظام، واختر دوره وفرعه.", href: "/users" },
     { text: "راجع الأسعار قبل أول شحنة حقيقية.", href: "/settings/prices" },
-    { text: "افتح الدفعات الكبيرة التي تنتظر موافقتك.", href: "/payouts" },
+    {
+      requires: "payouts.approve_large",
+      text: "افتح الدفعات الكبيرة التي تنتظر موافقتك.",
+      href: "/payouts",
+    },
     { text: "اعرف أي فرع لم ينهِ يوم أمس، واتصل بمديره.", href: "/branch-days" },
     { text: "في آخر اليوم اقرأ أين مال الشركة ولمن هو.", href: "/reports/position" },
   ],
   region_manager: [
     { text: "ابدأ من هنا: فروع إقليمك، وما ينتظر قرارك منها أولاً." },
     { text: "اعرف أي فرع لم ينهِ يوم أمس، واتصل بمديره.", href: "/branch-days" },
-    { text: "وافق على الدفعات الكبيرة بعد أن يوافق مدير الفرع.", href: "/payouts" },
+    {
+      requires: "payouts.approve_large",
+      text: "وافق على الدفعات الكبيرة بعد أن يوافق مدير الفرع.",
+      href: "/payouts",
+    },
     { text: "افتح ما لم يتحرك منذ أيام، وعند أي فرع.", href: "/reports/stuck" },
-    { text: "غاب موظف؟ أرسل من يغطي مكانه مدة.", href: "/users/covers" },
+    { requires: "users.write", text: "غاب موظف؟ أرسل من يغطي مكانه مدة.", href: "/users/covers" },
     { text: "راجع نقد كل فرع، وما لم يورَّد منه.", href: "/money" },
   ],
   branch_manager: [
-    { text: "ابدأ من هنا: ما ينتظر قرارك، ثم خطوات يوم فرعك." },
-    { text: "أضف موظفيك ومندوبيك، ولكل واحد دوره.", href: "/users" },
-    { text: "اختر أي مندوب يأخذ كل منطقة.", href: "/dispatch/areas" },
-    { text: "وافق على دفعات التجار التي أعدها المحاسب.", href: "/payouts" },
+    { text: "ابدأ بمراجعة أعمال فرعك التي تحتاج إلى متابعة اليوم." },
+    { requires: "users.write", text: "أضف موظفيك ومندوبيك، ولكل واحد دوره.", href: "/users" },
+    {
+      requires: "couriers.supervise",
+      text: "اختر أي مندوب يأخذ كل منطقة. ابدأ بالمناطق التي فيها شحنات تنتظر ولا مندوب لها.",
+      href: "/dispatch/areas",
+    },
+    {
+      requires: "payouts.approve",
+      text: "وافق على دفعات التجار التي أعدها المحاسب.",
+      href: "/payouts",
+    },
     { text: "افتح القضايا التي تأخر حلها.", href: "/cases" },
-    { text: "في آخر اليوم أنهِ يوم الفرع بعد أن يُعدّ الصندوق.", href: "/branch-days" },
+    {
+      requires: "cash.approve",
+      text: "في آخر اليوم أنهِ يوم الفرع بعد أن يُعدّ الصندوق.",
+      href: "/branch-days",
+    },
   ],
   supervisor: [
-    { text: "وزّع شحنات اليوم على المندوبين. زر واحد يعطي كل منطقة لمن يعرفها.", href: "/dispatch" },
-    { text: "اختر من يجلب الشحنات من كل تاجر.", href: "/pickups" },
+    {
+      requires: "couriers.supervise",
+      text: "وزّع شحنات اليوم على المندوبين. زر واحد يعطي كل منطقة لمن يعرفها.",
+      href: "/dispatch",
+    },
+    { requires: "couriers.supervise", text: "اختر من يجلب الشحنات من كل تاجر.", href: "/pickups" },
     { text: "تأكد أن المخزن سلّم كل مندوب قائمته.", href: "/store" },
-    { text: "افتح مشاكل اليوم وحلّ ما تستطيع منها.", href: "/cases" },
-    { text: "عندما يرجع المندوب اعرف مكان كل شحنة بقيت معه.", href: "/closing" },
+    { requires: "cases.work", text: "افتح مشاكل اليوم وحلّ ما تستطيع منها.", href: "/cases" },
+    {
+      requires: "couriers.witness",
+      text: "عندما يرجع المندوب اعرف مكان كل شحنة بقيت معه.",
+      href: "/closing",
+    },
     { text: "تابع الراجع حتى يصل إلى تاجره.", href: "/returns" },
   ],
   operations: [
-    { text: "هذه قائمة عملك بترتيبها. افتح أول سطر وامسح." },
-    { text: "أدخل ما وصل من التجار والفروع. ما يرفضه المسح ضعه جانباً واسأل المشرف." },
-    { text: "سلّم كل مندوب قائمته بالمسح، ثم يوافق عليها من هاتفه." },
-    { text: "حمّل رحلات الفروع قبل موعدها.", href: "/trips" },
-    { text: "عندما يرجع المندوب امسح كل ما بقي معه.", href: "/closing" },
-    { text: "جهّز الراجع لتجاره.", href: "/returns" },
+    { requires: "shipments.store", text: "هذه قائمة عملك بترتيبها. افتح أول سطر وامسح." },
+    {
+      requires: "shipments.store",
+      text: "أدخل ما وصل من التجار والفروع. ما يرفضه المسح ضعه جانباً واسأل المشرف.",
+    },
+    {
+      requires: "shipments.store",
+      text: "عند انقطاع الاتصال انتظر إرسال المسحات المعلّقة قبل إغلاق الصفحة.",
+    },
+    { requires: "shipments.store", text: "حمّل رحلات الفروع قبل موعدها.", href: "/trips" },
+    {
+      requires: "couriers.witness",
+      text: "عندما يرجع المندوب امسح كل ما بقي معه.",
+      href: "/closing",
+    },
+    { requires: "shipments.store", text: "جهّز الراجع لتجاره.", href: "/returns" },
   ],
   accountant: [
-    { text: "استلم نقد كل مندوب: عدّه أولاً، وبعدها يظهر المطلوب.", href: "/cash" },
-    { text: "أعدّ دفعات التجار، وسلّم ما وافق عليه المدير.", href: "/payouts" },
-    { text: "سجّل كل مصروف في وقته، ومعه وصله.", href: "/expenses" },
-    { text: "عدّ الصندوق قبل آخر اليوم.", href: "/box" },
-    { text: "أرسل النقد الزائد إلى الإدارة في ظرف مختوم.", href: "/remit" },
+    {
+      requires: "cash.receive",
+      text: "عدّ نقد كل مندوب بالفئات وثبّت العدّ قبل مقارنة المبلغ بالمطلوب.",
+      href: "/cash",
+    },
+    {
+      requires: "payouts.prepare",
+      text: "أعدّ دفعات التجار، وسلّم ما وافق عليه المدير.",
+      href: "/payouts",
+    },
+    { requires: "cash.receive", text: "سجّل كل مصروف في وقته، ومعه وصله.", href: "/expenses" },
+    { requires: "cash.receive", text: "عدّ الصندوق قبل آخر اليوم.", href: "/box" },
+    {
+      requires: "cash.receive",
+      text: "أرسل النقد الزائد إلى الإدارة في ظرف مختوم.",
+      href: "/remit",
+    },
     { text: "بعد هذا كله ينتهي يوم الفرع.", href: "/branch-days" },
   ],
   general_accountant: [
     { text: "ابدأ من هنا: أرقام الشركة، وما في الطريق إليك من نقد." },
-    { text: "عدّ كل ظرف يصل من فرع، واكتب ما عددت.", href: "/remit" },
+    { requires: "cash.receive", text: "عدّ كل ظرف يصل من فرع، واكتب ما عددت.", href: "/remit" },
     { text: "اقرأ أين مال الشركة ولمن هو.", href: "/reports/position" },
     { text: "اقرأ نتيجة فحص الليل. إذا وجد خطأ أوقف الدفع وأخبر الإدارة.", href: "/ledger-checks" },
     { text: "قارن ربح كل فرع ومصروفاته.", href: "/reports/profits" },
     { text: "تابع الرسوم الرسمية قبل موعدها.", href: "/official-fees" },
   ],
   support: [
-    { text: "هذه مهمة واحدة: اتصل بالزبون، ثم اضغط ما قاله لك. التالية تظهر وحدها." },
-    { text: "لم يرد؟ اضغط «لم يرد»، ويرجع إليك في وقته." },
-    { text: "رد على تجار ينتظرون جواباً.", href: "/support" },
+    {
+      requires: "shipments.follow_up",
+      text: "اتصل بالطرف الظاهر في المهمة وسجّل جوابه مرة واحدة. إذا حُفظ وتعذّر فتح التالية، أعد طلب المهمة فقط.",
+    },
+    { requires: "shipments.follow_up", text: "لم يرد؟ اضغط «لم يرد»، ويرجع إليك في وقته." },
+    { requires: "tickets.work", text: "رد على تجار ينتظرون جواباً.", href: "/support" },
     { text: "تابع ما طُلب تغييره حتى يُنفَّذ.", href: "/changes" },
-    { text: "ما لا يحله الاتصال افتح له قضية.", href: "/cases" },
+    { requires: "cases.work", text: "ما لا يحله الاتصال افتح له قضية.", href: "/cases" },
     { text: "راجع اتصالاتك في آخر اليوم.", href: "/reports/calls" },
   ],
   data_entry: [
-    { text: "اختر التاجر والمحافظة مرة واحدة، ثم اكتب وصلاً بعد وصل. زر Enter يحفظ." },
-    { text: "اقرأ المبلغ من الوصل كما هو، مع الأجرة." },
-    { text: "عند التاجر ملف Excel؟ ارفعه بدل الكتابة.", href: "/shipments/files" },
-    { text: "راجع ما كتبته اليوم، وصحّح الخطأ قبل أن تخرج الشحنة.", href: "/shipments" },
+    {
+      requires: "shipments.write",
+      text: "ثبّت التاجر والمحافظة. اضغط Enter للانتقال بين الحقول والحفظ عند آخر حقل.",
+    },
+    { requires: "shipments.write", text: "اقرأ المبلغ من الوصل كما هو، مع الأجرة." },
+    {
+      requires: "shipments.write",
+      text: "عند التاجر ملف Excel؟ ارفعه بدل الكتابة.",
+      href: "/shipments/files",
+    },
+    {
+      requires: "shipments.write",
+      text: "راجع ما كتبته اليوم، وصحّح الخطأ قبل أن تخرج الشحنة.",
+      href: "/shipments",
+    },
     { text: "لم تجد التاجر؟ ابحث عنه بهاتفه، ثم اطلب إضافته من مدير الفرع.", href: "/merchants" },
   ],
   auditor: [
-    { text: "ترى كل شيء ولا تغيّر شيئاً. ابدأ من هنا بما تأخر حله." },
+    { text: "ابدأ بما تأخر حلّه ضمن نطاقك ثم راجع السجل لمعرفة القرار وصاحبه." },
     { text: "اقرأ من غيّر ماذا ومتى.", href: "/settings/audit" },
     { text: "تتبع النقد: عند من هو الآن، ومنذ متى.", href: "/money" },
     { text: "قارن ما عُدّ في كل فرع بما كان يجب أن يكون.", href: "/branch-days" },
@@ -100,6 +167,56 @@ export const STAFF_FIRST_DAY: Partial<Record<string, FirstDay>> = {
     { text: "لا زر عندك يغيّر شيئاً. ما تريد تغييره اطلبه من مدير الفرع." },
   ],
 };
+
+/** للأدوار المخصصة، وللدور الذي تغيّرت صلاحياته عن الإعداد الأول. */
+const COMMON_TASKS: FirstDay = [
+  {
+    href: "/follow-ups/task",
+    requires: "shipments.follow_up",
+    text: "خذ مهمة المتابعة وسجّل جواب الطرف المطلوب.",
+  },
+  { href: "/store", requires: "shipments.store", text: "راجع الوارد والخارج قبل بدء المسح." },
+  { href: "/cash", requires: "cash.receive", text: "عدّ النقد بالفئات قبل تثبيت الاستلام." },
+  {
+    href: "/shipments/entry",
+    requires: "shipments.write",
+    text: "طابق بيانات الوصل مع بيانات الزبون قبل الحفظ.",
+  },
+  {
+    href: "/dispatch/areas",
+    requires: "couriers.supervise",
+    text: "راجع المناطق التي تنتظر شحناتها مندوباً.",
+  },
+  { href: "/support", requires: "tickets.work", text: "ابدأ بتذاكر الدعم التي تنتظر جوابك." },
+  { href: "/users", text: "راجع أسماء الموظفين وأدوارهم ضمن نطاقك." },
+  { href: "/shipments", text: "ابحث برقم الوصل وافتح سجل الشحنة لمعرفة آخر إجراء." },
+  { href: "/cases", text: "راجع القضايا المفتوحة وما تجاوز مهلته." },
+  { href: "/reports", text: "اختر التقرير وحدد فترة العمل قبل قراءة الأرقام." },
+];
+
+export function staffFirstDay(
+  me: Me["user"],
+  available: ReadonlySet<string>,
+  covering: boolean,
+): FirstDay {
+  const guide = Object.hasOwn(STAFF_FIRST_DAY, me.role) ? STAFF_FIRST_DAY[me.role] : undefined;
+  const allowed = ({ href, requires }: DayStep) =>
+    (!href || available.has(href)) &&
+    (!requires || me.permissions.includes(requires)) &&
+    !(covering && href === "/users/covers");
+  const steps = (guide ?? []).filter(allowed);
+  if (steps.length < 3) {
+    for (const step of COMMON_TASKS) {
+      if (steps.length >= 5) break;
+      if (allowed(step) && !steps.some((other) => other.href === step.href)) steps.push(step);
+    }
+  }
+  if (!steps.length)
+    steps.push({
+      text: "تأكّد من اسم حسابك ومكان عملك أعلى القائمة. افتح «شرح الشاشة» لمعرفة ما تعرضه.",
+    });
+  return steps;
+}
 
 /** بعمله عند التاجر. الشريك يقرأ دليله مكان دليل صاحب الحساب */
 export const MEMBER_FIRST_DAY: Record<MemberJob | "partner", FirstDay> = {

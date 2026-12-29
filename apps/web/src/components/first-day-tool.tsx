@@ -23,7 +23,7 @@ export function FirstDayTool({ steps }: { steps: FirstDay }) {
           className={SHEET}
         >
           <ol className="-m-1.5 flex flex-col">
-            {steps.map(({ text, href }, index) => (
+            {steps.map(({ text, href, destination }, index) => (
               <li key={text} className="flex gap-3 rounded-field p-1.5">
                 <span
                   aria-hidden
@@ -33,7 +33,16 @@ export function FirstDayTool({ steps }: { steps: FirstDay }) {
                 </span>
                 {href ? (
                   <Popover.Close asChild>
-                    <Link href={href} className="text-link underline-offset-4 hover:underline">
+                    <Link
+                      prefetch={false}
+                      href={href}
+                      className="text-link underline-offset-4 hover:underline"
+                    >
+                      {destination && (
+                        <span aria-hidden className="block text-xs font-semibold text-muted">
+                          {destination} ←
+                        </span>
+                      )}
                       {text}
                     </Link>
                   </Popover.Close>

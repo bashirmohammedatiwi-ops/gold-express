@@ -1,7 +1,7 @@
 import { simplify } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { helpAt } from "@/features/help/screens";
+import { summaryAt } from "@/features/help/summary";
 import { offMenuOf } from "./nav";
 import type { Tab } from "./nav-tabs";
 import { modulesQuery, useMe } from "./queries";
@@ -81,14 +81,14 @@ export function useScreens(): Screen[] {
     const once = new Map<string, Screen>();
     for (const { href, label, section, icon } of [...inMenu, ...offMenu.filter(isOn)]) {
       if (once.has(href)) continue;
-      const help = helpAt(href);
+      const help = summaryAt(href);
       const words = plain([label, section, aliases[href], help?.also].join(" "));
       once.set(href, {
         href,
         label,
         icon,
         section: section === label ? "" : section,
-        about: help?.lines[0],
+        about: help?.about,
         words,
       });
     }
