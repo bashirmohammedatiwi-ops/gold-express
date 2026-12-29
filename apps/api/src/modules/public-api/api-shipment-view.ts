@@ -12,7 +12,7 @@ import type { Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
 import { shipmentsOfMember } from "../../lib/scope.ts";
-import { waitsApproval } from "../handovers/high-value.ts";
+import { waitingApproval } from "../handovers/high-value.ts";
 import { summaryFor, toOwnSummary } from "../merchant-shipments/own-shipment-view.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { ApiProblem } from "./api-problem.ts";
@@ -41,6 +41,7 @@ export async function findApiShipments(
   where: SQL | undefined,
   links: Links,
   warnings: readonly ApiWarningCode[] = [],
+  limit = MOST,
 ): Promise<FoundShipment[]> {
   const rows = await tx
     .select(summaryFor(member))
@@ -48,17 +49,19 @@ export async function findApiShipments(
     .leftJoin(areas, eq(areas.id, shipments.areaId))
     .where(and(where, shipmentsOfMember(member)))
     .orderBy(desc(shipments.id))
-    .limit(MOST);
-  return Promise.all(
-    rows.map(async (found) => ({
-      row: found.row,
-      shipment: {
-        ...toApiShipment(member, found, links),
-        pending_approval: await waitsApproval(tx, found.row),
-        warnings: warningsOf(warnings),
-      },
-    })),
+    .limit(limit);
+  const waiting = await waitingApproval(
+    tx,
+    rows.map(({ row }) => row),
   );
+  return rows.map((found) => ({
+    row: found.row,
+    shipment: {
+      ...toApiShipment(member, found, links),
+      pending_approval: waiting.has(found.row.id),
+      warnings: warningsOf(warnings),
+    },
+  }));
 }
 /** البحث برقم الطلب يعيد شحنة لكل متجر على الأكثر */
 const MOST = 50;

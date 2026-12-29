@@ -48,7 +48,7 @@ const at = (sent: unknown, path: readonly PropertyKey[]): unknown =>
     sent,
   );
 
-type Issue = Pick<z.core.$ZodIssue, "code" | "path"> & { params?: unknown };
+type Issue = Pick<z.core.$ZodIssue, "code" | "path"> & { params?: unknown; origin?: unknown };
 function codeOf(issue: Issue, sent: unknown): ApiErrorCode {
   const own = (issue.params as { api?: ApiErrorCode } | undefined)?.api;
   if (own) return own;
@@ -56,8 +56,10 @@ function codeOf(issue: Issue, sent: unknown): ApiErrorCode {
   if (value === undefined || value === null || value === "") return "required";
   if (issue.code === "invalid_type") return "wrong_type";
   if (String(issue.path.at(-1)).startsWith("phone")) return "invalid_phone";
-  if (issue.code === "too_big") return typeof value === "string" ? "too_long" : "out_of_range";
-  if (issue.code === "too_small") return typeof value === "string" ? "too_short" : "out_of_range";
+  // الرقم في الرابط يصل نصاً، وخطؤه في مقداره لا في طوله
+  const isText = issue.origin === undefined ? typeof value === "string" : issue.origin === "string";
+  if (issue.code === "too_big") return isText ? "too_long" : "out_of_range";
+  if (issue.code === "too_small") return isText ? "too_short" : "out_of_range";
   return "invalid";
 }
 
@@ -122,7 +124,7 @@ export function asProblem(error: unknown, request: FastifyRequest): ApiProblem {
     const issues = error.validation.map(({ keyword, instancePath, params }) => ({
       code: keyword as Issue["code"],
       path: instancePath.split("/").filter(Boolean),
-      params: params.params,
+      ...{ params: params.params, origin: params.origin },
     }));
     const part = error.validationContext === "body" ? request.body : request.query;
     return problemOf(issues, part);

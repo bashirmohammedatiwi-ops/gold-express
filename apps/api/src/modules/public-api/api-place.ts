@@ -38,6 +38,14 @@ export async function storeFor(
   return only?.id ?? null;
 }
 
+/** متجر يُصفّى به. يكفي أن يكون للمفتاح ولو توقف، لأن شحناته السابقة باقية */
+export async function assertOwnStore(tx: Tx, member: Member, storeId: number): Promise<void> {
+  const isCovered = member.allStores || member.storeIds.includes(storeId);
+  const his = and(eq(stores.id, storeId), eq(stores.merchantId, member.merchantId));
+  if (isCovered && (await tx.$count(stores, his)) > 0) return;
+  throw new ApiProblem(422, "unknown_store", "store_id");
+}
+
 export interface WrittenPlace {
   province: Governorate;
   area: string | null;

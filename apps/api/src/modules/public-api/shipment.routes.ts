@@ -5,14 +5,16 @@ import {
   apiBatchBody,
   apiBatchReference,
   apiBatchSchema,
+  apiCountsQuery,
+  apiCountsSchema,
   apiLabelsQuery,
   apiNumber,
-  apiSearchQuery,
-  apiSearchSchema,
   apiShipmentBody,
   apiShipmentEditBody,
   apiShipmentPageSchema,
   apiShipmentSchema,
+  apiShipmentsQuery,
+  apiShipmentsSchema,
 } from "@dahab/shared";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -117,11 +119,22 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     "/shipments",
     {
       onRequest: guard("shipments.read"),
-      schema: { querystring: apiSearchQuery, response: { 200: apiSearchSchema } },
+      schema: { querystring: apiShipmentsQuery, response: { 200: apiShipmentsSchema } },
     },
     async (request) => {
       const auth = keyOf(request);
-      return { items: await shipmentsOf(auth).search(auth.member, request.query.reference) };
+      return shipmentsOf(auth).list(auth.member, request.query);
+    },
+  );
+  v1.get(
+    "/shipments/counts",
+    {
+      onRequest: guard("shipments.read"),
+      schema: { querystring: apiCountsQuery, response: { 200: apiCountsSchema } },
+    },
+    async (request) => {
+      const auth = keyOf(request);
+      return shipmentsOf(auth).counts(auth.member, request.query);
     },
   );
   v1.get(

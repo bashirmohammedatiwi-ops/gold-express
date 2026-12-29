@@ -52,6 +52,10 @@ export const API_ERRORS = {
     ar: "المتجر غير موجود، أو ليس من متاجر هذا المفتاح",
     en: "Unknown store, or this key does not cover it",
   },
+  period_too_long: {
+    ar: "المدة لا تزيد على 93 يوماً. اطلبها على أجزاء",
+    en: "A period covers up to 93 days. Ask for it in parts",
+  },
   batch_size: { ar: "الدفعة من 1 إلى 100 شحنة", en: "A batch holds 1 to 100 shipments" },
   no_price: {
     ar: "لا نوصل إلى هذه المنطقة بعد. تواصل معنا",

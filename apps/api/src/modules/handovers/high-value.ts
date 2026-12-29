@@ -80,10 +80,21 @@ export async function holdRaised(tx: Tx, file: HandoverFile): Promise<string[]> 
   return held;
 }
 
-/** لم نستلمها بعد، ولن نستلمها حتى يوافق المدير على قيمتها */
-export const waitsApproval = async (tx: Tx, row: ShipmentRow): Promise<boolean> =>
-  row.status === "new" &&
-  (await elevated(tx, () => unapprovedValue(tx, { branchId: row.originBranchId }, row))) !== null;
+/** أرقام ما لم نستلمه منها، ولن نستلمه حتى يوافق المدير على قيمته */
+export const waitingApproval = (tx: Tx, rows: readonly ShipmentRow[]): Promise<Set<number>> =>
+  elevated(tx, async () => {
+    const waiting = new Set<number>();
+    const fresh = rows.filter(({ status }) => status === "new");
+    // أرقام العمل تُقرأ مرة لكل فرع، لا لكل شحنة في القائمة
+    for (const branchId of new Set(fresh.map(({ originBranchId }) => originBranchId))) {
+      const { rules } = await workplaceOf(tx, branchId);
+      for (const row of fresh.filter(({ originBranchId }) => originBranchId === branchId)) {
+        const value = valueToApprove(row, rules);
+        if (value !== null && !(await isApproved(tx, row.id, value))) waiting.add(row.id);
+      }
+    }
+    return waiting;
+  });
 
 /** وافق المدير على هذه القيمة أو أكثر. إذا رفعها التاجر بعدها يُسأل من جديد */
 const isApproved = async (tx: Tx, shipmentId: number, value: number): Promise<boolean> =>

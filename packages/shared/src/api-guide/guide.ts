@@ -16,6 +16,7 @@ import {
   VERIFY_EXAMPLE,
 } from "./examples.ts";
 import { partnerSection } from "./partner-section.ts";
+import { readingSection } from "./reading-section.ts";
 import { readyWays } from "./ready-ways.ts";
 import { API_ROUTES, type GuideLanguage } from "./routes.ts";
 import { blockText, type GuideBlock, type GuideSection, writerFor } from "./writer.ts";
@@ -227,6 +228,7 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
         ),
       ],
     },
+    readingSection(write),
     partnerSection(write, origin),
     carrierSection(write),
     {

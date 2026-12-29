@@ -1,9 +1,13 @@
 /** شحنات المفتاح الحقيقي. تُنشأ وتُعدّل بخدمة تطبيق التاجر نفسها، فقواعدها واحدة */
 import {
+  type ApiCounts,
+  type ApiCountsQuery,
   type ApiShipment,
   type ApiShipmentEdit,
   type ApiShipmentInput,
+  type ApiShipmentList,
   type ApiShipmentPage,
+  type ApiShipmentsQuery,
   type ApiWarningCode,
   apiAmountsProblem,
 } from "@dahab/shared";
@@ -22,6 +26,7 @@ import { opensBeforePaying } from "../merchants/opening-rule.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { areaAfter, areaFor, storeFor } from "./api-place.ts";
 import { ApiProblem } from "./api-problem.ts";
+import { countShipments, listShipments } from "./api-shipment-list.ts";
 import {
   type FoundShipment,
   findApiShipment,
@@ -69,13 +74,12 @@ export class LiveShipments implements ApiShipments {
     });
   }
 
-  search(member: Member, reference: string): Promise<ApiShipment[]> {
-    return this.#db.asMember(member, async (tx) => {
-      const found = await findApiShipments(
-        ...[tx, member, eq(shipments.reference, reference), this.#links],
-      );
-      return found.map(({ shipment }) => shipment);
-    });
+  list(member: Member, query: ApiShipmentsQuery): Promise<ApiShipmentList> {
+    return this.#db.asMember(member, (tx) => listShipments(tx, member, query, this.#links));
+  }
+
+  counts(member: Member, query: ApiCountsQuery): Promise<ApiCounts> {
+    return this.#db.asMember(member, (tx) => countShipments(tx, member, query));
   }
 
   edit(member: Member, number: string, input: ApiShipmentEdit, meta: RequestMeta) {

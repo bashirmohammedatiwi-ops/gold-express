@@ -3,14 +3,20 @@
  * تُفحص وتُسعّر كالحقيقية، ثم يحركها المبرمج بنفسه خطوة خطوة.
  */
 import {
+  type ApiCounts,
+  type ApiCountsQuery,
   type ApiEventShipment,
   type ApiShipment,
   type ApiShipmentEdit,
   type ApiShipmentInput,
+  type ApiShipmentList,
   type ApiShipmentPage,
+  type ApiShipmentsQuery,
   type ApiWarningCode,
   apiAmountsProblem,
+  countedDays,
   FAILURE_REASONS,
+  FINAL_STATUSES,
   GOVERNORATES,
   INITIAL_WORK_RULES,
   memberCan,
@@ -20,19 +26,22 @@ import {
   testStateText,
   valueToApprove,
 } from "@dahab/shared";
-import { and, asc, eq, inArray, lt, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { testShipments } from "../../db/schema/index.ts";
 import { newToken } from "../../lib/crypto.ts";
 import { fromUniqueViolation } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
+import { pageOf } from "../../lib/page.ts";
 import { sameStore } from "../../lib/scope.ts";
 import { type KnownArea, knownAreas } from "../areas/open-areas.ts";
 import type { Label } from "../labels/label-data.ts";
 import type { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
+import { onDays } from "../shipments/shipment-filters.ts";
 import { tellMerchant } from "../webhooks/tell.ts";
-import { areaAfter, areaFor, storeFor } from "./api-place.ts";
+import { areaAfter, areaFor, assertOwnStore, storeFor } from "./api-place.ts";
 import { ApiProblem } from "./api-problem.ts";
+import { toCounts } from "./api-shipment-list.ts";
 import { type Links, warningsOf } from "./api-shipment-view.ts";
 import type { ApiShipments } from "./api-shipments.ts";
 
@@ -71,13 +80,45 @@ export class TestShipments implements ApiShipments {
     });
   }
 
-  search(member: Member, reference: string): Promise<ApiShipment[]> {
+  list(member: Member, query: ApiShipmentsQuery): Promise<ApiShipmentList> {
+    const { reference, phone, status, cursor, limit } = query;
+    const said = (field: "phone" | "phone2" | "status") =>
+      sql`${testShipments.shipment} ->> ${sql.raw(`'${field}'`)}`;
     return this.#db.asMember(member, async (tx) => {
       const rows = await tx
         .select()
         .from(testShipments)
-        .where(and(eq(testShipments.reference, reference), mine(member)));
-      return rows.map((row) => this.#view(member, row));
+        .where(
+          and(
+            mine(member),
+            await inQuery(tx, member, { ...query, from: query.created_from, to: query.created_to }),
+            reference === undefined ? undefined : eq(testShipments.reference, reference),
+            phone === undefined
+              ? undefined
+              : or(eq(said("phone"), phone), eq(said("phone2"), phone)),
+            status && inArray(said("status"), status),
+            cursor === undefined ? undefined : lt(testShipments.id, cursor),
+          ),
+        )
+        .orderBy(desc(testShipments.id))
+        .limit(limit + 1);
+      const { items, nextCursor } = pageOf(rows, ({ id }) => id, limit);
+      return { items: items.map((row) => this.#view(member, row)), next: nextCursor };
+    });
+  }
+
+  counts(member: Member, query: ApiCountsQuery): Promise<ApiCounts> {
+    const days = countedDays(query);
+    return this.#db.asMember(member, async (tx) => {
+      const rows = await tx
+        .select({ shipment: testShipments.shipment })
+        .from(testShipments)
+        .where(and(mine(member), await inQuery(tx, member, { ...query, ...days })));
+      const statusOf = ({ shipment: { status, is_returning } }: (typeof rows)[number]) => ({
+        ...{ status, count: 1 },
+        returning: Number(is_returning && !FINAL_STATUSES.includes(status)),
+      });
+      return toCounts(days, rows.map(statusOf));
     });
   }
 
@@ -252,6 +293,19 @@ const testLabel = ({ number, shipment }: TestRow): Label => ({
   ...{ address: shipment.address, codAmount: shipment.cod_amount, pieces: shipment.pieces },
   ...{ allowOpen: shipment.allow_open, notes: shipment.notes, trackingToken: number },
 });
+
+/** المتجر والأيام، للقائمة وللعدد */
+async function inQuery(
+  tx: Tx,
+  member: Member,
+  { store_id, from, to }: { store_id?: number; from?: string; to?: string },
+): Promise<SQL | undefined> {
+  if (store_id !== undefined) await assertOwnStore(tx, member, store_id);
+  return and(
+    store_id === undefined ? undefined : eq(testShipments.storeId, store_id),
+    ...onDays(testShipments.createdAt, from, to),
+  );
+}
 
 const isHighValue = ({ cod_amount: codAmount, declared_value: declaredValue }: Amounts) =>
   valueToApprove({ codAmount, declaredValue, wholeAmount: null }, INITIAL_WORK_RULES) !== null;
