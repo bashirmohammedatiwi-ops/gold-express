@@ -53,11 +53,17 @@ export function NoteCounter({
       {NOTES.map((note, index) => {
         const count = notes[`${note}`];
         return (
+          // على الهاتف لا يتسع السطر لثلاثة أعمدة، فينزل المبلغ تحت فئته
           <div
             key={note}
-            className="grid grid-cols-[minmax(3rem,1fr)_auto_minmax(4.5rem,1fr)] items-center gap-2 rounded-control bg-sand px-3 py-1.5 sm:gap-3 sm:px-4"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-control bg-sand px-3 py-1.5 sm:grid-cols-[minmax(3rem,1fr)_auto_minmax(4.5rem,1fr)] sm:px-4"
           >
-            <span className="font-bold tabular-nums">{formatNumber(note)}</span>
+            <span className="tabular-nums sm:contents">
+              <span className="block font-bold">{formatNumber(note)}</span>
+              <span className="block text-muted max-sm:text-xs sm:order-last sm:text-end">
+                {count ? formatNumber(count * note) : ""}
+              </span>
+            </span>
             <span className="flex items-center gap-1.5">
               <Step
                 icon={Minus}
@@ -81,9 +87,6 @@ export function NoteCounter({
                 isDisabled={count === MOST_NOTES}
                 onStep={() => write(`${note}`, String((count ?? 0) + 1))}
               />
-            </span>
-            <span className="text-end text-muted tabular-nums">
-              {count ? formatNumber(count * note) : ""}
             </span>
           </div>
         );
