@@ -56,6 +56,7 @@ const COMPANY_PAGES = {
   account: "/account",
   files: "/files",
   "settings-downloads": "/settings/downloads",
+  missing: "/branches/no-such-branch",
 };
 
 const BRANCH_PAGES = {

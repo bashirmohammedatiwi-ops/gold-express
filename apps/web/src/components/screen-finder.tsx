@@ -81,7 +81,7 @@ function Finder({ onClose }: { onClose: () => void }) {
             setAt(0);
           }}
           onKeyDown={onKeyDown}
-          className="h-12 w-full rounded-field border-[1.5px] border-control-line bg-panel px-3.5 text-base placeholder:text-muted"
+          className="h-12 w-full rounded-field border-[1.5px] border-control-line bg-panel px-3.5 text-base placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
         />
         <div
           ref={list}
