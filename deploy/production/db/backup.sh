@@ -110,10 +110,13 @@ restore_test() {
   drop_drill
   install --directory --owner postgres --mode 700 "$DRILL/data"
   trap drop_drill EXIT
+  local began=$SECONDS took
   as_db pgbackrest --stanza=dahab --pg1-path="$DRILL/data" --archive-mode=off restore
   as_db pg_ctl --pgdata "$DRILL/data" --wait --timeout 7200 --log "$DRILL/data/log" --options \
     "-c listen_addresses= -c unix_socket_directories=$DRILL/data -c shared_buffers=128MB" start >/dev/null ||
     { tail -20 "$DRILL/data/log" >&2 && fail "the restored database did not start"; }
+  # هذا هو زمن رجوع القاعدة إذا ضاع الخادم. راجع «خطة الطوارئ» في docs/deployment.md
+  took=$((SECONDS - began))
 
   local copy=(--host "$DRILL/data")
   [[ $(ask "select ok_at from system_signs where key = 'restore_mark'" "${copy[@]}") == "$mark" ]] ||
@@ -125,6 +128,7 @@ restore_test() {
   check_photos
   sign restore_test
   echo "restore test passed: $lines ledger lines, and the mark of $mark came back"
+  echo "the database came back in $((took / 60))m $((took % 60))s"
 }
 
 # جزء من 256 من الصور يُقرأ من النسخة كاملاً ويُقارن بالأصل. يومان، فما حُذف أو أُضيف الليلة لا يُحسب فرقاً

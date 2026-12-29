@@ -8,6 +8,7 @@ import { ScreenTools } from "@/components/screen-tools";
 import { ButtonLink, NotAllowed, Panel } from "@/components/ui";
 import { PlainDownload } from "@/features/downloads/plain-download";
 import { PORTAL_SHORTCUTS, PortalBar } from "@/features/portal/shell/portal-bar";
+import { CARRIER_FIRST_DAY } from "@/features/help/first-day";
 import { queryString } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
 import { useCarrierUser, useIsManager } from "../queries";
@@ -25,8 +26,16 @@ export const downloadOf = ({ name, filters = {} }: Download, format: string) =>
 
 /** شاشة من بوابة الشركة، ومعها شرحها وتنزيلها. الملفات للمدير وحده */
 export function CarrierPage({ download, ...frame }: FrameProps & { download?: Download }) {
+  const { job } = useCarrierUser();
   const isManager = useIsManager();
-  const tools = <ScreenTools help={carrierHelpAt(usePathname())} shortcuts={PORTAL_SHORTCUTS} />;
+  const pathname = usePathname();
+  const tools = (
+    <ScreenTools
+      help={carrierHelpAt(pathname)}
+      firstDay={pathname === "/" ? CARRIER_FIRST_DAY[job] : undefined}
+      shortcuts={PORTAL_SHORTCUTS}
+    />
+  );
   return (
     <PageFrame
       {...frame}

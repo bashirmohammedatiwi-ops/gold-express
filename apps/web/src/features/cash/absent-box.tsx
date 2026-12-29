@@ -52,7 +52,12 @@ export function AbsentBoxDialog({
 
 /** ما ينتظر شهادة المستخدم. لا يظهر شيء حين لا ينتظره شيء */
 export function BoxesToWitness() {
-  const waiting = useQuery(boxWitnessQuery).data ?? [];
+  const me = useMe();
+  // المدقق يفتح الصفحة ولا يشهد، والسيرفر يردّ سؤاله
+  const mayWitness = (["cash.receive", "cash.approve", "couriers.witness"] as const).some(
+    (permission) => can(me, permission),
+  );
+  const waiting = useQuery({ ...boxWitnessQuery, enabled: mayWitness }).data ?? [];
   return waiting.map((check) => <ToWitness key={check.id} check={check} />);
 }
 

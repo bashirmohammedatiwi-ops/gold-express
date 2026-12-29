@@ -3,12 +3,12 @@ import { notesOf, type TransferDetail } from "@dahab/shared";
 import {
   type APIRequestContext,
   expect,
-  type Page,
   type PlaywrightWorkerArgs,
   test,
 } from "@playwright/test";
 import { resetRequestCounts } from "../../api/test/e2e-database.ts";
 import { ADMIN, openSection, shotAll, signedInOnce } from "./helpers.ts";
+import { buttonsOf, openEveryScreen, sectionsOf } from "./people/looking.ts";
 
 test.beforeAll(resetRequestCounts);
 
@@ -24,35 +24,6 @@ type StoredSession = string | Awaited<ReturnType<typeof signedInOnce>>;
 type Playwright = PlaywrightWorkerArgs["playwright"];
 const sessionOf = (playwright: Playwright, baseURL: string | undefined, phone: string) =>
   signedInOnce(playwright, baseURL ?? "", phone);
-
-const menu = (page: Page) => page.getByRole("navigation", { name: "الأقسام" });
-const sectionsOf = async (page: Page): Promise<string[]> => {
-  await expect(menu(page).getByRole("link").first()).toBeVisible();
-  return menu(page).locator("div > a").allTextContents();
-};
-const finder = (page: Page) => page.getByRole("dialog", { name: "اذهب إلى شاشة" });
-/** كل شاشة يعرضها له النظام: تُفتح له، ولا تقول إنها ليست له ولا إنها تعطلت */
-async function openEveryScreen(page: Page): Promise<string[]> {
-  await page.goto("/account");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.keyboard.press("Control+k");
-  await expect(finder(page).getByRole("combobox")).toBeFocused();
-  const hrefs = await finder(page)
-    .getByRole("option")
-    .evaluateAll((options) => options.map((option) => option.getAttribute("href") ?? ""));
-  const refused: string[] = [];
-  page.on("response", (response) => {
-    if (response.status() === 403) refused.push(`${page.url()} ${response.url()}`);
-  });
-  for (const href of hrefs) {
-    await page.goto(href);
-    await expect(page.getByRole("button", { name: "شرح الشاشة" }), href).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByText("ليست من صلاحيتك"), href).toHaveCount(0);
-  }
-  expect(refused).toEqual([]);
-  return hrefs;
-}
 
 /** توريد يخرج من فرع بغداد: تأمر به الإدارة، ويعدّه محاسبه ويختمه، ويشهد اثنان */
 async function sendRemit(playwright: Playwright, baseURL = "") {
@@ -214,24 +185,6 @@ test("كاتب الشحنات يفتح على الوصل، ويكتب ويرفع
   await page.goto("/payouts");
   await expect(page.getByText("ليست من صلاحيتك")).toBeVisible();
 });
-
-/** ما يضغطه من يتابع: فلتر وتنزيل وما بعده من القائمة. غيره عمل لا يحق له، فلا يظهر له زره */
-const LOOKING = [
-  /^(شرح الشاشة|اذهب إلى شاشة|آخر تحديث|تنزيل|الأعمدة|أضف شرطاً|عرض المزيد|نسخ الرابط)/,
-  /^(الكل|متأخرة|راجعة لم تصل التاجر|مؤجلة إلى اليوم|لم يُدفع للتاجر|بلا منطقة)$/,
-];
-
-async function buttonsOf(page: Page): Promise<string[]> {
-  const names = await page
-    .getByRole("main")
-    .getByRole("button")
-    .evaluateAll((all) =>
-      all
-        .filter((one) => (one as HTMLElement).offsetParent !== null)
-        .map((one) => (one.getAttribute("aria-label") ?? one.textContent ?? "").trim()),
-    );
-  return names.filter((name) => !LOOKING.some((look) => look.test(name)));
-}
 
 test("الإدارة العليا تتابع كل شيء على الحاسوب والهاتف، ولا تجد زراً يغيّر شيئاً", async ({
   browser,
