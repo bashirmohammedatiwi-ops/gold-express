@@ -30,8 +30,28 @@
 #std.line(length: 100%, stroke: 1.2pt + gold)
 #text(fill: muted, data.about.map(((label, value)) => [#label: #text(fill: ink, value)]).join(h(14pt)))
 
-#for sheet in data.sheets {
-  if data.sheets.len() > 1 { block(above: 14pt, below: 7pt, text(12pt, weight: "bold", sheet.title)) }
+// البيان وقيمته متجاوران، وفي السطر أكثر من واحد: رأس الورقة لا يأخذ نصفها
+#let pairs(facts) = {
+  let across = if data.landscape { 3 } else { 2 }
+  grid(
+    columns: (auto, 1fr) * across,
+    stroke: (bottom: 0.4pt + line),
+    inset: (x: 4pt, y: 5pt),
+    ..facts.map(it => (text(fill: muted, it.label), text(weight: "bold", cell(it.text, it.ltr)))).flatten(),
+    // ما نقص من آخر سطر، ليكتمل خطه
+    ..range(calc.rem-euclid(-facts.len(), across) * 2).map(_ => []),
+  )
+}
+
+#for (index, sheet) in data.sheets.enumerate() {
+  // عنوان الورقة فوق بياناتها يكفي أول أقسامها
+  if data.sheets.len() > 1 and not (index == 0 and sheet.facts != none) {
+    block(above: 14pt, below: 7pt, sticky: true, text(12pt, weight: "bold", sheet.title))
+  }
+  if sheet.facts != none {
+    pairs(sheet.facts)
+    continue
+  }
   table(
     columns: sheet.widths.map(width => width * 1fr),
     align: start,
@@ -48,4 +68,14 @@
     },
   )
   if sheet.rows.len() == 0 { text(fill: muted)[لا شيء هنا.] }
+}
+
+// في آخر الورقة لا بين بياناتها، ولا يفترق التوقيع عن أخيه بين صفحتين
+#if data.signatures.len() > 0 {
+  block(above: 34pt, breakable: false, grid(
+    columns: (1fr,) * calc.min(data.signatures.len(), 3),
+    column-gutter: 10mm,
+    row-gutter: 14mm,
+    ..data.signatures.map(name => [#text(10pt, name) #box(width: 1fr, repeat(text(fill: muted, ".")))]),
+  ))
 }

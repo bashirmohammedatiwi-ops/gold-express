@@ -1,32 +1,55 @@
 /** ملف PDF للطباعة. الشكل في document.typ، وهنا البيانات فقط */
-import { formatNumber, isoDayOf, TIME_ZONE } from "@dahab/shared";
-import { type Cell, type ExportDocument, type Sheet, withDirection } from "./document.ts";
+import { formatDateTime, formatNumber, LOCALE, TIME_ZONE } from "@dahab/shared";
+import { BLANK, type Cell, type ExportDocument, type Sheet, withDirection } from "./document.ts";
 import { compileTypst } from "./typst.ts";
 
 /** أكثر من هذا لا تتسع له الورقة الطولية */
 const PORTRAIT_COLUMNS = 5;
 
-const clock = new Intl.DateTimeFormat("en-GB", {
+/** «27 كانون الأول 11:09 ص». السنة تُكتب إذا لم تكن سنة الورقة، وهي في رأسها */
+const thisYear = new Intl.DateTimeFormat(LOCALE, {
   timeZone: TIME_ZONE,
-  hour: "2-digit",
+  day: "numeric",
+  month: "long",
+  hour: "numeric",
   minute: "2-digit",
 });
+const yearOf = new Intl.DateTimeFormat("en", { timeZone: TIME_ZONE, year: "numeric" });
+
+function momentText(iso: string): string {
+  const moment = new Date(iso);
+  const isThisYear = yearOf.format(moment) === yearOf.format(new Date());
+  const text = isThisYear ? thisYear.format(moment) : formatDateTime(iso);
+  // «ص» لا تنزل وحدها إلى سطر ثانٍ
+  return text.replace(/\s(?=[صم]$)/, "\u00a0");
+}
 
 function textOf(value: Cell, kind: Sheet["columns"][number]["kind"]): string {
   if (value === null) return "";
   if (typeof value === "number") return formatNumber(value);
-  if (kind !== "moment") return withDirection(value);
-  const moment = new Date(value);
-  return `${isoDayOf(moment)} ${clock.format(moment)}`;
+  return kind === "moment" ? momentText(value) : withDirection(value);
 }
 
-function printed({ title, columns, rows, totals }: Sheet) {
+/** الهاتف والرقم يُقرآن من اليسار ولو كانا في خانة كلام */
+const readsLeft = (value: string) => /^[\d\s,.•+-]+$/.test(value.replace("\u200e", ""));
+
+function printed({ title, columns, rows, totals, isFacts }: Sheet) {
+  if (isFacts) {
+    const known = rows
+      .filter(([, value]) => value !== BLANK)
+      .map(([label, value]) => {
+        const text = textOf(value ?? null, "text");
+        return { label, text, ltr: readsLeft(text) };
+      });
+    return { title, facts: known, head: [] };
+  }
   const shown = columns.flatMap((column, i) => (column.excelOnly ? [] : [{ ...column, i }]));
   const line = (row: Cell[]) => shown.map(({ i, kind }) => textOf(row[i] ?? null, kind));
   return {
     title,
     widths: shown.map(({ width }) => width),
-    ltr: shown.map(({ kind }) => kind !== "text"),
+    facts: null,
+    ltr: shown.map(({ kind }) => kind === "code" || kind === "number"),
     head: shown.map(({ label }) => label),
     rows: rows.map(line),
     totals: totals && line(totals),
@@ -40,5 +63,8 @@ export function toPdf({ title, about, sheets }: ExportDocument): Buffer {
     about,
     landscape: pages.some(({ head }) => head.length > PORTRAIT_COLUMNS),
     sheets: pages,
+    signatures: sheets.flatMap(({ rows }) =>
+      rows.flatMap(([label, value]) => (value === BLANK ? [label] : [])),
+    ),
   });
 }
