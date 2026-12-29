@@ -63,7 +63,6 @@ export const bulkBody = bulkPreviewBody.refine(hasNote, { path: ["note"], messag
  * - failed: عطل عندنا. تُعاد كما هي.
  */
 export const BULK_OUTCOMES = ["changes", "refused", "waits", "failed"] as const;
-export type BulkOutcome = (typeof BULK_OUTCOMES)[number];
 
 export const bulkResultSchema = z.object({
   items: z.array(
