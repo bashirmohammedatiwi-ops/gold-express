@@ -160,7 +160,8 @@ export const authModule: Module = {
     );
     app.delete(
       "/api/auth/sessions/:id",
-      { onRequest: ready, schema: { params: uuidParam, response: { 200: ok } } },
+      // جلساته هو، فيخرج منها ولو كان دوره اطلاعاً فقط
+      { onRequest: signedInFully, schema: { params: uuidParam, response: { 200: ok } } },
       async (request) => {
         await sessions.revoke(authOf(request), request.params.id, metaOf(request));
         return done;

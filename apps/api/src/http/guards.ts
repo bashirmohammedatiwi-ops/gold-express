@@ -1,5 +1,5 @@
 /** من صاحب الطلب، وما المسموح له */
-import { can, HOME_WORK, type Permission, type Stage, WORK_HEADER } from "@dahab/shared";
+import { can, HOME_WORK, onlyReads, type Permission, type Stage, WORK_HEADER } from "@dahab/shared";
 import type { FastifyRequest } from "fastify";
 import type { RequestMeta } from "../lib/actor.ts";
 import type { Background } from "../lib/background.ts";
@@ -53,9 +53,17 @@ function assertSameWork(request: FastifyRequest): void {
     );
   }
 }
+const READS = ["GET", "HEAD"];
+/** هنا لكل المسارات معاً، فمسار جديد يكتب بصلاحية قراءة لا يُفتح لمن دوره اطلاع فقط */
+function assertMayWrite({ method, auth }: FastifyRequest): void {
+  if (!READS.includes(method) && auth && onlyReads(auth.actor)) {
+    throw forbidden("دورك للاطلاع فقط، ولا يغيّر شيئاً");
+  }
+}
 export const ready = async (request: FastifyRequest) => {
   await signedInFully(request);
   assertSameWork(request);
+  assertMayWrite(request);
 };
 
 /** يفتح الطلب لمن أكمل الدخول وله واحدة من هذه الصلاحيات */

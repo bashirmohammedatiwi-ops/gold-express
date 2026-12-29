@@ -17,6 +17,15 @@ export const receivesCash = (actor: Actor): boolean => inAnyWork(actor, "cash.re
 export const countsCash = (actor: Actor): boolean =>
   receivesCash(actor) || inAnyWork(actor, "couriers.witness");
 
+/** محاسب الإدارة يعدّ التوريد، ونقد المندوب يُعدّ أمامه في فرعه. فمن يغطي فرعاً يعدّ فيه من تغطيته */
+export const countsCouriers = (actor: Actor): boolean =>
+  can(actor, "cash.receive") && actor.scope !== "company";
+/** قد يعرف مندوباً يقف أمامه بكم سلّم: يعدّ نقده أو يشهد عليه، بعمله هذا أو بعمل آخر له */
+export const facesCouriers = (actor: Actor): boolean =>
+  countsCouriers(actor) ||
+  inAnyWork(actor, "couriers.witness") ||
+  (actor.elsewhere?.includes("cash.receive") ?? false);
+
 /** نقد هذه الشحنة ما زال بذمة المندوب. لاستعلام فيه جدول الشحنات */
 export const CASH_NOT_COUNTED = sql<boolean>`(${IS_DELIVERED} and exists (
   select 1 from ${merchantDues} where ${merchantDues.shipmentId} = ${shipments.id}

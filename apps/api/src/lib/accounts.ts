@@ -4,14 +4,15 @@ import { and, eq } from "drizzle-orm";
 import type { Tx } from "../db/client.ts";
 import { branchCovers, branches, regions, roles, users } from "../db/schema/index.ts";
 import type { Actor } from "./actor.ts";
-import { COUNTS_ELSEWHERE, COVER_IS_LIVE } from "./covers.ts";
+import { COUNTING, COUNTS_IN_COVERS, COVER_IS_LIVE } from "./covers.ts";
 
 export interface Account {
   user: typeof users.$inferSelect;
   role: typeof roles.$inferSelect;
   branch: typeof branches.$inferSelect | null;
   region: typeof regions.$inferSelect | null;
-  elsewhere: Permission[];
+  /** ما يعدّه في تغطياته */
+  inCovers: Permission[];
 }
 
 /** تغطية تعمل الآن: دورها وفرعها بدل دوره وفرعه */
@@ -30,7 +31,10 @@ export function isActive({ user, branch, region }: Account): boolean {
 
 /** بعمله الأصلي، أو بتغطيته وحدها. لا يجتمع الاثنان، فلا يصير نطاقه أكبر من أي منهما */
 export function toActor(account: Account, cover: CoverAtWork | null = null): Actor {
-  const { user, elsewhere } = account;
+  const { user, inCovers } = account;
+  // من يغطي الآن يبقى عمله الأصلي عملاً آخر له
+  const own = cover ? account.role.permissions.filter((one) => COUNTING.includes(one)) : [];
+  const elsewhere = [...inCovers, ...own];
   const { role, branch } = cover ?? account;
   return {
     id: user.id,
@@ -77,7 +81,7 @@ async function accountOf(tx: Tx, id: string): Promise<Account | undefined> {
       role: roles,
       branch: branches,
       region: regions,
-      elsewhere: COUNTS_ELSEWHERE,
+      inCovers: COUNTS_IN_COVERS,
     })
     .from(users)
     .innerJoin(roles, eq(roles.key, users.role))

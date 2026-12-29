@@ -13,7 +13,7 @@ import {
 import { coverAtWork, isActive, toActor } from "../../lib/accounts.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { aboutSelf, writeAudit } from "../../lib/audit.ts";
-import { COUNTS_ELSEWHERE, HAS_COVERS } from "../../lib/covers.ts";
+import { COUNTS_IN_COVERS, HAS_COVERS } from "../../lib/covers.ts";
 import { sha256 } from "../../lib/crypto.ts";
 import { notFound } from "../../lib/errors.ts";
 import { countRequest } from "./request-rate.ts";
@@ -62,7 +62,7 @@ export class SessionsService {
           branch: branches,
           region: regions,
           device: deviceRequests,
-          elsewhere: COUNTS_ELSEWHERE,
+          inCovers: COUNTS_IN_COVERS,
           hasCovers: HAS_COVERS,
         })
         .from(sessions)

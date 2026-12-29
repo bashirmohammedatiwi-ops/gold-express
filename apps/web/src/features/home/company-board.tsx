@@ -1,6 +1,6 @@
 "use client";
 
-import { can, newSystemOnly, type Overview } from "@dahab/shared";
+import { can, newSystemOnly, type Overview, onlyReads } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { NamedOptions } from "@/components/choices";
@@ -106,26 +106,17 @@ function Board({
   filters: HomeFilters;
   isToday: boolean;
 }) {
-  const decisions = useDecisions(data, filters);
   // أرقام «الآن» هذه للشركة أو لفرع، لا لإقليم اختير ولا ليوم مضى
   const isNow = isToday && !filters.regionId;
-  const seesCash = can(useMe(), "money.read") && isNow;
+  const me = useMe();
+  const seesCash = can(me, "money.read") && isNow;
+  // من يتابع ولا يقرر لا يُقال له إن شيئاً ينتظره
+  const decides = !onlyReads(me);
   const partial = newSystemOnly(data.twoSystems);
   return (
     <>
       {partial && <Notice tone="neutral">{partial}.</Notice>}
-      <Panel>
-        <PanelTitle
-          aside={
-            decisions.length > 0 && (
-              <Badge tone="warn">الأمور المفتوحة: {formatNumber(decisions.length)}</Badge>
-            )
-          }
-        >
-          تحتاج قرارك
-        </PanelTitle>
-        <DecisionWork items={decisions} />
-      </Panel>
+      {decides && <Decisions data={data} filters={filters} />}
       <div className={clsx("grid items-start gap-4.5", seesCash && "xl:grid-cols-2")}>
         {seesCash && <CashPanel branchId={filters.branchId} />}
         <DayTable data={data} isToday={isToday} />
@@ -142,5 +133,23 @@ function Board({
       </div>
       {!filters.branchId && <NeedyBranches filters={filters} />}
     </>
+  );
+}
+
+function Decisions({ data, filters }: { data: Overview; filters: HomeFilters }) {
+  const decisions = useDecisions(data, filters);
+  return (
+    <Panel>
+      <PanelTitle
+        aside={
+          decisions.length > 0 && (
+            <Badge tone="warn">الأمور المفتوحة: {formatNumber(decisions.length)}</Badge>
+          )
+        }
+      >
+        تحتاج قرارك
+      </PanelTitle>
+      <DecisionWork items={decisions} />
+    </Panel>
   );
 }

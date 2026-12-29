@@ -89,7 +89,8 @@ function AtHome({ work, move }: { work: Work; move: Move }) {
       <p className="min-w-0 flex-1 basis-56">
         {live.length > 1 ? (
           <>
-            <b>تغطي {counted(live.length, "branch", "object")}</b>. أنت الآن في عملك: {work.home.place}.
+            <b>تغطي {counted(live.length, "branch", "object")}</b>. أنت الآن في عملك:{" "}
+            {work.home.place}.
           </>
         ) : only ? (
           <>

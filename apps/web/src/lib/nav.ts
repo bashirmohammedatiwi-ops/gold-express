@@ -1,8 +1,9 @@
-import { can, type Me, type Permission } from "@dahab/shared";
+import { can, type Me, onlyEnters, onlyReads, type Permission, REPORTS } from "@dahab/shared";
 import {
   Banknote,
   Building2,
   ChartColumn,
+  FileSpreadsheet,
   HandCoins,
   Headset,
   House,
@@ -20,6 +21,7 @@ import {
   UserCheck,
   Users,
   Wallet,
+  Waypoints,
 } from "lucide-react";
 import {
   BOX_TABS,
@@ -157,7 +159,7 @@ const cases: MenuItem = {
 };
 
 /**
- * أربع قوائم بترتيب التصميم، وفيها الأقسام المبنية فقط. قسم جديد يعني سطراً هنا.
+ * قائمة لكل عمل بترتيب التصميم، وفيها الأقسام المبنية فقط. قسم جديد يعني سطراً هنا.
  * هذا للترتيب لا للحماية: المنع الحقيقي في السيرفر.
  */
 const COMPANY: readonly MenuItem[] = [
@@ -280,6 +282,66 @@ const FOLLOW: readonly MenuItem[] = [
   reports,
 ];
 
+const home: MenuItem = {
+  href: "/",
+  label: "الرئيسية",
+  icon: House,
+  needsAny: ["dashboard.use"],
+};
+/** المحاسب العام: توريد الفروع أولاً، ثم أرقام الشركة. نقد المندوبين يُعدّ في الفروع */
+const ACCOUNTS: readonly MenuItem[] = [
+  home,
+  { ...money, href: "/remit", tabs: MONEY_TABS.filter(({ href }) => href !== "/cash") },
+  reports,
+  shipments,
+  merchants,
+  { ...cases, label: "التعويضات والخصم", tabs: CASE_TABS.filter(({ href }) => href !== "/cases") },
+];
+/** من يتابع ولا يعمل: أرقام وأسماء، ولا شاشة فيها عمل ينتظره */
+const WATCH: readonly MenuItem[] = [
+  // من الرئيسية يفتح الفرع ومندوبيه
+  { ...home, covers: ["/branches", "/couriers"] },
+  {
+    href: "/reports/map",
+    label: REPORTS.map.label,
+    short: "الخريطة",
+    icon: Waypoints,
+    needsAny: REPORTS.map.permissions,
+  },
+  reports,
+  shipments,
+  merchants,
+];
+/** كاتب الشحنات: الوصل، ثم الملف، ثم ما كتبه */
+const ENTRY: readonly MenuItem[] = [
+  {
+    href: "/shipments/entry",
+    label: "إدخال متتابع",
+    short: "إدخال",
+    icon: ScanBarcode,
+    needsAny: ["shipments.write"],
+  },
+  {
+    href: "/shipments/files",
+    label: "شحنات من ملف",
+    short: "من ملف",
+    icon: FileSpreadsheet,
+    needsAny: ["shipments.write"],
+  },
+  { ...shipments, tabs: [] },
+  merchants,
+];
+
+/** يكتب شحنات فرعه، ولا يخزنها ولا يوزعها */
+export const worksAtEntry = (me: Me["user"]): boolean => me.scope === "branch" && onlyEnters(me);
+
+/** يستلم توريد الفروع ويقرأ أرقام الشركة، ولا يدير موظفيها */
+export const worksInAccounts = (me: Me["user"]): boolean =>
+  me.scope === "company" &&
+  can(me, "cash.receive") &&
+  can(me, "money.read") &&
+  !can(me, "users.write");
+
 /** يتابع ولا يدير أحداً */
 export const worksInFollowUp = (me: Me["user"]): boolean =>
   can(me, "shipments.follow_up") && !can(me, "users.read");
@@ -304,7 +366,9 @@ const permitted = <T extends { needsAny: readonly Permission[]; isCompanyWide?: 
 
 function menuOf(me: Me["user"]): readonly MenuItem[] {
   if (worksInFollowUp(me)) return FOLLOW;
-  if (me.scope !== "branch") return COMPANY;
+  if (worksInAccounts(me)) return ACCOUNTS;
+  if (me.scope !== "branch") return onlyReads(me) ? WATCH : COMPANY;
+  if (worksAtEntry(me)) return ENTRY;
   if (worksAtCashDesk(me)) return CASHIER;
   return worksInStore(me) ? STORE : BRANCH;
 }
@@ -322,7 +386,7 @@ export const sectionsOf = (me: Me["user"]): Section[] =>
 export const offMenuOf = (me: Me["user"]): Tab[] => permitted(me, OFF_MENU_TABS);
 
 const EVERY_SCREEN: readonly Pick<Tab, "href" | "label" | "needsAny" | "isCompanyWide">[] = [
-  ...[moving, ...COMPANY, ...BRANCH, ...STORE, ...CASHIER, ...FOLLOW].flatMap((item) =>
+  ...[moving, ...COMPANY, ...BRANCH, ...STORE, ...CASHIER, ...FOLLOW, ...ENTRY].flatMap((item) =>
     // القسم الذي له شاشات يُفتح على إحداها، فصلاحيته صلاحيتها
     item.tabs && !item.hasCards ? item.tabs : [item, ...(item.tabs ?? [])],
   ),

@@ -77,9 +77,7 @@ test("يغطي فرعين أسبوعاً، ويعمل في واحد كل مرة�
   await expect(page.getByRole("link", { name: "حسابي" })).toContainText("الكرخ");
   await expect(bar(page)).toContainText("تغطي فرع بابل");
 
-  await admin.goto("/users");
-  await admin.getByRole("searchbox").first().fill(PHONE);
-  await admin.getByRole("link", { name: `ملف ${name}` }).click();
+  await admin.getByRole("link", { name }).first().click();
   await expect(admin.getByRole("heading", { name: "التغطية المؤقتة" })).toBeVisible();
   await shotAll(admin, "user-covers");
 });

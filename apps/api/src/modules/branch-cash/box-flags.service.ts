@@ -20,6 +20,7 @@ import {
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, notFound } from "../../lib/errors.ts";
+import { receivesCash } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 
@@ -32,9 +33,10 @@ export class BoxFlagsService {
     this.#db = db;
   }
 
-  /** حركات صناديق الفرع، الأحدث أولاً */
+  /** حركات صناديق الفرع حتى هذه اللحظة، الأحدث أولاً. مجموعها ما في الصندوق، فلا يفتحها من سيعدّه */
   moves(actor: Actor, { branchId, cursor }: z.output<typeof boxMoveListQuery>, size = PAGE) {
     return this.#db.asActor(actor, async (tx) => {
+      if (receivesCash(actor)) throw forbidden("من يعدّ النقد يقرأ كشف الصندوق حتى آخر جرد له");
       const rows = await selectMoves(
         tx,
         and(

@@ -29,7 +29,7 @@ import {
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
-import { countsCash, receivesCash } from "../../lib/hidden-cash.ts";
+import { facesCouriers, receivesCash } from "../../lib/hidden-cash.ts";
 import { PAGE } from "../../lib/page.ts";
 
 /** بند كل حساب. اثنان لمن قد يكون لنا عليه وقد يكون له علينا: الأول إذا كان لنا */
@@ -114,9 +114,12 @@ const itemOf = (then: Then): SQL<PositionItem> => sql`case
 const asRead = (item: PositionItem, sum: number): number =>
   (POSITION_ITEMS[item].side === "ours" ? sum : -sum) || 0;
 
-export const positionOf = (db: Db, actor: Actor, day: string): Promise<Position> =>
+export const positionOf = (db: Db, actor: Actor, chosen?: string): Promise<Position> =>
   db.asActor(actor, async (tx) => {
-    await assertMaySee(tx, actor, day);
+    const today = isoDayOf(new Date());
+    const lastDay = await lastDayFor(tx, actor);
+    const day = chosen ?? lastDay ?? today;
+    assertSees(day, lastDay);
     const then = balancesAt(tx, day);
     const rows = await tx
       .select({
@@ -135,7 +138,7 @@ export const positionOf = (db: Db, actor: Actor, day: string): Promise<Position>
         return POSITION_ITEMS[item].side === side ? sum + amount : sum;
       }, 0);
     const totals = { ours: totalOf("ours"), owed: totalOf("owed"), company: totalOf("company") };
-    return { day, items, totals, difference: totals.ours - totals.owed - totals.company };
+    return { day, lastDay, items, totals, difference: totals.ours - totals.owed - totals.company };
   });
 
 /** أصحاب بند واحد، الأكبر أولاً. مجموعهم هو رقم البند */
@@ -146,7 +149,7 @@ export const positionAccounts = (
   size = PAGE,
 ): Promise<PositionAccounts> =>
   db.asActor(actor, async (tx) => {
-    await assertMaySee(tx, actor, day);
+    assertSees(day, await lastDayFor(tx, actor));
     const then = balancesAt(tx, day);
     const rows = await tx
       .select({
@@ -182,27 +185,31 @@ export const positionAccounts = (
     };
   });
 
-async function assertMaySee(tx: Tx, actor: Actor, day: string): Promise<void> {
-  if (actor.scope !== "company") throw forbidden("المركز المالي للإدارة العامة وحدها");
+function assertSees(day: string, lastDay: string | null): void {
   if (day > isoDayOf(new Date())) throw new AppError(422, "invalid", "هذا اليوم لم يأتِ بعد");
-  if (!countsCash(actor)) return;
-  // من يعدّ نقداً لا يعرف كم هو قبل العدّ. وكل بند آخر يكشفه بالطرح، فلا يظهر شيء من ذلك اليوم
+  if (lastDay !== null && day > lastDay) {
+    throw new AppError(
+      409,
+      "cash_not_counted",
+      `في الشركة نقد لم يُعدّ، ومن يعدّه لا يعرف كم هو قبل العدّ. آخر يوم تراه ${formatDate(lastDay)}`,
+    );
+  }
+}
+
+/** null: يرى كل يوم. من يعدّ نقداً لا يعرف كم هو قبل العدّ، وكل بند آخر يكشفه بالطرح، فلا يظهر شيء من ذلك اليوم */
+async function lastDayFor(tx: Tx, actor: Actor): Promise<string | null> {
+  if (actor.scope !== "company") throw forbidden("المركز المالي للإدارة العامة وحدها");
+  if (!facesCouriers(actor) && !receivesCash(actor)) return null;
   const [{ since } = { since: null }] = await tx
     .select({
       since: sql<Date | null>`least(
         (select min(d.at) from merchant_dues d
-          where d.courier_id is not null and d.cash_at is null and d.void_at is null),
+          where d.courier_id is not null and d.cash_at is null and d.void_at is null
+            and ${facesCouriers(actor)}),
         (select min(t.sent_at) from cash_transfers t
           where t.kind = 'remit' and t.status = 'sent' and ${receivesCash(actor)})
       )`.mapWith((at) => at && new Date(at)),
     })
     .from(sql`(select 1) one`);
-  const first = since && isoDayOf(since);
-  if (first && first <= day) {
-    throw new AppError(
-      409,
-      "cash_not_counted",
-      `في الشركة نقد لم يُعدّ، ومن يعدّه لا يعرف كم هو قبل العدّ. آخر يوم تراه ${formatDate(addDays(first, -1))}`,
-    );
-  }
+  return since && addDays(isoDayOf(since), -1);
 }

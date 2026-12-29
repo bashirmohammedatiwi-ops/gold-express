@@ -39,12 +39,12 @@ export const colleaguesInScope = (actor: Actor): SQL | undefined =>
     ? undefined
     : or(usersInScope(actor), coversNow(inBranches(actor, branchCovers.branchId)));
 
-/** ما يعدّه أو يشهد عليه صاحبه في عمل غير الذي أمامه: عمله الأصلي، أو تغطية الآن أو لاحقاً */
-export const COUNTS_ELSEWHERE = sql<Permission[]>`array(
+/** يعدّ نقداً أو يشهد على عدّه */
+export const COUNTING: readonly Permission[] = ["cash.receive", "couriers.witness"];
+/** ما يعدّه أو يشهد عليه في تغطية الآن أو لاحقاً */
+export const COUNTS_IN_COVERS = sql<Permission[]>`array(
   select wanted from unnest(array['cash.receive', 'couriers.witness']) wanted
-  where exists (select from ${roles} own where own.key = ${users.role}
-      and wanted = any (own.permissions))
-    or exists (select from ${branchCovers} join ${roles} covering on covering.key = ${branchCovers.role}
+  where exists (select from ${branchCovers} join ${roles} covering on covering.key = ${branchCovers.role}
       where ${branchCovers.userId} = ${users.id} and ${COVER_IS_AHEAD}
         and wanted = any (covering.permissions)))`;
 

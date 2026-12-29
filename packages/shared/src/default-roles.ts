@@ -1,4 +1,4 @@
-/** الأدوار التسعة التي تبدأ بها الشركة. تُعدّل من شاشة الأدوار، ويصلها جديد كل نسخة مع الترحيل */
+/** الأدوار التي تبدأ بها الشركة. تُعدّل من شاشة الأدوار، ويصلها جديد كل نسخة مع الترحيل */
 import { type Permission, type Scope, SYSTEM_PERMISSION } from "./access.ts";
 
 export interface RoleDefinition {
@@ -44,7 +44,7 @@ const REGION_MANAGER: readonly Permission[] = [
   "compensations.approve",
   "exports.approve",
 ];
-const BRANCH_TEAM = ["supervisor", "operations", "accountant", "support", "courier"];
+const BRANCH_TEAM = ["supervisor", "operations", "accountant", "support", "data_entry", "courier"];
 
 export const DEFAULT_ROLES: readonly RoleDefinition[] = [
   {
@@ -151,6 +151,16 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     requiresMfa: true,
   },
   {
+    key: "general_accountant",
+    label: "محاسب عام",
+    hint: "يستلم توريد الفروع، ويراجع المركز المالي والأرباح وحساب كل فرع.",
+    scopes: ["company"],
+    // لا يشهد على مندوب ولا يعدّ نقده، فيرى المركز المالي حتى آخر يوم وصل توريده
+    permissions: [...EVERY_STAFF, "prices.read", "money.read", "cash.receive"],
+    grants: [],
+    requiresMfa: true,
+  },
+  {
     key: "support",
     label: "متابعة ودعم",
     hint: "يتابع الشحنات المتعثرة، ولا يقبض ولا يدفع.",
@@ -164,6 +174,15 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
       "cases.work",
       "compensations.propose",
     ],
+    grants: [],
+    requiresMfa: false,
+  },
+  {
+    key: "data_entry",
+    label: "إدخال شحنات",
+    hint: "يكتب شحنات التجار ويرفع ملفاتهم، ولا يرى نقداً ولا دفعات.",
+    scopes: ["branch"],
+    permissions: [...EVERY_STAFF, "shipments.write"],
     grants: [],
     requiresMfa: false,
   },
@@ -183,6 +202,16 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     hint: "يطّلع على العمل والسجل، ولا يمس بيانات العمل.",
     scopes: ["company", "region", "branch"],
     permissions: [...EVERY_STAFF, "users.read", "audit.read", "prices.read", "money.read"],
+    grants: [],
+    requiresMfa: true,
+  },
+  {
+    key: "executive",
+    label: "إدارة عليا للاطلاع",
+    hint: "يتابع التقارير وخريطة العمل والشحنات والتجار، ولا يغيّر شيئاً.",
+    scopes: ["company", "region"],
+    // users.read لتقارير المندوبين والموظفين. onlyReads يرفض منه كل كتابة
+    permissions: [...EVERY_STAFF, "users.read", "money.read"],
     grants: [],
     requiresMfa: true,
   },

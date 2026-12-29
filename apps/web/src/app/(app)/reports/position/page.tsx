@@ -26,10 +26,12 @@ import { positionQuery } from "@/lib/report-queries";
 /** أين مال الشركة في آخر يوم يُختار، ولمن هو. كل بند يُفتح إلى أصحابه */
 export default function PositionPage() {
   const [chosen, set] = useFilters("day", "item", "page");
-  const day = chosen.day || daysAgo(0);
   const item = POSITION_ITEM_CODES.find((code) => code === chosen.item);
-  const query = useQuery({ ...positionQuery(day), placeholderData: keepPreviousData });
+  const query = useQuery({ ...positionQuery(chosen.day), placeholderData: keepPreviousData });
   const { data } = query;
+  // بلا يوم في الرابط يختاره السيرفر: آخر يوم يحق له
+  const day = chosen.day || data?.day || daysAgo(0);
+  const lastDay = data?.lastDay ?? null;
   const hrefOf = (code: PositionItem) =>
     `/reports/position${queryString({ day: chosen.day, item: code })}`;
   const holders = item && { day, item, page: chosen.page };
@@ -56,7 +58,7 @@ export default function PositionPage() {
         <FilterDate
           label="آخر يوم"
           value={dayOfText(day)}
-          max={isoDate()}
+          max={lastDay ?? isoDate()}
           onChange={({ target }) => target.value && set({ day: target.value, page: "" })}
         />
       }
@@ -70,6 +72,12 @@ export default function PositionPage() {
         />
       ) : data ? (
         <>
+          {lastDay !== null && (
+            <Notice tone="neutral">
+              آخر يوم تراه {formatDate(dayOfText(lastDay))}. بعده نقد في الطريق ستعدّه أنت، ولا يظهر
+              لك كم هو قبل العدّ.
+            </Notice>
+          )}
           <Balanced position={data} />
           <div className="grid items-start gap-4.5 lg:grid-cols-2">
             <Side side="ours" position={data} hrefOf={hrefOf} />

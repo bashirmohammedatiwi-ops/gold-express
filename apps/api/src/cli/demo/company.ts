@@ -132,6 +132,11 @@ export async function addCompany(tx: Tx, password: string) {
     for (let i = 0; i < COURIERS_PER_BRANCH; i++) await addUser("courier", "branch", place);
   }
   if (!najafSupport) throw new Error("no support in Najaf");
+  // بعد الكل: ترتيب من قبلهم يعطي هواتفهم وأسماءهم
+  await addUser("general_accountant", "company", {}, "07700000012");
+  await addUser("data_entry", "branch", najaf, "07700000013");
+  await addUser("executive", "company", {}, "07700000014");
+  await addUser("executive", "region", euphrates, "07700000015");
   const people = {
     admin,
     treasurer,

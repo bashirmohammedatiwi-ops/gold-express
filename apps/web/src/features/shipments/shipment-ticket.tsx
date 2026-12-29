@@ -1,10 +1,11 @@
 "use client";
 
-import { GOVERNORATES, type Phones, type Shipment } from "@dahab/shared";
+import { GOVERNORATES, onlyReads, type Phones, type Shipment } from "@dahab/shared";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { Eye, Pencil } from "lucide-react";
 import { Button, FormError, Lines, Ticket, textLink } from "@/components/ui";
 import { formatMoney, formatNumber } from "@/lib/format";
+import { useMe } from "@/lib/queries";
 import { CustomerLink } from "./customer-link";
 import { InternalNote } from "./internal-note";
 import { MoneyStub } from "./money-stub";
@@ -84,6 +85,7 @@ function Phone({
   busy: boolean;
   onReveal: () => void;
 }) {
+  const reads = onlyReads(useMe());
   if (phones) {
     return [phones.phone, phones.phone2].map(
       (phone) =>
@@ -99,10 +101,12 @@ function Phone({
       <bdi dir="ltr" className="tabular-nums">
         {masked}
       </bdi>
-      <Button variant="quiet" busy={busy} onClick={onReveal} title="يُسجل باسمك">
-        <Eye aria-hidden className="size-4" />
-        كشف الرقم
-      </Button>
+      {!reads && (
+        <Button variant="quiet" busy={busy} onClick={onReveal} title="يُسجل باسمك">
+          <Eye aria-hidden className="size-4" />
+          كشف الرقم
+        </Button>
+      )}
     </span>
   );
 }

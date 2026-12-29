@@ -18,7 +18,7 @@ import { named } from "../../exports/filters.ts";
 import { actorOf, allow } from "../../http/guards.ts";
 import type { App } from "../../http/module.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { countsCash } from "../../lib/hidden-cash.ts";
+import { countsCash, receivesCash } from "../../lib/hidden-cash.ts";
 import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
 
 /** ما يظهر من أصحاب كل محطة */
@@ -77,13 +77,21 @@ const cashLine = (
       );
       const stops: CashStop[] = [];
       for (const code of seen) stops.push(await stopOf(tx, code, inPlace(STOPS[code].place), size));
-      // مدير الفرع يشهد على إقفال المندوب، فلا يعرف ما عليه قبل العدّ. الإدارة لا تقف أمامه
-      const hidesCouriers = actor.scope === "branch" && countsCash(actor);
       return stops.map((stop) =>
-        hidesCouriers && stop.code === "couriers" && stop.count > 0 ? withoutAmounts(stop) : stop,
+        stop.count > 0 && willCount(actor, stop.code) ? withoutAmounts(stop) : stop,
       );
     }),
   );
+
+/**
+ * ما سيعدّه من يسأل. مدير الفرع يشهد على إقفال المندوب، والإدارة لا تقف أمامه.
+ * ومن يستلم التوريد لا يرى ما خرج، ولا صناديق الفروع: صندوق نقص في لحظة الإرسال يقول كم أُرسل.
+ */
+function willCount(actor: Actor, code: CashStopCode): boolean {
+  if (code === "couriers") return actor.scope === "branch" && countsCash(actor);
+  if (code === "on_the_way") return receivesCash(actor);
+  return code === "branches" && actor.scope === "company" && receivesCash(actor);
+}
 
 const withoutAmounts = (stop: CashStop): CashStop => ({
   ...stop,
