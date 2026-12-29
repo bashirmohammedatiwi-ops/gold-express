@@ -49,6 +49,9 @@ export function ClosingResult({
           ["المطلوب منه", formatNumber(closing.expected)],
         ]}
       />
+      {closing.hasSalary && (
+        <p className="text-muted">له راتب شهري يُدفع له وحده، فلا يأخذه من هذا النقد.</p>
+      )}
       <Difference amount={closing.difference} />
       <State closing={closing} />
     </WorkPanel>

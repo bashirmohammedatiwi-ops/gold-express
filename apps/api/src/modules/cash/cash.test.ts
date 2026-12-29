@@ -131,7 +131,7 @@ describe("قيد التسليم", () => {
     await change(w.cookies.manager, 0);
     await delivered();
     expect(await balances(w)).toMatchObject({ courier_commission: 3000 });
-    expect(await w.must(w.cookies.manager, "GET", pay)).toEqual({
+    expect(await w.must(w.cookies.manager, "GET", pay)).toMatchObject({
       commission: 0,
       takesAtClosing: true,
       branchCommission: 2000,

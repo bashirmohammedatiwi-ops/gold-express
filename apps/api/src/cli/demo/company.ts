@@ -8,8 +8,8 @@ import { createSecrets } from "../../modules/auth/secrets.ts";
 
 const REGIONS = ["إقليم الوسط", "إقليم الفرات الأوسط", "إقليم الجنوب", "إقليم الشمال"];
 const BRANCHES: [code: string, name: string, governorate: Governorate, region: number][] = [
-  ["KRK", "فرع بغداد الكرخ", "baghdad", 0],
-  ["RSF", "فرع بغداد الرصافة", "baghdad", 0],
+  ["BGD", "فرع بغداد", "baghdad", 0],
+  ["HLB", "فرع حلبجة", "halabja", 3],
   ["DYL", "فرع ديالى", "diyala", 0],
   ["ANB", "فرع الأنبار", "anbar", 0],
   ["SLD", "فرع صلاح الدين", "salahaddin", 0],
@@ -84,7 +84,9 @@ export async function addCompany(tx: Tx, password: string) {
   await tx.insert(stations).values([
     { ...najaf, name: "نقطة الكوفة", kind: "pickup_point", address: "قرب جسر الكوفة" },
     { ...najaf, name: "نقطة حي الأمير", kind: "pickup_point", address: "شارع الروان" },
-    { branchId: branchOf("KRK").id, name: "مركز فرز بغداد", kind: "hub", address: "أبو غريب" },
+    // محطتان داخل فرع واحد: لكل منهما موظفوها ومخزونها، والصندوق والتسوية للفرع
+    { branchId: branchOf("BGD").id, name: "الكرخ", kind: "hub", address: "قرب المنصور" },
+    { branchId: branchOf("BGD").id, name: "الرصافة", kind: "hub", address: "قرب الكرادة" },
   ]);
 
   const passwordHash = await hashPassword(password);

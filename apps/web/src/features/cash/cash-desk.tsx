@@ -23,6 +23,7 @@ import {
   WorkPanel,
 } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
+import { underText } from "@/features/couriers/main-courier";
 import { api } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
@@ -80,6 +81,7 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
                     key={other.courierId}
                     tone={DOTS[other.state]}
                     title={other.courierName}
+                    detail={underText(other.mainName)}
                     aside={DESK_STATE_LABELS[other.state]}
                     chosen={other === row}
                     onPick={() => open(other.courierId)}
@@ -126,7 +128,7 @@ function DeskWork({
 }) {
   const me = useMe();
   const { state, closingId, courierId } = row;
-  if (state === "out") return <StillOut courierId={courierId} />;
+  if (state === "out") return <StillOut row={row} />;
   if (closingId !== null) return <ClosingWork id={closingId} next={next} />;
   if (!worksAt(me, branchId, "cash.receive")) {
     return <WorkPanel>ينتظر المحاسب ليعدّ نقده. لا يظهر مبلغه قبل العدّ.</WorkPanel>;
@@ -134,20 +136,27 @@ function DeskWork({
   return <FirstCount courierId={courierId} onCounted={onCounted} />;
 }
 
-function StillOut({ courierId }: { courierId: string }) {
+/** يومه مفتوح، أو يوم من تحته: نقدهما يُعدّ معاً */
+function StillOut({ row: { courierId, courierName, mainName, waitsFor } }: { row: DeskRow }) {
   const me = useMe();
   return (
     <WorkPanel
       actions={
         can(me, "couriers.witness") && (
-          <ButtonLink size="main" href={`/couriers/${courierId}`}>
-            افتح يومه
+          <ButtonLink size="main" href={`/couriers/${waitsFor?.courierId ?? courierId}`}>
+            {waitsFor ? `افتح يوم ${waitsFor.courierName}` : "افتح يومه"}
           </ButtonLink>
         )
       }
     >
-      <b className="text-lg">شحناته لم تُؤكد بعد</b>
-      <p>يؤكد المخزن ما عاد وما بقي معه أولاً، ثم تعدّ نقده.</p>
+      <b className="text-lg">
+        {waitsFor ? `${waitsFor.courierName} تحته ولم ينتهِ يومه` : "شحناته لم تُؤكد بعد"}
+      </b>
+      <p>
+        {waitsFor && `نقدهما على ${courierName}، ويُعدّ معاً بعد أن يؤكد المخزن شحناتهما.`}
+        {mainName && `يعمل تحت ${mainName}، فنقده يُعدّ معه بعد أن يؤكد المخزن شحناته.`}
+        {!waitsFor && !mainName && "يؤكد المخزن ما عاد وما بقي معه أولاً، ثم تعدّ نقده."}
+      </p>
     </WorkPanel>
   );
 }

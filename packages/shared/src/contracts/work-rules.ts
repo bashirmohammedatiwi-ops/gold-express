@@ -1,5 +1,6 @@
 /** أرقام عمل الفروع وعطلها */
 import { z } from "zod";
+import { courierRates } from "../courier-pay.ts";
 import { ruleValue } from "../work-rule-words.ts";
 import { WORK_RULE_CODES, WORK_RULES, type WorkRule } from "../work-rules.ts";
 import { id, idText, text } from "./fields.ts";
@@ -42,9 +43,15 @@ export const workRulesSchema = z.object({
   rules: ruleValues,
   daysOff: z.array(z.number().int()),
   /** ما حُدد لهذا المكان نفسه. الباقي من الشركة، ثم من القيم الأولية */
-  own: z.object({ rules: ruleValues.partial(), daysOff: z.array(z.number().int()).nullable() }),
+  own: z.object({
+    rules: ruleValues.partial(),
+    daysOff: z.array(z.number().int()).nullable(),
+    courierRates,
+  }),
   /** ما يسري إذا لم يُحدد شيء هنا: رقم الشركة للفرع، والأولي للشركة */
   defaults: ruleValues,
+  /** عمولات الشركة حسب المكان، لمن يفتح أرقام فرع */
+  companyRates: courierRates,
   /** آخر من غيّر الرقم الذي يسري هنا، من سجل التغييرات */
   changes: z.partialRecord(z.enum(WORK_RULE_CODES), ruleChange),
   holidays: z.array(holidaySchema),
@@ -57,6 +64,8 @@ export const workRulesBody = z.object({
   rules: ruleValues.partial(),
   /** null يتبع الشركة */
   daysOff: daysOff.nullable(),
+  /** عمولة المندوب حسب المكان. تبقى كما هي إذا لم تُرسل */
+  courierRates: courierRates.optional(),
 });
 /** رقم واحد. was: ما كان محدداً هنا حين فتح الموظف الشاشة، فلا يمحو تغيير غيره وهو لا يدري */
 export const workRuleBody = z
@@ -75,6 +84,7 @@ export const workRuleBody = z
     ctx.addIssue({ code: "custom", path: ["value"], message });
   });
 export const weekendBody = z.object({ branchId: id.nullable(), daysOff: daysOff.nullable() });
+export const courierRatesBody = z.object({ branchId: id.nullable(), courierRates });
 export const holidayBody = z.object({
   branchId: id.nullable(),
   day: z.iso.date("اختر اليوم"),

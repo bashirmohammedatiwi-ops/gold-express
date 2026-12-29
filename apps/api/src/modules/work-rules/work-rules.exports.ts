@@ -2,6 +2,7 @@
 import {
   formatDate,
   type Holiday,
+  ratesText,
   ruleShown,
   WEEKDAYS,
   WORK_RULE_CODES,
@@ -45,6 +46,10 @@ export function workRulesExports(app: App, exporter: Exporter, rules: WorkRulesS
         sheets: [
           sheet("الأرقام", numbersOf(view), WORK_RULE_CODES),
           facts("أيام العمل", [
+            [
+              "عمولة المندوب حسب المكان (د.ع)",
+              ratesText(view.own.courierRates) ?? ratesText(view.companyRates) ?? "لا تختلف",
+            ],
             ["العطلة الأسبوعية", view.daysOff.map((day) => WEEKDAYS[day]).join("، ") || "لا توجد"],
           ]),
           sheet("العطل القادمة", HOLIDAYS, view.holidays),

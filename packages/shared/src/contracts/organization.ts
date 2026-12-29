@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { STATION_KINDS } from "../access.ts";
 import { GOVERNORATE_CODES } from "../governorates.ts";
+import { MOST_AREAS } from "./areas.ts";
 import { contactPhone, emergencyNumber, id, optionalText, text } from "./fields.ts";
 
 export const regionCreateBody = z.object({ name: text(80, 2) });
@@ -52,6 +53,8 @@ export const branchUpdateBody = branchCreateBody
     closeReason: optionalText(200),
     /** سبب إيقاف الشحنات الجديدة منه وإليه، والمفتوح يكتمل. null إذا يستقبلها */
     pausedReason: optionalText(200),
+    /** تنتقل إليه يوم يبدأ. لفرع لم يبدأ */
+    areasAtOpening: z.array(id).max(MOST_AREAS, `${MOST_AREAS} منطقة كحد أقصى`),
   })
   .partial();
 

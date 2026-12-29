@@ -10,7 +10,7 @@ import {
 } from "@dahab/shared";
 import { aliasedTable, and, desc, eq, gt, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { agreements, courierSetups, merchantDues, users } from "../../db/schema/index.ts";
+import { agreements, merchantDues, users } from "../../db/schema/index.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { balance, postEntry } from "../../lib/ledger.ts";
@@ -19,12 +19,15 @@ import { openCashCase } from "../cases/cash-cases.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
 import { openClosing } from "../cash/closing-steps.ts";
 import { holdCourier } from "../courier-days/duty.ts";
+import { whoOwes } from "../courier-days/main-courier.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, payeeOf, recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { carrierFeeOf } from "./carrier-fee.ts";
 import { feePaidBy, recordFeePaid, undoFeePaid } from "./fee-paid.ts";
 import { followOldDue, wasReturnCharged } from "./old-dues.ts";
+import { commissionOf } from "./pay-levels.ts";
+import { pickupPayAfter } from "./pickup-pay.ts";
 
 export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise<void> {
   await undoFeePaid(tx, happening);
@@ -74,14 +77,15 @@ async function recordByCarrier(tx: Tx, happening: ShipmentHappening): Promise<vo
   });
 }
 
-/** المبلغ يصير بذمة من كانت بعهدته لحظة التسليم */
+/** المبلغ يصير بذمة من كانت بعهدته لحظة التسليم، أو مندوبه الرئيسي */
 async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { before, after } = happening;
   if (before?.holderType === "carrier") return recordByCarrier(tx, happening);
-  const courierId = before?.holderUserId;
-  if (!courierId || after.fee === null) {
+  const holderId = before?.holderUserId;
+  if (!holderId || after.fee === null) {
     throw new Error(`${after.number} was delivered with no courier or no fee`);
   }
+  const courierId = await whoOwes(tx, holderId);
   const branchId = after.currentBranchId;
   const delivery: Delivery = {
     merchantId: after.merchantId,
@@ -89,7 +93,7 @@ async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<voi
     courierId,
     cash: after.codAmount,
     fee: after.fee,
-    commission: await commissionOf(tx, courierId, branchId),
+    commission: await commissionOf(tx, courierId, after),
   };
   await postEntry(tx, { ...about(happening), kind: "delivery", lines: deliveryLines(delivery) });
   await addDue(tx, after, "delivery", {
@@ -98,20 +102,18 @@ async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<voi
     cash: delivery.cash,
     fee: delivery.fee,
     commission: delivery.commission,
-    courierId,
+    ...takenFrom(courierId, holderId),
     ...happening.proof,
     // بلا نقد لا شيء ينتظر وصوله
     cashAt: delivery.cash === 0 ? happening.at : null,
   });
 }
 
-async function commissionOf(tx: Tx, courierId: string, branchId: number): Promise<number> {
-  const [own] = await tx
-    .select({ commission: courierSetups.commission })
-    .from(courierSetups)
-    .where(eq(courierSetups.courierId, courierId));
-  return own?.commission ?? (await workplaceOf(tx, branchId)).rules.courierCommission;
-}
+/** من عليه النقد، ومن قبضه إذا كان غيره */
+export const takenFrom = (courierId: string, holderId: string) => ({
+  courierId,
+  collectedBy: holderId === courierId ? null : holderId,
+});
 
 /**
  * قبل إقفال نقد المندوب يُمحى أثر التسليم كله.
@@ -164,9 +166,10 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
 
 /** يقفل ما قُبض عنها وحق تاجرها، ثم يقرؤه. الزيادة التي لم تُحسم قضيتها تمنع كل تغيير فيه */
 export async function holdDelivery(tx: Tx, row: ShipmentRow) {
-  // مال التاجر ثم المندوب، فلا يبدأ عدّ نقده ونحن نغيّر ما عليه
+  // مال التاجر ثم من عليه نقدها، فلا يبدأ عدّه ونحن نغيّر ما عليه
   await lockMerchantMoney(tx, row.merchantId);
-  if (row.courierId) await holdCourier(tx, row.courierId);
+  const owes = (await deliveryDueOf(tx, row.id))?.courierId;
+  if (owes) await holdCourier(tx, owes);
   await assertNoDeposit(tx, row.id);
   return deliveryDueOf(tx, row.id);
 }
@@ -215,10 +218,16 @@ const takenCommission = (taken: number): string | null =>
 /**
  * ما بقي له من عمولة هذا التسليم. الأقدم يُدفع أولاً، فالمتبقي له الآن يخص أحدث تسليماته،
  * وما زاد عن عمولات ما بعده هو له. وما أُلغي أو صُحح مما بعده لا عمولة باقية له.
+ * وأجر ما استلمه من التجار بعده في الحساب نفسه، فيُحسب معها.
  */
 async function unpaidCommission(
   tx: Tx,
-  { id, courierId, commission }: { id: number; courierId: string; commission: number },
+  {
+    id,
+    courierId,
+    commission,
+    at,
+  }: { id: number; courierId: string; commission: number; at: Date },
 ): Promise<number> {
   const owed = await balance(tx, "courier_commission", { userId: courierId });
   if (owed === 0) return 0;
@@ -253,10 +262,11 @@ async function unpaidCommission(
         ),
     ),
   );
-  return Math.min(commission, Math.max(0, owed - later));
+  const pickups = await pickupPayAfter(tx, courierId, at);
+  return Math.min(commission, Math.max(0, owed - later - pickups));
 }
 
-/** المندوب الذي قبض نقدها */
+/** المندوب الذي عليه نقدها */
 export const holderOf = async (tx: Tx, id: string) =>
   onlyRow(
     await elevated(tx, () =>

@@ -3011,6 +3011,54 @@ class WithColleague {
   final String? holderName;
 }
 
+class CourierTeamMain {
+  const CourierTeamMain({required this.courierName, required this.phone});
+  factory CourierTeamMain.fromJson(Map<String, dynamic> json) => CourierTeamMain(
+    courierName: json['courierName'] as String,
+    phone: json['phone'] as String,
+  );
+  final String courierName;
+  final String phone;
+}
+
+class CourierTeam {
+  const CourierTeam({required this.main, required this.members});
+  factory CourierTeam.fromJson(Map<String, dynamic> json) => CourierTeam(
+    main: json['main'] == null ? null : CourierTeamMain.fromJson(json['main'] as Map<String, dynamic>),
+    members: [for (final one in json['members'] as List<dynamic>) CourierTeamMember.fromJson(one as Map<String, dynamic>)],
+  );
+  final CourierTeamMain? main;
+  final List<CourierTeamMember> members;
+}
+
+class CourierTeamMember {
+  const CourierTeamMember({required this.courierId, required this.courierName, required this.phone, required this.state, required this.held, required this.delivered, required this.cash});
+  factory CourierTeamMember.fromJson(Map<String, dynamic> json) => CourierTeamMember(
+    courierId: json['courierId'] as String,
+    courierName: json['courierName'] as String,
+    phone: json['phone'] as String,
+    state: DayState.of(json['state'] as String),
+    held: (json['held'] as num).toInt(),
+    delivered: (json['delivered'] as num).toInt(),
+    cash: (json['cash'] as num).toInt(),
+  );
+  final String courierId;
+  final String courierName;
+  final String phone;
+  final DayState state;
+  final int held;
+  final int delivered;
+  final int cash;
+}
+
+class GivenToTeam {
+  const GivenToTeam({required this.moved});
+  factory GivenToTeam.fromJson(Map<String, dynamic> json) => GivenToTeam(
+    moved: (json['moved'] as num).toInt(),
+  );
+  final int moved;
+}
+
 class OwnCashClosing {
   const OwnCashClosing({required this.id, required this.cashierName, required this.shipments, required this.owed, required this.commission, required this.expected, required this.counted, required this.difference, required this.answer, required this.canAnswer, required this.closedAt});
   factory OwnCashClosing.fromJson(Map<String, dynamic> json) => OwnCashClosing(
@@ -3146,16 +3194,18 @@ class OwnDayClosing {
 }
 
 class OwnPastDay {
-  const OwnPastDay({required this.day, required this.delivered, required this.commission, required this.closings});
+  const OwnPastDay({required this.day, required this.delivered, required this.commission, required this.pickupPay, required this.closings});
   factory OwnPastDay.fromJson(Map<String, dynamic> json) => OwnPastDay(
     day: json['day'] as String,
     delivered: (json['delivered'] as num).toInt(),
     commission: (json['commission'] as num).toInt(),
+    pickupPay: (json['pickupPay'] as num).toInt(),
     closings: [for (final one in json['closings'] as List<dynamic>) OwnDayClosing.fromJson(one as Map<String, dynamic>)],
   );
   final String day;
   final int delivered;
   final int commission;
+  final int pickupPay;
   final List<OwnDayClosing> closings;
 }
 

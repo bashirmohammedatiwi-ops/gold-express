@@ -5,6 +5,7 @@ import { elevated, type Tx } from "../../db/client.ts";
 import { handoverItems, handovers, pickups } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
+import { payPickup } from "../money/pickup-pay.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { closeChecks } from "./check-rows.ts";
@@ -173,8 +174,11 @@ export async function finish(
       if (said) await reportFlaw(tx, file, after, said, counter.name);
     }
     const now = new Date();
+    const taken = items.filter(({ row }) => found.get(row.number)?.flaw !== "not_received").length;
+    const pickup = { handoverId: file.id, courier, branchId: file.branchId, taken, at: now };
     await save(tx, file.id, {
       ...{ status: "done", sentAt: file.sentAt ?? now, endedAt: now },
+      ...(file.kind === "pickup" && (await payPickup(tx, pickup))),
       ...{ confirmedByMember: counter.memberId, confirmedByName: counter.name },
     });
     if (file.kind === "pickup") await endPickup(tx, file);

@@ -1,5 +1,5 @@
-import { BranchForm } from "@/features/branches/branch-form";
+import { OpenBranch } from "@/features/branches/open-branch";
 
 export default function NewBranchPage() {
-  return <BranchForm branch={null} />;
+  return <OpenBranch />;
 }

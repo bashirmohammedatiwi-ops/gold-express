@@ -4,6 +4,7 @@ import { can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { ListState, Panel, textLink } from "@/components/ui";
+import { CourierRatesPanel } from "@/features/work-rules/courier-rates-panel";
 import { HolidaysPanel } from "@/features/work-rules/holidays-panel";
 import { RuleList } from "@/features/work-rules/rule-list";
 import { UrgentWordsPanel } from "@/features/work-rules/urgent-words-panel";
@@ -53,6 +54,12 @@ export default function WorkRulesPage() {
       <div id={DAYS} className="grid scroll-mt-5 gap-5">
         <WeekendPanel
           key={`weekend-${branchId}`}
+          branchId={branchId}
+          view={view}
+          canWrite={canWrite}
+        />
+        <CourierRatesPanel
+          key={`rates-${branchId}`}
           branchId={branchId}
           view={view}
           canWrite={canWrite}

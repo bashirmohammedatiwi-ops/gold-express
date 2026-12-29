@@ -20,6 +20,7 @@ import { useBranchDecisions } from "./branch-decisions";
 import { BranchHeadline } from "./branch-headline";
 import { CouriersPanel } from "./couriers-panel";
 import { DaySteps } from "./day-steps";
+import { OpeningPanel } from "./opening-panel";
 import { StationList } from "./station-list";
 
 /** يوم الفرع. المدير يراه رئيسيته، والإدارة تفتح الصفحة نفسها من قائمة الفروع */
@@ -28,6 +29,8 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
   const query = useQuery(overviewQuery({ branchId }));
   const branch = useQuery(branchesQuery).data?.find((b) => b.id === branchId);
   const { data } = query;
+  /** لم يبدأ: يومه أصفار، وما يهم هو ما ينقصه */
+  const isWaiting = branch?.stage === "not_started" && branch.isActive;
 
   return (
     <Page
@@ -51,9 +54,14 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
           </>
         )
       }
-      header={data && <BranchHeadline data={data} branchId={branchId} />}
+      header={data && !isWaiting && <BranchHeadline data={data} branchId={branchId} />}
     >
-      {data ? (
+      {isWaiting ? (
+        <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">
+          <OpeningPanel branch={branch} />
+          <StationList branchId={branchId} />
+        </div>
+      ) : data ? (
         <BranchDay data={data} branchId={branchId} />
       ) : (
         <Panel>

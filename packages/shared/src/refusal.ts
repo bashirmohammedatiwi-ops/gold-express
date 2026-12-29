@@ -62,6 +62,8 @@ export interface Operator extends PermissionHolder {
   id: string;
   /** الفروع التي يعمل فيها: فرعه، أو فروع إقليمه. null لمن نطاقه الشركة كلها */
   branchIds: readonly number[] | null;
+  /** مندوبون يعملون تحته، يعطيهم مما معه ويستعيده */
+  team?: readonly string[];
 }
 
 /** يفعلها مندوبنا أو من يعمل عليه. ما عند شركة توصيل نتيجته منها */
@@ -88,7 +90,9 @@ export function refusal(
 ): Refusal | null {
   const rule = OPERATIONS[operation];
   const forAnother = courierId !== actor.id;
-  const permissions = forAnother ? (rule.onBehalf ?? []) : rule.permissions;
+  const team = operation === "hand_over" ? (actor.team ?? []) : [];
+  const isToTeam = forAnother && team.includes(courierId);
+  const permissions = forAnother && !isToTeam ? (rule.onBehalf ?? []) : rule.permissions;
   if (!permissions.some((permission) => can(actor, permission))) return "not_your_role";
   if (!rule.from.includes(s.status)) return "wrong_status";
   if (rule.direction && rule.direction !== s.direction) return "wrong_direction";
@@ -103,6 +107,10 @@ export function refusal(
   }
   if (forAnother && !worksIn(actor, s.currentBranchId)) return "other_branch";
   if (rule.holderOnly && s.holderUserId !== courierId) return "not_holder";
+
+  // يعطي مما معه أو مما مع من تحته، لا مما مع زميل آخر
+  const isTeams = s.holderUserId === actor.id || team.includes(s.holderUserId ?? "");
+  if (isToTeam && !isTeams) return "not_holder";
 
   if (s.carrierId !== null && OURS_ONLY.includes(operation)) return "with_carrier";
 

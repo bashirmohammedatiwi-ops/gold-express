@@ -27,7 +27,6 @@ const MERCHANTS_PER_BRANCH = 5;
 /** محافظة بلا فرع يوصل إليها أقرب فرع في القائمة */
 const NEAREST: Partial<Record<Governorate, Governorate>> = {
   duhok: "nineveh",
-  halabja: "sulaymaniyah",
 };
 
 export async function addCatalog(tx: Tx, branches: DemoBranch[]) {
@@ -80,7 +79,7 @@ export async function addCatalog(tx: Tx, branches: DemoBranch[]) {
     .values(
       branches.flatMap((branch, b) =>
         Array.from({ length: MERCHANTS_PER_BRANCH }, (_, m) => ({
-          name: `${SHOPS[m % SHOPS.length]} ${GOVERNORATES[branch.governorate]}${b === 1 ? " الرصافة" : ""}`,
+          name: `${SHOPS[m % SHOPS.length]} ${GOVERNORATES[branch.governorate]}`,
           phone: `0782${String(1_000_000 + b * MERCHANTS_PER_BRANCH + m)}`,
           branchId: branch.id,
           priceListId: m === 0 ? list.id : null,

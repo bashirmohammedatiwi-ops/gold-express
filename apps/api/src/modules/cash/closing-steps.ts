@@ -10,6 +10,7 @@ import { balance, postEntry } from "../../lib/ledger.ts";
 import { closeAbsence, closeLostCash, openCashCase } from "../cases/cash-cases.ts";
 import { holdCourier, holdDesk } from "../courier-days/duty.ts";
 import type { CourierAtWork } from "../courier-days/held.ts";
+import { teamStillOut } from "../courier-days/main-courier.ts";
 import { type ClosingRecord, expectedOf } from "./closing-view.ts";
 
 interface Ending {
@@ -39,6 +40,11 @@ export async function startClosing(
   if (courier.day && !courier.day.closedAt) {
     throw new AppError(409, "day_open", "يؤكد المشرف شحناته أولاً، ثم يُعدّ نقده");
   }
+  const [out] = await teamStillOut(tx, eq(courierSetups.mainCourierId, courier.id));
+  if (out) {
+    const text = `${out.courierName} تحته ولم ينتهِ يومه. ينتهي أولاً، فنقدهما يُعدّ معاً`;
+    throw new AppError(409, "team_out", text);
+  }
   return insertClosing(tx, actor, courier, await commissionAtClosing(tx, courier.id));
 }
 
@@ -65,7 +71,11 @@ async function insertClosing(
         ),
       )
       .for("update");
-    if (waiting.length === 0) throw new AppError(409, "no_cash", "لا نقد عليه");
+    if (waiting.length === 0) {
+      const { main } = courier;
+      const text = main ? `ما يقبضه على ${main.name}، ويُعدّ معه` : "لا نقد عليه";
+      throw new AppError(409, "no_cash", text);
+    }
     const owed = waiting.reduce((sum, { cash }) => sum + cash, 0);
     const closing = onlyRow(
       await tx

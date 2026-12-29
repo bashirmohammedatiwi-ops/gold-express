@@ -1,5 +1,6 @@
 "use client";
 
+import { nextArrival } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,13 +10,14 @@ import {
   Dialog,
   FormActions,
   fieldErrors,
+  Notice,
   SelectField,
   TextField,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useSave } from "@/lib/queries";
-import { courierRowsQuery } from "@/lib/work-queries";
+import { branchRoutesQuery, courierRowsQuery } from "@/lib/work-queries";
 
 /** رحلة جديدة من هذا الفرع. تُفتح ثم يبدأ التحميل فيها بالمسح */
 export function TripDialog({
@@ -32,6 +34,16 @@ export function TripDialog({
     ({ isActive, onLeave }) => isActive && !onLeave,
   );
   const [isRelay, setRelay] = useState(false);
+  const [destination, setDestination] = useState(toBranchId);
+  const route = useQuery({
+    ...branchRoutesQuery({ fromBranchId, toBranchId: destination ?? 0 }),
+    enabled: destination !== undefined,
+  }).data?.items.find(({ isActive }) => isActive);
+  // ما كتبه بيده يبقى ولو غيّر الوجهة، وما لم يكتبه يأتي من المسار
+  const [chosen, setChosen] = useState<{ driverId?: string; expectedAt?: string }>({});
+  const usual = drivers.find(({ courierId }) => courierId === route?.driverId)?.courierId;
+  const driverId = chosen.driverId ?? usual ?? "";
+  const expectedAt = chosen.expectedAt ?? (route ? nextArrival(route) : "");
   const save = useSave((body: object) => api<{ id: number }>("/trips", { method: "POST", body }));
   const errors = fieldErrors(save.error);
   return (
@@ -53,11 +65,22 @@ export function TripDialog({
         }}
         className="grid gap-4"
       >
-        <DestinationField from={fromBranchId} defaultValue={toBranchId} error={errors.toBranchId} />
+        <DestinationField
+          from={fromBranchId}
+          defaultValue={toBranchId}
+          onChange={setDestination}
+          error={errors.toBranchId}
+        />
+        {route && route.carriedBy !== "courier" && (
+          <Notice tone="neutral">
+            تحملها {route.haulerName}. اختر من يسلّمها لها، والشحنات على ذمته حتى تصل.
+          </Notice>
+        )}
         <SelectField
-          label="السائق"
+          label={route && route.carriedBy !== "courier" ? "من يسلّمها" : "السائق"}
           name="driverId"
-          defaultValue=""
+          value={driverId}
+          onChange={(event) => setChosen({ ...chosen, driverId: event.target.value })}
           required
           error={errors.driverId}
         >
@@ -72,6 +95,8 @@ export function TripDialog({
           label="متى تصل؟"
           name="expectedAt"
           type="datetime-local"
+          value={expectedAt}
+          onChange={(event) => setChosen({ ...chosen, expectedAt: event.target.value })}
           required
           error={errors.expectedAt}
         />

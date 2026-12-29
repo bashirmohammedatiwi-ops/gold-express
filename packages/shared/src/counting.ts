@@ -49,6 +49,7 @@ const NOUNS = {
   visit: feminine("زيار", "زيارات"),
   ticket: feminine("تذكر", "تذاكر"),
   meter: masculine("متر", "أمتار"),
+  area: feminine("منطق", "مناطق"),
 } satisfies Record<string, Forms>;
 export type Counted = keyof typeof NOUNS;
 

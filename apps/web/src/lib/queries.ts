@@ -10,6 +10,7 @@ import type {
   Branch,
   BranchBoard,
   BranchCourier,
+  BranchNeeds,
   CustomerCardSettings,
   FloorRequest,
   GoodsAsked,
@@ -184,6 +185,12 @@ export const branchesQuery = queryOptions({
   queryFn: () => api<Branch[]>("/branches"),
   staleTime: RARELY,
 });
+/** ما ينقص فرعاً لم يبدأ. يُضاف من شاشات أخرى، فلا يُعرض قديمه */
+export const branchNeedsQuery = (branchId: number) =>
+  queryOptions({
+    queryKey: ["branches", branchId, "needs"],
+    queryFn: () => api<BranchNeeds>(`/branches/${branchId}/needs`),
+  });
 export const regionsQuery = queryOptions({
   queryKey: ["regions"],
   queryFn: () => api<Region[]>("/regions"),

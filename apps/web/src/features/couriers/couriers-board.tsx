@@ -25,6 +25,7 @@ import { courierRowsQuery } from "@/lib/work-queries";
 import { WaitingReports } from "./courier-reports";
 import { CourierBadge } from "./courier-state";
 import { LeavesPanel } from "./leaves-panel";
+import { MainCourierDialog, underText } from "./main-courier";
 import { NewPhones } from "./new-phones";
 import { PayDialog } from "./pay-dialog";
 import { SetupDialog } from "./setup-dialog";
@@ -42,6 +43,7 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<CourierRow>();
   const [paying, setPaying] = useState<CourierRow>();
+  const [placing, setPlacing] = useState<CourierRow>();
   const couriers = query.data ?? [];
   const shown = couriers.filter(({ courierName }) => courierName.includes(search.trim()));
   const longHours = couriers[0]?.longHours ?? 0;
@@ -87,7 +89,12 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
           >
             {shown.map((row) => (
               <tr key={row.courierId}>
-                <td className="font-semibold whitespace-nowrap">{row.courierName}</td>
+                <td className="whitespace-nowrap">
+                  <b className="font-semibold">{row.courierName}</b>
+                  {row.main && (
+                    <span className="block text-xs text-muted">{underText(row.main.name)}</span>
+                  )}
+                </td>
                 <td>
                   <CourierBadge courier={row} />
                   {row.leavesNext && (
@@ -132,6 +139,9 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
                       {mayManage && (
                         <MenuButton onPick={() => setEditing(row)}>حمولته ومناطقه</MenuButton>
                       )}
+                      {mayManage && (
+                        <MenuButton onPick={() => setPlacing(row)}>مندوبه الرئيسي</MenuButton>
+                      )}
                       {setsPay && (
                         <MenuButton onPick={() => setPaying(row)}>أجره وحد نقده</MenuButton>
                       )}
@@ -152,6 +162,13 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
       <LeavesPanel branchId={id} couriers={couriers} mayManage={mayManage} />
       {editing && (
         <SetupDialog courier={editing} branchId={id} onClose={() => setEditing(undefined)} />
+      )}
+      {placing && (
+        <MainCourierDialog
+          courier={placing}
+          couriers={couriers}
+          onClose={() => setPlacing(undefined)}
+        />
       )}
       {paying && <PayDialog courier={paying} onClose={() => setPaying(undefined)} />}
     </Page>

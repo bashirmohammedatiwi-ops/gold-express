@@ -1,5 +1,6 @@
 /** أرقام عمل الفروع وعطلها */
 import {
+  courierRatesBody,
   holidayBody,
   idParam,
   weekendBody,
@@ -57,6 +58,17 @@ export const workRulesModule: Module = {
       },
       async (request) => {
         await rules.setWeekend(actorOf(request), request.body, metaOf(request));
+        return done;
+      },
+    );
+    app.put(
+      "/api/work-rules/courier-rates",
+      {
+        onRequest: allow("work_rules.write"),
+        schema: { body: courierRatesBody, response: { 200: ok } },
+      },
+      async (request) => {
+        await rules.setCourierRates(actorOf(request), request.body, metaOf(request));
         return done;
       },
     );

@@ -1,6 +1,6 @@
 /** الرحلات بين الفروع: من فتحها إلى مطابقتها في فرع الوصول */
-import type { Trip, TripDetail, tripCreateBody, tripListQuery } from "@dahab/shared";
-import { and, asc, desc, eq, inArray, lt, or, type SQL, sql } from "drizzle-orm";
+import type { TripDetail, tripCreateBody, tripListQuery } from "@dahab/shared";
+import { and, asc, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { areas, bags, branches, shipments, tripShipments, trips } from "../../db/schema/index.ts";
@@ -10,57 +10,13 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { branchesInScope, branchNameOf, inBranches, openBranchName } from "../../lib/scope.ts";
+import { branchesInScope, openBranchName } from "../../lib/scope.ts";
+import { seesTripCosts } from "../branch-routes/branch-routes.service.ts";
 import { courierAt, type OperationsService } from "../shipments/operations.service.ts";
+import { onDays } from "../shipments/shipment-filters.ts";
+import { carrierOn, costNow } from "./trip-cost.ts";
 import { lockTrip } from "./trip-rules.ts";
-
-/** يراها فرع الانطلاق وفرع الوصول */
-const tripsInScope = (actor: Actor) =>
-  actor.scope === "company"
-    ? undefined
-    : or(inBranches(actor, trips.fromBranchId), inBranches(actor, trips.toBranchId));
-
-const counted = (condition: SQL) =>
-  sql<number>`(select count(*)::int from ${tripShipments}
-    where ${tripShipments.tripId} = ${trips.id} and ${condition})`;
-
-const COLUMNS = {
-  id: trips.id,
-  fromBranchId: trips.fromBranchId,
-  fromBranchName: branchNameOf(trips.fromBranchId),
-  toBranchId: trips.toBranchId,
-  toBranchName: branchNameOf(trips.toBranchId),
-  driverId: trips.driverId,
-  driverName: trips.driverName,
-  vehicle: trips.vehicle,
-  isRelay: trips.isRelay,
-  status: trips.status,
-  expectedAt: trips.expectedAt,
-  leftAt: trips.leftAt,
-  arrivedAt: trips.arrivedAt,
-  closedAt: trips.closedAt,
-  note: trips.note,
-  loaded: counted(sql`true`),
-  arrived: counted(sql`${tripShipments.arrivedAt} is not null`),
-  missing: counted(
-    sql`${tripShipments.missedAt} is not null and ${tripShipments.arrivedAt} is null`,
-  ),
-};
-type Row = {
-  [K in keyof typeof COLUMNS]: K extends "expectedAt"
-    ? Date
-    : K extends "leftAt" | "arrivedAt" | "closedAt"
-      ? Date | null
-      : Trip[K & keyof Trip];
-};
-const toTrip = (row: Row): Trip => ({
-  ...row,
-  expectedAt: row.expectedAt.toISOString(),
-  leftAt: row.leftAt?.toISOString() ?? null,
-  arrivedAt: row.arrivedAt?.toISOString() ?? null,
-  closedAt: row.closedAt?.toISOString() ?? null,
-  isLate: row.arrivedAt === null && row.closedAt === null && row.expectedAt < new Date(),
-});
+import { COST_IS, TRIP_COLUMNS, toTrip, tripsInScope } from "./trip-view.ts";
 
 const labelOf = (id: number) => `رحلة ${id}`;
 
@@ -76,31 +32,36 @@ export class TripsService {
   list(actor: Actor, query: z.output<typeof tripListQuery>, size = PAGE) {
     return this.#db.asActor(actor, async (tx) => {
       const { branchId, heading } = query;
+      const seesCost = seesTripCosts(actor);
       const from = branchId && eq(trips.fromBranchId, branchId);
       const to = branchId && eq(trips.toBranchId, branchId);
       const place = heading === "in" ? to : heading === "out" ? from : from && to && or(from, to);
       const rows = await tx
-        .select(COLUMNS)
+        .select(TRIP_COLUMNS)
         .from(trips)
         .where(
           and(
             tripsInScope(actor),
             place || undefined,
             query.status && eq(trips.status, query.status),
+            query.fromBranchId ? eq(trips.fromBranchId, query.fromBranchId) : undefined,
+            query.toBranchId ? eq(trips.toBranchId, query.toBranchId) : undefined,
+            ...onDays(trips.leftAt, query.leftFrom, query.leftTo),
+            query.cost && seesCost ? COST_IS[query.cost] : undefined,
             query.cursor ? lt(trips.id, query.cursor) : undefined,
           ),
         )
         .orderBy(desc(trips.id))
         .limit(size + 1);
       const page = pageOf(rows, (row) => row.id, size);
-      return { ...page, items: page.items.map(toTrip) };
+      return { ...page, items: page.items.map((row) => toTrip(row, seesCost)) };
     });
   }
 
   get(actor: Actor, id: number): Promise<TripDetail> {
     return this.#db.asActor(actor, async (tx) => {
       const [row] = await tx
-        .select(COLUMNS)
+        .select(TRIP_COLUMNS)
         .from(trips)
         .where(and(eq(trips.id, id), tripsInScope(actor)));
       if (!row) throw notFound("الرحلة");
@@ -120,7 +81,7 @@ export class TripsService {
         .where(eq(tripShipments.tripId, id))
         .orderBy(asc(bags.code), asc(tripShipments.loadedAt), asc(shipments.id));
       return {
-        ...toTrip(row),
+        ...toTrip(row, seesTripCosts(actor)),
         shipments: manifest.map(({ arrivedAt, missedAt, ...shipment }) => ({
           ...shipment,
           arrivedAt: arrivedAt?.toISOString() ?? null,
@@ -145,11 +106,18 @@ export class TripsService {
       if (to === null) throw invalidField("toBranchId", "الفرع غير موجود أو مغلق");
       const expectedAt = new Date(input.expectedAt);
       if (expectedAt <= new Date()) throw invalidField("expectedAt", "اختر موعداً قادماً");
-      const driver = await courierAt(tx, input.driverId, fromBranchId);
+      const driver = await courierAt(tx, input.driverId, fromBranchId, "driverId");
+      const carrier = await carrierOn(tx, fromBranchId, toBranchId);
       const { id } = onlyRow(
         await tx
           .insert(trips)
-          .values({ ...input, expectedAt, driverName: driver.fullName, openedBy: actor.id })
+          .values({
+            ...input,
+            ...carrier,
+            expectedAt,
+            driverName: driver.fullName,
+            openedBy: actor.id,
+          })
           .returning({ id: trips.id }),
       );
       await writeAudit(tx, meta, {
@@ -174,7 +142,10 @@ export class TripsService {
         .limit(1);
       if (!first) throw new AppError(409, "trip_empty", "لا توجد شحنات في الرحلة");
       if (trip.status !== "loading") throw new AppError(409, "trip_left", "انطلقت الرحلة سابقاً");
-      await tx.update(trips).set({ status: "on_road", leftAt: new Date() }).where(eq(trips.id, id));
+      await tx
+        .update(trips)
+        .set({ status: "on_road", leftAt: new Date(), ...(await costNow(tx, trip)) })
+        .where(eq(trips.id, id));
     });
   }
 
@@ -285,12 +256,18 @@ export async function followTrips(tx: Tx, { type, at, before, after }: ShipmentH
   if (type !== "arrive") return;
   await tx.update(tripShipments).set({ arrivedAt: at }).where(line);
   // أول شحنة تصل تعني أن الرحلة وصلت، ولو نسي فرع الانطلاق أن يسجل انطلاقها
-  await tx
+  const [trip] = await tx
     .update(trips)
     .set({
       status: "arrived",
       arrivedAt: at,
       leftAt: sql`coalesce(${trips.leftAt}, ${at.toISOString()}::timestamptz)`,
     })
-    .where(and(eq(trips.id, tripId), inArray(trips.status, ["loading", "on_road"])));
+    .where(and(eq(trips.id, tripId), inArray(trips.status, ["loading", "on_road"])))
+    .returning();
+  if (trip?.centerCount !== null || !trip) return;
+  await tx
+    .update(trips)
+    .set(await costNow(tx, trip))
+    .where(eq(trips.id, tripId));
 }

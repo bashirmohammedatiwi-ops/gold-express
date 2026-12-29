@@ -233,6 +233,8 @@ export const merchantDues = pgTable(
     fee: amount("fee").notNull().default(0),
     commission: amount("commission").notNull().default(0),
     courierId: uuid("courier_id").references(() => users.id),
+    /** قبضه مندوب تحته، ونقده على courierId. null قبضه هو */
+    collectedBy: uuid("collected_by").references(() => users.id),
     /** سلّمتها شركة توصيل بدل المندوب، ونقدها يصل مع تسويتها */
     carrierId: integer("carrier_id").references(() => merchants.id),
     /** الإقفال الذي عُدّ فيه نقدها */
@@ -297,6 +299,9 @@ export const merchantDues = pgTable(
     index("merchant_dues_merchant_idx").on(t.merchantId, t.id),
     // تصحيح التسليم يقرأ تسليمات المندوب التي بعده
     index("merchant_dues_courier_idx").on(t.courierId, t.id),
+    index("merchant_dues_collected_idx")
+      .on(t.collectedBy, t.id)
+      .where(sql`${t.collectedBy} is not null`),
     // أين مال ما لم ينته أمره: لم يُعدّ نقده أو لم يُدفع حقه. القليل من ملايين
     index("merchant_dues_open_idx")
       .on(t.shipmentId)

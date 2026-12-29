@@ -6,6 +6,7 @@ import {
   type areaCouriersBody,
   type areaCouriersQuery,
   isoDayOf,
+  zoneOf,
 } from "@dahab/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -29,7 +30,7 @@ const HAS_GAP: Record<AreaGap, (area: AreaCouriers) => boolean> = {
 export const areaCouriers = (
   db: Db,
   actor: Actor,
-  { branchId, gap }: z.output<typeof areaCouriersQuery>,
+  { branchId, gap, zone }: z.output<typeof areaCouriersQuery>,
 ): Promise<AreaCouriersList> =>
   db.asActor(actor, async (tx) => {
     await assertBranch(tx, actor, branchId);
@@ -56,7 +57,7 @@ export const areaCouriers = (
     const byArea = Map.groupBy(known, ({ areaId }) => areaId);
     const all = (
       await tx
-        .select({ areaId: areas.id, areaName: areas.name })
+        .select({ areaId: areas.id, areaName: areas.name, isCenter: areas.isCenter })
         .from(areas)
         .where(eq(areas.branchId, branchId))
         .orderBy(asc(areas.name))
@@ -67,7 +68,10 @@ export const areaCouriers = (
     }));
     const countOf = (one: AreaGap) => all.filter(HAS_GAP[one]).length;
     return {
-      items: (gap ? all.filter(HAS_GAP[gap]) : all).sort((a, b) => b.waiting - a.waiting),
+      items: all
+        .filter((area) => !gap || HAS_GAP[gap](area))
+        .filter(({ isCenter }) => !zone || zoneOf(isCenter) === zone)
+        .sort((a, b) => b.waiting - a.waiting),
       gaps: { no_courier: countOf("no_courier"), no_priority: countOf("no_priority") },
     };
   });

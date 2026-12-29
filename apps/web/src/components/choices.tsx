@@ -77,10 +77,12 @@ export function BranchField({
 export function DestinationField({
   from,
   defaultValue,
+  onChange,
   error,
 }: {
   from: number;
   defaultValue?: number | undefined;
+  onChange?: (branchId: number) => void;
   error?: string | undefined;
 }) {
   const branches = useQuery(branchNamesQuery).data ?? [];
@@ -90,6 +92,7 @@ export function DestinationField({
       label="إلى فرع"
       name="toBranchId"
       defaultValue={defaultValue ?? ""}
+      onChange={(event) => onChange?.(Number(event.target.value))}
       required
       error={error}
     >

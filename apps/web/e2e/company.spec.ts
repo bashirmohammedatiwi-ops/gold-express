@@ -41,8 +41,8 @@ test.describe("الإدارة العامة", () => {
     await form.getByLabel("الرمز").fill("kfa");
     await shot(page, "branch-new");
     await form.getByRole("button", { name: "فتح الفرع" }).click();
-    await page.waitForURL(/\/branches$/);
-
+    await page.waitForURL(/\/branches\/\d+$/);
+    await page.goto("/branches");
     await page.getByLabel("اسم الفرع أو رمزه").fill("المشخاب");
     await page.getByRole("link", { name: "فتح فرع المشخاب" }).click();
     await page.getByRole("link", { name: "تعديل الفرع" }).click();

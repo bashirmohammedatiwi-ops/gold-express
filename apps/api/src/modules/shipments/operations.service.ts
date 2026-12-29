@@ -19,6 +19,7 @@ import type { AmountRow } from "../amounts/amount-file.ts";
 import { isPromised } from "../amounts/amount-file.ts";
 import { agreedBack, comesBackOf } from "../amounts/comes-back.ts";
 import { holdCourier, isAtWork } from "../courier-days/duty.ts";
+import { teamOf } from "../courier-days/main-courier.ts";
 import { forgetPlace, recordPlace } from "../delivery-proof/delivery-place.ts";
 import {
   assertCodeMissing,
@@ -91,7 +92,7 @@ const reasonFor = (tx: Tx, { operation, reason, reasonId }: OperationInput) =>
     : reasonOf(tx, "postpone", null, operation === "postpone" ? reasonId : undefined);
 
 /** مندوب يعمل في هذا الفرع الآن */
-export async function courierAt(tx: Tx, id: string, branchId: number) {
+export async function courierAt(tx: Tx, id: string, branchId: number, field = "courierId") {
   // نقله إلى فرع آخر ينتظر حتى تصير الشحنة بعهدته، ثم يُرفض
   await holdCourier(tx, id);
   const [courier] = await tx
@@ -105,7 +106,7 @@ export async function courierAt(tx: Tx, id: string, branchId: number) {
         holdersOf("shipments.carry"),
       ),
     );
-  if (!courier) throw invalidField("courierId", "اختر مندوباً يعمل في هذا الفرع");
+  if (!courier) throw invalidField(field, "اختر مندوباً يعمل في هذا الفرع");
   return courier;
 }
 
@@ -158,7 +159,11 @@ export class OperationsService {
     operation: Operation,
     courierId?: string,
   ): Promise<void> {
-    const refused = refusal(operation, await operatorOf(tx, actor), row, courierId);
+    const operator = await operatorOf(tx, actor);
+    // من يعطيها مندوباً غيره: موظف المخزن، أو مندوبه الرئيسي
+    const isGiven = operation === "hand_over" && courierId !== undefined && courierId !== actor.id;
+    const team = isGiven ? (await teamOf(tx, actor.id)).map(({ id }) => id) : [];
+    const refused = refusal(operation, { ...operator, team }, row, courierId);
     if (!refused) {
       // نقدها عليه، فلا يرفعه عن نفسه من جمع دورُه التوصيل وحلّ المشاكل
       if (CLEARS_CASH.includes(operation) && row.courierId === actor.id) {

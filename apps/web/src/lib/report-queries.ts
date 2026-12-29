@@ -19,6 +19,7 @@ import type {
   StaffReport,
   StagesReport,
   StuckReport,
+  TransportReport,
 } from "@dahab/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { api, queryString } from "./api";
@@ -67,6 +68,8 @@ export const callsReportQuery = (filters: Filters) => reportQuery<CallsReport>("
 export const profitsQuery = (filters: Filters) => reportQuery<ProfitReport>("profits", filters);
 export const profitLinesQuery = (filters: Filters) =>
   reportQuery<ProfitLines>("profits/lines", filters);
+export const transportReportQuery = (filters: Filters) =>
+  reportQuery<TransportReport>("transport", filters);
 export const positionQuery = (day: string) => reportQuery<Position>("position", { day });
 export const positionAccountsQuery = (filters: Filters) =>
   reportQuery<PositionAccounts>("position/accounts", filters);
