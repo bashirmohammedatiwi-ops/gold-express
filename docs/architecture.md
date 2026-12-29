@@ -233,6 +233,7 @@ flowchart LR
 - **صور المندوب تُرسل إلى جانب النتائج لا قبلها.** تُحفظ مع نتيجتها في معاملة واحدة، وتُرفع واحدة بعد واحدة بعد أن تصل. `Proofing` يجمع ما ثبت عند الباب قبل التسجيل، والحكم في `modules/delivery-proof`.
 - **الدخول يقوده السيرفر.** جواب `auth/login` يقول ما بقي: كلمة بدل المؤقتة، أو ربط تطبيق المصادقة، أو رمز. فشاشة الدخول خطوات (`merchant/lib/session/login_screen.dart`)، ومن أين الرمز يُسأل عنه السيرفر (`codeSourceProvider`)، فلا إصدار جديد للتطبيق يوم تعمل الرسائل. واختبار هذا الوضع في `mobile/e2e/without-messages`.
 - **العقود مولّدة.** `pnpm contracts:dart` يقرأ مخططات Zod في `packages/shared` ويكتب `mobile/kit/lib/src/contracts.g.dart`. الشاشة الجديدة تضيف ما تحتاجه في `packages/shared/scripts/dart/contracts.ts`. وإذا تغير عقد ولم يُولّد، يفشل اختبار في `packages/shared`.
+- **النسخة المنشورة محمية.** ما تعتمد عليه مثبت في `mobile/release/contract.jsonl`، و`test/app-contract.test.ts` يرفض تغييراً يكسرها. القواعد في `docs/decisions.md`، والتثبيت مع كل نشر في `docs/deployment.md`.
 - **`Api`** مدخل واحد لكل الطلبات: يحفظ الجلسة، ويحوّل كل خطأ إلى `ApiFailure` بجملة تُعرض، ويخرج الشخص إذا انتهت جلسته.
 - **`Gate`** يقرر أول الشاشة: دخول، أو اختيار مكان العمل، أو العمل. ما تحته يقرأ `nowProvider` ولا يسأل هل دخل أحد.
 - **`Submitting`** لكل شاشة ترسل: زر واحد يعمل مرة، والخطأ عند حقله أو فوق الزر.
