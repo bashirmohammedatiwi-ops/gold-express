@@ -6,10 +6,19 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import {
   API_ROUTES,
+  type ApiOrder,
+  type ApiReturnStatementPage,
+  type ApiReturnStatements,
+  type ApiReturns,
+  type ApiShipment,
+  type ApiStoreAdded,
   apiGuideText,
   CREATE_EXAMPLE,
   type ExampleLanguage,
+  LOCATION_EXAMPLE,
   type NewKey,
+  ORDER_EXAMPLE,
+  STORE_EXAMPLE,
   VERIFY_EXAMPLE,
 } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -79,6 +88,12 @@ describe.each(LANGUAGES)("مثال %s", (language) => {
     expect(await run(language, CREATE_EXAMPLE[language])).toBe(number);
   });
 
+  test("ينشئ طلباً في طردين، وإعادته تعيدهما", async () => {
+    const parcels = await run(language, ORDER_EXAMPLE[language]);
+    expect(parcels).toMatch(/^1 TEST-\w+\n2 TEST-\w+$/);
+    expect(await run(language, ORDER_EXAMPLE[language])).toBe(parcels);
+  });
+
   test("يقبل توقيعنا، ولو بسر جديد مع القديم، ويرفض غيره", async () => {
     const [ours, other] = [newSigningSecret(), newSigningSecret()];
     const body = '{"type":"ping","note":"مرحبا"}';
@@ -92,6 +107,39 @@ describe.each(LANGUAGES)("مثال %s", (language) => {
     expect(await check(`${body} `, now, [ours])).toBe("no");
     expect(await check(body, old, [ours])).toBe("no");
   });
+});
+
+test("ما يصفه الدليل بعد الشحنة الواحدة يعمل بالمفتاح التجريبي من أوله إلى آخره", async () => {
+  const send = async <T>(method: "GET" | "POST", path: string, body?: object) => {
+    const { status, body: said } = await a.call<T>(method, path, body, key.secret);
+    expect(status, `${method} ${path}`).toBeLessThan(300);
+    return said;
+  };
+  const { store } = await send<ApiStoreAdded>("POST", "stores", STORE_EXAMPLE);
+  const { cod_amount: _, ...customer } = a.order({ store_id: store.id, ...LOCATION_EXAMPLE });
+  const order = await send<ApiOrder>("POST", "orders", {
+    ...customer,
+    parcels: [{ cod_amount: 40_000 }, { cod_amount: 25_000 }],
+  });
+  expect(order.warnings).toEqual([]);
+  const [first, second] = order.parcels.map(({ number }) => number);
+  const move = (number: string | undefined, step: string) =>
+    send<ApiShipment>("POST", `test/shipments/${number}/move`, { step });
+  for (const number of [first, second]) {
+    for (const step of ["picked_up", "arrived", "out_for_delivery"]) await move(number, step);
+  }
+  expect((await send<ApiShipment>("GET", `shipments/${first}`)).courier).not.toBeNull();
+  const delivered = await move(first, "delivered");
+  expect(delivered.delivery_photo_url).toContain(`/v1/shipments/${first}/photo`);
+  await send("GET", `shipments/${first}/photo`);
+  await move(second, "returning");
+  const waiting = await send<ApiReturns>("GET", `returns?state=ready&store_id=${store.id}`);
+  expect(waiting.items.map(({ number }) => number)).toEqual([second]);
+  await move(second, "returned");
+  const { items } = await send<ApiReturnStatements>("GET", "return-statements");
+  const page = await send<ApiReturnStatementPage>("GET", `return-statements/${items[0]?.id}`);
+  expect(page.shipments.map(({ number }) => number)).toEqual([second]);
+  expect(await send<ApiOrder>("GET", `orders/${second}`)).toMatchObject({ fee: 5000 });
 });
 
 /** المثال دالة، وهذا سطر يناديها بما وصل */

@@ -6,6 +6,7 @@ export * from "./api-errors.ts";
 export * from "./api-events.ts";
 export * from "./api-guide/examples.ts";
 export * from "./api-guide/guide.ts";
+export * from "./api-guide/order-examples.ts";
 export * from "./api-guide/routes.ts";
 export * from "./api-guide/writer.ts";
 export * from "./api-test-life.ts";
