@@ -14,7 +14,6 @@ export const noticeSchema = z.object({
   /** ما لا يعرفه التطبيق من what يُقرأ ولا يُفتح */
   opens: z.object({ what: z.enum(NOTICE_TARGETS), id: z.string() }),
 });
-export type Notice = z.infer<typeof noticeSchema>;
 export const noticeListQuery = z.object({ cursor: idText.optional() });
 export const noticeListSchema = z.object({
   items: z.array(noticeSchema),
