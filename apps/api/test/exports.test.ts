@@ -64,6 +64,8 @@ const FILES: Record<string, string> = {
   "/api/work-rules": "work-rules",
   "/api/reasons": "reasons",
   "/api/trips": "trips",
+  "/api/branch-routes": "branch-routes",
+  "/api/reports/transport": "report-transport",
   "/api/trips/{id}": "trip",
   "/api/bags": "bags",
   "/api/cases": "cases",

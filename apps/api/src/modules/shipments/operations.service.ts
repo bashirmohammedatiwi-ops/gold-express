@@ -90,7 +90,7 @@ const reasonFor = (tx: Tx, { operation, reason, reasonId }: OperationInput) =>
     : reasonOf(tx, "postpone", null, operation === "postpone" ? reasonId : undefined);
 
 /** مندوب يعمل في هذا الفرع الآن */
-export async function courierAt(tx: Tx, id: string, branchId: number) {
+export async function courierAt(tx: Tx, id: string, branchId: number, field = "courierId") {
   // نقله إلى فرع آخر ينتظر حتى تصير الشحنة بعهدته، ثم يُرفض
   await holdCourier(tx, id);
   const [courier] = await tx
@@ -104,7 +104,7 @@ export async function courierAt(tx: Tx, id: string, branchId: number) {
         holdersOf("shipments.carry"),
       ),
     );
-  if (!courier) throw invalidField("courierId", "اختر مندوباً يعمل في هذا الفرع");
+  if (!courier) throw invalidField(field, "اختر مندوباً يعمل في هذا الفرع");
   return courier;
 }
 

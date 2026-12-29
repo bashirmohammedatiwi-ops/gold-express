@@ -4,6 +4,7 @@ import type {
   Bag,
   BranchAlert,
   BranchName,
+  BranchRouteList,
   Case,
   CaseCounts,
   CaseDetail,
@@ -77,6 +78,11 @@ export const listQuery = <T, Cursor extends number | string = number>(
     getNextPageParam: (page) => page.nextCursor,
   });
 export const tripsQuery = (filters: Filters) => listQuery<Trip>("trips", filters);
+export const branchRoutesQuery = (filters: Filters) =>
+  queryOptions({
+    queryKey: ["branch-routes", filters],
+    queryFn: () => api<BranchRouteList>(`/branch-routes${queryString(filters)}`),
+  });
 export const scanSessionsQuery = (filters: Filters) =>
   listQuery<ScanSessionRow>("scan-sessions", filters);
 export const followUpsQuery = (filters: Filters) => ({

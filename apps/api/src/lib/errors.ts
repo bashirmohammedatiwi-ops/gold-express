@@ -30,6 +30,7 @@ const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   users_phone_unique: ["phone", "رقم الموبايل مستعمل في حساب آخر"],
   branches_code_unique: ["code", "رمز الفرع مستعمل"],
   branches_name_unique: ["name", "يوجد فرع بهذا الاسم"],
+  branch_routes_way_unique: ["toBranchId", "المسار بين هذين الفرعين مضاف"],
   stations_branch_name: ["name", "توجد محطة بهذا الاسم في الفرع"],
   areas_governorate_name: ["name", "توجد منطقة بهذا الاسم في المحافظة"],
   merchants_phone_unique: ["phone", "رقم الموبايل مستعمل لتاجر آخر"],

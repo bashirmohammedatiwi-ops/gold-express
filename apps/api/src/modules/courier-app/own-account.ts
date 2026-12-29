@@ -6,7 +6,7 @@ import {
   type OwnDays,
   type OwnPastDay,
 } from "@dahab/shared";
-import { and, count, desc, eq, gt, gte, inArray, isNull, lt, sql, sum } from "drizzle-orm";
+import { and, count, eq, gt, gte, inArray, isNull, lt, sql, sum } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { cases, cashClosings, handovers, merchantDues } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";

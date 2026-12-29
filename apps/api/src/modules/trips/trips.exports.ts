@@ -3,8 +3,11 @@ import {
   BAG_STATUS_LABELS,
   type Bag,
   bagListQuery,
+  CARRIED_BY,
   formatDateTime,
   idParam,
+  periodSaid,
+  TRIP_COSTS,
   TRIP_STATUS_LABELS,
   type Trip,
   type TripShipment,
@@ -15,6 +18,7 @@ import { type Column, facts, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
+import { seesTripCosts } from "../branch-routes/branch-routes.service.ts";
 import type { BagsService } from "./bags.service.ts";
 import type { TripsService } from "./trips.service.ts";
 
@@ -23,6 +27,7 @@ const TRIPS: Column<Trip>[] = [
   { label: "من", width: 14, value: (t) => t.fromBranchName },
   { label: "إلى", width: 14, value: (t) => t.toBranchName },
   { label: "السائق", value: (t) => t.driverName },
+  { label: "من يحملها", value: (t) => carrierOf(t), excelOnly: true },
   { label: "المركبة", value: (t) => t.vehicle, excelOnly: true },
   { label: "الحالة", width: 17, value: (t) => TRIP_STATUS_LABELS[t.status] },
   { label: "حُمِّلت", kind: "number", value: (t) => t.loaded, total: true },
@@ -32,6 +37,17 @@ const TRIPS: Column<Trip>[] = [
   { label: "المتوقع", kind: "moment", value: (t) => t.expectedAt, excelOnly: true },
   { label: "وصلت في", kind: "moment", value: (t) => t.arrivedAt, excelOnly: true },
 ];
+/** لمن يرى كلفة الشركة. غيره لا يجد العمود */
+const COSTS: Column<Trip>[] = [
+  { label: "الكلفة (د.ع)", kind: "number", value: (t) => t.cost?.amount ?? null, total: true },
+  {
+    label: "سبب تغييرها",
+    width: 22,
+    excelOnly: true,
+    value: (t) => t.cost?.note ?? null,
+  },
+];
+const carrierOf = (trip: Trip) => trip.haulerName ?? CARRIED_BY[trip.carriedBy];
 
 const MANIFEST: Column<TripShipment>[] = [
   { label: "رقم الشحنة", kind: "code", value: (s) => s.number },
@@ -71,12 +87,19 @@ export function tripExports(
       ["الفرع", named("branch", query.branchId)],
       ["الاتجاه", query.heading && (query.heading === "in" ? "قادمة" : "خارجة")],
       ["الحالة", query.status && TRIP_STATUS_LABELS[query.status]],
+      ["من", named("branch", query.fromBranchId)],
+      ["إلى", named("branch", query.toBranchId)],
+      [
+        "انطلقت",
+        query.leftFrom && query.leftTo ? periodSaid(query.leftFrom, query.leftTo) : undefined,
+      ],
+      ["الكلفة", query.cost && TRIP_COSTS[query.cost]],
     ],
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await trips.list(actor, query, maxRows);
       return {
         title: "الرحلات",
-        sheets: [sheet("الرحلات", TRIPS, items)],
+        sheets: [sheet("الرحلات", seesTripCosts(actor) ? [...TRIPS, ...COSTS] : TRIPS, items)],
         complete: nextCursor === null,
       };
     },
@@ -96,6 +119,7 @@ export function tripExports(
             ["من", trip.fromBranchName],
             ["إلى", trip.toBranchName],
             ["السائق", trip.driverName],
+            ["من يحملها", carrierOf(trip)],
             ["المركبة", trip.vehicle],
             ["الحالة", TRIP_STATUS_LABELS[trip.status]],
             ["الشحنات", trip.loaded],

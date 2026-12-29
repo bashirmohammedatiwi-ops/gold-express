@@ -1,11 +1,13 @@
 "use client";
 
+import { CARRIED_BY } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { use } from "react";
 import { Page } from "@/components/page";
 import { ListState, Notice, Panel } from "@/components/ui";
 import { ManifestPanel } from "@/features/trips/manifest-panel";
 import { TripActions } from "@/features/trips/trip-actions";
+import { TripCostPanel } from "@/features/trips/trip-cost";
 import { TripFigures } from "@/features/trips/trip-figures";
 import { TripBadge } from "@/features/trips/trip-status";
 import { tripQuery } from "@/lib/work-queries";
@@ -32,7 +34,9 @@ export default function TripPage({ params }: { params: Promise<{ id: string }> }
       description={
         <>
           رحلة {trip.id} مع {trip.driverName}
-          {trip.vehicle && `، ${trip.vehicle}`} <TripBadge trip={trip} />
+          {trip.vehicle && `، ${trip.vehicle}`}
+          {trip.haulerName && `، تحملها ${CARRIED_BY[trip.carriedBy]} ${trip.haulerName}`}{" "}
+          <TripBadge trip={trip} />
         </>
       }
       download={{ name: "trip", filters: { id } }}
@@ -40,6 +44,7 @@ export default function TripPage({ params }: { params: Promise<{ id: string }> }
     >
       <TripActions trip={trip} />
       {trip.note && <Notice tone={trip.missing > 0 ? "bad" : "neutral"}>{trip.note}</Notice>}
+      {trip.cost && trip.leftAt && <TripCostPanel trip={trip} cost={trip.cost} />}
       <ManifestPanel shipments={trip.shipments} isArriving={trip.status === "arrived"} />
     </Page>
   );

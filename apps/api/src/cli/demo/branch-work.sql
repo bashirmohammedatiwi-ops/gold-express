@@ -30,6 +30,36 @@ from trips t join shipments s on s.status = 'in_transit'
 update shipments s set holder_user_id = t.driver_id, holder_name = t.driver_name, trip_id = t.id
 from trip_shipments l join trips t on t.id = l.trip_id where l.shipment_id = s.id;
 
+-- مسار لكل فرعين بينهما رحلات، ذهاباً ورجوعاً. وآخر اثنين بلا مسار، فتظهر رحلتهما بلا كلفة
+with ways as (
+  select least(from_branch_id, to_branch_id) as a, greatest(from_branch_id, to_branch_id) as b,
+    row_number() over (order by count(*) desc, 1, 2) as n, count(*) over () as last
+  from trips group by 1, 2
+)
+insert into branch_routes (from_branch_id, to_branch_id, carried_by, hauler_name, driver_id,
+  cost_center, cost_outskirts, cost_trip, days, leaves_at, hours)
+select w.f, w.t, case n % 3 when 2 then 'bus' when 0 then 'company' else 'courier' end,
+  case n % 3 when 2 then 'حافلات الرافدين' when 0 then 'شركة نقل السلام' end,
+  (select driver_id from trips where from_branch_id = w.f and to_branch_id = w.t limit 1),
+  500, 750, case n % 3 when 1 then 15000 else 25000 end,
+  case n % 3 when 0 then '{0,2,4}'::int[] else '{}'::int[] end, '14:00', 6
+from ways, lateral (values (a, b), (b, a)) w (f, t)
+where n < last or last = 1;
+update trips t set carried_by = coalesce(r.carried_by, 'courier'), hauler_name = r.hauler_name,
+  center_count = c.center, outskirts_count = c.outskirts,
+  route_cost = r.cost_trip + r.cost_center * c.center + r.cost_outskirts * c.outskirts,
+  cost = r.cost_trip + r.cost_center * c.center + r.cost_outskirts * c.outskirts
+from (
+  select l.trip_id, count(*) filter (where a.is_center is not false) as center,
+    count(*) filter (where a.is_center is false) as outskirts
+  from trip_shipments l join shipments s on s.id = l.shipment_id left join areas a on a.id = s.area_id
+  group by l.trip_id
+) c
+join trips one on one.id = c.trip_id
+left join branch_routes r on r.from_branch_id = one.from_branch_id
+  and r.to_branch_id = one.to_branch_id
+where t.id = c.trip_id;
+
 -- يوم أمس أُقفل بحضور المحاسب، واليوم بدأه أكثر المندوبين.
 -- وقبل أن يخرج أحد اليوم يبقى أمس مفتوحاً لمن معه شحنات، فلا تفرغ شاشة الإقفال ليلاً
 with days as (
@@ -79,4 +109,4 @@ update shipments s set kept_at = null
 from courier_days d
 where d.courier_id = s.holder_user_id and d.closed_at is null and s.kept_at is not null
   and d.day < (now() at time zone 'Asia/Baghdad')::date;
-analyze trips, trip_shipments, courier_days, courier_areas;
+analyze branch_routes, trips, trip_shipments, courier_days, courier_areas;

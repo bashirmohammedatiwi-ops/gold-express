@@ -55,8 +55,10 @@ export const profitParts = z.object({
 });
 export type ProfitParts = z.infer<typeof profitParts>;
 const profitSums = profitParts.extend({
-  /** من المصروفات: وقود السيارات وصيانتها. ليست كلفة فوقها */
+  /** من المصروفات: ما دُفع على النقل. ليست كلفة فوقها */
   transport: money,
+  /** ما حسبته مسارات رحلاته التي خرجت. للعلم، ولا تُطرح: تُطرح حين تُدفع مصروفاً */
+  tripCost: money,
 });
 export const profitReportSchema = z.object({
   items: z.array(

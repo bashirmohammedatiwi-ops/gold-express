@@ -30,6 +30,7 @@ import {
   TicketPercent,
   ToggleRight,
   TrendingUp,
+  Truck,
   UserRoundCheck,
   Waypoints,
 } from "lucide-react";
@@ -66,6 +67,7 @@ export const MOVES_BRANCHES: readonly Permission[] = [
 ];
 export const BRANCH_TABS: readonly Tab[] = [
   { href: "/branches", label: "الفروع", needsAny: ["branches.read"] },
+  { href: "/branches/routes", label: "مسارات الفروع", needsAny: ["branches.read"] },
   { href: "/couriers", label: "المندوبون", needsAny: ["branches.read"] },
   {
     href: "/carriers",
@@ -219,6 +221,7 @@ const REPORT_ICONS: Record<ReportName, LucideIcon> = {
   map: Waypoints,
   stages: Table2,
   profits: TrendingUp,
+  transport: Truck,
   position: Scale,
   settlements: ArrowRightLeft,
   stuck: Hourglass,

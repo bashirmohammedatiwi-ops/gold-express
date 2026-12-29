@@ -84,6 +84,13 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   courierRates: "عمولته حسب المكان (د.ع)",
   pickupPay: "أجره عن كل استلام (د.ع)",
   salary: "راتبه في الشهر (د.ع)",
+  costCenter: "كلفة شحنة المركز (د.ع)",
+  costOutskirts: "كلفة شحنة الأطراف (د.ع)",
+  costTrip: "كلفة الرحلة الثابتة (د.ع)",
+  cost: "الكلفة (د.ع)",
+  leavesOn: "أيام الخروج",
+  leavesAt: "ساعة الخروج",
+  hours: "ساعات الطريق",
   takesAtClosing: "يأخذ عمولته من نقده",
   cashLimit: "حد نقده (د.ع)",
 };

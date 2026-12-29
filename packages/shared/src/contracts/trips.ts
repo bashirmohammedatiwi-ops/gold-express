@@ -1,6 +1,7 @@
 /** الرحلات والأكياس بين الفروع */
 import { z } from "zod";
-import { id, idText, instant, optionalText } from "./fields.ts";
+import { CARRIED_BY_CODES } from "../branch-routes.ts";
+import { amount, dayText, id, idText, instant, optionalText, text } from "./fields.ts";
 
 export const TRIP_STATUSES = ["loading", "on_road", "arrived", "closed", "cancelled"] as const;
 export type TripStatus = (typeof TRIP_STATUSES)[number];
@@ -24,6 +25,21 @@ export const tripCreateBody = z.object({
 });
 export const tripNoteBody = z.object({ note: optionalText(400) });
 
+/** كلفة غير ما حسبه المسار، وسببها */
+export const tripCostBody = z.object({ cost: amount, note: text(400, 3) });
+
+/** ما تكلّفه الرحلة على الشركة. amount فارغ قبل انطلاقها، أو حين لا مسار لها */
+const tripCostSchema = z.object({
+  amount: z.number().int().nullable(),
+  /** ما حسبه المسار يوم انطلقت */
+  byRoute: z.number().int().nullable(),
+  center: z.number().int(),
+  outskirts: z.number().int(),
+  /** لمن غُيّرت كلفتها: السبب ومن كتبه */
+  note: z.string().nullable(),
+  byName: z.string().nullable(),
+});
+
 export const tripSchema = z.object({
   id,
   fromBranchId: id,
@@ -45,6 +61,10 @@ export const tripSchema = z.object({
   arrived: z.number().int(),
   missing: z.number().int(),
   isLate: z.boolean(),
+  carriedBy: z.enum(CARRIED_BY_CODES),
+  haulerName: z.string().nullable(),
+  /** null لمن لا يرى كلفة الشركة */
+  cost: tripCostSchema.nullable(),
 });
 export type Trip = z.infer<typeof tripSchema>;
 
@@ -60,8 +80,15 @@ export type TripShipment = z.infer<typeof tripShipmentSchema>;
 export const tripDetailSchema = tripSchema.extend({ shipments: z.array(tripShipmentSchema) });
 export type TripDetail = z.infer<typeof tripDetailSchema>;
 
+export const TRIP_COSTS = { none: "بلا كلفة", changed: "غُيّرت كلفتها" } as const;
 export const tripListQuery = z.object({
   branchId: idText.optional(),
+  /** من فرع إلى فرع، وما انطلق في هذه الأيام: ما يفتحه تقرير كلفة النقل */
+  fromBranchId: idText.optional(),
+  toBranchId: idText.optional(),
+  leftFrom: dayText.optional(),
+  leftTo: dayText.optional(),
+  cost: z.enum(["none", "changed"]).optional(),
   /** القادمة إلى الفرع أو الخارجة منه */
   heading: z.enum(["in", "out"]).optional(),
   status: z.enum(TRIP_STATUSES).optional(),

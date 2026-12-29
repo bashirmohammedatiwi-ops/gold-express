@@ -8,6 +8,7 @@ import { reportQuery } from "./reports.ts";
 export const EXPENSE_CATEGORIES = {
   rent: "إيجار",
   salaries: "رواتب وأجور",
+  transport: "نقل بين الفروع",
   fuel: "وقود",
   vehicles: "صيانة سيارات",
   utilities: "كهرباء وماء وإنترنت",
@@ -23,8 +24,12 @@ export const EXPENSE_CATEGORY_CODES = Object.keys(EXPENSE_CATEGORIES) as [
   ...ExpenseCategory[],
 ];
 
-/** ما نعرفه من كلفة النقل: لا يُسجل على الرحلة نفسها مال */
-export const TRANSPORT_CATEGORIES = ["fuel", "vehicles"] as const satisfies ExpenseCategory[];
+/** ما دُفع نقداً على النقل. كلفة الرحلة نفسها يحسبها مسارها، ولا تُطرح معه مرة ثانية */
+export const TRANSPORT_CATEGORIES = [
+  "transport",
+  "fuel",
+  "vehicles",
+] as const satisfies ExpenseCategory[];
 
 export const EXPENSE_STATUS_LABELS = {
   requested: "ينتظر الموافقة",

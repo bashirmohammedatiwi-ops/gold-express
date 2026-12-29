@@ -97,6 +97,12 @@ const ALL = {
     group: "money",
     permissions: ["money.read"],
   },
+  transport: {
+    label: "كلفة النقل",
+    about: "ما كلّفته الرحلات على كل مسار وعلى كل فرع، وما دُفع على النقل",
+    group: "money",
+    permissions: ["money.read"],
+  },
   position: {
     label: "المركز المالي",
     about: "أين مال الشركة في أي يوم: ما عندنا، وما علينا، وما بقي لنا",
