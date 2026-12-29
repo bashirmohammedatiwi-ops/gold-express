@@ -243,9 +243,21 @@ describe("ما لا تقبله حال الشحنة", () => {
     expect((await witnessDay(w.cookies.supervisor)).unplaced).toHaveLength(100);
   });
 
-  test("رقم لا نعرفه يعود إليه، ولا يُحفظ", async () => {
-    const answers = await send([record({ number: "DX-0000-0000-0" })]);
-    expect(outcomes(answers)).toEqual(["again"]);
+  test("رقم لا نعرفه وشحنة لم تكن معه يوماً جوابهما واحد، ولا يُحفظ منهما نتيجة ولا صورة", async () => {
+    const number = await one();
+    const photo = randomUUID();
+    const stranger = await w.addPerson("courier", "branch", { branchId: w.mosul.id });
+    const by = { cookie: await w.signIn(stranger) };
+    const [his, none] = [record({ number, photos: [photo] }), record({ number: "1000000008" })];
+    const [toHis, toNone] = await send([his, none], by);
+    expect(toHis).toEqual({ ...toNone, requestId: his.requestId });
+    expect(toHis?.outcome).toBe("again");
+    const { rows } = await w.owner.query(
+      `select id::text from shipment_photos where id = $1
+       union all select request_id::text from unplaced_results`,
+      [photo],
+    );
+    expect(rows).toEqual([]);
   });
 });
 

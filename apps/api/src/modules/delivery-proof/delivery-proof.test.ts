@@ -302,6 +302,11 @@ describe("صورة التسليم", () => {
     expect((await upload(b, { bytes })).json().code).toBe("photo_used");
     const other = await upload(a, { bytes: await newPhoto(), cookie: w.cookies.courier2 });
     expect(other.json().code).toBe("not_holder");
+    // ورقم لا وجود له جوابه مثله
+    const none = await upload("1000000008", {
+      ...{ bytes: await newPhoto(), cookie: w.cookies.courier2 },
+    });
+    expect([none.statusCode, none.body]).toEqual([other.statusCode, other.body]);
   });
 
   test("ملفها يبقى ستة أشهر بعد انتهاء الشحنة، ثم يُحذف وتبقى بصمته", async () => {

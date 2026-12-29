@@ -10,7 +10,7 @@ import {
   type courierResultsBody,
   shotsFor,
 } from "@dahab/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
@@ -23,6 +23,7 @@ import { heardApproval } from "../amounts/offline-approval.ts";
 import type { ChangeWriter } from "../changes/change-writer.ts";
 import { hasTooManyUnplaced, keepUnplaced, unplacedMessage } from "../courier-days/unplaced.ts";
 import { expectPhotos } from "../delivery-proof/shipment-photos.service.ts";
+import { carriedBy } from "../manifests/carried.ts";
 import type { OfflineRecord } from "../shipments/operation-effects.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
@@ -163,7 +164,10 @@ async function tellUnheard(
   });
 }
 
-/** الشحنة قد تكون الآن في فرع لا يراه، فتُقرأ بصلاحية النظام. false لرقم لا نعرفه، ولمن تراكمت عنده */
+/**
+ * الشحنة قد تكون الآن في فرع لا يراه، فتُقرأ بصلاحية النظام. false لرقم لم يكن معه يوماً، فلا يكتب
+ * على شحنة غيره ولا يعرف أنها موجودة، ولمن تراكمت عنده
+ */
 async function keepForSupervisor(
   tx: Tx,
   actor: Actor,
@@ -172,7 +176,10 @@ async function keepForSupervisor(
   message: string,
 ): Promise<boolean> {
   const [shipment] = await elevated(tx, () =>
-    tx.select({ id: shipments.id }).from(shipments).where(eq(shipments.number, number)),
+    tx
+      .select({ id: shipments.id })
+      .from(shipments)
+      .where(and(eq(shipments.number, number), carriedBy(tx, actor.id))),
   );
   if (!shipment || actor.branchId === null || (await hasTooManyUnplaced(tx, actor.id)))
     return false;
