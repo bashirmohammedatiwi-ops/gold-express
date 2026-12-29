@@ -106,9 +106,13 @@ export const storesSection = ({ say, text, list }: GuideWriter): GuideSection =>
   title: say("متاجرك", "Your stores"),
   blocks: [
     text(
-      `GET /v1/stores يعيد متاجرك بأرقامها. ولفتح متجر من نظامك: POST /v1/stores ومعه ${JSON.stringify(STORE_EXAMPLE)}. يعود store بـid الذي ترسله في store_id، ومعه stores كلها.`,
-      `GET /v1/stores lists your stores with their ids. To open one from your system: POST /v1/stores with ${JSON.stringify(STORE_EXAMPLE)}. It answers the store, whose id you send as store_id, and all your stores.`,
+      "GET /v1/stores يعيد متاجرك بأرقامها. ولفتح متجر من نظامك أرسل اسمه وعنوانه إلى POST /v1/stores. يعود store بـid الذي ترسله في store_id، ومعه stores كلها.",
+      "GET /v1/stores lists your stores with their ids. To open one from your system, send its name and address to POST /v1/stores. It answers the store, whose id you send as store_id, and all your stores.",
     ),
+    {
+      kind: "code",
+      examples: [{ label: "JSON", code: JSON.stringify(STORE_EXAMPLE, null, 2) }],
+    },
     list(
       [
         "المتجر الجديد بأسعار حسابك وفي فرعك نفسه. متجر في محافظة أخرى يفتحه موظفنا.",

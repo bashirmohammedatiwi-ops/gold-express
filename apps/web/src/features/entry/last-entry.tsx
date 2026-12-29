@@ -36,7 +36,7 @@ export function LastEntry({
                 ، وصل <bdi dir="ltr">{last.reference}</bdi>
               </>
             )}
-            {last.numbers.length > 1 && `، ومعها بقية طرود الطلب (${last.numbers.length})`}
+            {last.numbers.length > 1 && `، وعدد طرودها ${last.numbers.length}`}
           </>
         ) : (
           last === null && !undone && "لم تدخل شيئاً اليوم. امسح أول وصل."

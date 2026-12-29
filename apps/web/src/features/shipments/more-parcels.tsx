@@ -88,7 +88,7 @@ function Fields({
   return (
     <div className="grid items-start gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
       <AmountField
-        label="المبلغ من الزبون عن هذا الطرد (د.ع)"
+        label="مبلغ هذا الطرد (د.ع)"
         {...field("codAmount")}
         min={0}
         step={250}

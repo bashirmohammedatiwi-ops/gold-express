@@ -43,7 +43,7 @@ export function SavedOrder({ number }: { number: string }) {
                   : isPrinted
                     ? "الطلب ما زال عندك."
                     : isMany
-                      ? `الطلب عندك الآن في ${data.siblings.length + 1} طرود، ولم يُرسل بعد.`
+                      ? `الطلب عندك الآن بكل طروده (${data.siblings.length + 1})، ولم يُرسل بعد.`
                       : "الطلب عندك الآن، ولم يُرسل بعد."}
               </p>
             </div>

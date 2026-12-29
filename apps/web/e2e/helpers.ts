@@ -25,6 +25,11 @@ export async function shot(page: Page, name: string, fullPage = false): Promise<
   await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage });
 }
 
+/** ملف للمراجعة بجانب الصور، كملصق أو كشف */
+export function keepFile(name: string, body: Buffer): void {
+  if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/${name}`, body);
+}
+
 const LOOKS = [
   { look: "phone", width: 360, height: 780, theme: "light" },
   { look: "night", width: 1440, height: 900, theme: "dark" },
@@ -40,6 +45,16 @@ export async function shotAll(page: Page, name: string) {
     }, theme);
     await shot(page, `${name}-${look}`);
   }
+}
+
+/** حال لا يصل إليها فحص الصفحات: لا يخرج شيء من عرض هاتف ضيق، ثم صورها */
+export async function fitsPhone(page: Page, name: string): Promise<void> {
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 780 });
+  const wide = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  expect(await page.evaluate(wide), name).toBe(0);
+  if (before) await page.setViewportSize(before);
+  await shotAll(page, name);
 }
 
 /** رئيسية الفرع تعرض ثلاثة أمور، وما بعدها خلف سطر */

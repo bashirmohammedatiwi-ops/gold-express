@@ -1,7 +1,7 @@
 import { type ParcelPlace, parcelText, type Sibling } from "@dahab/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Notice, textLink } from "@/components/ui";
+import { Panel, textLink } from "@/components/ui";
 
 interface OfOrder {
   parcel: ParcelPlace | null;
@@ -26,8 +26,8 @@ export function OrderParcels({
   const { parcel, siblings } = shipment;
   if (!parcel) return null;
   return (
-    <Notice tone="brand">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <Panel className="px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
         <div className="min-w-0">
           <b className="block">{parcelText(parcel)} من طلب واحد، والأجرة واحدة</b>
           <ul className="flex flex-wrap gap-x-5 gap-y-1">
@@ -43,10 +43,10 @@ export function OrderParcels({
               </li>
             ))}
           </ul>
-          {total && <p>{total}</p>}
+          {total && <p className="text-muted">{total}</p>}
         </div>
         {print}
       </div>
-    </Notice>
+    </Panel>
   );
 }

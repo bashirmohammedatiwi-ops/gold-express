@@ -21,7 +21,7 @@ interface KeyWork {
 export const KEY_WORKS = {
   store: {
     label: "متجر أو نظام طلبات",
-    text: "ينشئ الشحنات ويعدّلها ويطبع ملصقها، ويرى أجرتها وقضاياها",
+    text: "ينشئ الشحنات ويعدّلها ويطبع ملصقها، ويرى أجرتها وقضاياها. وإذا كان لكل متاجرك يفتح متجراً جديداً",
     job: "store_manager",
     powers: ["fee.read", "claims.open"],
     optional: ["money.use", "amount.approve"],

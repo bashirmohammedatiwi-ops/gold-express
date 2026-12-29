@@ -79,7 +79,7 @@ enum KeyPower {
 }
 
 enum KeyWork {
-  store('store', 'متجر أو نظام طلبات', 'ينشئ الشحنات ويعدّلها ويطبع ملصقها، ويرى أجرتها وقضاياها', [KeyPower.moneyUse, KeyPower.amountApprove]),
+  store('store', 'متجر أو نظام طلبات', 'ينشئ الشحنات ويعدّلها ويطبع ملصقها، ويرى أجرتها وقضاياها. وإذا كان لكل متاجرك يفتح متجراً جديداً', [KeyPower.moneyUse, KeyPower.amountApprove]),
   accounts('accounts', 'محاسبة', 'يقرأ الكشوف والرصيد، ولا يرى الزبائن', []),
   view('view', 'متابعة فقط', 'يقرأ حال الشحنات، ولا ينشئ ولا يغيّر', [KeyPower.feeRead]),
   unknown('', '', '', []);
