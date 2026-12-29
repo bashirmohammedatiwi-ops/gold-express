@@ -1,8 +1,11 @@
 /** البحث في سجل التغييرات: بالأيام، والشحنة، وما تغيّر، والموظف، والفعل */
 import { AUDIT_AMOUNT_HIDDEN, type AuditEntry, type AuditList } from "@dahab/shared";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
-import type { Person } from "../../../test/world.ts";
+import { rowsRead } from "../../../test/rows-read.ts";
+import { actorOf, type Person } from "../../../test/world.ts";
+import { auditEntries, auditTerms } from "../../db/schema/index.ts";
 
 let w: BranchWork;
 let admin: string;
@@ -51,6 +54,24 @@ describe("ما يُبحث به", () => {
     // ما لم يغيّر شيئاً لا يُكتب
     await edit(number, { address: "حي السعد، قرب المدرسة" });
     expect(await search(`number=${number}`)).toHaveLength(1);
+  });
+
+  test("رقم الشحنة يُقرأ من فهرسه وحده، ولو كان السجل ملايين", async () => {
+    const number = "1099999999";
+    await written("2025-03-01", { count: 200 });
+    await written("2025-03-02", { label: `${number} ` });
+    const region = await w.addPerson("region_manager", "region", { regionId: w.south.id });
+    const asker = actorOf("region_manager", region.id, { scope: "region", regionId: w.south.id });
+    const read = await w.db.asActor(asker, (tx) =>
+      rowsRead(tx, "audit_log_other", async () => {
+        const found = await tx
+          .select({ label: auditEntries.entityLabel })
+          .from(auditEntries)
+          .where(sql`${auditTerms(auditEntries)} && ${sql.param([number])}::text[]`);
+        expect(found).toEqual([{ label: `${number} 1` }]);
+      }),
+    );
+    expect(read).toBeLessThan(10);
   });
 
   test("ما تغيّر باسمه الذي يقرؤه الناس، ومعه الموظف والفعل", async () => {

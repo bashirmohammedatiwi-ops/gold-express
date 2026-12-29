@@ -3,6 +3,7 @@ import { and, eq, getTableName, inArray, isNull, or, type SQL, sql } from "drizz
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { elevated, type Tx } from "../db/client.ts";
 import {
+  type auditEntries,
   auditLog,
   branches,
   exportFiles,
@@ -43,8 +44,10 @@ function inPlace(actor: Actor, table: { regionId: PgColumn; branchId: PgColumn }
   }
   return actor.branchId === null ? nothing : eq(table.branchId, actor.branchId);
 }
+type AuditTable = typeof auditLog | typeof auditEntries;
 export const usersInScope = (actor: Actor): SQL | undefined => inPlace(actor, users);
-export const auditInScope = (actor: Actor): SQL | undefined => inPlace(actor, auditLog);
+export const auditInScope = (actor: Actor, log: AuditTable = auditLog): SQL | undefined =>
+  inPlace(actor, log);
 export const exportFilesInScope = (actor: Actor): SQL | undefined => inPlace(actor, exportFiles);
 
 /** شرط نطاق لأي جدول فيه عمود فرع واحد */

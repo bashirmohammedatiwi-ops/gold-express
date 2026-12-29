@@ -7,10 +7,10 @@ import {
   auditKeysOf,
   type auditListQuery,
 } from "@dahab/shared";
-import { and, desc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, getViewSelectedFields, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "../../db/client.ts";
-import { auditLog, auditTerms, branchCovers, branches, roles } from "../../db/schema/index.ts";
+import { auditEntries, auditTerms, branchCovers, branches, roles } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { countsCash, receivesCash } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
@@ -19,17 +19,20 @@ import { endOf, startOf } from "../../lib/today.ts";
 
 type Query = z.output<typeof auditListQuery>;
 
-const { at, id } = auditLog;
+// لا من audit_log: فهرس البحث داخل السطر لا يعمل تحت سياسته
+const entry = getViewSelectedFields(auditEntries);
+const { at, id } = entry;
 function conditionsOf(query: Query): (SQL | undefined)[] {
   const { group, action, field, number, branchId, userId, from, to, cursor } = query;
-  const mentions = (terms: string[]) => sql`${auditTerms(auditLog)} && ${sql.param(terms)}::text[]`;
+  const mentions = (terms: string[]) =>
+    sql`${auditTerms(auditEntries)} && ${sql.param(terms)}::text[]`;
   return [
-    group && inArray(auditLog.action, actionsOf(group)),
-    action && eq(auditLog.action, action),
+    group && inArray(auditEntries.action, actionsOf(group)),
+    action && eq(auditEntries.action, action),
     field ? mentions(auditKeysOf(field)) : undefined,
     number && mentions([number]),
-    branchId && eq(auditLog.branchId, branchId),
-    userId && or(eq(auditLog.actorId, userId), eq(auditLog.entityId, userId)),
+    branchId && eq(auditEntries.branchId, branchId),
+    userId && or(eq(auditEntries.actorId, userId), eq(auditEntries.entityId, userId)),
     from && sql`${at} >= ${startOf(from)}`,
     to && sql`${at} < ${endOf(to)}`,
     cursor &&
@@ -67,14 +70,14 @@ export class AuditService {
   list(actor: Actor, query: Query, size = PAGE): Promise<AuditList> {
     return this.#db.asActor(actor, async (tx) => {
       const rows = await tx
-        .select({ entry: auditLog, branchName: branches.name, coverRole: roles.label })
-        .from(auditLog)
-        .leftJoin(branches, eq(branches.id, auditLog.branchId))
-        .leftJoin(branchCovers, eq(branchCovers.id, auditLog.coverId))
+        .select({ entry, branchName: branches.name, coverRole: roles.label })
+        .from(auditEntries)
+        .leftJoin(branches, eq(branches.id, auditEntries.branchId))
+        .leftJoin(branchCovers, eq(branchCovers.id, auditEntries.coverId))
         .leftJoin(roles, eq(roles.key, branchCovers.role))
-        .where(and(auditInScope(actor), ...conditionsOf(query)))
+        .where(and(auditInScope(actor, auditEntries), ...conditionsOf(query)))
         // بالوقت لا برقم السطر: يوم من الشهر الماضي يُقرأ من مكانه في الفهرس
-        .orderBy(desc(auditLog.at), desc(auditLog.id))
+        .orderBy(desc(auditEntries.at), desc(auditEntries.id))
         .limit(size + 1);
       const hides = hiderFor(actor);
       const page = pageOf(rows, (row) => row.entry.id, size);

@@ -31,6 +31,7 @@ import type { Module } from "../../http/module.ts";
 import { callsReport } from "./calls.ts";
 import { couriersReport } from "./couriers.ts";
 import { enteredReport } from "./entered.ts";
+import { sumReports } from "./entry-sums.ts";
 import { merchantsReport } from "./merchants.ts";
 import { outcomesReport } from "./outcomes.ts";
 import { peopleExports } from "./people.exports.ts";
@@ -41,6 +42,8 @@ import { staffReport } from "./staff.ts";
 import { stagesReport } from "./stages.ts";
 import { stuckReport } from "./stuck.ts";
 import { mapReport } from "./work-map.ts";
+
+const HOUR = 3_600_000;
 
 const report = <Query extends z.ZodType, Answer extends z.ZodType>(
   name: ReportName,
@@ -53,7 +56,8 @@ const report = <Query extends z.ZodType, Answer extends z.ZodType>(
 
 export const reportsModule: Module = {
   name: "reports",
-  register(app, { db, exporter }) {
+  register(app, { db, exporter, background }) {
+    background.add({ name: "report_sums", everyMs: HOUR, run: () => sumReports(db) });
     reportExports(app, exporter, db);
     peopleExports(app, exporter, db);
 
