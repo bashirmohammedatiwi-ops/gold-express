@@ -31,8 +31,16 @@ export function PlacesBar({
   base?: string;
 }) {
   const say = base ? aboutHim : asIs;
+  const compact = !counts || PATH.every((place) => COUNTS[place](counts) < 1000);
   return (
-    <nav aria-label="أين الطلبات" className="grid grid-cols-4 gap-1.5 sm:gap-3">
+    <nav
+      aria-label="أين الطلبات"
+      aria-busy={!counts}
+      className={clsx(
+        "grid gap-1.5 sm:gap-2.5",
+        compact ? "grid-cols-4" : "grid-cols-2 md:grid-cols-4",
+      )}
+    >
       {PATH.map((place) => {
         const Icon = PLACE_ICONS[place];
         const isOpen = place === open;
@@ -42,16 +50,25 @@ export function PlacesBar({
             href={ordersAt(place, place === "arrived" ? "today" : undefined, base)}
             aria-current={isOpen ? "page" : undefined}
             className={clsx(
-              "flex min-h-21 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-2.5 text-center sm:min-h-19 sm:flex-row sm:justify-start sm:gap-3.5 sm:px-4 sm:text-start",
-              isOpen ? "on-panel" : "bg-white/10 hover:bg-white/18",
+              "group relative flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-control border px-1 py-3 text-center xl:flex-row xl:justify-start xl:gap-3 xl:px-4 xl:text-start",
+              isOpen
+                ? "on-panel border-transparent shadow-ticket"
+                : "border-white/15 bg-white/7 hover:border-white/35 hover:bg-white/15",
             )}
           >
-            <Icon aria-hidden className={clsx("size-5 sm:size-6", !isOpen && "text-gold")} />
-            <span className="min-w-0">
-              <span className="figure block text-2xl leading-tight">
+            <span
+              className={clsx(
+                "grid size-9 shrink-0 place-items-center rounded-full xl:size-11",
+                isOpen ? "bg-gold text-on-gold" : "bg-side/50 text-gold group-hover:bg-side",
+              )}
+            >
+              <Icon aria-hidden className="size-5 xl:size-6" />
+            </span>
+            <span className="min-w-0 max-w-full">
+              <span className="figure block text-xl leading-tight wrap-anywhere sm:text-2xl">
                 {counts ? formatNumber(COUNTS[place](counts)) : "…"}
               </span>
-              <span className="block text-[min(var(--text-xs),3.6vw)] leading-snug">
+              <span className="block mt-0.5 text-xs leading-snug wrap-anywhere sm:text-sm">
                 {say(OWN_PLACES[place])}
                 {place === "arrived" && " اليوم"}
               </span>

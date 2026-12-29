@@ -19,6 +19,7 @@ export function CommissionPanel({
 }) {
   if (terms.length === 0) return null;
   const past = terms.filter(isOver);
+  const peak = Math.max(0, ...months.map(({ amount }) => amount));
   return (
     <Panel>
       <PanelTitle aside={<OwnDownload name="my-commission" />}>عمولتك من أجورنا</PanelTitle>
@@ -34,7 +35,20 @@ export function CommissionPanel({
             <tr key={month}>
               <td>{formatMonth(month)}</td>
               <td className="tabular-nums">{formatNumber(shipments)}</td>
-              <td className="font-semibold tabular-nums">{formatMoney(amount)}</td>
+              <td className="font-semibold tabular-nums">
+                <bdi>{formatMoney(amount)}</bdi>
+                {peak > 0 && amount >= 0 && (
+                  <span
+                    aria-hidden
+                    className="mt-1.5 block h-1.5 w-36 max-w-full overflow-hidden rounded-full bg-line"
+                  >
+                    <span
+                      className="block h-full rounded-full bg-brand"
+                      style={{ width: `${(amount / peak) * 100}%` }}
+                    />
+                  </span>
+                )}
+              </td>
             </tr>
           ))}
         </Table>
