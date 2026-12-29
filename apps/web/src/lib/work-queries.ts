@@ -25,6 +25,8 @@ import type {
   FollowUpBoard,
   Handover,
   HandoverRow,
+  Manifest,
+  ManifestFile,
   MissingItem,
   NextFollowUp,
   NextTicket,
@@ -187,6 +189,16 @@ export const handoverQuery = (id: number) =>
   queryOptions({
     queryKey: ["handover", id],
     queryFn: () => api<Handover>(`/handovers/${id}`),
+    ...LIVE,
+  });
+export const manifestsQuery = (filters: Filters) => ({
+  ...listQuery<Manifest>("manifests", filters),
+  ...LIVE,
+});
+export const manifestQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["manifest", id],
+    queryFn: () => api<ManifestFile>(`/manifests/${id}`),
     ...LIVE,
   });
 export const casesQuery = (filters: Filters) => listQuery<Case, string>("cases", filters);

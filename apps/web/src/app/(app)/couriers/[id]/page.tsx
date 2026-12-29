@@ -4,7 +4,7 @@ import { DAY_STATE_LABELS } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { use } from "react";
 import { Page } from "@/components/page";
-import { Headline, ListState, Panel } from "@/components/ui";
+import { ButtonLink, Headline, ListState, Panel } from "@/components/ui";
 import { CourierDayView } from "@/features/couriers/courier-day-view";
 import { formatDate, formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
@@ -36,6 +36,7 @@ export default function CourierDayPage({ params }: { params: Promise<{ id: strin
       title={day.courierName}
       back={back}
       description={`${day.branchName}، ${formatDate(day.day)}، ${DAY_STATE_LABELS[day.state]}`}
+      actions={<ButtonLink href={`/manifests?courierId=${id}`}>سجل خروجه</ButtonLink>}
       download={{ name: "courier-day", filters: { courierId: id } }}
       header={
         <Headline

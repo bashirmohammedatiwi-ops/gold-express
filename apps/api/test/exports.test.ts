@@ -11,10 +11,13 @@ import {
   cashTransfers,
   charges,
   companyGoods,
+  courierManifests,
   handovers,
+  manifestItems,
   openingFiles,
   openings,
   payouts,
+  shipments,
 } from "../src/db/schema/index.ts";
 import { type Cell, sheet, UNTIL_COUNTED } from "../src/exports/document.ts";
 import { toXlsx } from "../src/exports/xlsx.ts";
@@ -98,6 +101,10 @@ const FILES: Record<string, string> = {
   "/api/courier-app/day": "courier-day",
   "/api/courier-app/days": "my-days",
   "/api/dispatch": "dispatch",
+  "/api/dispatch/areas": "area-couriers",
+  "/api/manifests": "manifests",
+  "/api/manifests/{id}": "manifest",
+  "/api/courier-app/manifests/{id}": "my-manifest",
   "/api/pickups": "pickups",
   "/api/handovers": "handovers",
   "/api/handovers/{id}": "handover",
@@ -132,6 +139,7 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/courier-app/manifests": "كشوف المندوب نفسه، وكل كشف ينزل وحده في ملف my-manifest",
   "/api/carrier-work": "عدد ما ينتظر كل شركة على رف المخزن الآن",
   "/api/carriers/{id}/work": "ما أمام عامل المخزن الآن، وقائمته نفسها في ملف carrier-batch",
   "/api/carriers/{id}/statuses": "معاني الحالات إعداد في شاشة واحدة، وتغييرها في سجل النشاط",
@@ -342,6 +350,20 @@ const openHandover = () =>
       })
       .returning();
     return row?.id;
+  });
+
+/** كشف توزيع خرج به المندوب، فيه شحنة واحدة */
+const openManifest = () =>
+  w.db.asSystem(async (tx) => {
+    const by = { courierId: courierPerson.id, courierName: "مندوب", branchId: w.najaf.id };
+    const [row] = await tx
+      .insert(courierManifests)
+      .values({ ...by, day: "2026-01-01", leftAt: new Date() })
+      .returning();
+    const [parcel] = await tx.select({ id: shipments.id }).from(shipments).limit(1);
+    if (!row || !parcel) throw new Error("no manifest");
+    await tx.insert(manifestItems).values({ manifestId: row.id, shipmentId: parcel.id });
+    return row.id;
   });
 
 const openCharge = (caseId: number) =>
@@ -572,10 +594,15 @@ describe("لكل مكان ملفاه", () => {
     queries["opening-statements"] = `&openingId=${openingId}`;
     queries["cash-transfer"] = `&id=${await openTransfer()}`;
     queries.handover = `&id=${await openHandover()}`;
+    queries["area-couriers"] = `&branchId=${branchId}`;
+    queries.manifest = `&id=${await openManifest()}`;
+    queries["my-manifest"] = queries.manifest;
     queries["box-moves"] = `&branchId=${branchId}`;
+    const hisApp = await w.signIn(courierPerson);
     /** كشف المندوب له وحده، والقائمة لمن في المخزن */
     const readers: Record<string, string> = {
-      "my-days": await w.signIn(courierPerson),
+      "my-days": hisApp,
+      "my-manifest": hisApp,
       "carrier-batch": najaf,
     };
     for (const name of [...new Set(Object.values(FILES)), "merchant-prices"]) {

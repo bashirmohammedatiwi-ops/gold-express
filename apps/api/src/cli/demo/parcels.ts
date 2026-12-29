@@ -7,6 +7,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { hashPassword } from "../../lib/crypto.ts";
 import { Events } from "../../lib/events.ts";
 import { followDays } from "../../modules/courier-days/courier-days.service.ts";
+import { followManifests } from "../../modules/manifests/follow-manifests.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { ShipmentWriter } from "../../modules/shipments/shipment-writer.service.ts";
 import { actorFrom } from "./actors.ts";
@@ -54,6 +55,7 @@ export class DemoParcels {
     const events = new Events();
     // أول مسح يفتح يوم المندوب
     events.onShipment(followDays);
+    events.onShipment(followManifests);
     this.#writer = new ShipmentWriter(db, events);
     this.#operations = new OperationsService(db, events);
     this.#manager = manager;

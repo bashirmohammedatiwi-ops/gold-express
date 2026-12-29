@@ -56,7 +56,13 @@ create policy manifest_items_add on manifest_items for insert
 create policy manifest_items_change on manifest_items for update
   using ((select app_scope()) = 'system');
 --> statement-breakpoint
+-- ما خرج من القائمة قبل أن يغادر بها المندوب لم يخرج به
+create policy manifest_items_undo on manifest_items for delete
+  using ((select app_scope()) = 'system');
+--> statement-breakpoint
 grant select, insert, update on courier_manifests, manifest_items to dahab_app;
+--> statement-breakpoint
+grant delete on manifest_items to dahab_app;
 --> statement-breakpoint
 
 -- ما مع المندوبين لحظة التحديث: كشف لكل واحد، فلا يبقى معهم شيء بلا كشف

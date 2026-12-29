@@ -64,6 +64,7 @@ const BRANCH_PAGES = {
   bags: "/bags",
   dispatch: "/dispatch",
   "dispatch-areas": "/dispatch/areas",
+  manifests: "/manifests",
   couriers: "/couriers",
   closing: "/closing",
   "branch-money": "/money",
@@ -118,7 +119,7 @@ for (const { user, session, pages, lists } of [
     user: "الفرع",
     session: MANAGER.session,
     pages: BRANCH_PAGES,
-    lists: { "/couriers": "courier" },
+    lists: { "/couriers": "courier", "/manifests": "manifest" },
   },
   { user: "المحاسب", session: CASHIER.session, pages: CASHIER_PAGES, lists: {} },
 ]) {
