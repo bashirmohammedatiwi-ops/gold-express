@@ -129,6 +129,9 @@ export const courierRowSchema = z.object({
   held: z.number().int(),
   heldValue: z.number().int(),
   kept: z.number().int(),
+  /** خرجت قبل longHours ساعة وما زالت معه. الساعات من أرقام الفرع، ومعها يُفتح ما عُدّ */
+  heldLong: z.number().int(),
+  longHours: z.number().int(),
   mustReturn: z.number().int(),
   /** أعمار ما معه: عدد الشحنات في اليوم الأول والثاني وهكذا، وآخرها ما بعد التمديد */
   ages: z.array(z.number().int()),
@@ -136,7 +139,8 @@ export const courierRowSchema = z.object({
   load: z.number().int(),
   /** حُددت له وحده. null يتبع حمولة الفرع */
   ownLoad: z.number().int().nullable(),
-  areas: z.array(z.object({ id, name: z.string() })),
+  /** priority ترتيبه فيها بين زملائه. null يعرفها بلا ترتيب */
+  areas: z.array(z.object({ id, name: z.string(), priority: z.number().int().nullable() })),
 });
 export type CourierRow = z.infer<typeof courierRowSchema>;
 export const courierRowsQuery = z.object({ branchId: idText });
@@ -202,6 +206,7 @@ export const dispatchAreaSchema = z.object({
       /** لا يتسع نقده لأول شحنة هنا. بلا مبلغ، لأن من يوزع يشهد على عدّ نقده */
       cashFull: z.boolean(),
       knowsArea: z.boolean(),
+      priority: z.number().int().nullable(),
     }),
   ),
 });
@@ -212,6 +217,49 @@ export const dispatchSchema = z.object({
   areas: z.array(dispatchAreaSchema),
 });
 export type Dispatch = z.infer<typeof dispatchSchema>;
+/** من يأخذ كل منطقة وبأي ترتيب. الترتيب يقرر من يُقترح أولاً */
+export const AREA_GAPS = { no_courier: "بلا مندوب", no_priority: "بلا أولوية" } as const;
+export type AreaGap = keyof typeof AREA_GAPS;
+export const areaCouriersQuery = z.object({
+  branchId: idText,
+  gap: z.enum(Object.keys(AREA_GAPS) as [AreaGap, ...AreaGap[]]).optional(),
+});
+export const areaCouriersSchema = z.object({
+  areaId: id,
+  areaName: z.string(),
+  /** تنتظر التوزيع اليوم، كما في شاشته */
+  waiting: z.number().int(),
+  /** المرتبون أولاً بترتيبهم. المتوقف عن العمل لا يظهر */
+  couriers: z.array(
+    z.object({
+      courierId: z.uuid(),
+      courierName: z.string(),
+      priority: z.number().int().nullable(),
+    }),
+  ),
+});
+export type AreaCouriers = z.infer<typeof areaCouriersSchema>;
+export const areaCouriersListSchema = z.object({
+  items: z.array(areaCouriersSchema),
+  /** في الفرع كله، مهما كان المعروض */
+  gaps: z.object({ no_courier: z.number().int(), no_priority: z.number().int() }),
+});
+export type AreaCouriersList = z.infer<typeof areaCouriersListSchema>;
+export const areaCouriersBody = z
+  .object({
+    /** بالترتيب: الأول تُقترح عليه أولاً */
+    ranked: z.array(z.uuid()).max(50),
+    /** يعرفونها، ويأخذون ما لا يتسع للمرتبين */
+    others: z.array(z.uuid()).max(100),
+  })
+  .refine(
+    ({ ranked, others }) => new Set([...ranked, ...others]).size === ranked.length + others.length,
+    {
+      path: ["ranked"],
+      message: "مندوب مكرر",
+    },
+  );
+
 export const suggestBody = z.object({ branchId: id, day: z.iso.date() });
 export const suggestResultSchema = z.object({
   planned: z.number().int(),

@@ -12,7 +12,8 @@ import { isDueOf, isEntryOf } from "./opening-store.ts";
 /** ما لا يغير شيئاً دخل بالدفعة: دخول وخروج، وتنزيل، وحسابات الموظفين، وجواب التاجر عن كشفه */
 const HARMLESS = "^(auth|export|opening|user|team|courier\\.setup|agreement|customer)";
 /** يكسب بها المندوب عمولة عن شحنة جديدة، ولا تمس عمولته القديمة */
-const DELIVERIES = sql`('delivery', 'delivery_undone', 'delivery_cancelled', 'collected_extra')`;
+const DELIVERIES = sql`('delivery', 'delivery_undone', 'delivery_cancelled',
+  'piece_taken_back', 'collected_extra')`;
 /** سطر جديد للتاجر عن شحنة جديدة، لا يأخذ من قديمه شيئاً */
 const NEW_DUES = sql`('delivery', 'delivery_undone', 'delivery_cancelled', 'return_fee',
   'compensation', 'fee_refund', 'compensation_returned', 'difference_returned')`;

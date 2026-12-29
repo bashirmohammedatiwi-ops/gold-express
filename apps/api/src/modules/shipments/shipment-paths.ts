@@ -31,11 +31,10 @@ const latestFirst = ({ depth, before }: Slice, id: SQL) => ({
   end: sql`order by ${id} desc limit ${depth}`,
 });
 
-/** كل ما قد يعنيه النص المكتوب في خانة البحث */
-export function matching(actor: Actor, q: string, slice: Slice): SQL {
+/** الشحنة برقمها عندنا، أو في النظام القديم، أو رقم وصل تاجرها */
+function numbered(q: string): SQL[] {
   const text = toLatinDigits(q);
   const compact = text.replace(/[\s-]/g, "");
-  const phone = normalizeIraqiMobile(q);
   const paths = [
     sql`select id from shipments where reference = ${text}`,
     sql`select id from shipments where old_number = ${normalizeCode(q)}`,
@@ -43,6 +42,16 @@ export function matching(actor: Actor, q: string, slice: Slice): SQL {
   if (isShipmentNumber(compact)) {
     paths.push(sql`select id from shipments where number = ${compact}`);
   }
+  return paths;
+}
+export const idsNumbered = (q: string): SQL => sql`(${sql.join(numbered(q), sql` union `)})`;
+
+/** كل ما قد يعنيه النص المكتوب في خانة البحث */
+export function matching(actor: Actor, q: string, slice: Slice): SQL {
+  const text = toLatinDigits(q);
+  const compact = text.replace(/[\s-]/g, "");
+  const phone = normalizeIraqiMobile(q);
+  const paths = numbered(q);
   if (phone) {
     const { where, end } = latestFirst(slice, sql`id`);
     for (const column of [sql`recipient_phone`, sql`recipient_phone2`]) {

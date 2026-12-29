@@ -18,6 +18,7 @@ import type { ShipmentHappening } from "../../lib/events.ts";
 import { countsCash } from "../../lib/hidden-cash.ts";
 import { withoutPlace } from "../delivery-proof/delivery-place.ts";
 import { takenBy } from "../handovers/courier-work.ts";
+import { leaveWithManifest } from "../manifests/follow-manifests.ts";
 import { branchName } from "../organization/branches.service.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
@@ -103,6 +104,7 @@ export class CourierDaysService {
             acceptedAmount: (courier.day?.acceptedAmount ?? 0) + input.amount,
           },
         });
+      await leaveWithManifest(tx, courierId, now);
       return view(tx, actor, await lockCourier(tx, courierId));
     });
   }
@@ -170,6 +172,7 @@ export class CourierDaysService {
           note,
         })
         .where(eq(courierDays.id, day.id));
+      await leaveWithManifest(tx, courierId, new Date());
       await writeAudit(tx, meta, {
         actor,
         action: "courier.day_closed",

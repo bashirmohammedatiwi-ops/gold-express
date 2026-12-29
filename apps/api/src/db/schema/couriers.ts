@@ -12,6 +12,7 @@ import {
   primaryKey,
   text,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { amount, instant } from "./columns.ts";
@@ -43,9 +44,13 @@ export const courierAreas = pgTable(
     areaId: integer("area_id")
       .notNull()
       .references(() => areas.id),
+    /** ترتيبه بين من يأخذونها: 1 تُقترح عليه أولاً. فارغ يعرفها بلا ترتيب */
+    priority: integer("priority"),
   },
   (t) => [
     primaryKey({ columns: [t.courierId, t.areaId] }),
+    uniqueIndex("courier_areas_priority").on(t.areaId, t.priority).where(sql`${t.priority} > 0`),
+    check("courier_areas_priority_positive", sql`${t.priority} > 0`),
     index("courier_areas_area_idx").on(t.areaId),
   ],
 );

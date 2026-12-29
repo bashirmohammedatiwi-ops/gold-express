@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, Dialog } from "@/components/ui";
 import { AskAmountDialog } from "@/features/amounts/ask-amount-dialog";
+import { TakeBackDialog } from "@/features/amounts/take-back-dialog";
 import { ReportDialog } from "@/features/cases/report-dialog";
 import { AskChangeDialog } from "@/features/changes/ask-change-dialog";
 import { RecordCallDialog, RequestCallDialog } from "@/features/follow-ups/call-dialogs";
@@ -126,10 +127,27 @@ function useOptions(shipment: Shipment): Option[] {
   );
   return [
     ...direct.filter((option) => !option.isDangerous),
+    ...takesBack(shipment),
     ...callsOn(shipment, useMe()),
     ...useRequests(number),
     ...useReports(number),
     ...direct.filter((option) => option.isDangerous),
+  ];
+}
+
+/** من يصحح تسليمها يرجع قطعة منها. والتي رجع منها شيء لا يرجع منها ثانية */
+function takesBack(shipment: Shipment): Option[] {
+  const mayCorrect = shipment.operations.some(
+    (code) => code === "correct_delivery" || code === "cancel_delivery",
+  );
+  if (shipment.status !== "delivered" || !mayCorrect) return [];
+  return [
+    {
+      key: "take_back",
+      title: "أرجع الزبون قطعة",
+      detail: "إرجاع قطعة بعد التسليم",
+      dialog: (onClose) => <TakeBackDialog {...{ shipment, onClose }} />,
+    },
   ];
 }
 

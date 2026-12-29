@@ -26,6 +26,7 @@ export * from "./late-shipments.ts";
 export * from "./ledger.ts";
 export * from "./ledger-checks.ts";
 export * from "./link-minutes.ts";
+export * from "./manifests.ts";
 export * from "./merchant-activations.ts";
 export * from "./merchant-keys.ts";
 export * from "./merchant-team.ts";

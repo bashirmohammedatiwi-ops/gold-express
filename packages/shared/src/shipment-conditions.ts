@@ -91,6 +91,11 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
     text: (value) => counted(Number(value), "day", "object"),
     say: (text) => `بلا حركة منذ ${text}`,
   },
+  withCourierHours: {
+    label: "مع المندوب منذ أكثر من",
+    text: (value) => counted(Number(value), "hour", "object"),
+    say: (text) => `مع المندوب منذ أكثر من ${text}`,
+  },
   postponed: {
     label: "مؤجلة إلى",
     text: from({ past: "موعد فات", today: "اليوم", later: "ما بعد اليوم" }),

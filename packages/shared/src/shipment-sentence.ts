@@ -62,6 +62,14 @@ const document = (name: string, key: "payoutId" | "closingId" | "tripId"): Rule 
   ([, number]) => ({ [key]: number ?? "" }),
 ];
 
+/** قبل المبالغ، وإلا صارت «أكثر من 72» مبلغاً */
+const WITH_COURIER: Rule[] = [
+  [
+    "(?:مع|عند) (?:ال)?(?:مندوب|مندوبين) (?:منذ |من )?(?:اكثر من |فوق )?(\\d+) (?:ساعه|ساعات)",
+    ([, count]) => ({ withCourierHours: String(Math.min(Math.max(Number(count), 1), 720)) }),
+  ],
+];
+
 const MONEY: Rule[] = [
   document("(?:دفعه|كشف)", "payoutId"),
   document("(?:اقفال|تصفيه)", "closingId"),
@@ -252,6 +260,7 @@ export function readShipmentSentence(
   let rest = ` ${plain(text)} `;
   const values: FilterValues = {};
   const rules = [
+    ...WITH_COURIER,
     ...MONEY,
     ...courierRules(couriers),
     ...TIME,

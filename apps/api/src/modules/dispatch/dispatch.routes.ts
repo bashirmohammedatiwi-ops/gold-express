@@ -1,18 +1,28 @@
 /** توزيع الشحنات على المندوبين */
 import {
+  AREA_GAPS,
+  type AreaCouriers,
+  areaCouriersBody,
+  areaCouriersListSchema,
+  areaCouriersQuery,
   assignBody,
   type DispatchArea,
   dispatchQuery,
   dispatchSchema,
   formatDate,
+  idParam,
+  pickBody,
+  pickedSchema,
   suggestBody,
   suggestResultSchema,
 } from "@dahab/shared";
 import { z } from "zod";
 import { type Column, sheet } from "../../exports/document.ts";
 import { named } from "../../exports/filters.ts";
-import { actorOf, allow } from "../../http/guards.ts";
-import type { Module } from "../../http/module.ts";
+import { actorOf, allow, metaOf } from "../../http/guards.ts";
+import { done, type Module, ok } from "../../http/module.ts";
+import { areaCouriers, setAreaCouriers } from "./area-couriers.ts";
+import { pick } from "./assign-picked.ts";
 import { DispatchService } from "./dispatch.service.ts";
 
 const AREAS: Column<DispatchArea>[] = [
@@ -29,6 +39,18 @@ const AREAS: Column<DispatchArea>[] = [
         .join("، "),
   },
 ];
+
+const AREA_COURIERS: Column<AreaCouriers>[] = [
+  { label: "المنطقة", value: (a) => a.areaName },
+  { label: "في المخزن", kind: "number", value: (a) => a.waiting, total: true },
+  { label: "بترتيب الأولوية", width: 40, value: (a) => namesOf(a, true) },
+  { label: "يعرفونها بلا ترتيب", width: 40, value: (a) => namesOf(a, false) },
+];
+const namesOf = ({ couriers }: AreaCouriers, isRanked: boolean) =>
+  couriers
+    .filter(({ priority }) => (priority !== null) === isRanked)
+    .map(({ courierName }) => courierName)
+    .join("، ");
 
 export const dispatchModule: Module = {
   name: "dispatch",
@@ -76,6 +98,47 @@ export const dispatchModule: Module = {
         },
       },
       async (request) => dispatch.assign(actorOf(request), request.body),
+    );
+    exporter.route(app, {
+      name: "area-couriers",
+      permissions: ["branches.read", "couriers.supervise"],
+      query: areaCouriersQuery,
+      filters: ({ branchId, gap }) => [
+        ["الفرع", named("branch", branchId)],
+        ["المناطق", gap && AREA_GAPS[gap]],
+      ],
+      read: async (actor, query) => ({
+        title: "من يأخذ كل منطقة",
+        sheets: [sheet("المناطق", AREA_COURIERS, (await areaCouriers(db, actor, query)).items)],
+      }),
+    });
+    app.get(
+      "/api/dispatch/areas",
+      {
+        onRequest: allow("branches.read", "couriers.supervise"),
+        schema: { querystring: areaCouriersQuery, response: { 200: areaCouriersListSchema } },
+      },
+      async (request) => areaCouriers(db, actorOf(request), request.query),
+    );
+    app.put(
+      "/api/dispatch/areas/:id",
+      {
+        onRequest: supervise,
+        schema: { params: idParam, body: areaCouriersBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        await setAreaCouriers(db, actorOf(request), params.id, body, metaOf(request));
+        return done;
+      },
+    );
+    app.post(
+      "/api/dispatch/pick",
+      { onRequest: supervise, schema: { body: pickBody, response: { 200: pickedSchema } } },
+      async (request) => {
+        const actor = actorOf(request);
+        return db.asActor(actor, (tx) => pick(tx, actor, request.body));
+      },
     );
   },
 };

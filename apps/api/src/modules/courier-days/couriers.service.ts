@@ -8,7 +8,7 @@ import {
   type leaveBody,
   nextWorkDay,
 } from "@dahab/shared";
-import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import {
@@ -30,7 +30,7 @@ import { type CourierAtWork, couriersOfBranch, type HeldRow, heldBy, viewHeld } 
 
 interface Setup {
   load: number | null;
-  areas: { id: number; name: string }[];
+  areas: CourierRow["areas"];
   planned: number;
 }
 
@@ -47,7 +47,10 @@ async function setupsOf(tx: Tx, ids: string[]): Promise<Map<string, Setup>> {
     if (setup) setup.load = load;
   }
   for (const { courierId, ...area } of await tx
-    .select({ courierId: courierAreas.courierId, id: areas.id, name: areas.name })
+    .select({
+      ...{ courierId: courierAreas.courierId, priority: courierAreas.priority },
+      ...{ id: areas.id, name: areas.name },
+    })
     .from(courierAreas)
     .innerJoin(areas, eq(areas.id, courierAreas.areaId))
     .where(inArray(courierAreas.courierId, ids))
@@ -64,6 +67,10 @@ async function setupsOf(tx: Tx, ids: string[]): Promise<Map<string, Setup>> {
   }
   return setups;
 }
+
+/** كما في فلتر الشحنات withCourierHours، فيفتح الرقم ما عدّه */
+const isHeldLong = ({ wentOutAt }: HeldRow["row"], hours: number): boolean =>
+  wentOutAt !== null && Date.now() - wentOutAt.getTime() > hours * 3_600_000;
 
 function rowOf(
   courier: CourierAtWork,
@@ -92,6 +99,8 @@ function rowOf(
     held: seen.length,
     heldValue: seen.reduce((sum, { value }) => sum + value, 0),
     kept: seen.filter(({ isKept }) => isKept).length,
+    heldLong: held.filter(({ row }) => isHeldLong(row, place.rules.withCourierHours)).length,
+    longHours: place.rules.withCourierHours,
     mustReturn: seen.filter(({ mustReturn }) => mustReturn !== null).length,
     ages,
     planned: setup.planned,
@@ -182,9 +191,15 @@ export class CouriersService {
         .insert(courierSetups)
         .values({ courierId, load })
         .onConflictDoUpdate({ target: courierSetups.courierId, set: { load } });
-      await tx.delete(courierAreas).where(eq(courierAreas.courierId, courierId));
+      // ما بقي من مناطقه يبقى ترتيبه فيه
+      await tx
+        .delete(courierAreas)
+        .where(and(eq(courierAreas.courierId, courierId), notInArray(courierAreas.areaId, ids)));
       if (known.length > 0) {
-        await tx.insert(courierAreas).values(known.map(({ id }) => ({ courierId, areaId: id })));
+        await tx
+          .insert(courierAreas)
+          .values(known.map(({ id }) => ({ courierId, areaId: id })))
+          .onConflictDoNothing();
       }
       const names = (list: { name: string }[]) => list.map(({ name }) => name).join("، ");
       await writeAudit(tx, meta, {

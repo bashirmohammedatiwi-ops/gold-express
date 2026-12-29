@@ -32,6 +32,9 @@ export function useAssign({ branchId, day }: DispatchPlace, { areaId, unplanned 
   };
 }
 
+const knows = ({ knowsArea, priority }: Candidate, areaName: string): string | false =>
+  priority === null ? knowsArea && `يعرف ${areaName}` : `ترتيبه هنا ${formatNumber(priority)}`;
+
 /** كل من يعمل في اليوم، والأنسب أولاً */
 export function CandidatesDialog({
   area,
@@ -55,9 +58,7 @@ export function CandidatesDialog({
           <Row
             key={candidate.courierId}
             title={candidate.courierName}
-            detail={[roomText(candidate), candidate.knowsArea && `يعرف ${areaName}`]
-              .filter(Boolean)
-              .join("، ")}
+            detail={[roomText(candidate), knows(candidate, areaName)].filter(Boolean).join("، ")}
             aside={
               <Button
                 variant="secondary"

@@ -121,6 +121,8 @@ const STEPS: Partial<Record<EventRow["type"], (event: EventRow) => string>> = {
   force_deliver: () => "سُلّمت",
   correct_delivery: () => "صُحّح تسليمها، ولم تُسلَّم بعد",
   cancel_delivery: () => "أُلغي تسليمها، ورجعت إلى المخزن",
+  take_back: ({ details }) =>
+    `أرجع الزبون بعد تسليمها ${backText(details?.back as ComesBack)}، ويرجع إليك`,
   back_to_warehouse: () => "رجعت إلى المخزن",
   confirm_return: () => "تأكد أنها راجعة",
   resend: () => "تُرسل من جديد",

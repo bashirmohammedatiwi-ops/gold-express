@@ -262,8 +262,10 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
       };
     case "cancel_delivery":
       return { ...stored, wasForced: false, offHoursAt: null };
+    // لكل منهما أثره في دالة قسمه: takenBy وtakePieceBack
     case "give_to_carrier":
-      throw new Error(`${row.number} is given to a carrier by takenBy`);
+    case "take_back":
+      throw new Error(`${input.operation} on ${row.number} has its own path`);
     case "explain_off_hours":
       return { offHoursAt: null };
     case "recover":

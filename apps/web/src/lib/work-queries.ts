@@ -1,5 +1,6 @@
 /** قراءات عمل الفرع: المخزن والرحلات والمندوبون. تتجدد وحدها لأن أكثر من شخص يعمل معاً */
 import type {
+  AreaCouriersList,
   Bag,
   BranchAlert,
   BranchName,
@@ -24,6 +25,8 @@ import type {
   FollowUpBoard,
   Handover,
   HandoverRow,
+  Manifest,
+  ManifestFile,
   MissingItem,
   NextFollowUp,
   NextTicket,
@@ -188,6 +191,16 @@ export const handoverQuery = (id: number) =>
     queryFn: () => api<Handover>(`/handovers/${id}`),
     ...LIVE,
   });
+export const manifestsQuery = (filters: Filters) => ({
+  ...listQuery<Manifest>("manifests", filters),
+  ...LIVE,
+});
+export const manifestQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["manifest", id],
+    queryFn: () => api<ManifestFile>(`/manifests/${id}`),
+    ...LIVE,
+  });
 export const casesQuery = (filters: Filters) => listQuery<Case, string>("cases", filters);
 export const caseCountsQuery = (branchId: string | number) =>
   queryOptions({
@@ -290,6 +303,11 @@ export const dispatchQuery = (branchId: number, day: string) =>
     queryKey: ["dispatch", branchId, day],
     queryFn: () => api<Dispatch>(`/dispatch${queryString({ branchId, day })}`),
     ...LIVE,
+  });
+export const areaCouriersQuery = (branchId: number) =>
+  queryOptions({
+    queryKey: ["area-couriers", branchId],
+    queryFn: () => api<AreaCouriersList>(`/dispatch/areas${queryString({ branchId })}`),
   });
 export const branchAlertsQuery = (branchId: number) =>
   queryOptions({

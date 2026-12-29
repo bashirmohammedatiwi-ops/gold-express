@@ -1,6 +1,6 @@
 {
-  "id": "7f759442-6243-48ed-8d56-831d85105b3c",
-  "prevId": "81f2ff9f-1d81-4d88-b1d4-7741ed3e39b4",
+  "id": "af6e4c5f-e129-4214-aa12-b1630ddc3655",
+  "prevId": "7f759442-6243-48ed-8d56-831d85105b3c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8810,9 +8810,37 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "priority": {
+          "name": "priority",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
+        "courier_areas_priority": {
+          "name": "courier_areas_priority",
+          "columns": [
+            {
+              "expression": "area_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "priority",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"courier_areas\".\"priority\" > 0",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "courier_areas_area_idx": {
           "name": "courier_areas_area_idx",
           "columns": [
@@ -8868,7 +8896,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "courier_areas_priority_positive": {
+          "name": "courier_areas_priority_positive",
+          "value": "\"courier_areas\".\"priority\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.courier_days": {
@@ -13846,6 +13879,286 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.courier_manifests": {
+      "name": "courier_manifests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "courier_manifests_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "courier_id": {
+          "name": "courier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "courier_name": {
+          "name": "courier_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "left_at": {
+          "name": "left_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "courier_manifests_branch_idx": {
+          "name": "courier_manifests_branch_idx",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "courier_manifests_courier_idx": {
+          "name": "courier_manifests_courier_idx",
+          "columns": [
+            {
+              "expression": "courier_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "courier_manifests_day_idx": {
+          "name": "courier_manifests_day_idx",
+          "columns": [
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "courier_manifests_one_open": {
+          "name": "courier_manifests_one_open",
+          "columns": [
+            {
+              "expression": "courier_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"courier_manifests\".\"left_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "courier_manifests_branch_id_branches_id_fk": {
+          "name": "courier_manifests_branch_id_branches_id_fk",
+          "tableFrom": "courier_manifests",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "courier_manifests_courier_id_users_id_fk": {
+          "name": "courier_manifests_courier_id_users_id_fk",
+          "tableFrom": "courier_manifests",
+          "tableTo": "users",
+          "columnsFrom": [
+            "courier_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.manifest_items": {
+      "name": "manifest_items",
+      "schema": "",
+      "columns": {
+        "manifest_id": {
+          "name": "manifest_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shipment_id": {
+          "name": "shipment_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "added_at": {
+          "name": "added_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ending": {
+          "name": "ending",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "manifest_items_shipment_idx": {
+          "name": "manifest_items_shipment_idx",
+          "columns": [
+            {
+              "expression": "shipment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "manifest_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "manifest_items_manifest_id_courier_manifests_id_fk": {
+          "name": "manifest_items_manifest_id_courier_manifests_id_fk",
+          "tableFrom": "manifest_items",
+          "tableTo": "courier_manifests",
+          "columnsFrom": [
+            "manifest_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "manifest_items_shipment_id_shipments_id_fk": {
+          "name": "manifest_items_shipment_id_shipments_id_fk",
+          "tableFrom": "manifest_items",
+          "tableTo": "shipments",
+          "columnsFrom": [
+            "shipment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "manifest_items_manifest_id_shipment_id_pk": {
+          "name": "manifest_items_manifest_id_shipment_id_pk",
+          "columns": [
+            "manifest_id",
+            "shipment_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "manifest_items_ended": {
+          "name": "manifest_items_ended",
+          "value": "(\"manifest_items\".\"ending\" is null) = (\"manifest_items\".\"ended_at\" is null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.merchant_activations": {
@@ -23686,6 +23999,22 @@
           "method": "btree",
           "with": {}
         },
+        "shipments_with_courier_idx": {
+          "name": "shipments_with_courier_idx",
+          "columns": [
+            {
+              "expression": "went_out_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"shipments\".\"status\" = 'out_for_delivery' and \"shipments\".\"holder_type\" = 'courier'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "shipments_trip_idx": {
           "name": "shipments_trip_idx",
           "columns": [
@@ -27693,6 +28022,12 @@
         },
         "payout_id": {
           "name": "payout_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remit_id": {
+          "name": "remit_id",
           "type": "integer",
           "primaryKey": false,
           "notNull": false

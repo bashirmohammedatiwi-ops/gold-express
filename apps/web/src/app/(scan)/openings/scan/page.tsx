@@ -6,12 +6,12 @@ import clsx from "clsx";
 import { Keyboard } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Button, ButtonLink, Dialog, FormActions, ListState, TextField } from "@/components/ui";
+import { Button, ButtonLink, ListState } from "@/components/ui";
 import { useOpeningScanner } from "@/features/openings/use-opening-scanner";
+import { CodeDialog } from "@/features/scan/code-dialog";
 import { ResultText, surfaceOf } from "@/features/scan/scan-result";
 import { ScannerInput } from "@/features/scan/scanner-input";
 import { LabelsLink } from "@/features/shipments/labels-link";
-import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { openingPeopleQuery, openingQuery, openingsQuery } from "@/lib/opening-queries";
 import { useMe } from "@/lib/queries";
@@ -101,33 +101,11 @@ function Scanning({
       </footer>
       <ScannerInput paused={typing} onScan={scan} onTyped={scan} />
       {typing && (
-        <Dialog
-          title="كتابة الرقم"
+        <CodeDialog
           description="الرقم القديم كما هو على الملصق"
+          onScan={scan}
           onClose={() => setTyping(false)}
-        >
-          <form
-            onSubmit={(event) => {
-              scan(formObject(event).code ?? "");
-              setTyping(false);
-            }}
-            className="grid gap-4"
-          >
-            <TextField
-              label="رقم الشحنة"
-              name="code"
-              dir="ltr"
-              autoFocus
-              required
-              autoComplete="off"
-            />
-            <FormActions
-              save={{ error: null, isPending: false }}
-              label="سجّلها"
-              onCancel={() => setTyping(false)}
-            />
-          </form>
-        </Dialog>
+        />
       )}
     </main>
   );

@@ -15,6 +15,7 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import type { AmountRow } from "../amounts/amount-file.ts";
 import { isPromised } from "../amounts/amount-file.ts";
 import { agreedBack, comesBackOf } from "../amounts/comes-back.ts";
 import { holdCourier, isAtWork } from "../courier-days/duty.ts";
@@ -247,6 +248,35 @@ export class OperationsService {
     await this.#recordFor(tx, author, found, returning, { type: "confirm_return", at, note });
   }
 
+  /**
+   * أرجع الزبون قطعة بعد تسليمها، وهي الآن في مخزن الفرع. من يناديها أقفل الشحنة وفحص حقه وأعاد الثمن.
+   * يوم تسليمها لا يتغير، فلا تُحسب في تقارير اليوم.
+   */
+  async takePieceBack(
+    tx: Tx,
+    actor: Actor,
+    row: ShipmentRow,
+    agreed: AmountRow,
+    note: string,
+  ): Promise<void> {
+    const at = new Date();
+    const patch: ShipmentPatch = {
+      status: "partially_delivered",
+      codAmount: agreed.after,
+      statusChangedAt: row.statusChangedAt,
+    };
+    const after = await this.#save(tx, row, patch, at);
+    const signed = signedBy({ actor }, row);
+    await recordEvent(tx, after, {
+      ...{ ...signed, at, type: "take_back", note, stationId: actor.stationId },
+      details: { back: comesBackOf(agreed) },
+    });
+    await splitOff(tx, { at, signed, before: row }, agreed, {
+      ...{ ...FOUND, stationId: actor.stationId, returnDecidedAt: null },
+    });
+    await this.#events.shipment(tx, { type: "take_back", at, actor, note, before: row, after });
+  }
+
   /** أكدت شركة التوصيل أنها استلمتها. من يناديها أقفل الشحنة وفحص أنها في قائمتها */
   async giveToCarrier(
     tx: Tx,
@@ -363,7 +393,7 @@ export class OperationsService {
 
   async #save(tx: Tx, row: ShipmentRow, patch: ShipmentPatch, now: Date): Promise<ShipmentRow> {
     if (Object.keys(patch).length === 0) return row;
-    if (patch.status && patch.status !== row.status) patch.statusChangedAt = now;
+    if (patch.status && patch.status !== row.status) patch.statusChangedAt ??= now;
     const [after] = await tx
       .update(shipments)
       .set(patch)

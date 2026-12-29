@@ -148,7 +148,7 @@ async function stoppedText(tx: Tx, row: ShipmentRow): Promise<string | null> {
   return (await amountStopped(tx, row))?.staff ?? null;
 }
 
-async function assertMakesSense(
+export async function assertMakesSense(
   tx: Tx,
   row: ShipmentRow,
   after: number,
@@ -167,11 +167,15 @@ async function assertMakesSense(
   if (back && row.pieces > 1 && back.pieces > most) {
     throw invalidField("back.pieces", `فيها ${row.pieces} قطع، فأكثر ما يرجع ${most}`);
   }
-  if (back?.kind === "partial" && !(await allowsPartial(tx, row))) {
-    const text = "لا يقبل هذا التاجر أن يأخذ الزبون قسماً منها. إما كلها، أو تُسجل «رفض الطلب»";
-    throw new AppError(409, "partial_not_allowed", text);
-  }
+  const stopped = back?.kind === "partial" ? await partialStopped(tx, row) : null;
+  if (stopped) throw new AppError(409, "partial_not_allowed", stopped);
 }
+/** لماذا لا يأخذ الزبون قسماً منها. إذن التاجر قاعدة كتبها، وليس جواباً لهذه الشحنة */
+export const partialStopped = async (tx: Tx, row: ShipmentRow): Promise<string | null> =>
+  (await allowsPartial(tx, row))
+    ? null
+    : "لا يقبل هذا التاجر أن يأخذ الزبون قسماً منها. إما كلها، أو تُسجل «رفض الطلب»";
+
 const allowsPartial = async (tx: Tx, { merchantId }: ShipmentRow): Promise<boolean> =>
   onlyRow(
     await elevated(tx, () =>

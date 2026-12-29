@@ -1,4 +1,4 @@
-import type { CourierPay, Dispatch } from "@dahab/shared";
+import type { AreaCouriersList, CourierPay, Dispatch } from "@dahab/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
 
@@ -132,4 +132,66 @@ test("الاقتراح يقف قبل حد نقد المندوب، والمشرف
   const over = await assign({ areaId: w.areas.ashar, courierId: courier.id, count: 1 });
   expect(over.json()).toEqual({ moved: 1 });
   expect((await ashar())?.planned).toMatchObject([{ courierId: courier.id, overCash: true }]);
+});
+
+const areaList = (query = "") =>
+  w.must<AreaCouriersList>(supervisor, "GET", `/api/dispatch/areas?branchId=${w.basra.id}${query}`);
+const rank = (ranked: string[], others: string[] = [], cookie = supervisor) =>
+  w.call(cookie, "PUT", `/api/dispatch/areas/${w.areas.zubair}`, { ranked, others });
+const zubair = async () => (await areaList()).items.find((a) => a.areaId === w.areas.zubair);
+
+test("الأولوية في المنطقة تقرر من يُقترح أولاً ولو كان غيره أوسع حمولة", async () => {
+  const { courier, courier2 } = w.people;
+  await w.owner.query("delete from courier_leaves; delete from courier_areas");
+  await w.owner.query(
+    `update shipments set status = 'cancelled', planned_courier_id = null
+     where status = 'at_warehouse'`,
+  );
+  await w.stored({ areaId: w.areas.zubair });
+  const { gaps, items } = await areaList("&gap=no_courier");
+  expect(gaps).toEqual({ no_courier: 2, no_priority: 0 });
+  expect(items[0]).toMatchObject({ areaId: w.areas.zubair, waiting: 1, couriers: [] });
+
+  await setUp(courier.id, 30, [w.areas.zubair]);
+  await setUp(courier2.id, 90, [w.areas.zubair]);
+  expect((await areaList("&gap=no_priority")).items).toMatchObject([{ areaId: w.areas.zubair }]);
+  const best = async () =>
+    (await plan()).areas.find(({ areaId }) => areaId === w.areas.zubair)?.candidates[0]?.courierId;
+  expect(await best()).toBe(courier2.id);
+
+  expect((await rank([courier.id, courier2.id])).statusCode).toBe(200);
+  expect((await areaList()).gaps).toEqual({ no_courier: 1, no_priority: 0 });
+  expect(await best()).toBe(courier.id);
+  await w.must(supervisor, "POST", "/api/dispatch/suggest", { branchId: w.basra.id, day });
+  expect((await plan()).areas[0]?.planned).toMatchObject([{ courierId: courier.id, count: 1 }]);
+
+  // تعديل حمولته لا يمحو ترتيبه، وإخراجه من المنطقة يمحوه
+  await setUp(courier.id, 20, [w.areas.zubair, w.areas.ashar]);
+  expect((await zubair())?.couriers.map((c) => c.priority)).toEqual([1, 2]);
+  await setUp(courier.id, 20, [w.areas.ashar]);
+  expect((await zubair())?.couriers).toMatchObject([{ courierId: courier2.id, priority: 2 }]);
+});
+
+test("لا يرتب إلا المشرف، ومن مندوبي فرع المنطقة وبلا تكرار، ومعاً لا يختلطان", async () => {
+  const { courier, courier2, najafDriver } = w.people;
+  expect((await rank([najafDriver.id])).statusCode).toBe(422);
+  expect((await rank([courier.id], [courier.id])).statusCode).toBe(422);
+  expect((await rank([courier.id], [], w.cookies.store)).statusCode).toBe(403);
+  expect((await rank([courier.id], [], w.cookies.mosulManager)).statusCode).toBe(404);
+  const both = await Promise.all([
+    rank([courier.id, courier2.id]),
+    rank([courier2.id], [courier.id]),
+  ]);
+  expect(both.map(({ statusCode }) => statusCode)).toEqual([200, 200]);
+  expect(["1,2", "1,"]).toContain((await zubair())?.couriers.map((c) => c.priority).join());
+
+  // نُقل إلى فرع آخر وبقي سطره: لا يظهر، ولا يمنع ترتيب من بعده
+  await rank([courier2.id]);
+  const move = (branchId: number) =>
+    w.owner.query("update users set branch_id = $1 where id = $2", [branchId, courier2.id]);
+  await move(w.mosul.id);
+  expect((await zubair())?.couriers).toEqual([]);
+  expect((await rank([courier.id])).statusCode).toBe(200);
+  await move(w.basra.id);
+  expect((await zubair())?.couriers).toMatchObject([{ courierId: courier.id, priority: 1 }]);
 });
