@@ -18,7 +18,7 @@ import { ShipmentAmountsPanel } from "@/features/amounts/shipment-amounts";
 import { SilentCarriers } from "@/features/carriers/silent-carriers";
 import { DeliveryProofPanel } from "@/features/delivery-proof/delivery-proof-panel";
 import { OperationDialog } from "@/features/shipments/operation-dialog";
-import { api } from "@/lib/api";
+import { api, isOffline, RequestError } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { myFollowUpQuery } from "@/lib/work-queries";
 import { type CallInput, CallResults } from "./call-results";
@@ -28,34 +28,120 @@ import { TaskDetails } from "./task-details";
 /** مهمة واحدة أمام الموظف. النتيجة تُحفظ وتُفتح التي بعدها */
 export function TaskWork() {
   const client = useQueryClient();
-  const query = useQuery(myFollowUpQuery);
+  const [unconfirmed, setUnconfirmed] = useState<CallInput & { number: string }>();
   const [saved, setSaved] = useState<string>();
-  const show = (next: NextFollowUp) => client.setQueryData(myFollowUpQuery.queryKey, next);
-  const takeNext = () => api<NextFollowUp>("/follow-ups/next", { method: "POST" });
-  const next = useMutation({ mutationFn: takeNext, onSuccess: show });
-  const record = useMutation({
-    mutationFn: async ({ number, ...body }: CallInput & { number: string }) => {
-      await api(`/shipments/${number}/calls`, { method: "POST", body });
-      return takeNext();
+  const next = useMutation({
+    retry: false,
+    mutationFn: async (mode: "take" | "recover" | "released") => {
+      await client.cancelQueries({ queryKey: myFollowUpQuery.queryKey, exact: true });
+      if (mode !== "take") {
+        // قد يكون الحجز قد نجح وضاع الرد فقط.
+        const held = await api<NextFollowUp>("/follow-ups/mine");
+        if (mode === "released" || held.task || !held.waiting) return held;
+      }
+      return api<NextFollowUp>("/follow-ups/next", { method: "POST" });
     },
-    onSuccess: (following, { result }) => {
-      setSaved(CALL_RESULTS[result].label);
-      show(following);
+    onSuccess: (following) => {
+      client.setQueryData(myFollowUpQuery.queryKey, following);
+    },
+  });
+  const released = next.variables === "released";
+  const advancing = next.isPending || next.isError;
+  const query = useQuery({
+    ...myFollowUpQuery,
+    enabled: !advancing && !unconfirmed,
+    refetchOnMount: "always",
+  });
+  const advance = (message?: string, afterRelease = false) => {
+    setSaved(message);
+    // فور تأكيد الحفظ لا نعرض نموذج الاتصال القديم مرة أخرى.
+    client.setQueryData(
+      myFollowUpQuery.queryKey,
+      (current) => current && { ...current, task: null },
+    );
+    next.mutate(afterRelease ? "released" : "take");
+  };
+  const record = useMutation({
+    retry: false,
+    mutationFn: ({ number, ...body }: CallInput & { number: string }) =>
+      api(`/shipments/${number}/calls`, { method: "POST", body }),
+    onMutate: () => setSaved(undefined),
+    onError: (error, attempt) => {
+      const ambiguous =
+        isOffline(error) ||
+        (error instanceof RequestError && (error.status >= 500 || error.status === 408));
+      setUnconfirmed(ambiguous ? attempt : undefined);
+    },
+    onSuccess: (_, { result }) => {
+      setUnconfirmed(undefined);
+      advance(CALL_RESULTS[result].label);
     },
   });
   const release = useMutation({
     mutationFn: () => api("/follow-ups/release", { method: "POST" }),
-    onSuccess: () => query.refetch(),
+    onSuccess: () => {
+      record.reset();
+      advance(undefined, true);
+    },
   });
   const { data } = query;
-  const task = data?.task;
+  const task = advancing || unconfirmed ? null : data?.task;
   return (
     <Page
       narrow={!task}
       title={task ? FOLLOW_UPS[task.kind] : "المهمة الآن"}
-      description={data && `أنجزت ${formatNumber(data.doneToday)} اليوم`}
+      description={
+        !advancing && !unconfirmed && data
+          ? `أنجزت ${formatNumber(data.doneToday)} اليوم`
+          : undefined
+      }
     >
-      {!data && (
+      {saved && (
+        <p
+          role="status"
+          className="rounded-control bg-brand-tint px-4 py-3 font-bold text-link"
+        >{`حُفظ: ${saved}.`}</p>
+      )}
+      {unconfirmed && (
+        <WorkPanel>
+          <p className="text-lg font-bold">لم يصل تأكيد حفظ المكالمة</p>
+          <p>
+            الشحنة <bdi>{unconfirmed.number}</bdi> · {CALL_RESULTS[unconfirmed.result].label}
+          </p>
+          <p>سنعيد إرسال النتيجة نفسها. إذا سبق حفظها، لن تتكرر المكالمة في السجل.</p>
+          <Button
+            size="main"
+            variant="gold"
+            busy={record.isPending}
+            onClick={() => record.mutate(unconfirmed)}
+          >
+            تحقّق من حفظ المكالمة
+          </Button>
+        </WorkPanel>
+      )}
+      {advancing && (
+        <WorkPanel>
+          {next.isError ? (
+            <>
+              <p className="text-lg font-bold">
+                {released ? "أُعيدت المهمة إلى القائمة وتعذّر تحديثها" : "تعذّر جلب المهمة التالية"}
+              </p>
+              {saved && <p>سُجّلت المكالمة. لا تحتاج إلى تسجيلها مرة أخرى.</p>}
+              <FormError error={next.error} />
+              <Button
+                variant="gold"
+                size="main"
+                onClick={() => next.mutate(released ? "released" : "recover")}
+              >
+                {released ? "أعد تحديث القائمة" : "أعد جلب المهمة"}
+              </Button>
+            </>
+          ) : (
+            <p aria-live="polite">{released ? "جارٍ تحديث القائمة…" : "جارٍ جلب المهمة التالية…"}</p>
+          )}
+        </WorkPanel>
+      )}
+      {!advancing && !unconfirmed && !data && (
         <Panel>
           <ListState query={query} empty={false} emptyText="" />
         </Panel>
@@ -66,27 +152,19 @@ export function TaskWork() {
           key={`${task.id} ${task.calls.length}`}
           task={task}
           busy={record.isPending || release.isPending}
-          error={record.error ?? release.error}
+          error={(record.variables?.number === task.number ? record.error : null) ?? release.error}
           onCall={(call) => record.mutate({ ...call, number: task.number })}
           onRelease={() => release.mutate()}
-          onConfirmed={() => next.mutate()}
+          onConfirmed={() => advance()}
         />
       )}
       {task?.kind === "courier_waiting" && <DeliveryProofPanel number={task.number} />}
       {(task?.kind === "courier_waiting" || task?.kind === "carrier_partial") && (
         <ShipmentAmountsPanel number={task.number} withAsk />
       )}
-      {data && !task && (
-        <NoTask
-          state={data}
-          busy={next.isPending}
-          error={next.error}
-          onTake={() => next.mutate()}
-        />
+      {!advancing && !unconfirmed && data && !task && (
+        <NoTask state={data} onTake={() => advance()} />
       )}
-      <p role="status" className="text-sm text-muted">
-        {saved && `حُفظ: ${saved}. ${task ? "هذه المهمة التالية." : ""}`}
-      </p>
       <SilentCarriers />
     </Page>
   );
@@ -177,20 +255,16 @@ function Task({
 
 function NoTask({
   state: { waiting, later, nextAt },
-  busy,
-  error,
   onTake,
 }: {
   state: NextFollowUp;
-  busy: boolean;
-  error: Error | null;
   onTake: () => void;
 }) {
   return (
     <WorkPanel
       actions={
         waiting > 0 && (
-          <Button variant="gold" size="main" busy={busy} onClick={onTake}>
+          <Button variant="gold" size="main" onClick={onTake}>
             خذ المهمة التالية
           </Button>
         )
@@ -207,7 +281,6 @@ function NoTask({
           {formatNumber(later)} لم يحن وقتها، وأقربها {formatMoment(nextAt)}.
         </p>
       )}
-      <FormError error={error} />
     </WorkPanel>
   );
 }

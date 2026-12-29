@@ -74,7 +74,13 @@ test("المتابعة: المندوب الواقف أولاً، وكل نتيج
 
   await expect(page.getByText("الشحنة والاتصالات السابقة")).toBeVisible();
   await shot(page, "follow-details", true);
+  const mine = "**/api/follow-ups/mine";
+  await page.route(mine, (route) => route.abort("connectionreset"));
   await say(page, "أعدها إلى القائمة");
+  await expect(page.getByRole("button", { name: "أعد تحديث القائمة" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^اتصل/ })).toHaveCount(0);
+  await page.unroute(mine);
+  await say(page, "أعد تحديث القائمة");
   await expect(page.getByRole("button", { name: "خذ المهمة التالية" })).toBeVisible();
 });
 
