@@ -253,6 +253,7 @@ export const AUDIT_ACTIONS = {
   "customer.removed": "حذف زبوناً من سجله",
   "customer.settings_changed": "غيّر حدود بطاقة الزبون",
   "customer.merchant_card": "غيّر بطاقة الزبون لتاجر",
+  "shipment.commission_moved": "نقل عمولة الزيارة إلى طرد آخر من الطلب",
   "shipment.edited": "عدّل بيانات شحنة",
   "shipment.changed": "غيّر شحنة بطلب صاحبها",
   "shipment.phone_revealed": "كشف رقم الزبون",

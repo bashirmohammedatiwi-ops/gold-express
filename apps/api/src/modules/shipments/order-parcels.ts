@@ -1,8 +1,8 @@
 /** طلب في عدة طرود: كل طرد شحنة، والأجرة واحدة والزبون واحد. القواعد في docs/decisions.md */
-import { DELIVERED_STATUSES, isoDayOf, OPEN_STATUSES } from "@dahab/shared";
+import { DELIVERED_STATUSES, OPEN_STATUSES } from "@dahab/shared";
 import { and, asc, desc, eq, gt, inArray, isNull, ne, notInArray, type SQL } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { merchantDues, shipments } from "../../db/schema/index.ts";
+import { shipments } from "../../db/schema/index.ts";
 import { changes } from "../../lib/audit.ts";
 import { invalidField } from "../../lib/errors.ts";
 import type { Events, ShipmentHappening } from "../../lib/events.ts";
@@ -163,31 +163,6 @@ export async function owedAtReturn(
     ? undelivered.reduce((sum, one) => sum + (one.fee ?? 0), 0)
     : await returnFee();
   return fee - paid;
-}
-
-/** سلّم طرداً من الطلب نفسه في اليوم نفسه، فعمولة زيارته أخذها معه */
-export async function isVisitPaid(
-  tx: Tx,
-  row: ShipmentRow,
-  { courierId, at }: { courierId: string; at: Date },
-): Promise<boolean> {
-  if (row.orderNumber === null) return false;
-  const paid = await elevated(tx, () =>
-    tx
-      .select({ at: merchantDues.at })
-      .from(merchantDues)
-      .innerJoin(shipments, eq(shipments.id, merchantDues.shipmentId))
-      .where(
-        and(
-          siblings(row),
-          eq(merchantDues.kind, "delivery"),
-          eq(merchantDues.courierId, courierId),
-          gt(merchantDues.commission, 0),
-          isNull(merchantDues.voidAt),
-        ),
-      ),
-  );
-  return paid.some((one) => isoDayOf(one.at) === isoDayOf(at));
 }
 
 /** الطرد الآخر الذي عليه أجرة الطلب. undefined إذا كانت على هذا، أو أُرسل وحده */

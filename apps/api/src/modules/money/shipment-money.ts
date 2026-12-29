@@ -8,7 +8,7 @@ import {
   deliveryLines,
   reversed,
 } from "@dahab/shared";
-import { aliasedTable, and, desc, eq, gt, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { agreements, merchantDues, users } from "../../db/schema/index.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
@@ -22,7 +22,7 @@ import { holdCourier } from "../courier-days/duty.ts";
 import { whoOwes } from "../courier-days/main-courier.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, payeeOf, recountOpenPayout } from "../payouts/dues.ts";
-import { isVisitPaid, owedAtReturn } from "../shipments/order-parcels.ts";
+import { owedAtReturn } from "../shipments/order-parcels.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { carrierFeeOf } from "./carrier-fee.ts";
 import { recordFeePaid, undoFeePaid } from "./fee-paid.ts";
@@ -30,6 +30,7 @@ import { followOldDue, wasReturnCharged } from "./old-dues.ts";
 import { addShare, ownersOf, shareLines, shareOf, takeBackShare } from "./partner-share.ts";
 import { commissionOf } from "./pay-levels.ts";
 import { pickupPayAfter } from "./pickup-pay.ts";
+import { activeDelivery, isVisitPaid, keepVisitPay } from "./visit-commission.ts";
 
 export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise<void> {
   await undoFeePaid(tx, happening);
@@ -105,7 +106,7 @@ async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<voi
   };
   const share = await shareOf(tx, after);
   const lines = [...deliveryLines(delivery), ...shareLines(share, after)];
-  await postEntry(tx, { ...about(happening), kind: "delivery", lines });
+  if (lines.length) await postEntry(tx, { ...about(happening), kind: "delivery", lines });
   // بلا نقد لا شيء ينتظر وصوله
   const cashAt = delivery.cash === 0 ? happening.at : null;
   await addDue(tx, after, "delivery", {
@@ -144,11 +145,12 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
   await takeBackDue(tx, happening, due);
   const shareBack = await takeBackShare(tx, happening);
   if (happening.type === "cancel_delivery") await pauseAfterCancels(tx, after.merchantId);
-  // عمولة أخذها من نقده لا تُسترد إلا بقرار. وما لم يأخذه يتوقف
-  const commission =
-    due.cashAt === null
-      ? due.commission
-      : await unpaidCommission(tx, { ...due, courierId: due.courierId });
+  // ما بقيت زيارته قائمة لا تُعكس عمولتها ولا تُطلب ممن أخذها عند العدّ
+  const kept = await keepVisitPay(tx, happening, { ...due, courierId: due.courierId });
+  const earned = kept ? 0 : due.commission;
+  const commission = earned && due.cashAt !== null
+    ? await unpaidCommission(tx, { ...due, courierId: due.courierId })
+    : earned;
   const delivery: Delivery = {
     merchantId: due.merchantId,
     branchId: due.branchId,
@@ -159,7 +161,8 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
   };
   if (due.cashAt === null || due.cash === 0) {
     const lines = [...reversed(deliveryLines(delivery)), ...shareBack];
-    return postEntry(tx, { ...about(happening), kind: "delivery_undone", lines });
+    if (lines.length) await postEntry(tx, { ...about(happening), kind: "delivery_undone", lines });
+    return;
   }
   await postEntry(tx, {
     ...about(happening),
@@ -173,7 +176,7 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     difference: due.cash,
     holder: await holderOf(tx, due.courierId),
     actor: happening.actor,
-    note: [happening.note, takenCommission(due.commission - commission)].filter(Boolean).join(". "),
+    note: [happening.note, takenCommission(earned - commission)].filter(Boolean).join(". "),
   });
 }
 
@@ -248,7 +251,6 @@ async function unpaidCommission(
 ): Promise<number> {
   const owed = await balance(tx, "courier_commission", { userId: courierId });
   if (owed === 0) return 0;
-  const undone = aliasedTable(merchantDues, "undone");
   const { later } = await elevated(tx, async () =>
     onlyRow(
       await tx
@@ -258,23 +260,8 @@ async function unpaidCommission(
         .from(merchantDues)
         .where(
           and(
-            eq(merchantDues.courierId, courierId),
-            eq(merchantDues.kind, "delivery"),
-            isNull(merchantDues.voidAt),
+            activeDelivery(tx, courierId),
             gt(merchantDues.id, id),
-            // إذا دُفع حق التاجر يبقى سطره، ويُكتب إلغاؤه في سطر بعده
-            notExists(
-              tx
-                .select({ id: undone.id })
-                .from(undone)
-                .where(
-                  and(
-                    eq(undone.shipmentId, merchantDues.shipmentId),
-                    inArray(undone.kind, ["delivery_undone", "delivery_cancelled"]),
-                    gt(undone.id, merchantDues.id),
-                  ),
-                ),
-            ),
           ),
         ),
     ),
