@@ -165,6 +165,13 @@ describe("ما بها", () => {
       expect(res.statusCode, query).toBe(422);
     }
   });
+
+  test("محرف لا تقبله القاعدة يُنظف من الفلتر، ولا يُسقط القائمة", async () => {
+    for (const path of ["/api/shipments", "/api/shipments/totals"]) {
+      const res = await w.call(w.cookies.admin, "GET", `${path}?sameAs=1000000008%00`);
+      expect(res.statusCode, path).toBe(200);
+    }
+  });
 });
 
 describe("المبلغ والمجموع", () => {
