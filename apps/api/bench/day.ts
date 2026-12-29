@@ -1,0 +1,103 @@
+/**
+ * يوم عمل كامل على سيرفرين: الإدخال والمسح والتوصيل وإقفال المندوبين وعدّ نقدهم، ومعها البوابة
+ * والربط والشاشات والتقارير، كلها معاً: pnpm --filter @dahab/api bench:day
+ * بعده عدد الثواني وكم ضعفاً من 150,000 شحنة في اليوم: bench:day 900 1
+ */
+import { cpus } from "node:os";
+import { closeAll, owner, record, results } from "./harness.ts";
+import { gatherDay } from "./rush/day-people.ts";
+import { type DaySaved, DayWork } from "./rush/day-work.ts";
+import { addError, repeat } from "./rush/pace.ts";
+import { ledgerFailures, prove } from "./rush/proof.ts";
+import { Servers } from "./rush/servers.ts";
+import { printGrowth, sizes, Watch } from "./rush/watch.ts";
+
+const SECONDS = Number(process.argv[2] ?? 600);
+const LOAD = Number(process.argv[3] ?? 1);
+const BRANCHES = 300;
+const SHIPMENTS_A_DAY = 150_000;
+/** يبدأ السيرفر بارداً كبعد كل نشر، فلا نقيس ثوانيه الأولى */
+const WARM_UP = 20;
+
+const people = await gatherDay({
+  ...{ branches: BRANCHES, receives: Math.ceil(SECONDS * LOAD * 19) },
+  // وزيادة لمن يُحمَّل في آخر القياس
+  deliveries: Math.ceil(SECONDS * LOAD * 6) + 500,
+});
+const failedBefore = await ledgerFailures("2000-01-05");
+const servers = new Servers();
+await servers.start();
+const watch = new Watch(servers);
+await watch.calm();
+const before = await sizes();
+const startedAt = new Date();
+
+const saved: DaySaved = { orders: [], scans: [], delivered: [], counted: 0 };
+const errors = new Map<string, number>();
+/** ما يتبع غيره، ووقته من بدايته */
+const following: Promise<void>[] = [];
+const times = new Map<string, { target: number; took: number[] }>();
+const work = new DayWork(servers, people, saved, (name, target, run) => {
+  const from = performance.now();
+  const one = times.get(name) ?? { target, took: [] };
+  times.set(name, one);
+  following.push(
+    run()
+      .catch((error: Error) => error.message)
+      .then((error) => {
+        one.took.push(performance.now() - from);
+        if (error) addError(errors, name, error);
+      }),
+  );
+});
+const jobs = work.jobs(LOAD);
+await work.open();
+
+watch.start();
+await watch.look();
+const pace = {
+  ...{ startAt: performance.now() + 500, seconds: SECONDS, errors },
+  counts: (_: number, second: number) => second >= WARM_UP,
+};
+let asked = 0;
+await Promise.all(
+  jobs.map(async (job) => {
+    const took = await repeat(job, pace);
+    asked += took.length;
+    record(`${job.name}، ${job.perSecond} في الثانية`, job.target, took);
+  }),
+);
+// ما يتبع قد يتبعه غيره: يُقفل اليوم ثم يُعدّ النقد
+for (let done = 0; done < following.length; ) {
+  done = following.length;
+  await Promise.all(following);
+}
+await watch.look();
+watch.stop();
+for (const [name, { target, took }] of times) record(`${name}، ${took.length} مرة`, target, took);
+await servers.stop();
+
+const after = await sizes();
+const proofs = await prove(saved, startedAt);
+const { rows: counted } = await owner.query<{ n: number }>(
+  "select coalesce(sum(counted), 0)::int as n from cash_closings where closed_at >= $1",
+  [startedAt],
+);
+proofs.push({
+  ...{ what: "ما عدّه المحاسبون، بالدينار", expected: saved.counted, found: counted[0]?.n ?? 0 },
+});
+const failed = (await ledgerFailures("2000-01-06")) - failedBefore;
+await closeAll();
+
+console.log(`\n${SECONDS} ثانية، ${LOAD}x، ${cpus().length} معالجات، ${asked} طلباً`);
+console.log("| العمل | المعتاد (م.ث) | الأبطأ 5% (م.ث) | الهدف (م.ث) |\n|---|---|---|---|");
+for (const { name, typical, slowest, target } of results)
+  console.log(`| ${name} | ${typical} | ${slowest} | ${target} |`);
+watch.print();
+printGrowth(before, after, SHIPMENTS_A_DAY / Math.max(1, saved.orders.length));
+console.log("\n| بعد اليوم | قاله السيرفر | في القاعدة |\n|---|---|---|");
+for (const { what, expected, found } of proofs) console.log(`| ${what} | ${expected} | ${found} |`);
+console.log(`\nخلل جديد في الفحص المالي: ${failed}\nأخطاء: ${errors.size}`);
+for (const [error, count] of errors) console.log(`${count} × ${error}`);
+const isWrong = failed !== 0 || errors.size > 0 || proofs.some((p) => p.expected !== p.found);
+if (isWrong || results.some(({ slowest, target }) => slowest > target)) process.exitCode = 1;

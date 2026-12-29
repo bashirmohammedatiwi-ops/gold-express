@@ -19,7 +19,8 @@
     "bench": "node bench/measure.ts",
     "bench:years": "node bench/years.ts",
     "bench:reports": "node bench/reports.ts",
-    "bench:rush": "node bench/rush.ts"
+    "bench:rush": "node bench/rush.ts",
+    "bench:day": "node bench/day.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",

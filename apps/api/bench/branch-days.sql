@@ -45,11 +45,11 @@ insert into manifest_items (manifest_id, shipment_id, added_at, ending, ended_at
 select id, unnest(ids), at, 'delivered', at + interval '5 hours' from bench_lists on conflict do nothing;
 select setval(pg_get_serial_sequence('courier_manifests', 'id'), (select max(id) from courier_manifests));
 
--- مسار من كل فرع إلى عشرة، ورحلة في كل يوم على ثلاثة منها، شهران
+-- مسار من كل فرع إلى عشرة، مع ما عنده منها، ورحلة في كل يوم على ثلاثة منها، شهران
 insert into branch_routes (from_branch_id, to_branch_id, carried_by, hauler_name, cost_center, cost_outskirts)
 select b, 1 + (b + n * 37) % 500, case when n % 2 = 0 then 'courier' else 'company' end,
   case when n % 2 = 1 then 'شركة نقل' end, 500, 750
-from generate_series(1, 500) b, generate_series(1, 10) n where (n * 37) % 500 <> 0;
+from generate_series(1, 500) b, generate_series(1, 10) n on conflict do nothing;
 insert into trips (from_branch_id, to_branch_id, driver_id, driver_name, status, expected_at, opened_by, created_at,
   left_at, arrived_at, closed_at, carried_by, hauler_name, center_count, outskirts_count, route_cost, cost)
 select b, 1 + (b + n * 37) % 500, p.courier, 'سائق', 'closed', d.at + interval '8 hours', p.store, d.at,
