@@ -108,19 +108,49 @@ test("صلاحية حساسة تفرض التحقق بخطوتين على من �
   await w.owner.query("update roles set requires_mfa = false where key = 'operations'");
 });
 
-test("دور من نسخة سبقت هذا المسار يأخذ كل ما ينقصه مرة واحدة، ولا يخسر ما أُضيف له", async () => {
-  await saveAuditor({ permissions: with_("tickets.work"), grants: ["operations"] });
-  await w.owner.query(
-    "update roles set offered = null, permissions = array_remove(permissions, 'money.read') where key = 'auditor'",
-  );
-  await deploy();
-  expect((await auditor()).permissions).toEqual(
-    expect.arrayContaining(["money.read", "tickets.work"]),
-  );
-  expect((await auditor()).grants).toEqual(["operations"]);
-  await saveAuditor({ permissions: auditorNow.permissions.filter((p) => p !== "money.read") });
-  await deploy();
-  expect((await auditor()).permissions).not.toContain("money.read");
+test("أول ترقية لدور قديم تحفظ ما سحبته الإدارة وما أضافته من صلاحيات ومنح ونطاقات", async () => {
+  const version = nextVersion({ grants: ["branch_manager"] });
+  const original = await auditor();
+  await saveAuditor({
+    permissions: with_("tickets.work").filter((p) => p !== "money.read"),
+    grants: ["operations"],
+    scopes: original.scopes.filter((scope) => scope !== "region"),
+  });
+  try {
+    await w.owner.query("update roles set offered = null where key = 'auditor'");
+    const edited = await auditor();
+    expect(edited.permissions).not.toContain("money.read");
+    expect(edited.permissions).toContain("tickets.work");
+    expect(edited.scopes).not.toContain("region");
+    await deploy(version);
+    expect(await auditor()).toEqual(edited);
+    await deploy(version);
+    expect(await auditor()).toEqual(edited);
+    await deploy(nextVersion({ grants: ["branch_manager"], permissions: with_("cases.work") }));
+    const upgraded = await auditor();
+    expect(upgraded.permissions).toContain("cases.work");
+    expect(upgraded.permissions).not.toContain("money.read");
+    expect(upgraded.grants).toEqual(["operations"]);
+    expect(upgraded.scopes).toEqual(edited.scopes);
+  } finally {
+    await saveAuditor({ scopes: original.scopes, grants: original.grants });
+  }
+});
+
+test("إضافة نطاق جديد تُسجل ولا تعيد نطاقاً آخر حذفته الإدارة", async () => {
+  const original = await auditor();
+  try {
+    await deploy(nextVersion({ scopes: ["company", "region"] }));
+    await saveAuditor({ scopes: ["company"] });
+    const before = (await logged()).length;
+    await deploy();
+    expect((await auditor()).scopes).toEqual(["company", "branch"]);
+    const entries = await logged();
+    expect(entries).toHaveLength(before + 1);
+    expect(entries.at(-1).after.scopes).toBeDefined();
+  } finally {
+    await saveAuditor({ scopes: original.scopes });
+  }
 });
 
 test("دور جديد يدخل بنطاقاته، ولو أعطت الإدارة اسمه لدور أضافته", async () => {
