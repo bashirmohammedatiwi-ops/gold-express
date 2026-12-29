@@ -8,7 +8,7 @@ import {
 } from "@dahab/shared";
 import { Columns3 } from "lucide-react";
 import { useState } from "react";
-import { Button, CheckGroup, Dialog, Strip, Toggle } from "@/components/ui";
+import { Button, CheckGroup, Dialog, DialogEnd, Strip, Toggle } from "@/components/ui";
 
 const OPTIONS = SHIPMENT_COLUMN_CODES.map((code): [ShipmentColumn, string] => [
   code,
@@ -61,9 +61,11 @@ export function ColumnsButton({
               onChange={onChange}
               error={undefined}
             />
-            <Button size="main" onClick={() => setOpen(false)}>
-              اعرضها
-            </Button>
+            <DialogEnd>
+              <Button size="main" onClick={() => setOpen(false)}>
+                اعرضها
+              </Button>
+            </DialogEnd>
           </div>
         </Dialog>
       )}

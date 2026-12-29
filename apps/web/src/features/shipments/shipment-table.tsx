@@ -11,7 +11,7 @@ import {
 } from "@dahab/shared";
 import Link from "next/link";
 import { Table } from "@/components/ui";
-import { amountText, formatDate, formatMoment, formatNumber } from "@/lib/format";
+import { amountText, formatMoment, formatNumber, namedDay } from "@/lib/format";
 import { COLUMN_CELLS, isLate } from "./column-cells";
 import { JourneyMini, StatusBadge } from "./journey";
 
@@ -76,15 +76,16 @@ function MainCells({ shipment: s }: { shipment: ListedShipment }) {
       <td>
         <Destination shipment={s} />
       </td>
-      <td>
+      {/* على الهاتف الحالة تحته تقول أين وصلت، والبطاقة الأقصر تُري شحنات أكثر */}
+      <td className="max-md:hidden">
         <JourneyMini shipment={s} />
       </td>
-      <td className="max-md:basis-full">
+      <td data-alone>
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
           <StatusBadge status={s.status} direction={s.direction} />
           {holderText(s)}
         </span>
-        <span className="block text-xs text-muted">
+        <span className="text-xs text-muted max-md:ms-2 md:block">
           <Remark shipment={s} />
         </span>
       </td>
@@ -111,7 +112,7 @@ function Remark({ shipment: s }: { shipment: ListedShipment }) {
     return <span className="text-bad">بلا حركة منذ {formatMoment(s.statusChangedAt)}</span>;
   }
   if (s.failureReason) return reasonShown(s);
-  if (s.postponedTo) return `مؤجلة إلى ${formatDate(s.postponedTo)}`;
+  if (s.postponedTo) return `مؤجلة إلى ${namedDay(s.postponedTo)}`;
   const money = DELIVERED_STATUSES.includes(s.status as never) && moneyText(s.money);
   if (money) return `${formatMoment(s.statusChangedAt)}، مالها ${money}`;
   if (s.attempts > 1) return `المحاولة ${formatNumber(s.attempts)}`;

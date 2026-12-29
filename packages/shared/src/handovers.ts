@@ -42,6 +42,7 @@ export function pickupTimeText({ day, part }: PickupTime, today: string): string
 function dayName(day: string, today: string): string {
   if (day === today) return "اليوم";
   if (day === addDays(today, 1)) return "غداً";
+  if (day === addDays(today, -1)) return "أمس";
   return day < today ? formatDate(day) : (WEEKDAYS[new Date(day).getUTCDay()] ?? "");
 }
 

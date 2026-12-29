@@ -30,11 +30,7 @@ export function HandoverListPage() {
   const query = useInfiniteQuery({ ...handoversQuery(shown), placeholderData: keepPreviousData });
   const handovers = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
-    <Page
-      title="العد مع التجار"
-      description="كل استلام وكل راجع بكشف يؤكده التاجر"
-      download={{ name: "handovers", filters: shown }}
-    >
+    <Page title="العد مع التجار" download={{ name: "handovers", filters: shown }}>
       <div className="flex flex-wrap gap-2.5">
         {VIEWS.map((code) => (
           <Toggle key={code} pressed={code === view} onChange={() => setFilters({ view: code })}>
@@ -64,28 +60,40 @@ export function HandoverListPage() {
   );
 }
 
-const HandoverTable = ({ handovers }: { handovers: HandoverRow[] }) => (
-  <Table head={["التاجر", "النوع", "الشحنات", "المندوب", "الحال", "أكده", "الوقت", ""]}>
-    {handovers.map((handover) => (
-      <tr key={handover.id}>
-        <td className="font-semibold">
-          {handover.merchantName}
-          {handover.storeName && (
-            <span className="block text-xs font-normal text-muted">{handover.storeName}</span>
-          )}
-        </td>
-        <td className="whitespace-nowrap">{HANDOVER_KINDS[handover.kind]}</td>
-        <td className="tabular-nums">{formatNumber(handover.count)}</td>
-        <td>{handover.courierName ?? "في الفرع"}</td>
-        <td>
-          <HandoverBadge handover={handover} />
-        </td>
-        <td>{confirmerOf(handover)}</td>
-        <td className="whitespace-nowrap">{formatMoment(handover.endedAt ?? handover.openedAt)}</td>
-        <td className="text-end">
-          <OpenLink href={`/handovers/${handover.id}`} label={`فتح الكشف ${handover.id}`} />
-        </td>
-      </tr>
-    ))}
-  </Table>
-);
+function HandoverTable({ handovers }: { handovers: HandoverRow[] }) {
+  // ما زال كله مفتوحاً: لم يؤكده أحد
+  const hasConfirmers = handovers.some(confirmerOf);
+  return (
+    <Table
+      head={[
+        ...["التاجر", "النوع", "الشحنات", "المندوب", "الحالة"],
+        ...(hasConfirmers ? ["أكده"] : []),
+        ...["الوقت", ""],
+      ]}
+    >
+      {handovers.map((handover) => (
+        <tr key={handover.id}>
+          <td className="font-semibold">
+            {handover.merchantName}
+            {handover.storeName && (
+              <span className="block text-xs font-normal text-muted">{handover.storeName}</span>
+            )}
+          </td>
+          <td className="whitespace-nowrap">{HANDOVER_KINDS[handover.kind]}</td>
+          <td className="tabular-nums">{formatNumber(handover.count)}</td>
+          <td>{handover.courierName ?? "في الفرع"}</td>
+          <td>
+            <HandoverBadge handover={handover} />
+          </td>
+          {hasConfirmers && <td>{confirmerOf(handover)}</td>}
+          <td className="whitespace-nowrap">
+            {formatMoment(handover.endedAt ?? handover.openedAt)}
+          </td>
+          <td className="text-end">
+            <OpenLink href={`/handovers/${handover.id}`} label={`فتح الكشف ${handover.id}`} />
+          </td>
+        </tr>
+      ))}
+    </Table>
+  );
+}

@@ -127,6 +127,13 @@ const AskBeforeLosing = ({ onStay, onLeave }: { onStay: () => void; onLeave: () 
   </div>
 );
 
+/** زر النافذة أسفلها دائماً، وما فوقه ينزلق خلفه: لا يُبحث عنه في آخر قائمة طويلة */
+export const DialogEnd = ({ children }: { children: ReactNode }) => (
+  <div className="col-span-full flex flex-col gap-4 in-data-dialog:sticky in-data-dialog:-bottom-6 in-data-dialog:z-10 in-data-dialog:-mx-6 in-data-dialog:-mb-6 in-data-dialog:bg-panel in-data-dialog:px-6 in-data-dialog:pt-3 in-data-dialog:pb-6">
+    {children}
+  </div>
+);
+
 /** آخر النموذج: رسالة الخطأ وزرا الحفظ والإلغاء */
 export function FormActions({
   save,
@@ -138,7 +145,7 @@ export function FormActions({
   onCancel?: () => void;
 }) {
   return (
-    <div className="col-span-full flex flex-col gap-4 in-data-dialog:sticky in-data-dialog:-bottom-6 in-data-dialog:z-10 in-data-dialog:-mx-6 in-data-dialog:-mb-6 in-data-dialog:bg-panel in-data-dialog:px-6 in-data-dialog:pt-3 in-data-dialog:pb-6">
+    <DialogEnd>
       <FormError error={save.error} />
       <div className="flex justify-end gap-2">
         {onCancel && (
@@ -150,6 +157,6 @@ export function FormActions({
           {label}
         </Button>
       </div>
-    </div>
+    </DialogEnd>
   );
 }

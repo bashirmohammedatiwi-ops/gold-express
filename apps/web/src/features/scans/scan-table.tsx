@@ -11,9 +11,18 @@ const TONES: Record<ReturnType<typeof outcomeOf>, Tone> = {
 };
 
 /** مسحات من أعمال كثيرة: كل واحدة ومعها عملها ومن مسحها */
-export function ScanTable({ scans }: { scans: ScanRow[] }) {
+export function ScanTable({
+  scans,
+  isAnswered,
+}: {
+  scans: ScanRow[];
+  /** عنوان القائمة يقول نتيجتها وسببها، فلا يُعادان في كل سطر */
+  isAnswered: boolean;
+}) {
   return (
-    <Table head={["الرقم", "النتيجة", "الجواب", "العمل", "مسحها", "الوقت"]}>
+    <Table
+      head={["الرقم", ...(isAnswered ? [] : ["النتيجة", "الجواب"]), ...["العمل", "مسحها", "الوقت"]]}
+    >
       {scans.map((scan) => {
         const outcome = outcomeOf(scan.reason);
         return (
@@ -31,16 +40,18 @@ export function ScanTable({ scans }: { scans: ScanRow[] }) {
                   {scan.code}
                 </bdi>
               )}
-            </td>
-            <td data-beside>
-              <Badge tone={TONES[outcome]}>{SCAN_OUTCOME_LABELS[outcome]}</Badge>
-            </td>
-            <td>
-              {scan.message}
               {scan.typedReason && (
-                <span className="block text-xs text-muted">كُتبت باليد: {scan.typedReason}</span>
+                <span className="block text-xs text-muted">كُتب باليد: {scan.typedReason}</span>
               )}
             </td>
+            {!isAnswered && (
+              <>
+                <td data-beside>
+                  <Badge tone={TONES[outcome]}>{SCAN_OUTCOME_LABELS[outcome]}</Badge>
+                </td>
+                <td>{scan.message}</td>
+              </>
+            )}
             <td>
               <Link href={`/scans/${scan.sessionId}`} className={textLink}>
                 {SCAN_KIND_LABELS[scan.kind]}

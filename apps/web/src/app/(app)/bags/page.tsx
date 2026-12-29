@@ -46,7 +46,6 @@ export default function BagsPage() {
   return (
     <Page
       title="الأكياس"
-      description="كيس واحد يُمسح بدل كل شحنة فيه"
       download={{ name: "bags", filters }}
       actions={
         myBranch !== null && (
@@ -114,7 +113,11 @@ export default function BagsPage() {
             ))}
           </Table>
         )}
-        <ListState query={query} empty={bags.length === 0} emptyText="لا توجد أكياس الآن." />
+        <ListState
+          query={query}
+          empty={bags.length === 0}
+          emptyText="لا توجد أكياس الآن. الكيس يُمسح مرة واحدة بدل كل شحنة فيه."
+        />
       </Panel>
       {adding && myBranch !== null && (
         <BagDialog

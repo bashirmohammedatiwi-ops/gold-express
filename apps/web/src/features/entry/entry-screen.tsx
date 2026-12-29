@@ -10,7 +10,7 @@ import type { GoodsPhoto } from "@/features/shipments/goods-photos";
 import { PaidLessNotice } from "@/features/shipments/paid-less-notice";
 import { type MoreParcel, useMoreParcels } from "@/features/shipments/use-more-parcels";
 import { api, queryString } from "@/lib/api";
-import { formatNumber, isoDate } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { hasUnsaved } from "@/lib/unsaved";
 import { EntryForm, type Written } from "./entry-form";
 import { LastEntry } from "./last-entry";
@@ -64,18 +64,16 @@ export function EntryScreen() {
     },
   });
   const errors = fieldErrors(save.error);
-  const day = isoDate();
 
   return (
     <Page
       title="إدخال متتابع"
-      description="امسح الوصل واكتب زبونه، والتالي يُفتح وحده"
       search={false}
       header={
         <Headline
           value={
             <Link
-              href={`/shipments${queryString({ mine: "true", createdFrom: day, createdTo: day })}`}
+              href={`/shipments${queryString({ mine: "true", createdFrom: "today", createdTo: "today" })}`}
               className="hover:underline"
             >
               {today.data ? formatNumber(today.data.count) : "…"}

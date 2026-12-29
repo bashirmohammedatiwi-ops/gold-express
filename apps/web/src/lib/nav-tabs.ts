@@ -163,7 +163,12 @@ export const STORE_TABS: readonly Tab[] = [
   { href: "/stations", label: "المحطات", needsAny: ["branches.read"] },
 ];
 /** الإدارة تفتح شركات التوصيل من الفروع */
-export const OPERATION_TABS = STORE_TABS.filter(({ href }) => href !== "/carriers");
+const isTrips = ({ href }: Tab): boolean => href === "/trips";
+/** الإدارة ترى ما بين الفروع أولاً، وعمل كل مخزن بعده */
+export const OPERATION_TABS: readonly Tab[] = [
+  ...STORE_TABS.filter(isTrips),
+  ...STORE_TABS.filter((tab) => !isTrips(tab) && tab.href !== "/carriers"),
+];
 export const CHANGE_TAB: Tab = {
   href: "/changes",
   label: "طلبات التغيير",

@@ -36,7 +36,7 @@ import type { TileTone } from "@/components/ui";
 import { dayName, defaultDay } from "@/features/dispatch/dispatch-day";
 import { type Decision, usePeopleDecisions } from "@/features/home/decisions";
 import { useMoneyDecisions } from "@/features/home/money-decisions";
-import { formatNumber, isoDate } from "@/lib/format";
+import { formatNumber, isoDate, namedDay } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { branchAlertsQuery, dispatchQuery, workRulesQuery } from "@/lib/work-queries";
 
@@ -194,7 +194,10 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
 const NAMED = 3;
 function toDecision({ kind, count, first }: BranchAlert, branchId: number): Decision {
   const { icon, tone, action, href, one } = LOOKS[kind];
-  const names = first.slice(0, NAMED).map(({ label }) => label);
+  // اليوم الذي لم ينتهِ رقمه تاريخه، وأكثره أمس
+  const names = first
+    .slice(0, NAMED)
+    .map(({ id, label }) => (kind === "branch_day_open" ? `منذ ${namedDay(String(id))}` : label));
   const [only] = first;
   return {
     key: kind,

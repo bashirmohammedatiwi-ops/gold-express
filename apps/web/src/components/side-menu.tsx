@@ -139,8 +139,12 @@ const Screens = ({ section, open }: { section: Section; open: Tab | undefined })
   </ul>
 );
 
+/** في شاشة قصيرة تقع الشاشة المفتوحة تحت آخر القائمة، فتُسحب إليها */
+const showInMenu = (link: HTMLAnchorElement | null) => link?.scrollIntoView({ block: "nearest" });
+
 const ScreenLink = ({ screen: { href, label }, isOpen }: { screen: Tab; isOpen: boolean }) => (
   <Link
+    ref={isOpen ? showInMenu : undefined}
     href={href}
     aria-current={isOpen ? "page" : undefined}
     className={clsx(

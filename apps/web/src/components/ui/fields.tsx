@@ -154,8 +154,12 @@ function DayInput({
   className,
   onChange,
   placeholder = "اختر اليوم",
+  edge,
   ...props
-}: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  /** «من» أو «إلى»، حين لا اسم فوق الحقل */
+  edge?: string | undefined;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState(String(props.defaultValue ?? ""));
   useEffect(() => {
@@ -185,8 +189,11 @@ function DayInput({
         aria-hidden
         className="pointer-events-none absolute inset-0.5 flex items-center justify-between rounded-control bg-panel px-3 peer-focus:hidden over-blue:bg-brand-deep"
       >
-        {day ? dayWithYear(day) : <span className="text-muted">{placeholder}</span>}
-        <CalendarDays className="size-4.5" />
+        <span className="truncate">
+          {day && edge && <span className="text-muted">{edge} </span>}
+          {day ? dayWithYear(day) : <span className="text-muted">{placeholder}</span>}
+        </span>
+        <CalendarDays className="size-4.5 shrink-0" />
       </span>
     </span>
   );
@@ -213,13 +220,19 @@ export function DateField({
   );
 }
 
-/** يوم يُختار في رأس الشاشة أو بين الفلاتر */
+/** يوم يُختار في رأس الشاشة أو بين الفلاتر. طرفا المدة متجاوران، فيقول كل حقل أيهما هو */
 export const FilterDate = ({
   label,
   ...props
 }: { label: string; value: string } & InputHTMLAttributes<HTMLInputElement>) => (
-  <div className="max-sm:min-w-36 max-sm:flex-1 sm:w-44">
-    <DayInput placeholder={label} {...props} aria-label={label} className="border-control-line" />
+  <div className="max-sm:min-w-36 max-sm:flex-1 sm:w-46">
+    <DayInput
+      placeholder={label}
+      {...props}
+      edge={/^(من|إلى) /.exec(label)?.[1]}
+      aria-label={label}
+      className="border-control-line"
+    />
   </div>
 );
 

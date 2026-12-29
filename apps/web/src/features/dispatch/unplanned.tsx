@@ -34,8 +34,16 @@ export const UnplannedPart = ({ area, place }: Props) => {
   const [best] = area.candidates;
   return (
     <div className="rounded-control bg-sand p-3.5">
-      <p className="font-semibold">بلا مندوب: {formatNumber(area.unplanned)}</p>
-      <p className="text-xs">{best ? `${best.courierName}، ${roomText(best)}` : NOBODY}</p>
+      {/* الاسم هو القرار. والعدد في رأس البطاقة وعلى الزر، فلا يُقال هنا إلا إن أخذ مندوب بعضها */}
+      <p className="font-semibold">{best ? `الأنسب: ${best.courierName}` : NOBODY}</p>
+      <p className="text-xs">
+        {[
+          area.unplanned < area.count && `بلا مندوب: ${formatNumber(area.unplanned)}`,
+          best && roomText(best),
+        ]
+          .filter(Boolean)
+          .join("، ")}
+      </p>
       {place && best && (
         <div className="mt-2.5 flex flex-wrap gap-2">
           <Choices area={area} place={place} />

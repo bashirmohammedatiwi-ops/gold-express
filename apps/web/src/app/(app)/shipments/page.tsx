@@ -9,7 +9,7 @@ import { Button, ButtonLink, CheckLine, ListState, LoadMore, Panel } from "@/com
 import { BulkBar } from "@/features/bulk/bulk-bar";
 import { ColumnsButton } from "@/features/shipments/columns-dialog";
 import { useShipmentFilters } from "@/features/shipments/list-filters";
-import { ListSentence } from "@/features/shipments/list-sentence";
+import { AddCondition, ListSentence } from "@/features/shipments/list-sentence";
 import { ListTotals } from "@/features/shipments/list-totals";
 import { SaveSearch, SearchTabs } from "@/features/shipments/saved-searches";
 import { ShipmentTable } from "@/features/shipments/shipment-table";
@@ -50,7 +50,6 @@ export default function ShipmentsPage() {
   return (
     <Page
       title="الشحنات"
-      description="الأحدث أولاً"
       download={{
         name: "shipments",
         filters: { ...filters, columns: columns.join(",") },
@@ -73,17 +72,21 @@ export default function ShipmentsPage() {
         <div className="flex-1 basis-56">
           <ListTotals filters={filters} />
         </div>
-        <ColumnsButton columns={columns} onChange={setColumns} />
-        {!onlyReads(me) && (
-          <Button
-            variant="secondary"
-            aria-pressed={selected !== null}
-            onClick={() => setSelected(selected ? null : new Set())}
-          >
-            <ListChecks aria-hidden className="size-4.5" />
-            {selected ? "ألغِ التحديد" : "حدد"}
-          </Button>
-        )}
+        {/* ثلاثتها في سطر واحد على الهاتف */}
+        <div className="flex flex-wrap gap-2.5 max-sm:w-full max-sm:gap-2 max-sm:*:grow max-sm:*:px-3">
+          <AddCondition filters={filters} onChange={change} />
+          <ColumnsButton columns={columns} onChange={setColumns} />
+          {!onlyReads(me) && (
+            <Button
+              variant="secondary"
+              aria-pressed={selected !== null}
+              onClick={() => setSelected(selected ? null : new Set())}
+            >
+              <ListChecks aria-hidden className="size-4.5" />
+              {selected ? "ألغِ التحديد" : "حدد"}
+            </Button>
+          )}
+        </div>
       </div>
       <Panel>
         {selected && (

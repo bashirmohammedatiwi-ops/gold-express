@@ -104,10 +104,10 @@ export function TicketList() {
   );
 }
 
-function summaryOf({ views, late, rated }: TicketCounts): string {
+/** ما لا تقوله أزرار القائمة تحته */
+function summaryOf({ late, rated }: TicketCounts): string {
   const all = rated.good + rated.bad;
   return [
-    `${formatNumber(views.open)} تنتظرنا`,
     late > 0 && `${formatNumber(late)} تجاوزت مهلتها`,
     all > 0 && `${formatNumber(rated.good)} من ${formatNumber(all)} تقييمها جيد`,
   ]

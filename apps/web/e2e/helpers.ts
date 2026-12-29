@@ -57,7 +57,7 @@ export async function fitsPhone(page: Page, name: string): Promise<void> {
   await shotAll(page, name);
 }
 
-/** رئيسية الفرع تعرض ثلاثة أمور، وما بعدها خلف سطر */
+/** الرئيسية تعرض أهم الأمور، ثلاثة في الفرع وستة في الإدارة، وما بعدها خلف سطر */
 export const showAllDecisions = (page: Page) => page.getByText(/^ينتظر أيضاً/).click();
 
 /** هاتف مندوب دخل تطبيقه، بلا شاشته */

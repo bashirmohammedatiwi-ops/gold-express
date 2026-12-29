@@ -36,37 +36,59 @@ export function PageFrame({
     <div className="min-h-full">
       {/* من يفتح خمس شاشات في خمسة ألسنة يعرفها من أسمائها */}
       <title>{typeof title === "string" ? `${title} · ذهب اكسبرس` : "ذهب اكسبرس"}</title>
-      <header className="workspace-head relative z-20 flex flex-col gap-4 bg-hero on-blue px-4 py-4 lg:px-6">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          {/* البحث يضيق أولاً، ثم ينزل تحت الاسم. والاسم لا يُكسر في عمود ضيق */}
-          <div className="flex min-w-0 flex-1 items-center gap-3 sm:basis-72">
+      <header className="workspace-head edge flex flex-col gap-4 bg-hero on-blue px-4 pt-4.5 lg:px-6.5">
+        <div className="relative flex flex-wrap items-center gap-x-4 gap-y-3 max-sm:gap-x-2">
+          {/*
+            الاسم وما تحته يأخذ ما يكفي سطره أولاً، ثم يتسع البحث بما بقي. فالرأس بارتفاع واحد في كل شاشة.
+            وعلى الهاتف: الاسم وأيقونتان في سطر، ثم الفعل والبحث في سطر. ومع زر الرجوع يضيق السطر، فينزل ما تحت
+            الاسم إلى سطر بعرض الشاشة
+          */}
+          <div
+            className={clsx(
+              "flex min-w-0 grow items-center gap-3 sm:me-auto sm:max-w-max sm:grow-99 sm:basis-72",
+              back ? "max-sm:contents" : "max-sm:basis-[calc(100%-7rem)]",
+            )}
+          >
             {back && (
               <Link
                 href={back.href}
                 aria-label={back.label}
-                className="grid size-11.5 shrink-0 place-items-center rounded-control bg-white/12 hover:bg-white/20"
+                className="grid size-11 shrink-0 place-items-center rounded-control bg-white/12 hover:bg-white/20"
               >
                 <ArrowRight aria-hidden className="size-5" />
               </Link>
             )}
-            <div className="min-w-0">
-              <h1 className="text-xl leading-snug sm:text-2xl">{title}</h1>
-              <div className="flex flex-wrap items-center gap-x-4 text-on-brand-muted">
+            <div className={clsx("min-w-0", back && "max-sm:contents")}>
+              <h1
+                className={clsx(
+                  "text-2xl leading-snug max-sm:text-xl",
+                  back && "min-w-0 max-sm:flex-1",
+                )}
+              >
+                {title}
+              </h1>
+              <div
+                className={clsx(
+                  "flex flex-wrap items-center gap-x-4 text-on-brand-muted",
+                  back && "max-sm:order-1 max-sm:-mt-1.5 max-sm:w-full",
+                )}
+              >
                 {description && <p>{description}</p>}
-                {tools}
+                {/* الشرح ووقت التحديث ينزلان معاً، فلا يبقى الوقت وحده في سطر */}
+                <div className="flex items-center gap-x-4">{tools}</div>
               </div>
             </div>
           </div>
           {actions && (
-            <div className="flex flex-wrap items-center gap-2.5 max-sm:order-last max-sm:w-full">
-              {actions}
-            </div>
+            <div className="flex flex-wrap items-center gap-2.5 max-sm:order-2">{actions}</div>
           )}
           {end}
         </div>
         {header}
       </header>
-      <div className={clsx("flex flex-col gap-4 px-4 pt-4 pb-6 lg:px-6", narrow && "max-w-4xl")}>
+      <div
+        className={clsx("flex flex-col gap-4.5 px-4 pt-4 pb-6 lg:px-6.5", narrow && "max-w-4xl")}
+      >
         {children}
       </div>
     </div>

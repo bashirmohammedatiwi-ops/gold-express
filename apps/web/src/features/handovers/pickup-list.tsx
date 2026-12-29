@@ -50,7 +50,6 @@ export function PickupListPage() {
   return (
     <Page
       title="طلبات الاستلام"
-      description="تجار ينتظرون مندوباً يأخذ شحناتهم"
       download={{ name: "pickups", filters: { view, branchId } }}
       actions={
         works &&
@@ -94,7 +93,7 @@ function PickupTable({
   const me = useMe();
   const today = isoDate();
   return (
-    <Table head={["التاجر", "الموعد", "الشحنات", "المندوب", "الحال", ""]}>
+    <Table head={["التاجر", "الموعد", "الشحنات", "المندوب", "الحالة", ""]}>
       {pickups.map((pickup) => {
         const works =
           worksAt(me, pickup.branchId, "shipments.store") ||

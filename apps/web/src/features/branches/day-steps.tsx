@@ -60,8 +60,9 @@ function incoming(work: StoreWorkItem[]): State {
   const trips = work.filter(({ kind }) => kind === "arrive");
   const waiting = trips.reduce((sum, trip) => sum + trip.waiting, 0);
   if (trips.length === 0) return { note: "لا رحلات قادمة", progress: "done" };
+  // أمامه خُمس عرض الهاتف، وما بقي للمسح أهم من عدد الرحلات
   return {
-    note: `${counted(trips.length, "trip")}، ${formatNumber(waiting)} لم تُمسح`,
+    note: waiting > 0 ? `${formatNumber(waiting)} لم تُمسح` : counted(trips.length, "trip"),
     progress: "going",
   };
 }

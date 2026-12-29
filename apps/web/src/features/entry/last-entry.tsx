@@ -18,14 +18,15 @@ export function LastEntry({
 }) {
   const [undone, setUndone] = useState<string>();
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+    // قبل أول وصل لا سطر هنا: العدد فوقه صفر، وحقل الوصل يقول «امسحه»
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 has-[>p:empty:only-child]:hidden">
       <p aria-live="polite" className="flex-1 basis-64">
         {undone && (
           <span className="block text-muted">
             تراجعت عن <bdi dir="ltr">{undone}</bdi>، ورقم وصلها صالح من جديد.
           </span>
         )}
-        {last ? (
+        {last && (
           <>
             آخر ما أدخلته{" "}
             <Link href={`/shipments/${last.number}`} className={textLink}>
@@ -38,8 +39,6 @@ export function LastEntry({
             )}
             {last.numbers.length > 1 && `، وعدد طرودها ${last.numbers.length}`}
           </>
-        ) : (
-          last === null && !undone && "لم تدخل شيئاً اليوم. امسح أول وصل."
         )}
       </p>
       {last && (

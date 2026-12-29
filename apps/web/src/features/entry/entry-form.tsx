@@ -62,9 +62,10 @@ export function EntryForm({
   }).data;
   const question = questionOf(save.error);
   const isReady = sender !== undefined;
-  // الوصل أول ما يُمسح، حالما يُعرف لمن هو
+  // الوصل أول ما يُمسح، حالما يُعرف لمن هو. ومن سبق وبدأ يكتب في حقل يبقى فيه، وإلا دخل الهاتف في رقم الوصل
   useEffect(() => {
-    if (isReady) form.current?.querySelector<HTMLInputElement>("[name=reference]")?.focus();
+    if (!isReady || form.current?.contains(document.activeElement)) return;
+    form.current?.querySelector<HTMLInputElement>("[name=reference]")?.focus();
   }, [form, isReady]);
   useEffect(() => {
     if (save.error) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
@@ -104,7 +105,7 @@ export function EntryForm({
       className="flex flex-col gap-4"
     >
       <Panel>
-        <div className="grid items-start gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-flow-dense items-start gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4 xl:[&>:has(textarea)]:col-span-2">
           <Receipt value={written.reference} sender={sender} error={errors.reference} />
           <RecipientFields
             values={{

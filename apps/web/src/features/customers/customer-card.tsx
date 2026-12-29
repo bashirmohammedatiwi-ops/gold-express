@@ -92,7 +92,7 @@ function Known({ asker: { path, about, ownText, variant }, phone, areas, onUse }
   const { suggestion, score, outcome } = lookup;
   const found = accept.data;
   return (
-    <div className="col-span-full grid gap-6 rounded-panel border border-line bg-field p-5 lg:grid-cols-2">
+    <div className="col-span-full grid gap-6 rounded-panel border border-line bg-field px-5 py-3 lg:grid-cols-2 has-[>:nth-child(2)]:py-5">
       <CustomerScore score={score} />
       {suggestion && !found && (
         <div className="flex flex-col items-start gap-3">

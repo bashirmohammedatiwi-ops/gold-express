@@ -39,7 +39,9 @@ function Explained({ help, shortcuts }: Tools) {
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger className={TOOL}>
         <CircleHelp aria-hidden className="size-4.5" />
-        شرح الشاشة
+        <span>
+          شرح<span className="max-sm:sr-only"> الشاشة</span>
+        </span>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content

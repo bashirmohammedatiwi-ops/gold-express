@@ -2,9 +2,10 @@
 
 import { TICKET_TOPICS } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import { CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { Page } from "@/components/page";
-import { ButtonLink, ListState, Panel, WorkPanel } from "@/components/ui";
+import { ButtonLink, ListState, Panel, StateNote } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { nextTicketQuery } from "@/lib/work-queries";
 import { OpenTicketButton } from "./open-ticket-dialog";
@@ -41,15 +42,13 @@ export function SupportNow() {
       {ticket && <TicketPanel key={ticket.id} ticket={ticket} onDone={setSaved} />}
       {ticket && <TicketChanges ticket={ticket} />}
       {data && !ticket && (
-        <WorkPanel
-          actions={
-            <ButtonLink href="/tickets" size="main" variant="secondary">
+        <Panel>
+          <StateNote icon={CircleCheck} title="لا تذكرة تنتظرك الآن.">
+            <ButtonLink href="/tickets" variant="secondary">
               تذاكر الدعم
             </ButtonLink>
-          }
-        >
-          <p className="text-lg font-semibold">لا تذكرة تنتظرك الآن.</p>
-        </WorkPanel>
+          </StateNote>
+        </Panel>
       )}
       <p role="status" className="text-sm text-muted">
         {saved && `حُفظ: ${saved}. ${ticket ? "هذه التذكرة التالية." : ""}`}

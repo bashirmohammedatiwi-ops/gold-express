@@ -41,6 +41,7 @@ const COMPANY_PAGES = {
   "shipment-new": "/shipments/new",
   "shipment-entry": "/shipments/entry",
   "shipment-files": "/shipments/files",
+  menu: "/menu",
   stations: "/stations",
   trips: "/trips",
   scans: "/scans",
@@ -78,6 +79,7 @@ const COMPANY_PAGES = {
   "follow-task": "/follow-ups/task",
   tickets: "/tickets",
   ticket: "/tickets/1",
+  "tickets-assistant": "/tickets/assistant",
   support: "/support",
   changes: "/changes",
   charges: "/charges",
@@ -127,6 +129,8 @@ const BRANCH_PAGES = {
   store: "/store",
   "branch-returns": "/returns",
   bags: "/bags",
+  pickups: "/pickups",
+  handovers: "/handovers",
   dispatch: "/dispatch",
   "dispatch-areas": "/dispatch/areas",
   manifests: "/manifests",
@@ -182,8 +186,8 @@ for (const { user, session, pages, lists } of [
 ]) {
   test.describe(user, () => {
     test.use({ storageState: session });
-    // كل صفحة ثانيتان، وعند الإدارة نحو سبعين
-    test.setTimeout(240_000);
+    // كل صفحة ثانيتان أو ثلاث، وعند الإدارة نحو مئة
+    test.setTimeout(400_000);
     for (const how of LOOKS) {
       test(`كل الصفحات بلا تمرير أفقي ولا خطأ: ${how.look}`, ({ page }) =>
         lookAt(page, how, { pages, lists }));

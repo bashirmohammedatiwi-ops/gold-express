@@ -68,7 +68,7 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
               onClick={() => suggest.mutate(undefined)}
               className="max-sm:w-full"
             >
-              وزّعها على من يعرف مناطقها
+              وزّعها حسب المناطق
             </Button>
           )}
           {mayPlan && (

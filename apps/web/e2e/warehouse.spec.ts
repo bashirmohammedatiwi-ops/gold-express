@@ -118,7 +118,7 @@ test("أسباب الرفض: كل سبب وكل عدد يفتح مسحاته", a
   const session = await openWork(page, { kind: "receive" });
   await send(page, session, "777000111");
   await page.goto("/scans");
-  await page.getByRole("link", { name: "أسباب الرفض" }).click();
+  await page.getByRole("link", { name: "أسباب رفض المسح" }).click();
   await expect(page.getByText("من المسحات نجحت")).toBeVisible();
   await page.getByRole("link", { name: /هذه ليست من شحنات هذا النظام/ }).click();
   await expect(page).toHaveURL(/reason=unknown_code/);

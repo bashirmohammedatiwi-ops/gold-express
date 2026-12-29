@@ -92,7 +92,7 @@ export function CompensationWork({ compensation }: { compensation: Compensation 
       more={others.length > 0 && others.map((step) => button(step, "normal"))}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <BigAmount label={`تعويض ${merchantName}`}>
+        <BigAmount label={`تعويض ${merchantName}${amount === null ? "" : " (د.ع)"}`}>
           {amount === null ? "بلا مبلغ بعد" : formatNumber(amount)}
         </BigAmount>
         <Badge tone={TONES[status]}>{COMPENSATION_STATUSES[status]}</Badge>

@@ -27,7 +27,6 @@ export default function StationsPage() {
   return (
     <Page
       title="المحطات"
-      description="نقاط الاستلام ومراكز الفرز داخل الفروع"
       download={{ name: "stations", filters: { branchId } }}
       actions={
         canWrite && (
@@ -38,11 +37,11 @@ export default function StationsPage() {
         )
       }
     >
+      <div className="flex flex-wrap gap-2.5">
+        <SearchInput label="اسم المحطة" value={search} onChange={setSearch} />
+        <BranchFilter value={branchId} onChange={(next) => setFilters({ branchId: next })} />
+      </div>
       <Panel>
-        <div className="flex flex-wrap gap-2.5 border-b border-line p-4">
-          <SearchInput label="اسم المحطة" value={search} onChange={setSearch} />
-          <BranchFilter value={branchId} onChange={(next) => setFilters({ branchId: next })} />
-        </div>
         {stations.length > 0 && (
           <Table head={["المحطة", "النوع", "الفرع", "شحنات فيها الآن", "الموظفون", "الحالة", ""]}>
             {stations.map((station) => (

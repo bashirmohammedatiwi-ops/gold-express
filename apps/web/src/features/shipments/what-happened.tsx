@@ -77,7 +77,7 @@ export function WhatHappened({
       <Button
         variant={isWaiting ? "gold" : "primary"}
         size="main"
-        className="sm:justify-self-start sm:px-10"
+        className="sm:self-start sm:px-10 lg:self-center"
         onClick={(event) => {
           button.current = event.currentTarget;
           setOpen("list");

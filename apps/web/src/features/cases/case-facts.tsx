@@ -1,10 +1,4 @@
-import {
-  CASE_EVENTS,
-  type CaseDetail,
-  type CaseEvent,
-  ESCALATION_LEVELS,
-  STATUS_LABELS,
-} from "@dahab/shared";
+import { CASE_EVENTS, type CaseDetail, ESCALATION_LEVELS, STATUS_LABELS } from "@dahab/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EventList } from "@/components/event-list";
@@ -51,9 +45,14 @@ export function CaseFacts({ item }: { item: CaseDetail }) {
   );
 }
 
-export const CaseEvents = ({ events }: { events: CaseEvent[] }) => (
+/** أول ما حدث فتحها، وما كُتب عندها هو ما تبدأ به القضية نفسها، فلا يُكتب مرتين */
+export const CaseEvents = ({ item: { events, note } }: { item: CaseDetail }) => (
   <EventList
     label="ما حدث"
-    events={events.map((event) => ({ ...event, title: CASE_EVENTS[event.kind] }))}
+    events={events.map((event) => ({
+      ...event,
+      title: CASE_EVENTS[event.kind],
+      note: event.note === note ? null : event.note,
+    }))}
   />
 );

@@ -34,7 +34,6 @@ export function ShipmentTicket({
       <Lines
         items={(
           [
-            ["الزبون", shipment.recipientName],
             [
               "الهاتف",
               <Phone

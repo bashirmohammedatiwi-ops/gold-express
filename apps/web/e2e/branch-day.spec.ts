@@ -132,9 +132,9 @@ test("المشرف يوزع بضغطة، ثم يغيّر المندوب", async 
   await page.goto("/");
   await openSection(page, "التوزيع");
   await shot(page, "dispatch", true);
-  await page.getByRole("button", { name: "وزّعها على من يعرف مناطقها" }).click();
+  await page.getByRole("button", { name: "وزّعها حسب المناطق" }).click();
   await expect(page.getByRole("button", { name: /^غيّر توزيع/ }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "وزّعها على من يعرف مناطقها" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "وزّعها حسب المناطق" })).toHaveCount(0);
 
   await page
     .getByRole("button", { name: /^غيّر توزيع/ })

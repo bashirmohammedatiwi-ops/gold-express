@@ -65,22 +65,22 @@ export function Pages({
   onChange: (page: number) => void;
 }) {
   const last = Math.max(1, Math.ceil(total / size));
+  // صفحة واحدة أمامه كلها، فلا عدد يفيده ولا زر
+  if (last === 1) return null;
   return (
     <div className="flex min-h-16 items-center justify-between gap-3 border-t border-line px-5 py-2.5">
       <p className="text-xs text-muted">
         يعرض {formatNumber(Math.min(size, Math.max(0, total - (page - 1) * size)))} من{" "}
         {formatNumber(total)}
       </p>
-      {last > 1 && (
-        <div className="flex gap-1">
-          <Button variant="quiet" disabled={page <= 1} onClick={() => onChange(page - 1)}>
-            السابق
-          </Button>
-          <Button variant="quiet" disabled={page >= last} onClick={() => onChange(page + 1)}>
-            التالي
-          </Button>
-        </div>
-      )}
+      <div className="flex gap-1">
+        <Button variant="quiet" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+          السابق
+        </Button>
+        <Button variant="quiet" disabled={page >= last} onClick={() => onChange(page + 1)}>
+          التالي
+        </Button>
+      </div>
     </div>
   );
 }
